@@ -1,0 +1,114 @@
+name: KaanUtil Next-Gen CI/CD & Automated Release Pipeline
+
+on:
+  push:
+    branches: [ main, master, develop ]
+    tags:
+      - 'v*'
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+# TEK YAYINCI. 'v*' etiketiyle tetiklenen yayin zinciri YALNIZ budur:
+# dogrulama -> derleme -> TEK artifact -> yalniz o artifact'i yayinlayan is.
+# Ayni ref uzerinde ikinci bir kosu baslarsa birincisi iptal EDILMEZ (yarim
+# yayin birakmamak icin), sirada bekler.
+concurrency:
+  group: kaanutil-release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  lint-and-validate:
+    name: AST Integrity & Quality Assurance
+    runs-on: windows-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Run Kaan Repository AST & XAML Integrity Scanner
+        shell: pwsh
+        run: |
+          Write-Host "Running KaanUtil repository integrity scanner..." -ForegroundColor Cyan
+          $scanResult = .\Test-KaanIntegrity.ps1
+          if ($scanResult.Passed -ne $true) {
+            Write-Error "Integrity check failed with $($scanResult.Counts.Errors) errors!"
+            exit 1
+          }
+          Write-Host "Integrity checks passed with 0 errors!" -ForegroundColor Green
+
+      # Paket sayisi ETIKETTE SABIT YAZILMAZ: "19 Suites" yaziyordu, gercek sayi
+      # cok daha yuksekti. Sayi kosuda olculur ve ciktiya yazilir.
+      - name: Execute Full Mock Test Suite
+        shell: pwsh
+        run: |
+          Write-Host "Running test suites..." -ForegroundColor Cyan
+          $suites = @(Get-ChildItem -Path .\tests\*.Mock.ps1)
+          if ($suites.Count -eq 0) {
+            Write-Error "No mock suites were discovered under tests\; the gate would pass vacuously."
+            exit 1
+          }
+          Write-Host "Discovered $($suites.Count) mock suite(s)." -ForegroundColor Cyan
+          $failedSuites = @()
+          foreach ($suite in $suites) {
+            $p = Start-Process -FilePath "pwsh.exe" -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$($suite.FullName)`"" -Wait -PassThru -NoNewWindow
+            if ($p.ExitCode -ne 0) {
+              $failedSuites += $suite.Name
+            }
+          }
+          if ($failedSuites.Count -gt 0) {
+            Write-Error "Failed test suites: $($failedSuites -join ', ')"
+            exit 1
+          }
+          Write-Host "All $($suites.Count) test suites passed!" -ForegroundColor Green
+
+      - name: Compile Standalone KaanUtil Package
+        shell: pwsh
+        run: |
+          Write-Host "Compiling standalone KaanUtil.ps1..." -ForegroundColor Cyan
+          .\Compile.ps1
+          if (-not (Test-Path -LiteralPath "output\KaanUtil.ps1")) {
+            Write-Error "Compilation failed: output\KaanUtil.ps1 was not produced!"
+            exit 1
+          }
+          $size = (Get-Item "output\KaanUtil.ps1").Length
+          Write-Host "KaanUtil.ps1 successfully compiled: $([Math]::Round($size / 1MB, 2)) MB" -ForegroundColor Green
+
+      - name: Upload Build Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: KaanUtil-NextGen-Bundle
+          path: |
+            output/KaanUtil.ps1
+            output/winutil.ps1
+            output/release-checksums.txt
+
+  publish-release:
+    name: Publish GitHub Release (Tag Triggered)
+    needs: lint-and-validate
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Download Artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: KaanUtil-NextGen-Bundle
+          path: output/
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            output/KaanUtil.ps1
+            output/winutil.ps1
+            output/release-checksums.txt
+          generate_release_notes: true
+          draft: false
+          prerelease: false

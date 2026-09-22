@@ -1,0 +1,70 @@
+name: KaanUtil CI/CD Integrity & Quality Gates
+
+on:
+  push:
+    branches: [ main, master, develop ]
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  validate-and-build:
+    name: Repository Integrity & Unit Tests
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout Source Code
+        uses: actions/checkout@v4
+
+      - name: Run Repository Integrity Scanner
+        shell: pwsh
+        run: |
+          Write-Host "Running Test-KaanIntegrity.ps1..." -ForegroundColor Cyan
+          $result = .\Test-KaanIntegrity.ps1
+          if ($result.Passed -ne $true) {
+            Write-Error "Integrity check failed with $($result.Counts.Errors) errors!"
+            exit 1
+          }
+          Write-Host "Repository integrity verified successfully!" -ForegroundColor Green
+
+      - name: Execute Full Mock Test Suite (tests/*.Mock.ps1)
+        shell: pwsh
+        run: |
+          Write-Host "Executing all test suites in .\tests\*.Mock.ps1..." -ForegroundColor Cyan
+          $testFiles = Get-ChildItem -Path .\tests\*.Mock.ps1
+          $failures = @()
+          foreach ($file in $testFiles) {
+            Write-Host "-> Running $($file.Name)..." -NoNewline
+            $sw = [Diagnostics.Stopwatch]::StartNew()
+            $proc = Start-Process -FilePath "pwsh.exe" -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$($file.FullName)`"" -Wait -PassThru -NoNewWindow
+            $sw.Stop()
+            if ($proc.ExitCode -eq 0) {
+              Write-Host " [PASS] ($([Math]::Round($sw.Elapsed.TotalSeconds, 1))s)" -ForegroundColor Green
+            } else {
+              Write-Host " [FAIL] ExitCode: $($proc.ExitCode)" -ForegroundColor Red
+              $failures += $file.Name
+            }
+          }
+          if ($failures.Count -gt 0) {
+            Write-Error "Test suite failed on: $($failures -join ', ')"
+            exit 1
+          }
+          Write-Host "All $($testFiles.Count) test suites passed with 100% success!" -ForegroundColor Green
+
+      - name: Compile Standalone Bundle (output/KaanUtil.ps1)
+        shell: pwsh
+        run: |
+          Write-Host "Compiling standalone KaanUtil bundle..." -ForegroundColor Cyan
+          .\Compile.ps1
+          if (-not (Test-Path -LiteralPath "output\KaanUtil.ps1")) {
+            Write-Error "Compiled bundle output\KaanUtil.ps1 was not generated!"
+            exit 1
+          }
+          $bytes = (Get-Item "output\KaanUtil.ps1").Length
+          Write-Host "Compiled KaanUtil.ps1: $([Math]::Round($bytes / 1MB, 2)) MB" -ForegroundColor Green
+
+      - name: Upload Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: KaanUtil-Compiled-Bundle
+          path: output/

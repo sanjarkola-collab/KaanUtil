@@ -1,0 +1,125 @@
+﻿{
+  "Easy": {
+    "name": "EASY (Kolay / Temel Mod)",
+    "description": "Minimal debloat, Güvenli DNS, DoHPolicy=2 (Automatic, Fallback AÇIK).",
+    "dns": {
+      "provider": "Cloudflare",
+      "dohPolicy": 2,
+      "allowFallbackToUdp": true
+    },
+    "tweaks": [
+      "DisableTelemetry",
+      "CleanTempFiles"
+    ],
+    "security": {
+      "enableLsa": false,
+      "asrRules": [],
+      "canary": false
+    },
+    "goodbyedpi": {
+      "enabled": false
+    }
+  },
+  "Normal": {
+    "name": "NORMAL (Standart / Önerilen Mod)",
+    "description": "Tam debloat, Win11 reklam temizliği, Klasik sağ tık, NextDNS DoH (DoHPolicy=2, Fallback AÇIK), GoodbyeDPI Dengeli mod, Temel Defender güvenliği.",
+    "dns": {
+      "provider": "NextDNS",
+      "dohPolicy": 2,
+      "allowFallbackToUdp": true
+    },
+    "tweaks": [
+      "DisableTelemetry",
+      "DisableWin11Ads",
+      "DisableBingSearch",
+      "DisableWidgets",
+      "ClassicContextMenu",
+      "ExplorerTweaks",
+      "CleanTempFiles"
+    ],
+    "security": {
+      "enableLsa": true,
+      "asrRules": [
+        "BlockLsassCredentialTheft",
+        "BlockObfuscatedScripts",
+        "BlockScriptDownloadedExe"
+      ],
+      "clearExclusions": false,
+      "canary": false
+    },
+    "goodbyedpi": {
+      "enabled": true,
+      "profile": "TurkiyeGenel",
+      "vpnGuard": true
+    }
+  },
+  "Advanced": {
+    "name": "ADVANCED (Gelişmiş / Ultra Güvenlik Modu)",
+    "description": "Sıkı DoH (DoHPolicy=3 Required, Fallback KAPALI / Sıkı Şifreleme), Defender ASR Tier 1 & 2 Kuralları, LSA Koruması, Canary Bal Küpü Tuzakları, Düşük Gecikmeli Ağ ve Agresif Sertleştirme.",
+    "dns": {
+      "provider": "NextDNS",
+      "dohPolicy": 3,
+      "allowFallbackToUdp": false
+    },
+    "tweaks": [
+      "DisableTelemetry",
+      "DisableWin11Ads",
+      "DisableBingSearch",
+      "DisableWidgets",
+      "ClassicContextMenu",
+      "ExplorerTweaks",
+      "DisableDeliveryOptimization",
+      "DisableNicPowerSaving",
+      "CleanTempFiles"
+    ],
+    "security": {
+      "enableLsa": true,
+      "asrRules": [
+        "BlockLsassCredentialTheft",
+        "BlockObfuscatedScripts",
+        "BlockScriptDownloadedExe",
+        "BlockOfficeChildProcesses",
+        "BlockOfficeMacroWin32Api",
+        "BlockOfficeCodeInjection",
+        "BlockUsbUnsignedProcesses",
+        "BlockWmiPersistence",
+        "BlockPsExecWmiCommands"
+      ],
+      "clearExclusions": false,
+      "canary": true
+    },
+    "goodbyedpi": {
+      "enabled": true,
+      "profile": "TurkiyeGenel",
+      "vpnGuard": true
+    }
+  },
+  "Gaming": {
+    "name": "GAMING (Düşük Gecikme & Oyun Modu)",
+    "description": "NIC güç tasarrufu kapalı, ağ gecikme ayarları, GameDVR/telemetri azaltma, DoHPolicy=2 ve temel LSA/ASR koruması.",
+    "dns": {
+      "provider": "Cloudflare",
+      "dohPolicy": 2,
+      "allowFallbackToUdp": true
+    },
+    "tweaks": [
+      "DisableTelemetry",
+      "DisableGameDvr",
+      "DisableNicPowerSaving",
+      "DisableDeliveryOptimization",
+      "CleanTempFiles"
+    ],
+    "security": {
+      "enableLsa": true,
+      "asrRules": [
+        "BlockLsassCredentialTheft"
+      ],
+      "canary": false
+    },
+    "goodbyedpi": {
+      "enabled": true,
+      "profile": "TurkiyeGenel",
+      "vpnGuard": true
+    }
+  }
+}

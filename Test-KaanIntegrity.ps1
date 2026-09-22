@@ -1,0 +1,751 @@
+﻿[CmdletBinding()]
+param()
+
+# KaanUtil repository integrity scanner.
+# This script intentionally does not call exit. It returns one result object and
+# communicates process status through [Environment]::ExitCode so it is safe to
+# invoke from an existing PowerShell host.
+
+$repositoryRoot = $PSScriptRoot
+
+& {
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$RepositoryRoot
+    )
+
+    Set-StrictMode -Version 2.0
+    $ErrorActionPreference = 'Stop'
+
+    $startedAt = [DateTime]::UtcNow
+    $timer = [Diagnostics.Stopwatch]::StartNew()
+    $issues = New-Object System.Collections.ArrayList
+    $parsedJson = @{}
+    $sourceFunctionNames = @{}
+
+    $counts = [ordered]@{
+        PowerShellFiles           = 0
+        SourcePowerShellFiles     = 0
+        OutputPowerShellFiles     = 0
+        JsonFiles                 = 0
+        XamlFiles                 = 0
+        FunctionDefinitions       = 0
+        ConfigFunctionReferences  = 0
+        DynamicFunctionReferences = 0
+        PresetReferences          = 0
+        XamlNames                 = 0
+        Errors                    = 0
+    }
+
+    function Get-KaanRelativePath {
+        param(
+            [string]$Root,
+            [string]$Path
+        )
+
+        if ([string]::IsNullOrWhiteSpace($Path)) {
+            return $Path
+        }
+
+        $fullRoot = [IO.Path]::GetFullPath($Root).TrimEnd('\', '/')
+        $fullPath = [IO.Path]::GetFullPath($Path)
+        if ($fullPath.StartsWith($fullRoot, [StringComparison]::OrdinalIgnoreCase)) {
+            return $fullPath.Substring($fullRoot.Length).TrimStart('\', '/')
+        }
+
+        return $fullPath
+    }
+
+    function Add-KaanIntegrityIssue {
+        param(
+            [Parameter(Mandatory = $true)]
+            [string]$Type,
+
+            [Parameter(Mandatory = $true)]
+            [string]$Message,
+
+            [string]$Path,
+            [AllowNull()]
+            [Nullable[int]]$Line,
+            [AllowNull()]
+            [Nullable[int]]$Column,
+            [string]$Key
+        )
+
+        $relativePath = $null
+        if (-not [string]::IsNullOrWhiteSpace($Path)) {
+            $relativePath = Get-KaanRelativePath -Root $RepositoryRoot -Path $Path
+        }
+
+        [void]$issues.Add([pscustomobject][ordered]@{
+            Severity = 'Error'
+            Type     = $Type
+            File     = $relativePath
+            Path     = $Path
+            Line     = $Line
+            Column   = $Column
+            Key      = $Key
+            Message  = $Message
+        })
+    }
+
+    function Get-KaanTextPosition {
+        param(
+            [Parameter(Mandatory = $true)]
+            [string]$Text,
+
+            [Parameter(Mandatory = $true)]
+            [int]$Offset
+        )
+
+        $line = 1
+        $column = 1
+        $limit = [Math]::Min([Math]::Max($Offset, 0), $Text.Length)
+        for ($index = 0; $index -lt $limit; $index++) {
+            if ($Text[$index] -eq "`n") {
+                $line++
+                $column = 1
+            }
+            else {
+                $column++
+            }
+        }
+
+        return [pscustomobject]@{
+            Line   = $line
+            Column = $column
+        }
+    }
+
+    function Test-KaanJsonObjectKeys {
+        param(
+            [Parameter(Mandatory = $true)]
+            [string]$Path,
+
+            [Parameter(Mandatory = $true)]
+            [string]$Text
+        )
+
+        # ConvertFrom-Json can accept duplicate object keys by keeping one of
+        # them. This lexer records property names per object scope so exact and
+        # case-only duplicates cannot pass silently on PowerShell 5.1.
+        $stack = New-Object System.Collections.Stack
+        $index = 0
+
+        while ($index -lt $Text.Length) {
+            $character = $Text[$index]
+
+            if ($character -eq '"') {
+                $tokenStart = $index
+                $index++
+                $escaped = $false
+
+                while ($index -lt $Text.Length) {
+                    $stringCharacter = $Text[$index]
+                    if ($escaped) {
+                        $escaped = $false
+                    }
+                    elseif ($stringCharacter -eq '\') {
+                        $escaped = $true
+                    }
+                    elseif ($stringCharacter -eq '"') {
+                        break
+                    }
+                    $index++
+                }
+
+                if ($index -ge $Text.Length) {
+                    return
+                }
+
+                $tokenEnd = $index
+                $lookAhead = $tokenEnd + 1
+                while ($lookAhead -lt $Text.Length -and [char]::IsWhiteSpace($Text[$lookAhead])) {
+                    $lookAhead++
+                }
+
+                if ($lookAhead -lt $Text.Length -and $Text[$lookAhead] -eq ':' -and $stack.Count -gt 0) {
+                    $scope = $stack.Peek()
+                    if ($scope.Kind -eq 'Object') {
+                        $rawToken = $Text.Substring($tokenStart, ($tokenEnd - $tokenStart) + 1)
+                        try {
+                            $propertyName = [string](ConvertFrom-Json -InputObject $rawToken -ErrorAction Stop)
+                        }
+                        catch {
+                            $propertyName = $rawToken.Substring(1, [Math]::Max(0, $rawToken.Length - 2))
+                        }
+
+                        if ([string]::IsNullOrWhiteSpace($propertyName)) {
+                            $position = Get-KaanTextPosition -Text $Text -Offset $tokenStart
+                            Add-KaanIntegrityIssue `
+                                -Type 'JsonEmptyKey' `
+                                -Message 'JSON object contains an empty or whitespace-only key.' `
+                                -Path $Path `
+                                -Line $position.Line `
+                                -Column $position.Column `
+                                -Key $propertyName
+                        }
+
+                        if ($scope.Keys.ContainsKey($propertyName)) {
+                            $position = Get-KaanTextPosition -Text $Text -Offset $tokenStart
+                            $firstPosition = Get-KaanTextPosition -Text $Text -Offset ([int]$scope.Keys[$propertyName])
+                            Add-KaanIntegrityIssue `
+                                -Type 'JsonDuplicateKey' `
+                                -Message "Duplicate JSON key '$propertyName' in the same object (first declared at line $($firstPosition.Line), column $($firstPosition.Column))." `
+                                -Path $Path `
+                                -Line $position.Line `
+                                -Column $position.Column `
+                                -Key $propertyName
+                        }
+                        else {
+                            $scope.Keys[$propertyName] = $tokenStart
+                        }
+                    }
+                }
+
+                $index = $tokenEnd + 1
+                continue
+            }
+
+            if ($character -eq '{') {
+                $stack.Push([pscustomobject]@{
+                    Kind = 'Object'
+                    Keys = @{}
+                })
+            }
+            elseif ($character -eq '[') {
+                $stack.Push([pscustomobject]@{
+                    Kind = 'Array'
+                    Keys = $null
+                })
+            }
+            elseif ($character -eq '}' -or $character -eq ']') {
+                if ($stack.Count -gt 0) {
+                    [void]$stack.Pop()
+                }
+            }
+
+            $index++
+        }
+    }
+
+    function Find-KaanConfigFunctionReferences {
+        param(
+            $Node,
+            [string]$JsonPath,
+            [string]$ObjectPath
+        )
+
+        if ($null -eq $Node -or $Node -is [string] -or $Node -is [ValueType]) {
+            return
+        }
+
+        if ($Node -is [Collections.IDictionary]) {
+            foreach ($dictionaryKey in $Node.Keys) {
+                $childPath = if ([string]::IsNullOrWhiteSpace($ObjectPath)) {
+                    [string]$dictionaryKey
+                }
+                else {
+                    "$ObjectPath.$dictionaryKey"
+                }
+
+                Find-KaanConfigFunctionReferences -Node $Node[$dictionaryKey] -JsonPath $JsonPath -ObjectPath $childPath
+            }
+            return
+        }
+
+        if ($Node -is [System.Management.Automation.PSCustomObject]) {
+            foreach ($property in $Node.PSObject.Properties) {
+                $propertyPath = if ([string]::IsNullOrWhiteSpace($ObjectPath)) {
+                    $property.Name
+                }
+                else {
+                    "$ObjectPath.$($property.Name)"
+                }
+
+                if ($property.Name -ieq 'function' -or $property.Name -ieq 'UndoFunction') {
+                    $counts.ConfigFunctionReferences++
+
+                    if ($null -eq $property.Value -or -not ($property.Value -is [string]) -or [string]::IsNullOrWhiteSpace([string]$property.Value)) {
+                        Add-KaanIntegrityIssue `
+                            -Type 'ConfigFunctionReferenceInvalid' `
+                            -Message "Config field '$propertyPath' must contain a non-empty function name." `
+                            -Path $JsonPath `
+                            -Key $propertyPath
+                    }
+                    else {
+                        $functionName = ([string]$property.Value).Trim()
+
+                        # Dynamic function expressions belong to runtime wiring,
+                        # not to the static name-reference contract. Count and
+                        # skip only unmistakably dynamic expressions. Plain names
+                        # must resolve to a repository FunctionDefinitionAst.
+                        if ($functionName -match '[\$\{\}\(\);&|]') {
+                            $counts.DynamicFunctionReferences++
+                        }
+                        # Use case-sensitive matching: Windows PowerShell 5.1's
+                        # case-insensitive regex is culture-sensitive and can
+                        # reject names beginning with "I" in a Turkish locale.
+                        elseif ($functionName -cnotmatch '^[A-Za-z_][A-Za-z0-9_-]*$') {
+                            Add-KaanIntegrityIssue `
+                                -Type 'ConfigFunctionReferenceInvalid' `
+                                -Message "Config field '$propertyPath' contains invalid function name '$functionName'." `
+                                -Path $JsonPath `
+                                -Key $functionName
+                        }
+                        elseif (-not $sourceFunctionNames.ContainsKey($functionName)) {
+                            Add-KaanIntegrityIssue `
+                                -Type 'ConfigFunctionMissing' `
+                                -Message "Config field '$propertyPath' references missing repository function '$functionName'." `
+                                -Path $JsonPath `
+                                -Key $functionName
+                        }
+                    }
+                }
+
+                Find-KaanConfigFunctionReferences -Node $property.Value -JsonPath $JsonPath -ObjectPath $propertyPath
+            }
+            return
+        }
+
+        if ($Node -is [Collections.IEnumerable]) {
+            $itemIndex = 0
+            foreach ($item in $Node) {
+                Find-KaanConfigFunctionReferences -Node $item -JsonPath $JsonPath -ObjectPath "$ObjectPath[$itemIndex]"
+                $itemIndex++
+            }
+        }
+    }
+
+    function Get-KaanXmlNodePath {
+        param([System.Xml.XmlNode]$Node)
+
+        $parts = New-Object System.Collections.ArrayList
+        $current = $Node
+        while ($null -ne $current -and $current.NodeType -eq [System.Xml.XmlNodeType]::Element) {
+            $ordinal = 1
+            $sibling = $current.PreviousSibling
+            while ($null -ne $sibling) {
+                if ($sibling.NodeType -eq [System.Xml.XmlNodeType]::Element -and
+                    $sibling.LocalName -eq $current.LocalName -and
+                    $sibling.NamespaceURI -eq $current.NamespaceURI) {
+                    $ordinal++
+                }
+                $sibling = $sibling.PreviousSibling
+            }
+
+            $prefix = if ([string]::IsNullOrWhiteSpace($current.Prefix)) { '' } else { "$($current.Prefix):" }
+            [void]$parts.Insert(0, "$prefix$($current.LocalName)[$ordinal]")
+            $current = $current.ParentNode
+        }
+
+        return '/' + ($parts -join '/')
+    }
+
+    function Get-KaanXamlNameScopeId {
+        param(
+            [Parameter(Mandatory = $true)]
+            [System.Xml.XmlNode]$Node
+        )
+
+        # WPF templates and styles establish independent runtime namescopes.
+        # Starting from the parent ensures the name of a scope root itself is
+        # registered in its containing namescope.
+        $current = $Node.ParentNode
+        while ($null -ne $current -and $current.NodeType -ne [System.Xml.XmlNodeType]::Document) {
+            if ($current.LocalName -match '(?i)(?:Template|Style)$' -or
+                $current.LocalName -in @('Window', 'Page', 'UserControl')) {
+                return Get-KaanXmlNodePath -Node $current
+            }
+            $current = $current.ParentNode
+        }
+
+        return Get-KaanXmlNodePath -Node $Node.OwnerDocument.DocumentElement
+    }
+
+    function Test-KaanXamlNames {
+        param(
+            [Parameter(Mandatory = $true)]
+            [string]$Path,
+
+            [Parameter(Mandatory = $true)]
+            [System.Xml.XmlDocument]$Xml
+        )
+
+        $xamlNamespace = 'http://schemas.microsoft.com/winfx/2006/xaml'
+        $scopeMaps = @{}
+
+        foreach ($node in $Xml.SelectNodes('//*')) {
+            foreach ($attribute in $node.Attributes) {
+                if ($attribute.LocalName -ne 'Name') {
+                    continue
+                }
+                if ($attribute.NamespaceURI -ne '' -and $attribute.NamespaceURI -ne $xamlNamespace) {
+                    continue
+                }
+
+                $counts.XamlNames++
+                $name = [string]$attribute.Value
+                $nodePath = Get-KaanXmlNodePath -Node $node
+                $scopeId = Get-KaanXamlNameScopeId -Node $node
+
+                if ([string]::IsNullOrWhiteSpace($name)) {
+                    Add-KaanIntegrityIssue `
+                        -Type 'XamlEmptyName' `
+                        -Message "XAML element '$nodePath' contains an empty Name/x:Name." `
+                        -Path $Path `
+                        -Key $name
+                    continue
+                }
+
+                if (-not $scopeMaps.ContainsKey($scopeId)) {
+                    $scopeMaps[$scopeId] = @{}
+                }
+
+                $namesInScope = $scopeMaps[$scopeId]
+                if ($namesInScope.ContainsKey($name)) {
+                    Add-KaanIntegrityIssue `
+                        -Type 'XamlDuplicateName' `
+                        -Message "Duplicate XAML Name/x:Name '$name' in namescope '$scopeId' (first element: '$($namesInScope[$name])', duplicate: '$nodePath')." `
+                        -Path $Path `
+                        -Key $name
+                }
+                else {
+                    $namesInScope[$name] = $nodePath
+                }
+            }
+        }
+    }
+
+    Write-Host '====================================================================' -ForegroundColor Cyan
+    Write-Host '  KAANUTIL REPOSITORY INTEGRITY SCANNER' -ForegroundColor Yellow
+    Write-Host '====================================================================' -ForegroundColor Cyan
+
+    try {
+        $resolvedRoot = (Resolve-Path -LiteralPath $RepositoryRoot -ErrorAction Stop).Path
+        $RepositoryRoot = $resolvedRoot
+        $outputRoot = Join-Path $RepositoryRoot 'output'
+        $configRoot = Join-Path $RepositoryRoot 'config'
+        $outputPrefix = [IO.Path]::GetFullPath($outputRoot).TrimEnd('\', '/') + [IO.Path]::DirectorySeparatorChar
+
+        Write-Host '[1/6] Parsing source and output PowerShell files...' -ForegroundColor Cyan
+        $powerShellFiles = @(
+            Get-ChildItem -LiteralPath $RepositoryRoot -Filter '*.ps1' -Recurse -File -ErrorAction Stop |
+                Where-Object { $_.FullName -notmatch '[\\/]_' } |
+                Sort-Object FullName
+        )
+        $counts.PowerShellFiles = $powerShellFiles.Count
+
+        if ($powerShellFiles.Count -eq 0) {
+            Add-KaanIntegrityIssue -Type 'PowerShellFilesMissing' -Message 'No PowerShell source files were found.' -Path $RepositoryRoot
+        }
+
+        foreach ($file in $powerShellFiles) {
+            $fullPath = [IO.Path]::GetFullPath($file.FullName)
+            $isOutputFile = $fullPath.StartsWith($outputPrefix, [StringComparison]::OrdinalIgnoreCase)
+            if ($isOutputFile) {
+                $counts.OutputPowerShellFiles++
+            }
+            else {
+                $counts.SourcePowerShellFiles++
+            }
+
+            $tokens = $null
+            $parseErrors = $null
+            $ast = [System.Management.Automation.Language.Parser]::ParseFile(
+                $file.FullName,
+                [ref]$tokens,
+                [ref]$parseErrors
+            )
+
+            foreach ($parseError in @($parseErrors)) {
+                Add-KaanIntegrityIssue `
+                    -Type 'PowerShellAstError' `
+                    -Message $parseError.Message `
+                    -Path $file.FullName `
+                    -Line $parseError.Extent.StartLineNumber `
+                    -Column $parseError.Extent.StartColumnNumber
+            }
+
+            if (-not $isOutputFile -and $null -ne $ast) {
+                foreach ($functionAst in @($ast.FindAll({
+                    param($node)
+                    $node -is [System.Management.Automation.Language.FunctionDefinitionAst]
+                }, $true))) {
+                    if (-not $sourceFunctionNames.ContainsKey($functionAst.Name)) {
+                        $sourceFunctionNames[$functionAst.Name] = $file.FullName
+                    }
+                }
+            }
+        }
+        $counts.FunctionDefinitions = $sourceFunctionNames.Count
+
+        if (-not (Test-Path -LiteralPath $outputRoot -PathType Container)) {
+            Add-KaanIntegrityIssue -Type 'OutputDirectoryMissing' -Message 'The output directory is missing.' -Path $outputRoot
+        }
+        elseif ($counts.OutputPowerShellFiles -eq 0) {
+            Add-KaanIntegrityIssue -Type 'OutputPowerShellFilesMissing' -Message 'No compiled PowerShell file was found in the output directory.' -Path $outputRoot
+        }
+
+        Write-Host '[2/6] Parsing config JSON files and checking object keys...' -ForegroundColor Cyan
+        if (-not (Test-Path -LiteralPath $configRoot -PathType Container)) {
+            Add-KaanIntegrityIssue -Type 'ConfigDirectoryMissing' -Message 'The config directory is missing.' -Path $configRoot
+            $jsonFiles = @()
+        }
+        else {
+            $jsonFiles = @(
+                Get-ChildItem -LiteralPath $configRoot -Filter '*.json' -Recurse -File -ErrorAction Stop |
+                    Where-Object { $_.FullName -notmatch '[\\/]_' } |
+                    Sort-Object FullName
+            )
+        }
+        $counts.JsonFiles = $jsonFiles.Count
+
+        if ($jsonFiles.Count -eq 0) {
+            Add-KaanIntegrityIssue -Type 'JsonFilesMissing' -Message 'No JSON config files were found.' -Path $configRoot
+        }
+
+        foreach ($file in $jsonFiles) {
+            try {
+                $rawJson = Get-Content -LiteralPath $file.FullName -Raw -Encoding UTF8 -ErrorAction Stop
+                if ([string]::IsNullOrWhiteSpace($rawJson)) {
+                    Add-KaanIntegrityIssue -Type 'JsonEmptyConfig' -Message 'JSON config file is empty.' -Path $file.FullName
+                    continue
+                }
+
+                $jsonObject = ConvertFrom-Json -InputObject $rawJson -ErrorAction Stop
+                $trimmedJson = $rawJson.TrimStart()
+                if ($trimmedJson.StartsWith('{')) {
+                    $topLevelCount = @($jsonObject.PSObject.Properties).Count
+                }
+                elseif ($trimmedJson.StartsWith('[')) {
+                    $topLevelCount = @($jsonObject).Count
+                }
+                else {
+                    $topLevelCount = 0
+                    Add-KaanIntegrityIssue `
+                        -Type 'JsonConfigRootInvalid' `
+                        -Message 'JSON config root must be an object or array.' `
+                        -Path $file.FullName
+                }
+
+                if ($topLevelCount -eq 0) {
+                    Add-KaanIntegrityIssue -Type 'JsonEmptyConfig' -Message 'JSON config contains no top-level entries.' -Path $file.FullName
+                }
+
+                Test-KaanJsonObjectKeys -Path $file.FullName -Text $rawJson
+                $parsedJson[$file.FullName] = [pscustomobject]@{
+                    File   = $file
+                    Raw    = $rawJson
+                    Object = $jsonObject
+                }
+            }
+            catch {
+                $line = $null
+                $column = $null
+                if ($_.Exception -is [System.Management.Automation.PSInvalidOperationException]) {
+                    $line = $_.InvocationInfo.ScriptLineNumber
+                    $column = $_.InvocationInfo.OffsetInLine
+                }
+                Add-KaanIntegrityIssue `
+                    -Type 'JsonParseError' `
+                    -Message $_.Exception.Message `
+                    -Path $file.FullName `
+                    -Line $line `
+                    -Column $column
+            }
+        }
+
+        Write-Host '[3/6] Validating preset references against known config keys...' -ForegroundColor Cyan
+        $knownConfigKeys = @{}
+        foreach ($document in $parsedJson.Values) {
+            $baseName = $document.File.BaseName
+            if ($baseName -like 'preset*' -or -not $document.Raw.TrimStart().StartsWith('{')) {
+                continue
+            }
+
+            foreach ($property in $document.Object.PSObject.Properties) {
+                if (-not [string]::IsNullOrWhiteSpace($property.Name)) {
+                    $knownConfigKeys[$property.Name] = $document.File.FullName
+                    if ($baseName -ieq 'applications') {
+                        $knownConfigKeys["WPFInstall$($property.Name)"] = $document.File.FullName
+                    }
+                }
+            }
+        }
+
+        $buttonHandlerPath = Join-Path $RepositoryRoot 'functions\public\Invoke-WPFButton.ps1'
+        if (Test-Path -LiteralPath $buttonHandlerPath -PathType Leaf) {
+            $buttonSource = Get-Content -LiteralPath $buttonHandlerPath -Raw -Encoding UTF8
+            foreach ($match in [regex]::Matches($buttonSource, '"(WPF[A-Za-z0-9_]+)"\s*\{')) {
+                $knownConfigKeys[$match.Groups[1].Value] = $buttonHandlerPath
+            }
+        }
+
+        foreach ($document in $parsedJson.Values) {
+            if ($document.File.BaseName -ine 'preset' -or -not $document.Raw.TrimStart().StartsWith('{')) {
+                continue
+            }
+
+            foreach ($presetProperty in $document.Object.PSObject.Properties) {
+                $presetName = [string]$presetProperty.Name
+                if ([string]::IsNullOrWhiteSpace($presetName)) {
+                    continue
+                }
+
+                if ($null -eq $presetProperty.Value -or $presetProperty.Value -is [string] -or
+                    -not ($presetProperty.Value -is [Collections.IEnumerable])) {
+                    Add-KaanIntegrityIssue `
+                        -Type 'PresetValueInvalid' `
+                        -Message "Preset '$presetName' must be an array of config keys." `
+                        -Path $document.File.FullName `
+                        -Key $presetName
+                    continue
+                }
+
+                $references = @($presetProperty.Value)
+                if ($references.Count -eq 0) {
+                    Add-KaanIntegrityIssue `
+                        -Type 'PresetEmpty' `
+                        -Message "Preset '$presetName' contains no config keys." `
+                        -Path $document.File.FullName `
+                        -Key $presetName
+                    continue
+                }
+
+                $seenReferences = @{}
+                foreach ($referenceValue in $references) {
+                    $counts.PresetReferences++
+                    if ($null -eq $referenceValue -or -not ($referenceValue -is [string]) -or
+                        [string]::IsNullOrWhiteSpace([string]$referenceValue)) {
+                        Add-KaanIntegrityIssue `
+                            -Type 'PresetReferenceInvalid' `
+                            -Message "Preset '$presetName' contains an empty or non-string config key." `
+                            -Path $document.File.FullName `
+                            -Key $presetName
+                        continue
+                    }
+
+                    $reference = ([string]$referenceValue).Trim()
+                    if ($seenReferences.ContainsKey($reference)) {
+                        Add-KaanIntegrityIssue `
+                            -Type 'PresetDuplicateReference' `
+                            -Message "Preset '$presetName' contains duplicate config key '$reference'." `
+                            -Path $document.File.FullName `
+                            -Key $reference
+                    }
+                    else {
+                        $seenReferences[$reference] = $true
+                    }
+
+                    if (-not $knownConfigKeys.ContainsKey($reference)) {
+                        Add-KaanIntegrityIssue `
+                            -Type 'PresetReferenceMissing' `
+                            -Message "Preset '$presetName' references unknown config key '$reference'." `
+                            -Path $document.File.FullName `
+                            -Key $reference
+                    }
+                }
+            }
+        }
+
+        Write-Host '[4/6] Validating config function references against repository AST...' -ForegroundColor Cyan
+        foreach ($document in $parsedJson.Values) {
+            Find-KaanConfigFunctionReferences `
+                -Node $document.Object `
+                -JsonPath $document.File.FullName `
+                -ObjectPath ''
+        }
+
+        Write-Host '[5/6] Parsing XAML and checking namescope-aware Name/x:Name uniqueness...' -ForegroundColor Cyan
+        $xamlFiles = @(
+            Get-ChildItem -LiteralPath $RepositoryRoot -Filter '*.xaml' -Recurse -File -ErrorAction Stop |
+                Where-Object { $_.FullName -notmatch '[\\/]_' } |
+                Sort-Object FullName
+        )
+        $counts.XamlFiles = $xamlFiles.Count
+
+        if ($xamlFiles.Count -eq 0) {
+            Add-KaanIntegrityIssue -Type 'XamlFilesMissing' -Message 'No XAML files were found.' -Path $RepositoryRoot
+        }
+
+        foreach ($file in $xamlFiles) {
+            $reader = $null
+            try {
+                $settings = New-Object System.Xml.XmlReaderSettings
+                $settings.DtdProcessing = [System.Xml.DtdProcessing]::Prohibit
+                $settings.XmlResolver = $null
+                $reader = [System.Xml.XmlReader]::Create($file.FullName, $settings)
+                $xml = New-Object System.Xml.XmlDocument
+                $xml.PreserveWhitespace = $true
+                $xml.XmlResolver = $null
+                $xml.Load($reader)
+                Test-KaanXamlNames -Path $file.FullName -Xml $xml
+            }
+            catch {
+                $line = $null
+                $column = $null
+                if ($_.Exception -is [System.Xml.XmlException]) {
+                    $line = $_.Exception.LineNumber
+                    $column = $_.Exception.LinePosition
+                }
+                Add-KaanIntegrityIssue `
+                    -Type 'XamlXmlError' `
+                    -Message $_.Exception.Message `
+                    -Path $file.FullName `
+                    -Line $line `
+                    -Column $column
+            }
+            finally {
+                if ($null -ne $reader) {
+                    $reader.Dispose()
+                }
+            }
+        }
+
+        Write-Host '[6/6] Building result...' -ForegroundColor Cyan
+    }
+    catch {
+        Add-KaanIntegrityIssue `
+            -Type 'ScannerFailure' `
+            -Message $_.Exception.Message `
+            -Path $RepositoryRoot `
+            -Line $_.InvocationInfo.ScriptLineNumber `
+            -Column $_.InvocationInfo.OffsetInLine
+    }
+
+    $timer.Stop()
+    $orderedIssues = @(
+        $issues |
+            Sort-Object Type, File, Line, Column, Key
+    )
+    $counts.Errors = $orderedIssues.Count
+    $exitCode = if ($orderedIssues.Count -eq 0) { 0 } else { 1 }
+    [Environment]::ExitCode = $exitCode
+
+    Write-Host '--------------------------------------------------------------------' -ForegroundColor DarkGray
+    if ($exitCode -eq 0) {
+        Write-Host "PASS: $($counts.PowerShellFiles) PS1, $($counts.JsonFiles) JSON and $($counts.XamlFiles) XAML files passed." -ForegroundColor Green
+    }
+    else {
+        Write-Host "FAIL: $($orderedIssues.Count) integrity error(s) found." -ForegroundColor Red
+        $orderedIssues |
+            Select-Object Type, File, Line, Column, Key, Message |
+            Format-Table -Wrap -AutoSize |
+            Out-Host
+    }
+    Write-Host '====================================================================' -ForegroundColor Cyan
+
+    $result = [pscustomobject][ordered]@{
+        Passed         = ($exitCode -eq 0)
+        ExitCode       = $exitCode
+        RepositoryRoot = $RepositoryRoot
+        StartedAtUtc   = $startedAt
+        FinishedAtUtc  = [DateTime]::UtcNow
+        DurationMs     = $timer.ElapsedMilliseconds
+        Counts         = [pscustomobject]$counts
+        Issues         = $orderedIssues
+    }
+    $result.PSObject.TypeNames.Insert(0, 'KaanUtil.IntegrityResult')
+    Write-Output $result
+} -RepositoryRoot $repositoryRoot

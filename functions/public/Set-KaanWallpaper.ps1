@@ -1,0 +1,227 @@
+<#
+.SYNOPSIS
+    KaanUtil Masaustu Duvar Kagidi Belirleyici
+.DESCRIPTION
+    KULLANICININ SAGLADIGI bir gorseli Windows masaustu arka plani olarak uygular.
+
+    Onceki surumde buraya sabit bir Google Drive dosya kimligi gomuluydu ve
+    dosya HICBIR ozet dogrulamasindan gecmeden diske yazilip uygulaniyordu.
+    Iki ayri sorun vardi:
+      1. Indirilen gorsel ucuncu taraf marka icerigiydi (TURKHACKTEAM). KaanUtil
+         bunu kendi VARSAYILANI olarak dayatiyordu; ayni markanin atifsiz
+         amblemi de assets/ altindan kaldirildi.
+      2. Dogrulama yoktu. Depo sozlesmesi (tests/Test-KaanBinaryTrust.Mock.ps1)
+         "dogrulama calistirma yolunda KOSULSUZ olmalidir" ve "hash uyusmazligi
+         OLUMCUL olmalidir" der; bu yol o sozlesmenin disindaydi. Bakimcinin
+         sahsi hesabi degisirse/ele gecirilirse sessizce baska icerik gelirdi.
+
+    Artik: yerel dosya varsa dogrudan kullanilir. Uzaktan indirme YALNIZCA
+    -SourceUrl ile ISTENIRSE yapilir ve -Sha256 ZORUNLUDUR; ozet tutmazsa
+    dosya silinir ve islem basarisiz doner.
+.PARAMETER Path
+    Uygulanacak yerel gorsel. Varsayilan onbellek yolu; dosya oradaysa indirme yapilmaz.
+.PARAMETER SourceUrl
+    Istege bagli indirme kaynagi. Verilirse -Sha256 de verilmelidir.
+.PARAMETER Sha256
+    -SourceUrl icin beklenen SHA-256. Uyusmazlik OLUMCULDUR.
+#>
+function Set-KaanWallpaper {
+    [CmdletBinding()]
+    param(
+        [Parameter()]
+        [string]$Path = "$env:LOCALAPPDATA\KaanUtil\Assets\wallpaper.jpg",
+        [Parameter()]
+        [string]$SourceUrl,
+        [Parameter()]
+        [ValidatePattern("^$|^[0-9a-fA-F]{64}$")]
+        [string]$Sha256,
+        [switch]$DryRun
+    )
+
+    $isDryRun = $DryRun -or ($null -ne $sync -and $sync.DryRun -eq $true)
+
+    if ($isDryRun) {
+        # Onceki surumde bu fonksiyonun DryRun yolu YOKTU: kuru calistirmada bile
+        # Google Drive'dan indiriyor, kayit defterini yaziyor ve duvar kagidini
+        # gercekten degistiriyordu.
+        Write-KaanUiLog -Level "INFO" -Component "Theme" -Message "[DryRun] Duvar kagidi indirilip uygulanacak: $Path"
+        return $true
+    }
+
+    Write-KaanUiLog "Duvar kagidi ayarlaniyor..." -Level "INFO" -Component "Theme"
+
+    # Kural 4: degistirmeden ONCE onceki duvar kagidini yedekle.
+    try {
+        $backupDir = if ($sync -and $sync.winutildir) { Join-Path $sync.winutildir "backups" } else { "$env:ProgramData\KaanToolbox\backups" }
+        $stateFile = Join-Path $backupDir "Wallpaper_original.json"
+        if (-not (Test-Path -LiteralPath $stateFile)) {
+            if (-not (Test-Path -LiteralPath $backupDir)) { New-Item -Path $backupDir -ItemType Directory -Force | Out-Null }
+            $current = (Get-ItemProperty -Path "HKCU:\Control Panel\Desktop" -Name "Wallpaper" -ErrorAction SilentlyContinue).Wallpaper
+            [pscustomobject]@{ Wallpaper = $current; SavedAt = (Get-Date).ToString('o') } |
+                ConvertTo-Json | Set-Content -LiteralPath $stateFile -Encoding UTF8
+        }
+    } catch {
+        Write-KaanUiLog -Level "DEBUG" -Component "Theme" -Message "Onceki duvar kagidi yedeklenemedi: $($_.Exception.Message)"
+    }
+
+    if (-not (Test-Path $Path)) {
+        # 1. Gomulu veya yerel KaanUtil varliklarini kontrol et
+        $candidatePaths = @(
+            (Join-Path (Split-Path (Split-Path $PSScriptRoot -Parent) -Parent) "assets\wallpaper.jpg"),
+            (Join-Path $PSScriptRoot "..\..\assets\wallpaper.jpg"),
+            $(if ($sync -and $sync.winutildir) { Join-Path $sync.winutildir "assets\wallpaper.jpg" }),
+            (Join-Path $env:ProgramData "KaanUtil\Assets\wallpaper.jpg"),
+            (Join-Path $env:ProgramData "KaanToolbox\Assets\wallpaper.jpg")
+        ) | Where-Object { -not [string]::IsNullOrWhiteSpace($_) -and (Test-Path -LiteralPath $_) }
+
+        if ($candidatePaths.Count -gt 0) {
+            $destDir = Split-Path -Parent $Path
+            if (-not (Test-Path $destDir)) { New-Item -Path $destDir -ItemType Directory -Force | Out-Null }
+            Copy-Item -LiteralPath $candidatePaths[0] -Destination $Path -Force
+            Write-KaanUiLog -Level "INFO" -Component "Theme" -Message "Gomulu duvar kagidi hazirlandi: $($candidatePaths[0]) -> $Path"
+        }
+        elseif ([string]::IsNullOrWhiteSpace($SourceUrl)) {
+            # SESSIZ VARSAYILANA DUSULMEZ: kaynak yoksa ne yapilacagi soylenir.
+            Write-KaanUiLog -Level "WARN" -Component "Theme" -Message "Duvar kagidi bulunamadi: $Path"
+            Write-KaanUiLog -Level "INFO" -Component "Theme" -Message "Kendi gorselinizi bu konuma koyun ya da -SourceUrl <adres> -Sha256 <ozet> verin."
+            return $false
+        }
+        elseif ([string]::IsNullOrWhiteSpace($Sha256)) {
+            # Sozlesme: dogrulama KOSULSUZ. Ozet verilmeden indirme YAPILMAZ.
+            Write-KaanUiLog -Level "ERROR" -Component "Theme" -Message "-SourceUrl verildi ama -Sha256 verilmedi; dogrulanmamis icerik indirilmez."
+            return $false
+        }
+        else {
+            $destDir = Split-Path -Parent $Path
+            if (-not (Test-Path $destDir)) { New-Item -Path $destDir -ItemType Directory -Force | Out-Null }
+
+        # Once GECICI dosyaya indirilir: ozet tutmazsa hedef yol hic olusmaz,
+        # yani dogrulanmamis icerik bir an bile "uygulanabilir" durumda olmaz.
+        $staging = Join-Path $destDir ("wallpaper-" + [Guid]::NewGuid().ToString("N") + ".tmp")
+        try {
+            $wc = New-Object System.Net.WebClient
+            $wc.Headers.Add("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64)")
+            $wc.DownloadFile($SourceUrl, $staging)
+        } catch {
+            Remove-Item -LiteralPath $staging -Force -ErrorAction SilentlyContinue
+            Write-KaanUiLog ("Duvar kagidi indirilemedi: " + $_.Exception.Message) -Level "WARN" -Component "Theme"
+            return $false
+        }
+
+        $actual = ""
+        try { $actual = (Get-FileHash -LiteralPath $staging -Algorithm SHA256 -ErrorAction Stop).Hash } catch { $actual = "" }
+        if (-not [string]::Equals($actual, $Sha256, [StringComparison]::OrdinalIgnoreCase)) {
+            Remove-Item -LiteralPath $staging -Force -ErrorAction SilentlyContinue
+            Write-KaanUiLog -Level "ERROR" -Component "Theme" -Message "Duvar kagidi SHA-256 UYUSMUYOR (beklenen $Sha256, bulunan $actual); dosya SILINDI ve uygulanmadi."
+            return $false
+        }
+        Move-Item -LiteralPath $staging -Destination $Path -Force
+        Write-KaanUiLog -Level "SUCCESS" -Component "Theme" -Message "Duvar kagidi indirildi ve SHA-256 dogrulandi."
+        }
+    }
+
+    $cSharpCode = @"
+using System;
+using System.Runtime.InteropServices;
+
+public class KaanWallpaperNative {
+    public const int SPI_SETDESKWALLPAPER = 0x0014;
+    public const int SPIF_UPDATEINIFILE = 0x01;
+    public const int SPIF_SENDCHANGE = 0x02;
+
+    [DllImport("user32.dll", CharSet = CharSet.Auto, SetLastError = true)]
+    public static extern int SystemParametersInfo(int uAction, int uParam, string lpvParam, int fuWinIni);
+
+    public static bool Apply(string path) {
+        int result = SystemParametersInfo(SPI_SETDESKWALLPAPER, 0, path, SPIF_UPDATEINIFILE | SPIF_SENDCHANGE);
+        return result != 0;
+    }
+}
+"@
+    # Tip yalniz bir kez kaydedilir; ikinci Add-Type "tip zaten var" hatasi verir.
+    if (-not ("KaanWallpaperNative" -as [type])) {
+        try {
+            Add-Type -TypeDefinition $cSharpCode -ErrorAction Stop
+        } catch {
+            Write-KaanUiLog -Level "ERROR" -Component "Theme" -Message "Duvar kagidi C# yardimcisi derlenemedi: $($_.Exception.Message)"
+            return $false
+        }
+    }
+    if (-not ("KaanWallpaperNative" -as [type])) {
+        # Tip yoksa asagidaki [KaanWallpaperNative]::Apply cagrisi yakalanmamis
+        # istisna atardi; onceki surumde Add-Type -ErrorAction SilentlyContinue
+        # ile hata yutuldugu icin tam da bu oluyordu.
+        Write-KaanUiLog -Level "ERROR" -Component "Theme" -Message "Duvar kagidi yerel API tipi yuklenemedi; islem iptal edildi."
+        return $false
+    }
+
+    Set-ItemProperty -Path "HKCU:\Control Panel\Desktop" -Name "WallpaperStyle" -Value "10" -Type String -Force
+    Set-ItemProperty -Path "HKCU:\Control Panel\Desktop" -Name "TileWallpaper" -Value "0" -Type String -Force
+    Set-ItemProperty -Path "HKCU:\Control Panel\Desktop" -Name "Wallpaper" -Value $Path -Type String -Force
+
+    $applied = [KaanWallpaperNative]::Apply($Path)
+    if ($applied) {
+        Write-KaanUiLog "Windows Masaustu Duvar Kagidi basariyla uygulandi." -Level "INFO" -Component "Theme"
+        return $true
+    }
+    return $false
+}
+
+
+function Reset-KaanWallpaper {
+    <#
+    .SYNOPSIS
+        Masaustu arka planini Windows varsayilanina dondurur.
+    .DESCRIPTION
+        Kural 4 geregi Set-KaanWallpaper icin calisan geri alma yolu.
+        Kullanicinin onceki duvar kagidi yolu yedeklenmisse ona doner;
+        yoksa Windows'un varsayilan img0.jpg dosyasini uygular.
+    #>
+    [CmdletBinding()]
+    param([switch]$DryRun)
+
+    $isDryRun = $DryRun -or ($null -ne $sync -and $sync.DryRun -eq $true)
+    $desktopKey = "HKCU:\Control Panel\Desktop"
+    $backupDir = if ($sync -and $sync.winutildir) { Join-Path $sync.winutildir "backups" } else { "$env:ProgramData\KaanToolbox\backups" }
+    $stateFile = Join-Path $backupDir "Wallpaper_original.json"
+
+    if ($isDryRun) {
+        Write-KaanUiLog -Level "INFO" -Component "Theme" -Message "[DryRun] Duvar kagidi onceki/varsayilan degerine dondurulecek."
+        return $true
+    }
+
+    $target = $null
+    if (Test-Path -LiteralPath $stateFile) {
+        try {
+            $state = Get-Content -LiteralPath $stateFile -Raw -Encoding UTF8 | ConvertFrom-Json
+            if ($state.Wallpaper -and (Test-Path -LiteralPath $state.Wallpaper)) { $target = [string]$state.Wallpaper }
+        } catch {
+            Write-KaanUiLog -Level "DEBUG" -Component "Theme" -Message "Duvar kagidi durum dosyasi okunamadi: $($_.Exception.Message)"
+        }
+    }
+    if (-not $target) {
+        $fallback = Join-Path $env:SystemRoot "Web\Wallpaper\Windows\img0.jpg"
+        if (Test-Path -LiteralPath $fallback) { $target = $fallback }
+    }
+    if (-not $target) {
+        Write-KaanUiLog -Level "WARN" -Component "Theme" -Message "Geri donulecek duvar kagidi bulunamadi."
+        return $false
+    }
+
+    try {
+        Set-ItemProperty -Path $desktopKey -Name "Wallpaper" -Value $target -Type String -Force
+        if (-not ("KaanWallpaperNative" -as [type])) {
+            Write-KaanUiLog -Level "WARN" -Component "Theme" -Message "Yerel API tipi yuklu degil; oturum yenilendiginde uygulanacak."
+            return $true
+        }
+        $applied = [KaanWallpaperNative]::Apply($target)
+        if ($applied) {
+            Write-KaanUiLog -Level "SUCCESS" -Component "Theme" -Message "Duvar kagidi geri donduruldu: $target"
+            return $true
+        }
+        return $false
+    } catch {
+        Write-KaanUiLog -Level "ERROR" -Component "Theme" -Message "Duvar kagidi geri alinamadi: $($_.Exception.Message)"
+        return $false
+    }
+}

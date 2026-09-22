@@ -1,0 +1,42 @@
+﻿function Set-KaanService {
+    <#
+    .SYNOPSIS
+        Windows servisinin başlangıç türünü güvenli ve DryRun korumalı şekilde ayarlar.
+    #>
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$Name,
+
+        [Parameter(Mandatory = $true)]
+        [ValidateSet("Automatic", "Manual", "Disabled")]
+        [string]$StartupType,
+
+        [switch]$DryRun
+    )
+
+    $isDryRun = $DryRun -or ($null -ne $sync -and $sync.DryRun -eq $true)
+
+    try {
+        $svc = Get-Service -Name $Name -ErrorAction SilentlyContinue
+        if ($null -eq $svc) {
+            Write-KaanUiLog -Level "WARN" -Component "Service" -Message "Servis bulunamadı: $Name (atlanıyor)"
+            return $false
+        }
+
+        if ($isDryRun) {
+            Write-KaanUiLog -Level "INFO" -Component "Service" -Message "[DryRun] Servis ayarlanacak: $Name -> $StartupType"
+            return $true
+        }
+
+        Set-Service -Name $Name -StartupType $StartupType -ErrorAction Stop
+        if ($StartupType -eq "Disabled" -and $svc.Status -eq "Running") {
+            Stop-Service -Name $Name -Force -ErrorAction SilentlyContinue
+        }
+
+        Write-KaanUiLog -Level "SUCCESS" -Component "Service" -Message "Servis yapılandırıldı: $Name -> $StartupType"
+        return $true
+    } catch {
+        Write-KaanUiLog -Level "ERROR" -Component "Service" -Message "Servis ayarlama hatası ($Name): $($_.Exception.Message)"
+        return $false
+    }
+}

@@ -1,0 +1,353 @@
+function Get-KaanPackageCacheRoot {
+    <#
+    .SYNOPSIS
+        Indirilen yukleyicilerin tutuldugu onbellek dizinini dondurur.
+    #>
+    [CmdletBinding()]
+    param()
+
+    $root = Join-Path $env:LOCALAPPDATA "KaanUtil\PackageCache"
+    if (-not (Test-Path -LiteralPath $root -PathType Container)) {
+        New-Item -Path $root -ItemType Directory -Force | Out-Null
+    }
+    return $root
+}
+
+
+function Test-KaanWingetDownloadSupport {
+    <#
+    .SYNOPSIS
+        Kurulu winget surumunun "download" komutunu destekleyip desteklemedigini olcer.
+    .DESCRIPTION
+        'winget download' 1.6 ile geldi. Desteklenmiyorsa paralel onbellek yolu
+        TAMAMEN atlanir ve klasik sirali kurulum kullanilir - yani ozellik
+        eski winget'lerde sessizce bozulmaz.
+    #>
+    [CmdletBinding()]
+    param([Parameter(Mandatory = $true)][string]$WingetPath)
+
+    try {
+        $help = & $WingetPath download --help 2>&1
+        return ($LASTEXITCODE -eq 0)
+    } catch {
+        Write-WinUtilLog -Level "DEBUG" -Component "Cache" -Message "winget download destegi olculemedi: $($_.Exception.Message)"
+        return $false
+    }
+}
+
+
+function Test-KaanWingetLocalManifestEnabled {
+    <#
+    .SYNOPSIS
+        'winget install --manifest' yonetici ayarinin ACIK olup olmadigini olcer.
+    .DESCRIPTION
+        Onbellekten kurulum TAMAMEN '--manifest' secenegine dayanir; bu secenek
+        'LocalManifestFiles' yonetici ayarina baglidir ve VARSAYILAN OLARAK
+        KAPALIDIR. Bu makinede olculdu (winget v1.29.290):
+
+          winget settings export -> adminSettings.LocalManifestFiles = false
+          winget install --manifest <dizin>
+            -> cikis kodu -1978335230
+            -> "This feature needs to be enabled by administrators. To enable it,
+                run 'winget settings --enable LocalManifestFiles' as administrator."
+
+        Yani varsayilan bir Windows'ta onbellek HICBIR ZAMAN isabet etmiyordu.
+        Paketler yine kuruluyordu (Invoke-WPFInstall.ps1 basarisiz onbellek
+        kurulumunda klasik yola dusuyor) ama her paket IKI KEZ indiriliyor,
+        her paket icin bir WARN yaziliyor ve kullaniciya "paralel onbellek
+        hatti" calisiyormus gibi gosteriliyordu.
+
+        Ayar KULLANICI ADINA ACILMAZ: 'winget settings --enable' yonetici
+        yetkisi ister ve winget'in guvenlik durumunu degistirir. Dogru davranis,
+        durumu olcup onbellek yolunu ATLAMAK ve nedenini durustce bildirmektir.
+    .OUTPUTS
+        [bool]
+    #>
+    [CmdletBinding()]
+    param([Parameter(Mandatory = $true)][string]$WingetPath)
+
+    try {
+        $raw = & $WingetPath settings export 2>&1 | Out-String
+        if ([string]::IsNullOrWhiteSpace($raw)) { return $false }
+        $parsed = $raw | ConvertFrom-Json -ErrorAction Stop
+        if ($null -eq $parsed.adminSettings) { return $false }
+        return ([bool]$parsed.adminSettings.LocalManifestFiles)
+    } catch {
+        Write-WinUtilLog -Level "DEBUG" -Component "Cache" -Message "LocalManifestFiles durumu okunamadi: $($_.Exception.Message)"
+        return $false
+    }
+}
+
+
+function Invoke-KaanParallelPackageDownload {
+    <#
+    .SYNOPSIS
+        Secilen winget paketlerinin yukleyicilerini PARALEL indirir.
+    .DESCRIPTION
+        YENILIK 2 - Paralel Onbellek Hatti.
+
+        Windows Installer ayni anda iki kuruluma izin vermez (Error 1618:
+        "Another installation is already in progress"). Bu yuzden KURULUM sirali
+        olmak zorundadir - ancak INDIRME olmak zorunda degildir.
+
+        Bu fonksiyon yukleyicileri es zamanli olarak diske ceker; cagiran taraf
+        sonra bunlari teker teker kurar. Toplam sure, en yavas indirmenin suresi
+        arti kurulum sureleri kadar olur; onceki "indir-kur-indir-kur" dizisi ise
+        bunlarin TOPLAMIYDI.
+
+        Indirilemeyen paket HATA DEGILDIR: o paket klasik "winget install"
+        yoluna dusmek uzere Fallback listesinde dondurulur. msstore kaynakli
+        paketler indirilemez ve dogrudan fallback'e alinir.
+    .OUTPUTS
+        [pscustomobject] Cached (manifest dizinleri) ve Fallback (paket id) listeleri.
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)][AllowEmptyCollection()][string[]]$Programs,
+        [ValidateRange(1, 16)][int]$ThrottleLimit = 4,
+        [ValidateRange(30, 3600)][int]$TimeoutSeconds = 600
+    )
+
+    $result = [pscustomobject]@{ Cached = @(); Fallback = @() }
+    if (@($Programs).Count -eq 0) { return $result }
+
+    $wingetPath = Get-KaanTrustedWingetPath
+    if (-not $wingetPath) {
+        Write-WinUtilLog -Level "WARN" -Component "Cache" -Message "Guvenilir winget bulunamadi; paralel indirme atlandi."
+        $result.Fallback = @($Programs)
+        return $result
+    }
+
+    if (-not (Test-KaanWingetDownloadSupport -WingetPath $wingetPath)) {
+        Write-WinUtilLog -Component "Cache" -Message "Kurulu winget 'download' komutunu desteklemiyor; klasik sirali kurulum kullanilacak."
+        $result.Fallback = @($Programs)
+        return $result
+    }
+
+    # INDIRMEK YETMEZ - KURMAK DA GEREKIR.
+    # 'winget download' calissa bile onbellekten kurulum '--manifest' ister ve o
+    # secenek 'LocalManifestFiles' KAPALIYKEN reddedilir (varsayilan durum).
+    # Bu denetim olmadan her paket once onbellege indiriliyor, sonra kurulum
+    # reddediliyor ve klasik yol AYNI PAKETI TEKRAR indiriyordu: iki kat
+    # indirme trafigi ve paket basina bir WARN.
+    if (-not (Test-KaanWingetLocalManifestEnabled -WingetPath $wingetPath)) {
+        Write-WinUtilLog -Component "Cache" -Message "winget 'LocalManifestFiles' ayari kapali; onbellekten kurulum MUMKUN DEGIL, paralel indirme atlandi (cift indirme onlendi). Acmak icin yonetici olarak: winget settings --enable LocalManifestFiles"
+        $result.Fallback = @($Programs)
+        return $result
+    }
+
+    # msstore paketleri indirilemez; dogrudan klasik yola.
+    $downloadable = @($Programs | Where-Object { -not $_.StartsWith("msstore:", [System.StringComparison]::OrdinalIgnoreCase) })
+    $storeOnly = @($Programs | Where-Object { $_.StartsWith("msstore:", [System.StringComparison]::OrdinalIgnoreCase) })
+    if (@($downloadable).Count -eq 0) {
+        $result.Fallback = @($Programs)
+        return $result
+    }
+
+    $cacheRoot = Get-KaanPackageCacheRoot
+    $state = [Hashtable]::Synchronized(@{ Done = 0; Total = @($downloadable).Count })
+    $pool = [RunspaceFactory]::CreateRunspacePool(1, [Math]::Min($ThrottleLimit, @($downloadable).Count))
+    $pool.Open()
+
+    $jobs = New-Object System.Collections.Generic.List[object]
+    $downloadScript = {
+        param($WingetPath, $Program, $CacheRoot, $State)
+
+        # Paket kimligi dosya adi olarak guvenli degildir (nokta, tire, bazen slash).
+        $safeName = ($Program -replace '[^A-Za-z0-9\.\-_]', '_')
+        $target = Join-Path $CacheRoot $safeName
+        $ok = $false
+        $message = ""
+        try {
+            if (-not (Test-Path -LiteralPath $target -PathType Container)) {
+                New-Item -Path $target -ItemType Directory -Force | Out-Null
+            }
+            $arguments = @(
+                "download", "--id", $Program, "--exact",
+                "--download-directory", $target,
+                "--accept-package-agreements", "--accept-source-agreements",
+                "--disable-interactivity", "--source", "winget"
+            )
+            $process = Start-Process -FilePath $WingetPath -ArgumentList $arguments -NoNewWindow -Wait -PassThru
+            # Manifest yoksa indirme eksiktir; "cikis kodu 0" tek basina yeterli degil.
+            $hasManifest = @(Get-ChildItem -LiteralPath $target -Filter *.yaml -File -ErrorAction SilentlyContinue).Count -gt 0
+            $ok = ($process.ExitCode -eq 0 -and $hasManifest)
+            if (-not $ok) { $message = "cikis kodu $($process.ExitCode), manifest=$hasManifest" }
+        } catch {
+            $message = $_.Exception.Message
+        } finally {
+            [System.Threading.Monitor]::Enter($State.SyncRoot)
+            try {
+                $State.Done = [int]$State.Done + 1
+            } finally {
+                [System.Threading.Monitor]::Exit($State.SyncRoot)
+            }
+        }
+
+        [pscustomobject]@{ Program = $Program; Success = $ok; Path = $target; Message = $message }
+    }
+
+    foreach ($program in $downloadable) {
+        $ps = [powershell]::Create()
+        $ps.RunspacePool = $pool
+        [void]$ps.AddScript($downloadScript)
+        [void]$ps.AddArgument($wingetPath)
+        [void]$ps.AddArgument($program)
+        [void]$ps.AddArgument($cacheRoot)
+        [void]$ps.AddArgument($state)
+        $jobs.Add([pscustomobject]@{ Shell = $ps; Handle = $ps.BeginInvoke(); Program = $program })
+    }
+
+    Write-WinUtilLog -Component "Cache" -Message "$(@($downloadable).Count) paket paralel indiriliyor (es zamanli: $ThrottleLimit)."
+
+    $cached = New-Object System.Collections.Generic.List[object]
+    $fallback = New-Object System.Collections.Generic.List[string]
+    foreach ($item in $storeOnly) { $fallback.Add([string]$item) }
+
+    $deadline = [DateTime]::UtcNow.AddSeconds($TimeoutSeconds)
+    $lastReported = -1
+    try {
+        while ($jobs | Where-Object { -not $_.Handle.IsCompleted }) {
+            if ([DateTime]::UtcNow -gt $deadline) {
+                Write-WinUtilLog -Level "WARN" -Component "Cache" -Message "Paralel indirme $TimeoutSeconds saniyede tamamlanmadi; kalanlar klasik yola alinacak."
+                break
+            }
+            if ($state.Done -ne $lastReported) {
+                $lastReported = $state.Done
+                $percent = [int](($state.Done / [Math]::Max($state.Total, 1)) * 100)
+                Set-WinUtilTweaksProgressIndicator -Visible $true -Label "Yukleyiciler indiriliyor ($($state.Done)/$($state.Total))" -Percent $percent
+            }
+            Start-Sleep -Milliseconds 250
+        }
+
+        foreach ($job in $jobs) {
+            $outcome = $null
+            try {
+                if ($job.Handle.IsCompleted) {
+                    $outcome = @($job.Shell.EndInvoke($job.Handle)) | Select-Object -Last 1
+                } else {
+                    $job.Shell.Stop()
+                }
+            } catch {
+                Write-WinUtilLog -Level "WARN" -Component "Cache" -Message "Indirme sonucu okunamadi ($($job.Program)): $($_.Exception.Message)"
+            }
+
+            if ($null -ne $outcome -and $outcome.Success) {
+                $cached.Add($outcome)
+            } else {
+                $reason = if ($null -ne $outcome) { $outcome.Message } else { "zaman asimi veya iptal" }
+                Write-WinUtilLog -Level "WARN" -Component "Cache" -Message "Onbellege alinamadi ($($job.Program)): $reason - klasik kuruluma dusuluyor."
+                $fallback.Add([string]$job.Program)
+            }
+        }
+    } finally {
+        foreach ($job in $jobs) {
+            try {
+                if ($null -ne $job.Handle -and $null -ne $job.Handle.AsyncWaitHandle) {
+                    $job.Handle.AsyncWaitHandle.Dispose()
+                }
+                $job.Shell.Dispose()
+            } catch {
+                Write-WinUtilLog -Level "DEBUG" -Component "Cache" -Message "Indirme is parcacigi serbest birakilamadi: $($_.Exception.Message)"
+            }
+        }
+        $pool.Close()
+        $pool.Dispose()
+    }
+
+    Write-WinUtilLog -Level "SUCCESS" -Component "Cache" -Message "Paralel indirme bitti: $($cached.Count) onbellekte, $($fallback.Count) klasik yolda."
+    $result.Cached = @($cached)
+    $result.Fallback = @($fallback)
+    return $result
+}
+
+
+function Install-KaanCachedPackage {
+    <#
+    .SYNOPSIS
+        Onbellege indirilmis bir paketi manifestinden SESSIZCE kurar.
+    .DESCRIPTION
+        Kurulum SIRALIDIR: Windows Installer es zamanli oturumu reddeder
+        (Error 1618). Bu fonksiyon tek bir paketi kurar; sirayi cagiran yonetir.
+    .OUTPUTS
+        [bool] Kurulumun basarili olup olmadigi.
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)][string]$ManifestDirectory,
+        [Parameter(Mandatory = $true)][string]$Program
+    )
+
+    $wingetPath = Get-KaanTrustedWingetPath
+    if (-not $wingetPath) {
+        Write-WinUtilLog -Level "ERROR" -Component "Install" -Message "Guvenilir winget bulunamadi; onbellek kurulumu iptal."
+        return $false
+    }
+
+    # winget download, manifesti paket adiyla bir ALT DIZINE koyabiliyor.
+    $manifestRoot = $ManifestDirectory
+    if (@(Get-ChildItem -LiteralPath $manifestRoot -Filter *.yaml -File -ErrorAction SilentlyContinue).Count -eq 0) {
+        $nested = @(Get-ChildItem -LiteralPath $manifestRoot -Directory -ErrorAction SilentlyContinue |
+            Where-Object { @(Get-ChildItem -LiteralPath $_.FullName -Filter *.yaml -File -ErrorAction SilentlyContinue).Count -gt 0 } |
+            Select-Object -First 1)
+        if ($nested) { $manifestRoot = $nested.FullName }
+    }
+
+    try {
+        $arguments = @(
+            "install", "--manifest", $manifestRoot,
+            "--accept-package-agreements", "--accept-source-agreements",
+            "--silent", "--force", "--disable-interactivity"
+        )
+        Write-WinUtilLog -Component "Install" -Message "Onbellekten kuruluyor: $Program"
+        $process = Start-Process -FilePath $wingetPath -ArgumentList $arguments -NoNewWindow -Wait -PassThru
+        if ($process.ExitCode -eq 0) {
+            Write-WinUtilLog -Level "SUCCESS" -Component "Install" -Message "Onbellekten kuruldu: $Program"
+            return $true
+        }
+        Write-WinUtilLog -Level "WARN" -Component "Install" -Message "Onbellek kurulumu basarisiz ($Program): cikis kodu $($process.ExitCode)"
+        return $false
+    } catch {
+        Write-WinUtilLog -Level "ERROR" -Component "Install" -Message "Onbellek kurulumu calistirilamadi ($Program): $($_.Exception.Message)"
+        return $false
+    }
+}
+
+
+function Clear-KaanPackageCache {
+    <#
+    .SYNOPSIS
+        Indirilmis yukleyici onbellegini siler.
+    #>
+    [CmdletBinding()]
+    param([switch]$DryRun)
+
+    $root = Join-Path $env:LOCALAPPDATA "KaanUtil\PackageCache"
+    if (-not (Test-Path -LiteralPath $root -PathType Container)) {
+        Write-WinUtilLog -Component "Cache" -Message "Temizlenecek paket onbellegi yok."
+        return $true
+    }
+
+    $size = 0
+    try {
+        $size = (Get-ChildItem -LiteralPath $root -Recurse -File -ErrorAction SilentlyContinue |
+            Measure-Object -Property Length -Sum).Sum
+    } catch {
+        Write-WinUtilLog -Level "DEBUG" -Component "Cache" -Message "Onbellek boyutu olculemedi: $($_.Exception.Message)"
+    }
+    $sizeMb = [Math]::Round(([double]$size) / 1MB, 1)
+
+    if ($DryRun) {
+        Write-WinUtilLog -Component "Cache" -Message "[DryRun] Paket onbellegi silinecek: $root ($sizeMb MB)"
+        return $true
+    }
+
+    try {
+        Remove-Item -LiteralPath $root -Recurse -Force -ErrorAction Stop
+        Write-WinUtilLog -Level "SUCCESS" -Component "Cache" -Message "Paket onbellegi silindi: $sizeMb MB serbest birakildi."
+        return $true
+    } catch {
+        Write-WinUtilLog -Level "ERROR" -Component "Cache" -Message "Paket onbellegi silinemedi: $($_.Exception.Message)"
+        return $false
+    }
+}

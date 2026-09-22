@@ -1,0 +1,88 @@
+{
+  "lang": "en-US",
+  "name": "English",
+  "tabs": {
+    "Install": "Applications",
+    "Tweaks": "Optimization",
+    "CrysisTweaks": "Crysis Tweaks",
+    "CrysisConfig": "Crysis Config",
+    "Config": "Configuration",
+    "Updates": "Updates",
+    "Win11ISO": "Win11 ISO Builder",
+    "Security": "Security & Hardening",
+    "Gaming": "Gaming & Latency",
+    "Repair": "System Health & Repair"
+  },
+  "buttons": {
+    "Apply": "Apply Tweaks",
+    "Undo": "Undo Selected",
+    "Clear": "Clear Selection",
+    "Refresh": "Refresh Panel",
+    "SelectAll": "Select All",
+    "InstallApps": "Install Selected Apps",
+    "SmartOptimize": "Smart Hardware Analysis & Recommendation",
+    "CensorshipScan": "DPI & Censorship Blockade Scan",
+    "SpeedTest": "Speed & Latency Benchmark",
+    "DpcLatency": "Live DPC/ISR Latency Monitor",
+    "StealerHunter": "Stealer & Memory Threat Hunter",
+    "SystemDoctor": "System Doctor (Repair & SFC)",
+    "RestorePoint": "Create System Restore Point",
+    "QuickClean": "Disk & WinSxS Cleanup",
+    "MsiHigh": "Set GPU MSI Mode to High Priority",
+    "TimerRes": "Lock 0.5ms Timer Resolution",
+    "Save": "Save",
+    "Cancel": "Cancel",
+    "Close": "Close"
+  },
+  "labels": {
+    "SearchPlaceholder": "Search...",
+    "StatusReady": "Ready.",
+    "StatusWorking": "Processing...",
+    "StatusComplete": "Operation completed successfully.",
+    "StatusError": "An error occurred: {0}",
+    "HeroTitle": "CRYSIS CONFIG // LIVE DIAGNOSTICS, HARDENING AND LICENSING CENTER",
+    "HeroSub": "System Configuration, Security & Custom Engine Controls",
+    "HeroDesc": "Manage GoodbyeDPI profiles, encrypted DNS (NextDNS / Cloudflare), Defender shields, hardware diagnostics, and open-source licensing engines from a single pane.",
+    "RestorePointCreating": "Creating System Restore Point, please wait...",
+    "RestorePointCreated": "System Restore Point created successfully.",
+    "RestorePointFailed": "Failed to create Restore Point (VSS or System Protection might be disabled).",
+    "AsyncRunning": "Background operation is running... UI remains responsive.",
+    "AsyncFinished": "Background operation completed."
+  },
+  "modules": {
+    "debloat": {
+      "title": "Debloat & Privacy",
+      "telemetry": "Disable Telemetry and Diagnostic Data",
+      "copilot": "Disable Copilot & Recall AI Agents",
+      "bing": "Remove Start Menu Bing Web Search",
+      "uwp": "Clean Unnecessary Built-in UWP Packages"
+    },
+    "gaming": {
+      "title": "Gaming & Kernel Latency Optimization",
+      "timer": "NtSetTimerResolution 0.5ms Global Resolution",
+      "msi": "GPU MSI (Message Signaled Interrupts) Mode",
+      "mmcss": "Disable MMCSS Network Throttling Index",
+      "coreparking": "Disable CPU Core Parking"
+    },
+    "repair": {
+      "title": "System Health & Repair",
+      "sfc": "SFC /scannow Integrity Verification",
+      "dism": "DISM WinSxS Component Store Repair",
+      "wuReset": "Reset Windows Update Cache",
+      "networkReset": "Reset Winsock & TCP/IP Stack"
+    },
+    "security": {
+      "title": "Security & Hardening",
+      "asr": "Defender Attack Surface Reduction (ASR) Rules",
+      "lsa": "LSA RunAsPPL Memory Protection",
+      "canary": "Canary Decoy Traps (Ransomware/Stealer Detection)",
+      "lolbas": "LOLBAS Process Firewall Block Shield"
+    },
+    "winget": {
+      "title": "Silent Package Manager (WinGet)",
+      "runtimes": "Visual C++ 2015-2022 & DirectX & .NET Runtimes",
+      "browsers": "Recommended Fast Browsers (Brave, Chrome, Opera GX)",
+      "tools": "Developer and System Power Tools"
+    }
+  }
+}

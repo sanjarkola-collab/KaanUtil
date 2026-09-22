@@ -1,0 +1,348 @@
+﻿function Get-KaanGoodbyeDpiBinary {
+    <#
+    .SYNOPSIS
+        GoodbyeDPI-Turkey resmi surum arsivini indirir, SHA-256 dogrular ve acar.
+    .DESCRIPTION
+        Onceki surumde HIC olmayan adim buydu: kod yalnizca eski SecureCore /
+        CrysisDaye yollarina bakiyor, bulamazsa basarisiz donuyordu. Bu yuzden
+        temiz bir makinede GoodbyeDPI asla kurulamiyordu (bulgu K-01).
+    #>
+    [CmdletBinding()]
+    param(
+        [string]$InstallDir = "$env:ProgramData\KaanToolbox\GoodbyeDPI",
+        [switch]$Force,
+        [switch]$DryRun
+    )
+
+    $isDryRun = $DryRun -or ($null -ne $sync -and $sync.DryRun -eq $true)
+
+    $release = $null
+    if ($null -ne $sync -and $sync.configs -and $sync.configs.goodbyedpi -and $sync.configs.goodbyedpi.Service) {
+        $release = $sync.configs.goodbyedpi.Service.release
+    }
+    $url = if ($release -and $release.url) { [string]$release.url }
+           else { "https://github.com/cagritaskn/GoodbyeDPI-Turkey/releases/download/release-0.2.3rc3-turkey/goodbyedpi-0.2.3rc3-turkey.zip" }
+
+    # Dogrulanmis referans degerler (26.08.2026 tarihinde indirilip hesaplandi).
+    $expectedZipHash = "B1F93B2E9434D93C5321275C4A3D0A87F3B822C552ECEABDBEB1610C879E1863"
+    $expectedExeHash = "8D412B094BB9C137FF25BA9A794D1122ECC84BB776DEBFF6C249723A13CC31CD"
+
+    $arch    = if ([Environment]::Is64BitOperatingSystem) { "x86_64" } else { "x86" }
+    $exePath = Join-Path $InstallDir "goodbyedpi.exe"
+
+    if ((Test-Path -LiteralPath $exePath -PathType Leaf) -and -not $Force) {
+        # KRITIK: Bu erken donus ONCEDEN hicbir dogrulama yapmiyordu. Donen yol
+        # asagida New-Service -BinaryPathName ile LocalSystem/Automatic servis
+        # olarak kaydediliyor. C:\ProgramData mirasla
+        # "BUILTIN\Users:(CI)(WD,AD,WEA,WA)" tasidigi icin STANDART bir kullanici
+        # GoodbyeDPI dizinini olusturup icine kendi goodbyedpi.exe'sini
+        # birakabilirdi; yonetici araci calistirdiginda o ikili SYSTEM olarak
+        # kalici bir servise donusurdu. Artik mevcut dosya da hash'lenir.
+        $existingHash = $null
+        try { $existingHash = (Get-FileHash -LiteralPath $exePath -Algorithm SHA256).Hash } catch { $existingHash = $null }
+
+        if ($existingHash -eq $expectedExeHash) {
+            Write-KaanUiLog -Level "INFO" -Component "GoodbyeDPI" -Message "Ikili dosya zaten mevcut ve dogrulandi: $exePath"
+            return $exePath
+        }
+
+        Write-KaanUiLog -Level "WARN" -Component "GoodbyeDPI" -Message "Mevcut goodbyedpi.exe beklenen SHA-256 ile UYUSMUYOR (bulunan: $existingHash); dosya silinip yeniden indirilecek."
+        Remove-Item -LiteralPath $exePath -Force -ErrorAction SilentlyContinue
+    }
+
+    if ($isDryRun) {
+        Write-KaanUiLog -Level "INFO" -Component "GoodbyeDPI" -Message "[DryRun] Indirilecek: $url -> $InstallDir ($arch)"
+        return $exePath
+    }
+
+    $tempZip = Join-Path ([IO.Path]::GetTempPath()) ("kaan-gdpi-{0}.zip" -f [Guid]::NewGuid().ToString('N'))
+    $tempDir = Join-Path ([IO.Path]::GetTempPath()) ("kaan-gdpi-{0}" -f [Guid]::NewGuid().ToString('N'))
+
+    try {
+        Write-KaanUiLog -Level "INFO" -Component "GoodbyeDPI" -Message "GoodbyeDPI-Turkey indiriliyor..."
+
+        # PowerShell 5.1'de varsayilan TLS surumu yetersiz olabilir.
+        try {
+            [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+        } catch {
+            Write-KaanUiLog -Level "DEBUG" -Component "GoodbyeDPI" -Message "TLS 1.2 zorlanamadi: $($_.Exception.Message)"
+        }
+
+        $previousProgress = $ProgressPreference
+        $ProgressPreference = 'SilentlyContinue'
+        try {
+            Invoke-WebRequest -Uri $url -OutFile $tempZip -UseBasicParsing -ErrorAction Stop
+        } finally {
+            $ProgressPreference = $previousProgress
+        }
+
+        $actualZipHash = (Get-FileHash -LiteralPath $tempZip -Algorithm SHA256).Hash
+        if ($actualZipHash -ne $expectedZipHash) {
+            throw ("Arsiv SHA-256 dogrulamasi BASARISIZ. Beklenen {0}, gelen {1}. Kurulum durduruldu." -f $expectedZipHash, $actualZipHash)
+        }
+        Write-KaanUiLog -Level "SUCCESS" -Component "GoodbyeDPI" -Message "Arsiv SHA-256 dogrulandi."
+
+        Expand-Archive -LiteralPath $tempZip -DestinationPath $tempDir -Force -ErrorAction Stop
+
+        $sourceDir = Get-ChildItem -LiteralPath $tempDir -Directory -Recurse -ErrorAction SilentlyContinue |
+                     Where-Object { $_.Name -eq $arch } |
+                     Select-Object -First 1
+        if (-not $sourceDir) { throw "Arsiv icinde '$arch' klasoru bulunamadi." }
+
+        # Dizin ProgramData mirasiyla acilirsa standart kullanici icine yazabilir;
+        # burada calistirilabilir bir ikili LocalSystem servisi olacagi icin miras kesilir.
+        if (-not (Set-KaanSecureDirectory -Path $InstallDir -Component "GoodbyeDPI")) {
+            throw "Kurulum dizini guvenli sekilde hazirlanamadi: $InstallDir"
+        }
+        Copy-Item -Path (Join-Path $sourceDir.FullName '*') -Destination $InstallDir -Recurse -Force -ErrorAction Stop
+
+        if (-not (Test-Path -LiteralPath $exePath -PathType Leaf)) { throw "goodbyedpi.exe kopyalanamadi." }
+
+        # Hash uyusmazligi ARTIK OLUMCUL. Bu dosya LocalSystem servisi olarak
+        # kaydedilecek; "surum guncellenmis olabilir" varsayimiyla devam etmek,
+        # degistirilmis bir ikiliyi SYSTEM olarak kalici hale getirir.
+        $actualExeHash = (Get-FileHash -LiteralPath $exePath -Algorithm SHA256).Hash
+        if ($actualExeHash -ne $expectedExeHash) {
+            Remove-Item -LiteralPath $InstallDir -Recurse -Force -ErrorAction SilentlyContinue
+            throw "goodbyedpi.exe SHA-256 dogrulamasindan GECEMEDI (beklenen: $expectedExeHash, bulunan: $actualExeHash). Kurulum iptal edildi."
+        }
+
+        Write-KaanUiLog -Level "SUCCESS" -Component "GoodbyeDPI" -Message "GoodbyeDPI-Turkey kuruldu: $InstallDir ($arch)"
+        return $exePath
+    } catch {
+        Write-KaanUiLog -Level "ERROR" -Component "GoodbyeDPI" -Message "Ikili dosya hazirlanamadi: $($_.Exception.Message)"
+        return $null
+    } finally {
+        Remove-Item -LiteralPath $tempZip -Force -ErrorAction SilentlyContinue
+        Remove-Item -LiteralPath $tempDir -Recurse -Force -ErrorAction SilentlyContinue
+    }
+}
+
+
+function Resolve-KaanDpiArguments {
+    <#
+    .SYNOPSIS
+        Profil adindan tam ve GECERLI goodbyedpi.exe arguman dizesini uretir.
+    .DESCRIPTION
+        goodbyedpi.exe bilinmeyen bir argumanla karsilastiginda kullanim
+        metnini basip exit(ERROR_DEFAULT) ile CIKAR - servis hic baslamaz.
+        Bu yuzden burada bir beyaz liste dogrulamasi yapilir.
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)][string]$Profile,
+        [string]$DnsBackend
+    )
+
+    $cfg = $null
+    if ($null -ne $sync -and $sync.configs) { $cfg = $sync.configs.goodbyedpi }
+
+    # --- Profil argumanlari ---
+    $baseArgs = $null
+    $useDnsRedirect = $false
+    if ($cfg -and $cfg.Profiles -and $cfg.Profiles.$Profile) {
+        $baseArgs       = [string]$cfg.Profiles.$Profile.args
+        $useDnsRedirect = ($cfg.Profiles.$Profile.dnsRedirect -eq $true)
+    }
+    if ([string]::IsNullOrWhiteSpace($baseArgs)) {
+        # Yapilandirma yuklenemediyse guvenli gomulu varsayilanlar.
+        switch ($Profile) {
+            "TurkTelekom"  { $baseArgs = "-3 --set-ttl 3"; $useDnsRedirect = $true }
+            "Millenicom"   { $baseArgs = "-3 --set-ttl 3"; $useDnsRedirect = $true }
+            "TurkNet"      { $baseArgs = "-5";             $useDnsRedirect = $true }
+            "Superonline"  { $baseArgs = "-p -r -s -f 2 -k 2 -n -e 2 --auto-ttl --min-ttl 4"; $useDnsRedirect = $true }
+            "Vodafone"     { $baseArgs = "-5 --set-ttl 4"; $useDnsRedirect = $true }
+            "Kablonet"     { $baseArgs = "-5 --set-ttl 5"; $useDnsRedirect = $true }
+            "Aggressive"   { $baseArgs = "-9";             $useDnsRedirect = $true }
+            "Minimal"      { $baseArgs = "-4";             $useDnsRedirect = $false }
+            default        { $baseArgs = "-5 --set-ttl 5"; $useDnsRedirect = $true }
+        }
+    }
+
+    # --- DNS yonlendirme (Turkiye fork'unun cekirdek ozelligi) ---
+    # DNS backend secimi sirasi: acik parametre > profilin kendi dnsBackend
+    # alani > DnsBackends icinde default:true isaretli olan > Yandex.
+    if ([string]::IsNullOrWhiteSpace($DnsBackend)) {
+        $profileBackend = $null
+        if ($cfg -and $cfg.Profiles -and $cfg.Profiles.$Profile -and $cfg.Profiles.$Profile.dnsBackend) {
+            $profileBackend = [string]$cfg.Profiles.$Profile.dnsBackend
+        }
+        if ($profileBackend) {
+            $DnsBackend = $profileBackend
+        } elseif ($cfg -and $cfg.DnsBackends) {
+            $defaultBackend = $cfg.DnsBackends.PSObject.Properties |
+                Where-Object { $_.Value.default -eq $true } | Select-Object -First 1
+            $DnsBackend = if ($defaultBackend) { $defaultBackend.Name } else { "Yandex" }
+        } else {
+            $DnsBackend = "Yandex"
+        }
+    }
+
+    if ($useDnsRedirect -and $DnsBackend -ne "None") {
+        $backend = $null
+        if ($cfg -and $cfg.DnsBackends -and $cfg.DnsBackends.$DnsBackend) { $backend = $cfg.DnsBackends.$DnsBackend }
+        $v4   = if ($backend -and $backend.ipv4) { [string]$backend.ipv4 } else { "77.88.8.8" }
+        $v6   = if ($backend -and $backend.ipv6) { [string]$backend.ipv6 } else { "2a02:6b8::feed:0ff" }
+        $port = if ($backend -and $backend.port) { [int]$backend.port }    else { 1253 }
+        $baseArgs = "$baseArgs --dns-addr $v4 --dns-port $port --dnsv6-addr $v6 --dnsv6-port $port"
+    }
+
+    # --- Beyaz liste dogrulamasi ---
+    $validLong = @(
+        'port','dns-addr','dns-port','dnsv6-addr','dnsv6-port','dns-verb','blacklist',
+        'allow-no-sni','frag-by-sni','ip-id','set-ttl','min-ttl','auto-ttl','wrong-chksum',
+        'wrong-seq','native-frag','reverse-frag','max-payload','fake-from-hex',
+        'fake-with-sni','fake-gen','fake-resend','debug-exit'
+    )
+    $validShort = 'pqrsamwn123456789fek'.ToCharArray()
+
+    $tokens  = $baseArgs -split '\s+' | Where-Object { $_ }
+    $invalid = New-Object System.Collections.Generic.List[string]
+    foreach ($token in $tokens) {
+        if ($token.StartsWith('--')) {
+            if ($validLong -notcontains $token.Substring(2)) { $invalid.Add($token) }
+        } elseif ($token.StartsWith('-') -and $token.Length -ge 2) {
+            if ($validShort -notcontains $token[1]) { $invalid.Add($token) }
+        }
+    }
+    if ($invalid.Count -gt 0) {
+        Write-KaanUiLog -Level "ERROR" -Component "GoodbyeDPI" -Message ("GECERSIZ arguman(lar) reddedildi: {0}. goodbyedpi.exe bunlarla baslamaz." -f ($invalid -join ', '))
+        return $null
+    }
+
+    # --- Celiskili TTL kombinasyonu ---
+    if ($baseArgs -match '--set-ttl' -and $baseArgs -match '--auto-ttl') {
+        Write-KaanUiLog -Level "WARN" -Component "GoodbyeDPI" -Message "--set-ttl ile --auto-ttl birlikte verilmis; goodbyedpi bunlari karsilikli dislar ve sonuncusu kazanir. --auto-ttl kaldirildi."
+        $baseArgs = ($baseArgs -replace '--auto-ttl(\s+[0-9\-]+)?', '').Trim() -replace '\s{2,}', ' '
+    }
+
+    return $baseArgs
+}
+
+
+function Install-KaanGoodbyeDpi {
+    <#
+    .SYNOPSIS
+        GoodbyeDPI-Turkey motorunu indirir, dogrular ve Windows servisi olarak kurar.
+    .DESCRIPTION
+        Onceki surume gore duzeltilenler:
+          K-01  Ikili dosya indirme adimi eklendi (SHA-256 dogrulamali).
+          K-02  --dns-addr / --dns-port yonlendirmesi profillere baglandi.
+          K-03  --set-ttl + --auto-ttl celiskisi tespit edilip temizleniyor.
+          K-04  VPN Guard artik gercekten kaydediliyor (Register-KaanVpnGuard).
+          K-05  sc.exe dize kurgusu birakildi; New-Service kullaniliyor.
+          K-09  Cakisan stok servisler (GoodbyeDPI/WinDivert) once temizleniyor.
+          K-10  Auto-Select gercek ISS tespiti yapiyor (Get-KaanIspProfile).
+    #>
+    [CmdletBinding()]
+    param(
+        [ValidateSet("TurkTelekom","TurkNet","TurkNetTtl4","Superonline","SuperonlineAlt2",
+                     "SuperonlineAlt4","Vodafone","Millenicom","Kablonet","TurkiyeGenel",
+                     "Aggressive","Minimal","Auto-Select")]
+        [string]$Profile = "TurkiyeGenel",
+
+        [ValidateSet("NextDNS","Cloudflare","Yandex","Quad9","None")]
+        [string]$DnsBackend,
+
+        [switch]$EnableVpnGuard,
+        [switch]$UseBlacklist,
+        [switch]$DryRun
+    )
+
+    $isDryRun    = $DryRun -or ($null -ne $sync -and $sync.DryRun -eq $true)
+    $svcCfg      = if ($null -ne $sync -and $sync.configs -and $sync.configs.goodbyedpi) { $sync.configs.goodbyedpi.Service } else { $null }
+    $serviceName = if ($svcCfg -and $svcCfg.name) { [string]$svcCfg.name } else { "GoodbyeDPI_KaanSuite" }
+    $displayName = if ($svcCfg -and $svcCfg.displayName) { [string]$svcCfg.displayName } else { "Kaan Windows Toolbox - GoodbyeDPI (Turkiye)" }
+    $installDir  = if ($svcCfg -and $svcCfg.installDir) { [string]$svcCfg.installDir } else { "$env:ProgramData\KaanToolbox\GoodbyeDPI" }
+
+    if ($Profile -eq "Auto-Select") {
+        $detected = Get-KaanIspProfile
+        $Profile  = $detected.Profile
+        Write-KaanUiLog -Level "SUCCESS" -Component "GoodbyeDPI" -Message ("Otomatik ISS tespiti: {0} -> profil '{1}' ({2})" -f $detected.Isp, $Profile, $detected.Method)
+    }
+
+    Write-KaanUiLog -Level "INFO" -Component "GoodbyeDPI" -Message "Kurulum basliyor (Profil: $Profile, DNS: $DnsBackend)..."
+
+    $dpiArgs = Resolve-KaanDpiArguments -Profile $Profile -DnsBackend $DnsBackend
+    if (-not $dpiArgs) { return $false }
+
+    if ($UseBlacklist) {
+        $blacklistPath = Join-Path $installDir "DpiBlacklist.txt"
+        $dpiArgs = "$dpiArgs --blacklist `"$blacklistPath`""
+    }
+
+    if ($isDryRun) {
+        Write-KaanUiLog -Level "INFO" -Component "GoodbyeDPI" -Message "[DryRun] Servis '$serviceName' su argumanlarla kurulacak: $dpiArgs"
+        if ($EnableVpnGuard) { Register-KaanVpnGuard -DryRun | Out-Null }
+        return $true
+    }
+
+    try {
+        # --- 1. Cakisan servisleri temizle (K-09) ---
+        Remove-KaanGoodbyeDpi -KeepBinaries | Out-Null
+
+        # --- 2. Ikili dosyayi hazirla (K-01) ---
+        $exePath = Get-KaanGoodbyeDpiBinary -InstallDir $installDir
+        if (-not $exePath) { return $false }
+
+        # --- 3. Blacklist dosyasi (istege bagli) ---
+        if ($UseBlacklist) {
+            $domains = @()
+            if ($sync.configs.goodbyedpi.Blacklist -and $sync.configs.goodbyedpi.Blacklist.domains) {
+                $domains = @($sync.configs.goodbyedpi.Blacklist.domains)
+            }
+            if ($domains.Count -gt 0) {
+                [IO.File]::WriteAllLines((Join-Path $installDir "DpiBlacklist.txt"), $domains, (New-Object Text.UTF8Encoding($false)))
+            }
+            Write-KaanUiLog -Level "WARN" -Component "GoodbyeDPI" -Message "Blacklist modu acik: YALNIZ listedeki alan adlari islenecek, diger engelli siteler islenmeyecek."
+        }
+
+        # --- 4. Servisi kaydet (K-05: New-Service, sc.exe dize kurgusu yok) ---
+        $binaryPathName = '"{0}" {1}' -f $exePath, $dpiArgs
+        Write-KaanUiLog -Level "INFO" -Component "GoodbyeDPI" -Message "Servis kaydediliyor: $binaryPathName"
+
+        New-Service -Name           $serviceName `
+                    -BinaryPathName $binaryPathName `
+                    -DisplayName    $displayName `
+                    -Description    "Turkiye ISS DPI ve DNS zorlamasini asar. KaanUtil tarafindan yonetilir." `
+                    -StartupType    Automatic `
+                    -ErrorAction    Stop | Out-Null
+
+        Start-Service -Name $serviceName -ErrorAction Stop
+
+        $svc = Get-Service -Name $serviceName -ErrorAction Stop
+        if ($svc.Status -ne 'Running') {
+            throw "Servis kaydedildi ancak calisir duruma gecmedi (durum: $($svc.Status))."
+        }
+
+        Write-KaanUiLog -Level "SUCCESS" -Component "GoodbyeDPI" -Message "GoodbyeDPI servisi calisiyor. Profil: $Profile"
+
+        # --- 5. VPN Guard (K-04: artik gercek) ---
+        if ($EnableVpnGuard) {
+            $guardResult = Register-KaanVpnGuard
+            if ($guardResult -ne $true) {
+                Write-KaanUiLog -Level "WARN" -Component "GoodbyeDPI" -Message "VPN Guard kaydedilemedi; DPI servisi yine de calisiyor."
+            }
+        }
+
+        # --- 6. Durum kaydi (rollback motoru icin) ---
+        try {
+            $statePath = Join-Path $installDir "kaan-dpi-state.json"
+            [pscustomobject]@{
+                Profile     = $Profile
+                DnsBackend  = $DnsBackend
+                Arguments   = $dpiArgs
+                ServiceName = $serviceName
+                InstalledAt = (Get-Date).ToString('o')
+                VpnGuard    = [bool]$EnableVpnGuard
+            } | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $statePath -Encoding UTF8
+        } catch {
+            Write-KaanUiLog -Level "DEBUG" -Component "GoodbyeDPI" -Message "Durum dosyasi yazilamadi: $($_.Exception.Message)"
+        }
+
+        return $true
+    } catch {
+        Write-KaanUiLog -Level "ERROR" -Component "GoodbyeDPI" -Message "Kurulum hatasi: $($_.Exception.Message)"
+        return $false
+    }
+}

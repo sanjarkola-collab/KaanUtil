@@ -1,0 +1,312 @@
+﻿{
+  "_meta": {
+    "schema": 2,
+    "engine": "cagritaskn/GoodbyeDPI-Turkey 0.2.3rc3-turkey",
+    "validation": "Tum argumanlar goodbyedpi.c getopt_long tablosuna karsi dogrulandi. Bilinmeyen bir arguman goodbyedpi.exe'yi exit(ERROR_DEFAULT) ile SONLANDIRIR; servis hic baslamaz.",
+    "validOptions": [
+      "-1",
+      "-2",
+      "-3",
+      "-4",
+      "-5",
+      "-6",
+      "-7",
+      "-8",
+      "-9",
+      "-p",
+      "-q",
+      "-r",
+      "-s",
+      "-a",
+      "-m",
+      "-w",
+      "-n",
+      "-f",
+      "-e",
+      "-k",
+      "--port",
+      "--dns-addr",
+      "--dns-port",
+      "--dnsv6-addr",
+      "--dnsv6-port",
+      "--dns-verb",
+      "--blacklist",
+      "--allow-no-sni",
+      "--frag-by-sni",
+      "--ip-id",
+      "--set-ttl",
+      "--min-ttl",
+      "--auto-ttl",
+      "--wrong-chksum",
+      "--wrong-seq",
+      "--native-frag",
+      "--reverse-frag",
+      "--max-payload",
+      "--fake-from-hex",
+      "--fake-with-sni",
+      "--fake-gen",
+      "--fake-resend",
+      "--debug-exit"
+    ],
+    "invalidOptionsSeenInTheWild": {
+      "--max-ttl": "BOYLE BIR ARGUMAN YOK. Kullanilirsa goodbyedpi.exe usage basip cikar; servis calismaz.",
+      "--set-ttl + --auto-ttl birlikte": "Karsilikli dislayici. goodbyedpi.c satir ~888: --set-ttl, do_auto_ttl=0 yapar. Sonuncusu kazanir, digeri sessizce yok sayilir."
+    },
+    "modesets": {
+      "-1": "-p -r -s -f 2 -k 2 -n -e 2   (legacy, en uyumlu)",
+      "-3": "-p -r -s -e 40               (legacy, HTTP+HTTPS hizli)",
+      "-5": "-f 2 -e 2 --auto-ttl --reverse-frag --max-payload",
+      "-9": "-f 2 -e 2 --wrong-seq --wrong-chksum --reverse-frag --max-payload -q  (upstream varsayilan)"
+    }
+  },
+  "DnsBackends": {
+    "NextDNS": {
+      "name": "NextDNS 23eaec (kullanici profili - DoH ile kullanilmasi onerilir)",
+      "ipv4": "45.90.28.0",
+      "ipv6": "2a07:a8c0::23:eaec",
+      "port": 53,
+      "default": false,
+      "note": "Standart 53. port. ISS'nin DNS ele gecirmesi durumunda Yandex 1253 veya Quad9 9953 tercih edilmelidir."
+    },
+    "Cloudflare": {
+      "name": "Cloudflare DNS (1-3 ms ultra dusuk ping)",
+      "ipv4": "1.1.1.1",
+      "ipv6": "2606:4700:4700::1111",
+      "port": 53,
+      "default": false,
+      "note": "En dusuk gecikme. Standart 53. port - ISS DNS ele gecirmesi varsa Yandex 1253 tercih edilmeli."
+    },
+    "Yandex": {
+      "name": "Yandex DNS 1253 (resmi fork yontemi - port kacirma korumali)",
+      "ipv4": "77.88.8.8",
+      "ipv6": "2a02:6b8::feed:0ff",
+      "port": 1253,
+      "default": true,
+      "note": "Standart DISI 1253 portu. Turkiye ISS'lerinin 53. port ele gecirmesini kesin olarak asar."
+    },
+    "Quad9": {
+      "name": "Quad9 9953 (zararli alan adi filtreli)",
+      "ipv4": "9.9.9.9",
+      "ipv6": "2620:fe::fe",
+      "port": 9953,
+      "default": false
+    },
+    "None": {
+      "name": "DNS yonlendirme yok",
+      "port": 0,
+      "default": false
+    }
+  },
+  "Profiles": {
+    "TurkTelekom": {
+      "priority": 1,
+      "name": "Turk Telekom / TTNET",
+      "isp": [
+        "Turk Telekom",
+        "TTNET",
+        "TT"
+      ],
+      "args": "-5 -q --frag-by-sni",
+      "dnsRedirect": true,
+      "verified": "field",
+      "evidence": "Turk Telekom DPI omurgasinda QUIC/HTTP3 gecikmelerini -q ile engeller, TLS SNI'yi dinamik parcalar.",
+      "note": "Millenicom ve TT toptan altyapisi kullanan ISS'ler bu profille baslamali.",
+      "dnsBackend": "Yandex"
+    },
+    "TurkNet": {
+      "priority": 2,
+      "name": "TurkNet (Gigafiber & VDSL)",
+      "isp": [
+        "TurkNet",
+        "Turk Net"
+      ],
+      "args": "-5 -q --frag-by-sni",
+      "dnsRedirect": true,
+      "verified": "inferred",
+      "evidence": "-5 modern modeset + -q ile QUIC donmalarini onler; dinamik SNI parcalama uygular.",
+      "note": "Site acilmiyorsa sirasiyla dene: TurkNetTtl4 -> TurkTelekom -> Aggressive.",
+      "dnsBackend": "Yandex"
+    },
+    "TurkNetTtl4": {
+      "priority": 2,
+      "name": "TurkNet - TTL 4 varyanti",
+      "isp": [
+        "TurkNet"
+      ],
+      "args": "-5 -q --set-ttl 4",
+      "dnsRedirect": true,
+      "verified": "inferred",
+      "evidence": "TurkNet VDSL bacaginda TT altyapisi kullanildigi icin hop sayisi degisir; TTL 4 ara deger.",
+      "dnsBackend": "Yandex"
+    },
+    "Superonline": {
+      "priority": 3,
+      "name": "Turkcell Superonline (TTL 4 / Split SNI / Fake-Gen)",
+      "isp": [
+        "Superonline",
+        "Turkcell",
+        "Tellcom"
+      ],
+      "args": "-p -r -s -f 2 -k 2 -n -e 2 -q --auto-ttl --min-ttl 4 --fake-gen 5",
+      "dnsRedirect": true,
+      "verified": "corrected",
+      "evidence": "Istenen dizeden iki hata ayiklandi: (1) '--max-ttl 4' gecersiz arguman, servisi tamamen durduruyordu; (2) bastaki '-e 1' sonraki '-e 2' tarafindan eziliyordu (olu parametre). Kalan kismi '-1' modeset'ine esittir.",
+      "note": "--auto-ttl ile --min-ttl birlikte GECERLIDIR (ikisi de fake paket TTL mantiginda kullanilir); --set-ttl ile birlikte kullanilamaz."
+    },
+    "SuperonlineAlt2": {
+      "priority": 3,
+      "name": "Superonline - sade -5 (resmi alternatif 2)",
+      "isp": [
+        "Superonline"
+      ],
+      "args": "-5",
+      "dnsRedirect": false,
+      "verified": "official",
+      "evidence": "turkey_dnsredir_alternative2_superonline.cmd (resmi surum arsivi)"
+    },
+    "SuperonlineAlt4": {
+      "priority": 3,
+      "name": "Superonline - TTL'siz + DNS yonlendirme (resmi alternatif 4)",
+      "isp": [
+        "Superonline"
+      ],
+      "args": "-5",
+      "dnsRedirect": true,
+      "verified": "official",
+      "evidence": "turkey_dnsredir_alternative4_superonline.cmd. README: siteler yavas aciliyorsa TTL'siz 2 ve 4 numarali metodlari kullanin."
+    },
+    "Vodafone": {
+      "priority": 4,
+      "name": "Vodafone Net",
+      "isp": [
+        "Vodafone"
+      ],
+      "args": "-5 -q",
+      "dnsRedirect": true,
+      "verified": "inferred",
+      "evidence": "Vodafone DPI omurgasinda -5 + -q ile QUIC/HTTP3 gecikmelerini onler.",
+      "note": "Calismazsa Auto-Select ile olcum yaptirin.",
+      "dnsBackend": "Yandex"
+    },
+    "Millenicom": {
+      "priority": 5,
+      "name": "Millenicom",
+      "isp": [
+        "Millenicom"
+      ],
+      "args": "-5 -q --frag-by-sni",
+      "dnsRedirect": true,
+      "verified": "inferred",
+      "evidence": "Millenicom son mil olarak Turk Telekom altyapisini kullanir; dinamik SNI parcalama ve QUIC bloklama miras alindi.",
+      "dnsBackend": "Yandex"
+    },
+    "Kablonet": {
+      "priority": 6,
+      "name": "Kablonet / Turksat",
+      "isp": [
+        "Kablonet",
+        "Turksat",
+        "Kablo"
+      ],
+      "args": "-5 -q",
+      "dnsRedirect": true,
+      "verified": "inferred",
+      "evidence": "Kablonet omurgasinda -5 + -q QUIC uyarlamasi.",
+      "dnsBackend": "Yandex"
+    },
+    "TurkiyeGenel": {
+      "priority": 7,
+      "name": "Turkiye Genel (resmi varsayilan)",
+      "isp": [
+        "*"
+      ],
+      "args": "-5 -q",
+      "dnsRedirect": true,
+      "verified": "official",
+      "evidence": "service_install_dnsredir_turkey.cmd - resmi surum arsivindeki birincil profil (-q ile QUIC donmasi onlenir).",
+      "dnsBackend": "Yandex"
+    },
+    "Aggressive": {
+      "priority": 8,
+      "name": "Agresif (-9, QUIC engelli)",
+      "isp": [
+        "*"
+      ],
+      "args": "-9",
+      "dnsRedirect": true,
+      "verified": "official",
+      "evidence": "turkey_dnsredir_alternative5_superonline.cmd. -9 = -f 2 -e 2 --wrong-seq --wrong-chksum --reverse-frag --max-payload -q",
+      "note": "QUIC/HTTP3 bloklanir; bazi uygulamalar (YouTube, Google Meet) TCP'ye duser ve yavaslayabilir."
+    },
+    "Minimal": {
+      "priority": 9,
+      "name": "Minimal (-4, en hizli, en az mudahale)",
+      "isp": [
+        "*"
+      ],
+      "args": "-4",
+      "dnsRedirect": false,
+      "verified": "official",
+      "evidence": "-4 = -p -r -s. Yalniz pasif DPI + Host header manipulasyonu. Sorun giderme icin taban cizgisi."
+    }
+  },
+  "Blacklist": {
+    "enabled": false,
+    "note": "--blacklist verildiginde GoodbyeDPI YALNIZ listedeki alan adlarini isler; diger engelli siteler islenmez. Resmi profillerin hicbirinde kullanilmaz. Yalnizca 'sadece bu siteler' modu isteniyorsa acin.",
+    "domains": [
+      "discord.com",
+      "discord.gg",
+      "gateway.discord.gg",
+      "discordapp.com",
+      "discordapp.net",
+      "cdn.discordapp.com",
+      "roblox.com",
+      "rbxcdn.com",
+      "setup.rbxcdn.com",
+      "api.roblox.com",
+      "pastebin.com",
+      "archive.org",
+      "wattpad.com",
+      "proton.me",
+      "protonmail.com"
+    ]
+  },
+  "Service": {
+    "name": "GoodbyeDPI_KaanSuite",
+    "displayName": "Kaan Windows Toolbox - GoodbyeDPI (Turkiye)",
+    "description": "Turkiye ISS DPI ve DNS zorlamasini asar. KaanUtil tarafindan yonetilir.",
+    "installDir": "C:\\ProgramData\\KaanToolbox\\GoodbyeDPI",
+    "conflictingServices": [
+      "GoodbyeDPI",
+      "WinDivert",
+      "WinDivert14"
+    ],
+    "release": {
+      "url": "https://github.com/cagritaskn/GoodbyeDPI-Turkey/releases/download/release-0.2.3rc3-turkey/goodbyedpi-0.2.3rc3-turkey.zip",
+      "sizeBytes": 308802,
+      "exeRelativePath": "x86_64\\goodbyedpi.exe"
+    }
+  },
+  "VpnGuard": {
+    "enabled": true,
+    "taskName": "KaanUtil_VpnGuard",
+    "pollSeconds": 5,
+    "adapterPatterns": [
+      "WireGuard",
+      "OpenVPN",
+      "TAP-Windows",
+      "Wintun",
+      "Cisco AnyConnect",
+      "WAN Miniport (IKEv2)",
+      "WAN Miniport (SSTP)",
+      "ProtonVPN",
+      "Mullvad",
+      "NordLynx",
+      "Cloudflare WARP",
+      "ZeroTier",
+      "Tailscale",
+      "Surfshark",
+      "ExpressVPN"
+    ]
+  }
+}

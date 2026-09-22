@@ -1,0 +1,28 @@
+# winutil
+System.Management.Automation.dll
+Microsoft.PowerShell.ConsoleHost.dll
+
+winutil.exe.config
+winutil.ps1
+binary/
+testResults.xml
+
+# general software/os specific
+desktop.ini
+.DS_Store
+__pycache__/
+*.pyc
+.venv/
+
+.vscode/
+.idea/
+
+# KaanUtil local artifacts
+KaanUtil_Master_Full_Backup.zip
+*.zip
+output/winutil.ps1
+output/KaanUtil.ps1
+Logs/
+Reports/
+tools/Logs/
+tools/Reports/

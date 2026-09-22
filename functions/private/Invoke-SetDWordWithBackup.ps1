@@ -1,0 +1,88 @@
+function Invoke-SetDWordWithBackup {
+    <#
+    .SYNOPSIS
+        Kayit defteri DWORD degerini ilk-yedek-kazanir ilkesiyle .reg olarak yedekler ve ayarlar.
+    .DESCRIPTION
+        Restore-KaanRegistryDwordBackup ile tam uyumlu calisir. Geri yukleme icin reg.exe import
+        kullanilabilecegi gibi, ilk yedek yoksa olusturulur.
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$Path,
+
+        [Parameter(Mandatory = $true)]
+        [string]$Name,
+
+        [Parameter(Mandatory = $true)]
+        [int64]$Value,
+
+        [string]$ApplyMessage,
+        [string]$RestoreMessage,
+        [string]$BackupDirectory,
+        [string]$Component = "Power",
+        [switch]$DryRun
+    )
+
+    $isDryRun = $DryRun -or ($null -ne $sync -and $sync.DryRun -eq $true)
+
+    if ($isDryRun) {
+        Write-KaanUiLog -Level "INFO" -Component $Component -Message "[DryRun] $Path\$Name = $Value ($ApplyMessage)"
+        return $true
+    }
+
+    try {
+        $backupRoot = if (-not [string]::IsNullOrWhiteSpace($BackupDirectory)) { $BackupDirectory }
+                      elseif ($null -ne $sync -and $sync.winutildir) { Join-Path $sync.winutildir 'backups' }
+                      else { Join-Path $env:ProgramData 'KaanToolbox\backups' }
+
+        if (-not (Test-Path -LiteralPath $backupRoot -PathType Container)) {
+            New-Item -Path $backupRoot -ItemType Directory -Force | Out-Null
+        }
+
+        $safeName = ($Name -replace '[^A-Za-z0-9_.-]', '_')
+        $existingBackup = Get-KaanOriginalBackupFile -BackupDirectory $backupRoot -Filter ("RegistryDword_{0}_*.reg" -f $safeName)
+
+        if (-not $existingBackup) {
+            $timestamp = (Get-Date).ToString("yyyyMMdd_HHmmss")
+            $backupFile = Join-Path $backupRoot ("RegistryDword_{0}_{1}.reg" -f $safeName, $timestamp)
+
+            $regPath = $Path -replace '^HKLM:\\?', 'HKEY_LOCAL_MACHINE\' -replace '^HKCU:\\?', 'HKEY_CURRENT_USER\' -replace '\\+$', ''
+            
+            $currentVal = $null
+            if (Test-Path -LiteralPath $Path) {
+                $prop = Get-ItemProperty -Path $Path -Name $Name -ErrorAction SilentlyContinue
+                if ($null -ne $prop -and $null -ne $prop.$Name) {
+                    $currentVal = $prop.$Name
+                }
+            }
+
+            $sb = New-Object System.Text.StringBuilder
+            [void]$sb.AppendLine("Windows Registry Editor Version 5.00")
+            [void]$sb.AppendLine("")
+            [void]$sb.AppendLine("[$regPath]")
+            if ($null -ne $currentVal) {
+                $hex = "{0:x8}" -f [int64]$currentVal
+                [void]$sb.AppendLine("`"$Name`"=dword:$hex")
+            } else {
+                [void]$sb.AppendLine("`"$Name`"=-")
+            }
+
+            [System.IO.File]::WriteAllText($backupFile, $sb.ToString(), [System.Text.Encoding]::ASCII)
+            Write-KaanUiLog -Level "INFO" -Component $Component -Message "Orijinal kayit defteri degeri yedeklendi: $safeName ($backupFile)"
+        }
+
+        if (-not (Test-Path -LiteralPath $Path)) {
+            New-Item -Path $Path -Force | Out-Null
+        }
+
+        Set-ItemProperty -Path $Path -Name $Name -Type DWord -Value $Value -Force | Out-Null
+        
+        $msg = if ($ApplyMessage) { $ApplyMessage } else { "$Path\$Name = $Value" }
+        Write-KaanUiLog -Level "SUCCESS" -Component $Component -Message $msg
+        return $true
+    } catch {
+        Write-KaanUiLog -Level "ERROR" -Component $Component -Message "Kayit defteri yazma hatasi ($Path\$Name): $($_.Exception.Message)"
+        return $false
+    }
+}

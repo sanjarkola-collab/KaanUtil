@@ -1,0 +1,575 @@
+﻿function Set-KaanPolicyBundle {
+    <#
+    .SYNOPSIS
+        Bir kayit defteri degeri demetini, ONCEKI DURUMU YEDEKLEYEREK uygular.
+    .DESCRIPTION
+        Kural 4 (%100 Durumsal Geri Alma) icin ortak altyapi. Her demet
+        C:\ProgramData\KaanToolbox\backups\Policy_<Ad>_<zaman>.json altina
+        ONCEKI degerleriyle yazilir; deger hic yoksa '__ABSENT__' isaretlenir,
+        boylece geri alma sifira degil GERCEK ORIJINAL duruma doner.
+    .PARAMETER Values
+        @{ Path=...; Name=...; Type=...; Value=... } nesnelerinden olusan dizi.
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)][string]$BundleName,
+        [Parameter(Mandatory = $true)][object[]]$Values,
+        [string]$Component = "Policy",
+        [switch]$DryRun
+    )
+
+    $isDryRun = $DryRun -or ($null -ne $sync -and $sync.DryRun -eq $true)
+    $backupDir = Get-KaanBackupRoot
+    $snapshot  = New-Object System.Collections.Generic.List[object]
+
+    foreach ($item in $Values) {
+        $existing = '__ABSENT__'
+        try {
+            if (Test-Path -LiteralPath $item.Path) {
+                $prop = Get-ItemProperty -LiteralPath $item.Path -Name $item.Name -ErrorAction SilentlyContinue
+                if ($null -ne $prop -and $null -ne $prop.$($item.Name)) { $existing = $prop.$($item.Name) }
+            }
+        } catch {
+            Write-KaanUiLog -Level "DEBUG" -Component $Component -Message "Onceki deger okunamadi ($($item.Path)\$($item.Name)): $($_.Exception.Message)"
+        }
+        $snapshot.Add([pscustomobject]@{
+            Path = $item.Path; Name = $item.Name; Type = $item.Type; Previous = $existing
+        })
+    }
+
+    if ($isDryRun) {
+        Write-KaanUiLog -Level "INFO" -Component $Component -Message "[DryRun] $BundleName -> $($Values.Count) kayit defteri degeri yazilacak, onceki durum yedeklenecek."
+        foreach ($item in $Values) {
+            Write-KaanUiLog -Level "INFO" -Component $Component -Message ("[DryRun]   {0}\{1} = {2}" -f $item.Path, $item.Name, $item.Value)
+        }
+        return $true
+    }
+
+    try {
+        if (-not (Test-Path -LiteralPath $backupDir)) { New-Item -Path $backupDir -ItemType Directory -Force | Out-Null }
+
+        # KRITIK (Kural 4): Ayni demet IKINCI kez uygulanirsa, o anda okunan
+        # "onceki" degerler ARTIK BIZIM YAZDIGIMIZ degerlerdir. Yeni bir yedek
+        # yazmak, gercek Windows orijinalini iceren ilk yedegin uzerine daha
+        # yeni bir dosya koyar; Restore en yeniyi sectigi icin geri alma
+        # DEGISTIRILMIS degeri yukler ve sessizce NO-OP'a doner.
+        # Bu yuzden: ilk yedek KAZANIR, sonraki uygulamalar yedegi tazelemez.
+        # Ortak uygulama: functions/private/Get-KaanOriginalBackupFile.ps1
+        # (MSI durumu ve guc plani yedekleri de artik ayni seciciyi kullanir).
+        $existingBackup = Get-KaanOriginalBackupFile -BackupDirectory $backupDir -Filter ("Policy_{0}_*.json" -f $BundleName)
+
+        if ($existingBackup) {
+            Write-KaanUiLog -Level "INFO" -Component $Component -Message "Orijinal durum yedegi korunuyor: $($existingBackup.Name)"
+        } else {
+            $backupPath = Join-Path $backupDir ("Policy_{0}_{1}.json" -f $BundleName, (Get-Date -Format 'yyyyMMdd_HHmmss'))
+            $snapshot.ToArray() | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $backupPath -Encoding UTF8
+            Write-KaanUiLog -Level "INFO" -Component $Component -Message "Onceki durum yedeklendi: $backupPath"
+        }
+    } catch {
+        Write-KaanUiLog -Level "ERROR" -Component $Component -Message "Yedek alinamadi, degisiklik IPTAL edildi: $($_.Exception.Message)"
+        return $false
+    }
+
+    $failed = 0
+    foreach ($item in $Values) {
+        $result = Set-KaanRegistry -Path $item.Path -Name $item.Name -Type $item.Type -Value $item.Value -DryRun:$false
+        if (-not $result) { $failed++ }
+    }
+
+    if ($failed -gt 0) {
+        Write-KaanUiLog -Level "ERROR" -Component $Component -Message ("{0}: {1} deger yazilamadi ({2} denendi)." -f $BundleName, $failed, $Values.Count)
+        return $false
+    }
+    Write-KaanUiLog -Level "SUCCESS" -Component $Component -Message "$BundleName uygulandi ($($Values.Count) deger)."
+    return $true
+}
+
+
+function Restore-KaanPolicyBundle {
+    <#
+    .SYNOPSIS
+        Set-KaanPolicyBundle ile alinan en son yedegi geri yukler.
+    .DESCRIPTION
+        Deger degisiklikten once YOKSA ('__ABSENT__') tamamen SILINIR - sifira
+        cekilmez. Yedek bulunamazsa saglanan varsayilanlara doner.
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)][string]$BundleName,
+        [object[]]$Defaults,
+        [string]$Component = "Policy",
+        [switch]$DryRun
+    )
+
+    $isDryRun = $DryRun -or ($null -ne $sync -and $sync.DryRun -eq $true)
+    $backupDir = Get-KaanBackupRoot
+
+    # EN ESKI yedek = gercek orijinal. Uygulama tarafi "ilk yedek kazanir"
+    # kuralini uyguladigi icin normalde tek dosya olur; ancak bir geri yukleme
+    # sonrasi yeni bir uygulama yapilirsa IKI dosya bulunur ve '-Descending'
+    # o durumda BIZIM YAZDIGIMIZ durumu geri yukleyip sessizce NO-OP olurdu.
+    # Ayni sozlesme MsiState ve PowerScheme yedeklerinde de gecerli.
+    $backup = $null
+    if (Test-Path -LiteralPath $backupDir) {
+        $backup = Get-KaanOriginalBackupFile -BackupDirectory $backupDir -Filter ("Policy_{0}_*.json" -f $BundleName)
+    }
+
+    if ($isDryRun) {
+        $src = if ($backup) { $backup.Name } else { "varsayilan degerler" }
+        Write-KaanUiLog -Level "INFO" -Component $Component -Message "[DryRun] $BundleName geri alinacak (kaynak: $src)."
+        return $true
+    }
+
+    $entries = @()
+    if ($backup) {
+        try {
+            $entries = @(Get-Content -LiteralPath $backup.FullName -Raw -Encoding UTF8 | ConvertFrom-Json)
+            Write-KaanUiLog -Level "INFO" -Component $Component -Message "Yedekten geri yukleniyor: $($backup.Name)"
+        } catch {
+            Write-KaanUiLog -Level "WARN" -Component $Component -Message "Yedek okunamadi ($($_.Exception.Message)); varsayilanlara donulecek."
+        }
+    }
+    if ($entries.Count -eq 0) {
+        if (-not $Defaults) {
+            Write-KaanUiLog -Level "ERROR" -Component $Component -Message "$BundleName icin ne yedek ne varsayilan var; geri alma yapilamadi."
+            return $false
+        }
+        $entries = $Defaults | ForEach-Object { [pscustomobject]@{ Path = $_.Path; Name = $_.Name; Type = $_.Type; Previous = $_.Value } }
+        Write-KaanUiLog -Level "INFO" -Component $Component -Message "Yedek yok; Windows varsayilanlarina donuluyor."
+    }
+
+    $failed = 0
+    foreach ($entry in $entries) {
+        try {
+            if ([string]$entry.Previous -eq '__ABSENT__') {
+                # Deger degisiklikten once YOKTU -> sifirlamak degil SILMEK dogru.
+                if (Test-Path -LiteralPath $entry.Path) {
+                    Remove-ItemProperty -LiteralPath $entry.Path -Name $entry.Name -Force -ErrorAction SilentlyContinue
+                }
+            } else {
+                $result = Set-KaanRegistry -Path $entry.Path -Name $entry.Name -Type $entry.Type -Value $entry.Previous -DryRun:$false
+                if (-not $result) { $failed++ }
+            }
+        } catch {
+            $failed++
+            Write-KaanUiLog -Level "ERROR" -Component $Component -Message "Geri alinamadi ($($entry.Path)\$($entry.Name)): $($_.Exception.Message)"
+        }
+    }
+
+    if ($failed -gt 0) {
+        Write-KaanUiLog -Level "ERROR" -Component $Component -Message "$BundleName geri alinirken $failed deger basarisiz."
+        return $false
+    }
+
+    # Yedek TUKETILDI. Emekliye ayrilmazsa Set-KaanPolicyBundle "zaten yedek var"
+    # diyerek bir daha asla taze orijinal durum yakalayamaz; ayni demet yeniden
+    # uygulanip geri alindiginda bu bayat yedek yuklenirdi.
+    if ($backup) {
+        try {
+            Rename-Item -LiteralPath $backup.FullName -NewName ($backup.Name + ".restored") -Force -ErrorAction Stop
+        } catch {
+            Write-KaanUiLog -Level "WARN" -Component $Component -Message "Kullanilan yedek emekliye ayrilamadi ($($backup.Name)): $($_.Exception.Message)"
+        }
+    }
+
+    Write-KaanUiLog -Level "SUCCESS" -Component $Component -Message "$BundleName geri alindi ($($entries.Count) deger)."
+    return $true
+}
+
+
+function Get-KaanBackupRoot {
+    <#
+    .SYNOPSIS
+        Yedek dizinini dondurur (Kural 4: C:\ProgramData\KaanToolbox\backups).
+    #>
+    [CmdletBinding()]
+    param()
+    if ($sync -and $sync.winutildir) { return (Join-Path $sync.winutildir "backups") }
+    return "$env:ProgramData\KaanToolbox\backups"
+}
+
+
+# =============================================================================
+#  1. ON PLAN SUREC ONCELIGI  (Win32PrioritySeparation)
+# =============================================================================
+function Set-KaanForegroundPriority {
+    <#
+    .SYNOPSIS
+        Win32PrioritySeparation = 0x26 (kisa kuantum + degisken + on plan artisi 2).
+    .NOTES
+        Yaygin paylasilan 0x24 (36) degeri on plan artisini SIFIRLAR - yanlistir.
+        Dogru deger 0x26 (38). Kaynak: Atlas win32-priority-separation.yml ve
+        PC-Tuning docs/research.md bitmask tablosu (WinDbg ile dogrulanmis).
+        Yeniden baslatma GEREKMEZ, aninda uygulanir.
+    #>
+    [CmdletBinding()]
+    param([switch]$Undo, [switch]$DryRun)
+
+    $path = "HKLM:\SYSTEM\CurrentControlSet\Control\PriorityControl"
+    if ($Undo) {
+        # Windows masaustu varsayilani 2 (0x02) - Windows bunu dinamik yonetir.
+        return Restore-KaanPolicyBundle -BundleName "ForegroundPriority" -Component "Kernel" -DryRun:$DryRun `
+            -Defaults @(@{ Path = $path; Name = "Win32PrioritySeparation"; Type = "DWord"; Value = 2 })
+    }
+    return Set-KaanPolicyBundle -BundleName "ForegroundPriority" -Component "Kernel" -DryRun:$DryRun `
+        -Values @(@{ Path = $path; Name = "Win32PrioritySeparation"; Type = "DWord"; Value = 38 })
+}
+
+
+# =============================================================================
+#  2. MMCSS SISTEM YANIT VERME  (SystemResponsiveness)
+# =============================================================================
+function Set-KaanMmcssResponsiveness {
+    <#
+    .SYNOPSIS
+        MMCSS SystemResponsiveness = 10 (varsayilan 20).
+    .NOTES
+        Multimedya siniflandirma servisinin arka plan islere ayirdigi yuzdeyi
+        dusurur. 10 BELGELENMIS araliktadir (Atlas config-mmcss.yml). Yaygin
+        olarak paylasilan 0 degeri aralik disidir ve hicbir kaynakta olculmemistir
+        - bu yuzden kullanilmiyor.
+    #>
+    [CmdletBinding()]
+    param([switch]$Undo, [switch]$DryRun)
+
+    $path = "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile"
+    if ($Undo) {
+        return Restore-KaanPolicyBundle -BundleName "MmcssResponsiveness" -Component "Latency" -DryRun:$DryRun `
+            -Defaults @(@{ Path = $path; Name = "SystemResponsiveness"; Type = "DWord"; Value = 20 })
+    }
+    return Set-KaanPolicyBundle -BundleName "MmcssResponsiveness" -Component "Latency" -DryRun:$DryRun `
+        -Values @(@{ Path = $path; Name = "SystemResponsiveness"; Type = "DWord"; Value = 10 })
+}
+
+
+# =============================================================================
+#  3. WINDOWS COPILOT
+# =============================================================================
+function Set-KaanCopilotState {
+    <#
+    .SYNOPSIS
+        Windows Copilot'u politika + gorev cubugu + Appx duzeyinde kapatir.
+    .NOTES
+        TurnOffWindowsCopilot HEM HKLM HEM HKCU altina yazilmalidir; yalniz HKLM
+        yetersiz raporlanmistir (privacy.sexy windows.yaml notu).
+        Win11 24H2'de Copilot bagimsiz bir Store uygulamasina donustugu icin
+        politika TEK BASINA yeterli degildir - Appx de kaldirilir.
+    #>
+    [CmdletBinding()]
+    param([switch]$Undo, [switch]$DryRun)
+
+    $isDryRun = $DryRun -or ($null -ne $sync -and $sync.DryRun -eq $true)
+    $values = @(
+        @{ Path = "HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsCopilot"; Name = "TurnOffWindowsCopilot"; Type = "DWord"; Value = 1 },
+        @{ Path = "HKCU:\SOFTWARE\Policies\Microsoft\Windows\WindowsCopilot"; Name = "TurnOffWindowsCopilot"; Type = "DWord"; Value = 1 },
+        @{ Path = "HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\Advanced"; Name = "ShowCopilotButton"; Type = "DWord"; Value = 0 }
+    )
+
+    if ($Undo) {
+        $restored = Restore-KaanPolicyBundle -BundleName "Copilot" -Component "AiDebloat" -DryRun:$DryRun `
+            -Defaults ($values | ForEach-Object { @{ Path = $_.Path; Name = $_.Name; Type = $_.Type; Value = 0 } })
+        Write-KaanUiLog -Level "INFO" -Component "AiDebloat" -Message "Copilot uygulamasi Microsoft Store'dan yeniden kurulabilir (ProductId 9NHT9RB2F4HD)."
+        return $restored
+    }
+
+    $applied = Set-KaanPolicyBundle -BundleName "Copilot" -Component "AiDebloat" -Values $values -DryRun:$DryRun
+    if (-not $applied) { return $false }
+
+    if ($isDryRun) {
+        Write-KaanUiLog -Level "INFO" -Component "AiDebloat" -Message "[DryRun] Microsoft.Copilot Appx paketi kaldirilacak."
+        return $true
+    }
+    try {
+        $pkg = Get-AppxPackage -Name "Microsoft.Copilot" -ErrorAction SilentlyContinue
+        if ($pkg) {
+            $pkg | Remove-AppxPackage -ErrorAction Stop
+            Write-KaanUiLog -Level "SUCCESS" -Component "AiDebloat" -Message "Microsoft.Copilot uygulamasi kaldirildi."
+        } else {
+            Write-KaanUiLog -Level "INFO" -Component "AiDebloat" -Message "Microsoft.Copilot paketi zaten kurulu degil."
+        }
+    } catch {
+        Write-KaanUiLog -Level "WARN" -Component "AiDebloat" -Message "Copilot uygulamasi kaldirilamadi (politika yine de uygulandi): $($_.Exception.Message)"
+    }
+    return $true
+}
+
+
+# =============================================================================
+#  4. CLICK TO DO
+# =============================================================================
+function Set-KaanClickToDoState {
+    <#
+    .SYNOPSIS
+        Windows Click to Do ozelligini kapatir (HKLM + HKCU).
+    .NOTES
+        Kaynak: Win11Debloat Disable_Click_to_Do.reg
+    #>
+    [CmdletBinding()]
+    param([switch]$Undo, [switch]$DryRun)
+
+    $values = @(
+        @{ Path = "HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsAI"; Name = "DisableClickToDo"; Type = "DWord"; Value = 1 },
+        @{ Path = "HKCU:\SOFTWARE\Policies\Microsoft\Windows\WindowsAI"; Name = "DisableClickToDo"; Type = "DWord"; Value = 1 }
+    )
+    if ($Undo) {
+        return Restore-KaanPolicyBundle -BundleName "ClickToDo" -Component "AiDebloat" -DryRun:$DryRun `
+            -Defaults ($values | ForEach-Object { @{ Path = $_.Path; Name = $_.Name; Type = $_.Type; Value = 0 } })
+    }
+    return Set-KaanPolicyBundle -BundleName "ClickToDo" -Component "AiDebloat" -Values $values -DryRun:$DryRun
+}
+
+
+# =============================================================================
+#  5. UYGULAMA ICI AI AJANLARI  (Paint / Notepad / Edge)
+# =============================================================================
+function Set-KaanAppAiFeatureState {
+    <#
+    .SYNOPSIS
+        Paint, Notepad ve Edge icindeki yapay zeka ozelliklerini kapatir.
+    .NOTES
+        DIKKAT: Notepad politikasi 'HKLM\SOFTWARE\Policies\WindowsNotepad'
+        altindadir - 'Policies\Microsoft\' alt anahtari YOKTUR.
+        Edge'in GenAILocalFoundationalModelSettings degeri ters mantiklidir:
+        1 = devre disi.
+        Kaynak: Win11Debloat Disable_Paint/Notepad/Edge_AI_Features.reg
+    #>
+    [CmdletBinding()]
+    param([switch]$Undo, [switch]$DryRun)
+
+    $paint = "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\Paint"
+    $edge  = "HKLM:\SOFTWARE\Policies\Microsoft\Edge"
+    $values = @(
+        @{ Path = $paint; Name = "DisableCocreator";       Type = "DWord"; Value = 1 },
+        @{ Path = $paint; Name = "DisableGenerativeFill";  Type = "DWord"; Value = 1 },
+        @{ Path = $paint; Name = "DisableImageCreator";    Type = "DWord"; Value = 1 },
+        @{ Path = $paint; Name = "DisableGenerativeErase"; Type = "DWord"; Value = 1 },
+        @{ Path = $paint; Name = "DisableRemoveBackground";Type = "DWord"; Value = 1 },
+        @{ Path = "HKLM:\SOFTWARE\Policies\WindowsNotepad"; Name = "DisableAIFeatures"; Type = "DWord"; Value = 1 },
+        @{ Path = $edge; Name = "CopilotPageContext";            Type = "DWord"; Value = 0 },
+        @{ Path = $edge; Name = "CopilotCDPPageContext";         Type = "DWord"; Value = 0 },
+        @{ Path = $edge; Name = "EdgeEntraCopilotPageContext";   Type = "DWord"; Value = 0 },
+        @{ Path = $edge; Name = "HubsSidebarEnabled";            Type = "DWord"; Value = 0 },
+        @{ Path = $edge; Name = "EdgeHistoryAISearchEnabled";    Type = "DWord"; Value = 0 },
+        @{ Path = $edge; Name = "ComposeInlineEnabled";          Type = "DWord"; Value = 0 },
+        @{ Path = $edge; Name = "NewTabPageBingChatEnabled";     Type = "DWord"; Value = 0 },
+        @{ Path = $edge; Name = "GenAILocalFoundationalModelSettings"; Type = "DWord"; Value = 1 }
+    )
+    if ($Undo) {
+        return Restore-KaanPolicyBundle -BundleName "AppAiFeatures" -Component "AiDebloat" -DryRun:$DryRun `
+            -Defaults ($values | ForEach-Object { @{ Path = $_.Path; Name = $_.Name; Type = $_.Type; Value = 0 } })
+    }
+    return Set-KaanPolicyBundle -BundleName "AppAiFeatures" -Component "AiDebloat" -Values $values -DryRun:$DryRun
+}
+
+
+# =============================================================================
+#  6. WINDOWS 11 REKLAM VE ONERI TEMIZLIGI  (OFGB tam seti)
+# =============================================================================
+function Set-KaanWindowsAdsState {
+    <#
+    .SYNOPSIS
+        OFGB'nin temizledigi 16 reklam/oneri degerinin tamamini uygular.
+    .NOTES
+        DIKKAT - DisableSearchBoxSuggestions TERS MANTIKLIDIR: 1 = kapali.
+        Diger tum degerlerde 0 = kapali.
+        Kaynak: OFGB MainWindow.xaml.cs (13 kullanici + 3 yonetici degeri)
+    #>
+    [CmdletBinding()]
+    param([switch]$Undo, [switch]$DryRun)
+
+    $cdm = "HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\ContentDeliveryManager"
+    $adv = "HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\Advanced"
+    $values = @(
+        @{ Path = $adv; Name = "ShowSyncProviderNotifications"; Type = "DWord"; Value = 0 },
+        @{ Path = $adv; Name = "Start_IrisRecommendations";     Type = "DWord"; Value = 0 },
+        @{ Path = $cdm; Name = "RotatingLockScreenOverlayEnabled"; Type = "DWord"; Value = 0 },
+        @{ Path = $cdm; Name = "SubscribedContent-338387Enabled";  Type = "DWord"; Value = 0 },
+        @{ Path = $cdm; Name = "SubscribedContent-338393Enabled";  Type = "DWord"; Value = 0 },
+        @{ Path = $cdm; Name = "SubscribedContent-353694Enabled";  Type = "DWord"; Value = 0 },
+        @{ Path = $cdm; Name = "SubscribedContent-353696Enabled";  Type = "DWord"; Value = 0 },
+        @{ Path = $cdm; Name = "SubscribedContent-338389Enabled";  Type = "DWord"; Value = 0 },
+        @{ Path = $cdm; Name = "SubscribedContent-310093Enabled";  Type = "DWord"; Value = 0 },
+        @{ Path = "HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\UserProfileEngagement"; Name = "ScoobeSystemSettingEnabled"; Type = "DWord"; Value = 0 },
+        @{ Path = "HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\AdvertisingInfo"; Name = "Enabled"; Type = "DWord"; Value = 0 },
+        @{ Path = "HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Privacy"; Name = "TailoredExperiencesWithDiagnosticDataEnabled"; Type = "DWord"; Value = 0 },
+        @{ Path = "HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Notifications\Settings\Windows.ActionCenter.SmartOptOut"; Name = "Enabled"; Type = "DWord"; Value = 0 },
+        @{ Path = "HKCU:\SOFTWARE\Policies\Microsoft\Windows\Explorer"; Name = "DisableSearchBoxSuggestions"; Type = "DWord"; Value = 1 },
+        @{ Path = "HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Search"; Name = "BingSearchEnabled"; Type = "DWord"; Value = 0 },
+        @{ Path = "HKCU:\SOFTWARE\Policies\Microsoft\Edge"; Name = "WebWidgetAllowed"; Type = "DWord"; Value = 0 }
+    )
+    if ($Undo) {
+        $defaults = $values | ForEach-Object {
+            $default = if ($_.Name -eq "DisableSearchBoxSuggestions") { 0 } else { 1 }
+            @{ Path = $_.Path; Name = $_.Name; Type = $_.Type; Value = $default }
+        }
+        return Restore-KaanPolicyBundle -BundleName "WindowsAds" -Component "Debloat" -Defaults $defaults -DryRun:$DryRun
+    }
+    $result = Set-KaanPolicyBundle -BundleName "WindowsAds" -Component "Debloat" -Values $values -DryRun:$DryRun
+    if ($result) {
+        Write-KaanUiLog -Level "INFO" -Component "Debloat" -Message "Degisikliklerin tamaminin gorunmesi icin Explorer yeniden baslatilmali veya oturum kapatilip acilmali."
+    }
+    return $result
+}
+
+
+# =============================================================================
+#  7. HOSTS KALKANI  (StevenBlack)
+# =============================================================================
+function Install-KaanHostsShield {
+    <#
+    .SYNOPSIS
+        StevenBlack birlesik listesini hosts dosyasina isaretli blok halinde yazar.
+    .DESCRIPTION
+        Mevcut hosts dosyasi ONCE yedeklenir. Icerik
+        '# === KAANUTIL HOSTS SHIELD BASLANGIC ===' ve '... BITIS ===' sinirlari
+        arasina yazilir; boylece geri alma kullanicinin kendi girdilerine
+        DOKUNMADAN yalniz bu blogu siler.
+    #>
+    [CmdletBinding()]
+    param(
+        [ValidateSet("Base", "FakeNews", "Gambling", "Porn", "Social", "Full")]
+        [string]$Variant = "Base",
+        [switch]$Undo,
+        [switch]$DryRun
+    )
+
+    $isDryRun = $DryRun -or ($null -ne $sync -and $sync.DryRun -eq $true)
+    $hostsPath = Join-Path $env:SystemRoot "System32\drivers\etc\hosts"
+    $beginMark = "# === KAANUTIL HOSTS SHIELD BASLANGIC ==="
+    $endMark   = "# === KAANUTIL HOSTS SHIELD BITIS ==="
+
+    # ---------- Geri alma ----------
+    if ($Undo) {
+        if ($isDryRun) {
+            Write-KaanUiLog -Level "INFO" -Component "Hosts" -Message "[DryRun] hosts dosyasindaki KaanUtil blogu kaldirilacak."
+            return $true
+        }
+        try {
+            if (-not (Test-Path -LiteralPath $hostsPath)) { return $true }
+            $content = Get-Content -LiteralPath $hostsPath -Raw -Encoding UTF8
+            if ($content -notmatch [regex]::Escape($beginMark)) {
+                Write-KaanUiLog -Level "INFO" -Component "Hosts" -Message "KaanUtil hosts blogu bulunamadi; degisiklik yok."
+                return $true
+            }
+            $pattern = '(?s)\r?\n?' + [regex]::Escape($beginMark) + '.*?' + [regex]::Escape($endMark) + '\r?\n?'
+            $cleaned = [regex]::Replace($content, $pattern, "`r`n")
+            [IO.File]::WriteAllText($hostsPath, $cleaned, (New-Object Text.UTF8Encoding($false)))
+            ipconfig /flushdns | Out-Null
+            Write-KaanUiLog -Level "SUCCESS" -Component "Hosts" -Message "hosts kalkani kaldirildi; kullanici girdileri korundu."
+            return $true
+        } catch {
+            Write-KaanUiLog -Level "ERROR" -Component "Hosts" -Message "hosts blogu kaldirilamadi: $($_.Exception.Message)"
+            return $false
+        }
+    }
+
+    # ---------- Uygulama ----------
+    $variantPath = switch ($Variant) {
+        "Base"     { "hosts" }
+        "FakeNews" { "alternates/fakenews/hosts" }
+        "Gambling" { "alternates/gambling/hosts" }
+        "Porn"     { "alternates/porn/hosts" }
+        "Social"   { "alternates/social/hosts" }
+        "Full"     { "alternates/fakenews-gambling-porn-social/hosts" }
+    }
+    $url = "https://raw.githubusercontent.com/StevenBlack/hosts/master/$variantPath"
+
+    if ($isDryRun) {
+        Write-KaanUiLog -Level "INFO" -Component "Hosts" -Message "[DryRun] $url indirilip hosts dosyasina isaretli blok olarak yazilacak."
+        return $true
+    }
+
+    try {
+        $backupDir = Get-KaanBackupRoot
+        if (-not (Test-Path -LiteralPath $backupDir)) { New-Item -Path $backupDir -ItemType Directory -Force | Out-Null }
+        Copy-Item -LiteralPath $hostsPath -Destination (Join-Path $backupDir ("hosts_{0}.bak" -f (Get-Date -Format 'yyyyMMdd_HHmmss'))) -Force
+
+        try {
+            [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+        } catch {
+            Write-KaanUiLog -Level "DEBUG" -Component "Hosts" -Message "TLS 1.2 zorlanamadi: $($_.Exception.Message)"
+        }
+
+        $previousProgress = $ProgressPreference
+        $ProgressPreference = 'SilentlyContinue'
+        $downloaded = $null
+        try {
+            $downloaded = (Invoke-WebRequest -Uri $url -UseBasicParsing -ErrorAction Stop).Content
+            $sourceLabel = $url
+        } catch {
+            # Cevrimdisi / DNS engelli ortam: yerel depo hub'inda StevenBlack/hosts
+            # klonu varsa ondan okunur. Hub'da klasor adi depo adindan FARKLI
+            # olabildigi icin (olculdu: "StevenBlack-hosts") cozum git origin uzerinden.
+            Write-KaanUiLog -Level "WARN" -Component "Hosts" -Message "Liste indirilemedi ($($_.Exception.Message)); yerel depo hub'i deneniyor."
+            $localHosts = Get-KaanRepoHubPath -Repo 'StevenBlack/hosts' -RelativePath 'hosts'
+            if (-not [string]::IsNullOrWhiteSpace($localHosts)) {
+                $downloaded = [IO.File]::ReadAllText($localHosts)
+                $sourceLabel = $localHosts
+                Write-KaanUiLog -Level "INFO" -Component "Hosts" -Message "Yerel hub kopyasi kullaniliyor: $localHosts"
+            }
+        } finally {
+            $ProgressPreference = $previousProgress
+        }
+
+        if ([string]::IsNullOrWhiteSpace($downloaded)) {
+            throw "Engelleme listesi ne indirilebildi ne de yerel hub'da bulundu."
+        }
+
+        # Yalniz gercek yonlendirme satirlarini al; listenin kendi yorum basligini alma.
+        $entries = @($downloaded -split "`r?`n" | Where-Object { $_ -match '^\s*0\.0\.0\.0\s+\S' })
+        if ($entries.Count -lt 100) { throw "Indirilen liste beklenenden kucuk ($($entries.Count) satir); yazilmadi." }
+
+        # Once eski blogu temizle (yeniden uygulamada cift yazmayi onler).
+        $current = Get-Content -LiteralPath $hostsPath -Raw -Encoding UTF8
+        $pattern = '(?s)\r?\n?' + [regex]::Escape($beginMark) + '.*?' + [regex]::Escape($endMark) + '\r?\n?'
+        $current = [regex]::Replace($current, $pattern, "`r`n").TrimEnd()
+
+        $block = New-Object System.Text.StringBuilder
+        [void]$block.AppendLine($current)
+        [void]$block.AppendLine("")
+        [void]$block.AppendLine($beginMark)
+        [void]$block.AppendLine("# Kaynak : $sourceLabel")
+        [void]$block.AppendLine("# Tarih  : $(Get-Date -Format 'yyyy-MM-dd HH:mm')")
+        [void]$block.AppendLine("# Girdi  : $($entries.Count)")
+        foreach ($entry in $entries) { [void]$block.AppendLine($entry.Trim()) }
+        [void]$block.AppendLine($endMark)
+
+        [IO.File]::WriteAllText($hostsPath, $block.ToString(), (New-Object Text.UTF8Encoding($false)))
+        ipconfig /flushdns | Out-Null
+        Write-KaanUiLog -Level "SUCCESS" -Component "Hosts" -Message "hosts kalkani uygulandi: $($entries.Count) alan adi engellendi ($Variant)."
+        return $true
+    } catch {
+        Write-KaanUiLog -Level "ERROR" -Component "Hosts" -Message "hosts kalkani uygulanamadi: $($_.Exception.Message)"
+        return $false
+    }
+}
+
+function Invoke-KaanWindowsPolish {
+    <#
+    .SYNOPSIS
+        Windows arayuz, gecikme ve politika iyilestirmelerini topluca calistirir.
+    #>
+    [CmdletBinding()]
+    param([switch]$DryRun)
+
+    # Set-KaanWindowsAdsState'in parametreleri YALNIZCA -Undo ve -DryRun'dir.
+    # Onceki surum var olmayan -Disabled parametresini geciriyordu: cagri
+    # ParameterBindingException firlatiyor, akis bir sonraki satirdan devam edip
+    # kosulsuz $true donuyordu. Yani reklam temizligi HIC calismiyor ama fonksiyon
+    # "basarili" raporluyordu. Uygulama yonu = -Undo VERILMEMESI demektir.
+    $netSonucu = Set-KaanNetworkAdapterPolicy -Mode LowLatencyRss -DryRun:$DryRun
+    $sonuclar = @(
+        (Set-KaanForegroundPriority -DryRun:$DryRun),
+        (Set-KaanMmcssResponsiveness -DryRun:$DryRun),
+        $netSonucu,
+        (Set-KaanWindowsAdsState -DryRun:$DryRun)
+    )
+
+    # Alt adimlarin sonucu artik yutulmuyor; biri basarisizsa fonksiyon da basarisiz.
+    $basarisiz = @($sonuclar | Where-Object { $_ -is [bool] -and -not $_ }).Count
+    if ($basarisiz -gt 0) {
+        Write-KaanUiLog -Level "ERROR" -Component "Polish" -Message "Windows iyilestirme adimlarindan $basarisiz tanesi basarisiz oldu (24H2 varsayili degerler dokumante onaylandi)."
+        return $false
+    }
+    return $true
+}

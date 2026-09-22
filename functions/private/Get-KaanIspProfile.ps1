@@ -1,0 +1,104 @@
+function Get-KaanIspProfile {
+    <#
+    .SYNOPSIS
+        Gercek ISS'i tespit edip en uygun GoodbyeDPI profilini dondurur.
+    .DESCRIPTION
+        ONCEKI SURUMDEKI HATA (bulgu K-10): Auto-Select,
+        Win32_NetworkAdapterConfiguration.Description alanini okuyup icinde
+        "Superonline" ariyordu. O alan AGDA KULLANILAN DONANIMIN adidir
+        ("Intel(R) Ethernet Connection I219-V"), ISS'in adi degildir -
+        dolayisiyla otomatik secim HICBIR ZAMAN calismiyordu.
+
+        Dogru yontem, cikis yolundaki ilk hop'larin ters DNS adlarina bakmaktir;
+        Turkiye omurgalarinda bu adlar ISS'i acikca ele verir
+        (ornegin *.ttnet.com.tr, *.superonline.net, *.turk.net, *.turksat.com.tr).
+    .OUTPUTS
+        PSCustomObject: Isp, Profile, Method, Confidence, Hops
+    #>
+    [CmdletBinding()]
+    param(
+        [int]$MaxHops = 4,
+        [int]$TimeoutMs = 1200
+    )
+
+    # Hop adi deseni -> (ISS adi, profil) esleme. Sira onemli: once ozel, sonra genel.
+    $signatures = @(
+        @{ Pattern = 'superonline|turkcell|tellcom';       Isp = 'Turkcell Superonline'; Profile = 'Superonline' },
+        @{ Pattern = 'turk\.net|turknet';                  Isp = 'TurkNet';              Profile = 'TurkNet' },
+        @{ Pattern = 'vodafone';                           Isp = 'Vodafone Net';         Profile = 'Vodafone' },
+        @{ Pattern = 'millenicom';                         Isp = 'Millenicom';           Profile = 'Millenicom' },
+        @{ Pattern = 'turksat|kablonet|kablo';             Isp = 'Kablonet / Turksat';   Profile = 'Kablonet' },
+        @{ Pattern = 'ttnet|turktelekom|turk-telekom|ttn'; Isp = 'Turk Telekom / TTNET'; Profile = 'TurkTelekom' }
+    )
+
+    $result = [pscustomobject]@{
+        Isp        = 'Bilinmiyor'
+        Profile    = 'TurkiyeGenel'
+        Method     = 'varsayilan'
+        Confidence = 'dusuk'
+        Hops       = @()
+    }
+
+    $hopNames = New-Object System.Collections.Generic.List[string]
+
+    # --- 1. Yol: ilk hop'larin ters DNS adlari ---
+    try {
+        $trace = Test-NetConnection -ComputerName '1.1.1.1' -TraceRoute -WarningAction SilentlyContinue -ErrorAction Stop
+        $hops  = @($trace.TraceRoute | Select-Object -First $MaxHops)
+
+        foreach ($hop in $hops) {
+            if ([string]::IsNullOrWhiteSpace($hop)) { continue }
+            try {
+                $ptr = Resolve-DnsName -Name $hop -Type PTR -DnsOnly -QuickTimeout -ErrorAction Stop |
+                       Select-Object -First 1 -ExpandProperty NameHost
+                if ($ptr) { $hopNames.Add([string]$ptr) }
+            } catch {
+                # PTR kaydi olmayan hop normaldir; sessizce atla.
+                Write-KaanUiLog -Level "DEBUG" -Component "IspDetect" -Message "PTR yok: $hop"
+            }
+        }
+    } catch {
+        Write-KaanUiLog -Level "DEBUG" -Component "IspDetect" -Message "Traceroute basarisiz: $($_.Exception.Message)"
+    }
+
+    $result.Hops = $hopNames.ToArray()
+
+    foreach ($sig in $signatures) {
+        foreach ($name in $hopNames) {
+            if ($name -match $sig.Pattern) {
+                $result.Isp        = $sig.Isp
+                $result.Profile    = $sig.Profile
+                $result.Method     = 'traceroute-ptr'
+                $result.Confidence = 'yuksek'
+                return $result
+            }
+        }
+    }
+
+    # --- 2. Yol: kendi genel IP'mizin ters DNS'i ---
+    try {
+        $publicIp = (Invoke-RestMethod -Uri 'https://api.ipify.org?format=json' -TimeoutSec 6 -ErrorAction Stop).ip
+        if ($publicIp) {
+            $ptr = Resolve-DnsName -Name $publicIp -Type PTR -DnsOnly -QuickTimeout -ErrorAction SilentlyContinue |
+                   Select-Object -First 1 -ExpandProperty NameHost
+            if ($ptr) {
+                $hopNames.Add([string]$ptr)
+                $result.Hops = $hopNames.ToArray()
+                foreach ($sig in $signatures) {
+                    if ($ptr -match $sig.Pattern) {
+                        $result.Isp        = $sig.Isp
+                        $result.Profile    = $sig.Profile
+                        $result.Method     = 'public-ip-ptr'
+                        $result.Confidence = 'orta'
+                        return $result
+                    }
+                }
+            }
+        }
+    } catch {
+        Write-KaanUiLog -Level "DEBUG" -Component "IspDetect" -Message "Genel IP sorgusu basarisiz: $($_.Exception.Message)"
+    }
+
+    Write-KaanUiLog -Level "WARN" -Component "IspDetect" -Message "ISS tespit edilemedi; guvenli varsayilan 'TurkiyeGenel' profili kullanilacak."
+    return $result
+}

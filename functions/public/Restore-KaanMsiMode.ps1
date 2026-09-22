@@ -1,0 +1,99 @@
+﻿function Restore-KaanMsiMode {
+    <#
+    .SYNOPSIS
+        Daha önce alınan MSI durumu yedeğini geri yükler.
+    #>
+    [CmdletBinding()]
+    param(
+        [string]$BackupPath,
+        [switch]$DryRun
+    )
+
+    $isDryRun = $DryRun -or ($null -ne $sync -and $sync.DryRun -eq $true)
+    Write-KaanUiLog -Level "INFO" -Component "MSI" -Message "MSI durumu geri yükleniyor..."
+
+    $backupDir = if ($sync -and $sync.winutildir) { Join-Path $sync.winutildir "backups" } else { "$env:ProgramData\KaanToolbox\backups" }
+    $targetFile = $BackupPath
+    # Yedegi biz mi sectik? Kullanici -BackupPath ile KENDI dosyasini verdiyse
+    # onu emekliye AYIRMAYIZ; kendi dosyasinin yeniden adlandirilmasi surpriz olur.
+    $autoSelected = $false
+
+    if ([string]::IsNullOrWhiteSpace($targetFile)) {
+        # EN ESKI yedek secilir - EN YENI DEGIL. En yeni yedek, islemin IKINCI
+        # kez uygulandigi andaki (yani ZATEN DEGISTIRILMIS) durumu icerir; onu
+        # geri yuklemek sessiz bir NO-OP'tur. Gercek Windows orijinali ILK
+        # yedektedir (olculdu).
+        $original = Get-KaanOriginalBackupFile -BackupDirectory $backupDir -Filter 'MsiState_*.json'
+        if ($original) { $targetFile = $original.FullName; $autoSelected = $true }
+    }
+
+    if (-not $targetFile -or -not (Test-Path -LiteralPath $targetFile)) {
+        Write-KaanUiLog -Level "WARN" -Component "MSI" -Message "Geri yüklenecek MSI yedek dosyası bulunamadı."
+        return $false
+    }
+
+    try {
+        $state = Get-Content -LiteralPath $targetFile -Raw -Encoding UTF8 | ConvertFrom-Json
+        foreach ($d in $state) {
+            if ($isDryRun) {
+                Write-KaanUiLog -Level "INFO" -Component "MSI" -Message "[DryRun] $($d.Name) -> Eski MSI: $($d.OldMsi), Eski Öncelik: $($d.OldPriority)"
+                continue
+            }
+
+            if ($null -eq $d.OldMsi) {
+                if (Test-Path -LiteralPath $d.MsiRegPath) {
+                    Remove-ItemProperty -Path $d.MsiRegPath -Name "MSISupported" -ErrorAction SilentlyContinue
+                }
+            } else {
+                if (-not (Test-Path -LiteralPath $d.MsiRegPath)) {
+                    New-Item -Path $d.MsiRegPath -ItemType Directory -Force | Out-Null
+                }
+                Set-ItemProperty -Path $d.MsiRegPath -Name "MSISupported" -Value ([int]$d.OldMsi) -Type DWord -Force -ErrorAction Stop
+            }
+
+            # MessageNumberLimit geri alma. Yedek surum 1 dosyalarinda bu alan
+            # BULUNMAZ; o durumda $null gelir ve degeri silmek yerine DOKUNULMAZ,
+            # aksi halde eski bir yedekle geri alma kullanicinin kendi ayarini
+            # sessizce siler.
+            if ($null -ne $d.PSObject.Properties['OldMessageLimit']) {
+                if ($null -eq $d.OldMessageLimit) {
+                    if (Test-Path -LiteralPath $d.MsiRegPath) {
+                        Remove-ItemProperty -Path $d.MsiRegPath -Name "MessageNumberLimit" -ErrorAction SilentlyContinue
+                    }
+                } else {
+                    if (-not (Test-Path -LiteralPath $d.MsiRegPath)) {
+                        New-Item -Path $d.MsiRegPath -ItemType Directory -Force | Out-Null
+                    }
+                    Set-ItemProperty -Path $d.MsiRegPath -Name "MessageNumberLimit" -Value ([int]$d.OldMessageLimit) -Type DWord -Force -ErrorAction Stop
+                }
+            }
+
+            if ($d.AffinityRegPath) {
+                if ($null -eq $d.OldPriority) {
+                    if (Test-Path -LiteralPath $d.AffinityRegPath) {
+                        Remove-ItemProperty -Path $d.AffinityRegPath -Name "DevicePriority" -ErrorAction SilentlyContinue
+                    }
+                } else {
+                    if (-not (Test-Path -LiteralPath $d.AffinityRegPath)) {
+                        New-Item -Path $d.AffinityRegPath -ItemType Directory -Force | Out-Null
+                    }
+                    Set-ItemProperty -Path $d.AffinityRegPath -Name "DevicePriority" -Value ([int]$d.OldPriority) -Type DWord -Force -ErrorAction Stop
+                }
+            }
+            Write-KaanUiLog -Level "SUCCESS" -Component "MSI" -Message "Aygıt eski durumuna döndürüldü: $($d.Name)"
+        }
+        Write-KaanUiLog -Level "SUCCESS" -Component "MSI" -Message "MSI durumu başarıyla geri yüklendi: $targetFile"
+
+        # Sistem ARTIK orijinal durumda. Yedek oldugu gibi kalirsa
+        # Enable-KaanMsiMode "zaten yedek var" deyip TAZE orijinali kacirir ve
+        # bundan sonraki tum geri almalar bayat veriye dayanir. Emekliye ayirma
+        # bu dongusu kirar. DryRun'da dosyaya DOKUNULMAZ.
+        if ($autoSelected -and -not $isDryRun) {
+            Set-KaanBackupFileRestored -Path $targetFile -Component "MSI" | Out-Null
+        }
+        return $true
+    } catch {
+        Write-KaanUiLog -Level "ERROR" -Component "MSI" -Message "MSI durumu geri yüklenemedi: $($_.Exception.Message)"
+        return $false
+    }
+}

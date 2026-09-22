@@ -1,0 +1,243 @@
+﻿function Invoke-KaanStealerHunter {
+    <#
+    .SYNOPSIS
+        Performs deep memory, persistence, and filesystem scan for infostealer malware families.
+    .DESCRIPTION
+        Inspects running processes, temp dropper paths, Discord/Telegram session files,
+        browser profile hooks, and startup persistence mechanisms to detect active
+        InfoStealer infections (Lumma, RedLine, Stealc, Vidar, Token Grabbers).
+    #>
+    [CmdletBinding()]
+    param(
+        [switch]$DeepScan
+    )
+
+    Write-KaanUiLog -Level "INFO" -Component "StealerHunter" -Message "Stealer ve bellek tehdit avcisi baslatiliyor..."
+
+    $findings = New-Object System.Collections.Generic.List[psobject]
+    $tempPath = [Environment]::GetEnvironmentVariable("TEMP")
+    $appData = [Environment]::GetFolderPath([Environment+SpecialFolder]::ApplicationData)
+    $localAppData = [Environment]::GetFolderPath([Environment+SpecialFolder]::LocalApplicationData)
+    $userProfile = [Environment]::GetFolderPath([Environment+SpecialFolder]::UserProfile)
+
+    # 1. Bellek & Süreç Taraması (Geçici ve Şüpheli Yollardan Çalışan EXE'ler)
+    try {
+        $processes = Get-CimInstance Win32_Process -ErrorAction SilentlyContinue
+        foreach ($proc in $processes) {
+            $path = [string]$proc.ExecutablePath
+            if ([string]::IsNullOrWhiteSpace($path)) { continue }
+
+            $isSuspiciousPath = ($path.StartsWith($tempPath, [System.StringComparison]::OrdinalIgnoreCase)) -or `
+                                ($path.StartsWith("$localAppData\Temp", [System.StringComparison]::OrdinalIgnoreCase)) -or `
+                                ($path.StartsWith("$userProfile\AppData\Local\Programs\Common", [System.StringComparison]::OrdinalIgnoreCase)) -or `
+                                ($path.IndexOf('\Users\Public\', [System.StringComparison]::OrdinalIgnoreCase) -ge 0)
+
+            # Bilinen meşru sistem süreçleri ve geliştirici araçları hariç tutulur.
+            #
+            # ATLATMA: onceki kosul TAM YOL uzerinde ALT DIZE ariyordu
+            # ($path -like "*Microsoft*" ...). Yani saldirgan
+            #   %TEMP%\Microsoft\stealer.exe
+            # yoluna kurulunca surec "mesru" sayilip taramadan tamamen dusuyordu -
+            # supheli dizin kontrolunu onemsiz bir klasor adiyla atlatmak yeterliydi.
+            # Ayrica -like kultur duyarlidir; tr-TR'de buyuk harfli "WINDOWS"
+            # eslesmezdi.
+            #
+            # Artik yol, gercek kurulum KOKLERINE gore ONEK olarak dogrulanir.
+            $legitRoots = @()
+            foreach ($rootPath in @($env:SystemRoot, $env:ProgramFiles, ${env:ProgramFiles(x86)})) {
+                if (-not [string]::IsNullOrWhiteSpace($rootPath)) { $legitRoots += $rootPath }
+            }
+            if (-not [string]::IsNullOrWhiteSpace($localAppData)) {
+                $legitRoots += (Join-Path $localAppData 'Programs\Microsoft VS Code')
+            }
+
+            $isLegit = $false
+            foreach ($legitRoot in $legitRoots) {
+                if ($path.StartsWith($legitRoot, [System.StringComparison]::OrdinalIgnoreCase)) { $isLegit = $true; break }
+            }
+
+            if ($isSuspiciousPath -and -not $isLegit) {
+                $findings.Add([pscustomobject]@{
+                    Category    = "Supheli Bellek Sureci"
+                    Target      = "$($proc.Name) (PID: $($proc.ProcessId))"
+                    Path        = $path
+                    Severity    = "Yuksek"
+                    Description = "Surec gecici veya gizli kullanici dizininden calisiyor (Stealer/Dropper davranisi)."
+                })
+                Write-KaanUiLog -Level "WARN" -Component "StealerHunter" -Message "[TEHDIT] Supheli calisan surec: $($proc.Name) -> $path"
+            }
+        }
+    } catch { Write-KaanUiLog -Level "WARN" -Component "StealerHunter" -Message "Calisan surec taramasi tamamlanamadi: $($_.Exception.Message)" }
+
+    # 2. Discord / Kripto Cüzdan Enjeksiyon Taraması (Token Grabber Kancaları)
+    $discordPaths = @(
+        "$appData\discord",
+        "$appData\discordcanary",
+        "$appData\discordptb"
+    )
+    foreach ($dp in $discordPaths) {
+        if (Test-Path -LiteralPath $dp) {
+            try {
+                $coreFiles = Get-ChildItem -Path "$dp\*\modules\discord_desktop_core-*\discord_desktop_core\index.js" -ErrorAction SilentlyContinue
+                foreach ($cf in $coreFiles) {
+                    $content = Get-Content -LiteralPath $cf.FullName -Raw -ErrorAction SilentlyContinue
+                    $isGrabber = $content -and (
+                        ($content -match '(?i)discord(app)?\.com/api/webhooks/\d+/') -or
+                        ($content -match '(?i)api/webhooks/\d+/') -or
+                        ($content -match '(?i)(webhook|exfil|grabber|stealer).*(http|https)://') -or
+                        ($content -match '(?i)eval\s*\(\s*Buffer\.from\(')
+                    )
+                    if ($isGrabber) {
+                        $findings.Add([pscustomobject]@{
+                            Category    = "Discord Token Grabber"
+                            Target      = $cf.Name
+                            Path        = $cf.FullName
+                            Severity    = "Kritik"
+                            Description = "Discord desktop_core dosyasi modifiye edilmis; oturum tokeni calinma riski var."
+                        })
+                        Write-KaanUiLog -Level "ERROR" -Component "StealerHunter" -Message "[KRITIK] Discord Token Grabber kancasi tespit edildi: $($cf.FullName)"
+                    }
+                }
+            } catch { Write-KaanUiLog -Level "WARN" -Component "StealerHunter" -Message "Discord kurulum dizini incelenemedi: $($_.Exception.Message)" }
+        }
+    }
+
+    # 3. Şüpheli Başlangıç Kancaları (Run / RunOnce)
+    $runKeys = @(
+        "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run",
+        "HKCU:\Software\Microsoft\Windows\CurrentVersion\RunOnce",
+        "HKLM:\Software\Microsoft\Windows\CurrentVersion\Run"
+    )
+    foreach ($rk in $runKeys) {
+        if (Test-Path -LiteralPath $rk) {
+            try {
+                $props = Get-ItemProperty -LiteralPath $rk -ErrorAction SilentlyContinue
+                foreach ($p in $props.PSObject.Properties) {
+                    if ($p.Name -in @("PSPath", "PSParentPath", "PSChildName", "PSDrive", "PSProvider")) { continue }
+                    $val = [string]$p.Value
+                    if ($val -like "*\Temp\*" -or $val -like "*\AppData\Roaming\*.exe" -or $val -like "*powershell*-enc*" -or $val -like "*mshta*") {
+                        $findings.Add([pscustomobject]@{
+                            Category    = "Zararli Baslangic Kaliciligi"
+                            Target      = $p.Name
+                            Path        = $val
+                            Severity    = "Yuksek"
+                            Description = "Baslangic kaydinda gizli dropper veya karartilmis komut tespit edildi."
+                        })
+                        Write-KaanUiLog -Level "WARN" -Component "StealerHunter" -Message "[TEHDIT] Supheli baslangic kaydi: $($p.Name) -> $val"
+                    }
+                }
+            } catch { Write-KaanUiLog -Level "WARN" -Component "StealerHunter" -Message "Baslangic kayit defteri anahtari okunamadi: $($_.Exception.Message)" }
+        }
+    }
+
+    # 4. Hassas Kimlik Bilgisi ve Oturum Dosyalari Taramasi (Telegram tdata, SSH, Git, Bulut ve Gelistirici Staging)
+    # GUVENLIK INVARIANTI: Dosya icerikleri (parola, token, anahtar) ASLA okunmaz veya loglanmaz; yalnizca yol ve meta veri raporlanir.
+    $credentialStagingPaths = @(
+        (Join-Path $tempPath "tdata"),
+        (Join-Path $tempPath "wallets"),
+        (Join-Path $tempPath "passwords.txt"),
+        (Join-Path $tempPath "cookies.txt"),
+        (Join-Path $tempPath "credentials.txt"),
+        (Join-Path $tempPath "autofill.txt"),
+        (Join-Path $tempPath "information.txt"),
+        (Join-Path $tempPath "system_info.txt"),
+        (Join-Path $tempPath "CreditCards.txt"),
+        (Join-Path $tempPath "History.txt"),
+        (Join-Path $tempPath "InstalledSoftware.txt"),
+        (Join-Path $tempPath "User Data"),
+        (Join-Path $tempPath "Steam"),
+        (Join-Path $tempPath ".aws"),
+        (Join-Path $tempPath ".netrc"),
+        (Join-Path $tempPath "id_rsa"),
+        (Join-Path $tempPath "id_ed25519")
+    )
+    foreach ($cs in $credentialStagingPaths) {
+        if (Test-Path -LiteralPath $cs) {
+            $findings.Add([pscustomobject]@{
+                Category    = "Stealer Staging Dosyasi"
+                Target      = (Split-Path $cs -Leaf)
+                Path        = $cs
+                Severity    = "Kritik"
+                Description = "Gecici dizinde tipik InfoStealer veri toplama/paketleme dosyasi tespit edildi."
+            })
+            Write-KaanUiLog -Level "ERROR" -Component "StealerHunter" -Message "[KRITIK] Stealer exfil staging dosyasi bulundu: $cs"
+        }
+    }
+
+    # 5. Sezgisel Bellek İçi Grabber & Oturum Sorgulayıcı Taraması
+    try {
+        $processesWithCmd = Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object {
+            $_.CommandLine -and (
+                $_.CommandLine -match '(?i)discord.*Local Storage.*leveldb' -or
+                $_.CommandLine -match '(?i)(Login Data|cookies\.sqlite|key4\.db)'
+            )
+        }
+        foreach ($p in $processesWithCmd) {
+            $procName = [string]$p.Name
+            # Tarayıcılar ve Discord'un kendisi hariç tutulur
+            if ($procName -notmatch '(?i)(chrome|brave|msedge|opera|firefox|discord)') {
+                $findings.Add([pscustomobject]@{
+                    Category    = "Bellek-Ici Grabber / Sezgisel Tehdit"
+                    Target      = "$procName (PID: $($p.ProcessId))"
+                    Path        = [string]$p.ExecutablePath
+                    Severity    = "Kritik"
+                    Description = "Yetkisiz surec Discord veya tarayici oturum veritabanina erismeye calisiyor."
+                })
+                Write-KaanUiLog -Level "ERROR" -Component "StealerHunter" -Message "[KRITIK] Bellek ici grabber suphesi: $procName (PID $($p.ProcessId))"
+            }
+        }
+    } catch {
+        Write-KaanUiLog -Level "DEBUG" -Component "StealerHunter" -Message "Sezgisel surec denetimi atlandi: $($_.Exception.Message)"
+    }
+
+    # 6. Canary Bal Kupu (Honeytoken Tripwire) Butunluk ve Erisim Taramasi
+    try {
+        $canaryDir = Join-Path $userProfile ".kaan_canary_vault"
+        $manifestFile = Join-Path $canaryDir "canary_manifest.json"
+        if (Test-Path -LiteralPath $manifestFile) {
+            $manifestContent = Get-Content -LiteralPath $manifestFile -Raw -Encoding UTF8 -ErrorAction SilentlyContinue
+            if ($manifestContent) {
+                $manifestItems = @($manifestContent | ConvertFrom-Json -ErrorAction SilentlyContinue)
+                foreach ($item in $manifestItems) {
+                    $cPath = [string]$item.Path
+                    $cName = [string]$item.Name
+                    $expectedHash = [string]$item.Hash
+                    if ([string]::IsNullOrWhiteSpace($cPath)) { continue }
+
+                    if (-not (Test-Path -LiteralPath $cPath)) {
+                        $findings.Add([pscustomobject]@{
+                            Category    = "Canary Bal Kupu Tuzagi Tetiklendi"
+                            Target      = "$cName (Silinmis)"
+                            Path        = $cPath
+                            Severity    = "Kritik"
+                            Description = "Canary bal kupu tuzak dosyasi silinmis! Aktif bir InfoStealer veya Fidye Yazilimi temizlik/calma hareketi olabilir."
+                        })
+                        Write-KaanUiLog -Level "ERROR" -Component "StealerHunter" -Message "[KRITIK] CANARY TRAP TETIKLENDI (Tuzak silinmis): $cPath"
+                    } else {
+                        $currHash = (Get-FileHash -LiteralPath $cPath -Algorithm SHA256 -ErrorAction SilentlyContinue).Hash
+                        if (-not [string]::IsNullOrWhiteSpace($expectedHash) -and $currHash -ne $expectedHash) {
+                            $findings.Add([pscustomobject]@{
+                                Category    = "Canary Bal Kupu Tuzagi Tetiklendi"
+                                Target      = "$cName (Degistirilmis)"
+                                Path        = $cPath
+                                Severity    = "Kritik"
+                                Description = "Canary bal kupu tuzak dosyasinin hash degeri degismis! Dosyaya yetkisiz erisim veya degisiklik gerceklesti."
+                            })
+                            Write-KaanUiLog -Level "ERROR" -Component "StealerHunter" -Message "[KRITIK] CANARY TRAP TETIKLENDI (Tuzak modifiye edilmis): $cPath"
+                        }
+                    }
+                }
+            }
+        }
+    } catch {
+        Write-KaanUiLog -Level "DEBUG" -Component "StealerHunter" -Message "Canary tuzak denetimi atlandi: $($_.Exception.Message)"
+    }
+
+    if ($findings.Count -eq 0) {
+        Write-KaanUiLog -Level "SUCCESS" -Component "StealerHunter" -Message "Sistem temiz! Aktif Stealer, Token Grabber veya bellek tehdidi bulunamadi."
+    } else {
+        Write-KaanUiLog -Level "WARN" -Component "StealerHunter" -Message "Toplam $($findings.Count) adet riskli oge tespit edildi. Ayrintilar gunlukte listelendi."
+    }
+
+    return $findings.ToArray()
+}

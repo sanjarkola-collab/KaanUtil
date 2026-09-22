@@ -1,0 +1,3769 @@
+﻿{
+  "win11debloat": {
+    "category": "Pro Tools",
+    "content": "Win11Debloat (Raphire)",
+    "description": "Windows 11 telemetri, bloatware ve gereksiz uygulamalari kaldiran acik kaynakli PowerShell betigi.",
+    "winget": "",
+    "choco": "",
+    "scoop": "",
+    "link": "https://github.com/Raphire/Win11Debloat",
+    "foss": true,
+    "upstream": {
+      "type": "ps-script",
+      "url": "https://raw.githubusercontent.com/Raphire/Win11Debloat/master/Win11Debloat.ps1",
+      "repo": "Raphire/Win11Debloat"
+    }
+  },
+  "1password": {
+    "choco": "1password",
+    "description": "Parolalari guvenle saklayip yoneten sifre kasasi uygulamasi.",
+    "winget": "AgileBits.1Password",
+    "content": "1Password",
+    "link": "https://1password.com/",
+    "foss": false,
+    "category": "Utilities"
+  },
+  "7zip": {
+    "kaanSelect": true,
+    "choco": "7zip",
+    "description": "Yuksek sikistirma oranina sahip acik kaynakli dosya arsivleyicisi.",
+    "winget": "7zip.7zip",
+    "content": "7-Zip",
+    "link": "https://www.7-zip.org/",
+    "foss": true,
+    "category": "Utilities"
+  },
+  "adobereader": {
+    "choco": "adobereader",
+    "description": "PDF belgelerini goruntulemek ve yazdirmak icin standart PDF okuyucu.",
+    "winget": "Adobe.Acrobat.Reader.64-bit",
+    "content": "Adobe Acrobat Reader",
+    "link": "https://www.adobe.com/acrobat/pdf-reader.html",
+    "foss": false,
+    "category": "Document"
+  },
+  "advancedip": {
+    "choco": "advanced-ip-scanner",
+    "description": "Yerel agdaki cihazlari, paylasimlari ve acik portlari hizla tarayan ag tarayicisi.",
+    "winget": "Famatech.AdvancedIPScanner",
+    "content": "Advanced IP Scanner",
+    "link": "https://www.advanced-ip-scanner.com/",
+    "foss": false,
+    "category": "Pro Tools"
+  },
+  "aimp": {
+    "choco": "aimp",
+    "description": "Genis bicim destegi, calma listeleri ve ozellestirilebilir arayuze sahip muzik calar.",
+    "winget": "AIMP.AIMP",
+    "content": "AIMP (Music Player)",
+    "link": "https://www.aimp.ru/",
+    "foss": false,
+    "category": "Multimedia Tools"
+  },
+  "angryipscanner": {
+    "choco": "angryip",
+    "description": "Hizli IP adres ve port tarama araci.",
+    "winget": "angryziber.AngryIPScanner",
+    "content": "Angry IP Scanner",
+    "link": "https://angryip.org/",
+    "foss": true,
+    "category": "Pro Tools"
+  },
+  "anydesk": {
+    "choco": "anydesk",
+    "description": "Hizli ve guvenli uzaktan masaustu baglanti istemcisi.",
+    "winget": "AnyDesk.AnyDesk",
+    "content": "AnyDesk",
+    "link": "https://anydesk.com/",
+    "foss": false,
+    "category": "Pro Tools"
+  },
+  "aria2": {
+    "kaanSelect": true,
+    "choco": "aria2",
+    "description": "Cok kaynakli ve cok protokollu hafif indirme istemcisi.",
+    "winget": "aria2.aria2",
+    "content": "aria2",
+    "link": "https://aria2.github.io/",
+    "foss": true,
+    "category": "Utilities"
+  },
+  "audacity": {
+    "kaanSelect": true,
+    "choco": "audacity",
+    "description": "Acik kaynakli cok kanalli ses kayit ve duzenleme yazilimi.",
+    "winget": "Audacity.Audacity",
+    "content": "Audacity",
+    "link": "https://www.audacityteam.org/",
+    "foss": true,
+    "category": "Multimedia Tools"
+  },
+  "autohotkey": {
+    "choco": "autohotkey",
+    "description": "Windows tus atama, makro ve otomatiklestirme betik dili.",
+    "winget": "AutoHotkey.AutoHotkey",
+    "content": "AutoHotkey v2",
+    "link": "https://www.autohotkey.com/",
+    "foss": true,
+    "category": "Development"
+  },
+  "autoruns": {
+    "choco": "autoruns",
+    "description": "Sysinternals: acilista ve oturum acmada calisan tum programlari listeler.",
+    "winget": "Microsoft.Sysinternals.Autoruns",
+    "content": "Autoruns",
+    "link": "https://learn.microsoft.com/en-us/sysinternals/downloads/autoruns",
+    "foss": false,
+    "category": "Pro Tools"
+  },
+  "bat": {
+    "kaanSelect": true,
+    "choco": "bat",
+    "description": "Sozdizimi vurgulama ve Git entegrasyonlu cat klonu.",
+    "winget": "sharkdp.bat",
+    "content": "Bat (Renkli Cat)",
+    "link": "https://github.com/sharkdp/bat",
+    "foss": true,
+    "category": "Utilities"
+  },
+  "battlenet": {
+    "choco": "na",
+    "description": "Activision Blizzard oyunlari icin resmi oyun baslatici.",
+    "winget": "Blizzard.BattleNet",
+    "content": "Battle.net",
+    "link": "https://battle.net",
+    "foss": false,
+    "category": "Games"
+  },
+  "betterbird": {
+    "choco": "betterbird",
+    "description": "Thunderbird tabanli, ek ozellikler ve hata duzeltmeleri iceren e-posta istemcisi.",
+    "winget": "Betterbird.Betterbird",
+    "content": "Betterbird",
+    "link": "https://www.betterbird.eu/",
+    "foss": true,
+    "category": "Communications"
+  },
+  "bitwarden": {
+    "choco": "bitwarden",
+    "description": "Acik kaynakli, guvenli ve uctan uca sifreli parola yoneticisi.",
+    "winget": "Bitwarden.Bitwarden",
+    "content": "Bitwarden",
+    "link": "https://bitwarden.com/",
+    "foss": true,
+    "category": "Pro Tools"
+  },
+  "bleachbit": {
+    "choco": "bleachbit",
+    "description": "Sistem temizligi, gizlilik ve iz silme yazilimi (CCleaner alternatifi).",
+    "winget": "BleachBit.BleachBit",
+    "content": "BleachBit",
+    "link": "https://www.bleachbit.org/",
+    "foss": true,
+    "category": "Pro Tools"
+  },
+  "blender": {
+    "choco": "blender",
+    "description": "Profesyonel 3D modelleme, animasyon, render ve gorsel efekt paketi.",
+    "winget": "BlenderFoundation.Blender",
+    "content": "Blender",
+    "link": "https://www.blender.org/",
+    "foss": true,
+    "category": "Multimedia Tools"
+  },
+  "blurautoclicker": {
+    "choco": "na",
+    "description": "Gelismis ozellikli, dusuk kaynak tuketen otomatik tiklayici.",
+    "winget": "Blur009.BlurAutoClicker",
+    "content": "BlurAutoClicker",
+    "link": "https://blur009.vercel.app/projects/blur-autoclicker/",
+    "foss": true,
+    "category": "Utilities"
+  },
+  "bottom": {
+    "kaanSelect": true,
+    "choco": "",
+    "description": "Gorsel sistem ve kaynak izleme konsolu.",
+    "winget": "Clement.bottom",
+    "content": "Bottom (btm)",
+    "link": "https://github.com/ClementTsang/bottom",
+    "foss": true,
+    "category": "Utilities"
+  },
+  "brave": {
+    "kaanSelect": true,
+    "choco": "brave",
+    "description": "Gizlilik odakli, Chromium tabanli reklam ve izleyici engelleyicili web tarayicisi.",
+    "winget": "Brave.Brave",
+    "content": "Brave Browser",
+    "link": "https://brave.com/",
+    "foss": true,
+    "category": "Browsers"
+  },
+  "bruno": {
+    "choco": "bruno",
+    "description": "Koleksiyonlari duz metin olarak saklayan, surum kontrolune uygun API istemcisi.",
+    "winget": "Bruno.Bruno",
+    "content": "Bruno",
+    "link": "https://www.usebruno.com/",
+    "foss": true,
+    "category": "Development"
+  },
+  "bulkcrapuninstaller": {
+    "choco": "bulk-crap-uninstaller",
+    "description": "Coklu ve toplu program kaldirma ile artik dosya temizleme araci.",
+    "winget": "Klocman.BulkCrapUninstaller",
+    "content": "Bulk Crap Uninstaller",
+    "link": "https://www.bcuninstaller.com/",
+    "foss": true,
+    "category": "Utilities"
+  },
+  "bun": {
+    "choco": "bun",
+    "description": "Ultra hizli hepsi bir arada JavaScript ve TypeScript calisma ortami.",
+    "winget": "Oven-sh.Bun",
+    "content": "Bun (Ultra Fast JS/TS)",
+    "link": "https://bun.sh/",
+    "foss": true,
+    "category": "Development"
+  },
+  "burpsuite": {
+    "kaanSelect": true,
+    "choco": "burp-suite-free-edition",
+    "description": "Web uygulama guvenligi test ve sizma araci.",
+    "winget": "PortSwigger.BurpSuite.Community",
+    "content": "Burp Suite Community",
+    "link": "https://portswigger.net/burp",
+    "foss": false,
+    "category": "Pro Tools"
+  },
+  "calibre": {
+    "kaanSelect": true,
+    "choco": "calibre",
+    "description": "E-kitap kutuphanesi yonetim, donusturme ve okuma yazilimi.",
+    "winget": "calibre.calibre",
+    "content": "Calibre",
+    "link": "https://calibre-ebook.com/",
+    "foss": true,
+    "category": "Document"
+  },
+  "capframex": {
+    "choco": "na",
+    "description": "FPS, %1 low ve kare zamani (frame time) yakalama ve analiz araci.",
+    "winget": "CXWorld.CapFrameX",
+    "content": "CapFrameX",
+    "link": "https://www.capframex.com/",
+    "foss": true,
+    "category": "Pro Tools"
+  },
+  "cemu": {
+    "choco": "cemu",
+    "description": "Wii U oyunlarini PC uzerinde calistiran deneysel emulator.",
+    "winget": "Cemu.Cemu",
+    "content": "Cemu",
+    "link": "https://cemu.info/",
+    "foss": true,
+    "category": "Games"
+  },
+  "chatgpt": {
+    "choco": "na",
+    "description": "OpenAI ChatGPT resmi masaustu uygulamasi (Microsoft Store).",
+    "winget": "msstore:9NT1R1C2HH7J",
+    "content": "ChatGPT Desktop",
+    "link": "https://openai.com/chatgpt/download/",
+    "foss": false,
+    "category": "Development"
+  },
+  "chatterino": {
+    "choco": "chatterino",
+    "description": "Twitch sohbeti icin sade ve ozellestirilebilir masaustu istemcisi.",
+    "winget": "ChatterinoTeam.Chatterino",
+    "content": "Chatterino",
+    "link": "https://www.chatterino.com/",
+    "foss": true,
+    "category": "Communications"
+  },
+  "chrome": {
+    "kaanSelect": true,
+    "choco": "googlechrome",
+    "description": "Google tarafindan gelistirilen hizli, guvenli ve en populer web tarayicisi.",
+    "winget": "Google.Chrome",
+    "content": "Google Chrome",
+    "link": "https://www.google.com/chrome/",
+    "foss": false,
+    "category": "Browsers"
+  },
+  "chromium": {
+    "choco": "chromium",
+    "description": "Chrome ve turevlerinin temelini olusturan acik kaynakli tarayici projesi.",
+    "winget": "Hibbiki.Chromium",
+    "content": "Chromium",
+    "link": "https://www.chromium.org/",
+    "foss": true,
+    "category": "Browsers"
+  },
+  "cinebenchr23": {
+    "choco": "na",
+    "description": "CPU render performansini olcup sistemler arasi karsilastiran kiyaslama araci.",
+    "winget": "Maxon.CinebenchR23",
+    "content": "Cinebench R23",
+    "link": "https://www.maxon.net/en/cinebench",
+    "foss": false,
+    "category": "Pro Tools"
+  },
+  "claude": {
+    "kaanSelect": true,
+    "choco": "claude",
+    "description": "Anthropic Claude masaustu uygulamasi: yapay zeka destekli sohbet ve calisma.",
+    "winget": "Anthropic.Claude",
+    "content": "Claude Desktop",
+    "link": "https://claude.ai/download",
+    "foss": false,
+    "category": "Development"
+  },
+  "claude-code": {
+    "choco": "claude-code",
+    "description": "Anthropic ajan tabanli kodlama araci; terminal ve IDE is akislari icin.",
+    "winget": "Anthropic.ClaudeCode",
+    "content": "Claude Code",
+    "link": "https://code.claude.com/",
+    "foss": false,
+    "category": "Development"
+  },
+  "cloudflarewarp": {
+    "kaanSelect": true,
+    "choco": "warp",
+    "description": "Cloudflare gizli ve hizli internet baglanti tuneli.",
+    "winget": "Cloudflare.Warp",
+    "content": "Cloudflare WARP (1.1.1.1)",
+    "link": "https://1.1.1.1/",
+    "foss": false,
+    "category": "Pro Tools"
+  },
+  "cmake": {
+    "choco": "cmake",
+    "description": "Capraz platform yazilim derleme, test ve paketleme arac ailesi.",
+    "winget": "Kitware.CMake",
+    "content": "CMake",
+    "link": "https://cmake.org/",
+    "foss": true,
+    "category": "Development"
+  },
+  "codex": {
+    "kaanSelect": true,
+    "choco": "codex",
+    "description": "OpenAI Codex CLI: terminalde yerel calisan kodlama ajani.",
+    "winget": "OpenAI.Codex",
+    "content": "Codex",
+    "link": "https://developers.openai.com/codex/cli",
+    "foss": true,
+    "category": "Development"
+  },
+  "cpuz": {
+    "kaanSelect": true,
+    "choco": "cpu-z",
+    "description": "Islemci, anakart, RAM ve sistem donanim bilgilerini gosteren arac.",
+    "winget": "CPUID.CPU-Z",
+    "content": "CPU-Z",
+    "link": "https://www.cpuid.com/softwares/cpu-z.html",
+    "foss": false,
+    "category": "Utilities"
+  },
+  "croc": {
+    "kaanSelect": true,
+    "choco": "",
+    "description": "Bilgisayarlar arasi uctan uca sifreli dosya transfer araci.",
+    "winget": "schollz.croc",
+    "content": "Croc (P2P Transfer)",
+    "link": "https://github.com/schollz/croc",
+    "foss": true,
+    "category": "Utilities"
+  },
+  "crystaldiskinfo": {
+    "kaanSelect": true,
+    "choco": "crystaldiskinfo",
+    "description": "SSD ve HDD saglik, sicaklik ve S.M.A.R.T. durum izleme araci.",
+    "winget": "CrystalDewWorld.CrystalDiskInfo",
+    "content": "CrystalDiskInfo",
+    "link": "https://crystalmark.info/en/software/crystaldiskinfo/",
+    "foss": true,
+    "category": "Utilities"
+  },
+  "crystaldiskmark": {
+    "choco": "crystaldiskmark",
+    "description": "SSD/HDD okuma ve yazma hiz olcum (benchmark) yazilimi.",
+    "winget": "CrystalDewWorld.CrystalDiskMark",
+    "content": "CrystalDiskMark",
+    "link": "https://crystalmark.info/en/software/crystaldiskmark/",
+    "foss": true,
+    "category": "Utilities"
+  },
+  "cursor": {
+    "choco": "cursoride",
+    "description": "Gelistiriciler icin yapay zeka odakli kodlama editoru.",
+    "winget": "Anysphere.Cursor",
+    "content": "Cursor (AI Code Editor)",
+    "link": "https://www.cursor.com/",
+    "foss": false,
+    "category": "Development"
+  },
+  "dartsdk": {
+    "kaanSelect": true,
+    "choco": "dart-sdk",
+    "description": "Dart programlama dili SDK si - Flutter ve sunucu tarafi Dart uygulamalari icin.",
+    "winget": "Google.DartSDK",
+    "content": "Dart SDK",
+    "link": "https://dart.dev/",
+    "foss": true,
+    "category": "Development"
+  },
+  "dbeaver": {
+    "kaanSelect": true,
+    "choco": "dbeaver",
+    "description": "Tum veritabanlari icin evrensel SQL ve veritabani yonetim istemcisi.",
+    "winget": "DBeaver.DBeaver.Community",
+    "content": "DBeaver Community",
+    "link": "https://dbeaver.io/",
+    "foss": true,
+    "category": "Development"
+  },
+  "ddu": {
+    "choco": "ddu",
+    "description": "Display Driver Uninstaller: NVIDIA/AMD/Intel surucularini kalintisiz kaldirir.",
+    "winget": "Wagnardsoft.DisplayDriverUninstaller",
+    "content": "Display Driver Uninstaller",
+    "link": "https://www.wagnardsoft.com/display-driver-uninstaller-DDU-",
+    "foss": true,
+    "category": "Pro Tools"
+  },
+  "delta": {
+    "kaanSelect": true,
+    "choco": "delta",
+    "description": "Git icin sozdizimi vurgulamali modern diff goruntuleyici.",
+    "winget": "dandavison.delta",
+    "content": "Delta (Git Diff)",
+    "link": "https://github.com/dandavison/delta",
+    "foss": true,
+    "category": "Development"
+  },
+  "deno": {
+    "kaanSelect": true,
+    "choco": "deno",
+    "description": "Guvenli ve modern TypeScript / JavaScript calisma ortami.",
+    "winget": "DenoLand.Deno",
+    "content": "Deno",
+    "link": "https://deno.land/",
+    "foss": true,
+    "category": "Development"
+  },
+  "deskflow": {
+    "choco": "deskflow",
+    "description": "Tek klavye ve fareyi birden fazla bilgisayarda paylastiran acik kaynakli yazilim KVM.",
+    "winget": "Deskflow.Deskflow",
+    "content": "Deskflow",
+    "link": "https://github.com/deskflow/deskflow",
+    "foss": true,
+    "category": "Utilities"
+  },
+  "devtoys": {
+    "category": "Development",
+    "content": "DevToys (Gelistirici Isvicre Cakisi)",
+    "description": "JSON formatlayici, JWT cozucu, RegEx test araci, Base64 ve Hash hesaplayici iceren gelistirici araci.",
+    "winget": "DevToys-app.DevToys",
+    "choco": "devtoys",
+    "foss": true,
+    "link": "https://devtoys.app/"
+  },
+  "directx": {
+    "kaanSelect": true,
+    "choco": "directx",
+    "description": "Eski ve modern tum oyunlar icin gerekli DirectX 9/10/11 kutuphaneleri.",
+    "winget": "Microsoft.DirectX",
+    "content": "DirectX End-User Runtimes",
+    "link": "https://microsoft.com",
+    "foss": false,
+    "category": "Games"
+  },
+  "discord": {
+    "kaanSelect": true,
+    "choco": "discord",
+    "description": "Oyuncular ve topluluklar icin sesli, goruntulu ve yazili iletisim platformu.",
+    "winget": "Discord.Discord",
+    "content": "Discord",
+    "link": "https://discord.com/",
+    "foss": false,
+    "category": "Communications"
+  },
+  "dismtools": {
+    "choco": "dismtools",
+    "description": "DISM aracina hizli ve ozellestirilebilir grafik arayuz saglar.",
+    "winget": "CodingWondersSoftware.DISMTools.Stable",
+    "content": "DISMTools",
+    "link": "https://github.com/CodingWonders/DISMTools",
+    "foss": true,
+    "category": "Microsoft Tools"
+  },
+  "dnspy": {
+    "choco": "dnspy",
+    "description": ".NET derleme, dekompilasyon ve hata ayiklama araci.",
+    "winget": "dnSpyEx.dnSpy",
+    "content": "dnSpy",
+    "link": "https://github.com/dnSpy/dnSpy",
+    "foss": true,
+    "category": "Pro Tools"
+  },
+  "dockerdesktop": {
+    "kaanSelect": true,
+    "choco": "docker-desktop",
+    "description": "Konteynerlestirme, mikroservis olusturma ve yonetim platformu.",
+    "winget": "Docker.DockerDesktop",
+    "content": "Docker Desktop",
+    "link": "https://www.docker.com/",
+    "foss": false,
+    "category": "Development"
+  },
+  "doggo": {
+    "kaanSelect": true,
+    "choco": "",
+    "description": "DoH ve DoT destekli modern ve renkli DNS sorgu istemcisi.",
+    "winget": "MrKaran.Doggo",
+    "content": "Doggo (DoH DNS CLI)",
+    "link": "https://github.com/mr-karan/doggo",
+    "foss": true,
+    "category": "Pro Tools"
+  },
+  "dorion": {
+    "choco": "dorion",
+    "description": "Dusuk kaynak tuketen, hizli acilan alternatif Discord istemcisi (tema ve eklenti destekli).",
+    "winget": "SpikeHD.Dorion",
+    "content": "Dorion",
+    "link": "https://spikehd.dev/projects/dorion/",
+    "foss": true,
+    "category": "Communications"
+  },
+  "dotnet10": {
+    "kaanSelect": true,
+    "choco": "dotnet-10.0-runtime",
+    "description": ".NET Desktop Runtime 10: .NET 10 ile gelistirilen uygulamalar icin calisma zamani.",
+    "winget": "Microsoft.DotNet.DesktopRuntime.10",
+    "content": ".NET Desktop Runtime 10",
+    "link": "https://dotnet.microsoft.com/download/dotnet/10.0",
+    "foss": true,
+    "category": "Microsoft Tools"
+  },
+  "dotnet6": {
+    "kaanSelect": true,
+    "choco": "dotnet-6.0-runtime",
+    "description": ".NET Desktop Runtime 6: .NET 6 ile gelistirilen uygulamalar icin calisma zamani.",
+    "winget": "Microsoft.DotNet.DesktopRuntime.6",
+    "content": ".NET Desktop Runtime 6",
+    "link": "https://dotnet.microsoft.com/download/dotnet/6.0",
+    "foss": true,
+    "category": "Microsoft Tools"
+  },
+  "dotnetdesktop8": {
+    "kaanSelect": true,
+    "choco": "dotnet-desktopruntime",
+    "description": ".NET 8 Masaustu calisma zamani motoru.",
+    "winget": "Microsoft.DotNet.DesktopRuntime.8",
+    "content": ".NET Desktop Runtime 8.0",
+    "link": "https://dotnet.microsoft.com",
+    "foss": false,
+    "category": "Multimedia Tools"
+  },
+  "dotnetdesktop9": {
+    "kaanSelect": true,
+    "choco": "",
+    "description": ".NET 9 Masaustu calisma zamani motoru.",
+    "winget": "Microsoft.DotNet.DesktopRuntime.9",
+    "content": ".NET Desktop Runtime 9.0",
+    "link": "https://dotnet.microsoft.com",
+    "foss": false,
+    "category": "Multimedia Tools"
+  },
+  "drawio": {
+    "choco": "drawio",
+    "description": "Akis semasi, mimari sema ve diyagram cizim yazilimi.",
+    "winget": "JGraph.Draw",
+    "content": "Draw.io Desktop",
+    "link": "https://app.diagrams.net/",
+    "foss": true,
+    "category": "Document"
+  },
+  "dropbox": {
+    "choco": "dropbox",
+    "description": "Dosya esitleme ve paylasim icin bulut depolama istemcisi.",
+    "winget": "Dropbox.Dropbox",
+    "content": "Dropbox",
+    "link": "https://www.dropbox.com/desktop",
+    "foss": false,
+    "category": "Utilities"
+  },
+  "duf": {
+    "kaanSelect": true,
+    "choco": "duf",
+    "description": "Renkli ve tablolu disk kullanimi goruntuleyici.",
+    "winget": "muesli.duf",
+    "content": "Duf (Disk Usage)",
+    "link": "https://github.com/muesli/duf",
+    "foss": true,
+    "category": "Utilities"
+  },
+  "dust": {
+    "kaanSelect": true,
+    "choco": "",
+    "description": "Dizin boyutlarini agac grafigiyle gosteren du alternatifi.",
+    "winget": "bootandy.dust",
+    "content": "Dust",
+    "link": "https://github.com/bootandy/dust",
+    "foss": true,
+    "category": "Utilities"
+  },
+  "eaapp": {
+    "kaanSelect": true,
+    "choco": "ea-app",
+    "description": "Electronic Arts oyunlarina erisim ve oyun baslatma platformu.",
+    "winget": "ElectronicArts.EADesktop",
+    "content": "EA App",
+    "link": "https://www.ea.com/ea-app",
+    "foss": false,
+    "category": "Games"
+  },
+  "eartrumpet": {
+    "choco": "eartrumpet",
+    "description": "Uygulama basina gelismis ses seviyesi denetimi.",
+    "winget": "File-New-Project.EarTrumpet",
+    "content": "EarTrumpet",
+    "link": "https://eartrumpet.app/",
+    "foss": true,
+    "category": "Pro Tools"
+  },
+  "edge": {
+    "kaanSelect": true,
+    "choco": "microsoft-edge",
+    "description": "Chromium tabanli Microsoft Edge web tarayicisi.",
+    "winget": "Microsoft.Edge",
+    "content": "Edge",
+    "link": "https://www.microsoft.com/edge",
+    "foss": false,
+    "category": "Browsers"
+  },
+  "element": {
+    "choco": "element-desktop",
+    "description": "Merkeziyetsiz ve guvenli Matrix protokol istemcisi.",
+    "winget": "Element.Element",
+    "content": "Element (Matrix Client)",
+    "link": "https://element.io/",
+    "foss": true,
+    "category": "Communications"
+  },
+  "enteauth": {
+    "choco": "ente-auth",
+    "description": "Uctan uca sifreli, acik kaynakli iki faktorlu kimlik dogrulama (2FA).",
+    "winget": "ente-io.auth-desktop",
+    "content": "Ente Auth (2FA)",
+    "link": "https://ente.io/auth/",
+    "foss": true,
+    "category": "Pro Tools"
+  },
+  "epicgames": {
+    "kaanSelect": true,
+    "choco": "epicgameslauncher",
+    "description": "Epic Games oyun magaza istemcisi ve Unreal Engine baslaticisi.",
+    "winget": "EpicGames.EpicGamesLauncher",
+    "content": "Epic Games Launcher",
+    "link": "https://store.epicgames.com/",
+    "foss": false,
+    "category": "Games"
+  },
+  "es-de": {
+    "choco": "",
+    "description": "EmulationStation Desktop Edition: coklu emulator kutuphanesi icin oyun on yuzu.",
+    "winget": "ES-DE.EmulationStation-DE",
+    "content": "EmulationStation Desktop Edition",
+    "link": "https://es-de.org/",
+    "foss": true,
+    "category": "Games"
+  },
+  "everything": {
+    "kaanSelect": true,
+    "choco": "everything",
+    "description": "Dosya ve klasorleri aninda bulan ultra hizli arama motoru.",
+    "winget": "voidtools.Everything",
+    "content": "Voidtools Everything",
+    "link": "https://www.voidtools.com/",
+    "foss": false,
+    "category": "Utilities"
+  },
+  "everythingtoolbar": {
+    "choco": "everythingtoolbar",
+    "description": "Gorev cubuguna Everything arama cubugunu entegre eder.",
+    "winget": "srwi.EverythingToolbar",
+    "content": "EverythingToolbar",
+    "link": "https://github.com/srwi/EverythingToolbar",
+    "foss": true,
+    "category": "Utilities"
+  },
+  "explorerpatcher": {
+    "choco": "na",
+    "description": "Windows 11 gorev cubugu ve baslat menusunu klasik davranisa dondurur.",
+    "winget": "valinet.ExplorerPatcher",
+    "content": "ExplorerPatcher",
+    "link": "https://github.com/valinet/ExplorerPatcher",
+    "foss": true,
+    "category": "Utilities"
+  },
+  "eza": {
+    "kaanSelect": true,
+    "choco": "eza",
+    "description": "Renkli ve simgeli modern ls / dir alternatifi.",
+    "winget": "eza-community.eza",
+    "content": "Eza (Modern Ls)",
+    "link": "https://github.com/eza-community/eza",
+    "foss": true,
+    "category": "Utilities"
+  },
+  "fastfetch": {
+    "kaanSelect": true,
+    "choco": "",
+    "description": "Ultra hizli ve renkli terminal sistem ozeti goruntuleyici.",
+    "winget": "Fastfetch-cli.Fastfetch",
+    "content": "Fastfetch",
+    "link": "https://github.com/fastfetch-cli/fastfetch",
+    "foss": true,
+    "category": "Utilities"
+  },
+  "fd": {
+    "kaanSelect": true,
+    "choco": "fd",
+    "description": "Sezgisel ve hizli dosya arama araci.",
+    "winget": "sharkdp.fd",
+    "content": "FD (Hizli Find)",
+    "link": "https://github.com/sharkdp/fd",
+    "foss": true,
+    "category": "Utilities"
+  },
+  "ffmpeg": {
+    "kaanSelect": true,
+    "choco": "ffmpeg",
+    "description": "Evrensel video/ses donusturme, sikistirma ve kodlama kutuphanesi.",
+    "winget": "Gyan.FFmpeg",
+    "content": "FFmpeg",
+    "link": "https://ffmpeg.org/",
+    "foss": true,
+    "category": "Multimedia Tools"
+  },
+  "filesapp": {
+    "choco": "files",
+    "description": "Sekmeli, akrilik Fluent tasarimli modern dosya gezgini.",
+    "winget": "FilesCommunity.Files",
+    "content": "Files",
+    "link": "https://files.community/",
+    "foss": true,
+    "category": "Utilities"
+  },
+  "filezilla": {
+    "choco": "filezilla",
+    "description": "FTP, FTPS ve SFTP dosya transfer istemcisi.",
+    "winget": "TimKosse.FileZilla.Client",
+    "content": "FileZilla Client",
+    "link": "https://filezilla-project.org/",
+    "foss": true,
+    "category": "Utilities"
+  },
+  "firefox": {
+    "choco": "firefox",
+    "description": "Acik kaynakli, ozellestirilebilir ve bagimsiz gizlilik dostu web tarayicisi.",
+    "winget": "Mozilla.Firefox",
+    "content": "Mozilla Firefox",
+    "link": "https://www.mozilla.org/firefox/",
+    "foss": true,
+    "category": "Browsers"
+  },
+  "firefoxesr": {
+    "choco": "FirefoxESR",
+    "description": "Firefox ESR: uzun donem destekli, kurumsal kullanima uygun surum.",
+    "winget": "Mozilla.Firefox.ESR",
+    "content": "Firefox ESR",
+    "link": "https://www.mozilla.org/en-US/firefox/enterprise/",
+    "foss": true,
+    "category": "Browsers"
+  },
+  "flameshot": {
+    "choco": "flameshot",
+    "description": "Acik kaynakli, guclu ve pratik ekran goruntusu alma ve cizim araci.",
+    "winget": "Flameshot.Flameshot",
+    "content": "Flameshot",
+    "link": "https://flameshot.org/",
+    "foss": true,
+    "category": "Utilities"
+  },
+  "floorp": {
+    "choco": "floorp",
+    "description": "Japonya merkezli, yuksek ozellestirilebilir hizli Firefox tabanli tarayici.",
+    "winget": "Ablaze.Floorp",
+    "content": "Floorp",
+    "link": "https://floorp.app/",
+    "foss": true,
+    "category": "Browsers"
+  },
+  "flowlauncher": {
+    "choco": "flow-launcher",
+    "description": "Eklenti destekli hizli uygulama baslatici ve arama cubugu.",
+    "winget": "Flow-Launcher.Flow-Launcher",
+    "content": "Flow Launcher",
+    "link": "https://www.flowlauncher.com/",
+    "foss": true,
+    "category": "Utilities"
+  },
+  "flux": {
+    "choco": "flux",
+    "description": "Ekran renk sicakligini gun icine gore ayarlayarak goz yorgunlugunu azaltir.",
+    "winget": "flux.flux",
+    "content": "F.lux",
+    "link": "https://justgetflux.com/",
+    "foss": false,
+    "category": "Utilities"
+  },
+  "fnm": {
+    "choco": "fnm",
+    "description": "Fast Node Manager: Node.js surumleri arasinda hizli gecis saglar.",
+    "winget": "Schniz.fnm",
+    "content": "Fast Node Manager",
+    "link": "https://github.com/Schniz/fnm",
+    "foss": true,
+    "category": "Development"
+  },
+  "foobar2000": {
+    "choco": "foobar2000",
+    "description": "Hafif, yuksek kaliteli ve tamamen ozellestirilebilir muzik calar.",
+    "winget": "PeterPawlowski.foobar2000",
+    "content": "foobar2000",
+    "link": "https://www.foobar2000.org/",
+    "foss": false,
+    "category": "Multimedia Tools"
+  },
+  "foxpdfreader": {
+    "choco": "foxitreader",
+    "description": "Foxit PDF Reader: serit arayuzlu ucretsiz PDF goruntuleyici.",
+    "winget": "Foxit.FoxitReader",
+    "content": "Foxit PDF Reader",
+    "link": "https://www.foxit.com/pdf-reader/",
+    "foss": false,
+    "category": "Document"
+  },
+  "freedownloadmanager": {
+    "kaanSelect": true,
+    "choco": "freedownloadmanager",
+    "description": "Hizli ve guvenli cok kanalli indirme yoneticisi.",
+    "winget": "SoftDeluxe.FreeDownloadManager",
+    "content": "Free Download Manager (FDM)",
+    "link": "https://www.freedownloadmanager.org/",
+    "foss": false,
+    "category": "Utilities"
+  },
+  "furmark": {
+    "choco": "furmark",
+    "description": "GPU stres ve kararlilik testi.",
+    "winget": "Geeks3D.FurMark",
+    "content": "FurMark",
+    "link": "https://geeks3d.com/furmark/",
+    "foss": false,
+    "category": "Pro Tools"
+  },
+  "fzf": {
+    "kaanSelect": true,
+    "choco": "fzf",
+    "description": "Komut satiri icin bulanik arama ve filtreleme araci.",
+    "winget": "junegunn.fzf",
+    "content": "FZF (Fuzzy Finder)",
+    "link": "https://github.com/junegunn/fzf",
+    "foss": true,
+    "category": "Utilities"
+  },
+  "geekuninstaller": {
+    "choco": "geekuninstaller",
+    "description": "Tek dosyadan calisan cok hafif ve hizli program kaldirici.",
+    "winget": "GeekUninstaller.GeekUninstaller",
+    "content": "Geek Uninstaller",
+    "link": "https://geekuninstaller.com/",
+    "foss": false,
+    "category": "Utilities"
+  },
+  "geforcenow": {
+    "choco": "nvidia-geforce-now",
+    "description": "NVIDIA bulut oyun servisi; oyunlari uzak sunucularda calistirir.",
+    "winget": "Nvidia.GeForceNow",
+    "content": "GeForce NOW",
+    "link": "https://www.nvidia.com/en-us/geforce-now/",
+    "foss": false,
+    "category": "Games"
+  },
+  "ghidra": {
+    "choco": "ghidra",
+    "description": "NSA tersine muhendislik ve dekompilasyon cercevesi.",
+    "winget": "NationalSecurityAgency.Ghidra",
+    "content": "Ghidra",
+    "link": "https://ghidra-sre.org/",
+    "foss": true,
+    "category": "Pro Tools"
+  },
+  "gimp": {
+    "kaanSelect": true,
+    "choco": "gimp",
+    "description": "Gelismis acik kaynakli resim ve grafik duzenleme programi (Photoshop alternatifi).",
+    "winget": "GIMP.GIMP.3",
+    "content": "GIMP",
+    "link": "https://www.gimp.org/",
+    "foss": true,
+    "category": "Multimedia Tools"
+  },
+  "git": {
+    "kaanSelect": true,
+    "choco": "git",
+    "description": "Dagitik surum kontrol sistemi ve kaynak kod yonetim araci.",
+    "winget": "Git.Git",
+    "content": "Git",
+    "link": "https://git-scm.com/",
+    "foss": true,
+    "category": "Development"
+  },
+  "gitextensions": {
+    "choco": "gitextensions",
+    "description": "Depo, gecmis ve commit yonetimi sunan grafik Git istemcisi.",
+    "winget": "GitExtensionsTeam.GitExtensions",
+    "content": "Git Extensions",
+    "link": "https://gitextensions.github.io/",
+    "foss": true,
+    "category": "Development"
+  },
+  "githubcli": {
+    "kaanSelect": true,
+    "choco": "gh",
+    "description": "Terminal uzerinden GitHub repo, PR ve Issue yonetim araci.",
+    "winget": "GitHub.cli",
+    "content": "GitHub CLI (gh)",
+    "link": "https://cli.github.com/",
+    "foss": true,
+    "category": "Development"
+  },
+  "githubdesktop": {
+    "kaanSelect": true,
+    "choco": "git;github-desktop",
+    "description": "Git ve GitHub icin gorsel istemci.",
+    "winget": "GitHub.GitHubDesktop",
+    "content": "GitHub Desktop",
+    "link": "https://desktop.github.com/",
+    "foss": true,
+    "category": "Development"
+  },
+  "gitkraken": {
+    "choco": "gitkraken",
+    "description": "Gorsel commit grafigi ve merge araclariyla Git istemcisi.",
+    "winget": "Axosoft.GitKraken",
+    "content": "GitKraken",
+    "link": "https://www.gitkraken.com/",
+    "foss": false,
+    "category": "Development"
+  },
+  "glazewm": {
+    "choco": "glazewm",
+    "description": "i3 ve Polybar esinli, Windows icin dosemeli (tiling) pencere yoneticisi.",
+    "winget": "glzr-io.glazewm",
+    "content": "GlazeWM",
+    "link": "https://github.com/glzr-io/glazewm",
+    "foss": true,
+    "category": "Utilities"
+  },
+  "goggalaxy": {
+    "choco": "goggalaxy",
+    "description": "DRM-Free oyun kutuphanesi ve platform birlestirici istemci.",
+    "winget": "GOG.Galaxy",
+    "content": "GOG GALAXY",
+    "link": "https://www.gog.com/galaxy",
+    "foss": false,
+    "category": "Games"
+  },
+  "golang": {
+    "kaanSelect": true,
+    "choco": "golang",
+    "description": "Google tarafindan tasarlanan acik kaynakli programlama dili.",
+    "winget": "GoLang.Go",
+    "content": "Go (Golang)",
+    "link": "https://go.dev/",
+    "foss": true,
+    "category": "Development"
+  },
+  "googledrive": {
+    "choco": "googledrive",
+    "description": "Google hesabina bagli cihazlar arasi dosya esitleme istemcisi.",
+    "winget": "Google.GoogleDrive",
+    "content": "Google Drive",
+    "link": "https://www.google.com/drive/",
+    "foss": false,
+    "category": "Utilities"
+  },
+  "gping": {
+    "kaanSelect": true,
+    "choco": "",
+    "description": "Terminal icinde canli grafikli ping ve gecikme olcer.",
+    "winget": "orf.gping",
+    "content": "Gping (Grafikli Ping)",
+    "link": "https://github.com/orf/gping",
+    "foss": true,
+    "category": "Utilities"
+  },
+  "gpuz": {
+    "kaanSelect": true,
+    "choco": "gpu-z",
+    "description": "Ekran karti (GPU) teshis ve sensor izleme yazilimi.",
+    "winget": "TechPowerUp.GPU-Z",
+    "content": "GPU-Z",
+    "link": "https://www.techpowerup.com/gpuz/",
+    "foss": false,
+    "category": "Utilities"
+  },
+  "gsudo": {
+    "choco": "gsudo",
+    "description": "Windows icin sudo esdegeri; komutlari yukseltilmis haklarla calistirir.",
+    "winget": "gerardog.gsudo",
+    "content": "gsudo",
+    "link": "https://github.com/gerardog/gsudo",
+    "foss": true,
+    "category": "Pro Tools"
+  },
+  "handbrake": {
+    "kaanSelect": true,
+    "choco": "handbrake",
+    "description": "Acik kaynakli video donusturucu ve sikistirici (H.264/H.265/AV1).",
+    "winget": "HandBrake.HandBrake",
+    "content": "HandBrake",
+    "link": "https://handbrake.fr/",
+    "foss": true,
+    "category": "Multimedia Tools"
+  },
+  "heidisql": {
+    "choco": "heidisql",
+    "description": "Hafif ve hizli MySQL, MariaDB, PostgreSQL ve SQLite istemcisi.",
+    "winget": "HeidiSQL.HeidiSQL",
+    "content": "HeidiSQL",
+    "link": "https://www.heidisql.com/",
+    "foss": true,
+    "category": "Development"
+  },
+  "helium": {
+    "choco": "helium",
+    "description": "Gizlilik odakli, hizli ve sade web tarayicisi.",
+    "winget": "ImputNet.Helium",
+    "content": "Helium",
+    "link": "https://helium.computer",
+    "foss": true,
+    "category": "Browsers"
+  },
+  "heroiclauncher": {
+    "choco": "heroic-games-launcher",
+    "description": "Epic Games Store ve GOG icin acik kaynakli alternatif oyun baslatici.",
+    "winget": "HeroicGamesLauncher.HeroicGamesLauncher",
+    "content": "Heroic Games Launcher",
+    "link": "https://heroicgameslauncher.com/",
+    "foss": true,
+    "category": "Games"
+  },
+  "httpie": {
+    "kaanSelect": true,
+    "choco": "httpie",
+    "description": "Insan dostu komut satiri HTTP istemcisi (cURL alternatifi).",
+    "winget": "HTTPie.HTTPie",
+    "content": "HTTPie",
+    "link": "https://httpie.io/",
+    "foss": true,
+    "category": "Development"
+  },
+  "hugo": {
+    "choco": "hugo-extended",
+    "description": "Statik web sitesi uretimi icin cok hizli site olusturma cercevesi.",
+    "winget": "Hugo.Hugo.Extended",
+    "content": "Hugo",
+    "link": "https://gohugo.io",
+    "foss": true,
+    "category": "Utilities"
+  },
+  "hwinfo64": {
+    "choco": "hwinfo",
+    "description": "En kapsamli profesyonel donanim analiz ve sensor izleme programi.",
+    "winget": "REALiX.HWiNFO",
+    "content": "HWiNFO64",
+    "link": "https://www.hwinfo.com/",
+    "foss": false,
+    "category": "Utilities"
+  },
+  "hwmonitor": {
+    "choco": "hwmonitor",
+    "description": "Sicaklik, voltaj ve fan hizi gibi sistem sensorlerini okur.",
+    "winget": "CPUID.HWMonitor",
+    "content": "HWMonitor",
+    "link": "https://www.cpuid.com/softwares/hwmonitor.html",
+    "foss": false,
+    "category": "Pro Tools"
+  },
+  "hyperfine": {
+    "kaanSelect": true,
+    "choco": "hyperfine",
+    "description": "Komut satiri benchmark ve performans karsilastirma araci.",
+    "winget": "sharkdp.hyperfine",
+    "content": "Hyperfine Benchmark",
+    "link": "https://github.com/sharkdp/hyperfine",
+    "foss": true,
+    "category": "Development"
+  },
+  "imageglass": {
+    "choco": "imageglass",
+    "description": "Genis bicim destegi olan sade ve hizli goruntu goruntuleyici.",
+    "winget": "DuongDieuPhap.ImageGlass",
+    "content": "ImageGlass (Image Viewer)",
+    "link": "https://imageglass.org/",
+    "foss": true,
+    "category": "Multimedia Tools"
+  },
+  "imhex": {
+    "choco": "imhex",
+    "description": "Tersine muhendisler icin gelismis hex duzenleyici ve bellek inceleyici.",
+    "winget": "WerWolv.ImHex",
+    "content": "ImHex",
+    "link": "https://imhex.werwolv.net/",
+    "foss": true,
+    "category": "Pro Tools"
+  },
+  "inkscape": {
+    "kaanSelect": true,
+    "choco": "inkscape",
+    "description": "Profesyonel vektor grafik tasarim yazilimi (Illustrator alternatifi).",
+    "winget": "Inkscape.Inkscape",
+    "content": "Inkscape",
+    "link": "https://inkscape.org/",
+    "foss": true,
+    "category": "Multimedia Tools"
+  },
+  "insomnia": {
+    "choco": "insomnia-rest-api-client",
+    "description": "GraphQL ve REST API tasarimi ve test istemcisi.",
+    "winget": "Kong.Insomnia",
+    "content": "Insomnia REST Client",
+    "link": "https://insomnia.rest/",
+    "foss": true,
+    "category": "Development"
+  },
+  "internetdownloadmanager": {
+    "kaanSelect": true,
+    "choco": "internet-download-manager",
+    "description": "Indirmeleri hizlandiran, duraklatip surduren indirme yoneticisi.",
+    "winget": "Tonec.InternetDownloadManager",
+    "content": "Internet Download Manager",
+    "link": "https://www.internetdownloadmanager.com/",
+    "foss": false,
+    "category": "Pro Tools"
+  },
+  "iperf3": {
+    "kaanSelect": true,
+    "choco": "",
+    "description": "Ag bant genisligi ve ag gecikme test araci.",
+    "winget": "ar51an.iPerf3",
+    "content": "iPerf3",
+    "link": "https://iperf.fr/",
+    "foss": true,
+    "category": "Pro Tools"
+  },
+  "irfanview": {
+    "choco": "irfanview",
+    "description": "Hafif ve hizli goruntu goruntuleyici ve temel duzenleyici.",
+    "winget": "IrfanSkiljan.IrfanView",
+    "content": "IrfanView",
+    "link": "https://irfanview.com/",
+    "foss": false,
+    "category": "Multimedia Tools"
+  },
+  "itch": {
+    "choco": "itch",
+    "description": "Bagimsiz oyunlar ve yaratici projeler icin dijital dagitim platformu.",
+    "winget": "ItchIo.Itch",
+    "content": "Itch.io",
+    "link": "https://itch.io/",
+    "foss": true,
+    "category": "Games"
+  },
+  "itunes": {
+    "choco": "itunes",
+    "description": "Apple medya oynatici, kutuphane ve cihaz esitleme uygulamasi.",
+    "winget": "Apple.iTunes",
+    "content": "iTunes",
+    "link": "https://www.apple.com/itunes/",
+    "foss": false,
+    "category": "Multimedia Tools"
+  },
+  "java21": {
+    "choco": "corretto21jdk",
+    "description": "Amazon Corretto 21: ucretsiz, uretime hazir OpenJDK dagitimi.",
+    "winget": "Amazon.Corretto.21.JDK",
+    "content": "Amazon Corretto 21 (LTS)",
+    "link": "https://aws.amazon.com/corretto",
+    "foss": true,
+    "category": "Development"
+  },
+  "java25": {
+    "choco": "corretto25jdk",
+    "description": "Amazon Corretto 25: ucretsiz, uretime hazir OpenJDK dagitimi.",
+    "winget": "Amazon.Corretto.25.JDK",
+    "content": "Amazon Corretto 25 (LTS)",
+    "link": "https://aws.amazon.com/corretto",
+    "foss": true,
+    "category": "Development"
+  },
+  "java8": {
+    "choco": "corretto8jdk",
+    "description": "Amazon Corretto 8: ucretsiz, uretime hazir OpenJDK dagitimi.",
+    "winget": "Amazon.Corretto.8.JDK",
+    "content": "Amazon Corretto 8 (LTS)",
+    "link": "https://aws.amazon.com/corretto",
+    "foss": true,
+    "category": "Development"
+  },
+  "jellyfinmediaplayer": {
+    "choco": "jellyfin-media-player",
+    "description": "Jellyfin medya sunucusuna baglanan masaustu oynatici istemcisi.",
+    "winget": "Jellyfin.JellyfinMediaPlayer",
+    "content": "Jellyfin Media Player",
+    "link": "https://jellyfin.org/",
+    "foss": true,
+    "category": "Selfhosted Tools"
+  },
+  "jellyfinserver": {
+    "choco": "jellyfin",
+    "description": "Acik kaynakli medya sunucusu; kendi medyanizi duzenleyip yayinlar.",
+    "winget": "Jellyfin.Server",
+    "content": "Jellyfin Server",
+    "link": "https://jellyfin.org/",
+    "foss": true,
+    "category": "Selfhosted Tools"
+  },
+  "jetbrainsmononerdfont": {
+    "kaanSelect": true,
+    "choco": "na",
+    "description": "JetBrains Mono Nerd Font - terminal ve editorlerde ikon/glif destekli programlama yazi tipi.",
+    "winget": "DEVCOM.JetBrainsMonoNerdFont",
+    "content": "JetBrainsMono Nerd Font",
+    "link": "https://www.nerdfonts.com/",
+    "foss": true,
+    "category": "Development"
+  },
+  "jetbrainstoolbox": {
+    "kaanSelect": true,
+    "choco": "jetbrains-toolbox",
+    "description": "JetBrains IDE'lerini (IntelliJ, PyCharm, WebStorm vb.) yonetim araci.",
+    "winget": "JetBrains.Toolbox",
+    "content": "JetBrains Toolbox",
+    "link": "https://www.jetbrains.com/toolbox-app/",
+    "foss": false,
+    "category": "Development"
+  },
+  "joplin": {
+    "choco": "joplin",
+    "description": "Esitleme destekli acik kaynakli not ve yapilacaklar uygulamasi.",
+    "winget": "Joplin.Joplin",
+    "content": "Joplin",
+    "link": "https://joplinapp.org/",
+    "foss": true,
+    "category": "Document"
+  },
+  "jpegview": {
+    "choco": "jpegview",
+    "description": "JPEG, PNG, WEBP ve TGA icin hafif, hizli ve yapilandirilabilir goruntuleyici.",
+    "winget": "sylikc.JPEGView",
+    "content": "JPEG View",
+    "link": "https://github.com/sylikc/jpegview",
+    "foss": true,
+    "category": "Utilities"
+  },
+  "jq": {
+    "kaanSelect": true,
+    "choco": "jq",
+    "description": "Komut satiri JSON isleme, donusturme ve filtreleme motoru.",
+    "winget": "jqlang.jq",
+    "content": "jq (JSON Parser)",
+    "link": "https://jqlang.github.io/jq/",
+    "foss": true,
+    "category": "Development"
+  },
+  "keepassxc": {
+    "choco": "keepassxc",
+    "description": "Yerel, cevrimdisi ve askeri duzeyde sifreli parola kasasi.",
+    "winget": "KeePassXCTeam.KeePassXC",
+    "content": "KeePassXC",
+    "link": "https://keepassxc.org/",
+    "foss": true,
+    "category": "Pro Tools"
+  },
+  "klite": {
+    "choco": "k-litecodecpack-standard",
+    "description": "K-Lite Codec Pack: ses ve video codec bilesenleri paketi.",
+    "winget": "CodecGuide.K-LiteCodecPack.Standard",
+    "content": "K-Lite Codec Standard",
+    "link": "https://www.codecguide.com/",
+    "foss": false,
+    "category": "Multimedia Tools"
+  },
+  "kodi": {
+    "choco": "kodi",
+    "description": "Acik kaynakli medya merkezi; video, muzik ve fotograf kutuphanesi yonetir.",
+    "winget": "XBMCFoundation.Kodi",
+    "content": "Kodi Media Center",
+    "link": "https://kodi.tv/",
+    "foss": true,
+    "category": "Selfhosted Tools"
+  },
+  "krita": {
+    "choco": "krita",
+    "description": "Profesyonel ücretsiz dijital çizim ve illüstrasyon yazılımı.",
+    "winget": "KDE.Krita",
+    "content": "Krita",
+    "link": "https://krita.org/",
+    "foss": true,
+    "category": "Multimedia Tools"
+  },
+  "latencymon": {
+    "choco": "na",
+    "description": "Gercek zamanli DPC/ISR gecikme olcumu - ses ve oyun takilmalarinin kaynagini bulur.",
+    "winget": "Resplendence.LatencyMon",
+    "content": "LatencyMon",
+    "link": "https://www.resplendence.com/latencymon",
+    "foss": false,
+    "category": "Pro Tools"
+  },
+  "lazygit": {
+    "kaanSelect": true,
+    "choco": "lazygit",
+    "description": "Terminal tabanli gorsel Git yonetim arayuzu (TUI).",
+    "winget": "JesseDuffield.lazygit",
+    "content": "LazyGit",
+    "link": "https://github.com/jesseduffield/lazygit",
+    "foss": true,
+    "category": "Development"
+  },
+  "libreoffice": {
+    "kaanSelect": true,
+    "choco": "libreoffice-fresh",
+    "description": "Guclu, acik kaynakli ve ucretsiz ofis paketi (Writer, Calc, Impress).",
+    "winget": "TheDocumentFoundation.LibreOffice",
+    "content": "LibreOffice",
+    "link": "https://www.libreoffice.org/",
+    "foss": true,
+    "category": "Document"
+  },
+  "librewolf": {
+    "choco": "librewolf",
+    "description": "Firefox tabanli, telemetrisi tamamen kaldirilmis siki guvenlikli tarayici.",
+    "winget": "LibreWolf.LibreWolf",
+    "content": "LibreWolf",
+    "link": "https://librewolf.net/",
+    "foss": true,
+    "category": "Browsers"
+  },
+  "lightshot": {
+    "choco": "lightshot",
+    "description": "Hizli ekran goruntusu alma ve duzenleme araci.",
+    "winget": "Skillbrains.Lightshot",
+    "content": "Lightshot",
+    "link": "https://app.prntscr.com/",
+    "foss": false,
+    "category": "Utilities"
+  },
+  "localsend": {
+    "kaanSelect": true,
+    "category": "Communications",
+    "content": "LocalSend (Yerel Ag Dosya Paylasimi)",
+    "description": "Yerel Wi-Fi aginda Windows, Android, iOS ve Mac arasinda sifreli dosya transferi saglayan acik kaynakli arac.",
+    "winget": "LocalSend.LocalSend",
+    "choco": "localsend",
+    "foss": true,
+    "link": "https://localsend.org/"
+  },
+  "logseq": {
+    "choco": "logseq",
+    "description": "Yerel Markdown dosyalari uzerinde calisan bilgi grafigi ve not uygulamasi.",
+    "winget": "Logseq.Logseq",
+    "content": "Logseq",
+    "link": "https://logseq.com/",
+    "foss": true,
+    "category": "Document"
+  },
+  "losslesscut": {
+    "choco": "lossless-cut",
+    "description": "Videolari yeniden kodlamadan isik hizinda kesen kayipsiz video kirpici.",
+    "winget": "mifi.lossless-cut",
+    "content": "LosslessCut",
+    "link": "https://github.com/mifi/lossless-cut",
+    "foss": true,
+    "category": "Multimedia Tools"
+  },
+  "Lua": {
+    "choco": "lua",
+    "description": "Windows icin hazir kutuphanelerle gelen Lua betik dili ortami.",
+    "winget": "rjpcomputing.luaforwindows",
+    "content": "Lua",
+    "link": "https://github.com/rjpcomputing/luaforwindows",
+    "foss": true,
+    "category": "Development"
+  },
+  "micro": {
+    "kaanSelect": true,
+    "choco": "micro",
+    "description": "Kullanimi kolay, sezgisel ve modern terminal metin editoru.",
+    "winget": "zyedidia.micro",
+    "content": "Micro Editor",
+    "link": "https://micro-editor.github.io/",
+    "foss": true,
+    "category": "Development"
+  },
+  "minitoolpartitionwizard": {
+    "choco": "minitoolpartitionwizard",
+    "description": "Windows'un yapamadigi gelismis bolum islemlerini yapan ucretsiz disk bolum yoneticisi.",
+    "winget": "MiniTool.PartitionWizard.Free",
+    "content": "MiniTool Partition Wizard",
+    "link": "https://www.partitionwizard.com/",
+    "foss": false,
+    "category": "Utilities"
+  },
+  "mobaxterm": {
+    "choco": "mobaxterm",
+    "description": "Sekmeli SSH, X11 sunucusu ve gomulu araclarla uzak terminal.",
+    "winget": "Mobatek.MobaXterm",
+    "content": "MobaXterm",
+    "link": "https://mobaxterm.mobatek.net/",
+    "foss": false,
+    "category": "Utilities"
+  },
+  "modrinth": {
+    "choco": "modrinth-app",
+    "description": "Minecraft mod ve mod paketlerini yoneten masaustu uygulamasi.",
+    "winget": "Modrinth.ModrinthApp",
+    "content": "Modrinth App",
+    "link": "https://modrinth.com/app",
+    "foss": true,
+    "category": "Games"
+  },
+  "moonlight": {
+    "choco": "moonlight-qt",
+    "description": "PC oyunlarini herhangi bir cihaza dusuk gecikmeyle yayinlayan istemci.",
+    "winget": "MoonlightGameStreamingProject.Moonlight",
+    "content": "Moonlight Game Streaming",
+    "link": "https://moonlight-stream.org/",
+    "foss": true,
+    "category": "Games"
+  },
+  "mpc-qt": {
+    "choco": "mediainfo",
+    "description": "Media Player Classic Qute Theater: Qt tabanli hafif medya oynatici.",
+    "winget": "mpc-qt.mpc-qt",
+    "content": "mpc-qt",
+    "link": "https://mpc-qt.github.io",
+    "foss": true,
+    "category": "Multimedia Tools"
+  },
+  "mpchc": {
+    "choco": "mpc-hc-clsid2",
+    "description": "MPC-HC: hafif, acik kaynakli video ve ses oynatici.",
+    "winget": "clsid2.mpc-hc",
+    "content": "Media Player Classic - Home Cinema",
+    "link": "https://mpc-hc.org/",
+    "foss": true,
+    "category": "Multimedia Tools"
+  },
+  "mpv": {
+    "choco": "mpv",
+    "description": "Ultra hafif, GPU hizlandirmali yuksek kaliteli video oynatici.",
+    "winget": "shinchiro.mpv",
+    "content": "mpv player",
+    "link": "https://mpv.io/",
+    "foss": true,
+    "category": "Multimedia Tools"
+  },
+  "msedgeredirect": {
+    "choco": "msedgeredirect",
+    "description": "Haber, arama ve widget baglantilarini varsayilan tarayiciya yonlendirir.",
+    "winget": "rcmaehl.MSEdgeRedirect",
+    "content": "MSEdgeRedirect",
+    "link": "https://github.com/rcmaehl/MSEdgeRedirect",
+    "foss": true,
+    "category": "Utilities"
+  },
+  "msiafterburner": {
+    "kaanSelect": true,
+    "choco": "msiafterburner",
+    "description": "Ekran karti hiz asirtma (overclock) ve oyun ici FPS/sicaklik gostergesi (RivaTuner).",
+    "winget": "Guru3D.Afterburner",
+    "content": "MSI Afterburner",
+    "link": "https://www.msi.com/Landing/afterburner",
+    "foss": false,
+    "category": "Utilities"
+  },
+  "mullvadbrowser": {
+    "choco": "na",
+    "description": "Tor Projesi ile ortak gelistirilen, parmak izi direncli gizlilik tarayicisi.",
+    "winget": "MullvadVPN.MullvadBrowser",
+    "content": "Mullvad Browser",
+    "link": "https://mullvad.net/browser",
+    "foss": true,
+    "category": "Browsers"
+  },
+  "mullvadvpn": {
+    "choco": "mullvad-app",
+    "description": "Mullvad VPN servisi icin resmi istemci uygulamasi.",
+    "winget": "MullvadVPN.MullvadVPN",
+    "content": "Mullvad VPN",
+    "link": "https://mullvad.net/",
+    "foss": true,
+    "category": "Pro Tools"
+  },
+  "musehub": {
+    "kaanSelect": true,
+    "choco": "na",
+    "description": "MuseHub - MuseScore, Audacity ve ucretsiz enstruman kutuphaneleri icin dagitim merkezi.",
+    "winget": "Muse.MuseHub",
+    "content": "MuseHub",
+    "link": "https://www.musehub.com/",
+    "foss": false,
+    "category": "Multimedia Tools"
+  },
+  "nanazip": {
+    "choco": "nanazip",
+    "description": "Windows 11 sag tik menusuyle tam entegre modern 7-Zip catali.",
+    "winget": "M2Team.NanaZip",
+    "content": "NanaZip (Modern 7-Zip)",
+    "link": "https://github.com/M2Team/NanaZip",
+    "foss": true,
+    "category": "Pro Tools"
+  },
+  "naps2": {
+    "choco": "naps2",
+    "description": "Belge tarama ve PDF olusturma islemlerini basitlestiren tarayici yazilimi.",
+    "winget": "Cyanfish.NAPS2",
+    "content": "NAPS2 (Scanner)",
+    "link": "https://www.naps2.com/",
+    "foss": true,
+    "category": "Document"
+  },
+  "neovim": {
+    "choco": "neovim",
+    "description": "Yuksek performansli ve genisletilebilir modern Vim catali.",
+    "winget": "Neovim.Neovim",
+    "content": "Neovim",
+    "link": "https://neovim.io/",
+    "foss": true,
+    "category": "Development"
+  },
+  "netbird": {
+    "choco": "netbird",
+    "description": "Kendi sunucunuza baglanabilen, TailScale benzeri acik kaynakli VPN agi.",
+    "winget": "Netbird.Netbird",
+    "content": "NetBird",
+    "link": "https://netbird.io/",
+    "foss": true,
+    "category": "Selfhosted Tools"
+  },
+  "nextclouddesktop": {
+    "choco": "nextcloud-client",
+    "description": "Nextcloud dosya esitleme ve paylasim icin resmi masaustu istemcisi.",
+    "winget": "Nextcloud.NextcloudDesktop",
+    "content": "Nextcloud Desktop",
+    "link": "https://nextcloud.com/install/#install-clients",
+    "foss": true,
+    "category": "Selfhosted Tools"
+  },
+  "nilesoftshell": {
+    "choco": "nilesoft-shell",
+    "description": "Windows sag tik baglam menusunu tamamen ozellestirin ve guclendirin.",
+    "winget": "Nilesoft.Shell",
+    "content": "Nilesoft Shell",
+    "link": "https://nilesoft.org/",
+    "foss": false,
+    "category": "Utilities"
+  },
+  "nmap": {
+    "kaanSelect": true,
+    "choco": "nmap",
+    "description": "Ag guvenlik denetimi ve port tarama yazilimi.",
+    "winget": "Insecure.Nmap",
+    "content": "Nmap",
+    "link": "https://nmap.org/",
+    "foss": true,
+    "category": "Pro Tools"
+  },
+  "nodejs": {
+    "kaanSelect": true,
+    "choco": "nodejs",
+    "description": "Chrome V8 motoru uzerinde calisan JavaScript calisma zamani ortami.",
+    "winget": "OpenJS.NodeJS",
+    "content": "NodeJS",
+    "link": "https://nodejs.org/",
+    "foss": true,
+    "category": "Development"
+  },
+  "nodejslts": {
+    "choco": "nodejs-lts",
+    "description": "Node.js LTS: sunucu tarafli JavaScript icin uzun donem destekli surum.",
+    "winget": "OpenJS.NodeJS.LTS",
+    "content": "NodeJS LTS",
+    "link": "https://nodejs.org/",
+    "foss": true,
+    "category": "Development"
+  },
+  "nomacs": {
+    "choco": "nomacs",
+    "description": "Capraz platform, acik kaynakli hafif goruntu goruntuleyici.",
+    "winget": "nomacs.nomacs",
+    "content": "nomacs",
+    "link": "https://nomacs.org/",
+    "foss": true,
+    "category": "Multimedia Tools"
+  },
+  "notepadplusplus": {
+    "kaanSelect": true,
+    "choco": "notepadplusplus",
+    "description": "Hafif, hizli ve cok dilli metin ve kaynak kod editoru.",
+    "winget": "Notepad++.Notepad++",
+    "content": "Notepad++",
+    "link": "https://notepad-plus-plus.org/",
+    "foss": true,
+    "category": "Document"
+  },
+  "notion": {
+    "kaanSelect": true,
+    "choco": "notion",
+    "description": "Not, wiki, veritabani ve proje yonetimini tek calisma alaninda birlestiren uygulama.",
+    "winget": "Notion.Notion",
+    "content": "Notion",
+    "link": "https://www.notion.so/",
+    "foss": false,
+    "category": "Document"
+  },
+  "ntlite": {
+    "choco": "ntlite-free",
+    "description": "Windows kurulum imajina guncelleme ve surucu entegre eden dagitim araci.",
+    "winget": "Nlitesoft.NTLite",
+    "content": "NTLite",
+    "link": "https://ntlite.com",
+    "foss": false,
+    "category": "Microsoft Tools"
+  },
+  "nuget": {
+    "choco": "nuget.commandline",
+    "description": ".NET icin paket yoneticisi; kutuphane paylasimi ve bagimlilik yonetimi.",
+    "winget": "Microsoft.NuGet",
+    "content": "NuGet",
+    "link": "https://www.nuget.org/",
+    "foss": true,
+    "category": "Microsoft Tools"
+  },
+  "nvclean": {
+    "choco": "na",
+    "description": "NVCleanstall: NVIDIA surucu kurulumunu bilesen bazinda ozellestirir.",
+    "winget": "TechPowerUp.NVCleanstall",
+    "content": "NVCleanstall",
+    "link": "https://www.techpowerup.com/nvcleanstall/",
+    "foss": false,
+    "category": "Utilities"
+  },
+  "nvidiaapp": {
+    "choco": "nvidia-app",
+    "description": "GeForce Experience'in yerini alan modern NVIDIA GPU surucu ve oyun optimizasyon merkezi.",
+    "winget": "msstore:XP8CLZL93F5Z4P",
+    "content": "NVIDIA App",
+    "link": "https://www.nvidia.com/tr-tr/software/nvidia-app/",
+    "foss": false,
+    "category": "Games"
+  },
+  "nvidiaphysx": {
+    "kaanSelect": true,
+    "choco": "physx",
+    "description": "NVIDIA PhysX sistem yazilimi - oyunlarin fizik motoru icin gereken calisma zamani.",
+    "winget": "Nvidia.PhysX",
+    "content": "NVIDIA PhysX",
+    "link": "https://www.nvidia.com/en-us/drivers/physx/physx-9-19-0218-driver/",
+    "foss": false,
+    "category": "Games"
+  },
+  "obsidian": {
+    "choco": "obsidian",
+    "description": "Guclu ve genisletilebilir Markdown tabanli kisisel bilgi ve not agi.",
+    "winget": "Obsidian.Obsidian",
+    "content": "Obsidian",
+    "link": "https://obsidian.md/",
+    "foss": false,
+    "category": "Document"
+  },
+  "obsstudio": {
+    "kaanSelect": true,
+    "choco": "obs-studio",
+    "description": "Profesyonel canli yayin ve video ekran kayit yazilimi.",
+    "winget": "OBSProject.OBSStudio",
+    "content": "OBS Studio",
+    "link": "https://obsproject.com/",
+    "foss": true,
+    "category": "Multimedia Tools"
+  },
+  "OFGB": {
+    "choco": "ofgb",
+    "description": "Windows 11 icindeki cesitli reklam ve onerileri kaldiran grafik arac.",
+    "winget": "xM4ddy.OFGB",
+    "content": "OFGB (Oh Frick Go Back)",
+    "link": "https://github.com/xM4ddy/OFGB",
+    "foss": true,
+    "category": "Utilities"
+  },
+  "okular": {
+    "choco": "okular",
+    "description": "Cok bicimli, gelismis ozellikli belge goruntuleyici.",
+    "winget": "KDE.Okular",
+    "content": "Okular",
+    "link": "https://okular.kde.org/",
+    "foss": true,
+    "category": "Document"
+  },
+  "onedrive": {
+    "kaanSelect": true,
+    "choco": "onedrive",
+    "description": "Microsoft bulut depolama ve dosya esitleme istemcisi.",
+    "winget": "Microsoft.OneDrive",
+    "content": "OneDrive",
+    "link": "https://onedrive.live.com/",
+    "foss": false,
+    "category": "Microsoft Tools"
+  },
+  "onlyoffice": {
+    "choco": "onlyoffice",
+    "description": "Belge duzenleme ve isbirligi icin kapsamli masaustu ofis paketi.",
+    "winget": "ONLYOFFICE.DesktopEditors",
+    "content": "ONLYOFFICE Desktop",
+    "link": "https://www.onlyoffice.com/desktop.aspx",
+    "foss": true,
+    "category": "Document"
+  },
+  "OPAutoClicker": {
+    "choco": "autoclicker",
+    "description": "Sabit veya imlec konumunda calisan iki modlu otomatik tiklayici.",
+    "winget": "OPAutoClicker.OPAutoClicker",
+    "content": "OPAutoClicker",
+    "link": "https://www.opautoclicker.com",
+    "foss": false,
+    "category": "Utilities"
+  },
+  "openal": {
+    "kaanSelect": true,
+    "choco": "openal",
+    "description": "Oyunlar icin 3D uzamsal ses calisma zamani kutuphanesi.",
+    "winget": "CreativeTechnology.OpenAL",
+    "content": "OpenAL 3D Audio",
+    "link": "https://openal.org/",
+    "foss": false,
+    "category": "Games"
+  },
+  "openrgb": {
+    "choco": "openrgb",
+    "description": "Uretici bagimsiz RGB aydinlatma kontrol ve esitleme yazilimi.",
+    "winget": "OpenRGB.OpenRGB",
+    "content": "OpenRGB",
+    "link": "https://openrgb.org/",
+    "foss": true,
+    "category": "Utilities"
+  },
+  "openvpn": {
+    "choco": "openvpn-connect",
+    "description": "Resmi OpenVPN istemci yazilimi.",
+    "winget": "OpenVPNTechnologies.OpenVPNConnect",
+    "content": "OpenVPN Connect",
+    "link": "https://openvpn.net/",
+    "foss": false,
+    "category": "Pro Tools"
+  },
+  "operagx": {
+    "kaanSelect": true,
+    "choco": "opera-gx",
+    "description": "Oyuncular icin ozel CPU, RAM ve Ag sinirlayicili tarayici.",
+    "winget": "Opera.OperaGX",
+    "content": "Opera GX",
+    "link": "https://www.opera.com/gx",
+    "foss": false,
+    "category": "Browsers"
+  },
+  "Overwolf": {
+    "choco": "overwolf",
+    "description": "Oyun ici kaplama ve yardimci uygulama platformu (mod yoneticisi, istatistik).",
+    "winget": "Overwolf.CurseForge",
+    "content": "Overwolf",
+    "link": "https://www.overwolf.com/app/overwolf-curseforge",
+    "foss": false,
+    "category": "Games"
+  },
+  "OVirtualBox": {
+    "choco": "virtualbox",
+    "description": "Oracle VirtualBox: ucretsiz ve acik kaynakli sanallastirma yazilimi.",
+    "winget": "Oracle.VirtualBox",
+    "content": "Oracle VirtualBox",
+    "link": "https://www.virtualbox.org/",
+    "foss": true,
+    "category": "Utilities"
+  },
+  "owaspzap": {
+    "choco": "zap",
+    "description": "Acik kaynakli web uygulama guvenlik tarayicisi.",
+    "winget": "ZAP.ZAP",
+    "content": "OWASP ZAP",
+    "link": "https://www.zaproxy.org/",
+    "foss": true,
+    "category": "Pro Tools"
+  },
+  "paintdotnet": {
+    "choco": "paint.net",
+    "description": "Katman destekli, hafif goruntu duzenleyici.",
+    "winget": "dotPDN.PaintDotNet",
+    "content": "Paint.NET",
+    "link": "https://www.getpaint.net/",
+    "foss": false,
+    "category": "Multimedia Tools"
+  },
+  "parsec": {
+    "choco": "parsec",
+    "description": "Dusuk gecikmeli, yuksek kaliteli uzak masaustu ve oyun paylasim uygulamasi.",
+    "winget": "Parsec.Parsec",
+    "content": "Parsec",
+    "link": "https://parsec.app/",
+    "foss": false,
+    "category": "Utilities"
+  },
+  "pawnio": {
+    "kaanSelect": true,
+    "choco": "na",
+    "description": "PawnIO - imzali, kum havuzlu cekirdek surucusu; HWiNFO gibi araclarin sensor okumasini guvenli yapar.",
+    "winget": "namazso.PawnIO",
+    "content": "PawnIO",
+    "link": "https://pawnio.eu/",
+    "foss": true,
+    "category": "Utilities"
+  },
+  "pdf-xchange": {
+    "choco": "pdfxchangeeditor",
+    "description": "PDF olusturma, goruntuleme, duzenleme ve aciklama ekleme yazilim paketi.",
+    "winget": "TrackerSoftware.PDF-XChangeEditor",
+    "content": "PDF-XChange Editor",
+    "link": "https://www.pdf-xchange.com/",
+    "foss": false,
+    "category": "Document"
+  },
+  "pdf24creator": {
+    "kaanSelect": true,
+    "choco": "pdf24",
+    "description": "Ucretsiz ve kullanimi kolay PDF olusturma ve donusturme araclari.",
+    "winget": "geeksoftwareGmbH.PDF24Creator",
+    "content": "PDF24 Creator",
+    "link": "https://tools.pdf24.org/en/creator",
+    "foss": false,
+    "category": "Document"
+  },
+  "pdfgear": {
+    "choco": "pdfgear",
+    "description": "Tam ozellikli, ucretsiz PDF yonetim ve duzenleme yazilimi.",
+    "winget": "PDFgear.PDFgear",
+    "content": "PDFgear",
+    "link": "https://www.pdfgear.com/",
+    "foss": false,
+    "category": "Document"
+  },
+  "pdfsam": {
+    "choco": "pdfsam",
+    "description": "PDF dosyalarini bolme, birlestirme ve dondurme icin acik kaynakli arac.",
+    "winget": "PDFsam.PDFsam",
+    "content": "PDFsam Basic",
+    "link": "https://pdfsam.org/",
+    "foss": true,
+    "category": "Document"
+  },
+  "peazip": {
+    "choco": "peazip",
+    "description": "200+ arsiv formatini destekleyen acik kaynakli arsivleyici.",
+    "winget": "Giorgiotani.Peazip",
+    "content": "PeaZip",
+    "link": "https://peazip.github.io/",
+    "foss": true,
+    "category": "Utilities"
+  },
+  "playnite": {
+    "choco": "playnite",
+    "description": "Steam, Epic, GOG ve digerlerini tek kutuphanede birlestiren acik kaynakli oyun baslatici.",
+    "winget": "Playnite.Playnite",
+    "content": "Playnite",
+    "link": "https://playnite.link/",
+    "foss": true,
+    "category": "Games"
+  },
+  "plex": {
+    "choco": "plexmediaserver",
+    "description": "Plex Media Server: medya kutuphanenizi duzenleyip cihazlara yayinlar.",
+    "winget": "Plex.PlexMediaServer",
+    "content": "Plex Media Server",
+    "link": "https://www.plex.tv/your-media/",
+    "foss": false,
+    "category": "Selfhosted Tools"
+  },
+  "plexdesktop": {
+    "choco": "plex",
+    "description": "Plex Media Server icin Windows masaustu on yuzu.",
+    "winget": "Plex.Plex",
+    "content": "Plex Desktop",
+    "link": "https://www.plex.tv",
+    "foss": false,
+    "category": "Selfhosted Tools"
+  },
+  "pnpm": {
+    "choco": "",
+    "description": "Disk alanini verimli kullanan hizli JavaScript paket yoneticisi.",
+    "winget": "pnpm.pnpm",
+    "content": "pnpm",
+    "link": "https://pnpm.io/",
+    "foss": true,
+    "category": "Development"
+  },
+  "podmandesktop": {
+    "choco": "podman-desktop",
+    "description": "Daemonsuz konteyner yonetimi - Docker Desktop alternatifi.",
+    "winget": "RedHat.Podman-Desktop",
+    "content": "Podman Desktop",
+    "link": "https://podman-desktop.io/",
+    "foss": true,
+    "category": "Development"
+  },
+  "policyplus": {
+    "choco": "na",
+    "description": "Tum Windows surumlerinde calisan gelismis Yerel Grup Ilkesi duzenleyicisi.",
+    "winget": "Fleex255.PolicyPlus",
+    "content": "Policy Plus",
+    "link": "https://github.com/Fleex255/PolicyPlus",
+    "foss": true,
+    "category": "Utilities"
+  },
+  "posh": {
+    "kaanSelect": true,
+    "choco": "oh-my-posh",
+    "description": "Oh My Posh: her kabuk icin capraz platform komut istemi tema motoru.",
+    "winget": "JanDeDobbeleer.OhMyPosh",
+    "content": "Oh My Posh (Prompt)",
+    "link": "https://ohmyposh.dev/",
+    "foss": true,
+    "category": "Development"
+  },
+  "postman": {
+    "kaanSelect": true,
+    "choco": "postman",
+    "description": "API tasarimi, testi ve gelistirme platformu.",
+    "winget": "Postman.Postman",
+    "content": "Postman",
+    "link": "https://www.postman.com/",
+    "foss": false,
+    "category": "Development"
+  },
+  "potplayer": {
+    "choco": "potplayer",
+    "description": "Genis codec destegi ve ince ayarlariyla medya oynatici.",
+    "winget": "Daum.PotPlayer",
+    "content": "PotPlayer",
+    "link": "https://potplayer.daum.net/",
+    "foss": false,
+    "category": "Multimedia Tools"
+  },
+  "powershell7": {
+    "kaanSelect": true,
+    "choco": "powershell-core",
+    "description": "Capraz platform modern PowerShell komut satiri ve betik motoru.",
+    "winget": "Microsoft.PowerShell",
+    "content": "PowerShell 7 (pwsh)",
+    "link": "https://github.com/powershell/powershell",
+    "foss": true,
+    "category": "Development"
+  },
+  "powertoys": {
+    "kaanSelect": true,
+    "choco": "powertoys",
+    "description": "Windows verimliligini katlayan FancyZones, Text Extractor vb. gelismis araclar seti.",
+    "winget": "Microsoft.PowerToys",
+    "content": "Microsoft PowerToys",
+    "link": "https://github.com/microsoft/PowerToys",
+    "foss": true,
+    "category": "Pro Tools"
+  },
+  "prime95": {
+    "choco": "prime95",
+    "description": "CPU ve RAM maksimum yuk kararlilik testi.",
+    "winget": "Mersenne.Prime95",
+    "content": "Prime95",
+    "link": "https://www.mersenne.org/download/",
+    "foss": false,
+    "category": "Pro Tools"
+  },
+  "prismlauncher": {
+    "choco": "prismlauncher",
+    "description": "Coklu ornek ve mod yonetimi destekleyen acik kaynakli Minecraft baslatici.",
+    "winget": "PrismLauncher.PrismLauncher",
+    "content": "Prism Launcher",
+    "link": "https://prismlauncher.org/",
+    "foss": true,
+    "category": "Games"
+  },
+  "processexplorer": {
+    "choco": "procexp",
+    "description": "Sysinternals: gelismis gorev yoneticisi ve surec/tanitici izleyici.",
+    "winget": "Microsoft.Sysinternals.ProcessExplorer",
+    "content": "Process Explorer",
+    "link": "https://learn.microsoft.com/sysinternals/downloads/process-explorer",
+    "foss": false,
+    "category": "Microsoft Tools"
+  },
+  "processlasso": {
+    "choco": "plasso",
+    "description": "Surec onceliklerini otomatiklestirerek sistem tepkiselligini artiran optimizasyon araci.",
+    "winget": "BitSum.ProcessLasso",
+    "content": "Process Lasso",
+    "link": "https://bitsum.com/",
+    "foss": false,
+    "category": "Utilities"
+  },
+  "processmonitor": {
+    "choco": "na",
+    "description": "Sysinternals: dosya, registry ve surec etkinligini gercek zamanli izler.",
+    "winget": "Microsoft.Sysinternals.ProcessMonitor",
+    "content": "Process Monitor",
+    "link": "https://docs.microsoft.com/en-us/sysinternals/downloads/procmon",
+    "foss": false,
+    "category": "Microsoft Tools"
+  },
+  "procs": {
+    "kaanSelect": true,
+    "choco": "procs",
+    "description": "Rust ile yazilmis modern ve renkli surec izleyici (ps alternatifi).",
+    "winget": "dalance.procs",
+    "content": "procs (Modern PS)",
+    "link": "https://github.com/dalance/procs",
+    "foss": true,
+    "category": "Pro Tools"
+  },
+  "protonauth": {
+    "choco": "protonauth",
+    "description": "Proton iki asamali dogrulama kodlarini guvenle esitleyip yedekler.",
+    "winget": "Proton.ProtonAuthenticator",
+    "content": "Proton Authenticator",
+    "link": "https://proton.me/authenticator",
+    "foss": true,
+    "category": "Utilities"
+  },
+  "protondrive": {
+    "kaanSelect": true,
+    "choco": "protondrive",
+    "description": "Uctan uca sifreli guvenli bulut depolama istemcisi.",
+    "winget": "Proton.ProtonDrive",
+    "content": "Proton Drive",
+    "link": "https://proton.me/drive",
+    "foss": true,
+    "category": "Pro Tools"
+  },
+  "protonmail": {
+    "kaanSelect": true,
+    "choco": "protonmail",
+    "description": "Uctan uca sifreli ve gizlilik odakli e-posta istemcisi.",
+    "winget": "Proton.ProtonMail",
+    "content": "Proton Mail Bridge / App",
+    "link": "https://proton.me/mail",
+    "foss": true,
+    "category": "Communications"
+  },
+  "protonpass": {
+    "kaanSelect": true,
+    "choco": "protonpass",
+    "description": "Sifreli parola ve kimlik yonetim uygulamasi.",
+    "winget": "Proton.ProtonPass",
+    "content": "Proton Pass",
+    "link": "https://proton.me/pass",
+    "foss": true,
+    "category": "Pro Tools"
+  },
+  "protonvpn": {
+    "kaanSelect": true,
+    "choco": "protonvpn",
+    "description": "Isvicre merkezli, gizlilik odakli guvenli VPN istemcisi.",
+    "winget": "Proton.ProtonVPN",
+    "content": "Proton VPN",
+    "link": "https://protonvpn.com/",
+    "foss": true,
+    "category": "Pro Tools"
+  },
+  "putty": {
+    "choco": "putty",
+    "description": "Klasik SSH, Telnet ve seri port terminal istemcisi.",
+    "winget": "PuTTY.PuTTY",
+    "content": "PuTTY",
+    "link": "https://www.putty.org/",
+    "foss": true,
+    "category": "Utilities"
+  },
+  "python3": {
+    "choco": "python",
+    "description": "Web, veri analizi ve yapay zeka icin cok amacli programlama dili.",
+    "winget": "Python.Python.3.14",
+    "content": "Python3",
+    "link": "https://www.python.org/",
+    "foss": true,
+    "category": "Development"
+  },
+  "python312": {
+    "choco": "na",
+    "description": "Populer nesne yonelimli, yuksek seviyeli programlama dili.",
+    "winget": "Python.Python.3.12",
+    "content": "Python 3.12",
+    "link": "https://www.python.org/",
+    "foss": true,
+    "category": "Development"
+  },
+  "python313": {
+    "kaanSelect": true,
+    "choco": "python313",
+    "description": "Python 3.13 - cok sayida arac ve betigin bagimli oldugu uzun sureli kararli surum.",
+    "winget": "Python.Python.3.13",
+    "content": "Python 3.13",
+    "link": "https://www.python.org/",
+    "foss": true,
+    "category": "Development"
+  },
+  "qbittorrent": {
+    "kaanSelect": true,
+    "choco": "qbittorrent",
+    "description": "Reklamsiz, hafif ve acik kaynakli BitTorrent istemcisi.",
+    "winget": "qBittorrent.qBittorrent",
+    "content": "qBittorrent",
+    "link": "https://www.qbittorrent.org/",
+    "foss": true,
+    "category": "Utilities"
+  },
+  "abdownloadmanager": {
+    "category": "Utilities",
+    "content": "AB Download Manager",
+    "description": "IDM'nin modern acik kaynakli alternatifi; cok kanalli segment indirme ve tarayici entegrasyonu sunar.",
+    "winget": "amir1376.ABDownloadManager",
+    "choco": "abdownloadmanager",
+    "scoop": "",
+    "link": "https://abdownloadmanager.com/",
+    "foss": true
+  },
+  "motrix": {
+    "choco": "motrix",
+    "description": "Acik kaynakli, cok protokollu indirme yoneticisi (HTTP, FTP, BitTorrent, Magnet).",
+    "winget": "agalwood.Motrix",
+    "content": "Motrix",
+    "link": "https://motrix.app/",
+    "foss": true,
+    "category": "Utilities"
+  },
+  "qbittorrentenhanced": {
+    "choco": "",
+    "description": "Leecher ve hileci istemcileri otomatik engelleyen gelismis qBittorrent surumu.",
+    "winget": "c0re100.qBittorrent-Enhanced-Edition",
+    "content": "qBittorrent Enhanced Edition",
+    "link": "https://github.com/c0re100/qBittorrent-Enhanced-Edition",
+    "foss": true,
+    "category": "Utilities"
+  },
+  "qownnotes": {
+    "choco": "qownnotes",
+    "description": "Nextcloud/ownCloud entegrasyonlu acik kaynakli not tutma uygulamasi.",
+    "winget": "pbek.QOwnNotes",
+    "content": "QOwnNotes",
+    "link": "https://www.qownnotes.org/",
+    "foss": true,
+    "category": "Document"
+  },
+  "qtox": {
+    "choco": "qtox",
+    "description": "Gizlilik ve guvenlik odakli, merkeziyetsiz acik kaynakli mesajlasma uygulamasi.",
+    "winget": "Tox.qTox",
+    "content": "QTox",
+    "link": "https://qtox.github.io/",
+    "foss": true,
+    "category": "Communications"
+  },
+  "quicklook": {
+    "choco": "quicklook",
+    "description": "Bosluk tusuyla aninda dosya onizleme.",
+    "winget": "QL-Win.QuickLook",
+    "content": "QuickLook",
+    "link": "https://github.com/QL-Win/QuickLook",
+    "foss": true,
+    "category": "Pro Tools"
+  },
+  "rdcman": {
+    "choco": "rdcman",
+    "description": "Sysinternals: coklu uzak masaustu baglantilarini tek yerden yonetir.",
+    "winget": "Microsoft.Sysinternals.RDCMan",
+    "content": "RDCMan",
+    "link": "https://learn.microsoft.com/en-us/sysinternals/downloads/rdcman",
+    "foss": false,
+    "category": "Microsoft Tools"
+  },
+  "revo": {
+    "kaanSelect": true,
+    "choco": "revo-uninstaller",
+    "description": "Program kaldirma sonrasi artik dosya ve registry kayitlarini temizler.",
+    "winget": "RevoUninstaller.RevoUninstaller",
+    "content": "Revo Uninstaller",
+    "link": "https://www.revouninstaller.com/",
+    "foss": false,
+    "category": "Utilities"
+  },
+  "revouninstaller": {
+    "kaanSelect": true,
+    "choco": "na",
+    "description": "Kalinti birakmadan program kaldiran gelismis kaldirici (Otomatik Pro lisans etkinlestirmeli).",
+    "winget": "RevoUninstaller.RevoUninstallerPro",
+    "content": "Revo Uninstaller Pro (+ Lisans)",
+    "link": "https://www.revouninstaller.com/",
+    "foss": false,
+    "category": "Pro Tools"
+  },
+  "ripgrep": {
+    "kaanSelect": true,
+    "choco": "ripgrep",
+    "description": "Metin icinde regex ile isik hizinda arama araci.",
+    "winget": "BurntSushi.ripgrep.MSVC",
+    "content": "Ripgrep (rg)",
+    "link": "https://github.com/BurntSushi/ripgrep",
+    "foss": true,
+    "category": "Utilities"
+  },
+  "roblox": {
+    "choco": "na",
+    "description": "Kullanicilarin oyun olusturup oynayabildigi platform ve oyun motoru.",
+    "winget": "Roblox.Roblox",
+    "content": "Roblox",
+    "link": "https://www.roblox.com/",
+    "foss": false,
+    "category": "Games"
+  },
+  "rtss": {
+    "kaanSelect": true,
+    "choco": "rivatuner-statistics-server",
+    "description": "RivaTuner Statistics Server - kare siniri, kare suresi olcumu ve oyun ici gosterge katmani.",
+    "winget": "Guru3D.RTSS",
+    "content": "RivaTuner Statistics Server",
+    "link": "https://www.guru3d.com/download/rtss-rivatuner-statistics-server-download/",
+    "foss": false,
+    "category": "Utilities"
+  },
+  "Ruby": {
+    "choco": "ruby",
+    "description": "MSYS2 kurulumuyla birlikte gelen Ruby dili calisma ortami.",
+    "winget": "RubyInstallerTeam.Ruby.4.0",
+    "content": "Ruby",
+    "link": "https://rubyinstaller.org/",
+    "foss": true,
+    "category": "Development"
+  },
+  "rufus": {
+    "choco": "rufus",
+    "description": "Onyuklemeli USB surucu olusturma araci (Windows/Linux ISO).",
+    "winget": "Rufus.Rufus",
+    "content": "Rufus",
+    "link": "https://rufus.ie/",
+    "foss": true,
+    "category": "Pro Tools"
+  },
+  "rustdesk": {
+    "choco": "rustdesk",
+    "description": "Acik kaynakli, kendi sunucunuzda barindirabileceginiz uzaktan masaustu araci.",
+    "winget": "RustDesk.RustDesk",
+    "content": "RustDesk (Remote Desktop)",
+    "link": "https://rustdesk.com/",
+    "foss": true,
+    "category": "Pro Tools"
+  },
+  "rustlang": {
+    "choco": "rust",
+    "description": "Bellek guvenligi ve performans odakli sistem programlama dili.",
+    "winget": "Rustlang.Rust.MSVC",
+    "content": "Rust",
+    "link": "https://www.rust-lang.org/",
+    "foss": true,
+    "category": "Development"
+  },
+  "rustup": {
+    "choco": "rustup.install",
+    "description": "Guvenli, hizli ve eszamanli sistem programlama dili yukleyicisi.",
+    "winget": "Rustlang.Rustup",
+    "content": "Rust (rustup)",
+    "link": "https://rustup.rs/",
+    "foss": true,
+    "category": "Development"
+  },
+  "screentogif": {
+    "choco": "screentogif",
+    "description": "Ekran, web kamerasi ve cizim tahtasini dogrudan GIF formatinda kaydeden arac.",
+    "winget": "NickeManarin.ScreenToGif",
+    "content": "ScreenToGif",
+    "link": "https://www.screentogif.com/",
+    "foss": true,
+    "category": "Multimedia Tools"
+  },
+  "sdio": {
+    "choco": "sdio",
+    "description": "Snappy Driver Installer Origin: genis veritabanli acik kaynakli surucu guncelleyici.",
+    "winget": "GlennDelahoy.SnappyDriverInstallerOrigin",
+    "content": "Snappy Driver Installer Origin",
+    "link": "https://www.glenn.delahoy.com/snappy-driver-installer-origin/",
+    "foss": true,
+    "category": "Utilities"
+  },
+  "sharex": {
+    "choco": "sharex",
+    "description": "Ekran goruntusu alma, OCR, ekran kaydi ve aninda paylasma araci.",
+    "winget": "ShareX.ShareX",
+    "content": "ShareX",
+    "link": "https://getsharex.com/",
+    "foss": true,
+    "category": "Multimedia Tools"
+  },
+  "signal": {
+    "choco": "signal",
+    "description": "Uctan uca sifreli en guvenli ve gizli anlik mesajlasma uygulamasi.",
+    "winget": "OpenWhisperSystems.Signal",
+    "content": "Signal Desktop",
+    "link": "https://signal.org/",
+    "foss": true,
+    "category": "Communications"
+  },
+  "signalrgb": {
+    "choco": "na",
+    "description": "Farkli markalardaki RGB cihazlari tek uygulamadan kontrol edip esitler.",
+    "winget": "WhirlwindFX.SignalRgb",
+    "content": "SignalRGB",
+    "link": "https://www.signalrgb.com/",
+    "foss": false,
+    "category": "Utilities"
+  },
+  "simplenote": {
+    "choco": "simplenote",
+    "description": "Not, liste ve fikirleri hizlica kaydetmek icin sade not uygulamasi.",
+    "winget": "Automattic.Simplenote",
+    "content": "Simplenote",
+    "link": "https://simplenote.com/",
+    "foss": true,
+    "category": "Document"
+  },
+  "simplewall": {
+    "choco": "simplewall",
+    "description": "Uygulama bazinda ag erisimini denetleyen acik kaynakli guvenlik duvari.",
+    "winget": "Henry++.simplewall",
+    "content": "Simplewall",
+    "link": "https://github.com/henrypp/simplewall",
+    "foss": true,
+    "category": "Pro Tools"
+  },
+  "slack": {
+    "choco": "slack",
+    "description": "Ekip iletisimi ve proje isbirligi platformu.",
+    "winget": "SlackTechnologies.Slack",
+    "content": "Slack",
+    "link": "https://slack.com/",
+    "foss": false,
+    "category": "Communications"
+  },
+  "sniffnet": {
+    "choco": "na",
+    "description": "Modern gorsel ag trafigi izleyicisi.",
+    "winget": "GyulyVGC.Sniffnet",
+    "content": "Sniffnet",
+    "link": "https://sniffnet.net/",
+    "foss": true,
+    "category": "Pro Tools"
+  },
+  "speedtestcli": {
+    "kaanSelect": true,
+    "choco": "speedtest",
+    "description": "Ookla resmi internet hiz ve gecikme olcum CLI araci.",
+    "winget": "Ookla.Speedtest.CLI",
+    "content": "Speedtest CLI",
+    "link": "https://www.speedtest.net/apps/cli",
+    "foss": false,
+    "category": "Utilities"
+  },
+  "spotify": {
+    "category": "Multimedia Tools",
+    "content": "Spotify",
+    "description": "Milyonlarca sarki ve podcast yayinlayan resmi dijital muzik platformu.",
+    "winget": "Spotify.Spotify",
+    "choco": "spotify",
+    "foss": false,
+    "link": "https://www.spotify.com/"
+  },
+  "starship": {
+    "kaanSelect": true,
+    "choco": "starship",
+    "description": "Tum kabuklar icin ultra hizli, minimal ve ozellestirilebilir prompt.",
+    "winget": "Starship.Starship",
+    "content": "Starship Prompt",
+    "link": "https://starship.rs/",
+    "foss": true,
+    "category": "Development"
+  },
+  "startallback": {
+    "choco": "StartAllBack",
+    "description": "Windows gorev cubugu, Baslat menusu ve Dosya Gezgini davranisini eski duzene dondurur.",
+    "winget": "StartIsBack.StartAllBack",
+    "content": "StartAllBack",
+    "link": "https://www.startallback.com/",
+    "foss": false,
+    "category": "Utilities"
+  },
+  "steam": {
+    "kaanSelect": true,
+    "choco": "steam-client",
+    "description": "Valve dijital oyun magaza istemcisi ve topluluk platformu.",
+    "winget": "Valve.Steam",
+    "content": "Steam",
+    "link": "https://store.steampowered.com/",
+    "foss": false,
+    "category": "Games"
+  },
+  "sublimetext": {
+    "choco": "sublimetext4",
+    "description": "Kod, isaretleme ve metin icin hizli ve gelismis metin duzenleyici.",
+    "winget": "SublimeHQ.SublimeText.4",
+    "content": "Sublime Text",
+    "link": "https://www.sublimetext.com/",
+    "foss": false,
+    "category": "Development"
+  },
+  "sumatrapdf": {
+    "choco": "sumatrapdf",
+    "description": "Inanilmaz hafif, sade ve isik hizinda calisan PDF/EPUB okuyucu.",
+    "winget": "SumatraPDF.SumatraPDF",
+    "content": "Sumatra PDF",
+    "link": "https://www.sumatrapdfreader.org/",
+    "foss": true,
+    "category": "Document"
+  },
+  "sunshine": {
+    "choco": "sunshine",
+    "description": "Moonlight icin dusuk gecikmeli acik kaynakli oyun yayin sunucusu.",
+    "winget": "LizardByte.Sunshine",
+    "content": "Sunshine (Game Stream Server)",
+    "link": "https://app.lizardbyte.dev/Sunshine/",
+    "foss": true,
+    "category": "Games"
+  },
+  "sysinternals": {
+    "choco": "sysinternals",
+    "description": "Microsoft Sysinternals ileri seviye sistem yonetim ve teshis araclari.",
+    "winget": "Microsoft.Sysinternals.Suite",
+    "content": "Sysinternals Suite",
+    "link": "https://learn.microsoft.com/sysinternals/",
+    "foss": false,
+    "category": "Pro Tools"
+  },
+  "systeminformer": {
+    "category": "Pro Tools",
+    "content": "System Informer (Process Hacker 3)",
+    "description": "Windows sureclerini, DLL modullerini, bellek bloklarini ve ag baglantilarini inceleyen guclu sistem araci.",
+    "winget": "Winsiderss.SystemInformer",
+    "choco": "systeminformer",
+    "foss": true,
+    "link": "https://systeminformer.sourceforge.io/"
+  },
+  "tailscale": {
+    "choco": "tailscale",
+    "description": "Cihazlarinizi tek bir guvenli WireGuard mesh aginda birlestirin.",
+    "winget": "Tailscale.Tailscale",
+    "content": "Tailscale Mesh VPN",
+    "link": "https://tailscale.com/",
+    "foss": true,
+    "category": "Pro Tools"
+  },
+  "tcpview": {
+    "choco": "tcpview",
+    "description": "Sysinternals: tum TCP ve UDP baglantilarini ayrintili olarak listeler.",
+    "winget": "Microsoft.Sysinternals.TCPView",
+    "content": "TCPView",
+    "link": "https://docs.microsoft.com/en-us/sysinternals/downloads/tcpview",
+    "foss": false,
+    "category": "Pro Tools"
+  },
+  "teams": {
+    "choco": "microsoft-teams",
+    "description": "Ekip calismasi, toplanti ve video konferans platformu.",
+    "winget": "Microsoft.Teams",
+    "content": "Microsoft Teams",
+    "link": "https://www.microsoft.com/teams",
+    "foss": false,
+    "category": "Communications"
+  },
+  "teamspeak3": {
+    "choco": "teamspeak",
+    "description": "Ekip ici dusuk gecikmeli sesli iletisim istemcisi (surum 3).",
+    "winget": "TeamSpeakSystems.TeamSpeakClient",
+    "content": "TeamSpeak 3",
+    "link": "https://www.teamspeak.com/",
+    "foss": false,
+    "category": "Communications"
+  },
+  "teamspeak6": {
+    "choco": "na",
+    "description": "Ekip ici dusuk gecikmeli sesli iletisim istemcisi (surum 6).",
+    "winget": "TeamSpeakSystems.TeamSpeakClient.Beta.6",
+    "content": "TeamSpeak 6",
+    "link": "https://www.teamspeak.com/",
+    "foss": false,
+    "category": "Communications"
+  },
+  "teamviewer": {
+    "choco": "teamviewer9",
+    "description": "Uzaktan masaustu destek ve erisim istemcisi.",
+    "winget": "TeamViewer.TeamViewer",
+    "content": "TeamViewer",
+    "link": "https://www.teamviewer.com/",
+    "foss": false,
+    "category": "Utilities"
+  },
+  "telegram": {
+    "kaanSelect": true,
+    "choco": "telegram",
+    "description": "Hizli, guvenli ve bulut tabanli anlik mesajlasma uygulamasi.",
+    "winget": "Telegram.TelegramDesktop",
+    "content": "Telegram Desktop",
+    "link": "https://desktop.telegram.org/",
+    "foss": true,
+    "category": "Communications"
+  },
+  "temurin21jdk": {
+    "choco": "temurin21jdk",
+    "description": "Kurumsal duzeyde acik kaynakli Java gelistirme kiti (JDK).",
+    "winget": "EclipseAdoptium.Temurin.21.JDK",
+    "content": "Eclipse Temurin JDK 21 (LTS)",
+    "link": "https://adoptium.net/",
+    "foss": true,
+    "category": "Development"
+  },
+  "tesseract": {
+    "choco": "tesseract",
+    "description": "Optik karakter tanima (OCR) motoru.",
+    "winget": "UB-Mannheim.TesseractOCR",
+    "content": "Tesseract OCR",
+    "link": "https://github.com/tesseract-ocr/tesseract",
+    "foss": true,
+    "category": "Pro Tools"
+  },
+  "thorium": {
+    "choco": "",
+    "description": "AVX2/AVX512 optimizasyonlu, dunyanin en hizli Chromium tarayicisi.",
+    "winget": "Alex313031.Thorium",
+    "content": "Thorium Browser",
+    "link": "https://thorium.rocks/",
+    "foss": true,
+    "category": "Browsers"
+  },
+  "thunderbird": {
+    "choco": "thunderbird",
+    "description": "Ucretsiz, acik kaynakli ve ozellestirilebilir e-posta ve takvim istemcisi.",
+    "winget": "Mozilla.Thunderbird",
+    "content": "Mozilla Thunderbird",
+    "link": "https://www.thunderbird.net/",
+    "foss": true,
+    "category": "Communications"
+  },
+  "ticker": {
+    "kaanSelect": true,
+    "choco": "",
+    "description": "Terminal tabanli canli hisse senedi ve borsa takip araci.",
+    "winget": "achannarasappa.ticker",
+    "content": "Ticker (Borsa Takip)",
+    "link": "https://github.com/achannarasappa/ticker",
+    "foss": true,
+    "category": "Pro Tools"
+  },
+  "tightvnc": {
+    "choco": "TightVNC",
+    "description": "Uzaktan masaustu erisimi saglayan acik kaynakli VNC yazilimi.",
+    "winget": "GlavSoft.TightVNC",
+    "content": "TightVNC",
+    "link": "https://www.tightvnc.com/",
+    "foss": true,
+    "category": "Utilities"
+  },
+  "torbrowser": {
+    "choco": "tor-browser",
+    "description": "Tor agi uzerinden anonim ve takip edilemez gezinti saglayan gizlilik tarayicisi.",
+    "winget": "TorProject.TorBrowser",
+    "content": "Tor Browser",
+    "link": "https://www.torproject.org/",
+    "foss": true,
+    "category": "Browsers"
+  },
+  "totalcommander": {
+    "choco": "TotalCommander",
+    "description": "Cift panelli, guclu ve klavye odakli dosya yoneticisi.",
+    "winget": "Ghisler.TotalCommander",
+    "content": "Total Commander",
+    "link": "https://www.ghisler.com/",
+    "foss": false,
+    "category": "Utilities"
+  },
+  "treesizefree": {
+    "kaanSelect": true,
+    "choco": "treesizefree",
+    "description": "Sabit disk alanini hiyerarsik olarak gosteren alan analizcisi.",
+    "winget": "JAMSoftware.TreeSize.Free",
+    "content": "TreeSize Free",
+    "link": "https://www.jam-software.com/treesize_free",
+    "foss": false,
+    "category": "Utilities"
+  },
+  "trippy": {
+    "kaanSelect": true,
+    "choco": "",
+    "description": "Gorsel ag yolu ve traceroute analiz istemcisi.",
+    "winget": "FujiApple.Trippy",
+    "content": "Trippy (Network Path)",
+    "link": "https://trippy.cli.rs/",
+    "foss": true,
+    "category": "Pro Tools"
+  },
+  "twinkletray": {
+    "kaanSelect": true,
+    "choco": "twinkle-tray",
+    "description": "Harici DDC/CI monitor parlakligini gorev cubugundan yonetin.",
+    "winget": "xanderfrangos.twinkletray",
+    "content": "Twinkle Tray",
+    "link": "https://twinkletray.com/",
+    "foss": true,
+    "category": "Utilities"
+  },
+  "ubisoft": {
+    "choco": "ubisoft-connect",
+    "description": "Ubisoft Connect: Ubisoft oyunlari icin dijital dagitim ve oyun servisi.",
+    "winget": "Ubisoft.Connect",
+    "content": "Ubisoft Connect",
+    "link": "https://ubisoftconnect.com/",
+    "foss": false,
+    "category": "Games"
+  },
+  "ungoogled": {
+    "choco": "ungoogled-chromium",
+    "description": "Google entegrasyonlari kaldirilmis, gizlilik odakli Chromium surumu.",
+    "winget": "eloston.ungoogled-chromium",
+    "content": "Ungoogled Chromium",
+    "link": "https://github.com/Eloston/ungoogled-chromium",
+    "foss": true,
+    "category": "Browsers"
+  },
+  "unity": {
+    "choco": "unityhub",
+    "description": "2D, 3D ve artirilmis gerceklik oyunlari icin oyun gelistirme platformu.",
+    "winget": "Unity.UnityHub",
+    "content": "Unity Game Engine",
+    "link": "https://unity.com/",
+    "foss": false,
+    "category": "Development"
+  },
+  "uv": {
+    "choco": "uv",
+    "description": "Rust ile yazilmis, cok hizli Python paket ve proje yoneticisi.",
+    "winget": "astral-sh.uv",
+    "content": "uv",
+    "link": "https://docs.astral.sh/uv/getting-started/installation/",
+    "foss": true,
+    "category": "Development"
+  },
+  "vagrant": {
+    "choco": "vagrant",
+    "description": "Bildirimsel dosyalarla yeniden uretilebilir sanal gelistirme ortamlari kurar.",
+    "winget": "Hashicorp.Vagrant",
+    "content": "Vagrant",
+    "link": "https://developer.hashicorp.com/vagrant",
+    "foss": false,
+    "category": "Development"
+  },
+  "vcredist2015x64": {
+    "kaanSelect": true,
+    "choco": "vcredist140",
+    "description": "Microsoft Visual C++ 64-bit calisma zamani kutuphaneleri.",
+    "winget": "Microsoft.VCRedist.2015+.x64",
+    "content": "Visual C++ 2015-2022 (x64)",
+    "link": "https://microsoft.com",
+    "foss": false,
+    "category": "Multimedia Tools"
+  },
+  "vcredist2015x86": {
+    "kaanSelect": true,
+    "choco": "vcredist140",
+    "description": "Microsoft Visual C++ 32-bit calisma zamani kutuphaneleri.",
+    "winget": "Microsoft.VCRedist.2015+.x86",
+    "content": "Visual C++ 2015-2022 (x86)",
+    "link": "https://microsoft.com",
+    "foss": false,
+    "category": "Multimedia Tools"
+  },
+  "ventoy": {
+    "choco": "ventoy",
+    "description": "Birden fazla ISO dosyasini tek USB'ye surukleyip baslatmanizi saglayan arac.",
+    "winget": "Ventoy.Ventoy",
+    "content": "Ventoy",
+    "link": "https://www.ventoy.net/",
+    "foss": true,
+    "category": "Pro Tools"
+  },
+  "vesktop": {
+    "choco": "na",
+    "description": "Daha hizli ve hafif deneyim sunan capraz platform Discord istemcisi.",
+    "winget": "Vencord.Vesktop",
+    "content": "Vesktop",
+    "link": "https://vesktop.dev",
+    "foss": true,
+    "category": "Communications"
+  },
+  "viber": {
+    "choco": "viber",
+    "description": "Grup sohbeti ve goruntulu arama destekli ucretsiz mesajlasma uygulamasi.",
+    "winget": "Rakuten.Viber",
+    "content": "Viber",
+    "link": "https://www.viber.com/",
+    "foss": false,
+    "category": "Communications"
+  },
+  "visualstudio2022": {
+    "choco": "visualstudio2022community",
+    "description": "Visual Studio 2022: uygulama gelistirme, hata ayiklama ve dagitim IDE'si.",
+    "winget": "Microsoft.VisualStudio.2022.Community",
+    "content": "Visual Studio 2022",
+    "link": "https://visualstudio.microsoft.com/",
+    "foss": false,
+    "category": "Development"
+  },
+  "visualstudio2026": {
+    "choco": "visualstudio2026community",
+    "description": "Visual Studio 2026: uygulama gelistirme, hata ayiklama ve dagitim IDE'si.",
+    "winget": "Microsoft.VisualStudio.Community",
+    "content": "Visual Studio 2026",
+    "link": "https://visualstudio.microsoft.com/",
+    "foss": false,
+    "category": "Development"
+  },
+  "vivaldi": {
+    "choco": "vivaldi",
+    "description": "Gelismis sekme yonetimi ve dahili araclari olan guclu tarayici.",
+    "winget": "Vivaldi.Vivaldi",
+    "content": "Vivaldi",
+    "link": "https://vivaldi.com/",
+    "foss": false,
+    "category": "Browsers"
+  },
+  "vlc": {
+    "kaanSelect": true,
+    "choco": "vlc",
+    "description": "Hemen tum video ve ses formatlarini codec gerektirmeden oynatan medya oynatici.",
+    "winget": "VideoLAN.VLC",
+    "content": "VLC Media Player",
+    "link": "https://www.videolan.org/vlc/",
+    "foss": true,
+    "category": "Multimedia Tools"
+  },
+  "vrdesktopstreamer": {
+    "choco": "na",
+    "description": "Masaustu ekranini VR cihazlarina kablosuz aktaran yayin araci.",
+    "winget": "VirtualDesktop.Streamer",
+    "content": "Virtual Desktop Streamer",
+    "link": "https://www.vrdesktop.net/",
+    "foss": false,
+    "category": "Games"
+  },
+  "vscode": {
+    "kaanSelect": true,
+    "choco": "vscode",
+    "description": "Microsoft tarafindan gelistirilen genis eklenti ekosistemli kod editoru.",
+    "winget": "Microsoft.VisualStudioCode",
+    "content": "Visual Studio Code",
+    "link": "https://code.visualstudio.com/",
+    "foss": true,
+    "category": "Development"
+  },
+  "vscodium": {
+    "choco": "vscodium",
+    "description": "VS Code'un telemetrisiz, topluluk tarafindan derlenen ozgur surumu.",
+    "winget": "VSCodium.VSCodium",
+    "content": "VS Codium",
+    "link": "https://vscodium.com/",
+    "foss": true,
+    "category": "Development"
+  },
+  "waterfox": {
+    "choco": "waterfox",
+    "description": "Firefox tabanli, gizlilik odakli ve kullanici tercihlerini koruyan tarayici.",
+    "winget": "Waterfox.Waterfox",
+    "content": "Waterfox",
+    "link": "https://www.waterfox.net/",
+    "foss": true,
+    "category": "Browsers"
+  },
+  "whatsapp": {
+    "kaanSelect": true,
+    "choco": "na",
+    "description": "WhatsApp resmi masaustu mesajlasma ve arama istemcisi.",
+    "winget": "msstore:9NKSQGP7F2NH",
+    "content": "WhatsApp Desktop",
+    "link": "https://www.whatsapp.com/",
+    "foss": false,
+    "category": "Communications"
+  },
+  "windirstat": {
+    "choco": "windirstat",
+    "description": "Disk alanini agac haritasiyla gorsellestiren analiz araci.",
+    "winget": "WinDirStat.WinDirStat",
+    "content": "WinDirStat",
+    "link": "https://windirstat.net/",
+    "foss": true,
+    "category": "Utilities"
+  },
+  "windowsterminal": {
+    "kaanSelect": true,
+    "choco": "microsoft-windows-terminal",
+    "description": "Sekmeli, GPU hizlandirmali modern Windows komut satiri konsolu.",
+    "winget": "Microsoft.WindowsTerminal",
+    "content": "Windows Terminal",
+    "link": "https://github.com/microsoft/terminal",
+    "foss": true,
+    "category": "Development"
+  },
+  "wingetui": {
+    "choco": "wingetui",
+    "description": "UniGetUI: WinGet, Chocolatey ve diger paket yoneticileri icin grafik arayuz.",
+    "winget": "Devolutions.UniGetUI",
+    "content": "UniGetUI",
+    "link": "https://devolutions.net/unigetui/",
+    "foss": true,
+    "category": "Utilities"
+  },
+  "winrar": {
+    "kaanSelect": true,
+    "choco": "winrar",
+    "description": "RAR ve ZIP arsivleri icin populer sikistirma araci (Otomatik lisans etkinlestirmeli).",
+    "winget": "RARLab.WinRAR",
+    "content": "WinRAR (+ Lisans)",
+    "link": "https://www.rarlab.com/",
+    "foss": false,
+    "category": "Pro Tools"
+  },
+  "winscp": {
+    "choco": "winscp",
+    "description": "SFTP/SCP dosya transferi ve uzak dizin senkronizasyonu.",
+    "winget": "WinSCP.WinSCP",
+    "content": "WinSCP",
+    "link": "https://winscp.net/",
+    "foss": true,
+    "category": "Utilities"
+  },
+  "wireguard": {
+    "kaanSelect": true,
+    "choco": "wireguard",
+    "description": "Yeni nesil, yuksek performansli ve modern VPN tuneli.",
+    "winget": "WireGuard.WireGuard",
+    "content": "WireGuard",
+    "link": "https://www.wireguard.com/",
+    "foss": true,
+    "category": "Pro Tools"
+  },
+  "wireshark": {
+    "kaanSelect": true,
+    "choco": "wireshark",
+    "description": "Ag paket analizi ve paket yakalama yazilimi.",
+    "winget": "WiresharkFoundation.Wireshark",
+    "content": "Wireshark",
+    "link": "https://www.wireshark.org/",
+    "foss": true,
+    "category": "Pro Tools"
+  },
+  "WiseProgramUninstaller": {
+    "choco": "na",
+    "description": "Inatci programlari zorla kaldirip artiklarini temizleyen kaldirma araci.",
+    "winget": "WiseCleaner.WiseProgramUninstaller",
+    "content": "Wise Program Uninstaller (WiseCleaner)",
+    "link": "https://www.wisecleaner.com/wise-program-uninstaller.html",
+    "foss": false,
+    "category": "Utilities"
+  },
+  "wiztree": {
+    "kaanSelect": true,
+    "choco": "wiztree",
+    "description": "MFT okuyarak diskinizi en hizli haritalayan disk analiz yazilimi.",
+    "winget": "AntibodySoftware.WizTree",
+    "content": "WizTree",
+    "link": "https://diskanalyzer.com/",
+    "foss": false,
+    "category": "Utilities"
+  },
+  "wsl": {
+    "kaanSelect": true,
+    "choco": "wsl2",
+    "description": "Linux icin Windows Alt Sistemi - Windows uzerinde tam Linux cekirdegi calistirir.",
+    "winget": "Microsoft.WSL",
+    "content": "Windows Subsystem for Linux",
+    "link": "https://learn.microsoft.com/windows/wsl/",
+    "foss": true,
+    "category": "Microsoft Tools"
+  },
+  "x64dbg": {
+    "choco": "x64dbg.portable",
+    "description": "Acik kaynakli x64/x32 Windows hata ayiklayici.",
+    "winget": "x64dbg.x64dbg",
+    "content": "x64dbg",
+    "link": "https://x64dbg.com/",
+    "foss": true,
+    "category": "Pro Tools"
+  },
+  "xeheditor": {
+    "choco": "HxD",
+    "description": "HxD: ikili dosyalari goruntuleyip duzenleyen ucretsiz hex editor.",
+    "winget": "MHNexus.HxD",
+    "content": "HxD Hex Editor",
+    "link": "https://mh-nexus.de/en/hxd/",
+    "foss": false,
+    "category": "Utilities"
+  },
+  "xh": {
+    "kaanSelect": true,
+    "choco": "xh",
+    "description": "Rust ile yazilmis cok hizli ve modern HTTP istemcisi.",
+    "winget": "ducaale.xh",
+    "content": "xh (Fast HTTP Client)",
+    "link": "https://github.com/ducaale/xh",
+    "foss": true,
+    "category": "Development"
+  },
+  "xnaredist": {
+    "kaanSelect": true,
+    "choco": "",
+    "description": "XNA tabanli bagimsiz oyunlar icin gerekli calisma zamani paketi.",
+    "winget": "Microsoft.XNARedist",
+    "content": "Microsoft XNA Framework",
+    "link": "https://microsoft.com",
+    "foss": false,
+    "category": "Games"
+  },
+  "xournal": {
+    "choco": "xournalplusplus",
+    "description": "PDF uzerine el yazisiyla not alma ve aciklama ekleme uygulamasi.",
+    "winget": "Xournal++.Xournal++",
+    "content": "Xournal++",
+    "link": "https://xournalpp.github.io/",
+    "foss": true,
+    "category": "Document"
+  },
+  "yarn": {
+    "choco": "yarn",
+    "description": "JavaScript projeleri icin hizli ve guvenilir bagimlilik yoneticisi.",
+    "winget": "Yarn.Yarn",
+    "content": "Yarn",
+    "link": "https://yarnpkg.com/",
+    "foss": true,
+    "category": "Development"
+  },
+  "ytdlp": {
+    "kaanSelect": true,
+    "choco": "yt-dlp",
+    "description": "Gelismis YouTube ve cevrimici video/ses indirme CLI araci.",
+    "winget": "yt-dlp.yt-dlp",
+    "content": "yt-dlp",
+    "link": "https://github.com/yt-dlp/yt-dlp",
+    "foss": true,
+    "category": "Multimedia Tools"
+  },
+  "Zed": {
+    "choco": "zed",
+    "description": "Hiz ve isbirligi icin sifirdan tasarlanmis modern kod duzenleyici.",
+    "winget": "ZedIndustries.Zed",
+    "content": "Zed",
+    "link": "https://zed.dev/",
+    "foss": true,
+    "category": "Development"
+  },
+  "ZenBrowser": {
+    "choco": "zen-browser",
+    "description": "Firefox tabanli, gizlilik ve performans odakli modern tarayici.",
+    "winget": "Zen-Team.Zen-Browser",
+    "content": "Zen Browser",
+    "link": "https://zen-browser.app/",
+    "foss": true,
+    "category": "Browsers"
+  },
+  "zerotier": {
+    "choco": "zerotier-one",
+    "description": "Sifir yapilandirmali sifreli mesh VPN agi.",
+    "winget": "ZeroTier.ZeroTierOne",
+    "content": "ZeroTier One",
+    "link": "https://www.zerotier.com/",
+    "foss": true,
+    "category": "Utilities"
+  },
+  "zoom": {
+    "choco": "zoom",
+    "description": "Cevrimici toplanti, web semineri ve goruntulu konferans uygulamasi.",
+    "winget": "Zoom.Zoom",
+    "content": "Zoom",
+    "link": "https://zoom.us/",
+    "foss": false,
+    "category": "Communications"
+  },
+  "zotero": {
+    "choco": "zotero",
+    "description": "Arastirma kaynaklarini toplama, duzenleme ve atif olusturma araci.",
+    "winget": "DigitalScholar.Zotero",
+    "content": "Zotero",
+    "link": "https://www.zotero.org/",
+    "foss": true,
+    "category": "Document"
+  },
+  "zoxide": {
+    "kaanSelect": true,
+    "choco": "",
+    "description": "Aliskanliklarinizi ogrenen akilli cd alternatifi.",
+    "winget": "ajeetdsouza.zoxide",
+    "content": "Zoxide (z)",
+    "link": "https://github.com/ajeetdsouza/zoxide",
+    "foss": true,
+    "category": "Utilities"
+  },
+  "memreduct": {
+    "kaanSelect": true,
+    "category": "Pro Tools",
+    "content": "Mem Reduct",
+    "description": "Windows calisma kumesi, bekleme listesi ve degistirilmis sayfa bellek onbellegini temizleyen hafif arac.",
+    "winget": "Henry++.MemReduct",
+    "choco": "memreduct",
+    "foss": true,
+    "link": "https://www.henrypp.org/product/memreduct"
+  },
+  "massgrave": {
+    "category": "Pro Tools",
+    "content": "Microsoft Activation Scripts (MAS)",
+    "description": "Açık kaynaklı, güvenilir Windows ve Office lisanslama/aktivasyon motoru (HWID / KMS38 / Ohook).",
+    "winget": "",
+    "choco": "",
+    "scoop": "",
+    "foss": true,
+    "link": "https://github.com/massgravel/Microsoft-Activation-Scripts",
+    "upstream": {
+      "type": "cmd-script",
+      "url": "https://raw.githubusercontent.com/massgravel/Microsoft-Activation-Scripts/master/MAS/All-In-One-Version-KL/MAS_AIO.cmd",
+      "repo": "massgravel/Microsoft-Activation-Scripts"
+    }
+  },
+  "superf4": {
+    "kaanSelect": true,
+    "category": "Pro Tools",
+    "content": "SuperF4",
+    "description": "Ctrl+Alt+F4 kısayolu ile yanıt vermeyen veya donan uygulamaları çekirdek seviyesinde anında sonlandırır.",
+    "winget": "StefanSundin.Superf4",
+    "choco": "superf4",
+    "scoop": "superf4",
+    "foss": true,
+    "link": "https://github.com/stefansundin/superf4"
+  },
+  "windhawk": {
+    "category": "Pro Tools",
+    "content": "Windhawk",
+    "description": "Windows 10 ve 11 görev çubuğu, dosya gezgini ve sistem modifikasyonları için gelişmiş modlama platformu.",
+    "winget": "RamenSoftware.Windhawk",
+    "choco": "windhawk",
+    "scoop": "",
+    "foss": true,
+    "link": "https://windhawk.net/"
+  },
+  "czkawka": {
+    "category": "Pro Tools",
+    "content": "Czkawka GUI",
+    "description": "Rust ile yazılmış çok hızlı ve modern mükerrer dosya, boş klasör, bozuk kısayol ve benzer resim temizleyici.",
+    "winget": "qarmin.czkawka.gui",
+    "choco": "czkawka",
+    "scoop": "czkawka",
+    "foss": true,
+    "link": "https://github.com/qarmin/czkawka"
+  },
+  "sandboxieplus": {
+    "category": "Pro Tools",
+    "content": "Sandboxie-Plus",
+    "description": "Şüpheli veya yalıtılması gereken uygulamaları işletim sisteminden izole sanal kum havuzunda çalıştırır.",
+    "winget": "Sandboxie.Plus",
+    "choco": "sandboxie-plus",
+    "scoop": "sandboxie-plus",
+    "foss": true,
+    "link": "https://sandboxie-plus.com/"
+  },
+  "trafficmonitor": {
+    "category": "Pro Tools",
+    "content": "TrafficMonitor",
+    "description": "Görev çubuğunda veya masaüstünde gerçek zamanlı ağ trafiği, CPU, RAM ve GPU kullanımını gösteren gösterge paneli.",
+    "winget": "zhongyang219.TrafficMonitor.Full",
+    "choco": "trafficmonitor",
+    "scoop": "trafficmonitor",
+    "foss": true,
+    "link": "https://github.com/zhongyang219/TrafficMonitor"
+  },
+  "spotx": {
+    "category": "Multimedia Tools",
+    "content": "SpotX (Spotify Reklam Engelleyici)",
+    "description": "Spotify masaustu uygulamasindaki sesli ve gorsel reklamlari engelleyen acik kaynakli patch araci.",
+    "winget": "",
+    "choco": "",
+    "foss": true,
+    "link": "https://github.com/SpotX-Official/SpotX",
+    "upstream": {
+      "type": "ps-script",
+      "url": "https://raw.githubusercontent.com/SpotX-Official/SpotX/main/Install.ps1",
+      "repo": "SpotX-Official/SpotX"
+    }
+  },
+  "spotube": {
+    "category": "Multimedia Tools",
+    "content": "Spotube (Hafif Reklamsiz Spotify)",
+    "description": "Spotify ve YouTube API altyapisini birlestiren, hafif ve tamamen reklamsiz acik kaynakli muzik istemcisi.",
+    "winget": "KRTirtho.Spotube",
+    "choco": "spotube",
+    "foss": true,
+    "link": "https://spotube.krtirtho.dev/"
+  },
+  "spicetify": {
+    "category": "Multimedia Tools",
+    "content": "Spicetify CLI (Spotify Ozellestirici)",
+    "description": "Spotify istemcisini temalandirma, reklam engelleme ve eklenti yukleme komut satiri araci.",
+    "winget": "Spicetify.Spicetify",
+    "choco": "spicetify-cli",
+    "foss": true,
+    "link": "https://spicetify.app/",
+    "upstream": {
+      "type": "ps-script",
+      "url": "https://raw.githubusercontent.com/spicetify/cli/main/dists/install.ps1",
+      "repo": "spicetify/cli"
+    }
+  },
+  "ollama": {
+    "kaanSelect": true,
+    "category": "Pro Tools",
+    "content": "Ollama (Yerel Yapay Zeka LLM Motoru)",
+    "description": "Llama 3, DeepSeek, Mistral, Gemma gibi açık kaynak yapay zeka modellerini yerel GPU üzerinde sıfır veri sızıntısıyla çalıştırır.",
+    "winget": "Ollama.Ollama",
+    "choco": "ollama",
+    "scoop": "ollama",
+    "foss": true,
+    "link": "https://ollama.com/"
+  },
+  "lmstudio": {
+    "category": "Pro Tools",
+    "content": "LM Studio (Yapay Zeka Sohbet & API Sunucusu)",
+    "description": "Hugging Face üzerindeki LLM modellerini görsel arayüzde indirme, çalıştırma ve yerel OpenAI uyumlu API sunucusu olarak kullanma platformu.",
+    "winget": "ElementLabs.LMStudio",
+    "choco": "lm-studio",
+    "scoop": "lm-studio",
+    "foss": false,
+    "link": "https://lmstudio.ai/"
+  },
+  "officec2r": {
+    "kaanSelect": true,
+    "category": "Document",
+    "content": "Microsoft Office (Click-to-Run)",
+    "description": "Microsoft Office masaustu surumunun resmi Click-to-Run dagitimi.",
+    "winget": "Microsoft.Office",
+    "choco": "na",
+    "foss": false,
+    "link": "https://www.office.com/"
+  },
+  "acrobatpro": {
+    "kaanSelect": true,
+    "category": "Document",
+    "content": "Adobe Acrobat Pro",
+    "description": "Adobe Acrobat Pro PDF olusturma, duzenleme ve imzalama paketi.",
+    "winget": "Adobe.Acrobat.Pro",
+    "choco": "na",
+    "foss": false,
+    "link": "https://www.adobe.com/acrobat.html"
+  },
+  "appinstaller": {
+    "kaanSelect": true,
+    "category": "Microsoft Tools",
+    "content": "Microsoft App Installer (winget)",
+    "description": "winget komut satiri paket yoneticisini saglayan Microsoft App Installer bileseni.",
+    "winget": "Microsoft.AppInstaller",
+    "choco": "na",
+    "foss": false,
+    "link": "https://apps.microsoft.com/detail/9nblggh4nns1"
+  },
+  "vclibs14": {
+    "kaanSelect": true,
+    "category": "Microsoft Tools",
+    "content": "Microsoft VCLibs Desktop 14",
+    "description": "UWP/MSIX masaustu uygulamalarinin ihtiyac duydugu Visual C++ calisma zamani kutuphanesi.",
+    "winget": "Microsoft.VCLibs.Desktop.14",
+    "choco": "na",
+    "foss": false,
+    "link": "https://learn.microsoft.com/windows/apps/"
+  },
+  "webview2": {
+    "category": "Microsoft Tools",
+    "content": "Microsoft Edge WebView2 Runtime",
+    "description": "Masaustu uygulamalarinin gomulu web icerigi gostermesini saglayan Chromium calisma zamani.",
+    "winget": "Microsoft.EdgeWebView2Runtime",
+    "choco": "na",
+    "foss": false,
+    "link": "https://developer.microsoft.com/microsoft-edge/webview2/"
+  },
+  "aspnetcore8": {
+    "kaanSelect": true,
+    "category": "Microsoft Tools",
+    "content": "ASP.NET Core Runtime 8.0 (LTS)",
+    "description": "ASP.NET Core 8.0 web uygulamalari icin calisma zamani.",
+    "winget": "Microsoft.DotNet.AspNetCore.8",
+    "choco": "na",
+    "foss": false,
+    "link": "https://dotnet.microsoft.com/"
+  },
+  "aspnetcore9": {
+    "kaanSelect": true,
+    "category": "Microsoft Tools",
+    "content": "ASP.NET Core Runtime 9.0",
+    "description": "ASP.NET Core 9.0 web uygulamalari icin calisma zamani.",
+    "winget": "Microsoft.DotNet.AspNetCore.9",
+    "choco": "na",
+    "foss": false,
+    "link": "https://dotnet.microsoft.com/"
+  },
+  "vcredist2005x64": {
+    "category": "Multimedia Tools",
+    "content": "Visual C++ 2005 (x64)",
+    "description": "Microsoft Visual C++ 2005 64-bit calisma zamani kutuphaneleri.",
+    "winget": "Microsoft.VCRedist.2005.x64",
+    "choco": "na",
+    "foss": false,
+    "link": "https://microsoft.com"
+  },
+  "vcredist2005x86": {
+    "kaanSelect": true,
+    "category": "Multimedia Tools",
+    "content": "Visual C++ 2005 (x86)",
+    "description": "Microsoft Visual C++ 2005 32-bit calisma zamani kutuphaneleri.",
+    "winget": "Microsoft.VCRedist.2005.x86",
+    "choco": "na",
+    "foss": false,
+    "link": "https://microsoft.com"
+  },
+  "vcredist2008x64": {
+    "kaanSelect": true,
+    "category": "Multimedia Tools",
+    "content": "Visual C++ 2008 (x64)",
+    "description": "Microsoft Visual C++ 2008 64-bit calisma zamani kutuphaneleri.",
+    "winget": "Microsoft.VCRedist.2008.x64",
+    "choco": "na",
+    "foss": false,
+    "link": "https://microsoft.com"
+  },
+  "vcredist2008x86": {
+    "kaanSelect": true,
+    "category": "Multimedia Tools",
+    "content": "Visual C++ 2008 (x86)",
+    "description": "Microsoft Visual C++ 2008 32-bit calisma zamani kutuphaneleri.",
+    "winget": "Microsoft.VCRedist.2008.x86",
+    "choco": "na",
+    "foss": false,
+    "link": "https://microsoft.com"
+  },
+  "vcredist2010x64": {
+    "kaanSelect": true,
+    "category": "Multimedia Tools",
+    "content": "Visual C++ 2010 (x64)",
+    "description": "Microsoft Visual C++ 2010 64-bit calisma zamani kutuphaneleri.",
+    "winget": "Microsoft.VCRedist.2010.x64",
+    "choco": "na",
+    "foss": false,
+    "link": "https://microsoft.com"
+  },
+  "vcredist2010x86": {
+    "kaanSelect": true,
+    "category": "Multimedia Tools",
+    "content": "Visual C++ 2010 (x86)",
+    "description": "Microsoft Visual C++ 2010 32-bit calisma zamani kutuphaneleri.",
+    "winget": "Microsoft.VCRedist.2010.x86",
+    "choco": "na",
+    "foss": false,
+    "link": "https://microsoft.com"
+  },
+  "vcredist2012x64": {
+    "kaanSelect": true,
+    "category": "Multimedia Tools",
+    "content": "Visual C++ 2012 (x64)",
+    "description": "Microsoft Visual C++ 2012 64-bit calisma zamani kutuphaneleri.",
+    "winget": "Microsoft.VCRedist.2012.x64",
+    "choco": "na",
+    "foss": false,
+    "link": "https://microsoft.com"
+  },
+  "vcredist2012x86": {
+    "kaanSelect": true,
+    "category": "Multimedia Tools",
+    "content": "Visual C++ 2012 (x86)",
+    "description": "Microsoft Visual C++ 2012 32-bit calisma zamani kutuphaneleri.",
+    "winget": "Microsoft.VCRedist.2012.x86",
+    "choco": "na",
+    "foss": false,
+    "link": "https://microsoft.com"
+  },
+  "vcredist2013x64": {
+    "kaanSelect": true,
+    "category": "Multimedia Tools",
+    "content": "Visual C++ 2013 (x64)",
+    "description": "Microsoft Visual C++ 2013 64-bit calisma zamani kutuphaneleri.",
+    "winget": "Microsoft.VCRedist.2013.x64",
+    "choco": "na",
+    "foss": false,
+    "link": "https://microsoft.com"
+  },
+  "vcredist2013x86": {
+    "kaanSelect": true,
+    "category": "Multimedia Tools",
+    "content": "Visual C++ 2013 (x86)",
+    "description": "Microsoft Visual C++ 2013 32-bit calisma zamani kutuphaneleri.",
+    "winget": "Microsoft.VCRedist.2013.x86",
+    "choco": "na",
+    "foss": false,
+    "link": "https://microsoft.com"
+  },
+  "openjdk21": {
+    "kaanSelect": true,
+    "category": "Development",
+    "content": "Microsoft OpenJDK 21 (LTS)",
+    "description": "Microsoft Build of OpenJDK 21 uzun donem destekli Java gelistirme kiti.",
+    "winget": "Microsoft.OpenJDK.21",
+    "choco": "na",
+    "foss": false,
+    "link": "https://learn.microsoft.com/java/openjdk/"
+  },
+  "oraclejre": {
+    "category": "Development",
+    "content": "Oracle Java Runtime Environment",
+    "description": "Oracle Java calisma zamani ortami (JRE).",
+    "winget": "Oracle.JavaRuntimeEnvironment",
+    "choco": "na",
+    "foss": false,
+    "link": "https://www.java.com/"
+  },
+  "antigravity": {
+    "kaanSelect": true,
+    "choco": "na",
+    "description": "Google Antigravity ajan tabanli yapay zeka gelistirme platformu (kararli surum).",
+    "winget": "Google.Antigravity",
+    "content": "Google Antigravity",
+    "link": "https://antigravity.google/",
+    "foss": false,
+    "category": "Development"
+  },
+  "antigravityide": {
+    "kaanSelect": true,
+    "category": "Development",
+    "content": "Google Antigravity IDE",
+    "description": "Google Antigravity yapay zeka destekli yeni nesil gelistirme ortami.",
+    "winget": "Google.AntigravityIDE",
+    "choco": "na",
+    "foss": false,
+    "link": "https://antigravity.google/"
+  },
+  "idmactivator": {
+    "category": "Pro Tools",
+    "content": "IDM Activation Script (IAS)",
+    "description": "Internet Download Manager (IDM) icin acik kaynakli temiz kayit defteri kilidi ve aktivasyon motoru.",
+    "winget": "",
+    "choco": "",
+    "foss": true,
+    "link": "https://github.com/lstprjct/IDM-Activation-Script",
+    "upstream": {
+      "type": "cmd-script",
+      "url": "https://raw.githubusercontent.com/lstprjct/IDM-Activation-Script/main/IAS.cmd",
+      "repo": "lstprjct/IDM-Activation-Script"
+    }
+  },
+  "ghostty": {
+    "category": "Development",
+    "content": "Ghostty Terminal",
+    "description": "GPU hizlandirmali, hizli ve modern terminal emulatoru.",
+    "winget": "Ghostty.Ghostty",
+    "choco": "",
+    "scoop": "",
+    "foss": true,
+    "link": "https://ghostty.org/"
+  },
+  "windsurf": {
+    "category": "Development",
+    "content": "Windsurf AI Editor",
+    "description": "Codeium tarafindan gelistirilen yapay zeka odakli yeni nesil IDE.",
+    "winget": "Codeium.Windsurf",
+    "choco": "",
+    "scoop": "",
+    "foss": false,
+    "link": "https://codeium.com/windsurf"
+  },
+  "warp": {
+    "category": "Development",
+    "content": "Warp Terminal",
+    "description": "Yapay zeka asistanli, blok tabanli modern komut istemi ve terminal emulatoru.",
+    "winget": "Warp.Warp",
+    "choco": "",
+    "scoop": "",
+    "foss": false,
+    "link": "https://www.warp.dev/"
+  },
+  "jan": {
+    "category": "Utilities",
+    "content": "Jan AI",
+    "description": "Tamamen yerel, cevrimdisi calisan yapay zeka modeli calistirma arayuzu.",
+    "winget": "Jan.Jan",
+    "choco": "",
+    "scoop": "",
+    "foss": true,
+    "link": "https://jan.ai/"
+  },
+  "anythingllm": {
+    "category": "Utilities",
+    "content": "AnythingLLM",
+    "description": "RAG ve dokuman analizi destekli hepsi bir arada yerel yapay zeka uygulamasi.",
+    "winget": "MintplexLabs.AnythingLLM",
+    "choco": "",
+    "scoop": "",
+    "foss": true,
+    "link": "https://useanything.com/"
+  },
+  "wezterm": {
+    "category": "Development",
+    "content": "WezTerm",
+    "description": "Rust ile yazilmis GPU hizlandirmali ve Lua ile yapilandirilabilir guclu terminal.",
+    "winget": "wez.wezterm",
+    "choco": "wezterm",
+    "scoop": "wezterm",
+    "foss": true,
+    "link": "https://wezfurlong.org/wezterm/"
+  },
+  "alacritty": {
+    "category": "Development",
+    "content": "Alacritty",
+    "description": "OpenGL hizlandirmali, ultra hizli ve minimalist terminal emulatoru.",
+    "winget": "Alacritty.Alacritty",
+    "choco": "alacritty",
+    "scoop": "alacritty",
+    "foss": true,
+    "link": "https://alacritty.org/"
+  },
+  "espanso": {
+    "category": "Utilities",
+    "content": "Espanso",
+    "description": "Rust tabanli acik kaynakli akilli metin genisletici ve kisayol araci.",
+    "winget": "Espanso.Espanso",
+    "choco": "espanso",
+    "scoop": "espanso",
+    "foss": true,
+    "link": "https://espanso.org/"
+  },
+  "teracopy": {
+    "category": "Utilities",
+    "content": "TeraCopy",
+    "description": "Dosya transferlerini hizlandiran, CRC/MD5 dogrulamali dosya kopyalama araci.",
+    "winget": "CodeSector.TeraCopy",
+    "choco": "teracopy",
+    "scoop": "",
+    "foss": false,
+    "link": "https://www.codesector.com/teracopy"
+  },
+  "geekbench6": {
+    "category": "Utilities",
+    "content": "Geekbench 6",
+    "description": "Modern islemci ve grafik karti performans olcum ve kiyaslama testi.",
+    "winget": "PrimateLabs.Geekbench.6",
+    "choco": "geekbench",
+    "scoop": "",
+    "foss": false,
+    "link": "https://www.geekbench.com/"
+  },
+  "translucenttb": {
+    "category": "Utilities",
+    "content": "TranslucentTB",
+    "description": "Windows gorev cubuguna akici seffaflik ve renk efektleri ekleyen hafif arac.",
+    "winget": "CharlesMilette.TranslucentTB",
+    "choco": "translucenttb",
+    "scoop": "",
+    "foss": true,
+    "link": "https://github.com/TranslucentTB/TranslucentTB"
+  },
+  "modernflyouts": {
+    "category": "Utilities",
+    "content": "ModernFlyouts",
+    "description": "Windows ses, parlaklik ve kilit bildirimlerini modern Fluent UI ile degistiren arac.",
+    "winget": "ModernFlyouts.ModernFlyouts",
+    "choco": "modernflyouts",
+    "scoop": "",
+    "foss": true,
+    "link": "https://modernflyouts-community.github.io/"
+  },
+  "ghelper": {
+    "category": "Utilities",
+    "content": "G-Helper",
+    "description": "Asus dizustu bilgisayarlar icin hafif ve sissiz kontrol paneli (Armoury Crate alternatifi).",
+    "winget": "Seerge.g-helper",
+    "choco": "",
+    "scoop": "",
+    "foss": true,
+    "link": "https://github.com/seerge/g-helper"
+  },
+  "fancontrol": {
+    "category": "Utilities",
+    "content": "Fan Control",
+    "description": "Tum kasa, islemci ve ekran karti fan egrilerini tek merkezden yoneten donanim araci.",
+    "winget": "Rem0o.FanControl",
+    "choco": "fancontrol",
+    "scoop": "",
+    "foss": false,
+    "link": "https://getfancontrol.com/"
+  },
+  "autodarkmode": {
+    "category": "Utilities",
+    "content": "Auto Dark Mode",
+    "description": "Gunduz/gece saatine gore Windows acik ve koyu temasini otomatik degistiren arac.",
+    "winget": "Armin2208.Windows-Auto-Night-Mode",
+    "choco": "auto-dark-mode",
+    "scoop": "",
+    "foss": true,
+    "link": "https://github.com/AutoDarkMode/Windows-Auto-Night-Mode"
+  },
+  "duckduckgo": {
+    "category": "Browsers",
+    "content": "DuckDuckGo Browser",
+    "description": "Takip engelleme ve gizlilik odakli hafif masaustu web tarayicisi.",
+    "winget": "DuckDuckGo.DesktopBrowser",
+    "choco": "",
+    "scoop": "",
+    "foss": false,
+    "link": "https://duckduckgo.com/windows"
+  },
+  "bravebeta": {
+    "category": "Browsers",
+    "content": "Brave Browser (Beta)",
+    "description": "Brave tarayicisinin en yeni ozelliklerini iceren onizleme surumu.",
+    "winget": "Brave.Brave.Beta",
+    "choco": "brave-beta",
+    "scoop": "",
+    "foss": true,
+    "link": "https://brave.com/download-beta/"
+  },
+  "retroarch": {
+    "category": "Games",
+    "content": "RetroArch",
+    "description": "Tum klasik oyun sistemlerini tek arayuzde toplayan moduler emulasyon motoru.",
+    "winget": "Libretro.RetroArch",
+    "choco": "retroarch",
+    "scoop": "retroarch",
+    "foss": true,
+    "link": "https://www.retroarch.com/"
+  },
+  "kmsvlall": {
+    "category": "Pro Tools",
+    "content": "KMS_VL_ALL_AIO (Akilli KMS)",
+    "description": "Windows ve Office surumleri icin acik kaynakli, akilli cevrimdisi KMS aktivasyon betigi.",
+    "winget": "",
+    "choco": "",
+    "scoop": "",
+    "foss": true,
+    "link": "https://github.com/massgravel/KMS_VL_ALL_AIO",
+    "upstream": {
+      "type": "cmd-script",
+      "url": "https://raw.githubusercontent.com/massgravel/KMS_VL_ALL_AIO/master/KMS_VL_ALL_AIO.cmd",
+      "repo": "massgravel/KMS_VL_ALL_AIO"
+    }
+  },
+  "scoopinstaller": {
+    "category": "Development",
+    "content": "Scoop Paket Yoneticisi Kurulumu",
+    "description": "Windows icin kullanici alanina calisan paket yoneticisi Scoop'u otomatik kuran resmi betik.",
+    "winget": "",
+    "choco": "",
+    "scoop": "",
+    "foss": true,
+    "link": "https://scoop.sh/",
+    "upstream": {
+      "type": "ps-script",
+      "url": "https://raw.githubusercontent.com/ScoopInstaller/Install/master/install.ps1",
+      "repo": "ScoopInstaller/Install"
+    }
+  },
+  "act": {
+    "category": "Development",
+    "content": "act (GitHub Actions Local)",
+    "description": "GitHub Actions CI/CD is akislarini yerel Docker uzerinde calistirma ve test etme araci.",
+    "winget": "nektos.act",
+    "choco": "",
+    "scoop": "",
+    "link": "https://github.com/nektos/act",
+    "foss": true
+  },
+  "helix": {
+    "category": "Development",
+    "content": "Helix Editor",
+    "description": "Rust ile yazilmis modern, modal, Tree-sitter ve LSP destekli terminal metin editoru.",
+    "winget": "Helix.Helix",
+    "choco": "",
+    "scoop": "",
+    "link": "https://helix-editor.com/",
+    "foss": true
+  },
+  "lazydocker": {
+    "category": "Development",
+    "content": "LazyDocker",
+    "description": "Docker konteynerleri ve docker-compose yonetimi icin terminal tabanli zengin TUI arayuzu.",
+    "winget": "jesseduffield.lazydocker",
+    "choco": "",
+    "scoop": "",
+    "link": "https://github.com/jesseduffield/lazydocker",
+    "foss": true
+  },
+  "mitmproxy": {
+    "category": "Pro Tools",
+    "content": "mitmproxy",
+    "description": "Guvenlik arastirmasi ve SSL/TLS ag trafigi analizi icin gelismis interaktif vekil sunucu.",
+    "winget": "mitmproxy.mitmproxy",
+    "choco": "",
+    "scoop": "",
+    "link": "https://mitmproxy.org/",
+    "foss": true
+  },
+  "ruff": {
+    "category": "Development",
+    "content": "Ruff (Astral)",
+    "description": "Rust ile gelistirilen son derece hizli Python linter ve kod bicimlendirici.",
+    "winget": "Astral-sh.ruff",
+    "choco": "",
+    "scoop": "",
+    "link": "https://astral.sh/ruff",
+    "foss": true
+  },
+  "trivy": {
+    "category": "Pro Tools",
+    "content": "Trivy (Aqua Security)",
+    "description": "Konteynerler, dosya sistemleri, Git depolari ve SBOM icin kapsamli guvenlik acigi tarayicisi.",
+    "winget": "aquasecurity.trivy",
+    "choco": "",
+    "scoop": "",
+    "link": "https://trivy.dev/",
+    "foss": true
+  },
+  "cryptomator": {
+    "category": "Utilities",
+    "content": "Cryptomator",
+    "description": "Bulut dosyalari icin istemci tarafli acik kaynakli sifreleme kasasi.",
+    "winget": "Cryptomator.Cryptomator",
+    "choco": "cryptomator",
+    "scoop": "",
+    "link": "https://cryptomator.org/",
+    "foss": true
+  },
+  "upscayl": {
+    "category": "Utilities",
+    "content": "Upscayl (AI Upscaler)",
+    "description": "Yapay zeka modelleriyle gorselleri kalite kaybetmeden buyuten acik kaynakli AI goruntu yukseltici.",
+    "winget": "Upscayl.Upscayl",
+    "choco": "upscayl",
+    "scoop": "",
+    "link": "https://upscayl.org/",
+    "foss": true
+  },
+  "anki": {
+    "category": "Document",
+    "content": "Anki",
+    "description": "Aralikli tekrar yontemiyle ogrenmeyi kolaylastiran guclu acik kaynakli calisma karti uygulamasi.",
+    "winget": "Anki.Anki",
+    "choco": "anki",
+    "scoop": "",
+    "link": "https://apps.ankiweb.net/",
+    "foss": true
+  },
+  "xnviewmp": {
+    "category": "Multimedia Tools",
+    "content": "XnView MP",
+    "description": "500'den fazla resim bicimini destekleyen gelismis gorsel goruntuleyici ve toplu donusturucu.",
+    "winget": "XnSoft.XnViewMP",
+    "choco": "xnviewmp",
+    "scoop": "",
+    "link": "https://www.xnview.com/",
+    "foss": false
+  },
+  "gcloudsdk": {
+    "kaanSelect": true,
+    "choco": "gcloudsdk",
+    "description": "Google Cloud SDK - gcloud, gsutil ve bq komut satiri araclari.",
+    "winget": "Google.CloudSDK",
+    "content": "Google Cloud SDK",
+    "link": "https://cloud.google.com/sdk",
+    "foss": false,
+    "category": "Development"
+  },
+  "gdu": {
+    "category": "Utilities",
+    "content": "gdu (Disk Usage Analyzer)",
+    "description": "Go ile yazilmis son derece hizli terminal konsol disk alani analizoru.",
+    "winget": "dundee.gdu",
+    "choco": "gdu",
+    "scoop": "",
+    "link": "https://github.com/dundee/gdu",
+    "foss": true
+  },
+  "kdenlive": {
+    "category": "Multimedia Tools",
+    "content": "Kdenlive",
+    "description": "Cok kanalli ve profesyonel ozelliklere sahip acik kaynakli video duzenleme yazilimi.",
+    "winget": "KDE.Kdenlive",
+    "choco": "kdenlive",
+    "scoop": "",
+    "link": "https://kdenlive.org/",
+    "foss": true
+  },
+  "unigetui": {
+    "category": "Pro Tools",
+    "content": "UniGetUI (WingetUI)",
+    "description": "UniGetUI: WinGet, Chocolatey, Scoop ve Pip paket yöneticilerini tek grafik arayüzde birleştiren yönetim merkezi.",
+    "winget": "Devolutions.UniGetUI",
+    "choco": "wingetui",
+    "scoop": "",
+    "link": "https://devolutions.net/unigetui/",
+    "foss": true
+  },
+  "scoop": {
+    "category": "Pro Tools",
+    "content": "Scoop (Geliştirici CLI Paket Yöneticisi)",
+    "description": "Geliştirici CLI araçlarını ve taşınabilir programları UAC gerektirmeden ~/scoop dizinine kuran paket yöneticisi.",
+    "winget": "",
+    "choco": "",
+    "scoop": "",
+    "link": "https://scoop.sh/",
+    "foss": true
+  },
+  "ninite": {
+    "category": "Pro Tools",
+    "content": "Ninite (Toplu Kurucu Portalı)",
+    "description": "Popüler masaüstü yazılımlarını sessizce, ek araç çubukları veya bloatware olmadan kuran web ve toplu kurulum aracı.",
+    "winget": "",
+    "choco": "",
+    "scoop": "",
+    "link": "https://ninite.com/",
+    "foss": false
+  }
+}

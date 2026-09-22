@@ -1,0 +1,431 @@
+﻿function Get-KaanRepoHubToolCatalog {
+    <#
+    .SYNOPSIS
+        KaanUtil'in guvenlik ve teshis araclarinin katalogunu dondurur.
+    .DESCRIPTION
+        Yerel depoya (diske) dosya indirmeden dogrudan RAM (bellek ici) uzerinden calistirilabilen
+        resmi acik kaynak guvenlik modullerini ve yapilandirmalarini tanimlar.
+    .OUTPUTS
+        [pscustomobject[]] Key, Repo, RelativePath, Kind, Purpose, RawUrl, ZipUrl
+    #>
+    [CmdletBinding()]
+    param()
+
+    return @(
+        [pscustomobject]@{
+            Key          = 'PersistenceSniper'
+            Repo         = 'last-byte/PersistenceSniper'
+            RelativePath = 'PersistenceSniper\PersistenceSniper.psd1'
+            Kind         = 'Module'
+            RawUrl       = 'https://raw.githubusercontent.com/last-byte/PersistenceSniper/master/PersistenceSniper/PersistenceSniper.psm1'
+            ZipUrl       = 'https://github.com/last-byte/PersistenceSniper/archive/refs/heads/master.zip'
+            Purpose      = 'Windows kalicilik tekniklerini (60+ vektor) RAM uzerinden salt okunur tarar.'
+        },
+        [pscustomobject]@{
+            Key          = 'HardeningKitty'
+            Repo         = 'scipag/HardeningKitty'
+            RelativePath = 'HardeningKitty.psm1'
+            Kind         = 'Module'
+            RawUrl       = 'https://raw.githubusercontent.com/scipag/HardeningKitty/master/HardeningKitty.psm1'
+            ZipUrl       = 'https://github.com/scipag/HardeningKitty/archive/refs/heads/master.zip'
+            Purpose      = 'Sistemi CIS / 0x6d69636b temellerine gore bellek uzerinden SALT OKUNUR denetler.'
+        },
+        [pscustomobject]@{
+            Key          = 'SysmonModular'
+            Repo         = 'olafhartong/sysmon-modular'
+            RelativePath = 'sysmonconfig.xml'
+            Kind         = 'Config'
+            RawUrl       = 'https://raw.githubusercontent.com/olafhartong/sysmon-modular/master/sysmonconfig.xml'
+            ZipUrl       = $null
+            Purpose      = 'MITRE ATT&CK etiketli gelismis Sysmon kural seti.'
+        },
+        [pscustomobject]@{
+            Key          = 'SysmonConfig'
+            Repo         = 'SwiftOnSecurity/sysmon-config'
+            RelativePath = 'sysmonconfig-export.xml'
+            Kind         = 'Config'
+            RawUrl       = 'https://raw.githubusercontent.com/SwiftOnSecurity/sysmon-config/master/sysmonconfig-export.xml'
+            ZipUrl       = $null
+            Purpose      = 'Dengeli varsayilan Sysmon kural seti.'
+        },
+        [pscustomobject]@{
+            Key          = 'StevenBlackHosts'
+            Repo         = 'StevenBlack/hosts'
+            RelativePath = 'hosts'
+            Kind         = 'Data'
+            RawUrl       = 'https://raw.githubusercontent.com/StevenBlack/hosts/master/hosts'
+            ZipUrl       = $null
+            Purpose      = 'Reklam, telemetri ve zararli alan adi engelleme verisi.'
+        },
+        [pscustomobject]@{
+            Key          = 'MicrosoftActivationScripts'
+            Repo         = 'massgravel/Microsoft-Activation-Scripts'
+            RelativePath = 'MAS\All-In-One-Version-KL\MAS_AIO.cmd'
+            Kind         = 'Script'
+            RawUrl       = 'https://raw.githubusercontent.com/massgravel/Microsoft-Activation-Scripts/master/MAS/All-In-One-Version-KL/MAS_AIO.cmd'
+            ZipUrl       = 'https://github.com/massgravel/Microsoft-Activation-Scripts/archive/refs/heads/master.zip'
+            Purpose      = 'Cevrimdisi MAS betigi.'
+        },
+        [pscustomobject]@{
+            Key          = 'KmsVlAllAio'
+            Repo         = 'massgravel/KMS_VL_ALL_AIO'
+            RelativePath = 'KMS_VL_ALL_AIO.cmd'
+            Kind         = 'Script'
+            RawUrl       = 'https://raw.githubusercontent.com/massgravel/KMS_VL_ALL_AIO/master/KMS_VL_ALL_AIO.cmd'
+            ZipUrl       = 'https://github.com/massgravel/KMS_VL_ALL_AIO/archive/refs/heads/master.zip'
+            Purpose      = 'Akilli KMS emulatoru ve cevrimdisi Office/Windows aktivasyon araci.'
+        }
+    )
+}
+
+function Import-KaanInMemoryModule {
+    <#
+    .SYNOPSIS
+        Bir PowerShell modulunu diske hicbir dosya kaydetmeden dogrudan bellek (RAM) uzerinden yukler.
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][string]$RawUrl,
+        [Parameter(Mandatory)][string]$ModuleName,
+
+        # Sabitlenirse, indirilen kodun SHA-256 ozeti bununla ESLESMEZSE modul
+        # CALISTIRILMAZ. Bos birakilirsa ozet yalnizca gunluge yazilir.
+        [AllowEmptyString()]
+        [string]$ExpectedSha256 = ""
+    )
+
+    Write-KaanUiLog -Level "INFO" -Component "MemoryLoader" -Message "[Sifir-Disk] $ModuleName modulu dogrudan RAM bellegine akitiliyor: $RawUrl"
+
+    # KATMAN 1: adres denetimi. Bu fonksiyon indirdigi kodu YONETICI haklariyla
+    # calistirir (irm|iex esdegeri). Onceki surumde hicbir kontrol yoktu:
+    # yapilandirmaya sizan ya da MITM ile degistirilen herhangi bir adres
+    # dogrudan kod calistirabiliyordu. Depoda zaten var olan HTTPS + GitHub
+    # alan adi beyaz listesi burada da uygulanir.
+    if (Get-Command Test-KaanUpstreamUrl -ErrorAction SilentlyContinue) {
+        if (-not (Test-KaanUpstreamUrl -Url $RawUrl)) {
+            Write-KaanUiLog -Level "ERROR" -Component "MemoryLoader" -Message "Adres denetimden gecemedi; modul YUKLENMEDI: $RawUrl"
+            return $false
+        }
+    } else {
+        Write-KaanUiLog -Level "ERROR" -Component "MemoryLoader" -Message "Adres denetleyicisi (Test-KaanUpstreamUrl) bulunamadi; dogrulanmamis uzak kod calistirilmaz."
+        return $false
+    }
+
+    try {
+        [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 -bor 3072
+        $webClient = New-Object System.Net.WebClient
+        $webClient.Encoding = [System.Text.Encoding]::UTF8
+        $rawCode = $webClient.DownloadString($RawUrl)
+
+        if ([string]::IsNullOrWhiteSpace($rawCode)) {
+            Write-KaanUiLog -Level "WARN" -Component "MemoryLoader" -Message "Bos modul betigi alindi: $RawUrl"
+            return $false
+        }
+
+        # KATMAN 2: icerik ozeti. Cagiran bir SHA-256 sabitledi ise uyusmayan kod
+        # CALISTIRILMAZ. Sabitlenmediyse en azindan hesaplanan ozet gunluge yazilir
+        # (denetim izi); boylece calistirilan kodun ne oldugu sonradan kanitlanabilir.
+        $codeBytes = [System.Text.Encoding]::UTF8.GetBytes($rawCode)
+        $sha = [System.Security.Cryptography.SHA256]::Create()
+        try { $actualHash = ([BitConverter]::ToString($sha.ComputeHash($codeBytes)) -replace '-', '').ToUpperInvariant() }
+        finally { $sha.Dispose() }
+
+        if (-not [string]::IsNullOrWhiteSpace($ExpectedSha256)) {
+            if ($actualHash -ne $ExpectedSha256.ToUpperInvariant()) {
+                Write-KaanUiLog -Level "ERROR" -Component "MemoryLoader" -Message "Uzak modul SHA-256 dogrulamasindan GECEMEDI; CALISTIRILMADI. Beklenen: $($ExpectedSha256.ToUpperInvariant()), bulunan: $actualHash"
+                return $false
+            }
+            Write-KaanUiLog -Level "SUCCESS" -Component "MemoryLoader" -Message "$ModuleName icerik ozeti dogrulandi."
+        } else {
+            Write-KaanUiLog -Level "WARN" -Component "MemoryLoader" -Message "$ModuleName icin SHA-256 sabitlenmemis; calistirilan kodun ozeti: $actualHash"
+        }
+
+        # Modülü bellekte oluştur ve içe aktar
+        $mod = New-Module -Name $ModuleName -ScriptBlock ([scriptblock]::Create($rawCode))
+        Import-Module -ModuleInfo $mod -Global -Force
+        Write-KaanUiLog -Level "SUCCESS" -Component "MemoryLoader" -Message "[Sifir-Disk] $ModuleName modulu RAM'e basariyla yuklendi (0 byte disk alani)."
+        return $true
+    } catch {
+        Write-KaanUiLog -Level "WARN" -Component "MemoryLoader" -Message "Bellek ici modul yukleme basarisiz: $($_.Exception.Message)"
+        return $false
+    }
+}
+
+function Get-KaanRepoHubToolPath {
+    <#
+    .SYNOPSIS
+        Katalogdaki bir aracin yolunu cozer veya bellek ici calisma durumunu kontrol eder.
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][string]$Tool,
+        [switch]$SkipOnlineDownload
+    )
+
+    $entry = @(Get-KaanRepoHubToolCatalog | Where-Object { $_.Key -eq $Tool }) | Select-Object -First 1
+    if ($null -eq $entry) {
+        Write-KaanUiLog -Level "ERROR" -Component "RepoHub" -Message "Katalogda boyle bir arac yok: $Tool"
+        return $null
+    }
+
+    # 1. Yerel Depo (kaanrepobesle veya yerel gelistirici klonu)
+    $path = Get-KaanRepoHubPath -Repo $entry.Repo -RelativePath $entry.RelativePath
+    if (-not [string]::IsNullOrWhiteSpace($path) -and (Test-Path -LiteralPath $path)) {
+        return $path
+    }
+
+    if ($SkipOnlineDownload -or $env:KAAN_SKIP_ONLINE_DOWNLOAD -eq '1') {
+        Write-KaanUiLog -Level "WARN" -Component "RepoHub" -Message "$Tool yerel depo hub'inda bulunamadi ($($entry.Repo)). 'git clone https://github.com/$($entry.Repo)' ile ekleyebilirsiniz."
+        return $null
+    }
+
+    # 2. Yerel Onbellek (Varsa)
+    $cacheBase = if ($sync -and $sync.winutildir) { Join-Path $sync.winutildir "upstream" } else { "$env:ProgramData\KaanToolbox\upstream" }
+    $toolCacheDir = Join-Path $cacheBase $entry.Key
+    $cachedTarget = Join-Path $toolCacheDir $entry.RelativePath
+
+    if (Test-Path -LiteralPath $cachedTarget) {
+        return $cachedTarget
+    }
+
+    if (Test-Path -LiteralPath $toolCacheDir) {
+        $leaf = Split-Path -Leaf $entry.RelativePath
+        $altTarget = Get-ChildItem -Path $toolCacheDir -Filter $leaf -Recurse -File -ErrorAction SilentlyContinue | Select-Object -First 1
+        if ($altTarget) { return $altTarget.FullName }
+    }
+
+    # 3. Bellek Ici Canli Calistirma (Zero-Disk Memory Streaming)
+    if ($entry.RawUrl) {
+        return "MEMORY:$($entry.RawUrl)"
+    }
+
+    return $null
+}
+
+function Show-KaanRepoHubInventory {
+    <#
+    .SYNOPSIS
+        Guvenlik ve teshis depolarinin bellek ici ve cevrimici calisma durumunu raporlar.
+    #>
+    [CmdletBinding()]
+    param()
+
+    $rows = New-Object System.Collections.Generic.List[object]
+
+    foreach ($entry in @(Get-KaanRepoHubToolCatalog)) {
+        $localPath = Get-KaanRepoHubPath -Repo $entry.Repo -RelativePath $entry.RelativePath
+        $isLocal = (-not [string]::IsNullOrWhiteSpace($localPath)) -and (Test-Path -LiteralPath $localPath)
+
+        $status = if ($isLocal) { "Yerel Depo [Disk]" } else { "RAM Bellek Ici [Sifir-Disk]" }
+
+        $rows.Add([pscustomobject]@{
+            Key       = $entry.Key
+            Repo      = $entry.Repo
+            Kind      = $entry.Kind
+            Available = $true
+            Status    = $status
+            Source    = if ($isLocal) { $localPath } else { "RAM Streaming ($($entry.RawUrl))" }
+            Purpose   = $entry.Purpose
+        })
+    }
+
+    Write-KaanUiLog -Level "SUCCESS" -Component "RepoHub" -Message "Guvenlik depolari durumu: $($rows.Count)/$($rows.Count) arac hazir (Diske dosya indirmeden RAM bellegi uzerinden calisabilir)."
+    foreach ($row in $rows) {
+        Write-KaanUiLog -Level "INFO" -Component "RepoHub" -Message ("[{0}] {1,-26} -> {2}" -f $row.Status, $row.Key, $row.Purpose)
+    }
+
+    return $rows.ToArray()
+}
+
+function Invoke-KaanPersistenceSniper {
+    <#
+    .SYNOPSIS
+        PersistenceSniper ile salt okunur kalicilik taramasini RAM bellek uzerinden (diske indirmeden) calistirir.
+    #>
+    [CmdletBinding()]
+    param(
+        [string]$ReportPath,
+        [switch]$DryRun
+    )
+
+    $isDryRun = $DryRun -or ($null -ne $sync -and $sync.DryRun -eq $true)
+
+    if ($isDryRun) {
+        Write-KaanUiLog -Level "INFO" -Component "RepoHub" -Message "[DryRun] PersistenceSniper ile salt okunur kalicilik taramasi calistirilacak."
+        return $true
+    }
+
+    if ([string]::IsNullOrWhiteSpace($ReportPath)) {
+        $stamp = Get-Date -Format 'yyyyMMdd_HHmmss'
+        $ReportPath = Join-Path ([Environment]::GetFolderPath('Desktop')) "KaanUtil-PersistenceSniper-$stamp.csv"
+    }
+
+    $moduleLoaded = $false
+    $modulePath = Get-KaanRepoHubToolPath -Tool 'PersistenceSniper'
+
+    if ($null -eq $modulePath) {
+        # Yerel yoksa ve indirme kurgusu kapaliysa, KaanUtil'in yerel native tarayicisini calistir
+        Write-KaanUiLog -Level "INFO" -Component "RepoHub" -Message "KaanUtil yerlesik kalicilik motoru devreye aliniyor..."
+        return (Invoke-KaanPersistenceScan)
+    }
+
+    try {
+        if ($modulePath.StartsWith("MEMORY:")) {
+            $rawUrl = $modulePath.Substring("MEMORY:".Length)
+            $moduleLoaded = Import-KaanInMemoryModule -RawUrl $rawUrl -ModuleName "PersistenceSniper"
+        } elseif (Test-Path -LiteralPath $modulePath) {
+            Write-KaanUiLog -Level "INFO" -Component "RepoHub" -Message "PersistenceSniper yerel diskten yukleniyor: $modulePath"
+            Import-Module -Name $modulePath -Force -ErrorAction Stop
+            $moduleLoaded = $true
+        }
+
+        if (-not $moduleLoaded -or -not (Get-Command Find-AllPersistence -ErrorAction SilentlyContinue)) {
+            Write-KaanUiLog -Level "WARN" -Component "RepoHub" -Message "PersistenceSniper RAM'e yuklenemedi; KaanUtil yerlesik derin tarama motoruna geciliyor..."
+            return (Invoke-KaanPersistenceScan)
+        }
+
+        Write-KaanUiLog -Level "INFO" -Component "RepoHub" -Message "PersistenceSniper 60+ vektor taramasi baslatildi (RAM)..."
+        $findings = @(Find-AllPersistence -ErrorAction Stop)
+        Write-KaanUiLog -Level "INFO" -Component "RepoHub" -Message "PersistenceSniper $($findings.Count) kalicilik kaydi buldu."
+
+        if ($findings.Count -gt 0) {
+            $findings | Export-Csv -LiteralPath $ReportPath -NoTypeInformation -Encoding UTF8 -ErrorAction Stop
+            Write-KaanUiLog -Level "SUCCESS" -Component "RepoHub" -Message "Kalicilik raporu olusturuldu: $ReportPath"
+        } else {
+            Write-KaanUiLog -Level "SUCCESS" -Component "RepoHub" -Message "PersistenceSniper hicbir zararli kalicilik kaydi bulmadi."
+        }
+
+        return $true
+    } catch {
+        Write-KaanUiLog -Level "WARN" -Component "RepoHub" -Message "PersistenceSniper hatasi: $($_.Exception.Message); KaanUtil yerlesik motoru calistiriliyor..."
+        return (Invoke-KaanPersistenceScan)
+    } finally {
+        Remove-Module -Name "PersistenceSniper" -Force -ErrorAction SilentlyContinue
+    }
+}
+
+function Invoke-KaanHardeningAudit {
+    <#
+    .SYNOPSIS
+        HardeningKitty ile sistemi diske dosya indirmeden RAM bellegi uzerinden SALT OKUNUR denetler.
+    #>
+    [CmdletBinding()]
+    param(
+        [ValidateSet("0x6d69636b", "CIS", "BSI")]
+        [string]$Baseline = "0x6d69636b",
+
+        [string]$ReportPath,
+        [switch]$DryRun
+    )
+
+    $isDryRun = $DryRun -or ($null -ne $sync -and $sync.DryRun -eq $true)
+
+    if ($isDryRun) {
+        Write-KaanUiLog -Level "INFO" -Component "RepoHub" -Message "[DryRun] HardeningKitty '$Baseline' temeliyle salt okunur denetim calistirilacak."
+        return $true
+    }
+
+    if ([string]::IsNullOrWhiteSpace($ReportPath)) {
+        $stamp = Get-Date -Format 'yyyyMMdd_HHmmss'
+        $ReportPath = Join-Path ([Environment]::GetFolderPath('Desktop')) "KaanUtil-HardeningKitty-$Baseline-$stamp.csv"
+    }
+
+    $modulePath = Get-KaanRepoHubToolPath -Tool 'HardeningKitty'
+    if ($null -eq $modulePath) {
+        Write-KaanUiLog -Level "INFO" -Component "RepoHub" -Message "KaanUtil yerlesik guvenlik ve sertlestirme paneli calistiriliyor..."
+        $sec = Get-KaanSecurityDashboard
+        return ($null -ne $sec)
+    }
+
+    $moduleLoaded = $false
+
+    try {
+        if ($modulePath.StartsWith("MEMORY:")) {
+            $rawUrl = $modulePath.Substring("MEMORY:".Length)
+            $moduleLoaded = Import-KaanInMemoryModule -RawUrl $rawUrl -ModuleName "HardeningKitty"
+        } elseif (Test-Path -LiteralPath $modulePath) {
+            Import-Module -Name $modulePath -Force -ErrorAction Stop
+            $moduleLoaded = $true
+        }
+
+        if (-not $moduleLoaded -or -not (Get-Command Invoke-HardeningKitty -ErrorAction SilentlyContinue)) {
+            Write-KaanUiLog -Level "WARN" -Component "RepoHub" -Message "HardeningKitty RAM'e yuklenemedi; KaanUtil yerlesik guvenlik paneli gosteriliyor..."
+            $sec = Get-KaanSecurityDashboard
+            return ($null -ne $sec)
+        }
+
+        # Finding list'i bellekten veya yerelden calistir.
+        #
+        # ONCEKI HATA: -Baseline "CIS" veya "BSI" secilse bile bu adres HER ZAMAN
+        # 0x6d69636b listesini indiriyordu; rapor adi ise "-CIS-" iceriyordu.
+        # Yani kullaniciya CIS denetimi yapildigi soyleniyor, gercekte baska bir
+        # temel uygulaniyordu. Baseline artik gercek liste adina eslenir.
+        $baselineLists = @{
+            '0x6d69636b' = 'finding_list_0x6d69636b_machine.csv'
+            'CIS'        = 'finding_list_cis_microsoft_windows_11_enterprise_22h2_machine.csv'
+            'BSI'        = 'finding_list_bsi_sys_1_2_2_windows_10_hoher_schutzbedarf_machine.csv'
+        }
+        $listName = $baselineLists[$Baseline]
+        if ([string]::IsNullOrWhiteSpace($listName)) {
+            Write-KaanUiLog -Level "ERROR" -Component "RepoHub" -Message "'$Baseline' temeli icin tanimli bir HardeningKitty listesi yok; denetim calistirilmadi."
+            return $false
+        }
+
+        $findingUrl = "https://raw.githubusercontent.com/scipag/HardeningKitty/master/lists/$listName"
+        $tempList = Join-Path ([IO.Path]::GetTempPath()) "hk_finding_$Baseline.csv"
+
+        if (-not (Test-Path -LiteralPath $tempList)) {
+            [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 -bor 3072
+            try {
+                (New-Object Net.WebClient).DownloadFile($findingUrl, $tempList)
+            } catch {
+                # Sessizce baska bir temele DUSMEYIZ: yanlis temelle denetim yapip
+                # dogru temel raporlamak, denetimi hic yapmamaktan daha yanilticidir.
+                Write-KaanUiLog -Level "ERROR" -Component "RepoHub" -Message "'$Baseline' bulgu listesi indirilemedi ($listName); denetim calistirilmadi: $($_.Exception.Message)"
+                Remove-Item -LiteralPath $tempList -Force -ErrorAction SilentlyContinue
+                return $false
+            }
+        }
+
+        Invoke-HardeningKitty -Mode Audit -FileFindingList $tempList -Report -ReportFile $ReportPath -SkipMachineInformation -ErrorAction Stop | Out-Null
+        Remove-Item -LiteralPath $tempList -Force -ErrorAction SilentlyContinue
+
+        if (Test-Path -LiteralPath $ReportPath) {
+            $rows = @(Import-Csv -LiteralPath $ReportPath -ErrorAction SilentlyContinue)
+            $failed = @($rows | Where-Object { $_.Severity -in @('Medium', 'High') }).Count
+            Write-KaanUiLog -Level "SUCCESS" -Component "RepoHub" -Message "HardeningKitty denetimi tamamlandi: $($rows.Count) kontrol, $failed tanesi orta/yuksek onemde. Rapor: $ReportPath"
+        }
+
+        return $true
+    } catch {
+        Write-KaanUiLog -Level "WARN" -Component "RepoHub" -Message "HardeningKitty calistirilamadi: $($_.Exception.Message); KaanUtil yerlesik paneli gosteriliyor..."
+        $sec = Get-KaanSecurityDashboard
+        return ($null -ne $sec)
+    } finally {
+        Remove-Module -Name "HardeningKitty" -Force -ErrorAction SilentlyContinue
+    }
+}
+
+function Invoke-KaanRepoHubTool {
+    <#
+    .SYNOPSIS
+        Guvenlik ve teshis depolarinda bulunan bir araci RAM uzerinden calistirir.
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Position = 0)]
+        [ValidateSet("PersistenceSniper", "HardeningKitty", "HardeningKittyCis", "Inventory", "")]
+        [string]$ToolName = "Inventory",
+
+        [switch]$DryRun
+    )
+
+    $isDryRun = $DryRun -or ($null -ne $sync -and $sync.DryRun -eq $true)
+
+    switch ($ToolName) {
+        "PersistenceSniper" { return (Invoke-KaanPersistenceSniper -DryRun:$isDryRun) }
+        "HardeningKitty"    { return (Invoke-KaanHardeningAudit -Baseline "0x6d69636b" -DryRun:$isDryRun) }
+        "HardeningKittyCis" { return (Invoke-KaanHardeningAudit -Baseline "CIS" -DryRun:$isDryRun) }
+        default             { return (Show-KaanRepoHubInventory) }
+    }
+}

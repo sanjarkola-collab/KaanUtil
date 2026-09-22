@@ -1,0 +1,115 @@
+﻿function Invoke-KaanUndoAll {
+    <#
+    .SYNOPSIS
+        Önerilen KaanUtil paketinin kayıtlı ve desteklenen bölümlerini geri alır.
+    #>
+    [CmdletBinding()]
+    param(
+        [switch]$DryRun
+    )
+
+    $isDryRun = $DryRun -or ($null -ne $sync -and $sync.DryRun -eq $true)
+    $failures = [Collections.Generic.List[string]]::new()
+
+    function Invoke-KaanUndoStep {
+        param(
+            [Parameter(Mandatory)][string]$Label,
+            [Parameter(Mandatory)][scriptblock]$Operation
+        )
+
+        try {
+            $stepOutput = @(& $Operation)
+            $reportedFailure = @($stepOutput | Where-Object { $_ -is [bool] -and -not $_ }).Count -gt 0
+            if ($reportedFailure) {
+                $failures.Add($Label)
+                Write-KaanUiLog -Level "WARN" -Component "UndoAll" -Message "Geri alma adımı tamamlanamadı: $Label"
+                return $false
+            }
+            return $true
+        } catch {
+            $failures.Add($Label)
+            Write-KaanUiLog -Level "ERROR" -Component "UndoAll" -Message "Geri alma adımı çalıştırılamadı ($Label): $($_.Exception.Message)"
+            return $false
+        }
+    }
+
+    Show-KaanBanner -SubTitle "ÖNERİLEN PAKETİN DESTEKLENEN BÖLÜMLERİNİ GERİ AL"
+    Write-Host "  =================================================================================" -ForegroundColor Magenta
+    Write-Host "  KAANUTIL TARAFINDAN KAYDEDİLEN AYARLAR ÖNCEKİ DURUMLARINA DÖNDÜRÜLECEK" -ForegroundColor Yellow
+    Write-Host "  =================================================================================" -ForegroundColor Magenta
+    Write-Host "  Geri alınacak kapsam:" -ForegroundColor Gray
+    Write-Host "  1. Paket içindeki Windows tweak kayıtları" -ForegroundColor White
+    Write-Host "  2. Paketle uygulanan altı ASR kuralı ve LSA koruması (durum kaydı varsa)" -ForegroundColor White
+    Write-Host "  3. GoodbyeDPI servisi" -ForegroundColor White
+    Write-Host "  4. DNS, DoH ve tarayıcı ilkeleri (durum kaydı varsa)" -ForegroundColor White
+    Write-Host "  5. Canary işaret dosyaları" -ForegroundColor White
+    Write-Host "  Not: Önceden silinmiş Defender istisnaları ve geçici dosyalar geri getirilemez." -ForegroundColor Yellow
+    Write-Host "  ---------------------------------------------------------------------------------" -ForegroundColor DarkGray
+
+    if ($null -eq $sync.Form -and [Environment]::UserInteractive -and -not [Console]::IsInputRedirected) {
+        $confirm = Read-Host "`n  Kayıtlı ve desteklenen ayarları geri almak istiyor musunuz? (E/H)"
+        if ($confirm -notmatch "^(E|Y)$") {
+            Write-Host "`n  İşlem iptal edildi." -ForegroundColor Yellow
+            return $false
+        }
+    }
+
+    Write-Host "`n  [1/5] Windows tweak kayıtları geri alınıyor..." -ForegroundColor Cyan
+    foreach ($tweakId in @("DisableTelemetry", "DisableWin11Ads", "DisableBingSearch", "DisableWidgets", "ClassicContextMenu", "ExplorerTweaks", "DisableGameDvr", "DisableNicPowerSaving", "DisableDeliveryOptimization")) {
+        [void](Invoke-KaanUndoStep -Label $tweakId -Operation { Undo-KaanTweak -TweakId $tweakId -DryRun:$isDryRun })
+    }
+
+    # AG GECIKMESI OPTIMIZASYONU DA GERI ALINIR.
+    # Optimize-KaanNetworkLatency'nin -Undo dali VARDI ama depoda onu cagiran
+    # TEK BIR YER YOKTU (olculdu: bes cagri yerinin hepsi uygulama tarafi).
+    # Yani MMCSS, arayuz basina TCP, NIC guc ve RSS ayarlari "hepsini geri al"
+    # dendiginde de sistemde KALIYORDU - kullanicinin geri aldigini sandigi
+    # ayarlar duruyordu.
+    Write-Host "`n  [1b/5] Ağ gecikmesi optimizasyonu geri alınıyor..." -ForegroundColor Cyan
+    [void](Invoke-KaanUndoStep -Label "Ağ gecikmesi (MMCSS/TCP/NIC/RSS)" -Operation {
+        Optimize-KaanNetworkLatency -Undo -DryRun:$isDryRun
+    })
+
+    Write-Host "`n  [2/5] Paket ASR/LSA durumu geri yükleniyor..." -ForegroundColor Cyan
+    $packageAsrKeys = @("BlockLsassCredentialTheft", "BlockObfuscatedScripts", "BlockScriptDownloadedExe", "BlockOfficeChildProcesses", "BlockOfficeMacroWin32Api", "BlockOfficeCodeInjection")
+    [void](Invoke-KaanUndoStep -Label "Defender ASR ve LSA" -Operation {
+        Undo-KaanEndpointHardening -AsrRuleKeys $packageAsrKeys -DisableLsaProtection -DryRun:$isDryRun
+    })
+
+    Write-Host "`n  [3/5] GoodbyeDPI servisi kaldırılıyor..." -ForegroundColor Cyan
+    [void](Invoke-KaanUndoStep -Label "GoodbyeDPI" -Operation {
+        Remove-KaanGoodbyeDpi -DryRun:$isDryRun
+    })
+
+    Write-Host "`n  [4/5] Kayıtlı DNS/DoH durumu geri yükleniyor..." -ForegroundColor Cyan
+    [void](Invoke-KaanUndoStep -Label "DNS ve DoH" -Operation {
+        Restore-KaanDnsState -DryRun:$isDryRun
+    })
+
+    Write-Host "`n  [5/5] Canary işaret dosyaları kaldırılıyor..." -ForegroundColor Cyan
+    [void](Invoke-KaanUndoStep -Label "Canary dosyaları" -Operation {
+        $decoyPath = Join-Path ([Environment]::GetFolderPath([Environment+SpecialFolder]::UserProfile)) ".kaan_canary_vault"
+        if ($isDryRun) {
+            Write-KaanUiLog -Level "INFO" -Component "Canary" -Message "[DryRun] Canary dizini kaldırılacak: $decoyPath"
+            return $true
+        }
+        if (Test-Path -LiteralPath $decoyPath -PathType Container) {
+            Remove-Item -LiteralPath $decoyPath -Recurse -Force -ErrorAction Stop
+        }
+        return $true
+    })
+
+    if ($failures.Count -gt 0) {
+        Write-Host "`n  Geri alma kısmen tamamlandı. Eksik adımlar: $($failures -join ', ')" -ForegroundColor Yellow
+        Write-KaanUiLog -Level "WARN" -Component "UndoAll" -Message "Geri alma kısmen tamamlandı; eksik adımlar: $($failures -join ', ')"
+        return $false
+    }
+
+    Write-Host "`n  =================================================================================" -ForegroundColor Green
+    Write-Host "  DESTEKLENEN PAKET AYARLARI ÖNCEKİ DURUMLARINA DÖNDÜRÜLDÜ" -ForegroundColor Green
+    Write-Host "  =================================================================================" -ForegroundColor Green
+    if ($null -eq $sync.Form -and [Environment]::UserInteractive -and -not [Console]::IsInputRedirected) {
+        Read-Host "  Devam etmek için ENTER tuşuna basın..." | Out-Null
+    }
+    return $true
+}

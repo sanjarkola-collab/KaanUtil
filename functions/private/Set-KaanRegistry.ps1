@@ -1,0 +1,63 @@
+﻿function Set-KaanRegistry {
+    <#
+    .SYNOPSIS
+        Registry değerini güvenli, DryRun korumalı ve idempotent şekilde ayarlar veya siler.
+    #>
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$Path,
+
+        [Parameter(Mandatory = $true)]
+        [string]$Name,
+
+        [string]$Type = "DWord",
+
+        [object]$Value,
+
+        # Yazan ayarin anahtari. Cakisma korumasi (GOREV 3) sahiplik gunlugunde kullanir.
+        [string]$Owner = "SecureCore",
+
+        [switch]$DryRun
+    )
+
+    $isDryRun = $DryRun -or ($null -ne $sync -and $sync.DryRun -eq $true)
+
+    # DryRun hicbir sey yazmadigi icin kilide girmez - bekleyen gercek bir yazmayi
+    # gereksiz yere bloklamasin.
+    if ($isDryRun) {
+        if ($Value -eq "<RemoveEntry>") {
+            Write-KaanUiLog -Level "INFO" -Component "Registry" -Message "[DryRun] Silinecek: $Path\$Name"
+        } else {
+            Write-KaanUiLog -Level "INFO" -Component "Registry" -Message "[DryRun] Yazılacak: $Path\$Name ($Type) = $Value"
+        }
+        return $true
+    }
+
+    # Ayni degere yazan diger motorla (Set-WinUtilRegistry) seri hale getirilir.
+    return Invoke-KaanGuardedRegistryWrite -Path $Path -Name $Name -Owner $Owner -Write {
+        try {
+            if (-not (Test-Path 'HKU:\')) {
+                New-PSDrive -PSProvider Registry -Name HKU -Root HKEY_USERS -ErrorAction SilentlyContinue | Out-Null
+            }
+
+            if ($Value -eq "<RemoveEntry>") {
+                if (Test-Path $Path) {
+                    Remove-ItemProperty -Path $Path -Name $Name -Force -ErrorAction SilentlyContinue
+                    Write-KaanUiLog -Level "SUCCESS" -Component "Registry" -Message "Registry değeri kaldırıldı: $Path\$Name"
+                }
+                return $true
+            }
+
+            if (-not (Test-Path $Path)) {
+                New-Item -Path $Path -Force -ErrorAction Stop | Out-Null
+            }
+
+            Set-ItemProperty -Path $Path -Name $Name -Type $Type -Value $Value -Force -ErrorAction Stop | Out-Null
+            Write-KaanUiLog -Level "SUCCESS" -Component "Registry" -Message "Registry ayarlandı: $Path\$Name = $Value"
+            return $true
+        } catch {
+            Write-KaanUiLog -Level "ERROR" -Component "Registry" -Message "Registry yazma hatası ($Path\$Name): $($_.Exception.Message)"
+            return $false
+        }
+    }.GetNewClosure()
+}

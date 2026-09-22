@@ -1,0 +1,1687 @@
+﻿{
+    "WPFTweaksActivity":  {
+                              "Content":  "Etkinlik Gecmisi - Devre Disi",
+                              "Description":  "Erases recent docs, clipboard, and run history.",
+                              "category":  "Temel Ince Ayarlar",
+                              "panel":  "1",
+                              "registry":  [
+                                               {
+                                                   "Path":  "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\System",
+                                                   "Name":  "EnableActivityFeed",
+                                                   "Value":  "0",
+                                                   "Type":  "DWord",
+                                                   "OriginalValue":  "\u003cRemoveEntry\u003e"
+                                               },
+                                               {
+                                                   "Path":  "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\System",
+                                                   "Name":  "PublishUserActivities",
+                                                   "Value":  "0",
+                                                   "Type":  "DWord",
+                                                   "OriginalValue":  "\u003cRemoveEntry\u003e"
+                                               },
+                                               {
+                                                   "Path":  "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\System",
+                                                   "Name":  "UploadUserActivities",
+                                                   "Value":  "0",
+                                                   "Type":  "DWord",
+                                                   "OriginalValue":  "\u003cRemoveEntry\u003e"
+                                               }
+                                           ],
+                              "link":  "https://winutil.christitus.com/code-reference/tweaks/essential-tweaks/activity"
+                          },
+    "WPFTweaksHiber":  {
+                           "Content":  "Hazirda Beklet (Hiberfil) - Devre Disi",
+                           "Description":  "Hibernation is really meant for laptops as it saves what\u0027s in memory before turning the PC off. It really should never be used.",
+                           "category":  "Temel Ince Ayarlar",
+                           "panel":  "1",
+                           "registry":  [
+                                            {
+                                                "Path":  "HKLM:\\System\\CurrentControlSet\\Control\\Session Manager\\Power",
+                                                "Name":  "HibernateEnabled",
+                                                "Value":  "0",
+                                                "Type":  "DWord",
+                                                "OriginalValue":  "1"
+                                            },
+                                            {
+                                                "Path":  "HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\FlyoutMenuSettings",
+                                                "Name":  "ShowHibernateOption",
+                                                "Value":  "0",
+                                                "Type":  "DWord",
+                                                "OriginalValue":  "1"
+                                            }
+                                        ],
+                           "InvokeScript":  [
+                                                "powercfg.exe /hibernate off"
+                                            ],
+                           "UndoScript":  [
+                                              "powercfg.exe /hibernate on"
+                                          ],
+                           "link":  "https://winutil.christitus.com/code-reference/tweaks/essential-tweaks/hiber"
+                       },
+    "WPFTweaksWidget":  {
+                            "Content":  "Windows Widget / Haberleri Kaldir",
+                            "Description":  "Removes the annoying widgets in the bottom left of the Taskbar.",
+                            "category":  "Temel Ince Ayarlar",
+                            "panel":  "1",
+                            "InvokeScript":  [
+                                                 "\r\n      # Sometimes if you dont stop the Widgets process the removal may fail\r\n\r\n      Get-Process *Widget* | Stop-Process\r\n      Get-AppxPackage Microsoft.WidgetsPlatformRuntime -AllUsers | Remove-AppxPackage -AllUsers\r\n      Get-AppxPackage MicrosoftWindows.Client.WebExperience -AllUsers | Remove-AppxPackage -AllUsers\r\n\r\n      Invoke-WinUtilExplorerUpdate -action \"restart\"\r\n      Write-Host \"Removed widgets\"\r\n      "
+                                             ],
+                            "link":  "https://winutil.christitus.com/code-reference/tweaks/essential-tweaks/widget"
+                        },
+    "WPFTweaksRevertStartMenu":  {
+                                     "Content":  "Baslat Menusu Klasik Duzen - Etkin",
+                                     "Description":  "Bring back the old Start Menu layout from before the gradual rollout of the new one in 25H2. On newer versions of Windows !!THIS TWEAK WILL NOT WORK!!",
+                                     "category":  "Temel Ince Ayarlar",
+                                     "panel":  "1",
+                                     "registry":  [
+                                                      {
+                                                          "Path":  "HKLM:\\SYSTEM\\ControlSet001\\Control\\FeatureManagement\\Overrides\\8\\3036241548",
+                                                          "Name":  "EnabledState",
+                                                          "Value":  "1",
+                                                          "Type":  "DWord",
+                                                          "OriginalValue":  "\u003cRemoveEntry\u003e"
+                                                      }
+                                                  ],
+                                     "link":  "https://winutil.christitus.com/code-reference/tweaks/essential-tweaks/revertstartmenu"
+                                 },
+    "WPFTweaksDisableStoreSearch":  {
+                                        "Content":  "Store Onerilen Arama Sonuclari - Devre Disi",
+                                        "Description":  "Will not display recommended Microsoft Store apps when searching for apps in the Start menu.",
+                                        "category":  "Temel Ince Ayarlar",
+                                        "panel":  "1",
+                                        "InvokeScript":  [
+                                                             "icacls \"$Env:LocalAppData\\Packages\\Microsoft.WindowsStore_8wekyb3d8bbwe\\LocalState\\store.db\" /deny Everyone:F"
+                                                         ],
+                                        "UndoScript":  [
+                                                           "icacls \"$Env:LocalAppData\\Packages\\Microsoft.WindowsStore_8wekyb3d8bbwe\\LocalState\\store.db\" /grant Everyone:F"
+                                                       ],
+                                        "link":  "https://winutil.christitus.com/code-reference/tweaks/essential-tweaks/disablestoresearch"
+                                    },
+    "WPFTweaksLocation":  {
+                              "Content":  "Konum Takibi - Devre Disi",
+                              "Description":  "Disables Location Tracking.",
+                              "category":  "Temel Ince Ayarlar",
+                              "panel":  "1",
+                              "service":  [
+                                              {
+                                                  "Name":  "lfsvc",
+                                                  "StartupType":  "Disabled",
+                                                  "OriginalType":  "Manual"
+                                              }
+                                          ],
+                              "registry":  [
+                                               {
+                                                   "Path":  "HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\CapabilityAccessManager\\ConsentStore\\location",
+                                                   "Name":  "Value",
+                                                   "Value":  "Deny",
+                                                   "Type":  "String",
+                                                   "OriginalValue":  "Allow"
+                                               },
+                                               {
+                                                   "Path":  "HKLM:\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Sensor\\Overrides\\{BFA794E4-F964-4FDB-90F6-51056BFE4B44}",
+                                                   "Name":  "SensorPermissionState",
+                                                   "Value":  "0",
+                                                   "Type":  "DWord",
+                                                   "OriginalValue":  "1"
+                                               },
+                                               {
+                                                   "Path":  "HKLM:\\SYSTEM\\Maps",
+                                                   "Name":  "AutoUpdateEnabled",
+                                                   "Value":  "0",
+                                                   "Type":  "DWord",
+                                                   "OriginalValue":  "1"
+                                               }
+                                           ],
+                              "link":  "https://winutil.christitus.com/code-reference/tweaks/essential-tweaks/location"
+                          },
+    "WPFTweaksServices":  {
+                              "Content":  "Gereksiz Servisleri Elle Olarak Ayarla",
+                              "Description":  "Sets some services to Manual startup and adjusts the SvcHostSplitThresholdInKB registry value to better match system memory, which can significantly reduce the number of svchost.exe processes.",
+                              "category":  "Temel Ince Ayarlar",
+                              "panel":  "1",
+                              "service":  [
+                                              {
+                                                  "Name":  "CscService",
+                                                  "StartupType":  "Disabled",
+                                                  "OriginalType":  "Manual"
+                                              },
+                                              {
+                                                  "Name":  "DiagTrack",
+                                                  "StartupType":  "Disabled",
+                                                  "OriginalType":  "Automatic"
+                                              },
+                                              {
+                                                  "Name":  "MapsBroker",
+                                                  "StartupType":  "Manual",
+                                                  "OriginalType":  "Automatic"
+                                              },
+                                              {
+                                                  "Name":  "StorSvc",
+                                                  "StartupType":  "Manual",
+                                                  "OriginalType":  "Automatic"
+                                              },
+                                              {
+                                                  "Name":  "SharedAccess",
+                                                  "StartupType":  "Disabled",
+                                                  "OriginalType":  "Automatic"
+                                              }
+                                          ],
+                              "InvokeScript":  [
+                                                   "\r\n      $Memory = (Get-CimInstance Win32_PhysicalMemory | Measure-Object Capacity -Sum).Sum / 1KB\r\n      Set-ItemProperty -Path \"HKLM:\\SYSTEM\\CurrentControlSet\\Control\" -Name SvcHostSplitThresholdInKB -Value $Memory\r\n      "
+                                               ],
+                              "UndoScript": [
+                                  "\r\n      Set-ItemProperty -Path \"HKLM:\\SYSTEM\\CurrentControlSet\\Control\" -Name SvcHostSplitThresholdInKB -Value 380000\r\n      "
+                              ],
+                              "link":  "https://winutil.christitus.com/code-reference/tweaks/essential-tweaks/services"
+                          },
+    "WPFTweaksBraveDebloat":  {
+                                  "Content":  "Brave Tarayici - Debloat",
+                                  "Description":  "Disables various annoyances like Brave Rewards, Leo AI, Crypto Wallet and VPN.",
+                                  "category":  "z__Advanced Tweaks - CAUTION",
+                                  "panel":  "1",
+                                  "registry":  [
+                                                   {
+                                                       "Path":  "HKLM:\\SOFTWARE\\Policies\\BraveSoftware\\Brave",
+                                                       "Name":  "BraveRewardsDisabled",
+                                                       "Value":  "1",
+                                                       "Type":  "DWord",
+                                                       "OriginalValue":  "\u003cRemoveEntry\u003e"
+                                                   },
+                                                   {
+                                                       "Path":  "HKLM:\\SOFTWARE\\Policies\\BraveSoftware\\Brave",
+                                                       "Name":  "BraveWalletDisabled",
+                                                       "Value":  "1",
+                                                       "Type":  "DWord",
+                                                       "OriginalValue":  "\u003cRemoveEntry\u003e"
+                                                   },
+                                                   {
+                                                       "Path":  "HKLM:\\SOFTWARE\\Policies\\BraveSoftware\\Brave",
+                                                       "Name":  "BraveVPNDisabled",
+                                                       "Value":  "1",
+                                                       "Type":  "DWord",
+                                                       "OriginalValue":  "\u003cRemoveEntry\u003e"
+                                                   },
+                                                   {
+                                                       "Path":  "HKLM:\\SOFTWARE\\Policies\\BraveSoftware\\Brave",
+                                                       "Name":  "BraveAIChatEnabled",
+                                                       "Value":  "0",
+                                                       "Type":  "DWord",
+                                                       "OriginalValue":  "\u003cRemoveEntry\u003e"
+                                                   },
+                                                   {
+                                                       "Path":  "HKLM:\\SOFTWARE\\Policies\\BraveSoftware\\Brave",
+                                                       "Name":  "BraveStatsPingEnabled",
+                                                       "Value":  "0",
+                                                       "Type":  "DWord",
+                                                       "OriginalValue":  "\u003cRemoveEntry\u003e"
+                                                   },
+                                                   {
+                                                       "Path":  "HKLM:\\SOFTWARE\\Policies\\BraveSoftware\\Brave",
+                                                       "Name":  "BraveNewsDisabled",
+                                                       "Value":  "1",
+                                                       "Type":  "DWord",
+                                                       "OriginalValue":  "\u003cRemoveEntry\u003e"
+                                                   },
+                                                   {
+                                                       "Path":  "HKLM:\\SOFTWARE\\Policies\\BraveSoftware\\Brave",
+                                                       "Name":  "BraveTalkDisabled",
+                                                       "Value":  "1",
+                                                       "Type":  "DWord",
+                                                       "OriginalValue":  "\u003cRemoveEntry\u003e"
+                                                   },
+                                                   {
+                                                       "Path":  "HKLM:\\SOFTWARE\\Policies\\BraveSoftware\\Brave",
+                                                       "Name":  "TorDisabled",
+                                                       "Value":  "1",
+                                                       "Type":  "DWord",
+                                                       "OriginalValue":  "\u003cRemoveEntry\u003e"
+                                                   },
+                                                   {
+                                                       "Path":  "HKLM:\\SOFTWARE\\Policies\\BraveSoftware\\Brave",
+                                                       "Name":  "BraveP3AEnabled",
+                                                       "Value":  "0",
+                                                       "Type":  "DWord",
+                                                       "OriginalValue":  "\u003cRemoveEntry\u003e"
+                                                   },
+                                                   {
+                                                       "Path":  "HKLM:\\SOFTWARE\\Policies\\BraveSoftware\\Brave",
+                                                       "Name":  "UrlKeyedAnonymizedDataCollectionEnabled",
+                                                       "Value":  "0",
+                                                       "Type":  "DWord",
+                                                       "OriginalValue":  "\u003cRemoveEntry\u003e"
+                                                   },
+                                                   {
+                                                       "Path":  "HKLM:\\SOFTWARE\\Policies\\BraveSoftware\\Brave",
+                                                       "Name":  "SafeBrowsingExtendedReportingEnabled",
+                                                       "Value":  "0",
+                                                       "Type":  "DWord",
+                                                       "OriginalValue":  "\u003cRemoveEntry\u003e"
+                                                   },
+                                                   {
+                                                       "Path":  "HKLM:\\SOFTWARE\\Policies\\BraveSoftware\\Brave",
+                                                       "Name":  "MetricsReportingEnabled",
+                                                       "Value":  "0",
+                                                       "Type":  "DWord",
+                                                       "OriginalValue":  "\u003cRemoveEntry\u003e"
+                                                   }
+                                               ],
+                                  "link":  "https://winutil.christitus.com/code-reference/tweaks/z--advanced-tweaks---caution/bravedebloat"
+                              },
+    "WPFTweaksDisableWarningForUnsignedRdp":  {
+                                                  "Content":  "RDP Unsigned File Warnings - Disable",
+                                                  "Description":  "Disables warnings shown when launching unsigned RDP files introduced with the latest Windows 10 and 11 updates.",
+                                                  "category":  "z__Advanced Tweaks - CAUTION",
+                                                  "panel":  "1",
+                                                  "registry":  [
+                                                                   {
+                                                                       "Path":  "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows NT\\Terminal Services\\Client",
+                                                                       "Name":  "RedirectionWarningDialogVersion",
+                                                                       "Value":  "1",
+                                                                       "Type":  "DWord",
+                                                                       "OriginalValue":  "\u003cRemoveEntry\u003e"
+                                                                   },
+                                                                   {
+                                                                       "Path":  "HKCU:\\SOFTWARE\\Microsoft\\Terminal Server Client",
+                                                                       "Name":  "RdpLaunchConsentAccepted",
+                                                                       "Value":  "1",
+                                                                       "Type":  "DWord",
+                                                                       "OriginalValue":  "\u003cRemoveEntry\u003e"
+                                                                   }
+                                                               ],
+                                                  "link":  "https://winutil.christitus.com/code-reference/tweaks/z--advanced-tweaks---caution/disablewarningforunsignedrdp"
+                                              },
+    "WPFTweaksEdgeDebloat":  {
+                                 "Content":  "Microsoft Edge - Debloat",
+                                 "Description":  "Disables various telemetry options, popups, and other annoyances in Edge.",
+                                 "category":  "z__Advanced Tweaks - CAUTION",
+                                 "panel":  "1",
+                                 "registry":  [
+                                                  {
+                                                      "Path":  "HKLM:\\SOFTWARE\\Policies\\Microsoft\\EdgeUpdate",
+                                                      "Name":  "CreateDesktopShortcutDefault",
+                                                      "Value":  "0",
+                                                      "Type":  "DWord",
+                                                      "OriginalValue":  "\u003cRemoveEntry\u003e"
+                                                  },
+                                                  {
+                                                      "Path":  "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Edge",
+                                                      "Name":  "PersonalizationReportingEnabled",
+                                                      "Value":  "0",
+                                                      "Type":  "DWord",
+                                                      "OriginalValue":  "\u003cRemoveEntry\u003e"
+                                                  },
+                                                  {
+                                                      "Path":  "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Edge\\ExtensionInstallBlocklist",
+                                                      "Name":  "1",
+                                                      "Value":  "ofefcgjbeghpigppfmkologfjadafddi",
+                                                      "Type":  "String",
+                                                      "OriginalValue":  "\u003cRemoveEntry\u003e"
+                                                  },
+                                                  {
+                                                      "Path":  "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Edge",
+                                                      "Name":  "ShowRecommendationsEnabled",
+                                                      "Value":  "0",
+                                                      "Type":  "DWord",
+                                                      "OriginalValue":  "\u003cRemoveEntry\u003e"
+                                                  },
+                                                  {
+                                                      "Path":  "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Edge",
+                                                      "Name":  "HideFirstRunExperience",
+                                                      "Value":  "1",
+                                                      "Type":  "DWord",
+                                                      "OriginalValue":  "\u003cRemoveEntry\u003e"
+                                                  },
+                                                  {
+                                                      "Path":  "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Edge",
+                                                      "Name":  "UserFeedbackAllowed",
+                                                      "Value":  "0",
+                                                      "Type":  "DWord",
+                                                      "OriginalValue":  "\u003cRemoveEntry\u003e"
+                                                  },
+                                                  {
+                                                      "Path":  "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Edge",
+                                                      "Name":  "ConfigureDoNotTrack",
+                                                      "Value":  "1",
+                                                      "Type":  "DWord",
+                                                      "OriginalValue":  "\u003cRemoveEntry\u003e"
+                                                  },
+                                                  {
+                                                      "Path":  "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Edge",
+                                                      "Name":  "AlternateErrorPagesEnabled",
+                                                      "Value":  "0",
+                                                      "Type":  "DWord",
+                                                      "OriginalValue":  "\u003cRemoveEntry\u003e"
+                                                  },
+                                                  {
+                                                      "Path":  "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Edge",
+                                                      "Name":  "EdgeCollectionsEnabled",
+                                                      "Value":  "0",
+                                                      "Type":  "DWord",
+                                                      "OriginalValue":  "\u003cRemoveEntry\u003e"
+                                                  },
+                                                  {
+                                                      "Path":  "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Edge",
+                                                      "Name":  "EdgeShoppingAssistantEnabled",
+                                                      "Value":  "0",
+                                                      "Type":  "DWord",
+                                                      "OriginalValue":  "\u003cRemoveEntry\u003e"
+                                                  },
+                                                  {
+                                                      "Path":  "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Edge",
+                                                      "Name":  "MicrosoftEdgeInsiderPromotionEnabled",
+                                                      "Value":  "0",
+                                                      "Type":  "DWord",
+                                                      "OriginalValue":  "\u003cRemoveEntry\u003e"
+                                                  },
+                                                  {
+                                                      "Path":  "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Edge",
+                                                      "Name":  "ShowMicrosoftRewards",
+                                                      "Value":  "0",
+                                                      "Type":  "DWord",
+                                                      "OriginalValue":  "\u003cRemoveEntry\u003e"
+                                                  },
+                                                  {
+                                                      "Path":  "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Edge",
+                                                      "Name":  "WebWidgetAllowed",
+                                                      "Value":  "0",
+                                                      "Type":  "DWord",
+                                                      "OriginalValue":  "\u003cRemoveEntry\u003e"
+                                                  },
+                                                  {
+                                                      "Path":  "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Edge",
+                                                      "Name":  "DiagnosticData",
+                                                      "Value":  "0",
+                                                      "Type":  "DWord",
+                                                      "OriginalValue":  "\u003cRemoveEntry\u003e"
+                                                  },
+                                                  {
+                                                      "Path":  "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Edge",
+                                                      "Name":  "EdgeAssetDeliveryServiceEnabled",
+                                                      "Value":  "0",
+                                                      "Type":  "DWord",
+                                                      "OriginalValue":  "\u003cRemoveEntry\u003e"
+                                                  },
+                                                  {
+                                                      "Path":  "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Edge",
+                                                      "Name":  "WalletDonationEnabled",
+                                                      "Value":  "0",
+                                                      "Type":  "DWord",
+                                                      "OriginalValue":  "\u003cRemoveEntry\u003e"
+                                                  },
+                                                  {
+                                                      "Path":  "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Edge",
+                                                      "Name":  "DefaultBrowserSettingsCampaignEnabled",
+                                                      "Value":  "0",
+                                                      "Type":  "DWord",
+                                                      "OriginalValue":  "\u003cRemoveEntry\u003e"
+                                                  }
+                                              ],
+                                 "link":  "https://winutil.christitus.com/code-reference/tweaks/z--advanced-tweaks---caution/edgedebloat"
+                             },
+    "WPFTweaksConsumerFeatures":  {
+                                      "Content":  "Tuketici Ozellikleri \u0026 Reklamlar - Devre Disi",
+                                      "Description":  "Stops promoted app installs and reduces app suggestions from Microsoft Store content. [ORTUSME] CrysisTweaks sekmesindeki \"Tuketici Reklam ve Otomatik Uygulama Kurulumunu Kapat\" ayari AYNI DisableWindowsConsumerFeatures degerini (1) yazar ve ek olarak SilentInstalledAppsEnabled anahtarini da kapatir. Ikisi birlikte secilirse Crysis onceliklidir.",
+                                      "category":  "Temel Ince Ayarlar",
+                                      "panel":  "1",
+                                      "registry":  [
+                                                       {
+                                                           "Path":  "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\CloudContent",
+                                                           "Name":  "DisableWindowsConsumerFeatures",
+                                                           "Value":  "1",
+                                                           "Type":  "DWord",
+                                                           "OriginalValue":  "\u003cRemoveEntry\u003e"
+                                                       }
+                                                   ],
+                                      "link":  "https://winutil.christitus.com/code-reference/tweaks/essential-tweaks/consumerfeatures"
+                                  },
+    "WPFTweaksTelemetry":  {
+                               "Content":  "Windows Telemetri \u0026 Veri Toplama - Devre Disi",
+                               "Description":  "Disables Microsoft Telemetry. [ORTUSME] CrysisTweaks sekmesindeki \"Telemetri ve Diyagnostik Hizmetlerini Kapat\" ayari AYNI AllowTelemetry degerini (0) yazar. Bu girdi daha genis gizlilik kapsamina sahiptir (reklam kimligi, konusma, giris kisisellestirme); Crysis surumu ise ek olarak DiagTrack ve dmwappushservice SERVISLERINI durdurur. Ikisi birlikte secilirse Crysis onceliklidir ve bu girdi plandan cikarilir (gunluge yazilir).",
+                               "category":  "Temel Ince Ayarlar",
+                               "panel":  "1",
+                               "registry":  [
+                                                {
+                                                    "Path":  "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\AdvertisingInfo",
+                                                    "Name":  "Enabled",
+                                                    "Value":  "0",
+                                                    "Type":  "DWord",
+                                                    "OriginalValue":  "\u003cRemoveEntry\u003e"
+                                                },
+                                                {
+                                                    "Path":  "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Privacy",
+                                                    "Name":  "TailoredExperiencesWithDiagnosticDataEnabled",
+                                                    "Value":  "0",
+                                                    "Type":  "DWord",
+                                                    "OriginalValue":  "\u003cRemoveEntry\u003e"
+                                                },
+                                                {
+                                                    "Path":  "HKCU:\\Software\\Microsoft\\Speech_OneCore\\Settings\\OnlineSpeechPrivacy",
+                                                    "Name":  "HasAccepted",
+                                                    "Value":  "0",
+                                                    "Type":  "DWord",
+                                                    "OriginalValue":  "\u003cRemoveEntry\u003e"
+                                                },
+                                                {
+                                                    "Path":  "HKCU:\\Software\\Microsoft\\Input\\TIPC",
+                                                    "Name":  "Enabled",
+                                                    "Value":  "0",
+                                                    "Type":  "DWord",
+                                                    "OriginalValue":  "\u003cRemoveEntry\u003e"
+                                                },
+                                                {
+                                                    "Path":  "HKCU:\\Software\\Microsoft\\InputPersonalization",
+                                                    "Name":  "RestrictImplicitInkCollection",
+                                                    "Value":  "1",
+                                                    "Type":  "DWord",
+                                                    "OriginalValue":  "\u003cRemoveEntry\u003e"
+                                                },
+                                                {
+                                                    "Path":  "HKCU:\\Software\\Microsoft\\InputPersonalization",
+                                                    "Name":  "RestrictImplicitTextCollection",
+                                                    "Value":  "1",
+                                                    "Type":  "DWord",
+                                                    "OriginalValue":  "\u003cRemoveEntry\u003e"
+                                                },
+                                                {
+                                                    "Path":  "HKCU:\\Software\\Microsoft\\InputPersonalization\\TrainedDataStore",
+                                                    "Name":  "HarvestContacts",
+                                                    "Value":  "0",
+                                                    "Type":  "DWord",
+                                                    "OriginalValue":  "\u003cRemoveEntry\u003e"
+                                                },
+                                                {
+                                                    "Path":  "HKCU:\\Software\\Microsoft\\Personalization\\Settings",
+                                                    "Name":  "AcceptedPrivacyPolicy",
+                                                    "Value":  "0",
+                                                    "Type":  "DWord",
+                                                    "OriginalValue":  "\u003cRemoveEntry\u003e"
+                                                },
+                                                {
+                                                    "Path":  "HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\DataCollection",
+                                                    "Name":  "AllowTelemetry",
+                                                    "Value":  "0",
+                                                    "Type":  "DWord",
+                                                    "OriginalValue":  "\u003cRemoveEntry\u003e"
+                                                },
+                                                {
+                                                    "Path":  "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+                                                    "Name":  "Start_TrackProgs",
+                                                    "Value":  "0",
+                                                    "Type":  "DWord",
+                                                    "OriginalValue":  "\u003cRemoveEntry\u003e"
+                                                },
+                                                {
+                                                    "Path":  "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\System",
+                                                    "Name":  "PublishUserActivities",
+                                                    "Value":  "0",
+                                                    "Type":  "DWord",
+                                                    "OriginalValue":  "\u003cRemoveEntry\u003e"
+                                                },
+                                                {
+                                                    "Path":  "HKCU:\\Software\\Microsoft\\Siuf\\Rules",
+                                                    "Name":  "NumberOfSIUFInPeriod",
+                                                    "Value":  "0",
+                                                    "Type":  "DWord",
+                                                    "OriginalValue":  "\u003cRemoveEntry\u003e"
+                                                }
+                                            ],
+                               "InvokeScript":  [
+                                                    "\r\n      # Disable Defender Auto Sample Submission\r\n      Set-MpPreference -SubmitSamplesConsent 2\r\n\r\n      # Disable (Connected User Experiences and Telemetry) Service\r\n      Set-Service -Name diagtrack -StartupType Disabled\r\n\r\n      # Disable (Windows Error Reporting Manager) Service\r\n      Set-Service -Name wermgr -StartupType Disabled\r\n\r\n      # Disable PowerShell 7 telemetry\r\n      [Environment]::SetEnvironmentVariable(\u0027POWERSHELL_TELEMETRY_OPTOUT\u0027, \u00271\u0027, \u0027Machine\u0027)\r\n\r\n      Remove-ItemProperty -Path \"HKCU:\\Software\\Microsoft\\Siuf\\Rules\" -Name PeriodInNanoSeconds\r\n      "
+                                                ],
+                               "UndoScript":  [
+                                                  "\r\n      # Enable Defender Auto Sample Submission\r\n      Set-MpPreference -SubmitSamplesConsent 1\r\n\r\n      # Enable (Connected User Experiences and Telemetry) Service\r\n      Set-Service -Name diagtrack -StartupType Automatic\r\n\r\n      # Enable (Windows Error Reporting Manager) Service\r\n      Set-Service -Name wermgr -StartupType Automatic\r\n\r\n      # Enable PowerShell 7 telemetry\r\n      [Environment]::SetEnvironmentVariable(\u0027POWERSHELL_TELEMETRY_OPTOUT\u0027, \u0027\u0027, \u0027Machine\u0027)\r\n      "
+                                              ],
+                               "link":  "https://winutil.christitus.com/code-reference/tweaks/essential-tweaks/telemetry"
+                           },
+    "WPFTweaksDeliveryOptimization":  {
+                                          "Content":  "Teslimat Iyilestirme (P2P Dagitim) - Devre Disi",
+                                          "Description":  "Stops Windows from using your bandwidth to upload updates to other PCs on the internet or local network.",
+                                          "category":  "Temel Ince Ayarlar",
+                                          "panel":  "1",
+                                          "registry":  [
+                                                           {
+                                                               "Path":  "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\DeliveryOptimization",
+                                                               "Name":  "DODownloadMode",
+                                                               "Value":  "0",
+                                                               "Type":  "DWord",
+                                                               "OriginalValue":  "\u003cRemoveEntry\u003e"
+                                                           }
+                                                       ],
+                                          "link":  "https://winutil.christitus.com/code-reference/tweaks/essential-tweaks/deliveryoptimization"
+                                      },
+    "WPFTweaksRemoveEdge":  {
+                                "Content":  "Microsoft Edge - Kaldir",
+                                "Description":  "Uninstalls Microsoft Edge by creating dummy MicrosoftEdge.exe file in the legacy Edge folder. This tricks Windows into unlocking the official Edge uninstaller allowing for a system-level removal.",
+                                "category":  "z__Advanced Tweaks - CAUTION",
+                                "panel":  "1",
+                                "InvokeScript":  [
+                                                     "\r\n      $Path = Resolve-Path -Path \"$Env:ProgramFiles (x86)\\Microsoft\\Edge\\Application\\*\\Installer\\setup.exe\" | Select-Object -Last 1\r\n\r\n      if (Test-Path $Path) {\r\n          New-Item -Path \"$Env:SystemRoot\\SystemApps\\Microsoft.MicrosoftEdge_8wekyb3d8bbwe\\MicrosoftEdge.exe\" -Force\r\n          Start-Process -FilePath $Path -ArgumentList \"--uninstall --system-level --force-uninstall --delete-profile\" -Wait\r\n          Write-Host \"Microsoft Edge was removed\"\r\n      } else {\r\n          Write-Host \"Microsoft Edge is not installed\"\r\n      }\r\n      "
+                                                 ],
+                                "UndoScript":  [
+                                                   "\r\n      Write-Host \"Installing Microsoft Edge...\"\r\n      winget install Microsoft.Edge --source winget\r\n      "
+                                               ],
+                                "link":  "https://winutil.christitus.com/code-reference/tweaks/z--advanced-tweaks---caution/removeedge"
+                            },
+    "WPFTweaksDisableBitLocker":  {
+                                      "Content":  "BitLocker - Devre Disi",
+                                      "Description":  "Disables BitLocker.",
+                                      "category":  "Temel Ince Ayarlar",
+                                      "panel":  "1",
+                                      "InvokeScript":  [
+                                                           "Disable-BitLocker -MountPoint $Env:SystemDrive"
+                                                       ],
+                                      "UndoScript":  [
+                                                         "Enable-BitLocker -MountPoint $Env:SystemDrive"
+                                                     ],
+                                      "link":  "https://winutil.christitus.com/code-reference/tweaks/essential-tweaks/disablebitlocker"
+                                  },
+    "WPFTweaksUTC":  {
+                         "Content":  "Tarih \u0026 Saat - Donanim Saatini UTC Yap",
+                         "Description":  "Essential for computers that are dual booting. Fixes the time sync with Linux systems.",
+                         "category":  "z__Advanced Tweaks - CAUTION",
+                         "panel":  "1",
+                         "registry":  [
+                                          {
+                                              "Path":  "HKLM:\\SYSTEM\\CurrentControlSet\\Control\\TimeZoneInformation",
+                                              "Name":  "RealTimeIsUniversal",
+                                              "Value":  "1",
+                                              "Type":  "QWord",
+                                              "OriginalValue":  "0"
+                                          }
+                                      ],
+                         "link":  "https://winutil.christitus.com/code-reference/tweaks/z--advanced-tweaks---caution/utc"
+                     },
+    "WPFTweaksRemoveOneDrive":  {
+                                    "Content":  "Microsoft OneDrive - Remove",
+                                    "Description":  "Denies permission to remove OneDrive user files, then uses its own uninstaller to remove it and restores the original permission afterward.",
+                                    "category":  "z__Advanced Tweaks - CAUTION",
+                                    "panel":  "1",
+                                    "InvokeScript":  [
+                                                         "\r\n      # Deny permission to remove OneDrive folder\r\n      icacls $Env:OneDrive /deny \"Administrators:(D,DC)\"\r\n\r\n      Write-Host \"Uninstalling OneDrive...\"\r\n      Start-Process -FilePath (Join-Path $Env:SystemRoot \"System32\\OneDriveSetup.exe\") -ArgumentList \u0027/uninstall\u0027 -Wait\r\n\r\n      # Some of OneDrive files use explorer, and OneDrive uses FileCoAuth\r\n      Write-Host \"Removing leftover OneDrive Files...\"\r\n\r\n      Stop-Process -Name FileCoAuth,Explorer\r\n\r\n      Remove-Item \"$Env:LocalAppData\\Microsoft\\OneDrive\" -Recurse -Force\r\n      Remove-Item \"$Env:ProgramData\\Microsoft OneDrive\" -Recurse -Force\r\n\r\n      # Grant back permission to access OneDrive folder\r\n      icacls $Env:OneDrive /grant \"Administrators:(D,DC)\"\r\n\r\n      if (-not (Get-ChildItem -Path $Env:OneDrive)) {\r\n          Remove-Item -Path $Env:OneDrive -Recurse\r\n          [Environment]::SetEnvironmentVariable(\u0027OneDrive\u0027, $null, \u0027User\u0027)\r\n      }\r\n\r\n      # Disable OneSyncSvc\r\n      Set-Service -Name OneSyncSvc -StartupType Disabled\r\n      "
+                                                     ],
+                                    "UndoScript":  [
+                                                       "\r\n      Write-Host \"Installing OneDrive\"\r\n      winget install Microsoft.Onedrive --source winget\r\n\r\n      # Enabled OneSyncSvc\r\n      Set-Service -Name OneSyncSvc -StartupType Automatic\r\n      "
+                                                   ],
+                                    "link":  "https://winutil.christitus.com/code-reference/tweaks/z--advanced-tweaks---caution/removeonedrive"
+                                },
+    "WPFTweaksRemoveHomeAndGallery":  {
+                                          "Content":  "Dosya Gezgini Giris \u0026 Galeri - Devre Disi",
+                                          "Description":  "Removes the Home and Gallery from Explorer and sets This PC as default.",
+                                          "category":  "z__Advanced Tweaks - CAUTION",
+                                          "panel":  "1",
+                                          "registry":  [
+                                                           {
+                                                               "Path":  "HKCU:\\Software\\Classes\\CLSID\\{f874310e-b6b7-47dc-bc84-b9e6b38f5903}",
+                                                               "Name":  "System.IsPinnedToNameSpaceTree",
+                                                               "Value":  "0",
+                                                               "Type":  "DWord",
+                                                               "OriginalValue":  "\u003cRemoveEntry\u003e"
+                                                           },
+                                                           {
+                                                               "Path":  "HKCU:\\Software\\Classes\\CLSID\\{e88865ea-0e1c-4e20-9aa6-edcd0212c87c}",
+                                                               "Name":  "System.IsPinnedToNameSpaceTree",
+                                                               "Value":  "0",
+                                                               "Type":  "DWord",
+                                                               "OriginalValue":  "\u003cRemoveEntry\u003e"
+                                                           },
+                                                           {
+                                                               "Path":  "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+                                                               "Name":  "LaunchTo",
+                                                               "Value":  "1",
+                                                               "Type":  "DWord",
+                                                               "OriginalValue":  "\u003cRemoveEntry\u003e"
+                                                           }
+                                                       ],
+                                          "link":  "https://winutil.christitus.com/code-reference/tweaks/z--advanced-tweaks---caution/removehomeandgallery"
+                                      },
+    "WPFTweaksDisplay":  {
+                             "Content":  "Visual Effects - Set to Best Performance",
+                             "Description":  "Sets the system preferences to performance. You can do this manually with sysdm.cpl as well.",
+                             "category":  "z__Advanced Tweaks - CAUTION",
+                             "panel":  "1",
+                             "registry":  [
+                                              {
+                                                  "Path":  "HKCU:\\Control Panel\\Desktop",
+                                                  "Name":  "DragFullWindows",
+                                                  "Value":  "0",
+                                                  "Type":  "String",
+                                                  "OriginalValue":  "1"
+                                              },
+                                              {
+                                                  "Path":  "HKCU:\\Control Panel\\Desktop",
+                                                  "Name":  "MenuShowDelay",
+                                                  "Value":  "200",
+                                                  "Type":  "String",
+                                                  "OriginalValue":  "400"
+                                              },
+                                              {
+                                                  "Path":  "HKCU:\\Control Panel\\Desktop\\WindowMetrics",
+                                                  "Name":  "MinAnimate",
+                                                  "Value":  "0",
+                                                  "Type":  "String",
+                                                  "OriginalValue":  "1"
+                                              },
+                                              {
+                                                  "Path":  "HKCU:\\Control Panel\\Keyboard",
+                                                  "Name":  "KeyboardDelay",
+                                                  "Value":  "0",
+                                                  "Type":  "DWord",
+                                                  "OriginalValue":  "1"
+                                              },
+                                              {
+                                                  "Path":  "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+                                                  "Name":  "ListviewAlphaSelect",
+                                                  "Value":  "0",
+                                                  "Type":  "DWord",
+                                                  "OriginalValue":  "1"
+                                              },
+                                              {
+                                                  "Path":  "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+                                                  "Name":  "ListviewShadow",
+                                                  "Value":  "0",
+                                                  "Type":  "DWord",
+                                                  "OriginalValue":  "1"
+                                              },
+                                              {
+                                                  "Path":  "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+                                                  "Name":  "TaskbarAnimations",
+                                                  "Value":  "0",
+                                                  "Type":  "DWord",
+                                                  "OriginalValue":  "1"
+                                              },
+                                              {
+                                                  "Path":  "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\VisualEffects",
+                                                  "Name":  "VisualFXSetting",
+                                                  "Value":  "3",
+                                                  "Type":  "DWord",
+                                                  "OriginalValue":  "1"
+                                              },
+                                              {
+                                                  "Path":  "HKCU:\\Software\\Microsoft\\Windows\\DWM",
+                                                  "Name":  "EnableAeroPeek",
+                                                  "Value":  "0",
+                                                  "Type":  "DWord",
+                                                  "OriginalValue":  "1"
+                                              },
+                                              {
+                                                  "Path":  "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+                                                  "Name":  "TaskbarMn",
+                                                  "Value":  "0",
+                                                  "Type":  "DWord",
+                                                  "OriginalValue":  "1"
+                                              }
+                                          ],
+                             "InvokeScript":  [
+                                                  "Set-ItemProperty -Path \"HKCU:\\Control Panel\\Desktop\" -Name \"UserPreferencesMask\" -Type Binary -Value ([byte[]](144,18,3,128,16,0,0,0))"
+                                              ],
+                             "UndoScript":  [
+                                                "Remove-ItemProperty -Path \"HKCU:\\Control Panel\\Desktop\" -Name \"UserPreferencesMask\""
+                                            ],
+                             "link":  "https://winutil.christitus.com/code-reference/tweaks/z--advanced-tweaks---caution/display"
+                         },
+    "WPFTweaksReservedStorage":  {
+                                     "Content":  "Ayrilmis Sistem Depolamasini Devre Disi Birak",
+                                     "Description":  "Disables Windows Reserved Storage (7-10 GB held for updates/temp files). Recommended only on small drives. Re-enable before major Windows feature updates to avoid installation failures.",
+                                     "category":  "z__Advanced Tweaks - CAUTION",
+                                     "panel":  "1",
+                                     "InvokeScript":  [
+                                                          "DISM /Online /Set-ReservedStorageState /State:Disabled"
+                                                      ],
+                                     "UndoScript":  [
+                                                        "DISM /Online /Set-ReservedStorageState /State:Enabled"
+                                                    ],
+                                     "link":  "https://winutil.christitus.com/code-reference/tweaks/z--advanced-tweaks---caution/reservedstorage"
+                                 },
+    "WPFTweaksRestorePoint":  {
+                                  "Content":  "Sistem Geri Yukleme Noktasi - Olustur",
+                                  "Description":  "Creates a restore point at runtime in case a revert is needed from WinUtil modifications.",
+                                  "category":  "Temel Ince Ayarlar",
+                                  "panel":  "1",
+                                  "Checked":  "False",
+                                  "registry":  [
+                                                   {
+                                                       "Path":  "HKLM:\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\SystemRestore",
+                                                       "Name":  "SystemRestorePointCreationFrequency",
+                                                       "Value":  "0",
+                                                       "Type":  "DWord",
+                                                       "OriginalValue":  "1440"
+                                                   }
+                                               ],
+                                  "InvokeScript":  [
+                                                       "\r\n      if (-not (Get-ComputerRestorePoint)) {\r\n          Enable-ComputerRestore -Drive $Env:SystemDrive\r\n      }\r\n\r\n      Checkpoint-Computer -Description \"System Restore Point created by WinUtil\" -RestorePointType MODIFY_SETTINGS\r\n      Write-Host \"System Restore Point Created Successfully\" -ForegroundColor Green\r\n      "
+                                                   ],
+                                  "link":  "https://winutil.christitus.com/code-reference/tweaks/essential-tweaks/restorepoint"
+                              },
+    "WPFTweaksEndTaskOnTaskbar":  {
+                                      "Content":  "Sag Tik Ile Gorevi Sonlandir - Etkin",
+                                      "Description":  "Enables option to end task when right clicking a program in the taskbar.",
+                                      "category":  "Temel Ince Ayarlar",
+                                      "panel":  "1",
+                                      "registry":  [
+                                                       {
+                                                           "Path":  "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced\\TaskbarDeveloperSettings",
+                                                           "Name":  "TaskbarEndTask",
+                                                           "Value":  "1",
+                                                           "Type":  "DWord",
+                                                           "OriginalValue":  "\u003cRemoveEntry\u003e"
+                                                       }
+                                                   ],
+                                      "link":  "https://winutil.christitus.com/code-reference/tweaks/essential-tweaks/endtaskontaskbar"
+                                  },
+    "WPFTweaksStorage":  {
+                             "Content":  "Storage Sense - Disable",
+                             "Description":  "Storage Sense deletes temp files automatically.",
+                             "category":  "z__Advanced Tweaks - CAUTION",
+                             "panel":  "1",
+                             "registry":  [
+                                              {
+                                                  "Path":  "HKCU:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\StorageSense\\Parameters\\StoragePolicy",
+                                                  "Name":  "01",
+                                                  "Value":  "0",
+                                                  "Type":  "DWord",
+                                                  "OriginalValue":  "1"
+                                              }
+                                          ],
+                             "link":  "https://winutil.christitus.com/code-reference/tweaks/z--advanced-tweaks---caution/storage"
+                         },
+    "WPFTweaksWindowsAI":  {
+                               "Content":  "Windows AI - Disable And Remove",
+                               "Description":  "Removes and disables all AI features/packages",
+                               "category":  "z__Advanced Tweaks - CAUTION",
+                               "panel":  "1",
+                               "registry":  [
+                                                {
+                                                    "Path":  "HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\Explorer",
+                                                    "Name":  "SettingsPageVisibility",
+                                                    "Value":  "hide:aicomponents",
+                                                    "Type":  "String",
+                                                    "OriginalValue":  "\u003cRemoveEntry\u003e"
+                                                },
+                                                {
+                                                    "Path":  "HKLM:\\SOFTWARE\\Policies\\WindowsNotepad",
+                                                    "Name":  "DisableAIFeatures",
+                                                    "Value":  "1",
+                                                    "Type":  "DWord",
+                                                    "OriginalValue":  "\u003cRemoveEntry\u003e"
+                                                }
+                                            ],
+                               "InvokeScript":  [
+                                                    "\r\n      $Appx = (Get-AppxPackage MicrosoftWindows.Client.CoreAI).PackageFullName\r\n      $Sid = (Get-LocalUser $Env:UserName).Sid.Value\r\n\r\n      New-Item \"HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Appx\\AppxAllUserStore\\EndOfLife\\$Sid\\$Appx\" -Force\r\n\r\n      Get-AppxPackage -AllUsers \"*Copilot*\" | Remove-AppxPackage -AllUsers\r\n      winget uninstall -e --name \"Copilot\" --silent --force --accept-source-agreements 2\u003e$null\r\n      Get-AppxPackage -AllUsers Microsoft.MicrosoftOfficeHub | Remove-AppxPackage -AllUsers\r\n\r\n      if ($Appx) {\r\n          Remove-AppxPackage $Appx\r\n      }\r\n\r\n      Set-Service -Name WSAIFabricSvc -StartupType Disabled\r\n      Disable-WindowsOptionalFeature -FeatureName Recall -Online -NoRestart\r\n\r\n      Write-Host \"Windows AI Disabled\"\r\n      "
+                                                ],
+                               "link":  "https://winutil.christitus.com/code-reference/tweaks/z--advanced-tweaks---caution/windowsai"
+                           },
+    "WPFTweaksWPBT":  {
+                          "Content":  "WPBT Biyos Ikili Tablosu - Devre Disi",
+                          "Description":  "If enabled, WPBT allows your computer vendor to execute programs at boot time, such as anti-theft software, software drivers, as well as force install software without user consent. Poses potential security risk.",
+                          "category":  "Temel Ince Ayarlar",
+                          "panel":  "1",
+                          "registry":  [
+                                           {
+                                               "Path":  "HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Session Manager",
+                                               "Name":  "DisableWpbtExecution",
+                                               "Value":  "1",
+                                               "Type":  "DWord",
+                                               "OriginalValue":  "\u003cRemoveEntry\u003e"
+                                           }
+                                       ],
+                          "link":  "https://winutil.christitus.com/code-reference/tweaks/essential-tweaks/wpbt"
+                      },
+    "WPFTweaksPreventDeviceMetadataFromNetwork":  {
+                                                      "Content":  "Cihaz Yardimci Uygulamalarini Engelle",
+                                                      "Description":  "Prevents additional software from being installed when plugging in devices (e.g. Ads when plugging in a monitor). Poses potential security risk.",
+                                                      "category":  "Temel Ince Ayarlar",
+                                                      "panel":  "1",
+                                                      "registry":  [
+                                                                       {
+                                                                           "Path":  "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\Device Metadata",
+                                                                           "Name":  "PreventDeviceMetadataFromNetwork",
+                                                                           "Value":  "1",
+                                                                           "Type":  "DWord",
+                                                                           "OriginalValue":  "\u003cRemoveEntry\u003e"
+                                                                       }
+                                                                   ],
+                                                      "link":  "https://winutil.christitus.com/code-reference/tweaks/essential-tweaks/preventdevicemetadatafromnetwork"
+                                                  },
+    "WPFTweaksRazerBlock":  {
+                                "Content":  "Razer Software Auto-Install - Disable",
+                                "Description":  "Blocks ALL Razer Software installations. The hardware works fine without any software.",
+                                "category":  "z__Advanced Tweaks - CAUTION",
+                                "panel":  "1",
+                                "registry":  [
+                                                 {
+                                                     "Path":  "HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\DriverSearching",
+                                                     "Name":  "SearchOrderConfig",
+                                                     "Value":  "0",
+                                                     "Type":  "DWord",
+                                                     "OriginalValue":  "1"
+                                                 },
+                                                 {
+                                                     "Path":  "HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Device Installer",
+                                                     "Name":  "DisableCoInstallers",
+                                                     "Value":  "1",
+                                                     "Type":  "DWord",
+                                                     "OriginalValue":  "0"
+                                                 }
+                                             ],
+                                "InvokeScript":  [
+                                                     "\r\n      $RazerPath = \"$Env:SystemRoot\\Installer\\Razer\"\r\n\r\n      if (Test-Path $RazerPath) {\r\n        Remove-Item $RazerPath\\* -Recurse -Force\r\n      } else {\r\n        New-Item -Path $RazerPath -ItemType Directory\r\n      }\r\n\r\n      icacls $RazerPath /deny \"Everyone:(W)\"\r\n      "
+                                                 ],
+                                "UndoScript":  [
+                                                   "\r\n      icacls \"$Env:SystemRoot\\Installer\\Razer\" /remove:d Everyone\r\n      "
+                                               ],
+                                "link":  "https://winutil.christitus.com/code-reference/tweaks/z--advanced-tweaks---caution/razerblock"
+                            },
+    "WPFTweaksDisableNotifications":  {
+                                          "Content":  "System Tray Notifications \u0026 Calendar - Disable",
+                                          "Description":  "Disables all Notifications INCLUDING Calendar.",
+                                          "category":  "z__Advanced Tweaks - CAUTION",
+                                          "panel":  "1",
+                                          "registry":  [
+                                                           {
+                                                               "Path":  "HKCU:\\Software\\Policies\\Microsoft\\Windows\\Explorer",
+                                                               "Name":  "DisableNotificationCenter",
+                                                               "Value":  "1",
+                                                               "Type":  "DWord",
+                                                               "OriginalValue":  "\u003cRemoveEntry\u003e"
+                                                           },
+                                                           {
+                                                               "Path":  "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\PushNotifications",
+                                                               "Name":  "ToastEnabled",
+                                                               "Value":  "0",
+                                                               "Type":  "DWord",
+                                                               "OriginalValue":  "1"
+                                                           }
+                                                       ],
+                                          "link":  "https://winutil.christitus.com/code-reference/tweaks/z--advanced-tweaks---caution/disablenotifications"
+                                      },
+    "WPFTweaksRightClickMenu":  {
+                                    "Content":  "Right-Click Menu Previous Layout - Enable",
+                                    "Description":  "Restores the classic context menu when right-clicking in File Explorer, replacing the simplified Windows 11 version.",
+                                    "category":  "z__Advanced Tweaks - CAUTION",
+                                    "panel":  "1",
+                                    "InvokeScript":  [
+                                                         "\r\n      New-Item -Path \"HKCU:\\Software\\Classes\\CLSID\\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}\" -Name InprocServer32 -Value \"\" -Force\r\n      Stop-Process -Name explorer\r\n      "
+                                                     ],
+                                    "UndoScript":  [
+                                                       "Remove-Item -Path \"HKCU:\\Software\\Classes\\CLSID\\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}\" -Recurse"
+                                                   ],
+                                    "link":  "https://winutil.christitus.com/code-reference/tweaks/z--advanced-tweaks---caution/rightclickmenu"
+                                },
+    "WPFTweaksDiskCleanup":  {
+                                 "Content":  "Disk Temizleme - Calistir",
+                                 "Description":  "Runs Disk Cleanup on Drive C: and removes old Windows Updates.",
+                                 "category":  "Temel Ince Ayarlar",
+                                 "panel":  "1",
+                                 "InvokeScript":  [
+                                                      "\r\n      cleanmgr.exe /d C: /VERYLOWDISK\r\n      Dism.exe /online /Cleanup-Image /StartComponentCleanup /ResetBase\r\n      "
+                                                  ],
+                                 "link":  "https://winutil.christitus.com/code-reference/tweaks/essential-tweaks/diskcleanup"
+                             },
+    "WPFTweaksDeleteTempFiles":  {
+                                     "Content":  "Gecici Dosyalari Temizle",
+                                     "Description":  "Erases TEMP Folders.",
+                                     "category":  "Temel Ince Ayarlar",
+                                     "panel":  "1",
+                                     "InvokeScript":  [
+                                                          "\r\n      Remove-Item -Path \"$Env:Temp\\*\" -Recurse -Force\r\n      Remove-Item -Path \"$Env:SystemRoot\\Temp\\*\" -Recurse -Force\r\n      "
+                                                      ],
+                                     "link":  "https://winutil.christitus.com/code-reference/tweaks/essential-tweaks/deletetempfiles"
+                                 },
+    "WPFTweaksIPv46":  {
+                           "Content":  "IPv4\u0027u Oncelikli Olarak Ayarla",
+                           "Description":  "Setting the IPv4 preference can have latency and security benefits on private networks where IPv6 is not configured.",
+                           "category":  "z__Advanced Tweaks - CAUTION",
+                           "panel":  "1",
+                           "ExclusiveGroup":  "IPv6 Yapilandirmasi",
+                           "Conflicts":  [
+                                             "WPFTweaksTeredo",
+                                             "WPFTweaksDisableIPv6"
+                                         ],
+                           "registry":  [
+                                            {
+                                                "Path":  "HKLM:\\SYSTEM\\CurrentControlSet\\Services\\Tcpip6\\Parameters",
+                                                "Name":  "DisabledComponents",
+                                                "Value":  "32",
+                                                "Type":  "DWord",
+                                                "_OriginalValueNote":  "DisabledComponents Windows varsayilaninda YOKTUR. 0 yazmak degeri olusturur; ayni degeri yazan diger IPv6 tweaklerini de sessizce iptal ederdi.",
+                                                  "OriginalValue":  "<RemoveEntry>"
+                                            }
+                                        ],
+                           "link":  "https://winutil.christitus.com/code-reference/tweaks/z--advanced-tweaks---caution/ipv46"
+                       },
+    "WPFTweaksTeredo":  {
+                            "Content":  "Teredo - Disable",
+                            "Description":  "Teredo network tunneling is an IPv6 feature that can cause additional latency, but may cause problems with some games.",
+                            "category":  "z__Advanced Tweaks - CAUTION",
+                            "panel":  "1",
+                            "ExclusiveGroup":  "IPv6 Yapilandirmasi",
+                            "Conflicts":  [
+                                              "WPFTweaksIPv46",
+                                              "WPFTweaksDisableIPv6"
+                                          ],
+                            "registry":  [
+                                             {
+                                                 "Path":  "HKLM:\\SYSTEM\\CurrentControlSet\\Services\\Tcpip6\\Parameters",
+                                                 "Name":  "DisabledComponents",
+                                                 "Value":  "1",
+                                                 "Type":  "DWord",
+                                                 "_OriginalValueNote":  "DisabledComponents Windows varsayilaninda YOKTUR. 0 yazmak degeri olusturur; ayni degeri yazan diger IPv6 tweaklerini de sessizce iptal ederdi.",
+                                                  "OriginalValue":  "<RemoveEntry>"
+                                             }
+                                         ],
+                            "InvokeScript":  [
+                                                 "netsh interface teredo set state disabled"
+                                             ],
+                            "UndoScript":  [
+                                               "netsh interface teredo set state default"
+                                           ],
+                            "link":  "https://winutil.christitus.com/code-reference/tweaks/z--advanced-tweaks---caution/teredo"
+                        },
+    "WPFTweaksDisableIPv6":  {
+                                 "Content":  "IPv6 - Devre Disi",
+                                 "Description":  "Disables IPv6.",
+                                 "category":  "z__Advanced Tweaks - CAUTION",
+                                 "panel":  "1",
+                                 "ExclusiveGroup":  "IPv6 Yapilandirmasi",
+                                 "Conflicts":  [
+                                                   "WPFTweaksIPv46",
+                                                   "WPFTweaksTeredo"
+                                               ],
+                                 "registry":  [
+                                                  {
+                                                      "Path":  "HKLM:\\SYSTEM\\CurrentControlSet\\Services\\Tcpip6\\Parameters",
+                                                      "Name":  "DisabledComponents",
+                                                      "Value":  "255",
+                                                      "Type":  "DWord",
+                                                      "_OriginalValueNote":  "DisabledComponents Windows varsayilaninda YOKTUR. 0 yazmak degeri olusturur; ayni degeri yazan diger IPv6 tweaklerini de sessizce iptal ederdi.",
+                                                  "OriginalValue":  "<RemoveEntry>"
+                                                  }
+                                              ],
+                                 "InvokeScript":  [
+                                                      "Disable-NetAdapterBinding -Name * -ComponentID ms_tcpip6"
+                                                  ],
+                                 "UndoScript":  [
+                                                    "Enable-NetAdapterBinding -Name * -ComponentID ms_tcpip6"
+                                                ],
+                                 "link":  "https://winutil.christitus.com/code-reference/tweaks/z--advanced-tweaks---caution/disableipv6"
+                             },
+    "WPFTweaksDisableBGapps":  {
+                                   "Content":  "Arka Plan Uygulamalari - Devre Disi",
+                                   "Description":  "Disables all Microsoft Store apps from running in the background, which has to be done individually since Windows 11.",
+                                   "category":  "z__Advanced Tweaks - CAUTION",
+                                   "panel":  "1",
+                                   "registry":  [
+                                                    {
+                                                        "Path":  "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\BackgroundAccessApplications",
+                                                        "Name":  "GlobalUserDisabled",
+                                                        "Value":  "1",
+                                                        "Type":  "DWord",
+                                                        "OriginalValue":  "0"
+                                                    }
+                                                ],
+                                   "link":  "https://winutil.christitus.com/code-reference/tweaks/z--advanced-tweaks---caution/disablebgapps"
+                               },
+    "WPFTweaksDisableExplorerAutoDiscovery":  {
+                                                  "Content":  "Otomatik Klasor Tipi Algilama - Devre Disi",
+                                                  "Description":  "Windows Explorer automatically tries to guess the type of the folder based on its contents, slowing down the browsing experience. WARNING! Will disable File Explorer grouping.",
+                                                  "category":  "Temel Ince Ayarlar",
+                                                  "panel":  "1",
+                                                  "InvokeScript":  [
+                                                                       "\r\n      # Previously detected folders\r\n      $bags = \"HKCU:\\Software\\Classes\\Local Settings\\Software\\Microsoft\\Windows\\Shell\\Bags\"\r\n\r\n      # Folder types lookup table\r\n      $bagMRU = \"HKCU:\\Software\\Classes\\Local Settings\\Software\\Microsoft\\Windows\\Shell\\BagMRU\"\r\n\r\n      # Flush Explorer view database\r\n      Remove-Item -Path $bags -Recurse -Force\r\n      Write-Host \"Removed $bags\"\r\n\r\n      Remove-Item -Path $bagMRU -Recurse -Force\r\n      Write-Host \"Removed $bagMRU\"\r\n\r\n      # Every folder\r\n      $allFolders = \"HKCU:\\Software\\Classes\\Local Settings\\Software\\Microsoft\\Windows\\Shell\\Bags\\AllFolders\\Shell\"\r\n\r\n      if (!(Test-Path $allFolders)) {\r\n        New-Item -Path $allFolders -Force\r\n        Write-Host \"Created $allFolders\"\r\n      }\r\n\r\n      # Generic view\r\n      New-ItemProperty -Path $allFolders -Name \"FolderType\" -Value \"NotSpecified\" -PropertyType String -Force\r\n      Write-Host \"Set FolderType to NotSpecified\"\r\n\r\n      Write-Host Please sign out and back in, or restart your computer to apply the changes!\r\n      "
+                                                                   ],
+                                                  "UndoScript":  [
+                                                                     "\r\n      # Previously detected folders\r\n      $bags = \"HKCU:\\Software\\Classes\\Local Settings\\Software\\Microsoft\\Windows\\Shell\\Bags\"\r\n\r\n      # Folder types lookup table\r\n      $bagMRU = \"HKCU:\\Software\\Classes\\Local Settings\\Software\\Microsoft\\Windows\\Shell\\BagMRU\"\r\n\r\n      # Flush Explorer view database\r\n      Remove-Item -Path $bags -Recurse -Force\r\n      Write-Host \"Removed $bags\"\r\n\r\n      Remove-Item -Path $bagMRU -Recurse -Force\r\n      Write-Host \"Removed $bagMRU\"\r\n\r\n      Write-Host Please sign out and back in, or restart your computer to apply the changes!\r\n      "
+                                                                 ],
+                                                  "link":  "https://winutil.christitus.com/code-reference/tweaks/essential-tweaks/disableexplorerautodiscovery"
+                                              },
+    "WPFTweaksPagefile":  {
+                              "Content":  "Sanal Bellek (Pagefile) 1.5x RAM Optimizasyonu",
+                              "Description":  "Sayfa dosyasini (pagefile.sys) fiziksel RAM miktarinin 1.5 katina (en az 2048 MB, maks bos diskin %20'si) statik kilitler. Oyunlarda dinamik bellek tahsis takilmalarini ve micro-stutter'i onler.",
+                              "category":  "Temel Ince Ayarlar",
+                              "panel":  "1",
+                              "Type":  "Checkbox",
+                              "function":  "Set-KaanPagefile",
+                              "UndoFunction":  "Reset-KaanPagefile",
+                              "link":  "https://github.com/kaanutil/kaanutil/wiki/Pagefile-Optimization"
+                          },
+    "WPFToggleDetailedBSoD":  {
+                                  "Content":  "BSoD Detayli Mavi Ekran Modu",
+                                  "Description":  "Gives more information when you blue screen.",
+                                  "category":  "Kisisellestirme Tercihleri",
+                                  "panel":  "2",
+                                  "Type":  "Toggle",
+                                  "registry":  [
+                                                   {
+                                                       "Path":  "HKLM:\\SYSTEM\\CurrentControlSet\\Control\\CrashControl",
+                                                       "Name":  "DisplayParameters",
+                                                       "Value":  "1",
+                                                       "Type":  "DWord",
+                                                       "OriginalValue":  "0",
+                                                       "DefaultState":  "false"
+                                                   },
+                                                   {
+                                                       "Path":  "HKLM:\\SYSTEM\\CurrentControlSet\\Control\\CrashControl",
+                                                       "Name":  "DisableEmoticon",
+                                                       "Value":  "1",
+                                                       "Type":  "DWord",
+                                                       "OriginalValue":  "0",
+                                                       "DefaultState":  "false"
+                                                   }
+                                               ],
+                                  "link":  "https://winutil.christitus.com/code-reference/tweaks/customize-preferences/detailedbsod"
+                              },
+    "WPFToggleBatteryPercentage":  {
+                                       "Content":  "Sistem Tepsisi Pil Yuzdesi",
+                                       "Description":  "Shows numeric battery percentage next to the battery icon in the system tray.",
+                                       "category":  "Kisisellestirme Tercihleri",
+                                       "panel":  "2",
+                                       "Type":  "Toggle",
+                                       "registry":  [
+                                                        {
+                                                            "Path":  "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+                                                            "Name":  "IsBatteryPercentageEnabled",
+                                                            "Value":  "1",
+                                                            "Type":  "DWord",
+                                                            "OriginalValue":  "\u003cRemoveEntry\u003e",
+                                                            "DefaultState":  "false"
+                                                        }
+                                                    ],
+                                       "link":  "https://winutil.christitus.com/code-reference/tweaks/customize-preferences/batterypercentage"
+                                   },
+    "WPFToggleDarkMode":  {
+                              "Content":  "Windows Karanlik Tema",
+                              "Description":  "Dark Mode for the system and applications.",
+                              "category":  "Kisisellestirme Tercihleri",
+                              "panel":  "2",
+                              "Type":  "Toggle",
+                              "registry":  [
+                                               {
+                                                   "Path":  "HKCU:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
+                                                   "Name":  "AppsUseLightTheme",
+                                                   "Value":  "0",
+                                                   "Type":  "DWord",
+                                                   "OriginalValue":  "1",
+                                                   "DefaultState":  "false"
+                                               },
+                                               {
+                                                   "Path":  "HKCU:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
+                                                   "Name":  "SystemUsesLightTheme",
+                                                   "Value":  "0",
+                                                   "Type":  "DWord",
+                                                   "OriginalValue":  "1",
+                                                   "DefaultState":  "false"
+                                               }
+                                           ],
+                              "InvokeScript":  [
+                                                   "\r\n      Invoke-WinUtilExplorerUpdate\r\n      if ($sync.ThemeButton.Content -eq [char]0xF08C) {\r\n        Invoke-WinutilThemeChange -theme \"Auto\"\r\n      }\r\n      "
+                                               ],
+                              "UndoScript":  [
+                                                 "\r\n      Invoke-WinUtilExplorerUpdate\r\n      if ($sync.ThemeButton.Content -eq [char]0xF08C) {\r\n        Invoke-WinutilThemeChange -theme \"Auto\"\r\n      }\r\n      "
+                                             ],
+                              "link":  "https://winutil.christitus.com/code-reference/tweaks/customize-preferences/darkmode"
+                          },
+    "WPFToggleShowExt":  {
+                             "Content":  "Dosya Gezgini Uzantilarini Goster",
+                             "Description":  "Shows .file extensions in Explorer (.exe, .png, etc.)",
+                             "category":  "Kisisellestirme Tercihleri",
+                             "panel":  "2",
+                             "Type":  "Toggle",
+                             "registry":  [
+                                              {
+                                                  "Path":  "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+                                                  "Name":  "HideFileExt",
+                                                  "Value":  "0",
+                                                  "Type":  "DWord",
+                                                  "OriginalValue":  "1",
+                                                  "DefaultState":  "false"
+                                              }
+                                          ],
+                             "InvokeScript":  [
+                                                  "\r\n      Invoke-WinUtilExplorerUpdate -action \"restart\"\r\n      "
+                                              ],
+                             "UndoScript":  [
+                                                "\r\n      Invoke-WinUtilExplorerUpdate -action \"restart\"\r\n      "
+                                            ],
+                             "link":  "https://winutil.christitus.com/code-reference/tweaks/customize-preferences/showext"
+                         },
+    "WPFToggleHiddenFiles":  {
+                                 "Content":  "Gizli Dosya ve Klasorleri Goster",
+                                 "Description":  "Reveals hidden files in Explorer.",
+                                 "category":  "Kisisellestirme Tercihleri",
+                                 "panel":  "2",
+                                 "Type":  "Toggle",
+                                 "registry":  [
+                                                  {
+                                                      "Path":  "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+                                                      "Name":  "Hidden",
+                                                      "Value":  "1",
+                                                      "Type":  "DWord",
+                                                      "OriginalValue":  "0",
+                                                      "DefaultState":  "false"
+                                                  }
+                                              ],
+                                 "InvokeScript":  [
+                                                      "\r\n      Invoke-WinUtilExplorerUpdate -action \"restart\"\r\n      "
+                                                  ],
+                                 "UndoScript":  [
+                                                    "\r\n      Invoke-WinUtilExplorerUpdate -action \"restart\"\r\n      "
+                                                ],
+                                 "link":  "https://winutil.christitus.com/code-reference/tweaks/customize-preferences/hiddenfiles"
+                             },
+    "WPFToggleVerboseLogon":  {
+                                  "Content":  "Detayli Acilis/Kapanis Mesajlari",
+                                  "Description":  "Show detailed messages during startup/shutdown.",
+                                  "category":  "Kisisellestirme Tercihleri",
+                                  "panel":  "2",
+                                  "Type":  "Toggle",
+                                  "registry":  [
+                                                   {
+                                                       "Path":  "HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\System",
+                                                       "Name":  "VerboseStatus",
+                                                       "Value":  "1",
+                                                       "Type":  "DWord",
+                                                       "OriginalValue":  "0",
+                                                       "DefaultState":  "false"
+                                                   }
+                                               ],
+                                  "link":  "https://winutil.christitus.com/code-reference/tweaks/customize-preferences/verboselogon"
+                              },
+    "WPFToggleNewOutlook":  {
+                                "Content":  "Microsoft Yeni Outlook",
+                                "Description":  "This will ensures the classic Outlook application is used.",
+                                "category":  "Kisisellestirme Tercihleri",
+                                "panel":  "2",
+                                "Type":  "Toggle",
+                                "registry":  [
+                                                 {
+                                                     "Path":  "HKCU:\\SOFTWARE\\Microsoft\\Office\\16.0\\Outlook\\Preferences",
+                                                     "Name":  "UseNewOutlook",
+                                                     "Value":  "1",
+                                                     "Type":  "DWord",
+                                                     "OriginalValue":  "0",
+                                                     "DefaultState":  "true"
+                                                 },
+                                                 {
+                                                     "Path":  "HKCU:\\Software\\Microsoft\\Office\\16.0\\Outlook\\Options\\General",
+                                                     "Name":  "HideNewOutlookToggle",
+                                                     "Value":  "0",
+                                                     "Type":  "DWord",
+                                                     "OriginalValue":  "1",
+                                                     "DefaultState":  "true"
+                                                 },
+                                                 {
+                                                     "Path":  "HKCU:\\Software\\Policies\\Microsoft\\Office\\16.0\\Outlook\\Options\\General",
+                                                     "Name":  "DoNewOutlookAutoMigration",
+                                                     "Value":  "0",
+                                                     "Type":  "DWord",
+                                                     "OriginalValue":  "0",
+                                                     "DefaultState":  "false"
+                                                 },
+                                                 {
+                                                     "Path":  "HKCU:\\Software\\Policies\\Microsoft\\Office\\16.0\\Outlook\\Preferences",
+                                                     "Name":  "NewOutlookMigrationUserSetting",
+                                                     "Value":  "0",
+                                                     "Type":  "DWord",
+                                                     "OriginalValue":  "\u003cRemoveEntry\u003e",
+                                                     "DefaultState":  "true"
+                                                 }
+                                             ],
+                                "link":  "https://winutil.christitus.com/code-reference/tweaks/customize-preferences/newoutlook"
+                            },
+    "WPFToggleScrollbars":  {
+                                "Content":  "Kaydirma Cubuklari Daima Gorunur",
+                                "Description":  "If enabled, scrollbars will always be visible. If disabled, Windows will automatically hide scrollbars when not in use.",
+                                "category":  "Kisisellestirme Tercihleri",
+                                "panel":  "2",
+                                "Type":  "Toggle",
+                                "registry":  [
+                                                 {
+                                                     "Path":  "HKCU:\\Control Panel\\Accessibility",
+                                                     "Name":  "DynamicScrollbars",
+                                                     "Value":  "0",
+                                                     "Type":  "DWord",
+                                                     "OriginalValue":  "1",
+                                                     "DefaultState":  "false"
+                                                 }
+                                             ],
+                                "link":  "https://winutil.christitus.com/code-reference/tweaks/customize-preferences/scrollbars"
+                            },
+    "WPFMultiplaneOverlay":  {
+                                 "Content":  "Multiplane Overlay",
+                                 "Description":  "Multiplane Overlay composes multiple image layers, which can sometimes cause issues with graphics cards. Changes to this preference are applied immediately. [CAKISMA] CrysisTweaks sekmesindeki \"Multi-Plane Overlay (MPO) Devre Disi Birak\" ayari AYNI OverlayTestMode degerini hedefler ama SABIT 5 yazar. Bu acilir liste birden fazla degeri (varsayilana donus dahil) destekler. Ikisi ayni anda secilirse Crysis girdisi onceliklidir ve bu secim plandan cikarilir; birini geri almak digerinin ayarini da etkiler.",
+                                 "category":  "Kisisellestirme Tercihleri",
+                                 "panel":  "2",
+                                 "Type":  "Combobox",
+                                 "ComboItems":  "Enabled|Disabled (Compatibility)|Fully Disabled",
+                                 "ComboDescriptions":  {
+                                                           "Enabled":  "Uses Windows\u0027 default overlay behavior.",
+                                                           "Disabled (Compatibility)":  "Disables MPO using OverlayTestMode=5, the less aggressive compatibility method.",
+                                                           "Fully Disabled":  "Disables MPO using OverlayTestMode=5 and DisableOverlays=1, the more aggressive method."
+                                                       },
+                                 "registry":  [
+                                                  {
+                                                      "Path":  "HKLM:\\SOFTWARE\\Microsoft\\Windows\\Dwm",
+                                                      "Name":  "OverlayTestMode",
+                                                      "Type":  "DWord",
+                                                      "DefaultValue":  "0",
+                                                      "Values":  {
+                                                                     "Enabled":  "\u003cRemoveEntry\u003e",
+                                                                     "Disabled (Compatibility)":  "5",
+                                                                     "Fully Disabled":  "5"
+                                                                 }
+                                                  },
+                                                  {
+                                                      "Path":  "HKLM:\\SYSTEM\\CurrentControlSet\\Control\\GraphicsDrivers",
+                                                      "Name":  "DisableOverlays",
+                                                      "Type":  "DWord",
+                                                      "DefaultValue":  "0",
+                                                      "Values":  {
+                                                                     "Enabled":  "\u003cRemoveEntry\u003e",
+                                                                     "Disabled (Compatibility)":  "\u003cRemoveEntry\u003e",
+                                                                     "Fully Disabled":  "1"
+                                                                 }
+                                                  }
+                                              ],
+                                 "link":  "https://winutil.christitus.com/code-reference/tweaks/customize-preferences/multiplaneoverlay"
+                             },
+    "WPFToggleMouseAcceleration":  {
+                                       "Content":  "Fare Ivmelendirmesi (Giris Gecikmesi)",
+                                       "Description":  "Makes it so Cursor movement is affected by the speed of your physical mouse movements.",
+                                       "category":  "Kisisellestirme Tercihleri",
+                                       "panel":  "2",
+                                       "Type":  "Toggle",
+                                       "registry":  [
+                                                        {
+                                                            "Path":  "HKCU:\\Control Panel\\Mouse",
+                                                            "Name":  "MouseSpeed",
+                                                            "Value":  "1",
+                                                            "Type":  "DWord",
+                                                            "OriginalValue":  "0",
+                                                            "DefaultState":  "true"
+                                                        },
+                                                        {
+                                                            "Path":  "HKCU:\\Control Panel\\Mouse",
+                                                            "Name":  "MouseThreshold1",
+                                                            "Value":  "6",
+                                                            "Type":  "DWord",
+                                                            "OriginalValue":  "0",
+                                                            "DefaultState":  "true"
+                                                        },
+                                                        {
+                                                            "Path":  "HKCU:\\Control Panel\\Mouse",
+                                                            "Name":  "MouseThreshold2",
+                                                            "Value":  "10",
+                                                            "Type":  "DWord",
+                                                            "OriginalValue":  "0",
+                                                            "DefaultState":  "true"
+                                                        }
+                                                    ],
+                                       "link":  "https://winutil.christitus.com/code-reference/tweaks/customize-preferences/mouseacceleration"
+                                   },
+    "WPFToggleNumLock":  {
+                             "Content":  "Acilista NumLock Acik",
+                             "Description":  "Toggle the Num Lock key state when your computer starts.",
+                             "category":  "Kisisellestirme Tercihleri",
+                             "panel":  "2",
+                             "Type":  "Toggle",
+                             "registry":  [
+                                              {
+                                                  "Path":  "HKU:\\.Default\\Control Panel\\Keyboard",
+                                                  "Name":  "InitialKeyboardIndicators",
+                                                  "Value":  "2",
+                                                  "Type":  "String",
+                                                  "OriginalValue":  "0",
+                                                  "DefaultState":  "false"
+                                              },
+                                              {
+                                                  "Path":  "HKCU:\\Control Panel\\Keyboard",
+                                                  "Name":  "InitialKeyboardIndicators",
+                                                  "Value":  "2",
+                                                  "Type":  "String",
+                                                  "OriginalValue":  "0",
+                                                  "DefaultState":  "false"
+                                              }
+                                          ],
+                             "link":  "https://winutil.christitus.com/code-reference/tweaks/customize-preferences/numlock"
+                         },
+    "WPFToggleWindowSnapping":  {
+                                    "Content":  "Window Snapping",
+                                    "Description":  "Toggles the window snapping feature when dragging windows.",
+                                    "category":  "Kisisellestirme Tercihleri",
+                                    "panel":  "2",
+                                    "Type":  "Toggle",
+                                    "registry":  [
+                                                     {
+                                                         "Path":  "HKCU:\\Control Panel\\Desktop",
+                                                         "Name":  "WindowArrangementActive",
+                                                         "Value":  "1",
+                                                         "Type":  "String",
+                                                         "OriginalValue":  "0",
+                                                         "DefaultState":  "true"
+                                                     }
+                                                 ],
+                                    "link":  "https://winutil.christitus.com/code-reference/tweaks/customize-preferences/windowsnapping"
+                                },
+    "WPFToggleStandbyFix":  {
+                                "Content":  "S0 Modern Bekleme Ag Baglantisi",
+                                "Description":  "Toggles network connectivity during S0 Sleep which is low power idle in modern laptops.",
+                                "category":  "Kisisellestirme Tercihleri",
+                                "panel":  "2",
+                                "Type":  "Toggle",
+                                "registry":  [
+                                                 {
+                                                     "Path":  "HKCU:\\SOFTWARE\\Policies\\Microsoft\\Power\\PowerSettings\\f15576e8-98b7-4186-b944-eafa664402d9",
+                                                     "Name":  "ACSettingIndex",
+                                                     "Value":  "1",
+                                                     "Type":  "DWord",
+                                                     "OriginalValue":  "0",
+                                                     "DefaultState":  "true"
+                                                 }
+                                             ],
+                                "link":  "https://winutil.christitus.com/code-reference/tweaks/customize-preferences/standbyfix"
+                            },
+    "WPFToggleS3Sleep":  {
+                             "Content":  "S3 Klasik Uyku Modu",
+                             "Description":  "Toggles between Modern Standby and S3 Sleep, which cuts off power to the CPU while continuing to refresh the memory.",
+                             "category":  "Kisisellestirme Tercihleri",
+                             "panel":  "2",
+                             "Type":  "Toggle",
+                             "registry":  [
+                                              {
+                                                  "Path":  "HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Power",
+                                                  "Name":  "PlatformAoAcOverride",
+                                                  "Value":  "0",
+                                                  "Type":  "DWord",
+                                                  "OriginalValue":  "\u003cRemoveEntry\u003e",
+                                                  "DefaultState":  "false"
+                                              }
+                                          ],
+                             "link":  "https://winutil.christitus.com/code-reference/tweaks/customize-preferences/s3sleep"
+                         },
+    "WPFToggleHideSettingsHome":  {
+                                      "Content":  "Ayarlar Ana Sayfasi",
+                                      "Description":  "Toggles the Home Page in the Windows Settings app.",
+                                      "category":  "Kisisellestirme Tercihleri",
+                                      "panel":  "2",
+                                      "Type":  "Toggle",
+                                      "registry":  [
+                                                       {
+                                                           "Path":  "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Policies\\Explorer",
+                                                           "Name":  "SettingsPageVisibility",
+                                                           "Value":  "show:home",
+                                                           "Type":  "String",
+                                                           "OriginalValue":  "hide:home",
+                                                           "DefaultState":  "true"
+                                                       }
+                                                   ],
+                                      "link":  "https://winutil.christitus.com/code-reference/tweaks/customize-preferences/hidesettingshome"
+                                  },
+    "WPFToggleBingSearch":  {
+                                "Content":  "Baslat Menusu Bing Arama Sonuclari",
+                                "Description":  "Toggles Bing web search results in Windows Search.",
+                                "category":  "Kisisellestirme Tercihleri",
+                                "panel":  "2",
+                                "Type":  "Toggle",
+                                "registry":  [
+                                                 {
+                                                     "Path":  "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Search",
+                                                     "Name":  "BingSearchEnabled",
+                                                     "Value":  "1",
+                                                     "Type":  "DWord",
+                                                     "OriginalValue":  "0",
+                                                     "DefaultState":  "true"
+                                                 }
+                                             ],
+                                "link":  "https://winutil.christitus.com/code-reference/tweaks/customize-preferences/bingsearch"
+                            },
+    "WPFToggleLoginBlur":  {
+                               "Content":  "Giris Ekrani Akrilik Bulanikligi",
+                               "Description":  "Toggles the acrylic blur effect on login screen background.",
+                               "category":  "Kisisellestirme Tercihleri",
+                               "panel":  "2",
+                               "Type":  "Toggle",
+                               "registry":  [
+                                                {
+                                                    "Path":  "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\System",
+                                                    "Name":  "DisableAcrylicBackgroundOnLogon",
+                                                    "Value":  "0",
+                                                    "Type":  "DWord",
+                                                    "OriginalValue":  "1",
+                                                    "DefaultState":  "true"
+                                                }
+                                            ],
+                               "link":  "https://winutil.christitus.com/code-reference/tweaks/customize-preferences/loginblur"
+                           },
+    "WPFTweaksDisableLockscreen":  {
+                                       "Content":  "Kilit Ekrani - Devre Disi",
+                                       "Description":  "Skips the lock screen entirely and goes directly to the sign-in screen on boot and wake.",
+                                       "category":  "Kisisellestirme Tercihleri",
+                                       "panel":  "2",
+                                       "Type":  "Toggle",
+                                       "registry":  [
+                                                        {
+                                                            "Path":  "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\Personalization",
+                                                            "Name":  "NoLockScreen",
+                                                            "Value":  "1",
+                                                            "Type":  "DWord",
+                                                            "OriginalValue":  "\u003cRemoveEntry\u003e"
+                                                        }
+                                                    ],
+                                       "link":  "https://winutil.christitus.com/code-reference/tweaks/customize-preferences/disablelockscreen"
+                                   },
+    "WPFToggleStartMenuRecommendations":  {
+                                              "Content":  "Baslat Menusu Onerileri",
+                                              "Description":  "Toggles the recommendations section in the Start Menu. WARNING: This will also disable Windows Spotlight on your Lock Screen as a side effect.",
+                                              "category":  "Kisisellestirme Tercihleri",
+                                              "panel":  "2",
+                                              "Type":  "Toggle",
+                                              "registry":  [
+                                                               {
+                                                                   "Path":  "HKLM:\\SOFTWARE\\Microsoft\\PolicyManager\\current\\device\\Start",
+                                                                   "Name":  "HideRecommendedSection",
+                                                                   "Value":  "0",
+                                                                   "Type":  "DWord",
+                                                                   "OriginalValue":  "1",
+                                                                   "DefaultState":  "true"
+                                                               },
+                                                               {
+                                                                   "Path":  "HKLM:\\SOFTWARE\\Microsoft\\PolicyManager\\current\\device\\Education",
+                                                                   "Name":  "IsEducationEnvironment",
+                                                                   "Value":  "0",
+                                                                   "Type":  "DWord",
+                                                                   "OriginalValue":  "1",
+                                                                   "DefaultState":  "true"
+                                                               },
+                                                               {
+                                                                   "Path":  "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\Explorer",
+                                                                   "Name":  "HideRecommendedSection",
+                                                                   "Value":  "0",
+                                                                   "Type":  "DWord",
+                                                                   "OriginalValue":  "1",
+                                                                   "DefaultState":  "true"
+                                                               }
+                                                           ],
+                                              "InvokeScript":  [
+                                                                   "\r\n      Invoke-WinUtilExplorerUpdate -action \"restart\"\r\n      "
+                                                               ],
+                                              "UndoScript":  [
+                                                                 "\r\n      Invoke-WinUtilExplorerUpdate -action \"restart\"\r\n      "
+                                                             ],
+                                              "link":  "https://winutil.christitus.com/code-reference/tweaks/customize-preferences/startmenurecommendations"
+                                          },
+    "WPFToggleStickyKeys":  {
+                                "Content":  "Yapiskan Tuslar Uyarisi",
+                                "Description":  "Toggles the Sticky Keys, which activate when clicking shift rapidly.",
+                                "category":  "Kisisellestirme Tercihleri",
+                                "panel":  "2",
+                                "Type":  "Toggle",
+                                "registry":  [
+                                                 {
+                                                     "Path":  "HKCU:\\Control Panel\\Accessibility\\StickyKeys",
+                                                     "Name":  "Flags",
+                                                     "Value":  "506",
+                                                     "Type":  "DWord",
+                                                     "OriginalValue":  "58",
+                                                     "DefaultState":  "true"
+                                                 }
+                                             ],
+                                "link":  "https://winutil.christitus.com/code-reference/tweaks/customize-preferences/stickykeys"
+                            },
+    "WPFToggleTaskbarAlignment":  {
+                                      "Content":  "Gorev Cubugu Simgelerini Ortala",
+                                      "Description":  "Toggles the Taskbar alignment either to the left or center.",
+                                      "category":  "Kisisellestirme Tercihleri",
+                                      "panel":  "2",
+                                      "Type":  "Toggle",
+                                      "registry":  [
+                                                       {
+                                                           "Path":  "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+                                                           "Name":  "TaskbarAl",
+                                                           "Value":  "1",
+                                                           "Type":  "DWord",
+                                                           "OriginalValue":  "0",
+                                                           "DefaultState":  "true"
+                                                       }
+                                                   ],
+                                      "InvokeScript":  [
+                                                           "\r\n      Invoke-WinUtilExplorerUpdate -action \"restart\"\r\n      "
+                                                       ],
+                                      "UndoScript":  [
+                                                         "\r\n      Invoke-WinUtilExplorerUpdate -action \"restart\"\r\n      "
+                                                     ],
+                                      "link":  "https://winutil.christitus.com/code-reference/tweaks/customize-preferences/taskbaralignment"
+                                  },
+    "WPFToggleTaskbarSearch":  {
+                                   "Content":  "Gorev Cubugu Arama Simgesi",
+                                   "Description":  "Toggles the Search Button on the Taskbar.",
+                                   "category":  "Kisisellestirme Tercihleri",
+                                   "panel":  "2",
+                                   "Type":  "Toggle",
+                                   "registry":  [
+                                                    {
+                                                        "Path":  "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Search",
+                                                        "Name":  "SearchboxTaskbarMode",
+                                                        "Value":  "1",
+                                                        "Type":  "DWord",
+                                                        "OriginalValue":  "0",
+                                                        "DefaultState":  "true"
+                                                    }
+                                                ],
+                                   "link":  "https://winutil.christitus.com/code-reference/tweaks/customize-preferences/taskbarsearch"
+                               },
+    "WPFToggleTaskView":  {
+                              "Content":  "Taskbar Task View Icon",
+                              "Description":  "Toggles the Task View Button in the Taskbar.",
+                              "category":  "Kisisellestirme Tercihleri",
+                              "panel":  "2",
+                              "Type":  "Toggle",
+                              "registry":  [
+                                               {
+                                                   "Path":  "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+                                                   "Name":  "ShowTaskViewButton",
+                                                   "Value":  "1",
+                                                   "Type":  "DWord",
+                                                   "OriginalValue":  "0",
+                                                   "DefaultState":  "true"
+                                               }
+                                           ],
+                              "link":  "https://winutil.christitus.com/code-reference/tweaks/customize-preferences/taskview"
+                          },
+    "WPFToggleGameMode":  {
+                              "Content":  "Windows Oyun Modu (Game Mode)",
+                              "Description":  "Toggles Windows prioritizes gaming performance by allocating system resources to games.",
+                              "category":  "Kisisellestirme Tercihleri",
+                              "panel":  "2",
+                              "Type":  "Toggle",
+                              "registry":  [
+                                               {
+                                                   "Path":  "HKCU:\\Software\\Microsoft\\GameBar",
+                                                   "Name":  "AllowAutoGameMode",
+                                                   "Value":  "1",
+                                                   "Type":  "DWord",
+                                                   "OriginalValue":  "0",
+                                                   "DefaultState":  "true"
+                                               },
+                                               {
+                                                   "Path":  "HKCU:\\Software\\Microsoft\\GameBar",
+                                                   "Name":  "AutoGameModeEnabled",
+                                                   "Value":  "1",
+                                                   "Type":  "DWord",
+                                                   "OriginalValue":  "0",
+                                                   "DefaultState":  "true"
+                                               }
+                                           ],
+                              "link":  "https://winutil.christitus.com/code-reference/tweaks/customize-preferences/gamemode"
+                          },
+    "WPFToggleLongPaths":  {
+                               "Content":  "260 Karakter Uzun Dosya Yollarini Ac",
+                               "Description":  "Toggles support for file paths longer than 260 characters in Explorer.",
+                               "category":  "Kisisellestirme Tercihleri",
+                               "panel":  "2",
+                               "Type":  "Toggle",
+                               "registry":  [
+                                                {
+                                                    "Path":  "HKLM:\\SYSTEM\\CurrentControlSet\\Control\\FileSystem",
+                                                    "Name":  "LongPathsEnabled",
+                                                    "Value":  "1",
+                                                    "Type":  "DWord",
+                                                    "OriginalValue":  "0",
+                                                    "DefaultState":  "false"
+                                                }
+                                            ],
+                               "link":  "https://winutil.christitus.com/code-reference/tweaks/customize-preferences/longpaths"
+                           },
+    "WPFOOSUbutton":  {
+                          "Content":  "O\u0026O ShutUp10++ - Run",
+                          "category":  "z__Advanced Tweaks - CAUTION",
+                          "panel":  "1",
+                          "Type":  "Button",
+                          "link":  "https://winutil.christitus.com/code-reference/tweaks/z--advanced-tweaks---caution/oosubutton"
+                      },
+    "WPFchangedns":  {
+                         "Content":  "DNS - Set to:",
+                         "Description":  "Sistem genelinde DNS ve DoH (DNS-over-HTTPS) saglayicisini yapilandirir. NextDNS (profil 23eaec) sifreli DoH ve reklam/izleyici korumasi sunar.",
+                         "category":  "0__DNS Yapilandirmasi",
+                         "Order":  "0",
+                         "panel":  "1",
+                         "Type":  "Combobox",
+                         "ComboItems":  "Default Auto-Select NextDNS DHCP Google Cloudflare Cloudflare_Malware Cloudflare_Malware_Adult Open_DNS Quad9 AdGuard_Ads_Trackers AdGuard_Ads_Trackers_Malware_Adult Mullvad Mullvad_Ads_Trackers Mullvad_Ads_Trackers_Malware Mullvad_Ads_Trackers_Malware_Social Mullvad_Ads_Trackers_Malware_Adult_Gambling Mullvad_Ads_Trackers_Malware_Adult_Gambling_Social",
+                         "ComboDescriptions":  {
+                                                   "Default":  "Mevcut sistem DNS ayarlarini korur.",
+                                                   "Auto-Select":  "Gercek ISS tespiti (traceroute/PTR) ile uygun DNS profilini secer; WMI donanim adina bakmaz.",
+                                                   "NextDNS":  "KaanUtil kanonik NextDNS profili (23eaec) - Guvenli DoH, reklam ve izleyici korumasi.",
+                                                   "DHCP":  "DNS ayarlarini modeme/DHCP sunucusuna devreder.",
+                                                   "Google":  "Google Public DNS (8.8.8.8 / 8.8.4.4 / DoH).",
+                                                   "Cloudflare":  "Cloudflare 1.1.1.1 Hizli ve Gizlilik Odakli DNS.",
+                                                   "Cloudflare_Malware":  "Cloudflare Guvenlik (Zararli yazilim engelleme).",
+                                                   "Cloudflare_Malware_Adult":  "Cloudflare Aile (Zararli yazilim ve yetiskin icerik engelleme).",
+                                                   "Open_DNS":  "Cisco OpenDNS Home.",
+                                                   "Quad9":  "Quad9 Guvenli DNS (Tehdit engelleme ve DoH).",
+                                                   "AdGuard_Ads_Trackers":  "AdGuard Reklam ve Takipci Engelleyici DNS.",
+                                                   "AdGuard_Ads_Trackers_Malware_Adult":  "AdGuard Aile Korumasi DNS.",
+                                                   "Mullvad":  "Mullvad Gizlilik Odakli DNS (Sadece DoH).",
+                                                   "Mullvad_Ads_Trackers":  "Mullvad Reklam ve Takipci Engelleyici DNS.",
+                                                   "Mullvad_Ads_Trackers_Malware":  "Mullvad Reklam, Takipci ve Zararli Yazilim Engelleyici.",
+                                                   "Mullvad_Ads_Trackers_Malware_Social":  "Mullvad Reklam, Takipci, Zararli Yazilim ve Sosyal Medya Engelleyici.",
+                                                   "Mullvad_Ads_Trackers_Malware_Adult_Gambling":  "Mullvad Kapsamli Aile Korumasi.",
+                                                   "Mullvad_Ads_Trackers_Malware_Adult_Gambling_Social":  "Mullvad Tam Filtreleme."
+                                               },
+                         "link":  "https://winutil.christitus.com/code-reference/tweaks/z--advanced-tweaks---caution/changedns"
+                     },
+    "WPFAddUltPerf":  {
+                          "Content":  "Ultimate Performance Profile - Enable",
+                          "category":  "Performance Plans - NOT FOR LAPTOPS",
+                          "panel":  "2",
+                          "Type":  "Button",
+                          "ButtonWidth":  "300",
+                          "link":  "https://winutil.christitus.com/code-reference/tweaks/performance-plans---not-for-laptops/addultperf"
+                      },
+    "WPFRemoveUltPerf":  {
+                             "Content":  "Ultimate Performance Profile - Disable",
+                             "category":  "Performance Plans - NOT FOR LAPTOPS",
+                             "panel":  "2",
+                             "Type":  "Button",
+                             "ButtonWidth":  "300",
+                             "link":  "https://winutil.christitus.com/code-reference/tweaks/performance-plans---not-for-laptops/removeultperf"
+                         }
+}

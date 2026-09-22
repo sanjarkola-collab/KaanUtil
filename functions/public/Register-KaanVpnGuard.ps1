@@ -1,0 +1,204 @@
+﻿function Register-KaanVpnGuard {
+    <#
+    .SYNOPSIS
+        VPN tuneli acildiginda GoodbyeDPI servisini beklemeye alan gercek bir
+        arka plan izleyicisi kurar.
+    .DESCRIPTION
+        Bulgu K-04 duzeltmesi. Onceki surumde bu ozelligin TAMAMI su tek satirdi:
+
+            if ($EnableVpnGuard) { Write-KaanUiLog ... "VPN Guard gorevi kaydedildi." }
+
+        Yani gorev de, izleyici de, servis de yoktu - yalnizca basarili gorunen
+        bir log satiri vardi. Uc preset ("Normal", "Advanced", "Gaming") bu
+        olmayan korumayi "vpnGuard": true diyerek vaat ediyordu.
+
+        Bu surum: SYSTEM olarak calisan, acilista ve oturum acildiginda
+        baslayan, coktugunde 3 kez yeniden denenen bir zamanlanmis gorev kurar.
+    #>
+    [CmdletBinding()]
+    param(
+        [switch]$DryRun
+    )
+
+    $isDryRun = $DryRun -or ($null -ne $sync -and $sync.DryRun -eq $true)
+
+    $guardCfg  = if ($null -ne $sync -and $sync.configs -and $sync.configs.goodbyedpi) { $sync.configs.goodbyedpi.VpnGuard } else { $null }
+    $svcCfg    = if ($null -ne $sync -and $sync.configs -and $sync.configs.goodbyedpi) { $sync.configs.goodbyedpi.Service }  else { $null }
+
+    $taskName    = if ($guardCfg -and $guardCfg.taskName)   { [string]$guardCfg.taskName }   else { "KaanUtil_VpnGuard" }
+    $pollSeconds = if ($guardCfg -and $guardCfg.pollSeconds){ [int]$guardCfg.pollSeconds }   else { 5 }
+    $serviceName = if ($svcCfg  -and $svcCfg.name)          { [string]$svcCfg.name }         else { "GoodbyeDPI_KaanSuite" }
+
+    $patterns = @(
+        'WireGuard','OpenVPN','TAP-Windows','Wintun','Cisco AnyConnect',
+        'WAN Miniport (IKEv2)','WAN Miniport (SSTP)','ProtonVPN','Mullvad',
+        'NordLynx','Cloudflare WARP','ZeroTier','Tailscale','Surfshark','ExpressVPN'
+    )
+    if ($guardCfg -and $guardCfg.adapterPatterns) { $patterns = @($guardCfg.adapterPatterns) }
+
+    $guardDir    = "$env:ProgramData\KaanToolbox\VpnGuard"
+    $guardScript = Join-Path $guardDir "KaanVpnGuard.ps1"
+
+    if ($isDryRun) {
+        Write-KaanUiLog -Level "INFO" -Component "VpnGuard" -Message "[DryRun] '$taskName' gorevi ve izleyici '$guardScript' olusturulacak ($($patterns.Count) VPN deseni, $pollSeconds sn araligla)."
+        return $true
+    }
+
+    try {
+        if (-not (Test-Path -LiteralPath $guardDir)) {
+            New-Item -Path $guardDir -ItemType Directory -Force | Out-Null
+        }
+
+        # --------- Izleyici govdesi (yer tutuculari asagida degistirilir) ---------
+        $body = @'
+$ErrorActionPreference = "SilentlyContinue"
+$svc      = "__SERVICE__"
+$patterns = __PATTERNS__
+$poll     = __POLL__
+$log      = "$env:ProgramData\KaanToolbox\VpnGuard\vpnguard.log"
+$flag     = "$env:ProgramData\KaanToolbox\VpnGuard\paused-by-guard.flag"
+
+function Write-GuardLog {
+    param([string]$Message)
+    try {
+        $line = "{0:yyyy-MM-dd HH:mm:ss}  {1}" -f (Get-Date), $Message
+        Add-Content -LiteralPath $log -Value $line -Encoding UTF8
+        # Gunluk dosyasini 512 KB ile sinirla
+        $item = Get-Item -LiteralPath $log
+        if ($item.Length -gt 524288) {
+            $tail = Get-Content -LiteralPath $log -Tail 500
+            Set-Content -LiteralPath $log -Value $tail -Encoding UTF8
+        }
+    } catch { Write-KaanUiLog -Level "WARN" -Component "VpnGuard" -Message "Guard gunlugu yazilamadi: $($_.Exception.Message)" }
+}
+
+function Test-VpnActive {
+    $virtual = Get-NetAdapter -ErrorAction SilentlyContinue |
+               Where-Object { $_.Status -eq "Up" -and $_.Virtual -eq $true -or $_.Status -eq "Up" }
+    foreach ($adapter in $virtual) {
+        foreach ($p in $patterns) {
+            if ($adapter.InterfaceDescription -like "*$p*" -or $adapter.Name -like "*$p*") { return $true }
+        }
+    }
+    return $false
+}
+
+Write-GuardLog "KaanUtil VPN Guard basladi. Izlenen servis: $svc, aralik: $poll sn."
+$previous = $null
+
+while ($true) {
+    $vpnUp  = Test-VpnActive
+    $service = Get-Service -Name $svc -ErrorAction SilentlyContinue
+
+    if ($null -ne $service -and $vpnUp -ne $previous) {
+        if ($vpnUp -and $service.Status -eq "Running") {
+            Stop-Service -Name $svc -Force -ErrorAction SilentlyContinue
+            New-Item -Path $flag -ItemType File -Force | Out-Null
+            Write-GuardLog "VPN tuneli algilandi -> $svc beklemeye alindi (WinDivert cakismasi onlendi)."
+        }
+        elseif (-not $vpnUp -and $service.Status -ne "Running" -and (Test-Path -LiteralPath $flag)) {
+            Start-Service -Name $svc -ErrorAction SilentlyContinue
+            Remove-Item -LiteralPath $flag -Force -ErrorAction SilentlyContinue
+            Write-GuardLog "VPN kapandi -> $svc yeniden baslatildi."
+        }
+        $previous = $vpnUp
+    }
+
+    Start-Sleep -Seconds $poll
+}
+'@
+
+        $patternLiteral = "@(" + (($patterns | ForEach-Object { "'" + ($_ -replace "'", "''") + "'" }) -join ',') + ")"
+        $body = $body.Replace('__SERVICE__',  $serviceName)
+        $body = $body.Replace('__PATTERNS__', $patternLiteral)
+        $body = $body.Replace('__POLL__',     [string]$pollSeconds)
+
+        [IO.File]::WriteAllText($guardScript, $body, (New-Object Text.UTF8Encoding($false)))
+
+        # --------- Zamanlanmis gorev ---------
+        # Yalnizca -AtStartup yetersizdir: kullanici oturum acmadan once VPN
+        # istemcileri baslamayabilir. Iki tetikleyici birlikte kullanilir.
+        $action = New-ScheduledTaskAction -Execute "powershell.exe" `
+                  -Argument ("-NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File `"{0}`"" -f $guardScript)
+
+        $triggers  = @(
+            (New-ScheduledTaskTrigger -AtStartup),
+            (New-ScheduledTaskTrigger -AtLogOn)
+        )
+        $principal = New-ScheduledTaskPrincipal -UserId "SYSTEM" -LogonType ServiceAccount -RunLevel Highest
+        $settings  = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries `
+                     -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1) `
+                     -ExecutionTimeLimit ([TimeSpan]::Zero) -MultipleInstances IgnoreNew
+
+        Register-ScheduledTask -TaskName $taskName -Action $action -Trigger $triggers `
+            -Principal $principal -Settings $settings -Force -ErrorAction Stop | Out-Null
+
+        Start-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue
+
+        # Gercekten kayitli mi? "Kaydedildi" demeden once DOGRULA.
+        $registered = Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue
+        if (-not $registered) {
+            throw "Gorev kaydedildi gorunuyor ancak Get-ScheduledTask ile bulunamadi."
+        }
+
+        Write-KaanUiLog -Level "SUCCESS" -Component "VpnGuard" -Message "VPN Guard kuruldu ve dogrulandi: '$taskName' (SYSTEM, acilis + oturum acma, $($patterns.Count) VPN deseni)."
+        return $true
+    } catch {
+        Write-KaanUiLog -Level "ERROR" -Component "VpnGuard" -Message "VPN Guard kurulamadi: $($_.Exception.Message)"
+        return $false
+    }
+}
+
+
+function Unregister-KaanVpnGuard {
+    <#
+    .SYNOPSIS
+        VPN Guard gorevini ve izleyici dosyalarini kaldirir.
+    .DESCRIPTION
+        Kural 1 geregi her Register-* icin calisan bir geri alma yolu.
+        Guard tarafindan duraklatilmis servis varsa geri baslatir.
+    #>
+    [CmdletBinding()]
+    param(
+        [switch]$DryRun
+    )
+
+    $isDryRun = $DryRun -or ($null -ne $sync -and $sync.DryRun -eq $true)
+
+    $guardCfg = if ($null -ne $sync -and $sync.configs -and $sync.configs.goodbyedpi) { $sync.configs.goodbyedpi.VpnGuard } else { $null }
+    $svcCfg   = if ($null -ne $sync -and $sync.configs -and $sync.configs.goodbyedpi) { $sync.configs.goodbyedpi.Service }  else { $null }
+    $taskName    = if ($guardCfg -and $guardCfg.taskName) { [string]$guardCfg.taskName } else { "KaanUtil_VpnGuard" }
+    $serviceName = if ($svcCfg  -and $svcCfg.name)        { [string]$svcCfg.name }       else { "GoodbyeDPI_KaanSuite" }
+
+    $guardDir = "$env:ProgramData\KaanToolbox\VpnGuard"
+    $flag     = Join-Path $guardDir "paused-by-guard.flag"
+
+    if ($isDryRun) {
+        Write-KaanUiLog -Level "INFO" -Component "VpnGuard" -Message "[DryRun] '$taskName' gorevi ve '$guardDir' kaldirilacak."
+        return $true
+    }
+
+    try {
+        Unregister-ScheduledTask -TaskName $taskName -Confirm:$false -ErrorAction SilentlyContinue
+
+        # Guard servisi duraklattiysa geri ac; kullanici DPI'siz kalmasin.
+        if (Test-Path -LiteralPath $flag) {
+            Start-Service -Name $serviceName -ErrorAction SilentlyContinue
+            Remove-Item -LiteralPath $flag -Force -ErrorAction SilentlyContinue
+            Write-KaanUiLog -Level "INFO" -Component "VpnGuard" -Message "Guard tarafindan duraklatilmis servis geri baslatildi."
+        }
+
+        Remove-Item -LiteralPath $guardDir -Recurse -Force -ErrorAction SilentlyContinue
+
+        if (Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue) {
+            Write-KaanUiLog -Level "WARN" -Component "VpnGuard" -Message "'$taskName' gorevi hala kayitli gorunuyor."
+            return $false
+        }
+
+        Write-KaanUiLog -Level "SUCCESS" -Component "VpnGuard" -Message "VPN Guard kaldirildi."
+        return $true
+    } catch {
+        Write-KaanUiLog -Level "ERROR" -Component "VpnGuard" -Message "VPN Guard kaldirilamadi: $($_.Exception.Message)"
+        return $false
+    }
+}

@@ -1,0 +1,212 @@
+﻿function Invoke-KaanOfficeHardening {
+    <#
+    .SYNOPSIS
+        Microsoft Office telemetrisini kapatir, makro guvenligini sikilastirir ve Office ASR kurallarini uygular.
+    .DESCRIPTION
+        Uc bolumden olusur:
+
+        1. TELEMETRI: Office 16.0 clienttelemetry ilkeleri (DisableTelemetry,
+           SendCustomerData, SendTelemetry) ve kalite olcumu (qmenable,
+           updatereliabilitydata) kapatilir.
+
+        2. MAKRO GUVENLIGI: Word, Excel, PowerPoint, Outlook, Access, Publisher
+           ve Visio icin:
+             blockcontentexecutionfrominternet = 1
+               Internet'ten gelen belgelerde etkin icerigi (makro/OLE) engeller.
+               Makro tabanli bulasmanin ILK adimini keser.
+             vbawarnings = 2
+               "Bildirimle birlikte tum makrolari devre disi birak". Deger 4
+               (tumunu sessizce engelle) daha sikidir ama mesru kurumsal
+               belgeleri de sessizce kirar; 2, kullaniciya bilincli onay
+               noktasi birakan dengeli ayardir.
+
+        3. ASR: Office ile ilgili Defender kurallari. Bu bolum kendi ASR
+           mantigini KOPYALAMAZ; Invoke-KaanEndpointHardening'e DELEGE eder.
+           Sebep: ASR uygulama + geri alma durumu (Save/Restore-KaanEndpointState)
+           orada zaten cozulmustur. Ikinci bir uygulayici yazmak, ayni kurallar
+           icin iki farkli geri alma sozu veren rakip kod yollari olustururdu.
+
+        GERI ALMA SIMETRISI:
+        Registry degerleri yazilmadan ONCE mevcut durum
+        %ProgramData%\KaanToolbox\state\office-hardening.json dosyasina alinir
+        (varlik/deger cifti olarak). -Undo tam simetrik doner: onceden VAR OLAN
+        deger geri yazilir, ONCEDEN YOK OLAN deger SILINIR. Durum kaydi
+        yazilamazsa hicbir sey uygulanmaz - geri alinamayacak degisiklik
+        yapmamak, ayari uygulamaktan onceliklidir (depo genel sozlesmesi).
+
+        Dizin secimi: geri alinabilir AYAR DURUMU icin depo zaten
+        ...\KaanToolbox\state\ kullaniyor (endpoint-hardening.json,
+        tcp-global.json, tcp-congestion.json, dns-strict-v1.json).
+        ...\backups\ ise MSI .reg/.json dokumleri icindir.
+    .PARAMETER IncludeAsr
+        Office ile ilgili Defender ASR kurallarini da uygular.
+    .PARAMETER Undo
+        Kayitli onceki registry durumunu geri yukler.
+    .PARAMETER DryRun
+        Hicbir degisiklik yapmadan ne yapilacagini raporlar.
+    .OUTPUTS
+        [bool] Tum adimlar basariliysa $true.
+    #>
+    [CmdletBinding()]
+    param(
+        [switch]$IncludeAsr,
+        [switch]$Undo,
+        [switch]$DryRun,
+        [ValidateNotNullOrEmpty()]
+        [string]$StatePath = "$env:ProgramData\KaanToolbox\state\office-hardening.json"
+    )
+
+    $isDryRun = $DryRun -or ($null -ne $sync -and $sync.DryRun -eq $true)
+
+    # Office ile ilgili ASR kural anahtarlari (katalog: Invoke-KaanEndpointHardening).
+    $officeAsrKeys = @(
+        'BlockOfficeChildProcesses',
+        'BlockOfficeMacroWin32Api',
+        'BlockOfficeCodeInjection',
+        'BlockOfficeExecutableContent',
+        'BlockOfficeCommAppChildProcesses'
+    )
+
+    # ---------------- Uygulanacak kayitlar ----------------
+    $telemetryRoots = @(
+        "HKLM:\SOFTWARE\Policies\Microsoft\office\16.0\common\clienttelemetry",
+        "HKCU:\SOFTWARE\Policies\Microsoft\office\16.0\common\clienttelemetry",
+        "HKCU:\SOFTWARE\Policies\Microsoft\office\common\clienttelemetry"
+    )
+    $commonRoots = @(
+        "HKLM:\SOFTWARE\Policies\Microsoft\office\16.0\common",
+        "HKCU:\SOFTWARE\Policies\Microsoft\office\16.0\common"
+    )
+    $officeApps = @('Word', 'Excel', 'PowerPoint', 'Outlook', 'Access', 'Publisher', 'Visio')
+
+    $targets = [System.Collections.Generic.List[object]]::new()
+    foreach ($root in $telemetryRoots) {
+        $targets.Add([pscustomobject]@{ Path = $root; Name = 'DisableTelemetry';  Value = 1 })
+        $targets.Add([pscustomobject]@{ Path = $root; Name = 'SendCustomerData'; Value = 0 })
+        $targets.Add([pscustomobject]@{ Path = $root; Name = 'SendTelemetry';    Value = 3 })
+    }
+    foreach ($root in $commonRoots) {
+        $targets.Add([pscustomobject]@{ Path = $root; Name = 'qmenable';              Value = 0 })
+        $targets.Add([pscustomobject]@{ Path = $root; Name = 'updatereliabilitydata'; Value = 0 })
+    }
+    foreach ($app in $officeApps) {
+        $secPath = "HKCU:\SOFTWARE\Microsoft\Office\16.0\$app\Security"
+        $targets.Add([pscustomobject]@{ Path = $secPath; Name = 'blockcontentexecutionfrominternet'; Value = 1 })
+        $targets.Add([pscustomobject]@{ Path = $secPath; Name = 'vbawarnings';                       Value = 2 })
+    }
+
+    # ---------------- Geri alma ----------------
+    if ($Undo) {
+        if (-not (Test-Path -LiteralPath $StatePath -PathType Leaf)) {
+            Write-KaanUiLog -Level "WARN" -Component "OfficeHardening" -Message "Office sertlestirme geri alma kaydi yok; degisiklik yapilmadi."
+            return $false
+        }
+        try {
+            $saved = Get-Content -LiteralPath $StatePath -Raw -Encoding UTF8 | ConvertFrom-Json -ErrorAction Stop
+        } catch {
+            Write-KaanUiLog -Level "ERROR" -Component "OfficeHardening" -Message "Geri alma kaydi okunamadi: $($_.Exception.Message)"
+            return $false
+        }
+
+        $ok = $true
+        foreach ($item in @($saved.Entries)) {
+            if ($isDryRun) {
+                Write-KaanUiLog -Level "INFO" -Component "OfficeHardening" -Message "[DryRun] Geri yuklenecek: $($item.Path)\$($item.Name)"
+                continue
+            }
+            try {
+                if ([bool]$item.Existed) {
+                    Set-KaanRegistry -Path $item.Path -Name $item.Name -Type "DWord" -Value ([int]$item.Value) -Owner "OfficeHardening" | Out-Null
+                } else {
+                    # Onceden YOKTU: geri almada SILINIR. 0 yazmak degeri
+                    # olusturur ve ilkeyi kalici kilardi.
+                    Set-KaanRegistry -Path $item.Path -Name $item.Name -Value "<RemoveEntry>" -Owner "OfficeHardening" | Out-Null
+                }
+            } catch {
+                $ok = $false
+                Write-KaanUiLog -Level "ERROR" -Component "OfficeHardening" -Message "Geri alinamadi ($($item.Path)\$($item.Name)): $($_.Exception.Message)"
+            }
+        }
+
+        if ($ok -and -not $isDryRun) {
+            Remove-Item -LiteralPath $StatePath -Force -ErrorAction SilentlyContinue
+            Write-KaanUiLog -Level "SUCCESS" -Component "OfficeHardening" -Message "Office sertlestirmesi geri alindi."
+        }
+        return $ok
+    }
+
+    # ---------------- Uygulama ----------------
+    Write-KaanUiLog -Level "INFO" -Component "OfficeHardening" -Message "Microsoft Office sertlestirmesi baslatiliyor (DryRun=$isDryRun)..."
+
+    if ($isDryRun) {
+        Write-KaanUiLog -Level "INFO" -Component "OfficeHardening" -Message "[DryRun] $($targets.Count) kayit degeri yazilacak (telemetri + makro guvenligi)."
+        if ($IncludeAsr) {
+            Write-KaanUiLog -Level "INFO" -Component "OfficeHardening" -Message "[DryRun] $($officeAsrKeys.Count) Office ASR kurali uygulanacak."
+        }
+        return $true
+    }
+
+    # Degisiklikten ONCE mevcut durumu al. Yazilamazsa HICBIR SEY uygulanmaz.
+    $snapshot = [System.Collections.Generic.List[object]]::new()
+    foreach ($t in $targets) {
+        $existed = $false
+        $current = $null
+        try {
+            $prop = Get-ItemProperty -LiteralPath $t.Path -Name $t.Name -ErrorAction Stop
+            $current = $prop.($t.Name)
+            $existed = ($null -ne $current)
+        } catch {
+            # Anahtar veya deger yok: geri almada SILINMESI gerektigi kaydedilir.
+            $existed = $false
+        }
+        $snapshot.Add([pscustomobject]@{ Path = $t.Path; Name = $t.Name; Existed = $existed; Value = $current })
+    }
+
+    try {
+        $directory = Split-Path -Parent $StatePath
+        if (-not (Test-Path -LiteralPath $directory -PathType Container)) {
+            New-Item -ItemType Directory -Path $directory -Force -ErrorAction Stop | Out-Null
+        }
+        ([pscustomobject]@{
+            Version   = 1
+            UpdatedAt = (Get-Date).ToString('o')
+            Entries   = $snapshot.ToArray()
+        } | ConvertTo-Json -Depth 6) | Set-Content -LiteralPath $StatePath -Encoding UTF8 -ErrorAction Stop
+    } catch {
+        Write-KaanUiLog -Level "ERROR" -Component "OfficeHardening" -Message "Geri alma kaydi yazilamadi; HICBIR ayar degistirilmedi: $($_.Exception.Message)"
+        return $false
+    }
+
+    $success = $true
+    $written = 0
+    foreach ($t in $targets) {
+        $result = Set-KaanRegistry -Path $t.Path -Name $t.Name -Type "DWord" -Value $t.Value -Owner "OfficeHardening"
+        if ($result -is [bool] -and -not $result) {
+            $success = $false
+            Write-KaanUiLog -Level "WARN" -Component "OfficeHardening" -Message "Yazilamadi: $($t.Path)\$($t.Name)"
+        } else {
+            $written++
+        }
+    }
+    Write-KaanUiLog -Level "INFO" -Component "OfficeHardening" -Message "$written / $($targets.Count) Office ilkesi uygulandi (telemetri + makro guvenligi)."
+
+    if ($IncludeAsr) {
+        # ASR mantigi KOPYALANMAZ: uygulama ve geri alma durumu
+        # Invoke-KaanEndpointHardening icinde zaten cozulmustur.
+        if (Get-Command Invoke-KaanEndpointHardening -ErrorAction SilentlyContinue) {
+            $asrResult = Invoke-KaanEndpointHardening -AsrRuleKeys $officeAsrKeys -DryRun:$isDryRun
+            if ($asrResult -is [bool] -and -not $asrResult) {
+                $success = $false
+                Write-KaanUiLog -Level "WARN" -Component "OfficeHardening" -Message "Office ASR kurallari eksik uygulandi."
+            }
+        } else {
+            $success = $false
+            Write-KaanUiLog -Level "WARN" -Component "OfficeHardening" -Message "Invoke-KaanEndpointHardening bulunamadi; ASR kurallari uygulanmadi."
+        }
+    }
+
+    if ($success) {
+        Write-KaanUiLog -Level "SUCCESS" -Component "OfficeHardening" -Message "Microsoft Office sertlestirmesi tamamlandi."
+    }
+    return $success
+}
