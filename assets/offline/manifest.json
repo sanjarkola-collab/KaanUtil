@@ -1,0 +1,77 @@
+{
+  "_comment": "KaanUtil offline asset manifest. Every consumer must verify sha256 before use. Files with redistributable=false are git-ignored (license) and exist only on machines where they were fetched.",
+  "assets": [
+    {
+      "file": "goodbyedpi-0.2.3rc3-turkey.zip",
+      "sha256": "B1F93B2E9434D93C5321275C4A3D0A87F3B822C552ECEABDBEB1610C879E1863",
+      "size": 308802,
+      "source": "https://github.com/cagritaskn/GoodbyeDPI-Turkey/releases/download/release-0.2.3rc3-turkey/goodbyedpi-0.2.3rc3-turkey.zip",
+      "license": "Apache-2.0",
+      "redistributable": true,
+      "retrieved": "2026-09-23"
+    },
+    {
+      "file": "stevenblack-hosts.zip",
+      "sha256": "CA9ADEBF7F32E50227982B6FE6ED3490EC8D7D678D9F07B4615720ABCEF99E26",
+      "size": 4401436,
+      "source": "https://raw.githubusercontent.com/StevenBlack/hosts/master/ hosts and alternates (repackaged as Variant/hosts: Base, FakeNews, Gambling, Porn, Social, Full)",
+      "license": "MIT",
+      "redistributable": true,
+      "retrieved": "2026-09-23"
+    },
+    {
+      "file": "sysmon-modular-sysmonconfig.xml",
+      "sha256": "F115AAC5770DAE468E5CFB48C58A8B6E37588208A31F1B746812C534577A244B",
+      "size": 404632,
+      "source": "https://github.com/olafhartong/sysmon-modular/releases/latest/download/sysmonconfig.xml (verified against release SHA256SUMS)",
+      "license": "MIT",
+      "redistributable": true,
+      "retrieved": "2026-09-23"
+    },
+    {
+      "file": "sysmon-modular-LICENSE.md",
+      "sha256": "FD80A26FBB3F644AF1FA994134446702932968519797227E07A1368DEA80F0BC",
+      "size": 1023,
+      "source": "https://raw.githubusercontent.com/olafhartong/sysmon-modular/master/license.md",
+      "license": "MIT",
+      "redistributable": true,
+      "retrieved": "2026-09-23"
+    },
+    {
+      "file": "HardeningKitty.zip",
+      "sha256": "48BC38BDEFF6980EB292343EE5F0569D27C5C9BEF8853E7160617F67B5AA716E",
+      "size": 1284842,
+      "source": "https://github.com/scipag/HardeningKitty/archive/refs/heads/master.zip",
+      "license": "MIT",
+      "redistributable": true,
+      "retrieved": "2026-09-23"
+    },
+    {
+      "file": "Sysmon.zip",
+      "sha256": "00ECF1B46AEC99299D3AE0BCA79DC621458BD014B20B509D7C5C8E8C8611AA54",
+      "size": 2938038,
+      "source": "https://download.sysinternals.com/files/Sysmon.zip (Sysmon64.exe Authenticode Valid, Microsoft Windows Publisher)",
+      "license": "Sysinternals EULA (no public redistribution)",
+      "redistributable": false,
+      "retrieved": "2026-09-23"
+    },
+    {
+      "file": "swiftonsecurity-sysmonconfig-export.xml",
+      "sha256": "055FEBC600E6D7448CDF3812307275912927A62B1F94D0D933B64B294BC87162",
+      "size": 123257,
+      "source": "https://raw.githubusercontent.com/SwiftOnSecurity/sysmon-config/master/sysmonconfig-export.xml",
+      "license": "none declared",
+      "redistributable": false,
+      "retrieved": "2026-09-23"
+    },
+    {
+      "file": "PersistenceSniper.zip",
+      "sha256": "6998794428F77A5FDAF04B8EBAA5D8B62CC4C710FE5839188665BCD1B3524DE3",
+      "size": 1300410,
+      "source": "https://github.com/last-byte/PersistenceSniper/archive/refs/heads/main.zip",
+      "license": "NOASSERTION (custom)",
+      "redistributable": false,
+      "retrieved": "2026-09-23"
+    }
+  ]
+}
