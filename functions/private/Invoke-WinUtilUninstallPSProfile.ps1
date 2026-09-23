@@ -1,4 +1,4 @@
-function Invoke-WinUtilUninstallPSProfile {
+﻿function Invoke-WinUtilUninstallPSProfile {
     <#
     .SYNOPSIS
         Restores the PowerShell 7 profile the CTT profile replaced

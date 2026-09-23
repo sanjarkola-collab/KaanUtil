@@ -1,4 +1,4 @@
-function Test-KaanDnsLeak {
+﻿function Test-KaanDnsLeak {
     <#
     .SYNOPSIS
         dnsleaktest.com servisi üzerinden DNS sızıntılarını ve recursor sunucularını test eder.

@@ -1,4 +1,4 @@
-Function Invoke-WinUtilSponsors {
+﻿Function Invoke-WinUtilSponsors {
     $contributors = @(
         "Kaan (Lead Developer & Architect)",
         "Antigravity Frontier AI Agent Ecosystem",

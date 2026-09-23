@@ -1,4 +1,4 @@
-function Invoke-KaanTweak {
+﻿function Invoke-KaanTweak {
     <#
     .SYNOPSIS
         Belirtilen Windows optimizasyon ve debloat ayarini uygular.

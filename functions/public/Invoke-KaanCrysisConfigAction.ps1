@@ -1,4 +1,4 @@
-function Measure-KaanNetworkQuality {
+﻿function Measure-KaanNetworkQuality {
     <#
     .SYNOPSIS
         Ping, jitter ve istege bagli indirme hizini salt-okunur olarak olcer.

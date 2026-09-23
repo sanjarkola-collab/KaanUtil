@@ -1,4 +1,4 @@
-function Show-KaanDnsMenu {
+﻿function Show-KaanDnsMenu {
     <#
     .SYNOPSIS
         Terminal üzerinde NextDNS DoH, Cloudflare, Quad9 ve GoodbyeDPI-Turkey yönetimini sağlar.
