@@ -1,62 +1,323 @@
-param (
-    [switch]$Run
+<#
+.SYNOPSIS
+    Builds the single-file KaanUtil script, output\KaanUtil.ps1.
+
+.DESCRIPTION
+    Every input is read relative to this file, never the current folder. All inputs are read
+    and checked before anything is written: a missing or empty required input, a JSON file
+    that does not parse, text that would end an embedded here-string early, or a result that
+    does not parse stops the build with exit code 1 and leaves the previous output as it was.
+
+    Output order:
+      1. "# KaanCompileInputs: ..." stamp (Start-KaanUtil.ps1 compares it with the source tree)
+      2. scripts\start.ps1 (version and local-compile placeholders filled in)
+      3. functions\**\*.ps1
+      4. config\*.json as raw text           -> $sync.configs.<name>
+      5. config\locales\*.json as raw text   -> $sync.configs.locales.<name>
+      6. assets\offline\manifest.json        -> $sync.KaanOfflineManifest
+      7. tools\DriverManager.ps1 and assets\KaanProfile.ps1 as base64
+                                             -> $sync.KaanEmbeddedScripts[<file name>]
+      8. xaml\inputXML.xaml                  -> $inputXML
+      9. tools\autounattend.xml              -> $WinUtilAutounattendXml
+     10. scripts\main.ps1
+
+    JSON is embedded exactly as written; nothing goes through ConvertFrom-Json/ConvertTo-Json,
+    which used to reorder, re-indent and depth-truncate it. Inputs are read as UTF-8, sorted
+    ordinally and joined with CRLF, so Windows PowerShell 5.1 and PowerShell 7 produce the same
+    bytes. The only output is output\KaanUtil.ps1 (UTF-8 with BOM).
+
+.PARAMETER Run
+    Start the compiled script after a successful build.
+
+.PARAMETER Release
+    Also write output\release-checksums.txt (SHA-256 of KaanUtil.ps1). GitHub Actions builds
+    always write it; a local build does so only when asked, since the file is tracked.
+#>
+[CmdletBinding()]
+param(
+    [switch]$Run,
+    [switch]$Release
 )
 
-$OFS = "`r`n"
-$utf8Bom = New-Object System.Text.UTF8Encoding($true)
+$ErrorActionPreference = 'Stop'
 
-# Variable to sync between runspaces
-$sync = [Hashtable]::Synchronized(@{})
-$sync.configs = @{}
+$compileRoot = $PSScriptRoot
+$newline = "`r`n"
+$readEncoding = New-Object System.Text.UTF8Encoding($false)
+$writeEncoding = New-Object System.Text.UTF8Encoding($true)
+$invariantCulture = [System.Globalization.CultureInfo]::InvariantCulture
 
-$script = (Get-Content -Path scripts\start.ps1 -Raw -Encoding utf8) -replace '#{replaceme}', (Get-Date -Format 'yy.MM.dd')
-$isLocalCompile = -not [string]::Equals($env:GITHUB_ACTIONS, "true", [StringComparison]::OrdinalIgnoreCase)
-$script = $script -replace '#{islocalcompile}', $isLocalCompile.ToString().ToLowerInvariant()
-$script += "`r`n"
+function Read-KaanCompileInput {
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$RelativePath,
 
-$script += Get-ChildItem -Path functions -Recurse -File | ForEach-Object {
-    Get-Content -Path $_.FullName -Raw -Encoding utf8
-}
+        [switch]$Optional
+    )
 
-Get-ChildItem config -Filter "*.json" | ForEach-Object {
-    $obj = Get-Content -Path $_.FullName -Raw -Encoding utf8 | ConvertFrom-Json
-
-    if ($_.Name -eq "applications.json") {
-        $fixed = [ordered]@{}
-        foreach ($p in $obj.PSObject.Properties) {
-            $fixed["WPFInstall$($p.Name)"] = $p.Value
-        }
-        $obj = [pscustomobject]$fixed
+    $fullPath = [IO.Path]::Combine($compileRoot, $RelativePath)
+    if (-not [IO.File]::Exists($fullPath)) {
+        if ($Optional) { return $null }
+        throw "Gerekli girdi eksik: $RelativePath"
     }
 
-    $json = $obj | ConvertTo-Json -Depth 10
-
-    $sync.configs[$_.BaseName] = $obj
-    $script += "`r`n`$sync.configs.$($_.BaseName) = @'`r`n$json`r`n'@ | ConvertFrom-Json`r`n"
+    # ReadAllText drops a UTF-8 BOM, so every engine sees the same text
+    $text = [IO.File]::ReadAllText($fullPath, $readEncoding)
+    if ([string]::IsNullOrWhiteSpace($text)) {
+        throw "Girdi bos: $RelativePath"
+    }
+    return $text
 }
 
-$xaml = Get-Content -Path xaml\inputXML.xaml -Raw -Encoding utf8
-$script += "`r`n`$inputXML = @'`r`n$xaml`r`n'@`r`n"
+function Get-KaanCompileFileList {
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$RelativeDirectory,
 
-$autoXmlPath = "tools\autounattend.xml"
-if (Test-Path $autoXmlPath) {
-    $autounattendXml = Get-Content -Path $autoXmlPath -Raw -Encoding utf8
-    $script += "`r`n`$WinUtilAutounattendXml = @'`r`n$autounattendXml`r`n'@`r`n"
+        [Parameter(Mandatory = $true)]
+        [string]$Extension,
+
+        [switch]$Recurse
+    )
+
+    $directory = [IO.Path]::Combine($compileRoot, $RelativeDirectory)
+    if (-not [IO.Directory]::Exists($directory)) {
+        return , ([string[]]@())
+    }
+
+    # -Filter '*.ps1' also matches 8.3 short names such as 'x.ps1xml', so the extension is
+    # checked again. Sorted ordinally: Get-ChildItem order and culture sorting vary.
+    $files = @(Get-ChildItem -LiteralPath $directory -File -Recurse:$Recurse -Filter "*$Extension" |
+        Where-Object { [string]::Equals($_.Extension, $Extension, [StringComparison]::OrdinalIgnoreCase) } |
+        ForEach-Object { $_.FullName })
+    $sorted = [string[]]$files
+    [Array]::Sort($sorted, [StringComparer]::OrdinalIgnoreCase)
+    return , $sorted
 }
 
-$script += "`r`n" + (Get-Content -Path scripts\main.ps1 -Raw -Encoding utf8)
+function Get-KaanRelativePath {
+    param([string]$Path)
+    return $Path.Substring($compileRoot.TrimEnd('\').Length).TrimStart('\')
+}
 
-# Write to root winutil.ps1
-[System.IO.File]::WriteAllText((Join-Path $PSScriptRoot "winutil.ps1"), $script, $utf8Bom)
+function ConvertTo-KaanHereString {
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$Text,
 
-# Write to output directory
-$outputDir = Join-Path $PSScriptRoot "output"
-if (-not (Test-Path $outputDir)) { New-Item -ItemType Directory -Path $outputDir -Force | Out-Null }
-[System.IO.File]::WriteAllText((Join-Path $outputDir "winutil.ps1"), $script, $utf8Bom)
-[System.IO.File]::WriteAllText((Join-Path $outputDir "KaanUtil.ps1"), $script, $utf8Bom)
+        [Parameter(Mandatory = $true)]
+        [string]$Label
+    )
 
-Write-Host "[Compile] Successfully compiled winutil.ps1 and output/KaanUtil.ps1 with UTF-8 BOM." -ForegroundColor Green
+    # A line that starts with '@ would end the single-quoted here-string and turn the rest of
+    # the embedded text into code
+    if ([regex]::IsMatch($Text, "(^|[\r\n])[ \t]*'@")) {
+        throw "$Label icinde satir basinda '@ var; tek tirnakli here-string olarak gomulemez."
+    }
+    return "@'" + $newline + $Text + $newline + "'@"
+}
+
+function Assert-KaanJsonText {
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$Text,
+
+        [Parameter(Mandatory = $true)]
+        [string]$Label
+    )
+
+    try {
+        $parsed = ConvertFrom-Json -InputObject $Text -ErrorAction Stop
+    } catch {
+        throw "$Label gecerli JSON degil: $($_.Exception.Message)"
+    }
+    if ($null -eq $parsed) {
+        throw "$Label bos JSON."
+    }
+}
+
+$temporaryPath = $null
+$outputReplaced = $false
+try {
+    $buildVersion = [DateTime]::Now.ToString("yy.MM.dd", $invariantCulture)
+    $isLocalCompile = -not [string]::Equals($env:GITHUB_ACTIONS, "true", [StringComparison]::OrdinalIgnoreCase)
+
+    # --- 1-2. start.ps1 -------------------------------------------------------------------
+    $startText = Read-KaanCompileInput -RelativePath "scripts\start.ps1"
+    $startText = $startText.Replace('#{replaceme}', $buildVersion)
+    $startText = $startText.Replace('#{islocalcompile}', $isLocalCompile.ToString().ToLowerInvariant())
+    $mainText = Read-KaanCompileInput -RelativePath "scripts\main.ps1"
+
+    # --- 3. functions ----------------------------------------------------------------------
+    $functionPaths = Get-KaanCompileFileList -RelativeDirectory "functions" -Extension ".ps1" -Recurse
+    if ($functionPaths.Count -eq 0) {
+        throw "functions\ altinda derlenecek .ps1 dosyasi yok."
+    }
+    $functionTexts = New-Object System.Collections.Generic.List[string]
+    foreach ($functionPath in $functionPaths) {
+        $functionTexts.Add((Read-KaanCompileInput -RelativePath (Get-KaanRelativePath $functionPath)))
+    }
+
+    # --- 4. config -------------------------------------------------------------------------
+    $configPaths = Get-KaanCompileFileList -RelativeDirectory "config" -Extension ".json"
+    if ($configPaths.Count -eq 0) {
+        throw "config\ altinda .json dosyasi yok."
+    }
+    $configBlocks = New-Object System.Collections.Generic.List[string]
+    foreach ($configPath in $configPaths) {
+        $relativeConfig = Get-KaanRelativePath $configPath
+        $configName = [IO.Path]::GetFileNameWithoutExtension($configPath)
+        if ($configName -cnotmatch '^[A-Za-z][A-Za-z0-9_]*$') {
+            throw "$relativeConfig : dosya adi `$sync.configs.<ad> olarak kullanilamaz."
+        }
+        if ([string]::Equals($configName, "locales", [StringComparison]::OrdinalIgnoreCase)) {
+            throw "$relativeConfig : 'locales' adi config\locales icin ayrilmistir."
+        }
+        $configText = Read-KaanCompileInput -RelativePath $relativeConfig
+        Assert-KaanJsonText -Text $configText -Label $relativeConfig
+        $configBlocks.Add("`$sync.configs.$configName = " + (ConvertTo-KaanHereString -Text $configText -Label $relativeConfig) + " | ConvertFrom-Json")
+    }
+
+    # --- 5. locales ------------------------------------------------------------------------
+    $localePaths = Get-KaanCompileFileList -RelativeDirectory "config\locales" -Extension ".json"
+    $localeBlocks = New-Object System.Collections.Generic.List[string]
+    if ($localePaths.Count -gt 0) {
+        # A PSObject, not a hashtable: readers look locales up through PSObject.Properties
+        $localeBlocks.Add("`$sync.configs.locales = New-Object -TypeName psobject")
+        foreach ($localePath in $localePaths) {
+            $relativeLocale = Get-KaanRelativePath $localePath
+            $localeName = [IO.Path]::GetFileNameWithoutExtension($localePath)
+            if ($localeName -cnotmatch '^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$') {
+                throw "$relativeLocale : gecerli bir dil kodu degil."
+            }
+            $localeText = Read-KaanCompileInput -RelativePath $relativeLocale
+            Assert-KaanJsonText -Text $localeText -Label $relativeLocale
+            $localeBlocks.Add("Add-Member -InputObject `$sync.configs.locales -MemberType NoteProperty -Name '$localeName' -Value (" + (ConvertTo-KaanHereString -Text $localeText -Label $relativeLocale) + " | ConvertFrom-Json)")
+        }
+    }
+
+    # --- 6. offline manifest ---------------------------------------------------------------
+    $manifestText = Read-KaanCompileInput -RelativePath "assets\offline\manifest.json" -Optional
+    if ($null -ne $manifestText) {
+        Assert-KaanJsonText -Text $manifestText -Label "assets\offline\manifest.json"
+    } else {
+        Write-Warning "[Compile] assets\offline\manifest.json yok; Get-KaanAssetPath -Verify calisma aninda dosyayi arayacak."
+    }
+
+    # --- 7. helper scripts -----------------------------------------------------------------
+    $bundleBlocks = New-Object System.Collections.Generic.List[string]
+    foreach ($bundle in @(
+            @{ Name = "DriverManager.ps1"; Path = "tools\DriverManager.ps1" },
+            @{ Name = "KaanProfile.ps1"; Path = "assets\KaanProfile.ps1" })) {
+        $bundlePath = [IO.Path]::Combine($compileRoot, $bundle.Path)
+        if (-not [IO.File]::Exists($bundlePath)) {
+            Write-Warning "[Compile] $($bundle.Path) yok; derlenmis paket onu kaynak agaci olmadan acamaz."
+            continue
+        }
+        $bundleBytes = [IO.File]::ReadAllBytes($bundlePath)
+        if ($bundleBytes.Length -eq 0) {
+            throw "Girdi bos: $($bundle.Path)"
+        }
+        $bundleTokens = $null
+        $bundleErrors = $null
+        [void][System.Management.Automation.Language.Parser]::ParseInput($readEncoding.GetString($bundleBytes).TrimStart([char]0xFEFF), [ref]$bundleTokens, [ref]$bundleErrors)
+        if (@($bundleErrors).Count -gt 0) {
+            throw "$($bundle.Path) ayristirilamiyor: $(@($bundleErrors)[0].Message)"
+        }
+        $bundleBlocks.Add("`$sync.KaanEmbeddedScripts['$($bundle.Name)'] = '" + [Convert]::ToBase64String($bundleBytes) + "'")
+    }
+
+    # --- 8-9. XAML and autounattend --------------------------------------------------------
+    $xamlText = Read-KaanCompileInput -RelativePath "xaml\inputXML.xaml"
+    $autounattendText = Read-KaanCompileInput -RelativePath "tools\autounattend.xml" -Optional
+
+    # --- assemble --------------------------------------------------------------------------
+    $localeCount = $localePaths.Count
+    $builder = New-Object System.Text.StringBuilder
+    [void]$builder.Append(("# KaanCompileInputs: functions={0};config={1};locales={2}" -f $functionPaths.Count, $configPaths.Count, $localeCount)).Append($newline)
+    [void]$builder.Append($startText).Append($newline)
+    foreach ($functionText in $functionTexts) {
+        [void]$builder.Append($functionText).Append($newline)
+    }
+    foreach ($configBlock in $configBlocks) {
+        [void]$builder.Append($newline).Append($configBlock).Append($newline)
+    }
+    foreach ($localeBlock in $localeBlocks) {
+        [void]$builder.Append($newline).Append($localeBlock).Append($newline)
+    }
+    if ($null -ne $manifestText) {
+        [void]$builder.Append($newline).Append("`$sync.KaanOfflineManifest = ").Append((ConvertTo-KaanHereString -Text $manifestText -Label "assets\offline\manifest.json")).Append(" | ConvertFrom-Json").Append($newline)
+    }
+    [void]$builder.Append($newline).Append("`$sync.KaanEmbeddedScripts = @{}").Append($newline)
+    foreach ($bundleBlock in $bundleBlocks) {
+        [void]$builder.Append($bundleBlock).Append($newline)
+    }
+    [void]$builder.Append($newline).Append("`$inputXML = ").Append((ConvertTo-KaanHereString -Text $xamlText -Label "xaml\inputXML.xaml")).Append($newline)
+    if ($null -ne $autounattendText) {
+        [void]$builder.Append($newline).Append("`$WinUtilAutounattendXml = ").Append((ConvertTo-KaanHereString -Text $autounattendText -Label "tools\autounattend.xml")).Append($newline)
+    }
+    [void]$builder.Append($newline).Append($mainText)
+    $compiledText = $builder.ToString()
+
+    # --- the result has to parse before it may replace the previous build ------------------
+    $compiledTokens = $null
+    $compiledErrors = $null
+    [void][System.Management.Automation.Language.Parser]::ParseInput($compiledText, [ref]$compiledTokens, [ref]$compiledErrors)
+    if (@($compiledErrors).Count -gt 0) {
+        $firstErrors = @($compiledErrors | Select-Object -First 5 | ForEach-Object { "satir $($_.Extent.StartLineNumber): $($_.Message)" })
+        throw "Derlenen betik ayristirilamiyor ($(@($compiledErrors).Count) hata): $($firstErrors -join ' | ')"
+    }
+
+    # --- write -----------------------------------------------------------------------------
+    $outputDirectory = [IO.Path]::Combine($compileRoot, "output")
+    [void][IO.Directory]::CreateDirectory($outputDirectory)
+    $outputPath = [IO.Path]::Combine($outputDirectory, "KaanUtil.ps1")
+    $temporaryPath = $outputPath + ".tmp"
+    [IO.File]::WriteAllText($temporaryPath, $compiledText, $writeEncoding)
+    if ([IO.File]::Exists($outputPath)) {
+        [IO.File]::Copy($temporaryPath, $outputPath, $true)
+        $outputReplaced = $true
+        [IO.File]::Delete($temporaryPath)
+    } else {
+        [IO.File]::Move($temporaryPath, $outputPath)
+        $outputReplaced = $true
+    }
+
+    if ($Release -or -not $isLocalCompile) {
+        $hasher = [System.Security.Cryptography.SHA256]::Create()
+        try {
+            $outputHash = [BitConverter]::ToString($hasher.ComputeHash([IO.File]::ReadAllBytes($outputPath))).Replace("-", "")
+        } finally {
+            $hasher.Dispose()
+        }
+        $checksumText = "# KaanUtil Release Integrity Hashes (SHA-256)" + $newline +
+            "# Version: $buildVersion" + $newline + $newline +
+            "$outputHash  KaanUtil.ps1" + $newline
+        [IO.File]::WriteAllText([IO.Path]::Combine($outputDirectory, "release-checksums.txt"), $checksumText, $readEncoding)
+    }
+} catch {
+    Write-Host "[Compile] HATA: $($_.Exception.Message)" -ForegroundColor Red
+    # A target locked by antivirus or marked read-only fails the copy; the 2.8 MB .tmp must not
+    # stay behind as an untracked file
+    if ($temporaryPath -and [IO.File]::Exists($temporaryPath)) {
+        try {
+            [IO.File]::Delete($temporaryPath)
+        } catch {
+            Write-Host "[Compile] Gecici dosya silinemedi: $temporaryPath" -ForegroundColor Red
+        }
+    }
+    if ($outputReplaced) {
+        Write-Host "[Compile] output\KaanUtil.ps1 yazildi, ancak sonraki adim basarisiz oldu." -ForegroundColor Red
+    } else {
+        Write-Host "[Compile] output\KaanUtil.ps1 degistirilmedi." -ForegroundColor Red
+    }
+    exit 1
+}
+
+Write-Host ("[Compile] output\KaanUtil.ps1 derlendi (UTF-8 BOM): {0} fonksiyon dosyasi, {1} config, {2} dil dosyasi." -f $functionPaths.Count, $configPaths.Count, $localeCount) -ForegroundColor Green
 
 if ($Run) {
-    .\winutil.ps1
+    # The build's 'Stop' preference must not leak into the application it starts
+    $ErrorActionPreference = 'Continue'
+    & $outputPath
 }

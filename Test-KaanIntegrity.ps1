@@ -2,13 +2,23 @@
 param()
 
 # KaanUtil repository integrity scanner.
-# This script intentionally does not call exit. It returns one result object and
-# communicates process status through [Environment]::ExitCode so it is safe to
-# invoke from an existing PowerShell host.
+# Returns one result object (Passed, ExitCode, Counts, Issues) and then exits with
+# ExitCode (0 clean, 1 issues found), so 'powershell -File Test-KaanIntegrity.ps1'
+# fails a build as well. '& .\Test-KaanIntegrity.ps1' still receives the object; the
+# exit only ends this script. A dot-sourced run does not exit, so it cannot close the
+# caller's shell. ([Environment]::ExitCode was used before and never reached a -File
+# caller: the process always ended with 0.)
+#
+# Checks: every .ps1 parses; non-ASCII .ps1 sources carry a UTF-8 BOM (Windows
+# PowerShell 5.1 reads BOM-less files as ANSI); config JSON and the offline manifest
+# parse, also under Windows PowerShell 5.1 when this runs on PowerShell 7; no JSON
+# object repeats a key, including keys that differ only in case; preset references
+# resolve; config function references resolve; XAML names are unique per namescope;
+# runtime sources carry no upstream WinUtil (christitus.com / ChrisTitusTech) URLs.
 
 $repositoryRoot = $PSScriptRoot
 
-& {
+$integrityResult = @(& {
     param(
         [Parameter(Mandatory = $true)]
         [string]$RepositoryRoot
@@ -34,6 +44,7 @@ $repositoryRoot = $PSScriptRoot
         DynamicFunctionReferences = 0
         PresetReferences          = 0
         XamlNames                 = 0
+        UpstreamReferences        = 0
         Errors                    = 0
     }
 
@@ -186,19 +197,38 @@ $repositoryRoot = $PSScriptRoot
                                 -Key $propertyName
                         }
 
+                        # Keys are compared ordinally ignoring case: Windows PowerShell 5.1
+                        # rejects (and PowerShell 7 rejects without -AsHashtable) keys that
+                        # differ only in case, and a culture-aware comparison would treat
+                        # 'I'/'i' differently under tr-TR.
                         if ($scope.Keys.ContainsKey($propertyName)) {
+                            $firstDeclaration = $scope.Keys[$propertyName]
                             $position = Get-KaanTextPosition -Text $Text -Offset $tokenStart
-                            $firstPosition = Get-KaanTextPosition -Text $Text -Offset ([int]$scope.Keys[$propertyName])
-                            Add-KaanIntegrityIssue `
-                                -Type 'JsonDuplicateKey' `
-                                -Message "Duplicate JSON key '$propertyName' in the same object (first declared at line $($firstPosition.Line), column $($firstPosition.Column))." `
-                                -Path $Path `
-                                -Line $position.Line `
-                                -Column $position.Column `
-                                -Key $propertyName
+                            $firstPosition = Get-KaanTextPosition -Text $Text -Offset ([int]$firstDeclaration.Offset)
+                            if ([string]::Equals([string]$firstDeclaration.Name, $propertyName, [StringComparison]::Ordinal)) {
+                                Add-KaanIntegrityIssue `
+                                    -Type 'JsonDuplicateKey' `
+                                    -Message "Duplicate JSON key '$propertyName' in the same object (first declared at line $($firstPosition.Line), column $($firstPosition.Column))." `
+                                    -Path $Path `
+                                    -Line $position.Line `
+                                    -Column $position.Column `
+                                    -Key $propertyName
+                            }
+                            else {
+                                Add-KaanIntegrityIssue `
+                                    -Type 'JsonCaseDuplicateKey' `
+                                    -Message "JSON key '$propertyName' differs only in case from '$($firstDeclaration.Name)' (line $($firstPosition.Line), column $($firstPosition.Column)); ConvertFrom-Json on Windows PowerShell 5.1 rejects the file." `
+                                    -Path $Path `
+                                    -Line $position.Line `
+                                    -Column $position.Column `
+                                    -Key $propertyName
+                            }
                         }
                         else {
-                            $scope.Keys[$propertyName] = $tokenStart
+                            $scope.Keys[$propertyName] = [pscustomobject]@{
+                                Name   = $propertyName
+                                Offset = $tokenStart
+                            }
                         }
                     }
                 }
@@ -210,7 +240,7 @@ $repositoryRoot = $PSScriptRoot
             if ($character -eq '{') {
                 $stack.Push([pscustomobject]@{
                     Kind = 'Object'
-                    Keys = @{}
+                    Keys = New-Object 'System.Collections.Generic.Dictionary[string,object]' ([StringComparer]::OrdinalIgnoreCase)
                 })
             }
             elseif ($character -eq '[') {
@@ -428,10 +458,18 @@ $repositoryRoot = $PSScriptRoot
         $configRoot = Join-Path $RepositoryRoot 'config'
         $outputPrefix = [IO.Path]::GetFullPath($outputRoot).TrimEnd('\', '/') + [IO.Path]::DirectorySeparatorChar
 
-        Write-Host '[1/6] Parsing source and output PowerShell files...' -ForegroundColor Cyan
+        Write-Host '[1/7] Parsing source and output PowerShell files...' -ForegroundColor Cyan
+        # A root winutil.ps1 is a stale artifact of the old compiler (the only output now is
+        # output\KaanUtil.ps1). Scanning it as a source would count every function it still
+        # carries as defined and hide config references to deleted functions.
+        $legacyCompiledPath = [IO.Path]::GetFullPath((Join-Path $RepositoryRoot 'winutil.ps1'))
         $powerShellFiles = @(
             Get-ChildItem -LiteralPath $RepositoryRoot -Filter '*.ps1' -Recurse -File -ErrorAction Stop |
-                Where-Object { $_.FullName -notmatch '[\\/]_' } |
+                Where-Object {
+                    $_.FullName -notmatch '[\\/]_' -and
+                    [string]::Equals($_.Extension, '.ps1', [StringComparison]::OrdinalIgnoreCase) -and
+                    -not [string]::Equals([IO.Path]::GetFullPath($_.FullName), $legacyCompiledPath, [StringComparison]::OrdinalIgnoreCase)
+                } |
                 Sort-Object FullName
         )
         $counts.PowerShellFiles = $powerShellFiles.Count
@@ -467,6 +505,28 @@ $repositoryRoot = $PSScriptRoot
                     -Column $parseError.Extent.StartColumnNumber
             }
 
+            if (-not $isOutputFile) {
+                # Windows PowerShell 5.1 reads a BOM-less file as ANSI, so Turkish text in it
+                # turns into mojibake when the file is dot-sourced or run directly
+                $fileBytes = [IO.File]::ReadAllBytes($file.FullName)
+                $hasUtf8Bom = $fileBytes.Length -ge 3 -and $fileBytes[0] -eq 0xEF -and $fileBytes[1] -eq 0xBB -and $fileBytes[2] -eq 0xBF
+                $hasUtf16Bom = $fileBytes.Length -ge 2 -and (($fileBytes[0] -eq 0xFF -and $fileBytes[1] -eq 0xFE) -or ($fileBytes[0] -eq 0xFE -and $fileBytes[1] -eq 0xFF))
+                if (-not $hasUtf8Bom -and -not $hasUtf16Bom) {
+                    # ISO-8859-1 maps every byte to the char of the same value, so a regex
+                    # finds the first byte above 0x7F without a per-byte PowerShell loop
+                    $byteText = [Text.Encoding]::GetEncoding(28591).GetString($fileBytes)
+                    $nonAsciiMatch = [regex]::Match($byteText, '[^\x00-\x7F]')
+                    if ($nonAsciiMatch.Success) {
+                        $bomLine = [regex]::Matches($byteText.Substring(0, $nonAsciiMatch.Index), "`n").Count + 1
+                        Add-KaanIntegrityIssue `
+                            -Type 'PowerShellNonAsciiWithoutBom' `
+                            -Message 'File contains non-ASCII characters but has no UTF-8 BOM; Windows PowerShell 5.1 reads it as ANSI. Save it as UTF-8 with BOM.' `
+                            -Path $file.FullName `
+                            -Line $bomLine
+                    }
+                }
+            }
+
             if (-not $isOutputFile -and $null -ne $ast) {
                 foreach ($functionAst in @($ast.FindAll({
                     param($node)
@@ -480,14 +540,13 @@ $repositoryRoot = $PSScriptRoot
         }
         $counts.FunctionDefinitions = $sourceFunctionNames.Count
 
-        if (-not (Test-Path -LiteralPath $outputRoot -PathType Container)) {
-            Add-KaanIntegrityIssue -Type 'OutputDirectoryMissing' -Message 'The output directory is missing.' -Path $outputRoot
-        }
-        elseif ($counts.OutputPowerShellFiles -eq 0) {
-            Add-KaanIntegrityIssue -Type 'OutputPowerShellFilesMissing' -Message 'No compiled PowerShell file was found in the output directory.' -Path $outputRoot
+        # output\KaanUtil.ps1 is build output and git-ignored: a fresh checkout has none, and CI
+        # runs this scan before Compile.ps1. A compiled script that is present is parsed above.
+        if ($counts.OutputPowerShellFiles -eq 0) {
+            Write-Host '      (no compiled output yet; Compile.ps1 writes output\KaanUtil.ps1)' -ForegroundColor DarkGray
         }
 
-        Write-Host '[2/6] Parsing config JSON files and checking object keys...' -ForegroundColor Cyan
+        Write-Host '[2/7] Parsing config JSON files and checking object keys...' -ForegroundColor Cyan
         if (-not (Test-Path -LiteralPath $configRoot -PathType Container)) {
             Add-KaanIntegrityIssue -Type 'ConfigDirectoryMissing' -Message 'The config directory is missing.' -Path $configRoot
             $jsonFiles = @()
@@ -513,6 +572,9 @@ $repositoryRoot = $PSScriptRoot
                     continue
                 }
 
+                # Keys first: a case-only duplicate makes ConvertFrom-Json throw, and the
+                # lexer names the exact key and line
+                Test-KaanJsonObjectKeys -Path $file.FullName -Text $rawJson
                 $jsonObject = ConvertFrom-Json -InputObject $rawJson -ErrorAction Stop
                 $trimmedJson = $rawJson.TrimStart()
                 if ($trimmedJson.StartsWith('{')) {
@@ -533,7 +595,6 @@ $repositoryRoot = $PSScriptRoot
                     Add-KaanIntegrityIssue -Type 'JsonEmptyConfig' -Message 'JSON config contains no top-level entries.' -Path $file.FullName
                 }
 
-                Test-KaanJsonObjectKeys -Path $file.FullName -Text $rawJson
                 $parsedJson[$file.FullName] = [pscustomobject]@{
                     File   = $file
                     Raw    = $rawJson
@@ -556,7 +617,63 @@ $repositoryRoot = $PSScriptRoot
             }
         }
 
-        Write-Host '[3/6] Validating preset references against known config keys...' -ForegroundColor Cyan
+        # The offline asset manifest is embedded in the compiled script and read at run time
+        $jsonCheckPaths = New-Object System.Collections.Generic.List[string]
+        foreach ($file in $jsonFiles) { $jsonCheckPaths.Add($file.FullName) }
+        $manifestPath = Join-Path $RepositoryRoot 'assets\offline\manifest.json'
+        if (Test-Path -LiteralPath $manifestPath -PathType Leaf) {
+            $jsonCheckPaths.Add($manifestPath)
+            try {
+                $manifestJson = [IO.File]::ReadAllText($manifestPath, [Text.Encoding]::UTF8)
+                Test-KaanJsonObjectKeys -Path $manifestPath -Text $manifestJson
+                $manifestObject = ConvertFrom-Json -InputObject $manifestJson -ErrorAction Stop
+                if ($null -eq $manifestObject -or $null -eq $manifestObject.PSObject.Properties['assets']) {
+                    Add-KaanIntegrityIssue -Type 'ManifestInvalid' -Message "The offline manifest has no 'assets' list." -Path $manifestPath
+                }
+            }
+            catch {
+                Add-KaanIntegrityIssue -Type 'JsonParseError' -Message $_.Exception.Message -Path $manifestPath
+            }
+        }
+
+        # KaanUtil runs on Windows PowerShell 5.1, whose JSON parser is stricter than the one in
+        # PowerShell 7. When this scan runs on 7, the same files are parsed again by 5.1.
+        if ($PSVersionTable.PSEdition -eq 'Core' -and $jsonCheckPaths.Count -gt 0) {
+            $windowsPowerShell = Get-Command -Name powershell.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+            if ($null -ne $windowsPowerShell) {
+                $previousJsonPaths = $env:KAANUTIL_INTEGRITY_JSON_PATHS
+                try {
+                    $env:KAANUTIL_INTEGRITY_JSON_PATHS = $jsonCheckPaths -join [Environment]::NewLine
+                    $legacyParser = @(
+                        '$paths = $env:KAANUTIL_INTEGRITY_JSON_PATHS -split "`r?`n" | Where-Object { $_ }'
+                        'foreach ($path in $paths) {'
+                        '    try {'
+                        '        $null = ConvertFrom-Json -InputObject ([IO.File]::ReadAllText($path, [Text.Encoding]::UTF8)) -ErrorAction Stop'
+                        '    } catch {'
+                        '        [Console]::Out.WriteLine(''KAANJSONFAIL|'' + $path + ''|'' + ($_.Exception.Message -replace ''[\r\n]+'', '' ''))'
+                        '    }'
+                        '}'
+                    ) -join "`n"
+                    $encodedParser = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($legacyParser))
+                    $legacyOutput = @(& $windowsPowerShell.Source -NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand $encodedParser 2>&1)
+                    foreach ($legacyLine in $legacyOutput) {
+                        $legacyText = [string]$legacyLine
+                        if ($legacyText.StartsWith('KAANJSONFAIL|', [StringComparison]::Ordinal)) {
+                            $legacyParts = $legacyText.Split([char[]]@('|'), 3)
+                            Add-KaanIntegrityIssue `
+                                -Type 'JsonParseErrorWindowsPowerShell' `
+                                -Message ("Windows PowerShell 5.1 cannot parse this file: " + $legacyParts[2]) `
+                                -Path $legacyParts[1]
+                        }
+                    }
+                }
+                finally {
+                    $env:KAANUTIL_INTEGRITY_JSON_PATHS = $previousJsonPaths
+                }
+            }
+        }
+
+        Write-Host '[3/7] Validating preset references against known config keys...' -ForegroundColor Cyan
         $knownConfigKeys = @{}
         foreach ($document in $parsedJson.Values) {
             $baseName = $document.File.BaseName
@@ -649,7 +766,7 @@ $repositoryRoot = $PSScriptRoot
             }
         }
 
-        Write-Host '[4/6] Validating config function references against repository AST...' -ForegroundColor Cyan
+        Write-Host '[4/7] Validating config function references against repository AST...' -ForegroundColor Cyan
         foreach ($document in $parsedJson.Values) {
             Find-KaanConfigFunctionReferences `
                 -Node $document.Object `
@@ -657,7 +774,7 @@ $repositoryRoot = $PSScriptRoot
                 -ObjectPath ''
         }
 
-        Write-Host '[5/6] Parsing XAML and checking namescope-aware Name/x:Name uniqueness...' -ForegroundColor Cyan
+        Write-Host '[5/7] Parsing XAML and checking namescope-aware Name/x:Name uniqueness...' -ForegroundColor Cyan
         $xamlFiles = @(
             Get-ChildItem -LiteralPath $RepositoryRoot -Filter '*.xaml' -Recurse -File -ErrorAction Stop |
                 Where-Object { $_.FullName -notmatch '[\\/]_' } |
@@ -703,7 +820,50 @@ $repositoryRoot = $PSScriptRoot
             }
         }
 
-        Write-Host '[6/6] Building result...' -ForegroundColor Cyan
+        Write-Host '[6/7] Checking runtime sources for upstream WinUtil URLs...' -ForegroundColor Cyan
+        # KaanUtil must not send users to, or download from, the upstream project it was
+        # forked from. Runtime sources: everything Compile.ps1 embeds, the launchers, and the
+        # helper scripts that ship with them.
+        $upstreamPattern = New-Object System.Text.RegularExpressions.Regex -ArgumentList @(
+            'christitus\.com|christitustech',
+            ([System.Text.RegularExpressions.RegexOptions]::IgnoreCase -bor [System.Text.RegularExpressions.RegexOptions]::CultureInvariant)
+        )
+        $runtimeSourceFiles = New-Object System.Collections.Generic.List[string]
+        foreach ($runtimeFolder in @(
+                @{ Path = 'functions'; Filter = '*.ps1' },
+                @{ Path = 'scripts'; Filter = '*.ps1' },
+                @{ Path = 'config'; Filter = '*.json' },
+                @{ Path = 'xaml'; Filter = '*.xaml' })) {
+            $runtimeFolderPath = Join-Path $RepositoryRoot $runtimeFolder.Path
+            if (Test-Path -LiteralPath $runtimeFolderPath -PathType Container) {
+                foreach ($runtimeFile in @(Get-ChildItem -LiteralPath $runtimeFolderPath -Filter $runtimeFolder.Filter -Recurse -File -ErrorAction Stop | Sort-Object FullName)) {
+                    $runtimeSourceFiles.Add($runtimeFile.FullName)
+                }
+            }
+        }
+        foreach ($runtimeRelativePath in @('Start-KaanUtil.ps1', 'KaanUtil-Baslat.cmd', 'run.ps1', 'CrysisDaye.ps1', 'assets\KaanProfile.ps1', 'tools\DriverManager.ps1')) {
+            $runtimeFilePath = Join-Path $RepositoryRoot $runtimeRelativePath
+            if (Test-Path -LiteralPath $runtimeFilePath -PathType Leaf) {
+                $runtimeSourceFiles.Add($runtimeFilePath)
+            }
+        }
+        foreach ($runtimeFilePath in $runtimeSourceFiles) {
+            $runtimeLines = [IO.File]::ReadAllLines($runtimeFilePath, [Text.Encoding]::UTF8)
+            for ($lineIndex = 0; $lineIndex -lt $runtimeLines.Length; $lineIndex++) {
+                $upstreamMatch = $upstreamPattern.Match($runtimeLines[$lineIndex])
+                if ($upstreamMatch.Success) {
+                    $counts.UpstreamReferences++
+                    Add-KaanIntegrityIssue `
+                        -Type 'UpstreamReference' `
+                        -Message "Runtime source references the upstream WinUtil project ('$($upstreamMatch.Value)'); point it at KaanUtil or a vendor URL." `
+                        -Path $runtimeFilePath `
+                        -Line ($lineIndex + 1) `
+                        -Column ($upstreamMatch.Index + 1)
+                }
+            }
+        }
+
+        Write-Host '[7/7] Building result...' -ForegroundColor Cyan
     }
     catch {
         Add-KaanIntegrityIssue `
@@ -721,7 +881,6 @@ $repositoryRoot = $PSScriptRoot
     )
     $counts.Errors = $orderedIssues.Count
     $exitCode = if ($orderedIssues.Count -eq 0) { 0 } else { 1 }
-    [Environment]::ExitCode = $exitCode
 
     Write-Host '--------------------------------------------------------------------' -ForegroundColor DarkGray
     if ($exitCode -eq 0) {
@@ -748,4 +907,16 @@ $repositoryRoot = $PSScriptRoot
     }
     $result.PSObject.TypeNames.Insert(0, 'KaanUtil.IntegrityResult')
     Write-Output $result
-} -RepositoryRoot $repositoryRoot
+} -RepositoryRoot $repositoryRoot) |
+    Where-Object { $null -ne $_ -and $_.PSObject.TypeNames -contains 'KaanUtil.IntegrityResult' } |
+    Select-Object -Last 1
+
+Write-Output $integrityResult
+
+if ($MyInvocation.InvocationName -ne '.') {
+    $integrityExitCode = 1
+    if ($null -ne $integrityResult -and $null -ne $integrityResult.PSObject.Properties['ExitCode']) {
+        $integrityExitCode = [int]$integrityResult.ExitCode
+    }
+    exit $integrityExitCode
+}

@@ -4,15 +4,56 @@
     Developer      : Kaan (@Diab0)
     Platform       : Windows 10 & 11 Optimization & Security Suite
     Version        : #{replaceme}
+
+    Parameters     : the only argument contract of the compiled script. Start-KaanUtil.ps1 and
+                     KaanUtil-Baslat.cmd forward to it and reflect these names; unknown names
+                     and stray positional values fail parameter binding instead of being dropped.
+      -Config <path|url>  import a selection file and apply it without a window
+      -Preset <name>      apply a preset from config/preset.json without a window
+      -OnlyApps <a,b>     install only these apps (catalog key or winget id)
+      -ApplyAll           apply the recommended bundle (with -Preset/-Config: confirm that run)
+      -Undo               revert the recorded parts of the recommended bundle
+      -Action <name>      one fast path, see $script:KaanValidActions below
+      -Terminal / -TUI    console dashboard instead of the window
+      -Gui                the window (default)
+      -DryRun             log what would change, change nothing ($sync.DryRun)
+      -Offline            no network; skips the connectivity probe
+      -Unattended         never prompt (headless runs only; also skips the key wait that keeps
+                          an elevated child's console open)
+    Exit codes     : 0 success, 1 failure, 2 nothing selected, 4 invalid argument.
+                     An unknown parameter name or a stray positional value fails PowerShell's
+                     own binding before any line of this script runs: a direct
+                     'powershell -File KaanUtil.ps1' call then exits 1. Start-KaanUtil.ps1 and
+                     KaanUtil-Baslat.cmd reflect the parameters first and return 4 for those.
+                     -Action values and conflicting modes are checked here, before elevation.
+                     -Preset and -OnlyApps names need preset.json and the app catalog, which
+                     are embedded after this file, so scripts/main.ps1 checks them after
+                     elevation (still exit 4).
 #>
 
-
+[CmdletBinding(PositionalBinding = $false)]
 param (
     [string]$Config,
-    [ValidateSet("Standard", "Minimal", "Advanced", "")]
+    # Checked against config/preset.json at run time (scripts/main.ps1). A fixed list here
+    # drifted from that file and refused Normal, Gaming, Easy and every Kaan preset.
     [string]$Preset,
-    [switch]$Offline
+    [switch]$Offline,
+    [switch]$DryRun,
+    [string]$Action,
+    [switch]$Terminal,
+    [switch]$TUI,
+    [switch]$Gui,
+    [switch]$ApplyAll,
+    [switch]$Undo,
+    [string[]]$OnlyApps,
+    [switch]$Unattended
 )
+
+# Compare, parse and format the same way on every Windows locale: under tr-TR 'I' does not
+# lower-case to 'i', and fi-FI writes times with '.'. Runspaces created with $Host keep the
+# host culture on Windows PowerShell 5.1, so the interface thread pins it again (main.ps1).
+[System.Threading.Thread]::CurrentThread.CurrentCulture = [System.Globalization.CultureInfo]::InvariantCulture
+[System.Globalization.CultureInfo]::DefaultThreadCurrentCulture = [System.Globalization.CultureInfo]::InvariantCulture
 
 function Test-WinUtilOwnsFileProcess {
     <#
@@ -129,13 +170,109 @@ function Test-WinUtilOwnsFileProcess {
 # that process's exit code. An invoked or in-memory script must return without closing its caller.
 $script:WinUtilIsFileProcess = Test-WinUtilOwnsFileProcess
 
+#===========================================================================
+# Argument checks that need no configuration run before elevation, so a mistyped -Action or a
+# mode conflict costs no UAC prompt. -Preset and -OnlyApps are checked in scripts/main.ps1,
+# after elevation: preset.json and the app catalog are embedded after this file.
+#===========================================================================
+
+# The fast paths scripts/main.ps1 dispatches. This is the only list: the launchers forward
+# -Action unchanged and rely on this check.
+$script:KaanValidActions = @(
+    'QuickTweak', 'CpuParking', 'MemoryPurge', 'UpdateDNS', 'DPIBypass', 'StealerScan',
+    'PersistenceScan', 'SecurityDashboard', 'RestorePoint', 'DiagReport', 'InstallApps', 'CrysisDaye'
+)
+
+$kaanArgumentErrors = New-Object System.Collections.Generic.List[string]
+if ($PSBoundParameters.ContainsKey('Action')) {
+    $kaanActionMatch = @($script:KaanValidActions | Where-Object {
+        [string]::Equals($_, ([string]$Action).Trim(), [StringComparison]::OrdinalIgnoreCase)
+    })
+    if ($kaanActionMatch.Count -eq 1) {
+        $Action = $kaanActionMatch[0]
+    } else {
+        $kaanArgumentErrors.Add(("Gecersiz -Action degeri: '{0}'. Gecerli degerler: {1}" -f $Action, ($script:KaanValidActions -join ', ')))
+    }
+}
+
+$kaanHasPreset = -not [string]::IsNullOrWhiteSpace($Preset)
+$kaanHasConfig = -not [string]::IsNullOrWhiteSpace($Config)
+$kaanHasOnlyApps = @($OnlyApps | Where-Object { -not [string]::IsNullOrWhiteSpace($_) }).Count -gt 0
+$kaanWantsTerminal = [bool]($Terminal -or $TUI)
+
+# One run mode per launch. Precedence only decides which name the conflict message uses.
+$script:KaanRunMode = if ($PSBoundParameters.ContainsKey('Action')) { 'Action' }
+    elseif ($Undo) { 'Undo' }
+    elseif ($kaanHasPreset -or $kaanHasConfig -or $kaanHasOnlyApps) { 'Selection' }
+    elseif ($ApplyAll) { 'ApplyAll' }
+    elseif ($kaanWantsTerminal) { 'Terminal' }
+    else { 'Gui' }
+
+$kaanConflicts = New-Object System.Collections.Generic.List[string]
+switch ($script:KaanRunMode) {
+    'Action' {
+        if ($kaanHasPreset) { $kaanConflicts.Add('-Preset') }
+        if ($kaanHasConfig) { $kaanConflicts.Add('-Config') }
+        if ($kaanHasOnlyApps -and $Action -ne 'InstallApps') { $kaanConflicts.Add('-OnlyApps') }
+        if ($ApplyAll) { $kaanConflicts.Add('-ApplyAll') }
+        if ($Undo) { $kaanConflicts.Add('-Undo') }
+        if ($kaanWantsTerminal) { $kaanConflicts.Add('-Terminal') }
+        if ($Gui) { $kaanConflicts.Add('-Gui') }
+        if ($Action -eq 'InstallApps' -and $Unattended -and -not $kaanHasOnlyApps) {
+            $kaanArgumentErrors.Add("-Action InstallApps -Unattended icin -OnlyApps gerekir (etkilesimli menu sorusuz calisamaz).")
+        }
+    }
+    'Undo' {
+        if ($kaanHasPreset) { $kaanConflicts.Add('-Preset') }
+        if ($kaanHasConfig) { $kaanConflicts.Add('-Config') }
+        if ($kaanHasOnlyApps) { $kaanConflicts.Add('-OnlyApps') }
+        if ($ApplyAll) { $kaanConflicts.Add('-ApplyAll') }
+        if ($kaanWantsTerminal) { $kaanConflicts.Add('-Terminal') }
+        if ($Gui) { $kaanConflicts.Add('-Gui') }
+    }
+    'Selection' {
+        if ($kaanWantsTerminal) { $kaanConflicts.Add('-Terminal') }
+        if ($Gui) { $kaanConflicts.Add('-Gui') }
+    }
+    'ApplyAll' {
+        if ($kaanWantsTerminal) { $kaanConflicts.Add('-Terminal') }
+        if ($Gui) { $kaanConflicts.Add('-Gui') }
+    }
+    'Terminal' {
+        if ($Gui) { $kaanConflicts.Add('-Gui') }
+    }
+}
+if ($kaanConflicts.Count -gt 0) {
+    $kaanModeName = switch ($script:KaanRunMode) {
+        'Action' { "-Action $Action" }
+        'Selection' { '-Preset/-Config/-OnlyApps' }
+        default { "-$($script:KaanRunMode)" }
+    }
+    $kaanArgumentErrors.Add(("{0} ile birlikte kullanilamaz: {1}" -f $kaanModeName, ($kaanConflicts -join ', ')))
+}
+if ($Unattended -and ($script:KaanRunMode -eq 'Gui' -or $script:KaanRunMode -eq 'Terminal')) {
+    $kaanArgumentErrors.Add("-Unattended yalnizca pencere acmayan calismalarla kullanilir (-Action, -Preset, -Config, -OnlyApps, -ApplyAll, -Undo).")
+}
+
+if ($kaanArgumentErrors.Count -gt 0) {
+    foreach ($kaanArgumentError in $kaanArgumentErrors) {
+        Write-Host "[KaanUtil] $kaanArgumentError" -ForegroundColor Red
+    }
+    $global:LASTEXITCODE = 4
+    if ($env:WINUTIL_HEADLESS_CHILD -eq "1" -or $script:WinUtilIsFileProcess) { exit 4 }
+    return 4
+}
+
+# A run that opens no window has a caller waiting for its outcome
+$script:KaanIsHeadless = $script:KaanRunMode -ne 'Gui' -and $script:KaanRunMode -ne 'Terminal'
+
 $PARAM_OFFLINE = $false
 if ($Offline) {
     $PARAM_OFFLINE = $true
 }
 
 if ($ExecutionContext.SessionState.LanguageMode -ne 'FullLanguage') {
-    Write-Host "WinUtil is unable to run on your system. PowerShell execution is restricted by security policies." -ForegroundColor Red
+    Write-Host "KaanUtil bu sistemde calisamiyor: PowerShell dil kipi guvenlik ilkesiyle kisitlanmis (FullLanguage degil)." -ForegroundColor Red
     $global:LASTEXITCODE = 1
     if ($env:WINUTIL_HEADLESS_CHILD -eq "1" -or $script:WinUtilIsFileProcess) { exit 1 }
     return 1
@@ -193,14 +330,14 @@ if (!([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]:
     # A headless caller is waiting on this process for an outcome, so the elevated run has to be
     # waited on and its code handed back. A terminal tab is skipped for the same reason: the
     # exit code of wt.exe is its own, not the run's.
-    if ($Config -or $Preset) {
+    if ($script:KaanIsHeadless) {
         # A declined UAC prompt throws, which would leave $elevated null and exit 0: the caller
         # waiting on this process would read that as a successful run
         try {
             $elevationCommand = New-WinUtilElevationCommand -ScriptPath $PSCommandPath -Parameters $elevationParameters -Headless
             $elevated = Start-Process $powershellCmd -ArgumentList @("-ExecutionPolicy", "Bypass", "-NoProfile", "-EncodedCommand", $elevationCommand) -Verb RunAs -Wait -PassThru -ErrorAction Stop
         } catch {
-            Write-Host "Elevation was declined or failed: $($_.Exception.Message)" -ForegroundColor Red
+            Write-Host "Yonetici yetkisi reddedildi veya alinamadi: $($_.Exception.Message)" -ForegroundColor Red
             $global:LASTEXITCODE = 1
             if ($script:WinUtilIsFileProcess) { exit 1 }
             return 1
@@ -213,13 +350,24 @@ if (!([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]:
     $processCmd = if (Get-Command wt.exe -ErrorAction SilentlyContinue) { "wt.exe" } else { "$powershellCmd" }
     $elevationCommand = New-WinUtilElevationCommand -ScriptPath $PSCommandPath -Parameters $elevationParameters
 
-    if ($processCmd -eq "wt.exe") {
-        Start-Process $processCmd -ArgumentList "$powershellCmd -ExecutionPolicy Bypass -NoProfile -EncodedCommand $elevationCommand" -Verb RunAs
-    } else {
-        Start-Process $processCmd -ArgumentList @("-ExecutionPolicy", "Bypass", "-NoProfile", "-EncodedCommand", $elevationCommand) -Verb RunAs
+    # The window runs in the elevated process; this one only reports whether it was started.
+    # 'return', not 'break': a break outside a loop unwinds into the caller (Start-KaanUtil.ps1
+    # or the launcher's binder) and ends it before it can report an exit code.
+    $kaanElevationCode = 0
+    try {
+        if ($processCmd -eq "wt.exe") {
+            Start-Process $processCmd -ArgumentList "$powershellCmd -ExecutionPolicy Bypass -NoProfile -EncodedCommand $elevationCommand" -Verb RunAs -ErrorAction Stop
+        } else {
+            Start-Process $processCmd -ArgumentList @("-ExecutionPolicy", "Bypass", "-NoProfile", "-EncodedCommand", $elevationCommand) -Verb RunAs -ErrorAction Stop
+        }
+    } catch {
+        Write-Host "Yonetici yetkisi alinamadi veya reddedildi: $($_.Exception.Message)" -ForegroundColor Red
+        $kaanElevationCode = 1
     }
 
-    break
+    $global:LASTEXITCODE = $kaanElevationCode
+    if ($script:WinUtilIsFileProcess) { exit $kaanElevationCode }
+    return
 }
 
 # Variable to sync between runspaces
@@ -250,6 +398,35 @@ $sync.selectedCrysisConfigs = [System.Collections.Generic.List[string]]::new()
 $sync.selectedCrysisTweaks = [System.Collections.Generic.List[string]]::new()
 $sync.currentTab = "Install"
 
+# Launch switches every function reads through $sync, including those rebuilt in runspaces
+$sync.DryRun = [bool]$DryRun
+$sync.Unattended = [bool]$Unattended
+$sync.KaanRunMode = $script:KaanRunMode
+# -Offline is the user's word; scripts/main.ps1 may also set Offline after a connectivity probe
+$sync.Offline = [bool]$Offline
+$sync.OfflineSource = if ($Offline) { "Parameter" } else { $null }
+
+# The folder that holds config\ and assets\. The compiled script lives in <root>\output, so
+# its parent is the root there; a copy run from anywhere else uses its own folder. Functions
+# resolve local files from this value: $PSScriptRoot is empty inside the runspaces.
+$sync.KaanRoot = $null
+$kaanScriptDirectory = if (-not [string]::IsNullOrWhiteSpace($PSScriptRoot)) {
+    $PSScriptRoot
+} elseif (-not [string]::IsNullOrWhiteSpace($PSCommandPath)) {
+    Split-Path -Parent $PSCommandPath
+} else {
+    $null
+}
+if ($kaanScriptDirectory) {
+    $kaanScriptDirectory = [IO.Path]::GetFullPath($kaanScriptDirectory)
+    $kaanScriptParent = Split-Path -Parent $kaanScriptDirectory
+    if ($kaanScriptParent -and [string]::Equals((Split-Path -Leaf $kaanScriptDirectory), "output", [StringComparison]::OrdinalIgnoreCase)) {
+        $sync.KaanRoot = $kaanScriptParent
+    } else {
+        $sync.KaanRoot = $kaanScriptDirectory
+    }
+}
+
 $dateTime = Get-Date -Format "yyyy-MM-dd_HH-mm-ss"
 $winutildir = "$env:LocalAppData\winutil"
 $sync.winutildir = $winutildir
@@ -265,5 +442,5 @@ $sync.logPath = "$logdir\winutil_$dateTime.log"
 $sync.transcriptPath = $sync.logPath
 Start-Transcript -Path $sync.transcriptPath -Append -NoClobber | Out-Null
 
-$Host.UI.RawUI.WindowTitle = "WinUtil"
+$Host.UI.RawUI.WindowTitle = if ($sync.DryRun) { "KaanUtil Pro [DryRun]" } else { "KaanUtil Pro" }
 Clear-Host

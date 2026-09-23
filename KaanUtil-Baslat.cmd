@@ -9,14 +9,21 @@ rem  tarafinda uretilir - orada konsol API'si Unicode'u dogru isler.
 rem
 rem  Otomasyon (menu ATLANIR):
 rem    KaanUtil-Baslat.cmd -DryRun
-rem    KaanUtil-Baslat.cmd -Gui
-rem    KaanUtil-Baslat.cmd -Terminal -Preset Normal
+rem    KaanUtil-Baslat.cmd -Gui -Offline
+rem    KaanUtil-Baslat.cmd -Terminal
+rem    KaanUtil-Baslat.cmd -Preset Normal -ApplyAll
 rem    KaanUtil-Baslat.cmd -DryRun -ApplyAll
+rem    KaanUtil-Baslat.cmd -QuickTweak -DryRun
+rem    KaanUtil-Baslat.cmd -CrysisDaye -DryRun
+rem  Hizli komuttan (ilk arguman) SONRAKI her arguman hedefe aynen iletilir;
+rem  hedefin tanimlamadigi bir arguman 4 ile reddedilir, sessizce dusmez.
 rem
 rem  Cikis kodlari (otomasyon/CI icin):
 rem    0  temiz
 rem    1  genel / onkosul hatasi
 rem    4  gecersiz arguman
+rem    Diger kodlar KaanUtil'den aynen aktarilir (2 secim yok, 3 derleme hatasi,
+rem    1223 UAC iptal, 740 yukseltme basarisiz).
 rem
 rem  Ortam degiskenleri:
 rem    KAANUTIL_PS5=1   -> PowerShell 7 yerine Windows PowerShell 5.1 kullan
@@ -110,9 +117,10 @@ rem :INIT_TRUSTED_ENV'in dogruladigi fiziksel System32'den cagrilir. Konsol
 rem yoksa (yonlendirilmis cikti) sessizce atlanir.
 "%SYS%\chcp.com" 65001 >nul 2>&1
 
-rem VT100 / ANSI kacis dizisi destegini conhost ve Windows Terminal icin etkinlestir
-"%SYS%\reg.exe" query "HKCU\Console" /v VirtualTerminalLevel >nul 2>&1
-if errorlevel 1 "%SYS%\reg.exe" add "HKCU\Console" /v VirtualTerminalLevel /t REG_DWORD /d 1 /f >nul 2>&1
+rem VT100 / ANSI RENKLERI: cmd.exe (Windows 10 1511+) kendi ciktisi icin VT
+rem islemesini kendisi acar; PowerShell konaklari da kendi ciktilari icin acar.
+rem Baslatici bu yuzden HKCU\Console\VirtualTerminalLevel YAZMAZ: kalici bir
+rem kullanici kayit defteri degisikligiydi ve -DryRun bilinmeden once calisiyordu.
 
 set "ESC="
 for /f "delims=" %%E in ('"%PS51%" -NoProfile -NoLogo -Command "[char]27" 2^>nul') do set "ESC=%%E"
@@ -196,14 +204,16 @@ rem hatalari HIC gorulmezdi. '!RC!' de cozmez: endlocal calistiktan SONRA RC
 rem mevcut degildir. FOR degiskeni endlocal'i asarak yasar.
 if not "!FIRSTARG!"=="" (
     call :CHECK_FAST_PATH
-    if defined FAST_PATH_HANDLED (
-        call :LOG "BITTI    rc=!RC!"
-        popd
-        if not defined RC set "RC=1"
-        for %%R in (!RC!) do (endlocal & endlocal & exit /b %%R)
-    )
-    call :RUN
+    if not defined FAST_PATH_HANDLED call :RUN
     call :LOG "BITTI    rc=!RC!"
+    rem UAC ile acilan yonetici penceresi (KAANUTIL_ELEVATED_CHILD) sonucu okunmadan
+    rem kapanmasin. UAC bir insan gerektirir; otomasyon zaten yonetici kabugundan
+    rem calisir ve bu dala hic girmez.
+    if "!KAANUTIL_ELEVATED_CHILD!"=="1" (
+        echo.
+        echo   Pencereyi kapatmak icin bir tusa basin...
+        pause >nul
+    )
     popd
     rem NOBETCI: 'for %%R in (!RC!)' BOS kumede HIC calismaz ve akis asagidaki
     rem :MAIN etiketine DUSER - otomasyon cagrisinda menu acilip surec girdi
@@ -239,31 +249,38 @@ goto :eof
 
 :FAST_CRYSISDAYE
 call :REQUIRE_ADMIN "-CrysisDaye"
-if errorlevel 1 goto :ELEV_ABORT
+if errorlevel 1 goto :ELEV_HANDLED
 echo.
 if defined ESC (echo !ESC![36m   [FAST-PATH]!ESC![0m CrysisDaye sistem ve ag sertlestirmesi calistiriliyor...) else (echo   [FAST-PATH] CrysisDaye sistem ve ag sertlestirmesi calistiriliyor...)
 echo.
 set "CRYSISDAYE_PS1=!LAUNCHER_DIR!CrysisDaye.ps1"
-if not exist "!CRYSISDAYE_PS1!" set "CRYSISDAYE_PS1=C:\Users\Diab0\Desktop\kaan kod\CrysisDaye.ps1"
 if not exist "!CRYSISDAYE_PS1!" (
-    echo   [HATA] CrysisDaye.ps1 bulunamadi.
+    echo   [HATA] CrysisDaye.ps1 bulunamadi: !CRYSISDAYE_PS1!
     set "RC=1"
-    set "FAST_PATH_HANDLED=1"
-    goto :eof
+    goto :FAST_DONE
 )
-"!PSEXE!" -NoProfile -NoLogo -ExecutionPolicy Bypass -File "!CRYSISDAYE_PS1!"
-set "RC=!ERRORLEVEL!"
-set "FAST_PATH_HANDLED=1"
-goto :eof
+rem Ilk argumandan sonraki HER arguman (-DryRun, -Unattended, -OnlyBolum ...) CrysisDaye.ps1'e
+rem iletilir. Onceki surum hicbirini iletmiyordu: "-CrysisDaye -DryRun" GERCEK sertlestirme
+rem uyguluyordu.
+set "KAANUTIL_SCRIPT_PATH=!CRYSISDAYE_PS1!"
+set "KAANUTIL_FWD_ACTION="
+set "KAANUTIL_ARG_START=2"
+call :BIND_AND_RUN
+goto :FAST_DONE
 
 :FAST_VERIFY
 echo.
-if defined ESC (echo !ESC![36m   [FAST-PATH]!ESC![0m Kod ve soz dizimi dogrulamasi calistiriliyor...) else (echo   [FAST-PATH] Kod ve soz dizimi dogrulamasi calistiriliyor...)
+if defined ESC (echo !ESC![36m   [FAST-PATH]!ESC![0m Kod, JSON ve XAML butunluk taramasi calistiriliyor...) else (echo   [FAST-PATH] Kod, JSON ve XAML butunluk taramasi calistiriliyor...)
 echo.
-"!PSEXE!" -NoProfile -NoLogo -ExecutionPolicy Bypass -Command "$errs = @(); foreach($f in @('Start-KaanUtil.ps1','CrysisDaye.ps1','Compile.ps1')) { $p = Join-Path '!LAUNCHER_DIR!' $f; if(Test-Path $p){ $tok=$null; $err=$null; [void][System.Management.Automation.Language.Parser]::ParseFile($p, [ref]$tok, [ref]$err); if($err.Count -gt 0){ $errs += $f; Write-Host ('[HATA] ' + $f + ' AST hatasi: ' + $err.Count) -ForegroundColor Red } else { Write-Host ('[OK] ' + $f + ' AST temiz.') -ForegroundColor Green } } }; foreach($j in (Get-ChildItem -Path '!LAUNCHER_DIR!config\*.json' -ErrorAction SilentlyContinue)){ try{ [void](Get-Content $j.FullName -Raw | ConvertFrom-Json); Write-Host ('[OK] ' + $j.Name + ' JSON gecerli.') -ForegroundColor Green }catch{ $errs += $j.Name; Write-Host ('[HATA] ' + $j.Name + ' JSON bozuk: ' + $_.Exception.Message) -ForegroundColor Red } }; if($errs.Count -gt 0){ exit 1 } else { Write-Host '[TAMAM] Tum temel dosyalar dogrulandi.' -ForegroundColor Cyan; exit 0 }"
+if not exist "!LAUNCHER_DIR!Test-KaanIntegrity.ps1" (
+    echo   [HATA] Test-KaanIntegrity.ps1 bulunamadi.
+    set "RC=1"
+    goto :FAST_DONE
+)
+"!PSEXE!" -NoProfile -NoLogo -ExecutionPolicy Bypass -File "!LAUNCHER_DIR!Test-KaanIntegrity.ps1" >nul
 set "RC=!ERRORLEVEL!"
-set "FAST_PATH_HANDLED=1"
-goto :eof
+if "!RC!"=="0" (echo   [TAMAM] Butunluk taramasi temiz.) else (echo   [HATA] Butunluk taramasi hata buldu. Ayrinti: powershell -File Test-KaanIntegrity.ps1)
+goto :FAST_DONE
 
 :FAST_BUILD
 echo.
@@ -271,117 +288,120 @@ if defined ESC (echo !ESC![36m   [FAST-PATH]!ESC![0m KaanUtil derlemesi baslatil
 echo.
 "!PSEXE!" -NoProfile -NoLogo -ExecutionPolicy Bypass -File "!LAUNCHER_DIR!Compile.ps1"
 set "RC=!ERRORLEVEL!"
-set "FAST_PATH_HANDLED=1"
-goto :eof
+goto :FAST_DONE
 
 :FAST_QUICKTWEAK
 call :REQUIRE_ADMIN "-QuickTweak"
-if errorlevel 1 goto :ELEV_ABORT
+if errorlevel 1 goto :ELEV_HANDLED
 echo.
-if defined ESC (echo !ESC![36m   [FAST-PATH]!ESC![0m Onerilen sistem ve oyun ayarlari uygulaniyor...) else (echo   [FAST-PATH] Onerilen sistem ve oyun ayarlari uygulaniyor...)
+if defined ESC (echo !ESC![36m   [FAST-PATH]!ESC![0m Onerilen sistem ve oyun ayarlari uygulaniyor ^(Gaming hazir ayari^)...) else (echo   [FAST-PATH] Onerilen sistem ve oyun ayarlari uygulaniyor ^(Gaming hazir ayari^)...)
 echo.
-"!PSEXE!" -NoProfile -NoLogo -ExecutionPolicy Bypass -File "!PS1!" -Preset "Gaming" -ApplyAll
-set "RC=!ERRORLEVEL!"
-set "FAST_PATH_HANDLED=1"
-goto :eof
+set "KAANUTIL_FWD_ACTION=QuickTweak"
+goto :FAST_FORWARD
 
 :FAST_INSTALLAPPS
 call :REQUIRE_ADMIN "-InstallApps"
-if errorlevel 1 goto :ELEV_ABORT
+if errorlevel 1 goto :ELEV_HANDLED
 echo.
 if defined ESC (echo !ESC![36m   [FAST-PATH]!ESC![0m KaanUtil uygulama kurulum yoneticisi aciliyor...) else (echo   [FAST-PATH] KaanUtil uygulama kurulum yoneticisi aciliyor...)
 echo.
-"!PSEXE!" -NoProfile -NoLogo -ExecutionPolicy Bypass -File "!PS1!" -Action "InstallApps"
-set "RC=!ERRORLEVEL!"
-set "FAST_PATH_HANDLED=1"
-goto :eof
+set "KAANUTIL_FWD_ACTION=InstallApps"
+goto :FAST_FORWARD
 
 :FAST_CPUPARKING
 call :REQUIRE_ADMIN "-CpuParking"
-if errorlevel 1 goto :ELEV_ABORT
+if errorlevel 1 goto :ELEV_HANDLED
 echo.
 if defined ESC (echo !ESC![36m   [FAST-PATH]!ESC![0m CPU Core Unparking ve gecikme optimizasyonu calistiriliyor...) else (echo   [FAST-PATH] CPU Core Unparking ve gecikme optimizasyonu calistiriliyor...)
 echo.
-"!PSEXE!" -NoProfile -NoLogo -ExecutionPolicy Bypass -File "!PS1!" -Action "CpuParking"
-set "RC=!ERRORLEVEL!"
-set "FAST_PATH_HANDLED=1"
-goto :eof
+set "KAANUTIL_FWD_ACTION=CpuParking"
+goto :FAST_FORWARD
 
 :FAST_MEMORYPURGE
+call :REQUIRE_ADMIN "-MemoryPurge"
+if errorlevel 1 goto :ELEV_HANDLED
 echo.
 if defined ESC (echo !ESC![36m   [FAST-PATH]!ESC![0m RAM ve calisma seti onbellegi temizleniyor...) else (echo   [FAST-PATH] RAM ve calisma seti onbellegi temizleniyor...)
 echo.
-"!PSEXE!" -NoProfile -NoLogo -ExecutionPolicy Bypass -File "!PS1!" -Action "MemoryPurge"
-set "RC=!ERRORLEVEL!"
-set "FAST_PATH_HANDLED=1"
-goto :eof
+set "KAANUTIL_FWD_ACTION=MemoryPurge"
+goto :FAST_FORWARD
 
 :FAST_UPDATEDNS
 call :REQUIRE_ADMIN "-UpdateDNS"
-if errorlevel 1 goto :ELEV_ABORT
+if errorlevel 1 goto :ELEV_HANDLED
 echo.
 if defined ESC (echo !ESC![36m   [FAST-PATH]!ESC![0m Kanonik NextDNS ^(ID: 23eaec^) DoH ayarlaniyor...) else (echo   [FAST-PATH] Kanonik NextDNS ^(ID: 23eaec^) DoH ayarlaniyor...)
 echo.
-"!PSEXE!" -NoProfile -NoLogo -ExecutionPolicy Bypass -File "!PS1!" -Action "UpdateDNS"
-set "RC=!ERRORLEVEL!"
-set "FAST_PATH_HANDLED=1"
-goto :eof
+set "KAANUTIL_FWD_ACTION=UpdateDNS"
+goto :FAST_FORWARD
 
 :FAST_DPIBYPASS
 call :REQUIRE_ADMIN "-DPIBypass"
-if errorlevel 1 goto :ELEV_ABORT
+if errorlevel 1 goto :ELEV_HANDLED
 echo.
 if defined ESC (echo !ESC![36m   [FAST-PATH]!ESC![0m DPI atlatma servisi kuruluyor ve baslatiliyor...) else (echo   [FAST-PATH] DPI atlatma servisi kuruluyor ve baslatiliyor...)
 echo.
-"!PSEXE!" -NoProfile -NoLogo -ExecutionPolicy Bypass -File "!PS1!" -Action "DPIBypass"
-set "RC=!ERRORLEVEL!"
-set "FAST_PATH_HANDLED=1"
-goto :eof
+set "KAANUTIL_FWD_ACTION=DPIBypass"
+goto :FAST_FORWARD
 
 :FAST_STEALERSCAN
+call :REQUIRE_ADMIN "-StealerScan"
+if errorlevel 1 goto :ELEV_HANDLED
 echo.
 if defined ESC (echo !ESC![36m   [FAST-PATH]!ESC![0m Bellek ici stealer ve canary taramasi baslatiliyor...) else (echo   [FAST-PATH] Bellek ici stealer ve canary taramasi baslatiliyor...)
 echo.
-"!PSEXE!" -NoProfile -NoLogo -ExecutionPolicy Bypass -File "!PS1!" -Action "StealerScan"
-set "RC=!ERRORLEVEL!"
-set "FAST_PATH_HANDLED=1"
-goto :eof
+set "KAANUTIL_FWD_ACTION=StealerScan"
+goto :FAST_FORWARD
 
 :FAST_PERSISTENCESCAN
+call :REQUIRE_ADMIN "-PersistenceScan"
+if errorlevel 1 goto :ELEV_HANDLED
 echo.
 if defined ESC (echo !ESC![36m   [FAST-PATH]!ESC![0m Kalicilik ^(persistence^) ve autorun taramasi baslatiliyor...) else (echo   [FAST-PATH] Kalicilik ^(persistence^) ve autorun taramasi baslatiliyor...)
 echo.
-"!PSEXE!" -NoProfile -NoLogo -ExecutionPolicy Bypass -File "!PS1!" -Action "PersistenceScan"
-set "RC=!ERRORLEVEL!"
-set "FAST_PATH_HANDLED=1"
-goto :eof
+set "KAANUTIL_FWD_ACTION=PersistenceScan"
+goto :FAST_FORWARD
 
 :FAST_SECURITYDASHBOARD
+call :REQUIRE_ADMIN "-SecurityDashboard"
+if errorlevel 1 goto :ELEV_HANDLED
 echo.
 if defined ESC (echo !ESC![36m   [FAST-PATH]!ESC![0m Guvenlik gosterge tablosu ve durus puani aliniyor...) else (echo   [FAST-PATH] Guvenlik gosterge tablosu ve durus puani aliniyor...)
 echo.
-"!PSEXE!" -NoProfile -NoLogo -ExecutionPolicy Bypass -File "!PS1!" -Action "SecurityDashboard"
-set "RC=!ERRORLEVEL!"
-set "FAST_PATH_HANDLED=1"
-goto :eof
+set "KAANUTIL_FWD_ACTION=SecurityDashboard"
+goto :FAST_FORWARD
 
 :FAST_RESTOREPOINT
 call :REQUIRE_ADMIN "-RestorePoint"
-if errorlevel 1 goto :ELEV_ABORT
+if errorlevel 1 goto :ELEV_HANDLED
 echo.
 if defined ESC (echo !ESC![36m   [FAST-PATH]!ESC![0m Windows Sistem Geri Yukleme Noktasi olusturuluyor...) else (echo   [FAST-PATH] Windows Sistem Geri Yukleme Noktasi olusturuluyor...)
 echo.
-"!PSEXE!" -NoProfile -NoLogo -ExecutionPolicy Bypass -File "!PS1!" -Action "RestorePoint"
-set "RC=!ERRORLEVEL!"
-set "FAST_PATH_HANDLED=1"
-goto :eof
+set "KAANUTIL_FWD_ACTION=RestorePoint"
+goto :FAST_FORWARD
 
 :FAST_DIAGREPORT
+call :REQUIRE_ADMIN "-DiagReport"
+if errorlevel 1 goto :ELEV_HANDLED
 echo.
 if defined ESC (echo !ESC![36m   [FAST-PATH]!ESC![0m Kapsamli sistem tani raporu olusturuluyor...) else (echo   [FAST-PATH] Kapsamli sistem tani raporu olusturuluyor...)
 echo.
-"!PSEXE!" -NoProfile -NoLogo -ExecutionPolicy Bypass -File "!PS1!" -Action "DiagReport"
-set "RC=!ERRORLEVEL!"
+set "KAANUTIL_FWD_ACTION=DiagReport"
+goto :FAST_FORWARD
+
+rem ----------------------------------------------------------------------------
+rem  Hizli komut -> derlenmis KaanUtil '-Action <ad>' + ilk argumandan sonraki
+rem  HER arguman (orn. -QuickTweak -DryRun -> -Action QuickTweak -DryRun).
+rem  Derlenmis betik (scripts\start.ps1) KaanUtil'in tamamen yonetici olarak
+rem  calismasini ister; yukaridaki REQUIRE_ADMIN ayni UAC'yi burada, bir kez sorar.
+rem ----------------------------------------------------------------------------
+:FAST_FORWARD
+set "KAANUTIL_SCRIPT_PATH=!PS1!"
+set "KAANUTIL_ARG_START=2"
+call :BIND_AND_RUN
+goto :FAST_DONE
+
+:FAST_DONE
 set "FAST_PATH_HANDLED=1"
 goto :eof
 
@@ -394,107 +414,107 @@ echo     KaanUtil-Baslat.cmd [secenekler]
 echo.
 echo   STANDART KIPLER:
 echo     -Gui                 Grafik arayuzu baslatir ^(WPF Modern UI^)
-echo     -Terminal            Konsol terminal ^(TUI^) kipini baslatir
+echo     -Terminal            Konsol panosunu ^(TUI^) baslatir
 echo     -DryRun              Sistemi degistirmeden simule eder ^(guvenli test^)
+echo     -Offline             Internet olmadan calisir; ag denemesi yapilmaz
+echo     -Preset ^<ad^>         config\preset.json'daki hazir ayari penceresiz uygular
+echo     -Config ^<dosya^>      Disa aktarilmis secim dosyasini penceresiz uygular
+echo     -OnlyApps ^<a,b^>      Yalniz bu uygulamalari kurar ^(katalog anahtari veya winget kimligi^)
+echo     -ApplyAll            Onerilen paketi uygular
+echo     -Undo                Onerilen paketin kayitli kisimlarini geri alir
+echo     -Unattended          Soru sormaz ^(yalniz penceresiz calismalarda^)
 echo.
-echo   HIZLI HIZMET KOMUTLARI:
+echo   HIZLI HIZMET KOMUTLARI ^(ilk arguman olmali; sonrakiler aynen iletilir^):
 echo     -CrysisDaye          CrysisDaye sistem ve ag sertlestirmesini uygular
 echo     -InstallApps         Uygulama kurulum yoneticisini acar ^(menu secenegi 5^)
-echo     -QuickTweak          Onerilen sistem ve oyun gecikme ayarlarini uygular
+echo     -QuickTweak          Onerilen sistem ve oyun ayarlarini ^(Gaming^) uygular
 echo     -CpuParking          CPU Core Unparking ve gecikme optimizasyonu yapar
 echo     -MemoryPurge         RAM ve calisma seti onbellegini guvenle temizler
 echo     -UpdateDNS           Kanonik NextDNS ^(23eaec^) DoH profilini kurar
-echo     -DPIBypass           GoodbyeDPI / Zapret sansur atlatma servisini kurar
+echo     -DPIBypass           GoodbyeDPI sansur atlatma servisini kurar
 echo     -StealerScan         Bellek ici stealer ve canary taramasi yapar
 echo     -PersistenceScan     Kalicilik ve WMI olay aboneliklerini denetler
 echo     -SecurityDashboard   Guvenlik durus tablosunu ve 0-100 puanini gosterir
 echo     -RestorePoint        Windows Sistem Geri Yukleme Noktasi olusturur
-echo     -DiagReport          Masaustune detayli HTML/JSON sistem raporu uretir
-echo     -Verify              Kod, soz dizimi ve JSON butunluk testlerini calistirir
-echo     -Build               Compile.ps1 ile dagitim paketini derler
+echo     -DiagReport          Masaustune detayli HTML sistem raporu uretir
+echo     -Verify              Test-KaanIntegrity.ps1 butunluk taramasini calistirir
+echo     -Build               Compile.ps1 ile output\KaanUtil.ps1 paketini derler
 echo     -Help, -?            Bu yardim ekranini goruntuler
+echo.
+echo   ORNEK:
+echo     KaanUtil-Baslat.cmd -QuickTweak -DryRun
+echo     KaanUtil-Baslat.cmd -CrysisDaye -DryRun
 echo.
 echo   ORTAM DEGISKENLERI:
 echo     set KAANUTIL_PS5=1   Windows PowerShell 5.1'e zorlar
 echo     set KAANUTIL_LOG=0   Baslatici gunlugunu devre disi birakir
 echo.
 set "RC=0"
-set "FAST_PATH_HANDLED=1"
-goto :eof
+goto :FAST_DONE
 
 :REQUIRE_ADMIN
+rem Cikis: 0 = zaten yonetici, cagiran devam eder. 1 = islem yonetici penceresinde
+rem YAPILDI ya da yapilamadi; sonuc ELEV_RC'dedir ve cagiran ':ELEV_HANDLED'e gider.
+rem Burada popd YAPILMAZ ve betik DURDURULMAZ: temizlik tek yerde, cagiranin
+rem cikisinda yapilir (pushd/popd dengesi).
 "%SYS%\net.exe" session >nul 2>&1
 if "%ERRORLEVEL%"=="0" exit /b 0
 if "%KAANUTIL_NO_ELEVATE%"=="1" exit /b 0
 echo.
 if defined ESC (echo !ESC![33m   [BILGI] Bu islem yonetici haklari gerektirir. UAC ile yukseltiliyor...!ESC![0m) else (echo   [BILGI] Bu islem yonetici haklari gerektirir. UAC ile yukseltiliyor...)
+rem KOMUT SATIRINDAN gelindiyse TUM argumanlar (KAANUTIL_ARG_1..N) aktarilir; onceki surum
+rem yalniz ilkini aktariyordu ("-QuickTweak -DryRun" yonetici penceresinde GERCEK calisiyordu).
+rem Menuden gelindiyse yalniz hizli komutun kendisi (%~1) aktarilir.
 set "ELEV_ARG=%~1"
-if not defined ELEV_ARG if defined FIRSTARG set "ELEV_ARG=%*"
+set "ELEV_FROM_CLI="
+if defined CLI_MODE set "ELEV_FROM_CLI=1"
 set "SELF_CMD=%~f0"
 
 rem CALISMA DIZINI ACIKCA DISA AKTARILIR - '%CD%' ALT SURECE GECMEZ.
 rem '%CD%' cmd.exe'nin DINAMIK sozde degiskenidir; gercek bir ortam degiskeni
 rem DEGILDIR ve cocuk sureclere miras kalmaz. PowerShell tarafinda $env:CD
-rem bu yuzden NULL gelir ve
-rem     Start-Process ... -WorkingDirectory $env:CD
-rem su hatayla PATLAR (olculdu):
-rem   "Cannot validate argument on parameter 'WorkingDirectory'.
-rem    The argument is null or empty."
-rem Yani UAC istemi HIC GOSTERILMIYOR, yukseltme HIC DENENMIYOR.
-rem Onceki surum bunu kosulsuz "exit 0" ile yuttugu icin belirti sadece
-rem "pencere aciliyor ve hemen kapaniyor" seklinde goruluyordu.
+rem bu yuzden NULL gelir ve Start-Process -WorkingDirectory PATLARDI.
 set "ELEV_CWD=%CD%"
 if not defined ELEV_CWD set "ELEV_CWD=%LAUNCHER_DIR%"
 
-rem YUKSELTMENIN SONUCU DENETLENIR. Start-Process basarisiz oldugunda
-rem powershell.exe errorlevel 1 dondurur (olculdu); UAC iptali 1223'tur.
-set "ELEV_RC=0"
-if defined ELEV_ARG (
-    "!PS51!" -NoProfile -NoLogo -ExecutionPolicy Bypass -Command "$cmdPath = $env:SELF_CMD; $workDir = $env:ELEV_CWD; if ([string]::IsNullOrWhiteSpace($workDir) -or -not (Test-Path -LiteralPath $workDir)) { $workDir = Split-Path -Parent $cmdPath }; $argList = @('/k', ('call `"' + $cmdPath + '`" ' + $env:ELEV_ARG)); try { Start-Process -FilePath $env:ComSpec -ArgumentList $argList -Verb RunAs -WorkingDirectory $workDir -ErrorAction Stop } catch { if ($_.Exception.NativeErrorCode -eq 1223) { exit 1223 }; exit 1 }"
-) else (
-    "!PS51!" -NoProfile -NoLogo -ExecutionPolicy Bypass -Command "$cmdPath = $env:SELF_CMD; $workDir = $env:ELEV_CWD; if ([string]::IsNullOrWhiteSpace($workDir) -or -not (Test-Path -LiteralPath $workDir)) { $workDir = Split-Path -Parent $cmdPath }; $argList = @('/k', ('call `"' + $cmdPath + '`"')); try { Start-Process -FilePath $env:ComSpec -ArgumentList $argList -Verb RunAs -WorkingDirectory $workDir -ErrorAction Stop } catch { if ($_.Exception.NativeErrorCode -eq 1223) { exit 1223 }; exit 1 }"
-)
+rem YUKSELTMENIN SONUCU BEKLENIR VE AKTARILIR. Yonetici cmd.exe '/d /s /c' ile
+rem acilir, KAANUTIL_ELEVATED_CHILD=1 ile bu betigi ayni argumanlarla calistirir ve
+rem sonucu gosterdikten sonra kapanir; buradaki -Wait onun cikis kodunu alir.
+rem Onceki surum beklemeden 'exit 0' yapiyordu: sonuc kayboluyor ve cagiranin
+rem cmd penceresi kapaniyordu. Kodlar: 1223 UAC iptal, 740 yukseltme basarisiz,
+rem 4 argument guvenle aktarilamiyor (", %% veya ^ iceriyor); diger her kod
+rem yonetici penceresindeki islemin kendi sonucudur.
+"!PS51!" -NoProfile -NoLogo -ExecutionPolicy Bypass -Command "$q=[char]34;$cmdPath=$env:SELF_CMD;$workDir=$env:ELEV_CWD;if([string]::IsNullOrWhiteSpace($workDir) -or -not (Test-Path -LiteralPath $workDir)){$workDir=Split-Path -Parent $cmdPath};$values=New-Object System.Collections.Generic.List[string];if($env:ELEV_FROM_CLI -eq '1'){$n=[int]$env:KAANUTIL_ARG_COUNT;for($i=1;$i -le $n;$i++){$values.Add([Environment]::GetEnvironmentVariable('KAANUTIL_ARG_'+$i))}}elseif(-not [string]::IsNullOrWhiteSpace($env:ELEV_ARG)){$values.Add($env:ELEV_ARG)};foreach($v in @($values)+@($cmdPath)){if($v -match '[\x22\x25\x5E\r\n]'){[Console]::Error.WriteLine('Yukseltmede guvenle aktarilamayan karakter: '+$v);exit 4}};$quoted=@($values | ForEach-Object { $q+$_+$q });$line='/d /s /c '+$q+'set '+$q+'KAANUTIL_ELEVATED_CHILD=1'+$q+' & call '+$q+$cmdPath+$q+' '+($quoted -join ' ')+$q;try{$p=Start-Process -FilePath $env:ComSpec -ArgumentList $line -Verb RunAs -WorkingDirectory $workDir -Wait -PassThru -ErrorAction Stop;exit $p.ExitCode}catch{$w=$_.Exception;$cancelled=$false;while($null -ne $w){if($w -is [ComponentModel.Win32Exception] -and $w.NativeErrorCode -eq 1223){$cancelled=$true};$w=$w.InnerException};if($cancelled){exit 1223};[Console]::Error.WriteLine($_.Exception.Message);exit 740}"
 rem ERRORLEVEL ILK SATIRDA YAKALANIR. 'set "VAR="' komutu ERRORLEVEL'i SIFIRLAR
 rem (olculdu: cmd /c exit 7 -> araya set girince !ERRORLEVEL! 0 okunur). Temizlik
-rem satirlari once gelirse PowerShell'in cikis kodu KAYBOLUR ve basarisiz
-rem yukseltme "basarili" gorunur.
+rem satirlari once gelirse PowerShell'in cikis kodu KAYBOLUR.
 set "ELEV_RC=!ERRORLEVEL!"
 set "ELEV_CWD="
 set "SELF_CMD="
-
-if not "!ELEV_RC!"=="0" (
-    echo.
-    if "!ELEV_RC!"=="1223" (
-        echo   [IPTAL] Yonetici yetkisi verilmedi ^(UAC iptal edildi^).
-        echo   [BILGI] Bu islem yonetici haklari olmadan calistirilamaz.
-    ) else (
-        echo   [HATA] Yonetici yetkisiyle yeniden baslatilamadi. Kod: !ELEV_RC!
-        echo   [BILGI] Betigi sag tiklayip "Yonetici olarak calistir" ile deneyin.
-    )
-    echo.
-    call :LOG "YUKSELTME BASARISIZ rc=!ELEV_RC!"
-    rem BURADA popd YAPILMAZ ve betik DURDURULMAZ: 'exit /b' yalnizca BU YORDAMDAN
-    rem doner (olculdu). Durdurma isi cagirana aittir; her cagri yeri
-    rem "if errorlevel 1 goto :ELEV_ABORT" kapisiyla korunur ve temizligi
-    rem :ELEV_ABORT yapar. Onceki surum burada popd + exit /b yapiyordu; cagiran
-    rem yine de devam ettigi icin YETKISIZ islem calisiyordu.
-    exit /b !ELEV_RC!
-)
-popd
-exit 0
+set "ELEV_ARG="
+set "ELEV_FROM_CLI="
+call :LOG "YUKSELTME rc=!ELEV_RC!"
+exit /b 1
 
 rem ============================================================================
-rem  YUKSELTME IPTAL/HATA ORTAK CIKISI
-rem  'call :REQUIRE_ADMIN' basarisiz oldugunda cagri yerleri buraya atlar.
-rem  Sebep mesaji zaten :REQUIRE_ADMIN icinde basildi; burasi yalnizca pushd'i
-rem  geri alip cikis kodunu dogru sekilde disari verir.
+rem  YUKSELTME SONUCU (ORTAK)
+rem  'call :REQUIRE_ADMIN' 1 dondurdugunde cagri yerleri buraya atlar. Islem ya yonetici
+rem  penceresinde yapildi ya da yapilamadi; burada yalnizca sonuc RC'ye aktarilip
+rem  cagirana (CLI dagiticisi veya menu) donulur. popd burada YAPILMAZ.
 rem ============================================================================
-:ELEV_ABORT
+:ELEV_HANDLED
 set "RC=!ELEV_RC!"
 if not defined RC set "RC=1"
-if "!RC!"=="0" set "RC=1"
-popd
-exit /b !RC!
+echo.
+if "!RC!"=="1223" (
+    echo   [IPTAL] Yonetici yetkisi verilmedi ^(UAC iptal edildi^). Hicbir sey calistirilmadi.
+) else if "!RC!"=="740" (
+    echo   [HATA] Yonetici yetkisiyle yeniden baslatilamadi.
+    echo   [BILGI] Betigi sag tiklayip "Yonetici olarak calistir" ile deneyin.
+) else (
+    echo   [BILGI] Yonetici penceresindeki islem bitti. Cikis kodu: !RC!
+)
+goto :FAST_DONE
 
 rem ============================================================================
 rem  ANA MENU
@@ -935,9 +955,9 @@ echo.
 call :LOG "CALISTIR"
 if defined CLI_MODE (
     set "KAANUTIL_SCRIPT_PATH=!PS1!"
-    "!PSEXE!" -NoProfile -NoLogo -ExecutionPolicy Bypass -Command "$ErrorActionPreference='Stop';$n=[int]$env:KAANUTIL_ARG_COUNT;$a=New-Object string[] $n;for($i=0;$i -lt $n;$i++){$a[$i]=[Environment]::GetEnvironmentVariable(('KAANUTIL_ARG_'+($i+1)))};$cmd=Get-Command -Name $env:KAANUTIL_SCRIPT_PATH -CommandType ExternalScript -ErrorAction Stop;$m=@{};foreach($q in $cmd.Parameters.GetEnumerator()){$pm=$q.Value;$name=[string]$q.Key;$e=@($name,($pm.ParameterType -eq [Management.Automation.SwitchParameter]));$m[$name.ToLowerInvariant()]=$e;foreach($alias in @($pm.Aliases)){if(-not [String]::IsNullOrWhiteSpace($alias)){$ak=$alias.ToLowerInvariant();if(-not $m.ContainsKey($ak)){$m[$ak]=$e}}}};$b=@{};for($i=0;$i -lt $a.Count;$i++){$raw=$a[$i];if([String]::IsNullOrWhiteSpace($raw)-or -not $raw.StartsWith('-',[StringComparison]::Ordinal)-or $raw -eq '-'){exit 4};$s=$raw.TrimStart('-');$sep=-1;foreach($ch in @(':','=')){$x=$s.IndexOf($ch,[StringComparison]::Ordinal);if($x -gt 0 -and ($sep -lt 0 -or $x -lt $sep)){$sep=$x}};$inline=$null;if($sep -gt 0){$inline=$s.Substring($sep+1);$s=$s.Substring(0,$sep)};$k=$s.ToLowerInvariant();if(-not $m.ContainsKey($k)){exit 4};$e=$m[$k];$name=$e[0];if($b.ContainsKey($name)){exit 4};if($e[1]){if($null -eq $inline){$b[$name]=$true}else{$v=$inline.ToLowerInvariant();if($v -in @('false','$false','0')){$b[$name]=$false}elseif($v -in @('true','$true','1')){$b[$name]=$true}else{exit 4}}}else{if($null -eq $inline){$i++;if($i -ge $a.Count){exit 4};$inline=$a[$i]};$b[$name]=$inline}};try{& $env:KAANUTIL_SCRIPT_PATH @b}catch [Management.Automation.ParameterBindingException]{[Console]::Error.WriteLine($_.Exception.Message);exit 4};$code=if($null -ne $LASTEXITCODE){[int]$LASTEXITCODE}elseif($?){0}else{1};exit $code"
-    set "RC=!ERRORLEVEL!"
-    set "KAANUTIL_SCRIPT_PATH="
+    set "KAANUTIL_FWD_ACTION="
+    set "KAANUTIL_ARG_START=1"
+    call :BIND_AND_RUN
 ) else (
     "!PSEXE!" -NoProfile -NoLogo -ExecutionPolicy Bypass -File "!PS1!" !MENUARGS!
     set "RC=!ERRORLEVEL!"
@@ -949,6 +969,8 @@ if "!RC!"=="0" (
 ) else (
     echo   [DIKKAT] Islem hata ile bitti.  Cikis kodu: !RC!
     if "!RC!"=="1" echo   [SEBEP] Genel / onkosul hatasi.
+    if "!RC!"=="2" echo   [SEBEP] Uygulanacak secim yok.
+    if "!RC!"=="3" echo   [SEBEP] Derleme basarisiz; eski paket calistirilmadi.
     if "!RC!"=="4" echo   [SEBEP] Gecersiz arguman. Hicbir degisiklik yapilmadi.
     if defined LOGDIR echo   [BILGI] Baslatici gunlugu: !LOGDIR!
 )
@@ -960,4 +982,25 @@ if "!FIRSTARG!"=="" (
     echo   Devam etmek icin bir tusa basin...
     pause >nul
 )
+goto :eof
+
+rem ============================================================================
+rem  ARGUMAN BAGLAYICI
+rem  Girdi (ortam): KAANUTIL_SCRIPT_PATH  hedef .ps1
+rem                 KAANUTIL_ARG_START    iletilecek ilk KAANUTIL_ARG_n (1 = hepsi)
+rem                 KAANUTIL_FWD_ACTION   bos degilse hedefe -Action <deger> eklenir
+rem  Argumanlar KOMUT SATIRINDA BIRLESTIRILMEZ; KAANUTIL_ARG_n'den okunur, boylece
+rem  "alpha beta&gamma!delta" gibi degerler cmd ayristirmasina ugramaz. Hedefin
+rem  parametreleri yansimayla cozulur; BILINMEYEN, YINELENEN veya EKSIK DEGERLI her
+rem  arguman 4 dondurur - gecersiz arguman asla "calisti" gibi gorunmez.
+rem  'Stop' tercihi yalniz baglayicinin kendi yansima kodu icindir; hedef
+rem  'Continue' ile calisir (-File ile ayni). Aksi halde hedefin 'Write-Error; exit 3'
+rem  satiri firlatir ve 2/3/4 kodlari 1'e donusurdu.
+rem ============================================================================
+:BIND_AND_RUN
+"!PSEXE!" -NoProfile -NoLogo -ExecutionPolicy Bypass -Command "$ErrorActionPreference='Stop';$start=[int]$env:KAANUTIL_ARG_START;if($start -lt 1){$start=1};$n=[int]$env:KAANUTIL_ARG_COUNT;$a=New-Object System.Collections.Generic.List[string];for($i=$start;$i -le $n;$i++){$a.Add([Environment]::GetEnvironmentVariable(('KAANUTIL_ARG_'+$i)))};$cmd=Get-Command -Name $env:KAANUTIL_SCRIPT_PATH -CommandType ExternalScript -ErrorAction Stop;$m=@{};foreach($q in $cmd.Parameters.GetEnumerator()){$pm=$q.Value;$name=[string]$q.Key;$e=@($name,($pm.ParameterType -eq [Management.Automation.SwitchParameter]),$pm.ParameterType.IsArray);$m[$name.ToLowerInvariant()]=$e;foreach($alias in @($pm.Aliases)){if(-not [String]::IsNullOrWhiteSpace($alias)){$ak=$alias.ToLowerInvariant();if(-not $m.ContainsKey($ak)){$m[$ak]=$e}}}};$b=@{};$fa=$env:KAANUTIL_FWD_ACTION;if(-not [String]::IsNullOrWhiteSpace($fa)){if(-not $m.ContainsKey('action')){[Console]::Error.WriteLine('Hedef -Action tanimlamiyor.');exit 4};$b[$m['action'][0]]=$fa};$last=$null;for($i=0;$i -lt $a.Count;$i++){$raw=$a[$i];if($null -ne $last -and -not [String]::IsNullOrWhiteSpace($raw) -and -not $raw.StartsWith('-',[StringComparison]::Ordinal)){$b[$last]=[string]$b[$last]+','+$raw;continue};$last=$null;if([String]::IsNullOrWhiteSpace($raw)-or -not $raw.StartsWith('-',[StringComparison]::Ordinal)-or $raw -eq '-'){[Console]::Error.WriteLine('Beklenmeyen arguman: '+$raw);exit 4};$s=$raw.TrimStart('-');$sep=-1;foreach($ch in @(':','=')){$x=$s.IndexOf($ch,[StringComparison]::Ordinal);if($x -gt 0 -and ($sep -lt 0 -or $x -lt $sep)){$sep=$x}};$inline=$null;if($sep -gt 0){$inline=$s.Substring($sep+1);$s=$s.Substring(0,$sep)};$k=$s.ToLowerInvariant();if(-not $m.ContainsKey($k)){[Console]::Error.WriteLine('Taninmayan arguman: '+$raw);exit 4};$e=$m[$k];$name=$e[0];if($b.ContainsKey($name)){[Console]::Error.WriteLine('Yinelenen arguman: '+$raw);exit 4};if($e[1]){if($null -eq $inline){$b[$name]=$true}else{$v=$inline.ToLowerInvariant();if($v -in @('false','$false','0')){$b[$name]=$false}elseif($v -in @('true','$true','1')){$b[$name]=$true}else{exit 4}}}else{if($null -eq $inline){$i++;if($i -ge $a.Count){[Console]::Error.WriteLine('Deger eksik: '+$raw);exit 4};$inline=$a[$i]};$b[$name]=$inline;if($e[2]){$last=$name}}};$ErrorActionPreference='Continue';$global:LASTEXITCODE=$null;try{& $env:KAANUTIL_SCRIPT_PATH @b}catch [Management.Automation.ParameterBindingException]{[Console]::Error.WriteLine($_.Exception.Message);exit 4};$code=if($null -ne $LASTEXITCODE){[int]$LASTEXITCODE}elseif($?){0}else{1};exit $code"
+set "RC=!ERRORLEVEL!"
+set "KAANUTIL_SCRIPT_PATH="
+set "KAANUTIL_FWD_ACTION="
+set "KAANUTIL_ARG_START="
 goto :eof

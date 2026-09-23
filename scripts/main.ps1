@@ -1,32 +1,36 @@
-Write-Host @"
-    CCCCCCCCCCCCCTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT
- CCC::::::::::::CT:::::::::::::::::::::TT:::::::::::::::::::::T
-CC:::::::::::::::CT:::::::::::::::::::::TT:::::::::::::::::::::T
-C:::::CCCCCCCC::::CT:::::TT:::::::TT:::::TT:::::TT:::::::TT:::::T
-C:::::C       CCCCCCTTTTTT  T:::::T  TTTTTTTTTTTT  T:::::T  TTTTTT
-C:::::C                     T:::::T                T:::::T
-C:::::C                     T:::::T                T:::::T
-C:::::C                     T:::::T                T:::::T
-C:::::C                     T:::::T                T:::::T
-C:::::C                     T:::::T                T:::::T
-C:::::C                     T:::::T                T:::::T
-C:::::C       CCCCCC        T:::::T                T:::::T
-C:::::CCCCCCCC::::C      TT:::::::TT            TT:::::::TT
-CC:::::::::::::::C       T:::::::::T            T:::::::::T
-CCC::::::::::::C         T:::::::::T            T:::::::::T
-  CCCCCCCCCCCCC          TTTTTTTTTTT            TTTTTTTTTTT
+Write-Host @'
+  _  __                  _   _ _   _ _
+ | |/ /__ _  __ _ _ __  | | | | |_(_) |
+ | ' // _` |/ _` | '_ \ | | | | __| | |
+ | . \ (_| | (_| | | | || |_| | |_| | |
+ |_|\_\__,_|\__,_|_| |_| \___/ \__|_|_|
 
-====Chris Titus Tech=====
-=====Windows Toolbox=====
-"@
+   KaanUtil Pro - Windows 10/11 Optimizasyon ve Guvenlik Paketi
+'@ -ForegroundColor Cyan
+if ($sync.DryRun) {
+    Write-Host "   [DryRun] Simulasyon kipi: hicbir sistem ayari degistirilmez." -ForegroundColor Yellow
+}
 
 # Load the configuration files
 
-$sync.configs.applicationsHashtable = @{}
-$sync.configs.applications.PSObject.Properties | ForEach-Object {
-    $sync.configs.applicationsHashtable[$_.Name] = $_.Value
-    $sync.configs.applicationsHashtable["WPFInstall$($_.Name)"] = $_.Value
+#region KaanAppCatalog
+# applications.json is embedded exactly as written; every consumer uses the WPFInstall-prefixed
+# key, so the prefix is added here, once. One key per app: a second, unprefixed alias used to
+# double every Install card and every "Kaan Apps" selection (790 cards and 264 selections for
+# 395 and 132 apps). The lookup ignores case ordinally so Turkish casing rules cannot miss a key.
+$kaanPrefixedApplications = [ordered]@{}
+$sync.configs.applicationsHashtable = [System.Collections.Hashtable]::new([StringComparer]::OrdinalIgnoreCase)
+foreach ($kaanAppProperty in $sync.configs.applications.PSObject.Properties) {
+    $kaanAppKey = if ($kaanAppProperty.Name.StartsWith("WPFInstall", [StringComparison]::Ordinal)) {
+        $kaanAppProperty.Name
+    } else {
+        "WPFInstall$($kaanAppProperty.Name)"
+    }
+    $kaanPrefixedApplications[$kaanAppKey] = $kaanAppProperty.Value
+    $sync.configs.applicationsHashtable[$kaanAppKey] = $kaanAppProperty.Value
 }
+$sync.configs.applications = [pscustomobject]$kaanPrefixedApplications
+#endregion KaanAppCatalog
 
 $sync.configs.appxHashtable = @{}
 $sync.configs.appx.PSObject.Properties | ForEach-Object {
@@ -35,77 +39,349 @@ $sync.configs.appx.PSObject.Properties | ForEach-Object {
 $sync.preferences.theme = "Auto"
 $sync.preferences.packagemanager = "Winget"
 
-function Remove-WinUtilTempScript {
+function Test-KaanInternetConnection {
     <#
     .SYNOPSIS
-        Removes the temporary script downloaded by windev.ps1.
+        Whether any well-known resolver answers a TCP connect on port 443 within the timeout.
 
     .DESCRIPTION
-        Deletes the current script only when it is a winutil-*.ps1 file in
-        the system temporary directory. This preserves normal file-backed
-        and in-memory WinUtil launches.
+        Read-only: opens and closes TCP connections, sends nothing. IP literals keep a broken
+        DNS from stretching the wait. All probes run at once, so an offline machine costs at
+        most TimeoutMilliseconds.
     #>
+    param(
+        [int]$TimeoutMilliseconds = 3000
+    )
 
-    $scriptPath = $PSCommandPath
-    $tempPath = [IO.Path]::GetFullPath([IO.Path]::GetTempPath()).TrimEnd('\')
+    try {
+        if (-not [System.Net.NetworkInformation.NetworkInterface]::GetIsNetworkAvailable()) {
+            return $false
+        }
+    } catch {
+        Write-Verbose "Network availability query failed: $($_.Exception.Message)"
+    }
 
-    if (
-        $scriptPath -and
-        [IO.Path]::GetDirectoryName($scriptPath) -eq $tempPath -and
-        [IO.Path]::GetFileName($scriptPath) -like 'winutil-*.ps1'
-    ) {
-        Remove-Item -LiteralPath $scriptPath -Force -ErrorAction SilentlyContinue
+    $clients = New-Object System.Collections.Generic.List[System.Net.Sockets.TcpClient]
+    $attempts = New-Object System.Collections.Generic.List[object]
+    try {
+        foreach ($address in @("1.1.1.1", "8.8.8.8", "9.9.9.9")) {
+            $client = New-Object System.Net.Sockets.TcpClient
+            $clients.Add($client)
+            try {
+                $attempts.Add($client.BeginConnect([System.Net.IPAddress]::Parse($address), 443, $null, $null))
+            } catch {
+                Write-Verbose "Probe to $address could not start: $($_.Exception.Message)"
+            }
+        }
+
+        $clock = [System.Diagnostics.Stopwatch]::StartNew()
+        while ($clock.ElapsedMilliseconds -lt $TimeoutMilliseconds) {
+            foreach ($client in $clients) {
+                if ($client.Connected) { return $true }
+            }
+            if ($attempts.Count -eq 0 -or @($attempts | Where-Object { -not $_.IsCompleted }).Count -eq 0) {
+                break
+            }
+            Start-Sleep -Milliseconds 50
+        }
+        foreach ($client in $clients) {
+            if ($client.Connected) { return $true }
+        }
+        return $false
+    } finally {
+        foreach ($client in $clients) {
+            try { $client.Close() } catch { Write-Verbose "Probe socket close failed: $($_.Exception.Message)" }
+        }
     }
 }
 
 #===========================================================================
 # Headless runs never build a window
 #===========================================================================
+#
+# scripts/start.ps1 has already rejected unknown names, unknown actions and conflicting modes
+# (exit 4) and picked one run mode. Every headless mode honours -DryRun ($sync.DryRun).
 
-if ($Preset -or $Config) {
+$kaanRunMode = if ($script:KaanRunMode) { $script:KaanRunMode } else { "Gui" }
+$kaanDryRun = [bool]$sync.DryRun
+
+if ($kaanRunMode -ne "Gui" -and $kaanRunMode -ne "Terminal") {
     $headlessCode = 1
+
+    # Turns what a fast path returned into an exit code. Success has to be reported: a $true or
+    # a result whose Success is set. Nothing at all, or any $false, is a failure.
+    $kaanExitCodeFromResult = {
+        param([object[]]$Output)
+        $reportedSuccess = $false
+        foreach ($item in @($Output)) {
+            if ($null -eq $item) { continue }
+            if ($item -is [bool]) {
+                if (-not $item) { return 1 }
+                $reportedSuccess = $true
+                continue
+            }
+            $successProperty = $item.PSObject.Properties["Success"]
+            if ($null -ne $successProperty) {
+                if (-not [bool]$successProperty.Value) { return 1 }
+                $reportedSuccess = $true
+            }
+        }
+        if ($reportedSuccess) { return 0 }
+        return 1
+    }
+
     try {
-        Initialize-WinUtilRunspacePool | Out-Null
+        # What the run selects: a preset, a config file and/or apps. QuickTweak is the Gaming
+        # preset; InstallApps with -OnlyApps installs those apps without the menu.
+        $kaanSelection = $null
+        if ($kaanRunMode -eq "Selection") {
+            $kaanSelection = @{ Preset = $Preset; Config = $Config; Apps = @($OnlyApps) }
+        } elseif ($kaanRunMode -eq "Action" -and $Action -eq "QuickTweak") {
+            $kaanSelection = @{ Preset = "Gaming"; Config = $null; Apps = @() }
+        } elseif ($kaanRunMode -eq "Action" -and $Action -eq "InstallApps" -and @($OnlyApps | Where-Object { -not [string]::IsNullOrWhiteSpace($_) }).Count -gt 0) {
+            $kaanSelection = @{ Preset = $null; Config = $null; Apps = @($OnlyApps) }
+        }
 
-        if ($Preset) {
-            if (-not $sync.configs.preset.$Preset) {
-                throw "There is no preset called '$Preset'. Available: $(($sync.configs.preset.PSObject.Properties.Name) -join ', ')"
+        $kaanInvalidArgument = $null
+        $kaanPresetName = $null
+        $kaanAppKeys = New-Object System.Collections.Generic.List[string]
+        if ($null -ne $kaanSelection) {
+            if (-not [string]::IsNullOrWhiteSpace($kaanSelection.Preset)) {
+                $kaanPresetProperty = $null
+                if ($null -ne $sync.configs.preset) {
+                    $kaanPresetProperty = $sync.configs.preset.PSObject.Properties[([string]$kaanSelection.Preset).Trim()]
+                }
+                if ($null -eq $kaanPresetProperty) {
+                    $kaanPresetNames = if ($null -ne $sync.configs.preset) { @($sync.configs.preset.PSObject.Properties.Name) -join ", " } else { "(preset.json yuklenmedi)" }
+                    $kaanInvalidArgument = "There is no preset called '$($kaanSelection.Preset)'. Gecerli hazir ayarlar: $kaanPresetNames"
+                } else {
+                    $kaanPresetName = $kaanPresetProperty.Name
+                }
             }
-            Write-WinUtilLog -Component "AutoRun" -Message "Applying preset '$Preset'."
-            # SkipUnknown so a retired entry in a preset is named and stepped over rather than
-            # ending a headless run that has nobody to read the error
-            $skipped = @(Update-WinUtilSelections -flatJson $sync.configs.preset.$Preset -SkipUnknown)
-            if ($skipped.Count -gt 0) {
-                Write-WinUtilLog -Level "WARN" -Component "AutoRun" -Message "Preset '$Preset' names $($skipped.Count) entr(y/ies) this version does not have: $($skipped -join ', ')"
+
+            # -OnlyApps arrives as one "a,b" string through powershell -File, so commas are split
+            # here. A token may be the catalog key (with or without WPFInstall) or a winget id.
+            $kaanAppTokens = @($kaanSelection.Apps | ForEach-Object { ([string]$_).Split(",") } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+            if ($null -eq $kaanInvalidArgument -and $kaanAppTokens.Count -gt 0) {
+                $kaanAppLookup = New-Object "System.Collections.Generic.Dictionary[string,string]" ([StringComparer]::OrdinalIgnoreCase)
+                foreach ($kaanAppEntry in $sync.configs.applicationsHashtable.GetEnumerator()) {
+                    $kaanAppLookup[$kaanAppEntry.Key] = $kaanAppEntry.Key
+                    $kaanAppLookup[$kaanAppEntry.Key.Substring("WPFInstall".Length)] = $kaanAppEntry.Key
+                }
+                foreach ($kaanAppEntry in $sync.configs.applicationsHashtable.GetEnumerator()) {
+                    $kaanWingetId = [string]$kaanAppEntry.Value.winget
+                    if (-not [string]::IsNullOrWhiteSpace($kaanWingetId) -and -not $kaanAppLookup.ContainsKey($kaanWingetId)) {
+                        $kaanAppLookup[$kaanWingetId] = $kaanAppEntry.Key
+                    }
+                }
+                $kaanUnknownApps = New-Object System.Collections.Generic.List[string]
+                foreach ($kaanAppToken in $kaanAppTokens) {
+                    if ($kaanAppLookup.ContainsKey($kaanAppToken)) {
+                        if (-not $kaanAppKeys.Contains($kaanAppLookup[$kaanAppToken])) {
+                            $kaanAppKeys.Add($kaanAppLookup[$kaanAppToken])
+                        }
+                    } else {
+                        $kaanUnknownApps.Add($kaanAppToken)
+                    }
+                }
+                if ($kaanUnknownApps.Count -gt 0) {
+                    $kaanInvalidArgument = "Katalogda olmayan uygulama(lar): $($kaanUnknownApps -join ', ')"
+                }
             }
         }
 
-        # Both may be given: the preset sets a baseline and the config adds to it
-        if ($Config) {
-            Write-WinUtilLog -Component "AutoRun" -Message "Importing selections from '$Config'."
-            Invoke-WPFImpex -type "import" -Config $Config -Merge:([bool]$Preset) -ThrowOnError
-        }
+        if ($null -ne $kaanInvalidArgument) {
+            Write-Host "[KaanUtil] $kaanInvalidArgument" -ForegroundColor Red
+            $headlessCode = 4
+        } else {
+            Initialize-WinUtilRunspacePool | Out-Null
 
-        $summary = Invoke-WinUtilAutoRun
-        $headlessCode = Write-WinUtilAutoRunSummary -Summary $summary
+            if ($null -ne $kaanSelection) {
+                if ($kaanPresetName) {
+                    Write-WinUtilLog -Component "AutoRun" -Message "Applying preset '$kaanPresetName'."
+                    # SkipUnknown so a retired entry in a preset is named and stepped over rather than
+                    # ending a headless run that has nobody to read the error
+                    $skipped = @(Update-WinUtilSelections -flatJson $sync.configs.preset.$kaanPresetName -SkipUnknown)
+                    if ($skipped.Count -gt 0) {
+                        Write-WinUtilLog -Level "WARN" -Component "AutoRun" -Message "Preset '$kaanPresetName' names $($skipped.Count) entr(y/ies) this version does not have: $($skipped -join ', ')"
+                    }
+                }
+
+                # Both may be given: the preset sets a baseline and the config adds to it
+                if (-not [string]::IsNullOrWhiteSpace($kaanSelection.Config)) {
+                    Write-WinUtilLog -Component "AutoRun" -Message "Importing selections from '$($kaanSelection.Config)'."
+                    Invoke-WPFImpex -type "import" -Config $kaanSelection.Config -Merge:([bool]$kaanPresetName) -ThrowOnError
+                }
+
+                if ($kaanAppKeys.Count -gt 0) {
+                    Write-WinUtilLog -Component "AutoRun" -Message "Selecting $($kaanAppKeys.Count) app(s): $($kaanAppKeys -join ', ')"
+                    [void](Update-WinUtilSelections -flatJson $kaanAppKeys.ToArray())
+                }
+
+                if ($kaanDryRun) {
+                    # The selection lists are only data; nothing below this line runs in DryRun
+                    $kaanPlanned = 0
+                    Write-Host "`n[DryRun] Secilenler uygulanmayacak. Plan:" -ForegroundColor Yellow
+                    foreach ($kaanListName in @("selectedTweaks", "selectedToggles", "selectedFeatures", "selectedApps", "selectedAppx", "selectedCrysisTweaks", "selectedCrysisConfigs")) {
+                        $kaanListItems = @($sync[$kaanListName])
+                        if ($kaanListItems.Count -gt 0) {
+                            $kaanPlanned += $kaanListItems.Count
+                            Write-Host ("  {0} ({1}): {2}" -f $kaanListName, $kaanListItems.Count, ($kaanListItems -join ", "))
+                        }
+                    }
+                    Write-WinUtilLog -Component "AutoRun" -Message "[DryRun] $kaanPlanned item(s) would be applied; nothing was changed."
+                    $headlessCode = if ($kaanPlanned -gt 0) { 0 } else { 2 }
+                } else {
+                    $summary = Invoke-WinUtilAutoRun
+                    $headlessCode = Write-WinUtilAutoRunSummary -Summary $summary
+                }
+            } else {
+                switch ($kaanRunMode) {
+                    "ApplyAll" {
+                        $headlessCode = & $kaanExitCodeFromResult @(Invoke-KaanApplyAll -DryRun:$kaanDryRun)
+                    }
+                    "Undo" {
+                        $headlessCode = & $kaanExitCodeFromResult @(Invoke-KaanUndoAll -DryRun:$kaanDryRun)
+                    }
+                    "Action" {
+                        Write-WinUtilLog -Component "Action" -Message "Fast path '$Action' starting$(if ($kaanDryRun) { ' (DryRun)' })."
+                        switch -Exact ($Action) {
+                            "CpuParking" {
+                                $headlessCode = & $kaanExitCodeFromResult @(Disable-KaanCpuParking -DryRun:$kaanDryRun)
+                            }
+                            "MemoryPurge" {
+                                $headlessCode = & $kaanExitCodeFromResult @(Invoke-KaanMemoryPurge -DryRun:$kaanDryRun)
+                            }
+                            "UpdateDNS" {
+                                $headlessCode = & $kaanExitCodeFromResult @(Set-KaanNextDnsDoH -Provider "NextDNS" -ProfileId "23eaec" -DoHPolicy 2 -SaveState -DryRun:$kaanDryRun)
+                            }
+                            "DPIBypass" {
+                                $headlessCode = & $kaanExitCodeFromResult @(Install-KaanGoodbyeDpi -DryRun:$kaanDryRun)
+                            }
+                            "CrysisDaye" {
+                                $headlessCode = & $kaanExitCodeFromResult @(Invoke-KaanCrysisDayiBatch -DryRun:$kaanDryRun)
+                            }
+                            "RestorePoint" {
+                                $headlessCode = & $kaanExitCodeFromResult @(Invoke-KaanRestorePoint -DryRun:$kaanDryRun)
+                            }
+                            "StealerScan" {
+                                # Read-only scan; findings are reported, not acted on
+                                $kaanFindings = @(Invoke-KaanStealerHunter | Where-Object { $null -ne $_ })
+                                Write-Host "`n[StealerScan] Bulgu sayisi: $($kaanFindings.Count)" -ForegroundColor $(if ($kaanFindings.Count -gt 0) { "Yellow" } else { "Green" })
+                                if ($kaanFindings.Count -gt 0) { $kaanFindings | Format-Table -AutoSize -Wrap | Out-Host }
+                                $headlessCode = 0
+                            }
+                            "PersistenceScan" {
+                                $kaanFindings = @(Invoke-KaanPersistenceScan -DryRun:$kaanDryRun | Where-Object { $null -ne $_ })
+                                Write-Host "`n[PersistenceScan] Bulgu sayisi: $($kaanFindings.Count)" -ForegroundColor $(if ($kaanFindings.Count -gt 0) { "Yellow" } else { "Green" })
+                                if ($kaanFindings.Count -gt 0) { $kaanFindings | Format-Table -AutoSize -Wrap | Out-Host }
+                                $headlessCode = 0
+                            }
+                            "SecurityDashboard" {
+                                $kaanDashboard = Get-KaanSecurityDashboard
+                                if ($null -eq $kaanDashboard) {
+                                    Write-Host "Guvenlik durumu okunamadi." -ForegroundColor Red
+                                    $headlessCode = 1
+                                } else {
+                                    $kaanDashboard | Format-List | Out-Host
+                                    $headlessCode = 0
+                                }
+                            }
+                            "DiagReport" {
+                                $kaanReportPath = @(Export-KaanDiagnosticsReport -DryRun:$kaanDryRun | Where-Object { $_ -is [string] -and -not [string]::IsNullOrWhiteSpace($_) }) | Select-Object -Last 1
+                                if (-not $kaanReportPath) {
+                                    $headlessCode = 1
+                                } elseif ($kaanDryRun) {
+                                    # Nothing was written; the path is only where it would go
+                                    Write-Host "[DryRun] Rapor yazilmadi; planlanan yol: $kaanReportPath" -ForegroundColor Yellow
+                                    $headlessCode = 0
+                                } elseif (Test-Path -LiteralPath $kaanReportPath -PathType Leaf) {
+                                    Write-Host "Rapor: $kaanReportPath" -ForegroundColor Green
+                                    $headlessCode = 0
+                                } else {
+                                    Write-Host "Rapor dosyasi olusmadi: $kaanReportPath" -ForegroundColor Red
+                                    $headlessCode = 1
+                                }
+                            }
+                            "InstallApps" {
+                                # The interactive catalog; -OnlyApps runs above as a selection instead
+                                Show-KaanAppsMenu
+                                $headlessCode = 0
+                            }
+                            default {
+                                Write-Host "[KaanUtil] Bilinmeyen hizli eylem: '$Action'" -ForegroundColor Red
+                                $headlessCode = 4
+                            }
+                        }
+                    }
+                }
+            }
+        }
     } catch {
         Write-WinUtilErrorRecord -ErrorRecord $_ -Component "AutoRun" -Context "Headless run"
-        Write-Host "WinUtil could not complete the headless run: $($_.Exception.Message)" -ForegroundColor Red
+        Write-Host "KaanUtil islemi tamamlayamadi: $($_.Exception.Message)" -ForegroundColor Red
         $headlessCode = 1
     } finally {
         Close-WinUtilRunspacePool
         [System.GC]::Collect()
-        Remove-WinUtilTempScript
         Stop-Transcript | Out-Null
     }
 
     # An isolated elevated child and an explicit file launch own their process. The documented
     # in-memory invocation runs inside the caller's terminal and must return without closing it.
     if ($env:WINUTIL_HEADLESS_CHILD -eq "1" -or $script:WinUtilIsFileProcess) {
+        # The elevated child (started by scripts/start.ps1 from a non-elevated shell) has its own
+        # console, which closes on exit: the findings, the score or the error would be gone before
+        # anyone read them, and the parent only receives the exit code. -Unattended, a
+        # -NonInteractive host and redirected input never wait.
+        if ($env:WINUTIL_HEADLESS_CHILD -eq "1" -and -not $sync.Unattended -and [Environment]::UserInteractive) {
+            $kaanCanWaitForKey = -not (@([Environment]::GetCommandLineArgs() | Where-Object {
+                ([string]$_).StartsWith("-non", [StringComparison]::OrdinalIgnoreCase)
+            }).Count -gt 0)
+            try {
+                if ([Console]::IsInputRedirected) { $kaanCanWaitForKey = $false }
+            } catch {
+                $kaanCanWaitForKey = $false
+            }
+            if ($kaanCanWaitForKey) {
+                Write-Host ""
+                Write-Host "Sonuc kodu: $headlessCode. Gunluk: $($sync.transcriptPath)" -ForegroundColor DarkGray
+                Write-Host "Pencereyi kapatmak icin bir tusa basin..." -ForegroundColor Cyan
+                try {
+                    [void]$Host.UI.RawUI.ReadKey("NoEcho,IncludeKeyDown")
+                } catch {
+                    Write-Verbose "No key could be read: $($_.Exception.Message)"
+                }
+            }
+        }
         exit $headlessCode
     }
     $global:LASTEXITCODE = $headlessCode
     return $headlessCode
+}
+
+#===========================================================================
+# Console dashboard (-Terminal / -TUI)
+#===========================================================================
+
+if ($kaanRunMode -eq "Terminal") {
+    $terminalCode = 0
+    try {
+        Initialize-WinUtilRunspacePool | Out-Null
+        Show-KaanDashboard
+    } catch {
+        Write-WinUtilErrorRecord -ErrorRecord $_ -Component "Terminal" -Context "Console dashboard"
+        Write-Host "Konsol panosu hata ile kapandi: $($_.Exception.Message)" -ForegroundColor Red
+        $terminalCode = 1
+    } finally {
+        Close-WinUtilRunspacePool
+        [System.GC]::Collect()
+        Stop-Transcript | Out-Null
+    }
+
+    $global:LASTEXITCODE = $terminalCode
+    if ($script:WinUtilIsFileProcess) { exit $terminalCode }
+    return $terminalCode
 }
 
 #===========================================================================
@@ -117,6 +393,17 @@ if ($Preset -or $Config) {
 # thread failed with. Work started from the interface goes to the worker pool through
 # Start-WinUtilJob, so neither the window nor this thread is ever blocked by it.
 
+# No network: open on a tab that works offline. The Install tab stays usable for anything
+# local; only an explicit -Offline ($PARAM_OFFLINE) disables it.
+if (-not $sync.Offline) {
+    if (-not (Test-KaanInternetConnection -TimeoutMilliseconds 3000)) {
+        $sync.Offline = $true
+        $sync.OfflineSource = "Probe"
+        Write-WinUtilLog -Level "WARN" -Component "Network" -Message "Internet baglantisi bulunamadi; yerel ozellikler calisir, indirme gerektirenler hata verir."
+    }
+}
+$sync.StartTab = if ($sync.Offline) { "WPFTab2BT" } else { "WPFTab1BT" }
+
 $sync.UIRunspace = [runspacefactory]::CreateRunspace($Host, (New-WinUtilSessionState))
 $sync.UIRunspace.ApartmentState = "STA"
 $sync.UIRunspace.ThreadOptions = "ReuseThread"
@@ -124,7 +411,12 @@ $sync.UIRunspace.Open()
 
 $uiShell = [powershell]::Create()
 $uiShell.Runspace = $sync.UIRunspace
-[void]$uiShell.AddScript({ Start-WinUtilUserInterface })
+# Windows PowerShell 5.1 gives a runspace the host's culture, so the pin from start.ps1 is
+# repeated on the interface thread
+[void]$uiShell.AddScript({
+    [System.Threading.Thread]::CurrentThread.CurrentCulture = [System.Globalization.CultureInfo]::InvariantCulture
+    Start-WinUtilUserInterface
+})
 
 Write-WinUtilLog -Component "UI" -Message "Starting the interface thread."
 $uiHandle = $uiShell.BeginInvoke()
@@ -162,8 +454,7 @@ Wait-WinUtilRemainingWork
 Close-WinUtilRunspacePool
 [System.GC]::Collect()
 
-Remove-WinUtilTempScript
-Write-Host "Bye bye!" -ForegroundColor Cyan
+Write-Host "Gule gule!" -ForegroundColor Cyan
 Stop-Transcript
 
 if ($uiFailed) {
@@ -171,3 +462,6 @@ if ($uiFailed) {
     if ($script:WinUtilIsFileProcess) { exit 1 }
     return 1
 }
+
+# Native tools run from the window leave their own exit codes behind; the run itself succeeded
+$global:LASTEXITCODE = 0

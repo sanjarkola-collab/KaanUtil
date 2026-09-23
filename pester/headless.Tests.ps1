@@ -37,8 +37,37 @@ BeforeAll {
 }
 
 Describe "Headless entry point" {
-    It "handles preset and config through one path" {
-        $script:mainScript | Should -Match 'if \(\$Preset -or \$Config\) \{'
+    It "handles preset, config and app lists through one selection path" {
+        $script:startScript | Should -Match "elseif \(\`$kaanHasPreset -or \`$kaanHasConfig -or \`$kaanHasOnlyApps\) \{ 'Selection' \}"
+        $script:mainScript | Should -Match 'if \(\$kaanRunMode -ne "Gui" -and \$kaanRunMode -ne "Terminal"\) \{'
+        $script:mainScript | Should -Match '\$kaanSelection = @\{ Preset = \$Preset; Config = \$Config; Apps = @\(\$OnlyApps\) \}'
+    }
+
+    It "treats every mode that opens no window as headless, so elevation waits for its outcome" {
+        $script:startScript | Should -Match "\`$script:KaanIsHeadless = \`$script:KaanRunMode -ne 'Gui' -and \`$script:KaanRunMode -ne 'Terminal'"
+        $script:startScript | Should -Match 'if \(\$script:KaanIsHeadless\) \{'
+    }
+
+    It "declares the launcher switches instead of dropping them into `$args" {
+        $startAst = [System.Management.Automation.Language.Parser]::ParseInput($script:startScript, [ref]$null, [ref]$null)
+        $declared = @($startAst.ParamBlock.Parameters | ForEach-Object { $_.Name.VariablePath.UserPath })
+        foreach ($name in @("Config", "Preset", "Offline", "DryRun", "Action", "Terminal", "TUI", "Gui", "ApplyAll", "Undo", "OnlyApps", "Unattended")) {
+            $declared | Should -Contain $name
+        }
+        @($startAst.ParamBlock.Attributes | Where-Object { $_.TypeName.Name -eq "CmdletBinding" }).Count | Should -Be 1
+        # A fixed list drifted from config/preset.json; presets are checked at run time instead
+        @($startAst.ParamBlock.Parameters | Where-Object { $_.Name.VariablePath.UserPath -eq "Preset" } | ForEach-Object { $_.Attributes } | Where-Object { $_.TypeName.Name -eq "ValidateSet" }).Count | Should -Be 0
+    }
+
+    It "hands -DryRun, the root folder and the run mode to every runspace through `$sync" {
+        $script:startScript | Should -Match '\$sync\.DryRun = \[bool\]\$DryRun'
+        $script:startScript | Should -Match '\$sync\.KaanRoot = '
+        $script:startScript | Should -Match '\$sync\.KaanRunMode = \$script:KaanRunMode'
+        $script:startScript | Should -Match 'CurrentCulture = \[System\.Globalization\.CultureInfo\]::InvariantCulture'
+    }
+
+    It "never applies selections in a DryRun headless run" {
+        $script:mainScript | Should -Match '(?s)if \(\$kaanDryRun\) \{.*?\$headlessCode = if \(\$kaanPlanned -gt 0\) \{ 0 \} else \{ 2 \}\s*\} else \{\s*\$summary = Invoke-WinUtilAutoRun'
     }
 
     It "returns an outcome without exiting an in-memory caller" {
@@ -53,7 +82,7 @@ Describe "Headless entry point" {
 
     It "recognizes explicit and positional direct file targets as process-owning" {
         . ([scriptblock]::Create($script:fileProcessFunction))
-        $winUtilPath = Join-Path $script:repoRoot "winutil.ps1"
+        $winUtilPath = Join-Path $script:repoRoot "output\KaanUtil.ps1"
         $wrapperPath = Join-Path $TestDrive "wrapper.ps1"
 
         Test-WinUtilOwnsFileProcess -ScriptPath $winUtilPath -CommandLineArgs @("pwsh.dll", "-File", $winUtilPath) | Should -BeTrue
@@ -149,8 +178,16 @@ exit 23
             return
         }
 
-        & (Join-Path $script:repoRoot "Compile.ps1")
-        $compiledPath = Join-Path $script:repoRoot "winutil.ps1"
+        # Compiled from a copy so the test never rewrites the working tree's output folder
+        $buildRoot = Join-Path $TestDrive "headless-build"
+        New-Item -ItemType Directory -Path $buildRoot -Force | Out-Null
+        foreach ($folder in @("scripts", "functions", "config", "xaml")) {
+            Copy-Item -LiteralPath (Join-Path $script:repoRoot $folder) -Destination $buildRoot -Recurse -Force
+        }
+        Copy-Item -LiteralPath (Join-Path $script:repoRoot "Compile.ps1") -Destination $buildRoot -Force
+        & (Join-Path $buildRoot "Compile.ps1") | Out-Null
+        $LASTEXITCODE | Should -Be 0
+        $compiledPath = Join-Path $buildRoot "output\KaanUtil.ps1"
         $missingConfig = Join-Path $TestDrive "missing-config.json"
         $wrapperPath = Join-Path $TestDrive "compiled-winutil-wrapper.ps1"
         @'
@@ -370,7 +407,7 @@ Describe "Write-WinUtilAutoRunSummary" {
 Describe "Update-WinUtilSelections" {
     BeforeEach {
         $global:sync = [hashtable]::Synchronized(@{})
-        foreach ($list in @("selectedApps","selectedTweaks","selectedToggles","selectedFeatures","selectedAppx")) {
+        foreach ($list in @("selectedApps","selectedTweaks","selectedToggles","selectedFeatures","selectedAppx","selectedCrysisTweaks","selectedCrysisConfigs")) {
             $sync.$list = [System.Collections.Generic.List[string]]::new()
         }
         # The selection sorter now checks each key against the real catalogue before taking it,
@@ -380,6 +417,8 @@ Describe "Update-WinUtilSelections" {
             appxHashtable         = @{ "WPFAppxBing" = @{} }
             tweaks                = [pscustomobject]@{ "WPFTweaksDiskCleanup" = @{}; "WPFToggleDarkMode" = @{} }
             feature               = [pscustomobject]@{ "WPFFeaturesdotnet" = @{} }
+            crysistweaks          = [pscustomobject]@{}
+            crysisconfig          = [pscustomobject]@{}
         }
         Mock Write-WinUtilLog { }
     }

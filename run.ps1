@@ -78,6 +78,18 @@ try {
 # Yerel klon icinde miyiz? ($PSScriptRoot "irm | iex" ile bostur.)
 $localCompiled = $null
 if (-not [string]::IsNullOrWhiteSpace($PSScriptRoot)) {
+    # KLON ONCE YEREL DERLENIR. output\KaanUtil.ps1 git'e girmez (.gitignore); taze bir
+    # klonda yoktur ve onceki surum bu yuzden paketi internetten indiriyordu - hem cevrimdisi
+    # calismiyordu hem de kullanicinin elindeki kaynak yerine yayindaki surumu calistiriyordu.
+    # Start-KaanUtil.ps1 gerekirse derler, derlenmis betik de yonetici yetkisini kendisi ister.
+    $localLauncher = Join-Path $PSScriptRoot "Start-KaanUtil.ps1"
+    if ((Test-Path -LiteralPath $localLauncher -PathType Leaf) -and
+        (Test-Path -LiteralPath (Join-Path $PSScriptRoot "Compile.ps1") -PathType Leaf)) {
+        Write-Host "[KaanUtil] Yerel kaynak agaci bulundu; Start-KaanUtil.ps1 ile baslatiliyor." -ForegroundColor Cyan
+        & powershell.exe -NoProfile -ExecutionPolicy Bypass -STA -File $localLauncher
+        exit $LASTEXITCODE
+    }
+
     $candidate = Join-Path $PSScriptRoot "output\KaanUtil.ps1"
     if (Test-Path -LiteralPath $candidate -PathType Leaf) { $localCompiled = $candidate }
 }
@@ -120,7 +132,7 @@ if (-not $isAdmin) {
         }
         $bootstrap = "`$env:KAANUTIL_REF = '$Ref'; " +
                      "[System.Net.ServicePointManager]::SecurityProtocol = 3072; " +
-                     "irm $KaanRawBase/run.ps1 | iex"
+                     "irm -Uri '$KaanRawBase/run.ps1' -UseBasicParsing -TimeoutSec 60 | iex"
         @("-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", "`"& { $bootstrap }`"")
     }
 
@@ -189,7 +201,8 @@ try {
     # yerlestirdigi dosyayi calistirma (TOCTOU) riskini kaldirir.
     New-Item -ItemType Directory -Path $workDir -Force -ErrorAction Stop | Out-Null
 
-    Invoke-WebRequest -Uri $remoteUrl -OutFile $payloadPath -UseBasicParsing -ErrorAction Stop
+    # Acik zaman asimlari: yanit vermeyen bir baglanti kurulumu sonsuza dek bekletmesin.
+    Invoke-WebRequest -Uri $remoteUrl -OutFile $payloadPath -UseBasicParsing -TimeoutSec 120 -ErrorAction Stop
     $actualHash = (Get-FileHash -LiteralPath $payloadPath -Algorithm SHA256).Hash.ToUpperInvariant()
 
     if ($SkipIntegrityCheck) {
@@ -197,7 +210,12 @@ try {
     } else {
         $expectedHash = $null
         try {
-            $checksumText = (New-Object System.Net.WebClient).DownloadString($checksumUrl)
+            $checksumResponse = Invoke-WebRequest -Uri $checksumUrl -UseBasicParsing -TimeoutSec 30 -ErrorAction Stop
+            $checksumText = if ($checksumResponse.Content -is [byte[]]) {
+                [System.Text.Encoding]::UTF8.GetString($checksumResponse.Content)
+            } else {
+                [string]$checksumResponse.Content
+            }
             foreach ($line in ($checksumText -split "`r?`n")) {
                 if ($line -match '^\s*([0-9A-Fa-f]{64})\s+\*?KaanUtil\.ps1\s*$') {
                     $expectedHash = $Matches[1].ToUpperInvariant()
@@ -209,17 +227,16 @@ try {
             # Private depoda raw.githubusercontent.com anonim okumayi 404 ile
             # reddeder. Bu, "paket bozuk" gibi okunuyordu; sebep acikca yazilir.
             #
-            # OLCULDU: WebClient.DownloadString'in firlattigi istisna zinciri
-            #   katman 0 = MethodInvocationException  (Response ozelligi YOK)
-            #   katman 1 = System.Net.WebException    (Response.StatusCode = 404)
-            # Bu yuzden dogrudan $_.Exception.Response'a bakan bir kosul HER
-            # ZAMAN $false olur ve dal HIC calismaz. Zincir yurunur.
+            # HTTP durum kodu istisna ZINCIRINDE aranir: Windows PowerShell 5.1
+            # System.Net.WebException (Response = HttpWebResponse), PowerShell 7
+            # HttpResponseException (Response = HttpResponseMessage) firlatir ve kod
+            # bir sarmalayicinin icinde gelebilir. Ikisinde de Response.StatusCode vardir.
             $httpStatus = 0
             $probe = $_.Exception
             $probeDepth = 0
             while ($probe -and $probeDepth -lt 6) {
-                if ($probe -is [System.Net.WebException] -and $probe.Response) {
-                    try { $httpStatus = [int]([System.Net.HttpWebResponse]$probe.Response).StatusCode } catch { $httpStatus = 0 }
+                if ($null -ne $probe.PSObject.Properties['Response'] -and $null -ne $probe.Response) {
+                    try { $httpStatus = [int]$probe.Response.StatusCode } catch { $httpStatus = 0 }
                     break
                 }
                 $probe = $probe.InnerException

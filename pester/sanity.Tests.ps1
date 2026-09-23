@@ -71,7 +71,9 @@ if ($failed.Count -gt 0) {
 Describe "PowerShell source sanity" {
     $scriptCases = @(
         "Compile.ps1",
-        "windev.ps1",
+        "Start-KaanUtil.ps1",
+        "run.ps1",
+        "Test-KaanIntegrity.ps1",
         "scripts\start.ps1",
         "scripts\main.ps1"
     ) | ForEach-Object {
@@ -92,7 +94,9 @@ Describe "PowerShell source sanity" {
     It "parses WinUtil source files with Windows PowerShell when available" {
         $sourcePaths = @(
             Join-Path $script:repoRoot "Compile.ps1"
-            Join-Path $script:repoRoot "windev.ps1"
+            Join-Path $script:repoRoot "Start-KaanUtil.ps1"
+            Join-Path $script:repoRoot "run.ps1"
+            Join-Path $script:repoRoot "Test-KaanIntegrity.ps1"
             Join-Path $script:repoRoot "scripts\start.ps1"
             Join-Path $script:repoRoot "scripts\main.ps1"
             Get-ChildItem -Path (Join-Path $script:repoRoot "functions") -Filter *.ps1 -Recurse | Select-Object -ExpandProperty FullName
@@ -102,27 +106,46 @@ Describe "PowerShell source sanity" {
     }
 }
 
-Describe "Compiled WinUtil sanity" {
+Describe "Compiled KaanUtil sanity" {
     BeforeAll {
-        $script:compiledPath = Join-Path $script:repoRoot "winutil.ps1"
-
-        Push-Location $script:repoRoot
-        try {
-            & (Join-Path $script:repoRoot "Compile.ps1")
-        } finally {
-            Pop-Location
+        # Compiled from a copy: a test run must not rewrite the working tree's output folder
+        $script:buildRoot = Join-Path $TestDrive "sanity-build"
+        New-Item -ItemType Directory -Path $script:buildRoot -Force | Out-Null
+        foreach ($folder in @("scripts", "functions", "config", "xaml")) {
+            Copy-Item -LiteralPath (Join-Path $script:repoRoot $folder) -Destination $script:buildRoot -Recurse -Force
         }
+        Copy-Item -LiteralPath (Join-Path $script:repoRoot "Compile.ps1") -Destination $script:buildRoot -Force
+        foreach ($optionalInput in @("tools\autounattend.xml", "tools\DriverManager.ps1", "assets\KaanProfile.ps1", "assets\offline\manifest.json")) {
+            $optionalSource = Join-Path $script:repoRoot $optionalInput
+            if (Test-Path -LiteralPath $optionalSource -PathType Leaf) {
+                $optionalTarget = Join-Path $script:buildRoot $optionalInput
+                New-Item -ItemType Directory -Path (Split-Path -Parent $optionalTarget) -Force | Out-Null
+                Copy-Item -LiteralPath $optionalSource -Destination $optionalTarget -Force
+            }
+        }
+
+        $script:compiledPath = Join-Path $script:buildRoot "output\KaanUtil.ps1"
+        & (Join-Path $script:buildRoot "Compile.ps1") | Out-Null
+        $script:compileExitCode = $LASTEXITCODE
     }
 
-    It "generates winutil.ps1" {
+    It "generates output\KaanUtil.ps1 and nothing else" {
+        $script:compileExitCode | Should -Be 0
         Test-Path -Path $script:compiledPath | Should -BeTrue
+        Test-Path -Path (Join-Path $script:buildRoot "winutil.ps1") | Should -BeFalse
+        Test-Path -Path (Join-Path $script:buildRoot "output\winutil.ps1") | Should -BeFalse
     }
 
-    It "parses compiled winutil.ps1 with the current PowerShell parser" {
+    It "writes the compiled script as UTF-8 with BOM" {
+        $bytes = [IO.File]::ReadAllBytes($script:compiledPath)
+        ($bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB -and $bytes[2] -eq 0xBF) | Should -BeTrue
+    }
+
+    It "parses compiled KaanUtil.ps1 with the current PowerShell parser" {
         Test-WinUtilParser -Path $script:compiledPath
     }
 
-    It "parses compiled winutil.ps1 with Windows PowerShell when available" {
+    It "parses compiled KaanUtil.ps1 with Windows PowerShell when available" {
         Invoke-WindowsPowerShellParser -Path $script:compiledPath
     }
 
@@ -132,13 +155,27 @@ Describe "Compiled WinUtil sanity" {
             ('$sync.configs.applications = @' + "'"),
             ('$inputXML = @' + "'"),
             ('$WinUtilAutounattendXml = @' + "'"),
+            '$sync.KaanEmbeddedScripts = @{}',
             "SessionStateVariableEntry",
             "SessionStateFunctionEntry",
             "[runspacefactory]::CreateRunspacePool",
             "[runspacefactory]::CreateRunspace(`$Host, (New-WinUtilSessionState))",
             "function Invoke-WPFRunspace",
-            "function Start-WinUtilJob"
+            "function Start-WinUtilJob",
+            "function Get-KaanAssetPath",
+            "function Resolve-KaanBundledScript"
         )
+        if (Test-Path -LiteralPath (Join-Path $script:repoRoot "assets\offline\manifest.json")) {
+            $requiredSnippets += ('$sync.KaanOfflineManifest = @' + "'")
+        }
+        if (Test-Path -LiteralPath (Join-Path $script:repoRoot "config\locales")) {
+            $requiredSnippets += '$sync.configs.locales = New-Object -TypeName psobject'
+        }
+        foreach ($bundle in @(@("tools\DriverManager.ps1", "DriverManager.ps1"), @("assets\KaanProfile.ps1", "KaanProfile.ps1"))) {
+            if (Test-Path -LiteralPath (Join-Path $script:repoRoot $bundle[0])) {
+                $requiredSnippets += ('$sync.KaanEmbeddedScripts[''' + $bundle[1] + '''] = ''')
+            }
+        }
 
         foreach ($snippet in $requiredSnippets) {
             if (-not $content.Contains($snippet)) {
@@ -147,40 +184,32 @@ Describe "Compiled WinUtil sanity" {
         }
     }
 
-    It "transforms applications config keys with WPFInstall prefixes" {
-        $content = Get-Content -Path $script:compiledPath -Raw
-        $configMatch = [regex]::Match(
-            $content,
-            "(?s)\`$sync\.configs\.applications = @'\r?\n(?<json>.*?)\r?\n'@ \| ConvertFrom-Json"
-        )
-
-        if (-not $configMatch.Success) {
-            throw "Compiled script is missing embedded applications config."
-        }
-
-        $sourceApps = Get-Content -Path (Join-Path $script:repoRoot "config\applications.json") -Raw | ConvertFrom-Json
-        $compiledApps = $configMatch.Groups["json"].Value | ConvertFrom-Json
-
-        foreach ($sourceApp in $sourceApps.PSObject.Properties) {
-            $compiledKey = "WPFInstall$($sourceApp.Name)"
-            if ($compiledApps.PSObject.Properties.Name -notcontains $compiledKey) {
-                throw "Compiled applications config is missing transformed key: $compiledKey"
+    It "embeds every config JSON exactly as written" {
+        $content = [IO.File]::ReadAllText($script:compiledPath)
+        foreach ($configFile in @(Get-ChildItem -LiteralPath (Join-Path $script:repoRoot "config") -Filter *.json -File)) {
+            $configMatch = [regex]::Match(
+                $content,
+                "(?s)\`$sync\.configs\.$([regex]::Escape($configFile.BaseName)) = @'\r\n(?<json>.*?)\r\n'@ \| ConvertFrom-Json"
+            )
+            if (-not $configMatch.Success) {
+                throw "Compiled script is missing embedded config: $($configFile.Name)"
             }
-            if ($compiledApps.PSObject.Properties.Name -contains $sourceApp.Name) {
-                throw "Compiled applications config contains untransformed source key: $($sourceApp.Name)"
-            }
+            $sourceText = [IO.File]::ReadAllText($configFile.FullName, (New-Object System.Text.UTF8Encoding($false)))
+            $configMatch.Groups["json"].Value | Should -BeExactly $sourceText -Because "$($configFile.Name) must not be reserialized"
         }
     }
 
     It "preserves compile source ordering" {
         $content = Get-Content -Path $script:compiledPath -Raw
         $orderedSnippets = @(
+            '# KaanCompileInputs: ',
             '$sync.version =',
             'function Add-SelectedAppsMenuItem',
             ('$sync.configs.applications = @' + "'"),
             ('$inputXML = @' + "'"),
             ('$WinUtilAutounattendXml = @' + "'"),
-            '$uiShell.AddScript({ Start-WinUtilUserInterface })'
+            '#region KaanAppCatalog',
+            '$uiShell = [powershell]::Create()'
         )
 
         $lastIndex = -1
@@ -199,13 +228,22 @@ Describe "Compiled WinUtil sanity" {
 
     It "replaces the generated build date placeholder" {
         $content = Get-Content -Path $script:compiledPath -Raw
-        $expectedBuildDate = Get-Date -Format "yy.MM.dd"
+        $expectedBuildDate = [DateTime]::Now.ToString("yy.MM.dd", [Globalization.CultureInfo]::InvariantCulture)
         $expectedLocalCompile = (-not [string]::Equals($env:GITHUB_ACTIONS, "true", [StringComparison]::OrdinalIgnoreCase)).ToString().ToLowerInvariant()
 
         $content | Should -Not -Match ([regex]::Escape("#{replaceme}"))
         $content | Should -Not -Match ([regex]::Escape("#{islocalcompile}"))
         $content | Should -Match ([regex]::Escape('$sync.version = "' + $expectedBuildDate + '"'))
         $content | Should -Match ([regex]::Escape('$sync.IsLocalCompile = "' + $expectedLocalCompile + '" -eq "true"'))
+    }
+
+    It "brands the console banner and window title as KaanUtil, not WinUtil or Chris Titus Tech" {
+        foreach ($entryScript in @("scripts\start.ps1", "scripts\main.ps1")) {
+            $entryText = Get-Content -Path (Join-Path $script:repoRoot $entryScript) -Raw
+            $entryText | Should -Not -Match 'Chris Titus Tech' -Because "$entryScript prints the startup banner"
+            $entryText | Should -Not -Match 'WindowTitle = "WinUtil"' -Because "$entryScript sets the console title"
+        }
+        (Get-Content -Path $script:compiledPath -Raw) | Should -Match 'WindowTitle = if \(\$sync\.DryRun\) \{ "KaanUtil Pro \[DryRun\]" \} else \{ "KaanUtil Pro" \}'
     }
 }
 

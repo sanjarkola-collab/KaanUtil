@@ -1,11 +1,21 @@
 ﻿<#
 .SYNOPSIS
-    Kaan Windows Toolbox & Security Suite (KaanUtil / WinUtil) Starter
+    KaanUtil baslaticisi: gerekirse yeniden derler ve output\KaanUtil.ps1'i calistirir.
 .DESCRIPTION
-    Yerel kaynakları gerektiğinde yeniden derler ve güncel tek-dosya KaanUtil çıktısını çalıştırır.
+    Yerel kaynaklar derlenmis paketten yeniyse (ya da kaynak dosya sayisi paketteki
+    "# KaanCompileInputs" damgasiyla tutmuyorsa) Compile.ps1 calistirilir. Derleme hatasi
+    baslatmayi durdurur (cikis 3); eski paket sessizce calistirilmaz.
+
+    Parametreler derlenmis betige aynen iletilir. Yalnizca hedefin gercekten tanimladigi
+    parametreler iletilir; tanimlamadigi bir parametre sessizce dusurulmez, cikis 4 olur.
+    -Action, -Preset ve digerlerinin gecerliligini derlenmis betik denetler
+    (scripts/start.ps1 ve scripts/main.ps1) - burada ikinci bir liste tutulmaz.
+
+    Cikis kodlari: 0 basarili, 1 hata, 2 derleyici yok / secim yok, 3 derleme hatasi,
+    4 gecersiz arguman.
 #>
 
-[CmdletBinding()]
+[CmdletBinding(PositionalBinding = $false)]
 param(
     [string]$Preset = "",
     [string]$Config,
@@ -13,6 +23,7 @@ param(
     [switch]$TUI,
     [switch]$Gui,
     [switch]$DryRun,
+    [switch]$Offline,
     [switch]$ApplyAll,
     [switch]$Undo,
     [switch]$Unattended,
@@ -21,17 +32,17 @@ param(
 
     # BILINMEYEN ARGUMANLARI YAKALA.
     #
-    # Sozlesme: gecersiz arguman -> cikis kodu 4. Olcum (onceki surum):
-    #   powershell -File .\Start-KaanUtil.ps1 -BoyleBirParametreYok
-    #     -> "A parameter cannot be found that matches parameter name..."
-    #     -> EXIT 1   (4 DEGIL)
-    # Sebep: baglama hatasi PowerShell HOST'unda, betik govdesi HIC
-    # calismadan olusur; betik onu yakalayamaz. ValueFromRemainingArguments
-    # ile bilinmeyen belirtecler hata yerine bu diziye toplanir ve dogrulamayi
-    # betik KENDISI yapar.
+    # Sozlesme: gecersiz arguman -> cikis kodu 4. Baglama hatasi PowerShell HOST'unda,
+    # betik govdesi HIC calismadan olusur ve 1 dondururdu; ValueFromRemainingArguments ile
+    # bilinmeyen belirtecler bu diziye toplanir ve dogrulamayi betik KENDISI yapar.
     [Parameter(ValueFromRemainingArguments = $true)]
     [string[]]$UnknownArguments
 )
+
+# Hata raporlari 'Write-Error; exit N' bicimindedir. Cagiran 'Stop' tercihiyle calisiyorsa
+# (orn. baslaticinin baglayicisi) Write-Error firlatir ve 2/3/4 kodlari 1'e donusurdu; ayni
+# tercih derlenmis betige de gecip ilk sonlandirmayan hatada hizli yolu bitiriyordu.
+$ErrorActionPreference = 'Continue'
 
 # --- Arguman sozlesmesi: gecersiz giris -> 4 (pahali derlemeden ONCE) -------
 if ($UnknownArguments -and $UnknownArguments.Count -gt 0) {
@@ -39,40 +50,21 @@ if ($UnknownArguments -and $UnknownArguments.Count -gt 0) {
     exit 4
 }
 
-# Gecerli -Action degerleri scripts/main.ps1'deki switch ile AYNI olmalidir.
-# Onceki surumde gecersiz bir -Action once TUM projeyi DERLIYOR, sonra
-# reddediyordu; artik en basta reddedilir.
-# DIKKAT - IKI MOTOR, TEK LISTE: buraya bir eylem eklerken scripts/main.ps1
-# icindeki switch'e de EKLE (ve tersi). Yalniz birini guncellemek, eylemin
-# ya burada "Gecersiz -Action" ile reddedilmesine ya da orada "Bilinmeyen hizli
-# eylem" ile 4 donmesine yol acar - ikisi de KULLANICIYA sessiz bir kirilmadir.
-# 'InstallApps' -> main.ps1 "installapps" -> Show-KaanAppsMenu
-# (baslatici menusundeki [5] Uygulama Kurulumu bu zinciri kullanir).
-$KaanValidActions = @(
-    'QuickTweak', 'UpdateDNS', 'DPIBypass', 'StealerScan', 'PersistenceScan',
-    'SecurityDashboard', 'RestorePoint', 'CpuParking', 'MemoryPurge', 'DiagReport',
-    'InstallApps'
-)
-if (-not [string]::IsNullOrWhiteSpace($Action)) {
-    # Turkce yerelde 'I'.ToLower() noktasiz 'i' verir; karsilastirma
-    # DEGISMEZ kulturle yapilir (bkz. scripts/start.ps1 kultur sabitleyici).
-    $actionMatch = @($KaanValidActions | Where-Object { $_.Equals($Action, [StringComparison]::OrdinalIgnoreCase) })
-    if ($actionMatch.Count -eq 0) {
-        Write-Error ("Gecersiz -Action degeri: '{0}'. Gecerli degerler: {1}" -f $Action, ($KaanValidActions -join ', '))
-        exit 4
-    }
-}
-
 $PSScriptRootResolved = if ($PSScriptRoot) { $PSScriptRoot } else { (Get-Location).Path }
 $targetCompiled = Join-Path $PSScriptRootResolved "output\KaanUtil.ps1"
+# Yalniz Compile.ps1'in gercekten okudugu girdiler. assets\ ve tools\ agaclarinin tamami
+# izlenmez: DriverManager.ps1 calistikca tools\Logs, tools\Reports ve tools\State altina yazar
+# ve her acilista gereksiz bir derleme tetiklerdi.
 $compileInputs = @(
     (Join-Path $PSScriptRootResolved "Compile.ps1"),
     (Join-Path $PSScriptRootResolved "scripts"),
     (Join-Path $PSScriptRootResolved "functions"),
     (Join-Path $PSScriptRootResolved "config"),
     (Join-Path $PSScriptRootResolved "xaml"),
-    (Join-Path $PSScriptRootResolved "assets"),
-    (Join-Path $PSScriptRootResolved "tools")
+    (Join-Path $PSScriptRootResolved "assets\offline\manifest.json"),
+    (Join-Path $PSScriptRootResolved "assets\KaanProfile.ps1"),
+    (Join-Path $PSScriptRootResolved "tools\DriverManager.ps1"),
+    (Join-Path $PSScriptRootResolved "tools\autounattend.xml")
 )
 $needsCompile = -not (Test-Path -LiteralPath $targetCompiled -PathType Leaf)
 if (-not $needsCompile) {
@@ -84,26 +76,44 @@ if (-not $needsCompile) {
 }
 
 # BAYAT PAKET - SILME DURUMU:
-# Yukaridaki denetim yalniz MEVCUT girdilerin zaman damgasina bakar. Bir kaynak
-# dosya SILINDIGINDE hicbir girdi paketten yeni olmaz, yeniden derleme
-# tetiklenmez ve silinen fonksiyonun kodu output/KaanUtil.ps1 icinde YASAR.
-# Compile.ps1 gomdugu dosya sayilarini pakete damgalar; burada ayni sayim
-# yapilip karsilastirilir. Damga yoksa (eski paket) yeniden derlenir.
-# YAPAMAYACAGIN YENIDEN DERLEMEYI TALEP ETME: bu denetim yalnizca derleyici VE
-# kaynak koklari yerindeyken anlamlidir. Sarmalayici, kaynak agaci olmayan bir
-# dizine (yalniz output\KaanUtil.ps1) kopyalanmis olabilir; orada damga
-# aramak "derleyici bulunamadi" (exit 2) uretirdi.
+# Yukaridaki denetim yalniz MEVCUT girdilerin zaman damgasina bakar. Bir kaynak dosya
+# SILINDIGINDE hicbir girdi paketten yeni olmaz ve silinen fonksiyonun kodu paketin icinde
+# yasar. Compile.ps1 gomdugu dosya sayilarini paketin ilk satirina damgalar
+# ("# KaanCompileInputs: functions=N;config=N;locales=N"); burada ayni sayim yapilir.
+# Sayim Compile.ps1 ile BIREBIR ayni kurala uyar: yalniz uzantisi tam .ps1 / .json olanlar.
+# Derleyici veya kaynak agaci yoksa (yalniz output\KaanUtil.ps1 kopyalanmissa) damga
+# aranmaz: yapilamayacak bir derleme talep edilmez.
 $compilerPresent = Test-Path -LiteralPath (Join-Path $PSScriptRootResolved "Compile.ps1") -PathType Leaf
 $functionsRoot = Join-Path $PSScriptRootResolved "functions"
 $configRoot = Join-Path $PSScriptRootResolved "config"
 $sourceTreePresent = (Test-Path -LiteralPath $functionsRoot -PathType Container) -and
                      (Test-Path -LiteralPath $configRoot -PathType Container)
 
+function Get-KaanSourceFileCount {
+    param(
+        [string]$Path,
+        [string]$Extension,
+        [switch]$Recurse
+    )
+
+    if (-not (Test-Path -LiteralPath $Path -PathType Container)) { return 0 }
+    return @(Get-ChildItem -LiteralPath $Path -File -Recurse:$Recurse -Filter "*$Extension" -ErrorAction SilentlyContinue |
+        Where-Object { [string]::Equals($_.Extension, $Extension, [StringComparison]::OrdinalIgnoreCase) }).Count
+}
+
 if (-not $needsCompile -and $compilerPresent -and $sourceTreePresent) {
-    $stamp = [regex]::Match(
-        [IO.File]::ReadAllText($targetCompiled),
-        '^# KaanCompileInputs: functions=(\d+);config=(\d+);locales=(\d+)',
-        [Text.RegularExpressions.RegexOptions]::Multiline)
+    $stampLine = $null
+    try {
+        $stampReader = New-Object System.IO.StreamReader -ArgumentList $targetCompiled, $true
+        try {
+            $stampLine = $stampReader.ReadLine()
+        } finally {
+            $stampReader.Dispose()
+        }
+    } catch {
+        $stampLine = $null
+    }
+    $stamp = [regex]::Match([string]$stampLine, '^# KaanCompileInputs: functions=(\d+);config=(\d+);locales=(\d+)')
 
     if (-not $stamp.Success) {
         # Damgasiz paket ESKI bir derleyiciden gelmistir; silinmis kaynak olup
@@ -111,9 +121,9 @@ if (-not $needsCompile -and $compilerPresent -and $sourceTreePresent) {
         Write-Host "KaanUtil paketinde girdi envanteri damgasi yok; yeniden derleniyor." -ForegroundColor DarkGray
         $needsCompile = $true
     } else {
-        $currentFunctions = @(Get-ChildItem -LiteralPath $functionsRoot -Recurse -Filter "*.ps1" -File -ErrorAction SilentlyContinue).Count
-        $currentConfigs = @(Get-ChildItem -LiteralPath $configRoot -Filter "*.json" -File -ErrorAction SilentlyContinue).Count
-        $currentLocales = @(Get-ChildItem -LiteralPath (Join-Path $configRoot "locales") -Filter "*.json" -File -ErrorAction SilentlyContinue).Count
+        $currentFunctions = Get-KaanSourceFileCount -Path $functionsRoot -Extension ".ps1" -Recurse
+        $currentConfigs = Get-KaanSourceFileCount -Path $configRoot -Extension ".json"
+        $currentLocales = Get-KaanSourceFileCount -Path (Join-Path $configRoot "locales") -Extension ".json"
 
         if ([int]$stamp.Groups[1].Value -ne $currentFunctions -or
             [int]$stamp.Groups[2].Value -ne $currentConfigs -or
@@ -133,9 +143,20 @@ if ($needsCompile) {
         Write-Error "Derleyici bulunamadi: $compilePath"
         exit 2
     }
-    & $compilePath
-    if (-not $?) {
-        Write-Error "KaanUtil derlemesi basarisiz oldu."
+
+    # Compile.ps1 basarisizlikta 'exit 1' ile doner ve onceki paketi degistirmez. Onceki
+    # surum yalniz $? denetliyordu; bos bir paket "basarili" sayilip calistiriliyordu.
+    $global:LASTEXITCODE = 0
+    $compileSucceeded = $true
+    try {
+        & $compilePath
+        if ($LASTEXITCODE -ne 0) { $compileSucceeded = $false }
+    } catch {
+        Write-Host ("Derleyici hata verdi: " + $_.Exception.Message) -ForegroundColor Red
+        $compileSucceeded = $false
+    }
+    if (-not $compileSucceeded) {
+        Write-Error "KaanUtil derlemesi basarisiz oldu; baslatma durduruldu."
         exit 3
     }
 }
@@ -145,34 +166,52 @@ if (-not (Test-Path -LiteralPath $targetCompiled -PathType Leaf)) {
     exit 4
 }
 
-$isHeadlessInvocation = (
-    (-not [string]::IsNullOrWhiteSpace($Preset) -and $Preset -ne "GUI") -or
-    -not [string]::IsNullOrWhiteSpace($Config) -or
-    -not [string]::IsNullOrWhiteSpace($Action) -or
-    $ApplyAll -or
-    $Undo -or
-    ($OnlyApps -and $OnlyApps.Count -gt 0)
-)
+try {
+    $targetCommand = Get-Command -Name $targetCompiled -CommandType ExternalScript -ErrorAction Stop
+} catch {
+    Write-Error ("Derlenmis KaanUtil okunamadi: " + $_.Exception.Message)
+    exit 1
+}
 
-# Nested script `exit N` returns control to this wrapper.  Reset a potentially
-# stale native exit code first, then propagate the compiled application's
-# explicit headless result instead of accidentally reporting success.
+# Yalnizca hedefin tanimladigi parametreler iletilir. Eski bir paket bir parametreyi
+# tanimlamiyorsa (orn. -DryRun) sessizce dusurmek yerine reddedilir: -DryRun'in dusmesi
+# gercek degisiklik demekti.
+$forwardParameters = @{}
+$undeclaredParameters = New-Object System.Collections.Generic.List[string]
+foreach ($boundParameter in $PSBoundParameters.GetEnumerator()) {
+    $parameterName = [string]$boundParameter.Key
+    if ($parameterName -eq 'UnknownArguments') { continue }
+    if ([System.Management.Automation.PSCmdlet]::CommonParameters.Contains($parameterName)) { continue }
+    # -Preset GUI eskiden "pencereyi ac" demekti; hazir ayar degildir
+    if ($parameterName -eq 'Preset' -and ([string]::IsNullOrWhiteSpace([string]$boundParameter.Value) -or
+        [string]::Equals(([string]$boundParameter.Value).Trim(), 'GUI', [StringComparison]::OrdinalIgnoreCase))) { continue }
+    if (-not $targetCommand.Parameters.ContainsKey($parameterName)) {
+        $undeclaredParameters.Add("-$parameterName")
+        continue
+    }
+    $forwardParameters[$parameterName] = $boundParameter.Value
+}
+if ($undeclaredParameters.Count -gt 0) {
+    Write-Error ("Derlenmis paket bu parametre(ler)i tanimlamiyor: {0}. Paketi yeniden derleyin (Compile.ps1)." -f ($undeclaredParameters -join ', '))
+    exit 4
+}
+
+# Ic ice betikteki 'exit N' denetimi bu sarmalayiciya dondurur. Once eski bir yerel cikis kodu
+# sifirlanir, sonra derlenmis betigin acikca bildirdigi sonuc aktarilir. Derlenmis betik her
+# yolda $LASTEXITCODE'u kendisi ayarlar (pencere yolu dahil).
 $global:LASTEXITCODE = 0
-$targetInvocationSucceeded = $false
 $targetExitCode = 1
 try {
-    & $targetCompiled @PSBoundParameters
-    $targetInvocationSucceeded = $?
+    # Bellek ici cagiran icin derlenmis betik sonucu ayrica 'return <kod>' ile dondurur; kod
+    # zaten $LASTEXITCODE'da oldugu icin konsola ciplak bir "0"/"4" basilmaz
+    & $targetCommand @forwardParameters | Where-Object { $_ -isnot [int] }
     $targetExitCode = [int]$global:LASTEXITCODE
+} catch [System.Management.Automation.ParameterBindingException] {
+    Write-Error ("Gecersiz arguman: " + $_.Exception.Message)
+    $targetExitCode = 4
 } catch {
     Write-Error ("Derlenmis KaanUtil calistirilamadi: " + $_.Exception.Message)
-    $targetInvocationSucceeded = $false
     $targetExitCode = 1
 }
 
-if ($isHeadlessInvocation) {
-    if (-not $targetInvocationSucceeded -and $targetExitCode -eq 0) { $targetExitCode = 1 }
-    exit $targetExitCode
-}
-if (-not $targetInvocationSucceeded) { exit 1 }
-exit 0
+exit $targetExitCode

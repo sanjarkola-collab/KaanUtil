@@ -98,7 +98,8 @@ function Get-GeneratedFromNote {
         [string]$SourceRelativePath
     )
 
-    $githubUrl = "https://github.com/ChrisTitusTech/winutil/blob/main/$SourceRelativePath"
+    # KaanUtil's own repository (the same slug run.ps1 uses)
+    $githubUrl = "https://github.com/crysisdaye/kaanutil/blob/main/$SourceRelativePath"
     $note  = ":::note`r`n"
     $note += "This page is generated from [``$SourceRelativePath``]($githubUrl). Do not edit this page directly.`r`n"
     $note += ":::`r`n`r`n"
@@ -121,131 +122,6 @@ function Get-ButtonFunctionMapping {
     return $mapping
 }
 
-function Add-LinkAttributeToJson {
-    # Updates only the "link" property for each entry in a JSON config file.
-    # Reads via ConvertFrom-Json for metadata, then edits lines directly to avoid reformatting.
-    param (
-        [Parameter(Mandatory)]
-        [string]$JsonFilePath,
-        [Parameter(Mandatory)]
-        [string]$UrlPrefix,
-        [Parameter(Mandatory)]
-        [string]$ItemNameToCut
-    )
-
-    $jsonData = Get-Content -Path $JsonFilePath -Raw | ConvertFrom-Json
-    $lines    = [System.Collections.Generic.List[string]](Get-Content -Path $JsonFilePath)
-
-    foreach ($item in $jsonData.PSObject.Properties) {
-        $itemName    = $item.Name
-        $category    = $item.Value.category -replace '[^a-zA-Z0-9]', '-'
-        $displayName = $itemName -replace $ItemNameToCut, ''
-        $newLink     = "$UrlPrefix/$($category.ToLower())/$($displayName.ToLower())"
-        $escapedName = [regex]::Escape($itemName)
-
-        # Find item start line
-        $startIdx = -1
-        for ($i = 0; $i -lt $lines.Count; $i++) {
-            if ($lines[$i] -match "^\s*`"$escapedName`"\s*:\s*\{") {
-                $startIdx = $i
-                break
-            }
-        }
-        if ($startIdx -eq -1) { continue }
-
-        # Derive indentation used by top-level properties in the item.
-        # Prefer existing property indentation to avoid inheriting bad key indentation.
-        $null       = $lines[$startIdx] -match '^(\s*)'
-        $propIndent = $matches[1] + '  '
-
-        $depthProbe = 1
-        for ($p = $startIdx + 1; $p -lt $lines.Count; $p++) {
-            $probeLine = $lines[$p]
-
-            if ($depthProbe -eq 1 -and $probeLine -match '^(\s*)"[^"]+"\s*:') {
-                $propIndent = $matches[1]
-                break
-            }
-
-            $inStringProbe = $false
-            $probeChars = $probeLine.ToCharArray()
-            for ($q = 0; $q -lt $probeChars.Count; $q++) {
-                if ($probeChars[$q] -eq '"' -and ($q -eq 0 -or $probeChars[$q-1] -ne '\')) {
-                    $inStringProbe = -not $inStringProbe
-                } elseif (-not $inStringProbe) {
-                    if ($probeChars[$q] -eq '{') { $depthProbe++ }
-                    elseif ($probeChars[$q] -eq '}') { $depthProbe-- }
-                }
-            }
-
-            if ($depthProbe -eq 0) { break }
-        }
-
-        # Scan forward: remove any existing "link" property and find the closing brace.
-        # Use brace-depth tracking to properly handle nested structures like arrays.
-        $closeBraceIdx = -1
-        $depth         = 1  # We're starting inside the opening brace of the item
-        $linesToRemove  = @()
-
-        for ($j = $startIdx + 1; $j -lt $lines.Count; $j++) {
-            $line = $lines[$j]
-
-            # Check for existing "link" property at top-level (depth 1 before processing braces on this line)
-            # Match at any indentation level (user may have manually changed indentation)
-            if ($depth -eq 1 -and $line -match '^\s*"link"\s*:') {
-                # Mark this line for removal
-                $linesToRemove += $j
-            }
-
-            # Count braces in this line, ignoring those in strings
-            $inString = $false
-            $chars = $line.ToCharArray()
-            for ($k = 0; $k -lt $chars.Count; $k++) {
-                if ($chars[$k] -eq '"' -and ($k -eq 0 -or $chars[$k-1] -ne '\')) {
-                    $inString = -not $inString
-                } elseif (-not $inString) {
-                    if ($chars[$k] -eq '{') { $depth++ }
-                    elseif ($chars[$k] -eq '}') { $depth-- }
-                }
-            }
-
-            # Found the closing brace of the item
-            if ($depth -eq 0) {
-                $closeBraceIdx = $j
-                break
-            }
-        }
-
-        # Remove old "link" lines in reverse order to preserve indices
-        foreach ($idx in ($linesToRemove | Sort-Object -Descending)) {
-            # If the line before had a trailing comma (from the link property), remove it
-            if ($idx -gt $startIdx) {
-                $prevLine = $lines[$idx - 1]
-                if ($prevLine -match ',\s*$' -and $lines[$idx].Trim() -match '^}') {
-                    $lines[$idx - 1] = $prevLine -replace ',\s*$', ''
-                }
-            }
-            $lines.RemoveAt($idx)
-            if ($idx -lt $closeBraceIdx) {
-                $closeBraceIdx--
-            }
-        }
-
-        # Now insert "link" before the closing brace (consistent position for all items)
-        if ($closeBraceIdx -ne -1) {
-            $prevPropIdx = $closeBraceIdx - 1
-            while ($prevPropIdx -gt $startIdx -and $lines[$prevPropIdx].Trim() -eq '') { $prevPropIdx-- }
-
-            if ($lines[$prevPropIdx] -notmatch ',\s*$') {
-                $lines[$prevPropIdx] = $lines[$prevPropIdx].TrimEnd() + ','
-            }
-            $lines.Insert($closeBraceIdx, "$propIndent`"link`": `"$newLink`"")
-        }
-    }
-
-    Set-Content -Path $JsonFilePath -Value $lines -Encoding utf8
-}
-
 # ==============================================================================
 # Main
 # ==============================================================================
@@ -261,7 +137,6 @@ $publicFunctionsDir  = "$repoRoot/functions/public"
 $privateFunctionsDir = "$repoRoot/functions/private"
 
 $itemnametocut = 'WPF(WinUtil|Toggle|Features?|Tweaks?|Panel|Fix(es)?)?'
-$baseUrl       = "https://winutil.christitus.com"
 
 # Categories with generated docs
 $documentedCategories = @(
@@ -299,11 +174,9 @@ Get-ChildItem -Path $privateFunctionsDir -Filter *.ps1 | ForEach-Object {
 Update-Progress "Building button-to-function mapping" 30
 $buttonFunctionMap = Get-ButtonFunctionMapping -ButtonFilePath "$publicFunctionsDir/Invoke-WPFButton.ps1"
 
-Update-Progress "Updating documentation links in JSON" 40
-Add-LinkAttributeToJson -JsonFilePath $tweaksJsonPath   -UrlPrefix "$baseUrl/code-reference/tweaks"   -ItemNameToCut $itemnametocut
-Add-LinkAttributeToJson -JsonFilePath $featuresJsonPath -UrlPrefix "$baseUrl/code-reference/features" -ItemNameToCut $itemnametocut
-
-# Reload lines after link update so line numbers in docs are accurate
+# The config files are only read here. The generator used to rewrite every "link" in them to
+# the upstream WinUtil docs site (and re-save them without their UTF-8 BOM on PowerShell 7);
+# help links belong to config/*.json and are edited there.
 $tweaksLines   = Get-Content -Path $tweaksJsonPath
 $featuresLines = Get-Content -Path $featuresJsonPath
 
