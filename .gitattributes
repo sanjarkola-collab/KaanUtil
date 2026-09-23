@@ -10,3 +10,6 @@
 config/* diff
 config/applications.json diff
 *.json diff
+
+# Offline assets are hash-pinned (assets/offline/manifest.json); never normalize line endings
+assets/offline/** -text -diff
