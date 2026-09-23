@@ -32,3 +32,12 @@ tools/Reports/
 assets/offline/Sysmon.zip
 assets/offline/swiftonsecurity-sysmonconfig-export.xml
 assets/offline/PersistenceSniper.zip
+
+# graft's local graph cache — regenerable, not committed (run `graft build`).
+/graft/
+
+# Local AI tooling wired by graft init (machine-specific paths; not part of KaanUtil)
+/.mcp.json
+/.claude/
+/.symbra/
+/.codebase-memory/
