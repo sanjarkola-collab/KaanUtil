@@ -1,39 +1,40 @@
 function Invoke-WPFSelectedCheckboxesUpdate ($type, $checkboxName) {
-    $normalizedKey = $checkboxName
-    $listName = switch -Regex ($checkboxName) {
-        '^WPFInstall' { 'selectedApps' }
-        '^WPFToggle'  { 'selectedToggles' }
-        '^WPFFeature' { 'selectedFeatures' }
-        '^WPFAppx'    { 'selectedAppx' }
-        default {
-            if ($sync.configs.crysistweaks -and $sync.configs.crysistweaks.$checkboxName) {
-                'selectedCrysisTweaks'
-            } elseif ($sync.configs.crysisconfig -and $sync.configs.crysisconfig.$checkboxName) {
-                'selectedCrysisConfigs'
-            } elseif ($checkboxName -match '^WPFTweaks') {
-                'selectedTweaks'
-            } elseif ($sync.configs.applicationsHashtable -and ($sync.configs.applicationsHashtable.ContainsKey($checkboxName) -or $sync.configs.applicationsHashtable.ContainsKey("WPFInstall$checkboxName"))) {
-                $normalizedKey = if ($checkboxName -match '^WPFInstall') { $checkboxName } else { "WPFInstall$checkboxName" }
-                'selectedApps'
+    # Config membership decides the list, not the name's prefix: the crysisconfig boxes named
+    # WPFInstall* belong to selectedCrysisConfigs, and a Type Toggle entry to selectedToggles.
+    # Anything that is not a selection (metadata such as _meta, buttons) is ignored.
+    $resolved = Resolve-WinUtilSelectionKey -Key $checkboxName
+    $listName = $resolved.List
+    $normalizedKey = $resolved.Key
+
+    if (-not $listName -or -not $sync.ContainsKey($listName) -or $null -eq $sync[$listName]) {
+        return
+    }
+
+    $list = $sync[$listName]
+    $selectionChanged = $false
+    if ($type -eq "Add") {
+        if (-not $list.Contains($normalizedKey)) {
+            $list.Add($normalizedKey)
+            $selectionChanged = $true
+        }
+    } else {
+        # Remove every spelling of the entry, including one added before keys were canonical
+        $keyOf = (Get-WinUtilSelectionIndex).KeyOf
+        for ($i = $list.Count - 1; $i -ge 0; $i--) {
+            $entry = [string]$list[$i]
+            $entryKey = $null
+            if (-not $keyOf.TryGetValue($entry, [ref]$entryKey)) {
+                $entryKey = $entry
+            }
+            if ([string]::Equals($entryKey, $normalizedKey, [System.StringComparison]::OrdinalIgnoreCase)) {
+                $list.RemoveAt($i)
+                $selectionChanged = $true
             }
         }
     }
 
-    if (-not $listName -or -not $sync.ContainsKey($listName) -or $null -eq $sync.$listName) {
-        return
-    }
-
-    $selectionChanged = $false
-    if ($type -eq "Add") {
-        if (-not $sync.$listName.Contains($normalizedKey)) {
-            $sync.$listName.Add($normalizedKey)
-            $selectionChanged = $true
-        }
-    } else {
-        $selectionChanged = $sync.$listName.Remove($normalizedKey) -or $sync.$listName.Remove($checkboxName)
-    }
-
-    if ($listName -eq "selectedApps" -and $selectionChanged) {
+    # The counter and the popup are built with the Install tab and do not exist before it
+    if ($listName -eq "selectedApps" -and $selectionChanged -and $sync.WPFselectedAppsButton -and $sync.selectedAppsstackPanel) {
         $sync.WPFselectedAppsButton.Content = "Selected Apps: $($sync.selectedApps.Count)"
         $sync.selectedAppsstackPanel.Children.Clear()
         $sync.selectedApps | Sort-Object | ForEach-Object {

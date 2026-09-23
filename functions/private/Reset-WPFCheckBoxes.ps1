@@ -5,12 +5,27 @@ function Reset-WPFCheckBoxes {
         Set WinUtil checkboxes to match $sync.selected values.
         Should only need to be run if $sync.selected updated outside of UI (i.e. presets or import)
 
+    .DESCRIPTION
+        Only selection checkboxes are touched: apps, tweaks, features, AppX and the CrysisTweaks /
+        CrysisConfig boxes, found by config membership. Other checkboxes (for example the
+        Win11 ISO options) keep what the user set.
+
+        Toggles are never set from the selection lists. A toggle shows the live state of the
+        machine and switching it applies or undoes the tweak, so which controls count as toggles
+        comes from the config Type (WPFTweaksDisableLockscreen is one) and not from the name.
+
     .PARAMETER doToggles
-        Whether or not to set UI toggles. WARNING: they will trigger if altered
+        Allows toggles to be switched on. They are only switched when -ToggleKeys names them, so
+        the call a tab build makes never changes a toggle and never changes the system.
 
     .PARAMETER checkboxfilterpattern
         The Pattern to use when filtering through CheckBoxes, defaults to "**"
         Used to make reset blazingly fast.
+
+    .PARAMETER ToggleKeys
+        Toggles an import or a preset asked for. Each one that is off is switched on, which
+        applies it through the toggle's own handler exactly as a click would. Toggles not named
+        are left alone; their state already reflects the machine.
     #>
 
     param (
@@ -18,9 +33,34 @@ function Reset-WPFCheckBoxes {
         [bool]$doToggles = $false,
 
         [Parameter(position=1)]
-        [string]$checkboxfilterpattern = "**"
+        [string]$checkboxfilterpattern = "**",
+
+        [string[]]$ToggleKeys = @()
     )
-    $selectedSet = [System.Collections.Generic.HashSet[string]]::new([string[]]@($sync.selectedApps + $sync.selectedTweaks + $sync.selectedFeatures + $sync.selectedAppx), [StringComparer]::OrdinalIgnoreCase)
+
+    # Keys are compared in their canonical spelling, so an entry added as WPFInstallWPFInstallX
+    # or with different casing still matches its control
+    $index = Get-WinUtilSelectionIndex
+    $ordinal = [System.StringComparison]::OrdinalIgnoreCase
+
+    $selectedSet = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
+    foreach ($listName in @('selectedApps', 'selectedTweaks', 'selectedFeatures', 'selectedAppx', 'selectedCrysisTweaks', 'selectedCrysisConfigs')) {
+        foreach ($selectedKey in @($sync[$listName])) {
+            if ([string]::IsNullOrWhiteSpace($selectedKey)) {
+                continue
+            }
+            $canonical = $null
+            if (-not $index.KeyOf.TryGetValue([string]$selectedKey, [ref]$canonical)) {
+                $canonical = [string]$selectedKey
+            }
+            [void]$selectedSet.Add($canonical)
+        }
+    }
+
+    $namePattern = [System.Management.Automation.WildcardPattern]::new(
+        $checkboxfilterpattern,
+        [System.Management.Automation.WildcardOptions]::IgnoreCase -bor [System.Management.Automation.WildcardOptions]::CultureInvariant
+    )
 
     # A synchronized Hashtable protects individual operations, not enumeration. Materialize the
     # snapshot under its lock, then release it before handlers run and mutate $sync.
@@ -31,40 +71,77 @@ function Reset-WPFCheckBoxes {
         [System.Threading.Monitor]::Exit($sync.SyncRoot)
     }
     foreach ($syncEntry in $syncEntries) {
-        if ($syncEntry.Value -is [System.Windows.Controls.CheckBox] -and $syncEntry.Name -notlike "WPFToggle*" -and $syncEntry.Name -like $checkboxfilterpattern) {
-            $checkboxName = $syncEntry.Key
-            $sync.$checkboxName.IsChecked = $selectedSet.Contains($checkboxName)
+        if ($syncEntry.Value -isnot [System.Windows.Controls.CheckBox]) {
+            continue
+        }
+
+        $checkboxName = [string]$syncEntry.Key
+        if (-not $namePattern.IsMatch($checkboxName)) {
+            continue
+        }
+
+        $listName = $null
+        if ($index.ListOf.TryGetValue($checkboxName, [ref]$listName)) {
+            if ($listName -eq 'selectedToggles') {
+                continue
+            }
+        } elseif ($checkboxName.StartsWith('WPFToggle', $ordinal)) {
+            continue
+        } else {
+            # Not in any config. Only a name from a selection family is still treated as one;
+            # anything else is not a selection checkbox and keeps its state.
+            $isSelectionFamily = $false
+            foreach ($family in @('WPFInstall', 'WPFTweaks', 'WPFFeature', 'WPFAppx', 'WPFCrysis')) {
+                if ($checkboxName.StartsWith($family, $ordinal)) {
+                    $isSelectionFamily = $true
+                    break
+                }
+            }
+            if (-not $isSelectionFamily) {
+                continue
+            }
+        }
+
+        $canonical = $null
+        if (-not $index.KeyOf.TryGetValue($checkboxName, [ref]$canonical)) {
+            $canonical = $checkboxName
+        }
+        $shouldBeChecked = $selectedSet.Contains($canonical)
+        if ($syncEntry.Value.IsChecked -ne $shouldBeChecked) {
+            $syncEntry.Value.IsChecked = $shouldBeChecked
         }
     }
 
     # Update Installs tab UI values. These are built with the Install tab, and this runs for
     # whichever tab is built first: offline starts on Tweaks, so they are not there yet.
-    if ($sync.selectedAppsstackPanel) {
+    if ($sync.selectedAppsstackPanel -and $sync.WPFselectedAppsButton) {
         $count = $sync.SelectedApps.Count
         $sync.WPFselectedAppsButton.Content = "Selected Apps: $count"
         # On every change, remove all entries inside the Popup Menu. This is done, so we can keep the alphabetical order even if elements are selected in a random way
         $sync.selectedAppsstackPanel.Children.Clear()
-        $sync.selectedApps | Foreach-Object { Add-SelectedAppsMenuItem -name $($sync.configs.applicationsHashtable.$_.Content) -key $_ }
+        $sync.selectedApps | Sort-Object | Foreach-Object { Add-SelectedAppsMenuItem -name $($sync.configs.applicationsHashtable.$_.Content) -key $_ }
     }
 
-    if($doToggles) {
-        # Restore toggle switch states from imported config.
-        # Only act on toggles that are explicitly listed in the import - toggles absent
-        # from the export file were not part of the saved config and should keep whatever
-        # state the live system already has (set during UI initialisation via Get-WinUtilToggleStatus).
-        $importedToggles = [System.Collections.Generic.HashSet[string]]::new([string[]]@($sync.selectedToggles), [StringComparer]::OrdinalIgnoreCase)
-        [System.Threading.Monitor]::Enter($sync.SyncRoot)
-        try {
-            $toggleEntries = @($sync.GetEnumerator())
-        } finally {
-            [System.Threading.Monitor]::Exit($sync.SyncRoot)
-        }
-        foreach ($toggle in $toggleEntries) {
-            if ($toggle.Key -like "WPFToggle*" -and $toggle.Value -is [System.Windows.Controls.CheckBox] -and $importedToggles.Contains($toggle.Key)) {
-                $sync[$toggle.Key].IsChecked = $true
+    if ($doToggles -and @($ToggleKeys).Count -gt 0) {
+        foreach ($toggleKey in @($ToggleKeys)) {
+            if ([string]::IsNullOrWhiteSpace($toggleKey)) {
+                continue
             }
-            # Toggles not present in the import are intentionally left untouched;
-            # their current UI state already reflects the real system state.
+
+            $listName = $null
+            $isToggle = if ($index.ListOf.TryGetValue($toggleKey, [ref]$listName)) { $listName -eq 'selectedToggles' } else { $toggleKey.StartsWith('WPFToggle', $ordinal) }
+            if (-not $isToggle) {
+                continue
+            }
+
+            $canonical = $null
+            if (-not $index.KeyOf.TryGetValue($toggleKey, [ref]$canonical)) {
+                $canonical = $toggleKey
+            }
+            $toggle = $sync[$canonical]
+            if ($toggle -is [System.Windows.Controls.CheckBox] -and $toggle.IsChecked -ne $true) {
+                $toggle.IsChecked = $true
+            }
         }
     }
 }

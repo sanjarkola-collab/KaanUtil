@@ -4,11 +4,15 @@ function Invoke-WPFImpex {
     .SYNOPSIS
         Handles importing and exporting of the checkboxes checked for the tweaks section
 
+    .DESCRIPTION
+        An export is a flat JSON array of every selected key: apps, tweaks, toggles, features,
+        AppX, CrysisTweaks and CrysisConfig. Importing it restores the same selection.
+
     .PARAMETER type
         Indicates whether to 'import' or 'export'
 
-    .PARAMETER checkbox
-        The checkbox to export to a file or apply the imported file to
+    .PARAMETER Config
+        The file to export to, or the file or URL to import from. Without it a dialog asks.
 
     .EXAMPLE
         Invoke-WPFImpex -type "export"
@@ -46,24 +50,65 @@ function Invoke-WPFImpex {
         }
     }
 
+    $selectionListNames = @('selectedApps', 'selectedTweaks', 'selectedToggles', 'selectedFeatures', 'selectedAppx', 'selectedCrysisTweaks', 'selectedCrysisConfigs')
+
     switch ($type) {
         "export" {
             try {
                 $Config = ConfigDialog
                 if ($Config) {
-                    $allConfs = ($sync.selectedApps + $sync.selectedTweaks + $sync.selectedToggles + $sync.selectedFeatures + $sync.selectedAppx) | ForEach-Object { [string]$_ }
-                    if (-not $allConfs) {
+                    $allConfs = [System.Collections.Generic.List[string]]::new()
+                    foreach ($listName in $selectionListNames) {
+                        foreach ($selectedKey in @($sync[$listName])) {
+                            if (-not [string]::IsNullOrWhiteSpace($selectedKey) -and -not $allConfs.Contains([string]$selectedKey)) {
+                                $allConfs.Add([string]$selectedKey)
+                            }
+                        }
+                    }
+                    if ($allConfs.Count -eq 0) {
                         Show-WinUtilMessage -Message (
                             "No settings are selected to export. Please select at least one app, tweak, toggle, feature, or AppX package before exporting."
                         ) -Title "Nothing to Export" -Button "OK" -Icon "Warning" | Out-Null
                         return
                     }
-                    $jsonFile = $allConfs | ConvertTo-Json
-                    $jsonFile | Out-File $Config -Force
-                    "iex ""& { `$(irm https://christitus.com/win) } -Config '$Config'""" | Set-Clipboard
+
+                    # -InputObject keeps a single selection an array; piping it would write a bare string.
+                    # DryRun does not stop this: the file the user picked is a copy of the selection,
+                    # not a change to the system.
+                    $jsonFile = ConvertTo-Json -InputObject @($allConfs.ToArray())
+                    Set-Content -LiteralPath $Config -Value $jsonFile -Encoding UTF8 -Force -ErrorAction Stop
+
+                    if (-not (Test-Path -LiteralPath $Config -PathType Leaf)) {
+                        throw "The export file '$Config' was not written."
+                    }
+                    Write-WinUtilLog -Component "Impex" -Message "Secim disa aktarildi: $($allConfs.Count) oge -> $Config"
+
+                    # The line that applies this file on another machine runs the local KaanUtil,
+                    # not a script downloaded from the internet
+                    $launcher = $null
+                    if ($sync.KaanRoot) {
+                        foreach ($candidate in @('Start-KaanUtil.ps1', 'output\KaanUtil.ps1')) {
+                            $candidatePath = Join-Path $sync.KaanRoot $candidate
+                            if (Test-Path -LiteralPath $candidatePath -PathType Leaf) {
+                                $launcher = $candidatePath
+                                break
+                            }
+                        }
+                    }
+                    if ($launcher) {
+                        $commandLine = "powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$launcher`" -Config `"$Config`""
+                        try {
+                            Set-Clipboard -Value $commandLine -ErrorAction Stop
+                            Write-WinUtilLog -Component "Impex" -Message "Uygulama komutu panoya kopyalandi: $commandLine"
+                        } catch {
+                            Write-WinUtilLog -Level "WARN" -Component "Impex" -Message "Komut panoya kopyalanamadi: $($_.Exception.Message)"
+                        }
+                    }
                 }
             } catch {
+                if ($ThrowOnError) { throw }
                 Write-Error "An error occurred while exporting: $_"
+                Show-WinUtilMessage -Message "Disa aktarma basarisiz: $($_.Exception.Message)" -Title "KaanUtil - Disa Aktar" -Button "OK" -Icon "Error" | Out-Null
             }
         }
         "import" {
@@ -72,14 +117,19 @@ function Invoke-WPFImpex {
                 if ($Config) {
                     try {
                         if ($Config -match '^https?://') {
-                            $jsonFile = (Invoke-WebRequest "$Config" -ErrorAction Stop).Content | ConvertFrom-Json
+                            try {
+                                $jsonFile = (Invoke-WebRequest -Uri "$Config" -UseBasicParsing -TimeoutSec 15 -ErrorAction Stop).Content | ConvertFrom-Json
+                            } catch {
+                                throw "Yapilandirma adresten indirilemedi (internet gerekli; yerel bir .json dosyasi da secilebilir): $($_.Exception.Message)"
+                            }
                         } else {
-                            $jsonFile = Get-Content $Config -ErrorAction Stop | ConvertFrom-Json
+                            $jsonFile = Get-Content -LiteralPath $Config -Raw -ErrorAction Stop | ConvertFrom-Json
                         }
                     } catch {
                         $message = "Failed to load the JSON file from the specified path or URL: $_"
                         if ($ThrowOnError) { throw $message }
                         Write-Error $message
+                        Show-WinUtilMessage -Message "Yapilandirma dosyasi okunamadi: $($_.Exception.Message)" -Title "KaanUtil - Ice Aktar" -Button "OK" -Icon "Warning" | Out-Null
                         return
                     }
                     $isLegacyConfig = $jsonFile -is [System.Management.Automation.PSCustomObject] -and
@@ -105,7 +155,7 @@ function Invoke-WPFImpex {
                         )
                     } else {
                         # New style config: flat array of strings
-                        $flattenedJson = $jsonFile
+                        $flattenedJson = @($jsonFile | Where-Object { $null -ne $_ } | ForEach-Object { [string]$_ } | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
                     }
 
                     if (-not $flattenedJson) {
@@ -151,12 +201,33 @@ function Invoke-WPFImpex {
                     }
 
                     if ($sync.Form) {
-                        Reset-WPFCheckBoxes -doToggles $true
+                        # Toggles apply the moment they switch, so only the ones this file names are
+                        # switched on. Their controls live on the Tweaks tab, which is built now if
+                        # the warmup has not reached it yet.
+                        $importedToggles = @(
+                            foreach ($importedKey in $flattenedJson) {
+                                $resolved = Resolve-WinUtilSelectionKey -Key $importedKey
+                                if ($resolved.List -eq 'selectedToggles') { $resolved.Key }
+                            }
+                        )
+                        $missingToggles = @($importedToggles | Where-Object { $sync[$_] -isnot [System.Windows.Controls.CheckBox] })
+                        if ($missingToggles.Count -gt 0 -and (Get-Command Initialize-WinUtilTabContent -ErrorAction SilentlyContinue)) {
+                            Initialize-WinUtilTabContent -TabName "Tweaks"
+                            $missingToggles = @($importedToggles | Where-Object { $sync[$_] -isnot [System.Windows.Controls.CheckBox] })
+                        }
+
+                        Reset-WPFCheckBoxes -doToggles $true -ToggleKeys $importedToggles
+
+                        if ($missingToggles.Count -gt 0) {
+                            Write-WinUtilLog -Level "WARN" -Component "Impex" -Message "Anahtar(lar) acilamadi, denetimleri henuz yok: $($missingToggles -join ', ')"
+                            Show-WinUtilMessage -Message "Su anahtarlar (toggle) secildi ama acilamadi, cunku Tweaks sekmesi henuz hazir degil:`n`n$($missingToggles -join ', ')`n`nTweaks sekmesini acip elle acabilirsiniz." -Title "KaanUtil - Ice Aktar" -Button "OK" -Icon "Warning" | Out-Null
+                        }
                     }
                 }
             } catch {
                 if ($ThrowOnError) { throw }
                 Write-Error "An error occurred while importing: $_"
+                Show-WinUtilMessage -Message "Ice aktarma basarisiz, mevcut secim degistirilmedi:`n`n$($_.Exception.Message)" -Title "KaanUtil - Ice Aktar" -Button "OK" -Icon "Warning" | Out-Null
             }
         }
     }

@@ -34,6 +34,18 @@ Describe "Get-WinUtilToggleStatus" {
                             }
                         )
                     }
+                    # A toggle by Type whose name says WPFTweaks, shaped like the lock screen one
+                    WPFTweaksDisableLockscreen = [pscustomobject]@{
+                        Type = "Toggle"
+                        registry = @(
+                            [pscustomobject]@{
+                                Path = "HKLM:\SOFTWARE\Policies\Microsoft\Windows\Personalization"
+                                Name = "NoLockScreen"
+                                Value = "1"
+                                OriginalValue = "<RemoveEntry>"
+                            }
+                        )
+                    }
                 }
             }
         })
@@ -61,6 +73,29 @@ Describe "Get-WinUtilToggleStatus" {
 
     It "uses configured false default when the registry path is missing" {
         Get-WinUtilToggleStatus "WPFToggleDisabledByDefault" | Should -BeFalse
+
+        Should -Invoke -CommandName New-Item -Times 0 -Exactly
+    }
+
+    It "reads the live state of a toggle declared by Type, whatever its name" {
+        # Tab builds leave toggles showing this state, so it has to come from the machine
+        Mock Test-Path { $true } -ParameterFilter { $Path -eq "HKLM:\SOFTWARE\Policies\Microsoft\Windows\Personalization" }
+        Mock Get-ItemProperty { [pscustomobject]@{ NoLockScreen = 1 } } -ParameterFilter {
+            $Path -eq "HKLM:\SOFTWARE\Policies\Microsoft\Windows\Personalization"
+        }
+
+        Get-WinUtilToggleStatus "WPFTweaksDisableLockscreen" | Should -BeTrue
+
+        Should -Invoke -CommandName New-Item -Times 0 -Exactly
+    }
+
+    It "reads a removed value as off for a toggle whose original state is <RemoveEntry>" {
+        Mock Test-Path { $true } -ParameterFilter { $Path -eq "HKLM:\SOFTWARE\Policies\Microsoft\Windows\Personalization" }
+        Mock Get-ItemProperty { [pscustomobject]@{ SomethingElse = 1 } } -ParameterFilter {
+            $Path -eq "HKLM:\SOFTWARE\Policies\Microsoft\Windows\Personalization"
+        }
+
+        Get-WinUtilToggleStatus "WPFTweaksDisableLockscreen" | Should -BeFalse
 
         Should -Invoke -CommandName New-Item -Times 0 -Exactly
     }

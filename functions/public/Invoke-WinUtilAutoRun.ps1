@@ -26,12 +26,25 @@ function Invoke-WinUtilAutoRun {
         [int]$StopTimeoutSeconds = 30
     )
 
+    # A list that was never created counts as empty; @($null).Count would be 1
+    $countOf = {
+        param([string]$ListName)
+        $list = $sync[$ListName]
+        if ($null -eq $list) { return 0 }
+        return @($list).Count
+    }
+
+    # Tweaks first so the restore point it takes comes before anything else changes. The
+    # CrysisConfig actions (DNS, DPI bypass, downloads) change the network, so they run last
+    # and cannot cut off an install that is still downloading.
     $steps = @(
-        [pscustomobject]@{ Name = "Tweaks";          Count = @($sync.selectedTweaks).Count;   Action = { Invoke-WPFtweaksbutton } }
-        [pscustomobject]@{ Name = "Toggles";         Count = @($sync.selectedToggles).Count;  Action = { Invoke-WPFToggleSelections } }
-        [pscustomobject]@{ Name = "Features";        Count = @($sync.selectedFeatures).Count; Action = { Invoke-WPFFeatureInstall } }
-        [pscustomobject]@{ Name = "Applications";    Count = @($sync.selectedApps).Count;     Action = { Invoke-WPFInstall } }
-        [pscustomobject]@{ Name = "AppX removal";    Count = @($sync.selectedAppx).Count;     Action = { Invoke-WPFAppxRemoval } }
+        [pscustomobject]@{ Name = "Tweaks";          Count = (& $countOf 'selectedTweaks');        Action = { Invoke-WPFtweaksbutton } }
+        [pscustomobject]@{ Name = "CrysisTweaks";    Count = (& $countOf 'selectedCrysisTweaks');  Action = { Start-WinUtilCrysisSelectionJob -Kind Tweaks } }
+        [pscustomobject]@{ Name = "Toggles";         Count = (& $countOf 'selectedToggles');       Action = { Invoke-WPFToggleSelections } }
+        [pscustomobject]@{ Name = "Features";        Count = (& $countOf 'selectedFeatures');      Action = { Invoke-WPFFeatureInstall } }
+        [pscustomobject]@{ Name = "Applications";    Count = (& $countOf 'selectedApps');          Action = { Invoke-WPFInstall } }
+        [pscustomobject]@{ Name = "AppX removal";    Count = (& $countOf 'selectedAppx');          Action = { Invoke-WPFAppxRemoval } }
+        [pscustomobject]@{ Name = "CrysisConfig";    Count = (& $countOf 'selectedCrysisConfigs'); Action = { Start-WinUtilCrysisSelectionJob -Kind Configs } }
     )
 
     $planned = @($steps | Where-Object { $_.Count -gt 0 })
@@ -114,6 +127,69 @@ function Invoke-WinUtilAutoRun {
         TimedOut = @($results | Where-Object { $_.TimedOut }).Count
         Errors = (@($results | Measure-Object -Property Errors -Sum).Sum)
         Warnings = (@($results | Measure-Object -Property Warnings -Sum).Sum)
+    }
+}
+
+function Start-WinUtilCrysisSelectionJob {
+    <#
+        .SYNOPSIS
+            Runs the selected CrysisTweaks or CrysisConfig entries as one job
+
+        .DESCRIPTION
+            Each entry goes through Invoke-KaanCrysisTweak or Invoke-KaanCrysisConfigAction, the
+            same functions the CrysisTweaks and CrysisConfig tabs use, with DryRun passed on. An
+            entry that throws or reports $false is logged as an error, which is what the
+            headless summary counts, and the next entry still runs.
+
+        .PARAMETER Kind
+            Tweaks for $sync.selectedCrysisTweaks, Configs for $sync.selectedCrysisConfigs.
+    #>
+    param(
+        [Parameter(Mandatory)]
+        [ValidateSet("Tweaks", "Configs")]
+        [string]$Kind
+    )
+
+    $listName = if ($Kind -eq "Tweaks") { "selectedCrysisTweaks" } else { "selectedCrysisConfigs" }
+    $jobName = if ($Kind -eq "Tweaks") { "CrysisTweaks" } else { "CrysisConfig" }
+    $keys = @(if ($null -ne $sync[$listName]) { @($sync[$listName]) | Where-Object { -not [string]::IsNullOrWhiteSpace($_) } | ForEach-Object { [string]$_ } })
+
+    if ($keys.Count -eq 0) {
+        Write-WinUtilLog -Level "WARN" -Component $jobName -Message "Uygulanacak $jobName secimi yok."
+        return
+    }
+
+    $isDryRun = ($null -ne $sync -and $sync.DryRun -eq $true)
+    Write-WinUtilLog -Component $jobName -Message "$jobName istendi: $($keys.Count) oge$(if ($isDryRun) { ' [DryRun]' })."
+
+    Start-WinUtilJob -Name $jobName -Description "$jobName uygulaniyor" -Parameters @{
+        Keys = $keys
+        Kind = $Kind
+        JobName = $jobName
+        DryRun = $isDryRun
+    } -ScriptBlock {
+        param($Keys, $Kind, $JobName, $DryRun)
+
+        $total = [Math]::Max(@($Keys).Count, 1)
+        $completed = 0
+
+        foreach ($key in $Keys) {
+            Step-WinUtilJob -Status "Uygulaniyor: $key ($($completed + 1)/$total)" -Percent ([int](($completed / $total) * 100))
+            try {
+                $output = if ($Kind -eq "Tweaks") {
+                    @(Invoke-KaanCrysisTweak -TweakKey $key -DryRun:$DryRun)
+                } else {
+                    @(Invoke-KaanCrysisConfigAction -ActionKey $key -DryRun:$DryRun)
+                }
+                if (@($output | Where-Object { $_ -is [bool] -and -not $_ }).Count -gt 0) {
+                    Write-WinUtilLog -Level "ERROR" -Component $JobName -Message "$key basarisiz oldu."
+                }
+            } catch {
+                Write-WinUtilErrorRecord -ErrorRecord $_ -Component $JobName -Context $key
+            }
+            $completed++
+            Step-WinUtilJob -Percent ([int](($completed / $total) * 100))
+        }
     }
 }
 
