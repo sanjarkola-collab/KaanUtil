@@ -25,7 +25,8 @@ function Reset-WPFCheckBoxes {
     .PARAMETER ToggleKeys
         Toggles an import or a preset asked for. Each one that is off is switched on, which
         applies it through the toggle's own handler exactly as a click would. Toggles not named
-        are left alone; their state already reflects the machine.
+        are left alone; their state already reflects the machine. In DryRun nothing is switched:
+        each toggle that would have been switched on is logged as '[DryRun]' instead.
     #>
 
     param (
@@ -123,6 +124,9 @@ function Reset-WPFCheckBoxes {
     }
 
     if ($doToggles -and @($ToggleKeys).Count -gt 0) {
+        # Switching a toggle on runs its Checked handler, which applies the tweak to the machine
+        # at once, so DryRun leaves the switch off and only says what it would have done
+        $isDryRun = ($null -ne $sync -and $sync.DryRun -eq $true)
         foreach ($toggleKey in @($ToggleKeys)) {
             if ([string]::IsNullOrWhiteSpace($toggleKey)) {
                 continue
@@ -140,6 +144,10 @@ function Reset-WPFCheckBoxes {
             }
             $toggle = $sync[$canonical]
             if ($toggle -is [System.Windows.Controls.CheckBox] -and $toggle.IsChecked -ne $true) {
+                if ($isDryRun) {
+                    Write-WinUtilLog -Component "Toggles" -Message "[DryRun] Anahtar acilacakti: $canonical"
+                    continue
+                }
                 $toggle.IsChecked = $true
             }
         }

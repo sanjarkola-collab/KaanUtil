@@ -33,6 +33,7 @@ BeforeAll {
     function Write-WinUtilTimingSummary { param($Scope, $TotalMilliseconds) }
     function Show-WinUtilMessage { param($Message, $Title, $Button, $Icon) }
     function Add-SelectedAppsMenuItem { param($name, $key) }
+    function Initialize-WinUtilTabContent { param([string]$TabName, [switch]$Yield) }
     function Start-WinUtilJob { param([string]$Name, [scriptblock]$ScriptBlock, [hashtable]$Parameters, [string]$Description, [switch]$DisableAppList) }
     function Step-WinUtilJob { param([string]$Status, [int]$Percent, [string]$State, [string]$Overlay, [switch]$Hide) }
     function Stop-WinUtilActiveWork { param([switch]$NoWait) }
@@ -447,6 +448,69 @@ Describe "Import and export" {
             $doToggles -eq $true -and @($ToggleKeys) -contains $toggle -and @($ToggleKeys).Count -eq 1
         }
     }
+
+    It "writes no file and leaves the clipboard alone in DryRun" {
+        $sync.DryRun = $true
+        $sync.KaanRoot = $TestDrive
+        Set-Content -LiteralPath (Join-Path $TestDrive "Start-KaanUtil.ps1") -Value "# stand-in"
+        $sync.selectedTweaks.Add('WPFTweaksTelemetry')
+        $exportPath = Join-Path $TestDrive "dryrun-export.json"
+
+        Invoke-WPFImpex -type "export" -Config $exportPath
+
+        Test-Path -LiteralPath $exportPath | Should -BeFalse
+        Should -Invoke -CommandName Set-Clipboard -Times 0 -Exactly
+        Should -Invoke -CommandName Write-WinUtilLog -Times 1 -Exactly -ParameterFilter { $Message -match '^\[DryRun\] ' -and $Message -like "*dryrun-export.json*" }
+        Should -Invoke -CommandName Write-Error -Times 0 -Exactly
+    }
+
+    It "refuses a file with a non-string entry and keeps the current selection" {
+        $app = @($script:configs.applicationsHashtable.Keys | Sort-Object)[0]
+        $sync.selectedTweaks.Add('WPFTweaksTelemetry')
+        $importPath = Join-Path $TestDrive "nonstring.json"
+        Set-Content -LiteralPath $importPath -Value "[`"$app`", 5, true, {`"a`":1}]"
+
+        { Invoke-WPFImpex -type "import" -Config $importPath -ThrowOnError } | Should -Throw "*metin olmayan 3 oge*"
+
+        @($sync.selectedApps) | Should -Be @()
+        @($sync.selectedTweaks) | Should -Be @('WPFTweaksTelemetry')
+
+        # The window says the same and that nothing changed
+        Invoke-WPFImpex -type "import" -Config $importPath
+        Should -Invoke -CommandName Show-WinUtilMessage -Times 1 -Exactly -ParameterFilter { $Message -like "*metin olmayan*" -and $Message -like "*degistirilmedi*" }
+    }
+
+    It "does not claim the selection is unchanged once the lists were replaced" {
+        $sync.Form = [pscustomobject]@{}
+        $sync.selectedTweaks.Add('WPFTweaksTelemetry')
+        $app = @($script:configs.applicationsHashtable.Keys | Sort-Object)[0]
+        $toggle = @($script:configs.tweaks.PSObject.Properties | Where-Object { (Get-KaanEntryType $_.Value) -eq 'Toggle' })[0].Name
+        Mock Initialize-WinUtilTabContent { throw "tab build failed" }
+        Mock Reset-WPFCheckBoxes { }
+        $importPath = Join-Path $TestDrive "late-failure.json"
+        ConvertTo-Json -InputObject @($app, $toggle) | Set-Content -LiteralPath $importPath
+
+        Invoke-WPFImpex -type "import" -Config $importPath
+
+        @($sync.selectedApps) | Should -Be @($app)
+        Should -Invoke -CommandName Show-WinUtilMessage -Times 1 -Exactly -ParameterFilter { $Message -like "*tab build failed*" -and $Message -notlike "*degistirilmedi*" }
+        # The boxes are brought in line with the new lists, and no toggle is switched on
+        Should -Invoke -CommandName Reset-WPFCheckBoxes -Times 1 -Exactly -ParameterFilter { $doToggles -eq $false -and @($ToggleKeys | Where-Object { $_ }).Count -eq 0 }
+    }
+
+    It "still says nothing changed when validation refuses the file" {
+        $sync.Form = [pscustomobject]@{}
+        $sync.selectedTweaks.Add('WPFTweaksTelemetry')
+        Mock Reset-WPFCheckBoxes { }
+        $importPath = Join-Path $TestDrive "unknown.json"
+        ConvertTo-Json -InputObject @('WPFTweaksTelemetry', 'WPFTweaksNoSuchTweak') | Set-Content -LiteralPath $importPath
+
+        Invoke-WPFImpex -type "import" -Config $importPath
+
+        @($sync.selectedTweaks) | Should -Be @('WPFTweaksTelemetry')
+        Should -Invoke -CommandName Show-WinUtilMessage -Times 1 -Exactly -ParameterFilter { $Message -like "*degistirilmedi*" -and $Message -like "*WPFTweaksNoSuchTweak*" }
+        Should -Invoke -CommandName Reset-WPFCheckBoxes -Times 0 -Exactly
+    }
 }
 
 Describe "Reset-WPFCheckBoxes and toggles" {
@@ -514,6 +578,44 @@ Describe "Reset-WPFCheckBoxes and toggles" {
         @($script:events | Where-Object { $_ -eq "on:$($script:namedToggleKey)" }).Count | Should -Be 1
         # Already on: nothing to apply again
         @($script:events | Where-Object { $_ -like "*:$($script:toggleKey)" }).Count | Should -Be 0
+    }
+
+    It "only logs the toggles an import names in DryRun" {
+        $sync.DryRun = $true
+        Mock Write-WinUtilLog { }
+        New-KaanTrackedCheckBox -Name $script:namedToggleKey -IsChecked $false | Out-Null
+
+        Reset-WPFCheckBoxes -doToggles $true -ToggleKeys @($script:namedToggleKey)
+
+        $sync[$script:namedToggleKey].IsChecked | Should -BeFalse
+        @($script:events) | Should -BeNullOrEmpty
+        Should -Invoke -CommandName Write-WinUtilLog -Times 1 -Exactly -ParameterFilter { $Message -match '^\[DryRun\] ' -and $Message -like "*$($script:namedToggleKey)*" }
+    }
+
+    It "applies no toggle when a DryRun import or preset names one" {
+        # The toggle wired the way Invoke-WPFUIElements wires it: switching it on applies the tweak
+        $sync.DryRun = $true
+        $sync.Form = [pscustomobject]@{}
+        $script:applied = [System.Collections.Generic.List[string]]::new()
+        Mock Write-WinUtilLog { }
+        Mock Show-WinUtilMessage { }
+        $toggle = New-KaanTrackedCheckBox -Name $script:toggleKey -IsChecked $false
+        $toggle.Add_Checked({ param($sender) $script:applied.Add([string]$sender.Tag) })
+        $importPath = Join-Path $TestDrive "dryrun-toggle.json"
+        ConvertTo-Json -InputObject @($script:toggleKey) | Set-Content -LiteralPath $importPath
+
+        Invoke-WPFImpex -type "import" -Config $importPath -ThrowOnError
+        Invoke-WPFPresets -preset @($script:toggleKey) -imported $true -checkboxfilterpattern "WPFTweak*"
+
+        $toggle.IsChecked | Should -BeFalse
+        @($script:applied) | Should -BeNullOrEmpty
+        Should -Invoke -CommandName Write-WinUtilLog -Times 2 -Exactly -ParameterFilter { $Message -match '^\[DryRun\] ' -and $Message -like "*$($script:toggleKey)*" }
+
+        # The same import without DryRun does switch it on
+        $sync.DryRun = $false
+        Invoke-WPFImpex -type "import" -Config $importPath -ThrowOnError
+        $toggle.IsChecked | Should -BeTrue
+        @($script:applied) | Should -Be @($script:toggleKey)
     }
 
     It "does not untick a CrysisConfig box when the app selection is reset" {

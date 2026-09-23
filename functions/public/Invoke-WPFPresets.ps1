@@ -13,7 +13,8 @@ function Invoke-WPFPresets {
 
         The preset replaces the list of the family it was started from (the filter pattern) and
         every list it has entries for; other lists are kept. Toggles are never cleared: a toggle
-        the preset names is switched on, which applies it the same way a click would.
+        the preset names is switched on, which applies it the same way a click would; in DryRun
+        it is only logged (see Reset-WPFCheckBoxes).
 
     .PARAMETER preset
         The preset name from preset.json, or the keys themselves when -imported is $true

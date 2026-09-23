@@ -8,6 +8,9 @@ function Invoke-WPFImpex {
         An export is a flat JSON array of every selected key: apps, tweaks, toggles, features,
         AppX, CrysisTweaks and CrysisConfig. Importing it restores the same selection.
 
+        In DryRun an export only logs what it would write: no file, no clipboard. An import still
+        loads the selection, but switches no toggle on (see Reset-WPFCheckBoxes).
+
     .PARAMETER type
         Indicates whether to 'import' or 'export'
 
@@ -72,9 +75,14 @@ function Invoke-WPFImpex {
                         return
                     }
 
+                    # DryRun writes no file outside TEMP and leaves the clipboard alone
+                    if ($null -ne $sync -and $sync.DryRun -eq $true) {
+                        Write-WinUtilLog -Component "Impex" -Message "[DryRun] Secim $Config dosyasina yazilacakti ($($allConfs.Count) oge); dosya ve pano degistirilmedi."
+                        Show-WinUtilMessage -Message "DryRun acik: secim ($($allConfs.Count) oge) su dosyaya yazilmadi:`n`n$Config`n`nDisa aktarmak icin DryRun'i kapatin." -Title "KaanUtil - Disa Aktar" -Button "OK" -Icon "Information" | Out-Null
+                        return
+                    }
+
                     # -InputObject keeps a single selection an array; piping it would write a bare string.
-                    # DryRun does not stop this: the file the user picked is a copy of the selection,
-                    # not a change to the system.
                     $jsonFile = ConvertTo-Json -InputObject @($allConfs.ToArray())
                     Set-Content -LiteralPath $Config -Value $jsonFile -Encoding UTF8 -Force -ErrorAction Stop
 
@@ -112,6 +120,9 @@ function Invoke-WPFImpex {
             }
         }
         "import" {
+            # Once the lists are replaced a later failure must not claim the selection is unchanged
+            $selectionReplaced = $false
+            $checkboxesSynced = $false
             try {
                 $Config = ConfigDialog
                 if ($Config) {
@@ -154,8 +165,16 @@ function Invoke-WPFImpex {
                             }
                         )
                     } else {
-                        # New style config: flat array of strings
-                        $flattenedJson = @($jsonFile | Where-Object { $null -ne $_ } | ForEach-Object { [string]$_ } | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
+                        # New style config: flat array of strings. A number, true/false or an
+                        # object in it means the file is damaged, so the whole import is refused
+                        # rather than turning 5 into the key '5'.
+                        $importEntries = @($jsonFile | Where-Object { $null -ne $_ })
+                        $nonStringEntries = @($importEntries | Where-Object { $_ -isnot [string] })
+                        if ($nonStringEntries.Count -gt 0) {
+                            $nonStringExamples = @($nonStringEntries | Select-Object -First 3 | ForEach-Object { ConvertTo-Json -InputObject $_ -Compress -Depth 3 }) -join ', '
+                            throw "Dosyada metin olmayan $($nonStringEntries.Count) oge var ($nonStringExamples); dosya bozuk."
+                        }
+                        $flattenedJson = @($importEntries | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
                     }
 
                     if (-not $flattenedJson) {
@@ -172,6 +191,8 @@ function Invoke-WPFImpex {
                     # longer exist, so restore supported selections and report the retired keys.
                     if ($isLegacyConfig) {
                         $skippedSelections = @(Update-WinUtilSelections -flatJson $flattenedJson @replaceMode -SkipUnknown)
+                        # With nothing usable Update-WinUtilSelections returns before touching a list
+                        $selectionReplaced = ($skippedSelections.Count -lt @($flattenedJson).Count)
 
                         if ($skippedSelections.Count -gt 0) {
                             $skippedSummary = $skippedSelections -join ", "
@@ -198,6 +219,7 @@ function Invoke-WPFImpex {
                         # Build and validate every imported selection before replacing the current
                         # state. This keeps a malformed config from leaving partial selections behind.
                         Update-WinUtilSelections -flatJson $flattenedJson @replaceMode
+                        $selectionReplaced = $true
                     }
 
                     if ($sync.Form) {
@@ -217,6 +239,7 @@ function Invoke-WPFImpex {
                         }
 
                         Reset-WPFCheckBoxes -doToggles $true -ToggleKeys $importedToggles
+                        $checkboxesSynced = $true
 
                         if ($missingToggles.Count -gt 0) {
                             Write-WinUtilLog -Level "WARN" -Component "Impex" -Message "Anahtar(lar) acilamadi, denetimleri henuz yok: $($missingToggles -join ', ')"
@@ -225,9 +248,35 @@ function Invoke-WPFImpex {
                     }
                 }
             } catch {
-                if ($ThrowOnError) { throw }
-                Write-Error "An error occurred while importing: $_"
-                Show-WinUtilMessage -Message "Ice aktarma basarisiz, mevcut secim degistirilmedi:`n`n$($_.Exception.Message)" -Title "KaanUtil - Ice Aktar" -Button "OK" -Icon "Warning" | Out-Null
+                $importError = $_
+
+                # The lists already hold the file's selection. Tick the boxes to match them, without
+                # switching any toggle, so the window does not show one selection and hold another.
+                $resyncError = $null
+                if ($selectionReplaced -and -not $checkboxesSynced -and $sync.Form) {
+                    try {
+                        Reset-WPFCheckBoxes -doToggles $false
+                    } catch {
+                        $resyncError = $_
+                        Write-WinUtilLog -Level "WARN" -Component "Impex" -Message "Kutular secimle esitlenemedi: $($_.Exception.Message)"
+                    }
+                }
+
+                if ($ThrowOnError) { throw $importError }
+                Write-Error "An error occurred while importing: $importError"
+
+                if (-not $selectionReplaced) {
+                    $failureMessage = "Ice aktarma basarisiz, mevcut secim degistirilmedi:`n`n$($importError.Exception.Message)"
+                } elseif ($checkboxesSynced) {
+                    $failureMessage = "Secim ice aktarildi ve kutular isaretlendi, ancak sonrasinda bir hata olustu:`n`n$($importError.Exception.Message)"
+                } elseif (-not $sync.Form) {
+                    $failureMessage = "Secim ice aktarildi, ancak sonrasinda bir hata olustu:`n`n$($importError.Exception.Message)"
+                } elseif ($null -eq $resyncError) {
+                    $failureMessage = "Secim ice aktarildi ama tamamlanamadi:`n`n$($importError.Exception.Message)`n`nKutular yeni secime gore isaretlendi. Dosyadaki anahtarlarin (toggle) hepsi acilmamis olabilir; Tweaks sekmesinden kontrol edin."
+                } else {
+                    $failureMessage = "Secim ice aktarildi ama kutular secimle esitlenemedi:`n`n$($importError.Exception.Message)`n`nGorunen isaretler secimle uyusmayabilir; sekmeyi yeniden acin."
+                }
+                Show-WinUtilMessage -Message $failureMessage -Title "KaanUtil - Ice Aktar" -Button "OK" -Icon "Warning" | Out-Null
             }
         }
     }
