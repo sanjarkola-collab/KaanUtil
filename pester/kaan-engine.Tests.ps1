@@ -522,7 +522,9 @@ Describe "Reset-WPFCheckBoxes and toggles" {
         if (-not $script:toggleKey) {
             $script:toggleKey = @($script:configs.tweaks.PSObject.Properties | Where-Object { (Get-KaanEntryType $_.Value) -eq 'Toggle' } | ForEach-Object { $_.Name })[0]
         }
-        $script:namedToggleKey = @($script:configs.tweaks.PSObject.Properties | Where-Object { (Get-KaanEntryType $_.Value) -eq 'Toggle' -and $_.Name -like 'WPFToggle*' } | ForEach-Object { $_.Name })[0]
+        # Must differ from toggleKey: once every toggle is named WPFToggle*, the fallback above picks
+        # a WPFToggle* key too, and the two fixtures would collide on one control.
+        $script:namedToggleKey = @($script:configs.tweaks.PSObject.Properties | Where-Object { (Get-KaanEntryType $_.Value) -eq 'Toggle' -and $_.Name -like 'WPFToggle*' -and $_.Name -ne $script:toggleKey } | ForEach-Object { $_.Name })[0]
         $script:crysisConfigKey = (Get-KaanFirstSelectable -ConfigName 'crysisconfig').Key
         $script:crysisTweakKey = (Get-KaanFirstSelectable -ConfigName 'crysistweaks').Key
 
