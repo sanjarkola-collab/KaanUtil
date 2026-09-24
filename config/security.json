@@ -124,14 +124,15 @@
         "Name": "RunAsPPL",
         "Type": "DWord",
         "Value": 2,
-        "OriginalValue": 0
+        "_OriginalValueNote": "Windows 10 ve eski Windows 11 kurulumlarinda deger YOKTUR; 0 yazmak LSA korumasini zorla kapatirdi. WPFTweaksLsaProtection geri almayi kaydedilen onceki duruma gore yapar (Save/Restore-KaanEndpointState).",
+        "OriginalValue": "<RemoveEntry>"
       },
       {
         "Path": "HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Lsa",
         "Name": "RunAsPPLBoot",
         "Type": "DWord",
         "Value": 2,
-        "OriginalValue": 0
+        "OriginalValue": "<RemoveEntry>"
       }
     ]
   },
@@ -144,13 +145,9 @@
         "Name": "UseLogonCredential",
         "Type": "DWord",
         "Value": 0,
-        "OriginalValue": 0
+        "_OriginalValueNote": "Windows 8.1 ve sonrasinda deger YOKTUR (guvenli varsayilan). 0 geri yazmak geri alma olmazdi; deger silinir.",
+        "OriginalValue": "<RemoveEntry>"
       }
     ]
-  },
-  "CanaryDecoys": {
-    "name": "Canary Bal Küpü (Ransomware & InfoStealer Tuzağı)",
-    "description": "Masaüstü ve Kullanıcı dizinine sahte cüzdan, şifre ve belge tuzakları yerleştirir; erişim olduğunda alarm üretir.",
-    "taskName": "SecureCore_Canary_Monitor"
   }
 }

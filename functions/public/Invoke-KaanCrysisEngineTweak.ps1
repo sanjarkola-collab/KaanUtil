@@ -33,6 +33,8 @@ function Invoke-KaanCrysisEngineTweak {
     }
 
     $isDryRun = $DryRun -or ($null -ne $sync -and $sync.DryRun -eq $true)
+    # Read-Host input often arrives quoted when the path was pasted from Explorer.
+    if ($null -ne $TargetGamePath) { $TargetGamePath = $TargetGamePath.Trim().Trim('"') }
     Write-KaanUiLog -Level "INFO" -Component "CrysisEngine" -Message "CryEngine Ultra Low-Latency motor optimizasyonu baslatiliyor..."
 
     # 1. Detect System RAM & GPU VRAM for dynamic budgeting
@@ -108,35 +110,37 @@ s_MaxChannels = 64
         return New-KaanResult -Success $true -Changed $false -Message "[DryRun] Crysis autoexec.cfg basariyla modellendi."
     }
 
-    # 3. Write to Game Directory if provided, or return config text
+    # 3. Write to the game directory. Without one nothing is written, and that is reported.
     $writtenPaths = New-Object System.Collections.Generic.List[string]
-    if (-not [string]::IsNullOrWhiteSpace($TargetGamePath) -and (Test-Path -LiteralPath $TargetGamePath)) {
-        try {
-            $cfgFile = Join-Path $TargetGamePath "autoexec.cfg"
-            $backupFile = Join-Path $TargetGamePath "autoexec.cfg.kaanbackup"
-            # PARANTEZLER ZORUNLU. Onceki hali soyleydi:
-            #     if (Test-Path -LiteralPath $cfgFile -and -not (Test-Path ...))
-            # PowerShell burada '-and' ifadesini Test-Path'in PARAMETRESI sanar ve
-            # calisma zamaninda "A parameter cannot be found that matches parameter
-            # name 'and'" atar (olculdu). Istisna asagidaki catch'e dustugu icin
-            # yedek ALINMIYOR ve autoexec.cfg HIC YAZILMIYORDU - yani -TargetGamePath
-            # verildiginde bu ozellik tamamen oluydu. AST ayristirmasi temiz gectigi
-            # icin sozdizimi testleri bunu yakalayamaz.
-            if ((Test-Path -LiteralPath $cfgFile) -and -not (Test-Path -LiteralPath $backupFile)) {
-                Copy-Item -LiteralPath $cfgFile -Destination $backupFile -Force
-            }
-
-            # BOM YAZILMAZ. Windows PowerShell 5.1'de `Set-Content -Encoding UTF8`
-            # dosyanin basina EF BB BF koyar (olculdu). autoexec.cfg oyun motoru
-            # tarafindan duz metin olarak satir satir ayristirilir; bastaki BOM
-            # ILK KONSOL KOMUTUNU okunamaz hale getirir. Icerik zaten saf ASCII
-            # konsol komutlarindan olustugu icin BOM'suz UTF-8 yazilir.
-            [IO.File]::WriteAllText($cfgFile, $autoexecConfig, (New-Object Text.UTF8Encoding($false)))
-            $writtenPaths.Add($cfgFile)
-            Write-KaanUiLog -Level "SUCCESS" -Component "CrysisEngine" -Message "autoexec.cfg kaydedildi: $cfgFile"
-        } catch {
-            Write-KaanUiLog -Level "ERROR" -Component "CrysisEngine" -Message "autoexec.cfg yazilamadi: $($_.Exception.Message)"
+    if ([string]::IsNullOrWhiteSpace($TargetGamePath) -or -not (Test-Path -LiteralPath $TargetGamePath -PathType Container)) {
+        Write-KaanUiLog -Level "WARN" -Component "CrysisEngine" -Message "Oyun dizini verilmedi veya bulunamadi ('$TargetGamePath'); autoexec.cfg ve baslatici YAZILMADI. Hazirlanan yapilandirma:`n$autoexecConfig"
+        return New-KaanResult -Success $false -Changed $false -Message "Crysis oyun dizini bulunamadi; hicbir dosya yazilmadi."
+    }
+    try {
+        $cfgFile = Join-Path $TargetGamePath "autoexec.cfg"
+        $backupFile = Join-Path $TargetGamePath "autoexec.cfg.kaanbackup"
+        # PARANTEZLER ZORUNLU. Onceki hali soyleydi:
+        #     if (Test-Path -LiteralPath $cfgFile -and -not (Test-Path ...))
+        # PowerShell burada '-and' ifadesini Test-Path'in PARAMETRESI sanar ve
+        # calisma zamaninda "A parameter cannot be found that matches parameter
+        # name 'and'" atar (olculdu). Istisna asagidaki catch'e dustugu icin
+        # yedek ALINMIYOR ve autoexec.cfg HIC YAZILMIYORDU - yani -TargetGamePath
+        # verildiginde bu ozellik tamamen oluydu. AST ayristirmasi temiz gectigi
+        # icin sozdizimi testleri bunu yakalayamaz.
+        if ((Test-Path -LiteralPath $cfgFile) -and -not (Test-Path -LiteralPath $backupFile)) {
+            Copy-Item -LiteralPath $cfgFile -Destination $backupFile -Force
         }
+
+        # BOM YAZILMAZ. Windows PowerShell 5.1'de `Set-Content -Encoding UTF8`
+        # dosyanin basina EF BB BF koyar (olculdu). autoexec.cfg oyun motoru
+        # tarafindan duz metin olarak satir satir ayristirilir; bastaki BOM
+        # ILK KONSOL KOMUTUNU okunamaz hale getirir. Icerik zaten saf ASCII
+        # konsol komutlarindan olustugu icin BOM'suz UTF-8 yazilir.
+        [IO.File]::WriteAllText($cfgFile, $autoexecConfig, (New-Object Text.UTF8Encoding($false)))
+        $writtenPaths.Add($cfgFile)
+        Write-KaanUiLog -Level "SUCCESS" -Component "CrysisEngine" -Message "autoexec.cfg kaydedildi: $cfgFile"
+    } catch {
+        Write-KaanUiLog -Level "ERROR" -Component "CrysisEngine" -Message "autoexec.cfg yazilamadi: $($_.Exception.Message)"
     }
 
     # 4. Modern CPU Affinity Launcher script
@@ -159,15 +163,27 @@ start /high /affinity 0x$affinityHex Crysis.exe %*
         $bin64Dir = Join-Path $TargetGamePath "Bin64"
         if (Test-Path -LiteralPath $bin64Dir) {
             $launcherPath = Join-Path $bin64Dir "Crysis_Optimized_Launch.cmd"
-            Set-Content -LiteralPath $launcherPath -Value $affinityLauncherContent -Encoding ASCII -Force
-            $writtenPaths.Add($launcherPath)
-            Write-KaanUiLog -Level "SUCCESS" -Component "CrysisEngine" -Message "Modern CPU Affinity baslatici olusturuldu: $launcherPath"
+            try {
+                Set-Content -LiteralPath $launcherPath -Value $affinityLauncherContent -Encoding ASCII -Force -ErrorAction Stop
+                $writtenPaths.Add($launcherPath)
+                Write-KaanUiLog -Level "SUCCESS" -Component "CrysisEngine" -Message "Modern CPU Affinity baslatici olusturuldu: $launcherPath"
+            } catch {
+                Write-KaanUiLog -Level "ERROR" -Component "CrysisEngine" -Message "Affinity baslaticisi yazilamadi: $($_.Exception.Message)"
+            }
         }
     }
 
-    Write-KaanUiLog -Level "SUCCESS" -Component "CrysisEngine" -Message "CryEngine Low-Latency optimizasyonu tamamlandi."
-    return New-KaanResult -Success $true -Changed $true -Message "Crysis autoexec.cfg ve Affinity yapilandirmasi basariyla olusturuldu." -RollbackAction {
-        param($Paths)
+    if ($writtenPaths.Count -eq 0) {
+        Write-KaanUiLog -Level "ERROR" -Component "CrysisEngine" -Message "CryEngine yapilandirmasi yazilamadi; hicbir dosya olusturulmadi."
+        return New-KaanResult -Success $false -Changed $false -Message "Crysis autoexec.cfg / baslatici yazilamadi."
+    }
+
+    Write-KaanUiLog -Level "SUCCESS" -Component "CrysisEngine" -Message "CryEngine Low-Latency optimizasyonu tamamlandi: $($writtenPaths -join ', ')"
+    # The rollback defaults to the files written here, so a caller can run it without
+    # having to know them.
+    $rollbackPaths = $writtenPaths.ToArray()
+    return New-KaanResult -Success $true -Changed $true -Message "Crysis yapilandirmasi yazildi: $($rollbackPaths -join ', ')" -RollbackAction {
+        param($Paths = $rollbackPaths)
         foreach ($p in $Paths) {
             if (Test-Path -LiteralPath "$p.kaanbackup") {
                 Move-Item -LiteralPath "$p.kaanbackup" -Destination $p -Force
@@ -175,5 +191,5 @@ start /high /affinity 0x$affinityHex Crysis.exe %*
                 Remove-Item -LiteralPath $p -Force
             }
         }
-    }
+    }.GetNewClosure()
 }

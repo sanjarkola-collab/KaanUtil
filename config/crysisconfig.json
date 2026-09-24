@@ -2,7 +2,7 @@
   "WPFAutoSelectDpi": {
     "Content": "GoodbyeDPI Profilini Gerçek ISS Tespitine Göre Seç ve Kur",
     "Panel": "0",
-    "Description": "Traceroute/PTR ve genel IP ters DNS verisiyle gerçek ISS'i tespit eder; WMI donanım açıklamasına bakmadan en uygun GoodbyeDPI profilini belirler ve servisi başlatır.",
+    "Description": "Traceroute/PTR ve genel IP ters DNS verisiyle gerçek ISS'i tespit eder; WMI donanım açıklamasına bakmadan en uygun GoodbyeDPI profilini belirler ve servisi başlatır. ISS tespiti ağ bağlantısı gerektirir; GoodbyeDPI paketi yerel çevrimdışı kopyadan kurulur.",
     "Icon": "🛰",
     "Chip": "network",
     "Tags": ["DPI", "Network", "Reversible"],
@@ -17,12 +17,12 @@
   "WPFDpiTurkTelekom": {
     "Content": "1 - Turk Telekom / TTNET DPI Profili",
     "Panel": "0",
-    "Description": "-3 --set-ttl 3 + NextDNS 45.90.28.0:53 yonlendirmesi. Saha dogrulamali (issue #142): -5 fazla sert olup devlet ve bankacilik sitelerini kiriyor.",
+    "Description": "-5 -q --frag-by-sni + Yandex DNS 77.88.8.8:1253 yonlendirmesi (config/goodbyedpi.json).",
     "Icon": "📡",
     "Chip": "network",
     "Tags": ["DPI", "Network", "Reversible"],
     "Risk": "safe",
-    "Source": "config/goodbyedpi.json -> verified=\"field\" (GoodbyeDPI-Turkey issue #142 saha testi). SAPMA NOTU: kaynak issue DNS icin Quad9 9.9.9.9:9953 belirtir, bu profil NextDNS 45.90.28.0:53 kullanir.",
+    "Source": "config/goodbyedpi.json -> Profiles.TurkTelekom. GoodbyeDPI-Turkey issue #142 saha testi eski '-3 --set-ttl 3' argumanlari icindi; mevcut argumanlar icin bagimsiz saha dogrulamasi yoktur.",
     "function": "Invoke-KaanCrysisConfigAction",
     "Type": "Checkbox",
     "Order": "2",
@@ -32,7 +32,7 @@
   "WPFDpiTurkNet": {
     "Content": "2 - TurkNet DPI Profili",
     "Panel": "0",
-    "Description": "-5 adaptif auto-ttl + DNS yonlendirme. Saha dogrulamasi yok, baslangic degeri.",
+    "Description": "-5 -q --frag-by-sni + Yandex DNS 77.88.8.8:1253 yonlendirmesi. Saha dogrulamasi yok, baslangic degeri.",
     "Icon": "📡",
     "Chip": "network",
     "Tags": ["DPI", "Network", "Reversible"],
@@ -47,7 +47,7 @@
   "WPFDpiSuperonline": {
     "Content": "Turkcell Superonline (TTL 4 / Split SNI)",
     "Panel": "0",
-    "Description": "-p -r -s -f 2 -k 2 -n -e 2 --auto-ttl --min-ttl 4",
+    "Description": "-p -r -s -f 2 -k 2 -n -e 2 -q --auto-ttl --min-ttl 4 --fake-gen 5 + Yandex DNS 77.88.8.8:1253 yonlendirmesi.",
     "Icon": "📡",
     "Chip": "network",
     "Tags": ["DPI", "Network", "Reversible"],
@@ -62,7 +62,7 @@
   "WPFDpiVodafone": {
     "Content": "Vodafone Net DPI Profili",
     "Panel": "0",
-    "Description": "-5 --set-ttl 4 + DNS yonlendirme.",
+    "Description": "-5 -q + Yandex DNS 77.88.8.8:1253 yonlendirmesi.",
     "Icon": "📡",
     "Chip": "network",
     "Tags": ["DPI", "Network", "Reversible"],
@@ -77,7 +77,7 @@
   "WPFDpiMillenicom": {
     "Content": "Millenicom DPI Profili",
     "Panel": "0",
-    "Description": "Turk Telekom toptan altyapisi kullandigi icin TT profilini miras alir.",
+    "Description": "-5 -q --frag-by-sni + Yandex DNS 77.88.8.8:1253 yonlendirmesi (Turk Telekom toptan altyapisi).",
     "Icon": "📡",
     "Chip": "network",
     "Tags": ["DPI", "Network", "Reversible"],
@@ -92,7 +92,7 @@
   "WPFDpiKablonet": {
     "Content": "Kablonet / Turksat DPI Profili",
     "Panel": "0",
-    "Description": "-5 --set-ttl 5 + DNS yonlendirme.",
+    "Description": "-5 -q + Yandex DNS 77.88.8.8:1253 yonlendirmesi.",
     "Icon": "📡",
     "Chip": "network",
     "Tags": ["DPI", "Network", "Reversible"],
@@ -107,7 +107,7 @@
   "WPFDpiAggressive": {
     "Content": "Agresif Mod (-9, QUIC engelli)",
     "Panel": "0",
-    "Description": "--wrong-seq --wrong-chksum --reverse-frag --max-payload -q. Son care; YouTube gibi QUIC kullanan servisler TCP'ye duser.",
+    "Description": "-9 (= -f 2 -e 2 --wrong-seq --wrong-chksum --reverse-frag --max-payload -q) + Yandex DNS 77.88.8.8:1253 yonlendirmesi. Son care; YouTube gibi QUIC kullanan servisler TCP'ye duser.",
     "Icon": "🔥",
     "Chip": "network",
     "Tags": ["DPI", "Network", "Reversible"],
@@ -134,10 +134,10 @@
     "Order": "9",
     "Category": "01__Turkiye ISS Sansur Asma Motoru (GoodbyeDPI)"
   },
-  "WPFInstallNextDnsDoH": {
+  "WPFCrysisNextDnsDoH": {
     "Content": "NextDNS DoH Uygula (Otomatik, UDP Geri Dönüş Açık)",
     "Panel": "0",
-    "Description": "NextDNS 23eaec adres ve DoH şablonlarını etkin fiziksel bağdaştırıcılara Policy 2 ile uygular; UDP geri dönüşü açıktır.",
+    "Description": "NextDNS 23eaec adres ve DoH şablonlarını etkin fiziksel bağdaştırıcılara Policy 2 ile uygular; UDP geri dönüşü açıktır. Önceki DNS durumu kaydedilir ve geri alınabilir.",
     "Icon": "🔐",
     "Chip": "network",
     "Tags": ["DNS", "Network", "Privacy", "Reversible"],
@@ -149,10 +149,10 @@
     "Order": "1",
     "Category": "02__Siber & Ag Duzeltmeleri"
   },
-  "WPFInstallNextDnsStrict": {
+  "WPFCrysisNextDnsStrict": {
     "Content": "NextDNS Sıkı DoH Uygula (Policy 3, UDP Geri Dönüş Kapalı)",
     "Panel": "0",
-    "Description": "Etkin fiziksel bağdaştırıcıların DNS/DoH ayarlarıyla DoH ve tarayıcı politikalarını sıkılaştırır; tam no-leak güvenliği sağlar.",
+    "Description": "Etkin fiziksel bağdaştırıcıların DNS/DoH ayarlarıyla DoH ve tarayıcı politikalarını sıkılaştırır (DoHPolicy=3, UDP geri dönüşü kapalı); tam no-leak güvenliği sağlar. DoHPolicy=3 yalnız bu anahtarda kullanılır. Önceki DNS durumu kaydedilir ve geri alınabilir.",
     "Icon": "🔒",
     "Chip": "hardening",
     "Tags": ["DNS", "Network", "Privacy", "Reversible"],
@@ -164,7 +164,7 @@
     "Order": "2",
     "Category": "02__Siber & Ag Duzeltmeleri"
   },
-  "WPFInstallCloudflareDoH": {
+  "WPFCrysisCloudflareDoH": {
     "Content": "Cloudflare DoH Uygula (UDP Geri Dönüş Açık)",
     "Panel": "0",
     "Description": "Cloudflare IPv4/IPv6 adreslerini ve DoH şablonunu etkin ağ bağdaştırıcılarına uygular.",
@@ -172,7 +172,7 @@
     "Chip": "network",
     "Tags": ["DNS", "Network", "Reversible"],
     "Risk": "safe",
-    "Source": "Degerler Set-KaanCloudflareDoH.ps1 icinde SABIT KODLUDUR (satir 13-17): sablon https://cloudflare-dns.com/dns-query, IPv4 1.1.1.1 + 1.0.0.1, IPv6 2606:4700:4700::1111 + ::1001. Bu fonksiyon config/goodbyedpi.json'u OKUMAZ - goodbyedpi.json'daki DnsBackends yalnizca GoodbyeDPI profillerinin --dns-addr yonlendirmesi icin kullanilir. En dusuk gecikme; ISS 53. portu ele geciriyorsa Yandex 1253 tercih edilmelidir.",
+    "Source": "Set-KaanCloudflareDoH: sablon https://cloudflare-dns.com/dns-query, IPv4 1.1.1.1 + 1.0.0.1, IPv6 2606:4700:4700::1111 + ::1001 (config/dns.json Cloudflare girdisiyle ayni degerler). config/goodbyedpi.json'daki DnsBackends yalnizca GoodbyeDPI profillerinin --dns-addr yonlendirmesi icin kullanilir. En dusuk gecikme; ISS 53. portu ele geciriyorsa Yandex 1253 tercih edilmelidir. Geri alma yolu 'Etkin Bagdastirici DNS Adreslerini DHCP'ye Dondur'dur.",
     "function": "Invoke-KaanCrysisConfigAction",
     "Type": "Checkbox",
     "ExclusiveGroup": "DNS Yapilandirmasi",
@@ -214,7 +214,7 @@
   "WPFRunCensorshipScan": {
     "Content": "DNS ve HTTPS Erişilebilirliğini Denetle",
     "Panel": "0",
-    "Description": "Örnek alan adları için DNS çözümleme ve HTTPS HEAD isteğini dener.",
+    "Description": "Örnek alan adları için DNS çözümleme ve HTTPS HEAD isteğini dener. Internet gerekli.",
     "Icon": "🔎",
     "Chip": "diag",
     "Tags": ["Network", "DNS", "Read-Only"],
@@ -228,7 +228,7 @@
   "WPFRunSpeedTest": {
     "Content": "Ping, Jitter ve Yaklaşık İndirme Hızını Ölç",
     "Panel": "0",
-    "Description": "1.1.1.1 hedefine dört ICMP örneğiyle ping/jitter ve Cloudflare üzerinden hız ölçer.",
+    "Description": "1.1.1.1 hedefine dört ICMP örneğiyle ping/jitter ve Cloudflare üzerinden hız ölçer. Internet gerekli.",
     "Icon": "📶",
     "Chip": "diag",
     "Tags": ["Network", "Read-Only"],
@@ -270,7 +270,7 @@
   "WPFRunDnsLeakTest": {
     "Content": "DNS Sızıntı Denetimi (DNS Leak Test)",
     "Panel": "0",
-    "Description": "Etkin ağ bağdaştırıcılarının şifresiz DNS sızıntısı yapıp yapmadığını ve DoH durumunu test eder.",
+    "Description": "Etkin ağ bağdaştırıcılarının şifresiz DNS sızıntısı yapıp yapmadığını ve DoH durumunu test eder. Internet gerekli.",
     "Icon": "🔎",
     "Chip": "diag",
     "Tags": ["DNS", "Network", "Privacy", "Read-Only"],
@@ -325,10 +325,10 @@
     "ExclusiveGroup": "Sanal Bellek (Pagefile)",
     "Category": "02__Siber & Ag Duzeltmeleri"
   },
-  "WPFInstallOfficeProPlus": {
+  "WPFCrysisOfficeProPlus": {
     "Content": "Microsoft Office C2R Kurulumu (Resmi CDN)",
     "Panel": "1",
-    "Description": "Office'i Microsoft'un resmi Click-to-Run CDN'inden indirir. Calistirmadan once Authenticode imzasi dogrulanir; imza Microsoft'a ait degilse dosya silinir. Lisans, Microsoft 365 hesabiniz veya urun anahtariniz ile etkinlestirilir - KaanUtil aktivasyon atlatma araci calistirmaz.",
+    "Description": "Internet gerekli. Office'i Microsoft'un resmi Click-to-Run CDN'inden indirir. Calistirmadan once Authenticode imzasi dogrulanir; imza Microsoft'a ait degilse dosya silinir. Lisans, Microsoft 365 hesabiniz veya urun anahtariniz ile etkinlestirilir - KaanUtil aktivasyon atlatma araci calistirmaz.",
     "Icon": "📦",
     "Chip": "tweak",
     "Tags": ["Reversible"],
@@ -339,7 +339,7 @@
     "Order": "1",
     "Category": "01__Kurumsal Araclar & Lisanslama"
   },
-  "WPFInstallKaanLicenses": {
+  "WPFCrysisKaanLicenses": {
     "Content": "WinRAR & Revo Pro Lisanslarini Yukle",
     "Panel": "1",
     "Description": "Gomulu WinRAR (rarreg.key) ve Revo Uninstaller Pro (.lic) lisans dosyalarini ilgili Program Files/ProgramData dizinlerine yerlestirir.",
@@ -481,10 +481,10 @@
     "Order": "1",
     "Category": "03__Adli Bilisim & Teshis"
   },
-  "WPFInstallKaanSysmon": {
+  "WPFCrysisKaanSysmon": {
     "Content": "Sysmon Kur (SwiftOnSecurity Dengeli Set)",
     "Panel": "1",
-    "Description": "Surec olusturma, ag baglantisi ve LSASS erisimlerini Event Log altina kaydeden Sysmon servisini SwiftOnSecurity kurallariyla kurar.",
+    "Description": "Surec olusturma, ag baglantisi ve LSASS erisimlerini Event Log altina kaydeden Sysmon servisini SwiftOnSecurity kurallariyla kurar. Yerel Sysmon paketi ve kural dosyasi yoksa Internet gerekli.",
     "Icon": "📝",
     "Chip": "hardening",
     "Tags": ["Security", "Tier 1", "Reversible"],
@@ -496,15 +496,15 @@
     "ExclusiveGroup": "Sysmon Kural Seti",
     "Category": "03__Adli Bilisim & Teshis"
   },
-  "WPFInstallSysmonModular": {
+  "WPFCrysisSysmonModular": {
     "Content": "Sysmon Kur (sysmon-modular / MITRE ATT&CK)",
     "Panel": "1",
-    "Description": "MITRE ATT&CK matrisine dayali, gelismis tehdit tespiti saglayan sysmon-modular kural setiyle Sysmon servisini kurar.",
+    "Description": "MITRE ATT&CK matrisine dayali, gelismis tehdit tespiti saglayan sysmon-modular kural setiyle Sysmon servisini kurar. Kural dosyasi yerel kopyadan okunur; yerel Sysmon paketi yoksa Internet gerekli.",
     "Icon": "🛡",
     "Chip": "hardening",
     "Tags": ["Security", "Tier 2", "Reversible"],
     "Risk": "caution",
-    "Source": "sysmon-modular (MITRE ATT&CK etiketli). SwiftOnSecurity setinden daha ayrintili olay uretir. Ayni ExclusiveGroup'taki diger setlerle birlikte secilemez.",
+    "Source": "olafhartong/sysmon-modular sysmonconfig.xml (MITRE ATT&CK etiketli, assets/offline). SwiftOnSecurity setinden daha ayrintili olay uretir. Ayni ExclusiveGroup'taki diger setlerle birlikte secilemez; kaldirma yolu WPFUninstallSysmon.",
     "function": "Invoke-KaanCrysisConfigAction",
     "Type": "Checkbox",
     "Order": "3",
@@ -595,10 +595,24 @@
     "Order": "9",
     "Category": "03__Adli Bilisim & Teshis"
   },
+  "WPFRunDriverManager": {
+    "Content": "Surucu Yoneticisi (DriverManager)",
+    "Panel": "1",
+    "Description": "KaanUtil Surucu Yoneticisi'ni yeni bir PowerShell penceresinde menu kipinde acar: eksik ve sorunlu suruculeri tarar, yalniz guvenilir kaynaklardan (Windows Update, imzali yerel paket) onarir. Simulasyon (DryRun) acikken arac DryRun kipinde acilir ve sisteme dokunmaz. Windows Update kaynagi Internet gerektirir; yerel surucu deposu cevrimdisi calisir.",
+    "Icon": "🧩",
+    "Chip": "diag",
+    "Tags": ["System", "Repair"],
+    "Risk": "caution",
+    "Source": "tools/DriverManager.ps1 (Resolve-KaanBundledScript ile bulunur; derlenmis betikte gomulu kopya %LOCALAPPDATA%\\KaanUtil\\bin altina acilir).",
+    "function": "Invoke-KaanCrysisConfigAction",
+    "Type": "Button",
+    "Order": "10",
+    "Category": "03__Adli Bilisim & Teshis"
+  },
   "WPFSetKaanWallpaper": {
     "Content": "Kaan Duvar Kagidini Uygula",
     "Panel": "1",
-    "Description": "Ozel KaanUtil duvar kagidini indirir ve masaustu arka plani yapar. Mevcut duvar kagidin once yedeklenir.",
+    "Description": "Internet gerekli. Ozel KaanUtil duvar kagidini indirir ve masaustu arka plani yapar. Mevcut duvar kagidin once yedeklenir.",
     "Icon": "🖼",
     "Chip": "tweak",
     "Tags": ["Customization", "UI", "Reversible"],
@@ -628,7 +642,7 @@
   "WPFRepoPersistenceSniper": {
     "Content": "PersistenceSniper (60+ Kalicilik Taramasi)",
     "Panel": "1",
-    "Description": "Windows kalicilik mekanizmalarini (Run, IFEO, WMI, Servisler) bellek uzerinden tarar.",
+    "Description": "Windows kalicilik mekanizmalarini (Run, IFEO, WMI, Servisler) bellek uzerinden tarar. Yerel PersistenceSniper paketi yoksa Internet gerekli.",
     "Icon": "🕵",
     "Chip": "diag",
     "Tags": ["Security", "Read-Only"],
@@ -656,10 +670,10 @@
   "WPFRunSystemDoctor": {
     "Content": "Sistem Doktoru: DISM, SFC, WMI & Ag Onarimi",
     "Panel": "1",
-    "Description": "Windows Component Store (DISM RestoreHealth), SFC /scannow dosya dogrulamasi, WMI omurgasi ve Winsock/TCP ag yiginini derinlemesine teshis edip onarir.",
+    "Description": "Windows Component Store (DISM RestoreHealth), SFC /scannow dosya dogrulamasi, WMI omurgasi ve Winsock/TCP ag yiginini derinlemesine teshis edip onarir. DISM RestoreHealth onarim kaynagi icin Windows Update'e (Internet) ihtiyac duyabilir.",
     "Icon": "🩺",
     "Chip": "diag",
-    "Tags": ["System", "Repair", "DISM", "SFC"],
+    "Tags": ["System", "Repair"],
     "Risk": "safe",
     "Source": "Invoke-KaanSystemDoctor",
     "function": "Invoke-KaanCrysisConfigAction",
@@ -673,7 +687,7 @@
     "Description": "Optimizasyon ve degisiklikler oncesinde guvenli bir 'KaanUtil_GeriYukleme_Noktasi' Windows Sistem Geri Yukleme Noktasi olusturur.",
     "Icon": "🛡",
     "Chip": "backup",
-    "Tags": ["System", "RestorePoint", "Safety"],
+    "Tags": ["System", "Backup"],
     "Risk": "safe",
     "Source": "Invoke-KaanRestorePoint",
     "function": "Invoke-KaanCrysisConfigAction",

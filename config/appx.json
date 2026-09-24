@@ -259,5 +259,12 @@
     "Description": "Bundles built-in card game modes including Klondike, Spider, FreeCell, Pyramid, and TriPeaks alongside daily challenges.",
     "Panel": "1",
     "PackageId": "Microsoft.MicrosoftSolitaireCollection"
+  },
+  "WPFAppxMicrosoft_Getstarted": {
+    "Category": "Microsoft Apps",
+    "Content": "Tips (Ipuclari)",
+    "Description": "Windows ozellikleri icin ipuclari ve baslangic rehberi uygulamasi.",
+    "Panel": "0",
+    "PackageId": "Microsoft.Getstarted"
   }
 }

@@ -1,7 +1,7 @@
 ﻿{
   "WPFFeaturesdotnet": {
     "Content": ".NET Framework (Surum 2, 3, 4) - Etkinlestir",
-    "Description": "Eski masaustu uygulamalarinin calismasi icin gereken .NET 3.5 ve 4.x calisma zamanlarini Windows ozelligi olarak acar.",
+    "Description": "Eski masaustu uygulamalarinin calismasi icin gereken .NET 3.5 ve 4.x calisma zamanlarini Windows ozelligi olarak acar. .NET 3.5 (NetFx3) yuku Windows Update'ten indirilir: Internet gerekli.",
     "category": "01__Windows Ozellikleri",
     "panel": "1",
     "feature": [
@@ -9,7 +9,6 @@
       "NetFx3"
     ],
     "InvokeScript": [],
-    "link": "https://winutil.christitus.com/code-reference/features/features/dotnet",
     "Order": "1"
   },
   "WPFFixesNTPPool": {
@@ -20,7 +19,6 @@
     "Type": "Button",
     "ButtonWidth": "300",
     "function": "Invoke-WPFFixesNTPPool",
-    "link": "https://winutil.christitus.com/code-reference/features/fixes/ntppool",
     "Order": "5"
   },
   "WPFFeatureshyperv": {
@@ -31,7 +29,6 @@
     "feature": [
       "Microsoft-Hyper-V-All"
     ],
-    "link": "https://winutil.christitus.com/code-reference/features/features/hyperv",
     "Order": "2"
   },
   "WPFFeatureslegacymedia": {
@@ -46,7 +43,6 @@
       "LegacyComponents"
     ],
     "InvokeScript": [],
-    "link": "https://winutil.christitus.com/code-reference/features/features/legacymedia",
     "Order": "6"
   },
   "WPFFeaturewsl": {
@@ -59,7 +55,6 @@
       "Microsoft-Windows-Subsystem-Linux"
     ],
     "InvokeScript": [],
-    "link": "https://winutil.christitus.com/code-reference/features/features/wsl",
     "Order": "4"
   },
   "WPFFeaturenfs": {
@@ -79,7 +74,6 @@
       "nfsadmin client start",
       "nfsadmin client localhost config fileaccess=755 SecFlavors=+sys -krb5 -krb5i"
     ],
-    "link": "https://winutil.christitus.com/code-reference/features/features/nfs",
     "Order": "5"
   },
   "WPFFeatureRegBackup": {
@@ -91,7 +85,6 @@
     "InvokeScript": [
       "\r\n      New-ItemProperty -Path 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Configuration Manager' -Name 'EnablePeriodicBackup' -Type DWord -Value 1 -Force\r\n      New-ItemProperty -Path 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Configuration Manager' -Name 'BackupCount' -Type DWord -Value 2 -Force\r\n      $action = New-ScheduledTaskAction -Execute 'schtasks' -Argument '/run /i /tn \"\\Microsoft\\Windows\\Registry\\RegIdleBackup\"'\r\n      $trigger = New-ScheduledTaskTrigger -Daily -At 00:30\r\n      Register-ScheduledTask -Action $action -Trigger $trigger -TaskName 'AutoRegBackup' -Description 'Create System Registry Backups' -User 'System'\r\n      "
     ],
-    "link": "https://winutil.christitus.com/code-reference/features/features/regbackup",
     "Order": "7"
   },
   "WPFFeatureEnableLegacyRecovery": {
@@ -103,7 +96,6 @@
     "InvokeScript": [
       "bcdedit /set bootmenupolicy legacy"
     ],
-    "link": "https://winutil.christitus.com/code-reference/features/features/enablelegacyrecovery",
     "Order": "8"
   },
   "WPFFeatureDisableLegacyRecovery": {
@@ -115,7 +107,6 @@
     "InvokeScript": [
       "bcdedit /set bootmenupolicy standard"
     ],
-    "link": "https://winutil.christitus.com/code-reference/features/features/disablelegacyrecovery",
     "Order": "9"
   },
   "WPFFeaturesSandbox": {
@@ -126,7 +117,6 @@
     "feature": [
       "Containers-DisposableClientVM"
     ],
-    "link": "https://winutil.christitus.com/code-reference/features/features/sandbox",
     "Order": "3"
   },
   "WPFFeatureInstall": {
@@ -136,18 +126,7 @@
     "Type": "Button",
     "ButtonWidth": "300",
     "function": "Invoke-WPFFeatureInstall",
-    "link": "https://winutil.christitus.com/code-reference/features/features/install",
     "Order": "10"
-  },
-  "WPFPanelAutologin": {
-    "Content": "Otomatik Oturum Acma (AutoLogon) - Yapilandir",
-    "category": "02__Sistem Onarimlari ve Hizli Duzeltmeler",
-    "panel": "1",
-    "Type": "Button",
-    "ButtonWidth": "300",
-    "function": "Invoke-WPFPanelAutologin",
-    "link": "https://winutil.christitus.com/code-reference/features/fixes/autologin",
-    "Order": "6"
   },
   "WPFFixesUpdate": {
     "Content": "Windows Update Bilesenlerini Sifirla",
@@ -156,7 +135,6 @@
     "Type": "Button",
     "ButtonWidth": "300",
     "function": "Invoke-WPFFixesUpdate",
-    "link": "https://winutil.christitus.com/code-reference/features/fixes/update",
     "Order": "3"
   },
   "WPFFixesNetwork": {
@@ -166,27 +144,26 @@
     "Type": "Button",
     "ButtonWidth": "300",
     "function": "Invoke-WPFFixesNetwork",
-    "link": "https://winutil.christitus.com/code-reference/features/fixes/network",
     "Order": "2"
   },
   "WPFPanelDISM": {
     "Content": "Sistem Bozulma Taramasi (SFC + DISM) - Calistir",
+    "Description": "chkdsk /scan, sfc /scannow ve DISM /RestoreHealth calistirir. DISM onarim kaynagi olarak Windows Update'i (Internet) kullanir.",
     "category": "02__Sistem Onarimlari ve Hizli Duzeltmeler",
     "panel": "1",
     "Type": "Button",
     "ButtonWidth": "300",
     "function": "Invoke-WPFSystemRepair",
-    "link": "https://winutil.christitus.com/code-reference/features/fixes/dism",
     "Order": "1"
   },
   "WPFFixesWinget": {
     "Content": "WinGet Paket Yoneticisi - Yeniden Kur",
+    "Description": "Internet gerekli. WinGet'i (App Installer) Microsoft kaynaklarindan yeniden indirip kurar.",
     "category": "02__Sistem Onarimlari ve Hizli Duzeltmeler",
     "panel": "1",
     "Type": "Button",
     "ButtonWidth": "300",
     "function": "Invoke-WPFFixesWinget",
-    "link": "https://winutil.christitus.com/code-reference/features/fixes/winget",
     "Order": "4"
   },
   "WPFPanelComputer": {
@@ -198,7 +175,6 @@
     "InvokeScript": [
       "compmgmt.msc"
     ],
-    "link": "https://winutil.christitus.com/code-reference/features/legacy-windows-panels/computer",
     "Order": "2"
   },
   "WPFPanelControl": {
@@ -210,7 +186,6 @@
     "InvokeScript": [
       "control"
     ],
-    "link": "https://winutil.christitus.com/code-reference/features/legacy-windows-panels/control",
     "Order": "1"
   },
   "WPFPanelMouse": {
@@ -222,7 +197,6 @@
     "InvokeScript": [
       "main.cpl"
     ],
-    "link": "https://winutil.christitus.com/code-reference/features/legacy-windows-panels/mouse",
     "Order": "11"
   },
   "WPFPanelNetwork": {
@@ -234,7 +208,6 @@
     "InvokeScript": [
       "ncpa.cpl"
     ],
-    "link": "https://winutil.christitus.com/code-reference/features/legacy-windows-panels/network",
     "Order": "5"
   },
   "WPFPanelPower": {
@@ -246,7 +219,6 @@
     "InvokeScript": [
       "powercfg.cpl"
     ],
-    "link": "https://winutil.christitus.com/code-reference/features/legacy-windows-panels/power",
     "Order": "9"
   },
   "WPFPanelPrinter": {
@@ -258,7 +230,6 @@
     "InvokeScript": [
       "Start-Process 'shell:::{A8A91A66-3A7D-4424-8D24-04E180695C7A}'"
     ],
-    "link": "https://winutil.christitus.com/code-reference/features/legacy-windows-panels/printer",
     "Order": "12"
   },
   "WPFPanelPrograms": {
@@ -270,7 +241,6 @@
     "InvokeScript": [
       "appwiz.cpl"
     ],
-    "link": "https://winutil.christitus.com/code-reference/features/legacy-windows-panels/programs",
     "Order": "4"
   },
   "WPFPanelRegion": {
@@ -282,7 +252,6 @@
     "InvokeScript": [
       "intl.cpl"
     ],
-    "link": "https://winutil.christitus.com/code-reference/features/legacy-windows-panels/region",
     "Order": "13"
   },
   "WPFPanelSecurity": {
@@ -294,7 +263,6 @@
     "InvokeScript": [
       "wscui.cpl"
     ],
-    "link": "https://winutil.christitus.com/code-reference/features/legacy-windows-panels/security",
     "Order": "7"
   },
   "WPFPanelSound": {
@@ -306,7 +274,6 @@
     "InvokeScript": [
       "mmsys.cpl"
     ],
-    "link": "https://winutil.christitus.com/code-reference/features/legacy-windows-panels/sound",
     "Order": "10"
   },
   "WPFPanelSystem": {
@@ -318,7 +285,6 @@
     "InvokeScript": [
       "sysdm.cpl"
     ],
-    "link": "https://winutil.christitus.com/code-reference/features/legacy-windows-panels/system",
     "Order": "3"
   },
   "WPFPanelTimedate": {
@@ -330,7 +296,6 @@
     "InvokeScript": [
       "timedate.cpl"
     ],
-    "link": "https://winutil.christitus.com/code-reference/features/legacy-windows-panels/timedate",
     "Order": "14"
   },
   "WPFPanelFirewall": {
@@ -342,7 +307,6 @@
     "InvokeScript": [
       "firewall.cpl"
     ],
-    "link": "https://winutil.christitus.com/code-reference/features/legacy-windows-panels/firewall",
     "Order": "6"
   },
   "WPFPanelRestore": {
@@ -354,37 +318,36 @@
     "InvokeScript": [
       "rstrui.exe"
     ],
-    "link": "https://winutil.christitus.com/code-reference/features/legacy-windows-panels/restore",
     "Order": "8"
   },
   "WPFWinUtilInstallPSProfile": {
-    "Content": "CTT PowerShell Profili - Kur",
-    "category": "04__PowerShell 7+ Gelismis Profil",
+    "Content": "KaanUtil PowerShell Profili - Kur",
+    "Description": "KaanUtil ile gelen PowerShell profilini (assets/KaanProfile.ps1) Windows PowerShell 5.1 ve PowerShell 7 profil yollarina yazar; mevcut profil once yedeklenir. Internet gerekmez.",
+    "category": "04__PowerShell Profili",
     "panel": "2",
     "Type": "Button",
     "ButtonWidth": "300",
     "function": "Invoke-WinUtilInstallPSProfile",
-    "link": "https://winutil.christitus.com/code-reference/features/powershell-profile-powershell-7--only/installpsprofile",
     "Order": "1"
   },
   "WPFWinUtilUninstallPSProfile": {
-    "Content": "CTT PowerShell Profili - Kaldir",
-    "category": "04__PowerShell 7+ Gelismis Profil",
+    "Content": "KaanUtil PowerShell Profili - Kaldir",
+    "Description": "Kurulum sirasinda alinan profil yedegini geri yukler.",
+    "category": "04__PowerShell Profili",
     "panel": "2",
     "Type": "Button",
     "ButtonWidth": "300",
     "function": "Invoke-WinUtilUninstallPSProfile",
-    "link": "https://winutil.christitus.com/code-reference/features/powershell-profile-powershell-7--only/uninstallpsprofile",
     "Order": "2"
   },
   "WPFWinUtilSSHServer": {
     "Content": "OpenSSH Sunucusu - Etkinlestir",
+    "Description": "OpenSSH.Server yetenegi kurulu degilse Windows Update'ten indirilir (Internet gerekli). sshd ve ssh-agent servislerini acar ve TCP 22 icin guvenlik duvari kurali ekler.",
     "category": "05__Uzak Erisim ve Guvenli SSH",
     "panel": "2",
     "Type": "Button",
     "ButtonWidth": "300",
     "function": "Invoke-WPFSSHServer",
-    "link": "https://winutil.christitus.com/code-reference/features/remote-access/sshserver",
     "Order": "1"
   }
 }

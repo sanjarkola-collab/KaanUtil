@@ -3,7 +3,10 @@
     .SYNOPSIS
         Bir tweak anahtarinin bildirimsel yapilandirmasini dondurur.
     .DESCRIPTION
-        Once crysistweaks.json, sonra tweaks.json aranir. Bulunamazsa $null doner.
+        Yalniz crysistweaks.json aranir. tweaks.json girdileri InvokeScript/UndoScript de
+        tasir ve bu motor betik calistirmaz; onlari Invoke-KaanTweak / Invoke-WinUtilTweaks
+        uygular. Aksi halde bir tweaks.json anahtari bu yoldan yalniz registry/servis kismiyla
+        (betiksiz) uygulanip basarili sayilirdi. Bulunamazsa $null doner.
     #>
     [CmdletBinding()]
     param(
@@ -15,12 +18,11 @@
     if ([string]::IsNullOrWhiteSpace($TweakKey)) { return $null }
     if ($null -eq $sync -or $null -eq $sync.configs) { return $null }
 
-    foreach ($configName in @('crysistweaks', 'tweaks')) {
-        $config = $sync.configs.$configName
-        if ($null -eq $config) { continue }
-        $property = $config.PSObject.Properties[$TweakKey]
-        if ($property) { return $property.Value }
-    }
+    if ($TweakKey.StartsWith('_', [System.StringComparison]::Ordinal)) { return $null }
+    $config = $sync.configs.crysistweaks
+    if ($null -eq $config) { return $null }
+    $property = $config.PSObject.Properties[$TweakKey]
+    if ($property) { return $property.Value }
 
     return $null
 }
@@ -111,7 +113,7 @@ function Invoke-KaanDeclarativeTweak {
 
         $type = if ([string]::IsNullOrWhiteSpace([string]$item.Type)) { "DWord" } else { [string]$item.Type }
         $result = Set-KaanRegistry -Path ([string]$item.Path) -Name ([string]$item.Name) -Type $type -Value $value -Owner $TweakKey -DryRun:$isDryRun
-        if ($result -eq $false) { $failed++ } else { $applied++ }
+        if (Test-KaanActionFailed $result) { $failed++ } else { $applied++ }
     }
 
     # ---- 2. Servisler ----
@@ -123,7 +125,7 @@ function Invoke-KaanDeclarativeTweak {
         $result = Set-KaanService -Name ([string]$item.Name) -StartupType $startupType -DryRun:$isDryRun
         # Sistemde olmayan bir servis hata degildir (surum farki); Set-KaanService
         # zaten uyari birakir. Yalnizca gercek yapilandirma hatalari sayilir.
-        if ($result -eq $false) {
+        if (Test-KaanActionFailed $result) {
             if ($null -eq (Get-Service -Name ([string]$item.Name) -ErrorAction SilentlyContinue)) { continue }
             $failed++
         } else {
@@ -179,9 +181,20 @@ function Invoke-KaanDeclarativeTweak {
             Write-KaanUiLog -Level "INFO" -Component "Tweaks" -Message "[DryRun] Kaldirilacak AppX paketleri: $($appxList -join ', ')"
             $applied++
         } else {
-            foreach ($package in $appxList) { Remove-WinUtilAPPX -Name $package }
-            Remove-WinUtilProvisionedAPPX -PackageList $appxList
-            $applied++
+            # Kaldirma sonucu denetlenir: kosulsuz sayac artisi, hicbir paket kaldirilmasa da
+            # basari bildiriyordu. Yardimcinin cikti akisindaki son oge onun hukmudur.
+            $appxFailed = 0
+            foreach ($package in $appxList) {
+                $appxResult = Remove-WinUtilAPPX -Name $package
+                if (@($appxResult)[-1] -ne $true) { $appxFailed++ }
+            }
+            Remove-WinUtilProvisionedAPPX -PackageList $appxList | Out-Null
+            if ($appxFailed -gt 0) {
+                Write-KaanUiLog -Level "ERROR" -Component "Tweaks" -Message "$TweakKey icin $appxFailed AppX paketi kaldirilamadi."
+                $failed++
+            } else {
+                $applied++
+            }
         }
     }
 

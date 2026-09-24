@@ -3,11 +3,11 @@
     "schema": 2,
     "newFields": {
       "Icon": "Ayara ait tek karakter/emoji isareti. Aciklama metninde kullanilir.",
-      "Chip": "Sinif anahtari: hardening | latency | debloat | network | diag",
+      "Chip": "Sinif anahtari: hardening | latency | debloat | network | diag | tweak | backup",
       "Tags": "Ayarin siniflandirma etiketleri. Arama ve filtrelemede kullanilir.",
       "Risk": "safe | caution | irreversible - onay diyalogunu ve uyari rengini belirler.",
       "Source": "Ayarin geldigi referans depo ve dogrulama notu.",
-      "Conflicts": "Ayni registry degerini hedefleyen tweaks.json anahtarlari. Ayni planda ikisi birden secilirse Crysis ayari oncelikli olur, digeri plandan cikarilir."
+      "Conflicts": "Bilgi amaclidir. Tek-sahip kurali geregi iki girdi ayni registry degerini yazmaz; pester/kaan-config.Tests.ps1 bunu denetler."
     },
     "tagVocabulary": [
       "Kernel",
@@ -26,7 +26,15 @@
       "Read-Only",
       "Reboot",
       "Irreversible",
-      "Laptop Risk"
+      "Laptop Risk",
+      "Customization",
+      "UI",
+      "GPU",
+      "24H2",
+      "Storage",
+      "System",
+      "Repair",
+      "Backup"
     ]
   },
   "WPFTweaksLsaProtection": {
@@ -85,44 +93,14 @@
     "Order": "4",
     "Category": "Advanced SecureCore Sertlestirme"
   },
-  "WPFTweaksInstallSysmon": {
-    "Content": "Sysmon kur (sysmon-modular baseline)",
-    "Description": "Microsoft Sysmon'u kurar ve olafhartong/sysmon-modular yapilandirmasini (schemaversion 4.90) uygular. SwiftOnSecurity surumu 2021'de donmus ve yeni olay turlerini (FileDelete, ClipboardChange, ProcessTampering) kapsamiyor.",
-    "Icon": "👁",
-    "Chip": "hardening",
-    "Tags": ["Security", "Reversible"],
-    "Risk": "safe",
-    "Source": "sysmon-modular sysmonconfig.xml - SwiftOnSecurity'ye gore daha guncel kapsam",
-    "Conflicts": ["WPFInstallKaanSysmon", "WPFInstallSysmonModular"],
-    "Panel": "0",
-    "function": "Invoke-KaanCrysisTweak",
-    "Type": "Checkbox",
-    "Order": "5",
-    "Category": "Advanced SecureCore Sertlestirme"
-  },
-  "WPFTweaksCanaryDecoys": {
-    "Content": "Canary bal kupu tuzaklari",
-    "Description": "Masaustu ve kullanici dizinine sahte cuzdan, parola ve belge dosyalari yerlestirir; bunlara erisildiginde veya sifrelendiginde alarm uretir. Fidye yazilimi ve InfoStealer erken uyari sistemi.",
-    "Icon": "🍯",
-    "Chip": "hardening",
-    "Tags": ["Security", "Reversible"],
-    "Risk": "safe",
-    "Source": "SecureCore ozgun modulu",
-    "Conflicts": ["WPFDeployCanarySentry", "WPFRemoveCanarySentry"],
-    "Panel": "0",
-    "function": "Invoke-KaanCrysisTweak",
-    "Type": "Checkbox",
-    "Order": "6",
-    "Category": "Advanced SecureCore Sertlestirme"
-  },
   "WPFTweaksHardenPSProfile": {
-    "Content": "PowerShell profilini sikilastir",
-    "Description": "KaanUtil PowerShell profilini kurar; betik blogu gunluklemesi, Constrained Language uyarilari ve Turkce kisayollar dahil.",
+    "Content": "KaanUtil PowerShell profilini kur (yerel)",
+    "Description": "KaanUtil ile gelen PowerShell profilini (assets/KaanProfile.ps1, derlenmis betige gomulu) Windows PowerShell 5.1 ve PowerShell 7 profil yollarina yazar; mevcut profil once yedeklenir. Internet gerekmez. Geri alma yedegi geri yukler.",
     "Icon": "⌨",
-    "Chip": "hardening",
-    "Tags": ["Security", "Reversible"],
+    "Chip": "tweak",
+    "Tags": ["Customization", "Reversible"],
     "Risk": "safe",
-    "Source": "PrivescCheck Invoke-PowerShellSecurityFeatureCheck",
+    "Source": "Invoke-WinUtilInstallPSProfile / Invoke-WinUtilUninstallPSProfile (Ozellikler sekmesindeki profil dugmeleriyle ayni uygulama).",
     "Panel": "0",
     "function": "Invoke-KaanCrysisTweak",
     "Type": "Checkbox",
@@ -166,9 +144,7 @@
     "Risk": "caution",
     "Source": "PC-Tuning docs/research.md - IDA + kernel karsilastirmasiyla Win10'da sembolun YOK oldugu kanitlandi",
     "Panel": "0",
-
     "function": "Invoke-KaanCrysisTweak",
-
     "Type": "Checkbox",
     "Order": "12",
     "Category": "Temel Cekirdek & Gecikme"
@@ -201,20 +177,57 @@
     "Order": "14",
     "Category": "Temel Cekirdek & Gecikme"
   },
-  "WPFTweaksEnableGameMode": {
-    "Content": "Oyun Modu ve GameDVR ayarlari",
-    "Description": "[CAKISMA: WPFToggleGameMode] Windows Oyun Modunu acar, GameDVR arka plan kaydini kapatir (AppCaptureEnabled=0 ve GameDVR_Enabled=0 birlikte gerekir).",
+  "WPFTweaksGameDVR": {
+    "Content": "Xbox Game Bar arka plan kaydini (GameDVR) kapat",
+    "Description": "GameDVR arka plan kaydini kapatir: GameDVR_Enabled=0, AppCaptureEnabled=0 (ikisi birlikte gerekir), ses ve imlec yakalama kapali, AllowGameDVR ilkesi 0. Windows Oyun Modu bu ayarin parcasi degildir; o 'Windows Oyun Modu (Game Mode)' anahtarindadir.",
     "Icon": "🎮",
     "Chip": "latency",
     "Tags": ["Latency", "Reversible"],
     "Risk": "safe",
-    "Source": "PC-Tuning README - iki anahtarin birlikte gerektigi notu",
-    "Conflicts": ["WPFToggleGameMode"],
+    "Source": "PC-Tuning README - GameDVR_Enabled ve AppCaptureEnabled birlikte gerekir",
     "Panel": "0",
     "function": "Invoke-KaanCrysisTweak",
     "Type": "Checkbox",
     "Order": "15",
-    "Category": "Temel Cekirdek & Gecikme"
+    "Category": "Temel Cekirdek & Gecikme",
+    "registry": [
+      {
+        "Path": "HKCU:\\System\\GameConfigStore",
+        "Name": "GameDVR_Enabled",
+        "Type": "DWord",
+        "Value": 0,
+        "OriginalValue": 1
+      },
+      {
+        "Path": "HKCU:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\GameDVR",
+        "Name": "AppCaptureEnabled",
+        "Type": "DWord",
+        "Value": 0,
+        "OriginalValue": 1
+      },
+      {
+        "Path": "HKCU:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\GameDVR",
+        "Name": "AudioCaptureEnabled",
+        "Type": "DWord",
+        "Value": 0,
+        "OriginalValue": 1
+      },
+      {
+        "Path": "HKCU:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\GameDVR",
+        "Name": "CursorCaptureEnabled",
+        "Type": "DWord",
+        "Value": 0,
+        "OriginalValue": 1
+      },
+      {
+        "Path": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\GameDVR",
+        "Name": "AllowGameDVR",
+        "Type": "DWord",
+        "Value": 0,
+        "_OriginalValueNote": "Grup ilkesi yolu; varsayilanda ilke YOKTUR. 1 yazmak GameDVR'i ilkeyle zorla acik birakirdi.",
+        "OriginalValue": "<RemoveEntry>"
+      }
+    ]
   },
   "WPFTweaksEnableLowLatencyNic": {
     "Content": "NIC dusuk gecikme profili (RSS + olculu moderasyon)",
@@ -228,7 +241,7 @@
     "function": "Invoke-KaanCrysisTweak",
     "Type": "Checkbox",
     "Order": "20",
-    "Category": "Sifreli DNS & Ag Koruması"
+    "Category": "Sifreli DNS & Ag Korumasi"
   },
   "WPFTweaksDisableNicPowerSaving": {
     "Content": "NIC guc tasarrufu ve Green Ethernet kapali",
@@ -242,7 +255,7 @@
     "function": "Invoke-KaanCrysisTweak",
     "Type": "Checkbox",
     "Order": "21",
-    "Category": "Sifreli DNS & Ag Koruması"
+    "Category": "Sifreli DNS & Ag Korumasi"
   },
   "WPFTweaksStevenBlackHosts": {
     "Content": "Telemetri ve reklam sunucularini hosts ile engelle",
@@ -256,11 +269,11 @@
     "function": "Invoke-KaanCrysisTweak",
     "Type": "Checkbox",
     "Order": "24",
-    "Category": "Sifreli DNS & Ag Koruması"
+    "Category": "Sifreli DNS & Ag Korumasi"
   },
   "WPFTweaksCopilotRemove": {
     "Content": "Copilot'u kapat ve kaldir",
-    "Description": "TurnOffWindowsCopilot politikasini HEM HKLM HEM HKCU altina yazar (yalniz HKLM yetersiz raporlanmis) ve gorev cubugu dugmesini gizler. Win11 24H2'de Copilot bagimsiz bir Store uygulamasina donustugu icin Microsoft.Copilot paketi de kaldirilir.",
+    "Description": "TurnOffWindowsCopilot politikasini HEM HKLM HEM HKCU altina yazar (yalniz HKLM yetersiz raporlanmis) ve gorev cubugu dugmesini gizler. Copilot uygulamasini (Microsoft.Copilot) kaldirmak icin AppX sekmesindeki 'Copilot' secenegini kullanin.",
     "Icon": "🤖",
     "Chip": "debloat",
     "Tags": ["AI", "Debloat", "Reversible"],
@@ -302,13 +315,12 @@
   },
   "WPFTweaksOfgbAds": {
     "Content": "Win11 reklam ve oneri temizligi (OFGB tam seti)",
-    "Description": "[ORTUSME: WPFToggleBingSearch, WPFTweaksConsumerFeatures] OFGB'nin temizledigi 16 degerin tamami: Baslat menusu Iris onerileri, kilit ekrani ipuclari, Ayarlar onerilen icerik, OneDrive senkronizasyon reklamlari, SCOOBE 'cihaz kurulumunu tamamla', reklam kimligi, ozel deneyimler, arama kutusu Bing onerileri ve Edge arama widget'i.",
+    "Description": "OFGB setindeki reklam ve oneri degerleri: Baslat menusu Iris onerileri, kilit ekrani ipuclari, Ayarlar onerilen icerik, OneDrive senkronizasyon reklamlari, SCOOBE 'cihaz kurulumunu tamamla', arama kutusu onerileri ve Edge arama widget'i. Reklam kimligi ve ozel deneyimler 'Windows Telemetri', Bing web sonuclari 'Baslat Menusu Bing Arama Sonuclari' ayarina aittir.",
     "Icon": "🧽",
     "Chip": "debloat",
     "Tags": ["Debloat", "Privacy", "Reversible"],
     "Risk": "safe",
     "Source": "OFGB MainWindow.xaml.cs - 13 kullanici + 3 yonetici degeri (DisableSearchBoxSuggestions TERS mantikli: 1 = kapali)",
-    "Conflicts": ["WPFToggleBingSearch", "WPFTweaksConsumerFeatures"],
     "Panel": "1",
     "function": "Invoke-KaanCrysisTweak",
     "Type": "Checkbox",
@@ -317,118 +329,17 @@
   },
   "WPFTweaksClassicContextMenu": {
     "Content": "Windows 11 Klasik Sag Tik Menusu & Yonetici PS",
-    "Description": "[ORTUSME: WPFTweaksRightClickMenu] Windows 11'in 'Daha fazla secenek goster' menusunu atlayarak tam klasik sag tik menusunu acar ve klasorlere Yonetici PowerShell kisayolu ekler.",
+    "Description": "Windows 11'in 'Daha fazla secenek goster' menusunu atlayarak tam klasik sag tik menusunu acar ve klasorlere Yonetici PowerShell kisayolu ekler.",
     "Icon": "🖱️",
     "Chip": "tweak",
     "Tags": ["Customization", "UI", "Reversible"],
     "Risk": "safe",
-    "Source": "KaanUtil Set-KaanContextMenuTools (CLSID InprocServer32 override)",
-    "Conflicts": ["WPFTweaksRightClickMenu"],
+    "Source": "KaanUtil Set-KaanContextMenuTools (CLSID InprocServer32 override); Explorer yeniden baslatilinca etkinlesir.",
     "Panel": "1",
     "function": "Invoke-KaanCrysisTweak",
     "Type": "Checkbox",
     "Order": "35",
     "Category": "Kisisellestirme & Zirh"
-  },
-  "WPFTweaksKillTelemetry": {
-    "Content": "Telemetri ve Diyagnostik Hizmetlerini Kapat",
-    "Description": "DiagTrack (Connected User Experiences and Telemetry) ve dmwappushservice servislerini devre disi birakir, telemetri gonderimini engeller. [ORTUSME] Tweaks sekmesindeki \"Windows Telemetri & Veri Toplama\" ayari AYNI AllowTelemetry degerini (0) yazar. Fark: bu girdi ayrica DiagTrack ve dmwappushservice servislerini kapatir; digeri ise daha genis gizlilik anahtarlarini (reklam kimligi, konusma, giris kisisellestirme) temizler. Ikisi birlikte secilirse bu Crysis girdisi onceliklidir.",
-    "Icon": "🔇",
-    "Chip": "privacy",
-    "Tags": ["Debloat", "Privacy", "Reversible"],
-    "Risk": "safe",
-    "Source": "HardeningKitty & Win11Debloat CIS Benchmark",
-    "Conflicts": ["WPFTweaksTelemetry"],
-    "Panel": "0",
-
-    "function": "Invoke-KaanCrysisTweak",
-    "Type": "Checkbox",
-    "Order": "10",
-    "Category": "Debloat ve Gizlilik Sertlestirmesi",
-    "registry": [
-      {
-        "Path": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\DataCollection",
-        "Name": "AllowTelemetry",
-        "Type": "DWord",
-        "Value": 0,
-        "_OriginalValueNote": "Grup ilkesi yolu; varsayilanda ilke YOKTUR. Geri almada 1 yazmak telemetriyi Basic seviyesinde ILKEYLE zorunlu birakirdi.",
-        "OriginalValue": "<RemoveEntry>"
-      },
-      {
-        "Path": "HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\DataCollection",
-        "Name": "AllowTelemetry",
-        "Type": "DWord",
-        "Value": 0,
-        "_OriginalValueNote": "Grup ilkesi yolu; varsayilanda ilke YOKTUR. Geri almada 1 yazmak telemetriyi Basic seviyesinde ILKEYLE zorunlu birakirdi.",
-        "OriginalValue": "<RemoveEntry>"
-      }
-    ],
-    "service": [
-      {
-        "Name": "DiagTrack",
-        "StartupType": "Disabled",
-        "OriginalType": "Automatic"
-      },
-      {
-        "Name": "dmwappushservice",
-        "StartupType": "Disabled",
-        "OriginalType": "Manual"
-      }
-    ]
-  },
-  "WPFTweaksDisableConsumerFeatures": {
-    "Content": "Tuketici Reklam ve Otomatik Uygulama Kurulumunu Kapat",
-    "Description": "Windows'un baslat menusune ve kilit ekranina otomatik sponsorlu uygulamalar yuklemesini engeller. [ORTUSME] Tweaks sekmesindeki \"Tuketici Ozellikleri & Reklamlar\" ayari AYNI DisableWindowsConsumerFeatures degerini yazar. Bu girdi ek olarak SilentInstalledAppsEnabled anahtarini da kapatir, bu yuzden daha kapsamlidir.",
-    "Icon": "🚫",
-    "Chip": "debloat",
-    "Tags": ["Debloat", "Privacy", "Reversible"],
-    "Risk": "safe",
-    "Source": "HardeningKitty / CIS Windows 11",
-    "Conflicts": ["WPFTweaksConsumerFeatures"],
-    "Panel": "0",
-
-    "function": "Invoke-KaanCrysisTweak",
-    "Type": "Checkbox",
-    "Order": "11",
-    "Category": "Debloat ve Gizlilik Sertlestirmesi",
-    "registry": [
-      {
-        "Path": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\CloudContent",
-        "Name": "DisableWindowsConsumerFeatures",
-        "Type": "DWord",
-        "Value": 1,
-        "_OriginalValueNote": "Bu bir GRUP ILKESI anahtaridir; Windows varsayilaninda YOKTUR. Geri almada 0 yazmak degeri OLUSTURUR ve ilkeyi kalici kilar. Ayrica tweaks.json/WPFTweaksConsumerFeatures AYNI degeri <RemoveEntry> ile geri aliyordu: iki sekme ayni anahtar icin FARKLI geri alma sozu veriyordu.",
-        "OriginalValue": "<RemoveEntry>"
-      },
-      {
-        "Path": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager",
-        "Name": "SilentInstalledAppsEnabled",
-        "Type": "DWord",
-        "Value": 0,
-        "OriginalValue": 1
-      }
-    ]
-  },
-  "WPFTweaksRemoveStoreBloat": {
-    "Content": "Gereksiz UWP ve Magaza Bloatware'lerini Temizle",
-    "Description": "Sistemle birlikte gelen sponsorlu ve gereksiz Windows magaza uygulamalarini kaldirir.",
-    "Icon": "🗑",
-    "Chip": "debloat",
-    "Tags": ["Debloat", "Irreversible"],
-    "Risk": "irreversible",
-    "Source": "Win11Debloat / Community Best Practices",
-    "Panel": "0",
-    "function": "Invoke-KaanCrysisTweak",
-    "Type": "Checkbox",
-    "Order": "12",
-    "Category": "Debloat ve Gizlilik Sertlestirmesi",
-    "appx": [
-      "Microsoft.BingNews",
-      "Microsoft.BingWeather",
-      "Microsoft.MicrosoftSolitaireCollection",
-      "Microsoft.GetHelp",
-      "Microsoft.Getstarted"
-    ]
   },
   "WPFTweaksDisableScriptHost": {
     "Content": "Windows Script Host (WSH / VBS / JS) Engelle",
@@ -449,7 +360,8 @@
         "Name": "Enabled",
         "Type": "DWord",
         "Value": 0,
-        "OriginalValue": 1
+        "_OriginalValueNote": "Windows varsayilaninda Enabled degeri YOKTUR (WSH acik). Geri alma degeri siler.",
+        "OriginalValue": "<RemoveEntry>"
       },
       {
         "_Note": "64-bit Windows'ta 32-bit wscript/cscript (SysWOW64) AYRI bir kovani okur. Yalniz 64-bit anahtar yazilirsa dropper 32-bit hostu cagirarak engeli ATLATIR; bu yuzden WOW6432Node de yazilir.",
@@ -457,13 +369,21 @@
         "Name": "Enabled",
         "Type": "DWord",
         "Value": 0,
-        "OriginalValue": 1
+        "OriginalValue": "<RemoveEntry>"
+      },
+      {
+        "_Note": "Kullanici kovani: HKCU'daki Enabled=1 makine ayarini gecersiz kilabilir.",
+        "Path": "HKCU:\\SOFTWARE\\Microsoft\\Windows Script Host\\Settings",
+        "Name": "Enabled",
+        "Type": "DWord",
+        "Value": 0,
+        "OriginalValue": "<RemoveEntry>"
       }
     ]
   },
   "WPFTweaksBlockOfficeMacros": {
     "Content": "Internetteki Office Makrolarini Engelle (Mark-of-the-Web)",
-    "Description": "Internette indirilen Office Word/Excel/PowerPoint dosyalarindaki makrolarin (VBA) calismasini engelleyerek phishing saldirilarini durdurur.",
+    "Description": "Internetten indirilen Word, Excel, PowerPoint, Access ve Visio dosyalarindaki makrolarin (VBA) calismasini grup ilkesiyle engeller (Office 2016/2019/2021/365). Office kurulu degilse ilke zararsizdir.",
     "Icon": "📑",
     "Chip": "hardening",
     "Tags": ["Security", "Tier 1", "Reversible"],
@@ -495,12 +415,26 @@
         "Type": "DWord",
         "Value": 1,
         "OriginalValue": "<RemoveEntry>"
+      },
+      {
+        "Path": "HKCU:\\Software\\Policies\\Microsoft\\Office\\16.0\\access\\security",
+        "Name": "blockcontentexecutionfrominternet",
+        "Type": "DWord",
+        "Value": 1,
+        "OriginalValue": "<RemoveEntry>"
+      },
+      {
+        "Path": "HKCU:\\Software\\Policies\\Microsoft\\Office\\16.0\\visio\\security",
+        "Name": "blockcontentexecutionfrominternet",
+        "Type": "DWord",
+        "Value": 1,
+        "OriginalValue": "<RemoveEntry>"
       }
     ]
   },
   "WPFTweaksPowerShellAuditLogging": {
     "Content": "PowerShell Script Block ve Modul Gunluk Kaydini Ac",
-    "Description": "Calistirilan karartilmis ve bellek ici zararli PowerShell betiklerini Windows Olay Gunlugune kaydeder.",
+    "Description": "Script Block Logging (olay 4104) ve tum moduller icin Module Logging (olay 4103, ModuleNames '*') ilkelerini acar; karartilmis ve bellek ici PowerShell betikleri Microsoft-Windows-PowerShell/Operational gunlugune yazilir.",
     "Icon": "📝",
     "Chip": "hardening",
     "Tags": ["Security", "Tier 1", "Reversible"],
@@ -517,23 +451,32 @@
         "Name": "EnableScriptBlockLogging",
         "Type": "DWord",
         "Value": 1,
-        "OriginalValue": 0
+        "_OriginalValueNote": "Grup ilkesi yolu; varsayilanda ilke YOKTUR. 0 yazmak ilkeyi 'kapali' olarak zorlardi.",
+        "OriginalValue": "<RemoveEntry>"
       },
       {
         "Path": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\PowerShell\\ModuleLogging",
         "Name": "EnableModuleLogging",
         "Type": "DWord",
         "Value": 1,
-        "OriginalValue": 0
+        "OriginalValue": "<RemoveEntry>"
+      },
+      {
+        "_Note": "EnableModuleLogging=1 tek basina hicbir sey kaydetmez; izlenecek moduller ModuleNames altinda listelenir. '*' tum modullerdir.",
+        "Path": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\PowerShell\\ModuleLogging\\ModuleNames",
+        "Name": "*",
+        "Type": "String",
+        "Value": "*",
+        "OriginalValue": "<RemoveEntry>"
       }
     ]
   },
   "WPFTweaksHardenSmbAndGuest": {
     "Content": "SMBv1 ve Guvensiz Misafir (Insecure Guest Auth) Girisini Kapat",
-    "Description": "WannaCry gibi yayilim vektorlerini engellemek icin SMBv1 protokolunu ve sifresiz misafir oturumlarini kapatir.",
+    "Description": "WannaCry gibi yayilim vektorlerine karsi SMBv1 SUNUCU tarafini (LanmanServer SMB1=0) ve sifresiz misafir oturumlarini kapatir. SMBv1 istemci surucusune (mrxsmb10) dokunmaz. Yeniden baslatma gerekir.",
     "Icon": "🔒",
     "Chip": "hardening",
-    "Tags": ["Security", "Tier 1", "Reversible"],
+    "Tags": ["Security", "Tier 1", "Reboot", "Reversible"],
     "Risk": "safe",
     "Source": "CIS Windows Hardening 18.3",
     "Panel": "0",
@@ -562,7 +505,7 @@
   },
   "WPFTweaksDefenderCloudShield": {
     "Content": "Defender Cloud Koruma Seviyesi (High+ ve MAPS)",
-    "Description": "Microsoft Defender Cloud Delivery korumasini ve sifir gunluk bilinmeyen dosya analizini en ust seviyeye alir.",
+    "Description": "Defender bulut korumasini Gelismis MAPS (SpynetReporting=2) ve High+ engelleme seviyesine (MpCloudBlockLevel=4) alir; guvenli ornekleri otomatik gonderir (SubmitSamplesConsent=1, bu degerin tek sahibi bu ayardir). Tamper Protection acikken Defender bazi ilke degerlerini yok sayabilir; Get-MpPreference ile dogrulayin.",
     "Icon": "☁",
     "Chip": "hardening",
     "Tags": ["Security", "Tier 1", "Reversible"],
@@ -589,17 +532,25 @@
         "Value": 1,
         "_OriginalValueNote": "Bu bir GRUP ILKESI yoludur; varsayilanda ilke YOKTUR. Geri almada 0 yazmak 'ornek gonderme'yi ilkeyle KALICI kapatirdi.",
         "OriginalValue": "<RemoveEntry>"
+      },
+      {
+        "Path": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows Defender\\MpEngine",
+        "Name": "MpCloudBlockLevel",
+        "Type": "DWord",
+        "Value": 4,
+        "_OriginalValueNote": "Bulut koruma seviyesi ilkesi: 0 varsayilan, 2 High, 4 High+, 6 Zero tolerance. Varsayilanda ilke YOKTUR.",
+        "OriginalValue": "<RemoveEntry>"
       }
     ]
   },
   "WPFTweaksBrowserCredentialGuard": {
-    "Content": "Tarayici ve LSASS Kimlik Bilgisi Guclendirmesi",
-    "Description": "Windows kimlik dogrulama omurgasinin yetkisiz API cagrilariyla bellekten kimlik calinmasini kisitlar.",
+    "Content": "RDP: Devredilemez Kimlik Bilgisi Destegi (AllowProtectedCreds)",
+    "Description": "'Uzak konak devredilemez kimlik bilgilerinin devredilmesine izin verir' ilkesini acar. Bu makineye Restricted Admin veya Remote Credential Guard ile yapilan RDP baglantilarinda parola ozetleri uzak makineye gonderilmez. Tarayiciyi veya yerel LSASS'i etkilemez.",
     "Icon": "🛡",
     "Chip": "hardening",
     "Tags": ["Security", "Tier 1", "Reversible"],
     "Risk": "safe",
-    "Source": "CIS Benchmark / Chromium Security",
+    "Source": "Grup ilkesi: Sistem > Kimlik Bilgisi Temsili > AllowProtectedCreds",
     "Panel": "0",
     "function": "Invoke-KaanCrysisTweak",
     "Type": "Checkbox",
@@ -611,13 +562,14 @@
         "Name": "AllowProtectedCreds",
         "Type": "DWord",
         "Value": 1,
-        "OriginalValue": 0
+        "_OriginalValueNote": "Grup ilkesi yolu; varsayilanda ilke YOKTUR.",
+        "OriginalValue": "<RemoveEntry>"
       }
     ]
   },
   "WPFTweaksDisableRemoteAccess": {
     "Content": "Uzak Kayit Defteri (Remote Registry) Devre Disi Birak",
-    "Description": "Yerel agdan veya disaridan kayit defteri degisikligini onlemek icin RemoteRegistry servisini devre disi birakir.",
+    "Description": "RemoteRegistry servisini Devre Disi olarak zorlar; baska bir yazilim servisi acmissa uzaktan kayit defteri erisimini kapatir. Windows 10/11 varsayilani zaten Devre Disi'dir; geri alma servisi varsayilanda (Devre Disi) birakir.",
     "Icon": "🛑",
     "Chip": "hardening",
     "Tags": ["Security", "Tier 1", "Reversible"],
@@ -637,44 +589,19 @@
       }
     ]
   },
-  "WPFTweaksDisableMpo": {
-    "Content": "Multi-Plane Overlay (MPO) Devre Disi Birak (Stutter Giderici)",
-    "Description": "NVIDIA ve AMD ekran kartlarinda pencereli/tam ekran oyunlarda olusan DWM micro-stutter ve kare atlamalarini onler. [CAKISMA] Tweaks sekmesindeki \"Multiplane Overlay\" acilir listesi AYNI OverlayTestMode degerini hedefler. Bu kutu sabit 5 yazar (MPO kapali); acilir liste ise varsayilana donus dahil baska degerlere izin verir. Ikisi ayni anda secilirse bu Crysis girdisi onceliklidir.",
-    "Icon": "🎮",
-    "Chip": "latency",
-    "Tags": ["Kernel", "Latency", "Reversible"],
-    "Risk": "safe",
-    "Source": "NVIDIA Official Support & Blur Busters Research",
-    "Conflicts": ["WPFMultiplaneOverlay"],
-    "Panel": "0",
-
-    "function": "Invoke-KaanCrysisTweak",
-    "Type": "Checkbox",
-    "Order": "20",
-    "Category": "Gelismiş Cekirdek ve DPC Gecikme Ayarlari",
-    "registry": [
-      {
-        "Path": "HKLM:\\SOFTWARE\\Microsoft\\Windows\\Dwm",
-        "Name": "OverlayTestMode",
-        "Type": "DWord",
-        "Value": 5,
-        "OriginalValue": "<RemoveEntry>"
-      }
-    ]
-  },
   "WPFTweaksRecallAiDisable": {
     "Content": "Windows 11 24H2 Recall & AI Telemetry Kisitlama",
-    "Description": "Windows 11 24H2 Recall AI Snapshot, AICore veri analizi ve Search background indexing limitlemesini devre disi birakir.",
+    "Description": "Recall anlik goruntu kaydini ve AI veri analizini ilkeyle kapatir: DisableAIDataAnalysis=1 (HKLM ve HKCU) ve AllowRecallEnablement=0. Windows 11 24H2 ve sonrasinda etkilidir.",
     "Icon": "🧠",
     "Chip": "debloat",
     "Tags": ["AI", "Privacy", "24H2", "Reversible"],
     "Risk": "safe",
-    "Source": "GLM-5.3 & DeepSeek AI Engine 24H2 Hardening",
+    "Source": "Microsoft Policy CSP WindowsAI (DisableAIDataAnalysis, AllowRecallEnablement)",
     "Panel": "0",
     "function": "Invoke-KaanCrysisTweak",
     "Type": "Checkbox",
     "Order": "21",
-    "Category": "Gelismiş Cekirdek ve DPC Gecikme Ayarlari",
+    "Category": "Gelismis Cekirdek ve DPC Gecikme Ayarlari",
     "registry": [
       {
         "Path": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsAI",
@@ -700,53 +627,25 @@
     ]
   },
   "WPFTweaksTcpNoDelayThrottling": {
-    "Content": "Ag Throttling Iptali & TCP NoDelay Optimizasyonu",
-    "Description": "Windows Multimedia Network Throttling sinirini kaldirir (0xFFFFFFFF), NonBestEffortLimit bant daraltmasini sifirlar ve oyun ag paketlerindeki gecikmeyi onler.",
+    "Content": "QoS Ayrilabilir Bant Genisligi Sinirini Kaldir (NonBestEffortLimit=0)",
+    "Description": "Psched ilkesiyle QoS paket zamanlayicisinin ayirabilecegi bant genisligini %0 yapar. NetworkThrottlingIndex ve MMCSS Games degerleri bu ayarda DEGILDIR; tek sahipleri 'Zero-Ping & DPC Gecikme Optimizasyonu' (Set-KaanGamingLatency).",
     "Icon": "⚡",
     "Chip": "network",
     "Tags": ["Network", "Latency", "Reversible"],
     "Risk": "safe",
-    "Source": "GLM-5.3 & DeepSeek Network Throttling Bypass",
+    "Source": "Grup ilkesi: Ag > QoS Paket Zamanlayicisi > Ayrilabilir bant genisligini sinirla (Psched NonBestEffortLimit)",
     "Panel": "0",
     "function": "Invoke-KaanCrysisTweak",
     "Type": "Checkbox",
     "Order": "22",
-    "Category": "Gelismiş Cekirdek ve DPC Gecikme Ayarlari",
+    "Category": "Gelismis Cekirdek ve DPC Gecikme Ayarlari",
     "registry": [
-      {
-        "Path": "HKLM:\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Multimedia\\SystemProfile",
-        "Name": "NetworkThrottlingIndex",
-        "Type": "DWord",
-        "Value": -1,
-        "OriginalValue": 10
-      },
       {
         "Path": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\Psched",
         "Name": "NonBestEffortLimit",
         "Type": "DWord",
         "Value": 0,
         "OriginalValue": "<RemoveEntry>"
-      },
-      {
-        "Path": "HKLM:\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Multimedia\\SystemProfile\\Tasks\\Games",
-        "Name": "GPU Priority",
-        "Type": "DWord",
-        "Value": 8,
-        "OriginalValue": 8
-      },
-      {
-        "Path": "HKLM:\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Multimedia\\SystemProfile\\Tasks\\Games",
-        "Name": "Priority",
-        "Type": "DWord",
-        "Value": 6,
-        "OriginalValue": 2
-      },
-      {
-        "Path": "HKLM:\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Multimedia\\SystemProfile\\Tasks\\Games",
-        "Name": "Scheduling Category",
-        "Type": "String",
-        "Value": "High",
-        "OriginalValue": "Medium"
       }
     ]
   },
@@ -757,12 +656,12 @@
     "Chip": "latency",
     "Tags": ["Kernel", "GPU", "Latency", "Reboot", "Reversible"],
     "Risk": "safe",
-    "Source": "GLM-5.3 & GPT-4o GPU Pipeline Optimization",
+    "Source": "Windows Ayarlar > Ekran > Grafik > Donanim hizlandirmali GPU zamanlamasi (HwSchMode 1/2) ve DirectX kullanici tercihleri",
     "Panel": "0",
     "function": "Invoke-KaanCrysisTweak",
     "Type": "Checkbox",
     "Order": "23",
-    "Category": "Gelismiş Cekirdek ve DPC Gecikme Ayarlari",
+    "Category": "Gelismis Cekirdek ve DPC Gecikme Ayarlari",
     "registry": [
       {
         "Path": "HKLM:\\SYSTEM\\CurrentControlSet\\Control\\GraphicsDrivers",
@@ -776,6 +675,7 @@
         "Name": "DirectXUserGlobalSettings",
         "Type": "String",
         "Value": "SwapEffectUpgradeEnable=1;VRROptimizeEnable=1;",
+        "_OriginalValueNote": "Tum dize yazilir. Kullanicinin bu dizede baska bir tercihi (or. AutoHDREnable) varsa uygulama ve geri alma onu da siler.",
         "OriginalValue": "<RemoveEntry>"
       }
     ]

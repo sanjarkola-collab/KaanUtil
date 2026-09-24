@@ -2,6 +2,10 @@ function Undo-KaanTweak {
     <#
     .SYNOPSIS
         Uygulanmis bir Windows optimizasyon veya debloat ayarini geri alir.
+    .DESCRIPTION
+        Kimligi Invoke-KaanTweak ile AYNI sekilde cozer (Resolve-KaanTweakId) ve ayarin kendi
+        geri alma yolunu calistirir. Geri alma yolu tanimli olmayan bir ayar icin basari
+        BILDIRILMEZ.
     #>
     [CmdletBinding()]
     param(
@@ -12,138 +16,19 @@ function Undo-KaanTweak {
     )
 
     $isDryRun = $DryRun -or ($null -ne $sync -and $sync.DryRun -eq $true)
-    $tweak = $null
 
-    $aliasMap = @{
-        "DisableTelemetry"            = "WPFTweaksTelemetry"
-        "DisableWin11Ads"             = "WPFTweaksConsumerFeatures"
-        "DisableConsumerFeatures"     = "WPFTweaksConsumerFeatures"
-        "DisableBingSearch"           = "WPFTweaksDisableStoreSearch"
-        "DisableWidgets"              = "WPFTweaksWidget"
-        "ClassicContextMenu"          = "WPFTweaksRightClickMenu"
-        "ExplorerTweaks"              = "WPFTweaksDisableExplorerAutoDiscovery"
-        "DisableDeliveryOptimization" = "WPFTweaksDeliveryOptimization"
-        "DisableNicPowerSaving"       = "WPFTweaksDisableNicPowerSaving"
-        "DisableGameDvr"              = "WPFTweaksGameDVR"
-        "CleanTempFiles"              = "WPFTweaksDeleteTempFiles"
-        # Backwards-compatible CLI/preset alias; restore through the same
-        # stateful Crysis tweak that now owns the NextDNS configuration.
-        "NextDnsDoH"                  = "WPFTweaksNextDnsStrict"
-        "NextDnsStrict"               = "WPFTweaksNextDnsStrict"
-        "LsaProtection"               = "WPFTweaksLsaProtection"
-        "AsrTier1"                    = "WPFTweaksAsrTier1"
-        "AsrTier2"                    = "WPFTweaksAsrTier2"
-        "CanaryDecoys"                = "WPFTweaksCanaryDecoys"
-        "ClearDefenderExclusions"     = "WPFTweaksClearDefenderExclusions"
-        "EnableLowLatencyNic"         = "WPFTweaksEnableLowLatencyNic"
-        "GoodbyeDpi"                  = "WPFTweaksGoodbyeDpi"
-        "HardenPSProfile"             = "WPFTweaksHardenPSProfile"
-        "EnableGameMode"              = "WPFTweaksEnableGameMode"
-        "DevPortsPreserve"            = "WPFTweaksDevPortsPreserve"
-        "TrimAudit"                   = "WPFTweaksTrimAudit"
-        "WmiAudit"                    = "WPFTweaksWmiAudit"
-        "VbsHvciAudit"                = "WPFTweaksVbsHvciAudit"
-        "EnableMsiMode"               = "WPFTweaksEnableMsiMode"
-        "MsiMode"                     = "WPFTweaksEnableMsiMode"
-        "DisableCpuParking"           = "WPFTweaksDisableCpuParking"
-        "CpuParking"                  = "WPFTweaksDisableCpuParking"
-        "OptimizeTimerBcd"            = "WPFTweaksOptimizeTimerBcd"
-        "TimerBcd"                    = "WPFTweaksOptimizeTimerBcd"
-        "AiRecallDebloat"             = "WPFTweaksAiRecallDebloat"
-        "AiDebloat"                   = "WPFTweaksAiRecallDebloat"
-        "InstallSysmon"               = "WPFTweaksInstallSysmon"
-        "Sysmon"                      = "WPFTweaksInstallSysmon"
-        # Eski preset/CLI kimliklerini geri alma tarafinda da uygulama ile
-        # ayni kanonik Crysis anahtarlarina yonlendir.
-        "BlockAdobeNet"               = "WPFAdobeShield"
-        "WPFTweaksBlockAdobeNet"      = "WPFAdobeShield"
-        "AdobeShield"                 = "WPFAdobeShield"
-        "TrimOptimization"            = "WPFTweaksTrimAudit"
-        "DevPortsProtect"             = "WPFTweaksDevPortsPreserve"
-        "WPFTweaksNextDnsDoH"         = "WPFTweaksNextDnsStrict"
-        "WPFTweaksTrimOptimization"   = "WPFTweaksTrimAudit"
-        "WPFTweaksDevPortsProtect"    = "WPFTweaksDevPortsPreserve"
-    }
-
-    # ---- Ozel Dahili Tweak: DisableGameDvr (UYGULAMA tarafinin AYNASI) ----
-    #
-    # Invoke-KaanTweak.ps1:167-172 bu tweak'i BILDIRIMSEL config'ten DEGIL,
-    # gomulu bir isleyiciyle uyguluyor. Geri alma tarafinda karsiligi YOKTU ve
-    # 'WPFTweaksGameDVR' hicbir config dosyasinda TANIMLI DEGIL (olculdu:
-    # tweaks.json / crysistweaks.json / feature.json -> bulunamadi). Dolayisiyla
-    # Undo-KaanTweak "Tweak tanimi bulunamadi" deyip $false donuyor ve HICBIR
-    # SEYI geri almiyordu. Invoke-KaanUndoAll.ps1:58 ile
-    # Show-KaanRollbackMenu.ps1 "hepsini geri al" listelerinde bu kimlik VAR;
-    # yani kullanici "geri alindi" ekranini gorurken GameDVR kapali kaliyordu.
-    #
-    # Geri alinan degerler:
-    #   HKCU GameDVR_Enabled -> 1        (Windows varsayilani: acik)
-    #   HKLM ...\GameDVR\AllowGameDVR -> SILINIR. Bu bir POLITIKA anahtaridir;
-    #   1 yazmak "politikayla ZORLA acik" demektir ve orijinal durum degildir.
-    #   Orijinal durum "politika yapilandirilmamis"tir.
-    if ($TweakId -in @("DisableGameDvr", "WPFTweaksGameDVR")) {
-        $gameDvrOk = $true
-        if (-not (Set-KaanRegistry -Path "HKCU:\System\GameConfigStore" -Name "GameDVR_Enabled" -Type "DWord" -Value 1 -DryRun:$isDryRun)) { $gameDvrOk = $false }
-        if (-not (Set-KaanRegistry -Path "HKLM:\SOFTWARE\Policies\Microsoft\Windows\GameDVR" -Name "AllowGameDVR" -Type "DWord" -Value "<RemoveEntry>" -DryRun:$isDryRun)) { $gameDvrOk = $false }
-        if ($gameDvrOk) {
-            Write-KaanUiLog -Level "SUCCESS" -Component "Tweaks" -Message "GameDVR varsayilan durumuna geri alindi (politika kaldirildi)."
-        } else {
-            Write-KaanUiLog -Level "ERROR" -Component "Tweaks" -Message "GameDVR geri alinamadi."
-        }
-        return $gameDvrOk
-    }
-
-    # Ozel Dahili Tweak: WPFAdobeShield / BlockAdobeNet (GERI ALMA)
-    if ($TweakId -in @("WPFAdobeShield", "BlockAdobeNet", "WPFTweaksBlockAdobeNet", "AdobeShield")) {
-        $adobeResult = Invoke-KaanAdobeShield -Undo -DryRun:$isDryRun
-        if ($adobeResult -eq $false) { return $false }
-        return $true
-    }
-
-    $lookupKeys = [System.Collections.Generic.List[string]]::new()
-    $lookupKeys.Add($TweakId)
-    if ($aliasMap.ContainsKey($TweakId)) { $lookupKeys.Add($aliasMap[$TweakId]) }
-    if ($TweakId -notlike "WPF*") {
-        $lookupKeys.Add("WPFTweaks$TweakId")
-        $lookupKeys.Add("WPFTweak$TweakId")
-    }
-
-    # Search in configs
-    $resolvedConfigName = $null
-    $resolvedTweakKey = $null
-    if ($sync -and $sync.configs) {
-        foreach ($cfgName in @("tweaks", "crysistweaks", "feature")) {
-            $cfgObj = $sync.configs.$cfgName
-            if ($cfgObj) {
-                foreach ($k in $lookupKeys) {
-                    $matchedProperty = $cfgObj.PSObject.Properties[$k]
-                    if ($null -ne $matchedProperty) {
-                        $tweak = $matchedProperty.Value
-                        $resolvedConfigName = $cfgName
-                        $resolvedTweakKey = $matchedProperty.Name
-                        break
-                    }
-                    if ($cfgObj -is [Collections.IDictionary] -and $cfgObj.Contains($k)) {
-                        $tweak = $cfgObj[$k]
-                        $resolvedConfigName = $cfgName
-                        $resolvedTweakKey = $k
-                        break
-                    }
-                }
-            }
-            if ($tweak) { break }
-        }
-    }
-
-    $tweakName = if ($tweak -and $tweak.Content) { $tweak.Content } elseif ($tweak -and $tweak.name) { $tweak.name } else { $TweakId }
-    Write-KaanUiLog -Level "INFO" -Component "Tweaks" -Message "Tweak geri aliniyor: $tweakName..."
-
-    if ($null -eq $tweak) {
+    $resolved = Resolve-KaanTweakId -TweakId $TweakId
+    if ($null -eq $resolved) {
         Write-KaanUiLog -Level "WARN" -Component "Tweaks" -Message "Tweak tanimi bulunamadi: $TweakId"
         return $false
     }
 
-    if ($resolvedConfigName -eq "crysistweaks") {
+    $tweak = $resolved.Entry
+    $resolvedTweakKey = $resolved.Key
+    $tweakName = if ($tweak.Content -is [string] -and $tweak.Content) { $tweak.Content } else { $resolvedTweakKey }
+    Write-KaanUiLog -Level "INFO" -Component "Tweaks" -Message "Tweak geri aliniyor: $tweakName..."
+
+    if ($resolved.ConfigName -eq "crysistweaks") {
         try {
             $customHandled = Invoke-KaanCrysisTweak -TweakKey $resolvedTweakKey -Undo -DryRun:$isDryRun
             if ($customHandled -ne $true) {
@@ -157,22 +42,56 @@ function Undo-KaanTweak {
         }
     }
 
-    if ($tweak.UndoFunction) {
-        $fn = $tweak.UndoFunction
-        if (Get-Command $fn -ErrorAction SilentlyContinue) {
-            try {
-                $functionResult = & $fn -DryRun:$isDryRun
-                if ($functionResult -is [bool] -and -not $functionResult) {
-                    Write-KaanUiLog -Level "ERROR" -Component "Tweaks" -Message "Tweak geri alma fonksiyonu basarisiz sonuc bildirdi: $tweakName"
-                    return $false
-                }
-                Write-KaanUiLog -Level "SUCCESS" -Component "Tweaks" -Message "Tweak geri alma fonksiyonu tamamlandi: $tweakName"
-                return $true
-            } catch {
-                Write-KaanUiLog -Level "ERROR" -Component "Tweaks" -Message "Tweak geri alma fonksiyonu calistirilamadi ($tweakName): $($_.Exception.Message)"
-                return $false
-            }
+    if ($resolved.ConfigName -eq "crysisconfig") {
+        # CrysisConfig eylemlerinin cogu kendi geri alma girdisine sahiptir (ayni ExclusiveGroup).
+        $undoActions = [System.Collections.Generic.Dictionary[string, string]]::new([System.StringComparer]::OrdinalIgnoreCase)
+        $undoActions["WPFCrysisNextDnsDoH"] = "RestoreDnsState"
+        $undoActions["WPFCrysisNextDnsStrict"] = "RestoreDnsState"
+        $undoActions["WPFCrysisCloudflareDoH"] = "WPFResetDnsDhcp"
+        $undoActions["WPFDeployCanarySentry"] = "WPFRemoveCanarySentry"
+        $undoActions["WPFSetKaanWallpaper"] = "WPFResetKaanWallpaper"
+        $undoActions["WPFPagefileOptimize"] = "WPFResetPagefile"
+        $undoActions["WPFCrysisKaanSysmon"] = "WPFUninstallSysmon"
+        $undoActions["WPFCrysisSysmonModular"] = "WPFUninstallSysmon"
+        $undoActions["WPFAdobeShield"] = "SelfUndo"
+        foreach ($dpiKey in @("WPFAutoSelectDpi", "WPFDpiTurkTelekom", "WPFDpiTurkNet", "WPFDpiSuperonline", "WPFDpiVodafone", "WPFDpiMillenicom", "WPFDpiKablonet", "WPFDpiAggressive")) {
+            $undoActions[$dpiKey] = "WPFDpiStop"
         }
+
+        $undoAction = $null
+        if (-not $undoActions.TryGetValue($resolvedTweakKey, [ref]$undoAction)) {
+            if (@($tweak.Tags) -contains "Read-Only") {
+                Write-KaanUiLog -Level "INFO" -Component "Tweaks" -Message "$tweakName salt okunurdur; geri alinacak bir degisiklik yok."
+                return $true
+            }
+            Write-KaanUiLog -Level "ERROR" -Component "Tweaks" -Message "Bu islem icin geri alma yolu TANIMLI DEGIL: $tweakName"
+            return $false
+        }
+
+        try {
+            $undoResult = switch ($undoAction) {
+                "RestoreDnsState" { Restore-KaanDnsState -DryRun:$isDryRun }
+                "SelfUndo" { Invoke-KaanCrysisConfigAction -ActionKey $resolvedTweakKey -Undo -DryRun:$isDryRun }
+                default { Invoke-KaanCrysisConfigAction -ActionKey $undoAction -DryRun:$isDryRun }
+            }
+        } catch {
+            Write-KaanUiLog -Level "ERROR" -Component "Tweaks" -Message "Geri alma calistirilamadi ($resolvedTweakKey): $($_.Exception.Message)"
+            return $false
+        }
+        return (-not (Test-KaanActionFailed $undoResult))
+    }
+
+    # Legacy keys merged into a combobox: undo selects the combobox's default state
+    if ([string]::Equals([string]$tweak.Type, "Combobox", [System.StringComparison]::OrdinalIgnoreCase)) {
+        if ([string]::IsNullOrWhiteSpace($resolved.UndoState)) {
+            Write-KaanUiLog -Level "ERROR" -Component "Tweaks" -Message "$resolvedTweakKey bir acilir listedir; geri donulecek durum belirtilmedi."
+            return $false
+        }
+        return (Set-KaanComboTweakState -TweakKey $resolvedTweakKey -State $resolved.UndoState -DryRun:$isDryRun)
+    }
+
+    if ($tweak.UndoFunction) {
+        return (Invoke-KaanTweakFunction -Name ([string]$tweak.UndoFunction) -Label $tweakName -DryRun:$isDryRun)
     }
 
     if ($tweak.PSObject.Properties['feature']) {
@@ -180,53 +99,35 @@ function Undo-KaanTweak {
     }
 
     $success = $true
-
-    # UYGULAMA TARAFIYLA AYNI SESSIZ BASARI KUSURU (bkz. Invoke-KaanTweak):
-    # config/tweaks.json'daki 19 giris UndoScript tasiyor ve bu yurutucu onu
-    # HIC calistirmiyordu. Yalnizca script tasiyan girislerde geri alma hicbir
-    # sey yapmadan "basariyla geri alindi" yaziyordu - kullanici ayarin
-    # kaldirildigini sanip devam ediyordu.
+    # SILENT SUCCESS (mirror of Invoke-KaanTweak): UndoScript steps count, and an entry with
+    # no undo step at all (AppX removal, one-shot scripts) is reported as not reversible.
     $executedSteps = 0
 
-    # Registry orijinal degerlerine dondur
-    if ($tweak.registry) {
-        foreach ($reg in $tweak.registry) {
-            $executedSteps++
-            $origVal = if ($reg.PSObject.Properties['OriginalValue']) { $reg.OriginalValue } else { "<RemoveEntry>" }
-            $res = Set-KaanRegistry -Path $reg.Path -Name $reg.Name -Type $reg.Type -Value $origVal -DryRun:$isDryRun
-            if (-not $res) { $success = $false }
+    foreach ($reg in @($tweak.registry)) {
+        if ($null -eq $reg -or $null -ne $reg.Values) { continue }
+        $executedSteps++
+        $origVal = if ($reg.PSObject.Properties['OriginalValue']) { $reg.OriginalValue } else { "<RemoveEntry>" }
+        $res = Set-KaanRegistry -Path $reg.Path -Name $reg.Name -Type $reg.Type -Value $origVal -Owner $resolvedTweakKey -DryRun:$isDryRun
+        if (-not $res) { $success = $false }
+    }
+
+    foreach ($svc in @($tweak.service)) {
+        if ($null -eq $svc) { continue }
+        $executedSteps++
+        $origType = if ($svc.PSObject.Properties['OriginalType']) { $svc.OriginalType } else { "Automatic" }
+        $res = Set-KaanService -Name $svc.Name -StartupType $origType -DryRun:$isDryRun
+        if (-not $res) {
+            if ($null -ne (Get-Service -Name ([string]$svc.Name) -ErrorAction SilentlyContinue)) { $success = $false }
         }
     }
 
-    # Servis orijinal haline dondur
-    if ($tweak.service) {
-        foreach ($svc in $tweak.service) {
-            $executedSteps++
-            $origType = if ($svc.PSObject.Properties['OriginalType']) { $svc.OriginalType } else { "Automatic" }
-            $res = Set-KaanService -Name $svc.Name -StartupType $origType -DryRun:$isDryRun
-            if (-not $res) { $success = $false }
-        }
-    }
-
-    # Bildirimsel geri alma scriptleri - GUI yolunun kullandigi AYNI yurutucu.
-    if ($tweak.UndoScript) {
-        foreach ($scriptText in @($tweak.UndoScript)) {
-            if ([string]::IsNullOrWhiteSpace([string]$scriptText)) { continue }
-            $executedSteps++
-            $block = $null
-            try {
-                $block = [scriptblock]::Create([string]$scriptText)
-            } catch {
-                Write-KaanUiLog -Level "ERROR" -Component "Tweaks" -Message "UndoScript ayristirilamadi ($tweakName): $($_.Exception.Message)"
-                $success = $false
-                continue
-            }
-            if (-not (Invoke-WinUtilScript -ScriptBlock $block -Name $resolvedTweakKey -DryRun:$isDryRun)) { $success = $false }
-        }
+    foreach ($scriptText in @($tweak.UndoScript)) {
+        if ([string]::IsNullOrWhiteSpace([string]$scriptText)) { continue }
+        $executedSteps++
+        if (-not (Invoke-KaanTweakScript -ScriptText ([string]$scriptText) -Name $resolvedTweakKey -DryRun:$isDryRun)) { $success = $false }
     }
 
     if ($executedSteps -eq 0) {
-        # AppX kaldirma GERI ALINAMAZ; bunu "geri alindi" diye bildirmek yalan olur.
         $fieldList = ($tweak.PSObject.Properties.Name | Sort-Object) -join ', '
         Write-KaanUiLog -Level "ERROR" -Component "Tweaks" -Message "Bu tweak icin geri alma adimi TANIMLI DEGIL: $tweakName (alanlar: $fieldList)"
         return $false
@@ -234,6 +135,8 @@ function Undo-KaanTweak {
 
     if ($success) {
         Write-KaanUiLog -Level "SUCCESS" -Component "Tweaks" -Message "Tweak basariyla geri alindi: $tweakName ($executedSteps adim)"
+    } else {
+        Write-KaanUiLog -Level "ERROR" -Component "Tweaks" -Message "Tweak geri alinamadi: $tweakName"
     }
     return $success
 }

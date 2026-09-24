@@ -8,7 +8,7 @@
                                                {
                                                    "Path":  "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\System",
                                                    "Name":  "EnableActivityFeed",
-                                                   "Value":  "0",
+                                                   "Value":  "1",
                                                    "Type":  "DWord",
                                                    "OriginalValue":  "\u003cRemoveEntry\u003e"
                                                },
@@ -26,8 +26,7 @@
                                                    "Type":  "DWord",
                                                    "OriginalValue":  "\u003cRemoveEntry\u003e"
                                                }
-                                           ],
-                              "link":  "https://winutil.christitus.com/code-reference/tweaks/essential-tweaks/activity"
+                                           ]
                           },
     "WPFTweaksHiber":  {
                            "Content":  "Hazirda Beklet (Hiberfil) - Devre Disi",
@@ -55,8 +54,7 @@
                                             ],
                            "UndoScript":  [
                                               "powercfg.exe /hibernate on"
-                                          ],
-                           "link":  "https://winutil.christitus.com/code-reference/tweaks/essential-tweaks/hiber"
+                                          ]
                        },
     "WPFTweaksWidget":  {
                             "Content":  "Windows Widget / Haberleri Kaldir",
@@ -65,8 +63,7 @@
                             "panel":  "1",
                             "InvokeScript":  [
                                                  "\r\n      # Sometimes if you dont stop the Widgets process the removal may fail\r\n\r\n      Get-Process *Widget* | Stop-Process\r\n      Get-AppxPackage Microsoft.WidgetsPlatformRuntime -AllUsers | Remove-AppxPackage -AllUsers\r\n      Get-AppxPackage MicrosoftWindows.Client.WebExperience -AllUsers | Remove-AppxPackage -AllUsers\r\n\r\n      Invoke-WinUtilExplorerUpdate -action \"restart\"\r\n      Write-Host \"Removed widgets\"\r\n      "
-                                             ],
-                            "link":  "https://winutil.christitus.com/code-reference/tweaks/essential-tweaks/widget"
+                                             ]
                         },
     "WPFTweaksRevertStartMenu":  {
                                      "Content":  "Baslat Menusu Klasik Duzen - Etkin",
@@ -81,8 +78,7 @@
                                                           "Type":  "DWord",
                                                           "OriginalValue":  "\u003cRemoveEntry\u003e"
                                                       }
-                                                  ],
-                                     "link":  "https://winutil.christitus.com/code-reference/tweaks/essential-tweaks/revertstartmenu"
+                                                  ]
                                  },
     "WPFTweaksDisableStoreSearch":  {
                                         "Content":  "Store Onerilen Arama Sonuclari - Devre Disi",
@@ -90,12 +86,11 @@
                                         "category":  "Temel Ince Ayarlar",
                                         "panel":  "1",
                                         "InvokeScript":  [
-                                                             "icacls \"$Env:LocalAppData\\Packages\\Microsoft.WindowsStore_8wekyb3d8bbwe\\LocalState\\store.db\" /deny Everyone:F"
+                                                             "icacls \"$Env:LocalAppData\\Packages\\Microsoft.WindowsStore_8wekyb3d8bbwe\\LocalState\\store.db\" /deny *S-1-1-0:F"
                                                          ],
                                         "UndoScript":  [
-                                                           "icacls \"$Env:LocalAppData\\Packages\\Microsoft.WindowsStore_8wekyb3d8bbwe\\LocalState\\store.db\" /grant Everyone:F"
-                                                       ],
-                                        "link":  "https://winutil.christitus.com/code-reference/tweaks/essential-tweaks/disablestoresearch"
+                                                           "icacls \"$Env:LocalAppData\\Packages\\Microsoft.WindowsStore_8wekyb3d8bbwe\\LocalState\\store.db\" /remove:d *S-1-1-0"
+                                                       ]
                                     },
     "WPFTweaksLocation":  {
                               "Content":  "Konum Takibi - Devre Disi",
@@ -131,8 +126,7 @@
                                                    "Type":  "DWord",
                                                    "OriginalValue":  "1"
                                                }
-                                           ],
-                              "link":  "https://winutil.christitus.com/code-reference/tweaks/essential-tweaks/location"
+                                           ]
                           },
     "WPFTweaksServices":  {
                               "Content":  "Gereksiz Servisleri Elle Olarak Ayarla",
@@ -144,11 +138,6 @@
                                                   "Name":  "CscService",
                                                   "StartupType":  "Disabled",
                                                   "OriginalType":  "Manual"
-                                              },
-                                              {
-                                                  "Name":  "DiagTrack",
-                                                  "StartupType":  "Disabled",
-                                                  "OriginalType":  "Automatic"
                                               },
                                               {
                                                   "Name":  "MapsBroker",
@@ -170,9 +159,8 @@
                                                    "\r\n      $Memory = (Get-CimInstance Win32_PhysicalMemory | Measure-Object Capacity -Sum).Sum / 1KB\r\n      Set-ItemProperty -Path \"HKLM:\\SYSTEM\\CurrentControlSet\\Control\" -Name SvcHostSplitThresholdInKB -Value $Memory\r\n      "
                                                ],
                               "UndoScript": [
-                                  "\r\n      Set-ItemProperty -Path \"HKLM:\\SYSTEM\\CurrentControlSet\\Control\" -Name SvcHostSplitThresholdInKB -Value 380000\r\n      "
-                              ],
-                              "link":  "https://winutil.christitus.com/code-reference/tweaks/essential-tweaks/services"
+                                  "\r\n      # Windows default is 0x380000 (3670016 KB); the decimal 380000 is not the default\r\n      Set-ItemProperty -Path \"HKLM:\\SYSTEM\\CurrentControlSet\\Control\" -Name SvcHostSplitThresholdInKB -Value 3670016 -Type DWord\r\n      "
+                              ]
                           },
     "WPFTweaksBraveDebloat":  {
                                   "Content":  "Brave Tarayici - Debloat",
@@ -264,8 +252,7 @@
                                                        "Type":  "DWord",
                                                        "OriginalValue":  "\u003cRemoveEntry\u003e"
                                                    }
-                                               ],
-                                  "link":  "https://winutil.christitus.com/code-reference/tweaks/z--advanced-tweaks---caution/bravedebloat"
+                                               ]
                               },
     "WPFTweaksDisableWarningForUnsignedRdp":  {
                                                   "Content":  "RDP Unsigned File Warnings - Disable",
@@ -287,8 +274,7 @@
                                                                        "Type":  "DWord",
                                                                        "OriginalValue":  "\u003cRemoveEntry\u003e"
                                                                    }
-                                                               ],
-                                                  "link":  "https://winutil.christitus.com/code-reference/tweaks/z--advanced-tweaks---caution/disablewarningforunsignedrdp"
+                                                               ]
                                               },
     "WPFTweaksEdgeDebloat":  {
                                  "Content":  "Microsoft Edge - Debloat",
@@ -415,12 +401,11 @@
                                                       "Type":  "DWord",
                                                       "OriginalValue":  "\u003cRemoveEntry\u003e"
                                                   }
-                                              ],
-                                 "link":  "https://winutil.christitus.com/code-reference/tweaks/z--advanced-tweaks---caution/edgedebloat"
+                                              ]
                              },
     "WPFTweaksConsumerFeatures":  {
                                       "Content":  "Tuketici Ozellikleri \u0026 Reklamlar - Devre Disi",
-                                      "Description":  "Stops promoted app installs and reduces app suggestions from Microsoft Store content. [ORTUSME] CrysisTweaks sekmesindeki \"Tuketici Reklam ve Otomatik Uygulama Kurulumunu Kapat\" ayari AYNI DisableWindowsConsumerFeatures degerini (1) yazar ve ek olarak SilentInstalledAppsEnabled anahtarini da kapatir. Ikisi birlikte secilirse Crysis onceliklidir.",
+                                      "Description":  "Sponsorlu uygulamalarin kendiliginden kurulmasini ve Store oneri icerigini kapatir: DisableWindowsConsumerFeatures ilkesi ve kullanici tarafinda SilentInstalledAppsEnabled=0. NOT: Microsoft bu ilkeyi yalniz Enterprise/Education icin destekler; Pro/Home'da etkili olan SilentInstalledAppsEnabled degeridir.",
                                       "category":  "Temel Ince Ayarlar",
                                       "panel":  "1",
                                       "registry":  [
@@ -430,13 +415,19 @@
                                                            "Value":  "1",
                                                            "Type":  "DWord",
                                                            "OriginalValue":  "\u003cRemoveEntry\u003e"
+                                                       },
+                                                       {
+                                                           "Path":  "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager",
+                                                           "Name":  "SilentInstalledAppsEnabled",
+                                                           "Value":  "0",
+                                                           "Type":  "DWord",
+                                                           "OriginalValue":  "1"
                                                        }
-                                                   ],
-                                      "link":  "https://winutil.christitus.com/code-reference/tweaks/essential-tweaks/consumerfeatures"
+                                                   ]
                                   },
     "WPFTweaksTelemetry":  {
                                "Content":  "Windows Telemetri \u0026 Veri Toplama - Devre Disi",
-                               "Description":  "Disables Microsoft Telemetry. [ORTUSME] CrysisTweaks sekmesindeki \"Telemetri ve Diyagnostik Hizmetlerini Kapat\" ayari AYNI AllowTelemetry degerini (0) yazar. Bu girdi daha genis gizlilik kapsamina sahiptir (reklam kimligi, konusma, giris kisisellestirme); Crysis surumu ise ek olarak DiagTrack ve dmwappushservice SERVISLERINI durdurur. Ikisi birlikte secilirse Crysis onceliklidir ve bu girdi plandan cikarilir (gunluge yazilir).",
+                               "Description":  "Microsoft telemetrisinin tek sahibi: AllowTelemetry=0 (grup ilkesi ve CurrentVersion yolu), DiagTrack ve dmwappushservice servisleri, reklam kimligi, ozel deneyimler, konusma/yazma kisisellestirmesi, uygulama baslatma izleme ve geri bildirim sikligi. PowerShell 7 telemetrisi POWERSHELL_TELEMETRY_OPTOUT ile kapatilir. NOT: Windows Pro/Home AllowTelemetry=0 degerini 1 (Gerekli) gibi uygular; 0 yalniz Enterprise/Education/Server surumlerinde gecerlidir. Etkinlik gecmisi 'Etkinlik Gecmisi', Defender ornek gonderimi 'Defender Cloud Koruma Seviyesi' ayarina aittir.",
                                "category":  "Temel Ince Ayarlar",
                                "panel":  "1",
                                "registry":  [
@@ -504,15 +495,15 @@
                                                     "OriginalValue":  "\u003cRemoveEntry\u003e"
                                                 },
                                                 {
-                                                    "Path":  "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
-                                                    "Name":  "Start_TrackProgs",
+                                                    "Path":  "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\DataCollection",
+                                                    "Name":  "AllowTelemetry",
                                                     "Value":  "0",
                                                     "Type":  "DWord",
                                                     "OriginalValue":  "\u003cRemoveEntry\u003e"
                                                 },
                                                 {
-                                                    "Path":  "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\System",
-                                                    "Name":  "PublishUserActivities",
+                                                    "Path":  "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+                                                    "Name":  "Start_TrackProgs",
                                                     "Value":  "0",
                                                     "Type":  "DWord",
                                                     "OriginalValue":  "\u003cRemoveEntry\u003e"
@@ -525,13 +516,24 @@
                                                     "OriginalValue":  "\u003cRemoveEntry\u003e"
                                                 }
                                             ],
+                               "service":  [
+                                               {
+                                                   "Name":  "DiagTrack",
+                                                   "StartupType":  "Disabled",
+                                                   "OriginalType":  "Automatic"
+                                               },
+                                               {
+                                                   "Name":  "dmwappushservice",
+                                                   "StartupType":  "Disabled",
+                                                   "OriginalType":  "Manual"
+                                               }
+                                           ],
                                "InvokeScript":  [
-                                                    "\r\n      # Disable Defender Auto Sample Submission\r\n      Set-MpPreference -SubmitSamplesConsent 2\r\n\r\n      # Disable (Connected User Experiences and Telemetry) Service\r\n      Set-Service -Name diagtrack -StartupType Disabled\r\n\r\n      # Disable (Windows Error Reporting Manager) Service\r\n      Set-Service -Name wermgr -StartupType Disabled\r\n\r\n      # Disable PowerShell 7 telemetry\r\n      [Environment]::SetEnvironmentVariable(\u0027POWERSHELL_TELEMETRY_OPTOUT\u0027, \u00271\u0027, \u0027Machine\u0027)\r\n\r\n      Remove-ItemProperty -Path \"HKCU:\\Software\\Microsoft\\Siuf\\Rules\" -Name PeriodInNanoSeconds\r\n      "
+                                                    "\r\n      # Disable PowerShell 7 telemetry\r\n      [Environment]::SetEnvironmentVariable(\u0027POWERSHELL_TELEMETRY_OPTOUT\u0027, \u00271\u0027, \u0027Machine\u0027)\r\n\r\n      Remove-ItemProperty -Path \"HKCU:\\Software\\Microsoft\\Siuf\\Rules\" -Name PeriodInNanoSeconds -ErrorAction SilentlyContinue\r\n      "
                                                 ],
                                "UndoScript":  [
-                                                  "\r\n      # Enable Defender Auto Sample Submission\r\n      Set-MpPreference -SubmitSamplesConsent 1\r\n\r\n      # Enable (Connected User Experiences and Telemetry) Service\r\n      Set-Service -Name diagtrack -StartupType Automatic\r\n\r\n      # Enable (Windows Error Reporting Manager) Service\r\n      Set-Service -Name wermgr -StartupType Automatic\r\n\r\n      # Enable PowerShell 7 telemetry\r\n      [Environment]::SetEnvironmentVariable(\u0027POWERSHELL_TELEMETRY_OPTOUT\u0027, \u0027\u0027, \u0027Machine\u0027)\r\n      "
-                                              ],
-                               "link":  "https://winutil.christitus.com/code-reference/tweaks/essential-tweaks/telemetry"
+                                                  "\r\n      # Enable PowerShell 7 telemetry\r\n      [Environment]::SetEnvironmentVariable(\u0027POWERSHELL_TELEMETRY_OPTOUT\u0027, \u0027\u0027, \u0027Machine\u0027)\r\n      "
+                                              ]
                            },
     "WPFTweaksDeliveryOptimization":  {
                                           "Content":  "Teslimat Iyilestirme (P2P Dagitim) - Devre Disi",
@@ -546,12 +548,11 @@
                                                                "Type":  "DWord",
                                                                "OriginalValue":  "\u003cRemoveEntry\u003e"
                                                            }
-                                                       ],
-                                          "link":  "https://winutil.christitus.com/code-reference/tweaks/essential-tweaks/deliveryoptimization"
+                                                       ]
                                       },
     "WPFTweaksRemoveEdge":  {
                                 "Content":  "Microsoft Edge - Kaldir",
-                                "Description":  "Uninstalls Microsoft Edge by creating dummy MicrosoftEdge.exe file in the legacy Edge folder. This tricks Windows into unlocking the official Edge uninstaller allowing for a system-level removal.",
+                                "Description":  "Uninstalls Microsoft Edge by creating dummy MicrosoftEdge.exe file in the legacy Edge folder. This tricks Windows into unlocking the official Edge uninstaller allowing for a system-level removal. Geri alma (yeniden kurulum) Internet gerekli: winget ile indirilir.",
                                 "category":  "z__Advanced Tweaks - CAUTION",
                                 "panel":  "1",
                                 "InvokeScript":  [
@@ -559,8 +560,7 @@
                                                  ],
                                 "UndoScript":  [
                                                    "\r\n      Write-Host \"Installing Microsoft Edge...\"\r\n      winget install Microsoft.Edge --source winget\r\n      "
-                                               ],
-                                "link":  "https://winutil.christitus.com/code-reference/tweaks/z--advanced-tweaks---caution/removeedge"
+                                               ]
                             },
     "WPFTweaksDisableBitLocker":  {
                                       "Content":  "BitLocker - Devre Disi",
@@ -572,8 +572,7 @@
                                                        ],
                                       "UndoScript":  [
                                                          "Enable-BitLocker -MountPoint $Env:SystemDrive"
-                                                     ],
-                                      "link":  "https://winutil.christitus.com/code-reference/tweaks/essential-tweaks/disablebitlocker"
+                                                     ]
                                   },
     "WPFTweaksUTC":  {
                          "Content":  "Tarih \u0026 Saat - Donanim Saatini UTC Yap",
@@ -588,21 +587,19 @@
                                               "Type":  "QWord",
                                               "OriginalValue":  "0"
                                           }
-                                      ],
-                         "link":  "https://winutil.christitus.com/code-reference/tweaks/z--advanced-tweaks---caution/utc"
+                                      ]
                      },
     "WPFTweaksRemoveOneDrive":  {
                                     "Content":  "Microsoft OneDrive - Remove",
-                                    "Description":  "Denies permission to remove OneDrive user files, then uses its own uninstaller to remove it and restores the original permission afterward.",
+                                    "Description":  "Denies permission to remove OneDrive user files, then uses its own uninstaller to remove it and restores the original permission afterward. Geri alma (yeniden kurulum) Internet gerekli: winget ile indirilir.",
                                     "category":  "z__Advanced Tweaks - CAUTION",
                                     "panel":  "1",
                                     "InvokeScript":  [
-                                                         "\r\n      # Deny permission to remove OneDrive folder\r\n      icacls $Env:OneDrive /deny \"Administrators:(D,DC)\"\r\n\r\n      Write-Host \"Uninstalling OneDrive...\"\r\n      Start-Process -FilePath (Join-Path $Env:SystemRoot \"System32\\OneDriveSetup.exe\") -ArgumentList \u0027/uninstall\u0027 -Wait\r\n\r\n      # Some of OneDrive files use explorer, and OneDrive uses FileCoAuth\r\n      Write-Host \"Removing leftover OneDrive Files...\"\r\n\r\n      Stop-Process -Name FileCoAuth,Explorer\r\n\r\n      Remove-Item \"$Env:LocalAppData\\Microsoft\\OneDrive\" -Recurse -Force\r\n      Remove-Item \"$Env:ProgramData\\Microsoft OneDrive\" -Recurse -Force\r\n\r\n      # Grant back permission to access OneDrive folder\r\n      icacls $Env:OneDrive /grant \"Administrators:(D,DC)\"\r\n\r\n      if (-not (Get-ChildItem -Path $Env:OneDrive)) {\r\n          Remove-Item -Path $Env:OneDrive -Recurse\r\n          [Environment]::SetEnvironmentVariable(\u0027OneDrive\u0027, $null, \u0027User\u0027)\r\n      }\r\n\r\n      # Disable OneSyncSvc\r\n      Set-Service -Name OneSyncSvc -StartupType Disabled\r\n      "
+                                                         "\r\n      # Deny permission to remove OneDrive folder\r\n      icacls $Env:OneDrive /deny \"*S-1-5-32-544:(D,DC)\"\r\n\r\n      Write-Host \"Uninstalling OneDrive...\"\r\n      Start-Process -FilePath (Join-Path $Env:SystemRoot \"System32\\OneDriveSetup.exe\") -ArgumentList \u0027/uninstall\u0027 -Wait\r\n\r\n      # Some of OneDrive files use explorer, and OneDrive uses FileCoAuth\r\n      Write-Host \"Removing leftover OneDrive Files...\"\r\n\r\n      Stop-Process -Name FileCoAuth,Explorer\r\n\r\n      Remove-Item \"$Env:LocalAppData\\Microsoft\\OneDrive\" -Recurse -Force\r\n      Remove-Item \"$Env:ProgramData\\Microsoft OneDrive\" -Recurse -Force\r\n\r\n      # Remove the temporary deny entry again (a grant would leave the deny in place)\r\n      icacls $Env:OneDrive /remove:d *S-1-5-32-544\r\n\r\n      if (-not (Get-ChildItem -Path $Env:OneDrive)) {\r\n          Remove-Item -Path $Env:OneDrive -Recurse\r\n          [Environment]::SetEnvironmentVariable(\u0027OneDrive\u0027, $null, \u0027User\u0027)\r\n      }\r\n\r\n      # Disable OneSyncSvc\r\n      Set-Service -Name OneSyncSvc -StartupType Disabled\r\n      "
                                                      ],
                                     "UndoScript":  [
                                                        "\r\n      Write-Host \"Installing OneDrive\"\r\n      winget install Microsoft.Onedrive --source winget\r\n\r\n      # Enabled OneSyncSvc\r\n      Set-Service -Name OneSyncSvc -StartupType Automatic\r\n      "
-                                                   ],
-                                    "link":  "https://winutil.christitus.com/code-reference/tweaks/z--advanced-tweaks---caution/removeonedrive"
+                                                   ]
                                 },
     "WPFTweaksRemoveHomeAndGallery":  {
                                           "Content":  "Dosya Gezgini Giris \u0026 Galeri - Devre Disi",
@@ -631,8 +628,7 @@
                                                                "Type":  "DWord",
                                                                "OriginalValue":  "\u003cRemoveEntry\u003e"
                                                            }
-                                                       ],
-                                          "link":  "https://winutil.christitus.com/code-reference/tweaks/z--advanced-tweaks---caution/removehomeandgallery"
+                                                       ]
                                       },
     "WPFTweaksDisplay":  {
                              "Content":  "Visual Effects - Set to Best Performance",
@@ -716,8 +712,7 @@
                                               ],
                              "UndoScript":  [
                                                 "Remove-ItemProperty -Path \"HKCU:\\Control Panel\\Desktop\" -Name \"UserPreferencesMask\""
-                                            ],
-                             "link":  "https://winutil.christitus.com/code-reference/tweaks/z--advanced-tweaks---caution/display"
+                                            ]
                          },
     "WPFTweaksReservedStorage":  {
                                      "Content":  "Ayrilmis Sistem Depolamasini Devre Disi Birak",
@@ -729,28 +724,17 @@
                                                       ],
                                      "UndoScript":  [
                                                         "DISM /Online /Set-ReservedStorageState /State:Enabled"
-                                                    ],
-                                     "link":  "https://winutil.christitus.com/code-reference/tweaks/z--advanced-tweaks---caution/reservedstorage"
+                                                    ]
                                  },
     "WPFTweaksRestorePoint":  {
                                   "Content":  "Sistem Geri Yukleme Noktasi - Olustur",
-                                  "Description":  "Creates a restore point at runtime in case a revert is needed from WinUtil modifications.",
+                                  "Description":  "Secili ayarlar uygulanmadan ONCE bir sistem geri yukleme noktasi olusturur (Invoke-KaanRestorePoint). Windows'un 24 saatlik siklik siniri yalniz islem suresince kaldirilir, ardindan eski haline getirilir. Geri alinacak bir ayar degildir.",
                                   "category":  "Temel Ince Ayarlar",
                                   "panel":  "1",
                                   "Checked":  "False",
-                                  "registry":  [
-                                                   {
-                                                       "Path":  "HKLM:\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\SystemRestore",
-                                                       "Name":  "SystemRestorePointCreationFrequency",
-                                                       "Value":  "0",
-                                                       "Type":  "DWord",
-                                                       "OriginalValue":  "1440"
-                                                   }
-                                               ],
                                   "InvokeScript":  [
-                                                       "\r\n      if (-not (Get-ComputerRestorePoint)) {\r\n          Enable-ComputerRestore -Drive $Env:SystemDrive\r\n      }\r\n\r\n      Checkpoint-Computer -Description \"System Restore Point created by WinUtil\" -RestorePointType MODIFY_SETTINGS\r\n      Write-Host \"System Restore Point Created Successfully\" -ForegroundColor Green\r\n      "
-                                                   ],
-                                  "link":  "https://winutil.christitus.com/code-reference/tweaks/essential-tweaks/restorepoint"
+                                                       "\r\n      $restorePoint = @(Invoke-KaanRestorePoint -Description \"KaanUtil_GeriYukleme_Noktasi\")[-1]\r\n      if ($null -eq $restorePoint -or $restorePoint.Success -ne $true) {\r\n          throw \"Sistem geri yukleme noktasi olusturulamadi.\"\r\n      }\r\n      "
+                                                   ]
                               },
     "WPFTweaksEndTaskOnTaskbar":  {
                                       "Content":  "Sag Tik Ile Gorevi Sonlandir - Etkin",
@@ -765,8 +749,7 @@
                                                            "Type":  "DWord",
                                                            "OriginalValue":  "\u003cRemoveEntry\u003e"
                                                        }
-                                                   ],
-                                      "link":  "https://winutil.christitus.com/code-reference/tweaks/essential-tweaks/endtaskontaskbar"
+                                                   ]
                                   },
     "WPFTweaksStorage":  {
                              "Content":  "Storage Sense - Disable",
@@ -781,12 +764,11 @@
                                                   "Type":  "DWord",
                                                   "OriginalValue":  "1"
                                               }
-                                          ],
-                             "link":  "https://winutil.christitus.com/code-reference/tweaks/z--advanced-tweaks---caution/storage"
+                                          ]
                          },
     "WPFTweaksWindowsAI":  {
-                               "Content":  "Windows AI - Disable And Remove",
-                               "Description":  "Removes and disables all AI features/packages",
+                               "Content":  "Windows AI - Devre Disi Birak ve Kaldir",
+                               "Description":  "Ayarlar'daki AI bilesenleri sayfasini gizler, MicrosoftWindows.Client.CoreAI paketini kaldirir, WSAIFabricSvc servisini kapatir ve Recall ozelligini devre disi birakir. Geri alinamaz. Copilot uygulamasi AppX sekmesinden (Copilot), Copilot ilkesi 'Copilot'u kapat', Notepad/Paint/Edge AI ozellikleri 'Paint / Notepad / Edge AI ajanlarini kapat' ayarindan yonetilir.",
                                "category":  "z__Advanced Tweaks - CAUTION",
                                "panel":  "1",
                                "registry":  [
@@ -796,19 +778,11 @@
                                                     "Value":  "hide:aicomponents",
                                                     "Type":  "String",
                                                     "OriginalValue":  "\u003cRemoveEntry\u003e"
-                                                },
-                                                {
-                                                    "Path":  "HKLM:\\SOFTWARE\\Policies\\WindowsNotepad",
-                                                    "Name":  "DisableAIFeatures",
-                                                    "Value":  "1",
-                                                    "Type":  "DWord",
-                                                    "OriginalValue":  "\u003cRemoveEntry\u003e"
                                                 }
                                             ],
                                "InvokeScript":  [
-                                                    "\r\n      $Appx = (Get-AppxPackage MicrosoftWindows.Client.CoreAI).PackageFullName\r\n      $Sid = (Get-LocalUser $Env:UserName).Sid.Value\r\n\r\n      New-Item \"HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Appx\\AppxAllUserStore\\EndOfLife\\$Sid\\$Appx\" -Force\r\n\r\n      Get-AppxPackage -AllUsers \"*Copilot*\" | Remove-AppxPackage -AllUsers\r\n      winget uninstall -e --name \"Copilot\" --silent --force --accept-source-agreements 2\u003e$null\r\n      Get-AppxPackage -AllUsers Microsoft.MicrosoftOfficeHub | Remove-AppxPackage -AllUsers\r\n\r\n      if ($Appx) {\r\n          Remove-AppxPackage $Appx\r\n      }\r\n\r\n      Set-Service -Name WSAIFabricSvc -StartupType Disabled\r\n      Disable-WindowsOptionalFeature -FeatureName Recall -Online -NoRestart\r\n\r\n      Write-Host \"Windows AI Disabled\"\r\n      "
-                                                ],
-                               "link":  "https://winutil.christitus.com/code-reference/tweaks/z--advanced-tweaks---caution/windowsai"
+                                                    "\r\n      $Appx = (Get-AppxPackage MicrosoftWindows.Client.CoreAI).PackageFullName\r\n      # SID of the running account; Get-LocalUser fails for domain accounts\r\n      $Sid = [System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value\r\n\r\n      if ($Appx) {\r\n          New-Item \"HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Appx\\AppxAllUserStore\\EndOfLife\\$Sid\\$Appx\" -Force\r\n          Remove-AppxPackage $Appx\r\n      }\r\n\r\n      Set-Service -Name WSAIFabricSvc -StartupType Disabled\r\n      Disable-WindowsOptionalFeature -FeatureName Recall -Online -NoRestart\r\n\r\n      Write-Host \"Windows AI Disabled\"\r\n      "
+                                                ]
                            },
     "WPFTweaksWPBT":  {
                           "Content":  "WPBT Biyos Ikili Tablosu - Devre Disi",
@@ -823,8 +797,7 @@
                                                "Type":  "DWord",
                                                "OriginalValue":  "\u003cRemoveEntry\u003e"
                                            }
-                                       ],
-                          "link":  "https://winutil.christitus.com/code-reference/tweaks/essential-tweaks/wpbt"
+                                       ]
                       },
     "WPFTweaksPreventDeviceMetadataFromNetwork":  {
                                                       "Content":  "Cihaz Yardimci Uygulamalarini Engelle",
@@ -839,8 +812,7 @@
                                                                            "Type":  "DWord",
                                                                            "OriginalValue":  "\u003cRemoveEntry\u003e"
                                                                        }
-                                                                   ],
-                                                      "link":  "https://winutil.christitus.com/code-reference/tweaks/essential-tweaks/preventdevicemetadatafromnetwork"
+                                                                   ]
                                                   },
     "WPFTweaksRazerBlock":  {
                                 "Content":  "Razer Software Auto-Install - Disable",
@@ -864,12 +836,11 @@
                                                  }
                                              ],
                                 "InvokeScript":  [
-                                                     "\r\n      $RazerPath = \"$Env:SystemRoot\\Installer\\Razer\"\r\n\r\n      if (Test-Path $RazerPath) {\r\n        Remove-Item $RazerPath\\* -Recurse -Force\r\n      } else {\r\n        New-Item -Path $RazerPath -ItemType Directory\r\n      }\r\n\r\n      icacls $RazerPath /deny \"Everyone:(W)\"\r\n      "
+                                                     "\r\n      $RazerPath = \"$Env:SystemRoot\\Installer\\Razer\"\r\n\r\n      if (Test-Path $RazerPath) {\r\n        Remove-Item $RazerPath\\* -Recurse -Force\r\n      } else {\r\n        New-Item -Path $RazerPath -ItemType Directory\r\n      }\r\n\r\n      icacls $RazerPath /deny \"*S-1-1-0:(W)\"\r\n      "
                                                  ],
                                 "UndoScript":  [
-                                                   "\r\n      icacls \"$Env:SystemRoot\\Installer\\Razer\" /remove:d Everyone\r\n      "
-                                               ],
-                                "link":  "https://winutil.christitus.com/code-reference/tweaks/z--advanced-tweaks---caution/razerblock"
+                                                   "\r\n      icacls \"$Env:SystemRoot\\Installer\\Razer\" /remove:d *S-1-1-0\r\n      "
+                                               ]
                             },
     "WPFTweaksDisableNotifications":  {
                                           "Content":  "System Tray Notifications \u0026 Calendar - Disable",
@@ -891,22 +862,8 @@
                                                                "Type":  "DWord",
                                                                "OriginalValue":  "1"
                                                            }
-                                                       ],
-                                          "link":  "https://winutil.christitus.com/code-reference/tweaks/z--advanced-tweaks---caution/disablenotifications"
+                                                       ]
                                       },
-    "WPFTweaksRightClickMenu":  {
-                                    "Content":  "Right-Click Menu Previous Layout - Enable",
-                                    "Description":  "Restores the classic context menu when right-clicking in File Explorer, replacing the simplified Windows 11 version.",
-                                    "category":  "z__Advanced Tweaks - CAUTION",
-                                    "panel":  "1",
-                                    "InvokeScript":  [
-                                                         "\r\n      New-Item -Path \"HKCU:\\Software\\Classes\\CLSID\\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}\" -Name InprocServer32 -Value \"\" -Force\r\n      Stop-Process -Name explorer\r\n      "
-                                                     ],
-                                    "UndoScript":  [
-                                                       "Remove-Item -Path \"HKCU:\\Software\\Classes\\CLSID\\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}\" -Recurse"
-                                                   ],
-                                    "link":  "https://winutil.christitus.com/code-reference/tweaks/z--advanced-tweaks---caution/rightclickmenu"
-                                },
     "WPFTweaksDiskCleanup":  {
                                  "Content":  "Disk Temizleme - Calistir",
                                  "Description":  "Runs Disk Cleanup on Drive C: and removes old Windows Updates.",
@@ -914,97 +871,58 @@
                                  "panel":  "1",
                                  "InvokeScript":  [
                                                       "\r\n      cleanmgr.exe /d C: /VERYLOWDISK\r\n      Dism.exe /online /Cleanup-Image /StartComponentCleanup /ResetBase\r\n      "
-                                                  ],
-                                 "link":  "https://winutil.christitus.com/code-reference/tweaks/essential-tweaks/diskcleanup"
+                                                  ]
                              },
     "WPFTweaksDeleteTempFiles":  {
                                      "Content":  "Gecici Dosyalari Temizle",
-                                     "Description":  "Erases TEMP Folders.",
+                                     "Description":  "%TEMP%, Windows\\Temp, Prefetch ve SoftwareDistribution\\Download icindeki 24 saatten eski ogeleri siler (Clear-KaanTempFiles). Calisan araclarin dizinleri, baglantilar ve yeni dosyalar korunur. Geri alinamaz.",
                                      "category":  "Temel Ince Ayarlar",
                                      "panel":  "1",
                                      "InvokeScript":  [
-                                                          "\r\n      Remove-Item -Path \"$Env:Temp\\*\" -Recurse -Force\r\n      Remove-Item -Path \"$Env:SystemRoot\\Temp\\*\" -Recurse -Force\r\n      "
-                                                      ],
-                                     "link":  "https://winutil.christitus.com/code-reference/tweaks/essential-tweaks/deletetempfiles"
+                                                          "\r\n      if (-not (Clear-KaanTempFiles)) {\r\n          throw \"Gecici dosyalar temizlenemedi.\"\r\n      }\r\n      "
+                                                      ]
                                  },
-    "WPFTweaksIPv46":  {
-                           "Content":  "IPv4\u0027u Oncelikli Olarak Ayarla",
-                           "Description":  "Setting the IPv4 preference can have latency and security benefits on private networks where IPv6 is not configured.",
-                           "category":  "z__Advanced Tweaks - CAUTION",
-                           "panel":  "1",
-                           "ExclusiveGroup":  "IPv6 Yapilandirmasi",
-                           "Conflicts":  [
-                                             "WPFTweaksTeredo",
-                                             "WPFTweaksDisableIPv6"
-                                         ],
-                           "registry":  [
-                                            {
-                                                "Path":  "HKLM:\\SYSTEM\\CurrentControlSet\\Services\\Tcpip6\\Parameters",
-                                                "Name":  "DisabledComponents",
-                                                "Value":  "32",
-                                                "Type":  "DWord",
-                                                "_OriginalValueNote":  "DisabledComponents Windows varsayilaninda YOKTUR. 0 yazmak degeri olusturur; ayni degeri yazan diger IPv6 tweaklerini de sessizce iptal ederdi.",
-                                                  "OriginalValue":  "<RemoveEntry>"
-                                            }
-                                        ],
-                           "link":  "https://winutil.christitus.com/code-reference/tweaks/z--advanced-tweaks---caution/ipv46"
-                       },
-    "WPFTweaksTeredo":  {
-                            "Content":  "Teredo - Disable",
-                            "Description":  "Teredo network tunneling is an IPv6 feature that can cause additional latency, but may cause problems with some games.",
-                            "category":  "z__Advanced Tweaks - CAUTION",
-                            "panel":  "1",
-                            "ExclusiveGroup":  "IPv6 Yapilandirmasi",
-                            "Conflicts":  [
-                                              "WPFTweaksIPv46",
-                                              "WPFTweaksDisableIPv6"
-                                          ],
-                            "registry":  [
-                                             {
-                                                 "Path":  "HKLM:\\SYSTEM\\CurrentControlSet\\Services\\Tcpip6\\Parameters",
-                                                 "Name":  "DisabledComponents",
-                                                 "Value":  "1",
-                                                 "Type":  "DWord",
-                                                 "_OriginalValueNote":  "DisabledComponents Windows varsayilaninda YOKTUR. 0 yazmak degeri olusturur; ayni degeri yazan diger IPv6 tweaklerini de sessizce iptal ederdi.",
-                                                  "OriginalValue":  "<RemoveEntry>"
-                                             }
-                                         ],
-                            "InvokeScript":  [
-                                                 "netsh interface teredo set state disabled"
-                                             ],
-                            "UndoScript":  [
-                                               "netsh interface teredo set state default"
+    "WPFTweaksIPv6Mode":  {
+                              "Content":  "IPv6 Yapilandirmasi",
+                              "Description":  "Tcpip6\\Parameters\\DisabledComponents degerinin tek sahibidir. Varsayilan: deger kaldirilir (Windows varsayilani). IPv4 Oncelikli: 0x20, IPv6 acik kalir ama IPv4 tercih edilir. Teredo Kapali: 0x01, Teredo/6to4/ISATAP tunel arayuzleri kapanir. IPv6 Kapali: 0xFF, geri dongu disinda IPv6 kapanir. Secim aninda kayit defterine yazilir; tam etki icin yeniden baslatma gerekir. Bir kapatma durumundan cikmak icin once Varsayilan secin.",
+                              "category":  "z__Advanced Tweaks - CAUTION",
+                              "panel":  "1",
+                              "Type":  "Combobox",
+                              "ComboItems":  "Varsayilan|IPv4 Oncelikli|Teredo Kapali|IPv6 Kapali",
+                              "ComboDescriptions":  {
+                                                        "Varsayilan":  "DisabledComponents kaldirilir; Teredo varsayilan duruma doner ve IPv6 bagdastirici baglamalari yeniden acilir.",
+                                                        "IPv4 Oncelikli":  "DisabledComponents=0x20. IPv6 kapatilmaz; ad cozumlemede IPv4 adresleri tercih edilir.",
+                                                        "Teredo Kapali":  "DisabledComponents=0x01 ve netsh ile Teredo kapatilir. Teredo gerektiren bazi oyun eslesmeleri calismayabilir.",
+                                                        "IPv6 Kapali":  "DisabledComponents=0xFF ve tum bagdastiricilarda ms_tcpip6 baglamasi kapatilir."
+                                                    },
+                              "registry":  [
+                                               {
+                                                   "Path":  "HKLM:\\SYSTEM\\CurrentControlSet\\Services\\Tcpip6\\Parameters",
+                                                   "Name":  "DisabledComponents",
+                                                   "Type":  "DWord",
+                                                   "DefaultValue":  "0",
+                                                   "Values":  {
+                                                                  "Varsayilan":  "\u003cRemoveEntry\u003e",
+                                                                  "IPv4 Oncelikli":  "32",
+                                                                  "Teredo Kapali":  "1",
+                                                                  "IPv6 Kapali":  "255"
+                                                              }
+                                               }
                                            ],
-                            "link":  "https://winutil.christitus.com/code-reference/tweaks/z--advanced-tweaks---caution/teredo"
-                        },
-    "WPFTweaksDisableIPv6":  {
-                                 "Content":  "IPv6 - Devre Disi",
-                                 "Description":  "Disables IPv6.",
-                                 "category":  "z__Advanced Tweaks - CAUTION",
-                                 "panel":  "1",
-                                 "ExclusiveGroup":  "IPv6 Yapilandirmasi",
-                                 "Conflicts":  [
-                                                   "WPFTweaksIPv46",
-                                                   "WPFTweaksTeredo"
-                                               ],
-                                 "registry":  [
-                                                  {
-                                                      "Path":  "HKLM:\\SYSTEM\\CurrentControlSet\\Services\\Tcpip6\\Parameters",
-                                                      "Name":  "DisabledComponents",
-                                                      "Value":  "255",
-                                                      "Type":  "DWord",
-                                                      "_OriginalValueNote":  "DisabledComponents Windows varsayilaninda YOKTUR. 0 yazmak degeri olusturur; ayni degeri yazan diger IPv6 tweaklerini de sessizce iptal ederdi.",
-                                                  "OriginalValue":  "<RemoveEntry>"
-                                                  }
-                                              ],
-                                 "InvokeScript":  [
-                                                      "Disable-NetAdapterBinding -Name * -ComponentID ms_tcpip6"
-                                                  ],
-                                 "UndoScript":  [
-                                                    "Enable-NetAdapterBinding -Name * -ComponentID ms_tcpip6"
-                                                ],
-                                 "link":  "https://winutil.christitus.com/code-reference/tweaks/z--advanced-tweaks---caution/disableipv6"
-                             },
+                              "_ComboScriptsNote":  "Kayit defteri durumu uygulandiktan SONRA o durum icin calisan komutlar: degisikligi yeniden baslatmadan etkinlestirir ve eski WPFTweaksTeredo / WPFTweaksDisableIPv6 ayarlarinin netsh ve baglama degisikliklerini geri alir.",
+                              "ComboScripts":  {
+                                                   "Varsayilan":  [
+                                                                      "netsh interface teredo set state default",
+                                                                      "Enable-NetAdapterBinding -Name * -ComponentID ms_tcpip6"
+                                                                  ],
+                                                   "Teredo Kapali":  [
+                                                                         "netsh interface teredo set state disabled"
+                                                                     ],
+                                                   "IPv6 Kapali":  [
+                                                                       "Disable-NetAdapterBinding -Name * -ComponentID ms_tcpip6"
+                                                                   ]
+                                               }
+                          },
     "WPFTweaksDisableBGapps":  {
                                    "Content":  "Arka Plan Uygulamalari - Devre Disi",
                                    "Description":  "Disables all Microsoft Store apps from running in the background, which has to be done individually since Windows 11.",
@@ -1018,8 +936,7 @@
                                                         "Type":  "DWord",
                                                         "OriginalValue":  "0"
                                                     }
-                                                ],
-                                   "link":  "https://winutil.christitus.com/code-reference/tweaks/z--advanced-tweaks---caution/disablebgapps"
+                                                ]
                                },
     "WPFTweaksDisableExplorerAutoDiscovery":  {
                                                   "Content":  "Otomatik Klasor Tipi Algilama - Devre Disi",
@@ -1031,19 +948,8 @@
                                                                    ],
                                                   "UndoScript":  [
                                                                      "\r\n      # Previously detected folders\r\n      $bags = \"HKCU:\\Software\\Classes\\Local Settings\\Software\\Microsoft\\Windows\\Shell\\Bags\"\r\n\r\n      # Folder types lookup table\r\n      $bagMRU = \"HKCU:\\Software\\Classes\\Local Settings\\Software\\Microsoft\\Windows\\Shell\\BagMRU\"\r\n\r\n      # Flush Explorer view database\r\n      Remove-Item -Path $bags -Recurse -Force\r\n      Write-Host \"Removed $bags\"\r\n\r\n      Remove-Item -Path $bagMRU -Recurse -Force\r\n      Write-Host \"Removed $bagMRU\"\r\n\r\n      Write-Host Please sign out and back in, or restart your computer to apply the changes!\r\n      "
-                                                                 ],
-                                                  "link":  "https://winutil.christitus.com/code-reference/tweaks/essential-tweaks/disableexplorerautodiscovery"
+                                                                 ]
                                               },
-    "WPFTweaksPagefile":  {
-                              "Content":  "Sanal Bellek (Pagefile) 1.5x RAM Optimizasyonu",
-                              "Description":  "Sayfa dosyasini (pagefile.sys) fiziksel RAM miktarinin 1.5 katina (en az 2048 MB, maks bos diskin %20'si) statik kilitler. Oyunlarda dinamik bellek tahsis takilmalarini ve micro-stutter'i onler.",
-                              "category":  "Temel Ince Ayarlar",
-                              "panel":  "1",
-                              "Type":  "Checkbox",
-                              "function":  "Set-KaanPagefile",
-                              "UndoFunction":  "Reset-KaanPagefile",
-                              "link":  "https://github.com/kaanutil/kaanutil/wiki/Pagefile-Optimization"
-                          },
     "WPFToggleDetailedBSoD":  {
                                   "Content":  "BSoD Detayli Mavi Ekran Modu",
                                   "Description":  "Gives more information when you blue screen.",
@@ -1067,8 +973,7 @@
                                                        "OriginalValue":  "0",
                                                        "DefaultState":  "false"
                                                    }
-                                               ],
-                                  "link":  "https://winutil.christitus.com/code-reference/tweaks/customize-preferences/detailedbsod"
+                                               ]
                               },
     "WPFToggleBatteryPercentage":  {
                                        "Content":  "Sistem Tepsisi Pil Yuzdesi",
@@ -1085,8 +990,7 @@
                                                             "OriginalValue":  "\u003cRemoveEntry\u003e",
                                                             "DefaultState":  "false"
                                                         }
-                                                    ],
-                                       "link":  "https://winutil.christitus.com/code-reference/tweaks/customize-preferences/batterypercentage"
+                                                    ]
                                    },
     "WPFToggleDarkMode":  {
                               "Content":  "Windows Karanlik Tema",
@@ -1117,8 +1021,7 @@
                                                ],
                               "UndoScript":  [
                                                  "\r\n      Invoke-WinUtilExplorerUpdate\r\n      if ($sync.ThemeButton.Content -eq [char]0xF08C) {\r\n        Invoke-WinutilThemeChange -theme \"Auto\"\r\n      }\r\n      "
-                                             ],
-                              "link":  "https://winutil.christitus.com/code-reference/tweaks/customize-preferences/darkmode"
+                                             ]
                           },
     "WPFToggleShowExt":  {
                              "Content":  "Dosya Gezgini Uzantilarini Goster",
@@ -1141,8 +1044,7 @@
                                               ],
                              "UndoScript":  [
                                                 "\r\n      Invoke-WinUtilExplorerUpdate -action \"restart\"\r\n      "
-                                            ],
-                             "link":  "https://winutil.christitus.com/code-reference/tweaks/customize-preferences/showext"
+                                            ]
                          },
     "WPFToggleHiddenFiles":  {
                                  "Content":  "Gizli Dosya ve Klasorleri Goster",
@@ -1165,8 +1067,7 @@
                                                   ],
                                  "UndoScript":  [
                                                     "\r\n      Invoke-WinUtilExplorerUpdate -action \"restart\"\r\n      "
-                                                ],
-                                 "link":  "https://winutil.christitus.com/code-reference/tweaks/customize-preferences/hiddenfiles"
+                                                ]
                              },
     "WPFToggleVerboseLogon":  {
                                   "Content":  "Detayli Acilis/Kapanis Mesajlari",
@@ -1183,8 +1084,7 @@
                                                        "OriginalValue":  "0",
                                                        "DefaultState":  "false"
                                                    }
-                                               ],
-                                  "link":  "https://winutil.christitus.com/code-reference/tweaks/customize-preferences/verboselogon"
+                                               ]
                               },
     "WPFToggleNewOutlook":  {
                                 "Content":  "Microsoft Yeni Outlook",
@@ -1225,8 +1125,7 @@
                                                      "OriginalValue":  "\u003cRemoveEntry\u003e",
                                                      "DefaultState":  "true"
                                                  }
-                                             ],
-                                "link":  "https://winutil.christitus.com/code-reference/tweaks/customize-preferences/newoutlook"
+                                             ]
                             },
     "WPFToggleScrollbars":  {
                                 "Content":  "Kaydirma Cubuklari Daima Gorunur",
@@ -1243,12 +1142,11 @@
                                                      "OriginalValue":  "1",
                                                      "DefaultState":  "false"
                                                  }
-                                             ],
-                                "link":  "https://winutil.christitus.com/code-reference/tweaks/customize-preferences/scrollbars"
+                                             ]
                             },
     "WPFMultiplaneOverlay":  {
                                  "Content":  "Multiplane Overlay",
-                                 "Description":  "Multiplane Overlay composes multiple image layers, which can sometimes cause issues with graphics cards. Changes to this preference are applied immediately. [CAKISMA] CrysisTweaks sekmesindeki \"Multi-Plane Overlay (MPO) Devre Disi Birak\" ayari AYNI OverlayTestMode degerini hedefler ama SABIT 5 yazar. Bu acilir liste birden fazla degeri (varsayilana donus dahil) destekler. Ikisi ayni anda secilirse Crysis girdisi onceliklidir ve bu secim plandan cikarilir; birini geri almak digerinin ayarini da etkiler.",
+                                 "Description":  "Multiplane Overlay composes multiple image layers, which can sometimes cause issues with graphics cards. Changes to this preference are applied immediately. OverlayTestMode ve DisableOverlays degerlerinin tek sahibi bu listedir; DWM takilmasi icin Disabled (Compatibility) secin. Tam etki icin oturumu kapatip acmak veya yeniden baslatmak gerekebilir.",
                                  "category":  "Kisisellestirme Tercihleri",
                                  "panel":  "2",
                                  "Type":  "Combobox",
@@ -1281,8 +1179,7 @@
                                                                      "Fully Disabled":  "1"
                                                                  }
                                                   }
-                                              ],
-                                 "link":  "https://winutil.christitus.com/code-reference/tweaks/customize-preferences/multiplaneoverlay"
+                                              ]
                              },
     "WPFToggleMouseAcceleration":  {
                                        "Content":  "Fare Ivmelendirmesi (Giris Gecikmesi)",
@@ -1315,8 +1212,7 @@
                                                             "OriginalValue":  "0",
                                                             "DefaultState":  "true"
                                                         }
-                                                    ],
-                                       "link":  "https://winutil.christitus.com/code-reference/tweaks/customize-preferences/mouseacceleration"
+                                                    ]
                                    },
     "WPFToggleNumLock":  {
                              "Content":  "Acilista NumLock Acik",
@@ -1341,8 +1237,7 @@
                                                   "OriginalValue":  "0",
                                                   "DefaultState":  "false"
                                               }
-                                          ],
-                             "link":  "https://winutil.christitus.com/code-reference/tweaks/customize-preferences/numlock"
+                                          ]
                          },
     "WPFToggleWindowSnapping":  {
                                     "Content":  "Window Snapping",
@@ -1359,8 +1254,7 @@
                                                          "OriginalValue":  "0",
                                                          "DefaultState":  "true"
                                                      }
-                                                 ],
-                                    "link":  "https://winutil.christitus.com/code-reference/tweaks/customize-preferences/windowsnapping"
+                                                 ]
                                 },
     "WPFToggleStandbyFix":  {
                                 "Content":  "S0 Modern Bekleme Ag Baglantisi",
@@ -1377,8 +1271,7 @@
                                                      "OriginalValue":  "0",
                                                      "DefaultState":  "true"
                                                  }
-                                             ],
-                                "link":  "https://winutil.christitus.com/code-reference/tweaks/customize-preferences/standbyfix"
+                                             ]
                             },
     "WPFToggleS3Sleep":  {
                              "Content":  "S3 Klasik Uyku Modu",
@@ -1395,8 +1288,7 @@
                                                   "OriginalValue":  "\u003cRemoveEntry\u003e",
                                                   "DefaultState":  "false"
                                               }
-                                          ],
-                             "link":  "https://winutil.christitus.com/code-reference/tweaks/customize-preferences/s3sleep"
+                                          ]
                          },
     "WPFToggleHideSettingsHome":  {
                                       "Content":  "Ayarlar Ana Sayfasi",
@@ -1413,8 +1305,7 @@
                                                            "OriginalValue":  "hide:home",
                                                            "DefaultState":  "true"
                                                        }
-                                                   ],
-                                      "link":  "https://winutil.christitus.com/code-reference/tweaks/customize-preferences/hidesettingshome"
+                                                   ]
                                   },
     "WPFToggleBingSearch":  {
                                 "Content":  "Baslat Menusu Bing Arama Sonuclari",
@@ -1431,8 +1322,7 @@
                                                      "OriginalValue":  "0",
                                                      "DefaultState":  "true"
                                                  }
-                                             ],
-                                "link":  "https://winutil.christitus.com/code-reference/tweaks/customize-preferences/bingsearch"
+                                             ]
                             },
     "WPFToggleLoginBlur":  {
                                "Content":  "Giris Ekrani Akrilik Bulanikligi",
@@ -1449,10 +1339,9 @@
                                                     "OriginalValue":  "1",
                                                     "DefaultState":  "true"
                                                 }
-                                            ],
-                               "link":  "https://winutil.christitus.com/code-reference/tweaks/customize-preferences/loginblur"
+                                            ]
                            },
-    "WPFTweaksDisableLockscreen":  {
+    "WPFToggleDisableLockscreen":  {
                                        "Content":  "Kilit Ekrani - Devre Disi",
                                        "Description":  "Skips the lock screen entirely and goes directly to the sign-in screen on boot and wake.",
                                        "category":  "Kisisellestirme Tercihleri",
@@ -1464,10 +1353,10 @@
                                                             "Name":  "NoLockScreen",
                                                             "Value":  "1",
                                                             "Type":  "DWord",
-                                                            "OriginalValue":  "\u003cRemoveEntry\u003e"
+                                                            "OriginalValue":  "\u003cRemoveEntry\u003e",
+                                                            "DefaultState":  "false"
                                                         }
-                                                    ],
-                                       "link":  "https://winutil.christitus.com/code-reference/tweaks/customize-preferences/disablelockscreen"
+                                                    ]
                                    },
     "WPFToggleStartMenuRecommendations":  {
                                               "Content":  "Baslat Menusu Onerileri",
@@ -1506,8 +1395,7 @@
                                                                ],
                                               "UndoScript":  [
                                                                  "\r\n      Invoke-WinUtilExplorerUpdate -action \"restart\"\r\n      "
-                                                             ],
-                                              "link":  "https://winutil.christitus.com/code-reference/tweaks/customize-preferences/startmenurecommendations"
+                                                             ]
                                           },
     "WPFToggleStickyKeys":  {
                                 "Content":  "Yapiskan Tuslar Uyarisi",
@@ -1524,8 +1412,7 @@
                                                      "OriginalValue":  "58",
                                                      "DefaultState":  "true"
                                                  }
-                                             ],
-                                "link":  "https://winutil.christitus.com/code-reference/tweaks/customize-preferences/stickykeys"
+                                             ]
                             },
     "WPFToggleTaskbarAlignment":  {
                                       "Content":  "Gorev Cubugu Simgelerini Ortala",
@@ -1548,8 +1435,7 @@
                                                        ],
                                       "UndoScript":  [
                                                          "\r\n      Invoke-WinUtilExplorerUpdate -action \"restart\"\r\n      "
-                                                     ],
-                                      "link":  "https://winutil.christitus.com/code-reference/tweaks/customize-preferences/taskbaralignment"
+                                                     ]
                                   },
     "WPFToggleTaskbarSearch":  {
                                    "Content":  "Gorev Cubugu Arama Simgesi",
@@ -1566,8 +1452,7 @@
                                                         "OriginalValue":  "0",
                                                         "DefaultState":  "true"
                                                     }
-                                                ],
-                                   "link":  "https://winutil.christitus.com/code-reference/tweaks/customize-preferences/taskbarsearch"
+                                                ]
                                },
     "WPFToggleTaskView":  {
                               "Content":  "Taskbar Task View Icon",
@@ -1584,8 +1469,7 @@
                                                    "OriginalValue":  "0",
                                                    "DefaultState":  "true"
                                                }
-                                           ],
-                              "link":  "https://winutil.christitus.com/code-reference/tweaks/customize-preferences/taskview"
+                                           ]
                           },
     "WPFToggleGameMode":  {
                               "Content":  "Windows Oyun Modu (Game Mode)",
@@ -1610,8 +1494,7 @@
                                                    "OriginalValue":  "0",
                                                    "DefaultState":  "true"
                                                }
-                                           ],
-                              "link":  "https://winutil.christitus.com/code-reference/tweaks/customize-preferences/gamemode"
+                                           ]
                           },
     "WPFToggleLongPaths":  {
                                "Content":  "260 Karakter Uzun Dosya Yollarini Ac",
@@ -1628,16 +1511,8 @@
                                                     "OriginalValue":  "0",
                                                     "DefaultState":  "false"
                                                 }
-                                            ],
-                               "link":  "https://winutil.christitus.com/code-reference/tweaks/customize-preferences/longpaths"
+                                            ]
                            },
-    "WPFOOSUbutton":  {
-                          "Content":  "O\u0026O ShutUp10++ - Run",
-                          "category":  "z__Advanced Tweaks - CAUTION",
-                          "panel":  "1",
-                          "Type":  "Button",
-                          "link":  "https://winutil.christitus.com/code-reference/tweaks/z--advanced-tweaks---caution/oosubutton"
-                      },
     "WPFchangedns":  {
                          "Content":  "DNS - Set to:",
                          "Description":  "Sistem genelinde DNS ve DoH (DNS-over-HTTPS) saglayicisini yapilandirir. NextDNS (profil 23eaec) sifreli DoH ve reklam/izleyici korumasi sunar.",
@@ -1645,10 +1520,9 @@
                          "Order":  "0",
                          "panel":  "1",
                          "Type":  "Combobox",
-                         "ComboItems":  "Default Auto-Select NextDNS DHCP Google Cloudflare Cloudflare_Malware Cloudflare_Malware_Adult Open_DNS Quad9 AdGuard_Ads_Trackers AdGuard_Ads_Trackers_Malware_Adult Mullvad Mullvad_Ads_Trackers Mullvad_Ads_Trackers_Malware Mullvad_Ads_Trackers_Malware_Social Mullvad_Ads_Trackers_Malware_Adult_Gambling Mullvad_Ads_Trackers_Malware_Adult_Gambling_Social",
+                         "ComboItems":  "Default NextDNS DHCP Google Cloudflare Cloudflare_Malware Cloudflare_Malware_Adult Open_DNS Quad9 AdGuard_Ads_Trackers AdGuard_Ads_Trackers_Malware_Adult Mullvad Mullvad_Ads_Trackers Mullvad_Ads_Trackers_Malware Mullvad_Ads_Trackers_Malware_Social Mullvad_Ads_Trackers_Malware_Adult_Gambling Mullvad_Ads_Trackers_Malware_Adult_Gambling_Social",
                          "ComboDescriptions":  {
                                                    "Default":  "Mevcut sistem DNS ayarlarini korur.",
-                                                   "Auto-Select":  "Gercek ISS tespiti (traceroute/PTR) ile uygun DNS profilini secer; WMI donanim adina bakmaz.",
                                                    "NextDNS":  "KaanUtil kanonik NextDNS profili (23eaec) - Guvenli DoH, reklam ve izleyici korumasi.",
                                                    "DHCP":  "DNS ayarlarini modeme/DHCP sunucusuna devreder.",
                                                    "Google":  "Google Public DNS (8.8.8.8 / 8.8.4.4 / DoH).",
@@ -1665,23 +1539,20 @@
                                                    "Mullvad_Ads_Trackers_Malware_Social":  "Mullvad Reklam, Takipci, Zararli Yazilim ve Sosyal Medya Engelleyici.",
                                                    "Mullvad_Ads_Trackers_Malware_Adult_Gambling":  "Mullvad Kapsamli Aile Korumasi.",
                                                    "Mullvad_Ads_Trackers_Malware_Adult_Gambling_Social":  "Mullvad Tam Filtreleme."
-                                               },
-                         "link":  "https://winutil.christitus.com/code-reference/tweaks/z--advanced-tweaks---caution/changedns"
+                                               }
                      },
     "WPFAddUltPerf":  {
                           "Content":  "Ultimate Performance Profile - Enable",
                           "category":  "Performance Plans - NOT FOR LAPTOPS",
                           "panel":  "2",
                           "Type":  "Button",
-                          "ButtonWidth":  "300",
-                          "link":  "https://winutil.christitus.com/code-reference/tweaks/performance-plans---not-for-laptops/addultperf"
+                          "ButtonWidth":  "300"
                       },
     "WPFRemoveUltPerf":  {
                              "Content":  "Ultimate Performance Profile - Disable",
                              "category":  "Performance Plans - NOT FOR LAPTOPS",
                              "panel":  "2",
                              "Type":  "Button",
-                             "ButtonWidth":  "300",
-                             "link":  "https://winutil.christitus.com/code-reference/tweaks/performance-plans---not-for-laptops/removeultperf"
+                             "ButtonWidth":  "300"
                          }
 }

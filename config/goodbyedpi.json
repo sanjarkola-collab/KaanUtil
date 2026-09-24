@@ -108,8 +108,8 @@
       ],
       "args": "-5 -q --frag-by-sni",
       "dnsRedirect": true,
-      "verified": "field",
-      "evidence": "Turk Telekom DPI omurgasinda QUIC/HTTP3 gecikmelerini -q ile engeller, TLS SNI'yi dinamik parcalar.",
+      "verified": "inferred",
+      "evidence": "Turk Telekom DPI omurgasinda QUIC/HTTP3 gecikmelerini -q ile engeller, TLS SNI'yi dinamik parcalar. GoodbyeDPI-Turkey issue #142 saha testi eski '-3 --set-ttl 3' argumanlari icindi; bu argumanlar icin bagimsiz saha dogrulamasi yoktur.",
       "note": "Millenicom ve TT toptan altyapisi kullanan ISS'ler bu profille baslamali.",
       "dnsBackend": "Yandex"
     },

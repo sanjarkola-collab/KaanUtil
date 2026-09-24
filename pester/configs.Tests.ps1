@@ -158,15 +158,20 @@ Describe "Applications config" {
                 }
             }
 
+            # winget, choco and scoop ids, or an 'upstream' block that Install-KaanUpstreamTool
+            # resolves, are all install sources the engine understands.
             $hasInstallSource = $false
-            foreach ($sourceField in @("winget", "choco")) {
-                if ($entryFields -contains $sourceField -and -not [string]::IsNullOrWhiteSpace([string]$entry.Value.$sourceField)) {
+            foreach ($sourceField in @("winget", "choco", "scoop")) {
+                if ($entryFields -contains $sourceField -and -not [string]::IsNullOrWhiteSpace([string]$entry.Value.$sourceField) -and [string]$entry.Value.$sourceField -ne "na") {
                     $hasInstallSource = $true
                 }
             }
+            if ($entryFields -contains "upstream" -and $null -ne $entry.Value.upstream -and -not [string]::IsNullOrWhiteSpace([string]$entry.Value.upstream.url)) {
+                $hasInstallSource = $true
+            }
 
             if (-not $hasInstallSource) {
-                $invalidEntries.Add("$($entry.Name) missing winget/choco install source")
+                $invalidEntries.Add("$($entry.Name) missing winget/choco/scoop/upstream install source")
             }
         }
 
@@ -261,19 +266,40 @@ Describe "Tweaks config" {
 }
 
 Describe "Preset config" {
-    It "references existing config entries or supported actions" {
+    It "is the only preset file" {
+        Test-Path -LiteralPath (Join-Path $script:configRoot "presets.json") | Should -BeFalse
+        Test-Path -LiteralPath (Join-Path $script:configRoot "kaanutil.json") | Should -BeFalse
+    }
+
+    It "references only entries a preset can select" {
         $preset = Get-WinUtilConfigObject -Name "preset"
         $applications = Get-WinUtilConfigObject -Name "applications"
         $tweaks = Get-WinUtilConfigObject -Name "tweaks"
         $feature = Get-WinUtilConfigObject -Name "feature"
         $appx = Get-WinUtilConfigObject -Name "appx"
+        $crysisTweaks = Get-WinUtilConfigObject -Name "crysistweaks"
+        $crysisConfig = Get-WinUtilConfigObject -Name "crysisconfig"
+
+        # Mirrors Get-WinUtilSelectionIndex: checkboxes (no Type or Type Checkbox) and toggles
+        # are selectable; buttons, comboboxes and '_' metadata are not.
+        $selectable = {
+            param($Config, [bool]$AllowToggle)
+            foreach ($property in $Config.PSObject.Properties) {
+                if ($property.Name.StartsWith("_")) { continue }
+                $type = [string]$property.Value.Type
+                if ([string]::IsNullOrEmpty($type) -or $type -eq "Checkbox" -or ($AllowToggle -and $type -eq "Toggle")) {
+                    $property.Name
+                }
+            }
+        }
 
         $validReferences = @(
-            $tweaks.PSObject.Properties.Name
-            $feature.PSObject.Properties.Name
+            & $selectable $tweaks $true
+            & $selectable $crysisTweaks $false
+            & $selectable $crysisConfig $false
+            & $selectable $feature $false
             $appx.PSObject.Properties.Name
             $applications.PSObject.Properties.Name | ForEach-Object { "WPFInstall$_" }
-            Get-WinUtilButtonSwitchNames
         ) | Sort-Object -Unique
 
         $invalidReferences = New-Object System.Collections.Generic.List[string]
@@ -390,7 +416,10 @@ Describe "UI-rendered config entries" {
 
     It "contains required DNS fields with parseable IP addresses" {
         $dns = Get-WinUtilConfigObject -Name "dns"
-        $requiredFields = @("Primary", "Secondary", "Primary6", "Secondary6")
+        # Secondary addresses are optional: a Mullvad filter tier has exactly one address, and
+        # borrowing another tier's address would silently change the filtering on fallback.
+        $requiredFields = @("Primary", "Primary6")
+        $addressFields = @("Primary", "Secondary", "Primary6", "Secondary6")
         $invalidEntries = New-Object System.Collections.Generic.List[string]
 
         foreach ($entry in $dns.PSObject.Properties) {
@@ -398,7 +427,7 @@ Describe "UI-rendered config entries" {
                 $invalidEntries.Add($missingField)
             }
 
-            foreach ($field in $requiredFields) {
+            foreach ($field in $addressFields) {
                 if (-not (Test-WinUtilHasNonEmptyProperty -Object $entry.Value -Name $field)) {
                     continue
                 }
@@ -430,7 +459,7 @@ Describe "UI-rendered config entries" {
     It "contains required feature fields and valid configured functions" {
         $feature = Get-WinUtilConfigObject -Name "feature"
         $functionNames = Get-WinUtilTopLevelFunctionNames
-        $requiredFields = @("Content", "category", "panel", "link")
+        $requiredFields = @("Content", "category", "panel")
         $invalidEntries = New-Object System.Collections.Generic.List[string]
 
         foreach ($entry in $feature.PSObject.Properties) {
@@ -468,7 +497,7 @@ Describe "UI-rendered config entries" {
 
     It "contains required tweak fields and valid action metadata" {
         $tweaks = Get-WinUtilConfigObject -Name "tweaks"
-        $requiredFields = @("Content", "category", "panel", "link")
+        $requiredFields = @("Content", "category", "panel")
         $allowedTypes = @("Button", "Combobox", "Toggle", "ToggleButton")
         $allowedServiceStartupTypes = @("Automatic", "AutomaticDelayedStart", "Disabled", "Manual")
         $supportedButtons = Get-WinUtilButtonSwitchNames
@@ -510,6 +539,20 @@ Describe "UI-rendered config entries" {
                             $invalidEntries.Add("$($entry.Name) ComboItems and registry states do not match")
                         }
                     }
+                    }
+                    if ($null -ne $entry.Value.ComboScripts) {
+                        foreach ($scriptState in $entry.Value.ComboScripts.PSObject.Properties) {
+                            if ($comboItems -notcontains $scriptState.Name) {
+                                $invalidEntries.Add("$($entry.Name) ComboScripts names unknown state '$($scriptState.Name)'")
+                            }
+                            foreach ($scriptText in @($scriptState.Value)) {
+                                try {
+                                    [scriptblock]::Create([string]$scriptText) | Out-Null
+                                } catch {
+                                    $invalidEntries.Add("$($entry.Name) ComboScripts '$($scriptState.Name)' does not parse: $($psitem.Exception.Message)")
+                                }
+                            }
+                        }
                     }
                 }
             } else {

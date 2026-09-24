@@ -191,6 +191,40 @@ function Get-KaanDeviceSecurityStatus {
     return $result
 }
 
+function Test-KaanActionFailed {
+    <#
+    .SYNOPSIS
+        Says whether a handler's result reports a failure.
+    .DESCRIPTION
+        Handlers return $true/$false, a New-KaanResult object (Success = $false on failure), a
+        report object, rows, or nothing. 'if ($result -eq $false)' treats @($true, $false) and
+        a result object with Success = $false as success; this does not. A result with no
+        boolean and no Success property (a scan's rows, a report) is not a failure.
+    #>
+    [CmdletBinding()]
+    [OutputType([bool])]
+    param(
+        [Parameter(Position = 0)]
+        [AllowNull()]
+        [object]$Result
+    )
+
+    foreach ($item in @($Result)) {
+        if ($null -eq $item) { continue }
+        if ($item -is [bool]) {
+            if (-not $item) { return $true }
+            continue
+        }
+        if ($item -is [System.Collections.IDictionary]) {
+            if ($item.Contains('Success') -and $item['Success'] -eq $false) { return $true }
+            continue
+        }
+        $successProperty = $item.PSObject.Properties['Success']
+        if ($null -ne $successProperty -and $successProperty.Value -eq $false) { return $true }
+    }
+    return $false
+}
+
 function Invoke-KaanCrysisConfigAction {
     <#
     .SYNOPSIS
@@ -220,12 +254,32 @@ function Invoke-KaanCrysisConfigAction {
         return $false
     }
 
+    # C7: bu yedi CrysisConfig anahtari eskiden WPFInstall* ile basliyordu ve uygulama
+    # anahtarlariyla karisiyordu. Eski adlar (kayitli secimler, eski menuler) yeni adlara
+    # yonlendirilir.
+    $legacyActionKeys = @{
+        "WPFInstallNextDnsDoH"    = "WPFCrysisNextDnsDoH"
+        "WPFInstallNextDnsStrict" = "WPFCrysisNextDnsStrict"
+        "WPFInstallCloudflareDoH" = "WPFCrysisCloudflareDoH"
+        "WPFInstallOfficeProPlus" = "WPFCrysisOfficeProPlus"
+        "WPFInstallKaanLicenses"  = "WPFCrysisKaanLicenses"
+        "WPFInstallKaanSysmon"    = "WPFCrysisKaanSysmon"
+        "WPFInstallSysmonModular" = "WPFCrysisSysmonModular"
+    }
+    foreach ($legacyKey in @($legacyActionKeys.Keys)) {
+        if ([string]::Equals($legacyKey, $ActionKey.Trim(), [System.StringComparison]::OrdinalIgnoreCase)) {
+            $ActionKey = $legacyActionKeys[$legacyKey]
+            break
+        }
+    }
+
     Write-KaanUiLog -Level "INFO" -Component "CrysisConfig" -Message "Islem baslatildi: $ActionKey"
 
     $result = switch ($ActionKey) {
-        "WPFInstallNextDnsDoH" { Set-KaanNextDnsDoH -DoHPolicy 2 -AllowFallbackToUdp $true -StrictNoLeak:$false -DryRun:$isDryRun }
-        "WPFInstallNextDnsStrict" { Set-KaanNextDnsDoH -DoHPolicy 3 -AllowFallbackToUdp $false -StrictNoLeak -DryRun:$isDryRun }
-        "WPFInstallCloudflareDoH" { Set-KaanCloudflareDoH -AllowFallbackToUdp $true -DryRun:$isDryRun }
+        "WPFCrysisNextDnsDoH" { Set-KaanNextDnsDoH -DoHPolicy 2 -AllowFallbackToUdp $true -StrictNoLeak:$false -SaveState -DryRun:$isDryRun }
+        # DoHPolicy=3 yalniz bu anahtarda; -StrictNoLeak onceki DNS durumunu da kaydeder.
+        "WPFCrysisNextDnsStrict" { Set-KaanNextDnsDoH -DoHPolicy 3 -AllowFallbackToUdp $false -StrictNoLeak -DryRun:$isDryRun }
+        "WPFCrysisCloudflareDoH" { Set-KaanCloudflareDoH -AllowFallbackToUdp $true -DryRun:$isDryRun }
         "WPFResetDnsDhcp" { Reset-KaanDnsDhcp -DryRun:$isDryRun }
         "WPFRunSpeedTest" { Measure-KaanNetworkQuality -DryRun:$isDryRun }
         "WPFRunCensorshipScan" { Test-KaanCensorshipPath -DryRun:$isDryRun }
@@ -262,13 +316,6 @@ function Invoke-KaanCrysisConfigAction {
         "WPFDpiKablonet"          { Install-KaanGoodbyeDpi -Profile "Kablonet"    -EnableVpnGuard -DryRun:$isDryRun }
         "WPFDpiAggressive"        { Install-KaanGoodbyeDpi -Profile "Aggressive"  -EnableVpnGuard -DryRun:$isDryRun }
         "WPFDpiStop"              { Unregister-KaanVpnGuard -DryRun:$isDryRun | Out-Null; Remove-KaanGoodbyeDpi -DryRun:$isDryRun }
-        "WPFZapretDiscordAuto"    { Install-KaanZapretDpi -Profile "DiscordVoiceFix" -DryRun:$isDryRun }
-        "WPFZapretSuperonline"    { Install-KaanZapretDpi -Profile "Superonline"     -DryRun:$isDryRun }
-        "WPFZapretTurkTelekom"    { Install-KaanZapretDpi -Profile "TurkTelekom"     -DryRun:$isDryRun }
-        "WPFZapretTurkNet"        { Install-KaanZapretDpi -Profile "TurkNet"         -DryRun:$isDryRun }
-        "WPFZapretVodafone"       { Install-KaanZapretDpi -Profile "Vodafone"        -DryRun:$isDryRun }
-        "WPFZapretAggressive"     { Install-KaanZapretDpi -Profile "Aggressive"      -DryRun:$isDryRun }
-        "WPFZapretStop"           { Invoke-KaanZapretDpi -Stop -DryRun:$isDryRun }
         "WPFKaanVpnGuardToggle" {
             $wantEnabled = if ($null -ne $ToggleState) {
                 [bool]$ToggleState
@@ -289,8 +336,7 @@ function Invoke-KaanCrysisConfigAction {
             #   - $sync.LogBox hicbir zaman doldurulmuyor (kontrol XAML'de yok),
             #   - Update-KaanTelemetryUi'nin yazdigi 16 WPFKaan* rozeti DERLENEN
             #     xaml/inputXML.xaml'de YOK; yalnizca (artik depodan kaldirilmis)
-#     _kaan-parts
-            #     taslaklarinda tanimli ve Compile.ps1 orayi GOMMEZ.
+            #     _kaan-parts taslaklarinda tanimli ve Compile.ps1 orayi GOMMEZ.
             # Yani kullanici 4-5 saniye suren olcumden sonra ekranda hicbir
             # degisiklik gormuyordu. Ozet artik acikca gosterilir. (Rozetleri
             # XAML'e elle eklemek proje kuralini ihlal ederdi: arayuz kartlari
@@ -331,12 +377,12 @@ function Invoke-KaanCrysisConfigAction {
             $telemetryOk
         }
         "WPFRunPersistenceScan"   { Invoke-KaanPersistenceScan -DryRun:$isDryRun }
-        "WPFInstallOfficeProPlus" {
+        "WPFCrysisOfficeProPlus" {
             $officeResult = Install-KaanOfficeC2R -DryRun:$isDryRun
             if ($officeResult -eq $true -and -not $isDryRun) { Get-KaanOfficeStatus | Out-Null }
             $officeResult
         }
-        "WPFInstallKaanLicenses" {
+        "WPFCrysisKaanLicenses" {
             $licResult = Install-KaanLicenses -DryRun:$isDryRun
             if ($null -ne $sync.Form -and -not $isDryRun) {
                 if ($licResult) {
@@ -368,13 +414,38 @@ function Invoke-KaanCrysisConfigAction {
         "WPFAdobeShield" {
             Invoke-KaanAdobeShield -Undo:$Undo -DryRun:$isDryRun
         }
-        "WPFInstallKaanSysmon" {
+        "WPFCrysisKaanSysmon" {
             Install-KaanSysmon -RuleSet "SwiftOnSecurity" -DryRun:$isDryRun
+        }
+        "WPFCrysisSysmonModular" {
+            Install-KaanSysmon -RuleSet "Modular" -DryRun:$isDryRun
         }
         "WPFRepoPersistenceSniper" { Invoke-KaanPersistenceSniper -DryRun:$isDryRun }
         "WPFRepoHardeningKitty"    { Invoke-KaanHardeningAudit -DryRun:$isDryRun }
-        "WPFRepoSysmonModular"     { Install-KaanSysmon -RuleSet "Modular" -DryRun:$isDryRun }
-        "WPFRepoSysmonSwift"       { Install-KaanSysmon -RuleSet "SwiftOnSecurity" -DryRun:$isDryRun }
+        "WPFRunDriverManager" {
+            $driverManagerPath = Resolve-KaanBundledScript -Name 'DriverManager.ps1'
+            if ([string]::IsNullOrWhiteSpace($driverManagerPath) -or -not (Test-Path -LiteralPath $driverManagerPath -PathType Leaf)) {
+                Write-KaanUiLog -Level "ERROR" -Component "DriverManager" -Message "DriverManager.ps1 bulunamadi (tools\DriverManager.ps1 veya derlenmis betige gomulu kopya yok); Surucu Yoneticisi baslatilamadi."
+                $false
+            } else {
+                $driverManagerMode = if ($isDryRun) { 'DryRun' } else { 'Menu' }
+                # Etkilesimli bir aractir (menu); C13 geregi is katmanina degil KENDI konsoluna
+                # acilir. Windows PowerShell 5.1 kullanilir ve PATH aramasi yerine System32
+                # altindaki tam yol verilir.
+                $driverManagerHost = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+                # Windows PowerShell 5.1 Start-Process dizi elemanlarini tirnaklamadan birlestirir;
+                # bosluk iceren bir yol tirnaklanmazsa -File yanlis bir dosyaya bakar.
+                $driverManagerArgs = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', ('"{0}"' -f $driverManagerPath), '-Mode', $driverManagerMode)
+                try {
+                    Start-Process -FilePath $driverManagerHost -ArgumentList $driverManagerArgs -ErrorAction Stop | Out-Null
+                    Write-KaanUiLog -Level "INFO" -Component "DriverManager" -Message "Surucu Yoneticisi yeni pencerede acildi (Mode=$driverManagerMode): $driverManagerPath"
+                    $true
+                } catch {
+                    Write-KaanUiLog -Level "ERROR" -Component "DriverManager" -Message "Surucu Yoneticisi baslatilamadi: $($_.Exception.Message)"
+                    $false
+                }
+            }
+        }
         "WPFSetKaanWallpaper"      { Set-KaanWallpaper -DryRun:$isDryRun }
         "WPFResetKaanWallpaper"    { Reset-KaanWallpaper -DryRun:$isDryRun }
         "WPFPagefileOptimize"      { Set-KaanPagefile -DryRun:$isDryRun }
@@ -398,8 +469,9 @@ function Invoke-KaanCrysisConfigAction {
                 Write-KaanUiLog -Level "INFO" -Component "BrowserShield" -Message "[DryRun] Tarayici eklentileri ve oturum guvenligi denetimi planlandi."
                 $true
             } else {
-                $bResult = Invoke-KaanBrowserSessionShield -DeepScriptScan
-                Write-KaanUiLog -Level "SUCCESS" -Component "BrowserShield" -Message "Tarayici oturum ve eklenti guvenlik taramasi tamamlandi."
+                $browserFindings = @(Invoke-KaanBrowserSessionShield -DeepScriptScan | Where-Object { $null -ne $_ })
+                $browserLevel = if ($browserFindings.Count -gt 0) { "WARN" } else { "SUCCESS" }
+                Write-KaanUiLog -Level $browserLevel -Component "BrowserShield" -Message "Tarayici oturum ve eklenti guvenlik taramasi tamamlandi: $($browserFindings.Count) bulgu."
                 $true
             }
         }
@@ -489,7 +561,7 @@ function Invoke-KaanCrysisConfigAction {
         }
     }
 
-    if ($result -eq $false) {
+    if (Test-KaanActionFailed $result) {
         Write-KaanUiLog -Level "WARN" -Component "CrysisConfig" -Message "CrysisConfig islemi basarisiz veya uyarili sonuc bildirdi: $ActionKey"
     } else {
         Write-KaanUiLog -Level "SUCCESS" -Component "CrysisConfig" -Message "Islem tamamlandi: $ActionKey"
