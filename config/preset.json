@@ -39,6 +39,8 @@
     "WPFTweaksEnableMsiMode",
     "WPFTweaksDisableCpuParking",
     "WPFTweaksOptimizeTimerBcd",
+    "WPFTweaksMmcssResponsiveness",
+    "WPFTweaksWin32PrioritySeparation",
     "WPFTweaksRecallAiDisable",
     "WPFTweaksCopilotRemove",
     "WPFTweaksClickToDo",
@@ -62,7 +64,9 @@
     "WPFTweaksWidget",
     "WPFTweaksRemoveOneDrive",
     "WPFTweaksWindowsAI",
-    "WPFTweaksClassicContextMenu"
+    "WPFTweaksClassicContextMenu",
+    "WPFAppxMicrosoft_Copilot",
+    "WPFAppxMicrosoft_MicrosoftOfficeHub"
   ],
   "Normal": [
     "WPFCrysisNextDnsDoH",
@@ -89,11 +93,14 @@
     "WPFTweaksDisableExplorerAutoDiscovery"
   ],
   "Gaming": [
-    "WPFCrysisNextDnsDoH",
+    "WPFCrysisCloudflareDoH",
+    "WPFAutoSelectDpi",
     "WPFTweaksLsaProtection",
     "WPFTweaksEnableMsiMode",
     "WPFTweaksDisableCpuParking",
     "WPFTweaksOptimizeTimerBcd",
+    "WPFTweaksMmcssResponsiveness",
+    "WPFTweaksWin32PrioritySeparation",
     "WPFTweaksDisableNicPowerSaving",
     "WPFTweaksEnableLowLatencyNic",
     "WPFTweaksHardenPSProfile",
@@ -105,7 +112,7 @@
     "WPFTweaksEndTaskOnTaskbar"
   ],
   "Easy": [
-    "WPFCrysisNextDnsDoH",
+    "WPFCrysisCloudflareDoH",
     "WPFTweaksDisableNicPowerSaving",
     "WPFTweaksHardenPSProfile",
     "WPFTweaksDeleteTempFiles",

@@ -33,7 +33,7 @@ function Test-KaanDeclarativeTweak {
         Bir tweak'in TAMAMEN bildirimsel (JSON ile tanimli) olup olmadigini soyler.
     .DESCRIPTION
         Bildirimsel tweak, etkisini yalniz JSON'daki registry / service /
-        ScheduledTask / appx alanlarindan alan tweaktir. Boyle bir tweak icin
+        ScheduledTask alanlarindan alan tweaktir. Boyle bir tweak icin
         Invoke-KaanCrysisTweak switch'ine el yazimi bir dal EKLENMEZ; motor
         yapilandirmayi dogrudan uygular.
     .OUTPUTS
@@ -50,7 +50,7 @@ function Test-KaanDeclarativeTweak {
     $config = Get-KaanDeclarativeTweakConfig -TweakKey $TweakKey
     if ($null -eq $config) { return $false }
 
-    foreach ($field in @('registry', 'service', 'ScheduledTask', 'appx')) {
+    foreach ($field in @('registry', 'service', 'ScheduledTask')) {
         $property = $config.PSObject.Properties[$field]
         if ($property -and @($property.Value).Count -gt 0) { return $true }
     }
@@ -68,8 +68,9 @@ function Invoke-KaanDeclarativeTweak {
             deger Windows varsayilaninda YOKTUR, sil" anlamina gelir.
           - service:  "OriginalType" alani uygulanir.
           - ScheduledTask: "OriginalState" alani uygulanir.
-          - appx: geri alinamaz; yalniz uygulama yonunde calisir ve geri alma
-            istendiginde uyari birakilir.
+
+        AppX kaldirma bu motorda YOKTUR; tek sahibi config/appx.json'dur (AppX sekmesi ve
+        Invoke-KaanTweak ayni girdileri kullanir).
 
         Tum yazmalar DryRun'a saygi duyan Set-KaanRegistry / Set-KaanService
         uzerinden yapilir; boylece simulasyon kipinde hicbir sey degismez.
@@ -112,7 +113,46 @@ function Invoke-KaanDeclarativeTweak {
         }
 
         $type = if ([string]::IsNullOrWhiteSpace([string]$item.Type)) { "DWord" } else { [string]$item.Type }
-        $result = Set-KaanRegistry -Path ([string]$item.Path) -Name ([string]$item.Name) -Type $type -Value $value -Owner $TweakKey -DryRun:$isDryRun
+        if ([string]$value -eq '<RemoveEntry>' -and [System.Management.Automation.WildcardPattern]::ContainsWildcardCharacters([string]$item.Name)) {
+            # Set-KaanRegistry removes with Remove-ItemProperty, which reads '*' in a value name
+            # as a wildcard and would delete every value of the key (ModuleLogging\ModuleNames
+            # holds one value named '*'). Only the value itself is removed here.
+            $literalPath = [string]$item.Path
+            $literalName = [string]$item.Name
+            if ($isDryRun) {
+                Write-KaanUiLog -Level "INFO" -Component "Registry" -Message "[DryRun] Silinecek (yalniz bu deger): $literalPath\$literalName"
+                $result = $true
+            } else {
+                $result = Invoke-KaanGuardedRegistryWrite -Path $literalPath -Name $literalName -Owner $TweakKey -Write {
+                    $hiveMatch = [regex]::Match($literalPath, '^(?i)(?<hive>HKLM|HKCU):\\(?<subKey>.+)$')
+                    if (-not $hiveMatch.Success) {
+                        Write-KaanUiLog -Level "ERROR" -Component "Registry" -Message "Desteklenmeyen kayit defteri yolu: $literalPath"
+                        return $false
+                    }
+                    $baseKey = if ($hiveMatch.Groups['hive'].Value -ieq 'HKLM') { [Microsoft.Win32.Registry]::LocalMachine } else { [Microsoft.Win32.Registry]::CurrentUser }
+                    $openedKey = $null
+                    try {
+                        $openedKey = $baseKey.OpenSubKey($hiveMatch.Groups['subKey'].Value, $true)
+                        if ($null -eq $openedKey) { return $true }
+                        $openedKey.DeleteValue($literalName, $false)
+                        $stillPresent = @($openedKey.GetValueNames() | Where-Object { [string]::Equals($_, $literalName, [System.StringComparison]::OrdinalIgnoreCase) }).Count -gt 0
+                        if ($stillPresent) {
+                            Write-KaanUiLog -Level "ERROR" -Component "Registry" -Message "Registry degeri silinemedi: $literalPath\$literalName"
+                            return $false
+                        }
+                        Write-KaanUiLog -Level "SUCCESS" -Component "Registry" -Message "Registry degeri kaldirildi (yalniz bu deger): $literalPath\$literalName"
+                        return $true
+                    } catch {
+                        Write-KaanUiLog -Level "ERROR" -Component "Registry" -Message "Registry silme hatasi ($literalPath\$literalName): $($_.Exception.Message)"
+                        return $false
+                    } finally {
+                        if ($null -ne $openedKey) { $openedKey.Dispose() }
+                    }
+                }
+            }
+        } else {
+            $result = Set-KaanRegistry -Path ([string]$item.Path) -Name ([string]$item.Name) -Type $type -Value $value -Owner $TweakKey -DryRun:$isDryRun
+        }
         if (Test-KaanActionFailed $result) { $failed++ } else { $applied++ }
     }
 
@@ -165,36 +205,6 @@ function Invoke-KaanDeclarativeTweak {
         } catch {
             Write-KaanUiLog -Level "ERROR" -Component "Tweaks" -Message "Zamanlanmis gorev degistirilemedi ($($item.Name)): $($_.Exception.Message)"
             $failed++
-        }
-    }
-
-    # ---- 4. AppX (yalniz uygulama yonu) ----
-    $appxList = @($config.appx | Where-Object { -not [string]::IsNullOrWhiteSpace([string]$_) })
-    if ($appxList.Count -gt 0) {
-        if ($Undo) {
-            Write-KaanUiLog -Level "WARN" -Component "Tweaks" -Message "$TweakKey ile kaldirilan $($appxList.Count) AppX paketi otomatik geri yuklenemez; Microsoft Store uzerinden kurulabilir."
-            # Uyari, geri almanin BASARISIZLIGI degil dogru sonucudur. Sayaci
-            # artirmazsak yalniz-appx bir tweak'in geri alinmasi asagida
-            # "islem bulunamadi" ile $false doner ve arayuz sahte hata gosterir.
-            $applied++
-        } elseif ($isDryRun) {
-            Write-KaanUiLog -Level "INFO" -Component "Tweaks" -Message "[DryRun] Kaldirilacak AppX paketleri: $($appxList -join ', ')"
-            $applied++
-        } else {
-            # Kaldirma sonucu denetlenir: kosulsuz sayac artisi, hicbir paket kaldirilmasa da
-            # basari bildiriyordu. Yardimcinin cikti akisindaki son oge onun hukmudur.
-            $appxFailed = 0
-            foreach ($package in $appxList) {
-                $appxResult = Remove-WinUtilAPPX -Name $package
-                if (@($appxResult)[-1] -ne $true) { $appxFailed++ }
-            }
-            Remove-WinUtilProvisionedAPPX -PackageList $appxList | Out-Null
-            if ($appxFailed -gt 0) {
-                Write-KaanUiLog -Level "ERROR" -Component "Tweaks" -Message "$TweakKey icin $appxFailed AppX paketi kaldirilamadi."
-                $failed++
-            } else {
-                $applied++
-            }
         }
     }
 

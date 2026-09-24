@@ -321,8 +321,8 @@
     "Order": "8"
   },
   "WPFWinUtilInstallPSProfile": {
-    "Content": "KaanUtil PowerShell Profili - Kur",
-    "Description": "KaanUtil ile gelen PowerShell profilini (assets/KaanProfile.ps1) Windows PowerShell 5.1 ve PowerShell 7 profil yollarina yazar; mevcut profil once yedeklenir. Internet gerekmez.",
+    "Content": "PowerShell Profili - Kur",
+    "Description": "PowerShell profilini kurar (Invoke-WinUtilInstallPSProfile). CrysisTweaks 'PowerShell profilini kur' ayari ayni islemi calistirir.",
     "category": "04__PowerShell Profili",
     "panel": "2",
     "Type": "Button",
@@ -331,7 +331,7 @@
     "Order": "1"
   },
   "WPFWinUtilUninstallPSProfile": {
-    "Content": "KaanUtil PowerShell Profili - Kaldir",
+    "Content": "PowerShell Profili - Kaldir",
     "Description": "Kurulum sirasinda alinan profil yedegini geri yukler.",
     "category": "04__PowerShell Profili",
     "panel": "2",

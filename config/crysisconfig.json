@@ -484,7 +484,7 @@
   "WPFCrysisKaanSysmon": {
     "Content": "Sysmon Kur (SwiftOnSecurity Dengeli Set)",
     "Panel": "1",
-    "Description": "Surec olusturma, ag baglantisi ve LSASS erisimlerini Event Log altina kaydeden Sysmon servisini SwiftOnSecurity kurallariyla kurar. Yerel Sysmon paketi ve kural dosyasi yoksa Internet gerekli.",
+    "Description": "Surec olusturma, ag baglantisi ve LSASS erisimlerini Event Log altina kaydeden Sysmon servisini SwiftOnSecurity kurallariyla kurar. Sysmon64.exe yerelde bulunamazsa indirilir (Internet gerekli).",
     "Icon": "📝",
     "Chip": "hardening",
     "Tags": ["Security", "Tier 1", "Reversible"],
@@ -499,12 +499,12 @@
   "WPFCrysisSysmonModular": {
     "Content": "Sysmon Kur (sysmon-modular / MITRE ATT&CK)",
     "Panel": "1",
-    "Description": "MITRE ATT&CK matrisine dayali, gelismis tehdit tespiti saglayan sysmon-modular kural setiyle Sysmon servisini kurar. Kural dosyasi yerel kopyadan okunur; yerel Sysmon paketi yoksa Internet gerekli.",
+    "Description": "MITRE ATT&CK matrisine dayali, gelismis tehdit tespiti saglayan sysmon-modular kural setiyle Sysmon servisini kurar. Sysmon64.exe yerelde bulunamazsa indirilir (Internet gerekli).",
     "Icon": "🛡",
     "Chip": "hardening",
     "Tags": ["Security", "Tier 2", "Reversible"],
     "Risk": "caution",
-    "Source": "olafhartong/sysmon-modular sysmonconfig.xml (MITRE ATT&CK etiketli, assets/offline). SwiftOnSecurity setinden daha ayrintili olay uretir. Ayni ExclusiveGroup'taki diger setlerle birlikte secilemez; kaldirma yolu WPFUninstallSysmon.",
+    "Source": "olafhartong/sysmon-modular sysmonconfig.xml (MITRE ATT&CK etiketli). SwiftOnSecurity setinden daha ayrintili olay uretir. Ayni ExclusiveGroup'taki diger setlerle birlikte secilemez; kaldirma yolu WPFUninstallSysmon.",
     "function": "Invoke-KaanCrysisConfigAction",
     "Type": "Checkbox",
     "Order": "3",

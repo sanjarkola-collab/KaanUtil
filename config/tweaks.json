@@ -884,16 +884,16 @@
                                  },
     "WPFTweaksIPv6Mode":  {
                               "Content":  "IPv6 Yapilandirmasi",
-                              "Description":  "Tcpip6\\Parameters\\DisabledComponents degerinin tek sahibidir. Varsayilan: deger kaldirilir (Windows varsayilani). IPv4 Oncelikli: 0x20, IPv6 acik kalir ama IPv4 tercih edilir. Teredo Kapali: 0x01, Teredo/6to4/ISATAP tunel arayuzleri kapanir. IPv6 Kapali: 0xFF, geri dongu disinda IPv6 kapanir. Secim aninda kayit defterine yazilir; tam etki icin yeniden baslatma gerekir. Bir kapatma durumundan cikmak icin once Varsayilan secin.",
+                              "Description":  "Tcpip6\\Parameters\\DisabledComponents degerinin tek sahibidir. Varsayilan: deger kaldirilir (Windows varsayilani). IPv4 Oncelikli: 0x20, IPv6 acik kalir ama IPv4 tercih edilir. Tuneller Kapali: 0x01, Teredo/6to4/ISATAP tunel arayuzleri kapanir. IPv6 Kapali: 0xFF, geri dongu disinda IPv6 kapanir. Secim aninda kayit defterine yazilir; tam etki icin yeniden baslatma gerekir. Teredo istemcisi (netsh) ve bagdastirici baglamalari ayri ayarlardir: 'Teredo Istemcisi - Devre Disi' ve 'IPv6 Bagdastirici Baglamalari - Devre Disi'.",
                               "category":  "z__Advanced Tweaks - CAUTION",
                               "panel":  "1",
                               "Type":  "Combobox",
-                              "ComboItems":  "Varsayilan|IPv4 Oncelikli|Teredo Kapali|IPv6 Kapali",
+                              "ComboItems":  "Varsayilan|IPv4 Oncelikli|Tuneller Kapali|IPv6 Kapali",
                               "ComboDescriptions":  {
-                                                        "Varsayilan":  "DisabledComponents kaldirilir; Teredo varsayilan duruma doner ve IPv6 bagdastirici baglamalari yeniden acilir.",
+                                                        "Varsayilan":  "DisabledComponents kaldirilir (Windows varsayilani).",
                                                         "IPv4 Oncelikli":  "DisabledComponents=0x20. IPv6 kapatilmaz; ad cozumlemede IPv4 adresleri tercih edilir.",
-                                                        "Teredo Kapali":  "DisabledComponents=0x01 ve netsh ile Teredo kapatilir. Teredo gerektiren bazi oyun eslesmeleri calismayabilir.",
-                                                        "IPv6 Kapali":  "DisabledComponents=0xFF ve tum bagdastiricilarda ms_tcpip6 baglamasi kapatilir."
+                                                        "Tuneller Kapali":  "DisabledComponents=0x01. Teredo, 6to4 ve ISATAP tunel arayuzleri kapanir; Teredo gerektiren bazi oyun eslesmeleri calismayabilir.",
+                                                        "IPv6 Kapali":  "DisabledComponents=0xFF. Geri dongu disindaki tum IPv6 bilesenleri kapanir."
                                                     },
                               "registry":  [
                                                {
@@ -904,25 +904,36 @@
                                                    "Values":  {
                                                                   "Varsayilan":  "\u003cRemoveEntry\u003e",
                                                                   "IPv4 Oncelikli":  "32",
-                                                                  "Teredo Kapali":  "1",
+                                                                  "Tuneller Kapali":  "1",
                                                                   "IPv6 Kapali":  "255"
                                                               }
                                                }
-                                           ],
-                              "_ComboScriptsNote":  "Kayit defteri durumu uygulandiktan SONRA o durum icin calisan komutlar: degisikligi yeniden baslatmadan etkinlestirir ve eski WPFTweaksTeredo / WPFTweaksDisableIPv6 ayarlarinin netsh ve baglama degisikliklerini geri alir.",
-                              "ComboScripts":  {
-                                                   "Varsayilan":  [
-                                                                      "netsh interface teredo set state default",
-                                                                      "Enable-NetAdapterBinding -Name * -ComponentID ms_tcpip6"
-                                                                  ],
-                                                   "Teredo Kapali":  [
-                                                                         "netsh interface teredo set state disabled"
-                                                                     ],
-                                                   "IPv6 Kapali":  [
-                                                                       "Disable-NetAdapterBinding -Name * -ComponentID ms_tcpip6"
-                                                                   ]
-                                               }
+                                           ]
                           },
+    "WPFTweaksTeredo":  {
+                            "Content":  "Teredo Istemcisi - Devre Disi",
+                            "Description":  "Teredo IPv6 tunel istemcisini netsh ile kapatir (netsh interface teredo set state disabled); geri alma varsayilan duruma dondurur. DisabledComponents degerine dokunmaz, o deger 'IPv6 Yapilandirmasi' ayarina aittir. Teredo gerektiren bazi oyun eslesmeleri calismayabilir.",
+                            "category":  "z__Advanced Tweaks - CAUTION",
+                            "panel":  "1",
+                            "InvokeScript":  [
+                                                 "netsh interface teredo set state disabled"
+                                             ],
+                            "UndoScript":  [
+                                               "netsh interface teredo set state default"
+                                           ]
+                        },
+    "WPFTweaksDisableIPv6":  {
+                                 "Content":  "IPv6 Bagdastirici Baglamalari - Devre Disi",
+                                 "Description":  "Tum ag bagdastiricilarinda IPv6 (ms_tcpip6) baglamasini kapatir; geri alma baglamalari yeniden acar. DisabledComponents degerine dokunmaz: IPv6'yi sistem genelinde kapatmak icin 'IPv6 Yapilandirmasi' listesinden 'IPv6 Kapali' secin.",
+                                 "category":  "z__Advanced Tweaks - CAUTION",
+                                 "panel":  "1",
+                                 "InvokeScript":  [
+                                                      "Disable-NetAdapterBinding -Name * -ComponentID ms_tcpip6"
+                                                  ],
+                                 "UndoScript":  [
+                                                    "Enable-NetAdapterBinding -Name * -ComponentID ms_tcpip6"
+                                                ]
+                             },
     "WPFTweaksDisableBGapps":  {
                                    "Content":  "Arka Plan Uygulamalari - Devre Disi",
                                    "Description":  "Disables all Microsoft Store apps from running in the background, which has to be done individually since Windows 11.",

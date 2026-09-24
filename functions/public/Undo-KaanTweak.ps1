@@ -4,8 +4,13 @@ function Undo-KaanTweak {
         Uygulanmis bir Windows optimizasyon veya debloat ayarini geri alir.
     .DESCRIPTION
         Kimligi Invoke-KaanTweak ile AYNI sekilde cozer (Resolve-KaanTweakId) ve ayarin kendi
-        geri alma yolunu calistirir. Geri alma yolu tanimli olmayan bir ayar icin basari
+        geri alma yolunu calistirir. Birden cok ayara bolunmus eski bir anahtar her birini
+        ters sirayla geri alir. Geri alma yolu tanimli olmayan bir ayar icin basari
         BILDIRILMEZ.
+
+        Kullandigi yardimcilar functions/private altindadir: Resolve-KaanTweakId,
+        Invoke-KaanTweakFunction, Invoke-KaanTweakScript, Set-KaanComboTweakState ve
+        Test-KaanActionFailed.
     #>
     [CmdletBinding()]
     param(
@@ -17,12 +22,23 @@ function Undo-KaanTweak {
 
     $isDryRun = $DryRun -or ($null -ne $sync -and $sync.DryRun -eq $true)
 
-    $resolved = Resolve-KaanTweakId -TweakId $TweakId
-    if ($null -eq $resolved) {
+    $targets = @(Resolve-KaanTweakId -TweakId $TweakId)
+    if ($targets.Count -eq 0) {
         Write-KaanUiLog -Level "WARN" -Component "Tweaks" -Message "Tweak tanimi bulunamadi: $TweakId"
         return $false
     }
 
+    if ($targets.Count -gt 1) {
+        Write-KaanUiLog -Level "INFO" -Component "Tweaks" -Message "$TweakId artik $($targets.Count) ayara bolunmus; her biri geri aliniyor."
+        $allUndone = $true
+        for ($index = $targets.Count - 1; $index -ge 0; $index--) {
+            $stepResult = Undo-KaanTweak -TweakId $targets[$index].Key -DryRun:$isDryRun
+            if (@($stepResult)[-1] -ne $true) { $allUndone = $false }
+        }
+        return $allUndone
+    }
+
+    $resolved = $targets[0]
     $tweak = $resolved.Entry
     $resolvedTweakKey = $resolved.Key
     $tweakName = if ($tweak.Content -is [string] -and $tweak.Content) { $tweak.Content } else { $resolvedTweakKey }
@@ -79,6 +95,12 @@ function Undo-KaanTweak {
             return $false
         }
         return (-not (Test-KaanActionFailed $undoResult))
+    }
+
+    if ($resolved.ConfigName -eq "appx") {
+        $storeHint = if ([string]::IsNullOrWhiteSpace([string]$tweak.StoreId)) { "" } else { " (Microsoft Store kimligi: $($tweak.StoreId))" }
+        Write-KaanUiLog -Level "ERROR" -Component "Tweaks" -Message "Kaldirilan AppX paketi otomatik geri yuklenemez: $tweakName. Microsoft Store'dan yeniden kurulabilir$storeHint."
+        return $false
     }
 
     # Legacy keys merged into a combobox: undo selects the combobox's default state

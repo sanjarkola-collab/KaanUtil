@@ -114,6 +114,142 @@ BeforeAll {
         foreach ($entry in $script:configs['applications'].PSObject.Properties) { $keys.Add("WPFInstall$($entry.Name)") }
         return , $keys
     }
+
+    function script:Get-KaanFunctionIndex {
+        # Every function definition under functions\, by name
+        $index = @{}
+        foreach ($file in Get-ChildItem -LiteralPath (Join-Path $script:repoRoot "functions") -Recurse -Filter "*.ps1") {
+            $tokens = $null
+            $parseErrors = $null
+            $fileAst = [System.Management.Automation.Language.Parser]::ParseFile($file.FullName, [ref]$tokens, [ref]$parseErrors)
+            foreach ($definition in $fileAst.FindAll({ param($node) $node -is [System.Management.Automation.Language.FunctionDefinitionAst] }, $true)) {
+                $index[$definition.Name] = $definition
+            }
+        }
+        return $index
+    }
+
+    function script:Get-KaanHandlerWrites {
+        # What the functions behind the Invoke-KaanCrysisTweak switch branches write from literal
+        # tables: registry values (@{ Path = ...; Name = ... }, a Path may be a variable assigned a
+        # string in the same function) and AppX packages removed by literal name. Attributed to
+        # the branch's crysistweaks key, so the one-owner checks see writes made in code too.
+        $functionIndex = Get-KaanFunctionIndex
+        $tokens = $null
+        $parseErrors = $null
+        $dispatchAst = [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $script:repoRoot "functions\public\Invoke-KaanCrysisTweak.ps1"), [ref]$tokens, [ref]$parseErrors)
+        $dispatcher = $dispatchAst.Find({
+                param($node)
+                $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq 'Invoke-KaanCrysisTweak'
+            }, $true)
+        $switchAst = $dispatcher.Body.Find({ param($node) $node -is [System.Management.Automation.Language.SwitchStatementAst] }, $true)
+
+        $unwrap = {
+            param($valueAst)
+            while ($true) {
+                if ($valueAst -is [System.Management.Automation.Language.PipelineAst] -and $valueAst.PipelineElements.Count -eq 1) {
+                    $valueAst = $valueAst.PipelineElements[0]
+                } elseif ($valueAst -is [System.Management.Automation.Language.CommandExpressionAst]) {
+                    $valueAst = $valueAst.Expression
+                } else {
+                    return $valueAst
+                }
+            }
+        }
+
+        $registryWrites = [System.Collections.Generic.List[object]]::new()
+        $appxRemovals = [System.Collections.Generic.List[object]]::new()
+        foreach ($clause in $switchAst.Clauses) {
+            if ($clause.Item1 -isnot [System.Management.Automation.Language.StringConstantExpressionAst]) { continue }
+            $owner = "crysistweaks/$($clause.Item1.Value)"
+            $clauseEntry = $script:configs['crysistweaks'].PSObject.Properties[$clause.Item1.Value]
+            $clauseGroup = if ($null -ne $clauseEntry) { [string]$clauseEntry.Value.ExclusiveGroup } else { '' }
+            $commandNames = @($clause.Item2.FindAll({ param($node) $node -is [System.Management.Automation.Language.CommandAst] }, $true) |
+                    ForEach-Object { $_.GetCommandName() } | Where-Object { $_ } | Sort-Object -Unique)
+            foreach ($commandName in $commandNames) {
+                if (-not $functionIndex.ContainsKey($commandName)) { continue }
+                $body = $functionIndex[$commandName].Body
+
+                $stringVariables = @{}
+                foreach ($assignment in $body.FindAll({ param($node) $node -is [System.Management.Automation.Language.AssignmentStatementAst] }, $true)) {
+                    $right = & $unwrap $assignment.Right
+                    if ($assignment.Left -is [System.Management.Automation.Language.VariableExpressionAst] -and $right -is [System.Management.Automation.Language.StringConstantExpressionAst]) {
+                        $stringVariables[$assignment.Left.VariablePath.UserPath] = $right.Value
+                    }
+                }
+
+                foreach ($table in $body.FindAll({ param($node) $node -is [System.Management.Automation.Language.HashtableAst] }, $true)) {
+                    $fields = @{}
+                    foreach ($pair in $table.KeyValuePairs) {
+                        $fieldName = $pair.Item1.Extent.Text.Trim('"', "'")
+                        $valueAst = & $unwrap $pair.Item2
+                        if ($valueAst -is [System.Management.Automation.Language.StringConstantExpressionAst]) {
+                            $fields[$fieldName] = $valueAst.Value
+                        } elseif ($valueAst -is [System.Management.Automation.Language.VariableExpressionAst] -and $stringVariables.ContainsKey($valueAst.VariablePath.UserPath)) {
+                            $fields[$fieldName] = $stringVariables[$valueAst.VariablePath.UserPath]
+                        }
+                    }
+                    if ($fields.ContainsKey('Path') -and $fields.ContainsKey('Name')) {
+                        $registryWrites.Add([pscustomobject]@{
+                                Owner          = $owner
+                                Via            = $commandName
+                                Target         = ConvertTo-KaanRegistryTarget -Path $fields['Path'] -Name $fields['Name']
+                                ExclusiveGroup = $clauseGroup
+                            })
+                    }
+                }
+
+                $commands = @($body.FindAll({ param($node) $node -is [System.Management.Automation.Language.CommandAst] }, $true))
+                if (@($commands | Where-Object { $_.GetCommandName() -eq 'Remove-AppxPackage' }).Count -eq 0) { continue }
+                foreach ($query in @($commands | Where-Object { $_.GetCommandName() -eq 'Get-AppxPackage' })) {
+                    $elements = @($query.CommandElements)
+                    for ($i = 1; $i -lt $elements.Count; $i++) {
+                        $isNameArgument = ($i -eq 1 -and $elements[$i] -is [System.Management.Automation.Language.StringConstantExpressionAst]) -or
+                            ($i -gt 1 -and $elements[$i - 1] -is [System.Management.Automation.Language.CommandParameterAst] -and $elements[$i - 1].ParameterName -eq 'Name')
+                        if ($isNameArgument -and $elements[$i] -is [System.Management.Automation.Language.StringConstantExpressionAst]) {
+                            $appxRemovals.Add([pscustomobject]@{ Owner = $owner; Via = $commandName; Package = $elements[$i].Value })
+                        }
+                    }
+                }
+            }
+        }
+
+        return [pscustomobject]@{ Registry = $registryWrites.ToArray(); Appx = $appxRemovals.ToArray() }
+    }
+
+    function script:Get-KaanOwnerMap {
+        # target -> owners and ExclusiveGroups, from config registry blocks, handler value
+        # tables, appx.json and handler AppX removals
+        $handlerWrites = Get-KaanHandlerWrites
+        $owners = @{}
+        $groups = @{}
+        $addOwner = {
+            param([string]$Target, [string]$Owner, [string]$Group)
+            if (-not $owners.ContainsKey($Target)) {
+                $owners[$Target] = [System.Collections.Generic.SortedSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
+                $groups[$Target] = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
+            }
+            [void]$owners[$Target].Add($Owner)
+            [void]$groups[$Target].Add($Group)
+        }
+        foreach ($writer in (Get-KaanRegistryWriters)) { & $addOwner $writer.Target $writer.Owner $writer.ExclusiveGroup }
+        foreach ($writer in $handlerWrites.Registry) { & $addOwner $writer.Target $writer.Owner $writer.ExclusiveGroup }
+        foreach ($entry in $script:configs['appx'].PSObject.Properties) {
+            & $addOwner ("appx|" + ([string]$entry.Value.PackageId).ToLowerInvariant()) "appx/$($entry.Name)" ''
+        }
+        foreach ($removal in $handlerWrites.Appx) { & $addOwner ("appx|" + $removal.Package.ToLowerInvariant()) $removal.Owner '' }
+        return [pscustomobject]@{ Owners = $owners; Groups = $groups }
+    }
+
+    # One-owner violations whose fix is handed off to the owner of the handler file. Each line
+    # is target => owners. A listed overlap that is gone marks a test inconclusive, so the list
+    # is trimmed once the handler changes.
+    $script:pendingOwnerHandoffs = @{
+        'HKCU\software\microsoft\windows\currentversion\advertisinginfo|enabled'                             = 'crysistweaks/WPFTweaksOfgbAds, tweaks/WPFTweaksTelemetry'
+        'HKCU\software\microsoft\windows\currentversion\privacy|tailoredexperienceswithdiagnosticdataenabled' = 'crysistweaks/WPFTweaksOfgbAds, tweaks/WPFTweaksTelemetry'
+        'HKCU\software\microsoft\windows\currentversion\search|bingsearchenabled'                             = 'crysistweaks/WPFTweaksOfgbAds, tweaks/WPFToggleBingSearch'
+        'appx|microsoft.copilot'                                                                             = 'appx/WPFAppxMicrosoft_Copilot, crysistweaks/WPFTweaksCopilotRemove'
+    }
 }
 
 Describe "Config JSON" {
@@ -170,6 +306,68 @@ Describe "One owner per registry value" {
             }
         }
         $problems | Should -BeNullOrEmpty
+    }
+
+    It "finds the value tables of the CrysisTweaks handlers" {
+        # Guards the scan below: if it silently found nothing, the next test would pass vacuously.
+        $handlerWrites = Get-KaanHandlerWrites
+        @($handlerWrites.Registry | Where-Object { $_.Owner -eq 'crysistweaks/WPFTweaksOfgbAds' }).Count | Should -BeGreaterThan 10
+        @($handlerWrites.Registry | Where-Object { $_.Owner -eq 'crysistweaks/WPFTweaksAppAiFeatures' }).Count | Should -BeGreaterThan 5
+    }
+
+    It "never lets a handler write a value or remove an AppX package that another entry owns" {
+        $ownerMap = Get-KaanOwnerMap
+        $problems = foreach ($target in $ownerMap.Owners.Keys) {
+            $ownerList = @($ownerMap.Owners[$target])
+            if ($ownerList.Count -lt 2) { continue }
+            $groupList = @($ownerMap.Groups[$target])
+            if ($groupList.Count -eq 1 -and -not [string]::IsNullOrWhiteSpace($groupList[0])) { continue }
+            $ownerText = $ownerList -join ', '
+            if ($script:pendingOwnerHandoffs.ContainsKey($target) -and $script:pendingOwnerHandoffs[$target] -eq $ownerText) { continue }
+            "$target is written by $ownerText"
+        }
+        $problems | Should -BeNullOrEmpty
+    }
+
+    It "lists only handed-off overlaps that still exist" {
+        # Inconclusive rather than failed: the handler fix lands in another file, and the run
+        # must not break when it does. The message says which line to delete.
+        $ownerMap = Get-KaanOwnerMap
+        $stale = foreach ($target in $script:pendingOwnerHandoffs.Keys) {
+            $current = if ($ownerMap.Owners.ContainsKey($target)) { @($ownerMap.Owners[$target]) -join ', ' } else { '' }
+            if ($current -ne $script:pendingOwnerHandoffs[$target]) { "'$target' is now owned by '$current'" }
+        }
+        if (@($stale).Count -gt 0) {
+            Set-ItResult -Inconclusive -Because ("remove fixed entries from `$script:pendingOwnerHandoffs: " + (@($stale) -join '; '))
+        }
+    }
+
+    It "keeps AppX removal out of tweaks and CrysisTweaks entries" {
+        # config/appx.json owns AppX removal; the declarative engines no longer remove packages.
+        $owners = foreach ($source in @('tweaks', 'crysistweaks')) {
+            foreach ($entry in $script:configs[$source].PSObject.Properties) {
+                if ($null -ne $entry.Value -and $null -ne $entry.Value.PSObject.Properties['appx']) { "$source/$($entry.Name)" }
+            }
+        }
+        $owners | Should -BeNullOrEmpty
+    }
+
+    It "declares no combobox scripts the GUI would not run" {
+        $withScripts = foreach ($entry in $script:configs['tweaks'].PSObject.Properties) {
+            if ($null -ne $entry.Value -and $null -ne $entry.Value.PSObject.Properties['ComboScripts']) { $entry.Name }
+        }
+        $withScripts | Should -BeNullOrEmpty
+    }
+
+    It "names a registry value with a wildcard character only in CrysisTweaks" {
+        # Remove-ItemProperty reads '*' as a wildcard. Only Invoke-KaanDeclarativeTweak removes
+        # such a value literally; Set-WinUtilRegistry and Set-KaanRegistry would empty the key.
+        $wildcardNames = foreach ($writer in (Get-KaanRegistryWriters)) {
+            if ($writer.Owner -notlike 'crysistweaks/*' -and [System.Management.Automation.WildcardPattern]::ContainsWildcardCharacters([string]$writer.Item.Name)) {
+                "$($writer.Owner): $($writer.Item.Name)"
+            }
+        }
+        $wildcardNames | Should -BeNullOrEmpty
     }
 
     It "has an undo value that differs from the applied value" {
@@ -229,7 +427,7 @@ Describe "Presets" {
 Describe "Handler wiring" {
     It "has a switch branch or declarative data for every CrysisTweak" {
         $labels = @(Get-KaanSwitchLabels -RelativePath "functions\public\Invoke-KaanCrysisTweak.ps1" -FunctionName "Invoke-KaanCrysisTweak" -Variable "TweakKey")
-        $declarativeFields = @('registry', 'service', 'ScheduledTask', 'appx')
+        $declarativeFields = @('registry', 'service', 'ScheduledTask')
         $unhandled = foreach ($entry in $script:configs['crysistweaks'].PSObject.Properties) {
             if ($entry.Name.StartsWith('_')) { continue }
             if ($labels -contains $entry.Name) { continue }
@@ -292,6 +490,13 @@ Describe "Tweak ID resolution and DryRun" {
         . (Join-Path $script:repoRoot "functions\public\Invoke-KaanCrysisTweak.ps1")
         . (Join-Path $script:repoRoot "functions\public\Invoke-KaanDeclarativeTweak.ps1")
         . (Join-Path $script:repoRoot "functions\public\Invoke-KaanCrysisConfigAction.ps1")
+        . (Join-Path $script:repoRoot "functions\private\Resolve-KaanTweakId.ps1")
+        . (Join-Path $script:repoRoot "functions\private\Get-KaanLegacyKeyMap.ps1")
+        . (Join-Path $script:repoRoot "functions\private\Test-KaanActionFailed.ps1")
+        . (Join-Path $script:repoRoot "functions\private\Invoke-KaanTweakFunction.ps1")
+        . (Join-Path $script:repoRoot "functions\private\Invoke-KaanTweakScript.ps1")
+        . (Join-Path $script:repoRoot "functions\private\Set-KaanComboTweakState.ps1")
+        . (Join-Path $script:repoRoot "functions\private\Clear-KaanTempFiles.ps1")
         . (Join-Path $script:repoRoot "functions\private\Set-KaanRegistry.ps1")
         . (Join-Path $script:repoRoot "functions\private\Set-KaanService.ps1")
 
@@ -300,11 +505,17 @@ Describe "Tweak ID resolution and DryRun" {
 
         # Anything that could change the machine; the DryRun tests assert none is reached.
         function Invoke-KaanGuardedRegistryWrite { param($Path, $Name, $Owner, [scriptblock]$Write) throw "registry write reached in DryRun" }
-        function Invoke-WinUtilScript { param($Name, [scriptblock]$ScriptBlock) throw "script runner reached in DryRun" }
         function Remove-WinUtilAPPX { param($Name) throw "AppX removal reached in DryRun" }
         function Remove-WinUtilProvisionedAPPX { param($PackageList) throw "AppX removal reached in DryRun" }
+        function Get-AppxPackage { [CmdletBinding()] param($Name, [switch]$AllUsers) throw "AppX query reached in DryRun" }
         function Set-WinUtilRegistryComboState { param($Registry, $State) throw "combobox write reached in DryRun" }
         function Invoke-KaanFeatureInstall { param($FeatureKey, [switch]$Uninstall, [switch]$DryRun) if (-not $DryRun) { throw "feature install reached without DryRun" } return $true }
+        function Invoke-KaanRestorePoint { param($Description, [switch]$DryRun) throw "restore point reached in DryRun" }
+        # Handlers in Invoke-KaanWindowsPolish.ps1; the tests that reach them mock them.
+        function Set-KaanClickToDoState { param([switch]$Undo, [switch]$DryRun) throw "handler reached" }
+        function Set-KaanCopilotState { param([switch]$Undo, [switch]$DryRun) throw "handler reached" }
+        function Set-KaanAppAiFeatureState { param([switch]$Undo, [switch]$DryRun) throw "handler reached" }
+        function Set-KaanWindowsAdsState { param([switch]$Undo, [switch]$DryRun) throw "handler reached" }
 
         $script:testSync = [hashtable]::Synchronized(@{})
         $script:testSync.configs = [pscustomobject]@{
@@ -312,15 +523,22 @@ Describe "Tweak ID resolution and DryRun" {
             crysistweaks = $script:configs['crysistweaks']
             crysisconfig = $script:configs['crysisconfig']
             feature      = $script:configs['feature']
+            appx         = $script:configs['appx']
             security     = $script:configs['security']
         }
         $script:testSync.DryRun = $true
         $global:sync = $script:testSync
 
         $resolverText = (Get-Command Resolve-KaanTweakId).Definition
-        $script:aliasPairs = @([regex]::Matches($resolverText, '@\("(?<alias>[^"]+)", "(?<target>[^"]+)"\)') | ForEach-Object {
+        $script:shortIdPairs = @([regex]::Matches($resolverText, '@\("(?<alias>[^"]+)", "(?<target>[^"]+)"\)') | ForEach-Object {
                 [pscustomobject]@{ Alias = $_.Groups['alias'].Value; Target = $_.Groups['target'].Value }
             })
+
+        $script:liveKeys = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
+        foreach ($source in @('tweaks', 'crysistweaks', 'crysisconfig', 'feature', 'appx')) {
+            foreach ($entry in $script:configs[$source].PSObject.Properties) { [void]$script:liveKeys.Add($entry.Name) }
+        }
+        foreach ($entry in $script:configs['applications'].PSObject.Properties) { [void]$script:liveKeys.Add("WPFInstall$($entry.Name)") }
     }
 
     AfterAll {
@@ -329,6 +547,7 @@ Describe "Tweak ID resolution and DryRun" {
 
     BeforeEach {
         $script:logLines.Clear()
+        $script:testSync.DryRun = $true
         Mock Set-ItemProperty { throw "Set-ItemProperty reached in DryRun" }
         Mock Remove-ItemProperty { throw "Remove-ItemProperty reached in DryRun" }
         Mock New-Item { throw "New-Item reached in DryRun" }
@@ -337,20 +556,43 @@ Describe "Tweak ID resolution and DryRun" {
         Mock Start-Process { throw "Start-Process reached in DryRun" }
     }
 
-    It "resolves every alias to an existing entry" {
-        $script:aliasPairs.Count | Should -BeGreaterThan 20
-        $broken = foreach ($pair in $script:aliasPairs) {
-            $resolved = Resolve-KaanTweakId -TweakId $pair.Alias
-            if ($null -eq $resolved -or $resolved.Key -ne $pair.Target) { "$($pair.Alias) -> $($pair.Target)" }
+    It "resolves every short ID exactly as its target" {
+        $script:shortIdPairs.Count | Should -BeGreaterThan 20
+        $broken = foreach ($pair in $script:shortIdPairs) {
+            $fromAlias = @(Resolve-KaanTweakId -TweakId $pair.Alias | ForEach-Object { $_.Key })
+            $fromTarget = @(Resolve-KaanTweakId -TweakId $pair.Target | ForEach-Object { $_.Key })
+            if ($fromAlias.Count -eq 0 -or ($fromAlias -join ',') -ne ($fromTarget -join ',')) { "$($pair.Alias) -> $($pair.Target)" }
+            if (-not (Get-KaanLegacyKeyMap).ContainsKey($pair.Target) -and $fromAlias -notcontains $pair.Target) { "$($pair.Alias) does not reach $($pair.Target)" }
         }
         $broken | Should -BeNullOrEmpty
+    }
+
+    It "keeps legacy keys out of the live configs and points them at live entries" {
+        $legacyMap = Get-KaanLegacyKeyMap
+        $legacyMap.Count | Should -BeGreaterThan 20
+        $problems = foreach ($legacyKey in $legacyMap.Keys) {
+            $legacy = $legacyMap[$legacyKey]
+            if ($script:liveKeys.Contains($legacyKey)) { "$legacyKey is still a live key and would shadow its new owner" }
+            foreach ($ownerKey in @($legacy.Keys)) {
+                if (-not $script:liveKeys.Contains($ownerKey)) { "$legacyKey -> $ownerKey does not exist" }
+                if ($legacyMap.ContainsKey($ownerKey)) { "$legacyKey -> $ownerKey is itself a legacy key" }
+            }
+            if ($null -ne $legacy.State) {
+                if (@($legacy.Keys).Count -ne 1) { "$legacyKey sets a combobox state but has several owners" }
+                $combo = $script:configs['tweaks'].PSObject.Properties[@($legacy.Keys)[0]]
+                $items = if ($null -ne $combo) { @(([string]$combo.Value.ComboItems) -split '\|') } else { @() }
+                if ($items -notcontains $legacy.State) { "$legacyKey state '$($legacy.State)' is not an item of $(@($legacy.Keys)[0])" }
+                if ($items -notcontains $legacy.UndoState) { "$legacyKey undo state '$($legacy.UndoState)' is not an item of $(@($legacy.Keys)[0])" }
+            }
+            $resolved = @(Resolve-KaanTweakId -TweakId $legacyKey | ForEach-Object { $_.Key })
+            if (($resolved -join ',') -ne (@($legacy.Keys) -join ',')) { "$legacyKey resolves to '$($resolved -join ',')'" }
+        }
+        $problems | Should -BeNullOrEmpty
     }
 
     It "resolves legacy combobox keys to a real state" -TestCases @(
         @{ Legacy = 'WPFTweaksDisableMpo'; Key = 'WPFMultiplaneOverlay' }
         @{ Legacy = 'WPFTweaksIPv46'; Key = 'WPFTweaksIPv6Mode' }
-        @{ Legacy = 'WPFTweaksTeredo'; Key = 'WPFTweaksIPv6Mode' }
-        @{ Legacy = 'WPFTweaksDisableIPv6'; Key = 'WPFTweaksIPv6Mode' }
     ) {
         param($Legacy, $Key)
         $resolved = Resolve-KaanTweakId -TweakId $Legacy
@@ -360,15 +602,85 @@ Describe "Tweak ID resolution and DryRun" {
         $states | Should -Contain $resolved.UndoState
     }
 
+    It "keeps the Teredo client and the adapter bindings as their own entries" {
+        (Resolve-KaanTweakId -TweakId 'WPFTweaksTeredo').ConfigName | Should -Be 'tweaks'
+        (Resolve-KaanTweakId -TweakId 'WPFTweaksDisableIPv6').ConfigName | Should -Be 'tweaks'
+        @($script:configs['tweaks'].WPFTweaksTeredo.registry) | Where-Object { $_ } | Should -BeNullOrEmpty
+        @($script:configs['tweaks'].WPFTweaksDisableIPv6.registry) | Where-Object { $_ } | Should -BeNullOrEmpty
+    }
+
     It "resolves IDs case-insensitively without the culture" {
         $culture = [System.Threading.Thread]::CurrentThread.CurrentCulture
         try {
             [System.Threading.Thread]::CurrentThread.CurrentCulture = [System.Globalization.CultureInfo]::GetCultureInfo('tr-TR')
             (Resolve-KaanTweakId -TweakId 'disabletelemetry').Key | Should -Be 'WPFTweaksTelemetry'
             (Resolve-KaanTweakId -TweakId 'WPFTWEAKSLSAPROTECTION').Key | Should -Be 'WPFTweaksLsaProtection'
+            (Resolve-KaanTweakId -TweakId 'wpfinstallkaansysmon').Key | Should -Be 'WPFCrysisKaanSysmon'
         } finally {
             [System.Threading.Thread]::CurrentThread.CurrentCulture = $culture
         }
+    }
+
+    It "resolves every literal tweak ID other functions pass to the tweak engines" {
+        $engineCommands = @('Invoke-KaanTweak', 'Undo-KaanTweak', 'Invoke-KaanCrysisTweak')
+        $functionIndex = Get-KaanFunctionIndex
+        $ids = [System.Collections.Generic.List[object]]::new()
+        foreach ($definition in $functionIndex.Values) {
+            $calls = @($definition.Body.FindAll({ param($node) $node -is [System.Management.Automation.Language.CommandAst] -and $engineCommands -contains $node.GetCommandName() }, $true))
+            foreach ($call in $calls) {
+                $elements = @($call.CommandElements)
+                for ($i = 2; $i -lt $elements.Count; $i++) {
+                    if ($elements[$i - 1] -is [System.Management.Automation.Language.CommandParameterAst] -and @('TweakId', 'TweakKey') -contains $elements[$i - 1].ParameterName -and
+                        $elements[$i] -is [System.Management.Automation.Language.StringConstantExpressionAst]) {
+                        $ids.Add([pscustomobject]@{ Id = $elements[$i].Value; Where = $definition.Name })
+                    }
+                }
+            }
+            if ($calls.Count -eq 0) { continue }
+            # Lists a loop hands to an engine: foreach ($tw in @("A", "B")) or over a variable the
+            # same function assigned such a list.
+            foreach ($loop in @($definition.Body.FindAll({ param($node) $node -is [System.Management.Automation.Language.ForEachStatementAst] }, $true))) {
+                $loopCalls = @($loop.Body.FindAll({ param($node) $node -is [System.Management.Automation.Language.CommandAst] -and $engineCommands -contains $node.GetCommandName() }, $true))
+                if ($loopCalls.Count -eq 0) { continue }
+                $listAst = $loop.Condition
+                if ($listAst -is [System.Management.Automation.Language.PipelineAst] -and $listAst.PipelineElements.Count -eq 1 -and $listAst.PipelineElements[0] -is [System.Management.Automation.Language.CommandExpressionAst]) {
+                    $listAst = $listAst.PipelineElements[0].Expression
+                }
+                if ($listAst -is [System.Management.Automation.Language.VariableExpressionAst]) {
+                    $variableName = $listAst.VariablePath.UserPath
+                    $listAst = @($definition.Body.FindAll({
+                                param($node)
+                                $node -is [System.Management.Automation.Language.AssignmentStatementAst] -and
+                                $node.Left -is [System.Management.Automation.Language.VariableExpressionAst] -and
+                                $node.Left.VariablePath.UserPath -eq $variableName
+                            }, $true) | Select-Object -Last 1 | ForEach-Object { $_.Right })
+                    $listAst = if ($listAst.Count -gt 0) { $listAst[0] } else { $null }
+                }
+                if ($null -eq $listAst -or $null -eq $listAst.Find({ param($node) $node -is [System.Management.Automation.Language.ArrayExpressionAst] -or $node -is [System.Management.Automation.Language.ArrayLiteralAst] }, $true)) { continue }
+                # Only the list's own quoted elements, not command names or arguments inside it
+                $elements = @($listAst.FindAll({
+                            param($node)
+                            $node -is [System.Management.Automation.Language.StringConstantExpressionAst] -and
+                            $node.StringConstantType -ne [System.Management.Automation.Language.StringConstantType]::BareWord -and
+                            ($node.Parent -is [System.Management.Automation.Language.ArrayLiteralAst] -or
+                                ($node.Parent -is [System.Management.Automation.Language.CommandExpressionAst] -and $node.Parent.Parent -is [System.Management.Automation.Language.PipelineAst]))
+                        }, $true))
+                foreach ($constant in $elements) {
+                    $ids.Add([pscustomobject]@{ Id = $constant.Value; Where = $definition.Name })
+                }
+            }
+            # The Smart Optimizer's recipe: RecommendedTweaks.Add("...")
+            foreach ($member in @($definition.Body.FindAll({ param($node) $node -is [System.Management.Automation.Language.InvokeMemberExpressionAst] -and $node.Member.Extent.Text -eq 'Add' -and $node.Expression.Extent.Text -like '*RecommendedTweaks' }, $true))) {
+                foreach ($argument in @($member.Arguments)) {
+                    if ($argument -is [System.Management.Automation.Language.StringConstantExpressionAst]) { $ids.Add([pscustomobject]@{ Id = $argument.Value; Where = $definition.Name }) }
+                }
+            }
+        }
+        $ids.Count | Should -BeGreaterThan 20
+        $unresolved = foreach ($item in $ids) {
+            if (@(Resolve-KaanTweakId -TweakId $item.Id).Count -eq 0) { "$($item.Where): $($item.Id)" }
+        }
+        @($unresolved | Sort-Object -Unique) | Should -BeNullOrEmpty
     }
 
     It "applies and undoes every tweaks.json checkbox and toggle in DryRun without touching the machine" {
@@ -399,9 +711,27 @@ Describe "Tweak ID resolution and DryRun" {
 
     It "applies a legacy combobox key in DryRun through the combobox definition" {
         (Invoke-KaanTweak -TweakId 'WPFTweaksDisableMpo' -DryRun) | Should -BeTrue
-        (Undo-KaanTweak -TweakId 'WPFTweaksDisableIPv6' -DryRun) | Should -BeTrue
+        (Undo-KaanTweak -TweakId 'WPFTweaksIPv46' -DryRun) | Should -BeTrue
         ($script:logLines -join "`n") | Should -Match 'OverlayTestMode -> 5'
         ($script:logLines -join "`n") | Should -Match 'DisabledComponents -> <RemoveEntry>'
+    }
+
+    It "applies a split legacy key through every owner" {
+        (Invoke-KaanTweak -TweakId 'WPFTweaksRemoveStoreBloat' -DryRun) | Should -BeTrue
+        @($script:logLines | Where-Object { $_ -match '\[DryRun\] AppX paketi kaldirilacak' }).Count | Should -Be 5
+        # Removed AppX packages cannot come back, so undo is not reported as done.
+        (Undo-KaanTweak -TweakId 'WPFTweaksRemoveStoreBloat' -DryRun) | Should -BeFalse
+    }
+
+    It "runs every owner of the old AI debloat key the Smart Optimizer still names" {
+        foreach ($handler in @('Set-KaanClickToDoState', 'Set-KaanCopilotState', 'Set-KaanAppAiFeatureState', 'Set-KaanWindowsAdsState')) {
+            Mock $handler { $true }
+        }
+        (Invoke-KaanCrysisTweak -TweakKey 'WPFTweaksAiRecallDebloat' -DryRun) | Should -BeTrue
+        foreach ($handler in @('Set-KaanClickToDoState', 'Set-KaanCopilotState', 'Set-KaanAppAiFeatureState', 'Set-KaanWindowsAdsState')) {
+            Should -Invoke -CommandName $handler -Times 1 -Exactly -ParameterFilter { $DryRun -and -not $Undo }
+        }
+        ($script:logLines -join "`n") | Should -Match 'AllowRecallEnablement'
     }
 
     It "does not run a feature function that ignores DryRun" {
@@ -423,5 +753,90 @@ Describe "Tweak ID resolution and DryRun" {
         Test-KaanActionFailed @([pscustomobject]@{ Domain = 'x' }) | Should -BeFalse
         Test-KaanActionFailed $true | Should -BeFalse
         Test-KaanActionFailed $null | Should -BeFalse
+    }
+
+    It "removes a registry value named '*' literally and never through Remove-ItemProperty" {
+        $script:guardedWrites = [System.Collections.Generic.List[object]]::new()
+        Mock Invoke-KaanGuardedRegistryWrite {
+            $script:guardedWrites.Add([pscustomobject]@{ Name = $Name; Body = $Write.ToString() })
+            return $true
+        }
+        $script:testSync.DryRun = $false
+        (Invoke-KaanCrysisTweak -TweakKey 'WPFTweaksPowerShellAuditLogging' -Undo) | Should -BeTrue
+        $starWrites = @($script:guardedWrites | Where-Object { $_.Name -eq '*' })
+        $starWrites.Count | Should -Be 1
+        $starWrites[0].Body | Should -Match 'DeleteValue'
+        $starWrites[0].Body | Should -Not -Match 'Remove-ItemProperty'
+        @($script:guardedWrites | Where-Object { $_.Name -ne '*' }).Count | Should -Be 2
+    }
+}
+
+Describe "Tweak steps outside DryRun" {
+    # Nothing here changes the machine: the scripts are harmless and every system command is a
+    # stub. It checks the verdicts, which DryRun never reaches.
+    BeforeAll {
+        . (Join-Path $script:repoRoot "functions\public\Invoke-KaanTweak.ps1")
+        . (Join-Path $script:repoRoot "functions\public\Undo-KaanTweak.ps1")
+        . (Join-Path $script:repoRoot "functions\private\Resolve-KaanTweakId.ps1")
+        . (Join-Path $script:repoRoot "functions\private\Get-KaanLegacyKeyMap.ps1")
+        . (Join-Path $script:repoRoot "functions\private\Test-KaanActionFailed.ps1")
+        . (Join-Path $script:repoRoot "functions\private\Invoke-KaanTweakScript.ps1")
+
+        $script:logLines = [System.Collections.Generic.List[string]]::new()
+        function Write-KaanUiLog { param($Level, $Component, $Message) $script:logLines.Add("[$Level] $Message") }
+        function Remove-WinUtilAPPX { param($Name) }
+        function Remove-WinUtilProvisionedAPPX { param($PackageList) }
+        function Get-AppxPackage { [CmdletBinding()] param($Name, [switch]$AllUsers) }
+        function Invoke-KaanRestorePoint { param($Description, [switch]$DryRun) }
+
+        $global:sync = [hashtable]::Synchronized(@{
+                DryRun  = $false
+                configs = [pscustomobject]@{
+                    tweaks = [pscustomobject]@{
+                        WPFTweaksRestorePoint  = $script:configs['tweaks'].WPFTweaksRestorePoint
+                        WPFTweaksKaanHarmless  = [pscustomobject]@{ Content = 'Harmless'; InvokeScript = @('$null = 1'); UndoScript = @('$null = 2') }
+                        WPFTweaksKaanWritesErr = [pscustomobject]@{ Content = 'Writes an error'; InvokeScript = @('Write-Error "kaan-test"; $null = 1') }
+                    }
+                    appx   = $script:configs['appx']
+                }
+            })
+    }
+
+    AfterAll {
+        Remove-Variable -Name sync -Scope Global -ErrorAction SilentlyContinue
+    }
+
+    BeforeEach { $script:logLines.Clear() }
+
+    It "judges a script by what it did, not by what the runner returned" {
+        Invoke-KaanTweakScript -ScriptText '$null = 1' -Name 'Harmless' | Should -BeTrue
+        Invoke-KaanTweakScript -ScriptText 'throw "kaan-test"' -Name 'Throws' | Should -BeFalse
+        Invoke-KaanTweakScript -ScriptText 'Write-Error "kaan-test"; $null = 1' -Name 'Writes an error' | Should -BeFalse
+        Invoke-KaanTweakScript -ScriptText 'cmd.exe /d /c "echo kaan-test 1>&2"' -Name 'Native stderr' | Should -BeFalse
+        Invoke-KaanTweakScript -ScriptText 'if (' -Name 'Does not parse' | Should -BeFalse
+    }
+
+    It "reports a script-only tweak as applied and undone when its scripts succeed" {
+        Invoke-KaanTweak -TweakId 'WPFTweaksKaanHarmless' | Should -BeTrue
+        Undo-KaanTweak -TweakId 'WPFTweaksKaanHarmless' | Should -BeTrue
+        Invoke-KaanTweak -TweakId 'WPFTweaksKaanWritesErr' | Should -BeFalse
+    }
+
+    It "reports the restore point tweak by the restore point's result" {
+        Mock Invoke-KaanRestorePoint { [pscustomobject]@{ Success = $true } }
+        Invoke-KaanTweak -TweakId 'WPFTweaksRestorePoint' | Should -BeTrue
+        Mock Invoke-KaanRestorePoint { [pscustomobject]@{ Success = $false } }
+        Invoke-KaanTweak -TweakId 'WPFTweaksRestorePoint' | Should -BeFalse
+    }
+
+    It "reports an AppX entry as removed only when the package is gone" {
+        Mock Remove-WinUtilAPPX { }
+        Mock Remove-WinUtilProvisionedAPPX { }
+        Mock Get-AppxPackage { }
+        Invoke-KaanTweak -TweakId 'WPFAppxMicrosoft_Copilot' | Should -BeTrue
+        Mock Get-AppxPackage { [pscustomobject]@{ PackageFullName = 'Microsoft.Copilot_1.0.0.0_x64__8wekyb3d8bbwe' } }
+        Invoke-KaanTweak -TweakId 'WPFAppxMicrosoft_Copilot' | Should -BeFalse
+        Should -Invoke -CommandName Remove-WinUtilAPPX -Times 2 -Exactly -ParameterFilter { $Name -eq 'Microsoft.Copilot' }
+        Should -Invoke -CommandName Remove-WinUtilProvisionedAPPX -Times 2 -Exactly
     }
 }

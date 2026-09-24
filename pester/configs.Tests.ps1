@@ -540,20 +540,6 @@ Describe "UI-rendered config entries" {
                         }
                     }
                     }
-                    if ($null -ne $entry.Value.ComboScripts) {
-                        foreach ($scriptState in $entry.Value.ComboScripts.PSObject.Properties) {
-                            if ($comboItems -notcontains $scriptState.Name) {
-                                $invalidEntries.Add("$($entry.Name) ComboScripts names unknown state '$($scriptState.Name)'")
-                            }
-                            foreach ($scriptText in @($scriptState.Value)) {
-                                try {
-                                    [scriptblock]::Create([string]$scriptText) | Out-Null
-                                } catch {
-                                    $invalidEntries.Add("$($entry.Name) ComboScripts '$($scriptState.Name)' does not parse: $($psitem.Exception.Message)")
-                                }
-                            }
-                        }
-                    }
                 }
             } else {
                 if (-not (Test-WinUtilHasNonEmptyProperty -Object $entry.Value -Name "Description")) {

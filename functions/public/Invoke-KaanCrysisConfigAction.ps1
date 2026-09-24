@@ -191,40 +191,6 @@ function Get-KaanDeviceSecurityStatus {
     return $result
 }
 
-function Test-KaanActionFailed {
-    <#
-    .SYNOPSIS
-        Says whether a handler's result reports a failure.
-    .DESCRIPTION
-        Handlers return $true/$false, a New-KaanResult object (Success = $false on failure), a
-        report object, rows, or nothing. 'if ($result -eq $false)' treats @($true, $false) and
-        a result object with Success = $false as success; this does not. A result with no
-        boolean and no Success property (a scan's rows, a report) is not a failure.
-    #>
-    [CmdletBinding()]
-    [OutputType([bool])]
-    param(
-        [Parameter(Position = 0)]
-        [AllowNull()]
-        [object]$Result
-    )
-
-    foreach ($item in @($Result)) {
-        if ($null -eq $item) { continue }
-        if ($item -is [bool]) {
-            if (-not $item) { return $true }
-            continue
-        }
-        if ($item -is [System.Collections.IDictionary]) {
-            if ($item.Contains('Success') -and $item['Success'] -eq $false) { return $true }
-            continue
-        }
-        $successProperty = $item.PSObject.Properties['Success']
-        if ($null -ne $successProperty -and $successProperty.Value -eq $false) { return $true }
-    }
-    return $false
-}
-
 function Invoke-KaanCrysisConfigAction {
     <#
     .SYNOPSIS
@@ -254,23 +220,12 @@ function Invoke-KaanCrysisConfigAction {
         return $false
     }
 
-    # C7: bu yedi CrysisConfig anahtari eskiden WPFInstall* ile basliyordu ve uygulama
-    # anahtarlariyla karisiyordu. Eski adlar (kayitli secimler, eski menuler) yeni adlara
-    # yonlendirilir.
-    $legacyActionKeys = @{
-        "WPFInstallNextDnsDoH"    = "WPFCrysisNextDnsDoH"
-        "WPFInstallNextDnsStrict" = "WPFCrysisNextDnsStrict"
-        "WPFInstallCloudflareDoH" = "WPFCrysisCloudflareDoH"
-        "WPFInstallOfficeProPlus" = "WPFCrysisOfficeProPlus"
-        "WPFInstallKaanLicenses"  = "WPFCrysisKaanLicenses"
-        "WPFInstallKaanSysmon"    = "WPFCrysisKaanSysmon"
-        "WPFInstallSysmonModular" = "WPFCrysisSysmonModular"
-    }
-    foreach ($legacyKey in @($legacyActionKeys.Keys)) {
-        if ([string]::Equals($legacyKey, $ActionKey.Trim(), [System.StringComparison]::OrdinalIgnoreCase)) {
-            $ActionKey = $legacyActionKeys[$legacyKey]
-            break
-        }
+    # Yeniden adlandirilmis anahtarlar (or. C7'deki WPFInstall* -> WPFCrysis*) kayitli secimlerde
+    # ve eski menulerde kalir; tek tablo Get-KaanLegacyKeyMap'tir. Birden cok ayara bolunmus
+    # bir anahtar tek bir CrysisConfig islemi degildir ve burada cevrilmez.
+    $legacyTarget = $null
+    if ((Get-KaanLegacyKeyMap).TryGetValue($ActionKey.Trim(), [ref]$legacyTarget) -and @($legacyTarget.Keys).Count -eq 1) {
+        $ActionKey = [string]@($legacyTarget.Keys)[0]
     }
 
     Write-KaanUiLog -Level "INFO" -Component "CrysisConfig" -Message "Islem baslatildi: $ActionKey"

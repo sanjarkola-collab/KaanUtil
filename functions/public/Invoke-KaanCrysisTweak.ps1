@@ -38,7 +38,7 @@ function Invoke-KaanCrysisTweak {
         CrysisTweaks onay kutularini dogru parametrelerle calistirir.
     .DESCRIPTION
         Elle yazilmis bir dal yalniz bildirimsel veriyle (registry / service /
-        ScheduledTask / appx) ifade edilemeyen ayarlar icindir; diger her
+        ScheduledTask) ifade edilemeyen ayarlar icindir; diger her
         crysistweaks.json girdisi Invoke-KaanDeclarativeTweak ile uygulanir.
 
         crysistweaks.json'da OLMAYAN bir anahtar (eski kimlikler veya baska bir
@@ -108,8 +108,7 @@ function Invoke-KaanCrysisTweak {
             }
         }
         "WPFTweaksHardenPSProfile" {
-            # Yerel KaanUtil profili (assets/KaanProfile.ps1); Ozellikler sekmesindeki
-            # profil dugmeleriyle AYNI uygulama.
+            # Ozellikler sekmesindeki profil dugmeleriyle AYNI uygulama.
             if ($Undo) { $profileResult = Invoke-WinUtilUninstallPSProfile -DryRun:$isDryRun }
             else { $profileResult = Invoke-WinUtilInstallPSProfile -DryRun:$isDryRun }
             if (Test-KaanActionFailed $profileResult) { return $false }

@@ -5,9 +5,10 @@
     .DESCRIPTION
         config/preset.json TEK hazır ayar kaynağıdır; arayüzdeki hazır ayar düğmeleri ve -Preset
         komut satırı da aynı listeleri kullanır. Menü, tüm anahtarları Invoke-KaanTweak ile
-        uygulanabilen profilleri listeler (uygulama ve AppX profilleri Kurulum/AppX sekmelerine
-        aittir). Her anahtar Invoke-KaanTweak ile uygulanır; geri yükleme noktası varsa önce o
-        oluşturulur. Başarısız adımlar adıyla raporlanır.
+        uygulanabilen profilleri listeler; yalnız uygulama veya yalnız AppX anahtarı içeren
+        profiller Kurulum/AppX sekmelerine aittir ve listelenmez. Her anahtar Invoke-KaanTweak ile
+        uygulanır; geri yükleme noktası varsa önce o oluşturulur. Başarısız adımlar adıyla
+        raporlanır.
     #>
     [CmdletBinding()]
     param()
@@ -24,8 +25,14 @@
             foreach ($presetProperty in $presetConfig.PSObject.Properties) {
                 $keys = @($presetProperty.Value | Where-Object { -not [string]::IsNullOrWhiteSpace([string]$_) } | ForEach-Object { ([string]$_).Trim() })
                 if ($keys.Count -eq 0) { continue }
-                $unresolved = @($keys | Where-Object { $null -eq (Resolve-KaanTweakId -TweakId $_) })
-                if ($unresolved.Count -gt 0) { continue }
+                $unresolvedCount = 0
+                $nonAppxCount = 0
+                foreach ($key in $keys) {
+                    $keyTargets = @(Resolve-KaanTweakId -TweakId $key)
+                    if ($keyTargets.Count -eq 0) { $unresolvedCount++ }
+                    $nonAppxCount += @($keyTargets | Where-Object { $_.ConfigName -ne 'appx' }).Count
+                }
+                if ($unresolvedCount -gt 0 -or $nonAppxCount -eq 0) { continue }
                 $menuPresets.Add([pscustomobject]@{ Name = $presetProperty.Name; Keys = $keys })
             }
         }

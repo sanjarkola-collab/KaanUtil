@@ -94,8 +94,8 @@
     "Category": "Advanced SecureCore Sertlestirme"
   },
   "WPFTweaksHardenPSProfile": {
-    "Content": "KaanUtil PowerShell profilini kur (yerel)",
-    "Description": "KaanUtil ile gelen PowerShell profilini (assets/KaanProfile.ps1, derlenmis betige gomulu) Windows PowerShell 5.1 ve PowerShell 7 profil yollarina yazar; mevcut profil once yedeklenir. Internet gerekmez. Geri alma yedegi geri yukler.",
+    "Content": "PowerShell profilini kur",
+    "Description": "Ozellikler sekmesindeki 'PowerShell Profili - Kur' dugmesiyle ayni islemi calistirir (Invoke-WinUtilInstallPSProfile); geri alma 'PowerShell Profili - Kaldir' dugmesinin islemidir (Invoke-WinUtilUninstallPSProfile).",
     "Icon": "⌨",
     "Chip": "tweak",
     "Tags": ["Customization", "Reversible"],
@@ -273,7 +273,7 @@
   },
   "WPFTweaksCopilotRemove": {
     "Content": "Copilot'u kapat ve kaldir",
-    "Description": "TurnOffWindowsCopilot politikasini HEM HKLM HEM HKCU altina yazar (yalniz HKLM yetersiz raporlanmis) ve gorev cubugu dugmesini gizler. Copilot uygulamasini (Microsoft.Copilot) kaldirmak icin AppX sekmesindeki 'Copilot' secenegini kullanin.",
+    "Description": "TurnOffWindowsCopilot politikasini HEM HKLM HEM HKCU altina yazar (yalniz HKLM yetersiz raporlanmis), gorev cubugu dugmesini gizler ve Microsoft.Copilot uygulamasini kaldirir. Geri alma politikalari geri yukler; kaldirilan uygulama geri gelmez, Microsoft Store'dan yeniden kurulabilir.",
     "Icon": "🤖",
     "Chip": "debloat",
     "Tags": ["AI", "Debloat", "Reversible"],
@@ -315,7 +315,8 @@
   },
   "WPFTweaksOfgbAds": {
     "Content": "Win11 reklam ve oneri temizligi (OFGB tam seti)",
-    "Description": "OFGB setindeki reklam ve oneri degerleri: Baslat menusu Iris onerileri, kilit ekrani ipuclari, Ayarlar onerilen icerik, OneDrive senkronizasyon reklamlari, SCOOBE 'cihaz kurulumunu tamamla', arama kutusu onerileri ve Edge arama widget'i. Reklam kimligi ve ozel deneyimler 'Windows Telemetri', Bing web sonuclari 'Baslat Menusu Bing Arama Sonuclari' ayarina aittir.",
+    "Description": "OFGB setindeki 16 reklam ve oneri degeri: Baslat menusu Iris onerileri, kilit ekrani ipuclari, Ayarlar onerilen icerik, OneDrive senkronizasyon reklamlari, SCOOBE 'cihaz kurulumunu tamamla', reklam kimligi, ozel deneyimler, arama kutusu onerileri, Bing web sonuclari ve Edge arama widget'i. Reklam kimligi ve ozel deneyimler 'Windows Telemetri & Veri Toplama', Bing web sonuclari 'Baslat Menusu Bing Arama Sonuclari' ayariyla ORTAKTIR; bu degerleri son calisan ayar belirler.",
+    "Conflicts": ["WPFToggleBingSearch"],
     "Icon": "🧽",
     "Chip": "debloat",
     "Tags": ["Debloat", "Privacy", "Reversible"],
