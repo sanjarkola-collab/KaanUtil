@@ -39,7 +39,11 @@ function Invoke-WPFUnInstall {
         $packagesWinget = $packagesSorted['Winget']
         $packagesChoco = $packagesSorted['Choco']
         $packagesScoop = $packagesSorted['Scoop']
-        $totalPackages = @($packagesWinget).Count + @($packagesChoco).Count + @($packagesScoop).Count
+        # A manager with no list counts as zero; @($null).Count is 1, which inflated every step
+        $totalPackages = 0
+        foreach ($managerList in @($packagesWinget, $packagesChoco, $packagesScoop)) {
+            if ($null -ne $managerList) { $totalPackages += @($managerList).Count }
+        }
         $completedPackages = 0
         Write-WinUtilLog -Component "Uninstall" -Message "Uninstall package manager split: winget=$(@($packagesWinget).Count), choco=$(@($packagesChoco).Count), scoop=$(@($packagesScoop).Count)"
 

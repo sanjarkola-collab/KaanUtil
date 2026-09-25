@@ -433,16 +433,26 @@ function Update-KaanLiveTelemetry {
     }
     $sync.KaanTelemetryBusy = $true
 
-    Invoke-WPFRunspace -OperationName "KaanUtil canli telemetri" -ScriptBlock {
-        try {
-            $snapshot = Get-KaanTelemetrySnapshot
-            $sync.KaanLastSnapshot = $snapshot
-            Write-KaanTelemetryReport -Snapshot $snapshot | Out-Null
-            Update-KaanTelemetryUi -Snapshot $snapshot | Out-Null
-        } finally {
-            $sync.KaanTelemetryBusy = $false
-        }
-    } | Out-Null
+    # Invoke-WPFRunspace declares only ScriptBlock/ArgumentList/ParameterList. The previous
+    # '-OperationName' failed to bind on every call, so no measurement ever started, and since
+    # the busy flag was already set, every later request was skipped as "still measuring".
+    try {
+        Invoke-WPFRunspace -ScriptBlock {
+            try {
+                $snapshot = Get-KaanTelemetrySnapshot
+                $sync.KaanLastSnapshot = $snapshot
+                Write-KaanTelemetryReport -Snapshot $snapshot | Out-Null
+                Update-KaanTelemetryUi -Snapshot $snapshot | Out-Null
+            } finally {
+                $sync.KaanTelemetryBusy = $false
+            }
+        } | Out-Null
+    } catch {
+        # The worker never started, so its finally will not release the flag
+        $sync.KaanTelemetryBusy = $false
+        Write-KaanUiLog -Level "WARN" -Component "Telemetry" -Message "Canli telemetri olcumu baslatilamadi: $($_.Exception.Message)"
+        return $false
+    }
 
     return $true
 }

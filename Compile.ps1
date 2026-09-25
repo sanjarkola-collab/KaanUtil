@@ -320,4 +320,8 @@ if ($Run) {
     # The build's 'Stop' preference must not leak into the application it starts
     $ErrorActionPreference = 'Continue'
     & $outputPath
+} else {
+    # Failure exits 1; success must say 0 too, or a caller in the same session reads whatever
+    # $LASTEXITCODE an earlier command left behind
+    exit 0
 }
