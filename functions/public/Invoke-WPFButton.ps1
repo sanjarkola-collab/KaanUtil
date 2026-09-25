@@ -172,6 +172,25 @@ function Invoke-WPFButtonAction {
     if ($sync.configs.feature.$Button) {
         $buttonConfig = $sync.configs.feature.$Button
 
+        # DRYRUN GUARD. These Config tab entries come from upstream WinUtil, which has no DryRun:
+        # with the switch on, "Ag Yigitini Sifirla" still ran 'netsh winsock reset', the NTP fix
+        # ran w32tm, the WinGet repair reinstalled WinGet. A function that declares -DryRun gets
+        # it; an applet shortcut (WPFPanel*, it only opens a window) runs as usual; anything else
+        # is not run and says so.
+        if ($sync.DryRun -eq $true) {
+            $functionCommand = if ($buttonConfig.function) { Get-Command $buttonConfig.function -ErrorAction SilentlyContinue } else { $null }
+            if ($null -ne $functionCommand -and $functionCommand.Parameters.ContainsKey('DryRun')) {
+                & $functionCommand -DryRun
+                return
+            }
+            $isAppletShortcut = $Button.StartsWith("WPFPanel", [System.StringComparison]::OrdinalIgnoreCase) -and -not $buttonConfig.function
+            if (-not $isAppletShortcut) {
+                $dryRunLabel = if ($buttonConfig.Content) { [string]$buttonConfig.Content } else { $Button }
+                Write-WinUtilLog -Component "DryRun" -Message "[DryRun] '$dryRunLabel' calistirilmadi: bu islem deneme kipini desteklemiyor ve sistemi degistirir."
+                return
+            }
+        }
+
         # If button has a function defined, call it
         if ($buttonConfig.function) {
             $functionName = $buttonConfig.function

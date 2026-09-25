@@ -71,12 +71,15 @@ function Install-KaanLicenses {
 
     # Lisans dosyalarinin KAYNAK klasoru. Kullanici kendi satin aldigi dosyalari
     # buraya birakir; birden fazla potansiyel konum (Documents, Belgeler, profil) taranir.
+    # No machine-specific path: an earlier version also probed one user's own profile folder.
+    # GetFolderPath returns an empty string for accounts without a Documents folder, and
+    # Join-Path refuses an empty base, so empty bases are skipped rather than thrown on.
+    $documentsDir = [Environment]::GetFolderPath('MyDocuments')
     $candidateDirs = @(
-        (Join-Path ([Environment]::GetFolderPath('MyDocuments')) "Licenses"),
-        (Join-Path $env:USERPROFILE "Documents\Licenses"),
-        (Join-Path $env:USERPROFILE "Belgeler\Licenses"),
-        "C:\Users\Diab0\Documents\Licenses"
-    ) | Select-Object -Unique
+        $(if (-not [string]::IsNullOrWhiteSpace($documentsDir)) { Join-Path $documentsDir "Licenses" }),
+        $(if (-not [string]::IsNullOrWhiteSpace($env:USERPROFILE)) { Join-Path $env:USERPROFILE "Documents\Licenses" }),
+        $(if (-not [string]::IsNullOrWhiteSpace($env:USERPROFILE)) { Join-Path $env:USERPROFILE "Belgeler\Licenses" })
+    ) | Where-Object { $_ } | Select-Object -Unique
 
     $licenseSourceDir = $null
     foreach ($cand in $candidateDirs) {
