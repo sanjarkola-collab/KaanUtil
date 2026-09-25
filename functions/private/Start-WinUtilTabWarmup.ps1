@@ -16,8 +16,10 @@ function Start-WinUtilTabWarmup {
     # Win11ISO is left out: building it runs the existing work check, which raises the resume
     # prompt while the user is on another tab. That check belongs to opening the tab, not warming
     # it.
+    # The two Crysis tabs render 77 generated entries between them; left out of the warmup, the
+    # first click on either paid for the whole build while the window stood still.
     $pending = [System.Collections.Queue]::new()
-    foreach ($tab in @("Tweaks", "Config", "AppX")) {
+    foreach ($tab in @("Tweaks", "Config", "AppX", "CrysisConfig", "CrysisTweaks")) {
         if (-not $sync.InitializedTabs[$tab]) {
             $pending.Enqueue($tab)
         }
