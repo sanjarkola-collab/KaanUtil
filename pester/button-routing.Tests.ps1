@@ -87,3 +87,88 @@ Describe "Work button preflight" {
         Should -Invoke Confirm-WPFUpdatesdisable -Times 1 -Exactly
     }
 }
+
+Describe "Switch-driven buttons" {
+    BeforeAll {
+        function Invoke-WPFPresets {
+            param(
+                [Parameter(Position = 0)][Array]$preset = $null,
+                [Parameter(Position = 1)][bool]$imported = $false,
+                [Parameter(Position = 2)][string]$checkboxfilterpattern = "**"
+            )
+        }
+        function Invoke-WPFTab { param([string]$ClickedTab) }
+        function Invoke-WPFInstall { }
+    }
+
+    BeforeEach {
+        $script:sync = [Hashtable]::Synchronized(@{
+            ActiveJob = $null
+            configs = @{ feature = @{} }
+        })
+        Mock Step-WinUtilJob { }
+        Mock Write-WinUtilErrorRecord { }
+        Mock Invoke-WPFPresets { }
+        Mock Invoke-WPFTab { }
+        Mock Invoke-WPFInstall { }
+    }
+
+    AfterEach {
+        Remove-Variable -Name sync -Scope Script -ErrorAction SilentlyContinue
+    }
+
+    It "selects the <Button> bundle from preset <Preset>" -TestCases @(
+        @{ Button = "WPFBundleDeveloper"; Preset = "KaanDeveloper" }
+        @{ Button = "WPFBundleGamer"; Preset = "KaanGamer" }
+        @{ Button = "WPFBundleSecurity"; Preset = "KaanSecurity" }
+        @{ Button = "WPFBundleOffice"; Preset = "KaanOffice" }
+    ) {
+        param($Button, $Preset)
+
+        Invoke-WPFButton -Button $Button
+
+        Should -Invoke Invoke-WPFPresets -Times 1 -Exactly -ParameterFilter {
+            @($preset)[0] -eq $Preset -and $checkboxfilterpattern -eq "WPFInstall*" -and -not $imported
+        }
+    }
+
+    It "names only presets that preset.json defines" {
+        $presets = Get-Content -Path (Join-Path $script:repoRoot "config\preset.json") -Raw -Encoding UTF8 | ConvertFrom-Json
+        $source = Get-Content -Path (Join-Path $script:repoRoot "functions\public\Invoke-WPFButton.ps1") -Raw
+        $named = @([regex]::Matches($source, 'Invoke-WPFPresets\s+"([^"]+)"') | ForEach-Object { $_.Groups[1].Value })
+
+        $named.Count | Should -BeGreaterThan 0
+        $missing = @($named | Where-Object { $null -eq $presets.PSObject.Properties[$_] })
+        $missing | Should -BeNullOrEmpty
+    }
+
+    It "clears the Tweaks selection from its Temizle button" {
+        Invoke-WPFButton -Button "WPFClearTweaksSelection"
+
+        Should -Invoke Invoke-WPFPresets -Times 1 -Exactly -ParameterFilter {
+            $imported -and $checkboxfilterpattern -eq "WPFTweak*" -and $null -eq $preset
+        }
+    }
+
+    It "no longer carries the removed upstream and orphaned buttons" {
+        $source = Get-Content -Path (Join-Path $script:repoRoot "functions\public\Invoke-WPFButton.ps1") -Raw
+        foreach ($removed in @("WPFOOSUbutton", "Invoke-WPFOOSU", "WPFBundleLicensed", "WPFApplyLicensesNow", "-Label")) {
+            $source | Should -Not -Match ([regex]::Escape($removed))
+        }
+    }
+
+    It "matches button names the same way on Turkish Windows" {
+        # A wildcard switch compares with the current culture, where 'I' and 'i' differ
+        $culture = [System.Threading.Thread]::CurrentThread.CurrentCulture
+        try {
+            [System.Threading.Thread]::CurrentThread.CurrentCulture = [System.Globalization.CultureInfo]::GetCultureInfo("tr-TR")
+            Invoke-WPFButton -Button "WPFinstall"
+            Invoke-WPFButton -Button "WPFTab1BT"
+        } finally {
+            [System.Threading.Thread]::CurrentThread.CurrentCulture = $culture
+        }
+
+        Should -Invoke Invoke-WPFInstall -Times 1 -Exactly
+        Should -Invoke Invoke-WPFTab -Times 1 -Exactly
+    }
+}

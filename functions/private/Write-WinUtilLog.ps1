@@ -9,27 +9,36 @@ function Write-WinUtilLog {
         active session log, entries go through the host so the transcript records them without a
         competing file write. Standalone callers use a named mutex to serialize direct appends.
 
+        An ERROR entry written inside a job worker counts against that job, so a step that fails
+        without throwing still ends the job with its error count rather than a checkmark.
+
     .PARAMETER Message
         The message to write.
 
     .PARAMETER Level
-        The severity level for the log entry.
+        The severity level for the log entry. SUCCESS is an INFO entry that reads as a success.
 
     .PARAMETER Component
         The WinUtil component producing the log entry.
+
+    .PARAMETER Echo
+        Also show the entry on the console in the colour of its level, whether or not the file
+        takes it. Write-KaanUiLog uses this: Kaan handlers report their progress on the console.
 
     #>
     param (
         [Parameter(Mandatory = $true)]
         [string]$Message,
 
-        [ValidateSet("INFO", "WARN", "ERROR", "DEBUG")]
+        [ValidateSet("INFO", "SUCCESS", "WARN", "ERROR", "DEBUG")]
         [string]$Level = "INFO",
 
         [string]$Component = "WinUtil",
 
         # Continuation of an error already counted, such as a stack frame
-        [switch]$Detail
+        [switch]$Detail,
+
+        [switch]$Echo
     )
 
     # UI performance diagnostics are useful to developers but are too noisy for the release
@@ -45,6 +54,18 @@ function Write-WinUtilLog {
     if ($Level -eq "ERROR" -and -not $Detail -and $global:WinUtilIsJobWorker) {
         $global:WinUtilJobErrorCount++
     }
+
+    $timestamp = Get-Date -Format "yyyy-MM-dd HH:mm:ss.fff"
+    $line = "[$timestamp] [$Level] [$Component] $Message"
+    $hostColour = switch ($Level) {
+        "SUCCESS" { "Green" }
+        "WARN"    { "Yellow" }
+        "ERROR"   { "Red" }
+        "DEBUG"   { "DarkGray" }
+        default   { "Cyan" }
+    }
+    # Set once the line has reached the host, so an echoed entry is never printed twice
+    $shownOnHost = $false
 
     try {
         $logPath = $null
@@ -79,17 +100,17 @@ function Write-WinUtilLog {
             return
         }
 
+        # The transcript owns this file and records whatever reaches the host. Appending to it
+        # as well fails with a sharing violation.
+        if (-not [string]::IsNullOrWhiteSpace($transcriptPath) -and $logPath -eq $transcriptPath) {
+            if ($Echo) { Write-Host $line -ForegroundColor $hostColour } else { Write-Host $line }
+            $shownOnHost = $true
+            return
+        }
+
         $logDirectory = Split-Path -Path $logPath -Parent
         if (-not (Test-Path $logDirectory)) {
             New-Item -Path $logDirectory -ItemType Directory -Force | Out-Null
-        }
-
-        $timestamp = Get-Date -Format "yyyy-MM-dd HH:mm:ss.fff"
-        $line = "[$timestamp] [$Level] [$Component] $Message"
-
-        if (-not [string]::IsNullOrWhiteSpace($transcriptPath) -and $logPath -eq $transcriptPath) {
-            Write-Host $line
-            return
         }
 
         $mutex = [System.Threading.Mutex]::new($false, "WinUtilSessionLog")
@@ -105,18 +126,24 @@ function Write-WinUtilLog {
             if (-not $held) {
                 # Writing anyway is what interleaves lines, and the wait only times out when
                 # contention is at its worst
-                Write-Host $line
+                if ($Echo) { Write-Host $line -ForegroundColor $hostColour } else { Write-Host $line }
+                $shownOnHost = $true
                 return
             }
 
             Add-Content -Path $logPath -Value $line -Encoding UTF8 -ErrorAction Stop
         } catch [System.IO.IOException] {
-            Write-Host $line
+            if ($Echo) { Write-Host $line -ForegroundColor $hostColour } else { Write-Host $line }
+            $shownOnHost = $true
         } finally {
             if ($held) { $mutex.ReleaseMutex() }
             $mutex.Dispose()
         }
     } catch {
         Write-Warning "Unable to write WinUtil log entry: $($_.Exception.Message)"
+    } finally {
+        if ($Echo -and -not $shownOnHost) {
+            Write-Host $line -ForegroundColor $hostColour
+        }
     }
 }

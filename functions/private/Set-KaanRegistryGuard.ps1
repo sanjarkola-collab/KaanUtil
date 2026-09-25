@@ -27,20 +27,22 @@ function Get-KaanRegistryLockName {
 function Invoke-KaanGuardedRegistryWrite {
     <#
     .SYNOPSIS
-        Bir registry yazmasini, ayni degere yazan diger motorlara karsi seri hale getirir.
+        Crysis motorunun bir registry yazmasini, ayni degere yazan diger Crysis yazmalarina
+        karsi seri hale getirir.
     .DESCRIPTION
-        GOREV 3 (Conflict Guard). tweaks.json motoru (Set-WinUtilRegistry) ve Crysis
-        motoru (Set-KaanRegistry) ayni (Path, Name) ciftini hedefleyebiliyor - olculen
-        dort ornek: TailoredExperiencesWithDiagnosticDataEnabled, DisableAIFeatures,
-        AdvertisingInfo\Enabled ve Search\BingSearchEnabled.
+        Bu kilidi Crysis motoru alir: Set-KaanRegistry ve Invoke-KaanDeclarativeTweak.
+        Iki Crysis yazmasi ayri runspace'lerde ayni (Path, Name) degerine ulastiginda
+        "oku -> yedekle -> yaz" dizisi ic ice gecebilir; gec yazan kazanir ama erken yazanin
+        aldigi YEDEK zaten degismis degeri kaydeder ve geri alma yanlis degeri yukler. Deger
+        basina isimlendirilmis mutex bunu engeller.
 
-        Iki motor ayri runspace'lerde calistiginda "oku -> yedekle -> yaz" dizisi
-        ic ice gecebiliyor; sonuc: gec yazan kazaniyor ama erken yazanin aldigi
-        YEDEK zaten degistirilmis degeri kaydediyor, dolayisiyla geri alma yanlis
-        degeri geri yukluyor. Deger basina isimlendirilmis mutex bunu engeller.
+        tweaks.json motoru (Set-WinUtilRegistry) bu kilidi ALMAZ. Iki motorun ayni degere
+        yazmasini yapilandirma engeller: her registry degerinin tek sahibi vardir ve ortak
+        deger yalniz ayni ExclusiveGroup icinde olabilir (pester/kaan-config.Tests.ps1 denetler;
+        ayni gruptan iki secim Get-KaanSelectionPlan ile reddedilir).
 
-        Ayrica $sync.KaanRegistryOwners uzerinde son yazan sahibi tutulur; farkli bir
-        motor ayni degeri ezdiginde bu SESSIZ kalmaz, uyari olarak gunluge duser.
+        Ayrica $sync.KaanRegistryOwners uzerinde son yazan sahibi tutulur; baska bir Crysis
+        ayari ayni degeri ezdiginde bu SESSIZ kalmaz, uyari olarak gunluge duser.
     .PARAMETER Owner
         Yazmayi yapan ayarin anahtari (orn. WPFTweaksTelemetry). Sahiplik gunlugu icin.
     .PARAMETER Write
@@ -103,74 +105,108 @@ function Invoke-KaanGuardedRegistryWrite {
 function Get-KaanDeclaredTweakConflicts {
     <#
     .SYNOPSIS
-        crysistweaks.json'daki "Conflicts" bildirimlerinden cift yonlu catisma haritasi kurar.
+        Ayarlar arasindaki catismalari yapilandirmadan cikarir.
+    .DESCRIPTION
+        Iki tur catisma dondurulur:
+
+          Registry  Iki ayar ayni Path|Name degerine FARKLI degerler yazar. Ayni degeri yazan iki
+                    ayar catismaz; hangisi once calisirsa calissin sonuc aynidir. Ayni
+                    ExclusiveGroup'taki ayarlar burada sayilmaz: o gruptan yalniz tek secime
+                    Get-KaanSelectionPlan izin verir.
+          Declared  Ayarin "Conflicts" listesi. crysistweaks.json _meta'ya gore bilgi amaclidir;
+                    plan bunlari dusurmez, yalniz gunluge yazar.
+
+        tweaks.json, crysistweaks.json ve crysisconfig.json'daki "registry" bloklari taranir.
+        Combobox ayarinin "Values" tablosu secime gore degisir; baska bir yazici her zaman
+        ondan farkli sayilir.
     .OUTPUTS
-        [hashtable] anahtar -> catisan anahtarlarin kumesi (HashSet[string]).
+        [hashtable] ayar -> [hashtable] rakip -> 'Registry' | 'Declared'. Anahtarlar buyuk/kucuk
+        harf duyarsiz ve kulturden bagimsizdir.
     #>
     [CmdletBinding()]
     param()
 
-    $map = @{}
-    if ($null -eq $sync -or $null -eq $sync.configs -or $null -eq $sync.configs.crysistweaks) {
+    $ignoreCase = [System.StringComparer]::OrdinalIgnoreCase
+    $map = [System.Collections.Hashtable]::new($ignoreCase)
+    if ($null -eq $sync -or $null -eq $sync.configs) {
         return $map
     }
 
     $addPair = {
-        param($left, $right)
-        foreach ($pair in @(@($left, $right), @($right, $left))) {
+        param($Left, $Right, $Kind)
+        foreach ($pair in @(@($Left, $Right), @($Right, $Left))) {
             $from = [string]$pair[0]
             $to = [string]$pair[1]
             if (-not $map.ContainsKey($from)) {
-                $map[$from] = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+                $map[$from] = [System.Collections.Hashtable]::new($ignoreCase)
             }
-            [void]$map[$from].Add($to)
-        }
-    }
-
-    foreach ($configName in @('crysistweaks', 'crysisconfig', 'tweaks')) {
-        $config = $sync.configs.$configName
-        if ($null -eq $config) { continue }
-        foreach ($entry in $config.PSObject.Properties) {
-            if ($entry.Name -like '_*') { continue }
-            foreach ($conflict in @($entry.Value.Conflicts)) {
-                if ([string]::IsNullOrWhiteSpace([string]$conflict)) { continue }
-                & $addPair $entry.Name ([string]$conflict)
+            # Registry is the stronger finding and is never turned back into Declared
+            if ($Kind -eq 'Registry' -or -not $map[$from].ContainsKey($to)) {
+                $map[$from][$to] = $Kind
             }
         }
     }
 
-    # --- Bildirilmemis catismalari OTOMATIK turet ---------------------------
-    # Artik TUM yapilandirmalardaki (crysistweaks, crysisconfig, tweaks) registry
-    # hedefleri (Path|Name) taranir ve ayni hedefi yazan her anahtar cifti otomatik
-    # olarak catisma sayilir.
-    $targets = @{}
-    foreach ($configName in @('crysistweaks', 'crysisconfig', 'tweaks')) {
+    $configNames = @('tweaks', 'crysistweaks', 'crysisconfig')
+
+    # Path|Name -> every entry writing it, with the value it writes and its ExclusiveGroup
+    $targets = [System.Collections.Hashtable]::new($ignoreCase)
+    foreach ($configName in $configNames) {
         $config = $sync.configs.$configName
         if ($null -eq $config) { continue }
 
         foreach ($entry in $config.PSObject.Properties) {
-            if ($entry.Name -like '_*') { continue }
+            if ($entry.Name.StartsWith('_', [System.StringComparison]::Ordinal)) { continue }
+            $group = [string]$entry.Value.ExclusiveGroup
+
             foreach ($item in @($entry.Value.registry)) {
                 if ($null -eq $item) { continue }
                 $path = [string]$item.Path
                 $name = [string]$item.Name
                 if ([string]::IsNullOrWhiteSpace($path) -or [string]::IsNullOrWhiteSpace($name)) { continue }
 
-                $targetKey = "$path|$name".ToLowerInvariant()
-                if (-not $targets.ContainsKey($targetKey)) {
-                    $targets[$targetKey] = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+                $type = if ([string]::IsNullOrWhiteSpace([string]$item.Type)) { 'DWORD' } else { ([string]$item.Type).ToUpperInvariant() }
+                $signature = if ($null -ne $item.PSObject.Properties['Value']) {
+                    "$type=$([string]$item.Value)"
+                } else {
+                    # A combobox (Values) or an entry without a fixed value writes whatever is
+                    # picked at run time, so it matches no other writer
+                    "$type~$($entry.Name)"
                 }
-                [void]$targets[$targetKey].Add($entry.Name)
+
+                $targetKey = "$path|$name"
+                if (-not $targets.ContainsKey($targetKey)) {
+                    $targets[$targetKey] = New-Object System.Collections.Generic.List[object]
+                }
+                $targets[$targetKey].Add([pscustomobject]@{ Owner = [string]$entry.Name; Signature = $signature; Group = $group })
             }
         }
     }
 
-    foreach ($owners in $targets.Values) {
-        if ($owners.Count -lt 2) { continue }
-        $list = @($owners)
-        for ($i = 0; $i -lt $list.Count; $i++) {
-            for ($j = $i + 1; $j -lt $list.Count; $j++) {
-                & $addPair $list[$i] $list[$j]
+    foreach ($writers in $targets.Values) {
+        if ($writers.Count -lt 2) { continue }
+        for ($i = 0; $i -lt $writers.Count; $i++) {
+            for ($j = $i + 1; $j -lt $writers.Count; $j++) {
+                $left = $writers[$i]
+                $right = $writers[$j]
+                if ([string]::Equals($left.Owner, $right.Owner, [System.StringComparison]::OrdinalIgnoreCase)) { continue }
+                if (-not [string]::IsNullOrWhiteSpace($left.Group) -and
+                    [string]::Equals($left.Group, $right.Group, [System.StringComparison]::OrdinalIgnoreCase)) { continue }
+                # The same value written twice ends in the same state whichever runs first
+                if ([string]::Equals($left.Signature, $right.Signature, [System.StringComparison]::Ordinal)) { continue }
+                & $addPair $left.Owner $right.Owner 'Registry'
+            }
+        }
+    }
+
+    foreach ($configName in $configNames) {
+        $config = $sync.configs.$configName
+        if ($null -eq $config) { continue }
+        foreach ($entry in $config.PSObject.Properties) {
+            if ($entry.Name.StartsWith('_', [System.StringComparison]::Ordinal)) { continue }
+            foreach ($conflict in @($entry.Value.Conflicts)) {
+                if ([string]::IsNullOrWhiteSpace([string]$conflict)) { continue }
+                & $addPair $entry.Name ([string]$conflict) 'Declared'
             }
         }
     }
@@ -182,109 +218,208 @@ function Get-KaanDeclaredTweakConflicts {
 function Resolve-KaanSelectionConflicts {
     <#
     .SYNOPSIS
-        Ayni registry degerini hedefleyen iki ayarin AYNI calistirmada uygulanmasini engeller.
+        Ayni registry degerine farkli degerler yazan iki ayarin ayni calistirmada uygulanmasini onler.
     .DESCRIPTION
-        GOREV 3'un $sync.selectedTweaks tarafi. Bir uygulama plani hem bir Crysis
-        ayarini hem de onunla catisan bir tweaks.json ayarini iceriyorsa, ikisi ayni
-        degeri farkli degerlere yazar ve sonuc calistirma sirasina gore degisir
-        (yarissiz ama belirsiz sonuc).
+        Secim sirasinda ONCE gelen korunur. Sonra gelen ve onunla 'Registry' turunde catisan
+        ayar bu calistirmanin planindan cikarilir ve gunluge WARN olarak yazilir; sessizce
+        dusurulmez. 'Declared' (bilgi amacli) catismalar plani degistirmez, INFO olarak yazilir.
 
-        Cozum: Crysis ayari onceliklidir (daha genis kapsamli ve geri alinabilir
-        durumu kendisi yedekler); catisan tweaks.json esi PLANDAN CIKARILIR ve
-        $sync.selectedTweaks ile onay kutusu bu gercegi yansitacak sekilde guncellenir.
-        Cikarilan her oge gunluge yazilir - sessizce dusurulmez.
+        Secim listeleri ve onay kutulari DEGISTIRILMEZ: plan yalniz bu calistirmayi etkiler,
+        kullanicinin secimi oldugu gibi kalir.
+
+        Bos ve yinelenen anahtarlar atlanir.
     .PARAMETER SelectedKeys
-        Uygulanmak uzere secilmis anahtarlar.
+        Uygulanmak uzere secilmis anahtarlar, secim sirasinda.
+    .PARAMETER Component
+        Gunluk satirlarinin bileseni.
     .OUTPUTS
-        [string[]] Catismasi giderilmis anahtar listesi.
+        [string[]] Plana giren anahtarlar, secim sirasinda.
     #>
     [CmdletBinding()]
     param(
-        [Parameter(Mandatory = $true)][AllowEmptyCollection()][string[]]$SelectedKeys
+        [Parameter(Mandatory = $true)][AllowEmptyCollection()][AllowNull()][string[]]$SelectedKeys,
+        [string]$Component = "ConflictGuard"
     )
 
+    $kept = New-Object System.Collections.Generic.List[string]
+    $seen = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
     $conflictMap = Get-KaanDeclaredTweakConflicts
-    if ($conflictMap.Count -eq 0) { return $SelectedKeys }
 
-    $crysisKeys = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
-    if ($null -ne $sync -and $null -ne $sync.configs) {
-        foreach ($cfgName in @('crysistweaks', 'crysisconfig')) {
-            if ($sync.configs.$cfgName) {
-                foreach ($entry in $sync.configs.$cfgName.PSObject.Properties) {
-                    if ($entry.Name -notlike '_*') { [void]$crysisKeys.Add($entry.Name) }
+    foreach ($key in @($SelectedKeys)) {
+        if ([string]::IsNullOrWhiteSpace($key)) { continue }
+        $key = $key.Trim()
+        if (-not $seen.Add($key)) { continue }
+
+        $rivals = $conflictMap[$key]
+        $droppedFor = $null
+        if ($null -ne $rivals) {
+            foreach ($winner in $kept) {
+                if (-not $rivals.ContainsKey($winner)) { continue }
+                if ($rivals[$winner] -eq 'Registry') {
+                    $droppedFor = $winner
+                    break
+                }
+                Write-WinUtilLog -Level "INFO" -Component $Component -Message "'$key' ve '$winner' ortak ayarlara dokunur (Conflicts); bu degerleri sonra calisan belirler."
+            }
+        }
+
+        if ($null -ne $droppedFor) {
+            Write-WinUtilLog -Level "WARN" -Component $Component -Message "'$key' bu calistirmanin planindan cikarildi: '$droppedFor' ayni registry degerine farkli bir deger yaziyor; secimde once gelen korundu."
+            continue
+        }
+        $kept.Add($key)
+    }
+
+    return $kept.ToArray()
+}
+
+
+function Get-KaanSelectionPlan {
+    <#
+    .SYNOPSIS
+        Secili ayarlarin calistirma planini kurar; sistemi degistirmez.
+    .DESCRIPTION
+        CrysisTweaks, CrysisConfig ve Tweaks uygulama yollarinin ortak on kontroludur.
+
+          Exclusive     Ayni ExclusiveGroup'tan birden fazla ayar secildi. Cagiran plani
+                        CALISTIRMAMALI: ard arda calisan iki ayardan sonuncusu digerini geri alir
+                        (DNS profilleri, GoodbyeDPI profilleri, Pagefile ayarla/sifirla, Canary
+                        kur/kaldir, Sysmon kural setleri, duvar kagidi ayarla/sifirla).
+          Dropped       Resolve-KaanSelectionConflicts'in bu calistirmadan cikardigi ayarlar.
+          Ordered       Calisma sirasi. CrysisConfig'te 'DNS' etiketli ayarlar once, 'DPI'
+                        etiketliler sonra, digerleri en son calisir: GoodbyeDPI DNS'ten once
+                        kurulursa servis eski cozumleyiciyle ayaga kalkar ve VPN bekcisi yanlis
+                        durumla eslesir. Ayni asamadakiler secim sirasini korur; diger
+                        yapilandirmalarin sirasi hic degismez.
+          Irreversible  Risk alani 'irreversible' olan ayarlar, Ordered sirasinda. Onayi cagiran
+                        ister.
+          Unknown       Hicbir yapilandirmada bulunamayan anahtarlar. Plandan cikarilmaz; eski
+                        adlari isleyicinin kendisi cozer.
+          Labels        Anahtar -> arayuzdeki ad, mesajlar icin.
+    .PARAMETER SelectedKeys
+        Secili anahtarlar, secim sirasinda.
+    .PARAMETER Component
+        Gunluk satirlarinin bileseni.
+    .OUTPUTS
+        [pscustomobject] Ordered, Exclusive, Dropped, Irreversible, Unknown, Labels
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)][AllowEmptyCollection()][AllowNull()][string[]]$SelectedKeys,
+        [string]$Component = "Plan"
+    )
+
+    $ignoreCase = [System.StringComparer]::OrdinalIgnoreCase
+    $entryOf = [System.Collections.Hashtable]::new($ignoreCase)
+    $labels = [System.Collections.Hashtable]::new($ignoreCase)
+    $seen = [System.Collections.Generic.HashSet[string]]::new($ignoreCase)
+    $unique = New-Object System.Collections.Generic.List[string]
+    $unknown = New-Object System.Collections.Generic.List[string]
+
+    foreach ($key in @($SelectedKeys)) {
+        if ([string]::IsNullOrWhiteSpace($key)) { continue }
+        $key = $key.Trim()
+        if (-not $seen.Add($key)) { continue }
+        $unique.Add($key)
+
+        $found = $null
+        if ($null -ne $sync -and $null -ne $sync.configs) {
+            foreach ($sourceName in @('crysisconfig', 'crysistweaks', 'tweaks')) {
+                $config = $sync.configs.$sourceName
+                if ($null -eq $config) { continue }
+                $property = $config.PSObject.Properties[$key]
+                if ($null -ne $property -and -not $property.Name.StartsWith('_', [System.StringComparison]::Ordinal)) {
+                    $found = [pscustomobject]@{ Source = $sourceName; Entry = $property.Value }
+                    break
                 }
             }
         }
+
+        $label = $key
+        if ($null -eq $found) {
+            $unknown.Add($key)
+        } else {
+            $entryOf[$key] = $found
+            $content = [string](@($found.Entry.Content) | Select-Object -First 1)
+            if (-not [string]::IsNullOrWhiteSpace($content)) { $label = $content }
+        }
+        $labels[$key] = $label
     }
 
-    $selectedSet = [System.Collections.Generic.HashSet[string]]::new([string[]]$SelectedKeys, [StringComparer]::OrdinalIgnoreCase)
-    $dropped = [System.Collections.Generic.List[string]]::new()
+    if ($unknown.Count -gt 0) {
+        Write-WinUtilLog -Level "INFO" -Component $Component -Message "Yapilandirmada bulunamayan anahtarlar isleyiciye oldugu gibi verilecek: $($unknown -join ', ')"
+    }
 
-    foreach ($key in $SelectedKeys) {
-        if (-not $crysisKeys.Contains($key)) { continue }
-        if (-not $conflictMap.ContainsKey($key)) { continue }
-        foreach ($rival in $conflictMap[$key]) {
-            if ($crysisKeys.Contains($rival)) { continue }   # iki Crysis ayari birbirini elemez
-            if ($selectedSet.Contains($rival) -and -not $dropped.Contains($rival)) {
-                $dropped.Add($rival)
-                Write-KaanUiLog -Level "WARN" -Component "ConflictGuard" -Message "'$rival' plandan cikarildi: '$key' ile ayni registry degerlerini hedefliyor ve Crysis ayari onceliklidir."
+    # Two entries of one ExclusiveGroup undo each other, whichever order they run in
+    $groupMembers = [System.Collections.Hashtable]::new($ignoreCase)
+    $groupOrder = New-Object System.Collections.Generic.List[string]
+    foreach ($key in $unique) {
+        $found = $entryOf[$key]
+        if ($null -eq $found) { continue }
+        $group = [string]$found.Entry.ExclusiveGroup
+        if ([string]::IsNullOrWhiteSpace($group)) { continue }
+        if (-not $groupMembers.ContainsKey($group)) {
+            $groupMembers[$group] = New-Object System.Collections.Generic.List[string]
+            $groupOrder.Add($group)
+        }
+        $groupMembers[$group].Add($key)
+    }
+
+    $exclusive = New-Object System.Collections.Generic.List[object]
+    foreach ($group in $groupOrder) {
+        $members = $groupMembers[$group]
+        if ($members.Count -lt 2) { continue }
+        $memberLabels = New-Object System.Collections.Generic.List[string]
+        foreach ($member in $members) { $memberLabels.Add([string]$labels[$member]) }
+        $exclusive.Add([pscustomobject]@{
+            Group  = $group
+            Keys   = $members.ToArray()
+            Labels = $memberLabels.ToArray()
+        })
+    }
+
+    $kept = @(Resolve-KaanSelectionConflicts -SelectedKeys $unique.ToArray() -Component $Component)
+    $keptSet = [System.Collections.Generic.HashSet[string]]::new([string[]]$kept, $ignoreCase)
+    $dropped = New-Object System.Collections.Generic.List[string]
+    foreach ($key in $unique) {
+        if (-not $keptSet.Contains($key)) { $dropped.Add($key) }
+    }
+
+    # DNS first, then DPI, then everything else; a stable sort keeps the selection order inside
+    # each phase. Only CrysisConfig carries these phases.
+    $ranked = New-Object System.Collections.Generic.List[object]
+    for ($index = 0; $index -lt $kept.Count; $index++) {
+        $key = [string]$kept[$index]
+        $phase = 3
+        $found = $entryOf[$key]
+        if ($null -ne $found -and $found.Source -eq 'crysisconfig') {
+            $tags = @(@($found.Entry.Tags) | ForEach-Object { [string]$_ })
+            if ($tags -contains 'DNS') {
+                $phase = 1
+            } elseif ($tags -contains 'DPI') {
+                $phase = 2
             }
         }
+        $ranked.Add([pscustomobject]@{ Key = $key; Phase = $phase; Index = $index })
     }
 
-    # --- 2. gecis: HER IKI TARAFI DA Crysis DISI olan catismalar --------------
-    # Yukaridaki dongu yalnizca bir tarafi Crysis olan catismalari cozuyor
-    # ("if (-not $crysisKeys.Contains($key)) { continue }"). Bu yuzden
-    # tweaks.json <-> tweaks.json catismalari haritada TURETILIYOR ama hicbir
-    # zaman UYGULANMIYORDU. Olculen ornek: WPFTweaksIPv46 (32),
-    # WPFTweaksTeredo (1) ve WPFTweaksDisableIPv6 (255) ucu de ayni
-    # HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip6\Parameters\DisabledComponents
-    # degerini FARKLI degerlere yaziyor; ucu birden secildiginde hepsi plana
-    # giriyor ve sonuc son yazana gore degisiyordu (deger bir BITMASK oldugu
-    # icin kullanici 33 beklerken 255 alabiliyordu). Ayrica birini geri almak
-    # <RemoveEntry> ile degeri tamamen sildigi icin digerlerinin ayarini da
-    # sessizce yok ediyordu.
-    #
-    # Oncelik kurali SECIM SIRASIDIR: listede ONCE gelen korunur, sonraki
-    # rakipler dusurulur. Deterministiktir ve dusen her oge gunluge yazilir.
-    $keptNonCrysis = [System.Collections.Generic.List[string]]::new()
-    foreach ($key in $SelectedKeys) {
-        if ($crysisKeys.Contains($key)) { continue }
-        if ($dropped.Contains($key)) { continue }
-        if (-not $conflictMap.ContainsKey($key)) { continue }
-
-        $isLoser = $false
-        foreach ($winner in $keptNonCrysis) {
-            if ($conflictMap[$key].Contains($winner)) {
-                $dropped.Add($key)
-                Write-KaanUiLog -Level "WARN" -Component "ConflictGuard" -Message "'$key' plandan cikarildi: '$winner' ile ayni registry degerini hedefliyor; secimde once gelen korundu."
-                $isLoser = $true
-                break
-            }
-        }
-        if (-not $isLoser) { $keptNonCrysis.Add($key) }
+    $ordered = New-Object System.Collections.Generic.List[string]
+    if ($ranked.Count -gt 0) {
+        foreach ($item in @($ranked | Sort-Object -Property Phase, Index)) { $ordered.Add([string]$item.Key) }
     }
 
-    if ($dropped.Count -eq 0) { return $SelectedKeys }
-
-    foreach ($rival in $dropped) { [void]$selectedSet.Remove($rival) }
-
-    # $sync.selectedTweaks ve onay kutusu gercek durumu yansitmali.
-    if ($null -ne $sync -and $null -ne $sync.selectedTweaks) {
-        foreach ($rival in $dropped) {
-            while ($sync.selectedTweaks.Contains($rival)) { [void]$sync.selectedTweaks.Remove($rival) }
-        }
-        if (Get-Command Update-KaanUiDispatch -ErrorAction SilentlyContinue) {
-            Update-KaanUiDispatch -Action {
-                foreach ($rival in $dropped) {
-                    $control = $sync[$rival]
-                    if ($null -ne $control -and $null -ne $control.PSObject.Properties['IsChecked']) {
-                        $control.IsChecked = $false
-                    }
-                }
-            }.GetNewClosure()
-        }
+    $irreversible = New-Object System.Collections.Generic.List[string]
+    foreach ($key in $ordered) {
+        $found = $entryOf[$key]
+        if ($null -ne $found -and [string]$found.Entry.Risk -eq 'irreversible') { $irreversible.Add($key) }
     }
 
-    return @($SelectedKeys | Where-Object { $selectedSet.Contains($_) })
+    return [pscustomobject]@{
+        Ordered      = $ordered.ToArray()
+        Exclusive    = $exclusive.ToArray()
+        Dropped      = $dropped.ToArray()
+        Irreversible = $irreversible.ToArray()
+        Unknown      = $unknown.ToArray()
+        Labels       = $labels
+    }
 }

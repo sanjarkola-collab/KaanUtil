@@ -78,7 +78,7 @@ function Start-WinUtilJob {
     }
 
     if ($blockedBy) {
-        Show-WinUtilMessage -Message "$blockedBy is still running. Wait for it to finish before starting another action." -Title "WinUtil" -Button "OK" -Icon "Warning" | Out-Null
+        Show-WinUtilMessage -Message "$blockedBy hala calisiyor. Baska bir islem baslatmadan once bitmesini bekleyin." -Title "KaanUtil" -Button "OK" -Icon "Warning" | Out-Null
         return $null
     }
 
@@ -110,8 +110,8 @@ function Start-WinUtilJob {
         ) -ScriptBlock {
         param($JobName, $JobLabel, $JobBody, $JobParameters, $JobRestoresAppList, $JobToken, $TimingStartIndex)
 
-        # Marks this runspace as the one doing the work, so a pause holds here and not in
-        # whoever asked for it
+        # Marks this runspace as the one doing the work, so the errors it logs count against this
+        # job and not against whoever asked for it
         $global:WinUtilIsJobWorker = $true
         $global:WinUtilJobErrorCount = 0
         $global:WinUtilJobWarningCount = 0
@@ -140,16 +140,16 @@ function Start-WinUtilJob {
             $newWarnings = $global:WinUtilJobWarningCount
             if ($newErrors -gt 0) {
                 Write-WinUtilLog -Level "WARN" -Component $JobName -Message "$JobName job finished in $($jobClock.ElapsedMilliseconds) ms with $newErrors error(s)."
-                Write-WinUtilJobBanner -Message "$JobLabel finished with $newErrors error(s), see the log" -Level "ERROR"
-                Step-WinUtilJob -Status "$JobName finished with $newErrors error(s)" -Percent 100 -State "Paused" -Overlay "warning"
+                Write-WinUtilJobBanner -Message "$JobLabel $newErrors hata ile bitti, gunluge bakin" -Level "ERROR"
+                Step-WinUtilJob -Status "$JobName $newErrors hata ile bitti" -Percent 100 -State "Paused" -Overlay "warning"
             } elseif ($newWarnings -gt 0) {
                 Write-WinUtilLog -Level "WARN" -Component $JobName -Message "$JobName job finished in $($jobClock.ElapsedMilliseconds) ms with $newWarnings warning(s)."
-                Write-WinUtilJobBanner -Message "$JobLabel finished with $newWarnings warning(s), see the log"
-                Step-WinUtilJob -Status "$JobName finished with $newWarnings warning(s)" -Percent 100 -State "Paused" -Overlay "warning"
+                Write-WinUtilJobBanner -Message "$JobLabel $newWarnings uyari ile bitti, gunluge bakin"
+                Step-WinUtilJob -Status "$JobName $newWarnings uyari ile bitti" -Percent 100 -State "Paused" -Overlay "warning"
             } else {
                 Write-WinUtilLog -Component $JobName -Message "$JobName job finished in $($jobClock.ElapsedMilliseconds) ms."
-                Write-WinUtilJobBanner -Message "$JobLabel finished"
-                Step-WinUtilJob -Status "$JobName finished" -Percent 100 -State "None" -Overlay "checkmark"
+                Write-WinUtilJobBanner -Message "$JobLabel tamamlandi"
+                Step-WinUtilJob -Status "$JobName tamamlandi" -Percent 100 -State "None" -Overlay "checkmark"
             }
         } catch {
             $jobClock.Stop()
@@ -157,8 +157,8 @@ function Start-WinUtilJob {
             # context and stack without counting it twice; unrelated earlier errors do not qualify.
             $errorAlreadyReported = $_.Exception.Data["WinUtilErrorReported"] -eq $true
             Write-WinUtilErrorRecord -ErrorRecord $_ -Component $JobName -Context "$JobName failed after $($jobClock.ElapsedMilliseconds) ms" -DetailOnly:$errorAlreadyReported
-            Write-WinUtilJobBanner -Message "$JobLabel failed: $($_.Exception.Message)" -Level "ERROR"
-            Step-WinUtilJob -Status "$JobName failed" -Percent 100 -State "Error" -Overlay "warning"
+            Write-WinUtilJobBanner -Message "$JobLabel basarisiz: $($_.Exception.Message)" -Level "ERROR"
+            Step-WinUtilJob -Status "$JobName basarisiz" -Percent 100 -State "Error" -Overlay "warning"
         } finally {
             $jobResult = [pscustomobject]@{
                 Token = $JobToken
@@ -211,8 +211,8 @@ function Start-WinUtilJob {
         try {
             Write-WinUtilErrorRecord -ErrorRecord $scheduleError -Component $Name -Context "Could not schedule $Name"
             $sync.LastJobResult = [pscustomobject]@{ Token = $jobToken; Errors = 1; Warnings = 0 }
-            Write-WinUtilJobBanner -Message "$label could not start" -Level "ERROR"
-            Step-WinUtilJob -Status "$Name could not start" -Percent 100 -State "Error" -Overlay "warning"
+            Write-WinUtilJobBanner -Message "$label baslatilamadi" -Level "ERROR"
+            Step-WinUtilJob -Status "$Name baslatilamadi" -Percent 100 -State "Error" -Overlay "warning"
         } catch {
             Write-WinUtilLog -Level "WARN" -Component $Name -Message "Could not report that $Name failed to start: $($_.Exception.Message)"
         } finally {

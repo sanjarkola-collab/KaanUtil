@@ -1,0 +1,543 @@
+#===========================================================================
+# Tests - Crysis apply jobs, selection plans, DryRun switch and UI dispatch
+#
+# Nothing here changes the machine: every Crysis handler is a stub, the job layer's runspace is
+# replaced by running its body inline, and log lines go to a file under %TEMP%.
+
+BeforeAll {
+    $script:repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
+
+    Add-Type -AssemblyName PresentationFramework
+    Add-Type -AssemblyName PresentationCore
+    Add-Type -AssemblyName WindowsBase
+
+    # Each file loads what it uses, so it passes on its own and in any order
+    foreach ($relative in @(
+        "functions\private\Write-WinUtilLog.ps1",
+        "functions\private\Write-KaanUiLog.ps1",
+        "functions\private\Write-WinUtilErrorRecord.ps1",
+        "functions\private\Measure-WinUtilStep.ps1",
+        "functions\private\Start-WinUtilJob.ps1",
+        "functions\private\Set-KaanRegistryGuard.ps1",
+        "functions\private\Update-KaanDryRunIndicator.ps1",
+        "functions\private\Update-KaanUiDispatch.ps1",
+        "functions\public\Invoke-WPFUIThread.ps1",
+        "functions\public\Invoke-WPFButton.ps1"
+    )) {
+        . (Join-Path $script:repoRoot $relative)
+    }
+
+    function Invoke-WPFRunspace { param($ScriptBlock, $ArgumentList, $ParameterList) }
+    function Write-WinUtilJobBanner { param([string]$Message, [string]$Level) }
+    function Step-WinUtilJob { param([string]$Status, [int]$Percent = -1, [string]$State, [string]$Overlay, [switch]$Hide) }
+    function Show-WinUtilMessage { param($Message, $Title, $Button, $Icon) }
+    function Invoke-KaanCrysisTweak { param([string]$TweakKey, [switch]$Undo, [switch]$DryRun) }
+    function Invoke-KaanCrysisConfigAction { param([string]$ActionKey, [object]$ToggleState, [switch]$Undo, [switch]$DryRun) }
+    function Invoke-WPFPresets { param($preset, $imported, $checkboxfilterpattern) }
+
+    function script:Read-KaanConfig {
+        param([string]$Name)
+        Get-Content -Path (Join-Path $script:repoRoot "config\$Name.json") -Raw -Encoding UTF8 | ConvertFrom-Json
+    }
+
+    $script:realConfigs = @{
+        crysisconfig = Read-KaanConfig -Name "crysisconfig"
+        crysistweaks = Read-KaanConfig -Name "crysistweaks"
+        tweaks       = Read-KaanConfig -Name "tweaks"
+        preset       = Read-KaanConfig -Name "preset"
+    }
+
+    function script:New-KaanTestSync {
+        param([hashtable]$Configs = $script:realConfigs)
+        $logRoot = Join-Path ([System.IO.Path]::GetTempPath()) "kaan-jobs-$([guid]::NewGuid())"
+        $global:sync = [hashtable]::Synchronized(@{
+            configs = $Configs
+            logPath = Join-Path $logRoot "logs\winutil_test.log"
+            LoggedErrors = [System.Collections.ArrayList]::Synchronized([System.Collections.ArrayList]::new())
+            ActiveJob = $null
+            DryRun = $false
+            selectedCrysisTweaks = [System.Collections.Generic.List[string]]::new()
+            selectedCrysisConfigs = [System.Collections.Generic.List[string]]::new()
+        })
+        $script:logRoot = $logRoot
+    }
+
+    # The job layer hands its worker body to Invoke-WPFRunspace; running that body here is the
+    # worker, including its error counting and its finish reporting
+    function script:Invoke-CapturedJob {
+        $jobArgs = $script:capturedRunspaceArgs
+        & $script:capturedRunspaceBody `
+            -JobName $jobArgs["JobName"] `
+            -JobLabel $jobArgs["JobLabel"] `
+            -JobBody $jobArgs["JobBody"] `
+            -JobParameters $jobArgs["JobParameters"] `
+            -JobRestoresAppList $false `
+            -JobToken $jobArgs["JobToken"] `
+            -TimingStartIndex 0
+    }
+}
+
+AfterAll {
+    Remove-Variable -Name sync -Scope Global -ErrorAction SilentlyContinue
+}
+
+Describe "Start-KaanCrysisApplyJob" {
+    BeforeEach {
+        New-KaanTestSync
+        $script:capturedRunspaceBody = $null
+        $script:capturedRunspaceArgs = $null
+        $script:handlerCalls = [System.Collections.Generic.List[object]]::new()
+
+        Mock Write-Host { }
+        Mock Write-WinUtilJobBanner { }
+        Mock Step-WinUtilJob { }
+        Mock Invoke-WPFUIThread { }
+        Mock Invoke-WPFRunspace {
+            $script:capturedRunspaceBody = $ScriptBlock
+            $script:capturedRunspaceArgs = @{}
+            foreach ($parameter in $ParameterList) {
+                $script:capturedRunspaceArgs[$parameter[0]] = $parameter[1]
+            }
+            [pscustomobject]@{ MockHandle = $true }
+        }
+        Mock Invoke-KaanCrysisTweak {
+            $script:handlerCalls.Add([pscustomobject]@{ Key = $TweakKey; DryRun = [bool]$DryRun })
+            switch ($TweakKey) {
+                "Throws"        { throw "handler blew up" }
+                "SelfReported"  { Write-KaanUiLog -Level "ERROR" -Component "Test" -Message "self reported"; return $false }
+                "SilentFalse"   { return $false }
+                default         { return $true }
+            }
+        }
+    }
+
+    AfterEach {
+        Remove-Item -Path $script:logRoot -Recurse -Force -ErrorAction SilentlyContinue
+        $global:WinUtilIsJobWorker = $false
+        $global:WinUtilJobErrorCount = 0
+    }
+
+    It "runs every entry after one throws and counts each failure once" {
+        Start-KaanCrysisApplyJob -Kind "Tweaks" -Keys @("First", "Throws", "SelfReported", "SilentFalse", "Last") -Name "CrysisTweaks"
+        Invoke-CapturedJob
+
+        @($script:handlerCalls | ForEach-Object { $_.Key }) | Should -Be @("First", "Throws", "SelfReported", "SilentFalse", "Last")
+        $sync.LastJobResult.Errors | Should -Be 3
+        Should -Invoke Step-WinUtilJob -Times 1 -Exactly -ParameterFilter {
+            $Status -eq "CrysisTweaks basarisiz" -and $State -eq "Error"
+        }
+        Should -Invoke Step-WinUtilJob -Times 0 -Exactly -ParameterFilter { $Overlay -eq "checkmark" }
+        Should -Invoke Write-WinUtilJobBanner -Times 1 -Exactly -ParameterFilter {
+            $Level -eq "ERROR" -and $Message -like "*3/5 oge basarisiz: Throws, SelfReported, SilentFalse*"
+        }
+        $sync.ActiveJob | Should -BeNullOrEmpty
+    }
+
+    It "finishes with a checkmark when every entry succeeds" {
+        Start-KaanCrysisApplyJob -Kind "Tweaks" -Keys @("One", "Two") -Name "CrysisTweaks"
+        Invoke-CapturedJob
+
+        $sync.LastJobResult.Errors | Should -Be 0
+        Should -Invoke Step-WinUtilJob -Times 1 -Exactly -ParameterFilter {
+            $Status -eq "CrysisTweaks tamamlandi" -and $Overlay -eq "checkmark"
+        }
+    }
+
+    It "hands every handler the DryRun state read when the job started" {
+        $sync.DryRun = $true
+        Start-KaanCrysisApplyJob -Kind "Tweaks" -Keys @("One", "Two") -Name "CrysisTweaks"
+        # A change after the start must not reach a job that is already running
+        $sync.DryRun = $false
+        Invoke-CapturedJob
+
+        @($script:handlerCalls | Where-Object { -not $_.DryRun }).Count | Should -Be 0
+        $script:handlerCalls.Count | Should -Be 2
+    }
+
+    It "passes a switch's new state and puts the switch back when the action fails" {
+        Mock Invoke-KaanCrysisConfigAction {
+            $script:handlerCalls.Add([pscustomobject]@{ Key = $ActionKey; ToggleState = $ToggleState })
+            return $false
+        }
+
+        Start-KaanCrysisApplyJob -Kind "Configs" -Keys @("WPFKaanVpnGuardToggle") -Name "VPN Guard" -ToggleStates @{ WPFKaanVpnGuardToggle = $true }
+        Invoke-CapturedJob
+
+        $script:handlerCalls[0].ToggleState | Should -BeTrue
+        Should -Invoke Invoke-WPFUIThread -Times 1 -Exactly -ParameterFilter {
+            $Async -and $Parameters.ControlName -eq "WPFKaanVpnGuardToggle" -and $Parameters.State -eq $false
+        }
+    }
+
+    It "leaves a switch where it is when its action succeeded for real" {
+        Mock Invoke-KaanCrysisConfigAction { return $true }
+
+        Start-KaanCrysisApplyJob -Kind "Configs" -Keys @("WPFKaanVpnGuardToggle") -Name "VPN Guard" -ToggleStates @{ WPFKaanVpnGuardToggle = $false }
+        Invoke-CapturedJob
+
+        Should -Invoke Invoke-WPFUIThread -Times 0 -Exactly
+    }
+}
+
+Describe "Invoke-WPFCrysisApply" {
+    BeforeEach {
+        New-KaanTestSync
+        $script:startedKeys = $null
+        Mock Write-Host { }
+        Mock Show-WinUtilMessage { "OK" }
+        Mock Start-KaanCrysisApplyJob { $script:startedKeys = @($Keys) }
+    }
+
+    AfterEach {
+        Remove-Item -Path $script:logRoot -Recurse -Force -ErrorAction SilentlyContinue
+    }
+
+    It "refuses two entries of one ExclusiveGroup and starts nothing" {
+        $sync.selectedCrysisConfigs.Add("WPFCrysisNextDnsDoH")
+        $sync.selectedCrysisConfigs.Add("WPFCrysisCloudflareDoH")
+
+        Invoke-WPFCrysisApply -Kind "Configs"
+
+        Should -Invoke Start-KaanCrysisApplyJob -Times 0 -Exactly
+        Should -Invoke Show-WinUtilMessage -Times 1 -Exactly -ParameterFilter { $Icon -eq "Warning" -and $Message -like "*DNS Yapilandirmasi*" }
+        # The selection is the user's; a refused run does not edit it
+        $sync.selectedCrysisConfigs.Count | Should -Be 2
+    }
+
+    It "runs DNS before GoodbyeDPI and keeps the selection order otherwise" {
+        foreach ($key in @("WPFPagefileOptimize", "WPFDpiTurkNet", "WPFSetKaanWallpaper", "WPFCrysisNextDnsDoH")) {
+            $sync.selectedCrysisConfigs.Add($key)
+        }
+
+        Invoke-WPFCrysisApply -Kind "Configs"
+
+        $script:startedKeys | Should -Be @("WPFCrysisNextDnsDoH", "WPFDpiTurkNet", "WPFPagefileOptimize", "WPFSetKaanWallpaper")
+    }
+
+    It "asks before an irreversible entry and runs the rest when the answer is No" {
+        Mock Show-WinUtilMessage { "No" }
+        $sync.selectedCrysisTweaks.Add("WPFTweaksLsaProtection")
+        $sync.selectedCrysisTweaks.Add("WPFTweaksClearDefenderExclusions")
+
+        Invoke-WPFCrysisApply -Kind "Tweaks"
+
+        Should -Invoke Show-WinUtilMessage -Times 1 -Exactly -ParameterFilter { $Button -eq "YesNoCancel" }
+        $script:startedKeys | Should -Be @("WPFTweaksLsaProtection")
+    }
+
+    It "runs an irreversible entry only after Yes" {
+        Mock Show-WinUtilMessage { [System.Windows.MessageBoxResult]::Yes }
+        $sync.selectedCrysisTweaks.Add("WPFTweaksClearDefenderExclusions")
+        $sync.selectedCrysisTweaks.Add("WPFTweaksLsaProtection")
+
+        Invoke-WPFCrysisApply -Kind "Tweaks"
+
+        $script:startedKeys | Should -Be @("WPFTweaksClearDefenderExclusions", "WPFTweaksLsaProtection")
+    }
+
+    It "starts nothing when the irreversible prompt is cancelled" {
+        Mock Show-WinUtilMessage { "Cancel" }
+        $sync.selectedCrysisTweaks.Add("WPFTweaksClearDefenderExclusions")
+
+        Invoke-WPFCrysisApply -Kind "Tweaks"
+
+        Should -Invoke Start-KaanCrysisApplyJob -Times 0 -Exactly
+    }
+
+    It "does not ask in DryRun, where nothing irreversible can happen" {
+        $sync.DryRun = $true
+        $sync.selectedCrysisTweaks.Add("WPFTweaksClearDefenderExclusions")
+
+        Invoke-WPFCrysisApply -Kind "Tweaks"
+
+        Should -Invoke Show-WinUtilMessage -Times 0 -Exactly
+        $script:startedKeys | Should -Be @("WPFTweaksClearDefenderExclusions")
+    }
+
+    It "tells the user when nothing is selected" {
+        Invoke-WPFCrysisApply -Kind "Configs"
+
+        Should -Invoke Start-KaanCrysisApplyJob -Times 0 -Exactly
+        Should -Invoke Show-WinUtilMessage -Times 1 -Exactly
+    }
+}
+
+Describe "Crysis buttons and switches" {
+    BeforeEach {
+        New-KaanTestSync
+        Mock Write-Host { }
+        Mock Show-WinUtilMessage { "OK" }
+        Mock Step-WinUtilJob { }
+        Mock Start-KaanCrysisApplyJob { }
+        $toggle = New-Object System.Windows.Controls.Primitives.ToggleButton
+        $toggle.IsChecked = $true
+        $sync["WPFKaanVpnGuardToggle"] = $toggle
+    }
+
+    AfterEach {
+        Remove-Item -Path $script:logRoot -Recurse -Force -ErrorAction SilentlyContinue
+    }
+
+    It "runs a switch as a job with the state it was switched to" {
+        Invoke-WPFButton -Button "WPFKaanVpnGuardToggle"
+
+        Should -Invoke Start-KaanCrysisApplyJob -Times 1 -Exactly -ParameterFilter {
+            $Kind -eq "Configs" -and (@($Keys) -join ",") -eq "WPFKaanVpnGuardToggle" -and $ToggleStates["WPFKaanVpnGuardToggle"] -eq $true -and $Name -eq "VPN Guard: AKTIF"
+        }
+    }
+
+    It "puts a switch back when another job is running" {
+        $sync.ActiveJob = "Install"
+
+        Invoke-WPFButton -Button "WPFKaanVpnGuardToggle"
+
+        Should -Invoke Start-KaanCrysisApplyJob -Times 0 -Exactly
+        $sync["WPFKaanVpnGuardToggle"].IsChecked | Should -BeFalse
+        Should -Invoke Show-WinUtilMessage -Times 1 -Exactly -ParameterFilter { $Message -like "Install hala calisiyor*" }
+    }
+
+    It "runs a CrysisConfig button through the same failure-counting job" {
+        Invoke-WPFButton -Button "WPFRunDriverManager"
+
+        Should -Invoke Start-KaanCrysisApplyJob -Times 1 -Exactly -ParameterFilter {
+            $Kind -eq "Configs" -and (@($Keys) -join ",") -eq "WPFRunDriverManager" -and $ToggleStates.Count -eq 0
+        }
+    }
+
+    It "routes the Install tab's license button to the CrysisConfig licenses action" {
+        Invoke-WPFButton -Button "WPFInstallLicenses"
+
+        Should -Invoke Start-KaanCrysisApplyJob -Times 1 -Exactly -ParameterFilter {
+            (@($Keys) -join ",") -eq "WPFCrysisKaanLicenses"
+        }
+    }
+}
+
+Describe "DryRun switch" {
+    BeforeEach {
+        New-KaanTestSync
+        Mock Write-Host { }
+        Mock Show-WinUtilMessage { "OK" }
+        Mock Step-WinUtilJob { }
+
+        $dispatcher = [pscustomobject]@{ HasShutdownStarted = $false }
+        $dispatcher | Add-Member -MemberType ScriptMethod -Name CheckAccess -Value { $true }
+        $sync.Form = [pscustomobject]@{ Dispatcher = $dispatcher }
+
+        $script:toggle = New-Object System.Windows.Controls.Primitives.ToggleButton
+        $script:banner = New-Object System.Windows.Controls.TextBlock
+        $script:banner.Visibility = [System.Windows.Visibility]::Collapsed
+        $sync["WPFToggleDryRun"] = $script:toggle
+        $sync["WPFDryRunBanner"] = $script:banner
+    }
+
+    AfterEach {
+        Remove-Item -Path $script:logRoot -Recurse -Force -ErrorAction SilentlyContinue
+    }
+
+    It "turns DryRun on from the switch and shows the banner" {
+        $script:toggle.IsChecked = $true
+
+        Invoke-WPFButton -Button "WPFToggleDryRun"
+
+        $sync.DryRun | Should -BeTrue
+        $script:banner.Visibility | Should -Be ([System.Windows.Visibility]::Visible)
+    }
+
+    It "turns DryRun off again and hides the banner" {
+        $sync.DryRun = $true
+        $script:banner.Visibility = [System.Windows.Visibility]::Visible
+        $script:toggle.IsChecked = $false
+
+        Invoke-WPFButton -Button "WPFToggleDryRun"
+
+        $sync.DryRun | Should -BeFalse
+        $script:banner.Visibility | Should -Be ([System.Windows.Visibility]::Collapsed)
+    }
+
+    It "refuses to change DryRun under a running job and puts the switch back" {
+        $sync.ActiveJob = "CrysisTweaks"
+        $script:toggle.IsChecked = $true
+
+        Invoke-WPFButton -Button "WPFToggleDryRun"
+
+        $sync.DryRun | Should -BeFalse
+        $script:toggle.IsChecked | Should -BeFalse
+        Should -Invoke Show-WinUtilMessage -Times 1 -Exactly -ParameterFilter { $Message -like "*CrysisTweaks*" }
+    }
+
+    It "does nothing without a window or without the controls" {
+        $sync.Form = $null
+        $sync.DryRun = $true
+        { Update-KaanDryRunIndicator } | Should -Not -Throw
+        $script:banner.Visibility | Should -Be ([System.Windows.Visibility]::Collapsed)
+
+        $dispatcher = [pscustomobject]@{ HasShutdownStarted = $false }
+        $dispatcher | Add-Member -MemberType ScriptMethod -Name CheckAccess -Value { $true }
+        $sync.Form = [pscustomobject]@{ Dispatcher = $dispatcher }
+        $sync.Remove("WPFToggleDryRun")
+        $sync.Remove("WPFDryRunBanner")
+        { Update-KaanDryRunIndicator } | Should -Not -Throw
+    }
+}
+
+Describe "Selection plan" {
+    BeforeEach {
+        Mock Write-Host { }
+    }
+
+    AfterEach {
+        Remove-Item -Path $script:logRoot -Recurse -Force -ErrorAction SilentlyContinue
+    }
+
+    It "does not count two entries writing the same value as a conflict" {
+        $configs = @{
+            tweaks = [pscustomobject]@{
+                WPFTweaksA = [pscustomobject]@{ registry = @([pscustomobject]@{ Path = "HKLM:\SOFTWARE\Test"; Name = "Value"; Type = "DWord"; Value = "0" }) }
+                WPFTweaksB = [pscustomobject]@{ registry = @([pscustomobject]@{ Path = "hklm:\software\test"; Name = "value"; Type = "DWord"; Value = "0" }) }
+                WPFTweaksC = [pscustomobject]@{ registry = @([pscustomobject]@{ Path = "HKLM:\SOFTWARE\Test"; Name = "Value"; Type = "DWord"; Value = "1" }) }
+            }
+        }
+        New-KaanTestSync -Configs $configs
+
+        $map = Get-KaanDeclaredTweakConflicts
+
+        $map["WPFTweaksA"].ContainsKey("WPFTweaksB") | Should -BeFalse
+        $map["WPFTweaksA"]["WPFTweaksC"] | Should -Be "Registry"
+        $map["WPFTweaksB"]["WPFTweaksC"] | Should -Be "Registry"
+    }
+
+    It "leaves entries of one ExclusiveGroup to the group check and keeps declared conflicts informational" {
+        $configs = @{
+            crysisconfig = [pscustomobject]@{
+                WPFSetX   = [pscustomobject]@{ ExclusiveGroup = "X"; registry = @([pscustomobject]@{ Path = "HKCU:\T"; Name = "N"; Value = "1" }) }
+                WPFResetX = [pscustomobject]@{ ExclusiveGroup = "X"; registry = @([pscustomobject]@{ Path = "HKCU:\T"; Name = "N"; Value = "0" }) }
+                WPFOther  = [pscustomobject]@{ Conflicts = @("WPFSetX") }
+            }
+        }
+        New-KaanTestSync -Configs $configs
+
+        $map = Get-KaanDeclaredTweakConflicts
+        $map["WPFSetX"]["WPFOther"] | Should -Be "Declared"
+        $map["WPFSetX"].ContainsKey("WPFResetX") | Should -BeFalse
+
+        $plan = Get-KaanSelectionPlan -SelectedKeys @("WPFSetX", "WPFOther", "WPFResetX")
+        @($plan.Exclusive).Count | Should -Be 1
+        $plan.Exclusive[0].Group | Should -Be "X"
+        @($plan.Dropped).Count | Should -Be 0
+    }
+
+    It "drops the later of two entries writing different values without touching the selection" {
+        $configs = @{
+            tweaks = [pscustomobject]@{
+                WPFTweaksA = [pscustomobject]@{ registry = @([pscustomobject]@{ Path = "HKLM:\SOFTWARE\Test"; Name = "Value"; Value = "0" }) }
+                WPFTweaksC = [pscustomobject]@{ registry = @([pscustomobject]@{ Path = "HKLM:\SOFTWARE\Test"; Name = "Value"; Value = "1" }) }
+            }
+        }
+        New-KaanTestSync -Configs $configs
+        $sync.selectedTweaks = [System.Collections.Generic.List[string]]::new([string[]]@("WPFTweaksA", "WPFTweaksC"))
+
+        $plan = Get-KaanSelectionPlan -SelectedKeys @("WPFTweaksA", "WPFTweaksC", "WPFTweaksA")
+
+        $plan.Ordered | Should -Be @("WPFTweaksA")
+        $plan.Dropped | Should -Be @("WPFTweaksC")
+        $sync.selectedTweaks.Count | Should -Be 2
+    }
+
+    It "accepts every preset in preset.json as it is" {
+        New-KaanTestSync
+        foreach ($preset in $script:realConfigs.preset.PSObject.Properties) {
+            $plan = Get-KaanSelectionPlan -SelectedKeys ([string[]]@($preset.Value))
+            @($plan.Exclusive).Count | Should -Be 0 -Because "preset '$($preset.Name)' must not pick two entries of one group"
+            @($plan.Dropped).Count | Should -Be 0 -Because "preset '$($preset.Name)' must not need entries dropped"
+        }
+    }
+
+    It "flags every Risk 'irreversible' entry and nothing else" {
+        New-KaanTestSync
+        $allTweaks = @($script:realConfigs.crysistweaks.PSObject.Properties | Where-Object { $_.Name -notlike '_*' } | ForEach-Object { $_.Name })
+
+        $plan = Get-KaanSelectionPlan -SelectedKeys $allTweaks
+
+        $expected = @($script:realConfigs.crysistweaks.PSObject.Properties | Where-Object { [string]$_.Value.Risk -eq 'irreversible' } | ForEach-Object { $_.Name })
+        @($plan.Irreversible) | Should -Be $expected
+        $plan.Ordered | Should -Be $allTweaks
+    }
+}
+
+Describe "Update-KaanUiDispatch" {
+    BeforeEach {
+        New-KaanTestSync
+        $script:posted = $null
+        $dispatcher = [pscustomobject]@{ HasShutdownStarted = $false }
+        $dispatcher | Add-Member -MemberType ScriptMethod -Name CheckAccess -Value { $false }
+        $sync.Form = [pscustomobject]@{ Dispatcher = $dispatcher }
+        Mock Invoke-WPFUIThread {
+            $script:posted = [pscustomobject]@{ ScriptBlock = $ScriptBlock; Parameters = $Parameters; Async = [bool]$Async }
+        }
+    }
+
+    AfterEach {
+        Remove-Item -Path $script:logRoot -Recurse -Force -ErrorAction SilentlyContinue
+    }
+
+    It "posts a closure as text with its captured values, and it runs in another runspace" {
+        $closure = & {
+            $score = 87
+            { $sync.Result = "$score / 100" }.GetNewClosure()
+        }
+
+        Update-KaanUiDispatch $closure
+
+        $script:posted.Async | Should -BeTrue
+        $script:posted.Parameters.KaanUiBody | Should -BeOfType [string]
+        $script:posted.Parameters.KaanUiCaptured["score"] | Should -Be 87
+
+        # Stand-in for the interface runspace: nothing of this one is visible there
+        $shared = [hashtable]::Synchronized(@{})
+        $state = [System.Management.Automation.Runspaces.InitialSessionState]::CreateDefault()
+        $state.Variables.Add((New-Object System.Management.Automation.Runspaces.SessionStateVariableEntry -ArgumentList "sync", $shared, $null))
+        $runspace = [runspacefactory]::CreateRunspace($state)
+        $runspace.Open()
+        try {
+            $shell = [powershell]::Create()
+            $shell.Runspace = $runspace
+            [void]$shell.AddScript($script:posted.ScriptBlock.ToString())
+            foreach ($parameter in $script:posted.Parameters.GetEnumerator()) {
+                [void]$shell.AddParameter($parameter.Key, $parameter.Value)
+            }
+            [void]$shell.Invoke()
+            $shell.Streams.Error.Count | Should -Be 0
+            $shell.Dispose()
+        } finally {
+            $runspace.Dispose()
+        }
+
+        $shared.Result | Should -Be "87 / 100"
+    }
+
+    It "passes -Parameters through to a block that declares them" {
+        Update-KaanUiDispatch -Action { param($Value) $sync.Result = $Value } -Parameters @{ Value = "x" }
+
+        $script:posted.Parameters.KaanUiArguments.Value | Should -Be "x"
+        $script:posted.Parameters.KaanUiCaptured.Count | Should -Be 0
+    }
+
+    It "runs in place on the interface thread" {
+        $dispatcher = [pscustomobject]@{ HasShutdownStarted = $false }
+        $dispatcher | Add-Member -MemberType ScriptMethod -Name CheckAccess -Value { $true }
+        $sync.Form = [pscustomobject]@{ Dispatcher = $dispatcher }
+
+        Update-KaanUiDispatch { $sync.Result = "inline" }
+
+        $sync.Result | Should -Be "inline"
+        Should -Invoke Invoke-WPFUIThread -Times 0 -Exactly
+    }
+
+    It "does nothing without a window" {
+        $sync.Form = $null
+
+        { Update-KaanUiDispatch { throw "must not run" } } | Should -Not -Throw
+        Should -Invoke Invoke-WPFUIThread -Times 0 -Exactly
+    }
+}

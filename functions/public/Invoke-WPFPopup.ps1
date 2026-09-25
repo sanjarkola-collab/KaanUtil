@@ -8,7 +8,8 @@ function Invoke-WPFPopup {
         [ValidateScript({
             $invalid = $_.GetEnumerator() | Where-Object { $_.Value -notin @("Show", "Hide", "Toggle") }
             if ($invalid) {
-                throw "Found invalid Popup-Action pair(s): " + ($invalid | ForEach-Object { "$($_.Key) = $($_.Value)" } -join "; ")
+                # The pipeline is parenthesised: bare, -join binds to ForEach-Object as a parameter
+                throw "Found invalid Popup-Action pair(s): " + (($invalid | ForEach-Object { "$($_.Key) = $($_.Value)" }) -join "; ")
             }
             $true
         })]

@@ -1,19 +1,18 @@
 function Step-WinUtilJob {
     <#
         .SYNOPSIS
-            Advances a job to its next reportable point, honouring a pause or stop on the way
+            Reports a job's progress: the label, the bar and the taskbar item
 
         .DESCRIPTION
-            Every loop calls this, so it is the one point a run reliably passes between steps and
-            therefore the only place it can be held or ended without cutting into a command in
-            flight. It blocks while the run is paused and throws OperationCanceledException once
-            a stop is asked for, so calling it from a finally, or from a catch already reporting
-            a failure, re-raises that stop. The job layer clears the flags before its own finish
-            reporting for that reason.
-
             Drives the progress bar and taskbar item together and does nothing without a window,
-            so job bodies need no UI checks. The update is posted rather than waited on: a job
-            reporting per item would otherwise stall on the interface thread each time.
+            so job bodies need no UI checks; headless, the step goes to the console instead. The
+            update is posted rather than waited on: a job reporting per item would otherwise stall
+            on the interface thread each time.
+
+            It only reports. There is no pause or stop request to honour here.
+
+            An advanced function, so a parameter it does not declare fails the call instead of
+            vanishing into $args with its text never shown.
 
         .PARAMETER Status
             Text for the progress label
@@ -31,6 +30,7 @@ function Step-WinUtilJob {
             Clears and hides the progress bar. Used when leaving a finished job behind rather
             than while one is running.
     #>
+    [CmdletBinding()]
     param(
         [string]$Status,
         [int]$Percent = -1,

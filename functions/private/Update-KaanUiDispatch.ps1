@@ -1,55 +1,80 @@
-﻿function Update-KaanUiDispatch {
+function Update-KaanUiDispatch {
     <#
     .SYNOPSIS
-        Arka plan Runspace ipliklerinden WPF UI ogelerini GUVENLI sekilde gunceller.
+        Arka plan runspace'inden WPF kontrollerini UI ipliginde gunceller.
     .DESCRIPTION
-        Onceki surum blogu "[Action]" delegate'ine cevirip
-        Dispatcher.BeginInvoke ile gonderiyordu. PowerShell bir ScriptBlock'u
-        delegate'e cevirdiginde govde, blogun KAYNAK RUNSPACE'inde calisir;
-        o runspace arka plan ipligine bagli oldugunda govde UI ipliginde
-        DEGIL arka plan ipliginde calisir ve her WPF erisimi
-        "Baska bir is parcacigina ait..." hatasiyla patlar.
-        Ayrintili olcum ve gerekce: Start-KaanUiDispatchPump.
+        UI ipligindeyken blok yerinde calisir. Degilse Invoke-WPFUIThread -Async ile gonderilir:
+        govde METIN olarak UI runspace'ine gecer ve orada yeniden derlenir, yani her zaman UI
+        ipliginde ve UI oturumunun komutlariyla calisir.
 
-        Yeni akis:
-          - Zaten UI ipligindeysek blok DOGRUDAN calistirilir (eskisi gibi).
-          - Degilsek is, UI ipliginin KENDI sahibi oldugu pompaya kuyruklanir.
-          - Pompa yoksa (TUI, testler, pencere kapanmis) eski BeginInvoke
-            yoluna dusulur; boylece pompasiz baglamlarda davranis kaybolmaz.
+        Onceki surum blogu [Action] delegate'i olarak Dispatcher.BeginInvoke'a veriyordu.
+        PowerShell boyle bir delegate'i blogun bagli oldugu runspace'te calistirir; olculdugunde
+        gonderilerin yarisi UI ipligi disinda calisti ve WPF erisimi "baska bir is parcacigina
+        ait" hatasiyla dustu. Hic baslatilmayan ayri bir kuyruk pompasi da (Start-KaanUiDispatch
+        Pump) artik yok.
+
+        Blogun ihtiyac duydugu degerler -Parameters ile gelir (tercih edilen yol; blok bir param
+        blogu bildirir). Mevcut cagiranlarin kullandigi .GetNewClosure() bloklari da calisir:
+        kapanisin kopyaladigi degiskenler burada okunur, parametre olarak tasinir ve govde
+        calismadan once UI tarafinda yeniden tanimlanir. Komut arama boylece kopyalanmis bir
+        kapsama degil UI runspace'ine baglanir.
+    .PARAMETER Action
+        UI ipliginde calisacak blok.
+    .PARAMETER Parameters
+        Bloga adla gecen degerler.
     #>
     param(
-        [Parameter(Mandatory = $true)]
+        [Parameter(Mandatory = $true, Position = 0)]
         [scriptblock]$Action,
 
-        [ValidateSet("Background", "Normal", "Send")]
-        [string]$Priority = "Background"
+        [hashtable]$Parameters = @{}
     )
 
-    if ($null -eq $sync -or -not $sync.ContainsKey("Form") -or $null -eq $sync.Form) { return }
-    $dispatcher = $sync.Form.Dispatcher
-    if ($null -eq $dispatcher -or $dispatcher.HasShutdownStarted) { return }
+    if ($null -eq $sync -or -not (Test-WinUtilUIAlive)) { return }
 
-    if ($dispatcher.CheckAccess()) {
-        # UI ipligindeyiz: kuyruga koymak gereksiz gecikme olurdu.
-        & $Action
+    if ($sync.Form.Dispatcher.CheckAccess()) {
+        & $Action @Parameters
         return
     }
 
-    $queue = $sync.UiDispatchQueue
-    if ($null -ne $queue) {
-        try {
-            $queue.Enqueue($Action)
-            return
-        } catch {
-            # Kuyruk kullanilamiyorsa asagidaki eski yola dusulur.
-            $null = $_
+    # GetNewClosure() kopyalari blogun dinamik modulunun kapsamindadir. Otomatik ve sabit
+    # degiskenler UI tarafinda yeniden tanimlanamaz ya da orada kendi anlamlarini tasir.
+    # (Olculdu: kopyada 'null' secenegi None olarak gelir, bu yuzden adiyla atlanir.)
+    $captured = @{}
+    if ($null -ne $Action.Module) {
+        $automatic = [System.Collections.Generic.HashSet[string]]::new([string[]]@(
+            'null', 'true', 'false', '?', '^', '$',
+            '_', 'PSItem', 'args', 'input', 'this', 'foreach', 'switch', 'Matches', 'sync',
+            'MyInvocation', 'PSBoundParameters', 'PSCmdlet', 'PSCommandPath', 'PSScriptRoot',
+            'PSDefaultParameterValues', 'Error', 'StackTrace', 'LASTEXITCODE', 'ExecutionContext',
+            'Host', 'PID', 'PWD', 'HOME', 'ShellId', 'PSHOME', 'PSVersionTable', 'PSCulture',
+            'PSUICulture', 'PSEdition', 'NestedPromptLevel', 'ConsoleFileName', 'Event',
+            'EventArgs', 'EventSubscriber', 'Sender', 'SourceArgs', 'SourceEventArgs'
+        ), [System.StringComparer]::OrdinalIgnoreCase)
+        foreach ($variable in @(& $Action.Module { Get-Variable -Scope Script })) {
+            if ($automatic.Contains($variable.Name) -or $variable.Name -like 'Maximum*Count') { continue }
+            $readOnly = [System.Management.Automation.ScopedItemOptions]::ReadOnly -bor [System.Management.Automation.ScopedItemOptions]::Constant
+            if (($variable.Options -band $readOnly) -ne 0) { continue }
+            $captured[$variable.Name] = $variable.Value
         }
     }
 
-    $dispPriority = switch ($Priority) {
-        "Normal" { [System.Windows.Threading.DispatcherPriority]::Normal }
-        "Send"   { [System.Windows.Threading.DispatcherPriority]::Send }
-        default  { [System.Windows.Threading.DispatcherPriority]::Background }
+    Invoke-WPFUIThread -Async -Parameters @{
+        KaanUiBody = $Action.ToString()
+        KaanUiCaptured = $captured
+        KaanUiArguments = $Parameters
+    } -ScriptBlock {
+        param($KaanUiBody, $KaanUiCaptured, $KaanUiArguments)
+
+        $kaanUiWork = [scriptblock]::Create($KaanUiBody)
+        foreach ($kaanUiEntry in $KaanUiCaptured.GetEnumerator()) {
+            Set-Variable -Name $kaanUiEntry.Key -Value $kaanUiEntry.Value -ErrorAction SilentlyContinue
+        }
+        # Nokta ile calistirilir: yukarida tanimlanan degiskenler govdenin kapsaminda gorunur
+        if ($KaanUiArguments -and $KaanUiArguments.Count -gt 0) {
+            . $kaanUiWork @KaanUiArguments
+        } else {
+            . $kaanUiWork
+        }
     }
-    [void]$dispatcher.BeginInvoke($dispPriority, [Action]$Action)
 }

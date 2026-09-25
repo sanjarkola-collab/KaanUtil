@@ -71,8 +71,15 @@ function Start-WinUtilBackgroundQueue {
                 Write-WinUtilErrorRecord -ErrorRecord $_ -Component "UI" -Context "Background queue '$Name'"
             }
         }
-        if ($OnComplete) { & $OnComplete }
+        # Released first, so a failing completion cannot strand the state
         $sync.BackgroundQueues.Remove($Name)
+        if ($OnComplete) {
+            try {
+                & $OnComplete
+            } catch {
+                Write-WinUtilErrorRecord -ErrorRecord $_ -Component "UI" -Context "Background queue '$Name' completion"
+            }
+        }
         return
     }
 
@@ -127,8 +134,15 @@ function Invoke-WinUtilBackgroundQueueStep {
     }
 
     if ($state.Queue.Count -gt 0) {
-        $defer = (Test-WinUtilDeferBackgroundWork -RequiresTab $state.RequiresTab) -or
-                 ($state.DeferWhile -and (& $state.DeferWhile))
+        # This runs as a dispatcher callback: an exception escaping it reaches the window's
+        # message loop and can close WinUtil, so a failing check runs the item rather than throwing
+        $defer = $false
+        try {
+            $defer = (Test-WinUtilDeferBackgroundWork -RequiresTab $state.RequiresTab) -or
+                     ($state.DeferWhile -and (& $state.DeferWhile))
+        } catch {
+            Write-WinUtilErrorRecord -ErrorRecord $_ -Component "UI" -Context "Background queue '$Name' defer check"
+        }
 
             # Waits rather than competing with whatever the user is doing
         if ($defer) {
@@ -152,5 +166,11 @@ function Invoke-WinUtilBackgroundQueueStep {
     }
 
     $sync.BackgroundQueues.Remove($Name)
-    if ($state.OnComplete) { & $state.OnComplete }
+    if ($state.OnComplete) {
+        try {
+            & $state.OnComplete
+        } catch {
+            Write-WinUtilErrorRecord -ErrorRecord $_ -Component "UI" -Context "Background queue '$Name' completion"
+        }
+    }
 }

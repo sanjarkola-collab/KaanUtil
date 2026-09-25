@@ -201,4 +201,74 @@ Describe "Write-WinUtilLog" {
         }
     }
 
+    It "accepts SUCCESS and records it under its own level" {
+        $logPath = Join-Path $script:testRoot "logs\winutil_2026-07-01_12-00-00.log"
+        $script:sync = [hashtable]::Synchronized(@{
+            logPath = $logPath
+        })
+
+        Write-WinUtilLog -Level "SUCCESS" -Component "Test" -Message "installed from cache"
+
+        Get-Content -Path $logPath -Raw | Should -Match "\[SUCCESS\] \[Test\] installed from cache"
+    }
+}
+
+Describe "Write-KaanUiLog" {
+    BeforeAll {
+        . (Join-Path $script:repoRoot "functions\private\Write-KaanUiLog.ps1")
+    }
+
+    BeforeEach {
+        $script:testRoot = Join-Path ([System.IO.Path]::GetTempPath()) "kaan-logging-$([guid]::NewGuid())"
+        New-Item -Path $script:testRoot -ItemType Directory -Force | Out-Null
+        $script:logPath = Join-Path $script:testRoot "logs\winutil_2026-07-01_12-00-00.log"
+    }
+
+    AfterEach {
+        Remove-Variable -Name sync -Scope Script -ErrorAction SilentlyContinue
+        Remove-Variable -Name WinUtilIsJobWorker -Scope Global -ErrorAction SilentlyContinue
+        Remove-Variable -Name WinUtilJobErrorCount -Scope Global -ErrorAction SilentlyContinue
+        Remove-Item -Path $script:testRoot -Recurse -Force -ErrorAction SilentlyContinue
+    }
+
+    It "writes to the session log and shows the line on the console in its colour" {
+        $script:sync = [hashtable]::Synchronized(@{ logPath = $script:logPath })
+        Mock Write-Host { }
+
+        Write-KaanUiLog -Level "WARN" -Component "Kaan" -Message "console and file"
+
+        Get-Content -Path $script:logPath -Raw | Should -Match "\[WARN\] \[Kaan\] console and file"
+        Should -Invoke Write-Host -Times 1 -Exactly -ParameterFilter {
+            $Object -match "\[WARN\] \[Kaan\] console and file" -and $ForegroundColor -eq "Yellow"
+        }
+    }
+
+    It "never appends to the log the transcript owns, and prints the line once" {
+        $script:sync = [hashtable]::Synchronized(@{ logPath = $script:logPath; transcriptPath = $script:logPath })
+        Mock Write-Host { }
+        Mock Add-Content { }
+
+        Write-KaanUiLog -Level "SUCCESS" -Component "Kaan" -Message "transcript entry"
+
+        Should -Invoke Add-Content -Times 0 -Exactly
+        Should -Invoke Write-Host -Times 1 -Exactly -ParameterFilter {
+            $Object -match "\[SUCCESS\] \[Kaan\] transcript entry" -and $ForegroundColor -eq "Green"
+        }
+    }
+
+    It "counts an ERROR against the job whose worker wrote it" {
+        $script:sync = [hashtable]::Synchronized(@{
+            logPath = $script:logPath
+            LoggedErrors = [System.Collections.ArrayList]::Synchronized([System.Collections.ArrayList]::new())
+        })
+        Mock Write-Host { }
+        $global:WinUtilIsJobWorker = $true
+        $global:WinUtilJobErrorCount = 0
+
+        Write-KaanUiLog -Level "ERROR" -Component "Kaan" -Message "registry write refused"
+        Write-KaanUiLog -Level "WARN" -Component "Kaan" -Message "not an error"
+
+        $global:WinUtilJobErrorCount | Should -Be 1
+        $script:sync.LoggedErrors.Count | Should -Be 1
+    }
 }

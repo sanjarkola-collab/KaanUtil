@@ -12,6 +12,9 @@ function Invoke-WPFButton {
         for itself. Anything that only changes what the interface is showing runs here and now,
         because pushing it onto a worker would just make it slower.
 
+        CrysisConfig buttons and switches run through Start-KaanCrysisApplyJob, so a handler
+        that reports $false or throws ends its job as failed instead of with a checkmark.
+
     .PARAMETER Button
         The name of the button that was clicked
 
@@ -34,7 +37,7 @@ function Invoke-WPFButton {
     $workButtons = @(
         "WPFInstallUpgrade", "WPFAddUltPerf", "WPFRemoveUltPerf",
         "WPFUpdatesdefault", "WPFUpdatesdisable", "WPFUpdatessecurity",
-        "WPFGetInstalledAppx"
+        "WPFGetInstalledAppx", "WPFClearPackageCache"
     )
 
     $featureEntry = $sync.configs.feature.$Button
@@ -43,9 +46,26 @@ function Invoke-WPFButton {
     # starts a job. Wrapping it here would turn its "nothing selected" return into job success.
     $isConfigWork = $featureEntry -and $Button -ne "WPFFeatureInstall" -and
         ($Button -notlike "WPFPanel*" -or $featureEntry.function)
-    $isCrysisWork = $crysisEntry -and $crysisEntry.Type -eq "Button"
+    $isCrysisWork = $crysisEntry -and ($crysisEntry.Type -eq "Button" -or $crysisEntry.Type -eq "ToggleButton")
 
-    if ($isConfigWork -or $isCrysisWork -or $workButtons -contains $Button) {
+    # A CrysisConfig button or switch, or a button elsewhere that runs one of its actions. The
+    # action has one owner, the CrysisConfig entry, so the Install tab's license button does
+    # exactly what 'WPFCrysisKaanLicenses' does.
+    $crysisActionKey = switch ($Button) {
+        "WPFInstallLicenses" { "WPFCrysisKaanLicenses" }
+        default { if ($isCrysisWork) { $Button } else { $null } }
+    }
+
+    if ($crysisActionKey) {
+        try {
+            Invoke-WPFCrysisButton -Button $Button -ActionKey $crysisActionKey
+        } catch {
+            Write-WinUtilErrorRecord -ErrorRecord $_ -Component "UI" -Context "Button '$Button'"
+        }
+        return
+    }
+
+    if ($isConfigWork -or $workButtons -contains $Button) {
         $updatesDisableConfirmed = $false
         if ($Button -eq "WPFUpdatesdisable") {
             $updatesDisableConfirmed = Confirm-WPFUpdatesdisable
@@ -83,6 +103,9 @@ function Get-WinUtilButtonLabel {
         Whatever the button says is what the progress bar, the banner and the log say, so the
         wording never drifts from the interface and there is no second list to maintain. Falls
         back to the button name when there is nothing to read.
+
+        A switch (ToggleButton) carries two captions, on and off; the one for the state it was
+        just switched to is used.
     #>
     param([string]$Button)
 
@@ -93,8 +116,17 @@ function Get-WinUtilButtonLabel {
     } else {
         $null
     }
-    if (-not [string]::IsNullOrWhiteSpace($content)) {
-        return $content
+
+    $captions = @($content | Where-Object { -not [string]::IsNullOrWhiteSpace([string]$_) })
+    if ($captions.Count -gt 1) {
+        $control = $sync[$Button]
+        $isOff = $null -ne $control -and $null -ne $control.PSObject.Properties['IsChecked'] -and $control.IsChecked -ne $true
+        $content = if ($isOff) { $captions[1] } else { $captions[0] }
+    } elseif ($captions.Count -eq 1) {
+        $content = $captions[0]
+    }
+    if (-not [string]::IsNullOrWhiteSpace([string]$content)) {
+        return ([string]$content).Trim()
     }
 
     $control = $sync.$Button
@@ -107,7 +139,7 @@ function Get-WinUtilButtonLabel {
 
     $fallback = ($Button -replace '^WPF', '')
     if ([string]::IsNullOrWhiteSpace($fallback)) {
-        return "WinUtil"
+        return "KaanUtil"
     }
     return $fallback
 }
@@ -122,6 +154,9 @@ function Invoke-WPFButtonAction {
     .DESCRIPTION
         The work itself. Called by Invoke-WPFButton, either directly or from inside a job, so it
         must not concern itself with progress, busy state or banners.
+
+        Names are matched exactly, never as wildcards: a wildcard compares with the current
+        culture, and on Turkish Windows 'I' and 'i' are different letters.
 
     .PARAMETER Button
         The name of the button that was clicked
@@ -157,19 +192,15 @@ function Invoke-WPFButtonAction {
         }
     }
 
-    # Check if button is defined in crysisconfig with function or handled by Invoke-KaanCrysisConfigAction
-    if ($sync.configs.crysisconfig -and $sync.configs.crysisconfig.$Button) {
-        $crysisConfig = $sync.configs.crysisconfig.$Button
-        $funcName = if ($crysisConfig.function) { $crysisConfig.function } else { "Invoke-KaanCrysisConfigAction" }
-        if (Get-Command $funcName -ErrorAction SilentlyContinue) {
-            & $funcName -ActionKey $Button
-            return
-        }
+    # Tab headers are the only family matched by shape rather than by name
+    if ($Button.StartsWith("WPFTab", [System.StringComparison]::OrdinalIgnoreCase) -and
+        $Button.EndsWith("BT", [System.StringComparison]::OrdinalIgnoreCase)) {
+        Invoke-WPFTab $Button
+        return
     }
 
     # Fallback to hard-coded switch for buttons not in feature.json
-    Switch -Wildcard ($Button) {
-        "WPFTab*BT" {Invoke-WPFTab $Button}
+    Switch ($Button) {
         "WPFCrysisConfigClear" {
             if ($sync.selectedCrysisConfigs) {
                 $sync.selectedCrysisConfigs.ToArray() | ForEach-Object {
@@ -178,26 +209,7 @@ function Invoke-WPFButtonAction {
                 $sync.selectedCrysisConfigs.Clear()
             }
         }
-        "WPFCrysisConfigApplySelected" {
-            $selected = if ($sync.selectedCrysisConfigs) { @($sync.selectedCrysisConfigs.ToArray()) } else { @() }
-            if ($selected.Count -eq 0) {
-                Write-Host "Uygulanacak CrysisConfig secimi bulunamadi." -ForegroundColor Yellow
-                return
-            }
-            Start-WinUtilJob -Name "CrysisConfig Uygulaniyor" -Parameters @{ Actions = $selected; DryRun = [bool]$sync.DryRun } -ScriptBlock {
-                param($Actions, $DryRun)
-                Step-WinUtilJob -Percent 5 -Label "CrysisConfig baslatiliyor..."
-                $total = $Actions.Count
-                $i = 0
-                foreach ($act in $Actions) {
-                    $i++
-                    $pct = [Math]::Round(($i / $total) * 90) + 5
-                    Step-WinUtilJob -Percent $pct -Label "Uygulaniyor: $act"
-                    Invoke-KaanCrysisConfigAction -ActionKey $act -DryRun:$DryRun
-                }
-                Step-WinUtilJob -Percent 100 -Label "CrysisConfig islemleri tamamlandi."
-            }
-        }
+        "WPFCrysisConfigApplySelected" {Invoke-WPFCrysisApply -Kind "Configs"}
         "WPFCrysisTweaksClear" {
             if ($sync.selectedCrysisTweaks) {
                 $sync.selectedCrysisTweaks.ToArray() | ForEach-Object {
@@ -206,26 +218,8 @@ function Invoke-WPFButtonAction {
                 $sync.selectedCrysisTweaks.Clear()
             }
         }
-        "WPFCrysisTweaksApplySelected" {
-            $selected = if ($sync.selectedCrysisTweaks) { @($sync.selectedCrysisTweaks.ToArray()) } else { @() }
-            if ($selected.Count -eq 0) {
-                Write-Host "Uygulanacak CrysisTweak secimi bulunamadi." -ForegroundColor Yellow
-                return
-            }
-            Start-WinUtilJob -Name "CrysisTweaks Uygulaniyor" -Parameters @{ Tweaks = $selected; DryRun = [bool]$sync.DryRun } -ScriptBlock {
-                param($Tweaks, $DryRun)
-                Step-WinUtilJob -Percent 5 -Label "CrysisTweaks baslatiliyor..."
-                $total = $Tweaks.Count
-                $i = 0
-                foreach ($twk in $Tweaks) {
-                    $i++
-                    $pct = [Math]::Round(($i / $total) * 90) + 5
-                    Step-WinUtilJob -Percent $pct -Label "Uygulaniyor: $twk"
-                    Invoke-KaanCrysisTweak -TweakKey $twk -DryRun:$DryRun
-                }
-                Step-WinUtilJob -Percent 100 -Label "CrysisTweaks tamamlandi."
-            }
-        }
+        "WPFCrysisTweaksApplySelected" {Invoke-WPFCrysisApply -Kind "Tweaks"}
+        "WPFToggleDryRun" {Switch-KaanDryRun}
         "WPFInstall" {Invoke-WPFInstall}
         "WPFUninstall" {Invoke-WPFUnInstall}
         "WPFInstallUpgrade" {Invoke-WPFInstallUpgrade}
@@ -234,25 +228,24 @@ function Invoke-WPFButtonAction {
         "WPFStandard" {Invoke-WPFPresets "Standard" -checkboxfilterpattern "WPFTweak*"}
         "WPFMinimal" {Invoke-WPFPresets "Minimal" -checkboxfilterpattern "WPFTweak*"}
         "WPFAdvanced" {Invoke-WPFPresets "Advanced" -checkboxfilterpattern "WPFTweak*"}
+        "WPFClearTweaksSelection" {Invoke-WPFPresets -imported $true -checkboxfilterpattern "WPFTweak*"}
         "WPFClearInstallSelection" {Invoke-WPFPresets -imported $true -checkboxfilterpattern "WPFInstall*"}
         "WPFKaanAppsSelect" {Invoke-WPFKaanAppsSelect}
-        "WPFBundleLicensed" {Invoke-WPFPresets -preset @("WPFInstallrevouninstaller", "WPFInstallwinrar", "WPFInstallinternetdownloadmanager", "WPFInstallofficec2r", "WPFInstallacrobatpro", "WPFInstallsysteminformer", "WPFInstalleverything", "WPFInstallunigetui") -imported $true -checkboxfilterpattern "WPFInstall*"}
-        "WPFApplyLicensesNow" {
-            $licRes = Install-KaanLicenses
-            if ($null -ne $sync.Form) {
-                if ($licRes) {
-                    Show-WinUtilMessage -Message "WinRAR ve Revo Uninstaller Pro lisanslari basariyla uygulandi ve etkinlestirildi!" -Title "Kaan Lisans Motoru" -Button "OK" -Icon "Information"
-                } else {
-                    Show-WinUtilMessage -Message "Lisans dosyalari uygulanamadi. Lutfen 'Belgeler\Licenses' klasorunde rarreg.key veya revouninstallerpro5.lic dosyalarinizin bulundugundan emin olun." -Title "Lisans Uyarisi" -Button "OK" -Icon "Warning"
-                }
+        # The bundle lists live in preset.json, where the configs tests check every key
+        "WPFBundleDeveloper" {Invoke-WPFPresets "KaanDeveloper" -checkboxfilterpattern "WPFInstall*"}
+        "WPFBundleGamer" {Invoke-WPFPresets "KaanGamer" -checkboxfilterpattern "WPFInstall*"}
+        "WPFBundleSecurity" {Invoke-WPFPresets "KaanSecurity" -checkboxfilterpattern "WPFInstall*"}
+        "WPFBundleOffice" {Invoke-WPFPresets "KaanOffice" -checkboxfilterpattern "WPFInstall*"}
+        "WPFClearPackageCache" {
+            $isDryRun = $sync.DryRun -eq $true
+            if (Get-Command Clear-KaanPackageCache -ErrorAction SilentlyContinue) {
+                # Reports its own outcome, and an ERROR it logs counts against this job
+                $null = Clear-KaanPackageCache -DryRun:$isDryRun
+            } else {
+                Write-WinUtilLog -Level "WARN" -Component "Cache" -Message "Paket onbellegi temizleyicisi (Clear-KaanPackageCache) bu surumde yok; hicbir sey silinmedi."
             }
         }
-        "WPFBundleDeveloper" {Invoke-WPFPresets -preset @("WPFInstallVSCode", "WPFInstallGit", "WPFInstallDockerDesktop", "WPFInstallNodeJS", "WPFInstallPython312", "WPFInstallBun", "WPFInstallWindowsTerminal", "WPFInstallDBeaver", "WPFInstallGitHubDesktop", "WPFInstallPostman") -imported $true -checkboxfilterpattern "WPFInstall*"}
-        "WPFBundleGamer" {Invoke-WPFPresets -preset @("WPFInstallSteam", "WPFInstallDiscord", "WPFInstallOBSStudio", "WPFInstallVLC", "WPFInstall7zip", "WPFInstallSpotify", "WPFInstallBrave", "WPFInstallEpicGamesLauncher") -imported $true -checkboxfilterpattern "WPFInstall*"}
-        "WPFBundleSecurity" {Invoke-WPFPresets -preset @("WPFInstallWireshark", "WPFInstallNmap", "WPFInstallSysinternals", "WPFInstallSystemInformer", "WPFInstallGit", "WPFInstallPython312", "WPFInstallPuTTY", "WPFInstall7zip") -imported $true -checkboxfilterpattern "WPFInstall*"}
-        "WPFBundleOffice" {Invoke-WPFPresets -preset @("WPFInstallGoogleChrome", "WPFInstallLibreOffice", "WPFInstallSumatraPDF", "WPFInstall7zip", "WPFInstallTelegram", "WPFInstallWhatsApp") -imported $true -checkboxfilterpattern "WPFInstall*"}
         "WPFtweaksbutton" {Invoke-WPFtweaksbutton}
-        "WPFOOSUbutton" {Invoke-WPFOOSU}
         "WPFAddUltPerf" {Invoke-WPFUltimatePerformance -Enable}
         "WPFRemoveUltPerf" {Invoke-WPFUltimatePerformance}
         "WPFundoall" {Invoke-WPFundoall}
@@ -295,5 +288,297 @@ function Invoke-WPFButtonAction {
             }
         }
         "WPFselectedAppsButton" {$sync.selectedAppsPopup.IsOpen = -not $sync.selectedAppsPopup.IsOpen}
+    }
+}
+
+function Switch-KaanDryRun {
+    <#
+    .SYNOPSIS
+        Turns the DryRun mode on or off from its switch in the window.
+
+    .DESCRIPTION
+        The switch has already moved when this runs, so its state is the one asked for. A job
+        reads DryRun while it runs, so the mode is not changed under one: the switch is put back
+        and the user is told why.
+    #>
+    param()
+
+    $toggle = $sync["WPFToggleDryRun"]
+    $requested = if ($null -ne $toggle -and $null -ne $toggle.PSObject.Properties['IsChecked']) {
+        $toggle.IsChecked -eq $true
+    } else {
+        -not ($sync.DryRun -eq $true)
+    }
+
+    if ($sync.ActiveJob) {
+        Update-KaanDryRunIndicator
+        Show-WinUtilMessage -Message "'$($sync.ActiveJob)' calisirken deneme kipi (DryRun) degistirilemez. Islem bitince tekrar deneyin." -Title "KaanUtil - DryRun" -Button "OK" -Icon "Warning" | Out-Null
+        return
+    }
+
+    $sync.DryRun = [bool]$requested
+    Update-KaanDryRunIndicator
+    if ($sync.DryRun) {
+        Write-WinUtilLog -Level "WARN" -Component "DryRun" -Message "Deneme kipi ACIK: dugmeler sistemi degistirmez, yalniz ne yapacaklarini gunluge '[DryRun]' ile yazar."
+    } else {
+        Write-WinUtilLog -Component "DryRun" -Message "Deneme kipi KAPALI: dugmeler sistemi gercekten degistirir."
+    }
+}
+
+function Invoke-WPFCrysisButton {
+    <#
+    .SYNOPSIS
+        Runs one CrysisConfig action (a button or a switch) as a job.
+
+    .DESCRIPTION
+        A switch has already moved when this runs; its new state is read here, on the interface
+        thread, and handed to the action as -ToggleState. A switch that cannot run (another job
+        is busy, the user declined) is put back where it was, so it keeps showing the machine's
+        state.
+
+        An entry marked Risk 'irreversible' asks first, outside DryRun.
+
+    .PARAMETER Button
+        The control that was clicked.
+
+    .PARAMETER ActionKey
+        The crysisconfig.json entry to run. The button itself unless it is an alias.
+    #>
+    param(
+        [Parameter(Mandatory)][string]$Button,
+        [Parameter(Mandatory)][string]$ActionKey
+    )
+
+    $entry = if ($sync.configs.crysisconfig) { $sync.configs.crysisconfig.$ActionKey } else { $null }
+    $toggleStates = @{}
+    $control = $sync[$Button]
+    $isSwitch = $null -ne $entry -and $entry.Type -eq "ToggleButton" -and
+        $null -ne $control -and $null -ne $control.PSObject.Properties['IsChecked']
+    if ($isSwitch) {
+        $toggleStates[$ActionKey] = $control.IsChecked -eq $true
+    }
+
+    $putSwitchBack = {
+        if ($isSwitch) {
+            $control.IsChecked = -not $toggleStates[$ActionKey]
+        }
+    }
+
+    # Nothing can start beside a running job; saying so here, before the job layer refuses,
+    # is what lets a switch be put back
+    if ($sync.ActiveJob) {
+        & $putSwitchBack
+        Show-WinUtilMessage -Message "$($sync.ActiveJob) hala calisiyor. Baska bir islem baslatmadan once bitmesini bekleyin." -Title "KaanUtil" -Button "OK" -Icon "Warning" | Out-Null
+        return
+    }
+
+    $label = Get-WinUtilButtonLabel -Button $Button
+    if ($null -ne $entry -and [string]$entry.Risk -eq "irreversible" -and -not ($sync.DryRun -eq $true)) {
+        $answer = Show-WinUtilMessage -Message "'$label' GERI ALINAMAZ; KaanUtil onceki durumu geri getiremez. Devam edilsin mi?" -Title "KaanUtil - geri alinamaz islem" -Button "YesNo" -Icon "Warning"
+        if ("$answer" -ne "Yes") {
+            & $putSwitchBack
+            Write-WinUtilLog -Component "CrysisConfig" -Message "'$label' kullanici tarafindan iptal edildi."
+            return
+        }
+    }
+
+    Start-KaanCrysisApplyJob -Kind "Configs" -Keys @($ActionKey) -Name $label -ToggleStates $toggleStates
+}
+
+function Invoke-WPFCrysisApply {
+    <#
+    .SYNOPSIS
+        Plans, confirms and starts the CrysisTweaks or CrysisConfig selection.
+
+    .DESCRIPTION
+        Runs on the interface thread before any job starts, so every refusal is a message and
+        nothing has changed:
+          - two entries of one ExclusiveGroup refuse the whole run; the second would undo the
+            first (Get-KaanSelectionPlan);
+          - an entry that writes a registry value another selected entry writes differently is
+            left out of this run and logged;
+          - entries run DNS first, GoodbyeDPI second, the rest after;
+          - Risk 'irreversible' entries are confirmed outside DryRun: Yes runs them, No runs the
+            rest without them, Cancel runs nothing.
+        The selection itself is never changed.
+
+    .PARAMETER Kind
+        Tweaks for $sync.selectedCrysisTweaks, Configs for $sync.selectedCrysisConfigs.
+    #>
+    param(
+        [Parameter(Mandatory)]
+        [ValidateSet("Tweaks", "Configs")]
+        [string]$Kind
+    )
+
+    $listName = if ($Kind -eq "Tweaks") { "selectedCrysisTweaks" } else { "selectedCrysisConfigs" }
+    $title = if ($Kind -eq "Tweaks") { "CrysisTweaks" } else { "CrysisConfig" }
+    $selected = @(@($sync[$listName]) | Where-Object { -not [string]::IsNullOrWhiteSpace([string]$_) } | ForEach-Object { [string]$_ })
+
+    if ($selected.Count -eq 0) {
+        Write-WinUtilLog -Level "WARN" -Component $title -Message "Uygulanacak $title secimi yok."
+        Show-WinUtilMessage -Message "Once $title sekmesinden en az bir oge secin." -Title "KaanUtil - $title" -Button "OK" -Icon "Information" | Out-Null
+        return
+    }
+
+    $plan = Get-KaanSelectionPlan -SelectedKeys $selected -Component $title
+
+    if (@($plan.Exclusive).Count -gt 0) {
+        $detail = (@($plan.Exclusive) | ForEach-Object { "- $($_.Group): " + (@($_.Labels) -join " / ") }) -join "`r`n"
+        Write-WinUtilLog -Level "WARN" -Component $title -Message "Ayni gruptan birden fazla secim, hicbir sey uygulanmadi: $((@($plan.Exclusive) | ForEach-Object { "$($_.Group) ($(@($_.Keys) -join ', '))" }) -join '; ')"
+        Show-WinUtilMessage -Message "Ayni gruptan yalniz BIR oge secilebilir; ard arda calisirlarsa sonuncusu digerini geri alir. Catisan secimler:`r`n`r`n$detail`r`n`r`nHicbir sey uygulanmadi." -Title "KaanUtil - catisan secim" -Button "OK" -Icon "Warning" | Out-Null
+        return
+    }
+
+    $keys = @($plan.Ordered)
+    $irreversible = @($plan.Irreversible)
+    if ($irreversible.Count -gt 0 -and -not ($sync.DryRun -eq $true)) {
+        $listText = (@($irreversible) | ForEach-Object { "- $($plan.Labels[$_])" }) -join "`r`n"
+        $answer = Show-WinUtilMessage -Message "Asagidaki ayarlar GERI ALINAMAZ; KaanUtil onceki durumu geri getiremez:`r`n`r`n$listText`r`n`r`nEvet: hepsini uygula`r`nHayir: bunlari atla, digerlerini uygula`r`nIptal: hicbirini uygulama" -Title "KaanUtil - geri alinamaz islem" -Button "YesNoCancel" -Icon "Warning"
+        switch ("$answer") {
+            "Yes" {
+                Write-WinUtilLog -Component $title -Message "Geri alinamaz ayarlar onaylandi: $($irreversible -join ', ')"
+            }
+            "No" {
+                $keys = @($keys | Where-Object { $irreversible -notcontains $_ })
+                Write-WinUtilLog -Component $title -Message "Geri alinamaz ayarlar atlandi: $($irreversible -join ', ')"
+            }
+            default {
+                Write-WinUtilLog -Component $title -Message "$title uygulamasi kullanici tarafindan iptal edildi."
+                return
+            }
+        }
+    }
+
+    if ($keys.Count -eq 0) {
+        Write-WinUtilLog -Level "WARN" -Component $title -Message "Plandan sonra uygulanacak oge kalmadi."
+        return
+    }
+
+    Start-KaanCrysisApplyJob -Kind $Kind -Keys $keys -Name $title
+}
+
+function Start-KaanCrysisApplyJob {
+    <#
+    .SYNOPSIS
+        Runs CrysisTweaks or CrysisConfig entries as one job, each isolated from the others.
+
+    .DESCRIPTION
+        Every entry runs in its own try/catch, so one that throws cannot skip the rest. An entry
+        whose handler returns $false or throws is logged as an error and counted against the
+        job; when the handler already logged its own ERROR the entry is not counted a second
+        time. If any entry failed the job ends failed, naming each one, rather than with a
+        checkmark.
+
+        DryRun is read once here and handed to every handler as -DryRun, so it cannot change
+        halfway through. A switch whose action failed, or ran in DryRun, is put back to the
+        state it showed before, since nothing changed.
+
+    .PARAMETER Kind
+        Tweaks runs Invoke-KaanCrysisTweak, Configs runs Invoke-KaanCrysisConfigAction (or the
+        entry's own "function").
+
+    .PARAMETER Keys
+        The entries, in the order they should run.
+
+    .PARAMETER Name
+        What the job is reported as.
+
+    .PARAMETER ToggleStates
+        For switches: entry -> the state the user switched it to. Passed as -ToggleState.
+    #>
+    param(
+        [Parameter(Mandatory)]
+        [ValidateSet("Tweaks", "Configs")]
+        [string]$Kind,
+
+        [Parameter(Mandatory)]
+        [AllowEmptyCollection()]
+        [string[]]$Keys,
+
+        [string]$Name,
+
+        [hashtable]$ToggleStates = @{}
+    )
+
+    if ([string]::IsNullOrWhiteSpace($Name)) {
+        $Name = if ($Kind -eq "Tweaks") { "CrysisTweaks" } else { "CrysisConfig" }
+    }
+    $keyList = @($Keys | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
+    if ($keyList.Count -eq 0) {
+        Write-WinUtilLog -Level "WARN" -Component $Name -Message "Uygulanacak oge yok."
+        return
+    }
+
+    $isDryRun = ($null -ne $sync -and $sync.DryRun -eq $true)
+    $modeText = if ($isDryRun) { " [DryRun]" } else { "" }
+    Write-WinUtilLog -Component $Name -Message "$($keyList.Count) oge sirayla uygulanacak$($modeText): $($keyList -join ', ')"
+
+    Start-WinUtilJob -Name $Name -Description "$Name uygulaniyor$modeText" -Parameters @{
+        Keys = $keyList
+        Kind = $Kind
+        JobTitle = $Name
+        DryRun = $isDryRun
+        ToggleStates = $ToggleStates
+    } -ScriptBlock {
+        param($Keys, $Kind, $JobTitle, $DryRun, $ToggleStates)
+
+        $total = @($Keys).Count
+        $done = 0
+        $failed = New-Object System.Collections.Generic.List[string]
+        $source = if ($Kind -eq "Tweaks") { $sync.configs.crysistweaks } else { $sync.configs.crysisconfig }
+        $defaultHandler = if ($Kind -eq "Tweaks") { "Invoke-KaanCrysisTweak" } else { "Invoke-KaanCrysisConfigAction" }
+
+        foreach ($key in @($Keys)) {
+            Step-WinUtilJob -Status "Uygulaniyor: $key ($($done + 1)/$total)" -Percent ([int](($done / $total) * 100))
+
+            $entry = if ($null -ne $source) { $source.PSObject.Properties[$key] } else { $null }
+            $handler = if ($null -ne $entry -and -not [string]::IsNullOrWhiteSpace([string]$entry.Value.function)) { [string]$entry.Value.function } else { $defaultHandler }
+            $hasToggleState = $null -ne $ToggleStates -and $ToggleStates.ContainsKey($key)
+
+            $arguments = @{ DryRun = [bool]$DryRun }
+            if ($Kind -eq "Tweaks") { $arguments.TweakKey = $key } else { $arguments.ActionKey = $key }
+            if ($hasToggleState) { $arguments.ToggleState = [bool]$ToggleStates[$key] }
+
+            $errorsBefore = [int]$global:WinUtilJobErrorCount
+            $succeeded = $true
+            try {
+                $output = @(& $handler @arguments)
+                if (@($output | Where-Object { $_ -is [bool] -and -not $_ }).Count -gt 0) {
+                    $succeeded = $false
+                    # A handler that logged its own ERROR has already been counted
+                    $alreadyCounted = [int]$global:WinUtilJobErrorCount -gt $errorsBefore
+                    Write-WinUtilLog -Level "ERROR" -Detail:$alreadyCounted -Component $JobTitle -Message "$key basarisiz oldu."
+                }
+            } catch {
+                $succeeded = $false
+                $alreadyReported = $_.Exception.Data["WinUtilErrorReported"] -eq $true
+                Write-WinUtilErrorRecord -ErrorRecord $_ -Component $JobTitle -Context $key -DetailOnly:$alreadyReported
+            }
+
+            if (-not $succeeded) {
+                $failed.Add($key)
+            }
+
+            if ($hasToggleState -and (-not $succeeded -or $DryRun)) {
+                Invoke-WPFUIThread -Async -Parameters @{ ControlName = $key; State = -not [bool]$ToggleStates[$key] } -ScriptBlock {
+                    param($ControlName, $State)
+                    $control = $sync[$ControlName]
+                    if ($null -ne $control -and $null -ne $control.PSObject.Properties['IsChecked']) {
+                        $control.IsChecked = $State
+                    }
+                }
+            }
+
+            $done++
+            Step-WinUtilJob -Percent ([int](($done / $total) * 100))
+        }
+
+        if ($failed.Count -gt 0) {
+            $failure = [System.InvalidOperationException]::new("$($failed.Count)/$total oge basarisiz: $($failed -join ', ')")
+            # Every entry above was logged and counted already; the job layer only reports this
+            $failure.Data["WinUtilErrorReported"] = $true
+            throw $failure
+        }
     }
 }

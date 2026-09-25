@@ -224,7 +224,7 @@ Describe "Start-WinUtilJob" {
         $result | Should -BeNullOrEmpty
         Should -Invoke -CommandName Invoke-WPFRunspace -Times 0 -Exactly
         Should -Invoke -CommandName Show-WinUtilMessage -Times 1 -Exactly -ParameterFilter {
-            $Message -like "Install is still running*"
+            $Message -like "Install hala calisiyor*"
         }
         $script:sync.ActiveJob | Should -Be "Install"
     }
@@ -297,7 +297,7 @@ Describe "Start-WinUtilJob" {
             $Component -eq "Example" -and $Message -like "Example job finished in * ms."
         }
         Should -Invoke -CommandName Step-WinUtilJob -Times 1 -Exactly -ParameterFilter {
-            $Status -eq "Example finished" -and $Percent -eq 100 -and $State -eq "None" -and $Overlay -eq "checkmark"
+            $Status -eq "Example tamamlandi" -and $Percent -eq 100 -and $State -eq "None" -and $Overlay -eq "checkmark"
         }
         $script:sync.ActiveJob | Should -BeNullOrEmpty
     }
@@ -340,7 +340,7 @@ Describe "Start-WinUtilJob" {
             $Level -eq "ERROR" -and $Component -eq "Example" -and $Message -like "*failed after * ms : boom"
         }
         Should -Invoke -CommandName Step-WinUtilJob -Times 1 -Exactly -ParameterFilter {
-            $Status -eq "Example failed" -and $State -eq "Error" -and $Overlay -eq "warning"
+            $Status -eq "Example basarisiz" -and $State -eq "Error" -and $Overlay -eq "warning"
         }
         $script:sync.ActiveJob | Should -BeNullOrEmpty
     }
@@ -389,7 +389,7 @@ Describe "Start-WinUtilJob" {
             -JobToken $script:capturedRunspaceArgs["JobToken"]
 
         Should -Invoke -CommandName Step-WinUtilJob -Times 1 -Exactly -ParameterFilter {
-            $Status -eq "Example finished with 1 error(s)" -and $State -eq "Paused" -and $Overlay -eq "warning"
+            $Status -eq "Example 1 hata ile bitti" -and $State -eq "Paused" -and $Overlay -eq "warning"
         }
         $script:sync.ActiveJob | Should -BeNullOrEmpty
     }
@@ -408,7 +408,7 @@ Describe "Start-WinUtilJob" {
             -JobToken $script:capturedRunspaceArgs["JobToken"]
 
         Should -Invoke -CommandName Step-WinUtilJob -Times 1 -Exactly -ParameterFilter {
-            $Status -eq "Example finished" -and $State -eq "None" -and $Overlay -eq "checkmark"
+            $Status -eq "Example tamamlandi" -and $State -eq "None" -and $Overlay -eq "checkmark"
         }
     }
 
@@ -428,7 +428,7 @@ Describe "Start-WinUtilJob" {
             $Level -eq "WARN" -and $Message -eq "a warning"
         }
         Should -Invoke -CommandName Step-WinUtilJob -Times 1 -Exactly -ParameterFilter {
-            $Status -eq "Example finished with 1 warning(s)" -and $State -eq "Paused" -and $Overlay -eq "warning"
+            $Status -eq "Example 1 uyari ile bitti" -and $State -eq "Paused" -and $Overlay -eq "warning"
         }
         $script:sync.LastJobResult.Warnings | Should -Be 1
         $script:sync.LastJobResult.Errors | Should -Be 0
@@ -446,7 +446,7 @@ Describe "Start-WinUtilJob" {
             -JobToken $script:capturedRunspaceArgs["JobToken"]
 
         Should -Invoke -CommandName Step-WinUtilJob -Times 1 -Exactly -ParameterFilter {
-            $Status -eq "Install finished with 1 warning(s)" -and $State -eq "Paused" -and $Overlay -eq "warning"
+            $Status -eq "Install 1 uyari ile bitti" -and $State -eq "Paused" -and $Overlay -eq "warning"
         }
     }
 
