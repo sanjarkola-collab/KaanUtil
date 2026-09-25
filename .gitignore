@@ -27,6 +27,8 @@ Logs/
 Reports/
 tools/Logs/
 tools/Reports/
+# DriverManager.ps1 keeps its resume state next to itself
+tools/State/
 
 # Offline assets whose license forbids public redistribution (kept local only; see assets/offline/manifest.json)
 assets/offline/Sysmon.zip

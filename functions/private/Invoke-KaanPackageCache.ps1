@@ -215,7 +215,9 @@ function Invoke-KaanParallelPackageDownload {
             if ($state.Done -ne $lastReported) {
                 $lastReported = $state.Done
                 $percent = [int](($state.Done / [Math]::Max($state.Total, 1)) * 100)
-                Set-WinUtilTweaksProgressIndicator -Visible $true -Label "Yukleyiciler indiriliyor ($($state.Done)/$($state.Total))" -Percent $percent
+                # The job layer's reporter; the old Set-WinUtilTweaksProgressIndicator no longer
+                # exists, and calling it threw on the first report and ended the whole download
+                Step-WinUtilJob -Status "Yukleyiciler indiriliyor ($($state.Done)/$($state.Total))" -Percent $percent
             }
             Start-Sleep -Milliseconds 250
         }
