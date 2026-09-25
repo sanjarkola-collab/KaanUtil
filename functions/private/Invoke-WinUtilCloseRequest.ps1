@@ -18,13 +18,13 @@ function Invoke-WinUtilCloseRequest {
 
     # The question carries the meaning rather than naming buttons: Windows labels them in its own
     # language, so "Yes" in the text would not match a button reading "Ja".
-    $answer = Show-WinUtilMessage -Button "YesNoCancel" -Icon "Warning" -Title "$RunningJob is still running" -Message @"
-$RunningJob has not finished yet.
+    $answer = Show-WinUtilMessage -Button "YesNoCancel" -Icon "Warning" -Title "KaanUtil - $RunningJob hala calisiyor" -Message @"
+$RunningJob henuz bitmedi.
 
-Close the window and let it finish in the console?
+Pencere kapansin ve islem konsolda bitirilsin mi?
 
-WinUtil will exit on its own once it is done. If you do not, it will be
-stopped and everything closes now. Cancel keeps WinUtil open.
+Bitirilirse KaanUtil is bitince kendiliginden kapanir. Bitirilmezse islem
+durdurulur ve her sey simdi kapanir. Vazgecerseniz KaanUtil acik kalir.
 "@
 
     switch ("$answer") {
@@ -34,7 +34,7 @@ stopped and everything closes now. Cancel keeps WinUtil open.
             $sync.ForceClose = $true
 
             Write-Host ""
-            Write-Host "WinUtil's window is closed. $RunningJob is still running here, and this window will close when it finishes." -ForegroundColor Cyan
+            Write-Host "KaanUtil penceresi kapandi. $RunningJob burada calismaya devam ediyor; bitince bu konsol da kapanacak." -ForegroundColor Cyan
             Write-Host ""
 
             # Posted rather than closed from inside the handler that is already unwinding

@@ -90,9 +90,9 @@ Function Install-WinUtilProgramWinget {
         } elseif ($exitCode -eq $adminContextProhibited) {
             $outcome = "Skipped"
             $detail = switch ($Action) {
-                "Install" { "already installed for the current user; elevated WinUtil cannot update it" }
-                "Upgrade" { "not upgraded; installed for the current user and elevated WinUtil cannot modify it" }
-                "Uninstall" { "remains installed for the current user; elevated WinUtil cannot uninstall it" }
+                "Install" { "already installed for the current user; elevated KaanUtil cannot update it" }
+                "Upgrade" { "not upgraded; installed for the current user and elevated KaanUtil cannot modify it" }
+                "Uninstall" { "remains installed for the current user; elevated KaanUtil cannot uninstall it" }
             }
         } else {
             $outcome = "Failed"

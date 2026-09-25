@@ -11,7 +11,7 @@ function Invoke-WPFFeatureInstall {
     param([switch]$DryRun)
 
     if ($null -eq $sync.selectedFeatures -or $sync.selectedFeatures.Count -eq 0) {
-        Show-WinUtilMessage -Message "No Windows Feature selected" -Title "WinUtil" -Button "OK" -Icon "Warning"
+        Show-WinUtilMessage -Message "Kurulacak Windows ozelligi secilmedi." -Title "KaanUtil - Ozellikler" -Button "OK" -Icon "Warning"
         return
     }
 

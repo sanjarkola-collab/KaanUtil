@@ -283,7 +283,7 @@ Describe "Invoke-WPFUnInstall entrypoint" {
         Invoke-WPFUnInstall
 
         Should -Invoke -CommandName Show-WinUtilMessage -Times 1 -Exactly -ParameterFilter {
-            $Title -eq "Are you sure?" -and $Button -eq "YesNo"
+            $Title -eq "KaanUtil - Emin misiniz?" -and $Button -eq "YesNo"
         }
         Should -Invoke -CommandName Start-WinUtilJob -Times 1 -Exactly -ParameterFilter {
             $Name -eq "Uninstall" -and
@@ -310,7 +310,7 @@ Describe "Invoke-WPFUnInstall entrypoint" {
         Invoke-WPFUnInstall
 
         Should -Invoke -CommandName Show-WinUtilMessage -Times 1 -Exactly -ParameterFilter {
-            $Message -eq "Please select the program(s) to uninstall"
+            $Message -eq "Kaldirilacak programlari secin."
         }
         Should -Invoke -CommandName Start-WinUtilJob -Times 0 -Exactly
     }

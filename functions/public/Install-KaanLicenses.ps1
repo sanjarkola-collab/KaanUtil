@@ -75,11 +75,13 @@ function Install-KaanLicenses {
     # GetFolderPath returns an empty string for accounts without a Documents folder, and
     # Join-Path refuses an empty base, so empty bases are skipped rather than thrown on.
     $documentsDir = [Environment]::GetFolderPath('MyDocuments')
-    $candidateDirs = @(
+    # @() around the whole pipeline: one surviving candidate would otherwise be a bare string,
+    # and $candidateDirs[0] its first character
+    $candidateDirs = @(@(
         $(if (-not [string]::IsNullOrWhiteSpace($documentsDir)) { Join-Path $documentsDir "Licenses" }),
         $(if (-not [string]::IsNullOrWhiteSpace($env:USERPROFILE)) { Join-Path $env:USERPROFILE "Documents\Licenses" }),
         $(if (-not [string]::IsNullOrWhiteSpace($env:USERPROFILE)) { Join-Path $env:USERPROFILE "Belgeler\Licenses" })
-    ) | Where-Object { $_ } | Select-Object -Unique
+    ) | Where-Object { $_ } | Select-Object -Unique)
 
     $licenseSourceDir = $null
     foreach ($cand in $candidateDirs) {
@@ -89,6 +91,11 @@ function Install-KaanLicenses {
         }
     }
     if ($null -eq $licenseSourceDir) {
+        if ($candidateDirs.Count -eq 0) {
+            Write-Host " -> [ATLANDI] Belgeler klasoru bulunamadi; lisans kaynagi aranacak yer yok." -ForegroundColor Yellow
+            Write-KaanUiLog -Level "WARN" -Component "Licenses" -Message "Lisanslar ATLANDI; Belgeler klasoru ve USERPROFILE yok."
+            return $false
+        }
         $licenseSourceDir = $candidateDirs[0]
     }
 
@@ -171,8 +178,9 @@ function Install-KaanLicenses {
         Write-Host "              Kendi revouninstallerpro5.lic dosyanizi bu konuma koyun." -ForegroundColor Gray
         Write-KaanUiLog -Level "WARN" -Component "Licenses" -Message "Revo lisansi ATLANDI; kaynak dosya yok: $revoLicPath"
         $skippedCount++
-    }
-    if ((Test-Path $revoLicPath) -and (Test-KaanLicenseHash -Path $revoLicPath -Expected $RevoLicSha256 -Label "Revo Uninstaller Pro lisansi")) {
+    } elseif (-not (Test-KaanLicenseHash -Path $revoLicPath -Expected $RevoLicSha256 -Label "Revo Uninstaller Pro lisansi")) {
+        $skippedCount++
+    } else {
         $revoBytes = [System.IO.File]::ReadAllBytes($revoLicPath)
         foreach ($dir in ($revoDirs | Select-Object -Unique)) {
             if ($isDryRun) {
@@ -191,8 +199,6 @@ function Install-KaanLicenses {
                 Write-Warning "Revo lisansi uygulanamadi ($dir): $($_.Exception.Message)"
             }
         }
-    } elseif ($isDryRun) {
-        Write-Host " -> [DryRun] Revo lisansi su kaynaktan uygulanacakti: $revoLicPath" -ForegroundColor DarkGray
     }
 
     # 3. Microsoft Office (istege bagli) - RESMI Click-to-Run CDN dagitimi

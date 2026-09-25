@@ -9,7 +9,7 @@ function Invoke-WPFundoall {
     $tweaks = $sync.selectedTweaks
 
     if ($tweaks.count -eq 0) {
-        Show-WinUtilMessage -Message "Please check the tweaks you wish to undo." -Title "WinUtil" -Button "OK" -Icon "Warning"
+        Show-WinUtilMessage -Message "Geri alinacak ayarlari isaretleyin." -Title "KaanUtil - Geri Al" -Button "OK" -Icon "Warning"
         return
     }
 

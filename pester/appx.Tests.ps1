@@ -418,10 +418,10 @@ Describe "Invoke-WPFAppxInstall" {
         Invoke-WPFAppxInstall
 
         Should -Invoke -CommandName Show-WinUtilMessage -Times 1 -Exactly -ParameterFilter {
-            $Message -eq "No AppX Package selected" -and
-                $Title -eq "Error" -and
+            $Message -eq "AppX paketi secilmedi." -and
+                $Title -eq "KaanUtil - AppX" -and
                 $Button -eq "OK" -and
-                $Icon -eq "Error"
+                $Icon -eq "Warning"
         }
         Should -Invoke -CommandName Start-WinUtilJob -Times 0 -Exactly
     }
@@ -559,10 +559,10 @@ Describe "Invoke-WPFAppxRemoval" {
         Invoke-WPFAppxRemoval
 
         Should -Invoke -CommandName Show-WinUtilMessage -Times 1 -Exactly -ParameterFilter {
-            $Message -eq "No AppX Package selected" -and
-                $Title -eq "Error" -and
+            $Message -eq "AppX paketi secilmedi." -and
+                $Title -eq "KaanUtil - AppX" -and
                 $Button -eq "OK" -and
-                $Icon -eq "Error"
+                $Icon -eq "Warning"
         }
         Should -Invoke -CommandName Start-WinUtilJob -Times 0 -Exactly
     }
