@@ -8,6 +8,7 @@ BeforeAll {
     . (Join-Path $script:repoRoot "functions\private\Get-WinUtilRegistryComboState.ps1")
     . (Join-Path $script:repoRoot "functions\private\Get-WinUtilRegistryComboValue.ps1")
     . (Join-Path $script:repoRoot "functions\private\Set-WinUtilRegistryComboState.ps1")
+    . (Join-Path $script:repoRoot "functions\private\Test-KaanDryRunBlocked.ps1")
 
     function Set-WinUtilRegistry {
         param($Name, $Path, $Type, $Value)

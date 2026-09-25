@@ -31,6 +31,35 @@ BeforeDiscovery {
         }
     )
 
+    # tweaks.json through the upstream engine (the Tweaks button, Undo all and toggle switches
+    # all call Invoke-WinUtilTweaks), and the combo boxes, which apply on selection
+    $tweaksConfig = Read-KaanSweepConfig -Name "tweaks"
+    $script:winUtilTweakCases = @(
+        foreach ($entry in $tweaksConfig.PSObject.Properties) {
+            if ($entry.Value -isnot [pscustomobject] -or [string]$entry.Value.Type -eq "Combobox") { continue }
+            if (-not ($entry.Value.registry -or $entry.Value.service -or $entry.Value.InvokeScript -or $entry.Value.appx)) { continue }
+            @{ Key = $entry.Name }
+        }
+    )
+    $script:comboCases = @(
+        foreach ($entry in $tweaksConfig.PSObject.Properties) {
+            if ([string]$entry.Value.Type -ne "Combobox" -or -not $entry.Value.registry) { continue }
+            $state = @($entry.Value.registry)[0].Values.PSObject.Properties.Name | Select-Object -First 1
+            @{ Key = $entry.Name; State = [string]$state }
+        }
+    )
+
+    # Buttons whose workflows come from upstream WinUtil and have no DryRun of their own
+    $script:workButtonCases = @(
+        "WPFInstall", "WPFUninstall", "WPFInstallUpgrade", "WPFtweaksbutton", "WPFundoall",
+        "WPFAddUltPerf", "WPFRemoveUltPerf", "WPFUpdatesdefault", "WPFUpdatesdisable", "WPFUpdatessecurity",
+        "WPFInstallSelectedAppx", "WPFRemoveSelectedAppx"
+    ) | ForEach-Object { @{ Button = $_ } }
+
+    $script:isoCases = @(
+        "Invoke-WinUtilISOModify", "Invoke-WinUtilISOExport", "Invoke-WinUtilISOWriteUSB", "Invoke-WinUtilISOCleanAndReset"
+    ) | ForEach-Object { @{ Function = $_ } }
+
     # Config tab buttons. Applet shortcuts (WPFPanel* with only an InvokeScript) just open a
     # Windows window and are left out; the DryRun guard lets them run on purpose.
     $script:featureCases = @(
@@ -179,6 +208,31 @@ if (-not (& `$script:isScratchPath ([string]`$target))) { `$script:mutations.Add
         Mock Test-Connection { }
         Mock Start-Sleep { }
         Mock Read-Host { "" }
+        # A job is where the upstream workflows change the machine; in DryRun none may start
+        Mock Start-WinUtilJob { $script:mutations.Add("job $Name") }
+        Mock Confirm-WPFUpdatesdisable { $true }
+    }
+
+    It "starts no job for <Button> in DryRun" -ForEach $script:workButtonCases {
+        { Invoke-WPFButton -Button $Button } | Should -Not -Throw
+        $script:mutations | Should -BeNullOrEmpty -Because "DryRun must not change the machine ($Button)"
+    }
+
+    It "applies and undoes the tweaks.json entry <Key> through the WinUtil engine without changing the machine" -ForEach $script:winUtilTweakCases {
+        { Invoke-WinUtilTweaks $Key } | Should -Not -Throw
+        { Invoke-WinUtilTweaks $Key -undo $true } | Should -Not -Throw
+        $script:mutations | Should -BeNullOrEmpty -Because "DryRun must not change the machine ($Key)"
+    }
+
+    It "refuses the combo box state '<State>' of <Key> in DryRun" -ForEach $script:comboCases {
+        $entry = $global:sync.configs.tweaks.$Key
+        { Set-WinUtilRegistryComboState -Registry $entry.registry -State $State } | Should -Throw "*DryRun*"
+        $script:mutations | Should -BeNullOrEmpty -Because "DryRun must not change the machine ($Key)"
+    }
+
+    It "starts nothing from the ISO action <Function> in DryRun" -ForEach $script:isoCases {
+        { & $Function } | Should -Not -Throw
+        $script:mutations | Should -BeNullOrEmpty -Because "DryRun must not write media ($Function)"
     }
 
     It "runs the CrysisConfig action <Key> without changing the machine" -ForEach $script:configActionCases {

@@ -21,6 +21,12 @@ function Set-WinUtilRegistryComboState {
         throw "Unknown registry state '$State'."
     }
 
+    # The combo box handler reports a throw and puts the previous selection back, which is
+    # exactly what DryRun should look like
+    if (Test-KaanDryRunBlocked -Action "Kayit defteri durumu: $State") {
+        throw "Deneme kipi (DryRun) acik: '$State' uygulanmadi, sistem degistirilmedi."
+    }
+
     # Preserve exact prior values so a partial update can be rolled back.
     $previousValues = foreach ($setting in @($Registry)) {
         $currentValue = Get-WinUtilRegistryComboValue -Setting $setting

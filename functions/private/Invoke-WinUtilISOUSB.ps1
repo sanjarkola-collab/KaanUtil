@@ -35,6 +35,9 @@ function Get-WinUtilFreeDriveLetter {
 }
 
 function Invoke-WinUtilISOWriteUSB {
+    # Erases the chosen drive; never in DryRun
+    if (Test-KaanDryRunBlocked -Action "Win11 ISO: USB bellege yaz (surucu silinir)") { return }
+
     $contentsDir = $sync["Win11ISOContentsDir"]
     $usbDisks    = $sync["Win11ISOUSBDisks"]
 

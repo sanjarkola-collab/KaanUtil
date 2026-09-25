@@ -65,6 +65,29 @@ function Invoke-WPFButton {
         return
     }
 
+    # Upstream WinUtil workflows with no DryRun of their own. With the DryRun switch on they
+    # installed, uninstalled, upgraded, applied tweaks and changed Windows Update anyway; the
+    # plan is logged instead and no job starts. (Tweaks and toggles are also guarded inside
+    # Invoke-WinUtilTweaks, the Config tab inside Invoke-WPFButtonAction.)
+    $dryRunPlan = switch -CaseSensitive ($Button) {
+        "WPFInstall" { "kurulacak uygulamalar: " + (@($sync.selectedApps) -join ", ") }
+        "WPFUninstall" { "kaldirilacak uygulamalar: " + (@($sync.selectedApps) -join ", ") }
+        "WPFInstallUpgrade" { "yuklu tum paketler guncellenecek ($($sync.preferences.packagemanager))" }
+        "WPFtweaksbutton" { "uygulanacak ayarlar: " + (@($sync.selectedTweaks) -join ", ") }
+        "WPFundoall" { "geri alinacak ayarlar: " + (@($sync.selectedTweaks) -join ", ") }
+        "WPFAddUltPerf" { "Nihai Performans guc plani eklenecek" }
+        "WPFRemoveUltPerf" { "Nihai Performans guc plani kaldirilacak" }
+        "WPFUpdatesdefault" { "Windows Update varsayilanlari geri yuklenecek" }
+        "WPFUpdatesdisable" { "Windows Update kapatilacak" }
+        "WPFUpdatessecurity" { "onerilen Windows Update ayarlari uygulanacak" }
+        "WPFInstallSelectedAppx" { "kurulacak AppX paketleri: " + (@($sync.selectedAppx) -join ", ") }
+        "WPFRemoveSelectedAppx" { "kaldirilacak AppX paketleri: " + (@($sync.selectedAppx) -join ", ") }
+        default { $null }
+    }
+    if ($null -ne $dryRunPlan -and (Test-KaanDryRunBlocked -Action (Get-WinUtilButtonLabel -Button $Button) -Detail $dryRunPlan)) {
+        return
+    }
+
     if ($isConfigWork -or $workButtons -contains $Button) {
         $updatesDisableConfirmed = $false
         if ($Button -eq "WPFUpdatesdisable") {

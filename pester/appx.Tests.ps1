@@ -12,6 +12,7 @@ BeforeAll {
     . (Join-Path $script:repoRoot "functions\public\Invoke-WPFAppxInstall.ps1")
     . (Join-Path $script:repoRoot "functions\public\Invoke-WPFAppxRemoval.ps1")
     . (Join-Path $script:repoRoot "functions\public\Invoke-WPFButton.ps1")
+    . (Join-Path $script:repoRoot "functions\private\Test-KaanDryRunBlocked.ps1")
 
     $tokens = $null
     $parseErrors = $null

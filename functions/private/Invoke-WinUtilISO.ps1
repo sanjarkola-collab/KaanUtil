@@ -252,6 +252,9 @@ function Invoke-WinUtilISOMountAndVerify {
 }
 
 function Invoke-WinUtilISOModify {
+    # Copies and services the image with DISM, gigabytes of work that DryRun must not start
+    if (Test-KaanDryRunBlocked -Action "Win11 ISO: imaji degistir") { return }
+
     $isoPath     = $sync["Win11ISOImagePath"]
     $driveLetter = $sync["Win11ISODriveLetter"]
     $wimPath     = $sync["Win11ISOWimPath"]
@@ -457,6 +460,8 @@ function Invoke-WinUtilISOCheckExistingWork {
 }
 
 function Invoke-WinUtilISOCleanAndReset {
+    if (Test-KaanDryRunBlocked -Action "Win11 ISO: calisma klasorunu temizle") { return }
+
     $workDir = $sync["Win11ISOWorkDir"]
 
     if ($workDir -and (Test-Path $workDir)) {
@@ -562,6 +567,8 @@ function Invoke-WinUtilISOCleanAndReset {
 }
 
 function Invoke-WinUtilISOExport {
+    if (Test-KaanDryRunBlocked -Action "Win11 ISO: ISO dosyasi olustur") { return }
+
     $contentsDir = $sync["Win11ISOContentsDir"]
 
     if (-not $contentsDir -or -not (Test-Path $contentsDir)) {

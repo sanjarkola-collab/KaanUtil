@@ -22,6 +22,7 @@ BeforeAll {
         "functions\private\Update-KaanDryRunIndicator.ps1",
         "functions\private\Update-KaanUiDispatch.ps1",
         "functions\public\Invoke-WPFUIThread.ps1",
+        "functions\private\Test-KaanDryRunBlocked.ps1",
         "functions\public\Invoke-WPFButton.ps1"
     )) {
         . (Join-Path $script:repoRoot $relative)

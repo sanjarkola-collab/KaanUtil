@@ -24,6 +24,30 @@ function Invoke-WinUtilTweaks {
     $action = if ($undo) { "Undo" } else { "Apply" }
     Write-WinUtilLog -Component "Tweaks" -Message "$action tweak: $CheckBox"
 
+    # Every tweak path meets here: the Tweaks button, Undo all, toggle switches and selected
+    # toggles. None of them honoured DryRun before.
+    if (Test-KaanDryRunBlocked -Action "$action tweak: $CheckBox") {
+        # A toggle switch has already moved when its handler calls this; put it back so it keeps
+        # showing the machine's state. ImportInProgress makes the handler skip the tweak.
+        $entry = $sync.configs.tweaks.$CheckBox
+        if ($null -ne $entry -and [string]$entry.Type -eq "Toggle" -and (Test-WinUtilUIAlive)) {
+            Invoke-WPFUIThread -Async -Parameters @{ ToggleName = [string]$CheckBox; State = [bool]$undo } -ScriptBlock {
+                param($ToggleName, $State)
+                $toggle = $sync[$ToggleName]
+                if ($null -ne $toggle -and ($toggle.IsChecked -eq $true) -ne $State) {
+                    $wasImporting = $sync.ImportInProgress
+                    $sync.ImportInProgress = $true
+                    try {
+                        $toggle.IsChecked = $State
+                    } finally {
+                        $sync.ImportInProgress = $wasImporting
+                    }
+                }
+            }
+        }
+        return
+    }
+
     if ($undo) {
         $Values = @{
             Registry = "OriginalValue"
