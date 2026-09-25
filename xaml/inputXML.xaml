@@ -1041,11 +1041,18 @@
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="*"/>
         </Grid.ColumnDefinitions>
-        <!-- Offline banner -->
-        <Border Name="WPFOfflineBanner" Grid.Row="0" Background="#8B0000" Visibility="Collapsed" Padding="6,4">
-            <TextBlock Text="&#x26A0; Offline Mode - No Internet Connection" Foreground="White" FontWeight="Bold"
-                HorizontalAlignment="Center" FontSize="13" Background="Transparent"/>
-        </Border>
+        <StackPanel Grid.Row="0" Orientation="Vertical">
+            <!-- Offline banner -->
+            <Border Name="WPFOfflineBanner" Background="#8B0000" Visibility="Collapsed" Padding="6,4">
+                <TextBlock Text="&#x26A0; Offline Mode - No Internet Connection" Foreground="White" FontWeight="Bold"
+                    HorizontalAlignment="Center" FontSize="13" Background="Transparent"/>
+            </Border>
+            <!-- DryRun banner: shown while $sync.DryRun is on (Update-KaanDryRunIndicator) -->
+            <Border Name="WPFDryRunBanner" Background="#7A5A00" Visibility="Collapsed" Padding="6,4">
+                <TextBlock Text="&#x26A0; DENEME KIPI (DryRun) - dugmeler sistemi degistirmez, yalniz ne yapacaklarini gunluge yazar"
+                    Foreground="White" FontWeight="Bold" HorizontalAlignment="Center" FontSize="13" Background="Transparent" TextWrapping="Wrap"/>
+            </Border>
+        </StackPanel>
         <Grid Grid.Row="1" Background="{DynamicResource MainBackgroundColor}">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto"/> <!-- Navigation buttons -->
@@ -1156,6 +1163,13 @@
 
                 <!-- Buttons Container -->
                 <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="5,5,5,5">
+                    <ToggleButton Name="WPFToggleDryRun"
+                        Style="{StaticResource FilterChipToggleStyle}"
+                        Content="DryRun"
+                        VerticalAlignment="Center"
+                        Margin="0,0,6,0"
+                        ToolTip="Deneme kipi (DryRun): acikken dugmeler sistemi degistirmez, yalniz ne yapacaklarini gunluge '[DryRun]' ile yazar. Bir islem calisirken degistirilemez."
+                        AutomationProperties.Name="Deneme kipi (DryRun)"/>
                     <Button Name="ThemeButton"
                         Style="{StaticResource HoverButtonStyle}"
                         BorderBrush="Transparent"

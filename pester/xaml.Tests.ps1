@@ -1,4 +1,4 @@
-#===========================================================================
+﻿#===========================================================================
 # Tests - XAML Control Wiring
 
 BeforeAll {
@@ -68,7 +68,8 @@ BeforeAll {
 
     function script:Get-WinUtilGeneratedControlNames {
         $names = New-Object System.Collections.Generic.List[string]
-        foreach ($configName in @("appnavigation", "tweaks", "feature", "appx")) {
+        # The Crysis tabs are generated from their JSON by Invoke-WPFUIElements like the others
+        foreach ($configName in @("appnavigation", "tweaks", "feature", "appx", "crysistweaks", "crysisconfig")) {
             $config = Get-WinUtilConfigObject -Name $configName
             foreach ($entry in $config.PSObject.Properties.Name) {
                 $names.Add($entry)
@@ -218,10 +219,11 @@ Describe "XAML document" {
     It "presents the three Updates profiles with accurate action labels" {
         $updatesTab = $script:xaml.SelectSingleNode('//*[local-name()="TabItem"][@Name="WPFTab4"]')
         $profileGrid = $updatesTab.SelectSingleNode('.//*[local-name()="UniformGrid"]')
+        # KaanUtil's interface is Turkish; these are the labels the Updates tab shows
         $expectedButtons = @{
-            WPFUpdatessecurity = "Apply Recommended"
-            WPFUpdatesdefault = "Restore Defaults"
-            WPFUpdatesdisable = "Disable Updates"
+            WPFUpdatessecurity = "Önerilen Ayarları Uygula"
+            WPFUpdatesdefault = "Varsayılanlara Sıfırla"
+            WPFUpdatesdisable = "Güncellemeleri Tamamen Kapat"
         }
 
         $profileGrid.GetAttribute("Columns") | Should -Be "3"
@@ -276,7 +278,9 @@ Describe "XAML document" {
             "WPFTab3:Config",
             "WPFTab4:Updates",
             "WPFTab5:Win11ISO",
-            "WPFTab6:AppX"
+            "WPFTab6:AppX",
+            "WPFTab7:CrysisConfig",
+            "WPFTab8:CrysisTweaks"
         )
 
         if (@($actualTabs).Count -ne $expectedTabs.Count) {
@@ -333,7 +337,8 @@ Describe "XAML document" {
         $comboToggleStyle | Should -Not -BeNullOrEmpty
         $comboToggle.GetAttribute("Style") | Should -Be "{StaticResource ComboBoxToggleButtonStyle}"
         $comboItemStyle | Should -Not -BeNullOrEmpty
-        $navButtons.Count | Should -Be 5
+        # One per tab except AppX, which is reached from the Tweaks tab (WPFAppxRemoval)
+        $navButtons.Count | Should -Be 7
         foreach ($navButton in $navButtons) {
             $navButton.GetAttribute("Style") | Should -Be "{StaticResource TabToggleButton}"
         }
@@ -478,7 +483,29 @@ Describe "XAML and sync wiring" {
             "Win11ISOWorkDir",
             "Win11ISOContentsDir",
             "Win11ISOExistingWorkRetryPending",
-            "Win11ISOUSBDisks"
+            "Win11ISOUSBDisks",
+            # KaanUtil session state, set by scripts\start.ps1, main.ps1 or the compiled prelude
+            "DryRun",
+            "Offline",
+            "OfflineSource",
+            "StartTab",
+            "Unattended",
+            "KaanRoot",
+            "KaanRunMode",
+            "KaanEmbeddedScripts",
+            "KaanOfflineManifest",
+            "KaanRegistryOwners",
+            "Language",
+            "Locale",
+            "selectedCrysisTweaks",
+            "selectedCrysisConfigs",
+            # Written by the live telemetry measurement
+            "KaanLastSnapshot",
+            "KaanTelemetryBusy",
+            # Filled by the compiled runspace cleanup callback (Invoke-WPFRunspace)
+            "RunspaceErrors",
+            # Optional override a user may set; Get-KaanRepoHubPath only reads it
+            "KaanRepoHub"
         )
         $allowedNames = @($xamlNames + $generatedNames + $dynamicStateNames) | Sort-Object -Unique
         $bracketReferences = @(

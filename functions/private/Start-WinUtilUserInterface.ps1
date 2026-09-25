@@ -304,6 +304,9 @@
             Invoke-WPFTab "WPFTab1BT" -Yield  # Default to install tab
         }
 
+        # A -DryRun launch has to show it from the first frame: the switch on, the banner visible
+        Update-KaanDryRunIndicator
+
         $sync["Form"].Focus()
         $sync["Form"].Dispatcher.BeginInvoke([System.Windows.Threading.DispatcherPriority]::Background, [action]{ Initialize-WinUtilRunspacePool | Out-Null }) | Out-Null
         $sync["Form"].Dispatcher.BeginInvoke([System.Windows.Threading.DispatcherPriority]::Background, [action]{
