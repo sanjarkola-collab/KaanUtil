@@ -12,13 +12,34 @@
     Write-WinUtilLog -Component "Package" -Message "Scoop is not installed, installing it now."
     Step-WinUtilJob -Status "Installing Scoop" -State "Indeterminate"
 
+    # The official installer runs from a file in its own process, the way Install-KaanUpstreamTool
+    # runs upstream scripts. The previous version turned the download into a scriptblock (iex in
+    # effect), which broke two ways: KaanUtil is elevated and the installer refuses an elevated
+    # session without -RunAsAdmin; and run through iex it refuses with 'break' instead of 'exit',
+    # which climbs to the nearest loop of whatever called it and skips the rest silently.
+    $installerPath = Join-Path ([IO.Path]::GetTempPath()) ("KaanScoopInstall_{0}.ps1" -f [Guid]::NewGuid().ToString('N').Substring(0, 8))
     try {
         Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser -Force -ErrorAction SilentlyContinue
         [System.Net.ServicePointManager]::SecurityProtocol = [System.Net.ServicePointManager]::SecurityProtocol -bor [System.Net.SecurityProtocolType]::Tls12
-        $installScript = Invoke-RestMethod -Uri "https://get.scoop.sh" -UseBasicParsing -TimeoutSec 60
-        Invoke-Command -ScriptBlock ([scriptblock]::Create($installScript))
+        Invoke-WebRequest -Uri "https://get.scoop.sh" -UseBasicParsing -TimeoutSec 60 -OutFile $installerPath -ErrorAction Stop
+
+        $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
+        $isElevated = ([Security.Principal.WindowsPrincipal]$identity).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+        # Quoted by hand: Windows PowerShell's Start-Process does not quote array elements, and
+        # %TEMP% can contain spaces
+        $argumentLine = "-NoProfile -ExecutionPolicy Bypass -File `"$installerPath`""
+        if ($isElevated) { $argumentLine += " -RunAsAdmin" }
+
+        $installProcess = Start-Process -FilePath "powershell.exe" -ArgumentList $argumentLine -Wait -PassThru -NoNewWindow
+        if ($installProcess.ExitCode -ne 0) {
+            throw "The Scoop installer exited with code $($installProcess.ExitCode)."
+        }
     } catch {
         Write-WinUtilLog -Component "Package" -Level "WARN" -Message "Scoop bootstrap exception: $($_.Exception.Message)"
+    } finally {
+        if (Test-Path -LiteralPath $installerPath -PathType Leaf) {
+            Remove-Item -LiteralPath $installerPath -Force -ErrorAction SilentlyContinue
+        }
     }
 
     # Refresh PATH in current runspace

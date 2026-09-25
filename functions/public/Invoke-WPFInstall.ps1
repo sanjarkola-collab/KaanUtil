@@ -29,20 +29,23 @@ function Invoke-WPFInstall {
         $packagesWinget = $packagesSorted['Winget']
         $packagesChoco = $packagesSorted['Choco']
         $packagesScoop = $packagesSorted['Scoop']
-        $totalPackages = @($packagesWinget).Count + @($packagesChoco).Count + @($packagesScoop).Count
+        # A manager with no list counts as zero; @($null).Count is 1, which inflated every step
+        $totalPackages = 0
+        foreach ($managerList in @($packagesWinget, $packagesChoco, $packagesScoop)) {
+            if ($null -ne $managerList) { $totalPackages += @($managerList).Count }
+        }
         $completedPackages = 0
         Write-WinUtilLog -Component "Install" -Message "Install package manager split: winget=$(@($packagesWinget).Count), choco=$(@($packagesChoco).Count), scoop=$(@($packagesScoop).Count)"
 
         $results = @()
 
-        # Ozel Paket & Bootstrap Destegi: Scoop ve Ninite
+        # Scoop itself has no winget/choco id; its catalog entry ('scoopinstaller') names the
+        # official installer repository. Matched on that, not on 'Scoop' in the display name,
+        # which also matched apps that merely mention Scoop (UniGetUI).
         $hasScoop = $false
-        $hasNinite = $false
         foreach ($pkg in $PackagesToInstall) {
-            $wId = [string]$pkg.winget
-            $content = [string]$pkg.content
-            if ($wId -eq 'scoop' -or $content -match 'Scoop') { $hasScoop = $true }
-            if ($content -match 'Ninite') { $hasNinite = $true }
+            $upstreamRepo = if ($null -ne $pkg.upstream) { [string]$pkg.upstream.repo } else { "" }
+            if ([string]::Equals($upstreamRepo, 'ScoopInstaller/Install', [StringComparison]::OrdinalIgnoreCase)) { $hasScoop = $true }
         }
 
         if ($hasScoop) {
@@ -64,22 +67,6 @@ function Invoke-WPFInstall {
                     Detail   = $_.Exception.Message
                     ExitCode = 1
                 }
-            }
-        }
-
-        if ($hasNinite) {
-            Step-WinUtilJob -Status "Ninite portali baslatiliyor..." -State "Indeterminate"
-            try {
-                Write-WinUtilLog -Component "Install" -Message "Ninite portali aciliyor..."
-                Start-Process "https://ninite.com/"
-                $results += [pscustomobject]@{
-                    Package  = "Ninite (Toplu Kurucu Portali)"
-                    Outcome  = "Succeeded"
-                    Detail   = "Ninite web portali acildi."
-                    ExitCode = 0
-                }
-            } catch {
-                Write-WinUtilLog -Component "Install" -Level "WARN" -Message "Ninite baslatilamadi: $($_.Exception.Message)"
             }
         }
 

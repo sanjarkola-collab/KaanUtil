@@ -3745,25 +3745,5 @@
     "scoop": "",
     "link": "https://devolutions.net/unigetui/",
     "foss": true
-  },
-  "scoop": {
-    "category": "Pro Tools",
-    "content": "Scoop (Geliştirici CLI Paket Yöneticisi)",
-    "description": "Geliştirici CLI araçlarını ve taşınabilir programları UAC gerektirmeden ~/scoop dizinine kuran paket yöneticisi.",
-    "winget": "",
-    "choco": "",
-    "scoop": "",
-    "link": "https://scoop.sh/",
-    "foss": true
-  },
-  "ninite": {
-    "category": "Pro Tools",
-    "content": "Ninite (Toplu Kurucu Portalı)",
-    "description": "Popüler masaüstü yazılımlarını sessizce, ek araç çubukları veya bloatware olmadan kuran web ve toplu kurulum aracı.",
-    "winget": "",
-    "choco": "",
-    "scoop": "",
-    "link": "https://ninite.com/",
-    "foss": false
   }
 }
