@@ -1,7 +1,11 @@
 ﻿function Invoke-WinUtilUninstallPSProfile {
     <#
     .SYNOPSIS
-        Restores the PowerShell 7 profile the CTT profile replaced
+        Restores the PowerShell 7 profile the KaanUtil profile replaced
+    .DESCRIPTION
+        With a '<profile>.bak' from the install, that file is put back. Without one, the profile
+        is removed only when it is the KaanUtil profile: the previous version deleted whatever
+        $PROFILE held, so clicking "Kaldir" without ever installing erased the user's own profile.
     #>
     [CmdletBinding()]
     param (
@@ -32,9 +36,15 @@
         return
     }
 
-    if (Test-Path $profilePath) {
-        Remove-Item -Path $profilePath -Force
-        Write-WinUtilLog -Component "Feature" -Message "Removed the CTT PowerShell profile: $profilePath"
+    if (Test-Path -LiteralPath $profilePath -PathType Leaf) {
+        # KaanProfile.ps1 sets this guard on its first executable line.
+        $isKaanProfile = [IO.File]::ReadAllText($profilePath).Contains('$global:KaanProfileLoaded')
+        if (-not $isKaanProfile) {
+            Write-WinUtilLog -Level "WARN" -Component "Feature" -Message "PowerShell 7 profili KaanUtil profili degil ve yedek yok; dokunulmadi: $profilePath"
+            return $false
+        }
+        Remove-Item -LiteralPath $profilePath -Force
+        Write-WinUtilLog -Component "Feature" -Message "KaanUtil PowerShell profili kaldirildi: $profilePath"
         return
     }
 
