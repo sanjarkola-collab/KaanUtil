@@ -94,13 +94,6 @@
             [System.IO.File]::WriteAllText($OutputPath, $html, [System.Text.Encoding]::UTF8)
             Write-KaanUiLog -Level "SUCCESS" -Component "Diagnostics" -Message "Tanı raporu başarıyla kaydedildi: $OutputPath"
         }
-        
-        # UI Güvenlik Skoru Kutusunu Güncelle
-        if ($null -ne $sync -and $sync.ContainsKey("ScoreText") -and $null -ne $sync.ScoreText) {
-            Update-KaanUiDispatch ({
-                $sync.ScoreText.Text = "$score / 100"
-            }.GetNewClosure())
-        }
 
         return $OutputPath
     } catch {

@@ -306,12 +306,5 @@
     $avgPing = if ($pingResults.Count -gt 0) { [Math]::Round(($pingResults | Measure-Object -Average).Average, 1) } else { 0 }
     Write-KaanUiLog -Level "SUCCESS" -Component "Network" -Message "Ağ ve Oyun optimizasyonu tamamlandı! Ortalama Ping: $avgPing ms"
 
-    # UI'daki Dashboard ping kutusunu güncelle
-    if ($null -ne $sync -and $sync.ContainsKey("PingText") -and $null -ne $sync.PingText) {
-        Update-KaanUiDispatch ({
-            $sync.PingText.Text = "$avgPing ms"
-        }.GetNewClosure())
-    }
-
     return $avgPing
 }

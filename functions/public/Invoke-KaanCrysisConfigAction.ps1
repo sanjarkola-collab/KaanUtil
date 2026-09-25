@@ -288,7 +288,7 @@ function Invoke-KaanCrysisConfigAction {
 
             # GUI kipinde olcumun sonucu HICBIR YERDE gorunmuyordu:
             #   - konsol penceresi GUI kipinde gizli,
-            #   - $sync.LogBox hicbir zaman doldurulmuyor (kontrol XAML'de yok),
+            #   - LogBox kontrolu hicbir zaman doldurulmuyor (XAML'de yok),
             #   - Update-KaanTelemetryUi'nin yazdigi 16 WPFKaan* rozeti DERLENEN
             #     xaml/inputXML.xaml'de YOK; yalnizca (artik depodan kaldirilmis)
             #     _kaan-parts taslaklarinda tanimli ve Compile.ps1 orayi GOMMEZ.

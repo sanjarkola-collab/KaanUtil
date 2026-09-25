@@ -31,19 +31,13 @@ function Get-KaanLocaleText {
 
     $localeData = $null
 
-    # 1. Try $sync.locales (compiled in-memory store)
-    if ($sync -and $sync.locales -and $sync.locales.ContainsKey($currentLang)) {
-        $localeData = $sync.locales[$currentLang]
+    # 1. The dictionaries Compile.ps1 embeds ($sync.configs.locales.<language>)
+    $embeddedLocales = if ($sync -and $sync.configs -and $sync.configs.locales) { $sync.configs.locales } else { $null }
+    if ($null -ne $embeddedLocales -and $embeddedLocales.PSObject.Properties[$currentLang]) {
+        $localeData = $embeddedLocales.$currentLang
     }
 
-    # 2. Try $sync.configs.locales
-    if (-not $localeData -and $sync -and $sync.configs -and $sync.configs.locales) {
-        if ($sync.configs.locales.PSObject -and $sync.configs.locales.PSObject.Properties[$currentLang]) {
-            $localeData = $sync.configs.locales.$currentLang
-        }
-    }
-
-    # 3. Try reading from filesystem if uncompiled
+    # 2. Try reading from filesystem if uncompiled
     if (-not $localeData) {
         $localesDir = if ($PSScriptRoot) {
             Join-Path (Split-Path $PSScriptRoot -Parent) "config\locales"
@@ -61,9 +55,11 @@ function Get-KaanLocaleText {
     }
 
     # If still not found, fallback to Turkish or English default
+    # The Turkish fallback read a 'locales' sync member nothing ever set, so in the compiled
+    # script a missing language never fell back and every lookup returned the raw key
     if (-not $localeData -and $currentLang -ne "tr-TR") {
-        if ($sync -and $sync.locales -and $sync.locales.ContainsKey("tr-TR")) {
-            $localeData = $sync.locales["tr-TR"]
+        if ($null -ne $embeddedLocales -and $embeddedLocales.PSObject.Properties["tr-TR"]) {
+            $localeData = $embeddedLocales."tr-TR"
         }
     }
 

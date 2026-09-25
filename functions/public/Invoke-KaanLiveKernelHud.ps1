@@ -26,7 +26,7 @@ function Invoke-KaanLiveKernelHud {
 
     Write-KaanUiLog -Level "SUCCESS" -Component "KernelHUD" -Message ("HUD Durumu: Timer={0} ({1}) | DPC=%{2} | Guvenlik Skoru={3}/100 | DPI={4}" -f $hudData.TimerResolutionMs, $hudData.TimerStatus, $hudData.DpcLoadPercent, $hudData.SecurityScore, $hudData.DpiServiceActive)
 
-    # NOT: Burada onceden $sync.WPFKaanConfigStatusBadge kontrolune yazan bir
+    # NOT: Burada onceden WPFKaanConfigStatusBadge kontrolune yazan bir
     # Update-KaanUiDispatch blogu vardi. Boyle bir kontrol depoda HIC YOK
     # (ne xaml/inputXML.xaml'de, ne config/*.json'da, ne de derlenmeyen
     # _kaan-parts taslaklarinda - o klasor artik depodan kaldirildi); kosul

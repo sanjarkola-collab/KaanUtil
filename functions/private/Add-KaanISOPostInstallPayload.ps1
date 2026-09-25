@@ -144,8 +144,12 @@ function Add-KaanISOPostInstallPayload {
     $profileText = ""
     if (-not [string]::IsNullOrWhiteSpace($ProfileSourcePath) -and (Test-Path -LiteralPath $ProfileSourcePath -PathType Leaf)) {
         $profileText = [System.IO.File]::ReadAllText($ProfileSourcePath, [System.Text.Encoding]::UTF8)
-    } elseif ($null -ne $sync -and $sync.ContainsKey("KaanProfileContent") -and -not [string]::IsNullOrWhiteSpace([string]$sync.KaanProfileContent)) {
-        $profileText = [string]$sync.KaanProfileContent
+    } else {
+        # The KaanUtil folder's copy, or the one Compile.ps1 embedded
+        $bundledProfile = Resolve-KaanBundledScript -Name 'KaanProfile.ps1'
+        if (-not [string]::IsNullOrWhiteSpace($bundledProfile)) {
+            $profileText = [System.IO.File]::ReadAllText($bundledProfile, [System.Text.Encoding]::UTF8)
+        }
     }
     if (-not [string]::IsNullOrWhiteSpace($profileText)) {
         $profileText = $profileText.TrimStart([char]0xFEFF)
