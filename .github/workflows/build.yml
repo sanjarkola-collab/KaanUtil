@@ -146,41 +146,13 @@ jobs:
           }
           Write-Host "::notice::Zero-placebo gate passed - $switchBacked switch-backed, $declarativeBacked declarative"
 
-      # Contract tests run against mocked dependencies and mutate nothing.
-      # They need STA + Windows PowerShell 5.1 (WPF types, profile installer),
-      # so each is launched through powershell.exe rather than the pwsh host.
-      - name: Contract test suite
-        shell: pwsh
-        run: |
-          $failed = @()
-          $total = 0
-          foreach ($test in Get-ChildItem .\tests\*.Mock.ps1 | Sort-Object Name) {
-            $total++
-            $output = & powershell.exe -NoProfile -ExecutionPolicy Bypass -STA -File $test.FullName 2>&1
-            if ($LASTEXITCODE -ne 0) {
-              $failed += $test.Name
-              Write-Host "::error file=tests/$($test.Name)::Contract test failed"
-              $output | Select-Object -Last 15 | ForEach-Object { Write-Host "    $_" }
-            } else {
-              Write-Host "PASS  $($test.Name)"
-            }
-          }
-          if ($total -eq 0) {
-            Write-Host "::error::No contract tests were discovered under tests\."
-            exit 1
-          }
-          if ($failed.Count -gt 0) {
-            Write-Host "::error::Contract tests failed: $($failed -join ', ')"
-            exit 1
-          }
-          Write-Host "::notice::Contract tests passed - $total/$total"
+      # The unit and contract tests are the Pester suite under pester/, which
+      # unittests.yaml runs on every push.
 
       - name: Upload compiled artifact
         uses: actions/upload-artifact@v4
         with:
           name: KaanUtil-${{ github.sha }}
-          path: |
-            output/KaanUtil.ps1
-            output/winutil.ps1
+          path: output/KaanUtil.ps1
           if-no-files-found: error
           retention-days: 30

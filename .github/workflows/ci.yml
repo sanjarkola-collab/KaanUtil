@@ -27,29 +27,8 @@ jobs:
           }
           Write-Host "Repository integrity verified successfully!" -ForegroundColor Green
 
-      - name: Execute Full Mock Test Suite (tests/*.Mock.ps1)
-        shell: pwsh
-        run: |
-          Write-Host "Executing all test suites in .\tests\*.Mock.ps1..." -ForegroundColor Cyan
-          $testFiles = Get-ChildItem -Path .\tests\*.Mock.ps1
-          $failures = @()
-          foreach ($file in $testFiles) {
-            Write-Host "-> Running $($file.Name)..." -NoNewline
-            $sw = [Diagnostics.Stopwatch]::StartNew()
-            $proc = Start-Process -FilePath "pwsh.exe" -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$($file.FullName)`"" -Wait -PassThru -NoNewWindow
-            $sw.Stop()
-            if ($proc.ExitCode -eq 0) {
-              Write-Host " [PASS] ($([Math]::Round($sw.Elapsed.TotalSeconds, 1))s)" -ForegroundColor Green
-            } else {
-              Write-Host " [FAIL] ExitCode: $($proc.ExitCode)" -ForegroundColor Red
-              $failures += $file.Name
-            }
-          }
-          if ($failures.Count -gt 0) {
-            Write-Error "Test suite failed on: $($failures -join ', ')"
-            exit 1
-          }
-          Write-Host "All $($testFiles.Count) test suites passed with 100% success!" -ForegroundColor Green
+      # The unit tests are the Pester suite under pester/, which unittests.yaml runs on
+      # every push.
 
       - name: Compile Standalone Bundle (output/KaanUtil.ps1)
         shell: pwsh
