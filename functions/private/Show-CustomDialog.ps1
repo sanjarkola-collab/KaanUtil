@@ -46,7 +46,7 @@ function Show-CustomDialog {
     The Color used when creating the Drop-down Shadow effect for dialog window.
 
     .PARAMETER LogoColor
-    The Color of WinUtil Text found next to WinUtil's Logo inside dialog window.
+    The Color of the KaanUtil name next to the logo inside dialog window.
 
     .PARAMETER LinkForegroundColor
     The Foreground Color for Links inside dialog window.
@@ -101,7 +101,11 @@ function Show-CustomDialog {
     # Create a custom dialog window
     $dialog = New-Object Windows.Window
     $dialog.Title = $Title
-    $dialog.Height = $Height
+    # Grows to fit the message instead of cutting it off at the configured height; a long,
+    # scrollable message stops at most of the screen and scrolls
+    $dialog.MinHeight = $Height
+    $dialog.MaxHeight = [Math]::Max([double]$Height, [System.Windows.SystemParameters]::WorkArea.Height * 0.8)
+    $dialog.SizeToContent = [Windows.SizeToContent]::Height
     $dialog.Width = $Width
     $dialog.Margin = New-Object Windows.Thickness(10)  # Add margin to the entire dialog box
     $dialog.WindowStyle = [Windows.WindowStyle]::None  # Remove title bar and window controls
@@ -175,7 +179,7 @@ function Show-CustomDialog {
     # Add SVG path to the stack panel
     $stackPanel.Children.Add((Invoke-WinUtilAssets -Type "logo" -Size $LogoSize))
 
-    # Add "Winutil" text
+    # Add the "KaanUtil" name beside the logo
     $winutilTextBlock = New-Object Windows.Controls.TextBlock
     $winutilTextBlock.Text = "KaanUtil"
     $winutilTextBlock.FontSize = $HeaderFontSize
@@ -190,61 +194,66 @@ function Show-CustomDialog {
     $messageTextBlock.VerticalAlignment = [Windows.VerticalAlignment]::Top
     $messageTextBlock.Margin = New-Object Windows.Thickness(10)  # Add margins around the text block
 
-    # Define the Regex to find hyperlinks formatted as HTML <a> tags
-    $regex = [regex]::new('<a href="([^"]+)">([^<]+)</a>')
+    # The message may carry two pieces of markup: <a href="...">text</a> becomes a link and
+    # <b>text</b> bold text. Anything else is shown as written. (Only links were parsed before,
+    # so the About and developer dialogs showed their <b> tags literally.)
+    $regex = [regex]::new('<a href="([^"]+)">([^<]+)</a>|<b>(.*?)</b>', [System.Text.RegularExpressions.RegexOptions]::Singleline)
     $lastPos = 0
     $linkHoverBrush = $LinkHoverForegroundColor
+    if ($null -eq $Message) {
+        $Message = ""
+    }
 
-    # Iterate through each match and add regular text and hyperlinks
     foreach ($match in $regex.Matches($Message)) {
-        # Add the text before the hyperlink, if any
+        # Add the text before the markup, if any
         $textBefore = $Message.Substring($lastPos, $match.Index - $lastPos)
         if ($textBefore.Length -gt 0) {
             $messageTextBlock.Inlines.Add((New-Object Windows.Documents.Run($textBefore)))
         }
 
-        # Create and add the hyperlink
-        $hyperlink = New-Object Windows.Documents.Hyperlink
-        $hyperlink.NavigateUri = New-Object System.Uri($match.Groups[1].Value)
-        $hyperlink.Inlines.Add($match.Groups[2].Value)
-        $hyperlink.TextDecorations = [Windows.TextDecorations]::None  # Remove underline
-        $hyperlink.Foreground = $LinkForegroundColor
+        if ($match.Groups[3].Success) {
+            $bold = New-Object Windows.Documents.Bold
+            $bold.Inlines.Add((New-Object Windows.Documents.Run($match.Groups[3].Value)))
+            $messageTextBlock.Inlines.Add($bold)
+        } else {
+            # Create and add the hyperlink
+            $hyperlink = New-Object Windows.Documents.Hyperlink
+            $hyperlink.NavigateUri = New-Object System.Uri($match.Groups[1].Value)
+            $hyperlink.Inlines.Add($match.Groups[2].Value)
+            $hyperlink.TextDecorations = [Windows.TextDecorations]::None  # Remove underline
+            $hyperlink.Foreground = $LinkForegroundColor
 
-        $hyperlink.Add_Click({
-            param($eventSender, $routedEvent)
-            $null = $routedEvent
-            Start-Process $eventSender.NavigateUri.AbsoluteUri
-        })
-        $hyperlink.Add_MouseEnter({
-            param($eventSender, $routedEvent)
-            $null = $routedEvent
-            $eventSender.Foreground = $linkHoverBrush
-            $eventSender.FontSize = ($FontSize + ($FontSize / 4))
-            $eventSender.FontWeight = "SemiBold"
-        })
-        $hyperlink.Add_MouseLeave({
-            param($eventSender, $routedEvent)
-            $null = $routedEvent
-            $eventSender.Foreground = $LinkForegroundColor
-            $eventSender.FontSize = $FontSize
-            $eventSender.FontWeight = "Normal"
-        })
+            $hyperlink.Add_Click({
+                param($eventSender, $routedEvent)
+                $null = $routedEvent
+                Start-Process $eventSender.NavigateUri.AbsoluteUri
+            })
+            $hyperlink.Add_MouseEnter({
+                param($eventSender, $routedEvent)
+                $null = $routedEvent
+                $eventSender.Foreground = $linkHoverBrush
+                $eventSender.FontSize = ($FontSize + ($FontSize / 4))
+                $eventSender.FontWeight = "SemiBold"
+            })
+            $hyperlink.Add_MouseLeave({
+                param($eventSender, $routedEvent)
+                $null = $routedEvent
+                $eventSender.Foreground = $LinkForegroundColor
+                $eventSender.FontSize = $FontSize
+                $eventSender.FontWeight = "Normal"
+            })
 
-        $messageTextBlock.Inlines.Add($hyperlink)
+            $messageTextBlock.Inlines.Add($hyperlink)
+        }
 
         # Update the last position
         $lastPos = $match.Index + $match.Length
     }
 
-    # Add any remaining text after the last hyperlink
+    # Add any remaining text after the last piece of markup (all of it when there was none)
     if ($lastPos -lt $Message.Length) {
         $textAfter = $Message.Substring($lastPos)
         $messageTextBlock.Inlines.Add((New-Object Windows.Documents.Run($textAfter)))
-    }
-
-    # If no matches, add the entire message as a run
-    if ($regex.Matches($Message).Count -eq 0) {
-        $messageTextBlock.Inlines.Add((New-Object Windows.Documents.Run($Message)))
     }
 
     # Create a ScrollViewer if EnableScroll is true
@@ -262,7 +271,7 @@ function Show-CustomDialog {
 
     # Add OK button
     $okButton = New-Object Windows.Controls.Button
-    $okButton.Content = "OK"
+    $okButton.Content = "Tamam"
     $okButton.FontSize = $FontSize
     $okButton.Width = 80
     $okButton.Height = 30

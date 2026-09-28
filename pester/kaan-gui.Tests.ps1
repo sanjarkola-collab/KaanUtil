@@ -1,0 +1,387 @@
+#===========================================================================
+# Tests - CrysisConfig / CrysisTweaks card layout and the window chrome it relies on
+#===========================================================================
+# Everything here is read-only: the tabs are built into a window that is never shown, the
+# applied-state badges only read the registry and the VPN Guard switch only asks the Task
+# Scheduler. No handler that changes the system is called; Invoke-WPFButton is a stub.
+
+BeforeAll {
+    $script:repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
+    $script:xamlPath = Join-Path $script:repoRoot "xaml\inputXML.xaml"
+    # UTF-8 explicitly: the XAML has no BOM and Windows PowerShell 5.1 would read it as ANSI
+    $script:xamlText = [IO.File]::ReadAllText($script:xamlPath, [Text.Encoding]::UTF8)
+    $script:xaml = [xml]$script:xamlText
+    $script:xamlNames = @($script:xaml.SelectNodes("//*[@Name]") | ForEach-Object { $_.GetAttribute("Name") })
+    $script:rendererPath = Join-Path $script:repoRoot "functions\public\Invoke-WPFUIElements.ps1"
+    $script:rendererText = [IO.File]::ReadAllText($script:rendererPath, [Text.Encoding]::UTF8)
+
+    function script:Get-KaanTestConfig {
+        param([string]$Name)
+        [IO.File]::ReadAllText((Join-Path $script:repoRoot "config\$Name.json"), [Text.Encoding]::UTF8) | ConvertFrom-Json
+    }
+
+    # WPF windows need an STA thread; pwsh runs Pester on an MTA one. The build runs in its own
+    # STA runspace and hands back plain values.
+    function script:Invoke-KaanStaBuild {
+        $runspace = [runspacefactory]::CreateRunspace()
+        $runspace.ApartmentState = "STA"
+        $runspace.ThreadOptions = "ReuseThread"
+        $runspace.Open()
+        $shell = [powershell]::Create()
+        $shell.Runspace = $runspace
+        try {
+            [void]$shell.AddScript({
+                param($RepoRoot)
+                $ErrorActionPreference = "Stop"
+                Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase
+
+                $text = [IO.File]::ReadAllText((Join-Path $RepoRoot "xaml\inputXML.xaml"), [Text.Encoding]::UTF8)
+                [xml]$xml = $text
+                $form = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader $xml))
+
+                $sync = [Hashtable]::Synchronized(@{})
+                $sync.Form = $form
+                foreach ($node in $xml.SelectNodes("//*[@Name]")) {
+                    $name = $node.GetAttribute("Name")
+                    $sync[$name] = $form.FindName($name)
+                }
+                $readConfig = { param($n) [IO.File]::ReadAllText((Join-Path $RepoRoot "config\$n.json"), [Text.Encoding]::UTF8) | ConvertFrom-Json }
+                $sync.configs = @{
+                    crysistweaks = & $readConfig "crysistweaks"
+                    crysisconfig = & $readConfig "crysisconfig"
+                    goodbyedpi = & $readConfig "goodbyedpi"
+                }
+                $sync.Buttons = [System.Collections.Generic.List[PSObject]]::new()
+                $sync.selectedCrysisTweaks = [System.Collections.Generic.List[string]]::new()
+                $sync.selectedCrysisConfigs = [System.Collections.Generic.List[string]]::new()
+                $sync.ActiveJob = $null
+
+                . (Join-Path $RepoRoot "functions\public\Invoke-WPFUIThread.ps1")
+                . (Join-Path $RepoRoot "functions\private\Get-WinUtilEntryToolTip.ps1")
+                . (Join-Path $RepoRoot "functions\public\Invoke-WPFUIElements.ps1")
+                function Invoke-WPFSelectedCheckboxesUpdate {
+                    param($type, $checkboxName)
+                    $listName = if ($sync.configs.crysistweaks.PSObject.Properties[$checkboxName]) { "selectedCrysisTweaks" } else { "selectedCrysisConfigs" }
+                    if ($type -eq "Add") { $sync[$listName].Add($checkboxName) } else { [void]$sync[$listName].Remove($checkboxName) }
+                }
+                function Invoke-WPFButton { param($Button) $script:ClickedButton = $Button }
+
+                $sync.selectedCrysisTweaks.Add("WPFTweaksGameDVR")
+                New-KaanCrysisTabContent -configVariable $sync.configs.crysistweaks -targetGridName "crysistweakspanel"
+                New-KaanCrysisTabContent -configVariable $sync.configs.crysisconfig -targetGridName "crysisconfigpanel"
+
+                $result = @{}
+                $result.MetaControl = $null -ne $sync["_meta"]
+                # The column layout names a help link "<key>Link"; none may exist for these entries
+                $entryKeys = @(foreach ($configName in "crysistweaks", "crysisconfig") { $sync.configs[$configName].PSObject.Properties.Name })
+                $result.LinkControls = @($entryKeys | Where-Object { $null -ne $sync["$($_)Link"] } | ForEach-Object { "$($_)Link" })
+                $result.Types = @{}
+                foreach ($configName in "crysistweaks", "crysisconfig") {
+                    foreach ($property in $sync.configs[$configName].PSObject.Properties) {
+                        if ($property.Name.StartsWith("_")) { continue }
+                        $control = $sync[$property.Name]
+                        $result.Types[$property.Name] = if ($null -eq $control) { "<missing>" } else { $control.GetType().Name + "|" + $control.Name }
+                    }
+                }
+                $result.TweaksRecords = $sync.KaanCrysisViews["CrysisTweaks"].Records.Count
+                $result.ConfigRecords = $sync.KaanCrysisViews["CrysisConfig"].Records.Count
+
+                # Checking a card goes through the selection handler and the counter
+                $sync["WPFTweaksAsrTier1"].IsChecked = $true
+                $result.CountAfterCheck = $sync["WPFCrysisTweaksSelectedCount"].Text
+                $result.TweaksSelection = @($sync.selectedCrysisTweaks)
+
+                # Search, folded: capital dotless-I spelling finds the Turkish "Sizinti" entry
+                $sync["WPFCrysisConfigSearch"].Text = "SIZINTI"
+                Invoke-KaanCrysisSearch -TabName "CrysisConfig"
+                $result.SearchVisible = @($sync.KaanCrysisViews["CrysisConfig"].Records | Where-Object { $_.Element.Visibility -eq [System.Windows.Visibility]::Visible } | ForEach-Object { $_.Name })
+                $result.EmptyAfterSearch = [string]$sync["WPFCrysisConfigEmpty"].Visibility
+                $sync["WPFCrysisConfigSearch"].Text = "no-such-entry-anywhere"
+                Invoke-KaanCrysisSearch -TabName "CrysisConfig"
+                $result.EmptyAfterMiss = [string]$sync["WPFCrysisConfigEmpty"].Visibility
+                $sync["WPFCrysisConfigSearch"].Text = ""
+                Invoke-KaanCrysisSearch -TabName "CrysisConfig"
+                $result.VisibleAfterClear = @($sync.KaanCrysisViews["CrysisConfig"].Records | Where-Object { $_.Element.Visibility -eq [System.Windows.Visibility]::Visible }).Count
+
+                # A tile routes its click through Invoke-WPFButton by name
+                $tile = $sync["WPFRunDnsLeakTest"]
+                $tile.RaiseEvent((New-Object System.Windows.RoutedEventArgs([System.Windows.Controls.Primitives.ButtonBase]::ClickEvent, $tile)))
+                $result.ClickedButton = $script:ClickedButton
+                $result.ButtonsRegistered = $sync.Buttons -contains "WPFRunDnsLeakTest"
+
+                $result.VpnGuardIsChecked = $sync["WPFKaanVpnGuardToggle"].IsChecked
+                return $result
+            }).AddArgument($script:repoRoot)
+            $output = $shell.Invoke()
+            if ($shell.Streams.Error.Count -gt 0) {
+                throw ($shell.Streams.Error | ForEach-Object { $_.ToString() + " " + $_.ScriptStackTrace } | Out-String)
+            }
+            return @($output)[-1]
+        } finally {
+            $shell.Dispose()
+            $runspace.Dispose()
+        }
+    }
+}
+
+Describe "Crysis tabs in inputXML.xaml" {
+    It "parses into a WPF window with every Crysis style" {
+        $runspace = [runspacefactory]::CreateRunspace()
+        $runspace.ApartmentState = "STA"
+        $runspace.Open()
+        $shell = [powershell]::Create()
+        $shell.Runspace = $runspace
+        try {
+            [void]$shell.AddScript({
+                param($Text)
+                Add-Type -AssemblyName PresentationFramework
+                [xml]$xml = $Text
+                $form = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader $xml))
+                $form.GetType().Name
+                foreach ($key in "CrysisCardCheckBoxStyle", "CrysisActionTileStyle", "CrysisSwitchTileStyle", "CrysisSectionExpanderStyle", "CrysisSearchBoxStyle", "CrysisPrimaryButtonStyle") {
+                    [bool]$form.TryFindResource($key)
+                }
+            }).AddArgument($script:xamlText)
+            $output = @($shell.Invoke())
+            $shell.Streams.Error | Should -BeNullOrEmpty
+        } finally {
+            $shell.Dispose()
+            $runspace.Dispose()
+        }
+
+        $output[0] | Should -Be "Window"
+        @($output | Select-Object -Skip 1) | Should -Not -Contain $false
+    }
+
+    It "names every control the Crysis code reaches for" {
+        $required = @(
+            "WPFTab7", "WPFTab8", "WPFTab7BT", "WPFTab8BT", "crysisconfigpanel", "crysistweakspanel",
+            "WPFCrysisConfigClear", "WPFCrysisConfigApplySelected",
+            "WPFCrysisTweaksClear", "WPFCrysisTweaksApplySelected",
+            "WPFKaanScoreValue", "WPFKaanScoreCaption", "WPFKaanTelemetrySummary"
+        )
+        # The layout table in the renderer is the other source of names
+        $layoutNames = @([regex]::Matches($script:rendererText, '(?:Search|Scroll|Count|Summary|Empty|Panel)\s*=\s*"([A-Za-z0-9]+)"') | ForEach-Object { $_.Groups[1].Value })
+        $layoutNames.Count | Should -BeGreaterThan 10
+
+        $missing = @(($required + $layoutNames) | Sort-Object -Unique | Where-Object { $script:xamlNames -notcontains $_ })
+        $missing | Should -BeNullOrEmpty
+    }
+
+    It "keeps the DryRun switch and banner in the window header, outside every tab" {
+        $toggle = $script:xaml.SelectSingleNode('//*[@Name="WPFToggleDryRun"]')
+        $banner = $script:xaml.SelectSingleNode('//*[@Name="WPFDryRunBanner"]')
+
+        $toggle | Should -Not -BeNullOrEmpty
+        $banner | Should -Not -BeNullOrEmpty
+        $toggle.LocalName | Should -Be "ToggleButton"
+        $toggle.SelectSingleNode('ancestor::*[local-name()="TabItem"]') | Should -BeNullOrEmpty
+        $banner.SelectSingleNode('ancestor::*[local-name()="TabItem"]') | Should -BeNullOrEmpty
+    }
+
+    It "draws no Effect on anything repeated per entry" {
+        foreach ($key in "CrysisCardCheckBoxStyle", "CrysisActionTileStyle", "CrysisSwitchTileStyle", "CrysisSectionExpanderStyle") {
+            $style = $script:xaml.SelectSingleNode("//*[local-name()='Style'][@*[local-name()='Key']='$key']")
+            $style | Should -Not -BeNullOrEmpty -Because "$key is defined"
+            $style.OuterXml | Should -Not -Match 'Effect' -Because "$key is drawn once per card"
+        }
+        $script:rendererText | Should -Not -Match 'DropShadowEffect|BlurEffect'
+    }
+
+    It "resolves every theme token the Crysis layout uses in both themes" {
+        $themes = Get-KaanTestConfig -Name "themes"
+        $keys = @(
+            [regex]::Matches(($script:xaml.SelectNodes("//*[local-name()='Style'][starts-with(@*[local-name()='Key'],'Crysis')]") | ForEach-Object { $_.OuterXml }) -join "", 'DynamicResource (\w+)') |
+                ForEach-Object { $_.Groups[1].Value }
+            [regex]::Matches($script:rendererText, '(?:ForegroundKey|ColorKey|Color)\s*=?\s*"(\w+Color)"') | ForEach-Object { $_.Groups[1].Value }
+            [regex]::Matches($script:rendererText, 'SetResourceReference\([^,]+,\s*"(\w+)"\)') | ForEach-Object { $_.Groups[1].Value }
+        ) | Sort-Object -Unique
+        $keys.Count | Should -BeGreaterThan 10
+
+        foreach ($theme in "Light", "Dark") {
+            $missing = @($keys | Where-Object { $null -eq $themes.$theme.$_ -and $null -eq $themes.shared.$_ })
+            $missing | Should -BeNullOrEmpty -Because "the $theme theme has to define every token"
+        }
+    }
+
+    It "offers only themes the theme switch can apply" {
+        $themes = Get-KaanTestConfig -Name "themes"
+        @($themes.PSObject.Properties.Name | Sort-Object) | Should -Be @("Dark", "Light", "shared")
+    }
+}
+
+Describe "Crysis card renderer" {
+    BeforeAll {
+        $script:build = Invoke-KaanStaBuild
+    }
+
+    It "does not draw metadata keys such as _meta" {
+        (Get-KaanTestConfig -Name "crysistweaks").PSObject.Properties["_meta"] | Should -Not -BeNullOrEmpty -Because "the fixture must still carry the metadata block"
+        $script:build.MetaControl | Should -BeFalse
+        $script:build.TweaksRecords | Should -Be @((Get-KaanTestConfig -Name "crysistweaks").PSObject.Properties | Where-Object { -not $_.Name.StartsWith("_") }).Count
+        $script:build.ConfigRecords | Should -Be @((Get-KaanTestConfig -Name "crysisconfig").PSObject.Properties | Where-Object { -not $_.Name.StartsWith("_") }).Count
+    }
+
+    It "gives entries without a link no help control" {
+        $linked = @(foreach ($name in "crysistweaks", "crysisconfig") {
+            (Get-KaanTestConfig -Name $name).PSObject.Properties | Where-Object { $_.Value.link -or $_.Value.Link } | ForEach-Object { $_.Name }
+        })
+        $script:build.LinkControls | Should -BeNullOrEmpty
+        $linked | Should -BeNullOrEmpty -Because "no Crysis entry carries a link, so none may have a (?) control"
+    }
+
+    It "builds each entry as the control its Type calls for, named after its key" {
+        foreach ($name in "crysistweaks", "crysisconfig") {
+            foreach ($property in (Get-KaanTestConfig -Name $name).PSObject.Properties) {
+                if ($property.Name.StartsWith("_")) { continue }
+                $expectedType = switch ([string]$property.Value.Type) {
+                    "Button" { "Button" }
+                    "ToggleButton" { "ToggleButton" }
+                    default { "CheckBox" }
+                }
+                $script:build.Types[$property.Name] | Should -Be "$expectedType|$($property.Name)"
+            }
+        }
+    }
+
+    It "keeps a preselected entry and counts a newly checked one" {
+        $script:build.TweaksSelection | Should -Be @("WPFTweaksGameDVR", "WPFTweaksAsrTier1")
+        $script:build.CountAfterCheck | Should -Match '^2 '
+    }
+
+    It "filters by folded search text and shows the empty state only when nothing matches" {
+        $script:build.SearchVisible | Should -Contain "WPFRunDnsLeakTest"
+        $script:build.SearchVisible.Count | Should -BeLessThan 5
+        $script:build.EmptyAfterSearch | Should -Be "Collapsed"
+        $script:build.EmptyAfterMiss | Should -Be "Visible"
+        $script:build.VisibleAfterClear | Should -Be $script:build.ConfigRecords
+    }
+
+    It "routes an action tile through Invoke-WPFButton by its key" {
+        $script:build.ClickedButton | Should -Be "WPFRunDnsLeakTest"
+        $script:build.ButtonsRegistered | Should -BeTrue
+    }
+
+    It "starts the VPN Guard switch from a read, not from a default label" {
+        $script:build.VpnGuardIsChecked | Should -BeOfType [bool]
+    }
+}
+
+Describe "Crysis read-only state helpers" {
+    BeforeAll {
+        . (Join-Path $script:repoRoot "functions\private\Get-WinUtilEntryToolTip.ps1")
+        . $script:rendererPath
+    }
+
+    It "folds Turkish letters and case the same on a Turkish system" {
+        $previous = [System.Threading.Thread]::CurrentThread.CurrentCulture
+        try {
+            [System.Threading.Thread]::CurrentThread.CurrentCulture = [System.Globalization.CultureInfo]::GetCultureInfo("tr-TR")
+            ConvertTo-KaanSearchFold -Text "SIZINTI" | Should -Be "sizinti"
+            ConvertTo-KaanSearchFold -Text ("S" + [char]0x0131 + "z" + [char]0x0131 + "nt" + [char]0x0131) | Should -Be "sizinti"
+            ConvertTo-KaanSearchFold -Text ([string][char]0x0130 + "nternet " + [char]0x015E + "ifreli " + [char]0x00C7 + "ekirdek") | Should -Be "internet sifreli cekirdek"
+        } finally {
+            [System.Threading.Thread]::CurrentThread.CurrentCulture = $previous
+        }
+    }
+
+    It "reads a registry value without writing and compares it by type" {
+        # Present on every Windows 10 and 11: CurrentMajorVersionNumber = 10 (DWORD)
+        Test-KaanRegistryEntryState -Path "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion" -Name "CurrentMajorVersionNumber" -Expected 10 | Should -BeTrue
+        Test-KaanRegistryEntryState -Path "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion" -Name "CurrentMajorVersionNumber" -Expected "10" | Should -BeTrue
+        Test-KaanRegistryEntryState -Path "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion" -Name "CurrentMajorVersionNumber" -Expected 7 | Should -BeFalse
+        Test-KaanRegistryEntryState -Path "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion" -Name "CurrentMajorVersionNumber" -Expected "<RemoveEntry>" | Should -BeFalse
+    }
+
+    It "treats a missing key as removed and never creates it" {
+        $missingKey = "HKCU:\Software\KaanUtilTest-" + [guid]::NewGuid().ToString("N")
+        Test-KaanRegistryEntryState -Path $missingKey -Name "Anything" -Expected "<RemoveEntry>" | Should -BeTrue
+        Test-KaanRegistryEntryState -Path $missingKey -Name "Anything" -Expected 1 | Should -BeFalse
+        Test-Path -LiteralPath $missingKey | Should -BeFalse
+    }
+
+    It "reports a declarative entry as applied, partial or unknown" {
+        $applied = [pscustomobject]@{ registry = @([pscustomobject]@{ Path = "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion"; Name = "CurrentMajorVersionNumber"; Value = 10 }) }
+        $partial = [pscustomobject]@{ registry = @(
+            [pscustomobject]@{ Path = "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion"; Name = "CurrentMajorVersionNumber"; Value = 10 },
+            [pscustomobject]@{ Path = "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion"; Name = "CurrentMajorVersionNumber"; Value = 3 }
+        ) }
+        $scripted = [pscustomobject]@{ Content = "x"; function = "Invoke-KaanCrysisTweak" }
+
+        Get-KaanCrysisEntryState -Info $applied | Should -Be "Applied"
+        Get-KaanCrysisEntryState -Info $partial | Should -Be "Partial"
+        Get-KaanCrysisEntryState -Info $scripted | Should -BeNullOrEmpty
+    }
+
+    It "leaves an entry with a hand-written handler branch unknown, even with registry fields" {
+        . (Join-Path $script:repoRoot "functions\public\Invoke-KaanCrysisTweak.ps1")
+        $sync = @{}
+        try {
+            $handWritten = Get-KaanCrysisHandWrittenKey
+            $handWritten.Count | Should -BeGreaterThan 5
+            $handWritten.Contains("WPFTweaksLsaProtection") | Should -BeTrue
+            $handWritten.Contains("WPFTweaksGameDVR") | Should -BeFalse
+
+            $withRegistry = [pscustomobject]@{ registry = @([pscustomobject]@{ Path = "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion"; Name = "CurrentMajorVersionNumber"; Value = 10 }) }
+            Get-KaanCrysisEntryState -Info $withRegistry -Key "WPFTweaksLsaProtection" | Should -BeNullOrEmpty
+            Get-KaanCrysisEntryState -Info $withRegistry -Key "WPFTweaksGameDVR" | Should -Be "Applied"
+        } finally {
+            Remove-Variable -Name sync -ErrorAction SilentlyContinue
+        }
+    }
+
+    It "keeps every hand-written crysistweaks branch free of registry and service fields" {
+        . (Join-Path $script:repoRoot "functions\public\Invoke-KaanCrysisTweak.ps1")
+        $sync = @{}
+        try {
+            $handWritten = Get-KaanCrysisHandWrittenKey
+        } finally {
+            Remove-Variable -Name sync -ErrorAction SilentlyContinue
+        }
+        $tweaks = Get-KaanTestConfig -Name "crysistweaks"
+        $mixed = @(foreach ($property in $tweaks.PSObject.Properties) {
+            if (-not $handWritten.Contains($property.Name)) { continue }
+            $hasRegistry = $null -ne $property.Value.PSObject.Properties['registry'] -and @($property.Value.registry | Where-Object { $null -ne $_ }).Count -gt 0
+            $hasService = $null -ne $property.Value.PSObject.Properties['service'] -and @($property.Value.service | Where-Object { $null -ne $_ }).Count -gt 0
+            if ($hasRegistry -or $hasService) { $property.Name }
+        })
+        $mixed | Should -BeNullOrEmpty -Because "a badge read from those fields would judge work the handler does elsewhere"
+    }
+
+    It "maps Risk and Tags to badges without calling an irreversible entry reversible" {
+        $badges = Get-KaanCrysisBadgeList -Info ([pscustomobject]@{ Risk = "irreversible"; Tags = @("Security", "Reversible", "Irreversible") })
+        @($badges | ForEach-Object { $_.Color }) | Should -Be @("DangerGlowColor")
+
+        $badges = Get-KaanCrysisBadgeList -Info ([pscustomobject]@{ Risk = "caution"; Tags = @("Reboot", "Internet", "Reversible") })
+        @($badges | ForEach-Object { $_.Color }) | Should -Be @("WarningGlowColor", "WarningGlowColor", "TagNetworkColor", "TagReversibleColor")
+    }
+}
+
+Describe "Other GUI helpers" {
+    It "renders <b> markup in Show-CustomDialog and adds the message once" {
+        $dialog = [IO.File]::ReadAllText((Join-Path $script:repoRoot "functions\private\Show-CustomDialog.ps1"), [Text.Encoding]::UTF8)
+        $dialog | Should -Match '<b>\(\.\*\?\)</b>'
+        $dialog | Should -Match 'Windows\.Documents\.Bold'
+        # The old fallback added the whole message a second time whenever it had no link
+        $dialog | Should -Not -Match 'If no matches, add the entire message'
+    }
+
+    It "writes live telemetry only to controls the window has" {
+        $telemetry = [IO.File]::ReadAllText((Join-Path $script:repoRoot "functions\public\Update-KaanLiveTelemetry.ps1"), [Text.Encoding]::UTF8)
+        $generated = @(foreach ($name in "crysisconfig", "crysistweaks") { (Get-KaanTestConfig -Name $name).PSObject.Properties.Name })
+        $referenced = @(
+            [regex]::Matches($telemetry, '\$sync\[\s*"([A-Za-z0-9_]+)"\s*\]|\$sync\.([A-Za-z0-9_]+)') |
+                ForEach-Object { if ($_.Groups[1].Success) { $_.Groups[1].Value } else { $_.Groups[2].Value } }
+        ) | Where-Object { $_ -like "WPF*" -or $_ -like "*Text" } | Sort-Object -Unique
+
+        $referenced | Should -Contain "WPFKaanScoreValue"
+        $missing = @($referenced | Where-Object { $script:xamlNames -notcontains $_ -and $generated -notcontains $_ })
+        $missing | Should -BeNullOrEmpty
+        $telemetry | Should -Not -Match '\.GetNewClosure\(\)'
+        $telemetry | Should -Not -Match 'Update-KaanUiDispatch -Action'
+    }
+
+    It "skips metadata keys in the column layout as well" {
+        $script:rendererText | Should -Match "StartsWith\('_', \[System\.StringComparison\]::Ordinal\)"
+    }
+}

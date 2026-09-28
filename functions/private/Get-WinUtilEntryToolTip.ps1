@@ -1,7 +1,7 @@
 function Get-WinUtilEntryToolTip {
     <#
         .SYNOPSIS
-            Builds the tooltip string for an app/tweak/feature entry: its description plus its preset JSON key
+            Builds the tooltip string for an app/tweak/feature entry: its description plus its preset JSON key ("Ayar anahtari")
 
         .PARAMETER Description
             The entry's description from the config JSON. May be null or empty.
@@ -18,8 +18,8 @@ function Get-WinUtilEntryToolTip {
     )
 
     if ([string]::IsNullOrWhiteSpace($Description)) {
-        return "Preset key: $Key"
+        return "Ayar anahtari: $Key"
     }
 
-    return "$Description`n`nPreset key: $Key"
+    return "$Description`n`nAyar anahtari: $Key"
 }

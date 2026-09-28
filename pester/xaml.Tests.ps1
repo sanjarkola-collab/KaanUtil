@@ -9,7 +9,8 @@ BeforeAll {
     $script:xamlPath = Join-Path $script:repoRoot "xaml\inputXML.xaml"
     $script:uiScriptPath = Join-Path $script:functionRoot "private\Start-WinUtilUserInterface.ps1"
     $script:buttonScriptPath = Join-Path $script:functionRoot "public\Invoke-WPFButton.ps1"
-    $script:xamlText = Get-Content -Path $script:xamlPath -Raw
+    # UTF-8 explicitly: the XAML has no BOM, and Windows PowerShell 5.1 would read its Turkish text as ANSI
+    $script:xamlText = Get-Content -Path $script:xamlPath -Raw -Encoding UTF8
     $script:xaml = [xml]$script:xamlText
     $script:xamlNamespace = New-Object System.Xml.XmlNamespaceManager -ArgumentList $script:xaml.NameTable
     $script:xamlNamespace.AddNamespace("x", "http://schemas.microsoft.com/winfx/2006/xaml")
@@ -17,12 +18,12 @@ BeforeAll {
     function script:Get-WinUtilConfigObject {
         param([string]$Name)
 
-        Get-Content -Path (Join-Path $script:configRoot "$Name.json") -Raw | ConvertFrom-Json
+        Get-Content -Path (Join-Path $script:configRoot "$Name.json") -Raw -Encoding UTF8 | ConvertFrom-Json
     }
 
     function script:Get-WinUtilSourceText {
         Get-ChildItem -Path @($script:functionRoot, $script:scriptsRoot) -Filter *.ps1 -Recurse |
-            ForEach-Object { Get-Content -Path $_.FullName -Raw } |
+            ForEach-Object { Get-Content -Path $_.FullName -Raw -Encoding UTF8 } |
             Out-String
     }
 
@@ -445,6 +446,8 @@ Describe "XAML and sync wiring" {
             "PendingCloseWork",
             "StopWatchdogTimer",
             "IconFetchRunning",
+            # Cache of the keys Invoke-KaanCrysisTweak handles by hand, read once from its switch
+            "KaanCrysisHandWrittenKeys",
             "selected",
             "selectedAppx",
             "selectedApps",
@@ -499,6 +502,8 @@ Describe "XAML and sync wiring" {
             "Locale",
             "selectedCrysisTweaks",
             "selectedCrysisConfigs",
+            # Per-tab state of the Crysis card layout (search index, sections, timers)
+            "KaanCrysisViews",
             # Written by the live telemetry measurement
             "KaanLastSnapshot",
             "KaanTelemetryBusy",

@@ -37,8 +37,27 @@ function Invoke-WPFTab {
         $sync.currentTab = $sync.WPFTabNav.Items[$tabNumber].Header
     }
 
+    $wasBuilt = $null -ne $sync.InitializedTabs -and $sync.InitializedTabs[$sync.currentTab] -eq $true
+    $isCrysisTab = $sync.currentTab -eq "CrysisConfig" -or $sync.currentTab -eq "CrysisTweaks"
+    # A Crysis tab clicked before the idle warmup reached it takes about half a second to build;
+    # built in slices it fills in while the window keeps answering instead of freezing
+    $buildInSlices = $Yield -or ($isCrysisTab -and -not $wasBuilt)
+    $selectedTab = $sync.currentTab
     Measure-WinUtilStep -Scope "Tab" -Name "$ClickedTab content" -ScriptBlock {
-        Initialize-WinUtilTabContent -TabName $sync.currentTab -Yield:$Yield
+        Initialize-WinUtilTabContent -TabName $sync.currentTab -Yield:$buildInSlices
+    }
+    # A click let through while the tab built in slices selected another tab and already set the
+    # search bar and filters for it; finishing this one's would overwrite them
+    if ($sync.currentTab -ne $selectedTab) {
+        return
+    }
+
+    # A Crysis tab built earlier shows the state it read then; an apply or undo since may have
+    # changed it. Re-read it (read-only) on the way in.
+    if ($wasBuilt -and $isCrysisTab) {
+        Measure-WinUtilStep -Scope "Tab" -Name "$ClickedTab live state" -ScriptBlock {
+            Update-KaanCrysisStatusBadges -TabName $sync.currentTab
+        }
     }
 
     Measure-WinUtilStep -Scope "Tab" -Name "$ClickedTab filter reset" -ScriptBlock {

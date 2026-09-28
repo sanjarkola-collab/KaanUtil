@@ -1,4 +1,4 @@
-function Get-KaanTelemetrySnapshot {
+﻿function Get-KaanTelemetrySnapshot {
     <#
     .SYNOPSIS
         CrysisConfig gostergelerini besleyen SALT OKUNUR sistem anlik goruntusu.
@@ -70,10 +70,14 @@ function Get-KaanTelemetrySnapshot {
         } else { $null }
     }
 
+    # Get-KaanCpuParkingStatus reports ParkingDisabled and the raw CpMinCores. There is no
+    # MinCoresPercent property: reading it gave $null -eq 100, so parking always showed as on
+    # and cost the score points on a machine where it was off. A value that could not be read
+    # stays unmeasured instead.
     $snap.CoreParking = Invoke-KaanProbe 'CoreParking' {
         if (Get-Command Get-KaanCpuParkingStatus -ErrorAction SilentlyContinue) {
             $status = Get-KaanCpuParkingStatus
-            [bool]($status.MinCoresPercent -eq 100)
+            if ($null -eq $status -or $null -eq $status.CpMinCores) { $null } else { [bool]$status.ParkingDisabled }
         } else { $null }
     }
 
@@ -92,7 +96,11 @@ function Get-KaanTelemetrySnapshot {
     }
 
     $snap.VpnGuardTask = Invoke-KaanProbe 'VpnGuard' {
-        [bool](Get-ScheduledTask -TaskName 'KaanUtil_VpnGuard' -ErrorAction SilentlyContinue)
+        # The name the guard is registered under lives in config/goodbyedpi.json
+        $taskName = if ($null -ne $sync -and $sync.configs -and $sync.configs.goodbyedpi -and $sync.configs.goodbyedpi.VpnGuard -and $sync.configs.goodbyedpi.VpnGuard.taskName) {
+            [string]$sync.configs.goodbyedpi.VpnGuard.taskName
+        } else { 'KaanUtil_VpnGuard' }
+        [bool](Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue)
     }
 
     # ---------- Ag olcumu ----------
@@ -192,7 +200,7 @@ function Write-KaanTelemetryReport {
         Bu fonksiyon daha once Update-KaanTelemetryUi adiyla WPFKaanScoreValue,
         WPFKaanScoreBar, WPFKaanBadge*, WPFKaanPing*, WPFKaanDnsStatus gibi 16
         arayuz ogesine yaziyordu. Kart tabanli arayuz kaldirildiginda bu ogelerin
-        HICBIRI XAML'de kalmadi; her yazma "if ($sync.WPFKaan...)" korumasina
+        HICBIRI XAML'de kalmadi; her yazma bir varlik korumasina
         takilip sessizce dusuyordu. Sonuc: her 20 saniyede 12 ICMP paketi, WMI
         sorgulari ve Get-MpPreference calisiyor, uretilen veri HICBIR YERE
         ulasmiyordu (plasebo).
@@ -274,17 +282,19 @@ function Write-KaanTelemetryReport {
             "{0} kalem olculemedi (yonetici yetkisi gerekebilir): {1}" -f $s.Errors.Count, ($s.Errors -join '; '))
     }
 
-    # VPN Guard anahtari XAML'de degil, crysisconfig.json'dan dinamik uretilir ve
-    # HALA MEVCUTTUR; gercek zamanlanmis gorev durumuyla esitlenmesi anlamlidir.
+    # VPN Guard anahtari XAML'de degil, crysisconfig.json'dan uretilir; gercek zamanlanmis
+    # gorev durumuyla esitlenir. Deger -Parameters ile tasinir: arka plandan gonderilen bir
+    # GetNewClosure blogu komut aramasini kopyalanmis bir kapsama baglardi (AGENTS.md).
     if ($null -ne $s.VpnGuardTask) {
-        Update-KaanUiDispatch -Action {
+        Invoke-WPFUIThread -Async -Parameters @{ GuardActive = [bool]$s.VpnGuardTask } -ScriptBlock {
+            param($GuardActive)
             # Tip yerine ozellik varligina bakilir; WPF derlemeleri yuklu olmayan
             # baglamlarda [ToggleButton] tipi cozumlenemez ve dal duserdi.
             $guardToggle = $sync.WPFKaanVpnGuardToggle
-            if ($null -ne $guardToggle -and $null -ne $guardToggle.PSObject.Properties['IsChecked']) {
-                $guardToggle.IsChecked = [bool]$s.VpnGuardTask
+            if ($null -ne $guardToggle -and $null -ne $guardToggle.PSObject.Properties['IsChecked'] -and ($guardToggle.IsChecked -eq $true) -ne $GuardActive) {
+                $guardToggle.IsChecked = $GuardActive
             }
-        }.GetNewClosure()
+        }
     }
 
     return $true
@@ -294,107 +304,78 @@ function Write-KaanTelemetryReport {
 function Update-KaanTelemetryUi {
     <#
     .SYNOPSIS
-        Telemetri anlik goruntusunu CrysisConfig basligindaki gosterge seridine yazar.
+        Telemetri anlik goruntusunu CrysisConfig basligindaki skor kutusuna ve ozet satirina yazar.
     .DESCRIPTION
-        Sekme govdesi (crysisconfigpanel) JSON'dan uretilir; gosterge seridi ise
-        XAML'de STATIK tanimlidir cunku Invoke-WPFUIElements yalnizca etkilesimli
-        kontrol uretir (CheckBox/Toggle/Button/ComboBox), salt-okunur okuma alani degil.
+        Hedefler xaml/inputXML.xaml'de CrysisConfig basliginda STATIK tanimlidir:
+        WPFKaanScoreValue (skor), WPFKaanScoreCaption (skorun neye dayandigi) ve
+        WPFKaanTelemetrySummary (cihaz, ag ve DNS/DPI ozeti).
 
-        Her yazma "if ($sync.WPFKaan...)" ile korunur: sekme henuz acilmadiysa veya
-        arayuz yuklu degilse fonksiyon sessizce ve hatasiz gecer.
+        Eski surum XAML'de hic olmayan 20 kontrole (WPFKaanBadge*, WPFKaanPing*, ScoreText,
+        PingText, ...) yaziyordu; her yazma korumaya takilip dusuyor, olcum hicbir yere
+        ulasmiyordu.
 
-        Ayri bir fonksiyondur cunku arka plan runspace'inden cagrilir.
-        Invoke-WPFRunspace manuel runspace kullanir; orada $using: DESTEKLENMEZ.
-        Adinda 'Kaan' gectigi icin runspace havuzuna otomatik yuklenir.
+        Metinler burada, cagiranin ipliginde hazirlanir; arayuz ipligine yalniz uc dize
+        -Parameters ile gider. Pencere yoksa (-Preset / -Config) Invoke-WPFUIThread hicbir sey
+        yapmaz. Arka plan runspace'inden cagrilir.
     #>
     [CmdletBinding()]
     param(
         [Parameter(Mandatory = $true)]$Snapshot
     )
 
-    Update-KaanUiDispatch -Action ({
-        $s = $Snapshot
+    $s = $Snapshot
+    $mark = {
+        param($value)
+        if ($null -eq $value) { return "--" }
+        if ($value) { return "OK" }
+        return "kapali"
+    }
+    $fmt = { param($v) if ($null -eq $v) { "--" } else { [string]$v } }
 
-        $mark = {
-            param($value, $okText, $badText)
-            if ($null -eq $value)  { return "[--] $badText" }
-            if ($value -is [bool]) { if ($value) { return "[OK] $okText" } else { return "[!] $badText" } }
-            return "[OK] $value"
-        }
-        $fmt = { param($v) if ($null -eq $v) { "--" } else { [string]$v } }
+    $measured = $null -ne $s -and [int]$s.ScoreMax -gt 0
+    $scoreText = if ($measured) { [string]$s.Score } else { "--" }
+    $captionText = if ($measured) {
+        "Güvenlik skoru / 100"
+    } else {
+        "Güvenlik skoru: ölçülemedi"
+    }
 
-        if ($sync.WPFKaanScoreValue) { $sync.WPFKaanScoreValue.Text = [string]$s.Score }
-        if ($sync.WPFKaanScoreBar)   { $sync.WPFKaanScoreBar.Value  = [double]$s.Score }
-        if ($sync.WPFKaanScoreCaption) {
-            if ($s.Errors.Count -gt 0) {
-                $sync.WPFKaanScoreCaption.Text = "{0} kalem olculemedi (yonetici yetkisi gerekebilir): {1}" -f `
-                    $s.Errors.Count, (($s.Errors | Select-Object -First 2) -join '; ')
-            } else {
-                $sync.WPFKaanScoreCaption.Text = "Olculebilen {0} puanlik kalem uzerinden hesaplandi." -f $s.ScoreMax
-            }
-        }
+    $isOffline = ($null -eq $s.PingGateway -and $null -eq $s.PingCloudflare -and $null -eq $s.PingNextDns)
+    $networkText = if ($isOffline) {
+        "Ag: baglanti yok"
+    } else {
+        "Ag: gecit $(& $fmt $s.PingGateway) ms, Cloudflare $(& $fmt $s.PingCloudflare) ms, jitter $(& $fmt $s.Jitter) ms"
+    }
+    $dnsText = switch ([string]$s.DohConfigured) {
+        '3'     { "DoH siki" }
+        '2'     { "DoH standart" }
+        default { "DoH yok" }
+    }
+    $dpiText = switch ([string]$s.DpiService) {
+        'Running' { "GoodbyeDPI calisiyor" }
+        'Stopped' { "GoodbyeDPI durdu" }
+        'YOK'     { "GoodbyeDPI kurulu degil" }
+        default   { "GoodbyeDPI: --" }
+    }
+    $summaryText = "Secure Boot $(& $mark $s.SecureBoot) | TPM $(& $mark $s.Tpm) | VBS $(& $mark $s.Vbs) | HVCI $(& $mark $s.Hvci) | LSA PPL $(& $mark $s.LsaPpl)" +
+        "  -  $networkText  -  $dnsText, $dpiText  -  olcum $((Get-Date).ToString('HH:mm', [System.Globalization.CultureInfo]::InvariantCulture))"
+    if ($null -ne $s.Errors -and $s.Errors.Count -gt 0) {
+        $summaryText += "  ($($s.Errors.Count) kalem olculemedi)"
+    }
 
-        if ($sync.WPFKaanBadgeSecureBoot) { $sync.WPFKaanBadgeSecureBoot.Text = "Secure Boot  " + (& $mark $s.SecureBoot "Acik" "Kapali/Bilinmiyor") }
-        if ($sync.WPFKaanBadgeTpm)        { $sync.WPFKaanBadgeTpm.Text        = "TPM 2.0  "     + (& $mark $s.Tpm        "Hazir" "Yok/Hazir degil") }
-        if ($sync.WPFKaanBadgeVbs)        { $sync.WPFKaanBadgeVbs.Text        = "VBS  "         + (& $mark $s.Vbs        "Calisiyor" "Kapali") }
-        if ($sync.WPFKaanBadgeHvci)       { $sync.WPFKaanBadgeHvci.Text       = "HVCI  "        + (& $mark $s.Hvci       "Calisiyor" "Kapali") }
-        if ($sync.WPFKaanBadgeLsa)        { $sync.WPFKaanBadgeLsa.Text        = "LSA PPL  "     + (& $mark $s.LsaPpl     "Acik" "Kapali") }
+    Invoke-WPFUIThread -Async -Parameters @{
+        ScoreText = $scoreText
+        CaptionText = $captionText
+        SummaryText = $summaryText
+    } -ScriptBlock {
+        param($ScoreText, $CaptionText, $SummaryText)
 
-        if ($sync.WPFKaanBadgeMsi) {
-            if ($null -eq $s.MsiDevices) { $sync.WPFKaanBadgeMsi.Text = "MSI Mode  [--]" }
-            else { $sync.WPFKaanBadgeMsi.Text = "MSI Mode  [$($s.MsiDevices) aygit]" }
-        }
-        if ($sync.WPFKaanBadgeParking) {
-            if ($null -eq $s.CoreParking) { $sync.WPFKaanBadgeParking.Text = "Core Parking  [--]" }
-            elseif ($s.CoreParking)       { $sync.WPFKaanBadgeParking.Text = "Core Parking  [Kapali - %100]" }
-            else                          { $sync.WPFKaanBadgeParking.Text = "Core Parking  [Acik]" }
-        }
-
-        $isOffline = ($null -eq $s.PingGateway -and $null -eq $s.PingCloudflare -and $null -eq $s.PingNextDns)
-        if ($isOffline) {
-            if ($sync.WPFKaanPingTT)      { $sync.WPFKaanPingTT.Text      = "ISS ag gecidi: Baglanti Yok" }
-            if ($sync.WPFKaanPingCf)      { $sync.WPFKaanPingCf.Text      = "Cloudflare: Baglanti Yok" }
-            if ($sync.WPFKaanPingNextDns) { $sync.WPFKaanPingNextDns.Text = "NextDNS: Baglanti Yok" }
-            if ($sync.WPFKaanJitter)      { $sync.WPFKaanJitter.Text      = "Jitter: --" }
-        } else {
-            if ($sync.WPFKaanPingTT)      { $sync.WPFKaanPingTT.Text      = "ISS ag gecidi: $(& $fmt $s.PingGateway) ms" }
-            if ($sync.WPFKaanPingCf)      { $sync.WPFKaanPingCf.Text      = "Cloudflare: $(& $fmt $s.PingCloudflare) ms" }
-            if ($sync.WPFKaanPingNextDns) { $sync.WPFKaanPingNextDns.Text = "NextDNS: $(& $fmt $s.PingNextDns) ms" }
-            if ($sync.WPFKaanJitter)      { $sync.WPFKaanJitter.Text      = "Jitter: $(& $fmt $s.Jitter) ms" }
-        }
-
-        if ($sync.WPFKaanDnsStatus) {
-            switch ([string]$s.DohConfigured) {
-                '3'     { $sync.WPFKaanDnsStatus.Text = "DoH: Siki (Policy 3, sizintisiz)" }
-                '2'     { $sync.WPFKaanDnsStatus.Text = "DoH: Standart (Policy 2, fallback acik)" }
-                default { $sync.WPFKaanDnsStatus.Text = "DoH: yapilandirilmamis" }
-            }
-        }
-        if ($sync.WPFKaanDpiStatus) {
-            switch ([string]$s.DpiService) {
-                'Running' { $sync.WPFKaanDpiStatus.Text = "WinDivert surucusu aktif" }
-                'Stopped' { $sync.WPFKaanDpiStatus.Text = "Servis kurulu, durduruldu" }
-                'YOK'     { $sync.WPFKaanDpiStatus.Text = "Servis kurulu degil" }
-                default   { $sync.WPFKaanDpiStatus.Text = "Servis: $($s.DpiService)" }
-            }
-        }
-
-        # System Health & HUD bar gostergeleri
-        if ($sync.WPFKaanHudDnsText) {
-            $sync.WPFKaanHudDnsText.Text = switch ([string]$s.DohConfigured) {
-                '3' { "NextDNS: Aktif (Policy 3, sizintisiz)" }
-                '2' { "NextDNS: Aktif (Policy 2, fallback acik)" }
-                default { "NextDNS: Yapilandirilmamis" }
-            }
-        }
-        if ($sync.ScoreText) {
-            $sync.ScoreText.Text = "Score: $($s.Score)/100"
-        }
-        if ($sync.PingText) {
-            $pingVal = if ($null -ne $s.PingNextDns) { "$($s.PingNextDns) ms" } elseif ($null -ne $s.PingCloudflare) { "$($s.PingCloudflare) ms" } else { "-- ms" }
-            $sync.PingText.Text = "Ping: $pingVal"
-        }
-    }.GetNewClosure())
+        # The CrysisConfig header may be missing from a window built from another XAML; each
+        # write only happens when its control is there
+        if ($null -ne $sync["WPFKaanScoreValue"]) { $sync["WPFKaanScoreValue"].Text = $ScoreText }
+        if ($null -ne $sync["WPFKaanScoreCaption"]) { $sync["WPFKaanScoreCaption"].Text = $CaptionText }
+        if ($null -ne $sync["WPFKaanTelemetrySummary"]) { $sync["WPFKaanTelemetrySummary"].Text = $SummaryText }
+    }
 
     return $true
 }
@@ -405,7 +386,7 @@ function Update-KaanLiveTelemetry {
         CrysisConfig sekmesindeki canli gostergeleri arka planda gunceller.
     .DESCRIPTION
         Kural 2 (Sifir Donma) geregi tum olcum RunspacePool icinde yapilir;
-        arayuze yalnizca Update-KaanUiDispatch uzerinden yazilir.
+        arayuze yalnizca Invoke-WPFUIThread -Async -Parameters uzerinden yazilir.
 
         NOT: Invoke-WPFRunspace manuel runspace kullandigi icin $using: CALISMAZ.
         Bu yuzden is, adlandirilmis fonksiyonlar (Get-KaanTelemetrySnapshot /

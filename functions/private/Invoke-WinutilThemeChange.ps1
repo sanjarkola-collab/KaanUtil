@@ -1,7 +1,7 @@
 function Invoke-WinutilThemeChange {
     <#
     .SYNOPSIS
-        Toggles between light and dark themes for a Windows utility application.
+        Applies the KaanUtil theme: Auto (follows Windows), Dark or Light.
 
     .DESCRIPTION
         This function toggles the theme of the user interface between 'Light' and 'Dark' modes,
@@ -58,7 +58,13 @@ function Invoke-WinutilThemeChange {
             try {
                 # Set the resource property based on its type
                 $sync.Form.Resources[$Name] = switch ($Type) {
-                    "ColorBrush" { [Windows.Media.SolidColorBrush]::new($Value) }
+                    "ColorBrush" {
+                        # Frozen: a theme brush is never modified, only replaced, and a frozen
+                        # brush is shared by every control that uses it without change tracking
+                        $brush = [Windows.Media.SolidColorBrush]::new($Value)
+                        if ($brush.CanFreeze) { $brush.Freeze() }
+                        $brush
+                    }
                     "Color" {
                         # Convert hex string to RGB values
                         $hexColor = $Value.TrimStart("#")
@@ -146,6 +152,15 @@ function Invoke-WinutilThemeChange {
         "Light" {
             Set-WinutilTheme -currentTheme $sync.preferences.theme
             $themeButtonIcon = [char]0xE706
+        }
+        default {
+            # config/themes.json has Light and Dark only; an unknown name (an old preference, a
+            # typo) follows Windows instead of applying half a theme and a blank button
+            Write-Warning "Unknown theme '$($sync.preferences.theme)', following the Windows theme instead."
+            $sync.preferences.theme = "Auto"
+            $theme = if (Get-WinUtilToggleStatus WPFToggleDarkMode) { "Dark" } else { "Light" }
+            Set-WinutilTheme -currentTheme $theme
+            $themeButtonIcon = [char]0xF08C
         }
     }
 

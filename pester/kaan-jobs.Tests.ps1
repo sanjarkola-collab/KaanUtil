@@ -20,9 +20,9 @@ BeforeAll {
         "functions\private\Start-WinUtilJob.ps1",
         "functions\private\Set-KaanRegistryGuard.ps1",
         "functions\private\Update-KaanDryRunIndicator.ps1",
-        "functions\private\Update-KaanUiDispatch.ps1",
         "functions\public\Invoke-WPFUIThread.ps1",
         "functions\private\Test-KaanDryRunBlocked.ps1",
+        "functions\private\Test-KaanActionFailed.ps1",
         "functions\public\Invoke-WPFButton.ps1"
     )) {
         . (Join-Path $script:repoRoot $relative)
@@ -463,82 +463,5 @@ Describe "Selection plan" {
         $expected = @($script:realConfigs.crysistweaks.PSObject.Properties | Where-Object { [string]$_.Value.Risk -eq 'irreversible' } | ForEach-Object { $_.Name })
         @($plan.Irreversible) | Should -Be $expected
         $plan.Ordered | Should -Be $allTweaks
-    }
-}
-
-Describe "Update-KaanUiDispatch" {
-    BeforeEach {
-        New-KaanTestSync
-        $script:posted = $null
-        $dispatcher = [pscustomobject]@{ HasShutdownStarted = $false }
-        $dispatcher | Add-Member -MemberType ScriptMethod -Name CheckAccess -Value { $false }
-        $sync.Form = [pscustomobject]@{ Dispatcher = $dispatcher }
-        Mock Invoke-WPFUIThread {
-            $script:posted = [pscustomobject]@{ ScriptBlock = $ScriptBlock; Parameters = $Parameters; Async = [bool]$Async }
-        }
-    }
-
-    AfterEach {
-        Remove-Item -Path $script:logRoot -Recurse -Force -ErrorAction SilentlyContinue
-    }
-
-    It "posts a closure as text with its captured values, and it runs in another runspace" {
-        $closure = & {
-            $score = 87
-            { $sync.Result = "$score / 100" }.GetNewClosure()
-        }
-
-        Update-KaanUiDispatch $closure
-
-        $script:posted.Async | Should -BeTrue
-        $script:posted.Parameters.KaanUiBody | Should -BeOfType [string]
-        $script:posted.Parameters.KaanUiCaptured["score"] | Should -Be 87
-
-        # Stand-in for the interface runspace: nothing of this one is visible there
-        $shared = [hashtable]::Synchronized(@{})
-        $state = [System.Management.Automation.Runspaces.InitialSessionState]::CreateDefault()
-        $state.Variables.Add((New-Object System.Management.Automation.Runspaces.SessionStateVariableEntry -ArgumentList "sync", $shared, $null))
-        $runspace = [runspacefactory]::CreateRunspace($state)
-        $runspace.Open()
-        try {
-            $shell = [powershell]::Create()
-            $shell.Runspace = $runspace
-            [void]$shell.AddScript($script:posted.ScriptBlock.ToString())
-            foreach ($parameter in $script:posted.Parameters.GetEnumerator()) {
-                [void]$shell.AddParameter($parameter.Key, $parameter.Value)
-            }
-            [void]$shell.Invoke()
-            $shell.Streams.Error.Count | Should -Be 0
-            $shell.Dispose()
-        } finally {
-            $runspace.Dispose()
-        }
-
-        $shared.Result | Should -Be "87 / 100"
-    }
-
-    It "passes -Parameters through to a block that declares them" {
-        Update-KaanUiDispatch -Action { param($Value) $sync.Result = $Value } -Parameters @{ Value = "x" }
-
-        $script:posted.Parameters.KaanUiArguments.Value | Should -Be "x"
-        $script:posted.Parameters.KaanUiCaptured.Count | Should -Be 0
-    }
-
-    It "runs in place on the interface thread" {
-        $dispatcher = [pscustomobject]@{ HasShutdownStarted = $false }
-        $dispatcher | Add-Member -MemberType ScriptMethod -Name CheckAccess -Value { $true }
-        $sync.Form = [pscustomobject]@{ Dispatcher = $dispatcher }
-
-        Update-KaanUiDispatch { $sync.Result = "inline" }
-
-        $sync.Result | Should -Be "inline"
-        Should -Invoke Invoke-WPFUIThread -Times 0 -Exactly
-    }
-
-    It "does nothing without a window" {
-        $sync.Form = $null
-
-        { Update-KaanUiDispatch { throw "must not run" } } | Should -Not -Throw
-        Should -Invoke Invoke-WPFUIThread -Times 0 -Exactly
     }
 }

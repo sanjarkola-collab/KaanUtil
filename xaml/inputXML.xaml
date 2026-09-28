@@ -3,7 +3,6 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-        xmlns:local="clr-namespace:WinUtility"
         WindowStartupLocation="CenterScreen"
         UseLayoutRounding="True"
         WindowStyle="SingleBorderWindow"
@@ -376,7 +375,7 @@
                                 <ContentPresenter
                                     HorizontalAlignment="Center"
                                     VerticalAlignment="Center"
-                                    Margin="10,2,10,2"/>
+                                    Margin="8,2,8,2"/>
                             </Border>
                         </Border>
                         <ControlTemplate.Triggers>
@@ -1030,6 +1029,218 @@
                 </Setter.Value>
             </Setter>
         </Style>
+
+        <!-- ===== CrysisConfig / CrysisTweaks card layout =====
+             Invoke-WPFUIElements -Cards builds these tabs from config/crysisconfig.json and
+             config/crysistweaks.json. Nothing here carries an Effect: a DropShadow or Blur on an
+             element drawn once per entry costs a separate render pass for every card. -->
+        <Style x:Key="CrysisCardCheckBoxStyle" TargetType="CheckBox">
+            <Setter Property="Foreground" Value="{DynamicResource MainForegroundColor}"/>
+            <Setter Property="FontSize" Value="{DynamicResource FontSize}"/>
+            <Setter Property="FontFamily" Value="{DynamicResource FontFamily}"/>
+            <Setter Property="Margin" Value="4"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+            <Setter Property="VerticalAlignment" Value="Stretch"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="CheckBox">
+                        <Border Name="Card" Background="{DynamicResource CardBackgroundColor}" BorderBrush="{DynamicResource CardBorderColor}"
+                                BorderThickness="1" CornerRadius="6" Padding="10,8,10,8" SnapsToDevicePixels="True">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <Border Name="Box" Grid.Column="0" Width="16" Height="16" Margin="0,2,10,0" VerticalAlignment="Top"
+                                        CornerRadius="3" BorderThickness="1" BorderBrush="{DynamicResource MutedForegroundColor}" Background="Transparent">
+                                    <Path Name="Mark" Data="M 1 5 L 4.5 8.5 L 11 1" Stroke="{DynamicResource MainBackgroundColor}" StrokeThickness="2"
+                                          Stretch="Uniform" Margin="2" Visibility="Collapsed"/>
+                                </Border>
+                                <ContentPresenter Grid.Column="1" HorizontalAlignment="Stretch" VerticalAlignment="Top"/>
+                            </Grid>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Card" Property="Background" Value="{DynamicResource CardHoverColor}"/>
+                                <Setter TargetName="Card" Property="BorderBrush" Value="{DynamicResource CardHoverBorderColor}"/>
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Card" Property="BorderBrush" Value="{DynamicResource AccentNeonColor}"/>
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Card" Property="Background" Value="{DynamicResource ChipActiveColor}"/>
+                                <Setter TargetName="Card" Property="BorderBrush" Value="{DynamicResource CardSelectedBorderColor}"/>
+                                <Setter TargetName="Box" Property="Background" Value="{DynamicResource CardSelectedBorderColor}"/>
+                                <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource CardSelectedBorderColor}"/>
+                                <Setter TargetName="Mark" Property="Visibility" Value="Visible"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="Card" Property="Opacity" Value="0.5"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="CrysisActionTileStyle" TargetType="Button">
+            <Setter Property="Foreground" Value="{DynamicResource MainForegroundColor}"/>
+            <Setter Property="FontSize" Value="{DynamicResource FontSize}"/>
+            <Setter Property="FontFamily" Value="{DynamicResource FontFamily}"/>
+            <Setter Property="Margin" Value="4"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+            <Setter Property="VerticalAlignment" Value="Stretch"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border Name="Card" Background="{DynamicResource CardBackgroundColor}" BorderBrush="{DynamicResource CardBorderColor}"
+                                BorderThickness="1" CornerRadius="6" Padding="10,8,10,8" SnapsToDevicePixels="True">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <ContentPresenter Grid.Column="0" HorizontalAlignment="Stretch" VerticalAlignment="Top"/>
+                                <TextBlock Name="Glyph" Grid.Column="1" Text="&#xE768;" FontFamily="Segoe MDL2 Assets" FontSize="12" Margin="10,2,0,0"
+                                           VerticalAlignment="Top" Foreground="{DynamicResource MutedForegroundColor}" Background="Transparent"/>
+                            </Grid>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Card" Property="Background" Value="{DynamicResource CardHoverColor}"/>
+                                <Setter TargetName="Card" Property="BorderBrush" Value="{DynamicResource CardHoverBorderColor}"/>
+                                <Setter TargetName="Glyph" Property="Foreground" Value="{DynamicResource AccentNeonColor}"/>
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Card" Property="BorderBrush" Value="{DynamicResource AccentNeonColor}"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Card" Property="Background" Value="{DynamicResource ChipActiveColor}"/>
+                                <Setter TargetName="Card" Property="BorderBrush" Value="{DynamicResource CardSelectedBorderColor}"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="Card" Property="Opacity" Value="0.5"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="CrysisSwitchTileStyle" TargetType="ToggleButton">
+            <Setter Property="Foreground" Value="{DynamicResource MainForegroundColor}"/>
+            <Setter Property="FontSize" Value="{DynamicResource FontSize}"/>
+            <Setter Property="FontFamily" Value="{DynamicResource FontFamily}"/>
+            <Setter Property="Margin" Value="4"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+            <Setter Property="VerticalAlignment" Value="Stretch"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ToggleButton">
+                        <Border Name="Card" Background="{DynamicResource CardBackgroundColor}" BorderBrush="{DynamicResource CardBorderColor}"
+                                BorderThickness="1" CornerRadius="6" Padding="10,8,10,8" SnapsToDevicePixels="True">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <ContentPresenter Grid.Column="0" HorizontalAlignment="Stretch" VerticalAlignment="Top"/>
+                                <Border Name="Track" Grid.Column="1" Width="36" Height="18" CornerRadius="9" Margin="10,1,0,0" VerticalAlignment="Top"
+                                        Background="{DynamicResource ToggleButtonOffColor}">
+                                    <Ellipse Name="Knob" Width="12" Height="12" Margin="3,0,3,0" Fill="White" HorizontalAlignment="Left" VerticalAlignment="Center"/>
+                                </Border>
+                            </Grid>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Card" Property="Background" Value="{DynamicResource CardHoverColor}"/>
+                                <Setter TargetName="Card" Property="BorderBrush" Value="{DynamicResource CardHoverBorderColor}"/>
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Card" Property="BorderBrush" Value="{DynamicResource AccentNeonColor}"/>
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Track" Property="Background" Value="{DynamicResource ToggleButtonOnColor}"/>
+                                <Setter TargetName="Knob" Property="HorizontalAlignment" Value="Right"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="Card" Property="Opacity" Value="0.5"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="CrysisSectionExpanderStyle" TargetType="Expander">
+            <Setter Property="Foreground" Value="{DynamicResource MainForegroundColor}"/>
+            <Setter Property="Margin" Value="0,2,0,8"/>
+            <Setter Property="IsExpanded" Value="True"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Expander">
+                        <DockPanel>
+                            <ToggleButton Name="HeaderToggle" DockPanel.Dock="Top" Cursor="Hand" Content="{TemplateBinding Header}"
+                                          IsChecked="{Binding IsExpanded, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}">
+                                <ToggleButton.Template>
+                                    <ControlTemplate TargetType="ToggleButton">
+                                        <Border Name="HeaderBorder" Background="Transparent" BorderBrush="{DynamicResource CardBorderColor}" BorderThickness="0,0,0,1" Padding="4,8,4,6">
+                                            <DockPanel>
+                                                <TextBlock Name="Chevron" DockPanel.Dock="Left" Text="&#xE76C;" FontFamily="Segoe MDL2 Assets" FontSize="10" Margin="2,0,10,0"
+                                                           VerticalAlignment="Center" Foreground="{DynamicResource MutedForegroundColor}" Background="Transparent"/>
+                                                <ContentPresenter VerticalAlignment="Center"/>
+                                            </DockPanel>
+                                        </Border>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsChecked" Value="True">
+                                                <Setter TargetName="Chevron" Property="Text" Value="&#xE70D;"/>
+                                            </Trigger>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter TargetName="HeaderBorder" Property="BorderBrush" Value="{DynamicResource CardHoverBorderColor}"/>
+                                                <Setter TargetName="Chevron" Property="Foreground" Value="{DynamicResource AccentNeonColor}"/>
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </ToggleButton.Template>
+                            </ToggleButton>
+                            <ContentPresenter Name="ExpandSite" Margin="0,8,0,2" Visibility="Collapsed"/>
+                        </DockPanel>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsExpanded" Value="True">
+                                <Setter TargetName="ExpandSite" Property="Visibility" Value="Visible"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="CrysisSearchBoxStyle" TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+            <Setter Property="Effect" Value="{x:Null}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource CardBorderColor}"/>
+            <Setter Property="Background" Value="{DynamicResource MainBackgroundColor}"/>
+            <Setter Property="Padding" Value="28,6,8,6"/>
+            <Style.Triggers>
+                <Trigger Property="IsKeyboardFocused" Value="True">
+                    <Setter Property="BorderBrush" Value="{DynamicResource AccentNeonColor}"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="CrysisPrimaryButtonStyle" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="Background" Value="{DynamicResource AccentNeonColor}"/>
+            <Setter Property="Foreground" Value="{DynamicResource MainBackgroundColor}"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Foreground" Value="{DynamicResource MainForegroundColor}"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
     </Window.Resources>
     <Grid Background="{DynamicResource MainBackgroundColor}" ShowGridLines="False" Name="WPFMainGrid" Width="Auto" Height="Auto" HorizontalAlignment="Stretch">
         <Grid.RowDefinitions>
@@ -1044,12 +1255,12 @@
         <StackPanel Grid.Row="0" Orientation="Vertical">
             <!-- Offline banner -->
             <Border Name="WPFOfflineBanner" Background="#8B0000" Visibility="Collapsed" Padding="6,4">
-                <TextBlock Text="&#x26A0; Offline Mode - No Internet Connection" Foreground="White" FontWeight="Bold"
+                <TextBlock Text="&#x26A0; Çevrimdışı kip - internet bağlantısı yok; yalnız yerel kopyası olan işlemler çalışır" Foreground="White" FontWeight="Bold"
                     HorizontalAlignment="Center" FontSize="13" Background="Transparent"/>
             </Border>
             <!-- DryRun banner: shown while $sync.DryRun is on (Update-KaanDryRunIndicator) -->
             <Border Name="WPFDryRunBanner" Background="#7A5A00" Visibility="Collapsed" Padding="6,4">
-                <TextBlock Text="&#x26A0; DENEME KIPI (DryRun) - dugmeler sistemi degistirmez, yalniz ne yapacaklarini gunluge yazar"
+                <TextBlock Text="&#x26A0; DENEME KİPİ (DryRun) - düğmeler sistemi değiştirmez, yalnız ne yapacaklarını günlüğe yazar"
                     Foreground="White" FontWeight="Bold" HorizontalAlignment="Center" FontSize="13" Background="Transparent" TextWrapping="Wrap"/>
             </Border>
         </StackPanel>
@@ -1065,7 +1276,7 @@
                 </StackPanel>
                 <TextBlock Text="KAANUTIL" FontWeight="Bold" FontSize="14" VerticalAlignment="Center" Margin="0,0,16,0" Foreground="{DynamicResource MainForegroundColor}" FontFamily="Segoe UI Variable Display, Segoe UI, sans-serif"/>
 
-                <ToggleButton Style="{StaticResource TabToggleButton}" Margin="0,0,5,0" Height="{DynamicResource TabButtonHeight}" Width="{DynamicResource TabButtonWidth}"
+                <ToggleButton Style="{StaticResource TabToggleButton}" Margin="0,0,5,0" Height="{DynamicResource TabButtonHeight}" Width="Auto" MinWidth="{DynamicResource TabButtonWidth}"
                     Background="{DynamicResource ButtonInstallBackgroundColor}" Foreground="white" FontWeight="Bold" Name="WPFTab1BT">
                     <ToggleButton.Content>
                         <TextBlock FontSize="{DynamicResource TabButtonFontSize}" Background="Transparent" Foreground="{DynamicResource ButtonInstallForegroundColor}" >
@@ -1073,7 +1284,7 @@
                         </TextBlock>
                     </ToggleButton.Content>
                 </ToggleButton>
-                <ToggleButton Style="{StaticResource TabToggleButton}" Margin="0,0,5,0" Height="{DynamicResource TabButtonHeight}" Width="{DynamicResource TabButtonWidth}"
+                <ToggleButton Style="{StaticResource TabToggleButton}" Margin="0,0,5,0" Height="{DynamicResource TabButtonHeight}" Width="Auto" MinWidth="{DynamicResource TabButtonWidth}"
                     Background="{DynamicResource ButtonTweaksBackgroundColor}" Foreground="{DynamicResource ButtonTweaksForegroundColor}" FontWeight="Bold" Name="WPFTab2BT">
                     <ToggleButton.Content>
                         <TextBlock FontSize="{DynamicResource TabButtonFontSize}" Background="Transparent" Foreground="{DynamicResource ButtonTweaksForegroundColor}">
@@ -1081,7 +1292,7 @@
                         </TextBlock>
                     </ToggleButton.Content>
                 </ToggleButton>
-                <ToggleButton Style="{StaticResource TabToggleButton}" Margin="0,0,5,0" Height="{DynamicResource TabButtonHeight}" Width="{DynamicResource TabButtonWidth}"
+                <ToggleButton Style="{StaticResource TabToggleButton}" Margin="0,0,5,0" Height="{DynamicResource TabButtonHeight}" Width="Auto" MinWidth="{DynamicResource TabButtonWidth}"
                     Background="{DynamicResource ButtonConfigBackgroundColor}" Foreground="{DynamicResource ButtonConfigForegroundColor}" FontWeight="Bold" Name="WPFTab3BT">
                     <ToggleButton.Content>
                         <TextBlock FontSize="{DynamicResource TabButtonFontSize}" Background="Transparent" Foreground="{DynamicResource ButtonConfigForegroundColor}">
@@ -1089,7 +1300,7 @@
                         </TextBlock>
                     </ToggleButton.Content>
                 </ToggleButton>
-                <ToggleButton Style="{StaticResource TabToggleButton}" Margin="0,0,5,0" Height="{DynamicResource TabButtonHeight}" Width="{DynamicResource TabButtonWidth}"
+                <ToggleButton Style="{StaticResource TabToggleButton}" Margin="0,0,5,0" Height="{DynamicResource TabButtonHeight}" Width="Auto" MinWidth="{DynamicResource TabButtonWidth}"
                     Background="{DynamicResource ButtonUpdatesBackgroundColor}" Foreground="{DynamicResource ButtonUpdatesForegroundColor}" FontWeight="Bold" Name="WPFTab4BT">
                     <ToggleButton.Content>
                         <TextBlock FontSize="{DynamicResource TabButtonFontSize}" Background="Transparent" Foreground="{DynamicResource ButtonUpdatesForegroundColor}">
@@ -1117,7 +1328,7 @@
                     Background="{DynamicResource ButtonCrysisTweaksBackgroundColor}" Foreground="{DynamicResource ButtonCrysisTweaksForegroundColor}" FontWeight="Bold" Name="WPFTab8BT">
                     <ToggleButton.Content>
                         <TextBlock FontSize="{DynamicResource TabButtonFontSize}" Background="Transparent" Foreground="{DynamicResource ButtonCrysisTweaksForegroundColor}">
-                            <Underline>C</Underline>rysisTweak
+                            <Underline>C</Underline>rysisTweaks
                         </TextBlock>
                     </ToggleButton.Content>
                 </ToggleButton>
@@ -1993,44 +2204,161 @@
                 </Grid>
             </TabItem>
 
+            <!-- CrysisConfig and CrysisTweaks share one layout: a header with the title, a summary
+                 and a search box, the generated category sections in the middle, and an action bar
+                 that stays at the bottom however far the list is scrolled. The sections are built by
+                 Invoke-WPFUIElements -Cards the first time the tab is opened (or warmed up). -->
             <TabItem Header="CrysisConfig" Visibility="Collapsed" Name="WPFTab7">
-                <Grid>
+                <Grid Background="Transparent">
                     <Grid.RowDefinitions>
-                        <RowDefinition Height="*" />
-                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
 
-                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" Grid.Row="0" Margin="{DynamicResource TabContentMargin}">
+                    <Border Grid.Row="0" Margin="8,6,8,6" Padding="14,10,14,10" CornerRadius="6" BorderThickness="1"
+                            Background="{DynamicResource CardBackgroundColor}" BorderBrush="{DynamicResource CardBorderColor}">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,16,0">
+                                <TextBlock Text="DPI &amp; CrysisConfig" FontSize="20" FontWeight="SemiBold" Background="Transparent" Foreground="{DynamicResource MainForegroundColor}"/>
+                                <TextBlock Name="WPFCrysisConfigSummary" Margin="0,2,0,0" TextWrapping="Wrap" Background="Transparent" Foreground="{DynamicResource MutedForegroundColor}"
+                                           Text="Türkiye ISS sansür aşma, şifreli DNS, siber güvenlik ve adli bilişim araçları."/>
+                                <TextBlock Name="WPFKaanTelemetrySummary" Margin="0,4,0,0" TextWrapping="Wrap" Background="Transparent" Foreground="{DynamicResource MutedForegroundColor}"
+                                           Text="Canlı telemetri henüz ölçülmedi: 'Canlı Telemetri Panelini Yenile' ile ölçün."/>
+                            </StackPanel>
+                            <Border Grid.Column="1" Margin="0,0,14,0" Padding="12,4,12,4" CornerRadius="6" VerticalAlignment="Center" BorderThickness="1"
+                                    Background="{DynamicResource ChipInactiveColor}" BorderBrush="{DynamicResource CardBorderColor}"
+                                    ToolTip="Güvenlik skoru: yalnız ölçülebilen kalemler puanlanır. 'Canlı Telemetri Panelini Yenile' ölçer.">
+                                <StackPanel HorizontalAlignment="Center">
+                                    <TextBlock Name="WPFKaanScoreValue" Text="--" FontSize="22" FontWeight="Bold" HorizontalAlignment="Center" Background="Transparent" Foreground="{DynamicResource AccentNeonColor}"/>
+                                    <TextBlock Name="WPFKaanScoreCaption" Text="Güvenlik skoru" FontSize="11" HorizontalAlignment="Center" Background="Transparent" Foreground="{DynamicResource MutedForegroundColor}"/>
+                                </StackPanel>
+                            </Border>
+                            <Grid Grid.Column="2" Width="300" VerticalAlignment="Center">
+                                <TextBox Name="WPFCrysisConfigSearch" Style="{StaticResource CrysisSearchBoxStyle}"
+                                         ToolTip="Ada, açıklamaya veya etikete göre filtreler. Temizlemek için Esc."
+                                         AutomationProperties.Name="CrysisConfig içinde ara"/>
+                                <TextBlock Text="&#xE721;" FontFamily="Segoe MDL2 Assets" FontSize="12" Margin="10,0,0,0" VerticalAlignment="Center" HorizontalAlignment="Left"
+                                           IsHitTestVisible="False" Background="Transparent" Foreground="{DynamicResource MutedForegroundColor}"/>
+                                <TextBlock Text="Ara: ad, açıklama, etiket..." Margin="29,0,0,0" VerticalAlignment="Center" HorizontalAlignment="Left" IsHitTestVisible="False"
+                                           Background="Transparent" Foreground="{DynamicResource MutedForegroundColor}">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding Text, ElementName=WPFCrysisConfigSearch}" Value="">
+                                                    <Setter Property="Visibility" Value="Visible"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                            </Grid>
+                        </Grid>
+                    </Border>
+
+                    <ScrollViewer Grid.Row="1" Name="WPFCrysisConfigScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Margin="8,0,4,0" Padding="0,0,4,0">
                         <Grid Name="crysisconfigpanel" Background="Transparent">
                         </Grid>
                     </ScrollViewer>
+                    <TextBlock Grid.Row="1" Name="WPFCrysisConfigEmpty" Visibility="Collapsed" IsHitTestVisible="False" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,40,0,0"
+                               Text="Aramanızla eşleşen öğe yok." Background="Transparent" Foreground="{DynamicResource MutedForegroundColor}"/>
 
-                    <Border Grid.Row="1" Background="{DynamicResource MainBackgroundColor}" BorderBrush="{DynamicResource BorderColor}" BorderThickness="1" CornerRadius="5" HorizontalAlignment="Stretch" Padding="10">
-                        <WrapPanel Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center">
-                            <Button Name="WPFCrysisConfigClear" Content="Seçimi Temizle" Margin="5" Width="{DynamicResource ButtonWidth}" Height="{DynamicResource ButtonHeight}"/>
-                            <Button Name="WPFCrysisConfigApplySelected" Content="Seçilenleri Uygula" Margin="5" Width="{DynamicResource ButtonWidth}" Height="{DynamicResource ButtonHeight}"/>
-                        </WrapPanel>
+                    <Border Grid.Row="2" Margin="8,6,8,8" Padding="14,8,10,8" CornerRadius="6" BorderThickness="1"
+                            Background="{DynamicResource CardBackgroundColor}" BorderBrush="{DynamicResource CardBorderColor}">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                                <TextBlock Name="WPFCrysisConfigSelectedCount" Text="0 öğe seçili" FontWeight="SemiBold" VerticalAlignment="Center" Background="Transparent" Foreground="{DynamicResource MainForegroundColor}"/>
+                                <TextBlock Text="   Kartları seçip uygulayın; ▶ işaretli işlemler tıklanınca hemen çalışır." VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                           Background="Transparent" Foreground="{DynamicResource MutedForegroundColor}"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                <Button Name="WPFCrysisConfigClear" Content="Temizle" Width="110" Margin="4,0,4,0" ToolTip="Bu sekmedeki seçimi kaldırır; sistemi değiştirmez."/>
+                                <Button Name="WPFCrysisConfigUndoSelected" Content="Seçilenleri Geri Al" Width="170" Margin="4,0,4,0" ToolTip="Seçili CrysisConfig öğelerini geri alır; geri alması olmayanlar atlanır."/>
+                                <Button Name="WPFCrysisConfigApplySelected" Content="Seçilenleri Uygula" Width="170" Margin="4,0,0,0" Style="{StaticResource CrysisPrimaryButtonStyle}"/>
+                            </StackPanel>
+                        </Grid>
                     </Border>
                 </Grid>
             </TabItem>
 
             <TabItem Header="CrysisTweaks" Visibility="Collapsed" Name="WPFTab8">
-                <Grid>
+                <Grid Background="Transparent">
                     <Grid.RowDefinitions>
-                        <RowDefinition Height="*" />
-                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
 
-                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" Grid.Row="0" Margin="{DynamicResource TabContentMargin}">
+                    <Border Grid.Row="0" Margin="8,6,8,6" Padding="14,10,14,10" CornerRadius="6" BorderThickness="1"
+                            Background="{DynamicResource CardBackgroundColor}" BorderBrush="{DynamicResource CardBorderColor}">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,16,0">
+                                <TextBlock Text="CrysisTweaks" FontSize="20" FontWeight="SemiBold" Background="Transparent" Foreground="{DynamicResource MainForegroundColor}"/>
+                                <TextBlock Name="WPFCrysisTweaksSummary" Margin="0,2,0,0" TextWrapping="Wrap" Background="Transparent" Foreground="{DynamicResource MutedForegroundColor}"
+                                           Text="Çekirdek gecikmesi, SecureCore sertleştirme, şifreli DNS ve kişiselleştirme ayarları."/>
+                            </StackPanel>
+                            <Grid Grid.Column="1" Width="300" VerticalAlignment="Center">
+                                <TextBox Name="WPFCrysisTweaksSearch" Style="{StaticResource CrysisSearchBoxStyle}"
+                                         ToolTip="Ada, açıklamaya veya etikete göre filtreler. Temizlemek için Esc."
+                                         AutomationProperties.Name="CrysisTweaks içinde ara"/>
+                                <TextBlock Text="&#xE721;" FontFamily="Segoe MDL2 Assets" FontSize="12" Margin="10,0,0,0" VerticalAlignment="Center" HorizontalAlignment="Left"
+                                           IsHitTestVisible="False" Background="Transparent" Foreground="{DynamicResource MutedForegroundColor}"/>
+                                <TextBlock Text="Ara: ad, açıklama, etiket..." Margin="29,0,0,0" VerticalAlignment="Center" HorizontalAlignment="Left" IsHitTestVisible="False"
+                                           Background="Transparent" Foreground="{DynamicResource MutedForegroundColor}">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding Text, ElementName=WPFCrysisTweaksSearch}" Value="">
+                                                    <Setter Property="Visibility" Value="Visible"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                            </Grid>
+                        </Grid>
+                    </Border>
+
+                    <ScrollViewer Grid.Row="1" Name="WPFCrysisTweaksScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Margin="8,0,4,0" Padding="0,0,4,0">
                         <Grid Name="crysistweakspanel" Background="Transparent">
                         </Grid>
                     </ScrollViewer>
+                    <TextBlock Grid.Row="1" Name="WPFCrysisTweaksEmpty" Visibility="Collapsed" IsHitTestVisible="False" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,40,0,0"
+                               Text="Aramanızla eşleşen öğe yok." Background="Transparent" Foreground="{DynamicResource MutedForegroundColor}"/>
 
-                    <Border Grid.Row="1" Background="{DynamicResource MainBackgroundColor}" BorderBrush="{DynamicResource BorderColor}" BorderThickness="1" CornerRadius="5" HorizontalAlignment="Stretch" Padding="10">
-                        <WrapPanel Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center">
-                            <Button Name="WPFCrysisTweaksClear" Content="Seçimi Temizle" Margin="5" Width="{DynamicResource ButtonWidth}" Height="{DynamicResource ButtonHeight}"/>
-                            <Button Name="WPFCrysisTweaksApplySelected" Content="Tweakleri Uygula" Margin="5" Width="{DynamicResource ButtonWidth}" Height="{DynamicResource ButtonHeight}"/>
-                        </WrapPanel>
+                    <Border Grid.Row="2" Margin="8,6,8,8" Padding="14,8,10,8" CornerRadius="6" BorderThickness="1"
+                            Background="{DynamicResource CardBackgroundColor}" BorderBrush="{DynamicResource CardBorderColor}">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                                <TextBlock Name="WPFCrysisTweaksSelectedCount" Text="0 öğe seçili" FontWeight="SemiBold" VerticalAlignment="Center" Background="Transparent" Foreground="{DynamicResource MainForegroundColor}"/>
+                                <TextBlock Text="   'Uygulandı' rozeti kayıt defteri ve servis durumundan okunur; sekmeye her dönüşte yenilenir." VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                           Background="Transparent" Foreground="{DynamicResource MutedForegroundColor}"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                <Button Name="WPFCrysisTweaksClear" Content="Temizle" Width="110" Margin="4,0,4,0" ToolTip="Bu sekmedeki seçimi kaldırır; sistemi değiştirmez."/>
+                                <Button Name="WPFCrysisTweaksUndoSelected" Content="Seçilenleri Geri Al" Width="170" Margin="4,0,4,0" ToolTip="Seçili CrysisTweaks öğelerini önceki hallerine döndürür."/>
+                                <Button Name="WPFCrysisTweaksApplySelected" Content="Seçilenleri Uygula" Width="170" Margin="4,0,0,0" Style="{StaticResource CrysisPrimaryButtonStyle}"/>
+                            </StackPanel>
+                        </Grid>
                     </Border>
                 </Grid>
             </TabItem>

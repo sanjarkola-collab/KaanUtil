@@ -1,7 +1,7 @@
 function Show-WinUtilMessage {
     <#
     .SYNOPSIS
-        Shows a WinUtil message box and returns the selected result.
+        Shows a KaanUtil message box and returns the selected result.
 
     .DESCRIPTION
         Message boxes need the interface thread, so this marshals onto it and can therefore be
@@ -13,7 +13,7 @@ function Show-WinUtilMessage {
     #>
     param (
         [string]$Message,
-        [string]$Title = "Winutil",
+        [string]$Title = "KaanUtil",
         $Button = "OK",
         $Icon = "Information"
     )

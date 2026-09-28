@@ -4,7 +4,8 @@ function Initialize-WinUtilTabContent {
         [string]$TabName,
 
         # Build in batches, letting the interface answer in between. Used by the warmup, which
-        # nobody is waiting on. A tab the user just clicked is built in one go.
+        # nobody is waiting on, and by Invoke-WPFTab for a Crysis tab clicked before the warmup
+        # built it. Any other tab the user just clicked is built in one go.
         [switch]$Yield
     )
 
@@ -46,10 +47,11 @@ function Initialize-WinUtilTabContent {
                 }
             }
             "CrysisConfig" {
-                Invoke-WPFUIElements -configVariable $sync.configs.crysisconfig -targetGridName "crysisconfigpanel" -columncount 2 -Yield:$Yield
+                # Card layout: searchable category sections, see New-KaanCrysisTabContent
+                Invoke-WPFUIElements -configVariable $sync.configs.crysisconfig -targetGridName "crysisconfigpanel" -columncount 2 -Yield:$Yield -Cards
             }
             "CrysisTweaks" {
-                Invoke-WPFUIElements -configVariable $sync.configs.crysistweaks -targetGridName "crysistweakspanel" -columncount 2 -Yield:$Yield
+                Invoke-WPFUIElements -configVariable $sync.configs.crysistweaks -targetGridName "crysistweakspanel" -columncount 2 -Yield:$Yield -Cards
             }
         }
         # Controls built just now start unchecked, so anything already chosen by an import or a

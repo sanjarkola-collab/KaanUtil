@@ -11,7 +11,7 @@ BeforeAll {
         param($Message, $Level, $Component)
     }
     function Invoke-WPFUIElements {
-        param($configVariable, [string]$targetGridName, [int]$columncount)
+        param($configVariable, [string]$targetGridName, [int]$columncount, [switch]$Yield, [switch]$Cards)
     }
     function Invoke-WinUtilISOCheckExistingWork { }
     function Initialize-WinUtilInstallTabControls { }
@@ -29,6 +29,8 @@ Describe "Initialize-WinUtilTabContent" {
                 tweaks = [pscustomobject]@{}
                 feature = [pscustomobject]@{}
                 appx = [pscustomobject]@{}
+                crysisconfig = [pscustomobject]@{}
+                crysistweaks = [pscustomobject]@{}
             }
         })
 
@@ -86,6 +88,18 @@ Describe "Initialize-WinUtilTabContent" {
         }
     }
 
+    It "builds the two Crysis tabs once each, with the card layout" {
+        Initialize-WinUtilTabContent -TabName "CrysisConfig"
+        Initialize-WinUtilTabContent -TabName "CrysisTweaks"
+        Initialize-WinUtilTabContent -TabName "CrysisConfig"
+
+        Should -Invoke -CommandName Invoke-WPFUIElements -Times 1 -Exactly -ParameterFilter {
+            $targetGridName -eq "crysisconfigpanel" -and $Cards
+        }
+        Should -Invoke -CommandName Invoke-WPFUIElements -Times 1 -Exactly -ParameterFilter {
+            $targetGridName -eq "crysistweakspanel" -and $Cards
+        }
+    }
     It "re-applies checkbox selections after building a tab's controls" {
         # controls built just now start unchecked, so an import or a preset has to reach them
         Initialize-WinUtilTabContent -TabName "Tweaks"
