@@ -1,4 +1,4 @@
-function Invoke-WPFButton {
+﻿function Invoke-WPFButton {
 
     <#
 
@@ -252,6 +252,7 @@ function Invoke-WPFButtonAction {
             }
         }
         "WPFCrysisConfigApplySelected" {Invoke-WPFCrysisApply -Kind "Configs"}
+        "WPFCrysisConfigUndoSelected" {Invoke-WPFCrysisApply -Kind "Configs" -Undo}
         "WPFCrysisTweaksClear" {
             if ($sync.selectedCrysisTweaks) {
                 $sync.selectedCrysisTweaks.ToArray() | ForEach-Object {
@@ -261,6 +262,7 @@ function Invoke-WPFButtonAction {
             }
         }
         "WPFCrysisTweaksApplySelected" {Invoke-WPFCrysisApply -Kind "Tweaks"}
+        "WPFCrysisTweaksUndoSelected" {Invoke-WPFCrysisApply -Kind "Tweaks" -Undo}
         "WPFToggleDryRun" {Switch-KaanDryRun}
         "WPFInstall" {Invoke-WPFInstall}
         "WPFUninstall" {Invoke-WPFUnInstall}
@@ -444,13 +446,22 @@ function Invoke-WPFCrysisApply {
             rest without them, Cancel runs nothing.
         The selection itself is never changed.
 
+        With -Undo the selection is reversed instead: CrysisConfig entries that have no undo
+        (Get-KaanCrysisConfigUndoKind) are named and left out, and nothing is confirmed,
+        since an undo puts back what an earlier run changed.
+
     .PARAMETER Kind
         Tweaks for $sync.selectedCrysisTweaks, Configs for $sync.selectedCrysisConfigs.
+
+    .PARAMETER Undo
+        Reverse the selected entries rather than apply them.
     #>
     param(
         [Parameter(Mandatory)]
         [ValidateSet("Tweaks", "Configs")]
-        [string]$Kind
+        [string]$Kind,
+
+        [switch]$Undo
     )
 
     $listName = if ($Kind -eq "Tweaks") { "selectedCrysisTweaks" } else { "selectedCrysisConfigs" }
@@ -460,6 +471,25 @@ function Invoke-WPFCrysisApply {
     if ($selected.Count -eq 0) {
         Write-WinUtilLog -Level "WARN" -Component $title -Message "Uygulanacak $title secimi yok."
         Show-WinUtilMessage -Message "Once $title sekmesinden en az bir oge secin." -Title "KaanUtil - $title" -Button "OK" -Icon "Information" | Out-Null
+        return
+    }
+
+    if ($Undo) {
+        $keys = $selected
+        if ($Kind -eq "Configs") {
+            $noUndo = @($selected | Where-Object { $null -eq (Get-KaanCrysisConfigUndoKind -ActionKey $_) })
+            if ($noUndo.Count -gt 0) {
+                $keys = @($selected | Where-Object { $noUndo -notcontains $_ })
+                $noUndoText = (@($noUndo) | ForEach-Object { "- $(Get-WinUtilButtonLabel -Button $_)" }) -join "`r`n"
+                Write-WinUtilLog -Level "WARN" -Component $title -Message "Geri almasi olmayan secimler atlandi: $($noUndo -join ', ')"
+                Show-WinUtilMessage -Message "Asagidaki secimlerin geri almasi yok; atlanacak:`r`n`r`n$noUndoText" -Title "KaanUtil - $title geri alma" -Button "OK" -Icon "Information" | Out-Null
+            }
+        }
+        if ($keys.Count -eq 0) {
+            Write-WinUtilLog -Level "WARN" -Component $title -Message "Geri alinacak oge kalmadi."
+            return
+        }
+        Start-KaanCrysisApplyJob -Kind $Kind -Keys $keys -Name "$title geri alma" -Undo
         return
     }
 
@@ -508,7 +538,8 @@ function Start-KaanCrysisApplyJob {
     .DESCRIPTION
         Every entry runs in its own try/catch, so one that throws cannot skip the rest. An entry
         whose handler returns $false or throws is logged as an error and counted against the
-        job; when the handler already logged its own ERROR the entry is not counted a second
+        job (Test-KaanActionFailed: a $false, or a result object whose Success is $false);
+        when the handler already logged its own ERROR the entry is not counted a second
         time. If any entry failed the job ends failed, naming each one, rather than with a
         checkmark.
 
@@ -528,6 +559,9 @@ function Start-KaanCrysisApplyJob {
 
     .PARAMETER ToggleStates
         For switches: entry -> the state the user switched it to. Passed as -ToggleState.
+
+    .PARAMETER Undo
+        Passed to every handler as -Undo.
     #>
     param(
         [Parameter(Mandatory)]
@@ -540,7 +574,9 @@ function Start-KaanCrysisApplyJob {
 
         [string]$Name,
 
-        [hashtable]$ToggleStates = @{}
+        [hashtable]$ToggleStates = @{},
+
+        [switch]$Undo
     )
 
     if ([string]::IsNullOrWhiteSpace($Name)) {
@@ -554,16 +590,18 @@ function Start-KaanCrysisApplyJob {
 
     $isDryRun = ($null -ne $sync -and $sync.DryRun -eq $true)
     $modeText = if ($isDryRun) { " [DryRun]" } else { "" }
-    Write-WinUtilLog -Component $Name -Message "$($keyList.Count) oge sirayla uygulanacak$($modeText): $($keyList -join ', ')"
+    $verb = if ($Undo) { "geri alinacak" } else { "uygulanacak" }
+    Write-WinUtilLog -Component $Name -Message "$($keyList.Count) oge sirayla $verb$($modeText): $($keyList -join ', ')"
 
-    Start-WinUtilJob -Name $Name -Description "$Name uygulaniyor$modeText" -Parameters @{
+    Start-WinUtilJob -Name $Name -Description "$Name calisiyor$modeText" -Parameters @{
         Keys = $keyList
         Kind = $Kind
         JobTitle = $Name
         DryRun = $isDryRun
         ToggleStates = $ToggleStates
+        Undo = [bool]$Undo
     } -ScriptBlock {
-        param($Keys, $Kind, $JobTitle, $DryRun, $ToggleStates)
+        param($Keys, $Kind, $JobTitle, $DryRun, $ToggleStates, $Undo)
 
         $total = @($Keys).Count
         $done = 0
@@ -579,6 +617,7 @@ function Start-KaanCrysisApplyJob {
             $hasToggleState = $null -ne $ToggleStates -and $ToggleStates.ContainsKey($key)
 
             $arguments = @{ DryRun = [bool]$DryRun }
+            if ($Undo) { $arguments.Undo = $true }
             if ($Kind -eq "Tweaks") { $arguments.TweakKey = $key } else { $arguments.ActionKey = $key }
             if ($hasToggleState) { $arguments.ToggleState = [bool]$ToggleStates[$key] }
 
@@ -586,7 +625,8 @@ function Start-KaanCrysisApplyJob {
             $succeeded = $true
             try {
                 $output = @(& $handler @arguments)
-                if (@($output | Where-Object { $_ -is [bool] -and -not $_ }).Count -gt 0) {
+                # $false anywhere, or a result object with Success = $false (New-KaanResult)
+                if (Test-KaanActionFailed $output) {
                     $succeeded = $false
                     # A handler that logged its own ERROR has already been counted
                     $alreadyCounted = [int]$global:WinUtilJobErrorCount -gt $errorsBefore

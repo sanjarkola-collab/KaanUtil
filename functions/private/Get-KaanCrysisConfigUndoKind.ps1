@@ -1,0 +1,30 @@
+﻿function Get-KaanCrysisConfigUndoKind {
+    <#
+    .SYNOPSIS
+        Says how a CrysisConfig selection is undone, or $null when it cannot be.
+
+    .DESCRIPTION
+        Invoke-KaanCrysisConfigAction -Undo runs what this names, and Invoke-WPFCrysisApply
+        -Undo leaves out every key it returns $null for, before any job starts. Entries that
+        are themselves the undo of another (WPFDpiStop, WPFResetDnsDhcp, ...) and installs
+        with no uninstall (Office, licenses) have none.
+
+    .PARAMETER ActionKey
+        The crysisconfig.json key.
+    #>
+    param([string]$ActionKey)
+
+    switch ($ActionKey) {
+        { $_ -in @("WPFAutoSelectDpi", "WPFDpiTurkTelekom", "WPFDpiTurkNet", "WPFDpiSuperonline", "WPFDpiVodafone", "WPFDpiMillenicom", "WPFDpiKablonet", "WPFDpiAggressive") } { return "StopDpi" }
+        # Both NextDNS entries save the DNS state first (-SaveState / -StrictNoLeak)
+        { $_ -in @("WPFCrysisNextDnsDoH", "WPFCrysisNextDnsStrict") } { return "RestoreDnsState" }
+        # Cloudflare saves nothing, so its undo is the documented DHCP reset
+        "WPFCrysisCloudflareDoH" { return "ResetDnsDhcp" }
+        "WPFPagefileOptimize" { return "ResetPagefile" }
+        "WPFDeployCanarySentry" { return "RemoveCanarySentry" }
+        { $_ -in @("WPFCrysisKaanSysmon", "WPFCrysisSysmonModular") } { return "UninstallSysmon" }
+        "WPFSetKaanWallpaper" { return "ResetWallpaper" }
+        "WPFAdobeShield" { return "AdobeShield" }
+    }
+    return $null
+}

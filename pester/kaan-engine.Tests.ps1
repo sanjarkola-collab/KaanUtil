@@ -1,4 +1,4 @@
-#===========================================================================
+﻿#===========================================================================
 # Tests - KaanUtil selection engine against the real config files
 #===========================================================================
 #
@@ -26,6 +26,10 @@ BeforeAll {
     . (Join-Path $script:repoRoot "functions\public\Invoke-WPFPresets.ps1")
     . (Join-Path $script:repoRoot "functions\public\Invoke-WPFImpex.ps1")
     . (Join-Path $script:repoRoot "functions\public\Invoke-WinUtilAutoRun.ps1")
+    # The headless Crysis steps share the tabs' plan and job
+    . (Join-Path $script:repoRoot "functions\private\Set-KaanRegistryGuard.ps1")
+    . (Join-Path $script:repoRoot "functions\private\Test-KaanActionFailed.ps1")
+    . (Join-Path $script:repoRoot "functions\public\Invoke-WPFButton.ps1")
 
     # Stubs so the mocks below have something to replace; the real ones live in other files
     function Write-WinUtilLog { param($Message, $Level, $Component, [switch]$Detail) }
@@ -650,6 +654,8 @@ Describe "Headless run of Crysis selections" {
         Mock Write-WinUtilLog { if ($Level -eq "ERROR") { $null = $sync.LoggedErrors.Add($Message) } }
         Mock Write-WinUtilTimingSummary { }
         Mock Start-WinUtilJob { & $ScriptBlock @Parameters }
+        Mock Step-WinUtilJob { }
+        Mock Write-WinUtilErrorRecord { $null = $sync.LoggedErrors.Add($Context) }
         Mock Invoke-KaanCrysisTweak { $true }
         Mock Invoke-KaanCrysisConfigAction { $true }
     }
@@ -664,8 +670,18 @@ Describe "Headless run of Crysis selections" {
         $crysisConfigs = @($sync.selectedCrysisConfigs)
         $crysisTweaks.Count | Should -BeGreaterThan 0
         $crysisConfigs.Count | Should -BeGreaterThan 0
-        Should -Invoke -CommandName Invoke-KaanCrysisTweak -Times $crysisTweaks.Count -Exactly
-        Should -Invoke -CommandName Invoke-KaanCrysisConfigAction -Times $crysisConfigs.Count -Exactly
+        # What the shared plan keeps: conflicting registry writers and irreversible entries are
+        # left out of an unattended run
+        $planned = {
+            param($Keys, $Component)
+            $plan = Get-KaanSelectionPlan -SelectedKeys $Keys -Component $Component
+            @(@($plan.Ordered) | Where-Object { @($plan.Irreversible) -notcontains $_ })
+        }
+        $tweakRuns = @(& $planned $crysisTweaks 'CrysisTweaks')
+        $configRuns = @(& $planned $crysisConfigs 'CrysisConfig')
+        $tweakRuns.Count | Should -BeGreaterThan 0
+        Should -Invoke -CommandName Invoke-KaanCrysisTweak -Times $tweakRuns.Count -Exactly
+        Should -Invoke -CommandName Invoke-KaanCrysisConfigAction -Times $configRuns.Count -Exactly
         @($summary.Steps.Name) | Should -Contain "CrysisTweaks"
         @($summary.Steps.Name) | Should -Contain "CrysisConfig"
         $summary.Failed | Should -Be 0

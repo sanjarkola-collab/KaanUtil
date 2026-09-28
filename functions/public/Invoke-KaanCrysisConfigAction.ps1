@@ -228,6 +228,33 @@ function Invoke-KaanCrysisConfigAction {
         $ActionKey = [string]@($legacyTarget.Keys)[0]
     }
 
+    # -Undo runs only the undo Get-KaanCrysisConfigUndoKind names; every other branch below
+    # would apply the entry again, so an entry without one is refused and nothing changes
+    if ($Undo) {
+        $undoKind = Get-KaanCrysisConfigUndoKind -ActionKey $ActionKey
+        if ($null -eq $undoKind) {
+            Write-KaanUiLog -Level "WARN" -Component "CrysisConfig" -Message "'$ActionKey' icin geri alma yok; sistem degistirilmedi."
+            return $false
+        }
+        Write-KaanUiLog -Level "INFO" -Component "CrysisConfig" -Message "Geri alma baslatildi: $ActionKey ($undoKind)"
+        $undoResult = switch ($undoKind) {
+            "StopDpi" { Unregister-KaanVpnGuard -DryRun:$isDryRun | Out-Null; Remove-KaanGoodbyeDpi -DryRun:$isDryRun }
+            "RestoreDnsState" { Restore-KaanDnsState -DryRun:$isDryRun }
+            "ResetDnsDhcp" { Reset-KaanDnsDhcp -DryRun:$isDryRun }
+            "ResetPagefile" { Reset-KaanPagefile -DryRun:$isDryRun }
+            "RemoveCanarySentry" { Invoke-KaanCanarySentry -Decommission -DryRun:$isDryRun }
+            "UninstallSysmon" { Uninstall-KaanSysmon -DryRun:$isDryRun }
+            "ResetWallpaper" { Reset-KaanWallpaper -DryRun:$isDryRun }
+            "AdobeShield" { Invoke-KaanAdobeShield -Undo -DryRun:$isDryRun }
+        }
+        if (Test-KaanActionFailed $undoResult) {
+            Write-KaanUiLog -Level "WARN" -Component "CrysisConfig" -Message "Geri alma basarisiz veya uyarili sonuc bildirdi: $ActionKey"
+        } else {
+            Write-KaanUiLog -Level "SUCCESS" -Component "CrysisConfig" -Message "Geri alindi: $ActionKey"
+        }
+        return $undoResult
+    }
+
     Write-KaanUiLog -Level "INFO" -Component "CrysisConfig" -Message "Islem baslatildi: $ActionKey"
 
     $result = switch ($ActionKey) {
@@ -286,16 +313,8 @@ function Invoke-KaanCrysisConfigAction {
         "WPFKaanRefreshTelemetry" {
             $telemetryOk = Update-KaanLiveTelemetry -Synchronous
 
-            # GUI kipinde olcumun sonucu HICBIR YERDE gorunmuyordu:
-            #   - konsol penceresi GUI kipinde gizli,
-            #   - LogBox kontrolu hicbir zaman doldurulmuyor (XAML'de yok),
-            #   - Update-KaanTelemetryUi'nin yazdigi 16 WPFKaan* rozeti DERLENEN
-            #     xaml/inputXML.xaml'de YOK; yalnizca (artik depodan kaldirilmis)
-            #     _kaan-parts taslaklarinda tanimli ve Compile.ps1 orayi GOMMEZ.
-            # Yani kullanici 4-5 saniye suren olcumden sonra ekranda hicbir
-            # degisiklik gormuyordu. Ozet artik acikca gosterilir. (Rozetleri
-            # XAML'e elle eklemek proje kuralini ihlal ederdi: arayuz kartlari
-            # config/*.json + Invoke-WPFUIElements ile URETILIR, elle yazilmaz.)
+            # Update-KaanLiveTelemetry skoru ve ozeti CrysisConfig basligina yazar; tiklanan
+            # yenilemede ayrintili dokum ayrica bir mesaj kutusunda gosterilir.
             $snap = $sync.KaanLastSnapshot
             if ($null -ne $sync.Form -and $null -ne $snap) {
                 $fmt = {
@@ -367,7 +386,7 @@ function Invoke-KaanCrysisConfigAction {
             Uninstall-KaanSysmon -DryRun:$isDryRun
         }
         "WPFAdobeShield" {
-            Invoke-KaanAdobeShield -Undo:$Undo -DryRun:$isDryRun
+            Invoke-KaanAdobeShield -DryRun:$isDryRun
         }
         "WPFCrysisKaanSysmon" {
             Install-KaanSysmon -RuleSet "SwiftOnSecurity" -DryRun:$isDryRun

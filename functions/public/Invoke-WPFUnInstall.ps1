@@ -1,4 +1,4 @@
-function Invoke-WPFUnInstall {
+﻿function Invoke-WPFUnInstall {
     param(
         [Parameter(Mandatory=$false)]
         [PSObject[]]$PackagesToUninstall = $($sync.selectedApps | Foreach-Object { $sync.configs.applicationsHashtable.$_ })
@@ -12,6 +12,11 @@ function Invoke-WPFUnInstall {
     if ($PackagesToUninstall.Count -eq 0) {
         $WarningMsg = "Kaldirilacak programlari secin."
         Show-WinUtilMessage -Message $WarningMsg -Title "KaanUtil - Kaldir" -Button "OK" -Icon "Warning"
+        return
+    }
+
+    # The per-app popup calls this directly, past the Invoke-WPFButton DryRun plan
+    if (Test-KaanDryRunBlocked -Action "Uninstall" -Detail ("kaldirilacak uygulamalar: " + (@($PackagesToUninstall | ForEach-Object { $_.Name }) -join ", "))) {
         return
     }
 

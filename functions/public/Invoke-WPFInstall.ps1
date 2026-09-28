@@ -1,4 +1,4 @@
-function Invoke-WPFInstall {
+﻿function Invoke-WPFInstall {
     <#
     .SYNOPSIS
         Installs the selected programs using winget, if one or more of the selected programs are already installed on the system, winget will try and perform an upgrade if there's a newer version to install.
@@ -9,8 +9,13 @@ function Invoke-WPFInstall {
     )
 
     if ($PackagesToInstall.Count -eq 0) {
-        $WarningMsg = "Please select the program(s) to install or upgrade."
-        Show-WinUtilMessage -Message $WarningMsg -Title "WinUtil" -Button "OK" -Icon "Warning"
+        $WarningMsg = "Kurulacak veya guncellenecek programlari secin."
+        Show-WinUtilMessage -Message $WarningMsg -Title "KaanUtil - Kur" -Button "OK" -Icon "Warning"
+        return
+    }
+
+    # The per-app popup calls this directly, past the Invoke-WPFButton DryRun plan
+    if (Test-KaanDryRunBlocked -Action "Install" -Detail ("kurulacak uygulamalar: " + (@($PackagesToInstall | ForEach-Object { $_.Name }) -join ", "))) {
         return
     }
 

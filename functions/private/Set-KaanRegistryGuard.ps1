@@ -279,7 +279,9 @@ function Get-KaanSelectionPlan {
     .SYNOPSIS
         Secili ayarlarin calistirma planini kurar; sistemi degistirmez.
     .DESCRIPTION
-        CrysisTweaks, CrysisConfig ve Tweaks uygulama yollarinin ortak on kontroludur.
+        CrysisTweaks ve CrysisConfig secimlerinin uygulama on kontroludur (arayuzde
+        Invoke-WPFCrysisApply cagirir). Tweaks sekmesi yolu bunu cagirmaz; anahtar etiketleri
+        ve cakisan kayit defteri yazicilari icin tweaks.json yalnizca okunur.
 
           Exclusive     Ayni ExclusiveGroup'tan birden fazla ayar secildi. Cagiran plani
                         CALISTIRMAMALI: ard arda calisan iki ayardan sonuncusu digerini geri alir

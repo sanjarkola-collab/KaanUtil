@@ -1,4 +1,4 @@
-#===========================================================================
+﻿#===========================================================================
 # Tests - Install and Uninstall Workflows
 #===========================================================================
 
@@ -9,6 +9,7 @@ BeforeAll {
     . (Join-Path $script:repoRoot "functions\private\Get-WinUtilPackageLogSummary.ps1")
     . (Join-Path $script:repoRoot "functions\public\Invoke-WPFInstall.ps1")
     . (Join-Path $script:repoRoot "functions\public\Invoke-WPFUnInstall.ps1")
+    . (Join-Path $script:repoRoot "functions\private\Test-KaanDryRunBlocked.ps1")
 
     function Show-WinUtilMessage {
         param($Message, $Title, $Button, $Icon)
@@ -181,12 +182,21 @@ Describe "Invoke-WPFInstall entrypoint" {
         Invoke-WPFInstall
 
         Should -Invoke -CommandName Show-WinUtilMessage -Times 1 -Exactly -ParameterFilter {
-            $Message -eq "Please select the program(s) to install or upgrade." -and
-                $Title -eq "WinUtil" -and
+            $Message -eq "Kurulacak veya guncellenecek programlari secin." -and
+                $Title -eq "KaanUtil - Kur" -and
                 $Button -eq "OK" -and
                 $Icon -eq "Warning"
         }
         Should -Invoke -CommandName Start-WinUtilJob -Times 0 -Exactly
+    }
+
+    It "queues nothing in DryRun when the app popup calls it directly" {
+        $script:sync.DryRun = $true
+
+        Invoke-WPFInstall -PackagesToInstall @($script:package)
+
+        Should -Invoke -CommandName Start-WinUtilJob -Times 0 -Exactly
+        Should -Invoke -CommandName Write-WinUtilLog -Times 1 -Exactly -ParameterFilter { $Message -like "*DryRun*Install*" }
     }
 }
 
@@ -313,6 +323,16 @@ Describe "Invoke-WPFUnInstall entrypoint" {
             $Message -eq "Kaldirilacak programlari secin."
         }
         Should -Invoke -CommandName Start-WinUtilJob -Times 0 -Exactly
+    }
+
+    It "neither asks nor queues in DryRun when the app popup calls it directly" {
+        $script:sync.DryRun = $true
+
+        Invoke-WPFUnInstall -PackagesToUninstall @($script:package)
+
+        Should -Invoke -CommandName Show-WinUtilMessage -Times 0 -Exactly
+        Should -Invoke -CommandName Start-WinUtilJob -Times 0 -Exactly
+        Should -Invoke -CommandName Write-WinUtilLog -Times 1 -Exactly -ParameterFilter { $Message -like "*DryRun*Uninstall*" }
     }
 
     It "exits without queueing uninstall when confirmation is declined" {

@@ -1,4 +1,4 @@
-#===========================================================================
+﻿#===========================================================================
 # Tests - Crysis apply jobs, selection plans, DryRun switch and UI dispatch
 #
 # Nothing here changes the machine: every Crysis handler is a stub, the job layer's runspace is
@@ -132,6 +132,26 @@ Describe "Start-KaanCrysisApplyJob" {
             $Level -eq "ERROR" -and $Message -like "*3/5 oge basarisiz: Throws, SelfReported, SilentFalse*"
         }
         $sync.ActiveJob | Should -BeNullOrEmpty
+    }
+
+    It "counts a result object with Success = `$false as a failure" {
+        Mock Invoke-KaanCrysisConfigAction {
+            $script:handlerCalls.Add([pscustomobject]@{ Key = $ActionKey })
+            if ($ActionKey -eq "WPFCreateRestorePoint") {
+                return [pscustomobject]@{ Success = $false; Message = "restore point failed" }
+            }
+            return [pscustomobject]@{ Success = $true }
+        }
+
+        Start-KaanCrysisApplyJob -Kind "Configs" -Keys @("WPFCreateRestorePoint", "Other") -Name "CrysisConfig"
+        Invoke-CapturedJob
+
+        $script:handlerCalls.Count | Should -Be 2
+        $sync.LastJobResult.Errors | Should -Be 1
+        Should -Invoke Step-WinUtilJob -Times 0 -Exactly -ParameterFilter { $Overlay -eq "checkmark" }
+        Should -Invoke Write-WinUtilJobBanner -Times 1 -Exactly -ParameterFilter {
+            $Level -eq "ERROR" -and $Message -like "*1/2 oge basarisiz: WPFCreateRestorePoint*"
+        }
     }
 
     It "finishes with a checkmark when every entry succeeds" {
