@@ -1,4 +1,4 @@
-#===========================================================================
+﻿#===========================================================================
 # Tests - WinOneShot Catalog Compatibility
 #===========================================================================
 # WinOneShot downloads these files from WinUtil's main/config raw GitHub URLs.
@@ -265,7 +265,11 @@ BeforeAll {
         )
 
         try {
-            $catalog = $Json | ConvertFrom-Json -NoEnumerate -ErrorAction Stop
+            # PowerShell 7 unrolls a top-level array unless told not to; 5.1 has no
+            # -NoEnumerate and never unrolls it
+            $jsonArguments = @{ ErrorAction = "Stop" }
+            if ($PSVersionTable.PSVersion.Major -ge 7) { $jsonArguments.NoEnumerate = $true }
+            $catalog = $Json | ConvertFrom-Json @jsonArguments
         } catch {
             return "WinOneShot cannot parse ${Name}: $_"
         }

@@ -1,4 +1,4 @@
-function Invoke-WinUtilISOScript {
+﻿function Invoke-WinUtilISOScript {
     <#
     .SYNOPSIS
         Prepares copied Windows setup media without modifying its install image.
@@ -108,7 +108,8 @@ function Invoke-WinUtilISOScript {
             # The version component of DriverVer is optional per the INF spec (date-only entries
             # are valid); treat a missing version as 0.0 so date-only entries still rank correctly
             # instead of being discarded as unparseable.
-            $match = [regex]::Match($infText, '(?im)^\s*DriverVer\s*=\s*(?<date>\d{1,2}/\d{1,2}/\d{4})\s*(?:,\s*(?<version>\d+(?:\.\d+){0,3}))?\s*(?:;.*)?$')
+            # CultureInvariant: under tr-TR, IgnoreCase does not match 'DRIVERVER' to 'DriverVer' (I/ı)
+            $match = [regex]::Match($infText, '^\s*DriverVer\s*=\s*(?<date>\d{1,2}/\d{1,2}/\d{4})\s*(?:,\s*(?<version>\d+(?:\.\d+){0,3}))?\s*(?:;.*)?$', [System.Text.RegularExpressions.RegexOptions]'IgnoreCase, Multiline, CultureInvariant')
             if (-not $match.Success) {
                 return $null
             }
