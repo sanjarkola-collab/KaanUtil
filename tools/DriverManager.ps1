@@ -38,7 +38,7 @@
 
 .PARAMETER DriversPath
     Yerel sürücü deposu. Varsayılan: KaanUtil kök klasöründeki Drivers\ (Chipset, GPU, Network, Audio,
-    Storage alt klasörleri; bkz. Drivers\README.md). Script KaanUtil'in tools\ klasöründe değilse
+    Storage alt klasörleri; bkz. Get-Help ..\scripts\driverguncelle.ps1 -Full). Script KaanUtil'in tools\ klasöründe değilse
     script klasöründeki .\Drivers kullanılır.
 
 .PARAMETER UpdateTimeoutSec

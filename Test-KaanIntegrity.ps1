@@ -463,10 +463,19 @@ $integrityResult = @(& {
         # output\KaanUtil.ps1). Scanning it as a source would count every function it still
         # carries as defined and hide config references to deleted functions.
         $legacyCompiledPath = [IO.Path]::GetFullPath((Join-Path $RepositoryRoot 'winutil.ps1'))
+        # Judged on the path below the repository root: a root such as C:\_is\KaanUtil must not
+        # hide every file. '_' folders are drafts; '.claude', '.git' and other dot folders, and
+        # graft\, hold tool caches and agent worktrees (whole copies of this repository).
+        $rootFull = [IO.Path]::GetFullPath($RepositoryRoot).TrimEnd('\', '/')
+        $isScannedPath = {
+            param([string]$FullName)
+            $relative = [IO.Path]::GetFullPath($FullName).Substring($rootFull.Length)
+            return ($relative -notmatch '[\\/](_|\.)' -and $relative -notmatch '^[\\/]graft[\\/]')
+        }
         $powerShellFiles = @(
             Get-ChildItem -LiteralPath $RepositoryRoot -Filter '*.ps1' -Recurse -File -ErrorAction Stop |
                 Where-Object {
-                    $_.FullName -notmatch '[\\/]_' -and
+                    (& $isScannedPath $_.FullName) -and
                     [string]::Equals($_.Extension, '.ps1', [StringComparison]::OrdinalIgnoreCase) -and
                     -not [string]::Equals([IO.Path]::GetFullPath($_.FullName), $legacyCompiledPath, [StringComparison]::OrdinalIgnoreCase)
                 } |
@@ -554,7 +563,7 @@ $integrityResult = @(& {
         else {
             $jsonFiles = @(
                 Get-ChildItem -LiteralPath $configRoot -Filter '*.json' -Recurse -File -ErrorAction Stop |
-                    Where-Object { $_.FullName -notmatch '[\\/]_' } |
+                    Where-Object { & $isScannedPath $_.FullName } |
                     Sort-Object FullName
             )
         }
@@ -777,7 +786,7 @@ $integrityResult = @(& {
         Write-Host '[5/7] Parsing XAML and checking namescope-aware Name/x:Name uniqueness...' -ForegroundColor Cyan
         $xamlFiles = @(
             Get-ChildItem -LiteralPath $RepositoryRoot -Filter '*.xaml' -Recurse -File -ErrorAction Stop |
-                Where-Object { $_.FullName -notmatch '[\\/]_' } |
+                Where-Object { & $isScannedPath $_.FullName } |
                 Sort-Object FullName
         )
         $counts.XamlFiles = $xamlFiles.Count

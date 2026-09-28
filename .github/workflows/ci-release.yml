@@ -65,7 +65,10 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: KaanUtil-NextGen-Bundle
-          path: output/KaanUtil.ps1
+          # Compile.ps1 writes the checksum list on CI; run.ps1 refuses a download that differs from it
+          path: |
+            output/KaanUtil.ps1
+            output/release-checksums.txt
           if-no-files-found: error
 
   publish-release:
@@ -88,7 +91,9 @@ jobs:
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          files: output/KaanUtil.ps1
+          files: |
+            output/KaanUtil.ps1
+            output/release-checksums.txt
           fail_on_unmatched_files: true
           generate_release_notes: true
           draft: false

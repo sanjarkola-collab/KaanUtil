@@ -18,6 +18,15 @@
 
     -Install verilmezse hiçbir şey değişmez; yalnızca plan gösterilir (DriverManager -Mode DryRun).
 
+    Yerel depo (KaanUtil\Drivers): Chipset, GPU, Network, Audio, Storage, Other alt klasörleri
+    yalnızca düzen içindir; her .inf okunur ve yalnızca bu bilgisayardaki bir aygıtın HardwareID /
+    CompatibleID'si ile eşleşen paket kurulur. Paketi internete bağlı bir bilgisayarda üreticinin
+    resmi sayfasından indirip AÇILMIŞ olarak koyun (.inf, .sys ve .cat aynı klasörde); .exe
+    çalıştırılmaz. Intel Chipset: SetupChipset.exe -extract <klasör>. NVIDIA: kurulum dosyasını
+    NanaZip ile açın, INF'ler Display.Driver klasöründedir. İmzası doğrulanamayan paket otomatik
+    kurulmaz. Klasörün tamamı USB belleğe taşınabilir; yollar her çalıştırmada bulunur. Paketler
+    üretici lisanslıdır ve git'e girmez.
+
     Profilden kullanım: bu dosya nokta ile yüklendiğinde (. .\driverguncelle.ps1) yalnızca
     driverguncelle komutunu tanımlar, çalıştırmaz. Köprüyü kurmak için
     scripts\Install-DriverGuncelleBridge.ps1 kullanılır.
@@ -136,7 +145,7 @@ function Invoke-KaanDriverPnpUtil {
     param([Parameter(Mandatory = $true)][string]$Path, [switch]$Apply)
     $infs = @(Get-KaanDriverInfPackage -Path $Path)
     if ($infs.Count -eq 0) {
-        Write-Host ("  {0} içinde .inf yok. Paketleri Drivers\README.md'deki gibi koyun." -f $Path) -ForegroundColor Yellow
+        Write-Host ("  {0} içinde .inf yok. Nasil konulacagi: Get-Help driverguncelle -Full." -f $Path) -ForegroundColor Yellow
         return 0
     }
     if (-not $Apply) {
