@@ -1,4 +1,4 @@
-function Invoke-WPFTab {
+﻿function Invoke-WPFTab {
 
     <#
 
@@ -58,6 +58,11 @@ function Invoke-WPFTab {
         Measure-WinUtilStep -Scope "Tab" -Name "$ClickedTab live state" -ScriptBlock {
             Update-KaanCrysisStatusBadges -TabName $sync.currentTab
         }
+    }
+
+    # The driver panel measures in the background (network test, device query); read-only
+    if ($sync.currentTab -eq "CrysisConfig") {
+        Update-KaanDriverStatusPanel
     }
 
     Measure-WinUtilStep -Scope "Tab" -Name "$ClickedTab filter reset" -ScriptBlock {

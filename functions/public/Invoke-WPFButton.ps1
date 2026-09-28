@@ -53,6 +53,8 @@
     # exactly what 'WPFCrysisKaanLicenses' does.
     $crysisActionKey = switch ($Button) {
         "WPFInstallLicenses" { "WPFCrysisKaanLicenses" }
+        # The driver panel's repair button is the CrysisConfig driver repair card
+        "WPFDriverRepairNow" { "WPFRunDriverRepair" }
         default { if ($isCrysisWork) { $Button } else { $null } }
     }
 
@@ -264,6 +266,7 @@ function Invoke-WPFButtonAction {
         "WPFCrysisTweaksApplySelected" {Invoke-WPFCrysisApply -Kind "Tweaks"}
         "WPFCrysisTweaksUndoSelected" {Invoke-WPFCrysisApply -Kind "Tweaks" -Undo}
         "WPFToggleDryRun" {Switch-KaanDryRun}
+        "WPFDriverStatusRefresh" {Update-KaanDriverStatusPanel -Force}
         "WPFInstall" {Invoke-WPFInstall}
         "WPFUninstall" {Invoke-WPFUnInstall}
         "WPFInstallUpgrade" {Invoke-WPFInstallUpgrade}

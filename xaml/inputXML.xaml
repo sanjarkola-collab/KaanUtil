@@ -359,13 +359,16 @@
             <Setter Property="Margin" Value="{DynamicResource ButtonMargin}"/>
             <Setter Property="Content" Value=""/>
             <Setter Property="FontFamily" Value="{DynamicResource FontFamily}"/>
+            <!-- Fluent: a quiet outline, the accent only on the selected tab, no drop shadows -->
+            <Setter Property="BorderBrush" Value="{DynamicResource CardBorderColor}"/>
+            <Setter Property="BorderThickness" Value="{DynamicResource ButtonBorderThickness}"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="ToggleButton">
                         <Border Name="ButtonGlow"
                                 Background="{TemplateBinding Background}"
-                                BorderBrush="{DynamicResource ButtonForegroundColor}"
-                                BorderThickness="{DynamicResource ButtonBorderThickness}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
                                 CornerRadius="{DynamicResource ButtonCornerRadius}">
                             <Border Name="BackgroundBorder"
                                 Background="{TemplateBinding Background}"
@@ -381,26 +384,11 @@
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Setter TargetName="BackgroundBorder" Property="Background" Value="{DynamicResource ButtonBackgroundMouseoverColor}"/>
-                                <Setter Property="Effect">
-                                    <Setter.Value>
-                                        <DropShadowEffect Opacity="1" ShadowDepth="5" Color="{DynamicResource CButtonBackgroundMouseoverColor}" Direction="-100" BlurRadius="15"/>
-                                    </Setter.Value>
-                                </Setter>
-                                <Setter Property="Panel.ZIndex" Value="2000"/>
                             </Trigger>
                             <Trigger Property="IsChecked" Value="True">
-                                <Setter Property="BorderBrush" Value="Pink"/>
-                                <Setter Property="BorderThickness" Value="2"/>
+                                <Setter Property="BorderBrush" Value="{DynamicResource AccentNeonColor}"/>
+                                <Setter Property="BorderThickness" Value="1"/>
                                 <Setter TargetName="BackgroundBorder" Property="Background" Value="{DynamicResource ButtonBackgroundSelectedColor}"/>
-                                <Setter Property="Effect">
-                                    <Setter.Value>
-                                        <DropShadowEffect Opacity="1" ShadowDepth="2" Color="{DynamicResource CButtonBackgroundMouseoverColor}" Direction="-111" BlurRadius="10"/>
-                                    </Setter.Value>
-                                </Setter>
-                            </Trigger>
-                            <Trigger Property="IsChecked" Value="False">
-                                <Setter Property="BorderBrush" Value="Transparent"/>
-                                <Setter Property="BorderThickness" Value="{DynamicResource ButtonBorderThickness}"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -2212,6 +2200,7 @@
                 <Grid Background="Transparent">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
                         <RowDefinition Height="*"/>
                         <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
@@ -2262,14 +2251,44 @@
                         </Grid>
                     </Border>
 
-                    <ScrollViewer Grid.Row="1" Name="WPFCrysisConfigScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Margin="8,0,4,0" Padding="0,0,4,0">
+                    <Border Grid.Row="1" Name="WPFDriverStatusPanel" Margin="8,0,8,6" Padding="14,10,14,10" CornerRadius="8" BorderThickness="1"
+                            Background="{DynamicResource CardBackgroundColor}" BorderBrush="{DynamicResource CardBorderColor}"
+                            AutomationProperties.Name="Sürücü durumu">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="Sürücü Durumu" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" Background="Transparent" Foreground="{DynamicResource MainForegroundColor}"/>
+                                    <Border Margin="12,0,0,0" Padding="8,2,10,2" CornerRadius="10" VerticalAlignment="Center" Background="{DynamicResource ChipInactiveColor}">
+                                        <StackPanel Orientation="Horizontal">
+                                            <Ellipse Name="WPFDriverNetDot" Width="8" Height="8" Margin="0,0,6,0" VerticalAlignment="Center" Fill="{DynamicResource MutedForegroundColor}"/>
+                                            <TextBlock Name="WPFDriverNetText" Text="Ağ ölçülüyor..." FontSize="11" VerticalAlignment="Center" Background="Transparent" Foreground="{DynamicResource MainForegroundColor}"/>
+                                        </StackPanel>
+                                    </Border>
+                                </StackPanel>
+                                <TextBlock Name="WPFDriverSummary" Margin="0,4,0,0" TextWrapping="Wrap" Background="Transparent" Foreground="{DynamicResource MutedForegroundColor}"
+                                           Text="Sekme açılınca aygıtlar taranır; hiçbir şey değiştirilmez."/>
+                                <WrapPanel Name="WPFDriverDeviceList" Orientation="Horizontal"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Top" Margin="12,0,0,0">
+                                <Button Name="WPFDriverStatusRefresh" Content="Yenile" Width="90" Margin="0,0,6,0" ToolTip="Ağı ve aygıtları yeniden tarar (salt okunur)."/>
+                                <Button Name="WPFDriverRepairNow" Content="Eksik Sürücüleri Onar" Width="180" IsEnabled="False" Style="{StaticResource CrysisPrimaryButtonStyle}"
+                                        ToolTip="driverguncelle'yi yeni pencerede açar: ağ yoksa yalnız KaanUtil\Drivers kullanılır. DryRun açıkken yalnız plan gösterilir."/>
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+
+                    <ScrollViewer Grid.Row="2" Name="WPFCrysisConfigScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Margin="8,0,4,0" Padding="0,0,4,0">
                         <Grid Name="crysisconfigpanel" Background="Transparent">
                         </Grid>
                     </ScrollViewer>
-                    <TextBlock Grid.Row="1" Name="WPFCrysisConfigEmpty" Visibility="Collapsed" IsHitTestVisible="False" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,40,0,0"
+                    <TextBlock Grid.Row="2" Name="WPFCrysisConfigEmpty" Visibility="Collapsed" IsHitTestVisible="False" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,40,0,0"
                                Text="Aramanızla eşleşen öğe yok." Background="Transparent" Foreground="{DynamicResource MutedForegroundColor}"/>
 
-                    <Border Grid.Row="2" Margin="8,6,8,8" Padding="14,8,10,8" CornerRadius="6" BorderThickness="1"
+                    <Border Grid.Row="3" Margin="8,6,8,8" Padding="14,8,10,8" CornerRadius="6" BorderThickness="1"
                             Background="{DynamicResource CardBackgroundColor}" BorderBrush="{DynamicResource CardBorderColor}">
                         <Grid>
                             <Grid.ColumnDefinitions>

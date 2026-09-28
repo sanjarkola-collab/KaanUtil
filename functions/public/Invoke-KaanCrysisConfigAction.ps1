@@ -430,6 +430,8 @@ function Invoke-KaanCrysisConfigAction {
                 # DryRun: betik -DryRun ile acilir ve yalniz plani gosterir
                 $repairArgs = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-NoExit', '-File', ('"{0}"' -f $repairScript))
                 $repairArgs += $(if ($isDryRun) { '-DryRun' } else { '-Install' })
+                # KaanUtil -Offline: driverguncelle must not test or use the network either
+                if ($sync.Offline -eq $true) { $repairArgs += '-Offline' }
                 $repairLabel = "driverguncelle$(if ($isDryRun) { ' (plan)' } else { ' -Install' })"
             } else {
                 $repairManager = Resolve-KaanBundledScript -Name 'DriverManager.ps1'

@@ -507,6 +507,9 @@ Describe "XAML and sync wiring" {
             # Written by the live telemetry measurement
             "KaanLastSnapshot",
             "KaanTelemetryBusy",
+            # Driver panel: one background refresh at a time, and when it last ran
+            "KaanDriverStatusBusy",
+            "KaanDriverStatusAt",
             # Filled by the compiled runspace cleanup callback (Invoke-WPFRunspace)
             "RunspaceErrors",
             # Optional override a user may set; Get-KaanRepoHubPath only reads it
