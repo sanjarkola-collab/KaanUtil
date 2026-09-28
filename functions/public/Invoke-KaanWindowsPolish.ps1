@@ -494,7 +494,8 @@ function Install-KaanHostsShield {
         $ProgressPreference = 'SilentlyContinue'
         $downloaded = $null
         try {
-            $downloaded = (Invoke-WebRequest -Uri $url -UseBasicParsing -ErrorAction Stop).Content
+            # A captive or blocked network would otherwise hold the local fallback below for minutes
+            $downloaded = (Invoke-WebRequest -Uri $url -UseBasicParsing -TimeoutSec 20 -ErrorAction Stop).Content
             $sourceLabel = $url
         } catch {
             # Cevrimdisi / DNS engelli ortam: yerel depo hub'inda StevenBlack/hosts

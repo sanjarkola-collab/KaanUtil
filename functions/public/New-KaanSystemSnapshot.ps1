@@ -94,7 +94,11 @@
                     }
                 }
             }
-        } catch { })
+        } catch {
+            # Warning stream, not output: this sits inside the array the snapshot keeps. Without
+            # these entries a later restore cannot put Nagle back, so it must not pass silently.
+            Write-Warning "Nagle arayuz degerleri anlik goruntuye alinamadi; geri yukleme bunlari geri getiremez: $($_.Exception.Message)"
+        })
 
         # DisablePagingExecutive - cekirdek bellek sayfalanmasi
         DisablePagingExecutive = (Read-KaanRegValue -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management' -Name 'DisablePagingExecutive')
@@ -289,7 +293,9 @@
                 $kaanVersion = $manifest.ModuleVersion
             }
         }
-    } catch { }
+    } catch {
+        Write-Verbose "KaanUtil surum bilgisi okunamadi: $($_.Exception.Message)"
+    }
 
     # =========================================================================
     #  STATE VERISI BIRLESTIR

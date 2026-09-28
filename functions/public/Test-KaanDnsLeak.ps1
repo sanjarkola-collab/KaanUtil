@@ -89,10 +89,10 @@
             $bashId = (Invoke-RestMethod -Uri "https://bash.ws/id" -TimeoutSec 6).Trim()
             if (-not [string]::IsNullOrWhiteSpace($bashId)) {
                 1..$testCount | ForEach-Object {
-                    try { $null = [System.Net.Dns]::GetHostAddresses("$($_).$bashId.bash.ws") } catch {}
+                    try { $null = [System.Net.Dns]::GetHostAddresses("$($_).$bashId.bash.ws") } catch { $null = $_ <# expected: these names never resolve; the lookups are what bash.ws records #> }
                 }
                 Start-Sleep -Milliseconds 400
-                $bashData = Invoke-RestMethod -Uri "https://bash.ws/dnsleak/test/$bashId?json" -TimeoutSec 8
+                $bashData = Invoke-RestMethod -Uri "https://bash.ws/dnsleak/test/${bashId}?json" -TimeoutSec 8
                 $dnsServers = @($bashData | Where-Object { $_.type -eq 'dns' })
                 $res = @($dnsServers | ForEach-Object {
                     [pscustomobject]@{

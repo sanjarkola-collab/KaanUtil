@@ -82,10 +82,14 @@
     try {
         $gpus = Get-CimInstance Win32_VideoController -ErrorAction SilentlyContinue
         $gpuVendors = New-Object System.Collections.Generic.HashSet[string]
+        # PCI vendor ID from the device instance path (PCI\VEN_10DE&DEV_...), not the marketing
+        # name: names vary by driver and language, and '-like "*Intel*"' misses 'INTEL' under tr-TR
+        $vendorIds = @{ 'VEN_10DE' = 'NVIDIA'; 'VEN_1002' = 'AMD'; 'VEN_1022' = 'AMD'; 'VEN_8086' = 'Intel' }
         foreach ($g in $gpus) {
-            if ($g.Name -like "*NVIDIA*") { [void]$gpuVendors.Add("NVIDIA") }
-            elseif ($g.Name -like "*AMD*" -or $g.Name -like "*Radeon*") { [void]$gpuVendors.Add("AMD") }
-            elseif ($g.Name -like "*Intel*") { [void]$gpuVendors.Add("Intel") }
+            $deviceId = [string]$g.PNPDeviceID
+            foreach ($vendorId in $vendorIds.Keys) {
+                if ($deviceId.IndexOf($vendorId, [StringComparison]::OrdinalIgnoreCase) -ge 0) { [void]$gpuVendors.Add($vendorIds[$vendorId]) }
+            }
         }
         $analysis.GpuVendors = @($gpuVendors)
     } catch { Write-KaanUiLog -Level "WARN" -Component "SmartOptimizer" -Message "Ekran karti listesi okunamadi: $($_.Exception.Message)" }

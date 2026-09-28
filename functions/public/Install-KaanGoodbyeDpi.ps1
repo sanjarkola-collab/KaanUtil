@@ -71,7 +71,7 @@
         $previousProgress = $ProgressPreference
         $ProgressPreference = 'SilentlyContinue'
         try {
-            Invoke-WebRequest -Uri $url -OutFile $tempZip -UseBasicParsing -ErrorAction Stop
+            Invoke-WebRequest -Uri $url -OutFile $tempZip -UseBasicParsing -TimeoutSec 60 -ErrorAction Stop
         } finally {
             $ProgressPreference = $previousProgress
         }

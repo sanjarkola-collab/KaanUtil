@@ -292,7 +292,7 @@ function Compare-DMVersion {
 function ConvertFrom-DMWmiDate {
     param([AllowNull()][string]$Text)
     if ([string]::IsNullOrEmpty($Text)) { return $null }
-    try { return [System.Management.ManagementDateTimeConverter]::ToDateTime($Text) } catch { }
+    try { return [System.Management.ManagementDateTimeConverter]::ToDateTime($Text) } catch { Write-Verbose 'WMI tarihi dönüştürülemedi; ilk 14 hane deneniyor.' }
     $m = [regex]::Match($Text, '^(\d{14})')
     if ($m.Success) {
         $dt = [datetime]::MinValue

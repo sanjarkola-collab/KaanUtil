@@ -60,12 +60,6 @@
     if ($deviceGuard) {
         $vbsSupported = $true
 
-        # VBS Yapilandirma durumu (AvailableSecurityProperties varsa destekleniyor)
-        $availableProps = @()
-        if ($deviceGuard.AvailableSecurityProperties) {
-            $availableProps = @($deviceGuard.AvailableSecurityProperties | ForEach-Object { [int]$_ })
-        }
-
         # VBS Durumu: 0=Calismiyor, 1=Etkin(reboot bekliyor), 2=Calisiyor
         $vbsStatusRaw = [int]$deviceGuard.VirtualizationBasedSecurityStatus
         $vbsRunning = ($vbsStatusRaw -eq 2)

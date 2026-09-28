@@ -185,7 +185,10 @@
                     $diffSummary.Add("  [PWR] Aktif Plan: $currentGuid -> $($state.PowerPlan.ActiveGuid) ($($state.PowerPlan.ActiveName))")
                 }
             }
-        } catch { }
+        } catch {
+            # Only the preview diff; the restore itself sets the plan further down
+            Write-Verbose "Aktif guc plani okunamadi: $($_.Exception.Message)"
+        }
     }
 
     # --- 4. BCD diff (sadece bilgilendirme; BCD mevcut degerleri okumak yetki gerektirir) ---
@@ -454,7 +457,9 @@
                 ForEach-Object {
                     Remove-NetQosPolicy -Name $_.Name -Confirm:$false -ErrorAction SilentlyContinue
                 }
-        } catch { }
+        } catch {
+            Write-KaanUiLog -Level "WARN" -Component "SnapshotRestoreV2" -Message "Mevcut KaanQoS ilkeleri kaldirilamadi; kayitli ilkeler eskilerin ustune yazilacak: $($_.Exception.Message)"
+        }
 
         foreach ($pol in $state.QosPolicies) {
             try {

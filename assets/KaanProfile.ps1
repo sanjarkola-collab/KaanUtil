@@ -1049,7 +1049,7 @@ function global:dnsleaktest {
             if ($bashId) {
                 1..6 | ForEach-Object { try { $null = [System.Net.Dns]::GetHostAddresses("$($_).$bashId.bash.ws") } catch {} }
                 Start-Sleep -Milliseconds 300
-                $bashData = Invoke-RestMethod -Uri "https://bash.ws/dnsleak/test/$bashId?json" -TimeoutSec 5
+                $bashData = Invoke-RestMethod -Uri "https://bash.ws/dnsleak/test/${bashId}?json" -TimeoutSec 5
                 foreach ($item in $bashData) {
                     if ($item.type -eq 'dns' -and $item.ip) { $uniqueIps.Add([string]$item.ip) | Out-Null }
                 }

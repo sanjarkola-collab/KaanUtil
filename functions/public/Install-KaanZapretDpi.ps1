@@ -101,7 +101,9 @@
     # PowerShell 5.1 TLS 1.2 Destegi
     try {
         [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
-    } catch { }
+    } catch {
+        Write-Verbose "TLS 1.2 etkinlestirilemedi: $($_.Exception.Message)"
+    }
 
     foreach ($fileInfo in $files) {
         $targetPath = Join-Path $InstallDir $fileInfo.name
@@ -128,7 +130,7 @@
             $prevProgress = $ProgressPreference
             $ProgressPreference = 'SilentlyContinue'
             try {
-                Invoke-WebRequest -Uri $fileUrl -OutFile $targetPath -UseBasicParsing -ErrorAction Stop
+                Invoke-WebRequest -Uri $fileUrl -OutFile $targetPath -UseBasicParsing -TimeoutSec 60 -ErrorAction Stop
             } catch {
                 $ProgressPreference = $prevProgress
                 Write-KaanUiLog -Level "ERROR" -Component "ZapretDPI" -Message ("Indirme basarisiz ({0}): {1}" -f $fileInfo.name, $_.Exception.Message)
@@ -151,7 +153,10 @@
     try {
         Stop-Service -Name $serviceName -Force -ErrorAction SilentlyContinue
         Start-Sleep -Milliseconds 500
-    } catch { }
+    } catch {
+        # Servis yoksa durdurulacak bir sey de yoktur; asagidaki sc.exe delete asil temizligi yapar
+        Write-Verbose "Eski $serviceName servisi durdurulamadi: $($_.Exception.Message)"
+    }
 
     $scExe = Join-Path $env:SystemRoot "System32\sc.exe"
     & $scExe delete $serviceName 2>&1 | Out-Null

@@ -110,6 +110,12 @@
         if ($wuService.Status -eq "Stopped" -and $wuService.StartType -eq "Disabled") {
             $report.IssuesFound.Add("Windows Update servisi devre disi.")
         }
+        # Windows Update downloads through BITS; a disabled BITS stalls every update silently
+        if ($null -eq $bitsService) {
+            $report.IssuesFound.Add("BITS servisi bulunamadi.")
+        } elseif ($bitsService.StartType -eq "Disabled") {
+            $report.IssuesFound.Add("BITS (arka plan aktarim) servisi devre disi; Windows Update indiremez.")
+        }
 
         if ($RepairAll -and -not $isDryRun) {
             Stop-Service -Name wuauserv, bits -Force -ErrorAction SilentlyContinue

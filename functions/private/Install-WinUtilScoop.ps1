@@ -69,7 +69,11 @@
     }
 
     # Add extras bucket
-    try { & $scoopCmd bucket add extras 2>$null } catch {}
+    try {
+        & $scoopCmd bucket add extras 2>$null
+    } catch {
+        Write-WinUtilLog -Level "WARN" -Component "Package" -Message "Scoop 'extras' deposu eklenemedi; extras'taki uygulamalar kurulamayabilir: $($_.Exception.Message)"
+    }
 
     Write-WinUtilLog -Component "Package" -Message "Scoop installed successfully."
 }

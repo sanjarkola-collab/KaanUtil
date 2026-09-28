@@ -26,7 +26,9 @@
 
     try {
         Stop-Service -Name $serviceName -Force -ErrorAction SilentlyContinue
-    } catch { }
+    } catch {
+        Write-Verbose "$serviceName durdurulamadi: $($_.Exception.Message)"
+    }
 
     # Calisan yetim winws surecleri
     Get-Process -Name "winws" -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
