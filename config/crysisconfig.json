@@ -609,6 +609,20 @@
     "Order": "10",
     "Category": "03__Adli Bilisim & Teshis"
   },
+  "WPFRunDriverRepair": {
+    "Content": "Eksik Suruculeri Onar (driverguncelle)",
+    "Panel": "1",
+    "Description": "Sari unlemli cihazlari listeler ve yeni bir PowerShell penceresinde onarir. Ag yoksa (1.1.1.1:53 yanit vermezse) yalniz KaanUtil\\Drivers klasorundeki paketler kullanilir; ag varsa Windows Update surucu guncellemeleri de aranir. Bitiste duzelen ve hala sorunlu cihazlar yazilir. Simulasyon (DryRun) acikken yalniz plan gosterilir, hicbir sey kurulmaz.",
+    "Icon": "🩹",
+    "Chip": "diag",
+    "Tags": ["System", "Repair"],
+    "Risk": "caution",
+    "Source": "scripts/driverguncelle.ps1 -> tools/DriverManager.ps1 (-Offline, -Mode Repair). KaanUtil klasoru yoksa DriverManager dogrudan -Mode Repair ile acilir.",
+    "function": "Invoke-KaanCrysisConfigAction",
+    "Type": "Button",
+    "Order": "11",
+    "Category": "03__Adli Bilisim & Teshis"
+  },
   "WPFSetKaanWallpaper": {
     "Content": "Kaan Duvar Kagidini Uygula",
     "Panel": "1",

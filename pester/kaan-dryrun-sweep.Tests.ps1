@@ -1,4 +1,4 @@
-#===========================================================================
+﻿#===========================================================================
 # Tests - every CrysisConfig action, CrysisTweak and Config-tab function in DryRun
 #
 # Each entry the window can run is run with DryRun on, the way the job layer runs it, while every
@@ -172,7 +172,6 @@ BeforeAll {
     function Show-KaanDialog { param($Message, $Title, $Icon) }
     function Show-CustomDialog { param($Message, $Title, $EnableScroll) }
     function Step-WinUtilJob { param($Status, $Percent, $State, $Overlay, [switch]$Hide) }
-    function Update-KaanUiDispatch { param($Action, $Parameters) }
     function Invoke-WPFUIThread { param($ScriptBlock, $Parameters, [switch]$Async) }
 }
 
@@ -197,10 +196,11 @@ Describe "Every window action in DryRun" {
 if (-not (& `$script:isScratchPath ([string]`$target))) { `$script:mutations.Add('$name ' + [string]`$target) }
 "@))
         }
-        # A tool opened in its own DryRun mode (DriverManager) is the one launch DryRun allows
+        # A tool opened in its own DryRun mode is the only launch DryRun allows
         Mock Start-Process {
             $argumentText = @($ArgumentList) -join ' '
-            if ($argumentText -notmatch '-Mode\s+DryRun') { $script:mutations.Add("Start-Process $FilePath $argumentText") }
+            # A launched tool must say it runs in DryRun: DriverManager -Mode DryRun, driverguncelle -DryRun
+            if ($argumentText -notmatch '-Mode\s+DryRun' -and $argumentText -notmatch '(^|\s)-DryRun(\s|$)') { $script:mutations.Add("Start-Process $FilePath $argumentText") }
         }
         Mock Invoke-KaanNativeTool { if (-not $DryRun) { $script:mutations.Add("native $FilePath $($Arguments -join ' ')") }; [pscustomobject]@{ Success = $true; ExitCode = 0; Output = "" } }
         Mock Invoke-WebRequest { if ($OutFile -and -not (& $script:isScratchPath ([string]$OutFile))) { $script:mutations.Add("download $Uri") } }

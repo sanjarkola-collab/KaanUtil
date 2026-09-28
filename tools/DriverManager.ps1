@@ -37,7 +37,13 @@
     İnternet gerektiren işlemleri (Windows Update) atlar; yerel depo ve DriverStore kullanılır.
 
 .PARAMETER DriversPath
-    Yerel sürücü deposu. Varsayılan: script klasöründeki .\Drivers (Intel, NVIDIA, Realtek, AMD, Other).
+    Yerel sürücü deposu. Varsayılan: KaanUtil kök klasöründeki Drivers\ (Chipset, GPU, Network, Audio,
+    Storage alt klasörleri; bkz. Drivers\README.md). Script KaanUtil'in tools\ klasöründe değilse
+    script klasöründeki .\Drivers kullanılır.
+
+.PARAMETER UpdateTimeoutSec
+    Windows Update sürücü aramasının en uzun süresi (saniye, 30-3600, varsayılan 300). Süre dolarsa
+    arama bırakılır, Windows Update adımı atlanır ve yerel depo ile devam edilir.
 
 .PARAMETER NoReboot
     Yeniden başlatma gerekse bile yalnızca bilgi verir (script zaten otomatik yeniden başlatmaz).
@@ -85,6 +91,8 @@ param(
     [switch]$Unattended,
     [switch]$Offline,
     [string]$DriversPath,
+    [ValidateRange(30, 3600)]
+    [int]$UpdateTimeoutSec = 300,
     [switch]$NoReboot,
     [switch]$Force,
     [switch]$ExportJson,
@@ -1341,6 +1349,53 @@ function Get-DMIntelPlatformReport {
 
 #region Windows Update (COM API: Microsoft.Update.Session)
 
+function Get-DMDefaultDriversPath {
+    # KaanUtil düzeni: <kök>\tools\DriverManager.ps1 ve <kök>\Drivers. Başka bir yere kopyalanmış
+    # script kendi klasöründeki .\Drivers'ı kullanır.
+    if ((Split-Path -Leaf $script:BaseDir) -ieq 'tools') {
+        $root = Split-Path -Parent $script:BaseDir
+        if (-not [string]::IsNullOrEmpty($root) -and (Test-Path -LiteralPath (Join-Path $root 'Compile.ps1') -PathType Leaf)) {
+            return (Join-Path $root 'Drivers')
+        }
+    }
+    return (Join-Path $script:BaseDir 'Drivers')
+}
+
+function Invoke-DMWUSearchWithTimeout {
+    # IUpdateSearcher.Search senkrondur ve takılırsa geri dönmez; BeginSearch PowerShell'den geri
+    # çağırma nesnesi olmadan kullanılamaz. Arama bu yüzden ayrı bir runspace'te yapılır ve en fazla
+    # TimeoutSec beklenir. Dönen oturum ve güncelleme nesneleri bu iş parçacığında da kullanılabilir
+    # (indirme/kurulum onlarla yapılır). Süre dolarsa OperationCanceledException atılır: geçici hata
+    # sayılmaz, yani aynı bekleme tekrar edilmez.
+    param([Parameter(Mandatory = $true)][string]$Criteria, [int]$TimeoutSec = 300, [string]$ClientName = 'KaanUtil DriverManager')
+    $ps = [powershell]::Create()
+    try {
+        $null = $ps.AddScript({
+                param($criteria, $clientName)
+                $session = New-Object -ComObject 'Microsoft.Update.Session' -ErrorAction Stop
+                try { $session.ClientApplicationID = $clientName } catch { $null = $_ }
+                $searcher = $session.CreateUpdateSearcher()
+                try { $searcher.Online = $true } catch { $null = $_ }
+                [pscustomobject]@{ Session = $session; Result = $searcher.Search($criteria) }
+            }).AddArgument($Criteria).AddArgument($ClientName)
+        $handle = $ps.BeginInvoke()
+        if (-not $handle.AsyncWaitHandle.WaitOne([TimeSpan]::FromSeconds($TimeoutSec))) {
+            # Takılı COM çağrısı durdurulamayabilir; beklemeden bırakılır, işlem bitince temizlenir.
+            $null = $ps.BeginStop($null, $null)
+            $ps = $null
+            throw (New-Object System.OperationCanceledException ('Windows Update araması {0} sn içinde bitmedi (zaman aşımı).' -f $TimeoutSec))
+        }
+        $output = @($ps.EndInvoke($handle))
+        if ($output.Count -eq 0 -or $null -eq $output[0].Result) {
+            if ($ps.Streams.Error.Count -gt 0) { throw $ps.Streams.Error[0].Exception }
+            throw (New-Object System.InvalidOperationException 'Windows Update araması sonuç döndürmedi.')
+        }
+        return $output[0]
+    } finally {
+        if ($null -ne $ps) { $ps.Dispose() }
+    }
+}
+
 function Search-DMWindowsUpdateDrivers {
     # 8-9. adımlar: IUpdateSearcher "IsInstalled=0 and Type='Driver'" (salt okunur arama).
     param([switch]$Refresh)
@@ -1367,13 +1422,12 @@ function Search-DMWindowsUpdateDrivers {
     Write-DMOut '  Windows Update sürücü taraması yapılıyor (birkaç dakika sürebilir)...' 'Info'
     $res.Performed = $true
     try {
-        $session = New-Object -ComObject 'Microsoft.Update.Session' -ErrorAction Stop
-        try { $session.ClientApplicationID = $script:ToolName } catch { Write-Verbose 'ClientApplicationID ayarlanamadı.' }
-        $searcher = $session.CreateUpdateSearcher()
-        try { $searcher.Online = $true } catch { Write-Verbose 'Searcher.Online ayarlanamadı.' }
         $criteria = "IsInstalled=0 and Type='Driver'"
-        $searchResult = Invoke-DMWithRetry -Action 'WUSearch' -ScriptBlock { $searcher.Search($criteria) }
-        $script:WUSession = $session
+        $timeoutSec = [int]$script:Opt.UpdateTimeoutSec
+        if ($timeoutSec -le 0) { $timeoutSec = 300 }
+        $search = Invoke-DMWithRetry -Action 'WUSearch' -ScriptBlock { Invoke-DMWUSearchWithTimeout -Criteria $criteria -TimeoutSec $timeoutSec -ClientName $script:ToolName }
+        $searchResult = $search.Result
+        $script:WUSession = $search.Session
         $inv = @(Get-DMInventory)
         $idx = Get-DMIdIndex -Inventory $inv
         $list = New-Object System.Collections.ArrayList
@@ -1858,6 +1912,7 @@ function Install-DMOfflineItem {
     switch ($code) {
         0 { return (New-DMOpResult -Success $true -Code '0' -Message 'pnputil: paket eklendi ve kuruldu') }
         3010 { return (New-DMOpResult -Success $true -RebootRequired $true -Code '3010' -Message 'pnputil: kuruldu, yeniden başlatma gerekli') }
+        1641 { return (New-DMOpResult -Success $true -RebootRequired $true -Code '1641' -Message 'pnputil: kuruldu, yeniden başlatma başlatıldı') }
         259 { return (New-DMOpResult -Success $false -NoChange $true -Code '259' -Message 'pnputil: paket DriverStore''a eklendi fakat hiçbir cihaz güncellenmedi (daha iyi eşleşme yok)') }
         default { return (New-DMOpResult -Success $false -Code ([string]$code) -Message ('pnputil başarısız (ExitCode {0}): {1}' -f $code, (Limit-DMText ($output.Trim()) 300))) }
     }
@@ -2772,6 +2827,17 @@ function Show-DMProblemDevices {
         $cu = Get-DMCatalogUrl -HardwareIds $u.HardwareIds
         if ($cu) { Write-DMOut ('           Microsoft Update Catalog: ' + $cu) 'Dim' }
     }
+    # Eşleşme bulunamayan cihazın tam kimliği: Microsoft Update Catalog'da veya üretici sayfasında
+    # doğru paketi aramak için gereken bilgi budur.
+    Write-DMOut '  Donanım kimlikleri (HardwareID / CompatibleID):' 'Info'
+    foreach ($p in $probs) {
+        Write-DMOut ('  - {0}' -f $p.Name) 'Warn'
+        $hwIds = @($p.HardwareIds | Where-Object { $_ })
+        $compatIds = @($p.CompatibleIds | Where-Object { $_ })
+        if ($hwIds.Count -eq 0 -and $compatIds.Count -eq 0) { Write-DMOut '      (kimlik okunamadı)' 'Dim'; continue }
+        foreach ($id in $hwIds) { Write-DMOut ('      HardwareID   : ' + $id) 'Dim' }
+        foreach ($id in $compatIds) { Write-DMOut ('      CompatibleID : ' + $id) 'Dim' }
+    }
     foreach ($p in $probs) {
         Write-DMLog -Level Info -Action 'Problem' -DeviceName $p.Name -Driver $p.InfName -Version $p.DriverVersion -Result $p.ProblemText -ErrorText $p.InstanceId -Quiet
     }
@@ -3317,7 +3383,7 @@ function Show-DMSettingsMenu {
             }
             '2' {
                 $p = Read-Host 'Yeni sürücü klasörü (boş: varsayılan .\Drivers)'
-                if ([string]::IsNullOrWhiteSpace($p)) { $script:Opt.DriversPath = Join-Path $script:BaseDir 'Drivers'; $settings.DriversPath = '' }
+                if ([string]::IsNullOrWhiteSpace($p)) { $script:Opt.DriversPath = Get-DMDefaultDriversPath; $settings.DriversPath = '' }
                 else {
                     $resolved = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($p.Trim().Trim('"'))
                     $script:Opt.DriversPath = $resolved; $settings.DriversPath = $resolved
@@ -3397,7 +3463,7 @@ function Resolve-DMOptions {
         Write-Warning 'Etkileşimli olmayan oturumda menü açılamaz; Scan modu kullanılıyor.'
         $resolvedMode = 'Scan'
     }
-    $drvPath = Join-Path $script:BaseDir 'Drivers'
+    $drvPath = Get-DMDefaultDriversPath
     if ($Bound.ContainsKey('DriversPath') -and -not [string]::IsNullOrWhiteSpace($DriversPath)) {
         $drvPath = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($DriversPath)
     } elseif (-not [string]::IsNullOrWhiteSpace($settings.DriversPath)) {
@@ -3423,6 +3489,7 @@ function Resolve-DMOptions {
         Unattended                   = $isUnattended
         Offline                      = ($Offline.IsPresent -or [bool]$settings.Offline)
         DriversPath                  = $drvPath
+        UpdateTimeoutSec             = $UpdateTimeoutSec
         NoReboot                     = ($NoReboot.IsPresent -or [bool]$settings.NoReboot)
         Force                        = $Force.IsPresent
         ExportJson                   = ($ExportJson.IsPresent -or [bool]$settings.ExportJson)

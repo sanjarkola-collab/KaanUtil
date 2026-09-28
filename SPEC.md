@@ -28,6 +28,9 @@ WinUtil is a Windows PowerShell utility with a WPF interface. The repository is 
 - `config/`: JSON configuration consumed at compile time and embedded into `$sync.configs`.
 - `xaml/inputXML.xaml`: WPF UI markup embedded into the compiled script.
 - `tools/autounattend.xml`: unattended setup XML embedded for Windows ISO workflows.
+- `tools/DriverManager.ps1`: standalone driver scan and repair tool (Windows Update Agent API and the local `Drivers/` store); embedded in the compiled script as base64.
+- `scripts/driverguncelle.ps1`: portable one-step driver repair that wraps DriverManager; dot-sourcing it defines `driverguncelle` and `Register-KaanDriverCommand` for the PowerShell profile. Not compiled.
+- `Drivers/`: local driver store (`Chipset`, `GPU`, `Network`, `Audio`, `Storage`, `Other`). Only its README and empty folders are tracked; packages stay local.
 - `pester/`: Pester tests for config and function checks.
 - `lint/PSScriptAnalyser.ps1`: PowerShell Script Analyzer settings.
 - `tools/title-screen/`: uv project that captures WinUtil's Light and Dark themes and generates the title-screen composite.

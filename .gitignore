@@ -43,3 +43,10 @@ assets/offline/PersistenceSniper.zip
 /.claude/
 /.symbra/
 /.codebase-memory/
+
+# Local driver packages: vendor licenses forbid redistribution (see Drivers/README.md).
+# Only the README and the empty category folders are tracked.
+/Drivers/**
+!/Drivers/README.md
+!/Drivers/*/
+!/Drivers/*/.gitkeep

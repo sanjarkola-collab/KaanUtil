@@ -420,6 +420,40 @@ function Invoke-KaanCrysisConfigAction {
                 }
             }
         }
+        "WPFRunDriverRepair" {
+            # driverguncelle ag testini, onceki/sonraki cihaz raporunu ve DriverManager'i birlikte
+            # yurutur; KaanUtil klasoru yoksa (yalniz derlenmis betik) DriverManager dogrudan acilir.
+            $kaanRoot = if ($null -ne $sync -and -not [string]::IsNullOrWhiteSpace([string]$sync.KaanRoot)) { [string]$sync.KaanRoot } else { $null }
+            $repairScript = if ($kaanRoot) { Join-Path $kaanRoot 'scripts\driverguncelle.ps1' } else { $null }
+            $repairHost = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+            if ($repairScript -and (Test-Path -LiteralPath $repairScript -PathType Leaf)) {
+                # DryRun: betik -DryRun ile acilir ve yalniz plani gosterir
+                $repairArgs = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-NoExit', '-File', ('"{0}"' -f $repairScript))
+                $repairArgs += $(if ($isDryRun) { '-DryRun' } else { '-Install' })
+                $repairLabel = "driverguncelle$(if ($isDryRun) { ' (plan)' } else { ' -Install' })"
+            } else {
+                $repairManager = Resolve-KaanBundledScript -Name 'DriverManager.ps1'
+                $repairArgs = $null
+                if (-not [string]::IsNullOrWhiteSpace($repairManager)) {
+                    $repairArgs = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-NoExit', '-File', ('"{0}"' -f $repairManager), '-Mode', $(if ($isDryRun) { 'DryRun' } else { 'Repair' }))
+                    $repairLabel = "DriverManager -Mode $(if ($isDryRun) { 'DryRun' } else { 'Repair' })"
+                }
+            }
+            if ($null -eq $repairArgs) {
+                Write-KaanUiLog -Level "ERROR" -Component "DriverManager" -Message "Ne scripts\driverguncelle.ps1 ne DriverManager.ps1 bulunabildi; surucu onarimi baslatilamadi."
+                $false
+            } else {
+                try {
+                    # Kurulum yonetici ister; KaanUtil zaten yuksek haklarla calisir ve alt pencere onlari devralir
+                    Start-Process -FilePath $repairHost -ArgumentList $repairArgs -ErrorAction Stop | Out-Null
+                    Write-KaanUiLog -Level "INFO" -Component "DriverManager" -Message "Surucu onarimi yeni pencerede acildi: $repairLabel"
+                    $true
+                } catch {
+                    Write-KaanUiLog -Level "ERROR" -Component "DriverManager" -Message "Surucu onarimi baslatilamadi: $($_.Exception.Message)"
+                    $false
+                }
+            }
+        }
         "WPFSetKaanWallpaper"      { Set-KaanWallpaper -DryRun:$isDryRun }
         "WPFResetKaanWallpaper"    { Reset-KaanWallpaper -DryRun:$isDryRun }
         "WPFPagefileOptimize"      { Set-KaanPagefile -DryRun:$isDryRun }
