@@ -77,7 +77,8 @@
             }
 
             try {
-                return (Get-Content -LiteralPath $InfFile.FullName -Raw -ErrorAction Stop) -match '(?im)^\s*Class\s*=\s*(SCSIAdapter|HDC)\s*(?:;.*)?$'
+                # CultureInvariant: under tr-TR, IgnoreCase does not match 'Class=ScsiAdapter' to 'SCSIAdapter' (I/ı)
+                return [regex]::IsMatch([string](Get-Content -LiteralPath $InfFile.FullName -Raw -ErrorAction Stop), '^\s*Class\s*=\s*(SCSIAdapter|HDC)\s*(?:;.*)?$', [System.Text.RegularExpressions.RegexOptions]'IgnoreCase, Multiline, CultureInvariant')
             } catch {
                 & $Logger "Warning: could not classify storage driver '$($InfFile.FullName)': $_"
                 return $false
@@ -88,7 +89,8 @@
             param ([Parameter(Mandatory)][System.IO.FileInfo]$InfFile)
 
             try {
-                return (Get-Content -LiteralPath $InfFile.FullName -Raw -ErrorAction Stop) -match '(?im)^\s*Class\s*=\s*"?Extension"?\s*(?:;.*)?$'
+                # CultureInvariant: under tr-TR, IgnoreCase does not match 'Class=EXTENSION' to 'Extension' (I/ı)
+                return [regex]::IsMatch([string](Get-Content -LiteralPath $InfFile.FullName -Raw -ErrorAction Stop), '^\s*Class\s*=\s*"?Extension"?\s*(?:;.*)?$', [System.Text.RegularExpressions.RegexOptions]'IgnoreCase, Multiline, CultureInvariant')
             } catch {
                 $null = & $Logger "Warning: could not classify driver '$($InfFile.FullName)': $_"
                 return $false
@@ -143,7 +145,8 @@
                 return ''
             }
 
-            $match = [regex]::Match($infText, '(?im)^\s*Provider\s*=\s*(?<provider>.+?)\s*(?:;.*)?$')
+            # CultureInvariant: under tr-TR, IgnoreCase does not match 'PROVIDER' to 'Provider' (I/ı)
+            $match = [regex]::Match($infText, '^\s*Provider\s*=\s*(?<provider>.+?)\s*(?:;.*)?$', [System.Text.RegularExpressions.RegexOptions]'IgnoreCase, Multiline, CultureInvariant')
             if (-not $match.Success) {
                 return ''
             }

@@ -1,4 +1,4 @@
-function Find-AppsByNameOrDescription {
+﻿function Find-AppsByNameOrDescription {
     <#
         .SYNOPSIS
             Filters the Install tab entries by search text and by category
@@ -93,6 +93,8 @@ function Find-AppsByNameOrDescription {
 
         # Escape wildcard characters for literal matching
         $escapedSearchString = [System.Management.Automation.WildcardPattern]::Escape($SearchString)
+        # CultureInvariant: under tr-TR -like folds 'I' to dotless 'ı', so 'iso' missed Rufus's 'ISO'
+        $searchPattern = [System.Management.Automation.WildcardPattern]::new("*$escapedSearchString*", [System.Management.Automation.WildcardOptions]'IgnoreCase, CultureInvariant')
 
         $sync.ItemsControl.Items | ForEach-Object {
             # Each item is a StackPanel container with Children[0] = label, Children[1] = WrapPanel
@@ -114,9 +116,9 @@ function Find-AppsByNameOrDescription {
                     if ($null -ne $appEntry) {
                         $categoryMatch = -not $hasCategories -or $activeCategories -contains $appEntry.Category
                         $textMatch = -not $hasSearch -or
-                            $appEntry.Content -like "*$escapedSearchString*" -or
-                            $appEntry.Description -like "*$escapedSearchString*" -or
-                            $appTag -like "*$escapedSearchString*"
+                            $searchPattern.IsMatch([string]$appEntry.Content) -or
+                            $searchPattern.IsMatch([string]$appEntry.Description) -or
+                            $searchPattern.IsMatch([string]$appTag)
 
                         if ($categoryMatch -and $textMatch) {
                             $appControl.Visibility = [Windows.Visibility]::Visible

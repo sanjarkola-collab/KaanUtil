@@ -35,7 +35,9 @@
     try {
         Write-KaanUiLog -Level "INFO" -Component "SystemDoctor" -Message "[1/5] WMI (Windows Management Instrumentation) omurgasi denetleniyor..."
         $wmiTest = winmgmt /verifyrepository
-        if ($wmiTest -match "CONSISTENT|TUTARLI") {
+        # CultureInvariant: tr-TR'de 'consistent' -match 'CONSISTENT' False doner (I/ı); saglikli
+        # depo "tutarsiz" sayiliyordu. \bconsistent: "is inconsistent" saglikli sayilmasin. \u0131 = 'ı'.
+        if ([regex]::IsMatch(($wmiTest -join "`n"), '\bconsistent|tutarl[\u0131i]', 'IgnoreCase, CultureInvariant')) {
             Write-KaanUiLog -Level "SUCCESS" -Component "SystemDoctor" -Message "WMI omurgasi saglikli ve tutarli."
         } else {
             $report.WmiRepositoryHealthy = $false

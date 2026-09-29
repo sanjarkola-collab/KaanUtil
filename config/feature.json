@@ -322,7 +322,7 @@
   },
   "WPFWinUtilInstallPSProfile": {
     "Content": "PowerShell Profili - Kur",
-    "Description": "PowerShell profilini kurar (Invoke-WinUtilInstallPSProfile). CrysisTweaks 'PowerShell profilini kur' ayari ayni islemi calistirir.",
+    "Description": "PowerShell profilini kurar (Invoke-WinUtilInstallPSProfile).",
     "category": "04__PowerShell Profili",
     "panel": "2",
     "Type": "Button",

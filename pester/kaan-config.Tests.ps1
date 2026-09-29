@@ -450,8 +450,14 @@ Describe "Handler wiring" {
     It "has a switch branch for every CrysisConfig entry and no branch without one" {
         $keys = @($script:configs['crysisconfig'].PSObject.Properties.Name)
         $labels = @(Get-KaanSwitchLabels -RelativePath "functions\public\Invoke-KaanCrysisConfigAction.ps1" -FunctionName "Invoke-KaanCrysisConfigAction" -Variable "ActionKey")
+        # Undo-only branches (reset pagefile, remove canary, reset wallpaper) have no card of
+        # their own; Undo-KaanTweak reaches them through its $undoActions table
+        $undoSource = Get-Content -LiteralPath (Join-Path $script:repoRoot "functions\public\Undo-KaanTweak.ps1") -Raw -Encoding UTF8
+        $undoTargets = @([regex]::Matches($undoSource, '\$undoActions\["[^"]+"\]\s*=\s*"(WPF[^"]+)"') | ForEach-Object { $_.Groups[1].Value })
+        $undoTargets | Should -Not -BeNullOrEmpty
         @($keys | Where-Object { $labels -notcontains $_ }) | Should -BeNullOrEmpty
-        @($labels | Where-Object { $keys -notcontains $_ }) | Should -BeNullOrEmpty
+        @($undoTargets | Where-Object { $labels -notcontains $_ }) | Should -BeNullOrEmpty
+        @($labels | Where-Object { $keys -notcontains $_ -and $undoTargets -notcontains $_ }) | Should -BeNullOrEmpty
     }
 
     It "keeps CrysisConfig keys out of the app key namespace" {

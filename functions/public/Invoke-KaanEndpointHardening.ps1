@@ -164,7 +164,8 @@
                     $riskyPatterns = @('^[A-Za-z]:\\?$', '(?i)\\Temp', '(?i)\\Downloads', '(?i)\\AppData\\Local\\Temp')
                     foreach ($ep in $pref.ExclusionPath) {
                         foreach ($rp in $riskyPatterns) {
-                            if ($ep -match $rp) {
+                            # CultureInvariant: 5.1 + tr-TR'de 'I:\' -match '^[A-Za-z]:\\?$' False doner (I/ı).
+                            if ([regex]::IsMatch($ep, $rp, 'IgnoreCase, CultureInvariant')) {
                                 Remove-MpPreference -ExclusionPath $ep -ErrorAction Stop
                                 Write-KaanUiLog -Level "SUCCESS" -Component "Hardening" -Message "Riskli Defender muafiyeti kaldırıldı: $ep"
                                 break

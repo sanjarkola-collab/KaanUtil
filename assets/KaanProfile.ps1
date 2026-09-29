@@ -190,7 +190,9 @@ function global:guncelle {
         # List[PSCustomObject]::new($null) "Value cannot be null (Parameter
         # 'collection')" ile PATLAR. Olculdu: eslesmeyen bir -Id ile `guncelle`
         # istisna firlatiyordu. @() bos diziyi garanti eder.
-        $eslesen = @($packages | Where-Object { $_.Id -like "*$Id*" -or $_.Name -like "*$Id*" })
+        # CultureInvariant: tr-TR'de -like 'I'yi noktasiz 'ı'ya katlar; 'irfanview' IrfanView'i bulamiyordu.
+        $idPattern = [System.Management.Automation.WildcardPattern]::new("*$Id*", [System.Management.Automation.WildcardOptions]'IgnoreCase, CultureInvariant')
+        $eslesen = @($packages | Where-Object { $idPattern.IsMatch([string]$_.Id) -or $idPattern.IsMatch([string]$_.Name) })
         $packages = [System.Collections.Generic.List[PSCustomObject]]::new()
         foreach ($e in $eslesen) { $packages.Add($e) | Out-Null }
         if ($packages.Count -eq 0) {
@@ -1450,7 +1452,8 @@ function global:stealer-tara {
             foreach ($p in $props) {
                 if ($p.Name -notmatch "^PS" -and [string]$p.Value) {
                     $val = [string]$p.Value
-                    if ($val -match "temp\\|AppData\\Local\\Temp|powershell.*-enc|wscript|cscript|mshta") {
+                    # CultureInvariant: tr-TR'de 'WSCRIPT.EXE' -match 'wscript' False doner (I/ı).
+                    if ([regex]::IsMatch($val, "temp\\|AppData\\Local\\Temp|powershell.*-enc|wscript|cscript|mshta", 'IgnoreCase, CultureInvariant')) {
                         Write-Host ("  [!] SUPHELI AUTORUN: {0} -> {1}" -f $p.Name, $val) -ForegroundColor Yellow
                         $threatCount++
                     }
@@ -1517,7 +1520,8 @@ function global:betik-incele {
     if ($content -match "discord\.com/api/webhooks/[0-9]+/") { $threats.Add("KRITIK: Discord Webhook sizdirma kanali bulundu!") }
     if ($content -match "api\.telegram\.org/bot[0-9]+:") { $threats.Add("KRITIK: Telegram Bot API sizdirma tokeni bulundu!") }
     if ($content -match "\[System\.Convert\]::FromBase64String|\[Convert\]::FromBase64String") { $threats.Add("UYARI: Karartilmis (Base64) kod cozucu bulundu.") }
-    if ($content -match "Invoke-Expression|\bIEX\b|iex\s*\(") { $threats.Add("UYARI: Dinamik calistirici (IEX / Invoke-Expression) bulundu.") }
+    # CultureInvariant: tr-TR'de 'invoke-expression' -match 'Invoke-Expression' False doner (I/ı).
+    if ([regex]::IsMatch([string]$content, "Invoke-Expression|\bIEX\b|iex\s*\(", 'IgnoreCase, CultureInvariant')) { $threats.Add("UYARI: Dinamik calistirici (IEX / Invoke-Expression) bulundu.") }
     if ($content -match "amsiInitFailed|AmsiScanBuffer") { $threats.Add("KRITIK: AMSI guvenlik atlatma/baypas kodu bulundu!") }
     if ($content -match "Exodus|Atomic|Metamask|Electrum") { $threats.Add("UYARI: Kripto cuzdan dizinlerine erisim deseni tespit edildi.") }
 

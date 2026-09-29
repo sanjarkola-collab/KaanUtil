@@ -63,9 +63,11 @@ public class KaanTimerApi {
         if ($counters -and $counters.CounterSamples) {
             foreach ($sample in $counters.CounterSamples) {
                 if ($sample.Path -like "*% DPC Time*") { $report.DpcTimePercent = [Math]::Round($sample.CookedValue, 2) }
-                if ($sample.Path -like "*% Interrupt Time*") { $report.InterruptTimePercent = [Math]::Round($sample.CookedValue, 2) }
+                # Get-Counter returns lower-case paths ('% interrupt time'); under tr-TR -like folds
+                # the pattern's 'I' to dotless 'ı', so these two never matched. Ordinal is culture-free.
+                if (([string]$sample.Path).IndexOf('% Interrupt Time', [StringComparison]::OrdinalIgnoreCase) -ge 0) { $report.InterruptTimePercent = [Math]::Round($sample.CookedValue, 2) }
                 if ($sample.Path -like "*DPCs Queued/sec*") { $report.DpcRatePerSec = [int]$sample.CookedValue }
-                if ($sample.Path -like "*Interrupts/sec*") { $report.InterruptRatePerSec = [int]$sample.CookedValue }
+                if (([string]$sample.Path).IndexOf('Interrupts/sec', [StringComparison]::OrdinalIgnoreCase) -ge 0) { $report.InterruptRatePerSec = [int]$sample.CookedValue }
             }
         }
     } catch { Write-KaanUiLog -Level "WARN" -Component "DpcLatency" -Message "DPC/Interrupt performans sayaclari okunamadi: $($_.Exception.Message)" }

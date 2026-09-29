@@ -272,7 +272,8 @@
             $highestRisk = 'Info'
 
             foreach ($sp in $suspiciousPatterns) {
-                if ($valData -match $sp.Pattern) {
+                # CultureInvariant: tr-TR'de 'IEX' -match '(?i)\biex\b' False doner (I/ı).
+                if ([regex]::IsMatch($valData, $sp.Pattern, 'IgnoreCase, CultureInvariant')) {
                     $matchedPatterns.Add($sp.Label)
                     if ($sp.Risk -eq 'Critical') {
                         $highestRisk = 'Critical'
@@ -352,7 +353,8 @@
                 $fullAction = "$exePath $arguments"
 
                 # Gecici/supheli dizin kontrolu
-                if ($fullAction -match $dirPatternCombined) {
+                # CultureInvariant: tr-TR'de 'PUBLIC' 'Public' ile eslesmez; 5.1'de 'I' [a-zA-Z0-9] disinda sayilir.
+                if ([regex]::IsMatch($fullAction, $dirPatternCombined, 'IgnoreCase, CultureInvariant')) {
                     $taskRisks.Add("Gecici/supheli dizinden calistirma: $exePath")
                     $taskRiskLevel = 'Critical'
                 }
@@ -363,14 +365,14 @@
                         $taskRisks.Add('PowerShell encoded komut kullanimi')
                         $taskRiskLevel = 'Critical'
                     }
-                    if ($arguments -match '(?i)-[Ww](indow)?[Ss](tyle)?\s+[Hh]idden') {
+                    if ([regex]::IsMatch($arguments, '(?i)-[Ww](indow)?[Ss](tyle)?\s+[Hh]idden', 'IgnoreCase, CultureInvariant')) {
                         $taskRisks.Add('PowerShell gizli pencere modu')
                         if ($taskRiskLevel -ne 'Critical') { $taskRiskLevel = 'Suspicious' }
                     }
                 }
 
                 # LOLBIN kullanimi kontrolu
-                if ($exePath -match '(?i)(mshta|regsvr32|certutil|bitsadmin|wscript|cscript|rundll32)') {
+                if ([regex]::IsMatch($exePath, '(?i)(mshta|regsvr32|certutil|bitsadmin|wscript|cscript|rundll32)', 'IgnoreCase, CultureInvariant')) {
                     $taskRisks.Add("LOLBIN kullanimi: $exePath")
                     $taskRiskLevel = 'Critical'
                 }
