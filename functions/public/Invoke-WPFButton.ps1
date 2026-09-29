@@ -261,6 +261,12 @@ function Invoke-WPFButtonAction {
                 $sync.selectedCrysisTweaks.Clear()
             }
         }
+        "WPFCrysisConfigPresetStandard" {Invoke-WPFCrysisPreset -Kind "Configs" -Preset "Standard"}
+        "WPFCrysisConfigPresetMinimal" {Invoke-WPFCrysisPreset -Kind "Configs" -Preset "Minimal"}
+        "WPFCrysisConfigPresetAdvanced" {Invoke-WPFCrysisPreset -Kind "Configs" -Preset "Advanced"}
+        "WPFCrysisTweaksPresetStandard" {Invoke-WPFCrysisPreset -Kind "Tweaks" -Preset "Standard"}
+        "WPFCrysisTweaksPresetMinimal" {Invoke-WPFCrysisPreset -Kind "Tweaks" -Preset "Minimal"}
+        "WPFCrysisTweaksPresetAdvanced" {Invoke-WPFCrysisPreset -Kind "Tweaks" -Preset "Advanced"}
         "WPFCrysisTweaksApplySelected" {Invoke-WPFCrysisApply -Kind "Tweaks"}
         "WPFCrysisTweaksUndoSelected" {Invoke-WPFCrysisApply -Kind "Tweaks" -Undo}
         "WPFToggleDryRun" {Switch-KaanDryRun}
@@ -428,6 +434,49 @@ function Invoke-WPFCrysisButton {
     }
 
     Start-KaanCrysisApplyJob -Kind "Configs" -Keys @($ActionKey) -Name $label -ToggleStates $toggleStates
+}
+
+function Invoke-WPFCrysisPreset {
+    <#
+    .SYNOPSIS
+        Selects the CrysisTweaks or CrysisConfig entries of a preset on that tab.
+
+    .DESCRIPTION
+        The Standart, Minimal and Gelismis buttons on the Crysis tabs read the same preset.json
+        lists as the Tweaks tab's buttons, but take only their own tab's entries. That tab's
+        selection is replaced; the other tabs keep theirs. Nothing is applied until
+        'Secilenleri Uygula' is pressed.
+
+    .PARAMETER Kind
+        Tweaks for the CrysisTweaks tab, Configs for the CrysisConfig tab.
+
+    .PARAMETER Preset
+        The preset name in preset.json.
+    #>
+    param(
+        [Parameter(Mandatory)][ValidateSet("Tweaks", "Configs")][string]$Kind,
+        [Parameter(Mandatory)][string]$Preset
+    )
+
+    $listName = if ($Kind -eq "Tweaks") { "selectedCrysisTweaks" } else { "selectedCrysisConfigs" }
+    $presetProperty = if ($null -ne $sync.configs.preset) { $sync.configs.preset.PSObject.Properties[$Preset] } else { $null }
+    if ($null -eq $presetProperty) {
+        Show-WinUtilMessage -Message "'$Preset' adli hazir ayar preset.json icinde yok. Mevcut secim degistirilmedi." -Title "KaanUtil - Hazir Ayar" -Button "OK" -Icon "Warning" | Out-Null
+        throw "There is no preset called '$Preset'."
+    }
+    $keys = @($presetProperty.Value | Where-Object { (Resolve-WinUtilSelectionKey -Key ([string]$_)).List -eq $listName })
+
+    # Replace this tab's selection, as the Tweaks tab's preset buttons replace theirs
+    if ($sync[$listName]) {
+        $sync[$listName].ToArray() | ForEach-Object {
+            if ($sync.ContainsKey($_) -and $sync.$_) { $sync.$_.IsChecked = $false }
+        }
+        $sync[$listName].Clear()
+    }
+    if ($keys.Count -gt 0) {
+        Invoke-WPFPresets -preset $keys -imported $true -checkboxfilterpattern "**"
+    }
+    Write-WinUtilLog -Component "Presets" -Message "'$($presetProperty.Name)' hazir ayarindan $($keys.Count) Crysis$Kind ogesi secildi."
 }
 
 function Invoke-WPFCrysisApply {

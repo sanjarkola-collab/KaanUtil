@@ -317,6 +317,20 @@ Describe "Presets from preset.json" {
         Should -Invoke -CommandName Show-WinUtilMessage -Times 0 -Exactly
     }
 
+    It "selects only its own tab's entries from a Crysis tab's preset button" {
+        $sync.selectedTweaks.Add('WPFTweaksTelemetry')
+        $sync.selectedCrysisConfigs.Add('WPFCrysisCloudflareDoH')
+        $sync.selectedCrysisTweaks.Add('WPFTweaksDisableCpuParking')
+
+        Invoke-WPFCrysisPreset -Kind "Tweaks" -Preset "Minimal"
+
+        $expected = @($script:configs.preset.Minimal | Where-Object { (Resolve-WinUtilSelectionKey -Key $_).List -eq 'selectedCrysisTweaks' })
+        $expected.Count | Should -BeGreaterThan 0
+        @($sync.selectedCrysisTweaks | Sort-Object) | Should -Be @($expected | Sort-Object)
+        @($sync.selectedTweaks) | Should -Be @('WPFTweaksTelemetry')
+        @($sync.selectedCrysisConfigs) | Should -Be @('WPFCrysisCloudflareDoH')
+    }
+
     It "replaces the tweak family but keeps the app selection" {
         $presetName = @($script:configs.preset.PSObject.Properties | Where-Object { @($_.Value) -contains 'WPFTweaksTelemetry' })[0].Name
         $presetName | Should -Not -BeNullOrEmpty

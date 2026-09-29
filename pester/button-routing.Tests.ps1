@@ -143,6 +143,22 @@ Describe "Switch-driven buttons" {
         $missing | Should -BeNullOrEmpty
     }
 
+    It "selects the <ExpectedPreset> entries of the <ExpectedKind> tab from <Button>" -TestCases @(
+        @{ Button = "WPFCrysisConfigPresetStandard"; ExpectedKind = "Configs"; ExpectedPreset = "Standard" }
+        @{ Button = "WPFCrysisConfigPresetMinimal"; ExpectedKind = "Configs"; ExpectedPreset = "Minimal" }
+        @{ Button = "WPFCrysisConfigPresetAdvanced"; ExpectedKind = "Configs"; ExpectedPreset = "Advanced" }
+        @{ Button = "WPFCrysisTweaksPresetStandard"; ExpectedKind = "Tweaks"; ExpectedPreset = "Standard" }
+        @{ Button = "WPFCrysisTweaksPresetMinimal"; ExpectedKind = "Tweaks"; ExpectedPreset = "Minimal" }
+        @{ Button = "WPFCrysisTweaksPresetAdvanced"; ExpectedKind = "Tweaks"; ExpectedPreset = "Advanced" }
+    ) {
+        param($Button, $ExpectedKind, $ExpectedPreset)
+        Mock Invoke-WPFCrysisPreset { }
+
+        Invoke-WPFButton -Button $Button
+
+        Should -Invoke Invoke-WPFCrysisPreset -Times 1 -Exactly -ParameterFilter { $Kind -eq $ExpectedKind -and $Preset -eq $ExpectedPreset }
+    }
+
     It "clears the Tweaks selection from its Temizle button" {
         Invoke-WPFButton -Button "WPFClearTweaksSelection"
 

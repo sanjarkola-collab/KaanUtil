@@ -2301,6 +2301,9 @@
                                            Background="Transparent" Foreground="{DynamicResource MutedForegroundColor}"/>
                             </StackPanel>
                             <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                <Button Name="WPFCrysisConfigPresetStandard" Content="Standart" Width="90" Margin="4,0,4,0" ToolTip="preset.json'daki Standart listesinin bu sekmedeki öğelerini seçer; sistemi değiştirmez."/>
+                                <Button Name="WPFCrysisConfigPresetMinimal" Content="Minimal" Width="90" Margin="4,0,4,0" ToolTip="preset.json'daki Minimal listesinin bu sekmedeki öğelerini seçer; sistemi değiştirmez."/>
+                                <Button Name="WPFCrysisConfigPresetAdvanced" Content="Gelişmiş" Width="90" Margin="4,0,4,0" ToolTip="preset.json'daki Gelişmiş listesinin bu sekmedeki öğelerini seçer; sistemi değiştirmez."/>
                                 <Button Name="WPFCrysisConfigClear" Content="Temizle" Width="110" Margin="4,0,4,0" ToolTip="Bu sekmedeki seçimi kaldırır; sistemi değiştirmez."/>
                                 <Button Name="WPFCrysisConfigUndoSelected" Content="Seçilenleri Geri Al" Width="170" Margin="4,0,4,0" ToolTip="Seçili CrysisConfig öğelerini geri alır; geri alması olmayanlar atlanır."/>
                                 <Button Name="WPFCrysisConfigApplySelected" Content="Seçilenleri Uygula" Width="170" Margin="4,0,0,0" Style="{StaticResource CrysisPrimaryButtonStyle}"/>
@@ -2373,6 +2376,9 @@
                                            Background="Transparent" Foreground="{DynamicResource MutedForegroundColor}"/>
                             </StackPanel>
                             <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                <Button Name="WPFCrysisTweaksPresetStandard" Content="Standart" Width="90" Margin="4,0,4,0" ToolTip="preset.json'daki Standart listesinin bu sekmedeki öğelerini seçer; sistemi değiştirmez."/>
+                                <Button Name="WPFCrysisTweaksPresetMinimal" Content="Minimal" Width="90" Margin="4,0,4,0" ToolTip="preset.json'daki Minimal listesinin bu sekmedeki öğelerini seçer; sistemi değiştirmez."/>
+                                <Button Name="WPFCrysisTweaksPresetAdvanced" Content="Gelişmiş" Width="90" Margin="4,0,4,0" ToolTip="preset.json'daki Gelişmiş listesinin bu sekmedeki öğelerini seçer; sistemi değiştirmez."/>
                                 <Button Name="WPFCrysisTweaksClear" Content="Temizle" Width="110" Margin="4,0,4,0" ToolTip="Bu sekmedeki seçimi kaldırır; sistemi değiştirmez."/>
                                 <Button Name="WPFCrysisTweaksUndoSelected" Content="Seçilenleri Geri Al" Width="170" Margin="4,0,4,0" ToolTip="Seçili CrysisTweaks öğelerini önceki hallerine döndürür."/>
                                 <Button Name="WPFCrysisTweaksApplySelected" Content="Seçilenleri Uygula" Width="170" Margin="4,0,0,0" Style="{StaticResource CrysisPrimaryButtonStyle}"/>
