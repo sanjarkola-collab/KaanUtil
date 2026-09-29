@@ -65,3 +65,44 @@ Describe "Get-KaanIspProfile" {
         $result.Method | Should -Be 'varsayilan'
     }
 }
+
+Describe "Resolve-KaanDpiArguments" {
+    BeforeEach { Set-TestDpiConfig $script:shippedConfig }
+
+    It "accepts every shipped profile" {
+        foreach ($name in $script:shippedConfig.Profiles.PSObject.Properties.Name) {
+            Resolve-KaanDpiArguments -Profile $name | Should -Not -BeNullOrEmpty -Because "profile '$name' must start goodbyedpi.exe"
+        }
+    }
+
+    It "appends the profile's DNS backend to a redirecting profile" {
+        Resolve-KaanDpiArguments -Profile 'TurkiyeGenel' |
+            Should -Be '-5 -q --dns-addr 77.88.8.8 --dns-port 1253 --dnsv6-addr 2a02:6b8::feed:0ff --dnsv6-port 1253'
+    }
+
+    It "uses an explicit DNS backend over the profile's own" {
+        Resolve-KaanDpiArguments -Profile 'TurkiyeGenel' -DnsBackend 'Quad9' |
+            Should -Be '-5 -q --dns-addr 9.9.9.9 --dns-port 9953 --dnsv6-addr 2620:fe::fe --dnsv6-port 9953'
+    }
+
+    It "adds no DNS redirect for backend None or a non-redirecting profile" {
+        Resolve-KaanDpiArguments -Profile 'TurkiyeGenel' -DnsBackend 'None' | Should -Be '-5 -q'
+        Resolve-KaanDpiArguments -Profile 'Minimal' | Should -Be '-4'
+    }
+
+    It "rejects an option goodbyedpi.exe does not know" {
+        Set-TestDpiConfig (New-SingleProfileConfig '-5 --max-ttl 4')
+
+        Resolve-KaanDpiArguments -Profile 'Test' | Should -BeNullOrEmpty
+    }
+
+    It "drops --auto-ttl next to --set-ttl without eating the following option" -ForEach @(
+        @{ Arguments = '-5 --set-ttl 4 --auto-ttl -q'; Expected = '-5 --set-ttl 4 -q' }
+        @{ Arguments = '-5 --set-ttl 4 --auto-ttl --frag-by-sni'; Expected = '-5 --set-ttl 4 --frag-by-sni' }
+        @{ Arguments = '-5 --set-ttl 4 --auto-ttl 1-4-10 -q'; Expected = '-5 --set-ttl 4 -q' }
+    ) {
+        Set-TestDpiConfig (New-SingleProfileConfig $Arguments)
+
+        Resolve-KaanDpiArguments -Profile 'Test' | Should -Be $Expected
+    }
+}

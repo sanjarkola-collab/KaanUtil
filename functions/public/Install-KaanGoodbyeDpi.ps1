@@ -213,7 +213,9 @@ function Resolve-KaanDpiArguments {
     # --- Celiskili TTL kombinasyonu ---
     if ($baseArgs -match '--set-ttl' -and $baseArgs -match '--auto-ttl') {
         Write-KaanUiLog -Level "WARN" -Component "GoodbyeDPI" -Message "--set-ttl ile --auto-ttl birlikte verilmis; goodbyedpi bunlari karsilikli dislar ve sonuncusu kazanir. --auto-ttl kaldirildi."
-        $baseArgs = ($baseArgs -replace '--auto-ttl(\s+[0-9\-]+)?', '').Trim() -replace '\s{2,}', ' '
+        # Istege bagli deger (a1-a2-m) bir rakamla baslar; '[0-9\-]+' sonraki bayragin
+        # tirelerini de yutup '--auto-ttl -q' -> 'q', '--auto-ttl --dns-addr' -> 'dns-addr' yapiyordu.
+        $baseArgs = ($baseArgs -replace '--auto-ttl(\s+\d[\d\-]*)?', '').Trim() -replace '\s{2,}', ' '
     }
 
     return $baseArgs
