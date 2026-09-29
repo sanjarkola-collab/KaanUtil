@@ -1,0 +1,136 @@
+﻿#===========================================================================
+# Tests - Invoke/Undo-KaanRansomwareShield original-state capture and restore
+#===========================================================================
+# The Defender cmdlets are shadowed by stubs and mocked against an in-memory
+# preference table; the state file lives under TestDrive.
+
+BeforeAll {
+    $script:repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
+    . (Join-Path $script:repoRoot "functions\public\Invoke-KaanRansomwareShield.ps1")
+    function Write-KaanUiLog { param($Level, $Component, $Message) }
+    function Get-KaanTrustedToolRoots { param([switch]$IncludeUserData) }
+    function Get-MpPreference { [CmdletBinding()] param() }
+    function Set-MpPreference {
+        [CmdletBinding()]
+        param($EnableControlledFolderAccess, $EnableNetworkProtection, $CloudBlockLevel, $CloudExtendedTimeout, $SubmitSamplesConsent)
+    }
+    function Add-MpPreference { [CmdletBinding()] param([string[]]$ControlledFolderAccessAllowedApplications) }
+    function Remove-MpPreference { [CmdletBinding()] param([string[]]$ControlledFolderAccessAllowedApplications) }
+}
+
+Describe "Invoke-KaanRansomwareShield and Undo-KaanRansomwareShield" {
+    BeforeEach {
+        $script:root = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
+        $toolRoot = Join-Path $script:root 'tools'
+        $null = New-Item -ItemType Directory -Path $toolRoot -Force
+        $script:newTool = Join-Path $toolRoot 'agent.exe'
+        $script:userTool = Join-Path $toolRoot 'editor.exe'
+        Set-Content -LiteralPath $script:newTool -Value 'x'
+        Set-Content -LiteralPath $script:userTool -Value 'x'
+        $script:statePath = Join-Path $script:root 'state\ransomware-shield.json'
+        Mock Get-KaanRansomwareShieldStatePath { $script:statePath }
+        Mock Get-KaanTrustedToolRoots { $toolRoot }
+
+        # Before the shield: CFA in audit mode, and the user already allowed editor.exe.
+        $script:mp = @{
+            EnableControlledFolderAccess = 2
+            EnableNetworkProtection      = 0
+            CloudBlockLevel              = 0
+            CloudExtendedTimeout         = 0
+            SubmitSamplesConsent         = 1
+            Allowed                      = [System.Collections.Generic.List[string]]::new()
+        }
+        $script:mp.Allowed.Add($script:userTool)
+        $script:ignored = @()
+
+        Mock Get-MpPreference {
+            [pscustomobject]@{
+                EnableControlledFolderAccess              = $script:mp.EnableControlledFolderAccess
+                EnableNetworkProtection                   = $script:mp.EnableNetworkProtection
+                CloudBlockLevel                           = $script:mp.CloudBlockLevel
+                CloudExtendedTimeout                      = $script:mp.CloudExtendedTimeout
+                SubmitSamplesConsent                      = $script:mp.SubmitSamplesConsent
+                ControlledFolderAccessAllowedApplications = $script:mp.Allowed.ToArray()
+            }
+        }
+        Mock Set-MpPreference {
+            $bound = @{
+                EnableControlledFolderAccess = $EnableControlledFolderAccess
+                EnableNetworkProtection      = $EnableNetworkProtection
+                CloudBlockLevel              = $CloudBlockLevel
+                CloudExtendedTimeout         = $CloudExtendedTimeout
+                SubmitSamplesConsent         = $SubmitSamplesConsent
+            }
+            foreach ($name in @($bound.Keys)) {
+                if ($null -ne $bound[$name] -and $script:ignored -notcontains $name) { $script:mp[$name] = [int]$bound[$name] }
+            }
+        }
+        Mock Add-MpPreference { foreach ($a in $ControlledFolderAccessAllowedApplications) { $script:mp.Allowed.Add($a) } }
+        Mock Remove-MpPreference { foreach ($a in $ControlledFolderAccessAllowedApplications) { [void]$script:mp.Allowed.Remove($a) } }
+    }
+
+    It "restores the values the shield found, not blanket defaults" {
+        Invoke-KaanRansomwareShield | Should -BeTrue
+        $script:mp.EnableControlledFolderAccess | Should -Be 1
+        $script:mp.CloudExtendedTimeout | Should -Be 50
+
+        Undo-KaanRansomwareShield | Should -BeTrue
+
+        $script:mp.EnableControlledFolderAccess | Should -Be 2
+        $script:mp.EnableNetworkProtection | Should -Be 0
+        $script:mp.CloudBlockLevel | Should -Be 0
+        $script:mp.CloudExtendedTimeout | Should -Be 0
+        $script:mp.SubmitSamplesConsent | Should -Be 1
+        Test-Path -LiteralPath $script:statePath | Should -BeFalse
+    }
+
+    It "removes only the allowed applications it added" {
+        Invoke-KaanRansomwareShield | Should -BeTrue
+        $script:mp.Allowed | Should -Contain $script:newTool
+        @((Get-Content -LiteralPath $script:statePath -Raw | ConvertFrom-Json).AddedApplications) | Should -Not -Contain $script:userTool
+
+        Undo-KaanRansomwareShield | Should -BeTrue
+
+        $script:mp.Allowed | Should -Not -Contain $script:newTool
+        $script:mp.Allowed | Should -Contain $script:userTool
+    }
+
+    It "keeps the first captured values when applied twice" {
+        Invoke-KaanRansomwareShield | Should -BeTrue
+        Invoke-KaanRansomwareShield | Should -BeTrue
+
+        (Get-Content -LiteralPath $script:statePath -Raw | ConvertFrom-Json).Original.EnableControlledFolderAccess | Should -Be 2
+        Should -Invoke Add-MpPreference -Times 1 -Exactly
+    }
+
+    It "reports failure when a setting does not stick" {
+        $script:ignored = @('EnableControlledFolderAccess')
+
+        Invoke-KaanRansomwareShield | Should -BeFalse
+    }
+
+    It "refuses to undo without a saved state and changes nothing" {
+        Undo-KaanRansomwareShield | Should -BeFalse
+
+        Should -Invoke Set-MpPreference -Times 0 -Exactly
+        Should -Invoke Remove-MpPreference -Times 0 -Exactly
+    }
+
+    It "writes nothing in DryRun" {
+        Invoke-KaanRansomwareShield -DryRun | Should -BeTrue
+
+        Test-Path -LiteralPath $script:statePath | Should -BeFalse
+        Should -Invoke Set-MpPreference -Times 0 -Exactly
+        Should -Invoke Add-MpPreference -Times 0 -Exactly
+    }
+
+    It "changes nothing when undo runs in DryRun" {
+        Invoke-KaanRansomwareShield | Should -BeTrue
+
+        Undo-KaanRansomwareShield -DryRun | Should -BeTrue
+
+        $script:mp.EnableControlledFolderAccess | Should -Be 1
+        $script:mp.Allowed | Should -Contain $script:newTool
+        Test-Path -LiteralPath $script:statePath | Should -BeTrue
+    }
+}
