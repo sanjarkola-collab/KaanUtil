@@ -251,6 +251,7 @@ function Invoke-KaanCrysisConfigAction {
         "WPFDpiVodafone"          { Install-KaanGoodbyeDpi -Profile "Vodafone"    -EnableVpnGuard -DryRun:$isDryRun }
         "WPFDpiMillenicom"        { Install-KaanGoodbyeDpi -Profile "Millenicom"  -EnableVpnGuard -DryRun:$isDryRun }
         "WPFDpiKablonet"          { Install-KaanGoodbyeDpi -Profile "Kablonet"    -EnableVpnGuard -DryRun:$isDryRun }
+        "WPFDpiTurkiyeGenel"      { Install-KaanGoodbyeDpi -Profile "TurkiyeGenel" -EnableVpnGuard -DryRun:$isDryRun }
         "WPFDpiAggressive"        { Install-KaanGoodbyeDpi -Profile "Aggressive"  -EnableVpnGuard -DryRun:$isDryRun }
         "WPFDpiStop"              { Unregister-KaanVpnGuard -DryRun:$isDryRun | Out-Null; Remove-KaanGoodbyeDpi -DryRun:$isDryRun }
         "WPFKaanVpnGuardToggle" {

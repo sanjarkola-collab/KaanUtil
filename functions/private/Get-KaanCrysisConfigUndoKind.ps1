@@ -15,7 +15,7 @@
     param([string]$ActionKey)
 
     switch ($ActionKey) {
-        { $_ -in @("WPFAutoSelectDpi", "WPFDpiTurkTelekom", "WPFDpiTurkNet", "WPFDpiSuperonline", "WPFDpiVodafone", "WPFDpiMillenicom", "WPFDpiKablonet", "WPFDpiAggressive") } { return "StopDpi" }
+        { $_ -in @("WPFAutoSelectDpi", "WPFDpiTurkTelekom", "WPFDpiTurkNet", "WPFDpiSuperonline", "WPFDpiVodafone", "WPFDpiMillenicom", "WPFDpiKablonet", "WPFDpiTurkiyeGenel", "WPFDpiAggressive") } { return "StopDpi" }
         # Both NextDNS entries save the DNS state first (-SaveState / -StrictNoLeak)
         { $_ -in @("WPFCrysisNextDnsDoH", "WPFCrysisNextDnsStrict") } { return "RestoreDnsState" }
         # Cloudflare saves nothing, so its undo is the documented DHCP reset

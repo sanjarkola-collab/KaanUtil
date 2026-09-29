@@ -104,6 +104,25 @@
     "Category": "01__Turkiye ISS Sansur Asma Motoru (GoodbyeDPI)",
     "ExclusiveGroup": "GoodbyeDPI Profili"
   },
+  "WPFDpiTurkiyeGenel": {
+    "Content": "Turkiye Genel Profili (resmi varsayilan)",
+    "Panel": "0",
+    "Description": "-5 -q + Yandex DNS 77.88.8.8:1253 yonlendirmesi. GoodbyeDPI-Turkey'in resmi birincil profili; ISS'iniz listede yoksa veya otomatik tespit yanlis profil secerse bunu kullanin.",
+    "Icon": "🌐",
+    "Chip": "network",
+    "Tags": [
+      "DPI",
+      "Network",
+      "Reversible"
+    ],
+    "Risk": "caution",
+    "Source": "config/goodbyedpi.json -> verified=\"official\" (service_install_dnsredir_turkey.cmd, resmi surum arsivindeki birincil profil).",
+    "function": "Invoke-KaanCrysisConfigAction",
+    "Type": "Checkbox",
+    "Order": "8",
+    "Category": "01__Turkiye ISS Sansur Asma Motoru (GoodbyeDPI)",
+    "ExclusiveGroup": "GoodbyeDPI Profili"
+  },
   "WPFDpiAggressive": {
     "Content": "Agresif Mod (-9, QUIC engelli)",
     "Panel": "0",
@@ -115,7 +134,7 @@
     "Source": "config/goodbyedpi.json -> verified=\"official\" (turkey_dnsredir_alternative5_superonline.cmd). QUIC/HTTP3 bloklanir; YouTube ve Google Meet TCP'ye duser ve yavaslayabilir.",
     "function": "Invoke-KaanCrysisConfigAction",
     "Type": "Checkbox",
-    "Order": "8",
+    "Order": "9",
     "Category": "01__Turkiye ISS Sansur Asma Motoru (GoodbyeDPI)",
     "ExclusiveGroup": "GoodbyeDPI Profili"
   },
@@ -131,7 +150,7 @@
     "function": "Invoke-KaanCrysisConfigAction",
     "Type": "Checkbox",
     "ExclusiveGroup": "GoodbyeDPI Profili",
-    "Order": "9",
+    "Order": "10",
     "Category": "01__Turkiye ISS Sansur Asma Motoru (GoodbyeDPI)"
   },
   "WPFCrysisNextDnsDoH": {
