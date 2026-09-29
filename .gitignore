@@ -36,6 +36,7 @@ Logs/
 Reports/
 tools/Logs/
 tools/Reports/
+tools/DriverStoreBackup/
 # DriverManager.ps1 keeps its resume state next to itself
 tools/State/
 

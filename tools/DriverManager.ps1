@@ -65,6 +65,7 @@
 
 .PARAMETER CleanDriverStore
     Opsiyonel DriverStore temizlik modülünü çalıştırır (yalnızca etkileşimli onayla; DryRun'da sadece rapor).
+    Silinen her paket önce DriverStoreBackup\<zaman> altına dışa aktarılır; yedeği alınamayan paket silinmez.
 
 .PARAMETER NoElevate
     Yönetici değilken otomatik yükseltme denemez. Okuma modları sınırlı yetkiyle çalışır.
@@ -2703,8 +2704,20 @@ function Invoke-DMDriverStoreCleanup {
         return
     }
     $pnp = Get-DMPnpUtilPath
+    # Geri alma: her paket silinmeden önce dışa aktarılır; yedeği alınamayan paket silinmez.
+    $backupRoot = Join-Path $script:BaseDir ('DriverStoreBackup\' + $script:RunStamp)
+    $backedUp = 0
     foreach ($c in $cands) {
         try {
+            $backupDir = Join-Path $backupRoot $c.PublishedName
+            $null = New-Item -ItemType Directory -Path $backupDir -Force -ErrorAction Stop
+            $expOut = (& $pnp '/export-driver' $c.PublishedName $backupDir 2>&1 | Out-String)
+            $expCode = $LASTEXITCODE
+            if ($expCode -ne 0 -or -not (Get-ChildItem -LiteralPath $backupDir -Filter '*.inf' -ErrorAction SilentlyContinue)) {
+                Write-DMLog -Level Warning -Action 'DriverStoreCleanup' -Driver $c.PublishedName -Version $c.DriverVersion -Source 'pnputil' -Result ('Yedeklenemedi (ExitCode {0}); silinmedi' -f $expCode) -ErrorText (Limit-DMText $expOut.Trim() 200)
+                continue
+            }
+            $backedUp++
             # /force ve /uninstall KULLANILMAZ: kullanımdaki paketleri pnputil zaten reddeder.
             $out = (& $pnp '/delete-driver' $c.PublishedName 2>&1 | Out-String)
             $code = $LASTEXITCODE
@@ -2724,6 +2737,10 @@ function Invoke-DMDriverStoreCleanup {
     foreach ($c in $cands) {
         if ($after.Success -and -not $names.ContainsKey($c.PublishedName)) { Write-DMOut ('  Kaldırıldı (doğrulandı): ' + $c.PublishedName + ' v' + $c.DriverVersion) 'Good' }
         else { Write-DMOut ('  Kaldırılmadı / doğrulanamadı: ' + $c.PublishedName) 'Warn' }
+    }
+    if ($backedUp -gt 0) {
+        Write-DMOut ('  Yedek: ' + $backupRoot) 'Info'
+        Write-DMOut ('  Geri yüklemek için: pnputil /add-driver "' + $backupRoot + '\*.inf" /subdirs /install') 'Dim'
     }
     $script:Cache.Remove('DriverStoreAnalysis')
 }
