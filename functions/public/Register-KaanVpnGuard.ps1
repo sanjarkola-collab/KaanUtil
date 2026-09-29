@@ -14,6 +14,10 @@
 
         Bu surum: SYSTEM olarak calisan, acilista ve oturum acildiginda
         baslayan, coktugunde 3 kez yeniden denenen bir zamanlanmis gorev kurar.
+        Izleyici her turda VPN ve servis durumunu yeniden okur: VPN acikken
+        calisir durumdaki servisi (acilista gec baslayan ya da yeniden kurulan
+        dahil) durdurur, VPN kapaninca yalnizca kendi durdurdugu servisi baslatir.
+        Yeniden kayitta calisan eski izleyici durdurulur ki yeni govde devreye girsin.
     #>
     [CmdletBinding()]
     param(
@@ -84,26 +88,32 @@ function Test-VpnActive {
 }
 
 Write-GuardLog "KaanUtil VPN Guard basladi. Izlenen servis: $svc, aralik: $poll sn."
-$previous = $null
-
-while ($true) {
-    $vpnUp  = Test-VpnActive
+# Durum her turda yeniden okunur; yalnizca VPN degistiginde bakmak yetmez.
+# Acilista servis izleyiciden sonra baslarsa ya da VPN acikken yeniden
+# kurulup baslatilirsa, bir sonraki turda yine beklemeye alinir.
+function Invoke-GuardTick {
     $service = Get-Service -Name $svc -ErrorAction SilentlyContinue
+    if ($null -eq $service) { return }
+    $status = [string]$service.Status
 
-    if ($null -ne $service -and $vpnUp -ne $previous) {
-        if ($vpnUp -and $service.Status -eq "Running") {
-            Stop-Service -Name $svc -Force -ErrorAction SilentlyContinue
+    if (Test-VpnActive) {
+        if ($status -eq "Running" -or $status -eq "StartPending") {
             New-Item -Path $flag -ItemType File -Force | Out-Null
+            Stop-Service -Name $svc -Force -ErrorAction SilentlyContinue
             Write-GuardLog "VPN tuneli algilandi -> $svc beklemeye alindi (WinDivert cakismasi onlendi)."
         }
-        elseif (-not $vpnUp -and $service.Status -ne "Running" -and (Test-Path -LiteralPath $flag)) {
+    }
+    elseif (Test-Path -LiteralPath $flag) {
+        if ($status -ne "Running") {
             Start-Service -Name $svc -ErrorAction SilentlyContinue
-            Remove-Item -LiteralPath $flag -Force -ErrorAction SilentlyContinue
             Write-GuardLog "VPN kapandi -> $svc yeniden baslatildi."
         }
-        $previous = $vpnUp
+        Remove-Item -LiteralPath $flag -Force -ErrorAction SilentlyContinue
     }
+}
 
+while ($true) {
+    Invoke-GuardTick
     Start-Sleep -Seconds $poll
 }
 '@
@@ -129,6 +139,10 @@ while ($true) {
         $settings  = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries `
                      -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1) `
                      -ExecutionTimeLimit ([TimeSpan]::Zero) -MultipleInstances IgnoreNew
+
+        # Calisan eski izleyiciyi durdur: -MultipleInstances IgnoreNew yuzunden
+        # Start-ScheduledTask yeni govdeyi baslatmaz, eski kod calismaya devam ederdi.
+        Stop-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue
 
         Register-ScheduledTask -TaskName $taskName -Action $action -Trigger $triggers `
             -Principal $principal -Settings $settings -Force -ErrorAction Stop | Out-Null
@@ -179,6 +193,9 @@ function Unregister-KaanVpnGuard {
     }
 
     try {
+        # Once calisan izleyiciyi durdur: gorev silinse de surec calismaya devam
+        # eder ve asagida baslatilan servisi VPN acikken yeniden durdururdu.
+        Stop-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue
         Unregister-ScheduledTask -TaskName $taskName -Confirm:$false -ErrorAction SilentlyContinue
 
         # Guard servisi duraklattiysa geri ac; kullanici DPI'siz kalmasin.
