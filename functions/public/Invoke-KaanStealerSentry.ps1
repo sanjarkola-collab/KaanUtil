@@ -115,11 +115,12 @@
     foreach ($cf in $discordCores) {
         try {
             $content = Get-Content -LiteralPath $cf.FullName -Raw -ErrorAction SilentlyContinue
+            # CultureInvariant: tr-TR'de -match 'DISCORD.COM/...' ve 'EXFIL' yazimlarini kaciriyordu
             $isGrabber = $content -and (
-                ($content -match '(?i)discord(app)?\.com/api/webhooks/\d+/') -or
-                ($content -match '(?i)api/webhooks/\d+/') -or
-                ($content -match '(?i)(webhook|exfil|grabber|stealer).*(http|https)://') -or
-                ($content -match '(?i)eval\s*\(\s*Buffer\.from\(')
+                [regex]::IsMatch($content, 'discord(app)?\.com/api/webhooks/\d+/', 'IgnoreCase, CultureInvariant') -or
+                [regex]::IsMatch($content, 'api/webhooks/\d+/', 'IgnoreCase, CultureInvariant') -or
+                [regex]::IsMatch($content, '(webhook|exfil|grabber|stealer).*(http|https)://', 'IgnoreCase, CultureInvariant') -or
+                [regex]::IsMatch($content, 'eval\s*\(\s*Buffer\.from\(', 'IgnoreCase, CultureInvariant')
             )
             if ($isGrabber) {
                 $report.ThreatsFound.Add([pscustomobject]@{

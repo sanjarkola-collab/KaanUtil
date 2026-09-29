@@ -1,4 +1,4 @@
-#===========================================================================
+﻿#===========================================================================
 # Tests - Invoke-KaanStealerHunter process and staging rules
 #===========================================================================
 # Read-only by design; processes, signatures and the registry are stubbed.
@@ -137,5 +137,53 @@ Describe "Invoke-KaanStealerHunter canary decoys" {
 
         @(Invoke-KaanStealerHunter | ForEach-Object Target) | Should -Contain 'Telegram tdata (Degistirilmis)'
         Should -Invoke Get-FileHash -Times 0 -Exactly
+    }
+}
+
+Describe "Invoke-KaanStealerHunter under tr-TR" {
+    # Under tr-TR an upper-case 'I' does not fold to 'i', so culture-sensitive -match / -like
+    # let a stealer that writes its paths in capitals ('ROAMING', 'LOGIN DATA') go unseen
+    BeforeEach {
+        $script:savedCulture = [System.Threading.Thread]::CurrentThread.CurrentCulture
+        [System.Threading.Thread]::CurrentThread.CurrentCulture = 'tr-TR'
+        $script:processes = @()
+        $script:existingPaths = @()
+        $script:runKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
+        Mock Get-CimInstance { $script:processes } -ParameterFilter { $ClassName -eq 'Win32_Process' }
+        Mock Get-AuthenticodeSignature { [pscustomobject]@{ Status = 'Valid' } }
+        Mock Test-Path { $script:existingPaths -contains $LiteralPath } -ParameterFilter {
+            $LiteralPath -like '*canary*' -or $LiteralPath -like 'HK*' -or $LiteralPath -like '*\discord*'
+        }
+    }
+
+    AfterEach {
+        [System.Threading.Thread]::CurrentThread.CurrentCulture = $script:savedCulture
+    }
+
+    It "flags a Run entry written as ...\APPDATA\ROAMING\...EXE" {
+        $script:existingPaths = @($script:runKey)
+        Mock Get-ItemProperty { [pscustomobject]@{ Updater = 'C:\USERS\X\APPDATA\ROAMING\EVIL.EXE' } } -ParameterFilter { $LiteralPath -eq $script:runKey }
+
+        @(Invoke-KaanStealerHunter | Where-Object Category -eq 'Zararli Baslangic Kaliciligi' | ForEach-Object Path) |
+            Should -Contain 'C:\USERS\X\APPDATA\ROAMING\EVIL.EXE'
+    }
+
+    It "flags a process whose command line reads LOGIN DATA" {
+        $script:processes = @([pscustomobject]@{
+            Name = 'x.exe'; ExecutablePath = (Join-Path $script:programFiles 'x\x.exe'); ProcessId = 7
+            CommandLine = 'x.exe "C:\USERS\U\APPDATA\LOCAL\GOOGLE\CHROME\USER DATA\DEFAULT\LOGIN DATA"'
+        })
+
+        @(Invoke-KaanStealerHunter | Where-Object Category -eq 'Bellek-Ici Grabber / Sezgisel Tehdit').Count | Should -Be 1
+    }
+
+    It "flags a Discord core file that sends to an EXFIL endpoint" {
+        $discordRoot = Join-Path $script:appData 'discord'
+        $script:existingPaths = @($discordRoot)
+        $script:coreFile = Join-Path $TestDrive 'index.js'
+        Set-Content -LiteralPath $script:coreFile -Value "const EXFIL = 'https://collector.example/upload'"
+        Mock Get-ChildItem { [pscustomobject]@{ FullName = $script:coreFile; Name = 'index.js' } } -ParameterFilter { $Path -like '*discord_desktop_core*' }
+
+        @(Invoke-KaanStealerHunter | Where-Object Category -eq 'Discord Token Grabber').Count | Should -BeGreaterThan 0
     }
 }

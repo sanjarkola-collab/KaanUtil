@@ -118,11 +118,12 @@
                 $coreFiles = Get-ChildItem -Path "$dp\*\modules\discord_desktop_core-*\discord_desktop_core\index.js" -ErrorAction SilentlyContinue
                 foreach ($cf in $coreFiles) {
                     $content = Get-Content -LiteralPath $cf.FullName -Raw -ErrorAction SilentlyContinue
+                    # CultureInvariant: tr-TR'de -match 'DISCORD.COM/...' ve 'EXFIL' yazimlarini kaciriyordu
                     $isGrabber = $content -and (
-                        ($content -match '(?i)discord(app)?\.com/api/webhooks/\d+/') -or
-                        ($content -match '(?i)api/webhooks/\d+/') -or
-                        ($content -match '(?i)(webhook|exfil|grabber|stealer).*(http|https)://') -or
-                        ($content -match '(?i)eval\s*\(\s*Buffer\.from\(')
+                        [regex]::IsMatch($content, 'discord(app)?\.com/api/webhooks/\d+/', 'IgnoreCase, CultureInvariant') -or
+                        [regex]::IsMatch($content, 'api/webhooks/\d+/', 'IgnoreCase, CultureInvariant') -or
+                        [regex]::IsMatch($content, '(webhook|exfil|grabber|stealer).*(http|https)://', 'IgnoreCase, CultureInvariant') -or
+                        [regex]::IsMatch($content, 'eval\s*\(\s*Buffer\.from\(', 'IgnoreCase, CultureInvariant')
                     )
                     if ($isGrabber) {
                         $findings.Add([pscustomobject]@{
@@ -152,7 +153,8 @@
                 foreach ($p in $props.PSObject.Properties) {
                     if ($p.Name -in @("PSPath", "PSParentPath", "PSChildName", "PSDrive", "PSProvider")) { continue }
                     $val = [string]$p.Value
-                    if ($val -like "*\Temp\*" -or $val -like "*\AppData\Roaming\*.exe" -or $val -like "*powershell*-enc*" -or $val -like "*mshta*") {
+                    # Roaming: tr-TR'de -like 'ROAMING' yazimini eslestiremiyordu
+                    if ($val -like "*\Temp\*" -or [regex]::IsMatch($val, '\\AppData\\Roaming\\.*\.exe$', 'IgnoreCase, CultureInvariant') -or $val -like "*powershell*-enc*" -or $val -like "*mshta*") {
                         $findings.Add([pscustomobject]@{
                             Category    = "Zararli Baslangic Kaliciligi"
                             Target      = $p.Name
@@ -210,9 +212,10 @@
     # 5. Sezgisel Bellek İçi Grabber & Oturum Sorgulayıcı Taraması
     try {
         $processesWithCmd = Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object {
+            # CultureInvariant: tr-TR'de 'DISCORD\LOCAL STORAGE', 'LOGIN DATA' gibi yollar kaciyordu
             $_.CommandLine -and (
-                $_.CommandLine -match '(?i)discord.*Local Storage.*leveldb' -or
-                $_.CommandLine -match '(?i)(Login Data|cookies\.sqlite|key4\.db)'
+                [regex]::IsMatch($_.CommandLine, 'discord.*Local Storage.*leveldb', 'IgnoreCase, CultureInvariant') -or
+                [regex]::IsMatch($_.CommandLine, '(Login Data|cookies\.sqlite|key4\.db)', 'IgnoreCase, CultureInvariant')
             )
         }
         foreach ($p in $processesWithCmd) {

@@ -80,7 +80,9 @@
                     foreach ($js in $jsFiles) {
                         $scriptText = Get-Content -LiteralPath $js.FullName -Raw -ErrorAction SilentlyContinue
                         if ($scriptText) {
-                            if ($scriptText -like "*discord.com/api/webhooks*" -or $scriptText -like "*api.telegram.org/bot*") {
+                            # OrdinalIgnoreCase: tr-TR'de -like 'DISCORD.COM' / 'API.TELEGRAM.ORG' yazimini kaciriyordu
+                            if ($scriptText.IndexOf('discord.com/api/webhooks', [StringComparison]::OrdinalIgnoreCase) -ge 0 -or
+                                $scriptText.IndexOf('api.telegram.org/bot', [StringComparison]::OrdinalIgnoreCase) -ge 0) {
                                 $suspiciousNotes.Add("Webhook/Telegram C2 iletisim izi ($($js.Name))")
                                 $risk = "Kritik Tehdit"
                             }
