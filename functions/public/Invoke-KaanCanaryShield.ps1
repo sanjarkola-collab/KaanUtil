@@ -3,9 +3,9 @@
     .SYNOPSIS
         InfoStealer tespiti icin tuzak (honeypot) dosyalari yerlestirir.
     .DESCRIPTION
-        Hassas kullanici dizinlerine (Desktop, Documents, AppData) tuzak dosyalari yerlestirir.
-
-        KAPSAM SINIRI: kodda SACL (denetim erisim kurali) YAZILMAZ - Set-Acl/AuditRule cagrisi yoktur. Yalnizca tuzak dosyalari olusturulur; erisim denetimi icin Windows nesne denetim ilkesi ayrica yapilandirilmalidir.
+        Invoke-KaanCanarySentry -DeployDecoys ile ayni islemdir: tuzaklari InfoStealer'larin
+        okudugu yollara (kurulu olmayan programlar icin) yerlestirir, her birine okuma denetim
+        kurali (SACL) yazar ve dosya sistemi denetimini acar; okumalar olay 4663 olarak kaydedilir.
     #>
     [CmdletBinding()]
     param(
@@ -21,13 +21,8 @@
     }
 
     try {
-        $result = Install-KaanCanaryDecoys -DryRun:$false
-        # "OK" gecerli bir seviye DEGIL (ValidateSet: INFO/SUCCESS/WARN/ERROR/DEBUG).
-        # Write-KaanUiLog parametre dogrulamasi istisna firlatiyor, bu da disaridaki
-        # catch'e dusup tuzaklar BASARIYLA kurulmus olsa bile fonksiyonun $false
-        # donmesine yol aciyordu.
-        Write-KaanUiLog -Level "SUCCESS" -Component "CanaryShield" -Message "Canary tuzak dosyalari yerlestirildi. NOT: erisim izleme UYGULANMAMISTIR; olay gunlugu kaydi icin Windows nesne denetimi ayrica acilmalidir."
-        return $result
+        # Invoke-KaanCanarySentry reports what it placed and whether reads are audited
+        return (Invoke-KaanCanarySentry -DeployDecoys -DryRun:$false)
     } catch {
         Write-KaanUiLog -Level "ERROR" -Component "CanaryShield" -Message "Canary kalkanı kurulamadi: $($_.Exception.Message)"
         return $false

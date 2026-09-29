@@ -95,3 +95,47 @@ Describe "Invoke-KaanStealerHunter staging files" {
         @(Invoke-KaanStealerHunter | Where-Object Category -eq 'Stealer Staging Dosyasi' | ForEach-Object Target) | Should -Contain 'wallets'
     }
 }
+
+Describe "Invoke-KaanStealerHunter canary decoys" {
+    BeforeEach {
+        $script:decoy = 'C:\Users\u\AppData\Roaming\Telegram Desktop\tdata\key_datas'
+        $script:written = [DateTime]::new(2026, 9, 1, 10, 0, 0, [DateTimeKind]::Utc)
+        $manifest = ConvertTo-Json -InputObject @([pscustomobject]@{
+                Name = 'Telegram tdata'; Path = $script:decoy; Length = 64; LastWriteUtc = $script:written.ToString('o')
+                Audited = $true; DeployedUtc = $script:written.ToString('o'); CreatedDirs = @()
+            })
+        Mock Get-CimInstance { @() } -ParameterFilter { $ClassName -eq 'Win32_Process' }
+        Mock Test-Path { $true } -ParameterFilter { $LiteralPath -like '*canary_manifest.json' -or $LiteralPath -eq $script:decoy }
+        Mock Test-Path { $false } -ParameterFilter { $LiteralPath -like 'HK*' }
+        Mock Get-Content { $manifest } -ParameterFilter { $LiteralPath -like '*canary_manifest.json' }
+        Mock Get-Item { [pscustomobject]@{ Length = 64; LastWriteTimeUtc = $script:written } } -ParameterFilter { $LiteralPath -eq $script:decoy }
+        Mock Get-FileHash { throw 'a decoy must not be opened' }
+
+        function script:New-AccessEvent {
+            param([string]$Process)
+            $xml = "<Event><EventData><Data Name='ObjectName'>$($script:decoy)</Data><Data Name='ProcessName'>$Process</Data><Data Name='ProcessId'>0x1234</Data></EventData></Event>"
+            $evt = [pscustomobject]@{ TimeCreated = $script:written.AddHours(1).ToLocalTime() }
+            $evt | Add-Member -MemberType ScriptMethod -Name ToXml -Value ([scriptblock]::Create("'$($xml.Replace("'", "''"))'"))
+            $evt
+        }
+    }
+
+    It "reports a process that read a decoy and not Defender's scan of it" {
+        $defender = Join-Path $env:ProgramData 'Microsoft\Windows Defender\Platform\4.18\MsMpEng.exe'
+        Mock Get-WinEvent { @((New-AccessEvent 'C:\Users\u\AppData\Local\Temp\x.exe'), (New-AccessEvent $defender)) }
+
+        $read = @(Invoke-KaanStealerHunter | Where-Object { $_.Target -like '*(Okundu)' })
+
+        $read.Count | Should -Be 1
+        $read[0].Target | Should -Be 'x.exe (Okundu)'
+        $read[0].Path | Should -Be $script:decoy
+    }
+
+    It "reports a decoy whose size or write time changed without opening it" {
+        Mock Get-WinEvent { throw [System.Exception]::new('none') }
+        Mock Get-Item { [pscustomobject]@{ Length = 90; LastWriteTimeUtc = $script:written } } -ParameterFilter { $LiteralPath -eq $script:decoy }
+
+        @(Invoke-KaanStealerHunter | ForEach-Object Target) | Should -Contain 'Telegram tdata (Degistirilmis)'
+        Should -Invoke Get-FileHash -Times 0 -Exactly
+    }
+}

@@ -1,0 +1,127 @@
+#===========================================================================
+# Tests - Invoke-KaanCanarySentry decoy placement, audit backup and removal
+#===========================================================================
+# Every path lives under TestDrive; auditpol is stubbed. The audit rule itself needs an
+# elevated token, so without one the decoys are placed with Audited = $false.
+
+BeforeAll {
+    $script:repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
+    . (Join-Path $script:repoRoot "functions\private\Get-KaanCanaryDecoyPlan.ps1")
+    . (Join-Path $script:repoRoot "functions\public\Invoke-KaanCanarySentry.ps1")
+    function Write-KaanUiLog { param($Level, $Component, $Message) }
+    function Invoke-KaanNativeTool { param($FilePath, $Arguments, $Component, $What, [switch]$DryRun) }
+}
+
+Describe "Invoke-KaanCanarySentry" {
+    BeforeEach {
+        $script:root = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
+        $null = New-Item -ItemType Directory -Path $script:root
+        $vault = Join-Path $script:root 'vault'
+        $script:plan = [pscustomobject]@{
+            VaultDir        = $vault
+            ManifestFile    = Join-Path $vault 'canary_manifest.json'
+            AuditBackupFile = Join-Path $vault 'audit_filesystem_original.json'
+            Decoys          = @(
+                [pscustomobject]@{ Name = 'Telegram tdata'; AppRoot = (Join-Path $script:root 'Roaming\Telegram Desktop'); Path = (Join-Path $script:root 'Roaming\Telegram Desktop\tdata\key_datas') },
+                [pscustomobject]@{ Name = 'Chrome cookies'; AppRoot = (Join-Path $script:root 'Local\Google\Chrome'); Path = (Join-Path $script:root 'Local\Google\Chrome\User Data\Default\Network\Cookies') }
+            )
+            LegacyRoots     = @(Join-Path $script:root 'Roaming\KaanDecoy')
+        }
+        Mock Get-KaanCanaryDecoyPlan { $script:plan }
+
+        $script:auditSets = [System.Collections.Generic.List[string]]::new()
+        $script:auditReadable = $true
+        Mock Invoke-KaanNativeTool {
+            if ($Arguments[0] -eq '/get') {
+                if (-not $script:auditReadable) { return [pscustomobject]@{ Success = $false; ExitCode = 5; Output = 'denied' } }
+                return [pscustomobject]@{ Success = $true; ExitCode = 0; Output = "Machine Name,Policy Target,Subcategory,Subcategory GUID,Inclusion Setting,Exclusion Setting,Setting Value`r`nPC,System,Dosya Sistemi,{0CCE921D-69AE-11D9-BED3-505054503030},Denetim Yok,,0" }
+            }
+            $script:auditSets.Add(($Arguments -join ' '))
+            [pscustomobject]@{ Success = $true; ExitCode = 0; Output = '' }
+        }
+    }
+
+    It "plants a decoy only for a program that is not installed" {
+        $null = New-Item -ItemType Directory -Path $script:plan.Decoys[1].AppRoot -Force
+
+        Invoke-KaanCanarySentry -DeployDecoys | Should -BeTrue
+
+        Test-Path -LiteralPath $script:plan.Decoys[0].Path | Should -BeTrue
+        Test-Path -LiteralPath $script:plan.Decoys[1].Path | Should -BeFalse
+        $manifest = @((Get-Content -LiteralPath $script:plan.ManifestFile -Raw | ConvertFrom-Json) | ForEach-Object { $_ })
+        $manifest.Count | Should -Be 1
+        @($manifest[0].CreatedDirs) | Should -Contain $script:plan.Decoys[0].AppRoot
+        $manifest[0].Length | Should -BeGreaterThan 0
+    }
+
+    It "saves the audit setting before switching file system auditing on" {
+        Invoke-KaanCanarySentry -DeployDecoys | Should -BeTrue
+
+        (Get-Content -LiteralPath $script:plan.AuditBackupFile -Raw | ConvertFrom-Json).SettingValue | Should -Be 0
+        $script:auditSets | Should -Contain '/set /subcategory:{0CCE921D-69AE-11D9-BED3-505054503030} /success:enable /failure:disable'
+    }
+
+    It "changes nothing when the audit setting cannot be read" {
+        $script:auditReadable = $false
+
+        Invoke-KaanCanarySentry -DeployDecoys | Should -BeFalse
+
+        $script:auditSets.Count | Should -Be 0
+        Test-Path -LiteralPath $script:plan.Decoys[0].Path | Should -BeFalse
+        Test-Path -LiteralPath $script:plan.AuditBackupFile | Should -BeFalse
+    }
+
+    It "keeps the first audit backup on a second run" {
+        Invoke-KaanCanarySentry -DeployDecoys | Should -BeTrue
+        # The second run reads the setting the first one made
+        Mock Invoke-KaanNativeTool {
+            if ($Arguments[0] -eq '/get') { return [pscustomobject]@{ Success = $true; ExitCode = 0; Output = 'PC,System,x,{0CCE921D-69AE-11D9-BED3-505054503030},x,,1' } }
+            [pscustomobject]@{ Success = $true; ExitCode = 0; Output = '' }
+        }
+
+        Invoke-KaanCanarySentry -DeployDecoys | Should -BeTrue
+
+        (Get-Content -LiteralPath $script:plan.AuditBackupFile -Raw | ConvertFrom-Json).SettingValue | Should -Be 0
+        Test-Path -LiteralPath $script:plan.Decoys[0].Path | Should -BeTrue
+    }
+
+    It "removes its decoys and folders, restores auditing and leaves an installed program alone" {
+        Invoke-KaanCanarySentry -DeployDecoys | Should -BeTrue
+        # A program installed afterwards put its own file next to the decoy
+        $ownFile = Join-Path $script:plan.Decoys[0].AppRoot 'Telegram.exe'
+        Set-Content -LiteralPath $ownFile -Value 'x'
+
+        Invoke-KaanCanarySentry -Decommission | Should -BeTrue
+
+        Test-Path -LiteralPath $script:plan.Decoys[0].Path | Should -BeFalse
+        Test-Path -LiteralPath (Split-Path -Parent $script:plan.Decoys[0].Path) | Should -BeFalse
+        Test-Path -LiteralPath $ownFile | Should -BeTrue
+        $script:auditSets[-1] | Should -Be '/set /subcategory:{0CCE921D-69AE-11D9-BED3-505054503030} /success:disable /failure:disable'
+        Test-Path -LiteralPath $script:plan.VaultDir | Should -BeFalse
+    }
+
+    It "never deletes a file an old manifest lists unless it carries a decoy marker" {
+        $null = New-Item -ItemType Directory -Path $script:plan.VaultDir -Force
+        $real = Join-Path $script:root 'Local\Microsoft\Edge\User Data\Default\Network\Cookies'
+        $old = Join-Path $script:root 'Local\BraveSoftware\Cookies'
+        $null = New-Item -ItemType Directory -Path (Split-Path -Parent $real), (Split-Path -Parent $old) -Force
+        Set-Content -LiteralPath $real -Value 'SQLite format 3'
+        Set-Content -LiteralPath $old -Value 'CANARY_HONEYTOKEN_COOKIE_STORE'
+        ConvertTo-Json -InputObject @(
+            [pscustomobject]@{ Name = 'Cookies'; Path = $real; Hash = 'x' },
+            [pscustomobject]@{ Name = 'Cookies'; Path = $old; Hash = 'y' }
+        ) | Set-Content -LiteralPath $script:plan.ManifestFile
+
+        Invoke-KaanCanarySentry -Decommission | Should -BeTrue
+
+        Test-Path -LiteralPath $real | Should -BeTrue
+        Test-Path -LiteralPath $old | Should -BeFalse
+    }
+
+    It "only lists what it would do in DryRun" {
+        Invoke-KaanCanarySentry -DeployDecoys -DryRun | Should -BeTrue
+
+        $script:auditSets.Count | Should -Be 0
+        Test-Path -LiteralPath $script:plan.VaultDir | Should -BeFalse
+    }
+}

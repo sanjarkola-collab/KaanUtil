@@ -78,7 +78,7 @@
                     "BlockOfficeCodeInjection", "BlockUsbUnsignedProcesses", "BlockPsExecWmiCommands"
                 )
                 Invoke-KaanEndpointHardening -AsrRuleKeys $asrKeys -EnableLsaProtection -ClearRiskyExclusions -DryRun:$sync.DryRun
-                Install-KaanCanaryDecoys -DryRun:$sync.DryRun
+                Invoke-KaanCanarySentry -DeployDecoys -DryRun:$sync.DryRun
                 Read-Host "`n  Devam etmek için ENTER'a basın..."
             }
             "2" {
@@ -146,7 +146,7 @@
                 Read-Host "`n  Devam etmek için ENTER'a basın..."
             }
             "8" {
-                Install-KaanCanaryDecoys -DryRun:$sync.DryRun
+                Invoke-KaanCanarySentry -DeployDecoys -DryRun:$sync.DryRun
                 Read-Host "`n  Devam etmek için ENTER'a basın..."
             }
             "9" {

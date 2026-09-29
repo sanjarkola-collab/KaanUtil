@@ -234,6 +234,8 @@
     }
 
     # 6. Canary Bal Kupu (Honeytoken Tripwire) Butunluk ve Erisim Taramasi
+    # Decoys are compared by size and write time, never opened: opening one would log our own
+    # read as event 4663
     try {
         $canaryDir = Join-Path $userProfile ".kaan_canary_vault"
         $manifestFile = Join-Path $canaryDir "canary_manifest.json"
@@ -245,7 +247,6 @@
                 foreach ($item in $manifestItems) {
                     $cPath = [string]$item.Path
                     $cName = [string]$item.Name
-                    $expectedHash = [string]$item.Hash
                     if ([string]::IsNullOrWhiteSpace($cPath)) { continue }
 
                     if (-not (Test-Path -LiteralPath $cPath)) {
@@ -254,21 +255,72 @@
                             Target      = "$cName (Silinmis)"
                             Path        = $cPath
                             Severity    = "Kritik"
-                            Description = "Canary bal kupu tuzak dosyasi silinmis! Aktif bir InfoStealer veya Fidye Yazilimi temizlik/calma hareketi olabilir."
+                            Description = "Canary bal kupu tuzak dosyasi silinmis! Aktif bir InfoStealer veya Fidye Yazilimi temizlik/calma hareketi olabilir. Programi yeni kurduysaniz once tuzaklari kaldirin."
                         })
                         Write-KaanUiLog -Level "ERROR" -Component "StealerHunter" -Message "[KRITIK] CANARY TRAP TETIKLENDI (Tuzak silinmis): $cPath"
-                    } else {
-                        $currHash = (Get-FileHash -LiteralPath $cPath -Algorithm SHA256 -ErrorAction SilentlyContinue).Hash
-                        if (-not [string]::IsNullOrWhiteSpace($expectedHash) -and $currHash -ne $expectedHash) {
-                            $findings.Add([pscustomobject]@{
-                                Category    = "Canary Bal Kupu Tuzagi Tetiklendi"
-                                Target      = "$cName (Degistirilmis)"
-                                Path        = $cPath
-                                Severity    = "Kritik"
-                                Description = "Canary bal kupu tuzak dosyasinin hash degeri degismis! Dosyaya yetkisiz erisim veya degisiklik gerceklesti."
-                            })
-                            Write-KaanUiLog -Level "ERROR" -Component "StealerHunter" -Message "[KRITIK] CANARY TRAP TETIKLENDI (Tuzak modifiye edilmis): $cPath"
+                        continue
+                    }
+
+                    $changed = $false
+                    if ($null -ne $item.PSObject.Properties['LastWriteUtc'] -and $null -ne $item.Length) {
+                        $current = Get-Item -LiteralPath $cPath -Force -ErrorAction SilentlyContinue
+                        $changed = $current -and (($current.Length -ne [long]$item.Length) -or ($current.LastWriteTimeUtc.ToString('o') -ne [string]$item.LastWriteUtc))
+                    } elseif (-not [string]::IsNullOrWhiteSpace([string]$item.Hash)) {
+                        # Older manifests carry a hash; those decoys have no audit rule to trip
+                        $changed = (Get-FileHash -LiteralPath $cPath -Algorithm SHA256 -ErrorAction SilentlyContinue).Hash -ne [string]$item.Hash
+                    }
+                    if ($changed) {
+                        $findings.Add([pscustomobject]@{
+                            Category    = "Canary Bal Kupu Tuzagi Tetiklendi"
+                            Target      = "$cName (Degistirilmis)"
+                            Path        = $cPath
+                            Severity    = "Kritik"
+                            Description = "Canary bal kupu tuzak dosyasi degismis! Dosyaya yetkisiz erisim veya degisiklik gerceklesti."
+                        })
+                        Write-KaanUiLog -Level "ERROR" -Component "StealerHunter" -Message "[KRITIK] CANARY TRAP TETIKLENDI (Tuzak modifiye edilmis): $cPath"
+                    }
+                }
+
+                # Reads, from Security event 4663 (the decoys' audit rule and the 'File System'
+                # audit subcategory that Invoke-KaanCanarySentry switches on)
+                $audited = @($manifestItems | Where-Object { $_.Audited -eq $true -and -not [string]::IsNullOrWhiteSpace([string]$_.Path) })
+                if ($audited.Count -gt 0) {
+                    $since = @($audited | ForEach-Object { try { [DateTime]::Parse([string]$_.DeployedUtc, [Globalization.CultureInfo]::InvariantCulture, [Globalization.DateTimeStyles]::RoundtripKind) } catch { $null } } | Where-Object { $_ } | Sort-Object | Select-Object -First 1)
+                    $objectFilter = (@($audited | ForEach-Object { "Data[@Name='ObjectName']='{0}'" -f ([string]$_.Path).Replace("'", "&apos;") }) -join ' or ')
+                    $xpath = "*[System[EventID=4663]] and *[EventData[$objectFilter]]"
+                    $events = @()
+                    try {
+                        $events = @(Get-WinEvent -LogName Security -FilterXPath $xpath -MaxEvents 200 -ErrorAction Stop)
+                    } catch {
+                        if ([string]$_.FullyQualifiedErrorId -notlike 'NoMatchingEventsFound*') {
+                            Write-KaanUiLog -Level "WARN" -Component "StealerHunter" -Message "Guvenlik gunlugu okunamadi; tuzak okumalari denetlenemedi (yonetici gerekir): $($_.Exception.Message)"
                         }
+                    }
+                    # Defender and Windows Search open new files to scan or index them
+                    $benignRoots = @(
+                        (Join-Path $env:ProgramData 'Microsoft\Windows Defender\'),
+                        (Join-Path $env:ProgramFiles 'Windows Defender\')
+                    )
+                    $benignSystem = @('SearchProtocolHost.exe', 'SearchIndexer.exe', 'SearchFilterHost.exe')
+                    $seen = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
+                    foreach ($evt in $events) {
+                        if ($since.Count -gt 0 -and $evt.TimeCreated.ToUniversalTime() -lt $since[0]) { continue }
+                        $data = @{}
+                        foreach ($node in ([xml]$evt.ToXml()).Event.EventData.Data) { $data[[string]$node.Name] = [string]$node.'#text' }
+                        $procPath = [string]$data['ProcessName']
+                        $isBenign = $false
+                        foreach ($root in $benignRoots) { if ($procPath.StartsWith($root, [StringComparison]::OrdinalIgnoreCase)) { $isBenign = $true } }
+                        if ($procPath.StartsWith((Join-Path $env:SystemRoot 'System32\'), [StringComparison]::OrdinalIgnoreCase) -and $benignSystem -contains (Split-Path -Leaf $procPath)) { $isBenign = $true }
+                        if ($isBenign -or -not $seen.Add("$procPath|$($data['ObjectName'])")) { continue }
+
+                        $findings.Add([pscustomobject]@{
+                            Category    = "Canary Bal Kupu Tuzagi Tetiklendi"
+                            Target      = "$(Split-Path -Leaf $procPath) (Okundu)"
+                            Path        = [string]$data['ObjectName']
+                            Severity    = "Kritik"
+                            Description = "Tuzak dosyasi $($evt.TimeCreated.ToString('yyyy-MM-dd HH:mm:ss')) tarihinde '$procPath' (PID $($data['ProcessId'])) tarafindan acildi. Bu programin kimlik bilgisi toplamasi icin bir sebep yoksa InfoStealer suphesi."
+                        })
+                        Write-KaanUiLog -Level "ERROR" -Component "StealerHunter" -Message "[KRITIK] CANARY TUZAGI OKUNDU: $procPath -> $($data['ObjectName'])"
                     }
                 }
             }
