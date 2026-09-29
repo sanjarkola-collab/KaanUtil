@@ -5,7 +5,15 @@ Microsoft.PowerShell.ConsoleHost.dll
 winutil.exe.config
 winutil.ps1
 binary/
+
+# Test output and scratch files (Pester -CI writes testResults.xml; editors and merges leave the rest)
 testResults.xml
+coverage.xml
+TestResults/
+*.tmp
+*.bak
+*.orig
+*.rej
 
 # general software/os specific
 desktop.ini
