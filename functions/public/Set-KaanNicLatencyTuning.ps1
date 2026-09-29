@@ -131,9 +131,10 @@ function Set-KaanNicLatencyTuning {
         return $false
     }
 
-    # Sanal / VPN / capture adaptorlerini disla.
+    # Sanal / VPN / capture adaptorlerini disla. CultureInvariant: tr-TR'de -match
+    # 'WIREGUARD', 'TAP-WINDOWS6', 'WINTUN' gibi buyuk harfli adlari dislayamiyordu.
     $adapters = @($adapters | Where-Object {
-        "$($_.Name) $($_.InterfaceDescription)" -notmatch '(?i)(npcap|loopback|hyper-v|vethernet|\bvirtual\b|virtualbox|vmware|tap(?:-|_|\s)?windows|wireguard|wintun|\bvpn\b|container|\bwsl\b)'
+        -not [regex]::IsMatch("$($_.Name) $($_.InterfaceDescription)", '(npcap|loopback|hyper-v|vethernet|\bvirtual\b|virtualbox|vmware|tap(?:-|_|\s)?windows|wireguard|wintun|\bvpn\b|container|\bwsl\b)', 'IgnoreCase, CultureInvariant')
     })
 
     if ($adapters.Count -eq 0) {

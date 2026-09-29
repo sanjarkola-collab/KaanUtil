@@ -38,8 +38,9 @@
             } catch { return $false }
         }
 
+        # CultureInvariant: tr-TR'de -notmatch buyuk harfli tunel adlarini ('WINTUN') dislayamiyordu.
         $identity = "$name $([string]$Adapter.InterfaceDescription)"
-        return $identity -notmatch "(?i)(npcap|loopback|hyper-v|vethernet|\bvirtual\b|virtualbox|vmware|tap(?:-|_|\s)?windows|wireguard|wintun|\bvpn\b|container|\bwsl\b)"
+        return -not [regex]::IsMatch($identity, '(npcap|loopback|hyper-v|vethernet|\bvirtual\b|virtualbox|vmware|tap(?:-|_|\s)?windows|wireguard|wintun|\bvpn\b|container|\bwsl\b)', 'IgnoreCase, CultureInvariant')
     }
 
     function Get-KaanAdapterRssCapability {

@@ -81,7 +81,9 @@ function Test-VpnActive {
                Where-Object { $_.Status -eq "Up" -and $_.Virtual -eq $true -or $_.Status -eq "Up" }
     foreach ($adapter in $virtual) {
         foreach ($p in $patterns) {
-            if ($adapter.InterfaceDescription -like "*$p*" -or $adapter.Name -like "*$p*") { return $true }
+            # OrdinalIgnoreCase: SYSTEM gorevi de tr-TR'de calisir; -like 'WIREGUARD' adini 'WireGuard' ile eslestiremiyordu
+            if (([string]$adapter.InterfaceDescription).IndexOf($p, [StringComparison]::OrdinalIgnoreCase) -ge 0 -or
+                ([string]$adapter.Name).IndexOf($p, [StringComparison]::OrdinalIgnoreCase) -ge 0) { return $true }
         }
     }
     return $false
