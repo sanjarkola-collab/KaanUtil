@@ -1,11 +1,16 @@
 ﻿function Get-KaanGoodbyeDpiBinary {
     <#
     .SYNOPSIS
-        GoodbyeDPI-Turkey resmi surum arsivini indirir, SHA-256 dogrular ve acar.
+        GoodbyeDPI-Turkey arsivini hazirlar: once KaanUtil ile gelen yerel kopya, yoksa resmi surum
+        indirilir; SHA-256 dogrulanir ve acilir.
     .DESCRIPTION
         Onceki surumde HIC olmayan adim buydu: kod yalnizca eski SecureCore /
         CrysisDaye yollarina bakiyor, bulamazsa basarisiz donuyordu. Bu yuzden
         temiz bir makinede GoodbyeDPI asla kurulamiyordu (bulgu K-01).
+
+        Kaynak sirasi: assets\offline altindaki, manifestte SHA-256'si sabitlenmis kopya
+        (Get-KaanAssetPath -Verify); o yoksa release.url. Cevrimdisi kipte ($sync.Offline)
+        yerel kopya yoksa indirme denenmez.
     #>
     [CmdletBinding()]
     param(
@@ -50,8 +55,19 @@
         Remove-Item -LiteralPath $exePath -Force -ErrorAction SilentlyContinue
     }
 
+    # KaanUtil ile gelen, manifestte hash'i sabitlenmis kopya once; ag yalnizca o yoksa.
+    # Dosya adi yapilandirilan surum adresinden gelir, boylece adres ve yerel kopya ayni surumu gosterir.
+    $zipName = [IO.Path]::GetFileName(([Uri]$url).AbsolutePath)
+    $localZip = Get-KaanAssetPath -RelativePath ("assets\offline\" + $zipName) -Verify
+    $isOffline = ($null -ne $sync -and $sync.Offline -eq $true)
+    if (-not $localZip -and $isOffline) {
+        Write-KaanUiLog -Level "ERROR" -Component "GoodbyeDPI" -Message "Cevrimdisi kip: dogrulanmis yerel paket yok (assets\offline\$zipName); indirme denenmedi."
+        return $null
+    }
+
     if ($isDryRun) {
-        Write-KaanUiLog -Level "INFO" -Component "GoodbyeDPI" -Message "[DryRun] Indirilecek: $url -> $InstallDir ($arch)"
+        $source = if ($localZip) { "yerel kopya $localZip" } else { $url }
+        Write-KaanUiLog -Level "INFO" -Component "GoodbyeDPI" -Message "[DryRun] Kaynak: $source -> $InstallDir ($arch)"
         return $exePath
     }
 
@@ -59,21 +75,27 @@
     $tempDir = Join-Path ([IO.Path]::GetTempPath()) ("kaan-gdpi-{0}" -f [Guid]::NewGuid().ToString('N'))
 
     try {
-        Write-KaanUiLog -Level "INFO" -Component "GoodbyeDPI" -Message "GoodbyeDPI-Turkey indiriliyor..."
+        if ($localZip) {
+            # Kopyalanir: finally blogu $tempZip'i siler, paketle gelen dosya silinmemeli
+            Write-KaanUiLog -Level "INFO" -Component "GoodbyeDPI" -Message "Yerel dogrulanmis paket kullaniliyor (indirme yok): $localZip"
+            Copy-Item -LiteralPath $localZip -Destination $tempZip -Force -ErrorAction Stop
+        } else {
+            Write-KaanUiLog -Level "INFO" -Component "GoodbyeDPI" -Message "GoodbyeDPI-Turkey indiriliyor..."
 
-        # PowerShell 5.1'de varsayilan TLS surumu yetersiz olabilir.
-        try {
-            [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
-        } catch {
-            Write-KaanUiLog -Level "DEBUG" -Component "GoodbyeDPI" -Message "TLS 1.2 zorlanamadi: $($_.Exception.Message)"
-        }
+            # PowerShell 5.1'de varsayilan TLS surumu yetersiz olabilir.
+            try {
+                [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+            } catch {
+                Write-KaanUiLog -Level "DEBUG" -Component "GoodbyeDPI" -Message "TLS 1.2 zorlanamadi: $($_.Exception.Message)"
+            }
 
-        $previousProgress = $ProgressPreference
-        $ProgressPreference = 'SilentlyContinue'
-        try {
-            Invoke-WebRequest -Uri $url -OutFile $tempZip -UseBasicParsing -TimeoutSec 60 -ErrorAction Stop
-        } finally {
-            $ProgressPreference = $previousProgress
+            $previousProgress = $ProgressPreference
+            $ProgressPreference = 'SilentlyContinue'
+            try {
+                Invoke-WebRequest -Uri $url -OutFile $tempZip -UseBasicParsing -TimeoutSec 60 -ErrorAction Stop
+            } finally {
+                $ProgressPreference = $previousProgress
+            }
         }
 
         $actualZipHash = (Get-FileHash -LiteralPath $tempZip -Algorithm SHA256).Hash

@@ -7,7 +7,9 @@ BeforeAll {
     $script:repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
     . (Join-Path $script:repoRoot "functions\private\Get-KaanIspProfile.ps1")
     . (Join-Path $script:repoRoot "functions\public\Install-KaanGoodbyeDpi.ps1")
+    . (Join-Path $script:repoRoot "functions\private\Get-KaanAssetPath.ps1")
     function Write-KaanUiLog { param($Level, $Component, $Message) }
+    function Set-KaanSecureDirectory { param([string]$Path, [string]$Component) }
 
     $script:shippedConfig = Get-Content -LiteralPath (Join-Path $script:repoRoot "config\goodbyedpi.json") -Raw -Encoding UTF8 | ConvertFrom-Json
     $script:previousSync = $global:sync
@@ -104,5 +106,40 @@ Describe "Resolve-KaanDpiArguments" {
         Set-TestDpiConfig (New-SingleProfileConfig $Arguments)
 
         Resolve-KaanDpiArguments -Profile 'Test' | Should -Be $Expected
+    }
+}
+
+Describe "Get-KaanGoodbyeDpiBinary package source" {
+    BeforeEach {
+        $script:installDir = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
+        $script:emptyRoot = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
+        $null = New-Item -ItemType Directory -Path $script:emptyRoot
+        Mock Invoke-WebRequest { throw 'no network in tests' }
+        Mock Set-KaanSecureDirectory { $null = New-Item -ItemType Directory -Path $Path -Force; $true }
+    }
+
+    It "installs from the bundled, manifest-verified copy without the network" {
+        $global:sync = [hashtable]::Synchronized(@{ configs = @{ goodbyedpi = $script:shippedConfig }; DryRun = $false; KaanRoot = $script:repoRoot })
+
+        $exe = Get-KaanGoodbyeDpiBinary -InstallDir $script:installDir
+
+        $exe | Should -Be (Join-Path $script:installDir 'goodbyedpi.exe')
+        Test-Path -LiteralPath $exe -PathType Leaf | Should -BeTrue
+        Should -Invoke Invoke-WebRequest -Times 0 -Exactly
+        Test-Path -LiteralPath (Join-Path $script:repoRoot 'assets\offline\goodbyedpi-0.2.3rc3-turkey.zip') | Should -BeTrue -Because 'the bundled package must not be consumed'
+    }
+
+    It "does not try the network in offline mode when there is no local copy" {
+        $global:sync = [hashtable]::Synchronized(@{ configs = @{ goodbyedpi = $script:shippedConfig }; DryRun = $false; KaanRoot = $script:emptyRoot; Offline = $true })
+
+        Get-KaanGoodbyeDpiBinary -InstallDir $script:installDir -WarningAction SilentlyContinue | Should -BeNullOrEmpty
+        Should -Invoke Invoke-WebRequest -Times 0 -Exactly
+    }
+
+    It "falls back to the release download when there is no local copy" {
+        $global:sync = [hashtable]::Synchronized(@{ configs = @{ goodbyedpi = $script:shippedConfig }; DryRun = $false; KaanRoot = $script:emptyRoot })
+
+        Get-KaanGoodbyeDpiBinary -InstallDir $script:installDir -WarningAction SilentlyContinue | Should -BeNullOrEmpty
+        Should -Invoke Invoke-WebRequest -Times 1 -Exactly -ParameterFilter { $Uri -eq $script:shippedConfig.Service.release.url }
     }
 }
