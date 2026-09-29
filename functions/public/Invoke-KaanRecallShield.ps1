@@ -1,13 +1,19 @@
 ﻿function Invoke-KaanRecallShield {
     <#
     .SYNOPSIS
-        Windows 11 24H2/25H2 Recall ve yapay zeka arka plan veri toplamayi devre disi birakir.
+        Windows 11 24H2/25H2 Recall anlik goruntu kaydini, Click to Do ve Copilot'u ilkeyle kapatir.
     .DESCRIPTION
-        Windows Recall ekran yakalama anlik goruntulerini, ClickDo yapay zeka servislerini,
-        Copilot kilit ekrani entegrasyonunu ve AI telemetri toplamayi guvenle kapatir.
-        Windows Search, yerel OCR ve temel Windows ozelliklerini bozmaz.
+        Recall anlik goruntu kaydini ve AI veri analizini (DisableAIDataAnalysis),
+        Click to Do ekran analizini ve Copilot'u HKLM ve HKCU ilkeleriyle kapatir,
+        gorev cubugundaki Copilot dugmesini gizler. Windows Search ve yerel OCR bozulmaz.
+
+        Tum yazmalar "RecallShield" ilke demeti uzerinden yapilir: her degerin
+        onceki durumu degisiklikten ONCE yedeklenir (yoksa '__ABSENT__'), boylece
+        Undo-KaanRecallShield kurumsal GPO degerleri dahil gercek orijinal duruma doner.
     .PARAMETER DryRun
         Sistem durumunu degistirmeden yapilacak degisiklikleri simule eder.
+    .OUTPUTS
+        [bool]
     #>
     [CmdletBinding()]
     param(
@@ -17,89 +23,38 @@
     $isDryRun = $DryRun -or ($null -ne $sync -and $sync.DryRun -eq $true)
     Write-KaanUiLog -Level "INFO" -Component "RecallShield" -Message "Windows 11 Recall ve AI gizlilik kalkani uygulaniyor (DryRun=$isDryRun)..."
 
-    $tweakList = @(
-        @{
-            Path  = "HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsCopilot"
-            Name  = "TurnOffWindowsCopilot"
-            Type  = "DWord"
-            Value = 1
-        },
-        @{
-            Path  = "HKCU:\Software\Policies\Microsoft\Windows\WindowsCopilot"
-            Name  = "TurnOffWindowsCopilot"
-            Type  = "DWord"
-            Value = 1
-        },
-        @{
-            Path  = "HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsAI"
-            Name  = "DisableAIDataAnalysis"
-            Type  = "DWord"
-            Value = 1
-        },
-        @{
-            Path  = "HKCU:\Software\Policies\Microsoft\Windows\WindowsAI"
-            Name  = "DisableAIDataAnalysis"
-            Type  = "DWord"
-            Value = 1
-        },
-        @{
-            Path  = "HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsAI"
-            Name  = "TurnOffRecall"
-            Type  = "DWord"
-            Value = 1
-        },
-        @{
-            Path  = "HKCU:\Software\Policies\Microsoft\Windows\WindowsAI"
-            Name  = "TurnOffRecall"
-            Type  = "DWord"
-            Value = 1
-        },
-        @{
-            Path  = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced"
-            Name  = "ShowCopilotButton"
-            Type  = "DWord"
-            Value = 0
-        }
-    )
+    $values = @(Get-KaanRecallShieldValues)
 
     # Gizlilik kalkaninin yarim uygulanmasi sessizce gecilemez: kullanici Recall'in
     # kapali oldugunu sanip ekran yakalamaya devam eden bir sistemde calisir.
-    $failed = 0
-    $applied = 0
-
-    foreach ($t in $tweakList) {
-        if ($isDryRun) {
-            Write-KaanUiLog -Level "INFO" -Component "RecallShield" -Message "[DryRun] $($t.Path) -> $($t.Name) = $($t.Value)"
-            continue
-        }
-
-        try {
-            if (-not (Test-Path -LiteralPath $t.Path)) {
-                New-Item -Path $t.Path -ItemType Directory -Force | Out-Null
-            }
-            Set-ItemProperty -LiteralPath $t.Path -Name $t.Name -Value $t.Value -Type $t.Type -Force -ErrorAction Stop
-            $applied++
-        } catch {
-            $failed++
-            Write-KaanUiLog -Level "WARN" -Component "RecallShield" -Message "Ayar yazilamadi ($($t.Name)): $($_.Exception.Message)"
-        }
+    $result = Set-KaanPolicyBundle -BundleName "RecallShield" -Values $values -Component "RecallShield" -DryRun:$isDryRun
+    if ($result -is [bool] -and -not $result) {
+        Write-KaanUiLog -Level "ERROR" -Component "RecallShield" -Message "Recall/Copilot gizlilik kalkani EKSIK uygulandi; ayrinti icin gunluge bakin."
+        return $false
     }
 
     if ($isDryRun) { return $true }
 
-    if ($failed -gt 0) {
-        Write-KaanUiLog -Level "ERROR" -Component "RecallShield" -Message "Recall/Copilot gizlilik kalkani EKSIK uygulandi: $failed ayar yazilamadi, $applied ayar uygulandi."
-        return $false
-    }
-
-    Write-KaanUiLog -Level "SUCCESS" -Component "RecallShield" -Message "Windows Recall ve Copilot AI gizlilik kalkani basariyla uygulandi ($applied ayar)."
+    Write-KaanUiLog -Level "SUCCESS" -Component "RecallShield" -Message "Windows Recall ve Copilot AI gizlilik kalkani basariyla uygulandi ($($values.Count) ayar)."
     return $true
 }
 
 function Undo-KaanRecallShield {
     <#
     .SYNOPSIS
-        Windows 11 Recall ve Copilot AI ayarlarini varsayilan durumuna dondurur.
+        Invoke-KaanRecallShield degisikliklerini uygulamadan onceki durumuna dondurur.
+    .DESCRIPTION
+        "RecallShield" demetinin yedeginden gercek onceki degerleri geri yazar;
+        uygulamadan once olmayan degerleri siler. Onceden var olan bir ilke
+        (orn. kurumsal GPO'nun koydugu TurnOffWindowsCopilot=1) korunur.
+
+        Yedek yoksa (kalkan bu surumden once, yedeksiz uygulanmissa) eski geri
+        alma davranisina duser: kalkanin degerlerini ve eski surumun yazdigi
+        etkisiz 'TurnOffRecall' degerlerini siler.
+    .PARAMETER DryRun
+        Sistem durumunu degistirmeden yapilacak geri almayi simule eder.
+    .OUTPUTS
+        [bool]
     #>
     [CmdletBinding()]
     param(
@@ -107,29 +62,52 @@ function Undo-KaanRecallShield {
     )
 
     $isDryRun = $DryRun -or ($null -ne $sync -and $sync.DryRun -eq $true)
-    Write-KaanUiLog -Level "INFO" -Component "RecallShield" -Message "Windows Recall ve Copilot ayarlari varsayilana donduruluyor..."
+    Write-KaanUiLog -Level "INFO" -Component "RecallShield" -Message "Windows Recall ve Copilot ayarlari onceki durumuna donduruluyor..."
 
-    $targets = @(
-        @{ Path = "HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsCopilot"; Name = "TurnOffWindowsCopilot" },
-        @{ Path = "HKCU:\Software\Policies\Microsoft\Windows\WindowsCopilot"; Name = "TurnOffWindowsCopilot" },
-        @{ Path = "HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsAI"; Name = "DisableAIDataAnalysis" },
-        @{ Path = "HKCU:\Software\Policies\Microsoft\Windows\WindowsAI"; Name = "DisableAIDataAnalysis" },
-        @{ Path = "HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsAI"; Name = "TurnOffRecall" },
-        @{ Path = "HKCU:\Software\Policies\Microsoft\Windows\WindowsAI"; Name = "TurnOffRecall" },
-        @{ Path = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced"; Name = "ShowCopilotButton" }
+    $ai = "Policies\Microsoft\Windows\WindowsAI"
+    $defaults = @(Get-KaanRecallShieldValues | ForEach-Object {
+            @{ Path = $_.Path; Name = $_.Name; Type = $_.Type; Value = '__ABSENT__' }
+        }) + @(
+        @{ Path = "HKLM:\SOFTWARE\$ai"; Name = "TurnOffRecall"; Type = "DWord"; Value = '__ABSENT__' },
+        @{ Path = "HKCU:\Software\$ai"; Name = "TurnOffRecall"; Type = "DWord"; Value = '__ABSENT__' }
     )
 
-    foreach ($t in $targets) {
-        if ($isDryRun) {
-            Write-KaanUiLog -Level "INFO" -Component "RecallShield" -Message "[DryRun] $($t.Path) -> $($t.Name) kaldirilacak."
-            continue
-        }
-
-        if (Test-Path -LiteralPath $t.Path) {
-            Remove-ItemProperty -LiteralPath $t.Path -Name $t.Name -ErrorAction SilentlyContinue
-        }
+    $result = Restore-KaanPolicyBundle -BundleName "RecallShield" -Defaults $defaults -Component "RecallShield" -DryRun:$isDryRun
+    if ($result -is [bool] -and -not $result) {
+        Write-KaanUiLog -Level "ERROR" -Component "RecallShield" -Message "Recall/Copilot ayarlari geri alinamadi; ayrinti icin gunluge bakin."
+        return $false
     }
 
-    Write-KaanUiLog -Level "SUCCESS" -Component "RecallShield" -Message "Windows Recall ve Copilot ayarlari varsayilana donduruldu."
+    if ($isDryRun) { return $true }
+
+    Write-KaanUiLog -Level "SUCCESS" -Component "RecallShield" -Message "Windows Recall ve Copilot ayarlari onceki durumuna donduruldu."
     return $true
+}
+
+function Get-KaanRecallShieldValues {
+    <#
+    .SYNOPSIS
+        Recall kalkaninin yazdigi ilke degerlerini dondurur (uygula ve geri al ayni listeyi kullanir).
+    .NOTES
+        Yalnizca Microsoft'un belgeledigi WindowsAI / WindowsCopilot ilkeleri:
+          DisableAIDataAnalysis  - "Turn off saving snapshots for use with Recall"
+          DisableClickToDo       - Click to Do ekran analizi
+          TurnOffWindowsCopilot  - Copilot (HKLM ve HKCU birlikte)
+        Onceki surumun yazdigi 'TurnOffRecall' degerini Windows okumaz;
+        kalkan o degerle hicbir sey kapatmiyordu.
+    #>
+    [CmdletBinding()]
+    param()
+
+    $ai = "Policies\Microsoft\Windows\WindowsAI"
+    $copilot = "Policies\Microsoft\Windows\WindowsCopilot"
+    return @(
+        @{ Path = "HKLM:\SOFTWARE\$ai";      Name = "DisableAIDataAnalysis"; Type = "DWord"; Value = 1 },
+        @{ Path = "HKCU:\Software\$ai";      Name = "DisableAIDataAnalysis"; Type = "DWord"; Value = 1 },
+        @{ Path = "HKLM:\SOFTWARE\$ai";      Name = "DisableClickToDo";      Type = "DWord"; Value = 1 },
+        @{ Path = "HKCU:\Software\$ai";      Name = "DisableClickToDo";      Type = "DWord"; Value = 1 },
+        @{ Path = "HKLM:\SOFTWARE\$copilot"; Name = "TurnOffWindowsCopilot"; Type = "DWord"; Value = 1 },
+        @{ Path = "HKCU:\Software\$copilot"; Name = "TurnOffWindowsCopilot"; Type = "DWord"; Value = 1 },
+        @{ Path = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced"; Name = "ShowCopilotButton"; Type = "DWord"; Value = 0 }
+    )
 }

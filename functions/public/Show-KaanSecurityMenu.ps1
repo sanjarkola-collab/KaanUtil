@@ -65,10 +65,11 @@
         Write-Host " [18] Microsoft Office Güvenlik Sertleştirmesi (Makro/Telemetri/ASR)" -ForegroundColor White
         Write-Host " [19] Fidye Yazılımı Kalkanını GERİ AL (önceki Defender ayarlarına dön)" -ForegroundColor Yellow
         Write-Host " [20] LOLBAS ve Windows Script Host Kalkanını GERİ AL" -ForegroundColor Yellow
+        Write-Host " [21] Windows Recall / Yapay Zekâ Kalkanını GERİ AL (önceki duruma dön)" -ForegroundColor Yellow
         Write-Host "  [0] Ana Menüye Dön" -ForegroundColor Red
         Write-Host "-----------------------------------------------------------------------------------" -ForegroundColor DarkGray
 
-        $choice = Read-Host "  Lütfen bir işlem seçiniz [0-20]"
+        $choice = Read-Host "  Lütfen bir işlem seçiniz [0-21]"
 
         switch ($choice) {
             "0" { return }
@@ -189,6 +190,11 @@
             }
             "13" {
                 Invoke-KaanRecallShield -DryRun:$sync.DryRun | Out-Null
+                Read-Host "`n  Devam etmek için ENTER'a basın..."
+            }
+            "21" {
+                # [13] Recall kalkaninin geri alma karsiligi: yedekten onceki degerleri geri yazar.
+                Undo-KaanRecallShield -DryRun:$sync.DryRun | Out-Null
                 Read-Host "`n  Devam etmek için ENTER'a basın..."
             }
             "14" {
