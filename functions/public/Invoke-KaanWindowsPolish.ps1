@@ -123,7 +123,12 @@ function Restore-KaanPolicyBundle {
     $entries = @()
     if ($backup) {
         try {
-            $entries = @(Get-Content -LiteralPath $backup.FullName -Raw -Encoding UTF8 | ConvertFrom-Json)
+            # Windows PowerShell 5.1'de ConvertFrom-Json bir JSON dizisini TEK nesne
+            # olarak yayar; @(... | ConvertFrom-Json) tek elemanli bir dizi olur ve
+            # birden cok degerli her demetin geri alinmasi basarisiz olurdu.
+            # Once degiskene atamak diziyi 5.1 ve 7'de ayni sekilde acar.
+            $parsed = Get-Content -LiteralPath $backup.FullName -Raw -Encoding UTF8 | ConvertFrom-Json
+            $entries = @($parsed)
             Write-KaanUiLog -Level "INFO" -Component $Component -Message "Yedekten geri yukleniyor: $($backup.Name)"
         } catch {
             Write-KaanUiLog -Level "WARN" -Component $Component -Message "Yedek okunamadi ($($_.Exception.Message)); varsayilanlara donulecek."
