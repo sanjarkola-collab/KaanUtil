@@ -63,10 +63,12 @@
         Write-Host " [16] ASR Kural Durumu ve Son Engelleme Olayları Raporu" -ForegroundColor White
         Write-Host " [17] Anti-Stealer Kalkanını GERİ AL (LSA + ASR + ScriptBlock günlüğü)" -ForegroundColor Yellow
         Write-Host " [18] Microsoft Office Güvenlik Sertleştirmesi (Makro/Telemetri/ASR)" -ForegroundColor White
+        Write-Host " [19] Fidye Yazılımı Kalkanını GERİ AL (önceki Defender ayarlarına dön)" -ForegroundColor Yellow
+        Write-Host " [20] LOLBAS ve Windows Script Host Kalkanını GERİ AL" -ForegroundColor Yellow
         Write-Host "  [0] Ana Menüye Dön" -ForegroundColor Red
         Write-Host "-----------------------------------------------------------------------------------" -ForegroundColor DarkGray
 
-        $choice = Read-Host "  Lütfen bir işlem seçiniz [0-18]"
+        $choice = Read-Host "  Lütfen bir işlem seçiniz [0-20]"
 
         switch ($choice) {
             "0" { return }
@@ -218,6 +220,16 @@
             }
             "18" {
                 Invoke-KaanOfficeHardening -IncludeAsr -DryRun:$sync.DryRun
+                Read-Host "`n  Devam etmek için ENTER'a basın..."
+            }
+            # [12] ve [14] uygulanabiliyor ama geri alma karsiliklari hicbir
+            # menuden cagrilmiyordu (uygula/geri-al simetrisi).
+            "19" {
+                Undo-KaanRansomwareShield -DryRun:$sync.DryRun | Out-Null
+                Read-Host "`n  Devam etmek için ENTER'a basın..."
+            }
+            "20" {
+                Undo-KaanLolbasShield -DryRun:$sync.DryRun | Out-Null
                 Read-Host "`n  Devam etmek için ENTER'a basın..."
             }
             "16" {
