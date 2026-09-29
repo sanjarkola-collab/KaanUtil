@@ -148,49 +148,6 @@ function Test-KaanCensorshipPath {
     return $rows.ToArray()
 }
 
-function Get-KaanDeviceSecurityStatus {
-    <#
-    .SYNOPSIS
-        Secure Boot, TPM, VBS ve HVCI durumunu salt-okunur raporlar.
-    #>
-    [CmdletBinding()]
-    param([switch]$DryRun)
-
-    if ($DryRun) {
-        Write-KaanUiLog -Level "INFO" -Component "DeviceSecurity" -Message "[DryRun] Secure Boot, TPM, VBS ve HVCI denetlenecek."
-        return $null
-    }
-
-    $secureBoot = $null
-    try { $secureBoot = [bool](Confirm-SecureBootUEFI -ErrorAction Stop) } catch { Write-KaanUiLog -Level "WARN" -Component "DeviceSecurity" -Message "Secure Boot durumu okunamadi: $($_.Exception.Message)" }
-
-    $tpmPresent = $null
-    $tpmReady = $null
-    try {
-        $tpm = Get-Tpm -ErrorAction Stop
-        $tpmPresent = [bool]$tpm.TpmPresent
-        $tpmReady = [bool]$tpm.TpmReady
-    } catch { Write-KaanUiLog -Level "WARN" -Component "DeviceSecurity" -Message "TPM durumu okunamadi: $($_.Exception.Message)" }
-
-    $vbsStatus = $null
-    $hvciStatus = $null
-    try {
-        $deviceGuard = Get-CimInstance -Namespace "root\Microsoft\Windows\DeviceGuard" -ClassName "Win32_DeviceGuard" -ErrorAction Stop
-        $vbsStatus = $deviceGuard.VirtualizationBasedSecurityStatus
-        $hvciStatus = (@($deviceGuard.SecurityServicesRunning) -contains 2)
-    } catch { Write-KaanUiLog -Level "WARN" -Component "DeviceSecurity" -Message "VBS/HVCI durumu okunamadi: $($_.Exception.Message)" }
-
-    $result = [pscustomobject]@{
-        SecureBoot = $secureBoot
-        TpmPresent = $tpmPresent
-        TpmReady = $tpmReady
-        VbsStatus = $vbsStatus
-        HvciRunning = $hvciStatus
-    }
-    Write-KaanUiLog -Level "INFO" -Component "DeviceSecurity" -Message ("SecureBoot={0}, TPM={1}/{2}, VBS={3}, HVCI={4}" -f $secureBoot, $tpmPresent, $tpmReady, $vbsStatus, $hvciStatus)
-    return $result
-}
-
 function Invoke-KaanCrysisConfigAction {
     <#
     .SYNOPSIS
@@ -288,7 +245,6 @@ function Invoke-KaanCrysisConfigAction {
             $cp
         }
         "WPFRunFirewallScan" { Invoke-KaanPortThreatScanner -All }
-        "WPFRunVbsAudit" { Get-KaanDeviceSecurityStatus -DryRun:$isDryRun }
         "WPFAutoSelectDpi" { Install-KaanGoodbyeDpi -Profile "Auto-Select" -EnableVpnGuard -DryRun:$isDryRun }
         "WPFDpiTurkTelekom"       { Install-KaanGoodbyeDpi -Profile "TurkTelekom" -EnableVpnGuard -DryRun:$isDryRun }
         "WPFDpiTurkNet"           { Install-KaanGoodbyeDpi -Profile "TurkNet"     -EnableVpnGuard -DryRun:$isDryRun }
@@ -490,30 +446,6 @@ function Invoke-KaanCrysisConfigAction {
         }
         "WPFRemoveCanarySentry" {
             Invoke-KaanCanarySentry -Decommission -DryRun:$isDryRun
-        }
-        "WPFRunZeroPingOptimize" {
-            $tcpRes = Set-KaanTcpGlobalTuning -DryRun:$isDryRun
-            $ccRes = Set-KaanTcpCongestionProvider -DryRun:$isDryRun
-            $nicRes = Set-KaanNicLatencyTuning -DryRun:$isDryRun
-            $gameRes = Set-KaanGamingLatency -DryRun:$isDryRun
-
-            # -or ile birlestirilirse UC adimdan biri basarili olunca digerlerinin
-            # basarisizligi GIZLENIYOR ve arayuz "Zero-Ping uygulandi" diyordu.
-            # Sifir ping iddiasi ancak uc adim da basariliysa dogrudur.
-            $zeroPingFailed = @()
-            foreach ($step in @(
-                    @{ Ad = 'TCP kuresel ayarlari'; Sonuc = $tcpRes },
-                    @{ Ad = 'TCP tikaniklik saglayicisi'; Sonuc = $ccRes },
-                    @{ Ad = 'NIC gecikme ayarlari'; Sonuc = $nicRes },
-                    @{ Ad = 'MMCSS oyun gecikmesi'; Sonuc = $gameRes })) {
-                if ($step.Sonuc -is [bool] -and -not $step.Sonuc) { $zeroPingFailed += $step.Ad }
-            }
-            if ($zeroPingFailed.Count -gt 0) {
-                Write-KaanUiLog -Level "ERROR" -Component "Network" -Message "Zero-Ping EKSIK uygulandi; basarisiz adimlar: $($zeroPingFailed -join ', ')."
-                $false
-            } else {
-                $true
-            }
         }
         "WPFRunDnsLeakTest" {
             $leakRes = Test-KaanDnsLeak -DryRun:$isDryRun

@@ -79,7 +79,9 @@ function Get-KaanLegacyKeyMap {
     & $add "WPFTweaksTrimAudit" @("WPFRunTrimAudit")
     & $add "WPFTweaksTrimOptimization" @("WPFRunTrimAudit")
     & $add "WPFTweaksWmiAudit" @("WPFRunPersistenceScan")
-    & $add "WPFTweaksVbsHvciAudit" @("WPFRunVbsAudit")
+    & $add "WPFTweaksVbsHvciAudit" @("WPFRunSecurityDashboard")
+    # The Secure Boot / TPM / VBS / HVCI audit was a subset of the security dashboard
+    & $add "WPFRunVbsAudit" @("WPFRunSecurityDashboard")
     & $add "WPFTweaksBlockAdobeNet" @("WPFAdobeShield")
     # Invoke-KaanAiDebloat covered Recall, Click to Do, Copilot, the Paint/Notepad/Edge AI
     # features and the OFGB set; each now has its own entry.

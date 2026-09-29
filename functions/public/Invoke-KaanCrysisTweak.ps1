@@ -107,12 +107,6 @@ function Invoke-KaanCrysisTweak {
                 if (Test-KaanActionFailed $hardeningResult) { return $false }
             }
         }
-        "WPFTweaksHardenPSProfile" {
-            # Ozellikler sekmesindeki profil dugmeleriyle AYNI uygulama.
-            if ($Undo) { $profileResult = Invoke-WinUtilUninstallPSProfile -DryRun:$isDryRun }
-            else { $profileResult = Invoke-WinUtilInstallPSProfile -DryRun:$isDryRun }
-            if (Test-KaanActionFailed $profileResult) { return $false }
-        }
         "WPFTweaksEnableMsiMode" {
             if ($Undo) { $msiResult = Restore-KaanMsiMode -DryRun:$isDryRun }
             else { $msiResult = Enable-KaanMsiMode -Priority "High" -DryRun:$isDryRun }

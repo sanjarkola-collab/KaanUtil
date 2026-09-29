@@ -47,7 +47,6 @@
     "WPFTweaksAppAiFeatures",
     "WPFTweaksOfgbAds",
     "WPFAutoSelectDpi",
-    "WPFTweaksHardenPSProfile",
     "WPFTweaksRestorePoint",
     "WPFTweaksActivity",
     "WPFTweaksConsumerFeatures",
@@ -79,7 +78,6 @@
     "WPFTweaksAppAiFeatures",
     "WPFTweaksOfgbAds",
     "WPFAutoSelectDpi",
-    "WPFTweaksHardenPSProfile",
     "WPFTweaksDisableNicPowerSaving",
     "WPFTweaksActivity",
     "WPFTweaksConsumerFeatures",
@@ -103,7 +101,6 @@
     "WPFTweaksWin32PrioritySeparation",
     "WPFTweaksDisableNicPowerSaving",
     "WPFTweaksEnableLowLatencyNic",
-    "WPFTweaksHardenPSProfile",
     "WPFToggleGameMode",
     "WPFTweaksGameDVR",
     "WPFTweaksTelemetry",
@@ -114,7 +111,6 @@
   "Easy": [
     "WPFCrysisCloudflareDoH",
     "WPFTweaksDisableNicPowerSaving",
-    "WPFTweaksHardenPSProfile",
     "WPFTweaksDeleteTempFiles",
     "WPFTweaksTelemetry"
   ],

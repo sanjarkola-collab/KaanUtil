@@ -147,7 +147,7 @@
     "Type": "Checkbox",
     "ExclusiveGroup": "DNS Yapilandirmasi",
     "Order": "1",
-    "Category": "02__Siber & Ag Duzeltmeleri"
+    "Category": "02__Ag, DNS & Sifreli Baglanti"
   },
   "WPFCrysisNextDnsStrict": {
     "Content": "NextDNS Sıkı DoH Uygula (Policy 3, UDP Geri Dönüş Kapalı)",
@@ -162,7 +162,7 @@
     "Type": "Checkbox",
     "ExclusiveGroup": "DNS Yapilandirmasi",
     "Order": "2",
-    "Category": "02__Siber & Ag Duzeltmeleri"
+    "Category": "02__Ag, DNS & Sifreli Baglanti"
   },
   "WPFCrysisCloudflareDoH": {
     "Content": "Cloudflare DoH Uygula (UDP Geri Dönüş Açık)",
@@ -177,7 +177,7 @@
     "Type": "Checkbox",
     "ExclusiveGroup": "DNS Yapilandirmasi",
     "Order": "3",
-    "Category": "02__Siber & Ag Duzeltmeleri"
+    "Category": "02__Ag, DNS & Sifreli Baglanti"
   },
   "WPFResetDnsDhcp": {
     "Content": "Etkin Bağdaştırıcı DNS Adreslerini DHCP'ye Döndür",
@@ -192,12 +192,12 @@
     "Type": "Checkbox",
     "ExclusiveGroup": "DNS Yapilandirmasi",
     "Order": "4",
-    "Category": "02__Siber & Ag Duzeltmeleri"
+    "Category": "02__Ag, DNS & Sifreli Baglanti"
   },
   "WPFKaanVpnGuardToggle": {
     "Type": "ToggleButton",
     "function": "Invoke-KaanCrysisConfigAction",
-    "Category": "02__Siber & Ag Duzeltmeleri",
+    "Category": "02__Ag, DNS & Sifreli Baglanti",
     "Content": [
       "VPN Guard: AKTIF",
       "VPN Guard: KAPALI"
@@ -223,7 +223,7 @@
     "function": "Invoke-KaanCrysisConfigAction",
     "Type": "Button",
     "Order": "6",
-    "Category": "02__Siber & Ag Duzeltmeleri"
+    "Category": "02__Ag, DNS & Sifreli Baglanti"
   },
   "WPFRunSpeedTest": {
     "Content": "Ping, Jitter ve Yaklaşık İndirme Hızını Ölç",
@@ -237,7 +237,7 @@
     "function": "Invoke-KaanCrysisConfigAction",
     "Type": "Button",
     "Order": "7",
-    "Category": "02__Siber & Ag Duzeltmeleri"
+    "Category": "02__Ag, DNS & Sifreli Baglanti"
   },
   "WPFRunFirewallScan": {
     "Content": "TCP/UDP Dinleyici ve Port Risk Göstergelerini Listele",
@@ -251,21 +251,7 @@
     "function": "Invoke-KaanCrysisConfigAction",
     "Type": "Button",
     "Order": "8",
-    "Category": "02__Siber & Ag Duzeltmeleri"
-  },
-  "WPFRunZeroPingOptimize": {
-    "Content": "Zero-Ping & DPC Gecikme Optimizasyonu (TCP/NIC/MMCSS)",
-    "Panel": "0",
-    "Description": "Oyunlar ve yuksek performansli ag baglantisi icin TCP NoDelay, NIC Kesme Moderasyonu ve MMCSS ag onceliklendirmesini uygular.",
-    "Icon": "⚡",
-    "Chip": "latency",
-    "Tags": ["Kernel", "DPC Tuning", "Latency", "Network"],
-    "Risk": "caution",
-    "Source": "docs/PLACEBO.md UYUMLU: *InterruptModeration=1 (ACIK) ve RSS ACIK birakilir. Moderasyonu kapatmak 30 sn'de ~2,65 milyon kesme firtinasi yaratir; RSS'i kapatmak tum ag kesmelerini CPU 0'a yigar - ikisi de YASAKLI. GERI ALMA KISMIDIR - 'Reversible' etiketi bu nedenle KALDIRILDI: bu kart dort adim uygular (Set-KaanTcpGlobalTuning, Set-KaanTcpCongestionProvider, Set-KaanNicLatencyTuning, Set-KaanGamingLatency) ancak Invoke-KaanUndoAll -> Optimize-KaanNetworkLatency -Undo yalnizca ILK UCUNU geri alir. Set-KaanGamingLatency'nin calisan bir -Undo dali VARDIR ama depoda hicbir yerden -Undo ile CAGRILMAZ (olculdu: iki cagri yeri, ikisi de -Undo'suz).",
-    "function": "Invoke-KaanCrysisConfigAction",
-    "Type": "Button",
-    "Order": "9",
-    "Category": "02__Siber & Ag Duzeltmeleri"
+    "Category": "02__Ag, DNS & Sifreli Baglanti"
   },
   "WPFRunDnsLeakTest": {
     "Content": "DNS Sızıntı Denetimi (DNS Leak Test)",
@@ -279,7 +265,7 @@
     "function": "Invoke-KaanCrysisConfigAction",
     "Type": "Button",
     "Order": "10",
-    "Category": "02__Siber & Ag Duzeltmeleri"
+    "Category": "02__Ag, DNS & Sifreli Baglanti"
   },
   "WPFRunRansomwareCheck": {
     "Content": "Fidye Yazılımı Zırhı (CFA) Denetimi",
@@ -293,7 +279,7 @@
     "function": "Invoke-KaanCrysisConfigAction",
     "Type": "Button",
     "Order": "11",
-    "Category": "02__Siber & Ag Duzeltmeleri"
+    "Category": "02__Ag, DNS & Sifreli Baglanti"
   },
   "WPFPagefileOptimize": {
     "Content": "Sanal Bellek (Pagefile) 1.5x RAM Kilitle",
@@ -308,22 +294,7 @@
     "Type": "Checkbox",
     "Order": "12",
     "ExclusiveGroup": "Sanal Bellek (Pagefile)",
-    "Category": "02__Siber & Ag Duzeltmeleri"
-  },
-  "WPFResetPagefile": {
-    "Content": "Sanal Belleği (Pagefile) Windows Varsayılanına Döndür",
-    "Panel": "0",
-    "Description": "Sanal bellek yönetimini Windows otomatik yönetimine (AutomaticManagedPagefile) ve sistem varsayılan dinamik boyutuna geri döndürür.",
-    "Icon": "♻",
-    "Chip": "tweak",
-    "Tags": ["Reboot", "Reversible"],
-    "Risk": "safe",
-    "Source": "functions/public/Reset-KaanPagefile.ps1 - 'Pagefile 1.5x RAM Kilitle' ayarinin simetrik geri alma yolu (Kural 4).",
-    "function": "Invoke-KaanCrysisConfigAction",
-    "Type": "Checkbox",
-    "Order": "13",
-    "ExclusiveGroup": "Sanal Bellek (Pagefile)",
-    "Category": "02__Siber & Ag Duzeltmeleri"
+    "Category": "02__Ag, DNS & Sifreli Baglanti"
   },
   "WPFCrysisOfficeProPlus": {
     "Content": "Microsoft Office C2R Kurulumu (Resmi CDN)",
@@ -379,7 +350,7 @@
     "function": "Invoke-KaanCrysisConfigAction",
     "Type": "Button",
     "Order": "1",
-    "Category": "02__Siber Guvenlik & 256-Bit SSH"
+    "Category": "03__Siber Guvenlik & Stealer Korumasi"
   },
   "WPFRunSecurityAudit": {
     "Content": "Temel Güvenlik HTML Raporu Oluştur",
@@ -393,21 +364,7 @@
     "function": "Invoke-KaanCrysisConfigAction",
     "Type": "Button",
     "Order": "2",
-    "Category": "02__Siber Guvenlik & 256-Bit SSH"
-  },
-  "WPFRunVbsAudit": {
-    "Content": "Secure Boot, TPM, VBS ve HVCI Durumunu Denetle",
-    "Panel": "1",
-    "Description": "Windows'un bildirdiği Secure Boot, TPM, VBS ve HVCI çalışma durumunu salt okunur raporlar.",
-    "Icon": "🔎",
-    "Chip": "diag",
-    "Tags": ["Security", "Kernel", "Read-Only"],
-    "Risk": "safe",
-    "Source": "SALT OKUNUR - VBS/HVCI ACMAZ. Bunlari etkinlestirmek Hyper-V tabanli izolasyon gerektirir ve ayri bir karardir.",
-    "function": "Invoke-KaanCrysisConfigAction",
-    "Type": "Button",
-    "Order": "3",
-    "Category": "02__Siber Guvenlik & 256-Bit SSH"
+    "Category": "03__Siber Guvenlik & Stealer Korumasi"
   },
   "WPFRunStealerHunter": {
     "Content": "InfoStealer & Token Grabber Taraması (Lumma/RedLine Avcısı)",
@@ -421,7 +378,7 @@
     "function": "Invoke-KaanCrysisConfigAction",
     "Type": "Button",
     "Order": "4",
-    "Category": "02__Siber Guvenlik & 256-Bit SSH"
+    "Category": "03__Siber Guvenlik & Stealer Korumasi"
   },
   "WPFRunBrowserShield": {
     "Content": "Tarayıcı Eklenti & Oturum Güvenliği Denetimi",
@@ -450,22 +407,7 @@
     "Type": "Checkbox",
     "Order": "6",
     "ExclusiveGroup": "Canary Sentry",
-    "Category": "02__Siber Guvenlik & 256-Bit SSH"
-  },
-  "WPFRemoveCanarySentry": {
-    "Content": "Canary Tuzaklarını Kaldır",
-    "Panel": "1",
-    "Description": "Yerleştirilmiş Canary Sentry tuzak ve sahte yem dosyalarını sistemden güvenle temizler.",
-    "Icon": "♻",
-    "Chip": "hardening",
-    "Tags": ["Security", "Reversible"],
-    "Risk": "safe",
-    "Source": "'Canary Sentry Tuzagi Kur' ayarinin simetrik geri alma yolu (Kural 4 - %100 durum geri donusu).",
-    "function": "Invoke-KaanCrysisConfigAction",
-    "Type": "Checkbox",
-    "Order": "7",
-    "ExclusiveGroup": "Canary Sentry",
-    "Category": "02__Siber Guvenlik & 256-Bit SSH"
+    "Category": "03__Siber Guvenlik & Stealer Korumasi"
   },
   "WPFRunPersistenceScan": {
     "Content": "Kalicilik ve WMI Guvenlik Taramasi",
@@ -479,7 +421,7 @@
     "function": "Invoke-KaanCrysisConfigAction",
     "Type": "Button",
     "Order": "1",
-    "Category": "03__Adli Bilisim & Teshis"
+    "Category": "04__Adli Bilisim & Teshis"
   },
   "WPFCrysisKaanSysmon": {
     "Content": "Sysmon Kur (SwiftOnSecurity Dengeli Set)",
@@ -494,7 +436,7 @@
     "Type": "Checkbox",
     "Order": "2",
     "ExclusiveGroup": "Sysmon Kural Seti",
-    "Category": "03__Adli Bilisim & Teshis"
+    "Category": "04__Adli Bilisim & Teshis"
   },
   "WPFCrysisSysmonModular": {
     "Content": "Sysmon Kur (sysmon-modular / MITRE ATT&CK)",
@@ -509,7 +451,7 @@
     "Type": "Checkbox",
     "Order": "3",
     "ExclusiveGroup": "Sysmon Kural Seti",
-    "Category": "03__Adli Bilisim & Teshis"
+    "Category": "04__Adli Bilisim & Teshis"
   },
   "WPFUninstallSysmon": {
     "Content": "Sysmon Servisini Kaldir & Temizle",
@@ -523,7 +465,7 @@
     "function": "Invoke-KaanCrysisConfigAction",
     "Type": "Button",
     "Order": "4",
-    "Category": "03__Adli Bilisim & Teshis"
+    "Category": "04__Adli Bilisim & Teshis"
   },
   "WPFRunMsiScan": {
     "Content": "PCI MSI Destekli Aygıtları Tara ve Listele",
@@ -537,7 +479,7 @@
     "function": "Invoke-KaanCrysisConfigAction",
     "Type": "Button",
     "Order": "5",
-    "Category": "03__Adli Bilisim & Teshis"
+    "Category": "04__Adli Bilisim & Teshis"
   },
   "WPFRunCpuParkingAudit": {
     "Content": "CPU Core Parking ve Güç Durumunu Denetle",
@@ -551,7 +493,7 @@
     "function": "Invoke-KaanCrysisConfigAction",
     "Type": "Button",
     "Order": "6",
-    "Category": "03__Adli Bilisim & Teshis"
+    "Category": "04__Adli Bilisim & Teshis"
   },
   "WPFRunTrimAudit": {
     "Content": "SSD TRIM ve Depolama Hizalama Denetimi",
@@ -565,7 +507,7 @@
     "function": "Invoke-KaanCrysisConfigAction",
     "Type": "Button",
     "Order": "7",
-    "Category": "03__Adli Bilisim & Teshis"
+    "Category": "04__Adli Bilisim & Teshis"
   },
   "WPFRunDevPortAudit": {
     "Content": "Gelistirici Dinleme Portlari Denetimi",
@@ -579,7 +521,7 @@
     "function": "Invoke-KaanCrysisConfigAction",
     "Type": "Button",
     "Order": "8",
-    "Category": "03__Adli Bilisim & Teshis"
+    "Category": "04__Adli Bilisim & Teshis"
   },
   "WPFKaanRefreshTelemetry": {
     "Content": "Canli Telemetri Panelini Yenile",
@@ -593,7 +535,7 @@
     "function": "Invoke-KaanCrysisConfigAction",
     "Type": "Button",
     "Order": "9",
-    "Category": "03__Adli Bilisim & Teshis"
+    "Category": "04__Adli Bilisim & Teshis"
   },
   "WPFRunDriverManager": {
     "Content": "Surucu Yoneticisi (DriverManager)",
@@ -607,7 +549,7 @@
     "function": "Invoke-KaanCrysisConfigAction",
     "Type": "Button",
     "Order": "10",
-    "Category": "03__Adli Bilisim & Teshis"
+    "Category": "04__Adli Bilisim & Teshis"
   },
   "WPFRunDriverRepair": {
     "Content": "Eksik Suruculeri Onar (driverguncelle)",
@@ -621,7 +563,7 @@
     "function": "Invoke-KaanCrysisConfigAction",
     "Type": "Button",
     "Order": "11",
-    "Category": "03__Adli Bilisim & Teshis"
+    "Category": "04__Adli Bilisim & Teshis"
   },
   "WPFSetKaanWallpaper": {
     "Content": "Kaan Duvar Kagidini Uygula",
@@ -636,22 +578,7 @@
     "Type": "Checkbox",
     "ExclusiveGroup": "Duvar Kagidi",
     "Order": "1",
-    "Category": "04__Gorunum & Kisisellestirme"
-  },
-  "WPFResetKaanWallpaper": {
-    "Content": "Duvar Kagidini Varsayilana Dondur",
-    "Panel": "1",
-    "Description": "Yedeklenen onceki duvar kagidina, yoksa Windows varsayilanina doner.",
-    "Icon": "♻",
-    "Chip": "tweak",
-    "Tags": ["Customization", "UI", "Reversible"],
-    "Risk": "safe",
-    "Source": "'Kaan Duvar Kagidini Uygula' ayarinin simetrik geri alma yolu. En ESKI yedek secilir (ilk-yedek-kazanir): en yenisi kendi yazdigimiz durum olurdu ve geri alma sessizce hicbir sey yapmazdi.",
-    "function": "Invoke-KaanCrysisConfigAction",
-    "Type": "Checkbox",
-    "ExclusiveGroup": "Duvar Kagidi",
-    "Order": "2",
-    "Category": "04__Gorunum & Kisisellestirme"
+    "Category": "06__Gorunum & Kisisellestirme"
   },
   "WPFRepoPersistenceSniper": {
     "Content": "PersistenceSniper (60+ Kalicilik Taramasi)",
@@ -665,7 +592,7 @@
     "function": "Invoke-KaanCrysisConfigAction",
     "Type": "Button",
     "Order": "1",
-    "Category": "05__Yerel Guvenlik Depolari & Teshis"
+    "Category": "05__Yerel Guvenlik Araclari & Onarim"
   },
   "WPFRepoHardeningKitty": {
     "Content": "HardeningKitty (CIS Guvenlik Denetimi)",
@@ -679,7 +606,7 @@
     "function": "Invoke-KaanCrysisConfigAction",
     "Type": "Button",
     "Order": "2",
-    "Category": "05__Yerel Guvenlik Depolari & Teshis"
+    "Category": "05__Yerel Guvenlik Araclari & Onarim"
   },
   "WPFRunSystemDoctor": {
     "Content": "Sistem Doktoru: DISM, SFC, WMI & Ag Onarimi",
@@ -693,7 +620,7 @@
     "function": "Invoke-KaanCrysisConfigAction",
     "Type": "Button",
     "Order": "3",
-    "Category": "05__Yerel Guvenlik Depolari & Teshis"
+    "Category": "05__Yerel Guvenlik Araclari & Onarim"
   },
   "WPFCreateRestorePoint": {
     "Content": "Sistem Geri Yukleme Noktasi Olustur",
@@ -707,6 +634,6 @@
     "function": "Invoke-KaanCrysisConfigAction",
     "Type": "Button",
     "Order": "4",
-    "Category": "05__Yerel Guvenlik Depolari & Teshis"
+    "Category": "05__Yerel Guvenlik Araclari & Onarim"
   }
 }

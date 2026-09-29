@@ -93,20 +93,6 @@
     "Order": "4",
     "Category": "Advanced SecureCore Sertlestirme"
   },
-  "WPFTweaksHardenPSProfile": {
-    "Content": "PowerShell profilini kur",
-    "Description": "Ozellikler sekmesindeki 'PowerShell Profili - Kur' dugmesiyle ayni islemi calistirir (Invoke-WinUtilInstallPSProfile); geri alma 'PowerShell Profili - Kaldir' dugmesinin islemidir (Invoke-WinUtilUninstallPSProfile).",
-    "Icon": "⌨",
-    "Chip": "tweak",
-    "Tags": ["Customization", "Reversible"],
-    "Risk": "safe",
-    "Source": "Invoke-WinUtilInstallPSProfile / Invoke-WinUtilUninstallPSProfile (Ozellikler sekmesindeki profil dugmeleriyle ayni uygulama).",
-    "Panel": "0",
-    "function": "Invoke-KaanCrysisTweak",
-    "Type": "Checkbox",
-    "Order": "7",
-    "Category": "Advanced SecureCore Sertlestirme"
-  },
   "WPFTweaksEnableMsiMode": {
     "Content": "MSI Mode + yuksek kesme onceligi",
     "Description": "GPU, ag karti ve USB denetleyicilerini MSISupported=1 ve DevicePriority=3 yapar. Degisiklikten once hem .reg hem .json yedegi alinir; deger hic yoksa geri alma stanzasi 'MSISupported'=- olur. Nadiren bazi anakart/GPU kombinasyonlarinda acilis sorunu yapar.",
@@ -241,7 +227,7 @@
     "function": "Invoke-KaanCrysisTweak",
     "Type": "Checkbox",
     "Order": "20",
-    "Category": "Sifreli DNS & Ag Korumasi"
+    "Category": "Ag Gecikmesi & Hosts Korumasi"
   },
   "WPFTweaksDisableNicPowerSaving": {
     "Content": "NIC guc tasarrufu ve Green Ethernet kapali",
@@ -255,7 +241,7 @@
     "function": "Invoke-KaanCrysisTweak",
     "Type": "Checkbox",
     "Order": "21",
-    "Category": "Sifreli DNS & Ag Korumasi"
+    "Category": "Ag Gecikmesi & Hosts Korumasi"
   },
   "WPFTweaksStevenBlackHosts": {
     "Content": "Telemetri ve reklam sunucularini hosts ile engelle",
@@ -269,7 +255,7 @@
     "function": "Invoke-KaanCrysisTweak",
     "Type": "Checkbox",
     "Order": "24",
-    "Category": "Sifreli DNS & Ag Korumasi"
+    "Category": "Ag Gecikmesi & Hosts Korumasi"
   },
   "WPFTweaksCopilotRemove": {
     "Content": "Copilot'u kapat ve kaldir",
@@ -602,7 +588,7 @@
     "function": "Invoke-KaanCrysisTweak",
     "Type": "Checkbox",
     "Order": "21",
-    "Category": "Gelismis Cekirdek ve DPC Gecikme Ayarlari",
+    "Category": "Kisisellestirme & Zirh",
     "registry": [
       {
         "Path": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsAI",
