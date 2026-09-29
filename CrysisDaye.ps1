@@ -9059,223 +9059,6 @@ function Invoke-Bolum5 {
 
 }
 
-function Invoke-AdobeShield {
-    <#
-    .SYNOPSIS
-        Adobe Acrobat Pro lisans dogrulama, AGS (Adobe Genuine Service), telemetri ve imza uyari pencerelerini engeller.
-    #>
-    [CmdletBinding()]
-    param(
-        [switch]$Undo
-    )
-
-    $hostsPath = Join-Path $env:SystemRoot "System32\drivers\etc\hosts"
-    $beginMark = "# === SECURECORE ADOBE SHIELD BASLANGIC ==="
-    $endMark   = "# === SECURECORE ADOBE SHIELD BITIS ==="
-
-    if ($Undo) {
-        if ($WhatIfPreference) {
-            Write-CoreLog "INFO" "[WHATIF] Adobe Shield geri alinacakti."
-            return
-        }
-
-        try {
-            if (Test-Path -LiteralPath $hostsPath) {
-                $hostsEnc = [Text.Encoding]::GetEncoding(28591)
-                $hostsAttr = (Get-ItemProperty -LiteralPath $hostsPath).Attributes
-                if ($hostsAttr -band [IO.FileAttributes]::ReadOnly) {
-                    [IO.File]::SetAttributes($hostsPath, [IO.FileAttributes]::Normal)
-                }
-                $content = [IO.File]::ReadAllText($hostsPath, $hostsEnc)
-                if ($content -match [regex]::Escape($beginMark)) {
-                    $pattern = '(?s)\r?\n?' + [regex]::Escape($beginMark) + '.*?' + [regex]::Escape($endMark) + '\r?\n?'
-                    $cleaned = [regex]::Replace($content, $pattern, "`r`n")
-                    [IO.File]::WriteAllText($hostsPath, $cleaned, $hostsEnc)
-                    ipconfig /flushdns | Out-Null
-                }
-            }
-
-            foreach ($svc in @('AGSService', 'AdobeARMservice', 'AdobeUpdateService', 'AGMService')) {
-                if (Get-Service -Name $svc -ErrorAction SilentlyContinue) {
-                    try {
-                        Set-Service -Name $svc -StartupType Manual -ErrorAction SilentlyContinue
-                    } catch { $null = $_ }
-                }
-            }
-
-            if (Get-Command "Remove-NetFirewallRule" -ErrorAction SilentlyContinue) {
-                Remove-NetFirewallRule -DisplayName "SecureCore_Adobe_Genuine_Block" -ErrorAction SilentlyContinue
-            }
-
-            Write-CoreLog "OK" "[ADOBE] Adobe Shield engellemeleri kaldirildi (hosts + servisler eski haline getirildi)."
-        } catch {
-            Write-CoreLog "WARN" "[ADOBE] Adobe Shield geri alma uyarisi: $($_.Exception.Message)"
-        }
-        return
-    }
-
-    if ($WhatIfPreference) {
-        Write-CoreLog "INFO" "[WHATIF] Adobe Genuine Service, telemetri, hosts bloklama ve FeatureLockdown uygulanacakti."
-        return
-    }
-
-    try {
-        Write-CoreLog "INFO" "[ADOBE] Adobe lisans ve imza dogrulama motoru engelleniyor..."
-
-        foreach ($procName in @('AGSService', 'AdobeGCClient', 'AGCInvokerUtility', 'AdobeIPCBroker', 'AdobeDesktopService', 'CCXProcess', 'CoreSync')) {
-            Get-Process -Name $procName -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
-        }
-
-        foreach ($svc in @('AGSService', 'AdobeARMservice', 'AdobeUpdateService', 'AGMService')) {
-            if (Get-Service -Name $svc -ErrorAction SilentlyContinue) {
-                Stop-Service -Name $svc -Force -ErrorAction SilentlyContinue
-                Set-Service -Name $svc -StartupType Disabled -ErrorAction SilentlyContinue
-                Write-CoreLog "OK" "[ADOBE] Servis devre disi birakildi: $svc"
-            }
-        }
-
-        if (Get-Command "Disable-ScheduledTask" -ErrorAction SilentlyContinue) {
-            foreach ($taskPath in @('Adobe Acrobat Update Task', 'AdobeGCInvoker-1.0', 'Adobe-GC-Invoker-1.0', 'Adobe Genuine Software Integrity Service')) {
-                try {
-                    Disable-ScheduledTask -TaskName $taskPath -ErrorAction SilentlyContinue | Out-Null
-                } catch { $null = $_ }
-            }
-        }
-
-        $adobeDomains = @(
-            "127.0.0.1 ic.adobe.io",
-            "127.0.0.1 cc-api-data.adobe.io",
-            "127.0.0.1 genuine.adobe.com",
-            "127.0.0.1 prod.adobegenuine.com",
-            "127.0.0.1 services.adobegenuine.com",
-            "127.0.0.1 lcs-cpc.adobe.io",
-            "127.0.0.1 lcs-robs.adobe.io",
-            "127.0.0.1 na1r.services.adobe.com",
-            "127.0.0.1 photoshop.adobe.io",
-            "127.0.0.1 armmf.adobe.com",
-            "127.0.0.1 oobe.adobe.com",
-            "127.0.0.1 ans.oobe.adobe.com",
-            "127.0.0.1 lm.licenses.adobe.com",
-            "127.0.0.1 lmlicenses.wip4.adobe.com",
-            "127.0.0.1 hcs.adobe.io",
-            "127.0.0.1 ereg.adobe.com",
-            "127.0.0.1 activate.adobe.com",
-            "127.0.0.1 wip3.adobe.com",
-            "127.0.0.1 eregl.adobe.com",
-            "127.0.0.1 hlrcv.stage.adobe.com",
-            "127.0.0.1 na2m-pr.licenses.adobe.com",
-            "127.0.0.1 adobestats.adobe.com",
-            "127.0.0.1 static.adobelogin.com",
-            "127.0.0.1 ims-na1.adobelogin.com",
-            "127.0.0.1 bam.nr-data.net",
-            "127.0.0.1 assets.adobedtm.com",
-            "127.0.0.1 sstats.adobe.com",
-            "127.0.0.1 geo2.adobe.com",
-            "127.0.0.1 1hzopx6nx7.adobe.io",
-            "127.0.0.1 dns.adobe.com",
-            "127.0.0.1 adobe.demdex.net",
-            "127.0.0.1 dpm.demdex.net",
-            "127.0.0.1 3dns-2.adobe.com",
-            "127.0.0.1 3dns-3.adobe.com",
-            "127.0.0.1 activate-sea.adobe.com",
-            "127.0.0.1 activate-sjc0.adobe.com",
-            "127.0.0.1 adobe-dns.adobe.com",
-            "127.0.0.1 adobe-dns-2.adobe.com",
-            "127.0.0.1 adobe-dns-3.adobe.com",
-            "127.0.0.1 ereg.wip3.adobe.com",
-            "127.0.0.1 hl2rcv.adobe.com",
-            "127.0.0.1 pratiche.adobe.com",
-            "127.0.0.1 wip.adobe.com",
-            "127.0.0.1 wip1.adobe.com",
-            "127.0.0.1 wip2.adobe.com",
-            "127.0.0.1 wip4.adobe.com",
-            "127.0.0.1 wwis-dubc1-vip60.adobe.com",
-            "127.0.0.1 edge.adobedc.net",
-            "127.0.0.1 crl.adobe.com",
-            "127.0.0.1 licensing.adobe.com",
-            "127.0.0.1 genuine-software.adobe.com",
-            "127.0.0.1 genuine.adobe.io",
-            "127.0.0.1 trial-adobegenuine.com",
-            "127.0.0.1 cc-api-data.adobe.io",
-            "127.0.0.1 activate-sea.adobe.com",
-            "127.0.0.1 activate-sjc0.adobe.com",
-            "127.0.0.1 adobe-dns.adobe.com",
-            "127.0.0.1 adobe-dns-2.adobe.com",
-            "127.0.0.1 adobe-dns-3.adobe.com",
-            "127.0.0.1 ereg.adobe.com",
-            "127.0.0.1 hl2rcv.adobe.com",
-            "127.0.0.1 lmlicenses.wip4.adobe.com",
-            "127.0.0.1 lm.licenses.adobe.com",
-            "127.0.0.1 na1r.services.adobe.com",
-            "127.0.0.1 na2m-pr.licenses.adobe.com",
-            "127.0.0.1 pratiche.adobe.com",
-            "127.0.0.1 wip.adobe.com",
-            "127.0.0.1 wip1.adobe.com",
-            "127.0.0.1 wip2.adobe.com",
-            "127.0.0.1 wip3.adobe.com",
-            "127.0.0.1 wip4.adobe.com",
-            "127.0.0.1 79434.adobe.io",
-            "127.0.0.1 access.adobe.com",
-            "127.0.0.1 acrobat.adobe.com"
-        )
-
-        $hostsEnc = [Text.Encoding]::GetEncoding(28591)
-        if (Test-Path -LiteralPath $hostsPath) {
-            $hostsAttr = (Get-ItemProperty -LiteralPath $hostsPath).Attributes
-            if ($hostsAttr -band [IO.FileAttributes]::ReadOnly) {
-                [IO.File]::SetAttributes($hostsPath, [IO.FileAttributes]::Normal)
-            }
-            $existingContent = [IO.File]::ReadAllText($hostsPath, $hostsEnc)
-        } else {
-            $existingContent = ""
-        }
-
-        if ($existingContent -match [regex]::Escape($beginMark)) {
-            $pattern = '(?s)\r?\n?' + [regex]::Escape($beginMark) + '.*?' + [regex]::Escape($endMark) + '\r?\n?'
-            $existingContent = [regex]::Replace($existingContent, $pattern, "`r`n")
-        }
-
-        $blockContent = "`r`n$beginMark`r`n" + ($adobeDomains | Select-Object -Unique | Out-String).TrimEnd() + "`r`n$endMark`r`n"
-        $newContent = ($existingContent.TrimEnd() + "`r`n" + $blockContent)
-        [IO.File]::WriteAllText($hostsPath, $newContent, $hostsEnc)
-        ipconfig /flushdns | Out-Null
-        Write-CoreLog "OK" "[ADOBE] Adobe AGS ve telemetri domainleri hosts dosyasina eklendi."
-
-        # FeatureLockdown ve imza ilkeleri
-        Set-RegistryValue -Path "HKLM:\SOFTWARE\Policies\Adobe\Adobe Acrobat\DC\FeatureLockdown" -Name "bUpdater" -Value 0 -Type "DWord"
-        Set-RegistryValue -Path "HKLM:\SOFTWARE\Policies\Adobe\Adobe Acrobat\DC\FeatureLockdown" -Name "bToggleWebConnectors" -Value 0 -Type "DWord"
-        Set-RegistryValue -Path "HKLM:\SOFTWARE\Policies\Adobe\Adobe Acrobat\DC\FeatureLockdown" -Name "bToggleAdobeDocumentCloud" -Value 0 -Type "DWord"
-        Set-RegistryValue -Path "HKLM:\SOFTWARE\Policies\Adobe\Adobe Acrobat\DC\FeatureLockdown" -Name "bDisableJavaScript" -Value 1 -Type "DWord"
-        Set-RegistryValue -Path "HKLM:\SOFTWARE\Policies\Adobe\Adobe Acrobat\DC\FeatureLockdown" -Name "iProtectedView" -Value 2 -Type "DWord"
-        Set-RegistryValue -Path "HKLM:\SOFTWARE\Policies\Adobe\Adobe Acrobat\DC\FeatureLockdown" -Name "bUsageMeasurement" -Value 0 -Type "DWord"
-        Set-RegistryValue -Path "HKLM:\SOFTWARE\Policies\Adobe\Acrobat Reader\DC\FeatureLockdown" -Name "bUpdater" -Value 0 -Type "DWord"
-        Set-RegistryValue -Path "HKLM:\SOFTWARE\Policies\Adobe\Acrobat Reader\DC\FeatureLockdown" -Name "bDisableJavaScript" -Value 1 -Type "DWord"
-        Set-RegistryValue -Path "HKLM:\SOFTWARE\Policies\Adobe\Acrobat Reader\DC\FeatureLockdown" -Name "iProtectedView" -Value 2 -Type "DWord"
-        Set-RegistryValue -Path "HKLM:\SOFTWARE\Policies\Adobe\Acrobat Reader\DC\FeatureLockdown" -Name "bUsageMeasurement" -Value 0 -Type "DWord"
-        Set-RegistryValue -Path "HKCU:\Software\Adobe\Adobe Acrobat\DC\Security\cDigSig\cAdobeDownload" -Name "bAskBeforeInstalling" -Value 0 -Type "DWord"
-        Set-RegistryValue -Path "HKCU:\Software\Adobe\Adobe Acrobat\DC\Security\cDigSig\cAdobeDownload" -Name "bLoadSettingsFromURL" -Value 0 -Type "DWord"
-        Set-RegistryValue -Path "HKCU:\Software\Adobe\Adobe Acrobat\DC\AVGeneral" -Name "bSuppressCheckForUpdates" -Value 1 -Type "DWord"
-
-        if (Get-Command "New-NetFirewallRule" -ErrorAction SilentlyContinue) {
-            Get-NetFirewallRule -DisplayName "SecureCore_Adobe_Genuine_Block" -ErrorAction SilentlyContinue | Remove-NetFirewallRule -ErrorAction SilentlyContinue
-            $commonAgsPaths = @(
-                "$env:ProgramFiles (x86)\Common Files\Adobe\Adobe Desktop Common\AdobeGenuineClient\AGSService.exe",
-                "$env:ProgramFiles (x86)\Common Files\Adobe\AdobeGCClient\AdobeGCClient.exe",
-                "$env:ProgramFiles\Common Files\Adobe\Adobe Desktop Common\AdobeGenuineClient\AGSService.exe",
-                "$env:ProgramFiles\Common Files\Adobe\AdobeGCClient\AdobeGCClient.exe"
-            )
-            foreach ($exePath in $commonAgsPaths) {
-                if (Test-Path -LiteralPath $exePath -PathType Leaf) {
-                    New-NetFirewallRule -DisplayName "SecureCore_Adobe_Genuine_Block" -Direction Outbound -Program $exePath -Action Block -Profile Any -ErrorAction SilentlyContinue | Out-Null
-                }
-            }
-        }
-        Write-CoreLog "OK" "[ADOBE] Adobe Lisans & AGS & Telemetri Kalkani tam basariyla uygulandi."
-    } catch {
-        Write-CoreLog "WARN" "[ADOBE] Adobe Shield uygulanirken hata: $($_.Exception.Message)"
-    }
-}
-
 function Invoke-Bolum6 {
     <#
     .SYNOPSIS
@@ -9579,8 +9362,6 @@ catch {
         }
     }
 
-    # Adobe Lisans, AGS ve Telemetri Kalkanı
-    Invoke-AdobeShield
 
 }
 
@@ -10831,8 +10612,6 @@ function Show-CommandHelp {
         'tripwire         : ADS/honeypot alarmlarini goster',
         'otokapat         : Zamanli kapatma kur',
         'iptalkapat       : Zamanli kapatmayi iptal et',
-        'adobe-engelle    : Adobe lisans/AGS/telemetri baglantilarini engelle (hosts + servis)',
-        'adobe-ac         : Adobe engellemelerini geri al (hosts + servisler eski haline)'
     )
     Write-Host "SECURE_CORE - Terminal komutlari:" -ForegroundColor Cyan
     foreach ($k in $komutlar) { Write-Host "  $k" }
@@ -11324,8 +11103,6 @@ function dpi-test          { if (Import-SecureCoreTools) { Test-DpiStatus @args 
 function youtube-fix       { if (Import-SecureCoreTools) { Start-DpiYoutube @args } }
 function dpi-servis-ac     { if (Import-SecureCoreTools) { Install-DpiService @args } }
 function dpi-servis-kapat  { if (Import-SecureCoreTools) { Uninstall-DpiService @args } }
-function adobe-engelle     { Invoke-AdobeShield @args }
-function adobe-ac          { Invoke-AdobeShield -Undo @args }
 '@
 
     try {

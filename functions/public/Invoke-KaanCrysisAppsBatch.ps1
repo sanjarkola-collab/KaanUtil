@@ -26,7 +26,7 @@
     # fonksiyon depoda HIC TANIMLI DEGIL (yalniz bir test mock'unda vardi), bu yuzden
     # adim her calismada istisna firlatip yalnizca uyari birakiyordu - IDM hicbir zaman
     # kurulmuyordu. Katalogdaki gercek giris kullaniliyor (Tonec.InternetDownloadManager).
-    Write-Host "`n[1/8] Internet Download Manager (Tonec)..." -ForegroundColor Yellow
+    Write-Host "`n[1/7] Internet Download Manager (Tonec)..." -ForegroundColor Yellow
     try {
         Install-KaanCatalogApplication -Key "internetdownloadmanager" -DryRun:$isDryRun
     } catch {
@@ -35,7 +35,7 @@
 
     # 2. Temel Sistem & Arşiv Araçları (7-Zip, Everything, WizTree)
     $systemTools = @("7zip", "everything", "wiztree")
-    Write-Host "`n[2/8] Temel Sistem Araclari (7-Zip, Everything, WizTree)..." -ForegroundColor Yellow
+    Write-Host "`n[2/7] Temel Sistem Araclari (7-Zip, Everything, WizTree)..." -ForegroundColor Yellow
     foreach ($tool in $systemTools) {
         try {
             Install-KaanCatalogApplication -Key $tool -DryRun:$isDryRun
@@ -45,7 +45,7 @@
     }
 
     # 3. İndirme & Torrent İstemcisi (qBittorrent Enhanced / Motrix)
-    Write-Host "`n[3/8] Gelismis Indirme & Torrent Istemcisi..." -ForegroundColor Yellow
+    Write-Host "`n[3/7] Gelismis Indirme & Torrent Istemcisi..." -ForegroundColor Yellow
     try {
         Install-KaanCatalogApplication -Key "qbittorrent" -DryRun:$isDryRun
         Install-KaanCatalogApplication -Key "motrix" -DryRun:$isDryRun
@@ -54,7 +54,7 @@
     }
 
     # 4. Yüksek Hızlı Tarayıcı (Thorium / Brave)
-    Write-Host "`n[4/8] Hizli & Guvenli Tarayici..." -ForegroundColor Yellow
+    Write-Host "`n[4/7] Hizli & Guvenli Tarayici..." -ForegroundColor Yellow
     try {
         Install-KaanCatalogApplication -Key "thorium" -DryRun:$isDryRun
     } catch {
@@ -66,7 +66,7 @@
     }
 
     # 5. İletişim & Oyun Platformları (Discord, Steam)
-    Write-Host "`n[5/8] Iletisim & Oyun Platformlari (Discord, Steam)..." -ForegroundColor Yellow
+    Write-Host "`n[5/7] Iletisim & Oyun Platformlari (Discord, Steam)..." -ForegroundColor Yellow
     try {
         Install-KaanCatalogApplication -Key "discord" -DryRun:$isDryRun
         Install-KaanCatalogApplication -Key "steam" -DryRun:$isDryRun
@@ -75,7 +75,7 @@
     }
 
     # 6. Müzik & Medya (Spotify / SpotX)
-    Write-Host "`n[6/8] Muzik & Medya Araclari (Spotify / SpotX)..." -ForegroundColor Yellow
+    Write-Host "`n[6/7] Muzik & Medya Araclari (Spotify / SpotX)..." -ForegroundColor Yellow
     try {
         Install-KaanCatalogApplication -Key "spotify" -DryRun:$isDryRun
     } catch {
@@ -83,19 +83,11 @@
     }
 
     # 7. Güvenlik & Süreç İnceleme (System Informer)
-    Write-Host "`n[7/8] Guvenlik & Surec Inceleme (System Informer)..." -ForegroundColor Yellow
+    Write-Host "`n[7/7] Guvenlik & Surec Inceleme (System Informer)..." -ForegroundColor Yellow
     try {
         Install-KaanCatalogApplication -Key "systeminformer" -DryRun:$isDryRun
     } catch {
         Write-Warning "System Informer kurulumunda uyari: $($_.Exception.Message)"
-    }
-
-    # 8. Lisans Dosyaları (WinRAR & Revo Pro)
-    Write-Host "`n[8/8] WinRAR & Revo Uninstaller Pro Lisans Kalkanlari..." -ForegroundColor Yellow
-    try {
-        Install-KaanLicenses -DryRun:$isDryRun
-    } catch {
-        Write-Warning "Lisans kalkaninda uyari: $($_.Exception.Message)"
     }
 
     Write-Host "`n====================================================================" -ForegroundColor Cyan

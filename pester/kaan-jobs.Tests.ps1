@@ -324,14 +324,6 @@ Describe "Crysis buttons and switches" {
             $Kind -eq "Configs" -and (@($Keys) -join ",") -eq "WPFRunDriverManager" -and $ToggleStates.Count -eq 0
         }
     }
-
-    It "routes the Install tab's license button to the CrysisConfig licenses action" {
-        Invoke-WPFButton -Button "WPFInstallLicenses"
-
-        Should -Invoke Start-KaanCrysisApplyJob -Times 1 -Exactly -ParameterFilter {
-            (@($Keys) -join ",") -eq "WPFCrysisKaanLicenses"
-        }
-    }
 }
 
 Describe "DryRun switch" {

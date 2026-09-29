@@ -117,25 +117,6 @@
             Step-WinUtilJob -Status "Installed Scoop packages ($completedPackages/$totalPackages)" -Percent ([int](($completedPackages / $totalPackages) * 100))
         }
 
-        # Lisansli uygulamalar (WinRAR, Revo Uninstaller Pro) kurulduysa lisans motorunu otomatik tetikle
-        $needsLicense = $false
-        foreach ($pkg in $PackagesToInstall) {
-            $wId = [string]$pkg.winget
-            $content = [string]$pkg.content
-            if ($wId -match 'RevoUninstallerPro' -or $wId -match 'RARLab\.WinRAR' -or $content -match 'Revo' -or $content -match 'WinRAR') {
-                $needsLicense = $true
-                break
-            }
-        }
-        if ($needsLicense) {
-            try {
-                Write-WinUtilLog -Component "Install" -Message "Lisansli urun kurulumu tespit edildi. Kaan Lisanslama motoru calistiriliyor..."
-                Install-KaanLicenses
-            } catch {
-                Write-WinUtilLog -Component "Install" -Message "Lisans uygulama asamasinda hata: $($_.Exception.Message)"
-            }
-        }
-
         Complete-WinUtilPackageRun -Action "Install" -Results $results
     }
 }

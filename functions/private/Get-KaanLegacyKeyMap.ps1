@@ -43,7 +43,6 @@ function Get-KaanLegacyKeyMap {
     & $add "WPFInstallNextDnsStrict" @("WPFCrysisNextDnsStrict")
     & $add "WPFInstallCloudflareDoH" @("WPFCrysisCloudflareDoH")
     & $add "WPFInstallOfficeProPlus" @("WPFCrysisOfficeProPlus")
-    & $add "WPFInstallKaanLicenses" @("WPFCrysisKaanLicenses")
     & $add "WPFInstallKaanSysmon" @("WPFCrysisKaanSysmon")
     & $add "WPFInstallSysmonModular" @("WPFCrysisSysmonModular")
 
@@ -82,7 +81,6 @@ function Get-KaanLegacyKeyMap {
     & $add "WPFTweaksVbsHvciAudit" @("WPFRunSecurityDashboard")
     # The Secure Boot / TPM / VBS / HVCI audit was a subset of the security dashboard
     & $add "WPFRunVbsAudit" @("WPFRunSecurityDashboard")
-    & $add "WPFTweaksBlockAdobeNet" @("WPFAdobeShield")
     # Invoke-KaanAiDebloat covered Recall, Click to Do, Copilot, the Paint/Notepad/Edge AI
     # features and the OFGB set; each now has its own entry.
     & $add "WPFTweaksAiRecallDebloat" @(

@@ -23,10 +23,6 @@ powershell -ExecutionPolicy Bypass -File scripts\driverguncelle.ps1 -Install -Of
 
 Ayrıntı: `Get-Help .\scripts\driverguncelle.ps1 -Full`
 
-## Lisans dosyaları
-
-WinRAR (`rarreg.key`) ve Revo Uninstaller Pro (`revouninstallerpro5.lic`) lisansları kullanıcının `Belgeler\Licenses` klasöründen okunur; depoda lisans yoktur.
-
 ## Geliştirme
 
 ```

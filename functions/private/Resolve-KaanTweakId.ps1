@@ -68,9 +68,7 @@ function Resolve-KaanTweakId {
             @("DisableCpuParking", "WPFTweaksDisableCpuParking"),
             @("CpuParking", "WPFTweaksDisableCpuParking"),
             @("OptimizeTimerBcd", "WPFTweaksOptimizeTimerBcd"),
-            @("TimerBcd", "WPFTweaksOptimizeTimerBcd"),
-            @("BlockAdobeNet", "WPFAdobeShield"),
-            @("AdobeShield", "WPFAdobeShield")
+            @("TimerBcd", "WPFTweaksOptimizeTimerBcd")
         )) {
         $shortIds[$pair[0]] = $pair[1]
     }

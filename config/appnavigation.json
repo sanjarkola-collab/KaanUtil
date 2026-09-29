@@ -20,13 +20,6 @@
     "Order": "3",
     "Description": "Upgrade all applications to the latest version"
   },
-  "WPFInstallLicenses": {
-    "Content": "Lisanslari Kur (WinRAR/Revo)",
-    "Category": "____Actions",
-    "Type": "Button",
-    "Order": "4",
-    "Description": "WinRAR ve Revo Uninstaller Pro lisans anahtarlarini yukler ve etkinlestirir"
-  },
   "WingetRadioButton": {
     "Content": "WinGet",
     "Category": "__Package Manager",

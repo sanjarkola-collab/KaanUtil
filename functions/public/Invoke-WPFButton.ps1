@@ -49,10 +49,8 @@
     $isCrysisWork = $crysisEntry -and ($crysisEntry.Type -eq "Button" -or $crysisEntry.Type -eq "ToggleButton")
 
     # A CrysisConfig button or switch, or a button elsewhere that runs one of its actions. The
-    # action has one owner, the CrysisConfig entry, so the Install tab's license button does
-    # exactly what 'WPFCrysisKaanLicenses' does.
+    # action has one owner, the CrysisConfig entry.
     $crysisActionKey = switch ($Button) {
-        "WPFInstallLicenses" { "WPFCrysisKaanLicenses" }
         # The driver panel's repair button is the CrysisConfig driver repair card
         "WPFDriverRepairNow" { "WPFRunDriverRepair" }
         default { if ($isCrysisWork) { $Button } else { $null } }

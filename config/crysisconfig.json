@@ -310,34 +310,6 @@
     "Order": "1",
     "Category": "01__Kurumsal Araclar & Lisanslama"
   },
-  "WPFCrysisKaanLicenses": {
-    "Content": "WinRAR & Revo Pro Lisanslarini Yukle",
-    "Panel": "1",
-    "Description": "Gomulu WinRAR (rarreg.key) ve Revo Uninstaller Pro (.lic) lisans dosyalarini ilgili Program Files/ProgramData dizinlerine yerlestirir.",
-    "Icon": "🔑",
-    "Chip": "tweak",
-    "Tags": ["Reversible"],
-    "Risk": "caution",
-    "Source": "Yalnizca lisans dosyasi kopyalar; ikili dosya YAMALAMAZ ve aktivasyon atlatma calistirmaz.",
-    "function": "Invoke-KaanCrysisConfigAction",
-    "Type": "Checkbox",
-    "Order": "2",
-    "Category": "01__Kurumsal Araclar & Lisanslama"
-  },
-  "WPFAdobeShield": {
-    "Content": "Adobe Lisans & AGS & İmza Doğrulama Kalkanı",
-    "Panel": "1",
-    "Description": "Adobe Acrobat Pro/DC arka plan lisans sorgulama servislerini (AGS), telemetri bağlantılarını, hosts kayıtlarını ve açılış imza doğrulama uyarı pencerelerini engeller.",
-    "Icon": "🛡",
-    "Chip": "hardening",
-    "Tags": ["Privacy", "Network", "Reversible"],
-    "Risk": "caution",
-    "Source": "functions/public/Invoke-KaanAdobeShield.ps1. hosts dosyasi Latin-1 (28591) ile okunup yazilir: hosts ANSI/OEM'dir, UTF-8 olarak okumak ASCII disi baytlari BOZAR.",
-    "function": "Invoke-KaanCrysisConfigAction",
-    "Type": "Checkbox",
-    "Order": "3",
-    "Category": "01__Kurumsal Araclar & Lisanslama"
-  },
   "WPFRunSecurityDashboard": {
     "Content": "Kapsamlı Güvenlik Gösterge Paneli (Skor 0-100)",
     "Panel": "1",

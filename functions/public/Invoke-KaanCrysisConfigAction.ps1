@@ -202,7 +202,6 @@ function Invoke-KaanCrysisConfigAction {
             "RemoveCanarySentry" { Invoke-KaanCanarySentry -Decommission -DryRun:$isDryRun }
             "UninstallSysmon" { Uninstall-KaanSysmon -DryRun:$isDryRun }
             "ResetWallpaper" { Reset-KaanWallpaper -DryRun:$isDryRun }
-            "AdobeShield" { Invoke-KaanAdobeShield -Undo -DryRun:$isDryRun }
         }
         if (Test-KaanActionFailed $undoResult) {
             Write-KaanUiLog -Level "WARN" -Component "CrysisConfig" -Message "Geri alma basarisiz veya uyarili sonuc bildirdi: $ActionKey"
@@ -312,17 +311,6 @@ function Invoke-KaanCrysisConfigAction {
             if ($officeResult -eq $true -and -not $isDryRun) { Get-KaanOfficeStatus | Out-Null }
             $officeResult
         }
-        "WPFCrysisKaanLicenses" {
-            $licResult = Install-KaanLicenses -DryRun:$isDryRun
-            if ($null -ne $sync.Form -and -not $isDryRun) {
-                if ($licResult) {
-                    Show-WinUtilMessage -Message "WinRAR ve Revo Uninstaller Pro lisanslari basariyla uygulandi ve etkinlestirildi!" -Title "Kaan Lisans Motoru" -Button "OK" -Icon "Information"
-                } else {
-                    Show-WinUtilMessage -Message "Lisans dosyalari uygulanamadi. Lutfen 'Belgeler\Licenses' klasorunde rarreg.key veya revouninstallerpro5.lic dosyalarinizin bulundugundan emin olun." -Title "Lisans Uyarisi" -Button "OK" -Icon "Warning"
-                }
-            }
-            $licResult
-        }
         "WPFRunDevPortAudit" {
             $audit = Get-KaanDeveloperPortListenerAudit -DryRun:$isDryRun
             if ($null -ne $sync.Form -and -not $isDryRun -and $audit) {
@@ -340,9 +328,6 @@ function Invoke-KaanCrysisConfigAction {
         }
         "WPFUninstallSysmon" {
             Uninstall-KaanSysmon -DryRun:$isDryRun
-        }
-        "WPFAdobeShield" {
-            Invoke-KaanAdobeShield -DryRun:$isDryRun
         }
         "WPFCrysisKaanSysmon" {
             Install-KaanSysmon -RuleSet "SwiftOnSecurity" -DryRun:$isDryRun

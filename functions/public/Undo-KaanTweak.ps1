@@ -69,7 +69,6 @@ function Undo-KaanTweak {
         $undoActions["WPFPagefileOptimize"] = "WPFResetPagefile"
         $undoActions["WPFCrysisKaanSysmon"] = "WPFUninstallSysmon"
         $undoActions["WPFCrysisSysmonModular"] = "WPFUninstallSysmon"
-        $undoActions["WPFAdobeShield"] = "SelfUndo"
         foreach ($dpiKey in @("WPFAutoSelectDpi", "WPFDpiTurkTelekom", "WPFDpiTurkNet", "WPFDpiSuperonline", "WPFDpiVodafone", "WPFDpiMillenicom", "WPFDpiKablonet", "WPFDpiAggressive")) {
             $undoActions[$dpiKey] = "WPFDpiStop"
         }
