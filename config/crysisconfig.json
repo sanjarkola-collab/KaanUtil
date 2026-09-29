@@ -392,12 +392,12 @@
     "function": "Invoke-KaanCrysisConfigAction",
     "Type": "Button",
     "Order": "5",
-    "Category": "02__Siber Guvenlik & 256-Bit SSH"
+    "Category": "03__Siber Guvenlik & Stealer Korumasi"
   },
   "WPFDeployCanarySentry": {
     "Content": "Canary Sentry Tuzağı Kur (Anti-Stealer Honeypot)",
     "Panel": "1",
-    "Description": "InfoStealer zararlılarının taradığı cüzdan ve oturum dizinlerine hafif sahte tuzak dosyaları yerleştirir ve erişimi izler.",
+    "Description": "Ayri bir KaanDecoy klasorune sahte cuzdan, cerez ve Discord oturum dosyalari yerlestirir ve hash'lerini kaydeder. 'InfoStealer Taramasi' bu dosyalardan biri silinmis veya degistirilmisse bildirir (fidye yazilimi veya dosya toplayan zararli izi). Dosyalarin okunmasi izlenmez; gercek uygulama klasorlerine dokunulmaz. Geri Al tuzaklari ve kaydi kaldirir.",
     "Icon": "🍯",
     "Chip": "hardening",
     "Tags": ["Security", "Reversible"],

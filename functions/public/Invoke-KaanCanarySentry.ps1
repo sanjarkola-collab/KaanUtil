@@ -38,6 +38,11 @@
     $appData = [Environment]::GetFolderPath([Environment+SpecialFolder]::ApplicationData)
     $localAppData = [Environment]::GetFolderPath([Environment+SpecialFolder]::LocalApplicationData)
 
+    # Invoke-KaanStealerHunter reads this manifest and reports a decoy that was deleted or
+    # changed; without it that check never ran
+    $vaultDir = Join-Path ([Environment]::GetFolderPath([Environment+SpecialFolder]::UserProfile)) '.kaan_canary_vault'
+    $manifestFile = Join-Path $vaultDir 'canary_manifest.json'
+
     $decoyPaths = @(
         "$appData\KaanDecoy\Electrum\wallets\default_wallet",
         "$appData\KaanDecoy\Exodus\exodus.wallet\seed.seco",
@@ -53,6 +58,10 @@
                 if (Test-Path -LiteralPath $dir) {
                     try { Remove-Item -LiteralPath $dir -Recurse -Force -ErrorAction SilentlyContinue } catch { Write-KaanUiLog -Level "WARN" -Component "CanarySentry" -Message "Canary tuzak dizini kaldirilamadi ($dir): $($_.Exception.Message)" }
                 }
+            }
+            # Otherwise the next stealer scan would report every removed decoy as tampered
+            if (Test-Path -LiteralPath $vaultDir) {
+                try { Remove-Item -LiteralPath $vaultDir -Recurse -Force -ErrorAction Stop } catch { Write-KaanUiLog -Level "WARN" -Component "CanarySentry" -Message "Canary manifesti kaldirilamadi ($vaultDir): $($_.Exception.Message)" }
             }
         }
         Write-KaanUiLog -Level "SUCCESS" -Component "CanarySentry" -Message "Canary tuzaklari basariyla kaldirildi."
@@ -85,7 +94,22 @@
             }
         }
 
-        Write-KaanUiLog -Level "SUCCESS" -Component "CanarySentry" -Message "$deployedCount adet tuzak dosyasi yerlestirildi. NOT: bu tuzaklar PASIFTIR - erisimleri izleyen bir mekanizma yoktur; dosyalar adli inceleme icin referanstir."
+        if (-not $isDryRun) {
+            $manifest = @(foreach ($dp in $decoyPaths) {
+                    if (Test-Path -LiteralPath $dp -PathType Leaf) {
+                        [pscustomobject]@{ Name = (Split-Path -Leaf $dp); Path = $dp; Hash = (Get-FileHash -LiteralPath $dp -Algorithm SHA256).Hash }
+                    }
+                })
+            try {
+                $null = New-Item -ItemType Directory -Path $vaultDir -Force
+                # -InputObject keeps a one-item list a JSON array on Windows PowerShell 5.1
+                [IO.File]::WriteAllText($manifestFile, (ConvertTo-Json -InputObject $manifest -Depth 3), (New-Object System.Text.UTF8Encoding($false)))
+            } catch {
+                Write-KaanUiLog -Level "WARN" -Component "CanarySentry" -Message "Canary manifesti yazilamadi; tuzak degisiklik denetimi calismaz: $($_.Exception.Message)"
+            }
+        }
+
+        Write-KaanUiLog -Level "SUCCESS" -Component "CanarySentry" -Message "$deployedCount adet tuzak dosyasi yerlestirildi. Silinir veya degistirilirse 'InfoStealer Taramasi' bildirir; okunmalari izlenmez."
         return $true
     }
 

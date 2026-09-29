@@ -530,6 +530,62 @@
       }
     ]
   },
+  "WPFTweaksDefenderNetworkProtection": {
+    "Content": "Defender Ag Korumasi (zararli alan adlarini engelle)",
+    "Description": "Microsoft Defender Ag Korumasini engelleme kipinde acar: bilinen zararli, kimlik avi ve komuta-kontrol (C2) alan adlarina giden baglantilar tum uygulamalarda surucu katmaninda kesilir. InfoStealer'larin calinan veriyi gonderdigi sunuculara ulasmasini engeller. Defender gercek zamanli koruma ve bulut korumasi acik olmalidir. Tamper Protection acikken Get-MpPreference ile dogrulayin.",
+    "Icon": "🛡",
+    "Chip": "hardening",
+    "Tags": [
+      "Security",
+      "Tier 1",
+      "Reversible"
+    ],
+    "Risk": "safe",
+    "Source": "Microsoft Defender for Endpoint - Network protection (EnableNetworkProtection = 1)",
+    "Panel": "0",
+    "function": "Invoke-KaanCrysisTweak",
+    "Type": "Checkbox",
+    "Order": "18",
+    "Category": "Advanced SecureCore Sertlestirme",
+    "registry": [
+      {
+        "Path": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows Defender\\Windows Defender Exploit Guard\\Network Protection",
+        "Name": "EnableNetworkProtection",
+        "Type": "DWord",
+        "Value": 1,
+        "_OriginalValueNote": "Grup ilkesi yolu; varsayilanda ilke YOKTUR. 1 engelle, 2 yalniz denetle. Geri alma ilkeyi kaldirir, denetim Defender ayarina doner.",
+        "OriginalValue": "<RemoveEntry>"
+      }
+    ]
+  },
+  "WPFTweaksDefenderPuaProtection": {
+    "Content": "Istenmeyen Uygulama (PUA) Engelleme",
+    "Description": "Defender'in Potansiyel Olarak Istenmeyen Uygulama korumasini engelleme kipinde acar: paketlenmis reklam yazilimlari, tarayici ele geciren ve kripto madencisi iceren kurulumlar indirilirken ve calistirilirken engellenir. Stealer'larin sik kullandigi 'bedava arac' paketlerine karsi ek katmandir.",
+    "Icon": "🚫",
+    "Chip": "hardening",
+    "Tags": [
+      "Security",
+      "Tier 1",
+      "Reversible"
+    ],
+    "Risk": "safe",
+    "Source": "Microsoft Defender Antivirus - Potentially unwanted application protection (PUAProtection = 1)",
+    "Panel": "0",
+    "function": "Invoke-KaanCrysisTweak",
+    "Type": "Checkbox",
+    "Order": "19",
+    "Category": "Advanced SecureCore Sertlestirme",
+    "registry": [
+      {
+        "Path": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows Defender",
+        "Name": "PUAProtection",
+        "Type": "DWord",
+        "Value": 1,
+        "_OriginalValueNote": "Grup ilkesi yolu; varsayilanda ilke YOKTUR. 1 engelle, 2 yalniz denetle. Geri alma ilkeyi kaldirir.",
+        "OriginalValue": "<RemoveEntry>"
+      }
+    ]
+  },
   "WPFTweaksBrowserCredentialGuard": {
     "Content": "RDP: Devredilemez Kimlik Bilgisi Destegi (AllowProtectedCreds)",
     "Description": "'Uzak konak devredilemez kimlik bilgilerinin devredilmesine izin verir' ilkesini acar. Bu makineye Restricted Admin veya Remote Credential Guard ile yapilan RDP baglantilarinda parola ozetleri uzak makineye gonderilmez. Tarayiciyi veya yerel LSASS'i etkilemez.",

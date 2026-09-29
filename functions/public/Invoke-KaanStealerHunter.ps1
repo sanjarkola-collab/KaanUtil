@@ -21,16 +21,48 @@
     $userProfile = [Environment]::GetFolderPath([Environment+SpecialFolder]::UserProfile)
 
     # 1. Bellek & Süreç Taraması (Geçici ve Şüpheli Yollardan Çalışan EXE'ler)
+    #
+    # Iki katman:
+    #   - Gecici/paylasilan dizinler (TEMP, Windows\Temp, Users\Public): buradan calisan her
+    #     EXE supheli; imzali olsa bile (imzali dropper'lar yaygin).
+    #   - Kullanici uygulama dizinleri (AppData\Roaming, AppData\Local, ProgramData): Lumma,
+    #     RedLine, Vidar gibi stealer'larin en sik yerlestigi yerler; Discord, Spotify, Teams gibi
+    #     mesru uygulamalar da burada calisir. Yalnizca IMZASIZ veya imzasi GECERSIZ olanlar
+    #     raporlanir; boylece kor alan kapanir, yanlis alarm dusuk kalir.
+    $programData = [Environment]::GetFolderPath([Environment+SpecialFolder]::CommonApplicationData)
+    $windowsTemp = if (-not [string]::IsNullOrWhiteSpace($env:SystemRoot)) { Join-Path $env:SystemRoot 'Temp' } else { $null }
+    $tempRoots = @($tempPath, (Join-Path $localAppData 'Temp'), $windowsTemp) | Where-Object { -not [string]::IsNullOrWhiteSpace($_) }
+    $userAppRoots = @($appData, $localAppData, $programData) | Where-Object { -not [string]::IsNullOrWhiteSpace($_) }
+    $startsWithAny = {
+        param([string]$Value, [string[]]$Roots)
+        foreach ($root in $Roots) {
+            $prefix = $root.TrimEnd('\') + '\'
+            if ($Value.StartsWith($prefix, [System.StringComparison]::OrdinalIgnoreCase)) { return $true }
+        }
+        return $false
+    }
+    $signatureCache = @{}
+    # One finding per executable: a multi-process app (Electron, pip launchers) would otherwise
+    # list the same file once per process
+    $reportedPaths = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
     try {
         $processes = Get-CimInstance Win32_Process -ErrorAction SilentlyContinue
         foreach ($proc in $processes) {
             $path = [string]$proc.ExecutablePath
             if ([string]::IsNullOrWhiteSpace($path)) { continue }
 
-            $isSuspiciousPath = ($path.StartsWith($tempPath, [System.StringComparison]::OrdinalIgnoreCase)) -or `
-                                ($path.StartsWith("$localAppData\Temp", [System.StringComparison]::OrdinalIgnoreCase)) -or `
-                                ($path.StartsWith("$userProfile\AppData\Local\Programs\Common", [System.StringComparison]::OrdinalIgnoreCase)) -or `
-                                ($path.IndexOf('\Users\Public\', [System.StringComparison]::OrdinalIgnoreCase) -ge 0)
+            $inTemp = (& $startsWithAny $path $tempRoots) -or ($path.IndexOf('\Users\Public\', [System.StringComparison]::OrdinalIgnoreCase) -ge 0)
+            $inUserApps = -not $inTemp -and (& $startsWithAny $path $userAppRoots)
+            $signatureNote = ''
+            if ($inUserApps) {
+                if (-not $signatureCache.ContainsKey($path)) {
+                    $signatureCache[$path] = try { [string](Get-AuthenticodeSignature -LiteralPath $path -ErrorAction Stop).Status } catch { 'Unknown' }
+                }
+                # Valid: imzali ve zincir dogrulandi. Unknown: dosya okunamadi (silinmis olabilir).
+                $inUserApps = $signatureCache[$path] -ne 'Valid'
+                $signatureNote = " (imza: $($signatureCache[$path]))"
+            }
+            $isSuspiciousPath = $inTemp -or $inUserApps
 
             # Bilinen meşru sistem süreçleri ve geliştirici araçları hariç tutulur.
             #
@@ -51,20 +83,25 @@
                 $legitRoots += (Join-Path $localAppData 'Programs\Microsoft VS Code')
             }
 
+            # A temp directory is never a legitimate install root, even under %SystemRoot%
+            # (C:\Windows\Temp used to pass as 'legit' because it starts with C:\Windows).
             $isLegit = $false
-            foreach ($legitRoot in $legitRoots) {
-                if ($path.StartsWith($legitRoot, [System.StringComparison]::OrdinalIgnoreCase)) { $isLegit = $true; break }
+            if (-not $inTemp) {
+                foreach ($legitRoot in $legitRoots) {
+                    if ($path.StartsWith($legitRoot, [System.StringComparison]::OrdinalIgnoreCase)) { $isLegit = $true; break }
+                }
             }
 
-            if ($isSuspiciousPath -and -not $isLegit) {
+            if ($isSuspiciousPath -and -not $isLegit -and $reportedPaths.Add($path)) {
+                $where = if ($inTemp) { "gecici veya paylasilan bir dizinden" } else { "kullanici uygulama dizininden imzasiz olarak" }
                 $findings.Add([pscustomobject]@{
                     Category    = "Supheli Bellek Sureci"
                     Target      = "$($proc.Name) (PID: $($proc.ProcessId))"
                     Path        = $path
                     Severity    = "Yuksek"
-                    Description = "Surec gecici veya gizli kullanici dizininden calisiyor (Stealer/Dropper davranisi)."
+                    Description = "Surec $where calisiyor$signatureNote (Stealer/Dropper davranisi)."
                 })
-                Write-KaanUiLog -Level "WARN" -Component "StealerHunter" -Message "[TEHDIT] Supheli calisan surec: $($proc.Name) -> $path"
+                Write-KaanUiLog -Level "WARN" -Component "StealerHunter" -Message "[TEHDIT] Supheli calisan surec: $($proc.Name) -> $path$signatureNote"
             }
         }
     } catch { Write-KaanUiLog -Level "WARN" -Component "StealerHunter" -Message "Calisan surec taramasi tamamlanamadi: $($_.Exception.Message)" }
@@ -153,6 +190,12 @@
     )
     foreach ($cs in $credentialStagingPaths) {
         if (Test-Path -LiteralPath $cs) {
+            # A staging folder is a stealer's only once it holds something; installers leave
+            # empty ones (an empty %TEMP%\steam was reported as critical)
+            if ((Test-Path -LiteralPath $cs -PathType Container) -and
+                $null -eq (Get-ChildItem -LiteralPath $cs -Recurse -File -Force -ErrorAction SilentlyContinue | Select-Object -First 1)) {
+                continue
+            }
             $findings.Add([pscustomobject]@{
                 Category    = "Stealer Staging Dosyasi"
                 Target      = (Split-Path $cs -Leaf)
@@ -197,7 +240,8 @@
         if (Test-Path -LiteralPath $manifestFile) {
             $manifestContent = Get-Content -LiteralPath $manifestFile -Raw -Encoding UTF8 -ErrorAction SilentlyContinue
             if ($manifestContent) {
-                $manifestItems = @($manifestContent | ConvertFrom-Json -ErrorAction SilentlyContinue)
+                # Windows PowerShell 5.1 returns a JSON array as ONE object; unroll it so each decoy is checked
+                $manifestItems = @(($manifestContent | ConvertFrom-Json -ErrorAction SilentlyContinue) | ForEach-Object { $_ })
                 foreach ($item in $manifestItems) {
                     $cPath = [string]$item.Path
                     $cName = [string]$item.Name
