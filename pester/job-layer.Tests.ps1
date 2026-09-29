@@ -302,6 +302,27 @@ Describe "Start-WinUtilJob" {
         $script:sync.ActiveJob | Should -BeNullOrEmpty
     }
 
+    It "runs the body in the invariant culture start.ps1 pins, not the host's tr-TR" {
+        # Windows PowerShell 5.1 hands a pool pipeline the host culture; under tr-TR an upper-case
+        # 'I' does not fold to 'i', so culture-sensitive -match failed only inside jobs
+        Start-WinUtilJob -Name "Example" -ScriptBlock { } | Out-Null
+        $savedCulture = [System.Threading.Thread]::CurrentThread.CurrentCulture
+        try {
+            [System.Threading.Thread]::CurrentThread.CurrentCulture = 'tr-TR'
+            & $script:capturedRunspaceBody `
+                -JobName "Example" `
+                -JobBody '$global:KaanTestJobMatch = ''X.SUPERONLINE.NET'' -match ''superonline''' `
+                -JobParameters @{} `
+                -JobRestoresAppList $false `
+                -JobToken $script:capturedRunspaceArgs["JobToken"]
+        } finally {
+            [System.Threading.Thread]::CurrentThread.CurrentCulture = $savedCulture
+        }
+
+        $global:KaanTestJobMatch | Should -BeTrue
+        Remove-Variable -Name KaanTestJobMatch -Scope Global -ErrorAction SilentlyContinue
+    }
+
     It "does not let a stale worker replace the current job result" {
         Start-WinUtilJob -Name "Old" -ScriptBlock { } | Out-Null
         $oldToken = $script:capturedRunspaceArgs["JobToken"]

@@ -110,6 +110,12 @@ function Start-WinUtilJob {
         ) -ScriptBlock {
         param($JobName, $JobLabel, $JobBody, $JobParameters, $JobRestoresAppList, $JobToken, $TimingStartIndex)
 
+        # Windows PowerShell 5.1 gives every pipeline on a $Host pool the host's culture, so the
+        # pin from start.ps1 never reaches a job: under tr-TR 'X.SUPERONLINE.NET' -match
+        # 'superonline' was false here while true on PowerShell 7. A startup script or a separate
+        # statement is reset before the next pipeline; the pin holds only inside this scriptblock.
+        [System.Threading.Thread]::CurrentThread.CurrentCulture = [System.Globalization.CultureInfo]::InvariantCulture
+
         # Marks this runspace as the one doing the work, so the errors it logs count against this
         # job and not against whoever asked for it
         $global:WinUtilIsJobWorker = $true
