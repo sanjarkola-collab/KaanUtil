@@ -173,7 +173,8 @@
             }
             "12" {
                 Write-Host "`n  Zapret Profili Seçin:" -ForegroundColor Cyan
-                Write-Host "  [1] Genel (Varsayılan)"
+                Write-Host "  (Zapret kurulmaz; seçim GoodbyeDPI'nin karşılık gelen profiliyle uygulanır.)" -ForegroundColor DarkGray
+                Write-Host "  [1] Genel (Varsayılan, GoodbyeDPI TurkiyeGenel)"
                 Write-Host "  [2] Turkcell Superonline"
                 Write-Host "  [3] Türk Telekom"
                 Write-Host "  [4] Vodafone"
@@ -194,11 +195,9 @@
                     # kullanici TUI'de olumsuz bir sey gormuyordu.
                     $zApplied = Invoke-KaanZapretDpi -Profile $zProfile -DryRun:$sync.DryRun
                     if ($zApplied -eq $true) {
-                        Write-Host "`n  Zapret profili uygulandı: $zProfile" -ForegroundColor Green
+                        Write-Host "`n  GoodbyeDPI '$zProfile' karşılığıyla uygulandı." -ForegroundColor Green
                     } else {
-                        Write-Host "`n  [UYGULANMADI] Zapret profil uygulaması bu sürümde mevcut değil." -ForegroundColor Yellow
-                        Write-Host "  Sistemde hiçbir değişiklik yapılmadı." -ForegroundColor Yellow
-                        Write-Host "  Çalışan alternatif: DNS menüsündeki GoodbyeDPI kurulumu (Install-KaanGoodbyeDpi)." -ForegroundColor Cyan
+                        Write-Host "`n  [UYGULANMADI] GoodbyeDPI kurulumu başarısız oldu; ayrıntı günlükte." -ForegroundColor Yellow
                     }
                 } catch {
                     Write-Host "`n  Zapret uygulanamadı ($zProfile): $($_.Exception.Message)" -ForegroundColor Red

@@ -67,7 +67,7 @@ function Invoke-KaanZapretDpi {
         and create a supply-chain risk. Instead, the apply path now ROUTES to the actually
         working tool: Install-KaanGoodbyeDpi (downloads, verifies SHA-256, extracts, and
         registers the service). A profile-name mapping connects Zapret strategy names to
-        GoodbyeDPI-Turkey profile names where one exists; otherwise TurkiyeGenel is used.
+        GoodbyeDPI-Turkey profile names; 'General' is GoodbyeDPI's TurkiyeGenel profile.
     .PARAMETER Profile
         Strategy name. The apply path now routes to Install-KaanGoodbyeDpi with a mapped
         GoodbyeDPI-Turkey profile; only 'Stop' operates on the Zapret service directly.
@@ -147,28 +147,13 @@ function Invoke-KaanZapretDpi {
         }
     }
 
-    # Zapret profile arguments (SNI desynchronization & fake packet parameters)
-    $argsString = switch ($Profile) {
-        'Superonline' { '--wf-tcp=80,443 --wf-udp=443,53 --dpi-desync=fake,split2 --dpi-desync-ttl=4 --dpi-desync-fooling=md5sig' }
-        'Vodafone'    { '--wf-tcp=80,443 --wf-udp=443,53 --dpi-desync=fake,disorder2 --dpi-desync-ttl=5' }
-        'TurkTelekom' { '--wf-tcp=80,443 --wf-udp=443,53 --dpi-desync=fake,split --dpi-desync-ttl=3' }
-        'Aggressive'  { '--wf-raw=40 --wf-tcp=80,443 --wf-udp=443,53 --dpi-desync=fake,split2 --dpi-desync-autottl=2 --dpi-desync-fooling=badseq,md5sig' }
-        default       { '--wf-tcp=80,443 --wf-udp=443,53 --dpi-desync=fake,split2 --dpi-desync-ttl=4' }
-    }
+    # The apply path routes to the working GoodbyeDPI installer; Zapret itself is not installed
+    Write-KaanUiLog -Level "WARN"  -Component "ZapretDPI" -Message "Zapret profili uygulanmaz; islem GoodbyeDPI ile yapilir: Install-KaanGoodbyeDpi (indirme + SHA-256 dogrulama + servis kaydi)."
 
-    # From this point onward the apply path ROUTES to the working GoodbyeDPI installer
-    # instead of being a documented dead end. The $argsString above documents what the
-    # (unimplemented) Zapret strategy would have targeted.
-    $strategyDetail = "Secilen profil '$Profile' icin hedeflenen parametreler (Zapret): $argsString"
-
-    Write-KaanUiLog -Level "WARN"  -Component "ZapretDPI" -Message "Zapret profili uygulanmamaktadir; calisan GoodbyeDPI yolu aciklandi: Install-KaanGoodbyeDpi (indirme + SHA-256 dogrulama + servis kaydi)."
-    Write-KaanUiLog -Level "INFO"  -Component "ZapretDPI" -Message $strategyDetail
-    Write-KaanUiLog -Level "SUCCESS" -Component "GoodbyeDPI" -Message "Kullaniciya GoodbyeDPI yolu acildi; calisani GoodbyeDPI'dir, Zapret degil."
-
-    # Map Zapret strategy name -> GoodbyeDPI-Turkey profile name.
-    # Not all Zapret strategy names exist in goodbyedpi.json; where no mapping exists,
-    # fall back to the default GoodbyeDPI profile (TurkiyeGenel).
+    # Map Zapret strategy name -> GoodbyeDPI-Turkey profile name (config/goodbyedpi.json).
+    # 'General' is GoodbyeDPI's general Turkish profile.
     $gdpMap = @{
+        "General"        = "TurkiyeGenel"
         "Superonline"    = "Superonline"
         "Vodafone"       = "Vodafone"
         "TurkTelekom"    = "TurkTelekom"
@@ -177,10 +162,8 @@ function Invoke-KaanZapretDpi {
     }
     $gdpProfile = if ($autoFallbackDetected -and $autoFallbackDetected.Profile) {
         [string]$autoFallbackDetected.Profile
-    } elseif ($gdpMap.ContainsKey($Profile)) {
-        $gdpMap[$Profile]
     } else {
-        "TurkiyeGenel"
+        $gdpMap[$Profile]
     }
 
     if ($isDryRun) {
