@@ -153,8 +153,24 @@
                 foreach ($p in $props.PSObject.Properties) {
                     if ($p.Name -in @("PSPath", "PSParentPath", "PSChildName", "PSDrive", "PSProvider")) { continue }
                     $val = [string]$p.Value
-                    # Roaming: tr-TR'de -like 'ROAMING' yazimini eslestiremiyordu
-                    if ($val -like "*\Temp\*" -or [regex]::IsMatch($val, '\\AppData\\Roaming\\.*\.exe$', 'IgnoreCase, CultureInvariant') -or $val -like "*powershell*-enc*" -or $val -like "*mshta*") {
+                    # AppData\Roaming: onceki '*\AppData\Roaming\*.exe' deseni TUM degerin .exe ile
+                    # bitmesini istiyordu; olagan tirnakli ('"...\evil.exe"') veya argumanli kayit
+                    # hic yakalanmiyordu. Calistirilabilir dosya degerden ayiklanir ve surec
+                    # taramasindaki gibi yalnizca imzasi gecerli OLMAYAN dosya raporlanir
+                    # (Spotify, Discord, Teams gibi imzali uygulamalar sessiz kalir). Diskte
+                    # olmayan dosyaya isaret eden kalinti kayit etkin tehdit degildir.
+                    $roamingUnsigned = $false
+                    $exeMatch = [regex]::Match($val, '^\s*"?([^"]*?\.exe)\b', 'IgnoreCase, CultureInvariant')
+                    if ($exeMatch.Success) {
+                        $runExe = [Environment]::ExpandEnvironmentVariables($exeMatch.Groups[1].Value)
+                        if ($runExe.IndexOf('\AppData\Roaming\', [System.StringComparison]::OrdinalIgnoreCase) -ge 0 -and (Test-Path -LiteralPath $runExe -PathType Leaf)) {
+                            if (-not $signatureCache.ContainsKey($runExe)) {
+                                $signatureCache[$runExe] = try { [string](Get-AuthenticodeSignature -LiteralPath $runExe -ErrorAction Stop).Status } catch { 'Unknown' }
+                            }
+                            $roamingUnsigned = $signatureCache[$runExe] -ne 'Valid'
+                        }
+                    }
+                    if ($val -like "*\Temp\*" -or $roamingUnsigned -or $val -like "*powershell*-enc*" -or $val -like "*mshta*") {
                         $findings.Add([pscustomobject]@{
                             Category    = "Zararli Baslangic Kaliciligi"
                             Target      = $p.Name

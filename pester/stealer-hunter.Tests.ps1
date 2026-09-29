@@ -149,10 +149,14 @@ Describe "Invoke-KaanStealerHunter under tr-TR" {
         $script:processes = @()
         $script:existingPaths = @()
         $script:runKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
+        $script:runValue = $null
+        $script:signature = 'Valid'
         Mock Get-CimInstance { $script:processes } -ParameterFilter { $ClassName -eq 'Win32_Process' }
-        Mock Get-AuthenticodeSignature { [pscustomobject]@{ Status = 'Valid' } }
+        Mock Get-AuthenticodeSignature { [pscustomobject]@{ Status = $script:signature } }
+        Mock Get-ItemProperty { [pscustomobject]@{ Updater = $script:runValue } } -ParameterFilter { $LiteralPath -eq $script:runKey }
         Mock Test-Path { $script:existingPaths -contains $LiteralPath } -ParameterFilter {
-            $LiteralPath -like '*canary*' -or $LiteralPath -like 'HK*' -or $LiteralPath -like '*\discord*'
+            $LiteralPath -like '*canary*' -or $LiteralPath -like 'HK*' -or $LiteralPath -like '*\discord*' -or
+            "$LiteralPath".IndexOf('\AppData\Roaming\', [System.StringComparison]::OrdinalIgnoreCase) -ge 0
         }
     }
 
@@ -160,12 +164,28 @@ Describe "Invoke-KaanStealerHunter under tr-TR" {
         [System.Threading.Thread]::CurrentThread.CurrentCulture = $script:savedCulture
     }
 
-    It "flags a Run entry written as ...\APPDATA\ROAMING\...EXE" {
-        $script:existingPaths = @($script:runKey)
-        Mock Get-ItemProperty { [pscustomobject]@{ Updater = 'C:\USERS\X\APPDATA\ROAMING\EVIL.EXE' } } -ParameterFilter { $LiteralPath -eq $script:runKey }
+    It "flags an unsigned Run entry that is quoted, has arguments and is in capitals" {
+        $script:runValue = '"C:\USERS\X\APPDATA\ROAMING\EVIL.EXE" -silent'
+        $script:existingPaths = @($script:runKey, 'C:\USERS\X\APPDATA\ROAMING\EVIL.EXE')
+        $script:signature = 'NotSigned'
 
         @(Invoke-KaanStealerHunter | Where-Object Category -eq 'Zararli Baslangic Kaliciligi' | ForEach-Object Path) |
-            Should -Contain 'C:\USERS\X\APPDATA\ROAMING\EVIL.EXE'
+            Should -Contain $script:runValue
+    }
+
+    It "leaves a signed app that starts from Roaming alone" {
+        $script:runValue = '"C:\Users\X\AppData\Roaming\Spotify\Spotify.exe" --autostart --minimized'
+        $script:existingPaths = @($script:runKey, 'C:\Users\X\AppData\Roaming\Spotify\Spotify.exe')
+
+        @(Invoke-KaanStealerHunter | Where-Object Category -eq 'Zararli Baslangic Kaliciligi').Count | Should -Be 0
+    }
+
+    It "ignores a leftover Run entry whose file is gone" {
+        $script:runValue = 'C:\Users\X\AppData\Roaming\Old\old.exe'
+        $script:existingPaths = @($script:runKey)
+        $script:signature = 'NotSigned'
+
+        @(Invoke-KaanStealerHunter | Where-Object Category -eq 'Zararli Baslangic Kaliciligi').Count | Should -Be 0
     }
 
     It "flags a process whose command line reads LOGIN DATA" {
