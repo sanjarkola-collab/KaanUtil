@@ -65,7 +65,11 @@ function Get-KaanIspProfile {
 
     foreach ($sig in $signatures) {
         foreach ($name in $hopNames) {
-            if ($name -match $sig.Pattern) {
+            # Invariant IgnoreCase: tr-TR'de buyuk 'I' noktasiz kucuk i'ye katlandigi icin
+            # buyuk harfli PTR adlari ('...SUPERONLINE.NET') 'superonline'/'millenicom'
+            # gibi 'i' iceren desenlerle -match ile ESLESMIYORDU; ISS tespiti sessizce
+            # 'TurkiyeGenel' varsayilanina dusuyordu.
+            if ([regex]::IsMatch($name, $sig.Pattern, 'IgnoreCase, CultureInvariant')) {
                 $result.Isp        = $sig.Isp
                 $result.Profile    = $sig.Profile
                 $result.Method     = 'traceroute-ptr'
@@ -85,7 +89,7 @@ function Get-KaanIspProfile {
                 $hopNames.Add([string]$ptr)
                 $result.Hops = $hopNames.ToArray()
                 foreach ($sig in $signatures) {
-                    if ($ptr -match $sig.Pattern) {
+                    if ([regex]::IsMatch($ptr, $sig.Pattern, 'IgnoreCase, CultureInvariant')) {
                         $result.Isp        = $sig.Isp
                         $result.Profile    = $sig.Profile
                         $result.Method     = 'public-ip-ptr'
