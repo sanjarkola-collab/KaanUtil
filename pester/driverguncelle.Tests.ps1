@@ -195,6 +195,27 @@ Describe "driverguncelle" {
         Should -Invoke Get-KaanDriverProblemDevice -Times 0 -Exactly
     }
 
+    It "reports a refused elevation as a failure, not a leftover exit code" {
+        # the file is run as 'exit $LASTEXITCODE'; an unset code let a declined UAC prompt exit 0
+        Mock Test-KaanDriverAdmin { $false }
+        Mock Start-Process { throw 'The operation was canceled by the user.' }
+        $global:LASTEXITCODE = 0
+
+        driverguncelle -Install -Offline
+
+        $global:LASTEXITCODE | Should -Be 1
+    }
+
+    It "clears an earlier exit code once the elevated window has started" {
+        Mock Test-KaanDriverAdmin { $false }
+        Mock Start-Process { }
+        $global:LASTEXITCODE = 5
+
+        driverguncelle -Install -Offline
+
+        $global:LASTEXITCODE | Should -Be 0
+    }
+
     It "reports which devices were fixed" {
         $script:scan = 0
         Mock Get-KaanDriverProblemDevice {

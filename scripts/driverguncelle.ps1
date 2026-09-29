@@ -28,8 +28,8 @@
     üretici lisanslıdır ve git'e girmez.
 
     Profilden kullanım: bu dosya nokta ile yüklendiğinde (. .\driverguncelle.ps1) yalnızca
-    driverguncelle komutunu tanımlar, çalıştırmaz. Köprüyü kurmak için
-    scripts\Install-DriverGuncelleBridge.ps1 kullanılır.
+    driverguncelle komutunu tanımlar, çalıştırmaz. Köprüyü kurmak için:
+        . .\scripts\driverguncelle.ps1; Register-KaanDriverCommand -AllEditions
 
 .PARAMETER Install
     Planı uygular (DriverManager -Mode Repair: sorunlu ve sürücüsü eksik cihazlar). Yönetici gerekir;
@@ -222,11 +222,15 @@ function driverguncelle {
             if ($PSBoundParameters.ContainsKey($name) -and $PSBoundParameters[$name]) { $relaunch += "-$name" }
         }
         if ($PSBoundParameters.ContainsKey('DriversPath')) { $relaunch += @('-DriversPath', ('"{0}"' -f $DriversPath)) }
+        # Dosya olarak çalıştırılınca 'exit $LASTEXITCODE' bu değeri döndürür; atanmazsa önceki bir
+        # komutun kodu kalır ve reddedilen UAC isteği çağırana başarı gibi görünür
         try {
             Start-Process -FilePath (Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe') -ArgumentList $relaunch -Verb RunAs -ErrorAction Stop | Out-Null
             Write-Host 'Kurulum yönetici izni istiyor; yükseltilmiş pencerede devam ediliyor.' -ForegroundColor Yellow
+            $global:LASTEXITCODE = 0
         } catch {
             Write-Host "PowerShell'i Yönetici olarak açıp tekrar deneyin (yükseltme reddedildi)." -ForegroundColor Red
+            $global:LASTEXITCODE = 1
         }
         return
     }
