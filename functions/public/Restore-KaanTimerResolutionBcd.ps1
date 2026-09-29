@@ -11,6 +11,14 @@
         'disabledynamictick no' yerine DEGERI SILMEK dogrudur: Windows varsayilani
         "tanimsiz"dir, "no" degil. Deger birakmak BCD'de gereksiz bir girdi olur.
         Ayni sey useplatformclock icin de gecerli.
+
+        Birebir geri alma: Set-KaanTimerResolutionBcd'nin yazdigi
+        TimerBcdState_*.json varsa YALNIZ oradaki ogeler, kaydedilen onceki
+        durumlarina dondurulur (onceden var olan useplatformclock geri yazilir,
+        uygulamanin dokunmadigi degerlere dokunulmaz) ve kayit '.restored'
+        olarak emekliye ayrilir. Kayit yoksa (eski surumle uygulanmis) yukaridaki
+        varsayilanlara donus uygulanir; kayit zaten geri yuklenmisse hicbir sey
+        yapilmaz.
     #>
     [CmdletBinding()]
     param(
@@ -22,6 +30,77 @@
 
     $overallSuccess = $true
     $bcdExe = Join-Path $env:SystemRoot "System32\bcdedit.exe"
+    $backupDir = if ($sync -and $sync.winutildir) { Join-Path $sync.winutildir "backups" } else { "$env:ProgramData\KaanToolbox\backups" }
+
+    # ---------- Birebir geri alma (TimerBcdState_*.json) ----------
+    $stateFile = Get-KaanOriginalBackupFile -BackupDirectory $backupDir -Filter 'TimerBcdState_*.json'
+    if ($stateFile) {
+        $items = New-Object System.Collections.Generic.List[object]
+        try {
+            # foreach ile acilir: 5.1'de ConvertFrom-Json diziyi TEK nesne olarak yayar.
+            foreach ($item in (Get-Content -LiteralPath $stateFile.FullName -Raw -Encoding UTF8 | ConvertFrom-Json -ErrorAction Stop)) {
+                if ($null -ne $item) { $items.Add($item) }
+            }
+        } catch {
+            Write-KaanUiLog -Level "ERROR" -Component "Kernel" -Message "Timer/BCD geri alma kaydi okunamadi ($($stateFile.FullName)): $($_.Exception.Message)"
+            return $false
+        }
+        Write-KaanUiLog -Level "INFO" -Component "Kernel" -Message "Kayitli onceki durum geri yukleniyor: $($stateFile.FullName)"
+
+        foreach ($item in @($items | Where-Object { $_.Kind -eq "Registry" })) {
+            $value = if ($item.Present) { $item.Value } else { "<RemoveEntry>" }
+            if (-not (Set-KaanRegistry -Path ([string]$item.Path) -Name ([string]$item.Name) -Type "DWord" -Value $value -DryRun:$isDryRun)) {
+                $overallSuccess = $false
+            }
+        }
+
+        $bcdItems = @($items | Where-Object { $_.Kind -eq "Bcd" })
+        if ($bcdItems.Count -gt 0) {
+            if (-not (Test-Path -LiteralPath $bcdExe -PathType Leaf)) {
+                Write-KaanUiLog -Level "ERROR" -Component "BCD" -Message "bcdedit.exe bulunamadi: $bcdExe"
+                return $false
+            }
+            $enumText = ""
+            if (-not $isDryRun) {
+                $enum = Get-KaanBcdEnumText -BcdExe $bcdExe
+                if (-not $enum.Success) {
+                    Write-KaanUiLog -Level "ERROR" -Component "BCD" -Message "BCD okunamadi (cikis kodu $($enum.ExitCode)); yonetici yetkisi gerekiyor olabilir."
+                    return $false
+                }
+                $enumText = $enum.Text
+            }
+            foreach ($item in $bcdItems) {
+                $name = [string]$item.Name
+                if ($item.Present) {
+                    $previous = ([string]$item.Value).ToLowerInvariant()
+                    $res = Invoke-KaanNativeTool -FilePath $bcdExe -Arguments @('/set', $name, $previous) `
+                                                 -Component "BCD" -What "bcdedit /set $name $previous (onceki deger)" -DryRun:$isDryRun
+                    if (-not $res.Success) { $overallSuccess = $false }
+                } elseif ($isDryRun -or (Get-KaanBcdElementValue -EnumText $enumText -Name $name).Present) {
+                    $res = Invoke-KaanNativeTool -FilePath $bcdExe -Arguments @('/deletevalue', $name) `
+                                                 -Component "BCD" -What "bcdedit /deletevalue $name (onceden tanimsizdi)" -DryRun:$isDryRun
+                    if (-not $res.Success) { $overallSuccess = $false }
+                } else {
+                    Write-KaanUiLog -Level "INFO" -Component "BCD" -Message "'$name' zaten tanimli degil - dokunulmadi."
+                }
+            }
+        }
+
+        if ($overallSuccess) {
+            if (-not $isDryRun) { Set-KaanBackupFileRestored -Path $stateFile.FullName -Component "Kernel" | Out-Null }
+            Write-KaanUiLog -Level "SUCCESS" -Component "Kernel" -Message "Timer/BCD ayarlari onceki durumuna donduruldu. Yeniden baslatma gerekir."
+        } else {
+            Write-KaanUiLog -Level "ERROR" -Component "Kernel" -Message "Geri alma adimlarinin bir kismi BASARISIZ oldu; kayit korunuyor, tekrar denenebilir."
+        }
+        return $overallSuccess
+    }
+
+    $restoredState = @(Get-ChildItem -LiteralPath $backupDir -Filter 'TimerBcdState_*.json.restored' -File -ErrorAction SilentlyContinue)
+    if ($restoredState.Count -gt 0) {
+        Write-KaanUiLog -Level "INFO" -Component "Kernel" -Message "Timer/BCD ayarlari zaten onceki durumuna dondurulmus; degisiklik yapilmadi."
+        return $true
+    }
+    Write-KaanUiLog -Level "WARN" -Component "Kernel" -Message "Birebir geri alma kaydi yok (eski surumle uygulanmis olabilir); Windows varsayilanlarina donduruluyor."
 
     # ---------- 1. GlobalTimerResolutionRequests kaldir ----------
     if ($isDryRun) {
