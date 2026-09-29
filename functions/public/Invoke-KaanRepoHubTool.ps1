@@ -56,24 +56,6 @@
             RawUrl       = 'https://raw.githubusercontent.com/StevenBlack/hosts/master/hosts'
             ZipUrl       = $null
             Purpose      = 'Reklam, telemetri ve zararli alan adi engelleme verisi.'
-        },
-        [pscustomobject]@{
-            Key          = 'MicrosoftActivationScripts'
-            Repo         = 'massgravel/Microsoft-Activation-Scripts'
-            RelativePath = 'MAS\All-In-One-Version-KL\MAS_AIO.cmd'
-            Kind         = 'Script'
-            RawUrl       = 'https://raw.githubusercontent.com/massgravel/Microsoft-Activation-Scripts/master/MAS/All-In-One-Version-KL/MAS_AIO.cmd'
-            ZipUrl       = 'https://github.com/massgravel/Microsoft-Activation-Scripts/archive/refs/heads/master.zip'
-            Purpose      = 'Cevrimdisi MAS betigi.'
-        },
-        [pscustomobject]@{
-            Key          = 'KmsVlAllAio'
-            Repo         = 'massgravel/KMS_VL_ALL_AIO'
-            RelativePath = 'KMS_VL_ALL_AIO.cmd'
-            Kind         = 'Script'
-            RawUrl       = 'https://raw.githubusercontent.com/massgravel/KMS_VL_ALL_AIO/master/KMS_VL_ALL_AIO.cmd'
-            ZipUrl       = 'https://github.com/massgravel/KMS_VL_ALL_AIO/archive/refs/heads/master.zip'
-            Purpose      = 'Akilli KMS emulatoru ve cevrimdisi Office/Windows aktivasyon araci.'
         }
     )
 }

@@ -44,7 +44,7 @@
         }
 
         $categoryDisplayNames = @{
-            "Pro Tools"        = "⭐ Lisanslı & Pro Araçlar (Revo Pro, WinRAR, IDM, Office, MAS)"
+            "Pro Tools"        = "⭐ Lisanslı & Pro Araçlar (Revo Pro, WinRAR, IDM, Office)"
             "Browsers"         = "🌐 Web Tarayıcıları"
             "Utilities"        = "🛠️ Sistem & Yardımcı Araçlar"
             "Development"      = "💻 Yazılım & Geliştirici Araçları"
