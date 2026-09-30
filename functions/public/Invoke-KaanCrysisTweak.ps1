@@ -94,8 +94,11 @@ function Invoke-KaanCrysisTweak {
         "WPFTweaksAsrTier2" {
             $tierKeys = @(Get-KaanAsrTierRuleKeys -Tier 2)
             if ($tierKeys.Count -eq 0) { return $false }
+            # Kart "ONCE Audit modunda uygulanir" der: yanlis pozitif riski yuksek kurallar (PsExec/WMI,
+            # kopyalanmis sistem araclari, USB) olay gunlugu incelenmeden Block'a alinmaz. Varsayilan
+            # -AsrActionMode Block oldugu icin bu kurallar dogrudan engelleme modunda uygulaniyordu.
             if ($Undo) { $hardeningResult = Undo-KaanEndpointHardening -AsrRuleKeys $tierKeys -DryRun:$isDryRun }
-            else { $hardeningResult = Invoke-KaanEndpointHardening -AsrRuleKeys $tierKeys -DryRun:$isDryRun }
+            else { $hardeningResult = Invoke-KaanEndpointHardening -AsrRuleKeys $tierKeys -AsrActionMode "Audit" -DryRun:$isDryRun }
             if (Test-KaanActionFailed $hardeningResult) { return $false }
         }
         "WPFTweaksClearDefenderExclusions" {
