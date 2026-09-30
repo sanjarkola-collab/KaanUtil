@@ -108,7 +108,7 @@ function Invoke-WinUtilTweaks {
             Remove-WinUtilProvisionedAPPX -PackageList $sync.configs.tweaks.$CheckBox.appx
         }
     }
-    # Ported from ChrisTitusTech/winutil d0d39d64 (#5090): a failed step used to be followed by
+    # Ported from upstream WinUtil commit d0d39d64 (#5090): a failed step used to be followed by
     # "tweak completed"
     $errorCount = [int]$global:WinUtilJobErrorCount - $errorsBefore
     if ($errorCount -gt 0) {
