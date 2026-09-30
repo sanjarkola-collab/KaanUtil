@@ -240,6 +240,31 @@ Describe "Turkish culture (tr-TR) case-insensitive matching" {
             $output | Should -Match 'Dinamik calistirici'
         }
 
+        It "betik-incele flags exfil markers written in capitals" {
+            $scriptPath = Join-Path $TestDrive 'exfil.ps1'
+            $text = 'irm "https://DISCORD.COM/api/webhooks/1/x/"; [CONVERT]::FROMBASE64STRING($b); gci $env:APPDATA\ATOMIC'
+            [System.IO.File]::WriteAllText($scriptPath, $text, [System.Text.Encoding]::ASCII)
+
+            $output = betik-incele $scriptPath 6>&1 | Out-String
+
+            $output | Should -Match 'Discord Webhook'
+            $output | Should -Match 'Base64'
+            $output | Should -Match 'Kripto cuzdan'
+        }
+
+        It "stealer-tara flags a Discord core module that only mentions PASTEBIN.COM" {
+            $core = Join-Path $TestDrive 'index.js'
+            [System.IO.File]::WriteAllText($core, 'fetch("https://PASTEBIN.COM/raw/abc")', [System.Text.Encoding]::ASCII)
+            $script:coreFile = $core
+            Mock Get-ChildItem { [pscustomobject]@{ FullName = $script:coreFile; Name = 'index.js' } } -ParameterFilter { $Path -like '*discord_desktop_core*' }
+            Mock Get-ChildItem { }
+            Mock Test-Path { $false }
+
+            $output = stealer-tara 6>&1 | Out-String
+
+            $output | Should -Match 'token grabber izi'
+        }
+
         It "stealer-tara flags an upper-case WSCRIPT.EXE autorun" {
             Mock Get-ChildItem { }
             Mock Test-Path { $Path -eq 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' }

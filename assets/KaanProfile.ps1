@@ -1101,7 +1101,7 @@ function global:dnsleaktest {
             $provider = "Quad9 Secure DNS"
             $statusColor = [ConsoleColor]::Green
             $knownSecureCount++
-        } elseif ($ptr -match "ttnet|turktelekom|superonline|vodafone|turknet|sol\.net|kablonet") {
+        } elseif ([regex]::IsMatch([string]$ptr, "ttnet|turktelekom|superonline|vodafone|turknet|sol\.net|kablonet", 'IgnoreCase, CultureInvariant')) {
             $provider = "YEREL ISS COZUMLEYICISI (SIZINTI)"
             $statusColor = [ConsoleColor]::Red
             $leakDetected = $true
@@ -1438,7 +1438,8 @@ function global:stealer-tara {
         $files = Get-ChildItem -Path $pat -File -ErrorAction SilentlyContinue
         foreach ($f in @($files)) {
             $code = Get-Content -LiteralPath $f.FullName -Raw -ErrorAction SilentlyContinue
-            if ($code -match "webhook|api/webhooks|grabber|pastebin\.com|ngrok") {
+            # CultureInvariant: tr-TR kabugunda -match 'PASTEBIN.COM' yazimini kaciriyordu
+            if ([regex]::IsMatch([string]$code, "webhook|api/webhooks|grabber|pastebin\.com|ngrok", 'IgnoreCase, CultureInvariant')) {
                 Write-Host ("  [!] KRITIK: Discord modulunde token grabber izi bulundu: {0}" -f $f.FullName) -ForegroundColor Red
                 $threatCount++
             }
@@ -1517,13 +1518,14 @@ function global:betik-incele {
 
     $content = Get-Content -LiteralPath $Path -Raw -ErrorAction SilentlyContinue
     $threats = [System.Collections.Generic.List[string]]::new()
-    if ($content -match "discord\.com/api/webhooks/[0-9]+/") { $threats.Add("KRITIK: Discord Webhook sizdirma kanali bulundu!") }
-    if ($content -match "api\.telegram\.org/bot[0-9]+:") { $threats.Add("KRITIK: Telegram Bot API sizdirma tokeni bulundu!") }
-    if ($content -match "\[System\.Convert\]::FromBase64String|\[Convert\]::FromBase64String") { $threats.Add("UYARI: Karartilmis (Base64) kod cozucu bulundu.") }
-    # CultureInvariant: tr-TR'de 'invoke-expression' -match 'Invoke-Expression' False doner (I/ı).
+    # CultureInvariant: bu profil kullanicinin tr-TR kabugunda calisir; -match orada 'DISCORD.COM',
+    # 'API.TELEGRAM.ORG', '[CONVERT]::FROMBASE64STRING' veya 'ATOMIC' yazimini kaciriyordu (I/ı).
+    if ([regex]::IsMatch([string]$content, "discord\.com/api/webhooks/[0-9]+/", 'IgnoreCase, CultureInvariant')) { $threats.Add("KRITIK: Discord Webhook sizdirma kanali bulundu!") }
+    if ([regex]::IsMatch([string]$content, "api\.telegram\.org/bot[0-9]+:", 'IgnoreCase, CultureInvariant')) { $threats.Add("KRITIK: Telegram Bot API sizdirma tokeni bulundu!") }
+    if ([regex]::IsMatch([string]$content, "\[System\.Convert\]::FromBase64String|\[Convert\]::FromBase64String", 'IgnoreCase, CultureInvariant')) { $threats.Add("UYARI: Karartilmis (Base64) kod cozucu bulundu.") }
     if ([regex]::IsMatch([string]$content, "Invoke-Expression|\bIEX\b|iex\s*\(", 'IgnoreCase, CultureInvariant')) { $threats.Add("UYARI: Dinamik calistirici (IEX / Invoke-Expression) bulundu.") }
-    if ($content -match "amsiInitFailed|AmsiScanBuffer") { $threats.Add("KRITIK: AMSI guvenlik atlatma/baypas kodu bulundu!") }
-    if ($content -match "Exodus|Atomic|Metamask|Electrum") { $threats.Add("UYARI: Kripto cuzdan dizinlerine erisim deseni tespit edildi.") }
+    if ([regex]::IsMatch([string]$content, "amsiInitFailed|AmsiScanBuffer", 'IgnoreCase, CultureInvariant')) { $threats.Add("KRITIK: AMSI guvenlik atlatma/baypas kodu bulundu!") }
+    if ([regex]::IsMatch([string]$content, "Exodus|Atomic|Metamask|Electrum", 'IgnoreCase, CultureInvariant')) { $threats.Add("UYARI: Kripto cuzdan dizinlerine erisim deseni tespit edildi.") }
 
     Write-Host ""
     Write-Host "  ==========================================================================" -ForegroundColor Cyan
