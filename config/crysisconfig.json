@@ -417,7 +417,7 @@
   "WPFCrysisKaanSysmon": {
     "Content": "Sysmon Kur (SwiftOnSecurity Dengeli Set)",
     "Panel": "1",
-    "Description": "Surec olusturma, ag baglantisi ve LSASS erisimlerini Event Log altina kaydeden Sysmon servisini SwiftOnSecurity kurallariyla kurar. Sysmon64.exe yerelde bulunamazsa indirilir (Internet gerekli).",
+    "Description": "Surec olusturma, ag baglantisi ve LSASS erisimlerini Event Log altina kaydeden Sysmon servisini SwiftOnSecurity kurallariyla kurar. Sysmon64.exe ve kural seti once KaanUtil ile gelen yerel kopyadan alinir; yoksa indirilir (Internet gerekli). Kural seti bulunamazsa Sysmon kurulmaz.",
     "Icon": "📝",
     "Chip": "hardening",
     "Tags": ["Security", "Tier 1", "Reversible"],
@@ -432,7 +432,7 @@
   "WPFCrysisSysmonModular": {
     "Content": "Sysmon Kur (sysmon-modular / MITRE ATT&CK)",
     "Panel": "1",
-    "Description": "MITRE ATT&CK matrisine dayali, gelismis tehdit tespiti saglayan sysmon-modular kural setiyle Sysmon servisini kurar. Sysmon64.exe yerelde bulunamazsa indirilir (Internet gerekli).",
+    "Description": "MITRE ATT&CK matrisine dayali, gelismis tehdit tespiti saglayan sysmon-modular kural setiyle Sysmon servisini kurar. Sysmon64.exe ve kural seti once KaanUtil ile gelen yerel kopyadan alinir; yoksa indirilir (Internet gerekli). Kural seti bulunamazsa Sysmon kurulmaz.",
     "Icon": "🛡",
     "Chip": "hardening",
     "Tags": ["Security", "Tier 2", "Reversible"],

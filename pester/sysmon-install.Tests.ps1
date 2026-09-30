@@ -1,0 +1,116 @@
+﻿#===========================================================================
+# Tests - Install-KaanSysmon rule set and binary sources
+#===========================================================================
+# Sysmon is never installed: Start-Process, the signature check and the network are stubbed.
+
+BeforeDiscovery {
+    $script:sysmonZipPresent = Test-Path -LiteralPath (Join-Path $PSScriptRoot '..\assets\offline\Sysmon.zip')
+}
+
+BeforeAll {
+    $script:repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
+    . (Join-Path $script:repoRoot "functions\public\Install-KaanSysmon.ps1")
+    . (Join-Path $script:repoRoot "functions\private\Get-KaanAssetPath.ps1")
+    function Write-KaanUiLog { param($Level, $Component, $Message) }
+    function Get-KaanRepoHubPath { param([string]$Repo, [string]$RelativePath) }
+    function Set-KaanSecureDirectory { param([string]$Path, [string]$Component, [switch]$DryRun) $null = New-Item -ItemType Directory -Path $Path -Force; $true }
+    function Test-KaanDownloadIntegrity { param($Path, [switch]$RequireSignature, $ExpectedSigner, $MinimumBytes, $Component, $ExpectedSha256) }
+
+    $script:manifest = Get-Content -LiteralPath (Join-Path $script:repoRoot 'assets\offline\manifest.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+    $script:previousSync = $global:sync
+
+    function script:Set-TestSync {
+        param([string]$KaanRoot, [bool]$Offline)
+        $global:sync = [hashtable]::Synchronized(@{
+            DryRun = $false; Offline = $Offline; KaanRoot = $KaanRoot
+            KaanOfflineManifest = $script:manifest; winutildir = $script:work
+        })
+    }
+}
+
+AfterAll { $global:sync = $script:previousSync }
+
+Describe "Install-KaanSysmon" {
+    BeforeEach {
+        $script:work = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
+        $script:toolsDir = Join-Path $script:work 'tools'
+        $null = New-Item -ItemType Directory -Path $script:toolsDir -Force
+        $script:emptyRoot = Join-Path $script:work 'emptyroot'
+        $null = New-Item -ItemType Directory -Path $script:emptyRoot
+
+        Mock Get-KaanRepoHubPath { $null }
+        Mock Test-KaanDownloadIntegrity { $true }
+        Mock Start-Process { [pscustomobject]@{ ExitCode = 0 } }
+        Mock Invoke-WebRequest { throw 'no network in tests' }
+    }
+
+    Context "rule set" {
+        BeforeEach {
+            # A stand-in binary so these cases exercise the rule set, not the binary source
+            Set-Content -LiteralPath (Join-Path $script:toolsDir 'Sysmon64.exe') -Value 'stub'
+        }
+
+        It "installs sysmon-modular from the bundled copy, offline, without the network" {
+            Set-TestSync -KaanRoot $script:repoRoot -Offline $true
+
+            Install-KaanSysmon -RuleSet 'Modular' | Should -BeTrue
+
+            Should -Invoke Invoke-WebRequest -Times 0 -Exactly
+            Should -Invoke Start-Process -Times 1 -Exactly -ParameterFilter { $ArgumentList -like '*-i "*sysmon-modular-sysmonconfig.xml"' }
+        }
+
+        It "does not install Sysmon without the requested rule set" {
+            Set-TestSync -KaanRoot $script:emptyRoot -Offline $true
+
+            Install-KaanSysmon -RuleSet 'SwiftOnSecurity' | Should -BeFalse
+
+            Should -Invoke Start-Process -Times 0 -Exactly
+        }
+
+        It "downloads a missing rule set when online and installs with it" {
+            Set-TestSync -KaanRoot $script:emptyRoot -Offline $false
+            Mock Invoke-WebRequest { Set-Content -LiteralPath $OutFile -Value '<Sysmon schemaversion="4.90"><EventFiltering /></Sysmon>' }
+
+            Install-KaanSysmon -RuleSet 'SwiftOnSecurity' | Should -BeTrue
+
+            $expected = Join-Path $script:toolsDir 'sysmonconfig-export.xml'
+            Should -Invoke Start-Process -Times 1 -Exactly -ParameterFilter { $ArgumentList -eq "-accepteula -i `"$expected`"" }
+        }
+
+        It "refuses a download that is not a Sysmon configuration" {
+            Set-TestSync -KaanRoot $script:emptyRoot -Offline $false
+            Mock Invoke-WebRequest { Set-Content -LiteralPath $OutFile -Value '<html><body>404</body></html>' }
+
+            Install-KaanSysmon -RuleSet 'SwiftOnSecurity' | Should -BeFalse
+
+            Should -Invoke Start-Process -Times 0 -Exactly
+            Test-Path -LiteralPath (Join-Path $script:toolsDir 'sysmonconfig-export.xml') | Should -BeFalse
+        }
+    }
+
+    Context "binary" {
+        It "takes Sysmon64.exe from the bundled archive offline" -Skip:(-not $script:sysmonZipPresent) {
+            Set-TestSync -KaanRoot $script:repoRoot -Offline $true
+            Mock Get-Command { $null } -ParameterFilter { @($Name) -contains 'Sysmon64.exe' }
+
+            Install-KaanSysmon -RuleSet 'Modular' | Should -BeTrue
+
+            $exe = Join-Path $script:toolsDir 'Sysmon64.exe'
+            (Get-Item -LiteralPath $exe).Length | Should -BeGreaterThan 1MB
+            Should -Invoke Invoke-WebRequest -Times 0 -Exactly
+            Should -Invoke Test-KaanDownloadIntegrity -Times 1 -Exactly -ParameterFilter { $Path -eq $exe -and $RequireSignature }
+        }
+
+        It "does not try the network offline when there is no binary anywhere" {
+            Set-TestSync -KaanRoot $script:emptyRoot -Offline $true
+            Mock Get-KaanAssetPath { $null } -ParameterFilter { $RelativePath -like '*Sysmon.zip' }
+            Mock Get-KaanAssetPath { Join-Path $script:repoRoot 'assets\offline\sysmon-modular-sysmonconfig.xml' } -ParameterFilter { $RelativePath -like '*sysmonconfig.xml' }
+            Mock Get-Command { $null } -ParameterFilter { @($Name) -contains 'Sysmon64.exe' }
+
+            Install-KaanSysmon -RuleSet 'Modular' | Should -BeFalse
+
+            Should -Invoke Invoke-WebRequest -Times 0 -Exactly
+            Should -Invoke Start-Process -Times 0 -Exactly
+        }
+    }
+}

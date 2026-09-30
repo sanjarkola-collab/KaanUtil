@@ -1,9 +1,14 @@
 ﻿function Install-KaanSysmon {
     <#
     .SYNOPSIS
-        SwiftOnSecurity kurallarıyla Sysmon (System Monitor) telemetry izleme servisini kurar veya yapılandırır.
+        Sysmon (System Monitor) telemetry izleme servisini secilen kural setiyle (SwiftOnSecurity veya sysmon-modular) kurar veya yapılandırır.
     .DESCRIPTION
         Sistemdeki süreç oluşturma, ağ bağlantıları, sürücü yüklemeleri ve LSASS erişimlerini Event Log (Microsoft-Windows-Sysmon/Operational) altına kaydeder.
+
+        Sysmon64.exe ve kural seti once KaanUtil ile gelen, manifestte SHA-256'si sabitlenmis kopyadan
+        (assets\offline) alinir; yoksa indirilir, cevrimdisi kipte indirme denenmez. Istenen kural seti
+        bulunamazsa Sysmon kurulmaz. Sysmon64.exe her kaynakta calistirilmadan once Microsoft imzasi
+        icin dogrulanir.
     #>
     [CmdletBinding()]
     param(
@@ -28,39 +33,88 @@
 
     $sysmonExePath = Join-Path $toolsDir "Sysmon64.exe"
     $targetConfigPath = $ConfigPath
+    $isOffline = ($null -ne $sync -and $sync.Offline -eq $true)
 
-    # 1. Config dosyası bul / kopyala
+    # 1. Kural seti. Sira: -ConfigPath > KaanUtil ile gelen, manifestte SHA-256'si sabitlenmis kopya >
+    #    yerel depo hub'i > tools\ altindaki kopya > (cevrimiciyse) yayimlanan dosya. Istenen set
+    #    bulunamazsa Sysmon KURULMAZ: onceden kural setsiz, varsayilan yapilandirmayla kurulup
+    #    "SwiftOnSecurity kurallariyla basariyla kuruldu" deniyordu.
+    $ruleSets = @{
+        Modular         = @{ Bundled = 'sysmon-modular-sysmonconfig.xml'; Repo = 'olafhartong/sysmon-modular'; File = 'sysmonconfig.xml'
+                             Url = 'https://github.com/olafhartong/sysmon-modular/releases/latest/download/sysmonconfig.xml' }
+        SwiftOnSecurity = @{ Bundled = 'swiftonsecurity-sysmonconfig-export.xml'; Repo = 'SwiftOnSecurity/sysmon-config'; File = 'sysmonconfig-export.xml'
+                             Url = 'https://raw.githubusercontent.com/SwiftOnSecurity/sysmon-config/master/sysmonconfig-export.xml' }
+    }
+    $ruleSetInfo = $ruleSets[$RuleSet]
+    $downloadConfig = $false
     if ([string]::IsNullOrWhiteSpace($targetConfigPath)) {
-        # Sabit "C:\Users\<ad>\..." yolu tasinabilir degildi ve KLASOR ADINA
-        # guveniyordu. Hub artik git origin uzerinden cozulur.
-        $ruleSetRepo = if ($RuleSet -eq "Modular") { "olafhartong/sysmon-modular" } else { "SwiftOnSecurity/sysmon-config" }
-        $ruleSetFile = if ($RuleSet -eq "Modular") { "sysmonconfig.xml" } else { "sysmonconfig-export.xml" }
-
-        $candidateConfig = Get-KaanRepoHubPath -Repo $ruleSetRepo -RelativePath $ruleSetFile
-        if (-not [string]::IsNullOrWhiteSpace($candidateConfig) -and (Test-Path -LiteralPath $candidateConfig)) {
-            $targetConfigPath = $candidateConfig
-        } else {
-            # Modular kural seti yerel hub'da yoksa dengeli SwiftOnSecurity setine
-            # sessizce DUSMEYIZ; kullanici hangi setin kuruldugunu bilmelidir.
-            if ($RuleSet -eq "Modular") {
-                Write-KaanUiLog -Level "WARN" -Component "Sysmon" -Message "sysmon-modular kural seti yerel depo hub'inda bulunamadi; SwiftOnSecurity dengeli seti kullanilacak."
+        $targetConfigPath = Get-KaanAssetPath -RelativePath ("assets\offline\" + $ruleSetInfo.Bundled) -Verify
+        if (-not $targetConfigPath) {
+            # Sabit "C:\Users\<ad>\..." yolu tasinabilir degildi ve KLASOR ADINA
+            # guveniyordu. Hub artik git origin uzerinden cozulur.
+            $candidateConfig = Get-KaanRepoHubPath -Repo $ruleSetInfo.Repo -RelativePath $ruleSetInfo.File
+            $toolsConfig = Join-Path $toolsDir $ruleSetInfo.File
+            if (-not [string]::IsNullOrWhiteSpace($candidateConfig) -and (Test-Path -LiteralPath $candidateConfig -PathType Leaf)) {
+                $targetConfigPath = $candidateConfig
+            } elseif (Test-Path -LiteralPath $toolsConfig -PathType Leaf) {
+                $targetConfigPath = $toolsConfig
+            } elseif (-not $isOffline) {
+                $targetConfigPath = $toolsConfig
+                $downloadConfig = $true
             }
-            $localConfig = Join-Path $toolsDir "sysmonconfig-export.xml"
-            $targetConfigPath = $localConfig
         }
     }
-    Write-KaanUiLog -Level "INFO" -Component "Sysmon" -Message "Kural seti: $RuleSet"
+    if ([string]::IsNullOrWhiteSpace($targetConfigPath) -or (-not $downloadConfig -and -not (Test-Path -LiteralPath $targetConfigPath -PathType Leaf))) {
+        Write-KaanUiLog -Level "ERROR" -Component "Sysmon" -Message "$RuleSet kural seti bulunamadi (yerel kopya, depo hub'i ve tools\ yok$(if ($isOffline) { '; cevrimdisi kip' })); Sysmon kural setsiz kurulmadi."
+        return $false
+    }
+    Write-KaanUiLog -Level "INFO" -Component "Sysmon" -Message "Kural seti: $RuleSet ($(if ($downloadConfig) { $ruleSetInfo.Url } else { $targetConfigPath }))"
 
     if ($isDryRun) {
-        Write-KaanUiLog -Level "INFO" -Component "Sysmon" -Message "[DryRun] Sysmon64.exe ve SwiftOnSecurity yapılandırması uygulanacak: $targetConfigPath"
+        Write-KaanUiLog -Level "INFO" -Component "Sysmon" -Message "[DryRun] Sysmon64.exe ve $RuleSet yapılandırması uygulanacak: $targetConfigPath"
         return $true
     }
 
-    # 2. Sysmon64.exe temin et
+    if ($downloadConfig) {
+        try {
+            [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 -bor [Net.SecurityProtocolType]::Tls13
+            Invoke-WebRequest -Uri $ruleSetInfo.Url -OutFile $targetConfigPath -UseBasicParsing -TimeoutSec 30 -ErrorAction Stop
+            # Bir hata sayfasi veya yarim dosya kural seti diye verilmez
+            $configXml = New-Object System.Xml.XmlDocument
+            $configXml.Load($targetConfigPath)
+            if ($configXml.DocumentElement.Name -ne 'Sysmon') { throw "Indirilen dosya bir Sysmon yapilandirmasi degil (kok: $($configXml.DocumentElement.Name))." }
+        } catch {
+            Remove-Item -LiteralPath $targetConfigPath -Force -ErrorAction SilentlyContinue
+            Write-KaanUiLog -Level "ERROR" -Component "Sysmon" -Message "$RuleSet kural seti indirilemedi: $($_.Exception.Message); Sysmon kural setsiz kurulmadi."
+            return $false
+        }
+    }
+
+    # 2. Sysmon64.exe temin et: tools\ > PATH > KaanUtil ile gelen dogrulanmis Sysmon.zip > indirme
     if (-not (Test-Path -LiteralPath $sysmonExePath)) {
         $existingSysmon = Get-Command "Sysmon64.exe", "Sysmon.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
+        $bundledSysmon = if ($existingSysmon) { $null } else { Get-KaanAssetPath -RelativePath 'assets\offline\Sysmon.zip' -Verify }
         if ($existingSysmon) {
             $sysmonExePath = $existingSysmon.Source
+        } elseif ($bundledSysmon) {
+            try {
+                Add-Type -AssemblyName System.IO.Compression.FileSystem
+                $archive = [IO.Compression.ZipFile]::OpenRead($bundledSysmon)
+                try {
+                    $exeEntry = $archive.GetEntry('Sysmon64.exe')
+                    if ($null -eq $exeEntry) { throw "Sysmon.zip icinde Sysmon64.exe yok." }
+                    [IO.Compression.ZipFileExtensions]::ExtractToFile($exeEntry, $sysmonExePath, $true)
+                } finally {
+                    $archive.Dispose()
+                }
+                Write-KaanUiLog -Level "INFO" -Component "Sysmon" -Message "Sysmon64.exe KaanUtil ile gelen dogrulanmis arsivden alindi: $bundledSysmon"
+            } catch {
+                Write-KaanUiLog -Level "WARN" -Component "Sysmon" -Message "Sysmon64.exe yerel arsivden cikarilamadi: $($_.Exception.Message)"
+                return $false
+            }
+        } elseif ($isOffline) {
+            Write-KaanUiLog -Level "ERROR" -Component "Sysmon" -Message "Cevrimdisi kip: Sysmon64.exe yerelde yok (assets\offline\Sysmon.zip); indirme denenmedi."
+            return $false
         } else {
             Write-KaanUiLog -Level "INFO" -Component "Sysmon" -Message "Sysmon64 Microsoft Live'dan indiriliyor..."
             try {
@@ -92,22 +146,13 @@
 
     # 3. Sysmon Kur / Güncelle
     try {
-        if (Test-Path -LiteralPath $targetConfigPath) {
-            $p = Start-Process -FilePath $sysmonExePath -ArgumentList "-accepteula -i `"$targetConfigPath`"" -Wait -NoNewWindow -PassThru
-            if ($p.ExitCode -eq 0) {
-                Write-KaanUiLog -Level "SUCCESS" -Component "Sysmon" -Message "Sysmon SwiftOnSecurity kurallarıyla başarıyla kuruldu/güncellendi!"
-                return $true
-            } else {
-                Write-KaanUiLog -Level "WARN" -Component "Sysmon" -Message "Sysmon çıkış kodu: $($p.ExitCode)"
-                return $false
-            }
-        } else {
-            $p = Start-Process -FilePath $sysmonExePath -ArgumentList "-accepteula -i" -Wait -NoNewWindow -PassThru
-            if ($p.ExitCode -eq 0) {
-                Write-KaanUiLog -Level "SUCCESS" -Component "Sysmon" -Message "Sysmon varsayılan yapılandırmayla başarıyla kuruldu."
-                return $true
-            }
+        $p = Start-Process -FilePath $sysmonExePath -ArgumentList "-accepteula -i `"$targetConfigPath`"" -Wait -NoNewWindow -PassThru
+        if ($p.ExitCode -eq 0) {
+            Write-KaanUiLog -Level "SUCCESS" -Component "Sysmon" -Message "Sysmon $RuleSet kurallarıyla başarıyla kuruldu/güncellendi!"
+            return $true
         }
+        Write-KaanUiLog -Level "WARN" -Component "Sysmon" -Message "Sysmon çıkış kodu: $($p.ExitCode)"
+        return $false
     } catch {
         Write-KaanUiLog -Level "ERROR" -Component "Sysmon" -Message "Sysmon kurulum hatası: $($_.Exception.Message)"
         return $false
