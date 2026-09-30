@@ -6,7 +6,9 @@
         Yerel depoya (diske) dosya indirmeden dogrudan RAM (bellek ici) uzerinden calistirilabilen
         resmi acik kaynak guvenlik modullerini ve yapilandirmalarini tanimlar.
     .OUTPUTS
-        [pscustomobject[]] Key, Repo, RelativePath, Kind, Purpose, RawUrl, ZipUrl
+        [pscustomobject[]] Key, Repo, RelativePath, Kind, Purpose, RawUrl, ZipUrl, BundleAsset, BundleEntry
+        BundleAsset / BundleEntry: assets\offline altindaki, manifestte SHA-256'si sabitlenmis arsiv
+        ve modulun arsiv icindeki yolu. Varsa arac once buradan yuklenir.
     #>
     [CmdletBinding()]
     param()
@@ -20,6 +22,9 @@
             RawUrl       = 'https://raw.githubusercontent.com/last-byte/PersistenceSniper/master/PersistenceSniper/PersistenceSniper.psm1'
             ZipUrl       = 'https://github.com/last-byte/PersistenceSniper/archive/refs/heads/master.zip'
             Purpose      = 'Windows kalicilik tekniklerini (60+ vektor) RAM uzerinden salt okunur tarar.'
+            # Lisansi yeniden dagitima izin vermez: yalniz yerel kopyada bulunur (.gitignore)
+            BundleAsset  = 'PersistenceSniper.zip'
+            BundleEntry  = 'PersistenceSniper-main/PersistenceSniper/PersistenceSniper.psm1'
         },
         [pscustomobject]@{
             Key          = 'HardeningKitty'
@@ -29,6 +34,8 @@
             RawUrl       = 'https://raw.githubusercontent.com/scipag/HardeningKitty/master/HardeningKitty.psm1'
             ZipUrl       = 'https://github.com/scipag/HardeningKitty/archive/refs/heads/master.zip'
             Purpose      = 'Sistemi CIS / 0x6d69636b temellerine gore bellek uzerinden SALT OKUNUR denetler.'
+            BundleAsset  = 'HardeningKitty.zip'
+            BundleEntry  = 'HardeningKitty-master/HardeningKitty.psm1'
         },
         [pscustomobject]@{
             Key          = 'SysmonModular'
@@ -133,6 +140,64 @@ function Import-KaanInMemoryModule {
     }
 }
 
+function Read-KaanBundledEntry {
+    <#
+    .SYNOPSIS
+        Paketle gelen bir arsivin tek dosyasini metin olarak dondurur veya -OutFile'a cikarir.
+    .DESCRIPTION
+        Arsivin kendisi cagiran tarafindan Get-KaanAssetPath -Verify ile dogrulanir. Dosya yoksa
+        hata firlatir; bos bir modul ya da liste sessizce kullanilmaz.
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][string]$ArchivePath,
+        [Parameter(Mandatory)][string]$EntryPath,
+        [string]$OutFile
+    )
+
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    $archive = [IO.Compression.ZipFile]::OpenRead($ArchivePath)
+    try {
+        $zipEntry = $archive.GetEntry($EntryPath)
+        if ($null -eq $zipEntry) { throw "Arsivde bulunamadi: $EntryPath ($ArchivePath)" }
+        if (-not [string]::IsNullOrWhiteSpace($OutFile)) {
+            [IO.Compression.ZipFileExtensions]::ExtractToFile($zipEntry, $OutFile, $true)
+            return $OutFile
+        }
+        $reader = New-Object IO.StreamReader -ArgumentList $zipEntry.Open(), ([Text.Encoding]::UTF8)
+        try { return $reader.ReadToEnd() } finally { $reader.Dispose() }
+    } finally {
+        $archive.Dispose()
+    }
+}
+
+function Import-KaanBundledModule {
+    <#
+    .SYNOPSIS
+        Paketle gelen, SHA-256'si sabitlenmis arsivdeki bir modulu diske cikarmadan bellege yukler.
+    .DESCRIPTION
+        GitHub'daki surekli degisen dal yerine KaanUtil ile gelen ve manifestte ozeti sabitlenmis
+        kod calisir. Diske cikarilmadigi icin yazilabilir bir dizine birakilan dosya yuklenemez.
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][string]$ArchivePath,
+        [Parameter(Mandatory)][string]$EntryPath,
+        [Parameter(Mandatory)][string]$ModuleName
+    )
+
+    try {
+        $code = Read-KaanBundledEntry -ArchivePath $ArchivePath -EntryPath $EntryPath
+        $mod = New-Module -Name $ModuleName -ScriptBlock ([scriptblock]::Create($code))
+        Import-Module -ModuleInfo $mod -Global -Force
+        Write-KaanUiLog -Level "SUCCESS" -Component "RepoHub" -Message "$ModuleName paketle gelen dogrulanmis arsivden bellege yuklendi: $ArchivePath"
+        return $true
+    } catch {
+        Write-KaanUiLog -Level "WARN" -Component "RepoHub" -Message "$ModuleName paketle gelen arsivden yuklenemedi: $($_.Exception.Message)"
+        return $false
+    }
+}
+
 function Get-KaanRepoHubToolPath {
     <#
     .SYNOPSIS
@@ -148,6 +213,14 @@ function Get-KaanRepoHubToolPath {
     if ($null -eq $entry) {
         Write-KaanUiLog -Level "ERROR" -Component "RepoHub" -Message "Katalogda boyle bir arac yok: $Tool"
         return $null
+    }
+
+    # 0. KaanUtil ile gelen, manifestte SHA-256'si sabitlenmis arsiv. Asagidaki yollar dogrulanmamis
+    #    koddur (kullanici klonu, onbellek, GitHub'daki guncel dal); dogrulanmis kopya varken
+    #    onlara inilmez. Donus 'BUNDLE:<arsiv>|<arsiv ici yol>'.
+    if ($entry.PSObject.Properties['BundleAsset'] -and -not [string]::IsNullOrWhiteSpace([string]$entry.BundleAsset)) {
+        $bundle = Get-KaanAssetPath -RelativePath ("assets\offline\" + $entry.BundleAsset) -Verify
+        if ($bundle) { return "BUNDLE:$bundle|$($entry.BundleEntry)" }
     }
 
     # 1. Yerel Depo (kaanrepobesle veya yerel gelistirici klonu)
@@ -252,7 +325,10 @@ function Invoke-KaanPersistenceSniper {
     }
 
     try {
-        if ($modulePath.StartsWith("MEMORY:")) {
+        if ($modulePath.StartsWith("BUNDLE:")) {
+            $bundleArchive, $bundleEntry = $modulePath.Substring("BUNDLE:".Length) -split '\|', 2
+            $moduleLoaded = Import-KaanBundledModule -ArchivePath $bundleArchive -EntryPath $bundleEntry -ModuleName "PersistenceSniper"
+        } elseif ($modulePath.StartsWith("MEMORY:")) {
             $rawUrl = $modulePath.Substring("MEMORY:".Length)
             $moduleLoaded = Import-KaanInMemoryModule -RawUrl $rawUrl -ModuleName "PersistenceSniper"
         } elseif (Test-Path -LiteralPath $modulePath) {
@@ -321,8 +397,14 @@ function Invoke-KaanHardeningAudit {
 
     $moduleLoaded = $false
 
+    $bundleArchive = $null
+    $bundleEntry = $null
+    $tempList = $null
     try {
-        if ($modulePath.StartsWith("MEMORY:")) {
+        if ($modulePath.StartsWith("BUNDLE:")) {
+            $bundleArchive, $bundleEntry = $modulePath.Substring("BUNDLE:".Length) -split '\|', 2
+            $moduleLoaded = Import-KaanBundledModule -ArchivePath $bundleArchive -EntryPath $bundleEntry -ModuleName "HardeningKitty"
+        } elseif ($modulePath.StartsWith("MEMORY:")) {
             $rawUrl = $modulePath.Substring("MEMORY:".Length)
             $moduleLoaded = Import-KaanInMemoryModule -RawUrl $rawUrl -ModuleName "HardeningKitty"
         } elseif (Test-Path -LiteralPath $modulePath) {
@@ -342,10 +424,13 @@ function Invoke-KaanHardeningAudit {
         # 0x6d69636b listesini indiriyordu; rapor adi ise "-CIS-" iceriyordu.
         # Yani kullaniciya CIS denetimi yapildigi soyleniyor, gercekte baska bir
         # temel uygulaniyordu. Baseline artik gercek liste adina eslenir.
+        # BSI: HardeningKitty'nin BSI listeleri 'bsi_sisyphus_windows_10_*' adini tasir; 'hd' yuksek
+        # koruma ihtiyacidir. Onceki ad (bsi_sys_1_2_2_..._hoher_schutzbedarf) hic var olmadigi icin
+        # BSI denetimi her seferinde indirme hatasiyla dusuyordu.
         $baselineLists = @{
             '0x6d69636b' = 'finding_list_0x6d69636b_machine.csv'
             'CIS'        = 'finding_list_cis_microsoft_windows_11_enterprise_22h2_machine.csv'
-            'BSI'        = 'finding_list_bsi_sys_1_2_2_windows_10_hoher_schutzbedarf_machine.csv'
+            'BSI'        = 'finding_list_bsi_sisyphus_windows_10_hd_machine.csv'
         }
         $listName = $baselineLists[$Baseline]
         if ([string]::IsNullOrWhiteSpace($listName)) {
@@ -353,10 +438,22 @@ function Invoke-KaanHardeningAudit {
             return $false
         }
 
-        $findingUrl = "https://raw.githubusercontent.com/scipag/HardeningKitty/master/lists/$listName"
-        $tempList = Join-Path ([IO.Path]::GetTempPath()) "hk_finding_$Baseline.csv"
+        # Her calismada yeni ve tahmin edilemeyen bir ad: sabit bir %TEMP% dosyasi ONCEDEN varsa
+        # hic dogrulanmadan kullaniliyordu; ayni kullanicida calisan bir surec denetim sonucunu
+        # onceden birakacagi bir listeyle belirleyebilirdi.
+        $tempList = Join-Path ([IO.Path]::GetTempPath()) ("hk_finding_{0}_{1}.csv" -f $Baseline, [guid]::NewGuid().ToString('N'))
 
-        if (-not (Test-Path -LiteralPath $tempList)) {
+        if ($bundleArchive) {
+            # Modulle ayni dogrulanmis arsivden: listeler modulun yanindaki lists\ klasorundedir
+            $bundleRoot = $bundleEntry.Substring(0, $bundleEntry.LastIndexOf('/') + 1)
+            try {
+                $null = Read-KaanBundledEntry -ArchivePath $bundleArchive -EntryPath ($bundleRoot + "lists/" + $listName) -OutFile $tempList
+            } catch {
+                Write-KaanUiLog -Level "ERROR" -Component "RepoHub" -Message "'$Baseline' bulgu listesi paketle gelen arsivde yok ($listName); denetim calistirilmadi: $($_.Exception.Message)"
+                return $false
+            }
+        } else {
+            $findingUrl = "https://raw.githubusercontent.com/scipag/HardeningKitty/master/lists/$listName"
             [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 -bor 3072
             try {
                 (New-Object Net.WebClient).DownloadFile($findingUrl, $tempList)
@@ -364,13 +461,11 @@ function Invoke-KaanHardeningAudit {
                 # Sessizce baska bir temele DUSMEYIZ: yanlis temelle denetim yapip
                 # dogru temel raporlamak, denetimi hic yapmamaktan daha yanilticidir.
                 Write-KaanUiLog -Level "ERROR" -Component "RepoHub" -Message "'$Baseline' bulgu listesi indirilemedi ($listName); denetim calistirilmadi: $($_.Exception.Message)"
-                Remove-Item -LiteralPath $tempList -Force -ErrorAction SilentlyContinue
                 return $false
             }
         }
 
         Invoke-HardeningKitty -Mode Audit -FileFindingList $tempList -Report -ReportFile $ReportPath -SkipMachineInformation -ErrorAction Stop | Out-Null
-        Remove-Item -LiteralPath $tempList -Force -ErrorAction SilentlyContinue
 
         if (Test-Path -LiteralPath $ReportPath) {
             $rows = @(Import-Csv -LiteralPath $ReportPath -ErrorAction SilentlyContinue)
@@ -384,6 +479,7 @@ function Invoke-KaanHardeningAudit {
         $sec = Get-KaanSecurityDashboard
         return ($null -ne $sec)
     } finally {
+        if ($tempList) { Remove-Item -LiteralPath $tempList -Force -ErrorAction SilentlyContinue }
         Remove-Module -Name "HardeningKitty" -Force -ErrorAction SilentlyContinue
     }
 }

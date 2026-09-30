@@ -1,0 +1,97 @@
+﻿#===========================================================================
+# Tests - RepoHub tools load from the bundled, manifest-verified archives
+#===========================================================================
+# Nothing is downloaded and no audit runs: Invoke-HardeningKitty is replaced by a recorder.
+
+BeforeAll {
+    $script:repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
+    . (Join-Path $script:repoRoot "functions\public\Invoke-KaanRepoHubTool.ps1")
+    . (Join-Path $script:repoRoot "functions\private\Get-KaanAssetPath.ps1")
+    function Write-KaanUiLog { param($Level, $Component, $Message) }
+    function Get-KaanRepoHubPath { param([string]$Repo, [string]$RelativePath) }
+    function Get-KaanSecurityDashboard { }
+
+    $script:manifest = Get-Content -LiteralPath (Join-Path $script:repoRoot 'assets\offline\manifest.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+    $script:hardeningZip = Join-Path $script:repoRoot 'assets\offline\HardeningKitty.zip'
+    $script:previousSync = $global:sync
+
+    function script:Set-TestSync {
+        param([string]$Root)
+        $global:sync = [hashtable]::Synchronized(@{ DryRun = $false; KaanRoot = $Root; KaanOfflineManifest = $script:manifest; winutildir = $Root })
+    }
+}
+
+AfterAll { $global:sync = $script:previousSync }
+
+Describe "Get-KaanRepoHubToolPath" {
+    BeforeEach { Mock Get-KaanRepoHubPath { $null } }
+
+    It "returns the bundled HardeningKitty archive before any unverified source" {
+        Set-TestSync $script:repoRoot
+
+        Get-KaanRepoHubToolPath -Tool 'HardeningKitty' | Should -Be ("BUNDLE:$($script:hardeningZip)|HardeningKitty-master/HardeningKitty.psm1")
+        Should -Invoke Get-KaanRepoHubPath -Times 0 -Exactly
+    }
+
+    It "keeps the previous chain when the archive is not there" {
+        $emptyRoot = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
+        $null = New-Item -ItemType Directory -Path $emptyRoot
+        Set-TestSync $emptyRoot
+
+        Get-KaanRepoHubToolPath -Tool 'HardeningKitty' | Should -Be 'MEMORY:https://raw.githubusercontent.com/scipag/HardeningKitty/master/HardeningKitty.psm1'
+        Should -Invoke Get-KaanRepoHubPath -Times 1 -Exactly
+    }
+}
+
+Describe "Import-KaanBundledModule" {
+    AfterEach { Remove-Module -Name 'HardeningKitty' -Force -ErrorAction SilentlyContinue }
+
+    It "loads the real HardeningKitty module from the archive without extracting it" {
+        Import-KaanBundledModule -ArchivePath $script:hardeningZip -EntryPath 'HardeningKitty-master/HardeningKitty.psm1' -ModuleName 'HardeningKitty' | Should -BeTrue
+
+        Get-Command -Name Invoke-HardeningKitty -Module HardeningKitty -ErrorAction SilentlyContinue | Should -Not -BeNullOrEmpty
+    }
+
+    It "reports a missing entry instead of loading an empty module" {
+        Import-KaanBundledModule -ArchivePath $script:hardeningZip -EntryPath 'HardeningKitty-master/absent.psm1' -ModuleName 'HardeningKitty' | Should -BeFalse
+    }
+}
+
+Describe "Invoke-KaanHardeningAudit finding list" {
+    BeforeEach {
+        Set-TestSync $script:repoRoot
+        Mock Get-KaanRepoHubPath { $null }
+        Mock Get-KaanSecurityDashboard { [pscustomobject]@{ Score = 0 } }
+        $script:reportPath = Join-Path $TestDrive ([guid]::NewGuid().ToString('N') + '.csv')
+        $global:KaanHkList = $null
+        $global:KaanHkListHeader = $null
+        Mock Import-KaanBundledModule {
+            function global:Invoke-HardeningKitty {
+                param($Mode, $FileFindingList, [switch]$Report, $ReportFile, [switch]$SkipMachineInformation)
+                $global:KaanHkList = $FileFindingList
+                $global:KaanHkListHeader = Get-Content -LiteralPath $FileFindingList -TotalCount 1
+                Set-Content -LiteralPath $ReportFile -Value 'ID,Severity'
+            }
+            $true
+        }
+    }
+
+    AfterEach {
+        Remove-Item -Path function:global:Invoke-HardeningKitty -ErrorAction SilentlyContinue
+        Remove-Variable -Name KaanHkList, KaanHkListHeader -Scope Global -ErrorAction SilentlyContinue
+    }
+
+    It "audits <Baseline> with the list from the same archive, in a fresh file it removes" -ForEach @(
+        @{ Baseline = '0x6d69636b' }
+        @{ Baseline = 'CIS' }
+        @{ Baseline = 'BSI' }
+    ) {
+        Invoke-KaanHardeningAudit -Baseline $Baseline -ReportPath $script:reportPath | Should -BeTrue
+
+        Should -Invoke Get-KaanSecurityDashboard -Times 0 -Exactly
+        $global:KaanHkList | Should -Not -BeNullOrEmpty
+        [IO.Path]::GetFileName($global:KaanHkList) | Should -Not -Be "hk_finding_$Baseline.csv"
+        $global:KaanHkListHeader | Should -Match 'ID'
+        Test-Path -LiteralPath $global:KaanHkList | Should -BeFalse
+    }
+}
