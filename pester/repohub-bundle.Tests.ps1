@@ -16,8 +16,8 @@ BeforeAll {
     $script:previousSync = $global:sync
 
     function script:Set-TestSync {
-        param([string]$Root)
-        $global:sync = [hashtable]::Synchronized(@{ DryRun = $false; KaanRoot = $Root; KaanOfflineManifest = $script:manifest; winutildir = $Root })
+        param([string]$Root, [bool]$Offline = $false)
+        $global:sync = [hashtable]::Synchronized(@{ DryRun = $false; Offline = $Offline; KaanRoot = $Root; KaanOfflineManifest = $script:manifest; winutildir = $Root })
     }
 }
 
@@ -40,6 +40,14 @@ Describe "Get-KaanRepoHubToolPath" {
 
         Get-KaanRepoHubToolPath -Tool 'HardeningKitty' | Should -Be 'MEMORY:https://raw.githubusercontent.com/scipag/HardeningKitty/master/HardeningKitty.psm1'
         Should -Invoke Get-KaanRepoHubPath -Times 1 -Exactly
+    }
+
+    It "does not stream from GitHub in offline mode when there is no local copy" {
+        $emptyRoot = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
+        $null = New-Item -ItemType Directory -Path $emptyRoot
+        Set-TestSync $emptyRoot -Offline $true
+
+        Get-KaanRepoHubToolPath -Tool 'PersistenceSniper' | Should -BeNullOrEmpty
     }
 }
 

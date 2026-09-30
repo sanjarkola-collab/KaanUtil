@@ -249,8 +249,14 @@ function Get-KaanRepoHubToolPath {
         if ($altTarget) { return $altTarget.FullName }
     }
 
-    # 3. Bellek Ici Canli Calistirma (Zero-Disk Memory Streaming)
+    # 3. Bellek Ici Canli Calistirma (Zero-Disk Memory Streaming). Cevrimdisi kipte ($sync.Offline)
+    #    denenmez: onceden -Offline ile bile GitHub'a baglanilmaya calisiliyordu. Yerel kopyalar
+    #    (yukaridaki 0-2) cevrimdisi da kullanilir.
     if ($entry.RawUrl) {
+        if ($null -ne $sync -and $sync.Offline -eq $true) {
+            Write-KaanUiLog -Level "WARN" -Component "RepoHub" -Message "Cevrimdisi kip: $Tool icin yerel kopya yok; cevrimici akis denenmedi."
+            return $null
+        }
         return "MEMORY:$($entry.RawUrl)"
     }
 
