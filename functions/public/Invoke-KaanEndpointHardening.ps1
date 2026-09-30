@@ -23,8 +23,8 @@
         ),
         [ValidateSet("Block", "Audit", "Off")][string]$AsrActionMode = "Block",
         # Katalogdaki 19 kuralin TAMAMINI uygular. Varsayilan $AsrRuleKeys listesi
-        # yalnizca 6 Tier-1 kuralini icerir; "19 kural aktif" diyen cagiranlarin
-        # bu anahtari gecmesi gerekir, aksi halde 6/19 koruma uygulanir.
+        # 9 kural icerir (6 Tier-1 + 3 Office/e-posta teslimat kurali); "19 kural aktif"
+        # diyen cagiranlarin bu anahtari gecmesi gerekir, aksi halde 9/19 koruma uygulanir.
         [switch]$AllAsrRules,
         # "Prevalans/yas olcutunu karsilamayan calistirilabilirleri engelle"
         # (01443614) kurali, KULLANICI KLASORUNE kurulan her yeni uygulamayi
