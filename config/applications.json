@@ -1795,10 +1795,9 @@
     "category": "Browsers"
   },
   "Overwolf": {
-    "choco": "overwolf",
-    "description": "Oyun ici kaplama ve yardimci uygulama platformu (mod yoneticisi, istatistik).",
+    "description": "Birden fazla oyunda mod ve mod paketlerini yoneten masaustu uygulamasi (Overwolf tabanli).",
     "winget": "Overwolf.CurseForge",
-    "content": "Overwolf",
+    "content": "CurseForge",
     "link": "https://www.overwolf.com/app/overwolf-curseforge",
     "foss": false,
     "category": "Games"
