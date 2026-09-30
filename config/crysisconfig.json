@@ -123,6 +123,44 @@
     "Category": "01__Turkiye ISS Sansur Asma Motoru (GoodbyeDPI)",
     "ExclusiveGroup": "GoodbyeDPI Profili"
   },
+  "WPFDpiTurkNetTtl4": {
+    "Content": "TurkNet - TTL 4 Alternatifi",
+    "Panel": "0",
+    "Description": "-5 -q --set-ttl 4 + Yandex DNS 77.88.8.8:1253 yonlendirmesi. TurkNet profili siteleri acmazsa denenecek ilk alternatif: TurkNet VDSL hatlari Turk Telekom altyapisini kullandigi icin hop sayisi degisir.",
+    "Icon": "📡",
+    "Chip": "network",
+    "Tags": [
+      "DPI",
+      "Network",
+      "Reversible"
+    ],
+    "Risk": "caution",
+    "Source": "config/goodbyedpi.json -> TurkNetTtl4, verified=\"inferred\". TurkNet profilinin notu: site acilmiyorsa sirasiyla TurkNetTtl4 -> TurkTelekom -> Aggressive.",
+    "function": "Invoke-KaanCrysisConfigAction",
+    "Type": "Checkbox",
+    "Order": "9",
+    "Category": "01__Turkiye ISS Sansur Asma Motoru (GoodbyeDPI)",
+    "ExclusiveGroup": "GoodbyeDPI Profili"
+  },
+  "WPFDpiSuperonlineAlt4": {
+    "Content": "Superonline - TTL'siz Alternatif (resmi)",
+    "Panel": "0",
+    "Description": "-5 + Yandex DNS 77.88.8.8:1253 yonlendirmesi. GoodbyeDPI-Turkey'in resmi 4 numarali Superonline alternatifi: TTL oynamasi yapmaz. Superonline profiliyle siteler yavas aciliyorsa bunu kullanin.",
+    "Icon": "📡",
+    "Chip": "network",
+    "Tags": [
+      "DPI",
+      "Network",
+      "Reversible"
+    ],
+    "Risk": "caution",
+    "Source": "config/goodbyedpi.json -> SuperonlineAlt4, verified=\"official\" (turkey_dnsredir_alternative4_superonline.cmd). Resmi README: siteler yavas aciliyorsa TTL'siz 2 ve 4 numarali metodlari kullanin.",
+    "function": "Invoke-KaanCrysisConfigAction",
+    "Type": "Checkbox",
+    "Order": "10",
+    "Category": "01__Turkiye ISS Sansur Asma Motoru (GoodbyeDPI)",
+    "ExclusiveGroup": "GoodbyeDPI Profili"
+  },
   "WPFDpiAggressive": {
     "Content": "Agresif Mod (-9, QUIC engelli)",
     "Panel": "0",
@@ -134,7 +172,7 @@
     "Source": "config/goodbyedpi.json -> verified=\"official\" (turkey_dnsredir_alternative5_superonline.cmd). QUIC/HTTP3 bloklanir; YouTube ve Google Meet TCP'ye duser ve yavaslayabilir.",
     "function": "Invoke-KaanCrysisConfigAction",
     "Type": "Checkbox",
-    "Order": "9",
+    "Order": "11",
     "Category": "01__Turkiye ISS Sansur Asma Motoru (GoodbyeDPI)",
     "ExclusiveGroup": "GoodbyeDPI Profili"
   },
@@ -150,7 +188,7 @@
     "function": "Invoke-KaanCrysisConfigAction",
     "Type": "Checkbox",
     "ExclusiveGroup": "GoodbyeDPI Profili",
-    "Order": "10",
+    "Order": "12",
     "Category": "01__Turkiye ISS Sansur Asma Motoru (GoodbyeDPI)"
   },
   "WPFCrysisNextDnsDoH": {
