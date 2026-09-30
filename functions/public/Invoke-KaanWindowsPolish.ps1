@@ -429,6 +429,10 @@ function Install-KaanHostsShield {
         '# === KAANUTIL HOSTS SHIELD BASLANGIC ===' ve '... BITIS ===' sinirlari
         arasina yazilir; boylece geri alma kullanicinin kendi girdilerine
         DOKUNMADAN yalniz bu blogu siler.
+
+        Kaynak sirasi: guncel liste agdan indirilir; olmazsa (veya cevrimdisi kipte hic denenmeden)
+        assets\offline\stevenblack-hosts.zip icindeki dogrulanmis '<Variant>/hosts', o da yoksa yerel
+        depo hub'indaki StevenBlack/hosts klonu kullanilir.
     #>
     [CmdletBinding()]
     param(
@@ -480,7 +484,8 @@ function Install-KaanHostsShield {
     $url = "https://raw.githubusercontent.com/StevenBlack/hosts/master/$variantPath"
 
     if ($isDryRun) {
-        Write-KaanUiLog -Level "INFO" -Component "Hosts" -Message "[DryRun] $url indirilip hosts dosyasina isaretli blok olarak yazilacak."
+        $plannedSource = if ($null -ne $sync -and $sync.Offline -eq $true) { "yerel kopyadan ($Variant)" } else { "$url adresinden (olmazsa yerel kopyadan)" }
+        Write-KaanUiLog -Level "INFO" -Component "Hosts" -Message "[DryRun] Liste $plannedSource alinip hosts dosyasina isaretli blok olarak yazilacak."
         return $true
     }
 
@@ -495,30 +500,59 @@ function Install-KaanHostsShield {
             Write-KaanUiLog -Level "DEBUG" -Component "Hosts" -Message "TLS 1.2 zorlanamadi: $($_.Exception.Message)"
         }
 
-        $previousProgress = $ProgressPreference
-        $ProgressPreference = 'SilentlyContinue'
+        # Liste her gun guncellenir: agdan once indirilir. Cevrimdisi kipte ($sync.Offline) ag hic
+        # denenmez; aksi halde indirme zaman asimi yerel kopyayi dakikalarca bekletirdi.
+        $isOffline = ($null -ne $sync -and $sync.Offline -eq $true)
         $downloaded = $null
-        try {
-            # A captive or blocked network would otherwise hold the local fallback below for minutes
-            $downloaded = (Invoke-WebRequest -Uri $url -UseBasicParsing -TimeoutSec 20 -ErrorAction Stop).Content
-            $sourceLabel = $url
-        } catch {
-            # Cevrimdisi / DNS engelli ortam: yerel depo hub'inda StevenBlack/hosts
-            # klonu varsa ondan okunur. Hub'da klasor adi depo adindan FARKLI
-            # olabildigi icin (olculdu: "StevenBlack-hosts") cozum git origin uzerinden.
-            Write-KaanUiLog -Level "WARN" -Component "Hosts" -Message "Liste indirilemedi ($($_.Exception.Message)); yerel depo hub'i deneniyor."
-            $localHosts = Get-KaanRepoHubPath -Repo 'StevenBlack/hosts' -RelativePath 'hosts'
-            if (-not [string]::IsNullOrWhiteSpace($localHosts)) {
+        if (-not $isOffline) {
+            $previousProgress = $ProgressPreference
+            $ProgressPreference = 'SilentlyContinue'
+            try {
+                # A captive or blocked network would otherwise hold the local fallback below for minutes
+                $downloaded = (Invoke-WebRequest -Uri $url -UseBasicParsing -TimeoutSec 20 -ErrorAction Stop).Content
+                $sourceLabel = $url
+            } catch {
+                Write-KaanUiLog -Level "WARN" -Component "Hosts" -Message "Liste indirilemedi ($($_.Exception.Message)); yerel kopya deneniyor."
+            } finally {
+                $ProgressPreference = $previousProgress
+            }
+        }
+
+        # 1. Yerel kopya: KaanUtil ile gelen, manifestte SHA-256'si sabitlenmis arsiv. Her varyanti
+        #    '<Variant>/hosts' olarak tasir; secilen varyant okunur, Base'e dusulmez.
+        if ([string]::IsNullOrWhiteSpace($downloaded)) {
+            $bundle = Get-KaanAssetPath -RelativePath 'assets\offline\stevenblack-hosts.zip' -Verify
+            if ($bundle) {
+                Add-Type -AssemblyName System.IO.Compression.FileSystem
+                $archive = [IO.Compression.ZipFile]::OpenRead($bundle)
+                try {
+                    $entry = $archive.GetEntry("$Variant/hosts")
+                    if ($null -ne $entry) {
+                        $reader = New-Object IO.StreamReader -ArgumentList $entry.Open(), ([Text.Encoding]::UTF8)
+                        try { $downloaded = $reader.ReadToEnd() } finally { $reader.Dispose() }
+                        $sourceLabel = "$bundle ($Variant/hosts)"
+                        Write-KaanUiLog -Level "INFO" -Component "Hosts" -Message "Paketle gelen dogrulanmis liste kullaniliyor: $sourceLabel"
+                    }
+                } finally {
+                    $archive.Dispose()
+                }
+            }
+        }
+
+        # 2. Yerel depo hub'indaki StevenBlack/hosts klonu. Hub'da klasor adi depo adindan FARKLI
+        #    olabildigi icin (olculdu: "StevenBlack-hosts") cozum git origin uzerinden. Indirmeyle ayni
+        #    goreli yol kullanilir; onceden her varyant icin Base 'hosts' okunuyordu.
+        if ([string]::IsNullOrWhiteSpace($downloaded)) {
+            $localHosts = Get-KaanRepoHubPath -Repo 'StevenBlack/hosts' -RelativePath $variantPath
+            if (-not [string]::IsNullOrWhiteSpace($localHosts) -and (Test-Path -LiteralPath $localHosts -PathType Leaf)) {
                 $downloaded = [IO.File]::ReadAllText($localHosts)
                 $sourceLabel = $localHosts
                 Write-KaanUiLog -Level "INFO" -Component "Hosts" -Message "Yerel hub kopyasi kullaniliyor: $localHosts"
             }
-        } finally {
-            $ProgressPreference = $previousProgress
         }
 
         if ([string]::IsNullOrWhiteSpace($downloaded)) {
-            throw "Engelleme listesi ne indirilebildi ne de yerel hub'da bulundu."
+            throw "Engelleme listesi ($Variant) ne indirilebildi ne de yerel kopyada bulundu."
         }
 
         # Yalniz gercek yonlendirme satirlarini al; listenin kendi yorum basligini alma.
