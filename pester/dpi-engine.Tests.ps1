@@ -222,3 +222,43 @@ Describe "Invoke-KaanZapretDpi -Stop" {
         Should -Invoke Remove-KaanZapretDpi -Times 1 -Exactly -ParameterFilter { $DryRun }
     }
 }
+
+Describe "Install-KaanGoodbyeDpi blacklist mode" {
+    BeforeEach {
+        $script:installDir = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
+        $null = New-Item -ItemType Directory -Path $script:installDir
+        $script:exe = Join-Path $script:installDir 'goodbyedpi.exe'
+        function script:Set-BlacklistConfig {
+            param([string[]]$Domains)
+            $config = $script:shippedConfig | ConvertTo-Json -Depth 8 | ConvertFrom-Json
+            $config.Service.installDir = $script:installDir
+            $config.Blacklist.domains = @($Domains)
+            $global:sync = [hashtable]::Synchronized(@{ configs = @{ goodbyedpi = $config }; DryRun = $false })
+        }
+        function Remove-KaanGoodbyeDpi { param([switch]$KeepBinaries, [switch]$DryRun) }
+        function Register-KaanVpnGuard { param([switch]$DryRun) }
+        Mock Remove-KaanGoodbyeDpi { $true }
+        Mock Get-KaanGoodbyeDpiBinary { $script:exe }
+        Mock New-Service { }
+        Mock Start-Service { }
+        Mock Get-Service { [pscustomobject]@{ Name = 'GoodbyeDPI_KaanSuite'; Status = 'Running' } }
+    }
+
+    It "registers no service when the domain list is empty" {
+        Set-BlacklistConfig -Domains @()
+
+        Install-KaanGoodbyeDpi -Profile 'TurkiyeGenel' -UseBlacklist | Should -BeFalse
+
+        Should -Invoke New-Service -Times 0 -Exactly
+    }
+
+    It "writes the list and points the service at it" {
+        Set-BlacklistConfig -Domains @('discord.com', 'roblox.com')
+
+        Install-KaanGoodbyeDpi -Profile 'TurkiyeGenel' -UseBlacklist | Should -BeTrue
+
+        $list = Join-Path $script:installDir 'DpiBlacklist.txt'
+        @(Get-Content -LiteralPath $list) | Should -Be @('discord.com', 'roblox.com')
+        Should -Invoke New-Service -Times 1 -Exactly -ParameterFilter { $BinaryPathName.Contains(('--blacklist "{0}"' -f $list)) }
+    }
+}

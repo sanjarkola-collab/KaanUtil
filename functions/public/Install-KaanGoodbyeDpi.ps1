@@ -324,10 +324,13 @@ function Install-KaanGoodbyeDpi {
             if ($sync.configs.goodbyedpi.Blacklist -and $sync.configs.goodbyedpi.Blacklist.domains) {
                 $domains = @($sync.configs.goodbyedpi.Blacklist.domains)
             }
-            if ($domains.Count -gt 0) {
-                [IO.File]::WriteAllLines((Join-Path $installDir "DpiBlacklist.txt"), $domains, (New-Object Text.UTF8Encoding($false)))
+            # Without a list --blacklist would point at a missing file and goodbyedpi.exe would
+            # exit at start, reported only as "the service did not start"
+            if ($domains.Count -eq 0) {
+                throw "Blacklist modu icin alan adi listesi bos (config/goodbyedpi.json -> Blacklist.domains); servis kurulmadi."
             }
-            Write-KaanUiLog -Level "WARN" -Component "GoodbyeDPI" -Message "Blacklist modu acik: YALNIZ listedeki alan adlari islenecek, diger engelli siteler islenmeyecek."
+            [IO.File]::WriteAllLines((Join-Path $installDir "DpiBlacklist.txt"), [string[]]$domains, (New-Object Text.UTF8Encoding($false)))
+            Write-KaanUiLog -Level "WARN" -Component "GoodbyeDPI" -Message ("Blacklist modu acik: YALNIZ listedeki {0} alan adi islenecek, diger engelli siteler islenmeyecek." -f $domains.Count)
         }
 
         # --- 4. Servisi kaydet (K-05: New-Service, sc.exe dize kurgusu yok) ---
