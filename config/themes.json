@@ -1,4 +1,4 @@
-﻿{
+{
   "shared": {
     "AppEntryWidth": "220",
     "AppEntryFontSize": "13.2",
@@ -42,7 +42,7 @@
     "CheckboxMouseOverColor": "#999999",
     "ButtonBorderThickness": "1",
     "ButtonMargin": "1",
-    "ButtonCornerRadius": "4"
+    "ButtonCornerRadius": "6"
   },
   "Light": {
     "AppInstallUnselectedColor": "#F8FAFC",
