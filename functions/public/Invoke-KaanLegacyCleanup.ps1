@@ -190,14 +190,20 @@ function Invoke-KaanLegacyCleanup {
         }
     }
 
+    # sc.exe from System32, judged by its exit code. '& sc.exe ... | Out-Null' took whatever PATH
+    # found first and counted every call as removed: a native tool that fails does not throw.
+    $scExe = Join-Path $env:SystemRoot "System32\sc.exe"
     foreach ($svcName in $orphanServices) {
-        try {
-            & sc.exe delete $svcName | Out-Null
+        $scResult = Invoke-KaanNativeTool -FilePath $scExe -Arguments @('delete', $svcName) -Component "LegacyCleanup" -What "Yetim servisi kaldirma ($svcName)"
+        if ($null -ne $scResult -and $scResult.Success) {
             $changed++
             Write-KaanUiLog -Level "SUCCESS" -Component "LegacyCleanup" -Message "Yetim servis kaldirildi: $svcName"
-        } catch {
+        } elseif ($null -ne $scResult -and $scResult.ExitCode -eq 1060) {
+            Write-KaanUiLog -Level "INFO" -Component "LegacyCleanup" -Message "Yetim servis zaten kaldirilmis: $svcName"
+        } else {
             $skipped++
-            Write-KaanUiLog -Level "WARN" -Component "LegacyCleanup" -Message "Yetim servis kaldirilamadi ($svcName): $($_.Exception.Message)"
+            $code = if ($null -ne $scResult) { $scResult.ExitCode } else { 'yok' }
+            Write-KaanUiLog -Level "WARN" -Component "LegacyCleanup" -Message "Yetim servis kaldirilamadi ($svcName), sc.exe kodu: $code"
         }
     }
 
