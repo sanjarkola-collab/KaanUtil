@@ -39,6 +39,9 @@
             if (-not (Test-Path 'HKU:\')) {
                 New-PSDrive -PSProvider Registry -Name HKU -Root HKEY_USERS -ErrorAction SilentlyContinue | Out-Null
             }
+            if (-not (Test-Path 'HKCR:\')) {
+                New-PSDrive -PSProvider Registry -Name HKCR -Root HKEY_CLASSES_ROOT -ErrorAction SilentlyContinue | Out-Null
+            }
 
             if ($Value -eq "<RemoveEntry>") {
                 if (Test-Path $Path) {
