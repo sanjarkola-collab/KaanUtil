@@ -57,44 +57,18 @@
         Write-KaanUiLog -Level "INFO" -Component "Power" -Message "Intel Hibrit Mimari (P/E-Core) algilandi: On plan uygulamalari icin P-Core onceliklendirmesi (HeteroPolicy 2) yapilandiriliyor."
     }
 
-    # Windows 11 24H2 (Build >= 26100) Timer Coalescing ve Scheduler farkindaligi
-    #   - PLACEBO.md'de onaylanmis DEFAULT degerleri icalanir (hiçbir zaman
-    #     NetworkThrottlingIndex=0xFFFFFFFF gibi unverified degerlere gitmez).
-    #   - Her DEGER backup alınir; restore (KaanDenetim -> RecoverAll) geri alir.
+    # Windows 11 24H2 (Build >= 26100) scheduler farkindaligi notu:
+    #   Win32PrioritySeparation, SystemResponsiveness ve NetworkThrottlingIndex
+    #   degerlerine bu fonksiyon DOKUNMAZ. Her birinin kendine ait CrysisTweak
+    #   acma/kapama dugmesi vardir (WPFTweaksWin32PrioritySeparation,
+    #   WPFTweaksMmcssResponsiveness, WPFTweaksTcpNoDelayThrottling) ve bu
+    #   dugmeler kendi yedek/geri-alma (PolicyBundle) yolunu kullanir. Burada
+    #   ayni degerleri Invoke-SetDWordWithBackup ile ikinci kez yazmak,
+    #   kullanicinin ayar dugmesini geri aldiginda CPU parking tarafindan
+    #   yapilan degisikligin sessizce silinen bir izi birakmasi anlamina gelir.
     $isWin11_24H2 = ([Environment]::OSVersion.Version.Build -ge 26100)
     if ($isWin11_24H2) {
-        Write-KaanUiLog -Level "INFO" -Component "Power" -Message "Windows 11 24H2 (Build $([Environment]::OSVersion.Version.Build)) algilandi: dokumante onaylanmis DEFAULT scheduler/timer politikasi icalaniyor."
-
-        # NetworkThrottlingIndex: Microsoft varsayimi 10'dur. 0xFFFFFFFF ozurlu
-        # degil; ag yukumunde DPC latency artar. Varsayimi onayliyorum, degistirmiyorum.
-        $policyResults = New-Object System.Collections.Generic.List[bool]
-
-        $ntiPath = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile'
-        $policyResults.Add([bool](Invoke-SetDWordWithBackup -Path $ntiPath -Name 'NetworkThrottlingIndex' -Value 10 -DryRun:$IsDryRun `
-            -ApplyMessage "NetworkThrottlingIndex = 10 (varsayili, ag yuku aninda DPC yukumune yol acmaz)" `
-            -RestoreMessage "NetworkThrottlingIndex geri alindi"))
-
-        # SystemResponsiveness: Microsoft varsayimi 10'dur; 0 desteklenmez
-        # (arka plan ses tamponlarini aciklayabilir). Varsayimi onayliyorum.
-        $sysPath = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile'
-        $policyResults.Add([bool](Invoke-SetDWordWithBackup -Path $sysPath -Name 'SystemResponsiveness' -Value 10 -DryRun:$IsDryRun `
-            -ApplyMessage "SystemResponsiveness = 10 (varsayili, arka plan onceliklerini mikro-yoneten goreve kirmamaz)" `
-            -RestoreMessage "SystemResponsiveness geri alindi"))
-
-        # Win32PrioritySeparation: 0x26 (38) - Kisa, degisken kvant + 3:1 foreground
-        # artirma. Microsoft rakip optimizasyonu icin onayladigi belgelenmis deger.
-        $pcPath = 'HKLM:\SYSTEM\CurrentControlSet\Control\PriorityControl'
-        $policyResults.Add([bool](Invoke-SetDWordWithBackup -Path $pcPath -Name 'Win32PrioritySeparation' -Value 0x26 -DryRun:$IsDryRun `
-            -ApplyMessage "Win32PrioritySeparation = 0x26 (38 decimal, 3:1 foreground boost + Kisa/Degisken kvant)" `
-            -RestoreMessage "Win32PrioritySeparation geri alindi"))
-
-        $policyFailures = @($policyResults | Where-Object { -not $_ }).Count
-        if ($policyFailures -gt 0) {
-            Write-KaanUiLog -Level "ERROR" -Component "Power" -Message "Windows 11 24H2 registry politikalarindan $policyFailures tanesi uygulanamadi; yedeksiz degisiklik yapmamak icin CPU parking islemi iptal edildi."
-            return $false
-        }
-
-        Write-KaanUiLog -Level "SUCCESS" -Component "Power" -Message "Windows 11 24H2 varsayili DEGERLER icalandi (NetworkThrottlingIndex=10, SystemResponsiveness=10, Win32PrioritySeparation=0x26)."
+        Write-KaanUiLog -Level "INFO" -Component "Power" -Message "Windows 11 24H2 (Build $([Environment]::OSVersion.Version.Build)) algilandi. Win32PrioritySeparation / SystemResponsiveness / NetworkThrottlingIndex ayrı CrysisTweak dügmeleri tarafından yönetilir; bu işlev dokunmuyor."
     }
 
     $settings = New-Object System.Collections.Generic.List[hashtable]

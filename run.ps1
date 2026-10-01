@@ -1,4 +1,4 @@
-﻿#Requires -Version 5.1
+#Requires -Version 5.1
 <#
 .SYNOPSIS
     KaanUtil Web One-Liner Launcher
@@ -29,7 +29,7 @@
 #>
 [CmdletBinding()]
 param(
-    [string]$Ref = $(if (-not [string]::IsNullOrWhiteSpace($env:KAANUTIL_REF)) { $env:KAANUTIL_REF } else { "main" }),
+    [string]$Ref = $(if (-not [string]::IsNullOrWhiteSpace($env:KAANUTIL_REF)) { $env:KAANUTIL_REF } else { "master" }),
     [switch]$SkipIntegrityCheck
 )
 
