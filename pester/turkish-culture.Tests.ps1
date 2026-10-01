@@ -199,6 +199,39 @@ Describe "Turkish culture (tr-TR) case-insensitive matching" {
         }
     }
 
+    Describe "Stealer Sentry V2 extension targets under tr-TR" {
+        BeforeAll {
+            . (Join-Path $script:repoRoot "functions\public\Invoke-KaanStealerSentryV2.ps1")
+        }
+
+        BeforeEach {
+            $script:savedEnv = @{ LOCALAPPDATA = $env:LOCALAPPDATA; TEMP = $env:TEMP; USERPROFILE = $env:USERPROFILE }
+            $fakeHome = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
+            $env:USERPROFILE = $fakeHome
+            $env:LOCALAPPDATA = Join-Path $fakeHome 'Local'
+            $env:TEMP = Join-Path $fakeHome 'Temp'
+            $extensionDir = Join-Path $env:LOCALAPPDATA 'Google\Chrome\User Data\Default\Extensions\kaantrextension\1.0.0_0'
+            $null = New-Item -ItemType Directory -Path $extensionDir -Force
+            $manifest = '{"name":"Helper","version":"1.0.0","content_scripts":[{"matches":["https://*.ISBANK.COM.TR/*"],"js":["a.js"]}]}'
+            [System.IO.File]::WriteAllText((Join-Path $extensionDir 'manifest.json'), $manifest, [System.Text.Encoding]::ASCII)
+            Mock Get-ScheduledTask { }
+            Mock Write-Host { }
+        }
+
+        AfterEach {
+            foreach ($key in $script:savedEnv.Keys) { Set-Item -LiteralPath "env:$key" -Value $script:savedEnv[$key] }
+        }
+
+        It "flags a content script aimed at ISBANK written in capitals" {
+            $report = Invoke-KaanStealerSentryV2
+
+            $finding = @($report.SuspiciousExtensions | Where-Object { $_.ExtensionId -eq 'kaantrextension' })
+            $finding.Count | Should -Be 1
+            $finding[0].Risks | Should -Match 'Hassas URL'
+            $finding[0].RiskLevel | Should -Be 'Critical'
+        }
+    }
+
     Describe "KaanProfile commands under tr-TR" {
         BeforeAll {
             $profilePath = Join-Path $script:repoRoot "assets\KaanProfile.ps1"

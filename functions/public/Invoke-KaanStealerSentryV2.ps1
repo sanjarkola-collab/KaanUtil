@@ -180,8 +180,11 @@
                 foreach ($cs in $manifest.content_scripts) {
                     if ($cs.matches) {
                         foreach ($matchPattern in $cs.matches) {
+                            # Kaliplar kucuk harf; desen de degismez kulturle kucultulur. tr-TR
+                            # kabukta (stealer-tara-v2) '*.ISBANK.*' -like '*isbank*' False donerdi.
+                            $matchPatternLower = ([string]$matchPattern).ToLowerInvariant()
                             foreach ($sensitive in $sensitiveUrlPatterns) {
-                                if ($matchPattern -like $sensitive) {
+                                if ($matchPatternLower -like $sensitive) {
                                     $risks.Add("Hassas URL hedefliyor: $matchPattern")
                                     $riskLevel = 'Critical'
                                     break
