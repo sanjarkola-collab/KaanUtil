@@ -72,11 +72,13 @@ function Invoke-SetDWordWithBackup {
             Write-KaanUiLog -Level "INFO" -Component $Component -Message "Orijinal kayit defteri degeri yedeklendi: $safeName ($backupFile)"
         }
 
+        # -ErrorAction Stop: a refused registry write is a non-terminating error, which this
+        # catch would not see; the value was then reported as written and $true returned
         if (-not (Test-Path -LiteralPath $Path)) {
-            New-Item -Path $Path -Force | Out-Null
+            New-Item -Path $Path -Force -ErrorAction Stop | Out-Null
         }
 
-        Set-ItemProperty -Path $Path -Name $Name -Type DWord -Value $Value -Force | Out-Null
+        Set-ItemProperty -Path $Path -Name $Name -Type DWord -Value $Value -Force -ErrorAction Stop | Out-Null
         
         $msg = if ($ApplyMessage) { $ApplyMessage } else { "$Path\$Name = $Value" }
         Write-KaanUiLog -Level "SUCCESS" -Component $Component -Message $msg

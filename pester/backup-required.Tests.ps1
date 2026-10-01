@@ -50,6 +50,19 @@ Describe "Backups that cannot be written" {
         Should -Invoke Invoke-KaanNativeTool -Times 0 -Exactly
     }
 
+    It "Invoke-SetDWordWithBackup reports a refused registry write as a failure" {
+        . (Join-Path $script:repoRoot "functions\private\Invoke-SetDWordWithBackup.ps1")
+        $backups = Join-Path $script:work 'regbackups'
+        Mock Test-Path { $true } -ParameterFilter { $LiteralPath -like 'HKCU:*' }
+        Mock Get-ItemProperty { [pscustomobject]@{ KaanTestValue = 1 } }
+        # A refused write is a non-terminating error, as the real Set-ItemProperty reports it
+        Mock Set-ItemProperty { Write-Error 'Requested registry access is not allowed.' }
+
+        Invoke-SetDWordWithBackup -Path 'HKCU:\Software\KaanUtilTest' -Name 'KaanTestValue' -Value 2 -BackupDirectory $backups | Should -BeFalse
+
+        Should -Invoke Write-KaanUiLog -Times 0 -Exactly -ParameterFilter { $Level -eq 'SUCCESS' }
+    }
+
     It "Invoke-KaanCrysisEngineTweak keeps the game's autoexec.cfg when it cannot be backed up" {
         . (Join-Path $script:repoRoot "functions\public\Invoke-KaanCrysisEngineTweak.ps1")
         . (Join-Path $script:repoRoot "functions\private\New-KaanResult.ps1")
