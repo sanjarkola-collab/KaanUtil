@@ -61,18 +61,32 @@
             if ($rssBackup) {
                 try {
                     $rssState = @(Get-Content -LiteralPath $rssBackup.FullName -Raw -Encoding UTF8 | ConvertFrom-Json)
+                    # Each adapter is restored on its own, so one that is gone does not stop the
+                    # rest. The backup is retired only when all of them were restored: retiring it
+                    # after a failure lost the original values for good.
+                    $rssFailed = 0
                     foreach ($entry in $rssState) {
                         if ($isDryRun) {
                             Write-KaanUiLog -Level "INFO" -Component "Network" -Message "[DryRun] $($entry.Name): RSS Enabled=$($entry.Enabled), TabanIslemci=$($entry.BaseProcessorNumber) olarak geri yuklenecek."
                             continue
                         }
-                        $rssArgs = @{ Name = $entry.Name; Enabled = [bool]$entry.Enabled; NoRestart = $true; ErrorAction = 'SilentlyContinue' }
+                        $rssArgs = @{ Name = $entry.Name; Enabled = [bool]$entry.Enabled; NoRestart = $true; ErrorAction = 'Stop' }
                         if ($null -ne $entry.BaseProcessorNumber) { $rssArgs['BaseProcessorNumber'] = [int]$entry.BaseProcessorNumber }
-                        Set-NetAdapterRss @rssArgs
+                        try {
+                            Set-NetAdapterRss @rssArgs
+                        } catch {
+                            $rssFailed++
+                            Write-KaanUiLog -Level "WARN" -Component "Network" -Message "RSS geri yuklenemedi ($($entry.Name)): $($_.Exception.Message)"
+                        }
                     }
                     if (-not $isDryRun) {
-                        Write-KaanUiLog -Level "SUCCESS" -Component "Network" -Message "RSS ayarlari yedekten geri yuklendi ($($rssState.Count) adaptor)."
-                        Set-KaanBackupFileRestored -Path $rssBackup.FullName -Component "Network" | Out-Null
+                        if ($rssFailed -eq 0) {
+                            Write-KaanUiLog -Level "SUCCESS" -Component "Network" -Message "RSS ayarlari yedekten geri yuklendi ($($rssState.Count) adaptor)."
+                            Set-KaanBackupFileRestored -Path $rssBackup.FullName -Component "Network" | Out-Null
+                        } else {
+                            Write-KaanUiLog -Level "WARN" -Component "Network" -Message "$rssFailed adaptorde RSS geri yuklenemedi; yedek korunuyor: $($rssBackup.FullName)"
+                            $allOk = $false
+                        }
                     }
                 } catch {
                     Write-KaanUiLog -Level "ERROR" -Component "Network" -Message "RSS geri yuklenemedi: $($_.Exception.Message)"
