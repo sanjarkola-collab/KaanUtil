@@ -281,20 +281,11 @@
     # =========================================================================
     #  METADATA
     # =========================================================================
+    # Surum, Compile.ps1'in start.ps1'e yazdigi $sync.version'dir. Onceki KaanUtil.psd1 aramasi
+    # hic var olmayan bir dosyayi ariyordu ve runspace'te bos $PSScriptRoot ile hata veriyordu.
     $kaanVersion = 'unknown'
-    try {
-        $manifestPath = Join-Path (Split-Path $PSScriptRoot -Parent) 'KaanUtil.psd1'
-        if (-not (Test-Path -LiteralPath $manifestPath)) {
-            $manifestPath = Join-Path (Split-Path (Split-Path $PSScriptRoot -Parent) -Parent) 'KaanUtil.psd1'
-        }
-        if (Test-Path -LiteralPath $manifestPath) {
-            $manifest = Import-PowerShellDataFile -LiteralPath $manifestPath -ErrorAction SilentlyContinue
-            if ($manifest -and $manifest.ModuleVersion) {
-                $kaanVersion = $manifest.ModuleVersion
-            }
-        }
-    } catch {
-        Write-Verbose "KaanUtil surum bilgisi okunamadi: $($_.Exception.Message)"
+    if ($null -ne $sync -and -not [string]::IsNullOrWhiteSpace([string]$sync.version) -and -not ([string]$sync.version).StartsWith("#", [StringComparison]::Ordinal)) {
+        $kaanVersion = [string]$sync.version
     }
 
     # =========================================================================
