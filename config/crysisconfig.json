@@ -11,28 +11,28 @@
     "function": "Invoke-KaanCrysisConfigAction",
     "Type": "Checkbox",
     "Order": "1",
-    "Category": "01__Turkiye ISS Sansur Asma Motoru (GoodbyeDPI)",
+    "Category": "01__Türkiye ISS Sansür Aşma Motoru (GoodbyeDPI)",
     "ExclusiveGroup": "GoodbyeDPI Profili"
   },
   "WPFDpiTurkTelekom": {
-    "Content": "1 - Turk Telekom / TTNET DPI Profili",
+    "Content": "Türk Telekom / TTNET DPI Profili",
     "Panel": "0",
-    "Description": "-5 -q --frag-by-sni + Yandex DNS 77.88.8.8:1253 yonlendirmesi (config/goodbyedpi.json).",
+    "Description": "-5 -q --frag-by-sni + Yandex DNS 77.88.8.8:1253 yönlendirmesi. Saha doğrulaması yok, başlangıç değeri.",
     "Icon": "📡",
     "Chip": "network",
     "Tags": ["DPI", "Network", "Reversible"],
-    "Risk": "safe",
+    "Risk": "caution",
     "Source": "config/goodbyedpi.json -> Profiles.TurkTelekom. GoodbyeDPI-Turkey issue #142 saha testi eski '-3 --set-ttl 3' argumanlari icindi; mevcut argumanlar icin bagimsiz saha dogrulamasi yoktur.",
     "function": "Invoke-KaanCrysisConfigAction",
     "Type": "Checkbox",
     "Order": "2",
-    "Category": "01__Turkiye ISS Sansur Asma Motoru (GoodbyeDPI)",
+    "Category": "01__Türkiye ISS Sansür Aşma Motoru (GoodbyeDPI)",
     "ExclusiveGroup": "GoodbyeDPI Profili"
   },
   "WPFDpiTurkNet": {
-    "Content": "2 - TurkNet DPI Profili",
+    "Content": "TurkNet DPI Profili",
     "Panel": "0",
-    "Description": "-5 -q --frag-by-sni + Yandex DNS 77.88.8.8:1253 yonlendirmesi. Saha dogrulamasi yok, baslangic degeri.",
+    "Description": "-5 -q --frag-by-sni + Yandex DNS 77.88.8.8:1253 yönlendirmesi. Saha doğrulaması yok, başlangıç değeri.",
     "Icon": "📡",
     "Chip": "network",
     "Tags": ["DPI", "Network", "Reversible"],
@@ -41,28 +41,28 @@
     "function": "Invoke-KaanCrysisConfigAction",
     "Type": "Checkbox",
     "Order": "3",
-    "Category": "01__Turkiye ISS Sansur Asma Motoru (GoodbyeDPI)",
+    "Category": "01__Türkiye ISS Sansür Aşma Motoru (GoodbyeDPI)",
     "ExclusiveGroup": "GoodbyeDPI Profili"
   },
   "WPFDpiSuperonline": {
     "Content": "Turkcell Superonline (TTL 4 / Split SNI)",
     "Panel": "0",
-    "Description": "-p -r -s -f 2 -k 2 -n -e 2 -q --auto-ttl --min-ttl 4 --fake-gen 5 + Yandex DNS 77.88.8.8:1253 yonlendirmesi.",
+    "Description": "-p -r -s -f 2 -k 2 -n -e 2 -q --auto-ttl --min-ttl 4 --fake-gen 5 + Yandex DNS 77.88.8.8:1253 yönlendirmesi.",
     "Icon": "📡",
     "Chip": "network",
     "Tags": ["DPI", "Network", "Reversible"],
-    "Risk": "safe",
+    "Risk": "caution",
     "Source": "config/goodbyedpi.json -> verified=\"corrected\": gecersiz '--max-ttl 4' argumani ayiklandi (servisi tamamen durduruyordu) ve olu '-e 1' kaldirildi.",
     "function": "Invoke-KaanCrysisConfigAction",
     "Type": "Checkbox",
     "Order": "4",
-    "Category": "01__Turkiye ISS Sansur Asma Motoru (GoodbyeDPI)",
+    "Category": "01__Türkiye ISS Sansür Aşma Motoru (GoodbyeDPI)",
     "ExclusiveGroup": "GoodbyeDPI Profili"
   },
   "WPFDpiVodafone": {
     "Content": "Vodafone Net DPI Profili",
     "Panel": "0",
-    "Description": "-5 -q + Yandex DNS 77.88.8.8:1253 yonlendirmesi.",
+    "Description": "-5 -q + Yandex DNS 77.88.8.8:1253 yönlendirmesi.",
     "Icon": "📡",
     "Chip": "network",
     "Tags": ["DPI", "Network", "Reversible"],
@@ -71,13 +71,13 @@
     "function": "Invoke-KaanCrysisConfigAction",
     "Type": "Checkbox",
     "Order": "5",
-    "Category": "01__Turkiye ISS Sansur Asma Motoru (GoodbyeDPI)",
+    "Category": "01__Türkiye ISS Sansür Aşma Motoru (GoodbyeDPI)",
     "ExclusiveGroup": "GoodbyeDPI Profili"
   },
   "WPFDpiMillenicom": {
     "Content": "Millenicom DPI Profili",
     "Panel": "0",
-    "Description": "-5 -q --frag-by-sni + Yandex DNS 77.88.8.8:1253 yonlendirmesi (Turk Telekom toptan altyapisi).",
+    "Description": "-5 -q --frag-by-sni + Yandex DNS 77.88.8.8:1253 yönlendirmesi (Türk Telekom toptan altyapısı).",
     "Icon": "📡",
     "Chip": "network",
     "Tags": ["DPI", "Network", "Reversible"],
@@ -86,13 +86,13 @@
     "function": "Invoke-KaanCrysisConfigAction",
     "Type": "Checkbox",
     "Order": "6",
-    "Category": "01__Turkiye ISS Sansur Asma Motoru (GoodbyeDPI)",
+    "Category": "01__Türkiye ISS Sansür Aşma Motoru (GoodbyeDPI)",
     "ExclusiveGroup": "GoodbyeDPI Profili"
   },
   "WPFDpiKablonet": {
-    "Content": "Kablonet / Turksat DPI Profili",
+    "Content": "Kablonet / Türksat DPI Profili",
     "Panel": "0",
-    "Description": "-5 -q + Yandex DNS 77.88.8.8:1253 yonlendirmesi.",
+    "Description": "-5 -q + Yandex DNS 77.88.8.8:1253 yönlendirmesi.",
     "Icon": "📡",
     "Chip": "network",
     "Tags": ["DPI", "Network", "Reversible"],
@@ -101,13 +101,13 @@
     "function": "Invoke-KaanCrysisConfigAction",
     "Type": "Checkbox",
     "Order": "7",
-    "Category": "01__Turkiye ISS Sansur Asma Motoru (GoodbyeDPI)",
+    "Category": "01__Türkiye ISS Sansür Aşma Motoru (GoodbyeDPI)",
     "ExclusiveGroup": "GoodbyeDPI Profili"
   },
   "WPFDpiTurkiyeGenel": {
-    "Content": "Turkiye Genel Profili (resmi varsayilan)",
+    "Content": "Türkiye Genel Profili (resmi varsayılan)",
     "Panel": "0",
-    "Description": "-5 -q + Yandex DNS 77.88.8.8:1253 yonlendirmesi. GoodbyeDPI-Turkey'in resmi birincil profili; ISS'iniz listede yoksa veya otomatik tespit yanlis profil secerse bunu kullanin.",
+    "Description": "-5 -q + Yandex DNS 77.88.8.8:1253 yönlendirmesi. GoodbyeDPI-Turkey'in resmi birincil profili; ISS'iniz listede yoksa veya otomatik tespit yanlış profil seçerse bunu kullanın.",
     "Icon": "🌐",
     "Chip": "network",
     "Tags": [
@@ -120,13 +120,13 @@
     "function": "Invoke-KaanCrysisConfigAction",
     "Type": "Checkbox",
     "Order": "8",
-    "Category": "01__Turkiye ISS Sansur Asma Motoru (GoodbyeDPI)",
+    "Category": "01__Türkiye ISS Sansür Aşma Motoru (GoodbyeDPI)",
     "ExclusiveGroup": "GoodbyeDPI Profili"
   },
   "WPFDpiTurkNetTtl4": {
     "Content": "TurkNet - TTL 4 Alternatifi",
     "Panel": "0",
-    "Description": "-5 -q --set-ttl 4 + Yandex DNS 77.88.8.8:1253 yonlendirmesi. TurkNet profili siteleri acmazsa denenecek ilk alternatif: TurkNet VDSL hatlari Turk Telekom altyapisini kullandigi icin hop sayisi degisir.",
+    "Description": "-5 -q --set-ttl 4 + Yandex DNS 77.88.8.8:1253 yönlendirmesi. TurkNet profili siteleri açmazsa denenecek ilk alternatif: TurkNet VDSL hatları Türk Telekom altyapısını kullandığı için hop sayısı değişir.",
     "Icon": "📡",
     "Chip": "network",
     "Tags": [
@@ -139,13 +139,13 @@
     "function": "Invoke-KaanCrysisConfigAction",
     "Type": "Checkbox",
     "Order": "9",
-    "Category": "01__Turkiye ISS Sansur Asma Motoru (GoodbyeDPI)",
+    "Category": "01__Türkiye ISS Sansür Aşma Motoru (GoodbyeDPI)",
     "ExclusiveGroup": "GoodbyeDPI Profili"
   },
   "WPFDpiSuperonlineAlt4": {
     "Content": "Superonline - TTL'siz Alternatif (resmi)",
     "Panel": "0",
-    "Description": "-5 + Yandex DNS 77.88.8.8:1253 yonlendirmesi. GoodbyeDPI-Turkey'in resmi 4 numarali Superonline alternatifi: TTL oynamasi yapmaz. Superonline profiliyle siteler yavas aciliyorsa bunu kullanin.",
+    "Description": "-5 + Yandex DNS 77.88.8.8:1253 yönlendirmesi. GoodbyeDPI-Turkey'in resmi 4 numaralı Superonline alternatifi: TTL oynaması yapmaz. Superonline profiliyle siteler yavaş açılıyorsa bunu kullanın.",
     "Icon": "📡",
     "Chip": "network",
     "Tags": [
@@ -158,13 +158,13 @@
     "function": "Invoke-KaanCrysisConfigAction",
     "Type": "Checkbox",
     "Order": "10",
-    "Category": "01__Turkiye ISS Sansur Asma Motoru (GoodbyeDPI)",
+    "Category": "01__Türkiye ISS Sansür Aşma Motoru (GoodbyeDPI)",
     "ExclusiveGroup": "GoodbyeDPI Profili"
   },
   "WPFDpiAggressive": {
     "Content": "Agresif Mod (-9, QUIC engelli)",
     "Panel": "0",
-    "Description": "-9 (= -f 2 -e 2 --wrong-seq --wrong-chksum --reverse-frag --max-payload -q) + Yandex DNS 77.88.8.8:1253 yonlendirmesi. Son care; YouTube gibi QUIC kullanan servisler TCP'ye duser.",
+    "Description": "-9 (= -f 2 -e 2 --wrong-seq --wrong-chksum --reverse-frag --max-payload -q) + Yandex DNS 77.88.8.8:1253 yönlendirmesi. Son çare; YouTube gibi QUIC kullanan servisler TCP'ye düşer.",
     "Icon": "🔥",
     "Chip": "network",
     "Tags": ["DPI", "Network", "Reversible"],
@@ -173,13 +173,13 @@
     "function": "Invoke-KaanCrysisConfigAction",
     "Type": "Checkbox",
     "Order": "11",
-    "Category": "01__Turkiye ISS Sansur Asma Motoru (GoodbyeDPI)",
+    "Category": "01__Türkiye ISS Sansür Aşma Motoru (GoodbyeDPI)",
     "ExclusiveGroup": "GoodbyeDPI Profili"
   },
   "WPFDpiStop": {
-    "Content": "DPI Servisini Durdur ve Kaldir",
+    "Content": "DPI Servisini Durdur ve Kaldır",
     "Panel": "0",
-    "Description": "GoodbyeDPI servisini, VPN Guard gorevini ve WinDivert surucusunu tamamen siler.",
+    "Description": "GoodbyeDPI servisini, VPN Guard görevini ve WinDivert sürücüsünü tamamen siler.",
     "Icon": "🛑",
     "Chip": "network",
     "Tags": ["DPI", "Network", "Reversible"],
@@ -189,7 +189,7 @@
     "Type": "Checkbox",
     "ExclusiveGroup": "GoodbyeDPI Profili",
     "Order": "12",
-    "Category": "01__Turkiye ISS Sansur Asma Motoru (GoodbyeDPI)"
+    "Category": "01__Türkiye ISS Sansür Aşma Motoru (GoodbyeDPI)"
   },
   "WPFRunCensorshipLayerScan": {
     "Content": "Engelin Katmanını Teşhis Et (DNS / IP / TLS-SNI)",
@@ -203,7 +203,7 @@
     "function": "Invoke-KaanCrysisConfigAction",
     "Type": "Button",
     "Order": "0",
-    "Category": "01__Turkiye ISS Sansur Asma Motoru (GoodbyeDPI)"
+    "Category": "01__Türkiye ISS Sansür Aşma Motoru (GoodbyeDPI)"
   },
   "WPFCrysisNextDnsDoH": {
     "Content": "NextDNS DoH Uygula (Otomatik, UDP Geri Dönüş Açık)",
@@ -218,7 +218,7 @@
     "Type": "Checkbox",
     "ExclusiveGroup": "DNS Yapilandirmasi",
     "Order": "1",
-    "Category": "02__Ag, DNS & Sifreli Baglanti"
+    "Category": "02__Ağ, DNS & Şifreli Bağlantı"
   },
   "WPFCrysisNextDnsStrict": {
     "Content": "NextDNS Sıkı DoH Uygula (Policy 3, UDP Geri Dönüş Kapalı)",
@@ -233,7 +233,7 @@
     "Type": "Checkbox",
     "ExclusiveGroup": "DNS Yapilandirmasi",
     "Order": "2",
-    "Category": "02__Ag, DNS & Sifreli Baglanti"
+    "Category": "02__Ağ, DNS & Şifreli Bağlantı"
   },
   "WPFCrysisCloudflareDoH": {
     "Content": "Cloudflare DoH Uygula (UDP Geri Dönüş Açık)",
@@ -248,7 +248,7 @@
     "Type": "Checkbox",
     "ExclusiveGroup": "DNS Yapilandirmasi",
     "Order": "3",
-    "Category": "02__Ag, DNS & Sifreli Baglanti"
+    "Category": "02__Ağ, DNS & Şifreli Bağlantı"
   },
   "WPFResetDnsDhcp": {
     "Content": "Etkin Bağdaştırıcı DNS Adreslerini DHCP'ye Döndür",
@@ -263,12 +263,12 @@
     "Type": "Checkbox",
     "ExclusiveGroup": "DNS Yapilandirmasi",
     "Order": "4",
-    "Category": "02__Ag, DNS & Sifreli Baglanti"
+    "Category": "02__Ağ, DNS & Şifreli Bağlantı"
   },
   "WPFKaanVpnGuardToggle": {
     "Type": "ToggleButton",
     "function": "Invoke-KaanCrysisConfigAction",
-    "Category": "02__Ag, DNS & Sifreli Baglanti",
+    "Category": "02__Ağ, DNS & Şifreli Bağlantı",
     "Content": [
       "VPN Guard: AKTIF",
       "VPN Guard: KAPALI"
@@ -294,7 +294,7 @@
     "function": "Invoke-KaanCrysisConfigAction",
     "Type": "Button",
     "Order": "6",
-    "Category": "02__Ag, DNS & Sifreli Baglanti"
+    "Category": "02__Ağ, DNS & Şifreli Bağlantı"
   },
   "WPFRunSpeedTest": {
     "Content": "Ping, Jitter ve Yaklaşık İndirme Hızını Ölç",
@@ -308,7 +308,7 @@
     "function": "Invoke-KaanCrysisConfigAction",
     "Type": "Button",
     "Order": "7",
-    "Category": "02__Ag, DNS & Sifreli Baglanti"
+    "Category": "02__Ağ, DNS & Şifreli Bağlantı"
   },
   "WPFRunFirewallScan": {
     "Content": "TCP/UDP Dinleyici ve Port Risk Göstergelerini Listele",
@@ -322,7 +322,7 @@
     "function": "Invoke-KaanCrysisConfigAction",
     "Type": "Button",
     "Order": "8",
-    "Category": "02__Ag, DNS & Sifreli Baglanti"
+    "Category": "02__Ağ, DNS & Şifreli Bağlantı"
   },
   "WPFRunDnsLeakTest": {
     "Content": "DNS Sızıntı Denetimi (DNS Leak Test)",
@@ -336,7 +336,7 @@
     "function": "Invoke-KaanCrysisConfigAction",
     "Type": "Button",
     "Order": "10",
-    "Category": "02__Ag, DNS & Sifreli Baglanti"
+    "Category": "02__Ağ, DNS & Şifreli Bağlantı"
   },
   "WPFRunRansomwareCheck": {
     "Content": "Fidye Yazılımı Zırhı (CFA) Denetimi",
@@ -350,7 +350,7 @@
     "function": "Invoke-KaanCrysisConfigAction",
     "Type": "Button",
     "Order": "11",
-    "Category": "02__Ag, DNS & Sifreli Baglanti"
+    "Category": "02__Ağ, DNS & Şifreli Bağlantı"
   },
   "WPFPagefileOptimize": {
     "Content": "Sanal Bellek (Pagefile) 1.5x RAM Kilitle",
@@ -365,7 +365,7 @@
     "Type": "Checkbox",
     "Order": "12",
     "ExclusiveGroup": "Sanal Bellek (Pagefile)",
-    "Category": "02__Ag, DNS & Sifreli Baglanti"
+    "Category": "02__Ağ, DNS & Şifreli Bağlantı"
   },
   "WPFCrysisOfficeProPlus": {
     "Content": "Microsoft Office C2R Kurulumu (Resmi CDN)",
@@ -379,7 +379,7 @@
     "function": "Invoke-KaanCrysisConfigAction",
     "Type": "Checkbox",
     "Order": "1",
-    "Category": "01__Kurumsal Araclar & Lisanslama"
+    "Category": "01__Kurumsal Araçlar & Lisanslama"
   },
   "WPFRunSecurityDashboard": {
     "Content": "Kapsamlı Güvenlik Gösterge Paneli (Skor 0-100)",
@@ -393,7 +393,7 @@
     "function": "Invoke-KaanCrysisConfigAction",
     "Type": "Button",
     "Order": "1",
-    "Category": "03__Siber Guvenlik & Stealer Korumasi"
+    "Category": "03__Siber Güvenlik & Stealer Koruması"
   },
   "WPFRunSecurityAudit": {
     "Content": "Temel Güvenlik HTML Raporu Oluştur",
@@ -407,7 +407,7 @@
     "function": "Invoke-KaanCrysisConfigAction",
     "Type": "Button",
     "Order": "2",
-    "Category": "03__Siber Guvenlik & Stealer Korumasi"
+    "Category": "03__Siber Güvenlik & Stealer Koruması"
   },
   "WPFRunStealerHunter": {
     "Content": "InfoStealer & Token Grabber Taraması (Lumma/RedLine Avcısı)",
@@ -421,7 +421,7 @@
     "function": "Invoke-KaanCrysisConfigAction",
     "Type": "Button",
     "Order": "4",
-    "Category": "03__Siber Guvenlik & Stealer Korumasi"
+    "Category": "03__Siber Güvenlik & Stealer Koruması"
   },
   "WPFRunBrowserShield": {
     "Content": "Tarayıcı Eklenti & Oturum Güvenliği Denetimi",
@@ -435,7 +435,7 @@
     "function": "Invoke-KaanCrysisConfigAction",
     "Type": "Button",
     "Order": "5",
-    "Category": "03__Siber Guvenlik & Stealer Korumasi"
+    "Category": "03__Siber Güvenlik & Stealer Koruması"
   },
   "WPFDeployCanarySentry": {
     "Content": "Canary Sentry Tuzağı Kur (Anti-Stealer Honeypot)",
@@ -450,7 +450,7 @@
     "Type": "Checkbox",
     "Order": "6",
     "ExclusiveGroup": "Canary Sentry",
-    "Category": "03__Siber Guvenlik & Stealer Korumasi"
+    "Category": "03__Siber Güvenlik & Stealer Koruması"
   },
   "WPFRunPersistenceScan": {
     "Content": "Kalicilik ve WMI Guvenlik Taramasi",
@@ -464,7 +464,7 @@
     "function": "Invoke-KaanCrysisConfigAction",
     "Type": "Button",
     "Order": "1",
-    "Category": "04__Adli Bilisim & Teshis"
+    "Category": "04__Adli Bilişim & Teşhis"
   },
   "WPFCrysisKaanSysmon": {
     "Content": "Sysmon Kur (SwiftOnSecurity Dengeli Set)",
@@ -479,7 +479,7 @@
     "Type": "Checkbox",
     "Order": "2",
     "ExclusiveGroup": "Sysmon Kural Seti",
-    "Category": "04__Adli Bilisim & Teshis"
+    "Category": "04__Adli Bilişim & Teşhis"
   },
   "WPFCrysisSysmonModular": {
     "Content": "Sysmon Kur (sysmon-modular / MITRE ATT&CK)",
@@ -494,7 +494,7 @@
     "Type": "Checkbox",
     "Order": "3",
     "ExclusiveGroup": "Sysmon Kural Seti",
-    "Category": "04__Adli Bilisim & Teshis"
+    "Category": "04__Adli Bilişim & Teşhis"
   },
   "WPFUninstallSysmon": {
     "Content": "Sysmon Servisini Kaldir & Temizle",
@@ -508,7 +508,7 @@
     "function": "Invoke-KaanCrysisConfigAction",
     "Type": "Button",
     "Order": "4",
-    "Category": "04__Adli Bilisim & Teshis"
+    "Category": "04__Adli Bilişim & Teşhis"
   },
   "WPFRunMsiScan": {
     "Content": "PCI MSI Destekli Aygıtları Tara ve Listele",
@@ -522,7 +522,7 @@
     "function": "Invoke-KaanCrysisConfigAction",
     "Type": "Button",
     "Order": "5",
-    "Category": "04__Adli Bilisim & Teshis"
+    "Category": "04__Adli Bilişim & Teşhis"
   },
   "WPFRunCpuParkingAudit": {
     "Content": "CPU Core Parking ve Güç Durumunu Denetle",
@@ -536,7 +536,7 @@
     "function": "Invoke-KaanCrysisConfigAction",
     "Type": "Button",
     "Order": "6",
-    "Category": "04__Adli Bilisim & Teshis"
+    "Category": "04__Adli Bilişim & Teşhis"
   },
   "WPFRunTrimAudit": {
     "Content": "SSD TRIM ve Depolama Hizalama Denetimi",
@@ -550,7 +550,7 @@
     "function": "Invoke-KaanCrysisConfigAction",
     "Type": "Button",
     "Order": "7",
-    "Category": "04__Adli Bilisim & Teshis"
+    "Category": "04__Adli Bilişim & Teşhis"
   },
   "WPFRunDevPortAudit": {
     "Content": "Gelistirici Dinleme Portlari Denetimi",
@@ -564,7 +564,7 @@
     "function": "Invoke-KaanCrysisConfigAction",
     "Type": "Button",
     "Order": "8",
-    "Category": "04__Adli Bilisim & Teshis"
+    "Category": "04__Adli Bilişim & Teşhis"
   },
   "WPFKaanRefreshTelemetry": {
     "Content": "Canli Telemetri Panelini Yenile",
@@ -578,7 +578,7 @@
     "function": "Invoke-KaanCrysisConfigAction",
     "Type": "Button",
     "Order": "9",
-    "Category": "04__Adli Bilisim & Teshis"
+    "Category": "04__Adli Bilişim & Teşhis"
   },
   "WPFRunDriverManager": {
     "Content": "Surucu Yoneticisi (DriverManager)",
@@ -592,7 +592,7 @@
     "function": "Invoke-KaanCrysisConfigAction",
     "Type": "Button",
     "Order": "10",
-    "Category": "04__Adli Bilisim & Teshis"
+    "Category": "04__Adli Bilişim & Teşhis"
   },
   "WPFRunDriverRepair": {
     "Content": "Eksik Suruculeri Onar (driverguncelle)",
@@ -606,7 +606,7 @@
     "function": "Invoke-KaanCrysisConfigAction",
     "Type": "Button",
     "Order": "11",
-    "Category": "04__Adli Bilisim & Teshis"
+    "Category": "04__Adli Bilişim & Teşhis"
   },
   "WPFSetKaanWallpaper": {
     "Content": "Kaan Duvar Kagidini Uygula",
@@ -621,7 +621,7 @@
     "Type": "Checkbox",
     "ExclusiveGroup": "Duvar Kagidi",
     "Order": "1",
-    "Category": "06__Gorunum & Kisisellestirme"
+    "Category": "06__Görünüm & Kişiselleştirme"
   },
   "WPFRepoPersistenceSniper": {
     "Content": "PersistenceSniper (60+ Kalicilik Taramasi)",
@@ -635,7 +635,7 @@
     "function": "Invoke-KaanCrysisConfigAction",
     "Type": "Button",
     "Order": "1",
-    "Category": "05__Yerel Guvenlik Araclari & Onarim"
+    "Category": "05__Yerel Güvenlik Araçları & Onarım"
   },
   "WPFRepoHardeningKitty": {
     "Content": "HardeningKitty (CIS Guvenlik Denetimi)",
@@ -649,7 +649,7 @@
     "function": "Invoke-KaanCrysisConfigAction",
     "Type": "Button",
     "Order": "2",
-    "Category": "05__Yerel Guvenlik Araclari & Onarim"
+    "Category": "05__Yerel Güvenlik Araçları & Onarım"
   },
   "WPFRunSystemDoctor": {
     "Content": "Sistem Doktoru: DISM, SFC, WMI & Ag Onarimi",
@@ -663,7 +663,7 @@
     "function": "Invoke-KaanCrysisConfigAction",
     "Type": "Button",
     "Order": "3",
-    "Category": "05__Yerel Guvenlik Araclari & Onarim"
+    "Category": "05__Yerel Güvenlik Araçları & Onarım"
   },
   "WPFCreateRestorePoint": {
     "Content": "Sistem Geri Yukleme Noktasi Olustur",
@@ -677,6 +677,6 @@
     "function": "Invoke-KaanCrysisConfigAction",
     "Type": "Button",
     "Order": "4",
-    "Category": "05__Yerel Guvenlik Araclari & Onarim"
+    "Category": "05__Yerel Güvenlik Araçları & Onarım"
   }
 }
