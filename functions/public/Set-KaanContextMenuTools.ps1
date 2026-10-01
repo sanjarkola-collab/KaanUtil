@@ -46,8 +46,8 @@
     }
 
     # 2. Yönetici PowerShell ile Buradan Başlat
-    $psAdminKey = "HKCR:\Directory\Background\shell\KaanOpenPsAdmin"
-    $psAdminCmd = "HKCR:\Directory\Background\shell\KaanOpenPsAdmin\command"
+    $psAdminKey = "HKCU:\Software\Classes\Directory\Background\shell\KaanOpenPsAdmin"
+    $psAdminCmd = "HKCU:\Software\Classes\Directory\Background\shell\KaanOpenPsAdmin\command"
     if ($isDryRun) {
         Write-KaanUiLog -Level "INFO" -Component "ContextMenu" -Message "[DryRun] 'Yonetici PowerShell ile Buradan Ac' menusu eklenecek."
     } else {
@@ -92,7 +92,7 @@ function Undo-KaanContextMenuTools {
 
     $keysToRemove = @(
         "HKCU:\Software\Classes\CLSID\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}",
-        "HKCR:\Directory\Background\shell\KaanOpenPsAdmin"
+        "HKCU:\Software\Classes\Directory\Background\shell\KaanOpenPsAdmin"
     )
 
     foreach ($k in $keysToRemove) {
