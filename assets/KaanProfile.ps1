@@ -1643,10 +1643,22 @@ function global:Import-KaanProfileFunction {
     return [bool](Get-Command -Name $Name -CommandType Function -ErrorAction SilentlyContinue)
 }
 
+# snapshot ve rollback HKLM ve BCD'ye dokunur. Yonetici olmayan kabukta snapshot BCD degerlerini
+# sessizce eksik birakir (sonraki rollback onlari geri getiremez), rollback ise her yazmada
+# erisim hatasi verir; ikisi de once soyler. -DryRun yalniz okur ve her kabukta calisir.
+function global:Test-KaanProfileElevated {
+    param([string]$Command, [object[]]$Arguments)
+    if (@($Arguments | Where-Object { [string]::Equals([string]$_, '-DryRun', [StringComparison]::OrdinalIgnoreCase) }).Count -gt 0) { return $true }
+    $principal = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
+    if ($principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { return $true }
+    Write-Host "  [HATA] '$Command' yonetici kabugu ister (admin / sudo ile acin) ya da -DryRun ile deneyin." -ForegroundColor Red
+    return $false
+}
+
 function global:vbs-durum       { if (Import-KaanProfileFunction -Name 'Get-KaanVbsHvciStatus') { Get-KaanVbsHvciStatus @args } }
 function global:qos-oyun        { if (Import-KaanProfileFunction -Name 'Set-KaanGamingQoS') { Set-KaanGamingQoS @args } }
-function global:snapshot        { if (Import-KaanProfileFunction -Name 'New-KaanSystemSnapshot') { New-KaanSystemSnapshot @args } }
-function global:rollback        { if (Import-KaanProfileFunction -Name 'Restore-KaanSystemSnapshotV2') { Restore-KaanSystemSnapshotV2 @args } }
+function global:snapshot        { if ((Test-KaanProfileElevated -Command 'snapshot' -Arguments $args) -and (Import-KaanProfileFunction -Name 'New-KaanSystemSnapshot')) { New-KaanSystemSnapshot @args } }
+function global:rollback        { if ((Test-KaanProfileElevated -Command 'rollback' -Arguments $args) -and (Import-KaanProfileFunction -Name 'Restore-KaanSystemSnapshotV2')) { Restore-KaanSystemSnapshotV2 @args } }
 function global:stealer-tara-v2 { if (Import-KaanProfileFunction -Name 'Invoke-KaanStealerSentryV2') { Invoke-KaanStealerSentryV2 @args } }
 
 # Port ve Ag Araclar (findport / killport / flushdns / myip)

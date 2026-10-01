@@ -7,7 +7,7 @@
 
 BeforeAll {
     $script:repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
-    $script:profileNames = 'Write-KaanProfileTrace', 'Get-KaanProfileRoot', 'Import-KaanProfileFunction', 'snapshot'
+    $script:profileNames = 'Write-KaanProfileTrace', 'Get-KaanProfileRoot', 'Import-KaanProfileFunction', 'Test-KaanProfileElevated', 'snapshot'
     $global:KaanProfileTrace = [System.Collections.Generic.List[string]]::new()
 
     $ast = [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $script:repoRoot 'assets\KaanProfile.ps1'), [ref]$null, [ref]$null)
@@ -61,6 +61,21 @@ Describe "Import-KaanProfileFunction" {
         $result.Success | Should -BeTrue
         $result.Sha256 | Should -Be 'DryRun'
         Test-Path -LiteralPath $outPath | Should -BeFalse
+    }
+
+    It "refuses snapshot in a shell that is not elevated, before loading anything" {
+        $env:KAANUTIL_HOME = $script:repoRoot
+        Mock New-Object -ParameterFilter { $TypeName -eq 'Security.Principal.WindowsPrincipal' } {
+            $principal = [pscustomobject]@{}
+            $principal | Add-Member -MemberType ScriptMethod -Name IsInRole -Value { param($Role) $false }
+            $principal
+        }
+        Mock Write-Host { }
+
+        snapshot | Should -BeNullOrEmpty
+
+        Should -Invoke Write-Host -Times 1 -Exactly -ParameterFilter { "$Object".Contains('yonetici kabugu') }
+        Get-Module -Name 'KaanUtil.*' | Should -BeNullOrEmpty
     }
 
     It "names KAANUTIL_HOME when no KaanUtil folder is found" {
