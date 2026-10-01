@@ -62,7 +62,7 @@
             Write-KaanUiLog -Level "INFO" -Component $Component -Message "Orijinal durum yedegi korunuyor: $($existingBackup.Name)"
         } else {
             $backupPath = Join-Path $backupDir ("Policy_{0}_{1}.json" -f $BundleName, (Get-Date -Format 'yyyyMMdd_HHmmss'))
-            $snapshot.ToArray() | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $backupPath -Encoding UTF8
+            $snapshot.ToArray() | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $backupPath -Encoding UTF8 -ErrorAction Stop
             Write-KaanUiLog -Level "INFO" -Component $Component -Message "Onceki durum yedeklendi: $backupPath"
         }
     } catch {
@@ -492,7 +492,7 @@ function Install-KaanHostsShield {
     try {
         $backupDir = Get-KaanBackupRoot
         if (-not (Test-Path -LiteralPath $backupDir)) { New-Item -Path $backupDir -ItemType Directory -Force | Out-Null }
-        Copy-Item -LiteralPath $hostsPath -Destination (Join-Path $backupDir ("hosts_{0}.bak" -f (Get-Date -Format 'yyyyMMdd_HHmmss'))) -Force
+        Copy-Item -LiteralPath $hostsPath -Destination (Join-Path $backupDir ("hosts_{0}.bak" -f (Get-Date -Format 'yyyyMMdd_HHmmss'))) -Force -ErrorAction Stop
 
         try {
             [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12

@@ -119,7 +119,7 @@
     }
     elseif (-not $isDryRun) {
         try {
-            $stateList.ToArray() | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $backupJsonPath -Encoding UTF8
+            $stateList.ToArray() | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $backupJsonPath -Encoding UTF8 -ErrorAction Stop
             [IO.File]::WriteAllText($backupRegPath, $regBuilder.ToString(), [Text.Encoding]::Unicode)
             Write-KaanUiLog -Level "INFO" -Component "MSI" -Message "MSI durumu yedeklendi: $backupJsonPath"
         } catch {

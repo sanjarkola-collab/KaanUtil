@@ -50,7 +50,7 @@ function Set-KaanPagefile {
                 AutomaticManagedPagefile = [bool]$compSys.AutomaticManagedPagefile
                 OriginalPageFiles        = @($origPf)
                 SavedAt                  = (Get-Date).ToString('o')
-            } | ConvertTo-Json -Depth 3 | Set-Content -LiteralPath $stateFile -Encoding UTF8
+            } | ConvertTo-Json -Depth 3 | Set-Content -LiteralPath $stateFile -Encoding UTF8 -ErrorAction Stop
         }
 
         # 1. Otomatik yonetimi devre disi birak (artik elle kontrol edilecek)

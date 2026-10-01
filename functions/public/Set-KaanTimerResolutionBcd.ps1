@@ -92,7 +92,7 @@
             try {
                 if (-not (Test-Path -LiteralPath $backupDir)) { New-Item -Path $backupDir -ItemType Directory -Force | Out-Null }
                 $bcdBackup = Join-Path $backupDir "BcdState_$timestamp.txt"
-                $enumText | Set-Content -LiteralPath $bcdBackup -Encoding UTF8
+                $enumText | Set-Content -LiteralPath $bcdBackup -Encoding UTF8 -ErrorAction Stop
                 Write-KaanUiLog -Level "INFO" -Component "BCD" -Message "BCD durumu yedeklendi: $bcdBackup"
             } catch {
                 Write-KaanUiLog -Level "ERROR" -Component "BCD" -Message "BCD yedegi alinamadi: $($_.Exception.Message). Degisiklik yapilmadi."

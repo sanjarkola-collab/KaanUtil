@@ -196,7 +196,7 @@
                         }
                         if ($rssState.Count -gt 0) {
                             $rssPath = Join-Path $rssBackupDir ("NetworkRss_{0}.json" -f (Get-Date -Format 'yyyyMMdd_HHmmss'))
-                            $rssState | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $rssPath -Encoding UTF8
+                            $rssState | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $rssPath -Encoding UTF8 -ErrorAction Stop
                             Write-KaanUiLog -Level "INFO" -Component "Network" -Message "RSS durumu yedeklendi: $rssPath"
                         }
                     }
