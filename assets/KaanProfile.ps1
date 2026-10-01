@@ -1484,7 +1484,9 @@ function global:stealer-tara {
         $targets = @("discord\.com", "steampowered\.com", "steamcommunity\.com", "roblox\.com", "riotgames\.com", "epicgames\.com", "github\.com", "binance", "coinbase")
         foreach ($l in @(Get-Content -Path $hosts -ErrorAction SilentlyContinue)) {
             foreach ($t in $targets) {
-                if ($l -match "^\s*[0-9]" -and $l -match $t) {
+                # CultureInvariant: tr-TR kabukta '0.0.0.0 DISCORD.COM' -match 'discord\.com' False doner
+                # ve buyuk harfle yazilmis sahte yonlendirme gozden kacardi.
+                if ($l -match "^\s*[0-9]" -and [regex]::IsMatch($l, $t, 'IgnoreCase, CultureInvariant')) {
                     Write-Host ("  [!] KRITIK: Hosts dosyasinda sahte yonlendirme: {0}" -f $l.Trim()) -ForegroundColor Red
                     $threatCount++
                 }

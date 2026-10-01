@@ -307,6 +307,16 @@ Describe "Turkish culture (tr-TR) case-insensitive matching" {
 
             $output | Should -Match 'SUPHELI AUTORUN: Updater'
         }
+
+        It "stealer-tara flags a hosts redirect written in capitals" {
+            Mock Get-ChildItem { }
+            Mock Test-Path { "$Path".EndsWith('\drivers\etc\hosts', [StringComparison]::OrdinalIgnoreCase) }
+            Mock Get-Content { '203.0.113.7    DISCORD.COM' } -ParameterFilter { "$Path".EndsWith('\drivers\etc\hosts', [StringComparison]::OrdinalIgnoreCase) }
+
+            $output = stealer-tara 6>&1 | Out-String
+
+            $output | Should -Match 'sahte yonlendirme: 203\.0\.113\.7'
+        }
     }
 
     Describe "Invoke-KaanStealerSentryV2 under tr-TR" {
