@@ -128,6 +128,7 @@ Describe "Set-WinUtilRegistry" {
     It "creates a missing registry path before setting a value" {
         $registryPath = "HKCU:\Software\WinUtilTest"
         $script:testPathResults["HKU:\"] = $true
+        $script:testPathResults["HKCR:\"] = $true
         $script:testPathResults[$registryPath] = $false
 
         Set-WinUtilRegistry -Path $registryPath -Name "Enabled" -Type "DWord" -Value "1"
@@ -150,6 +151,7 @@ Describe "Set-WinUtilRegistry" {
     It "creates the HKU PSDrive when it is missing" {
         $registryPath = "HKCU:\Software\WinUtilTest"
         $script:testPathResults["HKU:\"] = $false
+        $script:testPathResults["HKCR:\"] = $true
         $script:testPathResults[$registryPath] = $true
 
         Set-WinUtilRegistry -Path $registryPath -Name "Enabled" -Type "DWord" -Value "1"
@@ -168,6 +170,7 @@ Describe "Set-WinUtilRegistry" {
     It "removes a registry value when requested" {
         $registryPath = "HKLM:\Software\WinUtilTest"
         $script:testPathResults["HKU:\"] = $true
+        $script:testPathResults["HKCR:\"] = $true
         $script:testPathResults[$registryPath] = $true
         Set-WinUtilRegistry -Path $registryPath -Name "ObsoleteValue" -Type "String" -Value "<RemoveEntry>"
 
