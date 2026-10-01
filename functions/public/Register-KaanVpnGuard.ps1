@@ -49,9 +49,15 @@
     }
 
     try {
-        if (-not (Test-Path -LiteralPath $guardDir)) {
-            New-Item -Path $guardDir -ItemType Directory -Force | Out-Null
+        # The watcher runs as SYSTEM from this directory. With the inherited ProgramData rights a
+        # standard user can add files here, and one who created the directory first owns it and
+        # could rewrite the script, so it is hardened like the GoodbyeDPI install directory.
+        if (-not (Set-KaanSecureDirectory -Path $guardDir -Component "VpnGuard")) {
+            throw "VPN Guard dizini guvenli sekilde hazirlanamadi: $guardDir"
         }
+        # A script already there keeps the owner it had before the directory was hardened;
+        # it is replaced by a new file rather than overwritten in place
+        Remove-Item -LiteralPath $guardScript -Force -ErrorAction SilentlyContinue
 
         # --------- Izleyici govdesi (yer tutuculari asagida degistirilir) ---------
         $body = @'
@@ -73,7 +79,11 @@ function Write-GuardLog {
             $tail = Get-Content -LiteralPath $log -Tail 500
             Set-Content -LiteralPath $log -Value $tail -Encoding UTF8
         }
-    } catch { Write-KaanUiLog -Level "WARN" -Component "VpnGuard" -Message "Guard gunlugu yazilamadi: $($_.Exception.Message)" }
+    } catch {
+        # This script runs on its own as SYSTEM, without KaanUtil's functions; a log that cannot
+        # be written has nowhere else to be reported
+        $null = $_
+    }
 }
 
 function Test-VpnActive {

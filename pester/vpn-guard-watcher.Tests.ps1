@@ -11,6 +11,7 @@ BeforeAll {
     $script:guardPath = Join-Path $script:repoRoot "functions\public\Register-KaanVpnGuard.ps1"
     . $script:guardPath
     function Write-KaanUiLog { param($Level, $Component, $Message) }
+    function Set-KaanSecureDirectory { param([string]$Path, [string]$Component, [switch]$DryRun) }
 
     $guardAst = [System.Management.Automation.Language.Parser]::ParseFile($script:guardPath, [ref]$null, [ref]$null)
     $watcher = $guardAst.Find({ param($n)
@@ -106,6 +107,7 @@ Describe "VPN Guard task lifecycle" {
         Mock Start-ScheduledTask { $script:calls.Add('Start') }
         Mock Unregister-ScheduledTask { $script:calls.Add('Unregister') }
         Mock Start-Service { $script:calls.Add('StartService') }
+        Mock Set-KaanSecureDirectory { $null = New-Item -ItemType Directory -Path $Path -Force; $true }
     }
 
     AfterEach {
@@ -117,6 +119,33 @@ Describe "VPN Guard task lifecycle" {
         Register-KaanVpnGuard | Should -BeTrue
         ($script:calls -join ',') | Should -Be 'Stop,Register,Start'
         Test-Path -LiteralPath (Join-Path $TestDrive 'KaanToolbox\VpnGuard\KaanVpnGuard.ps1') | Should -BeTrue
+    }
+
+    It "writes the SYSTEM script only into a hardened directory, as a new file" {
+        Mock Get-ScheduledTask { [pscustomobject]@{ TaskName = 'KaanUtil_VpnGuard' } }
+        $script:planted = Join-Path $TestDrive 'KaanToolbox\VpnGuard\KaanVpnGuard.ps1'
+        $null = New-Item -ItemType File -Path $script:planted -Force
+        # Overwriting a file in place keeps its alternate data streams (and its owner); a new
+        # file has none. Creation times cannot tell them apart: NTFS tunnels them.
+        Set-Content -LiteralPath $script:planted -Stream 'planted' -Value 'x'
+
+        Register-KaanVpnGuard | Should -BeTrue
+
+        Should -Invoke Set-KaanSecureDirectory -Times 1 -Exactly -ParameterFilter { $Path -eq (Join-Path $TestDrive 'KaanToolbox\VpnGuard') }
+        (Get-Content -LiteralPath $script:planted -Raw) | Should -Match 'function Invoke-GuardTick'
+        @(Get-Item -LiteralPath $script:planted -Stream * | Where-Object { $_.Stream -eq 'planted' }).Count | Should -Be 0
+    }
+
+    It "registers no SYSTEM task when the directory cannot be hardened" {
+        Mock Get-ScheduledTask { }
+        Mock Set-KaanSecureDirectory { $false }
+        # TestDrive is shared by the tests in this block
+        Remove-Item -LiteralPath (Join-Path $TestDrive 'KaanToolbox\VpnGuard\KaanVpnGuard.ps1') -Force -ErrorAction SilentlyContinue
+
+        Register-KaanVpnGuard | Should -BeFalse
+
+        $script:calls | Should -Not -Contain 'Register'
+        Test-Path -LiteralPath (Join-Path $TestDrive 'KaanToolbox\VpnGuard\KaanVpnGuard.ps1') | Should -BeFalse
     }
 
     It "stops the watcher before restarting the service it paused" {
