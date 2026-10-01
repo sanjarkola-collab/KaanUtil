@@ -437,8 +437,10 @@ Windows 10 / 11 Gelişmiş Optimizasyon & Güvenlik Paketi
     })
     $sync["DocumentationMenuItem"].Add_Click({
         Invoke-WPFPopup -Action "Hide" -Popups @("Settings")
-        $readmePath = Join-Path (Split-Path -Path $PSScriptRoot -Parent) "README.md"
-        if (Test-Path $readmePath) {
+        # $sync.KaanRoot, not $PSScriptRoot: that is empty when the script was piped in, and
+        # Split-Path then threw out of the click handler instead of showing the fallback text
+        $readmePath = if ($sync.KaanRoot) { Join-Path $sync.KaanRoot "README.md" } else { $null }
+        if ($readmePath -and (Test-Path -LiteralPath $readmePath)) {
             Start-Process "notepad.exe" -ArgumentList "`"$readmePath`""
         } else {
             Show-CustomDialog -Title "Dokümantasyon" -Message "KaanUtil Pro kılavuzu ve belgeleri proje dizininde yer almaktadır."
