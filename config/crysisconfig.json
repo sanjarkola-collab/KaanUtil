@@ -161,6 +161,21 @@
     "Category": "01__Türkiye ISS Sansür Aşma Motoru (GoodbyeDPI)",
     "ExclusiveGroup": "GoodbyeDPI Profili"
   },
+  "WPFDpiBlacklistOnly": {
+    "Content": "Yalnız Listelenen Siteler (Discord, Roblox, Pastebin...)",
+    "Panel": "0",
+    "Description": "Türkiye Genel profili (-5 -q + Yandex DNS 77.88.8.8:1253) yalnız config/goodbyedpi.json içindeki Blacklist listesindeki alan adlarına uygulanır: Discord, Roblox, Pastebin, Wattpad, Proton ve archive.org. Diğer sitelerin trafiğine hiç dokunmaz; bir profil başka siteleri yavaşlatıyor veya bozuyorsa bunu deneyin. Listede olmayan engelli siteler açılmaz.",
+    "Icon": "🎯",
+    "Chip": "network",
+    "Tags": ["DPI", "Network", "Reversible"],
+    "Risk": "caution",
+    "Source": "Install-KaanGoodbyeDpi -Profile TurkiyeGenel -UseBlacklist: --blacklist <kurulum dizini>\\DpiBlacklist.txt. Liste bossa servis kurulmaz.",
+    "function": "Invoke-KaanCrysisConfigAction",
+    "Type": "Checkbox",
+    "Order": "11",
+    "Category": "01__Türkiye ISS Sansür Aşma Motoru (GoodbyeDPI)",
+    "ExclusiveGroup": "GoodbyeDPI Profili"
+  },
   "WPFDpiAggressive": {
     "Content": "Agresif Mod (-9, QUIC engelli)",
     "Panel": "0",
@@ -172,7 +187,7 @@
     "Source": "config/goodbyedpi.json -> verified=\"official\" (turkey_dnsredir_alternative5_superonline.cmd). QUIC/HTTP3 bloklanir; YouTube ve Google Meet TCP'ye duser ve yavaslayabilir.",
     "function": "Invoke-KaanCrysisConfigAction",
     "Type": "Checkbox",
-    "Order": "11",
+    "Order": "12",
     "Category": "01__Türkiye ISS Sansür Aşma Motoru (GoodbyeDPI)",
     "ExclusiveGroup": "GoodbyeDPI Profili"
   },
@@ -188,7 +203,7 @@
     "function": "Invoke-KaanCrysisConfigAction",
     "Type": "Checkbox",
     "ExclusiveGroup": "GoodbyeDPI Profili",
-    "Order": "12",
+    "Order": "13",
     "Category": "01__Türkiye ISS Sansür Aşma Motoru (GoodbyeDPI)"
   },
   "WPFRunCensorshipLayerScan": {

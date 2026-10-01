@@ -273,6 +273,7 @@ function Invoke-KaanCrysisConfigAction {
         "WPFDpiKablonet"          { Install-KaanGoodbyeDpi -Profile "Kablonet"    -EnableVpnGuard -DryRun:$isDryRun }
         "WPFDpiTurkiyeGenel"      { Install-KaanGoodbyeDpi -Profile "TurkiyeGenel" -EnableVpnGuard -DryRun:$isDryRun }
         "WPFDpiTurkNetTtl4"       { Install-KaanGoodbyeDpi -Profile "TurkNetTtl4" -EnableVpnGuard -DryRun:$isDryRun }
+        "WPFDpiBlacklistOnly"     { Install-KaanGoodbyeDpi -Profile "TurkiyeGenel" -UseBlacklist -EnableVpnGuard -DryRun:$isDryRun }
         "WPFDpiSuperonlineAlt4"   { Install-KaanGoodbyeDpi -Profile "SuperonlineAlt4" -EnableVpnGuard -DryRun:$isDryRun }
         "WPFDpiAggressive"        { Install-KaanGoodbyeDpi -Profile "Aggressive"  -EnableVpnGuard -DryRun:$isDryRun }
         "WPFDpiStop"              { Unregister-KaanVpnGuard -DryRun:$isDryRun | Out-Null; Remove-KaanGoodbyeDpi -DryRun:$isDryRun }
