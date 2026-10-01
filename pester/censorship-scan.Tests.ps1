@@ -110,3 +110,20 @@ Describe "WPFRunCensorshipLayerScan card" {
         Should -Invoke Show-WinUtilMessage -Times 0 -Exactly
     }
 }
+
+Describe "Test-KaanCensorshipPath" {
+    BeforeAll {
+        . (Join-Path $script:repoRoot "functions\public\Invoke-KaanCrysisConfigAction.ps1")
+    }
+
+    It "logs which target failed, not only how many" {
+        # localhost resolves without the network; the HTTPS request is stubbed to fail
+        Mock Write-KaanUiLog { }
+        Mock Invoke-WebRequest { throw 'connection reset' }
+
+        $rows = @(Test-KaanCensorshipPath -Domains 'localhost' -TimeoutSeconds 2)
+
+        $rows[0].Https | Should -BeFalse
+        Should -Invoke Write-KaanUiLog -Times 1 -Exactly -ParameterFilter { $Level -eq 'WARN' -and $Message -like 'localhost: HTTPS engelli*' }
+    }
+}

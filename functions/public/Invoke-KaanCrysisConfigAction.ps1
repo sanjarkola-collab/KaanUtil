@@ -128,7 +128,7 @@ function Test-KaanCensorshipPath {
             if ($udp) { try { $udp.Close(); $udp.Dispose() } catch { $null = $null } }
         }
 
-        $rows.Add([pscustomobject]@{
+        $row = [pscustomobject]@{
             Domain       = $domain
             Dns          = $dnsOk
             Https        = $httpsOk
@@ -140,7 +140,11 @@ function Test-KaanCensorshipPath {
                               elseif ($dnsOk -and -not $httpsOk) { "HTTPS engelli; ag/SNI/sunucu incelenmeli" }
                               elseif (-not $dnsOk) { "DNS cozumlenemedi; ag/DNS ilkesi incelenmeli" }
                               else { "Erisim kontrol edilmedi" }
-        })
+        }
+        $rows.Add($row)
+        # The rows are not shown anywhere else in the window: without this line the log said
+        # how many targets need a look but not which
+        Write-KaanUiLog -Level $(if ($dnsOk -and $httpsOk) { "INFO" } else { "WARN" }) -Component "CensorshipTest" -Message ("{0}: {1}" -f $domain, $row.Interpretation)
     }
 
     $problemCount = @($rows | Where-Object { -not $_.Dns -or -not $_.Https }).Count
