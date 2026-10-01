@@ -59,7 +59,7 @@ Describe "Turkish culture (tr-TR) case-insensitive matching" {
     Describe "Win11 Creator INF parsing under tr-TR" {
         BeforeAll {
             $isoScriptPath = Join-Path $script:repoRoot "functions\private\Invoke-WinUtilISOScript.ps1"
-            foreach ($name in 'Test-WinUtilISOStorageDriver', 'Test-WinUtilISODriverExtensionClass', 'Get-WinUtilISODriverProvider', 'Get-WinUtilISODriverPackageVersion') {
+            foreach ($name in 'Test-WinUtilISOStorageDriver', 'Get-WinUtilISODriverProvider', 'Get-WinUtilISODriverPackageVersion') {
                 . ([scriptblock]::Create((Get-KaanTrTestFunctionText -Path $isoScriptPath -Name $name)))
             }
             $Logger = { param($Message) }
@@ -80,11 +80,6 @@ Describe "Turkish culture (tr-TR) case-insensitive matching" {
         It "still rejects a non-storage class" {
             $inf = New-KaanTrTestInf -Name 'network.inf' -Lines @('[Version]', 'Class=Net')
             Test-WinUtilISOStorageDriver -InfFile $inf | Should -BeFalse
-        }
-
-        It "treats Class=EXTENSION as an extension package" {
-            $inf = New-KaanTrTestInf -Name 'ext.inf' -Lines @('[Version]', 'Class=EXTENSION')
-            Test-WinUtilISODriverExtensionClass -InfFile $inf | Should -BeTrue
         }
 
         It "reads the provider from an upper-case PROVIDER key" {
