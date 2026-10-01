@@ -128,7 +128,7 @@ s_MaxChannels = 64
         # verildiginde bu ozellik tamamen oluydu. AST ayristirmasi temiz gectigi
         # icin sozdizimi testleri bunu yakalayamaz.
         if ((Test-Path -LiteralPath $cfgFile) -and -not (Test-Path -LiteralPath $backupFile)) {
-            Copy-Item -LiteralPath $cfgFile -Destination $backupFile -Force
+            Copy-Item -LiteralPath $cfgFile -Destination $backupFile -Force -ErrorAction Stop
         }
 
         # BOM YAZILMAZ. Windows PowerShell 5.1'de `Set-Content -Encoding UTF8`
