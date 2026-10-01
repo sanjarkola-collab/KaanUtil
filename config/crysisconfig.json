@@ -202,7 +202,7 @@
     "Source": "functions/public/Invoke-KaanCensorshipScan.ps1 - SALT OKUNUR; TUI DNS menusu secenek 11 ile ayni tarama.",
     "function": "Invoke-KaanCrysisConfigAction",
     "Type": "Button",
-    "Order": "0",
+    "Order": "13",
     "Category": "01__Türkiye ISS Sansür Aşma Motoru (GoodbyeDPI)"
   },
   "WPFCrysisNextDnsDoH": {
