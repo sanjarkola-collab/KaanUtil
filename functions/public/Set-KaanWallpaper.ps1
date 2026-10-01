@@ -50,18 +50,22 @@ function Set-KaanWallpaper {
 
     Write-KaanUiLog "Duvar kagidi ayarlaniyor..." -Level "INFO" -Component "Theme"
 
-    # Kural 4: degistirmeden ONCE onceki duvar kagidini yedekle.
+    # Kural 4: degistirmeden ONCE onceki duvar kagidini yedekle. Yedek yazilamazsa duvar kagidi
+    # DEGISTIRILMEZ: Reset-KaanWallpaper onceki gorsele ancak bu dosyayla donebilir. Onceki
+    # surumde hata yalniz DEBUG olarak yaziliyordu ve -ErrorAction Stop olmadigi icin catch'e
+    # cogu zaman hic ulasmiyordu; degisiklik yedeksiz uygulaniyordu.
     try {
         $backupDir = if ($sync -and $sync.winutildir) { Join-Path $sync.winutildir "backups" } else { "$env:ProgramData\KaanToolbox\backups" }
         $stateFile = Join-Path $backupDir "Wallpaper_original.json"
         if (-not (Test-Path -LiteralPath $stateFile)) {
-            if (-not (Test-Path -LiteralPath $backupDir)) { New-Item -Path $backupDir -ItemType Directory -Force | Out-Null }
+            if (-not (Test-Path -LiteralPath $backupDir -PathType Container)) { New-Item -Path $backupDir -ItemType Directory -Force -ErrorAction Stop | Out-Null }
             $current = (Get-ItemProperty -Path "HKCU:\Control Panel\Desktop" -Name "Wallpaper" -ErrorAction SilentlyContinue).Wallpaper
             [pscustomobject]@{ Wallpaper = $current; SavedAt = (Get-Date).ToString('o') } |
-                ConvertTo-Json | Set-Content -LiteralPath $stateFile -Encoding UTF8
+                ConvertTo-Json | Set-Content -LiteralPath $stateFile -Encoding UTF8 -ErrorAction Stop
         }
     } catch {
-        Write-KaanUiLog -Level "DEBUG" -Component "Theme" -Message "Onceki duvar kagidi yedeklenemedi: $($_.Exception.Message)"
+        Write-KaanUiLog -Level "ERROR" -Component "Theme" -Message "Onceki duvar kagidi yedeklenemedi; duvar kagidi degistirilmedi: $($_.Exception.Message)"
+        return $false
     }
 
     if (-not (Test-Path $Path)) {

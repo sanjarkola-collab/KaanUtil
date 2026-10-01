@@ -39,4 +39,16 @@ Describe "Set-KaanWallpaper" {
         (Get-FileHash -LiteralPath $target).Hash | Should -Be (Get-FileHash -LiteralPath (Join-Path $script:repoRoot 'assets\wallpaper.jpg')).Hash
         [KaanWallpaperNative]::LastPath | Should -Be $target
     }
+
+    It "leaves the wallpaper alone when the previous one cannot be backed up" {
+        # A file where the backups directory should be: the backup cannot be written
+        $null = New-Item -ItemType Directory -Path $script:work -Force
+        $null = New-Item -ItemType File -Path (Join-Path $script:work 'backups')
+        $target = Join-Path $script:work 'cache\wallpaper.jpg'
+
+        Set-KaanWallpaper -Path $target | Should -BeFalse
+
+        [KaanWallpaperNative]::LastPath | Should -BeNullOrEmpty
+        Should -Invoke Set-ItemProperty -Times 0 -Exactly -ParameterFilter { $Path -eq 'HKCU:\Control Panel\Desktop' }
+    }
 }

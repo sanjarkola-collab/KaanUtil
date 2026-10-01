@@ -609,9 +609,9 @@
     "Category": "04__Adli Bilişim & Teşhis"
   },
   "WPFSetKaanWallpaper": {
-    "Content": "Kaan Duvar Kagidini Uygula",
+    "Content": "Kaan Duvar Kağıdını Uygula",
     "Panel": "1",
-    "Description": "Internet gerekli. Ozel KaanUtil duvar kagidini indirir ve masaustu arka plani yapar. Mevcut duvar kagidin once yedeklenir.",
+    "Description": "KaanUtil ile gelen duvar kağıdını (assets\\wallpaper.jpg) masaüstü arka planı yapar; İnternet gerekmez. Mevcut duvar kağıdı önce yedeklenir; yedek yazılamazsa değiştirilmez.",
     "Icon": "🖼",
     "Chip": "tweak",
     "Tags": ["Customization", "UI", "Reversible"],
