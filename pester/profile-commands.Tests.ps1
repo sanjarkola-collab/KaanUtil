@@ -1,0 +1,79 @@
+﻿#===========================================================================
+# Tests - KaanProfile shortcuts that call KaanUtil functions load them on demand
+#===========================================================================
+# The profile is copied on its own as profile.ps1, so New-KaanSystemSnapshot and the other
+# KaanUtil functions do not exist in that shell. Only the profile functions under test are
+# lifted out of the AST: dot-sourcing the whole profile would reconfigure this shell.
+
+BeforeAll {
+    $script:repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
+    $script:profileNames = 'Write-KaanProfileTrace', 'Get-KaanProfileRoot', 'Import-KaanProfileFunction', 'snapshot'
+    $global:KaanProfileTrace = [System.Collections.Generic.List[string]]::new()
+
+    $ast = [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $script:repoRoot 'assets\KaanProfile.ps1'), [ref]$null, [ref]$null)
+    foreach ($name in $script:profileNames) {
+        $definition = $ast.Find({
+            param($node)
+            $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq "global:$name"
+        }, $true)
+        if (-not $definition) { throw "KaanProfile.ps1 does not define global:$name" }
+        . ([scriptblock]::Create($definition.Extent.Text))
+    }
+}
+
+AfterAll {
+    Get-Module -Name 'KaanUtil.*' | Remove-Module -Force
+    foreach ($name in $script:profileNames) { Remove-Item -LiteralPath "function:global:$name" -ErrorAction SilentlyContinue }
+    Remove-Variable -Name KaanProfileTrace -Scope Global -ErrorAction SilentlyContinue
+}
+
+Describe "Import-KaanProfileFunction" {
+    BeforeEach {
+        $script:savedEnv = @{ KAANUTIL_HOME = $env:KAANUTIL_HOME; USERPROFILE = $env:USERPROFILE; LOCALAPPDATA = $env:LOCALAPPDATA }
+        Get-Module -Name 'KaanUtil.*' | Remove-Module -Force
+    }
+
+    AfterEach {
+        foreach ($key in $script:savedEnv.Keys) {
+            if ($null -eq $script:savedEnv[$key]) { Remove-Item -LiteralPath "env:$key" -ErrorAction SilentlyContinue }
+            else { Set-Item -LiteralPath "env:$key" -Value $script:savedEnv[$key] }
+        }
+        Get-Module -Name 'KaanUtil.*' | Remove-Module -Force
+    }
+
+    It "loads the function with the KaanUtil functions it calls, exporting only the function" {
+        $env:KAANUTIL_HOME = $script:repoRoot
+
+        Import-KaanProfileFunction -Name 'New-KaanSystemSnapshot' | Should -BeTrue
+
+        $module = Get-Module -Name 'KaanUtil.New-KaanSystemSnapshot'
+        @($module.ExportedFunctions.Keys) | Should -Be @('New-KaanSystemSnapshot')
+        & $module { [bool](Get-Command -Name Write-KaanUiLog -CommandType Function -ErrorAction SilentlyContinue) } | Should -BeTrue
+        [bool](Get-Command -Name Write-KaanUiLog -ErrorAction SilentlyContinue) | Should -BeFalse
+    }
+
+    It "lets the snapshot shortcut run in a shell that never loaded KaanUtil" {
+        $env:KAANUTIL_HOME = $script:repoRoot
+        $outPath = Join-Path $TestDrive 'snapshot.json'
+
+        $result = snapshot -DryRun -OutputPath $outPath 6>$null
+
+        $result.Success | Should -BeTrue
+        $result.Sha256 | Should -Be 'DryRun'
+        Test-Path -LiteralPath $outPath | Should -BeFalse
+    }
+
+    It "names KAANUTIL_HOME when no KaanUtil folder is found" {
+        $empty = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
+        $null = New-Item -ItemType Directory -Path $empty
+        Remove-Item -LiteralPath 'env:KAANUTIL_HOME' -ErrorAction SilentlyContinue
+        $env:USERPROFILE = $empty
+        $env:LOCALAPPDATA = $empty
+        Mock Write-Host { }
+
+        Import-KaanProfileFunction -Name 'New-KaanSystemSnapshot' | Should -BeFalse
+
+        Should -Invoke Write-Host -ParameterFilter { "$Object".Contains('KAANUTIL_HOME') }
+        Get-Module -Name 'KaanUtil.*' | Should -BeNullOrEmpty
+    }
+}

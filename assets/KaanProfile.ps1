@@ -1579,11 +1579,73 @@ function global:gundo { git reset --soft HEAD~1; Write-Host "  [OK] Son commit g
 # ==============================================================================
 #  KAANUTIL V2 ILERI DUZEY KOMUT KISAYOLLARI
 # ==============================================================================
-function global:vbs-durum       { Get-KaanVbsHvciStatus @args }
-function global:qos-oyun        { Set-KaanGamingQoS @args }
-function global:snapshot        { New-KaanSystemSnapshot @args }
-function global:rollback        { Restore-KaanSystemSnapshotV2 @args }
-function global:stealer-tara-v2 { Invoke-KaanStealerSentryV2 @args }
+# Bu profil tek basina profile.ps1 olarak kopyalanir (ISO kurulumu, Ozellikler sekmesi); bu
+# kisayollarin cagirdigi KaanUtil fonksiyonlari burada TANIMLI DEGILDIR ve onceki surumde her
+# kabukta "komut bulunamadi" veriyordu. Ilk cagrida fonksiyon, cagirdigi KaanUtil
+# fonksiyonlariyla birlikte KaanUtil klasorunun functions\ agacindan tek bir modul olarak
+# yuklenir. Dosyalar derlenmis paketteki gibi metin olarak okunur.
+function global:Import-KaanProfileFunction {
+    param([Parameter(Mandatory = $true)][string]$Name)
+
+    if (Get-Command -Name $Name -CommandType Function -ErrorAction SilentlyContinue) { return $true }
+
+    $root = Get-KaanProfileRoot
+    $functionsDir = if ($root) { Join-Path $root 'functions' } else { $null }
+    if (-not $functionsDir -or -not (Test-Path -LiteralPath $functionsDir -PathType Container)) {
+        Write-Host "  [HATA] $Name icin KaanUtil kaynak klasoru (functions\) bulunamadi. KAANUTIL_HOME degiskenini KaanUtil klasorune ayarlayin." -ForegroundColor Red
+        return $false
+    }
+
+    # Dosya adi birincil fonksiyonun adidir. OrdinalIgnoreCase: 5.1'de @{} anahtarlari tr-TR ile
+    # katlanir ve adi I/i iceren bir fonksiyon bulunamazdi.
+    $index = New-Object 'System.Collections.Generic.Dictionary[string,string]' ([StringComparer]::OrdinalIgnoreCase)
+    foreach ($file in Get-ChildItem -LiteralPath $functionsDir -Recurse -Filter '*.ps1' -File -ErrorAction SilentlyContinue) {
+        $index[$file.BaseName] = $file.FullName
+    }
+    if (-not $index.ContainsKey($Name)) {
+        Write-Host "  [HATA] $Name bu KaanUtil klasorunde yok: $functionsDir" -ForegroundColor Red
+        return $false
+    }
+
+    try {
+        $sources = New-Object 'System.Collections.Generic.List[string]'
+        $seen = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
+        $queue = New-Object 'System.Collections.Generic.Queue[string]'
+        $queue.Enqueue($index[$Name])
+        while ($queue.Count -gt 0) {
+            $path = $queue.Dequeue()
+            if (-not $seen.Add($path)) { continue }
+            $text = [IO.File]::ReadAllText($path)
+            $tokens = $null
+            $parseErrors = $null
+            $ast = [System.Management.Automation.Language.Parser]::ParseInput($text, [ref]$tokens, [ref]$parseErrors)
+            if ($parseErrors -and $parseErrors.Count -gt 0) { throw "$path ayristirilamadi: $($parseErrors[0].Message)" }
+            $sources.Add($text)
+            foreach ($command in $ast.FindAll({ param($node) $node -is [System.Management.Automation.Language.CommandAst] }, $true)) {
+                $commandName = $command.GetCommandName()
+                if ($commandName -and $index.ContainsKey($commandName)) { $queue.Enqueue($index[$commandName]) }
+            }
+        }
+
+        $module = New-Module -Name "KaanUtil.$Name" -ArgumentList @($sources.ToArray(), $Name) -ScriptBlock {
+            param([string[]]$Sources, [string]$Export)
+            foreach ($source in $Sources) { . ([scriptblock]::Create($source)) }
+            Export-ModuleMember -Function $Export
+        }
+        Import-Module -ModuleInfo $module -Global -Force
+    } catch {
+        Write-KaanProfileTrace -Scope "KaanCommand" -Message "$Name yuklenemedi: $($_.Exception.Message)"
+        Write-Host "  [HATA] $Name yuklenemedi: $($_.Exception.Message)" -ForegroundColor Red
+        return $false
+    }
+    return [bool](Get-Command -Name $Name -CommandType Function -ErrorAction SilentlyContinue)
+}
+
+function global:vbs-durum       { if (Import-KaanProfileFunction -Name 'Get-KaanVbsHvciStatus') { Get-KaanVbsHvciStatus @args } }
+function global:qos-oyun        { if (Import-KaanProfileFunction -Name 'Set-KaanGamingQoS') { Set-KaanGamingQoS @args } }
+function global:snapshot        { if (Import-KaanProfileFunction -Name 'New-KaanSystemSnapshot') { New-KaanSystemSnapshot @args } }
+function global:rollback        { if (Import-KaanProfileFunction -Name 'Restore-KaanSystemSnapshotV2') { Restore-KaanSystemSnapshotV2 @args } }
+function global:stealer-tara-v2 { if (Import-KaanProfileFunction -Name 'Invoke-KaanStealerSentryV2') { Invoke-KaanStealerSentryV2 @args } }
 
 # Port ve Ag Araclar (findport / killport / flushdns / myip)
 function global:killport {
@@ -1897,6 +1959,19 @@ function global:wau {
 # ==============================================================================
 #  KAANUTIL & KAANGUI: HIZLI BASLATICI KISAYOLLARI
 # ==============================================================================
+# KaanUtil klasoru: kaanutil baslaticisi ve Import-KaanProfileFunction ayni listeyi kullanir.
+function global:Get-KaanProfileRoot {
+    # KAANUTIL_HOME ile ezilebilir; sabit surucu harfleri yalnizca YEDEK adaydir.
+    $candidateDirs = @()
+    if ($env:KAANUTIL_HOME) { $candidateDirs += $env:KAANUTIL_HOME }
+    $candidateDirs += @(
+        (Join-Path $env:USERPROFILE 'Desktop\Kaan Proje\kaanutil'),
+        (Join-Path $env:USERPROFILE 'Desktop\kaanutil'),
+        (Join-Path $env:LOCALAPPDATA 'kaanutil')
+    )
+    $candidateDirs | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+}
+
 function global:kaanutil {
     <#
     .SYNOPSIS
@@ -1906,15 +1981,7 @@ function global:kaanutil {
         [Parameter(ValueFromRemainingArguments = $true)]
         [string[]]$Arguments
     )
-    # KAANUTIL_HOME ile ezilebilir; sabit surucu harfleri yalnizca YEDEK adaydir.
-    $candidateDirs = @()
-    if ($env:KAANUTIL_HOME) { $candidateDirs += $env:KAANUTIL_HOME }
-    $candidateDirs += @(
-        (Join-Path $env:USERPROFILE 'Desktop\Kaan Proje\kaanutil'),
-        (Join-Path $env:USERPROFILE 'Desktop\kaanutil'),
-        (Join-Path $env:LOCALAPPDATA 'kaanutil')
-    )
-    $targetDir = $candidateDirs | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+    $targetDir = Get-KaanProfileRoot
 
     if (-not $targetDir) {
         Write-Host "  [HATA] KaanUtil calisma dizini bulunamadi." -ForegroundColor Red
