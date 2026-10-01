@@ -184,11 +184,25 @@
     "Chip": "network",
     "Tags": ["DPI", "Network", "Reversible"],
     "Risk": "safe",
-    "Source": "Dagitim: Unregister-KaanVpnGuard + Remove-KaanGoodbyeDpi. DIKKAT: bu yol sc.exe cikis kodunu YALNIZCA '0 ise basarili' olarak degerlendirir (Remove-KaanGoodbyeDpi.ps1 satir 62); 1060 (servis zaten yok) AYRI ele alinmaz, bu yuzden zaten kayitli olmayan bir servis 'silinemedi' uyarisi uretebilir. 1060 ayrimi Invoke-KaanZapretDpi / Invoke-KaanLegacyCleanup / Uninstall-KaanSysmon icinde yapilir.",
+    "Source": "Dagitim: Unregister-KaanVpnGuard + Remove-KaanGoodbyeDpi. Kayitli olmayan servisler (Get-Service bos) atlanir; kayitli olanlar Remove-Service (PS 7) ya da sc.exe delete ile silinir ve sc.exe yalniz 0 cikis koduyla basarili sayilir. TUI DNS menusundeki 8 ve 13 de ayni adimlari izler.",
     "function": "Invoke-KaanCrysisConfigAction",
     "Type": "Checkbox",
     "ExclusiveGroup": "GoodbyeDPI Profili",
     "Order": "12",
+    "Category": "01__Turkiye ISS Sansur Asma Motoru (GoodbyeDPI)"
+  },
+  "WPFRunCensorshipLayerScan": {
+    "Content": "Engelin Katmanını Teşhis Et (DNS / IP / TLS-SNI)",
+    "Panel": "0",
+    "Description": "Discord, Pastebin, Proton, Steam ve Kick için engelin hangi katmanda olduğunu bulur: sistem DNS yanıtını şifreli DoH (1.1.1.1) yanıtıyla karşılaştırır, TCP 443 ve TLS-SNI el sıkışmasını dener. Profil seçmeden önce DoH'un mu, GoodbyeDPI'nin mi, VPN'in mi gerektiğini gösterir. Salt okunur; Internet gerekli.",
+    "Icon": "🔬",
+    "Chip": "diag",
+    "Tags": ["DPI", "DNS", "Network", "Read-Only"],
+    "Risk": "safe",
+    "Source": "functions/public/Invoke-KaanCensorshipScan.ps1 - SALT OKUNUR; TUI DNS menusu secenek 11 ile ayni tarama.",
+    "function": "Invoke-KaanCrysisConfigAction",
+    "Type": "Button",
+    "Order": "0",
     "Category": "01__Turkiye ISS Sansur Asma Motoru (GoodbyeDPI)"
   },
   "WPFCrysisNextDnsDoH": {

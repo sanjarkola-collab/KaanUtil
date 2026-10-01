@@ -73,3 +73,40 @@ Describe "Invoke-KaanCensorshipScan" {
         (@(Invoke-KaanCensorshipScan -Targets 'dns.example'))[0].Layer | Should -Be 'DNS (Zehirlenme / Sinkhole)'
     }
 }
+
+Describe "WPFRunCensorshipLayerScan card" {
+    BeforeAll {
+        . (Join-Path $script:repoRoot "functions\public\Invoke-KaanCrysisConfigAction.ps1")
+        . (Join-Path $script:repoRoot "functions\private\Get-KaanLegacyKeyMap.ps1")
+        . (Join-Path $script:repoRoot "functions\private\Test-KaanActionFailed.ps1")
+        function Show-WinUtilMessage { param($Message, $Title, $Button, $Icon) }
+        $script:previousSync = $global:sync
+    }
+
+    AfterAll { $global:sync = $script:previousSync }
+
+    BeforeEach {
+        $global:sync = [hashtable]::Synchronized(@{ DryRun = $false; Form = [pscustomobject]@{} })
+        Mock Show-WinUtilMessage { }
+        Mock Invoke-KaanCensorshipScan {
+            [pscustomobject]@{ Domain = 'discord.com'; TlsOk = $false; Layer = 'TLS-SNI (DPI Sansuru)'; Recommendation = 'GoodbyeDPI veya Zapret ile SNI parcalama tam cozum saglar.' }
+            [pscustomobject]@{ Domain = 'kick.com'; TlsOk = $true; Layer = 'TEMIZ (Engel Yok)'; Recommendation = 'Baglanti dogrudan kurulabiliyor.' }
+        }
+    }
+
+    It "runs the layer scan and shows each target's layer with the advice for blocked ones" {
+        $result = @(Invoke-KaanCrysisConfigAction -ActionKey 'WPFRunCensorshipLayerScan')
+
+        $result.Count | Should -Be 2
+        Should -Invoke Show-WinUtilMessage -Times 1 -Exactly -ParameterFilter {
+            $Icon -eq 'Warning' -and $Message.Contains('discord.com: TLS-SNI') -and $Message.Contains('SNI parcalama') -and -not $Message.Contains('dogrudan kurulabiliyor')
+        }
+    }
+
+    It "does not touch the network in DryRun" {
+        Invoke-KaanCrysisConfigAction -ActionKey 'WPFRunCensorshipLayerScan' -DryRun | Should -BeTrue
+
+        Should -Invoke Invoke-KaanCensorshipScan -Times 0 -Exactly
+        Should -Invoke Show-WinUtilMessage -Times 0 -Exactly
+    }
+}

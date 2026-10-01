@@ -221,6 +221,22 @@ function Invoke-KaanCrysisConfigAction {
         "WPFResetDnsDhcp" { Reset-KaanDnsDhcp -DryRun:$isDryRun }
         "WPFRunSpeedTest" { Measure-KaanNetworkQuality -DryRun:$isDryRun }
         "WPFRunCensorshipScan" { Test-KaanCensorshipPath -DryRun:$isDryRun }
+        "WPFRunCensorshipLayerScan" {
+            if ($isDryRun) {
+                Write-KaanUiLog -Level "INFO" -Component "CensorshipScan" -Message "[DryRun] Katmanli sansur teshisi (DNS / IP / TLS-SNI) calistirilacak."
+                $true
+            } else {
+                $layerScan = @(Invoke-KaanCensorshipScan)
+                if ($null -ne $sync.Form -and $layerScan.Count -gt 0) {
+                    $layerLines = @($layerScan | ForEach-Object { "{0}: {1}" -f $_.Domain, $_.Layer })
+                    $layerAdvice = @($layerScan | Where-Object { -not $_.TlsOk } | ForEach-Object { [string]$_.Recommendation } | Select-Object -Unique)
+                    $layerText = $layerLines -join "`r`n"
+                    if ($layerAdvice.Count -gt 0) { $layerText += "`r`n`r`n" + ($layerAdvice -join "`r`n") }
+                    Show-WinUtilMessage -Message $layerText -Title "Sansur Katmani Teshisi" -Button "OK" -Icon $(if ($layerAdvice.Count -gt 0) { "Warning" } else { "Information" })
+                }
+                $layerScan
+            }
+        }
         "WPFRunSecurityDashboard" {
             $dash = Get-KaanSecurityDashboard
             Write-KaanUiLog -Level "SUCCESS" -Component "Security" -Message ("Güvenlik Skoru: {0}/100 [SecureBoot={1}, TPM={2}, VBS={3}, HVCI={4}, LSA={5}, ASR={6}]" -f $dash.SecurityScore, $dash.SecureBoot, $dash.TpmReady, $dash.VbsRunning, $dash.HvciRunning, $dash.LsaProtection, $dash.AsrRulesActiveCount)
