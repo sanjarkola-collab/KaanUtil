@@ -26,7 +26,8 @@
     .PARAMETER RequireSignature
         Gecerli bir Authenticode imzasi zorunlu kilinir.
     .PARAMETER ExpectedSigner
-        Imza sahibinin adinda gecmesi gereken metin (or. "Microsoft").
+        Imza sertifikasinin kurulus (O=) degeri; tam eslesme, buyuk/kucuk harf onemsiz
+        (or. "Microsoft Corporation").
     .PARAMETER MinimumBytes
         Beklenen en kucuk dosya boyutu. Hata sayfasi/bos indirmeleri yakalar.
     .OUTPUTS
@@ -87,7 +88,18 @@
             } else {
                 $subject = if ($null -ne $sig.SignerCertificate) { [string]$sig.SignerCertificate.Subject } else { '' }
                 Write-KaanUiLog -Level "INFO" -Component $Component -Message "$fileName imza sahibi: $subject"
-                if (-not [string]::IsNullOrWhiteSpace($ExpectedSigner) -and $subject -notmatch [regex]::Escape($ExpectedSigner)) {
+                # The certificate's organization (O=) must be the expected one exactly. A substring
+                # of the whole subject accepted any valid certificate whose name merely contained
+                # it, such as "O=Microsoft Fan Club LLC". The CN varies (Sysmon64.exe: "Microsoft
+                # Windows Publisher"), the organization does not.
+                $organization = $null
+                if ($null -ne $sig.SignerCertificate) {
+                    $distinguishedName = $sig.SignerCertificate.SubjectName.Decode([System.Security.Cryptography.X509Certificates.X500DistinguishedNameFlags]::UseNewLines)
+                    foreach ($rdn in ($distinguishedName -split "`r?`n")) {
+                        if ($rdn.StartsWith('O=', [StringComparison]::OrdinalIgnoreCase)) { $organization = $rdn.Substring(2).Trim().Trim('"') }
+                    }
+                }
+                if (-not [string]::IsNullOrWhiteSpace($ExpectedSigner) -and -not [string]::Equals($organization, $ExpectedSigner, [StringComparison]::OrdinalIgnoreCase)) {
                     Write-KaanUiLog -Level "ERROR" -Component $Component -Message "$fileName imza sahibi beklenenle ESLESMEDI ('$ExpectedSigner' bekleniyordu)."
                     $failed = $true
                 } else {

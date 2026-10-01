@@ -139,7 +139,7 @@
     # kullanici tools\ altina kendi Sysmon64.exe'sini birakabilir; yonetici araci
     # calistirdiginda o ikili SYSTEM/cekirdek duzeyinde calisirdi.
     # Artik kontrol KOSULSUZ ve calistirmadan HEMEN ONCE yapilir.
-    if (-not (Test-KaanDownloadIntegrity -Path $sysmonExePath -RequireSignature -ExpectedSigner 'Microsoft' -MinimumBytes 200KB -Component "Sysmon")) {
+    if (-not (Test-KaanDownloadIntegrity -Path $sysmonExePath -RequireSignature -ExpectedSigner 'Microsoft Corporation' -MinimumBytes 200KB -Component "Sysmon")) {
         Write-KaanUiLog -Level "ERROR" -Component "Sysmon" -Message "Sysmon64.exe butunluk/imza dogrulamasindan GECEMEDI; kurulum iptal edildi. Yol: $sysmonExePath"
         return $false
     }

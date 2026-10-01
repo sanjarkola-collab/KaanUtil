@@ -83,7 +83,7 @@
     # KATMAN 7: Office kurulum paketi yonetici haklariyla calistirilir.
     # Surum surekli degistigi icin sabit hash yerine Microsoft imzasi dogrulanir.
     if ((Test-Path -LiteralPath $setupPath -PathType Leaf) -and
-        -not (Test-KaanDownloadIntegrity -Path $setupPath -RequireSignature -ExpectedSigner 'Microsoft' -MinimumBytes 100KB -Component "Office")) {
+        -not (Test-KaanDownloadIntegrity -Path $setupPath -RequireSignature -ExpectedSigner 'Microsoft Corporation' -MinimumBytes 100KB -Component "Office")) {
         Write-KaanUiLog -Level "ERROR" -Component "Office" -Message "Office kurulum paketi butunluk dogrulamasindan GECEMEDI; kurulum iptal edildi."
         return $false
     }
