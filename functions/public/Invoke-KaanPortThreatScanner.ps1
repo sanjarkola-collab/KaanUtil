@@ -110,6 +110,11 @@ function Invoke-KaanPortThreatScanner {
         }
     }
 
+    # Pencere bulgu listesini gostermez; riskli portlar tek tek yazilmazsa kullanici yalniz
+    # sayiyi gorur. Normal ve gelistirici portlari (-All ile gelenler) gunlugu doldurmasin.
+    foreach ($bulgu in @($bulgular | Where-Object { $_.Risk -eq "KRITIK" -or $_.Risk -eq "YUKSEK" })) {
+        Write-KaanUiLog ("[{0}] {1} {2} - {3}: {4}" -f $bulgu.Risk, $bulgu.Port, $bulgu.YerelAdres, $bulgu.Surec, $bulgu.TehditBilgi) -Level "WARN" -Component "Security"
+    }
     Write-KaanUiLog ("Port Taramasi Tamamlandi. Riskli Port Sayisi: {0}" -f $tehditSayac) -Level $(if ($tehditSayac -gt 0) { "WARN" } else { "INFO" }) -Component "Security"
     return [PSCustomObject]@{
         TehditSayisi = $tehditSayac
