@@ -35,7 +35,16 @@
     $arch    = if ([Environment]::Is64BitOperatingSystem) { "x86_64" } else { "x86" }
     $exePath = Join-Path $InstallDir "goodbyedpi.exe"
 
-    if ((Test-Path -LiteralPath $exePath -PathType Leaf) -and -not $Force) {
+    # Nothing in the directory is trusted before it is hardened. A verified goodbyedpi.exe in a
+    # directory a standard user can write to could be swapped after it is registered as a
+    # LocalSystem service, and the WinDivert driver next to it is not hashed at all.
+    if (-not $isDryRun -and -not (Set-KaanSecureDirectory -Path $InstallDir -Component "GoodbyeDPI")) {
+        Write-KaanUiLog -Level "ERROR" -Component "GoodbyeDPI" -Message "Kurulum dizini guvenli sekilde hazirlanamadi; icindeki dosyalar kullanilmadi: $InstallDir"
+        return $null
+    }
+
+    # In DryRun the file is neither trusted nor removed; the plan is reported below
+    if ((Test-Path -LiteralPath $exePath -PathType Leaf) -and -not $Force -and -not $isDryRun) {
         # KRITIK: Bu erken donus ONCEDEN hicbir dogrulama yapmiyordu. Donen yol
         # asagida New-Service -BinaryPathName ile LocalSystem/Automatic servis
         # olarak kaydediliyor. C:\ProgramData mirasla

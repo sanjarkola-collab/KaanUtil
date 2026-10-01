@@ -144,6 +144,47 @@ Describe "Get-KaanGoodbyeDpiBinary package source" {
     }
 }
 
+Describe "Get-KaanGoodbyeDpiBinary with a binary already installed" {
+    BeforeEach {
+        $script:installDir = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
+        $null = New-Item -ItemType Directory -Path $script:installDir
+        # The real, verified goodbyedpi.exe from the bundled package
+        Add-Type -AssemblyName System.IO.Compression.FileSystem
+        $zip = [System.IO.Compression.ZipFile]::OpenRead((Join-Path $script:repoRoot 'assets\offline\goodbyedpi-0.2.3rc3-turkey.zip'))
+        try {
+            $arch = if ([Environment]::Is64BitOperatingSystem) { 'x86_64' } else { 'x86' }
+            [System.IO.Compression.ZipFileExtensions]::ExtractToFile($zip.GetEntry("$arch/goodbyedpi.exe"), (Join-Path $script:installDir 'goodbyedpi.exe'))
+        } finally { $zip.Dispose() }
+        $global:sync = [hashtable]::Synchronized(@{ configs = @{ goodbyedpi = $script:shippedConfig }; DryRun = $false; KaanRoot = $script:repoRoot })
+        Mock Invoke-WebRequest { throw 'no network in tests' }
+    }
+
+    It "hardens the directory before reusing the binary in it" {
+        Mock Set-KaanSecureDirectory { $true }
+
+        Get-KaanGoodbyeDpiBinary -InstallDir $script:installDir | Should -Be (Join-Path $script:installDir 'goodbyedpi.exe')
+
+        Should -Invoke Set-KaanSecureDirectory -Times 1 -Exactly -ParameterFilter { $Path -eq $script:installDir }
+    }
+
+    It "does not hand out a binary from a directory it could not harden" {
+        Mock Set-KaanSecureDirectory { $false }
+
+        Get-KaanGoodbyeDpiBinary -InstallDir $script:installDir | Should -BeNullOrEmpty
+    }
+
+    It "neither trusts nor deletes an unverified binary in DryRun" {
+        Mock Set-KaanSecureDirectory { $true }
+        $exe = Join-Path $script:installDir 'goodbyedpi.exe'
+        [System.IO.File]::WriteAllText($exe, 'not goodbyedpi')
+
+        Get-KaanGoodbyeDpiBinary -InstallDir $script:installDir -DryRun | Out-Null
+
+        Test-Path -LiteralPath $exe | Should -BeTrue
+        Should -Invoke Set-KaanSecureDirectory -Times 0 -Exactly
+    }
+}
+
 Describe "Invoke-KaanZapretDpi -Stop" {
     BeforeAll {
         . (Join-Path $script:repoRoot "functions\public\Invoke-KaanZapretDpi.ps1")
