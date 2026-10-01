@@ -33,14 +33,14 @@
         Write-Host "  [5] Özel NextDNS Profil ID'si ile DoH Kur" -ForegroundColor White
         Write-Host "  [6] GoodbyeDPI Servisi Kur & Başlat (Dengeli / ISS Profilleri)" -ForegroundColor White
         Write-Host "  [7] GoodbyeDPI Otomatik ISS Testi (Auto-Select)" -ForegroundColor White
-        Write-Host "  [8] GoodbyeDPI Servisini Durdur ve Sistemden Sil" -ForegroundColor Yellow
+        Write-Host "  [8] GoodbyeDPI Servisini Durdur ve Sistemden Sil (VPN Guard dahil)" -ForegroundColor Yellow
         Write-Host "  [9] DNS Ayarlarını Sıfırla (DHCP / Otomatik DNS'e Dön)" -ForegroundColor Yellow
         Write-Host "-----------------------------------------------------------------------------------" -ForegroundColor DarkGray
         Write-Host "  TANI VE ALTERNATIF MOTOR:" -ForegroundColor Yellow
         Write-Host " [10] DNS Sızıntı Testi (dnsleaktest.com - hangi çözümleyici görüyor?)" -ForegroundColor White
         Write-Host " [11] Sansür Tanısı (katman katman: DNS / IP / TLS-SNI)" -ForegroundColor White
-        Write-Host " [12] Zapret DPI Motorunu Kur (GoodbyeDPI alternatifi - çok atlamalı)" -ForegroundColor White
-        Write-Host " [13] Zapret DPI Motorunu Durdur" -ForegroundColor Yellow
+        Write-Host " [12] Zapret Profili Seç (Zapret kurulmaz; GoodbyeDPI karşılığıyla uygulanır)" -ForegroundColor White
+        Write-Host " [13] DPI Motorunu Durdur (GoodbyeDPI + VPN Guard + eski ZapretDPI servisi)" -ForegroundColor Yellow
         Write-Host "  [0] Ana Menüye Dön" -ForegroundColor Red
         Write-Host "-----------------------------------------------------------------------------------" -ForegroundColor DarkGray
 
@@ -140,6 +140,9 @@
                 Read-Host "`n  Devam etmek için ENTER'a basın..."
             }
             "8" {
+                # 6 ve 7 VPN Guard ile kurar; once o kaldirilir (GoodbyeDPI durdurma kartiyla ayni).
+                # Kalsaydi SYSTEM gorevi servisi olmayan bir izleyici olarak calismaya devam ederdi.
+                Unregister-KaanVpnGuard -DryRun:$sync.DryRun | Out-Null
                 Remove-KaanGoodbyeDpi -DryRun:$sync.DryRun
                 Read-Host "`n  Devam etmek için ENTER'a basın..."
             }
@@ -205,7 +208,11 @@
                 Read-Host "`n  Devam etmek için ENTER'a basın..."
             }
             "13" {
-                Invoke-KaanZapretDpi -Stop -DryRun:$sync.DryRun | Out-Null
+                if ((Invoke-KaanZapretDpi -Stop -DryRun:$sync.DryRun) -eq $true) {
+                    Write-Host "`n  DPI motoru durduruldu." -ForegroundColor Green
+                } else {
+                    Write-Host "`n  [TAMAMLANMADI] DPI motoru tam kaldırılamadı; ayrıntı günlükte." -ForegroundColor Yellow
+                }
                 Read-Host "`n  Devam etmek için ENTER'a basın..."
             }
         }

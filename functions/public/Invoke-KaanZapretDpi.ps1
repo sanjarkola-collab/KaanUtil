@@ -52,7 +52,9 @@ function Invoke-KaanZapretDpi {
         IMPLEMENTED CAPABILITIES:
           -ProbeFirst : Tests filtered endpoints via real TCP connection
                         (Discord, Roblox, Pastebin, Cloudflare ECH) and reports results.
-          -Stop       : Stops and removes the registered ZapretDPI service via 'sc delete'.
+          -Stop       : Undoes the apply path: removes the VPN Guard task and the GoodbyeDPI
+                        service and driver (as the GoodbyeDPI stop card does), then a ZapretDPI
+                        service left by an older version (Remove-KaanZapretDpi).
 
         NOT IMPLEMENTED — EXPLICITLY STATED (docs/PLACEBO.md "zero placebo" rule):
         The Zapret profile APPLY path (General/Superonline/Vodafone/TurkTelekom/Aggressive/
@@ -74,7 +76,8 @@ function Invoke-KaanZapretDpi {
     .PARAMETER ProbeFirst
         Probes filtered endpoints (WORKS).
     .PARAMETER Stop
-        Stops and unregisters the Zapret service (WORKS).
+        Stops the DPI engine the apply path installed: VPN Guard, GoodbyeDPI and any old
+        ZapretDPI service. Returns $true only when both services were removed.
     .PARAMETER DryRun
         Simulates the operation without modifying service or system state.
     #>
@@ -90,22 +93,17 @@ function Invoke-KaanZapretDpi {
     $isDryRun = $DryRun -or ($null -ne $sync -and $sync.DryRun -eq $true)
     Write-KaanUiLog -Level "INFO" -Component "ZapretDPI" -Message "Zapret gelismis DPI motoru islemi: $Profile (DryRun=$isDryRun)..."
 
-    $serviceName = "ZapretDPI"
-
     if ($Stop -or $Profile -eq 'Stop') {
-        Write-KaanUiLog -Level "INFO" -Component "ZapretDPI" -Message "Zapret servisi durduruluyor..."
-        if ($isDryRun) { return $true }
-
-        try {
-            Stop-Service -Name $serviceName -Force -ErrorAction SilentlyContinue
-            $scExe = Join-Path $env:SystemRoot "System32\sc.exe"
-            & $scExe delete $serviceName | Out-Null
-            Write-KaanUiLog -Level "SUCCESS" -Component "ZapretDPI" -Message "Zapret servisi kaldirildi."
-            return $true
-        } catch {
-            Write-KaanUiLog -Level "WARN" -Component "ZapretDPI" -Message "Zapret durdurma hatasi: $($_.Exception.Message)"
-            return $false
-        }
+        # Uygulama yolu GoodbyeDPI kurar; durdurma da onu geri almalidir. Onceki surum yalniz
+        # hic kurulmayan ZapretDPI servisini siliyor, sc.exe kodunu okumadan "kaldirildi"
+        # diyordu ve GoodbyeDPI calismaya devam ediyordu. Adimlar GoodbyeDPI durdurma kartiyla
+        # aynidir; Remove-KaanZapretDpi eski bir ZapretDPI servisini sc.exe koduyla (1060 =
+        # kayitli degil) temizler.
+        Write-KaanUiLog -Level "INFO" -Component "ZapretDPI" -Message "DPI motoru durduruluyor: VPN Guard, GoodbyeDPI ve eski ZapretDPI servisi..."
+        Unregister-KaanVpnGuard -DryRun:$isDryRun | Out-Null
+        $goodbyeDpiRemoved = Remove-KaanGoodbyeDpi -DryRun:$isDryRun
+        $zapretRemoved = Remove-KaanZapretDpi -KeepBinaries -DryRun:$isDryRun
+        return ($goodbyeDpiRemoved -eq $true -and $zapretRemoved -eq $true)
     }
 
     if ($ProbeFirst) {

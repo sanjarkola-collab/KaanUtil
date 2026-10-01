@@ -143,3 +143,41 @@ Describe "Get-KaanGoodbyeDpiBinary package source" {
         Should -Invoke Invoke-WebRequest -Times 1 -Exactly -ParameterFilter { $Uri -eq $script:shippedConfig.Service.release.url }
     }
 }
+
+Describe "Invoke-KaanZapretDpi -Stop" {
+    BeforeAll {
+        . (Join-Path $script:repoRoot "functions\public\Invoke-KaanZapretDpi.ps1")
+        function Unregister-KaanVpnGuard { param([switch]$DryRun) }
+        function Remove-KaanGoodbyeDpi { param([switch]$KeepBinaries, [switch]$DryRun) }
+        function Remove-KaanZapretDpi { param([switch]$KeepBinaries, [switch]$DryRun) }
+    }
+
+    BeforeEach {
+        $global:sync = [hashtable]::Synchronized(@{ DryRun = $false })
+        Mock Unregister-KaanVpnGuard { $true }
+        Mock Remove-KaanGoodbyeDpi { $true }
+        Mock Remove-KaanZapretDpi { $true }
+    }
+
+    It "removes the GoodbyeDPI service the apply path installed, with its VPN Guard" {
+        Invoke-KaanZapretDpi -Stop | Should -BeTrue
+
+        Should -Invoke Unregister-KaanVpnGuard -Times 1 -Exactly
+        Should -Invoke Remove-KaanGoodbyeDpi -Times 1 -Exactly -ParameterFilter { -not $KeepBinaries }
+        Should -Invoke Remove-KaanZapretDpi -Times 1 -Exactly -ParameterFilter { $KeepBinaries }
+    }
+
+    It "reports a failed GoodbyeDPI removal instead of success" {
+        Mock Remove-KaanGoodbyeDpi { $false }
+
+        Invoke-KaanZapretDpi -Profile 'Stop' | Should -BeFalse
+    }
+
+    It "passes DryRun to every step" {
+        Invoke-KaanZapretDpi -Stop -DryRun | Should -BeTrue
+
+        Should -Invoke Unregister-KaanVpnGuard -Times 1 -Exactly -ParameterFilter { $DryRun }
+        Should -Invoke Remove-KaanGoodbyeDpi -Times 1 -Exactly -ParameterFilter { $DryRun }
+        Should -Invoke Remove-KaanZapretDpi -Times 1 -Exactly -ParameterFilter { $DryRun }
+    }
+}
