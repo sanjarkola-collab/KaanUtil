@@ -65,14 +65,17 @@ function Set-KaanWallpaper {
     }
 
     if (-not (Test-Path $Path)) {
-        # 1. Gomulu veya yerel KaanUtil varliklarini kontrol et
-        $candidatePaths = @(
-            (Join-Path (Split-Path (Split-Path $PSScriptRoot -Parent) -Parent) "assets\wallpaper.jpg"),
-            (Join-Path $PSScriptRoot "..\..\assets\wallpaper.jpg"),
+        # 1. Gomulu veya yerel KaanUtil varliklarini kontrol et. KaanUtil ile gelen dosya
+        #    $sync.KaanRoot uzerinden bulunur: pencere ve is parcaciklari fonksiyonu metninden
+        #    yeniden kurdugu icin orada $PSScriptRoot BOSTUR; onceki 'Split-Path $PSScriptRoot'
+        #    satirlari bos yolla hata firlatip listeyi hic kurmuyor, paketteki gorsel bulunmuyordu.
+        #    Dis @() sart: tek aday kalinca Where-Object duz metin dondurur ve [0] yolun ilk harfi olur.
+        $candidatePaths = @(@(
+            (Get-KaanAssetPath -RelativePath 'assets\wallpaper.jpg'),
             $(if ($sync -and $sync.winutildir) { Join-Path $sync.winutildir "assets\wallpaper.jpg" }),
             (Join-Path $env:ProgramData "KaanUtil\Assets\wallpaper.jpg"),
             (Join-Path $env:ProgramData "KaanToolbox\Assets\wallpaper.jpg")
-        ) | Where-Object { -not [string]::IsNullOrWhiteSpace($_) -and (Test-Path -LiteralPath $_) }
+        ) | Where-Object { -not [string]::IsNullOrWhiteSpace($_) -and (Test-Path -LiteralPath $_) })
 
         if ($candidatePaths.Count -gt 0) {
             $destDir = Split-Path -Parent $Path
