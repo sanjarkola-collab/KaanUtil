@@ -314,7 +314,7 @@ function Invoke-KaanCrysisConfigAction {
                     ("Jitter         : {0}" -f (& $fmt $snap.Jitter ' ms')),
                     "",
                     ("DoH yapilandirildi : {0}" -f (& $fmt $snap.DohConfigured '')),
-                    ("DPI servisi        : {0}" -f (& $fmt $snap.DpiService '')),
+                    ("DPI servisi        : {0}{1}" -f (& $fmt $snap.DpiService ''), $(if ($snap.DpiProfile) { " ($($snap.DpiProfile))" } else { "" })),
                     ("MSI aygit sayisi   : {0}" -f (& $fmt $snap.MsiDevices ''))
                 )
                 if (@($snap.Errors).Count -gt 0) {

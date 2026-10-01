@@ -29,7 +29,7 @@
         CredGuard  = $null; LsaPpl = $null; MsiDevices = $null; CoreParking = $null
         AsrBlocked = $null; DohConfigured = $null
         PingGateway = $null; PingCloudflare = $null; PingNextDns = $null; Jitter = $null
-        DpiService  = $null; VpnGuardTask = $null
+        DpiService  = $null; DpiProfile = $null; VpnGuardTask = $null
         Score = 0; ScoreMax = 100; Errors = $errors
     }
 
@@ -93,6 +93,18 @@
         } else { 'GoodbyeDPI_KaanSuite' }
         $svc = Get-Service -Name $name -ErrorAction SilentlyContinue
         if ($svc) { [string]$svc.Status } else { 'YOK' }
+    }
+
+    # The profile Install-KaanGoodbyeDpi recorded, so the window says which one is in use
+    $snap.DpiProfile = Invoke-KaanProbe 'DpiProfile' {
+        if ($snap.DpiService -ne 'Running' -and $snap.DpiService -ne 'Stopped') { return $null }
+        $installDir = if ($null -ne $sync -and $sync.configs -and $sync.configs.goodbyedpi -and $sync.configs.goodbyedpi.Service -and $sync.configs.goodbyedpi.Service.installDir) {
+            [string]$sync.configs.goodbyedpi.Service.installDir
+        } else { "$env:ProgramData\KaanToolbox\GoodbyeDPI" }
+        $statePath = Join-Path $installDir 'kaan-dpi-state.json'
+        if (-not (Test-Path -LiteralPath $statePath -PathType Leaf)) { return $null }
+        $state = Get-Content -LiteralPath $statePath -Raw -Encoding UTF8 -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop
+        if ([string]::IsNullOrWhiteSpace([string]$state.Profile)) { $null } else { [string]$state.Profile }
     }
 
     $snap.VpnGuardTask = Invoke-KaanProbe 'VpnGuard' {
@@ -265,9 +277,10 @@ function Write-KaanTelemetryReport {
         '2'     { "Standart (Policy 2, fallback acik)" }
         default { "yapilandirilmamis" }
     }
+    $profileNote = if ($s.DpiProfile) { " (profil: $($s.DpiProfile))" } else { "" }
     $dpiText = switch ([string]$s.DpiService) {
-        'Running' { "WinDivert surucusu aktif" }
-        'Stopped' { "servis kurulu, durduruldu" }
+        'Running' { "WinDivert surucusu aktif$profileNote" }
+        'Stopped' { "servis kurulu, durduruldu$profileNote" }
         'YOK'     { "servis kurulu degil" }
         default   { "servis: $($s.DpiService)" }
     }
@@ -351,9 +364,10 @@ function Update-KaanTelemetryUi {
         '2'     { "DoH standart" }
         default { "DoH yok" }
     }
+    $profileNote = if ($s.DpiProfile) { " ($($s.DpiProfile))" } else { "" }
     $dpiText = switch ([string]$s.DpiService) {
-        'Running' { "GoodbyeDPI calisiyor" }
-        'Stopped' { "GoodbyeDPI durdu" }
+        'Running' { "GoodbyeDPI calisiyor$profileNote" }
+        'Stopped' { "GoodbyeDPI durdu$profileNote" }
         'YOK'     { "GoodbyeDPI kurulu degil" }
         default   { "GoodbyeDPI: --" }
     }
