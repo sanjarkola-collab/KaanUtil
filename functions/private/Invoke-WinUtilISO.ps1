@@ -15,6 +15,7 @@ function Invoke-WinUtilRobocopy {
         [string[]]$Arguments = @()
     )
 
+    $global:LASTEXITCODE = 0
     & robocopy $Source $Destination @Arguments
     $code = $LASTEXITCODE
 

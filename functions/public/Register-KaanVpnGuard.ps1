@@ -1,4 +1,4 @@
-﻿function Register-KaanVpnGuard {
+function Register-KaanVpnGuard {
     <#
     .SYNOPSIS
         VPN tuneli acildiginda GoodbyeDPI servisini beklemeye alan gercek bir
@@ -66,7 +66,7 @@
 
         # --------- Izleyici govdesi (yer tutuculari asagida degistirilir) ---------
         $body = @'
-$ErrorActionPreference = "SilentlyContinue"
+$ErrorActionPreference = "Continue"
 $svc      = "__SERVICE__"
 $patterns = __PATTERNS__
 $poll     = __POLL__

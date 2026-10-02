@@ -582,6 +582,7 @@ function global:otokapat {
     Write-Host ("  Kapanis Zamani : {0} ({1} dakika sonra)" -f $kapanisZamani.ToString('HH:mm:ss'), $dakika) -ForegroundColor Yellow
     Write-Host "  Iptal Etmek Icin: 'iptalkapat' yazin." -ForegroundColor DarkGray
 
+    $global:LASTEXITCODE = 0
     shutdown.exe /s /t $toplamSaniye /c "KaanUtil Otokapat: Bilgisayariniz kapatilacaktir."
     if ($LASTEXITCODE -eq 0) {
         Write-Host "  [OK] Kapatma zamanlayicisi aktiflestirildi!" -ForegroundColor Green
@@ -705,6 +706,7 @@ function global:hiz-capraz {
         if ($speedtestExe) {
             try {
                 Write-Host "  * Ookla Speedtest CLI baglantisi sinaniyor..." -ForegroundColor Gray
+                $global:LASTEXITCODE = 0
                 $rawOutput = & $speedtestExe --accept-license --accept-gdpr -f json -p no 2>&1
                 $exitCode = $LASTEXITCODE
                 $parsed = $null
@@ -1757,10 +1759,12 @@ function global:gameboost {
     Clear-DnsClientCache -ErrorAction SilentlyContinue
     # Eskiden powercfg basarisiz olsa BILE "Guc Plani devrede" yaziliyordu.
     # Uretilmeyen bir etkiyi iddia etmek yasak: sonuc olculup oyle bildirilir.
+    $global:LASTEXITCODE = 0
     powercfg /setactive 8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c 2>$null
     $gucPlaniKod = $LASTEXITCODE
     $gucPlaniAd = "Ultimate Performance"
     if ($gucPlaniKod -ne 0) {
+        $global:LASTEXITCODE = 0
         powercfg /setactive 381b4222-f694-41f0-9685-ff5bb260df2e 2>$null
         $gucPlaniKod = $LASTEXITCODE
         $gucPlaniAd = "Yuksek Performans"
@@ -2536,6 +2540,7 @@ function global:freellm {
             return $null
         }
         $payload = @{ jsonrpc = '2.0'; id = 1; method = 'tools/call'; params = @{ name = $ToolName; arguments = $Arguments } } | ConvertTo-Json -Depth 8 -Compress
+        $global:LASTEXITCODE = 0
         $raw = & $nodePath -e @'
 const { spawnSync } = require('node:child_process');
 const payload = process.argv[1];

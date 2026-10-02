@@ -1,4 +1,4 @@
-﻿<#
+<#
 .SYNOPSIS
     driverguncelle - Windows sıfırlama / temiz kurulum sonrası eksik sürücüleri bulur ve onarır.
 
@@ -153,6 +153,7 @@ function Invoke-KaanDriverPnpUtil {
         return 0
     }
     $pnputil = Join-Path $env:SystemRoot 'System32\pnputil.exe'
+    $global:LASTEXITCODE = 0
     $output = & $pnputil /add-driver (Join-Path $Path '*.inf') /subdirs /install 2>&1 | Out-String
     $code = $LASTEXITCODE
     Write-Host ($output.Trim()) -ForegroundColor DarkGray
