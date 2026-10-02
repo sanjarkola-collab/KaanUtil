@@ -471,18 +471,18 @@ function global:drivermanager {
     #>
     $root = Get-KaanProfileRoot
     $dmPath = if ($root) { Join-Path $root "tools\DriverManager.ps1" } else { $null }
-    if (-not $dmPath -or -not (Test-Path -LiteralPath $dmPath)) {
+    if (-not $dmPath -or -not (Test-Path -LiteralPath $dmPath -PathType Leaf)) {
         $candidates = @(
             "$env:USERPROFILE\Desktop\KaanUtil\tools\DriverManager.ps1",
             ".\tools\DriverManager.ps1",
             "..\tools\DriverManager.ps1"
         )
         foreach ($c in $candidates) {
-            if (Test-Path -LiteralPath $c) { $dmPath = (Resolve-Path $c).Path; break }
+            if (Test-Path -LiteralPath $c -PathType Leaf) { $dmPath = (Resolve-Path -LiteralPath $c).Path; break }
         }
     }
 
-    if (-not $dmPath -or -not (Test-Path -LiteralPath $dmPath)) {
+    if (-not $dmPath -or -not (Test-Path -LiteralPath $dmPath -PathType Leaf)) {
         Write-Host "  [HATA] tools\DriverManager.ps1 bulunamadi." -ForegroundColor Red
         return
     }
