@@ -1,4 +1,4 @@
-#===========================================================================
+﻿#===========================================================================
 # Tests - KaanProfile shortcuts that call KaanUtil functions load them on demand
 #===========================================================================
 # The profile is copied on its own as profile.ps1, so New-KaanSystemSnapshot and the other
@@ -7,7 +7,7 @@
 
 BeforeAll {
     $script:repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
-    $script:profileNames = 'Write-KaanProfileTrace', 'Get-KaanProfileRoot', 'Import-KaanProfileFunction', 'Test-KaanProfileElevated', 'snapshot', 'dpi-durum', 'dpi-baslat', 'telemetri-kapat'
+    $script:profileNames = 'Write-KaanProfileTrace', 'Get-KaanProfileRoot', 'Import-KaanProfileFunction', 'Test-KaanProfileElevated', 'snapshot', 'dpi-durum', 'dpi-baslat', 'telemetri-kapat', 'browser-geri-al', 'canary-geri-al', 'vpn-guard-kapat'
     $global:KaanProfileTrace = [System.Collections.Generic.List[string]]::new()
 
     $ast = [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $script:repoRoot 'assets\KaanProfile.ps1'), [ref]$null, [ref]$null)
@@ -107,5 +107,8 @@ Describe "Import-KaanProfileFunction" {
 
         dpi-baslat | Should -BeNullOrEmpty
         telemetri-kapat | Should -BeNullOrEmpty
+        browser-geri-al | Should -BeNullOrEmpty
+        canary-geri-al | Should -BeNullOrEmpty
+        vpn-guard-kapat | Should -BeNullOrEmpty
     }
 }

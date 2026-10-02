@@ -17,10 +17,16 @@
     #>
     [CmdletBinding()]
     param(
+        [switch]$Undo,
         [switch]$DryRun
     )
 
     $isDryRun = $DryRun -or ($null -ne $sync -and $sync.DryRun -eq $true)
+
+    if ($Undo) {
+        return (Undo-KaanRecallShield -DryRun:$isDryRun)
+    }
+
     Write-KaanUiLog -Level "INFO" -Component "RecallShield" -Message "Windows 11 Recall ve AI gizlilik kalkani uygulaniyor (DryRun=$isDryRun)..."
 
     $values = @(Get-KaanRecallShieldValues)

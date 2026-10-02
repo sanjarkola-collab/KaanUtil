@@ -1,4 +1,4 @@
-#===========================================================================
+﻿#===========================================================================
 # Tests - Invoke-KaanCanarySentry decoy placement, audit backup and removal
 #===========================================================================
 # Every path lives under TestDrive; auditpol is stubbed. The audit rule itself needs an
@@ -125,3 +125,29 @@ Describe "Invoke-KaanCanarySentry" {
         Test-Path -LiteralPath $script:plan.VaultDir | Should -BeFalse
     }
 }
+
+Describe "Invoke-KaanCanaryShield and Undo-KaanCanaryShield wrappers" {
+    BeforeAll {
+        . (Join-Path $script:repoRoot "functions\public\Invoke-KaanCanaryShield.ps1")
+        . (Join-Path $script:repoRoot "functions\public\Undo-KaanCanaryShield.ps1")
+    }
+
+    It "delegates deployment to Invoke-KaanCanarySentry -DeployDecoys" {
+        Mock Invoke-KaanCanarySentry { $true } -ParameterFilter { $DeployDecoys -eq $true }
+        Invoke-KaanCanaryShield | Should -BeTrue
+        Should -Invoke -CommandName Invoke-KaanCanarySentry -Times 1 -ParameterFilter { $DeployDecoys -eq $true }
+    }
+
+    It "delegates undo to Invoke-KaanCanarySentry -Decommission via -Undo" {
+        Mock Invoke-KaanCanarySentry { $true } -ParameterFilter { $Decommission -eq $true }
+        Invoke-KaanCanaryShield -Undo | Should -BeTrue
+        Should -Invoke -CommandName Invoke-KaanCanarySentry -Times 1 -ParameterFilter { $Decommission -eq $true }
+    }
+
+    It "delegates decommission via Undo-KaanCanaryShield" {
+        Mock Invoke-KaanCanarySentry { $true } -ParameterFilter { $Decommission -eq $true }
+        Undo-KaanCanaryShield | Should -BeTrue
+        Should -Invoke -CommandName Invoke-KaanCanarySentry -Times 1 -ParameterFilter { $Decommission -eq $true }
+    }
+}
+

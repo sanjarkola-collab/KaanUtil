@@ -23,15 +23,23 @@
         paketleri, MSI ozel eylemleri ve kurumsal oturum acma betikleri .vbs/.js
         kullanir ve bunlar CALISMAZ hale gelir. Geri alma: Undo-KaanLolbasShield
         (yazilan iki degeri de kaldirir - simetrik).
+    .PARAMETER Undo
+        LOLBAS ve Windows Script Host ayarlarini varsayilana dondurur.
     .PARAMETER DryRun
         Sistem durumunu degistirmeden simule eder.
     #>
     [CmdletBinding()]
     param(
+        [switch]$Undo,
         [switch]$DryRun
     )
 
     $isDryRun = $DryRun -or ($null -ne $sync -and $sync.DryRun -eq $true)
+
+    if ($Undo) {
+        return (Undo-KaanLolbasShield -DryRun:$isDryRun)
+    }
+
     Write-KaanUiLog -Level "INFO" -Component "LolbasShield" -Message "LOLBAS ve Script Exploit Kalkani uygulaniyor (DryRun=$isDryRun)..."
 
     $tweaks = @(

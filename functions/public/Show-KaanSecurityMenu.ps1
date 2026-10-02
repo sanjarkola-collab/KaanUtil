@@ -66,10 +66,13 @@
         Write-Host " [19] Fidye Yazılımı Kalkanını GERİ AL (önceki Defender ayarlarına dön)" -ForegroundColor Yellow
         Write-Host " [20] LOLBAS ve Windows Script Host Kalkanını GERİ AL" -ForegroundColor Yellow
         Write-Host " [21] Windows Recall / Yapay Zekâ Kalkanını GERİ AL (önceki duruma dön)" -ForegroundColor Yellow
+        Write-Host " [22] Tarayıcı Oturum Kalkanı (App-Bound Encryption & Kısayol Sertleştirmesi)" -ForegroundColor White
+        Write-Host " [23] Tarayıcı Oturum Kalkanını GERİ AL" -ForegroundColor Yellow
+        Write-Host " [24] Canary Bal Küpü Tuzaklarını GERİ AL (Decommission)" -ForegroundColor Yellow
         Write-Host "  [0] Ana Menüye Dön" -ForegroundColor Red
         Write-Host "-----------------------------------------------------------------------------------" -ForegroundColor DarkGray
 
-        $choice = Read-Host "  Lütfen bir işlem seçiniz [0-21]"
+        $choice = Read-Host "  Lütfen bir işlem seçiniz [0-24]"
 
         switch ($choice) {
             "0" { return }
@@ -236,6 +239,18 @@
             }
             "20" {
                 Undo-KaanLolbasShield -DryRun:$sync.DryRun | Out-Null
+                Read-Host "`n  Devam etmek için ENTER'a basın..."
+            }
+            "22" {
+                Invoke-KaanBrowserSessionShield -Harden -DryRun:$sync.DryRun | Out-Null
+                Read-Host "`n  Devam etmek için ENTER'a basın..."
+            }
+            "23" {
+                Undo-KaanBrowserSessionShield -DryRun:$sync.DryRun | Out-Null
+                Read-Host "`n  Devam etmek için ENTER'a basın..."
+            }
+            "24" {
+                Undo-KaanCanaryShield -DryRun:$sync.DryRun | Out-Null
                 Read-Host "`n  Devam etmek için ENTER'a basın..."
             }
             "16" {

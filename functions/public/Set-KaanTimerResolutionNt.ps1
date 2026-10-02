@@ -1,4 +1,4 @@
-function Set-KaanTimerResolutionNt {
+﻿function Set-KaanTimerResolutionNt {
     <#
     .SYNOPSIS
         Applies high-precision Windows NT Timer Resolution (0.5ms / 5000 100-nanosecond units)
@@ -20,8 +20,16 @@ function Set-KaanTimerResolutionNt {
         [bool]$SetResolution = $true,
 
         [Parameter(Mandatory = $false)]
+        [switch]$Undo,
+
+        [Parameter(Mandatory = $false)]
         [switch]$DryRun
     )
+
+    $isDryRun = $DryRun -or ($null -ne $sync -and $sync.DryRun -eq $true)
+    if ($Undo) {
+        $SetResolution = $false
+    }
 
     if (-not ("KaanNtTimerNative" -as [type])) {
         Add-Type @"
@@ -62,7 +70,7 @@ public static class KaanNtTimerNative
         $minMs = [math]::Round($min / 10000.0, 4)
         $maxMs = [math]::Round($max / 10000.0, 4)
 
-        if ($DryRun) {
+        if ($isDryRun) {
             return New-KaanResult -Success $true -Changed $false -Message "[DryRun] Mevcut Timer: $curMs ms (Min: $minMs ms, Max: $maxMs ms). Hedef: $DesiredResolutionMs ms."
         }
 

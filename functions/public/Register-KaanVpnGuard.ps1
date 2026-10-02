@@ -21,10 +21,15 @@
     #>
     [CmdletBinding()]
     param(
+        [switch]$Undo,
         [switch]$DryRun
     )
 
     $isDryRun = $DryRun -or ($null -ne $sync -and $sync.DryRun -eq $true)
+
+    if ($Undo) {
+        return (Unregister-KaanVpnGuard -DryRun:$isDryRun)
+    }
 
     $guardCfg  = if ($null -ne $sync -and $sync.configs -and $sync.configs.goodbyedpi) { $sync.configs.goodbyedpi.VpnGuard } else { $null }
     $svcCfg    = if ($null -ne $sync -and $sync.configs -and $sync.configs.goodbyedpi) { $sync.configs.goodbyedpi.Service }  else { $null }

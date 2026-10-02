@@ -138,7 +138,9 @@ Describe "Invoke-KaanRansomwareShield and Undo-KaanRansomwareShield" {
 Describe "Show-KaanSecurityMenu undo entries" {
     It "routes <Choice> to <Command>" -ForEach @(
         @{ Choice = '19'; Command = 'Undo-KaanRansomwareShield' },
-        @{ Choice = '20'; Command = 'Undo-KaanLolbasShield' }
+        @{ Choice = '20'; Command = 'Undo-KaanLolbasShield' },
+        @{ Choice = '23'; Command = 'Undo-KaanBrowserSessionShield' },
+        @{ Choice = '24'; Command = 'Undo-KaanCanaryShield' }
     ) {
         $ast = [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $script:repoRoot "functions\public\Show-KaanSecurityMenu.ps1"), [ref]$null, [ref]$null)
         $switch = $ast.Find({ param($n) $n -is [System.Management.Automation.Language.SwitchStatementAst] }, $true)

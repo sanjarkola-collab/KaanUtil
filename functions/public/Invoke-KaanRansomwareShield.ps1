@@ -63,15 +63,23 @@ function Invoke-KaanRansomwareShield {
         olarak raporlanir ve fonksiyon $false doner.
 
         Geri alma: Undo-KaanRansomwareShield (Guvenlik menusu [19]).
+    .PARAMETER Undo
+        Fidye kalkani tercihlerini kalkan uygulanmadan onceki degerlerine dondurur.
     .PARAMETER DryRun
         Sistem durumunu degistirmeden yapilacak islemleri simule eder.
     #>
     [CmdletBinding()]
     param(
+        [switch]$Undo,
         [switch]$DryRun
     )
 
     $isDryRun = $DryRun -or ($null -ne $sync -and $sync.DryRun -eq $true)
+
+    if ($Undo) {
+        return (Undo-KaanRansomwareShield -DryRun:$isDryRun)
+    }
+
     Write-KaanUiLog -Level "INFO" -Component "RansomShield" -Message "Fidye Yazilimi (Ransomware) ve Bulut Korumasi uygulaniyor (DryRun=$isDryRun)..."
 
     if ($isDryRun) {

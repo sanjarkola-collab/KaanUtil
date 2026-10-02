@@ -4,23 +4,40 @@
         Performs deep security audits of installed browser extensions, permissions, and session protection.
     .DESCRIPTION
         Chromium tabanli tarayici profillerini tarar: Google Chrome, Microsoft Edge, Brave ve Opera GX.
-
-        KAPSAM SINIRI: Mozilla Firefox TARANMAZ. Firefox eklentileri .xpi arsivi
-        olarak saklandigi icin buradaki "Extensions\*\*\manifest.json" deseni
-        Firefox'ta calismaz. Onceki aciklama Firefox'u taradigini soyluyordu;
-        kullanicinin denetlenmedigi halde denetlendigini sanmasi, denetimin hic
-        yapilmamasindan daha risklidir.
-        Analyzes extension manifests for high-risk permissions (webRequestBlocking, debugger, cookies, <all_urls>)
-        and scans background scripts for credential/session token stealing patterns.
+        1. Eklenti Denetimi: Manifest dosyalarindaki yuksek riskli izinleri (webRequestBlocking, debugger, cookies)
+           ve arka plan betiklerindeki C2 (Discord webhook, Telegram bot, eval/atob) kaliplarini tarar.
+        2. Kisayol Enjeksiyon Denetimi: Masaustu, Baslat ve Gorev Cubugundaki tarayici kisayollarinda zararli
+           argumanlari (--remote-debugging-port, --disable-web-security, --load-extension) denetler.
+        3. App-Bound Encryption & Sertlestirme: -Harden ile App-Bound Encryption politikalarini (Chrome, Edge, Brave)
+           etkinlestirir ve zararli kisayol argumanlarini temizler.
+        4. Geri Alma: -Undo veya Undo-KaanBrowserSessionShield ile sertlestirme ilkelerini geri alir.
     .PARAMETER DeepScriptScan
         If specified, performs heuristic static analysis across extension JavaScript files.
+    .PARAMETER AuditShortcuts
+        If specified (default $true), audits browser shortcuts for argument tampering and injection.
+    .PARAMETER Harden
+        Enforces App-Bound Encryption and sanitizes suspicious browser shortcut arguments.
+    .PARAMETER Undo
+        Reverts browser hardening policies to previous state.
+    .PARAMETER DryRun
+        Simulates actions without making system changes.
     .OUTPUTS
-        [pscustomobject[]] Browser, ExtensionName, ExtensionId, Version, RiskLevel, HighRiskPermissions, SuspiciousFindings
+        [pscustomobject[]] Findings list.
     #>
     [CmdletBinding()]
     param(
-        [switch]$DeepScriptScan
+        [switch]$DeepScriptScan,
+        [switch]$AuditShortcuts = $true,
+        [switch]$Harden,
+        [switch]$Undo,
+        [switch]$DryRun
     )
+
+    $isDryRun = $DryRun -or ($null -ne $sync -and $sync.DryRun -eq $true)
+
+    if ($Undo) {
+        return (Undo-KaanBrowserSessionShield -DryRun:$isDryRun)
+    }
 
     Write-KaanUiLog -Level "INFO" -Component "BrowserShield" -Message "Tarayici eklentileri ve oturum guvenligi denetimi baslatiliyor..."
 
@@ -32,12 +49,12 @@
         @{ Name = "Google Chrome"; Path = "$localAppData\Google\Chrome\User Data" },
         @{ Name = "Microsoft Edge"; Path = "$localAppData\Microsoft\Edge\User Data" },
         @{ Name = "Brave Browser"; Path = "$localAppData\BraveSoftware\Brave-Browser\User Data" },
-        # Opera GX de Chromium tabanlidir; mevcut desen oldugu gibi calisir.
         @{ Name = "Opera GX"; Path = "$appData\Opera Software\Opera GX Stable" }
     )
 
     $dangerousPerms = @('webRequestBlocking', 'debugger', 'proxy', 'cookies', '<all_urls>', '*://*/*', 'clipboardRead', 'nativeMessaging')
 
+    # 1. Chromium Eklenti Denetimi
     foreach ($b in $browserPaths) {
         if (-not (Test-Path -LiteralPath $b.Path)) { continue }
 
@@ -80,7 +97,6 @@
                     foreach ($js in $jsFiles) {
                         $scriptText = Get-Content -LiteralPath $js.FullName -Raw -ErrorAction SilentlyContinue
                         if ($scriptText) {
-                            # OrdinalIgnoreCase: tr-TR'de -like 'DISCORD.COM' / 'API.TELEGRAM.ORG' yazimini kaciriyordu
                             if ($scriptText.IndexOf('discord.com/api/webhooks', [StringComparison]::OrdinalIgnoreCase) -ge 0 -or
                                 $scriptText.IndexOf('api.telegram.org/bot', [StringComparison]::OrdinalIgnoreCase) -ge 0) {
                                 $suspiciousNotes.Add("Webhook/Telegram C2 iletisim izi ($($js.Name))")
@@ -107,8 +123,106 @@
         }
     }
 
+    # 2. Kisayol Arguman Enjeksiyon Denetimi
+    if ($AuditShortcuts) {
+        $shortcutLocations = @(
+            [Environment]::GetFolderPath([Environment+SpecialFolder]::Desktop),
+            [Environment]::GetFolderPath([Environment+SpecialFolder]::CommonDesktop),
+            [Environment]::GetFolderPath([Environment+SpecialFolder]::StartMenu),
+            [Environment]::GetFolderPath([Environment+SpecialFolder]::CommonStartMenu),
+            (Join-Path $appData 'Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar')
+        ) | Where-Object { -not [string]::IsNullOrWhiteSpace($_) -and (Test-Path -LiteralPath $_) }
+
+        $browserExes = @('chrome.exe', 'msedge.exe', 'brave.exe', 'opera.exe', 'launcher.exe')
+        $dangerousRegex = '(?i)(--remote-debugging-port|--disable-web-security|--load-extension|--user-data-dir\s*=\s*[\"''\w:\\\.\-_]+temp)'
+
+        $wscript = $null
+        try {
+            $wscript = New-Object -ComObject WScript.Shell
+        } catch {
+            $wscript = $null
+        }
+
+        if ($null -ne $wscript) {
+            foreach ($loc in $shortcutLocations) {
+                $lnkFiles = Get-ChildItem -Path $loc -Filter "*.lnk" -Recurse -ErrorAction SilentlyContinue
+                foreach ($lnk in $lnkFiles) {
+                    try {
+                        $sc = $wscript.CreateShortcut($lnk.FullName)
+                        $targetLeaf = Split-Path ([string]$sc.TargetPath) -Leaf
+                        if ($browserExes -contains $targetLeaf) {
+                            $scArgs = [string]$sc.Arguments
+                            if ($scArgs -and [regex]::IsMatch($scArgs, $dangerousRegex)) {
+                                $findings.Add([pscustomobject]@{
+                                    Browser              = $targetLeaf
+                                    ExtensionName        = "Kisayol Enjeksiyonu ($($lnk.Name))"
+                                    ExtensionId          = $lnk.FullName
+                                    Version              = "N/A"
+                                    RiskLevel            = "Kritik Tehdit"
+                                    HighRiskPermissions  = "Shortcut Hijacking"
+                                    SuspiciousFindings   = "Tehlikeli arguman tespit edildi: $scArgs"
+                                })
+
+                                if ($Harden -and -not $isDryRun) {
+                                    $cleaned = ($scArgs -replace '(?i)--remote-debugging-port(=|\s*)\d+', '') `
+                                                       -replace '(?i)--disable-web-security', '' `
+                                                       -replace '(?i)--load-extension(=|\s*)[^\s]+', ''
+                                    $sc.Arguments = $cleaned.Trim()
+                                    $sc.Save()
+                                    Write-KaanUiLog -Level "SUCCESS" -Component "BrowserShield" -Message "Zararli kisayol argumani temizlendi: $($lnk.FullName)"
+                                }
+                            }
+                        }
+                    } catch {
+                        # Yalnizca erisilemeyen kisayollari atla
+                    }
+                }
+            }
+        }
+    }
+
+    # 3. App-Bound Encryption Ilke Denetimi
+    $abePolicies = @(
+        @{ Browser = "Google Chrome"; Path = "HKLM:\SOFTWARE\Policies\Google\Chrome"; Name = "ApplicationBoundEncryptionEnabled" },
+        @{ Browser = "Microsoft Edge"; Path = "HKLM:\SOFTWARE\Policies\Microsoft\Edge"; Name = "ApplicationBoundEncryptionEnabled" },
+        @{ Browser = "Brave Browser"; Path = "HKLM:\SOFTWARE\Policies\BraveSoftware\Brave"; Name = "ApplicationBoundEncryptionEnabled" }
+    )
+
+    foreach ($p in $abePolicies) {
+        $val = $null
+        if (Test-Path -LiteralPath $p.Path) {
+            $prop = Get-ItemProperty -LiteralPath $p.Path -Name $p.Name -ErrorAction SilentlyContinue
+            if ($prop -and $null -ne $prop.$($p.Name)) { $val = [int]$prop.$($p.Name) }
+        }
+        if ($val -ne 1) {
+            $findings.Add([pscustomobject]@{
+                Browser              = $p.Browser
+                ExtensionName        = "App-Bound Encryption Ilkesi"
+                ExtensionId          = "$($p.Path)\$($p.Name)"
+                Version              = "N/A"
+                RiskLevel            = "Orta Risk"
+                HighRiskPermissions  = "DPAPI Cerez Korumasi Eksik"
+                SuspiciousFindings   = "App-Bound Encryption ilkesi etkin degil; stealer cerez dokumune karsi ilke sertlestirmesi onerilir."
+            })
+        }
+    }
+
+    # 4. Sertlestirme Modu (-Harden)
+    if ($Harden) {
+        Write-KaanUiLog -Level "INFO" -Component "BrowserShield" -Message "Tarayici App-Bound Encryption ilkeleri sertlestiriliyor..."
+        $bundleValues = @(
+            @{ Path = "HKLM:\SOFTWARE\Policies\Google\Chrome"; Name = "ApplicationBoundEncryptionEnabled"; Type = "DWord"; Value = 1 },
+            @{ Path = "HKLM:\SOFTWARE\Policies\Microsoft\Edge"; Name = "ApplicationBoundEncryptionEnabled"; Type = "DWord"; Value = 1 },
+            @{ Path = "HKLM:\SOFTWARE\Policies\BraveSoftware\Brave"; Name = "ApplicationBoundEncryptionEnabled"; Type = "DWord"; Value = 1 }
+        )
+        $hardenResult = Set-KaanPolicyBundle -BundleName "Browser_SessionShield" -Values $bundleValues -Component "BrowserShield" -DryRun:$isDryRun
+        if ($hardenResult) {
+            Write-KaanUiLog -Level "SUCCESS" -Component "BrowserShield" -Message "Tarayici oturum ve App-Bound Encryption kalkani basariyla devreye alindi."
+        }
+    }
+
     $riskCount = @($findings | Where-Object { $_.RiskLevel -in @('Yuksek Risk', 'Kritik Tehdit') }).Count
-    Write-KaanUiLog -Level $(if ($riskCount -gt 0) { "WARN" } else { "SUCCESS" }) -Component "BrowserShield" -Message ("Tarayici denetimi tamamlandi: Toplam {0} eklenti incelendi, Riskli: {1}" -f $findings.Count, $riskCount)
+    Write-KaanUiLog -Level $(if ($riskCount -gt 0) { "WARN" } else { "SUCCESS" }) -Component "BrowserShield" -Message ("Tarayici denetimi tamamlandi: Toplam {0} bulgu incelendi, Riskli: {1}" -f $findings.Count, $riskCount)
 
     return $findings.ToArray()
 }

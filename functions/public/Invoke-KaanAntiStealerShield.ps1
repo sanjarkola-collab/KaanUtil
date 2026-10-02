@@ -1,30 +1,38 @@
 ﻿function Invoke-KaanAntiStealerShield {
     <#
     .SYNOPSIS
-        LSA RunAsPPL, 19 Defender ASR Kuralı, ScriptBlock Günlükleme ve Tehdit Korumasını uygular.
+        LSA RunAsPPL, 19 Defender ASR Kurali, ScriptBlock Gunlukleme ve Tehdit Korumasini uygular veya geri alir.
     .DESCRIPTION
-        InfoStealer (RedLine, Lumma, Vidar, Stealc vb.) ve Credential Harvesting saldırılarına
-        karşı uç noktayı kernel ve PowerShell AST seviyesinde güçlendirir:
-        1. LSA Protection (RunAsPPL): LSASS bellek dökümünü ve parola çalmayı engeller.
-        2. 19 Microsoft ASR Kuralı: Şüpheli çocuk süreç, obfuscated script ve ransomware engeli.
-        3. PowerShell ScriptBlock & Modül Günlükleme: Bellek içi zararlı betikleri Event Log'a kaydeder.
-        4. Riskli Defender Muafiyetlerini Temizleme: Kök dizin veya %TEMP% muafiyetlerini kaldırır.
+        InfoStealer (RedLine, Lumma, Vidar, Stealc vb.) ve Credential Harvesting saldirilarina
+        karsi uc noktayi kernel ve PowerShell AST seviyesinde guclendirir:
+        1. LSA Protection (RunAsPPL): LSASS bellek dokumunu ve parola calmari engeller.
+        2. 19 Microsoft ASR Kurali: Supheli cocuk surec, obfuscated script ve ransomware engeli.
+        3. PowerShell ScriptBlock & Modul Gunlukleme: Bellek ici zararli betikleri Event Log'a kaydeder.
+        4. Riskli Defender Muafiyetlerini Temizleme: Kok dizin veya %TEMP% muafiyetlerini kaldirir.
+    .PARAMETER Undo
+        Anti-Stealer kalkani tarafindan uygulanan kayitlari ve endpoint kurallarini geri alir.
     .PARAMETER DryRun
-        Sistemde değişiklik yapmadan adımları simüle eder.
+        Sistemde degisiklik yapmadan adimlari simule eder.
     .OUTPUTS
         [bool]
     #>
     [CmdletBinding()]
     param(
+        [switch]$Undo,
         [switch]$DryRun
     )
 
     $isDryRun = $DryRun -or ($null -ne $sync -and $sync.DryRun -eq $true)
+
+    if ($Undo) {
+        return (Undo-KaanAntiStealerShield -DryRun:$isDryRun)
+    }
+
     $bundleName = "AntiStealer_Shield"
 
-    Write-KaanUiLog -Level "INFO" -Component "AntiStealer" -Message "Anti-Stealer ve Kimlik Bilgisi Kalkanı etkinleştiriliyor..."
+    Write-KaanUiLog -Level "INFO" -Component "AntiStealer" -Message "Anti-Stealer ve Kimlik Bilgisi Kalkani etkinlestiriliyor..."
 
-    # 1. PowerShell ScriptBlock & Modül Günlükleme (AST Tehdit İzleme)
+    # 1. PowerShell ScriptBlock & Modul Gunlukleme (AST Tehdit Izleme)
     $psLoggingValues = @(
         @{
             Path  = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\PowerShell\ScriptBlockLogging'
@@ -38,19 +46,6 @@
             Type  = 'DWord'
             Value = 1
         },
-        # 'EnableModuleLogging=1' TEK BASINA HICBIR SEY LOGLAMAZ.
-        #
-        # Modul gunlugu, HANGI modullerin izlenecegini ayrica bekler; bu liste
-        # ModuleLogging\ModuleNames alt anahtarindadir ve BOSSA hicbir 4103
-        # olayi uretilmez. Onceki surumde bu alt anahtar HIC YAZILMIYORDU, yani
-        # politika "Etkin" gorunuyor, gpresult/registry denetimi yesil veriyor
-        # ama olay gunlugune TEK BIR SATIR bile dusmuyordu. Bir tehdit avcisi
-        # icin bu, olmayan bir gorunurluge guvenmek demektir.
-        #
-        # Olcum (bu makine): ScriptBlockLogging acikken son 2 gunde 4104
-        # olayi = 5; ModuleLogging icin 4103 olayi = 0.
-        #
-        # '*' = tum moduller (Microsoft'un belgeledigi joker).
         @{
             Path  = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\PowerShell\ModuleLogging\ModuleNames'
             Name  = '*'
@@ -61,18 +56,14 @@
 
     $policyResult = Set-KaanPolicyBundle -BundleName $bundleName -Values $psLoggingValues -Component "AntiStealer" -DryRun:$isDryRun
 
-    # 2. LSA RunAsPPL ve 19 ASR Kuralını Tetikle
-    # -AllAsrRules ZORUNLU: bu anahtar olmadan Invoke-KaanEndpointHardening yalnizca
-    # 6 Tier-1 kuralini uygulayan varsayilan listeyi kullaniyordu; asagidaki
-    # "19 ASR Kurali Aktif" mesaji ise 19 kuralin uygulandigini soyluyordu.
-    # Guvenlik uzmani kullanici 19/19 korunduguna guvenip 6/19 ile calisiyordu.
+    # 2. LSA RunAsPPL ve 19 ASR Kuralini Tetikle
     $hardeningResult = Invoke-KaanEndpointHardening -EnableLsaProtection -ClearRiskyExclusions -AsrActionMode "Block" -AllAsrRules -DryRun:$isDryRun
 
     $overallSuccess = $policyResult -and $hardeningResult
     if ($overallSuccess) {
-        Write-KaanUiLog -Level "SUCCESS" -Component "AntiStealer" -Message "Anti-Stealer Kalkanı başarıyla devreye alındı! (LSA RunAsPPL, 19 ASR Kuralı ve ScriptBlock Günlüğü Aktif)"
+        Write-KaanUiLog -Level "SUCCESS" -Component "AntiStealer" -Message "Anti-Stealer Kalkani basariyla devreye alindi! (LSA RunAsPPL, 19 ASR Kurali ve ScriptBlock Gunlugu Aktif)"
     } else {
-        Write-KaanUiLog -Level "WARN" -Component "AntiStealer" -Message "Anti-Stealer Kalkanı bazı bileşenler haricinde uygulandı."
+        Write-KaanUiLog -Level "WARN" -Component "AntiStealer" -Message "Anti-Stealer Kalkani bazi bilesenler haricinde uygulandi."
     }
 
     return $overallSuccess
