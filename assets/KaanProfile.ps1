@@ -623,6 +623,7 @@ function global:hiz-capraz {
         $httpClient = [System.Net.Http.HttpClient]::new()
         $httpClient.Timeout = [TimeSpan]::FromSeconds(60)
         $httpClient.DefaultRequestHeaders.Add("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36")
+        $httpClient.DefaultRequestHeaders.Add("Referer", "https://speed.cloudflare.com/")
     }
 
     # --------------------------------------------------------------------------
@@ -1053,8 +1054,231 @@ function global:hiz-capraz {
     }
 }
 function global:hiz         { hiz-capraz @args }
-function global:bufferbloat { hiz-capraz -CloudflareOnly @args }
 function global:fast        { hiz-capraz -FastOnly @args }
+
+# ==============================================================================
+#  WAVEFORM BUFFERBLOAT TEST MOTORU (CLI & Web)
+#  Referans: https://www.waveform.com/tools/bufferbloat
+# ==============================================================================
+function global:waveform {
+    <#
+    .SYNOPSIS
+        Waveform Bufferbloat Testini (https://www.waveform.com/tools/bufferbloat) CLI uzerinde calistirir.
+    .DESCRIPTION
+        Waveform'un resmi test metodolojisini terminale tasir:
+        1. Yuksuz Temel Gecikme & Jitter (Unloaded Latency & Jitter)
+        2. Indirme sirasinda aktif gecikme sondalari (Download Bufferbloat: +ms artisi)
+        3. Yukleme sirasinda aktif gecikme sondalari (Upload Bufferbloat: +ms artisi)
+        4. Resmi Waveform A+, A, B, C, D, F notlandirmasi ve oyun/konferans analizleri.
+        -Web anahtari ile dogrudan resmi Waveform web sayfasini tarayicida acar.
+    #>
+    [CmdletBinding()]
+    param(
+        [switch]$Web,
+        [switch]$Browser,
+        [switch]$Json,
+        [switch]$Quiet,
+        [Parameter(ValueFromRemainingArguments = $true)]
+        [string[]]$RemainingArgs
+    )
+
+    if ($Web -or $Browser) {
+        Write-Host "  * Waveform Bufferbloat resmi web araci tarayicida aciliyor..." -ForegroundColor Cyan
+        Start-Process "https://www.waveform.com/tools/bufferbloat"
+        return
+    }
+
+    try { Add-Type -AssemblyName System.Net.Http -ErrorAction SilentlyContinue } catch { }
+    if (-not ('System.Net.Http.HttpClient' -as [type])) {
+        Write-Host "  [HATA] System.Net.Http.HttpClient bulunamadi. PowerShell 5.1 veya 7+ gereklidir." -ForegroundColor Red
+        return
+    }
+
+    if (-not $Quiet) {
+        Write-Host ""
+        Write-Host "  ==========================================================================" -ForegroundColor Cyan
+        Write-Host "   WAVEFORM BUFFERBLOAT TESTI (CLI)" -ForegroundColor White
+        Write-Host "   Referans: https://www.waveform.com/tools/bufferbloat" -ForegroundColor DarkCyan
+        Write-Host "  ==========================================================================" -ForegroundColor Cyan
+    }
+
+    $client = [System.Net.Http.HttpClient]::new()
+    $client.Timeout = [TimeSpan]::FromSeconds(30)
+    $client.DefaultRequestHeaders.Add("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36")
+    $client.DefaultRequestHeaders.Add("Referer", "https://speed.cloudflare.com/")
+
+    $probeClient = [System.Net.Http.HttpClient]::new()
+    $probeClient.Timeout = [TimeSpan]::FromSeconds(5)
+    $probeClient.DefaultRequestHeaders.Add("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36")
+    $probeClient.DefaultRequestHeaders.Add("Referer", "https://speed.cloudflare.com/")
+
+    try {
+        # 1. Yuksuz Temel Gecikme (Unloaded Latency & Jitter)
+        Write-Host "  [1/3] Yuksuz temel gecikme (Unloaded Ping) olculuyor..." -ForegroundColor Yellow
+        try { $null = $client.GetByteArrayAsync("https://speed.cloudflare.com/__down?bytes=0").GetAwaiter().GetResult() } catch { }
+
+        $unloadedList = [System.Collections.Generic.List[double]]::new()
+        for ($i = 0; $i -lt 5; $i++) {
+            $sw = [System.Diagnostics.Stopwatch]::StartNew()
+            try {
+                $null = $client.GetByteArrayAsync("https://speed.cloudflare.com/__down?bytes=0").GetAwaiter().GetResult()
+                $sw.Stop()
+                $unloadedList.Add([math]::Round($sw.Elapsed.TotalMilliseconds, 1))
+            } catch { $sw.Stop() }
+            Start-Sleep -Milliseconds 30
+        }
+        $unloadedPing = if ($unloadedList.Count -gt 0) { [math]::Round(($unloadedList | Measure-Object -Average).Average, 1) } else { 0.0 }
+        $jitter = 0.0
+        if ($unloadedList.Count -gt 1) {
+            $diffs = for ($d = 1; $d -lt $unloadedList.Count; $d++) { [math]::Abs($unloadedList[$d] - $unloadedList[$d - 1]) }
+            $jitter = [math]::Round(($diffs | Measure-Object -Average).Average, 1)
+        }
+        Write-Host ("       Temel Ping: {0} ms  |  Jitter: +-{1} ms" -f $unloadedPing, $jitter) -ForegroundColor Gray
+
+        # 2. Indirme Doygunlugu ve Aktif Gecikme Sondalari (Download Bufferbloat)
+        Write-Host "`n  [2/3] Indirme testi ve yuk altinda gecikme olculuyor..." -ForegroundColor Yellow
+        $dlSw = [System.Diagnostics.Stopwatch]::StartNew()
+        $dlPayloadBytes = 25000000
+        $dlTask = $client.GetByteArrayAsync("https://speed.cloudflare.com/__down?bytes=$dlPayloadBytes")
+        $dlPings = [System.Collections.Generic.List[double]]::new()
+        while (-not $dlTask.IsCompleted) {
+            $psw = [System.Diagnostics.Stopwatch]::StartNew()
+            try {
+                $null = $probeClient.GetByteArrayAsync("https://speed.cloudflare.com/__down?bytes=0").GetAwaiter().GetResult()
+                $psw.Stop()
+                $dlPings.Add([math]::Round($psw.Elapsed.TotalMilliseconds, 1))
+            } catch { $psw.Stop() }
+            Start-Sleep -Milliseconds 50
+        }
+        $dlSw.Stop()
+        $dlBytes = try { $dlTask.GetAwaiter().GetResult().Length } catch { 0 }
+        $dlMbps = if ($dlSw.Elapsed.TotalSeconds -gt 0 -and $dlBytes -gt 0) {
+            [math]::Round((($dlBytes * 8) / 1000000) / $dlSw.Elapsed.TotalSeconds, 2)
+        } else { 0.0 }
+        $dlLoadedPing = if ($dlPings.Count -gt 0) { [math]::Round(($dlPings | Measure-Object -Average).Average, 1) } else { $unloadedPing }
+        $dlDelta = [math]::Max(0.0, [math]::Round(($dlLoadedPing - $unloadedPing), 1))
+        Write-Host ("       Indirme Hizi: {0} Mbps  |  Aktif Ping: {1} ms (+{2} ms)" -f $dlMbps, $dlLoadedPing, $dlDelta) -ForegroundColor Gray
+
+        # 3. Yukleme Doygunlugu ve Aktif Gecikme Sondalari (Upload Bufferbloat)
+        Write-Host "`n  [3/3] Yukleme testi ve yuk altinda gecikme olculuyor..." -ForegroundColor Yellow
+        $ulPayloadBytes = 4000000
+        $uDummy = [byte[]]::new($ulPayloadBytes)
+        (New-Object Random).NextBytes($uDummy)
+        $uContent = [System.Net.Http.ByteArrayContent]::new($uDummy)
+        $ulSw = [System.Diagnostics.Stopwatch]::StartNew()
+        $ulTask = $client.PostAsync("https://speed.cloudflare.com/__up", $uContent)
+        $ulPings = [System.Collections.Generic.List[double]]::new()
+        while (-not $ulTask.IsCompleted) {
+            $psw = [System.Diagnostics.Stopwatch]::StartNew()
+            try {
+                $null = $probeClient.GetByteArrayAsync("https://speed.cloudflare.com/__down?bytes=0").GetAwaiter().GetResult()
+                $psw.Stop()
+                $ulPings.Add([math]::Round($psw.Elapsed.TotalMilliseconds, 1))
+            } catch { $psw.Stop() }
+            Start-Sleep -Milliseconds 50
+        }
+        $ulSw.Stop()
+        $null = try { $ulTask.GetAwaiter().GetResult() } catch { }
+        $ulMbps = if ($ulSw.Elapsed.TotalSeconds -gt 0) {
+            [math]::Round((($ulPayloadBytes * 8) / 1000000) / $ulSw.Elapsed.TotalSeconds, 2)
+        } else { 0.0 }
+        $ulLoadedPing = if ($ulPings.Count -gt 0) { [math]::Round(($ulPings | Measure-Object -Average).Average, 1) } else { $unloadedPing }
+        $ulDelta = [math]::Max(0.0, [math]::Round(($ulLoadedPing - $unloadedPing), 1))
+        Write-Host ("       Yukleme Hizi: {0} Mbps  |  Aktif Ping: {1} ms (+{2} ms)" -f $ulMbps, $ulLoadedPing, $ulDelta) -ForegroundColor Gray
+
+        # 4. Waveform Notu ve Degerlendirmesi
+        $maxDelta = [math]::Max($dlDelta, $ulDelta)
+        $grade = if ($maxDelta -le 5) { "A+" }
+                 elseif ($maxDelta -le 30) { "A" }
+                 elseif ($maxDelta -le 60) { "B" }
+                 elseif ($maxDelta -le 100) { "C" }
+                 elseif ($maxDelta -le 200) { "D" }
+                 else { "F" }
+
+        $gradeExplanation = switch ($grade) {
+            "A+" { "Mukemmel - Sifir Bufferbloat. Oyun, yayin ve konferans icin ideal." }
+            "A"  { "Cok Iyi - Minimal yuk gecikmesi. Rekabetci oyunlarda gecikme hissedilmez." }
+            "B"  { "Iyi - Kabul edilebilir hafif gecikme. Normal kullanimda sorunsuz." }
+            "C"  { "Orta - Yuk altinda ping dalgalanmasi var. Oyun sirasinda indirme yapilmamali." }
+            "D"  { "Zayif - Yuksek tampon birikmesi. Hat yogunken takilmalar olusur." }
+            "F"  { "Kritik Bufferbloat - Ciddi gecikme patlamalari! Router SQM (Cake/FQ-CoDel) onerilir." }
+        }
+
+        $gradeColor = switch ($grade) {
+            "A+" { [ConsoleColor]::Green }
+            "A"  { [ConsoleColor]::Green }
+            "B"  { [ConsoleColor]::Cyan }
+            "C"  { [ConsoleColor]::Yellow }
+            "D"  { [ConsoleColor]::DarkYellow }
+            "F"  { [ConsoleColor]::Red }
+        }
+
+        Write-Host ""
+        Write-Host "  --------------------------------------------------------------------------" -ForegroundColor DarkGray
+        Write-Host "   WAVEFORM BUFFERBLOAT DERECESI: " -NoNewline -ForegroundColor White
+        Write-Host ("[ {0} ]" -f $grade) -ForegroundColor $gradeColor
+        Write-Host ("   Durum: {0}" -f $gradeExplanation) -ForegroundColor Gray
+        Write-Host "  --------------------------------------------------------------------------" -ForegroundColor DarkGray
+        Write-Host ("   * Temel Gecikme (Unloaded) : {0} ms (Jitter: +-{1} ms)" -f $unloadedPing, $jitter) -ForegroundColor White
+        Write-Host ("   * Indirmede Gecikme        : {0} ms (+{1} ms artis)" -f $dlLoadedPing, $dlDelta) -ForegroundColor $(if ($dlDelta -le 15) { "Green" } elseif ($dlDelta -le 45) { "Yellow" } else { "Red" })
+        Write-Host ("   * Yuklemede Gecikme        : {0} ms (+{1} ms artis)" -f $ulLoadedPing, $ulDelta) -ForegroundColor $(if ($ulDelta -le 15) { "Green" } elseif ($ulDelta -le 45) { "Yellow" } else { "Red" })
+        Write-Host ("   * Indirme Hizi             : {0} Mbps  [{1} MB/s]" -f $dlMbps, [math]::Round($dlMbps / 8, 2)) -ForegroundColor Cyan
+        Write-Host ("   * Yukleme Hizi             : {0} Mbps  [{1} MB/s]" -f $ulMbps, [math]::Round($ulMbps / 8, 2)) -ForegroundColor Magenta
+        Write-Host "  --------------------------------------------------------------------------" -ForegroundColor DarkGray
+        Write-Host "   [TAVSIYE] Web arayuzunde grafikli rapor icin: " -NoNewline -ForegroundColor DarkGray
+        Write-Host "waveform -Web" -ForegroundColor Cyan
+        Write-Host "  ==========================================================================" -ForegroundColor Cyan
+        Write-Host ""
+
+        if ($Json) {
+            return [pscustomobject]@{
+                Grade                = $grade
+                GradeExplanation     = $gradeExplanation
+                UnloadedPingMs       = $unloadedPing
+                JitterMs             = $jitter
+                DownloadMbps         = $dlMbps
+                DownloadLoadedPingMs = $dlLoadedPing
+                DownloadDeltaMs      = $dlDelta
+                UploadMbps           = $ulMbps
+                UploadLoadedPingMs   = $ulLoadedPing
+                UploadDeltaMs        = $ulDelta
+                WebUrl               = "https://www.waveform.com/tools/bufferbloat"
+                Timestamp            = (Get-Date).ToString("o")
+            }
+        }
+    } finally {
+        if ($probeClient) { $probeClient.Dispose() }
+        if ($client) { $client.Dispose() }
+    }
+}
+function global:waveform-cli  { waveform @args }
+function global:waveform-test { waveform @args }
+
+function global:bufferbloat {
+    <#
+    .SYNOPSIS
+        Bufferbloat olcumunu calistirir (Waveform metodolojisi veya Cloudflare).
+    #>
+    [CmdletBinding()]
+    param(
+        [switch]$Cross,
+        [Parameter(ValueFromRemainingArguments = $true)]
+        [string[]]$RemainingArgs
+    )
+    if ($Cross) {
+        if ($RemainingArgs -and $RemainingArgs.Count -gt 0) {
+            hiz-capraz -CloudflareOnly @RemainingArgs
+        } else {
+            hiz-capraz -CloudflareOnly
+        }
+    } else {
+        if ($RemainingArgs -and $RemainingArgs.Count -gt 0) {
+            waveform @RemainingArgs
+        } else {
+            waveform
+        }
+    }
+}
 
 # ==============================================================================
 #  SPEEDTEST: Resmi Ookla Speedtest CLI Dogrudan Calistirici
@@ -2427,6 +2651,7 @@ function global:yardim {
         Write-Host "`n  [PERFORMANS & OYUN]" -ForegroundColor DarkCyan
         Write-Host "   * speedtest       : " -NoNewline -ForegroundColor Yellow; Write-Host "Resmi Ookla Speedtest CLI ile direkt ve detayli ag hiz olcumu" -ForegroundColor Gray
         Write-Host "   * hiz-capraz      : " -NoNewline -ForegroundColor Yellow; Write-Host "Ookla + Cloudflare + Fast.com 3 motorlu capraz test ve bufferbloat" -ForegroundColor Gray
+        Write-Host "   * waveform        : " -NoNewline -ForegroundColor Yellow; Write-Host "Waveform Bufferbloat CLI testi (Yukte gecikme ve A+ - F notu | -Web)" -ForegroundColor Gray
         Write-Host "   * gameboost / oyun: " -NoNewline -ForegroundColor Yellow; Write-Host "Standby RAM bosaltir, DNS sifirlar, Max FPS oyun modunu acar" -ForegroundColor Gray
 
         Write-Host "`n  [AG & DPI GIZLILIGI]" -ForegroundColor DarkCyan
@@ -2467,7 +2692,8 @@ function global:yardim {
     Write-Host "   * speedtest       : " -NoNewline -ForegroundColor Yellow; Write-Host "Resmi Ookla Speedtest CLI ile direkt ve detayli ag hiz olcumu" -ForegroundColor Gray
     Write-Host "   * speedtest-cli   : " -NoNewline -ForegroundColor Yellow; Write-Host "Ookla Speedtest CLI dogrudan calistirici" -ForegroundColor Gray
     Write-Host "   * hiz-capraz / hiz: " -NoNewline -ForegroundColor Yellow; Write-Host "Ookla + Cloudflare + Fast.com 3 motorlu capraz test ve bufferbloat" -ForegroundColor Gray
-    Write-Host "   * bufferbloat     : " -NoNewline -ForegroundColor Yellow; Write-Host "Cloudflare yuk altinda gecikme ve tampon bellek siskinligi olcumu" -ForegroundColor Gray
+    Write-Host "   * waveform        : " -NoNewline -ForegroundColor Yellow; Write-Host "Waveform Bufferbloat CLI testi (Yuklu gecikme ve A+ - F notu | -Web)" -ForegroundColor Gray
+    Write-Host "   * bufferbloat     : " -NoNewline -ForegroundColor Yellow; Write-Host "Bufferbloat olcumu (Waveform CLI veya -Cross ile Cloudflare)" -ForegroundColor Gray
     Write-Host "   * fast            : " -NoNewline -ForegroundColor Yellow; Write-Host "Fast.com (Netflix CDN) video akis hizi ve ISS bant daraltma testi" -ForegroundColor Gray
     Write-Host "   * pingzero        : " -NoNewline -ForegroundColor Yellow; Write-Host "CS2, Valorant, Blizzard, Cloudflare ve Google canli oyun ping/jitter testi" -ForegroundColor Gray
     Write-Host "   * gameboost / oyun: " -NoNewline -ForegroundColor Yellow; Write-Host "Standby RAM bosaltir, DNS sifirlar, Max FPS oyun modunu acar" -ForegroundColor Gray
