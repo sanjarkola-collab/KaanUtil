@@ -409,6 +409,7 @@ function global:driverguncelle {
         Write-Host "  [HATA] Surucu guncelleme sirasinda hata olustu: $($_.Exception.Message)" -ForegroundColor Red
     }
 }
+function global:driver-guncelle { driverguncelle @args }
 
 function global:driver-eksik {
     <#
@@ -2725,14 +2726,14 @@ function global:yardim {
         Write-Host "   * guncelle        : " -NoNewline -ForegroundColor Yellow; Write-Host "Winget uzerinden tum programlari tek seferde gunceller (-Full: Tum Sistem)" -ForegroundColor Gray
         Write-Host "   * temizle         : " -NoNewline -ForegroundColor Yellow; Write-Host "Temp, Prefetch, CrashDump, DNS ve Cop Kutusu kalintilarini siler" -ForegroundColor Gray
         Write-Host "   * admin / sudo    : " -NoNewline -ForegroundColor Yellow; Write-Host "Bulunulan dizinde Yonetici (Elevated) terminali acar" -ForegroundColor Gray
+        Write-Host "   * otokapat <sure> : " -NoNewline -ForegroundColor Yellow; Write-Host "Zaman ayarli guvenli kapatma (Orn: 30 dk, 23:30 | Iptal: iptalkapat)" -ForegroundColor Gray
 
         Write-Host "`n  [SURUCU & DONANIM]" -ForegroundColor DarkCyan
-        Write-Host "   * drivermanager   : " -NoNewline -ForegroundColor Yellow; Write-Host "Gelismis surucu analiz, onarim ve guncelleme (-Mode Menu/Scan/Repair/Update)" -ForegroundColor Gray
+        Write-Host "   * driverguncelle  : " -NoNewline -ForegroundColor Yellow; Write-Host "Microsoft Update uzerinden suruculeri otomatik denetler ve yukler (-AutoReboot)" -ForegroundColor Gray
 
         Write-Host "`n  [PERFORMANS & OYUN]" -ForegroundColor DarkCyan
         Write-Host "   * speedtest       : " -NoNewline -ForegroundColor Yellow; Write-Host "Resmi Ookla Speedtest CLI ile direkt ve detayli ag hiz olcumu" -ForegroundColor Gray
         Write-Host "   * hiz-capraz      : " -NoNewline -ForegroundColor Yellow; Write-Host "Ookla + Cloudflare + Fast.com 3 motorlu capraz test ve bufferbloat" -ForegroundColor Gray
-        Write-Host "   * waveform        : " -NoNewline -ForegroundColor Yellow; Write-Host "Waveform Bufferbloat CLI testi (Yukte gecikme ve A+ - F notu | -Web)" -ForegroundColor Gray
         Write-Host "   * gameboost / oyun: " -NoNewline -ForegroundColor Yellow; Write-Host "Standby RAM bosaltir, DNS sifirlar, Max FPS oyun modunu acar" -ForegroundColor Gray
 
         Write-Host "`n  [AG & DPI GIZLILIGI]" -ForegroundColor DarkCyan
