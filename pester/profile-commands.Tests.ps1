@@ -1,4 +1,4 @@
-﻿#===========================================================================
+#===========================================================================
 # Tests - KaanProfile shortcuts that call KaanUtil functions load them on demand
 #===========================================================================
 # The profile is copied on its own as profile.ps1, so New-KaanSystemSnapshot and the other
@@ -142,5 +142,34 @@ Describe "KaanProfile Network and Driver Commands" {
         foreach ($removed in @('speedtest-all', 'fast-test', 'cloudflare-hiz', 'ookla')) {
             $content | Should -Not -Match "function\s+global:$removed\b"
         }
+    }
+}
+
+Describe "KaanProfile yardim Command" {
+    It "defines global:yardim with Detayli parameter and aliases" {
+        $ast = [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $script:repoRoot 'assets\KaanProfile.ps1'), [ref]$null, [ref]$null)
+        $yardimDef = $ast.Find({
+            param($node)
+            $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq 'global:yardim'
+        }, $true)
+        $yardimDef | Should -Not -BeNullOrEmpty
+        $paramBlock = $yardimDef.Body.ParamBlock
+        $paramBlock | Should -Not -BeNullOrEmpty
+        $detayliParam = $paramBlock.Parameters | Where-Object { $_.Name.VariablePath.UserPath -eq 'Detayli' }
+        $detayliParam | Should -Not -BeNullOrEmpty
+    }
+
+    It "runs yardim in compact mode and detailed mode without throwing" {
+        $ast = [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $script:repoRoot 'assets\KaanProfile.ps1'), [ref]$null, [ref]$null)
+        $yardimDef = $ast.Find({
+            param($node)
+            $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq 'global:yardim'
+        }, $true)
+        . ([scriptblock]::Create($yardimDef.Extent.Text))
+
+        Mock Write-Host { }
+        { yardim } | Should -Not -Throw
+        { yardim -Detayli } | Should -Not -Throw
+        { yardim -Hepsi } | Should -Not -Throw
     }
 }

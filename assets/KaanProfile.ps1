@@ -2403,10 +2403,49 @@ function global:kaangui { kaanutil -Gui }
 # ==============================================================================
 
 function global:yardim {
+    [CmdletBinding()]
+    param(
+        [Alias("Hepsi", "All", "Full")]
+        [switch]$Detayli
+    )
+
     Write-Host ""
     Write-Host "  ==========================================================================" -ForegroundColor Cyan
     Write-Host "   ARSENIK - TEMEL KOMUT KILAVUZU" -ForegroundColor White
     Write-Host "  ==========================================================================" -ForegroundColor Cyan
+
+    if (-not $Detayli) {
+        Write-Host "  [TEMEL & YONETIM]" -ForegroundColor DarkCyan
+        Write-Host "   * durum           : " -NoNewline -ForegroundColor Yellow; Write-Host "Donanim, CPU, RAM ve disk dolulugu HUD ekrani" -ForegroundColor Gray
+        Write-Host "   * guncelle        : " -NoNewline -ForegroundColor Yellow; Write-Host "Winget uzerinden tum programlari tek seferde gunceller (-Full: Tum Sistem)" -ForegroundColor Gray
+        Write-Host "   * temizle         : " -NoNewline -ForegroundColor Yellow; Write-Host "Temp, Prefetch, CrashDump, DNS ve Cop Kutusu kalintilarini siler" -ForegroundColor Gray
+        Write-Host "   * admin / sudo    : " -NoNewline -ForegroundColor Yellow; Write-Host "Bulunulan dizinde Yonetici (Elevated) terminali acar" -ForegroundColor Gray
+
+        Write-Host "`n  [SURUCU & DONANIM]" -ForegroundColor DarkCyan
+        Write-Host "   * drivermanager   : " -NoNewline -ForegroundColor Yellow; Write-Host "Gelismis surucu analiz, onarim ve guncelleme (-Mode Menu/Scan/Repair/Update)" -ForegroundColor Gray
+
+        Write-Host "`n  [PERFORMANS & OYUN]" -ForegroundColor DarkCyan
+        Write-Host "   * speedtest       : " -NoNewline -ForegroundColor Yellow; Write-Host "Resmi Ookla Speedtest CLI ile direkt ve detayli ag hiz olcumu" -ForegroundColor Gray
+        Write-Host "   * hiz-capraz      : " -NoNewline -ForegroundColor Yellow; Write-Host "Ookla + Cloudflare + Fast.com 3 motorlu capraz test ve bufferbloat" -ForegroundColor Gray
+        Write-Host "   * gameboost / oyun: " -NoNewline -ForegroundColor Yellow; Write-Host "Standby RAM bosaltir, DNS sifirlar, Max FPS oyun modunu acar" -ForegroundColor Gray
+
+        Write-Host "`n  [AG & DPI GIZLILIGI]" -ForegroundColor DarkCyan
+        Write-Host "   * dpi-baslat      : " -NoNewline -ForegroundColor Yellow; Write-Host "GoodbyeDPI sansur engeli asma (Discord/Roblox/Pastebin vb.)" -ForegroundColor Gray
+        Write-Host "   * dpi-durdur      : " -NoNewline -ForegroundColor Yellow; Write-Host "GoodbyeDPI ve WinDivert surucusunu guvenli sekilde durdurur" -ForegroundColor Gray
+        Write-Host "   * sansur-tara     : " -NoNewline -ForegroundColor Yellow; Write-Host "Discord, Roblox, Pastebin, Cloudflare ECH engelleme testi" -ForegroundColor Gray
+
+        Write-Host "`n  [GUVENLIK & AI]" -ForegroundColor DarkCyan
+        Write-Host "   * stealer-tara    : " -NoNewline -ForegroundColor Yellow; Write-Host "Discord token grabber, supheli autorun ve infostealer avcisi" -ForegroundColor Gray
+        Write-Host "   * freellm <soru>  : " -NoNewline -ForegroundColor Yellow; Write-Host "Yerel failover + OpenRouter (gpt-6-luna-pro) AI asistani" -ForegroundColor Gray
+
+        Write-Host "`n  --------------------------------------------------------------------------" -ForegroundColor DarkGray
+        Write-Host "   [i] Tum 45+ komutu (DPC, MSI, Recall, Canary, Ransomware vb.) gormek icin:" -ForegroundColor DarkGray
+        Write-Host "       yardim -Detayli  (veya yardim -Hepsi)" -ForegroundColor Cyan
+        Write-Host "   [i] KaanUtil Grafik Arayuzu (GUI) icin: " -NoNewline -ForegroundColor DarkGray; Write-Host "kaangui" -ForegroundColor White
+        Write-Host "  ==========================================================================" -ForegroundColor Cyan
+        Write-Host ""
+        return
+    }
 
     Write-Host "  [YONETIM & SISTEM]" -ForegroundColor DarkCyan
     Write-Host "   * durum           : " -NoNewline -ForegroundColor Yellow; Write-Host "Donanim, CPU, RAM ve disk dolulugu HUD ekrani" -ForegroundColor Gray
