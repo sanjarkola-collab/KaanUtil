@@ -1,4 +1,4 @@
-function Find-TweaksByNameOrDescription {
+﻿function Find-TweaksByNameOrDescription {
     <#
         .SYNOPSIS
             Searches through the Tweaks on the Tweaks Tab and hides all entries that do not match the search string
@@ -42,6 +42,14 @@ function Find-TweaksByNameOrDescription {
 
     if ($null -eq $Sync.Form) {
         # Silent return - form not yet initialized
+        return
+    }
+
+    # UI Thread Dispatcher Safety
+    if ($Sync.Form.Dispatcher -and -not $Sync.Form.Dispatcher.CheckAccess()) {
+        $Sync.Form.Dispatcher.Invoke([Action]{
+            Find-TweaksByNameOrDescription -SearchString $SearchString
+        })
         return
     }
 

@@ -38,6 +38,14 @@
         return
     }
 
+    # UI Thread Dispatcher Safety
+    if ($sync.Form -and $sync.Form.Dispatcher -and -not $sync.Form.Dispatcher.CheckAccess()) {
+        $sync.Form.Dispatcher.Invoke([Action]{
+            Find-AppsByNameOrDescription -SearchString $SearchString -Categories $Categories
+        })
+        return
+    }
+
     if ($null -eq $sync.ItemsControl) {
         Write-Warning "Find-AppsByNameOrDescription: `$sync.ItemsControl not initialized. Aborting search."
         return

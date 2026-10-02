@@ -1,4 +1,4 @@
-function Add-SelectedAppsMenuItem {
+﻿function Add-SelectedAppsMenuItem {
     <#
     .SYNOPSIS
         This is a helper function that generates and adds the Menu Items to the Selected Apps Popup.
@@ -12,6 +12,14 @@ function Add-SelectedAppsMenuItem {
     #>
 
     param ([string]$name, [string]$key)
+
+    # UI Thread Dispatcher Safety
+    if ($sync -and $sync.Form -and $sync.Form.Dispatcher -and -not $sync.Form.Dispatcher.CheckAccess()) {
+        $sync.Form.Dispatcher.Invoke([Action]{
+            Add-SelectedAppsMenuItem -name $name -key $key
+        })
+        return
+    }
 
     $selectedAppGrid = New-Object Windows.Controls.Grid
 

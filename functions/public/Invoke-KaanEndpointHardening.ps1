@@ -41,6 +41,10 @@
     )
 
     $isDryRun = $DryRun -or ($null -ne $sync -and $sync.DryRun -eq $true)
+    if (-not $isDryRun -and (Get-Command Test-KaanAdminElevation -ErrorAction SilentlyContinue) -and -not (Test-KaanAdminElevation)) {
+        Write-KaanUiLog -Level "ERROR" -Component "Hardening" -Message "Uç nokta sertleştirmesi Yönetici (Elevated/Administrator) hakları gerektirir."
+        return $false
+    }
     $success = $true
     Write-KaanUiLog -Level "INFO" -Component "Hardening" -Message "Uç nokta sertleştirmesi ve güvenlik kuralları uygulanıyor..."
 

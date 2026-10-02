@@ -58,9 +58,16 @@
                 if (-not $signatureCache.ContainsKey($path)) {
                     $signatureCache[$path] = try { [string](Get-AuthenticodeSignature -LiteralPath $path -ErrorAction Stop).Status } catch { 'Unknown' }
                 }
-                # Valid: imzali ve zincir dogrulandi. Unknown: dosya okunamadi (silinmis olabilir).
-                $inUserApps = $signatureCache[$path] -ne 'Valid'
-                $signatureNote = " (imza: $($signatureCache[$path]))"
+                # Valid: imzali ve zincir dogrulandi. Unknown: dosya okunamadi.
+                # DeepScan modunda calinmis sertifikalarla imzalanmis zararli dropper'lari atlamamak icin denetim surdurulur
+                $sigStatus = $signatureCache[$path]
+                if ($DeepScan) {
+                    $inUserApps = $true
+                    $signatureNote = " (imza: $sigStatus [DeepScan denetimi])"
+                } else {
+                    $inUserApps = $sigStatus -ne 'Valid'
+                    $signatureNote = " (imza: $sigStatus)"
+                }
             }
             $isSuspiciousPath = $inTemp -or $inUserApps
 
@@ -153,24 +160,32 @@
                 foreach ($p in $props.PSObject.Properties) {
                     if ($p.Name -in @("PSPath", "PSParentPath", "PSChildName", "PSDrive", "PSProvider")) { continue }
                     $val = [string]$p.Value
-                    # AppData\Roaming: onceki '*\AppData\Roaming\*.exe' deseni TUM degerin .exe ile
-                    # bitmesini istiyordu; olagan tirnakli ('"...\evil.exe"') veya argumanli kayit
-                    # hic yakalanmiyordu. Calistirilabilir dosya degerden ayiklanir ve surec
-                    # taramasindaki gibi yalnizca imzasi gecerli OLMAYAN dosya raporlanir
-                    # (Spotify, Discord, Teams gibi imzali uygulamalar sessiz kalir). Diskte
-                    # olmayan dosyaya isaret eden kalinti kayit etkin tehdit degildir.
                     $roamingUnsigned = $false
-                    $exeMatch = [regex]::Match($val, '^\s*"?([^"]*?\.exe)\b', 'IgnoreCase, CultureInvariant')
-                    if ($exeMatch.Success) {
-                        $runExe = [Environment]::ExpandEnvironmentVariables($exeMatch.Groups[1].Value)
-                        if ($runExe.IndexOf('\AppData\Roaming\', [System.StringComparison]::OrdinalIgnoreCase) -ge 0 -and (Test-Path -LiteralPath $runExe -PathType Leaf)) {
-                            if (-not $signatureCache.ContainsKey($runExe)) {
-                                $signatureCache[$runExe] = try { [string](Get-AuthenticodeSignature -LiteralPath $runExe -ErrorAction Stop).Status } catch { 'Unknown' }
+                    $isScriptOrLolbas = $false
+
+                    # 1. Tum calistirilabilir ve betik dosyalarini ayikla (.exe, .bat, .cmd, .vbs, .js, .ps1, .dll)
+                    $binMatch = [regex]::Match($val, '^\s*"?([^"]*?\.(exe|bat|cmd|vbs|js|ps1|dll))\b', 'IgnoreCase, CultureInvariant')
+                    if ($binMatch.Success) {
+                        $runTarget = [Environment]::ExpandEnvironmentVariables($binMatch.Groups[1].Value)
+                        $isScript = $runTarget -match '\.(bat|cmd|vbs|js|ps1)$'
+                        if ($runTarget.IndexOf('\AppData\', [System.StringComparison]::OrdinalIgnoreCase) -ge 0 -and (Test-Path -LiteralPath $runTarget -PathType Leaf)) {
+                            if ($isScript) {
+                                $isScriptOrLolbas = $true
+                            } else {
+                                if (-not $signatureCache.ContainsKey($runTarget)) {
+                                    $signatureCache[$runTarget] = try { [string](Get-AuthenticodeSignature -LiteralPath $runTarget -ErrorAction Stop).Status } catch { 'Unknown' }
+                                }
+                                $roamingUnsigned = $signatureCache[$runTarget] -ne 'Valid'
                             }
-                            $roamingUnsigned = $signatureCache[$runExe] -ne 'Valid'
                         }
                     }
-                    if ($val -like "*\Temp\*" -or $roamingUnsigned -or $val -like "*powershell*-enc*" -or $val -like "*mshta*") {
+
+                    # 2. LOLBAS komut zinciri tespiti (wscript, cscript, mshta, rundll32, regsvr32 ile AppData/Temp calistirma)
+                    if ($val -match '\b(wscript|cscript|mshta|rundll32|regsvr32)\b' -and $val -match '\\(AppData|Temp|Users\\Public|ProgramData)\\') {
+                        $isScriptOrLolbas = $true
+                    }
+
+                    if ($val -like "*\Temp\*" -or $roamingUnsigned -or $isScriptOrLolbas -or $val -like "*powershell*-enc*" -or $val -like "*mshta*") {
                         $findings.Add([pscustomobject]@{
                             Category    = "Zararli Baslangic Kaliciligi"
                             Target      = $p.Name

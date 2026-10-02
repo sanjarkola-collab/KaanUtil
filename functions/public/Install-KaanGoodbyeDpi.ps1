@@ -56,8 +56,25 @@
         try { $existingHash = (Get-FileHash -LiteralPath $exePath -Algorithm SHA256).Hash } catch { $existingHash = $null }
 
         if ($existingHash -eq $expectedExeHash) {
-            Write-KaanUiLog -Level "INFO" -Component "GoodbyeDPI" -Message "Ikili dosya zaten mevcut ve dogrulandi: $exePath"
-            return $exePath
+            # BYOVD Korumasi: WinDivert surucusu ve DLL dosyalarinin varligini ve dijital imzasini dogrula
+            $divertSys = Join-Path $installDir "WinDivert64.sys"
+            $divertDll = Join-Path $installDir "WinDivert.dll"
+            $driversValid = $true
+            if (Test-Path -LiteralPath $divertSys) {
+                $sysSig = try { (Get-AuthenticodeSignature -LiteralPath $divertSys -ErrorAction SilentlyContinue).Status } catch { 'Unknown' }
+                if ($sysSig -ne 'Valid') { $driversValid = $false }
+            }
+            if (Test-Path -LiteralPath $divertDll) {
+                $dllSig = try { (Get-AuthenticodeSignature -LiteralPath $divertDll -ErrorAction SilentlyContinue).Status } catch { 'Unknown' }
+                if ($dllSig -ne 'Valid') { $driversValid = $false }
+            }
+
+            if ($driversValid) {
+                Write-KaanUiLog -Level "INFO" -Component "GoodbyeDPI" -Message "Ikili dosya ve WinDivert bilesenleri zaten mevcut ve dogrulandi: $exePath"
+                return $exePath
+            }
+            Write-KaanUiLog -Level "WARN" -Component "GoodbyeDPI" -Message "WinDivert surucu/dll imzasi gecersiz veya supheli; dosya temizlenip yeniden kurulacak."
+            Remove-Item -LiteralPath $exePath -Force -ErrorAction SilentlyContinue
         }
 
         Write-KaanUiLog -Level "WARN" -Component "GoodbyeDPI" -Message "Mevcut goodbyedpi.exe beklenen SHA-256 ile UYUSMUYOR (bulunan: $existingHash); dosya silinip yeniden indirilecek."
@@ -136,6 +153,16 @@
         if ($actualExeHash -ne $expectedExeHash) {
             Remove-Item -LiteralPath $InstallDir -Recurse -Force -ErrorAction SilentlyContinue
             throw "goodbyedpi.exe SHA-256 dogrulamasindan GECEMEDI (beklenen: $expectedExeHash, bulunan: $actualExeHash). Kurulum iptal edildi."
+        }
+
+        # BYOVD Korumasi: Arşivden cikarilan WinDivert surucu ve DLL dosyalarini dogrula
+        $newSys = Join-Path $InstallDir "WinDivert64.sys"
+        if (Test-Path -LiteralPath $newSys) {
+            $newSysSig = try { (Get-AuthenticodeSignature -LiteralPath $newSys -ErrorAction SilentlyContinue).Status } catch { 'Unknown' }
+            if ($newSysSig -ne 'Valid') {
+                Remove-Item -LiteralPath $InstallDir -Recurse -Force -ErrorAction SilentlyContinue
+                throw "WinDivert64.sys surucu imzasi GECERSIZ ($newSysSig). BYOVD saldirisina karsi kurulum iptal edildi."
+            }
         }
 
         Write-KaanUiLog -Level "SUCCESS" -Component "GoodbyeDPI" -Message "GoodbyeDPI-Turkey kuruldu: $InstallDir ($arch)"

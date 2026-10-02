@@ -1281,6 +1281,87 @@ function global:bufferbloat {
 }
 
 # ==============================================================================
+#  TRACERATE: Gelismis Python/Rich Ag, Bufferbloat ve Yonlendirme Teshisi
+#  Referans: https://github.com/rushil-b-patel/tracerate
+# ==============================================================================
+function global:tracerate {
+    <#
+    .SYNOPSIS
+        tracerate (CLI) ag ve bufferbloat tani motorunu calistirir.
+    .DESCRIPTION
+        Jitter, DNS gecikmesi, bufferbloat ve edge routing analizi yapar.
+        Windows cp1254 Türkçe konsolunda Unicode/charmap hatasi olusmamasi
+        icin ortam degiskenlerini otomatik olarak UTF-8 olarak yapilandirir.
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(ValueFromRemainingArguments = $true)]
+        [string[]]$RemainingArgs
+    )
+
+    $env:PYTHONUTF8 = '1'
+    $env:PYTHONIOENCODING = 'utf-8'
+
+    $tracerateCmd = Get-Command tracerate.exe, tracerate -ErrorAction SilentlyContinue
+    $tracerateExe = if ($tracerateCmd) { $tracerateCmd.Source } else { $null }
+
+    if (-not $tracerateExe) {
+        $candidatePaths = @(
+            "$env:LOCALAPPDATA\Programs\Python\Python313\Scripts\tracerate.exe",
+            "$env:LOCALAPPDATA\Programs\Python\Python312\Scripts\tracerate.exe",
+            "$env:LOCALAPPDATA\Programs\Python\Python311\Scripts\tracerate.exe",
+            "$env:APPDATA\Python\Python313\Scripts\tracerate.exe",
+            "$env:ProgramFiles\Python313\Scripts\tracerate.exe"
+        )
+        foreach ($p in $candidatePaths) {
+            if (Test-Path -LiteralPath $p) { $tracerateExe = $p; break }
+        }
+    }
+
+    if (-not $tracerateExe) {
+        $py = Get-Command python.exe, py.exe -ErrorAction SilentlyContinue | Select-Object -First 1
+        if ($py) {
+            Write-Host "  * tracerate bulunamadi; pip uzerinden kuruluyor..." -ForegroundColor Yellow
+            try {
+                & $py.Source -m pip install --upgrade tracerate | Out-Null
+                $cand = "$env:LOCALAPPDATA\Programs\Python\Python313\Scripts\tracerate.exe"
+                if (Test-Path -LiteralPath $cand) { $tracerateExe = $cand }
+            } catch { }
+        }
+    }
+
+    if ($tracerateExe -and (Test-Path -LiteralPath $tracerateExe)) {
+        if ($RemainingArgs -and $RemainingArgs.Count -gt 0) {
+            & $tracerateExe @RemainingArgs
+        } else {
+            & $tracerateExe --quick
+        }
+    } else {
+        Write-Host "  [!] tracerate calistirilamadi. Python ve 'pip install tracerate' gereklidir." -ForegroundColor Red
+        Write-Host "  * Alternatif olarak yerel motoru calistirabilirsiniz: waveform veya speedtest" -ForegroundColor Cyan
+    }
+}
+function global:trace-rate    { tracerate @args }
+
+function global:pongspeedtest {
+    <#
+    .SYNOPSIS
+        Ping-pong gecikme ve ag test motorunu calistirir (pingzero & tracerate).
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(ValueFromRemainingArguments = $true)]
+        [string[]]$RemainingArgs
+    )
+    Write-Host "  * Pong/Ping-Roundtrip Oyun ve Ag Testi Baslatiliyor..." -ForegroundColor Cyan
+    if ($RemainingArgs -and $RemainingArgs.Count -gt 0) {
+        pingzero @RemainingArgs
+    } else {
+        pingzero
+    }
+}
+
+# ==============================================================================
 #  SPEEDTEST: Resmi Ookla Speedtest CLI Dogrudan Calistirici
 # ==============================================================================
 function global:speedtest {
@@ -2689,11 +2770,12 @@ function global:yardim {
     Write-Host "   * driver-liste    : " -NoNewline -ForegroundColor Yellow; Write-Host "Windows imzali tum donanim suruculerini surumleriyle listeler" -ForegroundColor Gray
 
     Write-Host "`n  [PERFORMANS & OYUN]" -ForegroundColor DarkCyan
-    Write-Host "   * speedtest       : " -NoNewline -ForegroundColor Yellow; Write-Host "Resmi Ookla Speedtest CLI ile direkt ve detayli ag hiz olcumu" -ForegroundColor Gray
-    Write-Host "   * speedtest-cli   : " -NoNewline -ForegroundColor Yellow; Write-Host "Ookla Speedtest CLI dogrudan calistirici" -ForegroundColor Gray
+    Write-Host "   * speedtest       : " -NoNewline -ForegroundColor Yellow; Write-Host "Resmi Ookla Speedtest CLI ile direkt ve detayli ag hiz olcumu (speedtest-cli)" -ForegroundColor Gray
     Write-Host "   * hiz-capraz / hiz: " -NoNewline -ForegroundColor Yellow; Write-Host "Ookla + Cloudflare + Fast.com 3 motorlu capraz test ve bufferbloat" -ForegroundColor Gray
     Write-Host "   * waveform        : " -NoNewline -ForegroundColor Yellow; Write-Host "Waveform Bufferbloat CLI testi (Yuklu gecikme ve A+ - F notu | -Web)" -ForegroundColor Gray
     Write-Host "   * bufferbloat     : " -NoNewline -ForegroundColor Yellow; Write-Host "Bufferbloat olcumu (Waveform CLI veya -Cross ile Cloudflare)" -ForegroundColor Gray
+    Write-Host "   * tracerate       : " -NoNewline -ForegroundColor Yellow; Write-Host "Python/Rich ag ve bufferbloat tanisi (DNS, jitter, edge routing | trace-rate)" -ForegroundColor Gray
+    Write-Host "   * pongspeedtest   : " -NoNewline -ForegroundColor Yellow; Write-Host "Canli oyun sunucu roundtrip gecikme ve ag kalitesi (pingzero)" -ForegroundColor Gray
     Write-Host "   * fast            : " -NoNewline -ForegroundColor Yellow; Write-Host "Fast.com (Netflix CDN) video akis hizi ve ISS bant daraltma testi" -ForegroundColor Gray
     Write-Host "   * pingzero        : " -NoNewline -ForegroundColor Yellow; Write-Host "CS2, Valorant, Blizzard, Cloudflare ve Google canli oyun ping/jitter testi" -ForegroundColor Gray
     Write-Host "   * gameboost / oyun: " -NoNewline -ForegroundColor Yellow; Write-Host "Standby RAM bosaltir, DNS sifirlar, Max FPS oyun modunu acar" -ForegroundColor Gray
