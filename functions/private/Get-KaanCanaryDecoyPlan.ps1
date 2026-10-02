@@ -1,4 +1,4 @@
-function Get-KaanCanaryDecoyPlan {
+﻿function Get-KaanCanaryDecoyPlan {
     <#
     .SYNOPSIS
         Lists where Canary Sentry places its decoys and where it keeps its records.
@@ -28,7 +28,12 @@ function Get-KaanCanaryDecoyPlan {
         @{ Name = 'Chrome cookies'; AppRoot = "$localAppData\Google\Chrome"; Path = "$localAppData\Google\Chrome\User Data\Default\Network\Cookies" },
         @{ Name = 'Brave cookies'; AppRoot = "$localAppData\BraveSoftware\Brave-Browser"; Path = "$localAppData\BraveSoftware\Brave-Browser\User Data\Default\Network\Cookies" },
         @{ Name = 'Yandex cookies'; AppRoot = "$localAppData\Yandex\YandexBrowser"; Path = "$localAppData\Yandex\YandexBrowser\User Data\Default\Network\Cookies" },
-        @{ Name = 'Opera cookies'; AppRoot = "$appData\Opera Software\Opera Stable"; Path = "$appData\Opera Software\Opera Stable\Network\Cookies" }
+        @{ Name = 'Opera cookies'; AppRoot = "$appData\Opera Software\Opera Stable"; Path = "$appData\Opera Software\Opera Stable\Network\Cookies" },
+        @{ Name = 'Discord tokens'; AppRoot = "$appData\Discord"; Path = "$appData\Discord\Local Storage\leveldb\000005.ldb" },
+        @{ Name = 'Discord Canary tokens'; AppRoot = "$appData\discordcanary"; Path = "$appData\discordcanary\Local Storage\leveldb\000005.ldb" },
+        @{ Name = 'FileZilla credentials'; AppRoot = "$appData\FileZilla"; Path = "$appData\FileZilla\sitemanager.xml" },
+        @{ Name = 'WinSCP sessions'; AppRoot = "$appData\WinSCP"; Path = "$appData\WinSCP\WinSCP.ini" },
+        @{ Name = 'Total Commander FTP'; AppRoot = "$appData\GHISLER"; Path = "$appData\GHISLER\wcx_ftp.ini" }
     )
 
     [pscustomobject]@{
