@@ -1,4 +1,4 @@
-﻿#===========================================================================
+#===========================================================================
 # Tests - Install-KaanHostsShield list source
 #===========================================================================
 # SystemRoot points at TestDrive for each test, so the machine's hosts file is never read or
@@ -10,6 +10,7 @@ BeforeAll {
     . (Join-Path $script:repoRoot "functions\private\Get-KaanAssetPath.ps1")
     function Write-KaanUiLog { param($Level, $Component, $Message) }
     function Get-KaanRepoHubPath { param([string]$Repo, [string]$RelativePath) }
+    function ipconfig { param($args) }
     $script:previousSync = $global:sync
 
     # The tests redirect SystemRoot, and Windows PowerShell 5.1 loads ConvertFrom-Json's and the zip

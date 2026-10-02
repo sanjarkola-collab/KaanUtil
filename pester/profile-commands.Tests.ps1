@@ -1,4 +1,4 @@
-﻿#===========================================================================
+#===========================================================================
 # Tests - KaanProfile shortcuts that call KaanUtil functions load them on demand
 #===========================================================================
 # The profile is copied on its own as profile.ps1, so New-KaanSystemSnapshot and the other
@@ -7,7 +7,7 @@
 
 BeforeAll {
     $script:repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
-    $script:profileNames = 'Write-KaanProfileTrace', 'Get-KaanProfileRoot', 'Import-KaanProfileFunction', 'Test-KaanProfileElevated', 'snapshot'
+    $script:profileNames = 'Write-KaanProfileTrace', 'Get-KaanProfileRoot', 'Import-KaanProfileFunction', 'Test-KaanProfileElevated', 'snapshot', 'dpi-durum', 'dpi-baslat', 'telemetri-kapat'
     $global:KaanProfileTrace = [System.Collections.Generic.List[string]]::new()
 
     $ast = [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $script:repoRoot 'assets\KaanProfile.ps1'), [ref]$null, [ref]$null)
@@ -90,5 +90,22 @@ Describe "Import-KaanProfileFunction" {
 
         Should -Invoke Write-Host -ParameterFilter { "$Object".Contains('KAANUTIL_HOME') }
         Get-Module -Name 'KaanUtil.*' | Should -BeNullOrEmpty
+    }
+
+    It "runs dpi-durum safely without throwing" {
+        Mock Write-Host { }
+        { dpi-durum } | Should -Not -Throw
+    }
+
+    It "refuses dpi-baslat and telemetri-kapat in unelevated shell" {
+        Mock New-Object -ParameterFilter { $TypeName -eq 'Security.Principal.WindowsPrincipal' } {
+            $principal = [pscustomobject]@{}
+            $principal | Add-Member -MemberType ScriptMethod -Name IsInRole -Value { param($Role) $false }
+            $principal
+        }
+        Mock Write-Host { }
+
+        dpi-baslat | Should -BeNullOrEmpty
+        telemetri-kapat | Should -BeNullOrEmpty
     }
 }

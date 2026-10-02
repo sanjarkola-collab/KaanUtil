@@ -1661,6 +1661,80 @@ function global:snapshot        { if ((Test-KaanProfileElevated -Command 'snapsh
 function global:rollback        { if ((Test-KaanProfileElevated -Command 'rollback' -Arguments $args) -and (Import-KaanProfileFunction -Name 'Restore-KaanSystemSnapshotV2')) { Restore-KaanSystemSnapshotV2 @args } }
 function global:stealer-tara-v2 { if (Import-KaanProfileFunction -Name 'Invoke-KaanStealerSentryV2') { Invoke-KaanStealerSentryV2 @args } }
 
+# DPI & Sansur Yonetimi
+function global:dpi-durum {
+    $svc = Get-Service -Name "GoodbyeDPI_KaanSuite" -ErrorAction SilentlyContinue
+    $status = if ($svc) { [string]$svc.Status } else { "Kurulu Degil" }
+    $driver = @(Get-Service -Name "WinDivert*" -ErrorAction SilentlyContinue)
+    $driverStatus = if ($driver.Count -gt 0) { ($driver | ForEach-Object { "$($_.Name): $($_.Status)" }) -join ", " } else { "Yok" }
+    $stateFile = "$env:ProgramData\KaanToolbox\GoodbyeDPI\kaan-dpi-state.json"
+    $profileName = if (Test-Path $stateFile) {
+        try { (Get-Content $stateFile -Raw -Encoding UTF8 | ConvertFrom-Json).Profile } catch { "Bilinmiyor" }
+    } else { "Bilinmiyor" }
+    Write-Host ""
+    Write-Host "  ==========================================================================" -ForegroundColor Cyan
+    Write-Host "   [DPI & SANSUR DURUMU]" -ForegroundColor White
+    Write-Host "  ==========================================================================" -ForegroundColor Cyan
+    Write-Host ("   * GoodbyeDPI Servisi : {0}" -f $status) -ForegroundColor $(if ($status -eq 'Running') { [ConsoleColor]::Green } else { [ConsoleColor]::Yellow })
+    Write-Host ("   * WinDivert Surucusu : {0}" -f $driverStatus) -ForegroundColor DarkGray
+    Write-Host ("   * Aktif ISP Profili  : {0}" -f $profileName) -ForegroundColor Cyan
+    Write-Host "  ==========================================================================" -ForegroundColor Cyan
+    Write-Host ""
+}
+function global:sansur-tara {
+    if (Import-KaanProfileFunction -Name 'Invoke-KaanZapretDpi') {
+        Write-Host "  [DPI] Filtrelenen uclara baglanti test ediliyor..." -ForegroundColor Cyan
+        Test-KaanCensorshipStatus
+    }
+}
+function global:dpi-tara { sansur-tara @args }
+function global:dpi-baslat {
+    param([string]$Profile = "TurkiyeGenel")
+    if ((Test-KaanProfileElevated -Command 'dpi-baslat' -Arguments $args) -and (Import-KaanProfileFunction -Name 'Install-KaanGoodbyeDpi')) {
+        Install-KaanGoodbyeDpi -Profile $Profile
+    }
+}
+function global:dpi-durdur {
+    if ((Test-KaanProfileElevated -Command 'dpi-durdur' -Arguments $args) -and (Import-KaanProfileFunction -Name 'Remove-KaanGoodbyeDpi')) {
+        Remove-KaanGoodbyeDpi
+    }
+}
+
+# Gecikme & DPC & Donanim
+function global:dpc-durum {
+    if (Import-KaanProfileFunction -Name 'Get-KaanHardwareLatencyMetrics') {
+        Get-KaanHardwareLatencyMetrics @args
+    }
+}
+function global:latencymon { dpc-durum @args }
+function global:msi-durum {
+    if (Import-KaanProfileFunction -Name 'Get-KaanMsiDeviceList') {
+        Get-KaanMsiDeviceList @args
+    }
+}
+
+# Siber Guvenlik & Telemetri
+function global:ransom-koru {
+    if ((Test-KaanProfileElevated -Command 'ransom-koru' -Arguments $args) -and (Import-KaanProfileFunction -Name 'Invoke-KaanRansomwareShield')) {
+        Invoke-KaanRansomwareShield @args
+    }
+}
+function global:sysmon-durum {
+    if (Import-KaanProfileFunction -Name 'Get-KaanSysmonStatus') {
+        Get-KaanSysmonStatus @args
+    }
+}
+function global:browser-koru {
+    if (Import-KaanProfileFunction -Name 'Invoke-KaanBrowserSessionShield') {
+        Invoke-KaanBrowserSessionShield @args
+    }
+}
+function global:telemetri-kapat {
+    if ((Test-KaanProfileElevated -Command 'telemetri-kapat' -Arguments $args) -and (Import-KaanProfileFunction -Name 'Disable-KaanOsTelemetry')) {
+        Disable-KaanOsTelemetry @args
+    }
+}
+
 # Port ve Ag Araclar (findport / killport / flushdns / myip)
 function global:killport {
     [CmdletBinding()]
@@ -1771,7 +1845,8 @@ function global:freellm {
     end {
         $apiUrl = "http://localhost:3001"
     $appDir = $null
-    $nodePath = if (Test-Path 'C:\Program Files\nodejs\node.exe') { 'C:\Program Files\nodejs\node.exe' } else { 'node' }
+    $nodeCmd = Get-Command node.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+    $nodePath = if ($nodeCmd) { $nodeCmd.Source } elseif (Test-Path 'C:\Program Files\nodejs\node.exe') { 'C:\Program Files\nodejs\node.exe' } else { 'node' }
     $mcpServer = $null
     # Once ortam degiskeni, sonra tasinabilir kullanici yollari, en sonda bu
     # makineye ozgu eski sabit yollar. Sabit surucu harfi TASINABILIR DEGILDIR;
@@ -1912,7 +1987,28 @@ for (const r of rows) console.log('  * [' + r.platform + '] ' + (r.display_name 
             if ([string]::IsNullOrWhiteSpace($query)) { return $false }
             Write-Host "`n  [FreeLLM Yanitliyor...]`n" -ForegroundColor DarkCyan
             $res = Invoke-KaanFreeLlmJsonRpc -ToolName 'chat_completion' -Arguments @{ prompt = $query; provider = 'freellm' }
-            if (-not $res) { Write-Host "  [!] FreeLLM istegi basarisiz." -ForegroundColor Red; return $false }
+            if (-not $res -and -not [string]::IsNullOrWhiteSpace($env:OPENROUTER_API_KEY)) {
+                Write-Host "  [OpenRouter API Fallback (openai/gpt-6-luna-pro)]..." -ForegroundColor Cyan
+                try {
+                    $body = @{
+                        model = "openai/gpt-6-luna-pro"
+                        messages = @(@{ role = "user"; content = $query })
+                    } | ConvertTo-Json -Depth 5
+                    $resp = Invoke-RestMethod -Uri "https://openrouter.ai/api/v1/chat/completions" `
+                        -Method Post `
+                        -Headers @{ "Authorization" = "Bearer $env:OPENROUTER_API_KEY"; "Content-Type" = "application/json" } `
+                        -Body $body `
+                        -TimeoutSec 30
+                    if ($resp.choices -and $resp.choices[0].message) {
+                        Write-Host $resp.choices[0].message.content -ForegroundColor Green
+                        Write-Host ("`n--- [OpenRouter | Model: {0}] ---" -f $resp.model) -ForegroundColor DarkGray
+                        return $true
+                    }
+                } catch {
+                    Write-KaanProfileTrace -Scope "OpenRouterFallback" -Message "OpenRouter API hatasi: $($_.Exception.Message)"
+                }
+            }
+            if (-not $res) { Write-Host "  [!] FreeLLM / OpenRouter istegi basarisiz." -ForegroundColor Red; return $false }
             Write-Host $res.content -ForegroundColor Green
             if ($res.meta) { Write-Host ("`n--- [{0} | Model: {1}{2}] ---" -f $res.meta.provider, $res.meta.model, $(if ($res.meta.cached) { ' | CACHED' } else { '' })) -ForegroundColor DarkGray }
             return $true
@@ -1975,15 +2071,20 @@ function global:wau {
 # ==============================================================================
 # KaanUtil klasoru: kaanutil baslaticisi ve Import-KaanProfileFunction ayni listeyi kullanir.
 function global:Get-KaanProfileRoot {
-    # KAANUTIL_HOME ile ezilebilir; sabit surucu harfleri yalnizca YEDEK adaydir.
+    # KAANUTIL_HOME ile ezilebilir; PSScriptRoot, Desktop ve LocalAppData taranir.
     $candidateDirs = @()
     if ($env:KAANUTIL_HOME) { $candidateDirs += $env:KAANUTIL_HOME }
+    if ($PSScriptRoot) {
+        $candidateDirs += $PSScriptRoot
+        $candidateDirs += (Split-Path $PSScriptRoot -Parent)
+    }
     $candidateDirs += @(
-        (Join-Path $env:USERPROFILE 'Desktop\Kaan Proje\kaanutil'),
+        (Join-Path $env:USERPROFILE 'Desktop\KaanUtil'),
         (Join-Path $env:USERPROFILE 'Desktop\kaanutil'),
+        (Join-Path $env:USERPROFILE 'Desktop\Kaan Proje\kaanutil'),
         (Join-Path $env:LOCALAPPDATA 'kaanutil')
     )
-    $candidateDirs | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+    $candidateDirs | Where-Object { -not [string]::IsNullOrWhiteSpace($_) -and (Test-Path -LiteralPath $_) } | Select-Object -First 1
 }
 
 function global:kaanutil {
@@ -2053,17 +2154,29 @@ function global:yardim {
     Write-Host "   * gameboost / oyun: " -NoNewline -ForegroundColor Yellow; Write-Host "Standby RAM bosaltir, DNS sifirlar, Max FPS oyun modunu acar" -ForegroundColor Gray
     Write-Host "   * vbs-durum       : " -NoNewline -ForegroundColor Yellow; Write-Host "VBS / HVCI (Bellek Butunlugu) durumu ve DPC gecikme etkisi" -ForegroundColor Gray
     Write-Host "   * qos-oyun        : " -NoNewline -ForegroundColor Yellow; Write-Host "DSCP 46 oyun paket onceliklendirme (CS2, Valorant, Apex)" -ForegroundColor Gray
+    Write-Host "   * dpc-durum       : " -NoNewline -ForegroundColor Yellow; Write-Host "DPC/ISR gecikmeleri, Timer Cozunurlugu ve Donanim Metrikleri (latencymon)" -ForegroundColor Gray
+    Write-Host "   * msi-durum       : " -NoNewline -ForegroundColor Yellow; Write-Host "Ekran karti ve Ag donanimi MSI (Message Signaled Interrupts) modu" -ForegroundColor Gray
 
-    Write-Host "`n  [AG & GUVENLIK]" -ForegroundColor DarkCyan
+    Write-Host "`n  [AG & DPI GIZLILIGI]" -ForegroundColor DarkCyan
+    Write-Host "   * dpi-durum       : " -NoNewline -ForegroundColor Yellow; Write-Host "GoodbyeDPI servisi, WinDivert surucusu ve aktif profil HUD" -ForegroundColor Gray
+    Write-Host "   * sansur-tara     : " -NoNewline -ForegroundColor Yellow; Write-Host "Discord, Roblox, Pastebin, Cloudflare ECH engelleme testi (dpi-tara)" -ForegroundColor Gray
+    Write-Host "   * dpi-baslat      : " -NoNewline -ForegroundColor Yellow; Write-Host "GoodbyeDPI baslatir (Orn: dpi-baslat TurkiyeGenel | TurkNetTtl4)" -ForegroundColor Gray
+    Write-Host "   * dpi-durdur      : " -NoNewline -ForegroundColor Yellow; Write-Host "GoodbyeDPI ve WinDivert surucusunu guvenli sekilde durdurur" -ForegroundColor Gray
     Write-Host "   * dnsleak         : " -NoNewline -ForegroundColor Yellow; Write-Host "DNS sizinti denetimi ve recursor sunucu tespiti" -ForegroundColor Gray
-    Write-Host "   * stealer-tara    : " -NoNewline -ForegroundColor Yellow; Write-Host "Discord token grabber, supheli autorun ve zararli avcisi" -ForegroundColor Gray
-    Write-Host "   * stealer-tara-v2 : " -NoNewline -ForegroundColor Yellow; Write-Host "Gelismis infostealer avcisi (tarayici eklentileri, DLL sideload, zamanli gorevler)" -ForegroundColor Gray
-    Write-Host "   * betik-incele <f>: " -NoNewline -ForegroundColor Yellow; Write-Host "Calistirmadan once betikleri (.ps1, .bat) guvenlik analizinden gecirir" -ForegroundColor Gray
-    Write-Host "   * portlar         : " -NoNewline -ForegroundColor Yellow; Write-Host "Acik dinleme portlari ve islemleri (Sonlandir: killport <port>)" -ForegroundColor Gray
     Write-Host "   * myip            : " -NoNewline -ForegroundColor Yellow; Write-Host "Dis IP adresi, sehir ve ISS saglayici bilgisi" -ForegroundColor Gray
 
+    Write-Host "`n  [SIBER GUVENLIK & KORUMA]" -ForegroundColor DarkCyan
+    Write-Host "   * stealer-tara    : " -NoNewline -ForegroundColor Yellow; Write-Host "Discord token grabber, supheli autorun ve zararli avcisi" -ForegroundColor Gray
+    Write-Host "   * stealer-tara-v2 : " -NoNewline -ForegroundColor Yellow; Write-Host "Gelismis infostealer avcisi (tarayici eklentileri, DLL sideload, gorevler)" -ForegroundColor Gray
+    Write-Host "   * ransom-koru     : " -NoNewline -ForegroundColor Yellow; Write-Host "Fidye yazilimi (Ransomware) dosya uzantisi ve vssadmin kalkanini acar" -ForegroundColor Gray
+    Write-Host "   * browser-koru    : " -NoNewline -ForegroundColor Yellow; Write-Host "Tarayici oturum ve cerezlerini stealer erisimine karsi kilitler" -ForegroundColor Gray
+    Write-Host "   * sysmon-durum    : " -NoNewline -ForegroundColor Yellow; Write-Host "Microsoft Sysmon gelismis tehdit izleme servis durumu" -ForegroundColor Gray
+    Write-Host "   * telemetri-kapat : " -NoNewline -ForegroundColor Yellow; Write-Host "Windows OS telemetrisi, DiagTrack ve reklam kimligini kapatir" -ForegroundColor Gray
+    Write-Host "   * betik-incele <f>: " -NoNewline -ForegroundColor Yellow; Write-Host "Calistirmadan once betikleri (.ps1, .bat) guvenlik analizinden gecirir" -ForegroundColor Gray
+    Write-Host "   * portlar         : " -NoNewline -ForegroundColor Yellow; Write-Host "Acik dinleme portlari ve islemleri (Sonlandir: killport <port>)" -ForegroundColor Gray
+
     Write-Host "`n  [ARACLAR & YAPAY ZEKA]" -ForegroundColor DarkCyan
-    Write-Host "   * freellm <soru>  : " -NoNewline -ForegroundColor Yellow; Write-Host "360+ ucretsiz model ve failover AI asistani (0 port, aninda yanit)" -ForegroundColor Gray
+    Write-Host "   * freellm <soru>  : " -NoNewline -ForegroundColor Yellow; Write-Host "Yerel failover + OpenRouter (openai/gpt-6-luna-pro) AI asistani" -ForegroundColor Gray
     Write-Host "   * ytd <link>      : " -NoNewline -ForegroundColor Yellow; Write-Host "En yuksek kalitede MP4 video/ses indirici" -ForegroundColor Gray
     Write-Host "   * ytmp3 <link>    : " -NoNewline -ForegroundColor Yellow; Write-Host "Videoyu dogrudan en yuksek kaliteli MP3 olarak indirir" -ForegroundColor Gray
 

@@ -68,7 +68,16 @@ BeforeAll {
         # unelevated run has to grant itself read access back through its
         # ownership of the file before it can check the contents.
         $currentUserSid = [System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value
-        icacls $script:authorizedKeysPath /grant "*${currentUserSid}:(R)" | Out-Null
+        $icaclsExe = if (-not [string]::IsNullOrWhiteSpace($env:windir) -and (Test-Path "$env:windir\System32\icacls.exe")) {
+            "$env:windir\System32\icacls.exe"
+        } elseif (Get-Command icacls.exe -ErrorAction SilentlyContinue) {
+            (Get-Command icacls.exe).Source
+        } else {
+            $null
+        }
+        if ($icaclsExe) {
+            & $icaclsExe $script:authorizedKeysPath /grant "*${currentUserSid}:(R)" | Out-Null
+        }
 
         @(Get-Content -Path $script:authorizedKeysPath)
     }
