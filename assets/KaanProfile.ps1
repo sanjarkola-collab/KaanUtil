@@ -607,6 +607,34 @@ function global:iptalkapat {
 #  2. Cloudflare (speed.cloudflare.com): Bufferbloat, çok boyutlu paket davranışı ve yük altı gecikme
 #  3. Fast.com (Netflix CDN): Netflix Open Connect CDN ile ISS video throttling (kısıtlama) tespiti
 # ==============================================================================
+function global:Test-BinaryTrust {
+    [OutputType([bool])]
+    param(
+        [Parameter(Mandatory)][string]$Path,
+        [string]$ExpectedPublisher = ''
+    )
+    try {
+        if (-not (Test-Path -LiteralPath $Path)) { return $false }
+        $sig = Get-AuthenticodeSignature -LiteralPath $Path -ErrorAction Stop
+        if ($null -eq $sig -or $sig.Status -ne 'Valid') {
+            Write-Host "  [IMZA] Gecersiz/eksik Authenticode imzasi: $(Split-Path $Path -Leaf) (Durum: $(if($sig){$sig.Status}else{'yok'}))" -ForegroundColor Yellow
+            return $false
+        }
+        if ($ExpectedPublisher) {
+            $subject = if ($sig.SignerCertificate) { [string]$sig.SignerCertificate.Subject } else { '' }
+            if ($subject -notlike $ExpectedPublisher) {
+                Write-Host "  [IMZA] Imza gecerli ama yayinci beklenenden farkli: $(Split-Path $Path -Leaf) -> $subject" -ForegroundColor Yellow
+                return $false
+            }
+        }
+        return $true
+    }
+    catch {
+        Write-Host "  [IMZA] Imza dogrulanamadi ($(Split-Path $Path -Leaf)): $($_.Exception.Message)" -ForegroundColor Yellow
+        return $false
+    }
+}
+
 function global:hiz-capraz {
     <#
     .SYNOPSIS
@@ -670,6 +698,10 @@ function global:hiz-capraz {
         $ooklaExecuted = $false
 
         # Adım 1A: Resmi Ookla CLI Denemesi
+        if ($speedtestExe -and -not (Test-BinaryTrust -Path $speedtestExe -ExpectedPublisher "*Ookla*")) {
+            Write-Host "  [HATA] Ookla Speedtest CLI imza dogrulamasini gecemedi: $speedtestExe" -ForegroundColor Red
+            $speedtestExe = $null
+        }
         if ($speedtestExe) {
             try {
                 Write-Host "  * Ookla Speedtest CLI baglantisi sinaniyor..." -ForegroundColor Gray
@@ -1422,6 +1454,10 @@ function global:speedtest {
         } catch { }
     }
 
+    if ($speedtestExe -and (Test-Path -LiteralPath $speedtestExe) -and -not (Test-BinaryTrust -Path $speedtestExe -ExpectedPublisher "*Ookla*")) {
+        Write-Host "  [HATA] Ookla Speedtest CLI imza dogrulamasini gecemedi: $speedtestExe" -ForegroundColor Red
+        return
+    }
     if ($speedtestExe -and (Test-Path -LiteralPath $speedtestExe)) {
         if ($CliArgs -and $CliArgs.Count -gt 0) {
             & $speedtestExe @CliArgs
