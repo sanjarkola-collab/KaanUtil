@@ -1,4 +1,4 @@
-﻿# ==============================================================================
+# ==============================================================================
 #  KAANUTIL MASTERPIECE POWERSHELL PROFILE (v4.1 RESILIENT EDITION)
 #  DOCTRINE: Low Ping | High FPS | Zero DNS Leaks | Zero Stall Omni-Updater
 # ==============================================================================
@@ -70,6 +70,24 @@ if ($Host.Name -eq 'ConsoleHost' -and (Get-Module PSReadLine)) {
 function global:..   { Set-Location .. }
 function global:...  { Set-Location ../.. }
 function global:~    { Set-Location $HOME }
+
+# [4.1] KaanUtil Kök Dizin Çözümleyici (Erken tanım — drivermanager, Import-KaanProfileFunction vb. buna bağımlıdır)
+function global:Get-KaanProfileRoot {
+    # KAANUTIL_HOME ile ezilebilir; PSScriptRoot, Desktop ve LocalAppData taranir.
+    $candidateDirs = @()
+    if ($env:KAANUTIL_HOME) { $candidateDirs += $env:KAANUTIL_HOME }
+    if ($PSScriptRoot) {
+        $candidateDirs += $PSScriptRoot
+        $candidateDirs += (Split-Path $PSScriptRoot -Parent)
+    }
+    $candidateDirs += @(
+        (Join-Path $env:USERPROFILE 'Desktop\KaanUtil'),
+        (Join-Path $env:USERPROFILE 'Desktop\kaanutil'),
+        (Join-Path $env:USERPROFILE 'Desktop\Kaan Proje\kaanutil'),
+        (Join-Path $env:LOCALAPPDATA 'kaanutil')
+    )
+    $candidateDirs | Where-Object { -not [string]::IsNullOrWhiteSpace($_) -and (Test-Path -LiteralPath $_) } | Select-Object -First 1
+}
 
 # ==============================================================================
 #  GUNCELLE: HIZLI WINGET VE EKOSISTEM GUNCELLEME
@@ -251,6 +269,7 @@ function global:guncelle {
         # bitmez. Async okuma ile stderr surekli bosaltilir. (Ham PowerShell
         # scriptblock'unu ThreadPool geri cagrisina vermek SURECI OLDURUR;
         # bu yuzden saf .NET async G/C kullaniliyor.)
+        try {
         $errTask = $proc.StandardError.ReadToEndAsync()
         while (-not $proc.HasExited) {
             $line = $proc.StandardOutput.ReadLine()
@@ -274,6 +293,7 @@ function global:guncelle {
         if ($errText) { $rawOutput.Add($errText) }
         $code = $proc.ExitCode
         $fullLog = $rawOutput -join "`n"
+        } finally { if ($proc) { $proc.Dispose() } }
 
         $isSuccess = $code -in @(0, 3010)
         $reason = "Basarili"
@@ -626,6 +646,8 @@ function global:hiz-capraz {
         $httpClient.DefaultRequestHeaders.Add("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36")
         $httpClient.DefaultRequestHeaders.Add("Referer", "https://speed.cloudflare.com/")
     }
+
+    try {
 
     # --------------------------------------------------------------------------
     # 1. OOKLA SPEEDTEST (Yerel ISS Ara Baglanti Kapasitesi ve Ham Hiz)
@@ -998,7 +1020,9 @@ function global:hiz-capraz {
         }
     }
 
-    if ($httpClient) { $httpClient.Dispose() }
+    } finally {
+        if ($httpClient) { $httpClient.Dispose() }
+    }
 
     # --------------------------------------------------------------------------
     # 4. CAPRAZ DOGRULAMA VE AG KALITESI HUDSAL RAPORU
@@ -2617,7 +2641,8 @@ function global:wau {
             $logDir = "$env:ProgramData\KaanToolbox\Logs"
             if (-not (Test-Path $logDir)) { New-Item -ItemType Directory -Path $logDir -Force | Out-Null }
             $logFile = Join-Path $logDir "WingetAutoUpdate.log"
-            $cmdArgs = "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -Command `"Start-Transcript -Path '$logFile' -Append; winget upgrade --all --include-unknown --accept-package-agreements --accept-source-agreements --silent --disable-interactivity; Stop-Transcript`""
+            $logFileEscaped = $logFile.Replace("'", "''")
+            $cmdArgs = "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -Command `"Start-Transcript -Path '$logFileEscaped' -Append; winget upgrade --all --include-unknown --accept-package-agreements --accept-source-agreements --silent --disable-interactivity; Stop-Transcript`""
             $taskAction = New-ScheduledTaskAction -Execute "powershell.exe" -Argument $cmdArgs
             $trigger = New-ScheduledTaskTrigger -Daily -At 12:00
             $principal = New-ScheduledTaskPrincipal -UserId ([System.Security.Principal.WindowsIdentity]::GetCurrent().Name) -LogonType Interactive -RunLevel Highest
@@ -2648,22 +2673,7 @@ function global:wau {
 #  KAANUTIL & KAANGUI: HIZLI BASLATICI KISAYOLLARI
 # ==============================================================================
 # KaanUtil klasoru: kaanutil baslaticisi ve Import-KaanProfileFunction ayni listeyi kullanir.
-function global:Get-KaanProfileRoot {
-    # KAANUTIL_HOME ile ezilebilir; PSScriptRoot, Desktop ve LocalAppData taranir.
-    $candidateDirs = @()
-    if ($env:KAANUTIL_HOME) { $candidateDirs += $env:KAANUTIL_HOME }
-    if ($PSScriptRoot) {
-        $candidateDirs += $PSScriptRoot
-        $candidateDirs += (Split-Path $PSScriptRoot -Parent)
-    }
-    $candidateDirs += @(
-        (Join-Path $env:USERPROFILE 'Desktop\KaanUtil'),
-        (Join-Path $env:USERPROFILE 'Desktop\kaanutil'),
-        (Join-Path $env:USERPROFILE 'Desktop\Kaan Proje\kaanutil'),
-        (Join-Path $env:LOCALAPPDATA 'kaanutil')
-    )
-    $candidateDirs | Where-Object { -not [string]::IsNullOrWhiteSpace($_) -and (Test-Path -LiteralPath $_) } | Select-Object -First 1
-}
+# Get-KaanProfileRoot profilin basinda (bolum [4.1]) tanimlidir; burada tekrar tanimlama gerek yok.
 
 function global:kaanutil {
     <#
