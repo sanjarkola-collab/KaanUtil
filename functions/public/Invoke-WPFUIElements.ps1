@@ -1194,15 +1194,26 @@ function New-KaanCrysisCardBody {
     }
 
     $badgeTexts = [System.Collections.Generic.List[string]]::new()
-    [void]$badgeTexts.Add($chip.Text)
+    $badgePanel = [System.Windows.Controls.WrapPanel]::new()
+    $badgePanel.Margin = [System.Windows.Thickness]::new(0, 6, 0, 0)
+    $hasBadges = $false
+
+    if (-not [string]::IsNullOrWhiteSpace($chip.Text)) {
+        $badgePanel.Children.Add((New-KaanCrysisBadge -Text $chip.Text -ColorKey $chip.Color)) | Out-Null
+        [void]$badgeTexts.Add($chip.Text)
+        $hasBadges = $true
+    }
+
     $badgeList = Get-KaanCrysisBadgeList -Info $info
     if ($badgeList.Count -gt 0) {
-        $badgePanel = [System.Windows.Controls.WrapPanel]::new()
-        $badgePanel.Margin = [System.Windows.Thickness]::new(0, 6, 0, 0)
         foreach ($badgeInfo in $badgeList) {
             $badgePanel.Children.Add((New-KaanCrysisBadge -Text $badgeInfo.Text -ColorKey $badgeInfo.Color)) | Out-Null
             [void]$badgeTexts.Add($badgeInfo.Text)
         }
+        $hasBadges = $true
+    }
+
+    if ($hasBadges) {
         [System.Windows.Controls.Grid]::SetRow($badgePanel, 2)
         $root.Children.Add($badgePanel) | Out-Null
     }

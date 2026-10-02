@@ -1,4 +1,4 @@
-#===========================================================================
+﻿#===========================================================================
 # Tests - Work button routing
 
 BeforeAll {
@@ -157,6 +157,18 @@ Describe "Switch-driven buttons" {
         Invoke-WPFButton -Button $Button
 
         Should -Invoke Invoke-WPFCrysisPreset -Times 1 -Exactly -ParameterFilter { $Kind -eq $ExpectedKind -and $Preset -eq $ExpectedPreset }
+    }
+
+    It "selects all entries of the <ExpectedKind> tab from <Button>" -TestCases @(
+        @{ Button = "WPFCrysisConfigSelectAll"; ExpectedKind = "Configs" }
+        @{ Button = "WPFCrysisTweaksSelectAll"; ExpectedKind = "Tweaks" }
+    ) {
+        param($Button, $ExpectedKind)
+        Mock Invoke-WPFCrysisSelectAll { }
+
+        Invoke-WPFButton -Button $Button
+
+        Should -Invoke Invoke-WPFCrysisSelectAll -Times 1 -Exactly -ParameterFilter { $Kind -eq $ExpectedKind }
     }
 
     It "clears the Tweaks selection from its Temizle button" {

@@ -264,9 +264,11 @@ function Invoke-WPFButtonAction {
         "WPFCrysisConfigPresetStandard" {Invoke-WPFCrysisPreset -Kind "Configs" -Preset "Standard"}
         "WPFCrysisConfigPresetMinimal" {Invoke-WPFCrysisPreset -Kind "Configs" -Preset "Minimal"}
         "WPFCrysisConfigPresetAdvanced" {Invoke-WPFCrysisPreset -Kind "Configs" -Preset "Advanced"}
+        "WPFCrysisConfigSelectAll" {Invoke-WPFCrysisSelectAll -Kind "Configs"}
         "WPFCrysisTweaksPresetStandard" {Invoke-WPFCrysisPreset -Kind "Tweaks" -Preset "Standard"}
         "WPFCrysisTweaksPresetMinimal" {Invoke-WPFCrysisPreset -Kind "Tweaks" -Preset "Minimal"}
         "WPFCrysisTweaksPresetAdvanced" {Invoke-WPFCrysisPreset -Kind "Tweaks" -Preset "Advanced"}
+        "WPFCrysisTweaksSelectAll" {Invoke-WPFCrysisSelectAll -Kind "Tweaks"}
         "WPFCrysisTweaksApplySelected" {Invoke-WPFCrysisApply -Kind "Tweaks"}
         "WPFCrysisTweaksUndoSelected" {Invoke-WPFCrysisApply -Kind "Tweaks" -Undo}
         "WPFToggleDryRun" {Switch-KaanDryRun}
@@ -477,6 +479,40 @@ function Invoke-WPFCrysisPreset {
         Invoke-WPFPresets -preset $keys -imported $true -checkboxfilterpattern "**"
     }
     Write-WinUtilLog -Component "Presets" -Message "'$($presetProperty.Name)' hazir ayarindan $($keys.Count) Crysis$Kind ogesi secildi."
+}
+
+function Invoke-WPFCrysisSelectAll {
+    <#
+    .SYNOPSIS
+        Selects all checkbox entries on the CrysisTweaks or CrysisConfig tab.
+    #>
+    param(
+        [Parameter(Mandatory)][ValidateSet("Tweaks", "Configs")][string]$Kind
+    )
+
+    $configData = if ($Kind -eq "Tweaks") { $sync.configs.crysistweaks } else { $sync.configs.crysisconfig }
+    if ($null -eq $configData) { return }
+
+    $keys = [System.Collections.Generic.List[string]]::new()
+    foreach ($panelProp in $configData.PSObject.Properties) {
+        $panelObj = $panelProp.Value
+        if ($null -eq $panelObj) { continue }
+        foreach ($catProp in $panelObj.PSObject.Properties) {
+            $catObj = $catProp.Value
+            if ($null -eq $catObj) { continue }
+            foreach ($itemProp in $catObj.PSObject.Properties) {
+                $itemKey = $itemProp.Name
+                if ($sync.ContainsKey($itemKey) -and ($sync.$itemKey -is [System.Windows.Controls.CheckBox])) {
+                    $keys.Add($itemKey)
+                }
+            }
+        }
+    }
+
+    if ($keys.Count -gt 0) {
+        Invoke-WPFPresets -preset $keys -imported $true -checkboxfilterpattern "**"
+    }
+    Write-WinUtilLog -Component "Presets" -Message "Crysis$Kind sekmesindeki $($keys.Count) oge secildi."
 }
 
 function Invoke-WPFCrysisApply {
