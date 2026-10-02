@@ -1316,7 +1316,7 @@
                     Background="{DynamicResource ButtonCrysisTweaksBackgroundColor}" Foreground="{DynamicResource ButtonCrysisTweaksForegroundColor}" FontWeight="Bold" Name="WPFTab8BT">
                     <ToggleButton.Content>
                         <TextBlock FontSize="{DynamicResource TabButtonFontSize}" Background="Transparent" Foreground="{DynamicResource ButtonCrysisTweaksForegroundColor}">
-                            <Underline>K</Underline>rysisTweaks
+                            <Underline>C</Underline>rysisTweaks
                         </TextBlock>
                     </ToggleButton.Content>
                 </ToggleButton>
@@ -2382,6 +2382,7 @@
                                 <Button Name="WPFCrysisTweaksPresetAdvanced" Content="Gelişmiş" Width="80" Margin="3,0,3,0" ToolTip="preset.json'daki Gelişmiş listesinin bu sekmedeki öğelerini seçer; sistemi değiştirmez."/>
                                 <Button Name="WPFCrysisTweaksSelectAll" Content="Tümünü Seç" Width="90" Margin="3,0,3,0" ToolTip="Bu sekmedeki tüm ince ayar öğelerini seçer; sistemi değiştirmez."/>
                                 <Button Name="WPFCrysisTweaksClear" Content="Temizle" Width="80" Margin="3,0,3,0" ToolTip="Bu sekmedeki seçimi kaldırır; sistemi değiştirmez."/>
+                                <Button Name="WPFCrysisTweaksInstallProfile" Content="Powershell Profili Yükle" Width="150" Margin="3,0,3,0" ToolTip="KaanUtil gelişmiş PowerShell profilini (assets\KaanProfile.ps1) sisteme yükler."/>
                                 <Button Name="WPFCrysisTweaksUndoSelected" Content="Seçilenleri Geri Al" Width="150" Margin="3,0,3,0" ToolTip="Seçili CrysisTweaks öğelerini önceki hallerine döndürür."/>
                                 <Button Name="WPFCrysisTweaksApplySelected" Content="Seçilenleri Uygula" Width="150" Margin="3,0,0,0" Style="{StaticResource CrysisPrimaryButtonStyle}"/>
                             </StackPanel>

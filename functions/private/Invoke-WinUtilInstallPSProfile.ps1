@@ -1,4 +1,4 @@
-function Get-WinUtilPowerShell7Path {
+﻿function Get-WinUtilPowerShell7Path {
     $commands = @(Get-Command pwsh -CommandType Application -ErrorAction SilentlyContinue)
     if ($commands.Count -gt 0) {
         foreach ($cmd in $commands) {
@@ -74,45 +74,52 @@ function Invoke-WinUtilInstallPSProfile {
     }
     $profilePath = ([string]$profilePath).Trim()
 
+    $targetProfiles = @($profilePath)
+    $ps5Path = Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'WindowsPowerShell\Microsoft.PowerShell_profile.ps1'
+    if ($targetProfiles -notcontains $ps5Path) {
+        $targetProfiles += $ps5Path
+    }
+
     $content = [IO.File]::ReadAllBytes($sourcePath)
     $sha256 = [System.Security.Cryptography.SHA256]::Create()
     try {
         $expectedHash = [BitConverter]::ToString($sha256.ComputeHash($content))
 
-        if (Test-Path -LiteralPath $profilePath -PathType Leaf) {
-            $currentHash = [BitConverter]::ToString($sha256.ComputeHash([IO.File]::ReadAllBytes($profilePath)))
-            if ([string]::Equals($currentHash, $expectedHash, [StringComparison]::Ordinal)) {
-                Write-WinUtilLog -Component "Feature" -Message "KaanUtil PowerShell profili zaten kurulu: $profilePath"
-                return $true
+        foreach ($target in $targetProfiles) {
+            if (Test-Path -LiteralPath $target -PathType Leaf) {
+                $currentHash = [BitConverter]::ToString($sha256.ComputeHash([IO.File]::ReadAllBytes($target)))
+                if ([string]::Equals($currentHash, $expectedHash, [StringComparison]::Ordinal)) {
+                    Write-WinUtilLog -Component "Feature" -Message "KaanUtil PowerShell profili zaten kurulu: $target"
+                    continue
+                }
+
+                $backupPath = "$target.bak"
+                if (-not (Test-Path -LiteralPath $backupPath)) {
+                    Move-Item -LiteralPath $target -Destination $backupPath -Force -ErrorAction Stop
+                    Write-WinUtilLog -Component "Feature" -Message "Mevcut profil yedeklendi: $backupPath"
+                } else {
+                    # The '.bak' holds the profile from before the first install; do not overwrite it.
+                    $keptPath = "$target.{0}.bak" -f (Get-Date -Format "yyyyMMdd-HHmmss")
+                    Move-Item -LiteralPath $target -Destination $keptPath -Force -ErrorAction Stop
+                    Write-WinUtilLog -Level "WARN" -Component "Feature" -Message "Degistirilen profil ayrica saklandi (kaldirma islemi $backupPath dosyasini geri yukler): $keptPath"
+                }
+            } else {
+                $profileDirectory = Split-Path -Path $target -Parent
+                if (-not (Test-Path -LiteralPath $profileDirectory -PathType Container)) {
+                    New-Item -Path $profileDirectory -ItemType Directory -Force -ErrorAction Stop | Out-Null
+                }
             }
 
-            $backupPath = "$profilePath.bak"
-            if (-not (Test-Path -LiteralPath $backupPath)) {
-                Move-Item -LiteralPath $profilePath -Destination $backupPath -Force -ErrorAction Stop
-                Write-WinUtilLog -Component "Feature" -Message "Mevcut profil yedeklendi: $backupPath"
-            } else {
-                # The '.bak' holds the profile from before the first install; do not overwrite it.
-                $keptPath = "$profilePath.{0}.bak" -f (Get-Date -Format "yyyyMMdd-HHmmss")
-                Move-Item -LiteralPath $profilePath -Destination $keptPath -Force -ErrorAction Stop
-                Write-WinUtilLog -Level "WARN" -Component "Feature" -Message "Degistirilen profil ayrica saklandi (kaldirma islemi $backupPath dosyasini geri yukler): $keptPath"
-            }
-        } else {
-            $profileDirectory = Split-Path -Path $profilePath -Parent
-            if (-not (Test-Path -LiteralPath $profileDirectory -PathType Container)) {
-                New-Item -Path $profileDirectory -ItemType Directory -Force -ErrorAction Stop | Out-Null
+            [IO.File]::WriteAllBytes($target, $content)
+            $writtenHash = [BitConverter]::ToString($sha256.ComputeHash([IO.File]::ReadAllBytes($target)))
+            if (-not [string]::Equals($writtenHash, $expectedHash, [StringComparison]::Ordinal)) {
+                throw "KaanUtil profili yazildi ama icerik dogrulanamadi: $target"
             }
         }
-
-        [IO.File]::WriteAllBytes($profilePath, $content)
-        $writtenHash = [BitConverter]::ToString($sha256.ComputeHash([IO.File]::ReadAllBytes($profilePath)))
     } finally {
         $sha256.Dispose()
     }
 
-    if (-not [string]::Equals($writtenHash, $expectedHash, [StringComparison]::Ordinal)) {
-        throw "KaanUtil profili yazildi ama icerik dogrulanamadi: $profilePath"
-    }
-
-    Write-WinUtilLog -Component "Feature" -Message "KaanUtil PowerShell profili kuruldu: $profilePath. Kullanmak icin yeni bir PowerShell 7 penceresi acin."
+    Write-WinUtilLog -Component "Feature" -Message "KaanUtil PowerShell profili kuruldu: $($targetProfiles -join ', '). Kullanmak icin yeni bir PowerShell penceresi acin."
     return $true
 }

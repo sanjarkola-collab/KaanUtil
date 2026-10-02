@@ -123,3 +123,24 @@ Describe "Import-KaanProfileFunction" {
         lolbas-geri-al | Should -BeNullOrEmpty
     }
 }
+
+Describe "KaanProfile Network and Driver Commands" {
+    It "defines speedtest, speedtest-cli, hiz-capraz, hiz, bufferbloat, and fast in KaanProfile.ps1" {
+        $ast = [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $script:repoRoot 'assets\KaanProfile.ps1'), [ref]$null, [ref]$null)
+        $expected = @('speedtest', 'speedtest-cli', 'hiz-capraz', 'hiz', 'bufferbloat', 'fast', 'driverguncelle', 'driver-eksik', 'driver-liste')
+        foreach ($name in $expected) {
+            $def = $ast.Find({
+                param($node)
+                $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq "global:$name"
+            }, $true)
+            $def | Should -Not -BeNullOrEmpty -Because "global:$name must be defined in KaanProfile.ps1"
+        }
+    }
+
+    It "removes redundant duplicate speedtest aliases" {
+        $content = Get-Content -LiteralPath (Join-Path $script:repoRoot 'assets\KaanProfile.ps1') -Raw -Encoding UTF8
+        foreach ($removed in @('speedtest-all', 'fast-test', 'cloudflare-hiz', 'ookla')) {
+            $content | Should -Not -Match "function\s+global:$removed\b"
+        }
+    }
+}

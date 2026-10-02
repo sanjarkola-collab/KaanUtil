@@ -1,4 +1,4 @@
-﻿#===========================================================================
+#===========================================================================
 # Tests - Work button routing
 
 BeforeAll {
@@ -20,6 +20,7 @@ BeforeAll {
         param($ErrorRecord, $Component, $Context)
     }
     function Invoke-WPFFeatureInstall { }
+    function Invoke-WinUtilInstallPSProfile { }
 }
 
 Describe "Work button preflight" {
@@ -177,6 +178,12 @@ Describe "Switch-driven buttons" {
         Should -Invoke Invoke-WPFPresets -Times 1 -Exactly -ParameterFilter {
             $imported -and $checkboxfilterpattern -eq "WPFTweak*" -and $null -eq $preset
         }
+    }
+
+    It "routes WPFCrysisTweaksInstallProfile to Invoke-WinUtilInstallPSProfile" {
+        Mock Invoke-WinUtilInstallPSProfile { }
+        Invoke-WPFButtonAction -Button "WPFCrysisTweaksInstallProfile"
+        Should -Invoke Invoke-WinUtilInstallPSProfile -Times 1 -Exactly
     }
 
     It "no longer carries the removed upstream and orphaned buttons" {

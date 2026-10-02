@@ -337,6 +337,126 @@ function global:güncelle        { guncelle @args }
 function global:guncelle-tam    { guncelle -Full @args }
 function global:guncelle-sistem { guncelle -Full -IncludeUnknown @args }
 
+# ==============================================================================
+#  SURUCU (DRIVER) GUNCELLEME VE DONANIM DENETIMI
+# ==============================================================================
+
+function global:driverguncelle {
+    <#
+    .SYNOPSIS
+        Windows Update ve Microsoft Update uzerinden suruculeri (Category Drivers) denetler ve yukler.
+    .PARAMETER AutoReboot
+        Gerekliyse sistemi otomatik yeniden baslatir.
+    .PARAMETER ListOnly
+        Yukleme yapmadan sadece guncellenebilir suruculeri listeler.
+    #>
+    [CmdletBinding()]
+    param(
+        [switch]$AutoReboot,
+        [switch]$ListOnly
+    )
+
+    Write-Host ""
+    Write-Host "  ==========================================================================" -ForegroundColor Cyan
+    Write-Host "   [DRIVER GUNCELLE] Windows & Microsoft Update Surucu Guncelleme Servisi" -ForegroundColor White
+    Write-Host "  ==========================================================================" -ForegroundColor Cyan
+
+    $isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+    if (-not $isAdmin) {
+        Write-Host "  [!] 'driverguncelle' yonetici haklari gerektirir. Yonetici konsolu baslatiliyor..." -ForegroundColor Yellow
+        $argList = "-NoProfile -Command `"`$Host.UI.RawUI.WindowTitle='KaanUtil Driver Guncelle'; driverguncelle $(if ($AutoReboot) { '-AutoReboot' }) $(if ($ListOnly) { '-ListOnly' }); Write-Host '`nIslem tamamlandi. Cikmak icin bir tusa basin...'; [Console]::ReadKey()`""
+        Start-Process -FilePath "pwsh" -ArgumentList $argList -Verb RunAs -ErrorAction SilentlyContinue
+        return
+    }
+
+    # PSWindowsUpdate modulu kontrolu
+    if (-not (Get-Module -ListAvailable -Name PSWindowsUpdate)) {
+        Write-Host "  * PSWindowsUpdate modulu bulunamadi. PSGallery uzerinden kuruluyor..." -ForegroundColor Yellow
+        try {
+            [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+            Install-PackageProvider -Name NuGet -MinimumVersion 2.8.5.201 -Force -Scope CurrentUser -ErrorAction SilentlyContinue | Out-Null
+            Install-Module PSWindowsUpdate -Force -Scope CurrentUser -SkipPublisherCheck -Confirm:$false
+            Write-Host "  [OK] PSWindowsUpdate modulu basariyla kuruldu." -ForegroundColor Green
+        } catch {
+            Write-Host "  [HATA] PSWindowsUpdate modulu kurulamadi: $($_.Exception.Message)" -ForegroundColor Red
+            return
+        }
+    }
+
+    try {
+        Import-Module PSWindowsUpdate -Force -ErrorAction Stop
+    } catch {
+        Write-Host "  [HATA] PSWindowsUpdate modulu ice aktarilamadi: $($_.Exception.Message)" -ForegroundColor Red
+        return
+    }
+
+    Write-Host "  * Microsoft Update uzerinden surucu guncellemeleri denetleniyor..." -ForegroundColor Cyan
+
+    try {
+        if ($ListOnly) {
+            Get-WindowsUpdate -MicrosoftUpdate -Category Drivers
+        } else {
+            if ($AutoReboot) {
+                Write-Host "  * Suruculer yukleniyor (Gerekirse otomatik yeniden baslatma aktif)..." -ForegroundColor Yellow
+                Get-WindowsUpdate -MicrosoftUpdate -Category Drivers -Install -AcceptAll -AutoReboot
+            } else {
+                Write-Host "  * Suruculer yukleniyor (Otomatik yeniden baslatma kapali)..." -ForegroundColor Yellow
+                Get-WindowsUpdate -MicrosoftUpdate -Category Drivers -Install -AcceptAll
+            }
+            Write-Host "  [OK] Surucu guncelleme islemi tamamlandi." -ForegroundColor Green
+        }
+    } catch {
+        Write-Host "  [HATA] Surucu guncelleme sirasinda hata olustu: $($_.Exception.Message)" -ForegroundColor Red
+    }
+}
+
+function global:driver-eksik {
+    <#
+    .SYNOPSIS
+        Durumu 'OK' olmayan, eksik veya arizali PnP aygitlarini listeler.
+    #>
+    [CmdletBinding()]
+    param([switch]$Detailed)
+
+    Write-Host ""
+    Write-Host "  ==========================================================================" -ForegroundColor Cyan
+    Write-Host "   [DRIVER EKSIK] Eksik veya Sorunlu PnP Aygitlari (Status != OK)" -ForegroundColor White
+    Write-Host "  ==========================================================================" -ForegroundColor Cyan
+
+    $devices = @(Get-PnpDevice | Where-Object { $_.Status -ne "OK" })
+    if ($devices.Count -eq 0) {
+        Write-Host "  [OK] Tum PnP aygitlar saglikli durumda (Eksik surucu yok)." -ForegroundColor Green
+        return
+    }
+
+    if ($Detailed) {
+        $devices | Select-Object Status, Class, FriendlyName, InstanceId | Format-List
+    } else {
+        $devices | Format-Table Status, Class, FriendlyName, InstanceId -AutoSize
+        Write-Host "  (Daha detayli aygit listesi icin: driver-eksik -Detailed)" -ForegroundColor DarkGray
+    }
+}
+
+function global:driver-liste {
+    <#
+    .SYNOPSIS
+        Windows tarafindan taninan imzali suruculeri listeler.
+    #>
+    [CmdletBinding()]
+    param([string]$Filter)
+
+    Write-Host ""
+    Write-Host "  ==========================================================================" -ForegroundColor Cyan
+    Write-Host "   [DRIVER LISTE] Windows Imzali Suruculer (Win32_PnPSignedDriver)" -ForegroundColor White
+    Write-Host "  ==========================================================================" -ForegroundColor Cyan
+
+    $query = Get-CimInstance Win32_PnPSignedDriver | Where-Object { $_.DeviceName }
+    if ($Filter) {
+        $query = $query | Where-Object { $_.DeviceName -like "*$Filter*" -or $_.Manufacturer -like "*$Filter*" }
+    }
+    $query | Select-Object DeviceName, DriverVersion, Manufacturer | Sort-Object DeviceName | Format-Table -AutoSize
+}
+
 # OTOKAPAT: Zaman Ayarli Guvenli Kapatma (Orn: otokapat 2 dk, otokapat 45m, otokapat 23:30)
 function global:otokapat {
     <#
@@ -423,12 +543,12 @@ function global:iptalkapat {
 }
 # ==============================================================================
 # ==============================================================================
-#  SPEEDTEST / HIZ: 3 Motorlu Çapraz Doğrulama Ağ ve Hız Testi
+#  HIZ-CAPRAZ: 3 Motorlu Çapraz Doğrulama Ağ ve Hız Testi
 #  1. Ookla Speedtest CLI: Yerel ISS ara bağlantı kapasitesi ve ham hız
 #  2. Cloudflare (speed.cloudflare.com): Bufferbloat, çok boyutlu paket davranışı ve yük altı gecikme
 #  3. Fast.com (Netflix CDN): Netflix Open Connect CDN ile ISS video throttling (kısıtlama) tespiti
 # ==============================================================================
-function global:speedtest {
+function global:hiz-capraz {
     <#
     .SYNOPSIS
         3 motorlu senkronize capraz dogrulama hiz testi:
@@ -894,14 +1014,58 @@ function global:speedtest {
         }
     }
 }
-function global:hiz            { speedtest @args }
-function global:hiz-capraz     { speedtest -CrossValidate @args }
-function global:speedtest-all  { speedtest -CrossValidate @args }
-function global:fast           { speedtest -FastOnly @args }
-function global:fast-test      { speedtest -FastOnly @args }
-function global:cloudflare-hiz { speedtest -CloudflareOnly @args }
-function global:bufferbloat    { speedtest -CloudflareOnly @args }
-function global:ookla          { speedtest -OoklaOnly @args }
+function global:hiz         { hiz-capraz @args }
+function global:bufferbloat { hiz-capraz -CloudflareOnly @args }
+function global:fast        { hiz-capraz -FastOnly @args }
+
+# ==============================================================================
+#  SPEEDTEST: Resmi Ookla Speedtest CLI Dogrudan Calistirici
+# ==============================================================================
+function global:speedtest {
+    <#
+    .SYNOPSIS
+        Resmi Ookla Speedtest CLI istemcisini dogrudan calistirir ve detayli ag verisi sunar.
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(ValueFromRemainingArguments = $true)]
+        [string[]]$CliArgs
+    )
+
+    $speedtestCmd = Get-Command speedtest.exe -ErrorAction SilentlyContinue
+    $speedtestExe = if ($speedtestCmd) { $speedtestCmd.Source } else { $null }
+    if (-not $speedtestExe) {
+        $candidates = @(
+            "$env:LOCALAPPDATA\Microsoft\WinGet\Links\speedtest.exe",
+            "$env:ProgramFiles\Speedtest\speedtest.exe",
+            "$env:LOCALAPPDATA\Programs\speedtest\speedtest.exe"
+        )
+        foreach ($cand in $candidates) {
+            if (Test-Path -LiteralPath $cand) { $speedtestExe = $cand; break }
+        }
+    }
+
+    if (-not $speedtestExe) {
+        Write-Host "  [!] Ookla Speedtest CLI bulunamadi. WinGet uzerinden kuruluyor..." -ForegroundColor Yellow
+        try {
+            winget install --id Ookla.Speedtest --silent --accept-source-agreements --accept-package-agreements | Out-Null
+            $cand = "$env:LOCALAPPDATA\Microsoft\WinGet\Links\speedtest.exe"
+            if (Test-Path -LiteralPath $cand) { $speedtestExe = $cand }
+        } catch { }
+    }
+
+    if ($speedtestExe -and (Test-Path -LiteralPath $speedtestExe)) {
+        if ($CliArgs -and $CliArgs.Count -gt 0) {
+            & $speedtestExe @CliArgs
+        } else {
+            & $speedtestExe --accept-license --accept-gdpr
+        }
+    } else {
+        Write-Host "  [HATA] Ookla Speedtest CLI yuklenemedi. 'winget install Ookla.Speedtest' ile kurabilirsiniz." -ForegroundColor Red
+        Write-Host "  * Alternatif olarak 3 motorlu capraz testi calistirabilirsiniz: hiz-capraz" -ForegroundColor Cyan
+    }
+}
+function global:speedtest-cli { speedtest @args }
 
 function global:dnstest {
     <#
@@ -2216,9 +2380,16 @@ function global:yardim {
     Write-Host "   * snapshot        : " -NoNewline -ForegroundColor Yellow; Write-Host "Mevcut sistem ayarlarini JSON olarak yedekler (deterministik rollback)" -ForegroundColor Gray
     Write-Host "   * rollback        : " -NoNewline -ForegroundColor Yellow; Write-Host "En son snapshot'tan sistem ayarlarini geri yukler" -ForegroundColor Gray
 
+    Write-Host "`n  [SURUCU & DONANIM GUNCELLEME]" -ForegroundColor DarkCyan
+    Write-Host "   * driverguncelle  : " -NoNewline -ForegroundColor Yellow; Write-Host "Microsoft Update uzerinden suruculeri yukler (-AutoReboot, -ListOnly)" -ForegroundColor Gray
+    Write-Host "   * driver-eksik    : " -NoNewline -ForegroundColor Yellow; Write-Host "Durumu 'OK' olmayan, eksik veya arizali PnP aygitlarini listeler" -ForegroundColor Gray
+    Write-Host "   * driver-liste    : " -NoNewline -ForegroundColor Yellow; Write-Host "Windows imzali tum donanim suruculerini surumleriyle listeler" -ForegroundColor Gray
+
     Write-Host "`n  [PERFORMANS & OYUN]" -ForegroundColor DarkCyan
-    Write-Host "   * hiz / speedtest : " -NoNewline -ForegroundColor Yellow; Write-Host "Ookla, Cloudflare & Fast.com 3 motorlu capraz dogrulama hiz testi" -ForegroundColor Gray
-    Write-Host "   * hiz-capraz      : " -NoNewline -ForegroundColor Yellow; Write-Host "3'lu capraz dogrulama HUD: Yerel ISS, Bufferbloat ve Netflix throttling" -ForegroundColor Gray
+    Write-Host "   * speedtest       : " -NoNewline -ForegroundColor Yellow; Write-Host "Resmi Ookla Speedtest CLI ile direkt ve detayli ag hiz olcumu" -ForegroundColor Gray
+    Write-Host "   * speedtest-cli   : " -NoNewline -ForegroundColor Yellow; Write-Host "Ookla Speedtest CLI dogrudan calistirici" -ForegroundColor Gray
+    Write-Host "   * hiz-capraz / hiz: " -NoNewline -ForegroundColor Yellow; Write-Host "Ookla + Cloudflare + Fast.com 3 motorlu capraz test ve bufferbloat" -ForegroundColor Gray
+    Write-Host "   * bufferbloat     : " -NoNewline -ForegroundColor Yellow; Write-Host "Cloudflare yuk altinda gecikme ve tampon bellek siskinligi olcumu" -ForegroundColor Gray
     Write-Host "   * fast            : " -NoNewline -ForegroundColor Yellow; Write-Host "Fast.com (Netflix CDN) video akis hizi ve ISS bant daraltma testi" -ForegroundColor Gray
     Write-Host "   * pingzero        : " -NoNewline -ForegroundColor Yellow; Write-Host "CS2, Valorant, Blizzard, Cloudflare ve Google canli oyun ping/jitter testi" -ForegroundColor Gray
     Write-Host "   * gameboost / oyun: " -NoNewline -ForegroundColor Yellow; Write-Host "Standby RAM bosaltir, DNS sifirlar, Max FPS oyun modunu acar" -ForegroundColor Gray

@@ -37,7 +37,7 @@
     $workButtons = @(
         "WPFInstallUpgrade", "WPFAddUltPerf", "WPFRemoveUltPerf",
         "WPFUpdatesdefault", "WPFUpdatesdisable", "WPFUpdatessecurity",
-        "WPFGetInstalledAppx", "WPFClearPackageCache"
+        "WPFGetInstalledAppx", "WPFClearPackageCache", "WPFCrysisTweaksInstallProfile"
     )
 
     $featureEntry = $sync.configs.feature.$Button
@@ -271,6 +271,7 @@ function Invoke-WPFButtonAction {
         "WPFCrysisTweaksSelectAll" {Invoke-WPFCrysisSelectAll -Kind "Tweaks"}
         "WPFCrysisTweaksApplySelected" {Invoke-WPFCrysisApply -Kind "Tweaks"}
         "WPFCrysisTweaksUndoSelected" {Invoke-WPFCrysisApply -Kind "Tweaks" -Undo}
+        "WPFCrysisTweaksInstallProfile" {Invoke-WinUtilInstallPSProfile}
         "WPFToggleDryRun" {Switch-KaanDryRun}
         "WPFDriverStatusRefresh" {Update-KaanDriverStatusPanel -Force}
         "WPFInstall" {Invoke-WPFInstall}
