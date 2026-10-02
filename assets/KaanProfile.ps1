@@ -385,7 +385,8 @@ function global:driverguncelle {
     if (-not $isAdmin) {
         Write-Host "  [!] 'driverguncelle' yonetici haklari gerektirir. Yonetici konsolu baslatiliyor..." -ForegroundColor Yellow
         $argList = "-NoProfile -Command `"`$Host.UI.RawUI.WindowTitle='KaanUtil Driver Guncelle'; driverguncelle $(if ($AutoReboot) { '-AutoReboot' }) $(if ($ListOnly) { '-ListOnly' }); Write-Host '`nIslem tamamlandi. Cikmak icin bir tusa basin...'; [Console]::ReadKey()`""
-        Start-Process -FilePath "pwsh" -ArgumentList $argList -Verb RunAs -ErrorAction SilentlyContinue
+        $psExe = if (Get-Command pwsh -ErrorAction SilentlyContinue) { "pwsh" } else { "powershell" }
+        Start-Process -FilePath $psExe -ArgumentList $argList -Verb RunAs -ErrorAction SilentlyContinue
         return
     }
 
