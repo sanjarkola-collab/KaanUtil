@@ -1,4 +1,4 @@
-﻿function Set-WinUtilRegistry {
+function Set-WinUtilRegistry {
     <#
 
     .SYNOPSIS
@@ -41,24 +41,28 @@
             Write-Host "Set $Path\$Name to $Value"
             Write-WinUtilLog -Component "Registry" -Message "Setting $Path\$Name ($Type) to $Value"
             Set-ItemProperty -Path $Path -Name $Name -Type $Type -Value $Value -Force -ErrorAction Stop | Out-Null
+            
+            # T006: Registry verification
+            $verify = Get-ItemProperty -Path $Path -Name $Name -ErrorAction SilentlyContinue
+            if ($null -eq $verify -or [string]$verify.$Name -ne [string]$Value) {
+                throw "Registry value $Path\$Name could not be verified after write."
+            }
         }
         else{
             Write-Host "Remove $Path\$Name"
             Write-WinUtilLog -Component "Registry" -Message "Removing $Path\$Name"
             Remove-ItemProperty -Path $Path -Name $Name -Force -ErrorAction Stop | Out-Null
+            
+            # T006: Registry verification
+            $verify = Get-ItemProperty -Path $Path -Name $Name -ErrorAction SilentlyContinue
+            if ($null -ne $verify -and $null -ne $verify.$Name) {
+                throw "Registry value $Path\$Name still exists after removal attempt."
+            }
         }
-    } catch [System.Security.SecurityException] {
-        Write-Warning "Unable to set $Path\$Name to $Value due to a Security Exception."
-        Write-WinUtilLog -Level "ERROR" -Component "Registry" -Message "Security exception while changing $Path\$Name to $Value`: $($psitem.Exception.Message)"
-    } catch [System.Management.Automation.ItemNotFoundException] {
-        Write-Warning $psitem.Exception.ErrorRecord
-        Write-WinUtilLog -Level "ERROR" -Component "Registry" -Message "Registry item not found while changing $Path\$Name`: $($psitem.Exception.Message)"
-    } catch [System.UnauthorizedAccessException] {
-       Write-Warning $psitem.Exception.Message
-       Write-WinUtilLog -Level "ERROR" -Component "Registry" -Message "Unauthorized while changing $Path\$Name`: $($psitem.Exception.Message)"
     } catch {
-        Write-Warning "Unable to set $Name due to unhandled exception."
-        Write-Warning $psitem.Exception.StackTrace
-        Write-WinUtilLog -Level "ERROR" -Component "Registry" -Message "Unhandled exception while changing $Path\$Name`: $($psitem.Exception.Message)"
+        $errMsg = "Unable to set $Path\$Name to $Value`: $($_.Exception.Message)"
+        Write-Warning $errMsg
+        Write-WinUtilLog -Level "ERROR" -Component "Registry" -Message $errMsg
+        throw
     }
 }
