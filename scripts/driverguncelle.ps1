@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     driverguncelle - Windows sıfırlama / temiz kurulum sonrası eksik sürücüleri bulur ve onarır.
 

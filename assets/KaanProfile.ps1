@@ -1,4 +1,4 @@
-# ==============================================================================
+﻿# ==============================================================================
 #  KAANUTIL MASTERPIECE POWERSHELL PROFILE (v4.1 RESILIENT EDITION)
 #  DOCTRINE: Low Ping | High FPS | Zero DNS Leaks | Zero Stall Omni-Updater
 # ==============================================================================
@@ -474,7 +474,7 @@ function global:driver-liste {
 
     $query = Get-CimInstance Win32_PnPSignedDriver | Where-Object { $_.DeviceName }
     if ($Filter) {
-        $query = $query | Where-Object { $_.DeviceName -like "*$Filter*" -or $_.Manufacturer -like "*$Filter*" }
+        $query = $query | Where-Object { ($null -ne $_.DeviceName -and $_.DeviceName.ToLowerInvariant().Contains($Filter.ToLowerInvariant())) -or ($null -ne $_.Manufacturer -and $_.Manufacturer.ToLowerInvariant().Contains($Filter.ToLowerInvariant())) }
     }
     $query | Select-Object DeviceName, DriverVersion, Manufacturer | Sort-Object DeviceName | Format-Table -AutoSize
 }
@@ -814,7 +814,7 @@ function global:hiz-capraz {
                         $ulBytesArr = [byte[]]::new($ulPayload)
                         (New-Object Random).NextBytes($ulBytesArr)
                         $content = [System.Net.Http.ByteArrayContent]::new($ulBytesArr)
-                        $ulResp = $httpClient.PostAsync("$baseUrl/upload.php", $content).GetAwaiter().GetResult()
+                        try { $ulResp = $httpClient.PostAsync("$baseUrl/upload.php", $content).GetAwaiter().GetResult() } finally { $content.Dispose() }
                         $ulSw.Stop()
                         if ($ulResp.IsSuccessStatusCode) { $ulSuccess = $true }
                     } catch { $ulSw.Stop() }
@@ -941,7 +941,7 @@ function global:hiz-capraz {
             $uDummy = [byte[]]::new(4000000)
             (New-Object Random).NextBytes($uDummy)
             $uContent = [System.Net.Http.ByteArrayContent]::new($uDummy)
-            $uResp = $httpClient.PostAsync("https://speed.cloudflare.com/__up", $uContent).GetAwaiter().GetResult()
+            try { $uResp = $httpClient.PostAsync("https://speed.cloudflare.com/__up", $uContent).GetAwaiter().GetResult() } finally { $uContent.Dispose() }
             $cfUlSw.Stop()
             if ($uResp.IsSuccessStatusCode) { $cfUlSuccess = $true }
         } catch { $cfUlSw.Stop() }
@@ -1239,6 +1239,7 @@ function global:waveform {
         }
         $ulSw.Stop()
         $null = try { $ulTask.GetAwaiter().GetResult() } catch { }
+        if ($uContent) { $uContent.Dispose() }
         $ulMbps = if ($ulSw.Elapsed.TotalSeconds -gt 0) {
             [math]::Round((($ulPayloadBytes * 8) / 1000000) / $ulSw.Elapsed.TotalSeconds, 2)
         } else { 0.0 }
@@ -1555,7 +1556,7 @@ function global:dnsleaktest {
         $nextDnsInfo = Invoke-RestMethod -Uri "https://test.nextdns.io" -TimeoutSec 4 -ErrorAction Stop
     } catch {
         try {
-            $html = (Invoke-WebRequest -Uri "https://test.nextdns.io" -UseBasicParsing -TimeoutSec 3 -ErrorAction Stop).Content
+            $resp = Invoke-WebRequest -Uri "https://test.nextdns.io" -UseBasicParsing -TimeoutSec 3 -ErrorAction Stop; try { $html = if ($resp) { $resp.Content } else { "" } } finally { if ($resp -is [IDisposable]) { $resp.Dispose() } }
             if ($html -match 'https://([a-z0-9]+\.test\.nextdns\.io)/') {
                 $nextDnsInfo = Invoke-RestMethod -Uri $Matches[0] -TimeoutSec 3 -ErrorAction Stop
             }
@@ -2143,7 +2144,7 @@ function global:venv {
 # Git Hizli Kisayollari
 function global:gs { git status -sb }
 function global:ga { git add -A }
-function global:gc ([string]$msg = "update") { git commit -m $msg }
+function global:gcommit ([string]$msg = "update") { git commit -m $msg }
 function global:gp { git push }
 function global:gl { git log --oneline -n 10 }
 function global:gd { git diff }
@@ -2828,7 +2829,7 @@ function global:yardim {
     Write-Host "   * waveform        : " -NoNewline -ForegroundColor Yellow; Write-Host "Waveform Bufferbloat CLI testi (Yuklu gecikme ve A+ - F notu | -Web)" -ForegroundColor Gray
     Write-Host "   * bufferbloat     : " -NoNewline -ForegroundColor Yellow; Write-Host "Bufferbloat olcumu (Waveform CLI veya -Cross ile Cloudflare)" -ForegroundColor Gray
     Write-Host "   * tracerate       : " -NoNewline -ForegroundColor Yellow; Write-Host "Python/Rich ag ve bufferbloat tanisi (DNS, jitter, edge routing | trace-rate)" -ForegroundColor Gray
-    Write-Host "   * pongspeedtest   : " -NoNewline -ForegroundColor Yellow; Write-Host "Canli oyun sunucu roundtrip gecikme ve ag kalitesi (pingzero)" -ForegroundColor Gray
+    Write-Host "   * pongspeedtest   : " -NoNewline -ForegroundColor Yellow; Write-Host "Canli oyun sunucu roundtrip gecikme (pingzero alias)" -ForegroundColor Gray
     Write-Host "   * fast            : " -NoNewline -ForegroundColor Yellow; Write-Host "Fast.com (Netflix CDN) video akis hizi ve ISS bant daraltma testi" -ForegroundColor Gray
     Write-Host "   * pingzero        : " -NoNewline -ForegroundColor Yellow; Write-Host "CS2, Valorant, Blizzard, Cloudflare ve Google canli oyun ping/jitter testi" -ForegroundColor Gray
     Write-Host "   * gameboost / oyun: " -NoNewline -ForegroundColor Yellow; Write-Host "Standby RAM bosaltir, DNS sifirlar, Max FPS oyun modunu acar" -ForegroundColor Gray
