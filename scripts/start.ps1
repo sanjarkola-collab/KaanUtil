@@ -435,6 +435,13 @@ $logdir = "$winutildir\logs"
 # Start-Transcript fails outright when the directory is missing, which is every first run
 if (-not (Test-Path $logdir)) {
     New-Item -ItemType Directory -Path $logdir -Force | Out-Null
+} else {
+    # T009: Log rotation (delete logs older than 30 days)
+    try {
+        Get-ChildItem -LiteralPath $logdir -Filter "winutil_*.log" -ErrorAction SilentlyContinue |
+            Where-Object { $_.LastWriteTime -lt (Get-Date).AddDays(-30) } |
+            Remove-Item -Force -ErrorAction SilentlyContinue
+    } catch { }
 }
 # Keep console output and structured entries in the path reported to the user. Write-WinUtilLog
 # writes through the host while this transcript owns the file, avoiding competing file handles.

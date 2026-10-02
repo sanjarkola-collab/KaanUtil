@@ -63,7 +63,7 @@ function Invoke-WinUtilSSHServer {
         })
 
         if ($keysToMove.Count -gt 0) {
-            Add-Content -Path $authorizedKeysPath -Value $keysToMove
+            Add-Content -Path $authorizedKeysPath -Value $keysToMove -Encoding UTF8
             Write-Host "Moved $($keysToMove.Count) key(s) from $profileKeysPath to $authorizedKeysPath."
         }
     }
@@ -83,7 +83,7 @@ function Invoke-WinUtilSSHServer {
     Set-Acl -Path $authorizedKeysPath -AclObject $acl
 
     if ($configWasOverridden) {
-        Set-Content -Path $sshdConfigPath -Value $restoredContent -Force
+        Set-Content -Path $sshdConfigPath -Value $restoredContent -Force -Encoding UTF8
         Write-Host "Restored the administrator key file setting in sshd_config."
         Restart-Service -Name sshd -Force
     }
