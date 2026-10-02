@@ -457,6 +457,44 @@ function global:driver-liste {
     $query | Select-Object DeviceName, DriverVersion, Manufacturer | Sort-Object DeviceName | Format-Table -AutoSize
 }
 
+function global:drivermanager {
+    <#
+    .SYNOPSIS
+        KaanUtil Driver Manager: Windows donanim ve surucu analiz, onarim ve guncelleme aracini calistirir.
+    .EXAMPLE
+        drivermanager
+        drivermanager -Mode Scan
+        drivermanager -Mode DryRun
+        drivermanager -Mode Update
+        drivermanager -Mode Repair
+        drivermanager -Mode Report -ExportJson -ExportHtml
+    #>
+    $root = Get-KaanProfileRoot
+    $dmPath = if ($root) { Join-Path $root "tools\DriverManager.ps1" } else { $null }
+    if (-not $dmPath -or -not (Test-Path -LiteralPath $dmPath)) {
+        $candidates = @(
+            "$env:USERPROFILE\Desktop\KaanUtil\tools\DriverManager.ps1",
+            ".\tools\DriverManager.ps1",
+            "..\tools\DriverManager.ps1"
+        )
+        foreach ($c in $candidates) {
+            if (Test-Path -LiteralPath $c) { $dmPath = (Resolve-Path $c).Path; break }
+        }
+    }
+
+    if (-not $dmPath -or -not (Test-Path -LiteralPath $dmPath)) {
+        Write-Host "  [HATA] tools\DriverManager.ps1 bulunamadi." -ForegroundColor Red
+        return
+    }
+
+    if ($args.Count -gt 0) {
+        & $dmPath @args
+    } else {
+        & $dmPath -Mode Menu
+    }
+}
+function global:driver-manager { drivermanager @args }
+
 # OTOKAPAT: Zaman Ayarli Guvenli Kapatma (Orn: otokapat 2 dk, otokapat 45m, otokapat 23:30)
 function global:otokapat {
     <#
@@ -2367,7 +2405,7 @@ function global:kaangui { kaanutil -Gui }
 function global:yardim {
     Write-Host ""
     Write-Host "  ==========================================================================" -ForegroundColor Cyan
-    Write-Host "   KAANUTIL PRO - TEMEL KOMUT KILAVUZU" -ForegroundColor White
+    Write-Host "   ARSENIK - TEMEL KOMUT KILAVUZU" -ForegroundColor White
     Write-Host "  ==========================================================================" -ForegroundColor Cyan
 
     Write-Host "  [YONETIM & SISTEM]" -ForegroundColor DarkCyan
@@ -2381,6 +2419,7 @@ function global:yardim {
     Write-Host "   * rollback        : " -NoNewline -ForegroundColor Yellow; Write-Host "En son snapshot'tan sistem ayarlarini geri yukler" -ForegroundColor Gray
 
     Write-Host "`n  [SURUCU & DONANIM GUNCELLEME]" -ForegroundColor DarkCyan
+    Write-Host "   * drivermanager   : " -NoNewline -ForegroundColor Yellow; Write-Host "Gelismis surucu yoneticisi (-Mode Menu/Scan/DryRun/Update/Repair/Report)" -ForegroundColor Gray
     Write-Host "   * driverguncelle  : " -NoNewline -ForegroundColor Yellow; Write-Host "Microsoft Update uzerinden suruculeri yukler (-AutoReboot, -ListOnly)" -ForegroundColor Gray
     Write-Host "   * driver-eksik    : " -NoNewline -ForegroundColor Yellow; Write-Host "Durumu 'OK' olmayan, eksik veya arizali PnP aygitlarini listeler" -ForegroundColor Gray
     Write-Host "   * driver-liste    : " -NoNewline -ForegroundColor Yellow; Write-Host "Windows imzali tum donanim suruculerini surumleriyle listeler" -ForegroundColor Gray
@@ -2440,4 +2479,4 @@ function global:yardim {
 }
 
 # Karsilama
-Write-Host "  [OK] KaanUtil Pro Aktif! Komutlar icin: yardim" -ForegroundColor DarkCyan
+Write-Host "  [OK] arsenik Aktif! Komutlar icin: yardim" -ForegroundColor DarkCyan

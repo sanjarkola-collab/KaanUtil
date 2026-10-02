@@ -127,7 +127,7 @@ Describe "Import-KaanProfileFunction" {
 Describe "KaanProfile Network and Driver Commands" {
     It "defines speedtest, speedtest-cli, hiz-capraz, hiz, bufferbloat, and fast in KaanProfile.ps1" {
         $ast = [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $script:repoRoot 'assets\KaanProfile.ps1'), [ref]$null, [ref]$null)
-        $expected = @('speedtest', 'speedtest-cli', 'hiz-capraz', 'hiz', 'bufferbloat', 'fast', 'driverguncelle', 'driver-eksik', 'driver-liste')
+        $expected = @('speedtest', 'speedtest-cli', 'hiz-capraz', 'hiz', 'bufferbloat', 'fast', 'driverguncelle', 'driver-eksik', 'driver-liste', 'drivermanager', 'driver-manager')
         foreach ($name in $expected) {
             $def = $ast.Find({
                 param($node)
