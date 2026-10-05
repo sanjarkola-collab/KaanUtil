@@ -139,6 +139,16 @@ function Invoke-KaanCrysisTweak {
         "WPFTweaksMmcssResponsiveness" {
             if (-not (Set-KaanMmcssResponsiveness -Undo:$Undo -DryRun:$isDryRun)) { return $false }
         }
+        "WPFTweaksMmcssGameTuning" {
+            if ($Undo) { $mmcssResult = Restore-KaanMmcssTuning -DryRun:$isDryRun }
+            else { $mmcssResult = Set-KaanMmcssTuning -DryRun:$isDryRun }
+            if (Test-KaanActionFailed $mmcssResult) { return $false }
+        }
+        "WPFTweaksDiscordTokenProtector" {
+            if ($Undo) { $tokenResult = Undo-KaanDiscordTokenProtector -DryRun:$isDryRun }
+            else { $tokenResult = Invoke-KaanDiscordTokenProtector -DryRun:$isDryRun }
+            if (Test-KaanActionFailed $tokenResult) { return $false }
+        }
         "WPFTweaksCopilotRemove" {
             if (-not (Set-KaanCopilotState -Undo:$Undo -DryRun:$isDryRun)) { return $false }
         }

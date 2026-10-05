@@ -9,6 +9,7 @@ BeforeAll {
     . (Join-Path $script:repoRoot "functions\private\Get-KaanOriginalBackupFile.ps1")
     function Write-KaanUiLog { param($Level, $Component, $Message) }
     function Restore-KaanPolicyBundle { param($BundleName, $Component, [switch]$DryRun) $true }
+    function Restore-KaanMmcssTuning { param([switch]$DryRun) $true }
     function Get-KaanBackupRoot { $script:backupRoot }
     if (-not (Get-Command -Name Set-NetAdapterRss -ErrorAction SilentlyContinue)) {
         function Set-NetAdapterRss { param($Name, $Enabled, [switch]$NoRestart, $BaseProcessorNumber) }

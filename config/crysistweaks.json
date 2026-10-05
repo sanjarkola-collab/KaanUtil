@@ -163,6 +163,20 @@
     "Order": "14",
     "Category": "Temel Cekirdek & Gecikme"
   },
+  "WPFTweaksMmcssGameTuning": {
+    "Content": "MMCSS 'Games' profili: rekabetci oyun onceligi",
+    "Description": "MMCSS Games gorevini Priority=6, Scheduling Category=High, SFIO Priority=High yapar; GPU Priority varsayilan 8'de tutulur (belgede 'henuz kullanilmiyor'). Yalniz kendini MMCSS'e Games olarak kaydeden thread'leri etkiler; CS2/Valorant icin olculmemistir. Geri alma Windows fabrika degerlerini yazar (2, Medium, Normal). SystemResponsiveness bu ayarda DEGILDIR.",
+    "Icon": "🎯",
+    "Chip": "latency",
+    "Tags": ["Latency", "GPU", "Reversible"],
+    "Risk": "safe",
+    "Source": "MS Learn: Multimedia Class Scheduler Service - Tasks anahtari degerleri ve varsayilanlari",
+    "Panel": "0",
+    "function": "Invoke-KaanCrysisTweak",
+    "Type": "Checkbox",
+    "Order": "16",
+    "Category": "Temel Cekirdek & Gecikme"
+  },
   "WPFTweaksGameDVR": {
     "Content": "Xbox Game Bar arka plan kaydini (GameDVR) kapat",
     "Description": "GameDVR arka plan kaydini kapatir: GameDVR_Enabled=0, AppCaptureEnabled=0 (ikisi birlikte gerekir), ses ve imlec yakalama kapali, AllowGameDVR ilkesi 0. Windows Oyun Modu bu ayarin parcasi degildir; o 'Windows Oyun Modu (Game Mode)' anahtarindadir.",
@@ -609,6 +623,20 @@
         "OriginalValue": "<RemoveEntry>"
       }
     ]
+  },
+  "WPFTweaksDiscordTokenProtector": {
+    "Content": "Discord / Telegram / Session oturum klasoru korumasi",
+    "Description": "Discord (Local Storage\\leveldb), Telegram Desktop (tdata) ve Session oturum klasorlerinde mirasi keser, yalniz kullanici/SYSTEM/Administrators birakir ve okumalari denetime alir (Guvenlik olayi 4663; Canli Guvenlik Paneli istemci disi okuyuculari gosterir). Ayni kullanici olarak calisan bir zararliyi ENGELLEMEZ, gorunur kilar. Onceki izinler ve denetim ayari SDDL olarak yedeklenir; geri alma ikisini de yukler.",
+    "Icon": "🔐",
+    "Chip": "hardening",
+    "Tags": ["Security", "Privacy", "Reversible"],
+    "Risk": "caution",
+    "Source": "NTFS DACL/SACL + auditpol 'File System' alt kategorisi; Canary Sentry ile ayni denetim deseni",
+    "Panel": "0",
+    "function": "Invoke-KaanCrysisTweak",
+    "Type": "Checkbox",
+    "Order": "20",
+    "Category": "Advanced SecureCore Sertlestirme"
   },
   "WPFTweaksDisableRemoteAccess": {
     "Content": "Uzak Kayit Defteri (Remote Registry) Devre Disi Birak",

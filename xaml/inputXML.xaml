@@ -2201,6 +2201,7 @@
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
                         <RowDefinition Height="*"/>
                         <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
@@ -2281,14 +2282,67 @@
                         </Grid>
                     </Border>
 
-                    <ScrollViewer Grid.Row="2" Name="WPFCrysisConfigScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Margin="8,0,4,0" Padding="0,0,4,0">
+                    <Border Grid.Row="2" Name="WPFSecurityHudPanel" Margin="8,0,8,6" Padding="14,8,14,8" CornerRadius="8" BorderThickness="1"
+                            Background="{DynamicResource CardBackgroundColor}" BorderBrush="{DynamicResource CardBorderColor}"
+                            AutomationProperties.Name="Canlı güvenlik paneli">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,14,0">
+                                <TextBlock Text="Canlı Güvenlik" FontSize="15" FontWeight="SemiBold" Background="Transparent" Foreground="{DynamicResource MainForegroundColor}"/>
+                                <TextBlock Name="WPFSecurityHudSummary" Margin="0,2,0,0" MaxWidth="260" FontSize="11" TextWrapping="Wrap" Background="Transparent" Foreground="{DynamicResource MutedForegroundColor}"
+                                           Text="Sekme açılınca kalkanlar okunur; hiçbir şey değiştirilmez."/>
+                            </StackPanel>
+                            <WrapPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                <Border Name="WPFSecurityHudSysmonBadge" Margin="0,3,8,3" Padding="8,3,10,3" CornerRadius="10" BorderThickness="1"
+                                        Background="{DynamicResource ChipInactiveColor}" BorderBrush="{DynamicResource CardBorderColor}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Ellipse Name="WPFSecurityHudSysmonDot" Width="8" Height="8" Margin="0,0,6,0" VerticalAlignment="Center" Fill="{DynamicResource MutedForegroundColor}"/>
+                                        <TextBlock Text="Sysmon: " FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center" Background="Transparent" Foreground="{DynamicResource MainForegroundColor}"/>
+                                        <TextBlock Name="WPFSecurityHudSysmonText" Text="--" FontSize="11" VerticalAlignment="Center" Background="Transparent" Foreground="{DynamicResource MainForegroundColor}"/>
+                                    </StackPanel>
+                                </Border>
+                                <Border Name="WPFSecurityHudAsrBadge" Margin="0,3,8,3" Padding="8,3,10,3" CornerRadius="10" BorderThickness="1"
+                                        Background="{DynamicResource ChipInactiveColor}" BorderBrush="{DynamicResource CardBorderColor}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Ellipse Name="WPFSecurityHudAsrDot" Width="8" Height="8" Margin="0,0,6,0" VerticalAlignment="Center" Fill="{DynamicResource MutedForegroundColor}"/>
+                                        <TextBlock Text="ASR: " FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center" Background="Transparent" Foreground="{DynamicResource MainForegroundColor}"/>
+                                        <TextBlock Name="WPFSecurityHudAsrText" Text="--" FontSize="11" VerticalAlignment="Center" Background="Transparent" Foreground="{DynamicResource MainForegroundColor}"/>
+                                    </StackPanel>
+                                </Border>
+                                <Border Name="WPFSecurityHudCanaryBadge" Margin="0,3,8,3" Padding="8,3,10,3" CornerRadius="10" BorderThickness="1"
+                                        Background="{DynamicResource ChipInactiveColor}" BorderBrush="{DynamicResource CardBorderColor}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Ellipse Name="WPFSecurityHudCanaryDot" Width="8" Height="8" Margin="0,0,6,0" VerticalAlignment="Center" Fill="{DynamicResource MutedForegroundColor}"/>
+                                        <TextBlock Text="Canary: " FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center" Background="Transparent" Foreground="{DynamicResource MainForegroundColor}"/>
+                                        <TextBlock Name="WPFSecurityHudCanaryText" Text="--" FontSize="11" VerticalAlignment="Center" Background="Transparent" Foreground="{DynamicResource MainForegroundColor}"/>
+                                    </StackPanel>
+                                </Border>
+                                <Border Name="WPFSecurityHudTokenBadge" Margin="0,3,8,3" Padding="8,3,10,3" CornerRadius="10" BorderThickness="1"
+                                        Background="{DynamicResource ChipInactiveColor}" BorderBrush="{DynamicResource CardBorderColor}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Ellipse Name="WPFSecurityHudTokenDot" Width="8" Height="8" Margin="0,0,6,0" VerticalAlignment="Center" Fill="{DynamicResource MutedForegroundColor}"/>
+                                        <TextBlock Text="Oturum anahtarı: " FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center" Background="Transparent" Foreground="{DynamicResource MainForegroundColor}"/>
+                                        <TextBlock Name="WPFSecurityHudTokenText" Text="--" FontSize="11" VerticalAlignment="Center" Background="Transparent" Foreground="{DynamicResource MainForegroundColor}"/>
+                                    </StackPanel>
+                                </Border>
+                            </WrapPanel>
+                            <Button Grid.Column="2" Name="WPFSecurityHudRefresh" Content="Yenile" Width="90" VerticalAlignment="Center" Margin="12,0,0,0"
+                                    ToolTip="Sysmon, ASR, Canary ve oturum klasörü durumunu yeniden okur (salt okunur)."/>
+                        </Grid>
+                    </Border>
+
+                    <ScrollViewer Grid.Row="3" Name="WPFCrysisConfigScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Margin="8,0,4,0" Padding="0,0,4,0">
                         <Grid Name="crysisconfigpanel" Background="Transparent">
                         </Grid>
                     </ScrollViewer>
-                    <TextBlock Grid.Row="2" Name="WPFCrysisConfigEmpty" Visibility="Collapsed" IsHitTestVisible="False" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,40,0,0"
+                    <TextBlock Grid.Row="3" Name="WPFCrysisConfigEmpty" Visibility="Collapsed" IsHitTestVisible="False" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,40,0,0"
                                Text="Aramanızla eşleşen öğe yok." Background="Transparent" Foreground="{DynamicResource MutedForegroundColor}"/>
 
-                    <Border Grid.Row="3" Margin="8,6,8,8" Padding="14,8,10,8" CornerRadius="6" BorderThickness="1"
+                    <Border Grid.Row="4" Margin="8,6,8,8" Padding="14,8,10,8" CornerRadius="6" BorderThickness="1"
                             Background="{DynamicResource CardBackgroundColor}" BorderBrush="{DynamicResource CardBorderColor}">
                         <Grid>
                             <Grid.ColumnDefinitions>

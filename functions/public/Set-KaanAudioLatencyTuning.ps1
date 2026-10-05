@@ -17,14 +17,10 @@
     Write-KaanUiLog -Level "INFO" -Component "MMCSS" -Message "MMCSS Oyun ve Ses Gecikmesi Optimizasyonu baslatiliyor (DryRun=$isDryRun)..."
 
     $profilePath = "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile"
-    $gamesPath   = "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile\Tasks\Games"
 
+    # Games gorev profilinin tek sahibi Set-KaanMmcssTuning (asagida cagrilir)
     $tweaks = @(
-        @{ Path = $profilePath; Name = "SystemResponsiveness"; Type = "DWord"; Value = 10 },
-        @{ Path = $gamesPath; Name = "GPU Priority"; Type = "DWord"; Value = 8 },
-        @{ Path = $gamesPath; Name = "Priority"; Type = "DWord"; Value = 6 },
-        @{ Path = $gamesPath; Name = "Scheduling Category"; Type = "String"; Value = "High" },
-        @{ Path = $gamesPath; Name = "SFIO Priority"; Type = "String"; Value = "High" }
+        @{ Path = $profilePath; Name = "SystemResponsiveness"; Type = "DWord"; Value = 10 }
     )
 
     # Yazma hatalari yutulup kosulsuz $true donulurse cagiran katman ayarin
@@ -51,6 +47,8 @@
         }
     }
 
+    if (Set-KaanMmcssTuning -DryRun:$isDryRun) { $applied += 4 } else { $failed++ }
+
     if ($isDryRun) { return $true }
 
     if ($failed -gt 0) {
@@ -76,14 +74,10 @@ function Restore-KaanAudioLatencyTuning {
     Write-KaanUiLog -Level "INFO" -Component "MMCSS" -Message "MMCSS Oyun ve Ses ayarlari varsayilana donduruluyor..."
 
     $profilePath = "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile"
-    $gamesPath   = "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile\Tasks\Games"
 
+    # Games gorev profilini Restore-KaanMmcssTuning dondurur (asagida cagrilir)
     $defaults = @(
-        @{ Path = $profilePath; Name = "SystemResponsiveness"; Type = "DWord"; Value = 20 },
-        @{ Path = $gamesPath; Name = "GPU Priority"; Type = "DWord"; Value = 8 },
-        @{ Path = $gamesPath; Name = "Priority"; Type = "DWord"; Value = 2 },
-        @{ Path = $gamesPath; Name = "Scheduling Category"; Type = "String"; Value = "Medium" },
-        @{ Path = $gamesPath; Name = "SFIO Priority"; Type = "String"; Value = "Normal" }
+        @{ Path = $profilePath; Name = "SystemResponsiveness"; Type = "DWord"; Value = 20 }
     )
 
     # BASARISIZLIK ARTIK SAYILIYOR.
@@ -110,6 +104,8 @@ function Restore-KaanAudioLatencyTuning {
             Write-KaanUiLog -Level "ERROR" -Component "AudioLatency" -Message "Ses gecikme kaydi yazilamadi ($($d.Path) -> $($d.Name)): $($_.Exception.Message)"
         }
     }
+
+    if (-not (Restore-KaanMmcssTuning -DryRun:$isDryRun)) { $failed++ }
 
     if ($failed -gt 0) {
         Write-KaanUiLog -Level "ERROR" -Component "MMCSS" -Message "MMCSS geri alma TAMAMLANAMADI: $failed / $($defaults.Count) deger yazilamadi."

@@ -7,7 +7,7 @@
         repolarindan derlenen e-spor MMCSS ve ag gecikme azaltma anahtarlarini guvenle uygular:
         - SystemResponsiveness = 10 (MMCSS ag kuyruk gecikmesini optimize eder)
         - NetworkThrottlingIndex = 10 (Windows ag ve MMCSS dengeli onceliklendirmesi)
-        - Games Task: GPU Priority = 8, Priority = 6, Scheduling Category = High, SFIO Priority = High
+        - Games Task (Set-KaanMmcssTuning): GPU Priority = 8, Priority = 6, Scheduling Category = High, SFIO Priority = High
         - TCP Fast Open & Nagle algoritmasi optimizasyonu
     .PARAMETER Undo
         Degisiklikleri orijinal Windows varsayilanlarina geri dondurur.
@@ -32,6 +32,8 @@
         # tetikliyor. Geri alma bunlari cagirmayinca TCP yigin ayarlari ve NIC
         # surucu anahtarlari kalici olarak degismis kaliyordu; kullanici
         # "geri alindi" mesajini gorup sistemi orijinal saniyordu.
+        if (-not (Restore-KaanMmcssTuning -DryRun:$isDryRun)) { $ok = $false }
+
         foreach ($alt in @('Set-KaanTcpGlobalTuning', 'Set-KaanNicLatencyTuning')) {
             if (-not (Get-Command $alt -ErrorAction SilentlyContinue)) { continue }
             $altSonuc = & $alt -Undo -DryRun:$isDryRun
@@ -69,31 +71,7 @@
             Type  = 'DWord'
             Value = 1
         },
-        # 2. Games Task Profile
-        @{
-            Path  = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile\Tasks\Games'
-            Name  = 'GPU Priority'
-            Type  = 'DWord'
-            Value = 8
-        },
-        @{
-            Path  = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile\Tasks\Games'
-            Name  = 'Priority'
-            Type  = 'DWord'
-            Value = 6
-        },
-        @{
-            Path  = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile\Tasks\Games'
-            Name  = 'Scheduling Category'
-            Type  = 'String'
-            Value = 'High'
-        },
-        @{
-            Path  = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile\Tasks\Games'
-            Name  = 'SFIO Priority'
-            Type  = 'String'
-            Value = 'High'
-        },
+        # 2. Games gorev profilinin tek sahibi Set-KaanMmcssTuning (asagida cagrilir)
         # 3. Process Priority Quantum Separation (Foreground Boost: 0x26 = 38)
         @{
             Path  = 'HKLM:\SYSTEM\CurrentControlSet\Control\PriorityControl'
@@ -104,6 +82,7 @@
     )
 
     $result = Set-KaanPolicyBundle -BundleName $bundleName -Values $values -Component "Gaming" -DryRun:$isDryRun
+    if ($result) { $result = Set-KaanMmcssTuning -DryRun:$isDryRun }
     if ($result) {
         # TCP & NIC gecikme alt modullerini de tetikle
         Set-KaanTcpGlobalTuning -DryRun:$isDryRun | Out-Null

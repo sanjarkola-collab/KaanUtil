@@ -510,6 +510,9 @@ Describe "XAML and sync wiring" {
             # Driver panel: one background refresh at a time, and when it last ran
             "KaanDriverStatusBusy",
             "KaanDriverStatusAt",
+            # Live security HUD: same one-refresh-at-a-time pattern as the driver panel
+            "KaanSecurityHudBusy",
+            "KaanSecurityHudAt",
             # Filled by the compiled runspace cleanup callback (Invoke-WPFRunspace)
             "RunspaceErrors",
             # Optional override a user may set; Get-KaanRepoHubPath only reads it

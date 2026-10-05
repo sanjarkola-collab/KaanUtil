@@ -51,6 +51,7 @@
             $restored = Restore-KaanPolicyBundle -BundleName $bundle -Component "Network" -DryRun:$isDryRun
             if ($restored -is [bool] -and -not $restored) { $allOk = $false }
         }
+        if (-not (Restore-KaanMmcssTuning -DryRun:$isDryRun)) { $allOk = $false }
 
         # RSS de geri alinir. Onceki surumde bu ADIM YOKTU: uygulama tarafi
         # Set-NetAdapterRss ile taban islemciyi CPU 2'ye tasiyor, geri alma
@@ -152,16 +153,9 @@
         @{ Path = 'HKLM:\SYSTEM\CurrentControlSet\Control\PriorityControl'; Name = 'Win32PrioritySeparation'; Type = 'DWord'; Value = 38 }
     )
 
-    if ($OptimizeMmmssGaming) {
-        $gameTask = "$profilePath\Tasks\Games"
-        $mmcssValues += @{ Path = $gameTask; Name = 'GPU Priority';        Type = 'DWord';  Value = 8 }
-        $mmcssValues += @{ Path = $gameTask; Name = 'Priority';            Type = 'DWord';  Value = 6 }
-        $mmcssValues += @{ Path = $gameTask; Name = 'Scheduling Category'; Type = 'String'; Value = 'High' }
-        $mmcssValues += @{ Path = $gameTask; Name = 'SFIO Priority';       Type = 'String'; Value = 'High' }
-    }
-
     Set-KaanPolicyBundle -BundleName $mmcssBundle -Values $mmcssValues -Component "Network" -DryRun:$isDryRun | Out-Null
-    if ($OptimizeMmmssGaming) {
+    # Games gorev profilinin tek sahibi Set-KaanMmcssTuning
+    if ($OptimizeMmmssGaming -and (Set-KaanMmcssTuning -DryRun:$isDryRun)) {
         Write-KaanUiLog -Level "INFO" -Component "Gaming" -Message "MMCSS Oyun ve GPU zamanlama önceliği 'High' olarak yapılandırıldı."
     }
 

@@ -274,6 +274,7 @@ function Invoke-WPFButtonAction {
         "WPFCrysisTweaksInstallProfile" {Invoke-WinUtilInstallPSProfile}
         "WPFToggleDryRun" {Switch-KaanDryRun}
         "WPFDriverStatusRefresh" {Update-KaanDriverStatusPanel -Force}
+        "WPFSecurityHudRefresh" {Update-KaanSecurityHudPanel -Force}
         "WPFInstall" {Invoke-WPFInstall}
         "WPFUninstall" {Invoke-WPFUnInstall}
         "WPFInstallUpgrade" {Invoke-WPFInstallUpgrade}
