@@ -15,19 +15,20 @@
         <WindowChrome CaptionHeight="0" CornerRadius="10" UseAeroCaptionButtons="False"/>
     </WindowChrome.WindowChrome>
     <Window.Resources>
-        <SolidColorBrush x:Key="ButtonCrysisConfigBackgroundColor" Color="#0F2942"/>
-        <SolidColorBrush x:Key="ButtonCrysisConfigForegroundColor" Color="#38BDF8"/>
-        <SolidColorBrush x:Key="ButtonCrysisTweaksBackgroundColor" Color="#064E3B"/>
-        <SolidColorBrush x:Key="ButtonCrysisTweaksForegroundColor" Color="#34D399"/>
+        <SolidColorBrush x:Key="ButtonCrysisConfigBackgroundColor" Color="#0F2F3B"/>
+        <SolidColorBrush x:Key="ButtonCrysisConfigForegroundColor" Color="#4CC9E6"/>
+        <SolidColorBrush x:Key="ButtonCrysisTweaksBackgroundColor" Color="#0F3325"/>
+        <SolidColorBrush x:Key="ButtonCrysisTweaksForegroundColor" Color="#4CCB7A"/>
     <Style TargetType="ToolTip">
         <Setter Property="Background" Value="{DynamicResource ToolTipBackgroundColor}"/>
         <Setter Property="Foreground" Value="{DynamicResource MainForegroundColor}"/>
         <Setter Property="BorderBrush" Value="{DynamicResource BorderColor}"/>
         <Setter Property="MaxWidth" Value="{DynamicResource ToolTipWidth}"/>
         <Setter Property="BorderThickness" Value="1"/>
-        <Setter Property="Padding" Value="2"/>
+        <Setter Property="Padding" Value="8,5,8,5"/>
         <Setter Property="FontSize" Value="{DynamicResource FontSize}"/>
         <Setter Property="FontFamily" Value="{DynamicResource FontFamily}"/>
+        <Setter Property="HasDropShadow" Value="False"/>
         <!-- This ContentTemplate ensures that the content of the ToolTip wraps text properly for better readability -->
         <Setter Property="ContentTemplate">
             <Setter.Value>
@@ -40,6 +41,22 @@
                         </ContentPresenter.Resources>
                     </ContentPresenter>
                 </DataTemplate>
+            </Setter.Value>
+        </Setter>
+        <!-- Fluent flyout: rounded, a hairline border, no drop shadow -->
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ToolTip">
+                    <Border Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            CornerRadius="{DynamicResource ButtonCornerRadius}"
+                            Padding="{TemplateBinding Padding}"
+                            SnapsToDevicePixels="True">
+                        <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                          VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
+                    </Border>
+                </ControlTemplate>
             </Setter.Value>
         </Setter>
     </Style>
@@ -85,9 +102,9 @@
         </Style.Triggers>
     </Style>
     <Style x:Key="AppEntryBorderStyle" TargetType="Border">
-        <Setter Property="BorderBrush" Value="Gray"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource CardBorderColor}"/>
         <Setter Property="BorderThickness" Value="{DynamicResource AppEntryBorderThickness}"/>
-        <Setter Property="CornerRadius" Value="5"/>
+        <Setter Property="CornerRadius" Value="{DynamicResource CardCornerRadius}"/>
         <Setter Property="Padding" Value="6,4"/>
         <Setter Property="Width" Value="{DynamicResource AppEntryWidth}"/>
         <Setter Property="VerticalAlignment" Value="Top"/>
@@ -112,18 +129,21 @@
     </Style>
     <Style x:Key="AppEntryNameStyle" TargetType="TextBlock">
         <Setter Property="FontSize" Value="{DynamicResource AppEntryFontSize}"/>
-        <Setter Property="FontWeight" Value="Bold"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
         <Setter Property="Foreground" Value="{DynamicResource MainForegroundColor}"/>
         <Setter Property="VerticalAlignment" Value="Center"/>
         <Setter Property="Margin" Value="{DynamicResource AppEntryMargin}"/>
         <Setter Property="Background" Value="Transparent"/>
     </Style>
+    <!-- Icon button used on app entries. The hover and pressed fills are overlays whose Opacity
+         is animated: a DynamicResource brush cannot be animated, an Opacity can. -->
     <Style x:Key="AppEntryButtonStyle" TargetType="Button">
         <Setter Property="Width" Value="{DynamicResource IconButtonSize}"/>
         <Setter Property="Height" Value="{DynamicResource IconButtonSize}"/>
         <Setter Property="Margin" Value="{DynamicResource AppEntryMargin}"/>
         <Setter Property="Foreground" Value="{DynamicResource ButtonForegroundColor}"/>
         <Setter Property="Background" Value="{DynamicResource ButtonBackgroundColor}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource BorderColor}"/>
         <Setter Property="HorizontalAlignment" Value="Center"/>
         <Setter Property="VerticalAlignment" Value="Center"/>
         <Setter Property="ContentTemplate">
@@ -137,34 +157,75 @@
             </Setter.Value>
         </Setter>
         <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Button">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Grid Name="Root" SnapsToDevicePixels="True">
                         <Border Name="BackgroundBorder"
                                 Background="{TemplateBinding Background}"
+                                CornerRadius="{DynamicResource ButtonCornerRadius}"/>
+                        <Border Name="HoverOverlay" IsHitTestVisible="False" Opacity="0"
+                                Background="{DynamicResource ButtonBackgroundMouseoverColor}"
+                                CornerRadius="{DynamicResource ButtonCornerRadius}"/>
+                        <Border Name="PressOverlay" IsHitTestVisible="False" Opacity="0"
+                                Background="{DynamicResource ButtonBackgroundPressedColor}"
+                                CornerRadius="{DynamicResource ButtonCornerRadius}"/>
+                        <Border IsHitTestVisible="False"
                                 BorderBrush="{TemplateBinding BorderBrush}"
                                 BorderThickness="{DynamicResource ButtonBorderThickness}"
-                                CornerRadius="{DynamicResource ButtonCornerRadius}">
-                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="BackgroundBorder" Property="Background" Value="{DynamicResource ButtonBackgroundPressedColor}"/>
-                            </Trigger>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter Property="Cursor" Value="Hand"/>
-                                <Setter TargetName="BackgroundBorder" Property="Background" Value="{DynamicResource ButtonBackgroundMouseoverColor}"/>
-                            </Trigger>
-                            <Trigger Property="IsEnabled" Value="False">
-                                <Setter TargetName="BackgroundBorder" Property="Background" Value="{DynamicResource ButtonBackgroundSelectedColor}"/>
-                                <Setter Property="Foreground" Value="DimGray"/>
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-
-
+                                CornerRadius="{DynamicResource ButtonCornerRadius}"/>
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <MultiTrigger>
+                            <MultiTrigger.Conditions>
+                                <Condition Property="IsMouseOver" Value="True"/>
+                                <Condition Property="IsEnabled" Value="True"/>
+                            </MultiTrigger.Conditions>
+                            <MultiTrigger.EnterActions>
+                                <BeginStoryboard>
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="HoverOverlay" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.12"/>
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </MultiTrigger.EnterActions>
+                            <MultiTrigger.ExitActions>
+                                <BeginStoryboard>
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="HoverOverlay" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.12"/>
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </MultiTrigger.ExitActions>
+                            <Setter Property="Cursor" Value="Hand"/>
+                        </MultiTrigger>
+                        <MultiTrigger>
+                            <MultiTrigger.Conditions>
+                                <Condition Property="IsPressed" Value="True"/>
+                                <Condition Property="IsEnabled" Value="True"/>
+                            </MultiTrigger.Conditions>
+                            <MultiTrigger.EnterActions>
+                                <BeginStoryboard>
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="PressOverlay" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.06"/>
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </MultiTrigger.EnterActions>
+                            <MultiTrigger.ExitActions>
+                                <BeginStoryboard>
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="PressOverlay" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.12"/>
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </MultiTrigger.ExitActions>
+                        </MultiTrigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="Root" Property="Opacity" Value="0.45"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
     </Style>
+    <!-- Borderless icon / caption button. Rounded hover and pressed fills fade in over 120 ms. -->
     <Style TargetType="Button" x:Key="HoverButtonStyle">
         <Setter Property="Foreground" Value="{DynamicResource MainForegroundColor}" />
         <Setter Property="FontWeight" Value="Normal" />
@@ -174,14 +235,62 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
-                    <Border Background="{TemplateBinding Background}">
+                    <Grid Name="Root" SnapsToDevicePixels="True">
+                        <Border Name="BackgroundBorder"
+                                Background="{TemplateBinding Background}"
+                                CornerRadius="{DynamicResource ButtonCornerRadius}"/>
+                        <Border Name="HoverOverlay" IsHitTestVisible="False" Opacity="0"
+                                Background="{DynamicResource ButtonBackgroundMouseoverColor}"
+                                CornerRadius="{DynamicResource ButtonCornerRadius}"/>
+                        <Border Name="PressOverlay" IsHitTestVisible="False" Opacity="0"
+                                Background="{DynamicResource ButtonBackgroundPressedColor}"
+                                CornerRadius="{DynamicResource ButtonCornerRadius}"/>
                         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                    </Border>
+                    </Grid>
                     <ControlTemplate.Triggers>
-                        <Trigger Property="IsMouseOver" Value="True">
-                            <Setter Property="FontWeight" Value="Bold" />
-                            <Setter Property="Foreground" Value="{DynamicResource MainForegroundColor}" />
-                            <Setter Property="Cursor" Value="Hand" />
+                        <MultiTrigger>
+                            <MultiTrigger.Conditions>
+                                <Condition Property="IsMouseOver" Value="True"/>
+                                <Condition Property="IsEnabled" Value="True"/>
+                            </MultiTrigger.Conditions>
+                            <MultiTrigger.EnterActions>
+                                <BeginStoryboard>
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="HoverOverlay" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.12"/>
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </MultiTrigger.EnterActions>
+                            <MultiTrigger.ExitActions>
+                                <BeginStoryboard>
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="HoverOverlay" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.12"/>
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </MultiTrigger.ExitActions>
+                            <Setter Property="Cursor" Value="Hand"/>
+                        </MultiTrigger>
+                        <MultiTrigger>
+                            <MultiTrigger.Conditions>
+                                <Condition Property="IsPressed" Value="True"/>
+                                <Condition Property="IsEnabled" Value="True"/>
+                            </MultiTrigger.Conditions>
+                            <MultiTrigger.EnterActions>
+                                <BeginStoryboard>
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="PressOverlay" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.06"/>
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </MultiTrigger.EnterActions>
+                            <MultiTrigger.ExitActions>
+                                <BeginStoryboard>
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="PressOverlay" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.12"/>
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </MultiTrigger.ExitActions>
+                        </MultiTrigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="Root" Property="Opacity" Value="0.45"/>
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -193,7 +302,7 @@
     <Style x:Key="{x:Type ScrollBar}" TargetType="{x:Type ScrollBar}">
         <Setter Property="Stylus.IsFlicksEnabled" Value="false" />
         <Setter Property="Foreground" Value="{DynamicResource ScrollBarBackgroundColor}" />
-        <Setter Property="Background" Value="{DynamicResource MainBackgroundColor}" />
+        <Setter Property="Background" Value="Transparent" />
         <Setter Property="Width" Value="6" />
         <Setter Property="Template">
             <Setter.Value>
@@ -267,40 +376,48 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="ComboBox">
-                        <Grid>
+                        <Grid Name="Root" SnapsToDevicePixels="True">
                             <Border Name="OuterBorder"
                                     BorderBrush="{DynamicResource BorderColor}"
                                     BorderThickness="1"
                                     CornerRadius="{DynamicResource ButtonCornerRadius}"
-                                    Background="{TemplateBinding Background}">
-                                <ToggleButton Name="ToggleButton"
-                                              Style="{StaticResource ComboBoxToggleButtonStyle}"
-                                              Background="Transparent"
-                                              BorderThickness="0"
-                                              IsChecked="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}"
-                                              ClickMode="Press">
-                                    <Grid>
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*"/>
-                                            <ColumnDefinition Width="Auto"/>
-                                        </Grid.ColumnDefinitions>
-                                        <TextBlock Grid.Column="0"
-                                                   Text="{TemplateBinding SelectionBoxItem}"
-                                                   Foreground="{TemplateBinding Foreground}"
-                                                   Background="Transparent"
-                                                   HorizontalAlignment="Left" VerticalAlignment="Center"
-                                                   Margin="6,3,2,3"/>
-                                        <Path Grid.Column="1"
-                                              Data="M 0,0 L 8,0 L 4,5 Z"
-                                              Fill="{TemplateBinding Foreground}"
-                                              Width="8" Height="5"
-                                              VerticalAlignment="Center"
-                                              HorizontalAlignment="Center"
-                                              Stretch="Uniform"
-                                              Margin="4,0,6,0"/>
-                                    </Grid>
-                                </ToggleButton>
-                            </Border>
+                                    Background="{TemplateBinding Background}"/>
+                            <!-- Hover fill: an overlay whose Opacity is animated -->
+                            <Border Name="HoverOverlay" IsHitTestVisible="False" Opacity="0" Margin="1"
+                                    Background="{DynamicResource ButtonBackgroundMouseoverColor}"
+                                    CornerRadius="{DynamicResource ButtonCornerRadius}"/>
+                            <ToggleButton Name="ToggleButton"
+                                          Style="{StaticResource ComboBoxToggleButtonStyle}"
+                                          Background="Transparent"
+                                          BorderThickness="0"
+                                          IsChecked="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}"
+                                          ClickMode="Press">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0"
+                                               Text="{TemplateBinding SelectionBoxItem}"
+                                               Foreground="{TemplateBinding Foreground}"
+                                               Background="Transparent"
+                                               HorizontalAlignment="Left" VerticalAlignment="Center"
+                                               Margin="8,3,2,3"/>
+                                    <Path Grid.Column="1"
+                                          Data="M 0,0 L 8,0 L 4,5 Z"
+                                          Fill="{TemplateBinding Foreground}"
+                                          Width="8" Height="5"
+                                          VerticalAlignment="Center"
+                                          HorizontalAlignment="Center"
+                                          Stretch="Uniform"
+                                          Margin="4,0,8,0"/>
+                                </Grid>
+                            </ToggleButton>
+                            <!-- Focus ring, faded in while the keyboard focus is inside -->
+                            <Border Name="FocusRing" IsHitTestVisible="False" Opacity="0"
+                                    BorderBrush="{DynamicResource AccentNeonColor}"
+                                    BorderThickness="1"
+                                    CornerRadius="{DynamicResource ButtonCornerRadius}"/>
                             <Popup Name="Popup"
                                    IsOpen="{TemplateBinding IsDropDownOpen}"
                                    Placement="Bottom"
@@ -311,27 +428,89 @@
                                         Background="{TemplateBinding Background}"
                                         BorderBrush="{DynamicResource BorderColor}"
                                         BorderThickness="1"
-                                        CornerRadius="4">
+                                        CornerRadius="{DynamicResource CardCornerRadius}"
+                                        Margin="0,4,0,0"
+                                        MinWidth="{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}">
                                     <ScrollViewer>
-                                        <ItemsPresenter HorizontalAlignment="Left" VerticalAlignment="Center" Margin="4,2"/>
+                                        <ItemsPresenter HorizontalAlignment="Left" VerticalAlignment="Center" Margin="4,3"/>
                                     </ScrollViewer>
                                 </Border>
                             </Popup>
                         </Grid>
+                        <ControlTemplate.Triggers>
+                            <MultiTrigger>
+                                <MultiTrigger.Conditions>
+                                    <Condition Property="IsMouseOver" Value="True"/>
+                                    <Condition Property="IsEnabled" Value="True"/>
+                                </MultiTrigger.Conditions>
+                                <MultiTrigger.EnterActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="HoverOverlay" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.12"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </MultiTrigger.EnterActions>
+                                <MultiTrigger.ExitActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="HoverOverlay" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.12"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </MultiTrigger.ExitActions>
+                            </MultiTrigger>
+                            <Trigger Property="IsKeyboardFocusWithin" Value="True">
+                                <Trigger.EnterActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="FocusRing" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.12"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </Trigger.EnterActions>
+                                <Trigger.ExitActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="FocusRing" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.12"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </Trigger.ExitActions>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="Root" Property="Opacity" Value="0.5"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
         </Style>
         <Style TargetType="ComboBoxItem">
-            <Setter Property="Background" Value="{DynamicResource ComboBoxBackgroundColor}"/>
+            <Setter Property="Background" Value="Transparent"/>
             <Setter Property="Foreground" Value="{DynamicResource ComboBoxForegroundColor}"/>
-            <Setter Property="Padding" Value="6,3"/>
+            <Setter Property="Padding" Value="8,4"/>
             <Setter Property="ContentTemplate">
                 <Setter.Value>
                     <DataTemplate>
                         <TextBlock Text="{Binding}" Background="Transparent"
                                    Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ComboBoxItem}}"/>
                     </DataTemplate>
+                </Setter.Value>
+            </Setter>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ComboBoxItem">
+                        <Border Name="ItemBorder"
+                                Background="{TemplateBinding Background}"
+                                CornerRadius="4"
+                                Margin="0,1"
+                                Padding="{TemplateBinding Padding}"
+                                SnapsToDevicePixels="True">
+                            <ContentPresenter HorizontalAlignment="Left" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="ItemBorder" Property="Opacity" Value="0.5"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
                 </Setter.Value>
             </Setter>
             <Style.Triggers>
@@ -345,16 +524,19 @@
         </Style>
         <Style TargetType="Label">
             <Setter Property="Foreground" Value="{DynamicResource LabelboxForegroundColor}"/>
-            <Setter Property="Background" Value="{DynamicResource LabelBackgroundColor}"/>
+            <Setter Property="Background" Value="Transparent"/>
             <Setter Property="FontFamily" Value="{DynamicResource FontFamily}"/>
         </Style>
 
-        <!-- TextBlock template -->
+        <!-- TextBlock template. The background stays Transparent so text drawn on a card surface
+             does not show a page-coloured box behind it. -->
         <Style TargetType="TextBlock">
             <Setter Property="FontSize" Value="{DynamicResource FontSize}"/>
             <Setter Property="Foreground" Value="{DynamicResource LabelboxForegroundColor}"/>
-            <Setter Property="Background" Value="{DynamicResource LabelBackgroundColor}"/>
+            <Setter Property="Background" Value="Transparent"/>
         </Style>
+        <!-- Navigation tab. The hover fill, the selected fill and the accent ring are overlays whose
+             Opacity is animated (~120 ms); the base fill is whatever Background the tab sets. -->
         <Style x:Key="TabToggleButton" TargetType="{x:Type ToggleButton}">
             <Setter Property="Margin" Value="{DynamicResource ButtonMargin}"/>
             <Setter Property="Content" Value=""/>
@@ -365,41 +547,83 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="ToggleButton">
-                        <Border Name="ButtonGlow"
-                                Background="{TemplateBinding Background}"
-                                BorderBrush="{TemplateBinding BorderBrush}"
-                                BorderThickness="{TemplateBinding BorderThickness}"
-                                CornerRadius="{DynamicResource ButtonCornerRadius}">
-                            <Border Name="BackgroundBorder"
-                                Background="{TemplateBinding Background}"
-                                BorderBrush="{DynamicResource ButtonBackgroundColor}"
-                                BorderThickness="{DynamicResource ButtonBorderThickness}"
-                                CornerRadius="{DynamicResource ButtonCornerRadius}">
-                                <ContentPresenter
-                                    HorizontalAlignment="Center"
-                                    VerticalAlignment="Center"
-                                    Margin="8,2,8,2"/>
-                            </Border>
-                        </Border>
+                        <Grid Name="Root" SnapsToDevicePixels="True">
+                            <Border Name="ButtonGlow"
+                                    Background="{TemplateBinding Background}"
+                                    CornerRadius="{DynamicResource ButtonCornerRadius}"/>
+                            <Border Name="HoverOverlay" IsHitTestVisible="False" Opacity="0"
+                                    Background="{DynamicResource ButtonBackgroundMouseoverColor}"
+                                    CornerRadius="{DynamicResource ButtonCornerRadius}"/>
+                            <Border Name="SelectedOverlay" IsHitTestVisible="False" Opacity="0"
+                                    Background="{DynamicResource ButtonBackgroundSelectedColor}"
+                                    CornerRadius="{DynamicResource ButtonCornerRadius}"/>
+                            <Border Name="BackgroundBorder" IsHitTestVisible="False"
+                                    BorderBrush="{TemplateBinding BorderBrush}"
+                                    BorderThickness="{TemplateBinding BorderThickness}"
+                                    CornerRadius="{DynamicResource ButtonCornerRadius}"/>
+                            <Border Name="SelectedRing" IsHitTestVisible="False" Opacity="0"
+                                    BorderBrush="{DynamicResource AccentNeonColor}"
+                                    BorderThickness="1"
+                                    CornerRadius="{DynamicResource ButtonCornerRadius}"/>
+                            <ContentPresenter HorizontalAlignment="Center"
+                                              VerticalAlignment="Center"
+                                              Margin="8,2,8,2"/>
+                        </Grid>
                         <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="BackgroundBorder" Property="Background" Value="{DynamicResource ButtonBackgroundMouseoverColor}"/>
-                            </Trigger>
+                            <!-- Hover is for tabs that are not selected; a selected tab keeps its own fill -->
+                            <MultiTrigger>
+                                <MultiTrigger.Conditions>
+                                    <Condition Property="IsMouseOver" Value="True"/>
+                                    <Condition Property="IsChecked" Value="False"/>
+                                </MultiTrigger.Conditions>
+                                <MultiTrigger.EnterActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="HoverOverlay" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.12"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </MultiTrigger.EnterActions>
+                                <MultiTrigger.ExitActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="HoverOverlay" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.12"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </MultiTrigger.ExitActions>
+                                <Setter Property="Cursor" Value="Hand"/>
+                            </MultiTrigger>
                             <Trigger Property="IsChecked" Value="True">
-                                <Setter Property="BorderBrush" Value="{DynamicResource AccentNeonColor}"/>
-                                <Setter Property="BorderThickness" Value="1"/>
-                                <Setter TargetName="BackgroundBorder" Property="Background" Value="{DynamicResource ButtonBackgroundSelectedColor}"/>
+                                <Trigger.EnterActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="SelectedOverlay" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.12"/>
+                                            <DoubleAnimation Storyboard.TargetName="SelectedRing" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.12"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </Trigger.EnterActions>
+                                <Trigger.ExitActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="SelectedOverlay" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.12"/>
+                                            <DoubleAnimation Storyboard.TargetName="SelectedRing" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.12"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </Trigger.ExitActions>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="Root" Property="Opacity" Value="0.5"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
         </Style>
-        <!-- Button Template -->
+        <!-- Button Template. Hover and pressed fills are overlays whose Opacity is animated. -->
         <Style TargetType="Button">
             <Setter Property="Margin" Value="{DynamicResource ButtonMargin}"/>
             <Setter Property="Foreground" Value="{DynamicResource ButtonForegroundColor}"/>
             <Setter Property="Background" Value="{DynamicResource ButtonBackgroundColor}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderColor}"/>
             <Setter Property="Height" Value="{DynamicResource ButtonHeight}"/>
             <Setter Property="Width" Value="{DynamicResource ButtonWidth}"/>
             <Setter Property="FontSize" Value="{DynamicResource ButtonFontSize}"/>
@@ -407,23 +631,65 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border Name="BackgroundBorder"
-                                Background="{TemplateBinding Background}"
-                                BorderBrush="{TemplateBinding BorderBrush}"
-                                BorderThickness="{DynamicResource ButtonBorderThickness}"
-                                CornerRadius="{DynamicResource ButtonCornerRadius}">
+                        <Grid Name="Root" SnapsToDevicePixels="True">
+                            <Border Name="BackgroundBorder"
+                                    Background="{TemplateBinding Background}"
+                                    CornerRadius="{DynamicResource ButtonCornerRadius}"/>
+                            <Border Name="HoverOverlay" IsHitTestVisible="False" Opacity="0"
+                                    Background="{DynamicResource ButtonBackgroundMouseoverColor}"
+                                    CornerRadius="{DynamicResource ButtonCornerRadius}"/>
+                            <Border Name="PressOverlay" IsHitTestVisible="False" Opacity="0"
+                                    Background="{DynamicResource ButtonBackgroundPressedColor}"
+                                    CornerRadius="{DynamicResource ButtonCornerRadius}"/>
+                            <Border IsHitTestVisible="False"
+                                    BorderBrush="{TemplateBinding BorderBrush}"
+                                    BorderThickness="{DynamicResource ButtonBorderThickness}"
+                                    CornerRadius="{DynamicResource ButtonCornerRadius}"/>
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" Margin="10,2,10,2"/>
-                        </Border>
+                        </Grid>
                         <ControlTemplate.Triggers>
-                            <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="BackgroundBorder" Property="Background" Value="{DynamicResource ButtonBackgroundPressedColor}"/>
-                            </Trigger>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="BackgroundBorder" Property="Background" Value="{DynamicResource ButtonBackgroundMouseoverColor}"/>
-                            </Trigger>
+                            <MultiTrigger>
+                                <MultiTrigger.Conditions>
+                                    <Condition Property="IsMouseOver" Value="True"/>
+                                    <Condition Property="IsEnabled" Value="True"/>
+                                </MultiTrigger.Conditions>
+                                <MultiTrigger.EnterActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="HoverOverlay" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.12"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </MultiTrigger.EnterActions>
+                                <MultiTrigger.ExitActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="HoverOverlay" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.12"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </MultiTrigger.ExitActions>
+                            </MultiTrigger>
+                            <MultiTrigger>
+                                <MultiTrigger.Conditions>
+                                    <Condition Property="IsPressed" Value="True"/>
+                                    <Condition Property="IsEnabled" Value="True"/>
+                                </MultiTrigger.Conditions>
+                                <MultiTrigger.EnterActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="PressOverlay" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.06"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </MultiTrigger.EnterActions>
+                                <MultiTrigger.ExitActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="PressOverlay" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.12"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </MultiTrigger.ExitActions>
+                            </MultiTrigger>
                             <Trigger Property="IsEnabled" Value="False">
-                                <Setter TargetName="BackgroundBorder" Property="Background" Value="{DynamicResource ButtonBackgroundSelectedColor}"/>
-                                <Setter Property="Foreground" Value="DimGray"/>
+                                <Setter TargetName="Root" Property="Opacity" Value="0.5"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -435,6 +701,7 @@
             <Setter Property="Margin" Value="{DynamicResource ButtonMargin}"/>
             <Setter Property="Foreground" Value="{DynamicResource ButtonForegroundColor}"/>
             <Setter Property="Background" Value="{DynamicResource ButtonBackgroundColor}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderColor}"/>
             <Setter Property="Height" Value="{DynamicResource ButtonHeight}"/>
             <Setter Property="Width" Value="{DynamicResource ButtonWidth}"/>
             <Setter Property="FontSize" Value="{DynamicResource ButtonFontSize}"/>
@@ -442,11 +709,25 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="ToggleButton">
-                        <Border Name="BackgroundBorder"
-                                Background="{TemplateBinding Background}"
-                                BorderBrush="{TemplateBinding BorderBrush}"
-                                BorderThickness="{DynamicResource ButtonBorderThickness}"
-                                CornerRadius="{DynamicResource ButtonCornerRadius}">
+                        <Grid Name="Root" SnapsToDevicePixels="True">
+                            <Border Name="BackgroundBorder"
+                                    Background="{TemplateBinding Background}"
+                                    CornerRadius="{DynamicResource ButtonCornerRadius}"/>
+                            <Border Name="HoverOverlay" IsHitTestVisible="False" Opacity="0"
+                                    Background="{DynamicResource ButtonBackgroundMouseoverColor}"
+                                    CornerRadius="{DynamicResource ButtonCornerRadius}"/>
+                            <Border Name="PressOverlay" IsHitTestVisible="False" Opacity="0"
+                                    Background="{DynamicResource ButtonBackgroundPressedColor}"
+                                    CornerRadius="{DynamicResource ButtonCornerRadius}"/>
+                            <Border IsHitTestVisible="False"
+                                    BorderBrush="{TemplateBinding BorderBrush}"
+                                    BorderThickness="{DynamicResource ButtonBorderThickness}"
+                                    CornerRadius="{DynamicResource ButtonCornerRadius}"/>
+                            <!-- Accent ring while the toggle is on -->
+                            <Border Name="CheckedRing" IsHitTestVisible="False" Opacity="0"
+                                    BorderBrush="{DynamicResource ToggleButtonOnColor}"
+                                    BorderThickness="1"
+                                    CornerRadius="{DynamicResource ButtonCornerRadius}"/>
                             <Grid>
                                 <!-- Toggle Dot Background -->
                                 <Ellipse Width="8" Height="16"
@@ -473,16 +754,20 @@
                                                 VerticalAlignment="Center"
                                                 Margin="10,2,10,2"/>
                             </Grid>
-                        </Border>
+                        </Grid>
 
                         <!-- Triggers for ToggleButton states -->
                         <ControlTemplate.Triggers>
                             <!-- Hover effect -->
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="BackgroundBorder" Property="Background" Value="{DynamicResource ButtonBackgroundMouseoverColor}"/>
-                                <Trigger.EnterActions>
+                            <MultiTrigger>
+                                <MultiTrigger.Conditions>
+                                    <Condition Property="IsMouseOver" Value="True"/>
+                                    <Condition Property="IsEnabled" Value="True"/>
+                                </MultiTrigger.Conditions>
+                                <MultiTrigger.EnterActions>
                                     <BeginStoryboard>
                                         <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="HoverOverlay" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.12"/>
                                             <!-- Animation to grow the dot when hovered -->
                                             <DoubleAnimation Storyboard.TargetName="ToggleDot"
                                                             Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleX)"
@@ -492,10 +777,11 @@
                                                             To="1.2" Duration="0:0:0.1"/>
                                         </Storyboard>
                                     </BeginStoryboard>
-                                </Trigger.EnterActions>
-                                <Trigger.ExitActions>
+                                </MultiTrigger.EnterActions>
+                                <MultiTrigger.ExitActions>
                                     <BeginStoryboard>
                                         <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="HoverOverlay" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.12"/>
                                             <!-- Animation to shrink the dot back to original size when not hovered -->
                                             <DoubleAnimation Storyboard.TargetName="ToggleDot"
                                                             Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleX)"
@@ -505,19 +791,53 @@
                                                             To="1.0" Duration="0:0:0.1"/>
                                         </Storyboard>
                                     </BeginStoryboard>
-                                </Trigger.ExitActions>
-                            </Trigger>
+                                </MultiTrigger.ExitActions>
+                            </MultiTrigger>
+
+                            <MultiTrigger>
+                                <MultiTrigger.Conditions>
+                                    <Condition Property="IsPressed" Value="True"/>
+                                    <Condition Property="IsEnabled" Value="True"/>
+                                </MultiTrigger.Conditions>
+                                <MultiTrigger.EnterActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="PressOverlay" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.06"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </MultiTrigger.EnterActions>
+                                <MultiTrigger.ExitActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="PressOverlay" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.12"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </MultiTrigger.ExitActions>
+                            </MultiTrigger>
 
                             <!-- IsChecked state -->
                             <Trigger Property="IsChecked" Value="True">
                                 <Setter TargetName="ToggleDot" Property="VerticalAlignment" Value="Bottom"/>
                                 <Setter TargetName="ToggleDot" Property="Margin" Value="0,0,5,3"/>
+                                <Trigger.EnterActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="CheckedRing" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.12"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </Trigger.EnterActions>
+                                <Trigger.ExitActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="CheckedRing" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.12"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </Trigger.ExitActions>
                             </Trigger>
 
                             <!-- IsEnabled state -->
                             <Trigger Property="IsEnabled" Value="False">
-                                <Setter TargetName="BackgroundBorder" Property="Background" Value="{DynamicResource ButtonBackgroundSelectedColor}"/>
-                                <Setter Property="Foreground" Value="DimGray"/>
+                                <Setter TargetName="Root" Property="Opacity" Value="0.5"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -532,53 +852,71 @@
             <Setter Property="Height" Value="{DynamicResource SearchBarClearButtonFontSize}"/>
             <Setter Property="Width" Value="{DynamicResource SearchBarClearButtonFontSize}"/>
             <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="Foreground" Value="{DynamicResource MainForegroundColor}"/>
+            <Setter Property="Foreground" Value="{DynamicResource MutedForegroundColor}"/>
             <Setter Property="Padding" Value="0"/>
             <Setter Property="BorderBrush" Value="Transparent"/>
             <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border Background="{TemplateBinding Background}"
+                                CornerRadius="{DynamicResource ButtonCornerRadius}"
+                                SnapsToDevicePixels="True">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
             <Style.Triggers>
                 <Trigger Property="IsMouseOver" Value="True">
-                    <Setter Property="Foreground" Value="Red"/>
-                    <Setter Property="Background" Value="Transparent"/>
-                    <Setter Property="BorderThickness" Value="10"/>
+                    <Setter Property="Foreground" Value="{DynamicResource DangerGlowColor}"/>
                     <Setter Property="Cursor" Value="Hand"/>
                 </Trigger>
             </Style.Triggers>
         </Style>
-        <!-- Checkbox template -->
+        <!-- Checkbox template. The box fades to the accent when checked and shows a hover ring;
+             both are overlays whose Opacity is animated. -->
         <Style TargetType="CheckBox">
             <Setter Property="Foreground" Value="{DynamicResource MainForegroundColor}"/>
-            <Setter Property="Background" Value="{DynamicResource MainBackgroundColor}"/>
+            <Setter Property="Background" Value="Transparent"/>
             <Setter Property="FontSize" Value="{DynamicResource FontSize}" />
             <Setter Property="FontFamily" Value="{DynamicResource FontFamily}"/>
             <Setter Property="TextElement.FontFamily" Value="{DynamicResource FontFamily}"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="CheckBox">
-                        <Grid Background="{TemplateBinding Background}" Margin="{DynamicResource CheckBoxMargin}">
+                        <Grid Name="Root" Background="{TemplateBinding Background}" Margin="{DynamicResource CheckBoxMargin}" SnapsToDevicePixels="True">
                             <BulletDecorator Background="Transparent">
                                 <BulletDecorator.Bullet>
                                     <Grid Width="{DynamicResource CheckBoxBulletDecoratorSize}" Height="{DynamicResource CheckBoxBulletDecoratorSize}">
                                         <Border Name="Border"
-                                                BorderBrush="{TemplateBinding BorderBrush}"
-                                                Background="{DynamicResource ButtonBackgroundColor}"
+                                                BorderBrush="{DynamicResource ToggleButtonOffColor}"
+                                                Background="{DynamicResource ComboBoxBackgroundColor}"
                                                 BorderThickness="1"
-                                                Width="{DynamicResource CheckBoxBulletDecoratorSize *0.85}"
-                                                Height="{DynamicResource CheckBoxBulletDecoratorSize *0.85}"
-                                                Margin="1"
-                                                SnapsToDevicePixels="True"/>
-                                        <Viewbox Name="CheckMarkContainer"
-                                                Width="{DynamicResource CheckBoxBulletDecoratorSize}"
-                                                Height="{DynamicResource CheckBoxBulletDecoratorSize}"
-                                                HorizontalAlignment="Center"
-                                                VerticalAlignment="Center"
-                                                Visibility="Collapsed">
+                                                CornerRadius="4"
+                                                Margin="1"/>
+                                        <Border Name="HoverOverlay" IsHitTestVisible="False" Opacity="0" Margin="1"
+                                                Background="{DynamicResource ButtonBackgroundMouseoverColor}"
+                                                BorderBrush="{DynamicResource AccentNeonColor}"
+                                                BorderThickness="1"
+                                                CornerRadius="4"/>
+                                        <Border Name="CheckedFill" IsHitTestVisible="False" Opacity="0" Margin="1"
+                                                Background="{DynamicResource ToggleButtonOnColor}"
+                                                BorderBrush="{DynamicResource ToggleButtonOnColor}"
+                                                BorderThickness="1"
+                                                CornerRadius="4">
                                             <Path Name="CheckMark"
-                                                  Stroke="{DynamicResource ToggleButtonOnColor}"
-                                                  StrokeThickness="1.5"
+                                                  Margin="1.5,2,1.5,2"
+                                                  HorizontalAlignment="Center"
+                                                  VerticalAlignment="Center"
+                                                  Stroke="{DynamicResource AccentForegroundColor}"
+                                                  StrokeThickness="1.6"
+                                                  StrokeStartLineCap="Round"
+                                                  StrokeEndLineCap="Round"
+                                                  StrokeLineJoin="Round"
                                                   Data="M 0 5 L 5 10 L 12 0"
                                                   Stretch="Uniform"/>
-                                        </Viewbox>
+                                        </Border>
                                     </Grid>
                                 </BulletDecorator.Bullet>
                                 <ContentPresenter Margin="4,0,0,0"
@@ -588,12 +926,47 @@
                             </BulletDecorator>
                         </Grid>
                         <ControlTemplate.Triggers>
-                            <Trigger Property="IsChecked" Value="True">
-                                <Setter TargetName="CheckMarkContainer" Property="Visibility" Value="Visible"/>
+                            <MultiTrigger>
+                                <MultiTrigger.Conditions>
+                                    <Condition Property="IsMouseOver" Value="True"/>
+                                    <Condition Property="IsEnabled" Value="True"/>
+                                </MultiTrigger.Conditions>
+                                <MultiTrigger.EnterActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="HoverOverlay" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.12"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </MultiTrigger.EnterActions>
+                                <MultiTrigger.ExitActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="HoverOverlay" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.12"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </MultiTrigger.ExitActions>
+                            </MultiTrigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Border" Property="Background" Value="{DynamicResource ButtonBackgroundPressedColor}"/>
                             </Trigger>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <!--Setter TargetName="Border" Property="Background" Value="{DynamicResource ButtonBackgroundPressedColor}"/-->
-                                <Setter Property="Foreground" Value="{DynamicResource ButtonBackgroundPressedColor}"/>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Trigger.EnterActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="CheckedFill" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.12"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </Trigger.EnterActions>
+                                <Trigger.ExitActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="CheckedFill" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.12"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </Trigger.ExitActions>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="Root" Property="Opacity" Value="0.5"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -723,10 +1096,10 @@
                             <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
 
-                        <Border Grid.Column="1" Name="Border" CornerRadius="8"
+                        <Border Grid.Column="1" Name="Border" CornerRadius="8.5"
                                 BorderThickness="1"
                                 Width="34" Height="17">
-                            <Ellipse Name="Ellipse" Fill="{DynamicResource MainForegroundColor}" Stretch="Uniform"
+                            <Ellipse Name="Ellipse" Fill="{DynamicResource ToggleButtonOffColor}" Stretch="Uniform"
                                     Margin="2,2,2,1"
                                     HorizontalAlignment="Left" Width="10.8"
                                     RenderTransformOrigin="0.5, 0.5">
@@ -739,8 +1112,6 @@
 
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Border" Property="BorderBrush" Value="{DynamicResource MainForegroundColor}" />
-                                <Setter TargetName="Border" Property="Background" Value="{DynamicResource LinkHoverForegroundColor}"/>
                                 <Setter Property="Cursor" Value="Hand" />
                                 <Setter Property="Panel.ZIndex" Value="1000"/>
                                 <Trigger.EnterActions>
@@ -768,8 +1139,9 @@
                                     </BeginStoryboard>
                                 </Trigger.ExitActions>
                             </Trigger>
+                            <!-- Off: an outline and a muted knob; on: an accent track with a knob that reads on it -->
                             <Trigger Property="ToggleButton.IsChecked" Value="False">
-                                <Setter TargetName="Border" Property="Background" Value="{DynamicResource MainBackgroundColor}" />
+                                <Setter TargetName="Border" Property="Background" Value="Transparent" />
                                 <Setter TargetName="Border" Property="BorderBrush" Value="{DynamicResource ToggleButtonOffColor}" />
                                 <Setter TargetName="Ellipse" Property="Fill" Value="{DynamicResource ToggleButtonOffColor}" />
                             </Trigger>
@@ -777,7 +1149,7 @@
                             <Trigger Property="ToggleButton.IsChecked" Value="True">
                                 <Setter TargetName="Border" Property="Background" Value="{DynamicResource ToggleButtonOnColor}" />
                                 <Setter TargetName="Border" Property="BorderBrush" Value="{DynamicResource ToggleButtonOnColor}" />
-                                <Setter TargetName="Ellipse" Property="Fill" Value="White" />
+                                <Setter TargetName="Ellipse" Property="Fill" Value="{DynamicResource AccentForegroundColor}" />
 
                                 <Trigger.EnterActions>
                                     <BeginStoryboard>
@@ -798,6 +1170,23 @@
                                     </BeginStoryboard>
                                 </Trigger.ExitActions>
                             </Trigger>
+                            <!-- Hover colours; declared last so they win over the plain on/off colours above -->
+                            <MultiTrigger>
+                                <MultiTrigger.Conditions>
+                                    <Condition Property="IsMouseOver" Value="True"/>
+                                    <Condition Property="ToggleButton.IsChecked" Value="False"/>
+                                </MultiTrigger.Conditions>
+                                <Setter TargetName="Border" Property="BorderBrush" Value="{DynamicResource MainForegroundColor}" />
+                                <Setter TargetName="Ellipse" Property="Fill" Value="{DynamicResource MainForegroundColor}" />
+                            </MultiTrigger>
+                            <MultiTrigger>
+                                <MultiTrigger.Conditions>
+                                    <Condition Property="IsMouseOver" Value="True"/>
+                                    <Condition Property="ToggleButton.IsChecked" Value="True"/>
+                                </MultiTrigger.Conditions>
+                                <Setter TargetName="Border" Property="Background" Value="{DynamicResource AccentHoverColor}" />
+                                <Setter TargetName="Border" Property="BorderBrush" Value="{DynamicResource AccentHoverColor}" />
+                            </MultiTrigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
@@ -806,23 +1195,21 @@
         </Style>
 
 
+        <!-- Panel outline: a hairline border and rounded corners, flat (no drop shadow) -->
         <Style x:Key="BorderStyle" TargetType="Border">
             <Setter Property="Background" Value="{DynamicResource MainBackgroundColor}"/>
-            <Setter Property="BorderBrush" Value="{DynamicResource BorderColor}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource CardBorderColor}"/>
             <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="CornerRadius" Value="5"/>
+            <Setter Property="CornerRadius" Value="{DynamicResource CardCornerRadius}"/>
             <Setter Property="Padding" Value="5"/>
             <Setter Property="Margin" Value="5"/>
-            <Setter Property="Effect">
-                <Setter.Value>
-                    <DropShadowEffect ShadowDepth="5" BlurRadius="5" Opacity="{DynamicResource BorderOpacity}" Color="{DynamicResource CBorderColor}"/>
-                </Setter.Value>
-            </Setter>
         </Style>
 
+        <!-- Text input: rounded, a hairline border that firms up on hover, and an accent underline
+             that fades in (Opacity animation) while the box has the keyboard focus -->
         <Style TargetType="TextBox">
-            <Setter Property="Background" Value="{DynamicResource MainBackgroundColor}"/>
-            <Setter Property="BorderBrush" Value="{DynamicResource MainForegroundColor}"/>
+            <Setter Property="Background" Value="{DynamicResource ComboBoxBackgroundColor}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderColor}"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="Foreground" Value="{DynamicResource MainForegroundColor}"/>
             <Setter Property="FontSize" Value="{DynamicResource FontSize}"/>
@@ -832,6 +1219,7 @@
             <Setter Property="VerticalAlignment" Value="Center"/>
             <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
             <Setter Property="CaretBrush" Value="{DynamicResource MainForegroundColor}"/>
+            <Setter Property="SelectionBrush" Value="{DynamicResource AccentNeonColor}"/>
             <Setter Property="ContextMenu">
                 <Setter.Value>
                     <ContextMenu>
@@ -840,7 +1228,7 @@
                                 <Setter Property="Template">
                                     <Setter.Value>
                                         <ControlTemplate TargetType="ContextMenu">
-                                            <Border Background="{DynamicResource MainBackgroundColor}" BorderBrush="{DynamicResource BorderColor}" BorderThickness="1" CornerRadius="5" Padding="5">
+                                            <Border Background="{DynamicResource MainBackgroundColor}" BorderBrush="{DynamicResource BorderColor}" BorderThickness="1" CornerRadius="{DynamicResource CardCornerRadius}" Padding="5">
                                                 <StackPanel>
                                                     <MenuItem Command="Cut" Header="Cut"/>
                                                     <MenuItem Command="Copy" Header="Copy"/>
@@ -858,24 +1246,51 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="TextBox">
-                        <Border Background="{TemplateBinding Background}"
-                                BorderBrush="{TemplateBinding BorderBrush}"
-                                BorderThickness="{TemplateBinding BorderThickness}"
-                                CornerRadius="5">
-                                <ScrollViewer Name="PART_ContentHost" />
-                        </Border>
+                        <Grid Name="Root" SnapsToDevicePixels="True">
+                            <Border Name="Frame"
+                                    Background="{TemplateBinding Background}"
+                                    BorderBrush="{TemplateBinding BorderBrush}"
+                                    BorderThickness="{TemplateBinding BorderThickness}"
+                                    CornerRadius="{DynamicResource ButtonCornerRadius}">
+                                    <ScrollViewer Name="PART_ContentHost" />
+                            </Border>
+                            <Border Name="FocusLine" IsHitTestVisible="False" Opacity="0"
+                                    Height="2" Margin="1,0,1,0" VerticalAlignment="Bottom"
+                                    Background="{DynamicResource AccentNeonColor}"
+                                    CornerRadius="0,0,5,5"/>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Frame" Property="BorderBrush" Value="{DynamicResource MutedForegroundColor}"/>
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Frame" Property="BorderBrush" Value="{DynamicResource AccentNeonColor}"/>
+                                <Trigger.EnterActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="FocusLine" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.12"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </Trigger.EnterActions>
+                                <Trigger.ExitActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="FocusLine" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.12"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </Trigger.ExitActions>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="Root" Property="Opacity" Value="0.5"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
                     </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-            <Setter Property="Effect">
-                <Setter.Value>
-                    <DropShadowEffect ShadowDepth="5" BlurRadius="5" Opacity="{DynamicResource BorderOpacity}" Color="{DynamicResource CBorderColor}"/>
                 </Setter.Value>
             </Setter>
         </Style>
         <Style TargetType="PasswordBox">
-            <Setter Property="Background" Value="{DynamicResource MainBackgroundColor}"/>
-            <Setter Property="BorderBrush" Value="{DynamicResource MainForegroundColor}"/>
+            <Setter Property="Background" Value="{DynamicResource ComboBoxBackgroundColor}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderColor}"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="Foreground" Value="{DynamicResource MainForegroundColor}"/>
             <Setter Property="FontSize" Value="{DynamicResource FontSize}"/>
@@ -885,21 +1300,49 @@
             <Setter Property="VerticalAlignment" Value="Center"/>
             <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
             <Setter Property="CaretBrush" Value="{DynamicResource MainForegroundColor}"/>
+            <Setter Property="SelectionBrush" Value="{DynamicResource AccentNeonColor}"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="PasswordBox">
-                        <Border Background="{TemplateBinding Background}"
-                                BorderBrush="{TemplateBinding BorderBrush}"
-                                BorderThickness="{TemplateBinding BorderThickness}"
-                                CornerRadius="5">
-                                <ScrollViewer Name="PART_ContentHost" />
-                        </Border>
+                        <Grid Name="Root" SnapsToDevicePixels="True">
+                            <Border Name="Frame"
+                                    Background="{TemplateBinding Background}"
+                                    BorderBrush="{TemplateBinding BorderBrush}"
+                                    BorderThickness="{TemplateBinding BorderThickness}"
+                                    CornerRadius="{DynamicResource ButtonCornerRadius}">
+                                    <ScrollViewer Name="PART_ContentHost" />
+                            </Border>
+                            <Border Name="FocusLine" IsHitTestVisible="False" Opacity="0"
+                                    Height="2" Margin="1,0,1,0" VerticalAlignment="Bottom"
+                                    Background="{DynamicResource AccentNeonColor}"
+                                    CornerRadius="0,0,5,5"/>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Frame" Property="BorderBrush" Value="{DynamicResource MutedForegroundColor}"/>
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Frame" Property="BorderBrush" Value="{DynamicResource AccentNeonColor}"/>
+                                <Trigger.EnterActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="FocusLine" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.12"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </Trigger.EnterActions>
+                                <Trigger.ExitActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="FocusLine" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.12"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </Trigger.ExitActions>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="Root" Property="Opacity" Value="0.5"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
                     </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-            <Setter Property="Effect">
-                <Setter.Value>
-                    <DropShadowEffect ShadowDepth="5" BlurRadius="5" Opacity="{DynamicResource BorderOpacity}" Color="{DynamicResource CBorderColor}"/>
                 </Setter.Value>
             </Setter>
         </Style>
@@ -910,10 +1353,10 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="ProgressBar">
-                        <Border CornerRadius="4" Background="{DynamicResource MainBackgroundColor}" BorderBrush="{DynamicResource MainForegroundColor}" BorderThickness="1">
+                        <Border CornerRadius="3" Background="{DynamicResource ChipInactiveColor}">
                             <Grid ClipToBounds="True">
-                                <Border Name="PART_Track" CornerRadius="4" Background="Transparent"/>
-                                <Border Name="PART_Indicator" CornerRadius="4" Background="{TemplateBinding Foreground}" HorizontalAlignment="Left"/>
+                                <Border Name="PART_Track" CornerRadius="3" Background="Transparent"/>
+                                <Border Name="PART_Indicator" CornerRadius="3" Background="{TemplateBinding Foreground}" HorizontalAlignment="Left"/>
                             </Grid>
                         </Border>
                         <ControlTemplate.Triggers>
@@ -955,24 +1398,65 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border Name="ChipBorder"
-                                Background="{TemplateBinding Background}"
-                                BorderBrush="{TemplateBinding BorderBrush}"
-                                BorderThickness="{DynamicResource ButtonBorderThickness}"
-                                CornerRadius="{DynamicResource ButtonCornerRadius}"
-                                Padding="{TemplateBinding Padding}">
-                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                        </Border>
+                        <Grid Name="Root" SnapsToDevicePixels="True">
+                            <Border Name="ChipBorder"
+                                    Background="{TemplateBinding Background}"
+                                    CornerRadius="{DynamicResource ButtonCornerRadius}"/>
+                            <Border Name="HoverOverlay" IsHitTestVisible="False" Opacity="0"
+                                    Background="{DynamicResource ButtonBackgroundMouseoverColor}"
+                                    CornerRadius="{DynamicResource ButtonCornerRadius}"/>
+                            <Border Name="PressOverlay" IsHitTestVisible="False" Opacity="0"
+                                    Background="{DynamicResource ButtonBackgroundPressedColor}"
+                                    CornerRadius="{DynamicResource ButtonCornerRadius}"/>
+                            <Border IsHitTestVisible="False"
+                                    BorderBrush="{TemplateBinding BorderBrush}"
+                                    BorderThickness="{DynamicResource ButtonBorderThickness}"
+                                    CornerRadius="{DynamicResource ButtonCornerRadius}"/>
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" Margin="{TemplateBinding Padding}"/>
+                        </Grid>
                         <ControlTemplate.Triggers>
-                            <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="ChipBorder" Property="Background" Value="{DynamicResource ButtonBackgroundPressedColor}"/>
-                            </Trigger>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="ChipBorder" Property="Background" Value="{DynamicResource ButtonBackgroundMouseoverColor}"/>
-                            </Trigger>
+                            <MultiTrigger>
+                                <MultiTrigger.Conditions>
+                                    <Condition Property="IsMouseOver" Value="True"/>
+                                    <Condition Property="IsEnabled" Value="True"/>
+                                </MultiTrigger.Conditions>
+                                <MultiTrigger.EnterActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="HoverOverlay" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.12"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </MultiTrigger.EnterActions>
+                                <MultiTrigger.ExitActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="HoverOverlay" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.12"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </MultiTrigger.ExitActions>
+                            </MultiTrigger>
+                            <MultiTrigger>
+                                <MultiTrigger.Conditions>
+                                    <Condition Property="IsPressed" Value="True"/>
+                                    <Condition Property="IsEnabled" Value="True"/>
+                                </MultiTrigger.Conditions>
+                                <MultiTrigger.EnterActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="PressOverlay" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.06"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </MultiTrigger.EnterActions>
+                                <MultiTrigger.ExitActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="PressOverlay" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.12"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </MultiTrigger.ExitActions>
+                            </MultiTrigger>
                             <Trigger Property="IsEnabled" Value="False">
-                                <Setter TargetName="ChipBorder" Property="Background" Value="{DynamicResource ButtonBackgroundSelectedColor}"/>
-                                <Setter Property="Foreground" Value="DimGray"/>
+                                <Setter TargetName="Root" Property="Opacity" Value="0.5"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -992,25 +1476,72 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="ToggleButton">
-                        <Border Name="ChipBorder"
-                                Background="{TemplateBinding Background}"
-                                BorderBrush="{DynamicResource BorderColor}"
-                                BorderThickness="1"
-                                CornerRadius="{DynamicResource ButtonCornerRadius}"
-                                Padding="{TemplateBinding Padding}">
+                        <Grid Name="Root" SnapsToDevicePixels="True">
+                            <Border Name="ChipBorder"
+                                    Background="{TemplateBinding Background}"
+                                    CornerRadius="{DynamicResource ButtonCornerRadius}"/>
+                            <Border Name="HoverOverlay" IsHitTestVisible="False" Opacity="0"
+                                    Background="{DynamicResource ButtonBackgroundMouseoverColor}"
+                                    CornerRadius="{DynamicResource ButtonCornerRadius}"/>
+                            <Border Name="SelectedOverlay" IsHitTestVisible="False" Opacity="0"
+                                    Background="{DynamicResource ButtonBackgroundSelectedColor}"
+                                    CornerRadius="{DynamicResource ButtonCornerRadius}"/>
+                            <Border IsHitTestVisible="False"
+                                    BorderBrush="{DynamicResource BorderColor}"
+                                    BorderThickness="1"
+                                    CornerRadius="{DynamicResource ButtonCornerRadius}"/>
+                            <Border Name="SelectedRing" IsHitTestVisible="False" Opacity="0"
+                                    BorderBrush="{DynamicResource AccentNeonColor}"
+                                    BorderThickness="1"
+                                    CornerRadius="{DynamicResource ButtonCornerRadius}"/>
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"
+                                              Margin="{TemplateBinding Padding}"
                                               TextBlock.Foreground="{TemplateBinding Foreground}"
                                               TextBlock.FontSize="{TemplateBinding FontSize}"/>
-                        </Border>
+                        </Grid>
                         <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="ChipBorder" Property="Background" Value="{DynamicResource ButtonBackgroundMouseoverColor}"/>
-                            </Trigger>
+                            <MultiTrigger>
+                                <MultiTrigger.Conditions>
+                                    <Condition Property="IsMouseOver" Value="True"/>
+                                    <Condition Property="IsChecked" Value="False"/>
+                                </MultiTrigger.Conditions>
+                                <MultiTrigger.EnterActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="HoverOverlay" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.12"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </MultiTrigger.EnterActions>
+                                <MultiTrigger.ExitActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="HoverOverlay" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.12"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </MultiTrigger.ExitActions>
+                            </MultiTrigger>
                             <!-- Only colours change on check. Anything affecting text width, bold for
                                  instance, would resize the chip and shift every chip after it. -->
                             <Trigger Property="IsChecked" Value="True">
-                                <Setter TargetName="ChipBorder" Property="Background" Value="{DynamicResource ButtonBackgroundSelectedColor}"/>
-                                <Setter TargetName="ChipBorder" Property="BorderBrush" Value="{DynamicResource LabelboxForegroundColor}"/>
+                                <Trigger.EnterActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="SelectedOverlay" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.12"/>
+                                            <DoubleAnimation Storyboard.TargetName="SelectedRing" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.12"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </Trigger.EnterActions>
+                                <Trigger.ExitActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="SelectedOverlay" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.12"/>
+                                            <DoubleAnimation Storyboard.TargetName="SelectedRing" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.12"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </Trigger.ExitActions>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="Root" Property="Opacity" Value="0.5"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -1018,196 +1549,7 @@
             </Setter>
         </Style>
 
-        <!-- ===== CrysisConfig / CrysisTweaks card layout =====
-             Invoke-WPFUIElements -Cards builds these tabs from config/crysisconfig.json and
-             config/crysistweaks.json. Nothing here carries an Effect: a DropShadow or Blur on an
-             element drawn once per entry costs a separate render pass for every card. -->
-        <Style x:Key="CrysisCardCheckBoxStyle" TargetType="CheckBox">
-            <Setter Property="Foreground" Value="{DynamicResource MainForegroundColor}"/>
-            <Setter Property="FontSize" Value="{DynamicResource FontSize}"/>
-            <Setter Property="FontFamily" Value="{DynamicResource FontFamily}"/>
-            <Setter Property="Margin" Value="4"/>
-            <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="HorizontalAlignment" Value="Stretch"/>
-            <Setter Property="VerticalAlignment" Value="Stretch"/>
-            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
-            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="CheckBox">
-                        <Border Name="Card" Background="{DynamicResource CardBackgroundColor}" BorderBrush="{DynamicResource CardBorderColor}"
-                                BorderThickness="1" CornerRadius="8" Padding="12,10,12,10" SnapsToDevicePixels="True">
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto"/>
-                                    <ColumnDefinition Width="*"/>
-                                </Grid.ColumnDefinitions>
-                                <Border Name="Box" Grid.Column="0" Width="16" Height="16" Margin="0,2,10,0" VerticalAlignment="Top"
-                                        CornerRadius="3" BorderThickness="1" BorderBrush="{DynamicResource MutedForegroundColor}" Background="Transparent">
-                                    <Path Name="Mark" Data="M 1 5 L 4.5 8.5 L 11 1" Stroke="{DynamicResource MainBackgroundColor}" StrokeThickness="2"
-                                          Stretch="Uniform" Margin="2" Visibility="Collapsed"/>
-                                </Border>
-                                <ContentPresenter Grid.Column="1" HorizontalAlignment="Stretch" VerticalAlignment="Top"/>
-                            </Grid>
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Card" Property="Background" Value="{DynamicResource CardHoverColor}"/>
-                                <Setter TargetName="Card" Property="BorderBrush" Value="{DynamicResource CardHoverBorderColor}"/>
-                            </Trigger>
-                            <Trigger Property="IsKeyboardFocused" Value="True">
-                                <Setter TargetName="Card" Property="BorderBrush" Value="{DynamicResource AccentNeonColor}"/>
-                            </Trigger>
-                            <Trigger Property="IsChecked" Value="True">
-                                <Setter TargetName="Card" Property="Background" Value="{DynamicResource ChipActiveColor}"/>
-                                <Setter TargetName="Card" Property="BorderBrush" Value="{DynamicResource CardSelectedBorderColor}"/>
-                                <Setter TargetName="Box" Property="Background" Value="{DynamicResource CardSelectedBorderColor}"/>
-                                <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource CardSelectedBorderColor}"/>
-                                <Setter TargetName="Mark" Property="Visibility" Value="Visible"/>
-                            </Trigger>
-                            <Trigger Property="IsEnabled" Value="False">
-                                <Setter TargetName="Card" Property="Opacity" Value="0.5"/>
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-        <Style x:Key="CrysisActionTileStyle" TargetType="Button">
-            <Setter Property="Foreground" Value="{DynamicResource MainForegroundColor}"/>
-            <Setter Property="FontSize" Value="{DynamicResource FontSize}"/>
-            <Setter Property="FontFamily" Value="{DynamicResource FontFamily}"/>
-            <Setter Property="Margin" Value="4"/>
-            <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="HorizontalAlignment" Value="Stretch"/>
-            <Setter Property="VerticalAlignment" Value="Stretch"/>
-            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
-            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <Border Name="Card" Background="{DynamicResource CardBackgroundColor}" BorderBrush="{DynamicResource CardBorderColor}"
-                                BorderThickness="1" CornerRadius="8" Padding="12,10,12,10" SnapsToDevicePixels="True">
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="Auto"/>
-                                </Grid.ColumnDefinitions>
-                                <ContentPresenter Grid.Column="0" HorizontalAlignment="Stretch" VerticalAlignment="Top"/>
-                                <TextBlock Name="Glyph" Grid.Column="1" Text="&#xE768;" FontFamily="Segoe MDL2 Assets" FontSize="12" Margin="10,2,0,0"
-                                           VerticalAlignment="Top" Foreground="{DynamicResource MutedForegroundColor}" Background="Transparent"/>
-                            </Grid>
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Card" Property="Background" Value="{DynamicResource CardHoverColor}"/>
-                                <Setter TargetName="Card" Property="BorderBrush" Value="{DynamicResource CardHoverBorderColor}"/>
-                                <Setter TargetName="Glyph" Property="Foreground" Value="{DynamicResource AccentNeonColor}"/>
-                            </Trigger>
-                            <Trigger Property="IsKeyboardFocused" Value="True">
-                                <Setter TargetName="Card" Property="BorderBrush" Value="{DynamicResource AccentNeonColor}"/>
-                            </Trigger>
-                            <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="Card" Property="Background" Value="{DynamicResource ChipActiveColor}"/>
-                                <Setter TargetName="Card" Property="BorderBrush" Value="{DynamicResource CardSelectedBorderColor}"/>
-                            </Trigger>
-                            <Trigger Property="IsEnabled" Value="False">
-                                <Setter TargetName="Card" Property="Opacity" Value="0.5"/>
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-        <Style x:Key="CrysisSwitchTileStyle" TargetType="ToggleButton">
-            <Setter Property="Foreground" Value="{DynamicResource MainForegroundColor}"/>
-            <Setter Property="FontSize" Value="{DynamicResource FontSize}"/>
-            <Setter Property="FontFamily" Value="{DynamicResource FontFamily}"/>
-            <Setter Property="Margin" Value="4"/>
-            <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="HorizontalAlignment" Value="Stretch"/>
-            <Setter Property="VerticalAlignment" Value="Stretch"/>
-            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
-            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="ToggleButton">
-                        <Border Name="Card" Background="{DynamicResource CardBackgroundColor}" BorderBrush="{DynamicResource CardBorderColor}"
-                                BorderThickness="1" CornerRadius="8" Padding="12,10,12,10" SnapsToDevicePixels="True">
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="Auto"/>
-                                </Grid.ColumnDefinitions>
-                                <ContentPresenter Grid.Column="0" HorizontalAlignment="Stretch" VerticalAlignment="Top"/>
-                                <Border Name="Track" Grid.Column="1" Width="36" Height="18" CornerRadius="9" Margin="10,1,0,0" VerticalAlignment="Top"
-                                        Background="{DynamicResource ToggleButtonOffColor}">
-                                    <Ellipse Name="Knob" Width="12" Height="12" Margin="3,0,3,0" Fill="White" HorizontalAlignment="Left" VerticalAlignment="Center"/>
-                                </Border>
-                            </Grid>
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Card" Property="Background" Value="{DynamicResource CardHoverColor}"/>
-                                <Setter TargetName="Card" Property="BorderBrush" Value="{DynamicResource CardHoverBorderColor}"/>
-                            </Trigger>
-                            <Trigger Property="IsKeyboardFocused" Value="True">
-                                <Setter TargetName="Card" Property="BorderBrush" Value="{DynamicResource AccentNeonColor}"/>
-                            </Trigger>
-                            <Trigger Property="IsChecked" Value="True">
-                                <Setter TargetName="Track" Property="Background" Value="{DynamicResource ToggleButtonOnColor}"/>
-                                <Setter TargetName="Knob" Property="HorizontalAlignment" Value="Right"/>
-                            </Trigger>
-                            <Trigger Property="IsEnabled" Value="False">
-                                <Setter TargetName="Card" Property="Opacity" Value="0.5"/>
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-        <Style x:Key="CrysisSectionExpanderStyle" TargetType="Expander">
-            <Setter Property="Foreground" Value="{DynamicResource MainForegroundColor}"/>
-            <Setter Property="Margin" Value="0,2,0,8"/>
-            <Setter Property="IsExpanded" Value="True"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Expander">
-                        <DockPanel>
-                            <ToggleButton Name="HeaderToggle" DockPanel.Dock="Top" Cursor="Hand" Content="{TemplateBinding Header}"
-                                          IsChecked="{Binding IsExpanded, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}">
-                                <ToggleButton.Template>
-                                    <ControlTemplate TargetType="ToggleButton">
-                                        <Border Name="HeaderBorder" Background="Transparent" BorderBrush="{DynamicResource CardBorderColor}" BorderThickness="0,0,0,1" Padding="4,8,4,6">
-                                            <DockPanel>
-                                                <TextBlock Name="Chevron" DockPanel.Dock="Left" Text="&#xE76C;" FontFamily="Segoe MDL2 Assets" FontSize="10" Margin="2,0,10,0"
-                                                           VerticalAlignment="Center" Foreground="{DynamicResource MutedForegroundColor}" Background="Transparent"/>
-                                                <ContentPresenter VerticalAlignment="Center"/>
-                                            </DockPanel>
-                                        </Border>
-                                        <ControlTemplate.Triggers>
-                                            <Trigger Property="IsChecked" Value="True">
-                                                <Setter TargetName="Chevron" Property="Text" Value="&#xE70D;"/>
-                                            </Trigger>
-                                            <Trigger Property="IsMouseOver" Value="True">
-                                                <Setter TargetName="HeaderBorder" Property="BorderBrush" Value="{DynamicResource CardHoverBorderColor}"/>
-                                                <Setter TargetName="Chevron" Property="Foreground" Value="{DynamicResource AccentNeonColor}"/>
-                                            </Trigger>
-                                        </ControlTemplate.Triggers>
-                                    </ControlTemplate>
-                                </ToggleButton.Template>
-                            </ToggleButton>
-                            <ContentPresenter Name="ExpandSite" Margin="0,8,0,2" Visibility="Collapsed"/>
-                        </DockPanel>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsExpanded" Value="True">
-                                <Setter TargetName="ExpandSite" Property="Visibility" Value="Visible"/>
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
+        <!-- ===== CrysisConfig / CrysisTweaks: the entry lists use the standard renderer; only the tab search box and the primary action button are styled here ===== -->
         <Style x:Key="CrysisSearchBoxStyle" TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
             <Setter Property="Effect" Value="{x:Null}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource CardBorderColor}"/>
@@ -1219,15 +1561,74 @@
                 </Trigger>
             </Style.Triggers>
         </Style>
+        <!-- Primary action: the accent fill, with its hover and pressed variants as animated overlays -->
         <Style x:Key="CrysisPrimaryButtonStyle" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
             <Setter Property="Background" Value="{DynamicResource AccentNeonColor}"/>
-            <Setter Property="Foreground" Value="{DynamicResource MainBackgroundColor}"/>
+            <Setter Property="Foreground" Value="{DynamicResource AccentForegroundColor}"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
-            <Style.Triggers>
-                <Trigger Property="IsMouseOver" Value="True">
-                    <Setter Property="Foreground" Value="{DynamicResource MainForegroundColor}"/>
-                </Trigger>
-            </Style.Triggers>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Grid Name="Root" SnapsToDevicePixels="True">
+                            <Border Name="BackgroundBorder"
+                                    Background="{TemplateBinding Background}"
+                                    CornerRadius="{DynamicResource ButtonCornerRadius}"/>
+                            <Border Name="HoverOverlay" IsHitTestVisible="False" Opacity="0"
+                                    Background="{DynamicResource AccentHoverColor}"
+                                    CornerRadius="{DynamicResource ButtonCornerRadius}"/>
+                            <Border Name="PressOverlay" IsHitTestVisible="False" Opacity="0"
+                                    Background="{DynamicResource AccentPressedColor}"
+                                    CornerRadius="{DynamicResource ButtonCornerRadius}"/>
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" Margin="10,2,10,2"/>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <MultiTrigger>
+                                <MultiTrigger.Conditions>
+                                    <Condition Property="IsMouseOver" Value="True"/>
+                                    <Condition Property="IsEnabled" Value="True"/>
+                                </MultiTrigger.Conditions>
+                                <MultiTrigger.EnterActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="HoverOverlay" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.12"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </MultiTrigger.EnterActions>
+                                <MultiTrigger.ExitActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="HoverOverlay" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.12"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </MultiTrigger.ExitActions>
+                            </MultiTrigger>
+                            <MultiTrigger>
+                                <MultiTrigger.Conditions>
+                                    <Condition Property="IsPressed" Value="True"/>
+                                    <Condition Property="IsEnabled" Value="True"/>
+                                </MultiTrigger.Conditions>
+                                <MultiTrigger.EnterActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="PressOverlay" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.06"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </MultiTrigger.EnterActions>
+                                <MultiTrigger.ExitActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="PressOverlay" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.12"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </MultiTrigger.ExitActions>
+                            </MultiTrigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="Root" Property="Opacity" Value="0.45"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
         </Style>
     </Window.Resources>
     <Grid Background="{DynamicResource MainBackgroundColor}" ShowGridLines="False" Name="WPFMainGrid" Width="Auto" Height="Auto" HorizontalAlignment="Stretch">
@@ -2193,9 +2594,11 @@
             </TabItem>
 
             <!-- CrysisConfig and CrysisTweaks share one layout: a header with the title, a summary
-                 and a search box, the generated category sections in the middle, and an action bar
-                 that stays at the bottom however far the list is scrolled. The sections are built by
-                 Invoke-WPFUIElements -Cards the first time the tab is opened (or warmed up). -->
+                 and a search box, the generated category columns in the middle, and an action bar
+                 that stays at the bottom however far the list is scrolled. The columns are drawn by
+                 Invoke-WPFUIElements, as on the Tweaks tab, the first time the tab is opened (or
+                 warmed up); Initialize-WPFCrysisTab then wires the search box, the summary and the
+                 selection counter. -->
             <TabItem Header="CrysisConfig" Visibility="Collapsed" Name="WPFTab7">
                 <Grid Background="Transparent">
                     <Grid.RowDefinitions>
@@ -2335,7 +2738,7 @@
                         </Grid>
                     </Border>
 
-                    <ScrollViewer Grid.Row="3" Name="WPFCrysisConfigScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Margin="8,0,4,0" Padding="0,0,4,0">
+                    <ScrollViewer Grid.Row="3" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Margin="8,0,4,0" Padding="0,0,4,0">
                         <Grid Name="crysisconfigpanel" Background="Transparent">
                         </Grid>
                     </ScrollViewer>
@@ -2351,7 +2754,7 @@
                             </Grid.ColumnDefinitions>
                             <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
                                 <TextBlock Name="WPFCrysisConfigSelectedCount" Text="0 öğe seçili" FontWeight="SemiBold" VerticalAlignment="Center" Background="Transparent" Foreground="{DynamicResource MainForegroundColor}"/>
-                                <TextBlock Text="   Kartları seçip uygulayın; ▶ işaretli işlemler tıklanınca hemen çalışır." VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                <TextBlock Text="   Onay kutularını seçip uygulayın; düğmeler ve anahtar tıklanınca hemen çalışır." VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
                                            Background="Transparent" Foreground="{DynamicResource MutedForegroundColor}"/>
                             </StackPanel>
                             <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
@@ -2411,7 +2814,7 @@
                         </Grid>
                     </Border>
 
-                    <ScrollViewer Grid.Row="1" Name="WPFCrysisTweaksScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Margin="8,0,4,0" Padding="0,0,4,0">
+                    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Margin="8,0,4,0" Padding="0,0,4,0">
                         <Grid Name="crysistweakspanel" Background="Transparent">
                         </Grid>
                     </ScrollViewer>
@@ -2427,7 +2830,7 @@
                             </Grid.ColumnDefinitions>
                             <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
                                 <TextBlock Name="WPFCrysisTweaksSelectedCount" Text="0 öğe seçili" FontWeight="SemiBold" VerticalAlignment="Center" Background="Transparent" Foreground="{DynamicResource MainForegroundColor}"/>
-                                <TextBlock Text="   'Uygulandı' rozeti kayıt defteri ve servis durumundan okunur; sekmeye her dönüşte yenilenir." VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                <TextBlock Text="   '✓ Uygulandı' kayıt defteri ve servis durumundan okunur; her dönüşte yenilenir." VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
                                            Background="Transparent" Foreground="{DynamicResource MutedForegroundColor}"/>
                             </StackPanel>
                             <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">

@@ -495,19 +495,14 @@ function Invoke-WPFCrysisSelectAll {
     $configData = if ($Kind -eq "Tweaks") { $sync.configs.crysistweaks } else { $sync.configs.crysisconfig }
     if ($null -eq $configData) { return }
 
+    # The Crysis configs are flat: one entry per key, with its Category and Panel inside it. A key
+    # starting with '_' is metadata, and only an entry drawn as a checkbox can be selected.
     $keys = [System.Collections.Generic.List[string]]::new()
-    foreach ($panelProp in $configData.PSObject.Properties) {
-        $panelObj = $panelProp.Value
-        if ($null -eq $panelObj) { continue }
-        foreach ($catProp in $panelObj.PSObject.Properties) {
-            $catObj = $catProp.Value
-            if ($null -eq $catObj) { continue }
-            foreach ($itemProp in $catObj.PSObject.Properties) {
-                $itemKey = $itemProp.Name
-                if ($sync.ContainsKey($itemKey) -and ($sync.$itemKey -is [System.Windows.Controls.CheckBox])) {
-                    $keys.Add($itemKey)
-                }
-            }
+    foreach ($entryProp in $configData.PSObject.Properties) {
+        $itemKey = $entryProp.Name
+        if ($itemKey.StartsWith('_', [System.StringComparison]::Ordinal)) { continue }
+        if ($sync.ContainsKey($itemKey) -and ($sync.$itemKey -is [System.Windows.Controls.CheckBox])) {
+            $keys.Add($itemKey)
         }
     }
 

@@ -78,13 +78,6 @@ function Invoke-WinUtilFontScaling {
     # Store the scale factor so it can be reapplied after theme changes
     $sync.FontScaleFactor = $ScaleFactor
 
-    # The Crysis card grids fit ~320 px columns scaled by this factor
-    if ($sync.KaanCrysisViews -and (Get-Command -Name Update-KaanCrysisCardColumns -ErrorAction SilentlyContinue)) {
-        foreach ($crysisTab in @($sync.KaanCrysisViews.Keys)) {
-            Update-KaanCrysisCardColumns -TabName $crysisTab
-        }
-    }
-
     # Update the font scaling percentage displayed on the UI
     if ($sync.FontScalingValue) {
         $percentage = [math]::Round($ScaleFactor * 100)

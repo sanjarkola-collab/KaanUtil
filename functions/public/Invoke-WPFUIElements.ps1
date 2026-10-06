@@ -8,9 +8,17 @@
         The name of the grid to which the UI elements should be added.
     .PARAMETER columncount
         The number of columns to be used in the Grid. If not provided, a default value is used based on the panel.
-    .PARAMETER Cards
-        Build the CrysisConfig / CrysisTweaks card layout (New-KaanCrysisTabContent) instead of
-        the column layout. columncount is ignored; the card grid sizes itself to the window.
+    .PARAMETER Yield
+        Let the interface answer between batches of entries. Only for content nobody is waiting on.
+    .PARAMETER SortByOrder
+        Sort the entries of a category by their numeric "Order" field before their text. The
+        CrysisConfig and CrysisTweaks configs use it to keep their entries in the order the
+        config gives them (a profile list that is meant to be tried in sequence). Other configs
+        do not pass it and stay alphabetical.
+    .NOTES
+        The CrysisConfig and CrysisTweaks panels are drawn here like any other. Once they exist
+        Initialize-WPFCrysisTab adds what only those tabs have: the search box, the live status
+        text and the selection counter.
     .EXAMPLE
         Invoke-WPFUIElements -configVariable $sync.configs.applications -targetGridName "install" -columncount 5
     #>
@@ -29,13 +37,8 @@
         # waiting on: a user who just clicked the tab is better served by finishing at once.
         [switch]$Yield,
 
-        [switch]$Cards
+        [switch]$SortByOrder
     )
-
-    if ($Cards) {
-        New-KaanCrysisTabContent -configVariable $configVariable -targetGridName $targetGridName -Yield:$Yield
-        return
-    }
 
     $window = $sync.form
 
@@ -95,6 +98,7 @@
             ComboDescriptions = $entryInfo.ComboDescriptions
             Registry    = $entryInfo.registry
             Checked     = $entryInfo.Checked
+            Order       = $entryInfo.Order
             ButtonWidth = $entryInfo.ButtonWidth
             GroupName   = $entryInfo.GroupName  # Added for RadioButton groupings
         }
@@ -179,7 +183,8 @@
             $stackPanelContainer.Children.Add($label) | Out-Null
             $sync[$category] = $label
 
-            # Sort entries by type (checkboxes first, then buttons, then comboboxes, notes last) and then alphabetically by Content
+            # Sort entries by type (checkboxes first, then buttons, then comboboxes, notes last), then by
+            # the config's Order when asked to, and then alphabetically by Content
             $entries = $organizedData[$panelKey][$category] | Sort-Object @{Expression = {
                 switch ($_.Type) {
                     'Button' { 1 }
@@ -187,6 +192,12 @@
                     'Note' { 3 }
                     default { 0 }
                 }
+            }}, @{Expression = {
+                $entryOrder = 0
+                if ($SortByOrder -and -not [int]::TryParse([string]$_.Order, [System.Globalization.NumberStyles]::Integer, [System.Globalization.CultureInfo]::InvariantCulture, [ref]$entryOrder)) {
+                    $entryOrder = 9999
+                }
+                $entryOrder
             }}, Content
             foreach ($entryInfo in $entries) {
 
@@ -598,6 +609,13 @@
     if ($filterPanel -eq $targetGridName -and $null -ne $sync.SearchBar) {
         Find-TweaksByNameOrDescription -SearchString $sync.SearchBar.Text
     }
+
+    # The two Crysis tabs are drawn by the code above like every other tab; what only they have
+    # (their own search box, live state, counter) is wired onto the finished panel
+    $crysisLayout = Get-KaanCrysisTabLayout -TargetGridName $targetGridName
+    if ($null -ne $crysisLayout) {
+        Initialize-WPFCrysisTab -Layout $crysisLayout -ConfigVariable $configVariable -TargetGrid $targetGrid -Yield:$Yield
+    }
 }
 
 function Get-KaanCrysisTabLayout {
@@ -616,12 +634,12 @@ function Get-KaanCrysisTabLayout {
     $layouts = @(
         @{
             Tab = "CrysisConfig"; Panel = "crysisconfigpanel"; ListName = "selectedCrysisConfigs"
-            Search = "WPFCrysisConfigSearch"; Scroll = "WPFCrysisConfigScroll"; Count = "WPFCrysisConfigSelectedCount"
+            Search = "WPFCrysisConfigSearch"; Count = "WPFCrysisConfigSelectedCount"
             Summary = "WPFCrysisConfigSummary"; Empty = "WPFCrysisConfigEmpty"
         },
         @{
             Tab = "CrysisTweaks"; Panel = "crysistweakspanel"; ListName = "selectedCrysisTweaks"
-            Search = "WPFCrysisTweaksSearch"; Scroll = "WPFCrysisTweaksScroll"; Count = "WPFCrysisTweaksSelectedCount"
+            Search = "WPFCrysisTweaksSearch"; Count = "WPFCrysisTweaksSelectedCount"
             Summary = "WPFCrysisTweaksSummary"; Empty = "WPFCrysisTweaksEmpty"
         }
     )
@@ -933,71 +951,33 @@ function Get-KaanCrysisSwitchState {
     }
 }
 
-function New-KaanCrysisText {
+function Get-KaanCrysisClassName {
     <#
     .SYNOPSIS
-        A theme-aware TextBlock for the Crysis cards.
+        Display name of an entry's class (its Chip field).
+    #>
+    param([string]$Chip)
+
+    switch (([string]$Chip).Trim().ToLowerInvariant()) {
+        "hardening" { return "Sertleştirme" }
+        "latency" { return "Gecikme" }
+        "network" { return "Ağ" }
+        "debloat" { return "Temizlik" }
+        "diag" { return "Teşhis" }
+        "backup" { return "Yedek" }
+        default { return "Ayar" }
+    }
+}
+
+function Get-KaanCrysisEntryLabels {
+    <#
+    .SYNOPSIS
+        The labels one Crysis entry carries, from its Risk, Tags and ExclusiveGroup fields.
     .DESCRIPTION
-        The window's implicit TextBlock style paints every TextBlock with the label background,
-        which would draw a dark box on each card; these stay transparent. Colours and sizes are
-        resource references, so a theme or font-scale change reaches them.
-    #>
-    param(
-        [string]$Text,
-        [string]$ForegroundKey = "MainForegroundColor",
-        [string]$FontSizeKey = "FontSize",
-        [switch]$SemiBold,
-        [switch]$Trim
-    )
-
-    $textBlock = [System.Windows.Controls.TextBlock]::new()
-    $textBlock.Text = $Text
-    $textBlock.Background = [System.Windows.Media.Brushes]::Transparent
-    $textBlock.SetResourceReference([System.Windows.Controls.TextBlock]::ForegroundProperty, $ForegroundKey)
-    $textBlock.SetResourceReference([System.Windows.Controls.TextBlock]::FontSizeProperty, $FontSizeKey)
-    if ($SemiBold) {
-        $textBlock.FontWeight = [System.Windows.FontWeights]::SemiBold
-    }
-    if ($Trim) {
-        $textBlock.TextWrapping = [System.Windows.TextWrapping]::NoWrap
-        $textBlock.TextTrimming = [System.Windows.TextTrimming]::CharacterEllipsis
-    }
-    return $textBlock
-}
-
-function New-KaanCrysisBadge {
-    <#
-    .SYNOPSIS
-        A small outlined badge (Risk, Reboot, ...) in one theme colour.
-    #>
-    param(
-        [string]$Text,
-        [string]$ColorKey
-    )
-
-    $badge = [System.Windows.Controls.Border]::new()
-    $badge.CornerRadius = [System.Windows.CornerRadius]::new(3)
-    $badge.BorderThickness = [System.Windows.Thickness]::new(1)
-    $badge.Padding = [System.Windows.Thickness]::new(5, 0, 5, 1)
-    $badge.Margin = [System.Windows.Thickness]::new(0, 0, 4, 2)
-    $badge.SetResourceReference([System.Windows.Controls.Border]::BorderBrushProperty, $ColorKey)
-    # Same TextBlock New-KaanCrysisText builds, inline: this runs several times per card and a
-    # PowerShell function call costs more than the element itself
-    $textBlock = [System.Windows.Controls.TextBlock]::new()
-    $textBlock.Text = $Text
-    $textBlock.Background = [System.Windows.Media.Brushes]::Transparent
-    $textBlock.SetResourceReference([System.Windows.Controls.TextBlock]::ForegroundProperty, $ColorKey)
-    $textBlock.SetResourceReference([System.Windows.Controls.TextBlock]::FontSizeProperty, "BadgeFontSize")
-    $badge.Child = $textBlock
-    return $badge
-}
-
-function Get-KaanCrysisBadgeList {
-    <#
-    .SYNOPSIS
-        The badges one Crysis entry shows, from its Risk, Tags and ExclusiveGroup fields.
+        Shown in the entry's tooltip and searched with it. An irreversible entry is not also
+        called reversible, whatever its tags say.
     .OUTPUTS
-        A list of @{ Text; Color } in display order.
+        The label texts, in display order.
     #>
     param($Info)
 
@@ -1005,259 +985,132 @@ function Get-KaanCrysisBadgeList {
     $groupProperty = $Info.PSObject.Properties['ExclusiveGroup']
     $hasGroup = $null -ne $groupProperty -and -not [string]::IsNullOrWhiteSpace([string]$groupProperty.Value)
 
-    # Many entries share a Risk / Tags combination; the list is only read by the caller, so one
-    # built list serves every entry with the same combination
-    $signature = $risk + "|" + (@($Info.Tags | ForEach-Object { [string]$_ }) -join [string][char]0x1F) + "|" + [string]$hasGroup
-    if ($null -eq $script:KaanCrysisBadgeCache) {
-        $script:KaanCrysisBadgeCache = [System.Collections.Generic.Dictionary[string,object]]::new([System.StringComparer]::Ordinal)
-    }
-    $cached = $null
-    if ($script:KaanCrysisBadgeCache.TryGetValue($signature, [ref]$cached)) {
-        return , $cached
-    }
-
-    $badges = [System.Collections.Generic.List[hashtable]]::new()
-    switch ($risk) {
-        "safe" { $badges.Add(@{ Text = "Güvenli"; Color = "SuccessGlowColor" }) }
-        "caution" { $badges.Add(@{ Text = "Dikkat"; Color = "WarningGlowColor" }) }
-        "irreversible" { $badges.Add(@{ Text = "Geri alınamaz"; Color = "DangerGlowColor" }) }
-    }
-
     # Built once per session; it is the same for every entry
     if ($null -eq $script:KaanCrysisTagMap) {
-        $tagMap = [System.Collections.Generic.Dictionary[string,hashtable]]::new([System.StringComparer]::OrdinalIgnoreCase)
-        $tagMap["Reboot"] = @{ Text = "Yeniden başlatma"; Color = "WarningGlowColor" }
-        $tagMap["Internet"] = @{ Text = "İnternet gerekli"; Color = "TagNetworkColor" }
-        $tagMap["Online"] = @{ Text = "İnternet gerekli"; Color = "TagNetworkColor" }
-        $tagMap["Laptop Risk"] = @{ Text = "Dizüstü riski"; Color = "WarningGlowColor" }
-        $tagMap["Reversible"] = @{ Text = "Geri alınabilir"; Color = "TagReversibleColor" }
-        $tagMap["Read-Only"] = @{ Text = "Salt okunur"; Color = "TagReversibleColor" }
-        $tagMap["Irreversible"] = @{ Text = "Geri alınamaz"; Color = "DangerGlowColor" }
+        $tagMap = [System.Collections.Generic.Dictionary[string,string]]::new([System.StringComparer]::OrdinalIgnoreCase)
+        $tagMap["Reboot"] = "Yeniden başlatma"
+        $tagMap["Internet"] = "İnternet gerekli"
+        $tagMap["Online"] = "İnternet gerekli"
+        $tagMap["Laptop Risk"] = "Dizüstü riski"
+        $tagMap["Reversible"] = "Geri alınabilir"
+        $tagMap["Read-Only"] = "Salt okunur"
+        $tagMap["Irreversible"] = "Geri alınamaz"
         $script:KaanCrysisTagMap = $tagMap
     }
     $tagMap = $script:KaanCrysisTagMap
 
-    $shown = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
-    foreach ($badge in $badges) { [void]$shown.Add($badge.Text) }
+    $labels = [System.Collections.Generic.List[string]]::new()
+    switch ($risk) {
+        "safe" { $labels.Add("Güvenli") }
+        "caution" { $labels.Add("Dikkat") }
+        "irreversible" { $labels.Add("Geri alınamaz") }
+    }
+
     foreach ($tag in @($Info.Tags)) {
         $tagText = [string]$tag
         if ([string]::IsNullOrWhiteSpace($tagText) -or -not $tagMap.ContainsKey($tagText)) {
             continue
         }
-        $mapped = $tagMap[$tagText]
-        # An irreversible entry is not also "reversible", whatever its tags say
         if ($risk -eq "irreversible" -and [string]::Equals($tagText, "Reversible", [System.StringComparison]::OrdinalIgnoreCase)) {
             continue
         }
-        if ($shown.Add($mapped.Text)) {
-            $badges.Add($mapped)
+        $label = $tagMap[$tagText]
+        if (-not $labels.Contains($label)) {
+            $labels.Add($label)
         }
     }
 
     if ($hasGroup) {
-        # The group itself is in the tooltip; on the card it would repeat on every entry of it
-        $badges.Add(@{ Text = "Tek seçim"; Color = "MutedForegroundColor" })
+        $labels.Add("Tek seçim")
     }
-    $script:KaanCrysisBadgeCache[$signature] = $badges
-    return , $badges
+    return $labels.ToArray()
 }
 
-function Get-KaanCrysisChipInfo {
+function Get-KaanCrysisEntryToolTip {
     <#
     .SYNOPSIS
-        Display name and colour of an entry's class (its Chip field).
+        Full title, description, class, labels and source of an entry, plus its preset key.
+    .DESCRIPTION
+        The plain control only carries the description; the Crysis entries have more to say
+        before they are applied, and a button or switch has to say that it runs at once.
     #>
-    param([string]$Chip)
+    param(
+        [Parameter(Mandatory)]
+        [string]$Name,
 
-    switch (([string]$Chip).Trim().ToLowerInvariant()) {
-        "hardening" { return @{ Text = "Sertleştirme"; Color = "TagSecurityColor" } }
-        "latency" { return @{ Text = "Gecikme"; Color = "TagKernelColor" } }
-        "network" { return @{ Text = "Ağ"; Color = "TagNetworkColor" } }
-        "debloat" { return @{ Text = "Temizlik"; Color = "TagDebloatColor" } }
-        "diag" { return @{ Text = "Teşhis"; Color = "AccentNeonColor" } }
-        "backup" { return @{ Text = "Yedek"; Color = "SuccessGlowColor" } }
-        default { return @{ Text = "Ayar"; Color = "TagReversibleColor" } }
+        [Parameter(Mandatory)]
+        $Info,
+
+        [string]$Title,
+
+        # A button or a switch: clicking it runs the action, nothing waits for 'Seçilenleri Uygula'
+        [switch]$RunsAtOnce
+    )
+
+    $lines = [System.Collections.Generic.List[string]]::new()
+    if (-not [string]::IsNullOrWhiteSpace($Title)) {
+        [void]$lines.Add($Title)
     }
+    if (-not [string]::IsNullOrWhiteSpace([string]$Info.Description)) {
+        if ($lines.Count -gt 0) {
+            [void]$lines.Add("")
+        }
+        [void]$lines.Add([string]$Info.Description)
+    }
+    [void]$lines.Add("")
+    [void]$lines.Add("Sınıf: $(Get-KaanCrysisClassName -Chip ([string]$Info.Chip))")
+    $labels = @(Get-KaanCrysisEntryLabels -Info $Info)
+    if ($labels.Count -gt 0) {
+        [void]$lines.Add("Etiketler: $($labels -join ', ')")
+    }
+    $group = [string]$Info.ExclusiveGroup
+    if (-not [string]::IsNullOrWhiteSpace($group)) {
+        [void]$lines.Add("Tek seçim grubu: $group (bu gruptan aynı anda yalnız biri uygulanabilir)")
+    }
+    if (-not [string]::IsNullOrWhiteSpace([string]$Info.Source)) {
+        [void]$lines.Add("Kaynak: $([string]$Info.Source)")
+    }
+    $link = if ($Info.link) { [string]$Info.link } else { [string]$Info.Link }
+    if (-not [string]::IsNullOrWhiteSpace($link)) {
+        [void]$lines.Add("Belge: $link")
+    }
+    if ($RunsAtOnce) {
+        [void]$lines.Add("")
+        [void]$lines.Add("Tıklanınca hemen çalışır.")
+    }
+    return (Get-WinUtilEntryToolTip -Description ($lines -join "`n") -Key $Name)
 }
 
-function Set-KaanCrysisStatusBadge {
+function Set-KaanCrysisStatusText {
     <#
     .SYNOPSIS
-        Shows a card's live 'Uygulandı' badge for the state Get-KaanCrysisEntryState read.
+        Shows an entry's live 'Uygulandı' text for the state Get-KaanCrysisEntryState read.
     #>
     param(
         [hashtable]$Record,
         $State
     )
 
-    $badge = $Record.StatusBadge
-    if ($null -eq $badge) {
+    $statusText = $Record.StatusText
+    if ($null -eq $statusText) {
         return
     }
     $Record.State = $State
     switch ([string]$State) {
         "Applied" {
-            $badge.Child.Text = "✓ Uygulandı"
-            $badge.SetResourceReference([System.Windows.Controls.Border]::BorderBrushProperty, "SuccessGlowColor")
-            $badge.Child.SetResourceReference([System.Windows.Controls.TextBlock]::ForegroundProperty, "SuccessGlowColor")
-            $badge.Visibility = [System.Windows.Visibility]::Visible
+            $statusText.Text = "✓ Uygulandı"
+            $statusText.SetResourceReference([System.Windows.Controls.TextBlock]::ForegroundProperty, "SuccessGlowColor")
+            $statusText.Visibility = [System.Windows.Visibility]::Visible
         }
         "Partial" {
-            $badge.Child.Text = "Kısmen uygulandı"
-            $badge.SetResourceReference([System.Windows.Controls.Border]::BorderBrushProperty, "WarningGlowColor")
-            $badge.Child.SetResourceReference([System.Windows.Controls.TextBlock]::ForegroundProperty, "WarningGlowColor")
-            $badge.Visibility = [System.Windows.Visibility]::Visible
+            $statusText.Text = "Kısmen uygulandı"
+            $statusText.SetResourceReference([System.Windows.Controls.TextBlock]::ForegroundProperty, "WarningGlowColor")
+            $statusText.Visibility = [System.Windows.Visibility]::Visible
         }
         default {
-            $badge.Visibility = [System.Windows.Visibility]::Collapsed
+            $statusText.Visibility = [System.Windows.Visibility]::Collapsed
         }
     }
-}
-
-function New-KaanCrysisCardBody {
-    <#
-    .SYNOPSIS
-        The inside of one card or tile: icon and title, a one-line description, the badges.
-    .OUTPUTS
-        @{ Root; Title; StatusBadge; BadgeTexts }
-    #>
-    param(
-        [hashtable]$Entry,
-        [System.Windows.Media.FontFamily]$EmojiFont
-    )
-
-    $info = $Entry.Info
-    $chip = Get-KaanCrysisChipInfo -Chip ([string]$info.Chip)
-
-    $root = [System.Windows.Controls.Grid]::new()
-    foreach ($index in 0..2) {
-        $row = [System.Windows.Controls.RowDefinition]::new()
-        $row.Height = [System.Windows.GridLength]::Auto
-        $root.RowDefinitions.Add($row)
-    }
-
-    $titleRow = [System.Windows.Controls.DockPanel]::new()
-    $titleRow.LastChildFill = $true
-
-    $statusBadge = New-KaanCrysisBadge -Text "" -ColorKey "SuccessGlowColor"
-    $statusBadge.Margin = [System.Windows.Thickness]::new(6, 0, 0, 0)
-    $statusBadge.VerticalAlignment = [System.Windows.VerticalAlignment]::Center
-    $statusBadge.Visibility = [System.Windows.Visibility]::Collapsed
-    [System.Windows.Controls.DockPanel]::SetDock($statusBadge, [System.Windows.Controls.Dock]::Right)
-    $titleRow.Children.Add($statusBadge) | Out-Null
-
-    # The TextBlocks below are the ones New-KaanCrysisText builds, inline: this runs once per
-    # card, and the function calls cost more than the elements
-    $foregroundProperty = [System.Windows.Controls.TextBlock]::ForegroundProperty
-    $fontSizeProperty = [System.Windows.Controls.TextBlock]::FontSizeProperty
-    $transparent = [System.Windows.Media.Brushes]::Transparent
-
-    $iconText = ([string]$info.Icon).Replace([string][char]0xFE0F, "")
-    if (-not [string]::IsNullOrWhiteSpace($iconText)) {
-        $icon = [System.Windows.Controls.TextBlock]::new()
-        $icon.Text = $iconText
-        $icon.Background = $transparent
-        $icon.SetResourceReference($foregroundProperty, $chip.Color)
-        $icon.SetResourceReference($fontSizeProperty, "FontSize")
-        $icon.FontFamily = $EmojiFont
-        $icon.Margin = [System.Windows.Thickness]::new(0, 0, 6, 0)
-        $icon.VerticalAlignment = [System.Windows.VerticalAlignment]::Center
-        [System.Windows.Controls.DockPanel]::SetDock($icon, [System.Windows.Controls.Dock]::Left)
-        $titleRow.Children.Add($icon) | Out-Null
-    }
-
-    $title = [System.Windows.Controls.TextBlock]::new()
-    $title.Text = $Entry.Title
-    $title.Background = $transparent
-    $title.SetResourceReference($foregroundProperty, "MainForegroundColor")
-    $title.SetResourceReference($fontSizeProperty, "FontSize")
-    $title.FontWeight = [System.Windows.FontWeights]::SemiBold
-    $title.TextWrapping = [System.Windows.TextWrapping]::NoWrap
-    $title.TextTrimming = [System.Windows.TextTrimming]::CharacterEllipsis
-    $title.VerticalAlignment = [System.Windows.VerticalAlignment]::Center
-    $titleRow.Children.Add($title) | Out-Null
-    [System.Windows.Controls.Grid]::SetRow($titleRow, 0)
-    $root.Children.Add($titleRow) | Out-Null
-
-    $descriptionText = [string]$info.Description
-    if (-not [string]::IsNullOrWhiteSpace($descriptionText)) {
-        $description = [System.Windows.Controls.TextBlock]::new()
-        $description.Text = $descriptionText -replace '\s+', ' '
-        $description.Background = $transparent
-        $description.SetResourceReference($foregroundProperty, "MutedForegroundColor")
-        $description.SetResourceReference($fontSizeProperty, "FontSize")
-        $description.TextWrapping = [System.Windows.TextWrapping]::NoWrap
-        $description.TextTrimming = [System.Windows.TextTrimming]::CharacterEllipsis
-        $description.Margin = [System.Windows.Thickness]::new(0, 3, 0, 0)
-        [System.Windows.Controls.Grid]::SetRow($description, 1)
-        $root.Children.Add($description) | Out-Null
-    }
-
-    $badgeTexts = [System.Collections.Generic.List[string]]::new()
-    $badgePanel = [System.Windows.Controls.WrapPanel]::new()
-    $badgePanel.Margin = [System.Windows.Thickness]::new(0, 6, 0, 0)
-    $hasBadges = $false
-
-    if (-not [string]::IsNullOrWhiteSpace($chip.Text)) {
-        $badgePanel.Children.Add((New-KaanCrysisBadge -Text $chip.Text -ColorKey $chip.Color)) | Out-Null
-        [void]$badgeTexts.Add($chip.Text)
-        $hasBadges = $true
-    }
-
-    $badgeList = Get-KaanCrysisBadgeList -Info $info
-    if ($badgeList.Count -gt 0) {
-        foreach ($badgeInfo in $badgeList) {
-            $badgePanel.Children.Add((New-KaanCrysisBadge -Text $badgeInfo.Text -ColorKey $badgeInfo.Color)) | Out-Null
-            [void]$badgeTexts.Add($badgeInfo.Text)
-        }
-        $hasBadges = $true
-    }
-
-    if ($hasBadges) {
-        [System.Windows.Controls.Grid]::SetRow($badgePanel, 2)
-        $root.Children.Add($badgePanel) | Out-Null
-    }
-
-    return @{
-        Root = $root
-        Title = $title
-        StatusBadge = $statusBadge
-        BadgeTexts = $badgeTexts
-        ChipText = $chip.Text
-    }
-}
-
-function Get-KaanCrysisEntryToolTip {
-    <#
-    .SYNOPSIS
-        Full title, description, class and source of an entry, plus its preset key.
-    #>
-    param(
-        [hashtable]$Entry,
-        [string]$ChipText
-    )
-
-    $info = $Entry.Info
-    $lines = [System.Collections.Generic.List[string]]::new()
-    [void]$lines.Add($Entry.Title)
-    if (-not [string]::IsNullOrWhiteSpace([string]$info.Description)) {
-        [void]$lines.Add("")
-        [void]$lines.Add([string]$info.Description)
-    }
-    [void]$lines.Add("")
-    [void]$lines.Add("Sınıf: $ChipText")
-    $group = [string]$info.ExclusiveGroup
-    if (-not [string]::IsNullOrWhiteSpace($group)) {
-        [void]$lines.Add("Tek seçim grubu: $group (bu gruptan aynı anda yalnız biri uygulanabilir)")
-    }
-    if (-not [string]::IsNullOrWhiteSpace([string]$info.Source)) {
-        [void]$lines.Add("Kaynak: $([string]$info.Source)")
-    }
-    $link = if ($info.link) { [string]$info.link } else { [string]$info.Link }
-    if (-not [string]::IsNullOrWhiteSpace($link)) {
-        [void]$lines.Add("Belge: $link")
-    }
-    return (Get-WinUtilEntryToolTip -Description ($lines -join "`n") -Key $Entry.Name)
 }
 
 function Invoke-KaanUiYield {
@@ -1282,331 +1135,210 @@ function Invoke-KaanUiYield {
     [System.Windows.Threading.Dispatcher]::PushFrame($frame)
 }
 
-function New-KaanCrysisTabContent {
+function Initialize-WPFCrysisTab {
     <#
     .SYNOPSIS
-        Builds the CrysisConfig or CrysisTweaks tab as searchable category sections of cards.
+        Adds what only the CrysisConfig and CrysisTweaks tabs have to their rendered panel.
     .DESCRIPTION
-        Each category becomes a collapsible section with its entry count. Checkbox entries are
-        selectable cards (the card is the CheckBox, named after its config key, so the selection
-        lists, presets, import and Reset-WPFCheckBoxes find it as before). Button entries are
-        action tiles and ToggleButton entries switch tiles, both routed through Invoke-WPFButton.
+        Invoke-WPFUIElements has already drawn the panel as plain columns of checkboxes, buttons
+        and switches. This reads that tree once and keeps the tab's view in
+        $sync.KaanCrysisViews: a record per entry (its control, its category and the text the
+        search looks in) and a section per category label. Then it
 
-        Keys starting with '_' are metadata and are skipped. The live 'Uygulandı' badge of a
-        registry/service entry is read here, read-only; nothing in this function changes the
-        system. The VPN Guard switch starts from the real scheduled task.
+          - gives each control the entry's full tooltip (class, labels, exclusive group, source);
+          - shows '✓ Uygulandı' beside a registry or service entry that already holds its values
+            (read-only, see Get-KaanCrysisEntryState) and starts the VPN Guard switch from the
+            real scheduled task instead of a default;
+          - keeps the counter in the action bar in step with the tab's selection list;
+          - connects the tab's own search box, filtered after a short pause in typing.
+
+        Everything here runs on the interface thread, and nothing changes the system. The
+        checkboxes keep the handlers the renderer gave them; the counter is one more handler.
+    .PARAMETER Layout
+        The tab's row of Get-KaanCrysisTabLayout.
+    .PARAMETER ConfigVariable
+        The config the panel was drawn from.
+    .PARAMETER TargetGrid
+        The panel Invoke-WPFUIElements filled.
     #>
     param(
         [Parameter(Mandatory)]
-        [PSCustomObject]$configVariable,
+        [hashtable]$Layout,
 
         [Parameter(Mandatory)]
-        [string]$targetGridName,
+        [PSCustomObject]$ConfigVariable,
 
+        [Parameter(Mandatory)]
+        $TargetGrid,
+
+        # Answer the interface between entries, as the renderer does: the tab is being built while
+        # the window is already on screen, and its live state reads add up to a noticeable pause
         [switch]$Yield
     )
-
-    $layout = Get-KaanCrysisTabLayout -TargetGridName $targetGridName
-    if ($null -eq $layout) {
-        throw "No Crysis card layout is defined for '$targetGridName'."
-    }
-
-    $window = $sync.Form
-    $targetGrid = $window.FindName($targetGridName)
-    if (-not $targetGrid) {
-        throw "Failed to retrieve Target Grid by name, provided name: $targetGridName"
-    }
-
-    $cardStyle = $window.FindResource("CrysisCardCheckBoxStyle")
-    $tileStyle = $window.FindResource("CrysisActionTileStyle")
-    $switchStyle = $window.FindResource("CrysisSwitchTileStyle")
-    $sectionStyle = $window.FindResource("CrysisSectionExpanderStyle")
-    $emojiFont = [System.Windows.Media.FontFamily]::new("Segoe UI Emoji, Segoe UI Symbol, Segoe UI")
-
-    $targetGrid.Children.Clear()
-    $targetGrid.ColumnDefinitions.Clear()
-    $targetGrid.RowDefinitions.Clear()
-    $rootPanel = [System.Windows.Controls.StackPanel]::new()
-    $rootPanel.Margin = [System.Windows.Thickness]::new(0, 0, 0, 6)
-    $targetGrid.Children.Add($rootPanel) | Out-Null
 
     if ($null -eq $sync.KaanCrysisViews) {
         $sync.KaanCrysisViews = @{}
     }
+    # A tab drawn again replaces its view; the old view's pending search must not fire
+    $previousView = $sync.KaanCrysisViews[$Layout.Tab]
+    if ($null -ne $previousView -and $null -ne $previousView.Timer) {
+        $previousView.Timer.Stop()
+    }
     $view = @{
-        Tab = $layout.Tab
-        Layout = $layout
+        Tab = $Layout.Tab
+        Layout = $Layout
         Records = [System.Collections.Generic.List[hashtable]]::new()
         Sections = [System.Collections.Generic.List[hashtable]]::new()
-        Grids = [System.Collections.Generic.List[object]]::new()
-        Columns = 0
+        Columns = [System.Collections.Generic.List[hashtable]]::new()
+        CardCount = 0
+        ActionCount = 0
+        AppliedCount = 0
         Timer = $null
     }
-    $sync.KaanCrysisViews[$layout.Tab] = $view
+    $sync.KaanCrysisViews[$Layout.Tab] = $view
 
-    # ---- entries, grouped by category --------------------------------------------------------
-    $sectionsByName = [System.Collections.Generic.Dictionary[string,System.Collections.Generic.List[hashtable]]]::new([System.StringComparer]::OrdinalIgnoreCase)
-    foreach ($property in $configVariable.PSObject.Properties) {
-        if ($property.Name.StartsWith('_', [System.StringComparison]::Ordinal)) {
-            continue
-        }
-        $info = $property.Value
-        if ($null -eq $info -or $null -eq $info.PSObject.Properties['Content']) {
-            continue
-        }
-
-        $category = if ($info.Category) { [string]$info.Category } elseif ($info.category) { [string]$info.category } else { "Genel" }
-        $contentValues = @($info.Content)
-        $type = [string]$info.Type
-        $kind = if ([string]::Equals($type, "Button", [System.StringComparison]::OrdinalIgnoreCase)) {
-            "Tile"
-        } elseif ([string]::Equals($type, "ToggleButton", [System.StringComparison]::OrdinalIgnoreCase)) {
-            "Switch"
-        } else {
-            "Card"
-        }
-        $order = 0
-        if (-not [int]::TryParse([string]$info.Order, [System.Globalization.NumberStyles]::Integer, [System.Globalization.CultureInfo]::InvariantCulture, [ref]$order)) {
-            $order = 9999
-        }
-
-        if (-not $sectionsByName.ContainsKey($category)) {
-            $sectionsByName[$category] = [System.Collections.Generic.List[hashtable]]::new()
-        }
-        $sectionsByName[$category].Add(@{
-            Name = $property.Name
-            Info = $info
-            Category = $category
-            Title = [string]$contentValues[0]
-            ContentOff = if ($contentValues.Count -ge 2) { [string]$contentValues[1] } else { [string]$contentValues[0] }
-            Kind = $kind
-            Order = $order
-        })
-    }
-
-    # A "01__" prefix orders the sections; without one the section's first entry does
-    $sectionOrder = foreach ($categoryName in $sectionsByName.Keys) {
-        $prefixMatch = [regex]::Match($categoryName, '^(\d+)__')
-        [pscustomobject]@{
-            Name = $categoryName
-            Prefix = if ($prefixMatch.Success) { [int]$prefixMatch.Groups[1].Value } else { 0 }
-            FirstOrder = (@($sectionsByName[$categoryName] | ForEach-Object { $_.Order }) | Measure-Object -Minimum).Minimum
-        }
-    }
-    $sectionOrder = @($sectionOrder | Sort-Object -Property Prefix, FirstOrder, Name)
-
-    if ($null -eq $sync.Buttons) {
-        $sync.Buttons = [System.Collections.Generic.List[PSObject]]::new()
-    }
-
-    $cardCount = 0
-    $actionCount = 0
-    $appliedCount = 0
+    # ---- one pass over the drawn panel: column border, category label, entry rows -------------
     $yieldClock = [System.Diagnostics.Stopwatch]::StartNew()
-
-    foreach ($sectionInfo in $sectionOrder) {
-        $sectionEntries = $sectionsByName[$sectionInfo.Name]
-        $cleanName = $sectionInfo.Name -replace '^.*__', ''
-
-        $expander = [System.Windows.Controls.Expander]::new()
-        $expander.Style = $sectionStyle
-        [System.Windows.Automation.AutomationProperties]::SetName($expander, $cleanName)
-
-        $header = [System.Windows.Controls.StackPanel]::new()
-        $header.Orientation = [System.Windows.Controls.Orientation]::Horizontal
-        $headerTitle = New-KaanCrysisText -Text $cleanName -FontSizeKey "HeaderFontSize" -SemiBold
-        $headerTitle.VerticalAlignment = [System.Windows.VerticalAlignment]::Center
-        $header.Children.Add($headerTitle) | Out-Null
-        $countPill = [System.Windows.Controls.Border]::new()
-        $countPill.CornerRadius = [System.Windows.CornerRadius]::new(9)
-        $countPill.Padding = [System.Windows.Thickness]::new(8, 0, 8, 1)
-        $countPill.Margin = [System.Windows.Thickness]::new(10, 0, 0, 0)
-        $countPill.VerticalAlignment = [System.Windows.VerticalAlignment]::Center
-        $countPill.SetResourceReference([System.Windows.Controls.Border]::BackgroundProperty, "ChipInactiveColor")
-        $countText = New-KaanCrysisText -Text ([string]$sectionEntries.Count) -ForegroundKey "MutedForegroundColor" -FontSizeKey "BadgeFontSize"
-        $countPill.Child = $countText
-        $header.Children.Add($countPill) | Out-Null
-        $expander.Header = $header
-
-        $sectionBody = [System.Windows.Controls.StackPanel]::new()
-        $expander.Content = $sectionBody
-        $rootPanel.Children.Add($expander) | Out-Null
-
-        $section = @{
-            Expander = $expander
-            CountText = $countText
-            Total = $sectionEntries.Count
-            Visible = 0
-            VisibleTiles = 0
-            TileHeader = $null
+    foreach ($column in $TargetGrid.Children) {
+        if ($column -isnot [System.Windows.Controls.Border] -or $column.Child -isnot [System.Windows.Controls.DockPanel]) {
+            continue
         }
-        $view.Sections.Add($section)
+        $itemsPanel = $null
+        foreach ($dockChild in $column.Child.Children) {
+            $itemsPanel = $dockChild
+            break
+        }
+        if ($itemsPanel -is [System.Windows.Controls.ScrollViewer]) {
+            $itemsPanel = $itemsPanel.Content
+        }
+        if ($itemsPanel -isnot [System.Windows.Controls.StackPanel]) {
+            continue
+        }
 
-        $cards = @($sectionEntries | Where-Object { $_.Kind -eq "Card" } | Sort-Object -Property @{ Expression = { $_.Order } }, @{ Expression = { $_.Title } })
-        $actions = @($sectionEntries | Where-Object { $_.Kind -ne "Card" } | Sort-Object -Property @{ Expression = { $_.Order } }, @{ Expression = { $_.Title } })
+        $columnRecord = @{ Border = $column; Visible = 0 }
+        $view.Columns.Add($columnRecord)
+        $section = $null
 
-        foreach ($group in @(@{ Items = $cards; IsTile = $false }, @{ Items = $actions; IsTile = $true })) {
-            if ($group.Items.Count -eq 0) {
+        foreach ($item in $itemsPanel.Children) {
+            if ($Yield -and $yieldClock.ElapsedMilliseconds -ge 25) {
+                $yieldClock.Restart()
+                Invoke-KaanUiYield
+            }
+            if ($item -is [System.Windows.Controls.Label]) {
+                $section = @{ Label = $item; Column = $columnRecord; Name = [string]$item.Content; Visible = 0 }
+                $view.Sections.Add($section)
                 continue
             }
-            if ($group.IsTile -and $cards.Count -gt 0) {
-                $tileHeader = New-KaanCrysisText -Text "TEK TIK İŞLEMLER" -ForegroundKey "MutedForegroundColor" -FontSizeKey "BadgeFontSize" -SemiBold
-                $tileHeader.Margin = [System.Windows.Thickness]::new(4, 10, 0, 2)
-                $sectionBody.Children.Add($tileHeader) | Out-Null
-                $section.TileHeader = $tileHeader
+            if ($null -eq $section) {
+                continue
             }
 
-            $grid = [System.Windows.Controls.Primitives.UniformGrid]::new()
-            $grid.Columns = [math]::Max(1, $view.Columns)
-            $sectionBody.Children.Add($grid) | Out-Null
-            $view.Grids.Add($grid)
-
-            foreach ($entry in $group.Items) {
-                # Same deadline-based yielding as the column layout: the warmup builds these
-                # tabs while the user may already be clicking elsewhere
-                if ($Yield -and $yieldClock.ElapsedMilliseconds -ge 25) {
-                    $yieldClock.Restart()
-                    Invoke-KaanUiYield
+            # A checkbox sits in a row of its own; buttons and switches are the item itself
+            $control = $null
+            $kind = $null
+            if ($item -is [System.Windows.Controls.StackPanel]) {
+                foreach ($rowChild in $item.Children) {
+                    if ($rowChild -is [System.Windows.Controls.CheckBox]) {
+                        $control = $rowChild
+                        break
+                    }
                 }
+                $kind = "Checkbox"
+            } elseif ($item -is [System.Windows.Controls.Primitives.ToggleButton]) {
+                $control = $item
+                $kind = "Switch"
+            } elseif ($item -is [System.Windows.Controls.Button]) {
+                $control = $item
+                $kind = "Button"
+            }
+            if ($null -eq $control -or [string]::IsNullOrEmpty($control.Name)) {
+                continue
+            }
+            $entryProperty = $ConfigVariable.PSObject.Properties[$control.Name]
+            if ($null -eq $entryProperty) {
+                continue
+            }
 
-                $body = New-KaanCrysisCardBody -Entry $entry -EmojiFont $emojiFont
-                $toolTip = Get-KaanCrysisEntryToolTip -Entry $entry -ChipText $body.ChipText
-                $record = @{
-                    Name = $entry.Name
-                    Info = $entry.Info
-                    Section = $section
-                    IsTile = $group.IsTile
-                    StatusBadge = $null
-                    State = $null
-                    Element = $null
-                    Text = ConvertTo-KaanSearchFold -Text ((@(
-                        $entry.Title, $entry.ContentOff, [string]$entry.Info.Description, $cleanName, $entry.Name, [string]$entry.Info.ExclusiveGroup,
-                        (@($entry.Info.Tags) -join " "), ($body.BadgeTexts -join " ")
-                    ) | Where-Object { $_ }) -join " ")
-                }
+            $info = $entryProperty.Value
+            $contentValues = @($info.Content)
+            $title = [string]$contentValues[0]
+            $contentOff = if ($contentValues.Count -ge 2) { [string]$contentValues[1] } else { $title }
 
-                switch ($entry.Kind) {
-                    "Card" {
-                        $checkBox = [System.Windows.Controls.CheckBox]::new()
-                        $checkBox.Name = $entry.Name
-                        $checkBox.Style = $cardStyle
-                        $checkBox.Content = $body.Root
-                        $checkBox.ToolTip = $toolTip
-                        $checkBox.Tag = $layout.Tab
-                        [System.Windows.Automation.AutomationProperties]::SetName($checkBox, $entry.Title)
+            $control.ToolTip = Get-KaanCrysisEntryToolTip -Name $control.Name -Info $info -Title $title -RunsAtOnce:($kind -ne "Checkbox")
 
-                        $record.StatusBadge = $body.StatusBadge
-                        $state = Get-KaanCrysisEntryState -Info $entry.Info -Key $entry.Name
-                        Set-KaanCrysisStatusBadge -Record $record -State $state
+            $record = @{
+                Name = $control.Name
+                Info = $info
+                Kind = $kind
+                Section = $section
+                Element = $item
+                StatusText = $null
+                State = $null
+                IsSwitch = ($kind -eq "Switch")
+                Text = ConvertTo-KaanSearchFold -Text ((@(
+                    $title, $contentOff, [string]$info.Description, $section.Name, $control.Name, [string]$info.ExclusiveGroup,
+                    (@($info.Tags) -join " "), (Get-KaanCrysisClassName -Chip ([string]$info.Chip)), (@(Get-KaanCrysisEntryLabels -Info $info) -join " ")
+                ) | Where-Object { $_ }) -join " ")
+            }
+
+            switch ($kind) {
+                "Checkbox" {
+                    $view.CardCount++
+                    $control.Tag = $Layout.Tab
+                    $control.Add_Checked({
+                        param($source, $routedArgs)
+                        $null = $routedArgs
+                        Update-KaanCrysisSelectionCount -TabName ([string]$source.Tag)
+                    })
+                    $control.Add_Unchecked({
+                        param($source, $routedArgs)
+                        $null = $routedArgs
+                        Update-KaanCrysisSelectionCount -TabName ([string]$source.Tag)
+                    })
+
+                    # Only an entry that is described by registry or service fields can be judged
+                    $isDeclarative = $null -ne $info.PSObject.Properties['registry'] -or $null -ne $info.PSObject.Properties['service']
+                    if ($isDeclarative) {
+                        $statusText = [System.Windows.Controls.TextBlock]::new()
+                        # The window's implicit TextBlock style paints the label background
+                        $statusText.Background = [System.Windows.Media.Brushes]::Transparent
+                        $statusText.Margin = [System.Windows.Thickness]::new(8, 0, 0, 0)
+                        $statusText.VerticalAlignment = [System.Windows.VerticalAlignment]::Center
+                        $statusText.SetResourceReference([System.Windows.Controls.TextBlock]::FontSizeProperty, "BadgeFontSize")
+                        $statusText.Visibility = [System.Windows.Visibility]::Collapsed
+                        $item.Children.Add($statusText) | Out-Null
+                        $record.StatusText = $statusText
+
+                        $state = Get-KaanCrysisEntryState -Info $info -Key $control.Name
+                        Set-KaanCrysisStatusText -Record $record -State $state
                         if ($state -eq "Applied") {
-                            $appliedCount++
+                            $view.AppliedCount++
                         }
-
-                        $checkBox.Add_Checked({
-                            param($source, $routedArgs)
-                            $null = $routedArgs
-                            Invoke-WPFSelectedCheckboxesUpdate -type "Add" -checkboxName $source.Name
-                            Update-KaanCrysisSelectionCount -TabName ([string]$source.Tag)
-                        })
-                        $checkBox.Add_Unchecked({
-                            param($source, $routedArgs)
-                            $null = $routedArgs
-                            Invoke-WPFSelectedCheckboxesUpdate -type "Remove" -checkboxName $source.Name
-                            Update-KaanCrysisSelectionCount -TabName ([string]$source.Tag)
-                        })
-
-                        $sync[$entry.Name] = $checkBox
-                        $record.Element = $checkBox
-                        $grid.Children.Add($checkBox) | Out-Null
-                        $cardCount++
-                    }
-                    "Switch" {
-                        $toggleButton = [System.Windows.Controls.Primitives.ToggleButton]::new()
-                        $toggleButton.Name = $entry.Name
-                        $toggleButton.Style = $switchStyle
-                        $toggleButton.Content = $body.Root
-                        $toggleButton.ToolTip = $toolTip
-                        $toggleButton.Tag = @{ contentOn = $entry.Title; contentOff = $entry.ContentOff; Title = $body.Title }
-                        [System.Windows.Automation.AutomationProperties]::SetName($toggleButton, $entry.Title)
-
-                        # The switch shows the machine, not a default: read before the handlers
-                        # are attached, so setting it here runs nothing
-                        $switchState = Get-KaanCrysisSwitchState -Name $entry.Name
-                        $toggleButton.IsChecked = ($switchState -eq $true)
-                        $body.Title.Text = if ($switchState -eq $true) { $entry.Title } else { $entry.ContentOff }
-
-                        $toggleButton.Add_Checked({
-                            param($source, $routedArgs)
-                            $null = $routedArgs
-                            $source.Tag.Title.Text = $source.Tag.contentOn
-                        })
-                        $toggleButton.Add_Unchecked({
-                            param($source, $routedArgs)
-                            $null = $routedArgs
-                            $source.Tag.Title.Text = $source.Tag.contentOff
-                        })
-                        $toggleButton.Add_Click({
-                            [System.Object]$Sender = $args[0]
-                            Invoke-WPFButton $Sender.name
-                        })
-                        if ($sync.Buttons -notcontains $toggleButton.Name) {
-                            $sync.Buttons.Add($toggleButton.Name) | Out-Null
-                        }
-
-                        $sync[$entry.Name] = $toggleButton
-                        $record.Element = $toggleButton
-                        $record.IsSwitch = $true
-                        $grid.Children.Add($toggleButton) | Out-Null
-                        $actionCount++
-                    }
-                    default {
-                        $button = [System.Windows.Controls.Button]::new()
-                        $button.Name = $entry.Name
-                        $button.Style = $tileStyle
-                        $button.Content = $body.Root
-                        $button.ToolTip = $toolTip
-                        [System.Windows.Automation.AutomationProperties]::SetName($button, $entry.Title)
-
-                        # A new control every build, so it is always wired; the name list only
-                        # records that the name has a handler
-                        $button.Add_Click({
-                            [System.Object]$Sender = $args[0]
-                            Invoke-WPFButton $Sender.name
-                        })
-                        if ($sync.Buttons -notcontains $button.Name) {
-                            $sync.Buttons.Add($button.Name) | Out-Null
-                        }
-
-                        $sync[$entry.Name] = $button
-                        $record.Element = $button
-                        $grid.Children.Add($button) | Out-Null
-                        $actionCount++
                     }
                 }
-                $view.Records.Add($record)
+                "Switch" {
+                    $view.ActionCount++
+                    # The switch shows the machine, not a default. Setting it only moves the
+                    # caption: the renderer wired the click, not the check.
+                    $control.IsChecked = ((Get-KaanCrysisSwitchState -Name $control.Name) -eq $true)
+                }
+                default {
+                    $view.ActionCount++
+                    # These entries carry no ButtonWidth, so the theme's fixed button width would
+                    # cut their captions off: as wide as the caption, but no narrower than the
+                    # buttons of the Config tab
+                    $control.Width = [double]::NaN
+                    $control.MinWidth = 350
+                }
             }
+            $view.Records.Add($record)
         }
     }
 
-    $view.CardCount = $cardCount
-    $view.ActionCount = $actionCount
-    $view.AppliedCount = $appliedCount
-
-    # ---- the static controls around the sections ---------------------------------------------
-    $scroll = $sync[$layout.Scroll]
-    if ($null -ne $scroll -and [string]$scroll.Tag -ne $layout.Tab) {
-        $scroll.Tag = $layout.Tab
-        $scroll.Add_SizeChanged({
-            param($source, $sizeArgs)
-            if ($sizeArgs.WidthChanged) {
-                Update-KaanCrysisCardColumns -TabName ([string]$source.Tag)
-            }
-        })
-    }
-
+    # ---- search box --------------------------------------------------------------------------
     $timer = [System.Windows.Threading.DispatcherTimer]::new()
     $timer.Interval = [TimeSpan]::FromMilliseconds(160)
-    $timer.Tag = $layout.Tab
+    $timer.Tag = $Layout.Tab
     $timer.Add_Tick({
         param($source, $tickArgs)
         $null = $tickArgs
@@ -1615,9 +1347,9 @@ function New-KaanCrysisTabContent {
     })
     $view.Timer = $timer
 
-    $searchBox = $sync[$layout.Search]
-    if ($null -ne $searchBox -and [string]$searchBox.Tag -ne $layout.Tab) {
-        $searchBox.Tag = $layout.Tab
+    $searchBox = $sync[$Layout.Search]
+    if ($null -ne $searchBox -and [string]$searchBox.Tag -ne $Layout.Tab) {
+        $searchBox.Tag = $Layout.Tab
         # Filtered after a short pause in typing, in one pass over the entries
         $searchBox.Add_TextChanged({
             param($source, $changeArgs)
@@ -1637,42 +1369,10 @@ function New-KaanCrysisTabContent {
         })
     }
 
-    Update-KaanCrysisCardColumns -TabName $layout.Tab
-    Update-KaanCrysisSummary -TabName $layout.Tab
-    Update-KaanCrysisSelectionCount -TabName $layout.Tab
+    Update-KaanCrysisSummary -TabName $Layout.Tab
+    Update-KaanCrysisSelectionCount -TabName $Layout.Tab
     # A search typed while this was building (it yields) applies to the finished list
-    Invoke-KaanCrysisSearch -TabName $layout.Tab
-}
-
-function Update-KaanCrysisCardColumns {
-    <#
-    .SYNOPSIS
-        Fits the card grids of a Crysis tab to its width: as many ~320 px columns as fit.
-    #>
-    param([string]$TabName)
-
-    if ($null -eq $sync.KaanCrysisViews) { return }
-    $view = $sync.KaanCrysisViews[$TabName]
-    if ($null -eq $view) { return }
-
-    $scroll = $sync[$view.Layout.Scroll]
-    $width = 0.0
-    if ($null -ne $scroll -and $scroll.ActualWidth -gt 0) {
-        $width = [double]$scroll.ActualWidth
-    } elseif ($null -ne $sync.Form -and $sync.Form.ActualWidth -gt 0) {
-        # Warmed up before the tab was ever shown: the window is the best estimate
-        $width = [double]$sync.Form.ActualWidth - 24
-    } else {
-        $width = 1200.0
-    }
-    $scale = if ($sync.FontScaleFactor -and [double]$sync.FontScaleFactor -gt 0) { [double]$sync.FontScaleFactor } else { 1.0 }
-    $columns = [math]::Max(1, [int][math]::Floor(($width - 16) / (320.0 * $scale)))
-
-    if ($columns -eq $view.Columns) { return }
-    $view.Columns = $columns
-    foreach ($grid in $view.Grids) {
-        $grid.Columns = $columns
-    }
+    Invoke-KaanCrysisSearch -TabName $Layout.Tab
 }
 
 function Update-KaanCrysisSummary {
@@ -1723,8 +1423,8 @@ function Invoke-KaanCrysisSearch {
         Filters a Crysis tab by its search box, in one pass over its entries.
     .DESCRIPTION
         Every word typed has to appear in the entry's title, description, category, key, tags or
-        badges (Turkish letters and case folded, see ConvertTo-KaanSearchFold). A section with no
-        match is hidden, the others show "matches/total" and open.
+        labels (Turkish letters and case folded, see ConvertTo-KaanSearchFold). A category with
+        no match is hidden with its label, and so is a column with none.
     #>
     param([string]$TabName)
 
@@ -1740,7 +1440,9 @@ function Invoke-KaanCrysisSearch {
 
     foreach ($section in $view.Sections) {
         $section.Visible = 0
-        $section.VisibleTiles = 0
+    }
+    foreach ($column in $view.Columns) {
+        $column.Visible = 0
     }
     foreach ($record in $view.Records) {
         $isMatch = $true
@@ -1751,33 +1453,29 @@ function Invoke-KaanCrysisSearch {
             }
         }
         $target = if ($isMatch) { $visible } else { $collapsed }
-        if ($null -ne $record.Element -and $record.Element.Visibility -ne $target) {
+        if ($record.Element.Visibility -ne $target) {
             $record.Element.Visibility = $target
         }
         if ($isMatch) {
             $record.Section.Visible += 1
-            if ($record.IsTile) {
-                $record.Section.VisibleTiles += 1
-            }
         }
     }
 
     $anyVisible = $false
     foreach ($section in $view.Sections) {
-        $section.CountText.Text = if ($terms.Count -gt 0) { "$($section.Visible)/$($section.Total)" } else { [string]$section.Total }
         $sectionTarget = if ($section.Visible -gt 0) { $visible } else { $collapsed }
-        if ($section.Expander.Visibility -ne $sectionTarget) {
-            $section.Expander.Visibility = $sectionTarget
+        if ($section.Label.Visibility -ne $sectionTarget) {
+            $section.Label.Visibility = $sectionTarget
         }
         if ($section.Visible -gt 0) {
             $anyVisible = $true
-            if ($terms.Count -gt 0 -and -not $section.Expander.IsExpanded) {
-                $section.Expander.IsExpanded = $true
-            }
+            $section.Column.Visible += $section.Visible
         }
-        if ($null -ne $section.TileHeader) {
-            $hasCards = ($section.Visible - $section.VisibleTiles) -gt 0
-            $section.TileHeader.Visibility = if ($section.VisibleTiles -gt 0 -and $hasCards) { $visible } else { $collapsed }
+    }
+    foreach ($column in $view.Columns) {
+        $columnTarget = if ($column.Visible -gt 0) { $visible } else { $collapsed }
+        if ($column.Border.Visibility -ne $columnTarget) {
+            $column.Border.Visibility = $columnTarget
         }
     }
 
@@ -1790,7 +1488,7 @@ function Invoke-KaanCrysisSearch {
 function Update-KaanCrysisStatusBadges {
     <#
     .SYNOPSIS
-        Re-reads the live state shown on a Crysis tab (READ-ONLY): the 'Uygulandı' badges and
+        Re-reads the live state shown on a Crysis tab (READ-ONLY): the 'Uygulandı' texts and
         the switches. Invoke-WPFTab calls it each time an already built tab is opened again.
     .DESCRIPTION
         A switch is left alone while a job runs; the job may be the one changing it, and it
@@ -1804,14 +1502,14 @@ function Update-KaanCrysisStatusBadges {
 
     $appliedCount = 0
     foreach ($record in $view.Records) {
-        if ($null -ne $record.StatusBadge) {
+        if ($null -ne $record.StatusText) {
             $state = Get-KaanCrysisEntryState -Info $record.Info -Key $record.Name
-            Set-KaanCrysisStatusBadge -Record $record -State $state
+            Set-KaanCrysisStatusText -Record $record -State $state
             if ($state -eq "Applied") {
                 $appliedCount++
             }
         }
-        if ($record.IsSwitch -and -not $sync.ActiveJob -and $null -ne $record.Element) {
+        if ($record.IsSwitch -and -not $sync.ActiveJob) {
             $switchState = Get-KaanCrysisSwitchState -Name $record.Name
             if ($null -ne $switchState -and ($record.Element.IsChecked -eq $true) -ne $switchState) {
                 $record.Element.IsChecked = $switchState

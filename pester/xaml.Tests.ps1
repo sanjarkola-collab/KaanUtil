@@ -502,7 +502,7 @@ Describe "XAML and sync wiring" {
             "Locale",
             "selectedCrysisTweaks",
             "selectedCrysisConfigs",
-            # Per-tab state of the Crysis card layout (search index, sections, timers)
+            # Per-tab state of the Crysis tabs (search index, sections, search timer)
             "KaanCrysisViews",
             # Written by the live telemetry measurement
             "KaanLastSnapshot",

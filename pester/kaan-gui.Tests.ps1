@@ -1,8 +1,8 @@
 #===========================================================================
-# Tests - CrysisConfig / CrysisTweaks card layout and the window chrome it relies on
+# Tests - CrysisConfig / CrysisTweaks tabs and the window chrome they rely on
 #===========================================================================
 # Everything here is read-only: the tabs are built into a window that is never shown, the
-# applied-state badges only read the registry and the VPN Guard switch only asks the Task
+# applied-state text only reads the registry and the VPN Guard switch only asks the Task
 # Scheduler. No handler that changes the system is called; Invoke-WPFButton is a stub.
 
 BeforeAll {
@@ -59,6 +59,10 @@ BeforeAll {
                 . (Join-Path $RepoRoot "functions\public\Invoke-WPFUIThread.ps1")
                 . (Join-Path $RepoRoot "functions\private\Get-WinUtilEntryToolTip.ps1")
                 . (Join-Path $RepoRoot "functions\public\Invoke-WPFUIElements.ps1")
+                # The real select-all, with the preset call it ends in captured instead of run
+                . (Join-Path $RepoRoot "functions\public\Invoke-WPFButton.ps1")
+                function Write-WinUtilLog { param($Message, $Level, $Component) }
+                function Invoke-WPFPresets { param($preset, $imported, $checkboxfilterpattern) $script:PresetKeys = @($preset) }
                 function Invoke-WPFSelectedCheckboxesUpdate {
                     param($type, $checkboxName)
                     $listName = if ($sync.configs.crysistweaks.PSObject.Properties[$checkboxName]) { "selectedCrysisTweaks" } else { "selectedCrysisConfigs" }
@@ -67,8 +71,9 @@ BeforeAll {
                 function Invoke-WPFButton { param($Button) $script:ClickedButton = $Button }
 
                 $sync.selectedCrysisTweaks.Add("WPFTweaksGameDVR")
-                New-KaanCrysisTabContent -configVariable $sync.configs.crysistweaks -targetGridName "crysistweakspanel"
-                New-KaanCrysisTabContent -configVariable $sync.configs.crysisconfig -targetGridName "crysisconfigpanel"
+                # The same call Initialize-WinUtilTabContent makes: the plain column renderer
+                Invoke-WPFUIElements -configVariable $sync.configs.crysistweaks -targetGridName "crysistweakspanel" -columncount 2 -SortByOrder
+                Invoke-WPFUIElements -configVariable $sync.configs.crysisconfig -targetGridName "crysisconfigpanel" -columncount 2 -SortByOrder
 
                 $result = @{}
                 $result.MetaControl = $null -ne $sync["_meta"]
@@ -85,8 +90,63 @@ BeforeAll {
                 }
                 $result.TweaksRecords = $sync.KaanCrysisViews["CrysisTweaks"].Records.Count
                 $result.ConfigRecords = $sync.KaanCrysisViews["CrysisConfig"].Records.Count
+                # The panels are the standard ones: a border per config Panel, a plain label per category
+                $result.ConfigColumns = @($sync["crysisconfigpanel"].Children | Where-Object { $_ -is [System.Windows.Controls.Border] }).Count
+                $result.ConfigLabels = @($sync.KaanCrysisViews["CrysisConfig"].Sections | ForEach-Object { $_.Label.GetType().Name } | Sort-Object -Unique)
+                $result.ConfigSections = $sync.KaanCrysisViews["CrysisConfig"].Sections.Count
 
-                # Checking a card goes through the selection handler and the counter
+                # Within a category the config's Order holds, checkboxes before buttons as on every tab
+                $result.OrderViolations = @()
+                foreach ($tab in "CrysisTweaks", "CrysisConfig") {
+                    $tabConfig = if ($tab -eq "CrysisTweaks") { $sync.configs.crysistweaks } else { $sync.configs.crysisconfig }
+                    $lastSection = $null
+                    $lastRank = 0
+                    $lastOrder = 0
+                    foreach ($record in $sync.KaanCrysisViews[$tab].Records) {
+                        if (-not [object]::ReferenceEquals($record.Section, $lastSection)) {
+                            $lastSection = $record.Section
+                            $lastRank = -1
+                            $lastOrder = -1
+                        }
+                        $rank = if ($record.Kind -eq "Button") { 1 } else { 0 }
+                        $order = [int]$tabConfig.PSObject.Properties[$record.Name].Value.Order
+                        if ($rank -lt $lastRank -or ($rank -eq $lastRank -and $order -lt $lastOrder)) {
+                            $result.OrderViolations += $record.Name
+                        }
+                        $lastRank = $rank
+                        $lastOrder = $order
+                    }
+                }
+
+                # A button is as wide as its caption (the theme width would cut it), never narrower than the Config tab's
+                $result.NarrowButtons = @($sync.KaanCrysisViews["CrysisConfig"].Records | Where-Object {
+                    $_.Kind -eq "Button" -and -not ([double]::IsNaN($_.Element.Width) -and $_.Element.MinWidth -ge 350)
+                } | ForEach-Object { $_.Name })
+
+                # Every entry says what it is before it is clicked or applied
+                $result.CheckBoxTip = [string]$sync["WPFTweaksGameDVR"].ToolTip
+                $result.ButtonTip = [string]$sync["WPFRunDnsLeakTest"].ToolTip
+
+                # Only an entry described by registry or service fields has a place for 'Uygulandi'
+                $result.StatusMismatch = @(foreach ($record in $sync.KaanCrysisViews["CrysisTweaks"].Records) {
+                    $declarative = $null -ne $record.Info.PSObject.Properties['registry'] -or $null -ne $record.Info.PSObject.Properties['service']
+                    if (($null -ne $record.StatusText) -ne $declarative) { $record.Name }
+                })
+                Update-KaanCrysisStatusBadges -TabName "CrysisTweaks"
+                $tweaksView = $sync.KaanCrysisViews["CrysisTweaks"]
+                $result.AppliedAfterRefresh = $tweaksView.AppliedCount
+                $result.AppliedShown = @($tweaksView.Records | Where-Object { $_.State -eq "Applied" }).Count
+                $result.StatusShownOnlyWhenKnown = @($tweaksView.Records | Where-Object {
+                    $null -ne $_.StatusText -and ($_.StatusText.Visibility -eq [System.Windows.Visibility]::Visible) -ne ($_.State -eq "Applied" -or $_.State -eq "Partial")
+                } | ForEach-Object { $_.Name })
+
+                # Select-all picks every checkbox of the tab and nothing else (buttons and the switch cannot be selected)
+                Invoke-WPFCrysisSelectAll -Kind "Configs"
+                $result.SelectAllConfigs = @($script:PresetKeys)
+                Invoke-WPFCrysisSelectAll -Kind "Tweaks"
+                $result.SelectAllTweaks = @($script:PresetKeys)
+
+                # Checking a box goes through the selection handler and the counter
                 $sync["WPFTweaksAsrTier1"].IsChecked = $true
                 $result.CountAfterCheck = $sync["WPFCrysisTweaksSelectedCount"].Text
                 $result.TweaksSelection = @($sync.selectedCrysisTweaks)
@@ -138,7 +198,7 @@ Describe "Crysis tabs in inputXML.xaml" {
                 [xml]$xml = $Text
                 $form = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader $xml))
                 $form.GetType().Name
-                foreach ($key in "CrysisCardCheckBoxStyle", "CrysisActionTileStyle", "CrysisSwitchTileStyle", "CrysisSectionExpanderStyle", "CrysisSearchBoxStyle", "CrysisPrimaryButtonStyle") {
+                foreach ($key in "CrysisSearchBoxStyle", "CrysisPrimaryButtonStyle") {
                     [bool]$form.TryFindResource($key)
                 }
             }).AddArgument($script:xamlText)
@@ -162,7 +222,7 @@ Describe "Crysis tabs in inputXML.xaml" {
         )
         # The layout table in the renderer is the other source of names
         $layoutNames = @([regex]::Matches($script:rendererText, '(?:Search|Scroll|Count|Summary|Empty|Panel)\s*=\s*"([A-Za-z0-9]+)"') | ForEach-Object { $_.Groups[1].Value })
-        $layoutNames.Count | Should -BeGreaterThan 10
+        $layoutNames.Count | Should -BeGreaterOrEqual 10
 
         $missing = @(($required + $layoutNames) | Sort-Object -Unique | Where-Object { $script:xamlNames -notcontains $_ })
         $missing | Should -BeNullOrEmpty
@@ -180,12 +240,11 @@ Describe "Crysis tabs in inputXML.xaml" {
     }
 
     It "draws no Effect on anything repeated per entry" {
-        foreach ($key in "CrysisCardCheckBoxStyle", "CrysisActionTileStyle", "CrysisSwitchTileStyle", "CrysisSectionExpanderStyle") {
-            $style = $script:xaml.SelectSingleNode("//*[local-name()='Style'][@*[local-name()='Key']='$key']")
-            $style | Should -Not -BeNullOrEmpty -Because "$key is defined"
-            $style.OuterXml | Should -Not -Match 'Effect' -Because "$key is drawn once per card"
-        }
+        # The card styles are gone; nothing the renderer builds per entry may add an Effect
         $script:rendererText | Should -Not -Match 'DropShadowEffect|BlurEffect'
+        foreach ($key in "CrysisCardCheckBoxStyle", "CrysisActionTileStyle", "CrysisSwitchTileStyle", "CrysisSectionExpanderStyle") {
+            $script:xaml.SelectSingleNode("//*[local-name()='Style'][@*[local-name()='Key']='$key']") | Should -BeNullOrEmpty -Because "$key belonged to the removed card layout"
+        }
     }
 
     It "resolves every theme token the Crysis layout uses in both themes" {
@@ -210,7 +269,7 @@ Describe "Crysis tabs in inputXML.xaml" {
     }
 }
 
-Describe "Crysis card renderer" {
+Describe "Crysis tabs drawn by the standard renderer" {
     BeforeAll {
         $script:build = Invoke-KaanStaBuild
     }
@@ -244,6 +303,48 @@ Describe "Crysis card renderer" {
         }
     }
 
+    It "draws the same columns and plain category labels as the Tweaks tab" {
+        # One border per Panel value in the config (0 and 1), no expanders or cards
+        $script:build.ConfigColumns | Should -Be 2
+        $script:build.ConfigLabels | Should -Be @("Label")
+        $script:build.ConfigSections | Should -Be 7
+    }
+
+    It "keeps the config's Order inside a category, checkboxes before buttons" {
+        $script:build.OrderViolations | Should -BeNullOrEmpty
+    }
+
+    It "makes a button as wide as its caption, never narrower than the Config tab's buttons" {
+        $script:build.NarrowButtons | Should -BeNullOrEmpty
+    }
+
+    It "tells what an entry is in its tooltip, and that a button runs at once" {
+        $script:build.CheckBoxTip | Should -Match 'Ayar anahtari: WPFTweaksGameDVR'
+        $script:build.CheckBoxTip | Should -Match 'S\u0131n\u0131f: '
+        $script:build.CheckBoxTip | Should -Not -Match 'hemen'
+        $script:build.ButtonTip | Should -Match 'Ayar anahtari: WPFRunDnsLeakTest'
+        $script:build.ButtonTip | Should -Match 'hemen'
+    }
+
+    It "has a place for 'Uygulandi' only on entries described by registry or service fields" {
+        $script:build.StatusMismatch | Should -BeNullOrEmpty
+        $script:build.StatusShownOnlyWhenKnown | Should -BeNullOrEmpty
+        $script:build.AppliedAfterRefresh | Should -Be $script:build.AppliedShown
+    }
+
+    It "selects every checkbox of a tab with select-all, and only checkboxes" {
+        foreach ($case in @(
+            @{ Config = "crysisconfig"; Keys = $script:build.SelectAllConfigs },
+            @{ Config = "crysistweaks"; Keys = $script:build.SelectAllTweaks }
+        )) {
+            $expected = @((Get-KaanTestConfig -Name $case.Config).PSObject.Properties | Where-Object {
+                -not $_.Name.StartsWith("_") -and [string]$_.Value.Type -eq "Checkbox"
+            } | ForEach-Object { $_.Name })
+            $expected.Count | Should -BeGreaterThan 0
+            @($case.Keys | Sort-Object) | Should -Be @($expected | Sort-Object)
+        }
+    }
+
     It "keeps a preselected entry and counts a newly checked one" {
         $script:build.TweaksSelection | Should -Be @("WPFTweaksGameDVR", "WPFTweaksAsrTier1")
         $script:build.CountAfterCheck | Should -Match '^2 '
@@ -257,7 +358,7 @@ Describe "Crysis card renderer" {
         $script:build.VisibleAfterClear | Should -Be $script:build.ConfigRecords
     }
 
-    It "routes an action tile through Invoke-WPFButton by its key" {
+    It "routes a button click through Invoke-WPFButton by its key" {
         $script:build.ClickedButton | Should -Be "WPFRunDnsLeakTest"
         $script:build.ButtonsRegistered | Should -BeTrue
     }
@@ -345,15 +446,23 @@ Describe "Crysis read-only state helpers" {
             $hasService = $null -ne $property.Value.PSObject.Properties['service'] -and @($property.Value.service | Where-Object { $null -ne $_ }).Count -gt 0
             if ($hasRegistry -or $hasService) { $property.Name }
         })
-        $mixed | Should -BeNullOrEmpty -Because "a badge read from those fields would judge work the handler does elsewhere"
+        $mixed | Should -BeNullOrEmpty -Because "an applied-state text read from those fields would judge work the handler does elsewhere"
     }
 
-    It "maps Risk and Tags to badges without calling an irreversible entry reversible" {
-        $badges = Get-KaanCrysisBadgeList -Info ([pscustomobject]@{ Risk = "irreversible"; Tags = @("Security", "Reversible", "Irreversible") })
-        @($badges | ForEach-Object { $_.Color }) | Should -Be @("DangerGlowColor")
+    It "maps Risk and Tags to labels without calling an irreversible entry reversible" {
+        # Turkish letters by code point: this file is read as ANSI by Windows PowerShell 5.1
+        $irreversible = [regex]::Unescape('Geri al\u0131namaz')
+        $labels = @(Get-KaanCrysisEntryLabels -Info ([pscustomobject]@{ Risk = "irreversible"; Tags = @("Security", "Reversible", "Irreversible") }))
+        $labels | Should -Be @($irreversible)
 
-        $badges = Get-KaanCrysisBadgeList -Info ([pscustomobject]@{ Risk = "caution"; Tags = @("Reboot", "Internet", "Reversible") })
-        @($badges | ForEach-Object { $_.Color }) | Should -Be @("WarningGlowColor", "WarningGlowColor", "TagNetworkColor", "TagReversibleColor")
+        $labels = @(Get-KaanCrysisEntryLabels -Info ([pscustomobject]@{ Risk = "caution"; Tags = @("Reboot", "Internet", "Reversible") }))
+        $labels | Should -Be @("Dikkat", [regex]::Unescape('Yeniden ba\u015flatma'), [regex]::Unescape('\u0130nternet gerekli'), [regex]::Unescape('Geri al\u0131nabilir'))
+    }
+
+    It "names an entry's class and marks an exclusive group" {
+        Get-KaanCrysisClassName -Chip "Hardening" | Should -Be ([regex]::Unescape('Sertle\u015ftirme'))
+        Get-KaanCrysisClassName -Chip "something-new" | Should -Be "Ayar"
+        @(Get-KaanCrysisEntryLabels -Info ([pscustomobject]@{ Risk = "safe"; ExclusiveGroup = "DNS" })) | Should -Be @([regex]::Unescape('G\u00fcvenli'), [regex]::Unescape('Tek se\u00e7im'))
     }
 }
 

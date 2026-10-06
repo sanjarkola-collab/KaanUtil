@@ -47,11 +47,12 @@ function Initialize-WinUtilTabContent {
                 }
             }
             "CrysisConfig" {
-                # Card layout: searchable category sections, see New-KaanCrysisTabContent
-                Invoke-WPFUIElements -configVariable $sync.configs.crysisconfig -targetGridName "crysisconfigpanel" -columncount 2 -Yield:$Yield -Cards
+                # Same column layout as Tweaks. The renderer also wires the tab's search box,
+                # live status text and selection counter once the controls exist.
+                Invoke-WPFUIElements -configVariable $sync.configs.crysisconfig -targetGridName "crysisconfigpanel" -columncount 2 -Yield:$Yield -SortByOrder
             }
             "CrysisTweaks" {
-                Invoke-WPFUIElements -configVariable $sync.configs.crysistweaks -targetGridName "crysistweakspanel" -columncount 2 -Yield:$Yield -Cards
+                Invoke-WPFUIElements -configVariable $sync.configs.crysistweaks -targetGridName "crysistweakspanel" -columncount 2 -Yield:$Yield -SortByOrder
             }
         }
         # Controls built just now start unchecked, so anything already chosen by an import or a

@@ -11,7 +11,7 @@ BeforeAll {
         param($Message, $Level, $Component)
     }
     function Invoke-WPFUIElements {
-        param($configVariable, [string]$targetGridName, [int]$columncount, [switch]$Yield, [switch]$Cards)
+        param($configVariable, [string]$targetGridName, [int]$columncount, [switch]$Yield, [switch]$SortByOrder)
     }
     function Invoke-WinUtilISOCheckExistingWork { }
     function Initialize-WinUtilInstallTabControls { }
@@ -88,16 +88,24 @@ Describe "Initialize-WinUtilTabContent" {
         }
     }
 
-    It "builds the two Crysis tabs once each, with the card layout" {
+    It "builds the two Crysis tabs once each, in the same two columns as the Tweaks tab" {
         Initialize-WinUtilTabContent -TabName "CrysisConfig"
         Initialize-WinUtilTabContent -TabName "CrysisTweaks"
         Initialize-WinUtilTabContent -TabName "CrysisConfig"
 
         Should -Invoke -CommandName Invoke-WPFUIElements -Times 1 -Exactly -ParameterFilter {
-            $targetGridName -eq "crysisconfigpanel" -and $Cards
+            $targetGridName -eq "crysisconfigpanel" -and $columncount -eq 2 -and $SortByOrder
         }
         Should -Invoke -CommandName Invoke-WPFUIElements -Times 1 -Exactly -ParameterFilter {
-            $targetGridName -eq "crysistweakspanel" -and $Cards
+            $targetGridName -eq "crysistweakspanel" -and $columncount -eq 2 -and $SortByOrder
+        }
+    }
+
+    It "builds a Crysis tab in slices when asked to, as the warmup does" {
+        Initialize-WinUtilTabContent -TabName "CrysisTweaks" -Yield
+
+        Should -Invoke -CommandName Invoke-WPFUIElements -Times 1 -Exactly -ParameterFilter {
+            $targetGridName -eq "crysistweakspanel" -and $Yield
         }
     }
     It "re-applies checkbox selections after building a tab's controls" {
