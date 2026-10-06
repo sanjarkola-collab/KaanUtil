@@ -58,3 +58,4 @@ assets/offline/PersistenceSniper.zip
 /Drivers/**
 !/Drivers/*/
 !/Drivers/*/.gitkeep
+.context-rider/
