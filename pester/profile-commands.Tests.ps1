@@ -7,7 +7,7 @@
 
 BeforeAll {
     $script:repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
-    $script:profileNames = 'Write-KaanProfileTrace', 'Get-KaanProfileRoot', 'Import-KaanProfileFunction', 'Test-KaanProfileElevated', 'snapshot', 'dpi-durum', 'dpi-baslat', 'telemetri-kapat', 'browser-geri-al', 'canary-koru', 'canary-geri-al', 'vpn-guard-baslat', 'vpn-guard-kapat', 'recall-koru', 'recall-geri-al', 'msi-ayarla', 'msi-geri-al', 'gecikme-optimize', 'gecikme-geri-al', 'ransom-geri-al', 'lolbas-koru', 'lolbas-geri-al'
+    $script:profileNames = 'Write-KaanProfileTrace', 'Get-KaanProfileRoot', 'Import-KaanProfileFunction', 'Test-KaanProfileElevated', 'snapshot', 'dpi-durum', 'dpi-baslat', 'telemetri-kapat', 'browser-geri-al', 'canary-koru', 'canary-geri-al', 'vpn-guard-baslat', 'vpn-guard-kapat', 'recall-koru', 'recall-geri-al', 'msi-ayarla', 'msi-geri-al', 'gecikme-optimize', 'gecikme-geri-al', 'ransom-geri-al', 'lolbas-koru', 'lolbas-geri-al', 'yukselt', 'token-koru', 'token-geri-al', 'mmcss-ayar', 'mmcss-sifirla'
     $global:KaanProfileTrace = [System.Collections.Generic.List[string]]::new()
 
     $ast = [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $script:repoRoot 'assets\KaanProfile.ps1'), [ref]$null, [ref]$null)
@@ -25,6 +25,7 @@ AfterAll {
     Get-Module -Name 'KaanUtil.*' | Remove-Module -Force
     foreach ($name in $script:profileNames) { Remove-Item -LiteralPath "function:global:$name" -ErrorAction SilentlyContinue }
     Remove-Variable -Name KaanProfileTrace -Scope Global -ErrorAction SilentlyContinue
+    Remove-Variable -Name KaanProfileFunctionIndex -Scope Global -ErrorAction SilentlyContinue
 }
 
 Describe "Import-KaanProfileFunction" {
@@ -121,13 +122,84 @@ Describe "Import-KaanProfileFunction" {
         ransom-geri-al | Should -BeNullOrEmpty
         lolbas-koru | Should -BeNullOrEmpty
         lolbas-geri-al | Should -BeNullOrEmpty
+        token-koru | Should -BeNullOrEmpty
+        token-geri-al | Should -BeNullOrEmpty
+        mmcss-ayar | Should -BeNullOrEmpty
+        mmcss-sifirla | Should -BeNullOrEmpty
+        Get-Module -Name 'KaanUtil.*' | Should -BeNullOrEmpty
+    }
+
+    It "resolves a helper defined in a file with another name" {
+        # Set-KaanPolicyBundle lives in Invoke-KaanWindowsPolish.ps1; a file-name-only index
+        # left it out and gecikme-optimize / mmcss-ayar failed with 'not recognized'
+        $env:KAANUTIL_HOME = $script:repoRoot
+
+        Import-KaanProfileFunction -Name 'Set-KaanMmcssTuning' | Should -BeTrue
+
+        $module = Get-Module -Name 'KaanUtil.Set-KaanMmcssTuning'
+        & $module { [bool](Get-Command -Name Set-KaanPolicyBundle -CommandType Function -ErrorAction SilentlyContinue) } | Should -BeTrue
+        & $module { [bool](Get-Command -Name Get-KaanBackupRoot -CommandType Function -ErrorAction SilentlyContinue) } | Should -BeTrue
+    }
+
+    It "loads a function that has no file of its own, exporting only it" {
+        $env:KAANUTIL_HOME = $script:repoRoot
+
+        Import-KaanProfileFunction -Name 'Test-KaanCensorshipStatus' | Should -BeTrue
+
+        @((Get-Module -Name 'KaanUtil.Test-KaanCensorshipStatus').ExportedFunctions.Keys) | Should -Be @('Test-KaanCensorshipStatus')
+    }
+
+    It "runs mmcss-ayar -DryRun in a shell that never loaded KaanUtil" {
+        $env:KAANUTIL_HOME = $script:repoRoot
+
+        mmcss-ayar -DryRun 6>$null | Should -BeTrue
+    }
+
+    It "skips an existing folder that is not a KaanUtil folder" {
+        $notKaan = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
+        $null = New-Item -ItemType Directory -Path $notKaan
+        $env:KAANUTIL_HOME = $notKaan
+        $env:USERPROFILE = $notKaan
+        $env:LOCALAPPDATA = $notKaan
+
+        Get-KaanProfileRoot | Should -BeNullOrEmpty
+    }
+}
+
+Describe "yukselt" {
+    BeforeEach {
+        $script:started = $null
+        Mock Start-Process { $script:started = @{ FilePath = $FilePath; Verb = $Verb; ArgumentList = @($ArgumentList) } }
+        Mock Write-Host { }
+    }
+
+    It "relaunches a profile command elevated with every argument kept literal" {
+        yukselt mmcss-ayar -DryRun "x'; Write-Output pwned #"
+
+        $script:started.Verb | Should -Be 'RunAs'
+        $index = [array]::IndexOf($script:started.ArgumentList, '-EncodedCommand')
+        $index | Should -BeGreaterThan -1
+        $command = [Text.Encoding]::Unicode.GetString([Convert]::FromBase64String($script:started.ArgumentList[$index + 1]))
+        $command | Should -BeLike "*& 'mmcss-ayar' -DryRun 'x''; Write-Output pwned #'"
+
+        # The payload stays one string constant: the only command in the line is mmcss-ayar
+        $ast = [System.Management.Automation.Language.Parser]::ParseInput($command, [ref]$null, [ref]$null)
+        $names = @($ast.FindAll({ param($node) $node -is [System.Management.Automation.Language.CommandAst] }, $true) | ForEach-Object { $_.GetCommandName() })
+        $names | Should -Be @('mmcss-ayar')
+    }
+
+    It "refuses a name that is not a profile command" {
+        yukselt 'Get-ChildItem; whoami'
+        yukselt 'kaan-yok-boyle-komut'
+
+        Should -Invoke Start-Process -Times 0 -Exactly
     }
 }
 
 Describe "KaanProfile Network and Driver Commands" {
     It "defines speedtest, speedtest-cli, hiz-capraz, hiz, bufferbloat, fast, waveform, tracerate, and pongspeedtest in KaanProfile.ps1" {
         $ast = [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $script:repoRoot 'assets\KaanProfile.ps1'), [ref]$null, [ref]$null)
-        $expected = @('speedtest', 'speedtest-cli', 'hiz-capraz', 'hiz', 'bufferbloat', 'fast', 'waveform', 'waveform-cli', 'waveform-test', 'tracerate', 'trace-rate', 'pongspeedtest', 'driverguncelle', 'driver-eksik', 'driver-liste', 'drivermanager', 'driver-manager')
+        $expected = @('speedtest', 'speedtest-cli', 'hiz-capraz', 'hiz', 'bufferbloat', 'fast', 'waveform', 'waveform-cli', 'waveform-test', 'tracerate', 'trace-rate', 'pongspeedtest', 'driverguncelle', 'driver-eksik', 'driver-liste', 'drivermanager', 'driver-manager', 'drivermgr')
         foreach ($name in $expected) {
             $def = $ast.Find({
                 param($node)
@@ -171,5 +243,8 @@ Describe "KaanProfile yardim Command" {
         { yardim } | Should -Not -Throw
         { yardim -Detayli } | Should -Not -Throw
         { yardim -Hepsi } | Should -Not -Throw
+        { yardim -Kategori 'oyun' } | Should -Not -Throw
+        { yardim -Kategori 'guvenlik' } | Should -Not -Throw
+        { yardim -Kategori 'ag' } | Should -Not -Throw
     }
 }

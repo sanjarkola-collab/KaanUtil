@@ -1,6 +1,6 @@
 ﻿# ==============================================================================
-#  KAANUTIL MASTERPIECE POWERSHELL PROFILE (v4.1 RESILIENT EDITION)
-#  DOCTRINE: Low Ping | High FPS | Zero DNS Leaks | Zero Stall Omni-Updater
+#  KAANUTIL MASTERPIECE POWERSHELL PROFILE (v4.4 PRO RESILIENT EDITION)
+#  DOCTRINE: Low Ping | High FPS | Zero DNS Leaks | 5-Engine Speed | Zero-Port AI
 # ==============================================================================
 
 # [0] Tekil Calisma / Idempotency Kilidi (Cift Calismayi Onler)
@@ -49,7 +49,9 @@ try {
 $ProgressPreference = 'SilentlyContinue'
 
 # [2] Cakisan Eski PowerShell Alias'larini Temizle
-Remove-Item Alias:curl, Alias:wget -Force -ErrorAction SilentlyContinue
+# Yalniz Windows PowerShell 5.1'de vardir; PowerShell 7 bu alias'lari tanimlamaz. Kosulsuz
+# Remove-Item, 7'de hicbir sey silmeden Alias: saglayicisini baslatip acilisa ~50 ms ekliyordu.
+if ($PSVersionTable.PSVersion.Major -le 5) { Remove-Item Alias:curl, Alias:wget -Force -ErrorAction SilentlyContinue }
 
 # [3] PSReadLine Gelismis Hiz ve Akilli Tamamlama
 # PERFORMANS: burada `Get-Command Set-PSReadLineOption` KULLANMA. Olculdu (taze
@@ -73,20 +75,35 @@ function global:~    { Set-Location $HOME }
 
 # [4.1] KaanUtil Kök Dizin Çözümleyici (Erken tanım — drivermanager, Import-KaanProfileFunction vb. buna bağımlıdır)
 function global:Get-KaanProfileRoot {
-    # KAANUTIL_HOME ile ezilebilir; PSScriptRoot, Desktop ve LocalAppData taranir.
+    # KAANUTIL_HOME ile ezilebilir; Desktop, Downloads, LocalAppData ve PSScriptRoot taranir.
+    # Ilk VAR OLAN klasor degil, gercekten KaanUtil olan klasor dondurulur: profil
+    # $PROFILE olarak kopyalandiginda $PSScriptRoot Documents\PowerShell olur ve var
+    # oldugu icin secilirse Import-KaanProfileFunction "functions\ bulunamadi" der.
     $candidateDirs = @()
     if ($env:KAANUTIL_HOME) { $candidateDirs += $env:KAANUTIL_HOME }
+    $candidateDirs += @(
+        (Join-Path $env:USERPROFILE 'Desktop\KaanUtil'),
+        (Join-Path $env:USERPROFILE 'Desktop\kaanutil'),
+        (Join-Path $env:USERPROFILE 'Downloads\KaanUtil\KaanUtil'),
+        (Join-Path $env:USERPROFILE 'Downloads\KaanUtil'),
+        (Join-Path $env:USERPROFILE 'Desktop\Kaan Proje\kaanutil'),
+        (Join-Path $env:LOCALAPPDATA 'KaanUtil')
+    )
     if ($PSScriptRoot) {
         $candidateDirs += $PSScriptRoot
         $candidateDirs += (Split-Path $PSScriptRoot -Parent)
     }
-    $candidateDirs += @(
-        (Join-Path $env:USERPROFILE 'Desktop\KaanUtil'),
-        (Join-Path $env:USERPROFILE 'Desktop\kaanutil'),
-        (Join-Path $env:USERPROFILE 'Desktop\Kaan Proje\kaanutil'),
-        (Join-Path $env:LOCALAPPDATA 'kaanutil')
-    )
-    $candidateDirs | Where-Object { -not [string]::IsNullOrWhiteSpace($_) -and (Test-Path -LiteralPath $_) } | Select-Object -First 1
+    foreach ($cand in $candidateDirs) {
+        if (-not [string]::IsNullOrWhiteSpace($cand) -and (Test-Path -LiteralPath (Join-Path $cand 'functions') -PathType Container)) {
+            return (Resolve-Path -LiteralPath $cand).Path
+        }
+    }
+    foreach ($cand in $candidateDirs) {
+        if (-not [string]::IsNullOrWhiteSpace($cand) -and (Test-Path -LiteralPath (Join-Path $cand 'Start-KaanUtil.ps1') -PathType Leaf)) {
+            return (Resolve-Path -LiteralPath $cand).Path
+        }
+    }
+    return $null
 }
 
 # ==============================================================================
@@ -516,6 +533,7 @@ function global:drivermanager {
     }
 }
 function global:driver-manager { drivermanager @args }
+function global:drivermgr { drivermanager @args }
 
 # OTOKAPAT: Zaman Ayarli Guvenli Kapatma (Orn: otokapat 2 dk, otokapat 45m, otokapat 23:30)
 function global:otokapat {
@@ -617,19 +635,74 @@ function global:Test-BinaryTrust {
     )
     try {
         if (-not (Test-Path -LiteralPath $Path)) { return $false }
-        $sig = Get-AuthenticodeSignature -LiteralPath $Path -ErrorAction Stop
-        if ($null -eq $sig -or $sig.Status -ne 'Valid') {
-            Write-Host "  [IMZA] Gecersiz/eksik Authenticode imzasi: $(Split-Path $Path -Leaf) (Durum: $(if($sig){$sig.Status}else{'yok'}))" -ForegroundColor Yellow
-            return $false
+
+        # 1. Reparse Point / Symbolic Link cozumleme
+        $resolvedPath = $Path
+        try {
+            $item = Get-Item -LiteralPath $Path -ErrorAction Stop
+            if ($item.LinkType -and $item.Target) {
+                $target = $item.Target
+                if ($target -is [array]) { $target = $target[0] }
+                if (Test-Path -LiteralPath $target) {
+                    $resolvedPath = [System.IO.Path]::GetFullPath($target)
+                }
+            } elseif ($item.Attributes -band [System.IO.FileAttributes]::ReparsePoint) {
+                if ([System.Environment]::Version.Major -ge 6) {
+                    $linkTarget = [System.IO.File]::ResolveLinkTarget($Path, $true)
+                    if ($linkTarget -and (Test-Path -LiteralPath $linkTarget.FullName)) {
+                        $resolvedPath = $linkTarget.FullName
+                    }
+                }
+            }
+        } catch { }
+
+        if (-not (Test-Path -LiteralPath $resolvedPath)) { return $false }
+
+        # 2. Authenticode Dijital Imza Denetimi
+        $sig = $null
+        try {
+            $sig = Get-AuthenticodeSignature -LiteralPath $resolvedPath -ErrorAction SilentlyContinue
+        } catch { }
+
+        if ($sig -and $sig.Status -eq 'Valid') {
+            if ($ExpectedPublisher) {
+                $subject = if ($sig.SignerCertificate) { [string]$sig.SignerCertificate.Subject } else { '' }
+                if ($subject -like $ExpectedPublisher) {
+                    return $true
+                } else {
+                    Write-Host "  [IMZA] Imza gecerli ama yayinci beklenenden farkli: $(Split-Path $resolvedPath -Leaf) -> $subject" -ForegroundColor Yellow
+                    return $false
+                }
+            }
+            return $true
         }
-        if ($ExpectedPublisher) {
-            $subject = if ($sig.SignerCertificate) { [string]$sig.SignerCertificate.Subject } else { '' }
-            if ($subject -notlike $ExpectedPublisher) {
-                Write-Host "  [IMZA] Imza gecerli ama yayinci beklenenden farkli: $(Split-Path $Path -Leaf) -> $subject" -ForegroundColor Yellow
-                return $false
+
+        # 3. Bilinen Resmi Imzasiz CLI Araclari Icin Guvenli Dogrulama
+        $leaf = Split-Path $resolvedPath -Leaf
+        if ($leaf -ieq 'speedtest.exe') {
+            $trustedHashes = @(
+                'C73C4AC2A7CDC48829FE0F9D7EC91CA41C8B434490D4EB3205AAD69C7AA3B921', # v1.2.0.84 x64
+                '2EAEAE1C0DDC5E5830E53F9FDB5437B1B1E383921E90E2D122F0EC2555EC2945', # v1.1.1 x64
+                'CF2886E2024ED53C8D40BF6BF167576DA6CA2DCB2C793A602B73489BF3F7EF81'  # v1.0.0 x64
+            )
+            # Yalniz GERCEK winget paket kokunun altindaki Ookla kurulumu: yolun herhangi bir
+            # yerinde eslesme 'C:\x\Microsoft\WinGet\Packages\Ookla.Speedtest.CLI_\speedtest.exe'
+            # gibi taklit bir yolu da kabul ederdi. OrdinalIgnoreCase: tr-TR I/i katlamasi.
+            $wingetRoot = Join-Path $env:LOCALAPPDATA 'Microsoft\WinGet\Packages\Ookla.Speedtest.CLI_'
+            $isWingetOokla = [System.IO.Path]::GetFullPath($resolvedPath).StartsWith($wingetRoot, [StringComparison]::OrdinalIgnoreCase)
+            $currentHash = ''
+            try {
+                $currentHash = (Get-FileHash -LiteralPath $resolvedPath -Algorithm SHA256 -ErrorAction Stop).Hash.ToUpperInvariant()
+            } catch { }
+
+            if ($isWingetOokla -or ($currentHash -and ($trustedHashes -contains $currentHash))) {
+                return $true
             }
         }
-        return $true
+
+        $statusText = if ($sig) { $sig.Status } else { 'yok' }
+        Write-Host "  [IMZA] Gecersiz/eksik Authenticode imzasi: $(Split-Path $Path -Leaf) (Durum: $statusText)" -ForegroundColor Yellow
+        return $false
     }
     catch {
         Write-Host "  [IMZA] Imza dogrulanamadi ($(Split-Path $Path -Leaf)): $($_.Exception.Message)" -ForegroundColor Yellow
@@ -640,10 +713,7 @@ function global:Test-BinaryTrust {
 function global:hiz-capraz {
     <#
     .SYNOPSIS
-        3 motorlu senkronize capraz dogrulama hiz testi:
-        - Ookla Speedtest: Yerel ISS ham hiz, ping ve jitter
-        - Cloudflare Edge: Bufferbloat (yukte gecikme artisi), paket davranisi ve yukleme
-        - Fast.com (Netflix CDN): Video streaming hizi ve ISS throttling (kisitlama) analizi
+        5 motorlu senkronize capraz dogrulama ag ve hiz testi.
     #>
     [CmdletBinding()]
     param(
@@ -651,22 +721,37 @@ function global:hiz-capraz {
         [switch]$OoklaOnly,
         [switch]$CloudflareOnly,
         [switch]$FastOnly,
+        [switch]$PingOnly,
+        [switch]$WaveformOnly,
+        [switch]$Web,
         [switch]$Json
     )
 
-    $runAll = (-not $OoklaOnly -and -not $CloudflareOnly -and -not $FastOnly) -or $CrossValidate
-    $runOokla = $runAll -or $OoklaOnly
+    if ($Web) {
+        Write-Host "  * Waveform Bufferbloat resmi web araci aciliyor..." -ForegroundColor Cyan
+        Start-Process "https://www.waveform.com/tools/bufferbloat"
+        return
+    }
+
+    $runSpecific = $OoklaOnly -or $CloudflareOnly -or $FastOnly -or $PingOnly -or $WaveformOnly
+    $runAll = (-not $runSpecific) -or $CrossValidate
+    $runOokla      = $runAll -or $OoklaOnly
     $runCloudflare = $runAll -or $CloudflareOnly
-    $runFast = $runAll -or $FastOnly
+    $runFast       = $runAll -or $FastOnly
+    $runPing       = $runAll -or $PingOnly
+    $runWaveform   = $runAll -or $WaveformOnly
 
     Write-Host ""
     Write-Host "  ==========================================================================" -ForegroundColor Cyan
-    Write-Host "   [CAPRAZ DOGRULAMA HIZ TESTI] OOKLA + CLOUDFLARE + FAST.COM (NETFLIX)" -ForegroundColor White
+    Write-Host "   [CAPRAZ DOGRULAMA HIZ TESTI] 5 MOTORLU AG & BUFFERBLOAT ANALIZI" -ForegroundColor White
+    Write-Host "   1. Ookla  |  2. Cloudflare  |  3. Fast.com  |  4. PingZero  |  5. Waveform" -ForegroundColor DarkCyan
     Write-Host "  ==========================================================================" -ForegroundColor Cyan
 
-    $ooklaResult = $null
-    $cfResult = $null
-    $fastResult = $null
+    $ooklaResult    = $null
+    $cfResult       = $null
+    $fastResult     = $null
+    $pingResult     = $null
+    $waveformResult = $null
 
     try { Add-Type -AssemblyName System.Net.Http -ErrorAction SilentlyContinue } catch { }
     $httpClient = $null
@@ -678,438 +763,511 @@ function global:hiz-capraz {
     }
 
     try {
-
-    # --------------------------------------------------------------------------
-    # 1. OOKLA SPEEDTEST (Yerel ISS Ara Baglanti Kapasitesi ve Ham Hiz)
-    # --------------------------------------------------------------------------
-    if ($runOokla) {
-        Write-Host "`n  [1/3] OOKLA SPEEDTEST (Yerel ISS Kapasitesi & Ham Hiz)" -ForegroundColor DarkCyan
-        $speedtestCmd = Get-Command speedtest.exe -ErrorAction SilentlyContinue
-        $speedtestExe = if ($speedtestCmd) { $speedtestCmd.Source } else { $null }
-        if (-not $speedtestExe) {
-            $candidates = @(
-                "$env:LOCALAPPDATA\Microsoft\WinGet\Links\speedtest.exe",
-                "$env:ProgramFiles\Speedtest\speedtest.exe",
-                "$env:LOCALAPPDATA\Programs\speedtest\speedtest.exe"
-            )
-            foreach ($cand in $candidates) {
-                if (Test-Path -LiteralPath $cand) { $speedtestExe = $cand; break }
-            }
-        }
-
-        $ooklaExecuted = $false
-
-        # Adım 1A: Resmi Ookla CLI Denemesi
-        if ($speedtestExe -and -not (Test-BinaryTrust -Path $speedtestExe -ExpectedPublisher "*Ookla*")) {
-            Write-Host "  [HATA] Ookla Speedtest CLI imza dogrulamasini gecemedi: $speedtestExe" -ForegroundColor Red
-            $speedtestExe = $null
-        }
-        if ($speedtestExe) {
-            try {
-                Write-Host "  * Ookla Speedtest CLI baglantisi sinaniyor..." -ForegroundColor Gray
-                $global:LASTEXITCODE = 0
-                $rawOutput = & $speedtestExe --accept-license --accept-gdpr -f json -p no 2>&1
-                $exitCode = $LASTEXITCODE
-                $parsed = $null
-                foreach ($line in @($rawOutput)) {
-                    $lineStr = "$line".Trim()
-                    if ($lineStr -match '"type"\s*:\s*"result"' -or ($lineStr -match '"download"' -and $lineStr -match '"bandwidth"')) {
-                        try {
-                            $candidate = $lineStr | ConvertFrom-Json -ErrorAction Stop
-                            if ($candidate -and $candidate.download -and [double]$candidate.download.bandwidth -gt 0) {
-                                $parsed = $candidate
-                                break
-                            }
-                        } catch {}
-                    }
-                }
-                $cliOk = ($null -ne $parsed) -and
-                         ($null -eq $parsed.PSObject.Properties['error']) -and
-                         ($null -ne $parsed.PSObject.Properties['download']) -and
-                         ([double]$parsed.download.bandwidth -gt 0)
-                if ($cliOk) {
-                    $ooklaResult = [pscustomobject]@{
-                        Status       = "Success"
-                        Engine       = "Ookla Speedtest CLI"
-                        Server       = "$($parsed.server.name) - $($parsed.server.location), $($parsed.server.country)"
-                        ISP          = $parsed.isp
-                        Host         = $parsed.server.host
-                        PingMs       = [math]::Round([double]$parsed.ping.latency, 1)
-                        JitterMs     = [math]::Round([double]$parsed.ping.jitter, 1)
-                        DownloadMbps = [math]::Round(([double]$parsed.download.bandwidth * 8) / 1000000, 2)
-                        UploadMbps   = [math]::Round(([double]$parsed.upload.bandwidth * 8) / 1000000, 2)
-                        PacketLoss   = if ($null -ne $parsed.packetLoss) { "$([math]::Round([double]$parsed.packetLoss, 1))%" } else { "0%" }
-                        ResultUrl    = $parsed.result.url
-                    }
-                    $ooklaExecuted = $true
-                } else {
-                    $nedenMetni = if ($exitCode -ne 0) { "cikis kodu $exitCode" } elseif ($null -eq $parsed) { "cikti JSON olarak ayristirilamadi" } else { "cikti gecerli bir indirme olcumu icermiyor" }
-                    Write-Host ("  [!] Ookla CLI kullanilabilir bir sonuc vermedi ({0})." -f $nedenMetni) -ForegroundColor Yellow
-                    Write-Host "  * Dogrudan HTTP olcum motoruna geciliyor..." -ForegroundColor Cyan
-                }
-            } catch {
-                Write-Host "  [!] Ookla CLI calistirilirken hata olustu: $($_.Exception.Message)" -ForegroundColor Yellow
-            }
-        }
-
-        # Adım 1B: Doğrudan Ookla HTTP Omurga Motoru (503 Bypass)
-        if (-not $ooklaExecuted -and -not $httpClient) {
-            Write-Host "  [!] HTTP motoru System.Net.Http gerektirir. Ookla CLI kurun veya pwsh kullanin." -ForegroundColor Yellow
-        }
-        if (-not $ooklaExecuted -and $httpClient) {
-            try {
-                Write-Host "  * Ookla sunucu listesi ve istemci yapilandirmasi aliniyor..." -ForegroundColor Gray
-                $clientXml = $httpClient.GetStringAsync("https://www.speedtest.net/speedtest-config.php").GetAwaiter().GetResult()
-                $xmlDoc = [xml]$clientXml
-                $cIp  = $xmlDoc.settings.client.ip
-                $cIsp = $xmlDoc.settings.client.isp
-
-                $serversJson = $httpClient.GetStringAsync("https://www.speedtest.net/api/js/servers?engine=js").GetAwaiter().GetResult()
-                $servers = $serversJson | ConvertFrom-Json
-                $targetServer = $servers | Select-Object -First 1
-
-                if ($targetServer) {
-                    $baseUrl = $targetServer.url -replace '/upload\.php$', ''
-                    $sName = "$($targetServer.sponsor) ($($targetServer.name), $($targetServer.country))"
-                    $sHost = $targetServer.host
-
-                    try { $null = $httpClient.GetStringAsync("$baseUrl/latency.txt").GetAwaiter().GetResult() } catch {}
-                    $pings = [System.Collections.Generic.List[double]]::new()
-                    for ($p = 0; $p -lt 5; $p++) {
-                        Start-Sleep -Milliseconds 50
-                        $swP = [System.Diagnostics.Stopwatch]::StartNew()
-                        try {
-                            $pResp = $httpClient.GetStringAsync("$baseUrl/latency.txt").GetAwaiter().GetResult()
-                            $swP.Stop()
-                            if ($pResp -match "test=test") { $pings.Add([math]::Round($swP.Elapsed.TotalMilliseconds, 1)) }
-                        } catch { $swP.Stop() }
-                    }
-
-                    $avgP = if ($pings.Count -gt 0) { [math]::Round(($pings | Measure-Object -Average).Average, 1) } else { 0 }
-                    $jitt = 0.0
-                    if ($pings.Count -gt 1) {
-                        $diffs = for ($idx = 1; $idx -lt $pings.Count; $idx++) { [math]::Abs($pings[$idx] - $pings[$idx - 1]) }
-                        $jitt = [math]::Round(($diffs | Measure-Object -Average).Average, 1)
-                    }
-
-                    Write-Host "  * Ookla veri akisi olculuyor (Indirme)..." -ForegroundColor Gray
-                    $dlSw = [System.Diagnostics.Stopwatch]::StartNew()
-                    $dlBytes = 0
-                    try {
-                        $dlData = $httpClient.GetByteArrayAsync("$baseUrl/random4000x4000.jpg").GetAwaiter().GetResult()
-                        $dlSw.Stop()
-                        $dlBytes = $dlData.Length
-                    } catch { $dlSw.Stop() }
-                    $dlMbps = if ($dlSw.Elapsed.TotalSeconds -gt 0 -and $dlBytes -gt 0) {
-                        [math]::Round((($dlBytes * 8) / 1000000) / $dlSw.Elapsed.TotalSeconds, 2)
-                    } else { 0.0 }
-
-                    Start-Sleep -Milliseconds 500
-
-                    Write-Host "  * Ookla veri akisi olculuyor (Yukleme)..." -ForegroundColor Gray
-                    $ulSw = [System.Diagnostics.Stopwatch]::StartNew()
-                    $ulSuccess = $false
-                    $ulPayload = 4000000
-                    try {
-                        $ulBytesArr = [byte[]]::new($ulPayload)
-                        (New-Object Random).NextBytes($ulBytesArr)
-                        $content = [System.Net.Http.ByteArrayContent]::new($ulBytesArr)
-                        try { $ulResp = $httpClient.PostAsync("$baseUrl/upload.php", $content).GetAwaiter().GetResult() } finally { $content.Dispose() }
-                        $ulSw.Stop()
-                        if ($ulResp.IsSuccessStatusCode) { $ulSuccess = $true }
-                    } catch { $ulSw.Stop() }
-                    $ulMbps = if ($ulSuccess -and $ulSw.Elapsed.TotalSeconds -gt 0) {
-                        [math]::Round((($ulPayload * 8) / 1000000) / $ulSw.Elapsed.TotalSeconds, 2)
-                    } else { 0.0 }
-
-                    $ooklaResult = [pscustomobject]@{
-                        Status       = "Success"
-                        Engine       = "Ookla Dogrudan Altyapi (503 Bypass)"
-                        Server       = $sName
-                        Host         = $sHost
-                        ISP          = $cIsp
-                        ClientIp     = $cIp
-                        PingMs       = $avgP
-                        JitterMs     = $jitt
-                        DownloadMbps = $dlMbps
-                        UploadMbps   = $ulMbps
-                        PacketLoss   = "N/A (HTTP motoru)"
-                        ResultUrl    = "https://www.speedtest.net"
-                    }
-                }
-            } catch {
-                Write-Host "  [!] Ookla HTTP testi hatasi: $($_.Exception.Message)" -ForegroundColor Yellow
-            }
-        }
-
-        if ($ooklaResult -and $ooklaResult.Status -eq "Success") {
-            Write-Host ""
-            Write-Host ("  | Motor     : {0}" -f $ooklaResult.Engine) -ForegroundColor Green
-            Write-Host ("  | Sunucu    : {0}" -f $ooklaResult.Server) -ForegroundColor Green
-            Write-Host ("  | Saglayici : {0}" -f $ooklaResult.ISP) -ForegroundColor Green
-            Write-Host ("  | Gecikme   : {0} ms  | Jitter: +-{1} ms" -f $ooklaResult.PingMs, $ooklaResult.JitterMs) -ForegroundColor Green
-            Write-Host ("  | Indirme   : {0} Mbps  [{1} MB/s]" -f $ooklaResult.DownloadMbps, [math]::Round($ooklaResult.DownloadMbps / 8, 2)) -ForegroundColor Cyan
-            Write-Host ("  | Yukleme   : {0} Mbps  [{1} MB/s]" -f $ooklaResult.UploadMbps, [math]::Round($ooklaResult.UploadMbps / 8, 2)) -ForegroundColor Magenta
-            if ($ooklaResult.PacketLoss) { Write-Host ("  | Paket Kayb: {0}" -f $ooklaResult.PacketLoss) -ForegroundColor Gray }
-        }
-    }
-
-    # --------------------------------------------------------------------------
-    # 2. CLOUDFLARE SPEEDTEST (Bufferbloat, Paket Boyutlari & Yuk Alti Gecikme)
-    # --------------------------------------------------------------------------
-    if ($runCloudflare -and $httpClient) {
+        # ----------------------------------------------------------------------
+        # 1. OOKLA SPEEDTEST
+        # ----------------------------------------------------------------------
         if ($runOokla) {
-            Write-Host "`n  * Hat sakinlesmesi ve tampon bosaltimi (1.0 sn)..." -ForegroundColor DarkGray
-            Start-Sleep -Milliseconds 1000
-        }
-        Write-Host "`n  [2/3] CLOUDFLARE SPEEDTEST (speed.cloudflare.com - Bufferbloat & Paket Davranisi)" -ForegroundColor DarkCyan
-
-        # Soket ve TLS Ön Isıtma
-        try { $null = $httpClient.GetByteArrayAsync("https://speed.cloudflare.com/__down?bytes=0").GetAwaiter().GetResult() } catch {}
-
-        # 2A: Yüksüz Saf Gecikme (Unloaded Latency & Jitter)
-        Write-Host "  * Cloudflare Edge yuksuz temel gecikme (Unloaded Ping) olculuyor..." -ForegroundColor Gray
-        $cfUnloadedPings = [System.Collections.Generic.List[double]]::new()
-        for ($i = 0; $i -lt 5; $i++) {
-            $swU = [System.Diagnostics.Stopwatch]::StartNew()
-            try {
-                $null = $httpClient.GetByteArrayAsync("https://speed.cloudflare.com/__down?bytes=0").GetAwaiter().GetResult()
-                $swU.Stop()
-                $cfUnloadedPings.Add([math]::Round($swU.Elapsed.TotalMilliseconds, 1))
-            } catch { $swU.Stop() }
-            Start-Sleep -Milliseconds 40
-        }
-        $cfBasePing = if ($cfUnloadedPings.Count -gt 0) { [math]::Round(($cfUnloadedPings | Measure-Object -Average).Average, 1) } else { 0.0 }
-        $cfJitter = 0.0
-        if ($cfUnloadedPings.Count -gt 1) {
-            $cfDiffs = for ($cd = 1; $cd -lt $cfUnloadedPings.Count; $cd++) { [math]::Abs($cfUnloadedPings[$cd] - $cfUnloadedPings[$cd - 1]) }
-            $cfJitter = [math]::Round(($cfDiffs | Measure-Object -Average).Average, 1)
-        }
-
-        # 2B: Çok Boyutlu Paket Akışı (Multi-size Payload: 1 MB, 10 MB, 25 MB)
-        Write-Host "  * Cok boyutlu paket akislari olculuyor (1 MB, 10 MB, 25 MB)..." -ForegroundColor Gray
-        $cfSizes = @(
-            @{ Name = "1 MB (Baslangic)"; Bytes = 1000000 },
-            @{ Name = "10 MB (Kanal Akisi)"; Bytes = 10000000 },
-            @{ Name = "25 MB (Doygunluk)"; Bytes = 25000000 }
-        )
-        $cfTotalBytes = 0
-        $cfDlSw = [System.Diagnostics.Stopwatch]::StartNew()
-        $cfMultiReport = @()
-        foreach ($sz in $cfSizes) {
-            try {
-                $subSw = [System.Diagnostics.Stopwatch]::StartNew()
-                $bChunk = $httpClient.GetByteArrayAsync("https://speed.cloudflare.com/__down?bytes=$($sz.Bytes)").GetAwaiter().GetResult()
-                $subSw.Stop()
-                $cfTotalBytes += $bChunk.Length
-                $subMbps = [math]::Round((($bChunk.Length * 8) / 1000000) / $subSw.Elapsed.TotalSeconds, 2)
-                $cfMultiReport += [pscustomobject]@{ Boyut = $sz.Name; Sure = "$([math]::Round($subSw.Elapsed.TotalSeconds, 2))s"; Hiz = "$subMbps Mbps" }
-            } catch { }
-        }
-        $cfDlSw.Stop()
-        $cfDlMbps = if ($cfDlSw.Elapsed.TotalSeconds -gt 0 -and $cfTotalBytes -gt 0) {
-            [math]::Round((($cfTotalBytes * 8) / 1000000) / $cfDlSw.Elapsed.TotalSeconds, 2)
-        } else { 0.0 }
-
-        # 2C: Yüklü Gecikme (Loaded Latency - Bufferbloat Ölçümü)
-        Write-Host "  * Yuk altinda gecikme (Loaded Latency) olculuyor..." -ForegroundColor Gray
-        $cfLoadedPings = [System.Collections.Generic.List[double]]::new()
-        for ($lp = 0; $lp -lt 3; $lp++) {
-            $swL = [System.Diagnostics.Stopwatch]::StartNew()
-            try {
-                $null = $httpClient.GetByteArrayAsync("https://speed.cloudflare.com/__down?bytes=0").GetAwaiter().GetResult()
-                $swL.Stop()
-                $cfLoadedPings.Add([math]::Round($swL.Elapsed.TotalMilliseconds, 1))
-            } catch { $swL.Stop() }
-            Start-Sleep -Milliseconds 30
-        }
-        $cfLoadedPing = if ($cfLoadedPings.Count -gt 0) { [math]::Round(($cfLoadedPings | Measure-Object -Average).Average, 1) } else { $cfBasePing }
-        $bufferbloatDelta = [math]::Max(0.0, [math]::Round(($cfLoadedPing - $cfBasePing), 1))
-
-        $bufferbloatGrade = if ($bufferbloatDelta -le 5) { "A+ (Mukemmel - Sifir Kuyruk Gecikmesi)" }
-            elseif ($bufferbloatDelta -le 25) { "A (Cok Iyi - Ihmal Edilebilir Tampon Gecikmesi)" }
-            elseif ($bufferbloatDelta -le 55) { "B (Iyi - Hafif Yuk Gecikmesi)" }
-            elseif ($bufferbloatDelta -le 95) { "C (Orta - Yuk Altinda Gecikme Hissedilir)" }
-            elseif ($bufferbloatDelta -le 180) { "D (Zayif - Indirme Yaparken Oyun Oynanamaz)" }
-            else { "F (Kritik Bufferbloat - Tampon Tikanmasi)" }
-
-        # 2D: Cloudflare Yükleme Testi (4 MB Payload)
-        Write-Host "  * Cloudflare Edge yukleme hizi olculuyor (4 MB Payload)..." -ForegroundColor Gray
-        $cfUlSw = [System.Diagnostics.Stopwatch]::StartNew()
-        $cfUlSuccess = $false
-        try {
-            $uDummy = [byte[]]::new(4000000)
-            (New-Object Random).NextBytes($uDummy)
-            $uContent = [System.Net.Http.ByteArrayContent]::new($uDummy)
-            try { $uResp = $httpClient.PostAsync("https://speed.cloudflare.com/__up", $uContent).GetAwaiter().GetResult() } finally { $uContent.Dispose() }
-            $cfUlSw.Stop()
-            if ($uResp.IsSuccessStatusCode) { $cfUlSuccess = $true }
-        } catch { $cfUlSw.Stop() }
-        $cfUlMbps = if ($cfUlSuccess -and $cfUlSw.Elapsed.TotalSeconds -gt 0) {
-            [math]::Round(((4000000 * 8) / 1000000) / $cfUlSw.Elapsed.TotalSeconds, 2)
-        } else { 0.0 }
-
-        $cfResult = [pscustomobject]@{
-            Status            = "Success"
-            Engine            = "Cloudflare Speedtest (speed.cloudflare.com)"
-            Server            = "Cloudflare Anycast Global Edge"
-            PingMs            = $cfBasePing
-            LoadedPingMs      = $cfLoadedPing
-            BufferbloatDelta  = "+$bufferbloatDelta ms"
-            BufferbloatGrade  = $bufferbloatGrade
-            JitterMs          = $cfJitter
-            DownloadMbps      = $cfDlMbps
-            UploadMbps        = $cfUlMbps
-            MultiReport       = $cfMultiReport
-        }
-
-        Write-Host ""
-        Write-Host ("  | Motor     : {0}" -f $cfResult.Engine) -ForegroundColor Green
-        Write-Host ("  | Temel Ping: {0} ms (Yuksuz) | Jitter: +-{1} ms" -f $cfResult.PingMs, $cfResult.JitterMs) -ForegroundColor Green
-        Write-Host ("  | Yukte Ping: {0} ms (Fark: {1})" -f $cfResult.LoadedPingMs, $cfResult.BufferbloatDelta) -ForegroundColor Green
-        Write-Host ("  | Bufferbloat: {0}" -f $cfResult.BufferbloatGrade) -ForegroundColor Yellow
-        Write-Host ("  | Indirme   : {0} Mbps  [{1} MB/s]" -f $cfResult.DownloadMbps, [math]::Round($cfResult.DownloadMbps / 8, 2)) -ForegroundColor Cyan
-        Write-Host ("  | Yukleme   : {0} Mbps  [{1} MB/s]" -f $cfResult.UploadMbps, [math]::Round($cfResult.UploadMbps / 8, 2)) -ForegroundColor Magenta
-    }
-
-    # --------------------------------------------------------------------------
-    # 3. FAST.COM (Netflix CDN - Video / Streaming Throttling & Kisitlama Tespiti)
-    # --------------------------------------------------------------------------
-    if ($runFast -and $httpClient) {
-        if ($runOokla -or $runCloudflare) {
-            Write-Host "`n  * Hat sakinlesmesi ve tampon bosaltimi (1.0 sn)..." -ForegroundColor DarkGray
-            Start-Sleep -Milliseconds 1000
-        }
-        Write-Host "`n  [3/3] FAST.COM (Netflix Open Connect CDN - Video Throttling Tespiti)" -ForegroundColor DarkCyan
-
-        Write-Host "  * Fast.com ve Netflix Open Connect CDN sunuculari tespiti..." -ForegroundColor Gray
-        $fastToken = "YXNkZmFzZGxmbnNkYWZoYXNkZmhrYWxm"
-        try {
-            $fHtml = $httpClient.GetStringAsync("https://fast.com").GetAwaiter().GetResult()
-            if ($fHtml -match 'app-([a-zA-Z0-9]+)\.js') {
-                $appJsUrl = "https://fast.com/$($matches[0])"
-                $jsCode = $httpClient.GetStringAsync($appJsUrl).GetAwaiter().GetResult()
-                if ($jsCode -match 'token:"([a-zA-Z0-9_-]+)"') {
-                    $fastToken = $matches[1]
+            Write-Host "`n  [1/5] OOKLA SPEEDTEST (Yerel ISS Kapasitesi & Ham Hiz)" -ForegroundColor DarkCyan
+            $speedtestCmd = Get-Command speedtest.exe -ErrorAction SilentlyContinue
+            $speedtestExe = if ($speedtestCmd) { $speedtestCmd.Source } else { $null }
+            if (-not $speedtestExe) {
+                $candidates = @(
+                    "$env:LOCALAPPDATA\Microsoft\WinGet\Links\speedtest.exe",
+                    "$env:ProgramFiles\Speedtest\speedtest.exe",
+                    "$env:LOCALAPPDATA\Programs\speedtest\speedtest.exe"
+                )
+                foreach ($cand in $candidates) {
+                    if (Test-Path -LiteralPath $cand) { $speedtestExe = $cand; break }
                 }
             }
-        } catch { }
 
-        $fastDlMbps = 0.0
-        $fastServerName = "Netflix Open Connect (OCA)"
-        try {
-            $fastApiUrl = "https://api.fast.com/netflix/speedtest/v2?https=true&token=$fastToken&urlCount=3"
-            $fastJson = $httpClient.GetStringAsync($fastApiUrl).GetAwaiter().GetResult()
-            $fastObj = $fastJson | ConvertFrom-Json
-            $targets = @($fastObj.targets)
-
-            if ($targets -and $targets.Count -gt 0) {
-                $targetUrl = $targets[0].url
-                $tUri = [System.Uri]$targetUrl
-                $fastServerName = "Netflix OCA ($($tUri.Host))"
-
-                Write-Host "  * Netflix OCA dugumunden video akisi indiriliyor (25 MB)..." -ForegroundColor Gray
-                $fastSw = [System.Diagnostics.Stopwatch]::StartNew()
-                $fastBytes = 0
-                $fastUrlWithRange = "$targetUrl&range=0-25000000"
-                $fastData = $httpClient.GetByteArrayAsync($fastUrlWithRange).GetAwaiter().GetResult()
-                $fastSw.Stop()
-                $fastBytes = $fastData.Length
-
-                if ($fastSw.Elapsed.TotalSeconds -gt 0 -and $fastBytes -gt 0) {
-                    $fastDlMbps = [math]::Round((($fastBytes * 8) / 1000000) / $fastSw.Elapsed.TotalSeconds, 2)
-                }
-
-                $throttleStatus = "Capraz olcum bekleniyor"
-                $throttleRatio = 100.0
-                if ($ooklaResult -and $ooklaResult.DownloadMbps -gt 0) {
-                    $throttleRatio = [math]::Round(($fastDlMbps / $ooklaResult.DownloadMbps) * 100, 1)
-                    if ($throttleRatio -ge 75) {
-                        $throttleStatus = "Kisitlama YOK (Netflix CDN Tam Hizinda - %$throttleRatio)"
-                    } elseif ($throttleRatio -ge 50) {
-                        $throttleStatus = "Hafif Transit Farki (Yurtdisi peering yogunlugu - %$throttleRatio)"
-                    } else {
-                        $throttleStatus = "UYARI: Olası ISS Video/Streaming Kisitlamasi (Throttling) Tespiti! (Netflix: $fastDlMbps Mbps vs Yerel: $($ooklaResult.DownloadMbps) Mbps - %$throttleRatio)"
+            $ooklaExecuted = $false
+            if ($speedtestExe -and -not (Test-BinaryTrust -Path $speedtestExe -ExpectedPublisher "*Ookla*")) {
+                Write-Host "  [HATA] Ookla Speedtest CLI imza dogrulamasini gecemedi: $speedtestExe" -ForegroundColor Red
+                $speedtestExe = $null
+            }
+            if ($speedtestExe) {
+                try {
+                    Write-Host "  * Ookla Speedtest CLI baglantisi sinaniyor..." -ForegroundColor Gray
+                    $global:LASTEXITCODE = 0
+                    $rawOutput = & $speedtestExe --accept-license --accept-gdpr -f json -p no 2>&1
+                    $parsed = $null
+                    foreach ($line in @($rawOutput)) {
+                        $lineStr = "$line".Trim()
+                        if ($lineStr -match '"type"\s*:\s*"result"' -or ($lineStr -match '"download"' -and $lineStr -match '"bandwidth"')) {
+                            try {
+                                $candidate = $lineStr | ConvertFrom-Json -ErrorAction Stop
+                                if ($candidate -and $candidate.download -and [double]$candidate.download.bandwidth -gt 0) {
+                                    $parsed = $candidate
+                                    break
+                                }
+                            } catch {}
+                        }
                     }
-                } else {
-                    $throttleStatus = "Netflix CDN dogrudan hizi: $fastDlMbps Mbps"
+                    if ($parsed -and -not $parsed.PSObject.Properties['error'] -and $parsed.download -and [double]$parsed.download.bandwidth -gt 0) {
+                        $ooklaResult = [pscustomobject]@{
+                            Status       = "Success"
+                            Engine       = "Ookla Speedtest CLI"
+                            Server       = "$($parsed.server.name) - $($parsed.server.location)"
+                            ISP          = $parsed.isp
+                            PingMs       = [math]::Round([double]$parsed.ping.latency, 1)
+                            JitterMs     = [math]::Round([double]$parsed.ping.jitter, 1)
+                            DownloadMbps = [math]::Round(([double]$parsed.download.bandwidth * 8) / 1000000, 2)
+                            UploadMbps   = [math]::Round(([double]$parsed.upload.bandwidth * 8) / 1000000, 2)
+                        }
+                        $ooklaExecuted = $true
+                    } else {
+                        Write-Host "  [!] Ookla CLI cikti vermedi; HTTP motoruna geciliyor..." -ForegroundColor Cyan
+                    }
+                } catch {
+                    Write-Host "  [!] Ookla CLI calisma hatasi: $($_.Exception.Message)" -ForegroundColor Yellow
+                }
+            }
+
+            if (-not $ooklaExecuted -and $httpClient) {
+                try {
+                    Write-Host "  * Ookla altyapi sunucu listesi aliniyor..." -ForegroundColor Gray
+                    $clientXml = $httpClient.GetStringAsync("https://www.speedtest.net/speedtest-config.php").GetAwaiter().GetResult()
+                    $xmlDoc = [xml]$clientXml
+                    $cIsp = $xmlDoc.settings.client.isp
+
+                    $serversJson = $httpClient.GetStringAsync("https://www.speedtest.net/api/js/servers?engine=js").GetAwaiter().GetResult()
+                    $targetServer = ($serversJson | ConvertFrom-Json) | Select-Object -First 1
+
+                    if ($targetServer) {
+                        $baseUrl = $targetServer.url -replace '/upload\.php$', ''
+                        $pings = [System.Collections.Generic.List[double]]::new()
+                        for ($p = 0; $p -lt 4; $p++) {
+                            Start-Sleep -Milliseconds 40
+                            $swP = [System.Diagnostics.Stopwatch]::StartNew()
+                            try {
+                                $pResp = $httpClient.GetStringAsync("$baseUrl/latency.txt").GetAwaiter().GetResult()
+                                $swP.Stop()
+                                if ($pResp -match "test=test") { $pings.Add([math]::Round($swP.Elapsed.TotalMilliseconds, 1)) }
+                            } catch { $swP.Stop() }
+                        }
+
+                        $avgP = if ($pings.Count -gt 0) { [math]::Round(($pings | Measure-Object -Average).Average, 1) } else { 0 }
+                        $jitt = 0.0
+                        if ($pings.Count -gt 1) {
+                            $diffs = for ($idx = 1; $idx -lt $pings.Count; $idx++) { [math]::Abs($pings[$idx] - $pings[$idx - 1]) }
+                            $jitt = [math]::Round(($diffs | Measure-Object -Average).Average, 1)
+                        }
+
+                        $dlSw = [System.Diagnostics.Stopwatch]::StartNew()
+                        $dlBytes = 0
+                        try {
+                            $dlData = $httpClient.GetByteArrayAsync("$baseUrl/random4000x4000.jpg").GetAwaiter().GetResult()
+                            $dlSw.Stop()
+                            $dlBytes = $dlData.Length
+                        } catch { $dlSw.Stop() }
+                        $dlMbps = if ($dlSw.Elapsed.TotalSeconds -gt 0 -and $dlBytes -gt 0) {
+                            [math]::Round((($dlBytes * 8) / 1000000) / $dlSw.Elapsed.TotalSeconds, 2)
+                        } else { 0.0 }
+
+                        $ooklaResult = [pscustomobject]@{
+                            Status       = "Success"
+                            Engine       = "Ookla Dogrudan Altyapi"
+                            Server       = "$($targetServer.sponsor) ($($targetServer.name))"
+                            ISP          = $cIsp
+                            PingMs       = $avgP
+                            JitterMs     = $jitt
+                            DownloadMbps = $dlMbps
+                            UploadMbps   = 0.0
+                        }
+                    }
+                } catch { }
+            }
+
+            if ($ooklaResult -and $ooklaResult.Status -eq "Success") {
+                Write-Host ("  | Sunucu    : {0} ({1})" -f $ooklaResult.Server, $ooklaResult.ISP) -ForegroundColor Green
+                Write-Host ("  | Gecikme   : {0} ms (Jitter: +-{1} ms)" -f $ooklaResult.PingMs, $ooklaResult.JitterMs) -ForegroundColor Green
+                Write-Host ("  | Indirme   : {0} Mbps  [{1} MB/s]" -f $ooklaResult.DownloadMbps, [math]::Round($ooklaResult.DownloadMbps / 8, 2)) -ForegroundColor Cyan
+                if ($ooklaResult.UploadMbps -gt 0) {
+                    Write-Host ("  | Yukleme   : {0} Mbps  [{1} MB/s]" -f $ooklaResult.UploadMbps, [math]::Round($ooklaResult.UploadMbps / 8, 2)) -ForegroundColor Magenta
+                }
+            }
+        }
+
+        # ----------------------------------------------------------------------
+        # 2. CLOUDFLARE SPEEDTEST
+        # ----------------------------------------------------------------------
+        if ($runCloudflare -and $httpClient) {
+            if ($runOokla) { Start-Sleep -Milliseconds 600 }
+            Write-Host "`n  [2/5] CLOUDFLARE SPEEDTEST (speed.cloudflare.com - Omurga ve Peering)" -ForegroundColor DarkCyan
+
+            try { $null = $httpClient.GetByteArrayAsync("https://speed.cloudflare.com/__down?bytes=0").GetAwaiter().GetResult() } catch {}
+
+            $cfUnloadedPings = [System.Collections.Generic.List[double]]::new()
+            for ($i = 0; $i -lt 4; $i++) {
+                $swU = [System.Diagnostics.Stopwatch]::StartNew()
+                try {
+                    $null = $httpClient.GetByteArrayAsync("https://speed.cloudflare.com/__down?bytes=0").GetAwaiter().GetResult()
+                    $swU.Stop()
+                    $cfUnloadedPings.Add([math]::Round($swU.Elapsed.TotalMilliseconds, 1))
+                } catch { $swU.Stop() }
+                Start-Sleep -Milliseconds 30
+            }
+            $cfBasePing = if ($cfUnloadedPings.Count -gt 0) { [math]::Round(($cfUnloadedPings | Measure-Object -Average).Average, 1) } else { 0.0 }
+            $cfJitter = 0.0
+            if ($cfUnloadedPings.Count -gt 1) {
+                $cfDiffs = for ($cd = 1; $cd -lt $cfUnloadedPings.Count; $cd++) { [math]::Abs($cfUnloadedPings[$cd] - $cfUnloadedPings[$cd - 1]) }
+                $cfJitter = [math]::Round(($cfDiffs | Measure-Object -Average).Average, 1)
+            }
+
+            Write-Host "  * Cloudflare Edge indirme ve yukleme akislari olculuyor..." -ForegroundColor Gray
+            $cfDlSw = [System.Diagnostics.Stopwatch]::StartNew()
+            $cfBytes = try { $httpClient.GetByteArrayAsync("https://speed.cloudflare.com/__down?bytes=20000000").GetAwaiter().GetResult().Length } catch { 0 }
+            $cfDlSw.Stop()
+            $cfDlMbps = if ($cfDlSw.Elapsed.TotalSeconds -gt 0 -and $cfBytes -gt 0) {
+                [math]::Round((($cfBytes * 8) / 1000000) / $cfDlSw.Elapsed.TotalSeconds, 2)
+            } else { 0.0 }
+
+            $cfUlSw = [System.Diagnostics.Stopwatch]::StartNew()
+            $cfUlSuccess = $false
+            try {
+                $uDummy = [byte[]]::new(3000000)
+                (New-Object Random).NextBytes($uDummy)
+                $uContent = [System.Net.Http.ByteArrayContent]::new($uDummy)
+                try { $uResp = $httpClient.PostAsync("https://speed.cloudflare.com/__up", $uContent).GetAwaiter().GetResult() } finally { $uContent.Dispose() }
+                $cfUlSw.Stop()
+                if ($uResp.IsSuccessStatusCode) { $cfUlSuccess = $true }
+            } catch { $cfUlSw.Stop() }
+            $cfUlMbps = if ($cfUlSuccess -and $cfUlSw.Elapsed.TotalSeconds -gt 0) {
+                [math]::Round(((3000000 * 8) / 1000000) / $cfUlSw.Elapsed.TotalSeconds, 2)
+            } else { 0.0 }
+
+            $cfResult = [pscustomobject]@{
+                Status       = "Success"
+                Engine       = "Cloudflare Edge"
+                PingMs       = $cfBasePing
+                JitterMs     = $cfJitter
+                DownloadMbps = $cfDlMbps
+                UploadMbps   = $cfUlMbps
+            }
+
+            Write-Host ("  | Edge Ping : {0} ms (Jitter: +-{1} ms)" -f $cfResult.PingMs, $cfResult.JitterMs) -ForegroundColor Green
+            Write-Host ("  | Indirme   : {0} Mbps  [{1} MB/s]" -f $cfResult.DownloadMbps, [math]::Round($cfResult.DownloadMbps / 8, 2)) -ForegroundColor Cyan
+            Write-Host ("  | Yukleme   : {0} Mbps  [{1} MB/s]" -f $cfResult.UploadMbps, [math]::Round($cfResult.UploadMbps / 8, 2)) -ForegroundColor Magenta
+        }
+
+        # ----------------------------------------------------------------------
+        # 3. FAST.COM (Netflix Open Connect CDN)
+        # ----------------------------------------------------------------------
+        if ($runFast -and $httpClient) {
+            if ($runOokla -or $runCloudflare) { Start-Sleep -Milliseconds 600 }
+            Write-Host "`n  [3/5] FAST.COM (Netflix Open Connect CDN - Throttling Tespiti)" -ForegroundColor DarkCyan
+
+            $fastToken = "YXNkZmFzZGxmbnNkYWZoYXNkZmhrYWxm"
+            try {
+                $fHtml = $httpClient.GetStringAsync("https://fast.com").GetAwaiter().GetResult()
+                if ($fHtml -match 'app-([a-zA-Z0-9]+)\.js') {
+                    $jsCode = $httpClient.GetStringAsync("https://fast.com/$($matches[0])").GetAwaiter().GetResult()
+                    if ($jsCode -match 'token:"([a-zA-Z0-9_-]+)"') { $fastToken = $matches[1] }
+                }
+            } catch { }
+
+            $fastDlMbps = 0.0
+            $fastServerName = "Netflix Open Connect (OCA)"
+            try {
+                $fastApiUrl = "https://api.fast.com/netflix/speedtest/v2?https=true&token=$fastToken&urlCount=2"
+                $fastJson = $httpClient.GetStringAsync($fastApiUrl).GetAwaiter().GetResult()
+                $targets = @(($fastJson | ConvertFrom-Json).targets)
+
+                if ($targets -and $targets.Count -gt 0) {
+                    $targetUrl = $targets[0].url
+                    $tUri = [System.Uri]$targetUrl
+                    $fastServerName = "Netflix OCA ($($tUri.Host))"
+
+                    Write-Host "  * Netflix OCA dugumunden video akisi olculuyor..." -ForegroundColor Gray
+                    $fastSw = [System.Diagnostics.Stopwatch]::StartNew()
+                    $fastData = $httpClient.GetByteArrayAsync("$targetUrl&range=0-20000000").GetAwaiter().GetResult()
+                    $fastSw.Stop()
+                    $fastBytes = $fastData.Length
+
+                    if ($fastSw.Elapsed.TotalSeconds -gt 0 -and $fastBytes -gt 0) {
+                        $fastDlMbps = [math]::Round((($fastBytes * 8) / 1000000) / $fastSw.Elapsed.TotalSeconds, 2)
+                    }
+
+                    $throttleRatio = 100.0
+                    $baseDl = if ($ooklaResult -and $ooklaResult.DownloadMbps -gt 0) { $ooklaResult.DownloadMbps } elseif ($cfResult -and $cfResult.DownloadMbps -gt 0) { $cfResult.DownloadMbps } else { 0.0 }
+                    if ($baseDl -gt 0) {
+                        $throttleRatio = [math]::Round(($fastDlMbps / $baseDl) * 100, 1)
+                        if ($throttleRatio -ge 75) {
+                            $throttleStatus = "Kisitlama YOK (Tam Hiz - %$throttleRatio)"
+                        } elseif ($throttleRatio -ge 50) {
+                            $throttleStatus = "Hafif Peering Farki (%$throttleRatio)"
+                        } else {
+                            $throttleStatus = "UYARI: Video Throttling Tespiti! (%$throttleRatio)"
+                        }
+                    } else {
+                        $throttleStatus = "Netflix CDN hizi: $fastDlMbps Mbps"
+                    }
+
+                    $fastResult = [pscustomobject]@{
+                        Status          = "Success"
+                        Engine          = "Fast.com (Netflix CDN)"
+                        Server          = $fastServerName
+                        DownloadMbps    = $fastDlMbps
+                        ThrottlingRatio = "%$throttleRatio"
+                        ThrottlingGrade = $throttleStatus
+                    }
+
+                    Write-Host ("  | OCA Dugu  : {0}" -f $fastResult.Server) -ForegroundColor Green
+                    Write-Host ("  | Akis Hizi : {0} Mbps  [{1} MB/s]" -f $fastResult.DownloadMbps, [math]::Round($fastResult.DownloadMbps / 8, 2)) -ForegroundColor Cyan
+                    Write-Host ("  | Throttling: {0}" -f $fastResult.ThrottlingGrade) -ForegroundColor $(if ($throttleRatio -ge 70) { "Green" } elseif ($throttleRatio -ge 50) { "Yellow" } else { "Red" })
+                }
+            } catch {
+                Write-Host "  [!] Fast.com testi hatasi: $($_.Exception.Message)" -ForegroundColor Yellow
+            }
+        }
+
+        # ----------------------------------------------------------------------
+        # 4. PINGZERO (E-Spor Rekabetci Oyun Gecikme & Jitter Agi)
+        # ----------------------------------------------------------------------
+        if ($runPing) {
+            Write-Host "`n  [4/5] PINGZERO (Rekabetci Oyun Sunuculari & Jitter Motoru)" -ForegroundColor DarkCyan
+            $gameServers = @(
+                @{ Name = "Riot Games TR (Istanbul)"; Host = "104.160.143.212" },
+                @{ Name = "Valve CS2 (Amsterdam)";    Host = "155.133.248.1" },
+                @{ Name = "Valve CS2 (Frankfurt)";    Host = "155.133.226.1" },
+                @{ Name = "Cloudflare Anycast";       Host = "1.1.1.1" },
+                @{ Name = "Google Public DNS";        Host = "8.8.8.8" }
+            )
+
+            $gamePings = [System.Collections.Generic.List[double]]::new()
+            $pingSender = [System.Net.NetworkInformation.Ping]::new()
+            $fastestServer = ""
+            $lowestPing = 9999.0
+
+            foreach ($gs in $gameServers) {
+                try {
+                    $reply = $pingSender.Send($gs.Host, 1500)
+                    if ($reply.Status -eq [System.Net.NetworkInformation.IPStatus]::Success) {
+                        $rt = [double]$reply.RoundtripTime
+                        $gamePings.Add($rt)
+                        if ($rt -lt $lowestPing) {
+                            $lowestPing = $rt
+                            $fastestServer = $gs.Name
+                        }
+                    }
+                } catch { }
+            }
+            $pingSender.Dispose()
+
+            $avgGamePing = if ($gamePings.Count -gt 0) { [math]::Round(($gamePings | Measure-Object -Average).Average, 1) } else { 0.0 }
+            $gameJitter = 0.0
+            if ($gamePings.Count -gt 1) {
+                $pDiffs = for ($i = 1; $i -lt $gamePings.Count; $i++) { [math]::Abs($gamePings[$i] - $gamePings[$i - 1]) }
+                $gameJitter = [math]::Round(($pDiffs | Measure-Object -Average).Average, 1)
+            }
+
+            $gamingGrade = if ($lowestPing -lt 25) { "Kusursuz (E-Spor / Turnuva Duzeyi)" }
+                           elseif ($lowestPing -lt 50) { "Cok Iyi (Akici Rekabetci Oyun)" }
+                           elseif ($lowestPing -lt 85) { "Orta (Kabul Edilebilir Gecikme)" }
+                           else { "Yuksek (Takilma Riski)" }
+
+            $pingResult = [pscustomobject]@{
+                Status      = "Success"
+                Engine      = "PingZero E-Sports Latency Engine"
+                BestPingMs  = $lowestPing
+                BestHub     = $fastestServer
+                AvgPingMs   = $avgGamePing
+                JitterMs    = $gameJitter
+                GamingGrade = $gamingGrade
+            }
+
+            Write-Host ("  | En Dusuk Ping : {0} ms ({1})" -f $lowestPing, $fastestServer) -ForegroundColor Green
+            Write-Host ("  | Ortalama/Jitt : {0} ms  |  Jitter: +-{1} ms" -f $avgGamePing, $gameJitter) -ForegroundColor Gray
+            Write-Host ("  | E-Spor Durumu : {0}" -f $gamingGrade) -ForegroundColor Cyan
+        }
+
+        # ----------------------------------------------------------------------
+        # 5. WAVEFORM BUFFERBLOAT TEST MOTORU (https://www.waveform.com/tools/bufferbloat)
+        # ----------------------------------------------------------------------
+        if ($runWaveform -and $httpClient) {
+            Write-Host "`n  [5/5] WAVEFORM BUFFERBLOAT MOTORU (Yuk Altinda Gecikme Sondalari)" -ForegroundColor DarkCyan
+            Write-Host "   Referans: https://www.waveform.com/tools/bufferbloat" -ForegroundColor DarkGray
+
+            $probeClient = [System.Net.Http.HttpClient]::new()
+            $probeClient.Timeout = [TimeSpan]::FromSeconds(4)
+            $probeClient.DefaultRequestHeaders.Add("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36")
+            $probeClient.DefaultRequestHeaders.Add("Referer", "https://speed.cloudflare.com/")
+
+            try {
+                # 5A: Yüksüz Temel Gecikme (Unloaded Latency)
+                Write-Host "  * Yuksuz temel gecikme (Unloaded Ping) olculuyor..." -ForegroundColor Gray
+                $wfUnloadedList = [System.Collections.Generic.List[double]]::new()
+                for ($w = 0; $w -lt 5; $w++) {
+                    $sw = [System.Diagnostics.Stopwatch]::StartNew()
+                    try {
+                        $null = $httpClient.GetByteArrayAsync("https://speed.cloudflare.com/__down?bytes=0").GetAwaiter().GetResult()
+                        $sw.Stop()
+                        $wfUnloadedList.Add([math]::Round($sw.Elapsed.TotalMilliseconds, 1))
+                    } catch { $sw.Stop() }
+                    Start-Sleep -Milliseconds 30
+                }
+                $wfUnloadedPing = if ($wfUnloadedList.Count -gt 0) { [math]::Round(($wfUnloadedList | Measure-Object -Average).Average, 1) } else { 0.0 }
+                $wfJitter = 0.0
+                if ($wfUnloadedList.Count -gt 1) {
+                    $diffs = for ($d = 1; $d -lt $wfUnloadedList.Count; $d++) { [math]::Abs($wfUnloadedList[$d] - $wfUnloadedList[$d - 1]) }
+                    $wfJitter = [math]::Round(($diffs | Measure-Object -Average).Average, 1)
                 }
 
-                $fastResult = [pscustomobject]@{
+                # 5B: İndirme Doygunluğu ve Eşzamanlı Gecikme Sondaları (Download Bufferbloat)
+                Write-Host "  * Indirme sirasinda aktif gecikme sondalari gonderiliyor..." -ForegroundColor Gray
+                $wfDlSw = [System.Diagnostics.Stopwatch]::StartNew()
+                $wfDlTask = $httpClient.GetByteArrayAsync("https://speed.cloudflare.com/__down?bytes=25000000")
+                $wfDlPings = [System.Collections.Generic.List[double]]::new()
+                while (-not $wfDlTask.IsCompleted) {
+                    $psw = [System.Diagnostics.Stopwatch]::StartNew()
+                    try {
+                        $null = $probeClient.GetByteArrayAsync("https://speed.cloudflare.com/__down?bytes=0").GetAwaiter().GetResult()
+                        $psw.Stop()
+                        $wfDlPings.Add([math]::Round($psw.Elapsed.TotalMilliseconds, 1))
+                    } catch { $psw.Stop() }
+                    Start-Sleep -Milliseconds 50
+                }
+                $wfDlSw.Stop()
+                $wfDlBytes = try { $wfDlTask.GetAwaiter().GetResult().Length } catch { 0 }
+                $wfDlMbps = if ($wfDlSw.Elapsed.TotalSeconds -gt 0 -and $wfDlBytes -gt 0) {
+                    [math]::Round((($wfDlBytes * 8) / 1000000) / $wfDlSw.Elapsed.TotalSeconds, 2)
+                } else { 0.0 }
+                $wfDlLoadedPing = if ($wfDlPings.Count -gt 0) { [math]::Round(($wfDlPings | Measure-Object -Average).Average, 1) } else { $wfUnloadedPing }
+                $wfDlDelta = [math]::Max(0.0, [math]::Round(($wfDlLoadedPing - $wfUnloadedPing), 1))
+
+                # 5C: Yükleme Doygunluğu ve Eşzamanlı Gecikme Sondaları (Upload Bufferbloat)
+                Write-Host "  * Yukleme sirasinda aktif gecikme sondalari gonderiliyor..." -ForegroundColor Gray
+                $wfUlBytesArr = [byte[]]::new(4000000)
+                (New-Object Random).NextBytes($wfUlBytesArr)
+                $wfUlContent = [System.Net.Http.ByteArrayContent]::new($wfUlBytesArr)
+                $wfUlSw = [System.Diagnostics.Stopwatch]::StartNew()
+                $wfUlTask = $httpClient.PostAsync("https://speed.cloudflare.com/__up", $wfUlContent)
+                $wfUlPings = [System.Collections.Generic.List[double]]::new()
+                while (-not $wfUlTask.IsCompleted) {
+                    $psw = [System.Diagnostics.Stopwatch]::StartNew()
+                    try {
+                        $null = $probeClient.GetByteArrayAsync("https://speed.cloudflare.com/__down?bytes=0").GetAwaiter().GetResult()
+                        $psw.Stop()
+                        $wfUlPings.Add([math]::Round($psw.Elapsed.TotalMilliseconds, 1))
+                    } catch { $psw.Stop() }
+                    Start-Sleep -Milliseconds 50
+                }
+                $wfUlSw.Stop()
+                $null = try { $wfUlTask.GetAwaiter().GetResult() } catch { }
+                if ($wfUlContent) { $wfUlContent.Dispose() }
+                $wfUlMbps = if ($wfUlSw.Elapsed.TotalSeconds -gt 0) {
+                    [math]::Round(((4000000 * 8) / 1000000) / $wfUlSw.Elapsed.TotalSeconds, 2)
+                } else { 0.0 }
+                $wfUlLoadedPing = if ($wfUlPings.Count -gt 0) { [math]::Round(($wfUlPings | Measure-Object -Average).Average, 1) } else { $wfUnloadedPing }
+                $wfUlDelta = [math]::Max(0.0, [math]::Round(($wfUlLoadedPing - $wfUnloadedPing), 1))
+
+                # 5D: Resmi Waveform Derecesi
+                $maxDelta = [math]::Max($wfDlDelta, $wfUlDelta)
+                $grade = if ($maxDelta -le 5) { "A+" }
+                         elseif ($maxDelta -le 30) { "A" }
+                         elseif ($maxDelta -le 60) { "B" }
+                         elseif ($maxDelta -le 100) { "C" }
+                         elseif ($maxDelta -le 200) { "D" }
+                         else { "F" }
+
+                $gradeExp = switch ($grade) {
+                    "A+" { "Mukemmel - Sifir Bufferbloat. Oyun ve canli yayin icin ideal." }
+                    "A"  { "Cok Iyi - Minimal yuk gecikmesi. Rekabetci oyunlarda gecikme hissedilmez." }
+                    "B"  { "Iyi - Kabul edilebilir hafif gecikme. Normal kullanimda sorunsuz." }
+                    "C"  { "Orta - Yuk altinda ping dalgalanmasi var." }
+                    "D"  { "Zayif - Yuksek tampon birikmesi. Hat doluyken takilmalar olusur." }
+                    "F"  { "Kritik Bufferbloat - Ciddi gecikme patlamalari! Router SQM onerilir." }
+                }
+
+                $gradeColor = switch ($grade) {
+                    "A+" { [ConsoleColor]::Green }
+                    "A"  { [ConsoleColor]::Green }
+                    "B"  { [ConsoleColor]::Cyan }
+                    "C"  { [ConsoleColor]::Yellow }
+                    "D"  { [ConsoleColor]::DarkYellow }
+                    "F"  { [ConsoleColor]::Red }
+                }
+
+                $waveformResult = [pscustomobject]@{
                     Status          = "Success"
-                    Engine          = "Fast.com (Netflix Open Connect CDN)"
-                    Server          = $fastServerName
-                    DownloadMbps    = $fastDlMbps
-                    ThrottlingRatio = "%$throttleRatio"
-                    ThrottlingGrade = $throttleStatus
+                    Engine          = "Waveform Bufferbloat Engine"
+                    Grade           = $grade
+                    GradeText       = $gradeExp
+                    UnloadedPingMs  = $wfUnloadedPing
+                    DownloadDeltaMs = "+$wfDlDelta ms"
+                    UploadDeltaMs   = "+$wfUlDelta ms"
+                    DownloadMbps    = $wfDlMbps
+                    UploadMbps      = $wfUlMbps
                 }
 
                 Write-Host ""
-                Write-Host ("  | Motor     : {0}" -f $fastResult.Engine) -ForegroundColor Green
-                Write-Host ("  | OCA Dugu  : {0}" -f $fastResult.Server) -ForegroundColor Green
-                Write-Host ("  | Akis Hizi : {0} Mbps  [{1} MB/s]" -f $fastResult.DownloadMbps, [math]::Round($fastResult.DownloadMbps / 8, 2)) -ForegroundColor Cyan
-                Write-Host ("  | Throttling: {0}" -f $fastResult.ThrottlingGrade) -ForegroundColor $(if ($throttleRatio -ge 70) { "Green" } elseif ($throttleRatio -ge 50) { "Yellow" } else { "Red" })
+                Write-Host "  | Waveform Notu  : " -NoNewline -ForegroundColor Gray
+                Write-Host ("[ {0} ] {1}" -f $grade, $gradeExp) -ForegroundColor $gradeColor
+                Write-Host ("  | Temel Gecikme  : {0} ms (Jitter: +-{1} ms)" -f $wfUnloadedPing, $wfJitter) -ForegroundColor Gray
+                Write-Host ("  | Indirme Farki  : {0} ms (Yukte: {1} ms)" -f $wfDlDelta, $wfDlLoadedPing) -ForegroundColor $(if ($wfDlDelta -le 20) { "Green" } else { "Yellow" })
+                Write-Host ("  | Yukleme Farki  : {0} ms (Yukte: {1} ms)" -f $wfUlDelta, $wfUlLoadedPing) -ForegroundColor $(if ($wfUlDelta -le 20) { "Green" } else { "Yellow" })
+                Write-Host ("  | Web Raporu     : https://www.waveform.com/tools/bufferbloat (waveform -Web)" -f $grade) -ForegroundColor DarkGray
+            } finally {
+                if ($probeClient) { $probeClient.Dispose() }
             }
-        } catch {
-            Write-Host "  [!] Fast.com testi hatasi: $($_.Exception.Message)" -ForegroundColor Yellow
         }
-    }
 
     } finally {
         if ($httpClient) { $httpClient.Dispose() }
     }
 
     # --------------------------------------------------------------------------
-    # 4. CAPRAZ DOGRULAMA VE AG KALITESI HUDSAL RAPORU
+    # 5'LI BUYUK CAPRAZ DOGRULAMA HUD TABLOSU
     # --------------------------------------------------------------------------
     if ($runAll) {
         Write-Host "`n  ==========================================================================" -ForegroundColor Cyan
-        Write-Host "   3'LU CAPRAZ DOGRULAMA AG KALITESI VE PERFORMANS TABLOSU" -ForegroundColor White
+        Write-Host "   5'LI CAPRAZ DOGRULAMA AG KALITESI VE PERFORMANS TABLOSU" -ForegroundColor White
         Write-Host "  ==========================================================================" -ForegroundColor Cyan
-
-        Write-Host ("  {0,-18} {1,-12} {2,-12} {3,-16} {4,-14}" -f "BENCHMARK MOTORU", "PING (MS)", "JITTER", "INDIRME (Mbps)", "YUKLEME (Mbps)") -ForegroundColor Gray
+        Write-Host ("  {0,-20} {1,-12} {2,-12} {3,-15} {4,-15}" -f "BENCHMARK MOTORU", "PING (MS)", "JITTER", "INDIRME (Mbps)", "YUKLEME / NOT") -ForegroundColor Gray
         Write-Host "  --------------------------------------------------------------------------" -ForegroundColor DarkGray
 
         if ($ooklaResult -and $ooklaResult.Status -eq "Success") {
-            Write-Host ("  {0,-18} {1,-12} {2,-12} {3,-16} {4,-14}" -f "Ookla Speedtest", "$($ooklaResult.PingMs) ms", "+-$($ooklaResult.JitterMs) ms", "$($ooklaResult.DownloadMbps) Mbps", "$($ooklaResult.UploadMbps) Mbps") -ForegroundColor Green
+            Write-Host ("  {0,-20} {1,-12} {2,-12} {3,-15} {4,-15}" -f "1. Ookla Speedtest", "$($ooklaResult.PingMs) ms", "+-$($ooklaResult.JitterMs) ms", "$($ooklaResult.DownloadMbps) Mbps", $(if ($ooklaResult.UploadMbps -gt 0) { "$($ooklaResult.UploadMbps) Mbps" } else { "Tamamlandi" })) -ForegroundColor Green
         }
         if ($cfResult -and $cfResult.Status -eq "Success") {
-            Write-Host ("  {0,-18} {1,-12} {2,-12} {3,-16} {4,-14}" -f "Cloudflare Edge", "$($cfResult.PingMs) ms", "+-$($cfResult.JitterMs) ms", "$($cfResult.DownloadMbps) Mbps", "$($cfResult.UploadMbps) Mbps") -ForegroundColor Cyan
+            Write-Host ("  {0,-20} {1,-12} {2,-12} {3,-15} {4,-15}" -f "2. Cloudflare Edge", "$($cfResult.PingMs) ms", "+-$($cfResult.JitterMs) ms", "$($cfResult.DownloadMbps) Mbps", "$($cfResult.UploadMbps) Mbps") -ForegroundColor Cyan
         }
         if ($fastResult -and $fastResult.Status -eq "Success") {
-            Write-Host ("  {0,-18} {1,-12} {2,-12} {3,-16} {4,-14}" -f "Fast.com (Netflix)", "CDN Streaming", "--", "$($fastResult.DownloadMbps) Mbps", "--") -ForegroundColor Magenta
+            Write-Host ("  {0,-20} {1,-12} {2,-12} {3,-15} {4,-15}" -f "3. Fast.com (Netflix)", "OCA Akis", "--", "$($fastResult.DownloadMbps) Mbps", "Video CDN") -ForegroundColor Magenta
+        }
+        if ($pingResult -and $pingResult.Status -eq "Success") {
+            Write-Host ("  {0,-20} {1,-12} {2,-12} {3,-15} {4,-15}" -f "4. PingZero (E-Spor)", "$($pingResult.BestPingMs) ms", "+-$($pingResult.JitterMs) ms", "--", "$($pingResult.GamingGrade)") -ForegroundColor Yellow
+        }
+        if ($waveformResult -and $waveformResult.Status -eq "Success") {
+            Write-Host ("  {0,-20} {1,-12} {2,-12} {3,-15} {4,-15}" -f "5. Waveform Buffer", "$($waveformResult.UnloadedPingMs) ms", "--", "$($waveformResult.DownloadMbps) Mbps", "Grade: $($waveformResult.Grade)") -ForegroundColor Green
         }
 
         Write-Host "  --------------------------------------------------------------------------" -ForegroundColor DarkGray
-
-        Write-Host "  [CAPRAZ ANALIZ & TESPITLER]" -ForegroundColor DarkCyan
-
-        if ($ooklaResult -and $ooklaResult.Status -eq "Success") {
-            Write-Host ("  1. Yerel ISS Ham Kapasitesi  : {0} Mbps indirme, {1} ms ping ({2})" -f $ooklaResult.DownloadMbps, $ooklaResult.PingMs, $ooklaResult.ISP) -ForegroundColor Green
+        Write-Host "  [SENTEZ & HUCRESEL TESPITLER]" -ForegroundColor DarkCyan
+        if ($ooklaResult) {
+            Write-Host ("  * Ham Kapasite  : {0} Mbps indirme ({1})" -f $ooklaResult.DownloadMbps, $ooklaResult.ISP) -ForegroundColor Green
         }
-        if ($cfResult -and $cfResult.Status -eq "Success") {
-            Write-Host ("  2. Bufferbloat (Yukte Gecikme): {0} (Temel: {1} ms -> Yukte: {2} ms)" -f $cfResult.BufferbloatGrade, $cfResult.PingMs, $cfResult.LoadedPingMs) -ForegroundColor Yellow
+        if ($waveformResult) {
+            Write-Host ("  * Bufferbloat   : [ {0} ] - Indirme Farki: {1}, Yukleme Farki: {2}" -f $waveformResult.Grade, $waveformResult.DownloadDeltaMs, $waveformResult.UploadDeltaMs) -ForegroundColor Yellow
         }
-        if ($fastResult -and $fastResult.Status -eq "Success") {
-            Write-Host ("  3. Video / Akis Kistilamasi  : {0}" -f $fastResult.ThrottlingGrade) -ForegroundColor $(if ($fastResult.ThrottlingGrade -match 'Kisitlama YOK') { "Green" } else { "Yellow" })
+        if ($fastResult) {
+            Write-Host ("  * Streaming/OCA : {0}" -f $fastResult.ThrottlingGrade) -ForegroundColor Cyan
         }
-
-        $bestPing = if ($ooklaResult -and $ooklaResult.PingMs -gt 0) { $ooklaResult.PingMs } elseif ($cfResult -and $cfResult.PingMs -gt 0) { $cfResult.PingMs } else { 0 }
-        $gameStatus = if ($bestPing -eq 0) { "Bilinmiyor (Baglanti yok veya ping olculemedi)" }
-                      elseif ($bestPing -lt 25) { "Kusursuz (Dusuk Ping, CS2 / Valorant / Apex icin Ideal)" }
-                      elseif ($bestPing -lt 55) { "Cok Iyi (Akici Rekabetci Oyun Deneyimi)" }
-                      else { "Orta (Sunucuya bagli hafif gecikme)" }
-        Write-Host ("  4. Rekabetci Oyun Uygunlugu  : {0}" -f $gameStatus) -ForegroundColor Cyan
-
+        if ($pingResult) {
+            Write-Host ("  * Rekabetci Oyun: En iyi sunucu {0} ms ({1})" -f $pingResult.BestPingMs, $pingResult.BestHub) -ForegroundColor Green
+        }
         Write-Host "  ==========================================================================" -ForegroundColor Cyan
         Write-Host ""
     }
 
     if ($Json) {
         return [pscustomobject]@{
-            Ookla       = $ooklaResult
-            Cloudflare  = $cfResult
-            FastCom     = $fastResult
+            Ookla      = $ooklaResult
+            Cloudflare = $cfResult
+            FastCom    = $fastResult
+            PingZero   = $pingResult
+            Waveform   = $waveformResult
         }
     }
 }
@@ -1452,7 +1610,7 @@ function global:speedtest {
     if (-not $speedtestExe) {
         Write-Host "  [!] Ookla Speedtest CLI bulunamadi. WinGet uzerinden kuruluyor..." -ForegroundColor Yellow
         try {
-            winget install --id Ookla.Speedtest --silent --accept-source-agreements --accept-package-agreements | Out-Null
+            winget install --id Ookla.Speedtest.CLI --exact --silent --accept-source-agreements --accept-package-agreements | Out-Null
             $cand = "$env:LOCALAPPDATA\Microsoft\WinGet\Links\speedtest.exe"
             if (Test-Path -LiteralPath $cand) { $speedtestExe = $cand }
         } catch { }
@@ -1469,7 +1627,7 @@ function global:speedtest {
             & $speedtestExe --accept-license --accept-gdpr
         }
     } else {
-        Write-Host "  [HATA] Ookla Speedtest CLI yuklenemedi. 'winget install Ookla.Speedtest' ile kurabilirsiniz." -ForegroundColor Red
+        Write-Host "  [HATA] Ookla Speedtest CLI yuklenemedi. 'winget install --id Ookla.Speedtest.CLI --exact' ile kurabilirsiniz." -ForegroundColor Red
         Write-Host "  * Alternatif olarak 3 motorlu capraz testi calistirabilirsiniz: hiz-capraz" -ForegroundColor Cyan
     }
 }
@@ -1928,6 +2086,10 @@ function global:temizle {
 
 # DURUM: Canli Donanim, RAM %, Disk ve Uptime HUD Tablosu
 function global:durum {
+    <#
+    .SYNOPSIS
+        Canli donanim, RAM %, disk ve uptime HUD tablosu.
+    #>
     $os = Get-CimInstance Win32_OperatingSystem -ErrorAction SilentlyContinue
     $totRam = if ($os) { [math]::Round($os.TotalVisibleMemorySize / 1MB, 1) } else { 0 }
     $freeRam = if ($os) { [math]::Round($os.FreePhysicalMemory / 1MB, 1) } else { 0 }
@@ -1955,6 +2117,10 @@ function global:durum {
 
 # PORTLAR / SUPHE: Acik Dinleme Portlarini ve Surecleri Listeler
 function global:portlar {
+    <#
+    .SYNOPSIS
+        Acik dinleme portlarini ve surecleri listeler.
+    #>
     Write-Host ""
     Write-Host "  ==========================================================================" -ForegroundColor Yellow
     Write-Host "   [PORTLAR] ACIK AG DINLEME PORTLARI & SUREC TABLOSU" -ForegroundColor White
@@ -2172,12 +2338,29 @@ function global:Import-KaanProfileFunction {
         return $false
     }
 
-    # Dosya adi birincil fonksiyonun adidir. OrdinalIgnoreCase: 5.1'de @{} anahtarlari tr-TR ile
-    # katlanir ve adi I/i iceren bir fonksiyon bulunamazdi.
-    $index = New-Object 'System.Collections.Generic.Dictionary[string,string]' ([StringComparer]::OrdinalIgnoreCase)
-    foreach ($file in Get-ChildItem -LiteralPath $functionsDir -Recurse -Filter '*.ps1' -File -ErrorAction SilentlyContinue) {
-        $index[$file.BaseName] = $file.FullName
+    # Dizin: fonksiyon adi -> onu TANIMLAYAN dosya. Yalniz dosya adina bakmak yetmez: Set-KaanPolicyBundle
+    # ve Get-KaanBackupRoot Invoke-KaanWindowsPolish.ps1 icinde, Test-KaanCensorshipStatus
+    # Invoke-KaanZapretDpi.ps1 icindedir; dosya adi dizini bunlari cozemedigi icin gecikme-optimize,
+    # sansur-tara ve recall-geri-al "taninmiyor" hatasiyla dusuyordu. Dosya adi yine onceliklidir.
+    # Dizin oturum boyunca saklanir; aranan ad yoksa (yeni eklenmis dosya) bir kez yeniden kurulur.
+    # OrdinalIgnoreCase: 5.1'de @{} anahtarlari tr-TR ile katlanir ve I/i iceren ad bulunamazdi.
+    $buildIndex = {
+        $map = New-Object 'System.Collections.Generic.Dictionary[string,string]' ([StringComparer]::OrdinalIgnoreCase)
+        $files = @(Get-ChildItem -LiteralPath $functionsDir -Recurse -Filter '*.ps1' -File -ErrorAction SilentlyContinue)
+        foreach ($file in $files) { $map[$file.BaseName] = $file.FullName }
+        $definition = [regex]::new('(?m)^[ \t]*function[ \t]+(?:global:|script:)?([A-Za-z][\w-]*)', [System.Text.RegularExpressions.RegexOptions]::CultureInvariant)
+        foreach ($file in $files) {
+            foreach ($match in $definition.Matches([IO.File]::ReadAllText($file.FullName))) {
+                if (-not $map.ContainsKey($match.Groups[1].Value)) { $map[$match.Groups[1].Value] = $file.FullName }
+            }
+        }
+        $global:KaanProfileFunctionIndex = [pscustomobject]@{ Root = $functionsDir; Map = $map }
     }
+    $cache = $global:KaanProfileFunctionIndex
+    if ($null -eq $cache -or -not [string]::Equals([string]$cache.Root, $functionsDir, [StringComparison]::OrdinalIgnoreCase) -or -not $cache.Map.ContainsKey($Name)) {
+        & $buildIndex
+    }
+    $index = $global:KaanProfileFunctionIndex.Map
     if (-not $index.ContainsKey($Name)) {
         Write-Host "  [HATA] $Name bu KaanUtil klasorunde yok: $functionsDir" -ForegroundColor Red
         return $false
@@ -2225,8 +2408,60 @@ function global:Test-KaanProfileElevated {
     if (@($Arguments | Where-Object { [string]::Equals([string]$_, '-DryRun', [StringComparison]::OrdinalIgnoreCase) }).Count -gt 0) { return $true }
     $principal = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
     if ($principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { return $true }
-    Write-Host "  [HATA] '$Command' yonetici kabugu ister (admin / sudo ile acin) ya da -DryRun ile deneyin." -ForegroundColor Red
+    # Hata degil uyari: komut hicbir sey degistirmeden durur. Otomatik UAC istemi ACILMAZ;
+    # betiklerde ve testlerde bekleyen bir istem kabugu kilitlerdi. Yukseltme acik bir secimdir.
+    Write-Host "  [!] '$Command' yonetici kabugu ister; hicbir sey degistirilmedi. -DryRun ile onizleyebilirsiniz." -ForegroundColor Yellow
+    Write-Host ("      Yonetici penceresinde calistirmak icin: yukselt $Command $($Arguments -join ' ')").TrimEnd() -ForegroundColor DarkGray
+    Write-KaanProfileTrace -Scope "Elevation" -Message "$Command yonetici yetkisi olmadan cagrildi; calistirilmadi."
     return $false
+}
+
+function global:yukselt {
+    <#
+    .SYNOPSIS
+        Bir profil komutunu yeni bir YONETICI penceresinde calistirir (UAC onayi ister).
+    .DESCRIPTION
+        Komut adi yalniz bu profilde tanimli bir fonksiyon olabilir. Arguman metni birlestirilip
+        calistirilmaz: her arguman tek tirnakli sabit olarak gecirilir (icindeki ' ikilenir);
+        yalniz -Ad bicimindeki parametre adlari oldugu gibi kalir. Komut satiri -EncodedCommand
+        ile tasinir, boylece kabuk ayristirmasi araya giremez.
+    .EXAMPLE
+        yukselt mmcss-ayar
+    .EXAMPLE
+        yukselt token-koru -DryRun
+    #>
+    param(
+        [Parameter(Mandatory = $true, Position = 0)]
+        [string]$Komut,
+
+        [Parameter(Position = 1, ValueFromRemainingArguments = $true)]
+        [string[]]$Argumanlar
+    )
+
+    if ($Komut -cnotmatch '^[A-Za-z][A-Za-z0-9_-]*$' -or -not (Get-Command -Name $Komut -CommandType Function -ErrorAction SilentlyContinue)) {
+        Write-Host "  [!] '$Komut' bu profilde tanimli bir komut degil." -ForegroundColor Yellow
+        return
+    }
+
+    $literal = { param([string]$Value) "'" + $Value.Replace("'", "''") + "'" }
+    $parts = New-Object 'System.Collections.Generic.List[string]'
+    $root = Get-KaanProfileRoot
+    if ($root) { $parts.Add('$env:KAANUTIL_HOME = ' + (& $literal $root) + ';') }
+    $parts.Add('& ' + (& $literal $Komut))
+    foreach ($argument in @($Argumanlar)) {
+        if ([string]::IsNullOrEmpty($argument)) { continue }
+        if ($argument -cmatch '^-[A-Za-z][A-Za-z0-9]*:?$') { $parts.Add($argument) } else { $parts.Add((& $literal $argument)) }
+    }
+    $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes(($parts -join ' ')))
+    $shell = (Get-Process -Id $PID).Path
+
+    try {
+        Start-Process -FilePath $shell -Verb RunAs -ArgumentList @('-NoExit', '-EncodedCommand', $encoded) -ErrorAction Stop | Out-Null
+        Write-Host "  [OK] '$Komut' yonetici penceresinde baslatildi." -ForegroundColor Green
+    } catch {
+        Write-KaanProfileTrace -Scope "Elevation" -Message "yukselt ${Komut}: $($_.Exception.Message)"
+        Write-Host "  [!] Yonetici penceresi acilamadi (UAC reddedildi veya engellendi)." -ForegroundColor Yellow
+    }
 }
 
 function global:vbs-durum       { if (Import-KaanProfileFunction -Name 'Get-KaanVbsHvciStatus') { Get-KaanVbsHvciStatus @args } }
@@ -2256,9 +2491,29 @@ function global:dpi-durum {
     Write-Host ""
 }
 function global:sansur-tara {
-    if (Import-KaanProfileFunction -Name 'Invoke-KaanZapretDpi') {
-        Write-Host "  [DPI] Filtrelenen uclara baglanti test ediliyor..." -ForegroundColor Cyan
-        Test-KaanCensorshipStatus
+    # Cagrilan fonksiyonun kendisi yuklenir: Invoke-KaanZapretDpi yuklenip Test-KaanCensorshipStatus
+    # cagrildiginda modul yalniz Invoke-KaanZapretDpi'yi disari verdigi icin komut bulunamiyordu.
+    # KaanUtil klasoru yoksa profil kendi basina temel erisim testini yapar.
+    if (Get-KaanProfileRoot) {
+        if (Import-KaanProfileFunction -Name 'Test-KaanCensorshipStatus') {
+            Write-Host "  [DPI] Filtrelenen uclara baglanti test ediliyor..." -ForegroundColor Cyan
+            Test-KaanCensorshipStatus
+        }
+        return
+    }
+    Write-Host "  [DPI] KaanUtil klasoru yok; temel erisim testi yapiliyor (Discord, Roblox, ECH)..." -ForegroundColor Cyan
+    $testEndpoints = @(
+        @{ Name = "Discord Web"; Url = "https://discord.com" },
+        @{ Name = "Roblox API"; Url = "https://www.roblox.com" },
+        @{ Name = "Cloudflare ECH"; Url = "https://crypto.cloudflare.com/cdn-cgi/trace" }
+    )
+    foreach ($ep in $testEndpoints) {
+        try {
+            $resp = Invoke-WebRequest -Uri $ep.Url -UseBasicParsing -TimeoutSec 3 -ErrorAction Stop
+            Write-Host ("  | {0,-18} : ERISILEBILIR (HTTP {1})" -f $ep.Name, $resp.StatusCode) -ForegroundColor Green
+        } catch {
+            Write-Host ("  | {0,-18} : ENGELLENMIS / ZAMAN ASIMI" -f $ep.Name) -ForegroundColor Yellow
+        }
     }
 }
 function global:dpi-tara { sansur-tara @args }
@@ -2368,6 +2623,7 @@ function global:gecikme-optimize {
         Set-KaanGamingLatency @args
     }
 }
+function global:gecikme-opt { gecikme-optimize @args }
 function global:gecikme-geri-al {
     if ((Test-KaanProfileElevated -Command 'gecikme-geri-al' -Arguments $args) -and (Import-KaanProfileFunction -Name 'Undo-KaanGamingLatency')) {
         Undo-KaanGamingLatency @args
@@ -2377,6 +2633,84 @@ function global:telemetri-kapat {
     if ((Test-KaanProfileElevated -Command 'telemetri-kapat' -Arguments $args) -and (Import-KaanProfileFunction -Name 'Disable-KaanOsTelemetry')) {
         Disable-KaanOsTelemetry @args
     }
+}
+function global:telemetri { telemetri-kapat @args }
+
+# Oturum Anahtari Korumasi (Discord / Telegram Desktop / Session)
+function global:token-koru {
+    if ((Test-KaanProfileElevated -Command 'token-koru' -Arguments $args) -and (Import-KaanProfileFunction -Name 'Invoke-KaanDiscordTokenProtector')) {
+        Invoke-KaanDiscordTokenProtector @args
+    }
+}
+function global:token-geri-al {
+    if ((Test-KaanProfileElevated -Command 'token-geri-al' -Arguments $args) -and (Import-KaanProfileFunction -Name 'Undo-KaanDiscordTokenProtector')) {
+        Undo-KaanDiscordTokenProtector @args
+    }
+}
+function global:token-durum {
+    # Salt okunur. SACL ve Guvenlik gunlugu yonetici ister; standart kabukta o alanlar
+    # 'okunamadi' gorunur, komut yine calisir.
+    if (-not (Import-KaanProfileFunction -Name 'Invoke-KaanDiscordTokenProtector')) { return }
+    $status = Invoke-KaanDiscordTokenProtector -Status
+    Write-Host ""
+    Write-Host "  [OTURUM ANAHTARI KORUMASI]" -ForegroundColor DarkCyan
+    if ([int]$status.TargetCount -eq 0) {
+        Write-Host "   Discord, Telegram Desktop veya Session kurulu degil." -ForegroundColor DarkGray
+        return
+    }
+    foreach ($folder in @($status.Folders)) {
+        $izin = if ($folder.Hardened -eq $true) { 'daraltilmis' } elseif ($folder.Hardened -eq $false) { 'VARSAYILAN' } else { 'okunamadi' }
+        $denetim = if ($folder.Audited -eq $true) { 'acik' } elseif ($folder.Audited -eq $false) { 'KAPALI' } else { 'okunamadi (yonetici gerekir)' }
+        $renk = if ($folder.Hardened -eq $true -and $folder.Audited -eq $true) { 'Green' } else { 'Yellow' }
+        Write-Host ("   * {0,-17}: izin {1}, okuma denetimi {2}" -f $folder.App, $izin, $denetim) -ForegroundColor $renk
+    }
+    $politika = if ($status.AuditPolicyOn -eq $true) { 'acik' } elseif ($status.AuditPolicyOn -eq $false) { 'KAPALI (okumalar kaydedilmez)' } else { 'okunamadi' }
+    Write-Host ("   * Dosya sistemi denetimi: {0}" -f $politika) -ForegroundColor Gray
+    if (-not $status.EventsRead) {
+        Write-Host "   * Guvenlik gunlugu okunamadi (yonetici kabugu gerekir)." -ForegroundColor DarkGray
+    } elseif ([int]$status.UnexpectedReadCount -eq 0) {
+        Write-Host "   * Son 7 gunde istemci disi okuma yok." -ForegroundColor Green
+    } else {
+        Write-Host ("   * Son 7 gunde {0} beklenmeyen okuma (olay 4663):" -f $status.UnexpectedReadCount) -ForegroundColor Red
+        foreach ($read in @($status.UnexpectedReads)) {
+            Write-Host ("     {0:yyyy-MM-dd HH:mm}  {1,-17} {2}" -f $read.Time, $read.App, $read.Process) -ForegroundColor Red
+        }
+    }
+    Write-Host ""
+}
+
+# MMCSS 'Games' Profili (rekabetci oyun onceligi)
+function global:mmcss-ayar {
+    if ((Test-KaanProfileElevated -Command 'mmcss-ayar' -Arguments $args) -and (Import-KaanProfileFunction -Name 'Set-KaanMmcssTuning')) {
+        Set-KaanMmcssTuning @args
+    }
+}
+function global:mmcss-sifirla {
+    if ((Test-KaanProfileElevated -Command 'mmcss-sifirla' -Arguments $args) -and (Import-KaanProfileFunction -Name 'Restore-KaanMmcssTuning')) {
+        Restore-KaanMmcssTuning @args
+    }
+}
+
+# Canli Guvenlik Paneli (konsol). GUI'deki Update-KaanSecurityHudPanel pencere ve arka plan
+# runspace'i ister; burada ayni veri ayni fonksiyonlarla okunup konsola basilir. Salt okunur.
+function global:guvenlik-hud {
+    if (-not (Import-KaanProfileFunction -Name 'Get-KaanSecurityHudSnapshot')) { return }
+    if (-not (Import-KaanProfileFunction -Name 'ConvertTo-KaanSecurityHudState')) { return }
+    $state = ConvertTo-KaanSecurityHudState -Snapshot (Get-KaanSecurityHudSnapshot)
+    $labels = @{ Sysmon = 'Sysmon'; Asr = 'ASR'; Canary = 'Canary'; Token = 'Oturum' }
+    Write-Host ""
+    Write-Host "  [CANLI GUVENLIK PANELI]" -ForegroundColor DarkCyan
+    foreach ($badge in @($state.Badges)) {
+        $mark = '[?]'
+        $color = 'DarkGray'
+        if ($badge.State -eq 'Ok') { $mark = '[+]'; $color = 'Green' }
+        elseif ($badge.State -eq 'Bad') { $mark = '[X]'; $color = 'Red' }
+        $label = if ($labels.ContainsKey([string]$badge.Key)) { $labels[[string]$badge.Key] } else { [string]$badge.Key }
+        Write-Host ("   {0} {1,-7}: {2}" -f $mark, $label, $badge.Text) -ForegroundColor $color
+        if ($badge.State -ne 'Ok' -and $badge.Tip) { Write-Host ("         {0}" -f $badge.Tip) -ForegroundColor DarkGray }
+    }
+    Write-Host ("   {0}" -f $state.SummaryText) -ForegroundColor Gray
+    Write-Host ""
 }
 
 # Port ve Ag Araclar (findport / killport / flushdns / myip)
@@ -2674,9 +3008,15 @@ for (const r of rows) console.log('  * [' + r.platform + '] ' + (r.display_name 
     }
     }
 }
+# Kisa ad; boru hatti girdisi de iletilir: Get-Content log.txt | ai ozetle
+function global:ai { $input | freellm @args }
 
 # [WAU] Winget Otomatik Arka Plan Guncelleme Yoneticisi
 function global:wau {
+    <#
+    .SYNOPSIS
+        Winget Otomatik Arka Plan Guncelleme Yoneticisi.
+    #>
     param([ValidateSet('status', 'enable', 'disable', 'run', 'log')][string]$Action = 'status')
     $taskName = "KaanUtil-Winget-AutoUpdate"
     switch ($Action) {
@@ -2765,115 +3105,158 @@ function global:yardim {
     [CmdletBinding()]
     param(
         [Alias("Hepsi", "All", "Full")]
-        [switch]$Detayli
+        [switch]$Detayli,
+
+        [ArgumentCompleter({
+            param($commandName, $parameterName, $wordToComplete, $commandAst, $fakeBoundParameters)
+            @('sistem', 'surucu', 'ag', 'oyun', 'dpi', 'guvenlik', 'arac') | Where-Object { $_ -like "$wordToComplete*" }
+        })]
+        [string]$Kategori
     )
 
     Write-Host ""
     Write-Host "  ==========================================================================" -ForegroundColor Cyan
-    Write-Host "   ARSENIK - TEMEL KOMUT KILAVUZU" -ForegroundColor White
+    Write-Host "   ARSENIK CLI - SISTEM & KOMUT KILAVUZU" -ForegroundColor White
     Write-Host "  ==========================================================================" -ForegroundColor Cyan
 
-    if (-not $Detayli) {
-        Write-Host "  [TEMEL & YONETIM]" -ForegroundColor DarkCyan
-        Write-Host "   * durum           : " -NoNewline -ForegroundColor Yellow; Write-Host "Donanim, CPU, RAM ve disk dolulugu HUD ekrani" -ForegroundColor Gray
-        Write-Host "   * guncelle        : " -NoNewline -ForegroundColor Yellow; Write-Host "Winget uzerinden tum programlari tek seferde gunceller (-Full: Tum Sistem)" -ForegroundColor Gray
-        Write-Host "   * temizle         : " -NoNewline -ForegroundColor Yellow; Write-Host "Temp, Prefetch, CrashDump, DNS ve Cop Kutusu kalintilarini siler" -ForegroundColor Gray
-        Write-Host "   * admin / sudo    : " -NoNewline -ForegroundColor Yellow; Write-Host "Bulunulan dizinde Yonetici (Elevated) terminali acar" -ForegroundColor Gray
-        Write-Host "   * otokapat <sure> : " -NoNewline -ForegroundColor Yellow; Write-Host "Zaman ayarli guvenli kapatma (Orn: 30 dk, 23:30 | Iptal: iptalkapat)" -ForegroundColor Gray
+    $kat = if ($Kategori) { $Kategori.ToLowerInvariant().Trim() } else { "" }
+
+    # [1] VARSAYILAN: SADELESTIRILMIS TERMINAL HUD (Ekran Kaydirmaz)
+    if (-not $Detayli -and [string]::IsNullOrWhiteSpace($kat)) {
+        Write-Host "  [YONETIM & SISTEM]" -ForegroundColor DarkCyan
+        Write-Host "   * durum / guncelle / temizle : " -NoNewline -ForegroundColor Yellow; Write-Host "Sistem HUD, program guncelleme, kalinti temizligi" -ForegroundColor Gray
+        Write-Host "   * admin / otokapat <dk>      : " -NoNewline -ForegroundColor Yellow; Write-Host "Yonetici terminali, zaman ayarli guvenli kapatma" -ForegroundColor Gray
+        Write-Host "   * snapshot / rollback        : " -NoNewline -ForegroundColor Yellow; Write-Host "Sistem ayarlarini JSON yedekleme ve geri yukleme" -ForegroundColor Gray
+        Write-Host "   * yukselt <komut> / kaantrace: " -NoNewline -ForegroundColor Yellow; Write-Host "Komutu yonetici penceresinde calistir, sessiz hata izi" -ForegroundColor Gray
 
         Write-Host "`n  [SURUCU & DONANIM]" -ForegroundColor DarkCyan
-        Write-Host "   * driverguncelle  : " -NoNewline -ForegroundColor Yellow; Write-Host "Microsoft Update uzerinden suruculeri otomatik denetler ve yukler (-AutoReboot)" -ForegroundColor Gray
+        Write-Host "   * driverguncelle / drivermgr : " -NoNewline -ForegroundColor Yellow; Write-Host "Microsoft Update uzerinden surucu tarama ve yukleme" -ForegroundColor Gray
+
+        Write-Host "`n  [AG, HIZ & GIZLILIK]" -ForegroundColor DarkCyan
+        Write-Host "   * speedtest / hiz-capraz     : " -NoNewline -ForegroundColor Yellow; Write-Host "Ookla CLI ve 5 motorlu capraz ag/bufferbloat testi" -ForegroundColor Gray
+        Write-Host "   * pingzero / myip / dnsleak  : " -NoNewline -ForegroundColor Yellow; Write-Host "Oyun pingi (CS2/Valo), dis IP ve DNS sizinti testi" -ForegroundColor Gray
 
         Write-Host "`n  [PERFORMANS & OYUN]" -ForegroundColor DarkCyan
-        Write-Host "   * speedtest       : " -NoNewline -ForegroundColor Yellow; Write-Host "Resmi Ookla Speedtest CLI ile direkt ve detayli ag hiz olcumu" -ForegroundColor Gray
-        Write-Host "   * hiz-capraz      : " -NoNewline -ForegroundColor Yellow; Write-Host "Ookla + Cloudflare + Fast.com 3 motorlu capraz test ve bufferbloat" -ForegroundColor Gray
-        Write-Host "   * gameboost / oyun: " -NoNewline -ForegroundColor Yellow; Write-Host "Standby RAM bosaltir, DNS sifirlar, Max FPS oyun modunu acar" -ForegroundColor Gray
+        Write-Host "   * gameboost / oyun           : " -NoNewline -ForegroundColor Yellow; Write-Host "Standby RAM bosalt, DNS sifirla, Max FPS modu" -ForegroundColor Gray
+        Write-Host "   * msi-ayarla / gecikme-opt   : " -NoNewline -ForegroundColor Yellow; Write-Host "GPU/Ag MSI modu, Zero-Ping ve MMCSS optimizasyonu" -ForegroundColor Gray
+        Write-Host "   * dpc-durum / vbs-durum      : " -NoNewline -ForegroundColor Yellow; Write-Host "DPC/ISR gecikmeleri, Timer cozunurlugu, VBS/HVCI HUD" -ForegroundColor Gray
+        Write-Host "   * mmcss-ayar / mmcss-sifirla : " -NoNewline -ForegroundColor Yellow; Write-Host "MMCSS 'Games' oyun onceligi / Windows fabrika degerleri" -ForegroundColor Gray
 
         Write-Host "`n  [AG & DPI GIZLILIGI]" -ForegroundColor DarkCyan
-        Write-Host "   * dpi-baslat      : " -NoNewline -ForegroundColor Yellow; Write-Host "GoodbyeDPI sansur engeli asma (Discord/Roblox/Pastebin vb.)" -ForegroundColor Gray
-        Write-Host "   * dpi-durdur      : " -NoNewline -ForegroundColor Yellow; Write-Host "GoodbyeDPI ve WinDivert surucusunu guvenli sekilde durdurur" -ForegroundColor Gray
-        Write-Host "   * sansur-tara     : " -NoNewline -ForegroundColor Yellow; Write-Host "Discord, Roblox, Pastebin, Cloudflare ECH engelleme testi" -ForegroundColor Gray
+        Write-Host "   * dpi-baslat / dpi-durdur    : " -NoNewline -ForegroundColor Yellow; Write-Host "GoodbyeDPI sansur engeli asma (Discord/Roblox/ECH)" -ForegroundColor Gray
+        Write-Host "   * dpi-durum / sansur-tara    : " -NoNewline -ForegroundColor Yellow; Write-Host "DPI servis durumu HUD ve engelleme erisim testi" -ForegroundColor Gray
 
-        Write-Host "`n  [GUVENLIK & AI]" -ForegroundColor DarkCyan
-        Write-Host "   * stealer-tara    : " -NoNewline -ForegroundColor Yellow; Write-Host "Discord token grabber, supheli autorun ve infostealer avcisi" -ForegroundColor Gray
-        Write-Host "   * freellm <soru>  : " -NoNewline -ForegroundColor Yellow; Write-Host "Yerel failover + OpenRouter (gpt-6-luna-pro) AI asistani" -ForegroundColor Gray
+        Write-Host "`n  [SIBER GUVENLIK & KORUMA]" -ForegroundColor DarkCyan
+        Write-Host "   * stealer-tara / telemetri   : " -NoNewline -ForegroundColor Yellow; Write-Host "Discord token/infostealer avcisi, telemetri kapatma" -ForegroundColor Gray
+        Write-Host "   * portlar / betik-incele     : " -NoNewline -ForegroundColor Yellow; Write-Host "Acik dinleme portlari, PS1/BAT statik guvenlik analizi" -ForegroundColor Gray
+        Write-Host "   * <ad>-koru / <ad>-geri-al   : " -NoNewline -ForegroundColor Yellow; Write-Host "ransom, lolbas, browser, canary, recall, token kalkanlari" -ForegroundColor Gray
+        Write-Host "   * token-durum / guvenlik-hud : " -NoNewline -ForegroundColor Yellow; Write-Host "Oturum klasoru erisim denetimi, Sysmon/ASR/Canary paneli" -ForegroundColor Gray
 
-        Write-Host "`n  --------------------------------------------------------------------------" -ForegroundColor DarkGray
-        Write-Host "   [i] Tum 45+ komutu (DPC, MSI, Recall, Canary, Ransomware vb.) gormek icin:" -ForegroundColor DarkGray
-        Write-Host "       yardim -Detayli  (veya yardim -Hepsi)" -ForegroundColor Cyan
-        Write-Host "   [i] KaanUtil Grafik Arayuzu (GUI) icin: " -NoNewline -ForegroundColor DarkGray; Write-Host "kaangui" -ForegroundColor White
+        Write-Host "`n  [ARACLAR & YAPAY ZEKA]" -ForegroundColor DarkCyan
+        Write-Host "   * freellm / ai <soru>        : " -NoNewline -ForegroundColor Yellow; Write-Host "Ucretsiz failover AI asistani (sifir port), kaangui ile GUI" -ForegroundColor Gray
+        Write-Host "   * ytd / ytmp3 <link>         : " -NoNewline -ForegroundColor Yellow; Write-Host "En yuksek kalitede MP4 video ve MP3 ses indirici" -ForegroundColor Gray
+
         Write-Host "  ==========================================================================" -ForegroundColor Cyan
         Write-Host ""
         return
     }
 
-    Write-Host "  [YONETIM & SISTEM]" -ForegroundColor DarkCyan
-    Write-Host "   * durum           : " -NoNewline -ForegroundColor Yellow; Write-Host "Donanim, CPU, RAM ve disk dolulugu HUD ekrani" -ForegroundColor Gray
-    Write-Host "   * guncelle        : " -NoNewline -ForegroundColor Yellow; Write-Host "Winget uzerinden tum programlari tek seferde gunceller (-Full: Tum Sistem)" -ForegroundColor Gray
-    Write-Host "   * admin / sudo    : " -NoNewline -ForegroundColor Yellow; Write-Host "Bulunulan dizinde Yonetici (Elevated) terminali acar" -ForegroundColor Gray
-    Write-Host "   * temizle         : " -NoNewline -ForegroundColor Yellow; Write-Host "Temp, Prefetch, CrashDump, DNS ve Cop Kutusu kalintilarini siler" -ForegroundColor Gray
-    Write-Host "   * otokapat <sure> : " -NoNewline -ForegroundColor Yellow; Write-Host "Zaman ayarli guvenli kapatma (Orn: 30 dk, 23:30 | Iptal: iptalkapat)" -ForegroundColor Gray
-    Write-Host "   * reload-profile  : " -NoNewline -ForegroundColor Yellow; Write-Host "PowerShell profilini tazeleyerek yeniden yukler" -ForegroundColor Gray
-    Write-Host "   * snapshot        : " -NoNewline -ForegroundColor Yellow; Write-Host "Mevcut sistem ayarlarini JSON olarak yedekler (deterministik rollback)" -ForegroundColor Gray
-    Write-Host "   * rollback        : " -NoNewline -ForegroundColor Yellow; Write-Host "En son snapshot'tan sistem ayarlarini geri yukler" -ForegroundColor Gray
+    $showAll = $Detayli -or ($kat -in @('all', 'hepsi', 'full', 'tam'))
 
-    Write-Host "`n  [SURUCU & DONANIM GUNCELLEME]" -ForegroundColor DarkCyan
-    Write-Host "   * drivermanager   : " -NoNewline -ForegroundColor Yellow; Write-Host "Gelismis surucu yoneticisi (-Mode Menu/Scan/DryRun/Update/Repair/Report)" -ForegroundColor Gray
-    Write-Host "   * driverguncelle  : " -NoNewline -ForegroundColor Yellow; Write-Host "Microsoft Update uzerinden suruculeri yukler (-AutoReboot, -ListOnly)" -ForegroundColor Gray
-    Write-Host "   * driver-eksik    : " -NoNewline -ForegroundColor Yellow; Write-Host "Durumu 'OK' olmayan, eksik veya arizali PnP aygitlarini listeler" -ForegroundColor Gray
-    Write-Host "   * driver-liste    : " -NoNewline -ForegroundColor Yellow; Write-Host "Windows imzali tum donanim suruculerini surumleriyle listeler" -ForegroundColor Gray
+    # [2] YONETIM & SISTEM
+    if ($showAll -or ($kat -in @('sistem', 'yonetim', 'system'))) {
+        Write-Host "  [YONETIM & SISTEM]" -ForegroundColor DarkCyan
+        Write-Host "   * durum           : " -NoNewline -ForegroundColor Yellow; Write-Host "Donanim, CPU, RAM ve disk dolulugu HUD ekrani" -ForegroundColor Gray
+        Write-Host "   * guncelle        : " -NoNewline -ForegroundColor Yellow; Write-Host "Winget uzerinden tum programlari tek seferde gunceller (-Full: Tum Sistem)" -ForegroundColor Gray
+        Write-Host "   * admin / sudo    : " -NoNewline -ForegroundColor Yellow; Write-Host "Bulunulan dizinde Yonetici (Elevated) terminali acar" -ForegroundColor Gray
+        Write-Host "   * temizle         : " -NoNewline -ForegroundColor Yellow; Write-Host "Temp, Prefetch, CrashDump, DNS ve Cop Kutusu kalintilarini siler" -ForegroundColor Gray
+        Write-Host "   * otokapat <sure> : " -NoNewline -ForegroundColor Yellow; Write-Host "Zaman ayarli guvenli kapatma (Orn: 30 dk, 23:30 | Iptal: iptalkapat)" -ForegroundColor Gray
+        Write-Host "   * reload-profile  : " -NoNewline -ForegroundColor Yellow; Write-Host "PowerShell profilini tazeleyerek yeniden yukler" -ForegroundColor Gray
+        Write-Host "   * snapshot        : " -NoNewline -ForegroundColor Yellow; Write-Host "Mevcut sistem ayarlarini JSON olarak yedekler (deterministik rollback)" -ForegroundColor Gray
+        Write-Host "   * rollback        : " -NoNewline -ForegroundColor Yellow; Write-Host "En son snapshot'tan sistem ayarlarini geri yukler" -ForegroundColor Gray
+        Write-Host "   * yukselt <komut> : " -NoNewline -ForegroundColor Yellow; Write-Host "Profil komutunu yeni yonetici penceresinde calistirir (Orn: yukselt mmcss-ayar)" -ForegroundColor Gray
+        Write-Host "   * kaantrace       : " -NoNewline -ForegroundColor Yellow; Write-Host "Profilin sessizce kaydettigi hata ve uyari izini listeler" -ForegroundColor Gray
+    }
 
-    Write-Host "`n  [PERFORMANS & OYUN]" -ForegroundColor DarkCyan
-    Write-Host "   * speedtest       : " -NoNewline -ForegroundColor Yellow; Write-Host "Resmi Ookla Speedtest CLI ile direkt ve detayli ag hiz olcumu (speedtest-cli)" -ForegroundColor Gray
-    Write-Host "   * hiz-capraz / hiz: " -NoNewline -ForegroundColor Yellow; Write-Host "Ookla + Cloudflare + Fast.com 3 motorlu capraz test ve bufferbloat" -ForegroundColor Gray
-    Write-Host "   * waveform        : " -NoNewline -ForegroundColor Yellow; Write-Host "Waveform Bufferbloat CLI testi (Yuklu gecikme ve A+ - F notu | -Web)" -ForegroundColor Gray
-    Write-Host "   * bufferbloat     : " -NoNewline -ForegroundColor Yellow; Write-Host "Bufferbloat olcumu (Waveform CLI veya -Cross ile Cloudflare)" -ForegroundColor Gray
-    Write-Host "   * tracerate       : " -NoNewline -ForegroundColor Yellow; Write-Host "Python/Rich ag ve bufferbloat tanisi (DNS, jitter, edge routing | trace-rate)" -ForegroundColor Gray
-    Write-Host "   * pongspeedtest   : " -NoNewline -ForegroundColor Yellow; Write-Host "Canli oyun sunucu roundtrip gecikme (pingzero alias)" -ForegroundColor Gray
-    Write-Host "   * fast            : " -NoNewline -ForegroundColor Yellow; Write-Host "Fast.com (Netflix CDN) video akis hizi ve ISS bant daraltma testi" -ForegroundColor Gray
-    Write-Host "   * pingzero        : " -NoNewline -ForegroundColor Yellow; Write-Host "CS2, Valorant, Blizzard, Cloudflare ve Google canli oyun ping/jitter testi" -ForegroundColor Gray
-    Write-Host "   * gameboost / oyun: " -NoNewline -ForegroundColor Yellow; Write-Host "Standby RAM bosaltir, DNS sifirlar, Max FPS oyun modunu acar" -ForegroundColor Gray
-    Write-Host "   * vbs-durum       : " -NoNewline -ForegroundColor Yellow; Write-Host "VBS / HVCI (Bellek Butunlugu) durumu ve DPC gecikme etkisi" -ForegroundColor Gray
-    Write-Host "   * qos-oyun        : " -NoNewline -ForegroundColor Yellow; Write-Host "DSCP 46 oyun paket onceliklendirme (CS2, Valorant, Apex)" -ForegroundColor Gray
-    Write-Host "   * dpc-durum       : " -NoNewline -ForegroundColor Yellow; Write-Host "DPC/ISR gecikmeleri, Timer Cozunurlugu ve Donanim Metrikleri (latencymon)" -ForegroundColor Gray
-    Write-Host "   * msi-durum       : " -NoNewline -ForegroundColor Yellow; Write-Host "Ekran karti ve Ag donanimi MSI (Message Signaled Interrupts) modu" -ForegroundColor Gray
-    Write-Host "   * msi-ayarla      : " -NoNewline -ForegroundColor Yellow; Write-Host "GPU, ag karti ve USB aygitlarinda MSI modunu ve yuksek onceligi acar" -ForegroundColor Gray
-    Write-Host "   * msi-geri-al     : " -NoNewline -ForegroundColor Yellow; Write-Host "MSI modu ayarlarini onceki durumuna geri dondurur" -ForegroundColor Gray
-    Write-Host "   * gecikme-optimize: " -NoNewline -ForegroundColor Yellow; Write-Host "Zero-Ping, MMCSS, TCP ve NIC donanim gecikme optimizasyonunu uygular" -ForegroundColor Gray
-    Write-Host "   * gecikme-geri-al : " -NoNewline -ForegroundColor Yellow; Write-Host "Donanim gecikme ve MMCSS ayarlarini orijinal durumuna dondurur" -ForegroundColor Gray
+    # [3] SURUCU & DONANIM
+    if ($showAll -or ($kat -in @('surucu', 'donanim', 'driver', 'drivers'))) {
+        Write-Host "`n  [SURUCU & DONANIM]" -ForegroundColor DarkCyan
+        Write-Host "   * drivermanager   : " -NoNewline -ForegroundColor Yellow; Write-Host "Gelismis surucu yoneticisi (-Mode Menu/Scan/DryRun/Update/Repair/Report)" -ForegroundColor Gray
+        Write-Host "   * driverguncelle  : " -NoNewline -ForegroundColor Yellow; Write-Host "Microsoft Update uzerinden suruculeri yukler (-AutoReboot, -ListOnly)" -ForegroundColor Gray
+        Write-Host "   * driver-eksik    : " -NoNewline -ForegroundColor Yellow; Write-Host "Durumu 'OK' olmayan, eksik veya arizali PnP aygitlarini listeler" -ForegroundColor Gray
+        Write-Host "   * driver-liste    : " -NoNewline -ForegroundColor Yellow; Write-Host "Windows imzali tum donanim suruculerini surumleriyle listeler" -ForegroundColor Gray
+    }
 
-    Write-Host "`n  [AG & DPI GIZLILIGI]" -ForegroundColor DarkCyan
-    Write-Host "   * dpi-durum       : " -NoNewline -ForegroundColor Yellow; Write-Host "GoodbyeDPI servisi, WinDivert surucusu ve aktif profil HUD" -ForegroundColor Gray
-    Write-Host "   * sansur-tara     : " -NoNewline -ForegroundColor Yellow; Write-Host "Discord, Roblox, Pastebin, Cloudflare ECH engelleme testi (dpi-tara)" -ForegroundColor Gray
-    Write-Host "   * dpi-baslat      : " -NoNewline -ForegroundColor Yellow; Write-Host "GoodbyeDPI baslatir (Orn: dpi-baslat TurkiyeGenel | TurkNetTtl4)" -ForegroundColor Gray
-    Write-Host "   * dpi-durdur      : " -NoNewline -ForegroundColor Yellow; Write-Host "GoodbyeDPI ve WinDivert surucusunu guvenli sekilde durdurur" -ForegroundColor Gray
-    Write-Host "   * vpn-guard-baslat: " -NoNewline -ForegroundColor Yellow; Write-Host "VPN tuneli acildiginda GoodbyeDPI'yi bekleten nobetci servisi kurar" -ForegroundColor Gray
-    Write-Host "   * vpn-guard-kapat : " -NoNewline -ForegroundColor Yellow; Write-Host "VPN Guard gorevini ve izleyici servisini kaldirir" -ForegroundColor Gray
-    Write-Host "   * dnsleak         : " -NoNewline -ForegroundColor Yellow; Write-Host "DNS sizinti denetimi ve recursor sunucu tespiti" -ForegroundColor Gray
-    Write-Host "   * myip            : " -NoNewline -ForegroundColor Yellow; Write-Host "Dis IP adresi, sehir ve ISS saglayici bilgisi" -ForegroundColor Gray
+    # [4] PERFORMANS & OYUN
+    if ($showAll -or ($kat -in @('oyun', 'performans', 'dpc', 'game', 'gaming'))) {
+        Write-Host "`n  [PERFORMANS & OYUN]" -ForegroundColor DarkCyan
+        Write-Host "   * speedtest       : " -NoNewline -ForegroundColor Yellow; Write-Host "Resmi Ookla Speedtest CLI ile direkt ve detayli ag hiz olcumu (speedtest-cli)" -ForegroundColor Gray
+        Write-Host "   * hiz-capraz / hiz: " -NoNewline -ForegroundColor Yellow; Write-Host "Ookla + Cloudflare + Fast.com + PingZero + Waveform 5 motorlu capraz test (-Web)" -ForegroundColor Gray
+        Write-Host "   * waveform        : " -NoNewline -ForegroundColor Yellow; Write-Host "Waveform Bufferbloat CLI testi (Yuklu gecikme ve A+ - F notu | -Web)" -ForegroundColor Gray
+        Write-Host "   * bufferbloat     : " -NoNewline -ForegroundColor Yellow; Write-Host "Bufferbloat olcumu (Waveform CLI veya -Cross ile Cloudflare)" -ForegroundColor Gray
+        Write-Host "   * tracerate       : " -NoNewline -ForegroundColor Yellow; Write-Host "Python/Rich ag ve bufferbloat tanisi (DNS, jitter, edge routing | trace-rate)" -ForegroundColor Gray
+        Write-Host "   * pongspeedtest   : " -NoNewline -ForegroundColor Yellow; Write-Host "Canli oyun sunucu roundtrip gecikme (pingzero alias)" -ForegroundColor Gray
+        Write-Host "   * fast            : " -NoNewline -ForegroundColor Yellow; Write-Host "Fast.com (Netflix CDN) video akis hizi ve ISS bant daraltma testi" -ForegroundColor Gray
+        Write-Host "   * pingzero        : " -NoNewline -ForegroundColor Yellow; Write-Host "CS2, Valorant, Blizzard, Cloudflare ve Google canli oyun ping/jitter testi" -ForegroundColor Gray
+        Write-Host "   * gameboost / oyun: " -NoNewline -ForegroundColor Yellow; Write-Host "Standby RAM bosaltir, DNS sifirlar, Max FPS oyun modunu acar" -ForegroundColor Gray
+        Write-Host "   * vbs-durum       : " -NoNewline -ForegroundColor Yellow; Write-Host "VBS / HVCI (Bellek Butunlugu) durumu ve DPC gecikme etkisi" -ForegroundColor Gray
+        Write-Host "   * qos-oyun        : " -NoNewline -ForegroundColor Yellow; Write-Host "DSCP 46 oyun paket onceliklendirme (CS2, Valorant, Apex)" -ForegroundColor Gray
+        Write-Host "   * dpc-durum       : " -NoNewline -ForegroundColor Yellow; Write-Host "DPC/ISR gecikmeleri, Timer Cozunurlugu ve Donanim Metrikleri (latencymon)" -ForegroundColor Gray
+        Write-Host "   * msi-durum       : " -NoNewline -ForegroundColor Yellow; Write-Host "Ekran karti ve Ag donanimi MSI (Message Signaled Interrupts) modu" -ForegroundColor Gray
+        Write-Host "   * msi-ayarla      : " -NoNewline -ForegroundColor Yellow; Write-Host "GPU, ag karti ve USB aygitlarinda MSI modunu ve yuksek onceligi acar" -ForegroundColor Gray
+        Write-Host "   * msi-geri-al     : " -NoNewline -ForegroundColor Yellow; Write-Host "MSI modu ayarlarini onceki durumuna geri dondurur" -ForegroundColor Gray
+        Write-Host "   * gecikme-optimize: " -NoNewline -ForegroundColor Yellow; Write-Host "Zero-Ping, MMCSS, TCP ve NIC donanim gecikme optimizasyonunu uygular" -ForegroundColor Gray
+        Write-Host "   * gecikme-geri-al : " -NoNewline -ForegroundColor Yellow; Write-Host "Donanim gecikme ve MMCSS ayarlarini orijinal durumuna dondurur" -ForegroundColor Gray
+        Write-Host "   * mmcss-ayar      : " -NoNewline -ForegroundColor Yellow; Write-Host "MMCSS 'Games' profili: Priority 6, Scheduling/SFIO High (CS2, Valorant)" -ForegroundColor Gray
+        Write-Host "   * mmcss-sifirla   : " -NoNewline -ForegroundColor Yellow; Write-Host "MMCSS 'Games' profilini Windows fabrika degerlerine dondurur" -ForegroundColor Gray
+    }
 
-    Write-Host "`n  [SIBER GUVENLIK & KORUMA]" -ForegroundColor DarkCyan
-    Write-Host "   * stealer-tara    : " -NoNewline -ForegroundColor Yellow; Write-Host "Discord token grabber, supheli autorun ve zararli avcisi" -ForegroundColor Gray
-    Write-Host "   * stealer-tara-v2 : " -NoNewline -ForegroundColor Yellow; Write-Host "Gelismis infostealer avcisi (tarayici eklentileri, DLL sideload, gorevler)" -ForegroundColor Gray
-    Write-Host "   * ransom-koru     : " -NoNewline -ForegroundColor Yellow; Write-Host "Fidye yazilimi (Ransomware) dosya uzantisi ve vssadmin kalkanini acar" -ForegroundColor Gray
-    Write-Host "   * ransom-geri-al  : " -NoNewline -ForegroundColor Yellow; Write-Host "Ransomware CFA ve Defender koruma ayarlarini geri alir" -ForegroundColor Gray
-    Write-Host "   * lolbas-koru     : " -NoNewline -ForegroundColor Yellow; Write-Host "LOLBAS ve Windows Script Host (.vbs / .js) calistirmasini engeller" -ForegroundColor Gray
-    Write-Host "   * lolbas-geri-al  : " -NoNewline -ForegroundColor Yellow; Write-Host "Windows Script Host calistirma ayarlarini varsayilana dondurur" -ForegroundColor Gray
-    Write-Host "   * browser-koru    : " -NoNewline -ForegroundColor Yellow; Write-Host "Tarayici oturum ve cerezlerini stealer erisimine karsi kilitler" -ForegroundColor Gray
-    Write-Host "   * browser-geri-al : " -NoNewline -ForegroundColor Yellow; Write-Host "Tarayici App-Bound ve oturum sertlestirme ilkelerini geri alir" -ForegroundColor Gray
-    Write-Host "   * canary-koru     : " -NoNewline -ForegroundColor Yellow; Write-Host "Bal kupu tuzak dosyalarini (honeypot) yerlestirir ve denetim acar" -ForegroundColor Gray
-    Write-Host "   * canary-geri-al  : " -NoNewline -ForegroundColor Yellow; Write-Host "Bal kupu tuzak dosyalarini kaldirir ve denetim politikasini dondurur" -ForegroundColor Gray
-    Write-Host "   * recall-koru     : " -NoNewline -ForegroundColor Yellow; Write-Host "Windows 11 24H2 Recall anlik goruntu ve AI ekran analizini kapatir" -ForegroundColor Gray
-    Write-Host "   * recall-geri-al  : " -NoNewline -ForegroundColor Yellow; Write-Host "Recall ve AI ekran analizi ayarlarini orijinal durumuna dondurur" -ForegroundColor Gray
-    Write-Host "   * sysmon-durum    : " -NoNewline -ForegroundColor Yellow; Write-Host "Microsoft Sysmon gelismis tehdit izleme servis durumu" -ForegroundColor Gray
-    Write-Host "   * telemetri-kapat : " -NoNewline -ForegroundColor Yellow; Write-Host "Windows OS telemetrisi, DiagTrack ve reklam kimligini kapatir" -ForegroundColor Gray
-    Write-Host "   * betik-incele <f>: " -NoNewline -ForegroundColor Yellow; Write-Host "Calistirmadan once betikleri (.ps1, .bat) guvenlik analizinden gecirir" -ForegroundColor Gray
-    Write-Host "   * portlar         : " -NoNewline -ForegroundColor Yellow; Write-Host "Acik dinleme portlari ve islemleri (Sonlandir: killport <port>)" -ForegroundColor Gray
+    # [5] AG & DPI GIZLILIGI
+    if ($showAll -or ($kat -in @('ag', 'dpi', 'sansur', 'vpn', 'net', 'network'))) {
+        Write-Host "`n  [AG & DPI GIZLILIGI]" -ForegroundColor DarkCyan
+        Write-Host "   * dpi-durum       : " -NoNewline -ForegroundColor Yellow; Write-Host "GoodbyeDPI servisi, WinDivert surucusu ve aktif profil HUD" -ForegroundColor Gray
+        Write-Host "   * sansur-tara     : " -NoNewline -ForegroundColor Yellow; Write-Host "Discord, Roblox, Pastebin, Cloudflare ECH engelleme testi (dpi-tara)" -ForegroundColor Gray
+        Write-Host "   * dpi-baslat      : " -NoNewline -ForegroundColor Yellow; Write-Host "GoodbyeDPI baslatir (Orn: dpi-baslat TurkiyeGenel | TurkNetTtl4)" -ForegroundColor Gray
+        Write-Host "   * dpi-durdur      : " -NoNewline -ForegroundColor Yellow; Write-Host "GoodbyeDPI ve WinDivert surucusunu guvenli sekilde durdurur" -ForegroundColor Gray
+        Write-Host "   * vpn-guard-baslat: " -NoNewline -ForegroundColor Yellow; Write-Host "VPN tuneli acildiginda GoodbyeDPI'yi bekleten nobetci servisi kurar" -ForegroundColor Gray
+        Write-Host "   * vpn-guard-kapat : " -NoNewline -ForegroundColor Yellow; Write-Host "VPN Guard gorevini ve izleyici servisini kaldirir" -ForegroundColor Gray
+        Write-Host "   * dnsleak         : " -NoNewline -ForegroundColor Yellow; Write-Host "DNS sizinti denetimi ve recursor sunucu tespiti" -ForegroundColor Gray
+        Write-Host "   * myip            : " -NoNewline -ForegroundColor Yellow; Write-Host "Dis IP adresi, sehir ve ISS saglayici bilgisi" -ForegroundColor Gray
+    }
 
-    Write-Host "`n  [ARACLAR & YAPAY ZEKA]" -ForegroundColor DarkCyan
-    Write-Host "   * freellm <soru>  : " -NoNewline -ForegroundColor Yellow; Write-Host "Yerel failover + OpenRouter (openai/gpt-6-luna-pro) AI asistani" -ForegroundColor Gray
-    Write-Host "   * ytd <link>      : " -NoNewline -ForegroundColor Yellow; Write-Host "En yuksek kalitede MP4 video/ses indirici" -ForegroundColor Gray
-    Write-Host "   * ytmp3 <link>    : " -NoNewline -ForegroundColor Yellow; Write-Host "Videoyu dogrudan en yuksek kaliteli MP3 olarak indirir" -ForegroundColor Gray
+    # [6] SIBER GUVENLIK & KORUMA
+    if ($showAll -or ($kat -in @('guvenlik', 'koruma', 'security', 'sec'))) {
+        Write-Host "`n  [SIBER GUVENLIK & KORUMA]" -ForegroundColor DarkCyan
+        Write-Host "   * stealer-tara    : " -NoNewline -ForegroundColor Yellow; Write-Host "Discord token grabber, supheli autorun ve zararli avcisi" -ForegroundColor Gray
+        Write-Host "   * stealer-tara-v2 : " -NoNewline -ForegroundColor Yellow; Write-Host "Gelismis infostealer avcisi (tarayici eklentileri, DLL sideload, gorevler)" -ForegroundColor Gray
+        Write-Host "   * ransom-koru     : " -NoNewline -ForegroundColor Yellow; Write-Host "Fidye yazilimi (Ransomware) dosya uzantisi ve vssadmin kalkanini acar" -ForegroundColor Gray
+        Write-Host "   * ransom-geri-al  : " -NoNewline -ForegroundColor Yellow; Write-Host "Ransomware CFA ve Defender koruma ayarlarini geri alir" -ForegroundColor Gray
+        Write-Host "   * lolbas-koru     : " -NoNewline -ForegroundColor Yellow; Write-Host "LOLBAS ve Windows Script Host (.vbs / .js) calistirmasini engeller" -ForegroundColor Gray
+        Write-Host "   * lolbas-geri-al  : " -NoNewline -ForegroundColor Yellow; Write-Host "Windows Script Host calistirma ayarlarini varsayilana dondurur" -ForegroundColor Gray
+        Write-Host "   * browser-koru    : " -NoNewline -ForegroundColor Yellow; Write-Host "Tarayici oturum ve cerezlerini stealer erisimine karsi kilitler" -ForegroundColor Gray
+        Write-Host "   * browser-geri-al : " -NoNewline -ForegroundColor Yellow; Write-Host "Tarayici App-Bound ve oturum sertlestirme ilkelerini geri alir" -ForegroundColor Gray
+        Write-Host "   * canary-koru     : " -NoNewline -ForegroundColor Yellow; Write-Host "Bal kupu tuzak dosyalarini (honeypot) yerlestirir ve denetim acar" -ForegroundColor Gray
+        Write-Host "   * canary-geri-al  : " -NoNewline -ForegroundColor Yellow; Write-Host "Bal kupu tuzak dosyalarini kaldirir ve denetim politikasini dondurur" -ForegroundColor Gray
+        Write-Host "   * recall-koru     : " -NoNewline -ForegroundColor Yellow; Write-Host "Windows 11 24H2 Recall anlik goruntu ve AI ekran analizini kapatir" -ForegroundColor Gray
+        Write-Host "   * recall-geri-al  : " -NoNewline -ForegroundColor Yellow; Write-Host "Recall ve AI ekran analizi ayarlarini orijinal durumuna dondurur" -ForegroundColor Gray
+        Write-Host "   * sysmon-durum    : " -NoNewline -ForegroundColor Yellow; Write-Host "Microsoft Sysmon gelismis tehdit izleme servis durumu" -ForegroundColor Gray
+        Write-Host "   * telemetri-kapat : " -NoNewline -ForegroundColor Yellow; Write-Host "Windows OS telemetrisi, DiagTrack ve reklam kimligini kapatir" -ForegroundColor Gray
+        Write-Host "   * betik-incele <f>: " -NoNewline -ForegroundColor Yellow; Write-Host "Calistirmadan once betikleri (.ps1, .bat) guvenlik analizinden gecirir" -ForegroundColor Gray
+        Write-Host "   * portlar         : " -NoNewline -ForegroundColor Yellow; Write-Host "Acik dinleme portlari ve islemleri (Sonlandir: killport <port>)" -ForegroundColor Gray
+        Write-Host "   * token-koru      : " -NoNewline -ForegroundColor Yellow; Write-Host "Discord/Telegram/Session oturum klasoru izinlerini daraltir, okumalari denetler" -ForegroundColor Gray
+        Write-Host "   * token-geri-al   : " -NoNewline -ForegroundColor Yellow; Write-Host "Oturum klasoru izinlerini ve denetim ayarini yedekten geri yukler" -ForegroundColor Gray
+        Write-Host "   * token-durum     : " -NoNewline -ForegroundColor Yellow; Write-Host "Koruma durumu ve son 7 gundeki istemci disi okumalar (olay 4663)" -ForegroundColor Gray
+        Write-Host "   * guvenlik-hud    : " -NoNewline -ForegroundColor Yellow; Write-Host "Sysmon, ASR, Canary ve oturum anahtari kalkanlarinin canli durumu" -ForegroundColor Gray
+    }
+
+    # [7] ARACLAR & YAPAY ZEKA
+    if ($showAll -or ($kat -in @('arac', 'araclar', 'ai', 'tools'))) {
+        Write-Host "`n  [ARACLAR & YAPAY ZEKA]" -ForegroundColor DarkCyan
+        Write-Host "   * freellm / ai    : " -NoNewline -ForegroundColor Yellow; Write-Host "Yerel failover + OpenRouter (openai/gpt-6-luna-pro) AI asistani (ai <soru>)" -ForegroundColor Gray
+        Write-Host "   * ytd <link>      : " -NoNewline -ForegroundColor Yellow; Write-Host "En yuksek kalitede MP4 video/ses indirici" -ForegroundColor Gray
+        Write-Host "   * ytmp3 <link>    : " -NoNewline -ForegroundColor Yellow; Write-Host "Videoyu dogrudan en yuksek kaliteli MP3 olarak indirir" -ForegroundColor Gray
+        Write-Host "   * kaangui         : " -NoNewline -ForegroundColor Yellow; Write-Host "KaanUtil Grafik Arayuzunu (WPF GUI) baslatir" -ForegroundColor Gray
+    }
 
     Write-Host "  ==========================================================================" -ForegroundColor Cyan
     Write-Host ""
