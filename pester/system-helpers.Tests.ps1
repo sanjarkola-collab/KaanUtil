@@ -123,6 +123,13 @@ Describe "Set-WinUtilRegistry" {
         Mock New-Item { }
         Mock Set-ItemProperty { }
         Mock Remove-ItemProperty { }
+        Mock Get-ItemProperty {
+            param([string]$Path, [string]$Name)
+            if ($Name -eq "Enabled") {
+                return [pscustomobject]@{ Enabled = 1 }
+            }
+            return $null
+        }
     }
 
     It "creates a missing registry path before setting a value" {
