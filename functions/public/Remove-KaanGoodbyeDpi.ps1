@@ -33,6 +33,9 @@
 
     $scExe = Join-Path $env:SystemRoot "System32\sc.exe"
     $anyRemoved = $false
+    # A service that is still registered is a failed removal; it was only logged and the call
+    # still reported success, so 'DPI Servisini Durdur ve Kaldir' could not tell the user
+    $anyFailed = $false
 
     foreach ($name in $targets) {
         $svc = Get-Service -Name $name -ErrorAction SilentlyContinue
@@ -66,6 +69,7 @@
             $anyRemoved = $true
             Write-KaanUiLog -Level "SUCCESS" -Component "GoodbyeDPI" -Message "Servis silindi: $name"
         } else {
+            $anyFailed = $true
             Write-KaanUiLog -Level "WARN" -Component "GoodbyeDPI" -Message "Servis silinemedi: $name (yeniden baslatma gerekebilir)"
         }
     }
@@ -79,8 +83,8 @@
         }
     }
 
-    if (-not $anyRemoved) {
+    if (-not $anyRemoved -and -not $anyFailed) {
         Write-KaanUiLog -Level "INFO" -Component "GoodbyeDPI" -Message "Kaldirilacak GoodbyeDPI/WinDivert servisi bulunamadi."
     }
-    return $true
+    return (-not $anyFailed)
 }

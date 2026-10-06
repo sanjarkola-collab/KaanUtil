@@ -46,8 +46,23 @@
     }
 
     # 2. Yönetici PowerShell ile Buradan Başlat
+    # Komut satirinda %V YOKTUR. Eski komut "-Command Set-Location -LiteralPath '%V'" idi: adinda
+    # ' gecen bir klasor (or. a'; calc; ') tek tirnakli sabitten cikip kod calistiriyordu ve
+    # pencere yonetici olarak da acilmiyordu. Simdi sabit bir -EncodedCommand calisir: Explorer
+    # arka plan fiilini tiklanan klasorde baslatir; betik yolu calisma dizininden okur, ' isaretini
+    # ikileyerek sabite cevirir ve pencereyi Start-Process -Verb RunAs ile yonetici olarak acar.
     $psAdminKey = "HKCU:\Software\Classes\Directory\Background\shell\KaanOpenPsAdmin"
     $psAdminCmd = "HKCU:\Software\Classes\Directory\Background\shell\KaanOpenPsAdmin\command"
+    # Bu betigi KaanUtil CALISTIRMAZ; kayit defterine yazilir ve kullanici sag tikladiginda
+    # Explorer calistirir. Yonetici penceresi acmak menu girdisinin isidir (job-routing
+    # testindeki "kendi konsoluna is devretme" yasagi KaanUtil'in kendi islerine yoneliktir).
+    $elevateScript = @'
+$here = (Get-Location).ProviderPath
+$inner = "Set-Location -LiteralPath '" + $here.Replace("'", "''") + "'"
+$shell = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+Start-Process -FilePath $shell -Verb RunAs -ArgumentList @('-NoExit', '-EncodedCommand', [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($inner)))
+'@
+    $psAdminCommandLine = 'powershell.exe -NoProfile -WindowStyle Hidden -EncodedCommand ' + [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($elevateScript))
     if ($isDryRun) {
         Write-KaanUiLog -Level "INFO" -Component "ContextMenu" -Message "[DryRun] 'Yonetici PowerShell ile Buradan Ac' menusu eklenecek."
     } else {
@@ -57,7 +72,8 @@
             }
             Set-ItemProperty -LiteralPath $psAdminKey -Name "(Default)" -Value "Yonetici PowerShell ile Buradan Ac" -Force -ErrorAction Stop | Out-Null
             Set-ItemProperty -LiteralPath $psAdminKey -Name "Icon" -Value "powershell.exe" -Force -ErrorAction Stop | Out-Null
-            Set-ItemProperty -LiteralPath $psAdminCmd -Name "(Default)" -Value "powershell.exe -NoExit -Command Set-Location -LiteralPath '%V'" -Force -ErrorAction Stop | Out-Null
+            Set-ItemProperty -LiteralPath $psAdminKey -Name "HasLUAShield" -Value "" -Force -ErrorAction Stop | Out-Null
+            Set-ItemProperty -LiteralPath $psAdminCmd -Name "(Default)" -Value $psAdminCommandLine -Force -ErrorAction Stop | Out-Null
             Write-KaanUiLog -Level "SUCCESS" -Component "ContextMenu" -Message "'Yonetici PowerShell ile Buradan Ac' sag tik secenegi eklendi."
         } catch {
             $failed++

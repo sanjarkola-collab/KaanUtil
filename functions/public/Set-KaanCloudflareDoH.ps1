@@ -29,6 +29,9 @@
     }
 
     try {
+        # -ErrorAction Stop inside each try: with SilentlyContinue a refused write still printed
+        # [OK] and the function reported success with nothing applied
+        $failures = 0
         $dohCmd = Get-Command "Add-DnsClientDohServerAddress" -ErrorAction SilentlyContinue
         if ($dohCmd) {
             $allDnsIps = @($primary4, $secondary4, $primary6, $secondary6)
@@ -36,29 +39,39 @@
                 try {
                     $existing = Get-DnsClientDohServerAddress -ServerAddress $ip -ErrorAction SilentlyContinue
                     if ($null -ne $existing) {
-                        Set-DnsClientDohServerAddress -ServerAddress $ip -DohTemplate $dohTemplate -AllowFallbackToUdp $AllowFallbackToUdp -AutoUpgrade $true -ErrorAction SilentlyContinue
+                        Set-DnsClientDohServerAddress -ServerAddress $ip -DohTemplate $dohTemplate -AllowFallbackToUdp $AllowFallbackToUdp -AutoUpgrade $true -ErrorAction Stop
                     } else {
-                        Add-DnsClientDohServerAddress -ServerAddress $ip -DohTemplate $dohTemplate -AllowFallbackToUdp $AllowFallbackToUdp -AutoUpgrade $true -ErrorAction SilentlyContinue
+                        Add-DnsClientDohServerAddress -ServerAddress $ip -DohTemplate $dohTemplate -AllowFallbackToUdp $AllowFallbackToUdp -AutoUpgrade $true -ErrorAction Stop
                     }
                     Write-Host " -> [OK] Windows DoH Sablonu Tanitildi: $ip -> $dohTemplate" -ForegroundColor Green
                 } catch {
+                    $failures++
                     Write-Warning "DoH kaydi eklenemedi ($ip): $($_.Exception.Message)"
                 }
             }
         }
 
-        $adapters = Get-NetAdapter -Physical -ErrorAction SilentlyContinue | Where-Object { $_.Status -eq 'Up' }
+        $adapters = @(Get-NetAdapter -Physical -ErrorAction SilentlyContinue | Where-Object { $_.Status -eq 'Up' })
+        if ($adapters.Count -eq 0) {
+            Write-Warning "Etkin fiziksel ag bagdastiricisi bulunamadi; Cloudflare DNS hicbir bagdastiriciya atanmadi."
+            return $false
+        }
         foreach ($adapter in $adapters) {
             try {
                 $dnsServers = @($primary4, $secondary4, $primary6, $secondary6)
-                Set-DnsClientServerAddress -InterfaceIndex $adapter.InterfaceIndex -ServerAddresses $dnsServers -ErrorAction SilentlyContinue
+                Set-DnsClientServerAddress -InterfaceIndex $adapter.InterfaceIndex -ServerAddresses $dnsServers -ErrorAction Stop
                 Write-Host " -> [OK] Ag Bagdastiricisina Cloudflare Atandi: $($adapter.Name) ($($adapter.InterfaceDescription))" -ForegroundColor Green
             } catch {
+                $failures++
                 Write-Warning "Bagdastirici DNS atanamadi ($($adapter.Name)): $($_.Exception.Message)"
             }
         }
 
         Clear-DnsClientCache -ErrorAction SilentlyContinue
+        if ($failures -gt 0) {
+            Write-Warning "Cloudflare DoH yapilandirmasi tamamlanamadi: $failures adim basarisiz."
+            return $false
+        }
         Write-Host "====================================================================" -ForegroundColor Cyan
         Write-Host " [Cloudflare] Kurulum Basarili! 1.1.1.1 ile DoH Aktiflestirildi!" -ForegroundColor Green
         Write-Host "====================================================================`n" -ForegroundColor Cyan

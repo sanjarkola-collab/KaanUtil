@@ -68,10 +68,14 @@
     $dohActive = $false
     try {
         $dohPolicy = (Get-ItemProperty -Path "HKLM:\SOFTWARE\Policies\Microsoft\Windows NT\DNSClient" -Name "DoHPolicy" -ErrorAction SilentlyContinue).DoHPolicy
-        if ($dohPolicy -ge 2) { $dohActive = $true }
-        else {
-            $dohServers = Get-DnsClientDohServerAddress -ErrorAction SilentlyContinue
-            if ($dohServers -and @($dohServers).Count -gt 0) { $dohActive = $true }
+        if ($null -ne $dohPolicy -and [int]$dohPolicy -ge 2) { $dohActive = $true }
+        elseif ([string]$dohPolicy -ne '1') {
+            # Windows 11 ships Cloudflare, Google and Quad9 DoH registrations (AutoUpgrade off), so
+            # "any registration exists" was always true. DoH is in use only when a DNS server an
+            # interface is configured with has a registration that upgrades to DoH.
+            $configuredDns = @(Get-DnsClientServerAddress -ErrorAction SilentlyContinue | ForEach-Object { $_.ServerAddresses } | Where-Object { $_ } | ForEach-Object { [string]$_ })
+            $upgradedDns = @(Get-DnsClientDohServerAddress -ErrorAction SilentlyContinue | Where-Object { $_.AutoUpgrade -eq $true -and $configuredDns -contains [string]$_.ServerAddress })
+            if ($upgradedDns.Count -gt 0) { $dohActive = $true }
         }
     } catch { Write-KaanUiLog -Level "WARN" -Component "Security" -Message "DoH durumu okunamadi: $($_.Exception.Message)" }
 

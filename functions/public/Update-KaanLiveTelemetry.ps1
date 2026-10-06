@@ -81,10 +81,18 @@
         } else { $null }
     }
 
+    # The DoH policy Set-KaanNextDnsDoH writes (2 = allow, 3 = require). Only Dnscache\EnableAutoDoh
+    # was read before, which the DoH entries never write, so they always showed as not configured;
+    # it stays as the fallback for machines the standalone CrysisDaye.ps1 configured.
     $snap.DohConfigured = Invoke-KaanProbe 'DoH' {
-        $policy = Get-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Services\Dnscache\Parameters' `
-                                   -Name 'EnableAutoDoh' -ErrorAction SilentlyContinue
-        if ($null -ne $policy -and $null -ne $policy.EnableAutoDoh) { [int]$policy.EnableAutoDoh } else { $null }
+        $policy = Get-ItemProperty -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Windows NT\DNSClient' `
+                                   -Name 'DoHPolicy' -ErrorAction SilentlyContinue
+        if ($null -ne $policy -and $null -ne $policy.DoHPolicy) { [int]$policy.DoHPolicy }
+        else {
+            $legacy = Get-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Services\Dnscache\Parameters' `
+                                       -Name 'EnableAutoDoh' -ErrorAction SilentlyContinue
+            if ($null -ne $legacy -and $null -ne $legacy.EnableAutoDoh) { [int]$legacy.EnableAutoDoh } else { $null }
+        }
     }
 
     $snap.DpiService = Invoke-KaanProbe 'DpiService' {

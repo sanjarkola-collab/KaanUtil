@@ -10,10 +10,13 @@
 
     function Get-PowerSettingValueInternal($Setting) {
         try {
-            $raw = powercfg -query SCHEME_CURRENT SUB_PROCESSOR $Setting 2>$null |
-                Select-String "Current AC Power Setting Index"
-            if ($raw) {
-                $valStr = $raw.ToString().Split(':')[1].Trim()
+            # The 'Current AC Power Setting Index' label is a powercfg.exe.mui string and is
+            # translated on other display languages, where matching it found nothing. A single
+            # setting's query always ends with the AC index line and then the DC index line.
+            $hexLines = @(powercfg -query SCHEME_CURRENT SUB_PROCESSOR $Setting 2>$null |
+                ForEach-Object { [string]$_ } | Where-Object { $_ -match ':\s*0x[0-9a-fA-F]+\s*$' })
+            if ($hexLines.Count -ge 2) {
+                $valStr = ($hexLines[-2] -split ':')[-1].Trim()
                 return [Convert]::ToInt32($valStr, 16)
             }
         } catch { Write-KaanUiLog -Level "WARN" -Component "Power" -Message "powercfg sorgusu basarisiz ($Setting): $($_.Exception.Message)" }

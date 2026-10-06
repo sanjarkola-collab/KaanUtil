@@ -160,12 +160,15 @@
     if ($ClearRiskyExclusions) {
         Write-KaanUiLog -Level "INFO" -Component "Hardening" -Message "Defender muafiyetleri taranıyor..."
         if ($isDryRun) {
-            Write-KaanUiLog -Level "INFO" -Component "Hardening" -Message "[DryRun] Kök dizin ve %TEMP% Defender muafiyetleri temizlenecek."
+            Write-KaanUiLog -Level "INFO" -Component "Hardening" -Message "[DryRun] Kök dizin, Temp ve Downloads klasörü Defender muafiyetleri temizlenecek."
         } else {
             try {
                 $pref = Get-MpPreference -ErrorAction SilentlyContinue
                 if ($pref -and $pref.ExclusionPath) {
-                    $riskyPatterns = @('^[A-Za-z]:\\?$', '(?i)\\Temp', '(?i)\\Downloads', '(?i)\\AppData\\Local\\Temp')
+                    # Whole path segments only: '\\Temp' also matched '\Templates', '\Temporary' or a
+                    # game folder such as 'D:\Games\Tempest', and the removal cannot be undone.
+                    # '\Temp' as a segment also covers AppData\Local\Temp and Windows\Temp.
+                    $riskyPatterns = @('^[A-Za-z]:\\?$', '(?i)\\Temp(\\|$)', '(?i)\\Downloads(\\|$)')
                     foreach ($ep in $pref.ExclusionPath) {
                         foreach ($rp in $riskyPatterns) {
                             # CultureInvariant: 5.1 + tr-TR'de 'I:\' -match '^[A-Za-z]:\\?$' False doner (I/ı).

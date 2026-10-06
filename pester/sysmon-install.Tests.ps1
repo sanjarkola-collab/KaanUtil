@@ -15,6 +15,7 @@ BeforeAll {
     function Get-KaanRepoHubPath { param([string]$Repo, [string]$RelativePath) }
     function Set-KaanSecureDirectory { param([string]$Path, [string]$Component, [switch]$DryRun) $null = New-Item -ItemType Directory -Path $Path -Force; $true }
     function Test-KaanDownloadIntegrity { param($Path, [switch]$RequireSignature, $ExpectedSigner, $MinimumBytes, $Component, $ExpectedSha256) }
+    function Get-KaanSysmonStatus { [pscustomobject]@{ Installed = $false } }
 
     $script:manifest = Get-Content -LiteralPath (Join-Path $script:repoRoot 'assets\offline\manifest.json') -Raw -Encoding UTF8 | ConvertFrom-Json
     $script:previousSync = $global:sync
@@ -42,6 +43,7 @@ Describe "Install-KaanSysmon" {
         Mock Test-KaanDownloadIntegrity { $true }
         Mock Start-Process { [pscustomobject]@{ ExitCode = 0 } }
         Mock Invoke-WebRequest { throw 'no network in tests' }
+        Mock Get-KaanSysmonStatus { [pscustomobject]@{ Installed = $false } }
     }
 
     Context "rule set" {
@@ -57,6 +59,18 @@ Describe "Install-KaanSysmon" {
 
             Should -Invoke Invoke-WebRequest -Times 0 -Exactly
             Should -Invoke Start-Process -Times 1 -Exactly -ParameterFilter { $ArgumentList -like '*-i "*sysmon-modular-sysmonconfig.xml"' }
+        }
+
+        It "updates the configuration of an installed Sysmon with -c instead of installing again" {
+            # Switching rule sets in the 'Sysmon Kural Seti' group, or applying one again, runs on
+            # an installed Sysmon, where -i is refused and the rule set did not change
+            Set-TestSync -KaanRoot $script:repoRoot -Offline $true
+            Mock Get-KaanSysmonStatus { [pscustomobject]@{ Installed = $true } }
+
+            Install-KaanSysmon -RuleSet 'Modular' | Should -BeTrue
+
+            Should -Invoke Start-Process -Times 1 -Exactly -ParameterFilter { $ArgumentList -like '-accepteula -c "*sysmon-modular-sysmonconfig.xml"' }
+            Should -Invoke Start-Process -Times 0 -Exactly -ParameterFilter { $ArgumentList -like '*-i *' }
         }
 
         It "does not install Sysmon without the requested rule set" {

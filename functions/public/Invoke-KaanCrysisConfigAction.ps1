@@ -21,9 +21,17 @@
 
     $latencies = New-Object System.Collections.Generic.List[double]
     try {
-        foreach ($reply in @(Test-Connection -ComputerName "1.1.1.1" -Count $PingCount -ErrorAction Stop)) {
+        # A lost reply is skipped, not counted: PowerShell 7 returns it as Status TimedOut with
+        # Latency 0, which pulled the average down; 5.1 raises an error for it, which with
+        # -ErrorAction Stop threw the replies that did arrive away too.
+        foreach ($reply in @(Test-Connection -ComputerName "1.1.1.1" -Count $PingCount -ErrorAction SilentlyContinue)) {
+            if ($reply.PSObject.Properties["Status"] -and [string]$reply.Status -ne "Success") { continue }
+            if ($reply.PSObject.Properties["StatusCode"] -and $null -ne $reply.StatusCode -and [int]$reply.StatusCode -ne 0) { continue }
             $value = if ($reply.PSObject.Properties["Latency"]) { $reply.Latency } else { $reply.ResponseTime }
             if ($null -ne $value -and [double]$value -ge 0) { $latencies.Add([double]$value) }
+        }
+        if ($latencies.Count -lt $PingCount) {
+            Write-KaanUiLog -Level "WARN" -Component "NetworkTest" -Message ("ICMP: {0} istekten {1} yanit alindi." -f $PingCount, $latencies.Count)
         }
     } catch {
         Write-KaanUiLog -Level "WARN" -Component "NetworkTest" -Message "ICMP ping olcumu tamamlanamadi: $($_.Exception.Message)"
@@ -477,6 +485,9 @@ function Invoke-KaanCrysisConfigAction {
                 0 { 'Devre Disi' }
                 1 { 'Aktif (Engelleme Modu)' }
                 2 { 'Denetim Kipi (Audit Mode)' }
+                # Set-MpPreference BlockDiskModificationOnly / AuditDiskModificationOnly
+                3 { 'Yalniz Disk Degisikligi Engelleme' }
+                4 { 'Yalniz Disk Degisikligi Denetimi' }
                 default { 'Defender Bilgisi Alinamadi' }
             }
             Write-KaanUiLog -Level "INFO" -Component "Ransomware" -Message "Windows Defender Fidye Korumasi (Controlled Folder Access): $cfa"

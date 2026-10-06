@@ -81,12 +81,12 @@
   },
   "WPFTweaksClearDefenderExclusions": {
     "Content": "Supheli Defender muafiyetlerini temizle",
-    "Description": "Kayit defteri ve Event ID 5007 gunluklerinden Defender muafiyetlerini cikarir, kullanici dizini ve indirilenler gibi riskli yollari kaldirir. GERI ALINAMAZ: silinen muafiyetler otomatik geri getirilemez, once liste raporlanir.",
+    "Description": "Defender yol muafiyetlerinden (ExclusionPath) bir surucunun tamamini (or. C:\\) veya bir Temp ya da Downloads klasorunu kapsayanlari kaldirir; kaldirilan her yol gunluge yazilir. Surec ve uzanti muafiyetlerine dokunmaz. GERI ALINAMAZ: silinen muafiyetler otomatik geri getirilemez.",
     "Icon": "🧹",
     "Chip": "hardening",
     "Tags": ["Security", "Irreversible"],
     "Risk": "irreversible",
-    "Source": "PrivescCheck Get-WindowsDefenderExclusion (registry + Event ID 5007 cift kaynak)",
+    "Source": "Invoke-KaanEndpointHardening -ClearRiskyExclusions: Get-MpPreference ExclusionPath + Remove-MpPreference (PrivescCheck Get-WindowsDefenderExclusion'dan uyarlandi; Event ID 5007 okunmaz)",
     "Panel": "0",
     "function": "Invoke-KaanCrysisTweak",
     "Type": "Checkbox",
@@ -122,8 +122,8 @@
     "Category": "Temel Cekirdek & Gecikme"
   },
   "WPFTweaksOptimizeTimerBcd": {
-    "Content": "Timer Resolution (0.5 ms hassasiyet)",
-    "Description": "GlobalTimerResolutionRequests=1 uygular. DIKKAT: bu kernel degeri YALNIZ Windows 11 ve Server 2022+ uzerinde vardir; Windows 10 kernellerinde sembol bulunmaz ve ayar hicbir sey yapmaz. Sistem surumu kontrol edilip Win10'da atlanir.",
+    "Content": "Global Timer Resolution istekleri (GlobalTimerResolutionRequests)",
+    "Description": "GlobalTimerResolutionRequests=1 uygular: bir surecin istedigi zamanlayici cozunurlugu (or. oyunun 0.5 ms istegi) sistem geneline uygulanir; ayarin kendisi cozunurluk istemez. DIKKAT: bu kernel degeri YALNIZ Windows 11 ve Server 2022+ uzerinde vardir; Win10'da atlanir. Ayrica BCD'de useplatformclock (HPET zorlamasi) tanimliysa silinir. Onceki degerler geri alma kaydina yazilir.",
     "Icon": "⏱",
     "Chip": "latency",
     "Tags": ["Kernel", "Latency", "Reboot", "Reversible"],
@@ -230,8 +230,8 @@
     ]
   },
   "WPFTweaksEnableLowLatencyNic": {
-    "Content": "NIC dusuk gecikme profili (RSS + olculu moderasyon)",
-    "Description": "RSS'i ACIK tutup taban islemciyi CPU 2'ye tasir ve Interrupt Moderation'i Medium yapar. RSS'i KAPATMAK veya moderasyonu Off yapmak yaygin ama olculmus sekilde YANLIS: Off modunda 30 saniyede 2,65 milyon kesme olusuyor ve tum NDIS DPC'leri CPU 0'a yigiliyor.",
+    "Content": "NIC RSS (Receive Side Scaling) acik",
+    "Description": "RSS'i destekleyen etkin fiziksel adaptorlerde RSS kapaliysa acar (onceki durum kaydedilir); zaten aciksa hicbir sey degistirmez. Taban islemci ve kesme moderasyonu bu ayarda DEGILDIR. RSS'i KAPATMAK yaygin ama olculmus sekilde YANLIS: tum NDIS DPC'leri CPU 0'a yigiliyor.",
     "Icon": "📡",
     "Chip": "network",
     "Tags": ["Network", "Latency", "Reversible"],
@@ -330,7 +330,7 @@
   },
   "WPFTweaksClassicContextMenu": {
     "Content": "Windows 11 Klasik Sag Tik Menusu & Yonetici PS",
-    "Description": "Windows 11'in 'Daha fazla secenek goster' menusunu atlayarak tam klasik sag tik menusunu acar ve klasorlere Yonetici PowerShell kisayolu ekler.",
+    "Description": "Windows 11'in 'Daha fazla secenek goster' menusunu atlayarak tam klasik sag tik menusunu acar ve klasor arka planina (bos alana sag tik) UAC onayli 'Yonetici PowerShell ile Buradan Ac' kisayolu ekler. Komut satirinda klasor yolu yoktur; adinda ' gecen klasorler komut calistiramaz.",
     "Icon": "🖱️",
     "Chip": "tweak",
     "Tags": ["Customization", "UI", "Reversible"],
@@ -668,7 +668,7 @@
     "Tags": ["AI", "Privacy", "24H2", "Reversible"],
     "Risk": "safe",
     "Source": "Microsoft Policy CSP WindowsAI (DisableAIDataAnalysis, AllowRecallEnablement)",
-    "Panel": "0",
+    "Panel": "1",
     "function": "Invoke-KaanCrysisTweak",
     "Type": "Checkbox",
     "Order": "21",
@@ -699,7 +699,7 @@
   },
   "WPFTweaksTcpNoDelayThrottling": {
     "Content": "QoS Ayrilabilir Bant Genisligi Sinirini Kaldir (NonBestEffortLimit=0)",
-    "Description": "Psched ilkesiyle QoS paket zamanlayicisinin ayirabilecegi bant genisligini %0 yapar. NetworkThrottlingIndex ve MMCSS Games degerleri bu ayarda DEGILDIR; tek sahipleri 'Zero-Ping & DPC Gecikme Optimizasyonu' (Set-KaanGamingLatency).",
+    "Description": "Psched ilkesiyle QoS paket zamanlayicisinin ayirabilecegi bant genisligini %0 yapar. NetworkThrottlingIndex ve MMCSS Games degerleri bu ayarda DEGILDIR: NetworkThrottlingIndex'in sahibi Set-KaanGamingLatency (terminal menusu), Games gorev profilinin tek sahibi 'MMCSS Games profili' ayaridir.",
     "Icon": "⚡",
     "Chip": "network",
     "Tags": ["Network", "Latency", "Reversible"],
