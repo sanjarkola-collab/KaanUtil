@@ -44,10 +44,18 @@ function Test-KaanTrustedStateFile {
 }
 
 function Read-KaanEndpointState {
-    $state = @{ Asr = @{}; Lsa = @{}; WDigest = @{}; Exclusions = [System.Collections.Generic.List[string]]::new() }
+    # Trusted = $false: the file is there but Test-KaanTrustedStateFile refuses it, so every bucket
+    # reads back empty. That is not "nothing recorded": callers must neither restore from, rewrite
+    # nor delete such a record.
+    $state = @{ Asr = @{}; Lsa = @{}; WDigest = @{}; Exclusions = [System.Collections.Generic.List[string]]::new(); Trusted = $true }
     $path = Get-KaanEndpointStatePath
     if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { return $state }
 
+    # Only a trusted file is believed, for every bucket: the undo replays each of them with admin
+    # rights (ASR actions, RunAsPPL, WDigest, exclusions), and every elevated rewrite writes them all
+    # back with an Administrators owner, which would turn a planted file into one the undo trusts.
+    # The owner is checked before the content is read.
+    $state.Trusted = ((Test-KaanTrustedStateFile -Path $path) -eq $true)
     try {
         $stored = Get-Content -LiteralPath $path -Raw -Encoding UTF8 | ConvertFrom-Json -ErrorAction Stop
         foreach ($property in @($stored.Asr.PSObject.Properties)) { $state.Asr[$property.Name] = $property.Value }
@@ -59,21 +67,24 @@ function Read-KaanEndpointState {
         }
         # Exclusions (silinen Defender yol muafiyetleri) da surum 2'ye sonradan eklendi;
         # alan yoksa bos liste kalir. Bos/null ogeler atlanir.
-        # Only a trusted file's exclusions are believed: every elevated rewrite (ASR / LSA Save and
-        # Restore included) writes this list back, and that would turn a planted file into one the
-        # undo trusts. Asr / Lsa / WDigest are read as before.
         if ($null -ne $stored.Exclusions) {
-            $items = @($stored.Exclusions | Where-Object { $null -ne $_ -and -not [string]::IsNullOrEmpty([string]$_) })
-            if ($items.Count -gt 0) {
-                if (Test-KaanTrustedStateFile -Path $path) {
-                    foreach ($item in $items) { $state.Exclusions.Add([string]$item) }
-                } else {
-                    Write-KaanUiLog -Level "WARN" -Component "Hardening" -Message "Endpoint geri alma kaydi guvenilir degil; kayitli Defender muafiyetleri yok sayildi."
-                }
+            foreach ($item in @($stored.Exclusions | Where-Object { $null -ne $_ -and -not [string]::IsNullOrEmpty([string]$_) })) {
+                $state.Exclusions.Add([string]$item)
             }
         }
     } catch {
         Write-KaanUiLog -Level "WARN" -Component "Hardening" -Message "Endpoint geri alma durumu okunamadi: $($_.Exception.Message)"
+    }
+
+    # Emptied after the try: a read that failed half way must not hand back part of an untrusted file
+    if (-not $state.Trusted) {
+        if (($state.Asr.Count + $state.Lsa.Count + $state.WDigest.Count + $state.Exclusions.Count) -gt 0) {
+            Write-KaanUiLog -Level "WARN" -Component "Hardening" -Message "Endpoint geri alma kaydi guvenilir degil; kayitli ASR/LSA/WDigest durumu ve Defender muafiyetleri yok sayildi."
+        }
+        $state.Asr = @{}
+        $state.Lsa = @{}
+        $state.WDigest = @{}
+        $state.Exclusions.Clear()
     }
     return $state
 }
@@ -135,33 +146,38 @@ function Save-KaanEndpointState {
         [string[]]$ExclusionPaths = @()
     )
 
-    # A recorded exclusion is re-added with admin rights by the undo. The state directory inherits
-    # the right to create files for standard users, so it is locked down BEFORE anything is read
-    # or written; without that the record cannot be trusted and nothing is removed.
-    if (@($ExclusionPaths | Where-Object { Test-KaanRiskyExclusionPath -Path $_ }).Count -gt 0) {
-        $secured = Set-KaanSecureDirectory -Path (Split-Path -Parent (Get-KaanEndpointStatePath)) -Component "Hardening"
-        if ($secured -ne $true) {
-            Write-KaanUiLog -Level "ERROR" -Component "Hardening" -Message "Endpoint geri alma kaydi dizini sertlestirilemedi; Defender muafiyetleri icin kayit olusturulmadi."
-            return $false
-        }
+    # Every bucket of the record is replayed with admin rights by the undo (ASR actions, RunAsPPL,
+    # WDigest, exclusions). The state directory inherits the right to create files for standard
+    # users, so it is locked down BEFORE anything is read or written; without that the record
+    # cannot be trusted, nothing is saved and the caller does not make the change it guards.
+    $secured = Set-KaanSecureDirectory -Path (Split-Path -Parent (Get-KaanEndpointStatePath)) -Component "Hardening"
+    if ($secured -ne $true) {
+        Write-KaanUiLog -Level "ERROR" -Component "Hardening" -Message "Endpoint geri alma kaydi dizini sertlestirilemedi; onceki durum kaydi olusturulmadi."
+        return $false
+    }
 
-        # A record planted before the lock-down (owner: someone else) must not be read, merged with
-        # the new paths and written back by this elevated process: that would make it look trusted.
-        # It is set aside, not deleted, and the new record starts empty.
-        $existingStatePath = Get-KaanEndpointStatePath
-        if ((Test-Path -LiteralPath $existingStatePath -PathType Leaf) -and -not (Test-KaanTrustedStateFile -Path $existingStatePath)) {
-            $asideName = "{0}.untrusted-{1}" -f (Split-Path -Leaf $existingStatePath), (Get-Date -Format 'yyyyMMddHHmmss')
-            try {
-                Rename-Item -LiteralPath $existingStatePath -NewName $asideName -ErrorAction Stop
-                Write-KaanUiLog -Level "WARN" -Component "Hardening" -Message "Guvenilmeyen endpoint geri alma kaydi kenara alindi: $asideName"
-            } catch {
-                Write-KaanUiLog -Level "ERROR" -Component "Hardening" -Message "Guvenilmeyen endpoint geri alma kaydi kenara alinamadi; Defender muafiyetleri icin kayit olusturulmadi: $($_.Exception.Message)"
-                return $false
-            }
+    # A record planted before the lock-down (owner: someone else) must not be read, merged with
+    # the new entries and written back by this elevated process: that would make it look trusted.
+    # It is set aside, not deleted, and the new record starts empty.
+    $existingStatePath = Get-KaanEndpointStatePath
+    if ((Test-Path -LiteralPath $existingStatePath -PathType Leaf) -and -not (Test-KaanTrustedStateFile -Path $existingStatePath)) {
+        $asideName = "{0}.untrusted-{1}" -f (Split-Path -Leaf $existingStatePath), (Get-Date -Format 'yyyyMMddHHmmss')
+        try {
+            Rename-Item -LiteralPath $existingStatePath -NewName $asideName -ErrorAction Stop
+            Write-KaanUiLog -Level "WARN" -Component "Hardening" -Message "Guvenilmeyen endpoint geri alma kaydi kenara alindi: $asideName"
+        } catch {
+            Write-KaanUiLog -Level "ERROR" -Component "Hardening" -Message "Guvenilmeyen endpoint geri alma kaydi kenara alinamadi; onceki durum kaydi olusturulmadi: $($_.Exception.Message)"
+            return $false
         }
     }
 
     $state = Read-KaanEndpointState
+    # Still untrusted (the file came back, or the owner check failed this time): it reads back empty,
+    # and writing the new entries over it would silently drop whatever it holds
+    if (-not $state.Trusted) {
+        Write-KaanUiLog -Level "ERROR" -Component "Hardening" -Message "Endpoint geri alma kaydi guvenilir degil; onceki durum kaydi olusturulmadi."
+        return $false
+    }
     if ($AsrGuids.Count -gt 0) {
         $preference = Get-MpPreference -ErrorAction Stop
         $existingIds = @($preference.AttackSurfaceReductionRules_Ids)
@@ -236,19 +252,23 @@ function Restore-KaanEndpointState {
         [switch]$DryRun
     )
 
-    # Re-adding exclusions runs Add-MpPreference with admin rights on what the record says. The
-    # directory is locked down and the file's owner checked BEFORE the record is read (a check
-    # after reading would leave a window to swap the file), and only then is the record believed.
-    $exclusionsTrusted = $true
-    if ($IncludeExclusions -and -not $DryRun) {
-        $stateDirectory = Split-Path -Parent (Get-KaanEndpointStatePath)
-        $exclusionsTrusted = ((Set-KaanSecureDirectory -Path $stateDirectory -Component "Hardening") -eq $true)
-        if ($exclusionsTrusted -and (Test-Path -LiteralPath (Get-KaanEndpointStatePath) -PathType Leaf)) {
-            $exclusionsTrusted = ((Test-KaanTrustedStateFile -Path (Get-KaanEndpointStatePath)) -eq $true)
-        }
+    # Every bucket is replayed with admin rights on what the record says (Set/Remove-MpPreference,
+    # RunAsPPL, WDigest, Add-MpPreference). The directory is locked down BEFORE the record is read,
+    # so the file cannot be swapped after Read-KaanEndpointState has checked its owner.
+    $directorySecured = $true
+    if (-not $DryRun) {
+        $directorySecured = ((Set-KaanSecureDirectory -Path (Split-Path -Parent (Get-KaanEndpointStatePath)) -Component "Hardening") -eq $true)
     }
 
     $state = Read-KaanEndpointState
+    # An untrusted record reads back empty. That is not "nothing recorded" (which would report the
+    # exclusions as restored and delete the file once every bucket is empty): it is a failure, also
+    # in DryRun, and the record is left exactly as found. Writing it back from this elevated process
+    # would give a planted file an Administrators owner, and the next undo would believe it.
+    if (-not $directorySecured -or -not $state.Trusted) {
+        Write-KaanUiLog -Level "ERROR" -Component "Hardening" -Message "Endpoint geri alma kaydi guvenilir degil (sahip/dizin); ASR/LSA/WDigest ve Defender muafiyetleri geri alinmadi."
+        return $false
+    }
     $success = $true
 
     foreach ($guid in @($AsrGuids | Select-Object -Unique)) {
@@ -329,12 +349,8 @@ function Restore-KaanEndpointState {
     }
 
     if ($IncludeExclusions) {
-        # First: Read-KaanEndpointState returns an empty list for an untrusted file, so asking
-        # "is there anything recorded" before this would report success for a record nobody trusts
-        if (-not $DryRun -and -not $exclusionsTrusted) {
-            Write-KaanUiLog -Level "ERROR" -Component "Hardening" -Message "Endpoint geri alma kaydi guvenilir degil (sahip/dizin); Defender muafiyetleri geri eklenmedi."
-            $success = $false
-        } elseif ($state.Exclusions.Count -eq 0) {
+        # An untrusted record never gets here (see above), so an empty list really is nothing recorded
+        if ($state.Exclusions.Count -eq 0) {
             Write-KaanUiLog -Level "INFO" -Component "Hardening" -Message "Geri getirilecek kayitli Defender muafiyeti yok."
         } elseif ($DryRun) {
             foreach ($exclusionPath in @($state.Exclusions)) {
@@ -365,9 +381,7 @@ function Restore-KaanEndpointState {
         }
     }
 
-    # An untrusted record is left exactly as found: writing it back from this elevated process would
-    # give a planted file an Administrators owner, and the next undo would believe it.
-    if (-not $DryRun -and $exclusionsTrusted) {
+    if (-not $DryRun) {
         if ($state.Asr.Count -eq 0 -and $state.Lsa.Count -eq 0 -and $state.WDigest.Count -eq 0 -and $state.Exclusions.Count -eq 0) {
             Remove-Item -LiteralPath (Get-KaanEndpointStatePath) -Force -ErrorAction SilentlyContinue
         } else {

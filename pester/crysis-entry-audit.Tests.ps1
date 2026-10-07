@@ -12,7 +12,7 @@ BeforeAll {
     foreach ($name in @(
             'Get-DnsClientServerAddress', 'Get-DnsClientDohServerAddress', 'Set-DnsClientDohServerAddress',
             'Add-DnsClientDohServerAddress', 'Set-DnsClientServerAddress', 'Clear-DnsClientCache', 'Get-NetAdapter',
-            'Confirm-SecureBootUEFI', 'Get-Tpm', 'Get-MpPreference', 'Remove-MpPreference', 'Add-MpPreference')) {
+            'Confirm-SecureBootUEFI', 'Get-Tpm', 'Get-MpPreference', 'Remove-MpPreference', 'Add-MpPreference', 'Set-MpPreference')) {
         if (-not (Get-Command -Name $name -ErrorAction SilentlyContinue)) {
             New-Item -Path "function:global:$name" -Value ([scriptblock]::Create('param([Parameter(ValueFromRemainingArguments = $true)]$Rest)')) -Force | Out-Null
         }
@@ -568,10 +568,10 @@ Describe "Endpoint state: removed Defender exclusions" {
         @((Read-KaanEndpointState).Exclusions) | Should -Be @('C:\')
     }
 
-    It "does not touch the directory when there is no risky path to record" {
+    It "still locks the directory down when there is no risky path to record: the record is read and rewritten" {
         Save-KaanEndpointState -ExclusionPaths @('D:\Tools') | Should -BeTrue
 
-        Should -Invoke Set-KaanSecureDirectory -Times 0 -Exactly
+        Should -Invoke Set-KaanSecureDirectory -Times 1 -Exactly
         @((Read-KaanEndpointState).Exclusions).Count | Should -Be 0
     }
 
@@ -608,7 +608,7 @@ Describe "Endpoint state: removed Defender exclusions" {
         @((Read-KaanEndpointState).Exclusions) | Should -Be @('C:\', 'D:\Downloads')
     }
 
-    It "ignores the exclusions of an untrusted record with one warning, and still reads the rest" {
+    It "ignores every bucket of an untrusted record with one warning, and says it is untrusted" {
         [System.IO.File]::WriteAllText($script:endpointStateFile, '{"Version":2,"Asr":{},"Lsa":{"RunAsPPL":{"Exists":true,"Value":2}},"WDigest":{},"Exclusions":["C:\\"]}')
         Mock Test-KaanTrustedStateFile { $false }
         Mock Write-KaanUiLog { }
@@ -616,7 +616,8 @@ Describe "Endpoint state: removed Defender exclusions" {
         $state = Read-KaanEndpointState
 
         $state.Exclusions.Count | Should -Be 0
-        $state.Lsa.ContainsKey('RunAsPPL') | Should -BeTrue
+        $state.Lsa.ContainsKey('RunAsPPL') | Should -BeFalse
+        $state.Trusted | Should -BeFalse
         Should -Invoke Write-KaanUiLog -Times 1 -Exactly -ParameterFilter { $Level -eq 'WARN' -and $Message -like '*guvenilir degil*yok sayildi*' }
     }
 
@@ -775,6 +776,213 @@ Describe "Endpoint state file trust" {
 
     It "does not trust a file that is not there" {
         Test-KaanTrustedStateFile -Path "$script:trustFile.missing" | Should -BeFalse
+    }
+}
+
+Describe "Endpoint state: ASR / LSA / WDigest record trust" {
+    BeforeAll {
+        . (Join-Path $script:repoRoot "functions\private\Set-KaanEndpointState.ps1")
+        . (Join-Path $script:repoRoot "functions\private\Set-KaanSecureDirectory.ps1")
+        . (Join-Path $script:repoRoot "functions\public\Undo-KaanEndpointHardening.ps1")
+        $script:asrGuid = '9e6c4e1f-7d60-472f-ba1a-a39ef669e4b2'
+        # An undo that turns the LSASS ASR rule off and deletes RunAsPPL / turns WDigest on: what a
+        # standard user would plant. Owned by Administrators, the same content is a real record.
+        $script:plantedRecord = '{"Version":2,"Asr":{"9e6c4e1f-7d60-472f-ba1a-a39ef669e4b2":{"Exists":true,"Action":0}},"Lsa":{"RunAsPPL":{"Exists":false,"Value":null},"RunAsPPLBoot":{"Exists":false,"Value":null}},"WDigest":{"UseLogonCredential":{"Exists":true,"Value":1}},"Exclusions":[]}'
+        $script:standardUserSid = 'S-1-5-21-1111111111-2222222222-3333333333-1001'
+    }
+
+    BeforeEach {
+        # A temp file stands in for the record. The real Test-KaanTrustedStateFile runs against a mocked
+        # ACL whose owner is $script:stateAcl.Owner; Write-KaanEndpointState's Set-Acl makes it
+        # Administrators. No real ACL, registry value or Defender setting is read or changed.
+        $script:endpointStateFile = Join-Path ([System.IO.Path]::GetTempPath()) "kaan-endpoint-trust-$([guid]::NewGuid().ToString('N')).json"
+        $script:stateAcl = @{ Owner = $script:standardUserSid }
+        $script:order = [System.Collections.Generic.List[string]]::new()
+        Mock Get-KaanEndpointStatePath { $script:endpointStateFile }
+        Mock Set-KaanSecureDirectory { $script:order.Add('secure'); $true }
+        Mock Get-Acl {
+            $script:order.Add('acl')
+            $fake = [pscustomobject]@{ OwnerSid = $script:stateAcl.Owner; NewOwner = $null }
+            Add-Member -InputObject $fake -MemberType ScriptMethod -Name GetOwner -Value { param($targetType) [pscustomobject]@{ Value = $this.OwnerSid } }
+            Add-Member -InputObject $fake -MemberType ScriptMethod -Name SetOwner -Value { param($sid) $this.NewOwner = $sid.Value }
+            $fake
+        }
+        Mock Set-Acl { $script:stateAcl.Owner = $AclObject.NewOwner }
+        # What is on the machine now: the rule in Block (1), RunAsPPL 2, WDigest off
+        Mock Get-MpPreference { [pscustomobject]@{ AttackSurfaceReductionRules_Ids = @($script:asrGuid); AttackSurfaceReductionRules_Actions = @(1) } }
+        Mock Set-MpPreference { }
+        Mock Remove-MpPreference { }
+        Mock Get-ItemProperty { [pscustomobject]@{ RunAsPPL = 2; RunAsPPLBoot = 2; UseLogonCredential = 0 } }
+        Mock Set-ItemProperty { }
+        Mock Remove-ItemProperty { }
+        Mock Write-KaanUiLog { }
+    }
+
+    AfterEach {
+        Get-ChildItem -Path "$script:endpointStateFile*" -Force -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
+    }
+
+    It "reads none of the ASR / LSA / WDigest entries of an untrusted record, with one warning" {
+        [System.IO.File]::WriteAllText($script:endpointStateFile, $script:plantedRecord)
+
+        $state = Read-KaanEndpointState
+
+        $state.Trusted | Should -BeFalse
+        $state.Asr.Count | Should -Be 0
+        $state.Lsa.Count | Should -Be 0
+        $state.WDigest.Count | Should -Be 0
+        Should -Invoke Write-KaanUiLog -Times 1 -Exactly -ParameterFilter { $Level -eq 'WARN' -and $Message -like '*guvenilir degil*ASR/LSA/WDigest*yok sayildi*' }
+    }
+
+    It "reads every entry of a record owned by Administrators" {
+        $script:stateAcl.Owner = 'S-1-5-32-544'
+        [System.IO.File]::WriteAllText($script:endpointStateFile, $script:plantedRecord)
+
+        $state = Read-KaanEndpointState
+
+        $state.Trusted | Should -BeTrue
+        $state.Asr[$script:asrGuid].Action | Should -Be 0
+        $state.Lsa.ContainsKey('RunAsPPL') | Should -BeTrue
+        $state.WDigest['UseLogonCredential'].Value | Should -Be 1
+    }
+
+    It "restores nothing from an untrusted record for <Name>, fails, and leaves it byte for byte" -TestCases @(
+        @{ Name = 'ASR'; Splat = @{ AsrGuids = @('9e6c4e1f-7d60-472f-ba1a-a39ef669e4b2') } }
+        @{ Name = 'LSA'; Splat = @{ IncludeLsa = $true } }
+        @{ Name = 'WDigest'; Splat = @{ IncludeWDigest = $true } }
+        @{ Name = 'the full undo scope'; Splat = @{ AsrGuids = @('9e6c4e1f-7d60-472f-ba1a-a39ef669e4b2'); IncludeLsa = $true; IncludeWDigest = $true } }
+    ) {
+        [System.IO.File]::WriteAllText($script:endpointStateFile, $script:plantedRecord)
+        $before = [System.Convert]::ToBase64String([System.IO.File]::ReadAllBytes($script:endpointStateFile))
+
+        Restore-KaanEndpointState @Splat | Should -BeFalse
+
+        Should -Invoke Set-MpPreference -Times 0 -Exactly
+        Should -Invoke Remove-MpPreference -Times 0 -Exactly
+        Should -Invoke Set-ItemProperty -Times 0 -Exactly
+        Should -Invoke Remove-ItemProperty -Times 0 -Exactly
+        # Not rewritten with an Administrators owner, and not deleted as "nothing left"
+        Should -Invoke Set-Acl -Times 0 -Exactly
+        [System.Convert]::ToBase64String([System.IO.File]::ReadAllBytes($script:endpointStateFile)) | Should -Be $before
+        # One error naming the cause, not "no earlier state recorded"
+        Should -Invoke Write-KaanUiLog -Times 1 -Exactly -ParameterFilter { $Level -eq 'ERROR' -and $Message -like '*guvenilir degil*' }
+        Should -Invoke Write-KaanUiLog -Times 0 -Exactly -ParameterFilter { $Message -like '*onceki durum kaydi yok*' }
+    }
+
+    It "fails a DryRun over an untrusted record too, without locking anything down" {
+        [System.IO.File]::WriteAllText($script:endpointStateFile, $script:plantedRecord)
+
+        Restore-KaanEndpointState -AsrGuids @($script:asrGuid) -IncludeLsa -IncludeWDigest -DryRun | Should -BeFalse
+
+        Should -Invoke Set-KaanSecureDirectory -Times 0 -Exactly
+        Should -Invoke Write-KaanUiLog -Times 0 -Exactly -ParameterFilter { "$Message".StartsWith('[DryRun]') }
+        Should -Invoke Write-KaanUiLog -Times 1 -Exactly -ParameterFilter { $Level -eq 'ERROR' -and $Message -like '*guvenilir degil*' }
+    }
+
+    It "locks the state directory down before it checks the owner, then restores a trusted record" {
+        $script:stateAcl.Owner = 'S-1-5-32-544'
+        [System.IO.File]::WriteAllText($script:endpointStateFile, $script:plantedRecord)
+
+        Restore-KaanEndpointState -IncludeLsa | Should -BeTrue
+
+        Should -Invoke Set-KaanSecureDirectory -Times 1 -Exactly -ParameterFilter {
+            $Path -eq (Split-Path -Parent $script:endpointStateFile) -and $Component -eq 'Hardening'
+        }
+        $script:order[0] | Should -Be 'secure'
+        $script:order | Should -Contain 'acl'
+        Should -Invoke Remove-ItemProperty -Times 1 -Exactly -ParameterFilter { $Name -eq 'RunAsPPL' }
+        # ASR / WDigest were not asked for and stay recorded
+        $state = Read-KaanEndpointState
+        $state.Lsa.Count | Should -Be 0
+        $state.Asr.ContainsKey($script:asrGuid) | Should -BeTrue
+        $state.WDigest.ContainsKey('UseLogonCredential') | Should -BeTrue
+    }
+
+    It "restores nothing, not even from a trusted record, when the state directory cannot be locked down" {
+        $script:stateAcl.Owner = 'S-1-5-32-544'
+        [System.IO.File]::WriteAllText($script:endpointStateFile, $script:plantedRecord)
+        $before = [System.Convert]::ToBase64String([System.IO.File]::ReadAllBytes($script:endpointStateFile))
+        Mock Set-KaanSecureDirectory { $false }
+
+        Restore-KaanEndpointState -AsrGuids @($script:asrGuid) -IncludeLsa -IncludeWDigest | Should -BeFalse
+
+        Should -Invoke Set-MpPreference -Times 0 -Exactly
+        Should -Invoke Remove-ItemProperty -Times 0 -Exactly
+        Should -Invoke Set-ItemProperty -Times 0 -Exactly
+        [System.Convert]::ToBase64String([System.IO.File]::ReadAllBytes($script:endpointStateFile)) | Should -Be $before
+    }
+
+    It "saves nothing and fails when the state directory cannot be locked down" {
+        Mock Set-KaanSecureDirectory { $false }
+
+        Save-KaanEndpointState -AsrGuids @($script:asrGuid) -IncludeLsa -IncludeWDigest | Should -BeFalse
+
+        Test-Path -LiteralPath $script:endpointStateFile | Should -BeFalse
+        Should -Invoke Get-MpPreference -Times 0 -Exactly
+        Should -Invoke Get-ItemProperty -Times 0 -Exactly
+    }
+
+    It "locks the state directory down before an LSA save checks and reads the record" {
+        $script:stateAcl.Owner = 'S-1-5-32-544'
+        [System.IO.File]::WriteAllText($script:endpointStateFile, '{"Version":2,"Asr":{},"Lsa":{},"WDigest":{},"Exclusions":[]}')
+
+        Save-KaanEndpointState -IncludeLsa | Should -BeTrue
+
+        Should -Invoke Set-KaanSecureDirectory -Times 1 -Exactly -ParameterFilter {
+            $Path -eq (Split-Path -Parent $script:endpointStateFile) -and $Component -eq 'Hardening'
+        }
+        $script:order[0] | Should -Be 'secure'
+        (Read-KaanEndpointState).Lsa['RunAsPPL'].Value | Should -Be 2
+    }
+
+    It "sets an untrusted record aside instead of merging into it: its values are not laundered" {
+        [System.IO.File]::WriteAllText($script:endpointStateFile, $script:plantedRecord)
+
+        Save-KaanEndpointState -AsrGuids @($script:asrGuid) -IncludeLsa -IncludeWDigest | Should -BeTrue
+
+        # The planted record is kept next to it, not deleted
+        $aside = @(Get-ChildItem -Path "$script:endpointStateFile.untrusted-*" -Force)
+        $aside.Count | Should -Be 1
+        [System.IO.File]::ReadAllText($aside[0].FullName) | Should -Be $script:plantedRecord
+        # The new record (Administrators-owned now) holds what is on the machine, not what was planted
+        $state = Read-KaanEndpointState
+        $state.Trusted | Should -BeTrue
+        $state.Asr[$script:asrGuid].Action | Should -Be 1
+        $state.Lsa['RunAsPPL'].Exists | Should -BeTrue
+        $state.Lsa['RunAsPPL'].Value | Should -Be 2
+        $state.WDigest['UseLogonCredential'].Value | Should -Be 0
+
+        # And the undo from it puts those values back: no rule set to off, no RunAsPPL deleted
+        Restore-KaanEndpointState -AsrGuids @($script:asrGuid) -IncludeLsa -IncludeWDigest | Should -BeTrue
+        Should -Invoke Set-MpPreference -Times 1 -Exactly
+        Should -Invoke Set-MpPreference -Times 0 -Exactly -ParameterFilter { @($AttackSurfaceReductionRules_Actions | ForEach-Object { [int]$_ }) -contains 0 }
+        Should -Invoke Remove-ItemProperty -Times 0 -Exactly
+        Should -Invoke Set-ItemProperty -Times 1 -Exactly -ParameterFilter { $Name -eq 'RunAsPPL' -and $Value -eq 2 }
+        Should -Invoke Set-ItemProperty -Times 1 -Exactly -ParameterFilter { $Name -eq 'UseLogonCredential' -and $Value -eq 0 }
+    }
+
+    It "does not write over a record that is still untrusted after setting it aside" {
+        [System.IO.File]::WriteAllText($script:endpointStateFile, $script:plantedRecord)
+        $before = [System.Convert]::ToBase64String([System.IO.File]::ReadAllBytes($script:endpointStateFile))
+        # Reports success, but the file is still there (put back, or the move raced)
+        Mock Rename-Item { }
+
+        Save-KaanEndpointState -IncludeLsa | Should -BeFalse
+
+        Should -Invoke Set-Acl -Times 0 -Exactly
+        [System.Convert]::ToBase64String([System.IO.File]::ReadAllBytes($script:endpointStateFile)) | Should -Be $before
+        Should -Invoke Write-KaanUiLog -Times 1 -Exactly -ParameterFilter { $Level -eq 'ERROR' -and $Message -like '*guvenilir degil*' }
+    }
+
+    It "does not report the endpoint undo as done over an untrusted record" {
+        $global:sync = [hashtable]::Synchronized(@{ DryRun = $false })
+        [System.IO.File]::WriteAllText($script:endpointStateFile, $script:plantedRecord)
+
+        Undo-KaanEndpointHardening -AsrRuleKeys @('BlockLsassCredentialTheft') -DisableLsaProtection | Should -BeFalse
+
+        Should -Invoke Set-MpPreference -Times 0 -Exactly
+        Should -Invoke Remove-ItemProperty -Times 0 -Exactly
+        Should -Invoke Write-KaanUiLog -Times 0 -Exactly -ParameterFilter { $Level -eq 'SUCCESS' }
     }
 }
 
