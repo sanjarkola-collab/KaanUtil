@@ -165,18 +165,19 @@
             try {
                 $pref = Get-MpPreference -ErrorAction SilentlyContinue
                 if ($pref -and $pref.ExclusionPath) {
-                    # Whole path segments only: '\\Temp' also matched '\Templates', '\Temporary' or a
-                    # game folder such as 'D:\Games\Tempest', and the removal cannot be undone.
-                    # '\Temp' as a segment also covers AppData\Local\Temp and Windows\Temp.
-                    $riskyPatterns = @('^[A-Za-z]:\\?$', '(?i)\\Temp(\\|$)', '(?i)\\Downloads(\\|$)')
+                    # What counts as risky is Test-KaanRiskyExclusionPath (whole path segments only: a
+                    # game folder such as 'D:\Games\Tempest' stays). A removed path is re-added from the
+                    # record by the undo, so collect first, save, then remove: only a recorded path is restorable.
+                    $riskyPaths = [System.Collections.Generic.List[string]]::new()
                     foreach ($ep in $pref.ExclusionPath) {
-                        foreach ($rp in $riskyPatterns) {
-                            # CultureInvariant: 5.1 + tr-TR'de 'I:\' -match '^[A-Za-z]:\\?$' False doner (I/ı).
-                            if ([regex]::IsMatch($ep, $rp, 'IgnoreCase, CultureInvariant')) {
-                                Remove-MpPreference -ExclusionPath $ep -ErrorAction Stop
-                                Write-KaanUiLog -Level "SUCCESS" -Component "Hardening" -Message "Riskli Defender muafiyeti kaldırıldı: $ep"
-                                break
-                            }
+                        if (Test-KaanRiskyExclusionPath -Path ([string]$ep)) { $riskyPaths.Add([string]$ep) }
+                    }
+                    if ($riskyPaths.Count -gt 0) {
+                        $saveResult = Save-KaanEndpointState -ExclusionPaths $riskyPaths
+                        if ($saveResult -ne $true) { throw "Defender muafiyetleri icin onceki durum kaydi olusturulamadi." }
+                        foreach ($ep in $riskyPaths) {
+                            Remove-MpPreference -ExclusionPath $ep -ErrorAction Stop
+                            Write-KaanUiLog -Level "SUCCESS" -Component "Hardening" -Message "Riskli Defender muafiyeti kaldırıldı: $ep"
                         }
                     }
                 }

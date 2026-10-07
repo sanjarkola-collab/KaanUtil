@@ -210,6 +210,10 @@ function Invoke-KaanCrysisConfigAction {
             "StopDpi" { Unregister-KaanVpnGuard -DryRun:$isDryRun | Out-Null; Remove-KaanGoodbyeDpi -DryRun:$isDryRun }
             "RestoreDnsState" { Restore-KaanDnsState -DryRun:$isDryRun }
             "ResetDnsDhcp" { Reset-KaanDnsDhcp -DryRun:$isDryRun }
+            "RestoreDnsStateOrDhcp" {
+                if (Test-Path -LiteralPath (Get-KaanDnsStatePath) -PathType Leaf) { Restore-KaanDnsState -DryRun:$isDryRun }
+                else { Reset-KaanDnsDhcp -DryRun:$isDryRun }
+            }
             "ResetPagefile" { Reset-KaanPagefile -DryRun:$isDryRun }
             "RemoveCanarySentry" { Invoke-KaanCanarySentry -Decommission -DryRun:$isDryRun }
             "UninstallSysmon" { Uninstall-KaanSysmon -DryRun:$isDryRun }
@@ -229,7 +233,7 @@ function Invoke-KaanCrysisConfigAction {
         "WPFCrysisNextDnsDoH" { Set-KaanNextDnsDoH -DoHPolicy 2 -AllowFallbackToUdp $true -StrictNoLeak:$false -SaveState -DryRun:$isDryRun }
         # DoHPolicy=3 yalniz bu anahtarda; -StrictNoLeak onceki DNS durumunu da kaydeder.
         "WPFCrysisNextDnsStrict" { Set-KaanNextDnsDoH -DoHPolicy 3 -AllowFallbackToUdp $false -StrictNoLeak -DryRun:$isDryRun }
-        "WPFCrysisCloudflareDoH" { Set-KaanCloudflareDoH -AllowFallbackToUdp $true -DryRun:$isDryRun }
+        "WPFCrysisCloudflareDoH" { Set-KaanCloudflareDoH -AllowFallbackToUdp $true -SaveState -DryRun:$isDryRun }
         "WPFResetDnsDhcp" { Reset-KaanDnsDhcp -DryRun:$isDryRun }
         "WPFRunSpeedTest" { Measure-KaanNetworkQuality -DryRun:$isDryRun }
         "WPFRunCensorshipScan" { Test-KaanCensorshipPath -DryRun:$isDryRun }

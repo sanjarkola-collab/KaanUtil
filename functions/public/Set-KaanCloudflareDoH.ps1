@@ -6,6 +6,7 @@
     [CmdletBinding()]
     param(
         [bool]$AllowFallbackToUdp = $true,
+        [switch]$SaveState,
         [switch]$DryRun
     )
 
@@ -29,12 +30,34 @@
     }
 
     try {
+        # Adapters first: with none up the DoH registrations below would already be changed
+        # while the function reports failure (half an apply)
+        $adapters = @(Get-NetAdapter -Physical -ErrorAction SilentlyContinue | Where-Object { $_.Status -eq 'Up' })
+        if ($adapters.Count -eq 0) {
+            Write-Warning "Etkin fiziksel ag bagdastiricisi bulunamadi; Cloudflare DNS hicbir bagdastiriciya atanmadi."
+            return $false
+        }
+
+        $allDnsIps = @($primary4, $secondary4, $primary6, $secondary6)
+        if ($SaveState) {
+            # The record is the state before the FIRST change: a repeat apply must not overwrite it
+            $statePath = Get-KaanDnsStatePath
+            if (Test-Path -LiteralPath $statePath -PathType Leaf) {
+                Write-KaanUiLog -Level "INFO" -Component "DNS" -Message "Mevcut DNS geri alma kaydi korunuyor (ilk degisiklik oncesi durum)."
+            } else {
+                $saved = Save-KaanDnsState -Adapters $adapters -DohServerAddresses $allDnsIps -ConfigureBrowsers $false -IncludeStrictNoLeak $false
+                if ($saved -is [bool] -and -not $saved) {
+                    Write-Warning "Onceki DNS durumu guvenle kaydedilemedigi icin Cloudflare ayarlari uygulanmadi."
+                    return $false
+                }
+            }
+        }
+
         # -ErrorAction Stop inside each try: with SilentlyContinue a refused write still printed
         # [OK] and the function reported success with nothing applied
         $failures = 0
         $dohCmd = Get-Command "Add-DnsClientDohServerAddress" -ErrorAction SilentlyContinue
         if ($dohCmd) {
-            $allDnsIps = @($primary4, $secondary4, $primary6, $secondary6)
             foreach ($ip in $allDnsIps) {
                 try {
                     $existing = Get-DnsClientDohServerAddress -ServerAddress $ip -ErrorAction SilentlyContinue
@@ -51,11 +74,6 @@
             }
         }
 
-        $adapters = @(Get-NetAdapter -Physical -ErrorAction SilentlyContinue | Where-Object { $_.Status -eq 'Up' })
-        if ($adapters.Count -eq 0) {
-            Write-Warning "Etkin fiziksel ag bagdastiricisi bulunamadi; Cloudflare DNS hicbir bagdastiriciya atanmadi."
-            return $false
-        }
         foreach ($adapter in $adapters) {
             try {
                 $dnsServers = @($primary4, $secondary4, $primary6, $secondary6)

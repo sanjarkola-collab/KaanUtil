@@ -371,6 +371,8 @@ Describe "Turkish culture (tr-TR) case-insensitive matching" {
     Describe "Invoke-KaanEndpointHardening exclusion cleanup under tr-TR" {
         BeforeAll {
             . (Join-Path $script:repoRoot "functions\public\Invoke-KaanEndpointHardening.ps1")
+            # The cleanup decides with Test-KaanRiskyExclusionPath and records what it removes first
+            . (Join-Path $script:repoRoot "functions\private\Set-KaanEndpointState.ps1")
             # Shadow the Defender cmdlets so the test never touches the real preferences.
             function Get-MpPreference { [CmdletBinding()] param() }
             function Remove-MpPreference { [CmdletBinding()] param([string[]]$ExclusionPath) }
@@ -379,9 +381,11 @@ Describe "Turkish culture (tr-TR) case-insensitive matching" {
         It "removes a whole-drive I:\ exclusion" {
             Mock Get-MpPreference { [pscustomobject]@{ ExclusionPath = @('I:\', 'D:\Games') } }
             Mock Remove-MpPreference { }
+            Mock Save-KaanEndpointState { $true }
 
             Invoke-KaanEndpointHardening -AsrRuleKeys @() -ClearRiskyExclusions | Out-Null
 
+            Should -Invoke Save-KaanEndpointState -Times 1 -Exactly -ParameterFilter { @($ExclusionPaths) -contains 'I:\' }
             Should -Invoke Remove-MpPreference -Times 1 -Exactly -ParameterFilter { $ExclusionPath -contains 'I:\' }
             Should -Invoke Remove-MpPreference -Times 0 -Exactly -ParameterFilter { $ExclusionPath -contains 'D:\Games' }
         }

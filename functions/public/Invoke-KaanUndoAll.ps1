@@ -43,7 +43,7 @@
     Write-Host "  3. GoodbyeDPI servisi" -ForegroundColor White
     Write-Host "  4. DNS, DoH ve tarayıcı ilkeleri (durum kaydı varsa)" -ForegroundColor White
     Write-Host "  5. Canary işaret dosyaları" -ForegroundColor White
-    Write-Host "  Not: Önceden silinmiş Defender istisnaları ve geçici dosyalar geri getirilemez." -ForegroundColor Yellow
+    Write-Host "  Not: Silinmiş Defender istisnaları yalnız CrysisTweaks 'Seçilenleri Geri Al' ile kayıttan geri eklenir; geçici dosyalar geri getirilemez." -ForegroundColor Yellow
     Write-Host "  ---------------------------------------------------------------------------------" -ForegroundColor DarkGray
 
     if ($null -eq $sync.Form -and [Environment]::UserInteractive -and -not [Console]::IsInputRedirected) {

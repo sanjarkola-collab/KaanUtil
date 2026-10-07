@@ -103,8 +103,8 @@ function Invoke-KaanCrysisTweak {
         }
         "WPFTweaksClearDefenderExclusions" {
             if ($Undo) {
-                Write-KaanUiLog -Level "WARN" -Component "Tweaks" -Message "Silinen Defender istisnalari otomatik olarak geri getirilemez."
-                return $false
+                $restoreResult = Restore-KaanEndpointState -IncludeExclusions -DryRun:$isDryRun
+                if (Test-KaanActionFailed $restoreResult) { return $false }
             } else {
                 $hardeningResult = Invoke-KaanEndpointHardening -AsrRuleKeys @() -ClearRiskyExclusions -DryRun:$isDryRun
                 if (Test-KaanActionFailed $hardeningResult) { return $false }

@@ -217,7 +217,7 @@
     "Source": "functions/public/Invoke-KaanCensorshipScan.ps1 - SALT OKUNUR; TUI DNS menusu secenek 11 ile ayni tarama.",
     "function": "Invoke-KaanCrysisConfigAction",
     "Type": "Button",
-    "Order": "13",
+    "Order": "14",
     "Category": "01__Türkiye ISS Sansür Aşma Motoru (GoodbyeDPI)"
   },
   "WPFCrysisNextDnsDoH": {
@@ -233,7 +233,7 @@
     "Type": "Checkbox",
     "ExclusiveGroup": "DNS Yapilandirmasi",
     "Order": "1",
-    "Category": "02__Ağ, DNS & Şifreli Bağlantı"
+    "Category": "02__Şifreli DNS & VPN Koruması"
   },
   "WPFCrysisNextDnsStrict": {
     "Content": "NextDNS Sıkı DoH Uygula (Policy 3, UDP Geri Dönüş Kapalı)",
@@ -248,7 +248,7 @@
     "Type": "Checkbox",
     "ExclusiveGroup": "DNS Yapilandirmasi",
     "Order": "2",
-    "Category": "02__Ağ, DNS & Şifreli Bağlantı"
+    "Category": "02__Şifreli DNS & VPN Koruması"
   },
   "WPFCrysisCloudflareDoH": {
     "Content": "Cloudflare DoH Uygula (UDP Geri Dönüş Açık)",
@@ -263,7 +263,7 @@
     "Type": "Checkbox",
     "ExclusiveGroup": "DNS Yapilandirmasi",
     "Order": "3",
-    "Category": "02__Ağ, DNS & Şifreli Bağlantı"
+    "Category": "02__Şifreli DNS & VPN Koruması"
   },
   "WPFResetDnsDhcp": {
     "Content": "Etkin Bağdaştırıcı DNS Adreslerini DHCP'ye Döndür",
@@ -278,14 +278,14 @@
     "Type": "Checkbox",
     "ExclusiveGroup": "DNS Yapilandirmasi",
     "Order": "4",
-    "Category": "02__Ağ, DNS & Şifreli Bağlantı"
+    "Category": "02__Şifreli DNS & VPN Koruması"
   },
   "WPFKaanVpnGuardToggle": {
     "Type": "ToggleButton",
     "function": "Invoke-KaanCrysisConfigAction",
-    "Category": "02__Ağ, DNS & Şifreli Bağlantı",
+    "Category": "02__Şifreli DNS & VPN Koruması",
     "Content": [
-      "VPN Guard: AKTIF",
+      "VPN Guard: AKTİF",
       "VPN Guard: KAPALI"
     ],
     "Description": "WireGuard, OpenVPN, AnyConnect veya WARP tuneli acildiginda GoodbyeDPI servisini beklemeye alir; tunel kapaninca geri baslatir. Ayni WinDivert surucusunu iki uygulamanin paylasmasindan dogan kopmalari onler.",
@@ -308,8 +308,8 @@
     "Source": "SALT OKUNUR tarama - sistemi DEGISTIRMEZ (kural: bir tarama asla mutasyon yapmaz).",
     "function": "Invoke-KaanCrysisConfigAction",
     "Type": "Button",
-    "Order": "6",
-    "Category": "02__Ağ, DNS & Şifreli Bağlantı"
+    "Order": "1",
+    "Category": "03__Ağ Teşhisi & Hız Testi"
   },
   "WPFRunSpeedTest": {
     "Content": "Ping, Jitter ve Yaklaşık İndirme Hızını Ölç",
@@ -322,8 +322,8 @@
     "Source": "Measure-KaanNetworkQuality (functions/public/Invoke-KaanCrysisConfigAction.ps1) - SALT OKUNUR. Test-Connection ile 4 ICMP ornegi (kayip yanitlar ortalamaya katilmaz) ve Invoke-WebRequest ile speed.cloudflare.com'dan 5 MB indirme; olculemeyen deger bos kalir, sahte sonuc uretilmez.",
     "function": "Invoke-KaanCrysisConfigAction",
     "Type": "Button",
-    "Order": "7",
-    "Category": "02__Ağ, DNS & Şifreli Bağlantı"
+    "Order": "3",
+    "Category": "03__Ağ Teşhisi & Hız Testi"
   },
   "WPFRunFirewallScan": {
     "Content": "TCP/UDP Dinleyici ve Port Risk Göstergelerini Listele",
@@ -336,8 +336,8 @@
     "Source": "SALT OKUNUR envanter - guvenlik duvari kurali EKLEMEZ/SILMEZ.",
     "function": "Invoke-KaanCrysisConfigAction",
     "Type": "Button",
-    "Order": "8",
-    "Category": "02__Ağ, DNS & Şifreli Bağlantı"
+    "Order": "4",
+    "Category": "03__Ağ Teşhisi & Hız Testi"
   },
   "WPFRunDnsLeakTest": {
     "Content": "DNS Sızıntı Denetimi (DNS Leak Test)",
@@ -350,12 +350,12 @@
     "Source": "functions/public/Test-KaanDnsLeak.ps1 - SALT OKUNUR.",
     "function": "Invoke-KaanCrysisConfigAction",
     "Type": "Button",
-    "Order": "10",
-    "Category": "02__Ağ, DNS & Şifreli Bağlantı"
+    "Order": "2",
+    "Category": "03__Ağ Teşhisi & Hız Testi"
   },
   "WPFRunRansomwareCheck": {
     "Content": "Fidye Yazılımı Zırhı (CFA) Denetimi",
-    "Panel": "0",
+    "Panel": "1",
     "Description": "Windows Defender Denetimli Klasör Erişimi (Controlled Folder Access) ve Ransomware koruma durumunu sorgular.",
     "Icon": "🔎",
     "Chip": "diag",
@@ -364,12 +364,12 @@
     "Source": "SALT OKUNUR Defender sorgusu - CFA'yi ACMAZ, yalnizca mevcut durumu raporlar.",
     "function": "Invoke-KaanCrysisConfigAction",
     "Type": "Button",
-    "Order": "11",
-    "Category": "02__Ağ, DNS & Şifreli Bağlantı"
+    "Order": "6",
+    "Category": "05__Siber Güvenlik & Stealer Koruması"
   },
   "WPFPagefileOptimize": {
     "Content": "Sanal Bellek (Pagefile) 1.5x RAM Kilitle",
-    "Panel": "0",
+    "Panel": "1",
     "Description": "Sanal RAM boyutunu RAM miktarinin 1.5 katina statik kilitler (en az 2048 MB, maks bos diskin %20'si). Oyunlarda bellek fragmentasyonunu ve micro-stutter'i onler.",
     "Icon": "💾",
     "Chip": "tweak",
@@ -378,13 +378,13 @@
     "Source": "functions/public/Set-KaanPagefile.ps1. Degisiklik YENIDEN BASLATMA gerektirir; geri alma Geri Al ile yapilir (Reset-KaanPagefile: yedeklenen onceki ayar, yedek yoksa Windows otomatik yonetimi).",
     "function": "Invoke-KaanCrysisConfigAction",
     "Type": "Checkbox",
-    "Order": "12",
+    "Order": "1",
     "ExclusiveGroup": "Sanal Bellek (Pagefile)",
-    "Category": "02__Ağ, DNS & Şifreli Bağlantı"
+    "Category": "07__Sistem, Sürücü & Donanım"
   },
   "WPFCrysisOfficeProPlus": {
     "Content": "Microsoft Office C2R Kurulumu (Resmi CDN)",
-    "Panel": "1",
+    "Panel": "0",
     "Description": "Internet gerekli. Office'i Microsoft'un resmi Click-to-Run CDN'inden indirir. Calistirmadan once Authenticode imzasi dogrulanir; imza Microsoft'a ait degilse dosya silinir. Lisans, Microsoft 365 hesabiniz veya urun anahtariniz ile etkinlestirilir - KaanUtil aktivasyon atlatma araci calistirmaz.",
     "Icon": "📦",
     "Chip": "tweak",
@@ -394,7 +394,7 @@
     "function": "Invoke-KaanCrysisConfigAction",
     "Type": "Checkbox",
     "Order": "1",
-    "Category": "01__Kurumsal Araçlar & Lisanslama"
+    "Category": "04__Kurulum & Kişiselleştirme"
   },
   "WPFRunSecurityDashboard": {
     "Content": "Kapsamlı Güvenlik Gösterge Paneli (Skor 0-100)",
@@ -407,8 +407,8 @@
     "Source": "functions/public/Get-KaanSecurityDashboard.ps1 - SALT OKUNUR. Okunamayan bir bilesen 'kapali' sayilir ve puan almaz. DoH yalniz DoHPolicy 2/3 veya bagdastiricida kullanilan bir DNS sunucusunun otomatik DoH kaydi varsa sayilir (Windows'un yerlesik DoH kayitlari sayilmaz).",
     "function": "Invoke-KaanCrysisConfigAction",
     "Type": "Button",
-    "Order": "1",
-    "Category": "03__Siber Güvenlik & Stealer Koruması"
+    "Order": "2",
+    "Category": "05__Siber Güvenlik & Stealer Koruması"
   },
   "WPFRunSecurityAudit": {
     "Content": "Temel Güvenlik HTML Raporu Oluştur",
@@ -421,8 +421,8 @@
     "Source": "Sisteme yazmaz; yalnizca masaustune HTML rapor dosyasi olusturur.",
     "function": "Invoke-KaanCrysisConfigAction",
     "Type": "Button",
-    "Order": "2",
-    "Category": "03__Siber Güvenlik & Stealer Koruması"
+    "Order": "3",
+    "Category": "05__Siber Güvenlik & Stealer Koruması"
   },
   "WPFRunStealerHunter": {
     "Content": "InfoStealer & Token Grabber Taraması (Lumma/RedLine Avcısı)",
@@ -436,7 +436,7 @@
     "function": "Invoke-KaanCrysisConfigAction",
     "Type": "Button",
     "Order": "4",
-    "Category": "03__Siber Güvenlik & Stealer Koruması"
+    "Category": "05__Siber Güvenlik & Stealer Koruması"
   },
   "WPFRunBrowserShield": {
     "Content": "Tarayıcı Eklenti & Oturum Güvenliği Denetimi",
@@ -450,7 +450,7 @@
     "function": "Invoke-KaanCrysisConfigAction",
     "Type": "Button",
     "Order": "5",
-    "Category": "03__Siber Güvenlik & Stealer Koruması"
+    "Category": "05__Siber Güvenlik & Stealer Koruması"
   },
   "WPFDeployCanarySentry": {
     "Content": "Canary Sentry Tuzağı Kur (Anti-Stealer Honeypot)",
@@ -463,12 +463,12 @@
     "Source": "functions/public/Invoke-KaanCanarySentry.ps1 (yollar: Get-KaanCanaryDecoyPlan). Denetim alt kategorisi GUID ile ({0CCE921D-69AE-11D9-BED3-505054503030}) acilir; onceki ayar ~/.kaan_canary_vault icine yedeklenir, okunamazsa hicbir sey degismez (Kural 4). Geri alma: Invoke-KaanCanarySentry -Decommission.",
     "function": "Invoke-KaanCrysisConfigAction",
     "Type": "Checkbox",
-    "Order": "6",
+    "Order": "1",
     "ExclusiveGroup": "Canary Sentry",
-    "Category": "03__Siber Güvenlik & Stealer Koruması"
+    "Category": "05__Siber Güvenlik & Stealer Koruması"
   },
   "WPFRunPersistenceScan": {
-    "Content": "Kalicilik ve WMI Guvenlik Taramasi",
+    "Content": "Kalıcılık ve WMI Güvenlik Taraması",
     "Panel": "1",
     "Description": "Run anahtarlari, IFEO Debugger, AppInit_DLLs, Winlogon, BootExecute, AppCertDlls, Netsh helper DLL ve WMI olay aboneliklerini salt okunur tarar.",
     "Icon": "🕵",
@@ -478,8 +478,8 @@
     "Source": "functions/public/Invoke-KaanPersistenceScan.ps1 - SALT OKUNUR; bulunan kaliciligi SILMEZ, yalnizca raporlar.",
     "function": "Invoke-KaanCrysisConfigAction",
     "Type": "Button",
-    "Order": "1",
-    "Category": "04__Adli Bilişim & Teşhis"
+    "Order": "3",
+    "Category": "06__Adli Bilişim & Sysmon"
   },
   "WPFCrysisKaanSysmon": {
     "Content": "Sysmon Kur (SwiftOnSecurity Dengeli Set)",
@@ -492,9 +492,9 @@
     "Source": "SwiftOnSecurity sysmon-config (dengeli varsayilan). Bir SERVIS kurar; kaldirma yolu WPFUninstallSysmon veya Uninstall-KaanSysmon.ps1'dir.",
     "function": "Invoke-KaanCrysisConfigAction",
     "Type": "Checkbox",
-    "Order": "2",
+    "Order": "1",
     "ExclusiveGroup": "Sysmon Kural Seti",
-    "Category": "04__Adli Bilişim & Teşhis"
+    "Category": "06__Adli Bilişim & Sysmon"
   },
   "WPFCrysisSysmonModular": {
     "Content": "Sysmon Kur (sysmon-modular / MITRE ATT&CK)",
@@ -507,12 +507,12 @@
     "Source": "olafhartong/sysmon-modular sysmonconfig.xml (MITRE ATT&CK etiketli). SwiftOnSecurity setinden daha ayrintili olay uretir. Ayni ExclusiveGroup'taki diger setlerle birlikte secilemez; kaldirma yolu WPFUninstallSysmon.",
     "function": "Invoke-KaanCrysisConfigAction",
     "Type": "Checkbox",
-    "Order": "3",
+    "Order": "2",
     "ExclusiveGroup": "Sysmon Kural Seti",
-    "Category": "04__Adli Bilişim & Teşhis"
+    "Category": "06__Adli Bilişim & Sysmon"
   },
   "WPFUninstallSysmon": {
-    "Content": "Sysmon Servisini Kaldir & Temizle",
+    "Content": "Sysmon Servisini Kaldır & Temizle",
     "Panel": "1",
     "Description": "Yuklu Sysmon servisini durdurur, surucusunu kaldirir (-u) ve kayit defteri girdilerini temizler.",
     "Icon": "🗑",
@@ -522,8 +522,8 @@
     "Source": "functions/public/Uninstall-KaanSysmon.ps1 - Sysmon servisini ve surucusunu guvenle kaldirir.",
     "function": "Invoke-KaanCrysisConfigAction",
     "Type": "Button",
-    "Order": "4",
-    "Category": "04__Adli Bilişim & Teşhis"
+    "Order": "6",
+    "Category": "06__Adli Bilişim & Sysmon"
   },
   "WPFRunMsiScan": {
     "Content": "PCI MSI Destekli Aygıtları Tara ve Listele",
@@ -536,8 +536,8 @@
     "Source": "SALT OKUNUR PCI envanteri - MSI modunu ACMAZ. Yazma tarafi ayri bir tweak'tir (WPFTweaksEnableMsiMode) ve ilk-yedek-kazanir sozlesmesiyle geri alinir.",
     "function": "Invoke-KaanCrysisConfigAction",
     "Type": "Button",
-    "Order": "5",
-    "Category": "04__Adli Bilişim & Teşhis"
+    "Order": "2",
+    "Category": "07__Sistem, Sürücü & Donanım"
   },
   "WPFRunCpuParkingAudit": {
     "Content": "CPU Core Parking ve Güç Durumunu Denetle",
@@ -550,11 +550,11 @@
     "Source": "SALT OKUNUR powercfg sorgusu - guc semasini DEGISTIRMEZ.",
     "function": "Invoke-KaanCrysisConfigAction",
     "Type": "Button",
-    "Order": "6",
-    "Category": "04__Adli Bilişim & Teşhis"
+    "Order": "3",
+    "Category": "07__Sistem, Sürücü & Donanım"
   },
   "WPFRunTrimAudit": {
-    "Content": "SSD TRIM Politikasi Denetimi",
+    "Content": "SSD TRIM Politikası Denetimi",
     "Panel": "1",
     "Description": "NTFS ve ReFS icin TRIM (DisableDeleteNotify) politikasini salt okunur raporlar. Diskin TRIM'i gercekten destekledigini garanti etmez.",
     "Icon": "💾",
@@ -564,11 +564,11 @@
     "Source": "Get-KaanTrimPolicyAudit - 'fsutil behavior query DisableDeleteNotify', okunamazsa HKLM\\SYSTEM\\CurrentControlSet\\Control\\FileSystem; salt okunur.",
     "function": "Invoke-KaanCrysisConfigAction",
     "Type": "Button",
-    "Order": "7",
-    "Category": "04__Adli Bilişim & Teşhis"
+    "Order": "4",
+    "Category": "07__Sistem, Sürücü & Donanım"
   },
   "WPFRunDevPortAudit": {
-    "Content": "Gelistirici Dinleme Portlari Denetimi",
+    "Content": "Geliştirici Dinleme Portları Denetimi",
     "Panel": "1",
     "Description": "Yerel gelistirme portlarini (3000, 5173, 8080 vb.) ve dinleyen surecleri salt okunur listeler.",
     "Icon": "🛠",
@@ -578,11 +578,11 @@
     "Source": "Get-KaanDeveloperPortListenerAudit - TCP dinleyicilerini ve surec eslesmelerini raporlar.",
     "function": "Invoke-KaanCrysisConfigAction",
     "Type": "Button",
-    "Order": "8",
-    "Category": "04__Adli Bilişim & Teşhis"
+    "Order": "7",
+    "Category": "06__Adli Bilişim & Sysmon"
   },
   "WPFKaanRefreshTelemetry": {
-    "Content": "Canli Telemetri Panelini Yenile",
+    "Content": "Canlı Telemetri Panelini Yenile",
     "Panel": "1",
     "Description": "Guvenlik skoru, donanim rozetleri ve ping/jitter olcumlerini yeniden hesaplar.",
     "Icon": "🔄",
@@ -592,11 +592,11 @@
     "Source": "functions/public/Update-KaanLiveTelemetry.ps1 - SALT OKUNUR yeniden olcum. Olculemeyen alanlar $null kalir ve 'Olculemedi' olarak gosterilir, en iyi deger varsayilmaz.",
     "function": "Invoke-KaanCrysisConfigAction",
     "Type": "Button",
-    "Order": "9",
-    "Category": "04__Adli Bilişim & Teşhis"
+    "Order": "8",
+    "Category": "06__Adli Bilişim & Sysmon"
   },
   "WPFRunDriverManager": {
-    "Content": "Surucu Yoneticisi (DriverManager)",
+    "Content": "Sürücü Yöneticisi (DriverManager)",
     "Panel": "1",
     "Description": "KaanUtil Surucu Yoneticisi'ni yeni bir PowerShell penceresinde menu kipinde acar: eksik ve sorunlu suruculeri tarar, yalniz guvenilir kaynaklardan (Windows Update, imzali yerel paket) onarir. Simulasyon (DryRun) acikken arac DryRun kipinde acilir ve sisteme dokunmaz. Windows Update kaynagi Internet gerektirir; yerel surucu deposu cevrimdisi calisir.",
     "Icon": "🧩",
@@ -606,11 +606,11 @@
     "Source": "tools/DriverManager.ps1 (Resolve-KaanBundledScript ile bulunur; derlenmis betikte gomulu kopya %LOCALAPPDATA%\\KaanUtil\\bin altina acilir).",
     "function": "Invoke-KaanCrysisConfigAction",
     "Type": "Button",
-    "Order": "10",
-    "Category": "04__Adli Bilişim & Teşhis"
+    "Order": "5",
+    "Category": "07__Sistem, Sürücü & Donanım"
   },
   "WPFRunDriverRepair": {
-    "Content": "Eksik Suruculeri Onar (driverguncelle)",
+    "Content": "Eksik Sürücüleri Onar (driverguncelle)",
     "Panel": "1",
     "Description": "Sari unlemli cihazlari listeler ve yeni bir PowerShell penceresinde onarir. Ag yoksa (1.1.1.1:53 yanit vermezse) yalniz KaanUtil\\Drivers klasorundeki paketler kullanilir; ag varsa Windows Update surucu guncellemeleri de aranir. Bitiste duzelen ve hala sorunlu cihazlar yazilir. Simulasyon (DryRun) acikken yalniz plan gosterilir, hicbir sey kurulmaz.",
     "Icon": "🩹",
@@ -620,12 +620,12 @@
     "Source": "scripts/driverguncelle.ps1 -> tools/DriverManager.ps1 (-Offline, -Mode Repair). KaanUtil klasoru yoksa DriverManager dogrudan -Mode Repair ile acilir.",
     "function": "Invoke-KaanCrysisConfigAction",
     "Type": "Button",
-    "Order": "11",
-    "Category": "04__Adli Bilişim & Teşhis"
+    "Order": "6",
+    "Category": "07__Sistem, Sürücü & Donanım"
   },
   "WPFSetKaanWallpaper": {
     "Content": "Kaan Duvar Kağıdını Uygula",
-    "Panel": "1",
+    "Panel": "0",
     "Description": "KaanUtil ile gelen duvar kağıdını (assets\\wallpaper.jpg) masaüstü arka planı yapar; İnternet gerekmez. Mevcut duvar kağıdı önce yedeklenir; yedek yazılamazsa değiştirilmez.",
     "Icon": "🖼",
     "Chip": "tweak",
@@ -635,11 +635,11 @@
     "function": "Invoke-KaanCrysisConfigAction",
     "Type": "Checkbox",
     "ExclusiveGroup": "Duvar Kagidi",
-    "Order": "1",
-    "Category": "06__Görünüm & Kişiselleştirme"
+    "Order": "2",
+    "Category": "04__Kurulum & Kişiselleştirme"
   },
   "WPFRepoPersistenceSniper": {
-    "Content": "PersistenceSniper (60+ Kalicilik Taramasi)",
+    "Content": "PersistenceSniper (60+ Kalıcılık Taraması)",
     "Panel": "1",
     "Description": "Windows kalicilik mekanizmalarini (Run, IFEO, WMI, Servisler) bellek uzerinden tarar. Yerel PersistenceSniper paketi yoksa Internet gerekli.",
     "Icon": "🕵",
@@ -649,11 +649,11 @@
     "Source": "Ucuncu taraf depo araci, BELLEKTEN salt okunur calistirilir. Indirilen icerik once HTTPS + konak izin listesi ile dogrulanir ve SHA-256 ozeti CALISTIRMADAN ONCE loglanir.",
     "function": "Invoke-KaanCrysisConfigAction",
     "Type": "Button",
-    "Order": "1",
-    "Category": "05__Yerel Güvenlik Araçları & Onarım"
+    "Order": "4",
+    "Category": "06__Adli Bilişim & Sysmon"
   },
   "WPFRepoHardeningKitty": {
-    "Content": "HardeningKitty (CIS Guvenlik Denetimi)",
+    "Content": "HardeningKitty (CIS Güvenlik Denetimi)",
     "Panel": "1",
     "Description": "CIS ve STIG kurallarina gore sistemi bellekten salt okunur puanlar.",
     "Icon": "📊",
@@ -663,11 +663,11 @@
     "Source": "HardeningKitty denetim (Audit) kipinde calistirilir - sistemi SERTLESTIRMEZ, yalnizca puanlar. Gecici dosya tahmin edilemez GUID adiyla LOCALAPPDATA altinda olusturulur ve finally blogunda silinir.",
     "function": "Invoke-KaanCrysisConfigAction",
     "Type": "Button",
-    "Order": "2",
-    "Category": "05__Yerel Güvenlik Araçları & Onarım"
+    "Order": "5",
+    "Category": "06__Adli Bilişim & Sysmon"
   },
   "WPFRunSystemDoctor": {
-    "Content": "Sistem Doktoru: DISM, SFC, WMI & Ag Onarimi",
+    "Content": "Sistem Doktoru: DISM, SFC, WMI & Ağ Onarımı",
     "Panel": "1",
     "Description": "DISM RestoreHealth ve SFC /scannow calistirir, tutarsizsa WMI deposunu onarir (winmgmt /salvagerepository), Windows Update indirme onbellegini (SoftwareDistribution\\Download) temizler, DNS onbellegini bosaltir ve disk sagligini listeler. Winsock/TCP yiginini SIFIRLAMAZ; ag ayarlariniz korunur. DISM RestoreHealth onarim kaynagi icin Windows Update'e (Internet) ihtiyac duyabilir.",
     "Icon": "🩺",
@@ -677,11 +677,11 @@
     "Source": "Invoke-KaanSystemDoctor",
     "function": "Invoke-KaanCrysisConfigAction",
     "Type": "Button",
-    "Order": "3",
-    "Category": "05__Yerel Güvenlik Araçları & Onarım"
+    "Order": "7",
+    "Category": "07__Sistem, Sürücü & Donanım"
   },
   "WPFCreateRestorePoint": {
-    "Content": "Sistem Geri Yukleme Noktasi Olustur",
+    "Content": "Sistem Geri Yükleme Noktası Oluştur",
     "Panel": "1",
     "Description": "Optimizasyon ve degisiklikler oncesinde guvenli bir 'KaanUtil_GeriYukleme_Noktasi' Windows Sistem Geri Yukleme Noktasi olusturur. Sistem surucusunde Sistem Korumasi kapaliysa acar; 24 saatlik siklik siniri yalniz bu islem icin kaldirilir ve sonra eski haline doner.",
     "Icon": "🛡",
@@ -691,7 +691,7 @@
     "Source": "Invoke-KaanRestorePoint",
     "function": "Invoke-KaanCrysisConfigAction",
     "Type": "Button",
-    "Order": "4",
-    "Category": "05__Yerel Güvenlik Araçları & Onarım"
+    "Order": "8",
+    "Category": "07__Sistem, Sürücü & Donanım"
   }
 }

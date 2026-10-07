@@ -722,6 +722,14 @@ Describe "Tweak ID resolution and DryRun" {
         ($script:logLines -join "`n") | Should -Match 'DisabledComponents -> <RemoveEntry>'
     }
 
+    It "undoes the Cloudflare DoH entry through its own undo kind, so the saved DNS state is used" {
+        Mock Invoke-KaanCrysisConfigAction { $true }
+
+        Undo-KaanTweak -TweakId 'WPFCrysisCloudflareDoH' | Should -BeTrue
+
+        Should -Invoke Invoke-KaanCrysisConfigAction -Times 1 -Exactly -ParameterFilter { $ActionKey -eq 'WPFCrysisCloudflareDoH' -and $Undo }
+    }
+
     It "applies a split legacy key through every owner" {
         (Invoke-KaanTweak -TweakId 'WPFTweaksRemoveStoreBloat' -DryRun) | Should -BeTrue
         @($script:logLines | Where-Object { $_ -match '\[DryRun\] AppX paketi kaldirilacak' }).Count | Should -Be 5

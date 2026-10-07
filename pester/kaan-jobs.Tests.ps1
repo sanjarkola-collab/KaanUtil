@@ -202,7 +202,30 @@ Describe "Start-KaanCrysisApplyJob" {
 
 Describe "Invoke-WPFCrysisApply" {
     BeforeEach {
-        New-KaanTestSync
+        # No shipped crysistweaks entry is irreversible any more, so the confirmation flow is driven by
+        # a synthetic one. It goes onto a copy of the config object: the real (shared) one stays as loaded.
+        $tweaksCopy = [pscustomobject]@{}
+        foreach ($property in $script:realConfigs.crysistweaks.PSObject.Properties) {
+            Add-Member -InputObject $tweaksCopy -NotePropertyName $property.Name -NotePropertyValue $property.Value
+        }
+        $copyConfigs = @{}
+        foreach ($configName in $script:realConfigs.Keys) { $copyConfigs[$configName] = $script:realConfigs[$configName] }
+        $copyConfigs["crysistweaks"] = $tweaksCopy
+        New-KaanTestSync -Configs $copyConfigs
+        Add-Member -InputObject $sync.configs.crysistweaks -NotePropertyName "WPFTweaksTestIrreversible" -NotePropertyValue ([pscustomobject]@{
+            Content     = "Test"
+            Description = "Synthetic irreversible entry for the confirmation flow."
+            Icon        = "T"
+            Chip        = "tweak"
+            Tags        = @("Irreversible")
+            Risk        = "irreversible"
+            Source      = "pester/kaan-jobs.Tests.ps1"
+            Panel       = "0"
+            function    = "Invoke-KaanCrysisTweak"
+            Type        = "Checkbox"
+            Order       = "99"
+            Category    = "99__Test"
+        })
         $script:startedKeys = $null
         Mock Write-Host { }
         Mock Show-WinUtilMessage { "OK" }
@@ -238,7 +261,7 @@ Describe "Invoke-WPFCrysisApply" {
     It "asks before an irreversible entry and runs the rest when the answer is No" {
         Mock Show-WinUtilMessage { "No" }
         $sync.selectedCrysisTweaks.Add("WPFTweaksLsaProtection")
-        $sync.selectedCrysisTweaks.Add("WPFTweaksClearDefenderExclusions")
+        $sync.selectedCrysisTweaks.Add("WPFTweaksTestIrreversible")
 
         Invoke-WPFCrysisApply -Kind "Tweaks"
 
@@ -248,17 +271,17 @@ Describe "Invoke-WPFCrysisApply" {
 
     It "runs an irreversible entry only after Yes" {
         Mock Show-WinUtilMessage { [System.Windows.MessageBoxResult]::Yes }
-        $sync.selectedCrysisTweaks.Add("WPFTweaksClearDefenderExclusions")
+        $sync.selectedCrysisTweaks.Add("WPFTweaksTestIrreversible")
         $sync.selectedCrysisTweaks.Add("WPFTweaksLsaProtection")
 
         Invoke-WPFCrysisApply -Kind "Tweaks"
 
-        $script:startedKeys | Should -Be @("WPFTweaksClearDefenderExclusions", "WPFTweaksLsaProtection")
+        $script:startedKeys | Should -Be @("WPFTweaksTestIrreversible", "WPFTweaksLsaProtection")
     }
 
     It "starts nothing when the irreversible prompt is cancelled" {
         Mock Show-WinUtilMessage { "Cancel" }
-        $sync.selectedCrysisTweaks.Add("WPFTweaksClearDefenderExclusions")
+        $sync.selectedCrysisTweaks.Add("WPFTweaksTestIrreversible")
 
         Invoke-WPFCrysisApply -Kind "Tweaks"
 
@@ -267,12 +290,12 @@ Describe "Invoke-WPFCrysisApply" {
 
     It "does not ask in DryRun, where nothing irreversible can happen" {
         $sync.DryRun = $true
-        $sync.selectedCrysisTweaks.Add("WPFTweaksClearDefenderExclusions")
+        $sync.selectedCrysisTweaks.Add("WPFTweaksTestIrreversible")
 
         Invoke-WPFCrysisApply -Kind "Tweaks"
 
         Should -Invoke Show-WinUtilMessage -Times 0 -Exactly
-        $script:startedKeys | Should -Be @("WPFTweaksClearDefenderExclusions")
+        $script:startedKeys | Should -Be @("WPFTweaksTestIrreversible")
     }
 
     It "tells the user when nothing is selected" {
@@ -303,7 +326,7 @@ Describe "Crysis buttons and switches" {
         Invoke-WPFButton -Button "WPFKaanVpnGuardToggle"
 
         Should -Invoke Start-KaanCrysisApplyJob -Times 1 -Exactly -ParameterFilter {
-            $Kind -eq "Configs" -and (@($Keys) -join ",") -eq "WPFKaanVpnGuardToggle" -and $ToggleStates["WPFKaanVpnGuardToggle"] -eq $true -and $Name -eq "VPN Guard: AKTIF"
+            $Kind -eq "Configs" -and (@($Keys) -join ",") -eq "WPFKaanVpnGuardToggle" -and $ToggleStates["WPFKaanVpnGuardToggle"] -eq $true -and $Name -eq "VPN Guard: AKT$([regex]::Unescape('\u0130'))F"
         }
     }
 

@@ -12,7 +12,7 @@ BeforeAll {
     foreach ($name in @(
             'Get-DnsClientServerAddress', 'Get-DnsClientDohServerAddress', 'Set-DnsClientDohServerAddress',
             'Add-DnsClientDohServerAddress', 'Set-DnsClientServerAddress', 'Clear-DnsClientCache', 'Get-NetAdapter',
-            'Confirm-SecureBootUEFI', 'Get-Tpm', 'Get-MpPreference', 'Remove-MpPreference')) {
+            'Confirm-SecureBootUEFI', 'Get-Tpm', 'Get-MpPreference', 'Remove-MpPreference', 'Add-MpPreference')) {
         if (-not (Get-Command -Name $name -ErrorAction SilentlyContinue)) {
             New-Item -Path "function:global:$name" -Value ([scriptblock]::Create('param([Parameter(ValueFromRemainingArguments = $true)]$Rest)')) -Force | Out-Null
         }
@@ -156,6 +156,7 @@ Describe "Ransomware (Controlled Folder Access) check" {
 Describe "Cloudflare DoH result" {
     BeforeAll {
         . (Join-Path $script:repoRoot "functions\public\Set-KaanCloudflareDoH.ps1")
+        . (Join-Path $script:repoRoot "functions\private\Set-KaanDnsState.ps1")
     }
 
     BeforeEach {
@@ -191,6 +192,101 @@ Describe "Cloudflare DoH result" {
 
         Set-KaanCloudflareDoH 3>$null | Should -BeFalse
         Should -Invoke Set-DnsClientServerAddress -Times 0 -Exactly
+    }
+
+    It "changes no DoH registration when no adapter is up (no half apply)" {
+        Mock Get-NetAdapter { @() }
+
+        Set-KaanCloudflareDoH 3>$null | Should -BeFalse
+        Should -Invoke Add-DnsClientDohServerAddress -Times 0 -Exactly
+        Should -Invoke Set-DnsClientDohServerAddress -Times 0 -Exactly
+        Should -Invoke Clear-DnsClientCache -Times 0 -Exactly
+    }
+
+    Context "with -SaveState" {
+        BeforeEach {
+            $script:dnsStateFile = Join-Path ([System.IO.Path]::GetTempPath()) "kaan-dns-state-$([guid]::NewGuid().ToString('N')).json"
+            Mock Get-KaanDnsStatePath { $script:dnsStateFile }
+            Mock Save-KaanDnsState { $true }
+            Mock Write-KaanUiLog { }
+        }
+
+        AfterEach {
+            Remove-Item -LiteralPath $script:dnsStateFile -Force -ErrorAction SilentlyContinue
+        }
+
+        It "records the previous DNS state once, then applies" {
+            Set-KaanCloudflareDoH -SaveState 3>$null | Should -BeTrue
+
+            Should -Invoke Save-KaanDnsState -Times 1 -Exactly -ParameterFilter {
+                $ConfigureBrowsers -eq $false -and $IncludeStrictNoLeak -eq $false -and @($DohServerAddresses).Count -eq 4
+            }
+            Should -Invoke Set-DnsClientServerAddress -Times 1 -Exactly
+        }
+
+        It "applies nothing when the previous state cannot be recorded" {
+            Mock Save-KaanDnsState { $false }
+
+            Set-KaanCloudflareDoH -SaveState 3>$null | Should -BeFalse
+            Should -Invoke Add-DnsClientDohServerAddress -Times 0 -Exactly
+            Should -Invoke Set-DnsClientDohServerAddress -Times 0 -Exactly
+            Should -Invoke Set-DnsClientServerAddress -Times 0 -Exactly
+        }
+
+        It "keeps an existing record (the state before the first change) and applies" {
+            Set-Content -LiteralPath $script:dnsStateFile -Value '{}'
+
+            Set-KaanCloudflareDoH -SaveState 3>$null | Should -BeTrue
+            Should -Invoke Save-KaanDnsState -Times 0 -Exactly
+            Should -Invoke Set-DnsClientServerAddress -Times 1 -Exactly
+        }
+
+        It "does not record anything without -SaveState" {
+            Set-KaanCloudflareDoH 3>$null | Should -BeTrue
+            Should -Invoke Save-KaanDnsState -Times 0 -Exactly
+        }
+    }
+}
+
+Describe "Cloudflare DoH undo" {
+    BeforeAll {
+        . (Join-Path $script:repoRoot "functions\public\Invoke-KaanCrysisConfigAction.ps1")
+        . (Join-Path $script:repoRoot "functions\private\Get-KaanLegacyKeyMap.ps1")
+        . (Join-Path $script:repoRoot "functions\private\Get-KaanCrysisConfigUndoKind.ps1")
+        . (Join-Path $script:repoRoot "functions\private\Test-KaanActionFailed.ps1")
+        function Get-KaanDnsStatePath { param([string]$StatePath) }
+        function Restore-KaanDnsState { param([string]$StatePath, [switch]$DryRun) }
+        function Reset-KaanDnsDhcp { param([switch]$DryRun) }
+    }
+
+    BeforeEach {
+        $global:sync = [hashtable]::Synchronized(@{ DryRun = $false })
+        $script:dnsStateFile = Join-Path ([System.IO.Path]::GetTempPath()) "kaan-dns-undo-$([guid]::NewGuid().ToString('N')).json"
+        Mock Get-KaanDnsStatePath { $script:dnsStateFile }
+        Mock Restore-KaanDnsState { $true }
+        Mock Reset-KaanDnsDhcp { $true }
+    }
+
+    AfterEach {
+        Remove-Item -LiteralPath $script:dnsStateFile -Force -ErrorAction SilentlyContinue
+    }
+
+    It "names the state-or-DHCP undo for the Cloudflare entry" {
+        Get-KaanCrysisConfigUndoKind -ActionKey 'WPFCrysisCloudflareDoH' | Should -Be 'RestoreDnsStateOrDhcp'
+    }
+
+    It "restores the saved DNS state when there is one" {
+        Set-Content -LiteralPath $script:dnsStateFile -Value '{}'
+
+        Invoke-KaanCrysisConfigAction -ActionKey 'WPFCrysisCloudflareDoH' -Undo | Should -BeTrue
+        Should -Invoke Restore-KaanDnsState -Times 1 -Exactly
+        Should -Invoke Reset-KaanDnsDhcp -Times 0 -Exactly
+    }
+
+    It "falls back to the DHCP reset for an install that saved nothing" {
+        Invoke-KaanCrysisConfigAction -ActionKey 'WPFCrysisCloudflareDoH' -Undo | Should -BeTrue
+        Should -Invoke Reset-KaanDnsDhcp -Times 1 -Exactly
+        Should -Invoke Restore-KaanDnsState -Times 0 -Exactly
     }
 }
 
@@ -255,6 +351,11 @@ Describe "CPU parking audit on a translated powercfg" {
 Describe "Risky Defender exclusion cleanup" {
     BeforeAll {
         . (Join-Path $script:repoRoot "functions\public\Invoke-KaanEndpointHardening.ps1")
+        . (Join-Path $script:repoRoot "functions\private\Set-KaanEndpointState.ps1")
+    }
+
+    BeforeEach {
+        Mock Save-KaanEndpointState { $true }
     }
 
     It "removes drive roots and Temp / Downloads folders, never a folder that only starts with those names" {
@@ -272,6 +373,441 @@ Describe "Risky Defender exclusion cleanup" {
             Should -Invoke Remove-MpPreference -Times 0 -Exactly -ParameterFilter { $ExclusionPath -contains $kept }
         }
     }
+
+    It "records exactly the exclusions it is about to remove, before removing them" {
+        Mock Get-MpPreference {
+            [pscustomobject]@{ ExclusionPath = @('C:\', 'C:\Templates', 'D:\Games\Tempest', 'C:\Users\x\Downloads') }
+        }
+        Mock Remove-MpPreference { }
+
+        Invoke-KaanEndpointHardening -AsrRuleKeys @() -ClearRiskyExclusions | Should -BeTrue
+
+        Should -Invoke Save-KaanEndpointState -Times 1 -Exactly -ParameterFilter {
+            (@($ExclusionPaths) -join '|') -eq 'C:\|C:\Users\x\Downloads'
+        }
+        Should -Invoke Remove-MpPreference -Times 2 -Exactly
+        Should -Invoke Remove-MpPreference -Times 1 -Exactly -ParameterFilter { $ExclusionPath -contains 'C:\' }
+        Should -Invoke Remove-MpPreference -Times 1 -Exactly -ParameterFilter { $ExclusionPath -contains 'C:\Users\x\Downloads' }
+    }
+
+    It "removes nothing and fails when the record cannot be saved" {
+        Mock Get-MpPreference { [pscustomobject]@{ ExclusionPath = @('C:\', 'C:\Users\x\Downloads') } }
+        Mock Remove-MpPreference { }
+        Mock Save-KaanEndpointState { $false }
+
+        Invoke-KaanEndpointHardening -AsrRuleKeys @() -ClearRiskyExclusions | Should -BeFalse
+        Should -Invoke Remove-MpPreference -Times 0 -Exactly
+    }
+
+    It "saves nothing when no exclusion is risky" {
+        Mock Get-MpPreference { [pscustomobject]@{ ExclusionPath = @('D:\Games\Tempest', 'D:\Templates') } }
+        Mock Remove-MpPreference { }
+
+        Invoke-KaanEndpointHardening -AsrRuleKeys @() -ClearRiskyExclusions | Should -BeTrue
+        Should -Invoke Save-KaanEndpointState -Times 0 -Exactly
+        Should -Invoke Remove-MpPreference -Times 0 -Exactly
+    }
+
+    It "still recognises a drive root such as I:\ under the Turkish culture" {
+        Mock Get-MpPreference { [pscustomobject]@{ ExclusionPath = @('I:\') } }
+        Mock Remove-MpPreference { }
+
+        $previousCulture = [System.Threading.Thread]::CurrentThread.CurrentCulture
+        try {
+            [System.Threading.Thread]::CurrentThread.CurrentCulture = [System.Globalization.CultureInfo]::GetCultureInfo('tr-TR')
+            Invoke-KaanEndpointHardening -AsrRuleKeys @() -ClearRiskyExclusions | Out-Null
+        } finally {
+            [System.Threading.Thread]::CurrentThread.CurrentCulture = $previousCulture
+        }
+
+        Should -Invoke Save-KaanEndpointState -Times 1 -Exactly -ParameterFilter { @($ExclusionPaths) -contains 'I:\' }
+        Should -Invoke Remove-MpPreference -Times 1 -Exactly -ParameterFilter { $ExclusionPath -contains 'I:\' }
+    }
+}
+
+Describe "Endpoint state: removed Defender exclusions" {
+    BeforeAll {
+        . (Join-Path $script:repoRoot "functions\private\Set-KaanEndpointState.ps1")
+        . (Join-Path $script:repoRoot "functions\private\Set-KaanSecureDirectory.ps1")
+    }
+
+    BeforeEach {
+        # The record goes to a temp file, never to the real ProgramData state; the directory lock-down
+        # and the owner check (real ACLs) are mocked, the trust cases set them per test
+        $script:endpointStateFile = Join-Path ([System.IO.Path]::GetTempPath()) "kaan-endpoint-state-$([guid]::NewGuid().ToString('N')).json"
+        Mock Get-KaanEndpointStatePath { $script:endpointStateFile }
+        Mock Set-KaanSecureDirectory { $true }
+        Mock Test-KaanTrustedStateFile { $true }
+        Mock Add-MpPreference { }
+        # Write sets the owner of the file it writes; no real ACL is read or changed
+        Mock Get-Acl {
+            $fake = [pscustomobject]@{ NewOwner = $null }
+            Add-Member -InputObject $fake -MemberType ScriptMethod -Name SetOwner -Value { param($sid) $this.NewOwner = $sid.Value }
+            $fake
+        }
+        Mock Set-Acl { }
+    }
+
+    AfterEach {
+        # The record, and whatever was set aside next to it
+        Get-ChildItem -Path "$script:endpointStateFile*" -Force -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
+    }
+
+    It "saves removed paths once (case-insensitive) and reads them back" {
+        Save-KaanEndpointState -ExclusionPaths @('C:\', 'D:\Downloads') | Should -BeTrue
+        Save-KaanEndpointState -ExclusionPaths @('c:\', 'D:\DOWNLOADS', 'E:\Temp') | Should -BeTrue
+
+        @((Read-KaanEndpointState).Exclusions) | Should -Be @('C:\', 'D:\Downloads', 'E:\Temp')
+    }
+
+    It "reads an older state file that has no Exclusions field" {
+        [System.IO.File]::WriteAllText($script:endpointStateFile, '{"Version":1,"Asr":{},"Lsa":{"RunAsPPL":{"Exists":true,"Value":2}}}')
+
+        $state = Read-KaanEndpointState
+        $state.Exclusions.Count | Should -Be 0
+        $state.Lsa.ContainsKey('RunAsPPL') | Should -BeTrue
+    }
+
+    It "re-adds every recorded exclusion and deletes the file once nothing else is recorded" {
+        Save-KaanEndpointState -ExclusionPaths @('C:\', 'D:\Downloads') | Out-Null
+
+        Restore-KaanEndpointState -IncludeExclusions | Should -BeTrue
+
+        Should -Invoke Add-MpPreference -Times 2 -Exactly
+        Should -Invoke Add-MpPreference -Times 1 -Exactly -ParameterFilter { $ExclusionPath -eq 'C:\' }
+        Should -Invoke Add-MpPreference -Times 1 -Exactly -ParameterFilter { $ExclusionPath -eq 'D:\Downloads' }
+        Test-Path -LiteralPath $script:endpointStateFile | Should -BeFalse
+    }
+
+    It "keeps the file when other state (LSA) is still recorded" {
+        [System.IO.File]::WriteAllText($script:endpointStateFile, '{"Version":2,"Asr":{},"Lsa":{"RunAsPPL":{"Exists":true,"Value":2}},"WDigest":{},"Exclusions":["C:\\"]}')
+
+        Restore-KaanEndpointState -IncludeExclusions | Should -BeTrue
+
+        Test-Path -LiteralPath $script:endpointStateFile | Should -BeTrue
+        (Read-KaanEndpointState).Exclusions.Count | Should -Be 0
+    }
+
+    It "keeps a path that could not be re-added and reports failure" {
+        Save-KaanEndpointState -ExclusionPaths @('C:\', 'D:\Downloads') | Out-Null
+        Mock Add-MpPreference { throw 'Access denied' } -ParameterFilter { $ExclusionPath -eq 'C:\' }
+
+        Restore-KaanEndpointState -IncludeExclusions | Should -BeFalse
+
+        Should -Invoke Add-MpPreference -Times 2 -Exactly
+        @((Read-KaanEndpointState).Exclusions) | Should -Be @('C:\')
+    }
+
+    It "only reports in DryRun: nothing is added and the record stays" {
+        Save-KaanEndpointState -ExclusionPaths @('C:\') | Out-Null
+
+        Restore-KaanEndpointState -IncludeExclusions -DryRun | Should -BeTrue
+
+        Should -Invoke Add-MpPreference -Times 0 -Exactly
+        @((Read-KaanEndpointState).Exclusions) | Should -Be @('C:\')
+    }
+
+    It "counts an empty record as nothing to restore" {
+        Restore-KaanEndpointState -IncludeExclusions | Should -BeTrue
+        Should -Invoke Add-MpPreference -Times 0 -Exactly
+    }
+
+    It "re-adds nothing from a record whose owner is not trusted, and leaves the paths in it" {
+        Save-KaanEndpointState -ExclusionPaths @('C:\', 'D:\Downloads') | Out-Null
+        Mock Test-KaanTrustedStateFile { $false }
+
+        Restore-KaanEndpointState -IncludeExclusions | Should -BeFalse
+
+        Should -Invoke Add-MpPreference -Times 0 -Exactly
+        # Read the file itself: an untrusted record reads back empty, but the paths are still in it
+        (Get-Content -LiteralPath $script:endpointStateFile -Raw -Encoding UTF8) | Should -Match 'D:\\\\Downloads'
+    }
+
+    It "re-adds nothing when the state directory cannot be locked down" {
+        Save-KaanEndpointState -ExclusionPaths @('C:\', 'D:\Downloads') | Out-Null
+        Mock Set-KaanSecureDirectory { $false }
+
+        Restore-KaanEndpointState -IncludeExclusions | Should -BeFalse
+
+        Should -Invoke Add-MpPreference -Times 0 -Exactly
+        @((Read-KaanEndpointState).Exclusions) | Should -Be @('C:\', 'D:\Downloads')
+    }
+
+    It "locks the directory down for a real restore, not for a DryRun" {
+        Save-KaanEndpointState -ExclusionPaths @('C:\') | Out-Null
+        Restore-KaanEndpointState -IncludeExclusions | Out-Null
+        Should -Invoke Set-KaanSecureDirectory -Times 2 -Exactly -ParameterFilter { $Path -eq (Split-Path -Parent $script:endpointStateFile) }
+
+        Save-KaanEndpointState -ExclusionPaths @('C:\') | Out-Null
+        Restore-KaanEndpointState -IncludeExclusions -DryRun | Out-Null
+        Should -Invoke Set-KaanSecureDirectory -Times 3 -Exactly
+    }
+
+    It "skips a recorded path the cleanup could never have recorded and re-adds the rest" {
+        [System.IO.File]::WriteAllText($script:endpointStateFile, '{"Version":2,"Asr":{},"Lsa":{},"WDigest":{},"Exclusions":["D:\\Tools","C:\\"]}')
+
+        Restore-KaanEndpointState -IncludeExclusions | Should -BeTrue
+
+        Should -Invoke Add-MpPreference -Times 1 -Exactly
+        Should -Invoke Add-MpPreference -Times 1 -Exactly -ParameterFilter { $ExclusionPath -eq 'C:\' }
+        Should -Invoke Add-MpPreference -Times 0 -Exactly -ParameterFilter { $ExclusionPath -eq 'D:\Tools' }
+        Test-Path -LiteralPath $script:endpointStateFile | Should -BeFalse
+    }
+
+    It "records nothing and fails when the state directory cannot be locked down" {
+        Mock Set-KaanSecureDirectory { $false }
+
+        Save-KaanEndpointState -ExclusionPaths @('C:\') | Should -BeFalse
+
+        Test-Path -LiteralPath $script:endpointStateFile | Should -BeFalse
+    }
+
+    It "records only the paths the cleanup would remove" {
+        Save-KaanEndpointState -ExclusionPaths @('D:\Tools', 'C:\') | Should -BeTrue
+
+        @((Read-KaanEndpointState).Exclusions) | Should -Be @('C:\')
+    }
+
+    It "does not touch the directory when there is no risky path to record" {
+        Save-KaanEndpointState -ExclusionPaths @('D:\Tools') | Should -BeTrue
+
+        Should -Invoke Set-KaanSecureDirectory -Times 0 -Exactly
+        @((Read-KaanEndpointState).Exclusions).Count | Should -Be 0
+    }
+
+    It "leaves an untrusted record byte for byte as found: nothing re-added, nothing written back" {
+        # A record someone else planted: writing it back from this process would make it look trusted
+        [System.IO.File]::WriteAllText($script:endpointStateFile, '{"Version":2,"Asr":{},"Lsa":{},"WDigest":{},"Exclusions":["C:\\"]}')
+        $before = [System.Convert]::ToBase64String([System.IO.File]::ReadAllBytes($script:endpointStateFile))
+        Mock Test-KaanTrustedStateFile { $false }
+        Mock Write-KaanEndpointState { }
+        Mock Write-KaanUiLog { }
+
+        Restore-KaanEndpointState -IncludeExclusions | Should -BeFalse
+
+        Should -Invoke Add-MpPreference -Times 0 -Exactly
+        Should -Invoke Write-KaanEndpointState -Times 0 -Exactly
+        # An error, not "nothing recorded": the untrusted record reads back empty
+        Should -Invoke Write-KaanUiLog -Times 1 -Exactly -ParameterFilter { $Level -eq 'ERROR' -and $Message -like '*guvenilir degil*' }
+        Test-Path -LiteralPath $script:endpointStateFile | Should -BeTrue
+        [System.Convert]::ToBase64String([System.IO.File]::ReadAllBytes($script:endpointStateFile)) | Should -Be $before
+    }
+
+    It "does not clean up an untrusted record either, even one with nothing left in it" {
+        [System.IO.File]::WriteAllText($script:endpointStateFile, '{"Version":2,"Asr":{},"Lsa":{},"WDigest":{},"Exclusions":[]}')
+        Mock Test-KaanTrustedStateFile { $false }
+
+        Restore-KaanEndpointState -IncludeExclusions | Should -BeFalse
+
+        Test-Path -LiteralPath $script:endpointStateFile | Should -BeTrue
+    }
+
+    It "reads the exclusions of a trusted record" {
+        [System.IO.File]::WriteAllText($script:endpointStateFile, '{"Version":2,"Asr":{},"Lsa":{},"WDigest":{},"Exclusions":["C:\\","D:\\Downloads"]}')
+
+        @((Read-KaanEndpointState).Exclusions) | Should -Be @('C:\', 'D:\Downloads')
+    }
+
+    It "ignores the exclusions of an untrusted record with one warning, and still reads the rest" {
+        [System.IO.File]::WriteAllText($script:endpointStateFile, '{"Version":2,"Asr":{},"Lsa":{"RunAsPPL":{"Exists":true,"Value":2}},"WDigest":{},"Exclusions":["C:\\"]}')
+        Mock Test-KaanTrustedStateFile { $false }
+        Mock Write-KaanUiLog { }
+
+        $state = Read-KaanEndpointState
+
+        $state.Exclusions.Count | Should -Be 0
+        $state.Lsa.ContainsKey('RunAsPPL') | Should -BeTrue
+        Should -Invoke Write-KaanUiLog -Times 1 -Exactly -ParameterFilter { $Level -eq 'WARN' -and $Message -like '*guvenilir degil*yok sayildi*' }
+    }
+
+    It "does not warn about an untrusted record that holds no exclusions" {
+        [System.IO.File]::WriteAllText($script:endpointStateFile, '{"Version":2,"Asr":{},"Lsa":{},"WDigest":{},"Exclusions":[]}')
+        Mock Test-KaanTrustedStateFile { $false }
+        Mock Write-KaanUiLog { }
+
+        (Read-KaanEndpointState).Exclusions.Count | Should -Be 0
+
+        Should -Invoke Write-KaanUiLog -Times 0 -Exactly
+    }
+
+    It "does not launder a planted record through an LSA save (elevated rewrite)" {
+        [System.IO.File]::WriteAllText($script:endpointStateFile, '{"Version":2,"Asr":{},"Lsa":{},"WDigest":{},"Exclusions":["C:\\"]}')
+        Mock Test-KaanTrustedStateFile { $false }
+        Mock Get-ItemProperty { $null }
+
+        Save-KaanEndpointState -IncludeLsa | Should -BeTrue
+
+        $written = Get-Content -LiteralPath $script:endpointStateFile -Raw -Encoding UTF8 | ConvertFrom-Json
+        @($written.Exclusions).Count | Should -Be 0
+        $written.Lsa.PSObject.Properties.Name | Should -Contain 'RunAsPPL'
+        # The next undo, now that an elevated process wrote the file, still has nothing to re-add
+        Mock Test-KaanTrustedStateFile { $true }
+        Restore-KaanEndpointState -IncludeExclusions | Should -BeTrue
+        Should -Invoke Add-MpPreference -Times 0 -Exactly
+    }
+
+    It "sets an untrusted record aside and starts a new one instead of merging with it" {
+        [System.IO.File]::WriteAllText($script:endpointStateFile, '{"Version":2,"Asr":{},"Lsa":{},"WDigest":{},"Exclusions":["C:\\"]}')
+        Mock Test-KaanTrustedStateFile { $false }
+
+        Save-KaanEndpointState -ExclusionPaths @('D:\Downloads') | Should -BeTrue
+
+        # The file written now is the new one (a real run owns it as Administrators)
+        Mock Test-KaanTrustedStateFile { $true }
+        @((Read-KaanEndpointState).Exclusions) | Should -Be @('D:\Downloads')
+        $aside = @(Get-ChildItem -Path "$script:endpointStateFile.untrusted-*" -Force)
+        $aside.Count | Should -Be 1
+        (Get-Content -LiteralPath $aside[0].FullName -Raw) | Should -Match 'C:'
+    }
+
+    It "records nothing and fails when an untrusted record cannot be set aside" {
+        [System.IO.File]::WriteAllText($script:endpointStateFile, '{"Version":2,"Asr":{},"Lsa":{},"WDigest":{},"Exclusions":["C:\\"]}')
+        $before = [System.Convert]::ToBase64String([System.IO.File]::ReadAllBytes($script:endpointStateFile))
+        Mock Test-KaanTrustedStateFile { $false }
+        Mock Rename-Item { throw 'Access denied' }
+        Mock Write-KaanEndpointState { }
+
+        Save-KaanEndpointState -ExclusionPaths @('D:\Downloads') | Should -BeFalse
+
+        Should -Invoke Write-KaanEndpointState -Times 0 -Exactly
+        [System.Convert]::ToBase64String([System.IO.File]::ReadAllBytes($script:endpointStateFile)) | Should -Be $before
+    }
+
+    It "keeps a trusted record when it saves more paths" {
+        Save-KaanEndpointState -ExclusionPaths @('C:\') | Out-Null
+        Save-KaanEndpointState -ExclusionPaths @('D:\Downloads') | Should -BeTrue
+
+        @((Read-KaanEndpointState).Exclusions) | Should -Be @('C:\', 'D:\Downloads')
+        @(Get-ChildItem -Path "$script:endpointStateFile.untrusted-*" -Force -ErrorAction SilentlyContinue).Count | Should -Be 0
+    }
+
+    It "always writes Exclusions as a JSON array, for one path and for none" {
+        Save-KaanEndpointState -ExclusionPaths @('C:\') | Out-Null
+        (Get-Content -LiteralPath $script:endpointStateFile -Raw -Encoding UTF8) | Should -Match '"Exclusions":\s*\['
+
+        Restore-KaanEndpointState -IncludeExclusions | Out-Null
+        Save-KaanEndpointState -IncludeLsa | Out-Null
+        (Get-Content -LiteralPath $script:endpointStateFile -Raw -Encoding UTF8) | Should -Match '"Exclusions":\s*\[\s*\]'
+    }
+
+    It "makes Administrators the owner of the record it writes" {
+        Save-KaanEndpointState -ExclusionPaths @('C:\') | Should -BeTrue
+
+        Should -Invoke Set-Acl -Times 1 -Exactly -ParameterFilter {
+            $LiteralPath -like "$script:endpointStateFile.tmp.*" -and $AclObject.NewOwner -eq 'S-1-5-32-544'
+        }
+        @((Read-KaanEndpointState).Exclusions) | Should -Be @('C:\')
+    }
+
+    It "still writes the record when the owner cannot be set" {
+        Mock Set-Acl { throw 'Access denied' }
+
+        Save-KaanEndpointState -ExclusionPaths @('C:\') | Should -BeTrue
+
+        Test-Path -LiteralPath $script:endpointStateFile | Should -BeTrue
+        @((Read-KaanEndpointState).Exclusions) | Should -Be @('C:\')
+    }
+
+    It "previews in DryRun the set a real restore would re-add" {
+        [System.IO.File]::WriteAllText($script:endpointStateFile, '{"Version":2,"Asr":{},"Lsa":{},"WDigest":{},"Exclusions":["D:\\Tools","C:\\"]}')
+        $before = [System.Convert]::ToBase64String([System.IO.File]::ReadAllBytes($script:endpointStateFile))
+        Mock Write-KaanUiLog { }
+
+        Restore-KaanEndpointState -IncludeExclusions -DryRun | Should -BeTrue
+
+        Should -Invoke Write-KaanUiLog -Times 1 -Exactly -ParameterFilter { $Message -eq '[DryRun] Beklenmeyen muafiyet kaydi atlanacak: D:\Tools' }
+        Should -Invoke Write-KaanUiLog -Times 1 -Exactly -ParameterFilter { $Message -eq '[DryRun] Defender muafiyeti geri eklenecek: C:\' }
+        Should -Invoke Add-MpPreference -Times 0 -Exactly
+        # Reading the owner is all DryRun does with the ACL: no lock-down, no write
+        Should -Invoke Set-KaanSecureDirectory -Times 0 -Exactly
+        [System.Convert]::ToBase64String([System.IO.File]::ReadAllBytes($script:endpointStateFile)) | Should -Be $before
+    }
+}
+
+Describe "Endpoint state file trust" {
+    BeforeAll {
+        . (Join-Path $script:repoRoot "functions\private\Set-KaanEndpointState.ps1")
+    }
+
+    BeforeEach {
+        $script:trustFile = Join-Path ([System.IO.Path]::GetTempPath()) "kaan-trust-$([guid]::NewGuid().ToString('N')).json"
+        [System.IO.File]::WriteAllText($script:trustFile, '{}')
+        $script:ownerSid = 'S-1-5-32-544'
+        # No real ACL is read: the mock answers GetOwner with the SID the test names
+        Mock Get-Acl {
+            $fake = [pscustomobject]@{ OwnerSid = $script:ownerSid }
+            Add-Member -InputObject $fake -MemberType ScriptMethod -Name GetOwner -Value { param($targetType) [pscustomobject]@{ Value = $this.OwnerSid } }
+            $fake
+        }
+    }
+
+    AfterEach {
+        Remove-Item -LiteralPath $script:trustFile -Force -ErrorAction SilentlyContinue
+    }
+
+    It "trusts <Name> as the owner" -TestCases @(
+        @{ Name = 'Administrators'; Sid = 'S-1-5-32-544' }
+        @{ Name = 'SYSTEM'; Sid = 'S-1-5-18' }
+        @{ Name = 'TrustedInstaller'; Sid = 'S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464' }
+    ) {
+        $script:ownerSid = $Sid
+
+        Test-KaanTrustedStateFile -Path $script:trustFile | Should -BeTrue
+    }
+
+    It "does not trust a standard user as the owner" {
+        $script:ownerSid = 'S-1-5-21-1111111111-2222222222-3333333333-1001'
+
+        Test-KaanTrustedStateFile -Path $script:trustFile | Should -BeFalse
+    }
+
+    It "does not trust a reparse point, whoever owns it" {
+        Mock Get-Item { [pscustomobject]@{ Attributes = [System.IO.FileAttributes]::ReparsePoint } }
+
+        Test-KaanTrustedStateFile -Path $script:trustFile | Should -BeFalse
+    }
+
+    It "does not trust a file whose owner cannot be read" {
+        Mock Get-Acl { throw 'Access denied' }
+
+        Test-KaanTrustedStateFile -Path $script:trustFile | Should -BeFalse
+    }
+
+    It "does not trust a file that is not there" {
+        Test-KaanTrustedStateFile -Path "$script:trustFile.missing" | Should -BeFalse
+    }
+}
+
+Describe "Defender exclusion tweak undo" {
+    BeforeAll {
+        . (Join-Path $script:repoRoot "functions\public\Invoke-KaanCrysisTweak.ps1")
+        . (Join-Path $script:repoRoot "functions\private\Test-KaanActionFailed.ps1")
+        function Restore-KaanEndpointState { param([string[]]$AsrGuids, [switch]$IncludeLsa, [switch]$IncludeWDigest, [switch]$IncludeExclusions, [switch]$DryRun) }
+    }
+
+    BeforeEach {
+        $global:sync = [hashtable]::Synchronized(@{ DryRun = $false })
+        Mock Restore-KaanEndpointState { $true }
+    }
+
+    It "restores the recorded exclusions instead of reporting it cannot undo" {
+        Invoke-KaanCrysisTweak -TweakKey 'WPFTweaksClearDefenderExclusions' -Undo | Should -BeTrue
+
+        Should -Invoke Restore-KaanEndpointState -Times 1 -Exactly -ParameterFilter { $IncludeExclusions -and -not $IncludeLsa -and -not $DryRun }
+    }
+
+    It "fails when the restore fails" {
+        Mock Restore-KaanEndpointState { $false }
+
+        Invoke-KaanCrysisTweak -TweakKey 'WPFTweaksClearDefenderExclusions' -Undo | Should -BeFalse
+    }
+
+    It "passes DryRun through" {
+        $global:sync.DryRun = $true
+
+        Invoke-KaanCrysisTweak -TweakKey 'WPFTweaksClearDefenderExclusions' -Undo | Should -BeTrue
+        Should -Invoke Restore-KaanEndpointState -Times 1 -Exactly -ParameterFilter { $DryRun }
+    }
 }
 
 Describe "CrysisConfig 'Reversible' tag" {
@@ -287,5 +823,85 @@ Describe "CrysisConfig 'Reversible' tag" {
             if ($null -eq (Get-KaanCrysisConfigUndoKind -ActionKey $entry.Name)) { $entry.Name }
         })
         $wrong | Should -BeNullOrEmpty
+    }
+}
+
+Describe "Crysis tab data layout" -ForEach @(
+    @{ Name = 'crysistweaks' }
+    @{ Name = 'crysisconfig' }
+) {
+    BeforeAll {
+        $config = Get-Content -LiteralPath (Join-Path $script:repoRoot "config\$Name.json") -Raw -Encoding UTF8 | ConvertFrom-Json
+        $script:layoutRaw = @(foreach ($entry in $config.PSObject.Properties) {
+            if ($entry.Name.StartsWith('_')) { continue }
+            $entry.Value | Add-Member -NotePropertyName Key -NotePropertyValue $entry.Name -PassThru -Force
+        })
+        $script:layoutRows = @($script:layoutRaw | ForEach-Object {
+            [pscustomobject]@{ Key = $_.Key; Category = [string]$_.Category; Panel = [string]$_.Panel; Order = [string]$_.Order }
+        })
+    }
+
+    It "<Name>: every category starts with a two-digit NN__ prefix, and a prefix names one category" {
+        $missing = @($script:layoutRows | Where-Object { $_.Category -notmatch '^\d{2}__' } | ForEach-Object Key)
+        $missing | Should -BeNullOrEmpty
+
+        $byPrefix = $script:layoutRows | Group-Object { $_.Category.Substring(0, 2) }
+        foreach ($group in $byPrefix) {
+            @($group.Group | ForEach-Object Category | Select-Object -Unique).Count | Should -Be 1 -Because "prefix $($group.Name) must not be shared"
+        }
+    }
+
+    It "<Name>: Panel and Order stay strings, and Order is a unique integer inside each category" {
+        foreach ($entry in $script:layoutRaw) {
+            $entry.Panel | Should -BeOfType [string]
+            $entry.Order | Should -BeOfType [string]
+        }
+        foreach ($category in ($script:layoutRows | Group-Object Category)) {
+            $orders = @($category.Group | ForEach-Object {
+                $parsed = 0
+                [int]::TryParse($_.Order, [ref]$parsed) | Should -BeTrue -Because "$($_.Key) Order '$($_.Order)'"
+                $parsed
+            })
+            @($orders | Select-Object -Unique).Count | Should -Be $orders.Count -Because "$($category.Name) has a repeated Order"
+        }
+    }
+
+    It "<Name>: a category sits in one panel, and every panel 0 category sorts before panel 1" {
+        foreach ($category in ($script:layoutRows | Group-Object Category)) {
+            @($category.Group | ForEach-Object Panel | Select-Object -Unique).Count | Should -Be 1 -Because "$($category.Name) is split over panels"
+        }
+        $panel0 = @($script:layoutRows | Where-Object { $_.Panel -eq '0' } | ForEach-Object { [int]$_.Category.Substring(0, 2) })
+        $panel1 = @($script:layoutRows | Where-Object { $_.Panel -eq '1' } | ForEach-Object { [int]$_.Category.Substring(0, 2) })
+        $panel0.Count | Should -BeGreaterThan 0
+        $panel1.Count | Should -BeGreaterThan 0
+        ($panel0 | Measure-Object -Maximum).Maximum | Should -BeLessThan ($panel1 | Measure-Object -Minimum).Minimum
+    }
+}
+
+Describe "CrysisTweaks text keeps its Turkish characters" {
+    BeforeAll {
+        $config = Get-Content -LiteralPath (Join-Path $script:repoRoot "config\crysistweaks.json") -Raw -Encoding UTF8 | ConvertFrom-Json
+        $script:tweakEntries = @(foreach ($entry in $config.PSObject.Properties) {
+            if (-not $entry.Name.StartsWith('_')) { [pscustomobject]@{ Key = $entry.Name; Category = [string]$entry.Value.Category; Content = [string]$entry.Value.Content } }
+        })
+    }
+
+    It "has a non-ASCII character in every category name" {
+        $ascii = @($script:tweakEntries | Where-Object { $_.Category -cnotmatch '[^\x00-\x7F]' } | ForEach-Object { "$($_.Key): $($_.Category)" })
+        $ascii | Should -BeNullOrEmpty
+    }
+
+    It "carries no ASCII-folded Turkish word in a category or caption" {
+        $folded = 'Cekirdek|Sertlestirme|Kisisellestirme|Gecikmesi & Hosts Korumasi|Korumali'
+        $hits = @($script:tweakEntries | Where-Object { $_.Category -cmatch $folded -or $_.Content -cmatch $folded } | ForEach-Object Key)
+        $hits | Should -BeNullOrEmpty
+    }
+
+    It "marks the exclusion cleanup as reversible now that its undo restores the removed paths" {
+        $config = Get-Content -LiteralPath (Join-Path $script:repoRoot "config\crysistweaks.json") -Raw -Encoding UTF8 | ConvertFrom-Json
+        $entry = $config.WPFTweaksClearDefenderExclusions
+        $entry.Risk | Should -Be 'caution'
+        @($entry.Tags) | Should -Contain 'Reversible'
+        @($entry.Tags) | Should -Not -Contain 'Irreversible'
     }
 }

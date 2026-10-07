@@ -63,7 +63,8 @@ function Undo-KaanTweak {
         $undoActions = [System.Collections.Generic.Dictionary[string, string]]::new([System.StringComparer]::OrdinalIgnoreCase)
         $undoActions["WPFCrysisNextDnsDoH"] = "RestoreDnsState"
         $undoActions["WPFCrysisNextDnsStrict"] = "RestoreDnsState"
-        $undoActions["WPFCrysisCloudflareDoH"] = "WPFResetDnsDhcp"
+        # Cloudflare's undo is Get-KaanCrysisConfigUndoKind's call: the saved DNS state, else the DHCP reset
+        $undoActions["WPFCrysisCloudflareDoH"] = "SelfUndo"
         $undoActions["WPFDeployCanarySentry"] = "WPFRemoveCanarySentry"
         $undoActions["WPFSetKaanWallpaper"] = "WPFResetKaanWallpaper"
         $undoActions["WPFPagefileOptimize"] = "WPFResetPagefile"

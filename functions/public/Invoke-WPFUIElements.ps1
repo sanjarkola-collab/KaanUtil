@@ -1325,10 +1325,10 @@ function Initialize-WPFCrysisTab {
                 default {
                     $view.ActionCount++
                     # These entries carry no ButtonWidth, so the theme's fixed button width would
-                    # cut their captions off: as wide as the caption, but no narrower than the
-                    # buttons of the Config tab
+                    # cut their captions off: as wide as the caption, but no narrower than 400, so
+                    # the list buttons share one width (the longest caption is about 375px)
                     $control.Width = [double]::NaN
-                    $control.MinWidth = 350
+                    $control.MinWidth = 400
                 }
             }
             $view.Records.Add($record)

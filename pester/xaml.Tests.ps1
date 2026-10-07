@@ -610,3 +610,70 @@ Describe "WPF handler wiring" {
         }
     }
 }
+
+Describe "Crysis tab layout" {
+    BeforeAll {
+        function script:Get-CrysisXamlNode {
+            param([string]$Name)
+            $script:xaml.SelectSingleNode("//*[@Name='$Name']", $script:xamlNamespace)
+        }
+    }
+
+    It "puts the PowerShell profile button in the CrysisTweaks header card next to the search box, not in the action bar" {
+        $install = Get-CrysisXamlNode -Name "WPFCrysisTweaksInstallProfile"
+        $install | Should -Not -BeNullOrEmpty
+        $card = $install.SelectSingleNode("ancestor::*[local-name()='Border'][1]")
+
+        $card.SelectSingleNode(".//*[@Name='WPFCrysisTweaksSearch']") | Should -Not -BeNullOrEmpty
+        $card.SelectSingleNode(".//*[@Name='WPFCrysisTweaksApplySelected']") | Should -BeNullOrEmpty
+        $card.SelectSingleNode(".//*[@Name='WPFCrysisTweaksSelectedCount']") | Should -BeNullOrEmpty
+    }
+
+    It "shows the driver and live security cards side by side in one grid" {
+        $driver = Get-CrysisXamlNode -Name "WPFDriverStatusPanel"
+        $hud = Get-CrysisXamlNode -Name "WPFSecurityHudPanel"
+
+        $driver.ParentNode.LocalName | Should -Be "Grid"
+        [object]::ReferenceEquals($driver.ParentNode, $hud.ParentNode) | Should -BeTrue
+        $driver.GetAttribute("Grid.Column") | Should -Be "0"
+        $hud.GetAttribute("Grid.Column") | Should -Be "1"
+        $driver.HasAttribute("Grid.Row") | Should -BeFalse
+        $hud.HasAttribute("Grid.Row") | Should -BeFalse
+    }
+
+    It "lets the live security summary wrap instead of capping its width" {
+        $summary = Get-CrysisXamlNode -Name "WPFSecurityHudSummary"
+        $summary.HasAttribute("MaxWidth") | Should -BeFalse
+        $summary.GetAttribute("TextWrapping") | Should -Be "Wrap"
+    }
+
+    It "<Tab>: every direct child of the root grid sits in a row that exists" -TestCases @(
+        @{ Tab = "WPFTab7" }
+        @{ Tab = "WPFTab8" }
+    ) {
+        $root = (Get-CrysisXamlNode -Name $Tab).SelectSingleNode("*[local-name()='Grid']")
+        $rowCount = @($root.SelectNodes("*[local-name()='Grid.RowDefinitions']/*")).Count
+        $rowCount | Should -BeGreaterThan 0
+
+        foreach ($child in $root.SelectNodes("*[not(contains(local-name(), '.'))]")) {
+            if ($child.HasAttribute("Grid.Row")) {
+                [int]$child.GetAttribute("Grid.Row") | Should -BeLessThan $rowCount -Because "$($child.LocalName) $($child.GetAttribute('Name'))"
+            }
+        }
+    }
+
+    It "<Tab>: the action bar hint trims with an ellipsis and keeps its full text in a tooltip" -TestCases @(
+        @{ Tab = "WPFTab7"; Count = "WPFCrysisConfigSelectedCount" }
+        @{ Tab = "WPFTab8"; Count = "WPFCrysisTweaksSelectedCount" }
+    ) {
+        $selectedCount = Get-CrysisXamlNode -Name $Count
+        $bar = $selectedCount.ParentNode
+        $bar.LocalName | Should -Be "DockPanel"
+        $selectedCount.GetAttribute("DockPanel.Dock") | Should -Be "Left"
+
+        $hint = $bar.SelectSingleNode("*[local-name()='TextBlock'][not(@Name)]")
+        $hint.GetAttribute("TextTrimming") | Should -Be "CharacterEllipsis"
+        $hint.GetAttribute("ToolTip") | Should -Be $hint.GetAttribute("Text")
+        $hint.GetAttribute("Text") | Should -Not -Match '^\s'
+    }
+}

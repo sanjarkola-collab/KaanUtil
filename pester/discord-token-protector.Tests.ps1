@@ -289,7 +289,7 @@ Describe "WPFTweaksDiscordTokenProtector config" {
         $entry | Should -Not -BeNullOrEmpty
         $entry.function | Should -Be 'Invoke-KaanCrysisTweak'
         $entry.Type | Should -Be 'Checkbox'
-        $entry.Category | Should -Be 'Advanced SecureCore Sertlestirme'
+        $entry.Category | Should -Be ([regex]::Unescape('05__SecureCore: Sald\u0131r\u0131 Y\u00fczeyi Sertle\u015ftirme'))
         $entry.Tags | Should -Contain 'Reversible'
         # The card must not promise what NTFS cannot do against same-user malware
         $entry.Description | Should -Match 'ENGELLEMEZ'
