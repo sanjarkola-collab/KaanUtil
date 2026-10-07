@@ -209,7 +209,7 @@
   "WPFRunCensorshipLayerScan": {
     "Content": "Engelin Katmanını Teşhis Et (DNS / IP / TLS-SNI)",
     "Panel": "0",
-    "Description": "Discord, Pastebin, Proton, Steam ve Kick için engelin hangi katmanda olduğunu bulur: sistem DNS yanıtını şifreli DoH (1.1.1.1) yanıtıyla karşılaştırır, TCP 443 ve TLS-SNI el sıkışmasını dener. Profil seçmeden önce DoH'un mu, GoodbyeDPI'nin mi, VPN'in mi gerektiğini gösterir. Salt okunur; Internet gerekli.",
+    "Description": "Discord, Pastebin, Proton, Steam ve Kick için engelin hangi katmanda olduğunu bulur: sistem DNS yanıtını şifreli DoH (1.1.1.1) yanıtıyla karşılaştırır, TCP 443 ve TLS-SNI el sıkışmasını dener. Profil seçmeden önce DoH'un mu, GoodbyeDPI'nin mi, VPN'in mi gerektiğini gösterir. Salt okunur; İnternet gerekli.",
     "Icon": "🔬",
     "Chip": "diag",
     "Tags": ["DPI", "DNS", "Network", "Read-Only"],
@@ -288,7 +288,7 @@
       "VPN Guard: AKTİF",
       "VPN Guard: KAPALI"
     ],
-    "Description": "WireGuard, OpenVPN, AnyConnect veya WARP tuneli acildiginda GoodbyeDPI servisini beklemeye alir; tunel kapaninca geri baslatir. Ayni WinDivert surucusunu iki uygulamanin paylasmasindan dogan kopmalari onler.",
+    "Description": "WireGuard, OpenVPN, AnyConnect veya WARP tüneli açıldığında GoodbyeDPI servisini beklemeye alır; tünel kapanınca geri başlatır. Aynı WinDivert sürücüsünü iki uygulamanın paylaşmasından doğan kopmaları önler.",
     "Icon": "🛡",
     "Chip": "network",
     "Tags": ["DPI", "Network", "Reversible"],
@@ -300,7 +300,7 @@
   "WPFRunCensorshipScan": {
     "Content": "DNS ve HTTPS Erişilebilirliğini Denetle",
     "Panel": "0",
-    "Description": "Örnek alan adları için DNS çözümleme ve HTTPS HEAD isteğini dener. Internet gerekli.",
+    "Description": "Örnek alan adları için DNS çözümleme ve HTTPS HEAD isteğini dener. İnternet gerekli.",
     "Icon": "🔎",
     "Chip": "diag",
     "Tags": ["Network", "DNS", "Read-Only"],
@@ -314,7 +314,7 @@
   "WPFRunSpeedTest": {
     "Content": "Ping, Jitter ve Yaklaşık İndirme Hızını Ölç",
     "Panel": "0",
-    "Description": "1.1.1.1 hedefine dört ICMP örneğiyle ping/jitter ve Cloudflare üzerinden hız ölçer. Internet gerekli.",
+    "Description": "1.1.1.1 hedefine dört ICMP örneğiyle ping/jitter ve Cloudflare üzerinden hız ölçer. İnternet gerekli.",
     "Icon": "📶",
     "Chip": "diag",
     "Tags": ["Network", "Read-Only"],
@@ -342,7 +342,7 @@
   "WPFRunDnsLeakTest": {
     "Content": "DNS Sızıntı Denetimi (DNS Leak Test)",
     "Panel": "0",
-    "Description": "Rastgele alt alan adlarını çözerek sorgularınızın ulaştığı DNS çözümleyicilerini dnsleaktest.com (yanıtsızsa bash.ws) üzerinden listeler; listede ISS'inizin sunucuları görünüyorsa DNS sızıntısı vardır. Internet gerekli.",
+    "Description": "Rastgele alt alan adlarını çözerek sorgularınızın ulaştığı DNS çözümleyicilerini dnsleaktest.com (yanıtsızsa bash.ws) üzerinden listeler; listede ISS'inizin sunucuları görünüyorsa DNS sızıntısı vardır. İnternet gerekli.",
     "Icon": "🔎",
     "Chip": "diag",
     "Tags": ["DNS", "Network", "Privacy", "Read-Only"],
@@ -370,7 +370,7 @@
   "WPFPagefileOptimize": {
     "Content": "Sanal Bellek (Pagefile) 1.5x RAM Kilitle",
     "Panel": "1",
-    "Description": "Sanal RAM boyutunu RAM miktarinin 1.5 katina statik kilitler (en az 2048 MB, maks bos diskin %20'si). Oyunlarda bellek fragmentasyonunu ve micro-stutter'i onler.",
+    "Description": "Sanal RAM boyutunu RAM miktarının 1.5 katına statik kilitler (en az 2048 MB, maks boş diskin %20'si). Oyunlarda bellek fragmentasyonunu ve micro-stutter'i önler.",
     "Icon": "💾",
     "Chip": "tweak",
     "Tags": ["Reboot", "Reversible"],
@@ -385,7 +385,7 @@
   "WPFCrysisOfficeProPlus": {
     "Content": "Microsoft Office C2R Kurulumu (Resmi CDN)",
     "Panel": "0",
-    "Description": "Internet gerekli. Office'i Microsoft'un resmi Click-to-Run CDN'inden indirir. Calistirmadan once Authenticode imzasi dogrulanir; imza Microsoft'a ait degilse dosya silinir. Lisans, Microsoft 365 hesabiniz veya urun anahtariniz ile etkinlestirilir - KaanUtil aktivasyon atlatma araci calistirmaz.",
+    "Description": "İnternet gerekli. Office'i Microsoft'un resmi Click-to-Run CDN'inden indirir. Çalıştırmadan önce Authenticode imzası doğrulanır; imza Microsoft'a ait değilse dosya silinir. Lisans, Microsoft 365 hesabınız veya ürün anahtarınız ile etkinleştirilir - KaanUtil aktivasyon atlatma aracı çalıştırmaz.",
     "Icon": "📦",
     "Chip": "tweak",
     "Tags": [],
@@ -455,7 +455,7 @@
   "WPFDeployCanarySentry": {
     "Content": "Canary Sentry Tuzağı Kur (Anti-Stealer Honeypot)",
     "Panel": "1",
-    "Description": "Stealer'larin okudugu yollara (Telegram tdata, Exodus/Electrum/Atomic cuzdanlari, Chrome/Brave/Yandex/Opera cerezleri) sahte dosyalar koyar; yalnizca o program kurulu DEGILSE, gercek dosyalara dokunmadan. Her tuzaga okuma denetim kurali (SACL) yazar ve dosya sistemi denetimini acar: tuzagi acan her surec Guvenlik olayi 4663 olarak kaydedilir. 'InfoStealer Taramasi' okunan, silinen veya degisen tuzagi bildirir. Bu programlardan birini kuracaksaniz once Geri Al'i calistirin. Geri Al tuzaklari ve acilan klasorleri kaldirir, denetim ayarini eski haline dondurur.",
+    "Description": "Stealer'ların okuduğu yollara (Telegram tdata, Exodus/Electrum/Atomic cüzdanları, Chrome/Brave/Yandex/Opera çerezleri) sahte dosyalar koyar; yalnızca o program kurulu DEĞİLSE, gerçek dosyalara dokunmadan. Her tuzağa okuma denetim kuralı (SACL) yazar ve dosya sistemi denetimini açar: tuzağı açan her süreç Güvenlik olayı 4663 olarak kaydedilir. 'InfoStealer Taraması' okunan, silinen veya değişen tuzağı bildirir. Bu programlardan birini kuracaksanız önce Geri Al'ı çalıştırın. Geri Al tuzakları ve açılan klasörleri kaldırır, denetim ayarını eski haline döndürür.",
     "Icon": "🍯",
     "Chip": "hardening",
     "Tags": ["Security", "Reversible"],
@@ -470,7 +470,7 @@
   "WPFRunPersistenceScan": {
     "Content": "Kalıcılık ve WMI Güvenlik Taraması",
     "Panel": "1",
-    "Description": "Run anahtarlari, IFEO Debugger, AppInit_DLLs, Winlogon, BootExecute, AppCertDlls, Netsh helper DLL ve WMI olay aboneliklerini salt okunur tarar.",
+    "Description": "Run anahtarları, IFEO Debugger, AppInit_DLLs, Winlogon, BootExecute, AppCertDlls, Netsh helper DLL ve WMI olay aboneliklerini salt okunur tarar.",
     "Icon": "🕵",
     "Chip": "diag",
     "Tags": ["Security", "Read-Only"],
@@ -484,7 +484,7 @@
   "WPFCrysisKaanSysmon": {
     "Content": "Sysmon Kur (SwiftOnSecurity Dengeli Set)",
     "Panel": "1",
-    "Description": "Surec olusturma, ag baglantisi ve LSASS erisimlerini Event Log altina kaydeden Sysmon servisini SwiftOnSecurity kurallariyla kurar. Sysmon64.exe ve kural seti once KaanUtil ile gelen yerel kopyadan alinir; yoksa indirilir (Internet gerekli). Kural seti bulunamazsa Sysmon kurulmaz.",
+    "Description": "Süreç oluşturma, ağ bağlantısı ve LSASS erişimlerini Event Log altına kaydeden Sysmon servisini SwiftOnSecurity kurallarıyla kurar. Sysmon64.exe ve kural seti önce KaanUtil ile gelen yerel kopyadan alınır; yoksa indirilir (İnternet gerekli). Kural seti bulunamazsa Sysmon kurulmaz.",
     "Icon": "📝",
     "Chip": "hardening",
     "Tags": ["Security", "Tier 1", "Reversible"],
@@ -499,7 +499,7 @@
   "WPFCrysisSysmonModular": {
     "Content": "Sysmon Kur (sysmon-modular / MITRE ATT&CK)",
     "Panel": "1",
-    "Description": "MITRE ATT&CK matrisine dayali, gelismis tehdit tespiti saglayan sysmon-modular kural setiyle Sysmon servisini kurar. Sysmon64.exe ve kural seti once KaanUtil ile gelen yerel kopyadan alinir; yoksa indirilir (Internet gerekli). Kural seti bulunamazsa Sysmon kurulmaz.",
+    "Description": "MITRE ATT&CK matrisine dayalı, gelişmiş tehdit tespiti sağlayan sysmon-modular kural setiyle Sysmon servisini kurar. Sysmon64.exe ve kural seti önce KaanUtil ile gelen yerel kopyadan alınır; yoksa indirilir (İnternet gerekli). Kural seti bulunamazsa Sysmon kurulmaz.",
     "Icon": "🛡",
     "Chip": "hardening",
     "Tags": ["Security", "Tier 2", "Reversible"],
@@ -514,7 +514,7 @@
   "WPFUninstallSysmon": {
     "Content": "Sysmon Servisini Kaldır & Temizle",
     "Panel": "1",
-    "Description": "Yuklu Sysmon servisini durdurur, surucusunu kaldirir (-u) ve kayit defteri girdilerini temizler.",
+    "Description": "Yüklü Sysmon servisini durdurur, sürücüsünü kaldırır (-u) ve kayıt defteri girdilerini temizler.",
     "Icon": "🗑",
     "Chip": "hardening",
     "Tags": ["Security", "Reversible"],
@@ -556,7 +556,7 @@
   "WPFRunTrimAudit": {
     "Content": "SSD TRIM Politikası Denetimi",
     "Panel": "1",
-    "Description": "NTFS ve ReFS icin TRIM (DisableDeleteNotify) politikasini salt okunur raporlar. Diskin TRIM'i gercekten destekledigini garanti etmez.",
+    "Description": "NTFS ve ReFS için TRIM (DisableDeleteNotify) politikasını salt okunur raporlar. Diskin TRIM'i gerçekten desteklediğini garanti etmez.",
     "Icon": "💾",
     "Chip": "diag",
     "Tags": ["Storage", "Read-Only"],
@@ -570,7 +570,7 @@
   "WPFRunDevPortAudit": {
     "Content": "Geliştirici Dinleme Portları Denetimi",
     "Panel": "1",
-    "Description": "Yerel gelistirme portlarini (3000, 5173, 8080 vb.) ve dinleyen surecleri salt okunur listeler.",
+    "Description": "Yerel geliştirme portlarını (3000, 5173, 8080 vb.) ve dinleyen süreçleri salt okunur listeler.",
     "Icon": "🛠",
     "Chip": "diag",
     "Tags": ["Network", "Security", "Read-Only"],
@@ -584,7 +584,7 @@
   "WPFKaanRefreshTelemetry": {
     "Content": "Canlı Telemetri Panelini Yenile",
     "Panel": "1",
-    "Description": "Guvenlik skoru, donanim rozetleri ve ping/jitter olcumlerini yeniden hesaplar.",
+    "Description": "Güvenlik skoru, donanım rozetleri ve ping/jitter ölçümlerini yeniden hesaplar.",
     "Icon": "🔄",
     "Chip": "diag",
     "Tags": ["Read-Only"],
@@ -598,7 +598,7 @@
   "WPFRunDriverManager": {
     "Content": "Sürücü Yöneticisi (DriverManager)",
     "Panel": "1",
-    "Description": "KaanUtil Surucu Yoneticisi'ni yeni bir PowerShell penceresinde menu kipinde acar: eksik ve sorunlu suruculeri tarar, yalniz guvenilir kaynaklardan (Windows Update, imzali yerel paket) onarir. Simulasyon (DryRun) acikken arac DryRun kipinde acilir ve sisteme dokunmaz. Windows Update kaynagi Internet gerektirir; yerel surucu deposu cevrimdisi calisir.",
+    "Description": "KaanUtil Sürücü Yöneticisi'ni yeni bir PowerShell penceresinde menü kipinde açar: eksik ve sorunlu sürücüleri tarar, yalnız güvenilir kaynaklardan (Windows Update, imzalı yerel paket) onarır. Simülasyon (DryRun) açıkken araç DryRun kipinde açılır ve sisteme dokunmaz. Windows Update kaynağı İnternet gerektirir; yerel sürücü deposu çevrimdışı çalışır.",
     "Icon": "🧩",
     "Chip": "diag",
     "Tags": ["System", "Repair"],
@@ -612,7 +612,7 @@
   "WPFRunDriverRepair": {
     "Content": "Eksik Sürücüleri Onar (driverguncelle)",
     "Panel": "1",
-    "Description": "Sari unlemli cihazlari listeler ve yeni bir PowerShell penceresinde onarir. Ag yoksa (1.1.1.1:53 yanit vermezse) yalniz KaanUtil\\Drivers klasorundeki paketler kullanilir; ag varsa Windows Update surucu guncellemeleri de aranir. Bitiste duzelen ve hala sorunlu cihazlar yazilir. Simulasyon (DryRun) acikken yalniz plan gosterilir, hicbir sey kurulmaz.",
+    "Description": "Sarı ünlemli cihazları listeler ve yeni bir PowerShell penceresinde onarır. Ağ yoksa (1.1.1.1:53 yanıt vermezse) yalnız KaanUtil\\Drivers klasöründeki paketler kullanılır; ağ varsa Windows Update sürücü güncellemeleri de aranır. Bitişte düzelen ve hâlâ sorunlu cihazlar yazılır. Simülasyon (DryRun) açıkken yalnız plan gösterilir, hiçbir şey kurulmaz.",
     "Icon": "🩹",
     "Chip": "diag",
     "Tags": ["System", "Repair"],
@@ -641,7 +641,7 @@
   "WPFRepoPersistenceSniper": {
     "Content": "PersistenceSniper (60+ Kalıcılık Taraması)",
     "Panel": "1",
-    "Description": "Windows kalicilik mekanizmalarini (Run, IFEO, WMI, Servisler) bellek uzerinden tarar. Yerel PersistenceSniper paketi yoksa Internet gerekli.",
+    "Description": "Windows kalıcılık mekanizmalarını (Run, IFEO, WMI, Servisler) bellek üzerinden tarar. Yerel PersistenceSniper paketi yoksa İnternet gerekli.",
     "Icon": "🕵",
     "Chip": "diag",
     "Tags": ["Security", "Read-Only"],
@@ -655,7 +655,7 @@
   "WPFRepoHardeningKitty": {
     "Content": "HardeningKitty (CIS Güvenlik Denetimi)",
     "Panel": "1",
-    "Description": "CIS ve STIG kurallarina gore sistemi bellekten salt okunur puanlar.",
+    "Description": "CIS ve STIG kurallarına göre sistemi bellekten salt okunur puanlar.",
     "Icon": "📊",
     "Chip": "diag",
     "Tags": ["Security", "Read-Only"],
@@ -669,7 +669,7 @@
   "WPFRunSystemDoctor": {
     "Content": "Sistem Doktoru: DISM, SFC, WMI & Ağ Onarımı",
     "Panel": "1",
-    "Description": "DISM RestoreHealth ve SFC /scannow calistirir, tutarsizsa WMI deposunu onarir (winmgmt /salvagerepository), Windows Update indirme onbellegini (SoftwareDistribution\\Download) temizler, DNS onbellegini bosaltir ve disk sagligini listeler. Winsock/TCP yiginini SIFIRLAMAZ; ag ayarlariniz korunur. DISM RestoreHealth onarim kaynagi icin Windows Update'e (Internet) ihtiyac duyabilir.",
+    "Description": "DISM RestoreHealth ve SFC /scannow çalıştırır, tutarsızsa WMI deposunu onarır (winmgmt /salvagerepository), Windows Update indirme önbelleğini (SoftwareDistribution\\Download) temizler, DNS önbelleğini boşaltır ve disk sağlığını listeler. Winsock/TCP yığınını SIFIRLAMAZ; ağ ayarlarınız korunur. DISM RestoreHealth onarım kaynağı için Windows Update'e (İnternet) ihtiyaç duyabilir.",
     "Icon": "🩺",
     "Chip": "diag",
     "Tags": ["System", "Repair"],
@@ -683,7 +683,7 @@
   "WPFCreateRestorePoint": {
     "Content": "Sistem Geri Yükleme Noktası Oluştur",
     "Panel": "1",
-    "Description": "Optimizasyon ve degisiklikler oncesinde guvenli bir 'KaanUtil_GeriYukleme_Noktasi' Windows Sistem Geri Yukleme Noktasi olusturur. Sistem surucusunde Sistem Korumasi kapaliysa acar; 24 saatlik siklik siniri yalniz bu islem icin kaldirilir ve sonra eski haline doner.",
+    "Description": "Optimizasyon ve değişiklikler öncesinde güvenli bir 'KaanUtil_GeriYukleme_Noktasi' Windows Sistem Geri Yükleme Noktası oluşturur. Sistem sürücüsünde Sistem Koruması kapalıysa açar; 24 saatlik sıklık sınırı yalnız bu işlem için kaldırılır ve sonra eski haline döner.",
     "Icon": "🛡",
     "Chip": "backup",
     "Tags": ["System", "Backup"],

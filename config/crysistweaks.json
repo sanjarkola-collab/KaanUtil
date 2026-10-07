@@ -39,7 +39,7 @@
   },
   "WPFTweaksLsaProtection": {
     "Content": "LSA Korumalı Süreç (RunAsPPL)",
-    "Description": "LSASS surecini korumali surec (PPL) olarak calistirir; Mimikatz tarzi bellek okumalarini engeller. Uyumsuz ucuncu parti AV/EDR suruculeri sistemi acilmaz hale getirebilir - once bir sistem geri yukleme noktasi alinir.",
+    "Description": "LSASS sürecini korumalı süreç (PPL) olarak çalıştırır; Mimikatz tarzı bellek okumalarını engeller. Uyumsuz üçüncü parti AV/EDR sürücüleri sistemi açılmaz hale getirebilir - önce bir sistem geri yükleme noktası alınır.",
     "Icon": "🔐",
     "Chip": "hardening",
     "Tags": ["Security", "Tier 1", "Reboot", "Reversible"],
@@ -53,7 +53,7 @@
   },
   "WPFTweaksAsrTier1": {
     "Content": "Defender ASR Tier 1 - doğrudan engelleme",
-    "Description": "LSASS kimlik hirsizligi, BYOVD savunmasiz surucu, WMI kaliciligi, karartilmis betik, indirilen EXE ve fidye yazilimi kurallarini Block moduna alir. Alti kural da Microsoft'un resmi GUID katalogundan.",
+    "Description": "LSASS kimlik hırsızlığı, BYOVD savunmasız sürücü, WMI kalıcılığı, karartılmış betik, indirilen EXE ve fidye yazılımı kurallarını Block moduna alır. Altı kural da Microsoft'un resmi GUID katalogundan.",
     "Icon": "🛡",
     "Chip": "hardening",
     "Tags": ["Security", "Tier 1", "Reversible"],
@@ -67,7 +67,7 @@
   },
   "WPFTweaksAsrTier2": {
     "Content": "Defender ASR Tier 2 - önce Audit modu",
-    "Description": "Office alt surec, makro Win32 API, kod enjeksiyonu, e-posta EXE, USB imzasiz surec ve PsExec/WMI kurallari. Yanlis pozitif riski yuksek oldugu icin ONCE Audit modunda uygulanir; olay gunlugunu inceledikten sonra Block'a alabilirsin.",
+    "Description": "Office alt süreç, makro Win32 API, kod enjeksiyonu, e-posta EXE, USB imzasız süreç ve PsExec/WMI kuralları. Yanlış pozitif riski yüksek olduğu için ÖNCE Audit modunda uygulanır; olay günlüğünü inceledikten sonra Block'a alabilirsin.",
     "Icon": "📝",
     "Chip": "hardening",
     "Tags": ["Security", "Tier 2", "Reversible"],
@@ -81,7 +81,7 @@
   },
   "WPFTweaksClearDefenderExclusions": {
     "Content": "Şüpheli Defender muafiyetlerini temizle",
-    "Description": "Defender yol muafiyetlerinden (ExclusionPath) bir surucunun tamamini (or. C:\\) veya bir Temp ya da Downloads klasorunu kapsayanlari kaldirir; kaldirilan her yol gunluge yazilir. Surec ve uzanti muafiyetlerine dokunmaz. Geri alma kaldirilan yollari kayittan geri ekler (bu klasorler yeniden taranmaz).",
+    "Description": "Defender yol muafiyetlerinden (ExclusionPath) bir sürücünün tamamını (ör. C:\\) veya bir Temp ya da Downloads klasörünü kapsayanları kaldırır; kaldırılan her yol günlüğe yazılır. Süreç ve uzantı muafiyetlerine dokunmaz. Geri alma kaldırılan yolları kayıttan geri ekler (bu klasörler yeniden taranmaz).",
     "Icon": "🧹",
     "Chip": "hardening",
     "Tags": ["Security", "Reversible"],
@@ -95,7 +95,7 @@
   },
   "WPFTweaksEnableMsiMode": {
     "Content": "MSI Mode + yüksek kesme önceliği",
-    "Description": "GPU, ag karti ve USB denetleyicilerini MSISupported=1 ve DevicePriority=3 yapar. Degisiklikten once hem .reg hem .json yedegi alinir; deger hic yoksa geri alma stanzasi 'MSISupported'=- olur. Nadiren bazi anakart/GPU kombinasyonlarinda acilis sorunu yapar.",
+    "Description": "GPU, ağ kartı ve USB denetleyicilerini MSISupported=1 ve DevicePriority=3 yapar. Değişiklikten önce hem .reg hem .json yedeği alınır; değer hiç yoksa geri alma stanzası 'MSISupported'=- olur. Nadiren bazı anakart/GPU kombinasyonlarında açılış sorunu yapar.",
     "Icon": "⚡",
     "Chip": "latency",
     "Tags": ["Kernel", "DPC Tuning", "Reboot", "Reversible"],
@@ -109,7 +109,7 @@
   },
   "WPFTweaksDisableCpuParking": {
     "Content": "CPU core parking kapalı + EPP 0",
-    "Description": "Gizli guc plani GUID'lerini acar, CPMINCORES=%100 ve PERFEPP=0 uygular. Intel hibrit ve AMD icin ikinci performans sinifi HAM GUID ile ayarlanir (powercfg takma adlari her Windows surumunde bulunmaz). DIZUSTUDE pil omrunu ve sicakligi belirgin sekilde artirir.",
+    "Description": "Gizli güç planı GUID'lerini açar, CPMINCORES=%100 ve PERFEPP=0 uygular. Intel hibrit ve AMD için ikinci performans sınıfı HAM GUID ile ayarlanır (powercfg takma adları her Windows sürümünde bulunmaz). DİZÜSTÜDE pil ömrünü ve sıcaklığı belirgin şekilde artırır.",
     "Icon": "🧊",
     "Chip": "latency",
     "Tags": ["Kernel", "Latency", "Laptop Risk", "Reversible"],
@@ -123,7 +123,7 @@
   },
   "WPFTweaksOptimizeTimerBcd": {
     "Content": "Global Timer Resolution istekleri (GlobalTimerResolutionRequests)",
-    "Description": "GlobalTimerResolutionRequests=1 uygular: bir surecin istedigi zamanlayici cozunurlugu (or. oyunun 0.5 ms istegi) sistem geneline uygulanir; ayarin kendisi cozunurluk istemez. DIKKAT: bu kernel degeri YALNIZ Windows 11 ve Server 2022+ uzerinde vardir; Win10'da atlanir. Ayrica BCD'de useplatformclock (HPET zorlamasi) tanimliysa silinir. Onceki degerler geri alma kaydina yazilir.",
+    "Description": "GlobalTimerResolutionRequests=1 uygular: bir sürecin istediği zamanlayıcı çözünürlüğü (ör. oyunun 0.5 ms isteği) sistem geneline uygulanır; ayarın kendisi çözünürlük istemez. DİKKAT: bu kernel değeri YALNIZ Windows 11 ve Server 2022+ üzerinde vardır; Win10'da atlanır. Ayrıca BCD'de useplatformclock (HPET zorlaması) tanımlıysa silinir. Önceki değerler geri alma kaydına yazılır.",
     "Icon": "⏱",
     "Chip": "latency",
     "Tags": ["Kernel", "Latency", "Reboot", "Reversible"],
@@ -137,7 +137,7 @@
   },
   "WPFTweaksWin32PrioritySeparation": {
     "Content": "Ön plan süreç önceliği (Win32PrioritySeparation = 0x26)",
-    "Description": "Kisa kuantum + degisken + on plan artisi 2. Yeniden baslatma GEREKMEZ, aninda uygulanir. Yaygin olarak paylasilan 0x24 degeri on plan artisini SIFIRLAR - yanlistir; dogru deger 0x26 (38).",
+    "Description": "Kısa kuantum + değişken + ön plan artışı 2. Yeniden başlatma GEREKMEZ, anında uygulanır. Yaygın olarak paylaşılan 0x24 değeri ön plan artışını SIFIRLAR - yanlıştır; doğru değer 0x26 (38).",
     "Icon": "🎚",
     "Chip": "latency",
     "Tags": ["Kernel", "Latency", "Reversible"],
@@ -151,7 +151,7 @@
   },
   "WPFTweaksMmcssResponsiveness": {
     "Content": "MMCSS SystemResponsiveness = 10",
-    "Description": "Multimedya siniflandirma servisinin arka plan islere ayirdigi zamani %20'den %10'a dusurur. Belgelenmis araliktadir; sifir yapmak arali disidir ve olculmemistir - bu yuzden 10 kullanilir.",
+    "Description": "Multimedya sınıflandırma servisinin arka plan işlere ayırdığı zamanı %20'den %10'a düşürür. Belgelenmiş aralıktadır; sıfır yapmak aralık dışıdır ve ölçülmemiştir - bu yüzden 10 kullanılır.",
     "Icon": "🎵",
     "Chip": "latency",
     "Tags": ["Latency", "Reversible"],
@@ -165,7 +165,7 @@
   },
   "WPFTweaksMmcssGameTuning": {
     "Content": "MMCSS 'Games' profili: rekabetçi oyun önceliği",
-    "Description": "MMCSS Games gorevini Priority=6, Scheduling Category=High, SFIO Priority=High yapar; GPU Priority varsayilan 8'de tutulur (belgede 'henuz kullanilmiyor'). Yalniz kendini MMCSS'e Games olarak kaydeden thread'leri etkiler; CS2/Valorant icin olculmemistir. Geri alma Windows fabrika degerlerini yazar (2, Medium, Normal). SystemResponsiveness bu ayarda DEGILDIR.",
+    "Description": "MMCSS Games görevini Priority=6, Scheduling Category=High, SFIO Priority=High yapar; GPU Priority varsayılan 8'de tutulur (belgede 'henüz kullanılmıyor'). Yalnız kendini MMCSS'e Games olarak kaydeden thread'leri etkiler; CS2/Valorant için ölçülmemiştir. Geri alma Windows fabrika değerlerini yazar (2, Medium, Normal). SystemResponsiveness bu ayarda DEĞİLDİR.",
     "Icon": "🎯",
     "Chip": "latency",
     "Tags": ["Latency", "GPU", "Reversible"],
@@ -179,7 +179,7 @@
   },
   "WPFTweaksGameDVR": {
     "Content": "Xbox Game Bar arka plan kaydını (GameDVR) kapat",
-    "Description": "GameDVR arka plan kaydini kapatir: GameDVR_Enabled=0, AppCaptureEnabled=0 (ikisi birlikte gerekir), ses ve imlec yakalama kapali, AllowGameDVR ilkesi 0. Windows Oyun Modu bu ayarin parcasi degildir; o 'Windows Oyun Modu (Game Mode)' anahtarindadir.",
+    "Description": "GameDVR arka plan kaydını kapatır: GameDVR_Enabled=0, AppCaptureEnabled=0 (ikisi birlikte gerekir), ses ve imleç yakalama kapalı, AllowGameDVR ilkesi 0. Windows Oyun Modu bu ayarın parçası değildir; o 'Windows Oyun Modu (Game Mode)' anahtarındadır.",
     "Icon": "🎮",
     "Chip": "latency",
     "Tags": ["Latency", "Reversible"],
@@ -231,7 +231,7 @@
   },
   "WPFTweaksEnableLowLatencyNic": {
     "Content": "NIC RSS (Receive Side Scaling) açık",
-    "Description": "RSS'i destekleyen etkin fiziksel adaptorlerde RSS kapaliysa acar (onceki durum kaydedilir); zaten aciksa hicbir sey degistirmez. Taban islemci ve kesme moderasyonu bu ayarda DEGILDIR. RSS'i KAPATMAK yaygin ama olculmus sekilde YANLIS: tum NDIS DPC'leri CPU 0'a yigiliyor.",
+    "Description": "RSS'i destekleyen etkin fiziksel adaptörlerde RSS kapalıysa açar (önceki durum kaydedilir); zaten açıksa hiçbir şey değiştirmez. Taban işlemci ve kesme moderasyonu bu ayarda DEĞİLDİR. RSS'i KAPATMAK yaygın ama ölçülmüş şekilde YANLIŞ: tüm NDIS DPC'leri CPU 0'a yığılıyor.",
     "Icon": "📡",
     "Chip": "network",
     "Tags": ["Network", "Latency", "Reversible"],
@@ -245,7 +245,7 @@
   },
   "WPFTweaksDisableNicPowerSaving": {
     "Content": "NIC güç tasarrufu ve Green Ethernet kapalı",
-    "Description": "EEE (Energy Efficient Ethernet), Green Ethernet, Gigalite ve selective suspend ozelliklerini destekleyen adaptorlerde kapatir. Checksum offload'lara DOKUNULMAZ - onlari kapatmak CPU yukunu artirir.",
+    "Description": "EEE (Energy Efficient Ethernet), Green Ethernet, Gigalite ve selective suspend özelliklerini destekleyen adaptörlerde kapatır. Checksum offload'lara DOKUNULMAZ - onları kapatmak CPU yükünü artırır.",
     "Icon": "🔌",
     "Chip": "network",
     "Tags": ["Network", "Reversible"],
@@ -259,7 +259,7 @@
   },
   "WPFTweaksStevenBlackHosts": {
     "Content": "Telemetri ve reklam sunucularını hosts ile engelle",
-    "Description": "StevenBlack birlesik listesini (81.394 alan adi) yerel hosts dosyasina 0.0.0.0 olarak yazar. Mevcut hosts dosyasi degistirilmeden once yedeklenir; KaanUtil blogu isaretli sinirlar arasina yazilir, boylece temiz sekilde geri alinabilir.",
+    "Description": "StevenBlack birleşik listesini (81.394 alan adı) yerel hosts dosyasına 0.0.0.0 olarak yazar. Mevcut hosts dosyası değiştirilmeden önce yedeklenir; KaanUtil bloğu işaretli sınırlar arasına yazılır, böylece temiz şekilde geri alınabilir.",
     "Icon": "🚫",
     "Chip": "network",
     "Tags": ["Network", "Privacy", "Reversible"],
@@ -273,7 +273,7 @@
   },
   "WPFTweaksCopilotRemove": {
     "Content": "Copilot'u kapat ve kaldır",
-    "Description": "TurnOffWindowsCopilot politikasini HEM HKLM HEM HKCU altina yazar (yalniz HKLM yetersiz raporlanmis), gorev cubugu dugmesini gizler ve Microsoft.Copilot uygulamasini kaldirir. Geri alma politikalari geri yukler; kaldirilan uygulama geri gelmez, Microsoft Store'dan yeniden kurulabilir.",
+    "Description": "TurnOffWindowsCopilot politikasını HEM HKLM HEM HKCU altına yazar (yalnız HKLM yetersiz raporlanmış), görev çubuğu düğmesini gizler ve Microsoft.Copilot uygulamasını kaldırır. Geri alma politikaları geri yükler; kaldırılan uygulama geri gelmez, Microsoft Store'dan yeniden kurulabilir.",
     "Icon": "🤖",
     "Chip": "debloat",
     "Tags": ["AI", "Debloat"],
@@ -287,7 +287,7 @@
   },
   "WPFTweaksClickToDo": {
     "Content": "Click to Do'yu kapat",
-    "Description": "DisableClickToDo=1 politikasini hem HKLM hem HKCU WindowsAI anahtarina yazar.",
+    "Description": "DisableClickToDo=1 politikasını hem HKLM hem HKCU WindowsAI anahtarına yazar.",
     "Icon": "🖱",
     "Chip": "debloat",
     "Tags": ["AI", "Privacy", "Reversible"],
@@ -301,7 +301,7 @@
   },
   "WPFTweaksAppAiFeatures": {
     "Content": "Paint / Notepad / Edge AI ajanlarını kapat",
-    "Description": "Paint Cocreator, Generative Fill, Image Creator ve Remove Background; Notepad DisableAIFeatures (dikkat: 'Policies\\WindowsNotepad' altinda, Microsoft alt anahtari YOK); Edge Copilot sayfa baglami, Hubs Sidebar ve NewTab Bing Chat.",
+    "Description": "Paint Cocreator, Generative Fill, Image Creator ve Remove Background; Notepad DisableAIFeatures (dikkat: 'Policies\\WindowsNotepad' altında, Microsoft alt anahtarı YOK); Edge Copilot sayfa bağlamı, Hubs Sidebar ve NewTab Bing Chat.",
     "Icon": "🎨",
     "Chip": "debloat",
     "Tags": ["AI", "Privacy", "Reversible"],
@@ -315,7 +315,7 @@
   },
   "WPFTweaksOfgbAds": {
     "Content": "Win11 reklam ve öneri temizliği (OFGB tam seti)",
-    "Description": "OFGB setindeki 16 reklam ve oneri degeri: Baslat menusu Iris onerileri, kilit ekrani ipuclari, Ayarlar onerilen icerik, OneDrive senkronizasyon reklamlari, SCOOBE 'cihaz kurulumunu tamamla', reklam kimligi, ozel deneyimler, arama kutusu onerileri, Bing web sonuclari ve Edge arama widget'i. Reklam kimligi ve ozel deneyimler 'Windows Telemetri & Veri Toplama', Bing web sonuclari 'Baslat Menusu Bing Arama Sonuclari' ayariyla ORTAKTIR; bu degerleri son calisan ayar belirler.",
+    "Description": "OFGB setindeki 16 reklam ve öneri değeri: Başlat menüsü Iris önerileri, kilit ekranı ipuçları, Ayarlar önerilen içerik, OneDrive senkronizasyon reklamları, SCOOBE 'cihaz kurulumunu tamamla', reklam kimliği, özel deneyimler, arama kutusu önerileri, Bing web sonuçları ve Edge arama widget'i. Reklam kimliği ve özel deneyimler 'Windows Telemetri & Veri Toplama', Bing web sonuçları 'Baslat Menusu Bing Arama Sonuclari' ayarıyla ORTAKTIR; bu değerleri son çalışan ayar belirler.",
     "Conflicts": ["WPFToggleBingSearch"],
     "Icon": "🧽",
     "Chip": "debloat",
@@ -330,7 +330,7 @@
   },
   "WPFTweaksClassicContextMenu": {
     "Content": "Windows 11 Klasik Sağ Tık Menüsü & Yönetici PS",
-    "Description": "Windows 11'in 'Daha fazla secenek goster' menusunu atlayarak tam klasik sag tik menusunu acar ve klasor arka planina (bos alana sag tik) UAC onayli 'Yonetici PowerShell ile Buradan Ac' kisayolu ekler. Komut satirinda klasor yolu yoktur; adinda ' gecen klasorler komut calistiramaz.",
+    "Description": "Windows 11'in 'Daha fazla seçenek göster' menüsünü atlayarak tam klasik sağ tık menüsünü açar ve klasör arka planına (boş alana sağ tık) UAC onaylı 'Yonetici PowerShell ile Buradan Ac' kısayolu ekler. Komut satırında klasör yolu yoktur; adında ' geçen klasörler komut çalıştıramaz.",
     "Icon": "🖱️",
     "Chip": "tweak",
     "Tags": ["Customization", "UI", "Reversible"],
@@ -344,7 +344,7 @@
   },
   "WPFTweaksDisableScriptHost": {
     "Content": "Windows Script Host (WSH / VBS / JS) Engelle",
-    "Description": "VBScript ve JScript dropper enfeksiyonlarini onlemek icin Windows Script Host calismasini SISTEM GENELINDE kapatir. DIKKAT: bazi mesru kurulum paketleri, MSI ozel eylemleri ve kurumsal oturum acma betikleri .vbs/.js kullanir; bunlar calismaz hale gelir. Geri alinabilir.",
+    "Description": "VBScript ve JScript dropper enfeksiyonlarını önlemek için Windows Script Host çalışmasını SİSTEM GENELİNDE kapatır. DİKKAT: bazı meşru kurulum paketleri, MSI özel eylemleri ve kurumsal oturum açma betikleri .vbs/.js kullanır; bunlar çalışmaz hale gelir. Geri alınabilir.",
     "Icon": "📜",
     "Chip": "hardening",
     "Tags": ["Security", "Tier 2", "Reversible"],
@@ -384,7 +384,7 @@
   },
   "WPFTweaksBlockOfficeMacros": {
     "Content": "İnternetteki Office Makrolarını Engelle (Mark-of-the-Web)",
-    "Description": "Internetten indirilen Word, Excel, PowerPoint, Access ve Visio dosyalarindaki makrolarin (VBA) calismasini grup ilkesiyle engeller (Office 2016/2019/2021/365). Office kurulu degilse ilke zararsizdir.",
+    "Description": "İnternetten indirilen Word, Excel, PowerPoint, Access ve Visio dosyalarındaki makroların (VBA) çalışmasını grup ilkesiyle engeller (Office 2016/2019/2021/365). Office kurulu değilse ilke zararsızdır.",
     "Icon": "📑",
     "Chip": "hardening",
     "Tags": ["Security", "Tier 1", "Reversible"],
@@ -435,7 +435,7 @@
   },
   "WPFTweaksPowerShellAuditLogging": {
     "Content": "PowerShell Script Block ve Modül Günlük Kaydını Aç",
-    "Description": "Script Block Logging (olay 4104) ve tum moduller icin Module Logging (olay 4103, ModuleNames '*') ilkelerini acar; karartilmis ve bellek ici PowerShell betikleri Microsoft-Windows-PowerShell/Operational gunlugune yazilir.",
+    "Description": "Script Block Logging (olay 4104) ve tüm modüller için Module Logging (olay 4103, ModuleNames '*') ilkelerini açar; karartılmış ve bellek içi PowerShell betikleri Microsoft-Windows-PowerShell/Operational günlüğüne yazılır.",
     "Icon": "📝",
     "Chip": "hardening",
     "Tags": ["Security", "Tier 1", "Reversible"],
@@ -474,7 +474,7 @@
   },
   "WPFTweaksHardenSmbAndGuest": {
     "Content": "SMBv1 ve Güvensiz Misafir (Insecure Guest Auth) Girişini Kapat",
-    "Description": "WannaCry gibi yayilim vektorlerine karsi SMBv1 SUNUCU tarafini (LanmanServer SMB1=0) ve sifresiz misafir oturumlarini kapatir. SMBv1 istemci surucusune (mrxsmb10) dokunmaz. Yeniden baslatma gerekir.",
+    "Description": "WannaCry gibi yayılım vektörlerine karşı SMBv1 SUNUCU tarafını (LanmanServer SMB1=0) ve şifresiz misafir oturumlarını kapatır. SMBv1 istemci sürücüsüne (mrxsmb10) dokunmaz. Yeniden başlatma gerekir.",
     "Icon": "🔒",
     "Chip": "hardening",
     "Tags": ["Security", "Tier 1", "Reboot", "Reversible"],
@@ -506,7 +506,7 @@
   },
   "WPFTweaksDefenderCloudShield": {
     "Content": "Defender Cloud Koruma Seviyesi (High+ ve MAPS)",
-    "Description": "Defender bulut korumasini Gelismis MAPS (SpynetReporting=2) ve High+ engelleme seviyesine (MpCloudBlockLevel=4) alir; guvenli ornekleri otomatik gonderir (SubmitSamplesConsent=1, bu degerin tek sahibi bu ayardir). Tamper Protection acikken Defender bazi ilke degerlerini yok sayabilir; Get-MpPreference ile dogrulayin.",
+    "Description": "Defender bulut korumasını Gelişmiş MAPS (SpynetReporting=2) ve High+ engelleme seviyesine (MpCloudBlockLevel=4) alır; güvenli örnekleri otomatik gönderir (SubmitSamplesConsent=1, bu değerin tek sahibi bu ayardır). Tamper Protection açıkken Defender bazı ilke değerlerini yok sayabilir; Get-MpPreference ile doğrulayın.",
     "Icon": "☁",
     "Chip": "hardening",
     "Tags": ["Security", "Tier 1", "Reversible"],
@@ -546,7 +546,7 @@
   },
   "WPFTweaksDefenderNetworkProtection": {
     "Content": "Defender Ağ Koruması (zararlı alan adlarını engelle)",
-    "Description": "Microsoft Defender Ag Korumasini engelleme kipinde acar: bilinen zararli, kimlik avi ve komuta-kontrol (C2) alan adlarina giden baglantilar tum uygulamalarda surucu katmaninda kesilir. InfoStealer'larin calinan veriyi gonderdigi sunuculara ulasmasini engeller. Defender gercek zamanli koruma ve bulut korumasi acik olmalidir. Tamper Protection acikken Get-MpPreference ile dogrulayin.",
+    "Description": "Microsoft Defender Ağ Korumasını engelleme kipinde açar: bilinen zararlı, kimlik avı ve komuta-kontrol (C2) alan adlarına giden bağlantılar tüm uygulamalarda sürücü katmanında kesilir. InfoStealer'ların çalınan veriyi gönderdiği sunuculara ulaşmasını engeller. Defender gerçek zamanlı koruma ve bulut koruması açık olmalıdır. Tamper Protection açıkken Get-MpPreference ile doğrulayın.",
     "Icon": "🛡",
     "Chip": "hardening",
     "Tags": [
@@ -574,7 +574,7 @@
   },
   "WPFTweaksDefenderPuaProtection": {
     "Content": "İstenmeyen Uygulama (PUA) Engelleme",
-    "Description": "Defender'in Potansiyel Olarak Istenmeyen Uygulama korumasini engelleme kipinde acar: paketlenmis reklam yazilimlari, tarayici ele geciren ve kripto madencisi iceren kurulumlar indirilirken ve calistirilirken engellenir. Stealer'larin sik kullandigi 'bedava arac' paketlerine karsi ek katmandir.",
+    "Description": "Defender'in Potansiyel Olarak İstenmeyen Uygulama korumasını engelleme kipinde açar: paketlenmiş reklam yazılımları, tarayıcı ele geçiren ve kripto madencisi içeren kurulumlar indirilirken ve çalıştırılırken engellenir. Stealer'ların sık kullandığı 'bedava araç' paketlerine karşı ek katmandır.",
     "Icon": "🚫",
     "Chip": "hardening",
     "Tags": [
@@ -602,7 +602,7 @@
   },
   "WPFTweaksBrowserCredentialGuard": {
     "Content": "RDP: Devredilemez Kimlik Bilgisi Desteği (AllowProtectedCreds)",
-    "Description": "'Uzak konak devredilemez kimlik bilgilerinin devredilmesine izin verir' ilkesini acar. Bu makineye Restricted Admin veya Remote Credential Guard ile yapilan RDP baglantilarinda parola ozetleri uzak makineye gonderilmez. Tarayiciyi veya yerel LSASS'i etkilemez.",
+    "Description": "'Uzak konak devredilemez kimlik bilgilerinin devredilmesine izin verir' ilkesini açar. Bu makineye Restricted Admin veya Remote Credential Guard ile yapılan RDP bağlantılarında parola özetleri uzak makineye gönderilmez. Tarayıcıyı veya yerel LSASS'i etkilemez.",
     "Icon": "🛡",
     "Chip": "hardening",
     "Tags": ["Security", "Tier 1", "Reversible"],
@@ -626,7 +626,7 @@
   },
   "WPFTweaksDiscordTokenProtector": {
     "Content": "Discord / Telegram / Session oturum klasörü koruması",
-    "Description": "Discord (Local Storage\\leveldb), Telegram Desktop (tdata) ve Session oturum klasorlerinde mirasi keser, yalniz kullanici/SYSTEM/Administrators birakir ve okumalari denetime alir (Guvenlik olayi 4663; Canli Guvenlik Paneli istemci disi okuyuculari gosterir). Ayni kullanici olarak calisan bir zararliyi ENGELLEMEZ, gorunur kilar. Onceki izinler ve denetim ayari SDDL olarak yedeklenir; geri alma ikisini de yukler.",
+    "Description": "Discord (Local Storage\\leveldb), Telegram Desktop (tdata) ve Session oturum klasörlerinde mirası keser, yalnız kullanıcı/SYSTEM/Administrators bırakır ve okumaları denetime alır (Güvenlik olayı 4663; Canlı Güvenlik Paneli istemci dışı okuyucuları gösterir). Aynı kullanıcı olarak çalışan bir zararlıyı ENGELLEMEZ, görünür kılar. Önceki izinler ve denetim ayarı SDDL olarak yedeklenir; geri alma ikisini de yükler.",
     "Icon": "🔐",
     "Chip": "hardening",
     "Tags": ["Security", "Privacy", "Reversible"],
@@ -640,7 +640,7 @@
   },
   "WPFTweaksDisableRemoteAccess": {
     "Content": "Uzak Kayıt Defteri (Remote Registry) Devre Dışı Bırak",
-    "Description": "RemoteRegistry servisini Devre Disi olarak zorlar; baska bir yazilim servisi acmissa uzaktan kayit defteri erisimini kapatir. Windows 10/11 varsayilani zaten Devre Disi'dir; geri alma servisi varsayilanda (Devre Disi) birakir.",
+    "Description": "RemoteRegistry servisini Devre Dışı olarak zorlar; başka bir yazılım servisi açmışsa uzaktan kayıt defteri erişimini kapatır. Windows 10/11 varsayılanı zaten Devre Dışı'dır; geri alma servisi varsayılanda (Devre Dışı) bırakır.",
     "Icon": "🛑",
     "Chip": "hardening",
     "Tags": ["Security", "Tier 1", "Reversible"],
@@ -662,7 +662,7 @@
   },
   "WPFTweaksRecallAiDisable": {
     "Content": "Windows 11 24H2 Recall & AI Telemetri Kısıtlama",
-    "Description": "Recall anlik goruntu kaydini ve AI veri analizini ilkeyle kapatir: DisableAIDataAnalysis=1 (HKLM ve HKCU) ve AllowRecallEnablement=0. Windows 11 24H2 ve sonrasinda etkilidir.",
+    "Description": "Recall anlık görüntü kaydını ve AI veri analizini ilkeyle kapatır: DisableAIDataAnalysis=1 (HKLM ve HKCU) ve AllowRecallEnablement=0. Windows 11 24H2 ve sonrasında etkilidir.",
     "Icon": "🧠",
     "Chip": "debloat",
     "Tags": ["AI", "Privacy", "24H2", "Reversible"],
@@ -699,7 +699,7 @@
   },
   "WPFTweaksTcpNoDelayThrottling": {
     "Content": "QoS Ayrılabilir Bant Genişliği Sınırını Kaldır (NonBestEffortLimit=0)",
-    "Description": "Psched ilkesiyle QoS paket zamanlayicisinin ayirabilecegi bant genisligini %0 yapar. NetworkThrottlingIndex ve MMCSS Games degerleri bu ayarda DEGILDIR: NetworkThrottlingIndex'in sahibi Set-KaanGamingLatency (terminal menusu), Games gorev profilinin tek sahibi 'MMCSS Games profili' ayaridir.",
+    "Description": "Psched ilkesiyle QoS paket zamanlayıcısının ayırabileceği bant genişliğini %0 yapar. NetworkThrottlingIndex ve MMCSS Games değerleri bu ayarda DEĞİLDİR: NetworkThrottlingIndex'in sahibi Set-KaanGamingLatency (terminal menüsü), Games görev profilinin tek sahibi 'MMCSS Games profili' ayarıdır.",
     "Icon": "⚡",
     "Chip": "network",
     "Tags": ["Network", "Latency", "Reversible"],
@@ -722,7 +722,7 @@
   },
   "WPFTweaksHagsLowLatency": {
     "Content": "HAGS Donanım Hızlandırmalı GPU Planlama & DWM İyileştirme",
-    "Description": "Windows donanim hizlandirmali GPU planlama (HAGS) modunu etkinlestirir ve DWM DirectX kullanici tercihlerini dusuk gecikme icin optimize eder.",
+    "Description": "Windows donanım hızlandırmalı GPU planlama (HAGS) modunu etkinleştirir ve DWM DirectX kullanıcı tercihlerini düşük gecikme için optimize eder.",
     "Icon": "🚀",
     "Chip": "latency",
     "Tags": ["Kernel", "GPU", "Latency", "Reboot", "Reversible"],
