@@ -29,6 +29,14 @@
         dizin acilir. Icerik tek tek duzeltilmez: sabit bag (hard link) uzerinden ACL
         degistirmek baska bir dosyanin izinlerini degistirir, baglanti noktasi da islemi
         dizinin disina tasirdi.
+
+        Bu denetimlerle kilitleme ayni anda olmaz: arada standart kullanici bu ada bir baglanti
+        noktasi koyabilir (Set-Acl baglanti noktasinin kendisini kilitler, hedefini degil;
+        olculdu) ya da yeni dizine dosya birakabilir (dizin Set-Acl'e kadar ProgramData'nin
+        olusturma hakkini tasir). Kilitten sonra kullanici ne ekleyebilir ne de yeniden
+        adlandirabilir; dizine bu yuzden bir kez daha bakilir. Baglanti noktasiysa ya da bos
+        olmasi gerekirken (yeni acildiysa ya da kenara alinip yeniden acildiysa) icinde bir sey
+        varsa kullanilmaz, kenara alinir ve $false doner.
     .PARAMETER Path
         Olusturulacak/sertlestirilecek dizin.
     .OUTPUTS
@@ -87,6 +95,8 @@
         Set-Acl -LiteralPath $Directory -AclObject $acl -ErrorAction Stop
     }
 
+    # Kilitten sonra icinde bir sey olabilecek tek dizin: onceden var olan, sahibi guvenilir dizin.
+    $mustBeEmpty = $true
     try {
         $fullPath = [System.IO.Path]::GetFullPath($Path).TrimEnd('\')
         $programData = if ($env:ProgramData) { [System.IO.Path]::GetFullPath($env:ProgramData).TrimEnd('\') } else { $null }
@@ -115,6 +125,8 @@
                 $aside = "{0}.untrusted-{1}" -f $fullPath, (Get-Date -Format 'yyyyMMddHHmmss')
                 if ($existing.PSIsContainer) { [System.IO.Directory]::Move($fullPath, $aside) } else { [System.IO.File]::Move($fullPath, $aside) }
                 Write-KaanUiLog -Level "WARN" -Component $Component -Message "Sahibi guvenilmeyen onceden var olan dizin kullanilmadi, kenara alindi: $aside"
+            } else {
+                $mustBeEmpty = $false
             }
         }
     } catch {
@@ -135,10 +147,28 @@
 
     try {
         & $protectDirectory $Path
-        Write-KaanUiLog -Level "SUCCESS" -Component $Component -Message "Dizin sertlestirildi (standart kullanici yazamaz): $Path"
-        return $true
     } catch {
         Write-KaanUiLog -Level "WARN" -Component $Component -Message "Dizin sertlestirilemedi ($Path): $($_.Exception.Message)"
         return $false
     }
+
+    # Yukaridaki denetimlerle kilit arasinda standart kullanici bu ada baglanti noktasi koyabilir ya
+    # da dizine dosya birakabilirdi. Artik ne ekleyebilir ne yeniden adlandirabilir: bir daha bakilir.
+    try {
+        $tampered = (& $isReparsePoint $fullPath) -or
+            ($mustBeEmpty -and $null -ne (Get-ChildItem -LiteralPath $fullPath -Force -ErrorAction Stop | Select-Object -First 1))
+        if ($tampered) {
+            # Milisaniye: ayni saniyede yukarida kenara alinan dizinin adiyla cakismasin.
+            $aside = "{0}.untrusted-{1}" -f $fullPath, (Get-Date -Format 'yyyyMMddHHmmssfff')
+            [System.IO.Directory]::Move($fullPath, $aside)
+            Write-KaanUiLog -Level "ERROR" -Component $Component -Message "Sertlestirme sirasinda dizine mudahale edildi (baglanti noktasi ya da birakilmis dosya); kullanilmadi, kenara alindi: $aside"
+            return $false
+        }
+    } catch {
+        Write-KaanUiLog -Level "ERROR" -Component $Component -Message "Sertlestirilen dizin dogrulanamadi ($Path): $($_.Exception.Message)"
+        return $false
+    }
+
+    Write-KaanUiLog -Level "SUCCESS" -Component $Component -Message "Dizin sertlestirildi (standart kullanici yazamaz): $Path"
+    return $true
 }

@@ -108,4 +108,67 @@ Describe "Set-KaanSecureDirectory" {
         $script:written.Count | Should -Be 0
         Test-Path -LiteralPath (Join-Path $elsewhere 'VpnGuard') | Should -BeFalse
     }
+
+    Context "a standard user acting between the checks and the lock-down" {
+        BeforeEach {
+            $null = New-Item -ItemType Directory -Path $script:toolbox
+            $script:elsewhere = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
+            $null = New-Item -ItemType Directory -Path $script:elsewhere
+        }
+
+        It "refuses a junction put at its name just before the directory is made" {
+            # Set-Acl would lock the junction itself, not the directory the user controls behind it
+            Mock Test-Path -ParameterFilter { $PathType -eq 'Container' -and $LiteralPath -eq $script:target } {
+                $null = New-Item -ItemType Junction -Path $script:target -Target $script:elsewhere
+                $true
+            }
+
+            Set-KaanSecureDirectory -Path $script:target | Should -BeFalse
+
+            Test-Path -LiteralPath $script:target | Should -BeFalse
+            $aside = @(Get-ChildItem -LiteralPath $script:toolbox -Force | Where-Object { $_.Name -like 'VpnGuard.untrusted-*' })
+            $aside.Count | Should -Be 1
+            [bool]($aside[0].Attributes -band [System.IO.FileAttributes]::ReparsePoint) | Should -BeTrue
+            Test-Path -LiteralPath $script:elsewhere -PathType Container | Should -BeTrue
+        }
+
+        It "refuses a new directory a user dropped a file into before it was locked" {
+            # Until Set-Acl the new directory still carries ProgramData's right to create files
+            Mock Get-Acl -ParameterFilter { [System.IO.Path]::GetFullPath([string]@($LiteralPath)[0]).TrimEnd('\') -eq $script:target } {
+                Set-Content -LiteralPath (Join-Path $script:target 'Sysmon64.exe') -Value 'planted'
+                New-TestSecurity -OwnerSid $script:adminsSid
+            }
+
+            Set-KaanSecureDirectory -Path $script:target | Should -BeFalse
+
+            Test-Path -LiteralPath $script:target | Should -BeFalse
+            $aside = @(Get-ChildItem -LiteralPath $script:toolbox -Directory | Where-Object { $_.Name -like 'VpnGuard.untrusted-*' })
+            $aside.Count | Should -Be 1
+            Test-Path -LiteralPath (Join-Path $aside[0].FullName 'Sysmon64.exe') | Should -BeTrue
+        }
+
+        It "refuses a directory a user made again, filled, right after the untrusted one was set aside" {
+            $null = New-Item -ItemType Directory -Path $script:target
+            $script:owners[$script:target] = $script:userSid
+            Mock Write-KaanUiLog -ParameterFilter { $Message -like 'Sahibi guvenilmeyen*' } {
+                $null = New-Item -ItemType Directory -Path $script:target
+                Set-Content -LiteralPath (Join-Path $script:target 'KaanVpnGuard.ps1') -Value 'planted'
+            }
+
+            Set-KaanSecureDirectory -Path $script:target | Should -BeFalse
+
+            Test-Path -LiteralPath $script:target | Should -BeFalse
+            @(Get-ChildItem -LiteralPath $script:toolbox -Directory | Where-Object { $_.Name -like 'VpnGuard.untrusted-*' }).Count | Should -Be 2
+        }
+
+        It "keeps what a directory Administrators already own holds" {
+            $null = New-Item -ItemType Directory -Path $script:target
+            Set-Content -LiteralPath (Join-Path $script:target 'KaanVpnGuard.ps1') -Value 'ours'
+
+            Set-KaanSecureDirectory -Path $script:target | Should -BeTrue
+
+            Test-Path -LiteralPath (Join-Path $script:target 'KaanVpnGuard.ps1') | Should -BeTrue
+            @(Get-ChildItem -LiteralPath $script:toolbox | Where-Object { $_.Name -like 'VpnGuard.untrusted-*' }).Count | Should -Be 0
+        }
+    }
 }
