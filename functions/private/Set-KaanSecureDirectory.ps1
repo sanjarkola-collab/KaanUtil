@@ -1,4 +1,58 @@
-﻿function Set-KaanSecureDirectory {
+﻿function Get-KaanCurrentUserSid {
+    # Gecerli kullanicinin SID'i. [Security.Principal.WindowsIdentity] testte taklit edilemez; bu yuzden ayri.
+    [CmdletBinding()]
+    [OutputType([string])]
+    param()
+
+    [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+}
+
+function Test-KaanNoSplitAdminToken {
+    # $true yalniz: surec yonetici olarak calisiyor VE bu kullanici icin bolunmus belirtec yok
+    # (EnableLUA=0, ya da Admin Approval Mode'u kapali yerlesik Administrator / RID 500).
+    # Bolunmus belirtec yokken bu kullanicinin calistirdigi HER surec zaten tam yoneticidir; onun
+    # olusturdugu dosyaya guvenmek bir yetki sinirini asmaz. Baska kullanicilar guvenilmez kalir.
+    # Kayit defteri yalniz okunur.
+    [CmdletBinding()]
+    [OutputType([bool])]
+    param()
+
+    try {
+        if ((Test-KaanAdminElevation) -ne $true) { return $false }
+
+        $policy = Get-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System' -ErrorAction SilentlyContinue
+        # StrictMode altinda var olmayan uyeye erisim istisna firlatir: uye PSObject.Properties ile aranir.
+        $enableLua = if ($policy -and $policy.PSObject.Properties['EnableLUA']) { $policy.PSObject.Properties['EnableLUA'].Value } else { 1 }
+        if ($enableLua -eq 0) { return $true }
+
+        $userSid = Get-KaanCurrentUserSid
+        if ([string]::IsNullOrEmpty($userSid) -or -not $userSid.EndsWith('-500')) { return $false }
+        $filterAdmin = if ($policy -and $policy.PSObject.Properties['FilterAdministratorToken']) { $policy.PSObject.Properties['FilterAdministratorToken'].Value } else { 0 }
+        return ($filterAdmin -ne 1)
+    } catch {
+        return $false
+    }
+}
+
+function Get-KaanTrustedOwnerSid {
+    # Sahibine yonetici haklariyla guvenilen SID'ler: SYSTEM, Administrators, TrustedInstaller ve,
+    # bolunmus belirtec yoksa (Test-KaanNoSplitAdminToken), gecerli kullanici.
+    [CmdletBinding()]
+    [OutputType([string[]])]
+    param()
+
+    $owners = @('S-1-5-18', 'S-1-5-32-544', 'S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464')
+    try {
+        if (Test-KaanNoSplitAdminToken) {
+            $userSid = Get-KaanCurrentUserSid
+            if (-not [string]::IsNullOrEmpty($userSid)) { $owners += $userSid }
+        }
+    } catch {
+        # Kullanici SID'i okunamazsa yalniz sabit liste kalir.
+    }
+    return $owners
+}
+function Set-KaanSecureDirectory {
     <#
     .SYNOPSIS
         Bir dizini olusturur ve standart kullanicilarin YAZAMAYACAGI sekilde sertlestirir.
@@ -57,8 +111,8 @@
         return $true
     }
 
-    # SYSTEM, Administrators, TrustedInstaller
-    $trustedOwners = @('S-1-5-18', 'S-1-5-32-544', 'S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464')
+    # SYSTEM, Administrators, TrustedInstaller (+ bolunmus belirtec yoksa gecerli kullanici)
+    $trustedOwners = @(Get-KaanTrustedOwnerSid)
     $getOwnerSid = {
         param([string]$Directory)
         (Get-Acl -LiteralPath $Directory -ErrorAction Stop).GetOwner([System.Security.Principal.SecurityIdentifier]).Value

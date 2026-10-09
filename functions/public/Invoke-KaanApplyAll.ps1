@@ -42,7 +42,7 @@
     Write-Host "  2. Windows reklam, telemetri, Bing, Widget ve teslim iyileştirme ayarları" -ForegroundColor White
     Write-Host "  3. Klasik sağ tık menüsü ve Gezgin ayarları" -ForegroundColor White
     Write-Host "  4. Defender ASR Tier 1/2 ve LSA koruması" -ForegroundColor White
-    Write-Host "  5. Riskli görünen Defender istisnalarının temizlenmesi (geri alınamaz)" -ForegroundColor Yellow
+    Write-Host "  5. Riskli görünen Defender istisnalarının temizlenmesi (kaldırılan yollar kaydedilir; CrysisTweaks 'Seçilenleri Geri Al' ile geri eklenir)" -ForegroundColor Yellow
     Write-Host "  6. Doğrulanmış yerel GoodbyeDPI servisi (varsa)" -ForegroundColor White
     Write-Host "  7. Desteklenen NIC güç tasarrufu ayarları (durum yedekli)" -ForegroundColor White
     Write-Host "  8. Geçici dosyaların temizlenmesi (geri alınamaz)" -ForegroundColor Yellow

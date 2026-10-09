@@ -728,12 +728,17 @@ Describe "Endpoint state: removed Defender exclusions" {
 Describe "Endpoint state file trust" {
     BeforeAll {
         . (Join-Path $script:repoRoot "functions\private\Set-KaanEndpointState.ps1")
+        # Get-KaanTrustedOwnerSid lives here; the owner list itself is mocked per test
+        . (Join-Path $script:repoRoot "functions\private\Set-KaanSecureDirectory.ps1")
     }
 
     BeforeEach {
         $script:trustFile = Join-Path ([System.IO.Path]::GetTempPath()) "kaan-trust-$([guid]::NewGuid().ToString('N')).json"
         [System.IO.File]::WriteAllText($script:trustFile, '{}')
         $script:ownerSid = 'S-1-5-32-544'
+        # SYSTEM, Administrators, TrustedInstaller: what Get-KaanTrustedOwnerSid lists with a split token
+        $script:trustedOwners = @('S-1-5-18', 'S-1-5-32-544', 'S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464')
+        Mock Get-KaanTrustedOwnerSid { $script:trustedOwners }
         # No real ACL is read: the mock answers GetOwner with the SID the test names
         Mock Get-Acl {
             $fake = [pscustomobject]@{ OwnerSid = $script:ownerSid }
@@ -758,6 +763,28 @@ Describe "Endpoint state file trust" {
 
     It "does not trust a standard user as the owner" {
         $script:ownerSid = 'S-1-5-21-1111111111-2222222222-3333333333-1001'
+
+        Test-KaanTrustedStateFile -Path $script:trustFile | Should -BeFalse
+    }
+
+    It "trusts the current user as the owner when Get-KaanTrustedOwnerSid lists that user" {
+        # No split admin token (UAC off / built-in Administrator): the user's own elevated files are not foreign
+        $script:ownerSid = 'S-1-5-21-1111111111-2222222222-3333333333-1001'
+        $script:trustedOwners = @($script:trustedOwners) + $script:ownerSid
+
+        Test-KaanTrustedStateFile -Path $script:trustFile | Should -BeTrue
+    }
+
+    It "does not trust a user-owned file when Get-KaanTrustedOwnerSid leaves that user out" {
+        $script:ownerSid = 'S-1-5-21-1111111111-2222222222-3333333333-1001'
+        $script:trustedOwners = @($script:trustedOwners)
+
+        Test-KaanTrustedStateFile -Path $script:trustFile | Should -BeFalse
+    }
+
+    It "does not trust another user's file even when Get-KaanTrustedOwnerSid lists the current user" {
+        $script:ownerSid = 'S-1-5-21-1111111111-2222222222-3333333333-1002'
+        $script:trustedOwners = @($script:trustedOwners) + 'S-1-5-21-1111111111-2222222222-3333333333-1001'
 
         Test-KaanTrustedStateFile -Path $script:trustFile | Should -BeFalse
     }
@@ -800,6 +827,8 @@ Describe "Endpoint state: ASR / LSA / WDigest record trust" {
         $script:order = [System.Collections.Generic.List[string]]::new()
         Mock Get-KaanEndpointStatePath { $script:endpointStateFile }
         Mock Set-KaanSecureDirectory { $script:order.Add('secure'); $true }
+        # A split token exists: SYSTEM, Administrators, TrustedInstaller (the token/registry is not read)
+        Mock Get-KaanTrustedOwnerSid { @('S-1-5-18', 'S-1-5-32-544', 'S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464') }
         Mock Get-Acl {
             $script:order.Add('acl')
             $fake = [pscustomobject]@{ OwnerSid = $script:stateAcl.Owner; NewOwner = $null }

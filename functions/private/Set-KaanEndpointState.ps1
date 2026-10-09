@@ -26,8 +26,9 @@ function Test-KaanRiskyExclusionPath {
 
 function Test-KaanTrustedStateFile {
     # ProgramData mirasi standart kullaniciya dosya OLUSTURMA hakki verir (bkz.
-    # Set-KaanSecureDirectory); sahibi SYSTEM / Administrators / TrustedInstaller olmayan ya da
-    # bir baglanti noktasi olan kayit dosyasina yonetici haklariyla guvenilmez.
+    # Set-KaanSecureDirectory); sahibi Get-KaanTrustedOwnerSid listesinde olmayan (SYSTEM / Administrators /
+    # TrustedInstaller, bolunmus belirtec yoksa gecerli kullanici) ya da bir baglanti noktasi olan kayit
+    # dosyasina yonetici haklariyla guvenilmez.
     [CmdletBinding()]
     [OutputType([bool])]
     param([string]$Path)
@@ -35,7 +36,7 @@ function Test-KaanTrustedStateFile {
     try {
         $item = Get-Item -LiteralPath $Path -Force -ErrorAction Stop
         if ([bool]($item.Attributes -band [System.IO.FileAttributes]::ReparsePoint)) { return $false }
-        $trustedOwners = @('S-1-5-18', 'S-1-5-32-544', 'S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464')
+        $trustedOwners = @(Get-KaanTrustedOwnerSid)
         $ownerSid = (Get-Acl -LiteralPath $Path -ErrorAction Stop).GetOwner([System.Security.Principal.SecurityIdentifier]).Value
         return ($trustedOwners -contains $ownerSid)
     } catch {
