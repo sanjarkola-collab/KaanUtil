@@ -12,6 +12,8 @@ BeforeAll {
     . (Join-Path $script:repoRoot "functions\public\Set-KaanUltimatePowerPlan.ps1")
     . (Join-Path $script:repoRoot "functions\public\Restore-KaanPowerPlan.ps1")
     . (Join-Path $script:repoRoot "functions\public\Invoke-KaanUndoAll.ps1")
+    # Test-KaanTimerBcdRecord is real; the Restore-KaanTimerResolutionBcd stub below replaces the restore itself
+    . (Join-Path $script:repoRoot "functions\public\Restore-KaanTimerResolutionBcd.ps1")
 
     # Stubs for everything the undo chain calls; each test mocks what it inspects
     function Write-KaanUiLog { param($Level, $Component, $Message) }
@@ -71,6 +73,7 @@ Describe "Undo-KaanCrysisDayiBatch" {
         Mock Set-KaanTcpGlobalTuning { $script:order.Add("Tcp:${Undo}:${DryRun}"); $true }
         Mock Set-KaanNicLatencyTuning { $script:order.Add("Nic:${Undo}:${DryRun}"); $true }
         Mock Undo-KaanGamingLatency { $script:order.Add("Gaming:$DryRun"); $true }
+        Mock Test-KaanTimerBcdRecord { $true }
     }
 
     It "undoes the seven steps in reverse order and passes DryRun to every one" {
@@ -81,6 +84,12 @@ Describe "Undo-KaanCrysisDayiBatch" {
             "AiDebloat:True", "Asr:True", "Hosts:True:True", "Dns:True",
             "TimerBcd:True", "Tcp:True:True", "Nic:True:True", "Gaming:True"
         )
+    }
+
+    It "leaves BCD alone when KaanUtil holds no timer/BCD record" {
+        Mock Test-KaanTimerBcdRecord { $false }
+        Undo-KaanCrysisDayiBatch -DryRun | Should -BeTrue
+        Should -Invoke Restore-KaanTimerResolutionBcd -Times 0 -Exactly
     }
 
     It "keeps going after a failed step and reports the run as failed" {
@@ -149,9 +158,25 @@ Describe "Set-KaanUltimatePowerPlan" {
     It "keeps the plan that was active before KaanUtil on a repeat run" {
         $earlierGuid = '11111111-2222-3333-4444-555555555555'
         @{ Version = 1; PreviousSchemeGuid = $earlierGuid; CreatedSchemeGuid = $null } | ConvertTo-Json | Set-Content -LiteralPath $script:statePath
-        Reset-FakePower -Schemes @("Power Scheme GUID: $($script:ultimateGuid)  (Ultimate Performance)")
+        Reset-FakePower -Schemes @("Power Scheme GUID: $earlierGuid  (Power saver)", "Power Scheme GUID: $($script:ultimateGuid)  (Ultimate Performance)")
         Set-KaanUltimatePowerPlan -StatePath $script:statePath | Should -BeTrue
         (Get-Content -LiteralPath $script:statePath -Raw | ConvertFrom-Json).PreviousSchemeGuid | Should -Be $earlierGuid
+    }
+
+    It "starts the record over when the plan it names no longer exists" {
+        @{ Version = 1; PreviousSchemeGuid = '99999999-8888-7777-6666-555555555555'; CreatedSchemeGuid = $null } | ConvertTo-Json | Set-Content -LiteralPath $script:statePath
+        Reset-FakePower -Schemes @("Power Scheme GUID: $($script:ultimateGuid)  (Ultimate Performance)")
+        Set-KaanUltimatePowerPlan -StatePath $script:statePath | Should -BeTrue
+        (Get-Content -LiteralPath $script:statePath -Raw | ConvertFrom-Json).PreviousSchemeGuid | Should -Be $script:balancedGuid
+    }
+
+    It "reuses the copy it recorded earlier even when the plan name is not recognised" {
+        $renamedGuid = 'aaaaaaaa-bbbb-cccc-dddd-000000000009'
+        @{ Version = 1; PreviousSchemeGuid = $script:balancedGuid; CreatedSchemeGuid = $renamedGuid } | ConvertTo-Json | Set-Content -LiteralPath $script:statePath
+        Reset-FakePower -Schemes @("Power Scheme GUID: $renamedGuid  (Hochstleistung Kopie)")
+        Set-KaanUltimatePowerPlan -StatePath $script:statePath | Should -BeTrue
+        $script:Power.Active | Should -Be $renamedGuid
+        @($script:Power.Calls | Where-Object { $_ -like '/duplicatescheme*' }).Count | Should -Be 0
     }
 
     It "does nothing and needs no record when the Ultimate plan is already active" {
@@ -212,8 +237,10 @@ Describe "Restore-KaanPowerPlan" {
         Test-Path -LiteralPath $script:statePath | Should -BeTrue
     }
 
-    It "reports failure without a record" {
-        Restore-KaanPowerPlan -StatePath $script:statePath | Should -BeFalse
+    It "treats a missing record as nothing to undo" {
+        Reset-FakePower
+        Restore-KaanPowerPlan -StatePath $script:statePath | Should -BeTrue
+        $script:Power.Calls.Count | Should -Be 0
     }
 
     It "changes nothing in DryRun" {
@@ -227,33 +254,37 @@ Describe "Restore-KaanPowerPlan" {
 
 Describe "Invoke-KaanUndoAll timer/BCD and hosts steps" {
     BeforeEach {
+        # Always -DryRun: the canary step deletes %USERPROFILE%\.kaan_canary_vault for real, a path
+        # TestDrive cannot redirect; the guard mock below fails the test loudly if it ever runs
+        $script:previousSync = Get-Variable -Name sync -Scope Global -ValueOnly -ErrorAction SilentlyContinue
         # A form keeps the confirmation prompt away
         $script:sync = [hashtable]::Synchronized(@{ Form = 'test'; DryRun = $false; winutildir = (Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))) })
         $null = New-Item -ItemType Directory -Path (Join-Path $script:sync.winutildir 'backups') -Force
         Set-Variable -Name sync -Value $script:sync -Scope Global
         Mock Write-Host { }
+        Mock Remove-Item { throw "a real delete ran: $LiteralPath" } -ParameterFilter { "$LiteralPath" -like '*kaan_canary_vault*' }
         Mock Restore-KaanTimerResolutionBcd { $true }
         Mock Set-KaanHostsShield { $true }
     }
 
     AfterEach {
-        Remove-Variable -Name sync -Scope Global -ErrorAction SilentlyContinue
+        Set-Variable -Name sync -Value $script:previousSync -Scope Global
     }
 
     It "skips the timer/BCD restore when KaanUtil has no record, and still removes the hosts shield" {
-        Invoke-KaanUndoAll | Should -BeTrue
+        Invoke-KaanUndoAll -DryRun | Should -BeTrue
         Should -Invoke Restore-KaanTimerResolutionBcd -Times 0 -Exactly
-        Should -Invoke Set-KaanHostsShield -Times 1 -Exactly -ParameterFilter { $Undo }
+        Should -Invoke Set-KaanHostsShield -Times 1 -Exactly -ParameterFilter { $Undo -and $DryRun }
     }
 
     It "restores the timer/BCD values when a KaanUtil record exists" {
         Set-Content -LiteralPath (Join-Path $script:sync.winutildir 'backups\TimerBcdState_20261010_000000.json') -Value '[]'
-        Invoke-KaanUndoAll | Should -BeTrue
-        Should -Invoke Restore-KaanTimerResolutionBcd -Times 1 -Exactly
+        Invoke-KaanUndoAll -DryRun | Should -BeTrue
+        Should -Invoke Restore-KaanTimerResolutionBcd -Times 1 -Exactly -ParameterFilter { $DryRun }
     }
 
     It "reports a failed hosts removal" {
         Mock Set-KaanHostsShield { $false }
-        Invoke-KaanUndoAll | Should -BeFalse
+        Invoke-KaanUndoAll -DryRun | Should -BeFalse
     }
 }

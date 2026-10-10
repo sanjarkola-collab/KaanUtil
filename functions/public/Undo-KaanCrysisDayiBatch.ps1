@@ -53,6 +53,10 @@
     }
     Write-KaanUiLog -Level "INFO" -Component "CrysisDayi" -Message "CrysisDayi geri alma zinciri baslatiliyor (DryRun=$isDryRun)..."
 
+    # Order: the plan first, then CPU parking. Restore-KaanCpuParking imports the original plan's
+    # .pow backup as a new copy and activates it, so the copy with the original parking values ends
+    # up active. In the other order the plan restore would reactivate the plan whose parking values
+    # Disable-KaanCpuParking changed in place.
     Write-Host "`n[1/7] Guc plani ve CPU parking geri yukleniyor..." -ForegroundColor Yellow
     & $runStep "Guc plani" { Restore-KaanPowerPlan -DryRun:$isDryRun }
     & $runStep "CPU parking" { Restore-KaanCpuParking -DryRun:$isDryRun }
@@ -77,7 +81,15 @@
     & $runStep "DNS ve DoH" { Restore-KaanDnsState -DryRun:$isDryRun }
 
     Write-Host "`n[7/7] Gecikme, TCP, NIC ve zamanlayici/BCD ayarlari geri aliniyor..." -ForegroundColor Yellow
-    & $runStep "Zamanlayici/BCD" { Restore-KaanTimerResolutionBcd -DryRun:$isDryRun }
+    # Only with a KaanUtil record: without one the restore resets BCD to Windows defaults and would
+    # erase values the user set by hand (a batch run by an older build saved none)
+    & $runStep "Zamanlayici/BCD" {
+        if (-not (Test-KaanTimerBcdRecord)) {
+            Write-KaanUiLog -Level "INFO" -Component "CrysisDayi" -Message "Zamanlayici/BCD icin KaanUtil kaydi yok; atlandi."
+            return $true
+        }
+        Restore-KaanTimerResolutionBcd -DryRun:$isDryRun
+    }
     & $runStep "TCP genel ayarlari" { Set-KaanTcpGlobalTuning -Undo -DryRun:$isDryRun }
     & $runStep "NIC gecikme ayarlari" { Set-KaanNicLatencyTuning -Undo -DryRun:$isDryRun }
     & $runStep "Oyun gecikmesi/MMCSS" { Undo-KaanGamingLatency -DryRun:$isDryRun }

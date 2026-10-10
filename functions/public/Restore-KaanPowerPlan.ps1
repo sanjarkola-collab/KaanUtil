@@ -8,9 +8,10 @@
         dogrular ve yalniz KaanUtil'in kendi kopyaladigi "Nihai Performans" planini siler;
         kullanicinin onceden var olan planlarina dokunmaz.
 
-        Kayit yoksa, sahibi guvenilir degilse (Test-KaanTrustedStateFile) ya da kayittaki plan
-        artik yoksa hicbir sey degismez ve $false doner: bilinmeyen bir plana gecmek geri alma
-        degildir. Basarili geri almadan sonra kayit silinir.
+        Kayit yoksa geri alinacak bir sey yoktur ve $true doner. Sahibi guvenilir degilse
+        (Test-KaanTrustedStateFile), okunamiyorsa ya da kayittaki plan artik yoksa hicbir sey
+        degismez ve $false doner: bilinmeyen bir plana gecmek geri alma degildir. Basarili geri
+        almadan sonra kayit silinir.
     .PARAMETER StatePath
         Onceki plan kaydi (varsayilan: %ProgramData%\KaanToolbox\state\power-plan.json).
     .PARAMETER DryRun
@@ -26,9 +27,11 @@
     $isDryRun = $DryRun -or ($null -ne $sync -and $sync.DryRun -eq $true)
     $guidPattern = '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'
 
+    # No record means nothing was switched: the plan was already Ultimate Performance, the undo
+    # already ran, or no change was made. Nothing to put back is not a failure.
     if (-not (Test-Path -LiteralPath $StatePath -PathType Leaf)) {
-        Write-KaanUiLog -Level "WARN" -Component "Power" -Message "Guc plani icin geri alma kaydi yok; plan degistirilmedi."
-        return $false
+        Write-KaanUiLog -Level "INFO" -Component "Power" -Message "Guc plani icin geri alma kaydi yok; geri alinacak bir degisiklik yok."
+        return $true
     }
     # The record names the plan an elevated powercfg activates: a file a standard user planted is not believed
     if (-not (Test-KaanTrustedStateFile -Path $StatePath)) {

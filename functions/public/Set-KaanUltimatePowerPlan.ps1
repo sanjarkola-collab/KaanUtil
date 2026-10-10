@@ -49,8 +49,17 @@
         # left Groups[1] empty, so 'powercfg -setactive ""' ran and success was still printed.
         $targetGuid = $null
         $createdGuid = $null
-        $existingMatch = [regex]::Match((powercfg /list 2>&1 | Out-String), "($guidPattern)\s+\((?:Nihai Performans|Ultimate Performance)\)")
-        if ($existingMatch.Success) {
+        $schemeList = (powercfg /list 2>&1 | Out-String)
+        # The copy an earlier run made comes first: it is found by GUID, so a renamed plan or a
+        # Windows language other than Turkish/English does not get a new copy on every run
+        $recordedCopy = $null
+        if ((Test-Path -LiteralPath $StatePath -PathType Leaf) -and (Test-KaanTrustedStateFile -Path $StatePath)) {
+            try { $recordedCopy = [string](Get-Content -LiteralPath $StatePath -Raw -Encoding UTF8 -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop).CreatedSchemeGuid } catch { $recordedCopy = $null }
+        }
+        $existingMatch = [regex]::Match($schemeList, "($guidPattern)\s+\((?:Nihai Performans|Ultimate Performance)\)")
+        if ($recordedCopy -match "^$guidPattern$" -and $schemeList -match [regex]::Escape($recordedCopy)) {
+            $targetGuid = $recordedCopy
+        } elseif ($existingMatch.Success) {
             $targetGuid = $existingMatch.Groups[1].Value
         } else {
             $duplicateMatch = [regex]::Match((powercfg /duplicatescheme e9a42b02-d5df-448d-aa00-03f14749eb61 2>&1 | Out-String), $guidPattern)
@@ -69,7 +78,7 @@
         }
 
         # The undo record is written before anything changes; without it the plan is not switched
-        if (-not (Save-KaanPowerPlanState -StatePath $StatePath -PreviousGuid $previousGuid -CreatedGuid $createdGuid)) {
+        if (-not (Save-KaanPowerPlanState -StatePath $StatePath -PreviousGuid $previousGuid -CreatedGuid $createdGuid -SchemeList $schemeList)) {
             if ($createdGuid) { $null = powercfg /delete $createdGuid 2>&1 }
             Write-Host "[POWER] Onceki plan kaydedilemedigi icin guc plani degistirilmedi." -ForegroundColor DarkYellow
             return $false
@@ -100,7 +109,9 @@ function Save-KaanPowerPlanState {
     param(
         [Parameter(Mandatory)][string]$StatePath,
         [Parameter(Mandatory)][string]$PreviousGuid,
-        [AllowNull()][AllowEmptyString()][string]$CreatedGuid
+        [AllowNull()][AllowEmptyString()][string]$CreatedGuid,
+        # 'powercfg /list' output: a recorded plan that is no longer there cannot be restored
+        [AllowNull()][AllowEmptyString()][string]$SchemeList
     )
 
     try {
@@ -113,9 +124,19 @@ function Save-KaanPowerPlanState {
             if (-not (Test-KaanTrustedStateFile -Path $StatePath)) { return $false }
             $existing = Get-Content -LiteralPath $StatePath -Raw -Encoding UTF8 -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop
             if ([string]::IsNullOrWhiteSpace([string]$existing.PreviousSchemeGuid)) { return $false }
-            $record.PreviousSchemeGuid = [string]$existing.PreviousSchemeGuid
-            if (-not [string]::IsNullOrWhiteSpace([string]$existing.CreatedSchemeGuid)) { $record.CreatedSchemeGuid = [string]$existing.CreatedSchemeGuid }
-            $record.SavedAt = [string]$existing.SavedAt
+            $storedPrevious = [string]$existing.PreviousSchemeGuid
+            $storedCreated = [string]$existing.CreatedSchemeGuid
+            # A plan the record names but Windows no longer has (powercfg /restoredefaultschemes
+            # deletes custom plans) would make the undo fail forever: the record starts over
+            if ([string]::IsNullOrWhiteSpace($SchemeList) -or $SchemeList -match [regex]::Escape($storedPrevious)) {
+                $record.PreviousSchemeGuid = $storedPrevious
+                $record.SavedAt = [string]$existing.SavedAt
+            } else {
+                Write-KaanUiLog -Level "WARN" -Component "Power" -Message "Kayittaki onceki guc plani artik yok ($storedPrevious); kayit yenilendi."
+            }
+            if (-not [string]::IsNullOrWhiteSpace($storedCreated) -and ([string]::IsNullOrWhiteSpace($SchemeList) -or $SchemeList -match [regex]::Escape($storedCreated))) {
+                $record.CreatedSchemeGuid = $storedCreated
+            }
         }
         [IO.File]::WriteAllText($StatePath, ($record | ConvertTo-Json), (New-Object Text.UTF8Encoding($false)))
         return $true

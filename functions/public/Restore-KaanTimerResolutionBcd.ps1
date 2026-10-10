@@ -158,3 +158,20 @@
     }
     return $overallSuccess
 }
+
+function Test-KaanTimerBcdRecord {
+    <#
+    .SYNOPSIS
+        Says whether KaanUtil holds an unrestored TimerBcdState record (Set-KaanTimerResolutionBcd).
+    .DESCRIPTION
+        Without a record Restore-KaanTimerResolutionBcd resets the values to Windows defaults. A
+        batch undo uses this to leave BCD settings alone that KaanUtil never recorded, so values
+        the user set by hand are not erased.
+    #>
+    [CmdletBinding()]
+    [OutputType([bool])]
+    param()
+
+    $backupDir = if ($sync -and $sync.winutildir) { Join-Path $sync.winutildir "backups" } else { "$env:ProgramData\KaanToolbox\backups" }
+    return [bool](Get-KaanOriginalBackupFile -BackupDirectory $backupDir -Filter 'TimerBcdState_*.json')
+}

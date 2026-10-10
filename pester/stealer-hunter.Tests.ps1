@@ -262,4 +262,28 @@ Describe "Invoke-KaanStealerHunter command line rules (App-Bound key, tdata, rem
         )
         @(Invoke-KaanStealerHunter | Where-Object Category -eq 'Tarayici Uzaktan Hata Ayiklama (ABE Atlatma)').Count | Should -Be 0
     }
+
+    It "reads all three --user-data-dir spellings, folds '..' and '/', and knows another user's profile" {
+        $otherUser = 'C:\Users\someone\AppData\Local\Google\Chrome\User Data'
+        $script:processes = @(
+            (New-CmdProcess 'chrome.exe' $script:chromeExe ('chrome.exe "--user-data-dir=' + $script:chromeProfile + '" --remote-debugging-port=9222') 71),
+            (New-CmdProcess 'chrome.exe' $script:chromeExe ('chrome.exe --remote-debugging-port=9222 --user-data-dir="' + $script:chromeProfile + '\Default\..\"') 72),
+            (New-CmdProcess 'chrome.exe' $script:chromeExe ('chrome.exe --remote-debugging-port=9222 --user-data-dir="' + $otherUser.Replace('\', '/') + '"') 73),
+            (New-CmdProcess 'browser.exe' (Join-Path $script:localAppData 'Yandex\YandexBrowser\Application\browser.exe') 'browser.exe --remote-debugging-port=9333' 74)
+        )
+        @(Invoke-KaanStealerHunter | Where-Object Category -eq 'Tarayici Uzaktan Hata Ayiklama (ABE Atlatma)').Count | Should -Be 4
+    }
+
+    It "flags Opera's Local State and a look-alike Telegram tool, but not Telegram itself" {
+        $opera = Join-Path $script:appData 'Opera Software\Opera Stable\Local State'
+        $tdata = Join-Path $script:appData 'Telegram Desktop\tdata\'
+        $script:processes = @(
+            (New-CmdProcess 'x.exe' $script:toolExe ('x.exe "' + $opera + '"') 81),
+            (New-CmdProcess 'telegram_backup.exe' $script:toolExe ('telegram_backup.exe "' + $tdata + '"') 82),
+            (New-CmdProcess 'Telegram.exe' (Join-Path $script:appData 'Telegram Desktop\Telegram.exe') ('Telegram.exe -workdir "' + $tdata + '"') 83)
+        )
+        $findings = @(Invoke-KaanStealerHunter)
+        @($findings | Where-Object Category -eq 'App-Bound Anahtar Hirsizligi').Count | Should -Be 1
+        @($findings | Where-Object Category -eq 'Telegram Oturum Erisimi' | ForEach-Object Target) | Should -Be @('telegram_backup.exe (PID: 82)')
+    }
 }

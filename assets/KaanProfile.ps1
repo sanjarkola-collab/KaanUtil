@@ -980,6 +980,9 @@ function global:hiz-capraz {
                     $fastServerName = "Netflix OCA ($($tUri.Host))"
 
                     Write-Host "  * Netflix OCA dugumunden video akisi olculuyor..." -ForegroundColor Gray
+                    # Warm the connection first: the Cloudflare baseline is measured on a warm one, and a
+                    # fresh TLS handshake inside the timed window understated Fast.com on fast lines
+                    try { $null = $httpClient.GetByteArrayAsync("$targetUrl&range=0-2047").GetAwaiter().GetResult() } catch { }
                     $fastSw = [System.Diagnostics.Stopwatch]::StartNew()
                     $fastData = $httpClient.GetByteArrayAsync("$targetUrl&range=0-20000000").GetAwaiter().GetResult()
                     $fastSw.Stop()
@@ -1388,7 +1391,7 @@ function global:waveform {
         } else { 0.0 }
         $dlLoadedPing = if ($dlPings.Count -gt 0) { [math]::Round(($dlPings | Measure-Object -Average).Average, 1) } else { $unloadedPing }
         $dlDelta = [math]::Max(0.0, [math]::Round(($dlLoadedPing - $unloadedPing), 1))
-        Write-Host ("       Indirme Hizi: {0} Mbps  |  Aktif Ping: {1} ms (+{2} ms)" -f $dlMbps, $dlLoadedPing, $dlDelta) -ForegroundColor Gray
+        Write-Host ("       Indirme Hizi: {0} Mbps  |  Aktif Ping: {1}" -f $dlMbps, $(if ($dlPings.Count -gt 0) { "$dlLoadedPing ms (+$dlDelta ms)" } else { "olculemedi" })) -ForegroundColor Gray
 
         # 3. Yukleme Doygunlugu ve Aktif Gecikme Sondalari (Upload Bufferbloat)
         Write-Host "`n  [3/3] Yukleme testi ve yuk altinda gecikme olculuyor..." -ForegroundColor Yellow
@@ -1416,7 +1419,7 @@ function global:waveform {
         } else { 0.0 }
         $ulLoadedPing = if ($ulPings.Count -gt 0) { [math]::Round(($ulPings | Measure-Object -Average).Average, 1) } else { $unloadedPing }
         $ulDelta = [math]::Max(0.0, [math]::Round(($ulLoadedPing - $unloadedPing), 1))
-        Write-Host ("       Yukleme Hizi: {0} Mbps  |  Aktif Ping: {1} ms (+{2} ms)" -f $ulMbps, $ulLoadedPing, $ulDelta) -ForegroundColor Gray
+        Write-Host ("       Yukleme Hizi: {0} Mbps  |  Aktif Ping: {1}" -f $ulMbps, $(if ($ulPings.Count -gt 0) { "$ulLoadedPing ms (+$ulDelta ms)" } else { "olculemedi" })) -ForegroundColor Gray
 
         # 4. Waveform Notu ve Degerlendirmesi. A side with no ping back under load is not graded
         # (its loaded value fell back to the unloaded ping and the grade came out an invented A+).
@@ -1476,11 +1479,11 @@ function global:waveform {
                 UnloadedPingMs       = $unloadedPing
                 JitterMs             = $jitter
                 DownloadMbps         = $dlMbps
-                DownloadLoadedPingMs = $dlLoadedPing
-                DownloadDeltaMs      = $dlDelta
+                DownloadLoadedPingMs = if ($dlMeasured) { $dlLoadedPing } else { $null }
+                DownloadDeltaMs      = if ($dlMeasured) { $dlDelta } else { $null }
                 UploadMbps           = $ulMbps
-                UploadLoadedPingMs   = $ulLoadedPing
-                UploadDeltaMs        = $ulDelta
+                UploadLoadedPingMs   = if ($ulMeasured) { $ulLoadedPing } else { $null }
+                UploadDeltaMs        = if ($ulMeasured) { $ulDelta } else { $null }
                 WebUrl               = "https://www.waveform.com/tools/bufferbloat"
                 Timestamp            = (Get-Date).ToString("o")
             }

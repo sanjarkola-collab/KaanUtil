@@ -105,8 +105,7 @@
     [void](Invoke-KaanUndoStep -Label "Zamanlayıcı/BCD" -Operation {
         # Without a KaanUtil record Restore-KaanTimerResolutionBcd resets the values to Windows
         # defaults; here that would also erase BCD settings the user made by hand
-        $timerBackupDir = if ($sync -and $sync.winutildir) { Join-Path $sync.winutildir "backups" } else { "$env:ProgramData\KaanToolbox\backups" }
-        if (-not (Get-KaanOriginalBackupFile -BackupDirectory $timerBackupDir -Filter 'TimerBcdState_*.json')) {
+        if (-not (Test-KaanTimerBcdRecord)) {
             Write-KaanUiLog -Level "INFO" -Component "UndoAll" -Message "Zamanlayıcı/BCD için KaanUtil kaydı yok; atlandı."
             return $true
         }

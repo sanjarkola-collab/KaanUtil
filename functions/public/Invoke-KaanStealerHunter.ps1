@@ -253,14 +253,12 @@
     # CultureInvariant: tr-TR'de 'DISCORD\LOCAL STORAGE', 'LOGIN DATA' gibi yollar kaciyordu
     try {
         $browserNames = '(?i)^(chrome|brave|msedge|opera|opera_gx|vivaldi|yandex|chromium|firefox)\.exe$'
-        $chromiumNames = '(?i)^(chrome|brave|msedge|opera|opera_gx|vivaldi|yandex|chromium)\.exe$'
-        $telegramNames = '(?i)(telegram|ayugram|kotatogram|64gram|unigram)'
-        # Default Chromium profile roots under LocalAppData; a debugger on one of these is the real profile
-        $defaultProfileRoots = @(
-            'Google\Chrome\User Data', 'Google\Chrome Beta\User Data', 'Microsoft\Edge\User Data',
-            'BraveSoftware\Brave-Browser\User Data', 'Vivaldi\User Data', 'Yandex\YandexBrowser\User Data', 'Chromium\User Data'
-        ) | ForEach-Object { Join-Path $localAppData $_ }
-        $operaProfileRoot = Join-Path $appData 'Opera Software'
+        # Yandex Browser's process is browser.exe; it only counts together with --remote-debugging
+        $chromiumNames = '(?i)^(chrome|brave|msedge|opera|opera_gx|vivaldi|yandex|chromium|browser)\.exe$'
+        $telegramNames = '(?i)^(telegram|ayugram|kotatogram|64gram|unigram)\.exe$'
+        # A browser's own default profile, for any user: <user>\AppData\Local\<vendor>\User Data,
+        # or Opera's folder under Roaming (Opera keeps Local State there, with no User Data segment)
+        $realProfilePattern = '\\AppData\\Local\\(Google\\Chrome( Beta| Dev| SxS)?|Microsoft\\Edge( Beta| Dev| SxS)?|BraveSoftware\\Brave-Browser(-Beta|-Nightly)?|Vivaldi|Yandex\\YandexBrowser|Chromium)\\User Data$|\\AppData\\Roaming\\Opera Software\\'
 
         foreach ($p in @(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue)) {
             $commandLine = [string]$p.CommandLine
@@ -285,6 +283,7 @@
             # 5b
             if ($procName -notmatch $browserNames -and
                 ([regex]::IsMatch($commandLine, '\\User Data\\Local State', 'IgnoreCase, CultureInvariant') -or
+                 [regex]::IsMatch($commandLine, '\\Opera Software\\[^\\"]+\\Local State', 'IgnoreCase, CultureInvariant') -or
                  [regex]::IsMatch($commandLine, 'app_bound_encrypted_key', 'IgnoreCase, CultureInvariant'))) {
                 $findings.Add([pscustomobject]@{
                     Category    = "App-Bound Anahtar Hirsizligi"
@@ -312,11 +311,20 @@
             # 5d
             if ($procName -match $chromiumNames -and
                 [regex]::IsMatch($commandLine, '--remote-debugging-(port|pipe)', 'IgnoreCase, CultureInvariant')) {
-                $dataDirMatch = [regex]::Match($commandLine, '--user-data-dir=(?:"([^"]+)"|(\S+))', 'IgnoreCase, CultureInvariant')
-                $dataDir = if ($dataDirMatch.Success) { ($dataDirMatch.Groups[1].Value + $dataDirMatch.Groups[2].Value).TrimEnd('\') } else { $null }
+                # Three spellings: "--user-data-dir=C:\a b" (Python subprocess, .NET quote the whole
+                # argument), --user-data-dir="C:\a b" and --user-data-dir=C:\ab
+                $dataDirMatch = [regex]::Match($commandLine, '"--user-data-dir=([^"]+)"|--user-data-dir="([^"]+)"|--user-data-dir=([^\s"]+)', 'IgnoreCase, CultureInvariant')
+                $dataDir = if ($dataDirMatch.Success) { $dataDirMatch.Groups[1].Value + $dataDirMatch.Groups[2].Value + $dataDirMatch.Groups[3].Value } else { $null }
+                if (-not [string]::IsNullOrWhiteSpace($dataDir)) {
+                    # '..', '\.' and '/' must not hide the real profile from the comparison below
+                    try { $dataDir = [System.IO.Path]::GetFullPath($dataDir.Replace('/', '\')) } catch { $null = $_ }
+                    $dataDir = $dataDir.TrimEnd('\')
+                }
+                # Chrome 136+ ignores remote debugging on the default profile, so newer stealers copy
+                # the profile to a temporary folder first; that copy cannot be told apart from
+                # developer tooling by the command line and is not flagged here.
                 $onRealProfile = [string]::IsNullOrWhiteSpace($dataDir) -or
-                    @($defaultProfileRoots | Where-Object { [string]::Equals($dataDir, $_, [StringComparison]::OrdinalIgnoreCase) }).Count -gt 0 -or
-                    $dataDir.StartsWith($operaProfileRoot, [StringComparison]::OrdinalIgnoreCase)
+                    [regex]::IsMatch($dataDir, $realProfilePattern, 'IgnoreCase, CultureInvariant')
                 if ($onRealProfile) {
                     $findings.Add([pscustomobject]@{
                         Category    = "Tarayici Uzaktan Hata Ayiklama (ABE Atlatma)"
