@@ -207,3 +207,59 @@ Describe "Invoke-KaanStealerHunter under tr-TR" {
         @(Invoke-KaanStealerHunter | Where-Object Category -eq 'Discord Token Grabber').Count | Should -BeGreaterThan 0
     }
 }
+
+Describe "Invoke-KaanStealerHunter command line rules (App-Bound key, tdata, remote debugging)" {
+    BeforeEach {
+        $script:processes = @()
+        Mock Get-CimInstance { $script:processes } -ParameterFilter { $ClassName -eq 'Win32_Process' }
+        Mock Get-AuthenticodeSignature { [pscustomobject]@{ Status = 'Valid' } }
+        Mock Test-Path { $false } -ParameterFilter { $LiteralPath -like '*canary*' -or $LiteralPath -like 'HK*' }
+        $script:chromeExe = Join-Path $script:programFiles 'Google\Chrome\Application\chrome.exe'
+        $script:toolExe = Join-Path $script:programFiles 'x\x.exe'
+        $script:chromeProfile = Join-Path $script:localAppData 'Google\Chrome\User Data'
+        function script:New-CmdProcess {
+            param([string]$Name, [string]$Path, [string]$CommandLine, [int]$ProcessId = 40)
+            [pscustomobject]@{ Name = $Name; ExecutablePath = $Path; ProcessId = $ProcessId; CommandLine = $CommandLine }
+        }
+    }
+
+    It "flags a non-browser process that reads Chromium's Local State (App-Bound key), in any case" {
+        $script:processes = @(New-CmdProcess 'x.exe' $script:toolExe ('x.exe "' + $script:chromeProfile.ToUpperInvariant() + '\LOCAL STATE"'))
+        @(Invoke-KaanStealerHunter | Where-Object Category -eq 'App-Bound Anahtar Hirsizligi').Count | Should -Be 1
+    }
+
+    It "leaves the browser's own Local State access alone" {
+        $script:processes = @(New-CmdProcess 'chrome.exe' $script:chromeExe ('chrome.exe "' + $script:chromeProfile + '\Local State"'))
+        @(Invoke-KaanStealerHunter | Where-Object Category -eq 'App-Bound Anahtar Hirsizligi').Count | Should -Be 0
+    }
+
+    It "flags a foreign process in Telegram's tdata and not Telegram itself or a look-alike folder" {
+        $tdata = Join-Path $script:appData 'Telegram Desktop\tdata\'
+        $script:processes = @(
+            (New-CmdProcess 'x.exe' $script:toolExe ('x.exe "' + $tdata + '"') 41),
+            (New-CmdProcess 'Telegram.exe' (Join-Path $script:appData 'Telegram Desktop\Telegram.exe') ('Telegram.exe -workdir "' + $tdata + '"') 42),
+            (New-CmdProcess 'y.exe' $script:toolExe 'y.exe C:\backup\tdata_backup.zip' 43)
+        )
+        $hits = @(Invoke-KaanStealerHunter | Where-Object Category -eq 'Telegram Oturum Erisimi')
+        $hits.Count | Should -Be 1
+        $hits[0].Target | Should -BeLike 'x.exe*'
+    }
+
+    It "flags remote debugging on the real profile, with or without --user-data-dir" {
+        $script:processes = @(
+            (New-CmdProcess 'chrome.exe' $script:chromeExe 'chrome.exe --headless --remote-debugging-port=9222' 51),
+            (New-CmdProcess 'chrome.exe' $script:chromeExe ('chrome.exe --remote-debugging-pipe --user-data-dir="' + $script:chromeProfile + '"') 52)
+        )
+        $hits = @(Invoke-KaanStealerHunter | Where-Object Category -eq 'Tarayici Uzaktan Hata Ayiklama (ABE Atlatma)')
+        $hits.Count | Should -Be 2
+        @($hits | Where-Object Severity -ne 'Yuksek').Count | Should -Be 0
+    }
+
+    It "leaves developer tooling on a temporary profile and WebView2 alone" {
+        $script:processes = @(
+            (New-CmdProcess 'chrome.exe' $script:chromeExe 'chrome.exe --remote-debugging-port=9222 --user-data-dir=C:\Temp\puppeteer_dev_profile' 61),
+            (New-CmdProcess 'msedgewebview2.exe' (Join-Path $script:programFiles 'EdgeWebView\msedgewebview2.exe') 'msedgewebview2.exe --remote-debugging-port=9223' 62)
+        )
+        @(Invoke-KaanStealerHunter | Where-Object Category -eq 'Tarayici Uzaktan Hata Ayiklama (ABE Atlatma)').Count | Should -Be 0
+    }
+}

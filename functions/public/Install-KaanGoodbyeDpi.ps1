@@ -203,17 +203,24 @@ function Resolve-KaanDpiArguments {
         $useDnsRedirect = ($cfg.Profiles.$Profile.dnsRedirect -eq $true)
     }
     if ([string]::IsNullOrWhiteSpace($baseArgs)) {
-        # Yapilandirma yuklenemediyse guvenli gomulu varsayilanlar.
+        # Yapilandirma yuklenemediyse gomulu varsayilanlar. config/goodbyedpi.json Profiles ile
+        # BIREBIR ayni olmalidir (pester/dpi-engine.Tests.ps1 denetler): eski kopya TurkTelekom'a
+        # '-3 --set-ttl 3', Superonline'a -q ve --fake-gen'siz arguman veriyordu; yapilandirma
+        # okunamadiginda kullanici fark etmeden baska bir profille calisiyordu.
         switch ($Profile) {
-            "TurkTelekom"  { $baseArgs = "-3 --set-ttl 3"; $useDnsRedirect = $true }
-            "Millenicom"   { $baseArgs = "-3 --set-ttl 3"; $useDnsRedirect = $true }
-            "TurkNet"      { $baseArgs = "-5";             $useDnsRedirect = $true }
-            "Superonline"  { $baseArgs = "-p -r -s -f 2 -k 2 -n -e 2 --auto-ttl --min-ttl 4"; $useDnsRedirect = $true }
-            "Vodafone"     { $baseArgs = "-5 --set-ttl 4"; $useDnsRedirect = $true }
-            "Kablonet"     { $baseArgs = "-5 --set-ttl 5"; $useDnsRedirect = $true }
-            "Aggressive"   { $baseArgs = "-9";             $useDnsRedirect = $true }
-            "Minimal"      { $baseArgs = "-4";             $useDnsRedirect = $false }
-            default        { $baseArgs = "-5 --set-ttl 5"; $useDnsRedirect = $true }
+            "TurkTelekom"     { $baseArgs = "-5 -q --frag-by-sni"; $useDnsRedirect = $true }
+            "TurkNet"         { $baseArgs = "-5 -q --frag-by-sni"; $useDnsRedirect = $true }
+            "TurkNetTtl4"     { $baseArgs = "-5 -q --set-ttl 4"; $useDnsRedirect = $true }
+            "Superonline"     { $baseArgs = "-p -r -s -f 2 -k 2 -n -e 2 -q --auto-ttl --min-ttl 4 --fake-gen 5"; $useDnsRedirect = $true }
+            "SuperonlineAlt2" { $baseArgs = "-5"; $useDnsRedirect = $false }
+            "SuperonlineAlt4" { $baseArgs = "-5"; $useDnsRedirect = $true }
+            "Vodafone"        { $baseArgs = "-5 -q"; $useDnsRedirect = $true }
+            "Millenicom"      { $baseArgs = "-5 -q --frag-by-sni"; $useDnsRedirect = $true }
+            "Kablonet"        { $baseArgs = "-5 -q"; $useDnsRedirect = $true }
+            "TurkiyeGenel"    { $baseArgs = "-5 -q"; $useDnsRedirect = $true }
+            "Aggressive"      { $baseArgs = "-9"; $useDnsRedirect = $true }
+            "Minimal"         { $baseArgs = "-4"; $useDnsRedirect = $false }
+            default           { $baseArgs = "-5 -q"; $useDnsRedirect = $true }
         }
     }
 

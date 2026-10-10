@@ -92,6 +92,18 @@ Describe "Resolve-KaanDpiArguments" {
         Resolve-KaanDpiArguments -Profile 'Minimal' | Should -Be '-4'
     }
 
+    It "falls back to the same arguments as the shipped config when the config is not loaded" {
+        # The built-in table is used only when $sync.configs.goodbyedpi is missing; it must not
+        # silently start a different profile than the one the user picked
+        foreach ($property in $script:shippedConfig.Profiles.PSObject.Properties) {
+            $global:sync = $null
+            $fallback = Resolve-KaanDpiArguments -Profile $property.Name -DnsBackend 'None'
+            $fallback | Should -Be ([string]$property.Value.args) -Because "profile '$($property.Name)' must match config/goodbyedpi.json"
+
+            $redirected = Resolve-KaanDpiArguments -Profile $property.Name -DnsBackend 'Yandex'
+            ($redirected -match '--dns-addr') | Should -Be ([bool]$property.Value.dnsRedirect) -Because "dnsRedirect of '$($property.Name)'"
+        }
+    }
     It "rejects an option goodbyedpi.exe does not know" {
         Set-TestDpiConfig (New-SingleProfileConfig '-5 --max-ttl 4')
 

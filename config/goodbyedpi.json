@@ -151,7 +151,7 @@
       "dnsRedirect": true,
       "verified": "corrected",
       "evidence": "Istenen dizeden iki hata ayiklandi: (1) '--max-ttl 4' gecersiz arguman, servisi tamamen durduruyordu; (2) bastaki '-e 1' sonraki '-e 2' tarafindan eziliyordu (olu parametre). Kalan kismi '-1' modeset'ine esittir.",
-      "note": "--auto-ttl ile --min-ttl birlikte GECERLIDIR (ikisi de fake paket TTL mantiginda kullanilir); --set-ttl ile birlikte kullanilamaz."
+      "note": "--auto-ttl ile --min-ttl birlikte GECERLIDIR (ikisi de fake paket TTL mantiginda kullanilir); --set-ttl ile birlikte kullanilamaz. Site acilmiyorsa sirasiyla dene: SuperonlineAlt4 (TTL'siz, resmi) -> SuperonlineAlt2 -> Aggressive."
     },
     "SuperonlineAlt2": {
       "priority": 3,
@@ -300,6 +300,7 @@
       "WAN Miniport (IKEv2)",
       "WAN Miniport (SSTP)",
       "ProtonVPN",
+      "wgproton",
       "Mullvad",
       "NordLynx",
       "Cloudflare WARP",

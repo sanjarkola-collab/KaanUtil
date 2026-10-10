@@ -241,26 +241,92 @@
     }
 
     # 5. Sezgisel Bellek İçi Grabber & Oturum Sorgulayıcı Taraması
+    #
+    # Tek Win32_Process sorgusu; her surecin komut satiri su kurallarla denetlenir:
+    #   5a  Discord leveldb / tarayici oturum veritabani (Login Data, cookies.sqlite, key4.db)
+    #   5b  Chromium App-Bound Encryption (Chrome 127+): tarayici olmayan bir surecin
+    #       'User Data\Local State' (app_bound_encrypted_key burada durur) okumasi
+    #   5c  Telegram tdata: Telegram (ya da bir catali) olmayan bir surecin tdata'ya erismesi
+    #   5d  ABE atlatma: Chromium tarayicisinin GERCEK profiliyle --remote-debugging-port/pipe
+    #       acilmasi; DevTools protokolu cerezleri sifresi cozulmus verir. Gecici ya da ozel
+    #       profil kullanan gelistirici araclari (Selenium, Puppeteer, VS Code) bu kurala girmez.
+    # CultureInvariant: tr-TR'de 'DISCORD\LOCAL STORAGE', 'LOGIN DATA' gibi yollar kaciyordu
     try {
-        $processesWithCmd = Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object {
-            # CultureInvariant: tr-TR'de 'DISCORD\LOCAL STORAGE', 'LOGIN DATA' gibi yollar kaciyordu
-            $_.CommandLine -and (
-                [regex]::IsMatch($_.CommandLine, 'discord.*Local Storage.*leveldb', 'IgnoreCase, CultureInvariant') -or
-                [regex]::IsMatch($_.CommandLine, '(Login Data|cookies\.sqlite|key4\.db)', 'IgnoreCase, CultureInvariant')
-            )
-        }
-        foreach ($p in $processesWithCmd) {
+        $browserNames = '(?i)^(chrome|brave|msedge|opera|opera_gx|vivaldi|yandex|chromium|firefox)\.exe$'
+        $chromiumNames = '(?i)^(chrome|brave|msedge|opera|opera_gx|vivaldi|yandex|chromium)\.exe$'
+        $telegramNames = '(?i)(telegram|ayugram|kotatogram|64gram|unigram)'
+        # Default Chromium profile roots under LocalAppData; a debugger on one of these is the real profile
+        $defaultProfileRoots = @(
+            'Google\Chrome\User Data', 'Google\Chrome Beta\User Data', 'Microsoft\Edge\User Data',
+            'BraveSoftware\Brave-Browser\User Data', 'Vivaldi\User Data', 'Yandex\YandexBrowser\User Data', 'Chromium\User Data'
+        ) | ForEach-Object { Join-Path $localAppData $_ }
+        $operaProfileRoot = Join-Path $appData 'Opera Software'
+
+        foreach ($p in @(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue)) {
+            $commandLine = [string]$p.CommandLine
+            if ([string]::IsNullOrWhiteSpace($commandLine)) { continue }
             $procName = [string]$p.Name
-            # Tarayıcılar ve Discord'un kendisi hariç tutulur
-            if ($procName -notmatch '(?i)(chrome|brave|msedge|opera|firefox|discord)') {
+            $target = "$procName (PID: $($p.ProcessId))"
+
+            # 5a: tarayicilar ve Discord'un kendisi haric tutulur
+            if (([regex]::IsMatch($commandLine, 'discord.*Local Storage.*leveldb', 'IgnoreCase, CultureInvariant') -or
+                 [regex]::IsMatch($commandLine, '(Login Data|cookies\.sqlite|key4\.db)', 'IgnoreCase, CultureInvariant')) -and
+                $procName -notmatch '(?i)(chrome|brave|msedge|opera|firefox|discord)') {
                 $findings.Add([pscustomobject]@{
                     Category    = "Bellek-Ici Grabber / Sezgisel Tehdit"
-                    Target      = "$procName (PID: $($p.ProcessId))"
+                    Target      = $target
                     Path        = [string]$p.ExecutablePath
                     Severity    = "Kritik"
                     Description = "Yetkisiz surec Discord veya tarayici oturum veritabanina erismeye calisiyor."
                 })
                 Write-KaanUiLog -Level "ERROR" -Component "StealerHunter" -Message "[KRITIK] Bellek ici grabber suphesi: $procName (PID $($p.ProcessId))"
+            }
+
+            # 5b
+            if ($procName -notmatch $browserNames -and
+                ([regex]::IsMatch($commandLine, '\\User Data\\Local State', 'IgnoreCase, CultureInvariant') -or
+                 [regex]::IsMatch($commandLine, 'app_bound_encrypted_key', 'IgnoreCase, CultureInvariant'))) {
+                $findings.Add([pscustomobject]@{
+                    Category    = "App-Bound Anahtar Hirsizligi"
+                    Target      = $target
+                    Path        = [string]$p.ExecutablePath
+                    Severity    = "Kritik"
+                    Description = "Tarayici olmayan bir surec Chromium 'Local State' dosyasini (App-Bound sifreleme anahtari) okuyor; Chrome 127+ cerez/parola sifresini cozme girisimi."
+                })
+                Write-KaanUiLog -Level "ERROR" -Component "StealerHunter" -Message "[KRITIK] App-Bound anahtar hirsizligi suphesi: $procName (PID $($p.ProcessId))"
+            }
+
+            # 5c
+            if ($procName -notmatch $telegramNames -and
+                [regex]::IsMatch($commandLine, '\\tdata(\\|"|\s|$)', 'IgnoreCase, CultureInvariant')) {
+                $findings.Add([pscustomobject]@{
+                    Category    = "Telegram Oturum Erisimi"
+                    Target      = $target
+                    Path        = [string]$p.ExecutablePath
+                    Severity    = "Kritik"
+                    Description = "Telegram olmayan bir surec Telegram 'tdata' oturum dizinine erisiyor (oturum calma)."
+                })
+                Write-KaanUiLog -Level "ERROR" -Component "StealerHunter" -Message "[KRITIK] Telegram tdata erisimi: $procName (PID $($p.ProcessId))"
+            }
+
+            # 5d
+            if ($procName -match $chromiumNames -and
+                [regex]::IsMatch($commandLine, '--remote-debugging-(port|pipe)', 'IgnoreCase, CultureInvariant')) {
+                $dataDirMatch = [regex]::Match($commandLine, '--user-data-dir=(?:"([^"]+)"|(\S+))', 'IgnoreCase, CultureInvariant')
+                $dataDir = if ($dataDirMatch.Success) { ($dataDirMatch.Groups[1].Value + $dataDirMatch.Groups[2].Value).TrimEnd('\') } else { $null }
+                $onRealProfile = [string]::IsNullOrWhiteSpace($dataDir) -or
+                    @($defaultProfileRoots | Where-Object { [string]::Equals($dataDir, $_, [StringComparison]::OrdinalIgnoreCase) }).Count -gt 0 -or
+                    $dataDir.StartsWith($operaProfileRoot, [StringComparison]::OrdinalIgnoreCase)
+                if ($onRealProfile) {
+                    $findings.Add([pscustomobject]@{
+                        Category    = "Tarayici Uzaktan Hata Ayiklama (ABE Atlatma)"
+                        Target      = $target
+                        Path        = [string]$p.ExecutablePath
+                        Severity    = "Yuksek"
+                        Description = "Tarayici gercek kullanici profiliyle uzaktan hata ayiklama (--remote-debugging) acik calisiyor; DevTools uzerinden App-Bound sifrelemesi atlatilip cerezler dokulebilir."
+                    })
+                    Write-KaanUiLog -Level "WARN" -Component "StealerHunter" -Message "[YUKSEK] Gercek profilde uzaktan hata ayiklama: $procName (PID $($p.ProcessId))"
+                }
             }
         }
     } catch {

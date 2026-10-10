@@ -40,7 +40,7 @@ function Register-KaanVpnGuard {
 
     $patterns = @(
         'WireGuard','OpenVPN','TAP-Windows','Wintun','Cisco AnyConnect',
-        'WAN Miniport (IKEv2)','WAN Miniport (SSTP)','ProtonVPN','Mullvad',
+        'WAN Miniport (IKEv2)','WAN Miniport (SSTP)','ProtonVPN','wgproton','Mullvad',
         'NordLynx','Cloudflare WARP','ZeroTier','Tailscale','Surfshark','ExpressVPN'
     )
     if ($guardCfg -and $guardCfg.adapterPatterns) { $patterns = @($guardCfg.adapterPatterns) }

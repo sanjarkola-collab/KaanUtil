@@ -989,8 +989,12 @@ function global:hiz-capraz {
                         $fastDlMbps = [math]::Round((($fastBytes * 8) / 1000000) / $fastSw.Elapsed.TotalSeconds, 2)
                     }
 
-                    $throttleRatio = 100.0
-                    $baseDl = if ($ooklaResult -and $ooklaResult.DownloadMbps -gt 0) { $ooklaResult.DownloadMbps } elseif ($cfResult -and $cfResult.DownloadMbps -gt 0) { $cfResult.DownloadMbps } else { 0.0 }
+                    # Fast.com is measured over one HTTP connection, so the ratio divides it by a speed
+                    # measured the same way: Cloudflare's single-connection download. Ookla CLI uses
+                    # parallel connections; single-connection throughput sits below it and a line with
+                    # no throttling still showed a throttling warning. No such baseline: no ratio.
+                    $throttleRatio = $null
+                    $baseDl = if ($cfResult -and $cfResult.DownloadMbps -gt 0) { $cfResult.DownloadMbps } else { 0.0 }
                     if ($baseDl -gt 0) {
                         $throttleRatio = [math]::Round(($fastDlMbps / $baseDl) * 100, 1)
                         if ($throttleRatio -ge 75) {
@@ -1001,7 +1005,7 @@ function global:hiz-capraz {
                             $throttleStatus = "UYARI: Video Throttling Tespiti! (%$throttleRatio)"
                         }
                     } else {
-                        $throttleStatus = "Netflix CDN hizi: $fastDlMbps Mbps"
+                        $throttleStatus = "Netflix CDN hizi: $fastDlMbps Mbps (karsilastirma icin tek baglantili olcum yok)"
                     }
 
                     $fastResult = [pscustomobject]@{
@@ -1009,13 +1013,14 @@ function global:hiz-capraz {
                         Engine          = "Fast.com (Netflix CDN)"
                         Server          = $fastServerName
                         DownloadMbps    = $fastDlMbps
-                        ThrottlingRatio = "%$throttleRatio"
+                        ThrottlingRatio = if ($null -ne $throttleRatio) { "%$throttleRatio" } else { "--" }
                         ThrottlingGrade = $throttleStatus
                     }
 
                     Write-Host ("  | OCA Dugu  : {0}" -f $fastResult.Server) -ForegroundColor Green
                     Write-Host ("  | Akis Hizi : {0} Mbps  [{1} MB/s]" -f $fastResult.DownloadMbps, [math]::Round($fastResult.DownloadMbps / 8, 2)) -ForegroundColor Cyan
-                    Write-Host ("  | Throttling: {0}" -f $fastResult.ThrottlingGrade) -ForegroundColor $(if ($throttleRatio -ge 70) { "Green" } elseif ($throttleRatio -ge 50) { "Yellow" } else { "Red" })
+                    # Green from the same 75% as the "Kisitlama YOK" verdict (it switched at 70)
+                    Write-Host ("  | Throttling: {0}" -f $fastResult.ThrottlingGrade) -ForegroundColor $(if ($null -eq $throttleRatio) { "DarkGray" } elseif ($throttleRatio -ge 75) { "Green" } elseif ($throttleRatio -ge 50) { "Yellow" } else { "Red" })
                 }
             } catch {
                 Write-Host "  [!] Fast.com testi hatasi: $($_.Exception.Message)" -ForegroundColor Yellow
@@ -1162,9 +1167,15 @@ function global:hiz-capraz {
                 $wfUlLoadedPing = if ($wfUlPings.Count -gt 0) { [math]::Round(($wfUlPings | Measure-Object -Average).Average, 1) } else { $wfUnloadedPing }
                 $wfUlDelta = [math]::Max(0.0, [math]::Round(($wfUlLoadedPing - $wfUnloadedPing), 1))
 
-                # 5D: Resmi Waveform Derecesi
-                $maxDelta = [math]::Max($wfDlDelta, $wfUlDelta)
-                $grade = if ($maxDelta -le 5) { "A+" }
+                # 5D: Resmi Waveform Derecesi. A side with no ping back under load is not graded: its
+                # loaded value fell back to the unloaded ping, the delta came out 0 and the grade an
+                # invented A+.
+                $wfDlMeasured = $wfDlPings.Count -gt 0
+                $wfUlMeasured = $wfUlPings.Count -gt 0
+                $measuredDeltas = @(if ($wfDlMeasured) { $wfDlDelta }; if ($wfUlMeasured) { $wfUlDelta })
+                $maxDelta = if ($measuredDeltas.Count -gt 0) { ($measuredDeltas | Measure-Object -Maximum).Maximum } else { $null }
+                $grade = if ($null -eq $maxDelta) { "Olculemedi" }
+                         elseif ($maxDelta -le 5) { "A+" }
                          elseif ($maxDelta -le 30) { "A" }
                          elseif ($maxDelta -le 60) { "B" }
                          elseif ($maxDelta -le 100) { "C" }
@@ -1172,6 +1183,7 @@ function global:hiz-capraz {
                          else { "F" }
 
                 $gradeExp = switch ($grade) {
+                    "Olculemedi" { "Yuk altinda gecikme sondasi donmedi; not verilemedi." }
                     "A+" { "Mukemmel - Sifir Bufferbloat. Oyun ve canli yayin icin ideal." }
                     "A"  { "Cok Iyi - Minimal yuk gecikmesi. Rekabetci oyunlarda gecikme hissedilmez." }
                     "B"  { "Iyi - Kabul edilebilir hafif gecikme. Normal kullanimda sorunsuz." }
@@ -1181,6 +1193,7 @@ function global:hiz-capraz {
                 }
 
                 $gradeColor = switch ($grade) {
+                    "Olculemedi" { [ConsoleColor]::DarkGray }
                     "A+" { [ConsoleColor]::Green }
                     "A"  { [ConsoleColor]::Green }
                     "B"  { [ConsoleColor]::Cyan }
@@ -1195,8 +1208,8 @@ function global:hiz-capraz {
                     Grade           = $grade
                     GradeText       = $gradeExp
                     UnloadedPingMs  = $wfUnloadedPing
-                    DownloadDeltaMs = "+$wfDlDelta ms"
-                    UploadDeltaMs   = "+$wfUlDelta ms"
+                    DownloadDeltaMs = if ($wfDlMeasured) { "+$wfDlDelta ms" } else { "olculemedi" }
+                    UploadDeltaMs   = if ($wfUlMeasured) { "+$wfUlDelta ms" } else { "olculemedi" }
                     DownloadMbps    = $wfDlMbps
                     UploadMbps      = $wfUlMbps
                 }
@@ -1205,8 +1218,8 @@ function global:hiz-capraz {
                 Write-Host "  | Waveform Notu  : " -NoNewline -ForegroundColor Gray
                 Write-Host ("[ {0} ] {1}" -f $grade, $gradeExp) -ForegroundColor $gradeColor
                 Write-Host ("  | Temel Gecikme  : {0} ms (Jitter: +-{1} ms)" -f $wfUnloadedPing, $wfJitter) -ForegroundColor Gray
-                Write-Host ("  | Indirme Farki  : {0} ms (Yukte: {1} ms)" -f $wfDlDelta, $wfDlLoadedPing) -ForegroundColor $(if ($wfDlDelta -le 20) { "Green" } else { "Yellow" })
-                Write-Host ("  | Yukleme Farki  : {0} ms (Yukte: {1} ms)" -f $wfUlDelta, $wfUlLoadedPing) -ForegroundColor $(if ($wfUlDelta -le 20) { "Green" } else { "Yellow" })
+                Write-Host ("  | Indirme Farki  : {0}" -f $(if ($wfDlMeasured) { "$wfDlDelta ms (Yukte: $wfDlLoadedPing ms)" } else { "olculemedi" })) -ForegroundColor $(if (-not $wfDlMeasured) { "DarkGray" } elseif ($wfDlDelta -le 20) { "Green" } else { "Yellow" })
+                Write-Host ("  | Yukleme Farki  : {0}" -f $(if ($wfUlMeasured) { "$wfUlDelta ms (Yukte: $wfUlLoadedPing ms)" } else { "olculemedi" })) -ForegroundColor $(if (-not $wfUlMeasured) { "DarkGray" } elseif ($wfUlDelta -le 20) { "Green" } else { "Yellow" })
                 Write-Host ("  | Web Raporu     : https://www.waveform.com/tools/bufferbloat (waveform -Web)" -f $grade) -ForegroundColor DarkGray
             } finally {
                 if ($probeClient) { $probeClient.Dispose() }
@@ -1405,9 +1418,14 @@ function global:waveform {
         $ulDelta = [math]::Max(0.0, [math]::Round(($ulLoadedPing - $unloadedPing), 1))
         Write-Host ("       Yukleme Hizi: {0} Mbps  |  Aktif Ping: {1} ms (+{2} ms)" -f $ulMbps, $ulLoadedPing, $ulDelta) -ForegroundColor Gray
 
-        # 4. Waveform Notu ve Degerlendirmesi
-        $maxDelta = [math]::Max($dlDelta, $ulDelta)
-        $grade = if ($maxDelta -le 5) { "A+" }
+        # 4. Waveform Notu ve Degerlendirmesi. A side with no ping back under load is not graded
+        # (its loaded value fell back to the unloaded ping and the grade came out an invented A+).
+        $dlMeasured = $dlPings.Count -gt 0
+        $ulMeasured = $ulPings.Count -gt 0
+        $measuredDeltas = @(if ($dlMeasured) { $dlDelta }; if ($ulMeasured) { $ulDelta })
+        $maxDelta = if ($measuredDeltas.Count -gt 0) { ($measuredDeltas | Measure-Object -Maximum).Maximum } else { $null }
+        $grade = if ($null -eq $maxDelta) { "Olculemedi" }
+                 elseif ($maxDelta -le 5) { "A+" }
                  elseif ($maxDelta -le 30) { "A" }
                  elseif ($maxDelta -le 60) { "B" }
                  elseif ($maxDelta -le 100) { "C" }
@@ -1415,6 +1433,7 @@ function global:waveform {
                  else { "F" }
 
         $gradeExplanation = switch ($grade) {
+            "Olculemedi" { "Yuk altinda gecikme sondasi donmedi; not verilemedi." }
             "A+" { "Mukemmel - Sifir Bufferbloat. Oyun, yayin ve konferans icin ideal." }
             "A"  { "Cok Iyi - Minimal yuk gecikmesi. Rekabetci oyunlarda gecikme hissedilmez." }
             "B"  { "Iyi - Kabul edilebilir hafif gecikme. Normal kullanimda sorunsuz." }
@@ -1424,6 +1443,7 @@ function global:waveform {
         }
 
         $gradeColor = switch ($grade) {
+            "Olculemedi" { [ConsoleColor]::DarkGray }
             "A+" { [ConsoleColor]::Green }
             "A"  { [ConsoleColor]::Green }
             "B"  { [ConsoleColor]::Cyan }
@@ -1439,8 +1459,8 @@ function global:waveform {
         Write-Host ("   Durum: {0}" -f $gradeExplanation) -ForegroundColor Gray
         Write-Host "  --------------------------------------------------------------------------" -ForegroundColor DarkGray
         Write-Host ("   * Temel Gecikme (Unloaded) : {0} ms (Jitter: +-{1} ms)" -f $unloadedPing, $jitter) -ForegroundColor White
-        Write-Host ("   * Indirmede Gecikme        : {0} ms (+{1} ms artis)" -f $dlLoadedPing, $dlDelta) -ForegroundColor $(if ($dlDelta -le 15) { "Green" } elseif ($dlDelta -le 45) { "Yellow" } else { "Red" })
-        Write-Host ("   * Yuklemede Gecikme        : {0} ms (+{1} ms artis)" -f $ulLoadedPing, $ulDelta) -ForegroundColor $(if ($ulDelta -le 15) { "Green" } elseif ($ulDelta -le 45) { "Yellow" } else { "Red" })
+        Write-Host ("   * Indirmede Gecikme        : {0}" -f $(if ($dlMeasured) { "$dlLoadedPing ms (+$dlDelta ms artis)" } else { "olculemedi" })) -ForegroundColor $(if (-not $dlMeasured) { "DarkGray" } elseif ($dlDelta -le 15) { "Green" } elseif ($dlDelta -le 45) { "Yellow" } else { "Red" })
+        Write-Host ("   * Yuklemede Gecikme        : {0}" -f $(if ($ulMeasured) { "$ulLoadedPing ms (+$ulDelta ms artis)" } else { "olculemedi" })) -ForegroundColor $(if (-not $ulMeasured) { "DarkGray" } elseif ($ulDelta -le 15) { "Green" } elseif ($ulDelta -le 45) { "Yellow" } else { "Red" })
         Write-Host ("   * Indirme Hizi             : {0} Mbps  [{1} MB/s]" -f $dlMbps, [math]::Round($dlMbps / 8, 2)) -ForegroundColor Cyan
         Write-Host ("   * Yukleme Hizi             : {0} Mbps  [{1} MB/s]" -f $ulMbps, [math]::Round($ulMbps / 8, 2)) -ForegroundColor Magenta
         Write-Host "  --------------------------------------------------------------------------" -ForegroundColor DarkGray
