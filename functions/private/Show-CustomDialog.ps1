@@ -77,26 +77,57 @@ function Show-CustomDialog {
     param(
         [string]$Title,
         [string]$Message,
-        [int]$Width = $sync.Form.Resources.CustomDialogWidth,
-        [int]$Height = $sync.Form.Resources.CustomDialogHeight,
+        [int]$Width,
+        [int]$Height,
 
-        [System.Windows.Media.FontFamily]$FontFamily = $sync.Form.Resources.FontFamily,
-        [int]$FontSize = $sync.Form.Resources.CustomDialogFontSize,
-        [int]$HeaderFontSize = $sync.Form.Resources.CustomDialogFontSizeHeader,
-        [int]$LogoSize = $sync.Form.Resources.CustomDialogLogoSize,
+        [System.Windows.Media.FontFamily]$FontFamily,
+        [int]$FontSize,
+        [int]$HeaderFontSize,
+        [int]$LogoSize,
 
         [System.Windows.Media.Color]$ShadowColor = "#AAAAAAAA",
-        [System.Windows.Media.SolidColorBrush]$LogoColor = $sync.Form.Resources.LabelboxForegroundColor,
-        [System.Windows.Media.SolidColorBrush]$BorderColor = $sync.Form.Resources.BorderColor,
-        [System.Windows.Media.SolidColorBrush]$ForegroundColor = $sync.Form.Resources.MainForegroundColor,
-        [System.Windows.Media.SolidColorBrush]$BackgroundColor = $sync.Form.Resources.MainBackgroundColor,
-        [System.Windows.Media.SolidColorBrush]$ButtonForegroundColor = $sync.Form.Resources.ButtonInstallForegroundColor,
-        [System.Windows.Media.SolidColorBrush]$ButtonBackgroundColor = $sync.Form.Resources.ButtonInstallBackgroundColor,
-        [System.Windows.Media.SolidColorBrush]$LinkForegroundColor = $sync.Form.Resources.LinkForegroundColor,
-        [System.Windows.Media.SolidColorBrush]$LinkHoverForegroundColor = $sync.Form.Resources.LinkHoverForegroundColor,
+        [System.Windows.Media.SolidColorBrush]$LogoColor,
+        [System.Windows.Media.SolidColorBrush]$BorderColor,
+        [System.Windows.Media.SolidColorBrush]$ForegroundColor,
+        [System.Windows.Media.SolidColorBrush]$BackgroundColor,
+        [System.Windows.Media.SolidColorBrush]$ButtonForegroundColor,
+        [System.Windows.Media.SolidColorBrush]$ButtonBackgroundColor,
+        [System.Windows.Media.SolidColorBrush]$LinkForegroundColor,
+        [System.Windows.Media.SolidColorBrush]$LinkHoverForegroundColor,
 
         [bool]$EnableScroll = $false
     )
+
+    # Parameters left out come from the live theme ($sync.Form.Resources); with no form yet
+    # (or a headless run) they fall back to the Dark values of config\themes.json. They used to
+    # default straight to $sync.Form.Resources, which gave 0 and $null while there was no form.
+    $resources = if ($null -ne $sync -and $null -ne $sync.Form) { $sync.Form.Resources } else { $null }
+    $parameterDefaults = @(
+        @{ Name = 'Width';                    Key = 'CustomDialogWidth';            Fallback = 450 }
+        @{ Name = 'Height';                   Key = 'CustomDialogHeight';           Fallback = 280 }
+        @{ Name = 'FontFamily';               Key = 'FontFamily';                   Fallback = 'Segoe UI' }
+        @{ Name = 'FontSize';                 Key = 'CustomDialogFontSize';         Fallback = 12 }
+        @{ Name = 'HeaderFontSize';           Key = 'CustomDialogFontSizeHeader';   Fallback = 14 }
+        @{ Name = 'LogoSize';                 Key = 'CustomDialogLogoSize';         Fallback = 25 }
+        @{ Name = 'LogoColor';                Key = 'LabelboxForegroundColor';      Fallback = '#F2F2F2' }
+        @{ Name = 'BorderColor';              Key = 'BorderColor';                  Fallback = '#333333' }
+        @{ Name = 'ForegroundColor';          Key = 'MainForegroundColor';          Fallback = '#F2F2F2' }
+        @{ Name = 'BackgroundColor';          Key = 'MainBackgroundColor';          Fallback = '#101010' }
+        @{ Name = 'ButtonForegroundColor';    Key = 'ButtonInstallForegroundColor'; Fallback = '#F2F2F2' }
+        @{ Name = 'ButtonBackgroundColor';    Key = 'ButtonInstallBackgroundColor'; Fallback = '#1A1A1A' }
+        @{ Name = 'LinkForegroundColor';      Key = 'LinkForegroundColor';          Fallback = '#4CC9E6' }
+        @{ Name = 'LinkHoverForegroundColor'; Key = 'LinkHoverForegroundColor';     Fallback = '#FFFFFF' }
+    )
+    foreach ($parameterDefault in $parameterDefaults) {
+        if ($PSBoundParameters.ContainsKey($parameterDefault.Name)) { continue }
+        $themeValue = if ($null -ne $resources) { $resources[$parameterDefault.Key] } else { $null }
+        $value = if ($null -ne $themeValue) { $themeValue } else { $parameterDefault.Fallback }
+        # PowerShell does not convert a "#RRGGBB" string to a SolidColorBrush parameter by itself
+        if ($value -is [string] -and $value.StartsWith('#', [StringComparison]::Ordinal)) {
+            $value = New-Object System.Windows.Media.SolidColorBrush ([System.Windows.Media.Color]$value)
+        }
+        Set-Variable -Name $parameterDefault.Name -Value $value
+    }
 
     # Create a custom dialog window
     $dialog = New-Object Windows.Window

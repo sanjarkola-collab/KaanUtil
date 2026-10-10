@@ -3558,7 +3558,8 @@
     "upstream": {
       "type": "ps-script",
       "url": "https://raw.githubusercontent.com/ScoopInstaller/Install/master/install.ps1",
-      "repo": "ScoopInstaller/Install"
+      "repo": "ScoopInstaller/Install",
+      "arguments": "-RunAsAdmin"
     }
   },
   "act": {

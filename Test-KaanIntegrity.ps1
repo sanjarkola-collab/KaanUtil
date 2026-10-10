@@ -32,6 +32,7 @@ $integrityResult = @(& {
     $issues = New-Object System.Collections.ArrayList
     $parsedJson = @{}
     $sourceFunctionNames = @{}
+    $compiledFunctionOwners = @{}
 
     $counts = [ordered]@{
         PowerShellFiles           = 0
@@ -537,12 +538,46 @@ $integrityResult = @(& {
             }
 
             if (-not $isOutputFile -and $null -ne $ast) {
+                # Compile.ps1 joins functions\**, scripts\start.ps1 and scripts\main.ps1 into one script,
+                # where a second top-level definition of a name silently replaces the first. Test
+                # fixtures and standalone tools (pester\, Compile.ps1, tools\) are separate scopes.
+                $relativeSource = Get-KaanRelativePath -Root $RepositoryRoot -Path $file.FullName
+                $isCompiledSource = $relativeSource.StartsWith('functions\', [StringComparison]::OrdinalIgnoreCase) -or
+                    [string]::Equals($relativeSource, 'scripts\start.ps1', [StringComparison]::OrdinalIgnoreCase) -or
+                    [string]::Equals($relativeSource, 'scripts\main.ps1', [StringComparison]::OrdinalIgnoreCase)
+
                 foreach ($functionAst in @($ast.FindAll({
                     param($node)
                     $node -is [System.Management.Automation.Language.FunctionDefinitionAst]
                 }, $true))) {
                     if (-not $sourceFunctionNames.ContainsKey($functionAst.Name)) {
                         $sourceFunctionNames[$functionAst.Name] = $file.FullName
+                    }
+
+                    if ($isCompiledSource) {
+                        # Helpers nested in another function are local to it and may repeat across files.
+                        $isNestedFunction = $false
+                        for ($parentNode = $functionAst.Parent; $null -ne $parentNode; $parentNode = $parentNode.Parent) {
+                            if ($parentNode -is [System.Management.Automation.Language.FunctionDefinitionAst]) {
+                                $isNestedFunction = $true
+                                break
+                            }
+                        }
+
+                        if (-not $isNestedFunction) {
+                            if (-not $compiledFunctionOwners.ContainsKey($functionAst.Name)) {
+                                $compiledFunctionOwners[$functionAst.Name] = $file.FullName
+                            }
+                            elseif (-not [string]::Equals($compiledFunctionOwners[$functionAst.Name], $file.FullName, [StringComparison]::OrdinalIgnoreCase)) {
+                                Add-KaanIntegrityIssue `
+                                    -Type 'PowerShellDuplicateFunction' `
+                                    -Message "Function '$($functionAst.Name)' is defined in both '$(Get-KaanRelativePath -Root $RepositoryRoot -Path $compiledFunctionOwners[$functionAst.Name])' and '$relativeSource'; the later definition silently replaces the earlier one." `
+                                    -Path $file.FullName `
+                                    -Line $functionAst.Extent.StartLineNumber `
+                                    -Column $functionAst.Extent.StartColumnNumber `
+                                    -Key $functionAst.Name
+                            }
+                        }
                     }
                 }
             }

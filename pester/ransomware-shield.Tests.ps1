@@ -7,6 +7,9 @@
 BeforeAll {
     $script:repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
     . (Join-Path $script:repoRoot "functions\public\Invoke-KaanRansomwareShield.ps1")
+    . (Join-Path $script:repoRoot "functions\public\Undo-KaanRansomwareShield.ps1")
+    . (Join-Path $script:repoRoot "functions\public\Invoke-KaanLolbasShield.ps1")
+    . (Join-Path $script:repoRoot "functions\public\Undo-KaanLolbasShield.ps1")
     function Write-KaanUiLog { param($Level, $Component, $Message) }
     function Get-KaanTrustedToolRoots { param([switch]$IncludeUserData) }
     function Get-MpPreference { [CmdletBinding()] param() }
@@ -148,5 +151,51 @@ Describe "Show-KaanSecurityMenu undo entries" {
         $clause.Count | Should -Be 1
         $calls = @($clause[0].Item2.FindAll({ param($n) $n -is [System.Management.Automation.Language.CommandAst] }, $true) | ForEach-Object { $_.GetCommandName() })
         $calls | Should -Contain $Command
+    }
+}
+
+Describe "Undo-KaanRansomwareShield definition" {
+    BeforeEach {
+        $script:missingState = Join-Path $TestDrive 'no-state\ransomware-shield.json'
+        Mock Get-KaanRansomwareShieldStatePath { $script:missingState }
+    }
+
+    It "terminates in DryRun and never calls Invoke-KaanRansomwareShield" {
+        Mock Invoke-KaanRansomwareShield { }
+
+        { Undo-KaanRansomwareShield -DryRun } | Should -Not -Throw
+
+        Should -Invoke Invoke-KaanRansomwareShield -Times 0 -Exactly
+    }
+
+    It "is called exactly once by Invoke-KaanRansomwareShield -Undo -DryRun" {
+        Mock Undo-KaanRansomwareShield { $true }
+
+        Invoke-KaanRansomwareShield -Undo -DryRun | Should -BeTrue
+
+        Should -Invoke Undo-KaanRansomwareShield -Times 1 -Exactly
+    }
+}
+
+Describe "LOLBAS shield undo" {
+    BeforeEach {
+        Mock Remove-ItemProperty { }
+    }
+
+    It "terminates in DryRun, changes nothing and never calls Invoke-KaanLolbasShield" {
+        Mock Invoke-KaanLolbasShield { }
+
+        Undo-KaanLolbasShield -DryRun | Should -BeTrue
+
+        Should -Invoke Invoke-KaanLolbasShield -Times 0 -Exactly
+        Should -Invoke Remove-ItemProperty -Times 0 -Exactly
+    }
+
+    It "is called exactly once by Invoke-KaanLolbasShield -Undo -DryRun" {
+        Mock Undo-KaanLolbasShield { $true }
+
+        Invoke-KaanLolbasShield -Undo -DryRun | Should -BeTrue
+
+        Should -Invoke Undo-KaanLolbasShield -Times 1 -Exactly
     }
 }

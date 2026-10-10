@@ -3,12 +3,14 @@ function Get-KaanRunspaceFunctionEntry {
     .SYNOPSIS
         Arka plan runspace oturumuna aktarilacak fonksiyon girdilerini uretir.
     .DESCRIPTION
-        TEK DOGRULUK KAYNAGI. Depoda IKI runspace baslaticisi vardir ve ikisi de
-        ayni $sync.runspace yuvasini doldurur:
-          - Initialize-WinUtilRunspacePool  (headless / -Config yolu)
-          - Initialize-KaanRunspacePool     (GUI yolu, Add_ContentRendered)
+        Fonksiyon girdilerinin filtresi. Havuzu acan TEK yol Initialize-WinUtilRunspacePool'dur
+        (GUI: Start-WinUtilUserInterface ve Invoke-WPFRunspace; headless / -Config yolu:
+        scripts\main.ps1); oturum durumunu New-WinUtilSessionState kurar. Initialize-KaanRunspacePool
+        yalnizca bu baslaticiya yonlenen ince bir yonlendiricidir ve bu fonksiyonu cagirmaz.
+        Su anda bu fonksiyonu cagiran bir havuz baslaticisi yoktur.
 
-        Bu ikisinin fonksiyon filtreleri SURUKLENMISTI ve sonucu olculdu:
+        Eskiden GUI yolunda havuzu Initialize-KaanRunspacePool dar bir filtreyle kuruyordu ve
+        iki baslaticinin fonksiyon filtreleri SURUKLENMISTI; sonucu olculdu:
 
           'winutil|WPF|Kaan' deseni            -> 351 fonksiyon
           '^(Install|Invoke|...)-Kaan' deseni  -> 237 fonksiyon
@@ -20,21 +22,15 @@ function Get-KaanRunspaceFunctionEntry {
         girmeyen Kaan fonksiyonlari (Measure-KaanPingTarget, New-KaanResult,
         Restore-KaanStateSnapshot, Save-KaanDnsState) vardi.
 
-        GUI yolunda havuzu ONCE Initialize-KaanRunspacePool kurdugu icin (satir 143
-        yalnizca `if ($Config)` headless dalinda calisir) DAR filtre kazaniyordu.
-        Invoke-WPFRunspace'in cagirdigi Initialize-WinUtilRunspacePool ise havuz
-        zaten Opened oldugu icin ilk satirinda erken donuyor ve dogru kumeyi ASLA
-        yuklemiyordu.
-
         Olculen calisma zamani sonucu (gercek RunspacePool ile):
             Invoke-KaanDummy                   -> KAAN-OK
             Set-WinUtilTweaksProgressIndicator -> "The term ... is not recognized"
 
-        Yani GUI'de bir tweak calistirildiginda pipeline coker, hicbir tweak
+        Yani dar bir kumeyle bir tweak calistirildiginda pipeline coker, hicbir tweak
         uygulanmaz ve hata yalnizca $sync.RunspaceErrors'a dusup GUI'de gorunmez.
-
-        Filtreyi burada TEK yerde tutmak iki baslaticinin yeniden ayrismasini onler;
-        tests/Test-KaanRunspaceFunctionSet.Mock.ps1 bunu ayrica kilitler.
+        Bu fonksiyonun ada gore sectigi kume, New-WinUtilSessionState'in aktardigi kumeden
+        (yerlesik olmayan TUM fonksiyonlar) dardir; ornegin Show-CustomDialog adi desene
+        uymaz. Havuzun oturum durumu bu kumeye DARALTILMAMALIDIR.
     .OUTPUTS
         [System.Management.Automation.Runspaces.SessionStateFunctionEntry[]]
     #>

@@ -55,6 +55,17 @@ param (
 [System.Threading.Thread]::CurrentThread.CurrentCulture = [System.Globalization.CultureInfo]::InvariantCulture
 [System.Globalization.CultureInfo]::DefaultThreadCurrentCulture = [System.Globalization.CultureInfo]::InvariantCulture
 
+# TLS 1.2 (and 1.3 where the runtime has it) for every download in this process: Windows
+# PowerShell 5.1 can default to older protocols that GitHub and the package CDNs refuse.
+# SecurityProtocol is AppDomain-wide, so runspaces inherit it. -bor keeps the flags already
+# set, and a failure here never stops startup.
+try {
+    [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+    if ([enum]::GetNames([Net.SecurityProtocolType]) -contains 'Tls13') {
+        [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls13
+    }
+} catch { }
+
 function Test-WinUtilOwnsFileProcess {
     <#
         .SYNOPSIS
