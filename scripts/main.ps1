@@ -261,6 +261,8 @@ if ($kaanRunMode -ne "Gui" -and $kaanRunMode -ne "Terminal") {
                             }
                             "CrysisDaye" {
                                 $headlessCode = & $kaanExitCodeFromResult @(Invoke-KaanCrysisDayiBatch -DryRun:$kaanDryRun)
+                            }                            "CrysisDayeUndo" {
+                                $headlessCode = & $kaanExitCodeFromResult @(Undo-KaanCrysisDayiBatch -DryRun:$kaanDryRun)
                             }
                             "RestorePoint" {
                                 $headlessCode = & $kaanExitCodeFromResult @(Invoke-KaanRestorePoint -DryRun:$kaanDryRun)

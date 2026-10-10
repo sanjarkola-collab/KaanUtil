@@ -191,7 +191,8 @@ $script:WinUtilIsFileProcess = Test-WinUtilOwnsFileProcess
 # -Action unchanged and rely on this check.
 $script:KaanValidActions = @(
     'QuickTweak', 'CpuParking', 'MemoryPurge', 'UpdateDNS', 'DPIBypass', 'StealerScan',
-    'PersistenceScan', 'SecurityDashboard', 'RestorePoint', 'DiagReport', 'InstallApps', 'CrysisDaye'
+    'PersistenceScan', 'SecurityDashboard', 'RestorePoint', 'DiagReport', 'InstallApps', 'CrysisDaye',
+    'CrysisDayeUndo'
 )
 
 $kaanArgumentErrors = New-Object System.Collections.Generic.List[string]

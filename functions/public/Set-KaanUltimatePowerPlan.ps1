@@ -1,57 +1,126 @@
 ﻿function Set-KaanUltimatePowerPlan {
     <#
     .SYNOPSIS
-        Windows "Nihai Performans" (Ultimate Performance) güç planını etkinleştirir ve aktif hale getirir.
+        Windows "Nihai Performans" (Ultimate Performance) guc planini etkinlestirir; -Undo onceki plana doner.
+    .DESCRIPTION
+        Plan degistirilmeden ONCE eski aktif planin GUID'i power-plan.json'a yazilir (ilk
+        degisiklik kazanir: tekrar calistirma kaydin uzerine yazmaz). Kayit yazilamazsa plan
+        DEGISTIRILMEZ. Var olan bir Nihai Performans plani yeniden kullanilir; yoksa gizli
+        sablondan bir kopya olusturulur ve kopyanin GUID'i de kaydedilir, boylece geri alma
+        yalniz KaanUtil'in olusturdugu plani siler. Eski surum her calismada yeni bir kopya
+        olusturuyordu ve Guc Secenekleri'nde ayni adli planlar birikiyordu.
+    .PARAMETER Undo
+        Restore-KaanPowerPlan ile onceki aktif plana doner.
+    .PARAMETER StatePath
+        Onceki plan kaydi (varsayilan: %ProgramData%\KaanToolbox\state\power-plan.json).
+    .PARAMETER DryRun
+        Sistemi degistirmeden yapilacaklari bildirir.
     #>
     [CmdletBinding()]
+    [OutputType([bool])]
     param(
+        [switch]$Undo,
+        [string]$StatePath = "$env:ProgramData\KaanToolbox\state\power-plan.json",
         [switch]$DryRun
     )
 
     $isDryRun = $DryRun -or ($null -ne $sync -and $sync.DryRun -eq $true)
-    Write-Host "`n[POWER] Nihai Performans (Ultimate Performance) guc plani ayarlaniyor..." -ForegroundColor Cyan
-
-    if ($isDryRun) {
-        Write-Host " [DryRun] Ultimate Performance guc plani etkinlestirilecek." -ForegroundColor Yellow
-        return
+    if ($Undo) {
+        return (Restore-KaanPowerPlan -StatePath $StatePath -DryRun:$isDryRun)
     }
 
+    Write-Host "`n[POWER] Nihai Performans (Ultimate Performance) guc plani ayarlaniyor..." -ForegroundColor Cyan
+    if ($isDryRun) {
+        Write-Host " [DryRun] Onceki plan kaydedilip Ultimate Performance guc plani etkinlestirilecek." -ForegroundColor Yellow
+        return $true
+    }
+
+    $guidPattern = '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}'
     try {
-        # Ultimate Performance GUID şemasını çoğalt
-        $out = powercfg -duplicatescheme e9a42b02-d5df-448d-aa00-03f14749eb61 2>&1
-        $guidMatch = [regex]::Match($out, "([a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})")
-        $targetGuid = $null
-        if ($guidMatch.Success) {
-            $targetGuid = $guidMatch.Groups[1].Value
-        } else {
-            # Zaten varsa bulup aktif et.
-            #
-            # REGEX HATASI: onceki desen
-            #   "(GUID)\s+\(Nihai Performans|Ultimate Performance\)"
-            # seklindeydi. '|' TUM deseni ikiye boler, parantez icini degil; yani
-            # ikinci alternatif "Ultimate Performance\)" tek basina eslesebiliyor
-            # ve o durumda Groups[1] BOS kaliyordu. Sonuc: powercfg -setactive ""
-            # calisiyor, plan degismiyor ama ekrana "[OK] ... aktif edildi" yaziliyordu.
-            # Alternatif artik kendi gruplama parantezinde.
-            $schemes = (powercfg -list | Out-String)
-            $uMatch = [regex]::Match($schemes, "([a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})\s+\((?:Nihai Performans|Ultimate Performance)\)")
-            if ($uMatch.Success) { $targetGuid = $uMatch.Groups[1].Value }
+        $activeMatch = [regex]::Match((powercfg /getactivescheme 2>&1 | Out-String), $guidPattern)
+        if (-not $activeMatch.Success) {
+            Write-Host "[POWER] Aktif guc plani okunamadi; plan degistirilmedi." -ForegroundColor DarkYellow
+            return $false
         }
+        $previousGuid = $activeMatch.Value
 
-        if ([string]::IsNullOrWhiteSpace($targetGuid)) {
-            Write-Host "[POWER] Guc plani olusturulamadi veya desteklenmiyor." -ForegroundColor DarkYellow
+        # An existing Ultimate Performance plan is reused. The alternation sits in its own group:
+        # '(GUID)\s+\(Nihai Performans|Ultimate Performance\)' split the whole pattern in two and
+        # left Groups[1] empty, so 'powercfg -setactive ""' ran and success was still printed.
+        $targetGuid = $null
+        $createdGuid = $null
+        $existingMatch = [regex]::Match((powercfg /list 2>&1 | Out-String), "($guidPattern)\s+\((?:Nihai Performans|Ultimate Performance)\)")
+        if ($existingMatch.Success) {
+            $targetGuid = $existingMatch.Groups[1].Value
         } else {
-            powercfg -setactive $targetGuid
-
-            # Bos/gecersiz GUID sessizce basarisiz olabilir; sonucu DOGRULA.
-            $active = (powercfg -getactivescheme | Out-String)
-            if ($active -match [regex]::Escape($targetGuid)) {
-                Write-Host "[POWER] [OK] Nihai Performans guc plani aktif edildi (GUID: $targetGuid)" -ForegroundColor Green
-            } else {
-                Write-Host "[POWER] Guc plani aktif edilemedi (GUID: $targetGuid)." -ForegroundColor DarkYellow
+            $duplicateMatch = [regex]::Match((powercfg /duplicatescheme e9a42b02-d5df-448d-aa00-03f14749eb61 2>&1 | Out-String), $guidPattern)
+            if ($duplicateMatch.Success) {
+                $targetGuid = $duplicateMatch.Value
+                $createdGuid = $targetGuid
             }
         }
+        if ([string]::IsNullOrWhiteSpace($targetGuid)) {
+            Write-Host "[POWER] Guc plani olusturulamadi veya desteklenmiyor." -ForegroundColor DarkYellow
+            return $false
+        }
+        if ([string]::Equals($previousGuid, $targetGuid, [StringComparison]::OrdinalIgnoreCase)) {
+            Write-Host "[POWER] [OK] Nihai Performans guc plani zaten aktif (GUID: $targetGuid)" -ForegroundColor Green
+            return $true
+        }
+
+        # The undo record is written before anything changes; without it the plan is not switched
+        if (-not (Save-KaanPowerPlanState -StatePath $StatePath -PreviousGuid $previousGuid -CreatedGuid $createdGuid)) {
+            if ($createdGuid) { $null = powercfg /delete $createdGuid 2>&1 }
+            Write-Host "[POWER] Onceki plan kaydedilemedigi icin guc plani degistirilmedi." -ForegroundColor DarkYellow
+            return $false
+        }
+
+        $null = powercfg /setactive $targetGuid 2>&1
+        # An empty or invalid GUID can fail silently: the result is checked
+        $active = (powercfg /getactivescheme 2>&1 | Out-String)
+        if ($active -match [regex]::Escape($targetGuid)) {
+            Write-Host "[POWER] [OK] Nihai Performans guc plani aktif edildi (GUID: $targetGuid)" -ForegroundColor Green
+            return $true
+        }
+        Write-Host "[POWER] Guc plani aktif edilemedi (GUID: $targetGuid)." -ForegroundColor DarkYellow
+        return $false
     } catch {
         Write-Host "[POWER] Hata: $($_.Exception.Message)" -ForegroundColor Red
+        return $false
+    }
+}
+
+function Save-KaanPowerPlanState {
+    <#
+    .SYNOPSIS
+        Set-KaanUltimatePowerPlan'in geri alma kaydini yazar; var olan kaydin onceki planini korur.
+    #>
+    [CmdletBinding()]
+    [OutputType([bool])]
+    param(
+        [Parameter(Mandatory)][string]$StatePath,
+        [Parameter(Mandatory)][string]$PreviousGuid,
+        [AllowNull()][AllowEmptyString()][string]$CreatedGuid
+    )
+
+    try {
+        # The state directory is shared with other undo records and replayed with admin rights
+        if (-not (Set-KaanSecureDirectory -Path (Split-Path -Parent $StatePath) -Component "Power")) { return $false }
+
+        $record = [ordered]@{ Version = 1; PreviousSchemeGuid = $PreviousGuid; CreatedSchemeGuid = $CreatedGuid; SavedAt = (Get-Date).ToString("o") }
+        if (Test-Path -LiteralPath $StatePath -PathType Leaf) {
+            # The first change wins: a repeat run keeps the plan that was active before KaanUtil
+            if (-not (Test-KaanTrustedStateFile -Path $StatePath)) { return $false }
+            $existing = Get-Content -LiteralPath $StatePath -Raw -Encoding UTF8 -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop
+            if ([string]::IsNullOrWhiteSpace([string]$existing.PreviousSchemeGuid)) { return $false }
+            $record.PreviousSchemeGuid = [string]$existing.PreviousSchemeGuid
+            if (-not [string]::IsNullOrWhiteSpace([string]$existing.CreatedSchemeGuid)) { $record.CreatedSchemeGuid = [string]$existing.CreatedSchemeGuid }
+            $record.SavedAt = [string]$existing.SavedAt
+        }
+        [IO.File]::WriteAllText($StatePath, ($record | ConvertTo-Json), (New-Object Text.UTF8Encoding($false)))
+        return $true
+    } catch {
+        Write-KaanUiLog -Level "ERROR" -Component "Power" -Message "Guc plani geri alma kaydi yazilamadi: $($_.Exception.Message)"
+        return $false
     }
 }
