@@ -72,14 +72,13 @@ function Invoke-WinUtilTweaks {
 
         # The check for !($undo) is required, without it the script will throw an error for accessing unavailable member, which's the 'OriginalService' Property
             if ($KeepServiceStartup -AND !($undo)) {
-                try {
-                    # Check if the service exists
-                    $service = Get-Service -Name $psitem.Name -ErrorAction Stop
-                    if(!($service.StartType.ToString() -eq $psitem.$($values.OriginalService))) {
-                        $changeservice = $false
-                    }
-                } catch [System.ServiceProcess.ServiceNotFoundException] {
+                # Check if the service exists. A typed catch on a missing service named a type
+                # .NET does not have, so a Home edition without CscService aborted the whole batch.
+                $service = Get-Service -Name $psitem.Name -ErrorAction SilentlyContinue
+                if ($null -eq $service) {
                     Write-Warning "Service $($psitem.Name) was not found."
+                } elseif(!($service.StartType.ToString() -eq $psitem.$($values.OriginalService))) {
+                    $changeservice = $false
                 }
             }
 

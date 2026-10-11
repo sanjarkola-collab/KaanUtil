@@ -117,7 +117,7 @@ Describe "Invoke-WinUtilTweaks" {
         Invoke-WinUtilTweaks -CheckBox "WPFTweaksExample"
 
         Should -Invoke -CommandName Get-Service -Times 1 -Exactly -ParameterFilter {
-            $Name -eq "DiagTrack" -and $ErrorAction -eq "Stop"
+            $Name -eq "DiagTrack" -and $ErrorAction -eq "SilentlyContinue"
         }
         Should -Invoke -CommandName Set-WinUtilService -Times 1 -Exactly -ParameterFilter {
             $Name -eq "DiagTrack" -and $StartupType -eq "Disabled"
@@ -171,6 +171,19 @@ Describe "Invoke-WinUtilTweaks" {
 
         Should -Invoke -CommandName Get-Service -Times 1 -Exactly
         Should -Invoke -CommandName Set-WinUtilService -Times 0 -Exactly
+    }
+
+    # Windows Home has no CscService. The old typed catch named a type .NET does not have, so
+    # the missing service raised "Unable to find type" and aborted the whole batch.
+    It "warns about a missing service and still runs the rest of the tweak" {
+        Mock Get-Service { } -ParameterFilter { $Name -eq "DiagTrack" }
+
+        { Invoke-WinUtilTweaks -CheckBox "WPFTweaksExample" } | Should -Not -Throw
+
+        Should -Invoke -CommandName Write-Warning -Times 1 -Exactly -ParameterFilter { $Message -eq "Service DiagTrack was not found." }
+        Should -Invoke -CommandName Set-WinUtilService -Times 1 -Exactly
+        Should -Invoke -CommandName Set-WinUtilRegistry -Times 1 -Exactly
+        Should -Invoke -CommandName Invoke-WinUtilScript -Times 1 -Exactly
     }
 
     It "forces a service startup type when KeepServiceStartup is disabled" {
