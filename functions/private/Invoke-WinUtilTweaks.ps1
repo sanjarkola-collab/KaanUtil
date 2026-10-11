@@ -89,7 +89,15 @@ function Invoke-WinUtilTweaks {
     }
     if ($sync.configs.tweaks.$CheckBox.registry) {
         $sync.configs.tweaks.$CheckBox.registry | Where-Object { -not $psitem.Values } | ForEach-Object {
-            Set-WinUtilRegistry -Name $psitem.Name -Path $psitem.Path -Type $psitem.Type -Value $psitem.$($values.registry)
+            # One refused value must not stop the remaining entries and tweaks. The error count
+            # still marks this tweak and its job as failed.
+            try {
+                Set-WinUtilRegistry -Name $psitem.Name -Path $psitem.Path -Type $psitem.Type -Value $psitem.$($values.registry)
+            } catch {
+                if ($_.Exception.Data["WinUtilErrorReported"] -ne $true) {
+                    Write-WinUtilErrorRecord -ErrorRecord $_ -Component "Tweaks" -Context "$action tweak $CheckBox"
+                }
+            }
         }
     }
     if ($sync.configs.tweaks.$CheckBox.$($values.ScriptType)) {

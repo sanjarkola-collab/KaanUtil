@@ -227,6 +227,25 @@ Describe "Set-WinUtilRegistry" {
         Should -Invoke -CommandName Get-ItemProperty -Times 0 -Exactly
     }
 
+    It "marks a failure it already logged so the job layer does not count it again" {
+        $registryPath = "HKLM:\Software\WinUtilTest"
+        $script:testPathResults["HKU:\"] = $true
+        $script:testPathResults["HKCR:\"] = $true
+        $script:testPathResults[$registryPath] = $true
+        Mock Set-ItemProperty { throw [System.UnauthorizedAccessException]::new("Requested registry access is not allowed.") }
+
+        $caught = $null
+        try {
+            Set-WinUtilRegistry -Path $registryPath -Name "Enabled" -Type "DWord" -Value "1"
+        } catch {
+            $caught = $_
+        }
+
+        $caught | Should -Not -BeNullOrEmpty
+        $caught.Exception.Data["WinUtilErrorReported"] | Should -BeTrue
+        Should -Invoke -CommandName Write-Warning -Times 1 -Exactly
+    }
+
 }
 
 Describe "Set-WinUtilService" {

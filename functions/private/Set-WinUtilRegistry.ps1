@@ -74,6 +74,8 @@ function Set-WinUtilRegistry {
         $errMsg = "Unable to set $Path\$Name to $Value`: $($_.Exception.Message)"
         Write-Warning $errMsg
         Write-WinUtilLog -Level "ERROR" -Component "Registry" -Message $errMsg
+        # Logged and counted above; a caller that lets this reach the job layer must not count it twice
+        $_.Exception.Data["WinUtilErrorReported"] = $true
         throw
     }
 }
