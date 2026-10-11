@@ -23,34 +23,6 @@
     $isDryRun = $DryRun -or ($null -ne $sync -and $sync.DryRun -eq $true)
     $bundleName = "GamingLatency_MMCSS"
 
-    if ($Undo) {
-        Write-KaanUiLog -Level "INFO" -Component "Gaming" -Message "E-Spor MMCSS ve gecikme ayarlari geri aliniyor..."
-        $ok = Restore-KaanPolicyBundle -BundleName $bundleName -Component "Gaming" -DryRun:$isDryRun
-
-        # ASIMETRI: uygulama yolu (asagida) MMCSS demetine EK OLARAK
-        # Set-KaanTcpGlobalTuning ve Set-KaanNicLatencyTuning alt modullerini de
-        # tetikliyor. Geri alma bunlari cagirmayinca TCP yigin ayarlari ve NIC
-        # surucu anahtarlari kalici olarak degismis kaliyordu; kullanici
-        # "geri alindi" mesajini gorup sistemi orijinal saniyordu.
-        if (-not (Restore-KaanMmcssTuning -DryRun:$isDryRun)) { $ok = $false }
-
-        foreach ($alt in @('Set-KaanTcpGlobalTuning', 'Set-KaanNicLatencyTuning')) {
-            if (-not (Get-Command $alt -ErrorAction SilentlyContinue)) { continue }
-            $altSonuc = & $alt -Undo -DryRun:$isDryRun
-            if ($altSonuc -is [bool] -and -not $altSonuc) {
-                Write-KaanUiLog -Level "WARN" -Component "Gaming" -Message "$alt geri alinamadi; ayrinti icin gunluge bakin."
-                $ok = $false
-            }
-        }
-
-        if ($ok) {
-            Write-KaanUiLog -Level "SUCCESS" -Component "Gaming" -Message "E-Spor MMCSS, TCP ve NIC ayarlari basariyla geri alindi."
-        }
-        return $ok
-    }
-
-    Write-KaanUiLog -Level "INFO" -Component "Gaming" -Message "E-Spor sifir-gecikme (Zero-Ping) & MMCSS ayarlari uygulaniyor..."
-
     $values = @(
         # 1. Multimedia Class Scheduler Service (MMCSS)
         @{
@@ -80,6 +52,34 @@
             Value = 38
         }
     )
+
+    if ($Undo) {
+        Write-KaanUiLog -Level "INFO" -Component "Gaming" -Message "E-Spor MMCSS ve gecikme ayarlari geri aliniyor..."
+        $ok = Restore-KaanPolicyBundle -BundleName $bundleName -Values $values -Component "Gaming" -DryRun:$isDryRun
+
+        # ASIMETRI: uygulama yolu (asagida) MMCSS demetine EK OLARAK
+        # Set-KaanTcpGlobalTuning ve Set-KaanNicLatencyTuning alt modullerini de
+        # tetikliyor. Geri alma bunlari cagirmayinca TCP yigin ayarlari ve NIC
+        # surucu anahtarlari kalici olarak degismis kaliyordu; kullanici
+        # "geri alindi" mesajini gorup sistemi orijinal saniyordu.
+        if (-not (Restore-KaanMmcssTuning -DryRun:$isDryRun)) { $ok = $false }
+
+        foreach ($alt in @('Set-KaanTcpGlobalTuning', 'Set-KaanNicLatencyTuning')) {
+            if (-not (Get-Command $alt -ErrorAction SilentlyContinue)) { continue }
+            $altSonuc = & $alt -Undo -DryRun:$isDryRun
+            if ($altSonuc -is [bool] -and -not $altSonuc) {
+                Write-KaanUiLog -Level "WARN" -Component "Gaming" -Message "$alt geri alinamadi; ayrinti icin gunluge bakin."
+                $ok = $false
+            }
+        }
+
+        if ($ok) {
+            Write-KaanUiLog -Level "SUCCESS" -Component "Gaming" -Message "E-Spor MMCSS, TCP ve NIC ayarlari basariyla geri alindi."
+        }
+        return $ok
+    }
+
+    Write-KaanUiLog -Level "INFO" -Component "Gaming" -Message "E-Spor sifir-gecikme (Zero-Ping) & MMCSS ayarlari uygulaniyor..."
 
     $result = Set-KaanPolicyBundle -BundleName $bundleName -Values $values -Component "Gaming" -DryRun:$isDryRun
     if ($result) { $result = Set-KaanMmcssTuning -DryRun:$isDryRun }

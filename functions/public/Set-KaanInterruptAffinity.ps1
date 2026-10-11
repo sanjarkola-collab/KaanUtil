@@ -110,7 +110,13 @@ function Set-KaanInterruptAffinity {
 
     if ($Undo) {
         Write-KaanUiLog -Level "INFO" -Component "InterruptAffinity" -Message "IRQ politikalari kayitli onceki duruma donduruluyor (DryRun=$isDryRun)..."
-        $restored = Restore-KaanPolicyBundle -BundleName $bundleName -Component "InterruptAffinity" -DryRun:$isDryRun
+        # Yalniz bu demetin yazdigi iki deger, PCI aygitlarinin Affinity Policy anahtarinda geri yuklenir
+        $affinityPattern = '^HKLM:\\SYSTEM\\CurrentControlSet\\Enum\\PCI\\[^\\]+\\[^\\]+\\Device Parameters\\Interrupt Management\\Affinity Policy$'
+        $definition = @(
+            @{ PathPattern = $affinityPattern; Name = "DevicePolicy";          Type = "DWord" },
+            @{ PathPattern = $affinityPattern; Name = "AssignmentSetOverride"; Type = "QWord" }
+        )
+        $restored = Restore-KaanPolicyBundle -BundleName $bundleName -Values $definition -Component "InterruptAffinity" -DryRun:$isDryRun
         if ($restored -is [bool] -and -not $restored) {
             Write-KaanUiLog -Level "ERROR" -Component "InterruptAffinity" -Message "IRQ politikalari geri alinamadi."
             return $false

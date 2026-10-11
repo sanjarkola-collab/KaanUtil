@@ -11,6 +11,9 @@ BeforeAll {
     . (Join-Path $script:repoRoot "functions\public\Invoke-KaanWindowsPolish.ps1")
     . (Join-Path $script:repoRoot "functions\private\Get-KaanOriginalBackupFile.ps1")
     function Write-KaanUiLog { param($Level, $Component, $Message) }
+    function Get-KaanLegacyBackupRoot { $null }
+    function Test-KaanTrustedStateFile { param($Path) $true }
+    function Set-KaanSecureDirectory { param($Path, $Component, [switch]$DryRun) $null = New-Item -ItemType Directory -Path $Path -Force; $true }
     function Set-KaanRegistry {
         param($Path, $Name, $Type, $Value, [switch]$DryRun)
         $script:registry["$Path\$Name"] = $Value
@@ -26,6 +29,7 @@ Describe "Recall Shield" {
     BeforeEach {
         $script:sync = [hashtable]::Synchronized(@{ winutildir = (Join-Path $TestDrive ([guid]::NewGuid())); DryRun = $false })
         $script:backupDir = Join-Path $script:sync.winutildir "backups"
+        Mock Get-KaanBackupRoot { $script:backupDir }
         $script:registry = @{}
         $script:writes = 0
 

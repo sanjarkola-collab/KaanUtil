@@ -26,7 +26,8 @@ function Undo-KaanDiscordTokenProtector {
     $isDryRun = $DryRun -or ($null -ne $sync -and $sync.DryRun -eq $true)
     Write-KaanUiLog -Level "INFO" -Component "TokenProtector" -Message "Oturum anahtari korumasi geri aliniyor (DryRun=$isDryRun)..."
 
-    $backupFile = Get-KaanOriginalBackupFile -BackupDirectory (Get-KaanBackupRoot) -Filter 'TokenProtector_*.json'
+    # Only a backup with a trusted owner is read (Get-KaanTrustedBackupFile)
+    $backupFile = Get-KaanTrustedBackupFile -Filter 'TokenProtector_*.json' -Component "TokenProtector"
     if (-not $backupFile) {
         Write-KaanUiLog -Level "INFO" -Component "TokenProtector" -Message "Oturum anahtari korumasi yedegi yok; koruma uygulanmamis, degistirilecek bir sey yok."
         return $true
@@ -52,10 +53,17 @@ function Undo-KaanDiscordTokenProtector {
         return $true
     }
 
+    # The SDDL is written with admin rights: only to the folders the protector itself targets, never
+    # to a folder a modified backup names
+    $targetFolders = @(Get-KaanTokenProtectorTarget | ForEach-Object { [string]$_.Folder })
     $failed = 0
     foreach ($entry in @($state.Folders)) {
         $folder = [string]$entry.Folder
         if ([string]::IsNullOrWhiteSpace($folder) -or -not (Test-Path -LiteralPath $folder -PathType Container)) { continue }
+        if (-not ($targetFolders | Where-Object { [string]::Equals($_, $folder, [StringComparison]::OrdinalIgnoreCase) })) {
+            Write-KaanUiLog -Level "WARN" -Component "TokenProtector" -Message "Koruyucunun hedefi olmayan klasor yedekte; izinleri yazilmadi: $folder"
+            continue
+        }
         try {
             $item = Get-Item -LiteralPath $folder -Force -ErrorAction Stop
             if ($item.Attributes -band [System.IO.FileAttributes]::ReparsePoint) {

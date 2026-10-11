@@ -49,7 +49,7 @@ function Restore-KaanMmcssTuning {
     }
     if ($isDryRun) { return $true }
 
-    $backup = Get-KaanOriginalBackupFile -BackupDirectory (Get-KaanBackupRoot) -Filter 'Policy_MmcssGameTuning_*.json'
+    $backup = Get-KaanTrustedBackupFile -Filter 'Policy_MmcssGameTuning_*.json' -Component "MMCSS"
     if ($backup) {
         Set-KaanBackupFileRestored -Path $backup.FullName -Component "MMCSS" | Out-Null
     }

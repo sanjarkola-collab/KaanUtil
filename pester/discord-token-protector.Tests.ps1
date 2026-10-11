@@ -12,6 +12,10 @@ BeforeAll {
 
     function Write-KaanUiLog { param($Level, $Component, $Message) }
     function Get-KaanBackupRoot { Join-Path $TestDrive 'backups' }
+    # Never the machine's %LocalAppData%\winutil\backups
+    function Get-KaanLegacyBackupRoot { $null }
+    function Test-KaanTrustedStateFile { param($Path) $true }
+    function Set-KaanSecureDirectory { param($Path, $Component, [switch]$DryRun) $null = New-Item -ItemType Directory -Path $Path -Force; $true }
     function Get-KaanFileSystemAuditSetting { param($Component) 0 }
     function Set-KaanFileSystemAuditSetting { param($Value, $Component, [switch]$DryRun) $true }
     function Get-KaanCanaryDecoyPlan { [pscustomobject]@{ AuditBackupFile = (Join-Path $TestDrive 'canary\audit_filesystem_original.json') } }
@@ -177,9 +181,29 @@ Describe "Undo-KaanDiscordTokenProtector" {
         Set-Content -LiteralPath $script:backupPath -Value (ConvertTo-Json -InputObject $state -Depth 4) -Encoding UTF8
 
         $script:written = $null
+        Mock Get-KaanTokenProtectorTarget { @($script:target) }
         Mock Set-KaanTokenProtectorSecurity { $script:written = $Security }
         Mock Set-KaanFileSystemAuditSetting { $true }
         Mock Set-KaanBackupFileRestored { $true }
+    }
+
+    It "ignores a backup whose owner is not trusted" {
+        Mock Test-KaanTrustedStateFile { $false }
+
+        Undo-KaanDiscordTokenProtector | Should -BeTrue
+
+        Should -Invoke Set-KaanTokenProtectorSecurity -Times 0 -Exactly
+        Should -Invoke Set-KaanFileSystemAuditSetting -Times 0 -Exactly
+    }
+
+    It "writes no SDDL to a folder the protector does not target" {
+        $other = New-KaanTestTarget -App 'Other' -Leaf 'undo\other' -Processes @()
+        $state = [pscustomobject]@{ SavedUtc = 'x'; AuditBefore = 0; AuditChanged = $false; Folders = @([pscustomobject]@{ App = 'Discord'; Folder = $other.Folder; Sddl = $script:sddl }) }
+        Set-Content -LiteralPath $script:backupPath -Value (ConvertTo-Json -InputObject $state -Depth 4) -Encoding UTF8
+
+        Undo-KaanDiscordTokenProtector | Should -BeTrue
+
+        Should -Invoke Set-KaanTokenProtectorSecurity -Times 0 -Exactly
     }
 
     It "writes back the saved SDDL, restores auditing and retires the backup" {

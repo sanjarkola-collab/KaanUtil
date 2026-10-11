@@ -13,7 +13,13 @@
 
     Write-KaanUiLog -Level "INFO" -Component "AntiStealer" -Message "Anti-Stealer Kalkanı geri alınıyor..."
 
-    $policyResult = Restore-KaanPolicyBundle -BundleName $bundleName -Component "AntiStealer" -DryRun:$isDryRun
+    # Invoke-KaanAntiStealerShield'in $psLoggingValues listesi: yalniz bu degerler geri yuklenir
+    $definition = @(
+        @{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\PowerShell\ScriptBlockLogging'; Name = 'EnableScriptBlockLogging'; Type = 'DWord' },
+        @{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\PowerShell\ModuleLogging'; Name = 'EnableModuleLogging'; Type = 'DWord' },
+        @{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\PowerShell\ModuleLogging\ModuleNames'; Name = '*'; Type = 'String' }
+    )
+    $policyResult = Restore-KaanPolicyBundle -BundleName $bundleName -Values $definition -Component "AntiStealer" -DryRun:$isDryRun
     $hardeningResult = Undo-KaanEndpointHardening -DisableLsaProtection -DryRun:$isDryRun
 
     $overall = $policyResult -and $hardeningResult

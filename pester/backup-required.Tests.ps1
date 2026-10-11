@@ -11,7 +11,11 @@ BeforeAll {
     . (Join-Path $script:repoRoot "functions\public\Invoke-KaanWindowsPolish.ps1")
     . (Join-Path $script:repoRoot "functions\public\Set-KaanTimerResolutionBcd.ps1")
     . (Join-Path $script:repoRoot "functions\private\Get-KaanBcdEnumText.ps1")
+    . (Join-Path $script:repoRoot "functions\private\Get-KaanOriginalBackupFile.ps1")
     function Write-KaanUiLog { param($Level, $Component, $Message) }
+    function Get-KaanLegacyBackupRoot { $null }
+    function Test-KaanTrustedStateFile { param($Path) $true }
+    function Set-KaanSecureDirectory { param($Path, $Component, [switch]$DryRun) $true }
     function Set-KaanRegistry { param($Path, $Name, $Type, $Value, [switch]$DryRun) $true }
     function Get-KaanOriginalBackupFile { param($BackupDirectory, $Filter) }
     $script:previousSync = $global:sync
@@ -31,6 +35,7 @@ Describe "Backups that cannot be written" {
 
     It "Set-KaanPolicyBundle writes no registry value without its backup" {
         $values = @(@{ Path = 'HKCU:\Software\KaanUtilTest'; Name = 'Value'; Type = 'DWord'; Value = 1 })
+        Mock Get-KaanBackupRoot { Join-Path $script:work 'backups' }
 
         Set-KaanPolicyBundle -BundleName 'Test' -Values $values | Should -BeFalse
 

@@ -19,7 +19,6 @@
     )
 
     $isDryRun = $DryRun -or ($null -ne $sync -and $sync.DryRun -eq $true)
-    $backupDir = Get-KaanBackupRoot
     $snapshot  = New-Object System.Collections.Generic.List[object]
 
     foreach ($item in $Values) {
@@ -46,23 +45,21 @@
     }
 
     try {
-        if (-not (Test-Path -LiteralPath $backupDir)) { New-Item -Path $backupDir -ItemType Directory -Force | Out-Null }
-
         # KRITIK (Kural 4): Ayni demet IKINCI kez uygulanirsa, o anda okunan
         # "onceki" degerler ARTIK BIZIM YAZDIGIMIZ degerlerdir. Yeni bir yedek
         # yazmak, gercek Windows orijinalini iceren ilk yedegin uzerine daha
         # yeni bir dosya koyar; Restore en yeniyi sectigi icin geri alma
         # DEGISTIRILMIS degeri yukler ve sessizce NO-OP'a doner.
         # Bu yuzden: ilk yedek KAZANIR, sonraki uygulamalar yedegi tazelemez.
-        # Ortak uygulama: functions/private/Get-KaanOriginalBackupFile.ps1
-        # (MSI durumu ve guc plani yedekleri de artik ayni seciciyi kullanir).
-        $existingBackup = Get-KaanOriginalBackupFile -BackupDirectory $backupDir -Filter ("Policy_{0}_*.json" -f $BundleName)
+        # Yedek yonetici haklariyla geri yuklenir: yalniz sertlestirilmis kokte yazilir ve
+        # sahibi guvenilir olani okunur (Get-KaanTrustedBackupFile / Save-KaanTrustedBackupFile).
+        $existingBackup = Get-KaanTrustedBackupFile -Filter ("Policy_{0}_*.json" -f $BundleName) -Component $Component
 
         if ($existingBackup) {
             Write-KaanUiLog -Level "INFO" -Component $Component -Message "Orijinal durum yedegi korunuyor: $($existingBackup.Name)"
         } else {
-            $backupPath = Join-Path $backupDir ("Policy_{0}_{1}.json" -f $BundleName, (Get-Date -Format 'yyyyMMdd_HHmmss'))
-            $snapshot.ToArray() | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $backupPath -Encoding UTF8 -ErrorAction Stop
+            $backupName = "Policy_{0}_{1}.json" -f $BundleName, (Get-Date -Format 'yyyyMMdd_HHmmss')
+            $backupPath = Save-KaanTrustedBackupFile -Name $backupName -Content (ConvertTo-Json -InputObject $snapshot.ToArray() -Depth 4) -Component $Component
             Write-KaanUiLog -Level "INFO" -Component $Component -Message "Onceki durum yedeklendi: $backupPath"
         }
     } catch {
@@ -92,27 +89,32 @@ function Restore-KaanPolicyBundle {
     .DESCRIPTION
         Deger degisiklikten once YOKSA ('__ABSENT__') tamamen SILINIR - sifira
         cekilmez. Yedek bulunamazsa saglanan varsayilanlara doner.
+
+        Yedek yonetici haklariyla geri yazilir. Yalniz demetin kendi tanimindaki (-Values ve
+        -Defaults) Path|Name ciftleri, tanimdaki Type ile geri yuklenir; tanimda olmayan kayit
+        atlanir. Tanim verilmezse yalniz sertlestirilmis kokteki yedek kullanilir: eski
+        %LocalAppData% konumundaki dosyanin icerigini standart kullanici degistirebilir.
+    .PARAMETER Values
+        Demetin deger listesi (Set-KaanPolicyBundle'a verilen). Path yerine PathPattern (duzenli
+        ifade) tasiyan bir oge, adaptor/aygit basina degisen anahtarlari tanimlar.
     #>
     [CmdletBinding()]
     param(
         [Parameter(Mandatory = $true)][string]$BundleName,
+        [object[]]$Values,
         [object[]]$Defaults,
         [string]$Component = "Policy",
         [switch]$DryRun
     )
 
     $isDryRun = $DryRun -or ($null -ne $sync -and $sync.DryRun -eq $true)
-    $backupDir = Get-KaanBackupRoot
 
     # EN ESKI yedek = gercek orijinal. Uygulama tarafi "ilk yedek kazanir"
     # kuralini uyguladigi icin normalde tek dosya olur; ancak bir geri yukleme
     # sonrasi yeni bir uygulama yapilirsa IKI dosya bulunur ve '-Descending'
     # o durumda BIZIM YAZDIGIMIZ durumu geri yukleyip sessizce NO-OP olurdu.
-    # Ayni sozlesme MsiState ve PowerScheme yedeklerinde de gecerli.
-    $backup = $null
-    if (Test-Path -LiteralPath $backupDir) {
-        $backup = Get-KaanOriginalBackupFile -BackupDirectory $backupDir -Filter ("Policy_{0}_*.json" -f $BundleName)
-    }
+    # Sahibi guvenilmeyen (standart kullanicinin biraktigi) dosya secilmez.
+    $backup = Get-KaanTrustedBackupFile -Filter ("Policy_{0}_*.json" -f $BundleName) -Component $Component
 
     if ($isDryRun) {
         $src = if ($backup) { $backup.Name } else { "varsayilan degerler" }
@@ -132,6 +134,44 @@ function Restore-KaanPolicyBundle {
             Write-KaanUiLog -Level "INFO" -Component $Component -Message "Yedekten geri yukleniyor: $($backup.Name)"
         } catch {
             Write-KaanUiLog -Level "WARN" -Component $Component -Message "Yedek okunamadi ($($_.Exception.Message)); varsayilanlara donulecek."
+        }
+
+        $definition = @(@($Values) + @($Defaults) | Where-Object { $null -ne $_ })
+        if ($definition.Count -gt 0) {
+            # 'Registry::HKEY_LOCAL_MACHINE\...' (PSPath) ile 'HKLM:\...' ayni anahtardir
+            $normalize = {
+                param([string]$Path)
+                $p = [string]$Path -replace '^Microsoft\.PowerShell\.Core\\Registry::', '' -replace '^Registry::', ''
+                $p = $p -replace '^HKEY_LOCAL_MACHINE\\', 'HKLM:\' -replace '^HKEY_CURRENT_USER\\', 'HKCU:\'
+                $p.TrimEnd('\')
+            }
+            $kept = New-Object System.Collections.Generic.List[object]
+            foreach ($entry in $entries) {
+                $entryPath = & $normalize ([string]$entry.Path)
+                $match = $null
+                foreach ($allowed in $definition) {
+                    if (-not [string]::Equals([string]$allowed.Name, [string]$entry.Name, [StringComparison]::OrdinalIgnoreCase)) { continue }
+                    $pattern = if ($allowed -is [hashtable]) { $allowed['PathPattern'] } elseif ($allowed.PSObject.Properties['PathPattern']) { $allowed.PathPattern } else { $null }
+                    $isMatch = if (-not [string]::IsNullOrWhiteSpace([string]$pattern)) {
+                        [regex]::IsMatch($entryPath, [string]$pattern, 'IgnoreCase, CultureInvariant')
+                    } else {
+                        [string]::Equals($entryPath, (& $normalize ([string]$allowed.Path)), [StringComparison]::OrdinalIgnoreCase)
+                    }
+                    if ($isMatch) { $match = $allowed; break }
+                }
+                if ($null -eq $match) {
+                    Write-KaanUiLog -Level "WARN" -Component $Component -Message "Demet taniminda olmayan yedek kaydi atlandi: $($entry.Path)\$($entry.Name)"
+                    continue
+                }
+                $kept.Add([pscustomobject]@{ Path = [string]$entry.Path; Name = [string]$entry.Name; Type = [string]$match.Type; Previous = $entry.Previous })
+            }
+            $entries = $kept.ToArray()
+        } elseif ($entries.Count -gt 0) {
+            $hardenedRoot = [System.IO.Path]::GetFullPath((Get-KaanBackupRoot)).TrimEnd('\')
+            if (-not [string]::Equals($backup.DirectoryName.TrimEnd('\'), $hardenedRoot, [StringComparison]::OrdinalIgnoreCase)) {
+                Write-KaanUiLog -Level "ERROR" -Component $Component -Message "$BundleName icin demet tanimi yok ve yedek standart kullanicinin yazabildigi eski konumda ($($backup.FullName)); guvenlik icin geri yuklenmedi, hicbir sey degistirilmedi."
+                return $false
+            }
         }
     }
     if ($entries.Count -eq 0) {
@@ -186,10 +226,14 @@ function Get-KaanBackupRoot {
     <#
     .SYNOPSIS
         Yedek dizinini dondurur (Kural 4: C:\ProgramData\KaanToolbox\backups).
+    .DESCRIPTION
+        Bu yedekler yonetici haklariyla geri yuklenir (kayit defteri yolu ve degeri, SDDL, RSS),
+        bu yuzden standart kullanicinin yazabildigi %LocalAppData%\winutil altinda tutulmaz.
+        Yazmadan once Set-KaanSecureDirectory ile sertlestirilir (Save-KaanTrustedBackupFile);
+        okumalar Get-KaanTrustedBackupFile'dan gecer. Eski yedekler: Get-KaanLegacyBackupRoot.
     #>
     [CmdletBinding()]
     param()
-    if ($sync -and $sync.winutildir) { return (Join-Path $sync.winutildir "backups") }
     return "$env:ProgramData\KaanToolbox\backups"
 }
 
