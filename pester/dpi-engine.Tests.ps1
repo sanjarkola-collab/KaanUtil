@@ -274,3 +274,70 @@ Describe "Install-KaanGoodbyeDpi blacklist mode" {
         Should -Invoke New-Service -Times 1 -Exactly -ParameterFilter { $BinaryPathName.Contains(('--blacklist "{0}"' -f $list)) }
     }
 }
+
+Describe "Install-KaanGoodbyeDpi failed start" {
+    BeforeEach {
+        $script:installDir = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
+        $null = New-Item -ItemType Directory -Path $script:installDir
+        $script:exe = Join-Path $script:installDir 'goodbyedpi.exe'
+        $config = $script:shippedConfig | ConvertTo-Json -Depth 8 | ConvertFrom-Json
+        $config.Service.installDir = $script:installDir
+        $global:sync = [hashtable]::Synchronized(@{ configs = @{ goodbyedpi = $config }; DryRun = $false })
+        function Remove-KaanGoodbyeDpi { param([switch]$KeepBinaries, [switch]$DryRun) }
+        function Register-KaanVpnGuard { param([switch]$DryRun) }
+        Mock Remove-KaanGoodbyeDpi { $true }
+        Mock Get-KaanGoodbyeDpiBinary { $script:exe }
+        Mock New-Service { }
+        Mock Start-Service { }
+        Mock Get-Service { [pscustomobject]@{ Name = 'GoodbyeDPI_KaanSuite'; Status = 'Running' } }
+    }
+
+    It "removes the registered service again when Start-Service throws" {
+        Mock Start-Service { throw 'start failed' }
+
+        Install-KaanGoodbyeDpi -Profile 'TurkiyeGenel' | Should -BeFalse
+
+        # once for the pre-install cleanup, once for the rollback, both keeping the binaries
+        Should -Invoke Remove-KaanGoodbyeDpi -Times 2 -Exactly -ParameterFilter { $KeepBinaries }
+        Test-Path -LiteralPath (Join-Path $script:installDir 'kaan-dpi-state.json') | Should -BeFalse
+    }
+
+    It "removes the registered service again when it does not reach Running" {
+        Mock Get-Service { [pscustomobject]@{ Name = 'GoodbyeDPI_KaanSuite'; Status = 'Stopped' } }
+
+        Install-KaanGoodbyeDpi -Profile 'TurkiyeGenel' | Should -BeFalse
+
+        Should -Invoke Remove-KaanGoodbyeDpi -Times 2 -Exactly -ParameterFilter { $KeepBinaries }
+    }
+
+    It "still reports failure when the rollback itself throws" {
+        Mock Start-Service { throw 'start failed' }
+        $script:removeCalls = 0
+        Mock Remove-KaanGoodbyeDpi { $script:removeCalls++; if ($script:removeCalls -gt 1) { throw 'sc delete failed' }; $true }
+
+        { Install-KaanGoodbyeDpi -Profile 'TurkiyeGenel' | Should -BeFalse } | Should -Not -Throw
+    }
+
+    It "does not run a rollback when nothing was registered" {
+        Mock Get-KaanGoodbyeDpiBinary { $null }
+
+        Install-KaanGoodbyeDpi -Profile 'TurkiyeGenel' | Should -BeFalse
+
+        Should -Invoke New-Service -Times 0 -Exactly
+        Should -Invoke Remove-KaanGoodbyeDpi -Times 1 -Exactly
+    }
+
+    It "keeps the service and writes the state file on success" {
+        Install-KaanGoodbyeDpi -Profile 'TurkiyeGenel' | Should -BeTrue
+
+        Should -Invoke Remove-KaanGoodbyeDpi -Times 1 -Exactly
+        Test-Path -LiteralPath (Join-Path $script:installDir 'kaan-dpi-state.json') | Should -BeTrue
+    }
+
+    It "registers and removes nothing in DryRun" {
+        Install-KaanGoodbyeDpi -Profile 'TurkiyeGenel' -DryRun | Should -BeTrue
+
+        Should -Invoke New-Service -Times 0 -Exactly
+        Should -Invoke Remove-KaanGoodbyeDpi -Times 0 -Exactly
+    }
+}
