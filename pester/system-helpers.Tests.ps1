@@ -122,11 +122,19 @@ Describe "Set-WinUtilRegistry" {
         Mock New-PSDrive { }
         Mock New-Item { }
         Mock Set-ItemProperty { }
-        Mock Remove-ItemProperty { }
+        # Values present under the test key; removing one takes it out
+        $script:presentValues = @{}
+        Mock Remove-ItemProperty {
+            param([string]$Path, [string]$Name)
+            $script:presentValues.Remove($Name)
+        }
         Mock Get-ItemProperty {
             param([string]$Path, [string]$Name)
             if ($Name -eq "Enabled") {
                 return [pscustomobject]@{ Enabled = 1 }
+            }
+            if ($script:presentValues.ContainsKey($Name)) {
+                return [pscustomobject]@{ $Name = $script:presentValues[$Name] }
             }
             return $null
         }
@@ -179,6 +187,7 @@ Describe "Set-WinUtilRegistry" {
         $script:testPathResults["HKU:\"] = $true
         $script:testPathResults["HKCR:\"] = $true
         $script:testPathResults[$registryPath] = $true
+        $script:presentValues["ObsoleteValue"] = "old"
         Set-WinUtilRegistry -Path $registryPath -Name "ObsoleteValue" -Type "String" -Value "<RemoveEntry>"
 
         Should -Invoke -CommandName Set-ItemProperty -Times 0 -Exactly
@@ -188,6 +197,34 @@ Describe "Set-WinUtilRegistry" {
                 $Force -eq $true -and
                 $ErrorAction -eq "Stop"
         }
+    }
+
+    # WPFToggleNewOutlook undo on a machine without Office: the value is not there, and the
+    # removal used to throw out of the toggle handler and close the window
+    It "treats a value under an existing key that is already absent as removed" {
+        $registryPath = "HKCU:\Software\Policies\Microsoft\Office\16.0\Outlook\Preferences"
+        $script:testPathResults["HKU:\"] = $true
+        $script:testPathResults["HKCR:\"] = $true
+        $script:testPathResults[$registryPath] = $true
+
+        { Set-WinUtilRegistry -Path $registryPath -Name "NewOutlookMigrationUserSetting" -Type "DWord" -Value "<RemoveEntry>" } | Should -Not -Throw
+
+        Should -Invoke -CommandName Remove-ItemProperty -Times 0 -Exactly
+        Should -Invoke -CommandName New-Item -Times 0 -Exactly
+        Should -Invoke -CommandName Write-Warning -Times 0 -Exactly
+    }
+
+    It "does not create a missing key only to remove a value from it" {
+        $registryPath = "HKCU:\Software\WinUtilMissing"
+        $script:testPathResults["HKU:\"] = $true
+        $script:testPathResults["HKCR:\"] = $true
+        $script:testPathResults[$registryPath] = $false
+
+        { Set-WinUtilRegistry -Path $registryPath -Name "ObsoleteValue" -Type "String" -Value "<RemoveEntry>" } | Should -Not -Throw
+
+        Should -Invoke -CommandName New-Item -Times 0 -Exactly
+        Should -Invoke -CommandName Remove-ItemProperty -Times 0 -Exactly
+        Should -Invoke -CommandName Get-ItemProperty -Times 0 -Exactly
     }
 
 }

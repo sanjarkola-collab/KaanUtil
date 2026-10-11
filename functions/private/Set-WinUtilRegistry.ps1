@@ -31,13 +31,13 @@ function Set-WinUtilRegistry {
         if(!(Test-Path 'HKU:\')) {New-PSDrive -PSProvider Registry -Name HKU -Root HKEY_USERS -ErrorAction SilentlyContinue | Out-Null}
         if(!(Test-Path 'HKCR:\')) {New-PSDrive -PSProvider Registry -Name HKCR -Root HKEY_CLASSES_ROOT -ErrorAction SilentlyContinue | Out-Null}
 
-        If (!(Test-Path $Path)) {
-            Write-Host "$Path was not found. Creating..."
-            Write-WinUtilLog -Component "Registry" -Message "Creating registry path: $Path"
-            New-Item -Path $Path -Force -ErrorAction Stop | Out-Null
-        }
-
         if ($Value -ne "<RemoveEntry>") {
+            If (!(Test-Path $Path)) {
+                Write-Host "$Path was not found. Creating..."
+                Write-WinUtilLog -Component "Registry" -Message "Creating registry path: $Path"
+                New-Item -Path $Path -Force -ErrorAction Stop | Out-Null
+            }
+
             Write-Host "Set $Path\$Name to $Value"
             Write-WinUtilLog -Component "Registry" -Message "Setting $Path\$Name ($Type) to $Value"
             Set-ItemProperty -Path $Path -Name $Name -Type $Type -Value $Value -Force -ErrorAction Stop | Out-Null
@@ -49,6 +49,17 @@ function Set-WinUtilRegistry {
             }
         }
         else{
+            # An absent value is already the requested state. Removing it would throw, and
+            # creating its key first would leave an empty key behind.
+            $existing = $null
+            if (Test-Path $Path) {
+                $existing = Get-ItemProperty -Path $Path -Name $Name -ErrorAction SilentlyContinue
+            }
+            if ($null -eq $existing) {
+                Write-WinUtilLog -Component "Registry" -Message "$Path\$Name is already absent; nothing to remove"
+                return
+            }
+
             Write-Host "Remove $Path\$Name"
             Write-WinUtilLog -Component "Registry" -Message "Removing $Path\$Name"
             Remove-ItemProperty -Path $Path -Name $Name -Force -ErrorAction Stop | Out-Null
