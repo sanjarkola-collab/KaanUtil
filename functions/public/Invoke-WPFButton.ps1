@@ -486,7 +486,14 @@ function Invoke-WPFCrysisPreset {
 function Invoke-WPFCrysisSelectAll {
     <#
     .SYNOPSIS
-        Selects all checkbox entries on the CrysisTweaks or CrysisConfig tab.
+        Selects all checkbox entries on the CrysisTweaks or CrysisConfig tab that can be applied together.
+
+    .DESCRIPTION
+        An ExclusiveGroup is a pick-one set (GoodbyeDPI profiles, DNS provider, Sysmon rule set):
+        its entries undo each other, and Get-KaanSelectionPlan refuses a run that holds two of
+        them. Selecting every member would make the next 'Secilenleri Uygula' always refused, so
+        the entries of a group with more than one checkbox on the tab are left for the user to
+        choose from. An entry that is alone in its group has no rival and is still selected.
     #>
     param(
         [Parameter(Mandatory)][ValidateSet("Tweaks", "Configs")][string]$Kind
@@ -497,19 +504,35 @@ function Invoke-WPFCrysisSelectAll {
 
     # The Crysis configs are flat: one entry per key, with its Category and Panel inside it. A key
     # starting with '_' is metadata, and only an entry drawn as a checkbox can be selected.
-    $keys = [System.Collections.Generic.List[string]]::new()
+    $candidates = [System.Collections.Generic.List[object]]::new()
+    $groupSizes = [System.Collections.Hashtable]::new([System.StringComparer]::OrdinalIgnoreCase)
     foreach ($entryProp in $configData.PSObject.Properties) {
         $itemKey = $entryProp.Name
         if ($itemKey.StartsWith('_', [System.StringComparison]::Ordinal)) { continue }
         if ($sync.ContainsKey($itemKey) -and ($sync.$itemKey -is [System.Windows.Controls.CheckBox])) {
-            $keys.Add($itemKey)
+            $groupProperty = $entryProp.Value.PSObject.Properties['ExclusiveGroup']
+            $group = if ($null -ne $groupProperty) { [string]$groupProperty.Value } else { '' }
+            $candidates.Add([pscustomobject]@{ Key = $itemKey; Group = $group })
+            if (-not [string]::IsNullOrWhiteSpace($group)) { $groupSizes[$group] = 1 + [int]$groupSizes[$group] }
         }
+    }
+
+    # Same rule as Get-KaanSelectionPlan: a group is only a conflict with two or more members
+    $keys = [System.Collections.Generic.List[string]]::new()
+    $skipped = 0
+    foreach ($candidate in $candidates) {
+        if (-not [string]::IsNullOrWhiteSpace($candidate.Group) -and $groupSizes[$candidate.Group] -gt 1) {
+            $skipped++
+            continue
+        }
+        $keys.Add($candidate.Key)
     }
 
     if ($keys.Count -gt 0) {
         Invoke-WPFPresets -preset $keys -imported $true -checkboxfilterpattern "**"
     }
-    Write-WinUtilLog -Component "Presets" -Message "Crysis$Kind sekmesindeki $($keys.Count) oge secildi."
+    $skippedNote = if ($skipped -gt 0) { "; birbirini dislayan $skipped oge (ExclusiveGroup) secilmedi, bunlardan birini siz secin" } else { "" }
+    Write-WinUtilLog -Component "Presets" -Message "Crysis$Kind sekmesindeki $($keys.Count) oge secildi$skippedNote."
 }
 
 function Invoke-WPFCrysisApply {

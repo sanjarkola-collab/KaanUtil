@@ -208,3 +208,68 @@ Describe "Switch-driven buttons" {
         Should -Invoke Invoke-WPFTab -Times 1 -Exactly
     }
 }
+
+Describe "Invoke-WPFCrysisSelectAll" -Skip:([System.Threading.Thread]::CurrentThread.GetApartmentState() -ne "STA") {
+    # Select-all used to take every checkbox, including every member of a pick-one
+    # ExclusiveGroup, so the next 'Secilenleri Uygula' was always refused by Get-KaanSelectionPlan
+    BeforeAll {
+        Add-Type -AssemblyName PresentationFramework
+        function Invoke-WPFPresets { param($preset, $imported, $checkboxfilterpattern) }
+    }
+
+    BeforeEach {
+        $script:selectedKeys = $null
+        Mock Write-WinUtilLog { }
+        Mock Invoke-WPFPresets { $script:selectedKeys = @($preset) }
+    }
+
+    AfterEach {
+        Remove-Variable -Name sync -Scope Script -ErrorAction SilentlyContinue
+    }
+
+    It "leaves out every member of a group with rivals, but not an entry alone in its group" {
+        $entry = { param($group) if ($group) { [pscustomobject]@{ Type = "Checkbox"; ExclusiveGroup = $group } } else { [pscustomobject]@{ Type = "Checkbox" } } }
+        $script:sync = [Hashtable]::Synchronized(@{
+            configs = @{
+                crysisconfig = [pscustomobject]@{
+                    _meta       = [pscustomobject]@{ Version = 1 }
+                    WPFPlain1   = & $entry $null
+                    WPFDpiA     = & $entry "GoodbyeDPI Profili"
+                    WPFDpiB     = & $entry "GoodbyeDPI Profili"
+                    WPFDnsA     = & $entry "DNS Yapilandirmasi"
+                    WPFDnsB     = & $entry "dns yapilandirmasi"
+                    WPFSolo     = & $entry "Canary Sentry"
+                    WPFPlain2   = & $entry $null
+                    WPFTile     = [pscustomobject]@{ Type = "Button" }
+                }
+            }
+        })
+        foreach ($name in "WPFPlain1", "WPFDpiA", "WPFDpiB", "WPFDnsA", "WPFDnsB", "WPFSolo", "WPFPlain2") {
+            $script:sync[$name] = [System.Windows.Controls.CheckBox]::new()
+        }
+        $script:sync["WPFTile"] = [System.Windows.Controls.Button]::new()
+
+        Invoke-WPFCrysisSelectAll -Kind "Configs"
+
+        @($script:selectedKeys | Sort-Object) | Should -Be @("WPFPlain1", "WPFPlain2", "WPFSolo")
+        Should -Invoke Write-WinUtilLog -Times 1 -Exactly -ParameterFilter { $Message -like "*3 oge secildi*4 oge (ExclusiveGroup) secilmedi*" }
+    }
+
+    It "never selects two members of one ExclusiveGroup from the shipped CrysisConfig" {
+        $shipped = Get-Content -LiteralPath (Join-Path $script:repoRoot "config\crysisconfig.json") -Raw -Encoding UTF8 | ConvertFrom-Json
+        $script:sync = [Hashtable]::Synchronized(@{ configs = @{ crysisconfig = $shipped } })
+        $checkboxes = @($shipped.PSObject.Properties | Where-Object { -not $_.Name.StartsWith("_") -and [string]$_.Value.Type -eq "Checkbox" })
+        foreach ($property in $checkboxes) { $script:sync[$property.Name] = [System.Windows.Controls.CheckBox]::new() }
+
+        Invoke-WPFCrysisSelectAll -Kind "Configs"
+
+        $groups = @($script:selectedKeys | ForEach-Object { [string]$shipped.$_.ExclusiveGroup } | Where-Object { $_ })
+        @($groups | Group-Object | Where-Object Count -gt 1) | Should -BeNullOrEmpty
+        # the plain entries are still selected
+        $plain = @($checkboxes | Where-Object { -not $_.Value.ExclusiveGroup } | ForEach-Object Name)
+        $plain.Count | Should -BeGreaterThan 0
+        @($plain | Where-Object { $script:selectedKeys -notcontains $_ }) | Should -BeNullOrEmpty
+        # and the 13 GoodbyeDPI, 4 DNS and 2 Sysmon pick-one entries are left to the user
+        @($script:selectedKeys | Where-Object { $shipped.$_.ExclusiveGroup -in @("GoodbyeDPI Profili", "DNS Yapilandirmasi", "Sysmon Kural Seti") }) | Should -BeNullOrEmpty
+    }
+}
