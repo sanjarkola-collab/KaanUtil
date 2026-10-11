@@ -29,7 +29,7 @@
     }
 
     $failed = 0
-    foreach ($name in $script:KaanRansomwareShieldTargets.Keys) {
+    foreach ($name in (Get-KaanRansomwareShieldTarget).Keys) {
         $original = $state.Original.$name
         if ($null -eq $original) { continue }
         if ($isDryRun) {
