@@ -97,9 +97,10 @@ function Start-WinUtilJob {
         }
 
         # Rebuilt from its text inside the runspace: a scriptblock carries the session state it was
-        # defined in, and recreating it there binds it to the worker. The handle is discarded,
-        # printing it puts an IAsyncResult table on the console on every button press.
-        $null = Invoke-WPFRunspace -ParameterList @(
+        # defined in, and recreating it there binds it to the worker. The handle is only checked
+        # for $null, never printed: it would put an IAsyncResult table on the console on every
+        # button press.
+        $handle = Invoke-WPFRunspace -ParameterList @(
             ("JobName", $Name),
             ("JobLabel", $label),
             ("JobBody", $ScriptBlock.ToString()),
@@ -211,6 +212,13 @@ function Start-WinUtilJob {
                 Write-WinUtilLog -Level "WARN" -Component $JobName -Message "$JobName unwound after another job had started; leaving its state alone."
             }
         }
+        }
+
+        # ShuttingDown can flip between the check above and Invoke-WPFRunspace, which then
+        # returns $null instead of throwing. Treat that as a failed start so the cleanup below
+        # releases the slot, the app list and the progress state.
+        if ($null -eq $handle) {
+            throw "$Name was not scheduled (WinUtil is closing)."
         }
     } catch {
         $scheduleError = $_

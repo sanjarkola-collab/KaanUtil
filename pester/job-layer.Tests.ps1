@@ -271,6 +271,23 @@ Describe "Start-WinUtilJob" {
         $script:sync.ItemsControl.IsEnabled | Should -BeTrue
     }
 
+    It "releases the job and restores the app list when the runspace declines to schedule it" {
+        # Invoke-WPFRunspace returns $null, not an error, when ShuttingDown flips after
+        # Start-WinUtilJob's own check
+        Mock Invoke-WPFRunspace { $null }
+        Mock Write-Host { }
+
+        { Start-WinUtilJob -Name "Install" -DisableAppList -ScriptBlock { } } | Should -Not -Throw
+
+        $script:sync.ActiveJob | Should -BeNullOrEmpty
+        $script:sync.ActiveJobToken | Should -BeNullOrEmpty
+        $script:sync.ItemsControl.IsEnabled | Should -BeTrue
+        $script:sync.LastJobResult.Errors | Should -Be 1
+        Should -Invoke -CommandName Step-WinUtilJob -Times 1 -Exactly -ParameterFilter {
+            $Status -eq "Install baslatilamadi" -and $State -eq "Error"
+        }
+    }
+
     It "releases the job when progress setup and failure reporting both throw" {
         Mock Step-WinUtilJob { throw "progress unavailable" }
         Mock Write-Host { }
