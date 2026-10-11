@@ -68,6 +68,33 @@ Describe "Invoke-KaanStealerHunter process scan" {
         $found.Count | Should -Be 1
         $found[0].Path | Should -Be $bad
     }
+
+    It "does not flag validly signed programs under AppData, LocalAppData or ProgramData in -DeepScan" {
+        $programData = [Environment]::GetFolderPath('CommonApplicationData')
+        $defender = Join-Path $programData 'Microsoft\Windows Defender\Platform\4.18\MsMpEng.exe'
+        $oneDrive = Join-Path $script:localAppData 'Microsoft\OneDrive\OneDrive.exe'
+        $teams = Join-Path $script:appData 'Microsoft\Teams\Teams.exe'
+        $script:processes = @((New-TestProcess 'MsMpEng.exe' $defender), (New-TestProcess 'OneDrive.exe' $oneDrive), (New-TestProcess 'Teams.exe' $teams))
+        foreach ($signed in @($defender, $oneDrive, $teams)) { $script:signatures[$signed] = 'Valid' }
+
+        @(Invoke-KaanStealerHunter -DeepScan | Where-Object Category -eq 'Supheli Bellek Sureci') | Should -BeNullOrEmpty
+    }
+
+    It "still flags unsigned and broken-signature programs in -DeepScan and describes them truthfully" {
+        $unsigned = Join-Path $script:appData 'x9f3\updater.exe'
+        $tampered = Join-Path ([Environment]::GetFolderPath('CommonApplicationData')) 'svc\host.exe'
+        $script:processes = @((New-TestProcess 'updater.exe' $unsigned), (New-TestProcess 'host.exe' $tampered))
+        $script:signatures[$unsigned] = 'NotSigned'
+        $script:signatures[$tampered] = 'HashMismatch'
+
+        $found = @(Invoke-KaanStealerHunter -DeepScan | Where-Object Category -eq 'Supheli Bellek Sureci')
+
+        $found.Count | Should -Be 2
+        ($found | Where-Object Path -eq $unsigned).Description | Should -BeLike '*imzasiz olarak*DeepScan*'
+        $brokenDescription = ($found | Where-Object Path -eq $tampered).Description
+        $brokenDescription | Should -BeLike '*HashMismatch*'
+        $brokenDescription | Should -Not -BeLike '*imzasiz*'
+    }
 }
 
 Describe "Invoke-KaanStealerHunter staging files" {
