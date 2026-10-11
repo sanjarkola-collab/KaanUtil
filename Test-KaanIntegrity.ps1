@@ -12,8 +12,10 @@ param()
 # Checks: every .ps1 parses; non-ASCII .ps1 sources carry a UTF-8 BOM (Windows
 # PowerShell 5.1 reads BOM-less files as ANSI); config JSON and the offline manifest
 # parse, also under Windows PowerShell 5.1 when this runs on PowerShell 7; no JSON
-# object repeats a key, including keys that differ only in case; preset references
-# resolve; config function references resolve; XAML names are unique per namescope;
+# object repeats a key, including keys that differ only in case; every preset key names a
+# selectable entry of a selection catalog (tweaks, feature, appx, crysisconfig, crysistweaks,
+# applications); batch launchers (*.cmd, *.bat) are pure ASCII with CRLF and no BOM;
+# config function references resolve; XAML names are unique per namescope;
 # runtime sources carry no upstream WinUtil (christitus.com / ChrisTitusTech) URLs.
 
 $repositoryRoot = $PSScriptRoot
@@ -36,6 +38,7 @@ $integrityResult = @(& {
 
     $counts = [ordered]@{
         PowerShellFiles           = 0
+        BatchFiles                = 0
         SourcePowerShellFiles     = 0
         OutputPowerShellFiles     = 0
         JsonFiles                 = 0
@@ -590,6 +593,44 @@ $integrityResult = @(& {
             Write-Host '      (no compiled output yet; Compile.ps1 writes output\KaanUtil.ps1)' -ForegroundColor DarkGray
         }
 
+        # Batch launchers are read by cmd.exe, not PowerShell: a BOM becomes part of the first
+        # command, UTF-8 bytes turn into OEM-codepage garbage, and an LF-only file breaks goto
+        # labels and multi-line blocks (a ZIP or LF checkout produced exactly that). They must be
+        # pure ASCII with CRLF line ends; .gitattributes pins eol=crlf for them.
+        $batchFiles = @(
+            foreach ($batchFilter in '*.cmd', '*.bat') {
+                Get-ChildItem -LiteralPath $RepositoryRoot -Filter $batchFilter -Recurse -File -ErrorAction Stop |
+                    Where-Object {
+                        (& $isScannedPath $_.FullName) -and
+                        ([string]::Equals($_.Extension, '.cmd', [StringComparison]::OrdinalIgnoreCase) -or [string]::Equals($_.Extension, '.bat', [StringComparison]::OrdinalIgnoreCase))
+                    }
+            }
+        ) | Sort-Object FullName -Unique
+        $counts.BatchFiles = @($batchFiles).Count
+        foreach ($batchFile in @($batchFiles)) {
+            $batchBytes = [IO.File]::ReadAllBytes($batchFile.FullName)
+            if ($batchBytes.Length -ge 3 -and $batchBytes[0] -eq 0xEF -and $batchBytes[1] -eq 0xBB -and $batchBytes[2] -eq 0xBF) {
+                Add-KaanIntegrityIssue -Type 'BatchFileBom' -Message 'Batch file starts with a UTF-8 BOM; cmd.exe reads it as part of the first command. Save it without BOM.' -Path $batchFile.FullName -Line 1
+            }
+            $batchText = [Text.Encoding]::GetEncoding(28591).GetString($batchBytes)
+            $batchNonAscii = [regex]::Match($batchText, '[^\x00-\x7F]')
+            if ($batchNonAscii.Success) {
+                Add-KaanIntegrityIssue `
+                    -Type 'BatchFileNonAscii' `
+                    -Message 'Batch file contains non-ASCII bytes; cmd.exe decodes them with the OEM code page. Keep batch files pure ASCII.' `
+                    -Path $batchFile.FullName `
+                    -Line ([regex]::Matches($batchText.Substring(0, $batchNonAscii.Index), "`n").Count + 1)
+            }
+            $batchBadEol = [regex]::Match($batchText, '(?<!\r)\n|\r(?!\n)')
+            if ($batchBadEol.Success) {
+                Add-KaanIntegrityIssue `
+                    -Type 'BatchFileLineEndings' `
+                    -Message 'Batch file has a line ending that is not CRLF; cmd.exe mis-handles goto labels and multi-line blocks in LF-only files.' `
+                    -Path $batchFile.FullName `
+                    -Line ([regex]::Matches($batchText.Substring(0, $batchBadEol.Index), "`n").Count + 1)
+            }
+        }
+
         Write-Host '[2/7] Parsing config JSON files and checking object keys...' -ForegroundColor Cyan
         if (-not (Test-Path -LiteralPath $configRoot -PathType Container)) {
             Add-KaanIntegrityIssue -Type 'ConfigDirectoryMissing' -Message 'The config directory is missing.' -Path $configRoot
@@ -718,28 +759,54 @@ $integrityResult = @(& {
         }
 
         Write-Host '[3/7] Validating preset references against known config keys...' -ForegroundColor Cyan
-        $knownConfigKeys = @{}
+        # What a preset can select mirrors Get-WinUtilSelectionIndex, the only reader of preset keys
+        # (Invoke-WPFPresets stops on any key it does not resolve): the selection catalogs below,
+        # minus '_' metadata entries and minus entries that are not checkboxes or toggles (buttons,
+        # comboboxes). Applications answer to WPFInstall<key>. Other config files (themes, dns,
+        # goodbyedpi, security, appnavigation, locales) also have top-level keys, and Invoke-WPFButton
+        # handler names are no selections either: a preset naming one fails when it is applied.
+        # OrdinalIgnoreCase like the resolver; the default @{} comparer follows the Turkish culture.
+        $knownConfigKeys = New-Object 'System.Collections.Generic.Dictionary[string,string]' ([StringComparer]::OrdinalIgnoreCase)
+        $selectionCatalogs = @('tweaks', 'feature', 'appx', 'crysisconfig', 'crysistweaks', 'applications')
         foreach ($document in $parsedJson.Values) {
             $baseName = $document.File.BaseName
-            if ($baseName -like 'preset*' -or -not $document.Raw.TrimStart().StartsWith('{')) {
+            if (-not [string]::Equals($document.File.DirectoryName, $configRoot, [StringComparison]::OrdinalIgnoreCase) -or
+                $selectionCatalogs -notcontains $baseName.ToLowerInvariant() -or
+                -not $document.Raw.TrimStart().StartsWith('{')) {
                 continue
             }
 
             foreach ($property in $document.Object.PSObject.Properties) {
-                if (-not [string]::IsNullOrWhiteSpace($property.Name)) {
-                    $knownConfigKeys[$property.Name] = $document.File.FullName
-                    if ($baseName -ieq 'applications') {
-                        $knownConfigKeys["WPFInstall$($property.Name)"] = $document.File.FullName
+                $propertyName = [string]$property.Name
+                if ([string]::IsNullOrWhiteSpace($propertyName) -or $propertyName.StartsWith('_', [StringComparison]::Ordinal)) {
+                    continue
+                }
+
+                if ($baseName -ieq 'applications') {
+                    $bareName = $propertyName
+                    while ($bareName.Length -gt 'WPFInstall'.Length -and $bareName.StartsWith('WPFInstall', [StringComparison]::OrdinalIgnoreCase)) {
+                        $bareName = $bareName.Substring('WPFInstall'.Length)
+                    }
+                    foreach ($alias in @("WPFInstall$bareName", $bareName, "WPFInstallWPFInstall$bareName")) {
+                        $knownConfigKeys[$alias] = $document.File.FullName
+                    }
+                    continue
+                }
+
+                if ($baseName -ine 'appx') {
+                    $entryType = ''
+                    if ($null -ne $property.Value -and $null -ne $property.Value.PSObject.Properties['Type']) {
+                        $entryType = [string]$property.Value.PSObject.Properties['Type'].Value
+                    }
+                    $isSelectable = [string]::IsNullOrEmpty($entryType) -or
+                        [string]::Equals($entryType, 'Checkbox', [StringComparison]::OrdinalIgnoreCase) -or
+                        ($baseName -ieq 'tweaks' -and [string]::Equals($entryType, 'Toggle', [StringComparison]::OrdinalIgnoreCase))
+                    if (-not $isSelectable) {
+                        continue
                     }
                 }
-            }
-        }
 
-        $buttonHandlerPath = Join-Path $RepositoryRoot 'functions\public\Invoke-WPFButton.ps1'
-        if (Test-Path -LiteralPath $buttonHandlerPath -PathType Leaf) {
-            $buttonSource = Get-Content -LiteralPath $buttonHandlerPath -Raw -Encoding UTF8
-            foreach ($match in [regex]::Matches($buttonSource, '"(WPF[A-Za-z0-9_]+)"\s*\{')) {
-                $knownConfigKeys[$match.Groups[1].Value] = $buttonHandlerPath
+                $knownConfigKeys[$propertyName] = $document.File.FullName
             }
         }
 

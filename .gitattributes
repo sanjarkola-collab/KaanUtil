@@ -3,6 +3,10 @@
 *.ps1 text eol=crlf
 *.json text eol=crlf
 *.cfg text eol=crlf
+# cmd.exe mis-handles goto labels and multi-line blocks in LF-only files, and a ZIP/LF checkout
+# would otherwise hand out exactly that; Test-KaanIntegrity.ps1 also checks them for ASCII/no BOM
+*.cmd text eol=crlf
+*.bat text eol=crlf
 
 *.png binary
 *.jpg binary
