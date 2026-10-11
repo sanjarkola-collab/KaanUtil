@@ -229,7 +229,6 @@
         return $false
     }
 
-    $hasExistingSnapshot = @($state[$Mode]).Count -gt 0
     $records = [Collections.Generic.List[object]]::new()
     $appliedCount = 0
 
@@ -333,7 +332,11 @@
 
             $plan.Add([pscustomobject]@{ Adapter = $adapter; PowerManagement = $pm; Advanced = $advanced })
 
-            if (-not $hasExistingSnapshot) {
+            # Every later run still changes every up adapter, so an adapter the record does not
+            # list yet (Ethernet plugged in after the first run) is added; a listed one keeps
+            # its first, original values.
+            $alreadyRecorded = @($state[$Mode] | Where-Object { $null -ne $_ -and [string]$_.Name -ieq [string]$adapter.Name }).Count -gt 0
+            if (-not $alreadyRecorded) {
                 $records.Add([pscustomobject]@{
                     Name = $adapter.Name
                     PowerManagement = if ($pm) { [pscustomobject]@{ SelectiveSuspend = $pm.SelectiveSuspend; DeviceSleepOnDisconnect = $pm.DeviceSleepOnDisconnect } } else { $null }
@@ -346,9 +349,9 @@
     }
 
     # ---- 2. AsAMA: kaydi DISKE yaz; yazilamazsa HICBIR SEY degistirme --------
-    if (-not $hasExistingSnapshot -and $records.Count -gt 0) {
+    if ($records.Count -gt 0) {
         try {
-            $state[$Mode] = $records.ToArray()
+            $state[$Mode] = @(@($state[$Mode] | Where-Object { $null -ne $_ }) + $records.ToArray())
             Save-NetworkStateFile -Value $state
         } catch {
             Write-KaanUiLog -Level "ERROR" -Component "Network" -Message "NIC geri alma kaydi yazilamadi; hicbir adaptor degistirilmedi: $($_.Exception.Message)"
