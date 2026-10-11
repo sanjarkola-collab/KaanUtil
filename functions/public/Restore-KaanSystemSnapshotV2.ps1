@@ -11,6 +11,9 @@
         - Servis durumlari (SysMain, DiagTrack, WSearch, dmwappushservice, CDPUserSvc)
         - Aktif guc plani
         - QoS politikalari (KaanQoS-*)
+        Snapshot alinirken var olmayan ('__ABSENT__') kayit degerleri silinir; snapshot'ta
+        olmayan KaanQoS-* politikalari kaldirilir. Eski snapshot'lardaki bos (null) degerlere
+        dokunulmaz.
         Uygulama oncesi degisiklik ozeti (diff) gosterir.
     .PARAMETER SnapshotPath
         Geri yuklenecek snapshot JSON dosya yolu. Verilmezse en son snapshot'i
@@ -123,6 +126,13 @@
             [string]$Type = 'DWord'
         )
         try {
+            # '__ABSENT__': the value did not exist when the snapshot was taken, so it is removed
+            if ([string]$Value -eq '__ABSENT__') {
+                if (Test-Path -LiteralPath $Path) {
+                    Remove-ItemProperty -LiteralPath $Path -Name $Name -Force -ErrorAction Stop
+                }
+                return $true
+            }
             if (-not (Test-Path -LiteralPath $Path)) {
                 New-Item -Path $Path -Force -ErrorAction Stop | Out-Null
             }
@@ -132,6 +142,13 @@
             Write-KaanUiLog -Level "ERROR" -Component "SnapshotRestoreV2" -Message "Registry yazma hatasi ($Path\$Name): $($_.Exception.Message)"
             return $false
         }
+    }
+
+    # Snapshots taken before '__ABSENT__' existed hold $null for a missing value; callers skip those
+    function Test-KaanRegValueMatch {
+        param($Current, $Snapshot)
+        if ([string]$Snapshot -eq '__ABSENT__') { return $null -eq $Current }
+        return "$Current" -eq "$Snapshot"
     }
 
     # =========================================================================
@@ -156,8 +173,21 @@
         foreach ($entry in $regMap) {
             if ($null -eq $entry.SnapValue) { continue }
             $current = Read-KaanRegValueLocal -Path $entry.Path -Name $entry.Name
-            if ("$current" -ne "$($entry.SnapValue)") {
+            if (-not (Test-KaanRegValueMatch -Current $current -Snapshot $entry.SnapValue)) {
                 $diffSummary.Add("  [REG] $($entry.Name): $current -> $($entry.SnapValue)")
+            }
+        }
+
+        # Nagle values count too: a restore where only they differ must not end as "nothing to do"
+        foreach ($iface in @($state.RegistryKeys.NagleInterfaces)) {
+            if ($null -eq $iface) { continue }
+            $ifPath = "HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters\Interfaces\$($iface.InterfaceGuid)"
+            foreach ($valueName in @('TcpAckFrequency', 'TCPNoDelay')) {
+                if ($null -eq $iface.$valueName) { continue }
+                $current = Read-KaanRegValueLocal -Path $ifPath -Name $valueName
+                if (-not (Test-KaanRegValueMatch -Current $current -Snapshot $iface.$valueName)) {
+                    $diffSummary.Add("  [REG] Nagle $valueName ($($iface.InterfaceGuid)): $current -> $($iface.$valueName)")
+                }
             }
         }
     }
@@ -202,12 +232,17 @@
     }
 
     # --- 5. QoS diff ---
-    if ($state.QosPolicies -and $state.QosPolicies.Count -gt 0) {
+    # An empty list is a recorded "no KaanQoS-* policy"; $null (old or unreadable) leaves QoS alone
+    if ($null -ne $state.QosPolicies) {
+        $snapshotQosNames = @($state.QosPolicies | ForEach-Object { [string]$_.Name })
         foreach ($pol in $state.QosPolicies) {
             $existing = Get-NetQosPolicy -Name $pol.Name -ErrorAction SilentlyContinue
             if (-not $existing) {
                 $diffSummary.Add("  [QoS] $($pol.Name): EKSIK -> yeniden olusturulacak (DSCP $($pol.DSCPValue))")
             }
+        }
+        foreach ($livePolicy in @(Get-NetQosPolicy -ErrorAction SilentlyContinue | Where-Object { $_.Name -like 'KaanQoS-*' -and $snapshotQosNames -notcontains [string]$_.Name })) {
+            $diffSummary.Add("  [QoS] $($livePolicy.Name): snapshot'ta yok -> kaldirilacak")
         }
     }
 
@@ -256,7 +291,7 @@
                 continue
             }
             $current = Read-KaanRegValueLocal -Path $entry.Path -Name $entry.Name
-            if ("$current" -ne "$($entry.SnapValue)") {
+            if (-not (Test-KaanRegValueMatch -Current $current -Snapshot $entry.SnapValue)) {
                 # Scheduling Category string, digerleri DWord
                 $regType = if ($entry.Name -eq 'Scheduling Category' -or $entry.Name -eq 'SFIO Priority') { 'String' } else { 'DWord' }
                 $ok = Set-KaanRegValueSafe -Path $entry.Path -Name $entry.Name -Value $entry.SnapValue -Type $regType
@@ -275,7 +310,7 @@
                 $ifPath = "HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters\Interfaces\$($iface.InterfaceGuid)"
                 if ($null -ne $iface.TcpAckFrequency) {
                     $current = Read-KaanRegValueLocal -Path $ifPath -Name 'TcpAckFrequency'
-                    if ("$current" -ne "$($iface.TcpAckFrequency)") {
+                    if (-not (Test-KaanRegValueMatch -Current $current -Snapshot $iface.TcpAckFrequency)) {
                         $ok = Set-KaanRegValueSafe -Path $ifPath -Name 'TcpAckFrequency' -Value $iface.TcpAckFrequency
                         if ($ok) { $changesApplied++ } else { $changesFailed++ }
                         Write-KaanUiLog -Level $(if($ok){"SUCCESS"}else{"ERROR"}) -Component "SnapshotRestoreV2" -Message "Nagle TcpAckFrequency ($($iface.InterfaceGuid)): $($iface.TcpAckFrequency)"
@@ -283,7 +318,7 @@
                 }
                 if ($null -ne $iface.TCPNoDelay) {
                     $current = Read-KaanRegValueLocal -Path $ifPath -Name 'TCPNoDelay'
-                    if ("$current" -ne "$($iface.TCPNoDelay)") {
+                    if (-not (Test-KaanRegValueMatch -Current $current -Snapshot $iface.TCPNoDelay)) {
                         $ok = Set-KaanRegValueSafe -Path $ifPath -Name 'TCPNoDelay' -Value $iface.TCPNoDelay
                         if ($ok) { $changesApplied++ } else { $changesFailed++ }
                         Write-KaanUiLog -Level $(if($ok){"SUCCESS"}else{"ERROR"}) -Component "SnapshotRestoreV2" -Message "Nagle TCPNoDelay ($($iface.InterfaceGuid)): $($iface.TCPNoDelay)"
@@ -447,16 +482,25 @@
     # =========================================================================
     #  6. QoS POLITIKALARI GERI YUKLEME
     # =========================================================================
-    if ($state.QosPolicies -and $state.QosPolicies.Count -gt 0) {
+    # Also with an empty list: KaanQoS-* policies created after the snapshot are removed
+    if ($null -ne $state.QosPolicies) {
         Write-KaanUiLog -Level "INFO" -Component "SnapshotRestoreV2" -Message "QoS politikalari geri yukleniyor..."
 
         # Once mevcut KaanQoS-* politikalarini temizle
         try {
-            Get-NetQosPolicy -ErrorAction SilentlyContinue |
-                Where-Object { $_.Name -like 'KaanQoS-*' } |
-                ForEach-Object {
-                    Remove-NetQosPolicy -Name $_.Name -Confirm:$false -ErrorAction SilentlyContinue
+            foreach ($livePolicy in @(Get-NetQosPolicy -ErrorAction SilentlyContinue | Where-Object { $_.Name -like 'KaanQoS-*' })) {
+                Remove-NetQosPolicy -Name $livePolicy.Name -Confirm:$false -ErrorAction SilentlyContinue
+                # One the snapshot does not list was created after it; its removal is the change
+                if ($snapshotQosNames -notcontains [string]$livePolicy.Name) {
+                    if (Get-NetQosPolicy -Name $livePolicy.Name -ErrorAction SilentlyContinue) {
+                        $changesFailed++
+                        Write-KaanUiLog -Level "ERROR" -Component "SnapshotRestoreV2" -Message "QoS politikasi kaldirilamadi (snapshot'ta yoktu): $($livePolicy.Name)"
+                    } else {
+                        $changesApplied++
+                        Write-KaanUiLog -Level "SUCCESS" -Component "SnapshotRestoreV2" -Message "QoS politikasi kaldirildi (snapshot'ta yoktu): $($livePolicy.Name)"
+                    }
                 }
+            }
         } catch {
             Write-KaanUiLog -Level "WARN" -Component "SnapshotRestoreV2" -Message "Mevcut KaanQoS ilkeleri kaldirilamadi; kayitli ilkeler eskilerin ustune yazilacak: $($_.Exception.Message)"
         }
