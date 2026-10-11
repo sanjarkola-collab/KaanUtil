@@ -7,7 +7,7 @@
 
 BeforeAll {
     $script:repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
-    $script:profileNames = 'Write-KaanProfileTrace', 'Get-KaanProfileRoot', 'Import-KaanProfileFunction', 'Test-KaanProfileElevated', 'snapshot', 'dpi-durum', 'dpi-baslat', 'telemetri-kapat', 'browser-geri-al', 'canary-koru', 'canary-geri-al', 'vpn-guard-baslat', 'vpn-guard-kapat', 'recall-koru', 'recall-geri-al', 'msi-ayarla', 'msi-geri-al', 'gecikme-optimize', 'gecikme-geri-al', 'ransom-geri-al', 'lolbas-koru', 'lolbas-geri-al', 'yukselt', 'token-koru', 'token-geri-al', 'mmcss-ayar', 'mmcss-sifirla'
+    $script:profileNames = 'Write-KaanProfileTrace', 'Get-KaanProfileShellFolder', 'Get-KaanProfileRoot', 'Import-KaanProfileFunction', 'Test-KaanProfileElevated', 'snapshot', 'dpi-durum', 'dpi-baslat', 'telemetri-kapat', 'browser-geri-al', 'canary-koru', 'canary-geri-al', 'vpn-guard-baslat', 'vpn-guard-kapat', 'recall-koru', 'recall-geri-al', 'msi-ayarla', 'msi-geri-al', 'gecikme-optimize', 'gecikme-geri-al', 'ransom-geri-al', 'lolbas-koru', 'lolbas-geri-al', 'yukselt', 'token-koru', 'token-geri-al', 'mmcss-ayar', 'mmcss-sifirla', 'driverguncelle'
     $global:KaanProfileTrace = [System.Collections.Generic.List[string]]::new()
 
     $ast = [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $script:repoRoot 'assets\KaanProfile.ps1'), [ref]$null, [ref]$null)
@@ -32,6 +32,8 @@ Describe "Import-KaanProfileFunction" {
     BeforeEach {
         $script:savedEnv = @{ KAANUTIL_HOME = $env:KAANUTIL_HOME; USERPROFILE = $env:USERPROFILE; LOCALAPPDATA = $env:LOCALAPPDATA }
         Get-Module -Name 'KaanUtil.*' | Remove-Module -Force
+        # The real shell Desktop/Documents (a developer's KaanUtil clone) must not leak into these cases
+        Mock Get-KaanProfileShellFolder { $null }
     }
 
     AfterEach {
@@ -163,6 +165,83 @@ Describe "Import-KaanProfileFunction" {
         $env:LOCALAPPDATA = $notKaan
 
         Get-KaanProfileRoot | Should -BeNullOrEmpty
+    }
+
+    It "finds a KaanUtil folder on a Desktop that OneDrive redirected away from USERPROFILE" {
+        $profileDir = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
+        $redirected = Join-Path $TestDrive ([guid]::NewGuid().ToString('N') + '\OneDrive\Masaustu')
+        $null = New-Item -ItemType Directory -Path $profileDir
+        $null = New-Item -ItemType Directory -Path (Join-Path $redirected 'KaanUtil\functions') -Force
+        Remove-Item -LiteralPath 'env:KAANUTIL_HOME' -ErrorAction SilentlyContinue
+        $env:USERPROFILE = $profileDir
+        $env:LOCALAPPDATA = $profileDir
+        $script:redirectedDesktop = $redirected
+        Mock Get-KaanProfileShellFolder { if ($Name -eq 'Desktop') { $script:redirectedDesktop } else { $null } }
+
+        Get-KaanProfileRoot | Should -Be (Join-Path $redirected 'KaanUtil')
+    }
+
+    It "finds a KaanUtil folder under a redirected Documents folder" {
+        $profileDir = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
+        $documents = Join-Path $TestDrive ([guid]::NewGuid().ToString('N') + '\OneDrive\Belgeler')
+        $null = New-Item -ItemType Directory -Path $profileDir
+        $null = New-Item -ItemType Directory -Path (Join-Path $documents 'KaanUtil\functions') -Force
+        Remove-Item -LiteralPath 'env:KAANUTIL_HOME' -ErrorAction SilentlyContinue
+        $env:USERPROFILE = $profileDir
+        $env:LOCALAPPDATA = $profileDir
+        $script:redirectedDocuments = $documents
+        Mock Get-KaanProfileShellFolder { if ($Name -eq 'MyDocuments') { $script:redirectedDocuments } else { $null } }
+
+        Get-KaanProfileRoot | Should -Be (Join-Path $documents 'KaanUtil')
+    }
+}
+
+Describe "driverguncelle (profile command)" {
+    BeforeEach {
+        $script:fakeRoot = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
+        $null = New-Item -ItemType Directory -Path (Join-Path $script:fakeRoot 'scripts') -Force
+        # Stands in for scripts\driverguncelle.ps1: records which parameters reached it
+        Set-Content -LiteralPath (Join-Path $script:fakeRoot 'scripts\driverguncelle.ps1') -Encoding ASCII -Value @'
+[CmdletBinding()]
+param([switch]$Install, [switch]$AutoReboot, [switch]$Offline, [switch]$ListAll, [switch]$Advanced, [string]$DriversPath, [switch]$DryRun)
+$global:KaanDriverStubCall = @{ Keys = @($PSBoundParameters.Keys | Sort-Object); DriversPath = $DriversPath }
+'@
+        Remove-Variable -Name KaanDriverStubCall -Scope Global -ErrorAction SilentlyContinue
+        Mock Get-KaanProfileRoot { $script:fakeRoot }
+        Mock Write-Host { }
+    }
+
+    AfterEach {
+        Remove-Variable -Name KaanDriverStubCall -Scope Global -ErrorAction SilentlyContinue
+    }
+
+    It "runs scripts\driverguncelle.ps1 instead of carrying its own driver installer" {
+        $ast = [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $script:repoRoot 'assets\KaanProfile.ps1'), [ref]$null, [ref]$null)
+        $definition = $ast.Find({ param($node) $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq 'global:driverguncelle' }, $true)
+        $definition.Extent.Text | Should -Not -Match 'PSWindowsUpdate|Install-Module|Get-WindowsUpdate|-Command'
+        $definition.Extent.Text | Should -Match 'scripts\\driverguncelle\.ps1'
+    }
+
+    It "forwards the switches and the path it was given" {
+        driverguncelle -Install -Offline -DriversPath 'X:\Surucu'
+
+        $global:KaanDriverStubCall.Keys | Should -Be @('DriversPath', 'Install', 'Offline')
+        $global:KaanDriverStubCall.DriversPath | Should -Be 'X:\Surucu'
+    }
+
+    It "treats the retired -ListOnly as plan-only and never forwards it" {
+        driverguncelle -ListOnly -Install -Advanced
+
+        $global:KaanDriverStubCall.Keys | Should -Be @('Advanced')
+    }
+
+    It "says what is missing instead of failing when the script cannot be found" {
+        Mock Get-KaanProfileRoot { $null }
+
+        { driverguncelle -Install } | Should -Not -Throw
+
+        $global:KaanDriverStubCall | Should -BeNullOrEmpty
+        Should -Invoke Write-Host -ParameterFilter { $Object -like '*scripts\driverguncelle.ps1 bulunamadi*' } -Times 1 -Exactly
     }
 }
 
