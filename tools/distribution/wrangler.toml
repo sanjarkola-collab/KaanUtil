@@ -1,0 +1,23 @@
+# KaanUtil distribution Worker (tools/distribution/worker.js)
+# Deploy with: .\Deploy-Worker.ps1   (or: npx wrangler@4 deploy, from this folder)
+#
+# NO SECRET GOES IN THIS FILE. It is committed. The GitHub token and the optional access key are
+# Cloudflare secrets, set with:
+#     npx wrangler@4 secret put GITHUB_TOKEN
+#     npx wrangler@4 secret put ACCESS_KEY      (optional; then every URL starts with /k/<key>)
+# For "wrangler dev", put them in .dev.vars next to this file; .gitignore keeps it out of git.
+
+name = "kaanutil"
+main = "worker.js"
+compatibility_date = "2025-06-01"
+workers_dev = true
+
+[vars]
+GITHUB_OWNER = "crysisdaye"
+GITHUB_REPO = "kaanutil"
+# The release line lives on master; GitHub's default branch (main) is an unrelated history
+GITHUB_BRANCH = "master"
+# Pin every request to one release, or leave unset for the latest:
+# RELEASE_TAG = "v26.10.13"
+# A custom domain instead of the workers.dev address, without a trailing slash:
+# PUBLIC_BASE_URL = "https://kaanutil.example.com"

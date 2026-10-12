@@ -56,6 +56,15 @@ assets/offline/PersistenceSniper.zip
 /.agents/
 /.repo-memory/
 
+# Cloudflare Worker (tools/distribution): local secrets and wrangler state never go to git.
+# GITHUB_TOKEN and ACCESS_KEY are Cloudflare secrets (wrangler secret put), not files.
+.dev.vars
+.dev.vars.*
+.wrangler/
+node_modules/
+.env
+.env.*
+
 # Local driver packages: vendor licenses forbid redistribution (see Get-Help scripts\driverguncelle.ps1).
 # Only the empty category folders are tracked.
 /Drivers/**
