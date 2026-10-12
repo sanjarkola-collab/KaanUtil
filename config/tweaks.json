@@ -1537,14 +1537,12 @@
                          "Order":  "0",
                          "panel":  "1",
                          "Type":  "Combobox",
-                         "ComboItems":  "Default NextDNS DHCP Cloudflare Cloudflare_Malware Cloudflare_Malware_Adult Quad9",
+                         "ComboItems":  "Default NextDNS DHCP Cloudflare Quad9",
                          "ComboDescriptions":  {
                                                    "Default":  "Mevcut sistem DNS ayarlarini korur.",
                                                    "NextDNS":  "KaanUtil kanonik NextDNS profili (23eaec) - Guvenli DoH, reklam ve izleyici korumasi.",
                                                    "DHCP":  "DNS ayarlarini modeme/DHCP sunucusuna devreder.",
                                                    "Cloudflare":  "Cloudflare 1.1.1.1 Hizli ve Gizlilik Odakli DNS.",
-                                                   "Cloudflare_Malware":  "Cloudflare Guvenlik (Zararli yazilim engelleme).",
-                                                   "Cloudflare_Malware_Adult":  "Cloudflare Aile (Zararli yazilim ve yetiskin icerik engelleme).",
                                                    "Quad9":  "Quad9 Guvenli DNS (Tehdit engelleme ve DoH)."
                                                }
                      },
