@@ -50,6 +50,20 @@ Describe "Reset-KaanPagefile" {
         Test-Path -LiteralPath $script:stateFile | Should -BeFalse
     }
 
+    # Automatic management off and no page file: falling back to automatic management would
+    # create a page file the machine never had
+    It "keeps automatic management off and creates no page file when there was none" {
+        $script:computer.AutomaticManagedPagefile = $true
+        @{ AutomaticManagedPagefile = $false; OriginalPageFiles = @() } | ConvertTo-Json -Depth 3 | Set-Content -LiteralPath $script:stateFile -Encoding UTF8
+
+        Reset-KaanPagefile | Should -BeTrue
+
+        $script:computer.AutomaticManagedPagefile | Should -BeFalse
+        Should -Invoke Remove-CimInstance -Times 1 -Exactly
+        Should -Invoke New-CimInstance -Times 0 -Exactly
+        Test-Path -LiteralPath $script:stateFile | Should -BeFalse
+    }
+
     It "falls back to automatic management without a backup" {
         Reset-KaanPagefile | Should -BeTrue
 
