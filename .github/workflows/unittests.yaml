@@ -3,12 +3,15 @@ name: Unit Tests
 on:
   push:
 
+permissions:
+  contents: read
+
 jobs:
   lint:
     name: PS Script Analyzer
     runs-on: ubuntu-latest
     steps:
-    - uses: actions/checkout@v7
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
     - name: Install PSScriptAnalyzer
       run: |
         Set-PSRepository -Name PSGallery -InstallationPolicy Trusted
@@ -18,11 +21,18 @@ jobs:
       shell: pwsh
     - name: Run PSScriptAnalyzer
       run: |
-        $results = Invoke-ScriptAnalyzer -Path . -Settings ./lint/PSScriptAnalyser.ps1 -Recurse
-        if ($results) {
+        $results = @(Invoke-ScriptAnalyzer -Path . -Settings ./lint/PSScriptAnalyser.ps1 -Recurse)
+        if ($results.Count -gt 0) {
             $results | Format-Table -AutoSize | Out-String -Width 4096 | Write-Host
         } else {
             Write-Host "PSScriptAnalyzer found no diagnostics."
+        }
+        # Warnings and information stay advisory (accepted convention warnings, see AGENTS.md);
+        # an error-severity diagnostic or a script that does not parse fails the job.
+        $blocking = @($results | Where-Object { [string]$_.Severity -in @('Error', 'ParseError') })
+        if ($blocking.Count -gt 0) {
+            Write-Host "::error::PSScriptAnalyzer reported $($blocking.Count) error-severity diagnostic(s)."
+            exit 1
         }
       shell: pwsh
   test:
@@ -30,7 +40,7 @@ jobs:
 
     steps:
     - name: Checkout code
-      uses: actions/checkout@v7
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
     - name: Install Pester
       run: |

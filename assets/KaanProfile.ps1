@@ -73,6 +73,12 @@ function global:..   { Set-Location .. }
 function global:...  { Set-Location ../.. }
 function global:~    { Set-Location $HOME }
 
+function global:Get-KaanProfileShellFolder {
+    # [Environment]::GetFolderPath yonlendirilmis (OneDrive) konumu verir; USERPROFILE\Desktop vermez.
+    param([Parameter(Mandatory = $true)][ValidateSet('Desktop', 'MyDocuments')][string]$Name)
+    try { return [Environment]::GetFolderPath($Name) } catch { return $null }
+}
+
 # [4.1] KaanUtil Kök Dizin Çözümleyici (Erken tanım — drivermanager, Import-KaanProfileFunction vb. buna bağımlıdır)
 function global:Get-KaanProfileRoot {
     # KAANUTIL_HOME ile ezilebilir; Desktop, Downloads, LocalAppData ve PSScriptRoot taranir.
@@ -89,6 +95,16 @@ function global:Get-KaanProfileRoot {
         (Join-Path $env:USERPROFILE 'Desktop\Kaan Proje\kaanutil'),
         (Join-Path $env:LOCALAPPDATA 'KaanUtil')
     )
+    # Masaustu / Belgeler OneDrive'a yonlendirilmis olabilir (OneDrive\Desktop, OneDrive\Masaüstü):
+    # USERPROFILE\Desktop o zaman bos kalir. Kabuk klasoru gercek konumu verir.
+    $shellDesktop = Get-KaanProfileShellFolder -Name 'Desktop'
+    $shellDocuments = Get-KaanProfileShellFolder -Name 'MyDocuments'
+    if (-not [string]::IsNullOrWhiteSpace($shellDesktop)) {
+        $candidateDirs += @((Join-Path $shellDesktop 'KaanUtil'), (Join-Path $shellDesktop 'kaanutil'), (Join-Path $shellDesktop 'Kaan Proje\kaanutil'))
+    }
+    if (-not [string]::IsNullOrWhiteSpace($shellDocuments)) {
+        $candidateDirs += (Join-Path $shellDocuments 'KaanUtil')
+    }
     if ($PSScriptRoot) {
         $candidateDirs += $PSScriptRoot
         $candidateDirs += (Split-Path $PSScriptRoot -Parent)
@@ -381,71 +397,41 @@ function global:guncelle-sistem { guncelle -Full -IncludeUnknown @args }
 function global:driverguncelle {
     <#
     .SYNOPSIS
-        Windows Update ve Microsoft Update uzerinden suruculeri (Category Drivers) denetler ve yukler.
-    .PARAMETER AutoReboot
-        Gerekliyse sistemi otomatik yeniden baslatir.
+        Eksik veya sorunlu suruculeri bulur ve onarir (scripts\driverguncelle.ps1'e devreder).
+    .DESCRIPTION
+        Ayri bir kopya tasimaz: KaanUtil klasorundeki scripts\driverguncelle.ps1 calistirilir.
+        Ag testi, yerel Drivers deposu, DriverManager ve yukseltme (UAC) orada yonetilir;
+        PSGallery'den modul kurulmaz. -Install verilmezse hicbir sey degismez, yalnizca plan gosterilir.
+        Ayrintilar: Get-Help <KaanUtil>\scripts\driverguncelle.ps1 -Full
+    .PARAMETER Install
+        Plani uygular (yonetici gerekir; degilse komut yukseltilmis pencerede yeniden acilir).
     .PARAMETER ListOnly
-        Yukleme yapmadan sadece guncellenebilir suruculeri listeler.
+        Eski ad: yalnizca plan. Artik varsayilan davranistir; -Install ile birlikte verilirse -Install yok sayilir.
     #>
     [CmdletBinding()]
     param(
+        [switch]$Install,
         [switch]$AutoReboot,
+        [switch]$Offline,
+        [switch]$ListAll,
+        [switch]$Advanced,
+        [string]$DriversPath,
+        [switch]$DryRun,
         [switch]$ListOnly
     )
 
-    Write-Host ""
-    Write-Host "  ==========================================================================" -ForegroundColor Cyan
-    Write-Host "   [DRIVER GUNCELLE] Windows & Microsoft Update Surucu Guncelleme Servisi" -ForegroundColor White
-    Write-Host "  ==========================================================================" -ForegroundColor Cyan
-
-    $isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
-    if (-not $isAdmin) {
-        Write-Host "  [!] 'driverguncelle' yonetici haklari gerektirir. Yonetici konsolu baslatiliyor..." -ForegroundColor Yellow
-        $argList = "-NoProfile -Command `"`$Host.UI.RawUI.WindowTitle='KaanUtil Driver Guncelle'; driverguncelle $(if ($AutoReboot) { '-AutoReboot' }) $(if ($ListOnly) { '-ListOnly' }); Write-Host '`nIslem tamamlandi. Cikmak icin bir tusa basin...'; [Console]::ReadKey()`""
-        $psExe = if (Get-Command pwsh -ErrorAction SilentlyContinue) { "pwsh" } else { "powershell" }
-        Start-Process -FilePath $psExe -ArgumentList $argList -Verb RunAs -ErrorAction SilentlyContinue
+    $root = Get-KaanProfileRoot
+    $repairScript = if ($root) { Join-Path $root 'scripts\driverguncelle.ps1' } else { $null }
+    if (-not $repairScript -or -not (Test-Path -LiteralPath $repairScript -PathType Leaf)) {
+        Write-Host "  [HATA] scripts\driverguncelle.ps1 bulunamadi. KaanUtil klasorunu `$env:KAANUTIL_HOME ile belirtin." -ForegroundColor Red
         return
     }
-
-    # PSWindowsUpdate modulu kontrolu
-    if (-not (Get-Module -ListAvailable -Name PSWindowsUpdate)) {
-        Write-Host "  * PSWindowsUpdate modulu bulunamadi. PSGallery uzerinden kuruluyor..." -ForegroundColor Yellow
-        try {
-            [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-            Install-PackageProvider -Name NuGet -MinimumVersion 2.8.5.201 -Force -Scope CurrentUser -ErrorAction SilentlyContinue | Out-Null
-            Install-Module PSWindowsUpdate -Force -Scope CurrentUser -SkipPublisherCheck -Confirm:$false
-            Write-Host "  [OK] PSWindowsUpdate modulu basariyla kuruldu." -ForegroundColor Green
-        } catch {
-            Write-Host "  [HATA] PSWindowsUpdate modulu kurulamadi: $($_.Exception.Message)" -ForegroundColor Red
-            return
-        }
+    $forward = @{}
+    foreach ($name in $PSBoundParameters.Keys) {
+        if ($name -ne 'ListOnly') { $forward[$name] = $PSBoundParameters[$name] }
     }
-
-    try {
-        Import-Module PSWindowsUpdate -Force -ErrorAction Stop
-    } catch {
-        Write-Host "  [HATA] PSWindowsUpdate modulu ice aktarilamadi: $($_.Exception.Message)" -ForegroundColor Red
-        return
-    }
-
-    Write-Host "  * Microsoft Update uzerinden surucu guncellemeleri denetleniyor..." -ForegroundColor Cyan
-
-    try {
-        if ($ListOnly) {
-            Get-WindowsUpdate -MicrosoftUpdate -Category Drivers
-        } else {
-            if ($AutoReboot) {
-                Write-Host "  * Suruculer yukleniyor (Gerekirse otomatik yeniden baslatma aktif)..." -ForegroundColor Yellow
-                Get-WindowsUpdate -MicrosoftUpdate -Category Drivers -Install -AcceptAll -AutoReboot
-            } else {
-                Write-Host "  * Suruculer yukleniyor (Otomatik yeniden baslatma kapali)..." -ForegroundColor Yellow
-                Get-WindowsUpdate -MicrosoftUpdate -Category Drivers -Install -AcceptAll
-            }
-            Write-Host "  [OK] Surucu guncelleme islemi tamamlandi." -ForegroundColor Green
-        }
-    } catch {
-        Write-Host "  [HATA] Surucu guncelleme sirasinda hata olustu: $($_.Exception.Message)" -ForegroundColor Red
-    }
+    if ($ListOnly) { $forward.Remove('Install') }
+    & $repairScript @forward
 }
 function global:driver-guncelle { driverguncelle @args }
 
@@ -3153,7 +3139,7 @@ function global:yardim {
         Write-Host "   * yukselt <komut> / kaantrace: " -NoNewline -ForegroundColor Yellow; Write-Host "Komutu yonetici penceresinde calistir, sessiz hata izi" -ForegroundColor Gray
 
         Write-Host "`n  [SURUCU & DONANIM]" -ForegroundColor DarkCyan
-        Write-Host "   * driverguncelle / drivermgr : " -NoNewline -ForegroundColor Yellow; Write-Host "Microsoft Update uzerinden surucu tarama ve yukleme" -ForegroundColor Gray
+        Write-Host "   * driverguncelle / drivermgr : " -NoNewline -ForegroundColor Yellow; Write-Host "Eksik surucu tarama ve onarim (-Install ile kurar)" -ForegroundColor Gray
 
         Write-Host "`n  [AG, HIZ & GIZLILIK]" -ForegroundColor DarkCyan
         Write-Host "   * speedtest / hiz-capraz     : " -NoNewline -ForegroundColor Yellow; Write-Host "Ookla CLI ve 5 motorlu capraz ag/bufferbloat testi" -ForegroundColor Gray
@@ -3205,7 +3191,7 @@ function global:yardim {
     if ($showAll -or ($kat -in @('surucu', 'donanim', 'driver', 'drivers'))) {
         Write-Host "`n  [SURUCU & DONANIM]" -ForegroundColor DarkCyan
         Write-Host "   * drivermanager   : " -NoNewline -ForegroundColor Yellow; Write-Host "Gelismis surucu yoneticisi (-Mode Menu/Scan/DryRun/Update/Repair/Report)" -ForegroundColor Gray
-        Write-Host "   * driverguncelle  : " -NoNewline -ForegroundColor Yellow; Write-Host "Microsoft Update uzerinden suruculeri yukler (-AutoReboot, -ListOnly)" -ForegroundColor Gray
+        Write-Host "   * driverguncelle  : " -NoNewline -ForegroundColor Yellow; Write-Host "Eksik suruculeri tarar, plan gosterir; -Install ile onarir (-Offline, -Advanced, -AutoReboot)" -ForegroundColor Gray
         Write-Host "   * driver-eksik    : " -NoNewline -ForegroundColor Yellow; Write-Host "Durumu 'OK' olmayan, eksik veya arizali PnP aygitlarini listeler" -ForegroundColor Gray
         Write-Host "   * driver-liste    : " -NoNewline -ForegroundColor Yellow; Write-Host "Windows imzali tum donanim suruculerini surumleriyle listeler" -ForegroundColor Gray
     }

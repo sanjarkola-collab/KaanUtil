@@ -58,7 +58,7 @@
                        },
     "WPFTweaksWidget":  {
                             "Content":  "Windows Widget / Haberleri Kaldir",
-                            "Description":  "Removes the annoying widgets in the bottom left of the Taskbar.",
+                            "Description":  "Removes the annoying widgets in the bottom left of the Taskbar. Geri alinamaz: Microsoft.WidgetsPlatformRuntime ve MicrosoftWindows.Client.WebExperience paketleri tum kullanicilar icin kaldirilir; bu ayarin geri alma karsiligi yoktur (paketler Microsoft Store uzerinden yeniden kurulabilir).",
                             "category":  "Temel Ince Ayarlar",
                             "panel":  "1",
                             "InvokeScript":  [
@@ -768,7 +768,7 @@
                          },
     "WPFTweaksWindowsAI":  {
                                "Content":  "Windows AI - Devre Disi Birak ve Kaldir",
-                               "Description":  "Ayarlar'daki AI bilesenleri sayfasini gizler, MicrosoftWindows.Client.CoreAI paketini kaldirir, WSAIFabricSvc servisini kapatir ve Recall ozelligini devre disi birakir. Geri alinamaz. Copilot uygulamasi AppX sekmesinden (Copilot), Copilot ilkesi 'Copilot'u kapat', Notepad/Paint/Edge AI ozellikleri 'Paint / Notepad / Edge AI ajanlarini kapat' ayarindan yonetilir.",
+                               "Description":  "Ayarlar'daki AI bilesenleri sayfasini gizler, MicrosoftWindows.Client.CoreAI paketini kaldirir, WSAIFabricSvc servisini kapatir ve Recall ozelligini devre disi birakir. Geri alma: gizlenen ayar sayfasini, servisin onceki baslangic turunu ve daha once aciksa Recall ozelligini geri getirir. CoreAI paketi geri getirilemez (Windows Update veya Microsoft Store yeniden yukleyebilir). Copilot uygulamasi AppX sekmesinden (Copilot), Copilot ilkesi 'Copilot'u kapat', Notepad/Paint/Edge AI ozellikleri 'Paint / Notepad / Edge AI ajanlarini kapat' ayarindan yonetilir.",
                                "category":  "z__Advanced Tweaks - CAUTION",
                                "panel":  "1",
                                "registry":  [
@@ -781,7 +781,10 @@
                                                 }
                                             ],
                                "InvokeScript":  [
-                                                    "\r\n      $Appx = (Get-AppxPackage MicrosoftWindows.Client.CoreAI).PackageFullName\r\n      # SID of the running account; Get-LocalUser fails for domain accounts\r\n      $Sid = [System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value\r\n\r\n      if ($Appx) {\r\n          New-Item \"HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Appx\\AppxAllUserStore\\EndOfLife\\$Sid\\$Appx\" -Force\r\n          Remove-AppxPackage $Appx\r\n      }\r\n\r\n      Set-Service -Name WSAIFabricSvc -StartupType Disabled\r\n      Disable-WindowsOptionalFeature -FeatureName Recall -Online -NoRestart\r\n\r\n      Write-Host \"Windows AI Disabled\"\r\n      "
+                                                    "\r\n      $Appx = (Get-AppxPackage MicrosoftWindows.Client.CoreAI).PackageFullName\r\n      # SID of the running account; Get-LocalUser fails for domain accounts\r\n      $Sid = [System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value\r\n\r\n      if ($Appx) {\r\n          New-Item \"HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Appx\\AppxAllUserStore\\EndOfLife\\$Sid\\$Appx\" -Force\r\n          Remove-AppxPackage $Appx\r\n      }\r\n\r\n      # What the next two steps change is recorded once, so the undo restores only that. A second\r\n      # apply must not record the already-changed state as the original.\r\n      $StateFile = Join-Path $env:LocalAppData \u0027winutil\\backups\\WPFTweaksWindowsAI.json\u0027\r\n      if (-not (Test-Path -LiteralPath $StateFile)) {\r\n          $Svc = Get-CimInstance Win32_Service -Filter \"Name=\u0027WSAIFabricSvc\u0027\" -ErrorAction SilentlyContinue\r\n          $Recall = Get-WindowsOptionalFeature -Online -FeatureName Recall -ErrorAction SilentlyContinue\r\n          New-Item -ItemType Directory -Path (Split-Path -Parent $StateFile) -Force | Out-Null\r\n          [pscustomobject]@{\r\n              ServiceStartMode = $(if ($Svc) { [string]$Svc.StartMode } else { \u0027\u0027 })\r\n              ServiceDelayed   = $(if ($Svc) { [bool]$Svc.DelayedAutoStart } else { $false })\r\n              RecallState      = $(if ($Recall) { [string]$Recall.State } else { \u0027\u0027 })\r\n          } | ConvertTo-Json | Set-Content -LiteralPath $StateFile -Encoding UTF8\r\n      }\r\n\r\n      Set-Service -Name WSAIFabricSvc -StartupType Disabled\r\n      Disable-WindowsOptionalFeature -FeatureName Recall -Online -NoRestart\r\n\r\n      Write-Host \"Windows AI Disabled\"\r\n      "
+                                                ],
+                               "UndoScript":  [
+                                                    "\r\n      # Restores only what the apply step recorded changing: the service start type, and Recall\r\n      # when it was enabled. The CoreAI AppX package cannot be put back from here.\r\n      $StateFile = Join-Path $env:LocalAppData \u0027winutil\\backups\\WPFTweaksWindowsAI.json\u0027\r\n      if (-not (Test-Path -LiteralPath $StateFile)) {\r\n          Write-Host \"Windows AI: no recorded state, service and Recall were left as they are\"\r\n      } else {\r\n          $State = Get-Content -LiteralPath $StateFile -Raw | ConvertFrom-Json\r\n\r\n          $Mode = switch ([string]$State.ServiceStartMode) {\r\n              \u0027Auto\u0027   { if ($State.ServiceDelayed) { \u0027delayed-auto\u0027 } else { \u0027auto\u0027 } }\r\n              \u0027Manual\u0027 { \u0027demand\u0027 }\r\n              default  { $null }\r\n          }\r\n          if ($Mode -and (Get-Service -Name WSAIFabricSvc -ErrorAction SilentlyContinue)) {\r\n              sc.exe config WSAIFabricSvc start= $Mode\r\n              if ($LASTEXITCODE -ne 0) { throw \"sc.exe config WSAIFabricSvc failed with exit code $LASTEXITCODE\" }\r\n          }\r\n\r\n          if ([string]$State.RecallState -eq \u0027Enabled\u0027) {\r\n              Enable-WindowsOptionalFeature -FeatureName Recall -Online -NoRestart\r\n          }\r\n\r\n          Remove-Item -LiteralPath $StateFile -Force\r\n      }\r\n      Write-Host \"Windows AI settings restored (the CoreAI package is not reinstalled)\"\r\n      "
                                                 ]
                            },
     "WPFTweaksWPBT":  {
@@ -1125,7 +1128,7 @@
                                                      "Name":  "DoNewOutlookAutoMigration",
                                                      "Value":  "0",
                                                      "Type":  "DWord",
-                                                     "OriginalValue":  "0",
+                                                     "OriginalValue":  "\u003cRemoveEntry\u003e",
                                                      "DefaultState":  "false"
                                                  },
                                                  {

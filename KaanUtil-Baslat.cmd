@@ -64,13 +64,30 @@ set "LAUNCHER_DIR=%~dp0"
 set "PS1=%~dp0Start-KaanUtil.ps1"
 set "PS1_FALLBACK=%~dp0output\KaanUtil.ps1"
 
+rem Bu betigin tam yolu ve CAGIRANIN calisma dizini de BURADA yakalanir: ilki shift'ten, ikisi
+rem de pushd'den (asagida %CD%'yi baslatici dizinine cevirir) ve EnableDelayedExpansion'dan
+rem ONCE olmali. Delayed expansion aciksa 'set "X=%~f0"' yoldaki '!' karakterini YUTAR
+rem (LAUNCHER_DIR ile ayni sinif). REQUIRE_ADMIN bunlari yukseltilmis surece aktarir.
+rem KAANUTIL_CALLER_CWD gercek bir ortam degiskenidir ve hedef betiklere de gecer: gorece
+rem bir -Config yolu launcher klasorune (pushd sonrasi calisma dizini) degil cagiranin
+rem klasorune gore cozulur (scripts\start.ps1, Resolve-WinUtilLaunchPath).
+set "SELF_CMD=%~f0"
+set "KAANUTIL_CALLER_CWD=%CD%"
+
 rem %* bir SET satirina genisletilmez: dis tirnaklar SET'in tirnagini kapatip
 rem &, | veya > karakterlerini ikinci bir CMD komutuna donusturebilir. Argumanlar
 rem delayed expansion kapaliyken tek tek %~1 ile yakalanir, sonra SHIFT edilir.
 set "KAANUTIL_ARG_COUNT=0"
 set "FIRSTARG="
 :CAPTURE_CLI_ARG
-if "%~1"=="" goto :CAPTURE_CLI_DONE
+if not "%~1"=="" goto :CAPTURE_CLI_TAKE
+rem Bos arguman (""): %~1 bos arguman ile arguman SONU ayirt edilemez. Arkasinda dolu bir
+rem arguman varsa bu bir bitis SAYILMAZ (eskiden '"" -DryRun' sessizce atlanip menu aciliyordu);
+rem reddedilir. En sondaki bos arguman zararsizdir ve dusurulur.
+if "%~2%~3%~4%~5%~6%~7%~8%~9"=="" goto :CAPTURE_CLI_DONE
+echo   [HATA] Bos arguman kabul edilmez: bir arguman yalnizca tirnak cifti.
+exit /b 4
+:CAPTURE_CLI_TAKE
 set /a KAANUTIL_ARG_COUNT+=1
 if %KAANUTIL_ARG_COUNT% GTR 64 goto :TOO_MANY_CLI_ARGS
 set "KAANUTIL_ARG_%KAANUTIL_ARG_COUNT%=%~1"
@@ -457,8 +474,16 @@ rem Cikis: 0 = zaten yonetici, cagiran devam eder. 1 = islem yonetici penceresin
 rem YAPILDI ya da yapilamadi; sonuc ELEV_RC'dedir ve cagiran ':ELEV_HANDLED'e gider.
 rem Burada popd YAPILMAZ ve betik DURDURULMAZ: temizlik tek yerde, cagiranin
 rem cikisinda yapilir (pushd/popd dengesi).
-"%SYS%\net.exe" session >nul 2>&1
-if "%ERRORLEVEL%"=="0" exit /b 0
+rem YUKSELTILMIS COCUK TEKRAR YUKSELTMEZ. Yonetici testi basarisiz olsa bile (ornegin Server
+rem hizmeti kapaliyken 'net session' yoneticide de basarisiz olur) cocuk yeniden UAC istemez:
+rem aksi halde her yukseltilmis cocuk bir yenisini acar ve UAC dongusu olusur.
+if "%KAANUTIL_ELEVATED_CHILD%"=="1" (
+    call :ADMIN_PROBE
+    if errorlevel 1 call :LOG "UYARI yukseltilmis cocukta yonetici testi basarisiz; yeniden yukseltilmiyor"
+    exit /b 0
+)
+call :ADMIN_PROBE
+if not errorlevel 1 exit /b 0
 if "%KAANUTIL_NO_ELEVATE%"=="1" exit /b 0
 echo.
 if defined ESC (echo !ESC![33m   [BILGI] Bu islem yonetici haklari gerektirir. UAC ile yukseltiliyor...!ESC![0m) else (echo   [BILGI] Bu islem yonetici haklari gerektirir. UAC ile yukseltiliyor...)
@@ -468,14 +493,14 @@ rem Menuden gelindiyse yalniz hizli komutun kendisi (%~1) aktarilir.
 set "ELEV_ARG=%~1"
 set "ELEV_FROM_CLI="
 if defined CLI_MODE set "ELEV_FROM_CLI=1"
-set "SELF_CMD=%~f0"
 
 rem CALISMA DIZINI ACIKCA DISA AKTARILIR - '%CD%' ALT SURECE GECMEZ.
 rem '%CD%' cmd.exe'nin DINAMIK sozde degiskenidir; gercek bir ortam degiskeni
 rem DEGILDIR ve cocuk sureclere miras kalmaz. PowerShell tarafinda $env:CD
 rem bu yuzden NULL gelir ve Start-Process -WorkingDirectory PATLARDI.
-set "ELEV_CWD=%CD%"
-if not defined ELEV_CWD set "ELEV_CWD=%LAUNCHER_DIR%"
+rem KAANUTIL_CALLER_CWD (cagiranin dizini) ve SELF_CMD betigin basinda, pushd'den ve delayed
+rem expansion'dan ONCE yakalanir; burada yeniden okunsalar launcher dizinini verir
+rem ve yoldaki '!' karakteri yutulurdu. Temizlenmezler: menuden ikinci yukseltme gerekir.
 
 rem YUKSELTMENIN SONUCU BEKLENIR VE AKTARILIR. Yonetici cmd.exe '/d /s /c' ile
 rem acilir, KAANUTIL_ELEVATED_CHILD=1 ile bu betigi ayni argumanlarla calistirir ve
@@ -484,13 +509,11 @@ rem Onceki surum beklemeden 'exit 0' yapiyordu: sonuc kayboluyor ve cagiranin
 rem cmd penceresi kapaniyordu. Kodlar: 1223 UAC iptal, 740 yukseltme basarisiz,
 rem 4 argument guvenle aktarilamiyor (", %% veya ^ iceriyor); diger her kod
 rem yonetici penceresindeki islemin kendi sonucudur.
-"!PS51!" -NoProfile -NoLogo -ExecutionPolicy Bypass -Command "$q=[char]34;$cmdPath=$env:SELF_CMD;$workDir=$env:ELEV_CWD;if([string]::IsNullOrWhiteSpace($workDir) -or -not (Test-Path -LiteralPath $workDir)){$workDir=Split-Path -Parent $cmdPath};$values=New-Object System.Collections.Generic.List[string];if($env:ELEV_FROM_CLI -eq '1'){$n=[int]$env:KAANUTIL_ARG_COUNT;for($i=1;$i -le $n;$i++){$values.Add([Environment]::GetEnvironmentVariable('KAANUTIL_ARG_'+$i))}}elseif(-not [string]::IsNullOrWhiteSpace($env:ELEV_ARG)){$values.Add($env:ELEV_ARG)};foreach($v in @($values)+@($cmdPath)){if($v -match '[\x22\x25\x5E\r\n]'){[Console]::Error.WriteLine('Yukseltmede guvenle aktarilamayan karakter: '+$v);exit 4}};$quoted=@($values | ForEach-Object { $q+$_+$q });$line='/d /s /c '+$q+'set '+$q+'KAANUTIL_ELEVATED_CHILD=1'+$q+' & call '+$q+$cmdPath+$q+' '+($quoted -join ' ')+$q;try{$p=Start-Process -FilePath $env:ComSpec -ArgumentList $line -Verb RunAs -WorkingDirectory $workDir -Wait -PassThru -ErrorAction Stop;exit $p.ExitCode}catch{$w=$_.Exception;$cancelled=$false;while($null -ne $w){if($w -is [ComponentModel.Win32Exception] -and $w.NativeErrorCode -eq 1223){$cancelled=$true};$w=$w.InnerException};if($cancelled){exit 1223};[Console]::Error.WriteLine($_.Exception.Message);exit 740}"
+"!PS51!" -NoProfile -NoLogo -ExecutionPolicy Bypass -Command "$q=[char]34;$cmdPath=$env:SELF_CMD;$workDir=$env:KAANUTIL_CALLER_CWD;if([string]::IsNullOrWhiteSpace($workDir) -or -not (Test-Path -LiteralPath $workDir)){$workDir=Split-Path -Parent $cmdPath};$values=New-Object System.Collections.Generic.List[string];if($env:ELEV_FROM_CLI -eq '1'){$n=[int]$env:KAANUTIL_ARG_COUNT;for($i=1;$i -le $n;$i++){$values.Add([Environment]::GetEnvironmentVariable('KAANUTIL_ARG_'+$i))}}elseif(-not [string]::IsNullOrWhiteSpace($env:ELEV_ARG)){$values.Add($env:ELEV_ARG)};foreach($v in @($values)+@($cmdPath)){if($v -match '[\x22\x25\x5E\r\n]'){[Console]::Error.WriteLine('Yukseltmede guvenle aktarilamayan karakter: '+$v);exit 4}};$quoted=@($values | ForEach-Object { $q+$_+$q });$line='/d /s /c '+$q+'set '+$q+'KAANUTIL_ELEVATED_CHILD=1'+$q+' & call '+$q+$cmdPath+$q+' '+($quoted -join ' ')+$q;try{$p=Start-Process -FilePath $env:ComSpec -ArgumentList $line -Verb RunAs -WorkingDirectory $workDir -Wait -PassThru -ErrorAction Stop;exit $p.ExitCode}catch{$w=$_.Exception;$cancelled=$false;while($null -ne $w){if($w -is [ComponentModel.Win32Exception] -and $w.NativeErrorCode -eq 1223){$cancelled=$true};$w=$w.InnerException};if($cancelled){exit 1223};[Console]::Error.WriteLine($_.Exception.Message);exit 740}"
 rem ERRORLEVEL ILK SATIRDA YAKALANIR. 'set "VAR="' komutu ERRORLEVEL'i SIFIRLAR
 rem (olculdu: cmd /c exit 7 -> araya set girince !ERRORLEVEL! 0 okunur). Temizlik
 rem satirlari once gelirse PowerShell'in cikis kodu KAYBOLUR.
 set "ELEV_RC=!ERRORLEVEL!"
-set "ELEV_CWD="
-set "SELF_CMD="
 set "ELEV_ARG="
 set "ELEV_FROM_CLI="
 call :LOG "YUKSELTME rc=!ELEV_RC!"
@@ -869,11 +892,23 @@ call :LOG "PS7 surum sorgusu basarisiz"
 set "PSEXE="
 goto :eof
 
+rem --- Yonetici testi: cikis kodu 0 = yonetici belirteci var ---
+rem 'net session' Server (LanmanServer) hizmetini ister; hizmet kapaliysa YONETICIDE DE
+rem basarisiz olur ve yukseltme dongusune yol acardi. fltmc yalniz yonetici belirteci ister
+rem (Filter Manager); yoksa 'net session'a dusulur.
+:ADMIN_PROBE
+if exist "%SYS%\fltMC.exe" (
+    "%SYS%\fltMC.exe" >nul 2>&1
+) else (
+    "%SYS%\net.exe" session >nul 2>&1
+)
+exit /b %ERRORLEVEL%
+
 rem ============================================================================
 :HEADER
 set "IS_ADMIN=0"
-"%SYS%\net.exe" session >nul 2>&1
-if "%ERRORLEVEL%"=="0" set "IS_ADMIN=1"
+call :ADMIN_PROBE
+if not errorlevel 1 set "IS_ADMIN=1"
 if "%IS_ADMIN%"=="1" (set "ADMIN_LABEL=Yonetici") else (set "ADMIN_LABEL=Kisitli")
 
 if defined ESC (

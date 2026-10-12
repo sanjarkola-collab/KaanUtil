@@ -141,6 +141,43 @@ Describe "Compile.ps1" {
         Test-Path -LiteralPath ($target + ".tmp") | Should -BeFalse
         Get-KaanFileHash -Path $target | Should -Be $previousHash
     }
+
+    It "swaps the finished build in as one step, so a reader that has the old one open never sees a mix" {
+        # Copy(overwrite) rewrote the target in place: a half-written file survived an
+        # interruption, and a reader holding the old build saw it change under its feet. Replace
+        # leaves the old file intact for whoever has it open.
+        $swapRoot = New-KaanBuildCopy -Name "atomic-swap"
+        $firstBuild = Invoke-KaanCompile -Engine $script:primaryEngine -CopyRoot $swapRoot
+        $firstBuild.ExitCode | Should -Be 0 -Because $firstBuild.Output
+        $target = Join-Path $swapRoot "output\KaanUtil.ps1"
+        $previousHash = Get-KaanFileHash -Path $target
+        [IO.File]::AppendAllText((Join-Path $swapRoot "functions\private\Get-KaanSwapProbe.ps1"), "function Get-KaanSwapProbe { 1 }`r`n")
+
+        $reader = [IO.File]::Open($target, [IO.FileMode]::Open, [IO.FileAccess]::Read, ([IO.FileShare]::ReadWrite -bor [IO.FileShare]::Delete))
+        try {
+            $secondBuild = Invoke-KaanCompile -Engine $script:primaryEngine -CopyRoot $swapRoot
+            $secondBuild.ExitCode | Should -Be 0 -Because $secondBuild.Output
+
+            $reader.Position = 0
+            $oldBytes = New-Object System.IO.MemoryStream
+            $reader.CopyTo($oldBytes)
+            $hasher = [System.Security.Cryptography.SHA256]::Create()
+            try { $seenByReader = [BitConverter]::ToString($hasher.ComputeHash($oldBytes.ToArray())).Replace('-', '') } finally { $hasher.Dispose() }
+            $seenByReader | Should -Be $previousHash
+        } finally {
+            $reader.Dispose()
+        }
+
+        Get-KaanFileHash -Path $target | Should -Not -Be $previousHash
+        Test-Path -LiteralPath ($target + ".tmp") | Should -BeFalse
+        Test-Path -LiteralPath ($target + ".bak") | Should -BeFalse
+    }
+
+    It "no longer overwrites the target in place" {
+        $compileText = [IO.File]::ReadAllText((Join-Path $script:repoRoot "Compile.ps1"))
+        $compileText | Should -Match '\[IO\.File\]::Replace\(\$temporaryPath, \$outputPath, \[NullString\]::Value\)'
+        $compileText | Should -Not -Match '\[IO\.File\]::Copy\(\$temporaryPath'
+    }
 }
 
 Describe "Start-KaanUtil.ps1" {
