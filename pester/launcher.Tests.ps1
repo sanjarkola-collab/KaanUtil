@@ -161,7 +161,7 @@ Describe "KaanUtil-Baslat.cmd" {
         $delayed = $script:launcherText.IndexOf('setlocal EnableDelayedExpansion')
         $pushd = $script:launcherText.IndexOf('pushd "!LAUNCHER_DIR!"')
         $self = $script:launcherText.IndexOf('set "SELF_CMD=%~f0"')
-        $cwd = $script:launcherText.IndexOf('set "ELEV_CWD=%CD%"')
+        $cwd = $script:launcherText.IndexOf('set "KAANUTIL_CALLER_CWD=%CD%"')
 
         $self | Should -BeGreaterThan -1
         $cwd | Should -BeGreaterThan -1
@@ -169,7 +169,7 @@ Describe "KaanUtil-Baslat.cmd" {
         $cwd | Should -BeLessThan $delayed
         $cwd | Should -BeLessThan $pushd
         [regex]::Matches($script:launcherText, 'set "SELF_CMD=').Count | Should -Be 1
-        [regex]::Matches($script:launcherText, 'set "ELEV_CWD=').Count | Should -Be 1
+        [regex]::Matches($script:launcherText, 'set "KAANUTIL_CALLER_CWD=').Count | Should -Be 1
     }
 
     It "never elevates again from an elevated child and does not depend on the Server service to tell if it is admin" {
@@ -188,5 +188,85 @@ Describe "KaanUtil-Baslat.cmd" {
         # net session survives only as the fallback inside ADMIN_PROBE
         [regex]::Matches($script:launcherText, 'net\.exe" session').Count | Should -Be 1
         $script:launcherText | Should -Match '(?s):ADMIN_PROBE\s+if exist "%SYS%\\fltMC\.exe"'
+    }
+}
+
+Describe "scripts/start.ps1 elevation relaunch" {
+    BeforeAll {
+        $script:startPath = Join-Path $script:repoRoot 'scripts\start.ps1'
+        $script:startAst = [System.Management.Automation.Language.Parser]::ParseFile($script:startPath, [ref]$null, [ref]$null)
+        foreach ($functionName in @('Resolve-WinUtilLaunchPath', 'Get-WinUtilElevationDirectory')) {
+            $script:wanted = $functionName
+            $definition = $script:startAst.Find({ param($node) $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq $script:wanted }, $true)
+            if (-not $definition) { throw "scripts\start.ps1 does not define $functionName" }
+            . ([scriptblock]::Create($definition.Extent.Text))
+        }
+    }
+
+    AfterEach {
+        Remove-Item -LiteralPath Env:\KAANUTIL_CALLER_CWD -ErrorAction SilentlyContinue
+        Set-Location -LiteralPath $script:repoRoot
+    }
+
+    Context "Resolve-WinUtilLaunchPath" {
+        It "makes a relative path absolute against the folder the caller started from" {
+            $caller = Join-Path $TestDrive 'cagiran'
+            $null = New-Item -ItemType Directory -Path $caller
+            $env:KAANUTIL_CALLER_CWD = $caller
+
+            Resolve-WinUtilLaunchPath -Path '.\ayarlar\secim.json' | Should -Be (Join-Path $caller 'ayarlar\secim.json')
+        }
+
+        It "uses the current location when no caller folder was passed or it no longer exists" {
+            Set-Location -LiteralPath $TestDrive
+            Resolve-WinUtilLaunchPath -Path 'secim.json' | Should -Be (Join-Path $TestDrive 'secim.json')
+
+            $env:KAANUTIL_CALLER_CWD = Join-Path $TestDrive 'silinmis'
+            Resolve-WinUtilLaunchPath -Path 'secim.json' | Should -Be (Join-Path $TestDrive 'secim.json')
+        }
+
+        It "leaves URLs, rooted paths, ~ paths and empty values alone" {
+            $env:KAANUTIL_CALLER_CWD = $TestDrive
+            Resolve-WinUtilLaunchPath -Path 'https://example.test/secim.json' | Should -Be 'https://example.test/secim.json'
+            Resolve-WinUtilLaunchPath -Path 'C:\ayar\secim.json' | Should -Be 'C:\ayar\secim.json'
+            Resolve-WinUtilLaunchPath -Path '\sunucu\pay\secim.json' | Should -Be '\sunucu\pay\secim.json'
+            Resolve-WinUtilLaunchPath -Path '~\secim.json' | Should -Be '~\secim.json'
+            Resolve-WinUtilLaunchPath -Path '' | Should -Be ''
+        }
+    }
+
+    Context "Get-WinUtilElevationDirectory" {
+        It "gives the elevated child the folder this process is in" {
+            Set-Location -LiteralPath $TestDrive
+
+            Get-WinUtilElevationDirectory | Should -Be (Get-Item -LiteralPath $TestDrive).FullName
+        }
+
+        It "returns nothing outside the file system, where a working directory has no meaning" {
+            Set-Location -LiteralPath 'Env:\'
+
+            Get-WinUtilElevationDirectory | Should -BeNullOrEmpty
+        }
+    }
+
+    Context "source contract" {
+        It "elevates the host it runs in by full path, never a PATH lookup of pwsh" {
+            $text = [IO.File]::ReadAllText($script:startPath)
+            $text | Should -Not -Match 'Get-Command pwsh'
+            $text | Should -Match 'Join-Path \$PSHOME'
+        }
+
+        It "starts every elevated child in a working directory and forwards a resolved -Config" {
+            $elevations = @($script:startAst.FindAll({
+                        param($node)
+                        $node -is [System.Management.Automation.Language.CommandAst] -and $node.GetCommandName() -eq 'Start-Process' -and
+                        (@($node.CommandElements | Where-Object { $_ -is [System.Management.Automation.Language.CommandParameterAst] -and $_.ParameterName -eq 'Verb' }).Count -gt 0)
+                    }, $true))
+            $elevations.Count | Should -Be 3
+            foreach ($elevation in $elevations) {
+                $elevation.Extent.Text | Should -Match '@kaanElevationStart' -Because 'an elevated child without -WorkingDirectory starts in System32'
+            }
+            [IO.File]::ReadAllText($script:startPath) | Should -Match '\$Config = Resolve-WinUtilLaunchPath -Path \$Config'
+        }
     }
 }

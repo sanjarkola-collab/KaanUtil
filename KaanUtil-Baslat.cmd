@@ -68,8 +68,11 @@ rem Bu betigin tam yolu ve CAGIRANIN calisma dizini de BURADA yakalanir: ilki sh
 rem de pushd'den (asagida %CD%'yi baslatici dizinine cevirir) ve EnableDelayedExpansion'dan
 rem ONCE olmali. Delayed expansion aciksa 'set "X=%~f0"' yoldaki '!' karakterini YUTAR
 rem (LAUNCHER_DIR ile ayni sinif). REQUIRE_ADMIN bunlari yukseltilmis surece aktarir.
+rem KAANUTIL_CALLER_CWD gercek bir ortam degiskenidir ve hedef betiklere de gecer: gorece
+rem bir -Config yolu launcher klasorune (pushd sonrasi calisma dizini) degil cagiranin
+rem klasorune gore cozulur (scripts\start.ps1, Resolve-WinUtilLaunchPath).
 set "SELF_CMD=%~f0"
-set "ELEV_CWD=%CD%"
+set "KAANUTIL_CALLER_CWD=%CD%"
 
 rem %* bir SET satirina genisletilmez: dis tirnaklar SET'in tirnagini kapatip
 rem &, | veya > karakterlerini ikinci bir CMD komutuna donusturebilir. Argumanlar
@@ -495,7 +498,7 @@ rem CALISMA DIZINI ACIKCA DISA AKTARILIR - '%CD%' ALT SURECE GECMEZ.
 rem '%CD%' cmd.exe'nin DINAMIK sozde degiskenidir; gercek bir ortam degiskeni
 rem DEGILDIR ve cocuk sureclere miras kalmaz. PowerShell tarafinda $env:CD
 rem bu yuzden NULL gelir ve Start-Process -WorkingDirectory PATLARDI.
-rem ELEV_CWD (cagiranin dizini) ve SELF_CMD betigin basinda, pushd'den ve delayed
+rem KAANUTIL_CALLER_CWD (cagiranin dizini) ve SELF_CMD betigin basinda, pushd'den ve delayed
 rem expansion'dan ONCE yakalanir; burada yeniden okunsalar launcher dizinini verir
 rem ve yoldaki '!' karakteri yutulurdu. Temizlenmezler: menuden ikinci yukseltme gerekir.
 
@@ -506,7 +509,7 @@ rem Onceki surum beklemeden 'exit 0' yapiyordu: sonuc kayboluyor ve cagiranin
 rem cmd penceresi kapaniyordu. Kodlar: 1223 UAC iptal, 740 yukseltme basarisiz,
 rem 4 argument guvenle aktarilamiyor (", %% veya ^ iceriyor); diger her kod
 rem yonetici penceresindeki islemin kendi sonucudur.
-"!PS51!" -NoProfile -NoLogo -ExecutionPolicy Bypass -Command "$q=[char]34;$cmdPath=$env:SELF_CMD;$workDir=$env:ELEV_CWD;if([string]::IsNullOrWhiteSpace($workDir) -or -not (Test-Path -LiteralPath $workDir)){$workDir=Split-Path -Parent $cmdPath};$values=New-Object System.Collections.Generic.List[string];if($env:ELEV_FROM_CLI -eq '1'){$n=[int]$env:KAANUTIL_ARG_COUNT;for($i=1;$i -le $n;$i++){$values.Add([Environment]::GetEnvironmentVariable('KAANUTIL_ARG_'+$i))}}elseif(-not [string]::IsNullOrWhiteSpace($env:ELEV_ARG)){$values.Add($env:ELEV_ARG)};foreach($v in @($values)+@($cmdPath)){if($v -match '[\x22\x25\x5E\r\n]'){[Console]::Error.WriteLine('Yukseltmede guvenle aktarilamayan karakter: '+$v);exit 4}};$quoted=@($values | ForEach-Object { $q+$_+$q });$line='/d /s /c '+$q+'set '+$q+'KAANUTIL_ELEVATED_CHILD=1'+$q+' & call '+$q+$cmdPath+$q+' '+($quoted -join ' ')+$q;try{$p=Start-Process -FilePath $env:ComSpec -ArgumentList $line -Verb RunAs -WorkingDirectory $workDir -Wait -PassThru -ErrorAction Stop;exit $p.ExitCode}catch{$w=$_.Exception;$cancelled=$false;while($null -ne $w){if($w -is [ComponentModel.Win32Exception] -and $w.NativeErrorCode -eq 1223){$cancelled=$true};$w=$w.InnerException};if($cancelled){exit 1223};[Console]::Error.WriteLine($_.Exception.Message);exit 740}"
+"!PS51!" -NoProfile -NoLogo -ExecutionPolicy Bypass -Command "$q=[char]34;$cmdPath=$env:SELF_CMD;$workDir=$env:KAANUTIL_CALLER_CWD;if([string]::IsNullOrWhiteSpace($workDir) -or -not (Test-Path -LiteralPath $workDir)){$workDir=Split-Path -Parent $cmdPath};$values=New-Object System.Collections.Generic.List[string];if($env:ELEV_FROM_CLI -eq '1'){$n=[int]$env:KAANUTIL_ARG_COUNT;for($i=1;$i -le $n;$i++){$values.Add([Environment]::GetEnvironmentVariable('KAANUTIL_ARG_'+$i))}}elseif(-not [string]::IsNullOrWhiteSpace($env:ELEV_ARG)){$values.Add($env:ELEV_ARG)};foreach($v in @($values)+@($cmdPath)){if($v -match '[\x22\x25\x5E\r\n]'){[Console]::Error.WriteLine('Yukseltmede guvenle aktarilamayan karakter: '+$v);exit 4}};$quoted=@($values | ForEach-Object { $q+$_+$q });$line='/d /s /c '+$q+'set '+$q+'KAANUTIL_ELEVATED_CHILD=1'+$q+' & call '+$q+$cmdPath+$q+' '+($quoted -join ' ')+$q;try{$p=Start-Process -FilePath $env:ComSpec -ArgumentList $line -Verb RunAs -WorkingDirectory $workDir -Wait -PassThru -ErrorAction Stop;exit $p.ExitCode}catch{$w=$_.Exception;$cancelled=$false;while($null -ne $w){if($w -is [ComponentModel.Win32Exception] -and $w.NativeErrorCode -eq 1223){$cancelled=$true};$w=$w.InnerException};if($cancelled){exit 1223};[Console]::Error.WriteLine($_.Exception.Message);exit 740}"
 rem ERRORLEVEL ILK SATIRDA YAKALANIR. 'set "VAR="' komutu ERRORLEVEL'i SIFIRLAR
 rem (olculdu: cmd /c exit 7 -> araya set girince !ERRORLEVEL! 0 okunur). Temizlik
 rem satirlari once gelirse PowerShell'in cikis kodu KAYBOLUR.

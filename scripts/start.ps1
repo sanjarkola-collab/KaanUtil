@@ -326,6 +326,56 @@ if (`$launch.ScriptPath) {
     return [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($bootstrap))
 }
 
+function Resolve-WinUtilLaunchPath {
+    <#
+        .SYNOPSIS
+            Absolute form of a path-like launch argument (-Config); URLs, rooted paths and ~ are left alone
+        .DESCRIPTION
+            A relative path means relative to where the caller was. KaanUtil-Baslat.cmd works from
+            its own folder and passes the caller's folder in KAANUTIL_CALLER_CWD; otherwise the
+            current location is the caller's. The elevated child starts in another folder, so the
+            path has to be absolute before it is forwarded.
+    #>
+    param([string]$Path)
+
+    if ([string]::IsNullOrWhiteSpace($Path) -or $Path -match '^[A-Za-z][A-Za-z0-9+.-]*://' -or
+        $Path.StartsWith('~') -or [IO.Path]::IsPathRooted($Path)) {
+        return $Path
+    }
+    $baseDirectory = $env:KAANUTIL_CALLER_CWD
+    if ([string]::IsNullOrWhiteSpace($baseDirectory) -or -not [IO.Directory]::Exists($baseDirectory)) {
+        $location = Get-Location
+        if ($location.Provider.Name -ne 'FileSystem') { return $Path }
+        $baseDirectory = $location.ProviderPath
+    }
+    return [IO.Path]::GetFullPath((Join-Path $baseDirectory $Path))
+}
+
+function Get-WinUtilElevationDirectory {
+    <#
+        .SYNOPSIS
+            The folder the elevated child should start in, or $null to let Windows pick (System32)
+        .DESCRIPTION
+            The current location, so the child sees what this process sees. A mapped network drive
+            (pushd of a UNC launcher folder) does not exist in the elevated logon session.
+    #>
+    $location = Get-Location
+    if ($location.Provider.Name -ne 'FileSystem') { return $null }
+    $directory = $location.ProviderPath
+    if ([string]::IsNullOrWhiteSpace($directory) -or $directory.StartsWith('\\') -or -not [IO.Directory]::Exists($directory)) { return $null }
+    try {
+        if ((New-Object System.IO.DriveInfo ([IO.Path]::GetPathRoot($directory))).DriveType -eq [IO.DriveType]::Network) { return $null }
+    } catch {
+        return $null
+    }
+    return $directory
+}
+
+if ($PSBoundParameters.ContainsKey('Config')) {
+    $Config = Resolve-WinUtilLaunchPath -Path $Config
+    $PSBoundParameters['Config'] = $Config
+}
+
 if (!([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
     Write-Output "KaanUtil Pro yonetici (Administrator) olarak calistirilmalidir. Yeniden baslatiliyor..."
     $elevationParameters = @{}
@@ -337,7 +387,17 @@ if (!([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]:
         }
     }
 
-    $powershellCmd = if (Get-Command pwsh -ErrorAction SilentlyContinue) { "pwsh" } else { "powershell" }
+    # The elevated child runs the host this process runs in, by full path. Looking "pwsh" up on
+    # PATH would elevate whatever pwsh.exe a user-writable PATH folder offers first, and would
+    # ignore a KAANUTIL_PS5=1 launch that deliberately chose Windows PowerShell 5.1.
+    $powershellCmd = Join-Path $PSHOME $(if ($PSVersionTable.PSEdition -eq 'Core') { 'pwsh.exe' } else { 'powershell.exe' })
+    if (-not (Test-Path -LiteralPath $powershellCmd -PathType Leaf)) {
+        $powershellCmd = Join-Path ([Environment]::SystemDirectory) 'WindowsPowerShell\v1.0\powershell.exe'
+    }
+    # Without -WorkingDirectory an elevated child starts in System32, where a relative path fails
+    $kaanElevationDirectory = Get-WinUtilElevationDirectory
+    $kaanElevationStart = @{}
+    if ($kaanElevationDirectory) { $kaanElevationStart['WorkingDirectory'] = $kaanElevationDirectory }
 
     # A headless caller is waiting on this process for an outcome, so the elevated run has to be
     # waited on and its code handed back. A terminal tab is skipped for the same reason: the
@@ -347,7 +407,7 @@ if (!([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]:
         # waiting on this process would read that as a successful run
         try {
             $elevationCommand = New-WinUtilElevationCommand -ScriptPath $PSCommandPath -Parameters $elevationParameters -Headless
-            $elevated = Start-Process $powershellCmd -ArgumentList @("-ExecutionPolicy", "Bypass", "-NoProfile", "-EncodedCommand", $elevationCommand) -Verb RunAs -Wait -PassThru -ErrorAction Stop
+            $elevated = Start-Process $powershellCmd -ArgumentList @("-ExecutionPolicy", "Bypass", "-NoProfile", "-EncodedCommand", $elevationCommand) -Verb RunAs -Wait -PassThru -ErrorAction Stop @kaanElevationStart
         } catch {
             Write-Host "Yonetici yetkisi reddedildi veya alinamadi: $($_.Exception.Message)" -ForegroundColor Red
             $global:LASTEXITCODE = 1
@@ -368,9 +428,9 @@ if (!([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]:
     $kaanElevationCode = 0
     try {
         if ($processCmd -eq "wt.exe") {
-            Start-Process $processCmd -ArgumentList "$powershellCmd -ExecutionPolicy Bypass -NoProfile -EncodedCommand $elevationCommand" -Verb RunAs -ErrorAction Stop
+            Start-Process $processCmd -ArgumentList "`"$powershellCmd`" -ExecutionPolicy Bypass -NoProfile -EncodedCommand $elevationCommand" -Verb RunAs -ErrorAction Stop @kaanElevationStart
         } else {
-            Start-Process $processCmd -ArgumentList @("-ExecutionPolicy", "Bypass", "-NoProfile", "-EncodedCommand", $elevationCommand) -Verb RunAs -ErrorAction Stop
+            Start-Process $processCmd -ArgumentList @("-ExecutionPolicy", "Bypass", "-NoProfile", "-EncodedCommand", $elevationCommand) -Verb RunAs -ErrorAction Stop @kaanElevationStart
         }
     } catch {
         Write-Host "Yonetici yetkisi alinamadi veya reddedildi: $($_.Exception.Message)" -ForegroundColor Red
