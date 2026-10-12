@@ -59,8 +59,9 @@ function Set-KaanWallpaper {
         $stateFile = Join-Path $backupDir "Wallpaper_original.json"
         if (-not (Test-Path -LiteralPath $stateFile)) {
             if (-not (Test-Path -LiteralPath $backupDir -PathType Container)) { New-Item -Path $backupDir -ItemType Directory -Force -ErrorAction Stop | Out-Null }
-            $current = (Get-ItemProperty -Path "HKCU:\Control Panel\Desktop" -Name "Wallpaper" -ErrorAction SilentlyContinue).Wallpaper
-            [pscustomobject]@{ Wallpaper = $current; SavedAt = (Get-Date).ToString('o') } |
+            # WallpaperStyle and TileWallpaper are overwritten below as well, so the undo needs them too
+            $current = Get-ItemProperty -Path "HKCU:\Control Panel\Desktop" -ErrorAction SilentlyContinue
+            [pscustomobject]@{ Wallpaper = $current.Wallpaper; WallpaperStyle = $current.WallpaperStyle; TileWallpaper = $current.TileWallpaper; SavedAt = (Get-Date).ToString('o') } |
                 ConvertTo-Json | Set-Content -LiteralPath $stateFile -Encoding UTF8 -ErrorAction Stop
         }
     } catch {
@@ -127,38 +128,7 @@ function Set-KaanWallpaper {
         }
     }
 
-    $cSharpCode = @"
-using System;
-using System.Runtime.InteropServices;
-
-public class KaanWallpaperNative {
-    public const int SPI_SETDESKWALLPAPER = 0x0014;
-    public const int SPIF_UPDATEINIFILE = 0x01;
-    public const int SPIF_SENDCHANGE = 0x02;
-
-    [DllImport("user32.dll", CharSet = CharSet.Auto, SetLastError = true)]
-    public static extern int SystemParametersInfo(int uAction, int uParam, string lpvParam, int fuWinIni);
-
-    public static bool Apply(string path) {
-        int result = SystemParametersInfo(SPI_SETDESKWALLPAPER, 0, path, SPIF_UPDATEINIFILE | SPIF_SENDCHANGE);
-        return result != 0;
-    }
-}
-"@
-    # Tip yalniz bir kez kaydedilir; ikinci Add-Type "tip zaten var" hatasi verir.
-    if (-not ("KaanWallpaperNative" -as [type])) {
-        try {
-            Add-Type -TypeDefinition $cSharpCode -ErrorAction Stop
-        } catch {
-            Write-KaanUiLog -Level "ERROR" -Component "Theme" -Message "Duvar kagidi C# yardimcisi derlenemedi: $($_.Exception.Message)"
-            return $false
-        }
-    }
-    if (-not ("KaanWallpaperNative" -as [type])) {
-        # Tip yoksa asagidaki [KaanWallpaperNative]::Apply cagrisi yakalanmamis
-        # istisna atardi; onceki surumde Add-Type -ErrorAction SilentlyContinue
-        # ile hata yutuldugu icin tam da bu oluyordu.
-        Write-KaanUiLog -Level "ERROR" -Component "Theme" -Message "Duvar kagidi yerel API tipi yuklenemedi; islem iptal edildi."
+    if (-not (Initialize-KaanWallpaperNative)) {
         return $false
     }
 
@@ -182,7 +152,8 @@ function Reset-KaanWallpaper {
     .DESCRIPTION
         Kural 4 geregi Set-KaanWallpaper icin calisan geri alma yolu.
         Kullanicinin onceki duvar kagidi yolu yedeklenmisse ona doner;
-        yoksa Windows'un varsayilan img0.jpg dosyasini uygular.
+        yoksa Windows'un varsayilan img0.jpg dosyasini uygular. Yedekte varsa
+        WallpaperStyle ve TileWallpaper da onceki degerlerine doner.
     #>
     [CmdletBinding()]
     param([switch]$DryRun)
@@ -198,6 +169,7 @@ function Reset-KaanWallpaper {
     }
 
     $target = $null
+    $state = $null
     if (Test-Path -LiteralPath $stateFile) {
         try {
             $state = Get-Content -LiteralPath $stateFile -Raw -Encoding UTF8 | ConvertFrom-Json
@@ -216,10 +188,18 @@ function Reset-KaanWallpaper {
     }
 
     try {
+        # Set-KaanWallpaper overwrote the style and tiling too; a backup older than that holds
+        # only the image and leaves them as they are
+        foreach ($valueName in @("WallpaperStyle", "TileWallpaper")) {
+            if ($null -ne $state -and $null -ne $state.$valueName) {
+                Set-ItemProperty -Path $desktopKey -Name $valueName -Value ([string]$state.$valueName) -Type String -Force -ErrorAction Stop
+            }
+        }
         Set-ItemProperty -Path $desktopKey -Name "Wallpaper" -Value $target -Type String -Force
-        if (-not ("KaanWallpaperNative" -as [type])) {
-            Write-KaanUiLog -Level "WARN" -Component "Theme" -Message "Yerel API tipi yuklu degil; oturum yenilendiginde uygulanacak."
-            return $true
+        # After a restart the type is not loaded yet; reporting success without applying left
+        # the old image on screen
+        if (-not (Initialize-KaanWallpaperNative)) {
+            return $false
         }
         $applied = [KaanWallpaperNative]::Apply($target)
         if ($applied) {
@@ -231,4 +211,48 @@ function Reset-KaanWallpaper {
         Write-KaanUiLog -Level "ERROR" -Component "Theme" -Message "Duvar kagidi geri alinamadi: $($_.Exception.Message)"
         return $false
     }
+}
+
+
+function Initialize-KaanWallpaperNative {
+    <#
+    .SYNOPSIS
+        Set-KaanWallpaper ve Reset-KaanWallpaper'in ortak SystemParametersInfo yardimcisini yukler.
+    .OUTPUTS
+        [bool] KaanWallpaperNative tipi kullanilabilir mi.
+    #>
+    # Tip yalniz bir kez kaydedilir; ikinci Add-Type "tip zaten var" hatasi verir.
+    if ("KaanWallpaperNative" -as [type]) { return $true }
+
+    $cSharpCode = @"
+using System;
+using System.Runtime.InteropServices;
+
+public class KaanWallpaperNative {
+    public const int SPI_SETDESKWALLPAPER = 0x0014;
+    public const int SPIF_UPDATEINIFILE = 0x01;
+    public const int SPIF_SENDCHANGE = 0x02;
+
+    [DllImport("user32.dll", CharSet = CharSet.Auto, SetLastError = true)]
+    public static extern int SystemParametersInfo(int uAction, int uParam, string lpvParam, int fuWinIni);
+
+    public static bool Apply(string path) {
+        int result = SystemParametersInfo(SPI_SETDESKWALLPAPER, 0, path, SPIF_UPDATEINIFILE | SPIF_SENDCHANGE);
+        return result != 0;
+    }
+}
+"@
+    try {
+        Add-Type -TypeDefinition $cSharpCode -ErrorAction Stop
+    } catch {
+        Write-KaanUiLog -Level "ERROR" -Component "Theme" -Message "Duvar kagidi C# yardimcisi derlenemedi: $($_.Exception.Message)"
+        return $false
+    }
+    if (-not ("KaanWallpaperNative" -as [type])) {
+        # Tip yoksa [KaanWallpaperNative]::Apply cagrisi yakalanmamis istisna atardi; onceki
+        # surumde Add-Type -ErrorAction SilentlyContinue ile hata yutuldugu icin tam da bu oluyordu.
+        Write-KaanUiLog -Level "ERROR" -Component "Theme" -Message "Duvar kagidi yerel API tipi yuklenemedi; islem iptal edildi."
+        return $false
+    }
+    return $true
 }
