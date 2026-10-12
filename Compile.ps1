@@ -275,9 +275,29 @@ try {
     $temporaryPath = $outputPath + ".tmp"
     [IO.File]::WriteAllText($temporaryPath, $compiledText, $writeEncoding)
     if ([IO.File]::Exists($outputPath)) {
-        [IO.File]::Copy($temporaryPath, $outputPath, $true)
+        # One filesystem operation, not Copy(overwrite): that truncates the target first, so an
+        # interruption (power loss, killed process, full disk) could leave a half-written
+        # KaanUtil.ps1 that is newer than every input and is therefore never rebuilt. The backup
+        # name is [NullString]::Value, not $null: PowerShell passes $null to a string parameter
+        # as "", and an empty backup path is rejected.
+        try {
+            [IO.File]::Replace($temporaryPath, $outputPath, [NullString]::Value)
+        } catch [System.IO.IOException] {
+            # Volumes without ReplaceFile support (some removable file systems) report an I/O
+            # error. Move-over by renaming the old build aside; a target that is merely in use
+            # fails here again, with the previous build still in place.
+            $previousBuild = $outputPath + ".bak"
+            if ([IO.File]::Exists($previousBuild)) { [IO.File]::Delete($previousBuild) }
+            [IO.File]::Move($outputPath, $previousBuild)
+            try {
+                [IO.File]::Move($temporaryPath, $outputPath)
+            } catch {
+                [IO.File]::Move($previousBuild, $outputPath)
+                throw
+            }
+            [IO.File]::Delete($previousBuild)
+        }
         $outputReplaced = $true
-        [IO.File]::Delete($temporaryPath)
     } else {
         [IO.File]::Move($temporaryPath, $outputPath)
         $outputReplaced = $true
