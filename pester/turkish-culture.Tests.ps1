@@ -164,6 +164,7 @@ Describe "Turkish culture (tr-TR) case-insensitive matching" {
 "@
             }
             . (Join-Path $script:repoRoot "functions\private\Find-AppsByNameOrDescription.ps1")
+            . (Join-Path $script:repoRoot "functions\private\ConvertTo-WinUtilSearchKey.ps1")
         }
 
         AfterAll {

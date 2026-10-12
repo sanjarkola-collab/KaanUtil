@@ -100,9 +100,17 @@
         }
 
         # Escape wildcard characters for literal matching
-        $escapedSearchString = [System.Management.Automation.WildcardPattern]::Escape($SearchString)
+        # Folded on both sides (ConvertTo-WinUtilSearchKey), so Turkish letters and case do not matter
+        $escapedSearchString = [System.Management.Automation.WildcardPattern]::Escape((ConvertTo-WinUtilSearchKey $SearchString))
         # CultureInvariant: under tr-TR -like folds 'I' to dotless 'ı', so 'iso' missed Rufus's 'ISO'
         $searchPattern = [System.Management.Automation.WildcardPattern]::new("*$escapedSearchString*", [System.Management.Automation.WildcardOptions]'IgnoreCase, CultureInvariant')
+        # Name, description and key are matched as one folded string (one lookup per app); the unit
+        # separator keeps a term from matching across two fields
+        $fieldSeparator = [string][char]0x1F
+        # Each app's text is folded once, then looked up: no function call per app per keystroke
+        if ($null -eq $script:WinUtilAppSearchKeys) {
+            $script:WinUtilAppSearchKeys = [System.Collections.Generic.Dictionary[string, string]]::new([StringComparer]::Ordinal)
+        }
 
         $sync.ItemsControl.Items | ForEach-Object {
             # Each item is a StackPanel container with Children[0] = label, Children[1] = WrapPanel
@@ -123,10 +131,17 @@
 
                     if ($null -ne $appEntry) {
                         $categoryMatch = -not $hasCategories -or $activeCategories -contains $appEntry.Category
-                        $textMatch = -not $hasSearch -or
-                            $searchPattern.IsMatch([string]$appEntry.Content) -or
-                            $searchPattern.IsMatch([string]$appEntry.Description) -or
-                            $searchPattern.IsMatch([string]$appTag)
+                        $textMatch = $true
+                        if ($hasSearch) {
+                            # Keyed by the text itself, so an entry that changes is folded again
+                            $appSearchText = "{0}$fieldSeparator{1}$fieldSeparator{2}" -f $appEntry.Content, $appEntry.Description, $appTag
+                            $appSearchKey = $null
+                            if (-not $script:WinUtilAppSearchKeys.TryGetValue($appSearchText, [ref]$appSearchKey)) {
+                                $appSearchKey = ConvertTo-WinUtilSearchKey $appSearchText
+                                if ($script:WinUtilAppSearchKeys.Count -lt 20000) { $script:WinUtilAppSearchKeys[$appSearchText] = $appSearchKey }
+                            }
+                            $textMatch = $searchPattern.IsMatch($appSearchKey)
+                        }
 
                         if ($categoryMatch -and $textMatch) {
                             $appControl.Visibility = [Windows.Visibility]::Visible

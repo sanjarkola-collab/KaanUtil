@@ -112,6 +112,7 @@ namespace Windows.Controls
 
     . (Join-Path $script:repoRoot "functions\private\Find-AppsByNameOrDescription.ps1")
     . (Join-Path $script:repoRoot "functions\private\Find-TweaksByNameOrDescription.ps1")
+    . (Join-Path $script:repoRoot "functions\private\ConvertTo-WinUtilSearchKey.ps1")
 
     function script:New-WinUtilSearchCollection {
         return ,[System.Collections.ArrayList]::new()
@@ -533,6 +534,26 @@ Describe "Find-TweaksByNameOrDescription" {
         $category.Border.Visibility | Should -Be ([Windows.Visibility]::Collapsed)
         $category.Label.Visibility | Should -Be ([Windows.Visibility]::Collapsed)
         $item.Visibility | Should -Be ([Windows.Visibility]::Collapsed)
+    }
+
+    It "matches Turkish letters however they are typed" {
+        # A label with Turkish letters ("Gorev Cubugu" spelled properly) and one in plain ASCII
+        $taskbarItem = New-WinUtilTweakCheckboxItem -Content "G$([char]0x00F6)rev $([char]0x00C7)ubu$([char]0x011F)u Simgesi" -ToolTip "Taskbar"
+        $asciiItem = New-WinUtilTweakCheckboxItem -Content "Gizli Dosyalari Goster" -ToolTip "Explorer"
+        $category = New-WinUtilTweakCategory -Label "- Tercihler" -Items @($taskbarItem, $asciiItem)
+        $panel = New-WinUtilTweakPanel -Categories @($category)
+        New-WinUtilTweakSearchContext -TweaksPanel $panel
+
+        Find-TweaksByNameOrDescription -SearchString "gorev cubugu"
+
+        $taskbarItem.Visibility | Should -Be ([Windows.Visibility]::Visible)
+        $asciiItem.Visibility | Should -Be ([Windows.Visibility]::Collapsed)
+
+        # Typed on a Turkish keyboard (dotless i, capital O umlaut) against the ASCII label
+        Find-TweaksByNameOrDescription -SearchString "dosyalar$([char]0x0131) G$([char]0x00D6)STER"
+
+        $taskbarItem.Visibility | Should -Be ([Windows.Visibility]::Collapsed)
+        $asciiItem.Visibility | Should -Be ([Windows.Visibility]::Visible)
     }
 
     It "searches the AppX panel when AppX is the current tab" {
