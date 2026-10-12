@@ -37,7 +37,7 @@ function Save-KaanUpdateTaskState {
     }
 
     try {
-        $entries = New-Object System.Collections.Generic.List[object]
+        $entries = [System.Collections.Generic.List[object]]::new()
         foreach ($taskPath in $TaskPaths) {
             foreach ($task in @(Get-ScheduledTask -TaskPath $taskPath -ErrorAction SilentlyContinue)) {
                 $entries.Add([ordered]@{
@@ -60,10 +60,11 @@ function Save-KaanUpdateTaskState {
         }
 
         # PS 5.1 ConvertTo-Json, icinde OrderedDictionary olan bir List[object]'i
-        # SERILESTIREMEZ ("Bagimsiz degisken turleri eslesmiyor"); duz @() kullanilir.
+        # SERILESTIREMEZ ("Bagimsiz degisken turleri eslesmiyor"); duz dizi verilir. ToArray():
+        # Windows PowerShell 5.1.26100'de New-Object ile kurulan bir List[object] uzerinde @() de ayni hatayi verir.
         $payload = [ordered]@{
             SavedAtUtc = (Get-Date).ToUniversalTime().ToString("o")
-            Tasks      = @($entries)
+            Tasks      = $entries.ToArray()
         }
         $payload | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $statePath -Encoding UTF8 -ErrorAction Stop
         Write-WinUtilLog -Component "Updates" -Message "$($entries.Count) zamanlanmis gorevin onceki durumu kaydedildi."
