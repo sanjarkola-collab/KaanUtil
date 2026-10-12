@@ -38,4 +38,190 @@ Describe "New-KaanSystemSnapshot version" {
 
         (New-KaanSystemSnapshot -OutputPath $script:outPath).Snapshot.KaanUtilVersion | Should -Be 'unknown'
     }
+
+    It "creates no snapshot directory in DryRun" {
+        $global:sync = [hashtable]::Synchronized(@{ DryRun = $false })
+        $savedProgramData = $env:ProgramData
+        $env:ProgramData = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
+        try {
+            $result = New-KaanSystemSnapshot -DryRun
+
+            $result.Sha256 | Should -Be 'DryRun'
+            Test-Path -LiteralPath (Join-Path $env:ProgramData 'KaanToolbox') | Should -BeFalse
+        } finally {
+            $env:ProgramData = $savedProgramData
+        }
+    }
+}
+
+# A value that did not exist when the snapshot was taken is recorded as '__ABSENT__'; $null is
+# kept for "could not be read". Without the marker, Nagle values Optimize-KaanNetworkLatency
+# creates (absent by default) could never be removed by a restore.
+Describe "New-KaanSystemSnapshot absent values" {
+    BeforeEach {
+        $global:sync = [hashtable]::Synchronized(@{ DryRun = $true; version = '26.10.01' })
+        $script:interfaceRoot = 'HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters\Interfaces'
+        Mock Get-NetAdapter { }
+        Mock Get-NetQosPolicy { }
+        Mock Get-CimInstance { }
+        Mock Write-Host { }
+        Mock Test-Path { $true } -ParameterFilter { $LiteralPath -like 'HKLM:\*' }
+        # Only Win32PrioritySeparation exists; every other value the snapshot reads is absent
+        Mock Get-ItemProperty { [pscustomobject]@{ Win32PrioritySeparation = 38 } }
+        Mock Get-ChildItem {
+            [pscustomobject]@{ PSChildName = '{11111111-2222-3333-4444-555555555555}'; PSPath = "$script:interfaceRoot\{11111111-2222-3333-4444-555555555555}" }
+        } -ParameterFilter { $LiteralPath -eq $script:interfaceRoot }
+    }
+
+    It "records a missing value as __ABSENT__ and an existing one as its value" {
+        $keys = (New-KaanSystemSnapshot -OutputPath (Join-Path $TestDrive 'absent.json')).Snapshot.RegistryKeys
+
+        $keys.Win32PrioritySeparation | Should -Be 38
+        $keys.NetworkThrottlingIndex | Should -Be '__ABSENT__'
+        @($keys.NagleInterfaces).Count | Should -Be 1
+        $keys.NagleInterfaces[0].TcpAckFrequency | Should -Be '__ABSENT__'
+        $keys.NagleInterfaces[0].TCPNoDelay | Should -Be '__ABSENT__'
+    }
+
+    It "records a value it could not read as null, not as absent" {
+        Mock Get-ItemProperty { throw [System.UnauthorizedAccessException]::new('denied') }
+
+        $keys = (New-KaanSystemSnapshot -OutputPath (Join-Path $TestDrive 'unreadable.json')).Snapshot.RegistryKeys
+
+        $keys.NetworkThrottlingIndex | Should -BeNullOrEmpty
+        @($keys.NagleInterfaces).Count | Should -Be 0
+    }
+
+    It "records QoS as unknown, not as none, when the policies cannot be read" {
+        Mock Get-NetQosPolicy { throw 'QoS unavailable' }
+
+        $snapshot = (New-KaanSystemSnapshot -OutputPath (Join-Path $TestDrive 'qos.json')).Snapshot
+
+        $snapshot.Contains('QosPolicies') | Should -BeTrue
+        $null -eq $snapshot.QosPolicies | Should -BeTrue
+    }
+}
+
+Describe "Restore-KaanSystemSnapshotV2 absent values and QoS" {
+    BeforeAll {
+        . (Join-Path $script:repoRoot "functions\public\Restore-KaanSystemSnapshotV2.ps1")
+        . (Join-Path $script:repoRoot "functions\private\New-KaanResult.ps1")
+        foreach ($name in @('Get-NetQosPolicy', 'Remove-NetQosPolicy', 'New-NetQosPolicy')) {
+            New-Item -Path "function:script:$name" -Value ([scriptblock]::Create('[CmdletBinding(SupportsShouldProcess)] param($Name, $DSCPValue, $NetworkProfile, $AppPathNameMatchCondition, $IPProtocolMatchCondition)')) -Force | Out-Null
+        }
+
+        # The file New-KaanSystemSnapshot writes, with the hash Restore-KaanSystemSnapshotV2 checks
+        function script:Write-TestSnapshot {
+            param([System.Collections.IDictionary]$State, [string]$Path)
+            $stateObject = ($State | ConvertTo-Json -Depth 8) | ConvertFrom-Json
+            $bytes = [System.Text.Encoding]::UTF8.GetBytes(($stateObject | ConvertTo-Json -Depth 8))
+            $hash = [BitConverter]::ToString([System.Security.Cryptography.SHA256]::Create().ComputeHash($bytes)).Replace('-', '')
+            $payload = [ordered]@{ Header = [ordered]@{ Format = 'KaanUtil-SystemSnapshot-v3'; Sha256 = $hash }; State = $stateObject }
+            [System.IO.File]::WriteAllText($Path, ($payload | ConvertTo-Json -Depth 10), [System.Text.UTF8Encoding]::new($true))
+        }
+
+        function script:New-TestState {
+            param($NetworkThrottlingIndex, $Nagle, $QosPolicies)
+            [ordered]@{
+                RegistryKeys = [ordered]@{
+                    Win32PrioritySeparation = $null; MMCSS_SystemResponsiveness = $null; MMCSS_Games_GpuPriority = $null
+                    MMCSS_Games_Priority = $null; MMCSS_Games_SchedulingCategory = $null; MMCSS_Games_SFIOPriority = $null
+                    NetworkThrottlingIndex = $NetworkThrottlingIndex; NagleInterfaces = @($Nagle)
+                    DisablePagingExecutive = $null; LargeSystemCache = $null
+                }
+                BcdSettings = [ordered]@{ BcdReadable = $false }
+                NetworkAdapterProps = @()
+                ServiceStates = [ordered]@{}
+                PowerPlan = [ordered]@{ ActiveGuid = $null }
+                QosPolicies = $QosPolicies
+            }
+        }
+    }
+
+    BeforeEach {
+        $global:sync = [hashtable]::Synchronized(@{ DryRun = $false })
+        $script:snapshotPath = Join-Path $TestDrive "Snapshot_$([guid]::NewGuid().ToString('N')).json"
+        $script:guid = '{11111111-2222-3333-4444-555555555555}'
+        $script:profilePath = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile'
+        $script:ifPath = "HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters\Interfaces\$script:guid"
+        # What the tweaks left behind: values that did not exist before, and a later QoS policy
+        $script:registry = @{
+            "$script:profilePath|NetworkThrottlingIndex" = 4294967295
+            "$script:ifPath|TcpAckFrequency" = 1
+            "$script:ifPath|TCPNoDelay" = 1
+        }
+        $script:livePolicies = [System.Collections.Generic.List[string]]::new()
+        $script:livePolicies.Add('KaanQoS-Game')
+        $script:livePolicies.Add('Corporate-Voice')
+
+        Mock Write-Host { }
+        Mock Write-KaanUiLog { }
+        Mock Test-Path { $true } -ParameterFilter { $LiteralPath -like 'HKLM:\*' }
+        Mock Get-ItemProperty {
+            # -Name binds as string[]
+            $valueName = [string]@($Name)[0]
+            $key = "$LiteralPath|$valueName"
+            if (-not $script:registry.ContainsKey($key)) { throw "Property $valueName does not exist at path $LiteralPath." }
+            [pscustomobject]@{ $valueName = $script:registry[$key] }
+        }
+        Mock Set-ItemProperty { $script:registry["$LiteralPath|$Name"] = $Value }
+        Mock Remove-ItemProperty { $script:registry.Remove("$LiteralPath|$Name") }
+        Mock New-Item { }
+        Mock Get-NetQosPolicy {
+            foreach ($policy in $script:livePolicies) {
+                if (-not $Name -or $policy -eq $Name) { [pscustomobject]@{ Name = $policy } }
+            }
+        }
+        Mock Remove-NetQosPolicy { [void]$script:livePolicies.Remove($Name) }
+        Mock New-NetQosPolicy { $script:livePolicies.Add($Name) }
+    }
+
+    It "removes values that were absent and KaanQoS policies created after the snapshot" {
+        $nagle = [ordered]@{ InterfaceGuid = $script:guid; TcpAckFrequency = '__ABSENT__'; TCPNoDelay = '__ABSENT__' }
+        Write-TestSnapshot -Path $script:snapshotPath -State (New-TestState -NetworkThrottlingIndex '__ABSENT__' -Nagle $nagle -QosPolicies @())
+
+        $result = Restore-KaanSystemSnapshotV2 -SnapshotPath $script:snapshotPath
+
+        $result.Success | Should -BeTrue
+        $result.Changed | Should -BeTrue
+        $script:registry.Count | Should -Be 0
+        @($script:livePolicies) | Should -Be @('Corporate-Voice')
+        Should -Invoke Set-ItemProperty -Times 0 -Exactly
+        Should -Invoke New-Item -Times 0 -Exactly
+    }
+
+    It "restores when only the Nagle values differ" {
+        $script:registry.Remove("$script:profilePath|NetworkThrottlingIndex")
+        $nagle = [ordered]@{ InterfaceGuid = $script:guid; TcpAckFrequency = '__ABSENT__'; TCPNoDelay = '__ABSENT__' }
+        Write-TestSnapshot -Path $script:snapshotPath -State (New-TestState -NetworkThrottlingIndex '__ABSENT__' -Nagle $nagle -QosPolicies $null)
+
+        (Restore-KaanSystemSnapshotV2 -SnapshotPath $script:snapshotPath).Changed | Should -BeTrue
+
+        $script:registry.Count | Should -Be 0
+    }
+
+    It "leaves alone what an older snapshot recorded as null, and QoS it could not read" {
+        $nagle = [ordered]@{ InterfaceGuid = $script:guid; TcpAckFrequency = 1; TCPNoDelay = $null }
+        Write-TestSnapshot -Path $script:snapshotPath -State (New-TestState -NetworkThrottlingIndex $null -Nagle $nagle -QosPolicies $null)
+
+        $result = Restore-KaanSystemSnapshotV2 -SnapshotPath $script:snapshotPath
+
+        $result.Success | Should -BeTrue
+        $result.Changed | Should -BeFalse
+        $script:registry.Count | Should -Be 3
+        @($script:livePolicies) | Should -Be @('KaanQoS-Game', 'Corporate-Voice')
+        Should -Invoke Remove-ItemProperty -Times 0 -Exactly
+        Should -Invoke Remove-NetQosPolicy -Times 0 -Exactly
+    }
+
+    It "still refuses a snapshot whose state was edited after it was written" {
+        Write-TestSnapshot -Path $script:snapshotPath -State (New-TestState -NetworkThrottlingIndex '__ABSENT__' -Nagle @() -QosPolicies @())
+        $text = [System.IO.File]::ReadAllText($script:snapshotPath) -replace '"__ABSENT__"', '0'
+        [System.IO.File]::WriteAllText($script:snapshotPath, $text, [System.Text.UTF8Encoding]::new($true))
+
+        (Restore-KaanSystemSnapshotV2 -SnapshotPath $script:snapshotPath).Success | Should -BeFalse
+
+        $script:registry.Count | Should -Be 3
+        Should -Invoke Remove-ItemProperty -Times 0 -Exactly
+    }
 }

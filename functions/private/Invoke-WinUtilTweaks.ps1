@@ -72,14 +72,13 @@ function Invoke-WinUtilTweaks {
 
         # The check for !($undo) is required, without it the script will throw an error for accessing unavailable member, which's the 'OriginalService' Property
             if ($KeepServiceStartup -AND !($undo)) {
-                try {
-                    # Check if the service exists
-                    $service = Get-Service -Name $psitem.Name -ErrorAction Stop
-                    if(!($service.StartType.ToString() -eq $psitem.$($values.OriginalService))) {
-                        $changeservice = $false
-                    }
-                } catch [System.ServiceProcess.ServiceNotFoundException] {
+                # Check if the service exists. A typed catch on a missing service named a type
+                # .NET does not have, so a Home edition without CscService aborted the whole batch.
+                $service = Get-Service -Name $psitem.Name -ErrorAction SilentlyContinue
+                if ($null -eq $service) {
                     Write-Warning "Service $($psitem.Name) was not found."
+                } elseif(!($service.StartType.ToString() -eq $psitem.$($values.OriginalService))) {
+                    $changeservice = $false
                 }
             }
 
@@ -90,7 +89,15 @@ function Invoke-WinUtilTweaks {
     }
     if ($sync.configs.tweaks.$CheckBox.registry) {
         $sync.configs.tweaks.$CheckBox.registry | Where-Object { -not $psitem.Values } | ForEach-Object {
-            Set-WinUtilRegistry -Name $psitem.Name -Path $psitem.Path -Type $psitem.Type -Value $psitem.$($values.registry)
+            # One refused value must not stop the remaining entries and tweaks. The error count
+            # still marks this tweak and its job as failed.
+            try {
+                Set-WinUtilRegistry -Name $psitem.Name -Path $psitem.Path -Type $psitem.Type -Value $psitem.$($values.registry)
+            } catch {
+                if ($_.Exception.Data["WinUtilErrorReported"] -ne $true) {
+                    Write-WinUtilErrorRecord -ErrorRecord $_ -Component "Tweaks" -Context "$action tweak $CheckBox"
+                }
+            }
         }
     }
     if ($sync.configs.tweaks.$CheckBox.$($values.ScriptType)) {

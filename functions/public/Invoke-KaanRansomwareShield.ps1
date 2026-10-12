@@ -2,15 +2,19 @@
     Join-Path "$env:ProgramData\KaanToolbox\state" "ransomware-shield.json"
 }
 
-# Kalkanin degistirdigi Defender tercihleri ve hedef degerleri.
-# Tamsayi karsiliklari: CFA 1=Enabled, NetworkProtection 1=Enabled,
-# CloudBlockLevel 2=High, SubmitSamplesConsent 1=SendSafeSamples.
-$script:KaanRansomwareShieldTargets = [ordered]@{
-    EnableControlledFolderAccess = 1
-    EnableNetworkProtection      = 1
-    CloudBlockLevel              = 2
-    CloudExtendedTimeout         = 50
-    SubmitSamplesConsent         = 1
+function Get-KaanRansomwareShieldTarget {
+    # Kalkanin degistirdigi Defender tercihleri ve hedef degerleri.
+    # Tamsayi karsiliklari: CFA 1=Enabled, NetworkProtection 1=Enabled,
+    # CloudBlockLevel 2=High, SubmitSamplesConsent 1=SendSafeSamples.
+    # Dosya duzeyinde bir $script: degiskeni yalniz ana betik kapsaminda yasar; runspace'ler
+    # yalniz fonksiyonlari tasir ve orada $null gorup kalkani hicbir ayar yazmadan "aktif" sayardi.
+    [ordered]@{
+        EnableControlledFolderAccess = 1
+        EnableNetworkProtection      = 1
+        CloudBlockLevel              = 2
+        CloudExtendedTimeout         = 50
+        SubmitSamplesConsent         = 1
+    }
 }
 
 function Read-KaanRansomwareShieldState {
@@ -87,6 +91,8 @@ function Invoke-KaanRansomwareShield {
         return $true
     }
 
+    $targets = Get-KaanRansomwareShieldTarget
+
     try {
         $preference = Get-MpPreference -ErrorAction Stop
     } catch {
@@ -99,7 +105,7 @@ function Invoke-KaanRansomwareShield {
     $state = Read-KaanRansomwareShieldState
     if ($null -eq $state) {
         $original = [ordered]@{}
-        foreach ($name in $script:KaanRansomwareShieldTargets.Keys) {
+        foreach ($name in $targets.Keys) {
             $original[$name] = if ($null -ne $preference.$name) { [int]$preference.$name } else { $null }
         }
         $state = [pscustomobject]@{ Version = 1; Original = [pscustomobject]$original; AddedApplications = @() }
@@ -156,8 +162,8 @@ function Invoke-KaanRansomwareShield {
     }
     Write-KaanUiLog -Level "INFO" -Component "RansomShield" -Message "Denetimli Klasor Erisimi izin listesine $registered mesru arac eklendi (yapay zeka ajanlari, IDE'ler, gelistirme araclari)."
 
-    foreach ($name in $script:KaanRansomwareShieldTargets.Keys) {
-        $parameters = @{ $name = $script:KaanRansomwareShieldTargets[$name]; ErrorAction = 'Stop' }
+    foreach ($name in $targets.Keys) {
+        $parameters = @{ $name = $targets[$name]; ErrorAction = 'Stop' }
         try {
             Set-MpPreference @parameters
         } catch {
@@ -169,8 +175,8 @@ function Invoke-KaanRansomwareShield {
     $notApplied = New-Object System.Collections.Generic.List[string]
     try {
         $after = Get-MpPreference -ErrorAction Stop
-        foreach ($name in $script:KaanRansomwareShieldTargets.Keys) {
-            if ($null -eq $after.$name -or [int]$after.$name -ne $script:KaanRansomwareShieldTargets[$name]) { $notApplied.Add($name) }
+        foreach ($name in $targets.Keys) {
+            if ($null -eq $after.$name -or [int]$after.$name -ne $targets[$name]) { $notApplied.Add($name) }
         }
     } catch {
         Write-KaanUiLog -Level "ERROR" -Component "RansomShield" -Message "Defender tercihleri dogrulama icin okunamadi: $($_.Exception.Message)"

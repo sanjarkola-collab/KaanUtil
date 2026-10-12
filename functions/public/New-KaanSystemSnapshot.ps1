@@ -40,7 +40,8 @@
     if ([string]::IsNullOrWhiteSpace($OutputPath)) {
         $stamp = Get-Date -Format 'yyyyMMdd_HHmmss'
         $snapshotDir = Join-Path $env:ProgramData 'KaanToolbox\Snapshots'
-        if (-not (Test-Path -LiteralPath $snapshotDir)) {
+        # DryRun writes nothing, not even the directory
+        if (-not $isDryRun -and -not (Test-Path -LiteralPath $snapshotDir)) {
             New-Item -ItemType Directory -Path $snapshotDir -Force | Out-Null
         }
         $OutputPath = Join-Path $snapshotDir "Snapshot_$stamp.json"
@@ -53,9 +54,14 @@
     # =========================================================================
     function Read-KaanRegValue {
         param([string]$Path, [string]$Name)
+        # A value that does not exist is recorded as '__ABSENT__', so the restore can remove one a
+        # tweak created later (Nagle values are absent by default). $null still means "could
+        # not be read" and the restore leaves it alone.
         try {
-            $val = Get-ItemProperty -LiteralPath $Path -Name $Name -ErrorAction Stop
-            return $val.$Name
+            if (-not (Test-Path -LiteralPath $Path)) { return '__ABSENT__' }
+            $property = (Get-ItemProperty -LiteralPath $Path -ErrorAction Stop).PSObject.Properties[$Name]
+            if ($null -eq $property) { return '__ABSENT__' }
+            return $property.Value
         } catch {
             return $null
         }
@@ -261,7 +267,9 @@
     # =========================================================================
     $qosPolicies = @()
     try {
-        $policies = Get-NetQosPolicy -ErrorAction SilentlyContinue | Where-Object { $_.Name -like 'KaanQoS-*' }
+        # An empty list makes the restore remove every KaanQoS-* policy, so a failed read must
+        # not look like "none": it is recorded as $null and the restore leaves QoS alone
+        $policies = Get-NetQosPolicy -ErrorAction Stop | Where-Object { $_.Name -like 'KaanQoS-*' }
         foreach ($pol in $policies) {
             $qosPolicies += [ordered]@{
                 Name               = $pol.Name
@@ -273,6 +281,7 @@
             }
         }
     } catch {
+        $qosPolicies = $null
         Write-KaanUiLog -Level "WARN" -Component "SystemSnapshot" -Message "QoS politikalari okunamadi: $($_.Exception.Message)"
     }
 

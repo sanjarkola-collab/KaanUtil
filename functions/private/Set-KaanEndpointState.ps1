@@ -2,10 +2,13 @@
     Join-Path "$env:ProgramData\KaanToolbox\state" "endpoint-hardening.json"
 }
 
-# WDigest kimlik onbellegi ayni Lsa anahtarinda DEGIL ayri bir kovada tutulur:
-# farkli bir kayit defteri yolunda yasar ve LSA geri alma islemi WDigest'i
-# yanlislikla silmemelidir.
-$script:KaanWDigestPath = "HKLM:\SYSTEM\CurrentControlSet\Control\SecurityProviders\WDigest"
+function Get-KaanWDigestPath {
+    # WDigest kimlik onbellegi ayni Lsa anahtarinda DEGIL ayri bir kovada tutulur:
+    # farkli bir kayit defteri yolunda yasar ve LSA geri alma islemi WDigest'i
+    # yanlislikla silmemelidir. Dosya duzeyinde bir $script: degiskeni runspace'lere
+    # tasinmaz; orada $null olur ve Get-ItemProperty -Path $null LSA korumasini dusururdu.
+    "HKLM:\SYSTEM\CurrentControlSet\Control\SecurityProviders\WDigest"
+}
 
 function Test-KaanRiskyExclusionPath {
     # Tek tanim: Invoke-KaanEndpointHardening -ClearRiskyExclusions neyi kaldirir, kayit ve geri
@@ -213,7 +216,7 @@ function Save-KaanEndpointState {
     }
 
     if ($IncludeWDigest) {
-        $wdProperties = Get-ItemProperty -Path $script:KaanWDigestPath -ErrorAction SilentlyContinue
+        $wdProperties = Get-ItemProperty -Path (Get-KaanWDigestPath) -ErrorAction SilentlyContinue
         foreach ($name in @("UseLogonCredential")) {
             if ($state.WDigest.ContainsKey($name)) { continue }
             $property = if ($wdProperties) { $wdProperties.PSObject.Properties[$name] } else { $null }
@@ -337,9 +340,9 @@ function Restore-KaanEndpointState {
             }
             try {
                 if ([bool]$saved.Exists) {
-                    Set-ItemProperty -Path $script:KaanWDigestPath -Name $name -Type DWord -Value ([int]$saved.Value) -Force -ErrorAction Stop
+                    Set-ItemProperty -Path (Get-KaanWDigestPath) -Name $name -Type DWord -Value ([int]$saved.Value) -Force -ErrorAction Stop
                 } else {
-                    Remove-ItemProperty -Path $script:KaanWDigestPath -Name $name -Force -ErrorAction SilentlyContinue
+                    Remove-ItemProperty -Path (Get-KaanWDigestPath) -Name $name -Force -ErrorAction SilentlyContinue
                 }
                 $state.WDigest.Remove($name)
             } catch {

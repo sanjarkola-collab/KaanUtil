@@ -6,7 +6,7 @@ function Reset-KaanPagefile {
         Kural 4 geri alma simetrisi geregi Set-KaanPagefile'in tam karsiti. Set-KaanPagefile
         ilk calismada Pagefile_original.json'a onceki durumu yazar; bu kayit varsa AYNEN geri
         yuklenir: otomatik yonetim acik idiyse acilir, kapaliysa onceki sayfa dosyalari ayni ad ve
-        boyutlarla yeniden olusturulur. Basarili geri yuklemeden sonra kayit silinir, bir sonraki
+        boyutlarla yeniden olusturulur (hic sayfa dosyasi yoktuysa hicbiri olusturulmaz). Basarili geri yuklemeden sonra kayit silinir, bir sonraki
         Set-KaanPagefile o anki durumu yeniden yedekler. Kayit yoksa Windows otomatik yonetimine
         donulur.
     .PARAMETER DryRun
@@ -39,7 +39,9 @@ function Reset-KaanPagefile {
         } else {
             Write-KaanUiLog -Level "INFO" -Component "Pagefile" -Message "Onceki sayfa dosyasi yedegi yok; Windows otomatik yonetimine donuluyor."
         }
-        $restoreManual = $null -ne $original -and $original.AutomaticManagedPagefile -eq $false -and @($original.OriginalPageFiles | Where-Object { $_.Name }).Count -gt 0
+        # Automatic management off with no page file at all is a state of its own: falling back to
+        # automatic management would create a page file that never existed
+        $restoreManual = $null -ne $original -and $original.AutomaticManagedPagefile -eq $false
 
         # Ozel ayarlanmis PageFileSetting nesnelerini temizle
         $settings = Get-CimInstance -ClassName Win32_PageFileSetting -ErrorAction SilentlyContinue
@@ -63,6 +65,7 @@ function Reset-KaanPagefile {
                 } -ErrorAction Stop | Out-Null
             }
             $restoredText = (@($original.OriginalPageFiles | Where-Object { $_.Name }) | ForEach-Object { "$($_.Name) $($_.InitialSize)-$($_.MaximumSize) MB" }) -join ', '
+            if ([string]::IsNullOrEmpty($restoredText)) { $restoredText = "sayfa dosyasi yok (otomatik yonetim kapali)" }
             Write-KaanUiLog -Level "SUCCESS" -Component "Pagefile" -Message "Onceki sayfa dosyasi ayari geri yuklendi: $restoredText. Yeniden baslatma sonrasi etkinlesir."
         } else {
             # Otomatik sayfa dosyasi yonetimini yeniden etkinlestir

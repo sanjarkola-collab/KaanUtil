@@ -37,6 +37,9 @@ BeforeAll {
     function Write-WinUtilLog {
         param($Message, $Level, $Component)
     }
+    function Write-WinUtilErrorRecord {
+        param($ErrorRecord, $Component, $Context, [switch]$DetailOnly)
+    }
     function Start-WinUtilJob {
         param([string]$Name, [scriptblock]$ScriptBlock, [hashtable]$Parameters, [string]$Description, [switch]$DisableAppList)
     }
@@ -69,6 +72,13 @@ BeforeAll {
                 InvokeScript = @("Write-Output 'apply tweak'")
                 UndoScript = @("Write-Output 'undo tweak'")
                 appx = @("Microsoft.ExampleApp")
+            }
+            WPFTweaksTwoValues = [pscustomobject]@{
+                registry = @(
+                    [pscustomobject]@{ Path = "HKCU:\Software\WinUtilTest"; Name = "Refused"; Type = "DWord"; Value = "0"; OriginalValue = "1" }
+                    [pscustomobject]@{ Path = "HKCU:\Software\WinUtilTest"; Name = "Accepted"; Type = "DWord"; Value = "0"; OriginalValue = "1" }
+                )
+                InvokeScript = @("Write-Output 'apply tweak'")
             }
             WPFTweaksServiceOnly = [pscustomobject]@{
                 service = @(
@@ -114,7 +124,7 @@ Describe "Invoke-WinUtilTweaks" {
         Invoke-WinUtilTweaks -CheckBox "WPFTweaksExample"
 
         Should -Invoke -CommandName Get-Service -Times 1 -Exactly -ParameterFilter {
-            $Name -eq "DiagTrack" -and $ErrorAction -eq "Stop"
+            $Name -eq "DiagTrack" -and $ErrorAction -eq "SilentlyContinue"
         }
         Should -Invoke -CommandName Set-WinUtilService -Times 1 -Exactly -ParameterFilter {
             $Name -eq "DiagTrack" -and $StartupType -eq "Disabled"
@@ -170,6 +180,46 @@ Describe "Invoke-WinUtilTweaks" {
         Should -Invoke -CommandName Set-WinUtilService -Times 0 -Exactly
     }
 
+    # Windows Home has no CscService. The old typed catch named a type .NET does not have, so
+    # the missing service raised "Unable to find type" and aborted the whole batch.
+    It "warns about a missing service and still runs the rest of the tweak" {
+        Mock Get-Service { } -ParameterFilter { $Name -eq "DiagTrack" }
+
+        { Invoke-WinUtilTweaks -CheckBox "WPFTweaksExample" } | Should -Not -Throw
+
+        Should -Invoke -CommandName Write-Warning -Times 1 -Exactly -ParameterFilter { $Message -eq "Service DiagTrack was not found." }
+        Should -Invoke -CommandName Set-WinUtilService -Times 1 -Exactly
+        Should -Invoke -CommandName Set-WinUtilRegistry -Times 1 -Exactly
+        Should -Invoke -CommandName Invoke-WinUtilScript -Times 1 -Exactly
+    }
+
+    It "carries on after a refused registry value without logging it a second time" {
+        Mock Write-WinUtilErrorRecord { }
+        Mock Set-WinUtilRegistry {
+            $exception = [System.UnauthorizedAccessException]::new("Requested registry access is not allowed.")
+            $exception.Data["WinUtilErrorReported"] = $true
+            throw $exception
+        } -ParameterFilter { $Name -eq "Refused" }
+
+        { Invoke-WinUtilTweaks -CheckBox "WPFTweaksTwoValues" } | Should -Not -Throw
+
+        Should -Invoke -CommandName Set-WinUtilRegistry -Times 1 -Exactly -ParameterFilter { $Name -eq "Accepted" }
+        Should -Invoke -CommandName Invoke-WinUtilScript -Times 1 -Exactly
+        Should -Invoke -CommandName Write-WinUtilErrorRecord -Times 0 -Exactly
+    }
+
+    It "logs a registry failure nobody reported before carrying on" {
+        Mock Write-WinUtilErrorRecord { }
+        Mock Set-WinUtilRegistry { throw "unreported failure" } -ParameterFilter { $Name -eq "Refused" }
+
+        { Invoke-WinUtilTweaks -CheckBox "WPFTweaksTwoValues" -undo $true } | Should -Not -Throw
+
+        Should -Invoke -CommandName Set-WinUtilRegistry -Times 1 -Exactly -ParameterFilter { $Name -eq "Accepted" -and $Value -eq "1" }
+        Should -Invoke -CommandName Write-WinUtilErrorRecord -Times 1 -Exactly -ParameterFilter {
+            $Component -eq "Tweaks" -and $Context -eq "Undo tweak WPFTweaksTwoValues" -and $ErrorRecord.Exception.Message -eq "unreported failure"
+        }
+    }
+
     It "forces a service startup type when KeepServiceStartup is disabled" {
         Invoke-WinUtilTweaks -CheckBox "WPFTweaksServiceOnly" -KeepServiceStartup $false
 
@@ -200,6 +250,12 @@ Describe "Invoke-WinUtilTweaks completion status" {
                     }
                     WPFTweaksClean = [pscustomobject]@{
                         InvokeScript = @("Write-Output 'apply tweak'")
+                    }
+                    WPFTweaksRegistryRefused = [pscustomobject]@{
+                        registry = @(
+                            [pscustomobject]@{ Path = "HKCU:\Software\WinUtilTest"; Name = "Refused"; Type = "DWord"; Value = "0"; OriginalValue = "1" }
+                            [pscustomobject]@{ Path = "HKCU:\Software\WinUtilTest"; Name = "Accepted"; Type = "DWord"; Value = "0"; OriginalValue = "1" }
+                        )
                     }
                     # A job worker logging an error from its own runspace lands in the shared
                     # list without passing through this runspace's logger
@@ -242,6 +298,23 @@ Describe "Invoke-WinUtilTweaks completion status" {
         $log | Should -Match "\[ERROR\] \[Script\] Runtime exception while running script for WPFTweaksFailing"
         $log | Should -Match "\[WARN\] \[Tweaks\] Undo tweak finished with 1 error\(s\): WPFTweaksFailing"
         $log | Should -Not -Match "tweak completed: WPFTweaksFailing"
+    }
+
+    It "counts a refused registry value once and still writes the next one" {
+        # Mirrors Set-WinUtilRegistry: it logs the failure, marks it, and rethrows
+        Mock Set-WinUtilRegistry {
+            Write-WinUtilLog -Level "ERROR" -Component "Registry" -Message "Unable to set $Path\$Name to $Value"
+            $exception = [System.UnauthorizedAccessException]::new("Requested registry access is not allowed.")
+            $exception.Data["WinUtilErrorReported"] = $true
+            throw $exception
+        } -ParameterFilter { $Name -eq "Refused" }
+        Mock Set-WinUtilRegistry { } -ParameterFilter { $Name -eq "Accepted" }
+
+        Invoke-WinUtilTweaks -CheckBox "WPFTweaksRegistryRefused"
+
+        Should -Invoke -CommandName Set-WinUtilRegistry -Times 1 -Exactly -ParameterFilter { $Name -eq "Accepted" }
+        $log = Get-Content -Path $script:logPath -Raw
+        $log | Should -Match "\[WARN\] \[Tweaks\] Apply tweak finished with 1 error\(s\): WPFTweaksRegistryRefused"
     }
 
     It "reports completion when every tweak step succeeded" {
@@ -435,6 +508,67 @@ Describe "Invoke-WPFundoall" {
         }
         Should -Invoke -CommandName Step-WinUtilJob -Times 1 -Exactly -ParameterFilter {
             $Status -eq "Undoing WPFTweaksServices (2/2)" -and $Percent -eq 50
+        }
+    }
+}
+
+# A tweak failure that escapes a toggle's Checked or Unchecked handler ends ShowDialog and
+# closes the window, so the handlers themselves must contain it
+Describe "Toggle switch handlers" {
+    BeforeAll {
+        function Invoke-WPFSelectedCheckboxesUpdate {
+            param($type, $checkboxName)
+        }
+
+        $uiElementsPath = Join-Path $script:repoRoot "functions\public\Invoke-WPFUIElements.ps1"
+        $parseErrors = $null
+        $ast = [System.Management.Automation.Language.Parser]::ParseFile($uiElementsPath, [ref]$null, [ref]$parseErrors)
+        $script:toggleHandlers = @{}
+        $ast.FindAll({
+            param($node)
+            $node -is [System.Management.Automation.Language.InvokeMemberExpressionAst] -and
+                $node.Member.Extent.Text -in @("Add_Checked", "Add_Unchecked") -and
+                @($node.Arguments).Count -eq 1 -and
+                $node.Arguments[0] -is [System.Management.Automation.Language.ScriptBlockExpressionAst] -and
+                $node.Arguments[0].Extent.Text -match "Invoke-WinUtilTweaks"
+        }, $true) | ForEach-Object {
+            $script:toggleHandlers[$_.Member.Extent.Text] = $_.Arguments[0].ScriptBlock.GetScriptBlock()
+        }
+    }
+
+    BeforeEach {
+        $script:sync = [Hashtable]::Synchronized(@{ ImportInProgress = $false })
+        Mock Invoke-WPFSelectedCheckboxesUpdate { }
+        Mock Write-WinUtilErrorRecord { }
+        Mock Invoke-WinUtilTweaks { throw "simulated tweak failure" }
+    }
+
+    AfterEach {
+        Remove-Variable -Name sync -Scope Script -ErrorAction SilentlyContinue
+    }
+
+    It "finds both toggle switch handlers" {
+        $script:toggleHandlers.Keys | Sort-Object | Should -Be @("Add_Checked", "Add_Unchecked")
+    }
+
+    It "logs a failed apply instead of letting it escape the Checked handler" {
+        $sender = [pscustomobject]@{ name = "WPFToggleNewOutlook" }
+
+        { & $script:toggleHandlers["Add_Checked"] $sender } | Should -Not -Throw
+
+        Should -Invoke -CommandName Write-WinUtilErrorRecord -Times 1 -Exactly -ParameterFilter {
+            $Component -eq "Tweaks" -and $Context -eq "Apply tweak WPFToggleNewOutlook"
+        }
+    }
+
+    It "logs a failed undo instead of letting it escape the Unchecked handler" {
+        $sender = [pscustomobject]@{ name = "WPFToggleNewOutlook" }
+
+        { & $script:toggleHandlers["Add_Unchecked"] $sender } | Should -Not -Throw
+
+        Should -Invoke -CommandName Invoke-WinUtilTweaks -Times 1 -Exactly -ParameterFilter { $undo -eq $true }
+        Should -Invoke -CommandName Write-WinUtilErrorRecord -Times 1 -Exactly -ParameterFilter {
+            $Component -eq "Tweaks" -and $Context -eq "Undo tweak WPFToggleNewOutlook"
         }
     }
 }

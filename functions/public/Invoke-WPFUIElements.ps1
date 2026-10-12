@@ -249,7 +249,12 @@
                             Invoke-WPFSelectedCheckboxesUpdate -type "Add" -checkboxName $Sender.name
                             # Skip applying tweaks while an import is restoring toggle states
                             if (-not $sync.ImportInProgress) {
-                                Invoke-WinUtilTweaks $Sender.name
+                                # An exception escaping a Checked handler ends ShowDialog
+                                try {
+                                    Invoke-WinUtilTweaks $Sender.name
+                                } catch {
+                                    Write-WinUtilErrorRecord -ErrorRecord $_ -Component "Tweaks" -Context "Apply tweak $($Sender.name)"
+                                }
                             }
                         })
 
@@ -258,7 +263,11 @@
                             Invoke-WPFSelectedCheckboxesUpdate -type "Remove" -checkboxName $Sender.name
                             # Skip undoing tweaks while an import is restoring toggle states
                             if (-not $sync.ImportInProgress) {
-                                Invoke-WinUtiltweaks $Sender.name -undo $true
+                                try {
+                                    Invoke-WinUtiltweaks $Sender.name -undo $true
+                                } catch {
+                                    Write-WinUtilErrorRecord -ErrorRecord $_ -Component "Tweaks" -Context "Undo tweak $($Sender.name)"
+                                }
                             }
                         })
                     }

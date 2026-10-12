@@ -52,3 +52,63 @@ Describe "Set-KaanWallpaper" {
         Should -Invoke Set-ItemProperty -Times 0 -Exactly -ParameterFilter { $Path -eq 'HKCU:\Control Panel\Desktop' }
     }
 }
+
+Describe "Set-KaanWallpaper and Reset-KaanWallpaper original state" {
+    BeforeEach {
+        $script:work = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
+        $global:sync = [hashtable]::Synchronized(@{ DryRun = $false; KaanRoot = $script:repoRoot; winutildir = $script:work })
+        $script:stateFile = Join-Path $script:work 'backups\Wallpaper_original.json'
+        $script:previousImage = Join-Path $script:work 'previous.jpg'
+        $null = New-Item -ItemType Directory -Path (Join-Path $script:work 'backups') -Force
+        Set-Content -LiteralPath $script:previousImage -Value 'x'
+        Mock Set-ItemProperty { } -ParameterFilter { $Path -eq 'HKCU:\Control Panel\Desktop' }
+        [KaanWallpaperNative]::LastPath = $null
+    }
+
+    # Set-KaanWallpaper writes WallpaperStyle and TileWallpaper too; only Wallpaper was saved
+    It "backs up the style and tiling along with the image" {
+        Remove-Item -LiteralPath $script:stateFile -ErrorAction SilentlyContinue
+        Mock Get-ItemProperty {
+            [pscustomobject]@{ Wallpaper = $script:previousImage; WallpaperStyle = '2'; TileWallpaper = '1' }
+        } -ParameterFilter { $Path -eq 'HKCU:\Control Panel\Desktop' }
+
+        Set-KaanWallpaper -Path (Join-Path $script:work 'cache\wallpaper.jpg') | Should -BeTrue
+
+        $saved = Get-Content -LiteralPath $script:stateFile -Raw | ConvertFrom-Json
+        $saved.Wallpaper | Should -Be $script:previousImage
+        $saved.WallpaperStyle | Should -Be '2'
+        $saved.TileWallpaper | Should -Be '1'
+    }
+
+    It "restores the style and tiling before applying the previous image" {
+        [pscustomobject]@{ Wallpaper = $script:previousImage; WallpaperStyle = '2'; TileWallpaper = '1' } |
+            ConvertTo-Json | Set-Content -LiteralPath $script:stateFile -Encoding UTF8
+
+        Reset-KaanWallpaper | Should -BeTrue
+
+        Should -Invoke Set-ItemProperty -Times 1 -Exactly -ParameterFilter { $Name -eq 'WallpaperStyle' -and $Value -eq '2' }
+        Should -Invoke Set-ItemProperty -Times 1 -Exactly -ParameterFilter { $Name -eq 'TileWallpaper' -and $Value -eq '1' }
+        Should -Invoke Set-ItemProperty -Times 1 -Exactly -ParameterFilter { $Name -eq 'Wallpaper' -and $Value -eq $script:previousImage }
+        [KaanWallpaperNative]::LastPath | Should -Be $script:previousImage
+    }
+
+    It "leaves the style and tiling alone with a backup that holds only the image" {
+        [pscustomobject]@{ Wallpaper = $script:previousImage } | ConvertTo-Json | Set-Content -LiteralPath $script:stateFile -Encoding UTF8
+
+        Reset-KaanWallpaper | Should -BeTrue
+
+        Should -Invoke Set-ItemProperty -Times 0 -Exactly -ParameterFilter { $Name -in @('WallpaperStyle', 'TileWallpaper') }
+        [KaanWallpaperNative]::LastPath | Should -Be $script:previousImage
+    }
+
+    # After a restart the type is not loaded; the undo used to report success without applying
+    It "reports failure, not success, when the native helper cannot be loaded" {
+        [pscustomobject]@{ Wallpaper = $script:previousImage } | ConvertTo-Json | Set-Content -LiteralPath $script:stateFile -Encoding UTF8
+        Mock Initialize-KaanWallpaperNative { $false }
+
+        Reset-KaanWallpaper | Should -BeFalse
+
+        Should -Invoke Initialize-KaanWallpaperNative -Times 1 -Exactly
+        [KaanWallpaperNative]::LastPath | Should -BeNullOrEmpty
+    }
+}
