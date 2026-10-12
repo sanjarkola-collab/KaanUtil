@@ -56,7 +56,19 @@
         $existingBackup = Get-KaanTrustedBackupFile -Filter ("Policy_{0}_*.json" -f $BundleName) -Component $Component
 
         if ($existingBackup) {
-            Write-KaanUiLog -Level "INFO" -Component $Component -Message "Orijinal durum yedegi korunuyor: $($existingBackup.Name)"
+            # Kayitli degerlere dokunulmaz; ama bu uygulamada ilk kez yazilan bir deger (orn. yeni
+            # bir adaptorun arayuz GUID'i) yedege eklenir, yoksa yazilir ama hic geri alinmazdi.
+            $parsed = Get-Content -LiteralPath $existingBackup.FullName -Raw -Encoding UTF8 | ConvertFrom-Json -ErrorAction Stop
+            $saved = @($parsed | Where-Object { $null -ne $_ })
+            $savedKeys = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
+            foreach ($entry in $saved) { [void]$savedKeys.Add(("{0}|{1}" -f $entry.Path, $entry.Name)) }
+            $missing = @($snapshot | Where-Object { -not $savedKeys.Contains(("{0}|{1}" -f $_.Path, $_.Name)) })
+            if ($missing.Count -gt 0) {
+                $backupPath = Save-KaanTrustedBackupFile -Name $existingBackup.Name -Content (ConvertTo-Json -InputObject @($saved + $missing) -Depth 4) -Replaces $existingBackup -Component $Component
+                Write-KaanUiLog -Level "INFO" -Component $Component -Message "Orijinal durum yedegi korunuyor; ilk kez yazilan $($missing.Count) deger eklendi: $backupPath"
+            } else {
+                Write-KaanUiLog -Level "INFO" -Component $Component -Message "Orijinal durum yedegi korunuyor: $($existingBackup.Name)"
+            }
         } else {
             $backupName = "Policy_{0}_{1}.json" -f $BundleName, (Get-Date -Format 'yyyyMMdd_HHmmss')
             $backupPath = Save-KaanTrustedBackupFile -Name $backupName -Content (ConvertTo-Json -InputObject $snapshot.ToArray() -Depth 4) -Component $Component

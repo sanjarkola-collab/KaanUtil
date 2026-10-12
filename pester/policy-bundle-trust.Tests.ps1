@@ -101,6 +101,40 @@ Describe "Policy bundle backup trust" {
         Test-Path -LiteralPath $script:legacy | Should -BeFalse
     }
 
+    It "adds a value first written by a later apply to the backup and keeps the saved ones" {
+        $ifA = 'HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters\Interfaces\{AAAAAAAA-0000-0000-0000-000000000001}'
+        $ifB = 'HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters\Interfaces\{BBBBBBBB-0000-0000-0000-000000000002}'
+        $script:registry["$ifA\TcpAckFrequency"] = 2
+        Set-KaanPolicyBundle -BundleName 'Tcp' -Values @(@{ Path = $ifA; Name = 'TcpAckFrequency'; Type = 'DWord'; Value = 1 }) | Should -BeTrue
+        # A second adapter came up; the first one's value is ours now and must not replace its original
+        Set-KaanPolicyBundle -BundleName 'Tcp' -Values @(
+            @{ Path = $ifA; Name = 'TcpAckFrequency'; Type = 'DWord'; Value = 1 },
+            @{ Path = $ifB; Name = 'TcpAckFrequency'; Type = 'DWord'; Value = 1 }
+        ) | Should -BeTrue
+
+        $backups = @(Get-ChildItem -LiteralPath $script:hardened -Filter 'Policy_Tcp_*.json')
+        $backups.Count | Should -Be 1
+        $saved = @((Get-Content -LiteralPath $backups[0].FullName -Raw | ConvertFrom-Json) | ForEach-Object { $_ })
+        $saved.Count | Should -Be 2
+        ($saved | Where-Object Path -eq $ifA).Previous | Should -Be 2
+        ($saved | Where-Object Path -eq $ifB).Previous | Should -Be '__ABSENT__'
+
+        $pattern = '^HKLM:\\SYSTEM\\CurrentControlSet\\Services\\Tcpip\\Parameters\\Interfaces\\\{[0-9A-Fa-f-]{36}\}$'
+        Restore-KaanPolicyBundle -BundleName 'Tcp' -Values @(@{ PathPattern = $pattern; Name = 'TcpAckFrequency'; Type = 'DWord' }) | Should -BeTrue
+        $script:registry["$ifA\TcpAckFrequency"] | Should -Be 2
+        $script:registry.ContainsKey("$ifB\TcpAckFrequency") | Should -BeFalse
+    }
+
+    It "moves a legacy backup it has to extend into the hardened root" {
+        $legacyFile = Write-TestBackup $script:legacy 'Policy_Test_20260101_000000.json' @([pscustomobject]@{ Path = $script:path; Name = 'Allowed'; Type = 'DWord'; Previous = 4 })
+
+        Set-KaanPolicyBundle -BundleName 'Test' -Values @($script:definition + @(@{ Path = $script:path; Name = 'Second'; Type = 'DWord'; Value = 1 })) | Should -BeTrue
+
+        Test-Path -LiteralPath $legacyFile | Should -BeFalse
+        $moved = Join-Path $script:hardened 'Policy_Test_20260101_000000.json'
+        @((Get-Content -LiteralPath $moved -Raw | ConvertFrom-Json) | ForEach-Object { $_ }).Count | Should -Be 2
+    }
+
     It "changes nothing when the hardened root cannot be secured" {
         Mock Set-KaanSecureDirectory { $false }
 
