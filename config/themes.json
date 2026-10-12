@@ -43,7 +43,13 @@
     "ButtonBorderThickness": "1",
     "ButtonMargin": "1",
     "ButtonCornerRadius": "6",
-    "CardCornerRadius": "8"
+    "CardCornerRadius": "8",
+    "IconFontFamily": "Segoe Fluent Icons, Segoe MDL2 Assets",
+    "DisplayFontFamily": "Segoe UI Variable Display, Segoe UI",
+    "NavItemHeight": "38",
+    "NavIconFontSize": "16",
+    "TitleBarHeight": "52",
+    "StatusBarHeight": "28"
   },
   "Light": {
     "AppInstallUnselectedColor": "#FFFFFF",
@@ -108,7 +114,16 @@
     "CardHoverBorderColor": "#0096B4",
     "AccentHoverColor": "#007188",
     "AccentPressedColor": "#005F71",
-    "AccentForegroundColor": "#FFFFFF"
+    "AccentForegroundColor": "#FFFFFF",
+    "ShellBackgroundColor": "#EBEBEB",
+    "NavItemHoverColor": "#E0E0E0",
+    "NavItemSelectedColor": "#DCEBEF",
+    "InfoBarWarningBackgroundColor": "#FFF4CE",
+    "InfoBarWarningBorderColor": "#EBD58A",
+    "InfoBarDangerBackgroundColor": "#FDE7E9",
+    "InfoBarDangerBorderColor": "#F0B8BE",
+    "ProgressBarErrorColor": "#C42B1C",
+    "ProgressBarWarningColor": "#9A5B00"
   },
   "Dark": {
     "AppInstallUnselectedColor": "#1A1A1A",
@@ -173,6 +188,15 @@
     "CardHoverBorderColor": "#26BFE0",
     "AccentHoverColor": "#26BFE0",
     "AccentPressedColor": "#0094B1",
-    "AccentForegroundColor": "#04171D"
+    "AccentForegroundColor": "#04171D",
+    "ShellBackgroundColor": "#090909",
+    "NavItemHoverColor": "#1B1B1B",
+    "NavItemSelectedColor": "#0F2A31",
+    "InfoBarWarningBackgroundColor": "#2B2310",
+    "InfoBarWarningBorderColor": "#54441A",
+    "InfoBarDangerBackgroundColor": "#311A1D",
+    "InfoBarDangerBorderColor": "#5A2B31",
+    "ProgressBarErrorColor": "#FF6B7A",
+    "ProgressBarWarningColor": "#F5B93A"
   }
 }

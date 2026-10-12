@@ -297,7 +297,7 @@ Describe "XAML document" {
 
 
 
-    It "centers top bar controls vertically" {
+    It "stacks the navigation pane from the top and centers title bar controls vertically" {
         $navPanel = $script:xaml.SelectSingleNode('//*[local-name()="StackPanel"][@Name="NavDockPanel"]')
         $minimizeButton = $script:xaml.SelectSingleNode('//*[local-name()="Button"][@Name="WPFMinimizeButton"]')
         $actionPanel = $minimizeButton.ParentNode
@@ -310,7 +310,11 @@ Describe "XAML document" {
             "WPFCloseButton"
         )
 
-        $navPanel.GetAttribute("VerticalAlignment") | Should -Be "Center"
+        # The tabs live in a vertical navigation pane on the left; the title bar keeps the actions
+        $navPanel.GetAttribute("Orientation") | Should -Be "Vertical"
+        $navPanel.GetAttribute("VerticalAlignment") | Should -Be "Top"
+        $navPanel.SelectSingleNode('ancestor::*[@Name="GridBesideNavDockPanel"]') | Should -BeNullOrEmpty
+        $actionPanel.SelectSingleNode('ancestor::*[@Name="GridBesideNavDockPanel"]') | Should -Not -BeNullOrEmpty
         $actionPanel.GetAttribute("VerticalAlignment") | Should -Be "Center"
 
         foreach ($buttonName in $topBarButtonNames) {
@@ -322,6 +326,26 @@ Describe "XAML document" {
 
 
 
+
+    It "names each navigation item's Alt shortcut in its tooltip and routes that letter to it" {
+        $uiScript = Get-Content -Path $script:uiScriptPath -Raw
+        $navButtons = @($script:xaml.SelectNodes('//*[local-name()="StackPanel"][@Name="NavDockPanel"]/*[local-name()="ToggleButton"]'))
+        $navButtons.Count | Should -Be 7
+
+        foreach ($navButton in $navButtons) {
+            $name = $navButton.GetAttribute("Name")
+            $navButton.GetAttribute("Tag") | Should -Not -BeNullOrEmpty -Because "$name shows its glyph from Tag"
+            $navButton.GetAttribute("AutomationProperties.Name") | Should -Not -BeNullOrEmpty -Because "$name has to be announced on the icon rail"
+            $tooltip = $navButton.GetAttribute("ToolTip")
+            $shortcut = [regex]::Match($tooltip, '\(Alt\+([A-Z])\)$')
+            $shortcut.Success | Should -BeTrue -Because "$name's tooltip names its shortcut: $tooltip"
+
+            # The letter the tooltip promises is the one the key handler routes to this tab
+            $letter = $shortcut.Groups[1].Value
+            $route = '(?m)^\s*(?:"' + $letter + '"|\{\s*\$_\s+-in\s+[^}]*"' + $letter + '"[^}]*\})\s*\{\s*Invoke-WPFButton\s+"' + $name + '"'
+            $uiScript | Should -Match $route -Because "Alt+$letter has to open $name"
+        }
+    }
 
     It "scopes toggle button styles without leaking into combo boxes" {
         $resources = $script:xaml.SelectSingleNode('//*[local-name()="Window.Resources"]')
