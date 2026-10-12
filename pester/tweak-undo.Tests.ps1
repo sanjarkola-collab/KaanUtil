@@ -1,5 +1,5 @@
 #===========================================================================
-# Tests - tweaks.json one-way effects: WindowsAI undo, Widget note, NewOutlook original value
+# Tests - tweaks.json one-way effects: WindowsAI undo, Widget reinstall, NewOutlook original value
 #===========================================================================
 # The WindowsAI scripts run for real here, with every system cmdlet mocked and the state file
 # redirected into TestDrive; nothing touches the machine.
@@ -17,15 +17,17 @@ Describe "tweaks.json entries with one-way effects" {
             $invoke = @($entry.Value.InvokeScript) -join "`n"
             if ($invoke -notmatch 'Remove-AppxPackage|Remove-AppxProvisionedPackage|Set-Service|Stop-Service|Disable-WindowsOptionalFeature|Disable-ScheduledTask') { continue }
             $hasUndo = [bool]$entry.Value.UndoScript
-            $statesIrreversible = [string]$entry.Value.Description -match '(?i)geri alinamaz'
+            $statesIrreversible = [string]$entry.Value.Description -match '(?i)geri al[iı]namaz'
             if (-not $hasUndo -and -not $statesIrreversible) { $entry.Name }
         }
         $gaps | Should -BeNullOrEmpty
     }
 
-    It "says in the description that removing the Widgets packages cannot be undone" {
-        $script:tweaks.WPFTweaksWidget.Description | Should -Match '(?i)geri alinamaz'
-        $script:tweaks.WPFTweaksWidget.PSObject.Properties.Name | Should -Not -Contain 'UndoScript'
+    It "reinstalls the Widgets board from the Microsoft Store on undo, without a prompt" {
+        $undo = @($script:tweaks.WPFTweaksWidget.UndoScript) -join "`n"
+        $undo | Should -Match '(?-i)winget install --id 9MSSGKG348SP --source msstore'
+        $undo | Should -Match '(?-i)--accept-package-agreements --accept-source-agreements'
+        { [scriptblock]::Create($undo) } | Should -Not -Throw
     }
 
     It "removes DoNewOutlookAutoMigration on undo, because the policy does not exist by default" {

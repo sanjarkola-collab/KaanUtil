@@ -1,8 +1,8 @@
 ﻿{
     "WPFTweaksActivity":  {
-                              "Content":  "Etkinlik Gecmisi - Devre Disi",
-                              "Description":  "Erases recent docs, clipboard, and run history.",
-                              "category":  "Temel Ince Ayarlar",
+                              "Content":  "Etkinlik Geçmişi - Devre Dışı",
+                              "Description":  "Son belgeleri, pano geçmişini ve Çalıştır geçmişini siler.",
+                              "category":  "Temel İnce Ayarlar",
                               "panel":  "1",
                               "registry":  [
                                                {
@@ -29,9 +29,9 @@
                                            ]
                           },
     "WPFTweaksHiber":  {
-                           "Content":  "Hazirda Beklet (Hiberfil) - Devre Disi",
-                           "Description":  "Hibernation is really meant for laptops as it saves what\u0027s in memory before turning the PC off. It really should never be used.",
-                           "category":  "Temel Ince Ayarlar",
+                           "Content":  "Hazırda Beklet (Hiberfil) - Devre Dışı",
+                           "Description":  "Hazırda bekletme, bilgisayarı kapatmadan önce bellekteki her şeyi diske yazar ve esasen dizüstü bilgisayarlar içindir. Masaüstü sistemlerde genellikle gerekmez.",
+                           "category":  "Temel İnce Ayarlar",
                            "panel":  "1",
                            "registry":  [
                                             {
@@ -57,18 +57,21 @@
                                           ]
                        },
     "WPFTweaksWidget":  {
-                            "Content":  "Windows Widget / Haberleri Kaldir",
-                            "Description":  "Removes the annoying widgets in the bottom left of the Taskbar. Geri alinamaz: Microsoft.WidgetsPlatformRuntime ve MicrosoftWindows.Client.WebExperience paketleri tum kullanicilar icin kaldirilir; bu ayarin geri alma karsiligi yoktur (paketler Microsoft Store uzerinden yeniden kurulabilir).",
-                            "category":  "Temel Ince Ayarlar",
+                            "Content":  "Windows Widget / Haberleri Kaldır",
+                            "Description":  "Görev çubuğunun sol altındaki pencere öğelerini (Widget) kaldırır: Microsoft.WidgetsPlatformRuntime ve MicrosoftWindows.Client.WebExperience paketleri tüm kullanıcılar için silinir. Geri alma (yeniden kurulum) internet gerektirir: Windows Web Experience Pack, winget ile Microsoft Store'dan kurulur.",
+                            "category":  "Temel İnce Ayarlar",
                             "panel":  "1",
                             "InvokeScript":  [
                                                  "\r\n      # Sometimes if you dont stop the Widgets process the removal may fail\r\n\r\n      Get-Process *Widget* | Stop-Process\r\n      Get-AppxPackage Microsoft.WidgetsPlatformRuntime -AllUsers | Remove-AppxPackage -AllUsers\r\n      Get-AppxPackage MicrosoftWindows.Client.WebExperience -AllUsers | Remove-AppxPackage -AllUsers\r\n\r\n      Invoke-WinUtilExplorerUpdate -action \"restart\"\r\n      Write-Host \"Removed widgets\"\r\n      "
-                                             ]
+                                             ],
+                            "UndoScript":  [
+                                               "\r\n      # Reinstalls the Windows Web Experience Pack (the widgets board) from the Microsoft Store;\r\n      # Microsoft.WidgetsPlatformRuntime comes back with it as a dependency. Needs internet.\r\n      Write-Host \"Installing Windows Web Experience Pack\"\r\n      winget install --id 9MSSGKG348SP --source msstore --accept-package-agreements --accept-source-agreements\r\n\r\n      Invoke-WinUtilExplorerUpdate -action \"restart\"\r\n      "
+                                           ]
                         },
     "WPFTweaksRevertStartMenu":  {
-                                     "Content":  "Baslat Menusu Klasik Duzen - Etkin",
-                                     "Description":  "Bring back the old Start Menu layout from before the gradual rollout of the new one in 25H2. On newer versions of Windows !!THIS TWEAK WILL NOT WORK!!",
-                                     "category":  "Temel Ince Ayarlar",
+                                     "Content":  "Başlat Menüsü Klasik Düzen - Etkin",
+                                     "Description":  "25H2 ile kademeli olarak dağıtılan yeni düzenden önceki eski Başlat menüsü düzenini geri getirir. Windows'un daha yeni sürümlerinde BU AYAR ÇALIŞMAZ!",
+                                     "category":  "Temel İnce Ayarlar",
                                      "panel":  "1",
                                      "registry":  [
                                                       {
@@ -81,9 +84,9 @@
                                                   ]
                                  },
     "WPFTweaksDisableStoreSearch":  {
-                                        "Content":  "Store Onerilen Arama Sonuclari - Devre Disi",
-                                        "Description":  "Will not display recommended Microsoft Store apps when searching for apps in the Start menu.",
-                                        "category":  "Temel Ince Ayarlar",
+                                        "Content":  "Store Önerilen Arama Sonuçları - Devre Dışı",
+                                        "Description":  "Başlat menüsünde uygulama ararken önerilen Microsoft Store uygulamalarını göstermez.",
+                                        "category":  "Temel İnce Ayarlar",
                                         "panel":  "1",
                                         "InvokeScript":  [
                                                              "icacls \"$Env:LocalAppData\\Packages\\Microsoft.WindowsStore_8wekyb3d8bbwe\\LocalState\\store.db\" /deny *S-1-1-0:F"
@@ -93,9 +96,9 @@
                                                        ]
                                     },
     "WPFTweaksLocation":  {
-                              "Content":  "Konum Takibi - Devre Disi",
-                              "Description":  "Disables Location Tracking.",
-                              "category":  "Temel Ince Ayarlar",
+                              "Content":  "Konum Takibi - Devre Dışı",
+                              "Description":  "Konum takibini devre dışı bırakır.",
+                              "category":  "Temel İnce Ayarlar",
                               "panel":  "1",
                               "service":  [
                                               {
@@ -129,9 +132,9 @@
                                            ]
                           },
     "WPFTweaksServices":  {
-                              "Content":  "Gereksiz Servisleri Elle Olarak Ayarla",
-                              "Description":  "Sets some services to Manual startup and adjusts the SvcHostSplitThresholdInKB registry value to better match system memory, which can significantly reduce the number of svchost.exe processes.",
-                              "category":  "Temel Ince Ayarlar",
+                              "Content":  "Gereksiz Servisleri Elle Başlatmaya Ayarla",
+                              "Description":  "Bazı servisleri Elle başlatmaya ayarlar ve SvcHostSplitThresholdInKB kayıt değerini sistem belleğine göre düzenler; bu, svchost.exe işlem sayısını önemli ölçüde azaltabilir.",
+                              "category":  "Temel İnce Ayarlar",
                               "panel":  "1",
                               "service":  [
                                               {
@@ -163,9 +166,9 @@
                               ]
                           },
     "WPFTweaksBraveDebloat":  {
-                                  "Content":  "Brave Tarayici - Debloat",
-                                  "Description":  "Disables various annoyances like Brave Rewards, Leo AI, Crypto Wallet and VPN.",
-                                  "category":  "z__Advanced Tweaks - CAUTION",
+                                  "Content":  "Brave Tarayıcı - Sadeleştir",
+                                  "Description":  "Brave Rewards, Leo AI, Kripto Cüzdan ve VPN gibi rahatsız edici özellikleri kapatır.",
+                                  "category":  "z__Gelişmiş Ayarlar - DİKKAT",
                                   "panel":  "1",
                                   "registry":  [
                                                    {
@@ -255,9 +258,9 @@
                                                ]
                               },
     "WPFTweaksDisableWarningForUnsignedRdp":  {
-                                                  "Content":  "RDP Unsigned File Warnings - Disable",
-                                                  "Description":  "Disables warnings shown when launching unsigned RDP files introduced with the latest Windows 10 and 11 updates.",
-                                                  "category":  "z__Advanced Tweaks - CAUTION",
+                                                  "Content":  "İmzasız RDP Dosyası Uyarıları - Devre Dışı",
+                                                  "Description":  "Son Windows 10 ve 11 güncellemeleriyle gelen, imzasız RDP dosyaları açılırken gösterilen uyarıları kapatır.",
+                                                  "category":  "z__Gelişmiş Ayarlar - DİKKAT",
                                                   "panel":  "1",
                                                   "registry":  [
                                                                    {
@@ -277,9 +280,9 @@
                                                                ]
                                               },
     "WPFTweaksEdgeDebloat":  {
-                                 "Content":  "Microsoft Edge - Debloat",
-                                 "Description":  "Disables various telemetry options, popups, and other annoyances in Edge.",
-                                 "category":  "z__Advanced Tweaks - CAUTION",
+                                 "Content":  "Microsoft Edge - Sadeleştir",
+                                 "Description":  "Edge'deki çeşitli telemetri seçeneklerini, açılır pencereleri ve diğer rahatsız edici özellikleri kapatır.",
+                                 "category":  "z__Gelişmiş Ayarlar - DİKKAT",
                                  "panel":  "1",
                                  "registry":  [
                                                   {
@@ -404,9 +407,9 @@
                                               ]
                              },
     "WPFTweaksConsumerFeatures":  {
-                                      "Content":  "Tuketici Ozellikleri \u0026 Reklamlar - Devre Disi",
-                                      "Description":  "Sponsorlu uygulamalarin kendiliginden kurulmasini ve Store oneri icerigini kapatir: DisableWindowsConsumerFeatures ilkesi ve kullanici tarafinda SilentInstalledAppsEnabled=0. NOT: Microsoft bu ilkeyi yalniz Enterprise/Education icin destekler; Pro/Home'da etkili olan SilentInstalledAppsEnabled degeridir.",
-                                      "category":  "Temel Ince Ayarlar",
+                                      "Content":  "Tüketici Özellikleri & Reklamlar - Devre Dışı",
+                                      "Description":  "Sponsorlu uygulamaların kendiliğinden kurulmasını ve Store öneri içeriğini kapatır: DisableWindowsConsumerFeatures ilkesi ve kullanıcı tarafında SilentInstalledAppsEnabled=0. NOT: Microsoft bu ilkeyi yalnız Enterprise/Education için destekler; Pro/Home'da etkili olan SilentInstalledAppsEnabled değeridir.",
+                                      "category":  "Temel İnce Ayarlar",
                                       "panel":  "1",
                                       "registry":  [
                                                        {
@@ -426,9 +429,9 @@
                                                    ]
                                   },
     "WPFTweaksTelemetry":  {
-                               "Content":  "Windows Telemetri \u0026 Veri Toplama - Devre Disi",
-                               "Description":  "Microsoft telemetrisinin tek sahibi: AllowTelemetry=0 (grup ilkesi ve CurrentVersion yolu), DiagTrack ve dmwappushservice servisleri, reklam kimligi, ozel deneyimler, konusma/yazma kisisellestirmesi, uygulama baslatma izleme ve geri bildirim sikligi. PowerShell 7 telemetrisi POWERSHELL_TELEMETRY_OPTOUT ile kapatilir. NOT: Windows Pro/Home AllowTelemetry=0 degerini 1 (Gerekli) gibi uygular; 0 yalniz Enterprise/Education/Server surumlerinde gecerlidir. Etkinlik gecmisi 'Etkinlik Gecmisi', Defender ornek gonderimi 'Defender Cloud Koruma Seviyesi' ayarina aittir.",
-                               "category":  "Temel Ince Ayarlar",
+                               "Content":  "Windows Telemetri & Veri Toplama - Devre Dışı",
+                               "Description":  "Microsoft telemetrisinin tek sahibi: AllowTelemetry=0 (grup ilkesi ve CurrentVersion yolu), DiagTrack ve dmwappushservice servisleri, reklam kimliği, özel deneyimler, konuşma/yazma kişiselleştirmesi, uygulama başlatma izleme ve geri bildirim sıklığı. PowerShell 7 telemetrisi POWERSHELL_TELEMETRY_OPTOUT ile kapatılır. NOT: Windows Pro/Home AllowTelemetry=0 değerini 1 (Gerekli) gibi uygular; 0 yalnız Enterprise/Education/Server sürümlerinde geçerlidir. Etkinlik geçmişi 'Etkinlik Geçmişi - Devre Dışı', Defender örnek gönderimi 'Defender Cloud Koruma Seviyesi (High+ ve MAPS)' ayarına aittir.",
+                               "category":  "Temel İnce Ayarlar",
                                "panel":  "1",
                                "registry":  [
                                                 {
@@ -536,9 +539,9 @@
                                               ]
                            },
     "WPFTweaksDeliveryOptimization":  {
-                                          "Content":  "Teslimat Iyilestirme (P2P Dagitim) - Devre Disi",
-                                          "Description":  "Stops Windows from using your bandwidth to upload updates to other PCs on the internet or local network.",
-                                          "category":  "Temel Ince Ayarlar",
+                                          "Content":  "Teslimat İyileştirme (P2P Dağıtım) - Devre Dışı",
+                                          "Description":  "Windows'un bant genişliğinizi internetteki veya yerel ağdaki diğer bilgisayarlara güncelleme yüklemek için kullanmasını durdurur.",
+                                          "category":  "Temel İnce Ayarlar",
                                           "panel":  "1",
                                           "registry":  [
                                                            {
@@ -551,9 +554,9 @@
                                                        ]
                                       },
     "WPFTweaksRemoveEdge":  {
-                                "Content":  "Microsoft Edge - Kaldir",
-                                "Description":  "Uninstalls Microsoft Edge by creating dummy MicrosoftEdge.exe file in the legacy Edge folder. This tricks Windows into unlocking the official Edge uninstaller allowing for a system-level removal. Geri alma (yeniden kurulum) Internet gerekli: winget ile indirilir.",
-                                "category":  "z__Advanced Tweaks - CAUTION",
+                                "Content":  "Microsoft Edge - Kaldır",
+                                "Description":  "Eski Edge klasörüne sahte bir MicrosoftEdge.exe oluşturarak Microsoft Edge'i kaldırır; bu, Windows'un resmi Edge kaldırıcısının kilidini açar ve sistem düzeyinde kaldırmaya izin verir. Geri alma (yeniden kurulum) internet gerektirir: winget ile indirilir.",
+                                "category":  "z__Gelişmiş Ayarlar - DİKKAT",
                                 "panel":  "1",
                                 "InvokeScript":  [
                                                      "\r\n      $Path = Resolve-Path -Path \"$Env:ProgramFiles (x86)\\Microsoft\\Edge\\Application\\*\\Installer\\setup.exe\" | Select-Object -Last 1\r\n\r\n      if (Test-Path $Path) {\r\n          New-Item -Path \"$Env:SystemRoot\\SystemApps\\Microsoft.MicrosoftEdge_8wekyb3d8bbwe\\MicrosoftEdge.exe\" -Force\r\n          Start-Process -FilePath $Path -ArgumentList \"--uninstall --system-level --force-uninstall --delete-profile\" -Wait\r\n          Write-Host \"Microsoft Edge was removed\"\r\n      } else {\r\n          Write-Host \"Microsoft Edge is not installed\"\r\n      }\r\n      "
@@ -563,9 +566,9 @@
                                                ]
                             },
     "WPFTweaksDisableBitLocker":  {
-                                      "Content":  "BitLocker - Devre Disi",
-                                      "Description":  "Disables BitLocker.",
-                                      "category":  "Temel Ince Ayarlar",
+                                      "Content":  "BitLocker - Devre Dışı",
+                                      "Description":  "BitLocker'ı devre dışı bırakır.",
+                                      "category":  "Temel İnce Ayarlar",
                                       "panel":  "1",
                                       "InvokeScript":  [
                                                            "Disable-BitLocker -MountPoint $Env:SystemDrive"
@@ -575,9 +578,9 @@
                                                      ]
                                   },
     "WPFTweaksUTC":  {
-                         "Content":  "Tarih \u0026 Saat - Donanim Saatini UTC Yap",
-                         "Description":  "Essential for computers that are dual booting. Fixes the time sync with Linux systems.",
-                         "category":  "z__Advanced Tweaks - CAUTION",
+                         "Content":  "Tarih & Saat - Donanım Saatini UTC Yap",
+                         "Description":  "Çift önyüklemeli (dual boot) bilgisayarlar için gereklidir. Linux sistemleriyle saat uyumsuzluğunu giderir.",
+                         "category":  "z__Gelişmiş Ayarlar - DİKKAT",
                          "panel":  "1",
                          "registry":  [
                                           {
@@ -590,9 +593,9 @@
                                       ]
                      },
     "WPFTweaksRemoveOneDrive":  {
-                                    "Content":  "Microsoft OneDrive - Remove",
-                                    "Description":  "Denies permission to remove OneDrive user files, then uses its own uninstaller to remove it and restores the original permission afterward. Geri alma (yeniden kurulum) Internet gerekli: winget ile indirilir.",
-                                    "category":  "z__Advanced Tweaks - CAUTION",
+                                    "Content":  "Microsoft OneDrive - Kaldır",
+                                    "Description":  "OneDrive kullanıcı dosyalarının silinmesini izinle engeller, OneDrive'ı kendi kaldırıcısıyla kaldırır ve ardından özgün izni geri yükler. Geri alma (yeniden kurulum) internet gerektirir: winget ile indirilir.",
+                                    "category":  "z__Gelişmiş Ayarlar - DİKKAT",
                                     "panel":  "1",
                                     "InvokeScript":  [
                                                          "\r\n      # Deny permission to remove OneDrive folder\r\n      icacls $Env:OneDrive /deny \"*S-1-5-32-544:(D,DC)\"\r\n\r\n      Write-Host \"Uninstalling OneDrive...\"\r\n      Start-Process -FilePath (Join-Path $Env:SystemRoot \"System32\\OneDriveSetup.exe\") -ArgumentList \u0027/uninstall\u0027 -Wait\r\n\r\n      # Some of OneDrive files use explorer, and OneDrive uses FileCoAuth\r\n      Write-Host \"Removing leftover OneDrive Files...\"\r\n\r\n      Stop-Process -Name FileCoAuth,Explorer\r\n\r\n      Remove-Item \"$Env:LocalAppData\\Microsoft\\OneDrive\" -Recurse -Force\r\n      Remove-Item \"$Env:ProgramData\\Microsoft OneDrive\" -Recurse -Force\r\n\r\n      # Remove the temporary deny entry again (a grant would leave the deny in place)\r\n      icacls $Env:OneDrive /remove:d *S-1-5-32-544\r\n\r\n      if (-not (Get-ChildItem -Path $Env:OneDrive)) {\r\n          Remove-Item -Path $Env:OneDrive -Recurse\r\n          [Environment]::SetEnvironmentVariable(\u0027OneDrive\u0027, $null, \u0027User\u0027)\r\n      }\r\n\r\n      # Disable OneSyncSvc\r\n      Set-Service -Name OneSyncSvc -StartupType Disabled\r\n      "
@@ -602,9 +605,9 @@
                                                    ]
                                 },
     "WPFTweaksRemoveHomeAndGallery":  {
-                                          "Content":  "Dosya Gezgini Giris \u0026 Galeri - Devre Disi",
-                                          "Description":  "Removes the Home and Gallery from Explorer and sets This PC as default.",
-                                          "category":  "z__Advanced Tweaks - CAUTION",
+                                          "Content":  "Dosya Gezgini Giriş & Galeri - Devre Dışı",
+                                          "Description":  "Dosya Gezgini'nden Giriş ve Galeri'yi kaldırır ve varsayılan olarak Bu Bilgisayar'ı açar.",
+                                          "category":  "z__Gelişmiş Ayarlar - DİKKAT",
                                           "panel":  "1",
                                           "registry":  [
                                                            {
@@ -631,9 +634,9 @@
                                                        ]
                                       },
     "WPFTweaksDisplay":  {
-                             "Content":  "Visual Effects - Set to Best Performance",
-                             "Description":  "Sets the system preferences to performance. You can do this manually with sysdm.cpl as well.",
-                             "category":  "z__Advanced Tweaks - CAUTION",
+                             "Content":  "Görsel Efektler - En İyi Performans",
+                             "Description":  "Sistem görünüm tercihlerini performansa ayarlar. Aynı ayarı sysdm.cpl ile elle de yapabilirsiniz.",
+                             "category":  "z__Gelişmiş Ayarlar - DİKKAT",
                              "panel":  "1",
                              "registry":  [
                                               {
@@ -715,9 +718,9 @@
                                             ]
                          },
     "WPFTweaksReservedStorage":  {
-                                     "Content":  "Ayrilmis Sistem Depolamasini Devre Disi Birak",
-                                     "Description":  "Disables Windows Reserved Storage (7-10 GB held for updates/temp files). Recommended only on small drives. Re-enable before major Windows feature updates to avoid installation failures.",
-                                     "category":  "z__Advanced Tweaks - CAUTION",
+                                     "Content":  "Ayrılmış Sistem Depolamasını Devre Dışı Bırak",
+                                     "Description":  "Windows Ayrılmış Depolama'yı (güncellemeler ve geçici dosyalar için ayrılan 7-10 GB) kapatır. Yalnızca küçük disklerde önerilir. Büyük Windows özellik güncellemelerinden önce kurulum hatalarını önlemek için yeniden açın.",
+                                     "category":  "z__Gelişmiş Ayarlar - DİKKAT",
                                      "panel":  "1",
                                      "InvokeScript":  [
                                                           "DISM /Online /Set-ReservedStorageState /State:Disabled"
@@ -727,9 +730,9 @@
                                                     ]
                                  },
     "WPFTweaksRestorePoint":  {
-                                  "Content":  "Sistem Geri Yukleme Noktasi - Olustur",
-                                  "Description":  "Secili ayarlar uygulanmadan ONCE bir sistem geri yukleme noktasi olusturur (Invoke-KaanRestorePoint). Windows'un 24 saatlik siklik siniri yalniz islem suresince kaldirilir, ardindan eski haline getirilir. Geri alinacak bir ayar degildir.",
-                                  "category":  "Temel Ince Ayarlar",
+                                  "Content":  "Sistem Geri Yükleme Noktası - Oluştur",
+                                  "Description":  "Seçili ayarlar uygulanmadan ÖNCE bir sistem geri yükleme noktası oluşturur (Invoke-KaanRestorePoint). Windows'un 24 saatlik sıklık sınırı yalnız işlem süresince kaldırılır, ardından eski haline getirilir. Geri alınacak bir ayar değildir.",
+                                  "category":  "Temel İnce Ayarlar",
                                   "panel":  "1",
                                   "Checked":  "False",
                                   "InvokeScript":  [
@@ -737,9 +740,9 @@
                                                    ]
                               },
     "WPFTweaksEndTaskOnTaskbar":  {
-                                      "Content":  "Sag Tik Ile Gorevi Sonlandir - Etkin",
-                                      "Description":  "Enables option to end task when right clicking a program in the taskbar.",
-                                      "category":  "Temel Ince Ayarlar",
+                                      "Content":  "Sağ Tık İle Görevi Sonlandır - Etkin",
+                                      "Description":  "Görev çubuğunda bir programa sağ tıklandığında görevi sonlandırma seçeneğini ekler.",
+                                      "category":  "Temel İnce Ayarlar",
                                       "panel":  "1",
                                       "registry":  [
                                                        {
@@ -752,9 +755,9 @@
                                                    ]
                                   },
     "WPFTweaksStorage":  {
-                             "Content":  "Storage Sense - Disable",
-                             "Description":  "Storage Sense deletes temp files automatically.",
-                             "category":  "z__Advanced Tweaks - CAUTION",
+                             "Content":  "Depolama Algısı - Devre Dışı",
+                             "Description":  "Depolama Algısı geçici dosyaları otomatik olarak siler; bu ayar onu kapatır.",
+                             "category":  "z__Gelişmiş Ayarlar - DİKKAT",
                              "panel":  "1",
                              "registry":  [
                                               {
@@ -767,9 +770,9 @@
                                           ]
                          },
     "WPFTweaksWindowsAI":  {
-                               "Content":  "Windows AI - Devre Disi Birak ve Kaldir",
-                               "Description":  "Ayarlar'daki AI bilesenleri sayfasini gizler, MicrosoftWindows.Client.CoreAI paketini kaldirir, WSAIFabricSvc servisini kapatir ve Recall ozelligini devre disi birakir. Geri alma: gizlenen ayar sayfasini, servisin onceki baslangic turunu ve daha once aciksa Recall ozelligini geri getirir. CoreAI paketi geri getirilemez (Windows Update veya Microsoft Store yeniden yukleyebilir). Copilot uygulamasi AppX sekmesinden (Copilot), Copilot ilkesi 'Copilot'u kapat', Notepad/Paint/Edge AI ozellikleri 'Paint / Notepad / Edge AI ajanlarini kapat' ayarindan yonetilir.",
-                               "category":  "z__Advanced Tweaks - CAUTION",
+                               "Content":  "Windows AI - Devre Dışı Bırak ve Kaldır",
+                               "Description":  "Ayarlar'daki AI bileşenleri sayfasını gizler, MicrosoftWindows.Client.CoreAI paketini kaldırır, WSAIFabricSvc servisini kapatır ve Recall özelliğini devre dışı bırakır. Geri alma: gizlenen ayar sayfasını, servisin önceki başlangıç türünü ve daha önce açıksa Recall özelliğini geri getirir. CoreAI paketi geri getirilemez (Windows Update veya Microsoft Store yeniden yükleyebilir). Copilot uygulaması AppX sekmesinden (Copilot), Copilot ilkesi 'Copilot'u kapat ve kaldır', Notepad/Paint/Edge AI özellikleri 'Paint / Notepad / Edge AI ajanlarını kapat' ayarından yönetilir.",
+                               "category":  "z__Gelişmiş Ayarlar - DİKKAT",
                                "panel":  "1",
                                "registry":  [
                                                 {
@@ -788,9 +791,9 @@
                                                 ]
                            },
     "WPFTweaksWPBT":  {
-                          "Content":  "WPBT Biyos Ikili Tablosu - Devre Disi",
-                          "Description":  "If enabled, WPBT allows your computer vendor to execute programs at boot time, such as anti-theft software, software drivers, as well as force install software without user consent. Poses potential security risk.",
-                          "category":  "Temel Ince Ayarlar",
+                          "Content":  "WPBT BIOS İkili Tablosu - Devre Dışı",
+                          "Description":  "Etkinse WPBT, bilgisayar üreticisinin önyükleme sırasında hırsızlık önleme yazılımı ve sürücüler gibi programları çalıştırmasına ve kullanıcı onayı olmadan yazılım kurmasına izin verir. Olası bir güvenlik riskidir.",
+                          "category":  "Temel İnce Ayarlar",
                           "panel":  "1",
                           "registry":  [
                                            {
@@ -803,9 +806,9 @@
                                        ]
                       },
     "WPFTweaksPreventDeviceMetadataFromNetwork":  {
-                                                      "Content":  "Cihaz Yardimci Uygulamalarini Engelle",
-                                                      "Description":  "Prevents additional software from being installed when plugging in devices (e.g. Ads when plugging in a monitor). Poses potential security risk.",
-                                                      "category":  "Temel Ince Ayarlar",
+                                                      "Content":  "Cihaz Yardımcı Uygulamalarını Engelle",
+                                                      "Description":  "Bir cihaz takıldığında ek yazılımların kurulmasını engeller (ör. monitör takınca gelen reklamlar). Olası bir güvenlik riskini kapatır.",
+                                                      "category":  "Temel İnce Ayarlar",
                                                       "panel":  "1",
                                                       "registry":  [
                                                                        {
@@ -818,9 +821,9 @@
                                                                    ]
                                                   },
     "WPFTweaksRazerBlock":  {
-                                "Content":  "Razer Software Auto-Install - Disable",
-                                "Description":  "Blocks ALL Razer Software installations. The hardware works fine without any software.",
-                                "category":  "z__Advanced Tweaks - CAUTION",
+                                "Content":  "Razer Yazılımı Otomatik Kurulumu - Devre Dışı",
+                                "Description":  "TÜM Razer yazılımı kurulumlarını engeller. Donanım yazılım olmadan da sorunsuz çalışır.",
+                                "category":  "z__Gelişmiş Ayarlar - DİKKAT",
                                 "panel":  "1",
                                 "registry":  [
                                                  {
@@ -846,9 +849,9 @@
                                                ]
                             },
     "WPFTweaksDisableNotifications":  {
-                                          "Content":  "System Tray Notifications \u0026 Calendar - Disable",
-                                          "Description":  "Disables all Notifications INCLUDING Calendar.",
-                                          "category":  "z__Advanced Tweaks - CAUTION",
+                                          "Content":  "Sistem Tepsisi Bildirimleri & Takvim - Devre Dışı",
+                                          "Description":  "Takvim DAHİL tüm bildirimleri kapatır.",
+                                          "category":  "z__Gelişmiş Ayarlar - DİKKAT",
                                           "panel":  "1",
                                           "registry":  [
                                                            {
@@ -868,27 +871,27 @@
                                                        ]
                                       },
     "WPFTweaksDiskCleanup":  {
-                                 "Content":  "Disk Temizleme - Calistir",
-                                 "Description":  "Runs Disk Cleanup on Drive C: and removes old Windows Updates.",
-                                 "category":  "Temel Ince Ayarlar",
+                                 "Content":  "Disk Temizleme - Çalıştır",
+                                 "Description":  "C: sürücüsünde Disk Temizleme'yi çalıştırır ve eski Windows güncellemelerini kaldırır.",
+                                 "category":  "Temel İnce Ayarlar",
                                  "panel":  "1",
                                  "InvokeScript":  [
                                                       "\r\n      cleanmgr.exe /d C: /VERYLOWDISK\r\n      Dism.exe /online /Cleanup-Image /StartComponentCleanup /ResetBase\r\n      "
                                                   ]
                              },
     "WPFTweaksDeleteTempFiles":  {
-                                     "Content":  "Gecici Dosyalari Temizle",
-                                     "Description":  "%TEMP%, Windows\\Temp, Prefetch ve SoftwareDistribution\\Download icindeki 24 saatten eski ogeleri siler (Clear-KaanTempFiles). Calisan araclarin dizinleri, baglantilar ve yeni dosyalar korunur. Geri alinamaz.",
-                                     "category":  "Temel Ince Ayarlar",
+                                     "Content":  "Geçici Dosyaları Temizle",
+                                     "Description":  "%TEMP%, Windows\\Temp, Prefetch ve SoftwareDistribution\\Download içindeki 24 saatten eski öğeleri siler (Clear-KaanTempFiles). Çalışan araçların dizinleri, bağlantılar ve yeni dosyalar korunur. Geri alınamaz.",
+                                     "category":  "Temel İnce Ayarlar",
                                      "panel":  "1",
                                      "InvokeScript":  [
                                                           "\r\n      if (-not (Clear-KaanTempFiles)) {\r\n          throw \"Gecici dosyalar temizlenemedi.\"\r\n      }\r\n      "
                                                       ]
                                  },
     "WPFTweaksIPv6Mode":  {
-                              "Content":  "IPv6 Yapilandirmasi",
-                              "Description":  "Tcpip6\\Parameters\\DisabledComponents degerinin tek sahibidir. Varsayilan: deger kaldirilir (Windows varsayilani). IPv4 Oncelikli: 0x20, IPv6 acik kalir ama IPv4 tercih edilir. Tuneller Kapali: 0x01, Teredo/6to4/ISATAP tunel arayuzleri kapanir. IPv6 Kapali: 0xFF, geri dongu disinda IPv6 kapanir. Secim aninda kayit defterine yazilir; tam etki icin yeniden baslatma gerekir. Teredo istemcisi (netsh) ve bagdastirici baglamalari ayri ayarlardir: 'Teredo Istemcisi - Devre Disi' ve 'IPv6 Bagdastirici Baglamalari - Devre Disi'.",
-                              "category":  "z__Advanced Tweaks - CAUTION",
+                              "Content":  "IPv6 Yapılandırması",
+                              "Description":  "Tcpip6\\Parameters\\DisabledComponents değerinin tek sahibidir. Varsayılan: değer kaldırılır (Windows varsayılanı). IPv4 Öncelikli: 0x20, IPv6 açık kalır ama IPv4 tercih edilir. Tüneller Kapalı: 0x01, Teredo/6to4/ISATAP tünel arayüzleri kapanır. IPv6 Kapalı: 0xFF, geri döngü dışında IPv6 kapanır. Seçim anında kayıt defterine yazılır; tam etki için yeniden başlatma gerekir. Teredo istemcisi (netsh) ve bağdaştırıcı bağlamaları ayrı ayarlardır: 'Teredo İstemcisi - Devre Dışı' ve 'IPv6 Bağdaştırıcı Bağlamaları - Devre Dışı'.",
+                              "category":  "z__Gelişmiş Ayarlar - DİKKAT",
                               "panel":  "1",
                               "Type":  "Combobox",
                               "ComboItems":  "Varsayilan|IPv4 Oncelikli|Tuneller Kapali|IPv6 Kapali",
@@ -914,9 +917,9 @@
                                            ]
                           },
     "WPFTweaksTeredo":  {
-                            "Content":  "Teredo Istemcisi - Devre Disi",
-                            "Description":  "Teredo IPv6 tunel istemcisini netsh ile kapatir (netsh interface teredo set state disabled); geri alma varsayilan duruma dondurur. DisabledComponents degerine dokunmaz, o deger 'IPv6 Yapilandirmasi' ayarina aittir. Teredo gerektiren bazi oyun eslesmeleri calismayabilir.",
-                            "category":  "z__Advanced Tweaks - CAUTION",
+                            "Content":  "Teredo İstemcisi - Devre Dışı",
+                            "Description":  "Teredo IPv6 tünel istemcisini netsh ile kapatır (netsh interface teredo set state disabled); geri alma varsayılan duruma döndürür. DisabledComponents değerine dokunmaz, o değer 'IPv6 Yapılandırması' ayarına aittir. Teredo gerektiren bazı oyun eşleşmeleri çalışmayabilir.",
+                            "category":  "z__Gelişmiş Ayarlar - DİKKAT",
                             "panel":  "1",
                             "InvokeScript":  [
                                                  "netsh interface teredo set state disabled"
@@ -926,9 +929,9 @@
                                            ]
                         },
     "WPFTweaksDisableIPv6":  {
-                                 "Content":  "IPv6 Bagdastirici Baglamalari - Devre Disi",
-                                 "Description":  "Tum ag bagdastiricilarinda IPv6 (ms_tcpip6) baglamasini kapatir; geri alma baglamalari yeniden acar. DisabledComponents degerine dokunmaz: IPv6'yi sistem genelinde kapatmak icin 'IPv6 Yapilandirmasi' listesinden 'IPv6 Kapali' secin.",
-                                 "category":  "z__Advanced Tweaks - CAUTION",
+                                 "Content":  "IPv6 Bağdaştırıcı Bağlamaları - Devre Dışı",
+                                 "Description":  "Tüm ağ bağdaştırıcılarında IPv6 (ms_tcpip6) bağlamasını kapatır; geri alma bağlamaları yeniden açar. DisabledComponents değerine dokunmaz: IPv6'yı sistem genelinde kapatmak için 'IPv6 Yapılandırması' listesinden 'IPv6 Kapalı' seçin.",
+                                 "category":  "z__Gelişmiş Ayarlar - DİKKAT",
                                  "panel":  "1",
                                  "InvokeScript":  [
                                                       "Disable-NetAdapterBinding -Name * -ComponentID ms_tcpip6"
@@ -938,9 +941,9 @@
                                                 ]
                              },
     "WPFTweaksDisableBGapps":  {
-                                   "Content":  "Arka Plan Uygulamalari - Devre Disi",
-                                   "Description":  "Disables all Microsoft Store apps from running in the background, which has to be done individually since Windows 11.",
-                                   "category":  "z__Advanced Tweaks - CAUTION",
+                                   "Content":  "Arka Plan Uygulamaları - Devre Dışı",
+                                   "Description":  "Tüm Microsoft Store uygulamalarının arka planda çalışmasını engeller; Windows 11'den beri bu her uygulama için ayrı ayrı yapılmak zorundadır.",
+                                   "category":  "z__Gelişmiş Ayarlar - DİKKAT",
                                    "panel":  "1",
                                    "registry":  [
                                                     {
@@ -953,9 +956,9 @@
                                                 ]
                                },
     "WPFTweaksDisableExplorerAutoDiscovery":  {
-                                                  "Content":  "Otomatik Klasor Tipi Algilama - Devre Disi",
-                                                  "Description":  "Windows Explorer automatically tries to guess the type of the folder based on its contents, slowing down the browsing experience. WARNING! Will disable File Explorer grouping.",
-                                                  "category":  "Temel Ince Ayarlar",
+                                                  "Content":  "Otomatik Klasör Türü Algılama - Devre Dışı",
+                                                  "Description":  "Dosya Gezgini klasör türünü içeriğine göre tahmin etmeye çalışır ve bu, gezinmeyi yavaşlatır. UYARI! Dosya Gezgini gruplandırmasını da kapatır.",
+                                                  "category":  "Temel İnce Ayarlar",
                                                   "panel":  "1",
                                                   "InvokeScript":  [
                                                                        "\r\n      # Previously detected folders\r\n      $bags = \"HKCU:\\Software\\Classes\\Local Settings\\Software\\Microsoft\\Windows\\Shell\\Bags\"\r\n\r\n      # Folder types lookup table\r\n      $bagMRU = \"HKCU:\\Software\\Classes\\Local Settings\\Software\\Microsoft\\Windows\\Shell\\BagMRU\"\r\n\r\n      # Flush Explorer view database\r\n      Remove-Item -Path $bags -Recurse -Force\r\n      Write-Host \"Removed $bags\"\r\n\r\n      Remove-Item -Path $bagMRU -Recurse -Force\r\n      Write-Host \"Removed $bagMRU\"\r\n\r\n      # Every folder\r\n      $allFolders = \"HKCU:\\Software\\Classes\\Local Settings\\Software\\Microsoft\\Windows\\Shell\\Bags\\AllFolders\\Shell\"\r\n\r\n      if (!(Test-Path $allFolders)) {\r\n        New-Item -Path $allFolders -Force\r\n        Write-Host \"Created $allFolders\"\r\n      }\r\n\r\n      # Generic view\r\n      New-ItemProperty -Path $allFolders -Name \"FolderType\" -Value \"NotSpecified\" -PropertyType String -Force\r\n      Write-Host \"Set FolderType to NotSpecified\"\r\n\r\n      Write-Host Please sign out and back in, or restart your computer to apply the changes!\r\n      "
@@ -965,9 +968,9 @@
                                                                  ]
                                               },
     "WPFToggleDetailedBSoD":  {
-                                  "Content":  "BSoD Detayli Mavi Ekran Modu",
-                                  "Description":  "Gives more information when you blue screen.",
-                                  "category":  "Kisisellestirme Tercihleri",
+                                  "Content":  "Ayrıntılı Mavi Ekran (BSoD)",
+                                  "Description":  "Mavi ekran hatasında daha fazla bilgi gösterir.",
+                                  "category":  "Kişiselleştirme Tercihleri",
                                   "panel":  "2",
                                   "Type":  "Toggle",
                                   "registry":  [
@@ -990,9 +993,9 @@
                                                ]
                               },
     "WPFToggleBatteryPercentage":  {
-                                       "Content":  "Sistem Tepsisi Pil Yuzdesi",
-                                       "Description":  "Shows numeric battery percentage next to the battery icon in the system tray.",
-                                       "category":  "Kisisellestirme Tercihleri",
+                                       "Content":  "Sistem Tepsisi Pil Yüzdesi",
+                                       "Description":  "Sistem tepsisinde pil simgesinin yanında sayısal pil yüzdesini gösterir.",
+                                       "category":  "Kişiselleştirme Tercihleri",
                                        "panel":  "2",
                                        "Type":  "Toggle",
                                        "registry":  [
@@ -1007,9 +1010,9 @@
                                                     ]
                                    },
     "WPFToggleDarkMode":  {
-                              "Content":  "Windows Karanlik Tema",
-                              "Description":  "Dark Mode for the system and applications.",
-                              "category":  "Kisisellestirme Tercihleri",
+                              "Content":  "Windows Karanlık Tema",
+                              "Description":  "Sistem ve uygulamalar için karanlık mod.",
+                              "category":  "Kişiselleştirme Tercihleri",
                               "panel":  "2",
                               "Type":  "Toggle",
                               "registry":  [
@@ -1038,9 +1041,9 @@
                                              ]
                           },
     "WPFToggleShowExt":  {
-                             "Content":  "Dosya Gezgini Uzantilarini Goster",
-                             "Description":  "Shows .file extensions in Explorer (.exe, .png, etc.)",
-                             "category":  "Kisisellestirme Tercihleri",
+                             "Content":  "Dosya Gezgini Uzantılarını Göster",
+                             "Description":  "Dosya Gezgini'nde dosya uzantılarını gösterir (.exe, .png vb.).",
+                             "category":  "Kişiselleştirme Tercihleri",
                              "panel":  "2",
                              "Type":  "Toggle",
                              "registry":  [
@@ -1061,9 +1064,9 @@
                                             ]
                          },
     "WPFToggleHiddenFiles":  {
-                                 "Content":  "Gizli Dosya ve Klasorleri Goster",
-                                 "Description":  "Reveals hidden files in Explorer.",
-                                 "category":  "Kisisellestirme Tercihleri",
+                                 "Content":  "Gizli Dosya ve Klasörleri Göster",
+                                 "Description":  "Dosya Gezgini'nde gizli dosyaları gösterir.",
+                                 "category":  "Kişiselleştirme Tercihleri",
                                  "panel":  "2",
                                  "Type":  "Toggle",
                                  "registry":  [
@@ -1084,9 +1087,9 @@
                                                 ]
                              },
     "WPFToggleVerboseLogon":  {
-                                  "Content":  "Detayli Acilis/Kapanis Mesajlari",
-                                  "Description":  "Show detailed messages during startup/shutdown.",
-                                  "category":  "Kisisellestirme Tercihleri",
+                                  "Content":  "Ayrıntılı Açılış/Kapanış Mesajları",
+                                  "Description":  "Açılış ve kapanış sırasında ayrıntılı durum mesajları gösterir.",
+                                  "category":  "Kişiselleştirme Tercihleri",
                                   "panel":  "2",
                                   "Type":  "Toggle",
                                   "registry":  [
@@ -1102,8 +1105,8 @@
                               },
     "WPFToggleNewOutlook":  {
                                 "Content":  "Microsoft Yeni Outlook",
-                                "Description":  "This will ensures the classic Outlook application is used.",
-                                "category":  "Kisisellestirme Tercihleri",
+                                "Description":  "Yeni Outlook yerine klasik Outlook uygulamasının kullanılmasını sağlar.",
+                                "category":  "Kişiselleştirme Tercihleri",
                                 "panel":  "2",
                                 "Type":  "Toggle",
                                 "registry":  [
@@ -1142,9 +1145,9 @@
                                              ]
                             },
     "WPFToggleScrollbars":  {
-                                "Content":  "Kaydirma Cubuklari Daima Gorunur",
-                                "Description":  "If enabled, scrollbars will always be visible. If disabled, Windows will automatically hide scrollbars when not in use.",
-                                "category":  "Kisisellestirme Tercihleri",
+                                "Content":  "Kaydırma Çubukları Daima Görünür",
+                                "Description":  "Etkinse kaydırma çubukları her zaman görünür. Devre dışıysa Windows kullanılmayan kaydırma çubuklarını otomatik olarak gizler.",
+                                "category":  "Kişiselleştirme Tercihleri",
                                 "panel":  "2",
                                 "Type":  "Toggle",
                                 "registry":  [
@@ -1159,9 +1162,9 @@
                                              ]
                             },
     "WPFMultiplaneOverlay":  {
-                                 "Content":  "Multiplane Overlay",
-                                 "Description":  "Multiplane Overlay composes multiple image layers, which can sometimes cause issues with graphics cards. Changes to this preference are applied immediately. OverlayTestMode ve DisableOverlays degerlerinin tek sahibi bu listedir; DWM takilmasi icin Disabled (Compatibility) secin. Tam etki icin oturumu kapatip acmak veya yeniden baslatmak gerekebilir.",
-                                 "category":  "Kisisellestirme Tercihleri",
+                                 "Content":  "Multiplane Overlay (MPO)",
+                                 "Description":  "Multiplane Overlay birden çok görüntü katmanını birleştirir ve bazı ekran kartlarında sorunlara yol açabilir. Bu tercihteki değişiklikler hemen uygulanır. OverlayTestMode ve DisableOverlays değerlerinin tek sahibi bu listedir; DWM takılması için Disabled (Compatibility) seçin. Tam etki için oturumu kapatıp açmak veya yeniden başlatmak gerekebilir.",
+                                 "category":  "Kişiselleştirme Tercihleri",
                                  "panel":  "2",
                                  "Type":  "Combobox",
                                  "ComboItems":  "Enabled|Disabled (Compatibility)|Fully Disabled",
@@ -1196,9 +1199,9 @@
                                               ]
                              },
     "WPFToggleMouseAcceleration":  {
-                                       "Content":  "Fare Ivmelendirmesi (Giris Gecikmesi)",
-                                       "Description":  "Makes it so Cursor movement is affected by the speed of your physical mouse movements.",
-                                       "category":  "Kisisellestirme Tercihleri",
+                                       "Content":  "Fare İvmelendirmesi (Giriş Gecikmesi)",
+                                       "Description":  "İmleç hareketinin fiziksel fare hareketinizin hızından etkilenmesini sağlar.",
+                                       "category":  "Kişiselleştirme Tercihleri",
                                        "panel":  "2",
                                        "Type":  "Toggle",
                                        "registry":  [
@@ -1229,9 +1232,9 @@
                                                     ]
                                    },
     "WPFToggleNumLock":  {
-                             "Content":  "Acilista NumLock Acik",
-                             "Description":  "Toggle the Num Lock key state when your computer starts.",
-                             "category":  "Kisisellestirme Tercihleri",
+                             "Content":  "Açılışta NumLock Açık",
+                             "Description":  "Bilgisayar açılırken Num Lock tuşunun durumunu belirler.",
+                             "category":  "Kişiselleştirme Tercihleri",
                              "panel":  "2",
                              "Type":  "Toggle",
                              "registry":  [
@@ -1254,9 +1257,9 @@
                                           ]
                          },
     "WPFToggleWindowSnapping":  {
-                                    "Content":  "Window Snapping",
-                                    "Description":  "Toggles the window snapping feature when dragging windows.",
-                                    "category":  "Kisisellestirme Tercihleri",
+                                    "Content":  "Pencere Yaslama (Snap)",
+                                    "Description":  "Pencereler sürüklenirken ekran kenarlarına yaslama özelliğini açar veya kapatır.",
+                                    "category":  "Kişiselleştirme Tercihleri",
                                     "panel":  "2",
                                     "Type":  "Toggle",
                                     "registry":  [
@@ -1271,9 +1274,9 @@
                                                  ]
                                 },
     "WPFToggleStandbyFix":  {
-                                "Content":  "S0 Modern Bekleme Ag Baglantisi",
-                                "Description":  "Toggles network connectivity during S0 Sleep which is low power idle in modern laptops.",
-                                "category":  "Kisisellestirme Tercihleri",
+                                "Content":  "S0 Modern Bekleme Ağ Bağlantısı",
+                                "Description":  "Modern dizüstü bilgisayarlardaki düşük güçlü S0 uykusu sırasında ağ bağlantısını açar veya kapatır.",
+                                "category":  "Kişiselleştirme Tercihleri",
                                 "panel":  "2",
                                 "Type":  "Toggle",
                                 "registry":  [
@@ -1289,8 +1292,8 @@
                             },
     "WPFToggleS3Sleep":  {
                              "Content":  "S3 Klasik Uyku Modu",
-                             "Description":  "Toggles between Modern Standby and S3 Sleep, which cuts off power to the CPU while continuing to refresh the memory.",
-                             "category":  "Kisisellestirme Tercihleri",
+                             "Description":  "Modern Bekleme ile S3 Uyku arasında geçiş yapar; S3, belleği tazelemeye devam ederken işlemcinin gücünü keser.",
+                             "category":  "Kişiselleştirme Tercihleri",
                              "panel":  "2",
                              "Type":  "Toggle",
                              "registry":  [
@@ -1305,9 +1308,9 @@
                                           ]
                          },
     "WPFToggleHideSettingsHome":  {
-                                      "Content":  "Ayarlar Ana Sayfasi",
-                                      "Description":  "Toggles the Home Page in the Windows Settings app.",
-                                      "category":  "Kisisellestirme Tercihleri",
+                                      "Content":  "Ayarlar Ana Sayfası",
+                                      "Description":  "Windows Ayarlar uygulamasındaki Giriş sayfasını açar veya kapatır.",
+                                      "category":  "Kişiselleştirme Tercihleri",
                                       "panel":  "2",
                                       "Type":  "Toggle",
                                       "registry":  [
@@ -1322,9 +1325,9 @@
                                                    ]
                                   },
     "WPFToggleBingSearch":  {
-                                "Content":  "Baslat Menusu Bing Arama Sonuclari",
-                                "Description":  "Toggles Bing web search results in Windows Search.",
-                                "category":  "Kisisellestirme Tercihleri",
+                                "Content":  "Başlat Menüsü Bing Arama Sonuçları",
+                                "Description":  "Windows Arama'daki Bing web arama sonuçlarını açar veya kapatır.",
+                                "category":  "Kişiselleştirme Tercihleri",
                                 "panel":  "2",
                                 "Type":  "Toggle",
                                 "registry":  [
@@ -1339,9 +1342,9 @@
                                              ]
                             },
     "WPFToggleLoginBlur":  {
-                               "Content":  "Giris Ekrani Akrilik Bulanikligi",
-                               "Description":  "Toggles the acrylic blur effect on login screen background.",
-                               "category":  "Kisisellestirme Tercihleri",
+                               "Content":  "Giriş Ekranı Akrilik Bulanıklığı",
+                               "Description":  "Giriş ekranı arka planındaki akrilik bulanıklık efektini açar veya kapatır.",
+                               "category":  "Kişiselleştirme Tercihleri",
                                "panel":  "2",
                                "Type":  "Toggle",
                                "registry":  [
@@ -1356,9 +1359,9 @@
                                             ]
                            },
     "WPFToggleDisableLockscreen":  {
-                                       "Content":  "Kilit Ekrani - Devre Disi",
-                                       "Description":  "Skips the lock screen entirely and goes directly to the sign-in screen on boot and wake.",
-                                       "category":  "Kisisellestirme Tercihleri",
+                                       "Content":  "Kilit Ekranı - Devre Dışı",
+                                       "Description":  "Açılışta ve uykudan uyanışta kilit ekranını tamamen atlar ve doğrudan oturum açma ekranına geçer.",
+                                       "category":  "Kişiselleştirme Tercihleri",
                                        "panel":  "2",
                                        "Type":  "Toggle",
                                        "registry":  [
@@ -1373,9 +1376,9 @@
                                                     ]
                                    },
     "WPFToggleStartMenuRecommendations":  {
-                                              "Content":  "Baslat Menusu Onerileri",
-                                              "Description":  "Toggles the recommendations section in the Start Menu. WARNING: This will also disable Windows Spotlight on your Lock Screen as a side effect.",
-                                              "category":  "Kisisellestirme Tercihleri",
+                                              "Content":  "Başlat Menüsü Önerileri",
+                                              "Description":  "Başlat menüsündeki Önerilenler bölümünü açar veya kapatır. UYARI: Yan etki olarak kilit ekranındaki Windows Spotlight'ı da kapatır.",
+                                              "category":  "Kişiselleştirme Tercihleri",
                                               "panel":  "2",
                                               "Type":  "Toggle",
                                               "registry":  [
@@ -1412,9 +1415,9 @@
                                                              ]
                                           },
     "WPFToggleStickyKeys":  {
-                                "Content":  "Yapiskan Tuslar Uyarisi",
-                                "Description":  "Toggles the Sticky Keys, which activate when clicking shift rapidly.",
-                                "category":  "Kisisellestirme Tercihleri",
+                                "Content":  "Yapışkan Tuşlar Uyarısı",
+                                "Description":  "Shift tuşuna art arda hızlıca basıldığında devreye giren Yapışkan Tuşlar'ı açar veya kapatır.",
+                                "category":  "Kişiselleştirme Tercihleri",
                                 "panel":  "2",
                                 "Type":  "Toggle",
                                 "registry":  [
@@ -1429,9 +1432,9 @@
                                              ]
                             },
     "WPFToggleTaskbarAlignment":  {
-                                      "Content":  "Gorev Cubugu Simgelerini Ortala",
-                                      "Description":  "Toggles the Taskbar alignment either to the left or center.",
-                                      "category":  "Kisisellestirme Tercihleri",
+                                      "Content":  "Görev Çubuğu Simgelerini Ortala",
+                                      "Description":  "Görev çubuğu simgelerini ortaya veya sola hizalar.",
+                                      "category":  "Kişiselleştirme Tercihleri",
                                       "panel":  "2",
                                       "Type":  "Toggle",
                                       "registry":  [
@@ -1452,9 +1455,9 @@
                                                      ]
                                   },
     "WPFToggleTaskbarSearch":  {
-                                   "Content":  "Gorev Cubugu Arama Simgesi",
-                                   "Description":  "Toggles the Search Button on the Taskbar.",
-                                   "category":  "Kisisellestirme Tercihleri",
+                                   "Content":  "Görev Çubuğu Arama Simgesi",
+                                   "Description":  "Görev çubuğundaki Arama düğmesini açar veya kapatır.",
+                                   "category":  "Kişiselleştirme Tercihleri",
                                    "panel":  "2",
                                    "Type":  "Toggle",
                                    "registry":  [
@@ -1469,9 +1472,9 @@
                                                 ]
                                },
     "WPFToggleTaskView":  {
-                              "Content":  "Taskbar Task View Icon",
-                              "Description":  "Toggles the Task View Button in the Taskbar.",
-                              "category":  "Kisisellestirme Tercihleri",
+                              "Content":  "Görev Çubuğu Görev Görünümü Simgesi",
+                              "Description":  "Görev çubuğundaki Görev Görünümü düğmesini açar veya kapatır.",
+                              "category":  "Kişiselleştirme Tercihleri",
                               "panel":  "2",
                               "Type":  "Toggle",
                               "registry":  [
@@ -1487,8 +1490,8 @@
                           },
     "WPFToggleGameMode":  {
                               "Content":  "Windows Oyun Modu (Game Mode)",
-                              "Description":  "Toggles Windows prioritizes gaming performance by allocating system resources to games.",
-                              "category":  "Kisisellestirme Tercihleri",
+                              "Description":  "Sistem kaynaklarını oyunlara ayırarak Windows'un oyun performansına öncelik vermesini açar veya kapatır.",
+                              "category":  "Kişiselleştirme Tercihleri",
                               "panel":  "2",
                               "Type":  "Toggle",
                               "registry":  [
@@ -1511,9 +1514,9 @@
                                            ]
                           },
     "WPFToggleLongPaths":  {
-                               "Content":  "260 Karakter Uzun Dosya Yollarini Ac",
-                               "Description":  "Toggles support for file paths longer than 260 characters in Explorer.",
-                               "category":  "Kisisellestirme Tercihleri",
+                               "Content":  "Uzun Dosya Yolları (260+ Karakter)",
+                               "Description":  "Dosya Gezgini'nde 260 karakterden uzun dosya yolları desteğini açar veya kapatır.",
+                               "category":  "Kişiselleştirme Tercihleri",
                                "panel":  "2",
                                "Type":  "Toggle",
                                "registry":  [
@@ -1528,9 +1531,9 @@
                                             ]
                            },
     "WPFchangedns":  {
-                         "Content":  "DNS - Set to:",
-                         "Description":  "Sistem genelinde DNS ve DoH (DNS-over-HTTPS) saglayicisini yapilandirir. NextDNS (profil 23eaec) sifreli DoH ve reklam/izleyici korumasi sunar.",
-                         "category":  "0__DNS Yapilandirmasi",
+                         "Content":  "DNS - Ayarla:",
+                         "Description":  "Sistem genelinde DNS ve DoH (DNS-over-HTTPS) sağlayıcısını yapılandırır. NextDNS (profil 23eaec) şifreli DoH ve reklam/izleyici koruması sunar.",
+                         "category":  "0__DNS Yapılandırması",
                          "Order":  "0",
                          "panel":  "1",
                          "Type":  "Combobox",
@@ -1556,15 +1559,15 @@
                                                }
                      },
     "WPFAddUltPerf":  {
-                          "Content":  "Ultimate Performance Profile - Enable",
-                          "category":  "Performance Plans - NOT FOR LAPTOPS",
+                          "Content":  "Nihai Performans Profili - Etkinleştir",
+                          "category":  "Performans Planları - DİZÜSTÜ İÇİN DEĞİL",
                           "panel":  "2",
                           "Type":  "Button",
                           "ButtonWidth":  "300"
                       },
     "WPFRemoveUltPerf":  {
-                             "Content":  "Ultimate Performance Profile - Disable",
-                             "category":  "Performance Plans - NOT FOR LAPTOPS",
+                             "Content":  "Nihai Performans Profili - Devre Dışı Bırak",
+                             "category":  "Performans Planları - DİZÜSTÜ İÇİN DEĞİL",
                              "panel":  "2",
                              "Type":  "Button",
                              "ButtonWidth":  "300"
