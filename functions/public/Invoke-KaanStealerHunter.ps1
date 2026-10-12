@@ -18,7 +18,6 @@
     $tempPath = [Environment]::GetEnvironmentVariable("TEMP")
     $appData = [Environment]::GetFolderPath([Environment+SpecialFolder]::ApplicationData)
     $localAppData = [Environment]::GetFolderPath([Environment+SpecialFolder]::LocalApplicationData)
-    $userProfile = [Environment]::GetFolderPath([Environment+SpecialFolder]::UserProfile)
 
     # 1. Bellek & Süreç Taraması (Geçici ve Şüpheli Yollardan Çalışan EXE'ler)
     #
@@ -345,8 +344,9 @@
     # Decoys are compared by size and write time, never opened: opening one would log our own
     # read as event 4663
     try {
-        $canaryDir = Join-Path $userProfile ".kaan_canary_vault"
-        $manifestFile = Join-Path $canaryDir "canary_manifest.json"
+        # The hardened ProgramData vault, or the profile vault of an earlier deployment
+        $canaryPlan = Get-KaanCanaryDecoyPlan
+        $manifestFile = if (Test-Path -LiteralPath $canaryPlan.ManifestFile) { $canaryPlan.ManifestFile } else { $canaryPlan.LegacyManifestFile }
         if (Test-Path -LiteralPath $manifestFile) {
             $manifestContent = Get-Content -LiteralPath $manifestFile -Raw -Encoding UTF8 -ErrorAction SilentlyContinue
             if ($manifestContent) {

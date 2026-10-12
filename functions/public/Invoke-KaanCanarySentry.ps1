@@ -21,6 +21,10 @@ function Invoke-KaanCanarySentry {
         Places the decoys, sets their audit rules and switches on file system auditing.
     .PARAMETER Decommission
         Removes the decoys and the folders created for them, and restores the audit setting.
+        Only a file at one of Get-KaanCanaryDecoyPlan's paths, with no junction on the way and
+        the size and write time it had when placed, is deleted; a changed file (a program
+        installed since) is left with a warning. Only empty parent folders of a decoy below the
+        profile folder are removed. The audit setting comes only from a backup with a trusted owner.
     .PARAMETER Status
         Reports which decoys are in place and which carry an audit rule.
     .PARAMETER DryRun
@@ -49,11 +53,42 @@ function Invoke-KaanCanarySentry {
     $legacyMarkers = @('KAANUTIL_CANARY_SENTINEL', 'CANARY_HONEYTOKEN', 'SECURECORE_CANARY', 'CONFIDENTIAL_FINANCIAL_DECOY', 'canary_honeytoken', 'abandon ability able')
 
     $readManifest = {
-        if (-not (Test-Path -LiteralPath $plan.ManifestFile -PathType Leaf)) { return @() }
-        $text = Get-Content -LiteralPath $plan.ManifestFile -Raw -Encoding UTF8 -ErrorAction Stop
+        param([string]$File)
+        if ([string]::IsNullOrWhiteSpace($File) -or -not (Test-Path -LiteralPath $File -PathType Leaf)) { return @() }
+        $text = Get-Content -LiteralPath $File -Raw -Encoding UTF8 -ErrorAction Stop
         if ([string]::IsNullOrWhiteSpace($text)) { return @() }
         # Windows PowerShell 5.1 returns a JSON array as one object; unroll it
         return @(($text | ConvertFrom-Json -ErrorAction Stop) | ForEach-Object { $_ })
+    }
+    # The manifest in the hardened vault, or the one an earlier version kept in the user profile
+    $currentManifestFile = if (Test-Path -LiteralPath $plan.ManifestFile -PathType Leaf) { $plan.ManifestFile } else { $plan.LegacyManifestFile }
+
+    # Only these paths are ever deleted: whatever a manifest says, a decoy is one of the plan's paths
+    $decoyByPath = New-Object 'System.Collections.Generic.Dictionary[string,object]' ([StringComparer]::OrdinalIgnoreCase)
+    foreach ($d in @($plan.Decoys)) { $decoyByPath[[string]$d.Path] = $d }
+    $getDecoyRoot = {
+        param($Decoy)
+        if ($Decoy.PSObject.Properties['Root'] -and -not [string]::IsNullOrWhiteSpace([string]$Decoy.Root)) { return ([string]$Decoy.Root).TrimEnd('\') }
+        return (Split-Path -Parent ([string]$Decoy.AppRoot))
+    }
+    # A junction between the profile folder and the decoy would point the delete somewhere else
+    $hasReparsePoint = {
+        param([string]$Path, [string]$StopAt)
+        $probe = $Path
+        while (-not [string]::IsNullOrWhiteSpace($probe) -and $probe.Length -gt $StopAt.Length) {
+            if (Test-Path -LiteralPath $probe) {
+                if ([bool]((Get-Item -LiteralPath $probe -Force -ErrorAction Stop).Attributes -band [System.IO.FileAttributes]::ReparsePoint)) { return $true }
+            }
+            $probe = Split-Path -Parent $probe
+        }
+        return $false
+    }
+    # 0-3 from a backup file, or $null; a missing value must not read as 0
+    $readAuditBackup = {
+        param([string]$File)
+        try { $raw = [string](Get-Content -LiteralPath $File -Raw -Encoding UTF8 -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop).SettingValue } catch { return $null }
+        if ($raw -match '^[0-3]$') { return [int]$raw }
+        return $null
     }
 
     # 0 no auditing, 1 success, 2 failure, 3 both: the 'Setting Value' auditpol writes
@@ -96,18 +131,53 @@ function Invoke-KaanCanarySentry {
 
     if ($Decommission) {
         Write-KaanUiLog -Level "INFO" -Component "CanarySentry" -Message "Canary tuzaklari kaldiriliyor (DryRun=$isDryRun)..."
-        try { $manifest = & $readManifest } catch {
-            Write-KaanUiLog -Level "ERROR" -Component "CanarySentry" -Message "Canary manifesti okunamadi; hangi dosyalarin tuzak oldugu bilinmedigi icin hicbir sey silinmedi: $($_.Exception.Message)"
-            return $false
+        $manifest = [System.Collections.Generic.List[object]]::new()
+        foreach ($file in @($plan.ManifestFile, $plan.LegacyManifestFile)) {
+            if ([string]::IsNullOrWhiteSpace($file) -or -not (Test-Path -LiteralPath $file -PathType Leaf)) { continue }
+            if (-not (Test-KaanTrustedStateFile -Path $file)) {
+                Write-KaanUiLog -Level "WARN" -Component "CanarySentry" -Message "Canary manifestinin sahibi guvenilir degil ($file); yalniz plandaki tuzak yollarinda, boyutu ve yazma zamani tutan dosyalar silinir."
+            }
+            try { $entries = @(& $readManifest $file) } catch {
+                Write-KaanUiLog -Level "ERROR" -Component "CanarySentry" -Message "Canary manifesti okunamadi; hangi dosyalarin tuzak oldugu bilinmedigi icin hicbir sey silinmedi: $($_.Exception.Message)"
+                return $false
+            }
+            foreach ($entry in $entries) {
+                if (-not ($manifest | Where-Object { [string]::Equals([string]$_.Path, [string]$entry.Path, [StringComparison]::OrdinalIgnoreCase) })) { $manifest.Add($entry) }
+            }
         }
+        $legacyFolders = @(@($plan.LegacyRoots) + @($plan.LegacyVaultDir) | Where-Object { -not [string]::IsNullOrWhiteSpace([string]$_) })
 
         $ok = $true
         foreach ($item in $manifest) {
             $path = [string]$item.Path
             if ([string]::IsNullOrWhiteSpace($path)) { continue }
+            if (-not $decoyByPath.ContainsKey($path)) {
+                # Old-layout decoys under the legacy folders go with those folders below
+                if (-not ($legacyFolders | Where-Object { $path.StartsWith(([string]$_).TrimEnd('\') + '\', [StringComparison]::OrdinalIgnoreCase) })) {
+                    Write-KaanUiLog -Level "WARN" -Component "CanarySentry" -Message "Tuzak planinda olmayan yol silinmedi: $path"
+                }
+                continue
+            }
+            $stopAt = & $getDecoyRoot $decoyByPath[$path]
+            $redirected = $true
+            try { $redirected = & $hasReparsePoint $path $stopAt } catch { $redirected = $true }
+            if ($redirected) {
+                Write-KaanUiLog -Level "WARN" -Component "CanarySentry" -Message "Tuzak yolunda baglanti noktasi (junction/symlink) var ya da okunamadi; hedefi baska bir yer olabilecegi icin silinmedi: $path"
+                continue
+            }
             $isCurrent = $null -ne $item.PSObject.Properties['CreatedDirs']
             if (Test-Path -LiteralPath $path -PathType Leaf) {
-                if (-not $isCurrent) {
+                if ($isCurrent) {
+                    # Still the decoy: same size and write time as when it was placed. Otherwise a
+                    # program installed since then wrote its own file there.
+                    $file = Get-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue
+                    $unchanged = $null -ne $file -and $null -ne $item.Length -and $file.Length -eq [long]$item.Length -and
+                        $file.LastWriteTimeUtc.ToString('o') -eq [string]$item.LastWriteUtc
+                    if (-not $unchanged) {
+                        Write-KaanUiLog -Level "WARN" -Component "CanarySentry" -Message "Dosya tuzak yerlestirildiginden beri degismis (sonradan kurulan bir programin gercek dosyasi olabilir); silinmedi: $path"
+                        continue
+                    }
+                } else {
                     $head = try { [IO.File]::ReadAllText($path) } catch { '' }
                     $isOurs = $false
                     foreach ($marker in $legacyMarkers) { if ($head.IndexOf($marker, [StringComparison]::Ordinal) -ge 0) { $isOurs = $true; break } }
@@ -125,46 +195,86 @@ function Invoke-KaanCanarySentry {
                     }
                 }
             }
-            # Deepest first, and only while empty: a program installed since then keeps its files
+            # Deepest first, only the decoy's own parent folders below the profile folder, and only
+            # while empty: a program installed since then keeps its files
             foreach ($dir in @($item.CreatedDirs | Sort-Object { ([string]$_).Length } -Descending)) {
-                if ([string]::IsNullOrWhiteSpace([string]$dir) -or -not (Test-Path -LiteralPath $dir -PathType Container)) { continue }
+                $dir = ([string]$dir).TrimEnd('\')
+                if ([string]::IsNullOrWhiteSpace($dir)) { continue }
+                if ($dir.Length -le $stopAt.Length -or -not $path.StartsWith($dir + '\', [StringComparison]::OrdinalIgnoreCase)) {
+                    Write-KaanUiLog -Level "WARN" -Component "CanarySentry" -Message "Tuzagin ust klasoru olmayan kayit silinmedi: $dir"
+                    continue
+                }
+                if (-not (Test-Path -LiteralPath $dir -PathType Container)) { continue }
                 if ($null -ne (Get-ChildItem -LiteralPath $dir -Force -ErrorAction SilentlyContinue | Select-Object -First 1)) { continue }
                 if ($isDryRun) { Write-KaanUiLog -Level "INFO" -Component "CanarySentry" -Message "[DryRun] Silinecek bos klasor: $dir"; continue }
-                try { Remove-Item -LiteralPath $dir -Force -ErrorAction Stop } catch { Write-KaanUiLog -Level "WARN" -Component "CanarySentry" -Message "Klasor kaldirilamadi ($dir): $($_.Exception.Message)" }
+                # Not recursive: a folder that is no longer empty fails instead of losing its files
+                try { [System.IO.Directory]::Delete($dir, $false) } catch { Write-KaanUiLog -Level "WARN" -Component "CanarySentry" -Message "Klasor kaldirilamadi ($dir): $($_.Exception.Message)" }
             }
         }
 
         foreach ($legacyRoot in $plan.LegacyRoots) {
             if (-not (Test-Path -LiteralPath $legacyRoot)) { continue }
             if ($isDryRun) { Write-KaanUiLog -Level "INFO" -Component "CanarySentry" -Message "[DryRun] Eski tuzak klasoru silinecek: $legacyRoot"; continue }
-            try { Remove-Item -LiteralPath $legacyRoot -Recurse -Force -ErrorAction Stop } catch {
+            # .NET removes a junction without following it; Remove-Item -Recurse on Windows PowerShell 5.1 can follow it
+            try { [System.IO.Directory]::Delete($legacyRoot, $true) } catch {
                 Write-KaanUiLog -Level "ERROR" -Component "CanarySentry" -Message "Eski tuzak klasoru kaldirilamadi ($legacyRoot): $($_.Exception.Message)"
                 $ok = $false
             }
         }
 
-        if (Test-Path -LiteralPath $plan.AuditBackupFile -PathType Leaf) {
-            $original = $null
-            try { $original = [int](Get-Content -LiteralPath $plan.AuditBackupFile -Raw -Encoding UTF8 | ConvertFrom-Json).SettingValue } catch { $original = $null }
+        # Another user's decoys (their manifest in the shared vault) still rely on auditing
+        $otherManifests = @()
+        if (Test-Path -LiteralPath $plan.VaultDir -PathType Container) {
+            $ownManifest = [IO.Path]::GetFullPath($plan.ManifestFile)
+            $otherManifests = @(Get-ChildItem -LiteralPath $plan.VaultDir -Filter 'canary_manifest_*.json' -File -ErrorAction SilentlyContinue |
+                    Where-Object { -not [string]::Equals($_.FullName, $ownManifest, [StringComparison]::OrdinalIgnoreCase) })
+        }
+
+        # The audit setting is restored only from a backup with a trusted owner
+        $auditSource = $null
+        $auditUntrusted = $false
+        foreach ($file in @($plan.AuditBackupFile, $plan.LegacyAuditBackupFile)) {
+            if ([string]::IsNullOrWhiteSpace($file) -or -not (Test-Path -LiteralPath $file -PathType Leaf)) { continue }
+            if (Test-KaanTrustedStateFile -Path $file) { $auditSource = $file; break }
+            Write-KaanUiLog -Level "WARN" -Component "CanarySentry" -Message "Sahibi guvenilmeyen denetim ayari yedegi yok sayildi: $file"
+            $auditUntrusted = $true
+        }
+        if ($otherManifests.Count -gt 0) {
+            Write-KaanUiLog -Level "INFO" -Component "CanarySentry" -Message "Baska bir kullanicinin Canary tuzaklari dosya sistemi denetimine dayandigi icin denetim acik birakildi."
+        } elseif ($auditSource) {
+            $original = & $readAuditBackup $auditSource
             if ($null -eq $original) {
-                Write-KaanUiLog -Level "ERROR" -Component "CanarySentry" -Message "Denetim ayari yedegi okunamadi: $($plan.AuditBackupFile). Dosya sistemi denetimi elle geri alinmali."
+                Write-KaanUiLog -Level "ERROR" -Component "CanarySentry" -Message "Denetim ayari yedegi okunamadi: $auditSource. Dosya sistemi denetimi elle geri alinmali."
                 $ok = $false
             } elseif ($isDryRun) {
                 Write-KaanUiLog -Level "INFO" -Component "CanarySentry" -Message "[DryRun] Dosya sistemi denetimi onceki ayarina ($original) dondurulecek."
             } elseif (-not (& $setAuditSetting $original)) {
                 $ok = $false
             }
+        } elseif ($auditUntrusted) {
+            Write-KaanUiLog -Level "ERROR" -Component "CanarySentry" -Message "Denetim ayari yedegi guvenilir degil; dosya sistemi denetimi elle geri alinmali (auditpol /set /subcategory:$fileSystemAuditGuid)."
+            $ok = $false
         }
 
         if ($isDryRun) { return $true }
         if (-not $ok) {
-            # The vault stays so a second run can finish the restore
+            # The records stay so a second run can finish the restore
             Write-KaanUiLog -Level "ERROR" -Component "CanarySentry" -Message "Canary tuzaklari tam kaldirilamadi; kayitlar $($plan.VaultDir) icinde birakildi."
             return $false
         }
-        if (Test-Path -LiteralPath $plan.VaultDir) {
-            try { Remove-Item -LiteralPath $plan.VaultDir -Recurse -Force -ErrorAction Stop } catch {
-                Write-KaanUiLog -Level "WARN" -Component "CanarySentry" -Message "Canary kayit klasoru kaldirilamadi ($($plan.VaultDir)): $($_.Exception.Message)"
+        $records = @($plan.ManifestFile)
+        if ($otherManifests.Count -eq 0) { $records += $plan.AuditBackupFile }
+        foreach ($record in $records) {
+            if (Test-Path -LiteralPath $record -PathType Leaf) {
+                try { Remove-Item -LiteralPath $record -Force -ErrorAction Stop } catch {
+                    Write-KaanUiLog -Level "WARN" -Component "CanarySentry" -Message "Canary kaydi kaldirilamadi ($record): $($_.Exception.Message)"
+                }
+            }
+        }
+        if (-not [string]::IsNullOrWhiteSpace($plan.LegacyVaultDir) -and (Test-Path -LiteralPath $plan.LegacyVaultDir)) {
+            # .NET removes a junction without following it
+            try { [System.IO.Directory]::Delete($plan.LegacyVaultDir, $true) } catch {
+                Write-KaanUiLog -Level "WARN" -Component "CanarySentry" -Message "Eski Canary kayit klasoru kaldirilamadi ($($plan.LegacyVaultDir)): $($_.Exception.Message)"
             }
         }
         Write-KaanUiLog -Level "SUCCESS" -Component "CanarySentry" -Message "Canary tuzaklari kaldirildi ve dosya sistemi denetimi onceki ayarina dondu."
@@ -173,9 +283,36 @@ function Invoke-KaanCanarySentry {
 
     if ($DeployDecoys -or -not $Status) {
         Write-KaanUiLog -Level "INFO" -Component "CanarySentry" -Message "Canary tuzaklari yerlestiriliyor (DryRun=$isDryRun)..."
-        try { $existing = @(& $readManifest) } catch {
-            Write-KaanUiLog -Level "ERROR" -Component "CanarySentry" -Message "Mevcut Canary manifesti okunamadi; uzerine yazilmadi: $($_.Exception.Message)"
-            return $false
+        # -Decommission deletes files as administrator from these records: the vault is locked down
+        # before they are read or written, and a record planted before that is set aside
+        if (-not $isDryRun) {
+            if ((Set-KaanSecureDirectory -Path $plan.VaultDir -Component "CanarySentry") -ne $true) {
+                Write-KaanUiLog -Level "ERROR" -Component "CanarySentry" -Message "Canary kayit klasoru sertlestirilemedi; tuzak yerlestirilmedi: $($plan.VaultDir)"
+                return $false
+            }
+            try {
+                foreach ($record in @($plan.ManifestFile, $plan.AuditBackupFile)) {
+                    if ((Test-Path -LiteralPath $record -PathType Leaf) -and -not (Test-KaanTrustedStateFile -Path $record)) {
+                        $aside = "{0}.untrusted-{1}" -f (Split-Path -Leaf $record), (Get-Date -Format 'yyyyMMddHHmmss')
+                        Rename-Item -LiteralPath $record -NewName $aside -ErrorAction Stop
+                        Write-KaanUiLog -Level "WARN" -Component "CanarySentry" -Message "Sahibi guvenilmeyen Canary kaydi kenara alindi: $aside"
+                    }
+                }
+            } catch {
+                Write-KaanUiLog -Level "ERROR" -Component "CanarySentry" -Message "Guvenilmeyen Canary kaydi kenara alinamadi; tuzak yerlestirilmedi: $($_.Exception.Message)"
+                return $false
+            }
+        }
+        $existing = @()
+        if (Test-Path -LiteralPath $currentManifestFile -PathType Leaf) {
+            if (Test-KaanTrustedStateFile -Path $currentManifestFile) {
+                try { $existing = @(& $readManifest $currentManifestFile) } catch {
+                    Write-KaanUiLog -Level "ERROR" -Component "CanarySentry" -Message "Mevcut Canary manifesti okunamadi; uzerine yazilmadi: $($_.Exception.Message)"
+                    return $false
+                }
+            } else {
+                Write-KaanUiLog -Level "WARN" -Component "CanarySentry" -Message "Sahibi guvenilmeyen Canary manifesti yok sayildi: $currentManifestFile"
+            }
         }
         $existingPaths = @($existing | ForEach-Object { [string]$_.Path })
 
@@ -197,9 +334,13 @@ function Invoke-KaanCanarySentry {
 
         # Rule 4: the audit setting is saved before it changes, and the first saved one is kept
         try {
-            $null = New-Item -ItemType Directory -Path $plan.VaultDir -Force -ErrorAction Stop
             if (-not (Test-Path -LiteralPath $plan.AuditBackupFile -PathType Leaf)) {
-                $original = & $readAuditSetting
+                # An earlier deployment (profile vault) saved the setting from before it
+                $original = $null
+                if ((Test-Path -LiteralPath $plan.LegacyAuditBackupFile -PathType Leaf) -and (Test-KaanTrustedStateFile -Path $plan.LegacyAuditBackupFile)) {
+                    $original = & $readAuditBackup $plan.LegacyAuditBackupFile
+                }
+                if ($null -eq $original) { $original = & $readAuditSetting }
                 if ($null -eq $original) {
                     Write-KaanUiLog -Level "ERROR" -Component "CanarySentry" -Message "Dosya sistemi denetim ayari okunamadi; geri alinamayacagi icin hicbir sey degistirilmedi (yonetici olarak calistirin)."
                     return $false
@@ -223,6 +364,14 @@ function Invoke-KaanCanarySentry {
             $previous = @($existing | Where-Object { [string]$_.Path -eq $t.Path }) | Select-Object -First 1
             $createdDirs = [System.Collections.Generic.List[string]]::new()
             if ($previous -and $previous.PSObject.Properties['CreatedDirs']) { foreach ($d in @($previous.CreatedDirs)) { $createdDirs.Add([string]$d) } }
+            # A file already there is recorded only while it is still our decoy; a program installed
+            # since the last run may have replaced it, and -Decommission deletes what is recorded
+            $present = Get-Item -LiteralPath $t.Path -Force -ErrorAction SilentlyContinue
+            if ($present -and -not ($previous -and $previous.PSObject.Properties['CreatedDirs'] -and $null -ne $previous.Length -and
+                    $present.Length -eq [long]$previous.Length -and $present.LastWriteTimeUtc.ToString('o') -eq [string]$previous.LastWriteUtc)) {
+                Write-KaanUiLog -Level "WARN" -Component "CanarySentry" -Message "$($t.Name): yoldaki dosya tuzak degil (gercek program dosyasi olabilir); dokunulmadi ve kaydedilmedi: $($t.Path)"
+                continue
+            }
             try {
                 $dir = Split-Path -Parent $t.Path
                 $missing = [System.Collections.Generic.List[string]]::new()
@@ -287,7 +436,7 @@ function Invoke-KaanCanarySentry {
     }
 
     # Status
-    try { $manifest = @(& $readManifest) } catch { $manifest = @() }
+    try { $manifest = @(& $readManifest $currentManifestFile) } catch { $manifest = @() }
     $present = @($manifest | Where-Object { Test-Path -LiteralPath ([string]$_.Path) -PathType Leaf })
     $report = [pscustomobject]@{
         Status         = if ($present.Count -gt 0) { "Tuzaklar yerlestirilmis" } else { "Tuzak yok" }
