@@ -332,14 +332,17 @@ Describe "Crysis tabs drawn by the standard renderer" {
         $script:build.AppliedAfterRefresh | Should -Be $script:build.AppliedShown
     }
 
-    It "selects every checkbox of a tab with select-all, and only checkboxes" {
+    It "selects every checkbox of a tab with select-all, except pick-one ExclusiveGroup members, and only checkboxes" {
         foreach ($case in @(
             @{ Config = "crysisconfig"; Keys = $script:build.SelectAllConfigs },
             @{ Config = "crysistweaks"; Keys = $script:build.SelectAllTweaks }
         )) {
-            $expected = @((Get-KaanTestConfig -Name $case.Config).PSObject.Properties | Where-Object {
+            $checkboxes = @((Get-KaanTestConfig -Name $case.Config).PSObject.Properties | Where-Object {
                 -not $_.Name.StartsWith("_") -and [string]$_.Value.Type -eq "Checkbox"
-            } | ForEach-Object { $_.Name })
+            })
+            # A group with two or more checkboxes is a pick-one set that Get-KaanSelectionPlan refuses together
+            $rivalGroups = @($checkboxes | Where-Object { $_.Value.ExclusiveGroup } | Group-Object { [string]$_.Value.ExclusiveGroup } | Where-Object Count -gt 1 | ForEach-Object Name)
+            $expected = @($checkboxes | Where-Object { [string]$_.Value.ExclusiveGroup -notin $rivalGroups } | ForEach-Object { $_.Name })
             $expected.Count | Should -BeGreaterThan 0
             @($case.Keys | Sort-Object) | Should -Be @($expected | Sort-Object)
         }

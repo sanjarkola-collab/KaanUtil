@@ -5,8 +5,9 @@
     .DESCRIPTION
         144Hz/240Hz ekranlarda sifir takilma icin tum 393 uygulama simgesi
         yerel disk onbelleginden OnLoad ve Freeze() ile okunur.
-        Onbellek bos ise assets/icons klasorunden, assets/icons.zip arsivinden
-        veya derlenmis betige gomulu Base64 verisinden cozulur.
+        Onbellek bos ise assets/icons klasorunden veya assets/icons.zip arsivinden
+        cozulur. Kok dizin $sync.KaanRoot'tur (scripts/start.ps1 atar); arayuz ve is
+        parcacigi runspace'lerinde $PSScriptRoot bos oldugundan tek basina yeterli degildir.
     #>
     [CmdletBinding()]
     param()
@@ -24,10 +25,11 @@
         }
 
         # 1. assets/icons klasorunden kopyala (depo calisma agaci)
+        $kaanRoot = if ($null -ne $sync -and -not [string]::IsNullOrWhiteSpace([string]$sync.KaanRoot)) { [string]$sync.KaanRoot } else { $null }
         $assetsDir = $null
         $candidates = [System.Collections.Generic.List[string]]::new()
-        if (-not [string]::IsNullOrWhiteSpace($script:KaanRoot)) {
-            $candidates.Add((Join-Path $script:KaanRoot 'assets\icons'))
+        if ($kaanRoot) {
+            $candidates.Add((Join-Path $kaanRoot 'assets\icons'))
         }
         if (-not [string]::IsNullOrWhiteSpace($PSScriptRoot)) {
             $candidates.Add((Join-Path $PSScriptRoot '..\..\assets\icons'))
@@ -49,8 +51,8 @@
 
         # 2. assets/icons.zip dosyasindan cikar
         $zipCandidates = [System.Collections.Generic.List[string]]::new()
-        if (-not [string]::IsNullOrWhiteSpace($script:KaanRoot)) {
-            $zipCandidates.Add((Join-Path $script:KaanRoot 'assets\icons.zip'))
+        if ($kaanRoot) {
+            $zipCandidates.Add((Join-Path $kaanRoot 'assets\icons.zip'))
         }
         if (-not [string]::IsNullOrWhiteSpace($PSScriptRoot)) {
             $zipCandidates.Add((Join-Path $PSScriptRoot '..\..\assets\icons.zip'))
@@ -64,22 +66,6 @@
                 [System.IO.Compression.ZipFile]::ExtractToDirectory($z, $cacheDir)
                 return
             }
-        }
-
-        # 3. Derlenmis betige gomulu Base64 paketinden cikar
-        if (-not [string]::IsNullOrWhiteSpace($script:KaanIconsBundleBase64)) {
-            $bytes = [System.Convert]::FromBase64String($script:KaanIconsBundleBase64)
-            $ms = New-Object System.IO.MemoryStream(,$bytes)
-            Add-Type -AssemblyName System.IO.Compression.FileSystem -ErrorAction SilentlyContinue
-            $zip = New-Object System.IO.Compression.ZipArchive($ms)
-            foreach ($entry in $zip.Entries) {
-                $target = Join-Path $cacheDir $entry.FullName
-                if (-not (Test-Path -LiteralPath $target)) {
-                    [System.IO.Compression.ZipFileExtensions]::ExtractToFile($entry, $target, $true)
-                }
-            }
-            $zip.Dispose()
-            $ms.Dispose()
         }
     } catch {
         # Sessiz hata toleransi
@@ -130,8 +116,9 @@ function Get-KaanAppProductIconSource {
     $localCacheDir = Join-Path $env:LOCALAPPDATA 'KaanToolbox\cache\icons'
     $candidates.Add((Join-Path $localCacheDir "$cleanKey.png"))
 
-    if (-not [string]::IsNullOrWhiteSpace($script:KaanRoot)) {
-        $candidates.Add((Join-Path $script:KaanRoot "assets\icons\$cleanKey.png"))
+    # $script:KaanRoot hic atanmiyordu; kok dizin $sync.KaanRoot'tur
+    if ($null -ne $sync -and -not [string]::IsNullOrWhiteSpace([string]$sync.KaanRoot)) {
+        $candidates.Add((Join-Path ([string]$sync.KaanRoot) "assets\icons\$cleanKey.png"))
     }
     if (-not [string]::IsNullOrWhiteSpace($PSScriptRoot)) {
         $candidates.Add((Join-Path $PSScriptRoot "..\..\assets\icons\$cleanKey.png"))

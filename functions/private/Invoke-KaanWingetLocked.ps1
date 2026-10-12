@@ -133,6 +133,12 @@ function Invoke-KaanWingetLocked {
     $attempts = 0
     $lockContended = $false
 
+    # Windows PowerShell 5.1 Start-Process -ArgumentList <dizi> ogeleri TIRNAKLAMADAN
+    # birlestirir; bosluklu bir yol (or. C:\Users\John Doe\...) winget'e parcalanmis
+    # ulasirdi. Satir kilit blogundan ONCE kurulur: GetNewClosure kapsami yardimci
+    # fonksiyonu gormez, degiskeni ise yakalar.
+    $argumentLine = ConvertTo-KaanProcessArgumentString -Argument $Arguments
+
     for ($attempt = 1; $attempt -le $MaxAttempts; $attempt++) {
         $attempts = $attempt
 
@@ -145,7 +151,7 @@ function Invoke-KaanWingetLocked {
 
         $runResult = Invoke-KaanWithWingetLock -TimeoutMinutes $TimeoutMinutes -Action ({
             try {
-                $process = Start-Process -FilePath $WingetPath -ArgumentList $Arguments -NoNewWindow -Wait -PassThru `
+                $process = Start-Process -FilePath $WingetPath -ArgumentList $argumentLine -NoNewWindow -Wait -PassThru `
                                          -RedirectStandardOutput $stdOut -RedirectStandardError $stdErr
                 [pscustomobject]@{ Code = $process.ExitCode; Text = '' }
             } catch {

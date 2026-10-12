@@ -145,34 +145,46 @@ function Invoke-KaanParallelPackageDownload {
     }
 
     $cacheRoot = Get-KaanPackageCacheRoot
-    $state = [Hashtable]::Synchronized(@{ Done = 0; Total = @($downloadable).Count })
+    $state = [Hashtable]::Synchronized(@{ Done = 0; Total = @($downloadable).Count; Cancel = $false })
     $pool = [RunspaceFactory]::CreateRunspacePool(1, [Math]::Min($ThrottleLimit, @($downloadable).Count))
     $pool.Open()
 
     $jobs = New-Object System.Collections.Generic.List[object]
     $downloadScript = {
-        param($WingetPath, $Program, $CacheRoot, $State)
+        param($WingetPath, $Program, $Target, $ArgumentLine, $State)
 
-        # Paket kimligi dosya adi olarak guvenli degildir (nokta, tire, bazen slash).
-        $safeName = ($Program -replace '[^A-Za-z0-9\.\-_]', '_')
-        $target = Join-Path $CacheRoot $safeName
+        $target = $Target
         $ok = $false
         $message = ""
         try {
+            # Zaman asimi bildirildiyse (kuyrukta bekleyen is) winget hic baslatilmaz.
+            if ($State.Cancel) { throw "zaman asimi; indirme baslatilmadi" }
             if (-not (Test-Path -LiteralPath $target -PathType Container)) {
                 New-Item -Path $target -ItemType Directory -Force | Out-Null
             }
-            $arguments = @(
-                "download", "--id", $Program, "--exact",
-                "--download-directory", $target,
-                "--accept-package-agreements", "--accept-source-agreements",
-                "--disable-interactivity", "--source", "winget"
-            )
-            $process = Start-Process -FilePath $WingetPath -ArgumentList $arguments -NoNewWindow -Wait -PassThru
-            # Manifest yoksa indirme eksiktir; "cikis kodu 0" tek basina yeterli degil.
-            $hasManifest = @(Get-ChildItem -LiteralPath $target -Filter *.yaml -File -ErrorAction SilentlyContinue).Count -gt 0
-            $ok = ($process.ExitCode -eq 0 -and $hasManifest)
-            if (-not $ok) { $message = "cikis kodu $($process.ExitCode), manifest=$hasManifest" }
+            # -Wait YOK: Start-Process -Wait, runspace Stop() ile kesilince bekleyisi birakir ama
+            # winget.exe'yi OLDURMEZ; yetim indirme klasik kurulumla (kaynak kilidi, disk, ag) cakisirdi.
+            # Surec nesnesi burada tutulur ve zaman asiminda bu is parcacigi tarafindan sonlandirilir.
+            $process = Start-Process -FilePath $WingetPath -ArgumentList $ArgumentLine -NoNewWindow -PassThru
+            # PS 5.1: -Wait olmadan Handle okunmazsa ExitCode cikista bos kalabilir.
+            $null = $process.Handle
+            $cancelled = $false
+            while (-not $process.WaitForExit(250)) {
+                if ($State.Cancel) {
+                    $cancelled = $true
+                    try { $process.Kill() } catch { $message = "winget sonlandirilamadi: $($_.Exception.Message)" }
+                    $null = $process.WaitForExit(5000)
+                    break
+                }
+            }
+            if ($cancelled) {
+                if (-not $message) { $message = "zaman asimi; winget sonlandirildi" }
+            } else {
+                # Manifest yoksa indirme eksiktir; "cikis kodu 0" tek basina yeterli degil.
+                $hasManifest = @(Get-ChildItem -LiteralPath $target -Filter *.yaml -File -ErrorAction SilentlyContinue).Count -gt 0
+                $ok = ($process.ExitCode -eq 0 -and $hasManifest)
+                if (-not $ok) { $message = "cikis kodu $($process.ExitCode), manifest=$hasManifest" }
+            }
         } catch {
             $message = $_.Exception.Message
         } finally {
@@ -188,12 +200,25 @@ function Invoke-KaanParallelPackageDownload {
     }
 
     foreach ($program in $downloadable) {
+        # Paket kimligi dosya adi olarak guvenli degildir (nokta, tire, bazen slash).
+        $target = Join-Path $cacheRoot ($program -replace '[^A-Za-z0-9\.\-_]', '_')
+        # Start-Process (5.1) dizi ogelerini tirnaksiz birlestirir: bosluklu bir kullanici
+        # profili (C:\Users\John Doe\...) --download-directory'yi parcalar, her indirme
+        # basarisiz olup sessizce klasik yola dusuyordu. Satir burada (yardimcinin gorundugu
+        # kapsamda) kurulur; havuz runspace'i repo fonksiyonlarini bilmez.
+        $argumentLine = ConvertTo-KaanProcessArgumentString -Argument @(
+            "download", "--id", $program, "--exact",
+            "--download-directory", $target,
+            "--accept-package-agreements", "--accept-source-agreements",
+            "--disable-interactivity", "--source", "winget"
+        )
         $ps = [powershell]::Create()
         $ps.RunspacePool = $pool
         [void]$ps.AddScript($downloadScript)
         [void]$ps.AddArgument($wingetPath)
         [void]$ps.AddArgument($program)
-        [void]$ps.AddArgument($cacheRoot)
+        [void]$ps.AddArgument($target)
+        [void]$ps.AddArgument($argumentLine)
         [void]$ps.AddArgument($state)
         $jobs.Add([pscustomobject]@{ Shell = $ps; Handle = $ps.BeginInvoke(); Program = $program })
     }
@@ -210,6 +235,13 @@ function Invoke-KaanParallelPackageDownload {
         while ($jobs | Where-Object { -not $_.Handle.IsCompleted }) {
             if ([DateTime]::UtcNow -gt $deadline) {
                 Write-WinUtilLog -Level "WARN" -Component "Cache" -Message "Paralel indirme $TimeoutSeconds saniyede tamamlanmadi; kalanlar klasik yola alinacak."
+                # Is parcaciklari kendi winget surecini oldurur; fallback kurulumlar baslamadan once
+                # (kisa bir sureyle) bitmelerini bekle ki yetim indirme kalmasin.
+                $state.Cancel = $true
+                $graceEnd = [DateTime]::UtcNow.AddSeconds(15)
+                while (($jobs | Where-Object { -not $_.Handle.IsCompleted }) -and [DateTime]::UtcNow -lt $graceEnd) {
+                    Start-Sleep -Milliseconds 100
+                }
                 break
             }
             if ($state.Done -ne $lastReported) {
@@ -258,7 +290,9 @@ function Invoke-KaanParallelPackageDownload {
     }
 
     Write-WinUtilLog -Level "SUCCESS" -Component "Cache" -Message "Paralel indirme bitti: $($cached.Count) onbellekte, $($fallback.Count) klasik yolda."
-    $result.Cached = @($cached)
+    # PS 5.1: @($genericList) over PSCustomObject ogeleri "Bagimsiz degisken turleri eslesmiyor"
+    # ile cokuyordu; en az bir paket onbellege alininca fonksiyon sonuc donduremiyordu.
+    $result.Cached = $cached.ToArray()
     $result.Fallback = @($fallback)
     return $result
 }
@@ -302,7 +336,9 @@ function Install-KaanCachedPackage {
             "--silent", "--force", "--disable-interactivity"
         )
         Write-WinUtilLog -Component "Install" -Message "Onbellekten kuruluyor: $Program"
-        $process = Start-Process -FilePath $wingetPath -ArgumentList $arguments -NoNewWindow -Wait -PassThru
+        # --manifest yolu bosluk icerebilir (kullanici profili); dizi 5.1'de tirnaksiz birlesir.
+        $argumentLine = ConvertTo-KaanProcessArgumentString -Argument $arguments
+        $process = Start-Process -FilePath $wingetPath -ArgumentList $argumentLine -NoNewWindow -Wait -PassThru
         if ($process.ExitCode -eq 0) {
             Write-WinUtilLog -Level "SUCCESS" -Component "Install" -Message "Onbellekten kuruldu: $Program"
             return $true

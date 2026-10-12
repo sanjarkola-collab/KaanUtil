@@ -6,6 +6,9 @@
         Inspects running processes, temp dropper paths, Discord/Telegram session files,
         browser profile hooks, and startup persistence mechanisms to detect active
         InfoStealer infections (Lumma, RedLine, Stealc, Vidar, Token Grabbers).
+    .PARAMETER DeepScan
+        Surec bulgularina imza durumu notu ekler. Gecerli (Valid) Authenticode imzali
+        AppData, LocalAppData ve ProgramData surecleri bu modda da raporlanmaz.
     #>
     [CmdletBinding()]
     param(
@@ -54,20 +57,18 @@
             $inTemp = (& $startsWithAny $path $tempRoots) -or ($path.IndexOf('\Users\Public\', [System.StringComparison]::OrdinalIgnoreCase) -ge 0)
             $inUserApps = -not $inTemp -and (& $startsWithAny $path $userAppRoots)
             $signatureNote = ''
+            $sigStatus = $null
             if ($inUserApps) {
                 if (-not $signatureCache.ContainsKey($path)) {
                     $signatureCache[$path] = try { [string](Get-AuthenticodeSignature -LiteralPath $path -ErrorAction Stop).Status } catch { 'Unknown' }
                 }
                 # Valid: imzali ve zincir dogrulandi. Unknown: dosya okunamadi.
-                # DeepScan modunda calinmis sertifikalarla imzalanmis zararli dropper'lari atlamamak icin denetim surdurulur
+                # DeepScan da yalnizca Valid olmayanlari raporlar: eskiden her AppData/LocalAppData/
+                # ProgramData sureci (Defender, OneDrive, Teams, Chrome) imzali olsa da Yuksek
+                # bulgu oluyordu ve tek cagiran (WPFRunStealerHunter) hep -DeepScan veriyor.
                 $sigStatus = $signatureCache[$path]
-                if ($DeepScan) {
-                    $inUserApps = $true
-                    $signatureNote = " (imza: $sigStatus [DeepScan denetimi])"
-                } else {
-                    $inUserApps = $sigStatus -ne 'Valid'
-                    $signatureNote = " (imza: $sigStatus)"
-                }
+                $inUserApps = $sigStatus -ne 'Valid'
+                $signatureNote = if ($DeepScan) { " (imza: $sigStatus [DeepScan denetimi])" } else { " (imza: $sigStatus)" }
             }
             $isSuspiciousPath = $inTemp -or $inUserApps
 
@@ -100,7 +101,13 @@
             }
 
             if ($isSuspiciousPath -and -not $isLegit -and $reportedPaths.Add($path)) {
-                $where = if ($inTemp) { "gecici veya paylasilan bir dizinden" } else { "kullanici uygulama dizininden imzasiz olarak" }
+                $where = if ($inTemp) {
+                    "gecici veya paylasilan bir dizinden"
+                } elseif ($sigStatus -eq 'NotSigned') {
+                    "kullanici uygulama dizininden imzasiz olarak"
+                } else {
+                    "kullanici uygulama dizininden imzasi dogrulanamayan ($sigStatus) bir dosya olarak"
+                }
                 $findings.Add([pscustomobject]@{
                     Category    = "Supheli Bellek Sureci"
                     Target      = "$($proc.Name) (PID: $($proc.ProcessId))"

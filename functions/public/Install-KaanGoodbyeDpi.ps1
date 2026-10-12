@@ -344,6 +344,7 @@ function Install-KaanGoodbyeDpi {
         return $true
     }
 
+    $serviceRegistered = $false
     try {
         # --- 1. Cakisan servisleri temizle (K-09) ---
         Remove-KaanGoodbyeDpi -KeepBinaries | Out-Null
@@ -377,6 +378,7 @@ function Install-KaanGoodbyeDpi {
                     -Description    "Turkiye ISS DPI ve DNS zorlamasini asar. KaanUtil tarafindan yonetilir." `
                     -StartupType    Automatic `
                     -ErrorAction    Stop | Out-Null
+        $serviceRegistered = $true
 
         Start-Service -Name $serviceName -ErrorAction Stop
 
@@ -413,6 +415,21 @@ function Install-KaanGoodbyeDpi {
         return $true
     } catch {
         Write-KaanUiLog -Level "ERROR" -Component "GoodbyeDPI" -Message "Kurulum hatasi: $($_.Exception.Message)"
+        # Servis kaydedildikten sonra basarisiz olduysa (Start-Service hata verdi veya servis
+        # Running olmadi) LocalSystem altinda Otomatik bir servis, durum dosyasi olmadan kalirdi
+        # ve her acilista tekrar denenirdi. $false donen bir kurulum geride servis birakmaz;
+        # ikililer kalir, bir sonraki kurulum onlari yeniden kullanir.
+        if ($serviceRegistered) {
+            try {
+                if (Remove-KaanGoodbyeDpi -KeepBinaries) {
+                    Write-KaanUiLog -Level "WARN" -Component "GoodbyeDPI" -Message "Basarisiz kurulumun servisi geri alindi: $serviceName"
+                } else {
+                    Write-KaanUiLog -Level "WARN" -Component "GoodbyeDPI" -Message "Basarisiz kurulumun servisi tamamen silinemedi: $serviceName (yeniden baslatma gerekebilir)"
+                }
+            } catch {
+                Write-KaanUiLog -Level "WARN" -Component "GoodbyeDPI" -Message "Basarisiz kurulumun servisi geri alinamadi ($serviceName): $($_.Exception.Message)"
+            }
+        }
         return $false
     }
 }
