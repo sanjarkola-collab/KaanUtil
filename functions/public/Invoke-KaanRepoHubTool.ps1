@@ -8,7 +8,8 @@
     .OUTPUTS
         [pscustomobject[]] Key, Repo, RelativePath, Kind, Purpose, RawUrl, ZipUrl, BundleAsset, BundleEntry
         BundleAsset / BundleEntry: assets\offline altindaki, manifestte SHA-256'si sabitlenmis arsiv
-        ve modulun arsiv icindeki yolu. Varsa arac once buradan yuklenir.
+        ve modulun arsiv icindeki yolu. Bir modul (Kind = Module) YALNIZ buradan yuklenir; paket yoksa
+        ya da ozeti tutmuyorsa yerel klon, onbellek ve GitHub kopyasi calistirilmaz, yerlesik motor kullanilir.
     #>
     [CmdletBinding()]
     param()
@@ -77,11 +78,16 @@ function Import-KaanInMemoryModule {
         [Parameter(Mandatory)][string]$RawUrl,
         [Parameter(Mandatory)][string]$ModuleName,
 
-        # Sabitlenirse, indirilen kodun SHA-256 ozeti bununla ESLESMEZSE modul
-        # CALISTIRILMAZ. Bos birakilirsa ozet yalnizca gunluge yazilir.
+        # Indirilen kodun SHA-256 ozeti bununla ESLESMEZSE modul CALISTIRILMAZ. Bos birakilirsa
+        # hicbir sey indirilmez: dogrulanmamis uzak kod yonetici haklariyla calistirilmaz.
         [AllowEmptyString()]
         [string]$ExpectedSha256 = ""
     )
+
+    if ([string]::IsNullOrWhiteSpace($ExpectedSha256)) {
+        Write-KaanUiLog -Level "ERROR" -Component "MemoryLoader" -Message "$ModuleName icin SHA-256 sabitlenmemis; dogrulanamayan uzak kod yonetici haklariyla calistirilmaz, modul YUKLENMEDI: $RawUrl"
+        return $false
+    }
 
     Write-KaanUiLog -Level "INFO" -Component "MemoryLoader" -Message "[Sifir-Disk] $ModuleName modulu dogrudan RAM bellegine akitiliyor: $RawUrl"
 
@@ -119,15 +125,11 @@ function Import-KaanInMemoryModule {
         try { $actualHash = ([BitConverter]::ToString($sha.ComputeHash($codeBytes)) -replace '-', '').ToUpperInvariant() }
         finally { $sha.Dispose() }
 
-        if (-not [string]::IsNullOrWhiteSpace($ExpectedSha256)) {
-            if ($actualHash -ne $ExpectedSha256.ToUpperInvariant()) {
-                Write-KaanUiLog -Level "ERROR" -Component "MemoryLoader" -Message "Uzak modul SHA-256 dogrulamasindan GECEMEDI; CALISTIRILMADI. Beklenen: $($ExpectedSha256.ToUpperInvariant()), bulunan: $actualHash"
-                return $false
-            }
-            Write-KaanUiLog -Level "SUCCESS" -Component "MemoryLoader" -Message "$ModuleName icerik ozeti dogrulandi."
-        } else {
-            Write-KaanUiLog -Level "WARN" -Component "MemoryLoader" -Message "$ModuleName icin SHA-256 sabitlenmemis; calistirilan kodun ozeti: $actualHash"
+        if ($actualHash -ne $ExpectedSha256.ToUpperInvariant()) {
+            Write-KaanUiLog -Level "ERROR" -Component "MemoryLoader" -Message "Uzak modul SHA-256 dogrulamasindan GECEMEDI; CALISTIRILMADI. Beklenen: $($ExpectedSha256.ToUpperInvariant()), bulunan: $actualHash"
+            return $false
         }
+        Write-KaanUiLog -Level "SUCCESS" -Component "MemoryLoader" -Message "$ModuleName icerik ozeti dogrulandi."
 
         # Modülü bellekte oluştur ve içe aktar
         $mod = New-Module -Name $ModuleName -ScriptBlock ([scriptblock]::Create($rawCode))
@@ -223,6 +225,14 @@ function Get-KaanRepoHubToolPath {
         if ($bundle) { return "BUNDLE:$bundle|$($entry.BundleEntry)" }
     }
 
+    # Bir modul yonetici haklariyla calisan koddur: yalniz ozeti dogrulanmis paketten yuklenir.
+    # Kullanici klonu (Masaustu\kaanrepobesle, winutil\repos), winutil\upstream onbellegi ve
+    # GitHub'daki guncel dal standart kullanicinin degistirebildigi ya da dogrulanmamis koddur.
+    if ($entry.Kind -eq 'Module') {
+        Write-KaanUiLog -Level "WARN" -Component "RepoHub" -Message "$Tool icin ozeti dogrulanmis paket (assets\offline\$($entry.BundleAsset)) yok ya da ozeti tutmuyor; yerel klon, onbellek ve GitHub kopyasi dogrulanamadigi icin yonetici haklariyla calistirilmadi. KaanUtil yerlesik motoru kullanilacak."
+        return $null
+    }
+
     # 1. Yerel Depo (kaanrepobesle veya yerel gelistirici klonu)
     $path = Get-KaanRepoHubPath -Repo $entry.Repo -RelativePath $entry.RelativePath
     if (-not [string]::IsNullOrWhiteSpace($path) -and (Test-Path -LiteralPath $path)) {
@@ -278,6 +288,13 @@ function Show-KaanRepoHubInventory {
         $isLocal = (-not [string]::IsNullOrWhiteSpace($localPath)) -and (Test-Path -LiteralPath $localPath)
 
         $status = if ($isLocal) { "Yerel Depo [Disk]" } else { "RAM Bellek Ici [Sifir-Disk]" }
+        $source = if ($isLocal) { $localPath } else { "RAM Streaming ($($entry.RawUrl))" }
+        # Moduller yalniz ozeti dogrulanmis paketten calisir; yoksa yerlesik motor kullanilir
+        if ($entry.Kind -eq 'Module') {
+            $bundle = if ($entry.PSObject.Properties['BundleAsset'] -and $entry.BundleAsset) { Get-KaanAssetPath -RelativePath ("assets\offline\" + $entry.BundleAsset) -Verify } else { $null }
+            $status = if ($bundle) { "Dogrulanmis Paket [SHA-256]" } else { "Yerlesik Motor (dogrulanmis paket yok)" }
+            $source = if ($bundle) { $bundle } else { "KaanUtil yerlesik motoru" }
+        }
 
         $rows.Add([pscustomobject]@{
             Key       = $entry.Key
@@ -285,12 +302,12 @@ function Show-KaanRepoHubInventory {
             Kind      = $entry.Kind
             Available = $true
             Status    = $status
-            Source    = if ($isLocal) { $localPath } else { "RAM Streaming ($($entry.RawUrl))" }
+            Source    = $source
             Purpose   = $entry.Purpose
         })
     }
 
-    Write-KaanUiLog -Level "SUCCESS" -Component "RepoHub" -Message "Guvenlik depolari durumu: $($rows.Count)/$($rows.Count) arac hazir (Diske dosya indirmeden RAM bellegi uzerinden calisabilir)."
+    Write-KaanUiLog -Level "SUCCESS" -Component "RepoHub" -Message "Guvenlik depolari durumu: $($rows.Count)/$($rows.Count) arac hazir (moduller yalniz dogrulanmis paketten, yoksa yerlesik motorla)."
     foreach ($row in $rows) {
         Write-KaanUiLog -Level "INFO" -Component "RepoHub" -Message ("[{0}] {1,-26} -> {2}" -f $row.Status, $row.Key, $row.Purpose)
     }
@@ -324,24 +341,15 @@ function Invoke-KaanPersistenceSniper {
     $moduleLoaded = $false
     $modulePath = Get-KaanRepoHubToolPath -Tool 'PersistenceSniper'
 
-    if ($null -eq $modulePath) {
-        # Yerel yoksa ve indirme kurgusu kapaliysa, KaanUtil'in yerel native tarayicisini calistir
+    # Only the hash-verified bundle runs in this elevated process (Get-KaanRepoHubToolPath logs why not)
+    if ($null -eq $modulePath -or -not $modulePath.StartsWith("BUNDLE:")) {
         Write-KaanUiLog -Level "INFO" -Component "RepoHub" -Message "KaanUtil yerlesik kalicilik motoru devreye aliniyor..."
         return (Invoke-KaanPersistenceScan)
     }
 
     try {
-        if ($modulePath.StartsWith("BUNDLE:")) {
-            $bundleArchive, $bundleEntry = $modulePath.Substring("BUNDLE:".Length) -split '\|', 2
-            $moduleLoaded = Import-KaanBundledModule -ArchivePath $bundleArchive -EntryPath $bundleEntry -ModuleName "PersistenceSniper"
-        } elseif ($modulePath.StartsWith("MEMORY:")) {
-            $rawUrl = $modulePath.Substring("MEMORY:".Length)
-            $moduleLoaded = Import-KaanInMemoryModule -RawUrl $rawUrl -ModuleName "PersistenceSniper"
-        } elseif (Test-Path -LiteralPath $modulePath) {
-            Write-KaanUiLog -Level "INFO" -Component "RepoHub" -Message "PersistenceSniper yerel diskten yukleniyor: $modulePath"
-            Import-Module -Name $modulePath -Force -ErrorAction Stop
-            $moduleLoaded = $true
-        }
+        $bundleArchive, $bundleEntry = $modulePath.Substring("BUNDLE:".Length) -split '\|', 2
+        $moduleLoaded = Import-KaanBundledModule -ArchivePath $bundleArchive -EntryPath $bundleEntry -ModuleName "PersistenceSniper"
 
         if (-not $moduleLoaded -or -not (Get-Command Find-AllPersistence -ErrorAction SilentlyContinue)) {
             Write-KaanUiLog -Level "WARN" -Component "RepoHub" -Message "PersistenceSniper RAM'e yuklenemedi; KaanUtil yerlesik derin tarama motoruna geciliyor..."
@@ -395,7 +403,8 @@ function Invoke-KaanHardeningAudit {
     }
 
     $modulePath = Get-KaanRepoHubToolPath -Tool 'HardeningKitty'
-    if ($null -eq $modulePath) {
+    # Only the hash-verified bundle runs in this elevated process (Get-KaanRepoHubToolPath logs why not)
+    if ($null -eq $modulePath -or -not $modulePath.StartsWith("BUNDLE:")) {
         Write-KaanUiLog -Level "INFO" -Component "RepoHub" -Message "KaanUtil yerlesik guvenlik ve sertlestirme paneli calistiriliyor..."
         $sec = Get-KaanSecurityDashboard
         return ($null -ne $sec)
@@ -403,20 +412,10 @@ function Invoke-KaanHardeningAudit {
 
     $moduleLoaded = $false
 
-    $bundleArchive = $null
-    $bundleEntry = $null
     $tempList = $null
     try {
-        if ($modulePath.StartsWith("BUNDLE:")) {
-            $bundleArchive, $bundleEntry = $modulePath.Substring("BUNDLE:".Length) -split '\|', 2
-            $moduleLoaded = Import-KaanBundledModule -ArchivePath $bundleArchive -EntryPath $bundleEntry -ModuleName "HardeningKitty"
-        } elseif ($modulePath.StartsWith("MEMORY:")) {
-            $rawUrl = $modulePath.Substring("MEMORY:".Length)
-            $moduleLoaded = Import-KaanInMemoryModule -RawUrl $rawUrl -ModuleName "HardeningKitty"
-        } elseif (Test-Path -LiteralPath $modulePath) {
-            Import-Module -Name $modulePath -Force -ErrorAction Stop
-            $moduleLoaded = $true
-        }
+        $bundleArchive, $bundleEntry = $modulePath.Substring("BUNDLE:".Length) -split '\|', 2
+        $moduleLoaded = Import-KaanBundledModule -ArchivePath $bundleArchive -EntryPath $bundleEntry -ModuleName "HardeningKitty"
 
         if (-not $moduleLoaded -or -not (Get-Command Invoke-HardeningKitty -ErrorAction SilentlyContinue)) {
             Write-KaanUiLog -Level "WARN" -Component "RepoHub" -Message "HardeningKitty RAM'e yuklenemedi; KaanUtil yerlesik guvenlik paneli gosteriliyor..."
@@ -449,26 +448,15 @@ function Invoke-KaanHardeningAudit {
         # onceden birakacagi bir listeyle belirleyebilirdi.
         $tempList = Join-Path ([IO.Path]::GetTempPath()) ("hk_finding_{0}_{1}.csv" -f $Baseline, [guid]::NewGuid().ToString('N'))
 
-        if ($bundleArchive) {
-            # Modulle ayni dogrulanmis arsivden: listeler modulun yanindaki lists\ klasorundedir
-            $bundleRoot = $bundleEntry.Substring(0, $bundleEntry.LastIndexOf('/') + 1)
-            try {
-                $null = Read-KaanBundledEntry -ArchivePath $bundleArchive -EntryPath ($bundleRoot + "lists/" + $listName) -OutFile $tempList
-            } catch {
-                Write-KaanUiLog -Level "ERROR" -Component "RepoHub" -Message "'$Baseline' bulgu listesi paketle gelen arsivde yok ($listName); denetim calistirilmadi: $($_.Exception.Message)"
-                return $false
-            }
-        } else {
-            $findingUrl = "https://raw.githubusercontent.com/scipag/HardeningKitty/master/lists/$listName"
-            [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 -bor 3072
-            try {
-                (New-Object Net.WebClient).DownloadFile($findingUrl, $tempList)
-            } catch {
-                # Sessizce baska bir temele DUSMEYIZ: yanlis temelle denetim yapip
-                # dogru temel raporlamak, denetimi hic yapmamaktan daha yanilticidir.
-                Write-KaanUiLog -Level "ERROR" -Component "RepoHub" -Message "'$Baseline' bulgu listesi indirilemedi ($listName); denetim calistirilmadi: $($_.Exception.Message)"
-                return $false
-            }
+        # Modulle ayni dogrulanmis arsivden: listeler modulun yanindaki lists\ klasorundedir.
+        # Sessizce baska bir temele DUSMEYIZ: yanlis temelle denetim yapip dogru temel
+        # raporlamak, denetimi hic yapmamaktan daha yanilticidir.
+        $bundleRoot = $bundleEntry.Substring(0, $bundleEntry.LastIndexOf('/') + 1)
+        try {
+            $null = Read-KaanBundledEntry -ArchivePath $bundleArchive -EntryPath ($bundleRoot + "lists/" + $listName) -OutFile $tempList
+        } catch {
+            Write-KaanUiLog -Level "ERROR" -Component "RepoHub" -Message "'$Baseline' bulgu listesi paketle gelen arsivde yok ($listName); denetim calistirilmadi: $($_.Exception.Message)"
+            return $false
         }
 
         Invoke-HardeningKitty -Mode Audit -FileFindingList $tempList -Report -ReportFile $ReportPath -SkipMachineInformation -ErrorAction Stop | Out-Null
