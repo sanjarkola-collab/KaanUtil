@@ -199,9 +199,13 @@ function Restore-KaanPolicyBundle {
     foreach ($entry in $entries) {
         try {
             if ([string]$entry.Previous -eq '__ABSENT__') {
-                # Deger degisiklikten once YOKTU -> sifirlamak degil SILMEK dogru.
-                if (Test-Path -LiteralPath $entry.Path) {
-                    Remove-ItemProperty -LiteralPath $entry.Path -Name $entry.Name -Force -ErrorAction SilentlyContinue
+                # Deger degisiklikten once YOKTU -> sifirlamak degil SILMEK dogru. Yalniz varsa silinir,
+                # ve silinemezse basarisiz sayilir: SilentlyContinue ile yedek '.restored' olup
+                # deger yerinde kaliyordu.
+                $present = (Test-Path -LiteralPath $entry.Path) -and
+                    $null -ne (Get-ItemProperty -LiteralPath $entry.Path -Name $entry.Name -ErrorAction SilentlyContinue)
+                if ($present) {
+                    Remove-ItemProperty -LiteralPath $entry.Path -Name $entry.Name -Force -ErrorAction Stop
                 }
             } else {
                 $result = Set-KaanRegistry -Path $entry.Path -Name $entry.Name -Type $entry.Type -Value $entry.Previous -DryRun:$false

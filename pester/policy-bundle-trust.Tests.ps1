@@ -135,6 +135,28 @@ Describe "Policy bundle backup trust" {
         @((Get-Content -LiteralPath $moved -Raw | ConvertFrom-Json) | ForEach-Object { $_ }).Count | Should -Be 2
     }
 
+    It "reports a value it could not remove and keeps the backup" {
+        $backupFile = Write-TestBackup $script:hardened 'Policy_Test_20260101_000000.json' @([pscustomobject]@{ Path = $script:path; Name = 'Allowed'; Type = 'DWord'; Previous = '__ABSENT__' })
+        $script:registry["$($script:path)\Allowed"] = 1
+        # As the real cmdlet reports a denied delete: a non-terminating error
+        Mock Remove-ItemProperty { Write-Error 'Requested registry access is not allowed.' } -ParameterFilter { "$LiteralPath" -like 'HK*' }
+
+        Restore-KaanPolicyBundle -BundleName 'Test' -Values $script:definition | Should -BeFalse
+
+        Test-Path -LiteralPath $backupFile | Should -BeTrue
+        Test-Path -LiteralPath "$backupFile.restored" | Should -BeFalse
+    }
+
+    It "treats a value that is already gone as removed" {
+        $backupFile = Write-TestBackup $script:hardened 'Policy_Test_20260101_000000.json' @([pscustomobject]@{ Path = $script:path; Name = 'Allowed'; Type = 'DWord'; Previous = '__ABSENT__' })
+        Mock Remove-ItemProperty { throw 'nothing to remove' } -ParameterFilter { "$LiteralPath" -like 'HK*' }
+
+        Restore-KaanPolicyBundle -BundleName 'Test' -Values $script:definition | Should -BeTrue
+
+        Should -Invoke Remove-ItemProperty -Times 0 -Exactly -ParameterFilter { "$LiteralPath" -like 'HK*' }
+        Test-Path -LiteralPath "$backupFile.restored" | Should -BeTrue
+    }
+
     It "changes nothing when the hardened root cannot be secured" {
         Mock Set-KaanSecureDirectory { $false }
 
