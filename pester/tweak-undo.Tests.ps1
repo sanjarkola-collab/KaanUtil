@@ -17,7 +17,7 @@ Describe "tweaks.json entries with one-way effects" {
             $invoke = @($entry.Value.InvokeScript) -join "`n"
             if ($invoke -notmatch 'Remove-AppxPackage|Remove-AppxProvisionedPackage|Set-Service|Stop-Service|Disable-WindowsOptionalFeature|Disable-ScheduledTask') { continue }
             $hasUndo = [bool]$entry.Value.UndoScript
-            $statesIrreversible = [string]$entry.Value.Description -match '(?i)geri al[iı]namaz'
+            $statesIrreversible = [string]$entry.Value.Description -match '(?i)geri al[i\u0131]namaz'
             if (-not $hasUndo -and -not $statesIrreversible) { $entry.Name }
         }
         $gaps | Should -BeNullOrEmpty
