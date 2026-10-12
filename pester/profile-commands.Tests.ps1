@@ -327,3 +327,336 @@ Describe "KaanProfile yardim Command" {
         { yardim -Kategori 'ag' } | Should -Not -Throw
     }
 }
+
+Describe "KaanProfile terminal commands" {
+    BeforeAll {
+        $script:terminalNames = 'Format-KaanProfileSize', 'Initialize-KaanProfileReadLine', 'which', 'touch', 'grep', 'll', 'la', 'uptime', 'flushdns', 'dns-temizle', 'myip', 'benim-ip', 'admin', 'sudo', 'su', 'reload-profile'
+        $terminalAst = [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $script:repoRoot 'assets\KaanProfile.ps1'), [ref]$null, [ref]$null)
+        foreach ($name in $script:terminalNames) {
+            $definition = $terminalAst.Find({
+                param($node)
+                $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq "global:$name"
+            }, $true)
+            if (-not $definition) { throw "KaanProfile.ps1 does not define global:$name" }
+            . ([scriptblock]::Create($definition.Extent.Text))
+        }
+
+        # PSReadLine is not loaded in a test host; these stand in for its two commands
+        function global:Set-PSReadLineOption { param($EditMode, $BellStyle, $PredictionSource, $PredictionViewStyle) }
+        function global:Set-PSReadLineKeyHandler { param($Key, $Chord, $Function) }
+    }
+
+    AfterAll {
+        foreach ($name in $script:terminalNames + @('Set-PSReadLineOption', 'Set-PSReadLineKeyHandler')) {
+            Remove-Item -LiteralPath "function:global:$name" -ErrorAction SilentlyContinue
+        }
+    }
+
+    It "defines the shortcut names that point at existing commands" {
+        $ast = [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $script:repoRoot 'assets\KaanProfile.ps1'), [ref]$null, [ref]$null)
+        foreach ($name in 'ports', 'acik-portlar', 'portlar', 'dns-temizle', 'benim-ip', 'su', 'sudo', 'la') {
+            $ast.Find({
+                param($node)
+                $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq "global:$name"
+            }, $true) | Should -Not -BeNullOrEmpty -Because "global:$name must be defined"
+        }
+    }
+
+    Context "Initialize-KaanProfileReadLine" {
+        BeforeEach {
+            Mock Set-PSReadLineOption { }
+            Mock Set-PSReadLineKeyHandler { }
+        }
+
+        It "still applies the editing mode and key bindings on PSReadLine 2.0, which has no predictions" {
+            Initialize-KaanProfileReadLine -Module ([pscustomobject]@{ Version = [version]'2.0.0' })
+
+            Should -Invoke Set-PSReadLineOption -Times 1 -Exactly
+            Should -Invoke Set-PSReadLineOption -Times 0 -Exactly -ParameterFilter { $null -ne $PredictionSource }
+            Should -Invoke Set-PSReadLineKeyHandler -Times 1 -Exactly -ParameterFilter { $Chord -eq 'Ctrl+Spacebar' -and $Function -eq 'MenuComplete' }
+            Should -Invoke Set-PSReadLineKeyHandler -Times 1 -Exactly -ParameterFilter { $Key -eq 'UpArrow' -and $Function -eq 'HistorySearchBackward' }
+            Should -Invoke Set-PSReadLineKeyHandler -Times 1 -Exactly -ParameterFilter { $Key -eq 'DownArrow' -and $Function -eq 'HistorySearchForward' }
+            Should -Invoke Set-PSReadLineKeyHandler -Times 1 -Exactly -ParameterFilter { $Key -eq 'Tab' -and $Function -eq 'MenuComplete' }
+        }
+
+        It "turns on inline predictions, with plugins only where PowerShell and PSReadLine support them" {
+            Initialize-KaanProfileReadLine -Module ([pscustomobject]@{ Version = [version]'2.3.5' })
+
+            $version = $PSVersionTable.PSVersion
+            $expected = if ($version.Major -gt 7 -or ($version.Major -eq 7 -and $version.Minor -ge 2)) { 'HistoryAndPlugin' } else { 'History' }
+            Should -Invoke Set-PSReadLineOption -Times 1 -Exactly -ParameterFilter { $PredictionSource -eq $expected -and $PredictionViewStyle -eq 'InlineView' }
+        }
+
+        It "keeps the key bindings when the prediction setting is refused" {
+            Mock Set-PSReadLineOption { throw "not supported" } -ParameterFilter { $null -ne $PredictionSource }
+
+            { Initialize-KaanProfileReadLine -Module ([pscustomobject]@{ Version = [version]'2.2.6' }) } | Should -Not -Throw
+
+            Should -Invoke Set-PSReadLineKeyHandler -Times 5 -Exactly
+        }
+    }
+
+    Context "touch" {
+        It "creates new files, a name with brackets included, from a comma list or separate words" {
+            $folder = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
+            $null = New-Item -ItemType Directory -Path $folder
+
+            touch (Join-Path $folder 'a[1].txt'), (Join-Path $folder 'b.txt')
+            touch (Join-Path $folder 'c.txt') (Join-Path $folder 'd.txt')
+
+            @(Get-ChildItem -LiteralPath $folder -Name | Sort-Object) | Should -Be @('a[1].txt', 'b.txt', 'c.txt', 'd.txt')
+        }
+
+        It "updates the modification time of an existing file and keeps its content" {
+            $file = Join-Path $TestDrive 'existing.txt'
+            Set-Content -LiteralPath $file -Value 'keep'
+            (Get-Item -LiteralPath $file).LastWriteTime = [datetime]'2020-01-01'
+
+            touch $file
+
+            (Get-Item -LiteralPath $file).LastWriteTime | Should -BeGreaterThan ([datetime]'2025-01-01')
+            Get-Content -LiteralPath $file | Should -Be 'keep'
+        }
+        It "refuses to create anything outside the file system" {
+            Mock Write-Warning { }
+
+            Push-Location -LiteralPath 'Variable:\'
+            try { touch 'kaan-touch-test.txt' } finally { Pop-Location }
+
+            Should -Invoke Write-Warning -Times 1 -Exactly -ParameterFilter { "$Message".Contains('yalniz dosya sisteminde') }
+        }
+    }
+
+    Context "grep" {
+        It "filters piped text case-sensitively, like grep, and -i ignores case" {
+            @('alpha', 'Beta', 'gamma' | grep 'B' | ForEach-Object { $_.Line }) | Should -Be @('Beta')
+            @('alpha', 'Beta', 'gamma' | grep -i 'b' | ForEach-Object { $_.Line }) | Should -Be @('Beta')
+            @('alpha', 'Beta', 'gamma' | grep -v 'a' | ForEach-Object { $_.Line }) | Should -BeNullOrEmpty
+        }
+
+        It "searches every file of a comma list" {
+            $first = Join-Path $TestDrive 'one.txt'
+            $second = Join-Path $TestDrive 'two.txt'
+            Set-Content -LiteralPath $first -Value 'needle here'
+            Set-Content -LiteralPath $second -Value 'needle there'
+
+            @(grep needle $first, $second | ForEach-Object { $_.Filename } | Sort-Object) | Should -Be @('one.txt', 'two.txt')
+        }
+
+        It "finds a capital I with -i on Turkish Windows and leaves the culture as it was" {
+            $saved = [System.Threading.Thread]::CurrentThread.CurrentCulture
+            try {
+                [System.Threading.Thread]::CurrentThread.CurrentCulture = [System.Globalization.CultureInfo]::GetCultureInfo('tr-TR')
+
+                @('INFO ready', 'debug' | grep -i 'info' | ForEach-Object { $_.Line }) | Should -Be @('INFO ready')
+                [System.Threading.Thread]::CurrentThread.CurrentCulture.Name | Should -Be 'tr-TR'
+            } finally {
+                [System.Threading.Thread]::CurrentThread.CurrentCulture = $saved
+            }
+        }
+
+        It "explains its use instead of waiting when there is nothing to search" {
+            Mock Write-Warning { }
+
+            grep needle
+
+            Should -Invoke Write-Warning -Times 1 -Exactly
+        }
+    }
+
+    Context "which" {
+        It "names a cmdlet's module and follows an alias" {
+            $cmdlet = which Get-ChildItem
+            $cmdlet.Tur | Should -Be 'Cmdlet'
+            $cmdlet.Konum | Should -Be 'Microsoft.PowerShell.Management'
+
+            (which gci).Konum | Should -Be '-> Get-ChildItem'
+        }
+
+        It "warns about a command that does not exist" {
+            Mock Write-Warning { }
+
+            which kaan-no-such-command-xyz | Should -BeNullOrEmpty
+
+            Should -Invoke Write-Warning -Times 1 -Exactly
+        }
+    }
+
+    Context "ll and la" {
+        BeforeAll {
+            $script:listFolder = Join-Path $TestDrive 'listing'
+            $null = New-Item -ItemType Directory -Path (Join-Path $script:listFolder 'sub') -Force
+            Set-Content -LiteralPath (Join-Path $script:listFolder 'visible.txt') -Value 'x'
+            $hidden = New-Item -ItemType File -Path (Join-Path $script:listFolder 'hidden.txt')
+            $hidden.Attributes = 'Hidden'
+        }
+
+        It "lists folders and files but leaves hidden items to la" {
+            $script:printed = [System.Collections.Generic.List[string]]::new()
+            Mock Write-Host { $script:printed.Add([string]$Object) }
+
+            ll $script:listFolder
+            $script:printed -join "`n" | Should -Match 'visible\.txt'
+            $script:printed -join "`n" | Should -Not -Match 'hidden\.txt'
+            $script:printed[-1] | Should -Match '^\s+1 dizin, 1 dosya'
+
+            $script:printed.Clear()
+            la $script:listFolder
+            $script:printed -join "`n" | Should -Match 'hidden\.txt'
+            $script:printed[-1] | Should -Match '^\s+1 dizin, 2 dosya'
+        }
+    }
+
+    Context "uptime" {
+        It "shows how long the system has been up from the last boot" {
+            $script:printed = [System.Collections.Generic.List[string]]::new()
+            Mock Write-Host { $script:printed.Add([string]$Object) }
+            Mock Get-CimInstance { [pscustomobject]@{ LastBootUpTime = (Get-Date).AddDays(-2).AddHours(-3).AddMinutes(-1) } }
+
+            uptime
+
+            ($script:printed -join "`n") | Should -Match 'Sistem acik\s+: 2 gun 03 sa'
+            ($script:printed -join "`n") | Should -Match 'Bu terminal'
+        }
+    }
+
+    Context "flushdns" {
+        It "falls back to ipconfig /flushdns when Clear-DnsClientCache is refused" {
+            Mock Clear-DnsClientCache { throw "Access denied" }
+            Mock Write-Host { }
+            $script:ipconfigArguments = $null
+            function ipconfig.exe { $script:ipconfigArguments = $args -join ' '; $global:LASTEXITCODE = 0 }
+
+            flushdns
+
+            $script:ipconfigArguments | Should -Be '/flushdns'
+            Should -Invoke Write-Host -Times 1 -Exactly -ParameterFilter { "$Object".Contains('ipconfig') }
+        }
+    }
+
+    Context "myip" {
+        It "lists the usable local IPv4 addresses, marks the default route and still reads the WAN address" {
+            $script:printed = [System.Collections.Generic.List[string]]::new()
+            Mock Write-Host { $script:printed.Add([string]$Object) }
+            Mock Get-NetRoute { [pscustomobject]@{ InterfaceIndex = 7 } }
+            Mock Get-NetIPAddress {
+                [pscustomobject]@{ IPAddress = '127.0.0.1'; PrefixLength = 8; InterfaceAlias = 'Loopback'; InterfaceIndex = 1; AddressState = 'Preferred' }
+                [pscustomobject]@{ IPAddress = '169.254.10.20'; PrefixLength = 16; InterfaceAlias = 'Bluetooth'; InterfaceIndex = 9; AddressState = 'Preferred' }
+                [pscustomobject]@{ IPAddress = '172.20.0.1'; PrefixLength = 20; InterfaceAlias = 'vEthernet'; InterfaceIndex = 12; AddressState = 'Preferred' }
+                [pscustomobject]@{ IPAddress = '192.168.1.10'; PrefixLength = 24; InterfaceAlias = 'Ethernet'; InterfaceIndex = 7; AddressState = 'Preferred' }
+            }
+            Mock Invoke-RestMethod { [pscustomobject]@{ ip = '203.0.113.5'; city = 'Istanbul'; org = 'AS0 Test' } }
+
+            myip
+
+            $text = $script:printed -join "`n"
+            $script:printed[0] | Should -Match '192\.168\.1\.10/24\s+Ethernet\s+\(varsayilan\)'
+            $text | Should -Match '(?m)172\.20\.0\.1/20\s+vEthernet$' -Because 'an adapter without the default route is listed unmarked'
+            $text | Should -Not -Match '127\.0\.0\.1|169\.254\.'
+            $text | Should -Match '203\.0\.113\.5'
+        }
+    }
+
+    Context "admin" {
+        BeforeEach {
+            $script:started = $null
+            Mock Start-Process { $script:started = [pscustomobject]@{ FilePath = $FilePath; Verb = $Verb; ArgumentList = @($ArgumentList) } }
+        }
+
+        It "reopens the running shell elevated in the same folder, passing the folder as an encoded command" {
+            $folder = Join-Path $TestDrive "Kaan's `$proje"
+            $null = New-Item -ItemType Directory -Path $folder -Force
+            Mock Get-Process { [pscustomobject]@{ Path = 'C:\Program Files\PowerShell\7\pwsh.exe' } } -ParameterFilter { $Id -eq $PID }
+
+            Push-Location -LiteralPath $folder
+            try { admin } finally { Pop-Location }
+
+            $script:started.FilePath | Should -Be 'C:\Program Files\PowerShell\7\pwsh.exe'
+            $script:started.Verb | Should -Be 'RunAs'
+            $script:started.ArgumentList[0..1] | Should -Be @('-NoExit', '-EncodedCommand')
+            $decoded = [System.Text.Encoding]::Unicode.GetString([Convert]::FromBase64String($script:started.ArgumentList[2]))
+            $decoded | Should -Be ("Set-Location -LiteralPath '{0}'" -f $folder.Replace("'", "''"))
+        }
+
+        It "uses this version's own shell when the host cannot take -NoExit, such as the ISE" {
+            Mock Get-Process { [pscustomobject]@{ Path = 'C:\Windows\System32\WindowsPowerShell\v1.0\powershell_ise.exe' } } -ParameterFilter { $Id -eq $PID }
+
+            admin
+
+            $expected = if ($PSVersionTable.PSEdition -eq 'Core') { Join-Path $PSHOME 'pwsh.exe' } else { Join-Path $PSHOME 'powershell.exe' }
+            $script:started.FilePath | Should -Be $expected
+        }
+
+        It "warns instead of throwing when the UAC prompt is declined" {
+            Mock Get-Process { [pscustomobject]@{ Path = 'C:\Program Files\PowerShell\7\pwsh.exe' } } -ParameterFilter { $Id -eq $PID }
+            Mock Start-Process { throw "The operation was canceled by the user." }
+            Mock Write-Warning { }
+
+            { admin } | Should -Not -Throw
+
+            Should -Invoke Write-Warning -Times 1 -Exactly
+        }
+    }
+
+    Context "reload-profile" {
+        It "reloads every profile file the shell reads at start-up, in that order, and skips missing ones" {
+            $allHosts = Join-Path $TestDrive 'profile.ps1'
+            $currentHost = Join-Path $TestDrive 'Microsoft.PowerShell_profile.ps1'
+            Set-Content -LiteralPath $allHosts -Value '$global:KaanReloadOrder += @("allhosts")'
+            Set-Content -LiteralPath $currentHost -Value '$global:KaanReloadOrder += @("currenthost"); $global:KaanProfileLoaded = $true'
+            $PROFILE = [pscustomobject]@{
+                AllUsersAllHosts       = Join-Path $TestDrive 'missing-allusers.ps1'
+                AllUsersCurrentHost    = $null
+                CurrentUserAllHosts    = $allHosts
+                CurrentUserCurrentHost = $currentHost
+            }
+            $global:KaanReloadOrder = @()
+            Mock Write-Host { }
+
+            try {
+                reload-profile
+
+                $global:KaanReloadOrder | Should -Be @('allhosts', 'currenthost')
+                $global:KaanProfileLoaded | Should -BeTrue
+                Should -Invoke Write-Host -Times 1 -Exactly -ParameterFilter { "$Object".Contains('[OK]') -and "$Object".Contains('2 dosya') }
+            } finally {
+                Remove-Variable -Name KaanReloadOrder, KaanProfileLoaded -Scope Global -ErrorAction SilentlyContinue
+            }
+        }
+
+        It "keeps loading the next profile file when one of them fails, as the shell does at start-up" {
+            $broken = Join-Path $TestDrive 'broken-profile.ps1'
+            $current = Join-Path $TestDrive 'kaan-profile.ps1'
+            Set-Content -LiteralPath $broken -Value 'throw "broken profile"'
+            Set-Content -LiteralPath $current -Value '$global:KaanProfileLoaded = $true'
+            $PROFILE = [pscustomobject]@{ AllUsersAllHosts = $null; AllUsersCurrentHost = $null; CurrentUserAllHosts = $broken; CurrentUserCurrentHost = $current }
+            Mock Write-Warning { }
+            Mock Write-Host { }
+
+            try {
+                reload-profile
+
+                Should -Invoke Write-Warning -Times 1 -Exactly -ParameterFilter { "$Message".Contains('broken profile') }
+                $global:KaanProfileLoaded | Should -BeTrue
+            } finally {
+                Remove-Variable -Name KaanProfileLoaded -Scope Global -ErrorAction SilentlyContinue
+            }
+        }
+
+        It "says so when none of the profile files loads this profile" {
+            $other = Join-Path $TestDrive 'other-profile.ps1'
+            Set-Content -LiteralPath $other -Value '$null = 1'
+            $PROFILE = [pscustomobject]@{ AllUsersAllHosts = $null; AllUsersCurrentHost = $null; CurrentUserAllHosts = $null; CurrentUserCurrentHost = $other }
+            Mock Write-Host { }
+
+            try {
+                reload-profile
+
+                Should -Invoke Write-Host -Times 1 -Exactly -ParameterFilter { "$Object".Contains('hicbiri KaanProfile') }
+                $global:KaanProfileLoaded | Should -BeTrue
+            } finally {
+                Remove-Variable -Name KaanProfileLoaded -Scope Global -ErrorAction SilentlyContinue
+            }
+        }
+    }
+}

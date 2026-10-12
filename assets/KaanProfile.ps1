@@ -30,13 +30,39 @@ function global:kaantrace {
 }
 
 function global:reload-profile {
+    <#
+    .SYNOPSIS
+        Profil dosyalarini terminali kapatmadan yeniden yukler.
+    .DESCRIPTION
+        Kabugun acilista okudugu dosyalar ayni sirayla okunur (AllUsersAllHosts,
+        AllUsersCurrentHost, CurrentUserAllHosts, CurrentUserCurrentHost). Yalniz $PROFILE
+        okunsaydi, bu profili profile.ps1'den cagiran bir kurulumda hicbir sey yenilenmezdi.
+        Profil fonksiyonlari global: tanimli oldugu icin bu fonksiyonun icinden yuklemek yeterlidir.
+    #>
     $global:KaanProfileLoaded = $false
-    if (Test-Path -LiteralPath $PROFILE) {
-        . $PROFILE
-        Write-Host "  [OK] Profil basariyla yeniden yuklendi." -ForegroundColor Green
-    } else {
-        Write-Host "  [!] `$PROFILE dosyasi bulunamadi: $PROFILE" -ForegroundColor Yellow
+    $profilePaths = @(@(
+        foreach ($candidate in @($PROFILE.AllUsersAllHosts, $PROFILE.AllUsersCurrentHost, $PROFILE.CurrentUserAllHosts, $PROFILE.CurrentUserCurrentHost)) {
+            if ($candidate -and (Test-Path -LiteralPath $candidate -PathType Leaf)) { $candidate }
+        }
+    ) | Select-Object -Unique)
+    if ($profilePaths.Count -eq 0) {
+        $global:KaanProfileLoaded = $true
+        Write-Host "  [!] Yuklenecek profil dosyasi bulunamadi: $PROFILE" -ForegroundColor Yellow
+        return
     }
+
+    $clock = [System.Diagnostics.Stopwatch]::StartNew()
+    foreach ($profilePath in $profilePaths) {
+        # Acilistaki gibi: hata veren bir dosya sonrakilerin (orn. bu profilin) yuklenmesini durdurmaz
+        try { . $profilePath } catch { Write-Warning ("{0}: {1}" -f $profilePath, $_.Exception.Message) }
+    }
+    if (-not $global:KaanProfileLoaded) {
+        # Okunan dosyalarin hicbiri bu profili icermiyor; bir sonraki yeniden yukleme de bunu bilmeli
+        $global:KaanProfileLoaded = $true
+        Write-Host "  [!] Profil dosyalari okundu ama hicbiri KaanProfile'i yuklemiyor." -ForegroundColor Yellow
+        return
+    }
+    Write-Host ("  [OK] Profil yeniden yuklendi ({0} dosya, {1} ms)." -f $profilePaths.Count, $clock.ElapsedMilliseconds) -ForegroundColor Green
 }
 
 # [1] UTF-8 Kodlama & Konsol Guvencesi
@@ -60,18 +86,211 @@ if ($PSVersionTable.PSVersion.Major -le 5) { Remove-Item Alias:curl, Alias:wget 
 # `Get-Module PSReadLine` ise 6,7 ms. Etkilesimli kabukta host PSReadLine'i zaten
 # profilden ONCE yukledigi icin bu kontrol dogru cevabi verir; etkilesimsiz
 # kabukta modul yoktur ve zaten PSReadLine ayarlarina ihtiyac da yoktur.
-if ($Host.Name -eq 'ConsoleHost' -and (Get-Module PSReadLine)) {
+function global:Initialize-KaanProfileReadLine {
+    <#
+    .SYNOPSIS
+        Satir ici gecmis tahmini, menu tamamlama ve gecmiste onek aramasini acar.
+    .DESCRIPTION
+        Tahmin PSReadLine 2.1 ile geldi; Windows PowerShell 5.1'in yerlesik 2.0'i
+        -PredictionSource'u tanimaz. Eskiden tum ayarlar tek cagridaydi ve 5.1'de o cagri
+        hata verip duzenleme kipini, zil ayarini ve tus atamalarini da dusuruyordu; bu yuzden
+        her grup ayri uygulanir. Eklenti kaynaklari (HistoryAndPlugin) PowerShell 7.2 ve
+        PSReadLine 2.2 ister; altinda yalniz gecmis kullanilir.
+    .PARAMETER Module
+        Yuklu PSReadLine modulu (Get-Module PSReadLine); yalniz Version okunur.
+    #>
+    param([Parameter(Mandatory = $true)]$Module)
+
     try {
-        Set-PSReadLineOption -PredictionSource HistoryAndPlugin -PredictionViewStyle ListView -EditMode Windows -BellStyle None
-        Set-PSReadLineKeyHandler -Key Tab -Function Complete
+        Set-PSReadLineOption -EditMode Windows -BellStyle None
+    } catch { Write-KaanProfileTrace -Scope "PSReadLine" -Message "Duzenleme kipi uygulanamadi: $($_.Exception.Message)" }
+
+    if ($Module.Version -ge [version]'2.1.0') {
+        $psVersion = $PSVersionTable.PSVersion
+        $pluginsSupported = ($psVersion.Major -gt 7 -or ($psVersion.Major -eq 7 -and $psVersion.Minor -ge 2)) -and $Module.Version -ge [version]'2.2.0'
+        $source = if ($pluginsSupported) { 'HistoryAndPlugin' } else { 'History' }
+        try {
+            Set-PSReadLineOption -PredictionSource $source -PredictionViewStyle InlineView
+        } catch { Write-KaanProfileTrace -Scope "PSReadLine" -Message "Tahmin ayari uygulanamadi: $($_.Exception.Message)" }
+    }
+
+    try {
+        # Tab ve Ctrl+Space secenekleri menu olarak acar; yukari/asagi ok yazilan onekle baslayan
+        # gecmis satirlari arasinda gezer; F2 (PSReadLine 2.2+) satir ici / liste gorunumunu degistirir
+        Set-PSReadLineKeyHandler -Key Tab -Function MenuComplete
+        Set-PSReadLineKeyHandler -Chord 'Ctrl+Spacebar' -Function MenuComplete
+        Set-PSReadLineKeyHandler -Key UpArrow -Function HistorySearchBackward
+        Set-PSReadLineKeyHandler -Key DownArrow -Function HistorySearchForward
         Set-PSReadLineKeyHandler -Chord 'Ctrl+z' -Function Undo
-    } catch { Write-KaanProfileTrace -Scope "PSReadLine" -Message "PSReadLine secenekleri uygulanamadi: $($_.Exception.Message)" }
+    } catch { Write-KaanProfileTrace -Scope "PSReadLine" -Message "Tus atamalari uygulanamadi: $($_.Exception.Message)" }
+}
+if ($Host.Name -eq 'ConsoleHost') {
+    $kaanReadLineModule = Get-Module PSReadLine
+    if ($kaanReadLineModule) { Initialize-KaanProfileReadLine -Module $kaanReadLineModule }
+    Remove-Variable -Name kaanReadLineModule -ErrorAction SilentlyContinue
 }
 
 # [4] Hizli Dizin Gecis Kisayollari
 function global:..   { Set-Location .. }
 function global:...  { Set-Location ../.. }
 function global:~    { Set-Location $HOME }
+
+# [4.0] Unix Aliskanliklari (which / touch / grep / ll / la)
+# Hepsi cagrildiginda calisir; acilista yalniz fonksiyon tanimi yapilir (soguk baslangica etkisi yok).
+function global:Format-KaanProfileSize {
+    param([long]$Bytes)
+    if ($Bytes -ge 1GB) { return ('{0:N1}G' -f ($Bytes / 1GB)) }
+    if ($Bytes -ge 1MB) { return ('{0:N1}M' -f ($Bytes / 1MB)) }
+    if ($Bytes -ge 1KB) { return ('{0:N1}K' -f ($Bytes / 1KB)) }
+    return "${Bytes}B"
+}
+
+function global:which {
+    <#
+    .SYNOPSIS
+        Bir komutun nereden calistigini gosterir (Linux which). -a: tum eslesmeler, oncelik sirasiyla.
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true, Position = 0, ValueFromRemainingArguments = $true)][object[]]$Name,
+        [Alias('a')][switch]$All
+    )
+    # [object[]] ve duzlestirme: Windows PowerShell 5.1 "which a, b" listesini tek oge olarak
+    # baglar; [string[]] onu "a b" diye birlestirirdi
+    foreach ($commandName in @($Name | ForEach-Object { $_ } | ForEach-Object { [string]$_ })) {
+        $found = @(Get-Command -Name $commandName -All:$All -ErrorAction SilentlyContinue)
+        if (-not $All) { $found = @($found | Select-Object -First 1) }
+        if ($found.Count -eq 0) {
+            Write-Warning "'$commandName' bulunamadi."
+            continue
+        }
+        foreach ($command in $found) {
+            $location = switch ([string]$command.CommandType) {
+                'Application'    { $command.Source }
+                'ExternalScript' { $command.Source }
+                'Alias'          { "-> $($command.Definition)" }
+                default          { if ($command.Source) { $command.Source } else { '(profil / oturum)' } }
+            }
+            [pscustomobject]@{ Ad = $command.Name; Tur = [string]$command.CommandType; Konum = $location }
+        }
+    }
+}
+
+function global:touch {
+    <#
+    .SYNOPSIS
+        Dosya yoksa bos olarak olusturur; varsa (dosya ya da dizin) degistirilme zamanini simdi yapar.
+    #>
+    [CmdletBinding()]
+    param([Parameter(Mandatory = $true, Position = 0, ValueFromRemainingArguments = $true)][object[]]$Path)
+    # [object[]] ve duzlestirme: Windows PowerShell 5.1 "touch a, b" listesini tek oge olarak
+    # baglar; [string[]] onu "a b" adli TEK bir dosyaya cevirirdi
+    foreach ($item in @($Path | ForEach-Object { $_ } | ForEach-Object { [string]$_ })) {
+        # Ad aynen alinir: '[1]' gibi joker karakterler yeni bir dosyanin adinda gecebilir
+        $provider = $null
+        $drive = $null
+        $fullPath = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($item, [ref]$provider, [ref]$drive)
+        if ($provider.Name -ne 'FileSystem') {
+            # Ornegin HKLM:\ altinda yol, surecin calisma dizinine gore cozulur ve dosya baska yerde olusurdu
+            Write-Warning "touch '$item': yalniz dosya sisteminde calisir (bulunulan konum: $($provider.Name))."
+            continue
+        }
+        try {
+            if ([System.IO.Directory]::Exists($fullPath)) {
+                [System.IO.Directory]::SetLastWriteTime($fullPath, [DateTime]::Now)
+            } elseif ([System.IO.File]::Exists($fullPath)) {
+                [System.IO.File]::SetLastWriteTime($fullPath, [DateTime]::Now)
+            } else {
+                [System.IO.File]::Create($fullPath).Dispose()
+            }
+        } catch {
+            Write-Warning "touch '$item': $($_.Exception.Message)"
+        }
+    }
+}
+
+function global:grep {
+    <#
+    .SYNOPSIS
+        Metin arar (Linux grep): dosyalarda veya boru hattindan gelen ciktida.
+    .DESCRIPTION
+        grep gibi buyuk/kucuk harfe duyarlidir; -i duyarsiz, -v eslesmeyenler, -r alt dizinler,
+        -F duz metin (desen degil). Ornek: grep TODO *.ps1 -r  |  Get-Process | grep -i chrome
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true, Position = 0)][string]$Pattern,
+        [Parameter(Position = 1, ValueFromRemainingArguments = $true)][object[]]$Path,
+        [Alias('i')][switch]$IgnoreCase,
+        [Alias('v')][switch]$Invert,
+        [Alias('r')][switch]$Recurse,
+        [Alias('F')][switch]$Fixed,
+        [Parameter(ValueFromPipeline = $true)]$InputObject
+    )
+    begin { $piped = [System.Collections.Generic.List[object]]::new() }
+    process { if ($null -ne $InputObject) { $piped.Add($InputObject) } }
+    end {
+        $search = @{ Pattern = $Pattern; CaseSensitive = -not $IgnoreCase; NotMatch = [bool]$Invert; SimpleMatch = [bool]$Fixed }
+        # Windows PowerShell 5.1 "grep x a, b" listesini tek oge olarak baglar; duzlestirilir
+        $Path = @($Path | ForEach-Object { $_ } | ForEach-Object { [string]$_ } | Where-Object { $_ })
+        if ($Path.Count -eq 0 -and $piped.Count -eq 0) {
+            Write-Warning "Kullanim: grep <desen> <dosya...>  veya  <komut> | grep <desen>"
+            return
+        }
+        # Turkce Windows'ta buyuk/kucuk harf duyarsiz regex 'I'yi noktasiz 'i'ye katlar: -i ile
+        # "info" "INFO"yu bulmazdi. Arama suresince degismez kultur kullanilir.
+        $previousCulture = [System.Threading.Thread]::CurrentThread.CurrentCulture
+        if ($IgnoreCase) { [System.Threading.Thread]::CurrentThread.CurrentCulture = [System.Globalization.CultureInfo]::InvariantCulture }
+        try {
+            if ($Path.Count -gt 0) {
+                if ($Recurse) {
+                    Get-ChildItem -Path $Path -Recurse -File -ErrorAction SilentlyContinue | Select-String @search
+                } else {
+                    Select-String -Path $Path @search
+                }
+            } else {
+                # Nesneler ekranda gorundukleri satirlara cevrilir: Get-Process | grep chrome satiri bulur
+                $piped | Out-String -Stream | Select-String @search
+            }
+        } finally {
+            [System.Threading.Thread]::CurrentThread.CurrentCulture = $previousCulture
+        }
+    }
+}
+
+function global:ll {
+    <#
+    .SYNOPSIS
+        Ayrintili, renkli dizin listesi (ls -l). -a: gizli ve sistem ogeleri de (la).
+    .DESCRIPTION
+        Ilk sutun Windows'un izin karsiligi olan ozniteliklerdir: d dizin, a arsiv,
+        r salt okunur, h gizli, s sistem, l baglanti (junction / symlink).
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Position = 0)][string[]]$Path = @('.'),
+        [Alias('a')][switch]$All
+    )
+    $executables = @('.exe', '.cmd', '.bat', '.ps1', '.msi', '.com')
+    $dirCount = 0; $fileCount = 0; [long]$totalBytes = 0
+    $items = @(Get-ChildItem -Path $Path -Force:$All -ErrorAction Stop)
+    foreach ($item in ($items | Sort-Object { -not $_.PSIsContainer }, Name)) {
+        $attributes = [System.IO.FileAttributes]$item.Attributes
+        $name = if ($item.LinkType) { '{0} -> {1}' -f $item.Name, (@($item.Target) -join ', ') } else { $item.Name }
+        $color = if ($attributes.HasFlag([System.IO.FileAttributes]::Hidden)) { 'DarkGray' }
+            elseif ($item.LinkType) { 'Magenta' }
+            elseif ($item.PSIsContainer) { 'Cyan' }
+            elseif ($executables -contains $item.Extension.ToLowerInvariant()) { 'Green' }
+            elseif ($attributes.HasFlag([System.IO.FileAttributes]::ReadOnly)) { 'Yellow' }
+            else { 'Gray' }
+        $size = if ($item.PSIsContainer) { '<DIR>' } else { Format-KaanProfileSize $item.Length }
+        Write-Host ("  {0,-7} {1:yyyy-MM-dd HH:mm} {2,9}  " -f $item.Mode, $item.LastWriteTime, $size) -NoNewline -ForegroundColor DarkGray
+        Write-Host $name -ForegroundColor $color
+        if ($item.PSIsContainer) { $dirCount++ } else { $fileCount++; $totalBytes += $item.Length }
+    }
+    Write-Host ("  {0} dizin, {1} dosya, {2}" -f $dirCount, $fileCount, (Format-KaanProfileSize $totalBytes)) -ForegroundColor DarkCyan
+}
+function global:la { ll -All @args }
 
 function global:Get-KaanProfileShellFolder {
     # [Environment]::GetFolderPath yonlendirilmis (OneDrive) konumu verir; USERPROFILE\Desktop vermez.
@@ -2158,7 +2377,51 @@ function global:portlar {
     Write-Host "  ==========================================================================" -ForegroundColor Yellow
     Write-Host ""
 }
-function global:suphe { portlar }
+function global:suphe        { portlar }
+function global:ports        { portlar }
+function global:acik-portlar { portlar }
+
+function global:uptime {
+    <#
+    .SYNOPSIS
+        Sistemin, Windows oturumunun ve bu terminalin ne zamandir acik oldugunu gosterir.
+    .DESCRIPTION
+        Sistem suresi son tam acilistan (LastBootUpTime) sayilir. Hizli Baslangic aciksa
+        "Kapat" cekirdegi hazirda beklettigi icin sureyi sifirlamaz; "Yeniden baslat" sifirlar.
+        Oturum suresi bu oturumdaki ilk explorer.exe'nin baslangicindan okunur.
+    #>
+    $now = Get-Date
+    $formatSpan = {
+        param([TimeSpan]$Span)
+        if ($Span.Days -gt 0) { '{0} gun {1:D2} sa {2:D2} dk' -f $Span.Days, $Span.Hours, $Span.Minutes }
+        else { '{0:D2} sa {1:D2} dk' -f $Span.Hours, $Span.Minutes }
+    }
+
+    $boot = $null
+    try {
+        $boot = (Get-CimInstance -ClassName Win32_OperatingSystem -ErrorAction Stop).LastBootUpTime
+    } catch { Write-KaanProfileTrace -Scope "uptime" -Message "Acilis zamani okunamadi: $($_.Exception.Message)" }
+
+    $shellProcess = Get-Process -Id $PID
+    $logon = $null
+    try {
+        $logon = Get-Process -Name explorer -ErrorAction SilentlyContinue |
+            Where-Object { $_.SessionId -eq $shellProcess.SessionId -and $_.StartTime } |
+            Sort-Object StartTime | Select-Object -First 1 -ExpandProperty StartTime
+    } catch { Write-KaanProfileTrace -Scope "uptime" -Message "Oturum baslangici okunamadi: $($_.Exception.Message)" }
+
+    Write-Host ""
+    if ($boot) {
+        Write-Host ("  Sistem acik      : {0}   (acilis {1:yyyy-MM-dd HH:mm})" -f (& $formatSpan ($now - $boot)), $boot) -ForegroundColor Cyan
+    } else {
+        Write-Host "  Sistem acik      : okunamadi (ayrinti: kaantrace)" -ForegroundColor Yellow
+    }
+    if ($logon) {
+        Write-Host ("  Windows oturumu  : {0}   (giris {1:yyyy-MM-dd HH:mm})" -f (& $formatSpan ($now - $logon)), $logon) -ForegroundColor Cyan
+    }
+    Write-Host ("  Bu terminal      : {0}   (baslangic {1:HH:mm})" -f (& $formatSpan ($now - $shellProcess.StartTime)), $shellProcess.StartTime) -ForegroundColor Cyan
+    Write-Host ""
+}
 
 # ==============================================================================
 #  STEALER & ZARARLI YAZILIM AVCISI (INFOSTEALER SENTRY)
@@ -2299,13 +2562,25 @@ function global:script-audit { betik-incele @args }
 
 # Yonetici Terminali Ac (Mevcut dizini korur; PS7 veya PS5.1 tespit eder)
 function global:admin {
-    $hostExe = if ($PSVersionTable.PSEdition -eq 'Core') { 'pwsh.exe' } else { 'powershell.exe' }
-    # Tek tirnak KACISLANMALI: icinde ' gecen bir dizinde (orn. "D:\Kaan's Proje")
-    # olusturulan komut dizesi bozulur ve rastgele kod calistirmaya acik hale gelir.
-    $pwdEscaped = $PWD.Path.Replace("'", "''")
-    Start-Process $hostExe -Verb RunAs -ArgumentList @('-NoExit', '-Command', "Set-Location -LiteralPath '$pwdEscaped'")
+    # Calisan kabugun kendi exe'si acilir. PATH'te aranan 'pwsh.exe', kullanicinin yazabildigi
+    # bir PATH klasorune birakilmis sahte bir pwsh.exe'yi yonetici olarak calistirabilirdi. ISE gibi
+    # -NoExit / -EncodedCommand almayan bir ana bilgisayarda bu surumun kendi kabugu kullanilir.
+    $hostExe = (Get-Process -Id $PID).Path
+    if (-not $hostExe -or [System.IO.Path]::GetFileName($hostExe) -notin @('pwsh.exe', 'powershell.exe')) {
+        $hostExe = if ($PSVersionTable.PSEdition -eq 'Core') { Join-Path $PSHOME 'pwsh.exe' } else { Join-Path $PSHOME 'powershell.exe' }
+    }
+    # Tek tirnak KACISLANIR ve komut Base64 gecer: icinde ' veya bosluk olan bir dizin
+    # (orn. "D:\Kaan's Proje") komutu bozamaz ve kod calistirmaya donusturemez.
+    $command = "Set-Location -LiteralPath '{0}'" -f $PWD.Path.Replace("'", "''")
+    $encoded = [Convert]::ToBase64String([System.Text.Encoding]::Unicode.GetBytes($command))
+    try {
+        Start-Process -FilePath $hostExe -Verb RunAs -ArgumentList @('-NoExit', '-EncodedCommand', $encoded) -ErrorAction Stop
+    } catch {
+        Write-Warning "Yonetici terminali acilamadi (UAC onayi verilmemis olabilir): $($_.Exception.Message)"
+    }
 }
 function global:sudo { admin }
+function global:su   { admin }
 
 # Python venv Otomatik Aktiflestirici
 function global:venv {
@@ -2753,9 +3028,38 @@ function global:findport {
     }
 }
 
-function global:flushdns { Clear-DnsClientCache; Write-Host "  [OK] DNS onbellegi temizlendi." -ForegroundColor Green }
+function global:flushdns {
+    try {
+        Clear-DnsClientCache -ErrorAction Stop
+        Write-Host "  [OK] DNS onbellegi temizlendi." -ForegroundColor Green
+    } catch {
+        # DnsClient modulu yoksa ya da cagri reddedilirse Windows'un kendi araci denenir
+        $reason = $_.Exception.Message
+        $null = ipconfig.exe /flushdns
+        if ($LASTEXITCODE -eq 0) {
+            Write-Host "  [OK] DNS onbellegi temizlendi (ipconfig /flushdns)." -ForegroundColor Green
+        } else {
+            Write-Warning "DNS onbellegi temizlenemedi: $reason"
+        }
+    }
+}
+function global:dns-temizle { flushdns }
 
 function global:myip {
+    # Yerel adresler: kullanimdaki (Preferred) IPv4'ler, geri dongu ve APIPA (169.254) haric.
+    # Varsayilan rotanin gectigi bagdastirici isaretlenir: internete cikan odur.
+    $defaultIndexes = @(Get-NetRoute -DestinationPrefix '0.0.0.0/0' -ErrorAction SilentlyContinue | ForEach-Object { [int]$_.InterfaceIndex })
+    $localAddresses = @(Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue | Where-Object {
+            [string]$_.AddressState -eq 'Preferred' -and $_.IPAddress -notlike '127.*' -and $_.IPAddress -notlike '169.254.*'
+        } | Sort-Object { $defaultIndexes -notcontains [int]$_.InterfaceIndex }, InterfaceAlias)
+    if ($localAddresses.Count -eq 0) {
+        Write-Host "  | Yerel IP      : etkin IPv4 adresi yok" -ForegroundColor Yellow
+    }
+    foreach ($address in $localAddresses) {
+        $mark = if ($defaultIndexes -contains [int]$address.InterfaceIndex) { '  (varsayilan)' } else { '' }
+        Write-Host ("  | Yerel IP      : {0}/{1}  {2}{3}" -f $address.IPAddress, $address.PrefixLength, $address.InterfaceAlias, $mark) -ForegroundColor Cyan
+    }
+
     try {
         $ip = Invoke-RestMethod -Uri "https://ipinfo.io/json" -UseBasicParsing -TimeoutSec 4 -ErrorAction Stop
         Write-Host ("  | Dis IP (WAN) : {0} ({1}, {2})" -f $ip.ip, $ip.city, $ip.org) -ForegroundColor Green
@@ -2768,6 +3072,7 @@ function global:myip {
         }
     }
 }
+function global:benim-ip { myip }
 
 # YouTube Indirici (Indirilenler / Downloads klasorune kaydeder)
 function global:ytd {
@@ -3118,7 +3423,7 @@ function global:yardim {
 
         [ArgumentCompleter({
             param($commandName, $parameterName, $wordToComplete, $commandAst, $fakeBoundParameters)
-            @('sistem', 'surucu', 'ag', 'oyun', 'dpi', 'guvenlik', 'arac') | Where-Object { $_ -like "$wordToComplete*" }
+            @('sistem', 'surucu', 'ag', 'oyun', 'dpi', 'guvenlik', 'arac', 'terminal') | Where-Object { $_ -like "$wordToComplete*" }
         })]
         [string]$Kategori
     )
@@ -3137,13 +3442,18 @@ function global:yardim {
         Write-Host "   * admin / otokapat <dk>      : " -NoNewline -ForegroundColor Yellow; Write-Host "Yonetici terminali, zaman ayarli guvenli kapatma" -ForegroundColor Gray
         Write-Host "   * snapshot / rollback        : " -NoNewline -ForegroundColor Yellow; Write-Host "Sistem ayarlarini JSON yedekleme ve geri yukleme" -ForegroundColor Gray
         Write-Host "   * yukselt <komut> / kaantrace: " -NoNewline -ForegroundColor Yellow; Write-Host "Komutu yonetici penceresinde calistir, sessiz hata izi" -ForegroundColor Gray
+        Write-Host "   * uptime / reload-profile    : " -NoNewline -ForegroundColor Yellow; Write-Host "Sistem, oturum ve terminal acik kalma suresi; profili tazele" -ForegroundColor Gray
+
+        Write-Host "`n  [TERMINAL]" -ForegroundColor DarkCyan
+        Write-Host "   * ll/la / which / grep / touch: " -NoNewline -ForegroundColor Yellow; Write-Host "Renkli listeleme, komut yolu, metin arama, dosya olustur" -ForegroundColor Gray
 
         Write-Host "`n  [SURUCU & DONANIM]" -ForegroundColor DarkCyan
         Write-Host "   * driverguncelle / drivermgr : " -NoNewline -ForegroundColor Yellow; Write-Host "Eksik surucu tarama ve onarim (-Install ile kurar)" -ForegroundColor Gray
 
         Write-Host "`n  [AG, HIZ & GIZLILIK]" -ForegroundColor DarkCyan
         Write-Host "   * speedtest / hiz-capraz     : " -NoNewline -ForegroundColor Yellow; Write-Host "Ookla CLI ve 5 motorlu capraz ag/bufferbloat testi" -ForegroundColor Gray
-        Write-Host "   * pingzero / myip / dnsleak  : " -NoNewline -ForegroundColor Yellow; Write-Host "Oyun pingi (CS2/Valo), dis IP ve DNS sizinti testi" -ForegroundColor Gray
+        Write-Host "   * pingzero / myip / dnsleak  : " -NoNewline -ForegroundColor Yellow; Write-Host "Oyun pingi (CS2/Valo), yerel + dis IP ve DNS sizinti testi" -ForegroundColor Gray
+        Write-Host "   * flushdns / ports           : " -NoNewline -ForegroundColor Yellow; Write-Host "DNS onbellegini temizle, dinleyen portlar ve sahip islemler" -ForegroundColor Gray
 
         Write-Host "`n  [PERFORMANS & OYUN]" -ForegroundColor DarkCyan
         Write-Host "   * gameboost / oyun           : " -NoNewline -ForegroundColor Yellow; Write-Host "Standby RAM bosalt, DNS sifirla, Max FPS modu" -ForegroundColor Gray
@@ -3177,10 +3487,11 @@ function global:yardim {
         Write-Host "  [YONETIM & SISTEM]" -ForegroundColor DarkCyan
         Write-Host "   * durum           : " -NoNewline -ForegroundColor Yellow; Write-Host "Donanim, CPU, RAM ve disk dolulugu HUD ekrani" -ForegroundColor Gray
         Write-Host "   * guncelle        : " -NoNewline -ForegroundColor Yellow; Write-Host "Winget uzerinden tum programlari tek seferde gunceller (-Full: Tum Sistem)" -ForegroundColor Gray
-        Write-Host "   * admin / sudo    : " -NoNewline -ForegroundColor Yellow; Write-Host "Bulunulan dizinde Yonetici (Elevated) terminali acar" -ForegroundColor Gray
+        Write-Host "   * admin / sudo/su : " -NoNewline -ForegroundColor Yellow; Write-Host "Bulunulan dizinde Yonetici (Elevated) terminali acar" -ForegroundColor Gray
         Write-Host "   * temizle         : " -NoNewline -ForegroundColor Yellow; Write-Host "Temp, Prefetch, CrashDump, DNS ve Cop Kutusu kalintilarini siler" -ForegroundColor Gray
         Write-Host "   * otokapat <sure> : " -NoNewline -ForegroundColor Yellow; Write-Host "Zaman ayarli guvenli kapatma (Orn: 30 dk, 23:30 | Iptal: iptalkapat)" -ForegroundColor Gray
-        Write-Host "   * reload-profile  : " -NoNewline -ForegroundColor Yellow; Write-Host "PowerShell profilini tazeleyerek yeniden yukler" -ForegroundColor Gray
+        Write-Host "   * reload-profile  : " -NoNewline -ForegroundColor Yellow; Write-Host "PowerShell profilini terminali kapatmadan yeniden yukler" -ForegroundColor Gray
+        Write-Host "   * uptime          : " -NoNewline -ForegroundColor Yellow; Write-Host "Sistemin, Windows oturumunun ve bu terminalin acik kalma suresi" -ForegroundColor Gray
         Write-Host "   * snapshot        : " -NoNewline -ForegroundColor Yellow; Write-Host "Mevcut sistem ayarlarini JSON olarak yedekler (deterministik rollback)" -ForegroundColor Gray
         Write-Host "   * rollback        : " -NoNewline -ForegroundColor Yellow; Write-Host "En son snapshot'tan sistem ayarlarini geri yukler" -ForegroundColor Gray
         Write-Host "   * yukselt <komut> : " -NoNewline -ForegroundColor Yellow; Write-Host "Profil komutunu yeni yonetici penceresinde calistirir (Orn: yukselt mmcss-ayar)" -ForegroundColor Gray
@@ -3230,7 +3541,9 @@ function global:yardim {
         Write-Host "   * vpn-guard-baslat: " -NoNewline -ForegroundColor Yellow; Write-Host "VPN tuneli acildiginda GoodbyeDPI'yi bekleten nobetci servisi kurar" -ForegroundColor Gray
         Write-Host "   * vpn-guard-kapat : " -NoNewline -ForegroundColor Yellow; Write-Host "VPN Guard gorevini ve izleyici servisini kaldirir" -ForegroundColor Gray
         Write-Host "   * dnsleak         : " -NoNewline -ForegroundColor Yellow; Write-Host "DNS sizinti denetimi ve recursor sunucu tespiti" -ForegroundColor Gray
-        Write-Host "   * myip            : " -NoNewline -ForegroundColor Yellow; Write-Host "Dis IP adresi, sehir ve ISS saglayici bilgisi" -ForegroundColor Gray
+        Write-Host "   * myip / benim-ip : " -NoNewline -ForegroundColor Yellow; Write-Host "Yerel bagdastirici IP'leri ile dis IP, sehir ve ISS bilgisi" -ForegroundColor Gray
+        Write-Host "   * flushdns        : " -NoNewline -ForegroundColor Yellow; Write-Host "DNS onbellegini temizler (dns-temizle)" -ForegroundColor Gray
+        Write-Host "   * ports           : " -NoNewline -ForegroundColor Yellow; Write-Host "Dinleyen TCP portlari, adresleri ve sahip islemler (acik-portlar, portlar)" -ForegroundColor Gray
     }
 
     # [6] SIBER GUVENLIK & KORUMA
@@ -3267,6 +3580,15 @@ function global:yardim {
         Write-Host "   * kaangui         : " -NoNewline -ForegroundColor Yellow; Write-Host "KaanUtil Grafik Arayuzunu (WPF GUI) baslatir" -ForegroundColor Gray
     }
 
+    # [8] TERMINAL & UNIX ALISKANLIKLARI
+    if ($showAll -or ($kat -in @('terminal', 'unix', 'linux', 'kabuk'))) {
+        Write-Host "`n  [TERMINAL & UNIX ALISKANLIKLARI]" -ForegroundColor DarkCyan
+        Write-Host "   * ll / la         : " -NoNewline -ForegroundColor Yellow; Write-Host "Renkli ayrintili listeleme (oznitelik, tarih, boyut); la gizli ogeleri de gosterir" -ForegroundColor Gray
+        Write-Host "   * which <komut>   : " -NoNewline -ForegroundColor Yellow; Write-Host "Komutun calistigi yer ve turu (-a: tum eslesmeler)" -ForegroundColor Gray
+        Write-Host "   * grep <desen>    : " -NoNewline -ForegroundColor Yellow; Write-Host "Dosyalarda ya da boru hattinda metin arar (-i duyarsiz, -v ters, -r alt dizin, -F duz metin)" -ForegroundColor Gray
+        Write-Host "   * touch <dosya>   : " -NoNewline -ForegroundColor Yellow; Write-Host "Dosya olusturur veya degistirilme zamanini simdi yapar" -ForegroundColor Gray
+        Write-Host "   * Tab / Ctrl+Space: " -NoNewline -ForegroundColor Yellow; Write-Host "Menu tamamlama; Yukari/Asagi ok: yazilan onekle gecmiste arama; F2: tahmin gorunumu" -ForegroundColor Gray
+    }
     Write-Host "  ==========================================================================" -ForegroundColor Cyan
     Write-Host ""
 }
