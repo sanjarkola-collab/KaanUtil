@@ -872,7 +872,7 @@
                                       },
     "WPFTweaksDiskCleanup":  {
                                  "Content":  "Disk Temizleme - Çalıştır",
-                                 "Description":  "C: sürücüsünde Disk Temizleme'yi çalıştırır ve eski Windows güncellemelerini kaldırır.",
+                                 "Description":  "C: sürücüsünde Disk Temizleme'yi çalıştırır ve eski Windows güncellemelerini kaldırır. Geri alınamaz: silinen dosyalar ve güncelleme yedekleri geri getirilemez.",
                                  "category":  "Temel İnce Ayarlar",
                                  "panel":  "1",
                                  "InvokeScript":  [
