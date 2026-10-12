@@ -40,7 +40,8 @@
     if ([string]::IsNullOrWhiteSpace($OutputPath)) {
         $stamp = Get-Date -Format 'yyyyMMdd_HHmmss'
         $snapshotDir = Join-Path $env:ProgramData 'KaanToolbox\Snapshots'
-        if (-not (Test-Path -LiteralPath $snapshotDir)) {
+        # DryRun writes nothing, not even the directory
+        if (-not $isDryRun -and -not (Test-Path -LiteralPath $snapshotDir)) {
             New-Item -ItemType Directory -Path $snapshotDir -Force | Out-Null
         }
         $OutputPath = Join-Path $snapshotDir "Snapshot_$stamp.json"

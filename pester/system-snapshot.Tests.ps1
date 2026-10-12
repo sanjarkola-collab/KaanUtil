@@ -38,6 +38,20 @@ Describe "New-KaanSystemSnapshot version" {
 
         (New-KaanSystemSnapshot -OutputPath $script:outPath).Snapshot.KaanUtilVersion | Should -Be 'unknown'
     }
+
+    It "creates no snapshot directory in DryRun" {
+        $global:sync = [hashtable]::Synchronized(@{ DryRun = $false })
+        $savedProgramData = $env:ProgramData
+        $env:ProgramData = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
+        try {
+            $result = New-KaanSystemSnapshot -DryRun
+
+            $result.Sha256 | Should -Be 'DryRun'
+            Test-Path -LiteralPath (Join-Path $env:ProgramData 'KaanToolbox') | Should -BeFalse
+        } finally {
+            $env:ProgramData = $savedProgramData
+        }
+    }
 }
 
 # A value that did not exist when the snapshot was taken is recorded as '__ABSENT__'; $null is
