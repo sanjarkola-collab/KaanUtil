@@ -53,6 +53,8 @@ assets/offline/PersistenceSniper.zip
 /.claude/
 /.symbra/
 /.codebase-memory/
+/.agents/
+/.repo-memory/
 
 # Local driver packages: vendor licenses forbid redistribution (see Get-Help scripts\driverguncelle.ps1).
 # Only the empty category folders are tracked.
