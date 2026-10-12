@@ -31,7 +31,7 @@ Describe "Set-KaanContextMenuTools admin PowerShell entry" {
         $commandLine = $script:written['HKCU:\Software\Classes\Directory\Background\shell\KaanOpenPsAdmin\command|(Default)']
         $commandLine | Should -Not -BeNullOrEmpty
         $commandLine | Should -Not -Match '%[VvLl1]'
-        $commandLine | Should -Match '^powershell\.exe -NoProfile -WindowStyle Hidden -EncodedCommand [A-Za-z0-9+/=]+$'
+        $commandLine | Should -Match '^(?-i)powershell\.exe -NoProfile -WindowStyle Hidden -EncodedCommand [A-Za-z0-9+/=]+$'
         $script:written.ContainsKey('HKCU:\Software\Classes\Directory\Background\shell\KaanOpenPsAdmin|HasLUAShield') | Should -BeTrue
     }
 
