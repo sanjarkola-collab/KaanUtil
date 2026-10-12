@@ -140,8 +140,8 @@
     # ------------------------------------------------------------------------------
 
     try {
-        # Normalize search term once for the entire operation
-        $searchTerm = $SearchString
+        # Fold the search term once for the entire operation: Turkish letters and case do not matter
+        $searchTerm = ConvertTo-WinUtilSearchKey $SearchString
         if ($null -eq $searchTerm) {
             $searchTerm = ""
         }
@@ -215,8 +215,8 @@
                                     }
 
                                     # Convert to string and perform LITERAL matching
-                                    $labelContentStr = [string]$labelContent
-                                    $labelToolTipStr = [string]$labelToolTip
+                                    $labelContentStr = ConvertTo-WinUtilSearchKey ([string]$labelContent)
+                                    $labelToolTipStr = ConvertTo-WinUtilSearchKey ([string]$labelToolTip)
 
                                     # Use IndexOf for literal matching (no wildcard interpretation)
                                     $contentMatch = $labelContentStr.IndexOf($searchTerm, [System.StringComparison]::OrdinalIgnoreCase) -ge 0
@@ -260,8 +260,8 @@
                                     }
 
                                     # Convert to string and perform LITERAL matching
-                                    $checkboxContentStr = [string]$checkboxContent
-                                    $checkboxToolTipStr = [string]$checkboxToolTip
+                                    $checkboxContentStr = ConvertTo-WinUtilSearchKey ([string]$checkboxContent)
+                                    $checkboxToolTipStr = ConvertTo-WinUtilSearchKey ([string]$checkboxToolTip)
 
                                     # Use IndexOf for literal matching (no wildcard interpretation)
                                     $contentMatch = $checkboxContentStr.IndexOf($searchTerm, [System.StringComparison]::OrdinalIgnoreCase) -ge 0

@@ -142,7 +142,7 @@ namespace System.Windows
 
 
     function Get-WinUtilToggleStatus {
-        param($ToggleName)
+        param($ToggleName, [switch]$BypassCache)
         return $false
     }
 
@@ -229,8 +229,9 @@ Describe "Invoke-WinutilThemeChange" {
 
         Invoke-WinutilThemeChange -theme "Auto"
 
+        # Bypassing the cache is what lets Auto follow a Windows theme change after startup
         Should -Invoke -CommandName Get-WinUtilToggleStatus -Times 1 -Exactly -ParameterFilter {
-            $ToggleName -eq "WPFToggleDarkMode"
+            $ToggleName -eq "WPFToggleDarkMode" -and $BypassCache
         }
         $script:sync.preferences.theme | Should -Be "Auto"
         $script:sync.Form.Resources.ContainsKey("MainBackgroundColor") | Should -BeTrue

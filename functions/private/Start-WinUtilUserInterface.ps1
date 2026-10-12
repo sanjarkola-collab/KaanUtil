@@ -204,17 +204,20 @@
         switch ($_.Key) {
             "Escape" { $sync.SearchBar.Text = "" }
         }
-        # Handle Alt key combinations for navigation
+        # Handle Alt key combinations for navigation. The letter is the first one of the Turkish
+        # label each tab's tooltip names (Uygulamalar, Optimizasyon, Yapilandirma, Guncellemeler,
+        # Win11 ISO, DPI, CrysisTweaks); I, T and K stay as aliases from the old English letters.
+        # Handled also suppresses the Windows warning sound.
         if ($_.KeyboardDevice.Modifiers -eq "Alt") {
             $keyEventArgs = $_
             switch ($_.SystemKey) {
-                "I" { Invoke-WPFButton "WPFTab1BT"; $keyEventArgs.Handled = $true } # Navigate to Install tab and suppress Windows Warning Sound
-                "T" { Invoke-WPFButton "WPFTab2BT"; $keyEventArgs.Handled = $true } # Navigate to Tweaks tab
-                "C" { Invoke-WPFButton "WPFTab3BT"; $keyEventArgs.Handled = $true } # Navigate to Config tab
-                "U" { Invoke-WPFButton "WPFTab4BT"; $keyEventArgs.Handled = $true } # Navigate to Updates tab
-                "W" { Invoke-WPFButton "WPFTab5BT"; $keyEventArgs.Handled = $true } # Navigate to Win11ISO tab
-                "D" { Invoke-WPFButton "WPFTab7BT"; $keyEventArgs.Handled = $true } # Navigate to DPI & CrysisConfig tab
-                "K" { Invoke-WPFButton "WPFTab8BT"; $keyEventArgs.Handled = $true } # Navigate to CrysisTweaks tab
+                { $_ -in "U", "I" } { Invoke-WPFButton "WPFTab1BT"; $keyEventArgs.Handled = $true } # Uygulamalar (Install)
+                { $_ -in "O", "T" } { Invoke-WPFButton "WPFTab2BT"; $keyEventArgs.Handled = $true } # Optimizasyon (Tweaks)
+                "Y" { Invoke-WPFButton "WPFTab3BT"; $keyEventArgs.Handled = $true } # Yapilandirma (Config)
+                "G" { Invoke-WPFButton "WPFTab4BT"; $keyEventArgs.Handled = $true } # Guncellemeler (Updates)
+                "W" { Invoke-WPFButton "WPFTab5BT"; $keyEventArgs.Handled = $true } # Win11 ISO
+                "D" { Invoke-WPFButton "WPFTab7BT"; $keyEventArgs.Handled = $true } # DPI & CrysisConfig
+                { $_ -in "C", "K" } { Invoke-WPFButton "WPFTab8BT"; $keyEventArgs.Handled = $true } # CrysisTweaks
             }
         }
         # Handle Ctrl key combinations for specific actions
@@ -308,11 +311,16 @@
 
         # A -DryRun launch has to show it from the first frame: the switch on, the banner visible
         Update-KaanDryRunIndicator
+        Update-WinUtilStatusBar
 
         $sync["Form"].Focus()
         $sync["Form"].Dispatcher.BeginInvoke([System.Windows.Threading.DispatcherPriority]::Background, [action]{ Initialize-WinUtilRunspacePool | Out-Null }) | Out-Null
         $sync["Form"].Dispatcher.BeginInvoke([System.Windows.Threading.DispatcherPriority]::Background, [action]{
             Set-WinUtilTaskbaritem -overlay "logo"
+        }) | Out-Null
+        # Rounded native frame; compiles its DWM declaration once, so after the first paint
+        $sync["Form"].Dispatcher.BeginInvoke([System.Windows.Threading.DispatcherPriority]::Background, [action]{
+            Set-WinUtilWindowChrome -Dark:($sync.Form.Resources["MainBackgroundColor"].Color.R -lt 128)
         }) | Out-Null
         $sync["Form"].Dispatcher.BeginInvoke([System.Windows.Threading.DispatcherPriority]::Background, [action]{ Start-WinUtilTabWarmup }) | Out-Null
     })
@@ -339,12 +347,12 @@
         }
     })
     $sync["SearchBar"].Add_TextChanged({
+        # The magnifier sits at the left edge of the box and stays; only the clear button follows
+        # the text
         if ($sync.SearchBar.Text -ne "") {
             $sync.SearchBarClearButton.Visibility = "Visible"
-            $sync.SearchBarIcon.Visibility = "Collapsed"
         } else {
             $sync.SearchBarClearButton.Visibility = "Collapsed"
-            $sync.SearchBarIcon.Visibility = "Visible"
         }
 
         if ($searchBarTimer.IsEnabled) {
@@ -377,9 +385,26 @@
     $sync["Form"].Add_Loaded({
         param($e)
         $null = $e
-        $sync.Form.MinWidth = "1150"
+        # The navigation pane narrows to an icon rail, so the content keeps a usable width down to here
+        $sync.Form.MinWidth = "960"
         $sync["Form"].MaxWidth = [Double]::PositiveInfinity
         $sync["Form"].MaxHeight = [Double]::PositiveInfinity
+    })
+
+    # Navigation pane: labels from 1180 px of window width, an icon rail below that. Two resources
+    # drive it (NavPaneWidth, NavLabelVisibility); a theme change does not reset them.
+    $sync["Form"].Add_SizeChanged({
+        param($eventSender, $sizeArgs)
+        $null = $eventSender
+        if (-not $sizeArgs.WidthChanged) {
+            return
+        }
+        $compact = $sizeArgs.NewSize.Width -lt 1180
+        $isCompact = $sync.Form.Resources["NavLabelVisibility"] -eq [System.Windows.Visibility]::Collapsed
+        if ($compact -ne $isCompact) {
+            $sync.Form.Resources["NavLabelVisibility"] = if ($compact) { [System.Windows.Visibility]::Collapsed } else { [System.Windows.Visibility]::Visible }
+            $sync.Form.Resources["NavPaneWidth"] = if ($compact) { [double]60 } else { [double]228 }
+        }
     })
 
     Measure-WinUtilStep -Scope "UI" -Name "build nav logo" -ScriptBlock {

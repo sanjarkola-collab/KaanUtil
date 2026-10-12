@@ -134,7 +134,9 @@ function Invoke-WinutilThemeChange {
 
     switch ($sync.preferences.theme) {
         "Auto" {
-            $systemUsesDarkMode = Get-WinUtilToggleStatus WPFToggleDarkMode
+            # Bypass the toggle cache: it holds the state read at startup, and Auto has to follow
+            # Windows when it changes later (WM_SETTINGCHANGE, the Dark Mode switch)
+            $systemUsesDarkMode = Get-WinUtilToggleStatus WPFToggleDarkMode -BypassCache
             if ($systemUsesDarkMode) {
                 $theme = "Dark"
             }
@@ -158,7 +160,7 @@ function Invoke-WinutilThemeChange {
             # typo) follows Windows instead of applying half a theme and a blank button
             Write-Warning "Unknown theme '$($sync.preferences.theme)', following the Windows theme instead."
             $sync.preferences.theme = "Auto"
-            $theme = if (Get-WinUtilToggleStatus WPFToggleDarkMode) { "Dark" } else { "Light" }
+            $theme = if (Get-WinUtilToggleStatus WPFToggleDarkMode -BypassCache) { "Dark" } else { "Light" }
             Set-WinutilTheme -currentTheme $theme
             $themeButtonIcon = [char]0xF08C
         }
@@ -172,4 +174,10 @@ function Invoke-WinutilThemeChange {
     # Update the theme selector button with the appropriate icon
     $ThemeButton = $sync.Form.FindName("ThemeButton")
     $ThemeButton.Content = [string]$themeButtonIcon
+
+    # Repaint the native frame for the new theme. Only once the window has compiled its DWM
+    # declaration after the first paint: the theme applied at startup must not pay for that.
+    if ('KaanUtil.WinUtilDwmNative' -as [type]) {
+        Set-WinUtilWindowChrome -Dark:($theme -eq "Dark")
+    }
 }

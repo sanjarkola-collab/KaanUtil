@@ -426,4 +426,27 @@ Describe "Get-WinUtilTweaksStateReport" {
         @($result.performancePlans.PSObject.Properties).Count | Should -Be 0
         $result.notEvaluable | Should -BeNullOrEmpty
     }
+
+    It "maps every category config/tweaks.json uses, so none of its tweaks drop out of the report" {
+        # The categories are Turkish now; a name missing from the map silently drops every tweak in it
+        $reportPath = Join-Path $script:repoRoot "functions\private\Get-WinUtilTweaksStateReport.ps1"
+        $ast = [System.Management.Automation.Language.Parser]::ParseFile($reportPath, [ref]$null, [ref]$null)
+        $assignment = $ast.Find({
+            param($node)
+            $node -is [System.Management.Automation.Language.AssignmentStatementAst] -and $node.Left.Extent.Text -eq '$categoryFieldNames'
+        }, $true)
+        $map = $assignment.Find({ param($node) $node -is [System.Management.Automation.Language.HashtableAst] }, $true)
+        $mappedCategories = @($map.KeyValuePairs | ForEach-Object { $_.Item1.Value })
+
+        $tweaksPath = Join-Path $script:repoRoot "config\tweaks.json"
+        $tweaks = [IO.File]::ReadAllText($tweaksPath, [Text.Encoding]::UTF8) | ConvertFrom-Json
+        # Buttons and comboboxes have no state to report, so their categories need no field
+        $usedCategories = @($tweaks.PSObject.Properties.Value |
+            Where-Object { $_.Type -notin @("Button", "Combobox") -and $_.category } |
+            ForEach-Object { [string]$_.category } | Sort-Object -Unique)
+
+        $usedCategories.Count | Should -BeGreaterThan 0
+        $unmapped = @($usedCategories | Where-Object { $mappedCategories -cnotcontains $_ })
+        $unmapped | Should -BeNullOrEmpty
+    }
 }
