@@ -1537,7 +1537,7 @@
                          "Order":  "0",
                          "panel":  "1",
                          "Type":  "Combobox",
-                         "ComboItems":  "Default NextDNS DHCP Cloudflare Quad9",
+                         "ComboItems":  "Default DHCP NextDNS Cloudflare Quad9",
                          "ComboDescriptions":  {
                                                    "Default":  "Mevcut sistem DNS ayarlarini korur.",
                                                    "NextDNS":  "KaanUtil kanonik NextDNS profili (23eaec) - Guvenli DoH, reklam ve izleyici korumasi.",
