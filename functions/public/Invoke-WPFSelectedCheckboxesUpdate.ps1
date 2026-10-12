@@ -1,4 +1,4 @@
-function Invoke-WPFSelectedCheckboxesUpdate ($type, $checkboxName) {
+﻿function Invoke-WPFSelectedCheckboxesUpdate ($type, $checkboxName) {
     # Config membership decides the list, not the name's prefix: the crysisconfig boxes named
     # WPFInstall* belong to selectedCrysisConfigs, and a Type Toggle entry to selectedToggles.
     # Anything that is not a selection (metadata such as _meta, buttons) is ignored.
@@ -35,7 +35,7 @@ function Invoke-WPFSelectedCheckboxesUpdate ($type, $checkboxName) {
 
     # The counter and the popup are built with the Install tab and do not exist before it
     if ($listName -eq "selectedApps" -and $selectionChanged -and $sync.WPFselectedAppsButton -and $sync.selectedAppsstackPanel) {
-        $sync.WPFselectedAppsButton.Content = "Selected Apps: $($sync.selectedApps.Count)"
+        $sync.WPFselectedAppsButton.Content = "Seçili Uygulamalar: $($sync.selectedApps.Count)"
         $sync.selectedAppsstackPanel.Children.Clear()
         $sync.selectedApps | Sort-Object | ForEach-Object {
             $appEntry = if ($sync.configs.applicationsHashtable.ContainsKey($_)) { $sync.configs.applicationsHashtable[$_] } else { $sync.configs.applicationsHashtable[($_ -replace '^WPFInstall', '')] }

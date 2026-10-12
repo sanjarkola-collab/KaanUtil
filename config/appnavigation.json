@@ -1,140 +1,140 @@
 ﻿{
   "WPFInstall": {
-    "Content": "Install/Upgrade Applications",
-    "Category": "____Actions",
+    "Content": "Kur / Güncelle",
+    "Category": "____Eylemler",
     "Type": "Button",
     "Order": "1",
-    "Description": "Install or upgrade the selected applications"
+    "Description": "Seçili uygulamaları kurar veya günceller"
   },
   "WPFUninstall": {
-    "Content": "Uninstall Applications",
-    "Category": "____Actions",
+    "Content": "Kaldır",
+    "Category": "____Eylemler",
     "Type": "Button",
     "Order": "2",
-    "Description": "Uninstall the selected applications"
+    "Description": "Seçili uygulamaları kaldırır"
   },
   "WPFInstallUpgrade": {
-    "Content": "Upgrade all Applications",
-    "Category": "____Actions",
+    "Content": "Tümünü Güncelle",
+    "Category": "____Eylemler",
     "Type": "Button",
     "Order": "3",
-    "Description": "Upgrade all applications to the latest version"
+    "Description": "Yüklü tüm uygulamaları en son sürüme günceller"
   },
   "WingetRadioButton": {
     "Content": "WinGet",
-    "Category": "__Package Manager",
+    "Category": "__Paket Yöneticisi",
     "Type": "RadioButton",
     "GroupName": "PackageManagerGroup",
     "Checked": true,
     "Order": "1",
-    "Description": "Use WinGet for package management",
+    "Description": "Paket yönetimi için WinGet kullanır",
     "PreferenceKey": "packagemanager",
     "PreferenceValue": "Winget"
   },
   "ChocoRadioButton": {
     "Content": "Chocolatey",
-    "Category": "__Package Manager",
+    "Category": "__Paket Yöneticisi",
     "Type": "RadioButton",
     "GroupName": "PackageManagerGroup",
     "Checked": false,
     "Order": "2",
-    "Description": "Use Chocolatey for package management",
+    "Description": "Paket yönetimi için Chocolatey kullanır",
     "PreferenceKey": "packagemanager",
     "PreferenceValue": "Choco"
   },
   "WPFClearInstallSelection": {
-    "Content": "Clear Selection",
-    "Category": "__Selection",
+    "Content": "Seçimi Temizle",
+    "Category": "__Seçim",
     "Type": "Button",
     "Order": "1",
-    "Description": "Clear the selection of applications"
+    "Description": "Uygulama seçimini temizler"
   },
   "WPFKaanAppsSelect": {
-    "Content": "Kaan Apps (Oto Secim)",
-    "Category": "__Selection",
+    "Content": "Kaan Apps (Oto Seçim)",
+    "Category": "__Seçim",
     "Type": "Button",
     "Order": "2",
-    "Description": "Kagan Omega V18.3 varsayilan onerilen tum uygulamalarini otomatik olarak secer"
+    "Description": "Kağan Omega V18.3 varsayılan önerilen tüm uygulamalarını otomatik olarak seçer"
   },
   "WPFCollapseAllCategories": {
-    "Content": "Collapse All Categories",
-    "Category": "__Selection",
+    "Content": "Tüm Kategorileri Daralt",
+    "Category": "__Seçim",
     "Type": "Button",
     "Order": "3",
-    "Description": "Collapse all application categories"
+    "Description": "Tüm uygulama kategorilerini daraltır"
   },
   "WPFExpandAllCategories": {
-    "Content": "Expand All Categories",
-    "Category": "__Selection",
+    "Content": "Tüm Kategorileri Genişlet",
+    "Category": "__Seçim",
     "Type": "Button",
     "Order": "4",
-    "Description": "Expand all application categories"
+    "Description": "Tüm uygulama kategorilerini genişletir"
   },
   "WPFselectedAppsButton": {
-    "Content": "Selected Apps: 0",
-    "Category": "__Selection",
+    "Content": "Seçili Uygulamalar: 0",
+    "Category": "__Seçim",
     "Type": "Button",
     "Order": "5",
-    "Description": "Show the selected applications"
+    "Description": "Seçili uygulamaları gösterir"
   },
   "WPFGetInstalled": {
-    "Content": "Show Installed Apps",
-    "Category": "__Selection",
+    "Content": "Yüklü Uygulamaları Göster",
+    "Category": "__Seçim",
     "Type": "Button",
     "Order": "6",
-    "Description": "Show installed applications"
+    "Description": "Bilgisayarda yüklü uygulamaları işaretler"
   },
   "WPFInstallFOSSInfo": {
-    "Content": "Free and Open Source Software",
-    "Category": "__Selection",
+    "Content": "Özgür ve Açık Kaynak Yazılım",
+    "Category": "__Seçim",
     "Type": "Note",
     "Order": "0",
-    "Description": "Information about the #FOSS label on application entries"
+    "Description": "Uygulama kartlarındaki #FOSS etiketi hakkında bilgi"
   },
   "ScoopRadioButton": {
     "Content": "Scoop",
-    "Category": "__Package Manager",
+    "Category": "__Paket Yöneticisi",
     "Type": "RadioButton",
     "GroupName": "PackageManagerGroup",
     "Checked": false,
     "Order": "3",
-    "Description": "Kullanici alanina kuran tasinabilir paket yoneticisi. Scoop karsiligi bildirilmemis uygulamalar otomatik olarak WinGet ile kurulur.",
+    "Description": "Kullanıcı alanına kuran taşınabilir paket yöneticisi. Scoop karşılığı bildirilmemiş uygulamalar otomatik olarak WinGet ile kurulur.",
     "PreferenceKey": "packagemanager",
     "PreferenceValue": "Scoop"
   },
   "WPFClearPackageCache": {
-    "Content": "Indirme Onbellegini Temizle",
-    "Category": "__Selection",
+    "Content": "İndirme Önbelleğini Temizle",
+    "Category": "__Seçim",
     "Type": "Button",
     "Order": "7",
-    "Description": "Paralel indirme hattinin biriktirdigi yukleyici dosyalarini siler."
+    "Description": "Paralel indirme hattının biriktirdiği yükleyici dosyalarını siler."
   },
   "WPFBundleDeveloper": {
-    "Content": "Gelistirici Paketi",
-    "Category": "__Hazir Paketler",
+    "Content": "Geliştirici Paketi",
+    "Category": "__Hazır Paketler",
     "Type": "Button",
     "Order": "1",
-    "Description": "VSCode, Git, Docker, Node.js, Python 3.12, Bun, Windows Terminal, DBeaver, GitHub Desktop, Postman. Secimi bu pakete ayarlar; kurulum icin \"Kur\" dugmesine basin."
+    "Description": "VSCode, Git, Docker, Node.js, Python 3.12, Bun, Windows Terminal, DBeaver, GitHub Desktop, Postman. Seçimi bu pakete ayarlar; kurmak için \"Kur / Güncelle\" düğmesine basın."
   },
   "WPFBundleGamer": {
-    "Content": "Gamer & Yayinci Paketi",
-    "Category": "__Hazir Paketler",
+    "Content": "Gamer & Yayıncı Paketi",
+    "Category": "__Hazır Paketler",
     "Type": "Button",
     "Order": "2",
-    "Description": "Steam, Discord, OBS Studio, VLC, 7-Zip, Spotify, Brave, Epic Games. Secimi bu pakete ayarlar; kurulum icin \"Kur\" dugmesine basin."
+    "Description": "Steam, Discord, OBS Studio, VLC, 7-Zip, Spotify, Brave, Epic Games. Seçimi bu pakete ayarlar; kurmak için \"Kur / Güncelle\" düğmesine basın."
   },
   "WPFBundleSecurity": {
-    "Content": "Siber Guvenlik & Pentester",
-    "Category": "__Hazir Paketler",
+    "Content": "Siber Güvenlik & Pentester",
+    "Category": "__Hazır Paketler",
     "Type": "Button",
     "Order": "3",
-    "Description": "Wireshark, Nmap, Sysinternals, System Informer, Git, Python 3.12, PuTTY, 7-Zip. Secimi bu pakete ayarlar; kurulum icin \"Kur\" dugmesine basin."
+    "Description": "Wireshark, Nmap, Sysinternals, System Informer, Git, Python 3.12, PuTTY, 7-Zip. Seçimi bu pakete ayarlar; kurmak için \"Kur / Güncelle\" düğmesine basın."
   },
   "WPFBundleOffice": {
-    "Content": "Ofis & Gunluk Paket",
-    "Category": "__Hazir Paketler",
+    "Content": "Ofis & Günlük Paket",
+    "Category": "__Hazır Paketler",
     "Type": "Button",
     "Order": "4",
-    "Description": "Chrome, LibreOffice, SumatraPDF, 7-Zip, Telegram, WhatsApp. Secimi bu pakete ayarlar; kurulum icin \"Kur\" dugmesine basin."
+    "Description": "Chrome, LibreOffice, SumatraPDF, 7-Zip, Telegram, WhatsApp. Seçimi bu pakete ayarlar; kurmak için \"Kur / Güncelle\" düğmesine basın."
   }
 }
