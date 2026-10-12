@@ -2962,7 +2962,7 @@
                                 <Button Name="WPFCrysisConfigPresetStandard" Content="Standart" Width="80" Margin="3,0,3,0" ToolTip="preset.json'daki Standart listesinin bu sekmedeki öğelerini seçer; sistemi değiştirmez."/>
                                 <Button Name="WPFCrysisConfigPresetMinimal" Content="Minimal" Width="80" Margin="3,0,3,0" ToolTip="preset.json'daki Minimal listesinin bu sekmedeki öğelerini seçer; sistemi değiştirmez."/>
                                 <Button Name="WPFCrysisConfigPresetAdvanced" Content="Gelişmiş" Width="80" Margin="3,0,3,0" ToolTip="preset.json'daki Gelişmiş listesinin bu sekmedeki öğelerini seçer; sistemi değiştirmez."/>
-                                <Button Name="WPFCrysisConfigSelectAll" Content="Tümünü Seç" Width="90" Margin="3,0,3,0" ToolTip="Bu sekmedeki tüm yapılandırma öğelerini seçer; sistemi değiştirmez."/>
+                                <Button Name="WPFCrysisConfigSelectAll" Content="Tümünü Seç" Width="90" Margin="3,0,3,0" ToolTip="Bu sekmedeki, birbirini dışlamayan tüm yapılandırma öğelerini seçer (DPI profilleri, DNS ve Sysmon gibi 'birini seç' grupları hariç); sistemi değiştirmez."/>
                                 <Button Name="WPFCrysisConfigClear" Content="Temizle" Width="80" Margin="3,0,3,0" ToolTip="Bu sekmedeki seçimi kaldırır; sistemi değiştirmez."/>
                                 <Button Name="WPFCrysisConfigUndoSelected" Content="Seçilenleri Geri Al" Width="150" Margin="3,0,3,0" ToolTip="Seçili CrysisConfig öğelerini geri alır; geri alması olmayanlar atlanır."/>
                                 <Button Name="WPFCrysisConfigApplySelected" Content="Seçilenleri Uygula" Width="150" Margin="3,0,0,0" Style="{StaticResource CrysisPrimaryButtonStyle}"/>
