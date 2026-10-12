@@ -112,3 +112,81 @@ Describe "run.ps1 elevation bootstrap" {
         $output | Should -Not -Match "KAANUTIL_REF = 'main'"
     }
 }
+
+Describe "KaanUtil-Baslat.cmd" {
+    BeforeAll {
+        $script:launcherCmd = Join-Path $script:repoRoot "KaanUtil-Baslat.cmd"
+        $script:launcherText = [IO.File]::ReadAllText($script:launcherCmd)
+
+        function script:Invoke-KaanBaslat {
+            # Runs the real launcher through cmd.exe with -Help-style arguments that never start
+            # PowerShell tools, no log file, and returns the exit code and the printed text
+            param([string]$ArgumentText)
+            $startInfo = New-Object System.Diagnostics.ProcessStartInfo
+            $startInfo.FileName = Join-Path $env:SystemRoot 'System32\cmd.exe'
+            $startInfo.Arguments = '/d /s /c ""' + $script:launcherCmd + '" ' + $ArgumentText + '"'
+            $startInfo.UseShellExecute = $false
+            $startInfo.RedirectStandardOutput = $true
+            $startInfo.RedirectStandardError = $true
+            $startInfo.RedirectStandardInput = $true
+            $startInfo.CreateNoWindow = $true
+            $startInfo.EnvironmentVariables['KAANUTIL_LOG'] = '0'
+            $process = [System.Diagnostics.Process]::Start($startInfo)
+            $process.StandardInput.Close()
+            $text = $process.StandardOutput.ReadToEnd() + $process.StandardError.ReadToEnd()
+            $process.WaitForExit()
+            return [pscustomobject]@{ ExitCode = $process.ExitCode; Text = $text }
+        }
+    }
+
+    It "rejects an empty argument that is followed by others instead of dropping it and opening the menu" {
+        $result = Invoke-KaanBaslat -ArgumentText '"" -DryRun'
+
+        $result.ExitCode | Should -Be 4
+        $result.Text | Should -Match 'Bos arguman'
+    }
+
+    It "rejects an empty value in the middle of the arguments" {
+        (Invoke-KaanBaslat -ArgumentText '-Preset "" -DryRun').ExitCode | Should -Be 4
+    }
+
+    It "ignores an empty argument at the very end" {
+        $result = Invoke-KaanBaslat -ArgumentText '-Help ""'
+
+        $result.ExitCode | Should -Be 0
+        $result.Text | Should -Match 'KAAN WINDOWS TOOLBOX'
+    }
+
+    It "captures its own path and the caller's directory before delayed expansion and pushd, so '!' survives and the elevated child starts where the caller was" {
+        $delayed = $script:launcherText.IndexOf('setlocal EnableDelayedExpansion')
+        $pushd = $script:launcherText.IndexOf('pushd "!LAUNCHER_DIR!"')
+        $self = $script:launcherText.IndexOf('set "SELF_CMD=%~f0"')
+        $cwd = $script:launcherText.IndexOf('set "ELEV_CWD=%CD%"')
+
+        $self | Should -BeGreaterThan -1
+        $cwd | Should -BeGreaterThan -1
+        $self | Should -BeLessThan $delayed
+        $cwd | Should -BeLessThan $delayed
+        $cwd | Should -BeLessThan $pushd
+        [regex]::Matches($script:launcherText, 'set "SELF_CMD=').Count | Should -Be 1
+        [regex]::Matches($script:launcherText, 'set "ELEV_CWD=').Count | Should -Be 1
+    }
+
+    It "never elevates again from an elevated child and does not depend on the Server service to tell if it is admin" {
+        # the labels at the start of a line, not the "call :REQUIRE_ADMIN" / "goto :ELEV_HANDLED" uses
+        $sectionStart = $script:launcherText.IndexOf("`n:REQUIRE_ADMIN")
+        $sectionEnd = $script:launcherText.IndexOf("`n:ELEV_HANDLED")
+        $sectionStart | Should -BeGreaterThan -1
+        $sectionEnd | Should -BeGreaterThan $sectionStart
+        $section = $script:launcherText.Substring($sectionStart, $sectionEnd - $sectionStart)
+        $guard = $section.IndexOf('KAANUTIL_ELEVATED_CHILD')
+        $firstElevation = $section.IndexOf('-Verb RunAs')
+
+        $guard | Should -BeGreaterThan -1
+        $guard | Should -BeLessThan $firstElevation
+        $section | Should -Match 'call :ADMIN_PROBE'
+        # net session survives only as the fallback inside ADMIN_PROBE
+        [regex]::Matches($script:launcherText, 'net\.exe" session').Count | Should -Be 1
+        $script:launcherText | Should -Match '(?s):ADMIN_PROBE\s+if exist "%SYS%\\fltMC\.exe"'
+    }
+}
