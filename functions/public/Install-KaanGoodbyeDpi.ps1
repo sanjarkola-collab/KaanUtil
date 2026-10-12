@@ -226,7 +226,7 @@ function Resolve-KaanDpiArguments {
 
     # --- DNS yonlendirme (Turkiye fork'unun cekirdek ozelligi) ---
     # DNS backend secimi sirasi: acik parametre > profilin kendi dnsBackend
-    # alani > DnsBackends icinde default:true isaretli olan > Yandex.
+    # alani > DnsBackends icinde default:true isaretli olan > Quad9.
     if ([string]::IsNullOrWhiteSpace($DnsBackend)) {
         $profileBackend = $null
         if ($cfg -and $cfg.Profiles -and $cfg.Profiles.$Profile -and $cfg.Profiles.$Profile.dnsBackend) {
@@ -237,18 +237,18 @@ function Resolve-KaanDpiArguments {
         } elseif ($cfg -and $cfg.DnsBackends) {
             $defaultBackend = $cfg.DnsBackends.PSObject.Properties |
                 Where-Object { $_.Value.default -eq $true } | Select-Object -First 1
-            $DnsBackend = if ($defaultBackend) { $defaultBackend.Name } else { "Yandex" }
+            $DnsBackend = if ($defaultBackend) { $defaultBackend.Name } else { "Quad9" }
         } else {
-            $DnsBackend = "Yandex"
+            $DnsBackend = "Quad9"
         }
     }
 
     if ($useDnsRedirect -and $DnsBackend -ne "None") {
         $backend = $null
         if ($cfg -and $cfg.DnsBackends -and $cfg.DnsBackends.$DnsBackend) { $backend = $cfg.DnsBackends.$DnsBackend }
-        $v4   = if ($backend -and $backend.ipv4) { [string]$backend.ipv4 } else { "77.88.8.8" }
-        $v6   = if ($backend -and $backend.ipv6) { [string]$backend.ipv6 } else { "2a02:6b8::feed:0ff" }
-        $port = if ($backend -and $backend.port) { [int]$backend.port }    else { 1253 }
+        $v4   = if ($backend -and $backend.ipv4) { [string]$backend.ipv4 } else { "9.9.9.9" }
+        $v6   = if ($backend -and $backend.ipv6) { [string]$backend.ipv6 } else { "2620:fe::fe" }
+        $port = if ($backend -and $backend.port) { [int]$backend.port }    else { 9953 }
         $baseArgs = "$baseArgs --dns-addr $v4 --dns-port $port --dnsv6-addr $v6 --dnsv6-port $port"
     }
 
@@ -308,7 +308,7 @@ function Install-KaanGoodbyeDpi {
                      "Aggressive","Minimal","Auto-Select")]
         [string]$Profile = "TurkiyeGenel",
 
-        [ValidateSet("NextDNS","Cloudflare","Yandex","Quad9","None")]
+        [ValidateSet("NextDNS","Cloudflare","Quad9","None")]
         [string]$DnsBackend,
 
         [switch]$EnableVpnGuard,

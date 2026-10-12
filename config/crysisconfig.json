@@ -17,7 +17,7 @@
   "WPFDpiTurkTelekom": {
     "Content": "Türk Telekom / TTNET DPI Profili",
     "Panel": "0",
-    "Description": "-5 -q --frag-by-sni + Yandex DNS 77.88.8.8:1253 yönlendirmesi. Saha doğrulaması yok, başlangıç değeri.",
+    "Description": "-5 -q --frag-by-sni + Quad9 DNS 9.9.9.9:9953 yönlendirmesi. Saha doğrulaması yok, başlangıç değeri.",
     "Icon": "📡",
     "Chip": "network",
     "Tags": ["DPI", "Network", "Reversible"],
@@ -32,7 +32,7 @@
   "WPFDpiTurkNet": {
     "Content": "TurkNet DPI Profili",
     "Panel": "0",
-    "Description": "-5 -q --frag-by-sni + Yandex DNS 77.88.8.8:1253 yönlendirmesi. Saha doğrulaması yok, başlangıç değeri.",
+    "Description": "-5 -q --frag-by-sni + Quad9 DNS 9.9.9.9:9953 yönlendirmesi. Saha doğrulaması yok, başlangıç değeri.",
     "Icon": "📡",
     "Chip": "network",
     "Tags": ["DPI", "Network", "Reversible"],
@@ -47,7 +47,7 @@
   "WPFDpiSuperonline": {
     "Content": "Turkcell Superonline (TTL 4 / Split SNI)",
     "Panel": "0",
-    "Description": "-p -r -s -f 2 -k 2 -n -e 2 -q --auto-ttl --min-ttl 4 --fake-gen 5 + Yandex DNS 77.88.8.8:1253 yönlendirmesi.",
+    "Description": "-p -r -s -f 2 -k 2 -n -e 2 -q --auto-ttl --min-ttl 4 --fake-gen 5 + Quad9 DNS 9.9.9.9:9953 yönlendirmesi.",
     "Icon": "📡",
     "Chip": "network",
     "Tags": ["DPI", "Network", "Reversible"],
@@ -62,7 +62,7 @@
   "WPFDpiVodafone": {
     "Content": "Vodafone Net DPI Profili",
     "Panel": "0",
-    "Description": "-5 -q + Yandex DNS 77.88.8.8:1253 yönlendirmesi.",
+    "Description": "-5 -q + Quad9 DNS 9.9.9.9:9953 yönlendirmesi.",
     "Icon": "📡",
     "Chip": "network",
     "Tags": ["DPI", "Network", "Reversible"],
@@ -77,7 +77,7 @@
   "WPFDpiMillenicom": {
     "Content": "Millenicom DPI Profili",
     "Panel": "0",
-    "Description": "-5 -q --frag-by-sni + Yandex DNS 77.88.8.8:1253 yönlendirmesi (Türk Telekom toptan altyapısı).",
+    "Description": "-5 -q --frag-by-sni + Quad9 DNS 9.9.9.9:9953 yönlendirmesi (Türk Telekom toptan altyapısı).",
     "Icon": "📡",
     "Chip": "network",
     "Tags": ["DPI", "Network", "Reversible"],
@@ -92,7 +92,7 @@
   "WPFDpiKablonet": {
     "Content": "Kablonet / Türksat DPI Profili",
     "Panel": "0",
-    "Description": "-5 -q + Yandex DNS 77.88.8.8:1253 yönlendirmesi.",
+    "Description": "-5 -q + Quad9 DNS 9.9.9.9:9953 yönlendirmesi.",
     "Icon": "📡",
     "Chip": "network",
     "Tags": ["DPI", "Network", "Reversible"],
@@ -107,7 +107,7 @@
   "WPFDpiTurkiyeGenel": {
     "Content": "Türkiye Genel Profili (resmi varsayılan)",
     "Panel": "0",
-    "Description": "-5 -q + Yandex DNS 77.88.8.8:1253 yönlendirmesi. GoodbyeDPI-Turkey'in resmi birincil profili; ISS'iniz listede yoksa veya otomatik tespit yanlış profil seçerse bunu kullanın.",
+    "Description": "-5 -q + Quad9 DNS 9.9.9.9:9953 yönlendirmesi. GoodbyeDPI-Turkey'in resmi birincil profili; ISS'iniz listede yoksa veya otomatik tespit yanlış profil seçerse bunu kullanın.",
     "Icon": "🌐",
     "Chip": "network",
     "Tags": [
@@ -126,7 +126,7 @@
   "WPFDpiTurkNetTtl4": {
     "Content": "TurkNet - TTL 4 Alternatifi",
     "Panel": "0",
-    "Description": "-5 -q --set-ttl 4 + Yandex DNS 77.88.8.8:1253 yönlendirmesi. TurkNet profili siteleri açmazsa denenecek ilk alternatif: TurkNet VDSL hatları Türk Telekom altyapısını kullandığı için hop sayısı değişir.",
+    "Description": "-5 -q --set-ttl 4 + Quad9 DNS 9.9.9.9:9953 yönlendirmesi. TurkNet profili siteleri açmazsa denenecek ilk alternatif: TurkNet VDSL hatları Türk Telekom altyapısını kullandığı için hop sayısı değişir.",
     "Icon": "📡",
     "Chip": "network",
     "Tags": [
@@ -145,7 +145,7 @@
   "WPFDpiSuperonlineAlt4": {
     "Content": "Superonline - TTL'siz Alternatif (resmi)",
     "Panel": "0",
-    "Description": "-5 + Yandex DNS 77.88.8.8:1253 yönlendirmesi. GoodbyeDPI-Turkey'in resmi 4 numaralı Superonline alternatifi: TTL oynaması yapmaz. Superonline profiliyle siteler yavaş açılıyorsa bunu kullanın.",
+    "Description": "-5 + Quad9 DNS 9.9.9.9:9953 yönlendirmesi. GoodbyeDPI-Turkey'in resmi 4 numaralı Superonline alternatifi: TTL oynaması yapmaz. Superonline profiliyle siteler yavaş açılıyorsa bunu kullanın.",
     "Icon": "📡",
     "Chip": "network",
     "Tags": [
@@ -164,7 +164,7 @@
   "WPFDpiBlacklistOnly": {
     "Content": "Yalnız Listelenen Siteler (Discord, Roblox, Pastebin...)",
     "Panel": "0",
-    "Description": "Türkiye Genel profili (-5 -q + Yandex DNS 77.88.8.8:1253) yalnız config/goodbyedpi.json içindeki Blacklist listesindeki alan adlarına uygulanır: Discord, Roblox, Pastebin, Wattpad, Proton ve archive.org. Diğer sitelerin trafiğine hiç dokunmaz; bir profil başka siteleri yavaşlatıyor veya bozuyorsa bunu deneyin. Listede olmayan engelli siteler açılmaz.",
+    "Description": "Türkiye Genel profili (-5 -q + Quad9 DNS 9.9.9.9:9953) yalnız config/goodbyedpi.json içindeki Blacklist listesindeki alan adlarına uygulanır: Discord, Roblox, Pastebin, Wattpad, Proton ve archive.org. Diğer sitelerin trafiğine hiç dokunmaz; bir profil başka siteleri yavaşlatıyor veya bozuyorsa bunu deneyin. Listede olmayan engelli siteler açılmaz.",
     "Icon": "🎯",
     "Chip": "network",
     "Tags": ["DPI", "Network", "Reversible"],
@@ -179,7 +179,7 @@
   "WPFDpiAggressive": {
     "Content": "Agresif Mod (-9, QUIC engelli)",
     "Panel": "0",
-    "Description": "-9 (= -f 2 -e 2 --wrong-seq --wrong-chksum --reverse-frag --max-payload -q) + Yandex DNS 77.88.8.8:1253 yönlendirmesi. Son çare; YouTube gibi QUIC kullanan servisler TCP'ye düşer.",
+    "Description": "-9 (= -f 2 -e 2 --wrong-seq --wrong-chksum --reverse-frag --max-payload -q) + Quad9 DNS 9.9.9.9:9953 yönlendirmesi. Son çare; YouTube gibi QUIC kullanan servisler TCP'ye düşer.",
     "Icon": "🔥",
     "Chip": "network",
     "Tags": ["DPI", "Network", "Reversible"],

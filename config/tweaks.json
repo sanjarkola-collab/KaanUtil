@@ -1537,25 +1537,15 @@
                          "Order":  "0",
                          "panel":  "1",
                          "Type":  "Combobox",
-                         "ComboItems":  "Default NextDNS DHCP Google Cloudflare Cloudflare_Malware Cloudflare_Malware_Adult Open_DNS Quad9 AdGuard_Ads_Trackers AdGuard_Ads_Trackers_Malware_Adult Mullvad Mullvad_Ads_Trackers Mullvad_Ads_Trackers_Malware Mullvad_Ads_Trackers_Malware_Social Mullvad_Ads_Trackers_Malware_Adult_Gambling Mullvad_Ads_Trackers_Malware_Adult_Gambling_Social",
+                         "ComboItems":  "Default NextDNS DHCP Cloudflare Cloudflare_Malware Cloudflare_Malware_Adult Quad9",
                          "ComboDescriptions":  {
                                                    "Default":  "Mevcut sistem DNS ayarlarini korur.",
                                                    "NextDNS":  "KaanUtil kanonik NextDNS profili (23eaec) - Guvenli DoH, reklam ve izleyici korumasi.",
                                                    "DHCP":  "DNS ayarlarini modeme/DHCP sunucusuna devreder.",
-                                                   "Google":  "Google Public DNS (8.8.8.8 / 8.8.4.4 / DoH).",
                                                    "Cloudflare":  "Cloudflare 1.1.1.1 Hizli ve Gizlilik Odakli DNS.",
                                                    "Cloudflare_Malware":  "Cloudflare Guvenlik (Zararli yazilim engelleme).",
                                                    "Cloudflare_Malware_Adult":  "Cloudflare Aile (Zararli yazilim ve yetiskin icerik engelleme).",
-                                                   "Open_DNS":  "Cisco OpenDNS Home.",
-                                                   "Quad9":  "Quad9 Guvenli DNS (Tehdit engelleme ve DoH).",
-                                                   "AdGuard_Ads_Trackers":  "AdGuard Reklam ve Takipci Engelleyici DNS.",
-                                                   "AdGuard_Ads_Trackers_Malware_Adult":  "AdGuard Aile Korumasi DNS.",
-                                                   "Mullvad":  "Mullvad Gizlilik Odakli DNS (Sadece DoH).",
-                                                   "Mullvad_Ads_Trackers":  "Mullvad Reklam ve Takipci Engelleyici DNS.",
-                                                   "Mullvad_Ads_Trackers_Malware":  "Mullvad Reklam, Takipci ve Zararli Yazilim Engelleyici.",
-                                                   "Mullvad_Ads_Trackers_Malware_Social":  "Mullvad Reklam, Takipci, Zararli Yazilim ve Sosyal Medya Engelleyici.",
-                                                   "Mullvad_Ads_Trackers_Malware_Adult_Gambling":  "Mullvad Kapsamli Aile Korumasi.",
-                                                   "Mullvad_Ads_Trackers_Malware_Adult_Gambling_Social":  "Mullvad Tam Filtreleme."
+                                                   "Quad9":  "Quad9 Guvenli DNS (Tehdit engelleme ve DoH)."
                                                }
                      },
     "WPFAddUltPerf":  {

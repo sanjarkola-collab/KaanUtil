@@ -79,12 +79,12 @@ Describe "Resolve-KaanDpiArguments" {
 
     It "appends the profile's DNS backend to a redirecting profile" {
         Resolve-KaanDpiArguments -Profile 'TurkiyeGenel' |
-            Should -Be '-5 -q --dns-addr 77.88.8.8 --dns-port 1253 --dnsv6-addr 2a02:6b8::feed:0ff --dnsv6-port 1253'
+            Should -Be '-5 -q --dns-addr 9.9.9.9 --dns-port 9953 --dnsv6-addr 2620:fe::fe --dnsv6-port 9953'
     }
 
     It "uses an explicit DNS backend over the profile's own" {
-        Resolve-KaanDpiArguments -Profile 'TurkiyeGenel' -DnsBackend 'Quad9' |
-            Should -Be '-5 -q --dns-addr 9.9.9.9 --dns-port 9953 --dnsv6-addr 2620:fe::fe --dnsv6-port 9953'
+        Resolve-KaanDpiArguments -Profile 'TurkiyeGenel' -DnsBackend 'Cloudflare' |
+            Should -Be '-5 -q --dns-addr 1.1.1.1 --dns-port 53 --dnsv6-addr 2606:4700:4700::1111 --dnsv6-port 53'
     }
 
     It "adds no DNS redirect for backend None or a non-redirecting profile" {
@@ -100,7 +100,7 @@ Describe "Resolve-KaanDpiArguments" {
             $fallback = Resolve-KaanDpiArguments -Profile $property.Name -DnsBackend 'None'
             $fallback | Should -Be ([string]$property.Value.args) -Because "profile '$($property.Name)' must match config/goodbyedpi.json"
 
-            $redirected = Resolve-KaanDpiArguments -Profile $property.Name -DnsBackend 'Yandex'
+            $redirected = Resolve-KaanDpiArguments -Profile $property.Name -DnsBackend 'Quad9'
             ($redirected -match '--dns-addr') | Should -Be ([bool]$property.Value.dnsRedirect) -Because "dnsRedirect of '$($property.Name)'"
         }
     }
