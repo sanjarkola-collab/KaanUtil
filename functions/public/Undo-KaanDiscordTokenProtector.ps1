@@ -40,8 +40,10 @@ function Undo-KaanDiscordTokenProtector {
         return $false
     }
 
-    $canaryAuditBackup = (Get-KaanCanaryDecoyPlan).AuditBackupFile
-    $canaryNeedsAudit = -not [string]::IsNullOrWhiteSpace([string]$canaryAuditBackup) -and (Test-Path -LiteralPath $canaryAuditBackup -PathType Leaf)
+    # Canary Sentry's audit backup: the hardened vault, or the profile vault of an earlier deployment
+    $canaryPlan = Get-KaanCanaryDecoyPlan
+    $canaryNeedsAudit = @(@($canaryPlan.AuditBackupFile, $canaryPlan.LegacyAuditBackupFile) |
+            Where-Object { -not [string]::IsNullOrWhiteSpace([string]$_) -and (Test-Path -LiteralPath $_ -PathType Leaf) }).Count -gt 0
 
     if ($isDryRun) {
         foreach ($entry in @($state.Folders)) {

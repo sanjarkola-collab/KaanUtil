@@ -12,6 +12,8 @@ BeforeAll {
     function Invoke-KaanNativeTool { param($FilePath, $Arguments, $Component, $What, [switch]$DryRun) }
     function Test-KaanTrustedStateFile { param($Path) $true }
     function Set-KaanSecureDirectory { param($Path, $Component, [switch]$DryRun) $null = New-Item -ItemType Directory -Path $Path -Force; $true }
+    # Token Protector's backup; none unless a test provides one
+    function Get-KaanTrustedBackupFile { param($Filter, $Component) $null }
 
     # A manifest entry as Invoke-KaanCanarySentry -DeployDecoys writes it, for a file that exists
     function script:New-TestManifestEntry {
@@ -214,6 +216,35 @@ Describe "Invoke-KaanCanarySentry" {
 
         @((Get-Content -LiteralPath $script:plan.ManifestFile -Raw | ConvertFrom-Json) | ForEach-Object { $_ } | Where-Object { $_.Path -eq $script:plan.Decoys[0].Path }).Count | Should -Be 0
         Get-Content -LiteralPath $script:plan.Decoys[0].Path -Raw | Should -Be 'real telegram key data'
+    }
+
+    It "saves Token Protector's original audit setting when it switched auditing on first" {
+        $tp = Join-Path $script:root 'TokenProtector_20260101_000000.json'
+        Set-Content -LiteralPath $tp -Value '{"AuditBefore":0,"AuditChanged":true,"Folders":[]}'
+        Mock Get-KaanTrustedBackupFile { Get-Item -LiteralPath $tp } -ParameterFilter { $Filter -eq 'TokenProtector_*.json' }
+        # The current setting is the one Token Protector made
+        Mock Invoke-KaanNativeTool {
+            if ($Arguments[0] -eq '/get') { return [pscustomobject]@{ Success = $true; ExitCode = 0; Output = 'PC,System,x,{0CCE921D-69AE-11D9-BED3-505054503030},x,,1' } }
+            $script:auditSets.Add(($Arguments -join ' '))
+            [pscustomobject]@{ Success = $true; ExitCode = 0; Output = '' }
+        }
+
+        Invoke-KaanCanarySentry -DeployDecoys | Should -BeTrue
+
+        (Get-Content -LiteralPath $script:plan.AuditBackupFile -Raw | ConvertFrom-Json).SettingValue | Should -Be 0
+    }
+
+    It "leaves auditing on while Token Protector still relies on it" {
+        Invoke-KaanCanarySentry -DeployDecoys | Should -BeTrue
+        $setsAfterDeploy = $script:auditSets.Count
+        $tp = Join-Path $script:root 'TokenProtector_20260101_000000.json'
+        Set-Content -LiteralPath $tp -Value '{"AuditBefore":0,"AuditChanged":true,"Folders":[]}'
+        Mock Get-KaanTrustedBackupFile { Get-Item -LiteralPath $tp } -ParameterFilter { $Filter -eq 'TokenProtector_*.json' }
+
+        Invoke-KaanCanarySentry -Decommission | Should -BeTrue
+
+        $script:auditSets.Count | Should -Be $setsAfterDeploy
+        Test-Path -LiteralPath $script:plan.AuditBackupFile | Should -BeFalse
     }
 
     It "keeps its records in the hardened vault, set up before anything is written" {

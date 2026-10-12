@@ -83,6 +83,16 @@ function Invoke-KaanCanarySentry {
         }
         return $false
     }
+    # Invoke-KaanDiscordTokenProtector switches the same subcategory on and saves the setting from
+    # before it. While its protection is applied and it made that change, its AuditBefore is the
+    # real original (the current setting is its own); otherwise $null.
+    $readTokenProtectorAudit = {
+        $file = Get-KaanTrustedBackupFile -Filter 'TokenProtector_*.json' -Component "CanarySentry"
+        if (-not $file) { return $null }
+        try { $state = Get-Content -LiteralPath $file.FullName -Raw -Encoding UTF8 -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop } catch { return $null }
+        if (-not [bool]$state.AuditChanged -or [string]$state.AuditBefore -notmatch '^[0-3]$') { return $null }
+        return [int]$state.AuditBefore
+    }
     # 0-3 from a backup file, or $null; a missing value must not read as 0
     $readAuditBackup = {
         param([string]$File)
@@ -239,8 +249,12 @@ function Invoke-KaanCanarySentry {
             Write-KaanUiLog -Level "WARN" -Component "CanarySentry" -Message "Sahibi guvenilmeyen denetim ayari yedegi yok sayildi: $file"
             $auditUntrusted = $true
         }
+        $tokenProtectorAudit = & $readTokenProtectorAudit
         if ($otherManifests.Count -gt 0) {
             Write-KaanUiLog -Level "INFO" -Component "CanarySentry" -Message "Baska bir kullanicinin Canary tuzaklari dosya sistemi denetimine dayandigi icin denetim acik birakildi."
+        } elseif ($null -ne $tokenProtectorAudit) {
+            # Undo-KaanDiscordTokenProtector puts back its AuditBefore once this backup is gone
+            Write-KaanUiLog -Level "INFO" -Component "CanarySentry" -Message "Oturum anahtari korumasi da dosya sistemi denetimine dayaniyor; denetim acik birakildi, onceki ayari ($tokenProtectorAudit) onun geri almasi yukler."
         } elseif ($auditSource) {
             $original = & $readAuditBackup $auditSource
             if ($null -eq $original) {
@@ -340,6 +354,7 @@ function Invoke-KaanCanarySentry {
                 if ((Test-Path -LiteralPath $plan.LegacyAuditBackupFile -PathType Leaf) -and (Test-KaanTrustedStateFile -Path $plan.LegacyAuditBackupFile)) {
                     $original = & $readAuditBackup $plan.LegacyAuditBackupFile
                 }
+                if ($null -eq $original) { $original = & $readTokenProtectorAudit }
                 if ($null -eq $original) { $original = & $readAuditSetting }
                 if ($null -eq $original) {
                     Write-KaanUiLog -Level "ERROR" -Component "CanarySentry" -Message "Dosya sistemi denetim ayari okunamadi; geri alinamayacagi icin hicbir sey degistirilmedi (yonetici olarak calistirin)."

@@ -223,6 +223,18 @@ Describe "Undo-KaanDiscordTokenProtector" {
         Should -Invoke Set-KaanFileSystemAuditSetting -Times 0 -Exactly
     }
 
+    It "also leaves auditing on for decoys of an earlier deployment in the profile vault" {
+        $legacy = Join-Path $TestDrive 'canary-legacy\audit_filesystem_original.json'
+        $null = New-Item -ItemType Directory -Path (Split-Path -Parent $legacy) -Force
+        Set-Content -LiteralPath $legacy -Value '{"SettingValue":0}'
+        Mock Get-KaanCanaryDecoyPlan { [pscustomobject]@{ AuditBackupFile = (Join-Path $TestDrive 'canary\audit_filesystem_original.json'); LegacyAuditBackupFile = $legacy } }
+
+        Undo-KaanDiscordTokenProtector | Should -BeTrue
+
+        Should -Invoke Set-KaanFileSystemAuditSetting -Times 0 -Exactly
+        Remove-Item -LiteralPath (Split-Path -Parent $legacy) -Recurse -Force
+    }
+
     It "keeps the backup when a folder cannot be restored" {
         Mock Set-KaanTokenProtectorSecurity { throw "erisim reddedildi" }
 
