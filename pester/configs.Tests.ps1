@@ -179,6 +179,23 @@ Describe "Applications config" {
             throw ($invalidEntries -join "`n")
         }
     }
+
+    It "lists each winget package once (two keys for one package installed it twice and showed it twice)" -TestCases $testCase {
+        param([string]$Path)
+
+        $applications = Get-Content -Path $Path -Raw | ConvertFrom-Json
+        $duplicates = @(
+            $applications.PSObject.Properties |
+                Where-Object { -not [string]::IsNullOrWhiteSpace([string]$_.Value.winget) } |
+                Group-Object { ([string]$_.Value.winget).ToLowerInvariant() } |
+                Where-Object { $_.Count -gt 1 } |
+                ForEach-Object { "$($_.Name): $(($_.Group | ForEach-Object { $_.Name }) -join ', ')" }
+        )
+
+        if ($duplicates.Count -gt 0) {
+            throw ("Duplicate winget ids in applications.json:`n" + ($duplicates -join "`n"))
+        }
+    }
 }
 
 Describe "Tweaks config" {

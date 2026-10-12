@@ -3691,15 +3691,5 @@
     "scoop": "",
     "link": "https://kdenlive.org/",
     "foss": true
-  },
-  "unigetui": {
-    "category": "Pro Tools",
-    "content": "UniGetUI (WingetUI)",
-    "description": "UniGetUI: WinGet, Chocolatey, Scoop ve Pip paket yöneticilerini tek grafik arayüzde birleştiren yönetim merkezi.",
-    "winget": "Devolutions.UniGetUI",
-    "choco": "wingetui",
-    "scoop": "",
-    "link": "https://devolutions.net/unigetui/",
-    "foss": true
   }
 }
