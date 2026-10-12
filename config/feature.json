@@ -1,8 +1,8 @@
 ﻿{
   "WPFFeaturesdotnet": {
-    "Content": ".NET Framework (Surum 2, 3, 4) - Etkinlestir",
+    "Content": ".NET Framework (Sürüm 2, 3, 4) - Etkinleştir",
     "Description": "Eski masaustu uygulamalarinin calismasi icin gereken .NET 3.5 ve 4.x calisma zamanlarini Windows ozelligi olarak acar. .NET 3.5 (NetFx3) yuku Windows Update'ten indirilir: Internet gerekli.",
-    "category": "01__Windows Ozellikleri",
+    "category": "01__Windows Özellikleri",
     "panel": "1",
     "feature": [
       "NetFx4-AdvSrvs",
@@ -12,9 +12,9 @@
     "Order": "1"
   },
   "WPFFixesNTPPool": {
-    "Content": "NTP Zaman Sunucusu (pool.ntp.org) - Etkinlestir",
+    "Content": "NTP Zaman Sunucusu (pool.ntp.org) - Etkinleştir",
     "Description": "Varsayilan time.windows.com yerine pool.ntp.org kullanir; saat senkronizasyonu dogrulugunu ve guvenilirligini artirir.",
-    "category": "02__Sistem Onarimlari ve Hizli Duzeltmeler",
+    "category": "02__Sistem Onarımları ve Hızlı Düzeltmeler",
     "panel": "1",
     "Type": "Button",
     "ButtonWidth": "300",
@@ -22,9 +22,9 @@
     "Order": "5"
   },
   "WPFFeatureshyperv": {
-    "Content": "Hyper-V Sanallastirma - Etkinlestir",
+    "Content": "Hyper-V Sanallaştırma - Etkinleştir",
     "Description": "Microsoft'un donanim sanallastirma platformunu acar; sanal makine olusturup yonetmenizi saglar. Yeniden baslatma gerektirir.",
-    "category": "01__Windows Ozellikleri",
+    "category": "01__Windows Özellikleri",
     "panel": "1",
     "feature": [
       "Microsoft-Hyper-V-All"
@@ -32,9 +32,9 @@
     "Order": "2"
   },
   "WPFFeatureslegacymedia": {
-    "Content": "Eski Medya Bilesenleri (WMP, DirectPlay) - Etkinlestir",
+    "Content": "Eski Medya Bileşenleri (WMP, DirectPlay) - Etkinleştir",
     "Description": "Windows Media Player ve DirectPlay gibi eski oyun ve medya yazilimlarinin ihtiyac duydugu bilesenleri kurar.",
-    "category": "01__Windows Ozellikleri",
+    "category": "01__Windows Özellikleri",
     "panel": "1",
     "feature": [
       "WindowsMediaPlayer",
@@ -46,9 +46,9 @@
     "Order": "6"
   },
   "WPFFeaturewsl": {
-    "Content": "Linux Alt Sistemi (WSL) - Etkinlestir",
+    "Content": "Linux Alt Sistemi (WSL) - Etkinleştir",
     "Description": "Windows uzerinde sanal makine olmadan yerel Linux dagitimlari calistirmanizi saglayan alt sistemi acar.",
-    "category": "01__Windows Ozellikleri",
+    "category": "01__Windows Özellikleri",
     "panel": "1",
     "feature": [
       "VirtualMachinePlatform",
@@ -58,9 +58,9 @@
     "Order": "4"
   },
   "WPFFeaturenfs": {
-    "Content": "Ag Dosya Sistemi (NFS) Istemcisi - Etkinlestir",
+    "Content": "Ağ Dosya Sistemi (NFS) İstemcisi - Etkinleştir",
     "Description": "Unix/Linux sunucularindaki NFS paylasimlarini Windows surucusu olarak baglamanizi saglar.",
-    "category": "01__Windows Ozellikleri",
+    "category": "01__Windows Özellikleri",
     "panel": "1",
     "feature": [
       "ServicesForNFS-ClientOnly",
@@ -77,9 +77,9 @@
     "Order": "5"
   },
   "WPFFeatureRegBackup": {
-    "Content": "Kayit Defteri Yedegi (Gunluk 00:30 Gorevi) - Etkinlestir",
+    "Content": "Kayıt Defteri Yedeği (Günlük 00:30 Görevi) - Etkinleştir",
     "Description": "Windows'un devre disi biraktigi otomatik kayit defteri yedeklemesini geri acar ve gunluk zamanlanmis gorev olusturur.",
-    "category": "01__Windows Ozellikleri",
+    "category": "01__Windows Özellikleri",
     "panel": "1",
     "feature": [],
     "InvokeScript": [
@@ -88,9 +88,9 @@
     "Order": "7"
   },
   "WPFFeatureEnableLegacyRecovery": {
-    "Content": "Eski F8 Onyukleme Kurtarma Menusu - Etkinlestir",
+    "Content": "Eski F8 Önyükleme Kurtarma Menüsü - Etkinleştir",
     "Description": "Acilista F8 tusuyla Guvenli Mod menusune erisimi geri getirir. Sistem acilmadiginda tanı icin kullanislidir.",
-    "category": "01__Windows Ozellikleri",
+    "category": "01__Windows Özellikleri",
     "panel": "1",
     "feature": [],
     "InvokeScript": [
@@ -99,9 +99,9 @@
     "Order": "8"
   },
   "WPFFeatureDisableLegacyRecovery": {
-    "Content": "Eski F8 Onyukleme Kurtarma Menusu - Devre Disi Birak",
+    "Content": "Eski F8 Önyükleme Kurtarma Menüsü - Devre Dışı Bırak",
     "Description": "F8 onyukleme menusunu kapatir ve Windows varsayilan hizli acilis davranisina doner.",
-    "category": "01__Windows Ozellikleri",
+    "category": "01__Windows Özellikleri",
     "panel": "1",
     "feature": [],
     "InvokeScript": [
@@ -110,9 +110,9 @@
     "Order": "9"
   },
   "WPFFeaturesSandbox": {
-    "Content": "Windows Sandbox - Etkinlestir",
+    "Content": "Windows Sandbox - Etkinleştir",
     "Description": "Suphesi uygulamalari ana sistemden yalitilmis, her kapanista sifirlanan gecici bir masaustunde calistirmanizi saglar.",
-    "category": "01__Windows Ozellikleri",
+    "category": "01__Windows Özellikleri",
     "panel": "1",
     "feature": [
       "Containers-DisposableClientVM"
@@ -120,8 +120,8 @@
     "Order": "3"
   },
   "WPFFeatureInstall": {
-    "Content": "Secili Windows Ozelliklerini Kur",
-    "category": "01__Windows Ozellikleri",
+    "Content": "Seçili Windows Özelliklerini Kur",
+    "category": "01__Windows Özellikleri",
     "panel": "1",
     "Type": "Button",
     "ButtonWidth": "300",
@@ -129,8 +129,8 @@
     "Order": "10"
   },
   "WPFFixesUpdate": {
-    "Content": "Windows Update Bilesenlerini Sifirla",
-    "category": "02__Sistem Onarimlari ve Hizli Duzeltmeler",
+    "Content": "Windows Update Bileşenlerini Sıfırla",
+    "category": "02__Sistem Onarımları ve Hızlı Düzeltmeler",
     "panel": "1",
     "Type": "Button",
     "ButtonWidth": "300",
@@ -138,8 +138,8 @@
     "Order": "3"
   },
   "WPFFixesNetwork": {
-    "Content": "Ag Yigitini Sifirla (Winsock / TCP-IP)",
-    "category": "02__Sistem Onarimlari ve Hizli Duzeltmeler",
+    "Content": "Ağ Yığınını Sıfırla (Winsock / TCP-IP)",
+    "category": "02__Sistem Onarımları ve Hızlı Düzeltmeler",
     "panel": "1",
     "Type": "Button",
     "ButtonWidth": "300",
@@ -147,9 +147,9 @@
     "Order": "2"
   },
   "WPFPanelDISM": {
-    "Content": "Sistem Bozulma Taramasi (SFC + DISM) - Calistir",
+    "Content": "Sistem Bozulma Taraması (SFC + DISM) - Çalıştır",
     "Description": "chkdsk /scan, sfc /scannow ve DISM /RestoreHealth calistirir. DISM onarim kaynagi olarak Windows Update'i (Internet) kullanir.",
-    "category": "02__Sistem Onarimlari ve Hizli Duzeltmeler",
+    "category": "02__Sistem Onarımları ve Hızlı Düzeltmeler",
     "panel": "1",
     "Type": "Button",
     "ButtonWidth": "300",
@@ -157,9 +157,9 @@
     "Order": "1"
   },
   "WPFFixesWinget": {
-    "Content": "WinGet Paket Yoneticisi - Yeniden Kur",
+    "Content": "WinGet Paket Yöneticisi - Yeniden Kur",
     "Description": "Internet gerekli. WinGet'i (App Installer) Microsoft kaynaklarindan yeniden indirip kurar.",
-    "category": "02__Sistem Onarimlari ve Hizli Duzeltmeler",
+    "category": "02__Sistem Onarımları ve Hızlı Düzeltmeler",
     "panel": "1",
     "Type": "Button",
     "ButtonWidth": "300",
@@ -167,8 +167,8 @@
     "Order": "4"
   },
   "WPFPanelComputer": {
-    "Content": "Bilgisayar Yonetimi",
-    "category": "03__Klasik Windows Denetim Masalari",
+    "Content": "Bilgisayar Yönetimi",
+    "category": "03__Klasik Windows Denetim Masası",
     "panel": "2",
     "Type": "Button",
     "ButtonWidth": "300",
@@ -178,8 +178,8 @@
     "Order": "2"
   },
   "WPFPanelControl": {
-    "Content": "Denetim Masasi",
-    "category": "03__Klasik Windows Denetim Masalari",
+    "Content": "Denetim Masası",
+    "category": "03__Klasik Windows Denetim Masası",
     "panel": "2",
     "Type": "Button",
     "ButtonWidth": "300",
@@ -189,8 +189,8 @@
     "Order": "1"
   },
   "WPFPanelMouse": {
-    "Content": "Fare Ozellikleri",
-    "category": "03__Klasik Windows Denetim Masalari",
+    "Content": "Fare Özellikleri",
+    "category": "03__Klasik Windows Denetim Masası",
     "panel": "2",
     "Type": "Button",
     "ButtonWidth": "300",
@@ -200,8 +200,8 @@
     "Order": "11"
   },
   "WPFPanelNetwork": {
-    "Content": "Ag Baglantilari",
-    "category": "03__Klasik Windows Denetim Masalari",
+    "Content": "Ağ Bağlantıları",
+    "category": "03__Klasik Windows Denetim Masası",
     "panel": "2",
     "Type": "Button",
     "ButtonWidth": "300",
@@ -211,8 +211,8 @@
     "Order": "5"
   },
   "WPFPanelPower": {
-    "Content": "Guc Secenekleri",
-    "category": "03__Klasik Windows Denetim Masalari",
+    "Content": "Güç Seçenekleri",
+    "category": "03__Klasik Windows Denetim Masası",
     "panel": "2",
     "Type": "Button",
     "ButtonWidth": "300",
@@ -222,8 +222,8 @@
     "Order": "9"
   },
   "WPFPanelPrinter": {
-    "Content": "Yazicilar ve Tarayicilar",
-    "category": "03__Klasik Windows Denetim Masalari",
+    "Content": "Yazıcılar ve Tarayıcılar",
+    "category": "03__Klasik Windows Denetim Masası",
     "panel": "2",
     "Type": "Button",
     "ButtonWidth": "300",
@@ -233,8 +233,8 @@
     "Order": "12"
   },
   "WPFPanelPrograms": {
-    "Content": "Programlar ve Ozellikler",
-    "category": "03__Klasik Windows Denetim Masalari",
+    "Content": "Programlar ve Özellikler",
+    "category": "03__Klasik Windows Denetim Masası",
     "panel": "2",
     "Type": "Button",
     "ButtonWidth": "300",
@@ -244,8 +244,8 @@
     "Order": "4"
   },
   "WPFPanelRegion": {
-    "Content": "Bolge ve Dil",
-    "category": "03__Klasik Windows Denetim Masalari",
+    "Content": "Bölge ve Dil",
+    "category": "03__Klasik Windows Denetim Masası",
     "panel": "2",
     "Type": "Button",
     "ButtonWidth": "300",
@@ -255,8 +255,8 @@
     "Order": "13"
   },
   "WPFPanelSecurity": {
-    "Content": "Guvenlik ve Bakim",
-    "category": "03__Klasik Windows Denetim Masalari",
+    "Content": "Güvenlik ve Bakım",
+    "category": "03__Klasik Windows Denetim Masası",
     "panel": "2",
     "Type": "Button",
     "ButtonWidth": "300",
@@ -266,8 +266,8 @@
     "Order": "7"
   },
   "WPFPanelSound": {
-    "Content": "Ses Ayarlari",
-    "category": "03__Klasik Windows Denetim Masalari",
+    "Content": "Ses Ayarları",
+    "category": "03__Klasik Windows Denetim Masası",
     "panel": "2",
     "Type": "Button",
     "ButtonWidth": "300",
@@ -277,8 +277,8 @@
     "Order": "10"
   },
   "WPFPanelSystem": {
-    "Content": "Sistem Ozellikleri",
-    "category": "03__Klasik Windows Denetim Masalari",
+    "Content": "Sistem Özellikleri",
+    "category": "03__Klasik Windows Denetim Masası",
     "panel": "2",
     "Type": "Button",
     "ButtonWidth": "300",
@@ -289,7 +289,7 @@
   },
   "WPFPanelTimedate": {
     "Content": "Saat ve Tarih",
-    "category": "03__Klasik Windows Denetim Masalari",
+    "category": "03__Klasik Windows Denetim Masası",
     "panel": "2",
     "Type": "Button",
     "ButtonWidth": "300",
@@ -299,8 +299,8 @@
     "Order": "14"
   },
   "WPFPanelFirewall": {
-    "Content": "Windows Defender Guvenlik Duvari",
-    "category": "03__Klasik Windows Denetim Masalari",
+    "Content": "Windows Defender Güvenlik Duvarı",
+    "category": "03__Klasik Windows Denetim Masası",
     "panel": "2",
     "Type": "Button",
     "ButtonWidth": "300",
@@ -310,8 +310,8 @@
     "Order": "6"
   },
   "WPFPanelRestore": {
-    "Content": "Sistem Geri Yukleme",
-    "category": "03__Klasik Windows Denetim Masalari",
+    "Content": "Sistem Geri Yükleme",
+    "category": "03__Klasik Windows Denetim Masası",
     "panel": "2",
     "Type": "Button",
     "ButtonWidth": "300",
@@ -331,7 +331,7 @@
     "Order": "1"
   },
   "WPFWinUtilUninstallPSProfile": {
-    "Content": "PowerShell Profili - Kaldir",
+    "Content": "PowerShell Profili - Kaldır",
     "Description": "Kurulum sirasinda alinan profil yedegini geri yukler.",
     "category": "04__PowerShell Profili",
     "panel": "2",
@@ -341,9 +341,9 @@
     "Order": "2"
   },
   "WPFWinUtilSSHServer": {
-    "Content": "OpenSSH Sunucusu - Etkinlestir",
+    "Content": "OpenSSH Sunucusu - Etkinleştir",
     "Description": "OpenSSH.Server yetenegi kurulu degilse Windows Update'ten indirilir (Internet gerekli). sshd ve ssh-agent servislerini acar ve TCP 22 icin guvenlik duvari kurali ekler.",
-    "category": "05__Uzak Erisim ve Guvenli SSH",
+    "category": "05__Uzak Erişim ve Güvenli SSH",
     "panel": "2",
     "Type": "Button",
     "ButtonWidth": "300",
