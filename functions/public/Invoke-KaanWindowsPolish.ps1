@@ -202,6 +202,12 @@ function Restore-KaanPolicyBundle {
                 # Deger degisiklikten once YOKTU -> sifirlamak degil SILMEK dogru. Yalniz varsa silinir,
                 # ve silinemezse basarisiz sayilir: SilentlyContinue ile yedek '.restored' olup
                 # deger yerinde kaliyordu.
+                if ([System.Management.Automation.WildcardPattern]::ContainsWildcardCharacters([string]$entry.Name)) {
+                    # '*' gibi bir ad Get-/Remove-ItemProperty icin jokerdir: anahtardaki TUM degerleri
+                    # silerdi (ModuleLogging\ModuleNames). Yalniz bu deger, adi aynen alinarak silinir.
+                    Remove-KaanRegistryValueLiteral -Path $entry.Path -Name $entry.Name
+                    continue
+                }
                 $present = (Test-Path -LiteralPath $entry.Path) -and
                     $null -ne (Get-ItemProperty -LiteralPath $entry.Path -Name $entry.Name -ErrorAction SilentlyContinue)
                 if ($present) {

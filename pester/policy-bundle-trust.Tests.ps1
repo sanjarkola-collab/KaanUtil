@@ -8,6 +8,7 @@ BeforeAll {
     $script:repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
     . (Join-Path $script:repoRoot "functions\public\Invoke-KaanWindowsPolish.ps1")
     . (Join-Path $script:repoRoot "functions\private\Get-KaanOriginalBackupFile.ps1")
+    . (Join-Path $script:repoRoot "functions\private\Remove-KaanRegistryValueLiteral.ps1")
     function Write-KaanUiLog { param($Level, $Component, $Message) }
     function Test-KaanTrustedStateFile { param($Path) $true }
     function Set-KaanSecureDirectory { param($Path, $Component, [switch]$DryRun) $null = New-Item -ItemType Directory -Path $Path -Force; $true }
@@ -145,6 +146,27 @@ Describe "Policy bundle backup trust" {
 
         Test-Path -LiteralPath $backupFile | Should -BeTrue
         Test-Path -LiteralPath "$backupFile.restored" | Should -BeFalse
+    }
+
+    It "removes a value named '*' by itself, never through the wildcard Remove-ItemProperty" {
+        $moduleNames = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\PowerShell\ModuleLogging\ModuleNames'
+        $definition = @(@{ Path = $moduleNames; Name = '*'; Type = 'String'; Value = '*' })
+        $null = Write-TestBackup $script:hardened 'Policy_Test_20260101_000000.json' @([pscustomobject]@{ Path = $moduleNames; Name = '*'; Type = 'String'; Previous = '__ABSENT__' })
+        Mock Remove-KaanRegistryValueLiteral { }
+
+        Restore-KaanPolicyBundle -BundleName 'Test' -Values $definition | Should -BeTrue
+
+        Should -Invoke Remove-KaanRegistryValueLiteral -Times 1 -Exactly -ParameterFilter { $Path -eq $moduleNames -and $Name -eq '*' }
+        Should -Invoke Remove-ItemProperty -Times 0 -Exactly
+    }
+
+    It "counts a failed literal removal as a failed restore" {
+        $moduleNames = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\PowerShell\ModuleLogging\ModuleNames'
+        $definition = @(@{ Path = $moduleNames; Name = '*'; Type = 'String'; Value = '*' })
+        $null = Write-TestBackup $script:hardened 'Policy_Test_20260101_000000.json' @([pscustomobject]@{ Path = $moduleNames; Name = '*'; Type = 'String'; Previous = '__ABSENT__' })
+        Mock Remove-KaanRegistryValueLiteral { throw "access denied" }
+
+        Restore-KaanPolicyBundle -BundleName 'Test' -Values $definition | Should -BeFalse
     }
 
     It "treats a value that is already gone as removed" {
