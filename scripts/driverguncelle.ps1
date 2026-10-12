@@ -315,6 +315,17 @@ function driverguncelle {
     $global:LASTEXITCODE = $exitCode
 }
 
+function Get-KaanDriverAnsiEncoding {
+    <# BOM'suz profili Windows PowerShell 5.1 sistemin ANSI kod sayfasıyla (GetACP) okur. Encoding.Default 5.1'de o sayfadır ama PowerShell 7'de UTF-8'dir; bu yüzden sayfa kayıt defterinden alınır. Okunamazsa bayt-bayta kayıpsız Latin1. #>
+    try {
+        $codePage = [int](Get-ItemPropertyValue -LiteralPath 'HKLM:\SYSTEM\CurrentControlSet\Control\Nls\CodePage' -Name 'ACP' -ErrorAction Stop)
+        if ($codePage -gt 0 -and $codePage -ne 65001) { return [System.Text.Encoding]::GetEncoding($codePage) }
+    } catch {
+        Write-Verbose ('ANSI kod sayfası okunamadı: ' + $_.Exception.Message)
+    }
+    return [System.Text.Encoding]::GetEncoding(28591)
+}
+
 function Register-KaanDriverCommand {
     <#
     .SYNOPSIS
@@ -328,7 +339,9 @@ function Register-KaanDriverCommand {
         değiştirilir. Bellek takılı değilken Test-Path yüzünden profil hata vermez.
 
         Profil değişmeden önce KaanUtil\tools\State\ProfileBackups altına yedeklenir; KaanUtil
-        dışına yedek bırakılmaz. Mevcut satırlar ve dosyanın kodlaması korunur.
+        dışına yedek bırakılmaz. Mevcut satırlar ve dosyanın kodlaması korunur; yalnızca köprü
+        satırı ASCII dışı karakter içeriyorsa (ör. Masaüstü) dosya UTF-8 BOM ile yazılır, çünkü
+        Windows PowerShell 5.1 BOM'suz dosyayı ANSI okur ve yolu bozar.
 
     .PARAMETER ProfilePath
         Değiştirilecek profil dosyası. Varsayılan: $PROFILE (bu PowerShell'in CurrentUserCurrentHost profili).
@@ -387,7 +400,7 @@ function Register-KaanDriverCommand {
                 $null = (New-Object System.Text.UTF8Encoding($false, $true)).GetString($bytes)
                 $encoding = New-Object System.Text.UTF8Encoding($false)
             } catch {
-                $encoding = [System.Text.Encoding]::Default
+                $encoding = Get-KaanDriverAnsiEncoding
             }
         }
         $text = $encoding.GetString($bytes, $preamble, $bytes.Length - $preamble)
@@ -422,9 +435,15 @@ function Register-KaanDriverCommand {
             $null = New-Item -ItemType Directory -Path (Split-Path -Parent $target) -Force
         }
 
+        # Windows PowerShell 5.1 okur BOM'suz dosyayı ANSI sayar: köprü satırında ASCII dışı karakter
+        # (ör. Masaüstü) varsa UTF-8 BOM'suz ya da ANSI bir profilde bozulur. Dosya UTF-8 BOM ile
+        # yazılır; mevcut satırlar kendi kodlamalarıyla çözüldüğü için karakterleri korunur.
+        # UTF-16 (BOM'lu) profil olduğu gibi kalır.
+        $bridgeNeedsBom = (-not $Remove) -and $preamble -eq 0 -and ($bridge -match '[^\x00-\x7F]')
+        if ($bridgeNeedsBom) { $encoding = New-Object System.Text.UTF8Encoding($true) }
         $body = if (@($result).Count -gt 0) { (@($result) -join $newline) + $newline } else { '' }
         $out = New-Object System.Collections.Generic.List[byte]
-        if ($preamble -gt 0 -or -not $exists) { $out.AddRange($encoding.GetPreamble()) }
+        if ($preamble -gt 0 -or -not $exists -or $bridgeNeedsBom) { $out.AddRange($encoding.GetPreamble()) }
         $out.AddRange($encoding.GetBytes($body))
         [IO.File]::WriteAllBytes($target, $out.ToArray())
         Write-Host "Köprü ${verb}: $target" -ForegroundColor Green
