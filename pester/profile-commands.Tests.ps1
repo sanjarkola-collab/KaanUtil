@@ -660,3 +660,124 @@ Describe "KaanProfile terminal commands" {
         }
     }
 }
+
+Describe "KaanProfile JSON and Python tools" {
+    BeforeAll {
+        $script:jsonNames = 'Invoke-KaanProfileJsonPython', 'jsonmin', 'jsonschema', 'fastjson', 'pyreap'
+        $script:jsonAst = [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $script:repoRoot 'assets\KaanProfile.ps1'), [ref]$null, [ref]$null)
+        foreach ($name in $script:jsonNames) {
+            $definition = $script:jsonAst.Find({
+                param($node)
+                $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq "global:$name"
+            }, $true)
+            if (-not $definition) { throw "KaanProfile.ps1 does not define global:$name" }
+            . ([scriptblock]::Create($definition.Extent.Text))
+        }
+
+        $script:sample = Join-Path $TestDrive 'veri dosyasi.json'
+        [System.IO.File]::WriteAllText($script:sample, '[{"b": 1, "a": "x"}, {"c": 2}]', [System.Text.UTF8Encoding]::new($false))
+        $script:python = Get-Command -Name python.exe -CommandType Application -ErrorAction SilentlyContinue |
+            Where-Object { $_.Source -notlike '*\WindowsApps\*' } | Select-Object -First 1
+        $script:jq = Get-Command -Name jq.exe -CommandType Application -ErrorAction SilentlyContinue
+    }
+
+    AfterAll {
+        foreach ($name in $script:jsonNames) { Remove-Item -LiteralPath "function:global:$name" -ErrorAction SilentlyContinue }
+    }
+
+    It "passes Python code without double quotes, which Windows PowerShell 5.1 would break on the command line" {
+        $helper = $script:jsonAst.Find({
+            param($node)
+            $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq 'global:Invoke-KaanProfileJsonPython'
+        }, $true)
+        $pythonLines = @($helper.Extent.Text -split "`r?`n" | Where-Object { $_ -match "^\s+'" })
+        $pythonLines.Count | Should -BeGreaterThan 5
+        $pythonLines | Where-Object { $_.Contains('"') } | Should -BeNullOrEmpty
+    }
+
+    Context "without jq" {
+        BeforeEach {
+            Mock Get-Command { $null } -ParameterFilter { $Name -eq 'jq.exe' }
+        }
+
+        It "minifies and lists the sorted keys through Python, with a space in the path" {
+            if (-not $script:python) { Set-ItResult -Skipped -Because 'Python is not installed'; return }
+
+            jsonmin $script:sample | Should -Be '[{"b":1,"a":"x"},{"c":2}]'
+            jsonschema $script:sample | Should -Be '["a","b"]'
+        }
+
+        It "says a query needs jq and shows the whole file as indented JSON" {
+            if (-not $script:python) { Set-ItResult -Skipped -Because 'Python is not installed'; return }
+            Mock Write-Warning { }
+
+            $output = (fastjson $script:sample '.[0].a') -join "`n"
+
+            Should -Invoke Write-Warning -Times 1 -Exactly
+            $output | Should -Match '"c": 2'
+        }
+
+        It "reports a missing file instead of starting Python" {
+            Mock Write-Error { }
+
+            jsonmin (Join-Path $TestDrive 'yok.json')
+
+            Should -Invoke Write-Error -Times 1 -Exactly
+        }
+    }
+
+    It "lists the keys through jq with a filter that has no double quotes" {
+        if (-not $script:jq) { Set-ItResult -Skipped -Because 'jq is not installed'; return }
+
+        jsonschema $script:sample | Should -Be '["a","b"]'
+    }
+
+    Context "pyreap" {
+        BeforeEach {
+            $script:now = Get-Date
+            Mock Get-Process { [pscustomobject]@{ Id = $PID; SessionId = 1 } } -ParameterFilter { $Id -eq $PID }
+            Mock Get-Process {
+                [pscustomobject]@{ Id = 101; SessionId = 1; StartTime = $script:now.AddMinutes(-90); Path = 'C:\Python\python.exe' }
+                [pscustomobject]@{ Id = 102; SessionId = 1; StartTime = $script:now.AddMinutes(-5); Path = 'C:\Python\python.exe' }
+                [pscustomobject]@{ Id = 103; SessionId = 0; StartTime = $script:now.AddMinutes(-600); Path = 'C:\Python\pythonw.exe' }
+            } -ParameterFilter { @($Name) -contains 'python' }
+            Mock Get-CimInstance {
+                [pscustomobject]@{ ProcessId = 101; CommandLine = 'python.exe C:\MCP\server.py' }
+            }
+            Mock Stop-Process { }
+            Mock Write-Host { }
+        }
+
+        It "asks before stopping anything unless -Force is given" {
+            $definition = $script:jsonAst.Find({
+                param($node)
+                $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq 'global:pyreap'
+            }, $true)
+            $binding = $definition.Body.ParamBlock.Attributes | Where-Object { $_.TypeName.Name -eq 'CmdletBinding' }
+            ($binding.NamedArguments | Where-Object ArgumentName -eq 'ConfirmImpact').Argument.Value | Should -Be 'High'
+            ($binding.NamedArguments | Where-Object ArgumentName -eq 'SupportsShouldProcess') | Should -Not -BeNullOrEmpty
+        }
+
+        It "only lists with -WhatIf" {
+            pyreap -WhatIf
+
+            Should -Invoke Stop-Process -Times 0 -Exactly
+        }
+
+        It "stops only old Python processes of this session, and names their command line" {
+            pyreap -Force
+
+            Should -Invoke Stop-Process -Times 1 -Exactly
+            Should -Invoke Stop-Process -Times 1 -Exactly -ParameterFilter { $Id -eq 101 }
+            Should -Invoke Write-Host -Times 1 -Exactly -ParameterFilter { "$Object".Contains('C:\MCP\server.py') }
+        }
+
+        It "honours the age limit it is given" {
+            pyreap -Force -OlderThanMinutes 1
+
+            Should -Invoke Stop-Process -Times 1 -Exactly -ParameterFilter { $Id -eq 101 }
+            Should -Invoke Stop-Process -Times 1 -Exactly -ParameterFilter { $Id -eq 102 }
+            Should -Invoke Stop-Process -Times 0 -Exactly -ParameterFilter { $Id -eq 103 }
+        }
+    }
+}

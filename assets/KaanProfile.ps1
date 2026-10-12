@@ -3412,6 +3412,155 @@ function global:kaanutil {
 function global:kaangui { kaanutil -Gui }
 
 # ==============================================================================
+#  FAST JSON ENGINE & PYTHON ARACLARI (jsonmin / jsonschema / fastjson / pyreap)
+# ==============================================================================
+# jq varsa o kullanilir; yoksa Python (orjson kuruluysa orjson, degilse standart json).
+# Dosya yolu Python koduna gomulmez, arguman olarak gecer.
+function global:Invoke-KaanProfileJsonPython {
+    param(
+        [Parameter(Mandatory = $true)][string]$Path,
+        [Parameter(Mandatory = $true)][string]$Code
+    )
+    # WindowsApps altindaki python.exe gercek Python degil, Microsoft Store'u acan bir kisayoldur
+    $python = Get-Command -Name python.exe -CommandType Application -ErrorAction SilentlyContinue |
+        Where-Object { $_.Source -notlike '*\WindowsApps\*' } | Select-Object -First 1
+    if (-not $python) {
+        Write-Warning "jq ya da Python bulunamadi. Kurmak icin: winget install jqlang.jq"
+        return
+    }
+    # Python kodunda cift tirnak yok: Windows PowerShell 5.1 (ve PowerShell 7.3 oncesi) yerel
+    # programa giden argumandaki " isaretlerini kacirmaz, kod bozulurdu. Tek tirnak sorun degildir.
+    $prelude = @(
+        'import sys'
+        'sys.stdout.reconfigure(encoding=''utf-8'')'
+        'try:'
+        '    import orjson'
+        '    load = orjson.loads'
+        '    dump = lambda o, pretty: orjson.dumps(o, option=orjson.OPT_INDENT_2 if pretty else 0).decode()'
+        'except ImportError:'
+        '    import json'
+        '    load = json.loads'
+        '    dump = lambda o, pretty: json.dumps(o, indent=2 if pretty else None, separators=None if pretty else ('','', '':''), ensure_ascii=False)'
+        'data = load(open(sys.argv[1], ''rb'').read())'
+    ) -join "`n"
+    $script = $prelude + "`n" + $Code
+    & $python.Source -c $script $Path
+}
+
+function global:jsonmin {
+    <#
+    .SYNOPSIS
+        JSON dosyasini tek satira sikistirir (bosluklari atar, minify).
+    #>
+    [CmdletBinding()]
+    param([Parameter(Mandatory = $true, Position = 0)][string]$Path)
+    if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { Write-Error "Dosya bulunamadi: $Path"; return }
+    if (Get-Command -Name jq.exe -CommandType Application -ErrorAction SilentlyContinue) {
+        & jq.exe -c . $Path
+    } else {
+        Invoke-KaanProfileJsonPython -Path $Path -Code 'print(dump(data, False))'
+    }
+}
+
+function global:jsonschema {
+    <#
+    .SYNOPSIS
+        Buyuk bir JSON dosyasinin yalniz anahtarlarini (semasini) gosterir; dizi ise ilk ogeninkini.
+    #>
+    [CmdletBinding()]
+    param([Parameter(Mandatory = $true, Position = 0)][string]$Path)
+    if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { Write-Error "Dosya bulunamadi: $Path"; return }
+    if (Get-Command -Name jq.exe -CommandType Application -ErrorAction SilentlyContinue) {
+        # Filtrede cift tirnak yok: Windows PowerShell 5.1 yerel programa giden argumandaki " isaretlerini
+        # kacirmaz ve 'type=="array"' jq'ya bozuk ulasirdi. arrays / objects ayni secimi tirnaksiz yapar.
+        & jq.exe -c '(arrays | .[0] | keys), (objects | keys)' $Path
+    } else {
+        $code = @(
+            'first = data[0] if isinstance(data, list) and data else data'
+            'print(dump(sorted(first.keys()) if isinstance(first, dict) else [], False))'
+        ) -join "`n"
+        Invoke-KaanProfileJsonPython -Path $Path -Code $code
+    }
+}
+
+function global:fastjson {
+    <#
+    .SYNOPSIS
+        JSON dosyasini jq ile sorgular (varsayilan '.': tamami, okunakli). jq yoksa dosyayi okunakli gosterir.
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true, Position = 0)][string]$Path,
+        [Parameter(Position = 1)][string]$Query = "."
+    )
+    if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { Write-Error "Dosya bulunamadi: $Path"; return }
+    if (Get-Command -Name jq.exe -CommandType Application -ErrorAction SilentlyContinue) {
+        & jq.exe $Query $Path
+    } else {
+        if ($Query -ne '.') {
+            Write-Warning "Sorgu ('$Query') icin jq gerekli (winget install jqlang.jq); dosyanin tamami gosteriliyor."
+        }
+        Invoke-KaanProfileJsonPython -Path $Path -Code 'print(dump(data, True))'
+    }
+}
+
+function global:pyreap {
+    <#
+    .SYNOPSIS
+        Uzun suredir calisan Python sureclerini komut satirlariyla listeler ve onayla sonlandirir.
+    .DESCRIPTION
+        Bu oturumdaki (servis olarak calismayan) python.exe / pythonw.exe surecleri,
+        -OlderThanMinutes dakikadan eskiyse aday olur. Sure tek basina bir surecin askida
+        kaldigini gostermez: Jupyter, MCP sunuculari ve uzun egitim isleri de eskidir. Bu yuzden
+        her aday komut satiriyla gosterilir ve sonlandirmadan once onay istenir.
+        -Force onaysiz sonlandirir, -WhatIf yalniz listeler.
+    #>
+    [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'High')]
+    param(
+        [int]$OlderThanMinutes = 20,
+        [switch]$Force
+    )
+    if ($Force -and -not $PSBoundParameters.ContainsKey('Confirm')) { $ConfirmPreference = 'None' }
+
+    $now = Get-Date
+    $cutoff = $now.AddMinutes(-$OlderThanMinutes)
+    $sessionId = (Get-Process -Id $PID).SessionId
+    $candidates = @(Get-Process -Name python, pythonw -ErrorAction SilentlyContinue | Where-Object {
+            # Yonetici olarak calisan bir surecin baslangic zamani okunamayabilir; o surec atlanir
+            try { $_.SessionId -eq $sessionId -and $_.StartTime -lt $cutoff } catch { $false }
+        })
+    if ($candidates.Count -eq 0) {
+        Write-Host "  [OK] $OlderThanMinutes dakikadan eski Python sureci yok." -ForegroundColor DarkGray
+        return
+    }
+
+    # Komut satirlari yalniz okunur. -WhatIf altinda Windows PowerShell 5.1, CimCmdlets'i otomatik
+    # yuklerken modulun her Set-Alias satiri icin "What if" basiyordu; okuma tercihten yalitilir.
+    $commandLines = @{}
+    & {
+        $WhatIfPreference = $false
+        Get-CimInstance -ClassName Win32_Process -Filter "Name = 'python.exe' OR Name = 'pythonw.exe'" -ErrorAction SilentlyContinue |
+            ForEach-Object { $commandLines[[int]$_.ProcessId] = $_.CommandLine }
+    }
+
+    $stopped = 0
+    foreach ($process in $candidates) {
+        $commandLine = if ($commandLines[[int]$process.Id]) { $commandLines[[int]$process.Id] } else { $process.Path }
+        $label = "PID {0} ({1:N0} dk): {2}" -f $process.Id, ($now - $process.StartTime).TotalMinutes, $commandLine
+        if ($PSCmdlet.ShouldProcess($label, "Python surecini sonlandir")) {
+            try {
+                Stop-Process -Id $process.Id -Force -ErrorAction Stop
+                $stopped++
+                Write-Host "  [OK] Sonlandirildi: $label" -ForegroundColor Green
+            } catch {
+                Write-Warning "Sonlandirilamadi ($label): $($_.Exception.Message)"
+            }
+        }
+    }
+    Write-Host ("  {0}/{1} Python sureci sonlandirildi." -f $stopped, $candidates.Count) -ForegroundColor Cyan
+}
+
+# ==============================================================================
 #  YARDIM MENUSU
 # ==============================================================================
 
@@ -3423,7 +3572,7 @@ function global:yardim {
 
         [ArgumentCompleter({
             param($commandName, $parameterName, $wordToComplete, $commandAst, $fakeBoundParameters)
-            @('sistem', 'surucu', 'ag', 'oyun', 'dpi', 'guvenlik', 'arac', 'terminal') | Where-Object { $_ -like "$wordToComplete*" }
+            @('sistem', 'surucu', 'ag', 'oyun', 'dpi', 'guvenlik', 'arac', 'terminal', 'json') | Where-Object { $_ -like "$wordToComplete*" }
         })]
         [string]$Kategori
     )
@@ -3474,6 +3623,7 @@ function global:yardim {
         Write-Host "`n  [ARACLAR & YAPAY ZEKA]" -ForegroundColor DarkCyan
         Write-Host "   * freellm / ai <soru>        : " -NoNewline -ForegroundColor Yellow; Write-Host "Ucretsiz failover AI asistani (sifir port), kaangui ile GUI" -ForegroundColor Gray
         Write-Host "   * ytd / ytmp3 <link>         : " -NoNewline -ForegroundColor Yellow; Write-Host "En yuksek kalitede MP4 video ve MP3 ses indirici" -ForegroundColor Gray
+        Write-Host "   * jsonmin / fastjson / pyreap: " -NoNewline -ForegroundColor Yellow; Write-Host "JSON sikistir ve sorgula, uzun suren Python sureclerini temizle" -ForegroundColor Gray
 
         Write-Host "  ==========================================================================" -ForegroundColor Cyan
         Write-Host ""
@@ -3588,6 +3738,14 @@ function global:yardim {
         Write-Host "   * grep <desen>    : " -NoNewline -ForegroundColor Yellow; Write-Host "Dosyalarda ya da boru hattinda metin arar (-i duyarsiz, -v ters, -r alt dizin, -F duz metin)" -ForegroundColor Gray
         Write-Host "   * touch <dosya>   : " -NoNewline -ForegroundColor Yellow; Write-Host "Dosya olusturur veya degistirilme zamanini simdi yapar" -ForegroundColor Gray
         Write-Host "   * Tab / Ctrl+Space: " -NoNewline -ForegroundColor Yellow; Write-Host "Menu tamamlama; Yukari/Asagi ok: yazilan onekle gecmiste arama; F2: tahmin gorunumu" -ForegroundColor Gray
+    }
+    # [9] FAST JSON ENGINE & PYTHON ARACLARI
+    if ($showAll -or ($kat -in @('json', 'python', 'hiz', 'speed', 'araclar'))) {
+        Write-Host "`n  [FAST JSON ENGINE & PYTHON]" -ForegroundColor DarkCyan
+        Write-Host "   * jsonmin <file>  : " -NoNewline -ForegroundColor Yellow; Write-Host "JSON dosyasindaki bosluklari atar, tek satira sikistirir (minify)" -ForegroundColor Gray
+        Write-Host "   * jsonschema <file>: " -NoNewline -ForegroundColor Yellow; Write-Host "Buyuk JSON dosyasinin yalniz anahtar semasini (schema) cikarir" -ForegroundColor Gray
+        Write-Host "   * fastjson <file> [sorgu]: " -NoNewline -ForegroundColor Yellow; Write-Host "jq ile hizli sorgu; jq yoksa orjson/json ile okunakli gosterir" -ForegroundColor Gray
+        Write-Host "   * pyreap [-Force] : " -NoNewline -ForegroundColor Yellow; Write-Host "Uzun suredir calisan Python sureclerini listeler, onayla sonlandirir (-WhatIf: yalniz liste)" -ForegroundColor Gray
     }
     Write-Host "  ==========================================================================" -ForegroundColor Cyan
     Write-Host ""
