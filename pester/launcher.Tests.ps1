@@ -105,6 +105,32 @@ Describe "run.ps1 elevation bootstrap" {
         $output | Should -Match 'raw\.githubusercontent\.com/acme/kaan-fork/master/run\.ps1'
     }
 
+    It "fetches run.ps1 again from the distribution Worker when elevating, for a private repository" -Skip:$script:runningAsAdmin {
+        $output = Invoke-KaanLauncherChild -Prelude "`$env:KAANUTIL_DIST_BASE = 'https://kaanutil.example.workers.dev/k/abcdefghijklmnop/'; Remove-Item Env:\KAANUTIL_REF -ErrorAction SilentlyContinue; $script:printOnlyStartProcess"
+
+        $output | Should -Match "irm -Uri 'https://kaanutil\.example\.workers\.dev/k/abcdefghijklmnop/run\.ps1'"
+        $output | Should -Not -Match 'raw\.githubusercontent\.com'
+        $output | Should -Match 'ALIVE\|0'
+    }
+
+    It "puts a pinned release tag into the distribution path" -Skip:$script:runningAsAdmin {
+        $output = Invoke-KaanLauncherChild -Prelude "`$env:KAANUTIL_DIST_BASE = 'https://kaanutil.example.workers.dev'; `$env:KAANUTIL_REF = 'v1.2.3'; $script:printOnlyStartProcess"
+
+        $output | Should -Match "irm -Uri 'https://kaanutil\.example\.workers\.dev/tag/v1\.2\.3/run\.ps1'"
+    }
+
+    It "ignores a distribution address that could break out of the quoted elevation command" -Skip:$script:runningAsAdmin {
+        $output = Invoke-KaanLauncherChild -Prelude "`$env:KAANUTIL_DIST_BASE = 'https://evil.example/x''; calc; ''y'; Remove-Item Env:\KAANUTIL_REF -ErrorAction SilentlyContinue; $script:printOnlyStartProcess"
+
+        $output | Should -Match 'KAANUTIL_DIST_BASE gecersiz'
+        $output | Should -Match 'raw\.githubusercontent\.com/crysisdaye/kaanutil/master/run\.ps1'
+        $output | Should -Not -Match 'SP\|RunAs\|.*calc'
+    }
+
+    It "has no line starting with '@, so the Worker can wrap it in a here-string" {
+        $script:runText | Should -Not -Match "(?m)^'@"
+    }
+
     It "treats the old branch-name defaults as the latest release" -Skip:$script:runningAsAdmin {
         $output = Invoke-KaanLauncherChild -Prelude "`$env:KAANUTIL_REPO = 'acme/kaan-fork'; `$env:KAANUTIL_REF = 'main'; $script:printOnlyStartProcess"
 

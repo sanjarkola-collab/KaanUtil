@@ -107,6 +107,21 @@ function Invoke-KaanBootstrap {
         "https://github.com/$KaanRepositorySlug/releases/download/" + [System.Uri]::EscapeDataString($Ref)
     }
 
+    # Private depoda GitHub'in anonim adresleri 404 doner. tools\distribution\worker.js erisim
+    # anahtarini kendinde tutup ayni dosyalari sunar ve bu degiskeni sundugu run.ps1'in basina
+    # kendisi yazar ("irm https://<worker> | iex"). Adres yukseltmede alt surecin komut satirina
+    # tek tirnak icinde girer: yalniz https (test icin yerel http) ve tirnaksiz bir yol kabul edilir.
+    if (-not [string]::IsNullOrWhiteSpace($env:KAANUTIL_DIST_BASE)) {
+        $distributionBase = $env:KAANUTIL_DIST_BASE.TrimEnd('/')
+        if ($distributionBase -cmatch '^(https://[A-Za-z0-9.-]+(:[0-9]{1,5})?|http://(localhost|127\.0\.0\.1)(:[0-9]{1,5})?)(/[A-Za-z0-9._~-]+)*$') {
+            $distributionRoot = if ($Ref -eq 'latest') { $distributionBase } else { "$distributionBase/tag/" + [System.Uri]::EscapeDataString($Ref) }
+            $KaanRawBase = $distributionRoot
+            $KaanReleaseBase = $distributionRoot
+        } else {
+            Write-Host "[KaanUtil] KAANUTIL_DIST_BASE gecersiz, yok sayildi: $($env:KAANUTIL_DIST_BASE)" -ForegroundColor Yellow
+        }
+    }
+
     # Yerel klon icinde miyiz? ($PSScriptRoot "irm | iex" ile bostur.)
     $localCompiled = $null
     if (-not [string]::IsNullOrWhiteSpace($PSScriptRoot)) {
@@ -288,7 +303,8 @@ function Invoke-KaanBootstrap {
                 }
                 if ($httpStatus -eq 404) {
                     Write-Host "        404: surumde release-checksums.txt yok ya da depo private. Private depoda uzaktan kurulum CALISMAZ;" -ForegroundColor Yellow
-                    Write-Host "        'git clone' ile yerel kopya alip .\Start-KaanUtil.ps1 kullanin." -ForegroundColor Cyan
+                    Write-Host "        'git clone' ile yerel kopya alip .\Start-KaanUtil.ps1 kullanin" -ForegroundColor Cyan
+                    Write-Host "        ya da dagitim Worker'ini kurun (tools\distribution\Deploy-Worker.ps1): irm https://<worker> | iex" -ForegroundColor Cyan
                 }
             }
 
