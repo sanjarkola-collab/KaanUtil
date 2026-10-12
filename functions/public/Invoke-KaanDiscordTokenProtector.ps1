@@ -212,16 +212,16 @@ function Invoke-KaanDiscordTokenProtector {
     }
 
     # --- Rule 4: everything is saved before anything changes -------------------------------
-    $backupDir = Get-KaanBackupRoot
-    $backupFile = Get-KaanOriginalBackupFile -BackupDirectory $backupDir -Filter 'TokenProtector_*.json'
+    # The undo replays these SDDLs with admin rights: only a backup with a trusted owner is read,
+    # and the rewrite goes to the hardened backup root
+    $backupFile = Get-KaanTrustedBackupFile -Filter 'TokenProtector_*.json' -Component "TokenProtector"
     try {
         if ($backupFile) {
             $state = Get-Content -LiteralPath $backupFile.FullName -Raw -Encoding UTF8 | ConvertFrom-Json -ErrorAction Stop
-            $backupPath = $backupFile.FullName
+            $backupName = $backupFile.Name
         } else {
-            $null = New-Item -ItemType Directory -Path $backupDir -Force -ErrorAction Stop
             $state = [pscustomobject]@{ SavedUtc = [DateTime]::UtcNow.ToString('o'); AuditBefore = $null; AuditChanged = $false; Folders = @() }
-            $backupPath = Join-Path $backupDir ("TokenProtector_{0}.json" -f (Get-Date -Format 'yyyyMMdd_HHmmss'))
+            $backupName = "TokenProtector_{0}.json" -f (Get-Date -Format 'yyyyMMdd_HHmmss')
         }
 
         $savedFolders = [System.Collections.Generic.List[object]]::new()
@@ -240,7 +240,7 @@ function Invoke-KaanDiscordTokenProtector {
         $auditChanged = [bool]$state.AuditChanged -or -not ([int]$auditBefore -band 1)
 
         $newState = [pscustomobject]@{ SavedUtc = $state.SavedUtc; AuditBefore = [int]$auditBefore; AuditChanged = $auditChanged; Folders = $savedFolders.ToArray() }
-        [IO.File]::WriteAllText($backupPath, (ConvertTo-Json -InputObject $newState -Depth 4), (New-Object System.Text.UTF8Encoding($false)))
+        $backupPath = Save-KaanTrustedBackupFile -Name $backupName -Content (ConvertTo-Json -InputObject $newState -Depth 4) -Replaces $backupFile -Component "TokenProtector"
         Write-KaanUiLog -Level "INFO" -Component "TokenProtector" -Message "Onceki izinler ve denetim ayari yedeklendi: $backupPath"
     } catch {
         Write-KaanUiLog -Level "ERROR" -Component "TokenProtector" -Message "Yedek alinamadi; hicbir sey degistirilmedi: $($_.Exception.Message)"

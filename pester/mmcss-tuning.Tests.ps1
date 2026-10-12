@@ -14,10 +14,10 @@ BeforeAll {
 
     function Write-KaanUiLog { param($Level, $Component, $Message) }
     function Set-KaanPolicyBundle { param($BundleName, $Values, $Component, [switch]$DryRun) $true }
-    function Restore-KaanPolicyBundle { param($BundleName, $Defaults, $Component, [switch]$DryRun) $true }
+    function Restore-KaanPolicyBundle { param($BundleName, $Values, $Defaults, $Component, [switch]$DryRun) $true }
     function Set-KaanRegistry { param($Path, $Name, $Type, $Value, $Owner, [switch]$DryRun) $true }
     function Get-KaanBackupRoot { $TestDrive }
-    function Get-KaanOriginalBackupFile { param($BackupDirectory, $Filter) $null }
+    function Get-KaanTrustedBackupFile { param($Filter, $Component) $null }
     function Set-KaanBackupFileRestored { param($Path, $Component) $true }
     function Set-KaanTcpGlobalTuning { param([switch]$Undo, [switch]$DryRun) $true }
     function Set-KaanNicLatencyTuning { param([switch]$Undo, [switch]$DryRun) $true }
@@ -72,12 +72,12 @@ Describe "Restore-KaanMmcssTuning" {
     }
 
     It "retires the apply backup so the next apply captures a fresh one" {
-        Mock Get-KaanOriginalBackupFile { [pscustomobject]@{ FullName = (Join-Path $TestDrive 'Policy_MmcssGameTuning_1.json') } }
+        Mock Get-KaanTrustedBackupFile { [pscustomobject]@{ FullName = (Join-Path $TestDrive 'Policy_MmcssGameTuning_1.json') } }
         Mock Set-KaanBackupFileRestored { $true }
 
         Restore-KaanMmcssTuning | Should -BeTrue
 
-        Should -Invoke Get-KaanOriginalBackupFile -Times 1 -Exactly -ParameterFilter { $Filter -eq 'Policy_MmcssGameTuning_*.json' }
+        Should -Invoke Get-KaanTrustedBackupFile -Times 1 -Exactly -ParameterFilter { $Filter -eq 'Policy_MmcssGameTuning_*.json' }
         Should -Invoke Set-KaanBackupFileRestored -Times 1 -Exactly
     }
 

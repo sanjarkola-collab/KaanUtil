@@ -41,14 +41,33 @@
     $tcpBundle   = "NetworkLatency_TcpInterfaces"
     $nicBundle   = "NetworkLatency_NicPower"
 
+    $profilePath = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile'
+    $mmcssValues = @(
+        @{ Path = $profilePath; Name = 'NetworkThrottlingIndex'; Type = 'DWord'; Value = 10 },
+        @{ Path = $profilePath; Name = 'SystemResponsiveness';   Type = 'DWord'; Value = 10 },
+        # Win32PrioritySeparation = 0x26 (38): kisa kuantum + degisken + on plan
+        # artisi 2. Yaygin paylasilan 0x24 (36) YANLISTIR: PsPrioritySeparation
+        # alanini 0 yapar ve on plan artisini tamamen SIFIRLAR.
+        # Kaynak: Atlas win32-priority-separation.yml, PC-Tuning bitmask tablosu.
+        @{ Path = 'HKLM:\SYSTEM\CurrentControlSet\Control\PriorityControl'; Name = 'Win32PrioritySeparation'; Type = 'DWord'; Value = 38 }
+    )
+
     # =========================================================================
     #  GERI ALMA
     # =========================================================================
     if ($Undo) {
         Write-KaanUiLog -Level "INFO" -Component "Network" -Message "Ağ gecikmesi optimizasyonu geri alınıyor..."
         $allOk = $true
+        # Each bundle restores only the values it writes; the TCP and NIC keys are per adapter
+        $tcpPattern = '^HKLM:\\SYSTEM\\CurrentControlSet\\Services\\Tcpip\\Parameters\\Interfaces\\\{[0-9A-Fa-f-]{36}\}$'
+        $nicPattern = '^HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Class\\\{4d36e972-e325-11ce-bfc1-08002be10318\}\\\d{4}$'
+        $bundleDefinitions = @{
+            $mmcssBundle = $mmcssValues
+            $tcpBundle   = @(foreach ($n in @('TcpAckFrequency', 'TCPNoDelay', 'TcpDelAckTicks')) { @{ PathPattern = $tcpPattern; Name = $n; Type = 'DWord' } })
+            $nicBundle   = @(foreach ($n in @('*EEE', 'EnableGreenEthernet', 'PowerSaveMode')) { @{ PathPattern = $nicPattern; Name = $n; Type = 'String' } })
+        }
         foreach ($bundle in @($mmcssBundle, $tcpBundle, $nicBundle)) {
-            $restored = Restore-KaanPolicyBundle -BundleName $bundle -Component "Network" -DryRun:$isDryRun
+            $restored = Restore-KaanPolicyBundle -BundleName $bundle -Values $bundleDefinitions[$bundle] -Component "Network" -DryRun:$isDryRun
             if ($restored -is [bool] -and -not $restored) { $allOk = $false }
         }
         if (-not (Restore-KaanMmcssTuning -DryRun:$isDryRun)) { $allOk = $false }
@@ -57,8 +76,7 @@
         # Set-NetAdapterRss ile taban islemciyi CPU 2'ye tasiyor, geri alma
         # yalnizca kayit defteri demetlerini donduruyordu.
         if (Get-Command Set-NetAdapterRss -ErrorAction SilentlyContinue) {
-            $rssBackupDir = Get-KaanBackupRoot
-            $rssBackup = Get-KaanOriginalBackupFile -BackupDirectory $rssBackupDir -Filter 'NetworkRss_*.json'
+            $rssBackup = Get-KaanTrustedBackupFile -Filter 'NetworkRss_*.json' -Component "Network"
             if ($rssBackup) {
                 try {
                     $rssState = @(Get-Content -LiteralPath $rssBackup.FullName -Raw -Encoding UTF8 | ConvertFrom-Json)
@@ -140,19 +158,8 @@
     }
 
     # =========================================================================
-    #  2. MMCSS  (PLACEBO.md ile hizali degerler)
+    #  2. MMCSS  (PLACEBO.md ile hizali degerler; $mmcssValues yukarida)
     # =========================================================================
-    $profilePath = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile'
-    $mmcssValues = @(
-        @{ Path = $profilePath; Name = 'NetworkThrottlingIndex'; Type = 'DWord'; Value = 10 },
-        @{ Path = $profilePath; Name = 'SystemResponsiveness';   Type = 'DWord'; Value = 10 },
-        # Win32PrioritySeparation = 0x26 (38): kisa kuantum + degisken + on plan
-        # artisi 2. Yaygin paylasilan 0x24 (36) YANLISTIR: PsPrioritySeparation
-        # alanini 0 yapar ve on plan artisini tamamen SIFIRLAR.
-        # Kaynak: Atlas win32-priority-separation.yml, PC-Tuning bitmask tablosu.
-        @{ Path = 'HKLM:\SYSTEM\CurrentControlSet\Control\PriorityControl'; Name = 'Win32PrioritySeparation'; Type = 'DWord'; Value = 38 }
-    )
-
     Set-KaanPolicyBundle -BundleName $mmcssBundle -Values $mmcssValues -Component "Network" -DryRun:$isDryRun | Out-Null
     # Games gorev profilinin tek sahibi Set-KaanMmcssTuning
     if ($OptimizeMmmssGaming -and (Set-KaanMmcssTuning -DryRun:$isDryRun)) {
@@ -182,12 +189,10 @@
             # islemden sonra taban islemci CPU 2'de KALIYORDU.
             # Demet yedekleri kayit defteri icindir; RSS cmdlet tabanli oldugu
             # icin kendi JSON yedegini alir. "Ilk yedek kazanir" sozlesmesi
-            # burada da gecerlidir (Get-KaanOriginalBackupFile).
+            # burada da gecerlidir (Get-KaanTrustedBackupFile).
             if (-not $isDryRun -and @($physicalNics).Count -gt 0) {
-                $rssBackupDir = Get-KaanBackupRoot
                 try {
-                    if (-not (Test-Path -LiteralPath $rssBackupDir)) { New-Item -Path $rssBackupDir -ItemType Directory -Force | Out-Null }
-                    $existingRss = Get-KaanOriginalBackupFile -BackupDirectory $rssBackupDir -Filter 'NetworkRss_*.json'
+                    $existingRss = Get-KaanTrustedBackupFile -Filter 'NetworkRss_*.json' -Component "Network"
                     if ($existingRss) {
                         Write-KaanUiLog -Level "INFO" -Component "Network" -Message "Orijinal RSS yedegi korunuyor (yenisi ALINMADI): $($existingRss.Name)"
                     } else {
@@ -203,8 +208,7 @@
                             }
                         }
                         if ($rssState.Count -gt 0) {
-                            $rssPath = Join-Path $rssBackupDir ("NetworkRss_{0}.json" -f (Get-Date -Format 'yyyyMMdd_HHmmss'))
-                            $rssState | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $rssPath -Encoding UTF8 -ErrorAction Stop
+                            $rssPath = Save-KaanTrustedBackupFile -Name ("NetworkRss_{0}.json" -f (Get-Date -Format 'yyyyMMdd_HHmmss')) -Content (ConvertTo-Json -InputObject @($rssState) -Depth 4) -Component "Network"
                             Write-KaanUiLog -Level "INFO" -Component "Network" -Message "RSS durumu yedeklendi: $rssPath"
                         }
                     }

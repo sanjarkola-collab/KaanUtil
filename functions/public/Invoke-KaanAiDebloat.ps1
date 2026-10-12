@@ -20,8 +20,11 @@
         Paint, Notepad ve Edge icindeki uretken AI ozelliklerini kapatir.
     .PARAMETER DisableOfgbAds
         Kilit ekrani, baslat menusu ve ayarlardaki oneri/reklam yuzeylerini kapatir.
+    .PARAMETER ValuesOnly
+        Hicbir sey yazmadan demetin deger listesini dondurur; Undo-KaanAiDebloat bunu demet tanimi
+        olarak Restore-KaanPolicyBundle -Values'a verir.
     .OUTPUTS
-        [bool]
+        [bool]; -ValuesOnly ile deger listesi.
     #>
     [CmdletBinding()]
     param(
@@ -29,11 +32,14 @@
         [switch]$DisableCopilot = $true,
         [switch]$DisableAppAi = $true,
         [switch]$DisableOfgbAds = $true,
+        [switch]$ValuesOnly,
         [switch]$DryRun
     )
 
     $isDryRun = $DryRun -or ($null -ne $sync -and $sync.DryRun -eq $true)
-    Write-KaanUiLog -Level "INFO" -Component "Debloat" -Message "Windows 11 AI, Recall, Copilot ve Reklam temizliği başlatılıyor..."
+    if (-not $ValuesOnly) {
+        Write-KaanUiLog -Level "INFO" -Component "Debloat" -Message "Windows 11 AI, Recall, Copilot ve Reklam temizliği başlatılıyor..."
+    }
 
     $values = New-Object System.Collections.Generic.List[object]
     $sections = New-Object System.Collections.Generic.List[string]
@@ -103,6 +109,8 @@
         $values.Add(@{ Path = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Search";                Name = "BingSearchEnabled";           Type = "DWord"; Value = 0 })
         $sections.Add("Kilit ekranı, ayarlar ve başlat menüsü reklamları")
     }
+
+    if ($ValuesOnly) { return $values.ToArray() }
 
     if ($values.Count -eq 0) {
         Write-KaanUiLog -Level "WARN" -Component "Debloat" -Message "Hiçbir AI/reklam bölümü seçilmedi; değişiklik yapılmadı."

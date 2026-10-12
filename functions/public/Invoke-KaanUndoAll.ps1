@@ -42,7 +42,7 @@
     Write-Host "  2. Paketle uygulanan altı ASR kuralı ve LSA koruması (durum kaydı varsa)" -ForegroundColor White
     Write-Host "  3. GoodbyeDPI servisi" -ForegroundColor White
     Write-Host "  4. DNS, DoH ve tarayıcı ilkeleri (durum kaydı varsa)" -ForegroundColor White
-    Write-Host "  5. Canary işaret dosyaları" -ForegroundColor White
+    Write-Host "  5. Canary tuzakları ve dosya sistemi denetimi" -ForegroundColor White
     Write-Host "  6. Zamanlayıcı / BCD ayarları (KaanUtil kaydı varsa)" -ForegroundColor White
     Write-Host "  7. StevenBlack hosts kalkanı" -ForegroundColor White
     Write-Host "  Not: Silinmiş Defender istisnaları yalnız CrysisTweaks 'Seçilenleri Geri Al' ile kayıttan geri eklenir; geçici dosyalar geri getirilemez." -ForegroundColor Yellow
@@ -88,17 +88,11 @@
         Restore-KaanDnsState -DryRun:$isDryRun
     })
 
-    Write-Host "`n  [5/7] Canary işaret dosyaları kaldırılıyor..." -ForegroundColor Cyan
+    Write-Host "`n  [5/7] Canary tuzakları kaldırılıyor, denetim ayarı geri yükleniyor..." -ForegroundColor Cyan
+    # Deleting only the record folder left the decoys in the application folders and file
+    # system auditing on; the decommission removes the decoys and restores the audit setting
     [void](Invoke-KaanUndoStep -Label "Canary dosyaları" -Operation {
-        $decoyPath = Join-Path ([Environment]::GetFolderPath([Environment+SpecialFolder]::UserProfile)) ".kaan_canary_vault"
-        if ($isDryRun) {
-            Write-KaanUiLog -Level "INFO" -Component "Canary" -Message "[DryRun] Canary dizini kaldırılacak: $decoyPath"
-            return $true
-        }
-        if (Test-Path -LiteralPath $decoyPath -PathType Container) {
-            Remove-Item -LiteralPath $decoyPath -Recurse -Force -ErrorAction Stop
-        }
-        return $true
+        Invoke-KaanCanarySentry -Decommission -DryRun:$isDryRun
     })
 
     Write-Host "`n  [6/7] Zamanlayıcı / BCD ayarları geri yükleniyor..." -ForegroundColor Cyan

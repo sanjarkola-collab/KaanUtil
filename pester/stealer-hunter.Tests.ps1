@@ -6,6 +6,7 @@
 BeforeAll {
     $script:repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
     . (Join-Path $script:repoRoot "functions\public\Invoke-KaanStealerHunter.ps1")
+    . (Join-Path $script:repoRoot "functions\private\Get-KaanCanaryDecoyPlan.ps1")
     function Write-KaanUiLog { param($Level, $Component, $Message) }
 
     $script:appData = [Environment]::GetFolderPath('ApplicationData')
@@ -132,9 +133,9 @@ Describe "Invoke-KaanStealerHunter canary decoys" {
                 Audited = $true; DeployedUtc = $script:written.ToString('o'); CreatedDirs = @()
             })
         Mock Get-CimInstance { @() } -ParameterFilter { $ClassName -eq 'Win32_Process' }
-        Mock Test-Path { $true } -ParameterFilter { $LiteralPath -like '*canary_manifest.json' -or $LiteralPath -eq $script:decoy }
+        Mock Test-Path { $true } -ParameterFilter { $LiteralPath -like '*canary_manifest*.json' -or $LiteralPath -eq $script:decoy }
         Mock Test-Path { $false } -ParameterFilter { $LiteralPath -like 'HK*' }
-        Mock Get-Content { $manifest } -ParameterFilter { $LiteralPath -like '*canary_manifest.json' }
+        Mock Get-Content { $manifest } -ParameterFilter { $LiteralPath -like '*canary_manifest*.json' }
         Mock Get-Item { [pscustomobject]@{ Length = 64; LastWriteTimeUtc = $script:written } } -ParameterFilter { $LiteralPath -eq $script:decoy }
         Mock Get-FileHash { throw 'a decoy must not be opened' }
 

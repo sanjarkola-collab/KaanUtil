@@ -460,7 +460,7 @@
     "Chip": "hardening",
     "Tags": ["Security", "Reversible"],
     "Risk": "safe",
-    "Source": "functions/public/Invoke-KaanCanarySentry.ps1 (yollar: Get-KaanCanaryDecoyPlan). Denetim alt kategorisi GUID ile ({0CCE921D-69AE-11D9-BED3-505054503030}) açılır; önceki ayar ~/.kaan_canary_vault içine yedeklenir, okunamazsa hiçbir şey değişmez (Kural 4). Geri alma: Invoke-KaanCanarySentry -Decommission.",
+    "Source": "functions/public/Invoke-KaanCanarySentry.ps1 (yollar: Get-KaanCanaryDecoyPlan). Denetim alt kategorisi GUID ile ({0CCE921D-69AE-11D9-BED3-505054503030}) açılır; önceki ayar sertleştirilmiş %ProgramData%\\KaanToolbox\\state\\canary içine yedeklenir, okunamazsa hiçbir şey değişmez (Kural 4). Geri alma: Invoke-KaanCanarySentry -Decommission.",
     "function": "Invoke-KaanCrysisConfigAction",
     "Type": "Checkbox",
     "Order": "1",

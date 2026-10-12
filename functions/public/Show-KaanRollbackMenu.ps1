@@ -54,22 +54,12 @@
                 Read-Host "`n  Devam etmek için ENTER'a basın..."
             }
             "5" {
-                $userProfile = [System.Environment]::GetFolderPath([System.Environment+SpecialFolder]::UserProfile)
-                $decoyDir = Join-Path $userProfile ".kaan_canary_vault"
-                if (Test-Path $decoyDir) {
-                    # DRYRUN'A SAYGI. Bu dal $sync.DryRun'i HIC okumuyordu:
-                    # simulasyon kipinde de dizin KALICI olarak siliniyordu.
-                    # Bu menudeki yedi eylem dali icinde DryRun denetimi
-                    # tasimayan TEK dal buydu; ayni isi yapan
-                    # Invoke-KaanUndoAll.ps1 dogru davranisi zaten uyguluyor.
-                    if ($sync -and $sync.DryRun) {
-                        Write-Host "`n  [DryRun] Canary tuzak dizini kaldirilacakti: $decoyDir" -ForegroundColor Yellow
-                    } else {
-                        Remove-Item -Path $decoyDir -Recurse -Force -ErrorAction SilentlyContinue
-                        Write-Host "`n  Canary tuzak dizini silindi: $decoyDir" -ForegroundColor Green
-                    }
+                # Yalniz kayit klasorunu silmek tuzaklari uygulama klasorlerinde ve dosya sistemi
+                # denetimini acik birakiyordu; -Decommission ikisini de geri alir (DryRun'a uyar).
+                if (Invoke-KaanCanarySentry -Decommission -DryRun:$sync.DryRun) {
+                    Write-Host "`n  Canary tuzakları kaldırıldı." -ForegroundColor Green
                 } else {
-                    Write-Host "`n  Canary tuzak dizini bulunamadı." -ForegroundColor Yellow
+                    Write-Host "`n  Canary tuzakları tam kaldırılamadı; ayrıntı için günlüğe bakın." -ForegroundColor Yellow
                 }
                 Read-Host "  Devam etmek için ENTER'a basın..."
             }

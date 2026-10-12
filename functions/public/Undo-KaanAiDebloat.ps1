@@ -25,7 +25,9 @@
     $isDryRun = $DryRun -or ($null -ne $sync -and $sync.DryRun -eq $true)
     Write-KaanUiLog -Level "INFO" -Component "Debloat" -Message "Windows 11 AI ve reklam ayarları varsayılanlara döndürülüyor..."
 
-    $result = Restore-KaanPolicyBundle -BundleName "AiDebloat" -Component "Debloat" -DryRun:$isDryRun
+    # Demet tanimi: tum bolumler acikken Invoke-KaanAiDebloat'in yazdigi degerler
+    $definition = @(Invoke-KaanAiDebloat -ValuesOnly)
+    $result = Restore-KaanPolicyBundle -BundleName "AiDebloat" -Values $definition -Component "Debloat" -DryRun:$isDryRun
     if ($result -is [bool] -and -not $result) {
         Write-KaanUiLog -Level "ERROR" -Component "Debloat" -Message "AI ve reklam ayarları geri alınamadı; ayrıntı için günlüğe bakın."
         return $false

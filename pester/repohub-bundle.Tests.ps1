@@ -33,13 +33,39 @@ Describe "Get-KaanRepoHubToolPath" {
         Should -Invoke Get-KaanRepoHubPath -Times 0 -Exactly
     }
 
-    It "keeps the previous chain when the archive is not there" {
+    It "uses no unverified module source when the archive is not there" {
         $emptyRoot = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
         $null = New-Item -ItemType Directory -Path $emptyRoot
         Set-TestSync $emptyRoot
+        # A clone and a cached copy that would have been loaded before
+        Mock Get-KaanRepoHubPath { Join-Path $emptyRoot 'HardeningKitty.psm1' }
+        Set-Content -LiteralPath (Join-Path $emptyRoot 'HardeningKitty.psm1') -Value 'function Invoke-HardeningKitty {}'
+        $cache = Join-Path $emptyRoot 'upstream\HardeningKitty'
+        $null = New-Item -ItemType Directory -Path $cache -Force
+        Set-Content -LiteralPath (Join-Path $cache 'HardeningKitty.psm1') -Value 'function Invoke-HardeningKitty {}'
 
-        Get-KaanRepoHubToolPath -Tool 'HardeningKitty' | Should -Be 'MEMORY:https://raw.githubusercontent.com/scipag/HardeningKitty/master/HardeningKitty.psm1'
-        Should -Invoke Get-KaanRepoHubPath -Times 1 -Exactly
+        Get-KaanRepoHubToolPath -Tool 'HardeningKitty' | Should -BeNullOrEmpty
+        Get-KaanRepoHubToolPath -Tool 'PersistenceSniper' | Should -BeNullOrEmpty
+        Should -Invoke Get-KaanRepoHubPath -Times 0 -Exactly
+    }
+
+    It "falls back to the built-in engines instead of loading an unverified module" {
+        $emptyRoot = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
+        $null = New-Item -ItemType Directory -Path $emptyRoot
+        Set-TestSync $emptyRoot
+        function Invoke-KaanPersistenceScan { $true }
+        Mock Invoke-KaanPersistenceScan { $true }
+        Mock Get-KaanSecurityDashboard { [pscustomobject]@{ Score = 1 } }
+        Mock Import-KaanInMemoryModule { $true }
+        Mock Import-Module { }
+
+        Invoke-KaanPersistenceSniper | Should -BeTrue
+        Invoke-KaanHardeningAudit | Should -BeTrue
+
+        Should -Invoke Invoke-KaanPersistenceScan -Times 1 -Exactly
+        Should -Invoke Get-KaanSecurityDashboard -Times 1 -Exactly
+        Should -Invoke Import-KaanInMemoryModule -Times 0 -Exactly
+        Should -Invoke Import-Module -Times 0 -Exactly
     }
 
     It "does not stream from GitHub in offline mode when there is no local copy" {
@@ -48,6 +74,19 @@ Describe "Get-KaanRepoHubToolPath" {
         Set-TestSync $emptyRoot -Offline $true
 
         Get-KaanRepoHubToolPath -Tool 'PersistenceSniper' | Should -BeNullOrEmpty
+    }
+}
+
+Describe "Import-KaanInMemoryModule" {
+    It "downloads and runs nothing when no SHA-256 is pinned" {
+        function Test-KaanUpstreamUrl { param($Url) $true }
+        Mock New-Object { throw 'a download was attempted' } -ParameterFilter { $TypeName -eq 'System.Net.WebClient' }
+        Mock New-Module { throw 'code was run' }
+
+        Import-KaanInMemoryModule -RawUrl 'https://raw.githubusercontent.com/scipag/HardeningKitty/master/HardeningKitty.psm1' -ModuleName 'HardeningKitty' | Should -BeFalse
+
+        Should -Invoke New-Object -Times 0 -Exactly -ParameterFilter { $TypeName -eq 'System.Net.WebClient' }
+        Should -Invoke New-Module -Times 0 -Exactly
     }
 }
 
