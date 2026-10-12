@@ -28,12 +28,16 @@ BeforeAll {
             return
         }
 
+        # The list goes through a file: an environment variable caps at 32767 characters, which a
+        # few hundred absolute paths under a deep checkout (a worktree, for instance) exceed
         $previousPaths = $env:WINUTIL_TEST_PARSE_PATHS
+        $pathListFile = [IO.Path]::GetTempFileName()
         try {
-            $env:WINUTIL_TEST_PARSE_PATHS = @($Path) -join [Environment]::NewLine
+            [IO.File]::WriteAllLines($pathListFile, [string[]]@($Path), [Text.UTF8Encoding]::new($false))
+            $env:WINUTIL_TEST_PARSE_PATHS = $pathListFile
             $parseScript = @'
 $ErrorActionPreference = 'Stop'
-$paths = $env:WINUTIL_TEST_PARSE_PATHS -split "`r?`n" | Where-Object { $_ }
+$paths = [IO.File]::ReadAllLines($env:WINUTIL_TEST_PARSE_PATHS, [Text.Encoding]::UTF8) | Where-Object { $_ }
 $failed = @()
 
 foreach ($path in $paths) {
@@ -59,6 +63,7 @@ if ($failed.Count -gt 0) {
                 throw "Windows PowerShell parser failed:`n$($output | Out-String)"
             }
         } finally {
+            Remove-Item -LiteralPath $pathListFile -Force -ErrorAction SilentlyContinue
             if ($null -eq $previousPaths) {
                 Remove-Item Env:\WINUTIL_TEST_PARSE_PATHS -ErrorAction SilentlyContinue
             } else {
