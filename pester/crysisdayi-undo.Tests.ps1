@@ -31,6 +31,7 @@ BeforeAll {
     function Set-KaanNicLatencyTuning { param([switch]$Undo, [switch]$DryRun, $StatePath) $true }
     function Undo-KaanGamingLatency { param([switch]$DryRun) $true }
     function Optimize-KaanNetworkLatency { param([switch]$Undo, [switch]$DryRun) $true }
+    function Invoke-KaanCanarySentry { param([switch]$DeployDecoys, [switch]$Decommission, [switch]$Status, [switch]$DryRun) $true }
     function Set-KaanSecureDirectory { param($Path, $Component, [switch]$DryRun) $true }
     function Test-KaanTrustedStateFile { param($Path) $true }
 
@@ -254,8 +255,8 @@ Describe "Restore-KaanPowerPlan" {
 
 Describe "Invoke-KaanUndoAll timer/BCD and hosts steps" {
     BeforeEach {
-        # Always -DryRun: the canary step deletes %USERPROFILE%\.kaan_canary_vault for real, a path
-        # TestDrive cannot redirect; the guard mock below fails the test loudly if it ever runs
+        # Always -DryRun; the canary step is a stub, and the guard mock below fails the test loudly if
+        # anything still deletes the old profile vault directly
         $script:previousSync = Get-Variable -Name sync -Scope Global -ValueOnly -ErrorAction SilentlyContinue
         # A form keeps the confirmation prompt away
         $script:sync = [hashtable]::Synchronized(@{ Form = 'test'; DryRun = $false; winutildir = (Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))) })
@@ -285,6 +286,15 @@ Describe "Invoke-KaanUndoAll timer/BCD and hosts steps" {
 
     It "reports a failed hosts removal" {
         Mock Set-KaanHostsShield { $false }
+        Invoke-KaanUndoAll -DryRun | Should -BeFalse
+    }
+
+    It "removes the canary decoys through the decommission, in DryRun too, and reports its failure" {
+        Mock Invoke-KaanCanarySentry { $true }
+        Invoke-KaanUndoAll -DryRun | Should -BeTrue
+        Should -Invoke Invoke-KaanCanarySentry -Times 1 -Exactly -ParameterFilter { $Decommission -and $DryRun }
+
+        Mock Invoke-KaanCanarySentry { $false }
         Invoke-KaanUndoAll -DryRun | Should -BeFalse
     }
 }
