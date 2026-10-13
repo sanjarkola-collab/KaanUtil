@@ -567,14 +567,14 @@
                             },
     "WPFTweaksDisableBitLocker":  {
                                       "Content":  "BitLocker - Devre Dışı",
-                                      "Description":  "BitLocker'ı devre dışı bırakır.",
+                                      "Description":  "BitLocker'ı devre dışı bırakır ve sistem sürücüsünün şifresini çözer. Geri alma, BitLocker Sürücü Şifrelemesi panelini açar: şifrelemeyi kurtarma anahtarını yedekleyerek oradan yeniden başlatın.",
                                       "category":  "Temel İnce Ayarlar",
                                       "panel":  "1",
                                       "InvokeScript":  [
                                                            "Disable-BitLocker -MountPoint $Env:SystemDrive"
                                                        ],
                                       "UndoScript":  [
-                                                         "Enable-BitLocker -MountPoint $Env:SystemDrive"
+                                                         "\r\n      # Re-encrypting needs a protector and a recovery key the user has saved; a silent Enable-BitLocker\r\n      # cannot bind without a protector switch, and one that created a recovery password nobody\r\n      # saw would risk the data. Windows' own wizard makes the user back the key up.\r\n      Write-Host \"BitLocker yeniden etkinlestirme, kurtarma anahtari yedeklenerek Windows sihirbazindan yapilir; BitLocker Surucu Sifrelemesi paneli aciliyor.\"\r\n      Start-Process -FilePath \"$Env:SystemRoot\\System32\\control.exe\" -ArgumentList '/name Microsoft.BitLockerDriveEncryption'\r\n      "
                                                      ]
                                   },
     "WPFTweaksUTC":  {
