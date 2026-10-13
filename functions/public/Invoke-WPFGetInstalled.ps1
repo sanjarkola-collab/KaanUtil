@@ -26,7 +26,9 @@ function Invoke-WPFGetInstalled {
             $source = if ($ManagerPreference -eq "Choco") { "choco" } else { $Checkbox }
             $found = @(Invoke-WinUtilCurrentSystem -CheckBox $source)
         } elseif ($Checkbox -eq "tweaks") {
-            $found = @(Invoke-WinUtilCurrentSystem -CheckBox $Checkbox)
+            # The toggle cache holds what was read when the tab was built; a switch the user turned
+            # off since then would come back as applied
+            $found = @(Invoke-WinUtilCurrentSystem -CheckBox $Checkbox -BypassToggleStatusCache)
         }
 
         Write-WinUtilLog -Component "Install" -Message "Detected $($found.Count) existing item(s) for $Checkbox."
@@ -43,8 +45,16 @@ function Invoke-WPFGetInstalled {
                 }
                 Reset-WPFCheckBoxes -checkboxfilterpattern "WPFInstall*"
             } else {
-                foreach ($name in $Found) {
-                    $sync.$name.ischecked = $true
+                # Ticking a switch fires its Checked handler, which applies the tweak; marking what
+                # is already applied must not apply anything
+                $previousImport = $sync.ImportInProgress
+                $sync.ImportInProgress = $true
+                try {
+                    foreach ($name in $Found) {
+                        $sync.$name.ischecked = $true
+                    }
+                } finally {
+                    $sync.ImportInProgress = $previousImport
                 }
             }
         }

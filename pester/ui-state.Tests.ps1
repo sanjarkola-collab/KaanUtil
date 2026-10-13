@@ -94,7 +94,7 @@ namespace System.Windows.Controls
         param([scriptblock]$ScriptBlock, [hashtable]$Parameters, [switch]$Async)
     }
     function Invoke-WinUtilCurrentSystem {
-        param($CheckBox)
+        param($CheckBox, [switch]$BypassToggleStatusCache)
     }
     function Set-WinUtilTaskbaritem {
         param($state)
@@ -547,5 +547,37 @@ Describe "Invoke-WPFGetInstalled selection state" {
         $jobParameters = $script:capturedGetInstalledParameters
 
         { & $script:capturedGetInstalledScriptBlock @jobParameters } | Should -Throw "detection failed"
+    }
+
+    It "reads the applied tweaks past the toggle cache built with the tab" {
+        Mock Invoke-WinUtilCurrentSystem { @() }
+
+        Invoke-WPFGetInstalled -CheckBox "tweaks"
+        $jobParameters = $script:capturedGetInstalledParameters
+        & $script:capturedGetInstalledScriptBlock @jobParameters
+
+        Should -Invoke Invoke-WinUtilCurrentSystem -Times 1 -Exactly -ParameterFilter { $CheckBox -eq "tweaks" -and $BypassToggleStatusCache }
+    }
+
+    It "ticks an applied switch without letting its handler apply the tweak again" {
+        $record = @{ ImportDuringTick = $null }
+        $toggle = [pscustomobject]@{}
+        $toggle | Add-Member -MemberType ScriptProperty -Name IsChecked -Value { $false } -SecondValue ({ param($value) $record.ImportDuringTick = $sync.ImportInProgress }.GetNewClosure())
+        $script:sync.WPFToggleShowExt = $toggle
+        $script:sync.ImportInProgress = $false
+        Mock Invoke-WinUtilCurrentSystem { @("WPFToggleShowExt") }
+
+        Invoke-WPFGetInstalled -CheckBox "tweaks"
+        $jobParameters = $script:capturedGetInstalledParameters
+        & $script:capturedGetInstalledScriptBlock @jobParameters
+
+        $record.ImportDuringTick | Should -BeTrue
+        $script:sync.ImportInProgress | Should -BeFalse
+    }
+
+    It "drops a switch's cached state when the user moves it" {
+        $source = Get-Content -LiteralPath (Join-Path $script:repoRoot "functions\public\Invoke-WPFUIElements.ps1") -Raw
+
+        ([regex]::Matches($source, '\$sync\.ToggleStatusCache\.Remove\(\$Sender\.name\)')).Count | Should -Be 2
     }
 }

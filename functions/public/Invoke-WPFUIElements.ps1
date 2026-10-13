@@ -247,6 +247,8 @@
                         $sync[$entryInfo.Name].Add_Checked({
                             [System.Object]$Sender = $args[0]
                             Invoke-WPFSelectedCheckboxesUpdate -type "Add" -checkboxName $Sender.name
+                            # The state read at tab build no longer holds once the switch moved
+                            if ($null -ne $sync.ToggleStatusCache) { $sync.ToggleStatusCache.Remove($Sender.name) }
                             # Skip applying tweaks while an import is restoring toggle states
                             if (-not $sync.ImportInProgress) {
                                 # An exception escaping a Checked handler ends ShowDialog
@@ -261,6 +263,7 @@
                         $sync[$entryInfo.Name].Add_Unchecked({
                             [System.Object]$Sender = $args[0]
                             Invoke-WPFSelectedCheckboxesUpdate -type "Remove" -checkboxName $Sender.name
+                            if ($null -ne $sync.ToggleStatusCache) { $sync.ToggleStatusCache.Remove($Sender.name) }
                             # Skip undoing tweaks while an import is restoring toggle states
                             if (-not $sync.ImportInProgress) {
                                 try {
