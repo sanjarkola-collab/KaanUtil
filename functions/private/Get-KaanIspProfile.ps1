@@ -15,6 +15,8 @@ function Get-KaanIspProfile {
     .OUTPUTS
         PSCustomObject: Isp, Profile, Method, Confidence, Hops
     #>
+    # The trace goes to the public anycast resolver 1.1.1.1 to see the ISP's first hops; nothing about this machine is in it
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingComputerNameHardcoded', '', Justification = 'Fixed public trace target 1.1.1.1')]
     [CmdletBinding()]
     param(
         [int]$MaxHops = 4,

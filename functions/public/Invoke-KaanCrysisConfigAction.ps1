@@ -3,6 +3,8 @@
     .SYNOPSIS
         Ping, jitter ve istege bagli indirme hizini salt-okunur olarak olcer.
     #>
+    # 1.1.1.1 is a public anycast resolver pinged as a fixed reference; nothing about this machine is in it
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingComputerNameHardcoded', '', Justification = 'Fixed public reference host 1.1.1.1')]
     [CmdletBinding()]
     param(
         [ValidateRange(2, 20)]
