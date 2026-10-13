@@ -52,6 +52,7 @@ Describe "Import-KaanProfileFunction" {
         $module = Get-Module -Name 'KaanUtil.New-KaanSystemSnapshot'
         @($module.ExportedFunctions.Keys) | Should -Be @('New-KaanSystemSnapshot')
         & $module { [bool](Get-Command -Name Write-KaanUiLog -CommandType Function -ErrorAction SilentlyContinue) } | Should -BeTrue
+        & $module { [bool](Get-Command -Name New-KaanSnapshotDocument -CommandType Function -ErrorAction SilentlyContinue) } | Should -BeTrue
         [bool](Get-Command -Name Write-KaanUiLog -ErrorAction SilentlyContinue) | Should -BeFalse
     }
 

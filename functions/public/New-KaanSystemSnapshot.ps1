@@ -334,24 +334,14 @@
     #  SHA-256 CHECKSUM VE DOSYA YAZIMI
     # =========================================================================
     try {
-        $rawJson = $stateData | ConvertTo-Json -Depth 8
-        $utf8Bytes = [System.Text.Encoding]::UTF8.GetBytes($rawJson)
-        $sha = [System.Security.Cryptography.SHA256]::Create()
-        $hashBytes = $sha.ComputeHash($utf8Bytes)
-        $sha256Hex = [BitConverter]::ToString($hashBytes).Replace('-', '')
-
-        $finalPayload = [ordered]@{
-            Header = [ordered]@{
-                Format        = "KaanUtil-SystemSnapshot-v3"
-                Sha256        = $sha256Hex
-                CreatedAtUtc  = $stateData.TimestampUtc
-                ComputerName  = $stateData.ComputerName
-                IntegrityGate = "SHA256-Strict"
-            }
-            State = $stateData
-        }
-
-        $finalJson = $finalPayload | ConvertTo-Json -Depth 10
+        # The hash covers StateJson, so a snapshot from either PowerShell edition restores in the other
+        $document = New-KaanSnapshotDocument -State $stateData -Format "KaanUtil-SystemSnapshot-v4" -Depth 8 -HeaderInfo ([ordered]@{
+                CreatedAtUtc = $stateData.TimestampUtc
+                ComputerName = $stateData.ComputerName
+            })
+        $sha256Hex = $document.Sha256
+        $finalPayload = $document.Payload
+        $finalJson = $document.Text
 
         # Dizin yoksa olustur
         $parentDir = Split-Path -Path $OutputPath -Parent

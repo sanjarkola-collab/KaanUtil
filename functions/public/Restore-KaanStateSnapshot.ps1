@@ -33,23 +33,22 @@ function Restore-KaanStateSnapshot {
 
     try {
         $rawText = [System.IO.File]::ReadAllText($SnapshotPath, [System.Text.Encoding]::UTF8)
-        $parsed = $rawText | ConvertFrom-Json
-
-        if (-not $parsed.Header -or -not $parsed.State) {
+        # 1. Cryptographic SHA-256 Verification (the state comes only from the verified text)
+        $document = Read-KaanSnapshotDocument -Text $rawText -LegacyDepth 6
+        if ($document.Reason -eq 'format') {
             Write-KaanUiLog -Level "ERROR" -Component "SnapshotRestore" -Message "Gecersiz snapshot formati (Header veya State eksik)."
             return New-KaanResult -Success $false -Changed $false -Message "Gecersiz snapshot formati."
         }
 
-        # 1. Cryptographic SHA-256 Verification
-        $stateJson = $parsed.State | ConvertTo-Json -Depth 6
-        $utf8Bytes = [System.Text.Encoding]::UTF8.GetBytes($stateJson)
-        $sha = [System.Security.Cryptography.SHA256]::Create()
-        $computedHash = [BitConverter]::ToString($sha.ComputeHash($utf8Bytes)).Replace('-', '')
-
-        if ($computedHash -ne $parsed.Header.Sha256) {
+        if (-not $document.Valid) {
             Write-KaanUiLog -Level "ERROR" -Component "SnapshotRestore" -Message "GUVENLIK UYARISI: Snapshot SHA-256 butunlugu bozulmus! Dosya degistirilmis olabilir. Islem durduruldu."
+            if ($document.Legacy) {
+                Write-KaanUiLog -Level "WARN" -Component "SnapshotRestore" -Message "Bu snapshot eski bicimde; yalniz onu alan PowerShell surumu dogrulayabilir. Windows PowerShell 5.1 ile alindiysa powershell.exe, PowerShell 7 ile alindiysa pwsh icinde deneyin."
+            }
             return New-KaanResult -Success $false -Changed $false -Message "SHA-256 butunluk dogrulama hatasi: Guvenlik kapisi islemi durdurdu."
         }
+        $computedHash = $document.Computed
+        $state = $document.State
 
         Write-KaanUiLog -Level "SUCCESS" -Component "SnapshotRestore" -Message "SHA-256 Butunlugu Dogrulandi ($computedHash). Geri yukleme baslatiliyor..."
 
@@ -71,13 +70,13 @@ function Restore-KaanStateSnapshot {
         #        ''    = "okundu, ayar yoktu"    -> sil (dogru davranis).
         # useplatformtick de artik geri yukleniyor; anlik goruntu onu
         # kaydediyordu ama geri alma HIC uygulamiyordu (asimetri).
-        if ($parsed.State.BcdSettings) {
+        if ($state.BcdSettings) {
             $bcdExe = Join-Path $env:SystemRoot "System32\bcdedit.exe"
             if (Test-Path -LiteralPath $bcdExe) {
                 $bcdMap = @(
-                    @{ Value = 'useplatformclock';   Snap = $parsed.State.BcdSettings.UsePlatformClock },
-                    @{ Value = 'disabledynamictick'; Snap = $parsed.State.BcdSettings.DisabledDynamictick },
-                    @{ Value = 'useplatformtick';    Snap = $parsed.State.BcdSettings.UsePlatformTick }
+                    @{ Value = 'useplatformclock';   Snap = $state.BcdSettings.UsePlatformClock },
+                    @{ Value = 'disabledynamictick'; Snap = $state.BcdSettings.DisabledDynamictick },
+                    @{ Value = 'useplatformtick';    Snap = $state.BcdSettings.UsePlatformTick }
                 )
                 $applied = 0
                 $skipped = 0

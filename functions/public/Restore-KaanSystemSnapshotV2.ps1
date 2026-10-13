@@ -72,37 +72,31 @@
     # =========================================================================
     try {
         $rawText = [System.IO.File]::ReadAllText($SnapshotPath, [System.Text.Encoding]::UTF8)
-        $parsed = $rawText | ConvertFrom-Json
+        # SHA-256 butunluk kontrolu; durum yalniz dogrulanan metinden gelir
+        $document = Read-KaanSnapshotDocument -Text $rawText -LegacyDepth 8
     } catch {
         Write-KaanUiLog -Level "ERROR" -Component "SnapshotRestoreV2" -Message "Snapshot dosyasi okunamadi: $($_.Exception.Message)"
         return New-KaanResult -Success $false -Changed $false -Message "Snapshot dosyasi okunamadi."
     }
 
-    if (-not $parsed.Header -or -not $parsed.State) {
+    if ($document.Reason -eq 'format') {
         Write-KaanUiLog -Level "ERROR" -Component "SnapshotRestoreV2" -Message "Gecersiz snapshot formati (Header veya State eksik)."
         return New-KaanResult -Success $false -Changed $false -Message "Gecersiz snapshot formati."
     }
 
-    # SHA-256 butunluk kontrolu
-    try {
-        $stateJson = $parsed.State | ConvertTo-Json -Depth 8
-        $utf8Bytes = [System.Text.Encoding]::UTF8.GetBytes($stateJson)
-        $sha = [System.Security.Cryptography.SHA256]::Create()
-        $computedHash = [BitConverter]::ToString($sha.ComputeHash($utf8Bytes)).Replace('-', '')
-    } catch {
-        Write-KaanUiLog -Level "ERROR" -Component "SnapshotRestoreV2" -Message "SHA-256 hesaplanamadi: $($_.Exception.Message)"
-        return New-KaanResult -Success $false -Changed $false -Message "SHA-256 hesaplama hatasi."
-    }
-
-    if ($computedHash -ne $parsed.Header.Sha256) {
-        Write-KaanUiLog -Level "ERROR" -Component "SnapshotRestoreV2" -Message "GUVENLIK UYARISI: SHA-256 UYUSMUYOR! Beklenen: $($parsed.Header.Sha256) | Hesaplanan: $computedHash"
+    if (-not $document.Valid) {
+        Write-KaanUiLog -Level "ERROR" -Component "SnapshotRestoreV2" -Message "GUVENLIK UYARISI: SHA-256 UYUSMUYOR! Beklenen: $($document.Expected) | Hesaplanan: $($document.Computed)"
         Write-KaanUiLog -Level "ERROR" -Component "SnapshotRestoreV2" -Message "Snapshot dosyasi kurcalanmis olabilir. Islem DURDURULDU."
+        if ($document.Legacy) {
+            Write-KaanUiLog -Level "WARN" -Component "SnapshotRestoreV2" -Message "Bu snapshot eski bicimde; yalniz onu alan PowerShell surumu dogrulayabilir. Windows PowerShell 5.1 ile alindiysa powershell.exe, PowerShell 7 ile alindiysa pwsh icinde deneyin."
+        }
         return New-KaanResult -Success $false -Changed $false -Message "SHA-256 butunluk dogrulama hatasi."
     }
+    $computedHash = $document.Computed
 
     Write-KaanUiLog -Level "SUCCESS" -Component "SnapshotRestoreV2" -Message "SHA-256 Butunlugu Dogrulandi: $computedHash"
 
-    $state = $parsed.State
+    $state = $document.State
     $diffSummary = [System.Collections.Generic.List[string]]::new()
 
     # =========================================================================

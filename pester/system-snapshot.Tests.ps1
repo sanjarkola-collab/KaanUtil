@@ -106,6 +106,7 @@ Describe "Restore-KaanSystemSnapshotV2 absent values and QoS" {
     BeforeAll {
         . (Join-Path $script:repoRoot "functions\public\Restore-KaanSystemSnapshotV2.ps1")
         . (Join-Path $script:repoRoot "functions\private\New-KaanResult.ps1")
+        . (Join-Path $script:repoRoot "functions\private\New-KaanSnapshotDocument.ps1")
         foreach ($name in @('Get-NetQosPolicy', 'Remove-NetQosPolicy', 'New-NetQosPolicy')) {
             New-Item -Path "function:script:$name" -Value ([scriptblock]::Create('[CmdletBinding(SupportsShouldProcess)] param($Name, $DSCPValue, $NetworkProfile, $AppPathNameMatchCondition, $IPProtocolMatchCondition)')) -Force | Out-Null
         }
@@ -223,5 +224,106 @@ Describe "Restore-KaanSystemSnapshotV2 absent values and QoS" {
 
         $script:registry.Count | Should -Be 3
         Should -Invoke Remove-ItemProperty -Times 0 -Exactly
+    }
+
+    It "restores a snapshot in the current format, whose hash covers StateJson" {
+        $nagle = [ordered]@{ InterfaceGuid = $script:guid; TcpAckFrequency = '__ABSENT__'; TCPNoDelay = '__ABSENT__' }
+        $document = New-KaanSnapshotDocument -State (New-TestState -NetworkThrottlingIndex '__ABSENT__' -Nagle $nagle -QosPolicies @()) -Format 'KaanUtil-SystemSnapshot-v4' -Depth 8
+        [System.IO.File]::WriteAllText($script:snapshotPath, $document.Text, [System.Text.UTF8Encoding]::new($true))
+
+        $result = Restore-KaanSystemSnapshotV2 -SnapshotPath $script:snapshotPath
+
+        $result.Success | Should -BeTrue
+        $script:registry.Count | Should -Be 0
+        @($script:livePolicies) | Should -Be @('Corporate-Voice')
+    }
+
+    It "refuses a current-format snapshot whose StateJson was edited" {
+        $document = New-KaanSnapshotDocument -State (New-TestState -NetworkThrottlingIndex '__ABSENT__' -Nagle @() -QosPolicies @()) -Format 'KaanUtil-SystemSnapshot-v4' -Depth 8
+        $edited = $document.Text.Replace('\"__ABSENT__\"', '0')
+        $edited | Should -Not -Be $document.Text
+        [System.IO.File]::WriteAllText($script:snapshotPath, $edited, [System.Text.UTF8Encoding]::new($true))
+
+        (Restore-KaanSystemSnapshotV2 -SnapshotPath $script:snapshotPath).Success | Should -BeFalse
+
+        $script:registry.Count | Should -Be 3
+        Should -Invoke Remove-ItemProperty -Times 0 -Exactly
+    }
+}
+
+# The snapshot is taken by whichever edition runs it: the interface runs on Windows PowerShell 5.1,
+# the profile's snapshot/rollback on PowerShell 7 as well. The state below is what a Turkish machine
+# records: powercfg's "GUID'si", a path with & < >, and a time whose last tick digit is 0.
+Describe "Snapshot integrity across PowerShell editions" {
+    BeforeDiscovery {
+        $script:bothEditions = [bool](Get-Command pwsh.exe -ErrorAction SilentlyContinue) -and [bool](Get-Command powershell.exe -ErrorAction SilentlyContinue)
+    }
+
+    BeforeAll {
+        $script:helper = Join-Path $script:repoRoot 'functions\private\New-KaanSnapshotDocument.ps1'
+        $script:writerScript = Join-Path $TestDrive 'write-snapshot.ps1'
+        $script:readerScript = Join-Path $TestDrive 'read-snapshot.ps1'
+        $stateCode = @'
+$state = [ordered]@{
+    TimestampUtc = [DateTime]::new(2026, 10, 13, 1, 2, 3, [DateTimeKind]::Utc).AddTicks(1234500).ToString('o')
+    PowerPlan    = 'G' + [char]0xFC + [char]0xE7 + ' D' + [char]0xFC + "zeni GUID'si: 381b4222-f694-41f0-9685-ff5bb260df2e  (Dengeli)"
+    RegistryKeys = @([ordered]@{ Path = 'HKLM:\SOFTWARE\A & B <x>'; Value = 1 }, [ordered]@{ Path = 'HKCU:\Y'; Value = '__ABSENT__' })
+}
+'@
+        Set-Content -LiteralPath $script:writerScript -Encoding ASCII -Value (@'
+param([string]$Helper, [string]$Path, [switch]$Legacy)
+. $Helper
+'@ + "`r`n" + $stateCode + "`r`n" + @'
+if ($Legacy) {
+    # The format before StateJson: the hash covered State written out by this edition
+    $header = [ordered]@{ Format = 'KaanUtil-SystemSnapshot-v3'; Sha256 = (Get-KaanSnapshotTextHash -Text ($state | ConvertTo-Json -Depth 8)) }
+    $text = [ordered]@{ Header = $header; State = $state } | ConvertTo-Json -Depth 10
+} else {
+    $text = (New-KaanSnapshotDocument -State $state -Format 'KaanUtil-SystemSnapshot-v4' -Depth 8).Text
+}
+[IO.File]::WriteAllText($Path, $text, [Text.UTF8Encoding]::new($true))
+'@)
+        Set-Content -LiteralPath $script:readerScript -Encoding ASCII -Value (@'
+param([string]$Helper, [string]$Path)
+. $Helper
+'@ + "`r`n" + $stateCode + "`r`n" + @'
+$read = Read-KaanSnapshotDocument -Text ([IO.File]::ReadAllText($Path)) -LegacyDepth 8
+$same = $read.Valid -and $read.State.PowerPlan -ceq $state.PowerPlan -and $read.State.RegistryKeys[0].Path -ceq $state.RegistryKeys[0].Path
+"$($read.Valid)|$($read.Legacy)|$same"
+'@)
+    }
+
+    It "a snapshot written by <Writer> verifies in <Reader> and gives the same state" -Skip:(-not $script:bothEditions) -TestCases @(
+        @{ Writer = 'powershell.exe'; Reader = 'pwsh.exe' }
+        @{ Writer = 'pwsh.exe'; Reader = 'powershell.exe' }
+    ) {
+        $snapshot = Join-Path $TestDrive "current-$Writer.json"
+        & $Writer -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $script:writerScript -Helper $script:helper -Path $snapshot
+
+        & $Reader -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $script:readerScript -Helper $script:helper -Path $snapshot | Should -Be 'True|False|True'
+    }
+
+    It "an old-format snapshot written by <Writer> is still refused in <Reader>, as legacy" -Skip:(-not $script:bothEditions) -TestCases @(
+        @{ Writer = 'powershell.exe'; Reader = 'pwsh.exe' }
+        @{ Writer = 'pwsh.exe'; Reader = 'powershell.exe' }
+    ) {
+        $snapshot = Join-Path $TestDrive "legacy-$Writer.json"
+        & $Writer -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $script:writerScript -Helper $script:helper -Path $snapshot -Legacy
+
+        & $Reader -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $script:readerScript -Helper $script:helper -Path $snapshot | Should -Be 'False|True|False'
+    }
+
+    It "an old-format snapshot written by <Edition> verifies in <Edition>, given ConvertFrom-Json -DateKind" -Skip:(-not $script:bothEditions) -TestCases @(
+        @{ Edition = 'powershell.exe' }
+        @{ Edition = 'pwsh.exe' }
+    ) {
+        $snapshot = Join-Path $TestDrive "legacy-same-$Edition.json"
+        & $Edition -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $script:writerScript -Helper $script:helper -Path $snapshot -Legacy
+        # 5.1 keeps ISO strings as strings; PowerShell 7 needs -DateKind String (7.5+) to write the time as it was
+        $reproducible = $Edition -eq 'powershell.exe' -or
+            (& $Edition -NoProfile -NonInteractive -Command "(Get-Command ConvertFrom-Json).Parameters.ContainsKey('DateKind')") -eq 'True'
+        $expected = if ($reproducible) { 'True|True|True' } else { 'False|True|False' }
+
+        & $Edition -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $script:readerScript -Helper $script:helper -Path $snapshot | Should -Be $expected
     }
 }

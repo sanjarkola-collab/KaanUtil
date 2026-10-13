@@ -88,24 +88,11 @@ function Invoke-KaanStateSnapshot {
     }
 
     try {
-        $rawJson = $stateData | ConvertTo-Json -Depth 6
-        $utf8Bytes = [System.Text.Encoding]::UTF8.GetBytes($rawJson)
-        $sha = [System.Security.Cryptography.SHA256]::Create()
-        $hashBytes = $sha.ComputeHash($utf8Bytes)
-        $sha256Hex = [BitConverter]::ToString($hashBytes).Replace('-', '')
-
-        $finalPayload = [ordered]@{
-            Header = [ordered]@{
-                Format        = "KaanUtil-Snapshot-v2"
-                Sha256        = $sha256Hex
-                CreatedAtUtc  = $stateData.TimestampUtc
-                IntegrityGate = "SHA256-Strict"
-            }
-            State = $stateData
-        }
-
-        $finalJson = $finalPayload | ConvertTo-Json -Depth 7
-        [System.IO.File]::WriteAllText($OutputPath, $finalJson, [System.Text.Encoding]::UTF8)
+        # The hash covers StateJson, so a snapshot from either PowerShell edition restores in the other
+        $document = New-KaanSnapshotDocument -State $stateData -Format "KaanUtil-Snapshot-v3" -Depth 6 -HeaderInfo ([ordered]@{ CreatedAtUtc = $stateData.TimestampUtc })
+        $sha256Hex = $document.Sha256
+        $finalPayload = $document.Payload
+        [System.IO.File]::WriteAllText($OutputPath, $document.Text, [System.Text.Encoding]::UTF8)
 
         Write-KaanUiLog -Level "SUCCESS" -Component "Snapshot" -Message "Sistem durum snapshot kaydedildi (SHA-256: $sha256Hex): $OutputPath"
         return [PSCustomObject]@{
