@@ -115,16 +115,36 @@
                 continue
             }
             try {
-                if ([bool]$item.Existed) {
-                    Set-KaanRegistry -Path $item.Path -Name $item.Name -Type "DWord" -Value ([int]$item.Value) -Owner "OfficeHardening" | Out-Null
+                # Set-KaanRegistry reports a failed write as $false rather than throwing; dropping that
+                # result deleted the record while the policies were still in place
+                $restored = if ([bool]$item.Existed) {
+                    Set-KaanRegistry -Path $item.Path -Name $item.Name -Type "DWord" -Value ([int]$item.Value) -Owner "OfficeHardening"
                 } else {
                     # Onceden YOKTU: geri almada SILINIR. 0 yazmak degeri
                     # olusturur ve ilkeyi kalici kilardi.
-                    Set-KaanRegistry -Path $item.Path -Name $item.Name -Value "<RemoveEntry>" -Owner "OfficeHardening" | Out-Null
+                    Set-KaanRegistry -Path $item.Path -Name $item.Name -Value "<RemoveEntry>" -Owner "OfficeHardening"
+                }
+                if ($restored -is [bool] -and -not $restored) {
+                    $ok = $false
+                    Write-KaanUiLog -Level "ERROR" -Component "OfficeHardening" -Message "Geri alinamadi: $($item.Path)\$($item.Name)"
                 }
             } catch {
                 $ok = $false
                 Write-KaanUiLog -Level "ERROR" -Component "OfficeHardening" -Message "Geri alinamadi ($($item.Path)\$($item.Name)): $($_.Exception.Message)"
+            }
+        }
+
+        # The ASR rules -IncludeAsr turned on go back through the same delegate that applied them
+        if ([bool]$saved.IncludeAsr) {
+            if (Get-Command Undo-KaanEndpointHardening -ErrorAction SilentlyContinue) {
+                $asrUndo = Undo-KaanEndpointHardening -AsrRuleKeys $officeAsrKeys -DryRun:$isDryRun
+                if ($asrUndo -is [bool] -and -not $asrUndo) {
+                    $ok = $false
+                    Write-KaanUiLog -Level "WARN" -Component "OfficeHardening" -Message "Office ASR kurallari geri alinamadi."
+                }
+            } else {
+                $ok = $false
+                Write-KaanUiLog -Level "WARN" -Component "OfficeHardening" -Message "Undo-KaanEndpointHardening bulunamadi; Office ASR kurallari geri alinmadi."
             }
         }
 
@@ -147,8 +167,27 @@
     }
 
     # Degisiklikten ONCE mevcut durumu al. Yazilamazsa HICBIR SEY uygulanmaz.
+    # First record wins. Snapshotting again on a second apply recorded the hardened values as the
+    # originals, and undo then wrote them back; values recorded earlier are kept, only new ones added.
     $snapshot = [System.Collections.Generic.List[object]]::new()
+    $recordedKeys = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
+    $previousIncludeAsr = $false
+    if (Test-Path -LiteralPath $StatePath -PathType Leaf) {
+        try {
+            $previous = Get-Content -LiteralPath $StatePath -Raw -Encoding UTF8 | ConvertFrom-Json -ErrorAction Stop
+        } catch {
+            Write-KaanUiLog -Level "ERROR" -Component "OfficeHardening" -Message "Mevcut geri alma kaydi okunamadi; uzerine yazilmadi ve HICBIR ayar degistirilmedi: $($_.Exception.Message)"
+            return $false
+        }
+        $previousIncludeAsr = [bool]$previous.IncludeAsr
+        foreach ($entry in @($previous.Entries)) {
+            if ($null -eq $entry) { continue }
+            $snapshot.Add($entry)
+            [void]$recordedKeys.Add(("{0}|{1}" -f $entry.Path, $entry.Name))
+        }
+    }
     foreach ($t in $targets) {
+        if ($recordedKeys.Contains(("{0}|{1}" -f $t.Path, $t.Name))) { continue }
         $existed = $false
         $current = $null
         try {
@@ -168,9 +207,10 @@
             New-Item -ItemType Directory -Path $directory -Force -ErrorAction Stop | Out-Null
         }
         ([pscustomobject]@{
-            Version   = 1
-            UpdatedAt = (Get-Date).ToString('o')
-            Entries   = $snapshot.ToArray()
+            Version    = 1
+            UpdatedAt  = (Get-Date).ToString('o')
+            IncludeAsr = ($IncludeAsr -or $previousIncludeAsr)
+            Entries    = $snapshot.ToArray()
         } | ConvertTo-Json -Depth 6) | Set-Content -LiteralPath $StatePath -Encoding UTF8 -ErrorAction Stop
     } catch {
         Write-KaanUiLog -Level "ERROR" -Component "OfficeHardening" -Message "Geri alma kaydi yazilamadi; HICBIR ayar degistirilmedi: $($_.Exception.Message)"

@@ -143,7 +143,8 @@ Describe "Show-KaanSecurityMenu undo entries" {
         @{ Choice = '19'; Command = 'Undo-KaanRansomwareShield' },
         @{ Choice = '20'; Command = 'Undo-KaanLolbasShield' },
         @{ Choice = '23'; Command = 'Undo-KaanBrowserSessionShield' },
-        @{ Choice = '24'; Command = 'Undo-KaanCanaryShield' }
+        @{ Choice = '24'; Command = 'Undo-KaanCanaryShield' },
+        @{ Choice = '25'; Command = 'Invoke-KaanOfficeHardening' }
     ) {
         $ast = [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $script:repoRoot "functions\public\Show-KaanSecurityMenu.ps1"), [ref]$null, [ref]$null)
         $switch = $ast.Find({ param($n) $n -is [System.Management.Automation.Language.SwitchStatementAst] }, $true)
@@ -151,6 +152,14 @@ Describe "Show-KaanSecurityMenu undo entries" {
         $clause.Count | Should -Be 1
         $calls = @($clause[0].Item2.FindAll({ param($n) $n -is [System.Management.Automation.Language.CommandAst] }, $true) | ForEach-Object { $_.GetCommandName() })
         $calls | Should -Contain $Command
+    }
+
+    It "asks the Office hardening for its undo on 25" {
+        $ast = [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $script:repoRoot "functions\public\Show-KaanSecurityMenu.ps1"), [ref]$null, [ref]$null)
+        $switch = $ast.Find({ param($n) $n -is [System.Management.Automation.Language.SwitchStatementAst] }, $true)
+        $clause = @($switch.Clauses | Where-Object { $_.Item1.Value -eq '25' })
+        $call = $clause[0].Item2.Find({ param($n) $n -is [System.Management.Automation.Language.CommandAst] -and $n.GetCommandName() -eq 'Invoke-KaanOfficeHardening' }, $true)
+        @($call.CommandElements | Where-Object { $_ -is [System.Management.Automation.Language.CommandParameterAst] } | ForEach-Object { $_.ParameterName }) | Should -Contain 'Undo'
     }
 }
 
