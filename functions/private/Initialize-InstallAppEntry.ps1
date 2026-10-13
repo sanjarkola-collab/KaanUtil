@@ -44,7 +44,9 @@ function Initialize-InstallAppEntry {
         $icon.SetResourceReference([Windows.FrameworkElement]::HeightProperty, "AppEntryIconSize")
         $icon.Margin = New-Object Windows.Thickness(0, 0, 8, 0)
         $fallback = New-Object Windows.Controls.TextBlock
-        $fallback.Text = $app.content.TrimStart(".").Substring(0, 1).ToUpper()
+        # An empty name made Substring throw and the card was never drawn; the helper also upper-cases
+        # invariantly, so "iTunes" gives "IT" and not a dotted capital I under tr-TR
+        $fallback.Text = Get-KaanAppGlyphText -Name $app.content
         $fallback.FontWeight = "Bold"; $fallback.HorizontalAlignment = "Center"; $fallback.VerticalAlignment = "Center"
         $fallback.SetResourceReference([Windows.Controls.TextBlock]::FontSizeProperty, "AppEntryFontSize")
         $fallback.SetResourceReference([Windows.Controls.TextBlock]::ForegroundProperty, "ToggleButtonOnColor")
