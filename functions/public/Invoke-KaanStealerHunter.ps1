@@ -379,7 +379,7 @@
                     $changed = $false
                     if ($null -ne $item.PSObject.Properties['LastWriteUtc'] -and $null -ne $item.Length) {
                         $current = Get-Item -LiteralPath $cPath -Force -ErrorAction SilentlyContinue
-                        $changed = $current -and (($current.Length -ne [long]$item.Length) -or ($current.LastWriteTimeUtc.ToString('o') -ne [string]$item.LastWriteUtc))
+                        $changed = $current -and (($current.Length -ne [long]$item.Length) -or ($current.LastWriteTimeUtc.ToString('o') -ne (ConvertTo-KaanRoundtripUtcText $item.LastWriteUtc)))
                     } elseif (-not [string]::IsNullOrWhiteSpace([string]$item.Hash)) {
                         # Older manifests carry a hash; those decoys have no audit rule to trip
                         $changed = (Get-FileHash -LiteralPath $cPath -Algorithm SHA256 -ErrorAction SilentlyContinue).Hash -ne [string]$item.Hash

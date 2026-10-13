@@ -7,6 +7,7 @@ BeforeAll {
     $script:repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
     . (Join-Path $script:repoRoot "functions\public\Invoke-KaanStealerHunter.ps1")
     . (Join-Path $script:repoRoot "functions\private\Get-KaanCanaryDecoyPlan.ps1")
+    . (Join-Path $script:repoRoot "functions\private\ConvertTo-KaanRoundtripUtcText.ps1")
     function Write-KaanUiLog { param($Level, $Component, $Message) }
 
     $script:appData = [Environment]::GetFolderPath('ApplicationData')
@@ -165,6 +166,13 @@ Describe "Invoke-KaanStealerHunter canary decoys" {
 
         @(Invoke-KaanStealerHunter | ForEach-Object Target) | Should -Contain 'Telegram tdata (Degistirilmis)'
         Should -Invoke Get-FileHash -Times 0 -Exactly
+    }
+
+    It "does not report an untouched decoy as changed" {
+        # PowerShell 7 reads the manifest's ISO time back as a DateTime; [string] of it never matched
+        Mock Get-WinEvent { throw [System.Exception]::new('none') }
+
+        @(Invoke-KaanStealerHunter | ForEach-Object Target) | Should -Not -Contain 'Telegram tdata (Degistirilmis)'
     }
 }
 

@@ -7,6 +7,7 @@
 BeforeAll {
     $script:repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
     . (Join-Path $script:repoRoot "functions\private\Get-KaanCanaryDecoyPlan.ps1")
+    . (Join-Path $script:repoRoot "functions\private\ConvertTo-KaanRoundtripUtcText.ps1")
     . (Join-Path $script:repoRoot "functions\public\Invoke-KaanCanarySentry.ps1")
     function Write-KaanUiLog { param($Level, $Component, $Message) }
     function Invoke-KaanNativeTool { param($FilePath, $Arguments, $Component, $What, [switch]$DryRun) }

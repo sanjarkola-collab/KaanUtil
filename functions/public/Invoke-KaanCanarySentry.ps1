@@ -182,7 +182,7 @@ function Invoke-KaanCanarySentry {
                     # program installed since then wrote its own file there.
                     $file = Get-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue
                     $unchanged = $null -ne $file -and $null -ne $item.Length -and $file.Length -eq [long]$item.Length -and
-                        $file.LastWriteTimeUtc.ToString('o') -eq [string]$item.LastWriteUtc
+                        $file.LastWriteTimeUtc.ToString('o') -eq (ConvertTo-KaanRoundtripUtcText $item.LastWriteUtc)
                     if (-not $unchanged) {
                         Write-KaanUiLog -Level "WARN" -Component "CanarySentry" -Message "Dosya tuzak yerlestirildiginden beri degismis (sonradan kurulan bir programin gercek dosyasi olabilir); silinmedi: $path"
                         continue
@@ -383,7 +383,7 @@ function Invoke-KaanCanarySentry {
             # since the last run may have replaced it, and -Decommission deletes what is recorded
             $present = Get-Item -LiteralPath $t.Path -Force -ErrorAction SilentlyContinue
             if ($present -and -not ($previous -and $previous.PSObject.Properties['CreatedDirs'] -and $null -ne $previous.Length -and
-                    $present.Length -eq [long]$previous.Length -and $present.LastWriteTimeUtc.ToString('o') -eq [string]$previous.LastWriteUtc)) {
+                    $present.Length -eq [long]$previous.Length -and $present.LastWriteTimeUtc.ToString('o') -eq (ConvertTo-KaanRoundtripUtcText $previous.LastWriteUtc))) {
                 Write-KaanUiLog -Level "WARN" -Component "CanarySentry" -Message "$($t.Name): yoldaki dosya tuzak degil (gercek program dosyasi olabilir); dokunulmadi ve kaydedilmedi: $($t.Path)"
                 continue
             }
