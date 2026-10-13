@@ -1,6 +1,7 @@
 function Invoke-WinUtilISORefreshUSBDrives {
     $combo    = $sync["WPFWin11ISOUSBDriveComboBox"]
-    $removable = @(Get-Disk | Where-Object { $_.BusType -eq "USB" } | Sort-Object Number)
+    # A USB-attached disk that holds the running system or the boot partition is never offered
+    $removable = @(Get-Disk | Where-Object { $_.BusType -eq "USB" -and -not $_.IsSystem -and -not $_.IsBoot } | Sort-Object Number)
 
     $combo.Items.Clear()
 
@@ -30,6 +31,35 @@ function Get-WinUtilFreeDriveLetter {
     $used = (Get-PSDrive -PSProvider FileSystem).Name
     foreach ($c in [char[]](68..90)) {
         if ($used -notcontains [string]$c) { return $c }
+    }
+    return $null
+}
+
+function Test-WinUtilISOUSBTarget {
+    <#
+    .SYNOPSIS
+        Checks that disk number N is still the USB disk the user picked. Returns $null when it is,
+        otherwise the reason in Turkish.
+    .DESCRIPTION
+        The list is read when "USB" or "Yenile" is pressed, and diskpart cleans by number alone.
+        A stick pulled out and another USB disk plugged in can take the same number, and the
+        confirmation still shows the old name; this check runs before the confirmation and again
+        before every clean.
+    .PARAMETER Expected
+        The disk as listed: Number, UniqueId, SerialNumber, Size, FriendlyName.
+    #>
+    param([Parameter(Mandatory)]$Expected)
+
+    $live = Get-Disk -Number $Expected.Number -ErrorAction SilentlyContinue
+    if (-not $live) {
+        return "Disk $($Expected.Number) artik bagli degil; listeyi yenileyip yeniden secin."
+    }
+    if ([string]$live.BusType -ne 'USB' -or $live.IsSystem -or $live.IsBoot) {
+        return "Disk $($Expected.Number) USB veri diski degil (sistem ya da onyukleme diski); silinmedi."
+    }
+    if ([string]$live.UniqueId -ne [string]$Expected.UniqueId -or [string]$live.SerialNumber -ne [string]$Expected.SerialNumber -or
+        [uint64]$live.Size -ne [uint64]$Expected.Size -or [string]$live.FriendlyName -ne [string]$Expected.FriendlyName) {
+        return "Disk $($Expected.Number) listelendiginden beri degismis (simdi: $($live.FriendlyName)); listeyi yenileyip yeniden secin."
     }
     return $null
 }
@@ -76,6 +106,20 @@ function Invoke-WinUtilISOWriteUSB {
 
     $diskNum = $targetDisk.Number
     $sizeGB  = [math]::Round($targetDisk.Size / 1GB, 1)
+    $expectedDisk = [pscustomobject]@{
+        Number       = $targetDisk.Number
+        UniqueId     = [string]$targetDisk.UniqueId
+        SerialNumber = [string]$targetDisk.SerialNumber
+        Size         = [uint64]$targetDisk.Size
+        FriendlyName = [string]$targetDisk.FriendlyName
+    }
+
+    $targetProblem = Test-WinUtilISOUSBTarget -Expected $expectedDisk
+    if ($targetProblem) {
+        Write-WinUtilISOLog -Level "WARN" -Message $targetProblem
+        Show-WinUtilMessage -Message $targetProblem -Title "USB Drive Changed" -Button "OK" -Icon "Warning" | Out-Null
+        return
+    }
 
     $confirm = Show-WinUtilMessage -Message "ALL data on Disk $diskNum ($($targetDisk.FriendlyName), $sizeGB GB) will be PERMANENTLY ERASED.`n`nAre you sure you want to continue?" -Title "Confirm USB Erase" -Button "YesNo" -Icon "Warning"
     if ($confirm -ne "Yes") {
@@ -84,16 +128,21 @@ function Invoke-WinUtilISOWriteUSB {
     }
 
     Start-WinUtilJob -Name "USB write" -Description "Writing USB drive" -Parameters @{
-        DiskNumber  = $diskNum
-        ContentsDir = $contentsDir
+        DiskNumber   = $diskNum
+        ContentsDir  = $contentsDir
+        ExpectedDisk = $expectedDisk
     } -ScriptBlock {
-        param($DiskNumber, $contentsDir)
+        param($DiskNumber, $contentsDir, $ExpectedDisk)
 
         Invoke-WPFUIThread -ScriptBlock { $sync["WPFWin11ISOWriteUSBButton"].IsEnabled = $false }
 
         try {
             Write-WinUtilISOLog "Starting USB write to Disk $DiskNumber..."
             Step-WinUtilJob -Status "Formatting USB drive..." -Percent 10
+
+            # The disk may have changed between the confirmation and now; diskpart cleans by number
+            $targetProblem = Test-WinUtilISOUSBTarget -Expected $ExpectedDisk
+            if ($targetProblem) { throw $targetProblem }
 
             # Phase 1: Clean disk via diskpart (retry once if the drive is not yet ready)
             $dpFile1 = Join-Path $env:TEMP "winutil_diskpart_$(Get-Random).txt"
@@ -107,6 +156,8 @@ function Invoke-WinUtilISOWriteUSB {
                 Write-WinUtilISOLog "Disk $DiskNumber was not ready; waiting 5 seconds and retrying clean..."
                 Start-Sleep -Seconds 5
                 Update-Disk -Number $DiskNumber
+                $targetProblem = Test-WinUtilISOUSBTarget -Expected $ExpectedDisk
+                if ($targetProblem) { throw $targetProblem }
                 $dpFile1b = Join-Path $env:TEMP "winutil_diskpart_$(Get-Random).txt"
                 "select disk $DiskNumber`nclean`nexit" | Set-Content -Path $dpFile1b -Encoding ASCII
                 diskpart /s $dpFile1b | Where-Object { $_ -match '\S' } | ForEach-Object { Write-WinUtilISOLog "  diskpart: $_" }
