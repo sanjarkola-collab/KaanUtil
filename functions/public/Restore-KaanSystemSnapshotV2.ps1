@@ -241,10 +241,22 @@
     }
 
     # --- 6. NIC adapter diff ---
+    # Same test as the restore below: a property is listed only when its adapter is there, its live
+    # value can be read and its RegistryValue differs. Listing every recorded property made a snapshot
+    # taken a minute earlier report changes, and "nothing to do" could never be reached.
     if ($state.NetworkAdapterProps -and $state.NetworkAdapterProps.Count -gt 0) {
         foreach ($adapterSnap in $state.NetworkAdapterProps) {
-            foreach ($propSnap in $adapterSnap.Properties) {
-                $diffSummary.Add("  [NIC] $($adapterSnap.AdapterName)/$($propSnap.DisplayName) -> Snapshot: '$($propSnap.DisplayValue)'")
+            try {
+                if (-not (Get-NetAdapter -Name $adapterSnap.AdapterName -ErrorAction SilentlyContinue)) { continue }
+                foreach ($propSnap in $adapterSnap.Properties) {
+                    $currentProp = Get-NetAdapterAdvancedProperty -Name $adapterSnap.AdapterName -RegistryKeyword $propSnap.RegistryKeyword -ErrorAction SilentlyContinue
+                    if ($currentProp -and (@($currentProp.RegistryValue) -join ',') -ne (@($propSnap.RegistryValue) -join ',')) {
+                        $diffSummary.Add("  [NIC] $($adapterSnap.AdapterName)/$($propSnap.DisplayName): '$($currentProp.DisplayValue)' -> '$($propSnap.DisplayValue)'")
+                    }
+                }
+            } catch {
+                # Only the preview diff; the restore reads the adapter again and reports a failure itself
+                Write-Verbose "Ag adaptoru okunamadi ($($adapterSnap.AdapterName)): $($_.Exception.Message)"
             }
         }
     }

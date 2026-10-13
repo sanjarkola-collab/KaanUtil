@@ -110,6 +110,9 @@ Describe "Restore-KaanSystemSnapshotV2 absent values and QoS" {
         foreach ($name in @('Get-NetQosPolicy', 'Remove-NetQosPolicy', 'New-NetQosPolicy')) {
             New-Item -Path "function:script:$name" -Value ([scriptblock]::Create('[CmdletBinding(SupportsShouldProcess)] param($Name, $DSCPValue, $NetworkProfile, $AppPathNameMatchCondition, $IPProtocolMatchCondition)')) -Force | Out-Null
         }
+        foreach ($name in @('Get-NetAdapter', 'Get-NetAdapterAdvancedProperty', 'Set-NetAdapterAdvancedProperty')) {
+            New-Item -Path "function:script:$name" -Value ([scriptblock]::Create('[CmdletBinding()] param($Name, $RegistryKeyword, $RegistryValue)')) -Force | Out-Null
+        }
 
         # The file New-KaanSystemSnapshot writes, with the hash Restore-KaanSystemSnapshotV2 checks
         function script:Write-TestSnapshot {
@@ -248,6 +251,52 @@ Describe "Restore-KaanSystemSnapshotV2 absent values and QoS" {
 
         $script:registry.Count | Should -Be 3
         Should -Invoke Remove-ItemProperty -Times 0 -Exactly
+    }
+
+    Context "network adapter properties" {
+        BeforeEach {
+            # Nothing but one recorded NIC property to compare: registry values unread, QoS unknown
+            $state = New-TestState -NetworkThrottlingIndex $null -Nagle @() -QosPolicies $null
+            $state.NetworkAdapterProps = @([ordered]@{
+                    AdapterName = 'Ethernet'
+                    Properties  = @([ordered]@{ DisplayName = 'Flow Control'; RegistryKeyword = '*FlowControl'; DisplayValue = 'Disabled'; RegistryValue = @('0') })
+                })
+            Write-TestSnapshot -Path $script:snapshotPath -State $state
+            $script:liveFlowControl = '0'
+            Mock Get-NetAdapter { [pscustomobject]@{ Name = $Name } } -ParameterFilter { $Name -eq 'Ethernet' }
+            Mock Get-NetAdapterAdvancedProperty {
+                [pscustomobject]@{ RegistryValue = @($script:liveFlowControl); DisplayValue = $(if ($script:liveFlowControl -eq '0') { 'Disabled' } else { 'Rx & Tx Enabled' }) }
+            } -ParameterFilter { $RegistryKeyword -eq '*FlowControl' }
+            Mock Set-NetAdapterAdvancedProperty { $script:liveFlowControl = [string]@($RegistryValue)[0] }
+        }
+
+        It "previews nothing when the property still has its snapshot value" {
+            $result = Restore-KaanSystemSnapshotV2 -SnapshotPath $script:snapshotPath -DryRun
+
+            $result.Changed | Should -BeFalse
+            $result.Message | Should -Be 'Sistem zaten snapshot durumunda.'
+            Should -Invoke Write-Host -Times 0 -Exactly -ParameterFilter { "$Object" -like '*`[NIC`]*' }
+            Should -Invoke Set-NetAdapterAdvancedProperty -Times 0 -Exactly
+        }
+
+        It "previews a changed property and the restore sets it back" {
+            $script:liveFlowControl = '3'
+
+            (Restore-KaanSystemSnapshotV2 -SnapshotPath $script:snapshotPath -DryRun).Message | Should -BeLike '*1 degisiklik*'
+            Should -Invoke Write-Host -Times 1 -Exactly -ParameterFilter { "$Object" -eq "  [NIC] Ethernet/Flow Control: 'Rx & Tx Enabled' -> 'Disabled'" }
+            Should -Invoke Set-NetAdapterAdvancedProperty -Times 0 -Exactly
+
+            (Restore-KaanSystemSnapshotV2 -SnapshotPath $script:snapshotPath).Changed | Should -BeTrue
+            Should -Invoke Set-NetAdapterAdvancedProperty -Times 1 -Exactly -ParameterFilter { $RegistryKeyword -eq '*FlowControl' -and [string]@($RegistryValue)[0] -eq '0' }
+            $script:liveFlowControl | Should -Be '0'
+        }
+
+        It "previews nothing for an adapter that is gone, which the restore skips" {
+            Mock Get-NetAdapter { } -ParameterFilter { $Name -eq 'Ethernet' }
+
+            (Restore-KaanSystemSnapshotV2 -SnapshotPath $script:snapshotPath -DryRun).Message | Should -Be 'Sistem zaten snapshot durumunda.'
+            Should -Invoke Get-NetAdapterAdvancedProperty -Times 0 -Exactly
+        }
     }
 }
 
