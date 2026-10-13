@@ -18,6 +18,12 @@ function Set-WinUtilDNS {
         return $true
     }
 
+    # The tweak engine guards each tweak, but the DNS step of "Tweakleri Uygula" comes here
+    # directly; without this it rewrote every adapter's DNS with the DryRun switch on
+    if (Test-KaanDryRunBlocked -Action "DNS: $DNSProvider" -Detail "etkin baglantilarin DNS'i $DNSProvider yapilacak") {
+        return $true
+    }
+
     try {
         $Adapters = Get-NetAdapter | Where-Object {$_.Status -eq "Up"}
         Write-Host "Ensuring DNS is set to $DNSProvider on the following interfaces:"

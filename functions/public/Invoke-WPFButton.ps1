@@ -73,8 +73,9 @@
         "WPFInstall" { "kurulacak uygulamalar: " + (@($sync.selectedApps) -join ", ") }
         "WPFUninstall" { "kaldirilacak uygulamalar: " + (@($sync.selectedApps) -join ", ") }
         "WPFInstallUpgrade" { "yuklu tum paketler guncellenecek ($($sync.preferences.packagemanager))" }
-        "WPFtweaksbutton" { "uygulanacak ayarlar: " + (@($sync.selectedTweaks) -join ", ") }
-        "WPFundoall" { "geri alinacak ayarlar: " + (@($sync.selectedTweaks) -join ", ") }
+        # Spelled as the XAML x:Name; this switch is case-sensitive
+        "WPFTweaksbutton" { "uygulanacak ayarlar: " + (@($sync.selectedTweaks) -join ", ") }
+        "WPFUndoall" { "geri alinacak ayarlar: " + (@($sync.selectedTweaks) -join ", ") }
         "WPFAddUltPerf" { "Nihai Performans guc plani eklenecek" }
         "WPFRemoveUltPerf" { "Nihai Performans guc plani kaldirilacak" }
         "WPFUpdatesdefault" { "Windows Update varsayilanlari geri yuklenecek" }

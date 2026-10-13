@@ -273,3 +273,48 @@ Describe "Invoke-WPFCrysisSelectAll" -Skip:([System.Threading.Thread]::CurrentTh
         @($script:selectedKeys | Where-Object { $shipped.$_.ExclusiveGroup -in @("GoodbyeDPI Profili", "DNS Yapilandirmasi", "Sysmon Kural Seti") }) | Should -BeNullOrEmpty
     }
 }
+
+# The DryRun plan switch is case-sensitive; labels spelled "WPFtweaksbutton" and "WPFundoall"
+# never matched the XAML names, so "Tweakleri Uygula" skipped the DryRun block entirely.
+Describe "Case-sensitive button switches" {
+    It "names only buttons that exist with exactly that spelling" {
+        $known = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+        $xaml = [IO.File]::ReadAllText((Join-Path $script:repoRoot "xaml\inputXML.xaml"))
+        foreach ($match in [regex]::Matches($xaml, '(?<![\w:])(?:x:)?Name="(WPF[^"]+)"')) { [void]$known.Add($match.Groups[1].Value) }
+        foreach ($file in Get-ChildItem -LiteralPath (Join-Path $script:repoRoot "config") -Filter *.json) {
+            $config = Get-Content -LiteralPath $file.FullName -Raw -Encoding UTF8 | ConvertFrom-Json
+            foreach ($property in $config.PSObject.Properties) { [void]$known.Add($property.Name) }
+        }
+
+        $ast = [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $script:repoRoot "functions\public\Invoke-WPFButton.ps1"), [ref]$null, [ref]$null)
+        $switches = @($ast.FindAll({ param($node) $node -is [System.Management.Automation.Language.SwitchStatementAst] -and $node.Flags.HasFlag([System.Management.Automation.Language.SwitchFlags]::CaseSensitive) }, $true))
+        $switches.Count | Should -BeGreaterThan 0
+        $labels = @($switches | ForEach-Object { $_.Clauses } | ForEach-Object { $_.Item1 } |
+            Where-Object { $_ -is [System.Management.Automation.Language.StringConstantExpressionAst] -and $_.Value.StartsWith('WPF', [StringComparison]::Ordinal) } |
+            ForEach-Object { $_.Value })
+
+        $labels | Should -Contain 'WPFTweaksbutton'
+        @($labels | Where-Object { -not $known.Contains($_) }) | Should -BeNullOrEmpty
+    }
+}
+
+Describe "Set-WinUtilDNS in DryRun" {
+    BeforeAll {
+        . (Join-Path $script:repoRoot "functions\private\Set-WinUtilDNS.ps1")
+    }
+
+    BeforeEach {
+        $script:sync = [Hashtable]::Synchronized(@{ DryRun = $true; configs = @{ dns = @{} } })
+        Mock Write-WinUtilLog { }
+        Mock Get-NetAdapter { throw 'DryRun must not read or change adapters' }
+    }
+
+    AfterEach { Remove-Variable -Name sync -Scope Script -ErrorAction SilentlyContinue }
+
+    It "changes no adapter's DNS and lets the tweak run go on" {
+        Set-WinUtilDNS -DNSProvider "Cloudflare" | Should -BeTrue
+
+        Should -Invoke Get-NetAdapter -Times 0 -Exactly
+        Should -Invoke Write-WinUtilLog -ParameterFilter { $Component -eq 'DryRun' -and $Message -like '*DNS: Cloudflare*' }
+    }
+}

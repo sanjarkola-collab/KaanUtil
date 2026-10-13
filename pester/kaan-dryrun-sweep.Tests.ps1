@@ -51,7 +51,7 @@ BeforeDiscovery {
 
     # Buttons whose workflows come from upstream WinUtil and have no DryRun of their own
     $script:workButtonCases = @(
-        "WPFInstall", "WPFUninstall", "WPFInstallUpgrade", "WPFtweaksbutton", "WPFundoall",
+        "WPFInstall", "WPFUninstall", "WPFInstallUpgrade", "WPFTweaksbutton", "WPFUndoall",
         "WPFAddUltPerf", "WPFRemoveUltPerf", "WPFUpdatesdefault", "WPFUpdatesdisable", "WPFUpdatessecurity",
         "WPFInstallSelectedAppx", "WPFRemoveSelectedAppx"
     ) | ForEach-Object { @{ Button = $_ } }
