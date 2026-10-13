@@ -16,7 +16,9 @@ function Invoke-WPFFixesUpdate {
         6. Deletes the Windows Update Log
         7. (Aggressive Only) Resets the Security Descriptors on the Windows Update Services
         8. Reregisters the BITS and Windows Update DLLs
-        9. Removes the WSUS client settings
+        9. Removes the WSUS client settings and the named Windows Update policy values
+           (Aggressive Only) Exports, then deletes the Policies hives, the local GPO folders and
+           the security policy; without a complete export nothing of these is touched
         10. Resets WinSock
         11. Gets and deletes all BITS jobs
         12. Sets the startup type of the Windows Update Services then starts them
@@ -137,30 +139,50 @@ function Invoke-WPFFixesUpdate {
     Remove-ItemProperty -Path "HKLM:\SOFTWARE\Microsoft\WindowsUpdate\UX\Settings" -Name "BranchReadinessLevel" -ErrorAction SilentlyContinue
     Remove-ItemProperty -Path "HKLM:\SOFTWARE\Microsoft\WindowsUpdate\UX\Settings" -Name "DeferFeatureUpdatesPeriodInDays" -ErrorAction SilentlyContinue
     Remove-ItemProperty -Path "HKLM:\SOFTWARE\Microsoft\WindowsUpdate\UX\Settings" -Name "DeferQualityUpdatesPeriodInDays" -ErrorAction SilentlyContinue
-    Remove-Item -Path "HKCU:\Software\Microsoft\Windows\CurrentVersion\Policies" -Recurse -Force -ErrorAction SilentlyContinue
-    Remove-Item -Path "HKCU:\Software\Microsoft\WindowsSelfHost" -Recurse -Force -ErrorAction SilentlyContinue
-    Remove-Item -Path "HKCU:\Software\Policies" -Recurse -Force -ErrorAction SilentlyContinue
-    Remove-Item -Path "HKLM:\Software\Microsoft\Policies" -Recurse -Force -ErrorAction SilentlyContinue
-    Remove-Item -Path "HKLM:\Software\Microsoft\Windows\CurrentVersion\Policies" -Recurse -Force -ErrorAction SilentlyContinue
-    Remove-Item -Path "HKLM:\Software\Microsoft\Windows\CurrentVersion\WindowsStore\WindowsUpdate" -Recurse -Force -ErrorAction SilentlyContinue
-    Remove-Item -Path "HKLM:\Software\Microsoft\WindowsSelfHost" -Recurse -Force -ErrorAction SilentlyContinue
-    Remove-Item -Path "HKLM:\Software\Policies" -Recurse -Force -ErrorAction SilentlyContinue
-    Remove-Item -Path "HKLM:\Software\WOW6432Node\Microsoft\Policies" -Recurse -Force -ErrorAction SilentlyContinue
-    Remove-Item -Path "HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Policies" -Recurse -Force -ErrorAction SilentlyContinue
-    Remove-Item -Path "HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\WindowsStore\WindowsUpdate" -Recurse -Force -ErrorAction SilentlyContinue
-    Start-Process -NoNewWindow -FilePath "secedit" -ArgumentList "/configure", "/cfg", "$env:windir\inf\defltbase.inf", "/db", "defltbase.sdb", "/verbose" -Wait
-    Start-Process -NoNewWindow -FilePath "cmd.exe" -ArgumentList "/c RD /S /Q $env:WinDir\System32\GroupPolicyUsers" -Wait
-    Start-Process -NoNewWindow -FilePath "cmd.exe" -ArgumentList "/c RD /S /Q $env:WinDir\System32\GroupPolicy" -Wait
-    Start-Process -NoNewWindow -FilePath "gpupdate" -ArgumentList "/force" -Wait
+    if ($Aggressive) {
+        # Deleting the whole Policies hives, the local GPO folders and the security policy removes
+        # every policy, not only the update ones: KaanUtil's own tweaks, antivirus, browser and
+        # corporate settings, Insider enrolment. The normal repair stops at the named update values
+        # above; the aggressive one goes on only after the hives were exported.
+        $policyBackupDir = Join-Path (Get-KaanBackupRoot) ("WindowsUpdateReset_{0}" -f (Get-Date -Format 'yyyyMMdd_HHmmss'))
+        $policyHives = @(
+            'HKCU\Software\Microsoft\Windows\CurrentVersion\Policies', 'HKCU\Software\Microsoft\WindowsSelfHost', 'HKCU\Software\Policies',
+            'HKLM\Software\Microsoft\Policies', 'HKLM\Software\Microsoft\Windows\CurrentVersion\Policies',
+            'HKLM\Software\Microsoft\Windows\CurrentVersion\WindowsStore\WindowsUpdate', 'HKLM\Software\Microsoft\WindowsSelfHost',
+            'HKLM\Software\Policies', 'HKLM\Software\WOW6432Node\Microsoft\Policies',
+            'HKLM\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Policies',
+            'HKLM\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\WindowsStore\WindowsUpdate'
+        )
+        $exported = Set-KaanSecureDirectory -Path $policyBackupDir -Component "Updates"
+        foreach ($hive in $policyHives) {
+            if (-not $exported) { break }
+            if (-not (Test-Path -LiteralPath "Registry::$hive")) { continue }
+            & reg.exe export $hive (Join-Path $policyBackupDir (($hive -replace '\\', '_') + '.reg')) /y *> $null
+            $exported = $LASTEXITCODE -eq 0
+        }
+
+        if ($exported) {
+            Write-WinUtilLog -Component "Updates" -Message "Policy hives exported to $policyBackupDir before the aggressive reset."
+            foreach ($hive in $policyHives) {
+                Remove-Item -LiteralPath "Registry::$hive" -Recurse -Force -ErrorAction SilentlyContinue
+            }
+            Start-Process -NoNewWindow -FilePath "secedit" -ArgumentList "/configure", "/cfg", "$env:windir\inf\defltbase.inf", "/db", "defltbase.sdb", "/verbose" -Wait
+            Start-Process -NoNewWindow -FilePath "cmd.exe" -ArgumentList "/c RD /S /Q $env:WinDir\System32\GroupPolicyUsers" -Wait
+            Start-Process -NoNewWindow -FilePath "cmd.exe" -ArgumentList "/c RD /S /Q $env:WinDir\System32\GroupPolicy" -Wait
+            Start-Process -NoNewWindow -FilePath "gpupdate" -ArgumentList "/force" -Wait
+        } else {
+            Write-WinUtilLog -Level "ERROR" -Component "Updates" -Message "Policy hives could not be exported to $policyBackupDir; they, the local GPO and the security policy were left as they are."
+        }
+    }
     Write-Progress -Id 7 -ParentId 0 -Activity "Removing Group Policy Windows Update settings" -Status "Completed" -PercentComplete 100
 
 
-    # Reset WinSock
+    # Reset WinSock (waited for, so the reboot prompt below comes after it)
     Write-Progress -Id 0 -Activity "Repairing Windows Update" -Status "Resetting WinSock..." -PercentComplete 65
     Write-Progress -Id 7 -ParentId 0 -Activity "Resetting WinSock" -Status "Resetting WinSock..." -PercentComplete 0
-    Start-Process -NoNewWindow -FilePath "netsh" -ArgumentList "winsock", "reset"
-    Start-Process -NoNewWindow -FilePath "netsh" -ArgumentList "winhttp", "reset", "proxy"
-    Start-Process -NoNewWindow -FilePath "netsh" -ArgumentList "int", "ip", "reset"
+    Start-Process -NoNewWindow -FilePath "netsh" -ArgumentList "winsock", "reset" -Wait
+    Start-Process -NoNewWindow -FilePath "netsh" -ArgumentList "winhttp", "reset", "proxy" -Wait
+    Start-Process -NoNewWindow -FilePath "netsh" -ArgumentList "int", "ip", "reset" -Wait
     Write-Progress -Id 7 -ParentId 0 -Activity "Resetting WinSock" -Status "Completed" -PercentComplete 100
 
 
@@ -213,4 +235,23 @@ function Invoke-WPFFixesUpdate {
     Write-Progress -Id 8 -Activity "Deleting BITS jobs" -Completed
     Write-Progress -Id 9 -Activity "Starting Windows Update Services" -Completed
     Write-Progress -Id 10 -Activity "Forcing discovery" -Completed
+}
+
+function Confirm-WPFFixesUpdate {
+    <#
+    .SYNOPSIS
+        Asks before the Windows Update reset; it restarts services, renames the download cache,
+        deletes update policy values and resets the network stack, and needs a reboot.
+    #>
+    $confirmation = Show-WinUtilMessage `
+        -Message "Windows Update bilesenleri sifirlanacak: guncelleme servisleri durdurulup yeniden baslatilir, indirme onbellegi yeniden adlandirilir, Windows Update ilke degerleri (surucu, erteleme, otomatik yeniden baslatma) silinir ve Winsock / WinHTTP / IP yigini sifirlanir. Sonunda yeniden baslatma gerekir.`n`nDevam edilsin mi?" `
+        -Title "Windows Update sifirlansin mi?" `
+        -Button "YesNo" `
+        -Icon "Warning"
+
+    if ($confirmation -ne "Yes") {
+        Write-WinUtilLog -Component "Updates" -Message "Windows Update reset cancelled."
+        return $false
+    }
+    return $true
 }

@@ -96,6 +96,11 @@
                 return
             }
         }
+        # The Windows Update reset deletes update policy values and resets the network stack; it is
+        # asked once before the job starts. DryRun changes nothing, so it is not asked there.
+        if ($Button -eq "WPFFixesUpdate" -and -not ($sync.DryRun -eq $true) -and -not (Confirm-WPFFixesUpdate)) {
+            return
+        }
 
         Start-WinUtilJob -Name (Get-WinUtilButtonLabel -Button $Button) -Parameters @{
             Button = $Button

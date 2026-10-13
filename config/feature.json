@@ -130,6 +130,7 @@
   },
   "WPFFixesUpdate": {
     "Content": "Windows Update Bileşenlerini Sıfırla",
+    "Description": "Guncelleme servislerini durdurup yeniden baslatir, indirme onbellegini yeniden adlandirir, BITS/Windows Update DLL'lerini yeniden kaydeder, Windows Update ilke degerlerini (surucu, erteleme, otomatik yeniden baslatma) siler ve Winsock / WinHTTP / IP yiginini sifirlar. Diger ilkelere, yerel grup ilkesine ve guvenlik ilkesine dokunmaz. Yeniden baslatma gerektirir.",
     "category": "02__Sistem Onarımları ve Hızlı Düzeltmeler",
     "panel": "1",
     "Type": "Button",
