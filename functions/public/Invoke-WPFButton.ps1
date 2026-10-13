@@ -77,7 +77,7 @@
         "WPFTweaksbutton" { "uygulanacak ayarlar: " + (@($sync.selectedTweaks) -join ", ") }
         "WPFUndoall" { "geri alinacak ayarlar: " + (@($sync.selectedTweaks) -join ", ") }
         "WPFAddUltPerf" { "Nihai Performans guc plani eklenecek" }
-        "WPFRemoveUltPerf" { "Nihai Performans guc plani kaldirilacak" }
+        "WPFRemoveUltPerf" { "Nihai Performans oncesindeki guc planina donulecek" }
         "WPFUpdatesdefault" { "Windows Update varsayilanlari geri yuklenecek" }
         "WPFUpdatesdisable" { "Windows Update kapatilacak" }
         "WPFUpdatessecurity" { "onerilen Windows Update ayarlari uygulanacak" }
