@@ -107,7 +107,14 @@ Describe "Test-KaanIntegrity batch launchers" {
         $result = Invoke-KaanScan -Root (New-KaanScanRepo)
         $result.Counts.BatchFiles | Should -Be 0
 
-        foreach ($file in @(Get-ChildItem -LiteralPath $script:repoRoot -Include '*.cmd', '*.bat' -Recurse -File | Where-Object { $_.FullName -notmatch '[\\/](\.|_)' })) {
+        # Filtered by extension, not -Include: with -LiteralPath, Windows PowerShell 5.1 also returns every
+        # file in the root (AGENTS.md among them). The dot/underscore rule looks at the path inside the
+        # repository only; on the full path a checkout under .claude\worktrees left nothing to check.
+        $launchers = @(Get-ChildItem -LiteralPath $script:repoRoot -Recurse -File | Where-Object {
+                $_.Extension -in '.cmd', '.bat' -and $_.FullName.Substring($script:repoRoot.Length) -notmatch '[\\/](\.|_)'
+            })
+        $launchers.Count | Should -BeGreaterThan 0
+        foreach ($file in $launchers) {
             $bytes = [IO.File]::ReadAllBytes($file.FullName)
             $text = [Text.Encoding]::GetEncoding(28591).GetString($bytes)
             ($bytes.Length -ge 3 -and $bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB -and $bytes[2] -eq 0xBF) | Should -BeFalse -Because "$($file.Name) must not start with a BOM"
