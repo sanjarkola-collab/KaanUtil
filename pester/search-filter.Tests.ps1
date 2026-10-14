@@ -556,7 +556,10 @@ Describe "Find-TweaksByNameOrDescription" {
         $comboLabel = [Windows.Controls.Label]::new()
         $comboLabel.Content = "DNS - Ayarla"
         $null = $comboRow.Children.Add($comboLabel)
-        $null = $comboRow.Children.Add([KaanSearchFakes.ComboBox]::new())
+        # Once an earlier test file has loaded WPF, [Windows.Controls.StackPanel] is the real panel,
+        # whose Children only take a UIElement
+        $comboType = if ($comboRow.Children -is [System.Collections.ArrayList]) { [KaanSearchFakes.ComboBox] } else { [System.Windows.Controls.ComboBox] }
+        $null = $comboRow.Children.Add($comboType::new())
         $comboRow.Visibility = [Windows.Visibility]::Visible
         $dnsCategory = New-WinUtilTweakCategory -Label "+ DNS" -Items @($comboRow)
 
