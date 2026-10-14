@@ -32,6 +32,8 @@ BeforeAll {
     . (Join-Path $script:repoRoot "functions\public\Invoke-WPFButton.ps1")
 
     # Stubs so the mocks below have something to replace; the real ones live in other files
+    # As in a headless run: there is no window, so a post to the interface thread does nothing
+    function Invoke-WPFUIThread { param([scriptblock]$ScriptBlock, [hashtable]$Parameters, [switch]$Async, [switch]$PassThru) }
     function Write-WinUtilLog { param($Message, $Level, $Component, [switch]$Detail) }
     function Write-WinUtilErrorRecord { param($ErrorRecord, $Component, $Context, [switch]$DetailOnly) }
     function Write-WinUtilTimingSummary { param($Scope, $TotalMilliseconds) }
