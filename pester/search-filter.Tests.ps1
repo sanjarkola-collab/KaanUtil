@@ -110,6 +110,34 @@ namespace Windows.Controls
 "@
     }
 
+    # The tweak search tells buttons and combo boxes apart by type name only; these stay out of the
+    # Windows.Controls namespace, where PowerShell could resolve a name to the real WPF control
+    if (-not ("KaanSearchFakes.ToggleButton" -as [type])) {
+        Add-Type @"
+namespace KaanSearchFakes
+{
+    public class Button
+    {
+        public object Content { get; set; }
+        public object ToolTip { get; set; }
+        public object Visibility { get; set; }
+    }
+
+    public class ToggleButton
+    {
+        public object Content { get; set; }
+        public object ToolTip { get; set; }
+        public object Visibility { get; set; }
+    }
+
+    public class ComboBox
+    {
+        public object Visibility { get; set; }
+    }
+}
+"@
+    }
+
     . (Join-Path $script:repoRoot "functions\private\Find-AppsByNameOrDescription.ps1")
     . (Join-Path $script:repoRoot "functions\private\Find-TweaksByNameOrDescription.ps1")
     . (Join-Path $script:repoRoot "functions\private\ConvertTo-WinUtilSearchKey.ps1")
@@ -521,6 +549,40 @@ Describe "Find-TweaksByNameOrDescription" {
         $telemetryItem.Visibility | Should -Be ([Windows.Visibility]::Collapsed)
         $extensionsItem.Visibility | Should -Be ([Windows.Visibility]::Visible)
         $nonMatchItem.Visibility | Should -Be ([Windows.Visibility]::Collapsed)
+    }
+
+    It "finds a combo box row by its label and a button by its text" {
+        $comboRow = [Windows.Controls.StackPanel]::new()
+        $comboLabel = [Windows.Controls.Label]::new()
+        $comboLabel.Content = "DNS - Ayarla"
+        $null = $comboRow.Children.Add($comboLabel)
+        $null = $comboRow.Children.Add([KaanSearchFakes.ComboBox]::new())
+        $comboRow.Visibility = [Windows.Visibility]::Visible
+        $dnsCategory = New-WinUtilTweakCategory -Label "+ DNS" -Items @($comboRow)
+
+        $addPlan = [KaanSearchFakes.Button]::new()
+        $addPlan.Content = "Nihai Performans Planini Ekle"
+        $addPlan.Visibility = [Windows.Visibility]::Visible
+        $toggle = [KaanSearchFakes.ToggleButton]::new()
+        $toggle.Content = "Oyun Modu"
+        $toggle.Visibility = [Windows.Visibility]::Visible
+        $powerCategory = New-WinUtilTweakCategory -Label "+ Performans" -Items @($addPlan, $toggle)
+
+        $panel = New-WinUtilTweakPanel -Categories @($dnsCategory, $powerCategory)
+        New-WinUtilTweakSearchContext -TweaksPanel $panel
+
+        Find-TweaksByNameOrDescription -SearchString "dns"
+
+        $comboRow.Visibility | Should -Be ([Windows.Visibility]::Visible)
+        $dnsCategory.Border.Visibility | Should -Be ([Windows.Visibility]::Visible)
+        $powerCategory.Border.Visibility | Should -Be ([Windows.Visibility]::Collapsed)
+
+        Find-TweaksByNameOrDescription -SearchString "nihai"
+
+        $addPlan.Visibility | Should -Be ([Windows.Visibility]::Visible)
+        $toggle.Visibility | Should -Be ([Windows.Visibility]::Collapsed)
+        $powerCategory.Border.Visibility | Should -Be ([Windows.Visibility]::Visible)
+        $dnsCategory.Border.Visibility | Should -Be ([Windows.Visibility]::Collapsed)
     }
 
     It "hides tweak category panels when no items match" {

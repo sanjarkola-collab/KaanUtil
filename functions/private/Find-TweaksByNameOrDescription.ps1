@@ -145,6 +145,16 @@
         if ($null -eq $searchTerm) {
             $searchTerm = ""
         }
+        # Same literal, case- and Turkish-letter-insensitive test the checkbox branches do inline
+        $textMatchesSearch = {
+            param($Content, $ToolTip)
+            foreach ($text in @($Content, $ToolTip)) {
+                if ($null -eq $text) { continue }
+                $key = ConvertTo-WinUtilSearchKey ([string]$text)
+                if ($null -ne $key -and $key.IndexOf($searchTerm, [System.StringComparison]::OrdinalIgnoreCase) -ge 0) { return $true }
+            }
+            return $false
+        }
 
         # Iterate through all categories
         $tweaksPanel.Children | ForEach-Object {
@@ -271,9 +281,30 @@
                                         $itemMatches = $true
                                     }
                                 }
+                                else {
+                                    # A combo box row (Label + ComboBox) or a radio group has no CheckBox;
+                                    # without this every such row was hidden while any text was typed
+                                    foreach ($child in @($item.Children | Where-Object { $_.GetType().Name -in @('Label', 'RadioButton', 'Button', 'ToggleButton') })) {
+                                        if (& $textMatchesSearch $child.Content $child.ToolTip) { $itemMatches = $true; break }
+                                    }
+                                }
 
                                 # Set visibility based on match result
                                 if ($itemMatches) {
+                                    $item.Visibility = [Windows.Visibility]::Visible
+                                    $categoryHasMatch = $true
+                                }
+                                else {
+                                    $item.Visibility = [Windows.Visibility]::Collapsed
+                                }
+                            }
+
+                            # ------------------------------------------------------------
+                            # A Button or ToggleButton placed directly in the category
+                            # ------------------------------------------------------------
+
+                            elseif ($item.GetType().Name -in @('Button', 'ToggleButton')) {
+                                if (& $textMatchesSearch $item.Content $item.ToolTip) {
                                     $item.Visibility = [Windows.Visibility]::Visible
                                     $categoryHasMatch = $true
                                 }
