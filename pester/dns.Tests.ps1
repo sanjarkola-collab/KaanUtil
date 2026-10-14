@@ -39,6 +39,8 @@ BeforeAll {
     function Clear-DnsClientCache { }
 
     . (Join-Path $script:repoRoot "functions\private\Set-WinUtilDNS.ps1")
+    # Set-WinUtilDNS refuses in DryRun through it
+    . (Join-Path $script:repoRoot "functions\private\Test-KaanDryRunBlocked.ps1")
 }
 
 Describe "Set-WinUtilDNS" {
