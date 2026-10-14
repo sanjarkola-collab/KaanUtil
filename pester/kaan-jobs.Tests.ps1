@@ -164,6 +164,29 @@ Describe "Start-KaanCrysisApplyJob" {
         }
     }
 
+    It "re-reads the <Tab> cards' applied badges after a real run" -TestCases @(
+        @{ Kind = "Tweaks"; Tab = "CrysisTweaks" }
+        @{ Kind = "Configs"; Tab = "CrysisConfig" }
+    ) {
+        Mock Invoke-KaanCrysisConfigAction { $true }
+
+        Start-KaanCrysisApplyJob -Kind $Kind -Keys @("One", "Throws") -Name $Tab
+        Invoke-CapturedJob
+
+        Should -Invoke Invoke-WPFUIThread -Times 1 -Exactly -ParameterFilter {
+            $null -ne $Parameters -and $Parameters.TabName -eq $Tab -and "$ScriptBlock" -cmatch 'Update-KaanCrysisStatusBadges'
+        }
+    }
+
+    It "leaves the badges alone in DryRun, where nothing changed" {
+        $sync.DryRun = $true
+
+        Start-KaanCrysisApplyJob -Kind "Tweaks" -Keys @("One") -Name "CrysisTweaks"
+        Invoke-CapturedJob
+
+        Should -Invoke Invoke-WPFUIThread -Times 0 -Exactly -ParameterFilter { "$ScriptBlock" -cmatch 'Update-KaanCrysisStatusBadges' }
+    }
+
     It "hands every handler the DryRun state read when the job started" {
         $sync.DryRun = $true
         Start-KaanCrysisApplyJob -Kind "Tweaks" -Keys @("One", "Two") -Name "CrysisTweaks"
@@ -196,7 +219,8 @@ Describe "Start-KaanCrysisApplyJob" {
         Start-KaanCrysisApplyJob -Kind "Configs" -Keys @("WPFKaanVpnGuardToggle") -Name "VPN Guard" -ToggleStates @{ WPFKaanVpnGuardToggle = $false }
         Invoke-CapturedJob
 
-        Should -Invoke Invoke-WPFUIThread -Times 0 -Exactly
+        # The only interface call left is the badge refresh; none puts the switch back
+        Should -Invoke Invoke-WPFUIThread -Times 0 -Exactly -ParameterFilter { $null -ne $Parameters -and $Parameters.ContainsKey('ControlName') }
     }
 }
 

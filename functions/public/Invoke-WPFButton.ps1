@@ -768,6 +768,15 @@ function Start-KaanCrysisApplyJob {
             Step-WinUtilJob -Percent ([int](($done / $total) * 100))
         }
 
+        # The cards' "Uygulandi" badges and the summary were re-read only when the tab was entered
+        # again, so an apply or undo left them showing the old state. DryRun changed nothing.
+        if (-not $DryRun) {
+            Invoke-WPFUIThread -Async -Parameters @{ TabName = $(if ($Kind -eq "Tweaks") { "CrysisTweaks" } else { "CrysisConfig" }) } -ScriptBlock {
+                param($TabName)
+                Update-KaanCrysisStatusBadges -TabName $TabName
+            }
+        }
+
         if ($failed.Count -gt 0) {
             $failure = [System.InvalidOperationException]::new("$($failed.Count)/$total oge basarisiz: $($failed -join ', ')")
             # Every entry above was logged and counted already; the job layer only reports this
