@@ -5,6 +5,10 @@
 
 BeforeAll {
     $script:repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
+    # Undo records go through Test-KaanStateFileUsable and a hardened folder
+    . (Join-Path $script:repoRoot "functions\private\Test-KaanStateFileUsable.ps1")
+    function Test-KaanTrustedStateFile { param($Path) $true }
+    function Set-KaanSecureDirectory { param($Path, $Component, [switch]$DryRun) $null = New-Item -ItemType Directory -Path $Path -Force; $true }
     . (Join-Path $script:repoRoot "functions\public\Set-KaanNicLatencyTuning.ps1")
     . (Join-Path $script:repoRoot "functions\public\Set-KaanTcpGlobalTuning.ps1")
     . (Join-Path $script:repoRoot "functions\public\Invoke-KaanLegacyCleanup.ps1")
@@ -100,5 +104,42 @@ Describe "Invoke-KaanLegacyCleanup record" {
         $record.DoHPolicy.Changed | Should -BeTrue
         $record.DoHPolicy.Previous | Should -Be 3
         @($record.TunnelDns).Count | Should -Be 1
+    }
+}
+
+# A record a standard user planted before the first run must not become "the original" that an
+# elevated undo replays
+Describe "Undo records whose owner is not trusted" {
+    BeforeAll {
+        . (Join-Path $script:repoRoot "functions\private\Set-KaanDnsState.ps1")
+    }
+
+    BeforeEach {
+        $global:sync = [hashtable]::Synchronized(@{ DryRun = $false })
+        $script:statePath = Join-Path $TestDrive ([guid]::NewGuid().ToString('N') + '\planted.json')
+        $null = New-Item -ItemType Directory -Path (Split-Path -Parent $script:statePath) -Force
+        $script:planted = '{ "rss": "planted-value" }'
+        Set-Content -LiteralPath $script:statePath -Value $script:planted -Encoding UTF8 -NoNewline
+        $script:tcp = @{ rss = 'disabled'; autotuninglevel = 'normal'; fastopen = 'enabled'; rsc = 'enabled' }
+        Mock Test-KaanTrustedStateFile { $false }
+        Mock Invoke-KaanNativeTool { [pscustomobject]@{ Success = $true } }
+    }
+
+    It "neither merges nor overwrites it, and changes nothing" {
+        Set-KaanTcpGlobalTuning -StatePath $script:statePath | Should -BeFalse
+
+        Get-Content -LiteralPath $script:statePath -Raw | Should -Be $script:planted
+        Should -Invoke Invoke-KaanNativeTool -Times 0 -Exactly
+    }
+
+    It "does not replay it on undo" {
+        Set-KaanTcpGlobalTuning -Undo -StatePath $script:statePath | Should -BeFalse
+
+        Should -Invoke Invoke-KaanNativeTool -Times 0 -Exactly
+        Test-Path -LiteralPath $script:statePath | Should -BeTrue
+    }
+
+    It "is not restored by the DNS undo" {
+        Restore-KaanDnsState -StatePath $script:statePath | Should -BeFalse
     }
 }

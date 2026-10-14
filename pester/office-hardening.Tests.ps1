@@ -5,6 +5,10 @@
 
 BeforeAll {
     $script:repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
+    # Undo records go through Test-KaanStateFileUsable and a hardened folder
+    . (Join-Path $script:repoRoot "functions\private\Test-KaanStateFileUsable.ps1")
+    function Test-KaanTrustedStateFile { param($Path) $true }
+    function Set-KaanSecureDirectory { param($Path, $Component, [switch]$DryRun) $null = New-Item -ItemType Directory -Path $Path -Force; $true }
     . (Join-Path $script:repoRoot "functions\public\Invoke-KaanOfficeHardening.ps1")
 
     function Write-KaanUiLog { param($Level, $Component, $Message) }

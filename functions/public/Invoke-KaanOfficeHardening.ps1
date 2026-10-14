@@ -101,6 +101,7 @@
             Write-KaanUiLog -Level "WARN" -Component "OfficeHardening" -Message "Office sertlestirme geri alma kaydi yok; degisiklik yapilmadi."
             return $false
         }
+        if (-not (Test-KaanStateFileUsable -Path $StatePath -Component "OfficeHardening")) { return $false }
         try {
             $saved = Get-Content -LiteralPath $StatePath -Raw -Encoding UTF8 | ConvertFrom-Json -ErrorAction Stop
         } catch {
@@ -172,6 +173,8 @@
     $snapshot = [System.Collections.Generic.List[object]]::new()
     $recordedKeys = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
     $previousIncludeAsr = $false
+    # A record whose owner is not trusted is not merged as "the original"
+    if (-not (Test-KaanStateFileUsable -Path $StatePath -Component "OfficeHardening")) { return $false }
     if (Test-Path -LiteralPath $StatePath -PathType Leaf) {
         try {
             $previous = Get-Content -LiteralPath $StatePath -Raw -Encoding UTF8 | ConvertFrom-Json -ErrorAction Stop
@@ -202,10 +205,10 @@
     }
 
     try {
-        $directory = Split-Path -Parent $StatePath
-        if (-not (Test-Path -LiteralPath $directory -PathType Container)) {
-            New-Item -ItemType Directory -Path $directory -Force -ErrorAction Stop | Out-Null
-        }
+        # The record is replayed with admin rights: its folder is hardened and an existing record
+        # whose owner is not trusted is neither merged nor overwritten
+        if (-not (Initialize-KaanStateDirectory -Path $StatePath -Component "OfficeHardening")) { throw "Geri alma klasoru guvenli sekilde hazirlanamadi." }
+        if (-not (Test-KaanStateFileUsable -Path $StatePath -Component "OfficeHardening")) { throw "Mevcut geri alma kaydinin sahibi guvenilir degil." }
         ([pscustomobject]@{
             Version    = 1
             UpdatedAt  = (Get-Date).ToString('o')

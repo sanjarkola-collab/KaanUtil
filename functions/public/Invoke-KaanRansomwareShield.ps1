@@ -20,6 +20,8 @@ function Get-KaanRansomwareShieldTarget {
 function Read-KaanRansomwareShieldState {
     $path = Get-KaanRansomwareShieldStatePath
     if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { return $null }
+    # The undo sets Defender preferences from this record with admin rights
+    if (-not (Test-KaanStateFileUsable -Path $path -Component "RansomShield")) { return $null }
     try {
         return (Get-Content -LiteralPath $path -Raw -Encoding UTF8 | ConvertFrom-Json -ErrorAction Stop)
     } catch {
@@ -32,9 +34,8 @@ function Write-KaanRansomwareShieldState {
     param([Parameter(Mandatory)]$State)
 
     $path = Get-KaanRansomwareShieldStatePath
-    $directory = Split-Path -Parent $path
-    if (-not (Test-Path -LiteralPath $directory -PathType Container)) {
-        New-Item -Path $directory -ItemType Directory -Force | Out-Null
+    if (-not (Initialize-KaanStateDirectory -Path $path -Component "RansomShield")) {
+        throw "Fidye kalkani geri alma klasoru guvenli sekilde hazirlanamadi."
     }
     $tempPath = "$path.tmp.$([Guid]::NewGuid().ToString('N'))"
     try {

@@ -63,7 +63,8 @@ Describe "Ransomware shield in a background runspace" {
 
         $result = Invoke-InFunctionsOnlyRunspace -RelativePath @(
             "functions\public\Invoke-KaanRansomwareShield.ps1",
-            "functions\public\Undo-KaanRansomwareShield.ps1"
+            "functions\public\Undo-KaanRansomwareShield.ps1",
+            "functions\private\Test-KaanStateFileUsable.ps1"
         ) -Parameters @{ StatePath = $statePath } -Script @'
 param($StatePath)
 $global:KaanTestStatePath = $StatePath
@@ -71,6 +72,8 @@ $global:mp = @{ EnableControlledFolderAccess = 0; EnableNetworkProtection = 0; C
 function Write-KaanUiLog { param($Level, $Component, $Message) }
 function Get-KaanTrustedToolRoots { param([switch]$IncludeUserData) }
 function Get-KaanRansomwareShieldStatePath { $global:KaanTestStatePath }
+function Test-KaanTrustedStateFile { param($Path) $true }
+function Set-KaanSecureDirectory { param($Path, $Component, [switch]$DryRun) $null = New-Item -ItemType Directory -Path $Path -Force; $true }
 function Get-MpPreference { [CmdletBinding()] param() [pscustomobject]$global:mp }
 function Set-MpPreference {
     [CmdletBinding()]

@@ -50,6 +50,7 @@ function Invoke-KaanLegacyCleanup {
             Write-KaanUiLog -Level "WARN" -Component "LegacyCleanup" -Message "Geri alma kaydi yok; degisiklik yapilmadi."
             return [pscustomobject]@{ Changed = 0; Skipped = 0; Items = @() }
         }
+        if (-not (Test-KaanStateFileUsable -Path $StatePath -Component "LegacyCleanup")) { return $false }
         try {
             $saved = Get-Content -LiteralPath $StatePath -Raw -Encoding UTF8 | ConvertFrom-Json -ErrorAction Stop
         } catch {
@@ -173,10 +174,10 @@ function Invoke-KaanLegacyCleanup {
 
     # ---------------- Durum kaydi (degisiklikten ONCE) ----------------
     try {
-        $directory = Split-Path -Parent $StatePath
-        if (-not (Test-Path -LiteralPath $directory -PathType Container)) {
-            New-Item -ItemType Directory -Path $directory -Force -ErrorAction Stop | Out-Null
-        }
+        # The record is replayed with admin rights: its folder is hardened and an existing record
+        # whose owner is not trusted is neither merged nor overwritten
+        if (-not (Initialize-KaanStateDirectory -Path $StatePath -Component "LegacyCleanup")) { throw "Geri alma klasoru guvenli sekilde hazirlanamadi." }
+        if (-not (Test-KaanStateFileUsable -Path $StatePath -Component "LegacyCleanup")) { throw "Mevcut geri alma kaydinin sahibi guvenilir degil." }
         $doHRecord = [pscustomobject]@{ Changed = $fixPolicy; Existed = ($null -ne $currentPolicy); Previous = $currentPolicy }
         $serviceRecord = @($orphanServices)
         $tunnelRecord = @($tunnelDnsResidue)

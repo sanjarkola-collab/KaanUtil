@@ -51,6 +51,7 @@
             Write-KaanUiLog -Level "WARN" -Component "Network" -Message "Tikaniklik saglayicisi geri alma kaydi yok; degisiklik yapilmadi."
             return $false
         }
+        if (-not (Test-KaanStateFileUsable -Path $StatePath -Component "Network")) { return $false }
         try {
             $saved = Get-Content -LiteralPath $StatePath -Raw -Encoding UTF8 | ConvertFrom-Json -ErrorAction Stop
         } catch {
@@ -105,10 +106,10 @@
 
     # Degisiklikten ONCE geri alma kaydi yazilir; yazilamazsa hicbir sey uygulanmaz.
     try {
-        $directory = Split-Path -Parent $StatePath
-        if (-not (Test-Path -LiteralPath $directory -PathType Container)) {
-            New-Item -ItemType Directory -Path $directory -Force -ErrorAction Stop | Out-Null
-        }
+        # The record is replayed with admin rights: its folder is hardened and an existing record
+        # whose owner is not trusted is neither merged nor overwritten
+        if (-not (Initialize-KaanStateDirectory -Path $StatePath -Component "Network")) { throw "Geri alma klasoru guvenli sekilde hazirlanamadi." }
+        if (-not (Test-KaanStateFileUsable -Path $StatePath -Component "Network")) { throw "Mevcut geri alma kaydinin sahibi guvenilir degil." }
         ([pscustomobject][ordered]@{
             SettingName        = $SettingName
             CongestionProvider = $current

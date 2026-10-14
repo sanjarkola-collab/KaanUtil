@@ -64,6 +64,7 @@ function Set-KaanNicLatencyTuning {
             Write-KaanUiLog -Level "WARN" -Component "Network" -Message "NIC gecikme ayari geri alma kaydi yok; degisiklik yapilmadi."
             return $false
         }
+        if (-not (Test-KaanStateFileUsable -Path $StatePath -Component "Network")) { return $false }
         try {
             $saved = Get-Content -LiteralPath $StatePath -Raw -Encoding UTF8 | ConvertFrom-Json -ErrorAction Stop
         } catch {
@@ -189,10 +190,10 @@ function Set-KaanNicLatencyTuning {
     # only what still differs from the target, so overwriting the file dropped the originals of what
     # an earlier run changed (one setting applied and another failed, or a second adapter came up).
     try {
-        $directory = Split-Path -Parent $StatePath
-        if (-not (Test-Path -LiteralPath $directory -PathType Container)) {
-            New-Item -ItemType Directory -Path $directory -Force -ErrorAction Stop | Out-Null
-        }
+        # The record is replayed with admin rights: its folder is hardened and an existing record
+        # whose owner is not trusted is neither merged nor overwritten
+        if (-not (Initialize-KaanStateDirectory -Path $StatePath -Component "Network")) { throw "Geri alma klasoru guvenli sekilde hazirlanamadi." }
+        if (-not (Test-KaanStateFileUsable -Path $StatePath -Component "Network")) { throw "Mevcut geri alma kaydinin sahibi guvenilir degil." }
         $records = [System.Collections.Generic.List[object]]::new()
         $recorded = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
         if (Test-Path -LiteralPath $StatePath -PathType Leaf) {

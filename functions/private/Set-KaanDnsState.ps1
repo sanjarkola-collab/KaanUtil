@@ -201,6 +201,12 @@ function Save-KaanDnsState {
 
     $resolvedStatePath = Get-KaanDnsStatePath -StatePath $StatePath
     if (Test-Path -LiteralPath $resolvedStatePath -PathType Leaf) {
+        # The undo replays this record with admin rights; a file a standard user planted before the
+        # first run was kept as "the original" and restored later
+        if (-not (Test-KaanTrustedStateFile -Path $resolvedStatePath)) {
+            Write-KaanUiLog -Level "ERROR" -Component "DNS" -Message "Mevcut DNS geri alma kaydinin sahibi guvenilir degil; kullanilmadi ve DNS degistirilmedi: $resolvedStatePath"
+            return $false
+        }
         try {
             $existingState = Get-Content -LiteralPath $resolvedStatePath -Raw -Encoding UTF8 -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop
             return (Test-KaanDnsStateCoverage -State $existingState -Adapters $Adapters -DohServerAddresses $DohServerAddresses -ConfigureBrowsers $ConfigureBrowsers -IncludeStrictNoLeak $IncludeStrictNoLeak)
@@ -321,9 +327,8 @@ function Save-KaanDnsState {
         if (-not (Test-KaanDnsStateObject -State $validationObject)) { throw "Olusturulan DNS geri alma kaydi kapsam dogrulamasindan gecemedi." }
 
         $directory = Split-Path -Parent $resolvedStatePath
-        if (-not (Test-Path -LiteralPath $directory -PathType Container)) {
-            New-Item -ItemType Directory -Path $directory -Force -ErrorAction Stop | Out-Null
-        }
+        # Hardened: ProgramData lets a standard user create files in a folder made with New-Item
+        if (-not (Set-KaanSecureDirectory -Path $directory -Component "DNS")) { throw "DNS geri alma klasoru guvenli sekilde hazirlanamadi: $directory" }
         $tempPath = Join-Path $directory (".{0}.{1}.tmp" -f ([IO.Path]::GetFileName($resolvedStatePath)), [guid]::NewGuid().ToString("N"))
         try {
             [IO.File]::WriteAllText($tempPath, ($state | ConvertTo-Json -Depth 10), (New-Object Text.UTF8Encoding($false)))
@@ -350,6 +355,10 @@ function Restore-KaanDnsState {
     $resolvedStatePath = Get-KaanDnsStatePath -StatePath $StatePath
     if (-not (Test-Path -LiteralPath $resolvedStatePath -PathType Leaf)) {
         Write-KaanUiLog -Level "WARN" -Component "DNS" -Message "Siki DNS icin geri alma kaydi bulunamadi; sistem degistirilmedi."
+        return $false
+    }
+    if (-not (Test-KaanTrustedStateFile -Path $resolvedStatePath)) {
+        Write-KaanUiLog -Level "ERROR" -Component "DNS" -Message "DNS geri alma kaydinin sahibi guvenilir degil; sistem degistirilmedi: $resolvedStatePath"
         return $false
     }
 

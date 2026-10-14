@@ -61,6 +61,8 @@
         return $rss
     }
 
+    # The undo writes adapter settings from this record with admin rights
+    if (-not (Test-KaanStateFileUsable -Path $statePath -Component "Network")) { return $false }
     if (Test-Path -LiteralPath $statePath -PathType Leaf) {
         try {
             $savedState = Get-Content -LiteralPath $statePath -Raw -Encoding UTF8 | ConvertFrom-Json -ErrorAction Stop
@@ -74,9 +76,8 @@
 
     function Save-NetworkStateFile {
         param([hashtable]$Value)
-        $directory = Split-Path -Parent $statePath
-        if (-not (Test-Path -LiteralPath $directory -PathType Container)) {
-            New-Item -Path $directory -ItemType Directory -Force | Out-Null
+        if (-not (Initialize-KaanStateDirectory -Path $statePath -Component "Network")) {
+            throw "NIC geri alma klasoru guvenli sekilde hazirlanamadi."
         }
         $json = [ordered]@{
             Version = 1
@@ -192,8 +193,17 @@
         if ($success) {
             $state[$Mode] = @()
             if ($state.PowerSaving.Count -eq 0 -and $state.LowLatencyRss.Count -eq 0) { Remove-Item -LiteralPath $statePath -Force -ErrorAction SilentlyContinue }
-            else { Save-NetworkStateFile -Value $state }
-            Write-KaanUiLog -Level "SUCCESS" -Component "Network" -Message "$Mode NIC ayarlari onceki durumuna donduruldu."
+            else {
+                try {
+                    Save-NetworkStateFile -Value $state
+                } catch {
+                    $success = $false
+                    Write-KaanUiLog -Level "ERROR" -Component "Network" -Message "NIC geri alma kaydi guncellenemedi: $($_.Exception.Message)"
+                }
+            }
+            if ($success) {
+                Write-KaanUiLog -Level "SUCCESS" -Component "Network" -Message "$Mode NIC ayarlari onceki durumuna donduruldu."
+            }
         }
         return $success
     }
