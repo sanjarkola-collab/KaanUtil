@@ -58,16 +58,22 @@ function Invoke-KaanLegacyCleanup {
         }
 
         $restored = 0
+        # A restore that failed was counted as restored and the record deleted anyway
+        $failedRestores = 0
         if ($null -ne $saved.DoHPolicy -and $saved.DoHPolicy.Changed -eq $true) {
             if ($isDryRun) {
                 Write-KaanUiLog -Level "INFO" -Component "LegacyCleanup" -Message "[DryRun] DoHPolicy eski degerine dondurulecek: $($saved.DoHPolicy.Previous)"
             } else {
-                if ([bool]$saved.DoHPolicy.Existed) {
-                    Set-KaanRegistry -Path $dnsClientPath -Name "DoHPolicy" -Type "DWord" -Value ([int]$saved.DoHPolicy.Previous) -Owner "LegacyCleanup" | Out-Null
+                $policyRestored = if ([bool]$saved.DoHPolicy.Existed) {
+                    Set-KaanRegistry -Path $dnsClientPath -Name "DoHPolicy" -Type "DWord" -Value ([int]$saved.DoHPolicy.Previous) -Owner "LegacyCleanup"
                 } else {
-                    Set-KaanRegistry -Path $dnsClientPath -Name "DoHPolicy" -Value "<RemoveEntry>" -Owner "LegacyCleanup" | Out-Null
+                    Set-KaanRegistry -Path $dnsClientPath -Name "DoHPolicy" -Value "<RemoveEntry>" -Owner "LegacyCleanup"
                 }
-                $restored++
+                if ($policyRestored -is [bool] -and -not $policyRestored) {
+                    $failedRestores++
+                } else {
+                    $restored++
+                }
             }
         }
 
@@ -81,6 +87,7 @@ function Invoke-KaanLegacyCleanup {
                 Set-DnsClientServerAddress -InterfaceIndex ([int]$item.InterfaceIndex) -ServerAddresses @($item.Servers) -ErrorAction Stop
                 $restored++
             } catch {
+                $failedRestores++
                 Write-KaanUiLog -Level "WARN" -Component "LegacyCleanup" -Message "Tunel DNS geri yazilamadi ($($item.Alias)): $($_.Exception.Message)"
             }
         }
@@ -93,10 +100,14 @@ function Invoke-KaanLegacyCleanup {
         }
 
         if (-not $isDryRun) {
-            Remove-Item -LiteralPath $StatePath -Force -ErrorAction SilentlyContinue
-            Write-KaanUiLog -Level "SUCCESS" -Component "LegacyCleanup" -Message "Kalinti temizligi geri alindi ($restored oge)."
+            if ($failedRestores -gt 0) {
+                Write-KaanUiLog -Level "WARN" -Component "LegacyCleanup" -Message "Kalinti temizligi kismen geri alindi: $failedRestores oge geri yuklenemedi; kayit korundu."
+            } else {
+                Remove-Item -LiteralPath $StatePath -Force -ErrorAction SilentlyContinue
+                Write-KaanUiLog -Level "SUCCESS" -Component "LegacyCleanup" -Message "Kalinti temizligi geri alindi ($restored oge)."
+            }
         }
-        return [pscustomobject]@{ Changed = $restored; Skipped = 0; Items = @() }
+        return [pscustomobject]@{ Changed = $restored; Skipped = 0; Items = @(); Success = ($failedRestores -eq 0) }
     }
 
     # ---------------- Tespit ----------------

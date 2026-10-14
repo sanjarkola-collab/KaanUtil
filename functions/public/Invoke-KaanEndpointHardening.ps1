@@ -163,7 +163,9 @@
             Write-KaanUiLog -Level "INFO" -Component "Hardening" -Message "[DryRun] Kök dizin, Temp ve Downloads klasörü Defender muafiyetleri temizlenecek."
         } else {
             try {
-                $pref = Get-MpPreference -ErrorAction SilentlyContinue
+                # Stop: with Defender unreadable (disabled, third-party AV) the cleanup did nothing
+                # and the run still ended "basariyla tamamlandi"; the catch below reports it
+                $pref = Get-MpPreference -ErrorAction Stop
                 if ($pref -and $pref.ExclusionPath) {
                     # What counts as risky is Test-KaanRiskyExclusionPath (whole path segments only: a
                     # game folder such as 'D:\Games\Tempest' stays). A removed path is re-added from the

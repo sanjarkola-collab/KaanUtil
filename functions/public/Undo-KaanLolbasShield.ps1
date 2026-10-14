@@ -18,17 +18,26 @@
         @{ Path = "HKCU:\Software\Microsoft\Windows Script Host\Settings"; Name = "Enabled" }
     )
 
+    # A removal that failed was swallowed and the undo still reported success
+    $ok = $true
     foreach ($t in $targets) {
         if ($isDryRun) {
             Write-KaanUiLog -Level "INFO" -Component "LolbasShield" -Message "[DryRun] $($t.Path) -> $($t.Name) kaldirilacak."
             continue
         }
 
-        if (Test-Path -LiteralPath $t.Path) {
-            Remove-ItemProperty -LiteralPath $t.Path -Name $t.Name -ErrorAction SilentlyContinue
+        try {
+            if ((Test-Path -LiteralPath $t.Path) -and $null -ne (Get-ItemProperty -LiteralPath $t.Path -Name $t.Name -ErrorAction SilentlyContinue)) {
+                Remove-ItemProperty -LiteralPath $t.Path -Name $t.Name -Force -ErrorAction Stop
+            }
+        } catch {
+            $ok = $false
+            Write-KaanUiLog -Level "ERROR" -Component "LolbasShield" -Message "Kaldirilamadi ($($t.Path)\$($t.Name)): $($_.Exception.Message)"
         }
     }
 
-    Write-KaanUiLog -Level "SUCCESS" -Component "LolbasShield" -Message "LOLBAS ayarlari varsayilana donduruldu."
-    return $true
+    if ($ok) {
+        Write-KaanUiLog -Level "SUCCESS" -Component "LolbasShield" -Message "LOLBAS ayarlari varsayilana donduruldu."
+    }
+    return $ok
 }

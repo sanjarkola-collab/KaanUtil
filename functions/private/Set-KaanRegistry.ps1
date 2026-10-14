@@ -44,8 +44,20 @@
             }
 
             if ($Value -eq "<RemoveEntry>") {
-                if (Test-Path $Path) {
-                    Remove-ItemProperty -Path $Path -Name $Name -Force -ErrorAction SilentlyContinue
+                # A removal that failed (protected key, access denied) was logged as done and
+                # returned $true. A value that is there is removed with Stop and must then be gone.
+                if ([System.Management.Automation.WildcardPattern]::ContainsWildcardCharacters($Name)) {
+                    # '*' as a -Name is a wildcard: it would remove every value of the key
+                    Remove-KaanRegistryValueLiteral -Path $Path -Name $Name
+                    return $true
+                }
+                $present = (Test-Path -LiteralPath $Path) -and
+                    $null -ne (Get-ItemProperty -LiteralPath $Path -Name $Name -ErrorAction SilentlyContinue)
+                if ($present) {
+                    Remove-ItemProperty -LiteralPath $Path -Name $Name -Force -ErrorAction Stop
+                    if ($null -ne (Get-ItemProperty -LiteralPath $Path -Name $Name -ErrorAction SilentlyContinue)) {
+                        throw "deger silme denemesinden sonra hala duruyor"
+                    }
                     Write-KaanUiLog -Level "SUCCESS" -Component "Registry" -Message "Registry değeri kaldırıldı: $Path\$Name"
                 }
                 return $true

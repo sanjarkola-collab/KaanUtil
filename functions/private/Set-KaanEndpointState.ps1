@@ -315,8 +315,9 @@ function Restore-KaanEndpointState {
             try {
                 if ([bool]$saved.Exists) {
                     Set-ItemProperty -Path $lsaPath -Name $name -Type DWord -Value ([int]$saved.Value) -Force -ErrorAction Stop
-                } else {
-                    Remove-ItemProperty -Path $lsaPath -Name $name -Force -ErrorAction SilentlyContinue
+                } elseif ($null -ne (Get-ItemProperty -Path $lsaPath -Name $name -ErrorAction SilentlyContinue)) {
+                    # Stop: a failed removal used to drop the record with the value still in place
+                    Remove-ItemProperty -Path $lsaPath -Name $name -Force -ErrorAction Stop
                 }
                 $state.Lsa.Remove($name)
             } catch {
@@ -341,8 +342,8 @@ function Restore-KaanEndpointState {
             try {
                 if ([bool]$saved.Exists) {
                     Set-ItemProperty -Path (Get-KaanWDigestPath) -Name $name -Type DWord -Value ([int]$saved.Value) -Force -ErrorAction Stop
-                } else {
-                    Remove-ItemProperty -Path (Get-KaanWDigestPath) -Name $name -Force -ErrorAction SilentlyContinue
+                } elseif ($null -ne (Get-ItemProperty -Path (Get-KaanWDigestPath) -Name $name -ErrorAction SilentlyContinue)) {
+                    Remove-ItemProperty -Path (Get-KaanWDigestPath) -Name $name -Force -ErrorAction Stop
                 }
                 $state.WDigest.Remove($name)
             } catch {
