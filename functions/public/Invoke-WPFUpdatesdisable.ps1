@@ -16,6 +16,20 @@ function Invoke-WPFUpdatesdisable {
 
     Write-WinUtilLog -Component "Updates" -Message "Disabling Windows Update settings."
 
+    $Tasks =
+        '\Microsoft\Windows\InstallService\*',
+        '\Microsoft\Windows\UpdateOrchestrator\*',
+        '\Microsoft\Windows\UpdateAssistant\*',
+        '\Microsoft\Windows\WaaSMedic\*',
+        '\Microsoft\Windows\WindowsUpdate\*',
+        '\Microsoft\WindowsUpdate\*'
+
+    # Recorded before anything changes (first record wins): the default and security profiles
+    # enable again only the tasks that were enabled, not the ones Windows ships disabled
+    if (-not (Save-KaanUpdateTaskState -TaskPaths $Tasks)) {
+        throw "Guncelleme gorevlerinin onceki durumu kaydedilemedi; hicbir ayar degistirilmedi."
+    }
+
     Write-Host "Configuring registry settings..." -ForegroundColor Yellow
     Write-WinUtilLog -Component "Updates" -Message "Configuring Windows Update registry policy values for disable mode."
     New-Item -Path "HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\AU" -Force
@@ -26,11 +40,13 @@ function Invoke-WPFUpdatesdisable {
     New-Item -Path "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\DeliveryOptimization\Config" -Force
     Set-ItemProperty -Path "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\DeliveryOptimization\Config" -Name "DODownloadMode" -Type DWord -Value 0
 
-    foreach ($serviceName in @("BITS", "wuauserv", "UsoSvc")) {
+    # Set-KaanWindowsUpdateService reports failure and also handles WaaSMedicSvc, which refuses
+    # Set-Service; left running, the Medic service repaired the disabled services
+    $serviceFailures = [System.Collections.Generic.List[string]]::new()
+    foreach ($serviceName in @("BITS", "wuauserv", "UsoSvc", "WaaSMedicSvc")) {
         Write-Host "Stopping and disabling $serviceName service."
         Write-WinUtilLog -Component "Updates" -Message "Stopping and disabling $serviceName service."
-        Stop-Service -Name $serviceName -Force -ErrorAction SilentlyContinue
-        Set-Service -Name $serviceName -StartupType Disabled
+        if (-not (Set-KaanWindowsUpdateService -Name $serviceName -StartupType Disabled -Stop)) { $serviceFailures.Add($serviceName) }
     }
 
     Remove-Item -Path (Join-Path $env:SystemRoot "SoftwareDistribution\*") -Recurse -Force -ErrorAction SilentlyContinue
@@ -40,18 +56,13 @@ function Invoke-WPFUpdatesdisable {
     Write-Host "Disabling update related scheduled tasks..." -ForegroundColor Yellow
     Write-WinUtilLog -Component "Updates" -Message "Disabling update related scheduled tasks."
 
-    $Tasks =
-        '\Microsoft\Windows\InstallService\*',
-        '\Microsoft\Windows\UpdateOrchestrator\*',
-        '\Microsoft\Windows\UpdateAssistant\*',
-        '\Microsoft\Windows\WaaSMedic\*',
-        '\Microsoft\Windows\WindowsUpdate\*',
-        '\Microsoft\WindowsUpdate\*'
-
     foreach ($Task in $Tasks) {
         Get-ScheduledTask -TaskPath $Task -ErrorAction SilentlyContinue | Disable-ScheduledTask -ErrorAction SilentlyContinue
     }
 
+    if ($serviceFailures.Count -gt 0) {
+        throw "Su servisler devre disi birakilamadi: $($serviceFailures -join ', ')."
+    }
 
     Write-Host "Note: You must restart your system in order for all changes to take effect." -ForegroundColor Yellow
     Write-WinUtilLog -Component "Updates" -Message "Windows Update disable workflow completed. Restart required."

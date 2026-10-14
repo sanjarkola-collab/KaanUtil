@@ -37,6 +37,15 @@ function Save-KaanUpdateTaskState {
     }
 
     try {
+        $statePath = Get-KaanUpdateTaskStatePath
+        # First record wins: running "Devre disi" twice recorded every task as Disabled, and the
+        # default profile then enabled none of them. A record not owned by a trusted account is refused.
+        if (-not (Test-KaanStateFileUsable -Path $statePath -Component "Updates")) { return $false }
+        if (Test-Path -LiteralPath $statePath -PathType Leaf) {
+            Write-WinUtilLog -Component "Updates" -Message "Zamanlanmis gorevlerin ilk kaydedilen durumu korunuyor."
+            return $true
+        }
+
         $entries = [System.Collections.Generic.List[object]]::new()
         foreach ($taskPath in $TaskPaths) {
             foreach ($task in @(Get-ScheduledTask -TaskPath $taskPath -ErrorAction SilentlyContinue)) {
@@ -53,10 +62,8 @@ function Save-KaanUpdateTaskState {
             return $true
         }
 
-        $statePath = Get-KaanUpdateTaskStatePath
-        $stateDirectory = Split-Path -Parent $statePath
-        if (-not (Test-Path -LiteralPath $stateDirectory)) {
-            New-Item -Path $stateDirectory -ItemType Directory -Force -ErrorAction Stop | Out-Null
+        if (-not (Initialize-KaanStateDirectory -Path $statePath -Component "Updates")) {
+            throw "Gorev durumu klasoru guvenli sekilde hazirlanamadi."
         }
 
         # PS 5.1 ConvertTo-Json, icinde OrderedDictionary olan bir List[object]'i
@@ -103,6 +110,9 @@ function Restore-KaanUpdateTaskState {
         return $true
     }
 
+    # The record names tasks an elevated Enable-ScheduledTask turns on
+    if (-not (Test-KaanStateFileUsable -Path $statePath -Component "Updates")) { return $false }
+
     if ($isDryRun) {
         Write-WinUtilLog -Component "Updates" -Message "[DryRun] Kaydedilmis zamanlanmis gorev durumu geri yuklenecek."
         return $true
@@ -112,6 +122,7 @@ function Restore-KaanUpdateTaskState {
         $state = Get-Content -LiteralPath $statePath -Raw -Encoding UTF8 | ConvertFrom-Json
         $restored = 0
         $leftAlone = 0
+        $failedTasks = 0
 
         foreach ($entry in @($state.Tasks)) {
             # Yalnizca ONCEDEN ETKIN olanlar geri acilir. 'Disabled' kaydedilmis
@@ -124,11 +135,14 @@ function Restore-KaanUpdateTaskState {
                 Enable-ScheduledTask -TaskPath $entry.TaskPath -TaskName $entry.TaskName -ErrorAction Stop | Out-Null
                 $restored++
             } catch {
-                Write-WinUtilLog -Component "Updates" -Message "Gorev yeniden etkinlestirilemedi $($entry.TaskPath)$($entry.TaskName): $($_.Exception.Message)"
+                $failedTasks++
+                Write-WinUtilLog -Level "ERROR" -Component "Updates" -Message "Gorev yeniden etkinlestirilemedi $($entry.TaskPath)$($entry.TaskName): $($_.Exception.Message)"
             }
         }
 
         Write-WinUtilLog -Component "Updates" -Message "Zamanlanmis gorevler geri yuklendi: $restored etkinlestirildi, $leftAlone dokunulmadi (zaten devre disiydi)."
+        # The record is kept while a task could not be enabled, so a later run can still do it
+        if ($failedTasks -gt 0) { return $false }
         Remove-Item -LiteralPath $statePath -Force -ErrorAction SilentlyContinue
         return $true
     } catch {

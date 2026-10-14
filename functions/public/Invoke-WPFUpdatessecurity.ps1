@@ -25,10 +25,15 @@ function Invoke-WPFUpdatessecurity {
     Remove-ItemProperty -Path $automaticUpdatePolicyPath -Name "NoAutoUpdate" -ErrorAction SilentlyContinue
     Remove-ItemProperty -Path "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\DeliveryOptimization\Config" -Name "DODownloadMode" -ErrorAction SilentlyContinue
 
-    Set-Service -Name BITS -StartupType Manual
-    Set-Service -Name wuauserv -StartupType Manual
-    Set-Service -Name UsoSvc -StartupType Automatic
-    Start-Service -Name UsoSvc
+    # Same service defaults and task restore as the default profile (see Invoke-WPFUpdatesdefault)
+    $availabilityFailures = [System.Collections.Generic.List[string]]::new()
+    foreach ($service in @(
+            @{ Name = 'BITS'; StartupType = 'Manual' },
+            @{ Name = 'wuauserv'; StartupType = 'Manual' },
+            @{ Name = 'UsoSvc'; StartupType = 'Automatic'; Start = $true },
+            @{ Name = 'WaaSMedicSvc'; StartupType = 'Manual' })) {
+        if (-not (Set-KaanWindowsUpdateService -Name $service.Name -StartupType $service.StartupType -Start:([bool]$service.Start))) { $availabilityFailures.Add($service.Name) }
+    }
 
     $Tasks =
         '\Microsoft\Windows\InstallService\*',
@@ -38,9 +43,7 @@ function Invoke-WPFUpdatessecurity {
         '\Microsoft\Windows\WindowsUpdate\*',
         '\Microsoft\WindowsUpdate\*'
 
-    foreach ($Task in $Tasks) {
-        Get-ScheduledTask -TaskPath $Task -ErrorAction SilentlyContinue | Enable-ScheduledTask -ErrorAction SilentlyContinue
-    }
+    if (-not (Restore-KaanUpdateTaskState -TaskPaths $Tasks)) { $availabilityFailures.Add('zamanlanmis gorevler') }
 
     New-Item -Path "HKLM:\SOFTWARE\Policies\Microsoft\Windows\Device Metadata" -Force
     Set-ItemProperty -Path "HKLM:\SOFTWARE\Policies\Microsoft\Windows\Device Metadata" -Name "PreventDeviceMetadataFromNetwork" -Type DWord -Value 1
@@ -76,5 +79,8 @@ function Invoke-WPFUpdatessecurity {
     Set-ItemProperty -Path $automaticUpdatePolicyPath -Name "NoAutoRebootWithLoggedOnUsers" -Type DWord -Value 1
     Set-ItemProperty -Path $automaticUpdatePolicyPath -Name "AUPowerManagement" -Type DWord -Value 0
 
+    if ($availabilityFailures.Count -gt 0) {
+        throw "Onerilen ayarlar uygulandi ama Windows Update erisilebilirligi eksik geri yuklendi: $($availabilityFailures -join ', ')."
+    }
     Write-WinUtilLog -Component "Updates" -Message "Recommended Windows Update settings workflow completed."
 }

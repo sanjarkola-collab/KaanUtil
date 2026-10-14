@@ -40,6 +40,11 @@ BeforeAll {
         )
     }
 
+    # The service and task helpers the profiles go through; each test mocks them
+    function Set-KaanWindowsUpdateService { param($Name, $StartupType, [switch]$Stop, [switch]$Start, [switch]$DryRun) $true }
+    function Save-KaanUpdateTaskState { param([string[]]$TaskPaths, [switch]$DryRun) $true }
+    function Restore-KaanUpdateTaskState { param([string[]]$TaskPaths, [switch]$DryRun) $true }
+
     $script:updateTaskPaths = @(
         '\Microsoft\Windows\InstallService\*',
         '\Microsoft\Windows\UpdateOrchestrator\*',
@@ -57,8 +62,8 @@ Describe "Invoke-WPFUpdatesdisable" {
         Mock Show-WinUtilMessage { "Yes" }
         Mock New-Item { }
         Mock Set-ItemProperty { }
-        Mock Set-Service { }
-        Mock Stop-Service { }
+        Mock Set-KaanWindowsUpdateService { $true }
+        Mock Save-KaanUpdateTaskState { $true }
         Mock Remove-Item { }
         Mock Get-ScheduledTask {
             [pscustomobject]@{
@@ -94,23 +99,14 @@ Describe "Invoke-WPFUpdatesdisable" {
         }
     }
 
-    It "disables update services and clears the SoftwareDistribution folder" {
+    It "stops and disables the update services, Medic included, and clears the SoftwareDistribution folder" {
         Invoke-WPFUpdatesdisable
 
-        foreach ($expectedServiceName in @("BITS", "wuauserv", "UsoSvc")) {
+        foreach ($expectedServiceName in @("BITS", "wuauserv", "UsoSvc", "WaaSMedicSvc")) {
             $expected = $expectedServiceName
-            Should -Invoke -CommandName Stop-Service -Times 1 -Exactly -ParameterFilter {
-                $Name -eq $expected -and $Force -eq $true
+            Should -Invoke -CommandName Set-KaanWindowsUpdateService -Times 1 -Exactly -ParameterFilter {
+                $Name -eq $expected -and $StartupType -eq "Disabled" -and $Stop
             }
-        }
-        Should -Invoke -CommandName Set-Service -Times 1 -Exactly -ParameterFilter {
-            $Name -eq "BITS" -and $StartupType -eq "Disabled"
-        }
-        Should -Invoke -CommandName Set-Service -Times 1 -Exactly -ParameterFilter {
-            $Name -eq "wuauserv" -and $StartupType -eq "Disabled"
-        }
-        Should -Invoke -CommandName Set-Service -Times 1 -Exactly -ParameterFilter {
-            $Name -eq "UsoSvc" -and $StartupType -eq "Disabled"
         }
         Should -Invoke -CommandName Remove-Item -Times 1 -Exactly -ParameterFilter {
             $Path -eq "C:\Windows\SoftwareDistribution\*" -and
@@ -142,8 +138,30 @@ Describe "Invoke-WPFUpdatesdisable" {
                 $Icon -eq "Warning"
         }
         Should -Not -Invoke Set-ItemProperty
-        Should -Not -Invoke Set-Service
+        Should -Not -Invoke Set-KaanWindowsUpdateService
         Should -Not -Invoke Remove-Item
+    }
+
+    It "records the scheduled tasks' state before anything changes" {
+        Invoke-WPFUpdatesdisable
+
+        Should -Invoke Save-KaanUpdateTaskState -Times 1 -Exactly -ParameterFilter { @($TaskPaths).Count -eq $script:updateTaskPaths.Count }
+    }
+
+    It "changes nothing when the task state cannot be recorded" {
+        Mock Save-KaanUpdateTaskState { $false }
+
+        { Invoke-WPFUpdatesdisable } | Should -Throw '*kaydedilemedi*'
+
+        Should -Not -Invoke Set-ItemProperty
+        Should -Not -Invoke Set-KaanWindowsUpdateService
+        Should -Not -Invoke Disable-ScheduledTask
+    }
+
+    It "reports a service it could not disable instead of 'completed'" {
+        Mock Set-KaanWindowsUpdateService { $Name -ne 'WaaSMedicSvc' }
+
+        { Invoke-WPFUpdatesdisable } | Should -Throw '*WaaSMedicSvc*'
     }
 }
 
@@ -158,8 +176,8 @@ Describe "Invoke-WPFUpdatesdefault" {
                 SettingsPageVisibility = "hide:windowsupdate"
             }
         }
-        Mock Set-Service { }
-        Mock Start-Service { }
+        Mock Set-KaanWindowsUpdateService { $true }
+        Mock Restore-KaanUpdateTaskState { $true }
         Mock Get-ScheduledTask {
             [pscustomobject]@{
                 TaskPath = $TaskPath
@@ -212,37 +230,27 @@ Describe "Invoke-WPFUpdatesdefault" {
         }
     }
 
-    It "restores update service startup types" {
+    It "restores the Windows default startup type of each update service, Medic included" {
         Invoke-WPFUpdatesdefault
 
-        Should -Invoke -CommandName Set-Service -Times 1 -Exactly -ParameterFilter {
-            $Name -eq "BITS" -and $StartupType -eq "Manual"
-        }
-        Should -Invoke -CommandName Set-Service -Times 1 -Exactly -ParameterFilter {
-            $Name -eq "wuauserv" -and $StartupType -eq "Manual"
-        }
-        Should -Invoke -CommandName Start-Service -Times 1 -Exactly -ParameterFilter {
-            $Name -eq "UsoSvc"
-        }
-        Should -Invoke -CommandName Set-Service -Times 1 -Exactly -ParameterFilter {
-            $Name -eq "UsoSvc" -and $StartupType -eq "Automatic"
-        }
-        Should -Not -Invoke Set-Service -ParameterFilter {
-            $Name -eq "WaaSMedicSvc"
-        }
+        Should -Invoke Set-KaanWindowsUpdateService -Times 1 -Exactly -ParameterFilter { $Name -eq "BITS" -and $StartupType -eq "Manual" }
+        Should -Invoke Set-KaanWindowsUpdateService -Times 1 -Exactly -ParameterFilter { $Name -eq "wuauserv" -and $StartupType -eq "Manual" }
+        Should -Invoke Set-KaanWindowsUpdateService -Times 1 -Exactly -ParameterFilter { $Name -eq "UsoSvc" -and $StartupType -eq "Automatic" -and $Start }
+        Should -Invoke Set-KaanWindowsUpdateService -Times 1 -Exactly -ParameterFilter { $Name -eq "WaaSMedicSvc" -and $StartupType -eq "Manual" }
     }
 
-    It "enables update scheduled task paths without resetting unrelated local security policy" {
+    It "enables only the recorded tasks, not every task under the update paths" {
         Invoke-WPFUpdatesdefault
 
-        foreach ($expectedTaskPath in $script:updateTaskPaths) {
-            $expected = $expectedTaskPath
-            Should -Invoke -CommandName Get-ScheduledTask -Times 1 -Exactly -ParameterFilter {
-                $TaskPath -eq $expected
-            }
-        }
-        Should -Invoke -CommandName Enable-ScheduledTask -Times $script:updateTaskPaths.Count -Exactly
+        Should -Invoke Restore-KaanUpdateTaskState -Times 1 -Exactly -ParameterFilter { @($TaskPaths).Count -eq $script:updateTaskPaths.Count }
+        Should -Not -Invoke Enable-ScheduledTask
         Should -Not -Invoke secedit
+    }
+
+    It "reports a service or task it could not restore" {
+        Mock Restore-KaanUpdateTaskState { $false }
+
+        { Invoke-WPFUpdatesdefault } | Should -Throw '*zamanlanmis gorevler*'
     }
 }
 
@@ -253,8 +261,8 @@ Describe "Invoke-WPFUpdatessecurity" {
         Mock New-Item { }
         Mock Set-ItemProperty { }
         Mock Remove-ItemProperty { }
-        Mock Set-Service { }
-        Mock Start-Service { }
+        Mock Set-KaanWindowsUpdateService { $true }
+        Mock Restore-KaanUpdateTaskState { $true }
         Mock Get-ScheduledTask {
             [pscustomobject]@{
                 TaskPath = $TaskPath
@@ -274,25 +282,13 @@ Describe "Invoke-WPFUpdatessecurity" {
             $Path -eq "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\DeliveryOptimization\Config" -and
                 $Name -eq "DODownloadMode"
         }
-        Should -Invoke -CommandName Set-Service -Times 1 -Exactly -ParameterFilter {
-            $Name -eq "BITS" -and $StartupType -eq "Manual"
-        }
-        Should -Invoke -CommandName Set-Service -Times 1 -Exactly -ParameterFilter {
-            $Name -eq "wuauserv" -and $StartupType -eq "Manual"
-        }
-        Should -Invoke -CommandName Set-Service -Times 1 -Exactly -ParameterFilter {
-            $Name -eq "UsoSvc" -and $StartupType -eq "Automatic"
-        }
-        Should -Invoke -CommandName Start-Service -Times 1 -Exactly -ParameterFilter {
-            $Name -eq "UsoSvc"
-        }
-        foreach ($expectedTaskPath in $script:updateTaskPaths) {
-            $expected = $expectedTaskPath
-            Should -Invoke -CommandName Get-ScheduledTask -Times 1 -Exactly -ParameterFilter {
-                $TaskPath -eq $expected
-            }
-        }
-        Should -Invoke -CommandName Enable-ScheduledTask -Times $script:updateTaskPaths.Count -Exactly
+        Should -Invoke Set-KaanWindowsUpdateService -Times 1 -Exactly -ParameterFilter { $Name -eq "BITS" -and $StartupType -eq "Manual" }
+        Should -Invoke Set-KaanWindowsUpdateService -Times 1 -Exactly -ParameterFilter { $Name -eq "wuauserv" -and $StartupType -eq "Manual" }
+        Should -Invoke Set-KaanWindowsUpdateService -Times 1 -Exactly -ParameterFilter { $Name -eq "UsoSvc" -and $StartupType -eq "Automatic" -and $Start }
+        Should -Invoke Set-KaanWindowsUpdateService -Times 1 -Exactly -ParameterFilter { $Name -eq "WaaSMedicSvc" -and $StartupType -eq "Manual" }
+        # Only the recorded tasks come back; enabling every task also turned on those Windows ships disabled
+        Should -Invoke Restore-KaanUpdateTaskState -Times 1 -Exactly -ParameterFilter { @($TaskPaths).Count -eq $script:updateTaskPaths.Count }
+        Should -Not -Invoke Enable-ScheduledTask
     }
 
     It "disables driver metadata and Windows Update driver search" {
@@ -390,5 +386,53 @@ Describe "Invoke-WPFUpdatessecurity" {
                     $Name -eq $expected
             }
         }
+    }
+}
+
+Describe "Update task state record" {
+    BeforeAll {
+        . (Join-Path $script:repoRoot "functions\private\Set-KaanUpdateTaskState.ps1")
+        . (Join-Path $script:repoRoot "functions\private\Test-KaanStateFileUsable.ps1")
+        function Test-KaanTrustedStateFile { param($Path) $true }
+        function Set-KaanSecureDirectory { param($Path, $Component, [switch]$DryRun) $null = New-Item -ItemType Directory -Path $Path -Force; $true }
+        function Write-KaanUiLog { param($Level, $Component, $Message) }
+    }
+
+    BeforeEach {
+        $global:sync = [hashtable]::Synchronized(@{ DryRun = $false })
+        $script:recordPath = Join-Path $TestDrive ([guid]::NewGuid().ToString('N') + '\update-scheduled-tasks.json')
+        Mock Get-KaanUpdateTaskStatePath { $script:recordPath }
+        Mock Write-WinUtilLog { }
+        Mock Get-ScheduledTask { [pscustomobject]@{ TaskPath = '\Microsoft\Windows\InstallService\'; TaskName = 'ScanForUpdates'; State = 'Disabled' } }
+    }
+
+    It "keeps the first record when 'Devre disi' runs again" {
+        $null = New-Item -ItemType Directory -Path (Split-Path -Parent $script:recordPath) -Force
+        $first = '{ "Tasks": [ { "TaskPath": "\Microsoft\Windows\InstallService\\", "TaskName": "ScanForUpdates", "State": "Ready" } ] }'
+        Set-Content -LiteralPath $script:recordPath -Value $first -Encoding UTF8 -NoNewline
+
+        Save-KaanUpdateTaskState -TaskPaths @('\Microsoft\Windows\InstallService\*') | Should -BeTrue
+
+        Get-Content -LiteralPath $script:recordPath -Raw | Should -Be $first
+        Should -Invoke Get-ScheduledTask -Times 0 -Exactly
+    }
+
+    It "refuses a record whose owner is not trusted" {
+        $null = New-Item -ItemType Directory -Path (Split-Path -Parent $script:recordPath) -Force
+        Set-Content -LiteralPath $script:recordPath -Value '{ "Tasks": [] }' -Encoding UTF8
+        Mock Test-KaanTrustedStateFile { $false }
+
+        Save-KaanUpdateTaskState -TaskPaths @('\Microsoft\Windows\InstallService\*') | Should -BeFalse
+        Restore-KaanUpdateTaskState -TaskPaths @('\Microsoft\Windows\InstallService\*') | Should -BeFalse
+    }
+
+    It "keeps the record when a task cannot be enabled again" {
+        $null = New-Item -ItemType Directory -Path (Split-Path -Parent $script:recordPath) -Force
+        Set-Content -LiteralPath $script:recordPath -Value '{ "Tasks": [ { "TaskPath": "\Microsoft\Windows\InstallService\\", "TaskName": "ScanForUpdates", "State": "Ready" } ] }' -Encoding UTF8
+        Mock Enable-ScheduledTask { throw 'Access is denied' }
+
+        Restore-KaanUpdateTaskState -TaskPaths @('\Microsoft\Windows\InstallService\*') | Should -BeFalse
+
+        Test-Path -LiteralPath $script:recordPath | Should -BeTrue
     }
 }

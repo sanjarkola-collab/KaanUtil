@@ -54,21 +54,21 @@ function Invoke-WPFUpdatesdefault {
     Write-Host "Reenabling Windows Update Services..." -ForegroundColor Green
     Write-WinUtilLog -Component "Updates" -Message "Restoring Windows Update service startup types."
 
-    Write-Host "Restored BITS to Manual."
-    Write-WinUtilLog -Component "Updates" -Message "Restoring BITS service to Manual."
-    Set-Service -Name BITS -StartupType Manual
-
-    Write-Host "Restored wuauserv to Manual."
-    Write-WinUtilLog -Component "Updates" -Message "Restoring wuauserv service to Manual."
-    Set-Service -Name wuauserv -StartupType Manual
-
-    Write-Host "Restored UsoSvc to Automatic."
-    Write-WinUtilLog -Component "Updates" -Message "Starting UsoSvc service and restoring startup type to Automatic."
-    Set-Service -Name UsoSvc -StartupType Automatic
-    Start-Service -Name UsoSvc
+    # Windows defaults: BITS and wuauserv Manual, UsoSvc Automatic, WaaSMedicSvc Manual. The helper
+    # reports failure and writes WaaSMedicSvc, which refuses Set-Service, through the registry.
+    $failures = [System.Collections.Generic.List[string]]::new()
+    foreach ($service in @(
+            @{ Name = 'BITS'; StartupType = 'Manual' },
+            @{ Name = 'wuauserv'; StartupType = 'Manual' },
+            @{ Name = 'UsoSvc'; StartupType = 'Automatic'; Start = $true },
+            @{ Name = 'WaaSMedicSvc'; StartupType = 'Manual' })) {
+        Write-Host "Restoring $($service.Name) to $($service.StartupType)."
+        Write-WinUtilLog -Component "Updates" -Message "Restoring $($service.Name) service to $($service.StartupType)."
+        if (-not (Set-KaanWindowsUpdateService -Name $service.Name -StartupType $service.StartupType -Start:([bool]$service.Start))) { $failures.Add($service.Name) }
+    }
 
     Write-Host "Enabling update related scheduled tasks..." -ForegroundColor Green
-    Write-WinUtilLog -Component "Updates" -Message "Enabling update related scheduled tasks."
+    Write-WinUtilLog -Component "Updates" -Message "Enabling the update related scheduled tasks that were enabled before."
 
     $Tasks =
         '\Microsoft\Windows\InstallService\*',
@@ -78,10 +78,13 @@ function Invoke-WPFUpdatesdefault {
         '\Microsoft\Windows\WindowsUpdate\*',
         '\Microsoft\WindowsUpdate\*'
 
-    foreach ($Task in $Tasks) {
-        Get-ScheduledTask -TaskPath $Task -ErrorAction SilentlyContinue | Enable-ScheduledTask -ErrorAction SilentlyContinue
-    }
+    # Only the tasks "Devre disi" recorded as enabled; enabling every task under these paths also
+    # turned on the ones Windows ships disabled (WakeUpAndContinueUpdates, WakeUpAndScanForUpdates)
+    if (-not (Restore-KaanUpdateTaskState -TaskPaths $Tasks)) { $failures.Add('zamanlanmis gorevler') }
 
+    if ($failures.Count -gt 0) {
+        throw "Windows Update varsayilanlari eksik geri yuklendi: $($failures -join ', ')."
+    }
 
     Write-Host "Note: You must restart your system in order for all changes to take effect." -ForegroundColor Yellow
     Write-WinUtilLog -Component "Updates" -Message "Windows Update default workflow completed. Restart required."
