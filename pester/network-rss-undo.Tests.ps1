@@ -41,6 +41,16 @@ Describe "Optimize-KaanNetworkLatency -Undo, RSS" {
         Should -Invoke Set-NetAdapterRss -Times 1 -Exactly -ParameterFilter { $Name -eq 'Ethernet' -and $Enabled -eq $true -and $BaseProcessorNumber -eq 0 }
     }
 
+    It "restores each adapter of a backup that holds two" {
+        '[{ "Name": "Ethernet", "Enabled": true, "BaseProcessorNumber": 0 }, { "Name": "Wi-Fi", "Enabled": false, "BaseProcessorNumber": 2 }]' | Set-Content -LiteralPath $script:rssFile -Encoding UTF8
+        Mock Set-NetAdapterRss { }
+
+        Optimize-KaanNetworkLatency -Undo | Should -BeTrue
+
+        Should -Invoke Set-NetAdapterRss -Times 1 -Exactly -ParameterFilter { $Name -eq 'Ethernet' -and $BaseProcessorNumber -eq 0 }
+        Should -Invoke Set-NetAdapterRss -Times 1 -Exactly -ParameterFilter { $Name -eq 'Wi-Fi' -and $BaseProcessorNumber -eq 2 }
+    }
+
     It "keeps the backup and reports the failure when an adapter cannot be restored" {
         # As the real cmdlet reports it: a non-terminating error
         Mock Set-NetAdapterRss { Write-Error "No MSFT_NetAdapterRssSettingData objects found with property 'Name' equal to 'Ethernet'." }

@@ -79,7 +79,10 @@
             $rssBackup = Get-KaanTrustedBackupFile -Filter 'NetworkRss_*.json' -Component "Network"
             if ($rssBackup) {
                 try {
-                    $rssState = @(Get-Content -LiteralPath $rssBackup.FullName -Raw -Encoding UTF8 | ConvertFrom-Json)
+                    # Assigned before it is wrapped: Windows PowerShell 5.1 emits a JSON array as one
+                    # object, so @(... | ConvertFrom-Json) held a single item for two adapters
+                    $parsedRss = Get-Content -LiteralPath $rssBackup.FullName -Raw -Encoding UTF8 | ConvertFrom-Json
+                    $rssState = @($parsedRss)
                     # Each adapter is restored on its own, so one that is gone does not stop the
                     # rest. The backup is retired only when all of them were restored: retiring it
                     # after a failure lost the original values for good.
