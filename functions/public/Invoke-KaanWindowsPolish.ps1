@@ -1,4 +1,70 @@
-﻿function Set-KaanPolicyBundle {
+﻿function ConvertTo-KaanPolicyKey {
+    <#
+    .SYNOPSIS
+        One key for a registry value however its path is spelled (HKLM:\, Registry::, PSPath).
+    #>
+    param([string]$Path, [string]$Name)
+
+    $p = [string]$Path -replace '^Microsoft\.PowerShell\.Core\\Registry::', '' -replace '^Registry::', ''
+    $p = $p -replace '^HKEY_LOCAL_MACHINE\\', 'HKLM:\' -replace '^HKEY_CURRENT_USER\\', 'HKCU:\'
+    return ("{0}|{1}" -f $p.TrimEnd('\'), $Name).ToUpperInvariant()
+}
+
+function Get-KaanPolicyLedger {
+    <#
+    .SYNOPSIS
+        Every value another live policy bundle backup records: key -> Bundle, Previous.
+    .DESCRIPTION
+        Several bundles write the same values: TurnOffWindowsCopilot (Copilot, RecallShield,
+        AiDebloat), DisableClickToDo, SystemResponsiveness and Win32PrioritySeparation (the MMCSS
+        and priority bundles). Each backup is first-wins for its own bundle only, so the second
+        bundle applied recorded the first one's tweak as its original, and undoing them in the
+        order they were applied wrote the tweak back. The oldest record of a value is its original.
+
+        Only trusted backups in the hardened root count; a retired one (.restored) does not. Age is
+        the timestamp in the file name: a backup rewritten later (a value appended, an original
+        handed over) keeps its place.
+    .OUTPUTS
+        [hashtable] keyed by ConvertTo-KaanPolicyKey: Bundle, Previous, Stamp, File
+    #>
+    param(
+        [Parameter(Mandatory)][string]$ExcludeBundle,
+        [string]$Component = "Policy"
+    )
+
+    $ledger = @{}
+    try {
+        $root = Get-KaanBackupRoot
+        if ([string]::IsNullOrWhiteSpace($root) -or -not (Test-Path -LiteralPath $root -PathType Container)) { return $ledger }
+        if ([bool]((Get-Item -LiteralPath $root -Force -ErrorAction Stop).Attributes -band [System.IO.FileAttributes]::ReparsePoint)) { return $ledger }
+
+        $files = foreach ($file in @(Get-ChildItem -LiteralPath $root -Filter 'Policy_*.json' -File -ErrorAction SilentlyContinue)) {
+            $match = [regex]::Match($file.Name, '^Policy_(?<name>.+)_(?<stamp>\d{8}_\d{6})\.json$')
+            if (-not $match.Success -or [string]::Equals($match.Groups['name'].Value, $ExcludeBundle, [StringComparison]::OrdinalIgnoreCase)) { continue }
+            [pscustomobject]@{ File = $file; Bundle = $match.Groups['name'].Value; Stamp = $match.Groups['stamp'].Value }
+        }
+        foreach ($candidate in @($files | Sort-Object Stamp, { $_.File.LastWriteTimeUtc })) {
+            if (-not (Test-KaanTrustedStateFile -Path $candidate.File.FullName)) { continue }
+            try {
+                $parsed = Get-Content -LiteralPath $candidate.File.FullName -Raw -Encoding UTF8 | ConvertFrom-Json -ErrorAction Stop
+            } catch {
+                continue
+            }
+            foreach ($entry in @($parsed)) {
+                if ($null -eq $entry -or [string]::IsNullOrWhiteSpace([string]$entry.Name)) { continue }
+                $key = ConvertTo-KaanPolicyKey -Path $entry.Path -Name $entry.Name
+                if (-not $ledger.ContainsKey($key)) {
+                    $ledger[$key] = [pscustomobject]@{ Bundle = $candidate.Bundle; Previous = $entry.Previous; Stamp = $candidate.Stamp; File = $candidate.File }
+                }
+            }
+        }
+    } catch {
+        Write-KaanUiLog -Level "WARN" -Component $Component -Message "Diger demetlerin yedekleri okunamadi; ortak degerler bu demetin kendi kaydiyla islenecek: $($_.Exception.Message)"
+    }
+    return $ledger
+}
+
+function Set-KaanPolicyBundle {
     <#
     .SYNOPSIS
         Bir kayit defteri degeri demetini, ONCEKI DURUMU YEDEKLEYEREK uygular.
@@ -20,6 +86,8 @@
 
     $isDryRun = $DryRun -or ($null -ne $sync -and $sync.DryRun -eq $true)
     $snapshot  = New-Object System.Collections.Generic.List[object]
+    # Values another live bundle already backed up: their true original is in that backup
+    $ledger = if ($isDryRun) { @{} } else { Get-KaanPolicyLedger -ExcludeBundle $BundleName -Component $Component }
 
     foreach ($item in $Values) {
         $existing = '__ABSENT__'
@@ -30,6 +98,14 @@
             }
         } catch {
             Write-KaanUiLog -Level "DEBUG" -Component $Component -Message "Onceki deger okunamadi ($($item.Path)\$($item.Name)): $($_.Exception.Message)"
+        }
+        # The value read now may be another bundle's tweak (TurnOffWindowsCopilot after Copilot,
+        # SystemResponsiveness after the gaming MMCSS bundle); recorded as the original, undo would
+        # write the tweak back
+        $owner = $ledger[(ConvertTo-KaanPolicyKey -Path $item.Path -Name $item.Name)]
+        if ($null -ne $owner) {
+            $existing = $owner.Previous
+            Write-KaanUiLog -Level "INFO" -Component $Component -Message "$($item.Path)\$($item.Name): gercek orijinal '$($owner.Bundle)' demetinin yedeginden alindi."
         }
         $snapshot.Add([pscustomobject]@{
             Path = $item.Path; Name = $item.Name; Type = $item.Type; Previous = $existing
@@ -195,8 +271,24 @@ function Restore-KaanPolicyBundle {
         Write-KaanUiLog -Level "INFO" -Component $Component -Message "Yedek yok; Windows varsayilanlarina donuluyor."
     }
 
+    # A value another applied bundle still writes stays as it is: restoring it here undid that
+    # bundle (Copilot undo switching RecallShield's TurnOffWindowsCopilot back off). That bundle's
+    # backup carries the original on; when ours is the older record it gets our original, since a
+    # backup taken before the ledger recorded our tweak as its original.
+    $ledger = Get-KaanPolicyLedger -ExcludeBundle $BundleName -Component $Component
+    $ownStamp = if ($backup) { [regex]::Match($backup.Name, '_(\d{8}_\d{6})\.json$').Groups[1].Value } else { '' }
+    $handover = @{}
     $failed = 0
     foreach ($entry in $entries) {
+        $owner = $ledger[(ConvertTo-KaanPolicyKey -Path $entry.Path -Name $entry.Name)]
+        if ($null -ne $owner) {
+            if ($ownStamp -and [string]::CompareOrdinal($ownStamp, $owner.Stamp) -lt 0) {
+                if (-not $handover.ContainsKey($owner.File.FullName)) { $handover[$owner.File.FullName] = @{ File = $owner.File; Values = @{} } }
+                $handover[$owner.File.FullName].Values[(ConvertTo-KaanPolicyKey -Path $entry.Path -Name $entry.Name)] = $entry.Previous
+            }
+            Write-KaanUiLog -Level "INFO" -Component $Component -Message "$($entry.Path)\$($entry.Name): '$($owner.Bundle)' hala uygulanmis; deger onun geri alinmasina birakildi."
+            continue
+        }
         try {
             if ([string]$entry.Previous -eq '__ABSENT__') {
                 # Deger degisiklikten once YOKTU -> sifirlamak degil SILMEK dogru. Yalniz varsa silinir,
@@ -220,6 +312,23 @@ function Restore-KaanPolicyBundle {
         } catch {
             $failed++
             Write-KaanUiLog -Level "ERROR" -Component $Component -Message "Geri alinamadi ($($entry.Path)\$($entry.Name)): $($_.Exception.Message)"
+        }
+    }
+
+    # Handed over before our backup is retired: if the write fails, ours keeps the original
+    foreach ($target in $handover.Values) {
+        try {
+            $parsedTarget = Get-Content -LiteralPath $target.File.FullName -Raw -Encoding UTF8 | ConvertFrom-Json -ErrorAction Stop
+            $targetEntries = @($parsedTarget | Where-Object { $null -ne $_ })
+            foreach ($targetEntry in $targetEntries) {
+                $targetKey = ConvertTo-KaanPolicyKey -Path $targetEntry.Path -Name $targetEntry.Name
+                if ($target.Values.ContainsKey($targetKey)) { $targetEntry.Previous = $target.Values[$targetKey] }
+            }
+            [void](Save-KaanTrustedBackupFile -Name $target.File.Name -Content (ConvertTo-Json -InputObject $targetEntries -Depth 4) -Component $Component)
+            Write-KaanUiLog -Level "INFO" -Component $Component -Message "$($target.Values.Count) degerin orijinali $($target.File.Name) yedegine devredildi."
+        } catch {
+            $failed++
+            Write-KaanUiLog -Level "ERROR" -Component $Component -Message "Orijinal deger $($target.File.Name) yedegine devredilemedi: $($_.Exception.Message)"
         }
     }
 
