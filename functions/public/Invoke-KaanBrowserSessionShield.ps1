@@ -172,9 +172,15 @@
                                     $cleaned = [regex]::Replace($scArgs, '--remote-debugging-port(=|\s*)\d+', '', $regexOptions)
                                     $cleaned = [regex]::Replace($cleaned, '--disable-web-security', '', $regexOptions)
                                     $cleaned = [regex]::Replace($cleaned, '--load-extension(=|\s*)[^\s]+', '', $regexOptions)
-                                    $sc.Arguments = $cleaned.Trim()
-                                    $sc.Save()
-                                    Write-KaanUiLog -Level "SUCCESS" -Component "BrowserShield" -Message "Zararli kisayol argumani temizlendi: $($lnk.FullName)"
+                                    # The original goes on record first; without it the undo could not put a
+                                    # developer's own debugging shortcut back, so the shortcut is left alone
+                                    if (Save-KaanBrowserShortcutArguments -LinkPath $lnk.FullName -Arguments $scArgs) {
+                                        $sc.Arguments = $cleaned.Trim()
+                                        $sc.Save()
+                                        Write-KaanUiLog -Level "SUCCESS" -Component "BrowserShield" -Message "Zararli kisayol argumani temizlendi: $($lnk.FullName)"
+                                    } else {
+                                        Write-KaanUiLog -Level "WARN" -Component "BrowserShield" -Message "Kisayolun ozgun argumanlari kaydedilemedi; kisayol degistirilmedi: $($lnk.FullName)"
+                                    }
                                 }
                             }
                         }

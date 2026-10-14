@@ -9,7 +9,15 @@ BeforeAll {
     function Write-KaanUiLog { param($Level, $Component, $Message) }
     function Set-KaanPolicyBundle { param($BundleName, $Values, $Component, [switch]$DryRun) $true }
     function Restore-KaanPolicyBundle { param($BundleName, $Defaults, $Component, [switch]$DryRun) $true }
+    . (Join-Path $script:repoRoot "functions\private\Save-KaanBrowserShortcutArguments.ps1")
+    function Set-KaanSecureDirectory { param($Path, $Component, [switch]$DryRun) $true }
+    function Test-KaanTrustedStateFile { param($Path) $true }
+    # The record never goes to the real ProgramData from a test
+    $script:shortcutState = Join-Path ([IO.Path]::GetTempPath()) ("kaan-test-{0}.json" -f [guid]::NewGuid().ToString('N'))
+    function Get-KaanBrowserShortcutStatePath { $script:shortcutState }
 }
+
+AfterAll { Remove-Item -LiteralPath $script:shortcutState -Force -ErrorAction SilentlyContinue }
 
 Describe "Invoke-KaanBrowserSessionShield extension analysis" {
     It "scans and detects dangerous permissions in manifest" {
@@ -86,13 +94,15 @@ Describe "Invoke-KaanBrowserSessionShield shortcut audit" {
     BeforeEach {
         $script:shortcut = [pscustomobject]@{ TargetPath = 'C:\Program Files\Google\Chrome\Application\chrome.exe'; Arguments = ''; Saved = 0 }
         $script:shortcut | Add-Member -MemberType ScriptMethod -Name Save -Value { $this.Saved++ }
-        $shell = [pscustomobject]@{}
-        $shell | Add-Member -MemberType ScriptMethod -Name CreateShortcut -Value { param($Path) $script:shortcut }
-        Mock New-Object { $shell } -ParameterFilter { $ComObject -eq 'WScript.Shell' }
+        $script:fakeShell = [pscustomobject]@{}
+        $script:fakeShell | Add-Member -MemberType ScriptMethod -Name CreateShortcut -Value { param($Path) $script:shortcut }
+        Mock New-Object { $script:fakeShell } -ParameterFilter { $ComObject -eq 'WScript.Shell' }
         Mock Test-Path { $false } -ParameterFilter { $LiteralPath -like '*User Data*' }
         Mock Get-ChildItem { [pscustomobject]@{ FullName = 'C:\Users\u\Desktop\Chrome.lnk'; Name = 'Chrome.lnk' } } -ParameterFilter { $Filter -eq '*.lnk' }
         Mock Set-KaanPolicyBundle { $true }
         Mock Write-KaanUiLog { }
+        $script:shortcutState = Join-Path $TestDrive ("browser-shortcuts-{0}.json" -f [guid]::NewGuid().ToString('N'))
+        Mock Test-Path { $true } -ParameterFilter { $LiteralPath -like '*.lnk' }
         $global:sync = [hashtable]::Synchronized(@{ DryRun = $false })
     }
 
@@ -126,5 +136,35 @@ Describe "Invoke-KaanBrowserSessionShield shortcut audit" {
         }
 
         $script:shortcut.Arguments | Should -Be '--profile-directory=Default'
+    }
+
+    It "records the original arguments before stripping them, and the undo puts them back" {
+        $script:shortcut.Arguments = '--remote-debugging-port=9222 --profile-directory=Dev'
+
+        Invoke-KaanBrowserSessionShield -Harden | Out-Null
+        $script:shortcut.Arguments | Should -Be '--profile-directory=Dev'
+
+        Undo-KaanBrowserSessionShield | Should -BeTrue
+        $script:shortcut.Arguments | Should -Be '--remote-debugging-port=9222 --profile-directory=Dev'
+        Test-Path -LiteralPath $script:shortcutState | Should -BeFalse
+    }
+
+    It "keeps the first original when hardening runs twice" {
+        $script:shortcut.Arguments = '--remote-debugging-port=9222'
+        Invoke-KaanBrowserSessionShield -Harden | Out-Null
+        $script:shortcut.Arguments = '--disable-web-security'
+        Invoke-KaanBrowserSessionShield -Harden | Out-Null
+
+        @((Get-Content -LiteralPath $script:shortcutState -Raw | ConvertFrom-Json)) | ForEach-Object Arguments | Should -Be @('--remote-debugging-port=9222')
+    }
+
+    It "leaves the shortcut alone when its original cannot be recorded" {
+        Mock Set-KaanSecureDirectory { $false }
+        $script:shortcut.Arguments = '--remote-debugging-port=9222'
+
+        Invoke-KaanBrowserSessionShield -Harden | Out-Null
+
+        $script:shortcut.Arguments | Should -Be '--remote-debugging-port=9222'
+        $script:shortcut.Saved | Should -Be 0
     }
 }

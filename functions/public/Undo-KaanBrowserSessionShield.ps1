@@ -22,6 +22,8 @@
     )
 
     $result = Restore-KaanPolicyBundle -BundleName $bundleName -Defaults $defaults -Component "BrowserShield" -DryRun:$isDryRun
+    # -Harden also rewrote browser shortcuts; their original arguments are on record
+    if (-not (Restore-KaanBrowserShortcutArguments -DryRun:$isDryRun)) { $result = $false }
     if ($result) {
         Write-KaanUiLog -Level "SUCCESS" -Component "BrowserShield" -Message "Tarayici oturum kalkani ilkeleri basariyla geri alindi."
     } else {
