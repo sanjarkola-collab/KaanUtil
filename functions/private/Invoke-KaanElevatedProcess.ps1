@@ -26,6 +26,7 @@
         }
     }
 
+    $process = $null
     try {
         $pinfo = New-Object System.Diagnostics.ProcessStartInfo
         $pinfo.FileName = $FilePath
@@ -47,7 +48,11 @@
 
         if (-not $exited) {
             try {
-                $process.Kill()
+                # Process.Kill() on .NET Framework ends only this process: the installer winget
+                # started (setup.exe, msiexec) kept running, and the next package then failed with
+                # "another installation is in progress". taskkill /T ends the whole tree.
+                $null = & (Join-Path $env:SystemRoot 'System32\taskkill.exe') /PID $process.Id /T /F 2>&1
+                if (-not $process.WaitForExit(5000)) { $process.Kill() }
             } catch {
                 Write-KaanUiLog -Level "WARN" -Component "NativeProcess" -Message "Zaman asimina ugrayan surec sonlandirilamadi ($FilePath): $($_.Exception.Message)"
             }
@@ -60,8 +65,10 @@
             }
         }
 
-        $stdout = $stdOutTask.Result
-        $stderr = $stdErrTask.Result
+        # A child that inherited the pipes keeps them open after this process exits; waiting for
+        # its end here would hang past the timeout, so the output is taken only if it completed
+        $stdout = if ($stdOutTask.Wait(5000)) { $stdOutTask.Result } else { "" }
+        $stderr = if ($stdErrTask.Wait(5000)) { $stdErrTask.Result } else { "" }
 
         return [PSCustomObject]@{
             ExitCode = $process.ExitCode
@@ -77,5 +84,7 @@
             StdErr   = $_.Exception.Message
             TimedOut = $false
         }
+    } finally {
+        if ($null -ne $process) { $process.Dispose() }
     }
 }

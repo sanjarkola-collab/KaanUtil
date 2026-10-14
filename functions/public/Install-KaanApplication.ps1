@@ -73,7 +73,9 @@
     # iyilestirmedir, kurulum icin ON KOSUL degildir. Ayrica fonksiyonun tek
     # basina dot-source edildigi baglamlarda (sozlesme testleri) sert bagimlilik
     # olusturmaz.
-    $installAction = { Invoke-KaanElevatedProcess -FilePath $wingetExe -ArgumentList $wingetArguments -TimeoutSeconds 300 }.GetNewClosure()
+    # 30 minutes: an IDE or office suite takes well over the former 5, and a timeout reports failure
+    # for an install that is still going on
+    $installAction = { Invoke-KaanElevatedProcess -FilePath $wingetExe -ArgumentList $wingetArguments -TimeoutSeconds 1800 }.GetNewClosure()
     $result = if (Get-Command Invoke-KaanWithWingetLock -ErrorAction SilentlyContinue) {
         Invoke-KaanWithWingetLock -Action $installAction
     } else {
