@@ -127,14 +127,17 @@
     if ($AuditShortcuts) {
         $shortcutLocations = @(
             [Environment]::GetFolderPath([Environment+SpecialFolder]::Desktop),
-            [Environment]::GetFolderPath([Environment+SpecialFolder]::CommonDesktop),
+            # CommonDesktopDirectory: "CommonDesktop" is no SpecialFolder value, it gave $null and
+            # GetFolderPath threw, so every run with the default -AuditShortcuts stopped here
+            [Environment]::GetFolderPath([Environment+SpecialFolder]::CommonDesktopDirectory),
             [Environment]::GetFolderPath([Environment+SpecialFolder]::StartMenu),
             [Environment]::GetFolderPath([Environment+SpecialFolder]::CommonStartMenu),
             (Join-Path $appData 'Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar')
         ) | Where-Object { -not [string]::IsNullOrWhiteSpace($_) -and (Test-Path -LiteralPath $_) }
 
         $browserExes = @('chrome.exe', 'msedge.exe', 'brave.exe', 'opera.exe', 'launcher.exe')
-        $dangerousRegex = '(?i)(--remote-debugging-port|--disable-web-security|--load-extension|--user-data-dir\s*=\s*[\"''\w:\\\.\-_]+temp)'
+        $dangerousRegex = '(--remote-debugging-port|--disable-web-security|--load-extension|--user-data-dir\s*=\s*[\"''\w:\\\.\-_]+temp)'
+        $regexOptions = [System.Text.RegularExpressions.RegexOptions]'IgnoreCase, CultureInvariant'
 
         $wscript = $null
         try {
@@ -152,7 +155,9 @@
                         $targetLeaf = Split-Path ([string]$sc.TargetPath) -Leaf
                         if ($browserExes -contains $targetLeaf) {
                             $scArgs = [string]$sc.Arguments
-                            if ($scArgs -and [regex]::IsMatch($scArgs, $dangerousRegex)) {
+                            # CultureInvariant: under tr-TR an inline (?i) folds I to dotless i, and
+                            # "--REMOTE-DEBUGGING-PORT" or "--DISABLE-WEB-SECURITY" went unseen
+                            if ($scArgs -and [regex]::IsMatch($scArgs, $dangerousRegex, $regexOptions)) {
                                 $findings.Add([pscustomobject]@{
                                     Browser              = $targetLeaf
                                     ExtensionName        = "Kisayol Enjeksiyonu ($($lnk.Name))"
@@ -164,9 +169,9 @@
                                 })
 
                                 if ($Harden -and -not $isDryRun) {
-                                    $cleaned = ($scArgs -replace '(?i)--remote-debugging-port(=|\s*)\d+', '') `
-                                                       -replace '(?i)--disable-web-security', '' `
-                                                       -replace '(?i)--load-extension(=|\s*)[^\s]+', ''
+                                    $cleaned = [regex]::Replace($scArgs, '--remote-debugging-port(=|\s*)\d+', '', $regexOptions)
+                                    $cleaned = [regex]::Replace($cleaned, '--disable-web-security', '', $regexOptions)
+                                    $cleaned = [regex]::Replace($cleaned, '--load-extension(=|\s*)[^\s]+', '', $regexOptions)
                                     $sc.Arguments = $cleaned.Trim()
                                     $sc.Save()
                                     Write-KaanUiLog -Level "SUCCESS" -Component "BrowserShield" -Message "Zararli kisayol argumani temizlendi: $($lnk.FullName)"
