@@ -113,13 +113,21 @@ function Set-KaanTcpGlobalTuning {
         return $true
     }
 
-    # Degisiklikten ONCE geri alma kaydi yazilir; yazilamazsa hicbir sey uygulanmaz.
+    # Degisiklikten ONCE geri alma kaydi yazilir; yazilamazsa hicbir sey uygulanmaz. A setting
+    # recorded by an earlier run keeps its first value: this run lists only what still differs, and
+    # overwriting the file lost the original of a setting the earlier run had already changed.
     $snapshot = [ordered]@{}
-    foreach ($s in $toApply) { $snapshot[$s.Key] = $current[$s.Key] }
     try {
         $directory = Split-Path -Parent $StatePath
         if (-not (Test-Path -LiteralPath $directory -PathType Container)) {
             New-Item -ItemType Directory -Path $directory -Force -ErrorAction Stop | Out-Null
+        }
+        if (Test-Path -LiteralPath $StatePath -PathType Leaf) {
+            $existing = Get-Content -LiteralPath $StatePath -Raw -Encoding UTF8 | ConvertFrom-Json -ErrorAction Stop
+            foreach ($property in $existing.PSObject.Properties) { $snapshot[$property.Name] = $property.Value }
+        }
+        foreach ($s in $toApply) {
+            if (-not $snapshot.Contains($s.Key)) { $snapshot[$s.Key] = $current[$s.Key] }
         }
         ([pscustomobject]$snapshot | ConvertTo-Json -Depth 5) |
             Set-Content -LiteralPath $StatePath -Encoding UTF8 -ErrorAction Stop

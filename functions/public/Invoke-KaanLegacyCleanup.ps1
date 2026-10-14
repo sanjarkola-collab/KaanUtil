@@ -177,12 +177,25 @@ function Invoke-KaanLegacyCleanup {
         if (-not (Test-Path -LiteralPath $directory -PathType Container)) {
             New-Item -ItemType Directory -Path $directory -Force -ErrorAction Stop | Out-Null
         }
+        $doHRecord = [pscustomobject]@{ Changed = $fixPolicy; Existed = ($null -ne $currentPolicy); Previous = $currentPolicy }
+        $serviceRecord = @($orphanServices)
+        $tunnelRecord = @($tunnelDnsResidue)
+        if (Test-Path -LiteralPath $StatePath -PathType Leaf) {
+            # A later run sees only what is still left; overwriting the record lost what an earlier
+            # run had changed (its DoHPolicy original, the tunnel DNS it cleared)
+            $existing = Get-Content -LiteralPath $StatePath -Raw -Encoding UTF8 | ConvertFrom-Json -ErrorAction Stop
+            if ($null -ne $existing.DoHPolicy -and $existing.DoHPolicy.Changed -eq $true) { $doHRecord = $existing.DoHPolicy }
+            $serviceRecord = @(@($existing.RemovedServices) + $serviceRecord | Where-Object { -not [string]::IsNullOrWhiteSpace([string]$_) } | Select-Object -Unique)
+            $knownTunnels = @($existing.TunnelDns | Where-Object { $null -ne $_ })
+            $newTunnels = @($tunnelDnsResidue | Where-Object { $alias = [string]$_.Alias; @($knownTunnels | Where-Object { [string]$_.Alias -eq $alias }).Count -eq 0 })
+            $tunnelRecord = @($knownTunnels + $newTunnels)
+        }
         ([pscustomobject]@{
             Version         = 1
             UpdatedAt       = (Get-Date).ToString('o')
-            DoHPolicy       = [pscustomobject]@{ Changed = $fixPolicy; Existed = ($null -ne $currentPolicy); Previous = $currentPolicy }
-            RemovedServices = $orphanServices
-            TunnelDns       = $tunnelDnsResidue
+            DoHPolicy       = $doHRecord
+            RemovedServices = $serviceRecord
+            TunnelDns       = $tunnelRecord
         } | ConvertTo-Json -Depth 6) | Set-Content -LiteralPath $StatePath -Encoding UTF8 -ErrorAction Stop
     } catch {
         Write-KaanUiLog -Level "ERROR" -Component "LegacyCleanup" -Message "Geri alma kaydi yazilamadi; HICBIR degisiklik yapilmadi: $($_.Exception.Message)"

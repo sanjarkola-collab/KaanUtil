@@ -185,18 +185,33 @@ function Set-KaanNicLatencyTuning {
         return $true
     }
 
-    # Geri alma kaydi ONCE yazilir.
+    # Geri alma kaydi ONCE yazilir. The first record of an adapter's keyword wins: a later run lists
+    # only what still differs from the target, so overwriting the file dropped the originals of what
+    # an earlier run changed (one setting applied and another failed, or a second adapter came up).
     try {
         $directory = Split-Path -Parent $StatePath
         if (-not (Test-Path -LiteralPath $directory -PathType Container)) {
             New-Item -ItemType Directory -Path $directory -Force -ErrorAction Stop | Out-Null
         }
+        $records = [System.Collections.Generic.List[object]]::new()
+        $recorded = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
+        if (Test-Path -LiteralPath $StatePath -PathType Leaf) {
+            $existing = Get-Content -LiteralPath $StatePath -Raw -Encoding UTF8 | ConvertFrom-Json -ErrorAction Stop
+            foreach ($record in @($existing.Records)) {
+                if ($null -eq $record) { continue }
+                $records.Add($record)
+                [void]$recorded.Add(("{0}|{1}" -f $record.Adapter, $record.Keyword))
+            }
+        }
+        foreach ($p in $pending) {
+            if ($recorded.Add(("{0}|{1}" -f $p.Adapter, $p.Keyword))) {
+                $records.Add([pscustomobject]@{ Adapter = $p.Adapter; Keyword = $p.Keyword; Previous = $p.Previous })
+            }
+        }
         $payload = [pscustomobject]@{
             Version   = 1
             UpdatedAt = (Get-Date).ToString('o')
-            Records   = @($pending | ForEach-Object {
-                [pscustomobject]@{ Adapter = $_.Adapter; Keyword = $_.Keyword; Previous = $_.Previous }
-            })
+            Records   = $records.ToArray()
         }
         ($payload | ConvertTo-Json -Depth 6) | Set-Content -LiteralPath $StatePath -Encoding UTF8 -ErrorAction Stop
     } catch {

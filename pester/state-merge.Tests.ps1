@@ -1,0 +1,104 @@
+#===========================================================================
+# Tests - a second run keeps the originals an earlier run recorded
+#===========================================================================
+# Adapter properties and netsh are a hashtable here; the state files live under TestDrive.
+
+BeforeAll {
+    $script:repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
+    . (Join-Path $script:repoRoot "functions\public\Set-KaanNicLatencyTuning.ps1")
+    . (Join-Path $script:repoRoot "functions\public\Set-KaanTcpGlobalTuning.ps1")
+    . (Join-Path $script:repoRoot "functions\public\Invoke-KaanLegacyCleanup.ps1")
+    function Write-KaanUiLog { param($Level, $Component, $Message) }
+    function Get-KaanTcpGlobalState { param($Settings) $copy = @{}; foreach ($k in $script:tcp.Keys) { $copy[$k] = $script:tcp[$k] }; $copy }
+    function Invoke-KaanNativeTool { param($FilePath, $Arguments, $Component, $What, [switch]$DryRun) }
+    function Set-KaanRegistry { param($Path, $Name, $Type, $Value, $Owner) $true }
+    $script:previousSync = $global:sync
+}
+
+AfterAll { $global:sync = $script:previousSync }
+
+Describe "Set-KaanNicLatencyTuning record" {
+    BeforeEach {
+        $global:sync = [hashtable]::Synchronized(@{ DryRun = $false })
+        $script:statePath = Join-Path $TestDrive ([guid]::NewGuid().ToString('N') + '\nic-latency.json')
+        $script:nic = @{ '*InterruptModeration' = '0'; 'ITR' = '2000' }
+        $script:refused = @('ITR')
+        Mock Get-NetAdapter { [pscustomobject]@{ Name = 'Ethernet'; InterfaceDescription = 'Intel(R) Ethernet'; Status = 'Up' } }
+        Mock Get-NetAdapterAdvancedProperty {
+            # -RegistryKeyword binds as string[]
+            $keyword = [string]@($RegistryKeyword)[0]
+            if (-not $script:nic.ContainsKey($keyword)) { throw 'unsupported' }
+            [pscustomobject]@{ RegistryValue = @($script:nic[$keyword]) }
+        }
+        Mock Set-NetAdapterAdvancedProperty {
+            $keyword = [string]@($RegistryKeyword)[0]
+            if ($script:refused -contains $keyword) { throw 'refused by the driver' }
+            $script:nic[$keyword] = [string]@($RegistryValue)[0]
+        }
+    }
+
+    It "keeps the first run's original of a setting the second run no longer lists" {
+        Set-KaanNicLatencyTuning -StatePath $script:statePath | Should -BeFalse   # ITR refused
+        $script:refused = @()
+        Set-KaanNicLatencyTuning -StatePath $script:statePath | Should -BeTrue
+
+        $records = @((Get-Content -LiteralPath $script:statePath -Raw | ConvertFrom-Json).Records)
+        @($records | Where-Object { $_.Keyword -eq '*InterruptModeration' }).Previous | Should -Be '0'
+        @($records | Where-Object { $_.Keyword -eq 'ITR' }).Previous | Should -Be '2000'
+    }
+}
+
+Describe "Set-KaanTcpGlobalTuning record" {
+    BeforeEach {
+        $global:sync = [hashtable]::Synchronized(@{ DryRun = $false })
+        $script:statePath = Join-Path $TestDrive ([guid]::NewGuid().ToString('N') + '\tcp-global.json')
+        $script:tcp = @{ rss = 'disabled'; autotuninglevel = 'normal'; fastopen = 'enabled'; rsc = 'enabled' }
+        $script:refused = @('rsc')
+        Mock Invoke-KaanNativeTool {
+            $setting = [string]@($Arguments)[-1]
+            $key, $value = $setting -split '=', 2
+            if ($script:refused -contains $key) { return [pscustomobject]@{ Success = $false } }
+            $script:tcp[$key] = $value
+            [pscustomobject]@{ Success = $true }
+        }
+    }
+
+    It "keeps the first run's original of a setting the second run no longer lists" {
+        Set-KaanTcpGlobalTuning -StatePath $script:statePath | Should -BeFalse   # rsc refused
+        $script:refused = @()
+        Set-KaanTcpGlobalTuning -StatePath $script:statePath | Should -BeTrue
+
+        $record = Get-Content -LiteralPath $script:statePath -Raw | ConvertFrom-Json
+        $record.rss | Should -Be 'disabled'
+        $record.rsc | Should -Be 'enabled'
+    }
+}
+
+Describe "Invoke-KaanLegacyCleanup record" {
+    BeforeEach {
+        $global:sync = [hashtable]::Synchronized(@{ DryRun = $false })
+        $script:statePath = Join-Path $TestDrive ([guid]::NewGuid().ToString('N') + '\legacy-cleanup.json')
+        Mock Get-CimInstance { }
+        Mock Get-NetAdapter { }
+        Mock Set-DnsClientServerAddress { }
+        Mock Get-DnsClientServerAddress { }
+    }
+
+    It "keeps the DoHPolicy original of an earlier run that a later run no longer sees" {
+        $script:dohPolicy = 3
+        Mock Get-ItemProperty { if ($null -ne $script:dohPolicy) { [pscustomobject]@{ DoHPolicy = $script:dohPolicy } } } -ParameterFilter { $Name -eq 'DoHPolicy' }
+        Invoke-KaanLegacyCleanup -StatePath $script:statePath | Out-Null
+        (Get-Content -LiteralPath $script:statePath -Raw | ConvertFrom-Json).DoHPolicy.Previous | Should -Be 3
+
+        # The next run finds a tunnel adapter's DNS but no DoHPolicy residue any more
+        $script:dohPolicy = $null
+        Mock Get-NetAdapter { [pscustomobject]@{ Name = 'WireGuard Tunnel'; InterfaceDescription = 'WireGuard Tunnel'; ifIndex = 9 } }
+        Mock Get-DnsClientServerAddress { [pscustomobject]@{ ServerAddresses = @('10.2.0.1') } }
+        Invoke-KaanLegacyCleanup -StatePath $script:statePath | Out-Null
+
+        $record = Get-Content -LiteralPath $script:statePath -Raw | ConvertFrom-Json
+        $record.DoHPolicy.Changed | Should -BeTrue
+        $record.DoHPolicy.Previous | Should -Be 3
+        @($record.TunnelDns).Count | Should -Be 1
+    }
+}
