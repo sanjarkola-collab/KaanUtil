@@ -155,7 +155,7 @@
                                               {
                                                   "Name":  "SharedAccess",
                                                   "StartupType":  "Disabled",
-                                                  "OriginalType":  "Automatic"
+                                                  "OriginalType":  "Manual"
                                               }
                                           ],
                               "InvokeScript":  [
@@ -664,7 +664,7 @@
                                                   "Path":  "HKCU:\\Control Panel\\Keyboard",
                                                   "Name":  "KeyboardDelay",
                                                   "Value":  "0",
-                                                  "Type":  "DWord",
+                                                  "Type":  "String",
                                                   "OriginalValue":  "1"
                                               },
                                               {
@@ -1209,7 +1209,7 @@
                                                             "Path":  "HKCU:\\Control Panel\\Mouse",
                                                             "Name":  "MouseSpeed",
                                                             "Value":  "1",
-                                                            "Type":  "DWord",
+                                                            "Type":  "String",
                                                             "OriginalValue":  "0",
                                                             "DefaultState":  "true"
                                                         },
@@ -1217,7 +1217,7 @@
                                                             "Path":  "HKCU:\\Control Panel\\Mouse",
                                                             "Name":  "MouseThreshold1",
                                                             "Value":  "6",
-                                                            "Type":  "DWord",
+                                                            "Type":  "String",
                                                             "OriginalValue":  "0",
                                                             "DefaultState":  "true"
                                                         },
@@ -1225,7 +1225,7 @@
                                                             "Path":  "HKCU:\\Control Panel\\Mouse",
                                                             "Name":  "MouseThreshold2",
                                                             "Value":  "10",
-                                                            "Type":  "DWord",
+                                                            "Type":  "String",
                                                             "OriginalValue":  "0",
                                                             "DefaultState":  "true"
                                                         }
@@ -1425,7 +1425,7 @@
                                                      "Path":  "HKCU:\\Control Panel\\Accessibility\\StickyKeys",
                                                      "Name":  "Flags",
                                                      "Value":  "506",
-                                                     "Type":  "DWord",
+                                                     "Type":  "String",
                                                      "OriginalValue":  "58",
                                                      "DefaultState":  "true"
                                                  }

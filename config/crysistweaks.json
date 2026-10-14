@@ -739,7 +739,7 @@
         "Name": "HwSchMode",
         "Type": "DWord",
         "Value": 2,
-        "OriginalValue": 1
+        "OriginalValue": "<RemoveEntry>"
       },
       {
         "Path": "HKCU:\\SOFTWARE\\Microsoft\\DirectX\\UserGpuPreferences",

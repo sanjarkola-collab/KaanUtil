@@ -121,3 +121,31 @@ Describe "WPFTweaksWindowsAI undo" {
         Should -Invoke Enable-WindowsOptionalFeature -Times 0 -Exactly
     }
 }
+
+# What an undo writes back has to be what Windows ships: the right startup type, the value really
+# absent, and the registry type Windows reads.
+Describe "Undo values that match stock Windows" {
+    BeforeAll {
+        $script:tweaksConfig = Get-Content -LiteralPath (Join-Path $script:repoRoot "config\tweaks.json") -Raw -Encoding UTF8 | ConvertFrom-Json
+        $script:crysisTweaksConfig = Get-Content -LiteralPath (Join-Path $script:repoRoot "config\crysistweaks.json") -Raw -Encoding UTF8 | ConvertFrom-Json
+    }
+
+    It "puts Internet Connection Sharing back to Manual, its Windows default" {
+        $service = @($script:tweaksConfig.PSObject.Properties | ForEach-Object { @($_.Value.service) } | Where-Object { $_.Name -eq 'SharedAccess' })
+        $service.Count | Should -BeGreaterThan 0
+        @($service | Where-Object { $_.OriginalType -ne 'Manual' }) | Should -BeNullOrEmpty
+    }
+
+    It "writes the Control Panel mouse, keyboard and StickyKeys values as REG_SZ, as Windows keeps them" {
+        $items = @($script:tweaksConfig.PSObject.Properties | ForEach-Object { @($_.Value.registry) } |
+            Where-Object { $_.Path -match '^HKCU:\\Control Panel\\(Mouse|Keyboard|Accessibility\\StickyKeys)$' -and $_.Name -in @('MouseSpeed', 'MouseThreshold1', 'MouseThreshold2', 'KeyboardDelay', 'Flags') })
+        $items.Count | Should -Be 5
+        @($items | Where-Object { $_.Type -ne 'String' } | ForEach-Object { $_.Name }) | Should -BeNullOrEmpty
+    }
+
+    It "removes HwSchMode on undo instead of switching hardware GPU scheduling off" {
+        $entry = @($script:crysisTweaksConfig.PSObject.Properties | ForEach-Object { @($_.Value.registry) } | Where-Object { $_.Name -eq 'HwSchMode' })
+        $entry.Count | Should -Be 1
+        $entry[0].OriginalValue | Should -Be '<RemoveEntry>'
+    }
+}
