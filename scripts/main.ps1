@@ -454,6 +454,10 @@ $sync.Remove("UIRunspace")
 # the worker pool, so the pool cannot be closed until it is done.
 Wait-WinUtilRemainingWork
 
+# A source ISO verified for step 3 stays mounted while the window is open; nothing else dismounts
+# it once the window is gone
+Dismount-WinUtilTrackedISO
+
 Close-WinUtilRunspacePool
 [System.GC]::Collect()
 

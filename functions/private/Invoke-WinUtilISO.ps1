@@ -65,6 +65,30 @@ function Write-WinUtilISOLog {
     }
 }
 
+function Dismount-WinUtilTrackedISO {
+    <#
+    .SYNOPSIS
+        Dismounts the source ISO that step 2 verified and left mounted for step 3.
+
+    .DESCRIPTION
+        Only step 3 dismounted it. Verifying another ISO overwrote $sync["Win11ISOImagePath"], and
+        closing KaanUtil before step 3 left the drive attached, with the .iso file locked against
+        moving or deleting. Called before a new image is mounted and when the window has closed.
+    #>
+    $tracked = [string]$sync["Win11ISOImagePath"]
+    if ([string]::IsNullOrWhiteSpace($tracked)) { return }
+    try {
+        $image = Get-DiskImage -ImagePath $tracked -ErrorAction Stop
+        if ($image.Attached) {
+            Dismount-DiskImage -ImagePath $tracked -ErrorAction Stop | Out-Null
+            Write-WinUtilISOLog "Previously verified ISO dismounted: $tracked"
+        }
+    } catch {
+        Write-WinUtilISOLog -Level "WARN" -Message "Could not dismount the previously verified ISO ($tracked): $_"
+    }
+    $sync["Win11ISOImagePath"] = $null
+}
+
 function Get-WinUtilEditionIdFromName {
     <#
     .SYNOPSIS
@@ -140,6 +164,8 @@ function Invoke-WinUtilISOMountAndVerify {
 
         $verified = $false
         $mountedByThisRun = $false
+        # The ISO an earlier verification left mounted would otherwise stay attached untracked
+        Dismount-WinUtilTrackedISO
         $sync["Win11ISOImageInfo"] = $null
         $sync["Win11ISODriveLetter"] = $null
         $sync["Win11ISOWimPath"] = $null
