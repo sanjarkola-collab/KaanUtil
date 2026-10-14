@@ -23,7 +23,16 @@ function Invoke-WinUtilScript {
     try {
         Write-Host "Running Script for $Name"
         Write-WinUtilLog -Component "Script" -Message "Running script for $Name"
+        # A native command (icacls, DISM, powercfg, netsh, bcdedit) that fails raises no error;
+        # only its exit code tells, and the script was logged as completed regardless
+        $global:LASTEXITCODE = 0
         Invoke-Command $scriptblock -ErrorAction Stop
+        $exitCode = $global:LASTEXITCODE
+        # winget's "already installed" and "no applicable upgrade" are no failure for a reinstall
+        if ($null -ne $exitCode -and $exitCode -ne 0 -and $exitCode -notin @(-1978335189, -1978335135)) {
+            Write-WinUtilLog -Level "ERROR" -Component "Script" -Message "Script for $Name ended with exit code $exitCode."
+            return
+        }
         Write-WinUtilLog -Component "Script" -Message "Completed script for $Name"
     } catch [System.Management.Automation.CommandNotFoundException] {
         Write-Warning "The specified command was not found."

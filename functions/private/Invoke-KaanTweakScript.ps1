@@ -41,10 +41,18 @@ function Invoke-KaanTweakScript {
 
     $errorRecords = @()
     try {
+        # A native command that fails raises no error record; its exit code is read below
+        $global:LASTEXITCODE = 0
         # 2>&1 turns every error record into output without changing the control flow.
         $errorRecords = @(& $block 2>&1 | Where-Object { $_ -is [System.Management.Automation.ErrorRecord] })
     } catch {
         Write-KaanUiLog -Level "ERROR" -Component "Tweaks" -Message "Betik calistirilamadi ($Name): $($_.Exception.Message)"
+        return $false
+    }
+    $exitCode = $global:LASTEXITCODE
+    # winget's "already installed" and "no applicable upgrade" are no failure for a reinstall
+    if ($null -ne $exitCode -and $exitCode -ne 0 -and $exitCode -notin @(-1978335189, -1978335135)) {
+        Write-KaanUiLog -Level "ERROR" -Component "Tweaks" -Message "Betik ($Name) $exitCode cikis koduyla bitti."
         return $false
     }
 
