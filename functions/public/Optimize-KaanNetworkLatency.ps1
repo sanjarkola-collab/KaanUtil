@@ -25,7 +25,7 @@
     .PARAMETER Undo
         Uygulanan MMCSS, TCP ve NIC ayarlarini orijinal durumlarina geri dondurur.
     .OUTPUTS
-        Uygulama yonunde [double] ortalama ping (ms); geri alma yonunde [bool].
+        [bool] Her iki yonde de tum adimlar basariliysa $true. Ortalama ping (ms) gunluge yazilir.
     #>
     [CmdletBinding()]
     param(
@@ -125,6 +125,9 @@
     }
 
     Write-KaanUiLog -Level "INFO" -Component "Network" -Message "Ağ gecikmesi, ping ve oyun/MMCSS optimizasyonu başlatılıyor..."
+    # Every sub-step reports failure as $false or a result object instead of throwing; they used to
+    # go to Out-Null and the run always ended "tamamlandı" with the average ping as its result
+    $failedSteps = [System.Collections.Generic.List[string]]::new()
 
     # =========================================================================
     #  1. TCP Nagle / gecikmeli ACK  -  ARAYUZ BASINA
@@ -151,8 +154,11 @@
     }
 
     if ($tcpValues.Count -gt 0) {
-        Set-KaanPolicyBundle -BundleName $tcpBundle -Values $tcpValues -Component "Network" -DryRun:$isDryRun | Out-Null
-        Write-KaanUiLog -Level "INFO" -Component "Network" -Message "Nagle/gecikmeli ACK ayarı $($tcpValues.Count / 3) etkin arayüze uygulandı. Not: yalnızca TCP'yi etkiler; UDP tabanlı oyunlarda ping'i düşürmez."
+        if (Test-KaanActionFailed (Set-KaanPolicyBundle -BundleName $tcpBundle -Values $tcpValues -Component "Network" -DryRun:$isDryRun)) {
+            $failedSteps.Add("Nagle/gecikmeli ACK")
+        } else {
+            Write-KaanUiLog -Level "INFO" -Component "Network" -Message "Nagle/gecikmeli ACK ayarı $($tcpValues.Count / 3) etkin arayüze uygulandı. Not: yalnızca TCP'yi etkiler; UDP tabanlı oyunlarda ping'i düşürmez."
+        }
     } else {
         Write-KaanUiLog -Level "WARN" -Component "Network" -Message "Etkin fiziksel ağ arayüzü bulunamadı; TCP gecikme ayarı atlandı."
     }
@@ -160,10 +166,16 @@
     # =========================================================================
     #  2. MMCSS  (PLACEBO.md ile hizali degerler; $mmcssValues yukarida)
     # =========================================================================
-    Set-KaanPolicyBundle -BundleName $mmcssBundle -Values $mmcssValues -Component "Network" -DryRun:$isDryRun | Out-Null
+    if (Test-KaanActionFailed (Set-KaanPolicyBundle -BundleName $mmcssBundle -Values $mmcssValues -Component "Network" -DryRun:$isDryRun)) {
+        $failedSteps.Add("MMCSS")
+    }
     # Games gorev profilinin tek sahibi Set-KaanMmcssTuning
-    if ($OptimizeMmmssGaming -and (Set-KaanMmcssTuning -DryRun:$isDryRun)) {
-        Write-KaanUiLog -Level "INFO" -Component "Gaming" -Message "MMCSS Oyun ve GPU zamanlama önceliği 'High' olarak yapılandırıldı."
+    if ($OptimizeMmmssGaming) {
+        if (Test-KaanActionFailed (Set-KaanMmcssTuning -DryRun:$isDryRun)) {
+            $failedSteps.Add("MMCSS oyun profili")
+        } else {
+            Write-KaanUiLog -Level "INFO" -Component "Gaming" -Message "MMCSS Oyun ve GPU zamanlama önceliği 'High' olarak yapılandırıldı."
+        }
     }
 
     # =========================================================================
@@ -228,10 +240,15 @@
 
                 # -NoRestart: aksi halde her adaptor aninda yeniden baslar ve
                 # kullanicinin ag baglantisi (indirme, oyun, uzak oturum) kopar.
-                if ($useBaseProcessor) {
-                    Set-NetAdapterRss -Name $nic.Name -Enabled $true -BaseProcessorNumber 2 -NoRestart -ErrorAction SilentlyContinue
-                } else {
-                    Set-NetAdapterRss -Name $nic.Name -Enabled $true -NoRestart -ErrorAction SilentlyContinue
+                try {
+                    if ($useBaseProcessor) {
+                        Set-NetAdapterRss -Name $nic.Name -Enabled $true -BaseProcessorNumber 2 -NoRestart -ErrorAction Stop
+                    } else {
+                        Set-NetAdapterRss -Name $nic.Name -Enabled $true -NoRestart -ErrorAction Stop
+                    }
+                } catch {
+                    $failedSteps.Add("RSS ($($nic.Name))")
+                    Write-KaanUiLog -Level "WARN" -Component "Network" -Message "RSS ayarlanamadi ($($nic.Name)): $($_.Exception.Message)"
                 }
             }
 
@@ -239,24 +256,27 @@
                 $baseNote = if ($useBaseProcessor) { "taban işlemci = CPU 2" } else { "taban işlemci atlandı ($logicalCores mantıksal çekirdek)" }
                 Write-KaanUiLog -Level "INFO" -Component "Network" -Message "RSS açık tutuldu; $baseNote."
             }
-        } catch { Write-KaanUiLog -Level "WARN" -Component "Network" -Message "RSS etkinlestirme basarisiz: $($_.Exception.Message)" }
+        } catch {
+            $failedSteps.Add("RSS")
+            Write-KaanUiLog -Level "WARN" -Component "Network" -Message "RSS etkinlestirme basarisiz: $($_.Exception.Message)"
+        }
     }
 
     # 3b. Kuresel TCP ayarlari (Zero-Ping matrisi madde 7) - kendi geri alma kaydini yazar.
     if (Get-Command Set-KaanTcpGlobalTuning -ErrorAction SilentlyContinue) {
-        Set-KaanTcpGlobalTuning -DryRun:$isDryRun | Out-Null
+        if (Test-KaanActionFailed (Set-KaanTcpGlobalTuning -DryRun:$isDryRun)) { $failedSteps.Add("TCP kuresel") }
     }
 
     # 3b-2. Tikaniklik denetim saglayicisini CUBIC'e sabitle - kendi geri alma
     # kaydini yazar. Ayri fonksiyondur cunku supplemental sablon uzerinden
     # yonetilir, 'netsh int tcp set global' ile degil.
     if (Get-Command Set-KaanTcpCongestionProvider -ErrorAction SilentlyContinue) {
-        Set-KaanTcpCongestionProvider -DryRun:$isDryRun | Out-Null
+        if (Test-KaanActionFailed (Set-KaanTcpCongestionProvider -DryRun:$isDryRun)) { $failedSteps.Add("TCP tikaniklik denetimi") }
     }
 
     # 3c. NIC kesme moderasyonu / oncelik-VLAN etiketi (Zero-Ping matrisi madde 8).
     if (Get-Command Set-KaanNicLatencyTuning -ErrorAction SilentlyContinue) {
-        Set-KaanNicLatencyTuning -DryRun:$isDryRun | Out-Null
+        if (Test-KaanActionFailed (Set-KaanNicLatencyTuning -DryRun:$isDryRun)) { $failedSteps.Add("NIC gecikme") }
     }
 
     # =========================================================================
@@ -292,12 +312,17 @@
                     # NOT: *FlowControl bilerek KAPATILMIYOR. Akis denetimini kapatmak
                     # yuksek hizli baglantilarda tampon tasmasinda paket KAYBINA ve
                     # TCP yeniden iletimine yol acar; bu, dusuk ping hedefiyle celisir.
-                    Set-KaanPolicyBundle -BundleName $nicBundle -Values $nicPowerValues -Component "Network" -DryRun:$isDryRun | Out-Null
+                    if (Test-KaanActionFailed (Set-KaanPolicyBundle -BundleName $nicBundle -Values $nicPowerValues -Component "Network" -DryRun:$isDryRun)) {
+                        $failedSteps.Add("NIC guc tasarrufu")
+                    }
                 } else {
                     Write-KaanUiLog -Level "INFO" -Component "Network" -Message "Güç tasarrufu anahtarı bulunan fiziksel ağ kartı yok; adım atlandı."
                 }
             }
-        } catch { Write-KaanUiLog -Level "WARN" -Component "Network" -Message "NIC guc tasarrufu kapatilamadi: $($_.Exception.Message)" }
+        } catch {
+            $failedSteps.Add("NIC guc tasarrufu")
+            Write-KaanUiLog -Level "WARN" -Component "Network" -Message "NIC guc tasarrufu kapatilamadi: $($_.Exception.Message)"
+        }
     }
 
     # =========================================================================
@@ -316,7 +341,12 @@
     }
 
     $avgPing = if ($pingResults.Count -gt 0) { [Math]::Round(($pingResults | Measure-Object -Average).Average, 1) } else { 0 }
+    if ($failedSteps.Count -gt 0) {
+        Write-KaanUiLog -Level "WARN" -Component "Network" -Message "Ağ ve Oyun optimizasyonu eksik tamamlandı; başarısız adımlar: $($failedSteps -join ', '). Ortalama Ping: $avgPing ms"
+        return $false
+    }
     Write-KaanUiLog -Level "SUCCESS" -Component "Network" -Message "Ağ ve Oyun optimizasyonu tamamlandı! Ortalama Ping: $avgPing ms"
 
-    return $avgPing
+    # The ping is in the log line above; the result is whether every step went through
+    return $true
 }

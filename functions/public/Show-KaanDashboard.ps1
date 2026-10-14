@@ -73,7 +73,7 @@
             Write-Host "`n  Rapor oluşturuldu: $rep" -ForegroundColor Green
             Read-Host "  Devam etmek için ENTER tuşuna basın..."
         } elseif ($choice -eq "2") {
-            Optimize-KaanNetworkLatency -DryRun:$sync.DryRun
+            Optimize-KaanNetworkLatency -DryRun:$sync.DryRun | Out-Null
             Read-Host "  Devam etmek için ENTER tuşuna basın..."
         } elseif ($choice -eq "3") {
             Enable-KaanMsiMode -Priority "High" -DryRun:$sync.DryRun

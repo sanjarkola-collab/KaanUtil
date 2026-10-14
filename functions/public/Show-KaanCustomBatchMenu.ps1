@@ -133,9 +133,8 @@
             if ($options['8'].Enabled) {
                 Write-Host "  -> Ag gecikmesi optimize ediliyor..." -ForegroundColor Cyan
                 Invoke-KaanBatchStep -Label "NIC guc tasarrufu" -State $state -Body { Invoke-KaanTweak -TweakId "DisableNicPowerSaving" -DryRun:$sync.DryRun }
-                # Optimize-KaanNetworkLatency uygulama yonunde [double] ping doner,
-                # [bool] DEGIL; basarisizlik olarak yorumlanmamali.
-                Invoke-KaanBatchStep -Label "Ag gecikmesi" -State $state -Body { Optimize-KaanNetworkLatency -DryRun:$sync.DryRun | Out-Null }
+                # Optimize-KaanNetworkLatency [bool] doner: basarisiz bir alt adim bu adimi da basarisiz sayar
+                Invoke-KaanBatchStep -Label "Ag gecikmesi" -State $state -Body { Optimize-KaanNetworkLatency -DryRun:$sync.DryRun }
             }
             if ($options['9'].Enabled) {
                 Write-Host "  -> Gecici dosyalar temizleniyor..." -ForegroundColor Cyan

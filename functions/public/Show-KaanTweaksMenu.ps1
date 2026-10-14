@@ -66,7 +66,7 @@
             "10" { Invoke-KaanTweak -TweakId "DisableGameDvr" -DryRun:$sync.DryRun; Read-Host "`n  Devam etmek için ENTER..." }
             "11" {
                 Invoke-KaanTweak -TweakId "DisableNicPowerSaving" -DryRun:$sync.DryRun
-                Optimize-KaanNetworkLatency -DryRun:$sync.DryRun
+                Optimize-KaanNetworkLatency -DryRun:$sync.DryRun | Out-Null
                 Read-Host "`n  Devam etmek için ENTER..."
             }
             "12" { Invoke-KaanTweak -TweakId "CleanTempFiles" -DryRun:$sync.DryRun; Read-Host "`n  Devam etmek için ENTER..." }

@@ -84,10 +84,16 @@
     $result = Set-KaanPolicyBundle -BundleName $bundleName -Values $values -Component "Gaming" -DryRun:$isDryRun
     if ($result) { $result = Set-KaanMmcssTuning -DryRun:$isDryRun }
     if ($result) {
-        # TCP & NIC gecikme alt modullerini de tetikle
-        Set-KaanTcpGlobalTuning -DryRun:$isDryRun | Out-Null
-        Set-KaanNicLatencyTuning -DryRun:$isDryRun | Out-Null
-        Write-KaanUiLog -Level "SUCCESS" -Component "Gaming" -Message "E-Spor MMCSS, GPU onceligi ve sifir-gecikme ag ayarlari uygulandi!"
+        # TCP & NIC gecikme alt modullerini de tetikle; ikisi de basarisizligi $false olarak bildirir
+        foreach ($subStep in @('Set-KaanTcpGlobalTuning', 'Set-KaanNicLatencyTuning')) {
+            if (Test-KaanActionFailed (& $subStep -DryRun:$isDryRun)) {
+                Write-KaanUiLog -Level "WARN" -Component "Gaming" -Message "$subStep uygulanamadi; ayrinti icin gunluge bakin."
+                $result = $false
+            }
+        }
+        if ($result) {
+            Write-KaanUiLog -Level "SUCCESS" -Component "Gaming" -Message "E-Spor MMCSS, GPU onceligi ve sifir-gecikme ag ayarlari uygulandi!"
+        }
     }
     return $result
 }
