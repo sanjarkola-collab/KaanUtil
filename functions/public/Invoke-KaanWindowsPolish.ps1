@@ -337,8 +337,10 @@ function Set-KaanCopilotState {
     )
 
     if ($Undo) {
+        # Without a backup the Windows default is the value being absent; writing 0 kept the
+        # Copilot button hidden (ShowCopilotButton = 0 is the tweak's own value)
         $restored = Restore-KaanPolicyBundle -BundleName "Copilot" -Component "AiDebloat" -DryRun:$DryRun `
-            -Defaults ($values | ForEach-Object { @{ Path = $_.Path; Name = $_.Name; Type = $_.Type; Value = 0 } })
+            -Defaults ($values | ForEach-Object { @{ Path = $_.Path; Name = $_.Name; Type = $_.Type; Value = '__ABSENT__' } })
         Write-KaanUiLog -Level "INFO" -Component "AiDebloat" -Message "Copilot uygulamasi Microsoft Store'dan yeniden kurulabilir (ProductId 9NHT9RB2F4HD)."
         return $restored
     }
@@ -383,8 +385,9 @@ function Set-KaanClickToDoState {
         @{ Path = "HKCU:\SOFTWARE\Policies\Microsoft\Windows\WindowsAI"; Name = "DisableClickToDo"; Type = "DWord"; Value = 1 }
     )
     if ($Undo) {
+        # Policy values: the Windows default is no policy at all
         return Restore-KaanPolicyBundle -BundleName "ClickToDo" -Component "AiDebloat" -DryRun:$DryRun `
-            -Defaults ($values | ForEach-Object { @{ Path = $_.Path; Name = $_.Name; Type = $_.Type; Value = 0 } })
+            -Defaults ($values | ForEach-Object { @{ Path = $_.Path; Name = $_.Name; Type = $_.Type; Value = '__ABSENT__' } })
     }
     return Set-KaanPolicyBundle -BundleName "ClickToDo" -Component "AiDebloat" -Values $values -DryRun:$DryRun
 }
@@ -426,8 +429,10 @@ function Set-KaanAppAiFeatureState {
         @{ Path = $edge; Name = "GenAILocalFoundationalModelSettings"; Type = "DWord"; Value = 1 }
     )
     if ($Undo) {
+        # Policy values: the Windows default is no policy at all. Writing 0 kept seven of the Edge
+        # features switched off, since 0 is also the tweak's value for them.
         return Restore-KaanPolicyBundle -BundleName "AppAiFeatures" -Component "AiDebloat" -DryRun:$DryRun `
-            -Defaults ($values | ForEach-Object { @{ Path = $_.Path; Name = $_.Name; Type = $_.Type; Value = 0 } })
+            -Defaults ($values | ForEach-Object { @{ Path = $_.Path; Name = $_.Name; Type = $_.Type; Value = '__ABSENT__' } })
     }
     return Set-KaanPolicyBundle -BundleName "AppAiFeatures" -Component "AiDebloat" -Values $values -DryRun:$DryRun
 }
@@ -469,10 +474,9 @@ function Set-KaanWindowsAdsState {
         @{ Path = "HKCU:\SOFTWARE\Policies\Microsoft\Edge"; Name = "WebWidgetAllowed"; Type = "DWord"; Value = 0 }
     )
     if ($Undo) {
-        $defaults = $values | ForEach-Object {
-            $default = if ($_.Name -eq "DisableSearchBoxSuggestions") { 0 } else { 1 }
-            @{ Path = $_.Path; Name = $_.Name; Type = $_.Type; Value = $default }
-        }
+        # Without a backup the Windows default is the value being absent; writing 1 forced
+        # preferences such as BingSearchEnabled or AdvertisingInfo on a user who never had them set
+        $defaults = $values | ForEach-Object { @{ Path = $_.Path; Name = $_.Name; Type = $_.Type; Value = '__ABSENT__' } }
         return Restore-KaanPolicyBundle -BundleName "WindowsAds" -Component "Debloat" -Defaults $defaults -DryRun:$DryRun
     }
     $result = Set-KaanPolicyBundle -BundleName "WindowsAds" -Component "Debloat" -Values $values -DryRun:$DryRun
