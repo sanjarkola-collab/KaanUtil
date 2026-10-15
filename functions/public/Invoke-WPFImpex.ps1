@@ -242,8 +242,13 @@ function Invoke-WPFImpex {
                         $checkboxesSynced = $true
 
                         if ($missingToggles.Count -gt 0) {
+                            # Claimed but still being built lower on the call stack (a click or the
+                            # warmup): the controls appear in a moment, so the import can simply be
+                            # repeated then
+                            $tweaksBuilding = (Get-Command Test-WinUtilTabBuilding -ErrorAction SilentlyContinue) -and (Test-WinUtilTabBuilding -TabName "Tweaks")
+                            $retryHint = if ($tweaksBuilding) { "Tweaks sekmesi su an olusturuluyor; birkac saniye sonra ice aktarmayi tekrarlayin." } else { "Tweaks sekmesini acip elle acabilirsiniz." }
                             Write-WinUtilLog -Level "WARN" -Component "Impex" -Message "Anahtar(lar) acilamadi, denetimleri henuz yok: $($missingToggles -join ', ')"
-                            Show-WinUtilMessage -Message "Su anahtarlar (toggle) secildi ama acilamadi, cunku Tweaks sekmesi henuz hazir degil:`n`n$($missingToggles -join ', ')`n`nTweaks sekmesini acip elle acabilirsiniz." -Title "KaanUtil - Ice Aktar" -Button "OK" -Icon "Warning" | Out-Null
+                            Show-WinUtilMessage -Message "Su anahtarlar (toggle) secildi ama acilamadi, cunku Tweaks sekmesi henuz hazir degil:`n`n$($missingToggles -join ', ')`n`n$retryHint" -Title "KaanUtil - Ice Aktar" -Button "OK" -Icon "Warning" | Out-Null
                         }
                     }
                 }

@@ -495,6 +495,11 @@ Describe "XAML and sync wiring" {
             "checkmarkrender",
             "warningrender",
             "InitializedTabs",
+            # Tab build states (Building/Ready), the activations a click left to a running build,
+            # and how many interface exceptions the dispatcher shield has absorbed
+            "TabBuildState",
+            "TabActivationPending",
+            "UIUnhandledErrors",
             "AppCategoryChips",
             "SelectedAppCategories",
             "AppCategoryAutoExpanded",

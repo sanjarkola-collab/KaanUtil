@@ -49,6 +49,10 @@
         throw [System.InvalidOperationException]::new("Failed to parse the XAML content. WinUtil cannot start.", $readerFailure.Exception)
     }
 
+    # Registered before any handler can run: an exception no handler catches is logged and the
+    # window stays open, instead of ShowDialog rethrowing it and the session ending
+    Register-WinUtilDispatcherCrashShield -Dispatcher $sync.Form.Dispatcher
+
     # Setup the Window to follow listen for windows Theme Change events and update the winutil theme
     # throttle logic needed, because windows seems to send more than one theme change event per change
     $themeState = @{ LastChange = [datetime]::MinValue }
@@ -299,14 +303,18 @@
             Write-Host "Offline mode detected - Install tab disabled." -ForegroundColor Yellow
 
             # Optionally switch to a different tab if install tab was going to be default
-            Invoke-WPFTab "WPFTab2BT" -Yield  # Switch to Tweaks tab instead
+            # A start tab that fails to build must not skip the rest of startup below (the
+            # DryRun banner, the status bar, the warmup); the crash shield would only log it
+            try { Invoke-WPFTab "WPFTab2BT" -Yield } catch { Write-WinUtilErrorRecord -ErrorRecord $_ -Component "UI" -Context "Baslangic sekmesi acilamadi" }  # Switch to Tweaks tab instead
         }
         else {
             # Online - ensure install tab is enabled
             $sync.WPFTab1BT.IsEnabled = $true
             $sync.WPFTab1BT.Opacity = 1.0
             $sync.WPFTab1BT.ToolTip = $null
-            Invoke-WPFTab "WPFTab1BT" -Yield  # Default to install tab
+            # A start tab that fails to build must not skip the rest of startup below (the
+            # DryRun banner, the status bar, the warmup); the crash shield would only log it
+            try { Invoke-WPFTab "WPFTab1BT" -Yield } catch { Write-WinUtilErrorRecord -ErrorRecord $_ -Component "UI" -Context "Baslangic sekmesi acilamadi" }  # Default to install tab
         }
 
         # A -DryRun launch has to show it from the first frame: the switch on, the banner visible
@@ -322,7 +330,10 @@
         $sync["Form"].Dispatcher.BeginInvoke([System.Windows.Threading.DispatcherPriority]::Background, [action]{
             Set-WinUtilWindowChrome -Dark:($sync.Form.Resources["MainBackgroundColor"].Color.R -lt 128)
         }) | Out-Null
-        $sync["Form"].Dispatcher.BeginInvoke([System.Windows.Threading.DispatcherPriority]::Background, [action]{ Start-WinUtilTabWarmup }) | Out-Null
+        # The unopened tabs are built once the window has had 1.5 s to itself: started with the
+        # first frame, the builds held the thread exactly while the user first clicked around.
+        # A tab clicked before then is built on the click.
+        Invoke-WinUtilWhenIdle -DelayMilliseconds 1500 -Callback { Start-WinUtilTabWarmup }
     })
 
     # The SearchBarTimer is used to delay the search operation until the user has stopped typing for a short period
@@ -334,6 +345,11 @@
 
     $searchBarTimer.add_Tick({
         $searchBarTimer.Stop()
+        # Typed while the tab is still being built in slices: its build applies the search text
+        # once complete; filtering the half-made panels now races that build
+        if (Test-WinUtilTabBuilding -TabName $sync.currentTab) {
+            return
+        }
         switch ($sync.currentTab) {
             "Install" {
                 Find-AppsByNameOrDescription -SearchString $sync.SearchBar.Text -Categories $sync.SelectedAppCategories.ToArray()

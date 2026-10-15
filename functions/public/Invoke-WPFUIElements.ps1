@@ -1211,7 +1211,9 @@ function Initialize-WPFCrysisTab {
 
     # ---- one pass over the drawn panel: column border, category label, entry rows -------------
     $yieldClock = [System.Diagnostics.Stopwatch]::StartNew()
-    foreach ($column in $TargetGrid.Children) {
+    # Copies, not the live collections: the yields below let input run, and a handler that adds
+    # or removes a child would end a live enumeration with 'Collection was modified'
+    foreach ($column in @($TargetGrid.Children)) {
         if ($column -isnot [System.Windows.Controls.Border] -or $column.Child -isnot [System.Windows.Controls.DockPanel]) {
             continue
         }
@@ -1231,7 +1233,7 @@ function Initialize-WPFCrysisTab {
         $view.Columns.Add($columnRecord)
         $section = $null
 
-        foreach ($item in $itemsPanel.Children) {
+        foreach ($item in @($itemsPanel.Children)) {
             if ($Yield -and $yieldClock.ElapsedMilliseconds -ge 25) {
                 $yieldClock.Restart()
                 Invoke-KaanUiYield

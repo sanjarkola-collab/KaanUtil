@@ -4,13 +4,18 @@ function Initialize-WinUtilTabContent {
         [string]$TabName,
 
         # Build in batches, letting the interface answer in between. Used by the warmup, which
-        # nobody is waiting on, and by Invoke-WPFTab for a Crysis tab clicked before the warmup
-        # built it. Any other tab the user just clicked is built in one go.
+        # nobody is waiting on, and by Invoke-WPFTab for a tab clicked before the warmup built it.
+        # A click let in between batches finds the tab Building and leaves its panels alone.
         [switch]$Yield
     )
 
     if ($null -eq $sync.InitializedTabs) {
         $sync.InitializedTabs = @{}
+    }
+    # NotStarted (no entry) -> Building -> Ready. InitializedTabs stays the claim; the state tells
+    # a click let in by a yielding build that the tab it claimed is not finished yet
+    if ($null -eq $sync.TabBuildState) {
+        $sync.TabBuildState = @{}
     }
 
     if ($sync.InitializedTabs[$TabName]) {
@@ -20,12 +25,18 @@ function Initialize-WinUtilTabContent {
     # Claimed before building, not after: a yielding build lets a click through, and that click
     # would otherwise start building the same tab a second time.
     $sync.InitializedTabs[$TabName] = $true
+    $sync.TabBuildState[$TabName] = 'Building'
 
     try {
         switch ($TabName) {
             "Install" {
                 Measure-WinUtilStep -Scope "UI" -Name "Install tab: category area" -ScriptBlock {
                     Initialize-WPFUI -targetGridName "appscategory"
+                }
+                # About 0.4 s each and built at startup: input is answered between the two
+                # instead of after both
+                if ($Yield -and (Test-WinUtilUIAlive)) {
+                    Invoke-KaanUiYield
                 }
                 Measure-WinUtilStep -Scope "UI" -Name "Install tab: app area" -ScriptBlock {
                     Initialize-WPFUI -targetGridName "appspanel"
@@ -61,6 +72,8 @@ function Initialize-WinUtilTabContent {
     } catch {
         # A half built tab must be allowed to rebuild rather than staying empty forever
         $sync.InitializedTabs[$TabName] = $false
+        $sync.TabBuildState.Remove($TabName)
         throw
     }
+    $sync.TabBuildState[$TabName] = 'Ready'
 }

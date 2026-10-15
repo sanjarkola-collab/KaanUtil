@@ -11,6 +11,10 @@ function Start-WinUtilTabWarmup {
             Queued at background priority rather than idle priority. At idle priority this never
             ran until the app list had finished, which is the exact window in which a tab the
             user clicks is still empty and costs a full build to open.
+
+            Started about 1.5 s after the window is shown (Start-WinUtilUserInterface), not with
+            it: started at once, the builds took the first seconds the user spends clicking
+            around. A tab clicked before then is built on the click.
     #>
 
     # Win11ISO is left out: building it runs the existing work check, which raises the resume
@@ -30,11 +34,20 @@ function Start-WinUtilTabWarmup {
     }
 
     $sync.TabWarmupQueue = $pending
-    Start-WinUtilBackgroundQueue -Name "TabWarmup" -Queue $pending -Step {
+    # Waits while a tab the user clicked is still being built in slices: a warmup step let in
+    # between its slices built a whole other tab before the clicked one could go on, which kept
+    # the clicked tab half made until the warmup was done. The warmup's own build has returned by
+    # the time its next step looks, so it never waits on itself.
+    Start-WinUtilBackgroundQueue -Name "TabWarmup" -Queue $pending -DeferWhile {
+        $null -ne $sync.TabBuildState -and @($sync.TabBuildState.Values) -contains 'Building'
+    } -Step {
         param($Tab)
 
         Measure-WinUtilStep -Scope "UI" -Name "warm $Tab tab" -ScriptBlock {
             Initialize-WinUtilTabContent -TabName $Tab -Yield
         }
+        # A click on this tab that arrived between slices left its activation (filter, live
+        # panels) to the build; the build is done now
+        Complete-WinUtilPendingTabActivation -TabName $Tab
     }
 }

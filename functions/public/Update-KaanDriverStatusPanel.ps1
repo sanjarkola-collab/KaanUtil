@@ -196,6 +196,8 @@ function Update-KaanDriverStatusPanel {
     param([switch]$Force)
 
     if ($null -eq $sync) { return }
+    # A window without the panel in it (yet): nothing to draw into, so nothing is measured
+    if ($null -ne $sync.Form -and $null -eq $sync.WPFDriverStatusPanel) { return }
     if ($sync.KaanDriverStatusBusy -eq $true) { return }
     $last = $sync.KaanDriverStatusAt
     if (-not $Force -and $last -is [datetime] -and ((Get-Date) - $last).TotalSeconds -lt 60) { return }
