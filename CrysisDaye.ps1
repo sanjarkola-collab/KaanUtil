@@ -1012,6 +1012,71 @@ function Set-SafeCimInstance {
     throw "Set-SafeCimInstance: desteklenmeyen nesne tipi ($($InputObject.GetType().FullName)) - kaydedilmedi."
 }
 
+function Get-SecureCoreElevationArguments {
+    <#
+    .SYNOPSIS
+        Yukseltilmis alt surecin arguman listesi: cagrinin TUM anahtarlari aktarilir.
+    .DESCRIPTION
+        BULUNAN HATA (Y1): Liste elle sayiliyordu ve -Undo, -NoVpnCompat, -NoDevPorts,
+        -LegacyProfile eksikti. Normal kabukta '.\CrysisDaye.ps1 -Undo' UAC'den sonra GERI ALMA
+        yerine TUM sertlestirmeyi uyguluyordu. Artik $PSBoundParameters'taki her etkin anahtar
+        aktarilir; yeni bir anahtar eklendiginde buraya dokunmak gerekmez.
+
+        Anahtarlar degersiz eklenir: '-Ad:True' bicimi 5.1'de -File ile baglanamaz ve alt surec
+        hic baslamaz. -OnlyBolum TEK virgullu deger olarak gider (-File diziyi cozmez). -WhatIf
+        yalniz DryRun yokken eklenir (DryRun zaten WhatIf'i acar).
+    #>
+    param(
+        [Parameter(Mandatory = $true)][string]$RunPath,
+        [System.Collections.IDictionary]$BoundParameters = @{},
+        [switch]$Unattended,
+        [switch]$WhatIfMode,
+        [string[]]$OnlyBolum
+    )
+
+    $arguments = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', ('"{0}"' -f $RunPath))
+    if ($Unattended) { $arguments += '-Unattended' }
+    # Ortak parametreler ve ayri islenenler atlanir
+    $skip = @('Unattended', 'OnlyBolum', 'WhatIf', 'Confirm', 'Verbose', 'Debug', 'ErrorAction', 'WarningAction',
+        'InformationAction', 'ErrorVariable', 'WarningVariable', 'InformationVariable', 'OutVariable', 'OutBuffer', 'PipelineVariable')
+    $dryRun = $false
+    foreach ($name in @($BoundParameters.Keys | Sort-Object)) {
+        if ($skip -contains $name) { continue }
+        $value = $BoundParameters[$name]
+        if ($value -is [System.Management.Automation.SwitchParameter] -and $value.IsPresent) {
+            $arguments += "-$name"
+            if ($name -eq 'DryRun') { $dryRun = $true }
+        }
+    }
+    if ($WhatIfMode -and -not $dryRun) { $arguments += '-WhatIf' }
+    $parts = @($OnlyBolum | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
+    if ($parts.Count -gt 0) {
+        $arguments += '-OnlyBolum'
+        $arguments += ($parts -join ',')
+    }
+    return , $arguments
+}
+
+function Get-SecureCoreElevationExitCode {
+    <#
+    .SYNOPSIS
+        Basarisiz bir yukseltme denemesinin cikis kodu: UAC reddi 1223, digerleri 1.
+    .DESCRIPTION
+        BULUNAN HATA (O5): Yukseltme yolu her durumda yalin 'exit' ile bitiyordu; -File altinda bu
+        0 demektir. -Unattended otomasyonu reddedilmis bir UAC istemini "sertlestirildi" diye
+        okuyordu. 1223 = ERROR_CANCELLED, run.ps1 ve KaanUtil-Baslat.cmd ile ayni.
+    #>
+    param([Parameter(Mandatory = $true)]$ErrorRecord)
+
+    $exception = if ($ErrorRecord -is [System.Management.Automation.ErrorRecord]) { $ErrorRecord.Exception } else { $ErrorRecord }
+    while ($null -ne $exception) {
+        if ($exception -is [System.ComponentModel.Win32Exception] -and $exception.NativeErrorCode -eq 1223) { return 1223 }
+        if ([string]$exception.Message -match 'canceled by the user|cancelled by the user|kullanici tarafindan iptal') { return 1223 }
+        $exception = $exception.InnerException
+    }
+    return 1
+}
+
 $currentPrincipal = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
 # -RunTests hicbir sistem degisikligi yapmaz; yonetici GEREKTIRMEZ ve UAC istemi ACMAMALIDIR.
 # Aksi halde "sadece testleri kosayim" demek yukseltme penceresi aciyordu (olculdu).
@@ -1112,29 +1177,11 @@ if (-not $isAdmin) {
         # "Cannot convert value System.String to SwitchParameter" hatasi verip alt surecin
         # HIC BASLAMAMASINA yol acar (PS7 kabul eder, 5.1 ETMEZ). Bu yuzden switch yalnizca
         # AKTIFSE ve degersiz olarak eklenir - diger tum switch'lerle ayni desen.
-        $elevArgs = @(
-            "-NoProfile",
-            "-ExecutionPolicy", "Bypass",
-            "-File", "`"$runPath`""
-        )
-        if ($global:Unattended) { $elevArgs += "-Unattended" }
-        if ($PSBoundParameters.ContainsKey('DryRun') -and $DryRun.IsPresent) { $elevArgs += "-DryRun" }
-        if ($PSBoundParameters.ContainsKey('BackupOnly') -and $BackupOnly.IsPresent) { $elevArgs += "-BackupOnly" }
-        if ($PSBoundParameters.ContainsKey('ExportHtml') -and $ExportHtml.IsPresent) { $elevArgs += "-ExportHtml" }
-        if ($PSBoundParameters.ContainsKey('MinimalBloatClean') -and $MinimalBloatClean.IsPresent) { $elevArgs += "-MinimalBloatClean" }
-        if ($PSBoundParameters.ContainsKey('SkipUwpClean') -and $SkipUwpClean.IsPresent) { $elevArgs += "-SkipUwpClean" }
-        if ($PSBoundParameters.ContainsKey('ForceLatest') -and $ForceLatest.IsPresent) { $elevArgs += "-ForceLatest" }
-        if ($PSBoundParameters.ContainsKey('StrictDoH') -and $StrictDoH.IsPresent) { $elevArgs += "-StrictDoH" }
-        if ($PSBoundParameters.ContainsKey('RemoveXbox') -and $RemoveXbox.IsPresent) { $elevArgs += "-RemoveXbox" }
-        if ($PSBoundParameters.ContainsKey('BlockDbPorts') -and $BlockDbPorts.IsPresent) { $elevArgs += "-BlockDbPorts" }
-        if ($WhatIfPreference -and -not $DryRun) { $elevArgs += "-WhatIf" }
-        if ($script:OnlyBolumNo -and $script:OnlyBolumNo.Count -gt 0) {
-            # TEK virgullu deger olarak aktarilir. Eskiden her numara AYRI arguman
-            # olarak ekleniyordu; yukseltilmis surec bunlari '-File' ile aldigi icin
-            # yalnizca ILKI baglaniyor, geri kalani sessizce dusuyordu (olculdu).
-            $elevArgs += "-OnlyBolum"
-            $elevArgs += ($script:OnlyBolumNo -join ',')
-        }
+        # Y1: cagrinin TUM anahtarlari aktarilir (eskiden -Undo, -NoVpnCompat, -NoDevPorts ve
+        # -LegacyProfile duserdi; -Undo UAC'den sonra tam sertlestirme olarak calisiyordu).
+        # -OnlyBolum TEK virgullu deger olarak gider: -File diziyi cozmez (olculdu).
+        $elevArgs = Get-SecureCoreElevationArguments -RunPath $runPath -BoundParameters $PSBoundParameters `
+            -Unattended:([bool]$global:Unattended) -WhatIfMode:([bool]$WhatIfPreference) -OnlyBolum $script:OnlyBolumNo
         # FIX: Host sabit "PowerShell.exe" (5.1) idi; pwsh ile baslatilan bir oturum yukseltme
         # sirasinda sessizce 5.1'e atliyordu. Artik MEVCUT host korunur - yalnizca gercekten
         # pwsh/powershell ise (VS Code, ISE gibi barindirilmis ortamlarda 5.1'e geri dusulur).
@@ -1146,18 +1193,24 @@ if (-not $isAdmin) {
             }
         }
         catch { }
-        Start-Process -FilePath $elevHost `
+        # O5: beklenir ve alt surecin kodu dondurulur; '-Unattended' otomasyonu sonucu bu koddan
+        # okur. WaitForExit yalniz bu sureci bekler (Start-Process -Wait 7'de torunlari da bekler).
+        # Handle hemen alinir: alinmazsa surec bittikten sonra ExitCode okunamayabilir.
+        $elevated = Start-Process -FilePath $elevHost `
             -ArgumentList $elevArgs `
             -WorkingDirectory "C:\" `
             -Verb RunAs `
+            -PassThru `
             -ErrorAction Stop
-        if ($Host.Name -eq 'Visual Studio Code Host') { return } else { exit }
+        $null = $elevated.Handle
+        $elevated.WaitForExit()
+        if ($Host.Name -eq 'Visual Studio Code Host') { return } else { exit ([int]$elevated.ExitCode) }
     }
     catch {
         $crit = "UAC self-elevation basarisiz: $($_.Exception.ToString())"
         # Kullaniciya ACIK hata mesaji: teknik detaydan once ne oldugu ve ne yapmasi gerektigi.
         Write-Host ""
-        if ($_.Exception.Message -match 'canceled by the user|kullanici tarafindan iptal') {
+        if ((Get-SecureCoreElevationExitCode -ErrorRecord $_) -eq 1223) {
             Write-Host "  [HATA] Yonetici izni REDDEDILDI (UAC penceresinde 'Hayir' secildi)." -ForegroundColor Red
         }
         else {
@@ -1177,7 +1230,8 @@ if (-not $isAdmin) {
         if ($appLockerBlocked) {
             Write-Host "  [UYARI] AppLocker/WDAC kurallari PowerShell yukselmesini engelliyor olabilir." -ForegroundColor Yellow
         }
-        if ($Host.Name -eq 'Visual Studio Code Host') { return } else { exit }
+        # 1223 = UAC reddedildi, 1 = baska bir neden; yalin 'exit' -File altinda 0 donuyordu
+        if ($Host.Name -eq 'Visual Studio Code Host') { return } else { exit (Get-SecureCoreElevationExitCode -ErrorRecord $_) }
     }
 }
 
