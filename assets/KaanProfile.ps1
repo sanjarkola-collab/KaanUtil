@@ -106,7 +106,12 @@ $ProgressPreference = 'SilentlyContinue'
 # -- Cakisan Eski PowerShell Alias'larini Temizle
 # Yalniz Windows PowerShell 5.1'de vardir; PowerShell 7 bu alias'lari tanimlamaz. Kosulsuz
 # Remove-Item, 7'de hicbir sey silmeden Alias: saglayicisini baslatip acilisa ~50 ms ekliyordu.
-if ($PSVersionTable.PSVersion.Major -le 5) { Remove-Item Alias:curl, Alias:wget -Force -ErrorAction SilentlyContinue }
+# gp (Get-ItemProperty) ve gl (Get-Location) yerlesik alias'lardir ve fonksiyondan once gelir: git
+# kisayollari gp / gl hic calismaz, gp yazinca Get-ItemProperty -Path bekleyip dururdu. Ikisi de
+# kaldirilir. 5.1'de ayni cagriya eklenir (ek maliyet ~1 ms); 7'de Remove-Alias, acilista zaten
+# yuklenen Utility modulundendir (~2 ms).
+if ($PSVersionTable.PSVersion.Major -le 5) { Remove-Item Alias:curl, Alias:wget, Alias:gp, Alias:gl -Force -ErrorAction SilentlyContinue }
+else { Remove-Alias -Name gp, gl -Force -ErrorAction SilentlyContinue }
 
 #endregion
 
@@ -304,30 +309,60 @@ function global:grep {
         [Alias('F')][switch]$Fixed,
         [Parameter(ValueFromPipeline = $true)]$InputObject
     )
-    begin { $piped = [System.Collections.Generic.List[object]]::new() }
-    process { if ($null -ne $InputObject) { $piped.Add($InputObject) } }
-    end {
+    begin {
         $search = @{ Pattern = $Pattern; CaseSensitive = -not $IgnoreCase; NotMatch = [bool]$Invert; SimpleMatch = [bool]$Fixed }
+        $objects = [System.Collections.Generic.List[object]]::new()
+        $textPipe = $null
+        $sawText = $false
+        # Turkce Windows'ta buyuk/kucuk harf duyarsiz regex 'I'yi noktasiz 'i'ye katlar: -i ile
+        # "info" "INFO"yu bulmazdi. Her adim degismez kulturle calisir ve kultur hemen geri konur;
+        # boylece Ctrl+C ile kesilen bir akis kulturu degismis birakmaz.
+        $invariant = [System.Globalization.CultureInfo]::InvariantCulture
+    }
+    process {
+        # Dosya verilmisse boru hatti eskisi gibi yok sayilir
+        if ($null -eq $InputObject -or @($Path | Where-Object { $_ }).Count -gt 0) { return }
+        if ($InputObject -is [string]) {
+            # Metin satirlari geldikce eslestirilir: Get-Content log -Wait | grep hata her eslesmeyi
+            # aninda gosterir (eskiden her sey end'de islendigi icin hic cikti vermezdi). Tek bir
+            # Select-String surer; satir basina yeni bir komut baslatmak buyuk girdide yavas olurdu.
+            $sawText = $true
+            $previousCulture = [System.Threading.Thread]::CurrentThread.CurrentCulture
+            if ($IgnoreCase) { [System.Threading.Thread]::CurrentThread.CurrentCulture = $invariant }
+            try {
+                if ($null -eq $textPipe) {
+                    $textPipe = { Select-String @search }.GetSteppablePipeline([System.Management.Automation.CommandOrigin]::Internal)
+                    $textPipe.Begin($PSCmdlet)
+                }
+                $textPipe.Process($InputObject)
+            } finally {
+                [System.Threading.Thread]::CurrentThread.CurrentCulture = $previousCulture
+            }
+        } else {
+            # Nesneler toplanir: Get-Process | grep chrome tek bir tablo olarak (basligiyla) aranir
+            $objects.Add($InputObject)
+        }
+    }
+    end {
         # Windows PowerShell 5.1 "grep x a, b" listesini tek oge olarak baglar; duzlestirilir
         $Path = @($Path | ForEach-Object { $_ } | ForEach-Object { [string]$_ } | Where-Object { $_ })
-        if ($Path.Count -eq 0 -and $piped.Count -eq 0) {
+        if ($Path.Count -eq 0 -and $objects.Count -eq 0 -and -not $sawText) {
             Write-Warning "Kullanim: grep <desen> <dosya...>  veya  <komut> | grep <desen>"
             return
         }
-        # Turkce Windows'ta buyuk/kucuk harf duyarsiz regex 'I'yi noktasiz 'i'ye katlar: -i ile
-        # "info" "INFO"yu bulmazdi. Arama suresince degismez kultur kullanilir.
         $previousCulture = [System.Threading.Thread]::CurrentThread.CurrentCulture
-        if ($IgnoreCase) { [System.Threading.Thread]::CurrentThread.CurrentCulture = [System.Globalization.CultureInfo]::InvariantCulture }
+        if ($IgnoreCase) { [System.Threading.Thread]::CurrentThread.CurrentCulture = $invariant }
         try {
+            if ($null -ne $textPipe) { $textPipe.End() }
             if ($Path.Count -gt 0) {
                 if ($Recurse) {
                     Get-ChildItem -Path $Path -Recurse -File -ErrorAction SilentlyContinue | Select-String @search
                 } else {
                     Select-String -Path $Path @search
                 }
-            } else {
+            } elseif ($objects.Count -gt 0) {
                 # Nesneler ekranda gorundukleri satirlara cevrilir: Get-Process | grep chrome satiri bulur
-                $piped | Out-String -Stream | Select-String @search
+                $objects | Out-String -Stream | Select-String @search
             }
         } finally {
             [System.Threading.Thread]::CurrentThread.CurrentCulture = $previousCulture
@@ -382,21 +417,24 @@ function global:venv {
 }
 
 # Git Hizli Kisayollari
-function global:gs { git status -sb }
+# Verilen argumanlar git'e aynen gider; argumansiz cagri eski varsayilani korur. Eskiden gco ve gcommit
+# tek parametre aliyordu: 'gco -b yeni-dal' -b'yi atip 'yeni-dal'a geciyor, 'gcommit hata duzeltildi'
+# yalniz 'hata' mesajiyla commit ediyordu; ga, gp, gl, gd, gb argumanlari yok sayiyordu.
+function global:gs { git status -sb @args }
 
-function global:ga { git add -A }
+function global:ga { if ($args.Count -gt 0) { git add @args } else { git add -A } }
 
-function global:gcommit ([string]$msg = "update") { git commit -m $msg }
+function global:gcommit { if ($args.Count -gt 0) { git commit -m ($args -join ' ') } else { git commit -m "update" } }
 
-function global:gp { git push }
+function global:gp { git push @args }
 
-function global:gl { git log --oneline -n 10 }
+function global:gl { git log --oneline -n 10 @args }
 
-function global:gd { git diff }
+function global:gd { git diff @args }
 
-function global:gb { git branch -a }
+function global:gb { if ($args.Count -gt 0) { git branch @args } else { git branch -a } }
 
-function global:gco ([string]$target = "main") { git checkout $target }
+function global:gco { if ($args.Count -gt 0) { git checkout @args } else { git checkout main } }
 
 function global:gundo { git reset --soft HEAD~1; Write-Host "  [OK] Son commit geri alindi (degisiklikler staged korundu)." -ForegroundColor Green }
 
@@ -590,8 +628,10 @@ function global:guncelle {
         # bu yuzden saf .NET async G/C kullaniliyor.)
         try {
         $errTask = $proc.StandardError.ReadToEndAsync()
-        while (-not $proc.HasExited) {
-            $line = $proc.StandardOutput.ReadLine()
+        # Akis bitene kadar okunur: ReadLine satir gelene dek bekler, akis sonunda $null doner. Eskiden
+        # 'while (-not HasExited)' donuyordu; stdout kapanip surec henuz cikmadiginda ReadLine hemen
+        # $null donuyor ve dongu bir cekirdegi %100 mesgul ediyordu.
+        while ($null -ne ($line = $proc.StandardOutput.ReadLine())) {
             if ($line) {
                 $rawOutput.Add($line)
                 if ($line -match '(\d+(?:\.\d+)?)\s*(MB|KB|GB)') {
@@ -606,6 +646,7 @@ function global:guncelle {
                 }
             }
         }
+        $proc.WaitForExit()
         $rest = $proc.StandardOutput.ReadToEnd()
         if ($rest) { $rawOutput.Add($rest) }
         $errText = try { $errTask.GetAwaiter().GetResult() } catch { '' }
@@ -1323,7 +1364,33 @@ function global:admin {
     }
 }
 
-function global:sudo { admin }
+function global:sudo {
+    # Windows 11 24H2'nin kendi sudo'su bir komutu yonetici olarak calistirir; bu tanim onu eziyor ve
+    # argumanlari yutuyordu. Komut verilmisse yerel sudo.exe (yalniz System32'deki; PATH'te aranan bir
+    # sudo.exe kullanicinin yazabildigi bir klasorden gelebilirdi) aynen calistirilir. Komutsuz ya da
+    # sudo.exe yoksa eskisi gibi yonetici penceresi acilir.
+    $nativeSudo = Get-KaanProfileNativeSudo
+    if ($args.Count -gt 0 -and $nativeSudo) {
+        & $nativeSudo @args
+        return
+    }
+    if ($args.Count -gt 0) {
+        Write-Host "  [!] Windows sudo bu sistemde yok; komut calistirilmadi. Yonetici penceresi aciliyor (komut icin: yukselt <komut>)." -ForegroundColor Yellow
+    }
+    admin
+}
+
+function global:Get-KaanProfileNativeSudo {
+    <#
+    .SYNOPSIS
+        Windows 11'in yerel sudo.exe yolu (System32), yoksa $null.
+    #>
+    [CmdletBinding()]
+    param()
+    $path = Join-Path $env:SystemRoot 'System32\sudo.exe'
+    if (Test-Path -LiteralPath $path -PathType Leaf) { return $path }
+    return $null
+}
 
 function global:su   { admin }
 
@@ -1520,7 +1587,9 @@ process.exit(3);
             return $true
         }
         'stop' {
-            $existing = Get-NetTCPConnection -LocalPort 3001 -ErrorAction SilentlyContinue
+            # Yalniz dinleyen sunucu: -State olmadan 3001'i yerel (gecici) port olarak kullanan alakasiz
+            # bir istemci baglantisinin sureci de zorla kapatilirdi
+            $existing = Get-NetTCPConnection -LocalPort 3001 -State Listen -ErrorAction SilentlyContinue
             if ($existing) {
                 $existing | ForEach-Object { Stop-Process -Id $_.OwningProcess -Force -ErrorAction SilentlyContinue }
                 Write-Host "  [OK] FreeLLMAPI servisi durduruldu." -ForegroundColor Yellow
@@ -1900,13 +1969,26 @@ function global:hiz-capraz {
                             $dlSw.Stop()
                             $dlBytes = $dlData.Length
                         } catch { $dlSw.Stop() }
+                        # Ookla sunuculari artik random4000x4000.jpg (ve /download?size=) icin HTTP 500
+                        # donuyor (olculdu); indirme 0 bayt kalir ve sonuc 0.0 Mbps olurdu. O zaman indirme
+                        # Cloudflare'den olculur ve motor adi bunu acikca soyler.
+                        $dlEngine = "Ookla Dogrudan Altyapi"
+                        if ($dlBytes -eq 0) {
+                            $dlSw = [System.Diagnostics.Stopwatch]::StartNew()
+                            try {
+                                $dlData = $httpClient.GetByteArrayAsync("https://speed.cloudflare.com/__down?bytes=25000000").GetAwaiter().GetResult()
+                                $dlSw.Stop()
+                                $dlBytes = $dlData.Length
+                                $dlEngine = "Ookla sunucusu (ping) + Cloudflare (indirme)"
+                            } catch { $dlSw.Stop() }
+                        }
                         $dlMbps = if ($dlSw.Elapsed.TotalSeconds -gt 0 -and $dlBytes -gt 0) {
                             [math]::Round((($dlBytes * 8) / 1000000) / $dlSw.Elapsed.TotalSeconds, 2)
                         } else { 0.0 }
 
                         $ooklaResult = [pscustomobject]@{
                             Status       = "Success"
-                            Engine       = "Ookla Dogrudan Altyapi"
+                            Engine       = $dlEngine
                             Server       = "$($targetServer.sponsor) ($($targetServer.name))"
                             ISP          = $cIsp
                             PingMs       = $avgP
@@ -2609,8 +2691,18 @@ function global:tracerate {
             Write-Host "  * tracerate bulunamadi; pip uzerinden kuruluyor..." -ForegroundColor Yellow
             try {
                 & $py.Source -m pip install --upgrade tracerate | Out-Null
-                $cand = "$env:LOCALAPPDATA\Programs\Python\Python313\Scripts\tracerate.exe"
-                if (Test-Path -LiteralPath $cand) { $tracerateExe = $cand }
+                # Kurulumun yazdigi Scripts klasoru Python'a sorulur (sistem ve kullanici kurulumu);
+                # eskiden yalniz Python 3.13'un sabit yoluna bakiliyordu. Kod cift tirnaksizdir: 5.1
+                # yerel programa giden argumandaki " isaretlerini kacirmaz.
+                $scriptDirs = @(& $py.Source -c "import sysconfig,os;print(sysconfig.get_path('scripts'));print(sysconfig.get_path('scripts',os.name+'_user'))" 2>$null)
+                foreach ($dir in @($scriptDirs | Where-Object { -not [string]::IsNullOrWhiteSpace([string]$_) })) {
+                    $cand = Join-Path ([string]$dir).Trim() 'tracerate.exe'
+                    if (Test-Path -LiteralPath $cand -PathType Leaf) { $tracerateExe = $cand; break }
+                }
+                if (-not $tracerateExe) {
+                    $onPath = Get-Command -Name tracerate.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+                    if ($onPath) { $tracerateExe = $onPath.Source }
+                }
             } catch { }
         }
     }
@@ -3639,9 +3731,20 @@ function global:sansur-tara {
 function global:dpi-tara { sansur-tara @args }
 
 function global:dpi-baslat {
-    param([string]$Profile = "TurkiyeGenel")
-    if ((Test-KaanProfileElevated -Command 'dpi-baslat' -Arguments $args) -and (Import-KaanProfileFunction -Name 'Install-KaanGoodbyeDpi')) {
-        Install-KaanGoodbyeDpi -Profile $Profile
+    # Eskiden yalniz $args denetleniyordu: profil adi param'a baglandigi icin yonetici ipucundan
+    # duserdi ('yukselt dpi-baslat' varsayilan profili kurardi), -DryRun ise denetimi gecip
+    # Install-KaanGoodbyeDpi'ye AKTARILMIYOR ve onizleme yerine gercek kurulum yapiliyordu.
+    [CmdletBinding()]
+    param(
+        # Install-KaanGoodbyeDpi -Profile ile ayni liste (Tab tamamlar, yanlis ad hemen reddedilir)
+        [ValidateSet("TurkTelekom", "TurkNet", "TurkNetTtl4", "Superonline", "SuperonlineAlt2", "SuperonlineAlt4", "Vodafone",
+            "Millenicom", "Kablonet", "TurkiyeGenel", "Aggressive", "Minimal", "Auto-Select")]
+        [string]$Profile = "TurkiyeGenel",
+        [switch]$DryRun
+    )
+    $forwarded = @('-Profile', $Profile) + @(if ($DryRun) { '-DryRun' })
+    if ((Test-KaanProfileElevated -Command 'dpi-baslat' -Arguments $forwarded) -and (Import-KaanProfileFunction -Name 'Install-KaanGoodbyeDpi')) {
+        Install-KaanGoodbyeDpi -Profile $Profile -DryRun:$DryRun
     }
 }
 
