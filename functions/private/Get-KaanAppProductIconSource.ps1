@@ -88,6 +88,10 @@ function Get-KaanAppProductIconSource {
         WinGet paket kimligi.
     .PARAMETER Link
         Uygulama resmi baglantisi.
+    .PARAMETER LocalOnly
+        Yalniz paketle gelen PNG'lere bakar; kurulu uygulamalarin kisayol taramasini
+        (Get-KaanAppShortcutIconSource) atlar. Uygulama kartlari arayuz is parcaciginda
+        cizildigi icin boyle cagirir: o tarama ilk cagrida yaklasik 1 sn surer.
     #>
     [CmdletBinding()]
     param(
@@ -95,12 +99,32 @@ function Get-KaanAppProductIconSource {
         [string]$Key,
         [string]$Name,
         [string]$Winget,
-        [string]$Link
+        [string]$Link,
+        [switch]$LocalOnly
     )
 
     if ($null -eq $script:KaanAppProductIconCache) {
         $script:KaanAppProductIconCache = @{}
-        Initialize-KaanAppIconBundle
+        # PNG'lerin arandigi klasorler bir kez bulunur; her kartta yalniz dosya varligina bakilir.
+        # $script:KaanRoot hic atanmiyordu; kok dizin $sync.KaanRoot'tur.
+        $inPlace = @(
+            $(if ($null -ne $sync -and -not [string]::IsNullOrWhiteSpace([string]$sync.KaanRoot)) { Join-Path ([string]$sync.KaanRoot) 'assets\icons' })
+            $(if (-not [string]::IsNullOrWhiteSpace($PSScriptRoot)) { Join-Path $PSScriptRoot '..\..\assets\icons'; Join-Path $PSScriptRoot 'assets\icons' })
+            Join-Path (Get-Location).Path 'assets\icons'
+        ) | Where-Object { -not [string]::IsNullOrWhiteSpace($_) -and [System.IO.Directory]::Exists($_) }
+        # Klasor yerinde okunur. Once 392 dosyasini onbellege kopyalamak, ilk kart cizilirken arayuz
+        # is parcacigini yaklasik 1,2 sn durduruyordu; yalniz boyle bir klasor yoksa paket acilir.
+        if (@($inPlace).Count -eq 0) {
+            Initialize-KaanAppIconBundle
+        }
+        $iconDirs = [System.Collections.Generic.List[string]]::new()
+        foreach ($dir in @($inPlace) + @(Join-Path $env:LOCALAPPDATA 'KaanToolbox\cache\icons')) {
+            if ([System.IO.Directory]::Exists($dir)) {
+                $full = [System.IO.Path]::GetFullPath($dir)
+                if (-not $iconDirs.Contains($full)) { $iconDirs.Add($full) }
+            }
+        }
+        $script:KaanAppIconDirs = $iconDirs.ToArray()
     }
 
     # Anahtari normalize et (WPFInstall onekini temizle)
@@ -110,28 +134,14 @@ function Get-KaanAppProductIconSource {
         return $script:KaanAppProductIconCache[$cleanKey]
     }
 
-    # 1. Yerel disk onbelleginde veya assets klasorunde resmi logoyu ara
+    # 1. Paketle gelen klasorde ya da yerel disk onbelleginde resmi logoyu ara
     $iconPath = $null
-    $candidates = [System.Collections.Generic.List[string]]::new()
-    $localCacheDir = Join-Path $env:LOCALAPPDATA 'KaanToolbox\cache\icons'
-    $candidates.Add((Join-Path $localCacheDir "$cleanKey.png"))
-
-    # $script:KaanRoot hic atanmiyordu; kok dizin $sync.KaanRoot'tur
-    if ($null -ne $sync -and -not [string]::IsNullOrWhiteSpace([string]$sync.KaanRoot)) {
-        $candidates.Add((Join-Path ([string]$sync.KaanRoot) "assets\icons\$cleanKey.png"))
-    }
-    if (-not [string]::IsNullOrWhiteSpace($PSScriptRoot)) {
-        $candidates.Add((Join-Path $PSScriptRoot "..\..\assets\icons\$cleanKey.png"))
-        $candidates.Add((Join-Path $PSScriptRoot "assets\icons\$cleanKey.png"))
-    }
-    $candidates.Add((Join-Path (Get-Location).Path "assets\icons\$cleanKey.png"))
-    $candidates.Add((Join-Path $localCacheDir "$Key.png"))
-
-    foreach ($path in $candidates) {
-        if (-not [string]::IsNullOrWhiteSpace($path) -and (Test-Path -LiteralPath $path -PathType Leaf)) {
-            $iconPath = $path
-            break
+    foreach ($dir in @($script:KaanAppIconDirs)) {
+        foreach ($fileName in @("$cleanKey.png", "$Key.png")) {
+            $candidate = [System.IO.Path]::Combine($dir, $fileName)
+            if ([System.IO.File]::Exists($candidate)) { $iconPath = $candidate; break }
         }
+        if ($null -ne $iconPath) { break }
     }
 
     if ($null -ne $iconPath) {
@@ -151,6 +161,11 @@ function Get-KaanAppProductIconSource {
         } catch {
             # Bozuk resim durumunda atla
         }
+    }
+
+    # -LocalOnly: kisayol taramasi yapilmaz ve bulunamama onbellege yazilmaz (sonraki tam cagri dener)
+    if ($LocalOnly) {
+        return $null
     }
 
     # 2. Sistemde kurulu uygulamanin gercek .lnk / App Paths simgesini dene

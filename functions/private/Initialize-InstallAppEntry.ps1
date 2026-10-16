@@ -43,12 +43,22 @@ function Initialize-InstallAppEntry {
         $icon.SetResourceReference([Windows.FrameworkElement]::WidthProperty, "AppEntryIconSize")
         $icon.SetResourceReference([Windows.FrameworkElement]::HeightProperty, "AppEntryIconSize")
         $icon.Margin = New-Object Windows.Thickness(0, 0, 8, 0)
-        # A local monogram tile, drawn at once with no network request. The icon used to be an Image
-        # whose Source was https://www.google.com/s2/favicons for the app's site: opening the tab sent
-        # one request per card (393) to Google, and with GoodbyeDPI running or a slow network the
-        # interface thread stalled until Windows marked the window "Not Responding" and closed it.
+        # The product logo shipped in assets\icons (a frozen, decoded 48x48 bitmap), or else a local
+        # monogram tile: nothing leaves the machine. The icon used to be an Image whose Source was
+        # https://www.google.com/s2/favicons for the app's site: opening the tab sent one request per
+        # card (393) to Google, and with GoodbyeDPI running or a slow network the interface thread
+        # stalled until Windows marked the window "Not Responding" and closed it. -LocalOnly skips
+        # the installed-shortcut scan, which takes about a second on this thread the first time.
         # The monogram helper upper-cases invariantly, so "iTunes" gives "IT" under tr-TR too.
-        [void]$icon.Children.Add((New-KaanAppGlyph -Name $app.content -Key $appKey))
+        $productIcon = Get-KaanAppProductIconSource -Key $appKey -Name $app.content -Winget $app.winget -Link $app.link -LocalOnly
+        if ($null -ne $productIcon) {
+            $logo = New-Object Windows.Controls.Image
+            $logo.Stretch = [Windows.Media.Stretch]::Uniform
+            $logo.Source = $productIcon
+            [void]$icon.Children.Add($logo)
+        } else {
+            [void]$icon.Children.Add((New-KaanAppGlyph -Name $app.content -Key $appKey))
+        }
         [void]$contentPanel.Children.Add($icon)
 
         # Create the TextBlock for the application name
