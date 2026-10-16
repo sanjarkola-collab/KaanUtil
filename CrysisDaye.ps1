@@ -4599,8 +4599,14 @@ function Invoke-CoreSelfTests {
             # regex'te aramak ic ice uc katman kacis gerektirir (PowerShell dizesi -> backtick ->
             # regex) ve bu kalip pratikte HER ZAMAN yanlis yazilip testi sessizce "gecer" yapar.
             # Duz alt-dize aramasi ayni guvenceyi kacis riski olmadan verir.
-            $isaretKapisi = $govdeG.Contains('-not (Test-Path -LiteralPath')
-            $startVar = $govdeG.Contains("Start-Service -Name 'GoodbyeDPI'")
+            # Sablon GoodbyeDPI ve ZapretDPI'yi bir dongude acar (Start-Service -Name `$sn); sabit
+            # "Start-Service -Name 'GoodbyeDPI'" metni artik yoktur. Denetlenen yapidir: geri baslatma
+            # isaret kapisindan SONRA gelir ve dongudeki servisler arasinda GoodbyeDPI vardir.
+            $kapiMetni = 'if (-not (Test-Path -LiteralPath `$bayrak)) { return }'
+            $kapiYeri = $govdeG.IndexOf($kapiMetni)
+            $isaretKapisi = $kapiYeri -ge 0
+            $sonrasi = if ($isaretKapisi) { $govdeG.Substring($kapiYeri) } else { '' }
+            $startVar = $sonrasi.Contains('Start-Service -Name `$sn') -and $sonrasi.Contains("'GoodbyeDPI'")
             $dohDusur = $govdeG.Contains("-Name 'DoHPolicy' -Value 2")
             $guardBayrakOk = ($isaretKapisi -and $startVar -and $dohDusur)
             if (-not $guardBayrakOk) {
@@ -5948,6 +5954,12 @@ function Install-ZapretDpiCore {
 }
 
 function Remove-ZapretDpiCore {
+    <#
+    .SYNOPSIS
+        Zapret DPI servisini durdurur ve kaldirir (sc.exe delete).
+    .PARAMETER ServiceName
+        Kaldirilacak servisin adi; varsayilan ZapretDPI.
+    #>
     param([string]$ServiceName = "ZapretDPI")
     $svc = Get-Service -Name $ServiceName -ErrorAction SilentlyContinue
     if ($svc) {
@@ -10665,7 +10677,7 @@ function Show-CommandHelp {
         'dpi-servis-kapat : GoodbyeDPI servisini kaldir',
         'tripwire         : ADS/honeypot alarmlarini goster',
         'otokapat         : Zamanli kapatma kur',
-        'iptalkapat       : Zamanli kapatmayi iptal et',
+        'iptalkapat       : Zamanli kapatmayi iptal et'
     )
     Write-Host "SECURE_CORE - Terminal komutlari:" -ForegroundColor Cyan
     foreach ($k in $komutlar) { Write-Host "  $k" }
