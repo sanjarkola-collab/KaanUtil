@@ -38,6 +38,7 @@ $global:KaanProfileLoaded = $true
 $global:KaanProfileTrace = [System.Collections.Generic.List[string]]::new()
 
 function global:Write-KaanProfileTrace {
+    [CmdletBinding()]
     param([string]$Scope, [string]$Message)
     $entry = "[{0}] [{1}] {2}" -f (Get-Date -Format "HH:mm:ss"), $Scope, $Message
     if ($global:KaanProfileTrace.Count -ge 200) { $global:KaanProfileTrace.RemoveAt(0) }
@@ -46,6 +47,8 @@ function global:Write-KaanProfileTrace {
 }
 
 function global:kaantrace {
+    [CmdletBinding()]
+    param()
     if ($global:KaanProfileTrace.Count -eq 0) {
         Write-Host "  Profil izi bos - kaydedilmis hata yok." -ForegroundColor Green
         return
@@ -63,6 +66,8 @@ function global:reload-profile {
         okunsaydi, bu profili profile.ps1'den cagiran bir kurulumda hicbir sey yenilenmezdi.
         Profil fonksiyonlari global: tanimli oldugu icin bu fonksiyonun icinden yuklemek yeterlidir.
     #>
+    [CmdletBinding()]
+    param()
     $global:KaanProfileLoaded = $false
     $profilePaths = @(@(
         foreach ($candidate in @($PROFILE.AllUsersAllHosts, $PROFILE.AllUsersCurrentHost, $PROFILE.CurrentUserAllHosts, $PROFILE.CurrentUserCurrentHost)) {
@@ -131,6 +136,7 @@ function global:Initialize-KaanProfileReadLine {
     .PARAMETER Module
         Yuklu PSReadLine modulu (Get-Module PSReadLine); yalniz Version okunur.
     #>
+    [CmdletBinding()]
     param([Parameter(Mandatory = $true)]$Module)
 
     try {
@@ -181,11 +187,14 @@ function global:~    { Set-Location $HOME }
 # -- Unix Aliskanliklari (which / touch / grep / ll / la)
 # Hepsi cagrildiginda calisir; acilista yalniz fonksiyon tanimi yapilir (soguk baslangica etkisi yok).
 function global:Format-KaanProfileSize {
-    param([long]$Bytes)
-    if ($Bytes -ge 1GB) { return ('{0:N1}G' -f ($Bytes / 1GB)) }
-    if ($Bytes -ge 1MB) { return ('{0:N1}M' -f ($Bytes / 1MB)) }
-    if ($Bytes -ge 1KB) { return ('{0:N1}K' -f ($Bytes / 1KB)) }
-    return "${Bytes}B"
+    [CmdletBinding()]
+    param([Parameter(Position = 0, ValueFromPipeline = $true)][long]$Bytes)
+    process {
+        if ($Bytes -ge 1GB) { return ('{0:N1}G' -f ($Bytes / 1GB)) }
+        if ($Bytes -ge 1MB) { return ('{0:N1}M' -f ($Bytes / 1MB)) }
+        if ($Bytes -ge 1KB) { return ('{0:N1}K' -f ($Bytes / 1KB)) }
+        return "${Bytes}B"
+    }
 }
 
 function global:which {
@@ -195,26 +204,39 @@ function global:which {
     #>
     [CmdletBinding()]
     param(
-        [Parameter(Mandatory = $true, Position = 0, ValueFromRemainingArguments = $true)][object[]]$Name,
+        # Boru hatti: 'git', 'node' | which. Tab: komut adlari.
+        [Parameter(Mandatory = $true, Position = 0, ValueFromPipeline = $true, ValueFromRemainingArguments = $true)]
+        [ArgumentCompleter({
+            param($commandName, $parameterName, $wordToComplete)
+            # Get-Command'in jokeri kulture duyarli: tr-TR'de 'invoke-w' 'Invoke-WebRequest' ile eslesmez
+            # ('i' -> 'I' donusumu 'İ' verir). i/I harfleri sinifla, kalan joker karakterler kacirilarak aranir;
+            # adinda joker karakteri olan komutlar (?, %) onerilmez, eklenince joker gibi calisirdi.
+            $pattern = ([WildcardPattern]::Escape($wordToComplete) -replace '[iIıİ]', '[iI]') + '*'
+            Get-Command -Name $pattern -ErrorAction Ignore | ForEach-Object { $_.Name } |
+                Where-Object { $_ -notmatch '[\*\?\[\]]' } | Sort-Object -Unique | Select-Object -First 100
+        })]
+        [object[]]$Name,
         [Alias('a')][switch]$All
     )
-    # [object[]] ve duzlestirme: Windows PowerShell 5.1 "which a, b" listesini tek oge olarak
-    # baglar; [string[]] onu "a b" diye birlestirirdi
-    foreach ($commandName in @($Name | ForEach-Object { $_ } | ForEach-Object { [string]$_ })) {
-        $found = @(Get-Command -Name $commandName -All:$All -ErrorAction SilentlyContinue)
-        if (-not $All) { $found = @($found | Select-Object -First 1) }
-        if ($found.Count -eq 0) {
-            Write-Warning "'$commandName' bulunamadi."
-            continue
-        }
-        foreach ($command in $found) {
-            $location = switch ([string]$command.CommandType) {
-                'Application'    { $command.Source }
-                'ExternalScript' { $command.Source }
-                'Alias'          { "-> $($command.Definition)" }
-                default          { if ($command.Source) { $command.Source } else { '(profil / oturum)' } }
+    process {
+        # [object[]] ve duzlestirme: Windows PowerShell 5.1 "which a, b" listesini tek oge olarak
+        # baglar; [string[]] onu "a b" diye birlestirirdi
+        foreach ($commandName in @($Name | ForEach-Object { $_ } | ForEach-Object { [string]$_ })) {
+            $found = @(Get-Command -Name $commandName -All:$All -ErrorAction SilentlyContinue)
+            if (-not $All) { $found = @($found | Select-Object -First 1) }
+            if ($found.Count -eq 0) {
+                Write-Warning "'$commandName' bulunamadi."
+                continue
             }
-            [pscustomobject]@{ Ad = $command.Name; Tur = [string]$command.CommandType; Konum = $location }
+            foreach ($command in $found) {
+                $location = switch ([string]$command.CommandType) {
+                    'Application'    { $command.Source }
+                    'ExternalScript' { $command.Source }
+                    'Alias'          { "-> $($command.Definition)" }
+                    default          { if ($command.Source) { $command.Source } else { '(profil / oturum)' } }
+                }
+                [pscustomobject]@{ Ad = $command.Name; Tur = [string]$command.CommandType; Konum = $location }
+            }
         }
     }
 }
@@ -225,29 +247,35 @@ function global:touch {
         Dosya yoksa bos olarak olusturur; varsa (dosya ya da dizin) degistirilme zamanini simdi yapar.
     #>
     [CmdletBinding()]
-    param([Parameter(Mandatory = $true, Position = 0, ValueFromRemainingArguments = $true)][object[]]$Path)
-    # [object[]] ve duzlestirme: Windows PowerShell 5.1 "touch a, b" listesini tek oge olarak
-    # baglar; [string[]] onu "a b" adli TEK bir dosyaya cevirirdi
-    foreach ($item in @($Path | ForEach-Object { $_ } | ForEach-Object { [string]$_ })) {
-        # Ad aynen alinir: '[1]' gibi joker karakterler yeni bir dosyanin adinda gecebilir
-        $provider = $null
-        $drive = $null
-        $fullPath = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($item, [ref]$provider, [ref]$drive)
-        if ($provider.Name -ne 'FileSystem') {
-            # Ornegin HKLM:\ altinda yol, surecin calisma dizinine gore cozulur ve dosya baska yerde olusurdu
-            Write-Warning "touch '$item': yalniz dosya sisteminde calisir (bulunulan konum: $($provider.Name))."
-            continue
-        }
-        try {
-            if ([System.IO.Directory]::Exists($fullPath)) {
-                [System.IO.Directory]::SetLastWriteTime($fullPath, [DateTime]::Now)
-            } elseif ([System.IO.File]::Exists($fullPath)) {
-                [System.IO.File]::SetLastWriteTime($fullPath, [DateTime]::Now)
-            } else {
-                [System.IO.File]::Create($fullPath).Dispose()
+    param(
+        # Boru hatti: 'a.txt' | touch, Get-ChildItem *.log | touch (dosya nesnesinin tam yolu alinir)
+        [Parameter(Mandatory = $true, Position = 0, ValueFromPipeline = $true, ValueFromRemainingArguments = $true)][object[]]$Path
+    )
+    process {
+        # [object[]] ve duzlestirme: Windows PowerShell 5.1 "touch a, b" listesini tek oge olarak
+        # baglar; [string[]] onu "a b" adli TEK bir dosyaya cevirirdi. Bir dosya/dizin nesnesinin
+        # metni 5.1'de yalniz adidir; tam yolu kullanilir.
+        foreach ($item in @($Path | ForEach-Object { $_ } | ForEach-Object { if ($_ -is [System.IO.FileSystemInfo]) { $_.FullName } else { [string]$_ } })) {
+            # Ad aynen alinir: '[1]' gibi joker karakterler yeni bir dosyanin adinda gecebilir
+            $provider = $null
+            $drive = $null
+            $fullPath = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($item, [ref]$provider, [ref]$drive)
+            if ($provider.Name -ne 'FileSystem') {
+                # Ornegin HKLM:\ altinda yol, surecin calisma dizinine gore cozulur ve dosya baska yerde olusurdu
+                Write-Warning "touch '$item': yalniz dosya sisteminde calisir (bulunulan konum: $($provider.Name))."
+                continue
             }
-        } catch {
-            Write-Warning "touch '$item': $($_.Exception.Message)"
+            try {
+                if ([System.IO.Directory]::Exists($fullPath)) {
+                    [System.IO.Directory]::SetLastWriteTime($fullPath, [DateTime]::Now)
+                } elseif ([System.IO.File]::Exists($fullPath)) {
+                    [System.IO.File]::SetLastWriteTime($fullPath, [DateTime]::Now)
+                } else {
+                    [System.IO.File]::Create($fullPath).Dispose()
+                }
+            } catch {
+                Write-Warning "touch '$item': $($_.Exception.Message)"
+            }
         }
     }
 }
@@ -338,6 +366,8 @@ function global:la { ll -All @args }
 
 # Python venv Otomatik Aktiflestirici
 function global:venv {
+    [CmdletBinding()]
+    param()
     $candidates = @('.\.venv\Scripts\Activate.ps1', '.\venv\Scripts\Activate.ps1', '.\env\Scripts\Activate.ps1')
     foreach ($p in $candidates) {
         if (Test-Path -LiteralPath $p) { Write-Host "  [OK] Aktif: $p" -ForegroundColor Green; . $p; return }
@@ -859,6 +889,8 @@ function global:iptalkapat {
     .SYNOPSIS
         Aktif otokapat zamanlayicisini iptal eder.
     #>
+    [CmdletBinding()]
+    param()
     shutdown.exe /a 2>$null
     Write-Host "  [OK] Kapatma zamanlayicisi iptal edildi." -ForegroundColor Green
 }
@@ -869,6 +901,8 @@ function global:ramtemizle {
     .SYNOPSIS
         Oyunlarda ve AI modellerinde takilmalari onlemek icin atil Standby RAM bellegini bosaltir.
     #>
+    [CmdletBinding()]
+    param()
     Write-Host ""
     Write-Host "  * RAM Standby List ve Bellek Calisma Kumesi temizleniyor..." -ForegroundColor Yellow
     [System.GC]::Collect()
@@ -912,6 +946,8 @@ function global:ramtemizle {
 function global:ram       { ramtemizle }
 
 function global:gameboost {
+    [CmdletBinding()]
+    param()
     Write-Host ""
     Write-Host "  ==========================================================================" -ForegroundColor Magenta
     Write-Host "   [GAMEBOOST] MAKSIMUM FPS & SIFIR GECIKME OYUN MODU" -ForegroundColor White
@@ -1041,6 +1077,8 @@ function global:durum {
     .SYNOPSIS
         Canli donanim, RAM %, disk ve uptime HUD tablosu.
     #>
+    [CmdletBinding()]
+    param()
     $os = Get-CimInstance Win32_OperatingSystem -ErrorAction SilentlyContinue
     $totRam = if ($os) { [math]::Round($os.TotalVisibleMemorySize / 1MB, 1) } else { 0 }
     $freeRam = if ($os) { [math]::Round($os.FreePhysicalMemory / 1MB, 1) } else { 0 }
@@ -1074,7 +1112,13 @@ function global:uptime {
         Sistem suresi son tam acilistan (LastBootUpTime) sayilir. Hizli Baslangic aciksa
         "Kapat" cekirdegi hazirda beklettigi icin sureyi sifirlamaz; "Yeniden baslat" sifirlar.
         Oturum suresi bu oturumdaki ilk explorer.exe'nin baslangicindan okunur.
+    .PARAMETER Pretty
+        Linux 'uptime -p' aliskanligi icin kabul edilir; cikti zaten okunur bicimdedir. Kabul
+        edilmeseydi -p ortak parametrelerle (PipelineVariable / ProgressAction) karisip anlasilmaz
+        bir hata verirdi.
     #>
+    [CmdletBinding()]
+    param([Alias('p')][switch]$Pretty)
     $now = Get-Date
     $formatSpan = {
         param([TimeSpan]$Span)
@@ -1117,6 +1161,8 @@ function global:stealer-tara {
     .SYNOPSIS
         Discord token grabber, supheli autorun, startup droplari ve hosts zehirlenmelerini tarar.
     #>
+    [CmdletBinding()]
+    param()
     Write-Host ""
     Write-Host "  ==========================================================================" -ForegroundColor Red
     Write-Host "   [STEALER SENTRY] GUVENLIK, DISCORD/TOKEN & ZARARLI YAZILIM TARAMASI" -ForegroundColor White
@@ -1251,6 +1297,8 @@ function global:script-audit { betik-incele @args }
 
 # Yonetici Terminali Ac (Mevcut dizini korur; PS7 veya PS5.1 tespit eder)
 function global:admin {
+    [CmdletBinding()]
+    param()
     # Calisan kabugun kendi exe'si acilir. PATH'te aranan 'pwsh.exe', kullanicinin yazabildigi
     # bir PATH klasorune birakilmis sahte bir pwsh.exe'yi yonetici olarak calistirabilirdi. ISE gibi
     # -NoExit / -EncodedCommand almayan bir ana bilgisayarda bu surumun kendi kabugu kullanilir.
@@ -1287,8 +1335,18 @@ function global:yukselt {
     .EXAMPLE
         yukselt token-koru -DryRun
     #>
+    # [Parameter] ozniteligi fonksiyonu zaten gelismis yapar; [CmdletBinding()] bunu yalniz acikca yazar
+    [CmdletBinding()]
     param(
+        # Tab: bu profilin tanimladigi komutlar (yukselt yalniz bunlari calistirir)
         [Parameter(Mandatory = $true, Position = 0)]
+        [ArgumentCompleter({
+            param($commandName, $parameterName, $wordToComplete)
+            $profileFile = (Get-Command -Name yukselt -CommandType Function -ErrorAction SilentlyContinue).ScriptBlock.File
+            Get-Command -Name "$wordToComplete*" -CommandType Function -ErrorAction Ignore |
+                Where-Object { $_.ScriptBlock.File -eq $profileFile -and $_.Name -cmatch '^[A-Za-z][A-Za-z0-9_-]*$' } |
+                ForEach-Object { $_.Name } | Sort-Object -Unique
+        })]
         [string]$Komut,
 
         [Parameter(Position = 1, ValueFromRemainingArguments = $true)]
@@ -1550,6 +1608,7 @@ function global:wau {
     .SYNOPSIS
         Winget Otomatik Arka Plan Guncelleme Yoneticisi.
     #>
+    [CmdletBinding()]
     param([ValidateSet('status', 'enable', 'disable', 'run', 'log')][string]$Action = 'status')
     $taskName = "KaanUtil-Winget-AutoUpdate"
     switch ($Action) {
@@ -1602,6 +1661,7 @@ function global:wau {
 # ==============================================================================
 function global:Test-BinaryTrust {
     [OutputType([bool])]
+    [CmdletBinding()]
     param(
         [Parameter(Mandatory)][string]$Path,
         [string]$ExpectedPublisher = ''
@@ -2874,6 +2934,9 @@ function global:pingzero {
     <#
     .SYNOPSIS
         Riot Games, Valve CS2, Blizzard, Cloudflare ve Google sunucularina canli gecikme ve jitter olcer.
+    .NOTES
+        Gelismis fonksiyon (CmdletBinding) DEGIL: pongspeedtest kalan argumanlarini buraya iletir;
+        param() argumani reddeder ve 'pongspeedtest x' hata verirdi.
     #>
     Write-Host ""
     Write-Host "  ==========================================================================" -ForegroundColor Cyan
@@ -2928,6 +2991,8 @@ function global:portlar {
     .SYNOPSIS
         Acik dinleme portlarini ve surecleri listeler.
     #>
+    [CmdletBinding()]
+    param()
     Write-Host ""
     Write-Host "  ==========================================================================" -ForegroundColor Yellow
     Write-Host "   [PORTLAR] ACIK AG DINLEME PORTLARI & SUREC TABLOSU" -ForegroundColor White
@@ -2966,7 +3031,14 @@ function global:acik-portlar { portlar }
 # Port ve Ag Araclar (findport / killport / flushdns / myip)
 function global:killport {
     [CmdletBinding()]
-    param([Parameter(Mandatory = $true, Position = 0)][int]$Port)
+    param(
+        # Tab: yalniz BU oturumun sureclerinin dinledigi portlar. killport sahibini sormadan zorla
+        # sonlandirir; 135 (RpcSs), lsass ya da wininit portlarini onermek bir Enter ile sistemi
+        # yeniden baslatmaya ya da mavi ekrana goturebilirdi. (Yalniz Tab'a basildiginda okunur.)
+        [Parameter(Mandatory = $true, Position = 0)]
+        [ArgumentCompleter({ param($commandName, $parameterName, $wordToComplete) Get-KaanProfileListeningPort -WordToComplete $wordToComplete -CurrentSessionOnly })]
+        [int]$Port
+    )
     $conns = @(Get-NetTCPConnection -LocalPort $Port -ErrorAction SilentlyContinue)
     if ($conns.Count -eq 0) {
         Write-Host "  Port $Port uzerinde dinleyen aktif surec bulunamadi." -ForegroundColor Green
@@ -2985,16 +3057,58 @@ function global:killport {
 
 function global:findport {
     [CmdletBinding()]
-    param([Parameter(Mandatory = $true, Position = 0)][int]$Port)
-    $conns = @(Get-NetTCPConnection -LocalPort $Port -ErrorAction SilentlyContinue)
-    if ($conns.Count -eq 0) { Write-Host "  Port $Port uzerinde dinleyen surec yok." -ForegroundColor Green; return }
-    foreach ($c in $conns) {
-        $p = Get-Process -Id $c.OwningProcess -ErrorAction SilentlyContinue
-        Write-Host ("  Port {0} -> PID: {1} ({2})" -f $Port, $c.OwningProcess, $(if ($p) { $p.ProcessName } else { 'Bilinmiyor' })) -ForegroundColor Cyan
+    param(
+        # Boru hatti: 80, 443 | findport ya da Get-NetTCPConnection nesneleri (LocalPort). Tab: dinlenen portlar.
+        [Parameter(Mandatory = $true, Position = 0, ValueFromPipeline = $true, ValueFromPipelineByPropertyName = $true)]
+        [Alias('LocalPort')]
+        [ArgumentCompleter({ param($commandName, $parameterName, $wordToComplete) Get-KaanProfileListeningPort -WordToComplete $wordToComplete })]
+        [int]$Port
+    )
+    begin {
+        # Get-NetTCPConnection | findport ayni portu IPv4 ve IPv6 icin ayri ayri getirir; her port bir kez sorgulanir
+        $seenPorts = New-Object 'System.Collections.Generic.HashSet[int]'
+    }
+    process {
+        if (-not $seenPorts.Add($Port)) { return }
+        $conns = @(Get-NetTCPConnection -LocalPort $Port -ErrorAction SilentlyContinue)
+        if ($conns.Count -eq 0) { Write-Host "  Port $Port uzerinde dinleyen surec yok." -ForegroundColor Green; return }
+        foreach ($c in $conns) {
+            $p = Get-Process -Id $c.OwningProcess -ErrorAction SilentlyContinue
+            Write-Host ("  Port {0} -> PID: {1} ({2})" -f $Port, $c.OwningProcess, $(if ($p) { $p.ProcessName } else { 'Bilinmiyor' })) -ForegroundColor Cyan
+        }
     }
 }
 
+function global:Get-KaanProfileListeningPort {
+    <#
+    .SYNOPSIS
+        killport / findport icin Tab tamamlamasi: dinlenen yerel TCP portlari, kucukten buyuge.
+    .DESCRIPTION
+        Yalniz Tab'a basildiginda calisir (CIM sorgusu); profil acilisinda hicbir sey okunmaz.
+    .PARAMETER CurrentSessionOnly
+        Yalniz bu oturumun sureclerine ait portlar (killport icin). Oturum 0'daki hizmetler
+        (RpcSs, lsass, wininit) onerilmez.
+    #>
+    [CmdletBinding()]
+    param(
+        [string]$WordToComplete = '',
+        [switch]$CurrentSessionOnly
+    )
+    $connections = @(Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue)
+    if ($CurrentSessionOnly) {
+        $session = (Get-Process -Id $PID).SessionId
+        $connections = @($connections | Where-Object {
+                $owner = Get-Process -Id ([int]$_.OwningProcess) -ErrorAction SilentlyContinue
+                $owner -and $owner.SessionId -eq $session
+            })
+    }
+    @($connections | ForEach-Object { [int]$_.LocalPort }) |
+        Sort-Object -Unique | Where-Object { "$_".StartsWith($WordToComplete, [StringComparison]::Ordinal) } | ForEach-Object { "$_" }
+}
+
 function global:flushdns {
+    [CmdletBinding()]
+    param()
     try {
         Clear-DnsClientCache -ErrorAction Stop
         Write-Host "  [OK] DNS onbellegi temizlendi." -ForegroundColor Green
@@ -3013,6 +3127,8 @@ function global:flushdns {
 function global:dns-temizle { flushdns }
 
 function global:myip {
+    [CmdletBinding()]
+    param()
     # Yerel adresler: kullanimdaki (Preferred) IPv4'ler, geri dongu ve APIPA (169.254) haric.
     # Varsayilan rotanin gectigi bagdastirici isaretlenir: internete cikan odur.
     $defaultIndexes = @(Get-NetRoute -DestinationPrefix '0.0.0.0/0' -ErrorAction SilentlyContinue | ForEach-Object { [int]$_.InterfaceIndex })
@@ -3085,6 +3201,7 @@ function global:ytmp3 {
 # jq varsa o kullanilir; yoksa Python (orjson kuruluysa orjson, degilse standart json).
 # Dosya yolu Python koduna gomulmez, arguman olarak gecer.
 function global:Invoke-KaanProfileJsonPython {
+    [CmdletBinding()]
     param(
         [Parameter(Mandatory = $true)][string]$Path,
         [Parameter(Mandatory = $true)][string]$Code
@@ -3121,12 +3238,20 @@ function global:jsonmin {
         JSON dosyasini tek satira sikistirir (bosluklari atar, minify).
     #>
     [CmdletBinding()]
-    param([Parameter(Mandatory = $true, Position = 0)][string]$Path)
-    if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { Write-Error "Dosya bulunamadi: $Path"; return }
-    if (Get-Command -Name jq.exe -CommandType Application -ErrorAction SilentlyContinue) {
-        & jq.exe -c . $Path
-    } else {
-        Invoke-KaanProfileJsonPython -Path $Path -Code 'print(dump(data, False))'
+    param(
+        # Boru hatti: Get-ChildItem *.json | jsonmin. Tab: .json dosyalari ve klasorler.
+        [Parameter(Mandatory = $true, Position = 0, ValueFromPipeline = $true, ValueFromPipelineByPropertyName = $true)]
+        [Alias('FullName')]
+        [ArgumentCompleter({ param($commandName, $parameterName, $wordToComplete) Get-KaanProfileJsonPathCompletion -WordToComplete $wordToComplete })]
+        [string]$Path
+    )
+    process {
+        if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { Write-Error "Dosya bulunamadi: $Path"; return }
+        if (Get-Command -Name jq.exe -CommandType Application -ErrorAction SilentlyContinue) {
+            & jq.exe -c . $Path
+        } else {
+            Invoke-KaanProfileJsonPython -Path $Path -Code 'print(dump(data, False))'
+        }
     }
 }
 
@@ -3136,18 +3261,26 @@ function global:jsonschema {
         Buyuk bir JSON dosyasinin yalniz anahtarlarini (semasini) gosterir; dizi ise ilk ogeninkini.
     #>
     [CmdletBinding()]
-    param([Parameter(Mandatory = $true, Position = 0)][string]$Path)
-    if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { Write-Error "Dosya bulunamadi: $Path"; return }
-    if (Get-Command -Name jq.exe -CommandType Application -ErrorAction SilentlyContinue) {
-        # Filtrede cift tirnak yok: Windows PowerShell 5.1 yerel programa giden argumandaki " isaretlerini
-        # kacirmaz ve 'type=="array"' jq'ya bozuk ulasirdi. arrays / objects ayni secimi tirnaksiz yapar.
-        & jq.exe -c '(arrays | .[0] | keys), (objects | keys)' $Path
-    } else {
-        $code = @(
-            'first = data[0] if isinstance(data, list) and data else data'
-            'print(dump(sorted(first.keys()) if isinstance(first, dict) else [], False))'
-        ) -join "`n"
-        Invoke-KaanProfileJsonPython -Path $Path -Code $code
+    param(
+        # Boru hatti: Get-ChildItem *.json | jsonschema. Tab: .json dosyalari ve klasorler.
+        [Parameter(Mandatory = $true, Position = 0, ValueFromPipeline = $true, ValueFromPipelineByPropertyName = $true)]
+        [Alias('FullName')]
+        [ArgumentCompleter({ param($commandName, $parameterName, $wordToComplete) Get-KaanProfileJsonPathCompletion -WordToComplete $wordToComplete })]
+        [string]$Path
+    )
+    process {
+        if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { Write-Error "Dosya bulunamadi: $Path"; return }
+        if (Get-Command -Name jq.exe -CommandType Application -ErrorAction SilentlyContinue) {
+            # Filtrede cift tirnak yok: Windows PowerShell 5.1 yerel programa giden argumandaki " isaretlerini
+            # kacirmaz ve 'type=="array"' jq'ya bozuk ulasirdi. arrays / objects ayni secimi tirnaksiz yapar.
+            & jq.exe -c '(arrays | .[0] | keys), (objects | keys)' $Path
+        } else {
+            $code = @(
+                'first = data[0] if isinstance(data, list) and data else data'
+                'print(dump(sorted(first.keys()) if isinstance(first, dict) else [], False))'
+            ) -join "`n"
+            Invoke-KaanProfileJsonPython -Path $Path -Code $code
+        }
     }
 }
 
@@ -3158,18 +3291,64 @@ function global:fastjson {
     #>
     [CmdletBinding()]
     param(
-        [Parameter(Mandatory = $true, Position = 0)][string]$Path,
-        [Parameter(Position = 1)][string]$Query = "."
+        # Boru hatti: Get-ChildItem *.json | fastjson -Query keys. Tab: .json dosyalari ve klasorler.
+        [Parameter(Mandatory = $true, Position = 0, ValueFromPipeline = $true, ValueFromPipelineByPropertyName = $true)]
+        [Alias('FullName')]
+        [ArgumentCompleter({ param($commandName, $parameterName, $wordToComplete) Get-KaanProfileJsonPathCompletion -WordToComplete $wordToComplete })]
+        [string]$Path,
+
+        # Tab: sik kullanilan jq filtreleri
+        [Parameter(Position = 1)]
+        [ArgumentCompleter({
+            param($commandName, $parameterName, $wordToComplete)
+            @('.', 'keys', 'length', '.[]', '.[0]', 'to_entries', 'paths') | Where-Object { $_.StartsWith($wordToComplete, [StringComparison]::Ordinal) } | ForEach-Object { "'$_'" }
+        })]
+        [string]$Query = "."
     )
-    if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { Write-Error "Dosya bulunamadi: $Path"; return }
-    if (Get-Command -Name jq.exe -CommandType Application -ErrorAction SilentlyContinue) {
-        & jq.exe $Query $Path
-    } else {
-        if ($Query -ne '.') {
-            Write-Warning "Sorgu ('$Query') icin jq gerekli (winget install jqlang.jq); dosyanin tamami gosteriliyor."
+    process {
+        if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { Write-Error "Dosya bulunamadi: $Path"; return }
+        if (Get-Command -Name jq.exe -CommandType Application -ErrorAction SilentlyContinue) {
+            & jq.exe $Query $Path
+        } else {
+            if ($Query -ne '.') {
+                Write-Warning "Sorgu ('$Query') icin jq gerekli (winget install jqlang.jq); dosyanin tamami gosteriliyor."
+            }
+            Invoke-KaanProfileJsonPython -Path $Path -Code 'print(dump(data, True))'
         }
-        Invoke-KaanProfileJsonPython -Path $Path -Code 'print(dump(data, True))'
     }
+}
+
+function global:Get-KaanProfileJsonPathCompletion {
+    <#
+    .SYNOPSIS
+        jsonmin / jsonschema / fastjson -Path icin Tab tamamlamasi: .json dosyalari ve klasorler.
+    .DESCRIPTION
+        Ortak tek yardimci; uc komutun tamamlayicisi bunu cagirir. Yalniz Tab'a basildiginda calisir.
+        Uzanti sirali (ordinal) karsilastirilir: tr-TR'de buyuk/kucuk harf donusumu 'I' harfini bozar.
+    #>
+    [CmdletBinding()]
+    param([string]$WordToComplete = '')
+    $word = $WordToComplete.Trim("'", '"')
+    # Yazilan on ek aynen korunur (son ayraca kadar). Split-Path -Parent 'C:\a\b\' bir ust klasoru,
+    # 'C:\a' verirdi ve oneriler yanlis klasore kayardi.
+    $separatorIndex = $word.LastIndexOfAny([char[]]@('\', '/'))
+    $prefix = if ($separatorIndex -ge 0) { $word.Substring(0, $separatorIndex + 1) } else { '' }
+    # Joker deseni kullanilmaz: klasor -LiteralPath ile listelenir, adlar sirali onekle suzulur. '[' ile
+    # baslayan bir ad desenle hata verirdi ya da (5.1'de kacirilmis desen) hic eslesmezdi.
+    $leaf = $word.Substring($prefix.Length)
+    $directory = if ($prefix) { $prefix } else { '.' }
+    Get-ChildItem -LiteralPath $directory -Force -ErrorAction SilentlyContinue |
+        Where-Object { $_.Name.StartsWith($leaf, [StringComparison]::OrdinalIgnoreCase) } |
+        Where-Object { $_.PSIsContainer -or [string]::Equals($_.Extension, '.json', [StringComparison]::OrdinalIgnoreCase) } |
+        ForEach-Object {
+            $text = $prefix + $_.Name
+            if ($_.PSIsContainer) { $text += [IO.Path]::DirectorySeparatorChar }
+            # Bosluk ya da PowerShell'in ayirdigi bir karakter (& ( ) ; , | < > { } @ # $ `) iceren ad tirnaklanir:
+            # tirnaksiz 'R&D\x.json' 7'de arka plan isi baslatir, 'a(1)\x.json' uc arguman olurdu
+            $completion = if ($text -match '[\s''`$&(){};,@#|<>]') { "'" + $text.Replace("'", "''") + "'" } else { $text }
+            $kind = if ($_.PSIsContainer) { 'ProviderContainer' } else { 'ProviderItem' }
+            [System.Management.Automation.CompletionResult]::new($completion, $text, $kind, $_.FullName)
+        }
 }
 
 function global:pyreap {
@@ -3238,6 +3417,7 @@ function global:pyreap {
 
 function global:Get-KaanProfileShellFolder {
     # [Environment]::GetFolderPath yonlendirilmis (OneDrive) konumu verir; USERPROFILE\Desktop vermez.
+    [CmdletBinding()]
     param([Parameter(Mandatory = $true)][ValidateSet('Desktop', 'MyDocuments')][string]$Name)
     try { return [Environment]::GetFolderPath($Name) } catch { return $null }
 }
@@ -3245,6 +3425,8 @@ function global:Get-KaanProfileShellFolder {
 # -- KaanUtil Kök Dizin Çözümleyici (drivermanager, kaanutil, Import-KaanProfileFunction kullanir;
 #    fonksiyonlar cagri aninda cozuldugu icin dosyadaki yeri onemli degildir)
 function global:Get-KaanProfileRoot {
+    [CmdletBinding()]
+    param()
     # KAANUTIL_HOME ile ezilebilir; Desktop, Downloads, LocalAppData ve PSScriptRoot taranir.
     # Ilk VAR OLAN klasor degil, gercekten KaanUtil olan klasor dondurulur: profil
     # $PROFILE olarak kopyalandiginda $PSScriptRoot Documents\PowerShell olur ve var
@@ -3295,6 +3477,7 @@ function global:Get-KaanProfileRoot {
 # fonksiyonlariyla birlikte KaanUtil klasorunun functions\ agacindan tek bir modul olarak
 # yuklenir. Dosyalar derlenmis paketteki gibi metin olarak okunur.
 function global:Import-KaanProfileFunction {
+    [CmdletBinding()]
     param([Parameter(Mandatory = $true)][string]$Name)
 
     if (Get-Command -Name $Name -CommandType Function -ErrorAction SilentlyContinue) { return $true }
@@ -3372,6 +3555,7 @@ function global:Import-KaanProfileFunction {
 # sessizce eksik birakir (sonraki rollback onlari geri getiremez), rollback ise her yazmada
 # erisim hatasi verir; ikisi de once soyler. -DryRun yalniz okur ve her kabukta calisir.
 function global:Test-KaanProfileElevated {
+    [CmdletBinding()]
     param([string]$Command, [object[]]$Arguments)
     if (@($Arguments | Where-Object { [string]::Equals([string]$_, '-DryRun', [StringComparison]::OrdinalIgnoreCase) }).Count -gt 0) { return $true }
     $principal = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
@@ -3396,6 +3580,8 @@ function global:stealer-tara-v2 { if (Import-KaanProfileFunction -Name 'Invoke-K
 
 # DPI & Sansur Yonetimi
 function global:dpi-durum {
+    [CmdletBinding()]
+    param()
     $svc = Get-Service -Name "GoodbyeDPI_KaanSuite" -ErrorAction SilentlyContinue
     $status = if ($svc) { [string]$svc.Status } else { "Kurulu Degil" }
     $driver = @(Get-Service -Name "WinDivert*" -ErrorAction SilentlyContinue)
@@ -3416,6 +3602,8 @@ function global:dpi-durum {
 }
 
 function global:sansur-tara {
+    # Gelismis fonksiyon (CmdletBinding) DEGIL: dpi-tara argumanlarini buraya iletir; param()
+    # argumani reddeder ve 'dpi-tara x' hata verirdi.
     # Cagrilan fonksiyonun kendisi yuklenir: Invoke-KaanZapretDpi yuklenip Test-KaanCensorshipStatus
     # cagrildiginda modul yalniz Invoke-KaanZapretDpi'yi disari verdigi icin komut bulunamiyordu.
     # KaanUtil klasoru yoksa profil kendi basina temel erisim testini yapar.
@@ -3599,6 +3787,8 @@ function global:token-geri-al {
 }
 
 function global:token-durum {
+    [CmdletBinding()]
+    param()
     # Salt okunur. SACL ve Guvenlik gunlugu yonetici ister; standart kabukta o alanlar
     # 'okunamadi' gorunur, komut yine calisir.
     if (-not (Import-KaanProfileFunction -Name 'Invoke-KaanDiscordTokenProtector')) { return }
@@ -3646,6 +3836,8 @@ function global:mmcss-sifirla {
 # Canli Guvenlik Paneli (konsol). GUI'deki Update-KaanSecurityHudPanel pencere ve arka plan
 # runspace'i ister; burada ayni veri ayni fonksiyonlarla okunup konsola basilir. Salt okunur.
 function global:guvenlik-hud {
+    [CmdletBinding()]
+    param()
     if (-not (Import-KaanProfileFunction -Name 'Get-KaanSecurityHudSnapshot')) { return }
     if (-not (Import-KaanProfileFunction -Name 'ConvertTo-KaanSecurityHudState')) { return }
     $state = ConvertTo-KaanSecurityHudState -Snapshot (Get-KaanSecurityHudSnapshot)
@@ -3669,13 +3861,15 @@ function global:guvenlik-hud {
 #  KAANUTIL & KAANGUI: HIZLI BASLATICI KISAYOLLARI
 # ==============================================================================
 # KaanUtil klasoru: kaanutil baslaticisi ve Import-KaanProfileFunction ayni listeyi kullanir.
-# Get-KaanProfileRoot profilin basinda (bolum [4.1]) tanimlidir; burada tekrar tanimlama gerek yok.
+# Get-KaanProfileRoot bolum [7]'de (KaanUtil Lazy-Load Bridge) tanimlidir; burada tekrar tanimlama gerek yok.
 
 function global:kaanutil {
     <#
     .SYNOPSIS
         KaanUtil baslaticisini veya TUI/GUI komutlarini dogrudan calistirir.
     #>
+    # [Parameter] ozniteligi fonksiyonu zaten gelismis yapar; [CmdletBinding()] bunu yalniz acikca yazar
+    [CmdletBinding()]
     param(
         [Parameter(ValueFromRemainingArguments = $true)]
         [string[]]$Arguments
