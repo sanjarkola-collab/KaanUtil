@@ -2,18 +2,41 @@
 #  KAANUTIL MASTERPIECE POWERSHELL PROFILE (v4.4 PRO RESILIENT EDITION)
 #  DOCTRINE: Low Ping | High FPS | Zero DNS Leaks | 5-Engine Speed | Zero-Port AI
 # ==============================================================================
+#
+#  BOLUMLER (her biri #region ile katlanabilir):
+#    [1] Core & Environment Init
+#    [2] PSReadLine & Smart Prediction
+#    [3] Terminal & Unix Aliases
+#    [4] System & Admin Tools
+#    [5] Network, Ping & Speed Tools
+#    [6] Fast JSON Engine
+#    [7] KaanUtil Lazy-Load Bridge
+#    [8] Help & Banner Menu
+#
+#  Acilista yalniz [1], [2] ve [8]in son satiri calisir; geri kalan her sey fonksiyon
+#  tanimidir ve yalniz cagrildiginda calisir. Ag ya da WMI/CIM sorgusu yapan hicbir sey
+#  acilista calismaz.
+# ==============================================================================
 
-# [0] Tekil Calisma / Idempotency Kilidi (Cift Calismayi Onler)
+#region [1] Core & Environment Init
+# ==============================================================================
+#  [1] CORE & ENVIRONMENT INIT
+#  Tekil calisma kilidi, sessiz iz tamponu, profil yenileme, UTF-8 konsol, ilerleme cubugu, eski alias temizligi.
+# ==============================================================================
+
+# -- Tekil Calisma / Idempotency Kilidi (Cift Calismayi Onler)
 if ($global:KaanProfileLoaded) { return }
+
 $global:KaanProfileLoaded = $true
 
-# [0.1] Sessiz Telemetri Izi
+# -- Sessiz Telemetri Izi
 # Profil HER kabuk acilisinda calisir. Bir hatayi dogrudan konsola basmak
 # her yeni pencerede gurultu uretecegi icin hatalar sessizce halka tamponuna
 # yazilir ve `kaantrace` ile incelenir. Kullanicinin ACIKCA cagirdigi
 # komutlarda (myip, dnsleak) ayrica Write-Warning kullanilir; orada
 # sessizlik kafa karistirici olur.
 $global:KaanProfileTrace = [System.Collections.Generic.List[string]]::new()
+
 function global:Write-KaanProfileTrace {
     param([string]$Scope, [string]$Message)
     $entry = "[{0}] [{1}] {2}" -f (Get-Date -Format "HH:mm:ss"), $Scope, $Message
@@ -21,6 +44,7 @@ function global:Write-KaanProfileTrace {
     $global:KaanProfileTrace.Add($entry)
     Write-Verbose $entry
 }
+
 function global:kaantrace {
     if ($global:KaanProfileTrace.Count -eq 0) {
         Write-Host "  Profil izi bos - kaydedilmis hata yok." -ForegroundColor Green
@@ -65,21 +89,29 @@ function global:reload-profile {
     Write-Host ("  [OK] Profil yeniden yuklendi ({0} dosya, {1} ms)." -f $profilePaths.Count, $clock.ElapsedMilliseconds) -ForegroundColor Green
 }
 
-# [1] UTF-8 Kodlama & Konsol Guvencesi
+# -- UTF-8 Kodlama & Konsol Guvencesi
 try {
     [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
     $global:OutputEncoding = [Console]::OutputEncoding
 } catch { Write-KaanProfileTrace -Scope "Encoding" -Message "UTF-8 konsol kodlamasi ayarlanamadi: $($_.Exception.Message)" }
 
-# [1.1] Web Indirmelerinde Terminal Donmasini Onle
+# -- Web Indirmelerinde Terminal Donmasini Onle
 $ProgressPreference = 'SilentlyContinue'
 
-# [2] Cakisan Eski PowerShell Alias'larini Temizle
+# -- Cakisan Eski PowerShell Alias'larini Temizle
 # Yalniz Windows PowerShell 5.1'de vardir; PowerShell 7 bu alias'lari tanimlamaz. Kosulsuz
 # Remove-Item, 7'de hicbir sey silmeden Alias: saglayicisini baslatip acilisa ~50 ms ekliyordu.
 if ($PSVersionTable.PSVersion.Major -le 5) { Remove-Item Alias:curl, Alias:wget -Force -ErrorAction SilentlyContinue }
 
-# [3] PSReadLine Gelismis Hiz ve Akilli Tamamlama
+#endregion
+
+#region [2] PSReadLine & Smart Prediction
+# ==============================================================================
+#  [2] PSREADLINE & SMART PREDICTION
+#  PSReadLine 2.0 (5.1) / 2.1+ / 2.2+ (7.2+) surumune gore tahmin, menu tamamlama ve tus atamalari. Yalniz ConsoleHost'ta ve modul zaten yukluyse.
+# ==============================================================================
+
+# -- PSReadLine Gelismis Hiz ve Akilli Tamamlama
 # PERFORMANS: burada `Get-Command Set-PSReadLineOption` KULLANMA. Olculdu (taze
 # surec): Get-Command 182,1 ms -- cunku komutu bulmak icin PSReadLine modulunu
 # KESFEDIP YUKLEMEK zorunda kalir (Import-Module PSReadLine tek basina 181,4 ms).
@@ -124,18 +156,29 @@ function global:Initialize-KaanProfileReadLine {
         Set-PSReadLineKeyHandler -Chord 'Ctrl+z' -Function Undo
     } catch { Write-KaanProfileTrace -Scope "PSReadLine" -Message "Tus atamalari uygulanamadi: $($_.Exception.Message)" }
 }
+
 if ($Host.Name -eq 'ConsoleHost') {
     $kaanReadLineModule = Get-Module PSReadLine
     if ($kaanReadLineModule) { Initialize-KaanProfileReadLine -Module $kaanReadLineModule }
     Remove-Variable -Name kaanReadLineModule -ErrorAction SilentlyContinue
 }
 
-# [4] Hizli Dizin Gecis Kisayollari
+#endregion
+
+#region [3] Terminal & Unix Aliases
+# ==============================================================================
+#  [3] TERMINAL & UNIX ALIASES
+#  Dizin kisayollari, which / touch / grep / ll / la, Python venv ve git kisayollari.
+# ==============================================================================
+
+# -- Hizli Dizin Gecis Kisayollari
 function global:..   { Set-Location .. }
+
 function global:...  { Set-Location ../.. }
+
 function global:~    { Set-Location $HOME }
 
-# [4.0] Unix Aliskanliklari (which / touch / grep / ll / la)
+# -- Unix Aliskanliklari (which / touch / grep / ll / la)
 # Hepsi cagrildiginda calisir; acilista yalniz fonksiyon tanimi yapilir (soguk baslangica etkisi yok).
 function global:Format-KaanProfileSize {
     param([long]$Bytes)
@@ -290,56 +333,44 @@ function global:ll {
     }
     Write-Host ("  {0} dizin, {1} dosya, {2}" -f $dirCount, $fileCount, (Format-KaanProfileSize $totalBytes)) -ForegroundColor DarkCyan
 }
+
 function global:la { ll -All @args }
 
-function global:Get-KaanProfileShellFolder {
-    # [Environment]::GetFolderPath yonlendirilmis (OneDrive) konumu verir; USERPROFILE\Desktop vermez.
-    param([Parameter(Mandatory = $true)][ValidateSet('Desktop', 'MyDocuments')][string]$Name)
-    try { return [Environment]::GetFolderPath($Name) } catch { return $null }
+# Python venv Otomatik Aktiflestirici
+function global:venv {
+    $candidates = @('.\.venv\Scripts\Activate.ps1', '.\venv\Scripts\Activate.ps1', '.\env\Scripts\Activate.ps1')
+    foreach ($p in $candidates) {
+        if (Test-Path -LiteralPath $p) { Write-Host "  [OK] Aktif: $p" -ForegroundColor Green; . $p; return }
+    }
+    Write-Host "  [!] .venv klasoru bulunamadi." -ForegroundColor Yellow
 }
 
-# [4.1] KaanUtil Kök Dizin Çözümleyici (Erken tanım — drivermanager, Import-KaanProfileFunction vb. buna bağımlıdır)
-function global:Get-KaanProfileRoot {
-    # KAANUTIL_HOME ile ezilebilir; Desktop, Downloads, LocalAppData ve PSScriptRoot taranir.
-    # Ilk VAR OLAN klasor degil, gercekten KaanUtil olan klasor dondurulur: profil
-    # $PROFILE olarak kopyalandiginda $PSScriptRoot Documents\PowerShell olur ve var
-    # oldugu icin secilirse Import-KaanProfileFunction "functions\ bulunamadi" der.
-    $candidateDirs = @()
-    if ($env:KAANUTIL_HOME) { $candidateDirs += $env:KAANUTIL_HOME }
-    $candidateDirs += @(
-        (Join-Path $env:USERPROFILE 'Desktop\KaanUtil'),
-        (Join-Path $env:USERPROFILE 'Desktop\kaanutil'),
-        (Join-Path $env:USERPROFILE 'Downloads\KaanUtil\KaanUtil'),
-        (Join-Path $env:USERPROFILE 'Downloads\KaanUtil'),
-        (Join-Path $env:USERPROFILE 'Desktop\Kaan Proje\kaanutil'),
-        (Join-Path $env:LOCALAPPDATA 'KaanUtil')
-    )
-    # Masaustu / Belgeler OneDrive'a yonlendirilmis olabilir (OneDrive\Desktop, OneDrive\Masaüstü):
-    # USERPROFILE\Desktop o zaman bos kalir. Kabuk klasoru gercek konumu verir.
-    $shellDesktop = Get-KaanProfileShellFolder -Name 'Desktop'
-    $shellDocuments = Get-KaanProfileShellFolder -Name 'MyDocuments'
-    if (-not [string]::IsNullOrWhiteSpace($shellDesktop)) {
-        $candidateDirs += @((Join-Path $shellDesktop 'KaanUtil'), (Join-Path $shellDesktop 'kaanutil'), (Join-Path $shellDesktop 'Kaan Proje\kaanutil'))
-    }
-    if (-not [string]::IsNullOrWhiteSpace($shellDocuments)) {
-        $candidateDirs += (Join-Path $shellDocuments 'KaanUtil')
-    }
-    if ($PSScriptRoot) {
-        $candidateDirs += $PSScriptRoot
-        $candidateDirs += (Split-Path $PSScriptRoot -Parent)
-    }
-    foreach ($cand in $candidateDirs) {
-        if (-not [string]::IsNullOrWhiteSpace($cand) -and (Test-Path -LiteralPath (Join-Path $cand 'functions') -PathType Container)) {
-            return (Resolve-Path -LiteralPath $cand).Path
-        }
-    }
-    foreach ($cand in $candidateDirs) {
-        if (-not [string]::IsNullOrWhiteSpace($cand) -and (Test-Path -LiteralPath (Join-Path $cand 'Start-KaanUtil.ps1') -PathType Leaf)) {
-            return (Resolve-Path -LiteralPath $cand).Path
-        }
-    }
-    return $null
-}
+# Git Hizli Kisayollari
+function global:gs { git status -sb }
+
+function global:ga { git add -A }
+
+function global:gcommit ([string]$msg = "update") { git commit -m $msg }
+
+function global:gp { git push }
+
+function global:gl { git log --oneline -n 10 }
+
+function global:gd { git diff }
+
+function global:gb { git branch -a }
+
+function global:gco ([string]$target = "main") { git checkout $target }
+
+function global:gundo { git reset --soft HEAD~1; Write-Host "  [OK] Son commit geri alindi (degisiklikler staged korundu)." -ForegroundColor Green }
+
+#endregion
+
+#region [4] System & Admin Tools
+# ==============================================================================
+#  [4] SYSTEM & ADMIN TOOLS
+#  Guncelleme, surucu, otomatik kapatma, RAM / oyun modu, temizlik, durum, uptime, stealer avcisi, betik denetimi, admin / sudo / su / yukselt, winget otomatik guncelleme, FreeLLM.
+# ==============================================================================
 
 # ==============================================================================
 #  GUNCELLE: HIZLI WINGET VE EKOSISTEM GUNCELLEME
@@ -605,8 +636,11 @@ function global:guncelle {
 
     return ($failCount -eq 0)
 }
+
 function global:güncelle        { guncelle @args }
+
 function global:guncelle-tam    { guncelle -Full @args }
+
 function global:guncelle-sistem { guncelle -Full -IncludeUnknown @args }
 
 # ==============================================================================
@@ -652,6 +686,7 @@ function global:driverguncelle {
     if ($ListOnly) { $forward.Remove('Install') }
     & $repairScript @forward
 }
+
 function global:driver-guncelle { driverguncelle @args }
 
 function global:driver-eksik {
@@ -737,7 +772,9 @@ function global:drivermanager {
         & $dmPath -Mode Menu
     }
 }
+
 function global:driver-manager { drivermanager @args }
+
 function global:drivermgr { drivermanager @args }
 
 # OTOKAPAT: Zaman Ayarli Guvenli Kapatma (Orn: otokapat 2 dk, otokapat 45m, otokapat 23:30)
@@ -825,6 +862,737 @@ function global:iptalkapat {
     shutdown.exe /a 2>$null
     Write-Host "  [OK] Kapatma zamanlayicisi iptal edildi." -ForegroundColor Green
 }
+
+# RAM TEMIZLE: Standby RAM ve Bellek Calisma Kumesini Bosaltir (Stutter Onleyici)
+function global:ramtemizle {
+    <#
+    .SYNOPSIS
+        Oyunlarda ve AI modellerinde takilmalari onlemek icin atil Standby RAM bellegini bosaltir.
+    #>
+    Write-Host ""
+    Write-Host "  * RAM Standby List ve Bellek Calisma Kumesi temizleniyor..." -ForegroundColor Yellow
+    [System.GC]::Collect()
+    [System.GC]::WaitForPendingFinalizers()
+
+    if (-not ('KaanNativeMemHelper' -as [type])) {
+        try {
+            $csharpCode = 'using System; using System.Runtime.InteropServices; public class KaanNativeMemHelper { [DllImport("psapi.dll")] public static extern int EmptyWorkingSet(IntPtr hwProc); }'
+            Add-Type -TypeDefinition $csharpCode -ErrorAction SilentlyContinue
+        } catch { Write-KaanProfileTrace -Scope "MemPurge" -Message "psapi.dll EmptyWorkingSet arayuzu yuklenemedi: $($_.Exception.Message)" }
+    }
+
+    # Korumali sureclerde .Handle erisimi "Access is denied" firlatir; bu
+    # BEKLENEN bir durumdur. 300+ surec icin ayri ayri iz birakmak halka
+    # tamponunu tasirdigindan basarisizliklar sayilir ve dongu bitiminde
+    # TEK satirda ozetlenir.
+    $purged = 0
+    $skipped = 0
+    $memHelperLoaded = ('KaanNativeMemHelper' -as [type]) -ne $null
+    if ($memHelperLoaded) {
+        $excludedNames = @('System', 'Registry', 'smss', 'csrss', 'wininit', 'services', 'lsass', 'dwm', 'explorer')
+        foreach ($proc in @(Get-Process -ErrorAction SilentlyContinue)) {
+            try {
+                if ($proc.Id -gt 4 -and $proc.ProcessName -notin $excludedNames -and $proc.Handle -and -not $proc.HasExited) {
+                    [void][KaanNativeMemHelper]::EmptyWorkingSet($proc.Handle)
+                    $purged++
+                }
+            } catch {
+                $skipped++
+            }
+        }
+    }
+    Write-KaanProfileTrace -Scope "MemPurge" -Message "Calisma seti temizligi: $purged surec islendi, $skipped atlandi (korumali/sonlanmis)."
+    $os = Get-CimInstance Win32_OperatingSystem -ErrorAction SilentlyContinue
+    if ($os) {
+        Write-Host ("  [OK] Bellek Temizlendi! Guncel Bos RAM: {0} GB" -f [math]::Round($os.FreePhysicalMemory / 1MB, 2)) -ForegroundColor Green
+    }
+    Write-Host ""
+}
+
+function global:ram       { ramtemizle }
+
+function global:gameboost {
+    Write-Host ""
+    Write-Host "  ==========================================================================" -ForegroundColor Magenta
+    Write-Host "   [GAMEBOOST] MAKSIMUM FPS & SIFIR GECIKME OYUN MODU" -ForegroundColor White
+    Write-Host "  ==========================================================================" -ForegroundColor Magenta
+    ramtemizle
+    Clear-DnsClientCache -ErrorAction SilentlyContinue
+    # Eskiden powercfg basarisiz olsa BILE "Guc Plani devrede" yaziliyordu.
+    # Uretilmeyen bir etkiyi iddia etmek yasak: sonuc olculup oyle bildirilir.
+    $global:LASTEXITCODE = 0
+    powercfg /setactive 8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c 2>$null
+    $gucPlaniKod = $LASTEXITCODE
+    $gucPlaniAd = "Ultimate Performance"
+    if ($gucPlaniKod -ne 0) {
+        $global:LASTEXITCODE = 0
+        powercfg /setactive 381b4222-f694-41f0-9685-ff5bb260df2e 2>$null
+        $gucPlaniKod = $LASTEXITCODE
+        $gucPlaniAd = "Yuksek Performans"
+    }
+    Write-Host "  [OK] Standby RAM temizlendi." -ForegroundColor Green
+    Write-Host "  [OK] DNS onbellegi sifirlandi." -ForegroundColor Green
+    if ($gucPlaniKod -eq 0) {
+        Write-Host ("  [OK] Guc plani devrede: {0}." -f $gucPlaniAd) -ForegroundColor Green
+    } else {
+        Write-Host ("  [!] Guc plani DEGISTIRILEMEDI (powercfg cikis kodu {0}); mevcut plan korundu." -f $gucPlaniKod) -ForegroundColor Yellow
+    }
+    Write-Host "  [OK] Sistem sifir gecikme oyun moduna hazir!" -ForegroundColor Cyan
+    Write-Host "  ==========================================================================" -ForegroundColor Magenta
+    Write-Host ""
+}
+
+function global:oyun     { gameboost }
+
+function global:oyunmodu { gameboost }
+
+# TEMIZLE: Temp, CrashDump, DNS ve Geri Donusum Kutusu Hizli Temizligi
+function global:temizle {
+    <#
+    .SYNOPSIS
+        Temp, CrashDump ve DNS onbellegini GUVENLI sekilde temizler.
+    .DESCRIPTION
+        Eski surum %TEMP% agacini yas filtresi ve izin listesi OLMADAN siliyordu.
+        Bu, calisan yapay zeka / gelistirme araclarini (Antigravity, MCP sunuculari,
+        IDE'ler, node) bozar: bu araclar acik dosyalarini ve soket/oturum
+        durumlarini %TEMP% altinda tutar. Ayni kusur depo tarafinda
+        Invoke-KaanTweak/CleanTempFiles icin daha once tespit edilip duzeltilmisti;
+        profil surumu geride kalmisti.
+
+        Kurallar:
+          - 24 saatten YENI hicbir sey silinmez (varsayilan, -MinAgeHours ile ayarlanir).
+          - Guvenilir arac kok dizinlerine hic dokunulmaz. Guven %TEMP%'in KENDISINE
+            degil, ARAC DIZINLERINE verilir; yoksa izin listesi gercek dropper'lari
+            da korurdu.
+          - Dizinin LastWriteTime'i icindeki dosyalar degisince guncellenmez;
+            bu yuzden CreationTime ile birlikte EN YENI damga esas alinir.
+          - Prefetch ARTIK VARSAYILAN OLARAK SILINMEZ: silmek uygulama acilis
+            surelerini OLCULEBILIR SEKILDE KOTULESTIRIR (dusuk gecikme hedefiyle
+            celisir). Gercekten isteniyorsa -IncludePrefetch ile.
+    #>
+    [CmdletBinding()]
+    param(
+        [int]$MinAgeHours = 24,
+        [switch]$IncludePrefetch
+    )
+
+    Write-Host ""
+    Write-Host "  * Sistem gecici dosyalari ve onbellekler temizleniyor..." -ForegroundColor Cyan
+
+    # Guvenilir arac kok dizinleri - SABIT KULLANICI ADI YOK, hepsi ortam
+    # degiskenlerinden turetilir.
+    $trustedRoots = @(
+        (Join-Path $env:LOCALAPPDATA 'Programs'),
+        (Join-Path $env:LOCALAPPDATA 'Antigravity'),
+        (Join-Path $env:LOCALAPPDATA 'Microsoft\WindowsApps'),
+        (Join-Path $env:APPDATA    'Code'),
+        (Join-Path $env:APPDATA    'npm'),
+        (Join-Path $env:USERPROFILE '.gemini'),
+        (Join-Path $env:USERPROFILE '.claude'),
+        (Join-Path $env:USERPROFILE '.hermes'),
+        (Join-Path $env:USERPROFILE '.cache'),
+        (Join-Path $env:USERPROFILE 'scoop'),
+        'C:\MCP'
+    ) | Where-Object { $_ -and (Test-Path -LiteralPath $_) }
+
+    function Test-KaanTrustedPath {
+        param([string]$Path, [string[]]$Roots)
+        # Duz StartsWith YANLIS olur: "C:\X\Ollama2" yolunu "C:\X\Ollama" altinda
+        # sanar. DIZIN SINIRINA saygi gostermek icin sona ayirici eklenir.
+        foreach ($r in $Roots) {
+            $rNorm = $r.TrimEnd('\') + '\'
+            if (($Path.TrimEnd('\') + '\').StartsWith($rNorm, [StringComparison]::OrdinalIgnoreCase)) { return $true }
+        }
+        return $false
+    }
+
+    $esik = (Get-Date).AddHours(-[Math]::Abs($MinAgeHours))
+    $silinen = 0; $korunan = 0
+
+    foreach ($kok in @($env:TEMP, "$env:SystemRoot\Temp", (Join-Path $env:LOCALAPPDATA 'CrashDumps'))) {
+        if (-not $kok -or -not (Test-Path -LiteralPath $kok)) { continue }
+        foreach ($item in @(Get-ChildItem -LiteralPath $kok -Force -ErrorAction SilentlyContinue)) {
+            # En YENI damga: dizinlerde LastWriteTime yanilticidir.
+            $damga = if ($item.CreationTime -gt $item.LastWriteTime) { $item.CreationTime } else { $item.LastWriteTime }
+            if ($damga -gt $esik) { $korunan++; continue }
+            if (Test-KaanTrustedPath -Path $item.FullName -Roots $trustedRoots) { $korunan++; continue }
+            Remove-Item -LiteralPath $item.FullName -Recurse -Force -ErrorAction SilentlyContinue
+            if (-not (Test-Path -LiteralPath $item.FullName)) { $silinen++ } else { $korunan++ }
+        }
+    }
+
+    if ($IncludePrefetch -and (Test-Path -LiteralPath "$env:SystemRoot\Prefetch")) {
+        Get-ChildItem -LiteralPath "$env:SystemRoot\Prefetch" -Force -ErrorAction SilentlyContinue |
+            Remove-Item -Force -ErrorAction SilentlyContinue
+        Write-Host "  [!] Prefetch temizlendi - ilk acilislar bir sureligine YAVASLAYACAK." -ForegroundColor DarkYellow
+    }
+
+    Clear-DnsClientCache -ErrorAction SilentlyContinue
+    Clear-RecycleBin -Force -ErrorAction SilentlyContinue
+
+    Write-Host ("  [OK] {0} oge silindi, {1} oge korundu (24 sa'ten yeni veya guvenilir arac dizini)." -f $silinen, $korunan) -ForegroundColor Green
+    Write-Host "  [OK] DNS onbellegi ve Geri Donusum Kutusu temizlendi." -ForegroundColor Green
+    Write-Host ""
+}
+
+# DURUM: Canli Donanim, RAM %, Disk ve Uptime HUD Tablosu
+function global:durum {
+    <#
+    .SYNOPSIS
+        Canli donanim, RAM %, disk ve uptime HUD tablosu.
+    #>
+    $os = Get-CimInstance Win32_OperatingSystem -ErrorAction SilentlyContinue
+    $totRam = if ($os) { [math]::Round($os.TotalVisibleMemorySize / 1MB, 1) } else { 0 }
+    $freeRam = if ($os) { [math]::Round($os.FreePhysicalMemory / 1MB, 1) } else { 0 }
+    $usedRam = [math]::Round($totRam - $freeRam, 1)
+    $ramPct = if ($totRam -gt 0) { [math]::Round(($usedRam / $totRam) * 100) } else { 0 }
+    $up = if ($os -and $os.LastBootUpTime) { (Get-Date) - $os.LastBootUpTime } else { [timespan]::Zero }
+
+    Write-Host ""
+    Write-Host "  ==========================================================================" -ForegroundColor Cyan
+    Write-Host "   [SISTEM DURUMU] DONANIM VE KAYNAK OZETI" -ForegroundColor White
+    Write-Host "  ==========================================================================" -ForegroundColor Cyan
+    Write-Host ("  | Isletim Sistemi : {0} (Build {1})" -f $os.Caption, $os.BuildNumber) -ForegroundColor White
+    Write-Host ("  | Calisma Suresi  : {0} gun, {1} saat, {2} dk" -f $up.Days, $up.Hours, $up.Minutes) -ForegroundColor White
+    Write-Host ("  | Bellek (RAM)    : {0} GB / {1} GB (%{2} Dolu, {3} GB Bos)" -f $usedRam, $totRam, $ramPct, $freeRam) -ForegroundColor Cyan
+    Get-CimInstance Win32_LogicalDisk -Filter "DriveType=3" -ErrorAction SilentlyContinue | ForEach-Object {
+        if ($_.Size -and $_.Size -gt 0) {
+            $t = [math]::Round($_.Size / 1GB, 1); $f = [math]::Round($_.FreeSpace / 1GB, 1); $u = [math]::Round($t - $f, 1)
+            $pct = if ($t -gt 0) { [math]::Round(($u/$t)*100) } else { 0 }
+            Write-Host ("  | Surucu [{0}]     : {1} GB / {2} GB (%{3} Dolu, {4} GB Bos)" -f $_.DeviceID, $u, $t, $pct, $f) -ForegroundColor Gray
+        }
+    }
+    Write-Host "  ==========================================================================" -ForegroundColor Cyan
+    Write-Host ""
+}
+
+function global:uptime {
+    <#
+    .SYNOPSIS
+        Sistemin, Windows oturumunun ve bu terminalin ne zamandir acik oldugunu gosterir.
+    .DESCRIPTION
+        Sistem suresi son tam acilistan (LastBootUpTime) sayilir. Hizli Baslangic aciksa
+        "Kapat" cekirdegi hazirda beklettigi icin sureyi sifirlamaz; "Yeniden baslat" sifirlar.
+        Oturum suresi bu oturumdaki ilk explorer.exe'nin baslangicindan okunur.
+    #>
+    $now = Get-Date
+    $formatSpan = {
+        param([TimeSpan]$Span)
+        if ($Span.Days -gt 0) { '{0} gun {1:D2} sa {2:D2} dk' -f $Span.Days, $Span.Hours, $Span.Minutes }
+        else { '{0:D2} sa {1:D2} dk' -f $Span.Hours, $Span.Minutes }
+    }
+
+    $boot = $null
+    try {
+        $boot = (Get-CimInstance -ClassName Win32_OperatingSystem -ErrorAction Stop).LastBootUpTime
+    } catch { Write-KaanProfileTrace -Scope "uptime" -Message "Acilis zamani okunamadi: $($_.Exception.Message)" }
+
+    $shellProcess = Get-Process -Id $PID
+    $logon = $null
+    try {
+        $logon = Get-Process -Name explorer -ErrorAction SilentlyContinue |
+            Where-Object { $_.SessionId -eq $shellProcess.SessionId -and $_.StartTime } |
+            Sort-Object StartTime | Select-Object -First 1 -ExpandProperty StartTime
+    } catch { Write-KaanProfileTrace -Scope "uptime" -Message "Oturum baslangici okunamadi: $($_.Exception.Message)" }
+
+    Write-Host ""
+    if ($boot) {
+        Write-Host ("  Sistem acik      : {0}   (acilis {1:yyyy-MM-dd HH:mm})" -f (& $formatSpan ($now - $boot)), $boot) -ForegroundColor Cyan
+    } else {
+        Write-Host "  Sistem acik      : okunamadi (ayrinti: kaantrace)" -ForegroundColor Yellow
+    }
+    if ($logon) {
+        Write-Host ("  Windows oturumu  : {0}   (giris {1:yyyy-MM-dd HH:mm})" -f (& $formatSpan ($now - $logon)), $logon) -ForegroundColor Cyan
+    }
+    Write-Host ("  Bu terminal      : {0}   (baslangic {1:HH:mm})" -f (& $formatSpan ($now - $shellProcess.StartTime)), $shellProcess.StartTime) -ForegroundColor Cyan
+    Write-Host ""
+}
+
+# ==============================================================================
+#  STEALER & ZARARLI YAZILIM AVCISI (INFOSTEALER SENTRY)
+# ==============================================================================
+
+function global:stealer-tara {
+    <#
+    .SYNOPSIS
+        Discord token grabber, supheli autorun, startup droplari ve hosts zehirlenmelerini tarar.
+    #>
+    Write-Host ""
+    Write-Host "  ==========================================================================" -ForegroundColor Red
+    Write-Host "   [STEALER SENTRY] GUVENLIK, DISCORD/TOKEN & ZARARLI YAZILIM TARAMASI" -ForegroundColor White
+    Write-Host "  ==========================================================================" -ForegroundColor Red
+
+    $threatCount = 0
+
+    # 1. Discord Desktop Core Webhook / Grabber Enjeksiyonu
+    $discordCore = @(
+        "$env:APPDATA\discord\*\modules\discord_desktop_core\index.js",
+        "$env:APPDATA\discordcanary\*\modules\discord_desktop_core\index.js",
+        "$env:APPDATA\discordptb\*\modules\discord_desktop_core\index.js",
+        "$env:LOCALAPPDATA\Discord\app-*\modules\discord_desktop_core*\index.js"
+    )
+    foreach ($pat in $discordCore) {
+        $files = Get-ChildItem -Path $pat -File -ErrorAction SilentlyContinue
+        foreach ($f in @($files)) {
+            $code = Get-Content -LiteralPath $f.FullName -Raw -ErrorAction SilentlyContinue
+            # CultureInvariant: tr-TR kabugunda -match 'PASTEBIN.COM' yazimini kaciriyordu
+            if ([regex]::IsMatch([string]$code, "webhook|api/webhooks|grabber|pastebin\.com|ngrok", 'IgnoreCase, CultureInvariant')) {
+                Write-Host ("  [!] KRITIK: Discord modulunde token grabber izi bulundu: {0}" -f $f.FullName) -ForegroundColor Red
+                $threatCount++
+            }
+        }
+    }
+
+    # 2. Supheli Baslangic Kayitlari (Run / RunOnce)
+    foreach ($hive in @("HKCU:\Software\Microsoft\Windows\CurrentVersion\Run", "HKLM:\Software\Microsoft\Windows\CurrentVersion\Run")) {
+        if (Test-Path $hive) {
+            $props = (Get-ItemProperty -LiteralPath $hive -ErrorAction SilentlyContinue).PSObject.Properties
+            foreach ($p in $props) {
+                if ($p.Name -notmatch "^PS" -and [string]$p.Value) {
+                    $val = [string]$p.Value
+                    # CultureInvariant: tr-TR'de 'WSCRIPT.EXE' -match 'wscript' False doner (I/ı).
+                    if ([regex]::IsMatch($val, "temp\\|AppData\\Local\\Temp|powershell.*-enc|wscript|cscript|mshta", 'IgnoreCase, CultureInvariant')) {
+                        Write-Host ("  [!] SUPHELI AUTORUN: {0} -> {1}" -f $p.Name, $val) -ForegroundColor Yellow
+                        $threatCount++
+                    }
+                }
+            }
+        }
+    }
+
+    # 3. Startup Klasoru Betik ve Gizli Droplari
+    $startupDirs = @(
+        "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Startup",
+        "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\Startup"
+    )
+    foreach ($sDir in $startupDirs) {
+        if (Test-Path $sDir) {
+            $drops = Get-ChildItem -LiteralPath $sDir -Filter "*.*" -ErrorAction SilentlyContinue | Where-Object { $_.Extension -in @(".vbs", ".bat", ".ps1", ".cmd", ".scr", ".hta") }
+            foreach ($d in $drops) {
+                Write-Host ("  [!] SUPHELI BASLANGIC BETIGI: {0}" -f $d.FullName) -ForegroundColor Yellow
+                $threatCount++
+            }
+        }
+    }
+
+    # 4. Hosts Dosyasi Oyun / Guvenlik / Kripto Yonlendirmeleri
+    $hosts = "$env:SystemRoot\System32\drivers\etc\hosts"
+    if (Test-Path $hosts) {
+        $targets = @("discord\.com", "steampowered\.com", "steamcommunity\.com", "roblox\.com", "riotgames\.com", "epicgames\.com", "github\.com", "binance", "coinbase")
+        foreach ($l in @(Get-Content -Path $hosts -ErrorAction SilentlyContinue)) {
+            foreach ($t in $targets) {
+                # CultureInvariant: tr-TR kabukta '0.0.0.0 DISCORD.COM' -match 'discord\.com' False doner
+                # ve buyuk harfle yazilmis sahte yonlendirme gozden kacardi.
+                if ($l -match "^\s*[0-9]" -and [regex]::IsMatch($l, $t, 'IgnoreCase, CultureInvariant')) {
+                    Write-Host ("  [!] KRITIK: Hosts dosyasinda sahte yonlendirme: {0}" -f $l.Trim()) -ForegroundColor Red
+                    $threatCount++
+                }
+            }
+        }
+    }
+
+    if ($threatCount -eq 0) {
+        Write-Host "  [OK] Sistem temiz! Bilinen Discord grabber, supheli autorun ve hosts saptirmasi bulunamadi." -ForegroundColor Green
+    } else {
+        Write-Host ("  [UYARI] Toplam {0} supheli veya zararli girdi tespit edildi!" -f $threatCount) -ForegroundColor Red
+    }
+    Write-Host "  ==========================================================================" -ForegroundColor Red
+    Write-Host ""
+}
+
+function global:stealercheck { stealer-tara }
+
+function global:antistealer  { stealer-tara }
+
+function global:betik-incele {
+    <#
+    .SYNOPSIS
+        Calistirmadan once betik (.ps1, .bat, .cmd) icerigini stealer ve zararli kalip analizinden gecirir.
+    #>
+    [CmdletBinding()]
+    param([Parameter(Mandatory = $true, Position = 0)][string]$Path)
+
+    if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) {
+        Write-Host "  [!] Dosya bulunamadi: $Path" -ForegroundColor Red
+        return
+    }
+
+    $content = Get-Content -LiteralPath $Path -Raw -ErrorAction SilentlyContinue
+    $threats = [System.Collections.Generic.List[string]]::new()
+    # CultureInvariant: bu profil kullanicinin tr-TR kabugunda calisir; -match orada 'DISCORD.COM',
+    # 'API.TELEGRAM.ORG', '[CONVERT]::FROMBASE64STRING' veya 'ATOMIC' yazimini kaciriyordu (I/ı).
+    if ([regex]::IsMatch([string]$content, "discord\.com/api/webhooks/[0-9]+/", 'IgnoreCase, CultureInvariant')) { $threats.Add("KRITIK: Discord Webhook sizdirma kanali bulundu!") }
+    if ([regex]::IsMatch([string]$content, "api\.telegram\.org/bot[0-9]+:", 'IgnoreCase, CultureInvariant')) { $threats.Add("KRITIK: Telegram Bot API sizdirma tokeni bulundu!") }
+    if ([regex]::IsMatch([string]$content, "\[System\.Convert\]::FromBase64String|\[Convert\]::FromBase64String", 'IgnoreCase, CultureInvariant')) { $threats.Add("UYARI: Karartilmis (Base64) kod cozucu bulundu.") }
+    if ([regex]::IsMatch([string]$content, "Invoke-Expression|\bIEX\b|iex\s*\(", 'IgnoreCase, CultureInvariant')) { $threats.Add("UYARI: Dinamik calistirici (IEX / Invoke-Expression) bulundu.") }
+    if ([regex]::IsMatch([string]$content, "amsiInitFailed|AmsiScanBuffer", 'IgnoreCase, CultureInvariant')) { $threats.Add("KRITIK: AMSI guvenlik atlatma/baypas kodu bulundu!") }
+    if ([regex]::IsMatch([string]$content, "Exodus|Atomic|Metamask|Electrum", 'IgnoreCase, CultureInvariant')) { $threats.Add("UYARI: Kripto cuzdan dizinlerine erisim deseni tespit edildi.") }
+
+    Write-Host ""
+    Write-Host "  ==========================================================================" -ForegroundColor Cyan
+    Write-Host ("   [BETIK ANALIZI] {0}" -f [IO.Path]::GetFileName($Path)) -ForegroundColor White
+    Write-Host "  ==========================================================================" -ForegroundColor Cyan
+    if ($threats.Count -eq 0) {
+        Write-Host "  [TEMIZ] Belirgin stealer veya zararli kod deseni bulunamadi." -ForegroundColor Green
+    } else {
+        foreach ($t in $threats) { Write-Host ("  [!] " + $t) -ForegroundColor Red }
+    }
+    Write-Host "  ==========================================================================" -ForegroundColor Cyan
+    Write-Host ""
+}
+
+function global:safe-run     { betik-incele @args }
+
+function global:script-audit { betik-incele @args }
+
+# ==============================================================================
+#  GELISTIRICI, GUC & GUVENLIK KISAYOLLARI
+# ==============================================================================
+
+# Yonetici Terminali Ac (Mevcut dizini korur; PS7 veya PS5.1 tespit eder)
+function global:admin {
+    # Calisan kabugun kendi exe'si acilir. PATH'te aranan 'pwsh.exe', kullanicinin yazabildigi
+    # bir PATH klasorune birakilmis sahte bir pwsh.exe'yi yonetici olarak calistirabilirdi. ISE gibi
+    # -NoExit / -EncodedCommand almayan bir ana bilgisayarda bu surumun kendi kabugu kullanilir.
+    $hostExe = (Get-Process -Id $PID).Path
+    if (-not $hostExe -or [System.IO.Path]::GetFileName($hostExe) -notin @('pwsh.exe', 'powershell.exe')) {
+        $hostExe = if ($PSVersionTable.PSEdition -eq 'Core') { Join-Path $PSHOME 'pwsh.exe' } else { Join-Path $PSHOME 'powershell.exe' }
+    }
+    # Tek tirnak KACISLANIR ve komut Base64 gecer: icinde ' veya bosluk olan bir dizin
+    # (orn. "D:\Kaan's Proje") komutu bozamaz ve kod calistirmaya donusturemez.
+    $command = "Set-Location -LiteralPath '{0}'" -f $PWD.Path.Replace("'", "''")
+    $encoded = [Convert]::ToBase64String([System.Text.Encoding]::Unicode.GetBytes($command))
+    try {
+        Start-Process -FilePath $hostExe -Verb RunAs -ArgumentList @('-NoExit', '-EncodedCommand', $encoded) -ErrorAction Stop
+    } catch {
+        Write-Warning "Yonetici terminali acilamadi (UAC onayi verilmemis olabilir): $($_.Exception.Message)"
+    }
+}
+
+function global:sudo { admin }
+
+function global:su   { admin }
+
+function global:yukselt {
+    <#
+    .SYNOPSIS
+        Bir profil komutunu yeni bir YONETICI penceresinde calistirir (UAC onayi ister).
+    .DESCRIPTION
+        Komut adi yalniz bu profilde tanimli bir fonksiyon olabilir. Arguman metni birlestirilip
+        calistirilmaz: her arguman tek tirnakli sabit olarak gecirilir (icindeki ' ikilenir);
+        yalniz -Ad bicimindeki parametre adlari oldugu gibi kalir. Komut satiri -EncodedCommand
+        ile tasinir, boylece kabuk ayristirmasi araya giremez.
+    .EXAMPLE
+        yukselt mmcss-ayar
+    .EXAMPLE
+        yukselt token-koru -DryRun
+    #>
+    param(
+        [Parameter(Mandatory = $true, Position = 0)]
+        [string]$Komut,
+
+        [Parameter(Position = 1, ValueFromRemainingArguments = $true)]
+        [string[]]$Argumanlar
+    )
+
+    if ($Komut -cnotmatch '^[A-Za-z][A-Za-z0-9_-]*$' -or -not (Get-Command -Name $Komut -CommandType Function -ErrorAction SilentlyContinue)) {
+        Write-Host "  [!] '$Komut' bu profilde tanimli bir komut degil." -ForegroundColor Yellow
+        return
+    }
+
+    $literal = { param([string]$Value) "'" + $Value.Replace("'", "''") + "'" }
+    $parts = New-Object 'System.Collections.Generic.List[string]'
+    $root = Get-KaanProfileRoot
+    if ($root) { $parts.Add('$env:KAANUTIL_HOME = ' + (& $literal $root) + ';') }
+    $parts.Add('& ' + (& $literal $Komut))
+    foreach ($argument in @($Argumanlar)) {
+        if ([string]::IsNullOrEmpty($argument)) { continue }
+        if ($argument -cmatch '^-[A-Za-z][A-Za-z0-9]*:?$') { $parts.Add($argument) } else { $parts.Add((& $literal $argument)) }
+    }
+    $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes(($parts -join ' ')))
+    $shell = (Get-Process -Id $PID).Path
+
+    try {
+        Start-Process -FilePath $shell -Verb RunAs -ArgumentList @('-NoExit', '-EncodedCommand', $encoded) -ErrorAction Stop | Out-Null
+        Write-Host "  [OK] '$Komut' yonetici penceresinde baslatildi." -ForegroundColor Green
+    } catch {
+        Write-KaanProfileTrace -Scope "Elevation" -Message "yukselt ${Komut}: $($_.Exception.Message)"
+        Write-Host "  [!] Yonetici penceresi acilamadi (UAC reddedildi veya engellendi)." -ForegroundColor Yellow
+    }
+}
+
+# [FREELLM] Tekil FreeLLM / Failover CLI
+function global:freellm {
+    <#
+    .SYNOPSIS
+        Tek komutla yerel FreeLLMAPI servisini yonetir veya sifir-port failover motoruna soru sorar.
+    .DESCRIPTION
+        Profilde iki ayri global:freellm tanimi olamaz: PowerShell son tanimi
+        sessizce oncekini ezer. Bu tekil fonksiyon start/stop/open gibi servis
+        komutlarini ve chat/models/health/status gibi sifir-port komutlarini
+        ayni sozlesmede toplar.
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Position = 0)]
+        [string]$Subcommand,
+
+        [Parameter(Position = 1, ValueFromRemainingArguments = $true)]
+        [string[]]$RemainingArgs,
+
+        [Parameter(ValueFromPipeline = $true)]
+        [psobject]$InputObject
+    )
+
+    begin {
+        $pipelineData = New-Object System.Collections.Generic.List[string]
+    }
+    process {
+        if ($null -ne $InputObject) {
+            $pipelineData.Add(($InputObject | Out-String).TrimEnd())
+        }
+    }
+    end {
+        $apiUrl = "http://localhost:3001"
+    $appDir = $null
+    $nodeCmd = Get-Command node.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+    $nodePath = if ($nodeCmd) { $nodeCmd.Source } elseif (Test-Path 'C:\Program Files\nodejs\node.exe') { 'C:\Program Files\nodejs\node.exe' } else { 'node' }
+    $mcpServer = $null
+    # Once ortam degiskeni, sonra tasinabilir kullanici yollari, en sonda bu
+    # makineye ozgu eski sabit yollar. Sabit surucu harfi TASINABILIR DEGILDIR;
+    # baska bir makinede sessizce bulunamaz.
+    $mcpCandidates = @()
+    if ($env:KAAN_MCP_SERVER) { $mcpCandidates += $env:KAAN_MCP_SERVER }
+    if ($env:KAAN_MCP_ROOT)   { $mcpCandidates += (Join-Path $env:KAAN_MCP_ROOT 'multi_provider_failover_mcp.js') }
+    $mcpCandidates += @(
+        (Join-Path $env:LOCALAPPDATA 'MCP\multi_provider_failover_mcp.js'),
+        (Join-Path $env:USERPROFILE  '.mcp\multi_provider_failover_mcp.js'),
+        'C:\MCP\multi_provider_failover_mcp.js',
+        'D:\MCP\multi_provider_failover_mcp.js'
+    )
+    foreach ($c in $mcpCandidates) {
+        if (Test-Path $c -PathType Leaf) { $mcpServer = $c; break }
+    }
+    if (-not $mcpServer) {
+        $hermesCwd = if ($env:HERMES_HOME) { $env:HERMES_HOME } else { $env:USERPROFILE }
+        # "$hermesCwd\ MCP\..." icindeki BASTAKI BOSLUK bir yazim hatasiydi: boyle
+        # bir dizin olusmaz, yani o aday HICBIR ZAMAN eslesemezdi.
+        $fallbackPaths = @(
+            (Join-Path $hermesCwd '.hermes\mcp\multi_provider_failover_mcp.js'),
+            (Join-Path $hermesCwd 'MCP\multi_provider_failover_mcp.js')
+        )
+        foreach ($p in $fallbackPaths) {
+            if (Test-Path $p -PathType Leaf) { $mcpServer = $p; break }
+        }
+    }
+    if (-not $mcpServer) {
+        Write-Verbose "[freellm] multi_provider_failover_mcp.js bulunamadi; MCP tabanli komutlar calismayi bilir."
+    }
+
+    # FreeLLMAPI yerel uygulama dizini coklu profil konumlarinda ara
+    $appDirCandidates = @(
+        (Join-Path ([Environment]::GetFolderPath('UserProfile')) ".gemini\antigravity\scratch\freellmapi"),
+        (Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) "freellmapi"),
+        (Join-Path ([Environment]::GetFolderPath('UserProfile')) ".freellmapi")
+    )
+    $appDirFound = $null
+    foreach ($d in $appDirCandidates) {
+        if (Test-Path $d -PathType Container) { $appDirFound = $d; break }
+    }
+    if ($appDirFound) { $appDir = $appDirFound }
+
+    function Invoke-KaanFreeLlmJsonRpc {
+        param([string]$ToolName, [hashtable]$Arguments = @{})
+        if (-not $mcpServer -or -not (Test-Path -LiteralPath $mcpServer)) {
+            Write-Host "  [!] multi_provider_failover_mcp.js bulunamadi. MCP sunucusu tanimli degil." -ForegroundColor Yellow
+            return $null
+        }
+        $payload = @{ jsonrpc = '2.0'; id = 1; method = 'tools/call'; params = @{ name = $ToolName; arguments = $Arguments } } | ConvertTo-Json -Depth 8 -Compress
+        $global:LASTEXITCODE = 0
+        $raw = & $nodePath -e @'
+const { spawnSync } = require('node:child_process');
+const payload = process.argv[1];
+const server = process.argv[2];
+const child = spawnSync('node', [server], { input: payload + '\n', encoding: 'utf8', timeout: 120000 });
+if (child.error) { console.error(child.error.message); process.exit(1); }
+if (child.status !== 0) { process.stderr.write(child.stderr || ''); process.exit(child.status || 1); }
+const lines = (child.stdout || '').trim().split(/\r?\n/).filter(Boolean);
+for (const line of lines) {
+  const msg = JSON.parse(line);
+  if (msg.id !== 1) continue;
+  if (msg.error) { console.error(msg.error.message || JSON.stringify(msg.error)); process.exit(2); }
+  const content = msg.result && msg.result.content && msg.result.content[0] ? msg.result.content[0].text : '';
+  const meta = msg.result ? msg.result._meta : null;
+  console.log(JSON.stringify({ content, meta }));
+  process.exit(0);
+}
+process.exit(3);
+'@ $payload $mcpServer
+        if ($LASTEXITCODE -ne 0) { return $null }
+        try { return ($raw | ConvertFrom-Json -ErrorAction Stop) } catch { return $null }
+    }
+
+    if (-not $Subcommand -and -not $RemainingArgs -and $pipelineData.Count -eq 0) { $Subcommand = 'help' }
+    $query = if ($RemainingArgs) { ($RemainingArgs -join ' ').Trim() } else { '' }
+    if ($Subcommand -and $Subcommand -notin @('start', 'stop', 'restart', 'open', 'models', 'health', 'status', 'help', 'chat', 'say')) {
+        $query = if ($query) { "$Subcommand $query" } else { $Subcommand }
+        $Subcommand = 'chat'
+    }
+    if ($pipelineData.Count -gt 0) {
+        $pipedText = ($pipelineData -join "`n").Trim()
+        $query = if ($query) { "$query`n`n--- [Dosya / Girdi Metni] ---`n$pipedText" } else { $pipedText }
+        if ($Subcommand -notin @('start', 'stop', 'restart', 'open', 'models', 'health', 'status')) {
+            $Subcommand = 'chat'
+        }
+    }
+
+    switch ($Subcommand) {
+        'start' {
+            $existing = Get-NetTCPConnection -LocalPort 3001 -State Listen -ErrorAction SilentlyContinue
+            if ($existing) { Write-Host "  [OK] FreeLLMAPI zaten calisiyor (Port 3001)." -ForegroundColor Green; return $true }
+            if (-not (Test-Path $appDir)) { Write-Host "  [!] FreeLLMAPI dizini bulunamadi: $appDir" -ForegroundColor Red; return $false }
+            Start-Process -FilePath $nodePath -ArgumentList "server/dist/index.js" -WorkingDirectory $appDir -WindowStyle Hidden
+            Write-Host "  [OK] FreeLLMAPI arka planda baslatildi: $apiUrl" -ForegroundColor Green
+            return $true
+        }
+        'stop' {
+            $existing = Get-NetTCPConnection -LocalPort 3001 -ErrorAction SilentlyContinue
+            if ($existing) {
+                $existing | ForEach-Object { Stop-Process -Id $_.OwningProcess -Force -ErrorAction SilentlyContinue }
+                Write-Host "  [OK] FreeLLMAPI servisi durduruldu." -ForegroundColor Yellow
+            } else {
+                Write-Host "  FreeLLMAPI zaten calismiyor." -ForegroundColor DarkGray
+            }
+            return $true
+        }
+        'restart' { freellm stop | Out-Null; Start-Sleep -Seconds 1; return (freellm start) }
+        'open' { Start-Process $apiUrl; return $true }
+        'models' {
+            Write-Host "`n  [FreeLLM] Ucretsiz model katalog ozeti:" -ForegroundColor Cyan
+            if (Test-Path (Join-Path $appDir 'server\data\freeapi.db')) {
+                & $nodePath -e @'
+const { DatabaseSync } = require('node:sqlite');
+const db = new DatabaseSync(process.argv[1]);
+const rows = db.prepare('SELECT platform, model_id, display_name, intelligence_rank, context_window FROM models WHERE enabled=1 ORDER BY intelligence_rank ASC LIMIT 15').all();
+for (const r of rows) console.log('  * [' + r.platform + '] ' + (r.display_name || r.model_id) + ' (Rank: ' + r.intelligence_rank + ', Context: ' + r.context_window + ')');
+'@ (Join-Path $appDir 'server\data\freeapi.db')
+            } else {
+                Write-Host "  Katalog veritabani bulunamadi." -ForegroundColor Yellow
+            }
+            return $true
+        }
+        'health' {
+            $res = Invoke-KaanFreeLlmJsonRpc -ToolName 'test_all_providers'
+            if ($res) { Write-Host $res.content -ForegroundColor Cyan; return $true }
+            return $false
+        }
+        'status' {
+            $conn = Get-NetTCPConnection -LocalPort 3001 -State Listen -ErrorAction SilentlyContinue
+            Write-Host ("`n  FreeLLMAPI servis durumu: {0}" -f $(if ($conn) { 'AKTIF (Port 3001)' } else { 'KAPALI' })) -ForegroundColor $(if ($conn) { [ConsoleColor]::Green } else { [ConsoleColor]::Yellow })
+            $res = Invoke-KaanFreeLlmJsonRpc -ToolName 'get_failover_status'
+            if ($res) { Write-Host $res.content -ForegroundColor Cyan }
+            return $true
+        }
+        { $_ -in @('chat', 'say') } {
+            if ([string]::IsNullOrWhiteSpace($query)) { $query = Read-Host "  Soru / Prompt" }
+            if ([string]::IsNullOrWhiteSpace($query)) { return $false }
+            Write-Host "`n  [FreeLLM Yanitliyor...]`n" -ForegroundColor DarkCyan
+            $res = Invoke-KaanFreeLlmJsonRpc -ToolName 'chat_completion' -Arguments @{ prompt = $query; provider = 'freellm' }
+            if (-not $res -and -not [string]::IsNullOrWhiteSpace($env:OPENROUTER_API_KEY)) {
+                Write-Host "  [OpenRouter API Fallback (openai/gpt-6-luna-pro)]..." -ForegroundColor Cyan
+                try {
+                    $body = @{
+                        model = "openai/gpt-6-luna-pro"
+                        messages = @(@{ role = "user"; content = $query })
+                    } | ConvertTo-Json -Depth 5
+                    $resp = Invoke-RestMethod -Uri "https://openrouter.ai/api/v1/chat/completions" `
+                        -Method Post `
+                        -Headers @{ "Authorization" = "Bearer $env:OPENROUTER_API_KEY"; "Content-Type" = "application/json" } `
+                        -Body $body `
+                        -TimeoutSec 30
+                    if ($resp.choices -and $resp.choices[0].message) {
+                        Write-Host $resp.choices[0].message.content -ForegroundColor Green
+                        Write-Host ("`n--- [OpenRouter | Model: {0}] ---" -f $resp.model) -ForegroundColor DarkGray
+                        return $true
+                    }
+                } catch {
+                    Write-KaanProfileTrace -Scope "OpenRouterFallback" -Message "OpenRouter API hatasi: $($_.Exception.Message)"
+                }
+            }
+            if (-not $res) { Write-Host "  [!] FreeLLM / OpenRouter istegi basarisiz." -ForegroundColor Red; return $false }
+            Write-Host $res.content -ForegroundColor Green
+            if ($res.meta) { Write-Host ("`n--- [{0} | Model: {1}{2}] ---" -f $res.meta.provider, $res.meta.model, $(if ($res.meta.cached) { ' | CACHED' } else { '' })) -ForegroundColor DarkGray }
+            return $true
+        }
+        default {
+            Write-Host "`n  ==========================================================================" -ForegroundColor Cyan
+            Write-Host "   FreeLLM / Failover CLI" -ForegroundColor White
+            Write-Host "  ==========================================================================" -ForegroundColor Cyan
+            Write-Host "   * freellm <soru>     : Tek seferlik soru sorar" -ForegroundColor Yellow
+            Write-Host "   * freellm status     : Servis + failover durumunu gosterir" -ForegroundColor Yellow
+            Write-Host "   * freellm models     : Ucretsiz model katalogunu listeler" -ForegroundColor Yellow
+            Write-Host "   * freellm health     : Saglayici sagligini test eder" -ForegroundColor Yellow
+            Write-Host "   * freellm start/stop : FreeLLMAPI port 3001 servisini yonetir" -ForegroundColor Yellow
+            Write-Host "   * freellm open       : Dashboard'u acar" -ForegroundColor Yellow
+            Write-Host "  ==========================================================================" -ForegroundColor Cyan
+            return $true
+        }
+    }
+    }
+}
+
+# Kisa ad; boru hatti girdisi de iletilir: Get-Content log.txt | ai ozetle
+function global:ai { $input | freellm @args }
+
+# [WAU] Winget Otomatik Arka Plan Guncelleme Yoneticisi
+function global:wau {
+    <#
+    .SYNOPSIS
+        Winget Otomatik Arka Plan Guncelleme Yoneticisi.
+    #>
+    param([ValidateSet('status', 'enable', 'disable', 'run', 'log')][string]$Action = 'status')
+    $taskName = "KaanUtil-Winget-AutoUpdate"
+    switch ($Action) {
+        'enable' {
+            $logDir = "$env:ProgramData\KaanToolbox\Logs"
+            if (-not (Test-Path $logDir)) { New-Item -ItemType Directory -Path $logDir -Force | Out-Null }
+            $logFile = Join-Path $logDir "WingetAutoUpdate.log"
+            $logFileEscaped = $logFile.Replace("'", "''")
+            $cmdArgs = "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -Command `"Start-Transcript -Path '$logFileEscaped' -Append; winget upgrade --all --include-unknown --accept-package-agreements --accept-source-agreements --silent --disable-interactivity; Stop-Transcript`""
+            $taskAction = New-ScheduledTaskAction -Execute "powershell.exe" -Argument $cmdArgs
+            $trigger = New-ScheduledTaskTrigger -Daily -At 12:00
+            $principal = New-ScheduledTaskPrincipal -UserId ([System.Security.Principal.WindowsIdentity]::GetCurrent().Name) -LogonType Interactive -RunLevel Highest
+            $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable
+            Register-ScheduledTask -TaskName $taskName -Action $taskAction -Trigger $trigger -Principal $principal -Settings $settings -Force | Out-Null
+            Write-Host "  [OK] Gunluk Winget otomatik guncelleme aktif edildi (Her gun 12:00)." -ForegroundColor Green
+        }
+        'disable' {
+            Unregister-ScheduledTask -TaskName $taskName -Confirm:$false -ErrorAction SilentlyContinue
+            Write-Host "  [OK] Otomatik guncelleme gorevi kaldirildi." -ForegroundColor Green
+        }
+        'run' {
+            Start-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue
+            Write-Host "  [OK] Arka plan guncellemesi baslatildi." -ForegroundColor Green
+        }
+        'log' {
+            $logFile = "$env:ProgramData\KaanToolbox\Logs\WingetAutoUpdate.log"
+            if (Test-Path $logFile) { Get-Content $logFile -Tail 30 } else { Write-Host "Henuz log kaydi yok." -ForegroundColor Yellow }
+        }
+        default {
+            $task = Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue
+            Write-Host ("  | WAU Gorev Durumu: {0} (Yonetim: wau enable | wau disable | wau run | wau log)" -f $(if ($task) { 'AKTIF' } else { 'DEVRE DISI' })) -ForegroundColor Cyan
+        }
+    }
+}
+
+#endregion
+
+#region [5] Network, Ping & Speed Tools
+# ==============================================================================
+#  [5] NETWORK, PING & SPEED TOOLS
+#  Hiz testleri (hiz-capraz, waveform, tracerate, speedtest), DNS ve sizinti testleri, oyun pingi, port araclari, DNS onbellegi, IP adresleri, video indirme.
+# ==============================================================================
+
 # ==============================================================================
 # ==============================================================================
 #  HIZ-CAPRAZ: 3 Motorlu Çapraz Doğrulama Ağ ve Hız Testi
@@ -1492,7 +2260,9 @@ function global:hiz-capraz {
         }
     }
 }
+
 function global:hiz         { hiz-capraz @args }
+
 function global:fast        { hiz-capraz -FastOnly @args }
 
 # ==============================================================================
@@ -1698,7 +2468,9 @@ function global:waveform {
         if ($client) { $client.Dispose() }
     }
 }
+
 function global:waveform-cli  { waveform @args }
+
 function global:waveform-test { waveform @args }
 
 function global:bufferbloat {
@@ -1788,6 +2560,7 @@ function global:tracerate {
         Write-Host "  * Alternatif olarak yerel motoru calistirabilirsiniz: waveform veya speedtest" -ForegroundColor Cyan
     }
 }
+
 function global:trace-rate    { tracerate @args }
 
 function global:pongspeedtest {
@@ -1859,6 +2632,7 @@ function global:speedtest {
         Write-Host "  * Alternatif olarak 3 motorlu capraz testi calistirabilirsiniz: hiz-capraz" -ForegroundColor Cyan
     }
 }
+
 function global:speedtest-cli { speedtest @args }
 
 function global:dnstest {
@@ -1907,6 +2681,7 @@ function global:dnstest {
     Write-Host "  ==========================================================================" -ForegroundColor Cyan
     Write-Host ""
 }
+
 function global:dns-test { dnstest @args }
 
 # DNS SIZINTI VE COZUMLEYICI DENETIMI (dnsleak / dnsleaktest)
@@ -2089,87 +2864,10 @@ function global:dnsleaktest {
     Write-Host "  ==========================================================================" -ForegroundColor Cyan
     Write-Host ""
 }
+
 function global:dnsleak { dnsleaktest }
+
 function global:dns     { dnsleaktest }
-
-# RAM TEMIZLE: Standby RAM ve Bellek Calisma Kumesini Bosaltir (Stutter Onleyici)
-function global:ramtemizle {
-    <#
-    .SYNOPSIS
-        Oyunlarda ve AI modellerinde takilmalari onlemek icin atil Standby RAM bellegini bosaltir.
-    #>
-    Write-Host ""
-    Write-Host "  * RAM Standby List ve Bellek Calisma Kumesi temizleniyor..." -ForegroundColor Yellow
-    [System.GC]::Collect()
-    [System.GC]::WaitForPendingFinalizers()
-
-    if (-not ('KaanNativeMemHelper' -as [type])) {
-        try {
-            $csharpCode = 'using System; using System.Runtime.InteropServices; public class KaanNativeMemHelper { [DllImport("psapi.dll")] public static extern int EmptyWorkingSet(IntPtr hwProc); }'
-            Add-Type -TypeDefinition $csharpCode -ErrorAction SilentlyContinue
-        } catch { Write-KaanProfileTrace -Scope "MemPurge" -Message "psapi.dll EmptyWorkingSet arayuzu yuklenemedi: $($_.Exception.Message)" }
-    }
-
-    # Korumali sureclerde .Handle erisimi "Access is denied" firlatir; bu
-    # BEKLENEN bir durumdur. 300+ surec icin ayri ayri iz birakmak halka
-    # tamponunu tasirdigindan basarisizliklar sayilir ve dongu bitiminde
-    # TEK satirda ozetlenir.
-    $purged = 0
-    $skipped = 0
-    $memHelperLoaded = ('KaanNativeMemHelper' -as [type]) -ne $null
-    if ($memHelperLoaded) {
-        $excludedNames = @('System', 'Registry', 'smss', 'csrss', 'wininit', 'services', 'lsass', 'dwm', 'explorer')
-        foreach ($proc in @(Get-Process -ErrorAction SilentlyContinue)) {
-            try {
-                if ($proc.Id -gt 4 -and $proc.ProcessName -notin $excludedNames -and $proc.Handle -and -not $proc.HasExited) {
-                    [void][KaanNativeMemHelper]::EmptyWorkingSet($proc.Handle)
-                    $purged++
-                }
-            } catch {
-                $skipped++
-            }
-        }
-    }
-    Write-KaanProfileTrace -Scope "MemPurge" -Message "Calisma seti temizligi: $purged surec islendi, $skipped atlandi (korumali/sonlanmis)."
-    $os = Get-CimInstance Win32_OperatingSystem -ErrorAction SilentlyContinue
-    if ($os) {
-        Write-Host ("  [OK] Bellek Temizlendi! Guncel Bos RAM: {0} GB" -f [math]::Round($os.FreePhysicalMemory / 1MB, 2)) -ForegroundColor Green
-    }
-    Write-Host ""
-}
-function global:ram       { ramtemizle }
-function global:gameboost {
-    Write-Host ""
-    Write-Host "  ==========================================================================" -ForegroundColor Magenta
-    Write-Host "   [GAMEBOOST] MAKSIMUM FPS & SIFIR GECIKME OYUN MODU" -ForegroundColor White
-    Write-Host "  ==========================================================================" -ForegroundColor Magenta
-    ramtemizle
-    Clear-DnsClientCache -ErrorAction SilentlyContinue
-    # Eskiden powercfg basarisiz olsa BILE "Guc Plani devrede" yaziliyordu.
-    # Uretilmeyen bir etkiyi iddia etmek yasak: sonuc olculup oyle bildirilir.
-    $global:LASTEXITCODE = 0
-    powercfg /setactive 8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c 2>$null
-    $gucPlaniKod = $LASTEXITCODE
-    $gucPlaniAd = "Ultimate Performance"
-    if ($gucPlaniKod -ne 0) {
-        $global:LASTEXITCODE = 0
-        powercfg /setactive 381b4222-f694-41f0-9685-ff5bb260df2e 2>$null
-        $gucPlaniKod = $LASTEXITCODE
-        $gucPlaniAd = "Yuksek Performans"
-    }
-    Write-Host "  [OK] Standby RAM temizlendi." -ForegroundColor Green
-    Write-Host "  [OK] DNS onbellegi sifirlandi." -ForegroundColor Green
-    if ($gucPlaniKod -eq 0) {
-        Write-Host ("  [OK] Guc plani devrede: {0}." -f $gucPlaniAd) -ForegroundColor Green
-    } else {
-        Write-Host ("  [!] Guc plani DEGISTIRILEMEDI (powercfg cikis kodu {0}); mevcut plan korundu." -f $gucPlaniKod) -ForegroundColor Yellow
-    }
-    Write-Host "  [OK] Sistem sifir gecikme oyun moduna hazir!" -ForegroundColor Cyan
-    Write-Host "  ==========================================================================" -ForegroundColor Magenta
-    Write-Host ""
-}
-function global:oyun     { gameboost }
-function global:oyunmodu { gameboost }
 
 # PINGZERO: Rekabetci Oyun Sunuculari (CS2, Valorant, TR, EU) Ping ve Jitter Testi
 function global:pingzero {
@@ -2221,127 +2919,8 @@ function global:pingzero {
     Write-Host "  ==========================================================================" -ForegroundColor Cyan
     Write-Host ""
 }
+
 function global:oyunping { pingzero }
-
-# TEMIZLE: Temp, CrashDump, DNS ve Geri Donusum Kutusu Hizli Temizligi
-function global:temizle {
-    <#
-    .SYNOPSIS
-        Temp, CrashDump ve DNS onbellegini GUVENLI sekilde temizler.
-    .DESCRIPTION
-        Eski surum %TEMP% agacini yas filtresi ve izin listesi OLMADAN siliyordu.
-        Bu, calisan yapay zeka / gelistirme araclarini (Antigravity, MCP sunuculari,
-        IDE'ler, node) bozar: bu araclar acik dosyalarini ve soket/oturum
-        durumlarini %TEMP% altinda tutar. Ayni kusur depo tarafinda
-        Invoke-KaanTweak/CleanTempFiles icin daha once tespit edilip duzeltilmisti;
-        profil surumu geride kalmisti.
-
-        Kurallar:
-          - 24 saatten YENI hicbir sey silinmez (varsayilan, -MinAgeHours ile ayarlanir).
-          - Guvenilir arac kok dizinlerine hic dokunulmaz. Guven %TEMP%'in KENDISINE
-            degil, ARAC DIZINLERINE verilir; yoksa izin listesi gercek dropper'lari
-            da korurdu.
-          - Dizinin LastWriteTime'i icindeki dosyalar degisince guncellenmez;
-            bu yuzden CreationTime ile birlikte EN YENI damga esas alinir.
-          - Prefetch ARTIK VARSAYILAN OLARAK SILINMEZ: silmek uygulama acilis
-            surelerini OLCULEBILIR SEKILDE KOTULESTIRIR (dusuk gecikme hedefiyle
-            celisir). Gercekten isteniyorsa -IncludePrefetch ile.
-    #>
-    [CmdletBinding()]
-    param(
-        [int]$MinAgeHours = 24,
-        [switch]$IncludePrefetch
-    )
-
-    Write-Host ""
-    Write-Host "  * Sistem gecici dosyalari ve onbellekler temizleniyor..." -ForegroundColor Cyan
-
-    # Guvenilir arac kok dizinleri - SABIT KULLANICI ADI YOK, hepsi ortam
-    # degiskenlerinden turetilir.
-    $trustedRoots = @(
-        (Join-Path $env:LOCALAPPDATA 'Programs'),
-        (Join-Path $env:LOCALAPPDATA 'Antigravity'),
-        (Join-Path $env:LOCALAPPDATA 'Microsoft\WindowsApps'),
-        (Join-Path $env:APPDATA    'Code'),
-        (Join-Path $env:APPDATA    'npm'),
-        (Join-Path $env:USERPROFILE '.gemini'),
-        (Join-Path $env:USERPROFILE '.claude'),
-        (Join-Path $env:USERPROFILE '.hermes'),
-        (Join-Path $env:USERPROFILE '.cache'),
-        (Join-Path $env:USERPROFILE 'scoop'),
-        'C:\MCP'
-    ) | Where-Object { $_ -and (Test-Path -LiteralPath $_) }
-
-    function Test-KaanTrustedPath {
-        param([string]$Path, [string[]]$Roots)
-        # Duz StartsWith YANLIS olur: "C:\X\Ollama2" yolunu "C:\X\Ollama" altinda
-        # sanar. DIZIN SINIRINA saygi gostermek icin sona ayirici eklenir.
-        foreach ($r in $Roots) {
-            $rNorm = $r.TrimEnd('\') + '\'
-            if (($Path.TrimEnd('\') + '\').StartsWith($rNorm, [StringComparison]::OrdinalIgnoreCase)) { return $true }
-        }
-        return $false
-    }
-
-    $esik = (Get-Date).AddHours(-[Math]::Abs($MinAgeHours))
-    $silinen = 0; $korunan = 0
-
-    foreach ($kok in @($env:TEMP, "$env:SystemRoot\Temp", (Join-Path $env:LOCALAPPDATA 'CrashDumps'))) {
-        if (-not $kok -or -not (Test-Path -LiteralPath $kok)) { continue }
-        foreach ($item in @(Get-ChildItem -LiteralPath $kok -Force -ErrorAction SilentlyContinue)) {
-            # En YENI damga: dizinlerde LastWriteTime yanilticidir.
-            $damga = if ($item.CreationTime -gt $item.LastWriteTime) { $item.CreationTime } else { $item.LastWriteTime }
-            if ($damga -gt $esik) { $korunan++; continue }
-            if (Test-KaanTrustedPath -Path $item.FullName -Roots $trustedRoots) { $korunan++; continue }
-            Remove-Item -LiteralPath $item.FullName -Recurse -Force -ErrorAction SilentlyContinue
-            if (-not (Test-Path -LiteralPath $item.FullName)) { $silinen++ } else { $korunan++ }
-        }
-    }
-
-    if ($IncludePrefetch -and (Test-Path -LiteralPath "$env:SystemRoot\Prefetch")) {
-        Get-ChildItem -LiteralPath "$env:SystemRoot\Prefetch" -Force -ErrorAction SilentlyContinue |
-            Remove-Item -Force -ErrorAction SilentlyContinue
-        Write-Host "  [!] Prefetch temizlendi - ilk acilislar bir sureligine YAVASLAYACAK." -ForegroundColor DarkYellow
-    }
-
-    Clear-DnsClientCache -ErrorAction SilentlyContinue
-    Clear-RecycleBin -Force -ErrorAction SilentlyContinue
-
-    Write-Host ("  [OK] {0} oge silindi, {1} oge korundu (24 sa'ten yeni veya guvenilir arac dizini)." -f $silinen, $korunan) -ForegroundColor Green
-    Write-Host "  [OK] DNS onbellegi ve Geri Donusum Kutusu temizlendi." -ForegroundColor Green
-    Write-Host ""
-}
-
-# DURUM: Canli Donanim, RAM %, Disk ve Uptime HUD Tablosu
-function global:durum {
-    <#
-    .SYNOPSIS
-        Canli donanim, RAM %, disk ve uptime HUD tablosu.
-    #>
-    $os = Get-CimInstance Win32_OperatingSystem -ErrorAction SilentlyContinue
-    $totRam = if ($os) { [math]::Round($os.TotalVisibleMemorySize / 1MB, 1) } else { 0 }
-    $freeRam = if ($os) { [math]::Round($os.FreePhysicalMemory / 1MB, 1) } else { 0 }
-    $usedRam = [math]::Round($totRam - $freeRam, 1)
-    $ramPct = if ($totRam -gt 0) { [math]::Round(($usedRam / $totRam) * 100) } else { 0 }
-    $up = if ($os -and $os.LastBootUpTime) { (Get-Date) - $os.LastBootUpTime } else { [timespan]::Zero }
-
-    Write-Host ""
-    Write-Host "  ==========================================================================" -ForegroundColor Cyan
-    Write-Host "   [SISTEM DURUMU] DONANIM VE KAYNAK OZETI" -ForegroundColor White
-    Write-Host "  ==========================================================================" -ForegroundColor Cyan
-    Write-Host ("  | Isletim Sistemi : {0} (Build {1})" -f $os.Caption, $os.BuildNumber) -ForegroundColor White
-    Write-Host ("  | Calisma Suresi  : {0} gun, {1} saat, {2} dk" -f $up.Days, $up.Hours, $up.Minutes) -ForegroundColor White
-    Write-Host ("  | Bellek (RAM)    : {0} GB / {1} GB (%{2} Dolu, {3} GB Bos)" -f $usedRam, $totRam, $ramPct, $freeRam) -ForegroundColor Cyan
-    Get-CimInstance Win32_LogicalDisk -Filter "DriveType=3" -ErrorAction SilentlyContinue | ForEach-Object {
-        if ($_.Size -and $_.Size -gt 0) {
-            $t = [math]::Round($_.Size / 1GB, 1); $f = [math]::Round($_.FreeSpace / 1GB, 1); $u = [math]::Round($t - $f, 1)
-            $pct = if ($t -gt 0) { [math]::Round(($u/$t)*100) } else { 0 }
-            Write-Host ("  | Surucu [{0}]     : {1} GB / {2} GB (%{3} Dolu, {4} GB Bos)" -f $_.DeviceID, $u, $t, $pct, $f) -ForegroundColor Gray
-        }
-    }
-    Write-Host "  ==========================================================================" -ForegroundColor Cyan
-    Write-Host ""
-}
 
 # PORTLAR / SUPHE: Acik Dinleme Portlarini ve Surecleri Listeler
 function global:portlar {
@@ -2377,625 +2956,12 @@ function global:portlar {
     Write-Host "  ==========================================================================" -ForegroundColor Yellow
     Write-Host ""
 }
+
 function global:suphe        { portlar }
+
 function global:ports        { portlar }
+
 function global:acik-portlar { portlar }
-
-function global:uptime {
-    <#
-    .SYNOPSIS
-        Sistemin, Windows oturumunun ve bu terminalin ne zamandir acik oldugunu gosterir.
-    .DESCRIPTION
-        Sistem suresi son tam acilistan (LastBootUpTime) sayilir. Hizli Baslangic aciksa
-        "Kapat" cekirdegi hazirda beklettigi icin sureyi sifirlamaz; "Yeniden baslat" sifirlar.
-        Oturum suresi bu oturumdaki ilk explorer.exe'nin baslangicindan okunur.
-    #>
-    $now = Get-Date
-    $formatSpan = {
-        param([TimeSpan]$Span)
-        if ($Span.Days -gt 0) { '{0} gun {1:D2} sa {2:D2} dk' -f $Span.Days, $Span.Hours, $Span.Minutes }
-        else { '{0:D2} sa {1:D2} dk' -f $Span.Hours, $Span.Minutes }
-    }
-
-    $boot = $null
-    try {
-        $boot = (Get-CimInstance -ClassName Win32_OperatingSystem -ErrorAction Stop).LastBootUpTime
-    } catch { Write-KaanProfileTrace -Scope "uptime" -Message "Acilis zamani okunamadi: $($_.Exception.Message)" }
-
-    $shellProcess = Get-Process -Id $PID
-    $logon = $null
-    try {
-        $logon = Get-Process -Name explorer -ErrorAction SilentlyContinue |
-            Where-Object { $_.SessionId -eq $shellProcess.SessionId -and $_.StartTime } |
-            Sort-Object StartTime | Select-Object -First 1 -ExpandProperty StartTime
-    } catch { Write-KaanProfileTrace -Scope "uptime" -Message "Oturum baslangici okunamadi: $($_.Exception.Message)" }
-
-    Write-Host ""
-    if ($boot) {
-        Write-Host ("  Sistem acik      : {0}   (acilis {1:yyyy-MM-dd HH:mm})" -f (& $formatSpan ($now - $boot)), $boot) -ForegroundColor Cyan
-    } else {
-        Write-Host "  Sistem acik      : okunamadi (ayrinti: kaantrace)" -ForegroundColor Yellow
-    }
-    if ($logon) {
-        Write-Host ("  Windows oturumu  : {0}   (giris {1:yyyy-MM-dd HH:mm})" -f (& $formatSpan ($now - $logon)), $logon) -ForegroundColor Cyan
-    }
-    Write-Host ("  Bu terminal      : {0}   (baslangic {1:HH:mm})" -f (& $formatSpan ($now - $shellProcess.StartTime)), $shellProcess.StartTime) -ForegroundColor Cyan
-    Write-Host ""
-}
-
-# ==============================================================================
-#  STEALER & ZARARLI YAZILIM AVCISI (INFOSTEALER SENTRY)
-# ==============================================================================
-
-function global:stealer-tara {
-    <#
-    .SYNOPSIS
-        Discord token grabber, supheli autorun, startup droplari ve hosts zehirlenmelerini tarar.
-    #>
-    Write-Host ""
-    Write-Host "  ==========================================================================" -ForegroundColor Red
-    Write-Host "   [STEALER SENTRY] GUVENLIK, DISCORD/TOKEN & ZARARLI YAZILIM TARAMASI" -ForegroundColor White
-    Write-Host "  ==========================================================================" -ForegroundColor Red
-
-    $threatCount = 0
-
-    # 1. Discord Desktop Core Webhook / Grabber Enjeksiyonu
-    $discordCore = @(
-        "$env:APPDATA\discord\*\modules\discord_desktop_core\index.js",
-        "$env:APPDATA\discordcanary\*\modules\discord_desktop_core\index.js",
-        "$env:APPDATA\discordptb\*\modules\discord_desktop_core\index.js",
-        "$env:LOCALAPPDATA\Discord\app-*\modules\discord_desktop_core*\index.js"
-    )
-    foreach ($pat in $discordCore) {
-        $files = Get-ChildItem -Path $pat -File -ErrorAction SilentlyContinue
-        foreach ($f in @($files)) {
-            $code = Get-Content -LiteralPath $f.FullName -Raw -ErrorAction SilentlyContinue
-            # CultureInvariant: tr-TR kabugunda -match 'PASTEBIN.COM' yazimini kaciriyordu
-            if ([regex]::IsMatch([string]$code, "webhook|api/webhooks|grabber|pastebin\.com|ngrok", 'IgnoreCase, CultureInvariant')) {
-                Write-Host ("  [!] KRITIK: Discord modulunde token grabber izi bulundu: {0}" -f $f.FullName) -ForegroundColor Red
-                $threatCount++
-            }
-        }
-    }
-
-    # 2. Supheli Baslangic Kayitlari (Run / RunOnce)
-    foreach ($hive in @("HKCU:\Software\Microsoft\Windows\CurrentVersion\Run", "HKLM:\Software\Microsoft\Windows\CurrentVersion\Run")) {
-        if (Test-Path $hive) {
-            $props = (Get-ItemProperty -LiteralPath $hive -ErrorAction SilentlyContinue).PSObject.Properties
-            foreach ($p in $props) {
-                if ($p.Name -notmatch "^PS" -and [string]$p.Value) {
-                    $val = [string]$p.Value
-                    # CultureInvariant: tr-TR'de 'WSCRIPT.EXE' -match 'wscript' False doner (I/ı).
-                    if ([regex]::IsMatch($val, "temp\\|AppData\\Local\\Temp|powershell.*-enc|wscript|cscript|mshta", 'IgnoreCase, CultureInvariant')) {
-                        Write-Host ("  [!] SUPHELI AUTORUN: {0} -> {1}" -f $p.Name, $val) -ForegroundColor Yellow
-                        $threatCount++
-                    }
-                }
-            }
-        }
-    }
-
-    # 3. Startup Klasoru Betik ve Gizli Droplari
-    $startupDirs = @(
-        "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Startup",
-        "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\Startup"
-    )
-    foreach ($sDir in $startupDirs) {
-        if (Test-Path $sDir) {
-            $drops = Get-ChildItem -LiteralPath $sDir -Filter "*.*" -ErrorAction SilentlyContinue | Where-Object { $_.Extension -in @(".vbs", ".bat", ".ps1", ".cmd", ".scr", ".hta") }
-            foreach ($d in $drops) {
-                Write-Host ("  [!] SUPHELI BASLANGIC BETIGI: {0}" -f $d.FullName) -ForegroundColor Yellow
-                $threatCount++
-            }
-        }
-    }
-
-    # 4. Hosts Dosyasi Oyun / Guvenlik / Kripto Yonlendirmeleri
-    $hosts = "$env:SystemRoot\System32\drivers\etc\hosts"
-    if (Test-Path $hosts) {
-        $targets = @("discord\.com", "steampowered\.com", "steamcommunity\.com", "roblox\.com", "riotgames\.com", "epicgames\.com", "github\.com", "binance", "coinbase")
-        foreach ($l in @(Get-Content -Path $hosts -ErrorAction SilentlyContinue)) {
-            foreach ($t in $targets) {
-                # CultureInvariant: tr-TR kabukta '0.0.0.0 DISCORD.COM' -match 'discord\.com' False doner
-                # ve buyuk harfle yazilmis sahte yonlendirme gozden kacardi.
-                if ($l -match "^\s*[0-9]" -and [regex]::IsMatch($l, $t, 'IgnoreCase, CultureInvariant')) {
-                    Write-Host ("  [!] KRITIK: Hosts dosyasinda sahte yonlendirme: {0}" -f $l.Trim()) -ForegroundColor Red
-                    $threatCount++
-                }
-            }
-        }
-    }
-
-    if ($threatCount -eq 0) {
-        Write-Host "  [OK] Sistem temiz! Bilinen Discord grabber, supheli autorun ve hosts saptirmasi bulunamadi." -ForegroundColor Green
-    } else {
-        Write-Host ("  [UYARI] Toplam {0} supheli veya zararli girdi tespit edildi!" -f $threatCount) -ForegroundColor Red
-    }
-    Write-Host "  ==========================================================================" -ForegroundColor Red
-    Write-Host ""
-}
-function global:stealercheck { stealer-tara }
-function global:antistealer  { stealer-tara }
-
-function global:betik-incele {
-    <#
-    .SYNOPSIS
-        Calistirmadan once betik (.ps1, .bat, .cmd) icerigini stealer ve zararli kalip analizinden gecirir.
-    #>
-    [CmdletBinding()]
-    param([Parameter(Mandatory = $true, Position = 0)][string]$Path)
-
-    if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) {
-        Write-Host "  [!] Dosya bulunamadi: $Path" -ForegroundColor Red
-        return
-    }
-
-    $content = Get-Content -LiteralPath $Path -Raw -ErrorAction SilentlyContinue
-    $threats = [System.Collections.Generic.List[string]]::new()
-    # CultureInvariant: bu profil kullanicinin tr-TR kabugunda calisir; -match orada 'DISCORD.COM',
-    # 'API.TELEGRAM.ORG', '[CONVERT]::FROMBASE64STRING' veya 'ATOMIC' yazimini kaciriyordu (I/ı).
-    if ([regex]::IsMatch([string]$content, "discord\.com/api/webhooks/[0-9]+/", 'IgnoreCase, CultureInvariant')) { $threats.Add("KRITIK: Discord Webhook sizdirma kanali bulundu!") }
-    if ([regex]::IsMatch([string]$content, "api\.telegram\.org/bot[0-9]+:", 'IgnoreCase, CultureInvariant')) { $threats.Add("KRITIK: Telegram Bot API sizdirma tokeni bulundu!") }
-    if ([regex]::IsMatch([string]$content, "\[System\.Convert\]::FromBase64String|\[Convert\]::FromBase64String", 'IgnoreCase, CultureInvariant')) { $threats.Add("UYARI: Karartilmis (Base64) kod cozucu bulundu.") }
-    if ([regex]::IsMatch([string]$content, "Invoke-Expression|\bIEX\b|iex\s*\(", 'IgnoreCase, CultureInvariant')) { $threats.Add("UYARI: Dinamik calistirici (IEX / Invoke-Expression) bulundu.") }
-    if ([regex]::IsMatch([string]$content, "amsiInitFailed|AmsiScanBuffer", 'IgnoreCase, CultureInvariant')) { $threats.Add("KRITIK: AMSI guvenlik atlatma/baypas kodu bulundu!") }
-    if ([regex]::IsMatch([string]$content, "Exodus|Atomic|Metamask|Electrum", 'IgnoreCase, CultureInvariant')) { $threats.Add("UYARI: Kripto cuzdan dizinlerine erisim deseni tespit edildi.") }
-
-    Write-Host ""
-    Write-Host "  ==========================================================================" -ForegroundColor Cyan
-    Write-Host ("   [BETIK ANALIZI] {0}" -f [IO.Path]::GetFileName($Path)) -ForegroundColor White
-    Write-Host "  ==========================================================================" -ForegroundColor Cyan
-    if ($threats.Count -eq 0) {
-        Write-Host "  [TEMIZ] Belirgin stealer veya zararli kod deseni bulunamadi." -ForegroundColor Green
-    } else {
-        foreach ($t in $threats) { Write-Host ("  [!] " + $t) -ForegroundColor Red }
-    }
-    Write-Host "  ==========================================================================" -ForegroundColor Cyan
-    Write-Host ""
-}
-function global:safe-run     { betik-incele @args }
-function global:script-audit { betik-incele @args }
-
-# ==============================================================================
-#  GELISTIRICI, GUC & GUVENLIK KISAYOLLARI
-# ==============================================================================
-
-# Yonetici Terminali Ac (Mevcut dizini korur; PS7 veya PS5.1 tespit eder)
-function global:admin {
-    # Calisan kabugun kendi exe'si acilir. PATH'te aranan 'pwsh.exe', kullanicinin yazabildigi
-    # bir PATH klasorune birakilmis sahte bir pwsh.exe'yi yonetici olarak calistirabilirdi. ISE gibi
-    # -NoExit / -EncodedCommand almayan bir ana bilgisayarda bu surumun kendi kabugu kullanilir.
-    $hostExe = (Get-Process -Id $PID).Path
-    if (-not $hostExe -or [System.IO.Path]::GetFileName($hostExe) -notin @('pwsh.exe', 'powershell.exe')) {
-        $hostExe = if ($PSVersionTable.PSEdition -eq 'Core') { Join-Path $PSHOME 'pwsh.exe' } else { Join-Path $PSHOME 'powershell.exe' }
-    }
-    # Tek tirnak KACISLANIR ve komut Base64 gecer: icinde ' veya bosluk olan bir dizin
-    # (orn. "D:\Kaan's Proje") komutu bozamaz ve kod calistirmaya donusturemez.
-    $command = "Set-Location -LiteralPath '{0}'" -f $PWD.Path.Replace("'", "''")
-    $encoded = [Convert]::ToBase64String([System.Text.Encoding]::Unicode.GetBytes($command))
-    try {
-        Start-Process -FilePath $hostExe -Verb RunAs -ArgumentList @('-NoExit', '-EncodedCommand', $encoded) -ErrorAction Stop
-    } catch {
-        Write-Warning "Yonetici terminali acilamadi (UAC onayi verilmemis olabilir): $($_.Exception.Message)"
-    }
-}
-function global:sudo { admin }
-function global:su   { admin }
-
-# Python venv Otomatik Aktiflestirici
-function global:venv {
-    $candidates = @('.\.venv\Scripts\Activate.ps1', '.\venv\Scripts\Activate.ps1', '.\env\Scripts\Activate.ps1')
-    foreach ($p in $candidates) {
-        if (Test-Path -LiteralPath $p) { Write-Host "  [OK] Aktif: $p" -ForegroundColor Green; . $p; return }
-    }
-    Write-Host "  [!] .venv klasoru bulunamadi." -ForegroundColor Yellow
-}
-
-# Git Hizli Kisayollari
-function global:gs { git status -sb }
-function global:ga { git add -A }
-function global:gcommit ([string]$msg = "update") { git commit -m $msg }
-function global:gp { git push }
-function global:gl { git log --oneline -n 10 }
-function global:gd { git diff }
-function global:gb { git branch -a }
-function global:gco ([string]$target = "main") { git checkout $target }
-function global:gundo { git reset --soft HEAD~1; Write-Host "  [OK] Son commit geri alindi (degisiklikler staged korundu)." -ForegroundColor Green }
-
-# ==============================================================================
-#  KAANUTIL V2 ILERI DUZEY KOMUT KISAYOLLARI
-# ==============================================================================
-# Bu profil tek basina profile.ps1 olarak kopyalanir (ISO kurulumu, Ozellikler sekmesi); bu
-# kisayollarin cagirdigi KaanUtil fonksiyonlari burada TANIMLI DEGILDIR ve onceki surumde her
-# kabukta "komut bulunamadi" veriyordu. Ilk cagrida fonksiyon, cagirdigi KaanUtil
-# fonksiyonlariyla birlikte KaanUtil klasorunun functions\ agacindan tek bir modul olarak
-# yuklenir. Dosyalar derlenmis paketteki gibi metin olarak okunur.
-function global:Import-KaanProfileFunction {
-    param([Parameter(Mandatory = $true)][string]$Name)
-
-    if (Get-Command -Name $Name -CommandType Function -ErrorAction SilentlyContinue) { return $true }
-
-    $root = Get-KaanProfileRoot
-    $functionsDir = if ($root) { Join-Path $root 'functions' } else { $null }
-    if (-not $functionsDir -or -not (Test-Path -LiteralPath $functionsDir -PathType Container)) {
-        Write-Host "  [HATA] $Name icin KaanUtil kaynak klasoru (functions\) bulunamadi. KAANUTIL_HOME degiskenini KaanUtil klasorune ayarlayin." -ForegroundColor Red
-        return $false
-    }
-
-    # Dizin: fonksiyon adi -> onu TANIMLAYAN dosya. Yalniz dosya adina bakmak yetmez: Set-KaanPolicyBundle
-    # ve Get-KaanBackupRoot Invoke-KaanWindowsPolish.ps1 icinde, Test-KaanCensorshipStatus
-    # Invoke-KaanZapretDpi.ps1 icindedir; dosya adi dizini bunlari cozemedigi icin gecikme-optimize,
-    # sansur-tara ve recall-geri-al "taninmiyor" hatasiyla dusuyordu. Dosya adi yine onceliklidir.
-    # Dizin oturum boyunca saklanir; aranan ad yoksa (yeni eklenmis dosya) bir kez yeniden kurulur.
-    # OrdinalIgnoreCase: 5.1'de @{} anahtarlari tr-TR ile katlanir ve I/i iceren ad bulunamazdi.
-    $buildIndex = {
-        $map = New-Object 'System.Collections.Generic.Dictionary[string,string]' ([StringComparer]::OrdinalIgnoreCase)
-        $files = @(Get-ChildItem -LiteralPath $functionsDir -Recurse -Filter '*.ps1' -File -ErrorAction SilentlyContinue)
-        foreach ($file in $files) { $map[$file.BaseName] = $file.FullName }
-        $definition = [regex]::new('(?m)^[ \t]*function[ \t]+(?:global:|script:)?([A-Za-z][\w-]*)', [System.Text.RegularExpressions.RegexOptions]::CultureInvariant)
-        foreach ($file in $files) {
-            foreach ($match in $definition.Matches([IO.File]::ReadAllText($file.FullName))) {
-                if (-not $map.ContainsKey($match.Groups[1].Value)) { $map[$match.Groups[1].Value] = $file.FullName }
-            }
-        }
-        $global:KaanProfileFunctionIndex = [pscustomobject]@{ Root = $functionsDir; Map = $map }
-    }
-    $cache = $global:KaanProfileFunctionIndex
-    if ($null -eq $cache -or -not [string]::Equals([string]$cache.Root, $functionsDir, [StringComparison]::OrdinalIgnoreCase) -or -not $cache.Map.ContainsKey($Name)) {
-        & $buildIndex
-    }
-    $index = $global:KaanProfileFunctionIndex.Map
-    if (-not $index.ContainsKey($Name)) {
-        Write-Host "  [HATA] $Name bu KaanUtil klasorunde yok: $functionsDir" -ForegroundColor Red
-        return $false
-    }
-
-    try {
-        $sources = New-Object 'System.Collections.Generic.List[string]'
-        $seen = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
-        $queue = New-Object 'System.Collections.Generic.Queue[string]'
-        $queue.Enqueue($index[$Name])
-        while ($queue.Count -gt 0) {
-            $path = $queue.Dequeue()
-            if (-not $seen.Add($path)) { continue }
-            $text = [IO.File]::ReadAllText($path)
-            $tokens = $null
-            $parseErrors = $null
-            $ast = [System.Management.Automation.Language.Parser]::ParseInput($text, [ref]$tokens, [ref]$parseErrors)
-            if ($parseErrors -and $parseErrors.Count -gt 0) { throw "$path ayristirilamadi: $($parseErrors[0].Message)" }
-            $sources.Add($text)
-            foreach ($command in $ast.FindAll({ param($node) $node -is [System.Management.Automation.Language.CommandAst] }, $true)) {
-                $commandName = $command.GetCommandName()
-                if ($commandName -and $index.ContainsKey($commandName)) { $queue.Enqueue($index[$commandName]) }
-            }
-        }
-
-        $module = New-Module -Name "KaanUtil.$Name" -ArgumentList @($sources.ToArray(), $Name) -ScriptBlock {
-            param([string[]]$Sources, [string]$Export)
-            foreach ($source in $Sources) { . ([scriptblock]::Create($source)) }
-            Export-ModuleMember -Function $Export
-        }
-        Import-Module -ModuleInfo $module -Global -Force
-    } catch {
-        Write-KaanProfileTrace -Scope "KaanCommand" -Message "$Name yuklenemedi: $($_.Exception.Message)"
-        Write-Host "  [HATA] $Name yuklenemedi: $($_.Exception.Message)" -ForegroundColor Red
-        return $false
-    }
-    return [bool](Get-Command -Name $Name -CommandType Function -ErrorAction SilentlyContinue)
-}
-
-# snapshot ve rollback HKLM ve BCD'ye dokunur. Yonetici olmayan kabukta snapshot BCD degerlerini
-# sessizce eksik birakir (sonraki rollback onlari geri getiremez), rollback ise her yazmada
-# erisim hatasi verir; ikisi de once soyler. -DryRun yalniz okur ve her kabukta calisir.
-function global:Test-KaanProfileElevated {
-    param([string]$Command, [object[]]$Arguments)
-    if (@($Arguments | Where-Object { [string]::Equals([string]$_, '-DryRun', [StringComparison]::OrdinalIgnoreCase) }).Count -gt 0) { return $true }
-    $principal = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
-    if ($principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { return $true }
-    # Hata degil uyari: komut hicbir sey degistirmeden durur. Otomatik UAC istemi ACILMAZ;
-    # betiklerde ve testlerde bekleyen bir istem kabugu kilitlerdi. Yukseltme acik bir secimdir.
-    Write-Host "  [!] '$Command' yonetici kabugu ister; hicbir sey degistirilmedi. -DryRun ile onizleyebilirsiniz." -ForegroundColor Yellow
-    Write-Host ("      Yonetici penceresinde calistirmak icin: yukselt $Command $($Arguments -join ' ')").TrimEnd() -ForegroundColor DarkGray
-    Write-KaanProfileTrace -Scope "Elevation" -Message "$Command yonetici yetkisi olmadan cagrildi; calistirilmadi."
-    return $false
-}
-
-function global:yukselt {
-    <#
-    .SYNOPSIS
-        Bir profil komutunu yeni bir YONETICI penceresinde calistirir (UAC onayi ister).
-    .DESCRIPTION
-        Komut adi yalniz bu profilde tanimli bir fonksiyon olabilir. Arguman metni birlestirilip
-        calistirilmaz: her arguman tek tirnakli sabit olarak gecirilir (icindeki ' ikilenir);
-        yalniz -Ad bicimindeki parametre adlari oldugu gibi kalir. Komut satiri -EncodedCommand
-        ile tasinir, boylece kabuk ayristirmasi araya giremez.
-    .EXAMPLE
-        yukselt mmcss-ayar
-    .EXAMPLE
-        yukselt token-koru -DryRun
-    #>
-    param(
-        [Parameter(Mandatory = $true, Position = 0)]
-        [string]$Komut,
-
-        [Parameter(Position = 1, ValueFromRemainingArguments = $true)]
-        [string[]]$Argumanlar
-    )
-
-    if ($Komut -cnotmatch '^[A-Za-z][A-Za-z0-9_-]*$' -or -not (Get-Command -Name $Komut -CommandType Function -ErrorAction SilentlyContinue)) {
-        Write-Host "  [!] '$Komut' bu profilde tanimli bir komut degil." -ForegroundColor Yellow
-        return
-    }
-
-    $literal = { param([string]$Value) "'" + $Value.Replace("'", "''") + "'" }
-    $parts = New-Object 'System.Collections.Generic.List[string]'
-    $root = Get-KaanProfileRoot
-    if ($root) { $parts.Add('$env:KAANUTIL_HOME = ' + (& $literal $root) + ';') }
-    $parts.Add('& ' + (& $literal $Komut))
-    foreach ($argument in @($Argumanlar)) {
-        if ([string]::IsNullOrEmpty($argument)) { continue }
-        if ($argument -cmatch '^-[A-Za-z][A-Za-z0-9]*:?$') { $parts.Add($argument) } else { $parts.Add((& $literal $argument)) }
-    }
-    $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes(($parts -join ' ')))
-    $shell = (Get-Process -Id $PID).Path
-
-    try {
-        Start-Process -FilePath $shell -Verb RunAs -ArgumentList @('-NoExit', '-EncodedCommand', $encoded) -ErrorAction Stop | Out-Null
-        Write-Host "  [OK] '$Komut' yonetici penceresinde baslatildi." -ForegroundColor Green
-    } catch {
-        Write-KaanProfileTrace -Scope "Elevation" -Message "yukselt ${Komut}: $($_.Exception.Message)"
-        Write-Host "  [!] Yonetici penceresi acilamadi (UAC reddedildi veya engellendi)." -ForegroundColor Yellow
-    }
-}
-
-function global:vbs-durum       { if (Import-KaanProfileFunction -Name 'Get-KaanVbsHvciStatus') { Get-KaanVbsHvciStatus @args } }
-function global:qos-oyun        { if (Import-KaanProfileFunction -Name 'Set-KaanGamingQoS') { Set-KaanGamingQoS @args } }
-function global:snapshot        { if ((Test-KaanProfileElevated -Command 'snapshot' -Arguments $args) -and (Import-KaanProfileFunction -Name 'New-KaanSystemSnapshot')) { New-KaanSystemSnapshot @args } }
-function global:rollback        { if ((Test-KaanProfileElevated -Command 'rollback' -Arguments $args) -and (Import-KaanProfileFunction -Name 'Restore-KaanSystemSnapshotV2')) { Restore-KaanSystemSnapshotV2 @args } }
-function global:stealer-tara-v2 { if (Import-KaanProfileFunction -Name 'Invoke-KaanStealerSentryV2') { Invoke-KaanStealerSentryV2 @args } }
-
-# DPI & Sansur Yonetimi
-function global:dpi-durum {
-    $svc = Get-Service -Name "GoodbyeDPI_KaanSuite" -ErrorAction SilentlyContinue
-    $status = if ($svc) { [string]$svc.Status } else { "Kurulu Degil" }
-    $driver = @(Get-Service -Name "WinDivert*" -ErrorAction SilentlyContinue)
-    $driverStatus = if ($driver.Count -gt 0) { ($driver | ForEach-Object { "$($_.Name): $($_.Status)" }) -join ", " } else { "Yok" }
-    $stateFile = "$env:ProgramData\KaanToolbox\GoodbyeDPI\kaan-dpi-state.json"
-    $profileName = if (Test-Path $stateFile) {
-        try { (Get-Content $stateFile -Raw -Encoding UTF8 | ConvertFrom-Json).Profile } catch { "Bilinmiyor" }
-    } else { "Bilinmiyor" }
-    Write-Host ""
-    Write-Host "  ==========================================================================" -ForegroundColor Cyan
-    Write-Host "   [DPI & SANSUR DURUMU]" -ForegroundColor White
-    Write-Host "  ==========================================================================" -ForegroundColor Cyan
-    Write-Host ("   * GoodbyeDPI Servisi : {0}" -f $status) -ForegroundColor $(if ($status -eq 'Running') { [ConsoleColor]::Green } else { [ConsoleColor]::Yellow })
-    Write-Host ("   * WinDivert Surucusu : {0}" -f $driverStatus) -ForegroundColor DarkGray
-    Write-Host ("   * Aktif ISP Profili  : {0}" -f $profileName) -ForegroundColor Cyan
-    Write-Host "  ==========================================================================" -ForegroundColor Cyan
-    Write-Host ""
-}
-function global:sansur-tara {
-    # Cagrilan fonksiyonun kendisi yuklenir: Invoke-KaanZapretDpi yuklenip Test-KaanCensorshipStatus
-    # cagrildiginda modul yalniz Invoke-KaanZapretDpi'yi disari verdigi icin komut bulunamiyordu.
-    # KaanUtil klasoru yoksa profil kendi basina temel erisim testini yapar.
-    if (Get-KaanProfileRoot) {
-        if (Import-KaanProfileFunction -Name 'Test-KaanCensorshipStatus') {
-            Write-Host "  [DPI] Filtrelenen uclara baglanti test ediliyor..." -ForegroundColor Cyan
-            Test-KaanCensorshipStatus
-        }
-        return
-    }
-    Write-Host "  [DPI] KaanUtil klasoru yok; temel erisim testi yapiliyor (Discord, Roblox, ECH)..." -ForegroundColor Cyan
-    $testEndpoints = @(
-        @{ Name = "Discord Web"; Url = "https://discord.com" },
-        @{ Name = "Roblox API"; Url = "https://www.roblox.com" },
-        @{ Name = "Cloudflare ECH"; Url = "https://crypto.cloudflare.com/cdn-cgi/trace" }
-    )
-    foreach ($ep in $testEndpoints) {
-        try {
-            $resp = Invoke-WebRequest -Uri $ep.Url -UseBasicParsing -TimeoutSec 3 -ErrorAction Stop
-            Write-Host ("  | {0,-18} : ERISILEBILIR (HTTP {1})" -f $ep.Name, $resp.StatusCode) -ForegroundColor Green
-        } catch {
-            Write-Host ("  | {0,-18} : ENGELLENMIS / ZAMAN ASIMI" -f $ep.Name) -ForegroundColor Yellow
-        }
-    }
-}
-function global:dpi-tara { sansur-tara @args }
-function global:dpi-baslat {
-    param([string]$Profile = "TurkiyeGenel")
-    if ((Test-KaanProfileElevated -Command 'dpi-baslat' -Arguments $args) -and (Import-KaanProfileFunction -Name 'Install-KaanGoodbyeDpi')) {
-        Install-KaanGoodbyeDpi -Profile $Profile
-    }
-}
-function global:dpi-durdur {
-    if ((Test-KaanProfileElevated -Command 'dpi-durdur' -Arguments $args) -and (Import-KaanProfileFunction -Name 'Remove-KaanGoodbyeDpi')) {
-        Remove-KaanGoodbyeDpi
-    }
-}
-
-# Gecikme & DPC & Donanim
-function global:dpc-durum {
-    if (Import-KaanProfileFunction -Name 'Get-KaanHardwareLatencyMetrics') {
-        Get-KaanHardwareLatencyMetrics @args
-    }
-}
-function global:latencymon { dpc-durum @args }
-function global:msi-durum {
-    if (Import-KaanProfileFunction -Name 'Get-KaanMsiDeviceList') {
-        Get-KaanMsiDeviceList @args
-    }
-}
-
-# Siber Guvenlik & Telemetri
-function global:ransom-koru {
-    if ((Test-KaanProfileElevated -Command 'ransom-koru' -Arguments $args) -and (Import-KaanProfileFunction -Name 'Invoke-KaanRansomwareShield')) {
-        Invoke-KaanRansomwareShield @args
-    }
-}
-function global:ransom-geri-al {
-    if ((Test-KaanProfileElevated -Command 'ransom-geri-al' -Arguments $args) -and (Import-KaanProfileFunction -Name 'Undo-KaanRansomwareShield')) {
-        Undo-KaanRansomwareShield @args
-    }
-}
-function global:lolbas-koru {
-    if ((Test-KaanProfileElevated -Command 'lolbas-koru' -Arguments $args) -and (Import-KaanProfileFunction -Name 'Invoke-KaanLolbasShield')) {
-        Invoke-KaanLolbasShield @args
-    }
-}
-function global:lolbas-geri-al {
-    if ((Test-KaanProfileElevated -Command 'lolbas-geri-al' -Arguments $args) -and (Import-KaanProfileFunction -Name 'Undo-KaanLolbasShield')) {
-        Undo-KaanLolbasShield @args
-    }
-}
-function global:sysmon-durum {
-    if (Import-KaanProfileFunction -Name 'Get-KaanSysmonStatus') {
-        Get-KaanSysmonStatus @args
-    }
-}
-function global:browser-koru {
-    if (Import-KaanProfileFunction -Name 'Invoke-KaanBrowserSessionShield') {
-        Invoke-KaanBrowserSessionShield @args
-    }
-}
-function global:browser-geri-al {
-    if ((Test-KaanProfileElevated -Command 'browser-geri-al' -Arguments $args) -and (Import-KaanProfileFunction -Name 'Undo-KaanBrowserSessionShield')) {
-        Undo-KaanBrowserSessionShield @args
-    }
-}
-function global:canary-koru {
-    if ((Test-KaanProfileElevated -Command 'canary-koru' -Arguments $args) -and (Import-KaanProfileFunction -Name 'Invoke-KaanCanaryShield')) {
-        Invoke-KaanCanaryShield @args
-    }
-}
-function global:canary-geri-al {
-    if ((Test-KaanProfileElevated -Command 'canary-geri-al' -Arguments $args) -and (Import-KaanProfileFunction -Name 'Undo-KaanCanaryShield')) {
-        Undo-KaanCanaryShield @args
-    }
-}
-function global:vpn-guard-baslat {
-    if ((Test-KaanProfileElevated -Command 'vpn-guard-baslat' -Arguments $args) -and (Import-KaanProfileFunction -Name 'Register-KaanVpnGuard')) {
-        Register-KaanVpnGuard @args
-    }
-}
-function global:vpn-guard-kapat {
-    if ((Test-KaanProfileElevated -Command 'vpn-guard-kapat' -Arguments $args) -and (Import-KaanProfileFunction -Name 'Undo-KaanVpnGuard')) {
-        Undo-KaanVpnGuard @args
-    }
-}
-function global:recall-koru {
-    if ((Test-KaanProfileElevated -Command 'recall-koru' -Arguments $args) -and (Import-KaanProfileFunction -Name 'Invoke-KaanRecallShield')) {
-        Invoke-KaanRecallShield @args
-    }
-}
-function global:recall-geri-al {
-    if ((Test-KaanProfileElevated -Command 'recall-geri-al' -Arguments $args) -and (Import-KaanProfileFunction -Name 'Undo-KaanRecallShield')) {
-        Undo-KaanRecallShield @args
-    }
-}
-function global:msi-ayarla {
-    if ((Test-KaanProfileElevated -Command 'msi-ayarla' -Arguments $args) -and (Import-KaanProfileFunction -Name 'Enable-KaanMsiMode')) {
-        Enable-KaanMsiMode -Priority "High" @args
-    }
-}
-function global:msi-geri-al {
-    if ((Test-KaanProfileElevated -Command 'msi-geri-al' -Arguments $args) -and (Import-KaanProfileFunction -Name 'Restore-KaanMsiMode')) {
-        Restore-KaanMsiMode @args
-    }
-}
-function global:gecikme-optimize {
-    if ((Test-KaanProfileElevated -Command 'gecikme-optimize' -Arguments $args) -and (Import-KaanProfileFunction -Name 'Set-KaanGamingLatency')) {
-        Set-KaanGamingLatency @args
-    }
-}
-function global:gecikme-opt { gecikme-optimize @args }
-function global:gecikme-geri-al {
-    if ((Test-KaanProfileElevated -Command 'gecikme-geri-al' -Arguments $args) -and (Import-KaanProfileFunction -Name 'Undo-KaanGamingLatency')) {
-        Undo-KaanGamingLatency @args
-    }
-}
-function global:telemetri-kapat {
-    if ((Test-KaanProfileElevated -Command 'telemetri-kapat' -Arguments $args) -and (Import-KaanProfileFunction -Name 'Disable-KaanOsTelemetry')) {
-        Disable-KaanOsTelemetry @args
-    }
-}
-function global:telemetri { telemetri-kapat @args }
-
-# Oturum Anahtari Korumasi (Discord / Telegram Desktop / Session)
-function global:token-koru {
-    if ((Test-KaanProfileElevated -Command 'token-koru' -Arguments $args) -and (Import-KaanProfileFunction -Name 'Invoke-KaanDiscordTokenProtector')) {
-        Invoke-KaanDiscordTokenProtector @args
-    }
-}
-function global:token-geri-al {
-    if ((Test-KaanProfileElevated -Command 'token-geri-al' -Arguments $args) -and (Import-KaanProfileFunction -Name 'Undo-KaanDiscordTokenProtector')) {
-        Undo-KaanDiscordTokenProtector @args
-    }
-}
-function global:token-durum {
-    # Salt okunur. SACL ve Guvenlik gunlugu yonetici ister; standart kabukta o alanlar
-    # 'okunamadi' gorunur, komut yine calisir.
-    if (-not (Import-KaanProfileFunction -Name 'Invoke-KaanDiscordTokenProtector')) { return }
-    $status = Invoke-KaanDiscordTokenProtector -Status
-    Write-Host ""
-    Write-Host "  [OTURUM ANAHTARI KORUMASI]" -ForegroundColor DarkCyan
-    if ([int]$status.TargetCount -eq 0) {
-        Write-Host "   Discord, Telegram Desktop veya Session kurulu degil." -ForegroundColor DarkGray
-        return
-    }
-    foreach ($folder in @($status.Folders)) {
-        $izin = if ($folder.Hardened -eq $true) { 'daraltilmis' } elseif ($folder.Hardened -eq $false) { 'VARSAYILAN' } else { 'okunamadi' }
-        $denetim = if ($folder.Audited -eq $true) { 'acik' } elseif ($folder.Audited -eq $false) { 'KAPALI' } else { 'okunamadi (yonetici gerekir)' }
-        $renk = if ($folder.Hardened -eq $true -and $folder.Audited -eq $true) { 'Green' } else { 'Yellow' }
-        Write-Host ("   * {0,-17}: izin {1}, okuma denetimi {2}" -f $folder.App, $izin, $denetim) -ForegroundColor $renk
-    }
-    $politika = if ($status.AuditPolicyOn -eq $true) { 'acik' } elseif ($status.AuditPolicyOn -eq $false) { 'KAPALI (okumalar kaydedilmez)' } else { 'okunamadi' }
-    Write-Host ("   * Dosya sistemi denetimi: {0}" -f $politika) -ForegroundColor Gray
-    if (-not $status.EventsRead) {
-        Write-Host "   * Guvenlik gunlugu okunamadi (yonetici kabugu gerekir)." -ForegroundColor DarkGray
-    } elseif ([int]$status.UnexpectedReadCount -eq 0) {
-        Write-Host "   * Son 7 gunde istemci disi okuma yok." -ForegroundColor Green
-    } else {
-        Write-Host ("   * Son 7 gunde {0} beklenmeyen okuma (olay 4663):" -f $status.UnexpectedReadCount) -ForegroundColor Red
-        foreach ($read in @($status.UnexpectedReads)) {
-            Write-Host ("     {0:yyyy-MM-dd HH:mm}  {1,-17} {2}" -f $read.Time, $read.App, $read.Process) -ForegroundColor Red
-        }
-    }
-    Write-Host ""
-}
-
-# MMCSS 'Games' Profili (rekabetci oyun onceligi)
-function global:mmcss-ayar {
-    if ((Test-KaanProfileElevated -Command 'mmcss-ayar' -Arguments $args) -and (Import-KaanProfileFunction -Name 'Set-KaanMmcssTuning')) {
-        Set-KaanMmcssTuning @args
-    }
-}
-function global:mmcss-sifirla {
-    if ((Test-KaanProfileElevated -Command 'mmcss-sifirla' -Arguments $args) -and (Import-KaanProfileFunction -Name 'Restore-KaanMmcssTuning')) {
-        Restore-KaanMmcssTuning @args
-    }
-}
-
-# Canli Guvenlik Paneli (konsol). GUI'deki Update-KaanSecurityHudPanel pencere ve arka plan
-# runspace'i ister; burada ayni veri ayni fonksiyonlarla okunup konsola basilir. Salt okunur.
-function global:guvenlik-hud {
-    if (-not (Import-KaanProfileFunction -Name 'Get-KaanSecurityHudSnapshot')) { return }
-    if (-not (Import-KaanProfileFunction -Name 'ConvertTo-KaanSecurityHudState')) { return }
-    $state = ConvertTo-KaanSecurityHudState -Snapshot (Get-KaanSecurityHudSnapshot)
-    $labels = @{ Sysmon = 'Sysmon'; Asr = 'ASR'; Canary = 'Canary'; Token = 'Oturum' }
-    Write-Host ""
-    Write-Host "  [CANLI GUVENLIK PANELI]" -ForegroundColor DarkCyan
-    foreach ($badge in @($state.Badges)) {
-        $mark = '[?]'
-        $color = 'DarkGray'
-        if ($badge.State -eq 'Ok') { $mark = '[+]'; $color = 'Green' }
-        elseif ($badge.State -eq 'Bad') { $mark = '[X]'; $color = 'Red' }
-        $label = if ($labels.ContainsKey([string]$badge.Key)) { $labels[[string]$badge.Key] } else { [string]$badge.Key }
-        Write-Host ("   {0} {1,-7}: {2}" -f $mark, $label, $badge.Text) -ForegroundColor $color
-        if ($badge.State -ne 'Ok' -and $badge.Tip) { Write-Host ("         {0}" -f $badge.Tip) -ForegroundColor DarkGray }
-    }
-    Write-Host ("   {0}" -f $state.SummaryText) -ForegroundColor Gray
-    Write-Host ""
-}
 
 # Port ve Ag Araclar (findport / killport / flushdns / myip)
 function global:killport {
@@ -3043,6 +3009,7 @@ function global:flushdns {
         }
     }
 }
+
 function global:dns-temizle { flushdns }
 
 function global:myip {
@@ -3072,6 +3039,7 @@ function global:myip {
         }
     }
 }
+
 function global:benim-ip { myip }
 
 # YouTube Indirici (Indirilenler / Downloads klasorune kaydeder)
@@ -3103,313 +3071,13 @@ function global:ytmp3 {
     & $ytdlp.Source -P $dlDir -x --audio-format mp3 --audio-quality 0 $Url
 }
 
-# [FREELLM] Tekil FreeLLM / Failover CLI
-function global:freellm {
-    <#
-    .SYNOPSIS
-        Tek komutla yerel FreeLLMAPI servisini yonetir veya sifir-port failover motoruna soru sorar.
-    .DESCRIPTION
-        Profilde iki ayri global:freellm tanimi olamaz: PowerShell son tanimi
-        sessizce oncekini ezer. Bu tekil fonksiyon start/stop/open gibi servis
-        komutlarini ve chat/models/health/status gibi sifir-port komutlarini
-        ayni sozlesmede toplar.
-    #>
-    [CmdletBinding()]
-    param(
-        [Parameter(Position = 0)]
-        [string]$Subcommand,
+#endregion
 
-        [Parameter(Position = 1, ValueFromRemainingArguments = $true)]
-        [string[]]$RemainingArgs,
-
-        [Parameter(ValueFromPipeline = $true)]
-        [psobject]$InputObject
-    )
-
-    begin {
-        $pipelineData = New-Object System.Collections.Generic.List[string]
-    }
-    process {
-        if ($null -ne $InputObject) {
-            $pipelineData.Add(($InputObject | Out-String).TrimEnd())
-        }
-    }
-    end {
-        $apiUrl = "http://localhost:3001"
-    $appDir = $null
-    $nodeCmd = Get-Command node.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
-    $nodePath = if ($nodeCmd) { $nodeCmd.Source } elseif (Test-Path 'C:\Program Files\nodejs\node.exe') { 'C:\Program Files\nodejs\node.exe' } else { 'node' }
-    $mcpServer = $null
-    # Once ortam degiskeni, sonra tasinabilir kullanici yollari, en sonda bu
-    # makineye ozgu eski sabit yollar. Sabit surucu harfi TASINABILIR DEGILDIR;
-    # baska bir makinede sessizce bulunamaz.
-    $mcpCandidates = @()
-    if ($env:KAAN_MCP_SERVER) { $mcpCandidates += $env:KAAN_MCP_SERVER }
-    if ($env:KAAN_MCP_ROOT)   { $mcpCandidates += (Join-Path $env:KAAN_MCP_ROOT 'multi_provider_failover_mcp.js') }
-    $mcpCandidates += @(
-        (Join-Path $env:LOCALAPPDATA 'MCP\multi_provider_failover_mcp.js'),
-        (Join-Path $env:USERPROFILE  '.mcp\multi_provider_failover_mcp.js'),
-        'C:\MCP\multi_provider_failover_mcp.js',
-        'D:\MCP\multi_provider_failover_mcp.js'
-    )
-    foreach ($c in $mcpCandidates) {
-        if (Test-Path $c -PathType Leaf) { $mcpServer = $c; break }
-    }
-    if (-not $mcpServer) {
-        $hermesCwd = if ($env:HERMES_HOME) { $env:HERMES_HOME } else { $env:USERPROFILE }
-        # "$hermesCwd\ MCP\..." icindeki BASTAKI BOSLUK bir yazim hatasiydi: boyle
-        # bir dizin olusmaz, yani o aday HICBIR ZAMAN eslesemezdi.
-        $fallbackPaths = @(
-            (Join-Path $hermesCwd '.hermes\mcp\multi_provider_failover_mcp.js'),
-            (Join-Path $hermesCwd 'MCP\multi_provider_failover_mcp.js')
-        )
-        foreach ($p in $fallbackPaths) {
-            if (Test-Path $p -PathType Leaf) { $mcpServer = $p; break }
-        }
-    }
-    if (-not $mcpServer) {
-        Write-Verbose "[freellm] multi_provider_failover_mcp.js bulunamadi; MCP tabanli komutlar calismayi bilir."
-    }
-
-    # FreeLLMAPI yerel uygulama dizini coklu profil konumlarinda ara
-    $appDirCandidates = @(
-        (Join-Path ([Environment]::GetFolderPath('UserProfile')) ".gemini\antigravity\scratch\freellmapi"),
-        (Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) "freellmapi"),
-        (Join-Path ([Environment]::GetFolderPath('UserProfile')) ".freellmapi")
-    )
-    $appDirFound = $null
-    foreach ($d in $appDirCandidates) {
-        if (Test-Path $d -PathType Container) { $appDirFound = $d; break }
-    }
-    if ($appDirFound) { $appDir = $appDirFound }
-
-    function Invoke-KaanFreeLlmJsonRpc {
-        param([string]$ToolName, [hashtable]$Arguments = @{})
-        if (-not $mcpServer -or -not (Test-Path -LiteralPath $mcpServer)) {
-            Write-Host "  [!] multi_provider_failover_mcp.js bulunamadi. MCP sunucusu tanimli degil." -ForegroundColor Yellow
-            return $null
-        }
-        $payload = @{ jsonrpc = '2.0'; id = 1; method = 'tools/call'; params = @{ name = $ToolName; arguments = $Arguments } } | ConvertTo-Json -Depth 8 -Compress
-        $global:LASTEXITCODE = 0
-        $raw = & $nodePath -e @'
-const { spawnSync } = require('node:child_process');
-const payload = process.argv[1];
-const server = process.argv[2];
-const child = spawnSync('node', [server], { input: payload + '\n', encoding: 'utf8', timeout: 120000 });
-if (child.error) { console.error(child.error.message); process.exit(1); }
-if (child.status !== 0) { process.stderr.write(child.stderr || ''); process.exit(child.status || 1); }
-const lines = (child.stdout || '').trim().split(/\r?\n/).filter(Boolean);
-for (const line of lines) {
-  const msg = JSON.parse(line);
-  if (msg.id !== 1) continue;
-  if (msg.error) { console.error(msg.error.message || JSON.stringify(msg.error)); process.exit(2); }
-  const content = msg.result && msg.result.content && msg.result.content[0] ? msg.result.content[0].text : '';
-  const meta = msg.result ? msg.result._meta : null;
-  console.log(JSON.stringify({ content, meta }));
-  process.exit(0);
-}
-process.exit(3);
-'@ $payload $mcpServer
-        if ($LASTEXITCODE -ne 0) { return $null }
-        try { return ($raw | ConvertFrom-Json -ErrorAction Stop) } catch { return $null }
-    }
-
-    if (-not $Subcommand -and -not $RemainingArgs -and $pipelineData.Count -eq 0) { $Subcommand = 'help' }
-    $query = if ($RemainingArgs) { ($RemainingArgs -join ' ').Trim() } else { '' }
-    if ($Subcommand -and $Subcommand -notin @('start', 'stop', 'restart', 'open', 'models', 'health', 'status', 'help', 'chat', 'say')) {
-        $query = if ($query) { "$Subcommand $query" } else { $Subcommand }
-        $Subcommand = 'chat'
-    }
-    if ($pipelineData.Count -gt 0) {
-        $pipedText = ($pipelineData -join "`n").Trim()
-        $query = if ($query) { "$query`n`n--- [Dosya / Girdi Metni] ---`n$pipedText" } else { $pipedText }
-        if ($Subcommand -notin @('start', 'stop', 'restart', 'open', 'models', 'health', 'status')) {
-            $Subcommand = 'chat'
-        }
-    }
-
-    switch ($Subcommand) {
-        'start' {
-            $existing = Get-NetTCPConnection -LocalPort 3001 -State Listen -ErrorAction SilentlyContinue
-            if ($existing) { Write-Host "  [OK] FreeLLMAPI zaten calisiyor (Port 3001)." -ForegroundColor Green; return $true }
-            if (-not (Test-Path $appDir)) { Write-Host "  [!] FreeLLMAPI dizini bulunamadi: $appDir" -ForegroundColor Red; return $false }
-            Start-Process -FilePath $nodePath -ArgumentList "server/dist/index.js" -WorkingDirectory $appDir -WindowStyle Hidden
-            Write-Host "  [OK] FreeLLMAPI arka planda baslatildi: $apiUrl" -ForegroundColor Green
-            return $true
-        }
-        'stop' {
-            $existing = Get-NetTCPConnection -LocalPort 3001 -ErrorAction SilentlyContinue
-            if ($existing) {
-                $existing | ForEach-Object { Stop-Process -Id $_.OwningProcess -Force -ErrorAction SilentlyContinue }
-                Write-Host "  [OK] FreeLLMAPI servisi durduruldu." -ForegroundColor Yellow
-            } else {
-                Write-Host "  FreeLLMAPI zaten calismiyor." -ForegroundColor DarkGray
-            }
-            return $true
-        }
-        'restart' { freellm stop | Out-Null; Start-Sleep -Seconds 1; return (freellm start) }
-        'open' { Start-Process $apiUrl; return $true }
-        'models' {
-            Write-Host "`n  [FreeLLM] Ucretsiz model katalog ozeti:" -ForegroundColor Cyan
-            if (Test-Path (Join-Path $appDir 'server\data\freeapi.db')) {
-                & $nodePath -e @'
-const { DatabaseSync } = require('node:sqlite');
-const db = new DatabaseSync(process.argv[1]);
-const rows = db.prepare('SELECT platform, model_id, display_name, intelligence_rank, context_window FROM models WHERE enabled=1 ORDER BY intelligence_rank ASC LIMIT 15').all();
-for (const r of rows) console.log('  * [' + r.platform + '] ' + (r.display_name || r.model_id) + ' (Rank: ' + r.intelligence_rank + ', Context: ' + r.context_window + ')');
-'@ (Join-Path $appDir 'server\data\freeapi.db')
-            } else {
-                Write-Host "  Katalog veritabani bulunamadi." -ForegroundColor Yellow
-            }
-            return $true
-        }
-        'health' {
-            $res = Invoke-KaanFreeLlmJsonRpc -ToolName 'test_all_providers'
-            if ($res) { Write-Host $res.content -ForegroundColor Cyan; return $true }
-            return $false
-        }
-        'status' {
-            $conn = Get-NetTCPConnection -LocalPort 3001 -State Listen -ErrorAction SilentlyContinue
-            Write-Host ("`n  FreeLLMAPI servis durumu: {0}" -f $(if ($conn) { 'AKTIF (Port 3001)' } else { 'KAPALI' })) -ForegroundColor $(if ($conn) { [ConsoleColor]::Green } else { [ConsoleColor]::Yellow })
-            $res = Invoke-KaanFreeLlmJsonRpc -ToolName 'get_failover_status'
-            if ($res) { Write-Host $res.content -ForegroundColor Cyan }
-            return $true
-        }
-        { $_ -in @('chat', 'say') } {
-            if ([string]::IsNullOrWhiteSpace($query)) { $query = Read-Host "  Soru / Prompt" }
-            if ([string]::IsNullOrWhiteSpace($query)) { return $false }
-            Write-Host "`n  [FreeLLM Yanitliyor...]`n" -ForegroundColor DarkCyan
-            $res = Invoke-KaanFreeLlmJsonRpc -ToolName 'chat_completion' -Arguments @{ prompt = $query; provider = 'freellm' }
-            if (-not $res -and -not [string]::IsNullOrWhiteSpace($env:OPENROUTER_API_KEY)) {
-                Write-Host "  [OpenRouter API Fallback (openai/gpt-6-luna-pro)]..." -ForegroundColor Cyan
-                try {
-                    $body = @{
-                        model = "openai/gpt-6-luna-pro"
-                        messages = @(@{ role = "user"; content = $query })
-                    } | ConvertTo-Json -Depth 5
-                    $resp = Invoke-RestMethod -Uri "https://openrouter.ai/api/v1/chat/completions" `
-                        -Method Post `
-                        -Headers @{ "Authorization" = "Bearer $env:OPENROUTER_API_KEY"; "Content-Type" = "application/json" } `
-                        -Body $body `
-                        -TimeoutSec 30
-                    if ($resp.choices -and $resp.choices[0].message) {
-                        Write-Host $resp.choices[0].message.content -ForegroundColor Green
-                        Write-Host ("`n--- [OpenRouter | Model: {0}] ---" -f $resp.model) -ForegroundColor DarkGray
-                        return $true
-                    }
-                } catch {
-                    Write-KaanProfileTrace -Scope "OpenRouterFallback" -Message "OpenRouter API hatasi: $($_.Exception.Message)"
-                }
-            }
-            if (-not $res) { Write-Host "  [!] FreeLLM / OpenRouter istegi basarisiz." -ForegroundColor Red; return $false }
-            Write-Host $res.content -ForegroundColor Green
-            if ($res.meta) { Write-Host ("`n--- [{0} | Model: {1}{2}] ---" -f $res.meta.provider, $res.meta.model, $(if ($res.meta.cached) { ' | CACHED' } else { '' })) -ForegroundColor DarkGray }
-            return $true
-        }
-        default {
-            Write-Host "`n  ==========================================================================" -ForegroundColor Cyan
-            Write-Host "   FreeLLM / Failover CLI" -ForegroundColor White
-            Write-Host "  ==========================================================================" -ForegroundColor Cyan
-            Write-Host "   * freellm <soru>     : Tek seferlik soru sorar" -ForegroundColor Yellow
-            Write-Host "   * freellm status     : Servis + failover durumunu gosterir" -ForegroundColor Yellow
-            Write-Host "   * freellm models     : Ucretsiz model katalogunu listeler" -ForegroundColor Yellow
-            Write-Host "   * freellm health     : Saglayici sagligini test eder" -ForegroundColor Yellow
-            Write-Host "   * freellm start/stop : FreeLLMAPI port 3001 servisini yonetir" -ForegroundColor Yellow
-            Write-Host "   * freellm open       : Dashboard'u acar" -ForegroundColor Yellow
-            Write-Host "  ==========================================================================" -ForegroundColor Cyan
-            return $true
-        }
-    }
-    }
-}
-# Kisa ad; boru hatti girdisi de iletilir: Get-Content log.txt | ai ozetle
-function global:ai { $input | freellm @args }
-
-# [WAU] Winget Otomatik Arka Plan Guncelleme Yoneticisi
-function global:wau {
-    <#
-    .SYNOPSIS
-        Winget Otomatik Arka Plan Guncelleme Yoneticisi.
-    #>
-    param([ValidateSet('status', 'enable', 'disable', 'run', 'log')][string]$Action = 'status')
-    $taskName = "KaanUtil-Winget-AutoUpdate"
-    switch ($Action) {
-        'enable' {
-            $logDir = "$env:ProgramData\KaanToolbox\Logs"
-            if (-not (Test-Path $logDir)) { New-Item -ItemType Directory -Path $logDir -Force | Out-Null }
-            $logFile = Join-Path $logDir "WingetAutoUpdate.log"
-            $logFileEscaped = $logFile.Replace("'", "''")
-            $cmdArgs = "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -Command `"Start-Transcript -Path '$logFileEscaped' -Append; winget upgrade --all --include-unknown --accept-package-agreements --accept-source-agreements --silent --disable-interactivity; Stop-Transcript`""
-            $taskAction = New-ScheduledTaskAction -Execute "powershell.exe" -Argument $cmdArgs
-            $trigger = New-ScheduledTaskTrigger -Daily -At 12:00
-            $principal = New-ScheduledTaskPrincipal -UserId ([System.Security.Principal.WindowsIdentity]::GetCurrent().Name) -LogonType Interactive -RunLevel Highest
-            $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable
-            Register-ScheduledTask -TaskName $taskName -Action $taskAction -Trigger $trigger -Principal $principal -Settings $settings -Force | Out-Null
-            Write-Host "  [OK] Gunluk Winget otomatik guncelleme aktif edildi (Her gun 12:00)." -ForegroundColor Green
-        }
-        'disable' {
-            Unregister-ScheduledTask -TaskName $taskName -Confirm:$false -ErrorAction SilentlyContinue
-            Write-Host "  [OK] Otomatik guncelleme gorevi kaldirildi." -ForegroundColor Green
-        }
-        'run' {
-            Start-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue
-            Write-Host "  [OK] Arka plan guncellemesi baslatildi." -ForegroundColor Green
-        }
-        'log' {
-            $logFile = "$env:ProgramData\KaanToolbox\Logs\WingetAutoUpdate.log"
-            if (Test-Path $logFile) { Get-Content $logFile -Tail 30 } else { Write-Host "Henuz log kaydi yok." -ForegroundColor Yellow }
-        }
-        default {
-            $task = Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue
-            Write-Host ("  | WAU Gorev Durumu: {0} (Yonetim: wau enable | wau disable | wau run | wau log)" -f $(if ($task) { 'AKTIF' } else { 'DEVRE DISI' })) -ForegroundColor Cyan
-        }
-    }
-}
-
+#region [6] Fast JSON Engine
 # ==============================================================================
-#  KAANUTIL & KAANGUI: HIZLI BASLATICI KISAYOLLARI
+#  [6] FAST JSON ENGINE
+#  jsonmin / jsonschema / fastjson (Python, jq) ve pyreap (onayli Python sureci temizligi).
 # ==============================================================================
-# KaanUtil klasoru: kaanutil baslaticisi ve Import-KaanProfileFunction ayni listeyi kullanir.
-# Get-KaanProfileRoot profilin basinda (bolum [4.1]) tanimlidir; burada tekrar tanimlama gerek yok.
-
-function global:kaanutil {
-    <#
-    .SYNOPSIS
-        KaanUtil baslaticisini veya TUI/GUI komutlarini dogrudan calistirir.
-    #>
-    param(
-        [Parameter(ValueFromRemainingArguments = $true)]
-        [string[]]$Arguments
-    )
-    $targetDir = Get-KaanProfileRoot
-
-    if (-not $targetDir) {
-        Write-Host "  [HATA] KaanUtil calisma dizini bulunamadi." -ForegroundColor Red
-        return
-    }
-
-    $startPs1 = Join-Path $targetDir "Start-KaanUtil.ps1"
-    $cmdLauncher = Join-Path $targetDir "KaanUtil-Baslat.cmd"
-
-    # Eger arguman verildiyse (orn: -Gui, -Terminal) dogrudan PowerShell baslaticisini kullan
-    if ($Arguments -and $Arguments.Count -gt 0) {
-        if (Test-Path -LiteralPath $startPs1) {
-            & $startPs1 @Arguments
-            return
-        }
-    } else {
-        # Konsol TUI / Menü kipi
-        if (Test-Path -LiteralPath $cmdLauncher) {
-            & cmd.exe /c "`"$cmdLauncher`""
-            return
-        } elseif (Test-Path -LiteralPath $startPs1) {
-            & $startPs1 -Gui
-            return
-        }
-    }
-    Write-Host "  [HATA] KaanUtil baslaticisi bulunamadi." -ForegroundColor Red
-}
-function global:kaangui { kaanutil -Gui }
 
 # ==============================================================================
 #  FAST JSON ENGINE & PYTHON ARACLARI (jsonmin / jsonschema / fastjson / pyreap)
@@ -3559,6 +3227,497 @@ function global:pyreap {
     }
     Write-Host ("  {0}/{1} Python sureci sonlandirildi." -f $stopped, $candidates.Count) -ForegroundColor Cyan
 }
+
+#endregion
+
+#region [7] KaanUtil Lazy-Load Bridge
+# ==============================================================================
+#  [7] KAANUTIL LAZY-LOAD BRIDGE
+#  KaanUtil kok dizini cozumleyici, Import-KaanProfileFunction ile istek uzerine yukleme, yonetici denetimi ve KaanUtil kisayollari (snapshot, rollback, dpi-durum, vpn-guard, ...), kaanutil / kaangui baslaticilari.
+# ==============================================================================
+
+function global:Get-KaanProfileShellFolder {
+    # [Environment]::GetFolderPath yonlendirilmis (OneDrive) konumu verir; USERPROFILE\Desktop vermez.
+    param([Parameter(Mandatory = $true)][ValidateSet('Desktop', 'MyDocuments')][string]$Name)
+    try { return [Environment]::GetFolderPath($Name) } catch { return $null }
+}
+
+# -- KaanUtil Kök Dizin Çözümleyici (drivermanager, kaanutil, Import-KaanProfileFunction kullanir;
+#    fonksiyonlar cagri aninda cozuldugu icin dosyadaki yeri onemli degildir)
+function global:Get-KaanProfileRoot {
+    # KAANUTIL_HOME ile ezilebilir; Desktop, Downloads, LocalAppData ve PSScriptRoot taranir.
+    # Ilk VAR OLAN klasor degil, gercekten KaanUtil olan klasor dondurulur: profil
+    # $PROFILE olarak kopyalandiginda $PSScriptRoot Documents\PowerShell olur ve var
+    # oldugu icin secilirse Import-KaanProfileFunction "functions\ bulunamadi" der.
+    $candidateDirs = @()
+    if ($env:KAANUTIL_HOME) { $candidateDirs += $env:KAANUTIL_HOME }
+    $candidateDirs += @(
+        (Join-Path $env:USERPROFILE 'Desktop\KaanUtil'),
+        (Join-Path $env:USERPROFILE 'Desktop\kaanutil'),
+        (Join-Path $env:USERPROFILE 'Downloads\KaanUtil\KaanUtil'),
+        (Join-Path $env:USERPROFILE 'Downloads\KaanUtil'),
+        (Join-Path $env:USERPROFILE 'Desktop\Kaan Proje\kaanutil'),
+        (Join-Path $env:LOCALAPPDATA 'KaanUtil')
+    )
+    # Masaustu / Belgeler OneDrive'a yonlendirilmis olabilir (OneDrive\Desktop, OneDrive\Masaüstü):
+    # USERPROFILE\Desktop o zaman bos kalir. Kabuk klasoru gercek konumu verir.
+    $shellDesktop = Get-KaanProfileShellFolder -Name 'Desktop'
+    $shellDocuments = Get-KaanProfileShellFolder -Name 'MyDocuments'
+    if (-not [string]::IsNullOrWhiteSpace($shellDesktop)) {
+        $candidateDirs += @((Join-Path $shellDesktop 'KaanUtil'), (Join-Path $shellDesktop 'kaanutil'), (Join-Path $shellDesktop 'Kaan Proje\kaanutil'))
+    }
+    if (-not [string]::IsNullOrWhiteSpace($shellDocuments)) {
+        $candidateDirs += (Join-Path $shellDocuments 'KaanUtil')
+    }
+    if ($PSScriptRoot) {
+        $candidateDirs += $PSScriptRoot
+        $candidateDirs += (Split-Path $PSScriptRoot -Parent)
+    }
+    foreach ($cand in $candidateDirs) {
+        if (-not [string]::IsNullOrWhiteSpace($cand) -and (Test-Path -LiteralPath (Join-Path $cand 'functions') -PathType Container)) {
+            return (Resolve-Path -LiteralPath $cand).Path
+        }
+    }
+    foreach ($cand in $candidateDirs) {
+        if (-not [string]::IsNullOrWhiteSpace($cand) -and (Test-Path -LiteralPath (Join-Path $cand 'Start-KaanUtil.ps1') -PathType Leaf)) {
+            return (Resolve-Path -LiteralPath $cand).Path
+        }
+    }
+    return $null
+}
+
+# ==============================================================================
+#  KAANUTIL V2 ILERI DUZEY KOMUT KISAYOLLARI
+# ==============================================================================
+# Bu profil tek basina profile.ps1 olarak kopyalanir (ISO kurulumu, Ozellikler sekmesi); bu
+# kisayollarin cagirdigi KaanUtil fonksiyonlari burada TANIMLI DEGILDIR ve onceki surumde her
+# kabukta "komut bulunamadi" veriyordu. Ilk cagrida fonksiyon, cagirdigi KaanUtil
+# fonksiyonlariyla birlikte KaanUtil klasorunun functions\ agacindan tek bir modul olarak
+# yuklenir. Dosyalar derlenmis paketteki gibi metin olarak okunur.
+function global:Import-KaanProfileFunction {
+    param([Parameter(Mandatory = $true)][string]$Name)
+
+    if (Get-Command -Name $Name -CommandType Function -ErrorAction SilentlyContinue) { return $true }
+
+    $root = Get-KaanProfileRoot
+    $functionsDir = if ($root) { Join-Path $root 'functions' } else { $null }
+    if (-not $functionsDir -or -not (Test-Path -LiteralPath $functionsDir -PathType Container)) {
+        Write-Host "  [HATA] $Name icin KaanUtil kaynak klasoru (functions\) bulunamadi. KAANUTIL_HOME degiskenini KaanUtil klasorune ayarlayin." -ForegroundColor Red
+        return $false
+    }
+
+    # Dizin: fonksiyon adi -> onu TANIMLAYAN dosya. Yalniz dosya adina bakmak yetmez: Set-KaanPolicyBundle
+    # ve Get-KaanBackupRoot Invoke-KaanWindowsPolish.ps1 icinde, Test-KaanCensorshipStatus
+    # Invoke-KaanZapretDpi.ps1 icindedir; dosya adi dizini bunlari cozemedigi icin gecikme-optimize,
+    # sansur-tara ve recall-geri-al "taninmiyor" hatasiyla dusuyordu. Dosya adi yine onceliklidir.
+    # Dizin oturum boyunca saklanir; aranan ad yoksa (yeni eklenmis dosya) bir kez yeniden kurulur.
+    # OrdinalIgnoreCase: 5.1'de @{} anahtarlari tr-TR ile katlanir ve I/i iceren ad bulunamazdi.
+    $buildIndex = {
+        $map = New-Object 'System.Collections.Generic.Dictionary[string,string]' ([StringComparer]::OrdinalIgnoreCase)
+        $files = @(Get-ChildItem -LiteralPath $functionsDir -Recurse -Filter '*.ps1' -File -ErrorAction SilentlyContinue)
+        foreach ($file in $files) { $map[$file.BaseName] = $file.FullName }
+        $definition = [regex]::new('(?m)^[ \t]*function[ \t]+(?:global:|script:)?([A-Za-z][\w-]*)', [System.Text.RegularExpressions.RegexOptions]::CultureInvariant)
+        foreach ($file in $files) {
+            foreach ($match in $definition.Matches([IO.File]::ReadAllText($file.FullName))) {
+                if (-not $map.ContainsKey($match.Groups[1].Value)) { $map[$match.Groups[1].Value] = $file.FullName }
+            }
+        }
+        $global:KaanProfileFunctionIndex = [pscustomobject]@{ Root = $functionsDir; Map = $map }
+    }
+    $cache = $global:KaanProfileFunctionIndex
+    if ($null -eq $cache -or -not [string]::Equals([string]$cache.Root, $functionsDir, [StringComparison]::OrdinalIgnoreCase) -or -not $cache.Map.ContainsKey($Name)) {
+        & $buildIndex
+    }
+    $index = $global:KaanProfileFunctionIndex.Map
+    if (-not $index.ContainsKey($Name)) {
+        Write-Host "  [HATA] $Name bu KaanUtil klasorunde yok: $functionsDir" -ForegroundColor Red
+        return $false
+    }
+
+    try {
+        $sources = New-Object 'System.Collections.Generic.List[string]'
+        $seen = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
+        $queue = New-Object 'System.Collections.Generic.Queue[string]'
+        $queue.Enqueue($index[$Name])
+        while ($queue.Count -gt 0) {
+            $path = $queue.Dequeue()
+            if (-not $seen.Add($path)) { continue }
+            $text = [IO.File]::ReadAllText($path)
+            $tokens = $null
+            $parseErrors = $null
+            $ast = [System.Management.Automation.Language.Parser]::ParseInput($text, [ref]$tokens, [ref]$parseErrors)
+            if ($parseErrors -and $parseErrors.Count -gt 0) { throw "$path ayristirilamadi: $($parseErrors[0].Message)" }
+            $sources.Add($text)
+            foreach ($command in $ast.FindAll({ param($node) $node -is [System.Management.Automation.Language.CommandAst] }, $true)) {
+                $commandName = $command.GetCommandName()
+                if ($commandName -and $index.ContainsKey($commandName)) { $queue.Enqueue($index[$commandName]) }
+            }
+        }
+
+        $module = New-Module -Name "KaanUtil.$Name" -ArgumentList @($sources.ToArray(), $Name) -ScriptBlock {
+            param([string[]]$Sources, [string]$Export)
+            foreach ($source in $Sources) { . ([scriptblock]::Create($source)) }
+            Export-ModuleMember -Function $Export
+        }
+        Import-Module -ModuleInfo $module -Global -Force
+    } catch {
+        Write-KaanProfileTrace -Scope "KaanCommand" -Message "$Name yuklenemedi: $($_.Exception.Message)"
+        Write-Host "  [HATA] $Name yuklenemedi: $($_.Exception.Message)" -ForegroundColor Red
+        return $false
+    }
+    return [bool](Get-Command -Name $Name -CommandType Function -ErrorAction SilentlyContinue)
+}
+
+# snapshot ve rollback HKLM ve BCD'ye dokunur. Yonetici olmayan kabukta snapshot BCD degerlerini
+# sessizce eksik birakir (sonraki rollback onlari geri getiremez), rollback ise her yazmada
+# erisim hatasi verir; ikisi de once soyler. -DryRun yalniz okur ve her kabukta calisir.
+function global:Test-KaanProfileElevated {
+    param([string]$Command, [object[]]$Arguments)
+    if (@($Arguments | Where-Object { [string]::Equals([string]$_, '-DryRun', [StringComparison]::OrdinalIgnoreCase) }).Count -gt 0) { return $true }
+    $principal = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
+    if ($principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { return $true }
+    # Hata degil uyari: komut hicbir sey degistirmeden durur. Otomatik UAC istemi ACILMAZ;
+    # betiklerde ve testlerde bekleyen bir istem kabugu kilitlerdi. Yukseltme acik bir secimdir.
+    Write-Host "  [!] '$Command' yonetici kabugu ister; hicbir sey degistirilmedi. -DryRun ile onizleyebilirsiniz." -ForegroundColor Yellow
+    Write-Host ("      Yonetici penceresinde calistirmak icin: yukselt $Command $($Arguments -join ' ')").TrimEnd() -ForegroundColor DarkGray
+    Write-KaanProfileTrace -Scope "Elevation" -Message "$Command yonetici yetkisi olmadan cagrildi; calistirilmadi."
+    return $false
+}
+
+function global:vbs-durum       { if (Import-KaanProfileFunction -Name 'Get-KaanVbsHvciStatus') { Get-KaanVbsHvciStatus @args } }
+
+function global:qos-oyun        { if (Import-KaanProfileFunction -Name 'Set-KaanGamingQoS') { Set-KaanGamingQoS @args } }
+
+function global:snapshot        { if ((Test-KaanProfileElevated -Command 'snapshot' -Arguments $args) -and (Import-KaanProfileFunction -Name 'New-KaanSystemSnapshot')) { New-KaanSystemSnapshot @args } }
+
+function global:rollback        { if ((Test-KaanProfileElevated -Command 'rollback' -Arguments $args) -and (Import-KaanProfileFunction -Name 'Restore-KaanSystemSnapshotV2')) { Restore-KaanSystemSnapshotV2 @args } }
+
+function global:stealer-tara-v2 { if (Import-KaanProfileFunction -Name 'Invoke-KaanStealerSentryV2') { Invoke-KaanStealerSentryV2 @args } }
+
+# DPI & Sansur Yonetimi
+function global:dpi-durum {
+    $svc = Get-Service -Name "GoodbyeDPI_KaanSuite" -ErrorAction SilentlyContinue
+    $status = if ($svc) { [string]$svc.Status } else { "Kurulu Degil" }
+    $driver = @(Get-Service -Name "WinDivert*" -ErrorAction SilentlyContinue)
+    $driverStatus = if ($driver.Count -gt 0) { ($driver | ForEach-Object { "$($_.Name): $($_.Status)" }) -join ", " } else { "Yok" }
+    $stateFile = "$env:ProgramData\KaanToolbox\GoodbyeDPI\kaan-dpi-state.json"
+    $profileName = if (Test-Path $stateFile) {
+        try { (Get-Content $stateFile -Raw -Encoding UTF8 | ConvertFrom-Json).Profile } catch { "Bilinmiyor" }
+    } else { "Bilinmiyor" }
+    Write-Host ""
+    Write-Host "  ==========================================================================" -ForegroundColor Cyan
+    Write-Host "   [DPI & SANSUR DURUMU]" -ForegroundColor White
+    Write-Host "  ==========================================================================" -ForegroundColor Cyan
+    Write-Host ("   * GoodbyeDPI Servisi : {0}" -f $status) -ForegroundColor $(if ($status -eq 'Running') { [ConsoleColor]::Green } else { [ConsoleColor]::Yellow })
+    Write-Host ("   * WinDivert Surucusu : {0}" -f $driverStatus) -ForegroundColor DarkGray
+    Write-Host ("   * Aktif ISP Profili  : {0}" -f $profileName) -ForegroundColor Cyan
+    Write-Host "  ==========================================================================" -ForegroundColor Cyan
+    Write-Host ""
+}
+
+function global:sansur-tara {
+    # Cagrilan fonksiyonun kendisi yuklenir: Invoke-KaanZapretDpi yuklenip Test-KaanCensorshipStatus
+    # cagrildiginda modul yalniz Invoke-KaanZapretDpi'yi disari verdigi icin komut bulunamiyordu.
+    # KaanUtil klasoru yoksa profil kendi basina temel erisim testini yapar.
+    if (Get-KaanProfileRoot) {
+        if (Import-KaanProfileFunction -Name 'Test-KaanCensorshipStatus') {
+            Write-Host "  [DPI] Filtrelenen uclara baglanti test ediliyor..." -ForegroundColor Cyan
+            Test-KaanCensorshipStatus
+        }
+        return
+    }
+    Write-Host "  [DPI] KaanUtil klasoru yok; temel erisim testi yapiliyor (Discord, Roblox, ECH)..." -ForegroundColor Cyan
+    $testEndpoints = @(
+        @{ Name = "Discord Web"; Url = "https://discord.com" },
+        @{ Name = "Roblox API"; Url = "https://www.roblox.com" },
+        @{ Name = "Cloudflare ECH"; Url = "https://crypto.cloudflare.com/cdn-cgi/trace" }
+    )
+    foreach ($ep in $testEndpoints) {
+        try {
+            $resp = Invoke-WebRequest -Uri $ep.Url -UseBasicParsing -TimeoutSec 3 -ErrorAction Stop
+            Write-Host ("  | {0,-18} : ERISILEBILIR (HTTP {1})" -f $ep.Name, $resp.StatusCode) -ForegroundColor Green
+        } catch {
+            Write-Host ("  | {0,-18} : ENGELLENMIS / ZAMAN ASIMI" -f $ep.Name) -ForegroundColor Yellow
+        }
+    }
+}
+
+function global:dpi-tara { sansur-tara @args }
+
+function global:dpi-baslat {
+    param([string]$Profile = "TurkiyeGenel")
+    if ((Test-KaanProfileElevated -Command 'dpi-baslat' -Arguments $args) -and (Import-KaanProfileFunction -Name 'Install-KaanGoodbyeDpi')) {
+        Install-KaanGoodbyeDpi -Profile $Profile
+    }
+}
+
+function global:dpi-durdur {
+    if ((Test-KaanProfileElevated -Command 'dpi-durdur' -Arguments $args) -and (Import-KaanProfileFunction -Name 'Remove-KaanGoodbyeDpi')) {
+        Remove-KaanGoodbyeDpi
+    }
+}
+
+# Gecikme & DPC & Donanim
+function global:dpc-durum {
+    if (Import-KaanProfileFunction -Name 'Get-KaanHardwareLatencyMetrics') {
+        Get-KaanHardwareLatencyMetrics @args
+    }
+}
+
+function global:latencymon { dpc-durum @args }
+
+function global:msi-durum {
+    if (Import-KaanProfileFunction -Name 'Get-KaanMsiDeviceList') {
+        Get-KaanMsiDeviceList @args
+    }
+}
+
+# Siber Guvenlik & Telemetri
+function global:ransom-koru {
+    if ((Test-KaanProfileElevated -Command 'ransom-koru' -Arguments $args) -and (Import-KaanProfileFunction -Name 'Invoke-KaanRansomwareShield')) {
+        Invoke-KaanRansomwareShield @args
+    }
+}
+
+function global:ransom-geri-al {
+    if ((Test-KaanProfileElevated -Command 'ransom-geri-al' -Arguments $args) -and (Import-KaanProfileFunction -Name 'Undo-KaanRansomwareShield')) {
+        Undo-KaanRansomwareShield @args
+    }
+}
+
+function global:lolbas-koru {
+    if ((Test-KaanProfileElevated -Command 'lolbas-koru' -Arguments $args) -and (Import-KaanProfileFunction -Name 'Invoke-KaanLolbasShield')) {
+        Invoke-KaanLolbasShield @args
+    }
+}
+
+function global:lolbas-geri-al {
+    if ((Test-KaanProfileElevated -Command 'lolbas-geri-al' -Arguments $args) -and (Import-KaanProfileFunction -Name 'Undo-KaanLolbasShield')) {
+        Undo-KaanLolbasShield @args
+    }
+}
+
+function global:sysmon-durum {
+    if (Import-KaanProfileFunction -Name 'Get-KaanSysmonStatus') {
+        Get-KaanSysmonStatus @args
+    }
+}
+
+function global:browser-koru {
+    if (Import-KaanProfileFunction -Name 'Invoke-KaanBrowserSessionShield') {
+        Invoke-KaanBrowserSessionShield @args
+    }
+}
+
+function global:browser-geri-al {
+    if ((Test-KaanProfileElevated -Command 'browser-geri-al' -Arguments $args) -and (Import-KaanProfileFunction -Name 'Undo-KaanBrowserSessionShield')) {
+        Undo-KaanBrowserSessionShield @args
+    }
+}
+
+function global:canary-koru {
+    if ((Test-KaanProfileElevated -Command 'canary-koru' -Arguments $args) -and (Import-KaanProfileFunction -Name 'Invoke-KaanCanaryShield')) {
+        Invoke-KaanCanaryShield @args
+    }
+}
+
+function global:canary-geri-al {
+    if ((Test-KaanProfileElevated -Command 'canary-geri-al' -Arguments $args) -and (Import-KaanProfileFunction -Name 'Undo-KaanCanaryShield')) {
+        Undo-KaanCanaryShield @args
+    }
+}
+
+function global:vpn-guard-baslat {
+    if ((Test-KaanProfileElevated -Command 'vpn-guard-baslat' -Arguments $args) -and (Import-KaanProfileFunction -Name 'Register-KaanVpnGuard')) {
+        Register-KaanVpnGuard @args
+    }
+}
+
+function global:vpn-guard-kapat {
+    if ((Test-KaanProfileElevated -Command 'vpn-guard-kapat' -Arguments $args) -and (Import-KaanProfileFunction -Name 'Undo-KaanVpnGuard')) {
+        Undo-KaanVpnGuard @args
+    }
+}
+
+function global:recall-koru {
+    if ((Test-KaanProfileElevated -Command 'recall-koru' -Arguments $args) -and (Import-KaanProfileFunction -Name 'Invoke-KaanRecallShield')) {
+        Invoke-KaanRecallShield @args
+    }
+}
+
+function global:recall-geri-al {
+    if ((Test-KaanProfileElevated -Command 'recall-geri-al' -Arguments $args) -and (Import-KaanProfileFunction -Name 'Undo-KaanRecallShield')) {
+        Undo-KaanRecallShield @args
+    }
+}
+
+function global:msi-ayarla {
+    if ((Test-KaanProfileElevated -Command 'msi-ayarla' -Arguments $args) -and (Import-KaanProfileFunction -Name 'Enable-KaanMsiMode')) {
+        Enable-KaanMsiMode -Priority "High" @args
+    }
+}
+
+function global:msi-geri-al {
+    if ((Test-KaanProfileElevated -Command 'msi-geri-al' -Arguments $args) -and (Import-KaanProfileFunction -Name 'Restore-KaanMsiMode')) {
+        Restore-KaanMsiMode @args
+    }
+}
+
+function global:gecikme-optimize {
+    if ((Test-KaanProfileElevated -Command 'gecikme-optimize' -Arguments $args) -and (Import-KaanProfileFunction -Name 'Set-KaanGamingLatency')) {
+        Set-KaanGamingLatency @args
+    }
+}
+
+function global:gecikme-opt { gecikme-optimize @args }
+
+function global:gecikme-geri-al {
+    if ((Test-KaanProfileElevated -Command 'gecikme-geri-al' -Arguments $args) -and (Import-KaanProfileFunction -Name 'Undo-KaanGamingLatency')) {
+        Undo-KaanGamingLatency @args
+    }
+}
+
+function global:telemetri-kapat {
+    if ((Test-KaanProfileElevated -Command 'telemetri-kapat' -Arguments $args) -and (Import-KaanProfileFunction -Name 'Disable-KaanOsTelemetry')) {
+        Disable-KaanOsTelemetry @args
+    }
+}
+
+function global:telemetri { telemetri-kapat @args }
+
+# Oturum Anahtari Korumasi (Discord / Telegram Desktop / Session)
+function global:token-koru {
+    if ((Test-KaanProfileElevated -Command 'token-koru' -Arguments $args) -and (Import-KaanProfileFunction -Name 'Invoke-KaanDiscordTokenProtector')) {
+        Invoke-KaanDiscordTokenProtector @args
+    }
+}
+
+function global:token-geri-al {
+    if ((Test-KaanProfileElevated -Command 'token-geri-al' -Arguments $args) -and (Import-KaanProfileFunction -Name 'Undo-KaanDiscordTokenProtector')) {
+        Undo-KaanDiscordTokenProtector @args
+    }
+}
+
+function global:token-durum {
+    # Salt okunur. SACL ve Guvenlik gunlugu yonetici ister; standart kabukta o alanlar
+    # 'okunamadi' gorunur, komut yine calisir.
+    if (-not (Import-KaanProfileFunction -Name 'Invoke-KaanDiscordTokenProtector')) { return }
+    $status = Invoke-KaanDiscordTokenProtector -Status
+    Write-Host ""
+    Write-Host "  [OTURUM ANAHTARI KORUMASI]" -ForegroundColor DarkCyan
+    if ([int]$status.TargetCount -eq 0) {
+        Write-Host "   Discord, Telegram Desktop veya Session kurulu degil." -ForegroundColor DarkGray
+        return
+    }
+    foreach ($folder in @($status.Folders)) {
+        $izin = if ($folder.Hardened -eq $true) { 'daraltilmis' } elseif ($folder.Hardened -eq $false) { 'VARSAYILAN' } else { 'okunamadi' }
+        $denetim = if ($folder.Audited -eq $true) { 'acik' } elseif ($folder.Audited -eq $false) { 'KAPALI' } else { 'okunamadi (yonetici gerekir)' }
+        $renk = if ($folder.Hardened -eq $true -and $folder.Audited -eq $true) { 'Green' } else { 'Yellow' }
+        Write-Host ("   * {0,-17}: izin {1}, okuma denetimi {2}" -f $folder.App, $izin, $denetim) -ForegroundColor $renk
+    }
+    $politika = if ($status.AuditPolicyOn -eq $true) { 'acik' } elseif ($status.AuditPolicyOn -eq $false) { 'KAPALI (okumalar kaydedilmez)' } else { 'okunamadi' }
+    Write-Host ("   * Dosya sistemi denetimi: {0}" -f $politika) -ForegroundColor Gray
+    if (-not $status.EventsRead) {
+        Write-Host "   * Guvenlik gunlugu okunamadi (yonetici kabugu gerekir)." -ForegroundColor DarkGray
+    } elseif ([int]$status.UnexpectedReadCount -eq 0) {
+        Write-Host "   * Son 7 gunde istemci disi okuma yok." -ForegroundColor Green
+    } else {
+        Write-Host ("   * Son 7 gunde {0} beklenmeyen okuma (olay 4663):" -f $status.UnexpectedReadCount) -ForegroundColor Red
+        foreach ($read in @($status.UnexpectedReads)) {
+            Write-Host ("     {0:yyyy-MM-dd HH:mm}  {1,-17} {2}" -f $read.Time, $read.App, $read.Process) -ForegroundColor Red
+        }
+    }
+    Write-Host ""
+}
+
+# MMCSS 'Games' Profili (rekabetci oyun onceligi)
+function global:mmcss-ayar {
+    if ((Test-KaanProfileElevated -Command 'mmcss-ayar' -Arguments $args) -and (Import-KaanProfileFunction -Name 'Set-KaanMmcssTuning')) {
+        Set-KaanMmcssTuning @args
+    }
+}
+
+function global:mmcss-sifirla {
+    if ((Test-KaanProfileElevated -Command 'mmcss-sifirla' -Arguments $args) -and (Import-KaanProfileFunction -Name 'Restore-KaanMmcssTuning')) {
+        Restore-KaanMmcssTuning @args
+    }
+}
+
+# Canli Guvenlik Paneli (konsol). GUI'deki Update-KaanSecurityHudPanel pencere ve arka plan
+# runspace'i ister; burada ayni veri ayni fonksiyonlarla okunup konsola basilir. Salt okunur.
+function global:guvenlik-hud {
+    if (-not (Import-KaanProfileFunction -Name 'Get-KaanSecurityHudSnapshot')) { return }
+    if (-not (Import-KaanProfileFunction -Name 'ConvertTo-KaanSecurityHudState')) { return }
+    $state = ConvertTo-KaanSecurityHudState -Snapshot (Get-KaanSecurityHudSnapshot)
+    $labels = @{ Sysmon = 'Sysmon'; Asr = 'ASR'; Canary = 'Canary'; Token = 'Oturum' }
+    Write-Host ""
+    Write-Host "  [CANLI GUVENLIK PANELI]" -ForegroundColor DarkCyan
+    foreach ($badge in @($state.Badges)) {
+        $mark = '[?]'
+        $color = 'DarkGray'
+        if ($badge.State -eq 'Ok') { $mark = '[+]'; $color = 'Green' }
+        elseif ($badge.State -eq 'Bad') { $mark = '[X]'; $color = 'Red' }
+        $label = if ($labels.ContainsKey([string]$badge.Key)) { $labels[[string]$badge.Key] } else { [string]$badge.Key }
+        Write-Host ("   {0} {1,-7}: {2}" -f $mark, $label, $badge.Text) -ForegroundColor $color
+        if ($badge.State -ne 'Ok' -and $badge.Tip) { Write-Host ("         {0}" -f $badge.Tip) -ForegroundColor DarkGray }
+    }
+    Write-Host ("   {0}" -f $state.SummaryText) -ForegroundColor Gray
+    Write-Host ""
+}
+
+# ==============================================================================
+#  KAANUTIL & KAANGUI: HIZLI BASLATICI KISAYOLLARI
+# ==============================================================================
+# KaanUtil klasoru: kaanutil baslaticisi ve Import-KaanProfileFunction ayni listeyi kullanir.
+# Get-KaanProfileRoot profilin basinda (bolum [4.1]) tanimlidir; burada tekrar tanimlama gerek yok.
+
+function global:kaanutil {
+    <#
+    .SYNOPSIS
+        KaanUtil baslaticisini veya TUI/GUI komutlarini dogrudan calistirir.
+    #>
+    param(
+        [Parameter(ValueFromRemainingArguments = $true)]
+        [string[]]$Arguments
+    )
+    $targetDir = Get-KaanProfileRoot
+
+    if (-not $targetDir) {
+        Write-Host "  [HATA] KaanUtil calisma dizini bulunamadi." -ForegroundColor Red
+        return
+    }
+
+    $startPs1 = Join-Path $targetDir "Start-KaanUtil.ps1"
+    $cmdLauncher = Join-Path $targetDir "KaanUtil-Baslat.cmd"
+
+    # Eger arguman verildiyse (orn: -Gui, -Terminal) dogrudan PowerShell baslaticisini kullan
+    if ($Arguments -and $Arguments.Count -gt 0) {
+        if (Test-Path -LiteralPath $startPs1) {
+            & $startPs1 @Arguments
+            return
+        }
+    } else {
+        # Konsol TUI / Menü kipi
+        if (Test-Path -LiteralPath $cmdLauncher) {
+            & cmd.exe /c "`"$cmdLauncher`""
+            return
+        } elseif (Test-Path -LiteralPath $startPs1) {
+            & $startPs1 -Gui
+            return
+        }
+    }
+    Write-Host "  [HATA] KaanUtil baslaticisi bulunamadi." -ForegroundColor Red
+}
+
+function global:kaangui { kaanutil -Gui }
+
+#endregion
+
+#region [8] Help & Banner Menu
+# ==============================================================================
+#  [8] HELP & BANNER MENU
+#  yardim (kompakt / -Detayli / -Kategori) ve acilis satiri.
+# ==============================================================================
 
 # ==============================================================================
 #  YARDIM MENUSU
@@ -3753,3 +3912,5 @@ function global:yardim {
 
 # Karsilama
 Write-Host "  [OK] arsenik Aktif! Komutlar icin: yardim" -ForegroundColor DarkCyan
+
+#endregion
