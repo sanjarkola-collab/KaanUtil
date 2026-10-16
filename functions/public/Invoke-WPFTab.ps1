@@ -37,7 +37,12 @@
         $sync.currentTab = $sync.WPFTabNav.Items[$tabNumber].Header
     }
 
-    $wasBuilt = $null -ne $sync.InitializedTabs -and $sync.InitializedTabs[$sync.currentTab] -eq $true
+    # Work parked while this tab was hidden (the app list) goes on now: one post, not a poll
+    if ($null -ne $sync.BackgroundQueues -and (Get-Command -Name Resume-WinUtilBackgroundQueue -ErrorAction SilentlyContinue)) {
+        Resume-WinUtilBackgroundQueue -Tab $sync.currentTab
+    }
+
+    $wasBuilt =$null -ne $sync.InitializedTabs -and $sync.InitializedTabs[$sync.currentTab] -eq $true
     # A build still running further down the call stack has claimed the tab but not finished it
     $wasBuilt = $wasBuilt -and -not (Test-WinUtilTabBuilding -TabName $sync.currentTab)
     $isCrysisTab = $sync.currentTab -eq "CrysisConfig" -or $sync.currentTab -eq "CrysisTweaks"

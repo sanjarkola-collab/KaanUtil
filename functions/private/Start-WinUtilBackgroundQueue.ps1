@@ -137,14 +137,25 @@ function Invoke-WinUtilBackgroundQueueStep {
         # This runs as a dispatcher callback: an exception escaping it reaches the window's
         # message loop and can close WinUtil, so a failing check runs the item rather than throwing
         $defer = $false
+        $tabHidden = $false
         try {
-            $defer = (Test-WinUtilDeferBackgroundWork -RequiresTab $state.RequiresTab) -or
+            $tabHidden = -not [string]::IsNullOrEmpty($state.RequiresTab) -and $sync.currentTab -and $sync.currentTab -ne $state.RequiresTab
+            $defer = $tabHidden -or (Test-WinUtilDeferBackgroundWork -RequiresTab $state.RequiresTab) -or
                      ($state.DeferWhile -and (& $state.DeferWhile))
         } catch {
             Write-WinUtilErrorRecord -ErrorRecord $_ -Component "UI" -Context "Background queue '$Name' defer check"
         }
 
-            # Waits rather than competing with whatever the user is doing
+        # Its tab is not shown: parked, with no timer. Polled every 150 ms instead, the app list
+        # created and ran a timer six times a second for as long as another tab was open, for
+        # hours. Resume-WinUtilBackgroundQueue starts it again when the tab is selected.
+        if ($tabHidden) {
+            $state.Parked = $true
+            return
+        }
+
+        # Waits rather than competing with whatever the user is doing; this lasts only while the
+        # user is active or a more urgent queue runs
         if ($defer) {
             Invoke-WinUtilWhenIdle -Argument $Name -Callback {
                 param($QueueName)
@@ -171,6 +182,35 @@ function Invoke-WinUtilBackgroundQueueStep {
             & $state.OnComplete
         } catch {
             Write-WinUtilErrorRecord -ErrorRecord $_ -Component "UI" -Context "Background queue '$Name' completion"
+        }
+    }
+}
+
+function Resume-WinUtilBackgroundQueue {
+    <#
+        .SYNOPSIS
+            Starts again the queues parked while their tab was hidden
+
+        .DESCRIPTION
+            Called once when a tab is selected (Invoke-WPFTab): one post per parked queue, no
+            polling. A queue that is not parked is already scheduled and is left alone.
+
+        .PARAMETER Tab
+            The tab now shown.
+    #>
+    param(
+        [Parameter(Mandatory)]
+        [string]$Tab
+    )
+
+    if ($null -eq $sync.BackgroundQueues) {
+        return
+    }
+    foreach ($queueName in @($sync.BackgroundQueues.Keys)) {
+        $state = $sync.BackgroundQueues[$queueName]
+        if ($null -ne $state -and $state.Parked -eq $true -and $state.RequiresTab -eq $Tab) {
+            $state.Parked = $false
+            Request-WinUtilBackgroundQueueStep -Name $queueName
         }
     }
 }
