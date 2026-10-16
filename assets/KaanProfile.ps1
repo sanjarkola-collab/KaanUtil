@@ -209,11 +209,17 @@ function global:which {
         [ArgumentCompleter({
             param($commandName, $parameterName, $wordToComplete)
             # Get-Command'in jokeri kulture duyarli: tr-TR'de 'invoke-w' 'Invoke-WebRequest' ile eslesmez
-            # ('i' -> 'I' donusumu 'İ' verir). i/I harfleri sinifla, kalan joker karakterler kacirilarak aranir;
-            # adinda joker karakteri olan komutlar (?, %) onerilmez, eklenince joker gibi calisirdi.
-            $pattern = ([WildcardPattern]::Escape($wordToComplete) -replace '[iIıİ]', '[iI]') + '*'
-            Get-Command -Name $pattern -ErrorAction Ignore | ForEach-Object { $_.Name } |
-                Where-Object { $_ -notmatch '[\*\?\[\]]' } | Sort-Object -Unique | Select-Object -First 100
+            # ('i' -> 'I' donusumu 'İ' verir). Arama kisa sure InvariantCulture altinda yapilir; duz onek deseni
+            # yuklenmemis modullerin komutlarini da bulur ([iI] gibi bir sinif bulmaz). Adinda joker karakteri
+            # olan komutlar (?, %) onerilmez, eklenince joker gibi calisirdi.
+            $savedCulture = [System.Threading.Thread]::CurrentThread.CurrentCulture
+            try {
+                [System.Threading.Thread]::CurrentThread.CurrentCulture = [System.Globalization.CultureInfo]::InvariantCulture
+                Get-Command -Name ([WildcardPattern]::Escape($wordToComplete) + '*') -ErrorAction Ignore | ForEach-Object { $_.Name } |
+                    Where-Object { $_ -notmatch '[\*\?\[\]]' } | Sort-Object -Unique | Select-Object -First 100
+            } finally {
+                [System.Threading.Thread]::CurrentThread.CurrentCulture = $savedCulture
+            }
         })]
         [object[]]$Name,
         [Alias('a')][switch]$All

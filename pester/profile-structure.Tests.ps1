@@ -254,6 +254,8 @@ Describe "KaanProfile Tab completion" {
         try {
             [System.Threading.Thread]::CurrentThread.CurrentCulture = [System.Globalization.CultureInfo]::GetCultureInfo('tr-TR')
             Get-CompletionText -InputScript 'which invoke-ex' | Should -Contain 'Invoke-Expression'
+            # The completer switches to the invariant culture only while it searches
+            [System.Threading.Thread]::CurrentThread.CurrentCulture.Name | Should -Be 'tr-TR'
         } finally {
             [System.Threading.Thread]::CurrentThread.CurrentCulture = $saved
         }
