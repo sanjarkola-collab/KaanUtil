@@ -140,9 +140,12 @@ function New-KaanAppGlyph {
         varlik yok, lisans sorunu yok; her uygulama anahtarindan deterministik
         bir renk ve monogram elde edilir.
 
-        Uzak simgeleri isteyen kullanici $sync.preferences.useRemoteAppIcons
-        degerini $true yaparak eski davranisi geri alabilir - ama VARSAYILAN
-        KAPALIDIR ve bunun ne anlama geldigi belgelenmistir.
+        Initialize-InstallAppEntry her kartta bunu kullanir; uzak simge secenegi
+        yoktur. Uzak simgeler gizlilik sizintisinin otesinde arayuzu de
+        kilitliyordu: GoodbyeDPI acikken ya da ag yavasken 393 resim istegi arayuz
+        is parcacigini durdurdu ve Windows pencereyi "Yanit Vermiyor" diye kapatti.
+
+        Dondurulmus fircalar renk basina bir kez uretilir ve tum kartlarda paylasilir.
     .PARAMETER Name
         Uygulamanin gorunen adi.
     .PARAMETER Key
@@ -165,9 +168,15 @@ function New-KaanAppGlyph {
     $tile.HorizontalAlignment = [Windows.HorizontalAlignment]::Stretch
     $tile.VerticalAlignment = [Windows.VerticalAlignment]::Stretch
 
-    $brush = New-Object Windows.Media.SolidColorBrush(
-        [Windows.Media.ColorConverter]::ConvertFromString($colorHex))
-    if ($brush.CanFreeze) { $brush.Freeze() }
+    # Frozen brushes are shareable across elements: one per palette color, not one per card
+    if ($null -eq $script:KaanAppGlyphBrushes) { $script:KaanAppGlyphBrushes = @{} }
+    $brush = $script:KaanAppGlyphBrushes[$colorHex]
+    if ($null -eq $brush) {
+        $brush = New-Object Windows.Media.SolidColorBrush(
+            [Windows.Media.ColorConverter]::ConvertFromString($colorHex))
+        if ($brush.CanFreeze) { $brush.Freeze() }
+        $script:KaanAppGlyphBrushes[$colorHex] = $brush
+    }
     $tile.Background = $brush
 
     $label = New-Object Windows.Controls.TextBlock
@@ -180,8 +189,12 @@ function New-KaanAppGlyph {
     if ($glyphText.Length -ge 2) {
         $label.LayoutTransform = New-Object Windows.Media.ScaleTransform(0.78, 0.78)
     }
-    $white = New-Object Windows.Media.SolidColorBrush([Windows.Media.Colors]::White)
-    if ($white.CanFreeze) { $white.Freeze() }
+    $white = $script:KaanAppGlyphBrushes['#FFFFFF-text']
+    if ($null -eq $white) {
+        $white = New-Object Windows.Media.SolidColorBrush([Windows.Media.Colors]::White)
+        if ($white.CanFreeze) { $white.Freeze() }
+        $script:KaanAppGlyphBrushes['#FFFFFF-text'] = $white
+    }
     $label.Foreground = $white
 
     $tile.Child = $label

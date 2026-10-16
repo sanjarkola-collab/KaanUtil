@@ -43,23 +43,12 @@ function Initialize-InstallAppEntry {
         $icon.SetResourceReference([Windows.FrameworkElement]::WidthProperty, "AppEntryIconSize")
         $icon.SetResourceReference([Windows.FrameworkElement]::HeightProperty, "AppEntryIconSize")
         $icon.Margin = New-Object Windows.Thickness(0, 0, 8, 0)
-        $fallback = New-Object Windows.Controls.TextBlock
-        # An empty name made Substring throw and the card was never drawn; the helper also upper-cases
-        # invariantly, so "iTunes" gives "IT" and not a dotted capital I under tr-TR
-        $fallback.Text = Get-KaanAppGlyphText -Name $app.content
-        $fallback.FontWeight = "Bold"; $fallback.HorizontalAlignment = "Center"; $fallback.VerticalAlignment = "Center"
-        $fallback.SetResourceReference([Windows.Controls.TextBlock]::FontSizeProperty, "AppEntryFontSize")
-        $fallback.SetResourceReference([Windows.Controls.TextBlock]::ForegroundProperty, "ToggleButtonOnColor")
-        [void]$icon.Children.Add($fallback)
-        if ($app.link) {
-            $fallback.Visibility = "Collapsed"
-            $logo = New-Object Windows.Controls.Image
-            $logo.Stretch = [Windows.Media.Stretch]::Uniform
-            $logo.Source = "https://www.google.com/s2/favicons?sz=64&domain_url=$([uri]::EscapeDataString($app.link))"
-            $logo.Add_ImageFailed($handlers.ImageFailed)
-
-            [void]$icon.Children.Add($logo)
-        }
+        # A local monogram tile, drawn at once with no network request. The icon used to be an Image
+        # whose Source was https://www.google.com/s2/favicons for the app's site: opening the tab sent
+        # one request per card (393) to Google, and with GoodbyeDPI running or a slow network the
+        # interface thread stalled until Windows marked the window "Not Responding" and closed it.
+        # The monogram helper upper-cases invariantly, so "iTunes" gives "IT" under tr-TR too.
+        [void]$icon.Children.Add((New-KaanAppGlyph -Name $app.content -Key $appKey))
         [void]$contentPanel.Children.Add($icon)
 
         # Create the TextBlock for the application name
