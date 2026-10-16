@@ -10,6 +10,8 @@ BeforeAll {
     . (Join-Path $script:repoRoot "functions\public\Invoke-WPFInstall.ps1")
     . (Join-Path $script:repoRoot "functions\public\Invoke-WPFUnInstall.ps1")
     . (Join-Path $script:repoRoot "functions\private\Test-KaanDryRunBlocked.ps1")
+    # Online for these tests; the offline refusal has its own tests (offline-guard.Tests.ps1)
+    function Test-WinUtilOfflineBlocked { param($Action, [switch]$Quiet) $false }
 
     function Show-WinUtilMessage {
         param($Message, $Title, $Button, $Icon)

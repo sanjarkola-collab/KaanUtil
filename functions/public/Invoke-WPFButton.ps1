@@ -102,6 +102,10 @@
         if ($Button -eq "WPFFixesUpdate" -and -not ($sync.DryRun -eq $true) -and -not (Confirm-WPFFixesUpdate)) {
             return
         }
+        # Asked here, on the interface thread, before the job holds the busy flag for minutes
+        if ($Button -eq "WPFInstallUpgrade" -and -not ($sync.DryRun -eq $true) -and (Test-WinUtilOfflineBlocked -Action "Paket guncelleme")) {
+            return
+        }
 
         Start-WinUtilJob -Name (Get-WinUtilButtonLabel -Button $Button) -Parameters @{
             Button = $Button

@@ -41,11 +41,24 @@ function Get-KaanIspProfile {
         Hops       = @()
     }
 
+    # Cevrimdisi iz 30 hop'luk zaman asimlari surer ve isin mesgul bayragini tutardi; sonuc zaten
+    # varsayilan profil olurdu. Baslangic yoklamasinin buldugu cevrimdisi durum once yeniden
+    # denetlenir (Wi-Fi gec baglanmis olabilir): baglanti geldiyse algilama yapilir.
+    $stillOffline = $null -ne $sync -and $sync.Offline -eq $true
+    if ($stillOffline -and (Get-Command -Name Test-WinUtilOfflineBlocked -ErrorAction SilentlyContinue)) {
+        $stillOffline = Test-WinUtilOfflineBlocked -Action "ISS algilama" -Quiet
+    }
+    if ($stillOffline) {
+        $result.Method = 'cevrimdisi'
+        return $result
+    }
+
     $hopNames = New-Object System.Collections.Generic.List[string]
 
     # --- 1. Yol: ilk hop'larin ters DNS adlari ---
     try {
-        $trace = Test-NetConnection -ComputerName '1.1.1.1' -TraceRoute -WarningAction SilentlyContinue -ErrorAction Stop
+        # -Hops: yalniz ilk $MaxHops hop okunur; varsayilan 30 hop'u beklemek gerekmez
+        $trace = Test-NetConnection -ComputerName '1.1.1.1' -TraceRoute -Hops $MaxHops -WarningAction SilentlyContinue -ErrorAction Stop
         $hops  = @($trace.TraceRoute | Select-Object -First $MaxHops)
 
         foreach ($hop in $hops) {

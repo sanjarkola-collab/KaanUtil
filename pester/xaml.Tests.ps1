@@ -520,6 +520,8 @@ Describe "XAML and sync wiring" {
             "DryRun",
             "Offline",
             "OfflineSource",
+            # When an offline-found-by-probe session last looked again (Test-WinUtilOfflineBlocked)
+            "OfflineProbeAt",
             "StartTab",
             "Unattended",
             "KaanRoot",

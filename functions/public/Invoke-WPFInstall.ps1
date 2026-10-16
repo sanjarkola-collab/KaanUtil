@@ -19,6 +19,11 @@
         return
     }
 
+    # Offline the managers waited for minutes and then reported only an error code
+    if (Test-WinUtilOfflineBlocked -Action "Uygulama kurulumu") {
+        return
+    }
+
     $ManagerPreference = $sync.preferences.packagemanager
     Write-WinUtilLog -Component "Install" -Message "Install requested for $(@($PackagesToInstall).Count) selected package(s) using preference: $ManagerPreference"
     $packageSummary = Get-WinUtilPackageLogSummary -Packages $PackagesToInstall -Preference $ManagerPreference

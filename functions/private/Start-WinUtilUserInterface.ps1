@@ -314,7 +314,14 @@
             $sync.WPFTab1BT.ToolTip = $null
             # A start tab that fails to build must not skip the rest of startup below (the
             # DryRun banner, the status bar, the warmup); the crash shield would only log it
-            try { Invoke-WPFTab "WPFTab1BT" -Yield } catch { Write-WinUtilErrorRecord -ErrorRecord $_ -Component "UI" -Context "Baslangic sekmesi acilamadi" }  # Default to install tab
+            if ($sync.StartTab -eq "WPFTab2BT") {
+                # The startup probe found no internet: open where everything works offline. The
+                # Install tab stays usable for local work; Install and Upgrade say they need the
+                # internet when clicked (Test-WinUtilOfflineBlocked).
+                try { Invoke-WPFTab "WPFTab2BT" -Yield } catch { Write-WinUtilErrorRecord -ErrorRecord $_ -Component "UI" -Context "Baslangic sekmesi acilamadi" }
+            } else {
+                try { Invoke-WPFTab "WPFTab1BT" -Yield } catch { Write-WinUtilErrorRecord -ErrorRecord $_ -Component "UI" -Context "Baslangic sekmesi acilamadi" }  # Default to install tab
+            }
         }
 
         # A -DryRun launch has to show it from the first frame: the switch on, the banner visible
