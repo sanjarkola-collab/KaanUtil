@@ -7,11 +7,13 @@ function Resolve-KaanBundledScript {
         Prefers the copy in the KaanUtil folder ($sync.KaanRoot): tools\DriverManager.ps1 or
         assets\KaanProfile.ps1. When the compiled script runs without the source tree, the
         base64 copy that Compile.ps1 embedded in $sync.KaanEmbeddedScripts is decoded to
-        %LOCALAPPDATA%\KaanUtil\bin\<Name>, saved as UTF-8 with BOM so Windows PowerShell 5.1
-        reads its Turkish text correctly. An identical file already there is reused as is.
+        %ProgramData%\KaanToolbox\bin\<Name> (hardened: only SYSTEM and Administrators write
+        there), saved as UTF-8 with BOM so Windows PowerShell 5.1 reads its Turkish text
+        correctly. An identical file already there is reused as is. Nothing is extracted when
+        that folder cannot be hardened.
 
-        DryRun writes nothing outside %TEMP%: the embedded copy is decoded to
-        %TEMP%\KaanUtil\bin instead, so a DryRun launch of the helper still has a file to run.
+        DryRun uses the same folder: a DryRun still starts the helper elevated (DriverManager
+        -Mode DryRun), so its copy must be just as safe from the user's own processes.
 
         Returns $null (with a warning) when neither copy is available.
 
@@ -108,12 +110,14 @@ function Resolve-KaanBundledScript {
         }
     }
 
-    $baseDirectory = if (-not $isDryRun -and -not [string]::IsNullOrWhiteSpace($env:LOCALAPPDATA)) {
-        $env:LOCALAPPDATA
-    } else {
-        [IO.Path]::GetTempPath()
+    # The copy is started in a new elevated process, in a DryRun too (DriverManager -Mode DryRun).
+    # Under %LOCALAPPDATA% or %TEMP% the user's non-elevated processes could swap it between the
+    # hash check and that start; the hardened folder only SYSTEM and Administrators can write.
+    $targetDirectory = Get-KaanSecureStagingDirectory -Name 'bin' -Component "Bundle"
+    if ([string]::IsNullOrWhiteSpace($targetDirectory)) {
+        & $writeBundleLog "ERROR" "$canonicalName cikarilmadi: guvenli dizin hazirlanamadi."
+        return $null
     }
-    $targetDirectory = [IO.Path]::Combine($baseDirectory, 'KaanUtil\bin')
     $targetPath = [IO.Path]::Combine($targetDirectory, $canonicalName)
     $expectedHash = & $getSha256 $content
 
@@ -128,7 +132,7 @@ function Resolve-KaanBundledScript {
     }
 
     if ($isDryRun) {
-        & $writeBundleLog "INFO" "[DryRun] Gomulu $canonicalName yalnizca gecici klasore cikariliyor (sistem degismez): $targetPath"
+        & $writeBundleLog "INFO" "[DryRun] Gomulu $canonicalName yalnizca KaanUtil'in guvenli calisma klasorune cikariliyor (sistem ayari degismez): $targetPath"
     }
 
     try {

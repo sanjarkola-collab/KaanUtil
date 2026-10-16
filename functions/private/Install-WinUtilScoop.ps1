@@ -17,7 +17,14 @@
     # effect), which broke two ways: KaanUtil is elevated and the installer refuses an elevated
     # session without -RunAsAdmin; and run through iex it refuses with 'break' instead of 'exit',
     # which climbs to the nearest loop of whatever called it and skips the rest silently.
-    $installerPath = Join-Path ([IO.Path]::GetTempPath()) ("KaanScoopInstall_{0}.ps1" -f [Guid]::NewGuid().ToString('N').Substring(0, 8))
+    # Downloaded and then run elevated: in %TEMP% the user's non-elevated processes could replace
+    # the installer before it starts; only SYSTEM and Administrators write the staging folder
+    $stagingDirectory = Get-KaanSecureStagingDirectory -Name 'staging' -Component "Package"
+    if ([string]::IsNullOrWhiteSpace($stagingDirectory)) {
+        Write-WinUtilLog -Component "Package" -Level "WARN" -Message "Scoop kurulmadi: guvenli calisma dizini hazirlanamadi."
+        return
+    }
+    $installerPath = Join-Path $stagingDirectory ("KaanScoopInstall_{0}.ps1" -f [Guid]::NewGuid().ToString('N').Substring(0, 8))
     try {
         Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser -Force -ErrorAction SilentlyContinue
         [System.Net.ServicePointManager]::SecurityProtocol = [System.Net.ServicePointManager]::SecurityProtocol -bor [System.Net.SecurityProtocolType]::Tls12

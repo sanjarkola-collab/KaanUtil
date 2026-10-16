@@ -208,7 +208,14 @@ function Install-KaanUpstreamTool {
     $safeId = ([string]$manifest.PackageId -replace '[^A-Za-z0-9]', '')
     if ([string]::IsNullOrWhiteSpace($safeId)) { $safeId = 'Tool' }
     if ($safeId.Length -gt 24) { $safeId = $safeId.Substring(0, 24) }
-    $tempPath = Join-Path ([IO.Path]::GetTempPath()) ("KaanUpstream_{0}_{1}{2}" -f $safeId, [Guid]::NewGuid().ToString('N').Substring(0, 8), $extension)
+    # Checked and then run elevated: in %TEMP% the user's non-elevated processes could replace it
+    # between the integrity check and the start; only SYSTEM and Administrators write here
+    $stagingDirectory = Get-KaanSecureStagingDirectory -Name 'staging' -Component "Upstream"
+    if ([string]::IsNullOrWhiteSpace($stagingDirectory)) {
+        Write-KaanUiLog -Level "ERROR" -Component "Upstream" -Message "$($manifest.DisplayName) indirilmedi: guvenli calisma dizini hazirlanamadi."
+        return $false
+    }
+    $tempPath = Join-Path $stagingDirectory ("KaanUpstream_{0}_{1}{2}" -f $safeId, [Guid]::NewGuid().ToString('N').Substring(0, 8), $extension)
     $scriptPath = $null
     $usedLocalFallback = $false
 

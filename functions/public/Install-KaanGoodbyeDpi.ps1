@@ -97,8 +97,16 @@
         return $exePath
     }
 
-    $tempZip = Join-Path ([IO.Path]::GetTempPath()) ("kaan-gdpi-{0}.zip" -f [Guid]::NewGuid().ToString('N'))
-    $tempDir = Join-Path ([IO.Path]::GetTempPath()) ("kaan-gdpi-{0}" -f [Guid]::NewGuid().ToString('N'))
+    # The archive is checked, extracted and copied into the service folder: in %TEMP% the user's
+    # non-elevated processes could change the extracted files in between, and only goodbyedpi.exe
+    # is hashed afterwards. Only SYSTEM and Administrators write the staging folder.
+    $stagingDirectory = Get-KaanSecureStagingDirectory -Name 'staging' -Unique -Component "GoodbyeDPI"
+    if ([string]::IsNullOrWhiteSpace($stagingDirectory)) {
+        Write-KaanUiLog -Level "ERROR" -Component "GoodbyeDPI" -Message "GoodbyeDPI kurulmadi: guvenli calisma dizini hazirlanamadi."
+        return $null
+    }
+    $tempZip = Join-Path $stagingDirectory "goodbyedpi.zip"
+    $tempDir = Join-Path $stagingDirectory "extract"
 
     try {
         if ($localZip) {
@@ -171,8 +179,7 @@
         Write-KaanUiLog -Level "ERROR" -Component "GoodbyeDPI" -Message "Ikili dosya hazirlanamadi: $($_.Exception.Message)"
         return $null
     } finally {
-        Remove-Item -LiteralPath $tempZip -Force -ErrorAction SilentlyContinue
-        Remove-Item -LiteralPath $tempDir -Recurse -Force -ErrorAction SilentlyContinue
+        Remove-Item -LiteralPath $stagingDirectory -Recurse -Force -ErrorAction SilentlyContinue
     }
 }
 

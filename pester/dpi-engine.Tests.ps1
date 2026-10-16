@@ -10,6 +10,13 @@ BeforeAll {
     . (Join-Path $script:repoRoot "functions\private\Get-KaanAssetPath.ps1")
     function Write-KaanUiLog { param($Level, $Component, $Message) }
     function Set-KaanSecureDirectory { param([string]$Path, [string]$Component) }
+    # The hardened staging folder, inside the test drive
+    function Get-KaanSecureStagingDirectory {
+        param($Name, [switch]$Unique, $Component)
+        $folder = Join-Path $TestDrive ("staging\" + [guid]::NewGuid().ToString('N'))
+        New-Item -ItemType Directory -Path $folder -Force | Out-Null
+        $folder
+    }
 
     $script:shippedConfig = Get-Content -LiteralPath (Join-Path $script:repoRoot "config\goodbyedpi.json") -Raw -Encoding UTF8 | ConvertFrom-Json
     $script:previousSync = $global:sync

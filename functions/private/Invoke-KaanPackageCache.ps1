@@ -2,15 +2,17 @@ function Get-KaanPackageCacheRoot {
     <#
     .SYNOPSIS
         Indirilen yukleyicilerin tutuldugu onbellek dizinini dondurur.
+    .DESCRIPTION
+        Yonetici olarak calisan winget buradaki manifest ve yukleyicilerden kurar
+        ('winget install --manifest'). %LOCALAPPDATA% altinda kullanicinin yukseltilmemis
+        surecleri bunlari degistirebilirdi; dizin artik yalniz SYSTEM ve Administrators'in
+        yazabildigi %ProgramData%\KaanToolbox\PackageCache. Sertlestirilemezse $null doner ve
+        onbellek kullanilmaz.
     #>
     [CmdletBinding()]
     param()
 
-    $root = Join-Path $env:LOCALAPPDATA "KaanUtil\PackageCache"
-    if (-not (Test-Path -LiteralPath $root -PathType Container)) {
-        New-Item -Path $root -ItemType Directory -Force | Out-Null
-    }
-    return $root
+    return (Get-KaanSecureStagingDirectory -Name 'PackageCache' -Component "PackageCache")
 }
 
 
@@ -145,7 +147,12 @@ function Invoke-KaanParallelPackageDownload {
     }
 
     $cacheRoot = Get-KaanPackageCacheRoot
-    $state = [Hashtable]::Synchronized(@{ Done = 0; Total = @($downloadable).Count; Cancel = $false })
+    if ([string]::IsNullOrWhiteSpace($cacheRoot)) {
+        # No safe cache: every package takes the normal winget install
+        $result.Fallback = @($Programs)
+        return $result
+    }
+    $state =[Hashtable]::Synchronized(@{ Done = 0; Total = @($downloadable).Count; Cancel = $false })
     $pool = [RunspaceFactory]::CreateRunspacePool(1, [Math]::Min($ThrottleLimit, @($downloadable).Count))
     $pool.Open()
 
@@ -360,15 +367,20 @@ function Clear-KaanPackageCache {
     [CmdletBinding()]
     param([switch]$DryRun)
 
-    $root = Join-Path $env:LOCALAPPDATA "KaanUtil\PackageCache"
-    if (-not (Test-Path -LiteralPath $root -PathType Container)) {
+    # The hardened cache, and the old one under %LOCALAPPDATA% that earlier versions filled
+    $programData = if (-not [string]::IsNullOrWhiteSpace($env:ProgramData)) { $env:ProgramData } else { 'C:\ProgramData' }
+    $roots = @(
+        [IO.Path]::Combine($programData, 'KaanToolbox', 'PackageCache')
+        $(if (-not [string]::IsNullOrWhiteSpace($env:LOCALAPPDATA)) { Join-Path $env:LOCALAPPDATA "KaanUtil\PackageCache" })
+    ) | Where-Object { $_ -and (Test-Path -LiteralPath $_ -PathType Container) }
+    if (@($roots).Count -eq 0) {
         Write-WinUtilLog -Component "Cache" -Message "Temizlenecek paket onbellegi yok."
         return $true
     }
 
     $size = 0
     try {
-        $size = (Get-ChildItem -LiteralPath $root -Recurse -File -ErrorAction SilentlyContinue |
+        $size = (Get-ChildItem -LiteralPath $roots -Recurse -File -ErrorAction SilentlyContinue |
             Measure-Object -Property Length -Sum).Sum
     } catch {
         Write-WinUtilLog -Level "DEBUG" -Component "Cache" -Message "Onbellek boyutu olculemedi: $($_.Exception.Message)"
@@ -376,12 +388,12 @@ function Clear-KaanPackageCache {
     $sizeMb = [Math]::Round(([double]$size) / 1MB, 1)
 
     if ($DryRun) {
-        Write-WinUtilLog -Component "Cache" -Message "[DryRun] Paket onbellegi silinecek: $root ($sizeMb MB)"
+        Write-WinUtilLog -Component "Cache" -Message "[DryRun] Paket onbellegi silinecek: $(@($roots) -join ', ') ($sizeMb MB)"
         return $true
     }
 
     try {
-        Remove-Item -LiteralPath $root -Recurse -Force -ErrorAction Stop
+        foreach ($root in @($roots)) { Remove-Item -LiteralPath $root -Recurse -Force -ErrorAction Stop }
         Write-WinUtilLog -Level "SUCCESS" -Component "Cache" -Message "Paket onbellegi silindi: $sizeMb MB serbest birakildi."
         return $true
     } catch {

@@ -60,11 +60,16 @@
         return $false
     }
 
-    $workDir = Join-Path $env:LOCALAPPDATA "KaanUtil\Office"
-    if (-not (Test-Path -LiteralPath $workDir)) {
-        New-Item -Path $workDir -ItemType Directory -Force | Out-Null
+    # The signature is checked and the setup then started elevated: under %LOCALAPPDATA% the user's
+    # non-elevated processes could replace it, or put DLLs beside it, in between. Only SYSTEM and
+    # Administrators write the staging folder; it is removed once the setup has run.
+    $workDir = Get-KaanSecureStagingDirectory -Name 'staging' -Unique -Component "Office"
+    if ([string]::IsNullOrWhiteSpace($workDir)) {
+        Write-KaanUiLog -Level "ERROR" -Component "Office" -Message "Office indirilmedi: guvenli calisma dizini hazirlanamadi."
+        return $false
     }
     $setupPath = Join-Path $workDir ("OfficeSetup_{0}_{1}.exe" -f $Product, $Architecture)
+    try {
 
     Write-KaanUiLog -Level "INFO" -Component "Office" -Message "Resmi Office CDN'inden indiriliyor ($Product / $Architecture / $Language)..."
     try {
@@ -118,6 +123,9 @@
 
     Write-KaanUiLog -Level "SUCCESS" -Component "Office" -Message "Office kurulumu tamamlandi. Lisans, Microsoft 365 hesabiniz veya urun anahtariniz ile etkinlestirilir."
     return $true
+    } finally {
+        Remove-Item -LiteralPath $workDir -Recurse -Force -ErrorAction SilentlyContinue
+    }
 }
 
 
