@@ -1847,10 +1847,102 @@ function global:Test-BinaryTrust {
     }
 }
 
+function global:Get-KaanProfileDefaultGateway {
+    <#
+    .SYNOPSIS
+        Etkin IPv4 ag gecitlerini dondurur (ayni adres bir kez).
+    .DESCRIPTION
+        Get-NetRoute bir CIM sorgusudur (~0,5 s ve NetTCPIP modulu); .NET'in arayuz listesi ayni
+        bilgiyi modul yuklemeden, milisaniyeler icinde verir. Yalniz calisan, geri dongu ve tunel
+        olmayan arayuzler ile 0.0.0.0 olmayan gecitler sayilir.
+    #>
+    [CmdletBinding()]
+    param()
+    $seen = [System.Collections.Generic.HashSet[string]]::new()
+    foreach ($nic in [System.Net.NetworkInformation.NetworkInterface]::GetAllNetworkInterfaces()) {
+        if ($nic.OperationalStatus -ne [System.Net.NetworkInformation.OperationalStatus]::Up) { continue }
+        if ($nic.NetworkInterfaceType -in @([System.Net.NetworkInformation.NetworkInterfaceType]::Loopback, [System.Net.NetworkInformation.NetworkInterfaceType]::Tunnel)) { continue }
+        foreach ($gateway in $nic.GetIPProperties().GatewayAddresses) {
+            $address = $gateway.Address
+            if ($address.AddressFamily -ne [System.Net.Sockets.AddressFamily]::InterNetwork -or $address.Equals([System.Net.IPAddress]::Any)) { continue }
+            if ($seen.Add($address.ToString())) { $address.ToString() }
+        }
+    }
+}
+
+function global:Measure-KaanProfileLatency {
+    <#
+    .SYNOPSIS
+        Hedeflere paralel ICMP yankisi gonderir; gecikme, jitter ve kaybi olcer.
+    .DESCRIPTION
+        Her turda tum hedeflere ayni anda birer yanki gider (her hedefin kendi Ping nesnesi) ve tur,
+        en yavas yanit ya da zaman asimi kadar surer: sure hedef sayisiyla degil tur sayisiyla buyur.
+        Jitter, ayni hedefin ardisik yanitlari arasindaki farklarin ortalamasidir (RFC 3550'deki
+        anlamiyla); farkli sunucularin pingleri arasindaki fark degildir. Yanit gelmeyen hedefte Min,
+        Ortalama, Maks ve Jitter bos kalir, Kayip %100 olur.
+    .PARAMETER Target
+        Name ve Address alanli nesneler (hashtable da olur).
+    .PARAMETER Count
+        Hedef basina yanki sayisi.
+    .PARAMETER TimeoutMs
+        Tek yankinin zaman asimi.
+    .PARAMETER IntervalMs
+        Turlar arasindaki bekleme.
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)][object[]]$Target,
+        [ValidateRange(1, 100)][int]$Count = 10,
+        [ValidateRange(100, 10000)][int]$TimeoutMs = 1000,
+        [ValidateRange(0, 5000)][int]$IntervalMs = 100
+    )
+    $targets = @($Target)
+    $samples = @(foreach ($t in $targets) { , [System.Collections.Generic.List[double]]::new() })
+    $pingers = @(foreach ($t in $targets) { [System.Net.NetworkInformation.Ping]::new() })
+    try {
+        for ($round = 0; $round -lt $Count; $round++) {
+            $tasks = @(for ($i = 0; $i -lt $targets.Count; $i++) { $pingers[$i].SendPingAsync([string]$targets[$i].Address, $TimeoutMs) })
+            try { [void][System.Threading.Tasks.Task]::WaitAll([System.Threading.Tasks.Task[]]$tasks, $TimeoutMs + 2000) } catch { }
+            for ($i = 0; $i -lt $targets.Count; $i++) {
+                $task = $tasks[$i]
+                if ($task.Status -eq [System.Threading.Tasks.TaskStatus]::RanToCompletion -and $task.Result.Status -eq [System.Net.NetworkInformation.IPStatus]::Success) {
+                    $samples[$i].Add([double]$task.Result.RoundtripTime)
+                }
+            }
+            if ($IntervalMs -gt 0 -and $round -lt $Count - 1) { Start-Sleep -Milliseconds $IntervalMs }
+        }
+    } finally {
+        foreach ($p in $pingers) { $p.Dispose() }
+    }
+
+    for ($i = 0; $i -lt $targets.Count; $i++) {
+        $rtts = $samples[$i]
+        $jitter = $null
+        if ($rtts.Count -gt 1) {
+            $diffs = for ($k = 1; $k -lt $rtts.Count; $k++) { [math]::Abs($rtts[$k] - $rtts[$k - 1]) }
+            $jitter = [math]::Round(($diffs | Measure-Object -Average).Average, 1)
+        }
+        [pscustomobject]@{
+            Name    = [string]$targets[$i].Name
+            Address = [string]$targets[$i].Address
+            MinMs   = if ($rtts.Count) { ($rtts | Measure-Object -Minimum).Minimum } else { $null }
+            AvgMs   = if ($rtts.Count) { [math]::Round(($rtts | Measure-Object -Average).Average, 1) } else { $null }
+            MaxMs   = if ($rtts.Count) { ($rtts | Measure-Object -Maximum).Maximum } else { $null }
+            JitterMs = $jitter
+            LossPct = [math]::Round(100 * ($Count - $rtts.Count) / $Count, 0)
+            Replies = $rtts.Count
+        }
+    }
+}
+
 function global:hiz-capraz {
     <#
     .SYNOPSIS
         5 motorlu senkronize capraz dogrulama ag ve hiz testi.
+    .DESCRIPTION
+        -PingOnly (ya da -Latency) yalniz gecikme motorunu calistirir: ag gecidi, Cloudflare, Google,
+        Quad9 ve oyun sunucularina paralel yankilarla min / ortalama / maks / jitter / kayip tablosu,
+        birkac saniyede.
     #>
     [CmdletBinding()]
     param(
@@ -1858,6 +1950,7 @@ function global:hiz-capraz {
         [switch]$OoklaOnly,
         [switch]$CloudflareOnly,
         [switch]$FastOnly,
+        [Alias('Latency')]
         [switch]$PingOnly,
         [switch]$WaveformOnly,
         [switch]$Web,
@@ -2181,44 +2274,36 @@ function global:hiz-capraz {
         }
 
         # ----------------------------------------------------------------------
-        # 4. PINGZERO (E-Spor Rekabetci Oyun Gecikme & Jitter Agi)
+        # 4. PINGZERO (paralel gecikme, jitter ve kayip)
         # ----------------------------------------------------------------------
         if ($runPing) {
-            Write-Host "`n  [4/5] PINGZERO (Rekabetci Oyun Sunuculari & Jitter Motoru)" -ForegroundColor DarkCyan
-            $gameServers = @(
-                @{ Name = "Riot Games TR (Istanbul)"; Host = "104.160.143.212" },
-                @{ Name = "Valve CS2 (Amsterdam)";    Host = "155.133.248.1" },
-                @{ Name = "Valve CS2 (Frankfurt)";    Host = "155.133.226.1" },
-                @{ Name = "Cloudflare Anycast";       Host = "1.1.1.1" },
-                @{ Name = "Google Public DNS";        Host = "8.8.8.8" }
-            )
+            Write-Host "`n  [4/5] PINGZERO (Paralel Gecikme, Jitter & Kayip Motoru)" -ForegroundColor DarkCyan
+            $latencyTargets = [System.Collections.Generic.List[object]]::new()
+            foreach ($gw in @(Get-KaanProfileDefaultGateway | Select-Object -First 1)) { $latencyTargets.Add([pscustomobject]@{ Name = "Ag Gecidi (yerel)"; Address = $gw; Local = $true }) }
+            foreach ($t in @(
+                @{ Name = "Cloudflare DNS";        Address = "1.1.1.1" },
+                @{ Name = "Google DNS";            Address = "8.8.8.8" },
+                @{ Name = "Quad9 DNS";             Address = "9.9.9.9" },
+                @{ Name = "Riot Games TR (Ist.)";  Address = "104.160.143.212" },
+                @{ Name = "Valve CS2 (Amsterdam)"; Address = "155.133.248.1" },
+                @{ Name = "Valve CS2 (Frankfurt)"; Address = "155.133.226.1" }
+            )) { $latencyTargets.Add([pscustomobject]@{ Name = $t.Name; Address = $t.Address; Local = $false }) }
 
-            $gamePings = [System.Collections.Generic.List[double]]::new()
-            $pingSender = [System.Net.NetworkInformation.Ping]::new()
-            $fastestServer = ""
-            $lowestPing = 9999.0
-
-            foreach ($gs in $gameServers) {
-                try {
-                    $reply = $pingSender.Send($gs.Host, 1500)
-                    if ($reply.Status -eq [System.Net.NetworkInformation.IPStatus]::Success) {
-                        $rt = [double]$reply.RoundtripTime
-                        $gamePings.Add($rt)
-                        if ($rt -lt $lowestPing) {
-                            $lowestPing = $rt
-                            $fastestServer = $gs.Name
-                        }
-                    }
-                } catch { }
+            $latency = @(Measure-KaanProfileLatency -Target $latencyTargets.ToArray() -Count 10 -TimeoutMs 1000 -IntervalMs 100)
+            Write-Host ("  {0,-22} {1,-16} {2,7} {3,7} {4,7} {5,8} {6,6}" -f "HEDEF", "ADRES", "MIN", "ORT", "MAKS", "JITTER", "KAYIP") -ForegroundColor Gray
+            Write-Host "  --------------------------------------------------------------------------" -ForegroundColor DarkGray
+            $fmt = { param($v) if ($null -eq $v) { '--' } else { '{0:0.#}' -f $v } }
+            foreach ($row in $latency) {
+                $color = if ($row.Replies -eq 0) { 'Red' } elseif ($row.LossPct -gt 0 -or $row.JitterMs -gt 10) { 'Yellow' } else { 'Green' }
+                Write-Host ("  {0,-22} {1,-16} {2,7} {3,7} {4,7} {5,8} {6,5}%" -f $row.Name, $row.Address, (& $fmt $row.MinMs), (& $fmt $row.AvgMs), (& $fmt $row.MaxMs), (& $fmt $row.JitterMs), $row.LossPct) -ForegroundColor $color
             }
-            $pingSender.Dispose()
 
-            $avgGamePing = if ($gamePings.Count -gt 0) { [math]::Round(($gamePings | Measure-Object -Average).Average, 1) } else { 0.0 }
-            $gameJitter = 0.0
-            if ($gamePings.Count -gt 1) {
-                $pDiffs = for ($i = 1; $i -lt $gamePings.Count; $i++) { [math]::Abs($gamePings[$i] - $gamePings[$i - 1]) }
-                $gameJitter = [math]::Round(($pDiffs | Measure-Object -Average).Average, 1)
-            }
+            # Ag gecidi her zaman en yakindir; en iyi sunucu ve not uzak hedeflerden secilir
+            $remote = @($latency | Where-Object { $_.Replies -gt 0 -and $_.Address -notin @($latencyTargets | Where-Object Local | ForEach-Object Address) })
+            $best = $remote | Sort-Object AvgMs | Select-Object -First 1
+            $lowestPing = if ($best) { $best.MinMs } else { 9999.0 }
+            $avgGamePing = if ($remote.Count) { [math]::Round(($remote | Measure-Object -Property AvgMs -Average).Average, 1) } else { 0.0 }
+            $gameJitter = if ($best -and $null -ne $best.JitterMs) { $best.JitterMs } else { 0.0 }
 
             $gamingGrade = if ($lowestPing -lt 25) { "Kusursuz (E-Spor / Turnuva Duzeyi)" }
                            elseif ($lowestPing -lt 50) { "Cok Iyi (Akici Rekabetci Oyun)" }
@@ -2226,18 +2311,23 @@ function global:hiz-capraz {
                            else { "Yuksek (Takilma Riski)" }
 
             $pingResult = [pscustomobject]@{
-                Status      = "Success"
-                Engine      = "PingZero E-Sports Latency Engine"
+                Status      = if ($best) { "Success" } else { "Failed" }
+                Engine      = "PingZero Parallel Latency Engine"
                 BestPingMs  = $lowestPing
-                BestHub     = $fastestServer
+                BestHub     = if ($best) { $best.Name } else { "" }
                 AvgPingMs   = $avgGamePing
                 JitterMs    = $gameJitter
                 GamingGrade = $gamingGrade
+                Targets     = $latency
             }
 
-            Write-Host ("  | En Dusuk Ping : {0} ms ({1})" -f $lowestPing, $fastestServer) -ForegroundColor Green
-            Write-Host ("  | Ortalama/Jitt : {0} ms  |  Jitter: +-{1} ms" -f $avgGamePing, $gameJitter) -ForegroundColor Gray
-            Write-Host ("  | E-Spor Durumu : {0}" -f $gamingGrade) -ForegroundColor Cyan
+            Write-Host "  --------------------------------------------------------------------------" -ForegroundColor DarkGray
+            if ($best) {
+                Write-Host ("  | En Iyi Sunucu : {0} - ort. {1} ms, jitter +-{2} ms" -f $best.Name, $best.AvgMs, $gameJitter) -ForegroundColor Green
+                Write-Host ("  | E-Spor Durumu : {0}" -f $gamingGrade) -ForegroundColor Cyan
+            } else {
+                Write-Host "  | Uzak hedeflerin hicbiri ICMP yanitlamadi (guvenlik duvari ya da baglanti yok)." -ForegroundColor Yellow
+            }
         }
 
         # ----------------------------------------------------------------------
