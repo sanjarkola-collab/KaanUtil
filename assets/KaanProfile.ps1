@@ -4242,7 +4242,11 @@ function global:yardim {
     Write-Host ""
 }
 
-# Karsilama
-Write-Host "  [OK] arsenik Aktif! Komutlar icin: yardim" -ForegroundColor DarkCyan
+# Karsilama: yalniz etkilesimli konsolda. Kurulu profil -Command / -File calistirmalarinda da yuklenir;
+# orada bu satir betiklerin, zamanlanmis gorevlerin ve onlari okuyan araclarin ciktisina karisirdi.
+# PSReadLine yalniz etkilesimli oturumda yuklu oldugu icin [2]'deki ayni denetim kullanilir.
+if ($Host.Name -eq 'ConsoleHost' -and ('Microsoft.PowerShell.PSConsoleReadLine' -as [type])) {
+    Write-Host "  [OK] arsenik Aktif! Komutlar icin: yardim" -ForegroundColor DarkCyan
+}
 
 #endregion

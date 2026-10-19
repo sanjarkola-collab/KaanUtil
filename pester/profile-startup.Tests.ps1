@@ -44,6 +44,18 @@ Describe "KaanProfile start-up" {
         $result.Leaked | Should -Be 0
     }
 
+    It "greets only an interactive console, never a -Command or -File run" {
+        $result = Invoke-ProfileProbe -Body @'
+$batch = @(. $ProfilePath 6>&1 | ForEach-Object { [string]$_ }) -join '|'
+Import-Module PSReadLine
+$global:KaanProfileLoaded = $false
+$interactive = @(. $ProfilePath 6>&1 | ForEach-Object { [string]$_ }) -join '|'
+[ordered]@{ Batch = $batch; Interactive = $interactive } | ConvertTo-Json -Compress
+'@
+        $result.Batch | Should -Not -Match 'arsenik Aktif'
+        $result.Interactive | Should -Match 'arsenik Aktif'
+    }
+
     It "registers nothing for PSReadLine when the session has no PSReadLine" {
         $result = Invoke-ProfileProbe -Body @'
 . $ProfilePath 6> $null
