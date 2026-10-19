@@ -176,10 +176,31 @@ function global:Initialize-KaanProfileReadLine {
     } catch { Write-KaanProfileTrace -Scope "PSReadLine" -Message "Tus atamalari uygulanamadi: $($_.Exception.Message)" }
 }
 
-if ($Host.Name -eq 'ConsoleHost') {
-    $kaanReadLineModule = Get-Module PSReadLine
-    if ($kaanReadLineModule) { Initialize-KaanProfileReadLine -Module $kaanReadLineModule }
-    Remove-Variable -Name kaanReadLineModule -ErrorAction SilentlyContinue
+# -- Ilk bos anda uygulanir
+# Ayarlarin taze surecteki ilk uygulamasi ~65 ms surer (olculdu: PSReadLine'in ayar kodu o an
+# derlenir) ve istemi o kadar geciktirirdi. PSReadLine, girdi 300 ms bos kalinca PowerShell.OnIdle
+# uretir; ayarlar o ilk bos anda bir kez uygulanir. Istem gorundukten sonraki ilk 300 ms icinde
+# yazilan tuslar kaybolmaz, yalniz varsayilan atamalarla islenir (Tab tamamlama, Yukari ok onceki
+# satir). PSReadLine yuklu degilse (-Command, -File, VS Code, yonlendirilmis girdi) hicbir sey
+# kaydedilmez; tur denetimi Get-Module'den ucuzdur ve modul yukletmez.
+if ($Host.Name -eq 'ConsoleHost' -and ('Microsoft.PowerShell.PSConsoleReadLine' -as [type])) {
+    $global:KaanProfileStartup = @{ ReadLineAppliedAt = $null }
+    $kaanReadLineAction = {
+        try {
+            $readLineModule = Get-Module PSReadLine
+            if ($readLineModule) {
+                Initialize-KaanProfileReadLine -Module $readLineModule
+                $global:KaanProfileStartup.ReadLineAppliedAt = [datetime]::Now
+            }
+        } catch { Write-KaanProfileTrace -Scope "PSReadLine" -Message "Ertelenmis ayarlar uygulanamadi: $($_.Exception.Message)" }
+    }
+    # Gizli abonelik (-SupportEvent): Get-Job / Get-EventSubscriber listesine dusmez. reload-profile ilk
+    # bos andan once calisirsa onceki kayit, eylem metninden taninip kaldirilir: tek abonelik kalir.
+    Get-EventSubscriber -Force -ErrorAction SilentlyContinue |
+        Where-Object { $_.SourceIdentifier -eq 'PowerShell.OnIdle' -and $_.Action -and $_.Action.Command -eq $kaanReadLineAction.ToString() } |
+        Unregister-Event -Force -ErrorAction SilentlyContinue
+    Register-EngineEvent -SourceIdentifier PowerShell.OnIdle -MaxTriggerCount 1 -SupportEvent -Action $kaanReadLineAction
+    $ExecutionContext.SessionState.PSVariable.Remove('kaanReadLineAction')
 }
 
 #endregion
