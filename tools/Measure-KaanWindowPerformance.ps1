@@ -6,15 +6,18 @@
     into -OutputDirectory (never into the repository) and opens that copy with -DryRun, once per
     scenario and PowerShell edition. The copy skips the elevation relaunch; -DryRun keeps every
     action from changing the system. The driver runs on the window's own dispatcher, so the window
-    really opens for the duration of each run (about half a minute).
+    really opens for the duration of each run (about half a minute, plus up to
+    -RenderTimeoutSeconds while Install waits for the app list).
 
     A 40 ms Input-priority timer measures how long the UI thread stalls between ticks; a separate
     runspace samples the process's TCP connections to port 443 twice a second.
 
     Scenarios:
       Install    Leaves Uygulamalar while the app list renders, returns, then switches
-                 Uygulamalar/Optimizasyon 60 times. Reports idle timers armed while the tab was
-                 hidden, HTTPS remotes, and cards that show a product logo or a drawn glyph.
+                 Uygulamalar/Optimizasyon 60 times, then settles for 3 s and for as long as the app
+                 list is still rendering (at most -RenderTimeoutSeconds). Reports idle timers armed
+                 while the tab was hidden, HTTPS remotes, how long the render was waited for, and
+                 cards that show a product logo or a drawn glyph.
       TabStress  Posts Click events on random tab buttons (-Clicks at -IntervalMs) with search-box
                  edits. Reports click durations, tab build states and pending activations.
 
@@ -29,6 +32,9 @@
     Most distinct port-443 remote addresses the window may open during a run.
 .PARAMETER MaxHiddenIdleTimers
     Install: most Invoke-WinUtilWhenIdle timers armed while Uygulamalar is hidden.
+.PARAMETER RenderTimeoutSeconds
+    Install: how long after the 60 switches the run waits for the app list to finish rendering
+    before it reports InstallRendered=false. The wait is reported as RenderWaitMs.
 .PARAMETER Clicks
     TabStress: number of tab clicks.
 .PARAMETER IntervalMs
@@ -54,6 +60,8 @@ param(
     [int]$MaxHttpsRemotes = 0,
     [ValidateRange(0, 1000)]
     [int]$MaxHiddenIdleTimers = 3,
+    [ValidateRange(0, 1800)]
+    [int]$RenderTimeoutSeconds = 60,
     [ValidateRange(1, 5000)]
     [int]$Clicks = 220,
     [ValidateRange(10, 5000)]
@@ -78,6 +86,7 @@ function Start-WinUtilPerfDriver {
         LongGaps = [System.Collections.Generic.List[string]]::new(); Stop = $false
         Remote443 = [System.Collections.Generic.HashSet[string]]::new()
         WhenIdle = 0; WhenIdleHidden = 0; Switches = 0; RenderedAt = $null; HiddenRendered = $false
+        RenderTimeout = [int]$env:KAAN_PERF_RENDER_TIMEOUT; SettleStarted = $null; RenderDeadline = $null; RenderWaitMs = -1
         Clicks = 0; MaxClicks = [int]$env:KAAN_PERF_CLICKS; Random = [System.Random]::new(1516)
         Buttons = @(1, 2, 3, 4, 7, 8); FirstClickAt = $null; ClickMs = [System.Collections.Generic.List[double]]::new()
         OrigWhenIdle = ${function:Invoke-WinUtilWhenIdle}
@@ -150,8 +159,19 @@ function Start-WinUtilPerfDriver {
                     'switch' {
                         & $click $(if ($st.Switches % 2 -eq 0) { 2 } else { 1 })
                         $st.Switches++
-                        if ($st.Switches -ge 60) { $st.Phase = 'settle'; $st.PhaseUntil = $now.AddSeconds(3) }
+                        if ($st.Switches -ge 60) {
+                            $st.Phase = 'settle'; $st.SettleStarted = $now
+                            $st.PhaseUntil = $now.AddSeconds(3); $st.RenderDeadline = $now.AddSeconds($st.RenderTimeout)
+                        }
                         return
+                    }
+                    # On a loaded machine the list can still be rendering here; the run waits for it
+                    # instead of reporting a render that the fixed timeline merely did not reach
+                    'settle' {
+                        $rendered = $sync.InstallAppEntriesRendered -eq $true
+                        if (-not $rendered -and $now -lt $st.RenderDeadline) { return }
+                        $doneAt = if ($rendered -and $null -ne $st.RenderedAt) { $st.RenderedAt } else { $now }
+                        $st.RenderWaitMs = [int][math]::Max(0, ($doneAt - $st.SettleStarted).TotalMilliseconds)
                     }
                 }
             }
@@ -192,6 +212,8 @@ function Start-WinUtilPerfDriver {
                 }
                 $result.InstallRendered = [bool]$sync.InstallAppEntriesRendered
                 $result.RenderedAfterStartMs = if ($st.RenderedAt) { [int]($st.RenderedAt - $st.Started).TotalMilliseconds } else { -1 }
+                $result.RenderWaitMs = $st.RenderWaitMs
+                $result.RenderTimeoutSeconds = $st.RenderTimeout
                 $result.RenderedWhileHidden = [bool]$st.HiddenRendered
                 $result.WhenIdleTimersWhileHidden = $st.WhenIdleHidden
                 $result.WhenIdleTimersTotal = $st.WhenIdle
@@ -265,7 +287,10 @@ function Test-KaanPerfResult {
     if ([int]$Result.DriverTimerRestarts -gt 0) { $failures.Add("measuring timer stalled $($Result.DriverTimerRestarts) time(s): $(@($Result.DriverTimerStalls) -join ' | ')") }
     if ([int]$Result.Https443Remotes -gt $MaxHttpsRemotes) { $failures.Add("$($Result.Https443Remotes) HTTPS remote(s) (limit $MaxHttpsRemotes)") }
     if ($Result.Scenario -eq 'Install') {
-        if (-not $Result.InstallRendered) { $failures.Add('app list never finished rendering') }
+        if (-not $Result.InstallRendered) {
+            $waited = if ($null -ne $Result.RenderWaitMs) { " (waited $($Result.RenderWaitMs) ms after the switches, limit $($Result.RenderTimeoutSeconds) s)" } else { '' }
+            $failures.Add("app list never finished rendering$waited")
+        }
         if ([int]$Result.WhenIdleTimersWhileHidden -gt $MaxHiddenIdleTimers) { $failures.Add("$($Result.WhenIdleTimersWhileHidden) idle timers while hidden (limit $MaxHiddenIdleTimers)") }
     }
     if ($Result.Scenario -eq 'TabStress') {
@@ -280,6 +305,11 @@ if (-not $SkipCompile) {
     & (Join-Path $root 'Compile.ps1') | Out-Null
 }
 if (-not (Test-Path -LiteralPath $compiled -PathType Leaf)) { throw "output\KaanUtil.ps1 yok; -SkipCompile olmadan calistirin." }
+# Install's fixed timeline takes about half a minute after the window opens; a process timeout
+# shorter than that plus the render wait would kill the run before it can report
+if ($Scenario -ne 'TabStress' -and $TimeoutSeconds -lt $RenderTimeoutSeconds + 90) {
+    throw "-TimeoutSeconds ($TimeoutSeconds) en az -RenderTimeoutSeconds + 90 ($($RenderTimeoutSeconds + 90)) olmali."
+}
 
 $null = New-Item -ItemType Directory -Path $OutputDirectory -Force
 $source = [IO.File]::ReadAllText($compiled)
@@ -298,7 +328,7 @@ $scenarios = if ($Scenario -eq 'All') { @('Install', 'TabStress') } else { @($Sc
 $editions = if ($Edition -eq 'Both') { @('Desktop', 'Core') } else { @($Edition) }
 $results = [System.Collections.Generic.List[object]]::new()
 $savedEnv = @{}
-foreach ($name in @('KAAN_PERF_OUT', 'KAAN_PERF_SCENARIO', 'KAAN_PERF_CLICKS', 'KAAN_PERF_INTERVAL')) { $savedEnv[$name] = [Environment]::GetEnvironmentVariable($name) }
+foreach ($name in @('KAAN_PERF_OUT', 'KAAN_PERF_SCENARIO', 'KAAN_PERF_CLICKS', 'KAAN_PERF_INTERVAL', 'KAAN_PERF_RENDER_TIMEOUT')) { $savedEnv[$name] = [Environment]::GetEnvironmentVariable($name) }
 
 try {
     foreach ($editionName in $editions) {
@@ -315,6 +345,7 @@ try {
             $env:KAAN_PERF_SCENARIO = $scenarioName
             $env:KAAN_PERF_CLICKS = [string]$Clicks
             $env:KAAN_PERF_INTERVAL = [string]$IntervalMs
+            $env:KAAN_PERF_RENDER_TIMEOUT = [string]$RenderTimeoutSeconds
 
             Write-Host ("[Perf] {0} / {1} calisiyor..." -f $scenarioName, $editionName) -ForegroundColor Cyan
             $arguments = @('-NoProfile', '-STA', '-ExecutionPolicy', 'Bypass', '-File', ('"{0}"' -f $harness), '-DryRun')
@@ -335,7 +366,8 @@ try {
             $results.Add($result)
 
             $color = if ($result.Passed) { 'Green' } else { 'Red' }
-            Write-Host ("[Perf] {0} / {1}: {2}  maxStall={3} ms  https={4}" -f $scenarioName, $editionName, $(if ($result.Passed) { 'GECTI' } else { 'KALDI' }), $result.MaxTickGapMs, $result.Https443Remotes) -ForegroundColor $color
+            $renderNote = if ($scenarioName -eq 'Install' -and $null -ne $result.RenderWaitMs) { "  renderWait=$($result.RenderWaitMs) ms" } else { '' }
+            Write-Host ("[Perf] {0} / {1}: {2}  maxStall={3} ms  https={4}{5}" -f $scenarioName, $editionName, $(if ($result.Passed) { 'GECTI' } else { 'KALDI' }), $result.MaxTickGapMs, $result.Https443Remotes, $renderNote) -ForegroundColor $color
             foreach ($failure in $failures) { Write-Host "         - $failure" -ForegroundColor Red }
         }
     }
