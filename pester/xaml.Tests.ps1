@@ -116,6 +116,7 @@ Describe "Interface startup failures" {
     BeforeAll {
         function Measure-WinUtilStep { param($Scope, $Name, $ScriptBlock) $null = $Scope, $Name; & $ScriptBlock }
         function Write-WinUtilLog { param($Level, $Component, $Message) $null = $Level, $Component, $Message }
+        function Set-WinUtilToolTipDuration { }
     }
 
     BeforeEach {

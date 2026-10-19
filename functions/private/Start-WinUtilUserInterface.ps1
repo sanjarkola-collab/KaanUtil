@@ -17,6 +17,8 @@
     Measure-WinUtilStep -Scope "UI" -Name "load WPF assemblies" -ScriptBlock {
         [void][System.Reflection.Assembly]::LoadWithPartialName('presentationframework')
     }
+    # Before any control exists: an open tooltip with the default duration stops every timer
+    Set-WinUtilToolTipDuration
 
     [xml]$XAML = $inputXML
 
