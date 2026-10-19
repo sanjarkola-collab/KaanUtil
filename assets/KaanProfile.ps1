@@ -108,10 +108,18 @@ $ProgressPreference = 'SilentlyContinue'
 # Remove-Item, 7'de hicbir sey silmeden Alias: saglayicisini baslatip acilisa ~50 ms ekliyordu.
 # gp (Get-ItemProperty) ve gl (Get-Location) yerlesik alias'lardir ve fonksiyondan once gelir: git
 # kisayollari gp / gl hic calismaz, gp yazinca Get-ItemProperty -Path bekleyip dururdu. Ikisi de
-# kaldirilir. 5.1'de ayni cagriya eklenir (ek maliyet ~1 ms); 7'de Remove-Alias, acilista zaten
-# yuklenen Utility modulundendir (~2 ms).
-if ($PSVersionTable.PSVersion.Major -le 5) { Remove-Item Alias:curl, Alias:wget, Alias:gp, Alias:gl -Force -ErrorAction SilentlyContinue }
-else { Remove-Alias -Name gp, gl -Force -ErrorAction SilentlyContinue }
+# kaldirilir. Silme, cmdlet yerine motorun saglayici arayuzuyle yapilir: Remove-Item 5.1'de
+# Microsoft.PowerShell.Management modulunu yukletir (taze surecte ~190 ms, olculdu), Remove-Alias
+# 7'de Utility modulunu (~40 ms); InvokeProvider ikisini de yuklemeden ayni Alias: saglayicisini kullanir.
+# ForEach-Object betigi cagiranin kapsaminda calisir: silme profilin (global) kapsaminda olur, dongu
+# degiskeni de geride kalmaz.
+$(if ($PSVersionTable.PSVersion.Major -le 5) { @('curl', 'wget', 'gp', 'gl') } else { @('gp', 'gl') }) | ForEach-Object {
+    try {
+        if ($ExecutionContext.InvokeProvider.Item.Exists("Alias:\$_", $true, $true)) {
+            $ExecutionContext.InvokeProvider.Item.Remove("Alias:\$_", $false, $true, $true)
+        }
+    } catch { Write-KaanProfileTrace -Scope "Alias" -Message "Alias kaldirilamadi: $($_.Exception.Message)" }
+}
 
 #endregion
 
