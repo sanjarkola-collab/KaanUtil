@@ -423,7 +423,7 @@ try {
             $color = if ($result.Passed) { 'Green' } else { 'Red' }
             $renderNote = if ($scenarioName -eq 'Install' -and $null -ne $result.RenderWaitMs) { "  renderWait=$($result.RenderWaitMs) ms" } else { '' }
             if ($null -ne $result.DeltaWorkingSetMB) {
-                $renderNote += "  ws={0}->{1} MB ({2})  heap={3} MB  gc={4}/{5}/{6}" -f $result.BaselineWorkingSetMB, $result.FinalWorkingSetMB, $(if ($result.DeltaWorkingSetMB -ge 0) { "+$($result.DeltaWorkingSetMB)" } else { "$($result.DeltaWorkingSetMB)" }), $result.FinalMemoryMB, $result.Gen0CollectionCount, $result.Gen1CollectionCount, $result.Gen2CollectionCount
+                $renderNote += "  ws={0}->{1} MB ({2})  heap={3} MB  gc={4}/{5}/{6}" -f $result.BaselineWorkingSetMB, $result.FinalWorkingSetMB, ('{0:+0.#;-0.#;0}' -f [double]$result.DeltaWorkingSetMB), $result.FinalMemoryMB, $result.Gen0CollectionCount, $result.Gen1CollectionCount, $result.Gen2CollectionCount
             }
             Write-Host ("[Perf] {0} / {1}: {2}  maxStall={3} ms  https={4}{5}" -f $scenarioName, $editionName, $(if ($result.Passed) { 'GECTI' } else { 'KALDI' }), $result.MaxTickGapMs, $result.Https443Remotes, $renderNote) -ForegroundColor $color
             foreach ($failure in $failures) { Write-Host "         - $failure" -ForegroundColor Red }
