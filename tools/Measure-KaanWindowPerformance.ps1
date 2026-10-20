@@ -20,6 +20,11 @@
                  cards that show a product logo or a drawn glyph.
       TabStress  Posts Click events on random tab buttons (-Clicks at -IntervalMs) with search-box
                  edits. Reports click durations, tab build states and pending activations.
+      InstallSearch
+                 Types -SearchText into the search box right after start, while the app list is
+                 still rendering, and waits until it has rendered. Reports how often and how long
+                 Find-AppsByNameOrDescription ran, and checks the result: the number of visible
+                 cards must equal the number of apps the search text matches. Not part of All.
 
     Both scenarios also record memory: the managed heap ([GC]::GetTotalMemory, no forced collection),
     the process working set and the GC collection counts, once just before the switches (Install) or
@@ -34,7 +39,7 @@
 
     Each run returns one object; the script exits 1 when a run breaks a limit.
 .PARAMETER Scenario
-    Install, TabStress or All (default).
+    Install, TabStress, InstallSearch or All (default: Install and TabStress).
 .PARAMETER Edition
     Desktop (Windows PowerShell 5.1), Core (PowerShell 7) or Both (default).
 .PARAMETER MaxStallMs
@@ -46,6 +51,8 @@
 .PARAMETER RenderTimeoutSeconds
     Install: how long after the 60 switches the run waits for the app list to finish rendering
     before it reports InstallRendered=false. The wait is reported as RenderWaitMs.
+.PARAMETER SearchText
+    InstallSearch: the text typed into the search box (default 'e', which matches most apps).
 .PARAMETER Clicks
     TabStress: number of tab clicks.
 .PARAMETER IntervalMs
@@ -61,7 +68,7 @@
 #>
 [CmdletBinding()]
 param(
-    [ValidateSet('Install', 'TabStress', 'All')]
+    [ValidateSet('Install', 'TabStress', 'InstallSearch', 'All')]
     [string]$Scenario = 'All',
     [ValidateSet('Desktop', 'Core', 'Both')]
     [string]$Edition = 'Both',
@@ -73,6 +80,8 @@ param(
     [int]$MaxHiddenIdleTimers = 3,
     [ValidateRange(0, 1800)]
     [int]$RenderTimeoutSeconds = 60,
+    [ValidateNotNullOrEmpty()]
+    [string]$SearchText = 'e',
     [ValidateRange(1, 5000)]
     [int]$Clicks = 220,
     [ValidateRange(10, 5000)]
@@ -115,6 +124,25 @@ function Start-WinUtilPerfDriver {
 
     $timer = New-Object System.Windows.Threading.DispatcherTimer([System.Windows.Threading.DispatcherPriority]::Input, $sync.Form.Dispatcher)
     $timer.Interval = [timespan]::FromMilliseconds($(if ($sync.PerfState.Scenario -eq 'TabStress') { [int]$env:KAAN_PERF_INTERVAL } else { 40 }))
+    # InstallSearch: count and time every search pass over the app list. Same param block as the
+    # original, forwarded with @PSBoundParameters
+    $sync.PerfState.SearchCalls = 0; $sync.PerfState.SearchMs = 0.0; $sync.PerfState.SearchMaxMs = 0.0
+    $findApps = Get-Item -LiteralPath 'function:Find-AppsByNameOrDescription' -ErrorAction SilentlyContinue
+    if ($findApps -and $sync.PerfState.Scenario -eq 'InstallSearch') {
+        $sync.PerfState.OrigFindApps = $findApps.ScriptBlock
+        $fnAst = $findApps.ScriptBlock.Ast
+        if ($fnAst -is [System.Management.Automation.Language.FunctionDefinitionAst]) { $fnAst = $fnAst.Body }
+        $proxyBody = @(
+            $fnAst.ParamBlock.Extent.Text
+            '$__p = $sync.PerfState'
+            '$__clock = [System.Diagnostics.Stopwatch]::StartNew()'
+            'try { & $__p.OrigFindApps @PSBoundParameters }'
+            'finally { $__ms = $__clock.Elapsed.TotalMilliseconds; $__p.SearchCalls++; $__p.SearchMs += $__ms; if ($__ms -gt $__p.SearchMaxMs) { $__p.SearchMaxMs = $__ms } }'
+        ) -join "`r`n"
+        $proxy = [scriptblock]::Create($proxyBody)
+        Set-Item -LiteralPath 'function:script:Find-AppsByNameOrDescription' -Value $proxy
+        Set-Item -LiteralPath 'function:global:Find-AppsByNameOrDescription' -Value $proxy
+    }
     # Managed heap without a forced collection, working set, and the collections so far per generation
     $sync.PerfState.Snapshot = {
         [ordered]@{
@@ -159,7 +187,22 @@ function Start-WinUtilPerfDriver {
         }
 
         if ($st.Phase -ne 'report') {
-            if ($st.Scenario -eq 'TabStress') {
+            if ($st.Scenario -eq 'InstallSearch') {
+                if ($now -lt $st.PhaseUntil) { return }
+                switch ($st.Phase) {
+                    'start' {
+                        $st.MemoryBefore = & $st.Snapshot
+                        $sync.SearchBar.Text = $env:KAAN_PERF_SEARCH
+                        $st.Phase = 'searching'; $st.RenderDeadline = $now.AddSeconds($st.RenderTimeout)
+                        return
+                    }
+                    'searching' {
+                        if ($sync.InstallAppEntriesRendered -ne $true -and $now -lt $st.RenderDeadline) { return }
+                        $st.Phase = 'settle'; $st.PhaseUntil = $now.AddSeconds(2)
+                        return
+                    }
+                }
+            } elseif ($st.Scenario -eq 'TabStress') {
                 if ($st.Phase -eq 'start') { $st.Phase = 'click'; $st.FirstClickAt = $now; $st.MemoryBefore = & $st.Snapshot }
                 if ($st.Phase -eq 'click') {
                     & $click $st.Buttons[$st.Random.Next($st.Buttons.Count)]
@@ -225,7 +268,27 @@ function Start-WinUtilPerfDriver {
                 $result.Gen1CollectionCount = $st.MemoryAfter.Gen1 - $st.MemoryBefore.Gen1
                 $result.Gen2CollectionCount = $st.MemoryAfter.Gen2 - $st.MemoryBefore.Gen2
             }
-            if ($st.Scenario -eq 'TabStress') {
+            if ($st.Scenario -eq 'InstallSearch') {
+                $result.SearchText = [string]$env:KAAN_PERF_SEARCH
+                $result.InstallRendered = [bool]$sync.InstallAppEntriesRendered
+                $result.RenderedAfterStartMs = if ($st.RenderedAt) { [int]($st.RenderedAt - $st.Started).TotalMilliseconds } else { -1 }
+                $result.SearchCalls = $st.SearchCalls
+                $result.SearchTotalMs = [int]$st.SearchMs
+                $result.SearchMaxMs = [int]$st.SearchMaxMs
+                # What the list shows against what the text matches, worked out separately from the
+                # same folded fields (name, description, key) the search uses
+                $separator = [string][char]0x1F
+                $pattern = [System.Management.Automation.WildcardPattern]::new('*' + [System.Management.Automation.WildcardPattern]::Escape((ConvertTo-WinUtilSearchKey $env:KAAN_PERF_SEARCH)) + '*', [System.Management.Automation.WildcardOptions]'IgnoreCase, CultureInvariant')
+                $expected = 0; $visible = 0
+                foreach ($key in @($sync.configs.applicationsHashtable.Keys)) {
+                    $app = $sync.configs.applicationsHashtable[$key]
+                    if ($pattern.IsMatch((ConvertTo-WinUtilSearchKey ("{0}$separator{1}$separator{2}" -f $app.Content, $app.Description, $key)))) { $expected++ }
+                    $box = $sync[$key]
+                    if ($box -is [System.Windows.Controls.CheckBox] -and $box.Parent -and $box.Parent.Parent -and $box.Parent.Parent.Visibility -eq [System.Windows.Visibility]::Visible) { $visible++ }
+                }
+                $result.ExpectedMatches = $expected
+                $result.VisibleMatches = $visible
+            } elseif ($st.Scenario -eq 'TabStress') {
                 $sorted = @($st.ClickMs | Sort-Object)
                 $notReady = @(); if ($sync.TabBuildState) { $notReady = @($sync.TabBuildState.Keys | Where-Object { [string]$sync.TabBuildState[$_] -ne 'Ready' }) }
                 $result.Clicks = $st.Clicks
@@ -341,6 +404,10 @@ function Test-KaanPerfResult {
     if ([int]$Result.MaxTickGapMs -gt $MaxStallMs) { $failures.Add("UI stalled $($Result.MaxTickGapMs) ms (limit $MaxStallMs)") }
     if ([int]$Result.DriverTimerRestarts -gt 0) { $failures.Add("measuring timer stalled $($Result.DriverTimerRestarts) time(s): $(@($Result.DriverTimerStalls) -join ' | ')") }
     if ([int]$Result.Https443Remotes -gt $MaxHttpsRemotes) { $failures.Add("$($Result.Https443Remotes) HTTPS remote(s) (limit $MaxHttpsRemotes)") }
+    if ($Result.Scenario -eq 'InstallSearch') {
+        if (-not $Result.InstallRendered) { $failures.Add('app list never finished rendering') }
+        if ([int]$Result.VisibleMatches -ne [int]$Result.ExpectedMatches) { $failures.Add("search shows $($Result.VisibleMatches) apps, '$($Result.SearchText)' matches $($Result.ExpectedMatches)") }
+    }
     if ($Result.Scenario -eq 'Install') {
         if (-not $Result.InstallRendered) {
             $waited = if ($null -ne $Result.RenderWaitMs) { " (waited $($Result.RenderWaitMs) ms after the switches, limit $($Result.RenderTimeoutSeconds) s)" } else { '' }
@@ -383,7 +450,7 @@ $scenarios = if ($Scenario -eq 'All') { @('Install', 'TabStress') } else { @($Sc
 $editions = if ($Edition -eq 'Both') { @('Desktop', 'Core') } else { @($Edition) }
 $results = [System.Collections.Generic.List[object]]::new()
 $savedEnv = @{}
-foreach ($name in @('KAAN_PERF_OUT', 'KAAN_PERF_SCENARIO', 'KAAN_PERF_CLICKS', 'KAAN_PERF_INTERVAL', 'KAAN_PERF_RENDER_TIMEOUT')) { $savedEnv[$name] = [Environment]::GetEnvironmentVariable($name) }
+foreach ($name in @('KAAN_PERF_OUT', 'KAAN_PERF_SCENARIO', 'KAAN_PERF_CLICKS', 'KAAN_PERF_INTERVAL', 'KAAN_PERF_RENDER_TIMEOUT', 'KAAN_PERF_SEARCH')) { $savedEnv[$name] = [Environment]::GetEnvironmentVariable($name) }
 
 try {
     foreach ($editionName in $editions) {
@@ -398,6 +465,7 @@ try {
             if (Test-Path -LiteralPath $outFile) { Remove-Item -LiteralPath $outFile -Force }
             $env:KAAN_PERF_OUT = $outFile
             $env:KAAN_PERF_SCENARIO = $scenarioName
+            $env:KAAN_PERF_SEARCH = $SearchText
             $env:KAAN_PERF_CLICKS = [string]$Clicks
             $env:KAAN_PERF_INTERVAL = [string]$IntervalMs
             $env:KAAN_PERF_RENDER_TIMEOUT = [string]$RenderTimeoutSeconds
@@ -422,6 +490,9 @@ try {
 
             $color = if ($result.Passed) { 'Green' } else { 'Red' }
             $renderNote = if ($scenarioName -eq 'Install' -and $null -ne $result.RenderWaitMs) { "  renderWait=$($result.RenderWaitMs) ms" } else { '' }
+            if ($scenarioName -eq 'InstallSearch' -and $null -ne $result.SearchCalls) {
+                $renderNote += "  search={0}x {1} ms (max {2})  matches={3}/{4}" -f $result.SearchCalls, $result.SearchTotalMs, $result.SearchMaxMs, $result.VisibleMatches, $result.ExpectedMatches
+            }
             if ($null -ne $result.DeltaWorkingSetMB) {
                 $renderNote += "  ws={0}->{1} MB ({2})  heap={3} MB  gc={4}/{5}/{6}" -f $result.BaselineWorkingSetMB, $result.FinalWorkingSetMB, ('{0:+0.#;-0.#;0}' -f [double]$result.DeltaWorkingSetMB), $result.FinalMemoryMB, $result.Gen0CollectionCount, $result.Gen1CollectionCount, $result.Gen2CollectionCount
             }
