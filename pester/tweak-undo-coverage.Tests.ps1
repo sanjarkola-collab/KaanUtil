@@ -112,6 +112,32 @@ Describe "Tweak undo coverage" {
         @($errors | ForEach-Object { "$($_.Extent.StartLineNumber): $($_.Message)" }) | Should -BeNullOrEmpty
     }
 
+    It "gives every CrysisTweaks entry an undo: a branch of Invoke-KaanCrysisTweak that reads `$Undo, or declarative data" {
+        $path = Join-Path (Resolve-Path (Join-Path $PSScriptRoot "..")).Path "functions\public\Invoke-KaanCrysisTweak.ps1"
+        $ast = [System.Management.Automation.Language.Parser]::ParseFile($path, [ref]$null, [ref]$null)
+        $function = $ast.Find({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Invoke-KaanCrysisTweak' }, $true)
+        $switch = $function.Find({ param($n) $n -is [System.Management.Automation.Language.SwitchStatementAst] -and $n.Condition.Extent.Text -match '\$TweakKey' }, $true)
+        $switch | Should -Not -BeNullOrEmpty
+
+        $branches = @{}
+        foreach ($clause in $switch.Clauses) {
+            $key = [string]$clause.Item1.Value
+            $readsUndo = $null -ne $clause.Item2.Find({ param($n) $n -is [System.Management.Automation.Language.VariableExpressionAst] -and $n.VariablePath.UserPath -eq 'Undo' }, $true)
+            $branches[$key] = $readsUndo
+        }
+        @($branches.Keys | Where-Object { -not $branches[$_] }) | Should -BeNullOrEmpty -Because "every hand-written branch must apply and undo"
+
+        $gaps = foreach ($tweak in @($script:entries | Where-Object { $_.File -eq 'crysistweaks.json' -and $_.Name -ne '_meta' })) {
+            if ($branches.ContainsKey($tweak.Name)) { continue }
+            $declarative = $false
+            foreach ($field in 'registry', 'service', 'ScheduledTask') {
+                if (@($tweak.Entry.$field | Where-Object { $null -ne $_ }).Count -gt 0) { $declarative = $true }
+            }
+            if (-not $declarative) { $tweak.Name }
+        }
+        $gaps | Should -BeNullOrEmpty
+    }
+
     It "pairs every UndoScript with an InvokeScript" {
         $orphans = foreach ($tweak in $script:entries) {
             if ($tweak.Entry.UndoScript -and -not $tweak.Entry.InvokeScript -and -not $tweak.Entry.registry -and -not $tweak.Entry.service) { "$($tweak.File) $($tweak.Name)" }
