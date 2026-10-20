@@ -72,10 +72,11 @@
     }
 
     $settings = New-Object System.Collections.Generic.List[hashtable]
-    $settings.Add(@{ Name = 'CPMINCORES  (min cekirdek %, sinif 0)'; Guid = '0cc5b647-c1df-4637-891a-dec35c318583'; Value = 100 })
-    
     if (-not $isAmdX3dDualCcd) {
+        $settings.Add(@{ Name = 'CPMINCORES  (min cekirdek %, sinif 0)'; Guid = '0cc5b647-c1df-4637-891a-dec35c318583'; Value = 100 })
         $settings.Add(@{ Name = 'CPMINCORES1 (min cekirdek %, sinif 1)'; Guid = '0cc5b647-c1df-4637-891a-dec35c318584'; Value = 100 })
+    } else {
+        Write-KaanUiLog -Level "WARN" -Component "Power" -Message "AMD 3D V-Cache Dual CCD: Oyun thread'leri icin CCD1 park korumasi aktif birakildi; CPMINCORES degistirilmedi."
     }
     
     $settings.Add(@{ Name = 'CPMAXCORES  (maks cekirdek %, sinif 0)'; Guid = 'ea062031-0e34-4ff1-9b6d-eb1059334028'; Value = 100 })

@@ -1,7 +1,9 @@
+﻿# @deprecated - Bu dosya aktif havuz baslaticilari tarafindan cagrilmayan eski bir koddur.
+# Havuz oturum durumu New-WinUtilSessionState uzerinden tum fonksiyonlari eksiksiz aktarir.
 function Get-KaanRunspaceFunctionEntry {
     <#
     .SYNOPSIS
-        Arka plan runspace oturumuna aktarilacak fonksiyon girdilerini uretir.
+        [DEPRECATED] Arka plan runspace oturumuna aktarilacak fonksiyon girdilerini uretir.
     .DESCRIPTION
         Fonksiyon girdilerinin filtresi. Havuzu acan TEK yol Initialize-WinUtilRunspacePool'dur
         (GUI: Start-WinUtilUserInterface ve Invoke-WPFRunspace; headless / -Config yolu:

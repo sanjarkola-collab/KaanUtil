@@ -106,8 +106,8 @@ function Test-KaanTimerResolutionSupported {
 
     try {
         $build = [int](Get-CimInstance Win32_OperatingSystem -ErrorAction Stop).BuildNumber
-        # 22000 = Windows 11 21H2 / Server 2022 esigi
-        return ($build -ge 22000)
+        # 22621 = Windows 11 22H2 esigi (GlobalTimerResolutionRequests'in eklendigi surum)
+        return ($build -ge 22621)
     } catch {
         Write-KaanUiLog -Level "WARN" -Component "Kernel" -Message "Windows surumu okunamadi; Timer Resolution ayari guvenlik icin ATLANIYOR."
         return $false

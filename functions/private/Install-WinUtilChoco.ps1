@@ -1,4 +1,4 @@
-function Install-WinUtilChoco {
+﻿function Install-WinUtilChoco {
     <#
     .SYNOPSIS
         Installs Chocolatey if it is not already present
@@ -15,7 +15,19 @@ function Install-WinUtilChoco {
     # bootstrap sets explicitly for the same reason
     [System.Net.ServicePointManager]::SecurityProtocol = [System.Net.ServicePointManager]::SecurityProtocol -bor [System.Net.SecurityProtocolType]::Tls12
     $installScript = Invoke-WebRequest -Uri https://community.chocolatey.org/install.ps1 -UseBasicParsing -TimeoutSec 60
-    Invoke-Command -ScriptBlock ([scriptblock]::Create($installScript.Content))
+    if ([string]::IsNullOrWhiteSpace($installScript.Content)) { throw "Chocolatey bootstrap could not be downloaded." }
+    $tempScript = Join-Path ([System.IO.Path]::GetTempPath()) ("choco_install_{0}.ps1" -f [Guid]::NewGuid().ToString('N'))
+    try {
+        [System.IO.File]::WriteAllText($tempScript, $installScript.Content, [System.Text.Encoding]::UTF8)
+        $sig = Get-AuthenticodeSignature -LiteralPath $tempScript -ErrorAction SilentlyContinue
+        if ($null -eq $sig -or $sig.Status -ne 'Valid') {
+            throw "Chocolatey kurulum betigi Authenticode imza dogrulamasindan gecemedi (Durum: $($sig.Status))."
+        }
+        $psCmd = Join-Path ([System.Environment]::SystemDirectory) 'WindowsPowerShell\v1.0\powershell.exe'
+        & $psCmd -NoProfile -ExecutionPolicy Bypass -File $tempScript
+    } finally {
+        Remove-Item -LiteralPath $tempScript -Force -ErrorAction SilentlyContinue
+    }
 
     # The installer extends PATH for new processes, which this one is not. Appended rather than
     # replaced: overwriting drops whatever this process added earlier in the session, and a

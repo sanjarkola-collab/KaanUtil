@@ -203,7 +203,11 @@ function Update-KaanDriverStatusPanel {
     if (-not $Force -and $last -is [datetime] -and ((Get-Date) - $last).TotalSeconds -lt 60) { return }
 
     $sync.KaanDriverStatusBusy = $true
-    if ($null -ne $sync.WPFDriverSummary) { $sync.WPFDriverSummary.Text = 'Aygıtlar taranıyor...' }
+    if ($null -ne $sync.WPFDriverSummary) {
+        Invoke-WPFUIThread -Async -ScriptBlock {
+            if ($null -ne $sync.WPFDriverSummary) { $sync.WPFDriverSummary.Text = 'Aygıtlar taranıyor...' }
+        }
+    }
     try {
         Invoke-WPFRunspace -ScriptBlock {
             try {

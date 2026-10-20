@@ -8,7 +8,7 @@
     [CmdletBinding()]
     param()
 
-    function Get-PowerSettingValueInternal($Setting) {
+    function Get-KaanPowerSettingValueInternal($Setting) {
         try {
             # The 'Current AC Power Setting Index' label is a powercfg.exe.mui string and is
             # translated on other display languages, where matching it found nothing. A single
@@ -23,10 +23,10 @@
         return $null
     }
 
-    $cpMinCores = Get-PowerSettingValueInternal "CPMINCORES"
-    $cpMinCores1 = Get-PowerSettingValueInternal "CPMINCORES1"
-    $perfEpp = Get-PowerSettingValueInternal "PERFEPP"
-    $perfEpp1 = Get-PowerSettingValueInternal "PERFEPP1"
+    $cpMinCores = Get-KaanPowerSettingValueInternal "0cc5b647-c1df-4637-891a-dec35c318583"
+    $cpMinCores1 = Get-KaanPowerSettingValueInternal "0cc5b647-c1df-4637-891a-dec35c318584"
+    $perfEpp = Get-KaanPowerSettingValueInternal "36687f9e-e3a5-4dbf-b1dc-15eb381c6863"
+    $perfEpp1 = Get-KaanPowerSettingValueInternal "36687f9e-e3a5-4dbf-b1dc-15eb381c6864"
 
     $isParkingDisabled = ($cpMinCores -eq 100) -and ($null -eq $cpMinCores1 -or $cpMinCores1 -eq 100)
     $isMaxPerfEpp = ($perfEpp -eq 0) -and ($null -eq $perfEpp1 -or $perfEpp1 -eq 0)

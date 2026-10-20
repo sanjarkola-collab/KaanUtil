@@ -39,7 +39,7 @@
     # ===== ORTAK YARDIMCI FONKSIYONLAR =====
 
     # Risk seviyesine gore renkli cikti veren dahili yardimci
-    function Write-SentryFinding {
+    function Write-KaanSentryFinding {
         param(
             [string]$Category,
             [string]$Message,
@@ -207,13 +207,13 @@
                     RiskLevel   = $riskLevel
                 }
                 $report.SuspiciousExtensions.Add($finding)
-                Write-SentryFinding -Category "Eklenti/$browserName" -Message "$extName (ID: $extId) -> $($risks -join ' | ')" -Risk $riskLevel
+                Write-KaanSentryFinding -Category "Eklenti/$browserName" -Message "$extName (ID: $extId) -> $($risks -join ' | ')" -Risk $riskLevel
             }
         }
     }
 
     if ($report.SuspiciousExtensions.Count -eq 0) {
-        Write-SentryFinding -Category 'Eklenti' -Message 'Supheli tarayici eklentisi tespit edilmedi.' -Risk 'Clean'
+        Write-KaanSentryFinding -Category 'Eklenti' -Message 'Supheli tarayici eklentisi tespit edilmedi.' -Risk 'Clean'
     }
 
     # =========================================================================
@@ -295,13 +295,13 @@
                     RiskLevel    = $highestRisk
                 }
                 $report.ObfuscatedAutoruns.Add($finding)
-                Write-SentryFinding -Category "Autorun" -Message "$valName @ $regKey -> $($matchedPatterns -join ' | ')" -Risk $highestRisk
+                Write-KaanSentryFinding -Category "Autorun" -Message "$valName @ $regKey -> $($matchedPatterns -join ' | ')" -Risk $highestRisk
             }
         }
     }
 
     if ($report.ObfuscatedAutoruns.Count -eq 0) {
-        Write-SentryFinding -Category 'Autorun' -Message 'Supheli autorun girdisi tespit edilmedi.' -Risk 'Clean'
+        Write-KaanSentryFinding -Category 'Autorun' -Message 'Supheli autorun girdisi tespit edilmedi.' -Risk 'Clean'
     }
 
     # =========================================================================
@@ -407,7 +407,7 @@
                     RiskLevel   = $taskRiskLevel
                 }
                 $report.SuspiciousScheduledTasks.Add($finding)
-                Write-SentryFinding -Category 'ZamGorev' -Message "$taskName -> $($taskRisks -join ' | ')" -Risk $taskRiskLevel
+                Write-KaanSentryFinding -Category 'ZamGorev' -Message "$taskName -> $($taskRisks -join ' | ')" -Risk $taskRiskLevel
             }
         }
     } catch {
@@ -415,7 +415,7 @@
     }
 
     if ($report.SuspiciousScheduledTasks.Count -eq 0) {
-        Write-SentryFinding -Category 'ZamGorev' -Message 'Supheli zamanlanmis gorev tespit edilmedi.' -Risk 'Clean'
+        Write-KaanSentryFinding -Category 'ZamGorev' -Message 'Supheli zamanlanmis gorev tespit edilmedi.' -Risk 'Clean'
     }
 
     # =========================================================================
@@ -521,13 +521,13 @@
                     RiskLevel        = $dllRiskLevel
                 }
                 $report.SideloadingCandidates.Add($finding)
-                Write-SentryFinding -Category 'DLL-Sideload' -Message "$($dll.FullName) -> $($dllRisks -join ' | ')" -Risk $dllRiskLevel
+                Write-KaanSentryFinding -Category 'DLL-Sideload' -Message "$($dll.FullName) -> $($dllRisks -join ' | ')" -Risk $dllRiskLevel
             }
         }
     }
 
     if ($report.SideloadingCandidates.Count -eq 0) {
-        Write-SentryFinding -Category 'DLL-Sideload' -Message 'Supheli DLL sideloading adayi tespit edilmedi.' -Risk 'Clean'
+        Write-KaanSentryFinding -Category 'DLL-Sideload' -Message 'Supheli DLL sideloading adayi tespit edilmedi.' -Risk 'Clean'
     }
 
     # =========================================================================

@@ -26,7 +26,7 @@
         '{36fc9e60-c465-11cf-8056-444553540000}'   # USB Host Controller
     )
 
-    function Get-DeviceNameInternal {
+    function Get-KaanDeviceNameInternal {
         param([Microsoft.Win32.RegistryKey]$Key)
         $fn = $Key.GetValue('FriendlyName')
         if ([string]::IsNullOrWhiteSpace($fn)) { $fn = $Key.GetValue('DeviceDesc') }
@@ -50,7 +50,7 @@
         foreach ($devClass in $devClasses) {
             $instances = Get-ChildItem -LiteralPath $devClass.PSPath -ErrorAction SilentlyContinue
             foreach ($inst in $instances) {
-                $name = Get-DeviceNameInternal -Key $inst
+                $name = Get-KaanDeviceNameInternal -Key $inst
                 if ([string]::IsNullOrWhiteSpace($name)) { continue }
 
                 $imPath = Join-Path $inst.PSPath 'Device Parameters\Interrupt Management'

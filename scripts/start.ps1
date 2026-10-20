@@ -1,4 +1,4 @@
-<#
+﻿<#
 .NOTES
     Engine         : KaanUtil Pro Core
     Developer      : Kaan (@Diab0)
@@ -419,7 +419,8 @@ if (!([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]:
         return $elevated.ExitCode
     }
 
-    $processCmd = if (Get-Command wt.exe -ErrorAction SilentlyContinue) { "wt.exe" } else { "$powershellCmd" }
+    $wtCommand = Get-Command wt.exe -ErrorAction SilentlyContinue
+    $processCmd = if ($wtCommand -and -not [string]::IsNullOrWhiteSpace($wtCommand.Source)) { $wtCommand.Source } else { "$powershellCmd" }
     $elevationCommand = New-WinUtilElevationCommand -ScriptPath $PSCommandPath -Parameters $elevationParameters
 
     # The window runs in the elevated process; this one only reports whether it was started.
@@ -427,7 +428,7 @@ if (!([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]:
     # or the launcher's binder) and ends it before it can report an exit code.
     $kaanElevationCode = 0
     try {
-        if ($processCmd -eq "wt.exe") {
+        if ($wtCommand -and $processCmd -eq $wtCommand.Source) {
             Start-Process $processCmd -ArgumentList "`"$powershellCmd`" -ExecutionPolicy Bypass -NoProfile -EncodedCommand $elevationCommand" -Verb RunAs -ErrorAction Stop @kaanElevationStart
         } else {
             Start-Process $processCmd -ArgumentList @("-ExecutionPolicy", "Bypass", "-NoProfile", "-EncodedCommand", $elevationCommand) -Verb RunAs -ErrorAction Stop @kaanElevationStart

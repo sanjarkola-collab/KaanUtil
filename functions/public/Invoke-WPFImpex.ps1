@@ -1,4 +1,4 @@
-function Invoke-WPFImpex {
+﻿function Invoke-WPFImpex {
     <#
 
     .SYNOPSIS
@@ -33,7 +33,7 @@ function Invoke-WPFImpex {
         [switch]$ThrowOnError
     )
 
-    function ConfigDialog {
+    function Invoke-WPFConfigDialog {
         if (!$Config) {
             switch ($type) {
                 "export" { $FileBrowser = New-Object System.Windows.Forms.SaveFileDialog }
@@ -58,7 +58,7 @@ function Invoke-WPFImpex {
     switch ($type) {
         "export" {
             try {
-                $Config = ConfigDialog
+                $Config = Invoke-WPFConfigDialog
                 if ($Config) {
                     $allConfs = [System.Collections.Generic.List[string]]::new()
                     foreach ($listName in $selectionListNames) {
@@ -124,7 +124,7 @@ function Invoke-WPFImpex {
             $selectionReplaced = $false
             $checkboxesSynced = $false
             try {
-                $Config = ConfigDialog
+                $Config = Invoke-WPFConfigDialog
                 if ($Config) {
                     try {
                         if ($Config -match '^https?://') {

@@ -74,7 +74,7 @@
         }
     }
 
-    function Save-NetworkStateFile {
+    function Save-KaanNetworkStateFile {
         param([hashtable]$Value)
         if (-not (Initialize-KaanStateDirectory -Path $statePath -Component "Network")) {
             throw "NIC geri alma klasoru guvenli sekilde hazirlanamadi."
@@ -156,7 +156,7 @@
                     if ($state.PowerSaving.Count -eq 0 -and $state.LowLatencyRss.Count -eq 0) {
                         Remove-Item -LiteralPath $statePath -Force -ErrorAction Stop
                     } else {
-                        Save-NetworkStateFile -Value $state
+                        Save-KaanNetworkStateFile -Value $state
                     }
                 } catch {
                     Write-KaanUiLog -Level "ERROR" -Component "Network" -Message "RSS geri alma kaydi guncellenemedi: $($_.Exception.Message)"
@@ -195,7 +195,7 @@
             if ($state.PowerSaving.Count -eq 0 -and $state.LowLatencyRss.Count -eq 0) { Remove-Item -LiteralPath $statePath -Force -ErrorAction SilentlyContinue }
             else {
                 try {
-                    Save-NetworkStateFile -Value $state
+                    Save-KaanNetworkStateFile -Value $state
                 } catch {
                     $success = $false
                     Write-KaanUiLog -Level "ERROR" -Component "Network" -Message "NIC geri alma kaydi guncellenemedi: $($_.Exception.Message)"
@@ -281,7 +281,7 @@
         if ($snapshotChanged) {
             $state.LowLatencyRss = $existingRecords
             try {
-                Save-NetworkStateFile -Value $state
+                Save-KaanNetworkStateFile -Value $state
             } catch {
                 Write-KaanUiLog -Level "ERROR" -Component "Network" -Message "RSS degisikligi oncesi geri alma kaydi yazilamadi; hicbir adaptor degistirilmedi: $($_.Exception.Message)"
                 return $false
@@ -329,7 +329,7 @@
     # ---- 1. AsAMA: yalniz OKU, hicbir sey degistirme -------------------------
     # Kural 4: geri alma kaydi diske yazilmadan sisteme DOKUNULMAZ. Onceki surum
     # her adaptoru okuyup ANINDA degistiriyor, kaydi ise dongu BITTIKTEN SONRA
-    # yaziyordu; Save-NetworkStateFile basarisiz olursa (disk dolu, yetki, gecersiz
+    # yaziyordu; Save-KaanNetworkStateFile basarisiz olursa (disk dolu, yetki, gecersiz
     # yol) veya surec dongu ortasinda olursa adaptorler DEGISMIS ama geri alma
     # kaydi HIC OLUSMAMIS oluyordu. Kardes fonksiyon Set-KaanNicLatencyTuning
     # zaten dogru sirayi kullaniyor; burada da ayni sozlesme uygulaniyor.
@@ -362,7 +362,7 @@
     if ($records.Count -gt 0) {
         try {
             $state[$Mode] = @(@($state[$Mode] | Where-Object { $null -ne $_ }) + $records.ToArray())
-            Save-NetworkStateFile -Value $state
+            Save-KaanNetworkStateFile -Value $state
         } catch {
             Write-KaanUiLog -Level "ERROR" -Component "Network" -Message "NIC geri alma kaydi yazilamadi; hicbir adaptor degistirilmedi: $($_.Exception.Message)"
             return $false

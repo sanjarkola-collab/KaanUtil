@@ -1,4 +1,4 @@
-function Restore-KaanCpuParking {
+﻿function Restore-KaanCpuParking {
     <#
     .SYNOPSIS
         CPU park etme ve EPP ayarlarini yedekten veya Windows varsayilanlarina geri yukler.
@@ -27,18 +27,7 @@ function Restore-KaanCpuParking {
 
     $backupDir = if ($sync -and $sync.winutildir) { Join-Path $sync.winutildir "backups" } else { "$env:ProgramData\KaanToolbox\backups" }
 
-    # Restore the documented Win11 24H2 registry policies written by
-    # Disable-KaanCpuParking before touching the power plan. These .reg files are
-    # created by Invoke-SetDWordWithBackup using the first-backup-wins contract.
-    $registryRestoreFailures = 0
-    foreach ($valueName in @('NetworkThrottlingIndex', 'SystemResponsiveness', 'Win32PrioritySeparation')) {
-        $restoreOk = Restore-KaanRegistryDwordBackup -Name $valueName -BackupDirectory $backupDir -DryRun:$isDryRun -Component "Power"
-        if (-not $restoreOk) { $registryRestoreFailures++ }
-    }
-    if ($registryRestoreFailures -gt 0) {
-        Write-KaanUiLog -Level "ERROR" -Component "Power" -Message "24H2 registry politikasi geri alma adimlarindan $registryRestoreFailures tanesi basarisiz oldu."
-        return $false
-    }
+
 
     $powercfg = Join-Path $env:SystemRoot "System32\powercfg.exe"
     if (-not (Test-Path -LiteralPath $powercfg -PathType Leaf)) {

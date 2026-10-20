@@ -164,7 +164,11 @@ function Update-KaanSecurityHudPanel {
     if (-not $Force -and $last -is [datetime] -and ((Get-Date) - $last).TotalSeconds -lt 60) { return }
 
     $sync.KaanSecurityHudBusy = $true
-    if ($null -ne $sync.WPFSecurityHudSummary) { $sync.WPFSecurityHudSummary.Text = 'Kalkanlar okunuyor...' }
+    if ($null -ne $sync.WPFSecurityHudSummary) {
+        Invoke-WPFUIThread -Async -ScriptBlock {
+            if ($null -ne $sync.WPFSecurityHudSummary) { $sync.WPFSecurityHudSummary.Text = 'Kalkanlar okunuyor...' }
+        }
+    }
     try {
         Invoke-WPFRunspace -ScriptBlock {
             try {
