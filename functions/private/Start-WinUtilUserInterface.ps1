@@ -332,6 +332,11 @@
 
         $sync["Form"].Focus()
         $sync["Form"].Dispatcher.BeginInvoke([System.Windows.Threading.DispatcherPriority]::Background, [action]{ Initialize-WinUtilRunspacePool | Out-Null }) | Out-Null
+        # The toggle states are read on a worker ahead of the Tweaks build (warm-up below), once no
+        # tab is being built (see Start-WinUtilToggleStatusPrefetch)
+        Invoke-WinUtilWhenIdle -DelayMilliseconds 250 -Callback {
+            try { Start-WinUtilToggleStatusPrefetch -AfterTabBuilds } catch { Write-WinUtilErrorRecord -ErrorRecord $_ -Component "UI" -Context "Toggle status prefetch" }
+        }
         $sync["Form"].Dispatcher.BeginInvoke([System.Windows.Threading.DispatcherPriority]::Background, [action]{
             Set-WinUtilTaskbaritem -overlay "logo"
         }) | Out-Null

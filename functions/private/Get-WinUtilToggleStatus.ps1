@@ -15,6 +15,16 @@ Function Get-WinUtilToggleStatus {
         if ($sync.ToggleStatusCache.ContainsKey($ToggleSwitch)) {
             return [bool]$sync.ToggleStatusCache[$ToggleSwitch]
         }
+
+        # Read ahead on a worker thread (Start-WinUtilToggleStatusPrefetch). Taken once and moved
+        # into the cache, so a state the cache dropped is never served from it a second time.
+        $prefetch = $sync.ToggleStatusPrefetch
+        if ($null -ne $prefetch -and $prefetch.ContainsKey($ToggleSwitch)) {
+            $prefetched = [bool]$prefetch[$ToggleSwitch]
+            $prefetch.Remove($ToggleSwitch)
+            $sync.ToggleStatusCache[$ToggleSwitch] = $prefetched
+            return $prefetched
+        }
     }
 
     $readErrorAction = if ($StopOnReadError) { "Stop" } else { "Continue" }
