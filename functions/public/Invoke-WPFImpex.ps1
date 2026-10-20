@@ -33,7 +33,7 @@
         [switch]$ThrowOnError
     )
 
-    function Invoke-WPFConfigDialog {
+    function Show-WPFImpexConfigDialog {
         if (!$Config) {
             switch ($type) {
                 "export" { $FileBrowser = New-Object System.Windows.Forms.SaveFileDialog }
@@ -58,7 +58,7 @@
     switch ($type) {
         "export" {
             try {
-                $Config = Invoke-WPFConfigDialog
+                $Config = Show-WPFImpexConfigDialog
                 if ($Config) {
                     $allConfs = [System.Collections.Generic.List[string]]::new()
                     foreach ($listName in $selectionListNames) {
@@ -124,7 +124,7 @@
             $selectionReplaced = $false
             $checkboxesSynced = $false
             try {
-                $Config = Invoke-WPFConfigDialog
+                $Config = Show-WPFImpexConfigDialog
                 if ($Config) {
                     try {
                         if ($Config -match '^https?://') {

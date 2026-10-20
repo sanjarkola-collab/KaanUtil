@@ -327,8 +327,9 @@ Describe "CPU parking audit on a translated powercfg" {
         # German powercfg output: the labels are powercfg.exe.mui strings
         function powercfg {
             $setting = [string]$args[-1]
-            if ($setting -like '*1') { return 'Ungueltige Parameter -- Weitere Informationen mit "/?".' }
-            $ac = if ($setting -eq 'PERFEPP') { '0x00000000' } else { '0x00000064' }
+            # CPMINCORES1 and PERFEPP1 (the second efficiency class) are missing on this machine
+            if ($setting -in @('0cc5b647-c1df-4637-891a-dec35c318584', '36687f9e-e3a5-4dbf-b1dc-15eb381c6864')) { return 'Ungueltige Parameter -- Weitere Informationen mit "/?".' }
+            $ac = if ($setting -eq '36687f9e-e3a5-4dbf-b1dc-15eb381c6863') { '0x00000000' } else { '0x00000064' }
             @(
                 "  Energieeinstellungs-GUID: 0cc5b647-c1df-4637-891a-dec35c318583  (Minimale Kerne)",
                 "      Minimal moeglicher Wert: 0x00000000",
