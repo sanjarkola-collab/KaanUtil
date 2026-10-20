@@ -53,6 +53,17 @@ Describe "Measure-KaanProfileLatency" {
         $elapsed | Should -BeLessThan 2400
     }
 
+    It "stops asking a target that has not answered the first three rounds" {
+        $clock = [System.Diagnostics.Stopwatch]::StartNew()
+        $rows = @(Measure-KaanProfileLatency -Target @(@{ Name = 'up'; Address = '127.0.0.1' }, @{ Name = 'silent'; Address = '192.0.2.7' }) -Count 10 -TimeoutMs 400 -IntervalMs 0)
+        $elapsed = $clock.Elapsed.TotalMilliseconds
+        # Asked every round, the silent target would hold all ten for 400 ms: about 4000 ms
+        $elapsed | Should -BeLessThan 2600
+        $rows[0].Replies | Should -Be 10
+        $rows[1].Replies | Should -Be 0
+        $rows[1].LossPct | Should -Be 100
+    }
+
     It "keeps the order of the targets it was given" {
         $rows = @(Measure-KaanProfileLatency -Target @(@{ Name = 'a'; Address = '127.0.0.1' }, @{ Name = 'b'; Address = '192.0.2.9' }) -Count 1 -TimeoutMs 300 -IntervalMs 0)
         @($rows | ForEach-Object Name) | Should -Be @('a', 'b')

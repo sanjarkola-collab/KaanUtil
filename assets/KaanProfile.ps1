@@ -1900,14 +1900,30 @@ function global:Measure-KaanProfileLatency {
     $samples = @(foreach ($t in $targets) { , [System.Collections.Generic.List[double]]::new() })
     $pingers = @(foreach ($t in $targets) { [System.Net.NetworkInformation.Ping]::new() })
     try {
+        # A target that has not answered the first three rounds is not asked again: one host that
+        # drops ICMP would otherwise hold every round for the full timeout (~11 s for 10 rounds)
+        $silent = @(foreach ($t in $targets) { $false })
         for ($round = 0; $round -lt $Count; $round++) {
-            $tasks = @(for ($i = 0; $i -lt $targets.Count; $i++) { $pingers[$i].SendPingAsync([string]$targets[$i].Address, $TimeoutMs) })
-            try { [void][System.Threading.Tasks.Task]::WaitAll([System.Threading.Tasks.Task[]]$tasks, $TimeoutMs + 2000) } catch { }
+            $tasks = @(for ($i = 0; $i -lt $targets.Count; $i++) {
+                if ($silent[$i]) { $null; continue }
+                try { $pingers[$i].SendPingAsync([string]$targets[$i].Address, $TimeoutMs) }
+                catch {
+                    # Still busy with a request that outlived the wait: a fresh Ping, this echo lost
+                    $pingers[$i].Dispose()
+                    $pingers[$i] = [System.Net.NetworkInformation.Ping]::new()
+                    $null
+                }
+            })
+            $pending = @($tasks | Where-Object { $null -ne $_ })
+            if ($pending.Count) {
+                try { [void][System.Threading.Tasks.Task]::WaitAll([System.Threading.Tasks.Task[]]$pending, $TimeoutMs + 2000) } catch { }
+            }
             for ($i = 0; $i -lt $targets.Count; $i++) {
                 $task = $tasks[$i]
-                if ($task.Status -eq [System.Threading.Tasks.TaskStatus]::RanToCompletion -and $task.Result.Status -eq [System.Net.NetworkInformation.IPStatus]::Success) {
+                if ($null -ne $task -and $task.Status -eq [System.Threading.Tasks.TaskStatus]::RanToCompletion -and $task.Result.Status -eq [System.Net.NetworkInformation.IPStatus]::Success) {
                     $samples[$i].Add([double]$task.Result.RoundtripTime)
                 }
+                if ($round -eq 2 -and $samples[$i].Count -eq 0) { $silent[$i] = $true }
             }
             if ($IntervalMs -gt 0 -and $round -lt $Count - 1) { Start-Sleep -Milliseconds $IntervalMs }
         }
@@ -2305,9 +2321,11 @@ function global:hiz-capraz {
             $avgGamePing = if ($remote.Count) { [math]::Round(($remote | Measure-Object -Property AvgMs -Average).Average, 1) } else { 0.0 }
             $gameJitter = if ($best -and $null -ne $best.JitterMs) { $best.JitterMs } else { 0.0 }
 
-            $gamingGrade = if ($lowestPing -lt 25) { "Kusursuz (E-Spor / Turnuva Duzeyi)" }
-                           elseif ($lowestPing -lt 50) { "Cok Iyi (Akici Rekabetci Oyun)" }
-                           elseif ($lowestPing -lt 85) { "Orta (Kabul Edilebilir Gecikme)" }
+            # Graded on the server's average, not its single best echo
+            $gradePing = if ($best) { $best.AvgMs } else { 9999.0 }
+            $gamingGrade = if ($gradePing -lt 25) { "Kusursuz (E-Spor / Turnuva Duzeyi)" }
+                           elseif ($gradePing -lt 50) { "Cok Iyi (Akici Rekabetci Oyun)" }
+                           elseif ($gradePing -lt 85) { "Orta (Kabul Edilebilir Gecikme)" }
                            else { "Yuksek (Takilma Riski)" }
 
             $pingResult = [pscustomobject]@{
@@ -2510,7 +2528,7 @@ function global:hiz-capraz {
         if ($fastResult) {
             Write-Host ("  * Streaming/OCA : {0}" -f $fastResult.ThrottlingGrade) -ForegroundColor Cyan
         }
-        if ($pingResult) {
+        if ($pingResult -and $pingResult.Status -eq "Success") {
             Write-Host ("  * Rekabetci Oyun: En iyi sunucu {0} ms ({1})" -f $pingResult.BestPingMs, $pingResult.BestHub) -ForegroundColor Green
         }
         Write-Host "  ==========================================================================" -ForegroundColor Cyan
