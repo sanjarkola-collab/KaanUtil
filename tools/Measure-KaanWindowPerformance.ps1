@@ -115,8 +115,6 @@ function Start-WinUtilPerfDriver {
 
     $timer = New-Object System.Windows.Threading.DispatcherTimer([System.Windows.Threading.DispatcherPriority]::Input, $sync.Form.Dispatcher)
     $timer.Interval = [timespan]::FromMilliseconds($(if ($sync.PerfState.Scenario -eq 'TabStress') { [int]$env:KAAN_PERF_INTERVAL } else { 40 }))
-    # A DispatcherTimer re-arms only once its tick returns normally, so the tick body runs inside a
-    # wrapper that records whether a tick is still on the stack when the watchdog below looks
     # Managed heap without a forced collection, working set, and the collections so far per generation
     $sync.PerfState.Snapshot = {
         [ordered]@{
@@ -125,6 +123,8 @@ function Start-WinUtilPerfDriver {
             Gen0 = [System.GC]::CollectionCount(0); Gen1 = [System.GC]::CollectionCount(1); Gen2 = [System.GC]::CollectionCount(2)
         }
     }
+    # A DispatcherTimer re-arms only once its tick returns normally, so the tick body runs inside a
+    # wrapper that records whether a tick is still on the stack when the watchdog below looks
     $sync.PerfState.Tick = {
         param($eventSender)
         $st = $sync.PerfState
@@ -260,13 +260,17 @@ function Start-WinUtilPerfDriver {
                     $result.CategoryItems = $items.Count
                     # IsLoaded, not a visual parent: a container the panel cleaned up keeps its content
                     $result.RealizedCategories = @($items | Where-Object { $_.IsLoaded }).Count
+                    # The list's own ScrollViewer: in the ItemsControl's template if it has one, else
+                    # the nearest one around it (an outer one further up would give the wrong width)
                     $viewer = $null
-                    $node = $sync.ItemsControl
-                    while ($node -and -not ($node -is [System.Windows.Controls.ScrollViewer])) { $node = [System.Windows.Media.VisualTreeHelper]::GetParent($node) }
-                    $viewer = $node
-                    if (-not $viewer -and [System.Windows.Media.VisualTreeHelper]::GetChildrenCount($sync.ItemsControl) -gt 0) {
-                        $border = [System.Windows.Media.VisualTreeHelper]::GetChild($sync.ItemsControl, 0)
-                        $viewer = if ($border -is [System.Windows.Controls.ScrollViewer]) { $border } else { $null }
+                    if ([System.Windows.Media.VisualTreeHelper]::GetChildrenCount($sync.ItemsControl) -gt 0) {
+                        $root = [System.Windows.Media.VisualTreeHelper]::GetChild($sync.ItemsControl, 0)
+                        if ($root -is [System.Windows.Controls.ScrollViewer]) { $viewer = $root }
+                    }
+                    if (-not $viewer) {
+                        $node = [System.Windows.Media.VisualTreeHelper]::GetParent($sync.ItemsControl)
+                        while ($node -and -not ($node -is [System.Windows.Controls.ScrollViewer])) { $node = [System.Windows.Media.VisualTreeHelper]::GetParent($node) }
+                        $viewer = $node
                     }
                     $widest = ($items | Where-Object { $_.IsLoaded } | ForEach-Object { $_.ActualWidth } | Measure-Object -Maximum).Maximum
                     $result.CategoryOverflowPx = if ($viewer -and $widest) { [int][math]::Max(0, $widest - $viewer.ViewportWidth) } else { -1 }
@@ -419,7 +423,7 @@ try {
             $color = if ($result.Passed) { 'Green' } else { 'Red' }
             $renderNote = if ($scenarioName -eq 'Install' -and $null -ne $result.RenderWaitMs) { "  renderWait=$($result.RenderWaitMs) ms" } else { '' }
             if ($null -ne $result.DeltaWorkingSetMB) {
-                $renderNote += "  ws={0}->{1} MB (+{2})  heap={3} MB  gc={4}/{5}/{6}" -f $result.BaselineWorkingSetMB, $result.FinalWorkingSetMB, $result.DeltaWorkingSetMB, $result.FinalMemoryMB, $result.Gen0CollectionCount, $result.Gen1CollectionCount, $result.Gen2CollectionCount
+                $renderNote += "  ws={0}->{1} MB ({2})  heap={3} MB  gc={4}/{5}/{6}" -f $result.BaselineWorkingSetMB, $result.FinalWorkingSetMB, $(if ($result.DeltaWorkingSetMB -ge 0) { "+$($result.DeltaWorkingSetMB)" } else { "$($result.DeltaWorkingSetMB)" }), $result.FinalMemoryMB, $result.Gen0CollectionCount, $result.Gen1CollectionCount, $result.Gen2CollectionCount
             }
             Write-Host ("[Perf] {0} / {1}: {2}  maxStall={3} ms  https={4}{5}" -f $scenarioName, $editionName, $(if ($result.Passed) { 'GECTI' } else { 'KALDI' }), $result.MaxTickGapMs, $result.Https443Remotes, $renderNote) -ForegroundColor $color
             foreach ($failure in $failures) { Write-Host "         - $failure" -ForegroundColor Red }
