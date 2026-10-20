@@ -21,6 +21,17 @@
       TabStress  Posts Click events on random tab buttons (-Clicks at -IntervalMs) with search-box
                  edits. Reports click durations, tab build states and pending activations.
 
+    Both scenarios also record memory: the managed heap ([GC]::GetTotalMemory, no forced collection),
+    the process working set and the GC collection counts, once just before the switches (Install) or
+    clicks (TabStress) start and once after the settle phase. The result carries BaselineMemoryMB,
+    FinalMemoryMB, BaselineWorkingSetMB, FinalWorkingSetMB, DeltaWorkingSetMB and the collections
+    that ran in between as Gen0CollectionCount, Gen1CollectionCount and Gen2CollectionCount. These
+    are reported, not judged: no limit fails a run on them.
+
+    Install also reports CategoryItems, RealizedCategories (category panels loaded in the live
+    visual tree: fewer than CategoryItems once the list virtualizes) and CategoryOverflowPx (how
+    far the widest one runs past the viewport; 0 means none).
+
     Each run returns one object; the script exits 1 when a run breaks a limit.
 .PARAMETER Scenario
     Install, TabStress or All (default).
@@ -90,6 +101,7 @@ function Start-WinUtilPerfDriver {
         Clicks = 0; MaxClicks = [int]$env:KAAN_PERF_CLICKS; Random = [System.Random]::new(1516)
         Buttons = @(1, 2, 3, 4, 7, 8); FirstClickAt = $null; ClickMs = [System.Collections.Generic.List[double]]::new()
         OrigWhenIdle = ${function:Invoke-WinUtilWhenIdle}
+        MemoryBefore = $null; MemoryAfter = $null
         InTick = $false; ClickStack = [System.Collections.Generic.List[string]]::new()
         TimerRestarts = 0; TimerStalls = [System.Collections.Generic.List[string]]::new(); TickErrors = [System.Collections.Generic.List[string]]::new()
     }
@@ -105,6 +117,14 @@ function Start-WinUtilPerfDriver {
     $timer.Interval = [timespan]::FromMilliseconds($(if ($sync.PerfState.Scenario -eq 'TabStress') { [int]$env:KAAN_PERF_INTERVAL } else { 40 }))
     # A DispatcherTimer re-arms only once its tick returns normally, so the tick body runs inside a
     # wrapper that records whether a tick is still on the stack when the watchdog below looks
+    # Managed heap without a forced collection, working set, and the collections so far per generation
+    $sync.PerfState.Snapshot = {
+        [ordered]@{
+            Managed = [System.GC]::GetTotalMemory($false)
+            WorkingSet = [System.Diagnostics.Process]::GetCurrentProcess().WorkingSet64
+            Gen0 = [System.GC]::CollectionCount(0); Gen1 = [System.GC]::CollectionCount(1); Gen2 = [System.GC]::CollectionCount(2)
+        }
+    }
     $sync.PerfState.Tick = {
         param($eventSender)
         $st = $sync.PerfState
@@ -140,7 +160,7 @@ function Start-WinUtilPerfDriver {
 
         if ($st.Phase -ne 'report') {
             if ($st.Scenario -eq 'TabStress') {
-                if ($st.Phase -eq 'start') { $st.Phase = 'click'; $st.FirstClickAt = $now }
+                if ($st.Phase -eq 'start') { $st.Phase = 'click'; $st.FirstClickAt = $now; $st.MemoryBefore = & $st.Snapshot }
                 if ($st.Phase -eq 'click') {
                     & $click $st.Buttons[$st.Random.Next($st.Buttons.Count)]
                     if ($st.Random.Next(4) -eq 0 -and $null -ne $sync.SearchBar) {
@@ -155,7 +175,7 @@ function Start-WinUtilPerfDriver {
                 switch ($st.Phase) {
                     'start'  { & $click 2; $st.Phase = 'hidden'; $st.PhaseUntil = $now.AddSeconds(6); return }
                     'hidden' { $st.HiddenRendered = [bool]$sync.InstallAppEntriesRendered; & $click 1; $st.Phase = 'shown'; $st.PhaseUntil = $now.AddSeconds(8); return }
-                    'shown'  { $st.Phase = 'switch'; return }
+                    'shown'  { $st.Phase = 'switch'; $st.MemoryBefore = & $st.Snapshot; return }
                     'switch' {
                         & $click $(if ($st.Switches % 2 -eq 0) { 2 } else { 1 })
                         $st.Switches++
@@ -181,6 +201,7 @@ function Start-WinUtilPerfDriver {
 
         ([System.Windows.Threading.DispatcherTimer]$eventSender).Stop()
         $st.Stop = $true
+        $st.MemoryAfter = & $st.Snapshot
         try {
             $result = [ordered]@{
                 Scenario = $st.Scenario
@@ -192,6 +213,17 @@ function Start-WinUtilPerfDriver {
                 DriverTimerStalls = @($st.TimerStalls)
                 DriverTickErrors = @($st.TickErrors)
                 SessionSeconds = [int]([datetime]::Now - $st.Started).TotalSeconds
+            }
+            if ($st.MemoryBefore -and $st.MemoryAfter) {
+                $mb = { param($bytes) [math]::Round($bytes / 1MB, 1) }
+                $result.BaselineMemoryMB = & $mb $st.MemoryBefore.Managed
+                $result.FinalMemoryMB = & $mb $st.MemoryAfter.Managed
+                $result.BaselineWorkingSetMB = & $mb $st.MemoryBefore.WorkingSet
+                $result.FinalWorkingSetMB = & $mb $st.MemoryAfter.WorkingSet
+                $result.DeltaWorkingSetMB = & $mb ($st.MemoryAfter.WorkingSet - $st.MemoryBefore.WorkingSet)
+                $result.Gen0CollectionCount = $st.MemoryAfter.Gen0 - $st.MemoryBefore.Gen0
+                $result.Gen1CollectionCount = $st.MemoryAfter.Gen1 - $st.MemoryBefore.Gen1
+                $result.Gen2CollectionCount = $st.MemoryAfter.Gen2 - $st.MemoryBefore.Gen2
             }
             if ($st.Scenario -eq 'TabStress') {
                 $sorted = @($st.ClickMs | Sort-Object)
@@ -220,6 +252,25 @@ function Start-WinUtilPerfDriver {
                 $result.ProductIconCards = @($leading | Where-Object { $_ -is [System.Windows.Controls.Image] }).Count
                 $result.GlyphCards = @($leading | Where-Object { $_ -is [System.Windows.Controls.Border] }).Count
                 $result.Switches = $st.Switches
+                # Virtualization: how many category containers are in the visual tree at all, and
+                # how far the widest one reaches past the viewport (0 = no horizontal overflow)
+                if ($sync.ItemsControl) {
+                    # Panels, whether the items are the panels or { Category; Panel } records
+                    $items = if (Get-Command -Name Get-WinUtilInstallCategoryPanel -ErrorAction SilentlyContinue) { @(Get-WinUtilInstallCategoryPanel) } else { @($sync.ItemsControl.Items) }
+                    $result.CategoryItems = $items.Count
+                    # IsLoaded, not a visual parent: a container the panel cleaned up keeps its content
+                    $result.RealizedCategories = @($items | Where-Object { $_.IsLoaded }).Count
+                    $viewer = $null
+                    $node = $sync.ItemsControl
+                    while ($node -and -not ($node -is [System.Windows.Controls.ScrollViewer])) { $node = [System.Windows.Media.VisualTreeHelper]::GetParent($node) }
+                    $viewer = $node
+                    if (-not $viewer -and [System.Windows.Media.VisualTreeHelper]::GetChildrenCount($sync.ItemsControl) -gt 0) {
+                        $border = [System.Windows.Media.VisualTreeHelper]::GetChild($sync.ItemsControl, 0)
+                        $viewer = if ($border -is [System.Windows.Controls.ScrollViewer]) { $border } else { $null }
+                    }
+                    $widest = ($items | Where-Object { $_.IsLoaded } | ForEach-Object { $_.ActualWidth } | Measure-Object -Maximum).Maximum
+                    $result.CategoryOverflowPx = if ($viewer -and $widest) { [int][math]::Max(0, $widest - $viewer.ViewportWidth) } else { -1 }
+                }
             }
         } catch {
             $result = [ordered]@{ Scenario = $st.Scenario; DriverError = [string]$_ }
@@ -367,6 +418,9 @@ try {
 
             $color = if ($result.Passed) { 'Green' } else { 'Red' }
             $renderNote = if ($scenarioName -eq 'Install' -and $null -ne $result.RenderWaitMs) { "  renderWait=$($result.RenderWaitMs) ms" } else { '' }
+            if ($null -ne $result.DeltaWorkingSetMB) {
+                $renderNote += "  ws={0}->{1} MB (+{2})  heap={3} MB  gc={4}/{5}/{6}" -f $result.BaselineWorkingSetMB, $result.FinalWorkingSetMB, $result.DeltaWorkingSetMB, $result.FinalMemoryMB, $result.Gen0CollectionCount, $result.Gen1CollectionCount, $result.Gen2CollectionCount
+            }
             Write-Host ("[Perf] {0} / {1}: {2}  maxStall={3} ms  https={4}{5}" -f $scenarioName, $editionName, $(if ($result.Passed) { 'GECTI' } else { 'KALDI' }), $result.MaxTickGapMs, $result.Https443Remotes, $renderNote) -ForegroundColor $color
             foreach ($failure in $failures) { Write-Host "         - $failure" -ForegroundColor Red }
         }
