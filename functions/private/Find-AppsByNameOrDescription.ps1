@@ -19,6 +19,13 @@
         .PARAMETER Categories
             The categories to show. An empty or missing array shows all of them.
 
+        .PARAMETER OnlyCategory
+            Re-evaluates only this category's container and leaves the others as they are. A
+            category's visibility and expansion depend on its own entries alone, so the result for
+            it is the same as a full pass. The app list renders one category at a time in 25 ms
+            batches; filtering every category after each batch made a search typed during the
+            render cost about 200 full passes (3.3 s on the interface thread on 5.1).
+
         .NOTES
             - Uses module-scope $sync (no parameter needed; inherits from caller's scope)
             - Safely handles missing hashtable keys and null UI elements
@@ -29,7 +36,10 @@
         [string]$SearchString = "",
 
         [Parameter(Mandatory = $false)]
-        [string[]]$Categories = @()
+        [string[]]$Categories = @(),
+
+        [Parameter(Mandatory = $false)]
+        [string]$OnlyCategory = ""
     )
 
     # Validate that $sync exists and has required structure
@@ -41,7 +51,7 @@
     # UI Thread Dispatcher Safety
     if ($sync.Form -and $sync.Form.Dispatcher -and -not $sync.Form.Dispatcher.CheckAccess()) {
         $sync.Form.Dispatcher.Invoke([Action]{
-            Find-AppsByNameOrDescription -SearchString $SearchString -Categories $Categories
+            Find-AppsByNameOrDescription -SearchString $SearchString -Categories $Categories -OnlyCategory $OnlyCategory
         })
         return
     }
@@ -116,6 +126,9 @@
             # Each item is a StackPanel container with Children[0] = label, Children[1] = WrapPanel
             if ($_.Children.Count -ge 2) {
                 $categoryLabel = $_.Children[0]
+                if ($OnlyCategory -and [string]$categoryLabel.Tag -ne $OnlyCategory) {
+                    return
+                }
                 $wrapPanel = $_.Children[1]
                 $categoryHasMatch = $false
 

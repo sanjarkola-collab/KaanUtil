@@ -501,6 +501,55 @@ Describe "Find-AppsByNameOrDescription" {
         $category.Children[0].Content | Should -Be "- Tools"
         $category.Children[1].Visibility | Should -Be ([Windows.Visibility]::Visible)
     }
+
+    It "filters only the category -OnlyCategory names and leaves the others as they were" {
+        $browserItem = New-WinUtilAppSearchItem -Tag "WPFInstallBrowser"
+        $mediaItem = New-WinUtilAppSearchItem -Tag "WPFInstallMedia"
+        $browserCategory = New-WinUtilAppCategory -Label "+ Browsers" -Items @($browserItem)
+        $mediaCategory = New-WinUtilAppCategory -Label "- Media" -Items @($mediaItem)
+        $browserCategory.Children[0] | Add-Member -NotePropertyName Tag -NotePropertyValue "Browsers"
+        $mediaCategory.Children[0] | Add-Member -NotePropertyName Tag -NotePropertyValue "Media"
+        New-WinUtilAppSearchContext -Categories @($browserCategory, $mediaCategory)
+
+        # "private" matches only the browser; a full pass would hide the media category
+        Find-AppsByNameOrDescription -SearchString "private" -OnlyCategory "Browsers"
+
+        $browserCategory.Children[0].Content | Should -Be "- Browsers"
+        $browserItem.Visibility | Should -Be ([Windows.Visibility]::Visible)
+        $mediaCategory.Visibility | Should -Be ([Windows.Visibility]::Visible)
+        $mediaItem.Visibility | Should -Be ([Windows.Visibility]::Visible)
+    }
+
+    It "ends where a full pass ends when every category is filtered on its own" {
+        $build = {
+            $items = @(
+                (New-WinUtilAppSearchItem -Tag "WPFInstallBrowser"),
+                (New-WinUtilAppSearchItem -Tag "WPFInstallMedia"),
+                (New-WinUtilAppSearchItem -Tag "WPFInstallEditor")
+            )
+            $categories = @(
+                (New-WinUtilAppCategory -Label "+ Browsers" -Items @($items[0], $items[1])),
+                (New-WinUtilAppCategory -Label "- Editors" -Items @($items[2]))
+            )
+            $categories[0].Children[0] | Add-Member -NotePropertyName Tag -NotePropertyValue "Browsers"
+            $categories[1].Children[0] | Add-Member -NotePropertyName Tag -NotePropertyValue "Editors"
+            New-WinUtilAppSearchContext -Categories $categories
+            , @($categories + $items)
+        }
+        $state = { param($nodes) @($nodes | ForEach-Object { "{0}|{1}" -f $_.Visibility, $(if ($_.Children) { $_.Children[0].Content } else { '' }) }) -join ';' }
+
+        $full = & $build
+        Find-AppsByNameOrDescription -SearchString "private"
+        $fullState = & $state $full
+        $fullExpanded = @($sync.AppCategoryAutoExpanded.Keys | Sort-Object) -join ','
+        Remove-WinUtilSearchGlobals
+
+        $each = & $build
+        foreach ($name in "Browsers", "Editors") { Find-AppsByNameOrDescription -SearchString "private" -OnlyCategory $name }
+
+        & $state $each | Should -Be $fullState
+        (@($sync.AppCategoryAutoExpanded.Keys | Sort-Object) -join ',') | Should -Be $fullExpanded
+    }
 }
 
 Describe "Find-TweaksByNameOrDescription" {
