@@ -28,10 +28,14 @@
         Write-Host "  [14] Klasik Sağ Tık + Geliştirici Kısayolları (Yönetici PowerShell ile Aç)" -ForegroundColor White
         Write-Host "  [15] Masaüstü Hızlı Erişim Kısayolları (Bu Bilgisayar, Denetim Masası, Aygıt Yön.)" -ForegroundColor White
         Write-Host "  [16] MPO (Multi-Plane Overlay) Durumunu Sorgula / Kapat (ekran titremesi)" -ForegroundColor White
+        Write-Host "-----------------------------------------------------------------------------------" -ForegroundColor DarkGray
+        Write-Host "  OYUN AG ONCELIGI (QoS):" -ForegroundColor Yellow
+        Write-Host "  [17] Oyunlar için DSCP 46 QoS Önceliği Oluştur (CS2, Valorant, Fortnite, Apex...)" -ForegroundColor White
+        Write-Host "  [18] Oyun QoS Önceliğini GERİ AL (yalnızca KaanQoS- politikalarını kaldır)" -ForegroundColor Yellow
         Write-Host "  [0] Ana Menüye Dön" -ForegroundColor Red
         Write-Host "-----------------------------------------------------------------------------------" -ForegroundColor DarkGray
 
-        $choice = Read-Host "  Lütfen bir işlem seçiniz [0-16]"
+        $choice = Read-Host "  Lütfen bir işlem seçiniz [0-18]"
 
         switch ($choice) {
             "0" { return }
@@ -122,6 +126,16 @@
                     Set-KaanMpoState -DisableMpo -DryRun:$sync.DryRun | Out-Null
                     Write-Host "  Not: Değişiklik için Explorer yeniden başlatılmalı veya oturum kapatılmalı." -ForegroundColor Yellow
                 }
+                Read-Host "`n  Devam etmek için ENTER'a basın..."
+            }
+            # Set-KaanGamingQoS was reachable from no menu, button or config entry. It checks for
+            # administrator rights itself, and -Remove deletes only the KaanQoS- policies it made.
+            "17" {
+                Set-KaanGamingQoS -Enable -DryRun:$sync.DryRun | Out-Host
+                Read-Host "`n  Devam etmek için ENTER'a basın..."
+            }
+            "18" {
+                Set-KaanGamingQoS -Remove -DryRun:$sync.DryRun | Out-Host
                 Read-Host "`n  Devam etmek için ENTER'a basın..."
             }
         }

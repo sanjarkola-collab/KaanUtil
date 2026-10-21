@@ -273,3 +273,38 @@ Describe "Diagnostics undo for the ntdll timer lock" {
         Should -Invoke Write-Host -Times 1 -Exactly -ParameterFilter { "$Object" -like '*NTSTATUS 1*' -and $ForegroundColor -eq 'Red' }
     }
 }
+
+Describe "Tweaks menu gaming QoS" {
+    # Set-KaanGamingQoS was reachable from no menu, button or config entry
+    BeforeAll {
+        . (Join-Path $script:repoRoot "functions\public\Show-KaanTweaksMenu.ps1")
+        function Set-KaanGamingQoS { param([switch]$Enable, [switch]$Remove, [switch]$ListPolicies, [switch]$DryRun) }
+        $script:previousSync = $global:sync
+    }
+
+    AfterAll { $global:sync = $script:previousSync }
+
+    BeforeEach {
+        Mock Write-Host { }
+        Mock Out-Host { }
+        Mock Set-KaanGamingQoS { }
+    }
+
+    It "runs <Mode> on [<Choice>] with the session's DryRun (<DryRun>)" -TestCases @(
+        @{ Choice = '17'; Mode = 'Enable'; DryRun = $true }
+        @{ Choice = '17'; Mode = 'Enable'; DryRun = $false }
+        @{ Choice = '18'; Mode = 'Remove'; DryRun = $true }
+        @{ Choice = '18'; Mode = 'Remove'; DryRun = $false }
+    ) {
+        $global:sync = [hashtable]::Synchronized(@{ DryRun = $DryRun })
+        $script:mode = $Mode
+        Set-MenuInput -Answers @($Choice, '', '0')
+
+        Show-KaanTweaksMenu
+
+        Should -Invoke Set-KaanGamingQoS -Times 1 -Exactly -ParameterFilter {
+            [bool]$DryRun -eq $global:sync.DryRun -and
+            [bool]$Enable -eq ($script:mode -eq 'Enable') -and [bool]$Remove -eq ($script:mode -eq 'Remove')
+        }
+    }
+}
