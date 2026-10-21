@@ -25,6 +25,7 @@
         Write-Host "  [4] Sistem Durum Anlık Görüntüsü Al (tweak öncesi/sonrası karşılaştırma için)" -ForegroundColor White
         Write-Host "  [8] GPU / Ağ Kartı Kesme (IRQ) CPU Benzeşim İlkesini Sorgula" -ForegroundColor White
         Write-Host " [13] Donanım Zamanlayıcı Hassasiyeti & Jitter Analizi (QPC / Microsecond)" -ForegroundColor White
+        Write-Host " [17] VBS / HVCI (Bellek Bütünlüğü) Durumu ve DPC Gecikme Etkisi" -ForegroundColor White
         Write-Host "-----------------------------------------------------------------------------------" -ForegroundColor DarkGray
         Write-Host "  ONARIM VE BAKIM (sisteme yazar):" -ForegroundColor Yellow
         Write-Host "  [5] Sistem Doktoru (Winsock/TCP-IP, Windows Update önbelleği, SMART teşhisi)" -ForegroundColor White
@@ -44,7 +45,7 @@
         Write-Host "  [0] Ana Menüye Dön" -ForegroundColor Red
         Write-Host "-----------------------------------------------------------------------------------" -ForegroundColor DarkGray
 
-        $choice = Read-Host "  Lütfen bir işlem seçiniz [0-16, D]"
+        $choice = Read-Host "  Lütfen bir işlem seçiniz [0-17, D]"
 
         switch ($choice) {
             "0" { return }
@@ -223,6 +224,13 @@
                 # KaanUtil kapaninca kendiliginden duser; bu secenek onu oturum acikken birakir.
                 $timerUndo = Restore-KaanTimerResolutionNt -DryRun:$sync.DryRun
                 Write-Host ("`n  {0}" -f $timerUndo.Message) -ForegroundColor $(if (Test-KaanActionFailed $timerUndo) { 'Red' } else { 'Green' })
+                Read-Host "`n  Devam etmek için ENTER'a basın..."
+            }
+
+            "17" {
+                # Salt okunur: Win32_DeviceGuard'i okur ve paneli kendisi cizer. Hicbir menuden,
+                # butondan veya config girdisinden cagrilamiyordu.
+                Get-KaanVbsHvciStatus | Out-Null
                 Read-Host "`n  Devam etmek için ENTER'a basın..."
             }
 

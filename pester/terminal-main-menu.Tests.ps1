@@ -244,6 +244,7 @@ Describe "Diagnostics undo for the ntdll timer lock" {
         . (Join-Path $script:repoRoot "functions\public\Restore-KaanTimerResolutionNt.ps1")
         . (Join-Path $script:repoRoot "functions\private\Test-KaanActionFailed.ps1")
         function Set-KaanTimerResolutionNt { param([double]$DesiredResolutionMs = 0.5, [bool]$SetResolution = $true, [switch]$DryRun) }
+        function Get-KaanVbsHvciStatus { param([switch]$Quiet) }
         $script:previousSync = $global:sync
     }
 
@@ -271,6 +272,16 @@ Describe "Diagnostics undo for the ntdll timer lock" {
         Show-KaanDiagnosticsMenu
 
         Should -Invoke Write-Host -Times 1 -Exactly -ParameterFilter { "$Object" -like '*NTSTATUS 1*' -and $ForegroundColor -eq 'Red' }
+    }
+
+    It "shows the read-only VBS / HVCI panel on [17]" {
+        $global:sync = [hashtable]::Synchronized(@{ DryRun = $false })
+        Mock Get-KaanVbsHvciStatus { [pscustomobject]@{ VbsRunning = $false } }
+        Set-MenuInput -Answers @('17', '', '0')
+
+        Show-KaanDiagnosticsMenu
+
+        Should -Invoke Get-KaanVbsHvciStatus -Times 1 -Exactly -ParameterFilter { -not $Quiet }
     }
 }
 
