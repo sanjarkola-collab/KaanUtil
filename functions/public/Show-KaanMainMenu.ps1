@@ -30,12 +30,7 @@
 
         $currentLanguage = if ($global:KaanCurrentLanguage) { $global:KaanCurrentLanguage } else { "tr-TR" }
         Write-Host "  Arayüz Dili: " -NoNewline -ForegroundColor Gray
-        Write-Host $currentLanguage -NoNewline -ForegroundColor Cyan
-        if ($null -ne $sync -and $sync.DryRun) {
-            Write-Host "   [DRY-RUN: sisteme yazılmaz]" -ForegroundColor Yellow
-        } else {
-            Write-Host ""
-        }
+        Write-Host $currentLanguage -ForegroundColor Cyan
         Write-Host "-----------------------------------------------------------------------------------" -ForegroundColor DarkGray
 
         foreach ($key in $menuItems.Keys) {

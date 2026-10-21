@@ -1,0 +1,170 @@
+﻿#===========================================================================
+# Tests - the -Terminal / -TUI main menu and the menus it reaches
+#===========================================================================
+# -Terminal used to open only the dashboard, so the other console menus were unreachable and
+# [0] there ended the session. Every sub-menu and console read is mocked: nothing touches the
+# machine and no key is waited for.
+
+BeforeAll {
+    $script:repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
+    . (Join-Path $script:repoRoot "functions\public\Show-KaanMainMenu.ps1")
+
+    function Show-KaanBanner { param([string]$SubTitle) }
+    function Write-WinUtilErrorRecord { param($ErrorRecord, $Component, $Context, [switch]$DetailOnly) }
+    function Set-KaanLanguage { param([string]$Language, [switch]$DryRun) $true }
+
+    $script:subMenus = @(
+        'Show-KaanDashboard', 'Show-KaanTweaksMenu', 'Show-KaanSecurityMenu', 'Show-KaanDnsMenu',
+        'Show-KaanAppsMenu', 'Show-KaanAppxMenu', 'Show-KaanCliToolsMenu', 'Show-KaanFeaturesMenu',
+        'Show-KaanPresetsMenu', 'Show-KaanCustomBatchMenu', 'Show-KaanRollbackMenu', 'Show-KaanDiagnosticsMenu')
+    foreach ($name in $script:subMenus) {
+        New-Item -Path "function:global:$name" -Value { } -Force | Out-Null
+    }
+
+    # Feeds Read-Host one answer per call, in order
+    function Set-MenuInput {
+        param([string[]]$Answers)
+        $script:menuInput = [System.Collections.Generic.Queue[string]]::new([string[]]$Answers)
+        Mock Read-Host { $script:menuInput.Dequeue() }
+    }
+
+    $script:previousLanguage = $global:KaanCurrentLanguage
+}
+
+AfterAll {
+    foreach ($name in $script:subMenus) { Remove-Item -Path "function:global:$name" -ErrorAction SilentlyContinue }
+    $global:KaanCurrentLanguage = $script:previousLanguage
+}
+
+Describe "Show-KaanMainMenu" {
+    BeforeEach {
+        Mock Write-Host { }
+        Mock Start-Sleep { }
+        $global:KaanCurrentLanguage = 'tr-TR'
+    }
+
+    It "opens menu <Choice> as <Command> and comes back to the main menu" -TestCases @(
+        @{ Choice = '1'; Command = 'Show-KaanDashboard' }
+        @{ Choice = '2'; Command = 'Show-KaanTweaksMenu' }
+        @{ Choice = '3'; Command = 'Show-KaanSecurityMenu' }
+        @{ Choice = '4'; Command = 'Show-KaanDnsMenu' }
+        @{ Choice = '5'; Command = 'Show-KaanAppsMenu' }
+        @{ Choice = '6'; Command = 'Show-KaanAppxMenu' }
+        @{ Choice = '7'; Command = 'Show-KaanCliToolsMenu' }
+        @{ Choice = '8'; Command = 'Show-KaanFeaturesMenu' }
+        @{ Choice = '9'; Command = 'Show-KaanPresetsMenu' }
+        @{ Choice = '10'; Command = 'Show-KaanCustomBatchMenu' }
+        @{ Choice = '11'; Command = 'Show-KaanRollbackMenu' }
+        @{ Choice = '12'; Command = 'Show-KaanDiagnosticsMenu' }
+    ) {
+        Mock $Command { }
+        # The sub-menu returning ([0] inside it) lands here again; the second visit proves the loop went on
+        Set-MenuInput -Answers @($Choice, $Choice, '0')
+
+        Show-KaanMainMenu
+
+        Should -Invoke $Command -Times 2 -Exactly
+        $script:menuInput.Count | Should -Be 0
+    }
+
+    It "ends on <Answer>" -TestCases @(@{ Answer = '0' }, @{ Answer = 'q' }, @{ Answer = 'Q' }, @{ Answer = ' 0 ' }) {
+        Set-MenuInput -Answers @($Answer)
+
+        { Show-KaanMainMenu } | Should -Not -Throw
+        Should -Invoke Read-Host -Times 1 -Exactly
+    }
+
+    It "keeps the session when a sub-menu throws" {
+        Mock Show-KaanSecurityMenu { throw "menu failed" }
+        Mock Write-WinUtilErrorRecord { }
+        Set-MenuInput -Answers @('3', '', '1', '0')
+        Mock Show-KaanDashboard { }
+
+        { Show-KaanMainMenu } | Should -Not -Throw
+
+        Should -Invoke Write-WinUtilErrorRecord -Times 1 -Exactly -ParameterFilter { $Context -eq 'Show-KaanSecurityMenu' }
+        Should -Invoke Show-KaanDashboard -Times 1 -Exactly
+    }
+
+    It "ignores an unknown choice without opening anything" {
+        Mock Show-KaanDashboard { }
+        Set-MenuInput -Answers @('99', 'x', '0')
+
+        Show-KaanMainMenu
+
+        Should -Invoke Show-KaanDashboard -Times 0 -Exactly
+        $script:menuInput.Count | Should -Be 0
+    }
+
+    It "toggles the language from <From> to <To> on L" -TestCases @(
+        @{ From = 'tr-TR'; To = 'en-US' }
+        @{ From = 'en-US'; To = 'tr-TR' }
+    ) {
+        $global:KaanCurrentLanguage = $From
+        Mock Set-KaanLanguage { $true }
+        Set-MenuInput -Answers @('L', '0')
+
+        Show-KaanMainMenu
+
+        Should -Invoke Set-KaanLanguage -Times 1 -Exactly -ParameterFilter { $Language -eq $To }
+    }
+}
+
+Describe "Terminal entry point" {
+    It "starts the main menu, not the dashboard alone" {
+        $main = Get-Content -LiteralPath (Join-Path $script:repoRoot "scripts\main.ps1") -Raw -Encoding UTF8
+        $terminalBlock = $main.Substring($main.IndexOf('if ($kaanRunMode -eq "Terminal")'))
+        $terminalBlock = $terminalBlock.Substring(0, $terminalBlock.IndexOf('finally'))
+
+        $terminalBlock | Should -Match '\bShow-KaanMainMenu\b'
+        $terminalBlock | Should -Not -Match '\bShow-KaanDashboard\b'
+    }
+
+    It "has a source file for every sub-menu it routes to" {
+        foreach ($name in $script:subMenus) {
+            Join-Path $script:repoRoot "functions\public\$name.ps1" | Should -Exist
+        }
+    }
+}
+
+Describe "Security menu Stealer Sentry V2 entry" {
+    BeforeAll {
+        . (Join-Path $script:repoRoot "functions\public\Show-KaanSecurityMenu.ps1")
+        function Write-KaanUiLog { param($Level, $Component, $Message) }
+        function Get-KaanSysmonStatus { [pscustomobject]@{ Running = $false; Installed = $false } }
+        function Invoke-KaanStealerSentryV2 { param([switch]$DryRun) }
+        function Invoke-KaanStealerSentry { param([switch]$DryRun) }
+        if (-not (Get-Command -Name Get-MpPreference -ErrorAction SilentlyContinue)) {
+            function Get-MpPreference { param([Parameter(ValueFromRemainingArguments = $true)]$Rest) }
+        }
+        $script:previousSync = $global:sync
+    }
+
+    AfterAll { $global:sync = $script:previousSync }
+
+    BeforeEach {
+        Mock Write-Host { }
+        Mock Get-ItemProperty { $null }
+        Mock Get-MpPreference { $null }
+        Mock Invoke-KaanStealerSentryV2 { [pscustomobject]@{ Summary = $null } }
+        Mock Invoke-KaanStealerSentry { }
+    }
+
+    It "runs V2 on [26] with the session's DryRun (<DryRun>) and leaves V1 alone" -TestCases @(
+        @{ DryRun = $true }, @{ DryRun = $false }
+    ) {
+        $global:sync = [hashtable]::Synchronized(@{ DryRun = $DryRun })
+        Set-MenuInput -Answers @('26', '', '0')
+
+        Show-KaanSecurityMenu
+
+        Should -Invoke Invoke-KaanStealerSentryV2 -Times 1 -Exactly -ParameterFilter { [bool]$DryRun -eq $global:sync.DryRun }
+        Should -Invoke Invoke-KaanStealerSentry -Times 0 -Exactly
+    }
+
+    It "lists [26] and asks for a choice up to 26" {
+        $menu = Get-Content -LiteralPath (Join-Path $script:repoRoot "functions\public\Show-KaanSecurityMenu.ps1") -Raw -Encoding UTF8
+        $menu | Should -Match '\[26\] Stealer Sentry V2'
+        $menu | Should -Match 'seçiniz \[0-26\]'
+    }
+}

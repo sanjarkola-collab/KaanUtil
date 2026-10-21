@@ -1,4 +1,4 @@
-#===========================================================================
+﻿#===========================================================================
 # Tests - CrysisConfig / CrysisTweaks entries that reported or claimed what they did not do
 #===========================================================================
 # Nothing touches the machine: every command that would change it, and every read whose answer
@@ -150,6 +150,81 @@ Describe "Ransomware (Controlled Folder Access) check" {
         Mock Get-MpPreference { [pscustomobject]@{ EnableControlledFolderAccess = $Mode } }
 
         Invoke-KaanCrysisConfigAction -ActionKey 'WPFRunRansomwareCheck' | Should -Be $Expected
+    }
+}
+
+Describe "Stealer Sentry V2 scan" {
+    BeforeAll {
+        . (Join-Path $script:repoRoot "functions\public\Invoke-KaanCrysisConfigAction.ps1")
+        . (Join-Path $script:repoRoot "functions\private\Get-KaanLegacyKeyMap.ps1")
+        . (Join-Path $script:repoRoot "functions\private\Test-KaanActionFailed.ps1")
+        function Invoke-KaanStealerSentryV2 { param([switch]$DryRun) }
+        function Show-WinUtilMessage { param($Message, $Title, $Button, $Icon) }
+
+        function New-SentryReport {
+            param([int]$Critical)
+            [pscustomobject]@{
+                Summary = [pscustomobject]@{
+                    TotalFindings = $Critical + 2; CriticalCount = $Critical; SuspiciousCount = 2
+                    ExtensionFindings = 1; AutorunFindings = 1; ScheduledTaskFindings = 0; SideloadFindings = $Critical
+                }
+            }
+        }
+    }
+
+    BeforeEach {
+        Mock Invoke-KaanStealerSentryV2 { New-SentryReport -Critical 0 }
+        # The dialog returns its button; an action that leaked it would no longer return $true
+        Mock Show-WinUtilMessage { 'OK' }
+    }
+
+    It "plans the scan under DryRun without running it" {
+        $global:sync = [hashtable]::Synchronized(@{ DryRun = $true })
+
+        Invoke-KaanCrysisConfigAction -ActionKey 'WPFRunStealerSentryV2' | Should -BeTrue
+        Should -Invoke Invoke-KaanStealerSentryV2 -Times 0 -Exactly
+        Should -Invoke Show-WinUtilMessage -Times 0 -Exactly
+    }
+
+    It "runs the scan and returns only `$true with no window open" {
+        $global:sync = [hashtable]::Synchronized(@{ DryRun = $false })
+
+        $result = @(Invoke-KaanCrysisConfigAction -ActionKey 'WPFRunStealerSentryV2')
+
+        $result.Count | Should -Be 1
+        $result[0] | Should -BeTrue
+        Should -Invoke Invoke-KaanStealerSentryV2 -Times 1 -Exactly
+        Should -Invoke Show-WinUtilMessage -Times 0 -Exactly
+    }
+
+    It "shows the summary as <Icon> for <Critical> critical findings and returns only `$true" -TestCases @(
+        @{ Critical = 0; Icon = 'Information' }
+        @{ Critical = 3; Icon = 'Warning' }
+    ) {
+        $global:sync = [hashtable]::Synchronized(@{ DryRun = $false; Form = [pscustomobject]@{} })
+        Mock Invoke-KaanStealerSentryV2 { New-SentryReport -Critical $Critical }
+        # Inside the filter `$Icon is the dialog's own parameter
+        $expectedIcon = $Icon
+
+        $result = @(Invoke-KaanCrysisConfigAction -ActionKey 'WPFRunStealerSentryV2')
+
+        $result.Count | Should -Be 1
+        $result[0] | Should -BeTrue
+        Should -Invoke Show-WinUtilMessage -Times 1 -Exactly -ParameterFilter {
+            $Icon -eq $expectedIcon -and $Message -match "Kritik Seviye: $Critical\b" -and $Message -match "Sideload DLL'ler: $Critical\b"
+        }
+    }
+
+    It "is a read-only button in the security category" {
+        $config = Get-Content -LiteralPath (Join-Path $script:repoRoot "config\crysisconfig.json") -Raw -Encoding UTF8 | ConvertFrom-Json
+        $entry = $config.WPFRunStealerSentryV2
+
+        $entry | Should -Not -BeNullOrEmpty
+        $entry.Type | Should -Be 'Button'
+        $entry.function | Should -Be 'Invoke-KaanCrysisConfigAction'
+        $entry.Category | Should -Be '05__Siber Güvenlik & Stealer Koruması'
+        $entry.Risk | Should -Be 'safe'
+        @($entry.Tags) | Should -Contain 'Read-Only'
     }
 }
 

@@ -330,3 +330,39 @@ Describe "Dispatcher crash shield" {
         $ui.IndexOf('Register-WinUtilDispatcherCrashShield') | Should -BeLessThan $ui.IndexOf('Add_Loaded')
     }
 }
+
+Describe "Sidebar state on the AppX sub-page" {
+    # AppX has no sidebar button of its own: it is opened from Optimizasyon ("Magaza Uygulamalarini
+    # Kaldir") and left with "Optimizasyona Geri Don". Selecting it unchecked every nav button.
+    BeforeEach {
+        $script:sync = New-TabTestSync
+        $script:sync.Remove('WPFTab6BT')
+        $script:events = [System.Collections.Generic.List[object]]::new()
+        Mock Get-WinUtilVariables { 1..5 | ForEach-Object { "WPFTab${_}BT" } }
+        Mock Invoke-WPFUIElements { }
+    }
+
+    It "keeps Optimizasyon lit while AppX is shown" {
+        Invoke-TabClick -Tab 'Tweaks'
+        Invoke-TabClick -Tab 'AppX'
+
+        $script:sync.currentTab | Should -Be 'AppX'
+        $script:sync.WPFTabNav.Items[5].IsSelected | Should -BeTrue
+        $script:sync.WPFTab2BT.IsChecked | Should -BeTrue
+        @(1, 3, 4, 5 | Where-Object { $script:sync["WPFTab${_}BT"].IsChecked }) | Should -BeNullOrEmpty
+    }
+
+    It "moves the light on when another tab is chosen from AppX" {
+        Invoke-TabClick -Tab 'AppX'
+        Invoke-TabClick -Tab 'Install'
+
+        $script:sync.WPFTab1BT.IsChecked | Should -BeTrue
+        $script:sync.WPFTab2BT.IsChecked | Should -BeFalse
+    }
+
+    It "is reached from the Tweaks tab button that the XAML really has" {
+        $xaml = Get-Content -LiteralPath (Join-Path $script:repoRoot "xaml\inputXML.xaml") -Raw -Encoding UTF8
+        $xaml | Should -Not -Match 'Name="WPFTab6BT"'
+        $xaml | Should -Match 'Name="WPFTab2BT"'
+    }
+}
