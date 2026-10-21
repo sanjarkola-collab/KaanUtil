@@ -20,9 +20,18 @@
         "CreativeTechnology.OpenAL"
     )
 
+    # The summary used to say every runtime was installed whatever winget returned
+    $failed = [System.Collections.Generic.List[string]]::new()
     foreach ($pkgId in $runtimes) {
-        Install-KaanApplication -PackageId $pkgId -DryRun:$isDryRun
+        $installed = Install-KaanApplication -PackageId $pkgId -DryRun:$isDryRun
+        if (Test-KaanActionFailed $installed) { $failed.Add($pkgId) }
     }
 
-    Write-Host "[RUNTIMES] Tum calisma zamanlari basariyla kuruldu!" -ForegroundColor Green
+    if ($failed.Count -gt 0) {
+        Write-Host ("[RUNTIMES] {0}/{1} calisma zamani kurulamadi: {2}" -f $failed.Count, $runtimes.Count, ($failed -join ', ')) -ForegroundColor Red
+        return $false
+    }
+    $doneText = if ($isDryRun) { "[DryRun] Tum calisma zamanlari icin kurulum simule edildi." } else { "[RUNTIMES] Tum calisma zamanlari kuruldu veya zaten kuruluydu." }
+    Write-Host $doneText -ForegroundColor Green
+    return $true
 }

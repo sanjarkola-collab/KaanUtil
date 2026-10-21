@@ -17,10 +17,12 @@
         Write-Host "  [5] Canary Bal Küpü Dosyalarını Temizle" -ForegroundColor White
         Write-Host "  [6] KAANUTIL AYARLARINI GERİ AL (Desteklenen Kapsam)" -ForegroundColor Magenta
         Write-Host "  [7] KaanUtil Sistem Durum Snapshot'ını Geri Yükle (SHA-256 Doğrulamalı)" -ForegroundColor White
+        Write-Host "  [8] Kapsamlı Sistem Snapshot'ı Al (Kayıt, BCD, Ağ Kartı, Servis, Güç Planı, QoS)" -ForegroundColor White
+        Write-Host "  [9] Kapsamlı Sistem Snapshot'ını Geri Yükle (en son [8] kaydı, SHA-256 Doğrulamalı)" -ForegroundColor Yellow
         Write-Host "  [0] Ana Menüye Dön" -ForegroundColor Red
         Write-Host "-----------------------------------------------------------------------------------" -ForegroundColor DarkGray
 
-        $choice = Read-Host "  Lütfen bir işlem seçiniz [0-7]"
+        $choice = Read-Host "  Lütfen bir işlem seçiniz [0-9]"
 
         switch ($choice) {
             "0" { return }
@@ -146,6 +148,30 @@
                     Restore-KaanStateSnapshot -SnapshotPath $targetFile -DryRun:$sync.DryRun
                 } else {
                     Write-Host "  Geçersiz dosya yolu veya işlem iptal edildi." -ForegroundColor Yellow
+                }
+                Read-Host "`n  Devam etmek için ENTER'a basın..."
+            }
+            # New-KaanSystemSnapshot and Restore-KaanSystemSnapshotV2 were reachable from no menu,
+            # button or config entry. Both keep their files in %ProgramData%\KaanToolbox\Snapshots;
+            # the restore picks the newest one there and checks its SHA-256 before writing anything.
+            "8" {
+                $snapshot = New-KaanSystemSnapshot -DryRun:$sync.DryRun
+                if ($snapshot -and $snapshot.Success) {
+                    $label = if ($sync.DryRun) { "[DryRun] Snapshot yazılmadı, hedef" } else { "Snapshot kaydedildi" }
+                    Write-Host "`n  ${label}: $($snapshot.Path)" -ForegroundColor Green
+                } else {
+                    Write-Host "`n  Snapshot alınamadı; ayrıntı günlükte." -ForegroundColor Red
+                }
+                Read-Host "`n  Devam etmek için ENTER'a basın..."
+            }
+            "9" {
+                Write-Host "`n  Kayıt, BCD, ağ kartı, servis, güç planı ve QoS ayarları en son snapshot'taki değerlere döndürülecek." -ForegroundColor Yellow
+                $confirmRestore = Read-Host "  Devam edilsin mi? (E/H)"
+                if ($confirmRestore -imatch '^(E|Y)$') {
+                    $restore = Restore-KaanSystemSnapshotV2 -DryRun:$sync.DryRun
+                    Write-Host ("`n  {0}" -f $restore.Message) -ForegroundColor $(if (Test-KaanActionFailed $restore) { 'Red' } else { 'Green' })
+                } else {
+                    Write-Host "  İşlem iptal edildi; hiçbir şey değiştirilmedi." -ForegroundColor Yellow
                 }
                 Read-Host "`n  Devam etmek için ENTER'a basın..."
             }

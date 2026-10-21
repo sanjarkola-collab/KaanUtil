@@ -56,6 +56,7 @@
         Write-Host "  [K] Kategorik Toplu Kurulum (Browsers, Communications, Development, Games, Multimedia, Pro Tools, Utilities)" -ForegroundColor Yellow
         Write-Host "  [T] Tum Listeyi Kur (All)" -ForegroundColor Yellow
         Write-Host "  [A] Arama Yap (Search)" -ForegroundColor Yellow
+        Write-Host "  [R] Oyun Calisma Zamanlari (Visual C++ 2015-2022, DirectX, .NET 8/9, OpenAL)" -ForegroundColor Yellow
         Write-Host "  [G] Kurulu TUM Uygulamalari Winget ile Guncelle (toplu yukseltme)" -ForegroundColor Yellow
         Write-Host "  [W] Otomatik Gunluk Winget Guncelleme Gorevini KUR (WAU)" -ForegroundColor Yellow
         Write-Host "  [X] Otomatik Guncelleme Gorevini KALDIR (WAU)" -ForegroundColor Yellow
@@ -74,6 +75,12 @@
         # Invoke-KaanWingetBulkUpgrade, Install-KaanWingetAutoUpdate ve
         # Uninstall-KaanWingetAutoUpdate depoda tanimliydi ama hicbir menu veya
         # buton onlari cagirmiyordu.
+        # Install-KaanRuntimes was reachable from no menu, button or config entry either
+        if ($choice -imatch "^R$") {
+            Install-KaanRuntimes -DryRun:$sync.DryRun | Out-Null
+            Read-Host "`n  Devam etmek icin ENTER tusuna basin..."
+            continue
+        }
         if ($choice -imatch "^G$") {
             Invoke-KaanWingetBulkUpgrade -DryRun:$sync.DryRun | Out-Null
             Read-Host "`n  Devam etmek icin ENTER tusuna basin..."

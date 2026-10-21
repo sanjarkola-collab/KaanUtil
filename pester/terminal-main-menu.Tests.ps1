@@ -319,3 +319,120 @@ Describe "Tweaks menu gaming QoS" {
         }
     }
 }
+
+Describe "Rollback menu full system snapshot" {
+    # New-KaanSystemSnapshot and Restore-KaanSystemSnapshotV2 were reachable from nowhere
+    BeforeAll {
+        . (Join-Path $script:repoRoot "functions\public\Show-KaanRollbackMenu.ps1")
+        . (Join-Path $script:repoRoot "functions\private\Test-KaanActionFailed.ps1")
+        function New-KaanSystemSnapshot { param([string]$OutputPath, [switch]$DryRun) }
+        function Restore-KaanSystemSnapshotV2 { param([string]$SnapshotPath, [switch]$DryRun) }
+        $script:previousSync = $global:sync
+    }
+
+    AfterAll { $global:sync = $script:previousSync }
+
+    BeforeEach {
+        Mock Write-Host { }
+        Mock New-KaanSystemSnapshot { [pscustomobject]@{ Success = $true; Path = 'C:\ProgramData\KaanToolbox\Snapshots\Snapshot_1.json' } }
+        Mock Restore-KaanSystemSnapshotV2 { [pscustomobject]@{ Success = $true; Changed = $true; Message = 'restored' } }
+    }
+
+    It "takes a snapshot on [8] with the session's DryRun (<DryRun>)" -TestCases @(@{ DryRun = $true }, @{ DryRun = $false }) {
+        $global:sync = [hashtable]::Synchronized(@{ DryRun = $DryRun })
+        Set-MenuInput -Answers @('8', '', '0')
+
+        Show-KaanRollbackMenu
+
+        Should -Invoke New-KaanSystemSnapshot -Times 1 -Exactly -ParameterFilter { [bool]$DryRun -eq $global:sync.DryRun }
+    }
+
+    It "reports a snapshot that could not be written" {
+        $global:sync = [hashtable]::Synchronized(@{ DryRun = $false })
+        Mock New-KaanSystemSnapshot { [pscustomobject]@{ Success = $false; Path = 'x' } }
+        Set-MenuInput -Answers @('8', '', '0')
+
+        Show-KaanRollbackMenu
+
+        Should -Invoke Write-Host -Times 1 -Exactly -ParameterFilter { "$Object" -like '*alınamadı*' -and $ForegroundColor -eq 'Red' }
+    }
+
+    It "restores on [9] only after a yes, with the session's DryRun (<DryRun>)" -TestCases @(@{ DryRun = $true }, @{ DryRun = $false }) {
+        $global:sync = [hashtable]::Synchronized(@{ DryRun = $DryRun })
+        Set-MenuInput -Answers @('9', 'E', '', '0')
+
+        Show-KaanRollbackMenu
+
+        Should -Invoke Restore-KaanSystemSnapshotV2 -Times 1 -Exactly -ParameterFilter { [bool]$DryRun -eq $global:sync.DryRun }
+    }
+
+    It "restores nothing on [9] when the answer is <Answer>" -TestCases @(@{ Answer = 'H' }, @{ Answer = '' }, @{ Answer = 'evet' }) {
+        $global:sync = [hashtable]::Synchronized(@{ DryRun = $false })
+        Set-MenuInput -Answers @('9', $Answer, '', '0')
+
+        Show-KaanRollbackMenu
+
+        Should -Invoke Restore-KaanSystemSnapshotV2 -Times 0 -Exactly
+    }
+
+    It "shows a failed restore in red" {
+        $global:sync = [hashtable]::Synchronized(@{ DryRun = $false })
+        Mock Restore-KaanSystemSnapshotV2 { [pscustomobject]@{ Success = $false; Changed = $false; Message = 'Snapshot dosyasi bulunamadi.' } }
+        Set-MenuInput -Answers @('9', 'E', '', '0')
+
+        Show-KaanRollbackMenu
+
+        Should -Invoke Write-Host -Times 1 -Exactly -ParameterFilter { "$Object" -like '*bulunamadi*' -and $ForegroundColor -eq 'Red' }
+    }
+}
+
+Describe "Install-KaanRuntimes summary" {
+    # It said every runtime was installed whatever winget returned
+    BeforeAll {
+        . (Join-Path $script:repoRoot "functions\public\Install-KaanRuntimes.ps1")
+        . (Join-Path $script:repoRoot "functions\private\Test-KaanActionFailed.ps1")
+        function Install-KaanApplication { param([string]$PackageId, [switch]$DryRun) }
+        $script:previousSync = $global:sync
+    }
+
+    AfterAll { $global:sync = $script:previousSync }
+
+    BeforeEach {
+        $global:sync = [hashtable]::Synchronized(@{ DryRun = $false })
+        Mock Write-Host { }
+    }
+
+    It "returns `$true and says so when every package installs" {
+        Mock Install-KaanApplication { $true }
+
+        Install-KaanRuntimes | Should -BeTrue
+
+        Should -Invoke Install-KaanApplication -Times 6 -Exactly
+        Should -Invoke Write-Host -Times 0 -Exactly -ParameterFilter { $ForegroundColor -eq 'Red' }
+    }
+
+    It "returns `$false and names the package that failed" {
+        Mock Install-KaanApplication { $PackageId -ne 'Microsoft.DirectX' }
+
+        Install-KaanRuntimes | Should -BeFalse
+
+        Should -Invoke Write-Host -Times 1 -Exactly -ParameterFilter { "$Object" -like '*1/6*Microsoft.DirectX*' -and $ForegroundColor -eq 'Red' }
+        Should -Invoke Write-Host -Times 0 -Exactly -ParameterFilter { "$Object" -like '*kuruldu veya*' }
+    }
+
+    It "passes DryRun to every install and says it only simulated" {
+        $global:sync.DryRun = $true
+        Mock Install-KaanApplication { $true }
+
+        Install-KaanRuntimes | Should -BeTrue
+
+        Should -Invoke Install-KaanApplication -Times 6 -Exactly -ParameterFilter { $DryRun }
+        Should -Invoke Write-Host -Times 1 -Exactly -ParameterFilter { "$Object" -like '*simule*' }
+    }
+
+    It "is offered as [R] in the apps menu" {
+        $menu = Get-Content -LiteralPath (Join-Path $script:repoRoot "functions\public\Show-KaanAppsMenu.ps1") -Raw -Encoding UTF8
+        $menu | Should -Match '\[R\] Oyun Calisma Zamanlari'
+        $menu | Should -Match '(?s)-imatch "\^R\$"\) \{\s+Install-KaanRuntimes -DryRun:\$sync\.DryRun'
+    }
+}
