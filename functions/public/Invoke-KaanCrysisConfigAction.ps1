@@ -464,6 +464,28 @@ function Invoke-KaanCrysisConfigAction {
                 $true
             }
         }
+        "WPFRunStealerSentryV2" {
+            if ($isDryRun) {
+                Write-KaanUiLog -Level "INFO" -Component "StealerSentryV2" -Message "[DryRun] Stealer Sentry V2 derin taramasi planlandi."
+                $true
+            } else {
+                $report = Invoke-KaanStealerSentryV2
+                if ($null -ne $sync.Form -and $report) {
+                    $summary = $report.Summary
+                    $msg = "Stealer Sentry V2 Taraması Tamamlandı:`r`n`r`n" +
+                           "Toplam Bulgu: $($summary.TotalFindings)`r`n" +
+                           "- Kritik Seviye: $($summary.CriticalCount)`r`n" +
+                           "- Şüpheli Seviye: $($summary.SuspiciousCount)`r`n" +
+                           "- Sahte Eklentiler: $($summary.ExtensionFindings)`r`n" +
+                           "- Obfuskeli Autorun: $($summary.AutorunFindings)`r`n" +
+                           "- Şüpheli Görevler: $($summary.ScheduledTaskFindings)`r`n" +
+                           "- Sideload DLL'ler: $($summary.SideloadFindings)"
+                    $icon = if ($summary.CriticalCount -gt 0) { "Warning" } else { "Information" }
+                    Show-WinUtilMessage -Message $msg -Title "Stealer Sentry V2" -Button "OK" -Icon $icon | Out-Null
+                }
+                $true
+            }
+        }
         "WPFDeployCanarySentry" {
             Invoke-KaanCanarySentry -DeployDecoys -DryRun:$isDryRun
         }

@@ -24,14 +24,19 @@
 
     $tabNumber = [int]($ClickedTab -replace "WPFTab","" -replace "BT","") - 1
 
+    # A sub-page has no sidebar button of its own (AppX is opened from Optimizasyon and returns
+    # there); its parent stays lit, otherwise every nav button was unchecked while it was shown
+    $subPageParents = @{ "WPFTab6BT" = "WPFTab2BT" }
+    $activeNavButton = if ($subPageParents.ContainsKey($ClickedTab)) { $subPageParents[$ClickedTab] } else { $ClickedTab }
+
     Measure-WinUtilStep -Scope "Tab" -Name "$ClickedTab select" -ScriptBlock {
         $filter = Get-WinUtilVariables -Type ToggleButton | Where-Object {$psitem -like "WPFTab*BT"}
         $sync.WPFTabNav.Items[$tabNumber].IsSelected = $true
         ($sync.GetEnumerator()).where{$psitem.Key -in $filter} | ForEach-Object {
-            if ($ClickedTab -ne $PSItem.name) {
+            if ($activeNavButton -ne $PSItem.name) {
                 $sync[$PSItem.Name].IsChecked = $false
             } else {
-                $sync["$ClickedTab"].IsChecked = $true
+                $sync[$activeNavButton].IsChecked = $true
             }
         }
         $sync.currentTab = $sync.WPFTabNav.Items[$tabNumber].Header

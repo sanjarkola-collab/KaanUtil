@@ -367,6 +367,20 @@
     "Order": "6",
     "Category": "05__Siber Güvenlik & Stealer Koruması"
   },
+  "WPFRunStealerSentryV2": {
+    "Content": "Stealer Sentry V2 (Eklenti, Autorun, Görev & DLL Avcısı)",
+    "Panel": "1",
+    "Description": "Chrome/Edge/Brave eklentilerini, obfuskeli Run kayıtlarını, geçici dizinden çalışan zamanlanmış görevleri ve DLL sideloading adaylarını derinlemesine tarar.",
+    "Icon": "🛡",
+    "Chip": "diag",
+    "Tags": ["Security", "Diagnostics", "Stealer", "Read-Only"],
+    "Risk": "safe",
+    "Source": "functions/public/Invoke-KaanStealerSentryV2.ps1 - SALT OKUNUR; hiçbir şeyi silmez veya durdurmaz. Süreç sonlandırma ve Discord temizliği V1'dedir (Invoke-KaanStealerSentry).",
+    "function": "Invoke-KaanCrysisConfigAction",
+    "Type": "Button",
+    "Order": "7",
+    "Category": "05__Siber Güvenlik & Stealer Koruması"
+  },
   "WPFPagefileOptimize": {
     "Content": "Sanal Bellek (Pagefile) 1.5x RAM Kilitle",
     "Panel": "1",

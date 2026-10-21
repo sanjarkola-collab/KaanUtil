@@ -371,7 +371,7 @@ if ($kaanRunMode -eq "Terminal") {
     $terminalCode = 0
     try {
         Initialize-WinUtilRunspacePool | Out-Null
-        Show-KaanDashboard
+        Show-KaanMainMenu
     } catch {
         Write-WinUtilErrorRecord -ErrorRecord $_ -Component "Terminal" -Context "Console dashboard"
         Write-Host "Konsol panosu hata ile kapandi: $($_.Exception.Message)" -ForegroundColor Red

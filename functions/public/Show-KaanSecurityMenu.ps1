@@ -70,10 +70,11 @@
         Write-Host " [23] Tarayıcı Oturum Kalkanını GERİ AL" -ForegroundColor Yellow
         Write-Host " [24] Canary Bal Küpü Tuzaklarını GERİ AL (Decommission)" -ForegroundColor Yellow
         Write-Host " [25] Microsoft Office Güvenlik Sertleştirmesini GERİ AL (Makro/Telemetri/ASR)" -ForegroundColor Yellow
+        Write-Host " [26] Stealer Sentry V2 (Eklenti, Autorun, Görev & DLL Avcısı - salt okunur)" -ForegroundColor White
         Write-Host "  [0] Ana Menüye Dön" -ForegroundColor Red
         Write-Host "-----------------------------------------------------------------------------------" -ForegroundColor DarkGray
 
-        $choice = Read-Host "  Lütfen bir işlem seçiniz [0-25]"
+        $choice = Read-Host "  Lütfen bir işlem seçiniz [0-26]"
 
         switch ($choice) {
             "0" { return }
@@ -257,6 +258,11 @@
             # [18] could be applied but its undo was reachable from nowhere
             "25" {
                 Invoke-KaanOfficeHardening -Undo -DryRun:$sync.DryRun | Out-Null
+                Read-Host "`n  Devam etmek için ENTER'a basın..."
+            }
+            # [11] (V1) stays: it owns -KillUntrusted and the Discord cleanup; V2 is the read-only deep scan.
+            "26" {
+                Invoke-KaanStealerSentryV2 -DryRun:$sync.DryRun | Out-Null
                 Read-Host "`n  Devam etmek için ENTER'a basın..."
             }
             "16" {
