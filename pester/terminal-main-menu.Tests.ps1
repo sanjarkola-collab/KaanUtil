@@ -236,3 +236,40 @@ Describe "Dashboard undo for MSI mode and CPU core parking" {
         Should -Invoke Write-Host -ParameterFilter { "$Object" -like '*geri yüklendi*' } -Times 0 -Exactly
     }
 }
+
+Describe "Diagnostics undo for the ntdll timer lock" {
+    # [12] locks the timer at 0.5 ms for this process; its undo was reachable from nowhere
+    BeforeAll {
+        . (Join-Path $script:repoRoot "functions\public\Show-KaanDiagnosticsMenu.ps1")
+        . (Join-Path $script:repoRoot "functions\public\Restore-KaanTimerResolutionNt.ps1")
+        . (Join-Path $script:repoRoot "functions\private\Test-KaanActionFailed.ps1")
+        function Set-KaanTimerResolutionNt { param([double]$DesiredResolutionMs = 0.5, [bool]$SetResolution = $true, [switch]$DryRun) }
+        $script:previousSync = $global:sync
+    }
+
+    AfterAll { $global:sync = $script:previousSync }
+
+    BeforeEach {
+        Mock Write-Host { }
+        Mock Set-KaanTimerResolutionNt { [pscustomobject]@{ Success = $true; Changed = $true; Message = 'reverted' } }
+    }
+
+    It "releases the lock on [16] with the session's DryRun (<DryRun>)" -TestCases @(@{ DryRun = $true }, @{ DryRun = $false }) {
+        $global:sync = [hashtable]::Synchronized(@{ DryRun = $DryRun })
+        Set-MenuInput -Answers @('16', '', '0')
+
+        Show-KaanDiagnosticsMenu
+
+        Should -Invoke Set-KaanTimerResolutionNt -Times 1 -Exactly -ParameterFilter { $SetResolution -eq $false -and [bool]$DryRun -eq $global:sync.DryRun }
+    }
+
+    It "shows a failed release in red" {
+        $global:sync = [hashtable]::Synchronized(@{ DryRun = $false })
+        Mock Set-KaanTimerResolutionNt { [pscustomobject]@{ Success = $false; Changed = $false; Message = 'NTSTATUS 1' } }
+        Set-MenuInput -Answers @('16', '', '0')
+
+        Show-KaanDiagnosticsMenu
+
+        Should -Invoke Write-Host -Times 1 -Exactly -ParameterFilter { "$Object" -like '*NTSTATUS 1*' -and $ForegroundColor -eq 'Red' }
+    }
+}

@@ -31,6 +31,7 @@
         Write-Host "  [6] RAM ve Çalışma Seti Temizliği (stutter önleyici)" -ForegroundColor White
         Write-Host "  [7] Depolama Sağlığı (SSD/NVMe TRIM + DirectStorage BypassIO durumu)" -ForegroundColor White
         Write-Host " [12] ntdll Çekirdek Zamanlayıcısını 0.500ms Kilitle (Geçici Süreç Modu)" -ForegroundColor White
+        Write-Host " [16] ntdll Zamanlayıcı Kilidini GERİ AL ([12] - varsayılan çözünürlüğe dön)" -ForegroundColor Yellow
         Write-Host " [14] İstenmeyen Masaüstü Kısayollarını Temizle (Snapshot Karşılaştırmalı)" -ForegroundColor White
         Write-Host " [15] CryEngine / Oyun Motoru Düşük Gecikme Yapılandırması (autoexec.cfg)" -ForegroundColor White
         Write-Host "-----------------------------------------------------------------------------------" -ForegroundColor DarkGray
@@ -43,7 +44,7 @@
         Write-Host "  [0] Ana Menüye Dön" -ForegroundColor Red
         Write-Host "-----------------------------------------------------------------------------------" -ForegroundColor DarkGray
 
-        $choice = Read-Host "  Lütfen bir işlem seçiniz [0-15, D]"
+        $choice = Read-Host "  Lütfen bir işlem seçiniz [0-16, D]"
 
         switch ($choice) {
             "0" { return }
@@ -214,6 +215,14 @@
                 # bekler ve donusumu kendisi yapar (0.5 ms = 5000 birim), bu da
                 # satir 33'teki "0.500ms" etiketiyle birebir ortusur.
                 Set-KaanTimerResolutionNt -DesiredResolutionMs 0.5 -DryRun:$sync.DryRun | Out-Null
+                Read-Host "`n  Devam etmek için ENTER'a basın..."
+            }
+
+            "16" {
+                # [12]'nin geri alinmasi hicbir menuden cagrilamiyordu. Kilit bu surece aittir ve
+                # KaanUtil kapaninca kendiliginden duser; bu secenek onu oturum acikken birakir.
+                $timerUndo = Restore-KaanTimerResolutionNt -DryRun:$sync.DryRun
+                Write-Host ("`n  {0}" -f $timerUndo.Message) -ForegroundColor $(if (Test-KaanActionFailed $timerUndo) { 'Red' } else { 'Green' })
                 Read-Host "`n  Devam etmek için ENTER'a basın..."
             }
 
