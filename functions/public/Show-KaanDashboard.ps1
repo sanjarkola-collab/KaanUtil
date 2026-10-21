@@ -62,10 +62,12 @@
     Write-Host "  [2] Ağ & Düşük Gecikme Optimizasyonu Yap (NIC, MMCSS, TCP)" -ForegroundColor Yellow
     Write-Host "  [3] GPU & Ağ Kartı için MSI Modunu Aç (High Priority)" -ForegroundColor Yellow
     Write-Host "  [4] CPU Core Parking'i Kapat (%100 Performans)" -ForegroundColor Yellow
+    Write-Host "  [5] MSI Modunu GERİ AL (ilk yedekteki aygıt ayarlarına dön)" -ForegroundColor DarkYellow
+    Write-Host "  [6] CPU Core Parking'i GERİ AL (önceki güç planına dön)" -ForegroundColor DarkYellow
     Write-Host "  [0] Ana Menüye Dön" -ForegroundColor Red
     Write-Host "-----------------------------------------------------------------------------------" -ForegroundColor DarkGray
 
-        $choice = Read-Host "  Seçiminiz [0-4]"
+        $choice = Read-Host "  Seçiminiz [0-6]"
         if ($choice -eq "0") {
             return
         } elseif ($choice -eq "1") {
@@ -80,6 +82,18 @@
             Read-Host "  Devam etmek için ENTER tuşuna basın..."
         } elseif ($choice -eq "4") {
             Disable-KaanCpuParking -DryRun:$sync.DryRun
+            Read-Host "  Devam etmek için ENTER tuşuna basın..."
+        } elseif ($choice -eq "5" -or $choice -eq "6") {
+            # [3] and [4] had no way back from the console; these are the backup-based undos the
+            # CrysisTweaks toggles use. Disable-KaanMsiMode is not one: it writes 0 on every device.
+            $undoResult = if ($choice -eq "5") { Restore-KaanMsiMode -DryRun:$sync.DryRun } else { Restore-KaanCpuParking -DryRun:$sync.DryRun }
+            if (Test-KaanActionFailed $undoResult) {
+                Write-Host "`n  Geri alınamadı: yedek bulunamadı ya da geri yükleme başarısız oldu. Ayrıntı günlükte." -ForegroundColor Red
+            } elseif ($null -ne $sync -and $sync.DryRun) {
+                Write-Host "`n  [DryRun] Geri alma simüle edildi; sisteme yazılmadı." -ForegroundColor Yellow
+            } else {
+                Write-Host "`n  Önceki ayarlar geri yüklendi." -ForegroundColor Green
+            }
             Read-Host "  Devam etmek için ENTER tuşuna basın..."
         }
     }

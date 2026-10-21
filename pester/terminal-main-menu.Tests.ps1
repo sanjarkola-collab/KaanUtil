@@ -168,3 +168,71 @@ Describe "Security menu Stealer Sentry V2 entry" {
         $menu | Should -Match 'seçiniz \[0-26\]'
     }
 }
+
+Describe "Dashboard undo for MSI mode and CPU core parking" {
+    # [3] and [4] could be applied from the console with no way back from it
+    BeforeAll {
+        . (Join-Path $script:repoRoot "functions\public\Show-KaanDashboard.ps1")
+        . (Join-Path $script:repoRoot "functions\private\Test-KaanActionFailed.ps1")
+        function Write-KaanUiLog { param($Level, $Component, $Message) }
+        function Get-KaanSecurityDashboard { [pscustomobject]@{ SecurityScore = 50 } }
+        function Get-KaanCpuParkingStatus { [pscustomobject]@{ ParkingDisabled = $false } }
+        function Get-KaanMsiDeviceList { param([switch]$ShowAll) @() }
+        function Restore-KaanMsiMode { param([switch]$DryRun) }
+        function Restore-KaanCpuParking { param([switch]$DryRun) }
+        function Disable-KaanMsiMode { param([string[]]$Categories, [string[]]$DeviceIds, [switch]$DryRun) }
+        if (-not (Get-Command -Name Get-NetTCPConnection -ErrorAction SilentlyContinue)) {
+            function Get-NetTCPConnection { param([Parameter(ValueFromRemainingArguments = $true)]$Rest) }
+        }
+        $script:previousSync = $global:sync
+    }
+
+    AfterAll { $global:sync = $script:previousSync }
+
+    BeforeEach {
+        Mock Write-Host { }
+        Mock Get-NetTCPConnection { }
+        # No ping leaves the machine
+        Mock New-Object { throw 'offline' } -ParameterFilter { $TypeName -like '*Ping' }
+        Mock Restore-KaanMsiMode { $true }
+        Mock Restore-KaanCpuParking { $true }
+        Mock Disable-KaanMsiMode { $true }
+    }
+
+    It "restores <Command> from its backup on [<Choice>] with the session's DryRun (<DryRun>)" -TestCases @(
+        @{ Choice = '5'; Command = 'Restore-KaanMsiMode'; DryRun = $true }
+        @{ Choice = '5'; Command = 'Restore-KaanMsiMode'; DryRun = $false }
+        @{ Choice = '6'; Command = 'Restore-KaanCpuParking'; DryRun = $true }
+        @{ Choice = '6'; Command = 'Restore-KaanCpuParking'; DryRun = $false }
+    ) {
+        $global:sync = [hashtable]::Synchronized(@{ DryRun = $DryRun })
+        Set-MenuInput -Answers @($Choice, '', '0')
+
+        Show-KaanDashboard
+
+        Should -Invoke $Command -Times 1 -Exactly -ParameterFilter { [bool]$DryRun -eq $global:sync.DryRun }
+        # Writing 0 on every device is not an undo of [3]
+        Should -Invoke Disable-KaanMsiMode -Times 0 -Exactly
+    }
+
+    It "says the undo failed when there is no backup to restore" {
+        $global:sync = [hashtable]::Synchronized(@{ DryRun = $false })
+        Mock Restore-KaanMsiMode { $false }
+        Set-MenuInput -Answers @('5', '', '0')
+
+        Show-KaanDashboard
+
+        Should -Invoke Write-Host -ParameterFilter { "$Object" -like '*Geri alınamadı*' } -Times 1 -Exactly
+        Should -Invoke Write-Host -ParameterFilter { "$Object" -like '*geri yüklendi*' } -Times 0 -Exactly
+    }
+
+    It "does not claim a restore under DryRun" {
+        $global:sync = [hashtable]::Synchronized(@{ DryRun = $true })
+        Set-MenuInput -Answers @('6', '', '0')
+
+        Show-KaanDashboard
+
+        Should -Invoke Write-Host -ParameterFilter { "$Object" -like '*simüle edildi*' } -Times 1 -Exactly
+        Should -Invoke Write-Host -ParameterFilter { "$Object" -like '*geri yüklendi*' } -Times 0 -Exactly
+    }
+}
