@@ -123,7 +123,7 @@ Describe "run.ps1 elevation bootstrap" {
         $output = Invoke-KaanLauncherChild -Prelude "`$env:KAANUTIL_DIST_BASE = 'https://evil.example/x''; calc; ''y'; Remove-Item Env:\KAANUTIL_REF -ErrorAction SilentlyContinue; $script:printOnlyStartProcess"
 
         $output | Should -Match 'KAANUTIL_DIST_BASE gecersiz'
-        $output | Should -Match 'raw\.githubusercontent\.com/crysisdaye/kaanutil/master/run\.ps1'
+        $output | Should -Match 'raw\.githubusercontent\.com/sanjarkola-collab/KaanUtil/master/run\.ps1'
         $output | Should -Not -Match 'SP\|RunAs\|.*calc'
     }
 

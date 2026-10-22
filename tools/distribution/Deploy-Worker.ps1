@@ -23,7 +23,7 @@
        a. github.com > sag ust profil > Settings > Developer settings > Personal access tokens >
           Fine-grained tokens > Generate new token
        b. Token name: kaanutil-worker | Expiration: 90 gun (suresi dolunca yenileyip yeniden
-          -SetToken calistirin) | Resource owner: crysisdaye
+          -SetToken calistirin) | Resource owner: sanjarkola-collab
        c. Repository access: "Only select repositories" > kaanutil
        d. Permissions > Repository permissions > Contents: Read-only
           (Metadata: Read-only kendiliginden eklenir). BASKA HICBIR IZIN VERMEYIN.

@@ -54,13 +54,13 @@ globalThis.fetch = async (input, init = {}) => {
     if (headers.get('Authorization') !== `Bearer ${TOKEN}`) {
       return new Response('{"message":"Bad credentials"}', { status: 401 });
     }
-    if (parsed.pathname === '/repos/crysisdaye/kaanutil/contents/run.ps1') {
+    if (parsed.pathname === '/repos/sanjarkola-collab/KaanUtil/contents/run.ps1') {
       if (scenario.contentsStatus !== 200) {
         return new Response('{"message":"Not Found","documentation_url":"x"}', { status: scenario.contentsStatus });
       }
       return new Response(scenario.runPs1, { status: 200 });
     }
-    if (parsed.pathname === '/repos/crysisdaye/kaanutil/releases/latest' || parsed.pathname.startsWith('/repos/crysisdaye/kaanutil/releases/tags/')) {
+    if (parsed.pathname === '/repos/sanjarkola-collab/KaanUtil/releases/latest' || parsed.pathname.startsWith('/repos/sanjarkola-collab/KaanUtil/releases/tags/')) {
       if (scenario.releaseStatus !== 200) {
         return new Response(`{"message":"GitHub said no ${TOKEN}"}`, { status: scenario.releaseStatus });
       }
@@ -68,12 +68,12 @@ globalThis.fetch = async (input, init = {}) => {
       return Response.json({
         tag_name: tag,
         assets: [
-          { name: 'KaanUtil.ps1', url: 'https://api.github.com/repos/crysisdaye/kaanutil/releases/assets/1' },
-          { name: 'release-checksums.txt', url: 'https://api.github.com/repos/crysisdaye/kaanutil/releases/assets/2' },
+          { name: 'KaanUtil.ps1', url: 'https://api.github.com/repos/sanjarkola-collab/KaanUtil/releases/assets/1' },
+          { name: 'release-checksums.txt', url: 'https://api.github.com/repos/sanjarkola-collab/KaanUtil/releases/assets/2' },
         ],
       });
     }
-    if (parsed.pathname.startsWith('/repos/crysisdaye/kaanutil/releases/assets/')) {
+    if (parsed.pathname.startsWith('/repos/sanjarkola-collab/KaanUtil/releases/assets/')) {
       const id = parsed.pathname.split('/').pop();
       return new Response(null, { status: 302, headers: { Location: `${scenario.redirectTo}&id=${id}` } });
     }
@@ -87,7 +87,7 @@ globalThis.fetch = async (input, init = {}) => {
   return new Response('unexpected host', { status: 599 });
 };
 
-const baseEnv = { GITHUB_TOKEN: TOKEN, GITHUB_OWNER: 'crysisdaye', GITHUB_REPO: 'kaanutil', GITHUB_BRANCH: 'master' };
+const baseEnv = { GITHUB_TOKEN: TOKEN, GITHUB_OWNER: 'sanjarkola-collab', GITHUB_REPO: 'KaanUtil', GITHUB_BRANCH: 'master' };
 
 async function call(path, { method = 'GET', env = baseEnv } = {}) {
   const pending = [];

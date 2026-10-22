@@ -13,8 +13,8 @@ compatibility_date = "2025-06-01"
 workers_dev = true
 
 [vars]
-GITHUB_OWNER = "crysisdaye"
-GITHUB_REPO = "kaanutil"
+GITHUB_OWNER = "sanjarkola-collab"
+GITHUB_REPO = "KaanUtil"
 # The release line lives on master; GitHub's default branch (main) is an unrelated history
 GITHUB_BRANCH = "master"
 # Pin every request to one release, or leave unset for the latest:

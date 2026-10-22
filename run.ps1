@@ -48,7 +48,7 @@ param(
 # Yer tutucu birakilirsa uzaktan kurulum SESSIZCE 404 dondurmez, acikca durur
 # (bkz. Test-KaanRepositoryConfigured). Test-KaanIntegrity.ps1 bu degerin
 # gecerli bir sahip/depo oldugunu her kosuda dogrular.
-$KaanRepositorySlug = if (-not [string]::IsNullOrWhiteSpace($env:KAANUTIL_REPO)) { $env:KAANUTIL_REPO } else { "crysisdaye/kaanutil" }
+$KaanRepositorySlug = if (-not [string]::IsNullOrWhiteSpace($env:KAANUTIL_REPO)) { $env:KAANUTIL_REPO } else { "sanjarkola-collab/KaanUtil" }
 
 function Test-KaanRepositoryConfigured {
     if ($KaanRepositorySlug -notmatch '^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$' -or $KaanRepositorySlug -eq "OWNER/REPO") {
