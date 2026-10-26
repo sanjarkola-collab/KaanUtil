@@ -143,3 +143,28 @@ Describe "Undo records whose owner is not trusted" {
         Restore-KaanDnsState -StatePath $script:statePath | Should -BeFalse
     }
 }
+
+Describe "DNS undo whose record cannot be deleted" {
+    BeforeAll {
+        . (Join-Path $script:repoRoot "functions\private\Set-KaanDnsState.ps1")
+    }
+
+    BeforeEach {
+        $global:sync = [hashtable]::Synchronized(@{ DryRun = $false })
+        $script:statePath = Join-Path $TestDrive ([guid]::NewGuid().ToString('N') + '\dns-state.json')
+        $null = New-Item -ItemType Directory -Path (Split-Path -Parent $script:statePath) -Force
+        Set-Content -LiteralPath $script:statePath -Value '{ "Adapters": [], "RegistryValues": [] }' -Encoding UTF8 -NoNewline
+        Mock Test-KaanTrustedStateFile { $true }
+        Mock Test-KaanDnsStateObject { $true }
+        Mock Get-NetAdapter { }
+        Mock Clear-DnsClientCache { }
+        Mock Write-KaanUiLog { }
+        Mock Remove-Item { throw [System.IO.IOException]::new('The process cannot access the file because it is being used by another process.') } -ParameterFilter { $LiteralPath -eq $script:statePath }
+    }
+
+    It "still reports the restore as done and warns that the record stayed" {
+        { $script:result = Restore-KaanDnsState -StatePath $script:statePath } | Should -Not -Throw
+        $script:result | Should -BeTrue
+        Should -Invoke Write-KaanUiLog -Times 1 -Exactly -ParameterFilter { $Level -eq 'WARN' -and $Message -like '*kaydi silinemedi*' }
+    }
+}

@@ -488,7 +488,13 @@ function Restore-KaanDnsState {
 
     if ($success) {
         Clear-DnsClientCache -ErrorAction SilentlyContinue
-        Remove-Item -LiteralPath $resolvedStatePath -Force -ErrorAction Stop
+        # The settings are already back; a record locked by AV or an indexer used to turn that into
+        # a throw. Left in place it only replays the same originals on a later undo.
+        try {
+            Remove-Item -LiteralPath $resolvedStatePath -Force -ErrorAction Stop
+        } catch {
+            Write-KaanUiLog -Level "WARN" -Component "DNS" -Message "DNS geri yuklendi ancak geri alma kaydi silinemedi ($resolvedStatePath): $($_.Exception.Message)"
+        }
         Write-KaanUiLog -Level "SUCCESS" -Component "DNS" -Message "DNS, DoH, tarayici ve no-leak ayarlari kayitli onceki durumuna donduruldu."
         return $true
     }
