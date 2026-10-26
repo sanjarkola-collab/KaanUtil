@@ -112,7 +112,7 @@
                 $pName = $null
                 if ($pChoice -eq "0" -or [string]::IsNullOrWhiteSpace($pChoice)) {
                     Write-Host "  Islem iptal edildi." -ForegroundColor Yellow
-                } elseif ($pChoice -notmatch '^\d+$') {
+                } elseif ($pChoice -notmatch '^[0-9]{1,9}$') {
                     Write-Host "  Gecersiz secim: '$pChoice'. Islem iptal edildi." -ForegroundColor Yellow
                 } else {
                     $pIndex = [int]$pChoice

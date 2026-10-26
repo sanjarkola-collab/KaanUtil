@@ -44,8 +44,10 @@
         # asan bir sayi girildiginde donusum ISTISNA firlatiyor ve menu cokuyordu.
         # OLCULDU:  [int]'abc' -> "The input string 'abc' was not in a correct format."
         #           [int]'99999999999999999999' -> "Value was either too large..."
-        # Diger TUI menuleri ('^\d+$' deseni) bu dogrulamayi zaten yapiyor.
-        if ($choice -notmatch '^\d+$') {
+        # Onceki \d tabanli desen bunu ONLEMIYORDU: 99999999999 ve '٣' gibi ASCII olmayan rakamlar
+        # desenden gecip yine [int]'te patliyordu. Yalniz ASCII ve en fazla 9 hane
+        # (her zaman Int32'ye sigar); diger TUI menuleri ayni deseni kullanir.
+        if ($choice -notmatch '^[0-9]{1,9}$') {
             Write-Host "`n  Gecersiz secim: '$choice'. Lutfen listedeki numaralardan birini girin." -ForegroundColor Yellow
             Start-Sleep -Milliseconds 900
             continue
