@@ -23,6 +23,8 @@
         Write-Host "-----------------------------------------------------------------------------------" -ForegroundColor DarkGray
 
         $choice = Read-Host "  Lütfen bir işlem seçiniz [0-9]"
+        # $null (not ""): stdin is closed and no answer will come; leave instead of looping on it
+        if ($null -eq $choice) { return }
 
         switch ($choice) {
             "0" { return }

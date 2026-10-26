@@ -86,6 +86,39 @@ Describe "Show-KaanMainMenu" {
         Should -Invoke Show-KaanDashboard -Times 1 -Exactly
     }
 
+    It "ends when the console input is closed instead of looping on it" {
+        # Read-Host returns $null, every time and at once, once stdin is redirected and exhausted
+        # More than one read means the loop went round again; stop it rather than hang the run
+        $script:closedReads = 0
+        Mock Read-Host { $script:closedReads++; if ($script:closedReads -gt 3) { throw 'looped on closed input' }; $null }
+        Mock Show-KaanDashboard { }
+
+        { Show-KaanMainMenu } | Should -Not -Throw
+
+        Should -Invoke Read-Host -Times 1 -Exactly
+        Should -Invoke Show-KaanDashboard -Times 0 -Exactly
+    }
+
+    It "has every console menu leave when its choice read returns `$null (closed input)" {
+        # A sub-menu that only leaves on "0" looped forever on it, and the main menu never got control back
+        $offenders = foreach ($file in Get-ChildItem -LiteralPath (Join-Path $script:repoRoot "functions\public") -Filter "Show-Kaan*.ps1") {
+            $ast = [System.Management.Automation.Language.Parser]::ParseFile($file.FullName, [ref]$null, [ref]$null)
+            $loop = $ast.Find({ param($node) $node -is [System.Management.Automation.Language.WhileStatementAst] -and $node.Condition.Extent.Text -eq '$true' }, $true)
+            $statements = @($loop.Body.Statements)
+            $readIndex = -1
+            for ($i = 0; $i -lt $statements.Count; $i++) {
+                if ($statements[$i] -is [System.Management.Automation.Language.AssignmentStatementAst] -and $statements[$i].Right.Extent.Text -match '^\s*Read-Host\b') { $readIndex = $i; break }
+            }
+            $variable = if ($readIndex -ge 0) { $statements[$readIndex].Left.VariablePath.UserPath } else { $null }
+            $guard = if ($readIndex -ge 0 -and $readIndex + 1 -lt $statements.Count) { $statements[$readIndex + 1] } else { $null }
+            $isGuarded = $guard -is [System.Management.Automation.Language.IfStatementAst] -and
+                $guard.Clauses[0].Item1.Extent.Text -match ('\$null -eq \${0}\b|IsNullOrWhiteSpace\(\${0}\)' -f [regex]::Escape([string]$variable)) -and
+                $guard.Clauses[0].Item2.Extent.Text -match '\b(return|break)\b'
+            if (-not $isGuarded) { $file.Name }
+        }
+        $offenders | Should -BeNullOrEmpty
+    }
+
     It "ignores an unknown choice without opening anything" {
         Mock Show-KaanDashboard { }
         Set-MenuInput -Answers @('99', 'x', '0')
