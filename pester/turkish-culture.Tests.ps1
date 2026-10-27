@@ -198,6 +198,8 @@ Describe "Turkish culture (tr-TR) case-insensitive matching" {
     Describe "Stealer Sentry V2 extension targets under tr-TR" {
         BeforeAll {
             . (Join-Path $script:repoRoot "functions\public\Invoke-KaanStealerSentryV2.ps1")
+            # V2'nin WMI katmani; root\subscription bu testlerin konusu degil, bos doner
+            function Get-KaanWmiPersistence { param([switch]$IncludeInfo) }
         }
 
         BeforeEach {
@@ -318,6 +320,8 @@ Describe "Turkish culture (tr-TR) case-insensitive matching" {
     Describe "Invoke-KaanStealerSentryV2 under tr-TR" {
         BeforeAll {
             . (Join-Path $script:repoRoot "functions\public\Invoke-KaanStealerSentryV2.ps1")
+            # V2'nin WMI katmani; root\subscription bu testlerin konusu degil, bos doner
+            function Get-KaanWmiPersistence { param([switch]$IncludeInfo) }
 
             function New-KaanTrTestTask {
                 param ([string]$Name, [string]$Execute, [string]$Arguments = '')
