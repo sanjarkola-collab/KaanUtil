@@ -118,11 +118,11 @@
             continue
         }
 
-        $extDirs = Get-ChildItem -LiteralPath $extRoot -Directory -ErrorAction SilentlyContinue
+        $extDirs = @(Get-ChildItem -LiteralPath $extRoot -Directory -ErrorAction SilentlyContinue)
         foreach ($extDir in $extDirs) {
             # Her eklenti ID klasoru altinda surum klasorleri var; en son surumu al
-            $versionDirs = Get-ChildItem -LiteralPath $extDir.FullName -Directory -ErrorAction SilentlyContinue |
-                Sort-Object Name -Descending
+            $versionDirs = @(Get-ChildItem -LiteralPath $extDir.FullName -Directory -ErrorAction SilentlyContinue |
+                Sort-Object Name -Descending)
             if (-not $versionDirs -or $versionDirs.Count -eq 0) { continue }
 
             $latestVersionDir = $versionDirs[0]

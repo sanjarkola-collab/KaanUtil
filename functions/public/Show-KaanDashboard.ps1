@@ -13,7 +13,7 @@
     $dash = Get-KaanSecurityDashboard
     $score = $dash.SecurityScore
     $cpStatus = Get-KaanCpuParkingStatus
-    $msiList = Get-KaanMsiDeviceList -ShowAll:$false
+    $msiList = @(Get-KaanMsiDeviceList -ShowAll:$false)
     $msiEnabledCount = @($msiList | Where-Object { $_.MSI -eq 'Enabled' }).Count
 
     Write-Host "  SISTEM GUVENLIK & OPTIMIZASYON PANOSU" -ForegroundColor Cyan

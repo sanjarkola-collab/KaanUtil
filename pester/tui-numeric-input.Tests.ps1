@@ -66,3 +66,124 @@ Describe "Show-KaanCliToolsMenu numeric input" {
         Should -Invoke Install-KaanApplication -Times 1 -Exactly -ParameterFilter { $PackageId -eq 'Tool.Two' }
     }
 }
+
+Describe "Show-KaanAppxMenu numeric input" {
+    BeforeAll {
+        . (Join-Path $script:repoRoot "functions\public\Show-KaanAppxMenu.ps1")
+        function Show-KaanBanner { param($SubTitle) }
+        function Get-KaanInstalledAppxPackages {
+            @([pscustomobject]@{ DisplayName = 'Cortana'; PackageFamilyName = 'Microsoft.549981C3F5F10_8wekyb3d8bbwe'; PackageName = 'Microsoft.549981C3F5F10' })
+        }
+        function Invoke-KaanAppxCleanup { param([string[]]$PackageIds, [switch]$AllBloatware, [switch]$DryRun) }
+        $script:previousSync = $global:sync
+        $global:sync = [hashtable]::Synchronized(@{
+            DryRun = $true
+            configs = @{
+                appx = [pscustomobject]@{
+                    WPFAppxCortana = [pscustomobject]@{
+                        Content = 'Cortana'
+                        PackageId = 'Microsoft.549981C3F5F10'
+                        Category = 'Utilities'
+                    }
+                }
+            }
+        })
+    }
+
+    AfterAll { $global:sync = $script:previousSync }
+
+    BeforeEach {
+        Mock Write-Host { }
+        Mock Invoke-KaanAppxCleanup { }
+    }
+
+    It "removes the bloatware package when a single number is picked in Windows PowerShell 5.1" {
+        $script:answers = [System.Collections.Generic.Queue[string]]::new([string[]]@('1', '', '0'))
+        Mock Read-Host { $script:answers.Dequeue() }
+
+        Show-KaanAppxMenu
+        Should -Invoke Invoke-KaanAppxCleanup -Times 1 -Exactly -ParameterFilter { $PackageIds -contains 'Microsoft.549981C3F5F10' }
+    }
+}
+
+Describe "Show-KaanAppsMenu numeric input" {
+    BeforeAll {
+        . (Join-Path $script:repoRoot "functions\public\Show-KaanAppsMenu.ps1")
+        function Show-KaanBanner { param($SubTitle) }
+        function Install-KaanApplication { param($PackageId, $Name, [switch]$DryRun) }
+        function Uninstall-KaanWingetAutoUpdate { param([switch]$DryRun) }
+        function Install-KaanRuntimes { param([switch]$DryRun) }
+        $script:previousSync = $global:sync
+        $global:sync = [hashtable]::Synchronized(@{
+            DryRun = $true
+            configs = @{
+                applications = [pscustomobject]@{
+                    WPFInstallGit = [pscustomobject]@{
+                        content = 'Git'
+                        winget = 'Git.Git'
+                        category = 'Development'
+                    }
+                }
+            }
+        })
+    }
+
+    AfterAll { $global:sync = $script:previousSync }
+
+    BeforeEach {
+        Mock Write-Host { }
+        Mock Install-KaanApplication { }
+    }
+
+    It "installs the application when a single number is picked in Windows PowerShell 5.1" {
+        $script:answers = [System.Collections.Generic.Queue[string]]::new([string[]]@('1', 'E', '', '0'))
+        Mock Read-Host { $script:answers.Dequeue() }
+
+        Show-KaanAppsMenu
+        Should -Invoke Install-KaanApplication -Times 1 -Exactly -ParameterFilter { $PackageId -eq 'Git.Git' }
+    }
+}
+
+Describe "Enable-KaanMsiMode and Disable-KaanMsiMode single-device handling" {
+    BeforeAll {
+        function Get-KaanMsiDeviceList { param([switch]$ShowAll) }
+        . (Join-Path $script:repoRoot "functions\private\Get-KaanOriginalBackupFile.ps1")
+        . (Join-Path $script:repoRoot "functions\public\Enable-KaanMsiMode.ps1")
+        . (Join-Path $script:repoRoot "functions\public\Disable-KaanMsiMode.ps1")
+        function Write-KaanUiLog { param($Level, $Component, $Message) }
+        $script:previousSync = $global:sync
+        $global:sync = [hashtable]::Synchronized(@{ DryRun = $true; winutildir = $TestDrive })
+    }
+
+    AfterAll { $global:sync = $script:previousSync }
+
+    It "Enable-KaanMsiMode returns true when a single targeted device succeeds" {
+        Mock Get-KaanMsiDeviceList {
+            @([pscustomobject]@{
+                DeviceID = 'PCI\VEN_10DE&DEV_1234'
+                Name = 'NVIDIA GPU'
+                Category = 'GPU'
+                MsiRegPath = 'HKLM:\dummy'
+                AffinityRegPath = 'HKLM:\dummy\affinity'
+            })
+        }
+
+        $result = Enable-KaanMsiMode -Categories @('GPU') -DryRun
+        $result | Should -BeTrue
+    }
+
+    It "Disable-KaanMsiMode returns true when a single targeted device succeeds" {
+        Mock Get-KaanMsiDeviceList {
+            @([pscustomobject]@{
+                DeviceID = 'PCI\VEN_10DE&DEV_1234'
+                Name = 'NVIDIA GPU'
+                Category = 'GPU'
+                MsiRegPath = 'HKLM:\dummy'
+                AffinityRegPath = 'HKLM:\dummy\affinity'
+            })
+        }
+
+        $result = Disable-KaanMsiMode -Categories @('GPU') -DryRun
+        $result | Should -BeTrue
+    }
+}

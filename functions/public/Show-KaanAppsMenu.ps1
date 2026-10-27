@@ -122,7 +122,7 @@
                 $subChoice = Read-Host "`n  Kurulacak numaralar (orn: 1,2) veya [0] Iptal"
                 if ($subChoice -and $subChoice -ne "0") {
                     $indexes = $subChoice -split "[, ]" | Where-Object { $_ -match "^[0-9]{1,9}$" } | ForEach-Object { [int]$_ }
-                    $selectedApps = $appsList | Where-Object { $_.Index -in $indexes }
+                    $selectedApps = @($appsList | Where-Object { $_.Index -in $indexes })
                 }
             } else {
                 Write-Warning "Eslesen uygulama bulunamadi."
@@ -150,10 +150,10 @@
                 Write-Host "  Islem iptal edildi." -ForegroundColor Yellow
                 $selectedApps = @()
             } else {
-                $selectedApps = $appsList | Where-Object {
+                $selectedApps = @($appsList | Where-Object {
                     $c = [string]$_.Category
                     -not [string]::IsNullOrEmpty($c) -and $c.IndexOf($catName, [System.StringComparison]::OrdinalIgnoreCase) -ge 0
-                }
+                })
                 if (@($selectedApps).Count -eq 0) {
                     Write-Host "  '$catName' ile eslesen kategori yok. Gecerli kategoriler: $($availableCats -join ', ')" -ForegroundColor Yellow
                     Start-Sleep -Milliseconds 1200
@@ -161,7 +161,7 @@
             }
         } else {
             $indexes = $choice -split "[, ]" | Where-Object { $_ -match "^[0-9]{1,9}$" } | ForEach-Object { [int]$_ }
-            $selectedApps = $appsList | Where-Object { $_.Index -in $indexes }
+            $selectedApps = @($appsList | Where-Object { $_.Index -in $indexes })
         }
 
         if ($selectedApps.Count -gt 0) {

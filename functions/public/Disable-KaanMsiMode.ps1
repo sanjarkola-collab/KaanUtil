@@ -13,12 +13,12 @@
     $isDryRun = $DryRun -or ($null -ne $sync -and $sync.DryRun -eq $true)
     Write-KaanUiLog -Level "INFO" -Component "MSI" -Message "MSI Modu devre dışı bırakılıyor..."
 
-    $devices = Get-KaanMsiDeviceList -ShowAll:$false
-    $targetDevices = if ($DeviceIds -and $DeviceIds.Count -gt 0) {
-        @($devices | Where-Object { $DeviceIds -contains $_.DeviceID })
+    $devices = @(Get-KaanMsiDeviceList -ShowAll:$false)
+    $targetDevices = @(if ($DeviceIds -and $DeviceIds.Count -gt 0) {
+        $devices | Where-Object { $DeviceIds -contains $_.DeviceID }
     } else {
-        @($devices | Where-Object { $Categories -contains $_.Category })
-    }
+        $devices | Where-Object { $Categories -contains $_.Category }
+    })
 
     if ($targetDevices.Count -eq 0) {
         Write-KaanUiLog -Level "WARN" -Component "MSI" -Message "Devre dışı bırakılacak aygıt bulunamadı."

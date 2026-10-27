@@ -24,17 +24,17 @@
     $isDryRun = $DryRun -or ($null -ne $sync -and $sync.DryRun -eq $true)
     Write-KaanUiLog -Level "INFO" -Component "MSI" -Message "MSI Modu optimizasyonu başlatılıyor..."
 
-    $devices = Get-KaanMsiDeviceList -ShowAll:$false
+    $devices = @(Get-KaanMsiDeviceList -ShowAll:$false)
     if ($devices.Count -eq 0) {
         Write-KaanUiLog -Level "WARN" -Component "MSI" -Message "MSI modu için uygun aygıt bulunamadı."
         return $false
     }
 
-    $targetDevices = if ($DeviceIds -and $DeviceIds.Count -gt 0) {
-        @($devices | Where-Object { $DeviceIds -contains $_.DeviceID })
+    $targetDevices = @(if ($DeviceIds -and $DeviceIds.Count -gt 0) {
+        $devices | Where-Object { $DeviceIds -contains $_.DeviceID }
     } else {
-        @($devices | Where-Object { $Categories -contains $_.Category })
-    }
+        $devices | Where-Object { $Categories -contains $_.Category }
+    })
 
     if ($targetDevices.Count -eq 0) {
         Write-KaanUiLog -Level "WARN" -Component "MSI" -Message "Seçilen kategorilerde ($($Categories -join ', ')) aygıt bulunamadı."

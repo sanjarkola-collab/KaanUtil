@@ -265,7 +265,7 @@ function Invoke-KaanCrysisConfigAction {
             else { Export-KaanDiagnosticsReport }
         }
         "WPFRunMsiScan" {
-            $msiList = Get-KaanMsiDeviceList -ShowAll:$false
+            $msiList = @(Get-KaanMsiDeviceList -ShowAll:$false)
             Write-KaanUiLog -Level "INFO" -Component "MSI" -Message "$($msiList.Count) adet MSI destekli PCI aygıtı bulundu."
             foreach ($m in $msiList) {
                 Write-KaanUiLog -Level "INFO" -Component "MSI" -Message ("[{0}] {1} -> MSI: {2}, Öncelik: {3}" -f $m.Category, $m.Name, $m.MSI, $m.Priority)

@@ -49,7 +49,7 @@
             }
         } else {
             $indexes = $choice -split "[, ]" | Where-Object { $_ -match "^[0-9]{1,9}$" } | ForEach-Object { [int]$_ }
-            $selected = $appList | Where-Object { $_.Index -in $indexes }
+            $selected = @($appList | Where-Object { $_.Index -in $indexes })
             if ($selected.Count -gt 0) {
                 $targetIds = $selected | ForEach-Object { $_.PackageId }
                 Invoke-KaanAppxCleanup -PackageIds $targetIds -DryRun:$sync.DryRun

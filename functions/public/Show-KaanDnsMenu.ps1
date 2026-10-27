@@ -10,7 +10,7 @@
         Show-KaanBanner -SubTitle "🌐 DNS, DoH & Sansür Aşma (GoodbyeDPI)"
 
         # DNS Durumu
-        $dohList = Get-DnsClientDohServerAddress -ErrorAction SilentlyContinue
+        $dohList = @(Get-DnsClientDohServerAddress -ErrorAction SilentlyContinue)
         $dohStatus = if ($dohList) { "[YAPILANDIRILDI - $($dohList.Count) Sunucu]" } else { "[YAPILANDIRILMAMIŞ]" }
         $dohColor = if ($dohList) { "Green" } else { "Yellow" }
 

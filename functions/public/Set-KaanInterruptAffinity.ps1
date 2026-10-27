@@ -1,4 +1,4 @@
-﻿function Get-KaanInterruptAffinity {
+function Get-KaanInterruptAffinity {
     <#
     .SYNOPSIS
         Scans PCI devices (GPU and Network Adapters) and queries their hardware IRQ CPU Affinity policy.
@@ -87,7 +87,7 @@ function Set-KaanInterruptAffinity {
     )
 
     $isDryRun = $DryRun -or ($null -ne $sync -and $sync.DryRun -eq $true)
-    $devices = Get-KaanInterruptAffinity
+    $devices = @(Get-KaanInterruptAffinity)
 
     if ($devices.Count -eq 0) {
         Write-KaanUiLog -Level "WARN" -Component "InterruptAffinity" -Message "Uygun PCI GPU veya Ag Bagdastiricisi bulunamadi."
