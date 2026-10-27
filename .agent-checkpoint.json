@@ -1,26 +1,32 @@
 {
-  "last_completed_track": "Profile batch (PR 7); Track 1 audit; Track 2 helper Get-KaanWmiPersistence written and verified live as admin",
+  "last_completed_track": "Track 2: WMI persistence tier in Stealer Sentry V2; PersistenceScan false positives (SCM binding, IFEO blockers, WOW6432Node duplicates) fixed",
   "branch": "feat/stealer-sentry-v2-depth",
   "open_prs": {
     "5": "feat/crysisdayi-launcher-py313",
     "6": "fix/audit-batch-1",
-    "7": "feat/profile-network-engine"
+    "7": "feat/profile-network-engine",
+    "8": "feat/stealer-sentry-v2-depth"
   },
-  "files_modified": ["functions/private/Get-KaanWmiPersistence.ps1", ".agent-checkpoint.json"],
-  "current_in_progress_task": "Track 2: wire Get-KaanWmiPersistence into Invoke-KaanPersistenceScan section 7 (its name-only check flags the built-in SCM Event Log binding, whose Name is empty, as a high-risk backdoor on every machine run as admin) and into Invoke-KaanStealerSentryV2 (new WmiPersistence collection + Summary.WmiFindings)",
+  "files_modified": [
+    "functions/private/Get-KaanWmiPersistence.ps1",
+    "functions/public/Invoke-KaanPersistenceScan.ps1",
+    "functions/public/Invoke-KaanStealerSentryV2.ps1",
+    "functions/public/Invoke-KaanCrysisConfigAction.ps1",
+    "pester/wmi-persistence.Tests.ps1",
+    "pester/turkish-culture.Tests.ps1"
+  ],
+  "current_in_progress_task": "none",
   "tracks": {
-    "track1_win11_24h2_tweaks": "done: Set-KaanService and Set-WinUtilService skip missing services; 24H2 Copilot/Recall/ClickToDo keys present",
-    "track2_stealer_sentry": "in progress: helper done; live result as admin: SCM trio = Info, 0 default findings",
-    "track3_runspace_dispatcher": "pending",
-    "track4_localization": "pending",
+    "track1_win11_24h2_tweaks": "done: service handlers guard missing services; 24H2 Copilot/Recall/ClickToDo keys present",
+    "track2_stealer_sentry": "done: WMI tier (T1546.003) in V2; PersistenceScan high findings on this machine 4 -> 0 (all were false positives)",
+    "track3_runspace_dispatcher": "pending: external powershell.exe -Command spawns, UI-blocking network calls",
+    "track4_localization": "pending: encoding sweep of .ps1/.json for mojibake",
     "track5_regression_tests": "done in PR 6"
   },
   "next_pending_steps": [
-    "Wire helper into Invoke-KaanPersistenceScan and Invoke-KaanStealerSentryV2",
-    "Pester tests: SCM trio = no finding, bound CommandLineEventConsumer = Critical, unbound ActiveScriptEventConsumer = Suspicious, access denied = no throw",
-    "Gate (Compile, Test-KaanIntegrity, full Pester), push, PR",
-    "Track 3 and Track 4"
+    "Track 3: find spawned powershell.exe that could run in-process; network/disk calls on the UI thread",
+    "Track 4: encoding sweep (BOM / non-UTF8 bytes) for files with Turkish characters"
   ],
-  "pester_status": "Not re-run on this branch; helper not wired yet, so no behaviour changed. Compile.ps1 and Test-KaanIntegrity.ps1 clean (327 function files).",
-  "timestamp": "2026-10-27T00:45:00Z"
+  "pester_status": "Full suite on this branch: 3302 passed, 0 failed, 7 skipped; Compile.ps1 and Test-KaanIntegrity.ps1 clean",
+  "timestamp": "2026-10-27T01:30:00Z"
 }
