@@ -2852,15 +2852,16 @@ function global:hiz-capraz {
                         $throttleStatus = "Netflix CDN hizi olculemedi"
                     } elseif ($baseDl -gt 0) {
                         $throttleRatio = [math]::Round(($fastDlMbps / $baseDl) * 100, 1)
+                        $ratioText = '%{0}' -f $throttleRatio
                         if ($throttleRatio -ge 75) {
-                            $throttleStatus = "Kisitlama YOK (Tam Hiz - %$throttleRatio)"
+                            $throttleStatus = "Kisitlama YOK (Tam Hiz - $ratioText)"
                         } elseif ($throttleRatio -ge 50) {
-                            $throttleStatus = "Hafif Peering Farki (%$throttleRatio)"
+                            $throttleStatus = "Hafif Peering Farki ($ratioText)"
                         } else {
-                            $throttleStatus = "UYARI: Video Throttling Tespiti! (%$throttleRatio)"
+                            $throttleStatus = "UYARI: Video Throttling Tespiti! ($ratioText)"
                         }
                     } else {
-                        $throttleStatus = "Netflix CDN hizi: $fastDlMbps Mbps (karsilastirma icin tek baglantili olcum yok)"
+                        $throttleStatus = "Netflix CDN hizi: {0} Mbps (karsilastirma icin Cloudflare olcumu yok)" -f $fastDlMbps
                     }
 
                     $fastResult = [pscustomobject]@{
@@ -2868,7 +2869,7 @@ function global:hiz-capraz {
                         Engine          = "Fast.com (Netflix CDN)"
                         Server          = $fastServerName
                         DownloadMbps    = $fastDlMbps
-                        ThrottlingRatio = if ($null -ne $throttleRatio) { "%$throttleRatio" } else { "--" }
+                        ThrottlingRatio = if ($null -ne $throttleRatio) { '%{0}' -f $throttleRatio } else { "--" }
                         ThrottlingGrade = $throttleStatus
                     }
 
@@ -2977,20 +2978,24 @@ function global:hiz-capraz {
         Write-Host ("  {0,-20} {1,-12} {2,-12} {3,-15} {4,-15}" -f "BENCHMARK MOTORU", "PING (MS)", "JITTER", "INDIRME (Mbps)", "YUKLEME / NOT") -ForegroundColor Gray
         Write-Host "  --------------------------------------------------------------------------" -ForegroundColor DarkGray
 
+        # Hucreler -f ile, yani kulture gore (tr-TR'de 4,3 ms): "$(...)" araya InvariantCulture ile 4.3 yaziyordu
+        # ve tablo, ustundeki bolumlerle farkli ondalik ayiraci kullaniyordu. Olculemeyen deger '--'.
+        $cell = { param($Value, [string]$Format) if ($null -eq $Value -or "$Value" -eq '') { '--' } else { $Format -f $Value } }
+        $row = "  {0,-20} {1,-12} {2,-12} {3,-15} {4,-15}"
         if ($ooklaResult -and $ooklaResult.Status -eq "Success") {
-            Write-Host ("  {0,-20} {1,-12} {2,-12} {3,-15} {4,-15}" -f "1. Ookla Speedtest", "$($ooklaResult.PingMs) ms", "+-$($ooklaResult.JitterMs) ms", "$($ooklaResult.DownloadMbps) Mbps", $(if ($ooklaResult.UploadMbps -gt 0) { "$($ooklaResult.UploadMbps) Mbps" } else { "Tamamlandi" })) -ForegroundColor Green
+            Write-Host ($row -f "1. Ookla Speedtest", (& $cell $ooklaResult.PingMs '{0} ms'), (& $cell $ooklaResult.JitterMs '+-{0} ms'), (& $cell $ooklaResult.DownloadMbps '{0} Mbps'), $(if ($ooklaResult.UploadMbps -gt 0) { & $cell $ooklaResult.UploadMbps '{0} Mbps' } else { "Tamamlandi" })) -ForegroundColor Green
         }
         if ($cfResult -and $cfResult.Status -eq "Success") {
-            Write-Host ("  {0,-20} {1,-12} {2,-12} {3,-15} {4,-15}" -f "2. Cloudflare Edge", "$($cfResult.PingMs) ms", "+-$($cfResult.JitterMs) ms", $(if ($null -ne $cfResult.DownloadMbps) { "$($cfResult.DownloadMbps) Mbps" } else { '--' }), $(if ($null -ne $cfResult.UploadMbps) { "$($cfResult.UploadMbps) Mbps" } else { '--' })) -ForegroundColor Cyan
+            Write-Host ($row -f "2. Cloudflare Edge", (& $cell $cfResult.PingMs '{0} ms'), (& $cell $cfResult.JitterMs '+-{0} ms'), (& $cell $cfResult.DownloadMbps '{0} Mbps'), (& $cell $cfResult.UploadMbps '{0} Mbps')) -ForegroundColor Cyan
         }
         if ($fastResult -and $fastResult.Status -eq "Success") {
-            Write-Host ("  {0,-20} {1,-12} {2,-12} {3,-15} {4,-15}" -f "3. Fast.com (Netflix)", "OCA Akis", "--", "$($fastResult.DownloadMbps) Mbps", "Video CDN") -ForegroundColor Magenta
+            Write-Host ($row -f "3. Fast.com (Netflix)", "OCA Akis", "--", (& $cell $fastResult.DownloadMbps '{0} Mbps'), "Video CDN") -ForegroundColor Magenta
         }
         if ($pingResult -and $pingResult.Status -eq "Success") {
-            Write-Host ("  {0,-20} {1,-12} {2,-12} {3,-15} {4,-15}" -f "4. PingZero (E-Spor)", "$($pingResult.BestPingMs) ms", "+-$($pingResult.JitterMs) ms", "--", "$($pingResult.GamingGrade)") -ForegroundColor Yellow
+            Write-Host ($row -f "4. PingZero (E-Spor)", (& $cell $pingResult.BestPingMs '{0} ms'), (& $cell $pingResult.JitterMs '+-{0} ms'), "--", "$($pingResult.GamingGrade)") -ForegroundColor Yellow
         }
         if ($waveformResult -and $waveformResult.Status -eq "Success") {
-            Write-Host ("  {0,-20} {1,-12} {2,-12} {3,-15} {4,-15}" -f "5. Waveform Buffer", "$($waveformResult.UnloadedPingMs) ms", "+-$($waveformResult.JitterMs) ms", $(if ($null -ne $waveformResult.DownloadMbps) { "$($waveformResult.DownloadMbps) Mbps" } else { '--' }), "Grade: $($waveformResult.Grade)") -ForegroundColor Green
+            Write-Host ($row -f "5. Waveform Buffer", (& $cell $waveformResult.UnloadedPingMs '{0} ms'), (& $cell $waveformResult.JitterMs '+-{0} ms'), (& $cell $waveformResult.DownloadMbps '{0} Mbps'), "Grade: $($waveformResult.Grade)") -ForegroundColor Green
         }
 
         Write-Host "  --------------------------------------------------------------------------" -ForegroundColor DarkGray
