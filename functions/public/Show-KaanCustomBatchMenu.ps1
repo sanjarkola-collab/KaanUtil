@@ -156,7 +156,7 @@
             foreach ($k in @($options.Keys)) { $options[$k].Enabled = $allState }
         } else {
             # Anahtarlar DIZE oldugu icin arama da dize ile yapilir.
-            $picks = @($inputVal -split "[, ]" | Where-Object { $_ -match "^\d+$" })
+            $picks = @($inputVal -split "[, ]" | Where-Object { $_ -match "^[0-9]{1,9}$" })
             foreach ($pick in $picks) {
                 $key = [string]([int]$pick)   # "01" -> "1" normalize
                 if ($options.Contains($key)) {

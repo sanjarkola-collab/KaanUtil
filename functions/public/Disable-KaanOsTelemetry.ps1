@@ -61,7 +61,10 @@ function Disable-KaanOsTelemetry {
                         $syncRef.configs | Add-Member -NotePropertyName 'tweaks' -NotePropertyValue $jsonContent -Force
                         break
                     }
-                } catch { }
+                } catch {
+                    # A corrupt tweaks.json used to surface only as "ayar bulunamadi" below
+                    Write-KaanUiLog -Level 'WARN' -Component 'Telemetry' -Message "Yapilandirma okunamadi ($p): $($_.Exception.Message)"
+                }
             }
         }
     }

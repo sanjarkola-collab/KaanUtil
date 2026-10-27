@@ -77,6 +77,21 @@ Describe "Install-KaanCachedPackage argument quoting" {
     }
 }
 
+Describe "Invoke-KaanParallelPackageDownload runspace lifetime" {
+    It "starts every download inside the try whose finally disposes the pool" {
+        # A throw while queueing (BeginInvoke on a broken pool) used to leave the opened pool and the
+        # started shells outside the finally that disposes them
+        $path = Join-Path (Resolve-Path (Join-Path $PSScriptRoot "..")).Path "functions\private\Invoke-KaanPackageCache.ps1"
+        $ast = [System.Management.Automation.Language.Parser]::ParseFile($path, [ref]$null, [ref]$null)
+        $function = $ast.Find({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Invoke-KaanParallelPackageDownload' }, $true)
+        $beginInvoke = $function.Find({ param($n) $n -is [System.Management.Automation.Language.InvokeMemberExpressionAst] -and $n.Member.Value -eq 'BeginInvoke' }, $true)
+        $beginInvoke | Should -Not -BeNullOrEmpty
+        $guard = $beginInvoke.Parent
+        while ($guard -and -not ($guard -is [System.Management.Automation.Language.TryStatementAst] -and $guard.Finally -and $guard.Finally.Extent.Text -match '\$pool\.Dispose\(\)')) { $guard = $guard.Parent }
+        $guard | Should -Not -BeNullOrEmpty
+    }
+}
+
 Describe "Invoke-KaanParallelPackageDownload" -Skip:($PSVersionTable.PSEdition -ne "Desktop") {
     BeforeEach {
         Mock Get-KaanTrustedWingetPath { $script:fakeExe }

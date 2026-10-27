@@ -206,30 +206,6 @@ function Invoke-KaanParallelPackageDownload {
         [pscustomobject]@{ Program = $Program; Success = $ok; Path = $target; Message = $message }
     }
 
-    foreach ($program in $downloadable) {
-        # Paket kimligi dosya adi olarak guvenli degildir (nokta, tire, bazen slash).
-        $target = Join-Path $cacheRoot ($program -replace '[^A-Za-z0-9\.\-_]', '_')
-        # Start-Process (5.1) dizi ogelerini tirnaksiz birlestirir: bosluklu bir kullanici
-        # profili (C:\Users\John Doe\...) --download-directory'yi parcalar, her indirme
-        # basarisiz olup sessizce klasik yola dusuyordu. Satir burada (yardimcinin gorundugu
-        # kapsamda) kurulur; havuz runspace'i repo fonksiyonlarini bilmez.
-        $argumentLine = ConvertTo-KaanProcessArgumentString -Argument @(
-            "download", "--id", $program, "--exact",
-            "--download-directory", $target,
-            "--accept-package-agreements", "--accept-source-agreements",
-            "--disable-interactivity", "--source", "winget"
-        )
-        $ps = [powershell]::Create()
-        $ps.RunspacePool = $pool
-        [void]$ps.AddScript($downloadScript)
-        [void]$ps.AddArgument($wingetPath)
-        [void]$ps.AddArgument($program)
-        [void]$ps.AddArgument($target)
-        [void]$ps.AddArgument($argumentLine)
-        [void]$ps.AddArgument($state)
-        $jobs.Add([pscustomobject]@{ Shell = $ps; Handle = $ps.BeginInvoke(); Program = $program })
-    }
-
     Write-WinUtilLog -Component "Cache" -Message "$(@($downloadable).Count) paket paralel indiriliyor (es zamanli: $ThrottleLimit)."
 
     $cached = New-Object System.Collections.Generic.List[object]
@@ -239,6 +215,31 @@ function Invoke-KaanParallelPackageDownload {
     $deadline = [DateTime]::UtcNow.AddSeconds($TimeoutSeconds)
     $lastReported = -1
     try {
+        # Kuyruga alma da try icinde: kurulumda bir hata (ornegin BeginInvoke) acilmis havuzu ve
+        # baslatilmis akislari finally disinda birakiyordu
+        foreach ($program in $downloadable) {
+            # Paket kimligi dosya adi olarak guvenli degildir (nokta, tire, bazen slash).
+            $target = Join-Path $cacheRoot ($program -replace '[^A-Za-z0-9\.\-_]', '_')
+            # Start-Process (5.1) dizi ogelerini tirnaksiz birlestirir: bosluklu bir kullanici
+            # profili (C:\Users\John Doe\...) --download-directory'yi parcalar, her indirme
+            # basarisiz olup sessizce klasik yola dusuyordu. Satir burada (yardimcinin gorundugu
+            # kapsamda) kurulur; havuz runspace'i repo fonksiyonlarini bilmez.
+            $argumentLine = ConvertTo-KaanProcessArgumentString -Argument @(
+                "download", "--id", $program, "--exact",
+                "--download-directory", $target,
+                "--accept-package-agreements", "--accept-source-agreements",
+                "--disable-interactivity", "--source", "winget"
+            )
+            $ps = [powershell]::Create()
+            $ps.RunspacePool = $pool
+            [void]$ps.AddScript($downloadScript)
+            [void]$ps.AddArgument($wingetPath)
+            [void]$ps.AddArgument($program)
+            [void]$ps.AddArgument($target)
+            [void]$ps.AddArgument($argumentLine)
+            [void]$ps.AddArgument($state)
+            $jobs.Add([pscustomobject]@{ Shell = $ps; Handle = $ps.BeginInvoke(); Program = $program })
+        }
         while ($jobs | Where-Object { -not $_.Handle.IsCompleted }) {
             if ([DateTime]::UtcNow -gt $deadline) {
                 Write-WinUtilLog -Level "WARN" -Component "Cache" -Message "Paralel indirme $TimeoutSeconds saniyede tamamlanmadi; kalanlar klasik yola alinacak."

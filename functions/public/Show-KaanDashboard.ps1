@@ -68,6 +68,8 @@
     Write-Host "-----------------------------------------------------------------------------------" -ForegroundColor DarkGray
 
         $choice = Read-Host "  Seçiminiz [0-6]"
+        # $null (not ""): stdin is closed and no answer will come; leave instead of looping on it
+        if ($null -eq $choice) { return }
         if ($choice -eq "0") {
             return
         } elseif ($choice -eq "1") {
