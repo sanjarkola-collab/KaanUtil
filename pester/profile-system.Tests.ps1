@@ -4,6 +4,14 @@
 # Nothing here changes the machine: powercfg.exe, the cleaners and the network engines are stand-ins,
 # temizle sees an empty folder listing, and ramtemizle runs only where the account cannot purge.
 
+BeforeDiscovery {
+    # -Skip is read at discovery, so this is set here, not in BeforeAll (where it was $null and never
+    # skipped). The token, not the Administrators role, decides: a CI runner account outside that role
+    # still held SeProfileSingleProcessPrivilege and really purged its standby list. Privilege names are
+    # not localized, so this reads the same on a Turkish Windows.
+    $script:canPurge = [bool](@(& (Join-Path $env:SystemRoot 'System32\whoami.exe') /priv 2>$null) -match 'SeProfileSingleProcessPrivilege')
+}
+
 BeforeAll {
     $script:repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
     $script:profileAst = [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $script:repoRoot 'assets\KaanProfile.ps1'), [ref]$null, [ref]$null)
@@ -18,7 +26,6 @@ BeforeAll {
         Import-ProfileFunction -Name $name
     }
     $global:KaanProfileTrace = [System.Collections.Generic.List[string]]::new()
-    $script:isAdmin = (New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
 }
 
 Describe "ramtemizle" {
@@ -36,8 +43,8 @@ Describe "ramtemizle" {
         $text | Should -Match 'if \(\$WorkingSet\) \{'
     }
 
-    It "reports the purge result truthfully (the account here cannot purge unless it is an administrator)" -Skip:$script:isAdmin {
-        # The privilege is not in a standard user's token: the call returns STATUS_PRIVILEGE_NOT_HELD and purges nothing
+    It "reports the purge result truthfully where the token cannot purge (it never purges in a test)" -Skip:$script:canPurge {
+        # Without SeProfileSingleProcessPrivilege the call returns STATUS_PRIVILEGE_NOT_HELD and purges nothing
         Mock Test-KaanProfileElevated { $true }
         ramtemizle -PassThru | Should -BeFalse
         ($global:KaanProfileTrace -join "`n") | Should -Match '0xC0000061'
