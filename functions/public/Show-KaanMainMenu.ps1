@@ -41,7 +41,13 @@
         Write-Host "  [0]  Çıkış (Q / 0)" -ForegroundColor Red
         Write-Host "-----------------------------------------------------------------------------------" -ForegroundColor DarkGray
 
-        $choice = ([string](Read-Host "  Lütfen bir işlem seçiniz [0-12, L]")).Trim()
+        $rawChoice = Read-Host "  Lütfen bir işlem seçiniz [0-12, L]"
+        # $null (not "") means stdin is closed: no answer will ever come, and treating it as an
+        # invalid choice looped here forever
+        if ($null -eq $rawChoice) {
+            return
+        }
+        $choice = ([string]$rawChoice).Trim()
 
         if ($choice -in @("0", "q", "Q")) {
             return

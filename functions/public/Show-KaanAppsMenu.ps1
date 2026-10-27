@@ -121,7 +121,7 @@
                 $matched | ForEach-Object { Write-Host "  [$($_.Index)] $($_.Name) ($($_.Id))" }
                 $subChoice = Read-Host "`n  Kurulacak numaralar (orn: 1,2) veya [0] Iptal"
                 if ($subChoice -and $subChoice -ne "0") {
-                    $indexes = $subChoice -split "[, ]" | Where-Object { $_ -match "^\d+$" } | ForEach-Object { [int]$_ }
+                    $indexes = $subChoice -split "[, ]" | Where-Object { $_ -match "^[0-9]{1,9}$" } | ForEach-Object { [int]$_ }
                     $selectedApps = $appsList | Where-Object { $_.Index -in $indexes }
                 }
             } else {
@@ -160,7 +160,7 @@
                 }
             }
         } else {
-            $indexes = $choice -split "[, ]" | Where-Object { $_ -match "^\d+$" } | ForEach-Object { [int]$_ }
+            $indexes = $choice -split "[, ]" | Where-Object { $_ -match "^[0-9]{1,9}$" } | ForEach-Object { [int]$_ }
             $selectedApps = $appsList | Where-Object { $_.Index -in $indexes }
         }
 

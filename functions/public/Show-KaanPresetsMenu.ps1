@@ -52,6 +52,8 @@
         Write-Host "-----------------------------------------------------------------------------------" -ForegroundColor DarkGray
 
         $choice = Read-Host ("  Uygulamak istediğiniz profili seçiniz [0-{0}]" -f $menuPresets.Count)
+        # $null (not ""): stdin is closed and no answer will come; leave instead of looping on it
+        if ($null -eq $choice) { return }
         if ($choice -eq "0") { return }
 
         $choiceIndex = 0

@@ -143,7 +143,14 @@ function Resolve-KaanBundledScript {
         return $null
     }
 
-    if (-not [string]::Equals((& $getSha256 ([IO.File]::ReadAllBytes($targetPath))), $expectedHash, [StringComparison]::Ordinal)) {
+    # A fresh .ps1 is often held by an AV scan; the read-back threw then, past the $null contract
+    try {
+        $writtenHash = & $getSha256 ([IO.File]::ReadAllBytes($targetPath))
+    } catch {
+        & $writeBundleLog "WARN" "$canonicalName yazildi ama dogrulama icin okunamadi ($targetPath): $($_.Exception.Message)"
+        return $null
+    }
+    if (-not [string]::Equals($writtenHash, $expectedHash, [StringComparison]::Ordinal)) {
         & $writeBundleLog "WARN" "$canonicalName yazildi ama icerik dogrulanamadi: $targetPath"
         return $null
     }

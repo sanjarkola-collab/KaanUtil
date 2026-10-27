@@ -48,7 +48,7 @@
                 Read-Host "`n  Devam etmek icin ENTER tusuna basin..."
             }
         } else {
-            $indexes = $choice -split "[, ]" | Where-Object { $_ -match "^\d+$" } | ForEach-Object { [int]$_ }
+            $indexes = $choice -split "[, ]" | Where-Object { $_ -match "^[0-9]{1,9}$" } | ForEach-Object { [int]$_ }
             $selected = $appList | Where-Object { $_.Index -in $indexes }
             if ($selected.Count -gt 0) {
                 $targetIds = $selected | ForEach-Object { $_.PackageId }
