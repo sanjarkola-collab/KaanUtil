@@ -975,88 +975,224 @@ function global:iptalkapat {
 function global:ramtemizle {
     <#
     .SYNOPSIS
-        Oyunlarda ve AI modellerinde takilmalari onlemek icin atil Standby RAM bellegini bosaltir.
+        Windows'un bekleme (Standby) listesini bosaltir: oyunlarda bellek tukenmesinden gelen takilmalara karsi. Yonetici ister.
+    .DESCRIPTION
+        Bekleme listesi NtSetSystemInformation(SystemMemoryListInformation = 80, MemoryPurgeStandbyList = 4)
+        ile bosaltilir; RAMMap ve ISLC (Intelligent Standby List Cleaner) ayni yolu kullanir ve cekirdek
+        surucusu gerekmez, yalniz SeProfileSingleProcessPrivilege (yonetici).
+        Onceki surum yalniz EmptyWorkingSet cagiriyordu ve "Standby RAM bosaltildi" diyordu: EmptyWorkingSet
+        bekleme listesini bosaltmaz, tersine sureclerin sayfalarini ONA iter. Oyunun kendi sayfalarini da
+        atar; oyun hemen ardindan sayfa hatalariyla geri yukler. Bu yuzden calisma setleri artik yalniz
+        -WorkingSet ile kirpilir.
+    .PARAMETER WorkingSet
+        Ek olarak sureclerin calisma setlerini de kirpar (eski davranis). Oyun calisirken onerilmez.
+    .PARAMETER DryRun
+        Hicbir seyi degistirmeden yapilacaklari ve bos RAM'i gosterir.
+    .PARAMETER PassThru
+        Bekleme listesi bosaltildiysa $true, bosaltilamadiysa $false dondurur (gameboost kullanir).
+    .EXAMPLE
+        yukselt ramtemizle
     #>
     [CmdletBinding()]
-    param()
-    Write-Host ""
-    Write-Host "  * RAM Standby List ve Bellek Calisma Kumesi temizleniyor..." -ForegroundColor Yellow
-    [System.GC]::Collect()
-    [System.GC]::WaitForPendingFinalizers()
-
-    if (-not ('KaanNativeMemHelper' -as [type])) {
-        try {
-            $csharpCode = 'using System; using System.Runtime.InteropServices; public class KaanNativeMemHelper { [DllImport("psapi.dll")] public static extern int EmptyWorkingSet(IntPtr hwProc); }'
-            Add-Type -TypeDefinition $csharpCode -ErrorAction SilentlyContinue
-        } catch { Write-KaanProfileTrace -Scope "MemPurge" -Message "psapi.dll EmptyWorkingSet arayuzu yuklenemedi: $($_.Exception.Message)" }
+    param(
+        [switch]$WorkingSet,
+        [switch]$DryRun,
+        [switch]$PassThru
+    )
+    $forwarded = @(if ($WorkingSet) { '-WorkingSet' }; if ($DryRun) { '-DryRun' })
+    if (-not (Test-KaanProfileElevated -Command 'ramtemizle' -Arguments $forwarded)) {
+        if ($PassThru) { return $false }
+        return
     }
 
-    # Korumali sureclerde .Handle erisimi "Access is denied" firlatir; bu
-    # BEKLENEN bir durumdur. 300+ surec icin ayri ayri iz birakmak halka
-    # tamponunu tasirdigindan basarisizliklar sayilir ve dongu bitiminde
-    # TEK satirda ozetlenir.
-    $purged = 0
-    $skipped = 0
-    $memHelperLoaded = ('KaanNativeMemHelper' -as [type]) -ne $null
-    if ($memHelperLoaded) {
+    $readFreeGb = {
+        $os = Get-CimInstance Win32_OperatingSystem -ErrorAction SilentlyContinue
+        if ($os) { [math]::Round($os.FreePhysicalMemory / 1MB, 2) } else { $null }
+    }
+    Write-Host ""
+    $freeBefore = & $readFreeGb
+    if ($DryRun) {
+        Write-Host "  [DryRun] Bekleme (Standby) listesi bosaltilacak$(if ($WorkingSet) { ' ve surec calisma setleri kirpilacak' }); hicbir sey degistirilmedi." -ForegroundColor Cyan
+        if ($null -ne $freeBefore) { Write-Host ("  Bos RAM simdi: {0} GB" -f $freeBefore) -ForegroundColor Gray }
+        Write-Host ""
+        return
+    }
+
+    if (-not ('KaanProfileMemoryList' -as [type])) {
+        try {
+            # 13 = SE_PROF_SINGLE_PROCESS_PRIVILEGE. RtlAdjustPrivilege yalniz bu surecin belirtecindeki ayricaligi
+            # etkinlestirir; belirtecte yoksa (yonetici degil) STATUS_PRIVILEGE_NOT_HELD doner, hicbir sey yapilmaz.
+            Add-Type -ErrorAction Stop -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+public static class KaanProfileMemoryList {
+    [DllImport("ntdll.dll")] private static extern int RtlAdjustPrivilege(int privilege, bool enable, bool currentThread, out bool wasEnabled);
+    [DllImport("ntdll.dll")] private static extern int NtSetSystemInformation(int informationClass, ref int information, int length);
+    [DllImport("psapi.dll", SetLastError = true)] public static extern bool EmptyWorkingSet(IntPtr process);
+    public static int PurgeStandbyList() {
+        bool wasEnabled;
+        int status = RtlAdjustPrivilege(13, true, false, out wasEnabled);
+        if (status != 0) { return status; }
+        int command = 4;
+        return NtSetSystemInformation(80, ref command, sizeof(int));
+    }
+}
+'@
+        } catch {
+            Write-Host "  [HATA] Bellek arayuzu yuklenemedi: $($_.Exception.Message)" -ForegroundColor Red
+            return
+        }
+    }
+
+    [System.GC]::Collect()
+    $status = [KaanProfileMemoryList]::PurgeStandbyList()
+    if ($status -eq 0) {
+        Write-Host "  [OK] Bekleme (Standby) listesi bosaltildi." -ForegroundColor Green
+    } else {
+        # 0xC0000061 STATUS_PRIVILEGE_NOT_HELD: belirtecte SeProfileSingleProcessPrivilege yok
+        Write-Host ("  [!] Bekleme listesi bosaltilamadi (NTSTATUS 0x{0:X8})." -f $status) -ForegroundColor Yellow
+        Write-KaanProfileTrace -Scope "MemPurge" -Message ("NtSetSystemInformation(MemoryPurgeStandbyList) 0x{0:X8} dondu." -f $status)
+    }
+
+    if ($WorkingSet) {
+        # Korumali sureclerde .Handle erisimi "Access is denied" firlatir; beklenen bir durumdur ve sayilir
+        $trimmed = 0
+        $skipped = 0
         $excludedNames = @('System', 'Registry', 'smss', 'csrss', 'wininit', 'services', 'lsass', 'dwm', 'explorer')
         foreach ($proc in @(Get-Process -ErrorAction SilentlyContinue)) {
             try {
-                if ($proc.Id -gt 4 -and $proc.ProcessName -notin $excludedNames -and $proc.Handle -and -not $proc.HasExited) {
-                    [void][KaanNativeMemHelper]::EmptyWorkingSet($proc.Handle)
-                    $purged++
+                if ($proc.Id -gt 4 -and $proc.ProcessName -notin $excludedNames -and -not $proc.HasExited -and [KaanProfileMemoryList]::EmptyWorkingSet($proc.Handle)) {
+                    $trimmed++
+                } else {
+                    $skipped++
                 }
             } catch {
                 $skipped++
+            } finally {
+                $proc.Dispose()
             }
         }
+        Write-Host ("  [OK] Calisma setleri kirpildi: {0} surec ({1} atlandi: korumali ya da sonlanmis)." -f $trimmed, $skipped) -ForegroundColor Green
     }
-    Write-KaanProfileTrace -Scope "MemPurge" -Message "Calisma seti temizligi: $purged surec islendi, $skipped atlandi (korumali/sonlanmis)."
-    $os = Get-CimInstance Win32_OperatingSystem -ErrorAction SilentlyContinue
-    if ($os) {
-        Write-Host ("  [OK] Bellek Temizlendi! Guncel Bos RAM: {0} GB" -f [math]::Round($os.FreePhysicalMemory / 1MB, 2)) -ForegroundColor Green
+
+    $freeAfter = & $readFreeGb
+    if ($null -ne $freeBefore -and $null -ne $freeAfter) {
+        Write-Host ("  Bos RAM: {0} GB -> {1} GB ({2:+0.00;-0.00;0} GB)" -f $freeBefore, $freeAfter, ($freeAfter - $freeBefore)) -ForegroundColor Cyan
     }
     Write-Host ""
+    if ($PassThru) { return ($status -eq 0) }
 }
 
 function global:ram       { ramtemizle }
 
-function global:gameboost {
+function global:Get-KaanProfileActivePowerScheme {
+    <#
+    .SYNOPSIS
+        Etkin guc planinin GUID'i (powercfg /getactivescheme), okunamazsa $null.
+    #>
     [CmdletBinding()]
     param()
+    $line = [string](powercfg.exe /getactivescheme 2>$null | Select-Object -First 1)
+    if ($line -match '([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})') { return $Matches[1].ToLowerInvariant() }
+    return $null
+}
+
+function global:gameboost {
+    <#
+    .SYNOPSIS
+        Oyun modu: Yuksek Performans guc plani, bekleme (Standby) RAM temizligi ve DNS onbellegi. -Undo onceki plana doner.
+    .DESCRIPTION
+        Onceki surum 8c5e7fda...'yi "Ultimate Performance" diye bildiriyordu (o GUID Yuksek Performans'tir) ve o
+        basarisiz olunca 381b4222...'ye, yani DENGELI plana geciyor, buna "Yuksek Performans" diyordu; oyun modu
+        sistemi Dengeli'ye dusuruyordu. Degisikligin geri donusu da yoktu.
+        Simdi: ilk calistirmadaki plan %LOCALAPPDATA%\KaanUtil\gameboost-guc-plani.txt'ye yazilir (sonraki
+        calistirmalar onu ezmez) ve 'gameboost -Undo' (oyunmodu-kapat) o plana doner. Yuksek Performans yoksa
+        (Modern Standby dizustu bilgisayarlarda gizlidir) plan degistirilmez; Dengeli'ye asla gecilmez.
+        RAM adimi yonetici ister; yonetici degilse atlanir ve oyle bildirilir.
+    .PARAMETER Undo
+        Kaydedilen onceki guc planina doner ve kaydi siler.
+    #>
+    [CmdletBinding()]
+    param([switch]$Undo)
+    $highPerformance = '8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c'
+    $stateDir = Join-Path $env:LOCALAPPDATA 'KaanUtil'
+    $statePath = Join-Path $stateDir 'gameboost-guc-plani.txt'
+
+    if ($Undo) {
+        if (-not (Test-Path -LiteralPath $statePath -PathType Leaf)) {
+            Write-Host "  [!] Kayitli onceki guc plani yok; gameboost bu bilgisayarda plan degistirmemis." -ForegroundColor Yellow
+            return
+        }
+        $saved = ([string](Get-Content -LiteralPath $statePath -Raw -ErrorAction SilentlyContinue)).Trim()
+        if ($saved -notmatch '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$') {
+            Write-Host "  [HATA] Kayitli guc plani okunamadi: $statePath" -ForegroundColor Red
+            return
+        }
+        $global:LASTEXITCODE = 0
+        powercfg.exe /setactive $saved 2>$null
+        if ($LASTEXITCODE -eq 0) {
+            Remove-Item -LiteralPath $statePath -Force -ErrorAction SilentlyContinue
+            Write-Host "  [OK] Onceki guc planina donuldu ($saved)." -ForegroundColor Green
+        } else {
+            Write-Host ("  [!] Onceki plan etkinlestirilemedi (powercfg cikis kodu {0}); kayit korundu: {1}" -f $LASTEXITCODE, $statePath) -ForegroundColor Yellow
+        }
+        return
+    }
+
     Write-Host ""
     Write-Host "  ==========================================================================" -ForegroundColor Magenta
-    Write-Host "   [GAMEBOOST] MAKSIMUM FPS & SIFIR GECIKME OYUN MODU" -ForegroundColor White
+    Write-Host "   [GAMEBOOST] OYUN MODU" -ForegroundColor White
     Write-Host "  ==========================================================================" -ForegroundColor Magenta
-    ramtemizle
-    Clear-DnsClientCache -ErrorAction SilentlyContinue
-    # Eskiden powercfg basarisiz olsa BILE "Guc Plani devrede" yaziliyordu.
-    # Uretilmeyen bir etkiyi iddia etmek yasak: sonuc olculup oyle bildirilir.
-    $global:LASTEXITCODE = 0
-    powercfg /setactive 8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c 2>$null
-    $gucPlaniKod = $LASTEXITCODE
-    $gucPlaniAd = "Ultimate Performance"
-    if ($gucPlaniKod -ne 0) {
-        $global:LASTEXITCODE = 0
-        powercfg /setactive 381b4222-f694-41f0-9685-ff5bb260df2e 2>$null
-        $gucPlaniKod = $LASTEXITCODE
-        $gucPlaniAd = "Yuksek Performans"
-    }
-    Write-Host "  [OK] Standby RAM temizlendi." -ForegroundColor Green
-    Write-Host "  [OK] DNS onbellegi sifirlandi." -ForegroundColor Green
-    if ($gucPlaniKod -eq 0) {
-        Write-Host ("  [OK] Guc plani devrede: {0}." -f $gucPlaniAd) -ForegroundColor Green
+
+    # Uretilmeyen bir etkiyi iddia etmek yok: her adimin sonucu olculup oyle bildirilir
+    $current = Get-KaanProfileActivePowerScheme
+    if ($current -eq $highPerformance) {
+        Write-Host "  [OK] Guc plani zaten Yuksek Performans." -ForegroundColor Green
     } else {
-        Write-Host ("  [!] Guc plani DEGISTIRILEMEDI (powercfg cikis kodu {0}); mevcut plan korundu." -f $gucPlaniKod) -ForegroundColor Yellow
+        if ($current -and -not (Test-Path -LiteralPath $statePath -PathType Leaf)) {
+            try {
+                $null = New-Item -ItemType Directory -Path $stateDir -Force -ErrorAction Stop
+                Set-Content -LiteralPath $statePath -Value $current -Encoding ASCII -ErrorAction Stop
+            } catch {
+                Write-Host "  [!] Onceki guc plani kaydedilemedi; geri donus icin plan degistirilmedi: $($_.Exception.Message)" -ForegroundColor Yellow
+                $current = $null
+            }
+        }
+        if ($current) {
+            $global:LASTEXITCODE = 0
+            powercfg.exe /setactive $highPerformance 2>$null
+            if ($LASTEXITCODE -eq 0) {
+                Write-Host "  [OK] Guc plani: Yuksek Performans (geri almak icin: gameboost -Undo)." -ForegroundColor Green
+            } else {
+                Write-Host ("  [!] Yuksek Performans plani bu sistemde yok ya da etkinlestirilemedi (powercfg {0}); mevcut plan korundu." -f $LASTEXITCODE) -ForegroundColor Yellow
+            }
+        } elseif (-not (Get-KaanProfileActivePowerScheme)) {
+            Write-Host "  [!] Etkin guc plani okunamadi; plan degistirilmedi." -ForegroundColor Yellow
+        }
     }
-    Write-Host "  [OK] Sistem sifir gecikme oyun moduna hazir!" -ForegroundColor Cyan
+
+    $isAdmin = (New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+    if ($isAdmin) {
+        $null = ramtemizle -PassThru
+    } else {
+        Write-Host "  [-] Bekleme RAM temizligi atlandi: yonetici gerekir (yukselt gameboost)." -ForegroundColor DarkGray
+    }
+
+    try {
+        Clear-DnsClientCache -ErrorAction Stop
+        Write-Host "  [OK] DNS onbellegi temizlendi." -ForegroundColor Green
+    } catch {
+        Write-Host "  [-] DNS onbellegi temizlenemedi: $($_.Exception.Message)" -ForegroundColor DarkGray
+    }
     Write-Host "  ==========================================================================" -ForegroundColor Magenta
     Write-Host ""
 }
 
-function global:oyun     { gameboost }
+function global:oyun     { gameboost @args }
 
-function global:oyunmodu { gameboost }
+function global:oyunmodu { gameboost @args }
+
+function global:oyunmodu-kapat { gameboost -Undo }
 
 # TEMIZLE: Temp, CrashDump, DNS ve Geri Donusum Kutusu Hizli Temizligi
 function global:temizle {
@@ -1081,11 +1217,16 @@ function global:temizle {
           - Prefetch ARTIK VARSAYILAN OLARAK SILINMEZ: silmek uygulama acilis
             surelerini OLCULEBILIR SEKILDE KOTULESTIRIR (dusuk gecikme hedefiyle
             celisir). Gercekten isteniyorsa -IncludePrefetch ile.
+          - Geri Donusum Kutusu yalniz -GeriDonusum ile bosaltilir. Eskiden her
+            calistirmada sorusuz ve kalici olarak bosaltiliyordu; "temp temizligi"
+            isteyen birinin sildigi dosyalari geri alma sansi da gidiyordu.
     #>
     [CmdletBinding()]
     param(
         [int]$MinAgeHours = 24,
-        [switch]$IncludePrefetch
+        [switch]$IncludePrefetch,
+        [Alias('IncludeRecycleBin')]
+        [switch]$GeriDonusum
     )
 
     Write-Host ""
@@ -1139,11 +1280,23 @@ function global:temizle {
         Write-Host "  [!] Prefetch temizlendi - ilk acilislar bir sureligine YAVASLAYACAK." -ForegroundColor DarkYellow
     }
 
-    Clear-DnsClientCache -ErrorAction SilentlyContinue
-    Clear-RecycleBin -Force -ErrorAction SilentlyContinue
-
-    Write-Host ("  [OK] {0} oge silindi, {1} oge korundu (24 sa'ten yeni veya guvenilir arac dizini)." -f $silinen, $korunan) -ForegroundColor Green
-    Write-Host "  [OK] DNS onbellegi ve Geri Donusum Kutusu temizlendi." -ForegroundColor Green
+    Write-Host ("  [OK] {0} oge silindi, {1} oge korundu ({2} saatten yeni, kullanimda veya guvenilir arac dizini)." -f $silinen, $korunan, [Math]::Abs($MinAgeHours)) -ForegroundColor Green
+    try {
+        Clear-DnsClientCache -ErrorAction Stop
+        Write-Host "  [OK] DNS onbellegi temizlendi." -ForegroundColor Green
+    } catch {
+        Write-Host "  [-] DNS onbellegi temizlenemedi: $($_.Exception.Message)" -ForegroundColor DarkGray
+    }
+    if ($GeriDonusum) {
+        try {
+            Clear-RecycleBin -Force -ErrorAction Stop
+            Write-Host "  [OK] Geri Donusum Kutusu bosaltildi." -ForegroundColor Green
+        } catch {
+            Write-Host "  [-] Geri Donusum Kutusu bosaltilamadi: $($_.Exception.Message)" -ForegroundColor DarkGray
+        }
+    } else {
+        Write-Host "  [-] Geri Donusum Kutusu'na dokunulmadi (bosaltmak icin: temizle -GeriDonusum)." -ForegroundColor DarkGray
+    }
     Write-Host ""
 }
 
@@ -1951,6 +2104,453 @@ function global:Measure-KaanProfileLatency {
     }
 }
 
+function global:Get-KaanProfileBufferbloatGrade {
+    <#
+    .SYNOPSIS
+        Yuk altindaki gecikme artisindan (ms) Waveform tarzi not: A+ <5, A <30, B <60, C <200, D <400, F.
+    .DESCRIPTION
+        Esikler Waveform'un yayimladigi tabloyla aynidir (8x8 Network Utility belgelerinde de ayni tablo).
+        Onceki surum C ve D sinirlarini 100 / 200 ms aliyordu ve hatlari bir harf kotu notluyordu.
+        Artis olculemediyse ($null) 'Olculemedi' doner.
+    #>
+    [CmdletBinding()]
+    param([AllowNull()][object]$DeltaMs)
+    if ($null -eq $DeltaMs) { return 'Olculemedi' }
+    $d = [double]$DeltaMs
+    if ($d -lt 5) { 'A+' } elseif ($d -lt 30) { 'A' } elseif ($d -lt 60) { 'B' } elseif ($d -lt 200) { 'C' } elseif ($d -lt 400) { 'D' } else { 'F' }
+}
+
+function global:Get-KaanProfilePercentile {
+    <#
+    .SYNOPSIS
+        Siralanmis orneklerden dogrusal aradegerli yuzdelik (0..1); ornek yoksa $null.
+    #>
+    [CmdletBinding()]
+    param([double[]]$Values, [ValidateRange(0.0, 1.0)][double]$Percentile)
+    $sorted = @($Values | Sort-Object)
+    if ($sorted.Count -eq 0) { return $null }
+    $position = ($sorted.Count - 1) * $Percentile
+    $low = [math]::Floor($position)
+    $high = [math]::Ceiling($position)
+    if ($low -eq $high) { return [double]$sorted[$low] }
+    return [double]($sorted[$low] + ($sorted[$high] - $sorted[$low]) * ($position - $low))
+}
+
+function global:Invoke-KaanProfileCloudflareSpeed {
+    <#
+    .SYNOPSIS
+        speed.cloudflare.com'u Cloudflare'in acik kaynak test motorunun yontemiyle olcer; istenirse yuk altinda gecikme (bufferbloat).
+    .DESCRIPTION
+        Yontem github.com/cloudflare/speedtest varsayilanlaridir:
+          Gecikme  : bos isteklerde ilk bayta kadar gecen sure, sunucunun Server-Timing ile bildirdigi isleme
+                     suresi dusulerek; medyan. Jitter ardisik farklarin ortalamasidir.
+          Hiz      : istek boyutu kademeli buyur (indirme 100 KB..100 MB, yukleme 100 KB..50 MB). Istek basina
+                     hiz govdenin ilk baytindan sonuna kadar olculur; 10 ms'den kisa istekler sayilmaz, sonuc
+                     90. yuzdeliktir. Bir istek 1 sn'yi gecince o yon biter.
+        Onceki olcum tek bir 20 MB istegin toplam suresiydi: TCP yavas baslangici ve gecikme de sureye girdigi
+        icin hizli hatlarda sonuc gercegin cok altinda kaliyordu.
+        -LoadedLatency: her yonde LoadSeconds boyunca 4 paralel akisla hat doyurulur ve ayri bir baglantidan
+        gecikme sondalari gonderilir; artis = yukte medyan - bosta medyan. Yuk akislari tamamen .NET icinde
+        akar; sonda yanitlari Task.WaitAny olay dongusunde geldikleri anda damgalanir.
+    .PARAMETER LoadedLatency
+        Yuk altinda gecikme (bufferbloat) olcumunu da yapar.
+    .PARAMETER LoadSeconds
+        Yuk altinda gecikme icin her yonun suresi.
+    .PARAMETER MaxBytes
+        Tek istegin en buyuk boyutu (varsayilan 100 MB).
+    .PARAMETER SkipBandwidth
+        Kademeli hiz olcumunu atlar; bos gecikme (ve -LoadedLatency ile yuk altinda gecikme) yine olculur.
+    .PARAMETER Quiet
+        Ara adim satirlarini yazmaz.
+    #>
+    [CmdletBinding()]
+    param(
+        [switch]$SkipDownload,
+        [switch]$SkipUpload,
+        [switch]$SkipBandwidth,
+        [switch]$LoadedLatency,
+        [ValidateRange(3, 30)][int]$LoadSeconds = 7,
+        [ValidateRange(1000000, 99999999)][long]$MaxBytes = 99999999,
+        [switch]$Quiet,
+        # Testler icin yerel bir sunucu; varsayilan speed.cloudflare.com
+        [string]$BaseUri = 'https://speed.cloudflare.com'
+    )
+    try { Add-Type -AssemblyName System.Net.Http -ErrorAction SilentlyContinue } catch { }
+    if (-not ('System.Net.Http.HttpClient' -as [type])) { throw "System.Net.Http.HttpClient bulunamadi." }
+
+    $base = $BaseUri.TrimEnd('/')
+    $say = { param([string]$Text) if (-not $Quiet) { Write-Host "  * $Text" -ForegroundColor Gray } }
+    if ($PSVersionTable.PSEdition -eq 'Desktop') {
+        # .NET Framework: ayni sunucuya varsayilan en fazla 2 baglanti (yuk akislarinin arkasinda sondalar
+        # sirada bekler, sahte yuksek gecikme olculur) ve POST'ta Expect: 100-continue (her yuklemeye bir tur)
+        $servicePoint = [System.Net.ServicePointManager]::FindServicePoint([uri]$base)
+        if ($servicePoint.ConnectionLimit -lt 16) { $servicePoint.ConnectionLimit = 16 }
+        $servicePoint.Expect100Continue = $false
+    }
+    $newClient = {
+        $c = [System.Net.Http.HttpClient]::new()
+        $c.Timeout = [TimeSpan]::FromSeconds(60)
+        $c.DefaultRequestHeaders.ExpectContinue = $false
+        $c.DefaultRequestHeaders.Add('User-Agent', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) KaanProfile')
+        $c
+    }
+    $headersRead = [System.Net.Http.HttpCompletionOption]::ResponseHeadersRead
+    $serverMs = {
+        param($Response)
+        $values = $null
+        if ($Response.Headers.TryGetValues('Server-Timing', [ref]$values)) {
+            # "cfSpeedEdge;dur=0, cfSpeedWorker;dur=0" ve sure tasimayan cfL4; en buyuk dur alinir
+            $durations = @(foreach ($v in $values) { foreach ($m in [regex]::Matches([string]$v, 'dur=([0-9.]+)')) { [double]$m.Groups[1].Value } })
+            if ($durations.Count) { return [double](($durations | Measure-Object -Maximum).Maximum) }
+        }
+        return 0.0
+    }
+    $metaHeader = {
+        param($Response, [string]$Name)
+        $values = $null
+        if ($Response.Headers.TryGetValues($Name, [ref]$values)) { return [string]@($values)[0] }
+        return $null
+    }
+    $median = { param($Values) Get-KaanProfilePercentile -Values @($Values) -Percentile 0.5 }
+    $jitterOf = {
+        param([double[]]$Values)
+        if ($Values.Count -lt 2) { return $null }
+        $diffs = for ($k = 1; $k -lt $Values.Count; $k++) { [math]::Abs($Values[$k] - $Values[$k - 1]) }
+        [math]::Round(($diffs | Measure-Object -Average).Average, 1)
+    }
+
+    $client = & $newClient
+    $probeClient = & $newClient
+    $buffer = [byte[]]::new(262144)
+    $payload = $null
+    $result = [ordered]@{
+        Status = 'Failed'; Engine = 'Cloudflare (speed.cloudflare.com, resmi motor yontemi)'; Colo = $null
+        PingMs = $null; JitterMs = $null; DownloadMbps = $null; UploadMbps = $null
+        LoadedDownloadPingMs = $null; LoadedUploadPingMs = $null; DownloadDeltaMs = $null; UploadDeltaMs = $null; Grade = $null
+        RateLimited = $false
+    }
+    # Cloudflare cok sik testte HTTP 429 ile istek sinirlar (olculdu). Reddedilen istek sayilmaz, o asama durur:
+    # eskiden reddedilen yuk akisi aninda yeniden aciliyor (istek firtinasi) ve akmayan "yuk" 0 ms artis, yani
+    # sahte bir iyi not uretiyordu.
+    $refused = {
+        param($Response)
+        $code = [int]$Response.StatusCode
+        if ($code -eq 429) { $result.RateLimited = $true }
+        Write-KaanProfileTrace -Scope "Speed" -Message "speed.cloudflare.com HTTP $code dondu."
+    }
+    try {
+        # -- Gecikme: 1 isinma + 20 ornek (ayni baglanti; TLS el sikismasi olcume girmez)
+        & $say 'Bos gecikme olculuyor (20 ornek, sunucu suresi dusulur)...'
+        $latencies = [System.Collections.Generic.List[double]]::new()
+        for ($i = 0; $i -lt 21 -and -not $result.RateLimited; $i++) {
+            $sw = [System.Diagnostics.Stopwatch]::StartNew()
+            try {
+                $resp = $client.GetAsync("$base/__down?bytes=0", $headersRead).GetAwaiter().GetResult()
+                $elapsed = $sw.Elapsed.TotalMilliseconds
+                try {
+                    if (-not $resp.IsSuccessStatusCode) { & $refused $resp }
+                    elseif ($i -eq 0) {
+                        # Veri merkezi kodu (IST, FRA...). Ayni yanitta IP ve konum da gelir; onlar okunmaz.
+                        $result.Colo = & $metaHeader $resp 'colo'
+                        if (-not $result.Colo -and [string](& $metaHeader $resp 'CF-RAY') -match '-([A-Z]{3})$') { $result.Colo = $Matches[1] }
+                    }
+                    else { $latencies.Add([math]::Max(0.0, $elapsed - (& $serverMs $resp))) }
+                } finally { $resp.Dispose() }
+            } catch { Write-KaanProfileTrace -Scope "Speed" -Message "Gecikme istegi: $($_.Exception.Message)" }
+        }
+        if ($result.RateLimited) { throw "speed.cloudflare.com istek sinirina takildi (HTTP 429); birkac dakika sonra tekrar deneyin." }
+        if ($latencies.Count -eq 0) { throw "speed.cloudflare.com yanit vermedi." }
+        $unloaded = & $median $latencies
+        $result.PingMs = [math]::Round($unloaded, 1)
+        $result.JitterMs = & $jitterOf $latencies.ToArray()
+
+        # -- Bant genisligi: kademeli boyutlar, istek basina hiz, 90. yuzdelik
+        $measureSets = {
+            param([object[]]$Sets, [scriptblock]$Once)
+            $mbps = [System.Collections.Generic.List[double]]::new()
+            :sets foreach ($set in $Sets) {
+                for ($n = 0; $n -lt $set[1]; $n++) {
+                    $sample = $null
+                    try { $sample = & $Once ([long]$set[0]) } catch { Write-KaanProfileTrace -Scope "Speed" -Message "Hiz istegi ($($set[0]) B): $($_.Exception.Message)" }
+                    if ($result.RateLimited) { break sets }
+                    if ($null -eq $sample) { continue }
+                    if ($sample.DurationMs -ge 10) { $mbps.Add(($sample.Bytes * 8.0) / ($sample.DurationMs / 1000.0) / 1000000.0) }
+                    if ($sample.DurationMs -ge 1000) { break sets }
+                }
+            }
+            $p90 = Get-KaanProfilePercentile -Values $mbps.ToArray() -Percentile 0.9
+            if ($null -eq $p90) { $null } else { [math]::Round($p90, 2) }
+        }
+        if (-not $SkipDownload -and -not $SkipBandwidth) {
+            & $say 'Indirme hizi olculuyor (100 KB -> 100 MB kademeli istekler)...'
+            $downloadOnce = {
+                param([long]$Bytes)
+                $sw = [System.Diagnostics.Stopwatch]::StartNew()
+                $resp = $client.GetAsync("$base/__down?bytes=$Bytes", $headersRead).GetAwaiter().GetResult()
+                try {
+                    if (-not $resp.IsSuccessStatusCode) { & $refused $resp; return $null }
+                    $bodyStart = $sw.Elapsed.TotalMilliseconds
+                    $stream = $resp.Content.ReadAsStreamAsync().GetAwaiter().GetResult()
+                    $total = 0L
+                    while (($read = $stream.Read($buffer, 0, $buffer.Length)) -gt 0) { $total += $read }
+                    [pscustomobject]@{ Bytes = $total; DurationMs = $sw.Elapsed.TotalMilliseconds - $bodyStart }
+                } finally { $resp.Dispose() }
+            }
+            # Cloudflare 100 000 000 bayt ve ustunu 403 ile reddeder (olculdu); en buyuk istek 99 999 999 bayttir
+            $downloadSets = @(@(100000, 10), @(1000000, 8), @(10000000, 6), @(25000000, 4), @(99999999, 3)) | Where-Object { $_[0] -le $MaxBytes }
+            $result.DownloadMbps = & $measureSets $downloadSets $downloadOnce
+        }
+        if (-not $SkipUpload -and -not $SkipBandwidth -and -not $result.RateLimited) {
+            & $say 'Yukleme hizi olculuyor (100 KB -> 50 MB kademeli istekler)...'
+            $uploadMax = [math]::Min($MaxBytes, 50000000)
+            $payload = [byte[]]::new($uploadMax)
+            (New-Object System.Random).NextBytes($payload)
+            $uploadOnce = {
+                param([long]$Bytes)
+                $content = [System.Net.Http.ByteArrayContent]::new($payload, 0, [int]$Bytes)
+                try {
+                    $sw = [System.Diagnostics.Stopwatch]::StartNew()
+                    $resp = $client.PostAsync("$base/__up", $content).GetAwaiter().GetResult()
+                    $elapsed = $sw.Elapsed.TotalMilliseconds
+                    try {
+                        if (-not $resp.IsSuccessStatusCode) { & $refused $resp; return $null }
+                        # Sunucu suresi DUSULMEZ: __up'ta Server-Timing govdenin alinmasini da kapsar ve dusulunce
+                        # aktarim suresi sifira yaklasip hiz binlerce Mbps cikiyordu (olculdu). Yalniz bos gecikme dusulur.
+                        [pscustomobject]@{ Bytes = $Bytes; DurationMs = $elapsed - $unloaded }
+                    } finally { $resp.Dispose() }
+                } finally { $content.Dispose() }
+            }
+            $uploadSets = @(@(100000, 8), @(1000000, 6), @(10000000, 4), @(25000000, 4), @(50000000, 3)) | Where-Object { $_[0] -le $uploadMax }
+            $result.UploadMbps = & $measureSets $uploadSets $uploadOnce
+        }
+
+        # Istek sinirina takildiysa yuk asamasi yapilmaz: reddedilecek istekler siniri yalniz uzatir
+        if ($LoadedLatency -and -not $result.RateLimited) {
+            # -- Yuk altinda gecikme: tek is parcacikli olay dongusu. Bekleyen her gorev (akis okumalari, yuklemeler,
+            #    sonda) Task.WaitAny'ye verilir; biten gorev o anda damgalanir, okuma hemen yeniden kurulur.
+            $runLoaded = {
+                param([bool]$Upload)
+                $streams = 4
+                $cts = [System.Threading.CancellationTokenSource]::new()
+                $loadClient = & $newClient
+                $probes = [System.Collections.Generic.List[double]]::new()
+                $roles = [System.Collections.Generic.List[object]]::new()
+                $accepted = 0
+                $rejected = 0
+                $warmupMs = 1500.0
+                $sw = [System.Diagnostics.Stopwatch]::StartNew()
+                # Bir yuvayi (yeniden) baslatir; rol nesnesi yerinde guncellenir
+                $startStream = {
+                    param($Role)
+                    $Role.Response = $null
+                    $Role.Stream = $null
+                    if ($Upload) {
+                        $Role.Kind = 'post'
+                        $Role.Content = [System.Net.Http.ByteArrayContent]::new($payload)
+                        $Role.Task = $loadClient.PostAsync("$base/__up", $Role.Content, $cts.Token)
+                    } else {
+                        $Role.Kind = 'head'
+                        $Role.Content = $null
+                        $Role.Task = $loadClient.GetAsync("$base/__down?bytes=99999999", $headersRead, $cts.Token)
+                    }
+                }
+                # Reddedilen yuva yeniden ACILMAZ: aninda yeniden istemek 429'u istek firtinasina ceviriyordu
+                $retire = {
+                    param($Role, $Response)
+                    if ($Response) { & $refused $Response; $Response.Dispose() }
+                    if ($Role.Content) { $Role.Content.Dispose(); $Role.Content = $null }
+                    $Role.Kind = 'dead'
+                    $Role.Task = $null
+                }
+                try {
+                    for ($s = 0; $s -lt $streams; $s++) {
+                        $role = [pscustomobject]@{ Kind = $null; Task = $null; Content = $null; Response = $null; Stream = $null }
+                        & $startStream $role
+                        $roles.Add($role)
+                    }
+                    $probe = $null
+                    $nextProbeAt = $warmupMs
+                    $endAt = $warmupMs + ($LoadSeconds * 1000.0)
+                    while ($sw.Elapsed.TotalMilliseconds -lt $endAt) {
+                        $live = @($roles | Where-Object { $_.Kind -ne 'dead' })
+                        if ($live.Count -eq 0) { break }
+                        $now = $sw.Elapsed.TotalMilliseconds
+                        if ($null -eq $probe -and $now -ge $nextProbeAt) {
+                            $probe = [pscustomobject]@{ Start = $now; Task = $probeClient.GetAsync("$base/__down?bytes=0", $headersRead) }
+                        }
+                        $waitTasks = [System.Collections.Generic.List[System.Threading.Tasks.Task]]::new()
+                        foreach ($role in $live) { $waitTasks.Add($role.Task) }
+                        if ($probe) { $waitTasks.Add($probe.Task) }
+                        $timeout = [int][math]::Max(1, [math]::Min($endAt - $now, $(if ($probe) { 250 } else { $nextProbeAt - $now })))
+                        $index = [System.Threading.Tasks.Task]::WaitAny($waitTasks.ToArray(), $timeout)
+                        $now = $sw.Elapsed.TotalMilliseconds
+                        if ($index -lt 0) { continue }
+                        if ($probe -and $index -eq $live.Count) {
+                            if ($probe.Task.Status -eq [System.Threading.Tasks.TaskStatus]::RanToCompletion) {
+                                $resp = $probe.Task.Result
+                                try {
+                                    # Yalniz yukun gercekten aktigi bir anda alinan sonda sayilir
+                                    if ($resp.IsSuccessStatusCode -and ($Upload -or $accepted -gt 0)) { $probes.Add([math]::Max(0.0, $now - $probe.Start - (& $serverMs $resp))) }
+                                } finally { $resp.Dispose() }
+                            }
+                            $probe = $null
+                            $nextProbeAt = $now + 100
+                            continue
+                        }
+                        $role = $live[$index]
+                        $ok = $role.Task.Status -eq [System.Threading.Tasks.TaskStatus]::RanToCompletion
+                        switch ($role.Kind) {
+                            'head' {
+                                if ($ok -and $role.Task.Result.IsSuccessStatusCode) {
+                                    # Govde .NET icinde Stream.Null'a akar: okumalar PowerShell dongusunden gecseydi
+                                    # hizli hatlarda dongu darbogaz olur, hat doymaz ve sonda damgalari gecikirdi
+                                    $accepted++
+                                    $role.Response = $role.Task.Result
+                                    $role.Stream = $role.Response.Content.ReadAsStreamAsync().GetAwaiter().GetResult()
+                                    $role.Kind = 'read'
+                                    $role.Task = $role.Stream.CopyToAsync([System.IO.Stream]::Null, 262144, $cts.Token)
+                                } else {
+                                    $rejected++
+                                    & $retire $role $(if ($ok) { $role.Task.Result })
+                                }
+                            }
+                            'read' {
+                                $role.Response.Dispose()
+                                & $startStream $role
+                            }
+                            'post' {
+                                if ($ok -and $role.Task.Result.IsSuccessStatusCode) {
+                                    $accepted++
+                                    $role.Task.Result.Dispose()
+                                    $role.Content.Dispose()
+                                    & $startStream $role
+                                } else {
+                                    $rejected++
+                                    & $retire $role $(if ($ok) { $role.Task.Result })
+                                }
+                            }
+                        }
+                    }
+                } finally {
+                    # Iptal, sonra yanitlari kapat (bekleyen okumalari o bitirir), sonra hepsini tek seferde bekle
+                    $cts.Cancel()
+                    foreach ($role in $roles) { if ($role.Response) { $role.Response.Dispose() } }
+                    $pending = @($roles | Where-Object { $null -ne $_.Task } | ForEach-Object { $_.Task }) + @(if ($probe) { $probe.Task })
+                    if ($pending.Count) { try { [void][System.Threading.Tasks.Task]::WaitAll([System.Threading.Tasks.Task[]]$pending, 3000) } catch { } }
+                    foreach ($role in $roles) {
+                        if ($role.Task -and $role.Kind -ne 'read' -and $role.Task.Status -eq [System.Threading.Tasks.TaskStatus]::RanToCompletion -and $role.Task.Result -is [System.IDisposable]) { $role.Task.Result.Dispose() }
+                        if ($role.Content) { $role.Content.Dispose() }
+                    }
+                    if ($probe -and $probe.Task.Status -eq [System.Threading.Tasks.TaskStatus]::RanToCompletion) { $probe.Task.Result.Dispose() }
+                    $loadClient.Dispose()
+                    $cts.Dispose()
+                }
+                # Bir yukleme istegi suresi icinde bitmeyebilir: reddedilmeden akan her yukleme de kabul sayilir
+                if ($Upload) { $accepted += @($roles | Where-Object { $_.Kind -eq 'post' }).Count }
+                Write-KaanProfileTrace -Scope "Speed" -Message ("Yuk ({0}): {1} sonda, {2} kabul / {3} ret ({4} sn, {5} akis)." -f $(if ($Upload) { 'yukleme' } else { 'indirme' }), $probes.Count, $accepted, $rejected, $LoadSeconds, $streams)
+                # Hic yuk kabul edilmediyse olcum yoktur: "0 ms artis" sahte bir iyi not olurdu
+                [pscustomobject]@{
+                    LoadedPingMs = if ($accepted -gt 0 -and $probes.Count) { [math]::Round((& $median $probes), 1) } else { $null }
+                    Probes       = $probes.Count
+                }
+            }
+            if (-not $SkipDownload) {
+                & $say ("Indirme yukunde gecikme olculuyor ({0} sn, 4 paralel akis)..." -f $LoadSeconds)
+                $down = & $runLoaded $false
+                $result.LoadedDownloadPingMs = $down.LoadedPingMs
+                if ($null -ne $down.LoadedPingMs) { $result.DownloadDeltaMs = [math]::Round([math]::Max(0.0, $down.LoadedPingMs - $unloaded), 1) }
+            }
+            if (-not $SkipUpload) {
+                & $say ("Yukleme yukunde gecikme olculuyor ({0} sn, 4 paralel akis)..." -f $LoadSeconds)
+                if ($null -eq $payload) {
+                    $payload = [byte[]]::new(25000000)
+                    (New-Object System.Random).NextBytes($payload)
+                }
+                $up = & $runLoaded $true
+                $result.LoadedUploadPingMs = $up.LoadedPingMs
+                if ($null -ne $up.LoadedPingMs) { $result.UploadDeltaMs = [math]::Round([math]::Max(0.0, $up.LoadedPingMs - $unloaded), 1) }
+            }
+            $deltas = @($result.DownloadDeltaMs, $result.UploadDeltaMs | Where-Object { $null -ne $_ })
+            $result.Grade = Get-KaanProfileBufferbloatGrade -DeltaMs $(if ($deltas.Count) { ($deltas | Measure-Object -Maximum).Maximum } else { $null })
+        }
+        $result.Status = 'Success'
+    } finally {
+        $client.Dispose()
+        $probeClient.Dispose()
+    }
+    [pscustomobject]$result
+}
+
+function global:ConvertTo-KaanProfileWaveformResult {
+    <#
+    .SYNOPSIS
+        Invoke-KaanProfileCloudflareSpeed sonucundan hiz-capraz / waveform'un bufferbloat sonuc nesnesi.
+    #>
+    [CmdletBinding()]
+    param([Parameter(Mandatory = $true)]$Speed)
+    $grade = if ($Speed.Grade) { [string]$Speed.Grade } else { 'Olculemedi' }
+    $gradeText = switch ($grade) {
+        'A+' { "Mukemmel - Sifir Bufferbloat. Oyun, yayin ve konferans icin ideal." }
+        'A'  { "Cok Iyi - Minimal yuk gecikmesi. Rekabetci oyunlarda gecikme hissedilmez." }
+        'B'  { "Iyi - Kabul edilebilir hafif gecikme. Normal kullanimda sorunsuz." }
+        'C'  { "Orta - Yuk altinda ping dalgalanmasi var. Oyun sirasinda indirme/yukleme yapilmamali." }
+        'D'  { "Zayif - Yuksek tampon birikmesi. Hat doluyken takilmalar olusur." }
+        'F'  { "Kritik Bufferbloat - Ciddi gecikme patlamalari! Router SQM (Cake/FQ-CoDel) onerilir." }
+        default { "Yuk altinda gecikme sondasi donmedi; not verilemedi." }
+    }
+    # -f: diger satirlar gibi kulture gore (tr-TR'de 13,5); "+$v" araya InvariantCulture ile 13.5 yaziyordu
+    $deltaText = { param($v) if ($null -eq $v) { 'olculemedi' } else { "+{0} ms" -f $v } }
+    [pscustomobject]@{
+        Status               = 'Success'
+        Engine               = 'Waveform Bufferbloat Engine (speed.cloudflare.com)'
+        Grade                = $grade
+        GradeText            = $gradeText
+        UnloadedPingMs       = $Speed.PingMs
+        JitterMs             = $Speed.JitterMs
+        LoadedDownloadPingMs = $Speed.LoadedDownloadPingMs
+        LoadedUploadPingMs   = $Speed.LoadedUploadPingMs
+        DownloadDeltaMs      = & $deltaText $Speed.DownloadDeltaMs
+        UploadDeltaMs        = & $deltaText $Speed.UploadDeltaMs
+        DownloadMbps         = $Speed.DownloadMbps
+        UploadMbps           = $Speed.UploadMbps
+    }
+}
+
+function global:Write-KaanProfileBufferbloatReport {
+    <#
+    .SYNOPSIS
+        ConvertTo-KaanProfileWaveformResult nesnesini renkli yazar (-Detailed: hiz satirlari ve web tavsiyesi de).
+    #>
+    [CmdletBinding()]
+    param([Parameter(Mandatory = $true)]$Result, [switch]$Detailed)
+    $gradeColor = switch ($Result.Grade) {
+        'A+' { 'Green' } 'A' { 'Green' } 'B' { 'Cyan' } 'C' { 'Yellow' } 'D' { 'DarkYellow' } 'F' { 'Red' } default { 'DarkGray' }
+    }
+    $loadedLine = {
+        param($Loaded, $Delta)
+        if ($null -eq $Loaded) { return @('olculemedi', 'DarkGray') }
+        # Renk sayidan hesaplanir; metni ("+13,5 ms") geri ayristirmak tr-TR'de 135 verirdi
+        $d = [math]::Max(0.0, [double]$Loaded - [double]$Result.UnloadedPingMs)
+        $color = if ($d -lt 30) { 'Green' } elseif ($d -lt 60) { 'Yellow' } else { 'Red' }
+        @(("{0} ms ({1})" -f $Loaded, $Delta), $color)
+    }
+    $down = & $loadedLine $Result.LoadedDownloadPingMs $Result.DownloadDeltaMs
+    $up = & $loadedLine $Result.LoadedUploadPingMs $Result.UploadDeltaMs
+    Write-Host ""
+    Write-Host "  | Waveform Notu  : " -NoNewline -ForegroundColor Gray
+    Write-Host ("[ {0} ] {1}" -f $Result.Grade, $Result.GradeText) -ForegroundColor $gradeColor
+    Write-Host ("  | Temel Gecikme  : {0} ms (Jitter: +-{1} ms)" -f $Result.UnloadedPingMs, $Result.JitterMs) -ForegroundColor Gray
+    Write-Host ("  | Indirmede      : {0}" -f $down[0]) -ForegroundColor $down[1]
+    Write-Host ("  | Yuklemede      : {0}" -f $up[0]) -ForegroundColor $up[1]
+    if ($Detailed) {
+        foreach ($row in @(@('Indirme Hizi', $Result.DownloadMbps, 'Cyan'), @('Yukleme Hizi', $Result.UploadMbps, 'Magenta'))) {
+            $text = if ($null -eq $row[1]) { 'olculemedi' } else { "{0} Mbps  [{1} MB/s]" -f $row[1], [math]::Round($row[1] / 8, 2) }
+            Write-Host ("  | {0,-14} : {1}" -f $row[0], $text) -ForegroundColor $row[2]
+        }
+    }
+    Write-Host "  | Web Raporu     : https://www.waveform.com/tools/bufferbloat (waveform -Web)" -ForegroundColor DarkGray
+}
+
 function global:hiz-capraz {
     <#
     .SYNOPSIS
@@ -2149,65 +2749,37 @@ function global:hiz-capraz {
         }
 
         # ----------------------------------------------------------------------
-        # 2. CLOUDFLARE SPEEDTEST
+        # 2. CLOUDFLARE SPEEDTEST (resmi motor yontemi; 5. motorla tek olcum)
+        # Eskiden tek bir 20 MB istegin toplam suresi olculuyordu ve Waveform motoru ayri bir kopya halinde
+        # ayni sondalari yeniden yapiyordu. Artik ikisi Invoke-KaanProfileCloudflareSpeed'in tek olcumunu paylasir.
         # ----------------------------------------------------------------------
-        if ($runCloudflare -and $httpClient) {
+        $cfSpeed = $null
+        if ($runCloudflare) {
             if ($runOokla) { Start-Sleep -Milliseconds 600 }
-            Write-Host "`n  [2/5] CLOUDFLARE SPEEDTEST (speed.cloudflare.com - Omurga ve Peering)" -ForegroundColor DarkCyan
-
-            try { $null = $httpClient.GetByteArrayAsync("https://speed.cloudflare.com/__down?bytes=0").GetAwaiter().GetResult() } catch {}
-
-            $cfUnloadedPings = [System.Collections.Generic.List[double]]::new()
-            for ($i = 0; $i -lt 4; $i++) {
-                $swU = [System.Diagnostics.Stopwatch]::StartNew()
-                try {
-                    $null = $httpClient.GetByteArrayAsync("https://speed.cloudflare.com/__down?bytes=0").GetAwaiter().GetResult()
-                    $swU.Stop()
-                    $cfUnloadedPings.Add([math]::Round($swU.Elapsed.TotalMilliseconds, 1))
-                } catch { $swU.Stop() }
-                Start-Sleep -Milliseconds 30
-            }
-            $cfBasePing = if ($cfUnloadedPings.Count -gt 0) { [math]::Round(($cfUnloadedPings | Measure-Object -Average).Average, 1) } else { 0.0 }
-            $cfJitter = 0.0
-            if ($cfUnloadedPings.Count -gt 1) {
-                $cfDiffs = for ($cd = 1; $cd -lt $cfUnloadedPings.Count; $cd++) { [math]::Abs($cfUnloadedPings[$cd] - $cfUnloadedPings[$cd - 1]) }
-                $cfJitter = [math]::Round(($cfDiffs | Measure-Object -Average).Average, 1)
-            }
-
-            Write-Host "  * Cloudflare Edge indirme ve yukleme akislari olculuyor..." -ForegroundColor Gray
-            $cfDlSw = [System.Diagnostics.Stopwatch]::StartNew()
-            $cfBytes = try { $httpClient.GetByteArrayAsync("https://speed.cloudflare.com/__down?bytes=20000000").GetAwaiter().GetResult().Length } catch { 0 }
-            $cfDlSw.Stop()
-            $cfDlMbps = if ($cfDlSw.Elapsed.TotalSeconds -gt 0 -and $cfBytes -gt 0) {
-                [math]::Round((($cfBytes * 8) / 1000000) / $cfDlSw.Elapsed.TotalSeconds, 2)
-            } else { 0.0 }
-
-            $cfUlSw = [System.Diagnostics.Stopwatch]::StartNew()
-            $cfUlSuccess = $false
+            Write-Host "`n  [2/5] CLOUDFLARE SPEEDTEST (speed.cloudflare.com - resmi motor yontemi)" -ForegroundColor DarkCyan
             try {
-                $uDummy = [byte[]]::new(3000000)
-                (New-Object Random).NextBytes($uDummy)
-                $uContent = [System.Net.Http.ByteArrayContent]::new($uDummy)
-                try { $uResp = $httpClient.PostAsync("https://speed.cloudflare.com/__up", $uContent).GetAwaiter().GetResult() } finally { $uContent.Dispose() }
-                $cfUlSw.Stop()
-                if ($uResp.IsSuccessStatusCode) { $cfUlSuccess = $true }
-            } catch { $cfUlSw.Stop() }
-            $cfUlMbps = if ($cfUlSuccess -and $cfUlSw.Elapsed.TotalSeconds -gt 0) {
-                [math]::Round(((3000000 * 8) / 1000000) / $cfUlSw.Elapsed.TotalSeconds, 2)
-            } else { 0.0 }
-
-            $cfResult = [pscustomobject]@{
-                Status       = "Success"
-                Engine       = "Cloudflare Edge"
-                PingMs       = $cfBasePing
-                JitterMs     = $cfJitter
-                DownloadMbps = $cfDlMbps
-                UploadMbps   = $cfUlMbps
+                $cfSpeed = Invoke-KaanProfileCloudflareSpeed -LoadedLatency:$runWaveform
+            } catch {
+                Write-Host "  [!] Cloudflare olcumu basarisiz: $($_.Exception.Message)" -ForegroundColor Yellow
             }
-
-            Write-Host ("  | Edge Ping : {0} ms (Jitter: +-{1} ms)" -f $cfResult.PingMs, $cfResult.JitterMs) -ForegroundColor Green
-            Write-Host ("  | Indirme   : {0} Mbps  [{1} MB/s]" -f $cfResult.DownloadMbps, [math]::Round($cfResult.DownloadMbps / 8, 2)) -ForegroundColor Cyan
-            Write-Host ("  | Yukleme   : {0} Mbps  [{1} MB/s]" -f $cfResult.UploadMbps, [math]::Round($cfResult.UploadMbps / 8, 2)) -ForegroundColor Magenta
+            if ($cfSpeed) {
+                $cfResult = [pscustomobject]@{
+                    Status       = "Success"
+                    Engine       = $cfSpeed.Engine
+                    Colo         = $cfSpeed.Colo
+                    PingMs       = $cfSpeed.PingMs
+                    JitterMs     = $cfSpeed.JitterMs
+                    DownloadMbps = $cfSpeed.DownloadMbps
+                    UploadMbps   = $cfSpeed.UploadMbps
+                }
+                $mbpsText = { param($v) if ($null -eq $v) { 'olculemedi' } else { "{0} Mbps  [{1} MB/s]" -f $v, [math]::Round($v / 8, 2) } }
+                Write-Host ("  | Edge Ping : {0} ms (Jitter: +-{1} ms){2}" -f $cfResult.PingMs, $cfResult.JitterMs, $(if ($cfResult.Colo) { "  [$($cfResult.Colo)]" })) -ForegroundColor Green
+                Write-Host ("  | Indirme   : {0}" -f (& $mbpsText $cfResult.DownloadMbps)) -ForegroundColor Cyan
+                Write-Host ("  | Yukleme   : {0}" -f (& $mbpsText $cfResult.UploadMbps)) -ForegroundColor Magenta
+                if ($cfSpeed.RateLimited) {
+                    Write-Host "  [!] Cloudflare istek sinirina takildi (HTTP 429); eksik olcumler icin birkac dakika sonra tekrar deneyin." -ForegroundColor Yellow
+                }
+            }
         }
 
         # ----------------------------------------------------------------------
@@ -2242,22 +2814,43 @@ function global:hiz-capraz {
                     # Warm the connection first: the Cloudflare baseline is measured on a warm one, and a
                     # fresh TLS handshake inside the timed window understated Fast.com on fast lines
                     try { $null = $httpClient.GetByteArrayAsync("$targetUrl&range=0-2047").GetAwaiter().GetResult() } catch { }
-                    $fastSw = [System.Diagnostics.Stopwatch]::StartNew()
-                    $fastData = $httpClient.GetByteArrayAsync("$targetUrl&range=0-20000000").GetAwaiter().GetResult()
-                    $fastSw.Stop()
-                    $fastBytes = $fastData.Length
-
-                    if ($fastSw.Elapsed.TotalSeconds -gt 0 -and $fastBytes -gt 0) {
-                        $fastDlMbps = [math]::Round((($fastBytes * 8) / 1000000) / $fastSw.Elapsed.TotalSeconds, 2)
+                    # Cloudflare motoruyla AYNI yontem: kademeli aralik istekleri, sure govdenin ilk baytindan sonuna,
+                    # 90. yuzdelik. Eskiden tek 20 MB istegin toplam suresi (yavas baslangic dahil) Cloudflare'in
+                    # 90. yuzdeligiyle bolunuyordu: kisitlamasiz bir hat %46 ile "throttling" uyarisi aliyordu (olculdu).
+                    $fastSamples = [System.Collections.Generic.List[double]]::new()
+                    $fastBuffer = [byte[]]::new(262144)
+                    :fastSets foreach ($fastSet in @(@(1000000, 4), @(10000000, 4), @(25000000, 3))) {
+                        for ($fn = 0; $fn -lt $fastSet[1]; $fn++) {
+                            try {
+                                $fastResp = $httpClient.GetAsync("$targetUrl&range=0-$($fastSet[0] - 1)", [System.Net.Http.HttpCompletionOption]::ResponseHeadersRead).GetAwaiter().GetResult()
+                                try {
+                                    if (-not $fastResp.IsSuccessStatusCode) { break fastSets }
+                                    $fastStream = $fastResp.Content.ReadAsStreamAsync().GetAwaiter().GetResult()
+                                    $fastSw = [System.Diagnostics.Stopwatch]::StartNew()
+                                    $fastBytes = 0L
+                                    while (($fastRead = $fastStream.Read($fastBuffer, 0, $fastBuffer.Length)) -gt 0) { $fastBytes += $fastRead }
+                                    $fastMs = $fastSw.Elapsed.TotalMilliseconds
+                                } finally { $fastResp.Dispose() }
+                                if ($fastMs -ge 10 -and $fastBytes -gt 0) { $fastSamples.Add(($fastBytes * 8.0) / ($fastMs / 1000.0) / 1000000.0) }
+                                if ($fastMs -ge 1000) { break fastSets }
+                            } catch {
+                                Write-KaanProfileTrace -Scope "Speed" -Message "Fast.com istegi: $($_.Exception.Message)"
+                                break fastSets
+                            }
+                        }
                     }
+                    $fastP90 = Get-KaanProfilePercentile -Values $fastSamples.ToArray() -Percentile 0.9
+                    if ($null -ne $fastP90) { $fastDlMbps = [math]::Round($fastP90, 2) }
 
-                    # Fast.com is measured over one HTTP connection, so the ratio divides it by a speed
-                    # measured the same way: Cloudflare's single-connection download. Ookla CLI uses
-                    # parallel connections; single-connection throughput sits below it and a line with
-                    # no throttling still showed a throttling warning. No such baseline: no ratio.
+                    # Both sides are single-connection, per-request 90th percentiles (Cloudflare's method), so
+                    # the ratio compares like with like. Ookla CLI uses parallel connections and is not the
+                    # baseline. No Cloudflare figure: no ratio.
                     $throttleRatio = $null
                     $baseDl = if ($cfResult -and $cfResult.DownloadMbps -gt 0) { $cfResult.DownloadMbps } else { 0.0 }
-                    if ($baseDl -gt 0) {
+                    if ($fastDlMbps -le 0) {
+                        # Olculemeyen hiz %0 oranla kirmizi "throttling" uyarisi uretirdi
+                        $throttleStatus = "Netflix CDN hizi olculemedi"
+                    } elseif ($baseDl -gt 0) {
                         $throttleRatio = [math]::Round(($fastDlMbps / $baseDl) * 100, 1)
                         if ($throttleRatio -ge 75) {
                             $throttleStatus = "Kisitlama YOK (Tam Hiz - %$throttleRatio)"
@@ -2294,6 +2887,9 @@ function global:hiz-capraz {
         # ----------------------------------------------------------------------
         if ($runPing) {
             Write-Host "`n  [4/5] PINGZERO (Paralel Gecikme, Jitter & Kayip Motoru)" -ForegroundColor DarkCyan
+            # Hemen once bir yuk testi calistiysa modem kuyrugu (bufferbloat) bir sure dolu kalir: ilk tur her
+            # hedefte 150-200 ms gelip jitter'i sisiriyordu (olculdu). Kuyrugun bosalmasi beklenir.
+            if ($runCloudflare -or $runFast -or $runOokla) { Start-Sleep -Milliseconds 2000 }
             $latencyTargets = [System.Collections.Generic.List[object]]::new()
             foreach ($gw in @(Get-KaanProfileDefaultGateway | Select-Object -First 1)) { $latencyTargets.Add([pscustomobject]@{ Name = "Ag Gecidi (yerel)"; Address = $gw; Local = $true }) }
             foreach ($t in @(
@@ -2349,141 +2945,21 @@ function global:hiz-capraz {
         }
 
         # ----------------------------------------------------------------------
-        # 5. WAVEFORM BUFFERBLOAT TEST MOTORU (https://www.waveform.com/tools/bufferbloat)
+        # 5. WAVEFORM BUFFERBLOAT (yuk altinda gecikme; 2. motor calistiysa onun olcumu kullanilir)
         # ----------------------------------------------------------------------
-        if ($runWaveform -and $httpClient) {
-            Write-Host "`n  [5/5] WAVEFORM BUFFERBLOAT MOTORU (Yuk Altinda Gecikme Sondalari)" -ForegroundColor DarkCyan
+        if ($runWaveform) {
+            Write-Host "`n  [5/5] WAVEFORM BUFFERBLOAT (Yuk Altinda Gecikme Sondalari)" -ForegroundColor DarkCyan
             Write-Host "   Referans: https://www.waveform.com/tools/bufferbloat" -ForegroundColor DarkGray
-
-            $probeClient = [System.Net.Http.HttpClient]::new()
-            $probeClient.Timeout = [TimeSpan]::FromSeconds(4)
-            $probeClient.DefaultRequestHeaders.Add("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36")
-            $probeClient.DefaultRequestHeaders.Add("Referer", "https://speed.cloudflare.com/")
-
-            try {
-                # 5A: Yüksüz Temel Gecikme (Unloaded Latency)
-                Write-Host "  * Yuksuz temel gecikme (Unloaded Ping) olculuyor..." -ForegroundColor Gray
-                $wfUnloadedList = [System.Collections.Generic.List[double]]::new()
-                for ($w = 0; $w -lt 5; $w++) {
-                    $sw = [System.Diagnostics.Stopwatch]::StartNew()
-                    try {
-                        $null = $httpClient.GetByteArrayAsync("https://speed.cloudflare.com/__down?bytes=0").GetAwaiter().GetResult()
-                        $sw.Stop()
-                        $wfUnloadedList.Add([math]::Round($sw.Elapsed.TotalMilliseconds, 1))
-                    } catch { $sw.Stop() }
-                    Start-Sleep -Milliseconds 30
+            if (-not $cfSpeed) {
+                try {
+                    $cfSpeed = Invoke-KaanProfileCloudflareSpeed -LoadedLatency -SkipBandwidth
+                } catch {
+                    Write-Host "  [!] Bufferbloat olcumu basarisiz: $($_.Exception.Message)" -ForegroundColor Yellow
                 }
-                $wfUnloadedPing = if ($wfUnloadedList.Count -gt 0) { [math]::Round(($wfUnloadedList | Measure-Object -Average).Average, 1) } else { 0.0 }
-                $wfJitter = 0.0
-                if ($wfUnloadedList.Count -gt 1) {
-                    $diffs = for ($d = 1; $d -lt $wfUnloadedList.Count; $d++) { [math]::Abs($wfUnloadedList[$d] - $wfUnloadedList[$d - 1]) }
-                    $wfJitter = [math]::Round(($diffs | Measure-Object -Average).Average, 1)
-                }
-
-                # 5B: İndirme Doygunluğu ve Eşzamanlı Gecikme Sondaları (Download Bufferbloat)
-                Write-Host "  * Indirme sirasinda aktif gecikme sondalari gonderiliyor..." -ForegroundColor Gray
-                $wfDlSw = [System.Diagnostics.Stopwatch]::StartNew()
-                $wfDlTask = $httpClient.GetByteArrayAsync("https://speed.cloudflare.com/__down?bytes=25000000")
-                $wfDlPings = [System.Collections.Generic.List[double]]::new()
-                while (-not $wfDlTask.IsCompleted) {
-                    $psw = [System.Diagnostics.Stopwatch]::StartNew()
-                    try {
-                        $null = $probeClient.GetByteArrayAsync("https://speed.cloudflare.com/__down?bytes=0").GetAwaiter().GetResult()
-                        $psw.Stop()
-                        $wfDlPings.Add([math]::Round($psw.Elapsed.TotalMilliseconds, 1))
-                    } catch { $psw.Stop() }
-                    Start-Sleep -Milliseconds 50
-                }
-                $wfDlSw.Stop()
-                $wfDlBytes = try { $wfDlTask.GetAwaiter().GetResult().Length } catch { 0 }
-                $wfDlMbps = if ($wfDlSw.Elapsed.TotalSeconds -gt 0 -and $wfDlBytes -gt 0) {
-                    [math]::Round((($wfDlBytes * 8) / 1000000) / $wfDlSw.Elapsed.TotalSeconds, 2)
-                } else { 0.0 }
-                $wfDlLoadedPing = if ($wfDlPings.Count -gt 0) { [math]::Round(($wfDlPings | Measure-Object -Average).Average, 1) } else { $wfUnloadedPing }
-                $wfDlDelta = [math]::Max(0.0, [math]::Round(($wfDlLoadedPing - $wfUnloadedPing), 1))
-
-                # 5C: Yükleme Doygunluğu ve Eşzamanlı Gecikme Sondaları (Upload Bufferbloat)
-                Write-Host "  * Yukleme sirasinda aktif gecikme sondalari gonderiliyor..." -ForegroundColor Gray
-                $wfUlBytesArr = [byte[]]::new(4000000)
-                (New-Object Random).NextBytes($wfUlBytesArr)
-                $wfUlContent = [System.Net.Http.ByteArrayContent]::new($wfUlBytesArr)
-                $wfUlSw = [System.Diagnostics.Stopwatch]::StartNew()
-                $wfUlTask = $httpClient.PostAsync("https://speed.cloudflare.com/__up", $wfUlContent)
-                $wfUlPings = [System.Collections.Generic.List[double]]::new()
-                while (-not $wfUlTask.IsCompleted) {
-                    $psw = [System.Diagnostics.Stopwatch]::StartNew()
-                    try {
-                        $null = $probeClient.GetByteArrayAsync("https://speed.cloudflare.com/__down?bytes=0").GetAwaiter().GetResult()
-                        $psw.Stop()
-                        $wfUlPings.Add([math]::Round($psw.Elapsed.TotalMilliseconds, 1))
-                    } catch { $psw.Stop() }
-                    Start-Sleep -Milliseconds 50
-                }
-                $wfUlSw.Stop()
-                $null = try { $wfUlTask.GetAwaiter().GetResult() } catch { }
-                if ($wfUlContent) { $wfUlContent.Dispose() }
-                $wfUlMbps = if ($wfUlSw.Elapsed.TotalSeconds -gt 0) {
-                    [math]::Round(((4000000 * 8) / 1000000) / $wfUlSw.Elapsed.TotalSeconds, 2)
-                } else { 0.0 }
-                $wfUlLoadedPing = if ($wfUlPings.Count -gt 0) { [math]::Round(($wfUlPings | Measure-Object -Average).Average, 1) } else { $wfUnloadedPing }
-                $wfUlDelta = [math]::Max(0.0, [math]::Round(($wfUlLoadedPing - $wfUnloadedPing), 1))
-
-                # 5D: Resmi Waveform Derecesi. A side with no ping back under load is not graded: its
-                # loaded value fell back to the unloaded ping, the delta came out 0 and the grade an
-                # invented A+.
-                $wfDlMeasured = $wfDlPings.Count -gt 0
-                $wfUlMeasured = $wfUlPings.Count -gt 0
-                $measuredDeltas = @(if ($wfDlMeasured) { $wfDlDelta }; if ($wfUlMeasured) { $wfUlDelta })
-                $maxDelta = if ($measuredDeltas.Count -gt 0) { ($measuredDeltas | Measure-Object -Maximum).Maximum } else { $null }
-                $grade = if ($null -eq $maxDelta) { "Olculemedi" }
-                         elseif ($maxDelta -le 5) { "A+" }
-                         elseif ($maxDelta -le 30) { "A" }
-                         elseif ($maxDelta -le 60) { "B" }
-                         elseif ($maxDelta -le 100) { "C" }
-                         elseif ($maxDelta -le 200) { "D" }
-                         else { "F" }
-
-                $gradeExp = switch ($grade) {
-                    "Olculemedi" { "Yuk altinda gecikme sondasi donmedi; not verilemedi." }
-                    "A+" { "Mukemmel - Sifir Bufferbloat. Oyun ve canli yayin icin ideal." }
-                    "A"  { "Cok Iyi - Minimal yuk gecikmesi. Rekabetci oyunlarda gecikme hissedilmez." }
-                    "B"  { "Iyi - Kabul edilebilir hafif gecikme. Normal kullanimda sorunsuz." }
-                    "C"  { "Orta - Yuk altinda ping dalgalanmasi var." }
-                    "D"  { "Zayif - Yuksek tampon birikmesi. Hat doluyken takilmalar olusur." }
-                    "F"  { "Kritik Bufferbloat - Ciddi gecikme patlamalari! Router SQM onerilir." }
-                }
-
-                $gradeColor = switch ($grade) {
-                    "Olculemedi" { [ConsoleColor]::DarkGray }
-                    "A+" { [ConsoleColor]::Green }
-                    "A"  { [ConsoleColor]::Green }
-                    "B"  { [ConsoleColor]::Cyan }
-                    "C"  { [ConsoleColor]::Yellow }
-                    "D"  { [ConsoleColor]::DarkYellow }
-                    "F"  { [ConsoleColor]::Red }
-                }
-
-                $waveformResult = [pscustomobject]@{
-                    Status          = "Success"
-                    Engine          = "Waveform Bufferbloat Engine"
-                    Grade           = $grade
-                    GradeText       = $gradeExp
-                    UnloadedPingMs  = $wfUnloadedPing
-                    DownloadDeltaMs = if ($wfDlMeasured) { "+$wfDlDelta ms" } else { "olculemedi" }
-                    UploadDeltaMs   = if ($wfUlMeasured) { "+$wfUlDelta ms" } else { "olculemedi" }
-                    DownloadMbps    = $wfDlMbps
-                    UploadMbps      = $wfUlMbps
-                }
-
-                Write-Host ""
-                Write-Host "  | Waveform Notu  : " -NoNewline -ForegroundColor Gray
-                Write-Host ("[ {0} ] {1}" -f $grade, $gradeExp) -ForegroundColor $gradeColor
-                Write-Host ("  | Temel Gecikme  : {0} ms (Jitter: +-{1} ms)" -f $wfUnloadedPing, $wfJitter) -ForegroundColor Gray
-                Write-Host ("  | Indirme Farki  : {0}" -f $(if ($wfDlMeasured) { "$wfDlDelta ms (Yukte: $wfDlLoadedPing ms)" } else { "olculemedi" })) -ForegroundColor $(if (-not $wfDlMeasured) { "DarkGray" } elseif ($wfDlDelta -le 20) { "Green" } else { "Yellow" })
-                Write-Host ("  | Yukleme Farki  : {0}" -f $(if ($wfUlMeasured) { "$wfUlDelta ms (Yukte: $wfUlLoadedPing ms)" } else { "olculemedi" })) -ForegroundColor $(if (-not $wfUlMeasured) { "DarkGray" } elseif ($wfUlDelta -le 20) { "Green" } else { "Yellow" })
-                Write-Host ("  | Web Raporu     : https://www.waveform.com/tools/bufferbloat (waveform -Web)" -f $grade) -ForegroundColor DarkGray
-            } finally {
-                if ($probeClient) { $probeClient.Dispose() }
+            }
+            if ($cfSpeed) {
+                $waveformResult = ConvertTo-KaanProfileWaveformResult -Speed $cfSpeed
+                Write-KaanProfileBufferbloatReport -Result $waveformResult
             }
         }
 
@@ -2505,7 +2981,7 @@ function global:hiz-capraz {
             Write-Host ("  {0,-20} {1,-12} {2,-12} {3,-15} {4,-15}" -f "1. Ookla Speedtest", "$($ooklaResult.PingMs) ms", "+-$($ooklaResult.JitterMs) ms", "$($ooklaResult.DownloadMbps) Mbps", $(if ($ooklaResult.UploadMbps -gt 0) { "$($ooklaResult.UploadMbps) Mbps" } else { "Tamamlandi" })) -ForegroundColor Green
         }
         if ($cfResult -and $cfResult.Status -eq "Success") {
-            Write-Host ("  {0,-20} {1,-12} {2,-12} {3,-15} {4,-15}" -f "2. Cloudflare Edge", "$($cfResult.PingMs) ms", "+-$($cfResult.JitterMs) ms", "$($cfResult.DownloadMbps) Mbps", "$($cfResult.UploadMbps) Mbps") -ForegroundColor Cyan
+            Write-Host ("  {0,-20} {1,-12} {2,-12} {3,-15} {4,-15}" -f "2. Cloudflare Edge", "$($cfResult.PingMs) ms", "+-$($cfResult.JitterMs) ms", $(if ($null -ne $cfResult.DownloadMbps) { "$($cfResult.DownloadMbps) Mbps" } else { '--' }), $(if ($null -ne $cfResult.UploadMbps) { "$($cfResult.UploadMbps) Mbps" } else { '--' })) -ForegroundColor Cyan
         }
         if ($fastResult -and $fastResult.Status -eq "Success") {
             Write-Host ("  {0,-20} {1,-12} {2,-12} {3,-15} {4,-15}" -f "3. Fast.com (Netflix)", "OCA Akis", "--", "$($fastResult.DownloadMbps) Mbps", "Video CDN") -ForegroundColor Magenta
@@ -2514,7 +2990,7 @@ function global:hiz-capraz {
             Write-Host ("  {0,-20} {1,-12} {2,-12} {3,-15} {4,-15}" -f "4. PingZero (E-Spor)", "$($pingResult.BestPingMs) ms", "+-$($pingResult.JitterMs) ms", "--", "$($pingResult.GamingGrade)") -ForegroundColor Yellow
         }
         if ($waveformResult -and $waveformResult.Status -eq "Success") {
-            Write-Host ("  {0,-20} {1,-12} {2,-12} {3,-15} {4,-15}" -f "5. Waveform Buffer", "$($waveformResult.UnloadedPingMs) ms", "--", "$($waveformResult.DownloadMbps) Mbps", "Grade: $($waveformResult.Grade)") -ForegroundColor Green
+            Write-Host ("  {0,-20} {1,-12} {2,-12} {3,-15} {4,-15}" -f "5. Waveform Buffer", "$($waveformResult.UnloadedPingMs) ms", "+-$($waveformResult.JitterMs) ms", $(if ($null -ne $waveformResult.DownloadMbps) { "$($waveformResult.DownloadMbps) Mbps" } else { '--' }), "Grade: $($waveformResult.Grade)") -ForegroundColor Green
         }
 
         Write-Host "  --------------------------------------------------------------------------" -ForegroundColor DarkGray
@@ -2559,11 +3035,13 @@ function global:waveform {
     .SYNOPSIS
         Waveform Bufferbloat Testini (https://www.waveform.com/tools/bufferbloat) CLI uzerinde calistirir.
     .DESCRIPTION
-        Waveform'un resmi test metodolojisini terminale tasir:
-        1. Yuksuz Temel Gecikme & Jitter (Unloaded Latency & Jitter)
-        2. Indirme sirasinda aktif gecikme sondalari (Download Bufferbloat: +ms artisi)
-        3. Yukleme sirasinda aktif gecikme sondalari (Upload Bufferbloat: +ms artisi)
-        4. Resmi Waveform A+, A, B, C, D, F notlandirmasi ve oyun/konferans analizleri.
+        Waveform'un test metodolojisini terminale tasir:
+        1. Yuksuz temel gecikme & jitter (sunucu isleme suresi dusulmus medyan)
+        2. Indirme ve yukleme hizi (Cloudflare resmi motor yontemi, 90. yuzdelik)
+        3. Hat 4 paralel akisla doyurulurken ayri baglantidan gecikme sondalari (indirme ve yukleme artisi)
+        4. A+, A, B, C, D, F notu (Get-KaanProfileBufferbloatGrade)
+        Olcum hiz-capraz ile ayni motoru (Invoke-KaanProfileCloudflareSpeed) kullanir; eskiden bu komut
+        hiz-capraz'in 5. motorunun ~200 satirlik bir kopyasiydi.
         -Web anahtari ile dogrudan resmi Waveform web sayfasini tarayicida acar.
     #>
     [CmdletBinding()]
@@ -2582,12 +3060,6 @@ function global:waveform {
         return
     }
 
-    try { Add-Type -AssemblyName System.Net.Http -ErrorAction SilentlyContinue } catch { }
-    if (-not ('System.Net.Http.HttpClient' -as [type])) {
-        Write-Host "  [HATA] System.Net.Http.HttpClient bulunamadi. PowerShell 5.1 veya 7+ gereklidir." -ForegroundColor Red
-        return
-    }
-
     if (-not $Quiet) {
         Write-Host ""
         Write-Host "  ==========================================================================" -ForegroundColor Cyan
@@ -2596,161 +3068,32 @@ function global:waveform {
         Write-Host "  ==========================================================================" -ForegroundColor Cyan
     }
 
-    $client = [System.Net.Http.HttpClient]::new()
-    $client.Timeout = [TimeSpan]::FromSeconds(30)
-    $client.DefaultRequestHeaders.Add("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36")
-    $client.DefaultRequestHeaders.Add("Referer", "https://speed.cloudflare.com/")
-
-    $probeClient = [System.Net.Http.HttpClient]::new()
-    $probeClient.Timeout = [TimeSpan]::FromSeconds(5)
-    $probeClient.DefaultRequestHeaders.Add("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36")
-    $probeClient.DefaultRequestHeaders.Add("Referer", "https://speed.cloudflare.com/")
-
     try {
-        # 1. Yuksuz Temel Gecikme (Unloaded Latency & Jitter)
-        Write-Host "  [1/3] Yuksuz temel gecikme (Unloaded Ping) olculuyor..." -ForegroundColor Yellow
-        try { $null = $client.GetByteArrayAsync("https://speed.cloudflare.com/__down?bytes=0").GetAwaiter().GetResult() } catch { }
+        $speed = Invoke-KaanProfileCloudflareSpeed -LoadedLatency -Quiet:$Quiet
+    } catch {
+        Write-Host "  [HATA] Bufferbloat olcumu basarisiz: $($_.Exception.Message)" -ForegroundColor Red
+        return
+    }
+    $result = ConvertTo-KaanProfileWaveformResult -Speed $speed
+    Write-KaanProfileBufferbloatReport -Result $result -Detailed
+    Write-Host "  ==========================================================================" -ForegroundColor Cyan
+    Write-Host ""
 
-        $unloadedList = [System.Collections.Generic.List[double]]::new()
-        for ($i = 0; $i -lt 5; $i++) {
-            $sw = [System.Diagnostics.Stopwatch]::StartNew()
-            try {
-                $null = $client.GetByteArrayAsync("https://speed.cloudflare.com/__down?bytes=0").GetAwaiter().GetResult()
-                $sw.Stop()
-                $unloadedList.Add([math]::Round($sw.Elapsed.TotalMilliseconds, 1))
-            } catch { $sw.Stop() }
-            Start-Sleep -Milliseconds 30
+    if ($Json) {
+        return [pscustomobject]@{
+            Grade                = $result.Grade
+            GradeExplanation     = $result.GradeText
+            UnloadedPingMs       = $result.UnloadedPingMs
+            JitterMs             = $result.JitterMs
+            DownloadMbps         = $result.DownloadMbps
+            DownloadLoadedPingMs = $result.LoadedDownloadPingMs
+            DownloadDeltaMs      = $speed.DownloadDeltaMs
+            UploadMbps           = $result.UploadMbps
+            UploadLoadedPingMs   = $result.LoadedUploadPingMs
+            UploadDeltaMs        = $speed.UploadDeltaMs
+            WebUrl               = "https://www.waveform.com/tools/bufferbloat"
+            Timestamp            = (Get-Date).ToString("o")
         }
-        $unloadedPing = if ($unloadedList.Count -gt 0) { [math]::Round(($unloadedList | Measure-Object -Average).Average, 1) } else { 0.0 }
-        $jitter = 0.0
-        if ($unloadedList.Count -gt 1) {
-            $diffs = for ($d = 1; $d -lt $unloadedList.Count; $d++) { [math]::Abs($unloadedList[$d] - $unloadedList[$d - 1]) }
-            $jitter = [math]::Round(($diffs | Measure-Object -Average).Average, 1)
-        }
-        Write-Host ("       Temel Ping: {0} ms  |  Jitter: +-{1} ms" -f $unloadedPing, $jitter) -ForegroundColor Gray
-
-        # 2. Indirme Doygunlugu ve Aktif Gecikme Sondalari (Download Bufferbloat)
-        Write-Host "`n  [2/3] Indirme testi ve yuk altinda gecikme olculuyor..." -ForegroundColor Yellow
-        $dlSw = [System.Diagnostics.Stopwatch]::StartNew()
-        $dlPayloadBytes = 25000000
-        $dlTask = $client.GetByteArrayAsync("https://speed.cloudflare.com/__down?bytes=$dlPayloadBytes")
-        $dlPings = [System.Collections.Generic.List[double]]::new()
-        while (-not $dlTask.IsCompleted) {
-            $psw = [System.Diagnostics.Stopwatch]::StartNew()
-            try {
-                $null = $probeClient.GetByteArrayAsync("https://speed.cloudflare.com/__down?bytes=0").GetAwaiter().GetResult()
-                $psw.Stop()
-                $dlPings.Add([math]::Round($psw.Elapsed.TotalMilliseconds, 1))
-            } catch { $psw.Stop() }
-            Start-Sleep -Milliseconds 50
-        }
-        $dlSw.Stop()
-        $dlBytes = try { $dlTask.GetAwaiter().GetResult().Length } catch { 0 }
-        $dlMbps = if ($dlSw.Elapsed.TotalSeconds -gt 0 -and $dlBytes -gt 0) {
-            [math]::Round((($dlBytes * 8) / 1000000) / $dlSw.Elapsed.TotalSeconds, 2)
-        } else { 0.0 }
-        $dlLoadedPing = if ($dlPings.Count -gt 0) { [math]::Round(($dlPings | Measure-Object -Average).Average, 1) } else { $unloadedPing }
-        $dlDelta = [math]::Max(0.0, [math]::Round(($dlLoadedPing - $unloadedPing), 1))
-        Write-Host ("       Indirme Hizi: {0} Mbps  |  Aktif Ping: {1}" -f $dlMbps, $(if ($dlPings.Count -gt 0) { "$dlLoadedPing ms (+$dlDelta ms)" } else { "olculemedi" })) -ForegroundColor Gray
-
-        # 3. Yukleme Doygunlugu ve Aktif Gecikme Sondalari (Upload Bufferbloat)
-        Write-Host "`n  [3/3] Yukleme testi ve yuk altinda gecikme olculuyor..." -ForegroundColor Yellow
-        $ulPayloadBytes = 4000000
-        $uDummy = [byte[]]::new($ulPayloadBytes)
-        (New-Object Random).NextBytes($uDummy)
-        $uContent = [System.Net.Http.ByteArrayContent]::new($uDummy)
-        $ulSw = [System.Diagnostics.Stopwatch]::StartNew()
-        $ulTask = $client.PostAsync("https://speed.cloudflare.com/__up", $uContent)
-        $ulPings = [System.Collections.Generic.List[double]]::new()
-        while (-not $ulTask.IsCompleted) {
-            $psw = [System.Diagnostics.Stopwatch]::StartNew()
-            try {
-                $null = $probeClient.GetByteArrayAsync("https://speed.cloudflare.com/__down?bytes=0").GetAwaiter().GetResult()
-                $psw.Stop()
-                $ulPings.Add([math]::Round($psw.Elapsed.TotalMilliseconds, 1))
-            } catch { $psw.Stop() }
-            Start-Sleep -Milliseconds 50
-        }
-        $ulSw.Stop()
-        $null = try { $ulTask.GetAwaiter().GetResult() } catch { }
-        if ($uContent) { $uContent.Dispose() }
-        $ulMbps = if ($ulSw.Elapsed.TotalSeconds -gt 0) {
-            [math]::Round((($ulPayloadBytes * 8) / 1000000) / $ulSw.Elapsed.TotalSeconds, 2)
-        } else { 0.0 }
-        $ulLoadedPing = if ($ulPings.Count -gt 0) { [math]::Round(($ulPings | Measure-Object -Average).Average, 1) } else { $unloadedPing }
-        $ulDelta = [math]::Max(0.0, [math]::Round(($ulLoadedPing - $unloadedPing), 1))
-        Write-Host ("       Yukleme Hizi: {0} Mbps  |  Aktif Ping: {1}" -f $ulMbps, $(if ($ulPings.Count -gt 0) { "$ulLoadedPing ms (+$ulDelta ms)" } else { "olculemedi" })) -ForegroundColor Gray
-
-        # 4. Waveform Notu ve Degerlendirmesi. A side with no ping back under load is not graded
-        # (its loaded value fell back to the unloaded ping and the grade came out an invented A+).
-        $dlMeasured = $dlPings.Count -gt 0
-        $ulMeasured = $ulPings.Count -gt 0
-        $measuredDeltas = @(if ($dlMeasured) { $dlDelta }; if ($ulMeasured) { $ulDelta })
-        $maxDelta = if ($measuredDeltas.Count -gt 0) { ($measuredDeltas | Measure-Object -Maximum).Maximum } else { $null }
-        $grade = if ($null -eq $maxDelta) { "Olculemedi" }
-                 elseif ($maxDelta -le 5) { "A+" }
-                 elseif ($maxDelta -le 30) { "A" }
-                 elseif ($maxDelta -le 60) { "B" }
-                 elseif ($maxDelta -le 100) { "C" }
-                 elseif ($maxDelta -le 200) { "D" }
-                 else { "F" }
-
-        $gradeExplanation = switch ($grade) {
-            "Olculemedi" { "Yuk altinda gecikme sondasi donmedi; not verilemedi." }
-            "A+" { "Mukemmel - Sifir Bufferbloat. Oyun, yayin ve konferans icin ideal." }
-            "A"  { "Cok Iyi - Minimal yuk gecikmesi. Rekabetci oyunlarda gecikme hissedilmez." }
-            "B"  { "Iyi - Kabul edilebilir hafif gecikme. Normal kullanimda sorunsuz." }
-            "C"  { "Orta - Yuk altinda ping dalgalanmasi var. Oyun sirasinda indirme yapilmamali." }
-            "D"  { "Zayif - Yuksek tampon birikmesi. Hat yogunken takilmalar olusur." }
-            "F"  { "Kritik Bufferbloat - Ciddi gecikme patlamalari! Router SQM (Cake/FQ-CoDel) onerilir." }
-        }
-
-        $gradeColor = switch ($grade) {
-            "Olculemedi" { [ConsoleColor]::DarkGray }
-            "A+" { [ConsoleColor]::Green }
-            "A"  { [ConsoleColor]::Green }
-            "B"  { [ConsoleColor]::Cyan }
-            "C"  { [ConsoleColor]::Yellow }
-            "D"  { [ConsoleColor]::DarkYellow }
-            "F"  { [ConsoleColor]::Red }
-        }
-
-        Write-Host ""
-        Write-Host "  --------------------------------------------------------------------------" -ForegroundColor DarkGray
-        Write-Host "   WAVEFORM BUFFERBLOAT DERECESI: " -NoNewline -ForegroundColor White
-        Write-Host ("[ {0} ]" -f $grade) -ForegroundColor $gradeColor
-        Write-Host ("   Durum: {0}" -f $gradeExplanation) -ForegroundColor Gray
-        Write-Host "  --------------------------------------------------------------------------" -ForegroundColor DarkGray
-        Write-Host ("   * Temel Gecikme (Unloaded) : {0} ms (Jitter: +-{1} ms)" -f $unloadedPing, $jitter) -ForegroundColor White
-        Write-Host ("   * Indirmede Gecikme        : {0}" -f $(if ($dlMeasured) { "$dlLoadedPing ms (+$dlDelta ms artis)" } else { "olculemedi" })) -ForegroundColor $(if (-not $dlMeasured) { "DarkGray" } elseif ($dlDelta -le 15) { "Green" } elseif ($dlDelta -le 45) { "Yellow" } else { "Red" })
-        Write-Host ("   * Yuklemede Gecikme        : {0}" -f $(if ($ulMeasured) { "$ulLoadedPing ms (+$ulDelta ms artis)" } else { "olculemedi" })) -ForegroundColor $(if (-not $ulMeasured) { "DarkGray" } elseif ($ulDelta -le 15) { "Green" } elseif ($ulDelta -le 45) { "Yellow" } else { "Red" })
-        Write-Host ("   * Indirme Hizi             : {0} Mbps  [{1} MB/s]" -f $dlMbps, [math]::Round($dlMbps / 8, 2)) -ForegroundColor Cyan
-        Write-Host ("   * Yukleme Hizi             : {0} Mbps  [{1} MB/s]" -f $ulMbps, [math]::Round($ulMbps / 8, 2)) -ForegroundColor Magenta
-        Write-Host "  --------------------------------------------------------------------------" -ForegroundColor DarkGray
-        Write-Host "   [TAVSIYE] Web arayuzunde grafikli rapor icin: " -NoNewline -ForegroundColor DarkGray
-        Write-Host "waveform -Web" -ForegroundColor Cyan
-        Write-Host "  ==========================================================================" -ForegroundColor Cyan
-        Write-Host ""
-
-        if ($Json) {
-            return [pscustomobject]@{
-                Grade                = $grade
-                GradeExplanation     = $gradeExplanation
-                UnloadedPingMs       = $unloadedPing
-                JitterMs             = $jitter
-                DownloadMbps         = $dlMbps
-                DownloadLoadedPingMs = if ($dlMeasured) { $dlLoadedPing } else { $null }
-                DownloadDeltaMs      = if ($dlMeasured) { $dlDelta } else { $null }
-                UploadMbps           = $ulMbps
-                UploadLoadedPingMs   = if ($ulMeasured) { $ulLoadedPing } else { $null }
-                UploadDeltaMs        = if ($ulMeasured) { $ulDelta } else { $null }
-                WebUrl               = "https://www.waveform.com/tools/bufferbloat"
-                Timestamp            = (Get-Date).ToString("o")
-            }
-        }
-    } finally {
-        if ($probeClient) { $probeClient.Dispose() }
-        if ($client) { $client.Dispose() }
     }
 }
 
@@ -2770,10 +3113,12 @@ function global:bufferbloat {
         [string[]]$RemainingArgs
     )
     if ($Cross) {
+        # Yalniz -CloudflareOnly yuk altinda gecikme olcmez: "bufferbloat -Cross" bufferbloat'i hic olcmuyordu.
+        # Capraz dogrulama: Cloudflare hiz motoru ve Waveform yuk-altinda-gecikme motoru birlikte.
         if ($RemainingArgs -and $RemainingArgs.Count -gt 0) {
-            hiz-capraz -CloudflareOnly @RemainingArgs
+            hiz-capraz -CloudflareOnly -WaveformOnly @RemainingArgs
         } else {
-            hiz-capraz -CloudflareOnly
+            hiz-capraz -CloudflareOnly -WaveformOnly
         }
     } else {
         if ($RemainingArgs -and $RemainingArgs.Count -gt 0) {
@@ -2796,9 +3141,14 @@ function global:tracerate {
         Jitter, DNS gecikmesi, bufferbloat ve edge routing analizi yapar.
         Windows cp1254 Türkçe konsolunda Unicode/charmap hatasi olusmamasi
         icin ortam degiskenlerini otomatik olarak UTF-8 olarak yapilandirir.
+        tracerate yoksa PyPI'dan kurulumu yalniz -Install ile yapilir: eskiden komut, ucuncu taraf bir
+        paketi sormadan indirip kuruyordu.
+    .PARAMETER Install
+        tracerate bulunamazsa 'pip install --upgrade tracerate' ile kurar.
     #>
     [CmdletBinding()]
     param(
+        [switch]$Install,
         [Parameter(ValueFromRemainingArguments = $true)]
         [string[]]$RemainingArgs
     )
@@ -2824,8 +3174,13 @@ function global:tracerate {
 
     if (-not $tracerateExe) {
         $py = Get-Command python.exe, py.exe -ErrorAction SilentlyContinue | Select-Object -First 1
+        if ($py -and -not $Install) {
+            Write-Host "  [!] tracerate kurulu degil. PyPI'dan kurmak icin: tracerate -Install" -ForegroundColor Yellow
+            Write-Host "      Yerel alternatif (kurulum gerektirmez): hiz-capraz -WaveformOnly" -ForegroundColor DarkGray
+            return
+        }
         if ($py) {
-            Write-Host "  * tracerate bulunamadi; pip uzerinden kuruluyor..." -ForegroundColor Yellow
+            Write-Host "  * tracerate bulunamadi; pip uzerinden kuruluyor (-Install)..." -ForegroundColor Yellow
             try {
                 & $py.Source -m pip install --upgrade tracerate | Out-Null
                 # Kurulumun yazdigi Scripts klasoru Python'a sorulur (sistem ve kullanici kurulumu);
@@ -3187,31 +3542,20 @@ function global:pingzero {
         @{ Server = "8.8.8.8";         Region = "Google Public DNS (Global)" }
     )
 
-    Write-Host ("  {0,-38} {1,-14} {2}" -f "BOLGE / SUNUCU", "PING (MS)", "JITTER") -ForegroundColor Gray
+    Write-Host ("  {0,-38} {1,-10} {2,-10} {3}" -f "BOLGE / SUNUCU", "PING (MS)", "JITTER", "KAYIP") -ForegroundColor Gray
     Write-Host "  --------------------------------------------------------------------------" -ForegroundColor DarkGray
 
-    foreach ($t in $targets) {
-        $pings = New-Object System.Collections.Generic.List[double]
-        $pingSender = [System.Net.NetworkInformation.Ping]::new()
-        for ($i = 0; $i -lt 3; $i++) {
-            try {
-                $reply = $pingSender.Send($t.Server, 2000)
-                if ($reply.Status -eq [System.Net.NetworkInformation.IPStatus]::Success) {
-                    $pings.Add([double]$reply.RoundtripTime)
-                }
-            } catch { }
-        }
-        $pingSender.Dispose()
-
-        if ($pings.Count -gt 0) {
-            $avg = [math]::Round(($pings | Measure-Object -Average).Average, 1)
-            $diffs = for ($i = 1; $i -lt $pings.Count; $i++) { [math]::Abs($pings[$i] - $pings[$i - 1]) }
-            $jitter = if ($diffs.Count -gt 0) { [math]::Round(($diffs | Measure-Object -Average).Average, 1) } else { 0.0 }
-
-            $color = if ($avg -lt 35) { [ConsoleColor]::Green } elseif ($avg -lt 75) { [ConsoleColor]::Yellow } else { [ConsoleColor]::Red }
-            Write-Host ("  {0,-38} {1,-14} +-{2} ms" -f $t.Region, "$avg ms", $jitter) -ForegroundColor $color
+    # Eskiden sirali: hedef basina 3 yanki, 2 sn zaman asimi; yanit vermeyen tek sunucu 6 sn, alti sunucu
+    # en kotu 36 sn surerdi ve jitter 3 ornekten cikardi. hiz-capraz'in paralel motoru tum hedeflere ayni
+    # anda 10 yanki gonderir; sessiz bir hedef ilk uc turdan sonra beklenmez.
+    $rows = @(Measure-KaanProfileLatency -Target @($targets | ForEach-Object { [pscustomobject]@{ Name = $_.Region; Address = $_.Server } }) -Count 10 -TimeoutMs 1000 -IntervalMs 100)
+    foreach ($row in $rows) {
+        if ($row.Replies -gt 0) {
+            $color = if ($row.AvgMs -lt 35) { [ConsoleColor]::Green } elseif ($row.AvgMs -lt 75) { [ConsoleColor]::Yellow } else { [ConsoleColor]::Red }
+            $jitterText = if ($null -ne $row.JitterMs) { "+-$($row.JitterMs) ms" } else { '--' }
+            Write-Host ("  {0,-38} {1,-10} {2,-10} %{3}" -f $row.Name, "$($row.AvgMs) ms", $jitterText, $row.LossPct) -ForegroundColor $color
         } else {
-            Write-Host ("  {0,-38} {1,-14}" -f $t.Region, "Zaman Asimi") -ForegroundColor DarkGray
+            Write-Host ("  {0,-38} {1,-10}" -f $row.Name, "Zaman Asimi") -ForegroundColor DarkGray
         }
     }
     Write-Host "  ==========================================================================" -ForegroundColor Cyan
@@ -4204,7 +4548,7 @@ function global:yardim {
         Write-Host "   * flushdns / ports           : " -NoNewline -ForegroundColor Yellow; Write-Host "DNS onbellegini temizle, dinleyen portlar ve sahip islemler" -ForegroundColor Gray
 
         Write-Host "`n  [PERFORMANS & OYUN]" -ForegroundColor DarkCyan
-        Write-Host "   * gameboost / oyun           : " -NoNewline -ForegroundColor Yellow; Write-Host "Standby RAM bosalt, DNS sifirla, Max FPS modu" -ForegroundColor Gray
+        Write-Host "   * gameboost / oyun           : " -NoNewline -ForegroundColor Yellow; Write-Host "Yuksek Performans plani, Standby RAM, DNS (geri al: oyunmodu-kapat)" -ForegroundColor Gray
         Write-Host "   * msi-ayarla / gecikme-opt   : " -NoNewline -ForegroundColor Yellow; Write-Host "GPU/Ag MSI modu, Zero-Ping ve MMCSS optimizasyonu" -ForegroundColor Gray
         Write-Host "   * dpc-durum / vbs-durum      : " -NoNewline -ForegroundColor Yellow; Write-Host "DPC/ISR gecikmeleri, Timer cozunurlugu, VBS/HVCI HUD" -ForegroundColor Gray
         Write-Host "   * mmcss-ayar / mmcss-sifirla : " -NoNewline -ForegroundColor Yellow; Write-Host "MMCSS 'Games' oyun onceligi / Windows fabrika degerleri" -ForegroundColor Gray
@@ -4237,7 +4581,7 @@ function global:yardim {
         Write-Host "   * durum           : " -NoNewline -ForegroundColor Yellow; Write-Host "Donanim, CPU, RAM ve disk dolulugu HUD ekrani" -ForegroundColor Gray
         Write-Host "   * guncelle        : " -NoNewline -ForegroundColor Yellow; Write-Host "Winget uzerinden tum programlari tek seferde gunceller (-Full: Tum Sistem)" -ForegroundColor Gray
         Write-Host "   * admin / sudo/su : " -NoNewline -ForegroundColor Yellow; Write-Host "Bulunulan dizinde Yonetici (Elevated) terminali acar" -ForegroundColor Gray
-        Write-Host "   * temizle         : " -NoNewline -ForegroundColor Yellow; Write-Host "Temp, Prefetch, CrashDump, DNS ve Cop Kutusu kalintilarini siler" -ForegroundColor Gray
+        Write-Host "   * temizle         : " -NoNewline -ForegroundColor Yellow; Write-Host "Eski Temp / CrashDump ve DNS onbellegi (-GeriDonusum: Cop Kutusu, -IncludePrefetch)" -ForegroundColor Gray
         Write-Host "   * otokapat <sure> : " -NoNewline -ForegroundColor Yellow; Write-Host "Zaman ayarli guvenli kapatma (Orn: 30 dk, 23:30 | Iptal: iptalkapat)" -ForegroundColor Gray
         Write-Host "   * reload-profile  : " -NoNewline -ForegroundColor Yellow; Write-Host "PowerShell profilini terminali kapatmadan yeniden yukler" -ForegroundColor Gray
         Write-Host "   * uptime          : " -NoNewline -ForegroundColor Yellow; Write-Host "Sistemin, Windows oturumunun ve bu terminalin acik kalma suresi" -ForegroundColor Gray
@@ -4262,12 +4606,13 @@ function global:yardim {
         Write-Host "   * speedtest       : " -NoNewline -ForegroundColor Yellow; Write-Host "Resmi Ookla Speedtest CLI ile direkt ve detayli ag hiz olcumu (speedtest-cli)" -ForegroundColor Gray
         Write-Host "   * hiz-capraz / hiz: " -NoNewline -ForegroundColor Yellow; Write-Host "Ookla + Cloudflare + Fast.com + PingZero + Waveform 5 motorlu capraz test (-Web)" -ForegroundColor Gray
         Write-Host "   * waveform        : " -NoNewline -ForegroundColor Yellow; Write-Host "Waveform Bufferbloat CLI testi (Yuklu gecikme ve A+ - F notu | -Web)" -ForegroundColor Gray
-        Write-Host "   * bufferbloat     : " -NoNewline -ForegroundColor Yellow; Write-Host "Bufferbloat olcumu (Waveform CLI veya -Cross ile Cloudflare)" -ForegroundColor Gray
-        Write-Host "   * tracerate       : " -NoNewline -ForegroundColor Yellow; Write-Host "Python/Rich ag ve bufferbloat tanisi (DNS, jitter, edge routing | trace-rate)" -ForegroundColor Gray
+        Write-Host "   * bufferbloat     : " -NoNewline -ForegroundColor Yellow; Write-Host "Bufferbloat olcumu (Waveform CLI; -Cross: Cloudflare hiz + yuk altinda gecikme)" -ForegroundColor Gray
+        Write-Host "   * tracerate       : " -NoNewline -ForegroundColor Yellow; Write-Host "Python/Rich ag ve bufferbloat tanisi (kurulum: tracerate -Install | trace-rate)" -ForegroundColor Gray
         Write-Host "   * pongspeedtest   : " -NoNewline -ForegroundColor Yellow; Write-Host "Canli oyun sunucu roundtrip gecikme (pingzero alias)" -ForegroundColor Gray
         Write-Host "   * fast            : " -NoNewline -ForegroundColor Yellow; Write-Host "Fast.com (Netflix CDN) video akis hizi ve ISS bant daraltma testi" -ForegroundColor Gray
         Write-Host "   * pingzero        : " -NoNewline -ForegroundColor Yellow; Write-Host "CS2, Valorant, Blizzard, Cloudflare ve Google canli oyun ping/jitter testi" -ForegroundColor Gray
-        Write-Host "   * gameboost / oyun: " -NoNewline -ForegroundColor Yellow; Write-Host "Standby RAM bosaltir, DNS sifirlar, Max FPS oyun modunu acar" -ForegroundColor Gray
+        Write-Host "   * gameboost / oyun: " -NoNewline -ForegroundColor Yellow; Write-Host "Yuksek Performans plani + Standby RAM + DNS; geri al: oyunmodu-kapat" -ForegroundColor Gray
+        Write-Host "   * ramtemizle / ram: " -NoNewline -ForegroundColor Yellow; Write-Host "Bekleme (Standby) listesini bosaltir - yonetici (yukselt ramtemizle)" -ForegroundColor Gray
         Write-Host "   * vbs-durum       : " -NoNewline -ForegroundColor Yellow; Write-Host "VBS / HVCI (Bellek Butunlugu) durumu ve DPC gecikme etkisi" -ForegroundColor Gray
         Write-Host "   * qos-oyun        : " -NoNewline -ForegroundColor Yellow; Write-Host "DSCP 46 oyun paket onceliklendirme (CS2, Valorant, Apex)" -ForegroundColor Gray
         Write-Host "   * dpc-durum       : " -NoNewline -ForegroundColor Yellow; Write-Host "DPC/ISR gecikmeleri, Timer Cozunurlugu ve Donanim Metrikleri (latencymon)" -ForegroundColor Gray
