@@ -90,6 +90,17 @@ Describe "Invoke-KaanParallelPackageDownload runspace lifetime" {
         while ($guard -and -not ($guard -is [System.Management.Automation.Language.TryStatementAst] -and $guard.Finally -and $guard.Finally.Extent.Text -match '\$pool\.Dispose\(\)')) { $guard = $guard.Parent }
         $guard | Should -Not -BeNullOrEmpty
     }
+
+    It "tells running downloads to stop their winget before disposing them" {
+        # Dispose stops the worker thread but not the winget it started; the workers kill it on $state.Cancel
+        $path = Join-Path (Resolve-Path (Join-Path $PSScriptRoot "..")).Path "functions\private\Invoke-KaanPackageCache.ps1"
+        $ast = [System.Management.Automation.Language.Parser]::ParseFile($path, [ref]$null, [ref]$null)
+        $function = $ast.Find({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Invoke-KaanParallelPackageDownload' }, $true)
+        $try = $function.Find({ param($n) $n -is [System.Management.Automation.Language.TryStatementAst] -and $n.Finally -and $n.Finally.Extent.Text -match '\$pool\.Dispose\(\)' }, $true)
+        $finally = $try.Finally.Extent.Text
+        $finally.IndexOf('$state.Cancel = $true') | Should -BeGreaterThan -1
+        $finally.IndexOf('$state.Cancel = $true') | Should -BeLessThan $finally.IndexOf('$job.Shell.Dispose()')
+    }
 }
 
 Describe "Invoke-KaanParallelPackageDownload" -Skip:($PSVersionTable.PSEdition -ne "Desktop") {

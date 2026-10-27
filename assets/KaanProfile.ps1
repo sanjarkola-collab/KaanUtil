@@ -1149,10 +1149,12 @@ function global:gameboost {
     if ($current -eq $highPerformance) {
         Write-Host "  [OK] Guc plani zaten Yuksek Performans." -ForegroundColor Green
     } else {
+        $savedNow = $false
         if ($current -and -not (Test-Path -LiteralPath $statePath -PathType Leaf)) {
             try {
                 $null = New-Item -ItemType Directory -Path $stateDir -Force -ErrorAction Stop
                 Set-Content -LiteralPath $statePath -Value $current -Encoding ASCII -ErrorAction Stop
+                $savedNow = $true
             } catch {
                 Write-Host "  [!] Onceki guc plani kaydedilemedi; geri donus icin plan degistirilmedi: $($_.Exception.Message)" -ForegroundColor Yellow
                 $current = $null
@@ -1164,7 +1166,11 @@ function global:gameboost {
             if ($LASTEXITCODE -eq 0) {
                 Write-Host "  [OK] Guc plani: Yuksek Performans (geri almak icin: gameboost -Undo)." -ForegroundColor Green
             } else {
-                Write-Host ("  [!] Yuksek Performans plani bu sistemde yok ya da etkinlestirilemedi (powercfg {0}); mevcut plan korundu." -f $LASTEXITCODE) -ForegroundColor Yellow
+                $code = $LASTEXITCODE
+                # Plan degismediyse bu calistirmada yazilan kayit da geri alinir: yoksa sonraki bir gameboost, sonradan
+                # secilen plani degil bu eski plani "onceki plan" sayardi (Sonnet incelemesinde bulundu)
+                if ($savedNow) { Remove-Item -LiteralPath $statePath -Force -ErrorAction SilentlyContinue }
+                Write-Host ("  [!] Yuksek Performans plani bu sistemde yok ya da etkinlestirilemedi (powercfg {0}); mevcut plan korundu." -f $code) -ForegroundColor Yellow
             }
         } elseif (-not (Get-KaanProfileActivePowerScheme)) {
             Write-Host "  [!] Etkin guc plani okunamadi; plan degistirilmedi." -ForegroundColor Yellow
@@ -2252,7 +2258,9 @@ function global:Invoke-KaanProfileCloudflareSpeed {
                     elseif ($i -eq 0) {
                         # Veri merkezi kodu (IST, FRA...). Ayni yanitta IP ve konum da gelir; onlar okunmaz.
                         $result.Colo = & $metaHeader $resp 'colo'
-                        if (-not $result.Colo -and [string](& $metaHeader $resp 'CF-RAY') -match '-([A-Z]{3})$') { $result.Colo = $Matches[1] }
+                        # -cmatch: Windows PowerShell 5.1'de -match kulture gore buyuk/kucuk harf esler; tr-TR'de
+                        # 'IST' -match '[A-Z]' False doner ve kod kaybolurdu (Sonnet incelemesinde bulundu)
+                        if (-not $result.Colo -and [string](& $metaHeader $resp 'CF-RAY') -cmatch '-([A-Z]{3})$') { $result.Colo = $Matches[1] }
                     }
                     else { $latencies.Add([math]::Max(0.0, $elapsed - (& $serverMs $resp))) }
                 } finally { $resp.Dispose() }
@@ -2460,7 +2468,8 @@ function global:Invoke-KaanProfileCloudflareSpeed {
                 $result.LoadedDownloadPingMs = $down.LoadedPingMs
                 if ($null -ne $down.LoadedPingMs) { $result.DownloadDeltaMs = [math]::Round([math]::Max(0.0, $down.LoadedPingMs - $unloaded), 1) }
             }
-            if (-not $SkipUpload) {
+            # Indirme yukunde 429 geldiyse yukleme yuku de reddedilir; denemek siniri yalniz uzatir
+            if (-not $SkipUpload -and -not $result.RateLimited) {
                 & $say ("Yukleme yukunde gecikme olculuyor ({0} sn, 4 paralel akis)..." -f $LoadSeconds)
                 if ($null -eq $payload) {
                     $payload = [byte[]]::new(25000000)
@@ -2951,7 +2960,9 @@ function global:hiz-capraz {
         if ($runWaveform) {
             Write-Host "`n  [5/5] WAVEFORM BUFFERBLOAT (Yuk Altinda Gecikme Sondalari)" -ForegroundColor DarkCyan
             Write-Host "   Referans: https://www.waveform.com/tools/bufferbloat" -ForegroundColor DarkGray
-            if (-not $cfSpeed) {
+            # 2. motor calisip basarisiz olduysa (ornegin 429) yuk altinda gecikme zaten onun icindeydi;
+            # ikinci bir deneme ayni sinira 21 istek daha gonderirdi
+            if (-not $cfSpeed -and -not $runCloudflare) {
                 try {
                     $cfSpeed = Invoke-KaanProfileCloudflareSpeed -LoadedLatency -SkipBandwidth
                 } catch {
@@ -3111,26 +3122,20 @@ function global:bufferbloat {
     .SYNOPSIS
         Bufferbloat olcumunu calistirir (Waveform metodolojisi veya Cloudflare).
     #>
+    # Anahtarlar acikca iletilir: eskiden kalan argumanlar [string[]] olarak aktariliyordu ve '-Json' hedefte
+    # anahtar degil konumsal bir metin olup hata veriyordu (Sonnet incelemesinde bulundu).
     [CmdletBinding()]
     param(
         [switch]$Cross,
-        [Parameter(ValueFromRemainingArguments = $true)]
-        [string[]]$RemainingArgs
+        [switch]$Json,
+        [switch]$Web
     )
     if ($Cross) {
         # Yalniz -CloudflareOnly yuk altinda gecikme olcmez: "bufferbloat -Cross" bufferbloat'i hic olcmuyordu.
         # Capraz dogrulama: Cloudflare hiz motoru ve Waveform yuk-altinda-gecikme motoru birlikte.
-        if ($RemainingArgs -and $RemainingArgs.Count -gt 0) {
-            hiz-capraz -CloudflareOnly -WaveformOnly @RemainingArgs
-        } else {
-            hiz-capraz -CloudflareOnly -WaveformOnly
-        }
+        hiz-capraz -CloudflareOnly -WaveformOnly -Json:$Json -Web:$Web
     } else {
-        if ($RemainingArgs -and $RemainingArgs.Count -gt 0) {
-            waveform @RemainingArgs
-        } else {
-            waveform
-        }
+        waveform -Json:$Json -Web:$Web
     }
 }
 

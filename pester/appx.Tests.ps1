@@ -145,6 +145,15 @@ Describe "Get-WinUtilInstalledAPPX" {
 }
 
 Describe "Invoke-WinUtilWindowsPowerShell" {
+    It "keeps a non-terminating error in Output and ignores a caller's 'Stop', like the old powershell.exe child" {
+        Mock Test-WinUtilWindowsPowerShellHost { $true }
+        $ErrorActionPreference = 'Stop'
+        $run = Invoke-WinUtilWindowsPowerShell -ScriptBlock { Write-Error 'soft failure'; 'done' }
+        $run.Success | Should -BeTrue
+        @($run.Output | Where-Object { $_ -is [System.Management.Automation.ErrorRecord] }).Count | Should -Be 1
+        $run.Output | Should -Contain 'done'
+    }
+
     It "runs the block in this process, with its arguments, when the host already is Windows PowerShell 5.1" {
         Mock Test-WinUtilWindowsPowerShellHost { $true }
         Mock powershell.exe { }

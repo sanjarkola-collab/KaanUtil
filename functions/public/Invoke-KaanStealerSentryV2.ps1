@@ -540,7 +540,7 @@
     # 5. WMI OLAY ABONELIGI KALICILIGI (T1546.003)
     # =========================================================================
     # Filtre + tuketici + baglama uclusu; dosyasiz calistigi icin autorun ve gorev taramalari gormez.
-    # root\subscription yalniz yoneticiye acik: yonetici degilse bulgu yoktur ve bu bildirilir.
+    # root\subscription okunamazsa (erisim yok, WMI bozuk) bulgu cikmaz; bu durum "temiz" sayilmaz, bildirilir.
     Write-KaanUiLog -Level "INFO" -Component "StealerSentryV2" -Message "[5/5] WMI olay aboneligi kaliciligi taraniyor (T1546.003)..."
     foreach ($wmi in @(Get-KaanWmiPersistence)) {
         $report.WmiPersistence.Add($wmi)
@@ -549,11 +549,14 @@
         Write-KaanSentryFinding -Category 'WMI-Kalicilik' -Message "$target$action" -Risk $wmi.RiskLevel
     }
     if ($report.WmiPersistence.Count -eq 0) {
-        $isAdmin = (New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
-        if ($isAdmin) {
+        # Karar gercek bir okumayla verilir: yonetici olmayan kullanici da root\subscription'i okuyabiliyor
+        # (olculdu) ve eskiden temiz bir tarama "taranamadi" diye bildiriliyordu (Sonnet incelemesinde bulundu)
+        $wmiReadable = $true
+        try { $null = Get-CimInstance -Namespace 'root\subscription' -ClassName '__EventFilter' -ErrorAction Stop } catch { $wmiReadable = $false }
+        if ($wmiReadable) {
             Write-KaanSentryFinding -Category 'WMI-Kalicilik' -Message 'Supheli WMI olay aboneligi yok.' -Risk 'Clean'
         } else {
-            Write-KaanSentryFinding -Category 'WMI-Kalicilik' -Message 'root\subscription yalniz yoneticiye acik; WMI kaliciligi taranamadi.' -Risk 'Info'
+            Write-KaanSentryFinding -Category 'WMI-Kalicilik' -Message 'root\subscription okunamadi; WMI kaliciligi taranamadi.' -Risk 'Info'
         }
     }
 

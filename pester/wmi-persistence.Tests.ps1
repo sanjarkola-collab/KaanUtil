@@ -130,4 +130,19 @@ Describe "Scanners using Get-KaanWmiPersistence" {
         $report.Summary.CriticalCount | Should -BeGreaterOrEqual 1
         $report.Summary.TotalFindings | Should -BeGreaterOrEqual 1
     }
+
+    It "Invoke-KaanStealerSentryV2 reports a readable, empty root\subscription as clean (it used to say 'not scanned' to every non-admin)" {
+        Set-WmiStandIns
+        Mock Write-KaanUiLog { }
+        $null = Invoke-KaanStealerSentryV2 -DryRun
+        Should -Invoke Write-KaanUiLog -ParameterFilter { $Message -like '*WMI-Kalicilik*Supheli WMI olay aboneligi yok*' }
+        Should -Invoke Write-KaanUiLog -Times 0 -Exactly -ParameterFilter { $Message -like '*WMI-Kalicilik*taranamadi*' }
+    }
+
+    It "Invoke-KaanStealerSentryV2 says it could not scan when root\subscription cannot be read" {
+        Mock Get-CimInstance { throw [System.UnauthorizedAccessException]::new('Access denied') } -ParameterFilter { $Namespace -eq 'root\subscription' }
+        Mock Write-KaanUiLog { }
+        $null = Invoke-KaanStealerSentryV2 -DryRun
+        Should -Invoke Write-KaanUiLog -ParameterFilter { $Message -like '*WMI-Kalicilik*okunamadi*' }
+    }
 }

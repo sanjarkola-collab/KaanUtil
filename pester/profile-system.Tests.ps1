@@ -113,6 +113,8 @@ Describe "gameboost" {
         gameboost
         $script:powercfgCalls | Should -Not -Contain "/setactive $($script:balanced)"
         $script:activeScheme | Should -Be 'a1841308-3541-4fab-bc81-f71556f20b4a'
+        # Nothing changed, so nothing is kept to undo: a stale record would later be taken as "the previous plan"
+        $script:statePath | Should -Not -Exist
     }
 
     It "says there is nothing to undo when it never changed the plan" {
@@ -164,13 +166,28 @@ Describe "Network shortcuts" {
     }
 
     It "bufferbloat -Cross runs the loaded-latency engine (it used to run only the Cloudflare speed test)" {
-        function global:hiz-capraz { param([switch]$CloudflareOnly, [switch]$WaveformOnly) }
+        function global:hiz-capraz { param([switch]$CloudflareOnly, [switch]$WaveformOnly, [switch]$Json, [switch]$Web) }
         try {
             Mock hiz-capraz { }
             bufferbloat -Cross
             Should -Invoke hiz-capraz -Times 1 -Exactly -ParameterFilter { $WaveformOnly -and $CloudflareOnly }
         } finally {
             Remove-Item -Path 'function:global:hiz-capraz' -ErrorAction SilentlyContinue
+        }
+    }
+
+    It "bufferbloat passes -Json on as a switch (it used to arrive as the text '-Json' and fail)" {
+        function global:hiz-capraz { param([switch]$CloudflareOnly, [switch]$WaveformOnly, [switch]$Json, [switch]$Web) }
+        function global:waveform { param([switch]$Web, [switch]$Browser, [switch]$Json, [switch]$Quiet) }
+        try {
+            Mock hiz-capraz { }
+            Mock waveform { }
+            bufferbloat -Json
+            bufferbloat -Cross -Json
+            Should -Invoke waveform -Times 1 -Exactly -ParameterFilter { $Json }
+            Should -Invoke hiz-capraz -Times 1 -Exactly -ParameterFilter { $Json -and $WaveformOnly }
+        } finally {
+            Remove-Item -Path 'function:global:hiz-capraz', 'function:global:waveform' -ErrorAction SilentlyContinue
         }
     }
 

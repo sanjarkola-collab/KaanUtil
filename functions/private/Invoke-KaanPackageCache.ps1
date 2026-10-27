@@ -283,6 +283,14 @@ function Invoke-KaanParallelPackageDownload {
             }
         }
     } finally {
+        # Normal yolda isler bitmistir ve bunun etkisi yoktur. Hata ya da Ctrl+C ile cikista calisan isler kendi
+        # winget surecini sonlandirsin diye isaret verilip kisaca beklenir: yoksa Dispose is parcacigini durdurur,
+        # winget arka planda indirmeye devam ederdi (Sonnet incelemesinde bulundu)
+        $state.Cancel = $true
+        $graceEnd = [DateTime]::UtcNow.AddSeconds(6)
+        while (($jobs | Where-Object { -not $_.Handle.IsCompleted }) -and [DateTime]::UtcNow -lt $graceEnd) {
+            Start-Sleep -Milliseconds 100
+        }
         foreach ($job in $jobs) {
             try {
                 if ($null -ne $job.Handle -and $null -ne $job.Handle.AsyncWaitHandle) {
