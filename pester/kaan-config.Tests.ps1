@@ -422,6 +422,15 @@ Describe "Presets" {
         $strictCalls.Count | Should -Be 1
         $crysisConfigSource | Should -Match '"WPFCrysisNextDnsStrict"\s*\{\s*Set-KaanNextDnsDoH\s+-DoHPolicy\s+3'
     }
+
+    It "installs Python 3.13, not 3.12, in <Preset>" -TestCases @(
+        @{ Preset = 'KaanDeveloper' },
+        @{ Preset = 'KaanSecurity' }
+    ) {
+        $keys = @($script:configs['preset'].$Preset)
+        $keys | Should -Contain 'WPFInstallpython313'
+        $keys | Should -Not -Contain 'WPFInstallpython312'
+    }
 }
 
 Describe "Handler wiring" {

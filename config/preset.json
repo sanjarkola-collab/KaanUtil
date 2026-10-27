@@ -166,7 +166,7 @@
     "WPFInstallgit",
     "WPFInstalldockerdesktop",
     "WPFInstallnodejs",
-    "WPFInstallpython312",
+    "WPFInstallpython313",
     "WPFInstallbun",
     "WPFInstallwindowsterminal",
     "WPFInstalldbeaver",
@@ -189,7 +189,7 @@
     "WPFInstallsysinternals",
     "WPFInstallsysteminformer",
     "WPFInstallgit",
-    "WPFInstallpython312",
+    "WPFInstallpython313",
     "WPFInstallputty",
     "WPFInstall7zip"
   ],

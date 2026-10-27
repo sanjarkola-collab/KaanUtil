@@ -245,6 +245,7 @@ rem  HIZLI HIZMET KOMUTLARI (FAST-PATH ACTIONS)
 rem ============================================================================
 :CHECK_FAST_PATH
 if /i "!FIRSTARG!"=="-CrysisDaye" goto :FAST_CRYSISDAYE
+if /i "!FIRSTARG!"=="-CrysisDayi" goto :FAST_CRYSISDAYI
 if /i "!FIRSTARG!"=="-InstallApps" goto :FAST_INSTALLAPPS
 if /i "!FIRSTARG!"=="-Verify" goto :FAST_VERIFY
 if /i "!FIRSTARG!"=="-Build" goto :FAST_BUILD
@@ -284,6 +285,18 @@ set "KAANUTIL_FWD_ACTION="
 set "KAANUTIL_ARG_START=2"
 call :BIND_AND_RUN
 goto :FAST_DONE
+
+rem Menu [4] buraya gelir. Kendi belirteci (-CrysisDayi) vardir: yonetici olmayan menu
+rem REQUIRE_ADMIN ile bu belirteci yukseltilmis cocuga verir; -CrysisDaye verseydi cocuk
+rem yine CrysisDaye.ps1'e giderdi. -CrysisDaye komutu tum anahtarlariyla CrysisDaye.ps1'de kalir.
+:FAST_CRYSISDAYI
+call :REQUIRE_ADMIN "-CrysisDayi"
+if errorlevel 1 goto :ELEV_HANDLED
+echo.
+if defined ESC (echo !ESC![36m   [FAST-PATH]!ESC![0m CrysisDayi moduler optimizasyon ve guvenlik paketi calistiriliyor...) else (echo   [FAST-PATH] CrysisDayi moduler optimizasyon ve guvenlik paketi calistiriliyor...)
+echo.
+set "KAANUTIL_FWD_ACTION=CrysisDaye"
+goto :FAST_FORWARD
 
 :FAST_VERIFY
 echo.
@@ -443,6 +456,7 @@ echo     -Unattended          Soru sormaz ^(yalniz penceresiz calismalarda^)
 echo.
 echo   HIZLI HIZMET KOMUTLARI ^(ilk arguman olmali; sonrakiler aynen iletilir^):
 echo     -CrysisDaye          CrysisDaye sistem ve ag sertlestirmesini uygular
+echo     -CrysisDayi          CrysisDayi moduler paketini uygular ^(menu secenegi 4^)
 echo     -InstallApps         Uygulama kurulum yoneticisini acar ^(menu secenegi 5^)
 echo     -QuickTweak          Onerilen sistem ve oyun ayarlarini ^(Gaming^) uygular
 echo     -CpuParking          CPU Core Unparking ve gecikme optimizasyonu yapar
@@ -550,13 +564,13 @@ if defined ESC (
     echo !ESC![1;36m   [1]!ESC![0m !ESC![1;37mGUI        !ESC![0m - Grafik Arayuzu Baslat ^(WPF Cockpit^)
     echo !ESC![1;33m   [2]!ESC![0m !ESC![1;37mTUI        !ESC![0m - Terminal Kipine Gec ^(Konsol Menusu^)
     echo !ESC![1;32m   [3]!ESC![0m !ESC![1;37mDRYRUN     !ESC![0m - Simulasyon Kipi ^(Guvenli Test^)
-    echo !ESC![1;35m   [4]!ESC![0m !ESC![1;37mCRYSISDAYE !ESC![0m - CrysisDaye Sistem ve Ag Sertlestirmesini Uygula
+    echo !ESC![1;35m   [4]!ESC![0m !ESC![1;37mCRYSISDAYE !ESC![0m - CrysisDayi Moduler Optimizasyon ve Guvenlik Paketini Uygula
     echo !ESC![1;32m   [5]!ESC![0m !ESC![1;37mUYGULAMA   !ESC![0m - Secili Uygulamalari Winget ile Kur ^(Uygulama Yoneticisi^)
 ) else (
     echo    [1] GUI        - Grafik Arayuzu Baslat ^(WPF Cockpit^)
     echo    [2] TUI        - Terminal Kipine Gec ^(Konsol Menusu^)
     echo    [3] DRYRUN     - Simulasyon Kipi ^(Guvenli Test^)
-    echo    [4] CRYSISDAYE - CrysisDaye Sistem ve Ag Sertlestirmesini Uygula
+    echo    [4] CRYSISDAYE - CrysisDayi Moduler Optimizasyon ve Guvenlik Paketini Uygula
     echo    [5] UYGULAMA   - Secili Uygulamalari Winget ile Kur ^(Uygulama Yoneticisi^)
 )
 echo.
@@ -600,7 +614,7 @@ set "MENUARGS=-DryRun"
 goto :MENU_RUN
 
 :MENU_CRYSISDAYE
-call :FAST_CRYSISDAYE
+call :FAST_CRYSISDAYI
 set "FAST_PATH_HANDLED="
 echo.
 echo   Devam etmek icin bir tusa basin...
