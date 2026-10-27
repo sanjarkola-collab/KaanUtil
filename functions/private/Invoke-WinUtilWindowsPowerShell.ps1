@@ -29,8 +29,11 @@ function Invoke-WinUtilWindowsPowerShell {
     )
 
     if (Test-WinUtilWindowsPowerShellHost) {
+        # The child powershell.exe always started with the default 'Continue'; a caller's 'Stop' must not reach the block
+        $ErrorActionPreference = 'Continue'
         try {
-            $output = @(& $ScriptBlock @ArgumentList)
+            # 2>&1: powershell.exe yolundaki gibi sonlandirici olmayan hatalar da Output'a girer (Sonnet incelemesi)
+            $output = @(& $ScriptBlock @ArgumentList 2>&1)
             return [pscustomobject]@{ Success = $true; Output = $output }
         } catch {
             return [pscustomobject]@{ Success = $false; Output = @($_) }

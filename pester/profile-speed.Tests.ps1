@@ -40,6 +40,7 @@ BeforeAll {
                 if ($Mode -eq 'latency-only' -and $request.HttpMethod -eq 'GET' -and $bytes -eq '0') {
                     $context.Response.StatusCode = 200
                     $context.Response.AddHeader('Server-Timing', 'cfSpeedEdge;dur=1, cfSpeedWorker;dur=2')
+                    $context.Response.AddHeader('CF-RAY', 'a50d6b9efa0fdc33-IST')
                 } else {
                     $context.Response.StatusCode = 429
                 }
@@ -146,6 +147,31 @@ Describe "Invoke-KaanProfileCloudflareSpeed against a rate-limiting server" {
             # 21 latency requests and the one refused transfer; no retries, no upload, no load phase
             @($server.State.Hits | Where-Object { $_ -notlike 'GET */__down 0' }).Count | Should -Be 1
         } finally {
+            Stop-FakeSpeedServer $server
+        }
+    }
+
+    It "does not start the upload load once the download load was refused" {
+        $server = Start-FakeSpeedServer -Mode 'latency-only'
+        try {
+            $result = Invoke-KaanProfileCloudflareSpeed -BaseUri $server.Base -LoadedLatency -SkipBandwidth -LoadSeconds 3 -Quiet
+            $result.RateLimited | Should -BeTrue
+            $result.UploadDeltaMs | Should -BeNullOrEmpty
+            @($server.State.Hits | Where-Object { $_ -like 'POST *' }) | Should -BeNullOrEmpty
+        } finally {
+            Stop-FakeSpeedServer $server
+        }
+    }
+
+    It "reads the data-centre code from CF-RAY under tr-TR (-match lost the I of IST in Windows PowerShell 5.1)" {
+        $server = Start-FakeSpeedServer -Mode 'latency-only'
+        $savedCulture = [System.Threading.Thread]::CurrentThread.CurrentCulture
+        try {
+            [System.Threading.Thread]::CurrentThread.CurrentCulture = [System.Globalization.CultureInfo]::GetCultureInfo('tr-TR')
+            $result = Invoke-KaanProfileCloudflareSpeed -BaseUri $server.Base -SkipBandwidth -Quiet
+            $result.Colo | Should -BeExactly 'IST'
+        } finally {
+            [System.Threading.Thread]::CurrentThread.CurrentCulture = $savedCulture
             Stop-FakeSpeedServer $server
         }
     }
