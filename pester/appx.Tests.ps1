@@ -13,6 +13,10 @@ BeforeAll {
     . (Join-Path $script:repoRoot "functions\public\Invoke-WPFAppxRemoval.ps1")
     . (Join-Path $script:repoRoot "functions\public\Invoke-WPFButton.ps1")
     . (Join-Path $script:repoRoot "functions\private\Test-KaanDryRunBlocked.ps1")
+    . (Join-Path $script:repoRoot "functions\private\Invoke-WinUtilWindowsPowerShell.ps1")
+    # These tests drive the powershell.exe path (PowerShell 7) in either edition; the in-process path
+    # of Windows PowerShell 5.1 has its own tests below
+    function Test-WinUtilWindowsPowerShellHost { $false }
 
     $tokens = $null
     $parseErrors = $null
@@ -137,6 +141,34 @@ Describe "Get-WinUtilInstalledAPPX" {
                 $Component -eq "AppX" -and
                 $Message -eq "Failed to get installed AppX packages: AppX query failed"
         }
+    }
+}
+
+Describe "Invoke-WinUtilWindowsPowerShell" {
+    It "runs the block in this process, with its arguments, when the host already is Windows PowerShell 5.1" {
+        Mock Test-WinUtilWindowsPowerShellHost { $true }
+        Mock powershell.exe { }
+        $run = Invoke-WinUtilWindowsPowerShell -ScriptBlock { "got $($args[0]) and $($args[1])" } -ArgumentList 'a', 'b'
+        $run.Success | Should -BeTrue
+        $run.Output | Should -Be 'got a and b'
+        # Starting powershell.exe from 5.1 cost ~0.4 s per AppX query
+        Should -Invoke -CommandName powershell.exe -Times 0 -Exactly
+    }
+
+    It "reports a block that throws in process as a failure with the error" {
+        Mock Test-WinUtilWindowsPowerShellHost { $true }
+        $run = Invoke-WinUtilWindowsPowerShell -ScriptBlock { throw 'Class not registered' }
+        $run.Success | Should -BeFalse
+        ($run.Output | Out-String) | Should -Match 'Class not registered'
+    }
+
+    It "starts powershell.exe from PowerShell 7 and reads its exit code" {
+        Mock Test-WinUtilWindowsPowerShellHost { $false }
+        Mock powershell.exe { $global:LASTEXITCODE = 3; 'failed' }
+        $run = Invoke-WinUtilWindowsPowerShell -ScriptBlock { 'x' } -ArgumentList 'pkg'
+        $run.Success | Should -BeFalse
+        $run.Output | Should -Be 'failed'
+        Should -Invoke -CommandName powershell.exe -Times 1 -Exactly
     }
 }
 
@@ -370,8 +402,16 @@ Describe "Remove-WinUtilProvisionedAPPX" {
     It "throws after logging child process failures" {
         $source = Get-Content -Path $provisionedSourcePath -Raw
 
-        $source | Should -Match '\$removalOutput = powershell\.exe .* 2>&1'
+        $source | Should -Match 'Invoke-WinUtilWindowsPowerShell -ScriptBlock \$ps5Command -ArgumentList \$PackageList'
         $source | Should -Match 'Write-WinUtilLog -Level "ERROR" -Component "AppX" -Message \$errorMessage'
+
+        # Behaviour, not only text: a failing Windows PowerShell child is logged and thrown. The file's
+        # BeforeAll replaces the function with a stand-in; the real one is defined for this test only.
+        . ([scriptblock]::Create($source))
+        Mock Write-WinUtilLog { }
+        Mock powershell.exe { $global:LASTEXITCODE = 1; 'Class not registered' }
+        { Remove-WinUtilProvisionedAPPX -PackageList @('Example.Package') } | Should -Throw '*Class not registered*'
+        Should -Invoke -CommandName Write-WinUtilLog -Times 1 -Exactly -ParameterFilter { $Level -eq 'ERROR' -and $Message -like '*Class not registered*' }
         $source | Should -Match '(?s)AppX provisioned package removal failed:.*WinUtilErrorReported.*throw \$exception.*AppX provisioned package removal completed\.'
     }
 }

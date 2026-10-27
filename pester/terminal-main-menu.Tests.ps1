@@ -158,6 +158,20 @@ Describe "Terminal entry point" {
             Join-Path $script:repoRoot "functions\public\$name.ps1" | Should -Exist
         }
     }
+
+    It "never ends the console session from a sub-menu" {
+        $offenders = foreach ($file in Get-ChildItem -LiteralPath (Join-Path $script:repoRoot "functions\public") -Filter "Show-Kaan*.ps1") {
+            $ast = [System.Management.Automation.Language.Parser]::ParseFile($file.FullName, [ref]$null, [ref]$null)
+            $exits = $ast.FindAll({ param($node) $node -is [System.Management.Automation.Language.ExitStatementAst] }, $true)
+            foreach ($exitStatement in $exits) { "$($file.Name):$($exitStatement.Extent.StartLineNumber)" }
+        }
+        $offenders | Should -BeNullOrEmpty
+    }
+
+    It "keeps every headless action clause on a line of its own" {
+        $main = Get-Content -LiteralPath (Join-Path $script:repoRoot "scripts\main.ps1") -Raw -Encoding UTF8
+        $main | Should -Not -Match '(?m)^\s*\}[ \t]+"[A-Za-z]+"\s*\{'
+    }
 }
 
 Describe "Security menu Stealer Sentry V2 entry" {

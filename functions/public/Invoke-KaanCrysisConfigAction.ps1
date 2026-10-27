@@ -479,7 +479,8 @@ function Invoke-KaanCrysisConfigAction {
                            "- Sahte Eklentiler: $($summary.ExtensionFindings)`r`n" +
                            "- Obfuskeli Autorun: $($summary.AutorunFindings)`r`n" +
                            "- Şüpheli Görevler: $($summary.ScheduledTaskFindings)`r`n" +
-                           "- Sideload DLL'ler: $($summary.SideloadFindings)"
+                           "- Sideload DLL'ler: $($summary.SideloadFindings)`r`n" +
+                           "- WMI Kalıcılığı: $($summary.WmiFindings)"
                     $icon = if ($summary.CriticalCount -gt 0) { "Warning" } else { "Information" }
                     Show-WinUtilMessage -Message $msg -Title "Stealer Sentry V2" -Button "OK" -Icon $icon | Out-Null
                 }

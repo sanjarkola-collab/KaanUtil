@@ -1,0 +1,27 @@
+{
+  "last_completed_track": "Tracks 1-5 done; Track 3 AppX in-process (PR 9); Track 4 encoding sweep clean",
+  "branch": "feat/stealer-sentry-v2-depth",
+  "open_prs": {
+    "5": "feat/crysisdayi-launcher-py313 - launcher menu [4], Python 3.13 presets",
+    "6": "fix/audit-batch-1 - TUI input fixes, DNS undo, bundled-script read-back",
+    "7": "feat/profile-network-engine - PowerShell profile speed engine and system commands",
+    "8": "feat/stealer-sentry-v2-depth - WMI persistence tier, PersistenceScan false positives",
+    "9": "perf/runspace-ui-audit - AppX/DISM in process on Windows PowerShell 5.1 (477 -> 103 ms)"
+  },
+  "files_modified": [".agent-checkpoint.json"],
+  "current_in_progress_task": "none",
+  "tracks": {
+    "track1_win11_24h2_tweaks": "done: service handlers guard missing services; 24H2 Copilot/Recall/ClickToDo keys present",
+    "track2_stealer_sentry": "done (PR 8)",
+    "track3_runspace_dispatcher": "done: AppX spawns removed on 5.1 (PR 9); direct button handlers checked, driver and security HUD refresh already run in Invoke-WPFRunspace; no UI-thread blocking found",
+    "track4_localization": "done: 489 tracked .ps1/.json/.xaml/.cmd/.md files - 0 invalid UTF-8, 0 BOM-less .ps1 with Turkish text, 0 mojibake",
+    "track5_regression_tests": "done in PR 6"
+  },
+  "next_pending_steps": [
+    "Merge order suggestion: 6, 9, 8, 7, 5 (5 and 6 both add tests to pester/terminal-main-menu.Tests.ps1; 7 and 8 both add this checkpoint file - keep the newest)",
+    "Optional: Invoke-KaanPackageCache opens its runspace pool before the try whose finally disposes it (noted in PR 6)",
+    "Optional: hiz-capraz HUD table formats numbers with InvariantCulture (4.3) while the rest uses tr-TR (4,3)"
+  ],
+  "pester_status": "Every branch: full suite 0 failed (PR 7: 3336, PR 8: 3302, PR 9: 3300 passed; 7 skipped each); Compile.ps1 and Test-KaanIntegrity.ps1 clean",
+  "timestamp": "2026-10-27T02:15:00Z"
+}

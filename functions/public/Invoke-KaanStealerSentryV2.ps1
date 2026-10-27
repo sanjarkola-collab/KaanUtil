@@ -3,7 +3,7 @@
     .SYNOPSIS
         Gelismis InfoStealer/Persistence tespit motorunu calistirir (Stealer Sentry V2).
     .DESCRIPTION
-        Mevcut Invoke-KaanStealerSentry'nin OTESINDE dort yeni tespit katmani saglar:
+        Mevcut Invoke-KaanStealerSentry'nin OTESINDE bes yeni tespit katmani saglar:
 
         1. Sahte Tarayici Eklenti Tarayicisi
            Chrome, Edge ve Brave eklentilerini tarar; asiri genis izinleri,
@@ -20,6 +20,11 @@
         4. DLL Sideloading Kanarya Tespiti
            %TEMP% ve Downloads dizinlerinde bilinen sideloading hedefi DLL'leri,
            imzasiz DLL'leri ve son 7 gunde olusturulmus supheli DLL'leri tespit eder.
+
+        5. WMI Olay Aboneligi Kaliciligi (T1546.003)
+           root\subscription'daki filtre / tuketici / baglama uclulerini cozer; kod calistiran
+           tuketiciler (CommandLine, ActiveScript) kritiktir. Windows'un kendi SCM aboneligi sayilmaz.
+           Yonetici gerektirir (Get-KaanWmiPersistence).
     .PARAMETER DryRun
         Sistem durumunu degistirmeden yalnizca tarama ve raporlama yapar.
     .EXAMPLE
@@ -75,6 +80,7 @@
         ObfuscatedAutoruns     = [System.Collections.Generic.List[PSObject]]::new()
         SuspiciousScheduledTasks = [System.Collections.Generic.List[PSObject]]::new()
         SideloadingCandidates  = [System.Collections.Generic.List[PSObject]]::new()
+        WmiPersistence         = [System.Collections.Generic.List[PSObject]]::new()
         Summary                = $null
     }
 
@@ -86,7 +92,7 @@
     # =========================================================================
     # 1. SAHTE / SUPHELI TARAYICI EKLENTI TARAYICISI
     # =========================================================================
-    Write-KaanUiLog -Level "INFO" -Component "StealerSentryV2" -Message "[1/4] Tarayici eklentileri taranıyor (Chrome, Edge, Brave)..."
+    Write-KaanUiLog -Level "INFO" -Component "StealerSentryV2" -Message "[1/5] Tarayici eklentileri taranıyor (Chrome, Edge, Brave)..."
 
     $browserExtPaths = @{
         'Chrome' = Join-Path $env:LOCALAPPDATA 'Google\Chrome\User Data\Default\Extensions'
@@ -219,7 +225,7 @@
     # =========================================================================
     # 2. OBFUSKELI AUTORUN TESPITI (GELISTIRILMIS)
     # =========================================================================
-    Write-KaanUiLog -Level "INFO" -Component "StealerSentryV2" -Message "[2/4] Kayit defteri autorun girdileri supheli kaliplar icin taraniyor..."
+    Write-KaanUiLog -Level "INFO" -Component "StealerSentryV2" -Message "[2/5] Kayit defteri autorun girdileri supheli kaliplar icin taraniyor..."
 
     $autorunKeys = @(
         'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run',
@@ -307,7 +313,7 @@
     # =========================================================================
     # 3. SUPHELI ZAMANLANMIS GOREV AVCISI
     # =========================================================================
-    Write-KaanUiLog -Level "INFO" -Component "StealerSentryV2" -Message "[3/4] Zamanlanmis gorevler supheli eylemler icin taraniyor..."
+    Write-KaanUiLog -Level "INFO" -Component "StealerSentryV2" -Message "[3/5] Zamanlanmis gorevler supheli eylemler icin taraniyor..."
 
     # Supheli dizin kaliplari - buyuk/kucuk harf duyarsiz
     $suspiciousDirPatterns = @(
@@ -421,7 +427,7 @@
     # =========================================================================
     # 4. DLL SIDELOADING KANARYA TESPITI
     # =========================================================================
-    Write-KaanUiLog -Level "INFO" -Component "StealerSentryV2" -Message "[4/4] DLL sideloading kanaryalari ve imzasiz DLL'ler taraniyor..."
+    Write-KaanUiLog -Level "INFO" -Component "StealerSentryV2" -Message "[4/5] DLL sideloading kanaryalari ve imzasiz DLL'ler taraniyor..."
 
     # Bilinen sideloading hedefi DLL isimleri (buyuk/kucuk harf duyarsiz karsilastirilir)
     $knownSideloadTargets = @(
@@ -531,19 +537,41 @@
     }
 
     # =========================================================================
+    # 5. WMI OLAY ABONELIGI KALICILIGI (T1546.003)
+    # =========================================================================
+    # Filtre + tuketici + baglama uclusu; dosyasiz calistigi icin autorun ve gorev taramalari gormez.
+    # root\subscription yalniz yoneticiye acik: yonetici degilse bulgu yoktur ve bu bildirilir.
+    Write-KaanUiLog -Level "INFO" -Component "StealerSentryV2" -Message "[5/5] WMI olay aboneligi kaliciligi taraniyor (T1546.003)..."
+    foreach ($wmi in @(Get-KaanWmiPersistence)) {
+        $report.WmiPersistence.Add($wmi)
+        $target = if ($wmi.Kind -eq 'Binding') { "$($wmi.Filter) -> $($wmi.ConsumerClass):$($wmi.Consumer)" } else { "$($wmi.ConsumerClass):$($wmi.Consumer) (baglanmamis)" }
+        $action = if ($wmi.Action) { " | $($wmi.Action)" } else { '' }
+        Write-KaanSentryFinding -Category 'WMI-Kalicilik' -Message "$target$action" -Risk $wmi.RiskLevel
+    }
+    if ($report.WmiPersistence.Count -eq 0) {
+        $isAdmin = (New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+        if ($isAdmin) {
+            Write-KaanSentryFinding -Category 'WMI-Kalicilik' -Message 'Supheli WMI olay aboneligi yok.' -Risk 'Clean'
+        } else {
+            Write-KaanSentryFinding -Category 'WMI-Kalicilik' -Message 'root\subscription yalniz yoneticiye acik; WMI kaliciligi taranamadi.' -Risk 'Info'
+        }
+    }
+
+    # =========================================================================
     # OZET RAPOR
     # =========================================================================
     $totalCritical = 0
     $totalSuspicious = 0
 
-    foreach ($collection in @($report.SuspiciousExtensions, $report.ObfuscatedAutoruns, $report.SuspiciousScheduledTasks, $report.SideloadingCandidates)) {
+    foreach ($collection in @($report.SuspiciousExtensions, $report.ObfuscatedAutoruns, $report.SuspiciousScheduledTasks, $report.SideloadingCandidates, $report.WmiPersistence)) {
         foreach ($item in $collection) {
             if ($item.RiskLevel -eq 'Critical') { $totalCritical++ }
             elseif ($item.RiskLevel -eq 'Suspicious') { $totalSuspicious++ }
         }
     }
     $totalFindings = $report.SuspiciousExtensions.Count + $report.ObfuscatedAutoruns.Count +
-                     $report.SuspiciousScheduledTasks.Count + $report.SideloadingCandidates.Count
+                     $report.SuspiciousScheduledTasks.Count + $report.SideloadingCandidates.Count +
+                     $report.WmiPersistence.Count
 
     $report.Summary = [PSCustomObject]@{
         TotalFindings         = $totalFindings
@@ -553,6 +581,7 @@
         AutorunFindings       = $report.ObfuscatedAutoruns.Count
         ScheduledTaskFindings = $report.SuspiciousScheduledTasks.Count
         SideloadFindings      = $report.SideloadingCandidates.Count
+        WmiFindings           = $report.WmiPersistence.Count
     }
 
     Write-Host ""
@@ -572,13 +601,15 @@
     Write-Host "  Autorun Bulgulari     : $($report.ObfuscatedAutoruns.Count)" -ForegroundColor White
     Write-Host "  Zam.Gorev Bulgulari   : $($report.SuspiciousScheduledTasks.Count)" -ForegroundColor White
     Write-Host "  DLL Sideload Bulgulari: $($report.SideloadingCandidates.Count)" -ForegroundColor White
+    Write-Host "  WMI Kalicilik Bulgusu : $($report.WmiPersistence.Count)" -ForegroundColor White
     Write-Host "  =============================================" -ForegroundColor Cyan
     Write-Host ""
 
-    $summaryMsg = "Stealer Sentry V2 Tamamlandi. Toplam: {0} bulgu (Kritik: {1}, Supheli: {2}) | Eklenti: {3}, Autorun: {4}, ZamGorev: {5}, DLL: {6}" -f `
+    $summaryMsg = "Stealer Sentry V2 Tamamlandi. Toplam: {0} bulgu (Kritik: {1}, Supheli: {2}) | Eklenti: {3}, Autorun: {4}, ZamGorev: {5}, DLL: {6}, WMI: {7}" -f `
         $totalFindings, $totalCritical, $totalSuspicious,
         $report.SuspiciousExtensions.Count, $report.ObfuscatedAutoruns.Count,
-        $report.SuspiciousScheduledTasks.Count, $report.SideloadingCandidates.Count
+        $report.SuspiciousScheduledTasks.Count, $report.SideloadingCandidates.Count,
+        $report.WmiPersistence.Count
 
     Write-KaanUiLog -Level "SUCCESS" -Component "StealerSentryV2" -Message $summaryMsg
 

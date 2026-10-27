@@ -215,6 +215,24 @@ Describe "KaanUtil-Baslat.cmd" {
         [regex]::Matches($script:launcherText, 'net\.exe" session').Count | Should -Be 1
         $script:launcherText | Should -Match '(?s):ADMIN_PROBE\s+if exist "%SYS%\\fltMC\.exe"'
     }
+
+    It "sends menu [4] to the modular CrysisDayi engine through its own elevation token" {
+        $script:launcherText | Should -Match '(?m)^:MENU_CRYSISDAYE\r?\ncall :FAST_CRYSISDAYI\r?$'
+        $script:launcherText | Should -Match '(?m)^if /i "!FIRSTARG!"=="-CrysisDayi" goto :FAST_CRYSISDAYI\r?$'
+        $block = [regex]::Match($script:launcherText, '(?ms)^:FAST_CRYSISDAYI\r?\n(.*?)^goto :FAST_FORWARD').Groups[1].Value
+        $block | Should -Match 'call :REQUIRE_ADMIN "-CrysisDayi"'
+        $block | Should -Match 'set "KAANUTIL_FWD_ACTION=CrysisDaye"'
+    }
+
+    It "keeps the -CrysisDaye command on CrysisDaye.ps1 and its full switch set" {
+        $script:launcherText | Should -Match '(?m)^if /i "!FIRSTARG!"=="-CrysisDaye" goto :FAST_CRYSISDAYE\r?$'
+        $script:launcherText | Should -Match 'set "CRYSISDAYE_PS1=!LAUNCHER_DIR!CrysisDaye\.ps1"'
+    }
+
+    It "lists -CrysisDayi in -Help" {
+        $result = Invoke-KaanBaslat -ArgumentText '-Help'
+        $result.Text | Should -Match '-CrysisDayi\s+CrysisDayi moduler paketini uygular'
+    }
 }
 
 Describe "scripts/start.ps1 elevation relaunch" {
