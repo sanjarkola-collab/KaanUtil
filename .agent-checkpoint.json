@@ -1,29 +1,27 @@
 {
-  "last_completed_track": "PowerShell profile (assets/KaanProfile.ps1): network engine, system commands, tests",
-  "branch": "feat/profile-network-engine",
-  "open_prs": {
-    "5": "feat/crysisdayi-launcher-py313 - launcher menu [4] -> modular CrysisDayi, Python 3.13 presets",
-    "6": "fix/audit-batch-1 - TUI numeric/closed-input fixes, DNS undo, bundled-script read-back, telemetry config"
+  "last_completed_track": "All tracks done; PRs 5, 8, 9 merged to master; 6 and 7 updated with master",
+  "branch": "master",
+  "merged_prs": {
+    "5": "launcher menu [4] -> modular CrysisDayi, Python 3.13 presets",
+    "8": "WMI persistence tier in Stealer Sentry V2, PersistenceScan false positives",
+    "9": "AppX/DISM in process on Windows PowerShell 5.1 (477 -> 103 ms)"
   },
-  "files_modified": [
-    "assets/KaanProfile.ps1",
-    "pester/profile-speed.Tests.ps1",
-    "pester/profile-system.Tests.ps1"
-  ],
-  "current_in_progress_task": "none - profile batch committed; Track 1 (24H2 tweaks) audit started",
+  "open_prs": {
+    "6": "fix/audit-batch-1 - TUI input fixes, DNS undo, bundled-script read-back, package-cache cleanup",
+    "7": "feat/profile-network-engine - PowerShell profile speed engine and system commands"
+  },
+  "files_modified": [".agent-checkpoint.json"],
+  "current_in_progress_task": "Merge 6 and 7 once their CI is green",
   "tracks": {
-    "track1_win11_24h2_tweaks": "in progress: service handlers (Set-KaanService, Set-WinUtilService) already skip missing services; Copilot/Recall/ClickToDo 24H2 keys present (AllowRecallEnablement, DisableClickToDo, Copilot appx removal). Remaining: per-key deprecation research, undo reciprocity spot-check beyond pester/tweak-undo-coverage.Tests.ps1",
-    "track2_stealer_sentry": "pending: V2 WMI event consumers, encoded-PowerShell scheduled tasks, extension <all_urls> manifests",
-    "track3_runspace_dispatcher": "pending: external powershell.exe -Command spawns, UI-blocking network calls",
-    "track4_localization": "pending: encoding sweep of .ps1/.json for mojibake",
-    "track5_regression_tests": "done: stdin closure (13 menus), locked read-back, DNS record cleanup failure - in PR 6"
+    "track1_win11_24h2_tweaks": "done",
+    "track2_stealer_sentry": "done (merged, PR 8)",
+    "track3_runspace_dispatcher": "done (merged, PR 9); no UI-thread blocking found in direct handlers",
+    "track4_localization": "done: 0 invalid UTF-8, 0 BOM-less .ps1 with Turkish text, 0 mojibake in 489 files",
+    "track5_regression_tests": "done (PR 6)"
   },
   "next_pending_steps": [
-    "Open PR for feat/profile-network-engine",
-    "Track 1: research deprecated 24H2/25H2 policy paths key by key",
-    "Track 2: extend Invoke-KaanStealerSentryV2 detections with structured, exception-free results",
-    "Track 3: find in-process alternatives to spawned powershell.exe"
+    "Merge PR 6 and PR 7 after CI passes"
   ],
-  "pester_status": "Full suite: 3336 passed, 0 failed, 7 skipped; Compile.ps1 and Test-KaanIntegrity.ps1 clean",
-  "timestamp": "2026-10-27T00:30:00Z"
+  "pester_status": "master + PR 7 merged locally: 3352 passed, 0 failed, 7 skipped; Compile.ps1 and Test-KaanIntegrity.ps1 clean",
+  "timestamp": "2026-10-27T18:05:00Z"
 }

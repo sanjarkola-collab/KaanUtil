@@ -86,6 +86,13 @@
     # ---------- 2. Image File Execution Options Debugger (T1546.012) ----------
     # Bu anahtarin altindaki "Debugger" degeri, hedef exe yerine baska bir program
     # calistirir. Mesru kullanimi nadirdir; her bulgu incelenmelidir.
+    # IFEO 64/32 bit gorunumlerde paylasilan bir anahtardir: Wow6432Node ayni degeri yansitir ve her kayit
+    # iki kez listeleniyordu. Debugger=systray.exe (bos is yapan Windows programi) bir programin
+    # calismasini ENGELLEMENIN bilinen yoludur (temizlik araclari Office'in ai.exe'si icin kullanir);
+    # arka kapi degil inceleme bulgusudur. Yalniz ciplak ad ya da System32 yolu sayilir: baska bir
+    # klasordeki systray.exe adli program hala yuksek risktir.
+    $seenIfeo = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+    $ifeoBlockers = @('systray.exe', (Join-Path $env:SystemRoot 'System32\systray.exe'), '%SystemRoot%\System32\systray.exe', '%windir%\System32\systray.exe')
     foreach ($ifeoRoot in @(
         'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options',
         'HKLM:\SOFTWARE\Wow6432Node\Microsoft\Windows NT\CurrentVersion\Image File Execution Options'
@@ -94,7 +101,15 @@
             if (-not (Test-Path -LiteralPath $ifeoRoot)) { continue }
             Get-ChildItem -LiteralPath $ifeoRoot -ErrorAction Stop | ForEach-Object {
                 $dbg = (Get-ItemProperty -LiteralPath $_.PSPath -Name 'Debugger' -ErrorAction SilentlyContinue).Debugger
-                if ($dbg) { Add-KaanFinding 'IFEO Debugger (T1546.012)' $_.PSPath $_.PSChildName $dbg 'high' }
+                if (-not $dbg) { return }
+                if (-not $seenIfeo.Add("$($_.PSChildName)|$dbg")) { return }
+                $target = ([string]$dbg).Trim().Trim('"')
+                $isBlocker = @($ifeoBlockers | Where-Object { [string]::Equals($_, $target, [StringComparison]::OrdinalIgnoreCase) }).Count -gt 0
+                if ($isBlocker) {
+                    Add-KaanFinding 'IFEO Engelleme (T1546.012)' $_.PSPath $_.PSChildName "$dbg (programin calismasi engellenmis)" 'review'
+                } else {
+                    Add-KaanFinding 'IFEO Debugger (T1546.012)' $_.PSPath $_.PSChildName $dbg 'high'
+                }
             }
         } catch {
             Write-KaanUiLog -Level "DEBUG" -Component "Persistence" -Message "IFEO okunamadi: $($_.Exception.Message)"
@@ -178,26 +193,15 @@
     }
 
     # ---------- 7. WMI olay aboneligi (T1546.003) ----------
-    # Kalici WMI backdoor'lari __EventFilter + Consumer + Binding UCLUSUNDEN olusur.
-    foreach ($wmiClass in @('__EventFilter', 'CommandLineEventConsumer', 'ActiveScriptEventConsumer', '__FilterToConsumerBinding')) {
-        try {
-            $items = @(Get-CimInstance -Namespace 'root\subscription' -ClassName $wmiClass -ErrorAction Stop)
-            foreach ($item in $items) {
-                $name = if ($item.Name) { [string]$item.Name } else { 'Binding' }
-                $detail = switch ($wmiClass) {
-                    '__EventFilter'              { [string]$item.Query }
-                    'CommandLineEventConsumer'   { [string]$item.CommandLineTemplate }
-                    'ActiveScriptEventConsumer'  { [string]$item.ScriptText }
-                    default                      { [string]$item.Filter }
-                }
-                # SCM Event Log Consumer Windows'un kendi varsayilanidir.
-                $risk = if ($name -match 'SCM Event') { 'info' } else { 'high' }
-                if ($risk -eq 'info' -and -not $IncludeLowSignal) { continue }
-                Add-KaanFinding "WMI $wmiClass (T1546.003)" 'root\subscription' $name $detail $risk
-            }
-        } catch {
-            Write-KaanUiLog -Level "DEBUG" -Component "Persistence" -Message "WMI $wmiClass okunamadi: $($_.Exception.Message)"
-        }
+    # Kalici WMI backdoor'lari __EventFilter + Consumer + Binding UCLUSUNDEN olusur; uclu Get-KaanWmiPersistence'ta
+    # cozulur. Eskiden yalniz ada bakiliyordu: Windows'un kendi SCM baglamasinin Name'i bos oldugu icin 'Binding'
+    # adiyla her yonetici taramasinda YUKSEK riskli arka kapi raporlaniyordu (olculdu). Tek basina bir filtre
+    # hicbir sey calistiramaz, artik bulgu sayilmaz; baglanmamis calistirilabilir tuketiciler sayilir.
+    foreach ($wmi in @(Get-KaanWmiPersistence -IncludeInfo:$IncludeLowSignal)) {
+        $risk = if ($wmi.RiskLevel -eq 'Info') { 'info' } else { 'high' }
+        $name = if ($wmi.Kind -eq 'Binding') { "$($wmi.Filter) -> $($wmi.Consumer)" } else { [string]$wmi.Consumer }
+        $detail = @($wmi.Query, $wmi.Action | Where-Object { -not [string]::IsNullOrWhiteSpace([string]$_) }) -join ' | '
+        Add-KaanFinding "WMI $($wmi.ConsumerClass) (T1546.003)" 'root\subscription' $name $detail $risk
     }
 
     # ---------- 8. Baslangic klasorleri ----------

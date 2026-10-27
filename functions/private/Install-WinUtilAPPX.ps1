@@ -53,8 +53,9 @@ function Install-WinUtilAPPX {
         }
     }
 
-    $manifestOutput = powershell.exe -NoProfile -NonInteractive -Command $ps5Command -args $Name 2>&1
-    if ($LASTEXITCODE -eq 0 -and $null -ne $manifestOutput) {
+    $run = Invoke-WinUtilWindowsPowerShell -ScriptBlock $ps5Command -ArgumentList $Name
+    $manifestOutput = if ($run.Output.Count -gt 0) { $run.Output } else { $null }
+    if ($run.Success -and $null -ne $manifestOutput) {
         $manifestPath = ($manifestOutput | Select-Object -Last 1).ToString().Trim()
         if (-not [string]::IsNullOrWhiteSpace($manifestPath)) {
             Write-WinUtilLog -Component "AppX" -Message "Registered local AppX manifest for $Name`: $manifestPath"
@@ -69,7 +70,7 @@ function Install-WinUtilAPPX {
         }
     }
 
-    if ($LASTEXITCODE -ne 0) {
+    if (-not $run.Success) {
         $failureDetails = ($manifestOutput | Out-String).Trim()
         Write-WinUtilLog -Level "WARN" -Component "AppX" -Message "Local AppX registration failed for $Name`: $failureDetails"
     }

@@ -50,8 +50,9 @@ function Remove-WinUtilProvisionedAPPX {
         }
     }
 
-    $removalOutput = powershell.exe -NoProfile -NonInteractive -Command $ps5Command -args $PackageList 2>&1
-    if ($LASTEXITCODE -ne 0 -or $null -ne $removalOutput) {
+    $run = Invoke-WinUtilWindowsPowerShell -ScriptBlock $ps5Command -ArgumentList $PackageList
+    $removalOutput = if ($run.Output.Count -gt 0) { $run.Output } else { $null }
+    if (-not $run.Success -or $null -ne $removalOutput) {
         $failureDetails = ($removalOutput | Out-String).Trim()
         $errorMessage = "AppX provisioned package removal failed: $failureDetails"
         Write-WinUtilLog -Level "ERROR" -Component "AppX" -Message $errorMessage
