@@ -1,4 +1,4 @@
-function Get-KaanInterruptAffinity {
+﻿function Get-KaanInterruptAffinity {
     <#
     .SYNOPSIS
         Scans PCI devices (GPU and Network Adapters) and queries their hardware IRQ CPU Affinity policy.
@@ -15,14 +15,15 @@ function Get-KaanInterruptAffinity {
     if (-not (Test-Path -LiteralPath $pciBase)) { return @() }
 
     # GPU ve Ag Bagdastiricilarini bul
-    $adapters = Get-CimInstance Win32_NetworkAdapter -ErrorAction SilentlyContinue | Where-Object { $_.PNPDeviceID -like "PCI\*" -and $_.PhysicalAdapter -eq $true }
-    $gpus = Get-CimInstance Win32_VideoController -ErrorAction SilentlyContinue | Where-Object { $_.PNPDeviceID -like "PCI\*" }
+    $adapters = @(Get-CimInstance Win32_NetworkAdapter -ErrorAction SilentlyContinue | Where-Object { $_.PNPDeviceID -like "PCI\*" -and $_.PhysicalAdapter -eq $true })
+    $gpus = @(Get-CimInstance Win32_VideoController -ErrorAction SilentlyContinue | Where-Object { $_.PNPDeviceID -like "PCI\*" })
 
     $allDevices = @()
-    foreach ($a in $adapters) { $allDevices += [pscustomobject]@{ Type = "NIC"; Name = $a.Name; PnpId = $a.PNPDeviceID } }
-    foreach ($g in $gpus) { $allDevices += [pscustomobject]@{ Type = "GPU"; Name = $g.Name; PnpId = $g.PNPDeviceID } }
+    foreach ($a in $adapters) { if ($a -and $a.PNPDeviceID) { $allDevices += [pscustomobject]@{ Type = "NIC"; Name = $a.Name; PnpId = $a.PNPDeviceID } } }
+    foreach ($g in $gpus) { if ($g -and $g.PNPDeviceID) { $allDevices += [pscustomobject]@{ Type = "GPU"; Name = $g.Name; PnpId = $g.PNPDeviceID } } }
 
     foreach ($dev in $allDevices) {
+        if ([string]::IsNullOrWhiteSpace($dev.PnpId)) { continue }
         $cleanPnp = $dev.PnpId.Replace("PCI\", "")
         $affPath = "$pciBase\$cleanPnp\Device Parameters\Interrupt Management\Affinity Policy"
 

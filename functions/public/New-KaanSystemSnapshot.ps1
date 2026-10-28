@@ -159,7 +159,7 @@
     $networkAdapterProps = @()
     try {
         $targetProps = @('*RSS*', '*RSC*', '*EEE*', '*Energy Efficient*', '*Interrupt Moderation*', '*Flow Control*')
-        $adapters = Get-NetAdapter -Physical -ErrorAction SilentlyContinue | Where-Object { $_.Status -eq 'Up' }
+        $adapters = @(Get-NetAdapter -Physical -ErrorAction SilentlyContinue | Where-Object { $_.Status -eq 'Up' })
         foreach ($adapter in $adapters) {
             $advProps = @()
             foreach ($pattern in $targetProps) {
@@ -304,7 +304,14 @@
         TimestampUtc       = [DateTime]::UtcNow.ToString("o")
         ComputerName       = $env:COMPUTERNAME
         OsVersion          = [Environment]::OSVersion.VersionString
-        OsBuild            = (Get-CimInstance -ClassName Win32_OperatingSystem -ErrorAction SilentlyContinue).BuildNumber
+        OsBuild            = $(
+            try {
+                $cv = Get-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion' -ErrorAction SilentlyContinue
+                if ($cv -and $cv.CurrentBuildNumber) { [int]$cv.CurrentBuildNumber } else { (Get-CimInstance -ClassName Win32_OperatingSystem -ErrorAction SilentlyContinue).BuildNumber }
+            } catch {
+                (Get-CimInstance -ClassName Win32_OperatingSystem -ErrorAction SilentlyContinue).BuildNumber
+            }
+        )
         KaanUtilVersion    = $kaanVersion
         RegistryKeys       = $registryKeys
         BcdSettings        = $bcdSettings

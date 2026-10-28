@@ -89,10 +89,10 @@
                                         "category":  "Temel İnce Ayarlar",
                                         "panel":  "1",
                                         "InvokeScript":  [
-                                                             "icacls \"$Env:LocalAppData\\Packages\\Microsoft.WindowsStore_8wekyb3d8bbwe\\LocalState\\store.db\" /deny *S-1-1-0:F"
+                                                             "if (Test-Path \"$Env:LocalAppData\\Packages\\Microsoft.WindowsStore_8wekyb3d8bbwe\\LocalState\\store.db\") { icacls \"$Env:LocalAppData\\Packages\\Microsoft.WindowsStore_8wekyb3d8bbwe\\LocalState\\store.db\" /deny *S-1-1-0:F }"
                                                          ],
                                         "UndoScript":  [
-                                                           "icacls \"$Env:LocalAppData\\Packages\\Microsoft.WindowsStore_8wekyb3d8bbwe\\LocalState\\store.db\" /remove:d *S-1-1-0"
+                                                           "if (Test-Path \"$Env:LocalAppData\\Packages\\Microsoft.WindowsStore_8wekyb3d8bbwe\\LocalState\\store.db\") { icacls \"$Env:LocalAppData\\Packages\\Microsoft.WindowsStore_8wekyb3d8bbwe\\LocalState\\store.db\" /remove:d *S-1-1-0 }"
                                                        ]
                                     },
     "WPFTweaksLocation":  {
@@ -159,7 +159,7 @@
                                               }
                                           ],
                               "InvokeScript":  [
-                                                   "\r\n      $Memory = (Get-CimInstance Win32_PhysicalMemory | Measure-Object Capacity -Sum).Sum / 1KB\r\n      Set-ItemProperty -Path \"HKLM:\\SYSTEM\\CurrentControlSet\\Control\" -Name SvcHostSplitThresholdInKB -Value $Memory\r\n      "
+                                                   "\r\n      $Memory = (Get-CimInstance Win32_PhysicalMemory -ErrorAction SilentlyContinue | Measure-Object Capacity -Sum).Sum / 1KB\r\n      if ($Memory -gt 0) {\r\n          Set-ItemProperty -Path \"HKLM:\\SYSTEM\\CurrentControlSet\\Control\" -Name SvcHostSplitThresholdInKB -Value ([int]$Memory) -Type DWord\r\n      }\r\n      "
                                                ],
                               "UndoScript": [
                                   "\r\n      # Windows default is 0x380000 (3670016 KB); the decimal 380000 is not the default\r\n      Set-ItemProperty -Path \"HKLM:\\SYSTEM\\CurrentControlSet\\Control\" -Name SvcHostSplitThresholdInKB -Value 3670016 -Type DWord\r\n      "
@@ -559,7 +559,7 @@
                                 "category":  "z__Gelişmiş Ayarlar - DİKKAT",
                                 "panel":  "1",
                                 "InvokeScript":  [
-                                                     "\r\n      $Path = Resolve-Path -Path \"$Env:ProgramFiles (x86)\\Microsoft\\Edge\\Application\\*\\Installer\\setup.exe\" | Select-Object -Last 1\r\n\r\n      if (Test-Path $Path) {\r\n          New-Item -Path \"$Env:SystemRoot\\SystemApps\\Microsoft.MicrosoftEdge_8wekyb3d8bbwe\\MicrosoftEdge.exe\" -Force\r\n          Start-Process -FilePath $Path -ArgumentList \"--uninstall --system-level --force-uninstall --delete-profile\" -Wait\r\n          Write-Host \"Microsoft Edge was removed\"\r\n      } else {\r\n          Write-Host \"Microsoft Edge is not installed\"\r\n      }\r\n      "
+                                                     "\r\n      $Path = Resolve-Path -Path \"$Env:ProgramFiles (x86)\\Microsoft\\Edge\\Application\\*\\Installer\\setup.exe\" -ErrorAction SilentlyContinue | Select-Object -Last 1\r\n\r\n      if ($Path -and (Test-Path -LiteralPath $Path)) {\r\n          New-Item -Path \"$Env:SystemRoot\\SystemApps\\Microsoft.MicrosoftEdge_8wekyb3d8bbwe\\MicrosoftEdge.exe\" -Force\r\n          Start-Process -FilePath $Path -ArgumentList \"--uninstall --system-level --force-uninstall --delete-profile\" -Wait\r\n          Write-Host \"Microsoft Edge was removed\"\r\n      } else {\r\n          Write-Host \"Microsoft Edge is not installed\"\r\n      }\r\n      "
                                                  ],
                                 "UndoScript":  [
                                                    "\r\n      Write-Host \"Installing Microsoft Edge...\"\r\n      winget install Microsoft.Edge --source winget\r\n      "
@@ -571,7 +571,7 @@
                                       "category":  "Temel İnce Ayarlar",
                                       "panel":  "1",
                                       "InvokeScript":  [
-                                                           "Disable-BitLocker -MountPoint $Env:SystemDrive"
+                                                           "Disable-BitLocker -MountPoint $Env:SystemDrive -ErrorAction SilentlyContinue"
                                                        ],
                                       "UndoScript":  [
                                                          "\r\n      # Re-encrypting needs a protector and a recovery key the user has saved; a silent Enable-BitLocker\r\n      # cannot bind without a protector switch, and one that created a recovery password nobody\r\n      # saw would risk the data. Windows' own wizard makes the user back the key up.\r\n      Write-Host \"BitLocker yeniden etkinlestirme, kurtarma anahtari yedeklenerek Windows sihirbazindan yapilir; BitLocker Surucu Sifrelemesi paneli aciliyor.\"\r\n      Start-Process -FilePath \"$Env:SystemRoot\\System32\\control.exe\" -ArgumentList '/name Microsoft.BitLockerDriveEncryption'\r\n      "
@@ -598,7 +598,7 @@
                                     "category":  "z__Gelişmiş Ayarlar - DİKKAT",
                                     "panel":  "1",
                                     "InvokeScript":  [
-                                                         "\r\n      # Deny permission to remove OneDrive folder\r\n      icacls $Env:OneDrive /deny \"*S-1-5-32-544:(D,DC)\"\r\n\r\n      Write-Host \"Uninstalling OneDrive...\"\r\n      Start-Process -FilePath (Join-Path $Env:SystemRoot \"System32\\OneDriveSetup.exe\") -ArgumentList \u0027/uninstall\u0027 -Wait\r\n\r\n      # Some of OneDrive files use explorer, and OneDrive uses FileCoAuth\r\n      Write-Host \"Removing leftover OneDrive Files...\"\r\n\r\n      Stop-Process -Name FileCoAuth,Explorer\r\n\r\n      Remove-Item \"$Env:LocalAppData\\Microsoft\\OneDrive\" -Recurse -Force\r\n      Remove-Item \"$Env:ProgramData\\Microsoft OneDrive\" -Recurse -Force\r\n\r\n      # Remove the temporary deny entry again (a grant would leave the deny in place)\r\n      icacls $Env:OneDrive /remove:d *S-1-5-32-544\r\n\r\n      if (-not (Get-ChildItem -Path $Env:OneDrive)) {\r\n          Remove-Item -Path $Env:OneDrive -Recurse\r\n          [Environment]::SetEnvironmentVariable(\u0027OneDrive\u0027, $null, \u0027User\u0027)\r\n      }\r\n\r\n      # Disable OneSyncSvc\r\n      Set-Service -Name OneSyncSvc -StartupType Disabled -ErrorAction SilentlyContinue\r\n      "
+                                                         "\r\n      # Deny permission to remove OneDrive folder\r\n      if ($Env:OneDrive -and (Test-Path -LiteralPath $Env:OneDrive)) {\r\n          icacls $Env:OneDrive /deny \"*S-1-5-32-544:(D,DC)\"\r\n      }\r\n\r\n      Write-Host \"Uninstalling OneDrive...\"\r\n      $oneDriveSetup = Join-Path $Env:SystemRoot \"System32\\OneDriveSetup.exe\"\r\n      if (Test-Path -LiteralPath $oneDriveSetup) {\r\n          Start-Process -FilePath $oneDriveSetup -ArgumentList \u0027/uninstall\u0027 -Wait\r\n      }\r\n\r\n      # Some of OneDrive files use explorer, and OneDrive uses FileCoAuth\r\n      Write-Host \"Removing leftover OneDrive Files...\"\r\n\r\n      Stop-Process -Name FileCoAuth,Explorer -Force -ErrorAction SilentlyContinue\r\n\r\n      Remove-Item \"$Env:LocalAppData\\Microsoft\\OneDrive\" -Recurse -Force -ErrorAction SilentlyContinue\r\n      Remove-Item \"$Env:ProgramData\\Microsoft OneDrive\" -Recurse -Force -ErrorAction SilentlyContinue\r\n\r\n      # Remove the temporary deny entry again (a grant would leave the deny in place)\r\n      if ($Env:OneDrive -and (Test-Path -LiteralPath $Env:OneDrive)) {\r\n          icacls $Env:OneDrive /remove:d *S-1-5-32-544\r\n          if (-not (Get-ChildItem -Path $Env:OneDrive -ErrorAction SilentlyContinue)) {\r\n              Remove-Item -Path $Env:OneDrive -Recurse -Force -ErrorAction SilentlyContinue\r\n              [Environment]::SetEnvironmentVariable(\u0027OneDrive\u0027, $null, \u0027User\u0027)\r\n          }\r\n      }\r\n\r\n      # Disable OneSyncSvc\r\n      Set-Service -Name OneSyncSvc -StartupType Disabled -ErrorAction SilentlyContinue\r\n      "
                                                      ],
                                     "UndoScript":  [
                                                        "\r\n      Write-Host \"Installing OneDrive\"\r\n      winget install Microsoft.Onedrive --source winget\r\n\r\n      # Enabled OneSyncSvc\r\n      Set-Service -Name OneSyncSvc -StartupType Automatic -ErrorAction SilentlyContinue\r\n      "
@@ -842,10 +842,10 @@
                                                  }
                                              ],
                                 "InvokeScript":  [
-                                                     "\r\n      $RazerPath = \"$Env:SystemRoot\\Installer\\Razer\"\r\n\r\n      if (Test-Path $RazerPath) {\r\n        Remove-Item $RazerPath\\* -Recurse -Force\r\n      } else {\r\n        New-Item -Path $RazerPath -ItemType Directory\r\n      }\r\n\r\n      icacls $RazerPath /deny \"*S-1-1-0:(W)\"\r\n      "
+                                                     "\r\n      $RazerPath = \"$Env:SystemRoot\\Installer\\Razer\"\r\n\r\n      if (Test-Path $RazerPath) {\r\n        Remove-Item $RazerPath\\* -Recurse -Force -ErrorAction SilentlyContinue\r\n      } else {\r\n        New-Item -Path $RazerPath -ItemType Directory\r\n      }\r\n\r\n      icacls $RazerPath /deny \"*S-1-1-0:(W)\"\r\n      "
                                                  ],
                                 "UndoScript":  [
-                                                   "\r\n      icacls \"$Env:SystemRoot\\Installer\\Razer\" /remove:d *S-1-1-0\r\n      "
+                                                   "\r\n      if (Test-Path -LiteralPath \"$Env:SystemRoot\\Installer\\Razer\") {\r\n          icacls \"$Env:SystemRoot\\Installer\\Razer\" /remove:d *S-1-1-0\r\n      }\r\n      "
                                                ]
                             },
     "WPFTweaksDisableNotifications":  {
@@ -934,10 +934,10 @@
                                  "category":  "z__Gelişmiş Ayarlar - DİKKAT",
                                  "panel":  "1",
                                  "InvokeScript":  [
-                                                      "Disable-NetAdapterBinding -Name * -ComponentID ms_tcpip6"
+                                                      "Disable-NetAdapterBinding -Name * -ComponentID ms_tcpip6 -ErrorAction SilentlyContinue"
                                                   ],
                                  "UndoScript":  [
-                                                    "Enable-NetAdapterBinding -Name * -ComponentID ms_tcpip6"
+                                                    "Enable-NetAdapterBinding -Name * -ComponentID ms_tcpip6 -ErrorAction SilentlyContinue"
                                                 ]
                              },
     "WPFTweaksDisableBGapps":  {
@@ -961,10 +961,10 @@
                                                   "category":  "Temel İnce Ayarlar",
                                                   "panel":  "1",
                                                   "InvokeScript":  [
-                                                                       "\r\n      # Previously detected folders\r\n      $bags = \"HKCU:\\Software\\Classes\\Local Settings\\Software\\Microsoft\\Windows\\Shell\\Bags\"\r\n\r\n      # Folder types lookup table\r\n      $bagMRU = \"HKCU:\\Software\\Classes\\Local Settings\\Software\\Microsoft\\Windows\\Shell\\BagMRU\"\r\n\r\n      # Flush Explorer view database\r\n      Remove-Item -Path $bags -Recurse -Force\r\n      Write-Host \"Removed $bags\"\r\n\r\n      Remove-Item -Path $bagMRU -Recurse -Force\r\n      Write-Host \"Removed $bagMRU\"\r\n\r\n      # Every folder\r\n      $allFolders = \"HKCU:\\Software\\Classes\\Local Settings\\Software\\Microsoft\\Windows\\Shell\\Bags\\AllFolders\\Shell\"\r\n\r\n      if (!(Test-Path $allFolders)) {\r\n        New-Item -Path $allFolders -Force\r\n        Write-Host \"Created $allFolders\"\r\n      }\r\n\r\n      # Generic view\r\n      New-ItemProperty -Path $allFolders -Name \"FolderType\" -Value \"NotSpecified\" -PropertyType String -Force\r\n      Write-Host \"Set FolderType to NotSpecified\"\r\n\r\n      Write-Host Please sign out and back in, or restart your computer to apply the changes!\r\n      "
+                                                                       "\r\n      # Previously detected folders\r\n      $bags = \"HKCU:\\Software\\Classes\\Local Settings\\Software\\Microsoft\\Windows\\Shell\\Bags\"\r\n\r\n      # Folder types lookup table\r\n      $bagMRU = \"HKCU:\\Software\\Classes\\Local Settings\\Software\\Microsoft\\Windows\\Shell\\BagMRU\"\r\n\r\n      # Flush Explorer view database\r\n      if (Test-Path -LiteralPath $bags) {\r\n          Remove-Item -Path $bags -Recurse -Force -ErrorAction SilentlyContinue\r\n          Write-Host \"Removed $bags\"\r\n      }\r\n\r\n      if (Test-Path -LiteralPath $bagMRU) {\r\n          Remove-Item -Path $bagMRU -Recurse -Force -ErrorAction SilentlyContinue\r\n          Write-Host \"Removed $bagMRU\"\r\n      }\r\n\r\n      # Every folder\r\n      $allFolders = \"HKCU:\\Software\\Classes\\Local Settings\\Software\\Microsoft\\Windows\\Shell\\Bags\\AllFolders\\Shell\"\r\n\r\n      if (!(Test-Path $allFolders)) {\r\n        New-Item -Path $allFolders -Force\r\n        Write-Host \"Created $allFolders\"\r\n      }\r\n\r\n      # Generic view\r\n      New-ItemProperty -Path $allFolders -Name \"FolderType\" -Value \"NotSpecified\" -PropertyType String -Force\r\n      Write-Host \"Set FolderType to NotSpecified\"\r\n\r\n      Write-Host Please sign out and back in, or restart your computer to apply the changes!\r\n      "
                                                                    ],
                                                   "UndoScript":  [
-                                                                     "\r\n      # Previously detected folders\r\n      $bags = \"HKCU:\\Software\\Classes\\Local Settings\\Software\\Microsoft\\Windows\\Shell\\Bags\"\r\n\r\n      # Folder types lookup table\r\n      $bagMRU = \"HKCU:\\Software\\Classes\\Local Settings\\Software\\Microsoft\\Windows\\Shell\\BagMRU\"\r\n\r\n      # Flush Explorer view database\r\n      Remove-Item -Path $bags -Recurse -Force\r\n      Write-Host \"Removed $bags\"\r\n\r\n      Remove-Item -Path $bagMRU -Recurse -Force\r\n      Write-Host \"Removed $bagMRU\"\r\n\r\n      Write-Host Please sign out and back in, or restart your computer to apply the changes!\r\n      "
+                                                                     "\r\n      # Previously detected folders\r\n      $bags = \"HKCU:\\Software\\Classes\\Local Settings\\Software\\Microsoft\\Windows\\Shell\\Bags\"\r\n\r\n      # Folder types lookup table\r\n      $bagMRU = \"HKCU:\\Software\\Classes\\Local Settings\\Software\\Microsoft\\Windows\\Shell\\BagMRU\"\r\n\r\n      # Flush Explorer view database\r\n      if (Test-Path -LiteralPath $bags) {\r\n          Remove-Item -Path $bags -Recurse -Force -ErrorAction SilentlyContinue\r\n          Write-Host \"Removed $bags\"\r\n      }\r\n\r\n      if (Test-Path -LiteralPath $bagMRU) {\r\n          Remove-Item -Path $bagMRU -Recurse -Force -ErrorAction SilentlyContinue\r\n          Write-Host \"Removed $bagMRU\"\r\n      }\r\n\r\n      Write-Host Please sign out and back in, or restart your computer to apply the changes!\r\n      "
                                                                  ]
                                               },
     "WPFToggleDetailedBSoD":  {

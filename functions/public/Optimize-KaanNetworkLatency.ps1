@@ -195,7 +195,7 @@
             # sistemlerde taban islemciye dokunulmaz (uydurma deger yazilmaz).
             $useBaseProcessor = ($logicalCores -ge 4)
 
-            $physicalNics = Get-NetAdapter -Physical -ErrorAction SilentlyContinue | Where-Object { $_.Status -eq 'Up' }
+            $physicalNics = @(Get-NetAdapter -Physical -ErrorAction SilentlyContinue | Where-Object { $_.Status -eq 'Up' })
 
             # RSS DURUMU YEDEKLENIR (Kural 4).
             # Bu blok Set-NetAdapterRss ile ADAPTOR AYARI degistiriyor ama

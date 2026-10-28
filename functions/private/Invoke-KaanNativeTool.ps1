@@ -105,7 +105,8 @@ function Test-KaanTimerResolutionSupported {
     param()
 
     try {
-        $build = [int](Get-CimInstance Win32_OperatingSystem -ErrorAction Stop).BuildNumber
+        $cv = Get-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion' -ErrorAction SilentlyContinue
+        $build = if ($cv -and $cv.CurrentBuildNumber) { [int]$cv.CurrentBuildNumber } else { [int](Get-CimInstance Win32_OperatingSystem -ErrorAction Stop).BuildNumber }
         # 22621 = Windows 11 22H2 esigi (GlobalTimerResolutionRequests'in eklendigi surum)
         return ($build -ge 22621)
     } catch {

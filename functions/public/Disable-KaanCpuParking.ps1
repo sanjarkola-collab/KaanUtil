@@ -66,10 +66,13 @@
     #   ayni degerleri Invoke-SetDWordWithBackup ile ikinci kez yazmak,
     #   kullanicinin ayar dugmesini geri aldiginda CPU parking tarafindan
     #   yapilan degisikligin sessizce silinen bir izi birakmasi anlamina gelir.
-    $isWin11_24H2 = ([Environment]::OSVersion.Version.Build -ge 26100)
+    $cv = Get-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion' -ErrorAction SilentlyContinue
+    $buildNumber = if ($cv -and $cv.CurrentBuildNumber) { [int]$cv.CurrentBuildNumber } else { [Environment]::OSVersion.Version.Build }
+    $isWin11_24H2 = ($buildNumber -ge 26100)
     if ($isWin11_24H2) {
-        Write-KaanUiLog -Level "INFO" -Component "Power" -Message "Windows 11 24H2 (Build $([Environment]::OSVersion.Version.Build)) algilandi. Win32PrioritySeparation / SystemResponsiveness / NetworkThrottlingIndex ayrı CrysisTweak dügmeleri tarafından yönetilir; bu işlev dokunmuyor."
+        Write-KaanUiLog -Level "INFO" -Component "Power" -Message "Windows 11 24H2 (Build $buildNumber) algilandi. Win32PrioritySeparation / SystemResponsiveness / NetworkThrottlingIndex ayrı CrysisTweak dügmeleri tarafından yönetilir; bu işlev dokunmuyor."
     }
+
 
     $settings = New-Object System.Collections.Generic.List[hashtable]
     if (-not $isAmdX3dDualCcd) {
