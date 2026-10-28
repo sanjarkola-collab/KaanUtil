@@ -43,7 +43,7 @@
                 if (Get-Command Reset-KaanDnsDhcp -ErrorAction SilentlyContinue) {
                     Reset-KaanDnsDhcp -DryRun:$sync.DryRun
                 } else {
-                    $adapters = Get-NetAdapter | Where-Object { $_.Status -eq 'Up' }
+                    $adapters = @(Get-NetAdapter -ErrorAction SilentlyContinue | Where-Object { $_.Status -eq 'Up' })
                     foreach ($ad in $adapters) {
                         Set-DnsClientServerAddress -InterfaceIndex $ad.InterfaceIndex -ResetServerAddresses -ErrorAction SilentlyContinue
                     }
@@ -111,7 +111,7 @@
                         if (Get-Command Reset-KaanDnsDhcp -ErrorAction SilentlyContinue) {
                             & $recordStep "DNS (DHCP sifirlama)" (Reset-KaanDnsDhcp -DryRun:$sync.DryRun)
                         } else {
-                            $adapters = Get-NetAdapter | Where-Object { $_.Status -eq 'Up' }
+                            $adapters = @(Get-NetAdapter -ErrorAction SilentlyContinue | Where-Object { $_.Status -eq 'Up' })
                             foreach ($ad in $adapters) { Set-DnsClientServerAddress -InterfaceIndex $ad.InterfaceIndex -ResetServerAddresses -ErrorAction SilentlyContinue }
                             Clear-DnsClientCache -ErrorAction SilentlyContinue
                         }

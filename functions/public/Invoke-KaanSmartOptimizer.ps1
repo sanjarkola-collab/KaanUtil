@@ -19,11 +19,14 @@
 
     Write-KaanUiLog -Level "INFO" -Component "SmartOptimizer" -Message "Donanim ve isletim sistemi analizi baslatiliyor..."
 
+    $cv = Get-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion' -ErrorAction SilentlyContinue
+    $buildNumber = if ($cv -and $cv.CurrentBuildNumber) { [int]$cv.CurrentBuildNumber } else { [Environment]::OSVersion.Version.Build }
+
     $analysis = [pscustomobject]@{
         OSName              = (Get-CimInstance Win32_OperatingSystem -ErrorAction SilentlyContinue).Caption
-        OSBuild             = [Environment]::OSVersion.Version.Build
-        IsWin11             = ([Environment]::OSVersion.Version.Build -ge 22000)
-        IsWin11_24H2        = ([Environment]::OSVersion.Version.Build -ge 26100)
+        OSBuild             = $buildNumber
+        IsWin11             = ($buildNumber -ge 22000)
+        IsWin11_24H2        = ($buildNumber -ge 26100)
         CpuName             = ""
         CpuVendor           = "Unknown"
         CpuCores            = 0
