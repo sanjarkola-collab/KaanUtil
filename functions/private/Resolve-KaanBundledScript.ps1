@@ -1,4 +1,4 @@
-function Resolve-KaanBundledScript {
+﻿function Resolve-KaanBundledScript {
     <#
     .SYNOPSIS
         Returns an on-disk path for a helper script that ships with KaanUtil.
@@ -70,6 +70,21 @@ function Resolve-KaanBundledScript {
         $localPath = [IO.Path]::GetFullPath([IO.Path]::Combine($Root, $bundles[$canonicalName]))
         if ([IO.File]::Exists($localPath)) {
             return $localPath
+        }
+    } else {
+        $candidateRoots = @(
+            $PSScriptRoot,
+            (Split-Path -Parent $PSScriptRoot),
+            (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)),
+            (Get-Location).Path
+        )
+        foreach ($cr in $candidateRoots) {
+            if (-not [string]::IsNullOrWhiteSpace($cr)) {
+                $candPath = [IO.Path]::Combine($cr, $bundles[$canonicalName])
+                if ([IO.File]::Exists($candPath)) {
+                    return [IO.Path]::GetFullPath($candPath)
+                }
+            }
         }
     }
 

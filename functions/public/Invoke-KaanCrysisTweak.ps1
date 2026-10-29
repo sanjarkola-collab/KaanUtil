@@ -1,4 +1,4 @@
-function Get-KaanAsrTierRuleKeys {
+﻿function Get-KaanAsrTierRuleKeys {
     <#
     .SYNOPSIS
         Returns the ASR rule keys of one tier from config/security.json.
@@ -111,7 +111,19 @@ function Invoke-KaanCrysisTweak {
             }
         }
         "WPFTweaksEnableMsiMode" {
-            if ($Undo) { $msiResult = Restore-KaanMsiMode -DryRun:$isDryRun }
+            if ($Undo) {
+                $msiResult = Restore-KaanMsiMode -DryRun:$isDryRun
+                if (Test-KaanActionFailed $msiResult) {
+                    $backupDir = if ($sync -and $sync.winutildir) { Join-Path $sync.winutildir "backups" } else { "$env:ProgramData\KaanToolbox\backups" }
+                    $hasBackup = (Test-Path -LiteralPath $backupDir) -and @(Get-ChildItem -Path $backupDir -Filter 'MsiState_*.json' -ErrorAction SilentlyContinue).Count -gt 0
+                    if (-not $hasBackup) {
+                        Write-KaanUiLog -Level "INFO" -Component "MSI" -Message "Geri yuklenecek MSI yedek dosyasi yok; ayar zaten uygulanmamis."
+                        $msiResult = $true
+                    } else {
+                        return $false
+                    }
+                }
+            }
             else { $msiResult = Enable-KaanMsiMode -Priority "High" -DryRun:$isDryRun }
             if (Test-KaanActionFailed $msiResult) { return $false }
         }
@@ -127,10 +139,38 @@ function Invoke-KaanCrysisTweak {
         }
         "WPFTweaksDisableNicPowerSaving" {
             $networkResult = Set-KaanNetworkAdapterPolicy -Mode "PowerSaving" -Undo:$Undo -DryRun:$isDryRun
+            if ($Undo -and (Test-KaanActionFailed $networkResult)) {
+                $stateFile = if ($sync -and $sync.winutildir) { Join-Path $sync.winutildir "state\network-adapter-policy.json" } else { "$env:ProgramData\KaanToolbox\state\network-adapter-policy.json" }
+                $hasRecord = $false
+                if (Test-Path -LiteralPath $stateFile) {
+                    try {
+                        $parsedState = Get-Content -LiteralPath $stateFile -Raw -Encoding UTF8 | ConvertFrom-Json
+                        if ($parsedState -and @($parsedState.PowerSaving).Count -gt 0) { $hasRecord = $true }
+                    } catch {}
+                }
+                if (-not $hasRecord) {
+                    Write-KaanUiLog -Level "INFO" -Component "Network" -Message "PowerSaving icin KaanUtil geri alma kaydi yok; ayar zaten uygulanmamis."
+                    $networkResult = $true
+                }
+            }
             if (Test-KaanActionFailed $networkResult) { return $false }
         }
         "WPFTweaksEnableLowLatencyNic" {
             $networkResult = Set-KaanNetworkAdapterPolicy -Mode "LowLatencyRss" -Undo:$Undo -DryRun:$isDryRun
+            if ($Undo -and (Test-KaanActionFailed $networkResult)) {
+                $stateFile = if ($sync -and $sync.winutildir) { Join-Path $sync.winutildir "state\network-adapter-policy.json" } else { "$env:ProgramData\KaanToolbox\state\network-adapter-policy.json" }
+                $hasRecord = $false
+                if (Test-Path -LiteralPath $stateFile) {
+                    try {
+                        $parsedState = Get-Content -LiteralPath $stateFile -Raw -Encoding UTF8 | ConvertFrom-Json
+                        if ($parsedState -and @($parsedState.LowLatencyRss).Count -gt 0) { $hasRecord = $true }
+                    } catch {}
+                }
+                if (-not $hasRecord) {
+                    Write-KaanUiLog -Level "INFO" -Component "Network" -Message "LowLatencyRss icin KaanUtil geri alma kaydi yok; ayar zaten uygulanmamis."
+                    $networkResult = $true
+                }
+            }
             if (Test-KaanActionFailed $networkResult) { return $false }
         }
         "WPFTweaksWin32PrioritySeparation" {
@@ -146,7 +186,17 @@ function Invoke-KaanCrysisTweak {
         }
         "WPFTweaksDiscordTokenProtector" {
             if ($Undo) { $tokenResult = Undo-KaanDiscordTokenProtector -DryRun:$isDryRun }
-            else { $tokenResult = Invoke-KaanDiscordTokenProtector -DryRun:$isDryRun }
+            else {
+                $targets = @(if (Get-Command Get-KaanTokenProtectorTarget -ErrorAction SilentlyContinue) {
+                    Get-KaanTokenProtectorTarget | Where-Object { Test-Path -LiteralPath $_.Folder -PathType Container }
+                })
+                if ($targets.Count -eq 0) {
+                    Write-KaanUiLog -Level "INFO" -Component "TokenProtector" -Message "Discord, Telegram Desktop veya Session oturum klasoru bulunamadi; ayar atlandi."
+                    $tokenResult = $true
+                } else {
+                    $tokenResult = Invoke-KaanDiscordTokenProtector -DryRun:$isDryRun
+                }
+            }
             if (Test-KaanActionFailed $tokenResult) { return $false }
         }
         "WPFTweaksCopilotRemove" {

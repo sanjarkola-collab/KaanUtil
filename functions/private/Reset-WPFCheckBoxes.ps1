@@ -152,4 +152,9 @@
             }
         }
     }
+
+    if (Get-Command Update-KaanCrysisSelectionCount -ErrorAction SilentlyContinue) {
+        Update-KaanCrysisSelectionCount -TabName "CrysisConfig"
+        Update-KaanCrysisSelectionCount -TabName "CrysisTweaks"
+    }
 }

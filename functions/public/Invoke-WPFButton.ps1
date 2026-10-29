@@ -260,6 +260,9 @@ function Invoke-WPFButtonAction {
                 }
                 $sync.selectedCrysisConfigs.Clear()
             }
+            if (Get-Command Update-KaanCrysisSelectionCount -ErrorAction SilentlyContinue) {
+                Update-KaanCrysisSelectionCount -TabName "CrysisConfig"
+            }
         }
         "WPFCrysisConfigApplySelected" {Invoke-WPFCrysisApply -Kind "Configs"}
         "WPFCrysisConfigUndoSelected" {Invoke-WPFCrysisApply -Kind "Configs" -Undo}
@@ -269,6 +272,9 @@ function Invoke-WPFButtonAction {
                     if ($sync.ContainsKey($_) -and $sync.$_) { $sync.$_.IsChecked = $false }
                 }
                 $sync.selectedCrysisTweaks.Clear()
+            }
+            if (Get-Command Update-KaanCrysisSelectionCount -ErrorAction SilentlyContinue) {
+                Update-KaanCrysisSelectionCount -TabName "CrysisTweaks"
             }
         }
         "WPFCrysisConfigPresetStandard" {Invoke-WPFCrysisPreset -Kind "Configs" -Preset "Standard"}
@@ -489,6 +495,9 @@ function Invoke-WPFCrysisPreset {
     }
     if ($keys.Count -gt 0) {
         Invoke-WPFPresets -preset $keys -imported $true -checkboxfilterpattern "**"
+    }
+    if (Get-Command Update-KaanCrysisSelectionCount -ErrorAction SilentlyContinue) {
+        Update-KaanCrysisSelectionCount -TabName $(if ($Kind -eq "Tweaks") { "CrysisTweaks" } else { "CrysisConfig" })
     }
     Write-WinUtilLog -Component "Presets" -Message "'$($presetProperty.Name)' hazir ayarindan $($keys.Count) Crysis$Kind ogesi secildi."
 }

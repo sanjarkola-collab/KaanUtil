@@ -1,4 +1,4 @@
-function Get-KaanTokenProtectorTarget {
+﻿function Get-KaanTokenProtectorTarget {
     <#
     .SYNOPSIS
         Token koruyucunun ilgilendigi istemci oturum klasorleri ve istemcinin kendi surecleri.
