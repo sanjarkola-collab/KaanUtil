@@ -91,7 +91,7 @@
     "WPFTweaksDisableExplorerAutoDiscovery"
   ],
   "Gaming": [
-    "WPFCrysisCloudflareDoH",
+    "WPFCrysisNextDnsDoH",
     "WPFAutoSelectDpi",
     "WPFTweaksLsaProtection",
     "WPFTweaksEnableMsiMode",
@@ -109,7 +109,7 @@
     "WPFTweaksEndTaskOnTaskbar"
   ],
   "Easy": [
-    "WPFCrysisCloudflareDoH",
+    "WPFCrysisNextDnsDoH",
     "WPFTweaksDisableNicPowerSaving",
     "WPFTweaksDeleteTempFiles",
     "WPFTweaksTelemetry"

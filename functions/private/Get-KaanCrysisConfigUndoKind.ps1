@@ -18,8 +18,8 @@
         { $_ -in @("WPFAutoSelectDpi", "WPFDpiTurkTelekom", "WPFDpiTurkNet", "WPFDpiSuperonline", "WPFDpiVodafone", "WPFDpiMillenicom", "WPFDpiKablonet", "WPFDpiTurkiyeGenel", "WPFDpiTurkNetTtl4", "WPFDpiSuperonlineAlt4", "WPFDpiAggressive", "WPFDpiBlacklistOnly") } { return "StopDpi" }
         # Both NextDNS entries save the DNS state first (-SaveState / -StrictNoLeak)
         { $_ -in @("WPFCrysisNextDnsDoH", "WPFCrysisNextDnsStrict") } { return "RestoreDnsState" }
-        # Cloudflare saves the DNS state when none exists; an older install without one falls back to the DHCP reset
-        "WPFCrysisCloudflareDoH" { return "RestoreDnsStateOrDhcp" }
+        # WPFCrysisPurgeNonNextDns: onceki kaydedilen DNS durumuna doner; yoksa DHCP'ye doner
+        { $_ -in @("WPFCrysisPurgeNonNextDns", "WPFCrysisCloudflareDoH") } { return "RestoreDnsStateOrDhcp" }
         "WPFPagefileOptimize" { return "ResetPagefile" }
         "WPFDeployCanarySentry" { return "RemoveCanarySentry" }
         { $_ -in @("WPFCrysisKaanSysmon", "WPFCrysisSysmonModular") } { return "UninstallSysmon" }

@@ -42,7 +42,12 @@
     "Description": "LSASS sürecini korumalı süreç (PPL) olarak çalıştırır; Mimikatz tarzı bellek okumalarını engeller. Uyumsuz üçüncü parti AV/EDR sürücüleri sistemi açılmaz hale getirebilir - önce bir sistem geri yükleme noktası alınır.",
     "Icon": "🔐",
     "Chip": "hardening",
-    "Tags": ["Security", "Tier 1", "Reboot", "Reversible"],
+    "Tags": [
+      "Security",
+      "Tier 1",
+      "Reboot",
+      "Reversible"
+    ],
     "Risk": "caution",
     "Source": "HardeningKitty CIS Win11 24H2 (18.9.26.2) + PrivescCheck Invoke-LsaProtectionCheck",
     "Panel": "1",
@@ -56,7 +61,11 @@
     "Description": "LSASS kimlik hırsızlığı, BYOVD savunmasız sürücü, WMI kalıcılığı, karartılmış betik, indirilen EXE ve fidye yazılımı kurallarını Block moduna alır. Altı kural da Microsoft'un resmi GUID katalogundan.",
     "Icon": "🛡",
     "Chip": "hardening",
-    "Tags": ["Security", "Tier 1", "Reversible"],
+    "Tags": [
+      "Security",
+      "Tier 1",
+      "Reversible"
+    ],
     "Risk": "safe",
     "Source": "Microsoft Learn ASR başvuru belgesi (19 kural, 02.07.2026) - 19/19 GUID doğrulandı",
     "Panel": "1",
@@ -70,7 +79,11 @@
     "Description": "Office alt süreç, makro Win32 API, kod enjeksiyonu, e-posta EXE, USB imzasız süreç ve PsExec/WMI kuralları. Yanlış pozitif riski yüksek olduğu için ÖNCE Audit modunda uygulanır; olay günlüğünü inceledikten sonra Block'a alabilirsin.",
     "Icon": "📝",
     "Chip": "hardening",
-    "Tags": ["Security", "Tier 2", "Reversible"],
+    "Tags": [
+      "Security",
+      "Tier 2",
+      "Reversible"
+    ],
     "Risk": "safe",
     "Source": "HardeningKitty finding_list_0x6d69636b - '01443614-...' kuralı bilinçli olarak Audit(2) önerilir",
     "Panel": "1",
@@ -84,7 +97,10 @@
     "Description": "Defender yol muafiyetlerinden (ExclusionPath) bir sürücünün tamamını (ör. C:\\) veya bir Temp ya da Downloads klasörünü kapsayanları kaldırır; kaldırılan her yol günlüğe yazılır. Süreç ve uzantı muafiyetlerine dokunmaz. Geri alma kaldırılan yolları kayıttan geri ekler (bu klasörler yeniden taranmaz).",
     "Icon": "🧹",
     "Chip": "hardening",
-    "Tags": ["Security", "Reversible"],
+    "Tags": [
+      "Security",
+      "Reversible"
+    ],
     "Risk": "caution",
     "Source": "Invoke-KaanEndpointHardening -ClearRiskyExclusions: Get-MpPreference ExclusionPath + Remove-MpPreference (PrivescCheck Get-WindowsDefenderExclusion'dan uyarlandı; Olay ID 5007 okunmaz)",
     "Panel": "1",
@@ -98,7 +114,12 @@
     "Description": "GPU, ağ kartı ve USB denetleyicilerini MSISupported=1 ve DevicePriority=3 yapar. Değişiklikten önce hem .reg hem .json yedeği alınır; değer hiç yoksa geri alma stanzası 'MSISupported'=- olur. Nadiren bazı anakart/GPU kombinasyonlarında açılış sorunu yapar.",
     "Icon": "⚡",
     "Chip": "latency",
-    "Tags": ["Kernel", "DPC Tuning", "Reboot", "Reversible"],
+    "Tags": [
+      "Kernel",
+      "DPC Tuning",
+      "Reboot",
+      "Reversible"
+    ],
     "Risk": "caution",
     "Source": "msi-mode-utility - MessageSignaledInterruptProperties yolu ve geri alma .reg deseni",
     "Panel": "0",
@@ -112,7 +133,12 @@
     "Description": "Gizli güç planı GUID'lerini açar, CPMINCORES=%100 ve PERFEPP=0 uygular. Intel hibrit ve AMD için ikinci performans sınıfı HAM GUID ile ayarlanır (powercfg takma adları her Windows sürümünde bulunmaz). DİZÜSTÜDE pil ömrünü ve sıcaklığı belirgin şekilde artırır.",
     "Icon": "🧊",
     "Chip": "latency",
-    "Tags": ["Kernel", "Latency", "Laptop Risk", "Reversible"],
+    "Tags": [
+      "Kernel",
+      "Latency",
+      "Laptop Risk",
+      "Reversible"
+    ],
     "Risk": "caution",
     "Source": "cpu-parking-disabler - .pow yedeği + 'powercfg -import' SONRASI '-setactive' zorunlu",
     "Panel": "0",
@@ -126,7 +152,12 @@
     "Description": "GlobalTimerResolutionRequests=1 uygular: bir sürecin istediği zamanlayıcı çözünürlüğü (ör. oyunun 0.5 ms isteği) sistem geneline uygulanır; ayarın kendisi çözünürlük istemez. DİKKAT: bu kernel değeri YALNIZ Windows 11 ve Server 2022+ üzerinde vardır; Win10'da atlanır. Ayrıca BCD'de useplatformclock (HPET zorlaması) tanımlıysa silinir. Önceki değerler geri alma kaydına yazılır.",
     "Icon": "⏱",
     "Chip": "latency",
-    "Tags": ["Kernel", "Latency", "Reboot", "Reversible"],
+    "Tags": [
+      "Kernel",
+      "Latency",
+      "Reboot",
+      "Reversible"
+    ],
     "Risk": "caution",
     "Source": "PC-Tuning docs/research.md - IDA + kernel karşılaştırmasıyla Win10'da sembolün YOK olduğu kanıtlandı",
     "Panel": "0",
@@ -140,7 +171,11 @@
     "Description": "Kısa kuantum + değişken + ön plan artışı 2. Yeniden başlatma GEREKMEZ, anında uygulanır. Yaygın olarak paylaşılan 0x24 değeri ön plan artışını SIFIRLAR - yanlıştır; doğru değer 0x26 (38).",
     "Icon": "🎚",
     "Chip": "latency",
-    "Tags": ["Kernel", "Latency", "Reversible"],
+    "Tags": [
+      "Kernel",
+      "Latency",
+      "Reversible"
+    ],
     "Risk": "safe",
     "Source": "Atlas win32-priority-separation.yml + PC-Tuning research.md bit maskesi tablosu (WinDbg doğrulamalı)",
     "Panel": "0",
@@ -154,7 +189,10 @@
     "Description": "Multimedya sınıflandırma servisinin arka plan işlere ayırdığı zamanı %20'den %10'a düşürür. Belgelenmiş aralıktadır; sıfır yapmak aralık dışıdır ve ölçülmemiştir - bu yüzden 10 kullanılır.",
     "Icon": "🎵",
     "Chip": "latency",
-    "Tags": ["Latency", "Reversible"],
+    "Tags": [
+      "Latency",
+      "Reversible"
+    ],
     "Risk": "safe",
     "Source": "Atlas config-mmcss.yml (belgelenmiş varsayılan 20)",
     "Panel": "0",
@@ -168,7 +206,11 @@
     "Description": "MMCSS Games görevini Priority=6, Scheduling Category=High, SFIO Priority=High yapar; GPU Priority varsayılan 8'de tutulur (belgede 'henüz kullanılmıyor'). Yalnız kendini MMCSS'e Games olarak kaydeden thread'leri etkiler; CS2/Valorant için ölçülmemiştir. Geri alma Windows fabrika değerlerini yazar (2, Medium, Normal). SystemResponsiveness bu ayarda DEĞİLDİR.",
     "Icon": "🎯",
     "Chip": "latency",
-    "Tags": ["Latency", "GPU", "Reversible"],
+    "Tags": [
+      "Latency",
+      "GPU",
+      "Reversible"
+    ],
     "Risk": "safe",
     "Source": "MS Learn: Multimedia Class Scheduler Service - Tasks anahtarı değerleri ve varsayılanları",
     "Panel": "0",
@@ -182,7 +224,10 @@
     "Description": "GameDVR arka plan kaydını kapatır: GameDVR_Enabled=0, AppCaptureEnabled=0 (ikisi birlikte gerekir), ses ve imleç yakalama kapalı, AllowGameDVR ilkesi 0. Windows Oyun Modu bu ayarın parçası değildir; o 'Windows Oyun Modu (Game Mode)' anahtarındadır.",
     "Icon": "🎮",
     "Chip": "latency",
-    "Tags": ["Latency", "Reversible"],
+    "Tags": [
+      "Latency",
+      "Reversible"
+    ],
     "Risk": "safe",
     "Source": "PC-Tuning README - GameDVR_Enabled ve AppCaptureEnabled birlikte gerekir",
     "Panel": "0",
@@ -234,7 +279,11 @@
     "Description": "RSS'i destekleyen etkin fiziksel adaptörlerde RSS kapalıysa açar (önceki durum kaydedilir); zaten açıksa hiçbir şey değiştirmez. Taban işlemci ve kesme moderasyonu bu ayarda DEĞİLDİR. RSS'i KAPATMAK yaygın ama ölçülmüş şekilde YANLIŞ: tüm NDIS DPC'leri CPU 0'a yığılıyor.",
     "Icon": "📡",
     "Chip": "network",
-    "Tags": ["Network", "Latency", "Reversible"],
+    "Tags": [
+      "Network",
+      "Latency",
+      "Reversible"
+    ],
     "Risk": "safe",
     "Source": "GamingPCSetup xperf ölçümleri + PC-Tuning - MSI-X desteği ön koşul",
     "Panel": "0",
@@ -248,7 +297,10 @@
     "Description": "EEE (Energy Efficient Ethernet), Green Ethernet, Gigalite ve selective suspend özelliklerini destekleyen adaptörlerde kapatır. Checksum offload'lara DOKUNULMAZ - onları kapatmak CPU yükünü artırır.",
     "Icon": "🔌",
     "Chip": "network",
-    "Tags": ["Network", "Reversible"],
+    "Tags": [
+      "Network",
+      "Reversible"
+    ],
     "Risk": "safe",
     "Source": "GamingPCSetup Intel Network Adapter Settings",
     "Panel": "0",
@@ -262,7 +314,11 @@
     "Description": "StevenBlack birleşik listesini (81.394 alan adı) yerel hosts dosyasına 0.0.0.0 olarak yazar. Mevcut hosts dosyası değiştirilmeden önce yedeklenir; KaanUtil bloğu işaretli sınırlar arasına yazılır, böylece temiz şekilde geri alınabilir.",
     "Icon": "🚫",
     "Chip": "network",
-    "Tags": ["Network", "Privacy", "Reversible"],
+    "Tags": [
+      "Network",
+      "Privacy",
+      "Reversible"
+    ],
     "Risk": "safe",
     "Source": "StevenBlack-hosts - varyant URL şeması alternates/<kategori>/hosts",
     "Panel": "0",
@@ -276,7 +332,10 @@
     "Description": "TurnOffWindowsCopilot politikasını HEM HKLM HEM HKCU altına yazar (yalnız HKLM yetersiz raporlanmış), görev çubuğu düğmesini gizler ve Microsoft.Copilot uygulamasını kaldırır. Geri alma politikaları geri yükler; kaldırılan uygulama geri gelmez, Microsoft Store'dan yeniden kurulabilir.",
     "Icon": "🤖",
     "Chip": "debloat",
-    "Tags": ["AI", "Debloat"],
+    "Tags": [
+      "AI",
+      "Debloat"
+    ],
     "Risk": "caution",
     "Source": "Win11Debloat Disable_Copilot.reg + privacy.sexy HKCU notu + Sophia Appx kaldırma",
     "Panel": "0",
@@ -290,7 +349,11 @@
     "Description": "DisableClickToDo=1 politikasını hem HKLM hem HKCU WindowsAI anahtarına yazar.",
     "Icon": "🖱",
     "Chip": "debloat",
-    "Tags": ["AI", "Privacy", "Reversible"],
+    "Tags": [
+      "AI",
+      "Privacy",
+      "Reversible"
+    ],
     "Risk": "safe",
     "Source": "Win11Debloat Disable_Click_to_Do.reg",
     "Panel": "0",
@@ -304,7 +367,11 @@
     "Description": "Paint Cocreator, Generative Fill, Image Creator ve Remove Background; Notepad DisableAIFeatures (dikkat: 'Policies\\WindowsNotepad' altında, Microsoft alt anahtarı YOK); Edge Copilot sayfa bağlamı, Hubs Sidebar ve NewTab Bing Chat.",
     "Icon": "🎨",
     "Chip": "debloat",
-    "Tags": ["AI", "Privacy", "Reversible"],
+    "Tags": [
+      "AI",
+      "Privacy",
+      "Reversible"
+    ],
     "Risk": "safe",
     "Source": "Win11Debloat Disable_Paint_AI_Features.reg / Disable_Notepad_AI_Features.reg / Disable_Edge_AI_Features.reg",
     "Panel": "0",
@@ -316,10 +383,16 @@
   "WPFTweaksOfgbAds": {
     "Content": "Win11 reklam ve öneri temizliği (OFGB tam seti)",
     "Description": "OFGB setindeki 16 reklam ve öneri değeri: Başlat menüsü Iris önerileri, kilit ekranı ipuçları, Ayarlar önerilen içerik, OneDrive senkronizasyon reklamları, SCOOBE 'cihaz kurulumunu tamamla', reklam kimliği, özel deneyimler, arama kutusu önerileri, Bing web sonuçları ve Edge arama widget'i. Reklam kimliği ve özel deneyimler 'Windows Telemetri & Veri Toplama', Bing web sonuçları 'Baslat Menusu Bing Arama Sonuclari' ayarıyla ORTAKTIR; bu değerleri son çalışan ayar belirler.",
-    "Conflicts": ["WPFToggleBingSearch"],
+    "Conflicts": [
+      "WPFToggleBingSearch"
+    ],
     "Icon": "🧽",
     "Chip": "debloat",
-    "Tags": ["Debloat", "Privacy", "Reversible"],
+    "Tags": [
+      "Debloat",
+      "Privacy",
+      "Reversible"
+    ],
     "Risk": "safe",
     "Source": "OFGB MainWindow.xaml.cs - 13 kullanıcı + 3 yönetici değeri (DisableSearchBoxSuggestions TERS mantıklı: 1 = kapalı)",
     "Panel": "0",
@@ -333,7 +406,11 @@
     "Description": "Windows 11'in 'Daha fazla seçenek göster' menüsünü atlayarak tam klasik sağ tık menüsünü açar ve klasör arka planına (boş alana sağ tık) UAC onaylı 'Yonetici PowerShell ile Buradan Ac' kısayolu ekler. Komut satırında klasör yolu yoktur; adında ' geçen klasörler komut çalıştıramaz.",
     "Icon": "🖱️",
     "Chip": "tweak",
-    "Tags": ["Customization", "UI", "Reversible"],
+    "Tags": [
+      "Customization",
+      "UI",
+      "Reversible"
+    ],
     "Risk": "safe",
     "Source": "KaanUtil Set-KaanContextMenuTools (CLSID InprocServer32 geçersiz kılması); Explorer yeniden başlatılınca etkinleşir.",
     "Panel": "0",
@@ -347,7 +424,11 @@
     "Description": "VBScript ve JScript dropper enfeksiyonlarını önlemek için Windows Script Host çalışmasını SİSTEM GENELİNDE kapatır. DİKKAT: bazı meşru kurulum paketleri, MSI özel eylemleri ve kurumsal oturum açma betikleri .vbs/.js kullanır; bunlar çalışmaz hale gelir. Geri alınabilir.",
     "Icon": "📜",
     "Chip": "hardening",
-    "Tags": ["Security", "Tier 2", "Reversible"],
+    "Tags": [
+      "Security",
+      "Tier 2",
+      "Reversible"
+    ],
     "Risk": "caution",
     "Source": "CIS Benchmark Bölüm 18.9",
     "Panel": "1",
@@ -387,7 +468,11 @@
     "Description": "İnternetten indirilen Word, Excel, PowerPoint, Access ve Visio dosyalarındaki makroların (VBA) çalışmasını grup ilkesiyle engeller (Office 2016/2019/2021/365). Office kurulu değilse ilke zararsızdır.",
     "Icon": "📑",
     "Chip": "hardening",
-    "Tags": ["Security", "Tier 1", "Reversible"],
+    "Tags": [
+      "Security",
+      "Tier 1",
+      "Reversible"
+    ],
     "Risk": "safe",
     "Source": "Microsoft Security Baseline / CIS Benchmarks",
     "Panel": "1",
@@ -438,7 +523,11 @@
     "Description": "Script Block Logging (olay 4104) ve tüm modüller için Module Logging (olay 4103, ModuleNames '*') ilkelerini açar; karartılmış ve bellek içi PowerShell betikleri Microsoft-Windows-PowerShell/Operational günlüğüne yazılır.",
     "Icon": "📝",
     "Chip": "hardening",
-    "Tags": ["Security", "Tier 1", "Reversible"],
+    "Tags": [
+      "Security",
+      "Tier 1",
+      "Reversible"
+    ],
     "Risk": "safe",
     "Source": "NSA & CISA PowerShell Hardening Guide",
     "Panel": "1",
@@ -477,7 +566,12 @@
     "Description": "WannaCry gibi yayılım vektörlerine karşı SMBv1 SUNUCU tarafını (LanmanServer SMB1=0) ve şifresiz misafir oturumlarını kapatır. SMBv1 istemci sürücüsüne (mrxsmb10) dokunmaz. Yeniden başlatma gerekir.",
     "Icon": "🔒",
     "Chip": "hardening",
-    "Tags": ["Security", "Tier 1", "Reboot", "Reversible"],
+    "Tags": [
+      "Security",
+      "Tier 1",
+      "Reboot",
+      "Reversible"
+    ],
     "Risk": "safe",
     "Source": "CIS Windows Hardening 18.3",
     "Panel": "1",
@@ -509,7 +603,11 @@
     "Description": "Defender bulut korumasını Gelişmiş MAPS (SpynetReporting=2) ve High+ engelleme seviyesine (MpCloudBlockLevel=4) alır; güvenli örnekleri otomatik gönderir (SubmitSamplesConsent=1, bu değerin tek sahibi bu ayardır). Tamper Protection açıkken Defender bazı ilke değerlerini yok sayabilir; Get-MpPreference ile doğrulayın.",
     "Icon": "☁",
     "Chip": "hardening",
-    "Tags": ["Security", "Tier 1", "Reversible"],
+    "Tags": [
+      "Security",
+      "Tier 1",
+      "Reversible"
+    ],
     "Risk": "safe",
     "Source": "Microsoft Defender Security Baseline",
     "Panel": "1",
@@ -605,7 +703,11 @@
     "Description": "'Uzak konak devredilemez kimlik bilgilerinin devredilmesine izin verir' ilkesini açar. Bu makineye Restricted Admin veya Remote Credential Guard ile yapılan RDP bağlantılarında parola özetleri uzak makineye gönderilmez. Tarayıcıyı veya yerel LSASS'i etkilemez.",
     "Icon": "🛡",
     "Chip": "hardening",
-    "Tags": ["Security", "Tier 1", "Reversible"],
+    "Tags": [
+      "Security",
+      "Tier 1",
+      "Reversible"
+    ],
     "Risk": "safe",
     "Source": "Grup ilkesi: Sistem > Kimlik Bilgisi Temsili > AllowProtectedCreds",
     "Panel": "1",
@@ -629,7 +731,11 @@
     "Description": "Discord (Local Storage\\leveldb), Telegram Desktop (tdata) ve Session oturum klasörlerinde mirası keser, yalnız kullanıcı/SYSTEM/Administrators bırakır ve okumaları denetime alır (Güvenlik olayı 4663; Canlı Güvenlik Paneli istemci dışı okuyucuları gösterir). Aynı kullanıcı olarak çalışan bir zararlıyı ENGELLEMEZ, görünür kılar. Önceki izinler ve denetim ayarı SDDL olarak yedeklenir; geri alma ikisini de yükler.",
     "Icon": "🔐",
     "Chip": "hardening",
-    "Tags": ["Security", "Privacy", "Reversible"],
+    "Tags": [
+      "Security",
+      "Privacy",
+      "Reversible"
+    ],
     "Risk": "caution",
     "Source": "NTFS DACL/SACL + auditpol 'File System' alt kategorisi; Canary Sentry ile aynı denetim deseni",
     "Panel": "1",
@@ -643,7 +749,11 @@
     "Description": "RemoteRegistry servisini Devre Dışı olarak zorlar; başka bir yazılım servisi açmışsa uzaktan kayıt defteri erişimini kapatır. Windows 10/11 varsayılanı zaten Devre Dışı'dır; geri alma servisi varsayılanda (Devre Dışı) bırakır.",
     "Icon": "🛑",
     "Chip": "hardening",
-    "Tags": ["Security", "Tier 1", "Reversible"],
+    "Tags": [
+      "Security",
+      "Tier 1",
+      "Reversible"
+    ],
     "Risk": "safe",
     "Source": "CIS Benchmark Bölüm 5.1",
     "Panel": "1",
@@ -665,7 +775,12 @@
     "Description": "Recall anlık görüntü kaydını ve AI veri analizini ilkeyle kapatır: DisableAIDataAnalysis=1 (HKLM ve HKCU) ve AllowRecallEnablement=0. Windows 11 24H2 ve sonrasında etkilidir.",
     "Icon": "🧠",
     "Chip": "debloat",
-    "Tags": ["AI", "Privacy", "24H2", "Reversible"],
+    "Tags": [
+      "AI",
+      "Privacy",
+      "24H2",
+      "Reversible"
+    ],
     "Risk": "safe",
     "Source": "Microsoft Policy CSP WindowsAI (DisableAIDataAnalysis, AllowRecallEnablement)",
     "Panel": "0",
@@ -702,7 +817,11 @@
     "Description": "Psched ilkesiyle QoS paket zamanlayıcısının ayırabileceği bant genişliğini %0 yapar. NetworkThrottlingIndex ve MMCSS Games değerleri bu ayarda DEĞİLDİR: NetworkThrottlingIndex'in sahibi Set-KaanGamingLatency (terminal menüsü), Games görev profilinin tek sahibi 'MMCSS Games profili' ayarıdır.",
     "Icon": "⚡",
     "Chip": "network",
-    "Tags": ["Network", "Latency", "Reversible"],
+    "Tags": [
+      "Network",
+      "Latency",
+      "Reversible"
+    ],
     "Risk": "safe",
     "Source": "Grup ilkesi: Ağ > QoS Paket Zamanlayıcısı > Ayrılabilir bant genişliğini sınırla (Psched NonBestEffortLimit)",
     "Panel": "0",
@@ -725,7 +844,13 @@
     "Description": "Windows donanım hızlandırmalı GPU planlama (HAGS) modunu etkinleştirir ve DWM DirectX kullanıcı tercihlerini düşük gecikme için optimize eder.",
     "Icon": "🚀",
     "Chip": "latency",
-    "Tags": ["Kernel", "GPU", "Latency", "Reboot", "Reversible"],
+    "Tags": [
+      "Kernel",
+      "GPU",
+      "Latency",
+      "Reboot",
+      "Reversible"
+    ],
     "Risk": "safe",
     "Source": "Windows Ayarlar > Ekran > Grafik > Donanım hızlandırmalı GPU zamanlaması (HwSchMode 1/2) ve DirectX kullanıcı tercihleri",
     "Panel": "0",
@@ -750,6 +875,89 @@
         "OriginalValue": "<RemoveEntry>"
       }
     ]
+  },
+  "WPFTweaksPreventBitLockerAutoEncryption": {
+    "Content": "BitLocker Otomatik Sürücü Şifrelemesini Engelle",
+    "Description": "Windows 11 (özellikle 24H2) temiz kurulumunda sürücülerin kullanıcıdan habersiz otomatik şifrelenmesini (PreventDeviceEncryption=1) engeller. Geri alma: politikayı kaldırır.",
+    "Icon": "🛡",
+    "Chip": "hardening",
+    "Tags": [
+      "Storage",
+      "Security",
+      "24H2",
+      "Reversible"
+    ],
+    "Risk": "safe",
+    "Source": "Win11Debloat Disable_Bitlocker_Auto_Encryption.reg",
+    "Panel": "1",
+    "function": "Invoke-KaanCrysisTweak",
+    "Type": "Checkbox",
+    "Order": "15",
+    "Category": "05__SecureCore: Saldırı Yüzeyi Sertleştirme",
+    "registry": [
+      {
+        "Path": "HKLM:\\SYSTEM\\CurrentControlSet\\Control\\BitLocker",
+        "Name": "PreventDeviceEncryption",
+        "Type": "DWord",
+        "Value": 1,
+        "OriginalValue": "<RemoveEntry>"
+      }
+    ]
+  },
+  "WPFTweaksDisableSettings365Ads": {
+    "Content": "Ayarlar Giriş Sayfasındaki Microsoft 365 Reklamlarını Kapat",
+    "Description": "Windows 11 Ayarlar Giriş (Home) sayfasında çıkan Microsoft 365, OneDrive abonelik ve promosyon kartlarını ilkeyle engeller (DisableConsumerAccountStateContent=1).",
+    "Icon": "🚫",
+    "Chip": "debloat",
+    "Tags": [
+      "Debloat",
+      "Privacy",
+      "UI",
+      "Reversible"
+    ],
+    "Risk": "safe",
+    "Source": "Win11Debloat Disable_Settings_365_Ads.reg",
+    "Panel": "0",
+    "function": "Invoke-KaanCrysisTweak",
+    "Type": "Checkbox",
+    "Order": "7",
+    "Category": "03__Gizlilik, AI & Arayüz",
+    "registry": [
+      {
+        "Path": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\CloudContent",
+        "Name": "DisableConsumerAccountStateContent",
+        "Type": "DWord",
+        "Value": 1,
+        "OriginalValue": "<RemoveEntry>"
+      }
+    ]
+  },
+  "WPFTweaksDisablePhoneLinkStart": {
+    "Content": "Başlat Menüsündeki Telefon Bağlantısı Panelini Kapat",
+    "Description": "Windows 11 Başlat Menüsü yanındaki mobil cihaz / Telefon Bağlantısı (Phone Link Companion) panelini devre dışı bırakır. Geri alma: paneli yeniden etkinleştirir.",
+    "Icon": "📱",
+    "Chip": "debloat",
+    "Tags": [
+      "Customization",
+      "UI",
+      "Debloat",
+      "Reversible"
+    ],
+    "Risk": "safe",
+    "Source": "Win11Debloat Disable_Phone_Link_In_Start.reg",
+    "Panel": "0",
+    "function": "Invoke-KaanCrysisTweak",
+    "Type": "Checkbox",
+    "Order": "8",
+    "Category": "03__Gizlilik, AI & Arayüz",
+    "registry": [
+      {
+        "Path": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Start\\Companions\\Microsoft.YourPhone_8wekyb3d8bbwe",
+        "Name": "IsEnabled",
+        "Type": "DWord",
+        "Value": 0,
+        "OriginalValue": 1
+      }
+    ]
   }
 }
-

@@ -5,7 +5,11 @@
     "Description": "Traceroute/PTR ve genel IP ters DNS verisiyle gerçek ISS'i tespit eder; WMI donanım açıklamasına bakmadan en uygun GoodbyeDPI profilini belirler ve servisi başlatır. ISS tespiti ağ bağlantısı gerektirir; GoodbyeDPI paketi yerel çevrimdışı kopyadan kurulur.",
     "Icon": "🛰",
     "Chip": "network",
-    "Tags": ["DPI", "Network", "Reversible"],
+    "Tags": [
+      "DPI",
+      "Network",
+      "Reversible"
+    ],
     "Risk": "caution",
     "Source": "functions/private/Get-KaanIspProfile.ps1 - bulgu K-10 düzeltmesi: eski sürüm WMI donanım açıklamasında ISS adı arıyordu ve otomatik seçim HİÇBİR ZAMAN çalışmıyordu.",
     "function": "Invoke-KaanCrysisConfigAction",
@@ -20,7 +24,11 @@
     "Description": "-5 -q --frag-by-sni + Quad9 DNS 9.9.9.9:9953 yönlendirmesi. Saha doğrulaması yok, başlangıç değeri.",
     "Icon": "📡",
     "Chip": "network",
-    "Tags": ["DPI", "Network", "Reversible"],
+    "Tags": [
+      "DPI",
+      "Network",
+      "Reversible"
+    ],
     "Risk": "caution",
     "Source": "config/goodbyedpi.json -> Profiles.TurkTelekom. GoodbyeDPI-Turkey sorun kaydı #142 saha testi eski '-3 --set-ttl 3' argümanları içindi; mevcut argümanlar için bağımsız saha doğrulaması yoktur.",
     "function": "Invoke-KaanCrysisConfigAction",
@@ -35,7 +43,11 @@
     "Description": "-5 -q --frag-by-sni + Quad9 DNS 9.9.9.9:9953 yönlendirmesi. Saha doğrulaması yok, başlangıç değeri.",
     "Icon": "📡",
     "Chip": "network",
-    "Tags": ["DPI", "Network", "Reversible"],
+    "Tags": [
+      "DPI",
+      "Network",
+      "Reversible"
+    ],
     "Risk": "caution",
     "Source": "config/goodbyedpi.json -> verified=\"inferred\": SAHA DOĞRULAMASI YOK. Çalışmazsa sırasıyla 'TurkNet - TTL 4 Alternatifi' (WPFDpiTurkNetTtl4) -> TurkTelekom -> Agresif Mod kartlarını deneyin.",
     "function": "Invoke-KaanCrysisConfigAction",
@@ -50,7 +62,11 @@
     "Description": "-p -r -s -f 2 -k 2 -n -e 2 -q --auto-ttl --min-ttl 4 --fake-gen 5 + Quad9 DNS 9.9.9.9:9953 yönlendirmesi.",
     "Icon": "📡",
     "Chip": "network",
-    "Tags": ["DPI", "Network", "Reversible"],
+    "Tags": [
+      "DPI",
+      "Network",
+      "Reversible"
+    ],
     "Risk": "caution",
     "Source": "config/goodbyedpi.json -> verified=\"corrected\": geçersiz '--max-ttl 4' argümanı ayıklandı (servisi tamamen durduruyordu) ve ölü '-e 1' kaldırıldı.",
     "function": "Invoke-KaanCrysisConfigAction",
@@ -65,7 +81,11 @@
     "Description": "-5 -q + Quad9 DNS 9.9.9.9:9953 yönlendirmesi.",
     "Icon": "📡",
     "Chip": "network",
-    "Tags": ["DPI", "Network", "Reversible"],
+    "Tags": [
+      "DPI",
+      "Network",
+      "Reversible"
+    ],
     "Risk": "caution",
     "Source": "config/goodbyedpi.json -> verified=\"inferred\": resmi forkta Vodafone profili YOK, saha verisi bulunamadı. Türkiye geneli TTL 5 ile Superonline TTL 4 arasında orta değer seçildi.",
     "function": "Invoke-KaanCrysisConfigAction",
@@ -80,7 +100,11 @@
     "Description": "-5 -q --frag-by-sni + Quad9 DNS 9.9.9.9:9953 yönlendirmesi (Türk Telekom toptan altyapısı).",
     "Icon": "📡",
     "Chip": "network",
-    "Tags": ["DPI", "Network", "Reversible"],
+    "Tags": [
+      "DPI",
+      "Network",
+      "Reversible"
+    ],
     "Risk": "caution",
     "Source": "config/goodbyedpi.json -> verified=\"inferred\": TT altyapısından miras alındı, BAĞIMSIZ saha doğrulaması yapılmadı.",
     "function": "Invoke-KaanCrysisConfigAction",
@@ -95,7 +119,11 @@
     "Description": "-5 -q + Quad9 DNS 9.9.9.9:9953 yönlendirmesi.",
     "Icon": "📡",
     "Chip": "network",
-    "Tags": ["DPI", "Network", "Reversible"],
+    "Tags": [
+      "DPI",
+      "Network",
+      "Reversible"
+    ],
     "Risk": "caution",
     "Source": "config/goodbyedpi.json -> verified=\"inferred\": Kablonet kendi kablo omurgasını kullanır; resmi 'Turkiye genel' varsayılanı başlangıç değeri olarak alındı.",
     "function": "Invoke-KaanCrysisConfigAction",
@@ -167,7 +195,11 @@
     "Description": "Türkiye Genel profili (-5 -q + Quad9 DNS 9.9.9.9:9953) yalnız config/goodbyedpi.json içindeki Blacklist listesindeki alan adlarına uygulanır: Discord, Roblox, Pastebin, Wattpad, Proton ve archive.org. Diğer sitelerin trafiğine hiç dokunmaz; bir profil başka siteleri yavaşlatıyor veya bozuyorsa bunu deneyin. Listede olmayan engelli siteler açılmaz.",
     "Icon": "🎯",
     "Chip": "network",
-    "Tags": ["DPI", "Network", "Reversible"],
+    "Tags": [
+      "DPI",
+      "Network",
+      "Reversible"
+    ],
     "Risk": "caution",
     "Source": "Install-KaanGoodbyeDpi -Profile TurkiyeGenel -UseBlacklist: --blacklist <kurulum dizini>\\DpiBlacklist.txt. Liste boşsa servis kurulmaz.",
     "function": "Invoke-KaanCrysisConfigAction",
@@ -182,7 +214,11 @@
     "Description": "-9 (= -f 2 -e 2 --wrong-seq --wrong-chksum --reverse-frag --max-payload -q) + Quad9 DNS 9.9.9.9:9953 yönlendirmesi. Son çare; YouTube gibi QUIC kullanan servisler TCP'ye düşer.",
     "Icon": "🔥",
     "Chip": "network",
-    "Tags": ["DPI", "Network", "Reversible"],
+    "Tags": [
+      "DPI",
+      "Network",
+      "Reversible"
+    ],
     "Risk": "caution",
     "Source": "config/goodbyedpi.json -> verified=\"official\" (turkey_dnsredir_alternative5_superonline.cmd). QUIC/HTTP3 bloklanır; YouTube ve Google Meet TCP'ye düşer ve yavaşlayabilir.",
     "function": "Invoke-KaanCrysisConfigAction",
@@ -197,7 +233,11 @@
     "Description": "GoodbyeDPI servisini, VPN Guard görevini ve WinDivert sürücüsünü tamamen siler.",
     "Icon": "🛑",
     "Chip": "network",
-    "Tags": ["DPI", "Network", "Reversible"],
+    "Tags": [
+      "DPI",
+      "Network",
+      "Reversible"
+    ],
     "Risk": "safe",
     "Source": "Dağıtım: Unregister-KaanVpnGuard + Remove-KaanGoodbyeDpi. Kayıtlı olmayan servisler (Get-Service boş) atlanır; kayıtlı olanlar Remove-Service (PS 7) ya da sc.exe delete ile silinir ve sc.exe yalnız 0 çıkış koduyla başarılı sayılır. TUI DNS menüsündeki 8 ve 13 de aynı adımları izler.",
     "function": "Invoke-KaanCrysisConfigAction",
@@ -212,7 +252,12 @@
     "Description": "Discord, Pastebin, Proton, Steam ve Kick için engelin hangi katmanda olduğunu bulur: sistem DNS yanıtını şifreli DoH (1.1.1.1) yanıtıyla karşılaştırır, TCP 443 ve TLS-SNI el sıkışmasını dener. Profil seçmeden önce DoH'un mu, GoodbyeDPI'nin mi, VPN'in mi gerektiğini gösterir. Salt okunur; İnternet gerekli.",
     "Icon": "🔬",
     "Chip": "diag",
-    "Tags": ["DPI", "DNS", "Network", "Read-Only"],
+    "Tags": [
+      "DPI",
+      "DNS",
+      "Network",
+      "Read-Only"
+    ],
     "Risk": "safe",
     "Source": "functions/public/Invoke-KaanCensorshipScan.ps1 - SALT OKUNUR; TUI DNS menüsü seçenek 11 ile aynı tarama.",
     "function": "Invoke-KaanCrysisConfigAction",
@@ -226,7 +271,12 @@
     "Description": "NextDNS 23eaec adres ve DoH şablonlarını etkin fiziksel bağdaştırıcılara Policy 2 ile uygular; UDP geri dönüşü açıktır. Önceki DNS durumu kaydedilir ve geri alınabilir.",
     "Icon": "🔐",
     "Chip": "network",
-    "Tags": ["DNS", "Network", "Privacy", "Reversible"],
+    "Tags": [
+      "DNS",
+      "Network",
+      "Privacy",
+      "Reversible"
+    ],
     "Risk": "safe",
     "Source": "NextDNS profil kimliği 23eaec (depo geneli tek geçerli değer). DoHPolicy=2 = İzin ver + otomatik yükseltme; UDP geri dönüşü AÇIK olduğu için VPN tüneli kalktığında ad çözümleme kilitlenmez.",
     "function": "Invoke-KaanCrysisConfigAction",
@@ -241,7 +291,12 @@
     "Description": "Etkin fiziksel bağdaştırıcıların DNS/DoH ayarlarıyla DoH ve tarayıcı politikalarını sıkılaştırır (DoHPolicy=3, UDP geri dönüşü kapalı); tam no-leak güvenliği sağlar. DoHPolicy=3 yalnız bu anahtarda kullanılır. Önceki DNS durumu kaydedilir ve geri alınabilir.",
     "Icon": "🔒",
     "Chip": "hardening",
-    "Tags": ["DNS", "Network", "Privacy", "Reversible"],
+    "Tags": [
+      "DNS",
+      "Network",
+      "Privacy",
+      "Reversible"
+    ],
     "Risk": "caution",
     "Source": "DoHPolicy=3 (Strict/No-Leak). UYARI: VPN kullanan makinelerde tünel açıldığında ad çözümleme KİLİTLENEBİLİR - CrysisDaye sağlık motoru bu durumu 'DoHPolicy VPN ile uyumlu (3 degil)' kontrolü ile FAIL olarak raporlar.",
     "function": "Invoke-KaanCrysisConfigAction",
@@ -250,34 +305,23 @@
     "Order": "2",
     "Category": "02__Şifreli DNS & VPN Koruması"
   },
-  "WPFCrysisCloudflareDoH": {
-    "Content": "Cloudflare DoH Uygula (UDP Geri Dönüş Açık)",
-    "Panel": "0",
-    "Description": "Cloudflare IPv4/IPv6 adreslerini ve DoH şablonunu etkin ağ bağdaştırıcılarına uygular.",
-    "Icon": "🔐",
-    "Chip": "network",
-    "Tags": ["DNS", "Network", "Reversible"],
-    "Risk": "safe",
-    "Source": "Set-KaanCloudflareDoH: şablon https://cloudflare-dns.com/dns-query, IPv4 1.1.1.1 + 1.0.0.1, IPv6 2606:4700:4700::1111 + ::1001 (config/dns.json Cloudflare girdisiyle aynı değerler). config/goodbyedpi.json'daki DnsBackends yalnızca GoodbyeDPI profillerinin --dns-addr yönlendirmesi için kullanılır. En düşük gecikme; ISS 53. portu ele geçiriyorsa Yandex 1253 tercih edilmelidir. Geri alma yolu 'Seçilenleri Geri Al' düğmesidir: önce kaydedilen DNS durumuna döner; kayıt yoksa 'Etkin Bağdaştırıcı DNS Adreslerini DHCP'ye Döndür' ile DHCP'ye sıfırlar.",
-    "function": "Invoke-KaanCrysisConfigAction",
-    "Type": "Checkbox",
-    "ExclusiveGroup": "DNS Yapilandirmasi",
-    "Order": "3",
-    "Category": "02__Şifreli DNS & VPN Koruması"
-  },
   "WPFResetDnsDhcp": {
     "Content": "Etkin Bağdaştırıcı DNS Adreslerini DHCP'ye Döndür",
     "Panel": "0",
     "Description": "Yalnız etkin fiziksel bağdaştırıcıların DNS sunucu adreslerini DHCP'ye döndürür.",
     "Icon": "♻",
     "Chip": "network",
-    "Tags": ["DNS", "Network", "Reversible"],
+    "Tags": [
+      "DNS",
+      "Network",
+      "Reversible"
+    ],
     "Risk": "safe",
     "Source": "Bu grubun GERİ ALMA yoludur (Kural 4 - %100 durum geri dönüşü). Yalnız fiziksel bağdaştırıcılara dokunur; tünel adaptörleri muaftır.",
     "function": "Invoke-KaanCrysisConfigAction",
     "Type": "Checkbox",
     "ExclusiveGroup": "DNS Yapilandirmasi",
-    "Order": "4",
+    "Order": "5",
     "Category": "02__Şifreli DNS & VPN Koruması"
   },
   "WPFKaanVpnGuardToggle": {
@@ -291,10 +335,14 @@
     "Description": "WireGuard, OpenVPN, AnyConnect veya WARP tüneli açıldığında GoodbyeDPI servisini beklemeye alır; tünel kapanınca geri başlatır. Aynı WinDivert sürücüsünü iki uygulamanın paylaşmasından doğan kopmaları önler.",
     "Icon": "🛡",
     "Chip": "network",
-    "Tags": ["DPI", "Network", "Reversible"],
+    "Tags": [
+      "DPI",
+      "Network",
+      "Reversible"
+    ],
     "Risk": "safe",
     "Source": "config/goodbyedpi.json -> VpnGuard. MEKANİZMA (ölçüldü): zamanlanmış görev -AtStartup ve -AtLogOn ile başlar ve SÜREKLİ çalışan bir izleyicidir (Register-KaanVpnGuard.ps1: 'while ($true)' + Start-Sleep); yoklama aralığı pollSeconds = 5 SANİYE'dir. Görevdeki 1 dakikalık değer RepetitionInterval değil -RestartInterval (çökme sonrası yeniden başlatma politikası) içindir. Yalnız KENDİ durdurduğu servisi geri başlatır (işaret dosyası) - kullanıcının kapattığı servise dokunmaz.",
-    "Order": "5",
+    "Order": "6",
     "Panel": "0"
   },
   "WPFRunCensorshipScan": {
@@ -303,7 +351,11 @@
     "Description": "Örnek alan adları için DNS çözümleme ve HTTPS HEAD isteğini dener. İnternet gerekli.",
     "Icon": "🔎",
     "Chip": "diag",
-    "Tags": ["Network", "DNS", "Read-Only"],
+    "Tags": [
+      "Network",
+      "DNS",
+      "Read-Only"
+    ],
     "Risk": "safe",
     "Source": "SALT OKUNUR tarama - sistemi DEĞİŞTİRMEZ (kural: bir tarama asla mutasyon yapmaz).",
     "function": "Invoke-KaanCrysisConfigAction",
@@ -317,7 +369,10 @@
     "Description": "1.1.1.1 hedefine dört ICMP örneğiyle ping/jitter ve Cloudflare üzerinden hız ölçer. İnternet gerekli.",
     "Icon": "📶",
     "Chip": "diag",
-    "Tags": ["Network", "Read-Only"],
+    "Tags": [
+      "Network",
+      "Read-Only"
+    ],
     "Risk": "safe",
     "Source": "Measure-KaanNetworkQuality (functions/public/Invoke-KaanCrysisConfigAction.ps1) - SALT OKUNUR. Test-Connection ile 4 ICMP örneği (kayıp yanıtlar ortalamaya katılmaz) ve Invoke-WebRequest ile speed.cloudflare.com'dan 5 MB indirme; ölçülemeyen değer boş kalır, sahte sonuç üretilmez.",
     "function": "Invoke-KaanCrysisConfigAction",
@@ -331,7 +386,11 @@
     "Description": "Yerel TCP/UDP dinleyicilerini bilinen port ve süreç yolu göstergeleriyle sınıflandırır.",
     "Icon": "🔎",
     "Chip": "diag",
-    "Tags": ["Network", "Security", "Read-Only"],
+    "Tags": [
+      "Network",
+      "Security",
+      "Read-Only"
+    ],
     "Risk": "safe",
     "Source": "SALT OKUNUR envanter - güvenlik duvarı kuralı EKLEMEZ/SİLMEZ.",
     "function": "Invoke-KaanCrysisConfigAction",
@@ -345,7 +404,12 @@
     "Description": "Rastgele alt alan adlarını çözerek sorgularınızın ulaştığı DNS çözümleyicilerini dnsleaktest.com (yanıtsızsa bash.ws) üzerinden listeler; listede ISS'inizin sunucuları görünüyorsa DNS sızıntısı vardır. İnternet gerekli.",
     "Icon": "🔎",
     "Chip": "diag",
-    "Tags": ["DNS", "Network", "Privacy", "Read-Only"],
+    "Tags": [
+      "DNS",
+      "Network",
+      "Privacy",
+      "Read-Only"
+    ],
     "Risk": "safe",
     "Source": "functions/public/Test-KaanDnsLeak.ps1 - SALT OKUNUR.",
     "function": "Invoke-KaanCrysisConfigAction",
@@ -359,7 +423,10 @@
     "Description": "Windows Defender Denetimli Klasör Erişimi (Controlled Folder Access) ve Ransomware koruma durumunu sorgular.",
     "Icon": "🔎",
     "Chip": "diag",
-    "Tags": ["Security", "Read-Only"],
+    "Tags": [
+      "Security",
+      "Read-Only"
+    ],
     "Risk": "safe",
     "Source": "SALT OKUNUR Defender sorgusu - CFA'yı AÇMAZ, yalnızca mevcut durumu raporlar.",
     "function": "Invoke-KaanCrysisConfigAction",
@@ -373,7 +440,12 @@
     "Description": "Chrome/Edge/Brave eklentilerini, obfuskeli Run kayıtlarını, geçici dizinden çalışan zamanlanmış görevleri ve DLL sideloading adaylarını derinlemesine tarar.",
     "Icon": "🛡",
     "Chip": "diag",
-    "Tags": ["Security", "Diagnostics", "Stealer", "Read-Only"],
+    "Tags": [
+      "Security",
+      "Diagnostics",
+      "Stealer",
+      "Read-Only"
+    ],
     "Risk": "safe",
     "Source": "functions/public/Invoke-KaanStealerSentryV2.ps1 - SALT OKUNUR; hiçbir şeyi silmez veya durdurmaz. Süreç sonlandırma ve Discord temizliği V1'dedir (Invoke-KaanStealerSentry).",
     "function": "Invoke-KaanCrysisConfigAction",
@@ -387,7 +459,10 @@
     "Description": "Sanal RAM boyutunu RAM miktarının 1.5 katına statik kilitler (en az 2048 MB, maks boş diskin %20'si). Oyunlarda bellek fragmentasyonunu ve micro-stutter'i önler.",
     "Icon": "💾",
     "Chip": "tweak",
-    "Tags": ["Reboot", "Reversible"],
+    "Tags": [
+      "Reboot",
+      "Reversible"
+    ],
     "Risk": "caution",
     "Source": "functions/public/Set-KaanPagefile.ps1. Değişiklik YENİDEN BAŞLATMA gerektirir; geri alma Geri Al ile yapılır (Reset-KaanPagefile: yedeklenen önceki ayar, yedek yoksa Windows otomatik yönetimi).",
     "function": "Invoke-KaanCrysisConfigAction",
@@ -416,7 +491,10 @@
     "Description": "Secure Boot, TPM, VBS, HVCI, Credential Guard, LSA, ASR ve DoH durumunu analiz edip puanlar.",
     "Icon": "📊",
     "Chip": "diag",
-    "Tags": ["Security", "Read-Only"],
+    "Tags": [
+      "Security",
+      "Read-Only"
+    ],
     "Risk": "safe",
     "Source": "functions/public/Get-KaanSecurityDashboard.ps1 - SALT OKUNUR. Okunamayan bir bileşen 'kapali' sayılır ve puan almaz. DoH yalnız DoHPolicy 2/3 veya bağdaştırıcıda kullanılan bir DNS sunucusunun otomatik DoH kaydı varsa sayılır (Windows'un yerleşik DoH kayıtları sayılmaz).",
     "function": "Invoke-KaanCrysisConfigAction",
@@ -430,7 +508,10 @@
     "Description": "Güvenlik skorunu, LSA korumasını, Windows DoH durumunu ve ilk 10 TCP dinleyicisini masaüstündeki HTML raporuna yazar.",
     "Icon": "📄",
     "Chip": "diag",
-    "Tags": ["Security", "Read-Only"],
+    "Tags": [
+      "Security",
+      "Read-Only"
+    ],
     "Risk": "safe",
     "Source": "Sisteme yazmaz; yalnızca masaüstüne HTML rapor dosyası oluşturur.",
     "function": "Invoke-KaanCrysisConfigAction",
@@ -444,7 +525,11 @@
     "Description": "Bellek süreçlerini, Temp dizinlerini, Discord enjeksiyonlarını ve tarayıcı oturum kancalarını infostealer zararlılarına karşı derinlemesine tarar.",
     "Icon": "🕵",
     "Chip": "diag",
-    "Tags": ["Security", "Privacy", "Read-Only"],
+    "Tags": [
+      "Security",
+      "Privacy",
+      "Read-Only"
+    ],
     "Risk": "safe",
     "Source": "functions/public/Invoke-KaanStealerHunter.ps1 - SALT OKUNUR. Tespit desenleri kültürden bağımsız eşleştirilir ([regex] 'IgnoreCase, CultureInvariant'); tr-TR'de 'I' -> 'i' bozulması imzaları kaçırmaz.",
     "function": "Invoke-KaanCrysisConfigAction",
@@ -458,7 +543,11 @@
     "Description": "Chrome, Edge, Brave ve Opera GX (Chromium) eklentilerini yetki analizi (cookies, webRequest, debugger) ve oturum hırsızlığı modellerine göre denetler.",
     "Icon": "🕵",
     "Chip": "diag",
-    "Tags": ["Security", "Privacy", "Read-Only"],
+    "Tags": [
+      "Security",
+      "Privacy",
+      "Read-Only"
+    ],
     "Risk": "safe",
     "Source": "functions/public/Invoke-KaanBrowserSessionShield.ps1 - SALT OKUNUR; eklenti KALDIRMAZ, yalnızca yetki riskini raporlar.",
     "function": "Invoke-KaanCrysisConfigAction",
@@ -472,7 +561,10 @@
     "Description": "Stealer'ların okuduğu yollara (Telegram tdata, Exodus/Electrum/Atomic cüzdanları, Chrome/Brave/Yandex/Opera çerezleri) sahte dosyalar koyar; yalnızca o program kurulu DEĞİLSE, gerçek dosyalara dokunmadan. Her tuzağa okuma denetim kuralı (SACL) yazar ve dosya sistemi denetimini açar: tuzağı açan her süreç Güvenlik olayı 4663 olarak kaydedilir. 'InfoStealer Taraması' okunan, silinen veya değişen tuzağı bildirir. Bu programlardan birini kuracaksanız önce Geri Al'ı çalıştırın. Geri Al tuzakları ve açılan klasörleri kaldırır, denetim ayarını eski haline döndürür.",
     "Icon": "🍯",
     "Chip": "hardening",
-    "Tags": ["Security", "Reversible"],
+    "Tags": [
+      "Security",
+      "Reversible"
+    ],
     "Risk": "safe",
     "Source": "functions/public/Invoke-KaanCanarySentry.ps1 (yollar: Get-KaanCanaryDecoyPlan). Denetim alt kategorisi GUID ile ({0CCE921D-69AE-11D9-BED3-505054503030}) açılır; önceki ayar sertleştirilmiş %ProgramData%\\KaanToolbox\\state\\canary içine yedeklenir, okunamazsa hiçbir şey değişmez (Kural 4). Geri alma: Invoke-KaanCanarySentry -Decommission.",
     "function": "Invoke-KaanCrysisConfigAction",
@@ -487,7 +579,10 @@
     "Description": "Run anahtarları, IFEO Debugger, AppInit_DLLs, Winlogon, BootExecute, AppCertDlls, Netsh helper DLL ve WMI olay aboneliklerini salt okunur tarar.",
     "Icon": "🕵",
     "Chip": "diag",
-    "Tags": ["Security", "Read-Only"],
+    "Tags": [
+      "Security",
+      "Read-Only"
+    ],
     "Risk": "safe",
     "Source": "functions/public/Invoke-KaanPersistenceScan.ps1 - SALT OKUNUR; bulunan kalıcılığı SİLMEZ, yalnızca raporlar.",
     "function": "Invoke-KaanCrysisConfigAction",
@@ -501,7 +596,11 @@
     "Description": "Süreç oluşturma, ağ bağlantısı ve LSASS erişimlerini Event Log altına kaydeden Sysmon servisini SwiftOnSecurity kurallarıyla kurar. Sysmon64.exe ve kural seti önce KaanUtil ile gelen yerel kopyadan alınır; yoksa indirilir (İnternet gerekli). Kural seti bulunamazsa Sysmon kurulmaz.",
     "Icon": "📝",
     "Chip": "hardening",
-    "Tags": ["Security", "Tier 1", "Reversible"],
+    "Tags": [
+      "Security",
+      "Tier 1",
+      "Reversible"
+    ],
     "Risk": "caution",
     "Source": "SwiftOnSecurity sysmon-config (dengeli varsayılan). Bir SERVİS kurar; kaldırma yolu WPFUninstallSysmon veya Uninstall-KaanSysmon.ps1'dir.",
     "function": "Invoke-KaanCrysisConfigAction",
@@ -516,7 +615,11 @@
     "Description": "MITRE ATT&CK matrisine dayalı, gelişmiş tehdit tespiti sağlayan sysmon-modular kural setiyle Sysmon servisini kurar. Sysmon64.exe ve kural seti önce KaanUtil ile gelen yerel kopyadan alınır; yoksa indirilir (İnternet gerekli). Kural seti bulunamazsa Sysmon kurulmaz.",
     "Icon": "🛡",
     "Chip": "hardening",
-    "Tags": ["Security", "Tier 2", "Reversible"],
+    "Tags": [
+      "Security",
+      "Tier 2",
+      "Reversible"
+    ],
     "Risk": "caution",
     "Source": "olafhartong/sysmon-modular sysmonconfig.xml (MITRE ATT&CK etiketli). SwiftOnSecurity setinden daha ayrıntılı olay üretir. Aynı ExclusiveGroup'taki diğer setlerle birlikte seçilemez; kaldırma yolu WPFUninstallSysmon.",
     "function": "Invoke-KaanCrysisConfigAction",
@@ -531,7 +634,10 @@
     "Description": "Yüklü Sysmon servisini durdurur, sürücüsünü kaldırır (-u) ve kayıt defteri girdilerini temizler.",
     "Icon": "🗑",
     "Chip": "hardening",
-    "Tags": ["Security", "Reversible"],
+    "Tags": [
+      "Security",
+      "Reversible"
+    ],
     "Risk": "safe",
     "Source": "functions/public/Uninstall-KaanSysmon.ps1 - Sysmon servisini ve sürücüsünü güvenle kaldırır.",
     "function": "Invoke-KaanCrysisConfigAction",
@@ -545,7 +651,11 @@
     "Description": "GPU, Ağ Kartı ve USB denetleyicilerinin MSI destek durumunu ve önceliklerini listeler.",
     "Icon": "🔎",
     "Chip": "diag",
-    "Tags": ["Kernel", "DPC Tuning", "Read-Only"],
+    "Tags": [
+      "Kernel",
+      "DPC Tuning",
+      "Read-Only"
+    ],
     "Risk": "safe",
     "Source": "SALT OKUNUR PCI envanteri - MSI modunu AÇMAZ. Yazma tarafı ayrı bir tweak'tir (WPFTweaksEnableMsiMode) ve ilk-yedek-kazanır sözleşmesiyle geri alınır.",
     "function": "Invoke-KaanCrysisConfigAction",
@@ -559,7 +669,11 @@
     "Description": "Mevcut güç planında CPU çekirdek park etme ve EPP değerlerini salt okunur sorgular.",
     "Icon": "🔎",
     "Chip": "diag",
-    "Tags": ["Kernel", "DPC Tuning", "Read-Only"],
+    "Tags": [
+      "Kernel",
+      "DPC Tuning",
+      "Read-Only"
+    ],
     "Risk": "safe",
     "Source": "SALT OKUNUR powercfg sorgusu - güç şemasını DEĞİŞTİRMEZ.",
     "function": "Invoke-KaanCrysisConfigAction",
@@ -573,7 +687,10 @@
     "Description": "NTFS ve ReFS için TRIM (DisableDeleteNotify) politikasını salt okunur raporlar. Diskin TRIM'i gerçekten desteklediğini garanti etmez.",
     "Icon": "💾",
     "Chip": "diag",
-    "Tags": ["Storage", "Read-Only"],
+    "Tags": [
+      "Storage",
+      "Read-Only"
+    ],
     "Risk": "safe",
     "Source": "Get-KaanTrimPolicyAudit - 'fsutil behavior query DisableDeleteNotify', okunamazsa HKLM\\SYSTEM\\CurrentControlSet\\Control\\FileSystem; salt okunur.",
     "function": "Invoke-KaanCrysisConfigAction",
@@ -587,7 +704,11 @@
     "Description": "Yerel geliştirme portlarını (3000, 5173, 8080 vb.) ve dinleyen süreçleri salt okunur listeler.",
     "Icon": "🛠",
     "Chip": "diag",
-    "Tags": ["Network", "Security", "Read-Only"],
+    "Tags": [
+      "Network",
+      "Security",
+      "Read-Only"
+    ],
     "Risk": "safe",
     "Source": "Get-KaanDeveloperPortListenerAudit - TCP dinleyicilerini ve süreç eşleşmelerini raporlar.",
     "function": "Invoke-KaanCrysisConfigAction",
@@ -601,7 +722,9 @@
     "Description": "Güvenlik skoru, donanım rozetleri ve ping/jitter ölçümlerini yeniden hesaplar.",
     "Icon": "🔄",
     "Chip": "diag",
-    "Tags": ["Read-Only"],
+    "Tags": [
+      "Read-Only"
+    ],
     "Risk": "safe",
     "Source": "functions/public/Update-KaanLiveTelemetry.ps1 - SALT OKUNUR yeniden ölçüm. Ölçülemeyen alanlar $null kalır ve 'Olculemedi' olarak gösterilir, en iyi değer varsayılmaz.",
     "function": "Invoke-KaanCrysisConfigAction",
@@ -615,7 +738,10 @@
     "Description": "KaanUtil Sürücü Yöneticisi'ni yeni bir PowerShell penceresinde menü kipinde açar: eksik ve sorunlu sürücüleri tarar, yalnız güvenilir kaynaklardan (Windows Update, imzalı yerel paket) onarır. Simülasyon (DryRun) açıkken araç DryRun kipinde açılır ve sisteme dokunmaz. Windows Update kaynağı İnternet gerektirir; yerel sürücü deposu çevrimdışı çalışır.",
     "Icon": "🧩",
     "Chip": "diag",
-    "Tags": ["System", "Repair"],
+    "Tags": [
+      "System",
+      "Repair"
+    ],
     "Risk": "caution",
     "Source": "tools/DriverManager.ps1 (Resolve-KaanBundledScript ile bulunur; derlenmiş betikte gömülü kopya %LOCALAPPDATA%\\KaanUtil\\bin altına açılır).",
     "function": "Invoke-KaanCrysisConfigAction",
@@ -629,7 +755,10 @@
     "Description": "Sarı ünlemli cihazları listeler ve yeni bir PowerShell penceresinde onarır. Ağ yoksa (1.1.1.1:53 yanıt vermezse) yalnız KaanUtil\\Drivers klasöründeki paketler kullanılır; ağ varsa Windows Update sürücü güncellemeleri de aranır. Bitişte düzelen ve hâlâ sorunlu cihazlar yazılır. Simülasyon (DryRun) açıkken yalnız plan gösterilir, hiçbir şey kurulmaz.",
     "Icon": "🩹",
     "Chip": "diag",
-    "Tags": ["System", "Repair"],
+    "Tags": [
+      "System",
+      "Repair"
+    ],
     "Risk": "caution",
     "Source": "scripts/driverguncelle.ps1 -> tools/DriverManager.ps1 (-Offline, -Mode Repair). KaanUtil klasörü yoksa DriverManager doğrudan -Mode Repair ile açılır.",
     "function": "Invoke-KaanCrysisConfigAction",
@@ -643,7 +772,11 @@
     "Description": "KaanUtil ile gelen duvar kağıdını (assets\\wallpaper.jpg) masaüstü arka planı yapar; İnternet gerekmez. Mevcut duvar kağıdı önce yedeklenir; yedek yazılamazsa değiştirilmez.",
     "Icon": "🖼",
     "Chip": "tweak",
-    "Tags": ["Customization", "UI", "Reversible"],
+    "Tags": [
+      "Customization",
+      "UI",
+      "Reversible"
+    ],
     "Risk": "safe",
     "Source": "functions/public/Set-KaanWallpaper.ps1. Kural 4: yedek YAZILAMAZSA değişiklik UYGULANMAZ; geri alma Geri Al ile yapılır (Reset-KaanWallpaper).",
     "function": "Invoke-KaanCrysisConfigAction",
@@ -658,7 +791,10 @@
     "Description": "Windows kalıcılık mekanizmalarını (Run, IFEO, WMI, Servisler) bellek üzerinden tarar. Yerel PersistenceSniper paketi yoksa İnternet gerekli.",
     "Icon": "🕵",
     "Chip": "diag",
-    "Tags": ["Security", "Read-Only"],
+    "Tags": [
+      "Security",
+      "Read-Only"
+    ],
     "Risk": "safe",
     "Source": "Üçüncü taraf depo aracı, BELLEKTEN salt okunur çalıştırılır. İndirilen içerik önce HTTPS + konak izin listesi ile doğrulanır ve SHA-256 özeti ÇALIŞTIRMADAN ÖNCE loglanır.",
     "function": "Invoke-KaanCrysisConfigAction",
@@ -672,7 +808,10 @@
     "Description": "CIS ve STIG kurallarına göre sistemi bellekten salt okunur puanlar.",
     "Icon": "📊",
     "Chip": "diag",
-    "Tags": ["Security", "Read-Only"],
+    "Tags": [
+      "Security",
+      "Read-Only"
+    ],
     "Risk": "safe",
     "Source": "HardeningKitty denetim (Audit) kipinde çalıştırılır - sistemi SERTLEŞTİRMEZ, yalnızca puanlar. Geçici dosya tahmin edilemez GUID adıyla LOCALAPPDATA altında oluşturulur ve finally bloğunda silinir.",
     "function": "Invoke-KaanCrysisConfigAction",
@@ -686,7 +825,10 @@
     "Description": "DISM RestoreHealth ve SFC /scannow çalıştırır, tutarsızsa WMI deposunu onarır (winmgmt /salvagerepository), Windows Update indirme önbelleğini (SoftwareDistribution\\Download) temizler, DNS önbelleğini boşaltır ve disk sağlığını listeler. Winsock/TCP yığınını SIFIRLAMAZ; ağ ayarlarınız korunur. DISM RestoreHealth onarım kaynağı için Windows Update'e (İnternet) ihtiyaç duyabilir.",
     "Icon": "🩺",
     "Chip": "diag",
-    "Tags": ["System", "Repair"],
+    "Tags": [
+      "System",
+      "Repair"
+    ],
     "Risk": "safe",
     "Source": "Invoke-KaanSystemDoctor",
     "function": "Invoke-KaanCrysisConfigAction",
@@ -700,12 +842,53 @@
     "Description": "Optimizasyon ve değişiklikler öncesinde güvenli bir 'KaanUtil_GeriYukleme_Noktasi' Windows Sistem Geri Yükleme Noktası oluşturur. Sistem sürücüsünde Sistem Koruması kapalıysa açar; 24 saatlik sıklık sınırı yalnız bu işlem için kaldırılır ve sonra eski haline döner.",
     "Icon": "🛡",
     "Chip": "backup",
-    "Tags": ["System", "Backup"],
+    "Tags": [
+      "System",
+      "Backup"
+    ],
     "Risk": "safe",
     "Source": "Invoke-KaanRestorePoint",
     "function": "Invoke-KaanCrysisConfigAction",
     "Type": "Button",
     "Order": "8",
     "Category": "07__Sistem, Sürücü & Donanım"
+  },
+  "WPFCrysisPurgeNonNextDns": {
+    "Content": "Yabancı DNS / DoH Temizle (Yalnızca NextDNS)",
+    "Panel": "0",
+    "Description": "Windows DoH tablosundan (1.1.1.1, 8.8.8.8, 9.9.9.9 vb.) ve ağ bağdaştırıcılarından tüm yabancı çözümleyicileri temizler; yalnızca NextDNS (23eaec) sunucularını bırakır.",
+    "Icon": "🧹",
+    "Chip": "network",
+    "Tags": [
+      "DNS",
+      "Network",
+      "Privacy",
+      "Reversible"
+    ],
+    "Risk": "safe",
+    "Source": "NextDNS tekil yapılandırma kuralı: NextDNS harici tüm çözümleyiciler temizlenir.",
+    "function": "Invoke-KaanCrysisConfigAction",
+    "Type": "Checkbox",
+    "ExclusiveGroup": "DNS Temizligi",
+    "Order": "3",
+    "Category": "02__Şifreli DNS & VPN Koruması"
+  },
+  "WPFCrysisNextDnsLinkIp": {
+    "Content": "NextDNS IP Bağlantısını Yenile (Bağlı IP)",
+    "Panel": "0",
+    "Description": "NextDNS profilinize bağlı IP adresini (link-ip.nextdns.io/23eaec/6f0f50566d8ae32ba95ceac695e874d4cb3ac07a) resmi API üzerinden günceller.",
+    "Icon": "🔗",
+    "Chip": "network",
+    "Tags": [
+      "DNS",
+      "Network",
+      "Privacy"
+    ],
+    "Risk": "safe",
+    "Source": "NextDNS Profil API (23eaec)",
+    "function": "Invoke-KaanCrysisConfigAction",
+    "Type": "Button",
+    "Order": "4",
+    "Category": "02__Şifreli DNS & VPN Koruması"
   }
 }

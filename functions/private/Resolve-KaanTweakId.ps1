@@ -1,4 +1,4 @@
-function Resolve-KaanTweakId {
+﻿function Resolve-KaanTweakId {
     <#
     .SYNOPSIS
         Resolves a CLI/TUI/preset tweak ID (short ID, legacy key or config key) to config entries.
@@ -44,7 +44,7 @@ function Resolve-KaanTweakId {
             @("CleanTempFiles", "WPFTweaksDeleteTempFiles"),
             @("NextDnsDoH", "WPFCrysisNextDnsDoH"),
             @("NextDnsStrict", "WPFCrysisNextDnsStrict"),
-            @("CloudflareDoH", "WPFCrysisCloudflareDoH"),
+            @("CloudflareDoH", "WPFCrysisPurgeNonNextDns"),
             @("InstallSysmon", "WPFCrysisSysmonModular"),
             @("Sysmon", "WPFCrysisSysmonModular"),
             @("CanaryDecoys", "WPFDeployCanarySentry"),

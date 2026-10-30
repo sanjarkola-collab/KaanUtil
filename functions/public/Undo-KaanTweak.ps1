@@ -1,4 +1,4 @@
-function Undo-KaanTweak {
+﻿function Undo-KaanTweak {
     <#
     .SYNOPSIS
         Uygulanmis bir Windows optimizasyon veya debloat ayarini geri alir.
@@ -64,6 +64,7 @@ function Undo-KaanTweak {
         $undoActions["WPFCrysisNextDnsDoH"] = "RestoreDnsState"
         $undoActions["WPFCrysisNextDnsStrict"] = "RestoreDnsState"
         # Cloudflare's undo is Get-KaanCrysisConfigUndoKind's call: the saved DNS state, else the DHCP reset
+        $undoActions["WPFCrysisPurgeNonNextDns"] = "SelfUndo"
         $undoActions["WPFCrysisCloudflareDoH"] = "SelfUndo"
         $undoActions["WPFDeployCanarySentry"] = "WPFRemoveCanarySentry"
         $undoActions["WPFSetKaanWallpaper"] = "WPFResetKaanWallpaper"

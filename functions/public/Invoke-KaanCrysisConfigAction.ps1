@@ -235,7 +235,8 @@ function Invoke-KaanCrysisConfigAction {
         "WPFCrysisNextDnsDoH" { Set-KaanNextDnsDoH -DoHPolicy 2 -AllowFallbackToUdp $true -StrictNoLeak:$false -SaveState -DryRun:$isDryRun }
         # DoHPolicy=3 yalniz bu anahtarda; -StrictNoLeak onceki DNS durumunu da kaydeder.
         "WPFCrysisNextDnsStrict" { Set-KaanNextDnsDoH -DoHPolicy 3 -AllowFallbackToUdp $false -StrictNoLeak -DryRun:$isDryRun }
-        "WPFCrysisCloudflareDoH" { Set-KaanCloudflareDoH -AllowFallbackToUdp $true -SaveState -DryRun:$isDryRun }
+        "WPFCrysisPurgeNonNextDns" { Clear-KaanNonNextDns -DryRun:$isDryRun }
+        "WPFCrysisNextDnsLinkIp" { Update-KaanNextDnsLinkedIp -DryRun:$isDryRun }
         "WPFResetDnsDhcp" { Reset-KaanDnsDhcp -DryRun:$isDryRun }
         "WPFRunSpeedTest" { Measure-KaanNetworkQuality -DryRun:$isDryRun }
         "WPFRunCensorshipScan" { Test-KaanCensorshipPath -DryRun:$isDryRun }
@@ -559,4 +560,3 @@ function Invoke-KaanCrysisConfigAction {
     }
     return $result
 }
-

@@ -262,7 +262,7 @@ Describe "Invoke-WPFCrysisApply" {
 
     It "refuses two entries of one ExclusiveGroup and starts nothing" {
         $sync.selectedCrysisConfigs.Add("WPFCrysisNextDnsDoH")
-        $sync.selectedCrysisConfigs.Add("WPFCrysisCloudflareDoH")
+        $sync.selectedCrysisConfigs.Add("WPFCrysisNextDnsStrict")
 
         Invoke-WPFCrysisApply -Kind "Configs"
 

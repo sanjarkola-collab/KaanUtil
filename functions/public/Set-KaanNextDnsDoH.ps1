@@ -9,7 +9,7 @@
     #>
     [CmdletBinding()]
     param(
-        [ValidateSet("NextDNS", "Cloudflare", "Quad9")][string]$Provider = "NextDNS",
+        [ValidateSet("NextDNS")][string]$Provider = "NextDNS",
         [ValidatePattern('^[A-Za-z0-9_-]{1,64}$')][string]$ProfileId = "23eaec",
         [ValidateSet(2, 3)][int]$DoHPolicy = 2,
         [bool]$AllowFallbackToUdp = $true,

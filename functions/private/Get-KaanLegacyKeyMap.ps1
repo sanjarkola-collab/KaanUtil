@@ -1,4 +1,4 @@
-function Get-KaanLegacyKeyMap {
+﻿function Get-KaanLegacyKeyMap {
     <#
     .SYNOPSIS
         Returns the one table of selection keys that were renamed, merged or split.
@@ -41,7 +41,8 @@ function Get-KaanLegacyKeyMap {
     # crysisconfig keys that started with WPFInstall and were read as apps (C7)
     & $add "WPFInstallNextDnsDoH" @("WPFCrysisNextDnsDoH")
     & $add "WPFInstallNextDnsStrict" @("WPFCrysisNextDnsStrict")
-    & $add "WPFInstallCloudflareDoH" @("WPFCrysisCloudflareDoH")
+    & $add "WPFInstallCloudflareDoH" @("WPFCrysisNextDnsDoH")
+    & $add "WPFCrysisCloudflareDoH" @("WPFCrysisPurgeNonNextDns")
     & $add "WPFInstallOfficeProPlus" @("WPFCrysisOfficeProPlus")
     & $add "WPFInstallKaanSysmon" @("WPFCrysisKaanSysmon")
     & $add "WPFInstallSysmonModular" @("WPFCrysisSysmonModular")
