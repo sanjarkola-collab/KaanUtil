@@ -71,21 +71,6 @@
         if ([IO.File]::Exists($localPath)) {
             return $localPath
         }
-    } else {
-        $candidateRoots = @(
-            $PSScriptRoot,
-            (Split-Path -Parent $PSScriptRoot),
-            (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)),
-            (Get-Location).Path
-        )
-        foreach ($cr in $candidateRoots) {
-            if (-not [string]::IsNullOrWhiteSpace($cr)) {
-                $candPath = [IO.Path]::Combine($cr, $bundles[$canonicalName])
-                if ([IO.File]::Exists($candPath)) {
-                    return [IO.Path]::GetFullPath($candPath)
-                }
-            }
-        }
     }
 
     $encoded = $null

@@ -550,6 +550,9 @@ function Invoke-WPFCrysisSelectAll {
     if ($keys.Count -gt 0) {
         Invoke-WPFPresets -preset $keys -imported $true -checkboxfilterpattern "**"
     }
+    if (Get-Command Update-KaanCrysisSelectionCount -ErrorAction SilentlyContinue) {
+        Update-KaanCrysisSelectionCount -TabName $(if ($Kind -eq "Tweaks") { "CrysisTweaks" } else { "CrysisConfig" })
+    }
     $skippedNote = if ($skipped -gt 0) { "; birbirini dislayan $skipped oge (ExclusiveGroup) secilmedi, bunlardan birini siz secin" } else { "" }
     Write-WinUtilLog -Component "Presets" -Message "Crysis$Kind sekmesindeki $($keys.Count) oge secildi$skippedNote."
 }
