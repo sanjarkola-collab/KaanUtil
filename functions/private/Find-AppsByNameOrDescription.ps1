@@ -55,7 +55,8 @@
                 return
             }
         }
-        if ($sync.Form.Dispatcher.PSObject.Properties['HasShutdownStarted'] -and $sync.Form.Dispatcher.HasShutdownStarted) {
+        if (($sync.Form.Dispatcher.PSObject.Properties['HasShutdownStarted'] -and $sync.Form.Dispatcher.HasShutdownStarted) -or
+            ($sync.Form.Dispatcher.PSObject.Properties['HasShutdownFinished'] -and $sync.Form.Dispatcher.HasShutdownFinished)) {
             return
         }
         if ($sync.Form.Dispatcher.PSObject.Methods['CheckAccess'] -and -not $sync.Form.Dispatcher.CheckAccess()) {
@@ -65,6 +66,9 @@
                 })
             }
             catch [System.OperationCanceledException] {
+                return
+            }
+            catch [System.InvalidOperationException] {
                 return
             }
             return

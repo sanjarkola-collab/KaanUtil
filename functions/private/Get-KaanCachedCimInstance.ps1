@@ -25,6 +25,8 @@
     [CmdletBinding()]
     param(
         [Parameter(Mandatory = $true, Position = 0)]
+        [AllowEmptyString()]
+        [AllowNull()]
         [string]$ClassName,
 
         [Parameter(Mandatory = $false)]
@@ -35,10 +37,7 @@
 
         [Parameter(Mandatory = $false)]
         [Alias('Force')]
-        [switch]$Refresh,
-
-        [Parameter(Mandatory = $false)]
-        [System.Management.Automation.ActionPreference]$ErrorAction = [System.Management.Automation.ActionPreference]::SilentlyContinue
+        [switch]$Refresh
     )
 
     if ([string]::IsNullOrWhiteSpace($ClassName)) {
@@ -58,14 +57,14 @@
     $cacheKey = "$($ns.ToLowerInvariant()):$($cls.ToLowerInvariant()):$($flt.ToLowerInvariant())"
 
     if (-not $Refresh -and $script:KaanCimCache.ContainsKey($cacheKey)) {
-        return $script:KaanCimCache[$cacheKey]
+        return , $script:KaanCimCache[$cacheKey]
     }
 
     try {
         $params = @{
             Namespace   = $ns
             ClassName   = $cls
-            ErrorAction = $ErrorAction
+            ErrorAction = if ($PSBoundParameters.ContainsKey('ErrorAction')) { $PSBoundParameters['ErrorAction'] } else { [System.Management.Automation.ActionPreference]::SilentlyContinue }
         }
         if (-not [string]::IsNullOrWhiteSpace($flt)) {
             $params['Filter'] = $flt
@@ -73,7 +72,7 @@
 
         $result = @(Get-CimInstance @params)
         $script:KaanCimCache[$cacheKey] = $result
-        return $result
+        return , $result
     }
     catch {
         return $null

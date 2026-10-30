@@ -46,13 +46,14 @@
     }
 
     # UI Thread Dispatcher & Shutdown Safety
-    if ($Sync.Form.Dispatcher) {
+    if ($Sync -and $Sync.Form -and $Sync.Form.Dispatcher) {
         if (Get-Command -Name 'Test-WinUtilUIAlive' -ErrorAction SilentlyContinue) {
             if (-not (Test-WinUtilUIAlive)) {
                 return
             }
         }
-        if ($Sync.Form.Dispatcher.PSObject.Properties['HasShutdownStarted'] -and $Sync.Form.Dispatcher.HasShutdownStarted) {
+        if (($Sync.Form.Dispatcher.PSObject.Properties['HasShutdownStarted'] -and $Sync.Form.Dispatcher.HasShutdownStarted) -or
+            ($Sync.Form.Dispatcher.PSObject.Properties['HasShutdownFinished'] -and $Sync.Form.Dispatcher.HasShutdownFinished)) {
             return
         }
         if ($Sync.Form.Dispatcher.PSObject.Methods['CheckAccess'] -and -not $Sync.Form.Dispatcher.CheckAccess()) {
@@ -62,6 +63,9 @@
                 })
             }
             catch [System.OperationCanceledException] {
+                return
+            }
+            catch [System.InvalidOperationException] {
                 return
             }
             return

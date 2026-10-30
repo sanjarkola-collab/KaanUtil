@@ -46,16 +46,31 @@
                 return
             }
         }
-        if ($sync.Form.Dispatcher.PSObject.Properties['HasShutdownStarted'] -and $sync.Form.Dispatcher.HasShutdownStarted) {
+        if (($sync.Form.Dispatcher.PSObject.Properties['HasShutdownStarted'] -and $sync.Form.Dispatcher.HasShutdownStarted) -or
+            ($sync.Form.Dispatcher.PSObject.Properties['HasShutdownFinished'] -and $sync.Form.Dispatcher.HasShutdownFinished)) {
             return
         }
         if ($sync.Form.Dispatcher.PSObject.Methods['CheckAccess'] -and -not $sync.Form.Dispatcher.CheckAccess()) {
+            if (Get-Command -Name 'Invoke-WPFUIThread' -ErrorAction SilentlyContinue) {
+                Invoke-WPFUIThread -Parameters @{
+                    doToggles             = $doToggles
+                    checkboxfilterpattern = $checkboxfilterpattern
+                    ToggleKeys            = $ToggleKeys
+                } -ScriptBlock {
+                    param($doToggles, $checkboxfilterpattern, $ToggleKeys)
+                    Reset-WPFCheckBoxes -doToggles $doToggles -checkboxfilterpattern $checkboxfilterpattern -ToggleKeys $ToggleKeys
+                }
+                return
+            }
             try {
                 $sync.Form.Dispatcher.Invoke([Action]{
                     Reset-WPFCheckBoxes -doToggles $doToggles -checkboxfilterpattern $checkboxfilterpattern -ToggleKeys $ToggleKeys
                 })
             }
             catch [System.OperationCanceledException] {
+                return
+            }
+            catch [System.InvalidOperationException] {
                 return
             }
             return

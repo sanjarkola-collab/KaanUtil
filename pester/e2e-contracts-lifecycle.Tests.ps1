@@ -115,6 +115,36 @@ Describe "E2E Architectural Contracts, Lifecycle & Performance Safety" {
                 $exists | Should -BeTrue
             }
         }
+
+        It "invokes Get-KaanCachedCimInstance at runtime without parameter metadata errors" {
+            $helperPath = Join-Path $script:repoRoot "functions\private\Get-KaanCachedCimInstance.ps1"
+            . $helperPath
+
+            # Invocation must not throw ParameterNameAlreadyExistsForCommand or metadata error
+            { Get-KaanCachedCimInstance -ClassName 'Win32_OperatingSystem' } | Should -Not -Throw
+        }
+
+        It "caches CIM instances and updates cache when -Refresh is passed" {
+            $helperPath = Join-Path $script:repoRoot "functions\private\Get-KaanCachedCimInstance.ps1"
+            . $helperPath
+
+            $firstCall = Get-KaanCachedCimInstance -ClassName 'Win32_OperatingSystem'
+            $firstCall | Should -Not -BeNullOrEmpty
+
+            $secondCall = Get-KaanCachedCimInstance -ClassName 'Win32_OperatingSystem'
+            [object]::ReferenceEquals($firstCall, $secondCall) | Should -BeTrue -Because "Subsequent calls without -Refresh must return memoized instance"
+
+            $refreshedCall = Get-KaanCachedCimInstance -ClassName 'Win32_OperatingSystem' -Refresh
+            $refreshedCall | Should -Not -BeNullOrEmpty
+        }
+
+        It "returns null gracefully when ClassName is empty or whitespace" {
+            $helperPath = Join-Path $script:repoRoot "functions\private\Get-KaanCachedCimInstance.ps1"
+            . $helperPath
+
+            $nullResult = Get-KaanCachedCimInstance -ClassName ''
+            $nullResult | Should -BeNullOrEmpty
+        }
     }
 
     Describe "Feature 13: Asynchronous Startup Connectivity Check" {
