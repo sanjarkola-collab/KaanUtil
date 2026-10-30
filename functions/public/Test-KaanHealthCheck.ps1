@@ -1,4 +1,4 @@
-function Test-KaanHealthCheck {
+﻿function Test-KaanHealthCheck {
     <#
     .SYNOPSIS
         SALT OKUNUR canli teshis: DNS/DoH, VPN uyumu, DPI surucu cakismasi, tunel kalintilari ve loopback.
@@ -131,7 +131,8 @@ function Test-KaanHealthCheck {
                 if ($probe.PSObject.Properties[$field]) { $protocol = [string]$probe.$field; break }
             }
             # Registry'de DoH sablonu OLMASI, OS'un onu KULLANDIGINI kanitlamaz.
-            $encrypted = ($protocol -match '(?i)DOH|DOT|DOQ|HTTPS|TLS|QUIC')
+            # CultureInvariant: tr-TR'de 'quic' -match 'QUIC' False doner (I/ı).
+            $encrypted = [System.Text.RegularExpressions.Regex]::IsMatch($protocol, 'DOH|DOT|DOQ|HTTPS|TLS|QUIC', [System.Text.RegularExpressions.RegexOptions]::CultureInvariant -bor [System.Text.RegularExpressions.RegexOptions]::IgnoreCase)
             $results.Add((New-KaanHealthResult -Name 'DNS sifreleme canli dogrulama' `
                 -Status $(if ($encrypted) { 'PASS' } else { 'FAIL' }) `
                 -Summary $(if ($encrypted) { "DNS trafigi sifreli: $protocol" } else { 'DNS duz metin (UDP/53) gidiyor; sifreleme DOGRULANAMADI.' }) `

@@ -58,7 +58,7 @@ Describe "Install-KaanSysmon" {
             Install-KaanSysmon -RuleSet 'Modular' | Should -BeTrue
 
             Should -Invoke Invoke-WebRequest -Times 0 -Exactly
-            Should -Invoke Start-Process -Times 1 -Exactly -ParameterFilter { $ArgumentList -like '*-i "*sysmon-modular-sysmonconfig.xml"' }
+            Should -Invoke Start-Process -Times 1 -Exactly -ParameterFilter { @($ArgumentList)[0] -eq '-accepteula' -and @($ArgumentList)[1] -eq '-i' -and @($ArgumentList)[2] -like '*sysmon-modular-sysmonconfig.xml' }
         }
 
         It "updates the configuration of an installed Sysmon with -c instead of installing again" {
@@ -69,8 +69,8 @@ Describe "Install-KaanSysmon" {
 
             Install-KaanSysmon -RuleSet 'Modular' | Should -BeTrue
 
-            Should -Invoke Start-Process -Times 1 -Exactly -ParameterFilter { $ArgumentList -like '-accepteula -c "*sysmon-modular-sysmonconfig.xml"' }
-            Should -Invoke Start-Process -Times 0 -Exactly -ParameterFilter { $ArgumentList -like '*-i *' }
+            Should -Invoke Start-Process -Times 1 -Exactly -ParameterFilter { @($ArgumentList)[0] -eq '-accepteula' -and @($ArgumentList)[1] -eq '-c' -and @($ArgumentList)[2] -like '*sysmon-modular-sysmonconfig.xml' }
+            Should -Invoke Start-Process -Times 0 -Exactly -ParameterFilter { @($ArgumentList) -contains '-i' }
         }
 
         It "does not install Sysmon without the requested rule set" {
@@ -88,7 +88,7 @@ Describe "Install-KaanSysmon" {
             Install-KaanSysmon -RuleSet 'SwiftOnSecurity' | Should -BeTrue
 
             $expected = Join-Path $script:toolsDir 'sysmonconfig-export.xml'
-            Should -Invoke Start-Process -Times 1 -Exactly -ParameterFilter { $ArgumentList -eq "-accepteula -i `"$expected`"" }
+            Should -Invoke Start-Process -Times 1 -Exactly -ParameterFilter { @($ArgumentList)[0] -eq '-accepteula' -and @($ArgumentList)[1] -eq '-i' -and @($ArgumentList)[2] -eq $expected }
         }
 
         It "refuses a download that is not a Sysmon configuration" {

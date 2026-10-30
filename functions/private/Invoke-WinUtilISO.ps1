@@ -1,4 +1,4 @@
-function Invoke-WinUtilRobocopy {
+﻿function Invoke-WinUtilRobocopy {
     <#
         .SYNOPSIS
             Runs robocopy and fails the job when files were not copied
@@ -763,4 +763,64 @@ function Get-WinUtilOscdimgPath {
         Write-WinUtilISOLog -Level "WARN" -Message "oscdimg.exe still not found after install attempt."
     }
     return $oscdimg
+}
+function Invoke-WinUtilISO {
+    <#
+    .SYNOPSIS
+        Primary dispatcher and workflow orchestrator for Windows 11 ISO operations.
+    .DESCRIPTION
+        Coordinates the Win11 Creator ISO lifecycle: browsing ISO files, mounting and verifying
+        Windows 11 images, unattended servicing/modification, exporting patched ISOs,
+        checking for existing work sessions, and resetting temporary workspaces.
+        Delegates to Invoke-WinUtilISOBrowse, Invoke-WinUtilISOMountAndVerify,
+        Invoke-WinUtilISOModify, Invoke-WinUtilISOExport, Invoke-WinUtilISOCheckExistingWork,
+        Invoke-WinUtilISOCleanAndReset, and Dismount-WinUtilTrackedISO.
+    .PARAMETER Action
+        The ISO operation to execute. Valid values:
+        'Browse', 'MountAndVerify', 'Verify', 'Modify', 'Export', 'CheckExistingWork',
+        'CleanAndReset', 'Reset', 'Dismount', 'Status'. Default is 'Status'.
+    .PARAMETER IsoPath
+        Optional path to a Windows 11 ISO file. If specified, sets the path in $sync and proceeds.
+    .OUTPUTS
+        [pscustomobject] or void depending on the action executed.
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Position = 0)]
+        [ValidateSet('Browse', 'MountAndVerify', 'Verify', 'Modify', 'Export', 'CheckExistingWork', 'CleanAndReset', 'Reset', 'Dismount', 'Status')]
+        [string]$Action = 'Status',
+
+        [string]$IsoPath
+    )
+
+    if (-not [string]::IsNullOrWhiteSpace($IsoPath)) {
+        if ($null -ne $sync -and $null -ne $sync["WPFWin11ISOPath"]) {
+            $sync["WPFWin11ISOPath"].Text = $IsoPath
+        }
+        if ($null -ne $sync) {
+            $sync["Win11ISOImagePath"] = $IsoPath
+        }
+    }
+
+    switch ($Action) {
+        'Browse' { return (Invoke-WinUtilISOBrowse) }
+        { $_ -in @('MountAndVerify', 'Verify') } { return (Invoke-WinUtilISOMountAndVerify) }
+        'Modify' { return (Invoke-WinUtilISOModify) }
+        'Export' { return (Invoke-WinUtilISOExport) }
+        'CheckExistingWork' { return (Invoke-WinUtilISOCheckExistingWork) }
+        { $_ -in @('CleanAndReset', 'Reset') } { return (Invoke-WinUtilISOCleanAndReset) }
+        'Dismount' { return (Dismount-WinUtilTrackedISO) }
+        default {
+            return [pscustomobject]@{
+                ImagePath     = if ($null -ne $sync) { [string]$sync["Win11ISOImagePath"] } else { $null }
+                DriveLetter   = if ($null -ne $sync) { [string]$sync["Win11ISODriveLetter"] } else { $null }
+                WimPath       = if ($null -ne $sync) { [string]$sync["Win11ISOWimPath"] } else { $null }
+                WorkDir       = if ($null -ne $sync) { [string]$sync["Win11ISOWorkDir"] } else { $null }
+                ContentsDir   = if ($null -ne $sync) { [string]$sync["Win11ISOContentsDir"] } else { $null }
+                OscdimgPath   = (Find-WinUtilOscdimg)
+                IsMounted     = ($null -ne $sync -and -not [string]::IsNullOrWhiteSpace($sync["Win11ISODriveLetter"]))
+                IsModified    = ($null -ne $sync -and -not [string]::IsNullOrWhiteSpace($sync["Win11ISOContentsDir"]) -and (Test-Path -LiteralPath $sync["Win11ISOContentsDir"]))
+            }
+        }
+    }
 }

@@ -48,12 +48,27 @@
         return
     }
 
-    # UI Thread Dispatcher Safety
-    if ($sync.Form -and $sync.Form.Dispatcher -and -not $sync.Form.Dispatcher.CheckAccess()) {
-        $sync.Form.Dispatcher.Invoke([Action]{
-            Find-AppsByNameOrDescription -SearchString $SearchString -Categories $Categories -OnlyCategory $OnlyCategory
-        })
-        return
+    # UI Thread Dispatcher & Shutdown Safety
+    if ($sync.Form -and $sync.Form.Dispatcher) {
+        if (Get-Command -Name 'Test-WinUtilUIAlive' -ErrorAction SilentlyContinue) {
+            if (-not (Test-WinUtilUIAlive)) {
+                return
+            }
+        }
+        if ($sync.Form.Dispatcher.PSObject.Properties['HasShutdownStarted'] -and $sync.Form.Dispatcher.HasShutdownStarted) {
+            return
+        }
+        if ($sync.Form.Dispatcher.PSObject.Methods['CheckAccess'] -and -not $sync.Form.Dispatcher.CheckAccess()) {
+            try {
+                $sync.Form.Dispatcher.Invoke([Action]{
+                    Find-AppsByNameOrDescription -SearchString $SearchString -Categories $Categories -OnlyCategory $OnlyCategory
+                })
+            }
+            catch [System.OperationCanceledException] {
+                return
+            }
+            return
+        }
     }
 
     if ($null -eq $sync.ItemsControl) {

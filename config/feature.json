@@ -9,6 +9,9 @@
       "NetFx3"
     ],
     "InvokeScript": [],
+    "UndoScript": [
+      "\r\n      if ([System.Environment]::OSVersion.Version.Major -ge 10) {\r\n          foreach ($feat in @('NetFx3', 'NetFx4-AdvSrvs')) {\r\n              $f = Get-WindowsOptionalFeature -Online -FeatureName $feat -ErrorAction SilentlyContinue\r\n              if ($null -eq $f -or ($f.State -and $f.State -notin @('Disabled', 'DisablePending'))) {\r\n                  Disable-WindowsOptionalFeature -Online -FeatureName $feat -NoRestart -ErrorAction SilentlyContinue | Out-Null\r\n              }\r\n          }\r\n      }\r\n      "
+    ],
     "Order": "1"
   },
   "WPFFixesNTPPool": {
@@ -43,6 +46,9 @@
       "LegacyComponents"
     ],
     "InvokeScript": [],
+    "UndoScript": [
+      "\r\n      if (Get-Service -Name 'WMPNetworkSvc' -ErrorAction SilentlyContinue) {\r\n          Stop-Service -Name 'WMPNetworkSvc' -Force -ErrorAction SilentlyContinue\r\n      }\r\n      if ([System.Environment]::OSVersion.Version.Major -ge 10) {\r\n          foreach ($feat in @('DirectPlay', 'LegacyComponents', 'WindowsMediaPlayer', 'MediaPlayback')) {\r\n              $f = Get-WindowsOptionalFeature -Online -FeatureName $feat -ErrorAction SilentlyContinue\r\n              if ($null -eq $f -or ($f.State -and $f.State -notin @('Disabled', 'DisablePending'))) {\r\n                  Disable-WindowsOptionalFeature -Online -FeatureName $feat -NoRestart -ErrorAction SilentlyContinue | Out-Null\r\n              }\r\n          }\r\n      }\r\n      "
+    ],
     "Order": "6"
   },
   "WPFFeaturewsl": {
@@ -55,6 +61,9 @@
       "Microsoft-Windows-Subsystem-Linux"
     ],
     "InvokeScript": [],
+    "UndoScript": [
+      "\r\n      if (Get-Service -Name 'LxssManager' -ErrorAction SilentlyContinue) {\r\n          Stop-Service -Name 'LxssManager' -Force -ErrorAction SilentlyContinue\r\n      }\r\n      if ([System.Environment]::OSVersion.Version.Major -ge 10) {\r\n          foreach ($feat in @('Microsoft-Windows-Subsystem-Linux', 'VirtualMachinePlatform')) {\r\n              $f = Get-WindowsOptionalFeature -Online -FeatureName $feat -ErrorAction SilentlyContinue\r\n              if ($null -eq $f -or ($f.State -and $f.State -notin @('Disabled', 'DisablePending'))) {\r\n                  Disable-WindowsOptionalFeature -Online -FeatureName $feat -NoRestart -ErrorAction SilentlyContinue | Out-Null\r\n              }\r\n          }\r\n      }\r\n      "
+    ],
     "Order": "4"
   },
   "WPFFeaturenfs": {
@@ -74,6 +83,9 @@
       "nfsadmin client start",
       "nfsadmin client localhost config fileaccess=755 SecFlavors=+sys -krb5 -krb5i"
     ],
+    "UndoScript": [
+      "\r\n      if (Get-Command nfsadmin -ErrorAction SilentlyContinue) {\r\n          nfsadmin client stop\r\n      }\r\n      Get-Service -Name NfsClnt, NfsRdr -ErrorAction SilentlyContinue | Stop-Service -Force -ErrorAction SilentlyContinue\r\n      $nfsReg = 'HKLM:\\SOFTWARE\\Microsoft\\ClientForNFS\\CurrentVersion\\Default'\r\n      if (Test-Path -LiteralPath $nfsReg) {\r\n          Remove-ItemProperty -Path $nfsReg -Name 'AnonymousUID' -ErrorAction SilentlyContinue\r\n          Remove-ItemProperty -Path $nfsReg -Name 'AnonymousGID' -ErrorAction SilentlyContinue\r\n      }\r\n      if ([System.Environment]::OSVersion.Version.Major -ge 10) {\r\n          foreach ($feat in @('NFS-Administration', 'ClientForNFS-Infrastructure', 'ServicesForNFS-ClientOnly')) {\r\n              $f = Get-WindowsOptionalFeature -Online -FeatureName $feat -ErrorAction SilentlyContinue\r\n              if ($null -eq $f -or ($f.State -and $f.State -notin @('Disabled', 'DisablePending'))) {\r\n                  Disable-WindowsOptionalFeature -Online -FeatureName $feat -NoRestart -ErrorAction SilentlyContinue | Out-Null\r\n              }\r\n          }\r\n      }\r\n      "
+    ],
     "Order": "5"
   },
   "WPFFeatureRegBackup": {
@@ -84,6 +96,9 @@
     "feature": [],
     "InvokeScript": [
       "\r\n      New-ItemProperty -Path 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Configuration Manager' -Name 'EnablePeriodicBackup' -Type DWord -Value 1 -Force\r\n      New-ItemProperty -Path 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Configuration Manager' -Name 'BackupCount' -Type DWord -Value 2 -Force\r\n      $action = New-ScheduledTaskAction -Execute 'schtasks' -Argument '/run /i /tn \"\\Microsoft\\Windows\\Registry\\RegIdleBackup\"'\r\n      $trigger = New-ScheduledTaskTrigger -Daily -At 00:30\r\n      Register-ScheduledTask -Action $action -Trigger $trigger -TaskName 'AutoRegBackup' -Description 'Create System Registry Backups' -User 'System'\r\n      "
+    ],
+    "UndoScript": [
+      "\r\n      if (Get-ScheduledTask -TaskName 'AutoRegBackup' -ErrorAction SilentlyContinue) {\r\n          Stop-ScheduledTask -TaskName 'AutoRegBackup' -ErrorAction SilentlyContinue\r\n          Unregister-ScheduledTask -TaskName 'AutoRegBackup' -Confirm:$false -ErrorAction SilentlyContinue\r\n      }\r\n      $regPath = 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Configuration Manager'\r\n      if (Test-Path -LiteralPath $regPath) {\r\n          Remove-ItemProperty -Path $regPath -Name 'EnablePeriodicBackup' -ErrorAction SilentlyContinue\r\n          Remove-ItemProperty -Path $regPath -Name 'BackupCount' -ErrorAction SilentlyContinue\r\n      }\r\n      "
     ],
     "Order": "7"
   },

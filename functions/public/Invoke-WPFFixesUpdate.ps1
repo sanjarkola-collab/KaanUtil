@@ -1,4 +1,4 @@
-function Invoke-WPFFixesUpdate {
+﻿function Invoke-WPFFixesUpdate {
 
     <#
 
@@ -167,8 +167,8 @@ function Invoke-WPFFixesUpdate {
                 Remove-Item -LiteralPath "Registry::$hive" -Recurse -Force -ErrorAction SilentlyContinue
             }
             Start-Process -NoNewWindow -FilePath "secedit" -ArgumentList "/configure", "/cfg", "$env:windir\inf\defltbase.inf", "/db", "defltbase.sdb", "/verbose" -Wait
-            Start-Process -NoNewWindow -FilePath "cmd.exe" -ArgumentList "/c RD /S /Q $env:WinDir\System32\GroupPolicyUsers" -Wait
-            Start-Process -NoNewWindow -FilePath "cmd.exe" -ArgumentList "/c RD /S /Q $env:WinDir\System32\GroupPolicy" -Wait
+            Start-Process -NoNewWindow -FilePath "cmd.exe" -ArgumentList @('/c', 'RD', '/S', '/Q', "$env:WinDir\System32\GroupPolicyUsers") -Wait
+            Start-Process -NoNewWindow -FilePath "cmd.exe" -ArgumentList @('/c', 'RD', '/S', '/Q', "$env:WinDir\System32\GroupPolicy") -Wait
             Start-Process -NoNewWindow -FilePath "gpupdate" -ArgumentList "/force" -Wait
         } else {
             Write-WinUtilLog -Level "ERROR" -Component "Updates" -Message "Policy hives could not be exported to $policyBackupDir; they, the local GPO and the security policy were left as they are."

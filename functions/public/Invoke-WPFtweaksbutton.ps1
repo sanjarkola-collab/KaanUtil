@@ -1,4 +1,4 @@
-function Invoke-WPFtweaksbutton {
+﻿function Invoke-WPFtweaksbutton {
   <#
 
     .SYNOPSIS
@@ -6,10 +6,21 @@ function Invoke-WPFtweaksbutton {
 
   #>
 
-  $Tweaks = $sync.selectedTweaks
-  $dnsProvider = $sync["WPFchangedns"].text
-  if (-not ($dnsProvider)) {
-    $dnsProvider = "Default"
+  $Tweaks = if ($null -ne $sync -and $null -ne $sync.selectedTweaks) { $sync.selectedTweaks } else { @() }
+  $dnsProvider = "Default"
+  if ($null -ne $sync -and $null -ne $sync["WPFchangedns"]) {
+    $hasUIAlive = if (Get-Command -Name Test-WinUtilUIAlive -ErrorAction SilentlyContinue) {
+      Test-WinUtilUIAlive
+    } else {
+      $null -ne $sync.Form
+    }
+    if ($hasUIAlive -or ($null -eq $sync.Form)) {
+      $tweakDns = $sync["WPFchangedns"]
+      $dnsValue = if ($null -ne $tweakDns.PSObject.Properties['text']) { $tweakDns.text } else { $tweakDns.Text }
+      if (-not [string]::IsNullOrWhiteSpace($dnsValue)) {
+        $dnsProvider = [string]$dnsValue
+      }
+    }
   }
 
   if ($Tweaks.count -eq 0 -and $dnsProvider -eq "Default") {

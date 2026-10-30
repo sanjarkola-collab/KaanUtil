@@ -149,7 +149,7 @@
     #    Kurulu surucunun yapilandirmasini -c gunceller.
     $sysmonVerb = if ((Get-KaanSysmonStatus).Installed) { '-c' } else { '-i' }
     try {
-        $p = Start-Process -FilePath $sysmonExePath -ArgumentList "-accepteula $sysmonVerb `"$targetConfigPath`"" -Wait -NoNewWindow -PassThru
+        $p = Start-Process -FilePath $sysmonExePath -ArgumentList @('-accepteula', $sysmonVerb, $targetConfigPath) -Wait -NoNewWindow -PassThru
         if ($p.ExitCode -eq 0) {
             Write-KaanUiLog -Level "SUCCESS" -Component "Sysmon" -Message "Sysmon $RuleSet kurallarıyla başarıyla kuruldu/güncellendi!"
             return $true

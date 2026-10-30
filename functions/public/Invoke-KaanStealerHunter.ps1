@@ -47,8 +47,9 @@
     # One finding per executable: a multi-process app (Electron, pip launchers) would otherwise
     # list the same file once per process
     $reportedPaths = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
+    $processes = @()
     try {
-        $processes = Get-CimInstance Win32_Process -ErrorAction SilentlyContinue
+        $processes = @(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue)
         foreach ($proc in $processes) {
             $path = [string]$proc.ExecutablePath
             if ([string]::IsNullOrWhiteSpace($path)) { continue }
@@ -187,7 +188,9 @@
                     }
 
                     # 2. LOLBAS komut zinciri tespiti (wscript, cscript, mshta, rundll32, regsvr32 ile AppData/Temp calistirma)
-                    if ($val -match '\b(wscript|cscript|mshta|rundll32|regsvr32)\b' -and $val -match '\\(AppData|Temp|Users\\Public|ProgramData)\\') {
+                    # CultureInvariant: tr-TR'de 'WSCRIPT.EXE' ve 'PUBLIC' -match kuralinda kacar (I/ı).
+                    if ([System.Text.RegularExpressions.Regex]::IsMatch($val, '\b(wscript|cscript|mshta|rundll32|regsvr32)\b', [System.Text.RegularExpressions.RegexOptions]::CultureInvariant -bor [System.Text.RegularExpressions.RegexOptions]::IgnoreCase) -and
+                        [System.Text.RegularExpressions.Regex]::IsMatch($val, '\\(AppData|Temp|Users\\Public|ProgramData)\\', [System.Text.RegularExpressions.RegexOptions]::CultureInvariant -bor [System.Text.RegularExpressions.RegexOptions]::IgnoreCase)) {
                         $isScriptOrLolbas = $true
                     }
 
@@ -266,7 +269,7 @@
         # or Opera's folder under Roaming (Opera keeps Local State there, with no User Data segment)
         $realProfilePattern = '\\AppData\\Local\\(Google\\Chrome( Beta| Dev| SxS)?|Microsoft\\Edge( Beta| Dev| SxS)?|BraveSoftware\\Brave-Browser(-Beta|-Nightly)?|Vivaldi|Yandex\\YandexBrowser|Chromium)\\User Data$|\\AppData\\Roaming\\Opera Software\\'
 
-        foreach ($p in @(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue)) {
+        foreach ($p in $processes) {
             $commandLine = [string]$p.CommandLine
             if ([string]::IsNullOrWhiteSpace($commandLine)) { continue }
             $procName = [string]$p.Name

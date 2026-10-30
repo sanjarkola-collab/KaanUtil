@@ -142,13 +142,21 @@ function Invoke-KaanCrysisTweak {
             if ($Undo -and (Test-KaanActionFailed $networkResult)) {
                 $stateFile = if ($sync -and $sync.winutildir) { Join-Path $sync.winutildir "state\network-adapter-policy.json" } else { "$env:ProgramData\KaanToolbox\state\network-adapter-policy.json" }
                 $hasRecord = $false
+                $corruptedState = $false
                 if (Test-Path -LiteralPath $stateFile) {
                     try {
-                        $parsedState = Get-Content -LiteralPath $stateFile -Raw -Encoding UTF8 | ConvertFrom-Json
+                        $rawState = Get-Content -LiteralPath $stateFile -Raw -Encoding UTF8 -ErrorAction Stop
+                        if ([string]::IsNullOrWhiteSpace($rawState)) {
+                            throw "State file is empty or whitespace"
+                        }
+                        $parsedState = $rawState | ConvertFrom-Json -ErrorAction Stop
                         if ($parsedState -and @($parsedState.PowerSaving).Count -gt 0) { $hasRecord = $true }
-                    } catch {}
+                    } catch {
+                        $corruptedState = $true
+                        Write-KaanUiLog -Level "WARN" -Component "Network" -Message "PowerSaving geri alma durum dosyasi okunamadi veya bozuk ($stateFile): $($_.Exception.Message)"
+                    }
                 }
-                if (-not $hasRecord) {
+                if (-not $hasRecord -and -not $corruptedState) {
                     Write-KaanUiLog -Level "INFO" -Component "Network" -Message "PowerSaving icin KaanUtil geri alma kaydi yok; ayar zaten uygulanmamis."
                     $networkResult = $true
                 }
@@ -160,13 +168,21 @@ function Invoke-KaanCrysisTweak {
             if ($Undo -and (Test-KaanActionFailed $networkResult)) {
                 $stateFile = if ($sync -and $sync.winutildir) { Join-Path $sync.winutildir "state\network-adapter-policy.json" } else { "$env:ProgramData\KaanToolbox\state\network-adapter-policy.json" }
                 $hasRecord = $false
+                $corruptedState = $false
                 if (Test-Path -LiteralPath $stateFile) {
                     try {
-                        $parsedState = Get-Content -LiteralPath $stateFile -Raw -Encoding UTF8 | ConvertFrom-Json
+                        $rawState = Get-Content -LiteralPath $stateFile -Raw -Encoding UTF8 -ErrorAction Stop
+                        if ([string]::IsNullOrWhiteSpace($rawState)) {
+                            throw "State file is empty or whitespace"
+                        }
+                        $parsedState = $rawState | ConvertFrom-Json -ErrorAction Stop
                         if ($parsedState -and @($parsedState.LowLatencyRss).Count -gt 0) { $hasRecord = $true }
-                    } catch {}
+                    } catch {
+                        $corruptedState = $true
+                        Write-KaanUiLog -Level "WARN" -Component "Network" -Message "LowLatencyRss geri alma durum dosyasi okunamadi veya bozuk ($stateFile): $($_.Exception.Message)"
+                    }
                 }
-                if (-not $hasRecord) {
+                if (-not $hasRecord -and -not $corruptedState) {
                     Write-KaanUiLog -Level "INFO" -Component "Network" -Message "LowLatencyRss icin KaanUtil geri alma kaydi yok; ayar zaten uygulanmamis."
                     $networkResult = $true
                 }

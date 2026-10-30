@@ -1,4 +1,4 @@
-function Get-KaanPackageCacheRoot {
+﻿function Get-KaanPackageCacheRoot {
     <#
     .SYNOPSIS
         Indirilen yukleyicilerin tutuldugu onbellek dizinini dondurur.
@@ -408,5 +408,98 @@ function Clear-KaanPackageCache {
     } catch {
         Write-WinUtilLog -Level "ERROR" -Component "Cache" -Message "Paket onbellegi silinemedi: $($_.Exception.Message)"
         return $false
+    }
+}
+function Invoke-KaanPackageCache {
+    <#
+    .SYNOPSIS
+        Primary dispatcher and entrypoint for Kaan package cache operations.
+    .DESCRIPTION
+        Orchestrates package caching capabilities including parallel downloading,
+        silent manifest installation, cache purging, and cache status diagnostics.
+        Delegates to Invoke-KaanParallelPackageDownload, Install-KaanCachedPackage,
+        Clear-KaanPackageCache, and Get-KaanPackageCacheRoot.
+    .PARAMETER Action
+        Operation to perform: 'Download', 'Install', 'Clear', 'GetPath', or 'Status' (default).
+    .PARAMETER Programs
+        List of winget package IDs to download in parallel.
+    .PARAMETER ManifestDirectory
+        Path to the cached package manifest directory for installation.
+    .PARAMETER Program
+        Single package identifier to install from cached manifest.
+    .PARAMETER ThrottleLimit
+        Maximum concurrent download jobs (1-16, default: 4).
+    .PARAMETER TimeoutSeconds
+        Timeout in seconds for parallel download operations (30-3600, default: 600).
+    .PARAMETER Clear
+        Switch shortcut to purge the package cache.
+    .PARAMETER DryRun
+        Simulates cache clearance without modifying disk state.
+    .OUTPUTS
+        [pscustomobject] or [bool] depending on action invoked.
+    #>
+    [CmdletBinding(DefaultParameterSetName = 'Status')]
+    param(
+        [Parameter(ParameterSetName = 'Action')]
+        [ValidateSet('Download', 'Install', 'Clear', 'Status', 'GetPath')]
+        [string]$Action = 'Status',
+
+        [Parameter(ParameterSetName = 'Download')]
+        [Parameter(ParameterSetName = 'Action')]
+        [string[]]$Programs,
+
+        [Parameter(ParameterSetName = 'Install')]
+        [Parameter(ParameterSetName = 'Action')]
+        [string]$ManifestDirectory,
+
+        [Parameter(ParameterSetName = 'Install')]
+        [Parameter(ParameterSetName = 'Action')]
+        [string]$Program,
+
+        [Parameter(ParameterSetName = 'Download')]
+        [Parameter(ParameterSetName = 'Action')]
+        [ValidateRange(1, 16)]
+        [int]$ThrottleLimit = 4,
+
+        [Parameter(ParameterSetName = 'Download')]
+        [Parameter(ParameterSetName = 'Action')]
+        [ValidateRange(30, 3600)]
+        [int]$TimeoutSeconds = 600,
+
+        [Parameter(ParameterSetName = 'Clear')]
+        [switch]$Clear,
+
+        [Parameter(ParameterSetName = 'Clear')]
+        [Parameter(ParameterSetName = 'Action')]
+        [switch]$DryRun
+    )
+
+    if ($Clear -or $Action -eq 'Clear') {
+        return (Clear-KaanPackageCache -DryRun:$DryRun)
+    }
+
+    if ($PSBoundParameters.ContainsKey('Programs') -or $Action -eq 'Download') {
+        return (Invoke-KaanParallelPackageDownload -Programs $Programs -ThrottleLimit $ThrottleLimit -TimeoutSeconds $TimeoutSeconds)
+    }
+
+    if ($PSBoundParameters.ContainsKey('ManifestDirectory') -or $Action -eq 'Install') {
+        $targetProgram = if ($Program) { $Program } else { Split-Path $ManifestDirectory -Leaf }
+        return (Install-KaanCachedPackage -ManifestDirectory $ManifestDirectory -Program $targetProgram)
+    }
+
+    if ($Action -eq 'GetPath') {
+        return (Get-KaanPackageCacheRoot)
+    }
+
+    $cacheRoot = Get-KaanPackageCacheRoot
+    $wingetPath = Get-KaanTrustedWingetPath
+    $downloadSupport = if ($wingetPath) { Test-KaanWingetDownloadSupport -WingetPath $wingetPath } else { $false }
+    $manifestEnabled = if ($wingetPath) { Test-KaanWingetLocalManifestEnabled -WingetPath $wingetPath } else { $false }
+    return [pscustomobject]@{
+        CacheRoot       = $cacheRoot
+        WingetPath      = $wingetPath
+        DownloadSupport = $downloadSupport
+        ManifestEnabled = $manifestEnabled
+        Available       = ($null -ne $cacheRoot -and $downloadSupport -and $manifestEnabled)
     }
 }

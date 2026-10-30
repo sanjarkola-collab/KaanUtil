@@ -39,6 +39,29 @@
         [string[]]$ToggleKeys = @()
     )
 
+    # UI Thread Dispatcher & Cross-Thread Marshaling Safety
+    if ($sync -and $sync.Form -and $sync.Form.Dispatcher) {
+        if (Get-Command -Name 'Test-WinUtilUIAlive' -ErrorAction SilentlyContinue) {
+            if (-not (Test-WinUtilUIAlive)) {
+                return
+            }
+        }
+        if ($sync.Form.Dispatcher.PSObject.Properties['HasShutdownStarted'] -and $sync.Form.Dispatcher.HasShutdownStarted) {
+            return
+        }
+        if ($sync.Form.Dispatcher.PSObject.Methods['CheckAccess'] -and -not $sync.Form.Dispatcher.CheckAccess()) {
+            try {
+                $sync.Form.Dispatcher.Invoke([Action]{
+                    Reset-WPFCheckBoxes -doToggles $doToggles -checkboxfilterpattern $checkboxfilterpattern -ToggleKeys $ToggleKeys
+                })
+            }
+            catch [System.OperationCanceledException] {
+                return
+            }
+            return
+        }
+    }
+
     # Keys are compared in their canonical spelling, so an entry added as WPFInstallWPFInstallX
     # or with different casing still matches its control
     $index = Get-WinUtilSelectionIndex

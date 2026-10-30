@@ -45,12 +45,27 @@
         return
     }
 
-    # UI Thread Dispatcher Safety
-    if ($Sync.Form.Dispatcher -and -not $Sync.Form.Dispatcher.CheckAccess()) {
-        $Sync.Form.Dispatcher.Invoke([Action]{
-            Find-TweaksByNameOrDescription -SearchString $SearchString
-        })
-        return
+    # UI Thread Dispatcher & Shutdown Safety
+    if ($Sync.Form.Dispatcher) {
+        if (Get-Command -Name 'Test-WinUtilUIAlive' -ErrorAction SilentlyContinue) {
+            if (-not (Test-WinUtilUIAlive)) {
+                return
+            }
+        }
+        if ($Sync.Form.Dispatcher.PSObject.Properties['HasShutdownStarted'] -and $Sync.Form.Dispatcher.HasShutdownStarted) {
+            return
+        }
+        if ($Sync.Form.Dispatcher.PSObject.Methods['CheckAccess'] -and -not $Sync.Form.Dispatcher.CheckAccess()) {
+            try {
+                $Sync.Form.Dispatcher.Invoke([Action]{
+                    Find-TweaksByNameOrDescription -SearchString $SearchString
+                })
+            }
+            catch [System.OperationCanceledException] {
+                return
+            }
+            return
+        }
     }
 
     # ------------------------------------------------------------------------------

@@ -395,3 +395,72 @@ function Restore-KaanEndpointState {
     }
     return $success
 }
+function Set-KaanEndpointState {
+    <#
+    .SYNOPSIS
+        Primary entrypoint and manager for endpoint hardening state persistence and restoration.
+    .DESCRIPTION
+        Saves or restores the pre-change endpoint security configuration across Attack Surface
+        Reduction (ASR) rules, Local Security Authority (LSA) protection, WDigest credentials,
+        and Microsoft Defender exclusions.
+        Delegates to Save-KaanEndpointState and Restore-KaanEndpointState.
+    .PARAMETER Action
+        Operation to execute: 'Save', 'Restore', 'Read', or 'Path'. Default is determined by parameters:
+        'Restore' if -Restore/-Undo is passed, otherwise 'Save'.
+    .PARAMETER AsrGuids
+        ASR rule GUIDs to record or restore.
+    .PARAMETER IncludeLsa
+        Whether LSA protection state (RunAsPPL, RunAsPPLBoot) is included.
+    .PARAMETER IncludeWDigest
+        Whether WDigest credential caching state (UseLogonCredential) is included.
+    .PARAMETER ExclusionPaths
+        Defender exclusion paths to record for subsequent safe restoration.
+    .PARAMETER IncludeExclusions
+        Whether previously removed Defender exclusions should be restored.
+    .PARAMETER Restore
+        Switch specifying state restoration instead of saving.
+    .PARAMETER Undo
+        Alias for -Restore.
+    .PARAMETER DryRun
+        Simulates state saving or restoration without modifying system state or files.
+    .OUTPUTS
+        [bool] or [hashtable] depending on action.
+    #>
+    [CmdletBinding()]
+    param(
+        [ValidateSet('Save', 'Restore', 'Read', 'Path')]
+        [string]$Action,
+
+        [string[]]$AsrGuids = @(),
+        [switch]$IncludeLsa,
+        [switch]$IncludeWDigest,
+        [string[]]$ExclusionPaths = @(),
+        [switch]$IncludeExclusions,
+        [switch]$Restore,
+        [switch]$Undo,
+        [switch]$DryRun
+    )
+
+    if ($Action -eq 'Path') {
+        return (Get-KaanEndpointStatePath)
+    }
+    if ($Action -eq 'Read') {
+        return (Read-KaanEndpointState)
+    }
+
+    $isRestore = $Restore -or $Undo -or ($Action -eq 'Restore')
+    if ($isRestore) {
+        return (Restore-KaanEndpointState `
+            -AsrGuids $AsrGuids `
+            -IncludeLsa:$IncludeLsa `
+            -IncludeWDigest:$IncludeWDigest `
+            -IncludeExclusions:$IncludeExclusions `
+            -DryRun:$DryRun)
+    }
+
+    return (Save-KaanEndpointState `
+        -AsrGuids $AsrGuids `
+        -IncludeLsa:$IncludeLsa `
+        -IncludeWDigest:$IncludeWDigest `
+        -ExclusionPaths $ExclusionPaths)
+}

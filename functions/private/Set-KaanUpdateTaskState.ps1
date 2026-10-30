@@ -1,4 +1,4 @@
-function Get-KaanUpdateTaskStatePath {
+﻿function Get-KaanUpdateTaskStatePath {
     <#
     .SYNOPSIS
         Guncelleme zamanlanmis gorev durum kaydinin yolunu dondurur.
@@ -149,4 +149,56 @@ function Restore-KaanUpdateTaskState {
         Write-WinUtilLog -Component "Updates" -Message "Zamanlanmis gorev durumu geri yuklenemedi: $($_.Exception.Message)"
         return $false
     }
+}
+function Set-KaanUpdateTaskState {
+    <#
+    .SYNOPSIS
+        Primary entrypoint and coordinator for Windows Update scheduled task state persistence and restoration.
+    .DESCRIPTION
+        Saves or restores the pre-change enabled/disabled states of scheduled tasks under
+        specified task paths (e.g. \Microsoft\Windows\InstallService\*, \Microsoft\Windows\WindowsUpdate\*).
+        Ensures that tasks originally disabled by Windows are not inadvertently enabled during rollback.
+        Delegates to Save-KaanUpdateTaskState and Restore-KaanUpdateTaskState.
+    .PARAMETER TaskPaths
+        Array of scheduled task folder paths or wildcard task paths to manage.
+    .PARAMETER Action
+        Operation to execute: 'Save', 'Restore', or 'Path'. Default is determined by parameters:
+        'Restore' if -Restore/-Undo is passed, otherwise 'Save'.
+    .PARAMETER Restore
+        Switch indicating state restoration (re-enabling only originally active tasks) rather than capture.
+    .PARAMETER Undo
+        Alias for -Restore.
+    .PARAMETER DryRun
+        Simulates saving or restoring task state without modifying tasks or disk files.
+    .OUTPUTS
+        [bool] $true if the operation succeeded, $false otherwise.
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Position = 0)]
+        [string[]]$TaskPaths = @(
+            '\Microsoft\Windows\InstallService\*',
+            '\Microsoft\Windows\UpdateOrchestrator\*',
+            '\Microsoft\Windows\WindowsUpdate\*',
+            '\Microsoft\Windows\WaaSMedic\*'
+        ),
+
+        [ValidateSet('Save', 'Restore', 'Path')]
+        [string]$Action,
+
+        [switch]$Restore,
+        [switch]$Undo,
+        [switch]$DryRun
+    )
+
+    if ($Action -eq 'Path') {
+        return (Get-KaanUpdateTaskStatePath)
+    }
+
+    $isRestore = $Restore -or $Undo -or ($Action -eq 'Restore')
+    if ($isRestore) {
+        return (Restore-KaanUpdateTaskState -TaskPaths $TaskPaths -DryRun:$DryRun)
+    }
+
+    return (Save-KaanUpdateTaskState -TaskPaths $TaskPaths -DryRun:$DryRun)
 }

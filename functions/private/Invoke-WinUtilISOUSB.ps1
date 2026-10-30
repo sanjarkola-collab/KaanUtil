@@ -1,4 +1,4 @@
-function Invoke-WinUtilISORefreshUSBDrives {
+﻿function Invoke-WinUtilISORefreshUSBDrives {
     $combo    = $sync["WPFWin11ISOUSBDriveComboBox"]
     # A USB-attached disk that holds the running system or the boot partition is never offered
     $removable = @(Get-Disk | Where-Object { $_.BusType -eq "USB" -and -not $_.IsSystem -and -not $_.IsBoot } | Sort-Object Number)
@@ -295,6 +295,55 @@ function Invoke-WinUtilISOWriteUSB {
             throw
         } finally {
             Invoke-WPFUIThread -ScriptBlock { $sync["WPFWin11ISOWriteUSBButton"].IsEnabled = $true }
+        }
+    }
+}
+function Invoke-WinUtilISOUSB {
+    <#
+    .SYNOPSIS
+        Primary dispatcher and entrypoint for Windows 11 bootable USB creation operations.
+    .DESCRIPTION
+        Coordinates USB drive discovery, partition safety validation, and writing the
+        modified Windows 11 setup media to a bootable USB drive (FAT32/GPT).
+        Delegates to Invoke-WinUtilISORefreshUSBDrives, Invoke-WinUtilISOWriteUSB,
+        Test-WinUtilISOUSBTarget, and Get-WinUtilFreeDriveLetter.
+    .PARAMETER Action
+        The USB operation to perform: 'Refresh', 'Write', 'Validate', 'GetDrives', or 'Status'.
+        Default is 'Status'.
+    .PARAMETER ExpectedDisk
+        Disk object for safety validation against drive swapping.
+    .OUTPUTS
+        [pscustomobject] or void depending on the action executed.
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Position = 0)]
+        [ValidateSet('Refresh', 'Write', 'Validate', 'GetDrives', 'Status')]
+        [string]$Action = 'Status',
+
+        [Parameter()]
+        [object]$ExpectedDisk
+    )
+
+    switch ($Action) {
+        'Refresh' { return (Invoke-WinUtilISORefreshUSBDrives) }
+        'Write'   { return (Invoke-WinUtilISOWriteUSB) }
+        'Validate' {
+            if ($null -ne $ExpectedDisk) {
+                return (Test-WinUtilISOUSBTarget -Expected $ExpectedDisk)
+            }
+            return "No expected disk specified for validation."
+        }
+        default {
+            $drives = @(Get-Disk -ErrorAction SilentlyContinue | Where-Object { $_.BusType -eq "USB" -and -not $_.IsSystem -and -not $_.IsBoot } | Sort-Object Number)
+            $freeLetter = Get-WinUtilFreeDriveLetter
+            $contentsDir = if ($null -ne $sync) { [string]$sync["Win11ISOContentsDir"] } else { $null }
+            return [pscustomobject]@{
+                AvailableUsbDrives = $drives
+                FreeDriveLetter    = $freeLetter
+                ContentsDir        = $contentsDir
+                ContentsReady      = ($null -ne $contentsDir -and (Test-Path -LiteralPath $contentsDir))
+            }
         }
     }
 }

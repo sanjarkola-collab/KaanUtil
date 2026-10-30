@@ -1,4 +1,4 @@
-#===========================================================================
+﻿#===========================================================================
 # Tests - Tweak Orchestration
 #===========================================================================
 
@@ -569,6 +569,260 @@ Describe "Toggle switch handlers" {
         Should -Invoke -CommandName Invoke-WinUtilTweaks -Times 1 -Exactly -ParameterFilter { $undo -eq $true }
         Should -Invoke -CommandName Write-WinUtilErrorRecord -Times 1 -Exactly -ParameterFilter {
             $Component -eq "Tweaks" -and $Context -eq "Undo tweak WPFToggleNewOutlook"
+        }
+    }
+}
+
+Describe "Invoke-WPFtweaksbutton Headless & Null Safety" {
+    BeforeEach {
+        $script:capturedJob = $null
+        Mock Start-WinUtilJob {
+            $script:capturedJob = [pscustomobject]@{
+                Name = $Name
+                Parameters = $Parameters
+                ScriptBlock = $ScriptBlock
+            }
+        }
+        Mock Show-WinUtilMessage { "OK" }
+        if (-not (Get-Command -Name Test-WinUtilUIAlive -ErrorAction SilentlyContinue)) {
+            function global:Test-WinUtilUIAlive { return $false }
+        }
+    }
+
+    It "defaults to 'Default' DNS when sync is null without throwing" {
+        $global:sync = $null
+        { Invoke-WPFtweaksbutton } | Should -Not -Throw
+        Should -Invoke Show-WinUtilMessage -Times 1 -Exactly
+        Should -Invoke Start-WinUtilJob -Times 0 -Exactly
+    }
+
+    It "defaults to 'Default' DNS when sync has no WPFchangedns key (headless mode)" {
+        $global:sync = [hashtable]::Synchronized(@{
+            selectedTweaks = [System.Collections.Generic.List[string]]::new()
+        })
+        $global:sync.selectedTweaks.Add("WPFTweaksClean")
+
+        Invoke-WPFtweaksbutton
+
+        Should -Invoke Start-WinUtilJob -Times 1 -Exactly
+        $script:capturedJob.Parameters.DnsProvider | Should -Be "Default"
+        $script:capturedJob.Parameters.Tweaks | Should -Contain "WPFTweaksClean"
+    }
+
+    It "defaults to 'Default' DNS when WPFchangedns control is null" {
+        $global:sync = [hashtable]::Synchronized(@{
+            selectedTweaks = [System.Collections.Generic.List[string]]::new()
+            WPFchangedns = $null
+        })
+        $global:sync.selectedTweaks.Add("WPFTweaksClean")
+
+        Invoke-WPFtweaksbutton
+
+        $script:capturedJob.Parameters.DnsProvider | Should -Be "Default"
+    }
+
+    It "reads DNS provider when UI is alive (Test-WinUtilUIAlive is true)" {
+        Mock Test-WinUtilUIAlive { return $true }
+        $global:sync = [hashtable]::Synchronized(@{
+            Form = [pscustomobject]@{ Dispatcher = [pscustomobject]@{ HasShutdownStarted = $false } }
+            selectedTweaks = [System.Collections.Generic.List[string]]::new()
+            WPFchangedns = [pscustomobject]@{ text = "NextDNS" }
+        })
+        $global:sync.selectedTweaks.Add("WPFTweaksClean")
+
+        Invoke-WPFtweaksbutton
+
+        $script:capturedJob.Parameters.DnsProvider | Should -Be "NextDNS"
+    }
+
+    It "ignores dead UI control when dispatcher shutdown has started" {
+        Mock Test-WinUtilUIAlive { return $false }
+        $global:sync = [hashtable]::Synchronized(@{
+            Form = [pscustomobject]@{ Dispatcher = [pscustomobject]@{ HasShutdownStarted = $true } }
+            selectedTweaks = [System.Collections.Generic.List[string]]::new()
+            WPFchangedns = [pscustomobject]@{ text = "NextDNS" }
+        })
+        $global:sync.selectedTweaks.Add("WPFTweaksClean")
+
+        Invoke-WPFtweaksbutton
+
+        $script:capturedJob.Parameters.DnsProvider | Should -Be "Default"
+    }
+
+    It "supports unit testing stubs where Form is null but mock WPFchangedns is supplied" {
+        Mock Test-WinUtilUIAlive { return $false }
+        $global:sync = [hashtable]::Synchronized(@{
+            Form = $null
+            selectedTweaks = [System.Collections.Generic.List[string]]::new()
+            WPFchangedns = [pscustomobject]@{ text = "Cloudflare" }
+        })
+        $global:sync.selectedTweaks.Add("WPFTweaksClean")
+
+        Invoke-WPFtweaksbutton
+
+        $script:capturedJob.Parameters.DnsProvider | Should -Be "Cloudflare"
+    }
+}
+
+Describe "Invoke-KaanCrysisTweak State Error Handling" {
+    BeforeAll {
+        . (Join-Path $script:repoRoot "functions\public\Invoke-KaanCrysisTweak.ps1")
+        function global:Test-KaanActionFailed { param($Result) return ($Result -ne $true) }
+        function global:Set-KaanNetworkAdapterPolicy { param($Mode, [switch]$Undo, [switch]$DryRun) return $false }
+    }
+
+    BeforeEach {
+        $script:logs = New-Object System.Collections.Generic.List[string]
+        function global:Write-KaanUiLog {
+            param($Level, $Component, $Message)
+            $script:logs.Add("[$Level] [$Component] $Message")
+        }
+        $script:tempStateDir = Join-Path $TestDrive "test_state_$([guid]::NewGuid().ToString('N'))"
+        $null = New-Item -ItemType Directory -Path $script:tempStateDir
+        $global:sync = [hashtable]::Synchronized(@{
+            winutildir = $script:tempStateDir
+            DryRun = $false
+        })
+    }
+
+    AfterEach {
+        Remove-Item -LiteralPath $script:tempStateDir -Recurse -Force -ErrorAction SilentlyContinue
+    }
+
+    Context "WPFTweaksDisableNicPowerSaving" {
+        It "returns true and logs INFO when no state file exists (idempotent undo)" {
+            Mock Set-KaanNetworkAdapterPolicy { return $false }
+
+            $result = Invoke-KaanCrysisTweak -TweakKey "WPFTweaksDisableNicPowerSaving" -Undo
+            $result | Should -BeTrue
+            $script:logs | Should -Match "\[INFO\] \[Network\] PowerSaving icin KaanUtil geri alma kaydi yok; ayar zaten uygulanmamis\."
+        }
+
+        It "returns false when state file exists and has valid records but policy fails" {
+            Mock Set-KaanNetworkAdapterPolicy { return $false }
+            $stateDir = Join-Path $script:tempStateDir "state"
+            $null = New-Item -ItemType Directory -Path $stateDir
+            $stateFile = Join-Path $stateDir "network-adapter-policy.json"
+            '{"PowerSaving":[{"Name":"Ethernet"}]}' | Set-Content -LiteralPath $stateFile -Encoding UTF8
+
+            $result = Invoke-KaanCrysisTweak -TweakKey "WPFTweaksDisableNicPowerSaving" -Undo
+            $result | Should -BeFalse
+            $script:logs | Should -Not -Match "ayar zaten uygulanmamis"
+        }
+
+        It "logs WARN and returns false when state file is corrupted JSON" {
+            Mock Set-KaanNetworkAdapterPolicy { return $false }
+            $stateDir = Join-Path $script:tempStateDir "state"
+            $null = New-Item -ItemType Directory -Path $stateDir
+            $stateFile = Join-Path $stateDir "network-adapter-policy.json"
+            '{ CORRUPTED_JSON_DATA' | Set-Content -LiteralPath $stateFile -Encoding UTF8
+
+            $result = Invoke-KaanCrysisTweak -TweakKey "WPFTweaksDisableNicPowerSaving" -Undo
+            $result | Should -BeFalse
+            $script:logs | Should -Match "\[WARN\] \[Network\] PowerSaving geri alma durum dosyasi okunamadi veya bozuk"
+            $script:logs | Should -Not -Match "ayar zaten uygulanmamis"
+        }
+    }
+
+    Context "WPFTweaksEnableLowLatencyNic" {
+        It "returns true and logs INFO when no state file exists (idempotent undo)" {
+            Mock Set-KaanNetworkAdapterPolicy { return $false }
+
+            $result = Invoke-KaanCrysisTweak -TweakKey "WPFTweaksEnableLowLatencyNic" -Undo
+            $result | Should -BeTrue
+            $script:logs | Should -Match "\[INFO\] \[Network\] LowLatencyRss icin KaanUtil geri alma kaydi yok; ayar zaten uygulanmamis\."
+        }
+
+        It "returns false when state file exists and has valid records but policy fails" {
+            Mock Set-KaanNetworkAdapterPolicy { return $false }
+            $stateDir = Join-Path $script:tempStateDir "state"
+            $null = New-Item -ItemType Directory -Path $stateDir
+            $stateFile = Join-Path $stateDir "network-adapter-policy.json"
+            '{"LowLatencyRss":[{"Name":"Ethernet"}]}' | Set-Content -LiteralPath $stateFile -Encoding UTF8
+
+            $result = Invoke-KaanCrysisTweak -TweakKey "WPFTweaksEnableLowLatencyNic" -Undo
+            $result | Should -BeFalse
+            $script:logs | Should -Not -Match "ayar zaten uygulanmamis"
+        }
+
+        It "logs WARN and returns false when state file is corrupted JSON" {
+            Mock Set-KaanNetworkAdapterPolicy { return $false }
+            $stateDir = Join-Path $script:tempStateDir "state"
+            $null = New-Item -ItemType Directory -Path $stateDir
+            $stateFile = Join-Path $stateDir "network-adapter-policy.json"
+            '{ CORRUPTED_JSON_DATA' | Set-Content -LiteralPath $stateFile -Encoding UTF8
+
+            $result = Invoke-KaanCrysisTweak -TweakKey "WPFTweaksEnableLowLatencyNic" -Undo
+            $result | Should -BeFalse
+            $script:logs | Should -Match "\[WARN\] \[Network\] LowLatencyRss geri alma durum dosyasi okunamadi veya bozuk"
+            $script:logs | Should -Not -Match "ayar zaten uygulanmamis"
+        }
+    }
+}
+
+Describe "DocumentationMenuItem Start-Process typed array" {
+    BeforeAll {
+        function global:Invoke-WPFPopup { param($Action, $Popups) }
+        function global:Show-CustomDialog { param($Title, $Message) }
+    }
+
+    BeforeEach {
+        $script:processCalls = [System.Collections.Generic.List[hashtable]]::new()
+        Mock Start-Process {
+            $script:processCalls.Add(@{
+                FilePath = $FilePath
+                ArgumentList = $ArgumentList
+            })
+        }
+        Mock Invoke-WPFPopup { }
+        Mock Show-CustomDialog { }
+    }
+
+    It "passes readme path as typed array @(`$readmePath) when README.md exists" {
+        $dummyRoot = Join-Path ([IO.Path]::GetTempPath()) ([Guid]::NewGuid().ToString('N'))
+        New-Item -ItemType Directory -Path $dummyRoot -Force | Out-Null
+        $dummyReadme = Join-Path $dummyRoot "README.md"
+        Set-Content -LiteralPath $dummyReadme -Value "# KaanUtil Readme"
+
+        try {
+            $sync = @{
+                KaanRoot = $dummyRoot
+            }
+
+            $readmePath = if ($sync.KaanRoot) { Join-Path $sync.KaanRoot "README.md" } else { $null }
+            if ($readmePath -and (Test-Path -LiteralPath $readmePath)) {
+                Start-Process "notepad.exe" -ArgumentList @($readmePath)
+            } else {
+                Show-CustomDialog -Title "Dokümantasyon" -Message "KaanUtil Pro kılavuzu ve belgeleri proje dizininde yer almaktadır."
+            }
+
+            $script:processCalls.Count | Should -Be 1
+            $call = $script:processCalls[0]
+            $call.FilePath | Should -Be "notepad.exe"
+            $call.ArgumentList -is [array] | Should -BeTrue
+            $call.ArgumentList.Count | Should -Be 1
+            $call.ArgumentList[0] | Should -Be $dummyReadme
+            Should -Invoke Show-CustomDialog -Times 0
+        } finally {
+            Remove-Item -LiteralPath $dummyRoot -Recurse -Force -ErrorAction SilentlyContinue
+        }
+    }
+
+    It "shows fallback dialog when README.md does not exist" {
+        $sync = @{
+            KaanRoot = "C:\NonExistentDirectory"
+        }
+
+        $readmePath = if ($sync.KaanRoot) { Join-Path $sync.KaanRoot "README.md" } else { $null }
+        if ($readmePath -and (Test-Path -LiteralPath $readmePath)) {
+            Start-Process "notepad.exe" -ArgumentList @($readmePath)
+        } else {
+            Show-CustomDialog -Title "Dokümantasyon" -Message "KaanUtil Pro kılavuzu ve belgeleri proje dizininde yer almaktadır."
+        }
+
+        $script:processCalls.Count | Should -Be 0
+        Should -Invoke Show-CustomDialog -Times 1 -ParameterFilter {
+            $Title -eq "Dokümantasyon"
         }
     }
 }

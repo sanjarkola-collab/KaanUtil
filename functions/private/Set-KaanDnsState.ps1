@@ -502,3 +502,107 @@ function Restore-KaanDnsState {
     Write-KaanUiLog -Level "WARN" -Component "DNS" -Message "DNS geri alma tam tamamlanamadi; yeniden denemek icin durum kaydi korundu."
     return $false
 }
+function Set-KaanDnsState {
+    <#
+    .SYNOPSIS
+        Primary entrypoint and manager for Kaan DNS configuration state persistence and restoration.
+    .DESCRIPTION
+        Saves or restores the pre-change DNS configuration state across physical network adapters,
+        DoH server addresses, browser DoH policies, and leak protection policies.
+        Delegates to Save-KaanDnsState and Restore-KaanDnsState.
+    .PARAMETER Action
+        Operation to execute: 'Save', 'Restore', or 'Path'. Default is 'Save' when Adapters are supplied,
+        or 'Restore' when -Restore/-Undo is specified.
+    .PARAMETER Adapters
+        Network adapter objects whose DNS configurations should be captured.
+    .PARAMETER DohServerAddresses
+        List of DNS over HTTPS server IP addresses.
+    .PARAMETER ConfigureBrowsers
+        Whether browser DoH policy registry keys are included in state management. Default is $true.
+    .PARAMETER IncludeStrictNoLeak
+        Whether strict anti-leak registry and interface configurations are included. Default is $true.
+    .PARAMETER StatePath
+        Optional custom path to the state JSON file.
+    .PARAMETER Restore
+        Switch indicating state restoration rather than capture.
+    .PARAMETER Undo
+        Alias for -Restore.
+    .PARAMETER DryRun
+        Simulates state saving or restoration without modifying system state or disk files.
+    .OUTPUTS
+        [bool] $true if the operation succeeded, $false otherwise.
+    #>
+    [CmdletBinding(DefaultParameterSetName = 'Save')]
+    param(
+        [Parameter(ParameterSetName = 'Save')]
+        [Parameter(ParameterSetName = 'Restore')]
+        [ValidateSet('Save', 'Restore', 'Path')]
+        [string]$Action,
+
+        [Parameter(ParameterSetName = 'Save')]
+        [object[]]$Adapters,
+
+        [Parameter(ParameterSetName = 'Save')]
+        [string[]]$DohServerAddresses,
+
+        [Parameter(ParameterSetName = 'Save')]
+        [bool]$ConfigureBrowsers = $true,
+
+        [Parameter(ParameterSetName = 'Save')]
+        [bool]$IncludeStrictNoLeak = $true,
+
+        [Parameter(ParameterSetName = 'Save')]
+        [Parameter(ParameterSetName = 'Restore')]
+        [string]$StatePath,
+
+        [Parameter(ParameterSetName = 'Restore')]
+        [switch]$Restore,
+
+        [Parameter(ParameterSetName = 'Restore')]
+        [switch]$Undo,
+
+        [Parameter(ParameterSetName = 'Save')]
+        [Parameter(ParameterSetName = 'Restore')]
+        [switch]$DryRun
+    )
+
+    if ($Action -eq 'Path') {
+        return (Get-KaanDnsStatePath -StatePath $StatePath)
+    }
+
+    $isRestore = $Restore -or $Undo -or ($Action -eq 'Restore')
+    if ($isRestore) {
+        return (Restore-KaanDnsState -StatePath $StatePath -DryRun:$DryRun)
+    }
+
+    if ($null -ne $Adapters -and $null -ne $DohServerAddresses) {
+        return (Save-KaanDnsState `
+            -Adapters $Adapters `
+            -DohServerAddresses $DohServerAddresses `
+            -ConfigureBrowsers $ConfigureBrowsers `
+            -IncludeStrictNoLeak $IncludeStrictNoLeak `
+            -StatePath $StatePath `
+            -DryRun:$DryRun)
+    }
+
+    if ($Action -eq 'Save' -or (-not $Action -and -not $isRestore)) {
+        if (-not $Adapters) {
+            $Adapters = @(Get-NetAdapter -Physical -ErrorAction SilentlyContinue | Where-Object { $_.Status -eq "Up" })
+        }
+        if (-not $DohServerAddresses) {
+            $DohServerAddresses = @("1.1.1.1", "1.0.0.1", "9.9.9.9", "149.112.112.112")
+        }
+        if (@($Adapters).Count -gt 0) {
+            return (Save-KaanDnsState `
+                -Adapters $Adapters `
+                -DohServerAddresses $DohServerAddresses `
+                -ConfigureBrowsers $ConfigureBrowsers `
+                -IncludeStrictNoLeak $IncludeStrictNoLeak `
+                -StatePath $StatePath `
+                -DryRun:$DryRun)
+        }
+    }
+
+    Write-KaanUiLog -Level "WARN" -Component "DNS" -Message "Set-KaanDnsState: Gerekli bagdastirici veya DoH parametreleri belirtilmedi."
+    return $false
+}

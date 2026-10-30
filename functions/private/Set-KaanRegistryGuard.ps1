@@ -1,4 +1,4 @@
-function Get-KaanRegistryLockName {
+﻿function Get-KaanRegistryLockName {
     <#
     .SYNOPSIS
         Bir registry degeri icin surec genelinde benzersiz mutex adi uretir.
@@ -424,4 +424,86 @@ function Get-KaanSelectionPlan {
         Unknown      = $unknown.ToArray()
         Labels       = $labels
     }
+}
+function Set-KaanRegistryGuard {
+    <#
+    .SYNOPSIS
+        Primary entrypoint and coordinator for Kaan registry concurrency guard and conflict resolution.
+    .DESCRIPTION
+        Orchestrates cross-runspace named mutex synchronization for registry modifications and
+        resolves conflicting registry writes between declarative and tweaks.json settings.
+        When called with -Path, -Name, and -Write, executes Invoke-KaanGuardedRegistryWrite.
+        When called with -SelectedKeys, resolves conflicting selections via Resolve-KaanSelectionConflicts
+        or returns an execution plan via Get-KaanSelectionPlan.
+        When called without arguments, initializes the synchronized registry ownership tracker.
+    .PARAMETER Path
+        Registry key path to guard.
+    .PARAMETER Name
+        Registry value name to guard.
+    .PARAMETER Owner
+        Identifier of the tweak or component performing the write. Default: 'Bilinmeyen'.
+    .PARAMETER Write
+        ScriptBlock to execute safely under the named registry mutex.
+    .PARAMETER TimeoutSeconds
+        Lock acquisition timeout in seconds (1-300, default: 30).
+    .PARAMETER SelectedKeys
+        List of selected tweak keys to evaluate for conflicts.
+    .PARAMETER GetPlan
+        Switch to generate and return a full execution plan for the selected keys.
+    .PARAMETER Component
+        Logging component name for conflict messages.
+    .OUTPUTS
+        Result of the guarded scriptblock, conflict-resolved string array, plan object, or boolean.
+    #>
+    [CmdletBinding(DefaultParameterSetName = 'Init')]
+    param(
+        [Parameter(ParameterSetName = 'GuardedWrite', Mandatory = $true)]
+        [string]$Path,
+
+        [Parameter(ParameterSetName = 'GuardedWrite', Mandatory = $true)]
+        [string]$Name,
+
+        [Parameter(ParameterSetName = 'GuardedWrite')]
+        [string]$Owner = "Bilinmeyen",
+
+        [Parameter(ParameterSetName = 'GuardedWrite', Mandatory = $true)]
+        [scriptblock]$Write,
+
+        [Parameter(ParameterSetName = 'GuardedWrite')]
+        [ValidateRange(1, 300)]
+        [int]$TimeoutSeconds = 30,
+
+        [Parameter(ParameterSetName = 'ResolveConflicts', Mandatory = $true)]
+        [AllowEmptyCollection()]
+        [string[]]$SelectedKeys,
+
+        [Parameter(ParameterSetName = 'ResolveConflicts')]
+        [switch]$GetPlan,
+
+        [Parameter(ParameterSetName = 'ResolveConflicts')]
+        [string]$Component = "RegistryGuard"
+    )
+
+    if ($PSCmdlet.ParameterSetName -eq 'GuardedWrite' -or ($Path -and $Name -and $Write)) {
+        return (Invoke-KaanGuardedRegistryWrite `
+            -Path $Path `
+            -Name $Name `
+            -Owner $Owner `
+            -Write $Write `
+            -TimeoutSeconds $TimeoutSeconds)
+    }
+
+    if ($PSCmdlet.ParameterSetName -eq 'ResolveConflicts' -or $null -ne $SelectedKeys) {
+        if ($GetPlan) {
+            return (Get-KaanSelectionPlan -SelectedKeys $SelectedKeys -Component $Component)
+        }
+        return (Resolve-KaanSelectionConflicts -SelectedKeys $SelectedKeys -Component $Component)
+    }
+
+    if ($null -ne $sync) {
+        if (-not $sync.ContainsKey("KaanRegistryOwners") -or $null -eq $sync.KaanRegistryOwners) {
+            $sync.KaanRegistryOwners = [System.Collections.Hashtable]::Synchronized(@{})
+        }
+    }
+    return $true
 }

@@ -498,7 +498,7 @@ Windows 10 / 11 Gelişmiş Optimizasyon & Güvenlik Paketi
         # Split-Path then threw out of the click handler instead of showing the fallback text
         $readmePath = if ($sync.KaanRoot) { Join-Path $sync.KaanRoot "README.md" } else { $null }
         if ($readmePath -and (Test-Path -LiteralPath $readmePath)) {
-            Start-Process "notepad.exe" -ArgumentList "`"$readmePath`""
+            Start-Process "notepad.exe" -ArgumentList @($readmePath)
         } else {
             Show-CustomDialog -Title "Dokümantasyon" -Message "KaanUtil Pro kılavuzu ve belgeleri proje dizininde yer almaktadır."
         }
