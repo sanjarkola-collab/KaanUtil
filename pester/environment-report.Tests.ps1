@@ -1,4 +1,4 @@
-#===========================================================================
+﻿#===========================================================================
 # Tests - Environment Report
 #===========================================================================
 
@@ -9,6 +9,7 @@ BeforeAll {
     . (Join-Path $script:repoRoot "functions\private\Invoke-WinUtilCurrentSystem.ps1")
     . (Join-Path $script:repoRoot "functions\private\Get-WinUtilTweaksStateReport.ps1")
     . (Join-Path $script:repoRoot "functions\private\Test-WinUtilPackageManager.ps1")
+    . (Join-Path $script:repoRoot "functions\private\Get-KaanCachedCimInstance.ps1")
     . (Join-Path $script:repoRoot "functions\private\Get-WinUtilEnvironmentReport.ps1")
     . (Join-Path $script:repoRoot "functions\private\Get-WinUtilEnvironmentReportLogsPath.ps1")
     . (Join-Path $script:repoRoot "functions\private\Write-WinUtilEnvironmentReportExport.ps1")
@@ -16,6 +17,9 @@ BeforeAll {
 
 Describe "Get-WinUtilEnvironmentReport" {
     BeforeEach {
+        if ($null -ne $script:KaanCimCache) {
+            $script:KaanCimCache.Clear()
+        }
         # Keep this Describe focused on the top-level schema; tweaksState grouping/detection has
         # its own dedicated Describe below with its own registry fixture.
         Mock Get-WinUtilTweaksStateReport {

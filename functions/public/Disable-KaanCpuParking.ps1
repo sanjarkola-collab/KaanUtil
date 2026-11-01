@@ -42,7 +42,7 @@
     $SUB_PROCESSOR = '54533251-82be-4824-96c1-47b60b740d00'
 
     # CPU Mimarisi Otomatik Tespiti (AMD 3D V-Cache vs Intel Hibrit P/E vs Standart)
-    $cpuInfo = Get-CimInstance Win32_Processor -ErrorAction SilentlyContinue | Select-Object -First 1
+    $cpuInfo = Get-KaanCachedCimInstance -ClassName 'Win32_Processor' -ErrorAction SilentlyContinue | Select-Object -First 1
     $cpuName = if ($cpuInfo -and $cpuInfo.Name) { $cpuInfo.Name.Trim() } else { "Unknown CPU" }
     $isAmdX3dDualCcd = $false
     $isIntelHybrid = $false

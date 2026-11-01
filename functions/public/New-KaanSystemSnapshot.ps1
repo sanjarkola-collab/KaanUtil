@@ -250,7 +250,7 @@
         Available = $false
     }
     try {
-        $devGuard = Get-CimInstance -ClassName Win32_DeviceGuard -Namespace 'root\Microsoft\Windows\DeviceGuard' -ErrorAction SilentlyContinue
+        $devGuard = Get-KaanCachedCimInstance -ClassName 'Win32_DeviceGuard' -Namespace 'root\Microsoft\Windows\DeviceGuard' -ErrorAction SilentlyContinue | Select-Object -First 1
         if ($devGuard) {
             $vbsState.VirtualizationBasedSecurityStatus = $devGuard.VirtualizationBasedSecurityStatus
             $vbsState.CodeIntegrityPolicyEnforcementStatus = $devGuard.CodeIntegrityPolicyEnforcementStatus
@@ -307,9 +307,9 @@
         OsBuild            = $(
             try {
                 $cv = Get-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion' -ErrorAction SilentlyContinue
-                if ($cv -and $cv.CurrentBuildNumber) { [int]$cv.CurrentBuildNumber } else { (Get-CimInstance -ClassName Win32_OperatingSystem -ErrorAction SilentlyContinue).BuildNumber }
+                if ($cv -and $cv.CurrentBuildNumber) { [int]$cv.CurrentBuildNumber } else { (Get-KaanCachedCimInstance -ClassName 'Win32_OperatingSystem' -ErrorAction SilentlyContinue | Select-Object -First 1).BuildNumber }
             } catch {
-                (Get-CimInstance -ClassName Win32_OperatingSystem -ErrorAction SilentlyContinue).BuildNumber
+                (Get-KaanCachedCimInstance -ClassName 'Win32_OperatingSystem' -ErrorAction SilentlyContinue | Select-Object -First 1).BuildNumber
             }
         )
         KaanUtilVersion    = $kaanVersion

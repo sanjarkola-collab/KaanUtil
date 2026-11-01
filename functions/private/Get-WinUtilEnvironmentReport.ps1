@@ -1,4 +1,4 @@
-function Get-WinUtilEnvironmentReport {
+﻿function Get-WinUtilEnvironmentReport {
     <#
     .SYNOPSIS
         Collects the allowlisted data used by the WinUtil environment report.
@@ -19,7 +19,11 @@ function Get-WinUtilEnvironmentReport {
     }
 
     try {
-        $operatingSystem = Get-CimInstance -ClassName Win32_OperatingSystem -ErrorAction Stop
+        $operatingSystem = if (Get-Command -Name 'Get-KaanCachedCimInstance' -ErrorAction SilentlyContinue) {
+            Get-KaanCachedCimInstance -ClassName 'Win32_OperatingSystem' -ErrorAction Stop | Select-Object -First 1
+        } else {
+            Get-CimInstance -ClassName Win32_OperatingSystem -ErrorAction Stop
+        }
         $windows.edition = $operatingSystem.Caption
         $windows.version = $operatingSystem.Version
         $windows.buildNumber = $operatingSystem.BuildNumber
@@ -35,7 +39,13 @@ function Get-WinUtilEnvironmentReport {
     }
 
     try {
-        $processors = @(Get-CimInstance -ClassName Win32_Processor -ErrorAction Stop)
+        $processors = @(
+            if (Get-Command -Name 'Get-KaanCachedCimInstance' -ErrorAction SilentlyContinue) {
+                Get-KaanCachedCimInstance -ClassName 'Win32_Processor' -ErrorAction Stop
+            } else {
+                Get-CimInstance -ClassName Win32_Processor -ErrorAction Stop
+            }
+        )
         if ($processors.Count -gt 0) {
             $hardware.cpuModel = $processors[0].Name
             $hardware.logicalProcessorCount = [int](($processors | Measure-Object -Property NumberOfLogicalProcessors -Sum).Sum)

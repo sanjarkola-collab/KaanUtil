@@ -79,7 +79,7 @@ function Test-KaanIsMobileChassis {
 
     $mobileChassis = @(8, 9, 10, 11, 12, 14, 30, 31, 32)
     try {
-        $types = @((Get-CimInstance Win32_SystemEnclosure -ErrorAction Stop).ChassisTypes)
+        $types = @((Get-KaanCachedCimInstance -ClassName 'Win32_SystemEnclosure' -ErrorAction Stop | Select-Object -First 1).ChassisTypes)
         if ($types.Count -eq 0) { throw "ChassisTypes bos dondu." }
         return (@($types | Where-Object { $mobileChassis -contains [int]$_ }).Count -gt 0)
     } catch {
@@ -106,7 +106,7 @@ function Test-KaanTimerResolutionSupported {
 
     try {
         $cv = Get-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion' -ErrorAction SilentlyContinue
-        $build = if ($cv -and $cv.CurrentBuildNumber) { [int]$cv.CurrentBuildNumber } else { [int](Get-CimInstance Win32_OperatingSystem -ErrorAction Stop).BuildNumber }
+        $build = if ($cv -and $cv.CurrentBuildNumber) { [int]$cv.CurrentBuildNumber } else { [int]((Get-KaanCachedCimInstance -ClassName 'Win32_OperatingSystem' -ErrorAction Stop | Select-Object -First 1).BuildNumber) }
         # 22621 = Windows 11 22H2 esigi (GlobalTimerResolutionRequests'in eklendigi surum)
         return ($build -ge 22621)
     } catch {

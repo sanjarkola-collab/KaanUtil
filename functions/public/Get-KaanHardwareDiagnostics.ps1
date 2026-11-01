@@ -1,4 +1,4 @@
-function Get-KaanHardwareDiagnostics {
+﻿function Get-KaanHardwareDiagnostics {
     <#
     .SYNOPSIS
         Donanim durumunu ozetler (CPU, GPU, RAM, Sistem Surucusu).
@@ -13,13 +13,13 @@ function Get-KaanHardwareDiagnostics {
     param()
 
     try {
-        $cpu = Get-CimInstance -ClassName Win32_Processor -ErrorAction SilentlyContinue | Select-Object -First 1
-        $controllers = @(Get-CimInstance -ClassName Win32_VideoController -ErrorAction SilentlyContinue)
+        $cpu = Get-KaanCachedCimInstance -ClassName 'Win32_Processor' -ErrorAction SilentlyContinue | Select-Object -First 1
+        $controllers = @(Get-KaanCachedCimInstance -ClassName 'Win32_VideoController' -ErrorAction SilentlyContinue)
         $gpu = $controllers | Where-Object { $_.Availability -in 3, 8 -or $_.Status -eq 'OK' } | Select-Object -First 1
         if (-not $gpu -and $controllers.Count -gt 0) {
             $gpu = $controllers[0]
         }
-        $ram = Get-CimInstance -ClassName Win32_PhysicalMemory -ErrorAction SilentlyContinue |
+        $ram = Get-KaanCachedCimInstance -ClassName 'Win32_PhysicalMemory' -ErrorAction SilentlyContinue |
                Measure-Object -Property Capacity -Sum
         $disk = Get-CimInstance -ClassName Win32_LogicalDisk -Filter 'DriveType=3' -ErrorAction SilentlyContinue | Select-Object -First 1
 

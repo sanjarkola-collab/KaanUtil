@@ -16,7 +16,7 @@
 
     # GPU ve Ag Bagdastiricilarini bul
     $adapters = @(Get-CimInstance Win32_NetworkAdapter -ErrorAction SilentlyContinue | Where-Object { $_.PNPDeviceID -like "PCI\*" -and $_.PhysicalAdapter -eq $true })
-    $gpus = @(Get-CimInstance Win32_VideoController -ErrorAction SilentlyContinue | Where-Object { $_.PNPDeviceID -like "PCI\*" })
+    $gpus = @(Get-KaanCachedCimInstance -ClassName 'Win32_VideoController' -ErrorAction SilentlyContinue | Where-Object { $_.PNPDeviceID -like "PCI\*" })
 
     $allDevices = @()
     foreach ($a in $adapters) { if ($a -and $a.PNPDeviceID) { $allDevices += [pscustomobject]@{ Type = "NIC"; Name = $a.Name; PnpId = $a.PNPDeviceID } } }

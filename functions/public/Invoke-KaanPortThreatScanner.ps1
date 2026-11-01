@@ -54,20 +54,20 @@ function Invoke-KaanPortThreatScanner {
     }
 
     $tehditSayac = 0
-    $bulgular = @()
+    $bulgular = [System.Collections.Generic.List[object]]::new()
 
     $tcpConns = Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue
     $udpConns = Get-NetUDPEndpoint -ErrorAction SilentlyContinue
 
-    $tumPortlar = @()
+    $tumPortlar = [System.Collections.Generic.List[object]]::new()
     if ($tcpConns) {
         foreach ($t in $tcpConns) {
-            $tumPortlar += [PSCustomObject]@{ Protokol = "TCP"; LocalAddr = $t.LocalAddress; Port = [int]$t.LocalPort; PID = [int]$t.OwningProcess }
+            $tumPortlar.Add([PSCustomObject]@{ Protokol = "TCP"; LocalAddr = $t.LocalAddress; Port = [int]$t.LocalPort; PID = [int]$t.OwningProcess })
         }
     }
     if ($udpConns) {
         foreach ($u in $udpConns) {
-            $tumPortlar += [PSCustomObject]@{ Protokol = "UDP"; LocalAddr = $u.LocalAddress; Port = [int]$u.LocalPort; PID = [int]$u.OwningProcess }
+            $tumPortlar.Add([PSCustomObject]@{ Protokol = "UDP"; LocalAddr = $u.LocalAddress; Port = [int]$u.LocalPort; PID = [int]$u.OwningProcess })
         }
     }
 
@@ -100,20 +100,22 @@ function Invoke-KaanPortThreatScanner {
         }
 
         if ($risk -ne "NORMAL" -or $All) {
-            $bulgular += [PSCustomObject]@{
+            $bulgular.Add([PSCustomObject]@{
                 Port        = ("{0}/{1}" -f $port, $p.Protokol)
                 YerelAdres  = $p.LocalAddr
                 Surec       = ("{0} ({1})" -f $pName, $p.PID)
                 Risk        = $risk
                 TehditBilgi = $sebep
-            }
+            })
         }
     }
 
     # Pencere bulgu listesini gostermez; riskli portlar tek tek yazilmazsa kullanici yalniz
     # sayiyi gorur. Normal ve gelistirici portlari (-All ile gelenler) gunlugu doldurmasin.
-    foreach ($bulgu in @($bulgular | Where-Object { $_.Risk -eq "KRITIK" -or $_.Risk -eq "YUKSEK" })) {
-        Write-KaanUiLog ("[{0}] {1} {2} - {3}: {4}" -f $bulgu.Risk, $bulgu.Port, $bulgu.YerelAdres, $bulgu.Surec, $bulgu.TehditBilgi) -Level "WARN" -Component "Security"
+    foreach ($bulgu in $bulgular) {
+        if ($bulgu.Risk -eq "KRITIK" -or $bulgu.Risk -eq "YUKSEK") {
+            Write-KaanUiLog ("[{0}] {1} {2} - {3}: {4}" -f $bulgu.Risk, $bulgu.Port, $bulgu.YerelAdres, $bulgu.Surec, $bulgu.TehditBilgi) -Level "WARN" -Component "Security"
+        }
     }
     Write-KaanUiLog ("Port Taramasi Tamamlandi. Riskli Port Sayisi: {0}" -f $tehditSayac) -Level $(if ($tehditSayac -gt 0) { "WARN" } else { "INFO" }) -Component "Security"
     return [PSCustomObject]@{

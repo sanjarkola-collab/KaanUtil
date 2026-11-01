@@ -1,4 +1,4 @@
-Write-Host @'
+﻿Write-Host @'
   _  __                  _   _ _   _ _
  | |/ /__ _  __ _ _ __  | | | | |_(_) |
  | ' // _` |/ _` | '_ \ | | | | __| | |
@@ -64,12 +64,17 @@ function Test-KaanInternetConnection {
 
     $clients = New-Object System.Collections.Generic.List[System.Net.Sockets.TcpClient]
     $attempts = New-Object System.Collections.Generic.List[object]
+    $handles = New-Object System.Collections.Generic.List[System.Threading.WaitHandle]
     try {
         foreach ($address in @("1.1.1.1", "8.8.8.8", "9.9.9.9")) {
             $client = New-Object System.Net.Sockets.TcpClient
             $clients.Add($client)
             try {
-                $attempts.Add($client.BeginConnect([System.Net.IPAddress]::Parse($address), 443, $null, $null))
+                $ar = $client.BeginConnect([System.Net.IPAddress]::Parse($address), 443, $null, $null)
+                $attempts.Add($ar)
+                if ($ar -and $ar.AsyncWaitHandle) {
+                    $handles.Add($ar.AsyncWaitHandle)
+                }
             } catch {
                 Write-Verbose "Probe to $address could not start: $($_.Exception.Message)"
             }
@@ -80,10 +85,24 @@ function Test-KaanInternetConnection {
             foreach ($client in $clients) {
                 if ($client.Connected) { return $true }
             }
-            if ($attempts.Count -eq 0 -or @($attempts | Where-Object { -not $_.IsCompleted }).Count -eq 0) {
-                break
+            $hasPending = $false
+            foreach ($attempt in $attempts) {
+                if (-not $attempt.IsCompleted) {
+                    $hasPending = $true
+                    break
+                }
             }
-            Start-Sleep -Milliseconds 50
+            if (-not $hasPending) { break }
+
+            $remaining = $TimeoutMilliseconds - [int]$clock.ElapsedMilliseconds
+            if ($remaining -le 0) { break }
+
+            if ($handles.Count -gt 0) {
+                $waitMs = [Math]::Min($remaining, 50)
+                [void][System.Threading.WaitHandle]::WaitAny([System.Threading.WaitHandle[]]$handles.ToArray(), $waitMs)
+            } else {
+                Start-Sleep -Milliseconds 25
+            }
         }
         foreach ($client in $clients) {
             if ($client.Connected) { return $true }
@@ -397,15 +416,8 @@ if ($kaanRunMode -eq "Terminal") {
 # thread failed with. Work started from the interface goes to the worker pool through
 # Start-WinUtilJob, so neither the window nor this thread is ever blocked by it.
 
-# No network: open on a tab that works offline. The Install tab stays usable for anything
-# local; only an explicit -Offline ($PARAM_OFFLINE) disables it.
-if (-not $sync.Offline) {
-    if (-not (Test-KaanInternetConnection -TimeoutMilliseconds 3000)) {
-        $sync.Offline = $true
-        $sync.OfflineSource = "Probe"
-        Write-WinUtilLog -Level "WARN" -Component "Network" -Message "Internet baglantisi bulunamadi; yerel ozellikler calisir, indirme gerektirenler hata verir."
-    }
-}
+# Start tab resolution: if explicitly launched with -Offline ($PARAM_OFFLINE), open on Tweaks tab (WPFTab2BT).
+# Otherwise, default immediately to Install tab (WPFTab1BT) without stalling UI initialization.
 $sync.StartTab = if ($sync.Offline) { "WPFTab2BT" } else { "WPFTab1BT" }
 
 $sync.UIRunspace = [runspacefactory]::CreateRunspace($Host, (New-WinUtilSessionState))
@@ -424,6 +436,38 @@ $uiShell.Runspace = $sync.UIRunspace
 
 Write-WinUtilLog -Component "UI" -Message "Starting the interface thread."
 $uiHandle = $uiShell.BeginInvoke()
+
+# Decoupled Startup Connectivity Probe:
+# When not launched with explicit -Offline, execute network probe on a background runspace
+# concurrently with window initialization. Eliminates 3000ms startup freeze on offline/degraded networks.
+if (-not $sync.Offline) {
+    $probeRunspace = [runspacefactory]::CreateRunspace((New-WinUtilSessionState))
+    $probeRunspace.ApartmentState = "MTA"
+    $probeRunspace.ThreadOptions = "ReuseThread"
+    $probeRunspace.Open()
+
+    $probeShell = [powershell]::Create()
+    $probeShell.Runspace = $probeRunspace
+    [void]$probeShell.AddScript({
+        [System.Threading.Thread]::CurrentThread.CurrentCulture = [System.Globalization.CultureInfo]::InvariantCulture
+        $isConnected = Test-KaanInternetConnection -TimeoutMilliseconds 3000
+        if (-not $isConnected) {
+            $sync.Offline = $true
+            $sync.OfflineSource = "Probe"
+            $sync.OfflineProbeAt = [datetime]::Now
+            Write-WinUtilLog -Level "WARN" -Component "Network" -Message "Internet baglantisi bulunamadi; yerel ozellikler calisir, indirme gerektirenler hata verir."
+            if (Get-Command -Name 'Invoke-WPFUIThread' -ErrorAction SilentlyContinue) {
+                Invoke-WPFUIThread -Async -ScriptBlock {
+                    if ($sync.WPFOfflineBanner) {
+                        $sync.WPFOfflineBanner.Visibility = [System.Windows.Visibility]::Visible
+                    }
+                }
+            }
+        }
+    })
+    $probeHandle = $probeShell.BeginInvoke()
+    Register-WinUtilRunspaceCleanup -PowerShell $probeShell -Handle $probeHandle -Runspace $probeRunspace
+}
 
 # This thread has nothing to do but wait, so it pays for the overlay render rather than
 # leaving it to the thread that is building the window

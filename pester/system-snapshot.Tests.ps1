@@ -7,6 +7,8 @@ BeforeAll {
     $script:repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
     function Write-KaanUiLog { param($Level, $Component, $Message) }
 
+    . (Join-Path $script:repoRoot "functions\private\Get-KaanCachedCimInstance.ps1")
+
     # Rebuilt from its text like the interface and job runspaces do, so $PSScriptRoot is empty
     $source = Get-Content -LiteralPath (Join-Path $script:repoRoot "functions\public\New-KaanSystemSnapshot.ps1") -Raw
     . ([scriptblock]::Create($source))

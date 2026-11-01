@@ -42,7 +42,7 @@
 
     # VBS / HVCI / Credential Guard: kayit defteri POLITIKASI degil, CALISMA durumu.
     $dg = Invoke-KaanProbe 'DeviceGuard' {
-        Get-CimInstance -Namespace 'root\Microsoft\Windows\DeviceGuard' -ClassName Win32_DeviceGuard -ErrorAction Stop
+        Get-KaanCachedCimInstance -Namespace 'root\Microsoft\Windows\DeviceGuard' -ClassName 'Win32_DeviceGuard' -ErrorAction Stop | Select-Object -First 1
     }
     if ($dg) {
         $running = @($dg.SecurityServicesRunning)

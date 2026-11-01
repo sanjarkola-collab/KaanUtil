@@ -104,10 +104,10 @@
 
     if ($AllAsrRules) { $AsrRuleKeys = @($asrCatalog.Keys) }
 
-    $appliedGuids = @()
+    $appliedGuids = [System.Collections.Generic.List[string]]::new()
     foreach ($k in $AsrRuleKeys) {
         if ($asrCatalog.ContainsKey($k)) {
-            $appliedGuids += $asrCatalog[$k]
+            $appliedGuids.Add($asrCatalog[$k])
         }
     }
 
@@ -125,13 +125,13 @@
     $untrustedCriterionGuid = $asrCatalog["BlockUntrustedExecutableCriterion"]
     $asrWarnValue = 6
     $softenedUntrustedRule = $false
-    $ruleActions = @()
+    $ruleActions = [System.Collections.Generic.List[int]]::new()
     foreach ($guid in $appliedGuids) {
         if ($actionValue -eq 1 -and -not $AsrStrictUntrusted -and $guid -ieq $untrustedCriterionGuid) {
-            $ruleActions += $asrWarnValue
+            $ruleActions.Add($asrWarnValue)
             $softenedUntrustedRule = $true
         } else {
-            $ruleActions += $actionValue
+            $ruleActions.Add($actionValue)
         }
     }
 
@@ -144,10 +144,10 @@
             Write-KaanUiLog -Level "INFO" -Component "Hardening" -Message "[DryRun] $($appliedGuids.Count) adet Defender ASR kuralı ($AsrActionMode modunda) uygulanacak."
         } else {
             try {
-                $saveResult = Save-KaanEndpointState -AsrGuids $appliedGuids
+                $saveResult = Save-KaanEndpointState -AsrGuids $appliedGuids.ToArray()
                 if ($saveResult -ne $true) { throw "ASR önceki durum kaydı oluşturulamadı." }
-                $actions = $ruleActions
-                Add-MpPreference -AttackSurfaceReductionRules_Ids $appliedGuids -AttackSurfaceReductionRules_Actions $actions -ErrorAction Stop
+                $actions = $ruleActions.ToArray()
+                Add-MpPreference -AttackSurfaceReductionRules_Ids $appliedGuids.ToArray() -AttackSurfaceReductionRules_Actions $actions -ErrorAction Stop
                 Write-KaanUiLog -Level "SUCCESS" -Component "Hardening" -Message "$($appliedGuids.Count) adet Defender ASR kuralı başarıyla etkinleştirildi! [$AsrActionMode Modu]"
             } catch {
                 $success = $false

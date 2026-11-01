@@ -551,7 +551,9 @@ Describe "XAML and sync wiring" {
             # Filled by the compiled runspace cleanup callback (Invoke-WPFRunspace)
             "RunspaceErrors",
             # Optional override a user may set; Get-KaanRepoHubPath only reads it
-            "KaanRepoHub"
+            "KaanRepoHub",
+            # Shared CIM memoization cache (Feature 9)
+            "KaanCimCache"
         )
         $allowedNames = @($xamlNames + $generatedNames + $dynamicStateNames) | Sort-Object -Unique
         $bracketReferences = @(

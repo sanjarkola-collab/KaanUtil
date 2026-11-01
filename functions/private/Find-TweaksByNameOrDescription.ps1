@@ -101,9 +101,7 @@
 
     if ([string]::IsNullOrWhiteSpace($SearchString)) {
         try {
-            $tweaksPanel.Children | ForEach-Object {
-                $categoryBorder = $_
-
+            foreach ($categoryBorder in $tweaksPanel.Children) {
                 # Safely set visibility
                 if ($null -ne $categoryBorder) {
                     $categoryBorder.Visibility = [Windows.Visibility]::Visible
@@ -117,7 +115,16 @@
                     }
 
                     if ($dockPanel -is [Windows.Controls.DockPanel]) {
-                        $container = $dockPanel.Children | Where-Object { $_ -is [Windows.Controls.ItemsControl] -or $_ -is [Windows.Controls.StackPanel] -or $_ -is [Windows.Controls.ScrollViewer] -or $_.GetType().Name -eq "ItemsControl" } | Select-Object -First 1
+                        $container = $null
+                        foreach ($child in $dockPanel.Children) {
+                            if ($child -is [Windows.Controls.ItemsControl] -or
+                                $child -is [Windows.Controls.StackPanel] -or
+                                $child -is [Windows.Controls.ScrollViewer] -or
+                                $child.GetType().Name -eq "ItemsControl") {
+                                $container = $child
+                                break
+                            }
+                        }
 
                         if ($null -ne $container) {
                             $targetPanel = if ($container.PSObject.Properties['Content'] -and $null -ne $container.Content) { $container.Content } else { $container }
@@ -175,9 +182,8 @@
             return $false
         }
 
-        # Iterate through all categories
-        $tweaksPanel.Children | ForEach-Object {
-            $categoryBorder = $_
+        # Iterate through all categories with compiled loop
+        foreach ($categoryBorder in $tweaksPanel.Children) {
             $categoryHasMatch = $false
 
             if ($categoryBorder -is [Windows.Controls.Border]) {
@@ -187,7 +193,16 @@
                 }
 
                 if ($dockPanel -is [Windows.Controls.DockPanel]) {
-                    $container = $dockPanel.Children | Where-Object { $_ -is [Windows.Controls.ItemsControl] -or $_ -is [Windows.Controls.StackPanel] -or $_ -is [Windows.Controls.ScrollViewer] -or $_.GetType().Name -eq "ItemsControl" } | Select-Object -First 1
+                    $container = $null
+                    foreach ($child in $dockPanel.Children) {
+                        if ($child -is [Windows.Controls.ItemsControl] -or
+                            $child -is [Windows.Controls.StackPanel] -or
+                            $child -is [Windows.Controls.ScrollViewer] -or
+                            $child.GetType().Name -eq "ItemsControl") {
+                            $container = $child
+                            break
+                        }
+                    }
 
                     if ($null -ne $container) {
                         $categoryLabel = $null
@@ -224,9 +239,17 @@
                                 $checkbox = $null
                                 $label = $null
 
-                                # Safely extract checkbox and label
-                                $checkbox = $item.Children | Where-Object { $_ -is [Windows.Controls.CheckBox] -or $_.GetType().Name -eq "CheckBox" } | Select-Object -First 1
-                                $label = $item.Children | Where-Object { $_ -is [Windows.Controls.Label] -or $_.GetType().Name -eq "Label" } | Select-Object -First 1
+                                # Single-pass child extraction without pipeline overhead
+                                foreach ($child in $item.Children) {
+                                    if ($null -eq $checkbox -and ($child -is [Windows.Controls.CheckBox] -or $child.GetType().Name -eq "CheckBox")) {
+                                        $checkbox = $child
+                                    } elseif ($null -eq $label -and ($child -is [Windows.Controls.Label] -or $child.GetType().Name -eq "Label")) {
+                                        $label = $child
+                                    }
+                                    if ($null -ne $checkbox -and $null -ne $label) {
+                                        break
+                                    }
+                                }
 
                                 # Check if tweak matches search criteria
                                 $itemMatches = $false
@@ -272,7 +295,12 @@
 
                             elseif ($item -is [Windows.Controls.StackPanel] -or $item.GetType().Name -eq "StackPanel") {
                                 $checkbox = $null
-                                $checkbox = $item.Children | Where-Object { $_ -is [Windows.Controls.CheckBox] -or $_.GetType().Name -eq "CheckBox" } | Select-Object -First 1
+                                foreach ($child in $item.Children) {
+                                    if ($child -is [Windows.Controls.CheckBox] -or $child.GetType().Name -eq "CheckBox") {
+                                        $checkbox = $child
+                                        break
+                                    }
+                                }
 
                                 $itemMatches = $false
 
@@ -303,8 +331,13 @@
                                 else {
                                     # A combo box row (Label + ComboBox) or a radio group has no CheckBox;
                                     # without this every such row was hidden while any text was typed
-                                    foreach ($child in @($item.Children | Where-Object { $_.GetType().Name -in @('Label', 'RadioButton', 'Button', 'ToggleButton') })) {
-                                        if (& $textMatchesSearch $child.Content $child.ToolTip) { $itemMatches = $true; break }
+                                    foreach ($child in $item.Children) {
+                                        if ($child.GetType().Name -in @('Label', 'RadioButton', 'Button', 'ToggleButton')) {
+                                            if (& $textMatchesSearch $child.Content $child.ToolTip) {
+                                                $itemMatches = $true
+                                                break
+                                            }
+                                        }
                                     }
                                 }
 
@@ -370,6 +403,12 @@
                 }
             }
         }
+    }
+    catch [System.OperationCanceledException] {
+        return
+    }
+    catch [System.InvalidOperationException] {
+        return
     }
     catch {
         # Silent catch - UI elements may be disposed or in unexpected state

@@ -49,15 +49,35 @@
     $cls = $ClassName.Trim()
     $flt = if ([string]::IsNullOrWhiteSpace($Filter)) { '' } else { $Filter.Trim() }
 
-    # Thread-safe session cache initialization
-    if ($null -eq $script:KaanCimCache) {
-        $script:KaanCimCache = [System.Collections.Hashtable]::Synchronized(@{})
+    # Resolve thread-safe session cache container (prefer shared $sync across runspaces, fallback to $script:KaanCimCache)
+    $hasSync = $false
+    try {
+        if ((Test-Path variable:sync) -and ($null -ne $sync) -and ($sync -is [System.Collections.IDictionary])) {
+            $hasSync = $true
+        }
+    }
+    catch {
+        $hasSync = $false
+    }
+
+    $cimCache = if ($hasSync) {
+        if ($null -eq $sync.KaanCimCache -or -not ($sync.KaanCimCache -is [System.Collections.IDictionary])) {
+            $sync.KaanCimCache = [System.Collections.Hashtable]::Synchronized(@{})
+        }
+        $script:KaanCimCache = $sync.KaanCimCache
+        $sync.KaanCimCache
+    }
+    else {
+        if ($null -eq $script:KaanCimCache) {
+            $script:KaanCimCache = [System.Collections.Hashtable]::Synchronized(@{})
+        }
+        $script:KaanCimCache
     }
 
     $cacheKey = "$($ns.ToLowerInvariant()):$($cls.ToLowerInvariant()):$($flt.ToLowerInvariant())"
 
-    if (-not $Refresh -and $script:KaanCimCache.ContainsKey($cacheKey)) {
-        return , $script:KaanCimCache[$cacheKey]
+    if (-not $Refresh -and $cimCache.ContainsKey($cacheKey)) {
+        return $cimCache[$cacheKey]
     }
 
     try {
@@ -71,10 +91,14 @@
         }
 
         $result = @(Get-CimInstance @params)
-        $script:KaanCimCache[$cacheKey] = $result
-        return , $result
+        $cimCache[$cacheKey] = $result
+        return $result
     }
     catch {
+        $ea = if ($PSBoundParameters.ContainsKey('ErrorAction')) { $PSBoundParameters['ErrorAction'] } else { $ErrorActionPreference }
+        if ($ea -in 'Stop', [System.Management.Automation.ActionPreference]::Stop) {
+            throw
+        }
         return $null
     }
 }

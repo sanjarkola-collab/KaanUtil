@@ -91,18 +91,23 @@
     }
 
     try {
-        $activeCategories = @($Categories | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
+        $activeCategories = [System.Collections.Generic.List[string]]::new()
+        foreach ($cat in $Categories) {
+            if (-not [string]::IsNullOrWhiteSpace($cat)) {
+                $activeCategories.Add($cat)
+            }
+        }
         $hasSearch = -not [string]::IsNullOrWhiteSpace($SearchString)
         $hasCategories = $activeCategories.Count -gt 0
 
         # Nothing is filtered, so put every entry back and leave the collapsed categories collapsed
         if (-not $hasSearch -and -not $hasCategories) {
-            $sync.ItemsControl.Items | ForEach-Object {
-                $_.Visibility = [Windows.Visibility]::Visible
+            foreach ($catPanel in $sync.ItemsControl.Items) {
+                $catPanel.Visibility = [Windows.Visibility]::Visible
 
-                if ($_.Children.Count -ge 2) {
-                    $categoryLabel = $_.Children[0]
-                    $wrapPanel = $_.Children[1]
+                if ($catPanel.Children.Count -ge 2) {
+                    $categoryLabel = $catPanel.Children[0]
+                    $wrapPanel = $catPanel.Children[1]
 
                     $categoryLabel.Visibility = [Windows.Visibility]::Visible
 
@@ -120,8 +125,8 @@
                         $wrapPanel.Visibility = [Windows.Visibility]::Visible
                     }
 
-                    $wrapPanel.Children | ForEach-Object {
-                        $_.Visibility = [Windows.Visibility]::Visible
+                    foreach ($appControl in $wrapPanel.Children) {
+                        $appControl.Visibility = [Windows.Visibility]::Visible
                     }
                 }
             }
@@ -141,14 +146,14 @@
             $script:WinUtilAppSearchKeys = [System.Collections.Generic.Dictionary[string, string]]::new([StringComparer]::Ordinal)
         }
 
-        $sync.ItemsControl.Items | ForEach-Object {
+        foreach ($catPanel in $sync.ItemsControl.Items) {
             # Each item is a StackPanel container with Children[0] = label, Children[1] = WrapPanel
-            if ($_.Children.Count -ge 2) {
-                $categoryLabel = $_.Children[0]
+            if ($catPanel.Children.Count -ge 2) {
+                $categoryLabel = $catPanel.Children[0]
                 if ($OnlyCategory -and [string]$categoryLabel.Tag -ne $OnlyCategory) {
-                    return
+                    continue
                 }
-                $wrapPanel = $_.Children[1]
+                $wrapPanel = $catPanel.Children[1]
                 $categoryHasMatch = $false
 
                 $categoryLabel.Visibility = [Windows.Visibility]::Visible
@@ -191,7 +196,7 @@
 
                 if ($categoryHasMatch) {
                     $wrapPanel.Visibility = [Windows.Visibility]::Visible
-                    $_.Visibility = [Windows.Visibility]::Visible
+                    $catPanel.Visibility = [Windows.Visibility]::Visible
                     # Expand it, otherwise the matches stay hidden behind a collapsed header.
                     # Remember that it was collapsed so clearing the filter can put it back.
                     if ($categoryLabel.Content -like "+*") {
@@ -200,12 +205,23 @@
                     }
                 }
                 else {
-                    $_.Visibility = [Windows.Visibility]::Collapsed
+                    $catPanel.Visibility = [Windows.Visibility]::Collapsed
                 }
             }
         }
     }
+    catch [System.OperationCanceledException] {
+        return
+    }
+    catch [System.InvalidOperationException] {
+        return
+    }
     catch {
+        if (Get-Command -Name 'Test-WinUtilUIAlive' -ErrorAction SilentlyContinue) {
+            if (-not (Test-WinUtilUIAlive)) {
+                return
+            }
+        }
         Write-Warning "Find-AppsByNameOrDescription: An error occurred during search: $_"
         # Fail gracefully - do not crash the UI thread
         return

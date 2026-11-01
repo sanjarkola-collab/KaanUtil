@@ -94,11 +94,90 @@ function global:reload-profile {
     Write-Host ("  [OK] Profil yeniden yuklendi ({0} dosya, {1} ms)." -f $profilePaths.Count, $clock.ElapsedMilliseconds) -ForegroundColor Green
 }
 
-# -- UTF-8 Kodlama & Konsol Guvencesi
+# -- UTF-8 Kodlama, Konsol Guvencesi & Komut Bulunamadi / Tire (-) Kancasi
 try {
     [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
     $global:OutputEncoding = [Console]::OutputEncoding
-} catch { Write-KaanProfileTrace -Scope "Encoding" -Message "UTF-8 konsol kodlamasi ayarlanamadi: $($_.Exception.Message)" }
+
+    # PowerShell Komut Bulunamadi Kancasi: Komut basindaki yanlis tireleri (-) soyup cagirir ve yazim hatalarini cozer
+    $global:KaanProfilePrevCommandNotFound = $ExecutionContext.InvokeCommand.CommandNotFoundAction
+    $ExecutionContext.InvokeCommand.CommandNotFoundAction = {
+        param([string]$commandName, [System.Management.Automation.CommandLookupEventArgs]$commandLookupEventArgs)
+        if ([string]::IsNullOrWhiteSpace($commandName)) { return }
+        $stripped = ($commandName -replace '^-+', '').Trim()
+        if ([string]::IsNullOrWhiteSpace($stripped)) { return }
+
+        $targets = [System.Collections.Generic.List[string]]::new()
+        $targets.Add($stripped)
+        $noDash = $stripped -replace '-', ''
+        if ($noDash -ne $stripped) { $targets.Add($noDash) }
+
+        # Turkce karakter normalizasyonu (Invariant Culture guvencesi: ı/i, ç/c, ş/s, ğ/g, ö/o, ü/u)
+        $norm = $stripped.Replace('ı', 'i').Replace('İ', 'i').Replace('I', 'i').ToLowerInvariant()
+        $norm = $norm.Replace('ç', 'c').Replace('ş', 's').Replace('ğ', 'g').Replace('ö', 'o').Replace('ü', 'u')
+        if ($norm -ne $stripped) {
+            $targets.Add($norm)
+            $normNoDash = $norm -replace '-', ''
+            if ($normNoDash -ne $norm) { $targets.Add($normNoDash) }
+        } else {
+            $normNoDash = $noDash
+        }
+
+        switch ($normNoDash) {
+            'hizcapraz'      { $targets.Add('hiz-capraz'); $targets.Add('hizcapraz') }
+            'speedtest'      { $targets.Add('speedtest'); $targets.Add('hiz-capraz') }
+            'guncelle'       { $targets.Add('guncelle'); $targets.Add('güncelle') }
+            'guncelletam'    { $targets.Add('guncelle-tam'); $targets.Add('guncelletam') }
+            'guncellesistem' { $targets.Add('guncelle-sistem') }
+            'oyunping'       { $targets.Add('pingzero'); $targets.Add('oyunping') }
+            'pingzero'       { $targets.Add('pingzero'); $targets.Add('oyunping') }
+            'dnstest'        { $targets.Add('dnstest'); $targets.Add('dns-test') }
+            'dnsleak'        { $targets.Add('dnsleak'); $targets.Add('dnsleaktest') }
+            'dnsleaktest'    { $targets.Add('dnsleaktest'); $targets.Add('dnsleak') }
+        }
+
+        foreach ($cand in $targets) {
+            $cmd = Get-Command -Name $cand -ErrorAction SilentlyContinue
+            if ($cmd) {
+                $commandLookupEventArgs.Command = $cmd
+                $commandLookupEventArgs.StopSearch = $true
+                return
+            }
+        }
+
+        if ($global:KaanProfilePrevCommandNotFound) {
+            try { & $global:KaanProfilePrevCommandNotFound $commandName $commandLookupEventArgs } catch { }
+        }
+    }
+
+    # Sık kullanılan komutlar icin karsilik gelen global takma adlar (Aliases)
+    foreach ($pair in @(
+        @('-hizcapraz', 'hiz-capraz'),
+        @('hizcapraz', 'hiz-capraz'),
+        @('-hiz-capraz', 'hiz-capraz'),
+        @('-speedtest', 'speedtest'),
+        @('speed-test', 'speedtest'),
+        @('-speed-test', 'speedtest'),
+        @('-guncelle', 'guncelle'),
+        @('-güncelle', 'guncelle'),
+        @('guncelletam', 'guncelle-tam'),
+        @('-guncelletam', 'guncelle-tam'),
+        @('-guncelle-tam', 'guncelle-tam'),
+        @('-oyunping', 'oyunping'),
+        @('oyun-ping', 'oyunping'),
+        @('-oyun-ping', 'oyunping'),
+        @('-pingzero', 'pingzero'),
+        @('-dnstest', 'dnstest'),
+        @('-dns-test', 'dnstest'),
+        @('-dnsleak', 'dnsleak'),
+        @('dns-leak', 'dnsleak'),
+        @('-dns-leak', 'dnsleak')
+    )) {
+        try {
+            Set-Alias -Name $pair[0] -Value $pair[1] -Scope Global -Force -Option AllScope -ErrorAction SilentlyContinue
+        } catch { }
+    }
+} catch { Write-KaanProfileTrace -Scope "Encoding" -Message "UTF-8 ve komut kancasi ayarlanamadi: $($_.Exception.Message)" }
 
 # -- Web Indirmelerinde Terminal Donmasini Onle
 $ProgressPreference = 'SilentlyContinue'
@@ -533,6 +612,13 @@ function global:guncelle {
         }
     }
 
+    $isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+    if (-not $isAdmin) {
+        Write-Host "  [!] UYARI: Mevcut PowerShell oturumu Yonetici (Administrator) yetkilerine sahip degil." -ForegroundColor Yellow
+        Write-Host "      UAC / Yonetici izni gerektiren paketler arka planda takilabilir veya basarisiz olabilir." -ForegroundColor DarkYellow
+        Write-Host "      Tavsiye: Yonetici olarak calistirmak icin terminale 'yukselt guncelle' yazabilirsiniz.`n" -ForegroundColor DarkGray
+    }
+
     $winget = Get-Command winget.exe -ErrorAction SilentlyContinue
     if (-not $winget) {
         Write-Host "  [!] winget.exe bulunamadi. App Installer'i Microsoft Store'dan guncelleyin." -ForegroundColor Red
@@ -541,7 +627,7 @@ function global:guncelle {
     $wingetExe = if (-not [string]::IsNullOrWhiteSpace([string]$winget.Source)) { [string]$winget.Source } else { [string]$winget.Name }
 
     Write-Host "`n  [GUNCELLE] Winget paketleri taranıyor..." -ForegroundColor Cyan
-    $scanArgs = @('upgrade', '--locale', 'en-US')
+    $scanArgs = @('upgrade', '--locale', 'en-US', '--accept-source-agreements', '--accept-package-agreements')
     if ($IncludeUnknown) { $scanArgs += '--include-unknown' }
 
     $scanOutput = & $wingetExe @scanArgs 2>&1
@@ -554,29 +640,41 @@ function global:guncelle {
     $packages = [System.Collections.Generic.List[PSCustomObject]]::new()
     if ($sepIdx -gt 0) {
         $header = $lines[$sepIdx - 1]
-        $nameIdx = 0
-        $idIdx = $header.IndexOf('Id')
-        $verIdx = $header.IndexOf('Version')
-        $availIdx = $header.IndexOf('Available')
-        $srcIdx = $header.IndexOf('Source')
-
-        $headerOk = ($idIdx -gt 0 -and $verIdx -gt $idIdx -and $availIdx -gt $verIdx)
-
-        if ($headerOk) {
+        if ($header -match '^(?<NameCol>Name\s+)(?<IdCol>Id\s+)(?<VerCol>Version\s+)(?<AvailCol>Available\s*)') {
+            $nameWidth = $Matches['NameCol'].Length
+            $idWidth = $Matches['IdCol'].Length
+            $verWidth = $Matches['VerCol'].Length
+            $rowPattern = "^(?<Name>.{0,$nameWidth})(?<Id>.{0,$idWidth})(?<Ver>.{0,$verWidth})(?<Avail>.*)$"
             for ($i = $sepIdx + 1; $i -lt $lines.Count; $i++) {
                 $line = $lines[$i]
                 if ([string]::IsNullOrWhiteSpace($line) -or $line -match '^\d+\s+upgrades available' -or $line -match '^\d+\s+package\(s\)') { break }
-                if ($line.Length -gt $availIdx) {
-                    $pName = $line.Substring(0, $idIdx).Trim()
-                    $packageId = $line.Substring($idIdx, [math]::Min($verIdx - $idIdx, [math]::Max(0, $line.Length - $idIdx))).Trim()
-                    $pVer = if ($line.Length -gt $verIdx) { $line.Substring($verIdx, [math]::Min($availIdx - $verIdx, [math]::Max(0, $line.Length - $verIdx))).Trim() } else { "" }
-                    $pAvail = if ($srcIdx -gt 0 -and $line.Length -gt $srcIdx) {
-                        $line.Substring($availIdx, [math]::Min($srcIdx - $availIdx, [math]::Max(0, $line.Length - $availIdx))).Trim()
-                    } elseif ($line.Length -gt $availIdx) {
-                        $line.Substring($availIdx).Trim()
-                    } else { "" }
+                if ($line -match $rowPattern) {
+                    $pName = $Matches['Name'].Trim()
+                    $packageId = $Matches['Id'].Trim()
+                    $pVer = $Matches['Ver'].Trim()
+                    $pAvail = ($Matches['Avail'].Trim() -split '\s{2,}')[0].Trim()
 
-                    if (-not [string]::IsNullOrWhiteSpace($packageId)) {
+                    if (-not [string]::IsNullOrWhiteSpace($packageId) -and $packageId -ne 'Id') {
+                        $packages.Add([PSCustomObject]@{
+                            Name      = $pName
+                            Id        = $packageId
+                            Current   = $pVer
+                            Available = $pAvail
+                        })
+                    }
+                }
+            }
+        } else {
+            # Yedek Regex Ayristirici (Kolon genislikleri yerine token bazli regex esleme)
+            for ($i = $sepIdx + 1; $i -lt $lines.Count; $i++) {
+                $line = $lines[$i]
+                if ([string]::IsNullOrWhiteSpace($line) -or $line -match '^\d+\s+upgrades available' -or $line -match '^\d+\s+package\(s\)') { break }
+                if ($line -match '^\s*(?<Name>.+?)\s{2,}(?<Id>[A-Za-z0-9_\-\.\\]+)\s{2,}(?<Ver>\S+)\s{2,}(?<Avail>\S+)') {
+                    $pName = $Matches['Name'].Trim()
+                    $packageId = $Matches['Id'].Trim()
+                    $pVer = $Matches['Ver'].Trim()
+                    $pAvail = $Matches['Avail'].Trim()
+                    if (-not [string]::IsNullOrWhiteSpace($packageId) -and $packageId -ne 'Id') {
                         $packages.Add([PSCustomObject]@{
                             Name      = $pName
                             Id        = $packageId
@@ -1976,20 +2074,31 @@ function global:Test-BinaryTrust {
         # 3. Bilinen Resmi Imzasiz CLI Araclari Icin Guvenli Dogrulama
         $leaf = Split-Path $resolvedPath -Leaf
         if ($leaf -ieq 'speedtest.exe') {
+            # Eger symlink ise hedefini cozumle
+            $targetPath = $resolvedPath
+            try {
+                $item = Get-Item -LiteralPath $resolvedPath -ErrorAction SilentlyContinue
+                if ($item -and $item.Target) { $targetPath = [string]$item.Target }
+            } catch { }
+
             $trustedHashes = @(
                 'C73C4AC2A7CDC48829FE0F9D7EC91CA41C8B434490D4EB3205AAD69C7AA3B921', # v1.2.0.84 x64
                 '2EAEAE1C0DDC5E5830E53F9FDB5437B1B1E383921E90E2D122F0EC2555EC2945', # v1.1.1 x64
                 'CF2886E2024ED53C8D40BF6BF167576DA6CA2DCB2C793A602B73489BF3F7EF81'  # v1.0.0 x64
             )
-            # Yalniz GERCEK winget paket kokunun altindaki Ookla kurulumu: yolun herhangi bir
-            # yerinde eslesme 'C:\x\Microsoft\WinGet\Packages\Ookla.Speedtest.CLI_\speedtest.exe'
-            # gibi taklit bir yolu da kabul ederdi. OrdinalIgnoreCase: tr-TR I/i katlamasi.
-            $wingetRoot = Join-Path $env:LOCALAPPDATA 'Microsoft\WinGet\Packages\Ookla.Speedtest.CLI_'
-            $isWingetOokla = [System.IO.Path]::GetFullPath($resolvedPath).StartsWith($wingetRoot, [StringComparison]::OrdinalIgnoreCase)
+            # WinGet Packages veya WinGet Links altindaki resmi Ookla kurulumu
+            $wingetPkgRoot = Join-Path $env:LOCALAPPDATA 'Microsoft\WinGet\Packages\Ookla.Speedtest.CLI_'
+            $wingetLink = Join-Path $env:LOCALAPPDATA 'Microsoft\WinGet\Links\speedtest.exe'
+            $isWingetOokla = [System.IO.Path]::GetFullPath($targetPath).StartsWith($wingetPkgRoot, [StringComparison]::OrdinalIgnoreCase) -or
+                             [System.IO.Path]::GetFullPath($resolvedPath).StartsWith($wingetPkgRoot, [StringComparison]::OrdinalIgnoreCase) -or
+                             [System.IO.Path]::GetFullPath($resolvedPath).Equals($wingetLink, [StringComparison]::OrdinalIgnoreCase)
+
             $currentHash = ''
             try {
-                $currentHash = (Get-FileHash -LiteralPath $resolvedPath -Algorithm SHA256 -ErrorAction Stop).Hash.ToUpperInvariant()
-            } catch { }
+                $currentHash = (Get-FileHash -LiteralPath $targetPath -Algorithm SHA256 -ErrorAction Stop).Hash.ToUpperInvariant()
+            } catch {
+                try { $currentHash = (Get-FileHash -LiteralPath $resolvedPath -Algorithm SHA256 -ErrorAction Stop).Hash.ToUpperInvariant() } catch { }
+            }
 
             if ($isWingetOokla -or ($currentHash -and ($trustedHashes -contains $currentHash))) {
                 return $true
@@ -2731,17 +2840,19 @@ function global:hiz-capraz {
                         }
                         $dlMbps = if ($dlSw.Elapsed.TotalSeconds -gt 0 -and $dlBytes -gt 0) {
                             [math]::Round((($dlBytes * 8) / 1000000) / $dlSw.Elapsed.TotalSeconds, 2)
-                        } else { 0.0 }
+                        } else { $null }
 
-                        $ooklaResult = [pscustomobject]@{
-                            Status       = "Success"
-                            Engine       = $dlEngine
-                            Server       = "$($targetServer.sponsor) ($($targetServer.name))"
-                            ISP          = $cIsp
-                            PingMs       = $avgP
-                            JitterMs     = $jitt
-                            DownloadMbps = $dlMbps
-                            UploadMbps   = 0.0
+                        if ($dlMbps -and $dlMbps -gt 0) {
+                            $ooklaResult = [pscustomobject]@{
+                                Status       = "Success"
+                                Engine       = $dlEngine
+                                Server       = "$($targetServer.sponsor) ($($targetServer.name))"
+                                ISP          = $cIsp
+                                PingMs       = $avgP
+                                JitterMs     = $jitt
+                                DownloadMbps = $dlMbps
+                                UploadMbps   = $null
+                            }
                         }
                     }
                 } catch { }
@@ -2754,6 +2865,8 @@ function global:hiz-capraz {
                 if ($ooklaResult.UploadMbps -gt 0) {
                     Write-Host ("  | Yukleme   : {0} Mbps  [{1} MB/s]" -f $ooklaResult.UploadMbps, [math]::Round($ooklaResult.UploadMbps / 8, 2)) -ForegroundColor Magenta
                 }
+            } else {
+                Write-Host "  [*] Ookla CLI/HTTP baglantisi aktif degil; Cloudflare & Fast.com motorlarina kesintisiz devrediliyor..." -ForegroundColor Cyan
             }
         }
 
@@ -2798,95 +2911,120 @@ function global:hiz-capraz {
             if ($runOokla -or $runCloudflare) { Start-Sleep -Milliseconds 600 }
             Write-Host "`n  [3/5] FAST.COM (Netflix Open Connect CDN - Throttling Tespiti)" -ForegroundColor DarkCyan
 
-            $fastToken = "YXNkZmFzZGxmbnNkYWZoYXNkZmhrYWxm"
+            # Dinamik token cikarma ve alternatif token havuzu
+            $fastTokens = [System.Collections.Generic.List[string]]::new()
             try {
                 $fHtml = $httpClient.GetStringAsync("https://fast.com").GetAwaiter().GetResult()
                 if ($fHtml -match 'app-([a-zA-Z0-9]+)\.js') {
                     $jsCode = $httpClient.GetStringAsync("https://fast.com/$($matches[0])").GetAwaiter().GetResult()
-                    if ($jsCode -match 'token:"([a-zA-Z0-9_-]+)"') { $fastToken = $matches[1] }
+                    if ($jsCode -match 'token:"([a-zA-Z0-9_-]+)"') { $fastTokens.Add($matches[1]) }
                 }
-            } catch { }
+            } catch {
+                Write-KaanProfileTrace -Scope "FastCom" -Message "Fast.com dinamik token alinamadi: $($_.Exception.Message)"
+            }
+            foreach ($fbToken in @("YXNkZmFzZGxmbnNkYWZoYXNkZmhrYWxm", "dG9rZW46IldYVjR5ZkJBNVgi")) {
+                if (-not $fastTokens.Contains($fbToken)) { $fastTokens.Add($fbToken) }
+            }
 
             $fastDlMbps = 0.0
             $fastServerName = "Netflix Open Connect (OCA)"
+            $targets = @()
+
             try {
-                $fastApiUrl = "https://api.fast.com/netflix/speedtest/v2?https=true&token=$fastToken&urlCount=2"
-                $fastJson = $httpClient.GetStringAsync($fastApiUrl).GetAwaiter().GetResult()
-                $targets = @(($fastJson | ConvertFrom-Json).targets)
+                foreach ($fToken in $fastTokens) {
+                    try {
+                        $fastApiUrl = "https://api.fast.com/netflix/speedtest/v2?https=true&token=$fToken&urlCount=4"
+                        $fastJson = $httpClient.GetStringAsync($fastApiUrl).GetAwaiter().GetResult()
+                        $parsed = @(($fastJson | ConvertFrom-Json).targets)
+                        if ($parsed -and $parsed.Count -gt 0) {
+                            $targets = $parsed
+                            break
+                        }
+                    } catch {
+                        Write-KaanProfileTrace -Scope "FastCom" -Message "Fast.com API sorgusu basarisiz: $($_.Exception.Message)"
+                    }
+                }
 
-                if ($targets -and $targets.Count -gt 0) {
-                    $targetUrl = $targets[0].url
-                    $tUri = [System.Uri]$targetUrl
-                    $fastServerName = "Netflix OCA ($($tUri.Host))"
-
+                if ($targets.Count -gt 0) {
                     Write-Host "  * Netflix OCA dugumunden video akisi olculuyor..." -ForegroundColor Gray
-                    # Warm the connection first: the Cloudflare baseline is measured on a warm one, and a
-                    # fresh TLS handshake inside the timed window understated Fast.com on fast lines
-                    try { $null = $httpClient.GetByteArrayAsync("$targetUrl&range=0-2047").GetAwaiter().GetResult() } catch { }
-                    # Cloudflare motoruyla AYNI yontem: kademeli aralik istekleri, sure govdenin ilk baytindan sonuna,
-                    # 90. yuzdelik. Eskiden tek 20 MB istegin toplam suresi (yavas baslangic dahil) Cloudflare'in
-                    # 90. yuzdeligiyle bolunuyordu: kisitlamasiz bir hat %46 ile "throttling" uyarisi aliyordu (olculdu).
                     $fastSamples = [System.Collections.Generic.List[double]]::new()
                     $fastBuffer = [byte[]]::new(262144)
-                    :fastSets foreach ($fastSet in @(@(1000000, 4), @(10000000, 4), @(25000000, 3))) {
-                        for ($fn = 0; $fn -lt $fastSet[1]; $fn++) {
-                            try {
-                                $fastResp = $httpClient.GetAsync("$targetUrl&range=0-$($fastSet[0] - 1)", [System.Net.Http.HttpCompletionOption]::ResponseHeadersRead).GetAwaiter().GetResult()
+
+                    # Birden fazla CDN uc noktasi sirayla denenir; 403 veya 500 alirsa sonraki dugume gecer
+                    foreach ($tObj in $targets) {
+                        $targetUrl = $tObj.url
+                        if ([string]::IsNullOrWhiteSpace($targetUrl)) { continue }
+                        $tUri = [System.Uri]$targetUrl
+                        $fastServerName = "Netflix OCA ($($tUri.Host))"
+
+                        try { $null = $httpClient.GetByteArrayAsync("$targetUrl&range=0-2047").GetAwaiter().GetResult() } catch { }
+
+                        $cdnOk = $true
+                        :fastSets foreach ($fastSet in @(@(1000000, 4), @(10000000, 4), @(25000000, 3))) {
+                            for ($fn = 0; $fn -lt $fastSet[1]; $fn++) {
                                 try {
-                                    if (-not $fastResp.IsSuccessStatusCode) { break fastSets }
-                                    $fastStream = $fastResp.Content.ReadAsStreamAsync().GetAwaiter().GetResult()
-                                    $fastSw = [System.Diagnostics.Stopwatch]::StartNew()
-                                    $fastBytes = 0L
-                                    while (($fastRead = $fastStream.Read($fastBuffer, 0, $fastBuffer.Length)) -gt 0) { $fastBytes += $fastRead }
-                                    $fastMs = $fastSw.Elapsed.TotalMilliseconds
-                                } finally { $fastResp.Dispose() }
-                                if ($fastMs -ge 10 -and $fastBytes -gt 0) { $fastSamples.Add(($fastBytes * 8.0) / ($fastMs / 1000.0) / 1000000.0) }
-                                if ($fastMs -ge 1000) { break fastSets }
-                            } catch {
-                                Write-KaanProfileTrace -Scope "Speed" -Message "Fast.com istegi: $($_.Exception.Message)"
-                                break fastSets
+                                    $fastResp = $httpClient.GetAsync("$targetUrl&range=0-$($fastSet[0] - 1)", [System.Net.Http.HttpCompletionOption]::ResponseHeadersRead).GetAwaiter().GetResult()
+                                    try {
+                                        if (-not $fastResp.IsSuccessStatusCode) {
+                                            Write-KaanProfileTrace -Scope "FastCom" -Message "OCA $($tUri.Host) HTTP $([int]$fastResp.StatusCode) dondu, alternatif dugume geciliyor."
+                                            $cdnOk = $false
+                                            break fastSets
+                                        }
+                                        $fastStream = $fastResp.Content.ReadAsStreamAsync().GetAwaiter().GetResult()
+                                        $fastSw = [System.Diagnostics.Stopwatch]::StartNew()
+                                        $fastBytes = 0L
+                                        while (($fastRead = $fastStream.Read($fastBuffer, 0, $fastBuffer.Length)) -gt 0) { $fastBytes += $fastRead }
+                                        $fastMs = $fastSw.Elapsed.TotalMilliseconds
+                                    } finally { $fastResp.Dispose() }
+                                    if ($fastMs -ge 10 -and $fastBytes -gt 0) { $fastSamples.Add(($fastBytes * 8.0) / ($fastMs / 1000.0) / 1000000.0) }
+                                    if ($fastMs -ge 1000) { break fastSets }
+                                } catch {
+                                    Write-KaanProfileTrace -Scope "FastCom" -Message "Fast.com akis istegi: $($_.Exception.Message)"
+                                    $cdnOk = $false
+                                    break fastSets
+                                }
                             }
                         }
+                        if ($cdnOk -and $fastSamples.Count -gt 0) { break }
                     }
+
                     $fastP90 = Get-KaanProfilePercentile -Values $fastSamples.ToArray() -Percentile 0.9
                     if ($null -ne $fastP90) { $fastDlMbps = [math]::Round($fastP90, 2) }
-
-                    # Both sides are single-connection, per-request 90th percentiles (Cloudflare's method), so
-                    # the ratio compares like with like. Ookla CLI uses parallel connections and is not the
-                    # baseline. No Cloudflare figure: no ratio.
-                    $throttleRatio = $null
-                    $baseDl = if ($cfResult -and $cfResult.DownloadMbps -gt 0) { $cfResult.DownloadMbps } else { 0.0 }
-                    if ($fastDlMbps -le 0) {
-                        # Olculemeyen hiz %0 oranla kirmizi "throttling" uyarisi uretirdi
-                        $throttleStatus = "Netflix CDN hizi olculemedi"
-                    } elseif ($baseDl -gt 0) {
-                        $throttleRatio = [math]::Round(($fastDlMbps / $baseDl) * 100, 1)
-                        $ratioText = '%{0}' -f $throttleRatio
-                        if ($throttleRatio -ge 75) {
-                            $throttleStatus = "Kisitlama YOK (Tam Hiz - $ratioText)"
-                        } elseif ($throttleRatio -ge 50) {
-                            $throttleStatus = "Hafif Peering Farki ($ratioText)"
-                        } else {
-                            $throttleStatus = "UYARI: Video Throttling Tespiti! ($ratioText)"
-                        }
-                    } else {
-                        $throttleStatus = "Netflix CDN hizi: {0} Mbps (karsilastirma icin Cloudflare olcumu yok)" -f $fastDlMbps
-                    }
-
-                    $fastResult = [pscustomobject]@{
-                        Status          = "Success"
-                        Engine          = "Fast.com (Netflix CDN)"
-                        Server          = $fastServerName
-                        DownloadMbps    = $fastDlMbps
-                        ThrottlingRatio = if ($null -ne $throttleRatio) { '%{0}' -f $throttleRatio } else { "--" }
-                        ThrottlingGrade = $throttleStatus
-                    }
-
-                    Write-Host ("  | OCA Dugu  : {0}" -f $fastResult.Server) -ForegroundColor Green
-                    Write-Host ("  | Akis Hizi : {0} Mbps  [{1} MB/s]" -f $fastResult.DownloadMbps, [math]::Round($fastResult.DownloadMbps / 8, 2)) -ForegroundColor Cyan
-                    # Green from the same 75% as the "Kisitlama YOK" verdict (it switched at 70)
-                    Write-Host ("  | Throttling: {0}" -f $fastResult.ThrottlingGrade) -ForegroundColor $(if ($null -eq $throttleRatio) { "DarkGray" } elseif ($throttleRatio -ge 75) { "Green" } elseif ($throttleRatio -ge 50) { "Yellow" } else { "Red" })
+                } else {
+                    Write-Host "  [!] Fast.com API uclarina ulasilamadi; test kilitlenmeden devam ediliyor." -ForegroundColor DarkGray
                 }
+
+                $throttleRatio = $null
+                $baseDl = if ($cfResult -and $cfResult.DownloadMbps -gt 0) { $cfResult.DownloadMbps } else { 0.0 }
+                if ($fastDlMbps -le 0) {
+                    $throttleStatus = "Netflix CDN hizi olculemedi"
+                } elseif ($baseDl -gt 0) {
+                    $throttleRatio = [math]::Round(($fastDlMbps / $baseDl) * 100, 1)
+                    $ratioText = '%{0}' -f $throttleRatio
+                    if ($throttleRatio -ge 75) {
+                        $throttleStatus = "Kisitlama YOK (Tam Hiz - $ratioText)"
+                    } elseif ($throttleRatio -ge 50) {
+                        $throttleStatus = "Hafif Peering Farki ($ratioText)"
+                    } else {
+                        $throttleStatus = "UYARI: Video Throttling Tespiti! ($ratioText)"
+                    }
+                } else {
+                    $throttleStatus = "Netflix CDN hizi: {0} Mbps (karsilastirma icin Cloudflare olcumu yok)" -f $fastDlMbps
+                }
+
+                $fastResult = [pscustomobject]@{
+                    Status          = if ($fastDlMbps -gt 0) { "Success" } else { "Failed" }
+                    Engine          = "Fast.com (Netflix CDN)"
+                    Server          = $fastServerName
+                    DownloadMbps    = if ($fastDlMbps -gt 0) { $fastDlMbps } else { $null }
+                    ThrottlingRatio = if ($null -ne $throttleRatio) { '%{0}' -f $throttleRatio } else { "--" }
+                    ThrottlingGrade = $throttleStatus
+                }
+
+                Write-Host ("  | OCA Dugu  : {0}" -f $fastResult.Server) -ForegroundColor Green
+                $fastDlText = if ($fastResult.DownloadMbps) { "{0} Mbps  [{1} MB/s]" -f $fastResult.DownloadMbps, [math]::Round($fastResult.DownloadMbps / 8, 2) } else { "olculemedi" }
+                Write-Host ("  | Akis Hizi : {0}" -f $fastDlText) -ForegroundColor $(if ($fastResult.DownloadMbps) { "Cyan" } else { "Yellow" })
+                Write-Host ("  | Throttling: {0}" -f $fastResult.ThrottlingGrade) -ForegroundColor $(if ($null -eq $throttleRatio) { "DarkGray" } elseif ($throttleRatio -ge 75) { "Green" } elseif ($throttleRatio -ge 50) { "Yellow" } else { "Red" })
             } catch {
                 Write-Host "  [!] Fast.com testi hatasi: $($_.Exception.Message)" -ForegroundColor Yellow
             }
@@ -2903,12 +3041,12 @@ function global:hiz-capraz {
             $latencyTargets = [System.Collections.Generic.List[object]]::new()
             foreach ($gw in @(Get-KaanProfileDefaultGateway | Select-Object -First 1)) { $latencyTargets.Add([pscustomobject]@{ Name = "Ag Gecidi (yerel)"; Address = $gw; Local = $true }) }
             foreach ($t in @(
-                @{ Name = "Cloudflare DNS";        Address = "1.1.1.1" },
-                @{ Name = "Google DNS";            Address = "8.8.8.8" },
-                @{ Name = "Quad9 DNS";             Address = "9.9.9.9" },
+                @{ Name = "Cloudflare Edge";       Address = "1.1.1.1" },
+                @{ Name = "Google Public DNS";     Address = "8.8.8.8" },
                 @{ Name = "Riot Games TR (Ist.)";  Address = "104.160.143.212" },
-                @{ Name = "Valve CS2 (Amsterdam)"; Address = "155.133.248.1" },
-                @{ Name = "Valve CS2 (Frankfurt)"; Address = "155.133.226.1" }
+                @{ Name = "Valve CS2 (Viyana)";    Address = "146.66.155.1" },
+                @{ Name = "Valve CS2 (Frankfurt)"; Address = "155.133.226.1" },
+                @{ Name = "Blizzard EU Hub";       Address = "185.60.112.157" }
             )) { $latencyTargets.Add([pscustomobject]@{ Name = $t.Name; Address = $t.Address; Local = $false }) }
 
             $latency = @(Measure-KaanProfileLatency -Target $latencyTargets.ToArray() -Count 10 -TimeoutMs 1000 -IntervalMs 100)
@@ -2995,23 +3133,33 @@ function global:hiz-capraz {
         $row = "  {0,-20} {1,-12} {2,-12} {3,-15} {4,-15}"
         if ($ooklaResult -and $ooklaResult.Status -eq "Success") {
             Write-Host ($row -f "1. Ookla Speedtest", (& $cell $ooklaResult.PingMs '{0} ms'), (& $cell $ooklaResult.JitterMs '+-{0} ms'), (& $cell $ooklaResult.DownloadMbps '{0} Mbps'), $(if ($ooklaResult.UploadMbps -gt 0) { & $cell $ooklaResult.UploadMbps '{0} Mbps' } else { "Tamamlandi" })) -ForegroundColor Green
+        } else {
+            Write-Host ($row -f "1. Ookla Speedtest", "--", "--", "--", "Devredildi") -ForegroundColor DarkGray
         }
         if ($cfResult -and $cfResult.Status -eq "Success") {
             Write-Host ($row -f "2. Cloudflare Edge", (& $cell $cfResult.PingMs '{0} ms'), (& $cell $cfResult.JitterMs '+-{0} ms'), (& $cell $cfResult.DownloadMbps '{0} Mbps'), (& $cell $cfResult.UploadMbps '{0} Mbps')) -ForegroundColor Cyan
+        } else {
+            Write-Host ($row -f "2. Cloudflare Edge", "--", "--", "--", "Olculemedi") -ForegroundColor DarkGray
         }
-        if ($fastResult -and $fastResult.Status -eq "Success") {
+        if ($fastResult -and $fastResult.Status -eq "Success" -and $fastResult.DownloadMbps) {
             Write-Host ($row -f "3. Fast.com (Netflix)", "OCA Akis", "--", (& $cell $fastResult.DownloadMbps '{0} Mbps'), "Video CDN") -ForegroundColor Magenta
+        } else {
+            Write-Host ($row -f "3. Fast.com (Netflix)", "OCA Akis", "--", "--", "Olculemedi") -ForegroundColor DarkGray
         }
         if ($pingResult -and $pingResult.Status -eq "Success") {
             Write-Host ($row -f "4. PingZero (E-Spor)", (& $cell $pingResult.BestPingMs '{0} ms'), (& $cell $pingResult.JitterMs '+-{0} ms'), "--", "$($pingResult.GamingGrade)") -ForegroundColor Yellow
+        } else {
+            Write-Host ($row -f "4. PingZero (E-Spor)", "--", "--", "--", "Olculemedi") -ForegroundColor DarkGray
         }
         if ($waveformResult -and $waveformResult.Status -eq "Success") {
             Write-Host ($row -f "5. Waveform Buffer", (& $cell $waveformResult.UnloadedPingMs '{0} ms'), (& $cell $waveformResult.JitterMs '+-{0} ms'), (& $cell $waveformResult.DownloadMbps '{0} Mbps'), "Grade: $($waveformResult.Grade)") -ForegroundColor Green
+        } else {
+            Write-Host ($row -f "5. Waveform Buffer", "--", "--", "--", "Olculemedi") -ForegroundColor DarkGray
         }
 
         Write-Host "  --------------------------------------------------------------------------" -ForegroundColor DarkGray
         Write-Host "  [SENTEZ & HUCRESEL TESPITLER]" -ForegroundColor DarkCyan
-        if ($ooklaResult) {
+        if ($ooklaResult -and $ooklaResult.DownloadMbps) {
             Write-Host ("  * Ham Kapasite  : {0} Mbps indirme ({1})" -f $ooklaResult.DownloadMbps, $ooklaResult.ISP) -ForegroundColor Green
         }
         if ($waveformResult) {
@@ -3039,6 +3187,7 @@ function global:hiz-capraz {
 }
 
 function global:hiz         { hiz-capraz @args }
+function global:hizcapraz   { hiz-capraz @args }
 
 function global:fast        { hiz-capraz -FastOnly @args }
 
@@ -3247,7 +3396,7 @@ function global:pongspeedtest {
 function global:speedtest {
     <#
     .SYNOPSIS
-        Resmi Ookla Speedtest CLI istemcisini dogrudan calistirir ve detayli ag verisi sunar.
+        Resmi Ookla Speedtest CLI istemcisini dogrudan calistirir; bulunamazsa Cloudflare/Fast.com capraz testine devreder.
     #>
     [CmdletBinding()]
     param(
@@ -3268,28 +3417,27 @@ function global:speedtest {
         }
     }
 
-    if (-not $speedtestExe) {
-        Write-Host "  [!] Ookla Speedtest CLI bulunamadi. WinGet uzerinden kuruluyor..." -ForegroundColor Yellow
-        try {
-            winget install --id Ookla.Speedtest.CLI --exact --silent --accept-source-agreements --accept-package-agreements | Out-Null
-            $cand = "$env:LOCALAPPDATA\Microsoft\WinGet\Links\speedtest.exe"
-            if (Test-Path -LiteralPath $cand) { $speedtestExe = $cand }
-        } catch { }
+    $executed = $false
+    if ($speedtestExe -and (Test-Path -LiteralPath $speedtestExe)) {
+        if (Test-BinaryTrust -Path $speedtestExe -ExpectedPublisher "*Ookla*") {
+            try {
+                if ($CliArgs -and $CliArgs.Count -gt 0) {
+                    & $speedtestExe @CliArgs
+                } else {
+                    & $speedtestExe --accept-license --accept-gdpr
+                }
+                $executed = ($LASTEXITCODE -eq 0)
+            } catch {
+                Write-Host "  [!] Ookla Speedtest CLI calistirma hatasi: $($_.Exception.Message)" -ForegroundColor Yellow
+            }
+        } else {
+            Write-Host "  [!] Ookla Speedtest CLI dogrulanamadi; Cloudflare & Fast.com motoruna devrediliyor..." -ForegroundColor Yellow
+        }
     }
 
-    if ($speedtestExe -and (Test-Path -LiteralPath $speedtestExe) -and -not (Test-BinaryTrust -Path $speedtestExe -ExpectedPublisher "*Ookla*")) {
-        Write-Host "  [HATA] Ookla Speedtest CLI imza dogrulamasini gecemedi: $speedtestExe" -ForegroundColor Red
-        return
-    }
-    if ($speedtestExe -and (Test-Path -LiteralPath $speedtestExe)) {
-        if ($CliArgs -and $CliArgs.Count -gt 0) {
-            & $speedtestExe @CliArgs
-        } else {
-            & $speedtestExe --accept-license --accept-gdpr
-        }
-    } else {
-        Write-Host "  [HATA] Ookla Speedtest CLI yuklenemedi. 'winget install --id Ookla.Speedtest.CLI --exact' ile kurabilirsiniz." -ForegroundColor Red
-        Write-Host "  * Alternatif olarak 3 motorlu capraz testi calistirabilirsiniz: hiz-capraz" -ForegroundColor Cyan
+    if (-not $executed) {
+        Write-Host "  [*] Ookla CLI aktif degil; 5 motorlu capraz ag ve hiz testine (hiz-capraz) otomatik devrediliyor..." -ForegroundColor Cyan
+        hiz-capraz
     }
 }
 
@@ -3545,34 +3693,50 @@ function global:pingzero {
 
     $targets = @(
         @{ Server = "104.160.143.212"; Region = "Riot Games (TR Istanbul Gateway)" }
-        @{ Server = "155.133.248.1";   Region = "Valve CS2 (Amsterdam Hub)" }
+        @{ Server = "146.66.155.1";    Region = "Valve CS2 (Viyana Hub)" }
         @{ Server = "155.133.226.1";   Region = "Valve CS2 (Frankfurt Hub)" }
         @{ Server = "185.60.112.157";  Region = "Blizzard Battle.net (EU Hub)" }
         @{ Server = "1.1.1.1";         Region = "Cloudflare Edge (Anycast)" }
         @{ Server = "8.8.8.8";         Region = "Google Public DNS (Global)" }
     )
 
+    $pingCount = 10
+    if ($args -and $args.Count -gt 0) {
+        for ($i = 0; $i -lt $args.Count; $i++) {
+            $argStr = "$($args[$i])"
+            if ($argStr -match '^-*Count$' -and ($i + 1) -lt $args.Count) {
+                $cVal = 0
+                if ([int]::TryParse("$($args[$i + 1])", [ref]$cVal) -and $cVal -gt 0) {
+                    $pingCount = [math]::Min($cVal, 100)
+                }
+            } elseif ($argStr -match '^\d+$') {
+                $cVal = [int]$argStr
+                if ($cVal -gt 0) { $pingCount = [math]::Min($cVal, 100) }
+            }
+        }
+    }
+
     Write-Host ("  {0,-38} {1,-10} {2,-10} {3}" -f "BOLGE / SUNUCU", "PING (MS)", "JITTER", "KAYIP") -ForegroundColor Gray
     Write-Host "  --------------------------------------------------------------------------" -ForegroundColor DarkGray
 
     # Eskiden sirali: hedef basina 3 yanki, 2 sn zaman asimi; yanit vermeyen tek sunucu 6 sn, alti sunucu
     # en kotu 36 sn surerdi ve jitter 3 ornekten cikardi. hiz-capraz'in paralel motoru tum hedeflere ayni
-    # anda 10 yanki gonderir; sessiz bir hedef ilk uc turdan sonra beklenmez.
-    $rows = @(Measure-KaanProfileLatency -Target @($targets | ForEach-Object { [pscustomobject]@{ Name = $_.Region; Address = $_.Server } }) -Count 10 -TimeoutMs 1000 -IntervalMs 100)
+    # anda $pingCount yanki gonderir; sessiz bir hedef ilk uc turdan sonra beklenmez.
+    $rows = @(Measure-KaanProfileLatency -Target @($targets | ForEach-Object { [pscustomobject]@{ Name = $_.Region; Address = $_.Server } }) -Count $pingCount -TimeoutMs 1000 -IntervalMs 100)
     foreach ($row in $rows) {
         if ($row.Replies -gt 0) {
             $color = if ($row.AvgMs -lt 35) { [ConsoleColor]::Green } elseif ($row.AvgMs -lt 75) { [ConsoleColor]::Yellow } else { [ConsoleColor]::Red }
             $jitterText = if ($null -ne $row.JitterMs) { "+-$($row.JitterMs) ms" } else { '--' }
-            Write-Host ("  {0,-38} {1,-10} {2,-10} %{3}" -f $row.Name, "$($row.AvgMs) ms", $jitterText, $row.LossPct) -ForegroundColor $color
+            Write-Host ("  {0,-38} {1,-10} {2,-10} %{3} Loss" -f $row.Name, "$($row.AvgMs) ms", $jitterText, $row.LossPct) -ForegroundColor $color
         } else {
-            Write-Host ("  {0,-38} {1,-10}" -f $row.Name, "Zaman Asimi") -ForegroundColor DarkGray
+            Write-Host ("  {0,-38} {1,-10} {2,-10} %100 Loss" -f $row.Name, "Zaman Asimi", "--") -ForegroundColor Red
         }
     }
     Write-Host "  ==========================================================================" -ForegroundColor Cyan
     Write-Host ""
 }
 
-function global:oyunping { pingzero }
+function global:oyunping { pingzero @args }
 
 # PORTLAR / SUPHE: Acik Dinleme Portlarini ve Surecleri Listeler
 function global:portlar {

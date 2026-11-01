@@ -21,7 +21,7 @@
     $hvciRunning = $false
     $credGuardRunning = $false
     try {
-        $deviceGuard = Get-CimInstance -Namespace "root\Microsoft\Windows\DeviceGuard" -ClassName "Win32_DeviceGuard" -ErrorAction SilentlyContinue
+        $deviceGuard = Get-KaanCachedCimInstance -Namespace 'root\Microsoft\Windows\DeviceGuard' -ClassName 'Win32_DeviceGuard' -ErrorAction SilentlyContinue | Select-Object -First 1
         if ($deviceGuard) {
             $vbsRunning = ($deviceGuard.VirtualizationBasedSecurityStatus -eq 2)
             $runningServices = @($deviceGuard.SecurityServicesRunning | ForEach-Object { [int]$_ })

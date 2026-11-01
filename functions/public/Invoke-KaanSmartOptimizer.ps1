@@ -23,7 +23,7 @@
     $buildNumber = if ($cv -and $cv.CurrentBuildNumber) { [int]$cv.CurrentBuildNumber } else { [Environment]::OSVersion.Version.Build }
 
     $analysis = [pscustomobject]@{
-        OSName              = (Get-CimInstance Win32_OperatingSystem -ErrorAction SilentlyContinue).Caption
+        OSName              = (Get-KaanCachedCimInstance -ClassName 'Win32_OperatingSystem' -ErrorAction SilentlyContinue | Select-Object -First 1).Caption
         OSBuild             = $buildNumber
         IsWin11             = ($buildNumber -ge 22000)
         IsWin11_24H2        = ($buildNumber -ge 26100)
@@ -42,7 +42,7 @@
 
     # 1. CPU Tespiti
     try {
-        $cpu = Get-CimInstance Win32_Processor -ErrorAction SilentlyContinue | Select-Object -First 1
+        $cpu = Get-KaanCachedCimInstance -ClassName 'Win32_Processor' -ErrorAction SilentlyContinue | Select-Object -First 1
         if ($cpu) {
             $analysis.CpuName = $cpu.Name.Trim()
             $analysis.CpuCores = [int]$cpu.NumberOfCores
@@ -65,7 +65,7 @@
 
     # 2. Sasi / Cihaz Turu (Masaustu vs Dizustu)
     try {
-        $enclosure = Get-CimInstance Win32_SystemEnclosure -ErrorAction SilentlyContinue | Select-Object -First 1
+        $enclosure = Get-KaanCachedCimInstance -ClassName 'Win32_SystemEnclosure' -ErrorAction SilentlyContinue | Select-Object -First 1
         if ($enclosure -and $enclosure.ChassisTypes) {
             $laptopTypes = @(8, 9, 10, 11, 12, 14, 18, 21, 31, 32)
             foreach ($t in $enclosure.ChassisTypes) {
@@ -83,7 +83,7 @@
 
     # 3. GPU Tespiti
     try {
-        $gpus = Get-CimInstance Win32_VideoController -ErrorAction SilentlyContinue
+        $gpus = @(Get-KaanCachedCimInstance -ClassName 'Win32_VideoController' -ErrorAction SilentlyContinue)
         $gpuVendors = New-Object System.Collections.Generic.HashSet[string]
         # PCI vendor ID from the device instance path (PCI\VEN_10DE&DEV_...), not the marketing
         # name: names vary by driver and language, and '-like "*Intel*"' misses 'INTEL' under tr-TR

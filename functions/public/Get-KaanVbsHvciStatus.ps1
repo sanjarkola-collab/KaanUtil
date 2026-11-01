@@ -48,9 +48,9 @@
     # --- DeviceGuard CIM sorgulama ---
     $deviceGuard = $null
     try {
-        $deviceGuard = Get-CimInstance -Namespace "root\Microsoft\Windows\DeviceGuard" `
-                                       -ClassName "Win32_DeviceGuard" `
-                                       -ErrorAction Stop
+        $deviceGuard = Get-KaanCachedCimInstance -Namespace 'root\Microsoft\Windows\DeviceGuard' `
+                                                 -ClassName 'Win32_DeviceGuard' `
+                                                 -ErrorAction Stop | Select-Object -First 1
     }
     catch {
         Write-KaanUiLog -Level "WARN" -Component $component -Message "Win32_DeviceGuard CIM sinifi okunamadi: $($_.Exception.Message)"

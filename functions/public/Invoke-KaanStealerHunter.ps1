@@ -47,6 +47,13 @@
     # One finding per executable: a multi-process app (Electron, pip launchers) would otherwise
     # list the same file once per process
     $reportedPaths = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
+    $legitRoots = [System.Collections.Generic.List[string]]::new()
+    foreach ($rootPath in @($env:SystemRoot, $env:ProgramFiles, ${env:ProgramFiles(x86)})) {
+        if (-not [string]::IsNullOrWhiteSpace($rootPath)) { $legitRoots.Add($rootPath) }
+    }
+    if (-not [string]::IsNullOrWhiteSpace($localAppData)) {
+        $legitRoots.Add((Join-Path $localAppData 'Programs\Microsoft VS Code'))
+    }
     $processes = @()
     try {
         $processes = @(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue)
@@ -83,14 +90,6 @@
             # eslesmezdi.
             #
             # Artik yol, gercek kurulum KOKLERINE gore ONEK olarak dogrulanir.
-            $legitRoots = @()
-            foreach ($rootPath in @($env:SystemRoot, $env:ProgramFiles, ${env:ProgramFiles(x86)})) {
-                if (-not [string]::IsNullOrWhiteSpace($rootPath)) { $legitRoots += $rootPath }
-            }
-            if (-not [string]::IsNullOrWhiteSpace($localAppData)) {
-                $legitRoots += (Join-Path $localAppData 'Programs\Microsoft VS Code')
-            }
-
             # A temp directory is never a legitimate install root, even under %SystemRoot%
             # (C:\Windows\Temp used to pass as 'legit' because it starts with C:\Windows).
             $isLegit = $false
@@ -261,13 +260,15 @@
     #       profil kullanan gelistirici araclari (Selenium, Puppeteer, VS Code) bu kurala girmez.
     # CultureInvariant: tr-TR'de 'DISCORD\LOCAL STORAGE', 'LOGIN DATA' gibi yollar kaciyordu
     try {
-        $browserNames = '(?i)^(chrome|brave|msedge|opera|opera_gx|vivaldi|yandex|chromium|firefox)\.exe$'
-        # Yandex Browser's process is browser.exe; it only counts together with --remote-debugging
-        $chromiumNames = '(?i)^(chrome|brave|msedge|opera|opera_gx|vivaldi|yandex|chromium|browser)\.exe$'
-        $telegramNames = '(?i)^(telegram|ayugram|kotatogram|64gram|unigram)\.exe$'
-        # A browser's own default profile, for any user: <user>\AppData\Local\<vendor>\User Data,
-        # or Opera's folder under Roaming (Opera keeps Local State there, with no User Data segment)
-        $realProfilePattern = '\\AppData\\Local\\(Google\\Chrome( Beta| Dev| SxS)?|Microsoft\\Edge( Beta| Dev| SxS)?|BraveSoftware\\Brave-Browser(-Beta|-Nightly)?|Vivaldi|Yandex\\YandexBrowser|Chromium)\\User Data$|\\AppData\\Roaming\\Opera Software\\'
+        $rxBrowserNames  = [regex]::new('^(chrome|brave|msedge|opera|opera_gx|vivaldi|yandex|chromium|firefox)\.exe$', 'IgnoreCase, CultureInvariant')
+        $rxChromiumNames = [regex]::new('^(chrome|brave|msedge|opera|opera_gx|vivaldi|yandex|chromium|browser)\.exe$', 'IgnoreCase, CultureInvariant')
+        $rxTelegramNames = [regex]::new('^(telegram|ayugram|kotatogram|64gram|unigram)\.exe$', 'IgnoreCase, CultureInvariant')
+        $rxDiscordDb     = [regex]::new('discord.*Local Storage.*leveldb|(Login Data|cookies\.sqlite|key4\.db)', 'IgnoreCase, CultureInvariant')
+        $rxLocalState    = [regex]::new('\\User Data\\Local State|\\Opera Software\\[^\\"]+\\Local State|app_bound_encrypted_key', 'IgnoreCase, CultureInvariant')
+        $rxTdata         = [regex]::new('\\tdata(\\|"|\s|$)', 'IgnoreCase, CultureInvariant')
+        $rxRemoteDebug   = [regex]::new('--remote-debugging-(port|pipe)', 'IgnoreCase, CultureInvariant')
+        $rxUserDataDir   = [regex]::new('"(--user-data-dir=[^"]+)"|--user-data-dir="([^"]+)"|--user-data-dir=([^\s"]+)', 'IgnoreCase, CultureInvariant')
+        $rxRealProfile   = [regex]::new('\\AppData\\Local\\(Google\\Chrome( Beta| Dev| SxS)?|Microsoft\\Edge( Beta| Dev| SxS)?|BraveSoftware\\Brave-Browser(-Beta|-Nightly)?|Vivaldi|Yandex\\YandexBrowser|Chromium)\\User Data$|\\AppData\\Roaming\\Opera Software\\', 'IgnoreCase, CultureInvariant')
 
         foreach ($p in $processes) {
             $commandLine = [string]$p.CommandLine
@@ -276,8 +277,7 @@
             $target = "$procName (PID: $($p.ProcessId))"
 
             # 5a: tarayicilar ve Discord'un kendisi haric tutulur
-            if (([regex]::IsMatch($commandLine, 'discord.*Local Storage.*leveldb', 'IgnoreCase, CultureInvariant') -or
-                 [regex]::IsMatch($commandLine, '(Login Data|cookies\.sqlite|key4\.db)', 'IgnoreCase, CultureInvariant')) -and
+            if ($rxDiscordDb.IsMatch($commandLine) -and
                 $procName -notmatch '(?i)(chrome|brave|msedge|opera|firefox|discord)') {
                 $findings.Add([pscustomobject]@{
                     Category    = "Bellek-Ici Grabber / Sezgisel Tehdit"
@@ -290,10 +290,7 @@
             }
 
             # 5b
-            if ($procName -notmatch $browserNames -and
-                ([regex]::IsMatch($commandLine, '\\User Data\\Local State', 'IgnoreCase, CultureInvariant') -or
-                 [regex]::IsMatch($commandLine, '\\Opera Software\\[^\\"]+\\Local State', 'IgnoreCase, CultureInvariant') -or
-                 [regex]::IsMatch($commandLine, 'app_bound_encrypted_key', 'IgnoreCase, CultureInvariant'))) {
+            if (-not $rxBrowserNames.IsMatch($procName) -and $rxLocalState.IsMatch($commandLine)) {
                 $findings.Add([pscustomobject]@{
                     Category    = "App-Bound Anahtar Hirsizligi"
                     Target      = $target
@@ -305,8 +302,7 @@
             }
 
             # 5c
-            if ($procName -notmatch $telegramNames -and
-                [regex]::IsMatch($commandLine, '\\tdata(\\|"|\s|$)', 'IgnoreCase, CultureInvariant')) {
+            if (-not $rxTelegramNames.IsMatch($procName) -and $rxTdata.IsMatch($commandLine)) {
                 $findings.Add([pscustomobject]@{
                     Category    = "Telegram Oturum Erisimi"
                     Target      = $target
@@ -318,11 +314,10 @@
             }
 
             # 5d
-            if ($procName -match $chromiumNames -and
-                [regex]::IsMatch($commandLine, '--remote-debugging-(port|pipe)', 'IgnoreCase, CultureInvariant')) {
+            if ($rxChromiumNames.IsMatch($procName) -and $rxRemoteDebug.IsMatch($commandLine)) {
                 # Three spellings: "--user-data-dir=C:\a b" (Python subprocess, .NET quote the whole
                 # argument), --user-data-dir="C:\a b" and --user-data-dir=C:\ab
-                $dataDirMatch = [regex]::Match($commandLine, '"--user-data-dir=([^"]+)"|--user-data-dir="([^"]+)"|--user-data-dir=([^\s"]+)', 'IgnoreCase, CultureInvariant')
+                $dataDirMatch = $rxUserDataDir.Match($commandLine)
                 $dataDir = if ($dataDirMatch.Success) { $dataDirMatch.Groups[1].Value + $dataDirMatch.Groups[2].Value + $dataDirMatch.Groups[3].Value } else { $null }
                 if (-not [string]::IsNullOrWhiteSpace($dataDir)) {
                     # '..', '\.' and '/' must not hide the real profile from the comparison below
@@ -332,8 +327,7 @@
                 # Chrome 136+ ignores remote debugging on the default profile, so newer stealers copy
                 # the profile to a temporary folder first; that copy cannot be told apart from
                 # developer tooling by the command line and is not flagged here.
-                $onRealProfile = [string]::IsNullOrWhiteSpace($dataDir) -or
-                    [regex]::IsMatch($dataDir, $realProfilePattern, 'IgnoreCase, CultureInvariant')
+                $onRealProfile = [string]::IsNullOrWhiteSpace($dataDir) -or $rxRealProfile.IsMatch($dataDir)
                 if ($onRealProfile) {
                     $findings.Add([pscustomobject]@{
                         Category    = "Tarayici Uzaktan Hata Ayiklama (ABE Atlatma)"

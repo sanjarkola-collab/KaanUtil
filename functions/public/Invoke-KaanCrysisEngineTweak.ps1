@@ -1,4 +1,4 @@
-function Invoke-KaanCrysisEngineTweak {
+﻿function Invoke-KaanCrysisEngineTweak {
     <#
     .SYNOPSIS
         Generates and injects ultra low-latency CryEngine configuration (autoexec.cfg/system.cfg),
@@ -40,7 +40,7 @@ function Invoke-KaanCrysisEngineTweak {
     # 1. Detect System RAM & GPU VRAM for dynamic budgeting
     $totalRamMb = 8192
     try {
-        $ramObj = Get-CimInstance Win32_OperatingSystem -ErrorAction SilentlyContinue
+        $ramObj = Get-KaanCachedCimInstance -ClassName 'Win32_OperatingSystem' -ErrorAction SilentlyContinue | Select-Object -First 1
         if ($ramObj -and $ramObj.TotalVisibleMemorySize) {
             $totalRamMb = [math]::Round([double]$ramObj.TotalVisibleMemorySize / 1024.0)
         }
@@ -52,7 +52,7 @@ function Invoke-KaanCrysisEngineTweak {
 
     $totalVramMb = 4096
     try {
-        $gpuObj = Get-CimInstance Win32_VideoController -ErrorAction SilentlyContinue | Sort-Object AdapterRAM -Descending | Select-Object -First 1
+        $gpuObj = Get-KaanCachedCimInstance -ClassName 'Win32_VideoController' -ErrorAction SilentlyContinue | Sort-Object AdapterRAM -Descending | Select-Object -First 1
         if ($gpuObj -and $gpuObj.AdapterRAM -gt 0) {
             $totalVramMb = [math]::Max(2048, [math]::Round([double]$gpuObj.AdapterRAM / (1024.0 * 1024.0)))
         }

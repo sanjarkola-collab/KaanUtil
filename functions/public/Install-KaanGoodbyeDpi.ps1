@@ -244,18 +244,18 @@ function Resolve-KaanDpiArguments {
         } elseif ($cfg -and $cfg.DnsBackends) {
             $defaultBackend = $cfg.DnsBackends.PSObject.Properties |
                 Where-Object { $_.Value.default -eq $true } | Select-Object -First 1
-            $DnsBackend = if ($defaultBackend) { $defaultBackend.Name } else { "Quad9" }
+            $DnsBackend = if ($defaultBackend) { $defaultBackend.Name } else { "NextDNS" }
         } else {
-            $DnsBackend = "Quad9"
+            $DnsBackend = "NextDNS"
         }
     }
 
     if ($useDnsRedirect -and $DnsBackend -ne "None") {
         $backend = $null
         if ($cfg -and $cfg.DnsBackends -and $cfg.DnsBackends.$DnsBackend) { $backend = $cfg.DnsBackends.$DnsBackend }
-        $v4   = if ($backend -and $backend.ipv4) { [string]$backend.ipv4 } else { "9.9.9.9" }
-        $v6   = if ($backend -and $backend.ipv6) { [string]$backend.ipv6 } else { "2620:fe::fe" }
-        $port = if ($backend -and $backend.port) { [int]$backend.port }    else { 9953 }
+        $v4   = if ($backend -and $backend.ipv4) { [string]$backend.ipv4 } else { "45.90.28.0" }
+        $v6   = if ($backend -and $backend.ipv6) { [string]$backend.ipv6 } else { "2a07:a8c0::23:eaec" }
+        $port = if ($backend -and $backend.port) { [int]$backend.port }    else { 53 }
         $baseArgs = "$baseArgs --dns-addr $v4 --dns-port $port --dnsv6-addr $v6 --dnsv6-port $port"
     }
 

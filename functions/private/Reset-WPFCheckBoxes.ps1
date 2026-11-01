@@ -39,7 +39,9 @@
         [string[]]$ToggleKeys = @()
     )
 
-    # UI Thread Dispatcher & Cross-Thread Marshaling Safety
+    # -------------------------------------------------------------------------
+    # UI Thread Dispatcher & STA Cross-Thread Marshaling Safety
+    # -------------------------------------------------------------------------
     if ($sync -and $sync.Form -and $sync.Form.Dispatcher) {
         if (Get-Command -Name 'Test-WinUtilUIAlive' -ErrorAction SilentlyContinue) {
             if (-not (Test-WinUtilUIAlive)) {
@@ -50,7 +52,18 @@
             ($sync.Form.Dispatcher.PSObject.Properties['HasShutdownFinished'] -and $sync.Form.Dispatcher.HasShutdownFinished)) {
             return
         }
-        if ($sync.Form.Dispatcher.PSObject.Methods['CheckAccess'] -and -not $sync.Form.Dispatcher.CheckAccess()) {
+
+        # Verify whether the current thread is the STA UI thread that owns the controls
+        $isOffThread = $false
+        if ($sync.Form.Dispatcher.PSObject.Methods['CheckAccess']) {
+            if (-not $sync.Form.Dispatcher.CheckAccess()) {
+                $isOffThread = $true
+            }
+        } elseif ([System.Threading.Thread]::CurrentThread.GetApartmentState() -ne [System.Threading.ApartmentState]::STA) {
+            $isOffThread = $true
+        }
+
+        if ($isOffThread) {
             if (Get-Command -Name 'Invoke-WPFUIThread' -ErrorAction SilentlyContinue) {
                 Invoke-WPFUIThread -Parameters @{
                     doToggles             = $doToggles
@@ -157,8 +170,12 @@
         $count = $sync.SelectedApps.Count
         $sync.WPFselectedAppsButton.Content = "Seçili Uygulamalar: $count"
         # On every change, remove all entries inside the Popup Menu. This is done, so we can keep the alphabetical order even if elements are selected in a random way
-        $sync.selectedAppsstackPanel.Children.Clear()
-        $sync.selectedApps | Sort-Object | Foreach-Object { Add-SelectedAppsMenuItem -name $($sync.configs.applicationsHashtable.$_.Content) -key $_ }
+        $sortedApps = [System.Collections.Generic.List[string]]::new(@($sync.selectedApps))
+        $sortedApps.Sort([System.StringComparer]::OrdinalIgnoreCase)
+        foreach ($appKey in $sortedApps) {
+            $appName = $sync.configs.applicationsHashtable[$appKey].Content
+            Add-SelectedAppsMenuItem -name $appName -key $appKey
+        }
     }
 
     if ($doToggles -and @($ToggleKeys).Count -gt 0) {
