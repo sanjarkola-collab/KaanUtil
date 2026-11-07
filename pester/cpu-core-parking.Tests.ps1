@@ -3,7 +3,7 @@
 # Pester 5.8.0 Syntax
 #===========================================================================
 
-    Context "CPU Core Parking & Heterogeneous Architecture Engine" -Tag "CpuParking" {
+Describe "CPU Core Parking & Heterogeneous Architecture Engine" -Tag "CpuParking" {
     BeforeAll {
     $script:repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 

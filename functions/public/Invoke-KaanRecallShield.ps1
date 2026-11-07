@@ -110,6 +110,9 @@ function Get-KaanRecallShieldValues {
     return @(
         @{ Path = "HKLM:\SOFTWARE\$ai";      Name = "DisableAIDataAnalysis"; Type = "DWord"; Value = 1 },
         @{ Path = "HKCU:\Software\$ai";      Name = "DisableAIDataAnalysis"; Type = "DWord"; Value = 1 },
+        @{ Path = "HKLM:\SOFTWARE\$ai";      Name = "AllowRecallEnablement"; Type = "DWord"; Value = 0 },
+        @{ Path = "HKLM:\SOFTWARE\$ai";      Name = "TurnOffSavingSnapshots"; Type = "DWord"; Value = 1 },
+        @{ Path = "HKCU:\Software\$ai";      Name = "TurnOffSavingSnapshots"; Type = "DWord"; Value = 1 },
         @{ Path = "HKLM:\SOFTWARE\$ai";      Name = "DisableClickToDo";      Type = "DWord"; Value = 1 },
         @{ Path = "HKCU:\Software\$ai";      Name = "DisableClickToDo";      Type = "DWord"; Value = 1 },
         @{ Path = "HKLM:\SOFTWARE\$copilot"; Name = "TurnOffWindowsCopilot"; Type = "DWord"; Value = 1 },

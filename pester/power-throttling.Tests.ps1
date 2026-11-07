@@ -214,7 +214,6 @@ Describe "Power Throttling Engine Suite" -Tag "PowerThrottling" {
 }
 
     Context "Power Throttling Engine - Alias Resolution via Resolve-KaanTweakId" -Tag "Resolution" {
-    Describe "Power Throttling Engine Suite" -Tag "PowerThrottling" {
     BeforeAll {
         $script:savedSync = $global:sync
         $global:sync = [hashtable]::Synchronized(@{
@@ -349,6 +348,5 @@ Describe "Power Throttling Engine Suite" -Tag "PowerThrottling" {
         $res = Invoke-KaanCrysisTweak -TweakKey "WPFTweaksPowerThrottling" -Undo -DryRun:$false
         $res | Should -BeFalse
     }
-}
 }
 }
