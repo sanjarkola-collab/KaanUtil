@@ -257,7 +257,7 @@ try {
         [void]$builder.Append($newline).Append("`$WinUtilAutounattendXml = ").Append((ConvertTo-KaanHereString -Text $autounattendText -Label "tools\autounattend.xml")).Append($newline)
     }
     [void]$builder.Append($newline).Append($mainText)
-    $compiledText = $builder.ToString()
+    $compiledText = [regex]::Replace($builder.ToString(), "(?<!\r)\n", "`r`n")
 
     # --- the result has to parse before it may replace the previous build ------------------
     $compiledTokens = $null

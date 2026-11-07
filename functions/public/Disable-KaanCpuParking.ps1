@@ -51,7 +51,7 @@
         # Ryzen 9 7900X3D / 7950X3D: 1 CCD V-Cache + 1 CCD Frequency
         # Tum cekirdekleri koru korune acmak cross-CCD cache bouncing ve latency yaratir.
         $isAmdX3dDualCcd = $true
-        Write-KaanUiLog -Level "INFO" -Component "Power" -Message "AMD 3D V-Cache (Dual CCD) algilandi: CCD0 (V-Cache) oyun threadleri icin onceliklendirildi, CCD1 park dengesi korundu."
+        Write-KaanUiLog -Level "INFO" -Component "Power" -Message "AMD 3D V-Cache (Dual CCD) algilandi: CCD0 (V-Cache) unpark (%100) edildi, CCD1 park korundu, thread affinitesi CCD0 V-Cache icin HeteroPolicy 2 olarak yapilandirildi."
     } elseif ($cpuName -match "Intel" -and ($cpuName -match "i[579]-(1[234]|2[0-9])[0-9]{3}|Ultra" -or ([int]$cpuInfo.NumberOfLogicalProcessors -ne ([int]$cpuInfo.NumberOfCores * 2) -and [int]$cpuInfo.NumberOfLogicalProcessors -gt [int]$cpuInfo.NumberOfCores))) {
         $isIntelHybrid = $true
         Write-KaanUiLog -Level "INFO" -Component "Power" -Message "Intel Hibrit Mimari (P/E-Core) algilandi: On plan uygulamalari icin P-Core onceliklendirmesi (HeteroPolicy 2) yapilandiriliyor."
@@ -75,11 +75,14 @@
 
 
     $settings = New-Object System.Collections.Generic.List[hashtable]
-    if (-not $isAmdX3dDualCcd) {
+    if ($isAmdX3dDualCcd) {
+        $settings.Add(@{ Name = 'CPMINCORES  (min cekirdek %, sinif 0 / CCD0 V-Cache)'; Guid = '0cc5b647-c1df-4637-891a-dec35c318583'; Value = 100 })
+        $settings.Add(@{ Name = 'CPMINCORES1 (min cekirdek %, sinif 1 / CCD1 Frequency)'; Guid = '0cc5b647-c1df-4637-891a-dec35c318584'; Value = 0 })
+        $settings.Add(@{ Name = 'HETEROPOLICY (Heterogeneous policy in effect)'; Guid = '7f2f5cfa-f10c-4823-b5e1-e93ae85f46b5'; Value = 2 })
+        $settings.Add(@{ Name = 'HeteroThreadSchedulingPolicy (SCHEDPOLICY)'; Guid = '93b8b6dc-0698-4d1c-9ee4-0644e900c85d'; Value = 2 })
+    } else {
         $settings.Add(@{ Name = 'CPMINCORES  (min cekirdek %, sinif 0)'; Guid = '0cc5b647-c1df-4637-891a-dec35c318583'; Value = 100 })
         $settings.Add(@{ Name = 'CPMINCORES1 (min cekirdek %, sinif 1)'; Guid = '0cc5b647-c1df-4637-891a-dec35c318584'; Value = 100 })
-    } else {
-        Write-KaanUiLog -Level "WARN" -Component "Power" -Message "AMD 3D V-Cache Dual CCD: Oyun thread'leri icin CCD1 park korumasi aktif birakildi; CPMINCORES degistirilmedi."
     }
     
     $settings.Add(@{ Name = 'CPMAXCORES  (maks cekirdek %, sinif 0)'; Guid = 'ea062031-0e34-4ff1-9b6d-eb1059334028'; Value = 100 })
@@ -87,10 +90,15 @@
     $settings.Add(@{ Name = 'PERFEPP     (enerji/performans, sinif 0)'; Guid = '36687f9e-e3a5-4dbf-b1dc-15eb381c6863'; Value = 0 })
     $settings.Add(@{ Name = 'PERFEPP1    (enerji/performans, sinif 1)'; Guid = '36687f9e-e3a5-4dbf-b1dc-15eb381c6864'; Value = 0 })
 
-    # Intel Hibrit CPU icin HeteroThreadSchedulingPolicy = 2 (Favor performant processors)
+    # Core parking gecis gecikmesini en aza indiren zamanlama ayarlari
+    $settings.Add(@{ Name = 'CPINCREASETIME (cekirdek parktan cikis kontrol suresi)'; Guid = '2ddd5a84-5a71-437e-912a-db0b8c788732'; Value = 1 })
+    $settings.Add(@{ Name = 'CPDECREASETIME (cekirdek parka giris bekleme suresi)'; Guid = 'dfd10d17-d5eb-45dd-877a-9a34ddd15c82'; Value = 100 })
+
+    # Intel Hibrit CPU icin HeteroPolicy, HeteroThreadSchedulingPolicy ve HeteroShortThreadSchedulingPolicy = 2 (Favor performant processors)
     if ($isIntelHybrid) {
+        $settings.Add(@{ Name = 'HETEROPOLICY (Heterogeneous policy in effect)'; Guid = '7f2f5cfa-f10c-4823-b5e1-e93ae85f46b5'; Value = 2 })
         $settings.Add(@{ Name = 'HeteroThreadSchedulingPolicy (P-Core Favor)'; Guid = '93b8b6dc-0698-4d1c-9ee4-0644e900c85d'; Value = 2 })
-        $settings.Add(@{ Name = 'HeteroShortThreadSchedulingPolicy (P-Core Favor)'; Guid = 'ba574449-1689-4351-bc4d-70dd161640ed'; Value = 2 })
+        $settings.Add(@{ Name = 'HeteroShortThreadSchedulingPolicy (P-Core Favor)'; Guid = 'bae08b81-2d5e-4688-ad6a-13243356654b'; Value = 2 })
     }
 
     # ---------- 1. Dizustu uyarisi (K-06) ----------

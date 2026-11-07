@@ -132,6 +132,11 @@ function Invoke-KaanCrysisTweak {
             else { $cpuResult = Disable-KaanCpuParking -DryRun:$isDryRun }
             if (Test-KaanActionFailed $cpuResult) { return $false }
         }
+        "WPFTweaksPowerThrottling" {
+            if ($Undo) { $throttleResult = Restore-KaanPowerThrottling -DryRun:$isDryRun }
+            else { $throttleResult = Invoke-KaanPowerThrottling -DryRun:$isDryRun }
+            if (Test-KaanActionFailed $throttleResult) { return $false }
+        }
         "WPFTweaksOptimizeTimerBcd" {
             if ($Undo) { $timerResult = Restore-KaanTimerResolutionBcd -DryRun:$isDryRun }
             else { $timerResult = Set-KaanTimerResolutionBcd -OptimizeBcd:$true -DryRun:$isDryRun }

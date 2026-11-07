@@ -67,6 +67,8 @@
             @("MsiMode", "WPFTweaksEnableMsiMode"),
             @("DisableCpuParking", "WPFTweaksDisableCpuParking"),
             @("CpuParking", "WPFTweaksDisableCpuParking"),
+            @("PowerThrottling", "WPFTweaksPowerThrottling"),
+            @("DisablePowerThrottling", "WPFTweaksPowerThrottling"),
             @("OptimizeTimerBcd", "WPFTweaksOptimizeTimerBcd"),
             @("TimerBcd", "WPFTweaksOptimizeTimerBcd")
         )) {

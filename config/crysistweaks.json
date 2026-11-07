@@ -147,6 +147,25 @@
                                        "Order":  "2",
                                        "Category":  "01__Çekirdek, Zamanlayıcı \u0026 GPU Gecikmesi"
                                    },
+    "WPFTweaksPowerThrottling":  {
+                                     "Content":  "Windows Power Throttling (ECOQoS) kapalı",
+                                     "Description":  "Windows Zamanlayıcısının (NT Scheduler) ön plan oyunlarını, OBS, Discord ve yüksek öncelikli iş parçacıklarını ECOQoS (Verimlilik Modu) kısıtlamasına almasını engeller. HKLM PowerThrottling ve Group Policy üzerinde PowerThrottlingOff=1 uygular.",
+                                     "Icon":  "⚡",
+                                     "Chip":  "latency",
+                                     "Tags":  [
+                                                  "Kernel",
+                                                  "Latency",
+                                                  "Reversible"
+                                              ],
+                                     "Risk":  "safe",
+                                     "Source":  "Windows NT Scheduler Power Throttling Engine",
+                                     "Panel":  "0",
+                                     "function":  "Invoke-KaanCrysisTweak",
+                                     "Type":  "Checkbox",
+                                     "Order":  "2.5",
+                                     "Category":  "01__Çekirdek, Zamanlayıcı \u0026 GPU Gecikmesi",
+                                     "ExclusiveGroup":  "PowerThrottling"
+                                 },
     "WPFTweaksOptimizeTimerBcd":  {
                                       "Content":  "Global Timer Resolution istekleri (GlobalTimerResolutionRequests)",
                                       "Description":  "GlobalTimerResolutionRequests=1 uygular: bir sürecin istediği zamanlayıcı çözünürlüğü (ör. oyunun 0.5 ms isteği) sistem geneline uygulanır; ayarın kendisi çözünürlük istemez. DİKKAT: bu kernel değeri YALNIZ Windows 11 ve Server 2022+ üzerinde vardır; Win10\u0027da atlanır. Ayrıca BCD\u0027de useplatformclock (HPET zorlaması) tanımlıysa silinir. Önceki değerler geri alma kaydına yazılır.",

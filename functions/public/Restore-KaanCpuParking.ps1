@@ -45,8 +45,11 @@
         @{ Name = 'CPMAXCORES1 (sinif 1)'; Guid = 'ea062031-0e34-4ff1-9b6d-eb1059334029'; Value = 100 },
         @{ Name = 'PERFEPP     (sinif 0)'; Guid = '36687f9e-e3a5-4dbf-b1dc-15eb381c6863'; Value = 50 },
         @{ Name = 'PERFEPP1    (sinif 1)'; Guid = '36687f9e-e3a5-4dbf-b1dc-15eb381c6864'; Value = 50 },
+        @{ Name = 'CPINCREASETIME'; Guid = '2ddd5a84-5a71-437e-912a-db0b8c788732'; Value = 3 },
+        @{ Name = 'CPDECREASETIME'; Guid = 'dfd10d17-d5eb-45dd-877a-9a34ddd15c82'; Value = 10 },
+        @{ Name = 'HETEROPOLICY'; Guid = '7f2f5cfa-f10c-4823-b5e1-e93ae85f46b5'; Value = 0 },
         @{ Name = 'HeteroThreadSchedulingPolicy'; Guid = '93b8b6dc-0698-4d1c-9ee4-0644e900c85d'; Value = 0 },
-        @{ Name = 'HeteroShortThreadSchedulingPolicy'; Guid = 'ba574449-1689-4351-bc4d-70dd161640ed'; Value = 0 }
+        @{ Name = 'HeteroShortThreadSchedulingPolicy'; Guid = 'bae08b81-2d5e-4688-ad6a-13243356654b'; Value = 0 }
     )
 
     # ---------- 1. Yedekten geri yukleme (tercih edilen yol) ----------
@@ -97,9 +100,13 @@
         Write-KaanUiLog -Level "INFO" -Component "Power" -Message "Kullanilabilir .pow yedegi yok; Windows varsayilan degerlerine donulecek."
     }
 
-    # ---------- 2. Varsayilana donus (dort GUID'in tamami) ----------
+    # ---------- 2. Varsayilana donus (tum performans siniflari ve zamanlama) ----------
+    $regBase = "HKLM:\SYSTEM\CurrentControlSet\Control\Power\PowerSettings\$SUB_PROCESSOR"
     $failed = 0
     foreach ($setting in $defaults) {
+        $path = Join-Path $regBase $setting.Guid
+        if (-not (Test-Path -LiteralPath $path) -and -not $isDryRun) { continue }
+
         $acRes = Invoke-KaanNativeTool -FilePath $powercfg `
                      -Arguments @('/setacvalueindex', 'SCHEME_CURRENT', $SUB_PROCESSOR, $setting.Guid, [string]$setting.Value) `
                      -Component "Power" -What ("AC varsayilan: {0} -> {1}" -f $setting.Name, $setting.Value) -DryRun:$isDryRun

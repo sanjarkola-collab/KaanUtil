@@ -955,6 +955,29 @@
             }
         ]
     },
+    "WPFTweaksDisablePowerThrottling": {
+        "Content": "Power Throttling (ECOQoS) - Devre Dışı",
+        "Description": "Windows Zamanlayıcısının oyunları, ses/yayın iş parçacıklarını ve arka plan süreçlerini ECOQoS güç tasarrufu moduna zorlamasını engeller. HKLM PowerThrottling ve System Group Policy kayıtlarını yapılandırır.",
+        "category": "Gelişmiş İnce Ayarlar",
+        "panel": "1",
+        "ExclusiveGroup": "PowerThrottling",
+        "registry": [
+            {
+                "Path": "HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Power\\PowerThrottling",
+                "Name": "PowerThrottlingOff",
+                "Value": "1",
+                "Type": "DWord",
+                "OriginalValue": "<RemoveEntry>"
+            },
+            {
+                "Path": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\System",
+                "Name": "PowerThrottlingOff",
+                "Value": "1",
+                "Type": "DWord",
+                "OriginalValue": "<RemoveEntry>"
+            }
+        ]
+    },
     "WPFTweaksDisableExplorerAutoDiscovery": {
         "Content": "Otomatik Klasör Türü Algılama - Devre Dışı",
         "Description": "Dosya Gezgini klasör türünü içeriğine göre tahmin etmeye çalışır ve bu, gezinmeyi yavaşlatır. UYARI! Dosya Gezgini gruplandırmasını da kapatır.",
