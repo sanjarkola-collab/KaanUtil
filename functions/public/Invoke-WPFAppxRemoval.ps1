@@ -1,4 +1,4 @@
-function Invoke-WPFAppxRemoval {
+﻿function Invoke-WPFAppxRemoval {
     <#
 
     .SYNOPSIS
@@ -6,14 +6,30 @@ function Invoke-WPFAppxRemoval {
 
     #>
 
-    if ($null -eq $sync.selectedAppx -or $sync.selectedAppx.Count -eq 0) {
+    $syncRef = if (Test-Path 'variable:sync') { $sync } elseif (Test-Path 'variable:global:sync') { $global:sync } else { $null }
+
+    $rawAppx = if ($null -eq $syncRef) {
+        $null
+    } elseif ($syncRef -is [System.Collections.IDictionary]) {
+        $syncRef['selectedAppx']
+    } elseif ($null -ne $syncRef.PSObject.Properties['selectedAppx']) {
+        $syncRef.selectedAppx
+    } else {
+        $null
+    }
+    $selectedAppx = @(if ($null -ne $rawAppx) { $rawAppx } else { @() })
+
+    if ($selectedAppx.Count -eq 0) {
         Show-WinUtilMessage -Message "AppX paketi secilmedi." -Title "KaanUtil - AppX" -Button "OK" -Icon "Warning"
         return
     }
 
+    $configs = if ($null -ne $syncRef -and ($syncRef -is [System.Collections.IDictionary])) { $syncRef['configs'] } elseif ($null -ne $syncRef -and $null -ne $syncRef.PSObject.Properties['configs']) { $syncRef.configs } else { $null }
+    $appxHash = if ($null -ne $configs -and ($configs -is [System.Collections.IDictionary])) { $configs['appxHashtable'] } elseif ($null -ne $configs -and $null -ne $configs.PSObject.Properties['appxHashtable']) { $configs.appxHashtable } else { $null }
+
     Start-WinUtilJob -Name "AppX" -Description "Removing AppX packages" -Parameters @{
-        Selected = @($sync.selectedAppx)
-        Apps = $sync.configs.appxHashtable
+        Selected = $selectedAppx
+        Apps = $appxHash
     } -ScriptBlock {
         param($Selected, $Apps)
 

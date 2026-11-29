@@ -57,7 +57,7 @@
         if ($choice -eq "0") { return }
 
         $choiceIndex = 0
-        if (-not [int]::TryParse([string]$choice, [ref]$choiceIndex) -or $choiceIndex -lt 1 -or $choiceIndex -gt $menuPresets.Count) {
+        if (-not [int]::TryParse([string]$choice, [System.Globalization.NumberStyles]::Integer, [System.Globalization.CultureInfo]::InvariantCulture, [ref]$choiceIndex) -or $choiceIndex -lt 1 -or $choiceIndex -gt $menuPresets.Count) {
             continue
         }
 

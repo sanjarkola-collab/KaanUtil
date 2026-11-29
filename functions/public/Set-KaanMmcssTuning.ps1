@@ -1,4 +1,4 @@
-function Set-KaanMmcssTuning {
+﻿function Set-KaanMmcssTuning {
     <#
     .SYNOPSIS
         MMCSS 'Games' gorev profilini rekabetci oyunlar icin ayarlar.

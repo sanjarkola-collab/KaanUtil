@@ -4,7 +4,7 @@
         Performs deep automated diagnostics and non-destructive repairs for core Windows subsystem integrity.
     .DESCRIPTION
         Diagnoses and heals Windows Component Store (DISM / SFC), WMI repository consistency,
-        Network Winsock & TCP/IP stack, Windows Update service cache, and Visual C++ runtime integrity.
+        Network Winsock & TCP/IP stack, Windows Update service cache, and physical disk SMART health.
         Runs safely with full logging and zero data loss.
     .PARAMETER RepairAll
         If specified, automatically applies safe repairs for identified subsystem faults.
@@ -60,21 +60,37 @@
         if ($isDryRun) {
             Write-KaanUiLog -Level "INFO" -Component "SystemDoctor" -Message "[DryRun] DISM /Online /Cleanup-Image /CheckHealth ve SFC taramasi yapilacak."
         } elseif ($RepairAll) {
-            Write-KaanUiLog -Level "INFO" -Component "SystemDoctor" -Message "DISM saglik onarimi calistiriliyor (DISM /Online /Cleanup-Image /RestoreHealth)..."
-            $dismProc = Start-Process -FilePath "dism.exe" -ArgumentList "/Online /Cleanup-Image /RestoreHealth /Quiet" -Wait -PassThru -NoNewWindow
-            if ($dismProc.ExitCode -eq 0) {
-                Write-KaanUiLog -Level "SUCCESS" -Component "SystemDoctor" -Message "DISM Component Store basariyla onarildi."
-                $report.RepairsPerformed.Add("DISM Component Store RestoreHealth tamamlandi.")
+            $isOffline = ($null -ne $sync -and $sync.Offline -eq $true)
+            if ($isOffline) {
+                Write-KaanUiLog -Level "WARN" -Component "SystemDoctor" -Message "Cevrimdisi kip: DISM /RestoreHealth cevrimici kaynak gerektirebilecegi icin atlandi; yalnizca SFC calistiriliyor."
+            } else {
+                Write-KaanUiLog -Level "INFO" -Component "SystemDoctor" -Message "DISM saglik onarimi calistiriliyor (DISM /Online /Cleanup-Image /RestoreHealth)..."
+                $dismProc = Start-Process -FilePath "dism.exe" -ArgumentList @('/Online', '/Cleanup-Image', '/RestoreHealth', '/Quiet') -Wait -PassThru -NoNewWindow
+                if ($dismProc.ExitCode -eq 0) {
+                    Write-KaanUiLog -Level "SUCCESS" -Component "SystemDoctor" -Message "DISM Component Store basariyla onarildi."
+                    $report.RepairsPerformed.Add("DISM Component Store RestoreHealth tamamlandi.")
+                } elseif ($dismProc.ExitCode -eq 3010) {
+                    Write-KaanUiLog -Level "WARN" -Component "SystemDoctor" -Message "DISM onarimi tamamlandi; degisikliklerin etkinlesmesi icin yeniden baslatma gerekiyor (Cikis: 3010)."
+                    $report.RepairsPerformed.Add("DISM Component Store RestoreHealth tamamlandi (yeniden baslatma gerekli).")
+                } else {
+                    $report.ComponentStoreHealthy = $false
+                    $report.IssuesFound.Add("DISM Component Store RestoreHealth basarisiz oldu (Cikis: $($dismProc.ExitCode)).")
+                    Write-KaanUiLog -Level "ERROR" -Component "SystemDoctor" -Message "DISM /RestoreHealth basarisiz oldu (Cikis: $($dismProc.ExitCode))."
+                }
             }
 
             Write-KaanUiLog -Level "INFO" -Component "SystemDoctor" -Message "SFC sistem dosyalari onariliyor (sfc /scannow)..."
-            $sfcProc = Start-Process -FilePath "sfc.exe" -ArgumentList "/scannow" -Wait -PassThru -NoNewWindow
+            $sfcProc = Start-Process -FilePath "sfc.exe" -ArgumentList @('/scannow') -Wait -PassThru -NoNewWindow
             if ($sfcProc.ExitCode -eq 0) {
                 Write-KaanUiLog -Level "SUCCESS" -Component "SystemDoctor" -Message "SFC dosya dogrulamasi tamamlandi; bozuk sistem dosyalari onarildi."
                 $report.RepairsPerformed.Add("SFC /scannow dosya onarimi tamamlandi.")
+            } else {
+                $report.ComponentStoreHealthy = $false
+                $report.IssuesFound.Add("SFC /scannow tamamlanamadi veya onarilamayan dosyalar buldu (Cikis: $($sfcProc.ExitCode)).")
+                Write-KaanUiLog -Level "WARN" -Component "SystemDoctor" -Message "SFC cikis kodu: $($sfcProc.ExitCode)"
             }
         } else {
-            $checkProc = Start-Process -FilePath "dism.exe" -ArgumentList "/Online /Cleanup-Image /CheckHealth /Quiet" -Wait -PassThru -NoNewWindow
+            $checkProc = Start-Process -FilePath "dism.exe" -ArgumentList @('/Online', '/Cleanup-Image', '/CheckHealth', '/Quiet') -Wait -PassThru -NoNewWindow
             if ($checkProc.ExitCode -eq 0) {
                 Write-KaanUiLog -Level "SUCCESS" -Component "SystemDoctor" -Message "DISM Component Store saglikli (bozulma tespit edilmedi)."
             } else {
@@ -89,19 +105,39 @@
 
     # 3. Ağ Yığını (Winsock & TCP/IP Stack) Bütünlüğü
     try {
-        Write-KaanUiLog -Level "INFO" -Component "SystemDoctor" -Message "[3/5] Ag soketleri (Winsock), ARP ve DNS onbellegi denetleniyor..."
-        if ($ResetNetworkStack -and -not $isDryRun) {
+        Write-KaanUiLog -Level "INFO" -Component "SystemDoctor" -Message "[3/5] Ag soketleri (Winsock), ARP ve DNS istemci sagligi denetleniyor..."
+        $dnsClientSvc = Get-Service -Name "Dnscache" -ErrorAction SilentlyContinue
+        if ($dnsClientSvc -and ($dnsClientSvc.StartType -eq "Disabled" -or $dnsClientSvc.Status -ne "Running")) {
+            $report.NetworkStackHealthy = $false
+            $report.IssuesFound.Add("DNS Istemcisi (Dnscache) servisi sagliksiz (Durum=$($dnsClientSvc.Status), Baslangic=$($dnsClientSvc.StartType)).")
+        }
+
+        if ($ResetNetworkStack -and $isDryRun) {
+            Write-KaanUiLog -Level "INFO" -Component "SystemDoctor" -Message "[DryRun] Winsock, IP yigini ve DNS onbellegi sifirlanacak."
+        } elseif ($ResetNetworkStack) {
             netsh winsock reset | Out-Null
+            $winsockExit = $LASTEXITCODE
             netsh int ip reset | Out-Null
+            $ipExit = $LASTEXITCODE
             Clear-DnsClientCache -ErrorAction SilentlyContinue
             arp -d * 2>$null | Out-Null
-            Write-KaanUiLog -Level "SUCCESS" -Component "SystemDoctor" -Message "Winsock ve TCP/IP ag yigini sifirlandi; DNS onbellegi temizlendi."
-            $report.RepairsPerformed.Add("Winsock, IP yigini ve DNS temizligi yapildi.")
+            if ($winsockExit -ne 0 -or $ipExit -ne 0) {
+                $report.NetworkStackHealthy = $false
+                $report.IssuesFound.Add("Ag yigini sifirlama kismen basarisiz oldu (winsock=$winsockExit, ip=$ipExit).")
+                Write-KaanUiLog -Level "WARN" -Component "SystemDoctor" -Message "Winsock/IP sifirlama cikis kodlari: winsock=$winsockExit, ip=$ipExit."
+            } else {
+                Write-KaanUiLog -Level "SUCCESS" -Component "SystemDoctor" -Message "Winsock ve TCP/IP ag yigini sifirlandi; DNS onbellegi temizlendi."
+                $report.RepairsPerformed.Add("Winsock, IP yigini ve DNS temizligi yapildi.")
+            }
+        } elseif ($report.NetworkStackHealthy) {
+            Write-KaanUiLog -Level "SUCCESS" -Component "SystemDoctor" -Message "Ag yigini salt okunur denetimi saglikli."
         } else {
-            Clear-DnsClientCache -ErrorAction SilentlyContinue
-            Write-KaanUiLog -Level "SUCCESS" -Component "SystemDoctor" -Message "Ag yigini aktif, DNS onbellegi temizlendi."
+            Write-KaanUiLog -Level "WARN" -Component "SystemDoctor" -Message "Ag yigini denetiminde sorun tespit edildi."
         }
-    } catch { Write-KaanUiLog -Level "WARN" -Component "SystemDoctor" -Message "Ag yigini onarimi tamamlanamadi: $($_.Exception.Message)" }
+    } catch {
+        $report.NetworkStackHealthy = $false
+        Write-KaanUiLog -Level "WARN" -Component "SystemDoctor" -Message "Ag yigini denetimi/onarimi tamamlanamadi: $($_.Exception.Message)"
+    }
 
     # 4. Windows Update & BITS Servis Sağlığı
     try {
@@ -109,13 +145,19 @@
         $wuService = Get-Service -Name "wuauserv" -ErrorAction SilentlyContinue
         $bitsService = Get-Service -Name "BITS" -ErrorAction SilentlyContinue
 
-        if ($wuService.Status -eq "Stopped" -and $wuService.StartType -eq "Disabled") {
+        if ($null -eq $wuService) {
+            $report.WindowsUpdateHealthy = $false
+            $report.IssuesFound.Add("Windows Update (wuauserv) servisi bulunamadi.")
+        } elseif ($wuService.StartType -eq "Disabled") {
+            $report.WindowsUpdateHealthy = $false
             $report.IssuesFound.Add("Windows Update servisi devre disi.")
         }
         # Windows Update downloads through BITS; a disabled BITS stalls every update silently
         if ($null -eq $bitsService) {
+            $report.WindowsUpdateHealthy = $false
             $report.IssuesFound.Add("BITS servisi bulunamadi.")
         } elseif ($bitsService.StartType -eq "Disabled") {
+            $report.WindowsUpdateHealthy = $false
             $report.IssuesFound.Add("BITS (arka plan aktarim) servisi devre disi; Windows Update indiremez.")
         }
 
@@ -125,19 +167,38 @@
             if (Test-Path -LiteralPath $softDist) {
                 Get-ChildItem -LiteralPath $softDist -Recurse -Force -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
             }
+            if ($bitsService -and $bitsService.StartType -eq "Disabled") {
+                Set-Service -Name "BITS" -StartupType Manual -ErrorAction SilentlyContinue
+            }
+            if ($wuService -and $wuService.StartType -eq "Disabled") {
+                Set-Service -Name "wuauserv" -StartupType Manual -ErrorAction SilentlyContinue
+            }
             Start-Service -Name bits, wuauserv -ErrorAction SilentlyContinue
+            $wuAfter = Get-Service -Name "wuauserv" -ErrorAction SilentlyContinue
+            $bitsAfter = Get-Service -Name "BITS" -ErrorAction SilentlyContinue
+            $report.WindowsUpdateHealthy = ($null -ne $wuAfter -and $wuAfter.StartType -ne "Disabled" -and $null -ne $bitsAfter -and $bitsAfter.StartType -ne "Disabled")
             Write-KaanUiLog -Level "SUCCESS" -Component "SystemDoctor" -Message "Windows Update indirme kuyrugu ve onbellegi temizlendi."
             $report.RepairsPerformed.Add("Windows Update SoftwareDistribution onbellegi temizlendi.")
         }
-    } catch { Write-KaanUiLog -Level "WARN" -Component "SystemDoctor" -Message "Windows Update onbellegi temizlenemedi: $($_.Exception.Message)" }
+    } catch {
+        $report.WindowsUpdateHealthy = $false
+        Write-KaanUiLog -Level "WARN" -Component "SystemDoctor" -Message "Windows Update onbellegi temizlenemedi: $($_.Exception.Message)"
+    }
 
     # 5. NVMe / SSD SMART Sağlık Taraması
     try {
         Write-KaanUiLog -Level "INFO" -Component "SystemDoctor" -Message "[5/5] Fiziksel disk ve depolama birimleri SMART sagligi teshis ediliyor..."
-        $disks = Get-PhysicalDisk -ErrorAction SilentlyContinue
+        $disks = @(Get-PhysicalDisk -ErrorAction SilentlyContinue)
         foreach ($d in $disks) {
-            $status = $d.HealthStatus
-            $opStatus = $d.OperationalStatus
+            $status = [string]$d.HealthStatus
+            $opStatus = [string]$d.OperationalStatus
+            if ($status -eq 'Unhealthy') {
+                $report.DiskHealth = "Kritik (Unhealthy)"
+                $report.IssuesFound.Add("Disk saglik hatasi ($($d.FriendlyName)): HealthStatus=$status, OperationalStatus=$opStatus")
+            } elseif (-not [string]::IsNullOrWhiteSpace($status) -and $status -ne 'Healthy') {
+                if ($report.DiskHealth -eq "Normal") { $report.DiskHealth = "Uyari ($status)" }
+                $report.IssuesFound.Add("Disk saglik uyarisi ($($d.FriendlyName)): HealthStatus=$status, OperationalStatus=$opStatus")
+            }
             Write-KaanUiLog -Level "INFO" -Component "SystemDoctor" -Message ("Disk: {0} ({1} GB, {2}) -> Saglik: {3}, Calisma: {4}" -f $d.FriendlyName, [math]::Round($d.Size / 1GB, 1), $d.MediaType, $status, $opStatus)
         }
     } catch { Write-KaanUiLog -Level "WARN" -Component "SystemDoctor" -Message "Fiziksel disk SMART durumu okunamadi: $($_.Exception.Message)" }

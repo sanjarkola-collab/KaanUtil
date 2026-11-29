@@ -1,4 +1,4 @@
-function Invoke-WPFSystemRepair {
+﻿function Invoke-WPFSystemRepair {
     <#
     .SYNOPSIS
         Checks for system corruption using SFC, and DISM
@@ -16,7 +16,7 @@ function Invoke-WPFSystemRepair {
     $steps = @(
         @{
             Label = "Checking the disk for errors"
-            Arguments = "/c chkdsk /scan /perf"
+            Arguments = @('/c', 'chkdsk', '/scan', '/perf')
             # 3 is left out: the disk could not be checked, or has errors an online scan cannot
             # fix, and the steps after this one are not worth running on a disk in that state.
             SuccessCodes = @{
@@ -26,12 +26,12 @@ function Invoke-WPFSystemRepair {
         },
         @{
             Label = "Scanning protected system files"
-            Arguments = "/c sfc /scannow"
+            Arguments = @('/c', 'sfc', '/scannow')
             SuccessCodes = @{}
         },
         @{
             Label = "Repairing the Windows image"
-            Arguments = "/c dism /online /cleanup-image /restorehealth"
+            Arguments = @('/c', 'dism', '/online', '/cleanup-image', '/restorehealth')
             SuccessCodes = @{
                 3010 = "a restart is needed for the repair to take effect"
             }
@@ -44,7 +44,7 @@ function Invoke-WPFSystemRepair {
         Write-WinUtilLog -Component "SystemRepair" -Message $step.Label
         # Start-Process does not throw on a nonzero exit, so without this a failed chkdsk, sfc
         # or dism run would still be reported as a completed repair
-        $process = Start-Process cmd.exe -ArgumentList $step.Arguments -NoNewWindow -Wait -PassThru
+        $process = Start-Process cmd.exe -ArgumentList @($step.Arguments) -NoNewWindow -Wait -PassThru
         $exitCode = $process.ExitCode
 
         if ($exitCode -ne 0) {

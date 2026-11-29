@@ -71,21 +71,25 @@
     )
 
     # --- Yonetici yetkisi kontrolu ---
-    $isAdmin = $false
-    try {
-        $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
-        $principal = [Security.Principal.WindowsPrincipal]$identity
-        $isAdmin = $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
-    }
-    catch {
-        Write-KaanUiLog -Level "ERROR" -Component $component -Message "Yetki kontrolu yapilamadi: $($_.Exception.Message)"
-    }
+    if ($isDryRun -and -not $ListPolicies) {
+        Write-KaanUiLog -Level "INFO" -Component $component -Message "[DryRun] Yonetici yetkisi kontrolu atlandi; simule ediliyor."
+    } else {
+        $isAdmin = $false
+        try {
+            $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
+            $principal = [Security.Principal.WindowsPrincipal]$identity
+            $isAdmin = $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+        }
+        catch {
+            Write-KaanUiLog -Level "ERROR" -Component $component -Message "Yetki kontrolu yapilamadi: $($_.Exception.Message)"
+        }
 
-    # ListPolicies admin gerektirmez, diger islemler gerektirir
-    if (-not $ListPolicies -and -not $isAdmin) {
-        Write-KaanUiLog -Level "ERROR" -Component $component -Message "QoS politikasi olusturmak/kaldirmak icin Yonetici yetkisi gereklidir."
-        Write-Host "  [HATA] Bu islem Yonetici (Administrator) olarak calistirilmalidir." -ForegroundColor Red
-        return
+        # ListPolicies admin gerektirmez, diger islemler gerektirir
+        if (-not $ListPolicies -and -not $isAdmin) {
+            Write-KaanUiLog -Level "ERROR" -Component $component -Message "QoS politikasi olusturmak/kaldirmak icin Yonetici yetkisi gereklidir."
+            Write-Host "  [HATA] Bu islem Yonetici (Administrator) olarak calistirilmalidir." -ForegroundColor Red
+            return
+        }
     }
 
     # ========================================================================

@@ -1,4 +1,4 @@
-function Invoke-KaanLegacyCleanup {
+﻿function Invoke-KaanLegacyCleanup {
     <#
     .SYNOPSIS
         Eski/bozuk DNS ve DPI kalintilarini temizler: DoHPolicy=3 -> 2, yetim WinDivert servisleri, tunel DNS kilitleri.
@@ -147,9 +147,10 @@ function Invoke-KaanLegacyCleanup {
 
     # 3) Tunel kartlarinda statik DNS
     $tunnelDnsResidue = @()
+    $rxTunnel = [regex]::new('WireGuard|OpenVPN|TAP-Windows|Wintun|wgproton|ProtonVPN|Mullvad', [System.Text.RegularExpressions.RegexOptions]::CultureInvariant -bor [System.Text.RegularExpressions.RegexOptions]::IgnoreCase)
     try {
         foreach ($adapter in @(Get-NetAdapter -ErrorAction Stop)) {
-            $isTunnel = @($tunnelPatterns | Where-Object { $adapter.InterfaceDescription -like "*$_*" -or $adapter.Name -like "*$_*" }).Count -gt 0
+            $isTunnel = $rxTunnel.IsMatch([string]$adapter.InterfaceDescription) -or $rxTunnel.IsMatch([string]$adapter.Name)
             if (-not $isTunnel) { continue }
             $dns = Get-DnsClientServerAddress -InterfaceIndex $adapter.ifIndex -AddressFamily IPv4 -ErrorAction SilentlyContinue
             $servers = @($dns.ServerAddresses | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })

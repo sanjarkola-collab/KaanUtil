@@ -6,24 +6,64 @@
 
   #>
 
-  $Tweaks = if ($null -ne $sync -and $null -ne $sync.selectedTweaks) { $sync.selectedTweaks } else { @() }
+  $syncRef = if (Test-Path 'variable:sync') { $sync } elseif (Test-Path 'variable:global:sync') { $global:sync } else { $null }
+
+  $rawTweaks = if ($null -eq $syncRef) {
+    $null
+  } elseif ($syncRef -is [System.Collections.IDictionary]) {
+    $syncRef['selectedTweaks']
+  } elseif ($null -ne $syncRef.PSObject.Properties['selectedTweaks']) {
+    $syncRef.selectedTweaks
+  } else {
+    $null
+  }
+  $Tweaks = @(if ($null -ne $rawTweaks) { $rawTweaks } else { @() })
+
   $dnsProvider = "Default"
-  if ($null -ne $sync -and $null -ne $sync["WPFchangedns"]) {
+  $tweakDns = if ($null -ne $syncRef -and ($syncRef -is [System.Collections.IDictionary])) {
+    $syncRef['WPFchangedns']
+  } else {
+    $null
+  }
+
+  if ($null -ne $tweakDns) {
+    $form = if ($syncRef -is [System.Collections.IDictionary]) { $syncRef['Form'] } elseif ($null -ne $syncRef.PSObject.Properties['Form']) { $syncRef.Form } else { $null }
     $hasUIAlive = if (Get-Command -Name Test-WinUtilUIAlive -ErrorAction SilentlyContinue) {
       Test-WinUtilUIAlive
     } else {
-      $null -ne $sync.Form
+      $null -ne $form
     }
-    if ($hasUIAlive -or ($null -eq $sync.Form)) {
-      $tweakDns = $sync["WPFchangedns"]
-      $dnsValue = if ($null -ne $tweakDns.PSObject.Properties['text']) { $tweakDns.text } else { $tweakDns.Text }
+
+    $dispatcher = if ($null -ne $form -and $null -ne $form.PSObject.Properties['Dispatcher']) { $form.Dispatcher } else { $null }
+    $needsDispatch = $hasUIAlive -and $null -ne $dispatcher -and $null -ne $dispatcher.PSObject.Methods['CheckAccess'] -and -not $dispatcher.CheckAccess() -and (Get-Command -Name 'Invoke-WPFUIThread' -ErrorAction SilentlyContinue)
+    if ($needsDispatch -and -not ($tweakDns -is [string]) -and -not ($tweakDns -is [System.Collections.IDictionary])) {
+      $dnsValue = Invoke-WPFUIThread -ScriptBlock {
+        $ctrl = $sync['WPFchangedns']
+        if ($null -ne $ctrl -and $null -ne $ctrl.PSObject.Properties['Text']) { $ctrl.Text } else { $null }
+      }
+      if (-not [string]::IsNullOrWhiteSpace($dnsValue)) {
+        $dnsProvider = [string]$dnsValue
+      }
+    } elseif ($hasUIAlive -or ($null -eq $form)) {
+      $dnsValue = if ($tweakDns -is [string]) {
+        $tweakDns
+      } elseif ($tweakDns -is [System.Collections.IDictionary]) {
+        if ($tweakDns.Contains('text')) { $tweakDns['text'] } elseif ($tweakDns.Contains('Text')) { $tweakDns['Text'] } else { $null }
+      } elseif ($null -ne $tweakDns.PSObject.Properties['text']) {
+        $tweakDns.text
+      } elseif ($null -ne $tweakDns.PSObject.Properties['Text']) {
+        $tweakDns.Text
+      } else {
+        [string]$tweakDns
+      }
+
       if (-not [string]::IsNullOrWhiteSpace($dnsValue)) {
         $dnsProvider = [string]$dnsValue
       }
     }
   }
 
-  if ($Tweaks.count -eq 0 -and $dnsProvider -eq "Default") {
+  if (@($Tweaks).Count -eq 0 -and $dnsProvider -eq "Default") {
     Show-WinUtilMessage -Message "Uygulanacak ayarlari isaretleyin." -Title "KaanUtil - Ayarlar" -Button "OK" -Icon "Warning"
     return
   }

@@ -45,32 +45,56 @@
         return @()
     }
 
+    $presentIds = $null
+    if (Get-Command -Name Get-PnpDevice -ErrorAction SilentlyContinue) {
+        try {
+            $pnpList = @(Get-PnpDevice -PresentOnly -ErrorAction Stop)
+            if ($pnpList.Count -gt 0) {
+                $presentIds = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
+                foreach ($pnp in $pnpList) {
+                    if (-not [string]::IsNullOrWhiteSpace($pnp.InstanceId)) {
+                        [void]$presentIds.Add([string]$pnp.InstanceId)
+                    }
+                }
+            }
+        } catch {
+            $presentIds = $null
+        }
+    }
+
     try {
         $devClasses = Get-ChildItem -LiteralPath $pciRoot -ErrorAction SilentlyContinue
         foreach ($devClass in $devClasses) {
             $instances = Get-ChildItem -LiteralPath $devClass.PSPath -ErrorAction SilentlyContinue
             foreach ($inst in $instances) {
+                $instanceId = "PCI\$($devClass.PSChildName)\$($inst.PSChildName)"
+                if ($null -ne $presentIds) {
+                    if (-not $presentIds.Contains($instanceId)) { continue }
+                } elseif (-not (Test-Path -LiteralPath (Join-Path $inst.PSPath 'Control'))) {
+                    continue
+                }
+
                 $name = Get-KaanDeviceNameInternal -Key $inst
                 if ([string]::IsNullOrWhiteSpace($name)) { continue }
 
                 $imPath = Join-Path $inst.PSPath 'Device Parameters\Interrupt Management'
                 if (-not (Test-Path -LiteralPath $imPath)) { continue }
 
+                $msiPath = Join-Path $imPath 'MessageSignaledInterruptProperties'
+                if (-not (Test-Path -LiteralPath $msiPath)) { continue }
+
+                $classGuid = $inst.GetValue('ClassGUID')
+                $service = $inst.GetValue('Service')
+
                 if (-not $ShowAll) {
-                    $classGuid = $inst.GetValue('ClassGUID')
-                    $service = $inst.GetValue('Service')
                     if ($classGuid -notin $includeClassGuids -and $service -ne 'HDAudBus') {
                         continue
                     }
                 }
 
-                $msiPath = Join-Path $imPath 'MessageSignaledInterruptProperties'
                 $affPath = Join-Path $imPath 'Affinity Policy'
 
-                $msiSupported = $null
-                if (Test-Path -LiteralPath $msiPath) {
-                    $msiSupported = (Get-ItemProperty -LiteralPath $msiPath -Name 'MSISupported' -ErrorAction SilentlyContinue).MSISupported
-                }
+                $msiSupported = (Get-ItemProperty -LiteralPath $msiPath -Name 'MSISupported' -ErrorAction SilentlyContinue).MSISupported
 
                 $status = 'Default'
                 if ($msiSupported -eq 1) { $status = 'Enabled' }
@@ -88,7 +112,7 @@
                     default { 'Undefined' }
                 }
 
-                $category = switch ($inst.GetValue('ClassGUID')) {
+                $category = switch ($classGuid) {
                     '{4d36e968-e325-11ce-bfc1-08002be10318}' { 'GPU' }
                     '{4d36e972-e325-11ce-bfc1-08002be10318}' { 'Network' }
                     '{36fc9e60-c465-11cf-8056-444553540000}' { 'USB' }
@@ -99,7 +123,10 @@
                 $results.Add([PSCustomObject]@{
                     Name            = $name
                     Category        = $category
+                    Service         = $service
+                    Driver          = if ($service) { "$service.sys" } else { "Unknown" }
                     MSI             = $status
+                    MSISupported    = $msiSupported
                     Priority        = $priorityStr
                     DeviceID        = $inst.PSChildName
                     MsiRegPath      = $msiPath

@@ -26,8 +26,7 @@
         [switch]$Undo,
         [switch]$DryRun,
         [ValidateNotNullOrEmpty()]
-        [string]$StatePath = "$env:ProgramData\KaanToolbox\state
-ic-offload.json"
+        [string]$StatePath = (Join-Path "$env:ProgramData\KaanToolbox\state" "nic-offload.json")
     )
 
     $isDryRun = $DryRun -or ($null -ne $sync -and $sync.DryRun -eq $true)

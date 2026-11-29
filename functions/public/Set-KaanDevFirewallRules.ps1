@@ -1,4 +1,4 @@
-function Set-KaanDevFirewallRules {
+﻿function Set-KaanDevFirewallRules {
     <#
     .SYNOPSIS
         Yerel gelistirme ve Antigravity IDE portlari icin guvenlik duvari izin kurallari olusturur.

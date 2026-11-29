@@ -3,15 +3,15 @@
     .SYNOPSIS
         LOLBAS (Living Off The Land) ikililerinin ve Windows Script Host (WSH) dosyalarinin zararlilarca somurulmesini engeller.
     .DESCRIPTION
-        UYGULANAN TEK SEY: Windows Script Host (.vbs / .js) calistirmasi HKLM ve
-        HKCU kovanlarinda kapatilir (phishing eklerindeki VBScript/JScript
-        dropper'larina karsi).
+        UYGULANAN TEK SEY: Windows Script Host (.vbs / .js) calistirmasi HKLM,
+        SysWOW64 ve HKCU kovanlarinda kapatilir (phishing eklerindeki
+        VBScript/JScript dropper'larina karsi).
 
         UYGULANMAYAN - ACIKCA BELIRTILIR (docs/PLACEBO.md "sifir plasebo" kurali):
         Bu fonksiyonun eski .DESCRIPTION'i ayrica "MSHTA ve uzaktan HTA
         calistirma izinlerini kisitlar" ve "Certutil uzaktan dosya indirme
         kancalarini denetler" diyordu. KOD BUNLARIN HICBIRINI YAPMIYOR; yalnizca
-        asagidaki iki WSH degerini yaziyor. Bir guvenlik fonksiyonunun vermedigi
+        asagidaki uc WSH degerini yaziyor. Bir guvenlik fonksiyonunun vermedigi
         korumayi bildirmesi, korumasiz kullaniciyi korundugunu sanmaya iter -
         bu yuzden vaat kaldirildi, uydurma bir uygulama EKLENMEDI.
 
@@ -22,7 +22,7 @@
         ETKI UYARISI: WSH sistem genelinde kapatilir. Bazi mesru kurulum
         paketleri, MSI ozel eylemleri ve kurumsal oturum acma betikleri .vbs/.js
         kullanir ve bunlar CALISMAZ hale gelir. Geri alma: Undo-KaanLolbasShield
-        (yazilan iki degeri de kaldirir - simetrik).
+        (yazilan uc degeri de kaldirir - simetrik).
     .PARAMETER Undo
         LOLBAS ve Windows Script Host ayarlarini varsayilana dondurur.
     .PARAMETER DryRun
@@ -50,6 +50,12 @@
             Value = 0
         },
         @{
+            Path  = "HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows Script Host\Settings"
+            Name  = "Enabled"
+            Type  = "DWord"
+            Value = 0
+        },
+        @{
             Path  = "HKCU:\Software\Microsoft\Windows Script Host\Settings"
             Name  = "Enabled"
             Type  = "DWord"
@@ -58,36 +64,16 @@
     )
 
     # Bir GUVENLIK kalkaninin sessizce yarim uygulanmasi, hic uygulanmamasindan
-    # daha tehlikelidir: kullanici korundugunu sanir. Bu yuzden yazma hatalari
-    # sayilir ve fonksiyon kosulsuz $true DONMEZ.
-    $failed = 0
-    $applied = 0
-
-    foreach ($t in $tweaks) {
-        if ($isDryRun) {
-            Write-KaanUiLog -Level "INFO" -Component "LolbasShield" -Message "[DryRun] $($t.Path) -> $($t.Name) = $($t.Value)"
-            continue
-        }
-
-        try {
-            if (-not (Test-Path -LiteralPath $t.Path)) {
-                New-Item -Path $t.Path -ItemType Directory -Force | Out-Null
-            }
-            Set-ItemProperty -LiteralPath $t.Path -Name $t.Name -Value $t.Value -Type $t.Type -Force -ErrorAction Stop
-            $applied++
-        } catch {
-            $failed++
-            Write-KaanUiLog -Level "WARN" -Component "LolbasShield" -Message "Ayar yazilamadi ($($t.Name)): $($_.Exception.Message)"
-        }
-    }
-
+    # daha tehlikelidir: kullanici korundugunu sanir. Tum yazmalar Set-KaanPolicyBundle
+    # uzerinden onceki durum yedeklenerek yapilir.
+    $result = Set-KaanPolicyBundle -BundleName "LolbasShield" -Values $tweaks -Component "LolbasShield" -DryRun:$isDryRun
     if ($isDryRun) { return $true }
 
-    if ($failed -gt 0) {
-        Write-KaanUiLog -Level "ERROR" -Component "LolbasShield" -Message "LOLBAS kalkani EKSIK uygulandi: $failed ayar yazilamadi, $applied ayar uygulandi. Koruma tam degil."
+    if ($result -is [bool] -and -not $result) {
+        Write-KaanUiLog -Level "ERROR" -Component "LolbasShield" -Message "LOLBAS kalkani EKSIK uygulandi; ayrinti icin gunluge bakin."
         return $false
     }
 
-    Write-KaanUiLog -Level "SUCCESS" -Component "LolbasShield" -Message "LOLBAS ve VBS/JS Script Kalkani basariyla etkinlestirildi ($applied ayar)."
+    Write-KaanUiLog -Level "SUCCESS" -Component "LolbasShield" -Message "LOLBAS ve VBS/JS Script Kalkani basariyla etkinlestirildi ($($tweaks.Count) ayar)."
     return $true
 }

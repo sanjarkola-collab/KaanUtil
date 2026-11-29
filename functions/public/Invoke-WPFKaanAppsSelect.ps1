@@ -1,4 +1,4 @@
-function Invoke-WPFKaanAppsSelect {
+﻿function Invoke-WPFKaanAppsSelect {
     <#
     .SYNOPSIS
         Katalogda "kaanSelect": true isaretli TUM uygulamalari secer (Kaan Apps - Oto Secim).

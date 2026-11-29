@@ -876,7 +876,7 @@
   "WPFCrysisNextDnsLinkIp": {
     "Content": "NextDNS IP Bağlantısını Yenile (Bağlı IP)",
     "Panel": "0",
-    "Description": "NextDNS profilinize bağlı IP adresini (link-ip.nextdns.io/23eaec/6f0f50566d8ae32ba95ceac695e874d4cb3ac07a) resmi API üzerinden günceller.",
+    "Description": "NextDNS profilinize bağlı IP adresini resmi API üzerinden günceller (my.nextdns.io üzerinden alınan KAANUTIL_NEXTDNS_API_KEY veya KAANUTIL_NEXTDNS_LINKED_IP_URL gerektirir).",
     "Icon": "🔗",
     "Chip": "network",
     "Tags": [

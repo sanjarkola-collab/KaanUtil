@@ -127,6 +127,7 @@ $script:MsgAdmin = "PowerShell'i Yönetici olarak açın."
 $script:ExitCode = 0
 $script:SystemBuild = 0
 $script:WUSession = $null
+$script:WUSearchPs = $null
 $script:Opt = @{}
 
 # Tüm kimlik/metin haritaları kültürden bağımsız (Türkçe 'I' tuzağına karşı) OrdinalIgnoreCase kullanır.
@@ -1362,14 +1363,37 @@ function Get-DMDefaultDriversPath {
     return (Join-Path $script:BaseDir 'Drivers')
 }
 
+function Close-DMWUSession {
+    if ($null -ne $script:WUComMap) {
+        foreach ($key in @($script:WUComMap.Keys)) {
+            $comObj = $script:WUComMap[$key]
+            if ($null -ne $comObj -and [System.Runtime.InteropServices.Marshal]::IsComObject($comObj)) {
+                try { [void][System.Runtime.InteropServices.Marshal]::FinalReleaseComObject($comObj) } catch { $null = $_ }
+            }
+        }
+        $script:WUComMap.Clear()
+    }
+    if ($null -ne $script:WUSession) {
+        if ([System.Runtime.InteropServices.Marshal]::IsComObject($script:WUSession)) {
+            try { [void][System.Runtime.InteropServices.Marshal]::FinalReleaseComObject($script:WUSession) } catch { $null = $_ }
+        }
+        $script:WUSession = $null
+    }
+    if ($null -ne $script:WUSearchPs) {
+        try { $script:WUSearchPs.Dispose() } catch { $null = $_ }
+        $script:WUSearchPs = $null
+    }
+}
+
 function Invoke-DMWUSearchWithTimeout {
     # IUpdateSearcher.Search senkrondur ve takılırsa geri dönmez; BeginSearch PowerShell'den geri
     # çağırma nesnesi olmadan kullanılamaz. Arama bu yüzden ayrı bir runspace'te yapılır ve en fazla
-    # TimeoutSec beklenir. Dönen oturum ve güncelleme nesneleri bu iş parçacığında da kullanılabilir
-    # (indirme/kurulum onlarla yapılır). Süre dolarsa OperationCanceledException atılır: geçici hata
-    # sayılmaz, yani aynı bekleme tekrar edilmez.
+    # TimeoutSec beklenir. COM RCW'ler kullanılırken kaynak runspace canlı tutulur ve Close-DMWUSession
+    # ile serbest bırakılır.
     param([Parameter(Mandatory = $true)][string]$Criteria, [int]$TimeoutSec = 300, [string]$ClientName = 'KaanUtil DriverManager')
+    Close-DMWUSession
     $ps = [powershell]::Create()
+    $disposeHere = $true
     try {
         $null = $ps.AddScript({
                 param($criteria, $clientName)
@@ -1381,9 +1405,26 @@ function Invoke-DMWUSearchWithTimeout {
             }).AddArgument($Criteria).AddArgument($ClientName)
         $handle = $ps.BeginInvoke()
         if (-not $handle.AsyncWaitHandle.WaitOne([TimeSpan]::FromSeconds($TimeoutSec))) {
-            # Takılı COM çağrısı durdurulamayabilir; beklemeden bırakılır, işlem bitince temizlenir.
-            $null = $ps.BeginStop($null, $null)
-            $ps = $null
+            # Takılı COM çağrısı durdurulamayabilir; arka planda asenkron temizlik kaydet
+            $timedOutPs = $ps
+            $timedOutHandle = $handle
+            $null = $timedOutPs.BeginStop($null, $null)
+            try {
+                [void][System.Threading.ThreadPool]::RegisterWaitForSingleObject(
+                    $timedOutHandle.AsyncWaitHandle,
+                    [System.Threading.WaitOrTimerCallback]{
+                        param($state, $timedOut)
+                        try { $state.Ps.EndInvoke($state.Handle) } catch { $null = $_ }
+                        try { $state.Ps.Dispose() } catch { $null = $_ }
+                    },
+                    [pscustomobject]@{ Ps = $timedOutPs; Handle = $timedOutHandle },
+                    30000,
+                    $true
+                )
+            } catch {
+                try { $timedOutPs.Dispose() } catch { $null = $_ }
+            }
+            $disposeHere = $false
             throw (New-Object System.OperationCanceledException ('Windows Update araması {0} sn içinde bitmedi (zaman aşımı).' -f $TimeoutSec))
         }
         $output = @($ps.EndInvoke($handle))
@@ -1391,9 +1432,13 @@ function Invoke-DMWUSearchWithTimeout {
             if ($ps.Streams.Error.Count -gt 0) { throw $ps.Streams.Error[0].Exception }
             throw (New-Object System.InvalidOperationException 'Windows Update araması sonuç döndürmedi.')
         }
+        $script:WUSearchPs = $ps
+        $disposeHere = $false
         return $output[0]
     } finally {
-        if ($null -ne $ps) { $ps.Dispose() }
+        if ($disposeHere -and $null -ne $ps) {
+            try { $ps.Dispose() } catch { $null = $_ }
+        }
     }
 }
 
@@ -1526,33 +1571,46 @@ function Install-DMWindowsUpdateItem {
         Write-DMLog -Level Warning -Action 'WUInstall' -DeviceName $Item.Device -Result 'EULA kabul edilemedi' -ErrorText $_.Exception.Message
     }
     $coll = New-Object -ComObject 'Microsoft.Update.UpdateColl'
-    [void]$coll.Add($u)
-    if (-not $u.IsDownloaded) {
-        $downloader = $script:WUSession.CreateUpdateDownloader()
-        $downloader.Updates = $coll
-        $dl = Invoke-DMWithRetry -Action 'WUDownload' -DeviceName $Item.Device -ScriptBlock { $downloader.Download() }
-        $dlCode = ConvertTo-DMInt $dl.ResultCode
-        if ($dlCode -ne 2 -and $dlCode -ne 3) {
-            return (New-DMOpResult -Success $false -Code ([string]$dlCode) -Message ('İndirme başarısız (ResultCode {0})' -f $dlCode))
+    $downloader = $null
+    $dl = $null
+    $installer = $null
+    $ir = $null
+    $ur = $null
+    try {
+        [void]$coll.Add($u)
+        if (-not $u.IsDownloaded) {
+            $downloader = $script:WUSession.CreateUpdateDownloader()
+            $downloader.Updates = $coll
+            $dl = Invoke-DMWithRetry -Action 'WUDownload' -DeviceName $Item.Device -ScriptBlock { $downloader.Download() }
+            $dlCode = ConvertTo-DMInt $dl.ResultCode
+            if ($dlCode -ne 2 -and $dlCode -ne 3) {
+                return (New-DMOpResult -Success $false -Code ([string]$dlCode) -Message ('İndirme başarısız (ResultCode {0})' -f $dlCode))
+            }
+        }
+        $installer = $script:WUSession.CreateUpdateInstaller()
+        try { $installer.AllowSourcePrompts = $false } catch { Write-Verbose 'AllowSourcePrompts ayarlanamadı.' }
+        $installer.Updates = $coll
+        $ir = Invoke-DMWithRetry -Action 'WUInstall' -DeviceName $Item.Device -ScriptBlock {
+            if ($installer.IsBusy) { throw (New-Object System.TimeoutException 'Windows Update yükleyicisi meşgul.') }
+            $installer.Install()
+        }
+        $ur = $ir.GetUpdateResult(0)
+        $rc = ConvertTo-DMInt $ur.ResultCode
+        $hr = ('0x{0:X8}' -f (ConvertTo-DMInt $ur.HResult))
+        $reboot = ([bool]$ir.RebootRequired) -or ([bool]$ur.RebootRequired)
+        if ($rc -eq 2 -or $rc -eq 3) {
+            $msg = 'Windows Update kurulumu başarılı'
+            if ($rc -eq 3) { $msg = 'Windows Update kurulumu uyarılarla tamamlandı' }
+            return (New-DMOpResult -Success $true -RebootRequired $reboot -Code ([string]$rc) -Message $msg)
+        }
+        return (New-DMOpResult -Success $false -RebootRequired $reboot -Code ('{0}/{1}' -f $rc, $hr) -Message ('Windows Update kurulumu başarısız (ResultCode {0}, HResult {1})' -f $rc, $hr))
+    } finally {
+        foreach ($comObj in @($ur, $ir, $installer, $dl, $downloader, $coll)) {
+            if ($null -ne $comObj -and [System.Runtime.InteropServices.Marshal]::IsComObject($comObj)) {
+                try { [void][System.Runtime.InteropServices.Marshal]::ReleaseComObject($comObj) } catch { $null = $_ }
+            }
         }
     }
-    $installer = $script:WUSession.CreateUpdateInstaller()
-    try { $installer.AllowSourcePrompts = $false } catch { Write-Verbose 'AllowSourcePrompts ayarlanamadı.' }
-    $installer.Updates = $coll
-    $ir = Invoke-DMWithRetry -Action 'WUInstall' -DeviceName $Item.Device -ScriptBlock {
-        if ($installer.IsBusy) { throw (New-Object System.TimeoutException 'Windows Update yükleyicisi meşgul.') }
-        $installer.Install()
-    }
-    $ur = $ir.GetUpdateResult(0)
-    $rc = ConvertTo-DMInt $ur.ResultCode
-    $hr = ('0x{0:X8}' -f (ConvertTo-DMInt $ur.HResult))
-    $reboot = ([bool]$ir.RebootRequired) -or ([bool]$ur.RebootRequired)
-    if ($rc -eq 2 -or $rc -eq 3) {
-        $msg = 'Windows Update kurulumu başarılı'
-        if ($rc -eq 3) { $msg = 'Windows Update kurulumu uyarılarla tamamlandı' }
-        return (New-DMOpResult -Success $true -RebootRequired $reboot -Code ([string]$rc) -Message $msg)
-    }
-    return (New-DMOpResult -Success $false -RebootRequired $reboot -Code ('{0}/{1}' -f $rc, $hr) -Message ('Windows Update kurulumu başarısız (ResultCode {0}, HResult {1})' -f $rc, $hr))
 }
 
 #endregion
@@ -1935,7 +1993,7 @@ function New-DMInstallPlan {
             'Install' { $isTarget = [bool]$d.IsMissingDriver }
             'Update' { $isTarget = $true }
         }
-        if ($d.IsDisabled) { $isTarget = ($PlanMode -cne 'Update') }
+        if ($d.IsDisabled) { $isTarget = $false }
         if ($isTarget) { $targets[$d.InstanceId] = $d }
     }
     $state = Read-DMState
@@ -2366,6 +2424,29 @@ function Invoke-DMInstallPlan {
         $i++
         Write-DMOut ''
         Write-DMOut ('[{0}/{1}] {2} -> {3} ({4})' -f $i, $total, $item.Device, (Limit-DMText $item.Driver 60), $item.Source) 'Head'
+        # Mevcut aktif oem*.inf surucusu varsa uzerine yazmadan once yedekle
+        try {
+            $invList = @(Get-DMInventory)
+            $targetIds = @($item.MatchedInstanceIds)
+            if ($targetIds.Count -eq 0 -and $item.InstanceId) { $targetIds = @($item.InstanceId) }
+            $oemInfs = @($invList | Where-Object { $targetIds -contains $_.InstanceId -and $_.InfName -match '^oem\d+\.inf$' } | Select-Object -ExpandProperty InfName -Unique)
+            if ($oemInfs.Count -gt 0) {
+                $pnp = Get-DMPnpUtilPath
+                $drvBackupRoot = Join-Path $script:StateDir ('DriverBackups\' + $script:RunStamp)
+                if (-not (Test-Path -LiteralPath $drvBackupRoot)) { $null = New-Item -Path $drvBackupRoot -ItemType Directory -Force }
+                foreach ($oemInf in $oemInfs) {
+                    $expOut = (& $pnp '/export-driver' $oemInf $drvBackupRoot 2>&1 | Out-String)
+                    $expCode = $LASTEXITCODE
+                    if ($expCode -eq 0) {
+                        Write-DMLog -Level Info -Action 'DriverBackup' -DeviceName $item.Device -Driver $oemInf -Source 'pnputil' -Result ('Yedeklendi: ' + $drvBackupRoot) -Quiet
+                    } else {
+                        Write-DMLog -Level Warning -Action 'DriverBackup' -DeviceName $item.Device -Driver $oemInf -Source 'pnputil' -Result ('ExitCode ' + $expCode) -ErrorText (Limit-DMText $expOut.Trim() 200)
+                    }
+                }
+            }
+        } catch {
+            Write-DMLog -Level Warning -Action 'DriverBackup' -DeviceName $item.Device -Result 'Mevcut oem*.inf yedeklenemedi' -ErrorText $_.Exception.Message
+        }
         $op = $null
         try {
             if ($item.Source -ceq 'WindowsUpdate') { $op = Install-DMWindowsUpdateItem -Item $item }
@@ -3589,6 +3670,7 @@ function Start-DMDriverManager {
         Write-DMLog -Level Critical -Action 'Main' -Result 'Beklenmeyen hata' -ErrorText ($_.Exception.Message + ' @ ' + $_.InvocationInfo.PositionMessage)
         $script:ExitCode = 1
     } finally {
+        Close-DMWUSession
         Write-DMLog -Level Info -Action 'End' -Result ('ExitCode ' + $script:ExitCode) -Quiet
     }
     if ($Elevated -and $script:Opt.Interactive -and $m -cne 'Menu') { $null = Read-Host 'Pencereyi kapatmak için Enter' }

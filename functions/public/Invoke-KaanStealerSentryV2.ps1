@@ -395,7 +395,9 @@
                     if ($taskInfo -and $taskInfo.LastRunTime) {
                         $lastRunTime = $taskInfo.LastRunTime.ToString('yyyy-MM-dd HH:mm:ss')
                     }
-                } catch { <# Bazi gorevler icin bilgi alinamayabilir #> }
+                } catch {
+                    Write-KaanUiLog -Level DEBUG -Component "StealerSentryV2" -Message "Suppressed error: $($_.Exception.Message)"
+                }
 
                 $actionSummary = ($actions | ForEach-Object {
                     $act = if ($_.Execute) { $_.Execute } else { '' }

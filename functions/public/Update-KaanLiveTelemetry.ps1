@@ -440,7 +440,9 @@ function Update-KaanLiveTelemetry {
     # '-OperationName' failed to bind on every call, so no measurement ever started, and since
     # the busy flag was already set, every later request was skipped as "still measuring".
     try {
-        Invoke-WPFRunspace -ScriptBlock {
+        $handle = Invoke-WPFRunspace -ScriptBlock {
+            [System.Threading.Thread]::CurrentThread.CurrentCulture = [System.Globalization.CultureInfo]::InvariantCulture
+            [System.Threading.Thread]::CurrentThread.CurrentUICulture = [System.Globalization.CultureInfo]::InvariantCulture
             try {
                 $snapshot = Get-KaanTelemetrySnapshot
                 $sync.KaanLastSnapshot = $snapshot
@@ -449,7 +451,10 @@ function Update-KaanLiveTelemetry {
             } finally {
                 $sync.KaanTelemetryBusy = $false
             }
-        } | Out-Null
+        }
+        if ($null -eq $handle) {
+            $sync.KaanTelemetryBusy = $false
+        }
     } catch {
         # The worker never started, so its finally will not release the flag
         $sync.KaanTelemetryBusy = $false

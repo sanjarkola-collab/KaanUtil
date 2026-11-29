@@ -115,7 +115,7 @@ function Set-KaanInterruptAffinity {
         $affinityPattern = '^HKLM:\\SYSTEM\\CurrentControlSet\\Enum\\PCI\\[^\\]+\\[^\\]+\\Device Parameters\\Interrupt Management\\Affinity Policy$'
         $definition = @(
             @{ PathPattern = $affinityPattern; Name = "DevicePolicy";          Type = "DWord" },
-            @{ PathPattern = $affinityPattern; Name = "AssignmentSetOverride"; Type = "QWord" }
+            @{ PathPattern = $affinityPattern; Name = "AssignmentSetOverride"; Type = "Binary" }
         )
         $restored = Restore-KaanPolicyBundle -BundleName $bundleName -Values $definition -Component "InterruptAffinity" -DryRun:$isDryRun
         if ($restored -is [bool] -and -not $restored) {
@@ -126,18 +126,45 @@ function Set-KaanInterruptAffinity {
         return $true
     }
 
+    $procCount = [Environment]::ProcessorCount
+    if ($procCount -le 1) {
+        Write-KaanUiLog -Level "WARN" -Component "InterruptAffinity" -Message "Tek mantiksal islemcili sistemde IRQ cekirdek sabitlemesi atlandi."
+        return $false
+    }
+
+    # Hibrit CPU'larda E-core'lardan kacin: P-core mantiksal cekirdek sinirini hesapla
+    $pCoreLogicalLimit = $procCount
+    try {
+        $cpuInfo = Get-KaanCachedCimInstance -ClassName 'Win32_Processor' -ErrorAction SilentlyContinue | Select-Object -First 1
+        if ($cpuInfo -and $cpuInfo.Name -match 'Intel' -and [int]$cpuInfo.NumberOfLogicalProcessors -gt [int]$cpuInfo.NumberOfCores -and [int]$cpuInfo.NumberOfLogicalProcessors -lt ([int]$cpuInfo.NumberOfCores * 2)) {
+            $pCoreCount = [int]$cpuInfo.NumberOfLogicalProcessors - [int]$cpuInfo.NumberOfCores
+            $pCoreLogicalLimit = [math]::Max(2, ($pCoreCount * 2))
+        }
+    } catch {
+        Write-KaanUiLog -Level "DEBUG" -Component "InterruptAffinity" -Message "CPU topolojisi sorgulanamadi: $($_.Exception.Message)"
+    }
+    $maxValidCore = [math]::Min($procCount, $pCoreLogicalLimit) - 1
+
     $values = New-Object System.Collections.Generic.List[object]
     foreach ($dev in $devices) {
         $targetPath = $dev.AffinityPath
 
-        # Target Core Mask Calculation: 1 << CoreIndex
-        $coreIndex = if ($dev.DeviceType -eq "NIC") { $TargetCoreNIC } else { $TargetCoreGPU }
-        $mask = [int64]([Math]::Pow(2, $coreIndex))
+        $requestedCore = if ($dev.DeviceType -eq "NIC") { $TargetCoreNIC } else { $TargetCoreGPU }
+        $coreIndex = $requestedCore
+        if ($coreIndex -lt 1 -or $coreIndex -gt $maxValidCore) {
+            $coreIndex = if ($maxValidCore -ge 2) { [math]::Max(1, ($requestedCore % ($maxValidCore + 1))) } else { $maxValidCore }
+            if ($coreIndex -eq 0 -and $maxValidCore -ge 1) { $coreIndex = 1 }
+            Write-KaanUiLog -Level "INFO" -Component "InterruptAffinity" -Message ("Hedef cekirdek {0} donanim/P-core siniri ({1}) disinda; Core {2} secildi." -f $requestedCore, $maxValidCore, $coreIndex)
+        }
+
+        # Target Core Mask Calculation as REG_BINARY (little-endian KAFFINITY byte[])
+        [uint64]$mask = [uint64]1 -shl $coreIndex
+        [byte[]]$maskBytes = [System.BitConverter]::GetBytes($mask)
 
         Write-KaanUiLog -Level "INFO" -Component "InterruptAffinity" -Message ("{0} [{1}] -> CPU Core {2} (Mask: 0x{3:X}) uzerine sabitleniyor..." -f $dev.DeviceType, $dev.DeviceName, $coreIndex, $mask)
 
-        $values.Add(@{ Path = $targetPath; Name = "DevicePolicy";          Type = "DWord"; Value = 4 })
-        $values.Add(@{ Path = $targetPath; Name = "AssignmentSetOverride"; Type = "QWord"; Value = $mask })
+        $values.Add(@{ Path = $targetPath; Name = "DevicePolicy";          Type = "DWord";  Value = 4 })
+        $values.Add(@{ Path = $targetPath; Name = "AssignmentSetOverride"; Type = "Binary"; Value = $maskBytes })
     }
 
     $result = Set-KaanPolicyBundle -BundleName $bundleName -Values $values.ToArray() -Component "InterruptAffinity" -DryRun:$isDryRun

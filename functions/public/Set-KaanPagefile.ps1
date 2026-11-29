@@ -1,4 +1,4 @@
-function Set-KaanPagefile {
+﻿function Set-KaanPagefile {
     <#
     .SYNOPSIS
         Windows Sanal Bellek (Pagefile) Dinamik Optimizasyonu

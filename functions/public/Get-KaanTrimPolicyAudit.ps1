@@ -1,4 +1,4 @@
-function Get-KaanTrimPolicyAudit {
+﻿function Get-KaanTrimPolicyAudit {
     <#
     .SYNOPSIS
         Windows NTFS ve ReFS TRIM bildirim politikasini salt okunur denetler.

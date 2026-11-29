@@ -184,7 +184,7 @@ function Invoke-KaanCensorshipScan {
             $item.Recommendation = 'IP erisimi tamamen engelli; VPN / WARP gerekir.'
         } elseif (-not $item.TlsOk) {
             $item.Layer = 'TLS-SNI (DPI Sansuru)'
-            $item.Recommendation = 'GoodbyeDPI veya Zapret ile SNI parcalama tam cozum saglar.'
+            $item.Recommendation = 'GoodbyeDPI ile SNI parcalama tam cozum saglar.'
         } else {
             $item.Layer = 'TEMIZ (Engel Yok)'
             $item.Recommendation = 'Baglanti dogrudan kurulabiliyor.'

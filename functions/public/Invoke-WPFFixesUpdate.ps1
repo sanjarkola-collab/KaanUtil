@@ -82,9 +82,9 @@
         # Reset the Security Descriptors on the Windows Update Services
         Write-Progress -Id 0 -Activity "Repairing Windows Update" -Status "Resetting the WU Service Security Descriptors..." -PercentComplete 25
         Write-Progress -Id 4 -ParentId 0 -Activity "Resetting the WU Service Security Descriptors" -Status "Resetting the BITS Security Descriptor..." -PercentComplete 0
-        Start-Process -NoNewWindow -FilePath "sc.exe" -ArgumentList "sdset", "bits", "D:(A;;CCLCSWRPWPDTLOCRRC;;;SY)(A;;CCDCLCSWRPWPDTLOCRSDRCWDWO;;;BA)(A;;CCLCSWLOCRRC;;;AU)(A;;CCLCSWRPWPDTLOCRRC;;;PU)" -Wait
+        Start-Process -NoNewWindow -FilePath "sc.exe" -ArgumentList @("sdset", "bits", "D:(A;;CCLCSWRPWPDTLOCRRC;;;SY)(A;;CCDCLCSWRPWPDTLOCRSDRCWDWO;;;BA)(A;;CCLCSWLOCRRC;;;AU)(A;;CCLCSWRPWPDTLOCRRC;;;PU)") -Wait
         Write-Progress -Id 4 -ParentId 0 -Activity "Resetting the WU Service Security Descriptors" -Status "Resetting the wuauserv Security Descriptor..." -PercentComplete 50
-        Start-Process -NoNewWindow -FilePath "sc.exe" -ArgumentList "sdset", "wuauserv", "D:(A;;CCLCSWRPWPDTLOCRRC;;;SY)(A;;CCDCLCSWRPWPDTLOCRSDRCWDWO;;;BA)(A;;CCLCSWLOCRRC;;;AU)(A;;CCLCSWRPWPDTLOCRRC;;;PU)" -Wait
+        Start-Process -NoNewWindow -FilePath "sc.exe" -ArgumentList @("sdset", "wuauserv", "D:(A;;CCLCSWRPWPDTLOCRRC;;;SY)(A;;CCDCLCSWRPWPDTLOCRSDRCWDWO;;;BA)(A;;CCLCSWLOCRRC;;;AU)(A;;CCLCSWRPWPDTLOCRRC;;;PU)") -Wait
         Write-Progress -Id 4 -ParentId 0 -Activity "Resetting the WU Service Security Descriptors" -Status "Completed" -PercentComplete 100
     }
 
@@ -106,7 +106,7 @@
     foreach ($dll in $DLLs) {
         Write-Progress -Id 5 -ParentId 0 -Activity "Reregistering DLLs" -Status "Registering $dll..." -PercentComplete ($i / $DLLs.Count * 100)
         $i++
-        Start-Process -NoNewWindow -FilePath "regsvr32.exe" -ArgumentList "/s", $dll
+        Start-Process -NoNewWindow -FilePath "regsvr32.exe" -ArgumentList @("/s", $dll)
     }
     Set-Location $oldLocation
     Write-Progress -Id 5 -ParentId 0 -Activity "Reregistering DLLs" -Status "Completed" -PercentComplete 100
@@ -166,10 +166,10 @@
             foreach ($hive in $policyHives) {
                 Remove-Item -LiteralPath "Registry::$hive" -Recurse -Force -ErrorAction SilentlyContinue
             }
-            Start-Process -NoNewWindow -FilePath "secedit" -ArgumentList "/configure", "/cfg", "$env:windir\inf\defltbase.inf", "/db", "defltbase.sdb", "/verbose" -Wait
+            Start-Process -NoNewWindow -FilePath "secedit" -ArgumentList @("/configure", "/cfg", "$env:windir\inf\defltbase.inf", "/db", "defltbase.sdb", "/verbose") -Wait
             Start-Process -NoNewWindow -FilePath "cmd.exe" -ArgumentList @('/c', 'RD', '/S', '/Q', "$env:WinDir\System32\GroupPolicyUsers") -Wait
             Start-Process -NoNewWindow -FilePath "cmd.exe" -ArgumentList @('/c', 'RD', '/S', '/Q', "$env:WinDir\System32\GroupPolicy") -Wait
-            Start-Process -NoNewWindow -FilePath "gpupdate" -ArgumentList "/force" -Wait
+            Start-Process -NoNewWindow -FilePath "gpupdate" -ArgumentList @("/force") -Wait
         } else {
             Write-WinUtilLog -Level "ERROR" -Component "Updates" -Message "Policy hives could not be exported to $policyBackupDir; they, the local GPO and the security policy were left as they are."
         }
@@ -180,9 +180,9 @@
     # Reset WinSock (waited for, so the reboot prompt below comes after it)
     Write-Progress -Id 0 -Activity "Repairing Windows Update" -Status "Resetting WinSock..." -PercentComplete 65
     Write-Progress -Id 7 -ParentId 0 -Activity "Resetting WinSock" -Status "Resetting WinSock..." -PercentComplete 0
-    Start-Process -NoNewWindow -FilePath "netsh" -ArgumentList "winsock", "reset" -Wait
-    Start-Process -NoNewWindow -FilePath "netsh" -ArgumentList "winhttp", "reset", "proxy" -Wait
-    Start-Process -NoNewWindow -FilePath "netsh" -ArgumentList "int", "ip", "reset" -Wait
+    Start-Process -NoNewWindow -FilePath "netsh" -ArgumentList @("winsock", "reset") -Wait
+    Start-Process -NoNewWindow -FilePath "netsh" -ArgumentList @("winhttp", "reset", "proxy") -Wait
+    Start-Process -NoNewWindow -FilePath "netsh" -ArgumentList @("int", "ip", "reset") -Wait
     Write-Progress -Id 7 -ParentId 0 -Activity "Resetting WinSock" -Status "Completed" -PercentComplete 100
 
 
@@ -217,7 +217,7 @@
         Write-WinUtilLog -Level "ERROR" -Component "Updates" -Message "Failed to create Windows Update COM object: $_"
         Write-Warning "Failed to create Windows Update COM object: $_"
     }
-    Start-Process -NoNewWindow -FilePath "wuauclt" -ArgumentList "/resetauthorization", "/detectnow"
+    Start-Process -NoNewWindow -FilePath "wuauclt" -ArgumentList @("/resetauthorization", "/detectnow")
     Write-Progress -Id 10 -ParentId 0 -Activity "Forcing discovery" -Status "Completed" -PercentComplete 100
     Write-Progress -Id 0 -Activity "Repairing Windows Update" -Status "Completed" -PercentComplete 100
 

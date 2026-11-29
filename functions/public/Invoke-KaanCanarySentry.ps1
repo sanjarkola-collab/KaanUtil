@@ -1,4 +1,4 @@
-function Invoke-KaanCanarySentry {
+﻿function Invoke-KaanCanarySentry {
     <#
     .SYNOPSIS
         Places decoy files where InfoStealers look and makes Windows log every read of them.

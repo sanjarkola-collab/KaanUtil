@@ -1,4 +1,4 @@
-function Invoke-KaanLiveKernelHud {
+﻿function Invoke-KaanLiveKernelHud {
     <#
     .SYNOPSIS
         Updates real-time kernel telemetry, DPC metrics, timer precision, and security badges.

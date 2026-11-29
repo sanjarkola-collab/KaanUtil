@@ -7,6 +7,7 @@
     param(
         [string[]]$AsrRuleKeys,
         [switch]$DisableLsaProtection,
+        [switch]$IncludeExclusions,
         [switch]$DryRun
     )
 
@@ -41,6 +42,12 @@
         -not $explicitAsrScope
     }
 
+    $restoreExclusions = if ($PSBoundParameters.ContainsKey("IncludeExclusions")) {
+        [bool]$IncludeExclusions
+    } else {
+        -not $explicitAsrScope
+    }
+
     $asrGuids = @()
     foreach ($key in @($AsrRuleKeys | Select-Object -Unique)) {
         if ($asrCatalog.ContainsKey($key)) {
@@ -53,8 +60,19 @@
     # WDigest, LSA ile AYNI islemde (Invoke-KaanEndpointHardening -EnableLsaProtection)
     # degistirildigi icin ayni kapsamda geri alinir; aksi halde UseLogonCredential=0
     # geri alinmadan kalir ve kullanici "geri aldim" sanir.
-    Write-KaanUiLog -Level "INFO" -Component "Hardening" -Message "Kayıtlı endpoint durumu geri yükleniyor (ASR: $($asrGuids.Count), LSA/WDigest: $restoreLsa)..."
-    $result = Restore-KaanEndpointState -AsrGuids $asrGuids -IncludeLsa:$restoreLsa -IncludeWDigest:$restoreLsa -DryRun:$isDryRun
+    Write-KaanUiLog -Level "INFO" -Component "Hardening" -Message "Kayıtlı endpoint durumu geri yükleniyor (ASR: $($asrGuids.Count), LSA/WDigest: $restoreLsa, Exclusions: $restoreExclusions)..."
+    $result = Restore-KaanEndpointState -AsrGuids $asrGuids -IncludeLsa:$restoreLsa -IncludeWDigest:$restoreLsa -IncludeExclusions:$restoreExclusions -DryRun:$isDryRun
+
+    if (($restoreLsa -or -not $explicitAsrScope) -and (Get-Command Restore-KaanPolicyBundle -ErrorAction SilentlyContinue)) {
+        $pnDefault = New-Object psobject
+        $pnDefault | Add-Member -NotePropertyName Path -NotePropertyValue 'HKLM:\SOFTWARE\Policies\Microsoft\Windows NT\Printers\PointAndPrint'
+        $pnDefault | Add-Member -NotePropertyName Name -NotePropertyValue 'RestrictDriverInstallationToAdministrators'
+        $pnDefault | Add-Member -NotePropertyName Type -NotePropertyValue 'DWord'
+        $pnDefault | Add-Member -NotePropertyName Value -NotePropertyValue '__ABSENT__'
+        $pnRestore = Restore-KaanPolicyBundle -BundleName "Endpoint_PrintNightmare" -Defaults @($pnDefault) -Component "Hardening" -DryRun:$isDryRun
+        if ($pnRestore -is [bool] -and -not $pnRestore) { $result = $false }
+    }
+
     if ($result) {
         Write-KaanUiLog -Level "SUCCESS" -Component "Hardening" -Message "Endpoint sertleştirmesi seçili kapsamda geri alındı."
     } else {

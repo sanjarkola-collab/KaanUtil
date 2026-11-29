@@ -171,7 +171,9 @@
                                 if ($Harden -and -not $isDryRun) {
                                     $cleaned = [regex]::Replace($scArgs, '--remote-debugging-port(=|\s*)\d+', '', $regexOptions)
                                     $cleaned = [regex]::Replace($cleaned, '--disable-web-security', '', $regexOptions)
-                                    $cleaned = [regex]::Replace($cleaned, '--load-extension(=|\s*)[^\s]+', '', $regexOptions)
+                                    $cleaned = [regex]::Replace($cleaned, '--load-extension=(?:"[^"]*"|''[^'']*''|\S+)', '', $regexOptions)
+                                    $cleaned = [regex]::Replace($cleaned, '--user-data-dir=(?:"[^"]*"|''[^'']*''|\S+)', '', $regexOptions)
+                                    $cleaned = [regex]::Replace($cleaned, '\s{2,}', ' ', $regexOptions)
                                     # The original goes on record first; without it the undo could not put a
                                     # developer's own debugging shortcut back, so the shortcut is left alone
                                     if (Save-KaanBrowserShortcutArguments -LinkPath $lnk.FullName -Arguments $scArgs) {
@@ -185,7 +187,7 @@
                             }
                         }
                     } catch {
-                        # Yalnizca erisilemeyen kisayollari atla
+                        Write-KaanUiLog -Level DEBUG -Component "BrowserShield" -Message "Suppressed error: $($_.Exception.Message)"
                     }
                 }
             }
@@ -227,6 +229,10 @@
             @{ Path = "HKLM:\SOFTWARE\Policies\BraveSoftware\Brave"; Name = "ApplicationBoundEncryptionEnabled"; Type = "DWord"; Value = 1 }
         )
         $hardenResult = Set-KaanPolicyBundle -BundleName "Browser_SessionShield" -Values $bundleValues -Component "BrowserShield" -DryRun:$isDryRun
+        if ($hardenResult -is [bool] -and -not $hardenResult) {
+            Write-KaanUiLog -Level "ERROR" -Component "BrowserShield" -Message "Tarayici oturum ve App-Bound Encryption kalkani uygulanamadi."
+            return $false
+        }
         if ($hardenResult) {
             Write-KaanUiLog -Level "SUCCESS" -Component "BrowserShield" -Message "Tarayici oturum ve App-Bound Encryption kalkani basariyla devreye alindi."
         }

@@ -106,8 +106,8 @@
             }
         }
         "appspanel" {
-            $sync.ItemsControl = Initialize-InstallAppArea -TargetElement $TargetGridName
-            Initialize-InstallCategoryAppList -TargetElement $sync.ItemsControl -Apps $sync.configs.applicationsHashtable
+            $sync.ItemsControl = Initialize-WPFInstallAppArea -TargetElement $TargetGridName
+            Initialize-WPFInstallCategoryAppList -TargetElement $sync.ItemsControl -Apps $sync.configs.applicationsHashtable
         }
         default {
             Write-Output "$TargetGridName not yet implemented"

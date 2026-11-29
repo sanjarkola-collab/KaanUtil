@@ -114,30 +114,36 @@ function Update-KaanSecurityHudUi {
     } -ScriptBlock {
         param($Badges, $SummaryText)
 
+        $syncRef = if (Test-Path 'variable:sync') { $sync } elseif (Test-Path 'variable:global:sync') { $global:sync } else { $null }
+        $form = if ($null -ne $syncRef -and ($syncRef -is [System.Collections.IDictionary])) { $syncRef['Form'] } elseif ($null -ne $syncRef -and $null -ne $syncRef.PSObject.Properties['Form']) { $syncRef.Form } else { $null }
+
         $brush = {
             param([string]$Key, [string]$Fallback)
-            $resource = if ($null -ne $sync.Form) { $sync.Form.TryFindResource($Key) } else { $null }
+            $resource = if ($null -ne $form) { $form.TryFindResource($Key) } else { $null }
             if ($resource -is [System.Windows.Media.Brush]) { return $resource }
             return [System.Windows.Media.BrushConverter]::new().ConvertFromString($Fallback)
         }
 
-        foreach ($badge in @($Badges)) {
-            $color = switch ($badge.State) {
-                'Ok' { & $brush 'SuccessGlowColor' '#10B981' }
-                'Bad' { & $brush 'DangerGlowColor' '#EF4444' }
-                default { & $brush 'MutedForegroundColor' '#9CA3AF' }
+        if ($null -ne $syncRef -and ($syncRef -is [System.Collections.IDictionary])) {
+            foreach ($badge in @($Badges)) {
+                $color = switch ($badge.State) {
+                    'Ok' { & $brush 'SuccessGlowColor' '#10B981' }
+                    'Bad' { & $brush 'DangerGlowColor' '#EF4444' }
+                    default { & $brush 'MutedForegroundColor' '#9CA3AF' }
+                }
+                $dot = $syncRef["WPFSecurityHud$($badge.Key)Dot"]
+                $text = $syncRef["WPFSecurityHud$($badge.Key)Text"]
+                $border = $syncRef["WPFSecurityHud$($badge.Key)Badge"]
+                if ($null -ne $dot) { $dot.Fill = $color }
+                if ($null -ne $text) { $text.Text = $badge.Text }
+                if ($null -ne $border) {
+                    $border.BorderBrush = $color
+                    $border.ToolTip = $badge.Tip
+                }
             }
-            $dot = $sync["WPFSecurityHud$($badge.Key)Dot"]
-            $text = $sync["WPFSecurityHud$($badge.Key)Text"]
-            $border = $sync["WPFSecurityHud$($badge.Key)Badge"]
-            if ($null -ne $dot) { $dot.Fill = $color }
-            if ($null -ne $text) { $text.Text = $badge.Text }
-            if ($null -ne $border) {
-                $border.BorderBrush = $color
-                $border.ToolTip = $badge.Tip
-            }
+            $hudSummary = $syncRef['WPFSecurityHudSummary']
+            if ($null -ne $hudSummary) { $hudSummary.Text = $SummaryText }
         }
-        if ($null -ne $sync.WPFSecurityHudSummary) { $sync.WPFSecurityHudSummary.Text = $SummaryText }
     }
 }
 
@@ -156,32 +162,45 @@ function Update-KaanSecurityHudPanel {
     [CmdletBinding()]
     param([switch]$Force)
 
-    if ($null -eq $sync) { return }
-    # A window without the panel in it (yet): nothing to draw into, so nothing is measured
-    if ($null -ne $sync.Form -and $null -eq $sync.WPFSecurityHudPanel) { return }
-    if ($sync.KaanSecurityHudBusy -eq $true) { return }
-    $last = $sync.KaanSecurityHudAt
+    $syncRef = if (Test-Path 'variable:sync') { $sync } elseif (Test-Path 'variable:global:sync') { $global:sync } else { $null }
+    if ($null -eq $syncRef) { return }
+    $isDict = $syncRef -is [System.Collections.IDictionary]
+    $form = if ($isDict) { $syncRef['Form'] } elseif ($null -ne $syncRef.PSObject.Properties['Form']) { $syncRef.Form } else { $null }
+    $hudPanel = if ($isDict) { $syncRef['WPFSecurityHudPanel'] } elseif ($null -ne $syncRef.PSObject.Properties['WPFSecurityHudPanel']) { $syncRef.WPFSecurityHudPanel } else { $null }
+    if ($null -ne $form -and $null -eq $hudPanel) { return }
+    $busy = if ($isDict) { $syncRef['KaanSecurityHudBusy'] } elseif ($null -ne $syncRef.PSObject.Properties['KaanSecurityHudBusy']) { $syncRef.KaanSecurityHudBusy } else { $null }
+    if ($busy -eq $true) { return }
+    $last = if ($isDict) { $syncRef['KaanSecurityHudAt'] } elseif ($null -ne $syncRef.PSObject.Properties['KaanSecurityHudAt']) { $syncRef.KaanSecurityHudAt } else { $null }
     if (-not $Force -and $last -is [datetime] -and ((Get-Date) - $last).TotalSeconds -lt 60) { return }
 
-    $sync.KaanSecurityHudBusy = $true
-    if ($null -ne $sync.WPFSecurityHudSummary) {
+    if ($isDict) { $syncRef['KaanSecurityHudBusy'] = $true } else { $syncRef.KaanSecurityHudBusy = $true }
+    $hudSummary = if ($isDict) { $syncRef['WPFSecurityHudSummary'] } elseif ($null -ne $syncRef.PSObject.Properties['WPFSecurityHudSummary']) { $syncRef.WPFSecurityHudSummary } else { $null }
+    if ($null -ne $hudSummary) {
         Invoke-WPFUIThread -Async -ScriptBlock {
-            if ($null -ne $sync.WPFSecurityHudSummary) { $sync.WPFSecurityHudSummary.Text = 'Kalkanlar okunuyor...' }
+            $s = if (Test-Path 'variable:sync') { $sync } elseif (Test-Path 'variable:global:sync') { $global:sync } else { $null }
+            $summary = if ($null -ne $s -and ($s -is [System.Collections.IDictionary])) { $s['WPFSecurityHudSummary'] } elseif ($null -ne $s -and $null -ne $s.PSObject.Properties['WPFSecurityHudSummary']) { $s.WPFSecurityHudSummary } else { $null }
+            if ($null -ne $summary) { $summary.Text = 'Kalkanlar okunuyor...' }
         }
     }
     try {
-        Invoke-WPFRunspace -ScriptBlock {
+        $handle = Invoke-WPFRunspace -ScriptBlock {
             try {
+                $s = if (Test-Path 'variable:sync') { $sync } elseif (Test-Path 'variable:global:sync') { $global:sync } else { $null }
                 $state = ConvertTo-KaanSecurityHudState -Snapshot (Get-KaanSecurityHudSnapshot)
-                $sync.KaanSecurityHudAt = Get-Date
+                if ($null -ne $s -and ($s -is [System.Collections.IDictionary])) { $s['KaanSecurityHudAt'] = Get-Date } elseif ($null -ne $s) { $s.KaanSecurityHudAt = Get-Date }
                 Update-KaanSecurityHudUi -State $state | Out-Null
             } finally {
-                $sync.KaanSecurityHudBusy = $false
+                $s = if (Test-Path 'variable:sync') { $sync } elseif (Test-Path 'variable:global:sync') { $global:sync } else { $null }
+                if ($null -ne $s -and ($s -is [System.Collections.IDictionary])) { $s['KaanSecurityHudBusy'] = $false } elseif ($null -ne $s) { $s.KaanSecurityHudBusy = $false }
             }
-        } | Out-Null
+        }
+        $isShuttingDown = if ($isDict) { $syncRef['ShuttingDown'] -eq $true } elseif ($null -ne $syncRef.PSObject.Properties['ShuttingDown']) { $syncRef.ShuttingDown -eq $true } else { $false }
+        if ($null -eq $handle -and $isShuttingDown) {
+            if ($isDict) { $syncRef['KaanSecurityHudBusy'] = $false } else { $syncRef.KaanSecurityHudBusy = $false }
+        }
     } catch {
         # The worker never started, so its finally will not release the flag
-        $sync.KaanSecurityHudBusy = $false
+        if ($isDict) { $syncRef['KaanSecurityHudBusy'] = $false } else { $syncRef.KaanSecurityHudBusy = $false }
         Write-KaanUiLog -Level "WARN" -Component "SecurityHud" -Message "Canli guvenlik paneli yenilenemedi: $($_.Exception.Message)"
     }
 }

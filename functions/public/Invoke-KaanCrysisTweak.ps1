@@ -229,6 +229,13 @@ function Invoke-KaanCrysisTweak {
         "WPFTweaksAppAiFeatures" {
             if (-not (Set-KaanAppAiFeatureState -Undo:$Undo -DryRun:$isDryRun)) { return $false }
         }
+        "WPFTweaksRecallAiDisable" {
+            if ($Undo) {
+                if (-not (Undo-KaanRecallShield -DryRun:$isDryRun)) { return $false }
+            } else {
+                if (-not (Invoke-KaanRecallShield -DryRun:$isDryRun)) { return $false }
+            }
+        }
         "WPFTweaksOfgbAds" {
             if (-not (Set-KaanWindowsAdsState -Undo:$Undo -DryRun:$isDryRun)) { return $false }
         }

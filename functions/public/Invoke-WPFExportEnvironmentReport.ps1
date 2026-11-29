@@ -1,4 +1,4 @@
-function Invoke-WPFExportEnvironmentReport {
+﻿function Invoke-WPFExportEnvironmentReport {
     <#
     .SYNOPSIS
         Exports an allowlisted, read-only environment report as JSON, with an optional bundle of

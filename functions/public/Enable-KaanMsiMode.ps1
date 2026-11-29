@@ -7,7 +7,7 @@
     #>
     [CmdletBinding()]
     param(
-        [string[]]$Categories = @('GPU', 'Network', 'USB'),
+        [string[]]$Categories = @('GPU', 'Network'),
         [string[]]$DeviceIds,
         [ValidateSet('High', 'Normal', 'Undefined')][string]$Priority = 'High',
         # MessageNumberLimit: kac MSI-X mesaj vektoru ayrilacagi.
@@ -107,29 +107,68 @@
         }
     }
 
-    # ILK YEDEK KAZANIR (Kural 4). Ayni islem IKINCI kez uygulanirsa, o anda
-    # okunan "onceki" degerler ARTIK BIZIM YAZDIGIMIZ degerlerdir. Yeni bir yedek
-    # yazmak gercek Windows orijinalini iceren ilk yedegin uzerine daha YENI bir
-    # dosya koyar; Restore-KaanMsiMode en yeniyi sectigi icin geri alma
-    # DEGISTIRILMIS durumu yukler ve sessizce NO-OP olur (olculdu).
-    # Set-KaanPolicyBundle ayni sozlesmeyi kayit defteri demetleri icin uyguluyordu.
-    $existingMsiBackup = Get-KaanOriginalBackupFile -BackupDirectory $backupDir -Filter 'MsiState_*.json'
-    if ($existingMsiBackup -and -not $isDryRun) {
-        Write-KaanUiLog -Level "INFO" -Component "MSI" -Message "Orijinal MSI durum yedegi korunuyor (yenisi YAZILMADI): $($existingMsiBackup.Name)"
+    # ILK YEDEK KAZANIR (Kural 4) + Artimli guvenilir yedekleme.
+    $canUseTrustedRoot = [bool](Get-Command -Name Get-KaanBackupRoot -ErrorAction SilentlyContinue) -and
+                         [bool](Get-Command -Name Get-KaanTrustedBackupFile -ErrorAction SilentlyContinue) -and
+                         (-not ($sync -and $sync.winutildir -and $sync.winutildir -like '*TestDrive*'))
+    $existingMsiBackup = if ($canUseTrustedRoot) {
+        Get-KaanTrustedBackupFile -Filter 'MsiState_*.json' -Component "MSI"
+    } else {
+        Get-KaanOriginalBackupFile -BackupDirectory $backupDir -Filter 'MsiState_*.json'
     }
-    elseif (-not $isDryRun) {
-        try {
-            $stateList.ToArray() | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $backupJsonPath -Encoding UTF8 -ErrorAction Stop
-            [IO.File]::WriteAllText($backupRegPath, $regBuilder.ToString(), [Text.Encoding]::Unicode)
-            Write-KaanUiLog -Level "INFO" -Component "MSI" -Message "MSI durumu yedeklendi: $backupJsonPath"
-        } catch {
-            # Kural 4: yedek yoksa MSI degisikligi GERI ALINAMAZ. Onceki surum
-            # yalnizca WARN loglayip devam ediyordu; Restore-KaanMsiMode ise yedek
-            # bulamayinca $false donuyor - yani kullanici MSI modunu acmis ama bir
-            # daha kapatamiyor durumda kaliyordu. Set-KaanPolicyBundle ile ayni
-            # sozlesme: yedek alinamazsa degisiklik IPTAL.
-            Write-KaanUiLog -Level "ERROR" -Component "MSI" -Message "MSI yedegi kaydedilemedi, degisiklik IPTAL edildi: $($_.Exception.Message)"
-            return $false
+
+    if (-not $isDryRun) {
+        $useTrustedSave = $canUseTrustedRoot -and
+                          [bool](Get-Command -Name Save-KaanTrustedBackupFile -ErrorAction SilentlyContinue) -and
+                          [bool](Get-Command -Name Set-KaanSecureDirectory -ErrorAction SilentlyContinue)
+        if ($existingMsiBackup) {
+            $trustedExisting = $true
+            if (Get-Command -Name Test-KaanTrustedStateFile -ErrorAction SilentlyContinue) {
+                $trustedExisting = (Test-KaanTrustedStateFile -Path $existingMsiBackup.FullName)
+            }
+            if ($trustedExisting) {
+                try {
+                    $parsed = Get-Content -LiteralPath $existingMsiBackup.FullName -Raw -Encoding UTF8 | ConvertFrom-Json -ErrorAction Stop
+                    $existingArr = @($parsed)
+                    $existingIds = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
+                    foreach ($e in $existingArr) { if ($e.DeviceID) { [void]$existingIds.Add([string]$e.DeviceID) } }
+                    $newEntries = @($stateList | Where-Object { -not $existingIds.Contains([string]$_.DeviceID) })
+                    if ($newEntries.Count -gt 0) {
+                        $merged = @($existingArr) + @($newEntries)
+                        $mergedJson = $merged | ConvertTo-Json -Depth 5
+                        if ($useTrustedSave) {
+                            $null = Save-KaanTrustedBackupFile -Name $existingMsiBackup.Name -Content $mergedJson -Replaces $existingMsiBackup -Component "MSI"
+                        } else {
+                            [System.IO.File]::WriteAllText($existingMsiBackup.FullName, $mergedJson, (New-Object System.Text.UTF8Encoding($false)))
+                        }
+                        Write-KaanUiLog -Level "INFO" -Component "MSI" -Message "Orijinal MSI yedegine $($newEntries.Count) yeni aygit eklendi: $($existingMsiBackup.Name)"
+                    } else {
+                        Write-KaanUiLog -Level "INFO" -Component "MSI" -Message "Orijinal MSI durum yedegi korunuyor (yenisi YAZILMADI): $($existingMsiBackup.Name)"
+                    }
+                } catch {
+                    Write-KaanUiLog -Level "WARN" -Component "MSI" -Message "Mevcut MSI yedegi guncellenemedi ($($_.Exception.Message)); korundu."
+                }
+            } else {
+                Write-KaanUiLog -Level "WARN" -Component "MSI" -Message "Guvenilmeyen MSI yedegi yok sayildi: $($existingMsiBackup.FullName)"
+                $existingMsiBackup = $null
+            }
+        }
+
+        if (-not $existingMsiBackup) {
+            try {
+                $jsonContent = $stateList.ToArray() | ConvertTo-Json -Depth 5
+                if ($useTrustedSave) {
+                    $savedJsonPath = Save-KaanTrustedBackupFile -Name "MsiState_$timestamp.json" -Content $jsonContent -Component "MSI"
+                    $backupRegPath = Join-Path (Split-Path -Parent $savedJsonPath) "MsiState_$timestamp.reg"
+                } else {
+                    $jsonContent | Set-Content -LiteralPath $backupJsonPath -Encoding UTF8 -ErrorAction Stop
+                }
+                [IO.File]::WriteAllText($backupRegPath, $regBuilder.ToString(), [Text.Encoding]::Unicode)
+                Write-KaanUiLog -Level "INFO" -Component "MSI" -Message "MSI durumu yedeklendi: $backupJsonPath"
+            } catch {
+                Write-KaanUiLog -Level "ERROR" -Component "MSI" -Message "MSI yedegi kaydedilemedi, degisiklik IPTAL edildi: $($_.Exception.Message)"
+                return $false
+            }
         }
     }
 

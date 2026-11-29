@@ -17,8 +17,9 @@
         TotalRulesConfigured = 0
         BlockModeCount = 0
         AuditModeCount = 0
-        DisabledCount = 0
-        RecentEvents = @()
+        WarnModeCount  = 0
+        DisabledCount  = 0
+        RecentEvents   = @()
     }
 
     try {
@@ -32,6 +33,7 @@
                 $act = if ($i -lt $actions.Count) { [int]$actions[$i] } else { 0 }
                 if ($act -eq 1) { $report.BlockModeCount++ }
                 elseif ($act -eq 2) { $report.AuditModeCount++ }
+                elseif ($act -eq 6) { $report.WarnModeCount++ }
                 else { $report.DisabledCount++ }
             }
         }
@@ -59,7 +61,7 @@
         }
     } catch { Write-KaanUiLog -Level "WARN" -Component "AsrStatus" -Message "Defender operasyonel olay gunlugu okunamadi: $($_.Exception.Message)" }
 
-    Write-KaanUiLog -Level "INFO" -Component "ASR" -Message "ASR Durumu: $($report.BlockModeCount) Engelleme, $($report.AuditModeCount) Denetim, $($report.RecentEvents.Count) Son Olay."
+    Write-KaanUiLog -Level "INFO" -Component "ASR" -Message "ASR Durumu: $($report.BlockModeCount) Engelleme, $($report.AuditModeCount) Denetim, $($report.WarnModeCount) Uyari, $($report.DisabledCount) Kapali, $($report.RecentEvents.Count) Son Olay."
 
     return $report
 }

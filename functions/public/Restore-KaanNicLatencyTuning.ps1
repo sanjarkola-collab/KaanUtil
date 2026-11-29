@@ -14,8 +14,7 @@
     [CmdletBinding()]
     param(
         [switch]$DryRun,
-        [string]$StatePath = "$env:ProgramData\KaanToolbox\state
-ic-latency.json"
+        [string]$StatePath = (Join-Path "$env:ProgramData\KaanToolbox\state" "nic-latency.json")
     )
 
     return (Set-KaanNicLatencyTuning -Undo -DryRun:$DryRun -StatePath:$StatePath)

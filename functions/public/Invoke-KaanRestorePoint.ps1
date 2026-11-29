@@ -1,4 +1,4 @@
-function Invoke-KaanRestorePoint {
+﻿function Invoke-KaanRestorePoint {
     <#
     .SYNOPSIS
         Creates a Windows System Restore Point with automated 24-hour throttling override.

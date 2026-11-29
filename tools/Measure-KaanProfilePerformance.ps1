@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     Measures how long the KaanUtil PowerShell profile takes to load and to give back a prompt.
 .DESCRIPTION

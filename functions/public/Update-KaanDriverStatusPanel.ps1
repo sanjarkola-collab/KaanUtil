@@ -16,15 +16,21 @@
 
     $online = $false
     if (-not $ForcedOffline) {
-        $client = New-Object System.Net.Sockets.TcpClient
-        try {
-            $attempt = $client.BeginConnect('1.1.1.1', 53, $null, $null)
-            $online = $attempt.AsyncWaitHandle.WaitOne($TimeoutMs) -and $client.Connected
-            if ($online) { $client.EndConnect($attempt) }
-        } catch {
-            $online = $false
-        } finally {
-            $client.Close()
+        foreach ($endpoint in @(@{ Host = 'www.catalog.update.microsoft.com'; Port = 443 }, @{ Host = '1.1.1.1'; Port = 443 })) {
+            $client = New-Object System.Net.Sockets.TcpClient
+            try {
+                $attempt = $client.BeginConnect($endpoint.Host, $endpoint.Port, $null, $null)
+                $connected = $attempt.AsyncWaitHandle.WaitOne($TimeoutMs) -and $client.Connected
+                if ($connected) {
+                    $client.EndConnect($attempt)
+                    $online = $true
+                    break
+                }
+            } catch {
+                $online = $false
+            } finally {
+                $client.Close()
+            }
         }
     }
 
@@ -121,59 +127,68 @@ function Update-KaanDriverStatusUi {
     } -ScriptBlock {
         param($Online, $NetworkText, $SummaryText, $MoreText, $TimeText, $Chips, $HasProblems)
 
+        $syncRef = if (Test-Path 'variable:sync') { $sync } elseif (Test-Path 'variable:global:sync') { $global:sync } else { $null }
+        $form = if ($null -ne $syncRef -and ($syncRef -is [System.Collections.IDictionary])) { $syncRef['Form'] } elseif ($null -ne $syncRef -and $null -ne $syncRef.PSObject.Properties['Form']) { $syncRef.Form } else { $null }
+
         $brush = {
             param([string]$Key, [string]$Fallback)
-            $resource = if ($null -ne $sync.Form) { $sync.Form.TryFindResource($Key) } else { $null }
+            $resource = if ($null -ne $form) { $form.TryFindResource($Key) } else { $null }
             if ($resource -is [System.Windows.Media.Brush]) { return $resource }
             return [System.Windows.Media.BrushConverter]::new().ConvertFromString($Fallback)
         }
 
-        if ($null -ne $sync.WPFDriverNetDot) {
-            $sync.WPFDriverNetDot.Fill = if ($Online) { & $brush 'SuccessGlowColor' '#10B981' } else { & $brush 'WarningGlowColor' '#F59E0B' }
-        }
-        if ($null -ne $sync.WPFDriverNetText) { $sync.WPFDriverNetText.Text = $NetworkText }
-        if ($null -ne $sync.WPFDriverSummary) { $sync.WPFDriverSummary.Text = "$SummaryText  ·  $TimeText" }
-        if ($null -ne $sync.WPFDriverRepairNow) { $sync.WPFDriverRepairNow.IsEnabled = [bool]$HasProblems }
+        if ($null -ne $syncRef -and ($syncRef -is [System.Collections.IDictionary])) {
+            $netDot = $syncRef['WPFDriverNetDot']
+            if ($null -ne $netDot) {
+                $netDot.Fill = if ($Online) { & $brush 'SuccessGlowColor' '#10B981' } else { & $brush 'WarningGlowColor' '#F59E0B' }
+            }
+            $netText = $syncRef['WPFDriverNetText']
+            if ($null -ne $netText) { $netText.Text = $NetworkText }
+            $summary = $syncRef['WPFDriverSummary']
+            if ($null -ne $summary) { $summary.Text = "$SummaryText  ·  $TimeText" }
+            $repairNow = $syncRef['WPFDriverRepairNow']
+            if ($null -ne $repairNow) { $repairNow.IsEnabled = [bool]$HasProblems }
 
-        $list = $sync.WPFDriverDeviceList
-        if ($null -eq $list) { return }
-        $list.Children.Clear()
-        foreach ($chip in @($Chips)) {
-            $border = New-Object System.Windows.Controls.Border
-            $border.CornerRadius = [System.Windows.CornerRadius]::new(6)
-            $border.Padding = [System.Windows.Thickness]::new(10, 5, 10, 5)
-            $border.Margin = [System.Windows.Thickness]::new(0, 6, 6, 0)
-            $border.BorderThickness = [System.Windows.Thickness]::new(1)
-            $border.Background = & $brush 'ChipInactiveColor' '#1F2937'
-            $border.BorderBrush = if ($chip.Missing) { & $brush 'WarningGlowColor' '#F59E0B' } else { & $brush 'CardBorderColor' '#1F2937' }
+            $list = $syncRef['WPFDriverDeviceList']
+            if ($null -eq $list) { return }
+            $list.Children.Clear()
+            foreach ($chip in @($Chips)) {
+                $border = New-Object System.Windows.Controls.Border
+                $border.CornerRadius = [System.Windows.CornerRadius]::new(6)
+                $border.Padding = [System.Windows.Thickness]::new(10, 5, 10, 5)
+                $border.Margin = [System.Windows.Thickness]::new(0, 6, 6, 0)
+                $border.BorderThickness = [System.Windows.Thickness]::new(1)
+                $border.Background = & $brush 'ChipInactiveColor' '#1F2937'
+                $border.BorderBrush = if ($chip.Missing) { & $brush 'WarningGlowColor' '#F59E0B' } else { & $brush 'CardBorderColor' '#1F2937' }
 
-            $stack = New-Object System.Windows.Controls.StackPanel
-            $name = New-Object System.Windows.Controls.TextBlock
-            # The window's TextBlock style paints a background; a chip's text sits on the chip
-            $name.Background = [System.Windows.Media.Brushes]::Transparent
-            $name.Text = $chip.Name
-            $name.FontWeight = [System.Windows.FontWeights]::SemiBold
-            $name.MaxWidth = 260
-            $name.TextTrimming = [System.Windows.TextTrimming]::CharacterEllipsis
-            $name.Foreground = & $brush 'MainForegroundColor' '#F7F7F7'
-            $detail = New-Object System.Windows.Controls.TextBlock
-            $detail.Background = [System.Windows.Media.Brushes]::Transparent
-            $detail.Text = $chip.Detail
-            $detail.FontSize = 11
-            $detail.Foreground = & $brush 'MutedForegroundColor' '#9CA3AF'
-            [void]$stack.Children.Add($name)
-            [void]$stack.Children.Add($detail)
-            $border.Child = $stack
-            $border.ToolTip = "$($chip.Name)`n$($chip.Detail)"
-            [void]$list.Children.Add($border)
-        }
-        if (-not [string]::IsNullOrEmpty($MoreText)) {
-            $more = New-Object System.Windows.Controls.TextBlock
-            $more.Background = [System.Windows.Media.Brushes]::Transparent
-            $more.Text = $MoreText
-            $more.Margin = [System.Windows.Thickness]::new(4, 12, 0, 0)
-            $more.Foreground = & $brush 'MutedForegroundColor' '#9CA3AF'
-            [void]$list.Children.Add($more)
+                $stack = New-Object System.Windows.Controls.StackPanel
+                $name = New-Object System.Windows.Controls.TextBlock
+                # The window's TextBlock style paints a background; a chip's text sits on the chip
+                $name.Background = [System.Windows.Media.Brushes]::Transparent
+                $name.Text = $chip.Name
+                $name.FontWeight = [System.Windows.FontWeights]::SemiBold
+                $name.MaxWidth = 260
+                $name.TextTrimming = [System.Windows.TextTrimming]::CharacterEllipsis
+                $name.Foreground = & $brush 'MainForegroundColor' '#F7F7F7'
+                $detail = New-Object System.Windows.Controls.TextBlock
+                $detail.Background = [System.Windows.Media.Brushes]::Transparent
+                $detail.Text = $chip.Detail
+                $detail.FontSize = 11
+                $detail.Foreground = & $brush 'MutedForegroundColor' '#9CA3AF'
+                [void]$stack.Children.Add($name)
+                [void]$stack.Children.Add($detail)
+                $border.Child = $stack
+                $border.ToolTip = "$($chip.Name)`n$($chip.Detail)"
+                [void]$list.Children.Add($border)
+            }
+            if (-not [string]::IsNullOrEmpty($MoreText)) {
+                $more = New-Object System.Windows.Controls.TextBlock
+                $more.Background = [System.Windows.Media.Brushes]::Transparent
+                $more.Text = $MoreText
+                $more.Margin = [System.Windows.Thickness]::new(4, 12, 0, 0)
+                $more.Foreground = & $brush 'MutedForegroundColor' '#9CA3AF'
+                [void]$list.Children.Add($more)
+            }
         }
     }
 }
@@ -195,32 +210,46 @@ function Update-KaanDriverStatusPanel {
     [CmdletBinding()]
     param([switch]$Force)
 
-    if ($null -eq $sync) { return }
-    # A window without the panel in it (yet): nothing to draw into, so nothing is measured
-    if ($null -ne $sync.Form -and $null -eq $sync.WPFDriverStatusPanel) { return }
-    if ($sync.KaanDriverStatusBusy -eq $true) { return }
-    $last = $sync.KaanDriverStatusAt
+    $syncRef = if (Test-Path 'variable:sync') { $sync } elseif (Test-Path 'variable:global:sync') { $global:sync } else { $null }
+    if ($null -eq $syncRef) { return }
+    $isDict = $syncRef -is [System.Collections.IDictionary]
+    $form = if ($isDict) { $syncRef['Form'] } elseif ($null -ne $syncRef.PSObject.Properties['Form']) { $syncRef.Form } else { $null }
+    $driverPanel = if ($isDict) { $syncRef['WPFDriverStatusPanel'] } elseif ($null -ne $syncRef.PSObject.Properties['WPFDriverStatusPanel']) { $syncRef.WPFDriverStatusPanel } else { $null }
+    if ($null -ne $form -and $null -eq $driverPanel) { return }
+    $busy = if ($isDict) { $syncRef['KaanDriverStatusBusy'] } elseif ($null -ne $syncRef.PSObject.Properties['KaanDriverStatusBusy']) { $syncRef.KaanDriverStatusBusy } else { $null }
+    if ($busy -eq $true) { return }
+    $last = if ($isDict) { $syncRef['KaanDriverStatusAt'] } elseif ($null -ne $syncRef.PSObject.Properties['KaanDriverStatusAt']) { $syncRef.KaanDriverStatusAt } else { $null }
     if (-not $Force -and $last -is [datetime] -and ((Get-Date) - $last).TotalSeconds -lt 60) { return }
 
-    $sync.KaanDriverStatusBusy = $true
-    if ($null -ne $sync.WPFDriverSummary) {
+    if ($isDict) { $syncRef['KaanDriverStatusBusy'] = $true } else { $syncRef.KaanDriverStatusBusy = $true }
+    $driverSummary = if ($isDict) { $syncRef['WPFDriverSummary'] } elseif ($null -ne $syncRef.PSObject.Properties['WPFDriverSummary']) { $syncRef.WPFDriverSummary } else { $null }
+    if ($null -ne $driverSummary) {
         Invoke-WPFUIThread -Async -ScriptBlock {
-            if ($null -ne $sync.WPFDriverSummary) { $sync.WPFDriverSummary.Text = 'Aygıtlar taranıyor...' }
+            $s = if (Test-Path 'variable:sync') { $sync } elseif (Test-Path 'variable:global:sync') { $global:sync } else { $null }
+            $summary = if ($null -ne $s -and ($s -is [System.Collections.IDictionary])) { $s['WPFDriverSummary'] } elseif ($null -ne $s -and $null -ne $s.PSObject.Properties['WPFDriverSummary']) { $s.WPFDriverSummary } else { $null }
+            if ($null -ne $summary) { $summary.Text = 'Aygıtlar taranıyor...' }
         }
     }
     try {
-        Invoke-WPFRunspace -ScriptBlock {
+        $handle = Invoke-WPFRunspace -ScriptBlock {
             try {
-                $snapshot = Get-KaanDriverStatusSnapshot -ForcedOffline:($sync.Offline -eq $true)
-                $sync.KaanDriverStatusAt = Get-Date
+                $s = if (Test-Path 'variable:sync') { $sync } elseif (Test-Path 'variable:global:sync') { $global:sync } else { $null }
+                $isOffline = if ($null -ne $s -and ($s -is [System.Collections.IDictionary])) { $s['Offline'] -eq $true } elseif ($null -ne $s -and $null -ne $s.PSObject.Properties['Offline']) { $s.Offline -eq $true } else { $false }
+                $snapshot = Get-KaanDriverStatusSnapshot -ForcedOffline:$isOffline
+                if ($null -ne $s -and ($s -is [System.Collections.IDictionary])) { $s['KaanDriverStatusAt'] = Get-Date } elseif ($null -ne $s) { $s.KaanDriverStatusAt = Get-Date }
                 Update-KaanDriverStatusUi -Snapshot $snapshot | Out-Null
             } finally {
-                $sync.KaanDriverStatusBusy = $false
+                $s = if (Test-Path 'variable:sync') { $sync } elseif (Test-Path 'variable:global:sync') { $global:sync } else { $null }
+                if ($null -ne $s -and ($s -is [System.Collections.IDictionary])) { $s['KaanDriverStatusBusy'] = $false } elseif ($null -ne $s) { $s.KaanDriverStatusBusy = $false }
             }
-        } | Out-Null
+        }
+        $isShuttingDown = if ($isDict) { $syncRef['ShuttingDown'] -eq $true } elseif ($null -ne $syncRef.PSObject.Properties['ShuttingDown']) { $syncRef.ShuttingDown -eq $true } else { $false }
+        if ($null -eq $handle -and $isShuttingDown) {
+            if ($isDict) { $syncRef['KaanDriverStatusBusy'] = $false } else { $syncRef.KaanDriverStatusBusy = $false }
+        }
     } catch {
         # The worker never started, so its finally will not release the flag
-        $sync.KaanDriverStatusBusy = $false
+        if ($isDict) { $syncRef['KaanDriverStatusBusy'] = $false } else { $syncRef.KaanDriverStatusBusy = $false }
         Write-KaanUiLog -Level "WARN" -Component "DriverManager" -Message "Surucu durum paneli yenilenemedi: $($_.Exception.Message)"
     }
 }

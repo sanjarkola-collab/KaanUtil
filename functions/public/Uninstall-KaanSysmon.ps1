@@ -31,13 +31,40 @@
     }
 
     if ($sysmonExePath -and (Test-Path -LiteralPath $sysmonExePath)) {
+        $sig = $null
         try {
-            $p = Start-Process -FilePath $sysmonExePath -ArgumentList "-u" -Wait -NoNewWindow -PassThru
-            if ($p.ExitCode -eq 0) {
-                Write-KaanUiLog -Level "SUCCESS" -Component "Sysmon" -Message "Sysmon başarıyla sistemden kaldırıldı."
-                return $true
+            $sig = Get-AuthenticodeSignature -LiteralPath $sysmonExePath -ErrorAction Stop
+        } catch {
+            $sig = $null
+        }
+        $isMicrosoftSigned = $false
+        if ($null -ne $sig -and $sig.Status -eq 'Valid' -and $null -ne $sig.SignerCertificate) {
+            $organization = $null
+            if ($sig.SignerCertificate.SubjectName) {
+                $dn = $sig.SignerCertificate.SubjectName.Decode([System.Security.Cryptography.X509Certificates.X500DistinguishedNameFlags]::UseNewLines)
+                foreach ($rdn in ($dn -split "`r?`n")) {
+                    if ($rdn.StartsWith('O=', [StringComparison]::OrdinalIgnoreCase)) {
+                        $organization = $rdn.Substring(2).Trim().Trim('"')
+                    }
+                }
             }
-        } catch { Write-KaanUiLog -Level "WARN" -Component "Sysmon" -Message "Sysmon kaldirma islemi basarisiz: $($_.Exception.Message)" }
+            if ([string]::Equals($organization, 'Microsoft Corporation', [StringComparison]::OrdinalIgnoreCase) -or
+                ([string]::IsNullOrWhiteSpace($organization) -and [string]$sig.SignerCertificate.Subject -match '(?:^|,\s*)O=("?)Microsoft Corporation\1(?:,|$)')) {
+                $isMicrosoftSigned = $true
+            }
+        }
+
+        if (-not $isMicrosoftSigned) {
+            Write-KaanUiLog -Level "WARN" -Component "Sysmon" -Message "Sysmon ikilisinin Microsoft imzasi dogrulanamadi; dogrudan calistirilmadi, sc.exe yedek yoluna geciliyor: $sysmonExePath"
+        } else {
+            try {
+                $p = Start-Process -FilePath $sysmonExePath -ArgumentList @('-accepteula', '-u') -Wait -NoNewWindow -PassThru
+                if ($p.ExitCode -eq 0) {
+                    Write-KaanUiLog -Level "SUCCESS" -Component "Sysmon" -Message "Sysmon başarıyla sistemden kaldırıldı."
+                    return $true
+                }
+            } catch { Write-KaanUiLog -Level "WARN" -Component "Sysmon" -Message "Sysmon kaldirma islemi basarisiz: $($_.Exception.Message)" }
+        }
     }
 
     # Alternatif: servis ve surucu sc.exe ile silinir. Sysmon64.exe servisi "Sysmon64" adiyla

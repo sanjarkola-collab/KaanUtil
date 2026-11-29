@@ -8,15 +8,19 @@
         and network topology to produce an individualized, zero-placebo optimization plan.
     .PARAMETER AutoApply
         If specified, automatically applies the recommended safe tweaks for the detected hardware.
+    .PARAMETER Undo
+        Reverts the hardware-recommended tweaks via Invoke-KaanCrysisTweak -Undo.
     .PARAMETER DryRun
         Simulates the optimization plan without modifying system state.
     #>
     [CmdletBinding()]
     param(
         [switch]$AutoApply,
+        [switch]$Undo,
         [switch]$DryRun
     )
 
+    $isOffline = ($null -ne $sync -and $sync.Offline -eq $true)
     Write-KaanUiLog -Level "INFO" -Component "SmartOptimizer" -Message "Donanim ve isletim sistemi analizi baslatiliyor..."
 
     $cv = Get-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion' -ErrorAction SilentlyContinue
@@ -38,6 +42,8 @@
         StorageTypes        = @()
         RecommendedTweaks   = New-Object System.Collections.Generic.List[string]
         OptimizationReasons = New-Object System.Collections.Generic.List[string]
+        ApplySucceeded      = $true
+        FailedTweaks        = @()
     }
 
     # 1. CPU Tespiti
@@ -48,15 +54,20 @@
             $analysis.CpuCores = [int]$cpu.NumberOfCores
             $analysis.CpuLogical = [int]$cpu.NumberOfLogicalProcessors
 
-            if ($analysis.CpuName -like "*Intel*") {
+            $rxIntel = [regex]::new('Intel', [System.Text.RegularExpressions.RegexOptions]::CultureInvariant -bor [System.Text.RegularExpressions.RegexOptions]::IgnoreCase)
+            $rxIntelGen = [regex]::new('i[3579]-(1[234]|2[0-9])[0-9]{3}|Core\s+Ultra', [System.Text.RegularExpressions.RegexOptions]::CultureInvariant -bor [System.Text.RegularExpressions.RegexOptions]::IgnoreCase)
+            $rxAmd = [regex]::new('AMD', [System.Text.RegularExpressions.RegexOptions]::CultureInvariant -bor [System.Text.RegularExpressions.RegexOptions]::IgnoreCase)
+            $rxX3d = [regex]::new('X3D|3D', [System.Text.RegularExpressions.RegexOptions]::CultureInvariant -bor [System.Text.RegularExpressions.RegexOptions]::IgnoreCase)
+
+            if ($rxIntel.IsMatch($analysis.CpuName)) {
                 $analysis.CpuVendor = "Intel"
                 # Intel 12th+ Gen (Alder/Raptor/Meteor/Arrow Lake) hibrit mimari tespiti
-                if ($analysis.CpuName -match "i[3579]-(1[234]|2[0-9])[0-9]{3}" -or $analysis.CpuLogical -gt ($analysis.CpuCores * 2) -or ($analysis.CpuLogical -ne ($analysis.CpuCores * 2) -and $analysis.CpuLogical -gt $analysis.CpuCores)) {
+                if ($rxIntelGen.IsMatch($analysis.CpuName) -or $analysis.CpuLogical -gt ($analysis.CpuCores * 2) -or ($analysis.CpuLogical -ne ($analysis.CpuCores * 2) -and $analysis.CpuLogical -gt $analysis.CpuCores)) {
                     $analysis.IsHybridCpu = $true
                 }
-            } elseif ($analysis.CpuName -like "*AMD*") {
+            } elseif ($rxAmd.IsMatch($analysis.CpuName)) {
                 $analysis.CpuVendor = "AMD"
-                if ($analysis.CpuName -like "*X3D*" -or $analysis.CpuName -like "*3D*") {
+                if ($rxX3d.IsMatch($analysis.CpuName)) {
                     $analysis.IsAmdVcache = $true
                 }
             }
@@ -97,6 +108,21 @@
         $analysis.GpuVendors = @($gpuVendors)
     } catch { Write-KaanUiLog -Level "WARN" -Component "SmartOptimizer" -Message "Ekran karti listesi okunamadi: $($_.Exception.Message)" }
 
+    # 3b. Depolama Tespiti (NVMe / SSD / HDD)
+    try {
+        if (Get-Command Get-PhysicalDisk -ErrorAction SilentlyContinue) {
+            $disks = @(Get-PhysicalDisk -ErrorAction SilentlyContinue)
+            $storageSet = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
+            foreach ($d in $disks) {
+                $bus = [string]$d.BusType
+                $media = [string]$d.MediaType
+                if (-not [string]::IsNullOrWhiteSpace($bus) -and $bus -ne 'Unspecified') { [void]$storageSet.Add($bus) }
+                if (-not [string]::IsNullOrWhiteSpace($media) -and $media -ne 'Unspecified') { [void]$storageSet.Add($media) }
+            }
+            $analysis.StorageTypes = @($storageSet)
+        }
+    } catch { Write-KaanUiLog -Level "WARN" -Component "SmartOptimizer" -Message "Depolama birimi turleri okunamadi: $($_.Exception.Message)" }
+
     # 4. Donanima Ozel Akilli Oneri Kurallari
     Write-KaanUiLog -Level "INFO" -Component "SmartOptimizer" -Message "Sistem: $($analysis.OSName) (Build $($analysis.OSBuild)) | CPU: $($analysis.CpuName) | Sasi: $(if ($analysis.IsLaptop) { 'Dizustu (Mobil)' } else { 'Masaustu' })"
 
@@ -119,11 +145,33 @@
     $analysis.OptimizationReasons.Add("MSI Mode (High Priority): GPU ve Ethernet kesme gecikmelerini minimize eder.")
 
     # Kural D: CPU Cekirdek Parki & Guc Profili
-    if (-not $analysis.IsLaptop) {
+    if ($analysis.IsHybridCpu) {
+        $analysis.OptimizationReasons.Add("Hibrit CPU (P/E cekirdek) algilandi: Thread Director ve ECOQoS zamanlamasini korumak icin WPFTweaksPowerThrottling ve WPFTweaksDisableCpuParking atlandi.")
+    } elseif ($analysis.IsAmdVcache) {
+        if (-not $analysis.IsLaptop) {
+            $analysis.RecommendedTweaks.Add("WPFTweaksDisableCpuParking")
+            if ($analysis.CpuCores -le 8) {
+                $analysis.RecommendedTweaks.Add("WPFTweaksPowerThrottling")
+            }
+            $analysis.OptimizationReasons.Add("AMD 3D V-Cache (X3D) algilandi: CCD0 V-Cache yerlesimi ve cekirdek zamanlama dengesi korunuyor.")
+        } else {
+            $analysis.OptimizationReasons.Add("Mobil AMD 3D V-Cache algilandi: Pil sagligi ve sicaklik korumasi icin guc profili zorlanmadi.")
+        }
+    } elseif (-not $analysis.IsLaptop) {
         $analysis.RecommendedTweaks.Add("WPFTweaksDisableCpuParking")
-        $analysis.OptimizationReasons.Add("Masaustu CPU: Core unparking + PERFEPP 0 ile tam cekirdek hazirligi.")
+        $analysis.RecommendedTweaks.Add("WPFTweaksPowerThrottling")
+        $analysis.OptimizationReasons.Add("Masaustu CPU: Core unparking + PERFEPP 0 ve PowerThrottlingOff ile tam cekirdek hazirligi.")
     } else {
-        $analysis.OptimizationReasons.Add("Dizustu Algilandi: Pil sagligi ve sicaklik korumasi icin EPP agresif zorlanmadi.")
+        $analysis.OptimizationReasons.Add("Dizustu Algilandi: Pil sagligi ve sicaklik korumasi icin CpuParking/PowerThrottling zorlanmadi.")
+    }
+
+    # Kural D2: Depolama Topolojisi
+    if ($analysis.StorageTypes.Count -gt 0) {
+        if ($analysis.StorageTypes -contains 'NVMe' -or $analysis.StorageTypes -contains 'SSD') {
+            $analysis.OptimizationReasons.Add("Depolama ($($analysis.StorageTypes -join ', ')): NVMe/SSD dusuk gecikme yapisi dogrulandi.")
+        } else {
+            $analysis.OptimizationReasons.Add("Depolama ($($analysis.StorageTypes -join ', ')): Mekanik disk topolojisi algilandi.")
+        }
     }
 
     # Kural E: Windows 11 ve 24H2 AI Debloat
@@ -136,7 +184,7 @@
         $analysis.OptimizationReasons.Add("Win11 Debloat: Copilot, reklamlar ve gereksiz telemetri temizligi.")
 
         if ($analysis.IsWin11_24H2) {
-            $analysis.RecommendedTweaks.Add("WPFTweaksAiRecallDebloat")
+            $analysis.RecommendedTweaks.Add("WPFTweaksRecallAiDisable")
             $analysis.RecommendedTweaks.Add("WPFTweaksClickToDo")
             $analysis.OptimizationReasons.Add("Windows 11 24H2+: Recall ve Click-to-Do arka plan NPU telemetrisi kaldirildi.")
         }
@@ -144,9 +192,13 @@
 
     # Kural F: Ag & Sifreli DNS
     $analysis.RecommendedTweaks.Add("WPFTweaksEnableLowLatencyNic")
-    $analysis.RecommendedTweaks.Add("WPFTweaksNextDnsStrict")
-    $analysis.RecommendedTweaks.Add("WPFTweaksGoodbyeDpi")
-    $analysis.OptimizationReasons.Add("Ag ve Sansur Kalkani: RSS CPU 2, NextDNS DoH ve otomatik Turkiye ISS DPI motoru.")
+    $analysis.RecommendedTweaks.Add("WPFCrysisNextDnsDoH")
+    if (-not $isOffline) {
+        $analysis.RecommendedTweaks.Add("WPFTweaksGoodbyeDpi")
+        $analysis.OptimizationReasons.Add("Ag ve Sansur Kalkani: RSS CPU 2, NextDNS DoH ve otomatik Turkiye ISS DPI motoru.")
+    } else {
+        $analysis.OptimizationReasons.Add("Cevrimdisi kip: GoodbyeDPI atlandi; RSS CPU 2 ve NextDNS DoH yerelde onerildi.")
+    }
 
     # Sonuclari Goster
     Write-KaanUiLog -Level "SUCCESS" -Component "SmartOptimizer" -Message "=== AKILLI OPTIMIZASYON RECETESI ($($analysis.RecommendedTweaks.Count) Tweak Onerildi) ==="
@@ -154,17 +206,37 @@
         Write-KaanUiLog -Level "INFO" -Component "SmartOptimizer" -Message "-> $reason"
     }
 
-    if ($AutoApply) {
+    if ($Undo -or $AutoApply) {
         $dry = $DryRun -or ($null -ne $sync -and $sync.DryRun -eq $true)
-        Write-KaanUiLog -Level "INFO" -Component "SmartOptimizer" -Message "Onerilen ayarlar sisteme uygulaniyor (DryRun=$dry)..."
-        foreach ($twk in $analysis.RecommendedTweaks) {
+        $failedList = New-Object System.Collections.Generic.List[string]
+        $tweakSequence = @($analysis.RecommendedTweaks)
+        if ($Undo) {
+            [array]::Reverse($tweakSequence)
+            Write-KaanUiLog -Level "INFO" -Component "SmartOptimizer" -Message "Onerilen ayarlar geri aliniyor (DryRun=$dry)..."
+        } else {
+            Write-KaanUiLog -Level "INFO" -Component "SmartOptimizer" -Message "Onerilen ayarlar sisteme uygulaniyor (DryRun=$dry)..."
+        }
+
+        foreach ($twk in $tweakSequence) {
             try {
-                Invoke-KaanCrysisTweak -TweakKey $twk -DryRun:$dry | Out-Null
+                $twkResult = Invoke-KaanCrysisTweak -TweakKey $twk -Undo:$Undo -DryRun:$dry
+                if (@($twkResult)[-1] -ne $true) {
+                    $failedList.Add($twk)
+                    Write-KaanUiLog -Level "WARN" -Component "SmartOptimizer" -Message "Tweak $(if ($Undo) { 'geri alinamadi' } else { 'uygulanamadi' }) ($twk)."
+                }
             } catch {
-                Write-KaanUiLog -Level "WARN" -Component "SmartOptimizer" -Message "Tweak uygulanamadi ($twk): $($_.Exception.Message)"
+                $failedList.Add($twk)
+                Write-KaanUiLog -Level "WARN" -Component "SmartOptimizer" -Message "Tweak hatasi ($twk): $($_.Exception.Message)"
             }
         }
-        Write-KaanUiLog -Level "SUCCESS" -Component "SmartOptimizer" -Message "Akilli optimizasyon basariyla tamamlandi!"
+
+        $analysis.FailedTweaks = $failedList.ToArray()
+        $analysis.ApplySucceeded = ($failedList.Count -eq 0)
+        if ($analysis.ApplySucceeded) {
+            Write-KaanUiLog -Level "SUCCESS" -Component "SmartOptimizer" -Message $(if ($Undo) { "Akilli optimizasyon ayarlari basariyla geri alindi!" } else { "Akilli optimizasyon basariyla tamamlandi!" })
+        } else {
+            Write-KaanUiLog -Level "WARN" -Component "SmartOptimizer" -Message "Islem kismen tamamlandi; basarisiz ($($failedList.Count)): $($failedList -join ', ')"
+        }
     }
 
     return $analysis

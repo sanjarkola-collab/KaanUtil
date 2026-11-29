@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     KaanUtil Masaustu Duvar Kagidi Belirleyici
 .DESCRIPTION

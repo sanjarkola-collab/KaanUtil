@@ -148,8 +148,13 @@
     #    diger kural setine gecis veya yeniden uygulama) -i reddedilir ve kural seti degismezdi.
     #    Kurulu surucunun yapilandirmasini -c gunceller.
     $sysmonVerb = if ((Get-KaanSysmonStatus).Installed) { '-c' } else { '-i' }
+    $sysmonConfigArg = if ($targetConfigPath -match '[\s"]') {
+        '"{0}"' -f $targetConfigPath.Replace('"', '\"')
+    } else {
+        $targetConfigPath
+    }
     try {
-        $p = Start-Process -FilePath $sysmonExePath -ArgumentList @('-accepteula', $sysmonVerb, $targetConfigPath) -Wait -NoNewWindow -PassThru
+        $p = Start-Process -FilePath $sysmonExePath -ArgumentList @('-accepteula', $sysmonVerb, $sysmonConfigArg) -Wait -NoNewWindow -PassThru
         if ($p.ExitCode -eq 0) {
             Write-KaanUiLog -Level "SUCCESS" -Component "Sysmon" -Message "Sysmon $RuleSet kurallarıyla başarıyla kuruldu/güncellendi!"
             return $true

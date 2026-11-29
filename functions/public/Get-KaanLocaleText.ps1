@@ -1,4 +1,4 @@
-function Get-KaanLocaleText {
+﻿function Get-KaanLocaleText {
     <#
     .SYNOPSIS
         Retrieves a localized string dynamically based on the current active UI language.
@@ -39,8 +39,10 @@ function Get-KaanLocaleText {
 
     # 2. Try reading from filesystem if uncompiled
     if (-not $localeData) {
-        $localesDir = if ($PSScriptRoot) {
-            Join-Path (Split-Path $PSScriptRoot -Parent) "config\locales"
+        $localesDir = if ($sync -and $sync.KaanRoot) {
+            Join-Path $sync.KaanRoot "config\locales"
+        } elseif ($PSScriptRoot) {
+            Join-Path (Split-Path (Split-Path $PSScriptRoot -Parent) -Parent) "config\locales"
         } else {
             Join-Path (Get-Location).Path "config\locales"
         }
@@ -91,7 +93,7 @@ function Get-KaanLocaleText {
         try {
             $resultText = [string]::Format($resultText, $FormatArgs)
         } catch {
-            $null = $_.Exception
+            Write-Verbose ("Locale format hatasi ($Key): " + $_.Exception.Message)
         }
     }
 

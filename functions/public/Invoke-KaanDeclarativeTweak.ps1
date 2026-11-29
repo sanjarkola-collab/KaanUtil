@@ -124,15 +124,21 @@ function Invoke-KaanDeclarativeTweak {
                 $result = $true
             } else {
                 $result = Invoke-KaanGuardedRegistryWrite -Path $literalPath -Name $literalName -Owner $TweakKey -Write {
-                    $hiveMatch = [regex]::Match($literalPath, '^(?i)(?<hive>HKLM|HKCU):\\(?<subKey>.+)$')
+                    $hiveMatch = [regex]::Match($literalPath, '^(?:Microsoft\.PowerShell\.Core\\Registry::)?(?:(?<hive>HKLM|HKCU):\\|HKEY_USERS\\(?<sid>S-1-5-[0-9-]+)\\)(?<subKey>.+)$', ([System.Text.RegularExpressions.RegexOptions]::IgnoreCase -bor [System.Text.RegularExpressions.RegexOptions]::CultureInvariant))
                     if (-not $hiveMatch.Success) {
                         Write-KaanUiLog -Level "ERROR" -Component "Registry" -Message "Desteklenmeyen kayit defteri yolu: $literalPath"
                         return $false
                     }
-                    $baseKey = if ($hiveMatch.Groups['hive'].Value -ieq 'HKLM') { [Microsoft.Win32.Registry]::LocalMachine } else { [Microsoft.Win32.Registry]::CurrentUser }
+                    $subKey = $hiveMatch.Groups['subKey'].Value
+                    if ($hiveMatch.Groups['sid'].Success) {
+                        $baseKey = [Microsoft.Win32.Registry]::Users
+                        $subKey = $hiveMatch.Groups['sid'].Value + '\' + $subKey
+                    } else {
+                        $baseKey = if ([string]::Equals($hiveMatch.Groups['hive'].Value, 'HKLM', [System.StringComparison]::OrdinalIgnoreCase)) { [Microsoft.Win32.Registry]::LocalMachine } else { [Microsoft.Win32.Registry]::CurrentUser }
+                    }
                     $openedKey = $null
                     try {
-                        $openedKey = $baseKey.OpenSubKey($hiveMatch.Groups['subKey'].Value, $true)
+                        $openedKey = $baseKey.OpenSubKey($subKey, $true)
                         if ($null -eq $openedKey) { return $true }
                         $openedKey.DeleteValue($literalName, $false)
                         $stillPresent = @($openedKey.GetValueNames() | Where-Object { [string]::Equals($_, $literalName, [System.StringComparison]::OrdinalIgnoreCase) }).Count -gt 0

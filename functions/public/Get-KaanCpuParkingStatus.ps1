@@ -28,7 +28,21 @@
     $perfEpp = Get-KaanPowerSettingValueInternal "36687f9e-e3a5-4dbf-b1dc-15eb381c6863"
     $perfEpp1 = Get-KaanPowerSettingValueInternal "36687f9e-e3a5-4dbf-b1dc-15eb381c6864"
 
-    $isParkingDisabled = ($cpMinCores -eq 100) -and ($null -eq $cpMinCores1 -or $cpMinCores1 -eq 100)
+    $isAmdX3dDualCcd = $false
+    try {
+        $cpuInfo = Get-CimInstance -ClassName 'Win32_Processor' -ErrorAction SilentlyContinue | Select-Object -First 1
+        if ($cpuInfo -and $cpuInfo.Name -match 'AMD' -and $cpuInfo.Name -match 'X3D|3D' -and [int]$cpuInfo.NumberOfCores -gt 8) {
+            $isAmdX3dDualCcd = $true
+        }
+    } catch {
+        Write-KaanUiLog -Level "DEBUG" -Component "Power" -Message "CPU bilgisi okunamadi: $($_.Exception.Message)"
+    }
+
+    $isParkingDisabled = if ($isAmdX3dDualCcd) {
+        ($cpMinCores -eq 100) -and ($null -eq $cpMinCores1 -or $cpMinCores1 -eq 0 -or $cpMinCores1 -eq 100)
+    } else {
+        ($cpMinCores -eq 100) -and ($null -eq $cpMinCores1 -or $cpMinCores1 -eq 100)
+    }
     $isMaxPerfEpp = ($perfEpp -eq 0) -and ($null -eq $perfEpp1 -or $perfEpp1 -eq 0)
 
     return [pscustomobject]@{

@@ -15,8 +15,7 @@
     [CmdletBinding()]
     param(
         [switch]$DryRun,
-        [string]$StatePath = "$env:ProgramData\KaanToolbox\state
-ic-offload.json"
+        [string]$StatePath = (Join-Path "$env:ProgramData\KaanToolbox\state" "nic-offload.json")
     )
 
     return (Invoke-KaanNicLatencyOffload -Undo -DryRun:$DryRun -StatePath:$StatePath)

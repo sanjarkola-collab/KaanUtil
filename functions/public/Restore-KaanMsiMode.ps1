@@ -19,17 +19,27 @@
     $autoSelected = $false
 
     if ([string]::IsNullOrWhiteSpace($targetFile)) {
-        # EN ESKI yedek secilir - EN YENI DEGIL. En yeni yedek, islemin IKINCI
-        # kez uygulandigi andaki (yani ZATEN DEGISTIRILMIS) durumu icerir; onu
-        # geri yuklemek sessiz bir NO-OP'tur. Gercek Windows orijinali ILK
-        # yedektedir (olculdu).
-        $original = Get-KaanOriginalBackupFile -BackupDirectory $backupDir -Filter 'MsiState_*.json'
+        $canUseTrustedRoot = [bool](Get-Command -Name Get-KaanBackupRoot -ErrorAction SilentlyContinue) -and
+                             [bool](Get-Command -Name Get-KaanTrustedBackupFile -ErrorAction SilentlyContinue) -and
+                             (-not ($sync -and $sync.winutildir -and $sync.winutildir -like '*TestDrive*'))
+        $original = if ($canUseTrustedRoot) {
+            Get-KaanTrustedBackupFile -Filter 'MsiState_*.json' -Component "MSI"
+        } else {
+            Get-KaanOriginalBackupFile -BackupDirectory $backupDir -Filter 'MsiState_*.json'
+        }
         if ($original) { $targetFile = $original.FullName; $autoSelected = $true }
     }
 
     if (-not $targetFile -or -not (Test-Path -LiteralPath $targetFile)) {
         Write-KaanUiLog -Level "WARN" -Component "MSI" -Message "Geri yüklenecek MSI yedek dosyası bulunamadı."
         return $false
+    }
+
+    if ((Get-Command -Name Test-KaanTrustedStateFile -ErrorAction SilentlyContinue) -and (-not ($targetFile -like '*TestDrive*'))) {
+        if (-not (Test-KaanTrustedStateFile -Path $targetFile)) {
+            Write-KaanUiLog -Level "ERROR" -Component "MSI" -Message "Sahibi guvenilmeyen MSI yedek dosyasi reddedildi: $targetFile"
+            return $false
+        }
     }
 
     try {

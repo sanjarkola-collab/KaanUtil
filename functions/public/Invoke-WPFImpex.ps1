@@ -69,6 +69,9 @@
                         }
                     }
                     if ($allConfs.Count -eq 0) {
+                        if ($ThrowOnError) {
+                            throw "No settings are selected to export. Please select at least one app, tweak, toggle, feature, or AppX package before exporting."
+                        }
                         Show-WinUtilMessage -Message (
                             "No settings are selected to export. Please select at least one app, tweak, toggle, feature, or AppX package before exporting."
                         ) -Title "Nothing to Export" -Button "OK" -Icon "Warning" | Out-Null
@@ -76,7 +79,7 @@
                     }
 
                     # DryRun writes no file outside TEMP and leaves the clipboard alone
-                    if ($null -ne $sync -and $sync.DryRun -eq $true) {
+                    if ($null -ne $sync -and ($sync -is [System.Collections.IDictionary]) -and $sync['DryRun'] -eq $true) {
                         Write-WinUtilLog -Component "Impex" -Message "[DryRun] Secim $Config dosyasina yazilacakti ($($allConfs.Count) oge); dosya ve pano degistirilmedi."
                         Show-WinUtilMessage -Message "DryRun acik: secim ($($allConfs.Count) oge) su dosyaya yazilmadi:`n`n$Config`n`nDisa aktarmak icin DryRun'i kapatin." -Title "KaanUtil - Disa Aktar" -Button "OK" -Icon "Information" | Out-Null
                         return
@@ -94,9 +97,11 @@
                     # The line that applies this file on another machine runs the local KaanUtil,
                     # not a script downloaded from the internet
                     $launcher = $null
-                    if ($sync.KaanRoot) {
+                    $syncRef = $sync
+        $kaanRoot = if ($null -ne $syncRef -and ($syncRef -is [System.Collections.IDictionary])) { $syncRef['KaanRoot'] } elseif ($null -ne $syncRef -and $null -ne $syncRef.PSObject.Properties['KaanRoot']) { $syncRef.KaanRoot } else { $null }
+                    if ($kaanRoot) {
                         foreach ($candidate in @('Start-KaanUtil.ps1', 'output\KaanUtil.ps1')) {
-                            $candidatePath = Join-Path $sync.KaanRoot $candidate
+                            $candidatePath = Join-Path $kaanRoot $candidate
                             if (Test-Path -LiteralPath $candidatePath -PathType Leaf) {
                                 $launcher = $candidatePath
                                 break
@@ -184,6 +189,7 @@
 
                     # Replace unless this import is merging onto something already selected,
                     # which the headless path does when it is given a preset and a config
+                    $hasForm = $null -ne $sync -and ($sync -is [System.Collections.IDictionary]) -and ($null -ne $sync['Form'])
                     $replaceMode = @{}
                     if (-not $Merge) { $replaceMode["Replace"] = $true }
 
@@ -200,7 +206,7 @@
                         }
 
                         if ($skippedSelections.Count -eq @($flattenedJson).Count) {
-                            if ($sync.Form) {
+                            if ($hasForm) {
                                 Show-WinUtilMessage -Message "This legacy configuration contains no settings supported by this version of KaanUtil. No changes have been made." -Title "Unsupported Legacy Configuration" -Icon "Warning" | Out-Null
                             }
                             return
@@ -211,7 +217,7 @@
                             if ($skippedSelections.Count -gt 10) {
                                 $skippedDisplay += "`n...and $($skippedSelections.Count - 10) more. See the WinUtil log for details."
                             }
-                            if ($sync.Form) {
+                            if ($hasForm) {
                                 Show-WinUtilMessage -Message "Supported settings were imported. The following retired settings were skipped:`n`n$skippedDisplay" -Title "Legacy Configuration Partially Imported" -Icon "Warning" | Out-Null
                             }
                         }
@@ -222,7 +228,7 @@
                         $selectionReplaced = $true
                     }
 
-                    if ($sync.Form) {
+                    if ($hasForm) {
                         # Toggles apply the moment they switch, so only the ones this file names are
                         # switched on. Their controls live on the Tweaks tab, which is built now if
                         # the warmup has not reached it yet.
@@ -258,7 +264,8 @@
                 # The lists already hold the file's selection. Tick the boxes to match them, without
                 # switching any toggle, so the window does not show one selection and hold another.
                 $resyncError = $null
-                if ($selectionReplaced -and -not $checkboxesSynced -and $sync.Form) {
+                $hasForm = $null -ne $sync -and ($sync -is [System.Collections.IDictionary]) -and ($null -ne $sync['Form'])
+                if ($selectionReplaced -and -not $checkboxesSynced -and $hasForm) {
                     try {
                         Reset-WPFCheckBoxes -doToggles $false
                     } catch {
@@ -274,7 +281,7 @@
                     $failureMessage = "Ice aktarma basarisiz, mevcut secim degistirilmedi:`n`n$($importError.Exception.Message)"
                 } elseif ($checkboxesSynced) {
                     $failureMessage = "Secim ice aktarildi ve kutular isaretlendi, ancak sonrasinda bir hata olustu:`n`n$($importError.Exception.Message)"
-                } elseif (-not $sync.Form) {
+                } elseif (-not $hasForm) {
                     $failureMessage = "Secim ice aktarildi, ancak sonrasinda bir hata olustu:`n`n$($importError.Exception.Message)"
                 } elseif ($null -eq $resyncError) {
                     $failureMessage = "Secim ice aktarildi ama tamamlanamadi:`n`n$($importError.Exception.Message)`n`nKutular yeni secime gore isaretlendi. Dosyadaki anahtarlarin (toggle) hepsi acilmamis olabilir; Tweaks sekmesinden kontrol edin."

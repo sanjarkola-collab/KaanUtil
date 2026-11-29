@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     KaanUtil dagitim Worker'ini Cloudflare'a kurar: private depo, tek satirlik "irm | iex" kurulum.
 

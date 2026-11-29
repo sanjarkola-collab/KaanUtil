@@ -118,18 +118,29 @@
         default { 1 }
     }
 
-    # Kural basina eylem: 01443614 Block istendiyse Warn'a (6) dusurulur.
-    # Warn, Windows 10 1809+ tarafindan desteklenir; engellemek yerine
-    # kullaniciya sorar, boylece mesru bir kurulum "Erisim engellendi" ile
-    # sessizce olmez. -AsrStrictUntrusted bu yumusatmayi devre disi birakir.
+    # Kural basina eylem: Block (1) istendiginde (ve -AsrStrictUntrusted verilmediginde)
+    #   - 01443614 (prevalans/yas olcutu) Warn'a (6) dusurulur.
+    #   - Tier-2 yuksek yanlis-pozitif riskli kurallar (d1e49aac, c0033c00, b2b3f03d)
+    #     Audit'e (2) yumusatilir.
+    # -AsrStrictUntrusted gecilirse tamami Block (1) olarak uygulanir.
     $untrustedCriterionGuid = $asrCatalog["BlockUntrustedExecutableCriterion"]
+    $tier2HighFpGuids = @(
+        $asrCatalog["BlockPsExecWmiCommands"],
+        $asrCatalog["BlockImpersonatedSystemTools"],
+        $asrCatalog["BlockUsbUnsignedProcesses"]
+    )
     $asrWarnValue = 6
+    $asrAuditValue = 2
     $softenedUntrustedRule = $false
+    $softenedTier2HighFp = $false
     $ruleActions = [System.Collections.Generic.List[int]]::new()
     foreach ($guid in $appliedGuids) {
         if ($actionValue -eq 1 -and -not $AsrStrictUntrusted -and $guid -ieq $untrustedCriterionGuid) {
             $ruleActions.Add($asrWarnValue)
             $softenedUntrustedRule = $true
+        } elseif ($actionValue -eq 1 -and -not $AsrStrictUntrusted -and ($tier2HighFpGuids -contains $guid)) {
+            $ruleActions.Add($asrAuditValue)
+            $softenedTier2HighFp = $true
         } else {
             $ruleActions.Add($actionValue)
         }
@@ -137,6 +148,9 @@
 
     if ($softenedUntrustedRule) {
         Write-KaanUiLog -Level "WARN" -Component "Hardening" -Message "'Prevalans/yas olcutunu karsilamayan calistirilabilirleri engelle' (01443614) kurali Block yerine UYARI (Warn) modunda uygulanıyor: bu kural kullanıcı klasörüne kurulan yeni uygulamaları (Antigravity, VS Code, Discord, Electron güncelleyicileri) engelliyor. Block'a zorlamak için -AsrStrictUntrusted anahtarını kullanın."
+    }
+    if ($softenedTier2HighFp) {
+        Write-KaanUiLog -Level "WARN" -Component "Hardening" -Message "Yuksek yanlis-pozitif riskli Tier-2 ASR kurallari (d1e49aac, c0033c00, b2b3f03d) Block yerine DENETIM (Audit=2) modunda uygulaniyor. Block'a zorlamak icin -AsrStrictUntrusted kullanin."
     }
 
     if ($appliedGuids.Count -gt 0) {
@@ -152,6 +166,22 @@
             } catch {
                 $success = $false
                 Write-KaanUiLog -Level "WARN" -Component "Hardening" -Message "ASR kuralları uygulanamadı: $($_.Exception.Message)"
+            }
+        }
+    }
+
+    # 2b. PrintNightmare (PointAndPrint) sertlestirmesi: yalniz -EnableLsaProtection veya -AllAsrRules ile
+    if ($EnableLsaProtection -or $AllAsrRules) {
+        if (Get-Command Set-KaanPolicyBundle -ErrorAction SilentlyContinue) {
+            $pnEntry = New-Object psobject
+            $pnEntry | Add-Member -NotePropertyName Path -NotePropertyValue 'HKLM:\SOFTWARE\Policies\Microsoft\Windows NT\Printers\PointAndPrint'
+            $pnEntry | Add-Member -NotePropertyName Name -NotePropertyValue 'RestrictDriverInstallationToAdministrators'
+            $pnEntry | Add-Member -NotePropertyName Type -NotePropertyValue 'DWord'
+            $pnEntry | Add-Member -NotePropertyName Value -NotePropertyValue 1
+            $pnResult = Set-KaanPolicyBundle -BundleName "Endpoint_PrintNightmare" -Values @($pnEntry) -Component "Hardening" -DryRun:$isDryRun
+            if ($pnResult -is [bool] -and -not $pnResult) {
+                $success = $false
+                Write-KaanUiLog -Level "ERROR" -Component "Hardening" -Message "PrintNightmare (RestrictDriverInstallationToAdministrators) sertlestirmesi uygulanamadi."
             }
         }
     }

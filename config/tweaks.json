@@ -711,10 +711,10 @@
             }
         ],
         "InvokeScript": [
-            "Set-ItemProperty -Path \"HKCU:\\Control Panel\\Desktop\" -Name \"UserPreferencesMask\" -Type Binary -Value ([byte[]](144,18,3,128,16,0,0,0))"
+            "$maskPath = if (Get-Command Resolve-KaanRegistryTarget -ErrorAction SilentlyContinue) { (Resolve-KaanRegistryTarget -Path 'HKCU:\\Control Panel\\Desktop').ResolvedPath } else { 'HKCU:\\Control Panel\\Desktop' }; $backupFile = Join-Path $env:LocalAppData 'winutil\\backups\\WPFTweaksDisplay_UserPreferencesMask.json'; $backupDir = Split-Path -Parent $backupFile; if (-not (Test-Path -LiteralPath $backupDir)) { New-Item -Path $backupDir -ItemType Directory -Force | Out-Null }; if (-not (Test-Path -LiteralPath $backupFile)) { $cur = (Get-ItemProperty -LiteralPath $maskPath -Name 'UserPreferencesMask' -ErrorAction SilentlyContinue).UserPreferencesMask; [pscustomobject]@{ Exists = ($null -ne $cur); Bytes = if ($null -ne $cur) { @([byte[]]$cur) } else { @() } } | ConvertTo-Json | Set-Content -LiteralPath $backupFile -Encoding UTF8 -Force }; Set-ItemProperty -LiteralPath $maskPath -Name 'UserPreferencesMask' -Type Binary -Value ([byte[]](144,18,3,128,16,0,0,0))"
         ],
         "UndoScript": [
-            "Remove-ItemProperty -Path \"HKCU:\\Control Panel\\Desktop\" -Name \"UserPreferencesMask\" -ErrorAction SilentlyContinue"
+            "$maskPath = if (Get-Command Resolve-KaanRegistryTarget -ErrorAction SilentlyContinue) { (Resolve-KaanRegistryTarget -Path 'HKCU:\\Control Panel\\Desktop').ResolvedPath } else { 'HKCU:\\Control Panel\\Desktop' }; $backupFile = Join-Path $env:LocalAppData 'winutil\\backups\\WPFTweaksDisplay_UserPreferencesMask.json'; if (Test-Path -LiteralPath $backupFile) { $saved = Get-Content -LiteralPath $backupFile -Raw -Encoding UTF8 | ConvertFrom-Json; if ($saved.Exists -and $saved.Bytes) { Set-ItemProperty -LiteralPath $maskPath -Name 'UserPreferencesMask' -Type Binary -Value ([byte[]]$saved.Bytes) } else { Remove-ItemProperty -LiteralPath $maskPath -Name 'UserPreferencesMask' -ErrorAction SilentlyContinue }; Remove-Item -LiteralPath $backupFile -Force -ErrorAction SilentlyContinue } else { Set-ItemProperty -LiteralPath $maskPath -Name 'UserPreferencesMask' -Type Binary -Value ([byte[]](158,30,7,128,18,0,0,0)) -ErrorAction SilentlyContinue }"
         ]
     },
     "WPFTweaksReservedStorage": {
@@ -872,11 +872,11 @@
     },
     "WPFTweaksDiskCleanup": {
         "Content": "Disk Temizleme - Çalıştır",
-        "Description": "C: sürücüsünde Disk Temizleme'yi çalıştırır ve eski Windows güncellemelerini kaldırır. Geri alınamaz: silinen dosyalar ve güncelleme yedekleri geri getirilemez.",
+        "Description": "C: sürücüsünde Disk Temizleme'yi çalıştırır ve eski bileşen deposu dosyalarını temizler. Geri alınamaz: silinen geçici ve önbellek dosyaları geri getirilemez.",
         "category": "Temel İnce Ayarlar",
         "panel": "1",
         "InvokeScript": [
-            "\r\n      cleanmgr.exe /d C: /VERYLOWDISK\r\n      Dism.exe /online /Cleanup-Image /StartComponentCleanup /ResetBase\r\n      "
+            "\r\n      cleanmgr.exe /d C: /VERYLOWDISK\r\n      Dism.exe /online /Cleanup-Image /StartComponentCleanup\r\n      "
         ]
     },
     "WPFTweaksDeleteTempFiles": {
@@ -907,6 +907,7 @@
                 "Name": "DisabledComponents",
                 "Type": "DWord",
                 "DefaultValue": "0",
+                "OriginalValue": "<RemoveEntry>",
                 "Values": {
                     "Varsayilan": "<RemoveEntry>",
                     "IPv4 Oncelikli": "32",
@@ -1057,7 +1058,7 @@
             }
         ],
         "InvokeScript": [
-            "\r\n      Invoke-WinUtilExplorerUpdate\r\n      if ($sync.ThemeButton.Content -eq [char]0xF08C) {\r\n        Invoke-WinutilThemeChange -theme \"Auto\"\r\n      }\r\n      "
+            "\r\n      Invoke-WinUtilExplorerUpdate\r\n      if ((Test-WinUtilUIAlive) -and $null -ne $sync.ThemeButton -and $sync.ThemeButton.Content -eq [char]0xF08C) {\r\n        Invoke-WinutilThemeChange -theme \"Auto\"\r\n      }\r\n      "
         ],
         "UndoScript": [
             "\r\n      Invoke-WinUtilExplorerUpdate\r\n      if ($sync.ThemeButton.Content -eq [char]0xF08C) {\r\n        Invoke-WinutilThemeChange -theme \"Auto\"\r\n      }\r\n      "
@@ -1127,8 +1128,8 @@
         ]
     },
     "WPFToggleNewOutlook": {
-        "Content": "Microsoft Yeni Outlook",
-        "Description": "Yeni Outlook yerine klasik Outlook uygulamasının kullanılmasını sağlar.",
+        "Content": "Klasik Outlook Kullan (Yeni Outlook Devre Dışı)",
+        "Description": "Yeni Outlook yerine klasik Outlook uygulamasının kullanılmasını ve otomatik geçişin engellenmesini sağlar.",
         "category": "Kişiselleştirme Tercihleri",
         "panel": "2",
         "Type": "Toggle",
@@ -1136,18 +1137,18 @@
             {
                 "Path": "HKCU:\\SOFTWARE\\Microsoft\\Office\\16.0\\Outlook\\Preferences",
                 "Name": "UseNewOutlook",
-                "Value": "1",
+                "Value": "0",
                 "Type": "DWord",
-                "OriginalValue": "0",
-                "DefaultState": "true"
+                "OriginalValue": "1",
+                "DefaultState": "false"
             },
             {
                 "Path": "HKCU:\\Software\\Microsoft\\Office\\16.0\\Outlook\\Options\\General",
                 "Name": "HideNewOutlookToggle",
-                "Value": "0",
+                "Value": "1",
                 "Type": "DWord",
-                "OriginalValue": "1",
-                "DefaultState": "true"
+                "OriginalValue": "0",
+                "DefaultState": "false"
             },
             {
                 "Path": "HKCU:\\Software\\Policies\\Microsoft\\Office\\16.0\\Outlook\\Options\\General",
@@ -1163,7 +1164,7 @@
                 "Value": "0",
                 "Type": "DWord",
                 "OriginalValue": "<RemoveEntry>",
-                "DefaultState": "true"
+                "DefaultState": "false"
             }
         ]
     },
@@ -1202,6 +1203,7 @@
                 "Name": "OverlayTestMode",
                 "Type": "DWord",
                 "DefaultValue": "0",
+                "OriginalValue": "<RemoveEntry>",
                 "Values": {
                     "Enabled": "<RemoveEntry>",
                     "Disabled (Compatibility)": "5",
@@ -1213,6 +1215,7 @@
                 "Name": "DisableOverlays",
                 "Type": "DWord",
                 "DefaultValue": "0",
+                "OriginalValue": "<RemoveEntry>",
                 "Values": {
                     "Enabled": "<RemoveEntry>",
                     "Disabled (Compatibility)": "<RemoveEntry>",

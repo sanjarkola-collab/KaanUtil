@@ -43,7 +43,9 @@
         if (Test-Path -LiteralPath $locPath) {
             try {
                 $localeData = Get-Content -LiteralPath $locPath -Raw -Encoding UTF8 | ConvertFrom-Json
-            } catch { $null = $_ }
+            } catch {
+                Write-KaanUiLog -Level "DEBUG" -Component "i18n" -Message "Dil dosyasi ayristirilamadi ($locPath): $($_.Exception.Message)"
+            }
         }
     }
 

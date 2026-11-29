@@ -38,7 +38,6 @@
     "WPFTweaksEnableLowLatencyNic",
     "WPFTweaksEnableMsiMode",
     "WPFTweaksDisableCpuParking",
-    "WPFTweaksPowerThrottling",
     "WPFTweaksOptimizeTimerBcd",
     "WPFTweaksMmcssResponsiveness",
     "WPFTweaksWin32PrioritySeparation",
@@ -60,12 +59,9 @@
     "WPFTweaksDeleteTempFiles",
     "WPFTweaksEndTaskOnTaskbar",
     "WPFTweaksDisableStoreSearch",
-    "WPFTweaksRevertStartMenu",
     "WPFTweaksWidget",
     "WPFTweaksRemoveOneDrive",
-    "WPFTweaksWindowsAI",
     "WPFTweaksClassicContextMenu",
-    "WPFAppxMicrosoft_Copilot",
     "WPFAppxMicrosoft_MicrosoftOfficeHub"
   ],
   "Normal": [
@@ -97,7 +93,6 @@
     "WPFTweaksLsaProtection",
     "WPFTweaksEnableMsiMode",
     "WPFTweaksDisableCpuParking",
-    "WPFTweaksPowerThrottling",
     "WPFTweaksOptimizeTimerBcd",
     "WPFTweaksMmcssResponsiveness",
     "WPFTweaksWin32PrioritySeparation",
@@ -129,7 +124,6 @@
     "WPFTweaksDeleteTempFiles",
     "WPFTweaksEndTaskOnTaskbar",
     "WPFTweaksRestorePoint",
-    "WPFTweaksEdgeDebloat",
     "WPFTweaksRemoveEdge",
     "WPFTweaksRemoveOneDrive"
   ],

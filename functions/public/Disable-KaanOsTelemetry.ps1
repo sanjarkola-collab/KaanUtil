@@ -1,4 +1,4 @@
-function Disable-KaanOsTelemetry {
+﻿function Disable-KaanOsTelemetry {
     <#
     .SYNOPSIS
         Windows telemetri ayarini mevcut tweak sahibine uygular veya geri alir.

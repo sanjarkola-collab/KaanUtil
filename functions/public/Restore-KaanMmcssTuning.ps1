@@ -1,4 +1,4 @@
-function Restore-KaanMmcssTuning {
+﻿function Restore-KaanMmcssTuning {
     <#
     .SYNOPSIS
         MMCSS 'Games' gorev profilini Windows fabrika degerlerine dondurur.
@@ -35,7 +35,16 @@ function Restore-KaanMmcssTuning {
         @{ Path = $gamesPath; Name = 'SFIO Priority';       Type = 'String'; Value = 'Normal' }
     )
 
-    Write-KaanUiLog -Level "INFO" -Component "MMCSS" -Message "MMCSS 'Games' gorev profili Windows fabrika degerlerine donduruluyor (DryRun=$isDryRun)..."
+    Write-KaanUiLog -Level "INFO" -Component "MMCSS" -Message "MMCSS 'Games' gorev profili geri yukleniyor (DryRun=$isDryRun)..."
+
+    $backup = Get-KaanTrustedBackupFile -Filter 'Policy_MmcssGameTuning_*.json' -Component "MMCSS"
+    if ($backup -and (Test-Path -LiteralPath $backup.FullName -PathType Leaf) -and (Get-Command -Name Restore-KaanPolicyBundle -ErrorAction SilentlyContinue)) {
+        $restored = Restore-KaanPolicyBundle -BundleName "MmcssGameTuning" -Values $defaults -Defaults $defaults -Component "MMCSS" -DryRun:$isDryRun
+        if ($restored) {
+            Write-KaanUiLog -Level "SUCCESS" -Component "MMCSS" -Message "MMCSS 'Games' gorev profili yedekten geri yuklendi."
+        }
+        return [bool]$restored
+    }
 
     $failed = 0
     foreach ($item in $defaults) {
@@ -49,7 +58,6 @@ function Restore-KaanMmcssTuning {
     }
     if ($isDryRun) { return $true }
 
-    $backup = Get-KaanTrustedBackupFile -Filter 'Policy_MmcssGameTuning_*.json' -Component "MMCSS"
     if ($backup) {
         Set-KaanBackupFileRestored -Path $backup.FullName -Component "MMCSS" | Out-Null
     }

@@ -1,4 +1,4 @@
-function Get-KaanHardwareLatencyMetrics {
+﻿function Get-KaanHardwareLatencyMetrics {
     <#
     .SYNOPSIS
         Measures high-resolution hardware timer stability, scheduling jitter, and DPC execution consistency
@@ -21,12 +21,13 @@ function Get-KaanHardwareLatencyMetrics {
     if ($DryRun -or ($null -ne $sync -and $sync.DryRun -eq $true)) {
         Write-KaanUiLog -Level "INFO" -Component "LatencyEngine" -Message "[DryRun] Donanim zamanlayici ve DPC jitter metrikleri olculecek."
         return [PSCustomObject]@{
-            ResolutionMs    = 0.5
+            ResolutionMs      = 0.5
             MinJitterMicroSec = 0.8
             MaxJitterMicroSec = 4.2
             AvgJitterMicroSec = 1.6
-            StabilityRating = "MUKEMMEL (0.5ms TSC Invariant)"
-            Samples         = $Samples
+            StabilityRating   = "MUKEMMEL (0.5ms TSC Invariant)"
+            Samples           = $Samples
+            Simulated         = $true
         }
     }
 
@@ -50,7 +51,7 @@ public sealed class KaanLatencySampleResult
 
 public static class KaanHardwareLatencyEngine
 {
-    [DllImport("ntdll.dll", SetLastError = true)]
+    [DllImport("ntdll.dll")]
     private static extern int NtQueryTimerResolution(
         out uint MinimumResolution,
         out uint MaximumResolution,
@@ -67,6 +68,10 @@ public static class KaanHardwareLatencyEngine
         uint minRes = 0, maxRes = 0, curRes = 0;
         NtQueryTimerResolution(out minRes, out maxRes, out curRes);
         double resMs = Math.Round(curRes / 10000.0, 4);
+        double tickMicroSec = curRes / 10.0;
+        double expectedMicroSec = tickMicroSec >= 1000.0
+            ? tickMicroSec
+            : Math.Ceiling(1000.0 / Math.Max(1.0, tickMicroSec)) * tickMicroSec;
 
         long freq;
         QueryPerformanceFrequency(out freq);
@@ -82,7 +87,7 @@ public static class KaanHardwareLatencyEngine
             QueryPerformanceCounter(out end);
 
             double elapsedMicroSec = (end - start) * microSecPerTick;
-            double jitter = Math.Abs(elapsedMicroSec - 1000.0); // Deviation from expected 1ms (1000us)
+            double jitter = Math.Abs(elapsedMicroSec - expectedMicroSec);
             jitters.Add(jitter);
         }
 
@@ -132,6 +137,7 @@ public static class KaanHardwareLatencyEngine
             AvgJitterMicroSec = $result.AvgJitterMicroSec
             StabilityRating   = $result.StabilityRating
             Samples           = $result.SampleCount
+            Simulated         = $false
         }
 
         Write-KaanUiLog -Level "SUCCESS" -Component "LatencyEngine" -Message ("Donanim Zamanlayici Olcumu: Cozunurluk={0}ms | Ort. Jitter={1}us | Min={2}us | Max={3}us | Derecelendirme: {4}" -f $obj.ResolutionMs, $obj.AvgJitterMicroSec, $obj.MinJitterMicroSec, $obj.MaxJitterMicroSec, $obj.StabilityRating)

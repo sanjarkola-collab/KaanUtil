@@ -1,4 +1,4 @@
-function Get-KaanDeveloperPortListenerAudit {
+﻿function Get-KaanDeveloperPortListenerAudit {
     <#
     .SYNOPSIS
         Gelistirici ve yuksek numarali yerel TCP/UDP dinleyicilerini salt okunur listeler.

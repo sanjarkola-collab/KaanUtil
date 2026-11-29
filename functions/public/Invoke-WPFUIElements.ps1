@@ -706,7 +706,7 @@ function Test-KaanRegistryEntryState {
         $Expected
     )
 
-    $pathMatch = [regex]::Match([string]$Path, '^(?i)(HKLM|HKEY_LOCAL_MACHINE|HKCU|HKEY_CURRENT_USER):?\\(.+)$')
+    $pathMatch = [regex]::Match([string]$Path, '^(HKLM|HKEY_LOCAL_MACHINE|HKCU|HKEY_CURRENT_USER):?\\(.+)$', ([System.Text.RegularExpressions.RegexOptions]::IgnoreCase -bor [System.Text.RegularExpressions.RegexOptions]::CultureInvariant))
     if (-not $pathMatch.Success -or [string]::IsNullOrEmpty($Name)) {
         return $null
     }

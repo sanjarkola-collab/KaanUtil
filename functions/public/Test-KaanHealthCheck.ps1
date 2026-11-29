@@ -58,13 +58,13 @@
     }
 
     # Tunel/VPN kartlarini tanimlayan desenler (Register-KaanVpnGuard ile ayni sozlesme).
-    $tunnelPatterns = @('WireGuard', 'OpenVPN', 'TAP-Windows', 'Wintun', 'wgproton', 'ProtonVPN', 'Mullvad', 'Cisco AnyConnect')
+    $rxTunnel = [regex]::new('WireGuard|OpenVPN|TAP-Windows|Wintun|wgproton|ProtonVPN|Mullvad|Cisco AnyConnect', [System.Text.RegularExpressions.RegexOptions]::CultureInvariant -bor [System.Text.RegularExpressions.RegexOptions]::IgnoreCase)
 
     $tunnelAdapters = @()
     try {
         $tunnelAdapters = @(Get-NetAdapter -ErrorAction Stop | Where-Object {
             $a = $_
-            $a.Status -eq 'Up' -and (@($tunnelPatterns | Where-Object { $a.InterfaceDescription -like "*$_*" -or $a.Name -like "*$_*" }).Count -gt 0)
+            $a.Status -eq 'Up' -and ($rxTunnel.IsMatch([string]$a.InterfaceDescription) -or $rxTunnel.IsMatch([string]$a.Name))
         })
     } catch {
         Write-KaanUiLog -Level "DEBUG" -Component "HealthCheck" -Message "Ag kartlari listelenemedi: $($_.Exception.Message)"
@@ -105,9 +105,11 @@
     # =========================================================================
     # 2. NextDNS canli dogrulama (ag gerektirir)
     # =========================================================================
-    if ($SkipOnline) {
+    $isOffline = ($null -ne $sync -and $sync.Offline -eq $true)
+    if ($SkipOnline -or $isOffline) {
+        $skipReason = if ($SkipOnline) { '-SkipOnline verildi; cevrimici kontrol atlandi.' } else { 'Cevrimdisi kip ($sync.Offline); cevrimici DNS dogrulama atlandi.' }
         $results.Add((New-KaanHealthResult -Name 'DNS sifreleme canli dogrulama' -Status 'SKIP' `
-            -Summary '-SkipOnline verildi; cevrimici kontrol atlandi.'))
+            -Summary $skipReason))
     } else {
         # Rastgele alt alan adi: ONBELLEKLENMEMIS taze bir cozumleme zorlar.
         $alphabet = 'abcdefghijklmnopqrstuvwxyz0123456789'

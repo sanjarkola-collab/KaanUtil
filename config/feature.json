@@ -32,6 +32,9 @@
     "feature": [
       "Microsoft-Hyper-V-All"
     ],
+    "UndoScript": [
+      "Disable-WindowsOptionalFeature -Online -FeatureName Microsoft-Hyper-V-All -NoRestart -ErrorAction SilentlyContinue"
+    ],
     "Order": "2"
   },
   "WPFFeatureslegacymedia": {
@@ -111,6 +114,9 @@
     "InvokeScript": [
       "bcdedit /set bootmenupolicy legacy"
     ],
+    "UndoScript": [
+      "bcdedit /set bootmenupolicy standard"
+    ],
     "Order": "8"
   },
   "WPFFeatureDisableLegacyRecovery": {
@@ -120,7 +126,12 @@
     "panel": "1",
     "feature": [],
     "InvokeScript": [
+      "$bp = Join-Path $env:LocalAppData 'winutil\\backups\\WPFFeatureDisableLegacyRecovery.txt'; $bd = Split-Path -Parent $bp; if (-not (Test-Path -LiteralPath $bd)) { New-Item -Path $bd -ItemType Directory -Force | Out-Null }; if (-not (Test-Path -LiteralPath $bp)) { $cur = (bcdedit /enum '{current}' 2>$null | Select-String -Pattern 'bootmenupolicy\\s+(\\S+)' | ForEach-Object { $_.Matches[0].Groups[1].Value } | Select-Object -First 1); if (-not [string]::IsNullOrWhiteSpace($cur)) { Set-Content -LiteralPath $bp -Value $cur.Trim() -Encoding UTF8 -Force } }",
       "bcdedit /set bootmenupolicy standard"
+    ],
+    "UndoScript": [
+      "bcdedit /set bootmenupolicy legacy",
+      "$bp = Join-Path $env:LocalAppData 'winutil\\backups\\WPFFeatureDisableLegacyRecovery.txt'; if (Test-Path -LiteralPath $bp) { $prev = (Get-Content -LiteralPath $bp -Raw -Encoding UTF8).Trim(); if ($prev -in @('standard','legacy')) { bcdedit /set bootmenupolicy $prev | Out-Null }; Remove-Item -LiteralPath $bp -Force -ErrorAction SilentlyContinue }"
     ],
     "Order": "9"
   },
@@ -131,6 +142,9 @@
     "panel": "1",
     "feature": [
       "Containers-DisposableClientVM"
+    ],
+    "UndoScript": [
+      "Disable-WindowsOptionalFeature -Online -FeatureName Containers-DisposableClientVM -NoRestart -ErrorAction SilentlyContinue"
     ],
     "Order": "3"
   },

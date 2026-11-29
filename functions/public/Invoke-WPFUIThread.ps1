@@ -1,4 +1,4 @@
-function Test-WinUtilUIAlive {
+﻿function Test-WinUtilUIAlive {
     <#
         .SYNOPSIS
             Whether there is a window that can still be posted to
@@ -8,7 +8,14 @@ function Test-WinUtilUIAlive {
             dispatcher accepts posts and discards them.
     #>
 
-    return $null -ne $sync.Form -and $null -ne $sync.Form.Dispatcher -and -not $sync.Form.Dispatcher.HasShutdownStarted
+    $syncRef = if (Test-Path 'variable:sync') { $sync } elseif (Test-Path 'variable:global:sync') { $global:sync } else { $null }
+    if ($null -eq $syncRef) { return $false }
+    $form = if ($syncRef -is [System.Collections.IDictionary]) { $syncRef['Form'] } elseif ($null -ne $syncRef.PSObject.Properties['Form']) { $syncRef.Form } else { $null }
+    if ($null -eq $form) { return $false }
+    $dispatcher = if ($form -is [System.Collections.IDictionary]) { $form['Dispatcher'] } elseif ($null -ne $form.PSObject.Properties['Dispatcher']) { $form.Dispatcher } else { $null }
+    if ($null -eq $dispatcher) { return $false }
+    $hasShutdown = if ($dispatcher -is [System.Collections.IDictionary]) { $dispatcher['HasShutdownStarted'] } elseif ($null -ne $dispatcher.PSObject.Properties['HasShutdownStarted']) { $dispatcher.HasShutdownStarted } else { $false }
+    return (-not $hasShutdown)
 }
 
 function Test-WinUtilDispatcherShutdownException {
@@ -68,15 +75,17 @@ function Invoke-WPFUIThread {
     if (-not (Test-WinUtilUIAlive)) {
         return
     }
-    $dispatcher = $sync.Form.Dispatcher
+    $syncRef = if (Test-Path 'variable:sync') { $sync } elseif (Test-Path 'variable:global:sync') { $global:sync } else { $null }
+    $form = if ($null -ne $syncRef -and ($syncRef -is [System.Collections.IDictionary])) { $syncRef['Form'] } elseif ($null -ne $syncRef -and $null -ne $syncRef.PSObject.Properties['Form']) { $syncRef.Form } else { $null }
+    $dispatcher = if ($null -ne $form -and ($form -is [System.Collections.IDictionary])) { $form['Dispatcher'] } elseif ($null -ne $form -and $null -ne $form.PSObject.Properties['Dispatcher']) { $form.Dispatcher } else { $null }
 
-    if (-not $Async -and $dispatcher.CheckAccess()) {
+    if (-not $Async -and $null -ne $dispatcher -and $dispatcher.CheckAccess()) {
         $inlineResult = & $ScriptBlock @Parameters
         if ($PassThru) { return $inlineResult }
         return
     }
 
-    $executor = $sync.UIDispatchDelegate
+    $executor = if ($null -ne $syncRef -and ($syncRef -is [System.Collections.IDictionary])) { $syncRef['UIDispatchDelegate'] } elseif ($null -ne $syncRef -and $null -ne $syncRef.PSObject.Properties['UIDispatchDelegate']) { $syncRef.UIDispatchDelegate } else { $null }
     if ($null -eq $executor) {
         # No interface runspace to hand the work to, so the block itself is marshalled. It has to
         # receive its parameters and return what it produced, and [action] carries neither.

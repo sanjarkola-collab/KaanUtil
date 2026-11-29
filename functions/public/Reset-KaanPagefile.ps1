@@ -1,4 +1,4 @@
-function Reset-KaanPagefile {
+﻿function Reset-KaanPagefile {
     <#
     .SYNOPSIS
         Windows Sanal Bellek (Pagefile) Ayarlarini Orijinal Varsayilanina Dondurur

@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     Measures how the real KaanUtil window holds up while tabs are switched and the app list renders.
 .DESCRIPTION

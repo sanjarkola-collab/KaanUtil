@@ -1,4 +1,4 @@
-function Invoke-WPFRunspace {
+﻿function Invoke-WPFRunspace {
 
     <#
 
@@ -48,7 +48,9 @@ function Invoke-WPFRunspace {
 
         # Add Scriptblock and Arguments to runspace
         [void]$powershell.AddScript($ScriptBlock)
-        [void]$powershell.AddArgument($ArgumentList)
+        if ($PSBoundParameters.ContainsKey('ArgumentList')) {
+            [void]$powershell.AddArgument($ArgumentList)
+        }
 
         foreach ($parameter in $ParameterList) {
             # A single pair written as @(("Name", $value)) collapses to a two element array, and

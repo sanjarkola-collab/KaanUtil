@@ -1,4 +1,4 @@
-function Invoke-KaanStateSnapshot {
+﻿function Invoke-KaanStateSnapshot {
     <#
     .SYNOPSIS
         Captures a cryptographic, SHA-256 verified system configuration snapshot before applying tweaks.

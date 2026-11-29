@@ -85,21 +85,24 @@ function Test-KaanDriverAdmin {
 }
 
 function Test-KaanDriverNetwork {
-    <# Ham TCP denemesi (varsayılan 1.1.1.1:53, 1,5 sn); DNS'e ve HTTPS'e bağlı değildir. #>
-    param([string]$HostName = '1.1.1.1', [int]$Port = 53, [int]$TimeoutMs = 1500)
-    $client = New-Object System.Net.Sockets.TcpClient
-    try {
-        $attempt = $client.BeginConnect($HostName, $Port, $null, $null)
-        if ($attempt.AsyncWaitHandle.WaitOne($TimeoutMs) -and $client.Connected) {
-            $client.EndConnect($attempt)
-            return $true
+    <# Ham TCP denemesi (varsayılan www.catalog.update.microsoft.com:443 / 1.1.1.1:443, 1,5 sn). #>
+    param([string]$HostName = 'www.catalog.update.microsoft.com', [int]$Port = 443, [int]$TimeoutMs = 1500)
+    $hosts = if ($PSBoundParameters.ContainsKey('HostName')) { @($HostName) } else { @('www.catalog.update.microsoft.com', '1.1.1.1') }
+    foreach ($targetHost in $hosts) {
+        $client = New-Object System.Net.Sockets.TcpClient
+        try {
+            $attempt = $client.BeginConnect($targetHost, $Port, $null, $null)
+            if ($attempt.AsyncWaitHandle.WaitOne($TimeoutMs) -and $client.Connected) {
+                $client.EndConnect($attempt)
+                return $true
+            }
+        } catch {
+            $null = $_
+        } finally {
+            $client.Close()
         }
-        return $false
-    } catch {
-        return $false
-    } finally {
-        $client.Close()
     }
+    return $false
 }
 
 function Get-KaanDriverProblemDevice {
@@ -141,30 +144,105 @@ function Invoke-KaanDriverManager {
 }
 
 function Invoke-KaanDriverPnpUtil {
-    <# DriverManager yoksa: pnputil /add-driver <depo>\*.inf /subdirs /install. -Apply yoksa yalnızca plan. #>
+    <# DriverManager yoksa: .cat imzasi ve mevcut donanim HardwareID eslesmesi dogrulanarak pnputil /add-driver <inf> /install. -Apply yoksa yalnizca plan. #>
     param([Parameter(Mandatory = $true)][string]$Path, [switch]$Apply)
     $infs = @(Get-KaanDriverInfPackage -Path $Path)
     if ($infs.Count -eq 0) {
         Write-Host ("  {0} içinde .inf yok. Nasil konulacagi: Get-Help driverguncelle -Full." -f $Path) -ForegroundColor Yellow
         return 0
     }
-    if (-not $Apply) {
-        Write-Host ("  [Plan] pnputil ile {0} INF eklenecek ve eşleşen cihazlara kurulacak." -f $infs.Count) -ForegroundColor Cyan
+
+    # Mevcut takili aygitlarin HardwareID / CompatibleID kumesini topla
+    $presentHwIds = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
+    try {
+        if (Get-Command -Name Get-PnpDevice -ErrorAction SilentlyContinue) {
+            foreach ($dev in @(Get-PnpDevice -PresentOnly -ErrorAction SilentlyContinue)) {
+                try {
+                    $props = @(Get-PnpDeviceProperty -InstanceId $dev.InstanceId -KeyName 'DEVPKEY_Device_HardwareIds', 'DEVPKEY_Device_CompatibleIds' -ErrorAction SilentlyContinue)
+                    foreach ($p in $props) {
+                        foreach ($id in @($p.Data)) {
+                            if (-not [string]::IsNullOrWhiteSpace($id)) { [void]$presentHwIds.Add(([string]$id).Trim()) }
+                        }
+                    }
+                } catch { $null = $_ }
+            }
+        } else {
+            foreach ($ent in @(Get-CimInstance -ClassName Win32_PnPEntity -ErrorAction SilentlyContinue)) {
+                foreach ($id in @($ent.HardwareID) + @($ent.CompatibleID)) {
+                    if (-not [string]::IsNullOrWhiteSpace($id)) { [void]$presentHwIds.Add(([string]$id).Trim()) }
+                }
+            }
+        }
+    } catch {
+        Write-Host ("  Donanim kimlikleri okunamadi: {0}" -f $_.Exception.Message) -ForegroundColor Yellow
+    }
+
+    $verifiedInfs = New-Object System.Collections.Generic.List[System.IO.FileInfo]
+    foreach ($inf in $infs) {
+        # 1. Katalog (.cat) imza dogrulamasi
+        $catFiles = @(Get-ChildItem -LiteralPath $inf.DirectoryName -Filter '*.cat' -File -ErrorAction SilentlyContinue)
+        if ($catFiles.Count -eq 0) {
+            Write-Host ("  [Atlandi] {0}: .cat imza dosyasi bulunamadi." -f $inf.Name) -ForegroundColor Yellow
+            continue
+        }
+        $hasValidCat = $false
+        foreach ($cat in $catFiles) {
+            try {
+                $sig = Get-AuthenticodeSignature -LiteralPath $cat.FullName -ErrorAction Stop
+                if ($sig.Status -eq 'Valid') { $hasValidCat = $true; break }
+            } catch { $null = $_ }
+        }
+        if (-not $hasValidCat) {
+            Write-Host ("  [Atlandi] {0}: .cat imzasi gecerli degil (Status != Valid)." -f $inf.Name) -ForegroundColor Yellow
+            continue
+        }
+
+        # 2. Mevcut HardwareID / CompatibleID eslesmesi
+        if ($presentHwIds.Count -gt 0) {
+            $infText = ''
+            try { $infText = [System.IO.File]::ReadAllText($inf.FullName) } catch { $infText = '' }
+            $matchesHw = $false
+            foreach ($id in $presentHwIds) {
+                if ($id.Length -ge 8 -and $infText.IndexOf($id, [System.StringComparison]::OrdinalIgnoreCase) -ge 0) {
+                    $matchesHw = $true
+                    break
+                }
+            }
+            if (-not $matchesHw) {
+                Write-Host ("  [Atlandi] {0}: bu bilgisayardaki takili bir aygitla eslesmedi." -f $inf.Name) -ForegroundColor DarkGray
+                continue
+            }
+        }
+
+        $verifiedInfs.Add($inf)
+    }
+
+    if ($verifiedInfs.Count -eq 0) {
+        Write-Host '  Imzasi gecerli ve mevcut donanimla eslesen .inf paketi bulunamadi.' -ForegroundColor Yellow
         return 0
     }
-    $pnputil = Join-Path $env:SystemRoot 'System32\pnputil.exe'
-    $global:LASTEXITCODE = 0
-    $output = & $pnputil /add-driver (Join-Path $Path '*.inf') /subdirs /install 2>&1 | Out-String
-    $code = $LASTEXITCODE
-    Write-Host ($output.Trim()) -ForegroundColor DarkGray
-    switch ($code) {
-        0 { Write-Host '  pnputil: paketler eklendi.' -ForegroundColor Green }
-        3010 { Write-Host '  pnputil: kuruldu, yeniden başlatma gerekli.' -ForegroundColor Yellow }
-        1641 { Write-Host '  pnputil: kuruldu, yeniden başlatma başlatıldı.' -ForegroundColor Yellow }
-        259 { Write-Host '  pnputil: paketler eklendi ama hiçbir cihaz güncellenmedi (daha iyi eşleşme yok).' -ForegroundColor Yellow }
-        default { Write-Host ("  pnputil başarısız (çıkış kodu {0})." -f $code) -ForegroundColor Red }
+
+    if (-not $Apply) {
+        Write-Host ("  [Plan] pnputil ile {0}/{1} dogrulanmis INF eklenecek ve eslesen cihazlara kurulacak." -f $verifiedInfs.Count, $infs.Count) -ForegroundColor Cyan
+        return 0
     }
-    return $code
+
+    $pnputil = Join-Path $env:SystemRoot 'System32\pnputil.exe'
+    $lastCode = 0
+    foreach ($inf in $verifiedInfs) {
+        $global:LASTEXITCODE = 0
+        $output = & $pnputil /add-driver $inf.FullName /install 2>&1 | Out-String
+        $code = $LASTEXITCODE
+        Write-Host ($output.Trim()) -ForegroundColor DarkGray
+        switch ($code) {
+            0 { Write-Host ("  pnputil ({0}): paket eklendi." -f $inf.Name) -ForegroundColor Green }
+            3010 { Write-Host ("  pnputil ({0}): kuruldu, yeniden başlatma gerekli." -f $inf.Name) -ForegroundColor Yellow; $lastCode = 3010 }
+            1641 { Write-Host ("  pnputil ({0}): kuruldu, yeniden başlatma başlatıldı." -f $inf.Name) -ForegroundColor Yellow; if ($lastCode -eq 0) { $lastCode = 1641 } }
+            259 { Write-Host ("  pnputil ({0}): paket eklendi ama hiçbir cihaz güncellenmedi (daha iyi eşleşme yok)." -f $inf.Name) -ForegroundColor Yellow }
+            default { Write-Host ("  pnputil ({0}) başarısız (çıkış kodu {1})." -f $inf.Name, $code) -ForegroundColor Red; $lastCode = $code }
+        }
+    }
+    return $lastCode
 }
 
 function Show-KaanDriverDevice {
@@ -255,11 +333,11 @@ function driverguncelle {
         Write-Host 'Çevrimdışı mod (-Offline): ağ testi yapılmadı, internet kullanılmayacak.' -ForegroundColor Yellow
     } elseif (Test-KaanDriverNetwork) {
         $online = $true
-        Write-Host 'Ağ var (1.1.1.1:53): Windows Update ve yerel depo birlikte kullanılacak.' -ForegroundColor Green
+        Write-Host 'Ağ var (443): Windows Update ve yerel depo birlikte kullanılacak.' -ForegroundColor Green
         # Eski sistemlerde varsayılan TLS 1.0 olabilir; Microsoft Update TLS 1.2 ister
         [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
     } else {
-        Write-Host 'Ağ yok (1.1.1.1:53 yanıt vermedi): çevrimdışı moda geçildi.' -ForegroundColor Yellow
+        Write-Host 'Ağ yok (443 yanıt vermedi): çevrimdışı moda geçildi.' -ForegroundColor Yellow
     }
 
     $mode = Get-KaanDriverManagerMode -Install:$Install -Advanced:$Advanced

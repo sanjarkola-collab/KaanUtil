@@ -54,6 +54,13 @@
     if (-not [string]::IsNullOrWhiteSpace($localAppData)) {
         $legitRoots.Add((Join-Path $localAppData 'Programs\Microsoft VS Code'))
     }
+    if (Get-Command Get-KaanTrustedToolRoots -ErrorAction SilentlyContinue) {
+        foreach ($toolRoot in @(Get-KaanTrustedToolRoots)) {
+            if (-not [string]::IsNullOrWhiteSpace($toolRoot) -and -not ($legitRoots | Where-Object { [string]::Equals($_, $toolRoot, [StringComparison]::OrdinalIgnoreCase) })) {
+                $legitRoots.Add($toolRoot)
+            }
+        }
+    }
     $processes = @()
     try {
         $processes = @(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue)
@@ -95,7 +102,8 @@
             $isLegit = $false
             if (-not $inTemp) {
                 foreach ($legitRoot in $legitRoots) {
-                    if ($path.StartsWith($legitRoot, [System.StringComparison]::OrdinalIgnoreCase)) { $isLegit = $true; break }
+                    $prefix = $legitRoot.TrimEnd('\') + '\'
+                    if ($path.StartsWith($prefix, [System.StringComparison]::OrdinalIgnoreCase)) { $isLegit = $true; break }
                 }
             }
 
@@ -173,7 +181,7 @@
                     $binMatch = [regex]::Match($val, '^\s*"?([^"]*?\.(exe|bat|cmd|vbs|js|ps1|dll))\b', 'IgnoreCase, CultureInvariant')
                     if ($binMatch.Success) {
                         $runTarget = [Environment]::ExpandEnvironmentVariables($binMatch.Groups[1].Value)
-                        $isScript = $runTarget -match '\.(bat|cmd|vbs|js|ps1)$'
+                        $isScript = [System.Text.RegularExpressions.Regex]::IsMatch($runTarget, '\.(bat|cmd|vbs|js|ps1)$', [System.Text.RegularExpressions.RegexOptions]::CultureInvariant -bor [System.Text.RegularExpressions.RegexOptions]::IgnoreCase)
                         if ($runTarget.IndexOf('\AppData\', [System.StringComparison]::OrdinalIgnoreCase) -ge 0 -and (Test-Path -LiteralPath $runTarget -PathType Leaf)) {
                             if ($isScript) {
                                 $isScriptOrLolbas = $true
@@ -193,7 +201,8 @@
                         $isScriptOrLolbas = $true
                     }
 
-                    if ($val -like "*\Temp\*" -or $roamingUnsigned -or $isScriptOrLolbas -or $val -like "*powershell*-enc*" -or $val -like "*mshta*") {
+                    $hasSuspiciousPatterns = [System.Text.RegularExpressions.Regex]::IsMatch($val, 'powershell.*-enc|mshta', [System.Text.RegularExpressions.RegexOptions]::CultureInvariant -bor [System.Text.RegularExpressions.RegexOptions]::IgnoreCase)
+                    if ($val.IndexOf('\Temp\', [System.StringComparison]::OrdinalIgnoreCase) -ge 0 -or $roamingUnsigned -or $isScriptOrLolbas -or $hasSuspiciousPatterns) {
                         $findings.Add([pscustomobject]@{
                             Category    = "Zararli Baslangic Kaliciligi"
                             Target      = $p.Name
@@ -263,6 +272,7 @@
         $rxBrowserNames  = [regex]::new('^(chrome|brave|msedge|opera|opera_gx|vivaldi|yandex|chromium|firefox)\.exe$', 'IgnoreCase, CultureInvariant')
         $rxChromiumNames = [regex]::new('^(chrome|brave|msedge|opera|opera_gx|vivaldi|yandex|chromium|browser)\.exe$', 'IgnoreCase, CultureInvariant')
         $rxTelegramNames = [regex]::new('^(telegram|ayugram|kotatogram|64gram|unigram)\.exe$', 'IgnoreCase, CultureInvariant')
+        $rxSafeDbProcesses = [regex]::new('^(chrome|brave|msedge|opera|firefox|discord)', [System.Text.RegularExpressions.RegexOptions]::CultureInvariant -bor [System.Text.RegularExpressions.RegexOptions]::IgnoreCase)
         $rxDiscordDb     = [regex]::new('discord.*Local Storage.*leveldb|(Login Data|cookies\.sqlite|key4\.db)', 'IgnoreCase, CultureInvariant')
         $rxLocalState    = [regex]::new('\\User Data\\Local State|\\Opera Software\\[^\\"]+\\Local State|app_bound_encrypted_key', 'IgnoreCase, CultureInvariant')
         $rxTdata         = [regex]::new('\\tdata(\\|"|\s|$)', 'IgnoreCase, CultureInvariant')
@@ -278,7 +288,7 @@
 
             # 5a: tarayicilar ve Discord'un kendisi haric tutulur
             if ($rxDiscordDb.IsMatch($commandLine) -and
-                $procName -notmatch '(?i)(chrome|brave|msedge|opera|firefox|discord)') {
+                (-not $rxSafeDbProcesses.IsMatch($procName))) {
                 $findings.Add([pscustomobject]@{
                     Category    = "Bellek-Ici Grabber / Sezgisel Tehdit"
                     Target      = $target
@@ -321,7 +331,7 @@
                 $dataDir = if ($dataDirMatch.Success) { $dataDirMatch.Groups[1].Value + $dataDirMatch.Groups[2].Value + $dataDirMatch.Groups[3].Value } else { $null }
                 if (-not [string]::IsNullOrWhiteSpace($dataDir)) {
                     # '..', '\.' and '/' must not hide the real profile from the comparison below
-                    try { $dataDir = [System.IO.Path]::GetFullPath($dataDir.Replace('/', '\')) } catch { $null = $_ }
+                    try { $dataDir = [System.IO.Path]::GetFullPath($dataDir.Replace('/', '\')) } catch { Write-KaanUiLog -Level "DEBUG" -Component "StealerHunter" -Message "GetFullPath atlandi ($dataDir): $($_.Exception.Message)" }
                     $dataDir = $dataDir.TrimEnd('\')
                 }
                 # Chrome 136+ ignores remote debugging on the default profile, so newer stealers copy
@@ -397,14 +407,14 @@
                 # audit subcategory that Invoke-KaanCanarySentry switches on)
                 $audited = @($manifestItems | Where-Object { $_.Audited -eq $true -and -not [string]::IsNullOrWhiteSpace([string]$_.Path) })
                 if ($audited.Count -gt 0) {
-                    $since = @($audited | ForEach-Object { try { [DateTime]::Parse([string]$_.DeployedUtc, [Globalization.CultureInfo]::InvariantCulture, [Globalization.DateTimeStyles]::RoundtripKind) } catch { $null } } | Where-Object { $_ } | Sort-Object | Select-Object -First 1)
+                    $since = @($audited | ForEach-Object { try { [DateTime]::Parse([string]$_.DeployedUtc, [Globalization.CultureInfo]::InvariantCulture, [Globalization.DateTimeStyles]::RoundtripKind) } catch { Write-KaanUiLog -Level "DEBUG" -Component "StealerHunter" -Message "DeployedUtc ayristirilamadi: $($_.Exception.Message)"; $null } } | Where-Object { $_ } | Sort-Object | Select-Object -First 1)
                     $objectFilter = (@($audited | ForEach-Object { "Data[@Name='ObjectName']='{0}'" -f ([string]$_.Path).Replace("'", "&apos;") }) -join ' or ')
                     $xpath = "*[System[EventID=4663]] and *[EventData[$objectFilter]]"
                     $events = @()
                     try {
                         $events = @(Get-WinEvent -LogName Security -FilterXPath $xpath -MaxEvents 200 -ErrorAction Stop)
                     } catch {
-                        if ([string]$_.FullyQualifiedErrorId -notlike 'NoMatchingEventsFound*') {
+                        if (-not [regex]::IsMatch([string]$_.FullyQualifiedErrorId, '^NoMatchingEventsFound', [System.Text.RegularExpressions.RegexOptions]::CultureInvariant -bor [System.Text.RegularExpressions.RegexOptions]::IgnoreCase)) {
                             Write-KaanUiLog -Level "WARN" -Component "StealerHunter" -Message "Guvenlik gunlugu okunamadi; tuzak okumalari denetlenemedi (yonetici gerekir): $($_.Exception.Message)"
                         }
                     }
@@ -418,7 +428,7 @@
                     foreach ($evt in $events) {
                         if ($since.Count -gt 0 -and $evt.TimeCreated.ToUniversalTime() -lt $since[0]) { continue }
                         $data = @{}
-                        foreach ($node in ([xml]$evt.ToXml()).Event.EventData.Data) { $data[[string]$node.Name] = [string]$node.'#text' }
+                        foreach ($node in @(([xml]$evt.ToXml()).Event.EventData.Data)) { $data[[string]$node.Name] = [string]$node.'#text' }
                         $procPath = [string]$data['ProcessName']
                         $isBenign = $false
                         foreach ($root in $benignRoots) { if ($procPath.StartsWith($root, [StringComparison]::OrdinalIgnoreCase)) { $isBenign = $true } }

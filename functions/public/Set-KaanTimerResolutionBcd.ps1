@@ -90,7 +90,13 @@
         # Degisiklikten ONCE okunabilir durum yedegi (Kural 1)
         if (-not $isDryRun) {
             try {
-                if (-not (Test-Path -LiteralPath $backupDir)) { New-Item -Path $backupDir -ItemType Directory -Force | Out-Null }
+                if (Get-Command -Name Set-KaanSecureDirectory -ErrorAction SilentlyContinue) {
+                    if (-not (Set-KaanSecureDirectory -Path $backupDir -Component "BCD")) {
+                        throw "Yedek dizini sertlestirilemedi: $backupDir"
+                    }
+                } elseif (-not (Test-Path -LiteralPath $backupDir)) {
+                    New-Item -Path $backupDir -ItemType Directory -Force | Out-Null
+                }
                 $bcdBackup = Join-Path $backupDir "BcdState_$timestamp.txt"
                 $enumText | Set-Content -LiteralPath $bcdBackup -Encoding UTF8 -ErrorAction Stop
                 Write-KaanUiLog -Level "INFO" -Component "BCD" -Message "BCD durumu yedeklendi: $bcdBackup"
@@ -110,7 +116,6 @@
             } else {
                 $tickItems = @(
                     Get-KaanBcdElementValue -EnumText $enumText -Name 'disabledynamictick'
-                    Get-KaanBcdElementValue -EnumText $enumText -Name 'useplatformtick'
                 )
                 $unknown = @($tickItems | Where-Object { $_.Present -and $null -eq $_.Value })
                 if ($unknown.Count -gt 0) {
@@ -171,15 +176,6 @@
     if ($applyDynamicTick) {
         $res = Invoke-KaanNativeTool -FilePath $bcdExe -Arguments @('/set', 'disabledynamictick', 'yes') `
                                      -Component "BCD" -What "bcdedit /set disabledynamictick yes" -DryRun:$isDryRun
-        if (-not $res.Success) { $overallSuccess = $false }
-
-        # useplatformtick, disabledynamictick'in TAMAMLAYICISIDIR: dinamik tick
-        # kapatildiginda cekirdek sabit periyotlu platform tick'ine dayanir.
-        # NOT: Bu, asagida SILINEN 'useplatformclock' ile AYNI SEY DEGILDIR -
-        # o, saat KAYNAGINI HPET'e zorlar ve modern donanimda gecikmeyi artirir.
-        # Ayni kapiya (-EnableDynamicTickTweak) ve ayni dizustu korumasina baglidir.
-        $res = Invoke-KaanNativeTool -FilePath $bcdExe -Arguments @('/set', 'useplatformtick', 'yes') `
-                                     -Component "BCD" -What "bcdedit /set useplatformtick yes" -DryRun:$isDryRun
         if (-not $res.Success) { $overallSuccess = $false }
     }
 

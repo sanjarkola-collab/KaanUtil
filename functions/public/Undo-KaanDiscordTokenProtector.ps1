@@ -1,4 +1,4 @@
-function Undo-KaanDiscordTokenProtector {
+﻿function Undo-KaanDiscordTokenProtector {
     <#
     .SYNOPSIS
         Invoke-KaanDiscordTokenProtector'in degistirdigi izinleri ve denetim ayarini geri yukler.
@@ -62,7 +62,9 @@ function Undo-KaanDiscordTokenProtector {
     foreach ($entry in @($state.Folders)) {
         $folder = [string]$entry.Folder
         if ([string]::IsNullOrWhiteSpace($folder) -or -not (Test-Path -LiteralPath $folder -PathType Container)) { continue }
-        if (-not ($targetFolders | Where-Object { [string]::Equals($_, $folder, [StringComparison]::OrdinalIgnoreCase) })) {
+        $isKnownTarget = ($targetFolders | Where-Object { [string]::Equals($_, $folder, [StringComparison]::OrdinalIgnoreCase) }).Count -gt 0
+        $isPortableTdata = ([string]$entry.App -eq 'Telegram Portable') -and ([string]::Equals([System.IO.Path]::GetFileName($folder.TrimEnd('\', '/')), 'tdata', [StringComparison]::OrdinalIgnoreCase))
+        if (-not $isKnownTarget -and -not $isPortableTdata) {
             Write-KaanUiLog -Level "WARN" -Component "TokenProtector" -Message "Koruyucunun hedefi olmayan klasor yedekte; izinleri yazilmadi: $folder"
             continue
         }

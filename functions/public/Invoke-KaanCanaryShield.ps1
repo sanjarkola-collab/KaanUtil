@@ -24,14 +24,22 @@
     $isDryRun = $DryRun -or ($null -ne $sync -and $sync.DryRun -eq $true)
 
     if ($Undo) {
-        Write-KaanUiLog -Level "INFO" -Component "CanaryShield" -Message "Canary tuzak dosyalari kaldiriliyor (DryRun=$isDryRun)..."
-        return (Invoke-KaanCanarySentry -Decommission -DryRun:$isDryRun)
+        return (Undo-KaanCanaryShield -DryRun:$isDryRun)
+    }
+
+    if ($AuditOnly) {
+        return (Invoke-KaanCanarySentry -Status)
     }
 
     Write-KaanUiLog -Level "INFO" -Component "CanaryShield" -Message "Canary tuzak dosyalari yapilandiriliyor (DryRun=$isDryRun)..."
 
     try {
-        return (Invoke-KaanCanarySentry -DeployDecoys -DryRun:$isDryRun)
+        $deployResult = Invoke-KaanCanarySentry -DeployDecoys -DryRun:$isDryRun
+        if (-not $deployResult) {
+            return $false
+        }
+
+        return $true
     } catch {
         Write-KaanUiLog -Level "ERROR" -Component "CanaryShield" -Message "Canary kalkani kurulamadi: $($_.Exception.Message)"
         return $false

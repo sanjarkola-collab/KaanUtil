@@ -5,8 +5,32 @@
     #>
     param(
         [Parameter(Mandatory = $false)]
-        [PSObject[]]$PackagesToInstall = $($sync.selectedApps | Foreach-Object { $sync.configs.applicationsHashtable.$_ })
+        [PSObject[]]$PackagesToInstall = $null
     )
+
+    $syncRef = if (Test-Path 'variable:sync') { $sync } elseif (Test-Path 'variable:global:sync') { $global:sync } else { $null }
+
+    if ($null -eq $PackagesToInstall) {
+        $rawApps = if ($null -eq $syncRef) {
+            $null
+        } elseif ($syncRef -is [System.Collections.IDictionary]) {
+            $syncRef['selectedApps']
+        } elseif ($null -ne $syncRef.PSObject.Properties['selectedApps']) {
+            $syncRef.selectedApps
+        } else {
+            $null
+        }
+        $selectedApps = @(if ($null -ne $rawApps) { $rawApps } else { @() })
+
+        $configs = if ($null -ne $syncRef -and ($syncRef -is [System.Collections.IDictionary])) { $syncRef['configs'] } elseif ($null -ne $syncRef -and $null -ne $syncRef.PSObject.Properties['configs']) { $syncRef.configs } else { $null }
+        $appHash = if ($null -ne $configs -and ($configs -is [System.Collections.IDictionary])) { $configs['applicationsHashtable'] } elseif ($null -ne $configs -and $null -ne $configs.PSObject.Properties['applicationsHashtable']) { $configs.applicationsHashtable } else { $null }
+
+        $PackagesToInstall = @(if ($null -ne $appHash) {
+            foreach ($appKey in $selectedApps) {
+                if ($appHash -is [System.Collections.IDictionary]) { $appHash[$appKey] } elseif ($null -ne $appHash.PSObject.Properties[$appKey]) { $appHash.$appKey }
+            }
+        })
+    }
 
     if ($PackagesToInstall.Count -eq 0) {
         $WarningMsg = "Kurulacak veya guncellenecek programlari secin."
@@ -24,7 +48,8 @@
         return
     }
 
-    $ManagerPreference = $sync.preferences.packagemanager
+    $prefs = if ($null -ne $syncRef -and ($syncRef -is [System.Collections.IDictionary])) { $syncRef['preferences'] } elseif ($null -ne $syncRef -and $null -ne $syncRef.PSObject.Properties['preferences']) { $syncRef.preferences } else { $null }
+    $ManagerPreference = if ($null -ne $prefs -and ($prefs -is [System.Collections.IDictionary])) { $prefs['packagemanager'] } elseif ($null -ne $prefs -and $null -ne $prefs.PSObject.Properties['packagemanager']) { $prefs.packagemanager } else { "winget" }
     Write-WinUtilLog -Component "Install" -Message "Install requested for $(@($PackagesToInstall).Count) selected package(s) using preference: $ManagerPreference"
     $packageSummary = Get-WinUtilPackageLogSummary -Packages $PackagesToInstall -Preference $ManagerPreference
     Write-WinUtilLog -Component "Install" -Message "Install selected package(s): $($packageSummary -join '; ')"

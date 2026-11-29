@@ -5,18 +5,57 @@
     .DESCRIPTION
         Liste kurulu olup olmamaya bakmaz; cagiran var olanlari secer. Processes, -Status'un
         "beklenen okuyucu" saydigi surec adlaridir (yalniz dosya adi, buyuk/kucuk harf duyarsiz).
+        Ayrica AppData disinda calisan tasinabilir (portable) Telegram.exe sureclerini tespit eder
+        ve ayni dizindeki tdata klasorunu hedeflere ekler.
     #>
     [CmdletBinding()]
     param()
 
     $appData = [Environment]::GetFolderPath([Environment+SpecialFolder]::ApplicationData)
-    return @(
-        [pscustomobject]@{ App = 'Discord';          Folder = "$appData\discord\Local Storage\leveldb";       Processes = @('Discord.exe') },
-        [pscustomobject]@{ App = 'Discord Canary';   Folder = "$appData\discordcanary\Local Storage\leveldb"; Processes = @('DiscordCanary.exe') },
-        [pscustomobject]@{ App = 'Discord PTB';      Folder = "$appData\discordptb\Local Storage\leveldb";    Processes = @('DiscordPTB.exe') },
-        [pscustomobject]@{ App = 'Telegram Desktop'; Folder = "$appData\Telegram Desktop\tdata";              Processes = @('Telegram.exe') },
-        [pscustomobject]@{ App = 'Session';          Folder = "$appData\Session";                              Processes = @('Session.exe') }
-    )
+    $targets = [System.Collections.Generic.List[object]]::new()
+    $targets.Add([pscustomobject]@{ App = 'Discord';          Folder = "$appData\discord\Local Storage\leveldb";       Processes = @('Discord.exe') })
+    $targets.Add([pscustomobject]@{ App = 'Discord Canary';   Folder = "$appData\discordcanary\Local Storage\leveldb"; Processes = @('DiscordCanary.exe') })
+    $targets.Add([pscustomobject]@{ App = 'Discord PTB';      Folder = "$appData\discordptb\Local Storage\leveldb";    Processes = @('DiscordPTB.exe') })
+    $targets.Add([pscustomobject]@{ App = 'Telegram Desktop'; Folder = "$appData\Telegram Desktop\tdata";              Processes = @('Telegram.exe') })
+    $targets.Add([pscustomobject]@{ App = 'Session';          Folder = "$appData\Session";                              Processes = @('Session.exe') })
+
+    $seenFolders = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
+    foreach ($t in $targets) {
+        [void]$seenFolders.Add([string]$t.Folder)
+    }
+
+    $runningTelegrams = @(Get-CimInstance Win32_Process -Filter "Name='Telegram.exe'" -ErrorAction SilentlyContinue)
+    if ($runningTelegrams.Count -eq 0) {
+        $procs = @(Get-Process -Name 'Telegram' -ErrorAction SilentlyContinue)
+        $runningTelegrams = foreach ($p in $procs) {
+            try {
+                if ($p.Path) { [pscustomobject]@{ ExecutablePath = $p.Path } }
+            } catch {
+                Write-Verbose ("Telegram surec yolu okunamadi: " + $_.Exception.Message)
+            }
+        }
+    }
+
+    foreach ($tp in $runningTelegrams) {
+        if ($tp.ExecutablePath) {
+            $exePath = [string]$tp.ExecutablePath
+            if (-not [string]::IsNullOrWhiteSpace($exePath) -and -not $exePath.StartsWith($appData, [StringComparison]::OrdinalIgnoreCase)) {
+                $tDir = Split-Path -Parent $exePath
+                $tdata = Join-Path $tDir "tdata"
+                if (Test-Path -LiteralPath $tdata -PathType Container) {
+                    if ($seenFolders.Add($tdata)) {
+                        $targets.Add([pscustomobject]@{
+                            App       = 'Telegram Portable'
+                            Folder    = $tdata
+                            Processes = @('Telegram.exe')
+                        })
+                    }
+                }
+            }
+        }
+    }
+
+    return @($targets)
 }
 
 function Get-KaanTokenProtectorSecurity {
@@ -110,7 +149,25 @@ function Invoke-KaanDiscordTokenProtector {
     }
 
     $userSid = [System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value
-    $trustedSids = @($userSid, 'S-1-5-18', 'S-1-5-32-544')
+    $trustedSidList = [System.Collections.Generic.List[string]]::new()
+    foreach ($sid in @($userSid, 'S-1-5-18', 'S-1-5-32-544')) {
+        if (-not [string]::IsNullOrWhiteSpace($sid) -and -not $trustedSidList.Contains($sid)) {
+            $trustedSidList.Add($sid)
+        }
+    }
+    try {
+        $cs = Get-CimInstance -ClassName Win32_ComputerSystem -ErrorAction SilentlyContinue | Select-Object -First 1
+        if ($cs -and -not [string]::IsNullOrWhiteSpace([string]$cs.UserName)) {
+            $ntAcct = New-Object System.Security.Principal.NTAccount([string]$cs.UserName)
+            $interactiveSid = $ntAcct.Translate([System.Security.Principal.SecurityIdentifier]).Value
+            if (-not [string]::IsNullOrWhiteSpace($interactiveSid) -and -not $trustedSidList.Contains($interactiveSid)) {
+                $trustedSidList.Add($interactiveSid)
+            }
+        }
+    } catch {
+        Write-KaanUiLog -Level "DEBUG" -Component "TokenProtector" -Message "Etkilesimli kullanici SID okunamadi: $($_.Exception.Message)"
+    }
+    $trustedSids = @($trustedSidList)
     $present = @(Get-KaanTokenProtectorTarget | Where-Object { Test-Path -LiteralPath $_.Folder -PathType Container })
 
     if ($Status) {
@@ -119,7 +176,7 @@ function Invoke-KaanDiscordTokenProtector {
             $audited = $null
             try {
                 $sec = Get-KaanTokenProtectorSecurity -Folder $t.Folder -Sections 'Access, Owner'
-                $foreign = @($sec.GetAccessRules($true, $true, [System.Security.Principal.SecurityIdentifier]) | Where-Object { $trustedSids -notcontains $_.IdentityReference.Value })
+                $foreign = @($sec.GetAccessRules($true, $true, [System.Security.Principal.SecurityIdentifier]) | Where-Object { $trustedSids -notcontains $_.IdentityReference.Value -and $_.IdentityReference.Value -ne 'S-1-15-2-1' })
                 $hardened = $sec.AreAccessRulesProtected -and $foreign.Count -eq 0
             } catch { $hardened = $null }
             try {
@@ -140,7 +197,7 @@ function Invoke-KaanDiscordTokenProtector {
         if ($present.Count -gt 0) {
             $events = @()
             try {
-                $events = @(Get-WinEvent -FilterHashtable @{ LogName = 'Security'; Id = 4663; StartTime = (Get-Date).AddDays(-7) } -MaxEvents 2000 -ErrorAction Stop)
+                $events = @(Get-WinEvent -FilterHashtable @{ LogName = 'Security'; Id = 4663; StartTime = (Get-Date).AddDays(-7) } -MaxEvents 500 -ErrorAction Stop)
                 $eventsRead = $true
             } catch {
                 if ([string]$_.FullyQualifiedErrorId -like 'NoMatchingEventsFound*') { $eventsRead = $true }
@@ -192,6 +249,7 @@ function Invoke-KaanDiscordTokenProtector {
                 Write-KaanUiLog -Level "WARN" -Component "TokenProtector" -Message "$($t.App): klasorun sahibi bu kullanici degil ($ownerSid); dokunulmadi: $($t.Folder)"
                 continue
             }
+            $t | Add-Member -NotePropertyName OriginalOwnerSid -NotePropertyValue $ownerSid -Force
             $t
         } catch {
             Write-KaanUiLog -Level "WARN" -Component "TokenProtector" -Message "$($t.App) okunamadi, atlandi ($($t.Folder)): $($_.Exception.Message)"
@@ -267,14 +325,30 @@ function Invoke-KaanDiscordTokenProtector {
     foreach ($t in $present) {
         try {
             $sec = Get-KaanTokenProtectorSecurity -Folder $t.Folder -Sections 'Access, Audit'
+            $appPackageRules = @($sec.GetAccessRules($true, $true, [System.Security.Principal.SecurityIdentifier]) |
+                Where-Object { $_.IdentityReference.Value -eq 'S-1-15-2-1' })
             $sec.SetAccessRuleProtection($true, $false)
             foreach ($rule in @($sec.GetAccessRules($true, $false, [System.Security.Principal.SecurityIdentifier]))) {
                 $sec.RemoveAccessRuleSpecific($rule)
             }
+            $folderSids = [System.Collections.Generic.List[string]]::new()
             foreach ($sid in $trustedSids) {
+                if (-not [string]::IsNullOrWhiteSpace($sid) -and -not $folderSids.Contains($sid)) { $folderSids.Add($sid) }
+            }
+            if ($t.PSObject.Properties['OriginalOwnerSid'] -and -not [string]::IsNullOrWhiteSpace([string]$t.OriginalOwnerSid) -and -not $folderSids.Contains([string]$t.OriginalOwnerSid)) {
+                $folderSids.Add([string]$t.OriginalOwnerSid)
+            }
+            foreach ($sid in $folderSids) {
                 $identity = New-Object System.Security.Principal.SecurityIdentifier($sid)
                 $sec.AddAccessRule((New-Object System.Security.AccessControl.FileSystemAccessRule(
                                 $identity, [System.Security.AccessControl.FileSystemRights]::FullControl, $inherit, $none, $allow)))
+            }
+            if ($appPackageRules.Count -gt 0) {
+                $appPkgSid = New-Object System.Security.Principal.SecurityIdentifier('S-1-15-2-1')
+                foreach ($pkgRule in $appPackageRules) {
+                    $sec.AddAccessRule((New-Object System.Security.AccessControl.FileSystemAccessRule(
+                                    $appPkgSid, $pkgRule.FileSystemRights, $inherit, $none, $pkgRule.AccessControlType)))
+                }
             }
             $everyone = New-Object System.Security.Principal.SecurityIdentifier([System.Security.Principal.WellKnownSidType]::WorldSid, $null)
             $sec.AddAuditRule((New-Object System.Security.AccessControl.FileSystemAuditRule(

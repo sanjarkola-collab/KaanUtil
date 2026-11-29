@@ -85,23 +85,33 @@
                 $isValidSigned = ($null -ne $sig -and $sig.Status -eq 'Valid')
 
                 if (-not $isValidSigned) {
+                    $cmdLine = [string]$proc.CommandLine
+                    $hasStealerIoc = [regex]::IsMatch("$path $cmdLine", '(lumma|redline|vidar|stealc|meduza|raccoon|risepro|phemedrome|atomicstealer)', 'IgnoreCase, CultureInvariant') -or
+                        [regex]::IsMatch($cmdLine, '(discord.*Local Storage.*leveldb|Login Data|cookies\.sqlite|key4\.db|\\User Data\\Local State|app_bound_encrypted_key|\\tdata(\\|"|\s|$)|discord(app)?\.com/api/webhooks/|api\.telegram\.org/bot|passwords\.txt|cookies\.txt|credentials\.txt|wallet_backup)', 'IgnoreCase, CultureInvariant') -or
+                        [regex]::IsMatch($cmdLine, 'powershell.*-(enc|encodedcommand)\b|mshta\s+https?://', 'IgnoreCase, CultureInvariant')
+
                     $threat = [pscustomobject]@{
-                        PID       = $proc.ProcessId
-                        Name      = $proc.Name
-                        Path      = $path
-                        Signature = if ($sig) { $sig.Status } else { 'Imzasiz' }
-                        Reason    = "Gecici dizinden calisan imzasiz veya supheli surec (Stealer/Dropper)"
+                        PID           = $proc.ProcessId
+                        Name          = $proc.Name
+                        Path          = $path
+                        Signature     = if ($sig) { $sig.Status } else { 'Imzasiz' }
+                        ExplicitIoC   = $hasStealerIoc
+                        Reason        = if ($hasStealerIoc) { "Gecici dizinde acik stealer IoC eslesen imzasiz surec" } else { "Gecici dizinden calisan imzasiz veya supheli surec (Stealer/Dropper)" }
                     }
                     $report.ThreatsFound.Add($threat)
                     Write-KaanUiLog -Level "ERROR" -Component "StealerSentry" -Message "[TEHDIT TESPIT EDILDI] $($proc.Name) (PID: $($proc.ProcessId)) -> $path"
 
                     if ($KillUntrusted -and -not $isDryRun) {
-                        try {
-                            Stop-Process -Id $proc.ProcessId -Force -ErrorAction Stop
-                            $report.ProcessesKilled.Add("$($proc.Name) ($($proc.ProcessId))")
-                            Write-KaanUiLog -Level "SUCCESS" -Component "StealerSentry" -Message "[NOTRLENDI] Zararli surec sonlandirildi: $($proc.Name)"
-                        } catch {
-                            Write-KaanUiLog -Level "WARN" -Component "StealerSentry" -Message "Surec sonlandirilamadi: $($_.Exception.Message)"
+                        if (-not $hasStealerIoc) {
+                            Write-KaanUiLog -Level "WARN" -Component "StealerSentry" -Message "Acik stealer IoC eslesmesi yok; mesru gecici sureci korumak icin sonlandirilmadi: $($proc.Name) (PID: $($proc.ProcessId))"
+                        } else {
+                            try {
+                                Stop-Process -Id $proc.ProcessId -Force -ErrorAction Stop
+                                $report.ProcessesKilled.Add("$($proc.Name) ($($proc.ProcessId))")
+                                Write-KaanUiLog -Level "SUCCESS" -Component "StealerSentry" -Message "[NOTRLENDI] Zararli surec sonlandirildi: $($proc.Name)"
+                            } catch {
+                                Write-KaanUiLog -Level "WARN" -Component "StealerSentry" -Message "Surec sonlandirilamadi: $($_.Exception.Message)"
+                            }
                         }
                     }
                 }
@@ -132,7 +142,7 @@
                 })
                 Write-KaanUiLog -Level "ERROR" -Component "StealerSentry" -Message "[KRITIK] Discord Token Grabber bulundu: $($cf.FullName)"
 
-                if (-not $isDryRun) {
+                if ($ApplyHardening -and -not $isDryRun) {
                     # Bu bir HEURISTIK tespittir (webhook/token dizesi veya 250+
                     # karakter uzunluk). Yanlis pozitif mumkun oldugu icin dosyanin
                     # uzerine YEDEKSIZ yazmak, mesru bir Discord kurulumunu geri
@@ -152,6 +162,8 @@
                     [IO.File]::WriteAllText($cf.FullName, $cleanIndexJs, [System.Text.Encoding]::UTF8)
                     $report.Decontaminated.Add($cf.FullName)
                     Write-KaanUiLog -Level "SUCCESS" -Component "StealerSentry" -Message "[DEZENFEKTE EDILDI] Discord temizlendi: $($cf.FullName) (yedek: $backupPath)"
+                } elseif (-not $ApplyHardening) {
+                    Write-KaanUiLog -Level "INFO" -Component "StealerSentry" -Message "Discord dezenfeksiyonu atlandi (yalnizca tarama; yazmak icin -ApplyHardening kullanin): $($cf.FullName)"
                 }
             }
         } catch { Write-KaanUiLog -Level "WARN" -Component "StealerSentry" -Message "Discord dezenfeksiyonu tamamlanamadi: $($_.Exception.Message)" }
@@ -159,18 +171,26 @@
 
     # 3. Tarayıcı DPAPI & Cüzdan Tuzak Kalkanı (Canary Decoys)
     Write-KaanUiLog -Level "INFO" -Component "StealerSentry" -Message "[3/4] Tarayici DPAPI ve kripto cuzdan tuzak tripwire'lari kontrol ediliyor..."
-    if (-not $isDryRun) {
+    if (-not $ApplyHardening) {
         try {
-            # Invoke-KaanCanaryShield yalniz -AuditOnly ve -DryRun kabul eder.
-            # Onceki surum var olmayan -Quiet parametresini geciriyordu; cagri
-            # ParameterBindingException firlatiyor ve BOS catch bunu tamamen
-            # yutuyordu - tuzak (honeypot) adimi HIC calismiyordu.
-            Invoke-KaanCanaryShield | Out-Null
+            $canaryStatus = Invoke-KaanCanaryShield -AuditOnly
+            $report.TripwiresActive = [bool]($canaryStatus -and $canaryStatus.ActiveDecoys -gt 0)
         } catch {
+            $report.TripwiresActive = $false
+            Write-KaanUiLog -Level "WARN" -Component "StealerSentry" -Message "Canary durumu okunamadi (salt okunur tarama): $($_.Exception.Message)"
+        }
+    } elseif (-not $isDryRun) {
+        try {
+            $deployed = Invoke-KaanCanaryShield
+            $report.TripwiresActive = [bool]$deployed
+        } catch {
+            $report.TripwiresActive = $false
             # Hata artik yutulmuyor: sessizce atlanan bir guvenlik adimi,
             # calismayan bir guvenlik adimindan daha tehlikelidir.
             Write-KaanUiLog -Level "WARN" -Component "StealerSentry" -Message "Tuzak (canary) kalkani adimi calistirilamadi: $($_.Exception.Message)"
         }
+    } else {
+        Write-KaanUiLog -Level "INFO" -Component "StealerSentry" -Message "[DryRun] Canary tuzaklari yerlestirilecekti."
     }
 
     # 4. LSA RunAsPPL ve ASR Kalkan Durumu

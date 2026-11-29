@@ -1,4 +1,4 @@
-function Invoke-WPFGetInstalled {
+﻿function Invoke-WPFGetInstalled {
     <#
     .SYNOPSIS
         Detects what is already installed or applied and ticks the matching boxes
@@ -9,7 +9,7 @@ function Invoke-WPFGetInstalled {
     #>
     param($checkbox)
 
-    if (($sync.ChocoRadioButton.IsChecked -eq $false) -and ((Test-WinUtilPackageManager -winget) -eq "not-installed") -and $checkbox -eq "winget") {
+    if (($checkbox -eq "winget") -and ($sync.ChocoRadioButton.IsChecked -eq $false) -and ((Test-WinUtilPackageManager -winget) -eq "not-installed")) {
         return
     }
 
@@ -51,7 +51,9 @@ function Invoke-WPFGetInstalled {
                 $sync.ImportInProgress = $true
                 try {
                     foreach ($name in $Found) {
-                        $sync.$name.ischecked = $true
+                        if ($sync.ContainsKey($name) -and $null -ne $sync[$name]) {
+                            $sync[$name].ischecked = $true
+                        }
                     }
                 } finally {
                     $sync.ImportInProgress = $previousImport

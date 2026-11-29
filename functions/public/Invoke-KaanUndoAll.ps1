@@ -8,7 +8,12 @@
         [switch]$DryRun
     )
 
-    $isDryRun = $DryRun -or ($null -ne $sync -and $sync.DryRun -eq $true)
+    $syncRef = if (Test-Path 'variable:sync') { $sync }
+               elseif (Test-Path 'variable:global:sync') { $global:sync }
+               else { $null }
+
+    $syncDryRun = if ($null -ne $syncRef -and ($syncRef -is [System.Collections.IDictionary])) { $syncRef['DryRun'] } else { $null }
+    $isDryRun = [bool]$DryRun -or ($syncDryRun -eq $true)
     $failures = [Collections.Generic.List[string]]::new()
 
     function Invoke-KaanUndoStep {
@@ -48,7 +53,8 @@
     Write-Host "  Not: Silinmiş Defender istisnaları yalnız CrysisTweaks 'Seçilenleri Geri Al' ile kayıttan geri eklenir; geçici dosyalar geri getirilemez." -ForegroundColor Yellow
     Write-Host "  ---------------------------------------------------------------------------------" -ForegroundColor DarkGray
 
-    if ($null -eq $sync.Form -and [Environment]::UserInteractive -and -not [Console]::IsInputRedirected) {
+    $form = if ($null -ne $syncRef -and ($syncRef -is [System.Collections.IDictionary])) { $syncRef['Form'] } else { $null }
+    if ($null -eq $form -and [Environment]::UserInteractive -and -not [Console]::IsInputRedirected) {
         $confirm = Read-Host "`n  Kayıtlı ve desteklenen ayarları geri almak istiyor musunuz? (E/H)"
         if ($confirm -notmatch "^(E|Y)$") {
             Write-Host "`n  İşlem iptal edildi." -ForegroundColor Yellow
@@ -69,16 +75,28 @@
     # ayarlar duruyordu.
     Write-Host "`n  [1b/7] Ağ gecikmesi optimizasyonu geri alınıyor..." -ForegroundColor Cyan
     [void](Invoke-KaanUndoStep -Label "Ağ gecikmesi (MMCSS/TCP/NIC/RSS)" -Operation {
+        $hasNetBackup = $false
+        if (Get-Command Get-KaanTrustedBackupFile -ErrorAction SilentlyContinue) {
+            $hasNetBackup = [bool](Get-KaanTrustedBackupFile -Filter 'NetworkLatency_*' -Component "UndoAll") -or
+                            [bool](Get-KaanTrustedBackupFile -Filter 'NetworkRss_*' -Component "UndoAll")
+        }
+        if (-not $hasNetBackup) {
+            Write-KaanUiLog -Level "INFO" -Component "UndoAll" -Message "Ağ gecikmesi optimizasyonu için KaanUtil kaydı yok; atlandı."
+            return $true
+        }
         Optimize-KaanNetworkLatency -Undo -DryRun:$isDryRun
     })
 
     Write-Host "`n  [2/7] Paket ASR/LSA durumu geri yükleniyor..." -ForegroundColor Cyan
     $packageAsrKeys = @("BlockLsassCredentialTheft", "BlockObfuscatedScripts", "BlockScriptDownloadedExe", "BlockOfficeChildProcesses", "BlockOfficeMacroWin32Api", "BlockOfficeCodeInjection")
     [void](Invoke-KaanUndoStep -Label "Defender ASR ve LSA" -Operation {
-        Undo-KaanEndpointHardening -AsrRuleKeys $packageAsrKeys -DisableLsaProtection -DryRun:$isDryRun
+        Undo-KaanEndpointHardening -AsrRuleKeys $packageAsrKeys -DisableLsaProtection -IncludeExclusions -DryRun:$isDryRun
     })
 
-    Write-Host "`n  [3/7] GoodbyeDPI servisi kaldırılıyor..." -ForegroundColor Cyan
+    Write-Host "`n  [3/7] VPN Guard ve GoodbyeDPI servisi kaldırılıyor..." -ForegroundColor Cyan
+    [void](Invoke-KaanUndoStep -Label "VPN Guard" -Operation {
+        Unregister-KaanVpnGuard -DryRun:$isDryRun
+    })
     [void](Invoke-KaanUndoStep -Label "GoodbyeDPI" -Operation {
         Remove-KaanGoodbyeDpi -DryRun:$isDryRun
     })
@@ -101,9 +119,12 @@
         # defaults; here that would also erase BCD settings the user made by hand
         if (-not (Test-KaanTimerBcdRecord)) {
             Write-KaanUiLog -Level "INFO" -Component "UndoAll" -Message "Zamanlayıcı/BCD için KaanUtil kaydı yok; atlandı."
-            return $true
+        } else {
+            Restore-KaanTimerResolutionBcd -DryRun:$isDryRun
         }
-        Restore-KaanTimerResolutionBcd -DryRun:$isDryRun
+        if (Get-Command Restore-KaanTimerResolutionNt -ErrorAction SilentlyContinue) {
+            Restore-KaanTimerResolutionNt -DryRun:$isDryRun
+        }
     })
 
     Write-Host "`n  [7/7] Hosts kalkanı kaldırılıyor..." -ForegroundColor Cyan
@@ -120,7 +141,8 @@
     Write-Host "`n  =================================================================================" -ForegroundColor Green
     Write-Host "  DESTEKLENEN PAKET AYARLARI ÖNCEKİ DURUMLARINA DÖNDÜRÜLDÜ" -ForegroundColor Green
     Write-Host "  =================================================================================" -ForegroundColor Green
-    if ($null -eq $sync.Form -and [Environment]::UserInteractive -and -not [Console]::IsInputRedirected) {
+    $form = if ($null -ne $syncRef -and ($syncRef -is [System.Collections.IDictionary])) { $syncRef['Form'] } else { $null }
+    if ($null -eq $form -and [Environment]::UserInteractive -and -not [Console]::IsInputRedirected) {
         Read-Host "  Devam etmek için ENTER tuşuna basın..." | Out-Null
     }
     return $true

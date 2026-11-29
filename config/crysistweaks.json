@@ -162,7 +162,7 @@
                                      "Panel":  "0",
                                      "function":  "Invoke-KaanCrysisTweak",
                                      "Type":  "Checkbox",
-                                     "Order":  "2.5",
+                                     "Order":  "3",
                                      "Category":  "01__Çekirdek, Zamanlayıcı \u0026 GPU Gecikmesi",
                                      "ExclusiveGroup":  "PowerThrottling"
                                  },
@@ -182,7 +182,7 @@
                                       "Panel":  "0",
                                       "function":  "Invoke-KaanCrysisTweak",
                                       "Type":  "Checkbox",
-                                      "Order":  "3",
+                                      "Order":  "4",
                                       "Category":  "01__Çekirdek, Zamanlayıcı \u0026 GPU Gecikmesi"
                                   },
     "WPFTweaksWin32PrioritySeparation":  {
@@ -200,7 +200,7 @@
                                              "Panel":  "0",
                                              "function":  "Invoke-KaanCrysisTweak",
                                              "Type":  "Checkbox",
-                                             "Order":  "4",
+                                             "Order":  "5",
                                              "Category":  "01__Çekirdek, Zamanlayıcı \u0026 GPU Gecikmesi"
                                          },
     "WPFTweaksMmcssResponsiveness":  {
@@ -217,7 +217,7 @@
                                          "Panel":  "0",
                                          "function":  "Invoke-KaanCrysisTweak",
                                          "Type":  "Checkbox",
-                                         "Order":  "5",
+                                         "Order":  "6",
                                          "Category":  "01__Çekirdek, Zamanlayıcı \u0026 GPU Gecikmesi"
                                      },
     "WPFTweaksMmcssGameTuning":  {
@@ -235,7 +235,7 @@
                                      "Panel":  "0",
                                      "function":  "Invoke-KaanCrysisTweak",
                                      "Type":  "Checkbox",
-                                     "Order":  "6",
+                                     "Order":  "7",
                                      "Category":  "01__Çekirdek, Zamanlayıcı \u0026 GPU Gecikmesi"
                                  },
     "WPFTweaksGameDVR":  {
@@ -252,7 +252,7 @@
                              "Panel":  "0",
                              "function":  "Invoke-KaanCrysisTweak",
                              "Type":  "Checkbox",
-                             "Order":  "7",
+                             "Order":  "8",
                              "Category":  "01__Çekirdek, Zamanlayıcı \u0026 GPU Gecikmesi",
                              "registry":  [
                                               {
@@ -791,7 +791,7 @@
                                      },
     "WPFTweaksRecallAiDisable":  {
                                      "Content":  "Windows 11 24H2 Recall \u0026 AI Telemetri Kısıtlama",
-                                     "Description":  "Recall anlık görüntü kaydını ve AI veri analizini ilkeyle kapatır: DisableAIDataAnalysis=1 (HKLM ve HKCU) ve AllowRecallEnablement=0. Windows 11 24H2 ve sonrasında etkilidir.",
+                                     "Description":  "Recall anlık görüntü kaydını ve AI veri analizini (DisableAIDataAnalysis, TurnOffSavingSnapshots), CoreAIComponents/WSAIFabricSvc servislerini ve DISM Recall isteğe bağlı özelliğini kapatır. Geri alma orijinal servis, ilke ve DISM durumlarını geri yükler.",
                                      "Icon":  "🧠",
                                      "Chip":  "debloat",
                                      "Tags":  [
@@ -806,30 +806,7 @@
                                      "function":  "Invoke-KaanCrysisTweak",
                                      "Type":  "Checkbox",
                                      "Order":  "1",
-                                     "Category":  "03__Gizlilik, AI \u0026 Arayüz",
-                                     "registry":  [
-                                                      {
-                                                          "Path":  "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsAI",
-                                                          "Name":  "DisableAIDataAnalysis",
-                                                          "Type":  "DWord",
-                                                          "Value":  1,
-                                                          "OriginalValue":  "\u003cRemoveEntry\u003e"
-                                                      },
-                                                      {
-                                                          "Path":  "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsAI",
-                                                          "Name":  "AllowRecallEnablement",
-                                                          "Type":  "DWord",
-                                                          "Value":  0,
-                                                          "OriginalValue":  "\u003cRemoveEntry\u003e"
-                                                      },
-                                                      {
-                                                          "Path":  "HKCU:\\SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsAI",
-                                                          "Name":  "DisableAIDataAnalysis",
-                                                          "Type":  "DWord",
-                                                          "Value":  1,
-                                                          "OriginalValue":  "\u003cRemoveEntry\u003e"
-                                                      }
-                                                  ]
+                                     "Category":  "03__Gizlilik, AI \u0026 Arayüz"
                                  },
     "WPFTweaksTcpNoDelayThrottling":  {
                                           "Content":  "QoS Ayrılabilir Bant Genişliği Sınırını Kaldır (NonBestEffortLimit=0)",
@@ -875,7 +852,7 @@
                                     "Panel":  "0",
                                     "function":  "Invoke-KaanCrysisTweak",
                                     "Type":  "Checkbox",
-                                    "Order":  "8",
+                                    "Order":  "9",
                                     "Category":  "01__Çekirdek, Zamanlayıcı \u0026 GPU Gecikmesi",
                                     "registry":  [
                                                      {
@@ -884,16 +861,14 @@
                                                          "Type":  "DWord",
                                                          "Value":  2,
                                                          "OriginalValue":  "\u003cRemoveEntry\u003e"
-                                                     },
-                                                     {
-                                                         "Path":  "HKCU:\\SOFTWARE\\Microsoft\\DirectX\\UserGpuPreferences",
-                                                         "Name":  "DirectXUserGlobalSettings",
-                                                         "Type":  "String",
-                                                         "Value":  "SwapEffectUpgradeEnable=1;VRROptimizeEnable=1;",
-                                                         "_OriginalValueNote":  "Tum dize yazilir. Kullanicinin bu dizede baska bir tercihi (or. AutoHDREnable) varsa uygulama ve geri alma onu da siler.",
-                                                         "OriginalValue":  "\u003cRemoveEntry\u003e"
                                                      }
-                                                 ]
+                                                 ],
+                                    "InvokeScript":  [
+                                                         "$dxPath = if (Get-Command Resolve-KaanRegistryTarget -ErrorAction SilentlyContinue) { (Resolve-KaanRegistryTarget -Path 'HKCU:\\SOFTWARE\\Microsoft\\DirectX\\UserGpuPreferences').ResolvedPath } else { 'HKCU:\\SOFTWARE\\Microsoft\\DirectX\\UserGpuPreferences' }; $bp = Join-Path $env:LocalAppData 'winutil\\backups\\WPFTweaksHagsLowLatency_DirectX.json'; $bd = Split-Path -Parent $bp; if (-not (Test-Path -LiteralPath $bd)) { New-Item -Path $bd -ItemType Directory -Force | Out-Null }; $cur = $null; if (Test-Path -LiteralPath $dxPath) { $cur = (Get-ItemProperty -LiteralPath $dxPath -Name 'DirectXUserGlobalSettings' -ErrorAction SilentlyContinue).DirectXUserGlobalSettings }; if (-not (Test-Path -LiteralPath $bp)) { [pscustomobject]@{ Exists = ($null -ne $cur); Value = [string]$cur } | ConvertTo-Json | Set-Content -LiteralPath $bp -Encoding UTF8 -Force }; $tokens = [System.Collections.Specialized.OrderedDictionary]::new([System.StringComparer]::OrdinalIgnoreCase); foreach ($part in ([string]$cur -split ';')) { $t = $part.Trim(); if ($t -match '^([^=]+)=(.*)$') { $tokens[$Matches[1].Trim()] = $Matches[2].Trim() } }; $tokens['SwapEffectUpgradeEnable'] = '1'; $tokens['VRROptimizeEnable'] = '1'; $newVal = (($tokens.GetEnumerator() | ForEach-Object { \"$($_.Key)=$($_.Value)\" }) -join ';') + ';'; if (-not (Test-Path -LiteralPath $dxPath)) { New-Item -Path $dxPath -Force | Out-Null }; Set-ItemProperty -LiteralPath $dxPath -Name 'DirectXUserGlobalSettings' -Type String -Value $newVal -Force"
+                                                     ],
+                                    "UndoScript":  [
+                                                       "$dxPath = if (Get-Command Resolve-KaanRegistryTarget -ErrorAction SilentlyContinue) { (Resolve-KaanRegistryTarget -Path 'HKCU:\\SOFTWARE\\Microsoft\\DirectX\\UserGpuPreferences').ResolvedPath } else { 'HKCU:\\SOFTWARE\\Microsoft\\DirectX\\UserGpuPreferences' }; $bp = Join-Path $env:LocalAppData 'winutil\\backups\\WPFTweaksHagsLowLatency_DirectX.json'; if (Test-Path -LiteralPath $bp) { $saved = Get-Content -LiteralPath $bp -Raw -Encoding UTF8 | ConvertFrom-Json; if ($saved.Exists -and -not [string]::IsNullOrEmpty([string]$saved.Value)) { if (-not (Test-Path -LiteralPath $dxPath)) { New-Item -Path $dxPath -Force | Out-Null }; Set-ItemProperty -LiteralPath $dxPath -Name 'DirectXUserGlobalSettings' -Type String -Value ([string]$saved.Value) -Force } elseif (Test-Path -LiteralPath $dxPath) { Remove-ItemProperty -LiteralPath $dxPath -Name 'DirectXUserGlobalSettings' -ErrorAction SilentlyContinue }; Remove-Item -LiteralPath $bp -Force -ErrorAction SilentlyContinue } elseif (Test-Path -LiteralPath $dxPath) { $cur = (Get-ItemProperty -LiteralPath $dxPath -Name 'DirectXUserGlobalSettings' -ErrorAction SilentlyContinue).DirectXUserGlobalSettings; if (-not [string]::IsNullOrWhiteSpace([string]$cur)) { $kept = @(([string]$cur -split ';') | ForEach-Object { $_.Trim() } | Where-Object { $_ -and $_ -notmatch '^(SwapEffectUpgradeEnable|VRROptimizeEnable)=' }); if ($kept.Count -gt 0) { Set-ItemProperty -LiteralPath $dxPath -Name 'DirectXUserGlobalSettings' -Type String -Value (($kept -join ';') + ';') -Force } else { Remove-ItemProperty -LiteralPath $dxPath -Name 'DirectXUserGlobalSettings' -ErrorAction SilentlyContinue } } }"
+                                                   ]
                                 },
     "WPFTweaksPreventBitLockerAutoEncryption":  {
                                                     "Content":  "BitLocker Otomatik Sürücü Şifrelemesini Engelle",
@@ -994,7 +969,7 @@
                                                   "Panel":  "0",
                                                   "function":  "Invoke-KaanCrysisTweak",
                                                   "Type":  "Checkbox",
-                                                  "Order":  "9",
+                                                  "Order":  "10",
                                                   "Category":  "01__Çekirdek, Zamanlayıcı \u0026 GPU Gecikmesi",
                                                   "registry":  [
                                                                    {
@@ -1022,7 +997,7 @@
                                         "Panel":  "0",
                                         "function":  "Invoke-KaanCrysisTweak",
                                         "Type":  "Checkbox",
-                                        "Order":  "10",
+                                        "Order":  "11",
                                         "Category":  "01__Çekirdek, Zamanlayıcı \u0026 GPU Gecikmesi",
                                         "registry":  [
                                                          {
@@ -1048,7 +1023,7 @@
                                        "Panel":  "0",
                                        "function":  "Invoke-KaanCrysisTweak",
                                        "Type":  "Checkbox",
-                                       "Order":  "11",
+                                       "Order":  "12",
                                        "Category":  "01__Çekirdek, Zamanlayıcı \u0026 GPU Gecikmesi",
                                        "registry":  [
                                                         {
@@ -1083,7 +1058,7 @@
                                        "Panel":  "0",
                                        "function":  "Invoke-KaanCrysisTweak",
                                        "Type":  "Checkbox",
-                                       "Order":  "12",
+                                       "Order":  "13",
                                        "Category":  "01__Çekirdek, Zamanlayıcı \u0026 GPU Gecikmesi",
                                        "service":  [
                                                        {

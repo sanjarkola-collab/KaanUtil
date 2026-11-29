@@ -31,6 +31,40 @@
 
     $values = @(Get-KaanRecallShieldValues)
 
+    # Record original service and DISM state BEFORE mutating registry/services/DISM (First-Backup-Wins)
+    if (-not $isDryRun) {
+        $existingStateBackup = Get-KaanTrustedBackupFile -Filter "RecallShield_*.json" -Component "RecallShield"
+        if (-not $existingStateBackup) {
+            try {
+                $svcState = @{}
+                $s = Get-Service -Name 'WSAIFabricSvc' -ErrorAction SilentlyContinue
+                if ($s) {
+                    $st = if ($s.PSObject.Properties['StartType'] -and $s.StartType) {
+                        [string]$s.StartType
+                    } elseif ($s.PSObject.Properties['StartMode'] -and $s.StartMode) {
+                        [string]$s.StartMode
+                    } else {
+                        'Manual'
+                    }
+                    if ($st -eq 'Auto') { $st = 'Automatic' }
+                    $svcState['WSAIFabricSvc'] = $st
+                }
+                $recallFeat = Get-WindowsOptionalFeature -Online -FeatureName Recall -ErrorAction SilentlyContinue
+                $originalRecallState = if ($recallFeat) { [string]$recallFeat.State } else { 'Absent' }
+                $statePayload = [pscustomobject]@{
+                    Services            = $svcState
+                    OriginalRecallState = $originalRecallState
+                    Timestamp           = (Get-Date -Format 'o')
+                } | ConvertTo-Json -Depth 3
+                $backupName = "RecallShield_{0}.json" -f (Get-Date -Format 'yyyyMMdd_HHmmss')
+                $null = Save-KaanTrustedBackupFile -Name $backupName -Content $statePayload -Component "RecallShield"
+            } catch {
+                Write-KaanUiLog -Level "ERROR" -Component "RecallShield" -Message "Recall durum yedegi alinamadi, degisiklik IPTAL edildi: $($_.Exception.Message)"
+                return $false
+            }
+        }
+    }
+
     # Gizlilik kalkaninin yarim uygulanmasi sessizce gecilemez: kullanici Recall'in
     # kapali oldugunu sanip ekran yakalamaya devam eden bir sistemde calisir.
     $result = Set-KaanPolicyBundle -BundleName "RecallShield" -Values $values -Component "RecallShield" -DryRun:$isDryRun
@@ -39,54 +73,41 @@
         return $false
     }
 
-    if ($isDryRun) { return $true }
+    # WSAIFabricSvc service handling
+    $svcNames = @('WSAIFabricSvc')
+    foreach ($sName in $svcNames) {
+        $svc = Get-Service -Name $sName -ErrorAction SilentlyContinue
+        if ($svc) {
+            Write-KaanUiLog -Level "INFO" -Component "RecallShield" -Message "AI Servisi kapatiliyor: $sName"
+            if (-not $isDryRun) {
+                try {
+                    if ($svc.Status -eq 'Running') {
+                        Stop-Service -Name $sName -Force -ErrorAction SilentlyContinue
+                    }
+                    Set-Service -Name $sName -StartupType Disabled -ErrorAction SilentlyContinue
+                } catch {
+                    Write-KaanUiLog -Level "WARN" -Component "RecallShield" -Message "Servis durumu degistirilemedi ($sName): $($_.Exception.Message)"
+                }
+            }
+        }
+    }
 
-    Write-KaanUiLog -Level "SUCCESS" -Component "RecallShield" -Message "Windows Recall ve Copilot AI gizlilik kalkani basariyla uygulandi ($($values.Count) ayar)."
-    return $true
-}
-
-function Undo-KaanRecallShield {
-    <#
-    .SYNOPSIS
-        Invoke-KaanRecallShield degisikliklerini uygulamadan onceki durumuna dondurur.
-    .DESCRIPTION
-        "RecallShield" demetinin yedeginden gercek onceki degerleri geri yazar;
-        uygulamadan once olmayan degerleri siler. Onceden var olan bir ilke
-        (orn. kurumsal GPO'nun koydugu TurnOffWindowsCopilot=1) korunur.
-
-        Yedek yoksa (kalkan bu surumden once, yedeksiz uygulanmissa) eski geri
-        alma davranisina duser: kalkanin degerlerini ve eski surumun yazdigi
-        etkisiz 'TurnOffRecall' degerlerini siler.
-    .PARAMETER DryRun
-        Sistem durumunu degistirmeden yapilacak geri almayi simule eder.
-    .OUTPUTS
-        [bool]
-    #>
-    [CmdletBinding()]
-    param(
-        [switch]$DryRun
-    )
-
-    $isDryRun = $DryRun -or ($null -ne $sync -and $sync.DryRun -eq $true)
-    Write-KaanUiLog -Level "INFO" -Component "RecallShield" -Message "Windows Recall ve Copilot ayarlari onceki durumuna donduruluyor..."
-
-    $ai = "Policies\Microsoft\Windows\WindowsAI"
-    $defaults = @(Get-KaanRecallShieldValues | ForEach-Object {
-            @{ Path = $_.Path; Name = $_.Name; Type = $_.Type; Value = '__ABSENT__' }
-        }) + @(
-        @{ Path = "HKLM:\SOFTWARE\$ai"; Name = "TurnOffRecall"; Type = "DWord"; Value = '__ABSENT__' },
-        @{ Path = "HKCU:\Software\$ai"; Name = "TurnOffRecall"; Type = "DWord"; Value = '__ABSENT__' }
-    )
-
-    $result = Restore-KaanPolicyBundle -BundleName "RecallShield" -Defaults $defaults -Component "RecallShield" -DryRun:$isDryRun
-    if ($result -is [bool] -and -not $result) {
-        Write-KaanUiLog -Level "ERROR" -Component "RecallShield" -Message "Recall/Copilot ayarlari geri alinamadi; ayrinti icin gunluge bakin."
-        return $false
+    # DISM / Optional Feature: Recall paketini devre disi birak
+    try {
+        $recallFeature = Get-WindowsOptionalFeature -Online -FeatureName Recall -ErrorAction SilentlyContinue
+        if ($recallFeature -and [string]$recallFeature.State -notin @('Disabled', 'DisablePending')) {
+            Write-KaanUiLog -Level "INFO" -Component "RecallShield" -Message "Windows Recall istege bagli ozelligi devre disi birakiliyor..."
+            if (-not $isDryRun) {
+                Disable-WindowsOptionalFeature -Online -FeatureName Recall -NoRestart -ErrorAction SilentlyContinue | Out-Null
+            }
+        }
+    } catch {
+        Write-KaanUiLog -Level "WARN" -Component "RecallShield" -Message "Recall ozelligi denetlenemedi: $($_.Exception.Message)"
     }
 
     if ($isDryRun) { return $true }
 
-    Write-KaanUiLog -Level "SUCCESS" -Component "RecallShield" -Message "Windows Recall ve Copilot ayarlari onceki durumuna donduruldu."
+    Write-KaanUiLog -Level "SUCCESS" -Component "RecallShield" -Message "Windows Recall ve Copilot AI gizlilik kalkani basariyla uygulandi ($($values.Count) ayar)."
     return $true
 }
 

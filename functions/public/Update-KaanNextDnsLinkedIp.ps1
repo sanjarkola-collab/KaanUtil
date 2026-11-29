@@ -4,12 +4,15 @@
         NextDNS profilinin bagli IP adresini (Linked IP) resmi API uzerinden gunceller.
     .DESCRIPTION
         https://link-ip.nextdns.io/<profileId>/<apiKey> uc noktasi cagrilir.
+        API anahtari -ApiKey parametresinden veya KAANUTIL_NEXTDNS_API_KEY ortam degiskeninden okunur.
+        Alternatif olarak tam baglanti adresi KAANUTIL_NEXTDNS_LINKED_IP_URL ile verilebilir.
         Kullanicinin guncel dis IP adresi profil ile eslestirilir.
     #>
     [CmdletBinding()]
     param(
         [string]$ProfileId = "23eaec",
-        [string]$ApiKey = "6f0f50566d8ae32ba95ceac695e874d4cb3ac07a",
+        [string]$ApiKey = $env:KAANUTIL_NEXTDNS_API_KEY,
+        [string]$LinkedIpUrl = $env:KAANUTIL_NEXTDNS_LINKED_IP_URL,
         [switch]$DryRun
     )
 
@@ -19,9 +22,18 @@
         return $true
     }
 
+    if ([string]::IsNullOrWhiteSpace($LinkedIpUrl) -and [string]::IsNullOrWhiteSpace($ApiKey)) {
+        Write-KaanUiLog -Level "WARN" -Component "NextDNS" -Message "NextDNS bagli IP anahtari tanimli degil. -ApiKey verin veya KAANUTIL_NEXTDNS_API_KEY / KAANUTIL_NEXTDNS_LINKED_IP_URL ortam degiskenini ayarlayin (https://my.nextdns.io)."
+        return $false
+    }
+
     try {
         Write-KaanUiLog -Level "INFO" -Component "NextDNS" -Message "NextDNS bagli IP adresi yenileniyor (Profil: $ProfileId)..."
-        $linkUrl = "https://link-ip.nextdns.io/$ProfileId/$ApiKey"
+        $linkUrl = if (-not [string]::IsNullOrWhiteSpace($LinkedIpUrl)) {
+            $LinkedIpUrl.Trim()
+        } else {
+            "https://link-ip.nextdns.io/$ProfileId/$($ApiKey.Trim())"
+        }
         $response = Invoke-RestMethod -Uri $linkUrl -Method Get -TimeoutSec 10 -ErrorAction Stop
         Write-KaanUiLog -Level "SUCCESS" -Component "NextDNS" -Message "NextDNS bagli IP basariyla guncellendi: $response"
         return $true

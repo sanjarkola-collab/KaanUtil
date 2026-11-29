@@ -8,7 +8,12 @@
         [switch]$DryRun
     )
 
-    $isDryRun = $DryRun -or ($null -ne $sync -and $sync.DryRun -eq $true)
+    $syncRef = if (Test-Path 'variable:sync') { $sync }
+               elseif (Test-Path 'variable:global:sync') { $global:sync }
+               else { $null }
+
+    $syncDryRun = if ($null -ne $syncRef -and ($syncRef -is [System.Collections.IDictionary])) { $syncRef['DryRun'] } else { $null }
+    $isDryRun = [bool]$DryRun -or ($syncDryRun -eq $true)
     $failures = [Collections.Generic.List[string]]::new()
 
     function Invoke-KaanApplyStep {
@@ -48,7 +53,8 @@
     Write-Host "  8. Geçici dosyaların temizlenmesi (geri alınamaz)" -ForegroundColor Yellow
     Write-Host "  ---------------------------------------------------------------------------------" -ForegroundColor DarkGray
 
-    if ($null -eq $sync.Form -and [Environment]::UserInteractive -and -not [Console]::IsInputRedirected) {
+    $form = if ($null -ne $syncRef -and ($syncRef -is [System.Collections.IDictionary])) { $syncRef['Form'] } else { $null }
+    if ($null -eq $form -and [Environment]::UserInteractive -and -not [Console]::IsInputRedirected) {
         $confirm = Read-Host "`n  Geri alınamayan iki adımı da içeren bu paketi başlatmak istiyor musunuz? (E/H)"
         if ($confirm -notmatch "^(E|Y)$") {
             Write-Host "`n  İşlem iptal edildi." -ForegroundColor Yellow
@@ -109,7 +115,8 @@
     Write-Host "`n  =================================================================================" -ForegroundColor Green
     Write-Host "  ÖNERİLEN KAANUTIL PAKETİ BAŞARIYLA TAMAMLANDI" -ForegroundColor Green
     Write-Host "  =================================================================================" -ForegroundColor Green
-    if ($null -eq $sync.Form -and [Environment]::UserInteractive -and -not [Console]::IsInputRedirected) {
+    $form = if ($null -ne $syncRef -and ($syncRef -is [System.Collections.IDictionary])) { $syncRef['Form'] } else { $null }
+    if ($null -eq $form -and [Environment]::UserInteractive -and -not [Console]::IsInputRedirected) {
         Read-Host "  Devam etmek için ENTER tuşuna basın..." | Out-Null
     }
     return $true

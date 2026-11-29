@@ -1,4 +1,4 @@
-function Invoke-WPFToggleSelections {
+﻿function Invoke-WPFToggleSelections {
     <#
 
     .SYNOPSIS
@@ -11,7 +11,18 @@ function Invoke-WPFToggleSelections {
 
     #>
 
-    $toggles = @($sync.selectedToggles)
+    $syncRef = if (Test-Path 'variable:sync') { $sync } elseif (Test-Path 'variable:global:sync') { $global:sync } else { $null }
+
+    $rawToggles = if ($null -eq $syncRef) {
+        $null
+    } elseif ($syncRef -is [System.Collections.IDictionary]) {
+        $syncRef['selectedToggles']
+    } elseif ($null -ne $syncRef.PSObject.Properties['selectedToggles']) {
+        $syncRef.selectedToggles
+    } else {
+        $null
+    }
+    $toggles = @(if ($null -ne $rawToggles) { $rawToggles } else { @() })
 
     if ($toggles.Count -eq 0) {
         Show-WinUtilMessage -Message "Secili anahtar (toggle) yok." -Title "KaanUtil - Anahtarlar" -Button "OK" -Icon "Warning" | Out-Null

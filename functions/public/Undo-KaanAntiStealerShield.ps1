@@ -15,12 +15,12 @@
 
     # Invoke-KaanAntiStealerShield'in $psLoggingValues listesi: yalniz bu degerler geri yuklenir
     $definition = @(
-        @{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\PowerShell\ScriptBlockLogging'; Name = 'EnableScriptBlockLogging'; Type = 'DWord' },
-        @{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\PowerShell\ModuleLogging'; Name = 'EnableModuleLogging'; Type = 'DWord' },
-        @{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\PowerShell\ModuleLogging\ModuleNames'; Name = '*'; Type = 'String' }
+        @{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\PowerShell\ScriptBlockLogging'; Name = 'EnableScriptBlockLogging'; Type = 'DWord'; Value = '__ABSENT__' },
+        @{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\PowerShell\ModuleLogging'; Name = 'EnableModuleLogging'; Type = 'DWord'; Value = '__ABSENT__' },
+        @{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\PowerShell\ModuleLogging\ModuleNames'; Name = '*'; Type = 'String'; Value = '__ABSENT__' }
     )
-    $policyResult = Restore-KaanPolicyBundle -BundleName $bundleName -Values $definition -Component "AntiStealer" -DryRun:$isDryRun
-    $hardeningResult = Undo-KaanEndpointHardening -DisableLsaProtection -DryRun:$isDryRun
+    $policyResult = Restore-KaanPolicyBundle -BundleName $bundleName -Values $definition -Defaults $definition -Component "AntiStealer" -DryRun:$isDryRun
+    $hardeningResult = Undo-KaanEndpointHardening -DisableLsaProtection -IncludeExclusions -DryRun:$isDryRun
 
     $overall = $policyResult -and $hardeningResult
     if ($overall) {

@@ -1,4 +1,4 @@
-function Restore-KaanStateSnapshot {
+﻿function Restore-KaanStateSnapshot {
     <#
     .SYNOPSIS
         Restores system configuration from a cryptographic SHA-256 verified KaanUtil snapshot.

@@ -34,26 +34,28 @@
     #
     # This is a whitelist on purpose: window chrome and popup toggles also reach here, because
     # every Button in $sync gets wired to this function, and they must not become jobs.
-    $workButtons = @(
-        "WPFInstallUpgrade", "WPFAddUltPerf", "WPFRemoveUltPerf",
-        "WPFUpdatesdefault", "WPFUpdatesdisable", "WPFUpdatessecurity",
-        "WPFGetInstalledAppx", "WPFClearPackageCache", "WPFCrysisTweaksInstallProfile"
+    $workButtons = [System.Collections.Generic.HashSet[string]]::new(
+        [string[]]@(
+            "WPFInstallUpgrade", "WPFAddUltPerf", "WPFRemoveUltPerf",
+            "WPFUpdatesdefault", "WPFUpdatesdisable", "WPFUpdatessecurity",
+            "WPFGetInstalledAppx", "WPFClearPackageCache", "WPFCrysisTweaksInstallProfile"
+        ),
+        [System.StringComparer]::OrdinalIgnoreCase
     )
 
-    $featureEntry = $sync.configs.feature.$Button
-    $crysisEntry = if ($sync.configs.crysisconfig) { $sync.configs.crysisconfig.$Button } else { $null }
+    $featureEntry = if ($sync.configs -and $sync.configs.feature) { $sync.configs.feature.$Button } else { $null }
+    $crysisEntry = if ($sync.configs -and $sync.configs.crysisconfig) { $sync.configs.crysisconfig.$Button } else { $null }
     # Feature installation owns its selection validation and snapshots the selection before it
     # starts a job. Wrapping it here would turn its "nothing selected" return into job success.
-    $isConfigWork = $featureEntry -and $Button -ne "WPFFeatureInstall" -and
-        ($Button -notlike "WPFPanel*" -or $featureEntry.function)
-    $isCrysisWork = $crysisEntry -and ($crysisEntry.Type -eq "Button" -or $crysisEntry.Type -eq "ToggleButton")
+    $isConfigWork = $null -ne $featureEntry -and -not [string]::Equals($Button, "WPFFeatureInstall", [System.StringComparison]::OrdinalIgnoreCase) -and
+        (-not $Button.StartsWith("WPFPanel", [System.StringComparison]::OrdinalIgnoreCase) -or $featureEntry.function)
+    $isCrysisWork = $null -ne $crysisEntry -and ($crysisEntry.Type -eq "Button" -or $crysisEntry.Type -eq "ToggleButton")
 
     # A CrysisConfig button or switch, or a button elsewhere that runs one of its actions. The
     # action has one owner, the CrysisConfig entry.
     $crysisActionKey = switch ($Button) {
-        # The driver panel's repair button is the CrysisConfig driver repair card
         "WPFDriverRepairNow" { "WPFRunDriverRepair" }
-        default { if ($isCrysisWork) { $Button } else { $null } }
+        default { if ($isCrysisWork) { $Button } }
     }
 
     if ($crysisActionKey) {
@@ -65,33 +67,46 @@
         return
     }
 
-    # Upstream WinUtil workflows with no DryRun of their own. With the DryRun switch on they
-    # installed, uninstalled, upgraded, applied tweaks and changed Windows Update anyway; the
-    # plan is logged instead and no job starts. (Tweaks and toggles are also guarded inside
-    # Invoke-WinUtilTweaks, the Config tab inside Invoke-WPFButtonAction.)
+    # Upstream WinUtil workflows with no DryRun of their own. Keep -CaseSensitive switch with
+    # canonical XAML spellings for AST contract checks, plus OrdinalIgnoreCase fallback so
+    # casing variants or Turkish tr-TR 'I'/'i' never bypass the DryRun guard.
     $dryRunPlan = switch -CaseSensitive ($Button) {
-        "WPFInstall" { "kurulacak uygulamalar: " + (@($sync.selectedApps) -join ", ") }
-        "WPFUninstall" { "kaldirilacak uygulamalar: " + (@($sync.selectedApps) -join ", ") }
-        "WPFInstallUpgrade" { "yuklu tum paketler guncellenecek ($($sync.preferences.packagemanager))" }
-        # Spelled as the XAML x:Name; this switch is case-sensitive
-        "WPFTweaksbutton" { "uygulanacak ayarlar: " + (@($sync.selectedTweaks) -join ", ") }
-        "WPFUndoall" { "geri alinacak ayarlar: " + (@($sync.selectedTweaks) -join ", ") }
-        "WPFAddUltPerf" { "Nihai Performans guc plani eklenecek" }
-        "WPFRemoveUltPerf" { "Nihai Performans oncesindeki guc planina donulecek" }
-        "WPFUpdatesdefault" { "Windows Update varsayilanlari geri yuklenecek" }
-        "WPFUpdatesdisable" { "Windows Update kapatilacak" }
-        "WPFUpdatessecurity" { "onerilen Windows Update ayarlari uygulanacak" }
+        "WPFInstall"             { "kurulacak uygulamalar: " + (@($sync.selectedApps) -join ", ") }
+        "WPFUninstall"           { "kaldirilacak uygulamalar: " + (@($sync.selectedApps) -join ", ") }
+        "WPFInstallUpgrade"      { "yuklu tum paketler guncellenecek ($($sync.preferences.packagemanager))" }
+        "WPFTweaksbutton"        { "uygulanacak ayarlar: " + (@($sync.selectedTweaks) -join ", ") }
+        "WPFUndoall"             { "geri alinacak ayarlar: " + (@($sync.selectedTweaks) -join ", ") }
+        "WPFAddUltPerf"          { "Nihai Performans guc plani eklenecek" }
+        "WPFRemoveUltPerf"       { "Nihai Performans oncesindeki guc planina donulecek" }
+        "WPFUpdatesdefault"      { "Windows Update varsayilanlari geri yuklenecek" }
+        "WPFUpdatesdisable"      { "Windows Update kapatilacak" }
+        "WPFUpdatessecurity"     { "onerilen Windows Update ayarlari uygulanacak" }
         "WPFInstallSelectedAppx" { "kurulacak AppX paketleri: " + (@($sync.selectedAppx) -join ", ") }
-        "WPFRemoveSelectedAppx" { "kaldirilacak AppX paketleri: " + (@($sync.selectedAppx) -join ", ") }
-        default { $null }
+        "WPFRemoveSelectedAppx"  { "kaldirilacak AppX paketleri: " + (@($sync.selectedAppx) -join ", ") }
+    }
+    if ($null -eq $dryRunPlan) {
+        $dryRunPlans = [System.Collections.Generic.Dictionary[string, string]]::new([System.StringComparer]::OrdinalIgnoreCase)
+        $dryRunPlans["WPFInstall"] = "kurulacak uygulamalar: " + (@($sync.selectedApps) -join ", ")
+        $dryRunPlans["WPFUninstall"] = "kaldirilacak uygulamalar: " + (@($sync.selectedApps) -join ", ")
+        $dryRunPlans["WPFInstallUpgrade"] = "yuklu tum paketler guncellenecek ($($sync.preferences.packagemanager))"
+        $dryRunPlans["WPFTweaksbutton"] = "uygulanacak ayarlar: " + (@($sync.selectedTweaks) -join ", ")
+        $dryRunPlans["WPFUndoall"] = "geri alinacak ayarlar: " + (@($sync.selectedTweaks) -join ", ")
+        $dryRunPlans["WPFAddUltPerf"] = "Nihai Performans guc plani eklenecek"
+        $dryRunPlans["WPFRemoveUltPerf"] = "Nihai Performans oncesindeki guc planina donulecek"
+        $dryRunPlans["WPFUpdatesdefault"] = "Windows Update varsayilanlari geri yuklenecek"
+        $dryRunPlans["WPFUpdatesdisable"] = "Windows Update kapatilacak"
+        $dryRunPlans["WPFUpdatessecurity"] = "onerilen Windows Update ayarlari uygulanacak"
+        $dryRunPlans["WPFInstallSelectedAppx"] = "kurulacak AppX paketleri: " + (@($sync.selectedAppx) -join ", ")
+        $dryRunPlans["WPFRemoveSelectedAppx"] = "kaldirilacak AppX paketleri: " + (@($sync.selectedAppx) -join ", ")
+        $null = $dryRunPlans.TryGetValue($Button, [ref]$dryRunPlan)
     }
     if ($null -ne $dryRunPlan -and (Test-KaanDryRunBlocked -Action (Get-WinUtilButtonLabel -Button $Button) -Detail $dryRunPlan)) {
         return
     }
 
-    if ($isConfigWork -or $workButtons -contains $Button) {
+    if ($isConfigWork -or $workButtons.Contains($Button)) {
         $updatesDisableConfirmed = $false
-        if ($Button -eq "WPFUpdatesdisable") {
+        if ([string]::Equals($Button, "WPFUpdatesdisable", [System.StringComparison]::OrdinalIgnoreCase)) {
             $updatesDisableConfirmed = Confirm-WPFUpdatesdisable
             if (-not $updatesDisableConfirmed) {
                 return
@@ -99,7 +114,7 @@
         }
         # The Windows Update reset deletes update policy values and resets the network stack; it is
         # asked once before the job starts. DryRun changes nothing, so it is not asked there.
-        if ($Button -eq "WPFFixesUpdate" -and -not ($sync.DryRun -eq $true) -and -not (Confirm-WPFFixesUpdate)) {
+        if ([string]::Equals($Button, "WPFFixesUpdate", [System.StringComparison]::OrdinalIgnoreCase) -and -not ($sync.DryRun -eq $true) -and -not (Confirm-WPFFixesUpdate)) {
             return
         }
         # Asked here, on the interface thread, before the job holds the busy flag for minutes
@@ -296,8 +311,8 @@ function Invoke-WPFButtonAction {
         "WPFInstallUpgrade" {Invoke-WPFInstallUpgrade}
         "WPFCollapseAllCategories" {Invoke-WPFToggleAllCategories -Action "Collapse"}
         "WPFExpandAllCategories" {Invoke-WPFToggleAllCategories -Action "Expand"}
-        "WPFStandard" {Invoke-WPFPresets "Standard" -checkboxfilterpattern "WPFTweak*"}
-        "WPFMinimal" {Invoke-WPFPresets "Minimal" -checkboxfilterpattern "WPFTweak*"}
+        "WPFstandard" {Invoke-WPFPresets "Standard" -checkboxfilterpattern "WPFTweak*"}
+        "WPFminimal" {Invoke-WPFPresets "Minimal" -checkboxfilterpattern "WPFTweak*"}
         "WPFAdvanced" {Invoke-WPFPresets "Advanced" -checkboxfilterpattern "WPFTweak*"}
         "WPFClearTweaksSelection" {Invoke-WPFPresets -imported $true -checkboxfilterpattern "WPFTweak*"}
         "WPFClearInstallSelection" {Invoke-WPFPresets -imported $true -checkboxfilterpattern "WPFInstall*"}
@@ -316,10 +331,10 @@ function Invoke-WPFButtonAction {
                 Write-WinUtilLog -Level "WARN" -Component "Cache" -Message "Paket onbellegi temizleyicisi (Clear-KaanPackageCache) bu surumde yok; hicbir sey silinmedi."
             }
         }
-        "WPFtweaksbutton" {Invoke-WPFtweaksbutton}
+        "WPFTweaksbutton" {Invoke-WPFtweaksbutton}
         "WPFAddUltPerf" {Invoke-WPFUltimatePerformance -Enable}
         "WPFRemoveUltPerf" {Invoke-WPFUltimatePerformance}
-        "WPFundoall" {Invoke-WPFundoall}
+        "WPFUndoall" {Invoke-WPFundoall}
         "WPFUpdatesdefault" {Invoke-WPFUpdatesdefault}
         "WPFUpdatesdisable" {Invoke-WPFUpdatesdisable -Confirmed:$UpdatesDisableConfirmed}
         "WPFUpdatessecurity" {Invoke-WPFUpdatessecurity}
@@ -342,7 +357,9 @@ function Invoke-WPFButtonAction {
                 param($Installed)
                 foreach ($appx in $sync.configs.appxHashtable.GetEnumerator()) {
                     if ($appx.Value.PackageId -in $Installed) {
-                        $sync.$($appx.Key).IsChecked = $true
+                        if ($sync.ContainsKey($appx.Key) -and $null -ne $sync[$appx.Key]) {
+                            $sync[$appx.Key].IsChecked = $true
+                        }
                     }
                 }
             }
