@@ -1,4 +1,4 @@
-#===========================================================================
+﻿#===========================================================================
 # Tests - Restore-KaanTimerResolutionBcd puts back exactly what Set-KaanTimerResolutionBcd changed
 #===========================================================================
 # bcdedit and the registry are simulated in memory; the undo record lives under TestDrive.

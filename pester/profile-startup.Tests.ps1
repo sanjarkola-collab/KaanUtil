@@ -1,4 +1,4 @@
-#===========================================================================
+﻿#===========================================================================
 # Tests - what KaanProfile.ps1 costs a new shell before the first prompt
 #===========================================================================
 # Measured with tools\Measure-KaanProfilePerformance.ps1 in fresh processes: Remove-Item Alias:

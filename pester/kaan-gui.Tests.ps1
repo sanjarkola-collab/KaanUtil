@@ -1,4 +1,4 @@
-#===========================================================================
+﻿#===========================================================================
 # Tests - CrysisConfig / CrysisTweaks tabs and the window chrome they rely on
 #===========================================================================
 # Everything here is read-only: the tabs are built into a window that is never shown, the

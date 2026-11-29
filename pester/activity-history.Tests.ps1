@@ -1,4 +1,4 @@
-Describe "Activity history config" {
+﻿Describe "Activity history config" {
     It "disables activity publishing while preserving clipboard history" {
         $configPath = Join-Path $PSScriptRoot "..\config\tweaks.json"
         $tweaks = Get-Content -Path $configPath -Raw | ConvertFrom-Json

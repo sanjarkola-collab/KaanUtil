@@ -1,4 +1,4 @@
-#===========================================================================
+﻿#===========================================================================
 # Tests - Set-KaanNetworkAdapterPolicy PowerSaving record and undo
 #===========================================================================
 # The NetAdapter commands are shadowed by stubs working on an in-memory adapter table; the

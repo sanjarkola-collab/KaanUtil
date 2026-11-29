@@ -1,4 +1,4 @@
-#===========================================================================
+﻿#===========================================================================
 # Tests - Remove-KaanRegistryValueLiteral (one value, its name taken literally)
 #===========================================================================
 # Works on a throwaway key under HKCU\Software that AfterEach deletes.

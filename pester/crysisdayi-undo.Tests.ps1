@@ -1,4 +1,4 @@
-#===========================================================================
+﻿#===========================================================================
 # Tests - CrysisDayi batch undo, the Ultimate Performance plan record and the UndoAll steps
 #===========================================================================
 # Nothing here touches the system: every handler is a stub, powercfg is a script function that

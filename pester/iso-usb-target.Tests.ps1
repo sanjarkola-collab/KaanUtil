@@ -1,4 +1,4 @@
-#===========================================================================
+﻿#===========================================================================
 # Tests - the USB writer erases only the disk the user confirmed
 #===========================================================================
 # diskpart and the Storage cmdlets are replaced: a missing stub here would erase a real disk.

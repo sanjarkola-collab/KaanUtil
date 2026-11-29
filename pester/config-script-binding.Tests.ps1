@@ -1,4 +1,4 @@
-#===========================================================================
+﻿#===========================================================================
 # Tests - every cmdlet call in a config InvokeScript/UndoScript can bind
 #===========================================================================
 # The BitLocker undo was "Enable-BitLocker -MountPoint $Env:SystemDrive". Every parameter set of

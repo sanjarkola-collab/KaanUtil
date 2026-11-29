@@ -10,10 +10,15 @@ BeforeAll {
     $script:featureConfig = Get-Content -LiteralPath $script:featureJsonPath -Raw -Encoding UTF8 | ConvertFrom-Json
     . (Join-Path $script:repoRoot "functions\private\Invoke-WinUtilFeatureInstall.ps1")
     . (Join-Path $script:repoRoot "functions\public\Invoke-KaanFeatureInstall.ps1")
+    . (Join-Path $script:repoRoot "functions\public\Invoke-WPFFeatureInstall.ps1")
     . (Join-Path $script:repoRoot "functions\private\Test-KaanDryRunBlocked.ps1")
 
     function Write-WinUtilLog { param($Level, $Component, $Message) }
     function Write-KaanUiLog { param($Level, $Component, $Message) }
+    function Start-WinUtilJob { param($Name, $Description, $Parameters, $ScriptBlock) }
+    function Step-WinUtilJob { param($Status, $Percent) }
+    function Measure-WinUtilStep { param($Scope, $Name, $ScriptBlock) }
+    function Show-WinUtilMessage { param($Message, $Title, $Button, $Icon) }
 }
 
 Describe "E2E Feature Undo Reversibility & Configuration Contracts" {
@@ -48,6 +53,20 @@ Describe "E2E Feature Undo Reversibility & Configuration Contracts" {
             $item = $script:featureConfig.WPFFeatureRegBackup
             $item.PSObject.Properties['UndoScript'] | Should -Not -BeNullOrEmpty
             @($item.UndoScript).Count | Should -BeGreaterThan 0
+        }
+
+        It "verifies WPFFeatureEnableLegacyRecovery has a non-empty UndoScript restoring standard bootmenupolicy" {
+            $item = $script:featureConfig.WPFFeatureEnableLegacyRecovery
+            $item.PSObject.Properties['UndoScript'] | Should -Not -BeNullOrEmpty
+            @($item.UndoScript).Count | Should -BeGreaterThan 0
+            $item.UndoScript | Should -Contain "bcdedit /set bootmenupolicy standard"
+        }
+
+        It "verifies WPFFeatureDisableLegacyRecovery has a non-empty UndoScript restoring legacy bootmenupolicy" {
+            $item = $script:featureConfig.WPFFeatureDisableLegacyRecovery
+            $item.PSObject.Properties['UndoScript'] | Should -Not -BeNullOrEmpty
+            @($item.UndoScript).Count | Should -BeGreaterThan 0
+            $item.UndoScript | Should -Contain "bcdedit /set bootmenupolicy legacy"
         }
 
         It "validates that all InvokeScript and UndoScript blocks in feature.json parse cleanly" {
@@ -153,6 +172,62 @@ Describe "E2E Feature Undo Reversibility & Configuration Contracts" {
             $content = Get-Content -LiteralPath $path -Raw
             # Pre-fix code: "InvokeScript girdilerinin geri alma karsiligi olmadigi icin bu kipte atlanirlar"
             $content | Should -Not -Match 'InvokeScript girdilerinin geri alma karsiligi olmadigi icin bu kipte atlanirlar'
+        }
+    }
+
+    Describe "Feature 7.3: Invoke-WPFFeatureInstall Undo Support" {
+        It "declares [switch]`$Undo in Invoke-WPFFeatureInstall AST" {
+            $path = Join-Path $script:repoRoot "functions\public\Invoke-WPFFeatureInstall.ps1"
+            $tokens = $null
+            $errors = $null
+            $ast = [System.Management.Automation.Language.Parser]::ParseFile($path, [ref]$tokens, [ref]$errors)
+            $errors.Count | Should -Be 0
+
+            $fnAst = $ast.Find({
+                param($node)
+                $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and
+                    $node.Name -eq 'Invoke-WPFFeatureInstall'
+            }, $true)
+
+            $fnAst | Should -Not -BeNullOrEmpty
+            $paramNames = @()
+            if ($fnAst.Body.ParamBlock) {
+                $paramNames = @($fnAst.Body.ParamBlock.Parameters | ForEach-Object { $_.Name.VariablePath.UserPath })
+            } elseif ($fnAst.Parameters) {
+                $paramNames = @($fnAst.Parameters | ForEach-Object { $_.Name.VariablePath.UserPath })
+            }
+
+            $paramNames | Should -Contain 'Undo' -Because "Invoke-WPFFeatureInstall must support -Undo"
+        }
+
+        It "forwards -Undo to Invoke-WinUtilFeatureInstall via Start-WinUtilJob" {
+            $script:passedUndo = $null
+            $script:installedFeatures = [System.Collections.Generic.List[string]]::new()
+
+            Mock Start-WinUtilJob {
+                param($Name, $Description, $Parameters, $ScriptBlock)
+                & $ScriptBlock $Parameters.Features $Parameters.Undo
+            }
+            Mock Step-WinUtilJob { }
+            Mock Measure-WinUtilStep {
+                param($Scope, $Name, $ScriptBlock)
+                & $ScriptBlock
+            }
+            Mock Invoke-WinUtilFeatureInstall {
+                param($CheckBox, [switch]$Undo)
+                $script:passedUndo = [bool]$Undo
+                $script:installedFeatures.Add($CheckBox)
+            }
+
+            $global:sync = @{
+                selectedFeatures = @('WPFFeaturesdotnet')
+                DryRun = $false
+            }
+
+            Invoke-WPFFeatureInstall -Undo
+
+            $script:passedUndo | Should -BeTrue
+            $script:installedFeatures | Should -Contain 'WPFFeaturesdotnet'
         }
     }
 }

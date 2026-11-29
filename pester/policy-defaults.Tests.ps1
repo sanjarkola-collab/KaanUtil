@@ -1,4 +1,4 @@
-#===========================================================================
+﻿#===========================================================================
 # Tests - with no backup, the AI and ads undos return to "value absent", the Windows default
 #===========================================================================
 # Restore-KaanPolicyBundle is mocked; the defaults each undo hands it are checked.

@@ -1,4 +1,4 @@
-#===========================================================================
+﻿#===========================================================================
 # Tests - run.ps1 one-liner bootstrap and the batch launcher's file format
 #===========================================================================
 # Nothing here downloads, elevates or starts KaanUtil. run.ps1 is exercised in child Windows
@@ -224,9 +224,11 @@ Describe "KaanUtil-Baslat.cmd" {
         $block | Should -Match 'set "KAANUTIL_FWD_ACTION=CrysisDaye"'
     }
 
-    It "keeps the -CrysisDaye command on CrysisDaye.ps1 and its full switch set" {
+    It "routes the -CrysisDaye command to the modular CrysisDaye action through :FAST_FORWARD" {
         $script:launcherText | Should -Match '(?m)^if /i "!FIRSTARG!"=="-CrysisDaye" goto :FAST_CRYSISDAYE\r?$'
-        $script:launcherText | Should -Match 'set "CRYSISDAYE_PS1=!LAUNCHER_DIR!CrysisDaye\.ps1"'
+        $block = [regex]::Match($script:launcherText, '(?ms)^:FAST_CRYSISDAYE\r?\n(.*?)^goto :FAST_FORWARD').Groups[1].Value
+        $block | Should -Match 'call :REQUIRE_ADMIN "-CrysisDaye"'
+        $block | Should -Match 'set "KAANUTIL_FWD_ACTION=CrysisDaye"'
     }
 
     It "lists -CrysisDayi in -Help" {

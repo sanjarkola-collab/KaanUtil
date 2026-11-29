@@ -1,4 +1,4 @@
-#===========================================================================
+﻿#===========================================================================
 # Tests - Invoke-KaanOfficeHardening keeps the true originals and undoes everything it applied
 #===========================================================================
 # The registry is a hashtable here; the state file lives under TestDrive.

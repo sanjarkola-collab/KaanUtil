@@ -1,4 +1,4 @@
-#===========================================================================
+﻿#===========================================================================
 # Tests - every tweak can be undone, and every tweak script parses
 #===========================================================================
 # Tweaks are data, not WPFTweak* functions: config\tweaks.json, crysistweaks.json and security.json

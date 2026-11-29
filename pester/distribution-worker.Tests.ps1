@@ -1,4 +1,4 @@
-#===========================================================================
+﻿#===========================================================================
 # Tests - tools/distribution: the Cloudflare Worker that serves a private repository to irm | iex
 #===========================================================================
 # worker.js runs under Node against a fake GitHub (pester\distribution\worker.harness.mjs); nothing

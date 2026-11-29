@@ -1,4 +1,4 @@
-#===========================================================================
+﻿#===========================================================================
 # Tests - policy bundles that write the same value
 #===========================================================================
 # Copilot, RecallShield and AiDebloat all write TurnOffWindowsCopilot; the MMCSS and priority

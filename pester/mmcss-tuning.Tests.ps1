@@ -1,4 +1,4 @@
-#===========================================================================
+﻿#===========================================================================
 # Tests - Set-KaanMmcssTuning & Restore-KaanMmcssTuning
 #===========================================================================
 # Set-KaanMmcssTuning is the one writer of the MMCSS 'Games' task values; the gaming, network and

@@ -1,4 +1,4 @@
-#===========================================================================
+﻿#===========================================================================
 # Tests - hiz-capraz latency engine (Measure-KaanProfileLatency)
 #===========================================================================
 # The PingZero engine pinged each server once, one after another, and called the spread between

@@ -1,4 +1,4 @@
-#Requires -Version 5.1
+﻿#Requires -Version 5.1
 # Tests - TUI menus never throw on a numeric-looking choice that does not fit [int]
 
 BeforeAll {

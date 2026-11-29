@@ -1,4 +1,4 @@
-#===========================================================================
+﻿#===========================================================================
 # Tests - the verified source ISO does not stay mounted untracked
 #===========================================================================
 # Get-DiskImage and Dismount-DiskImage are mocked; no image is mounted or dismounted.

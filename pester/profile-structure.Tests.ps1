@@ -1,4 +1,4 @@
-#===========================================================================
+﻿#===========================================================================
 # Tests - KaanProfile.ps1 layout, cold start, advanced functions, pipeline and completion
 #===========================================================================
 # The profile is grouped into eight #region blocks; nothing that touches the network or CIM may

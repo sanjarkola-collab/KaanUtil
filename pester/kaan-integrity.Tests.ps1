@@ -1,4 +1,4 @@
-#===========================================================================
+﻿#===========================================================================
 # Tests - Test-KaanIntegrity.ps1: preset references and batch launcher format
 #===========================================================================
 # The scanner is copied into a throw-away tree under TestDrive, so every case controls the

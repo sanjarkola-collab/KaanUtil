@@ -1,4 +1,4 @@
-#===========================================================================
+﻿#===========================================================================
 # Tests - Install-KaanHostsShield list source
 #===========================================================================
 # SystemRoot points at TestDrive for each test, so the machine's hosts file is never read or

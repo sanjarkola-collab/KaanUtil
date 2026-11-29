@@ -1,4 +1,4 @@
-#===========================================================================
+﻿#===========================================================================
 # Tests - KaanProfile.ps1 system commands: ramtemizle, gameboost, temizle, and the network shortcuts
 #===========================================================================
 # Nothing here changes the machine: powercfg.exe, the cleaners and the network engines are stand-ins,

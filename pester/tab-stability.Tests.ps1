@@ -1,4 +1,4 @@
-#===========================================================================
+﻿#===========================================================================
 # Tests - tab switching while tabs are still being built
 #===========================================================================
 # A tab built in slices (the warmup, a Crysis tab) pumps the dispatcher between slices, so a

@@ -1,4 +1,4 @@
-#===========================================================================
+﻿#===========================================================================
 # Tests - the Ultimate Performance buttons (Invoke-WPFUltimatePerformance)
 #===========================================================================
 # powercfg is a script function here, so nothing reaches the real power plans.

@@ -1,4 +1,4 @@
-#===========================================================================
+﻿#===========================================================================
 # Tests - tooltips get a finite open time
 #===========================================================================
 # Current WPF defaults ToolTipService.ShowDuration to Int32.MaxValue. The tooltip's close timer

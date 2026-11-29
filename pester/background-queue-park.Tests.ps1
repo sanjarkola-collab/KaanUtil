@@ -1,4 +1,4 @@
-#===========================================================================
+﻿#===========================================================================
 # Tests - background queues wait for a hidden tab without a timer
 #===========================================================================
 # The app list renders through a queue that draws into the Install tab. While another tab was

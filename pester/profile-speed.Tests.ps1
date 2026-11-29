@@ -1,4 +1,4 @@
-#===========================================================================
+﻿#===========================================================================
 # Tests - hiz-capraz / waveform speed engine (Invoke-KaanProfileCloudflareSpeed) and its helpers
 #===========================================================================
 # The engine is exercised against a local HttpListener, never speed.cloudflare.com: the HTTP 429

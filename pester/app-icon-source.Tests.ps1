@@ -1,4 +1,4 @@
-#===========================================================================
+﻿#===========================================================================
 # Tests - App product icons resolve their root from $sync.KaanRoot
 #===========================================================================
 # The functions used to read $script:KaanRoot, which nothing assigns, so product icons were only

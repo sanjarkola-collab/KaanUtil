@@ -1,4 +1,4 @@
-#===========================================================================
+﻿#===========================================================================
 # Tests - ConvertTo-WinUtilSearchKey (diacritic- and case-insensitive search text)
 #===========================================================================
 # Turkish letters are written as [char] codes so the file stays ASCII and reads the same under

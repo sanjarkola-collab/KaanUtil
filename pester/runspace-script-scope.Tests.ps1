@@ -1,4 +1,4 @@
-#===========================================================================
+﻿#===========================================================================
 # Tests - Values a function needs must reach background runspaces
 #===========================================================================
 # New-WinUtilSessionState carries every function and four variables into the interface and

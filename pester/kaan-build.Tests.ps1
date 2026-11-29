@@ -1,4 +1,4 @@
-#===========================================================================
+﻿#===========================================================================
 # Tests - KaanUtil build and launch contract
 #
 # Compiles copies of the repository (never the working tree) and checks what

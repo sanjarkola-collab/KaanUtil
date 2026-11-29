@@ -1,4 +1,4 @@
-#===========================================================================
+﻿#===========================================================================
 # Tests - WMI event subscription persistence (T1546.003): Get-KaanWmiPersistence and its two scanners
 #===========================================================================
 # root\subscription is never read here: Get-CimInstance returns stand-ins shaped like CIM instances.

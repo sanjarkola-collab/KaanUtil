@@ -1,4 +1,4 @@
-#===========================================================================
+﻿#===========================================================================
 # Tests - policy bundle backups are read only when trusted and restored only within the bundle
 #===========================================================================
 # Both backup roots live in TestDrive; the registry is a hashtable behind stubbed cmdlets, so

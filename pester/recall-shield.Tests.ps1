@@ -8,6 +8,8 @@
 BeforeAll {
     $script:repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
     . (Join-Path $script:repoRoot "functions\public\Invoke-KaanRecallShield.ps1")
+    . (Join-Path $script:repoRoot "functions\public\Undo-KaanRecallShield.ps1")
+    . (Join-Path $script:repoRoot "functions\public\Invoke-KaanCrysisTweak.ps1")
     . (Join-Path $script:repoRoot "functions\public\Invoke-KaanWindowsPolish.ps1")
     . (Join-Path $script:repoRoot "functions\private\Get-KaanOriginalBackupFile.ps1")
     function Write-KaanUiLog { param($Level, $Component, $Message) }
@@ -20,6 +22,11 @@ BeforeAll {
         $script:writes++
         return $true
     }
+
+    # DISM cmdlets are not loaded by default in pwsh
+    function Get-WindowsOptionalFeature { param([switch]$Online, $FeatureName, $ErrorAction) }
+    function Disable-WindowsOptionalFeature { param($FeatureName, [switch]$Online, [switch]$NoRestart) }
+    function Enable-WindowsOptionalFeature { param($FeatureName, [switch]$Online, [switch]$NoRestart) }
 
     $script:ai = "Policies\Microsoft\Windows\WindowsAI"
     $script:copilot = "Policies\Microsoft\Windows\WindowsCopilot"
@@ -91,5 +98,160 @@ Describe "Recall Shield" {
         $script:registry.Count | Should -Be 0
         Should -Invoke Remove-ItemProperty -Times 0 -Exactly
         Test-Path -LiteralPath $script:backupDir | Should -BeFalse
+    }
+
+    It "disables WSAIFabricSvc service and Recall feature on apply, restores on undo" {
+        $script:svcStatus = @{ WSAIFabricSvc = 'Running' }
+        $script:svcStartup = @{ WSAIFabricSvc = 'Manual' }
+        $script:dismState = 'Enabled'
+
+        Mock Get-Service {
+            [pscustomobject]@{ Name = 'WSAIFabricSvc'; Status = $script:svcStatus['WSAIFabricSvc']; StartType = $script:svcStartup['WSAIFabricSvc'] }
+        } -ParameterFilter { $Name -eq 'WSAIFabricSvc' }
+        Mock Stop-Service {
+            $script:svcStatus['WSAIFabricSvc'] = 'Stopped'
+        } -ParameterFilter { $Name -eq 'WSAIFabricSvc' }
+        Mock Set-Service {
+            $script:svcStartup['WSAIFabricSvc'] = $StartupType
+        } -ParameterFilter { $Name -eq 'WSAIFabricSvc' }
+        Mock Get-WindowsOptionalFeature {
+            [pscustomobject]@{ FeatureName = 'Recall'; State = $script:dismState }
+        }
+        Mock Disable-WindowsOptionalFeature {
+            $script:dismState = 'Disabled'
+        }
+        Mock Enable-WindowsOptionalFeature {
+            $script:dismState = 'Enabled'
+        }
+
+        Invoke-KaanRecallShield | Should -BeTrue
+
+        $script:svcStatus['WSAIFabricSvc'] | Should -Be 'Stopped'
+        $script:svcStartup['WSAIFabricSvc'] | Should -Be 'Disabled'
+        $script:dismState | Should -Be 'Disabled'
+
+        Undo-KaanRecallShield | Should -BeTrue
+
+        $script:svcStartup['WSAIFabricSvc'] | Should -Be 'Manual'
+        $script:dismState | Should -Be 'Enabled'
+    }
+
+    It "persists original WSAIFabricSvc startup mode and OriginalRecallState via Save-KaanTrustedBackupFile before mutations" {
+        $script:svcStatus = @{ WSAIFabricSvc = 'Running' }
+        $script:svcStartup = @{ WSAIFabricSvc = 'Automatic' }
+        $script:dismState = 'Enabled'
+
+        Mock Get-Service {
+            [pscustomobject]@{
+                Name      = $Name
+                Status    = $script:svcStatus[$Name]
+                StartType = $script:svcStartup[$Name]
+            }
+        } -ParameterFilter { $Name -eq 'WSAIFabricSvc' }
+        Mock Stop-Service { }
+        Mock Set-Service { }
+        Mock Get-WindowsOptionalFeature {
+            [pscustomobject]@{ FeatureName = 'Recall'; State = $script:dismState }
+        }
+        Mock Disable-WindowsOptionalFeature { }
+
+        Invoke-KaanRecallShield | Should -BeTrue
+
+        $stateFiles = @(Get-ChildItem -LiteralPath $script:backupDir -Filter "RecallShield_*.json")
+        $stateFiles.Count | Should -Be 1
+        $stateContent = Get-Content -LiteralPath $stateFiles[0].FullName -Raw -Encoding UTF8 | ConvertFrom-Json
+        $stateContent.Services.WSAIFabricSvc | Should -Be 'Automatic'
+        $stateContent.OriginalRecallState | Should -Be 'Enabled'
+    }
+
+    It "never mutates registry, services or DISM when RecallShield backup cannot be saved" {
+        Mock Save-KaanTrustedBackupFile { throw "backup root untrusted" }
+        Mock Set-Service { }
+        Mock Disable-WindowsOptionalFeature { }
+
+        Invoke-KaanRecallShield | Should -BeFalse
+
+        $script:writes | Should -Be 0
+        Should -Invoke Set-Service -Times 0 -Exactly
+        Should -Invoke Disable-WindowsOptionalFeature -Times 0 -Exactly
+    }
+
+    It "restores exact original WSAIFabricSvc startup type and Recall feature from trusted backup, then retires it" {
+        $script:svcStatus = @{ WSAIFabricSvc = 'Stopped' }
+        $script:svcStartup = @{ WSAIFabricSvc = 'Disabled' }
+        $script:dismState = 'Disabled'
+
+        Mock Get-Service {
+            [pscustomobject]@{
+                Name      = $Name
+                Status    = $script:svcStatus[$Name]
+                StartType = $script:svcStartup[$Name]
+            }
+        } -ParameterFilter { $Name -eq 'WSAIFabricSvc' }
+        Mock Set-Service {
+            $script:svcStartup[$Name] = $StartupType
+        }
+        Mock Get-WindowsOptionalFeature {
+            [pscustomobject]@{ FeatureName = 'Recall'; State = $script:dismState }
+        }
+        Mock Enable-WindowsOptionalFeature {
+            $script:dismState = 'Enabled'
+        }
+
+        $null = New-Item -ItemType Directory -Path $script:backupDir -Force
+        $stateFilePath = Join-Path $script:backupDir "RecallShield_20260101_000000.json"
+        [pscustomobject]@{
+            Services = @{
+                WSAIFabricSvc = 'Automatic'
+            }
+            OriginalRecallState = 'Disabled'
+            Timestamp = (Get-Date -Format 'o')
+        } | ConvertTo-Json -Depth 3 | Set-Content -LiteralPath $stateFilePath -Encoding UTF8
+
+        Undo-KaanRecallShield | Should -BeTrue
+
+        $script:svcStartup['WSAIFabricSvc'] | Should -Be 'Automatic'
+        # Recall was recorded as Disabled originally, so it should NOT be enabled
+        $script:dismState | Should -Be 'Disabled'
+        Should -Invoke Enable-WindowsOptionalFeature -Times 0 -Exactly
+        # State file should be retired with .restored after undo
+        Test-Path -LiteralPath $stateFilePath | Should -BeFalse
+        Test-Path -LiteralPath "$stateFilePath.restored" | Should -BeTrue
+    }
+
+    It "never enables Recall or changes WSAIFabricSvc when no RecallShield backup exists" {
+        $script:dismState = 'Disabled'
+        Mock Get-WindowsOptionalFeature {
+            [pscustomobject]@{ FeatureName = 'Recall'; State = $script:dismState }
+        }
+        Mock Enable-WindowsOptionalFeature { $script:dismState = 'Enabled' }
+        Mock Set-Service { }
+
+        Undo-KaanRecallShield | Should -BeTrue
+
+        $script:dismState | Should -Be 'Disabled'
+        Should -Invoke Enable-WindowsOptionalFeature -Times 0 -Exactly
+        Should -Invoke Set-Service -Times 0 -Exactly
+    }
+
+    It "routes WPFTweaksRecallAiDisable through Invoke-KaanCrysisTweak for apply and undo" {
+        $script:invokedApply = $false
+        $script:invokedUndo = $false
+
+        Mock Invoke-KaanRecallShield {
+            $script:invokedApply = $true
+            return $true
+        }
+        Mock Undo-KaanRecallShield {
+            $script:invokedUndo = $true
+            return $true
+        }
+
+        Invoke-KaanCrysisTweak -TweakKey "WPFTweaksRecallAiDisable" | Should -BeTrue
+        $script:invokedApply | Should -BeTrue
+        $script:invokedUndo | Should -BeFalse
+
+        Invoke-KaanCrysisTweak -TweakKey "WPFTweaksRecallAiDisable" -Undo | Should -BeTrue
+        $script:invokedUndo | Should -BeTrue
     }
 }

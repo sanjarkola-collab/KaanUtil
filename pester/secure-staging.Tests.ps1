@@ -1,4 +1,4 @@
-#===========================================================================
+﻿#===========================================================================
 # Tests - files the elevated app writes and then runs live in a hardened folder (O1)
 #===========================================================================
 # %TEMP% and %LOCALAPPDATA% belong to the same user's non-elevated processes; a script checked

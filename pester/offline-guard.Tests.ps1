@@ -1,4 +1,4 @@
-#===========================================================================
+﻿#===========================================================================
 # Tests - actions that need the internet say so when KaanUtil is offline (O3, O4)
 #===========================================================================
 # Offline, winget and Chocolatey started anyway, waited for minutes and then showed only an error

@@ -1,4 +1,4 @@
-#===========================================================================
+﻿#===========================================================================
 # Tests - a second run keeps the originals an earlier run recorded
 #===========================================================================
 # Adapter properties and netsh are a hashtable here; the state files live under TestDrive.

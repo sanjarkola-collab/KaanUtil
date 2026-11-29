@@ -15,7 +15,7 @@ BeforeAll {
     function Get-KaanRepoHubPath { param([string]$Repo, [string]$RelativePath) }
     function Set-KaanSecureDirectory { param([string]$Path, [string]$Component, [switch]$DryRun) $null = New-Item -ItemType Directory -Path $Path -Force; $true }
     function Test-KaanDownloadIntegrity { param($Path, [switch]$RequireSignature, $ExpectedSigner, $MinimumBytes, $Component, $ExpectedSha256) }
-    function Get-KaanSysmonStatus { [pscustomobject]@{ Installed = $false } }
+    . (Join-Path $script:repoRoot "functions\public\Get-KaanSysmonStatus.ps1")
 
     $script:manifest = Get-Content -LiteralPath (Join-Path $script:repoRoot 'assets\offline\manifest.json') -Raw -Encoding UTF8 | ConvertFrom-Json
     $script:previousSync = $global:sync
@@ -128,3 +128,60 @@ Describe "Install-KaanSysmon" {
         }
     }
 }
+
+Describe "Get-KaanSysmonStatus" {
+    It "returns Installed = false, Running = false, DriverLoaded = false when Sysmon is absent" {
+        Mock Get-Service { $null }
+        Mock Get-CimInstance { $null }
+
+        $status = Get-KaanSysmonStatus
+        $status.Installed | Should -BeFalse
+        $status.Running | Should -BeFalse
+        $status.ServiceName | Should -BeNullOrEmpty
+        $status.DriverLoaded | Should -BeFalse
+    }
+
+    It "detects Sysmon64 running with driver loaded" {
+        Mock Get-Service {
+            [pscustomobject]@{ Name = 'Sysmon64'; Status = 'Running' }
+        }
+        Mock Get-CimInstance {
+            [pscustomobject]@{ Name = 'SysmonDrv'; State = 'Running' }
+        }
+
+        $status = Get-KaanSysmonStatus
+        $status.Installed | Should -BeTrue
+        $status.Running | Should -BeTrue
+        $status.ServiceName | Should -Be 'Sysmon64'
+        $status.DriverLoaded | Should -BeTrue
+    }
+
+    It "detects Sysmon 32-bit service installed but stopped" {
+        Mock Get-Service {
+            [pscustomobject]@{ Name = 'Sysmon'; Status = 'Stopped' }
+        }
+        Mock Get-CimInstance { $null }
+
+        $status = Get-KaanSysmonStatus
+        $status.Installed | Should -BeTrue
+        $status.Running | Should -BeFalse
+        $status.ServiceName | Should -Be 'Sysmon'
+        $status.DriverLoaded | Should -BeFalse
+    }
+
+    It "detects SysmonDrv driver running even if service is stopped" {
+        Mock Get-Service {
+            [pscustomobject]@{ Name = 'Sysmon64'; Status = 'Stopped' }
+        }
+        Mock Get-CimInstance {
+            [pscustomobject]@{ Name = 'SysmonDrv'; State = 'Running' }
+        }
+
+        $status = Get-KaanSysmonStatus
+        $status.Installed | Should -BeTrue
+        $status.Running | Should -BeFalse
+        $status.ServiceName | Should -Be 'Sysmon64'
+        $status.DriverLoaded | Should -BeTrue
+    }
+}
+

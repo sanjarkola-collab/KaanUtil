@@ -1,4 +1,4 @@
-#===========================================================================
+﻿#===========================================================================
 # Tests - WPFTweaksWindowsAI on Windows builds without the AI components (O2)
 #===========================================================================
 # Windows 10 and Windows 11 before 24H2 have no WSAIFabricSvc service and no Recall feature. The

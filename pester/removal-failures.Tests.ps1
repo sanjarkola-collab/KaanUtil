@@ -1,4 +1,4 @@
-#===========================================================================
+﻿#===========================================================================
 # Tests - a removal or restore that fails is reported, not counted as done
 #===========================================================================
 # Set-KaanRegistry runs against a key of its own under HKCU\Software\KaanUtilTests, deleted after

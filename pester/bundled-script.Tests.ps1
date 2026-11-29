@@ -1,4 +1,4 @@
-#Requires -Version 5.1
+﻿#Requires -Version 5.1
 # Tests - Resolve-KaanBundledScript keeps its "$null on failure" contract when the copy it wrote cannot be read back
 
 BeforeAll {

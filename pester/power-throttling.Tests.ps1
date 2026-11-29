@@ -82,17 +82,17 @@ Describe "Power Throttling Engine Suite" -Tag "PowerThrottling" {
         $entry.Tags | Should -Contain "Reversible"
     }
 
-    It "config/preset.json includes WPFTweaksPowerThrottling in Advanced and Gaming presets" {
+    It "config/preset.json omits WPFTweaksPowerThrottling from Advanced and Gaming presets to preserve Win11 Thread Director EcoQoS" {
         $preset = $script:configs["preset"]
         $preset | Should -Not -BeNullOrEmpty
 
         $advancedPreset = $preset.Advanced
         $advancedPreset | Should -Not -BeNullOrEmpty
-        $advancedPreset | Should -Contain "WPFTweaksPowerThrottling"
+        $advancedPreset | Should -Not -Contain "WPFTweaksPowerThrottling"
 
         $gamingPreset = $preset.Gaming
         $gamingPreset | Should -Not -BeNullOrEmpty
-        $gamingPreset | Should -Contain "WPFTweaksPowerThrottling"
+        $gamingPreset | Should -Not -Contain "WPFTweaksPowerThrottling"
     }
 }
 

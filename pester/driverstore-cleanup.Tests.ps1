@@ -1,4 +1,4 @@
-#===========================================================================
+﻿#===========================================================================
 # Tests - DriverManager's DriverStore cleanup keeps a way back
 #===========================================================================
 # Deleting a driver package cannot be undone by pnputil, so each package is

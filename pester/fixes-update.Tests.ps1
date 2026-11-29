@@ -1,4 +1,4 @@
-#===========================================================================
+﻿#===========================================================================
 # Tests - Windows Update reset (Invoke-WPFFixesUpdate) and its button
 #===========================================================================
 # Every command that changes the machine is mocked: services, registry, files, processes, BITS,

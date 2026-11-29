@@ -1,4 +1,4 @@
-#===========================================================================
+﻿#===========================================================================
 # Tests - Invoke-KaanDiscordTokenProtector & Undo-KaanDiscordTokenProtector
 #===========================================================================
 # Folders live in TestDrive. The security descriptors are real .NET objects, but the write and the
@@ -331,3 +331,50 @@ Describe "WPFTweaksDiscordTokenProtector config" {
         $entry.Description | Should -Match 'ENGELLEMEZ'
     }
 }
+
+Describe "Get-KaanTokenProtectorTarget" {
+    It "returns the 5 default client targets when no portable Telegram is running" {
+        Mock Get-CimInstance { @() }
+        Mock Get-Process { @() }
+
+        $targets = @(Get-KaanTokenProtectorTarget)
+        $targets.Count | Should -Be 5
+        $apps = @($targets | ForEach-Object { $_.App })
+        $apps | Should -Contain 'Discord'
+        $apps | Should -Contain 'Discord Canary'
+        $apps | Should -Contain 'Discord PTB'
+        $apps | Should -Contain 'Telegram Desktop'
+        $apps | Should -Contain 'Session'
+    }
+
+    It "discovers portable Telegram.exe running outside AppData and adds its tdata directory" {
+        $portableDir = Join-Path $TestDrive "PortableTelegram"
+        $tdataDir = Join-Path $portableDir "tdata"
+        $null = New-Item -ItemType Directory -Path $tdataDir -Force
+        $exePath = Join-Path $portableDir "Telegram.exe"
+
+        Mock Get-CimInstance {
+            @([pscustomobject]@{ Name = 'Telegram.exe'; ExecutablePath = $exePath })
+        } -ParameterFilter { $Filter -like "*Telegram.exe*" }
+
+        $targets = @(Get-KaanTokenProtectorTarget)
+        $portableTarget = @($targets | Where-Object { $_.App -eq 'Telegram Portable' })
+        $portableTarget.Count | Should -Be 1
+        $portableTarget[0].Folder | Should -Be $tdataDir
+        $portableTarget[0].Processes | Should -Contain 'Telegram.exe'
+    }
+
+    It "does not add duplicate or AppData-located Telegram.exe as portable" {
+        $appData = [Environment]::GetFolderPath([Environment+SpecialFolder]::ApplicationData)
+        $appDataTelegram = Join-Path $appData "Telegram Desktop\Telegram.exe"
+
+        Mock Get-CimInstance {
+            @([pscustomobject]@{ Name = 'Telegram.exe'; ExecutablePath = $appDataTelegram })
+        } -ParameterFilter { $Filter -like "*Telegram.exe*" }
+
+        $targets = @(Get-KaanTokenProtectorTarget)
+        $portableTarget = @($targets | Where-Object { $_.App -eq 'Telegram Portable' })
+        $portableTarget.Count | Should -Be 0
+    }
+}
+

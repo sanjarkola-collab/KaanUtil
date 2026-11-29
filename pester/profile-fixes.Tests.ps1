@@ -1,4 +1,4 @@
-#===========================================================================
+﻿#===========================================================================
 # Tests - KaanProfile fixes: git shortcuts, sudo, dpi-baslat, grep streaming and more
 #===========================================================================
 # Only the functions under test are lifted out of the AST; git, admin and the KaanUtil functions

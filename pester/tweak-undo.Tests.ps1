@@ -1,4 +1,4 @@
-#===========================================================================
+﻿#===========================================================================
 # Tests - tweaks.json one-way effects: WindowsAI undo, Widget reinstall, NewOutlook original value
 #===========================================================================
 # The WindowsAI scripts run for real here, with every system cmdlet mocked and the state file

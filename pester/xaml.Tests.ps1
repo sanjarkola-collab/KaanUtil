@@ -553,7 +553,11 @@ Describe "XAML and sync wiring" {
             # Optional override a user may set; Get-KaanRepoHubPath only reads it
             "KaanRepoHub",
             # Shared CIM memoization cache (Feature 9)
-            "KaanCimCache"
+            "KaanCimCache",
+            # Interactive user SID cache for Split-UAC HKCU redirection (Resolve-KaanRegistryTarget)
+            "KaanInteractiveUserSid",
+            # Background timer resolution state
+            "KaanTimerState"
         )
         $allowedNames = @($xamlNames + $generatedNames + $dynamicStateNames) | Sort-Object -Unique
         $bracketReferences = @(

@@ -1,4 +1,4 @@
-#===========================================================================
+﻿#===========================================================================
 # Tests - KaanProfile shortcuts that call KaanUtil functions load them on demand
 #===========================================================================
 # The profile is copied on its own as profile.ps1, so New-KaanSystemSnapshot and the other

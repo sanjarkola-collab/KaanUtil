@@ -1,4 +1,4 @@
-#===========================================================================
+﻿#===========================================================================
 # Tests - Set-KaanContextMenuTools: "Yonetici PowerShell ile Buradan Ac"
 #===========================================================================
 # Registry writes are recorded, not made. The command line Explorer would run is decoded and its

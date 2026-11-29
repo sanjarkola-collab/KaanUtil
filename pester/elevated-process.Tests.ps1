@@ -1,4 +1,4 @@
-#===========================================================================
+﻿#===========================================================================
 # Tests - Invoke-KaanElevatedProcess ends the whole process tree on a timeout
 #===========================================================================
 # Real processes, nothing elevated: cmd.exe starts a ping with arguments no other process uses,

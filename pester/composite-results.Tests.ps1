@@ -1,4 +1,4 @@
-#===========================================================================
+﻿#===========================================================================
 # Tests - composite applies report a failed sub-step instead of success
 #===========================================================================
 # Every handler is a stub; the ping is a fake object, so nothing reaches the network or registry.

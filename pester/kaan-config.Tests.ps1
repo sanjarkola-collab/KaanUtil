@@ -514,9 +514,18 @@ Describe "Tweak ID resolution and DryRun" {
         . (Join-Path $script:repoRoot "functions\private\Clear-KaanTempFiles.ps1")
         . (Join-Path $script:repoRoot "functions\private\Set-KaanRegistry.ps1")
         . (Join-Path $script:repoRoot "functions\private\Set-KaanService.ps1")
+        . (Join-Path $script:repoRoot "functions\public\Invoke-KaanRecallShield.ps1")
+        . (Join-Path $script:repoRoot "functions\public\Undo-KaanRecallShield.ps1")
 
         $script:logLines = [System.Collections.Generic.List[string]]::new()
         function Write-KaanUiLog { param($Level, $Component, $Message) $script:logLines.Add("[$Level] $Message") }
+        function Set-KaanPolicyBundle {
+            param($BundleName, $Values, $Component, [switch]$DryRun)
+            if ($DryRun) {
+                foreach ($v in @($Values)) { Write-KaanUiLog -Level "INFO" -Component $Component -Message "[DryRun] $($v.Path)\$($v.Name) -> $($v.Value)" }
+            }
+            $true
+        }
 
         # Anything that could change the machine; the DryRun tests assert none is reached.
         function Invoke-KaanGuardedRegistryWrite { param($Path, $Name, $Owner, [scriptblock]$Write) throw "registry write reached in DryRun" }

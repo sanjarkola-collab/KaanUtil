@@ -1,4 +1,4 @@
-#===========================================================================
+﻿#===========================================================================
 # Tests - Runspace lifecycle
 
 BeforeAll {
@@ -100,6 +100,31 @@ Describe "Runspace startup wiring" {
             $runspace.Dispose()
             Remove-Item Function:\Test-WinUtilSessionStateMarker -ErrorAction SilentlyContinue
             Remove-Item Function:\Get-SomethingUnprefixed -ErrorAction SilentlyContinue
+        }
+    }
+
+    It "carries aliases into a new runspace" {
+        $sync = [Hashtable]::Synchronized(@{})
+        $null = $sync
+        function Test-KaanTargetFunction { "alias-target" }
+        Set-Alias -Name "Test-KaanTargetAlias" -Value "Test-KaanTargetFunction"
+
+        $runspace = [runspacefactory]::CreateRunspace((New-WinUtilSessionState))
+        $runspace.Open()
+        try {
+            $shell = [powershell]::Create()
+            $shell.Runspace = $runspace
+            [void]$shell.AddScript('(Get-Command Test-KaanTargetAlias).Definition; Test-KaanTargetAlias')
+            $result = $shell.Invoke()
+            $shell.Dispose()
+
+            $result | Should -Contain "Test-KaanTargetFunction"
+            $result | Should -Contain "alias-target"
+        } finally {
+            $runspace.Close()
+            $runspace.Dispose()
+            Remove-Item Function:\Test-KaanTargetFunction -ErrorAction SilentlyContinue
+            Remove-Item Alias:\Test-KaanTargetAlias -ErrorAction SilentlyContinue
         }
     }
 
