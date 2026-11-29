@@ -17,6 +17,8 @@
         "Customize Preferences"               = "customizePreferences"
         "z__Gelişmiş Ayarlar - DİKKAT"        = "advancedTweaks"
         "z__Advanced Tweaks - CAUTION"        = "advancedTweaks"
+        "Gelişmiş İnce Ayarlar"               = "advancedTweaks"
+        "Gelismis Ince Ayarlar"               = "advancedTweaks"
         "Performans Planları - DİZÜSTÜ İÇİN DEĞİL" = "performancePlans"
         "Performance Plans - NOT FOR LAPTOPS" = "performancePlans"
     }

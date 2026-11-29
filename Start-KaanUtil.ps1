@@ -27,6 +27,9 @@ param(
     [switch]$ApplyAll,
     [switch]$Undo,
     [switch]$Unattended,
+    [switch]$Silent,
+    [string]$ImportConfig,
+    [string]$ExportConfig,
     [string[]]$OnlyApps,
     [string]$Action,
 
@@ -43,6 +46,9 @@ param(
 # (orn. baslaticinin baglayicisi) Write-Error firlatir ve 2/3/4 kodlari 1'e donusurdu; ayni
 # tercih derlenmis betige de gecip ilk sonlandirmayan hatada hizli yolu bitiriyordu.
 $ErrorActionPreference = 'Continue'
+
+[System.Threading.Thread]::CurrentThread.CurrentCulture = [System.Globalization.CultureInfo]::InvariantCulture
+[System.Threading.Thread]::CurrentThread.CurrentUICulture = [System.Globalization.CultureInfo]::InvariantCulture
 
 # --- Arguman sozlesmesi: gecersiz giris -> 4 (pahali derlemeden ONCE) -------
 if ($UnknownArguments -and $UnknownArguments.Count -gt 0) {
@@ -103,17 +109,22 @@ function Get-KaanSourceFileCount {
 
 if (-not $needsCompile -and $compilerPresent -and $sourceTreePresent) {
     $stampLine = $null
+    $hashLine = $null
     try {
         $stampReader = New-Object System.IO.StreamReader -ArgumentList $targetCompiled, $true
         try {
             $stampLine = $stampReader.ReadLine()
+            $hashLine = $stampReader.ReadLine()
         } finally {
             $stampReader.Dispose()
         }
     } catch {
         $stampLine = $null
+        $hashLine = $null
     }
-    $stamp = [regex]::Match([string]$stampLine, '^# KaanCompileInputs: functions=(\d+);config=(\d+);locales=(\d+)')
+    $stamp = [regex]::Match([string]$stampLine, '^# KaanCompileInputs: functions=(\d+);config=(\d+);locales=(\d+)$')
+    $hashMatch = [regex]::Match([string]$hashLine, '^# KaanCompileHash: ([0-9A-Fa-f]{16})$')
+    $stampHash = if ($hashMatch.Success) { $hashMatch.Groups[1].Value } else { $null }
 
     if (-not $stamp.Success) {
         # Damgasiz paket ESKI bir derleyiciden gelmistir; silinmis kaynak olup
@@ -132,6 +143,43 @@ if (-not $needsCompile -and $compilerPresent -and $sourceTreePresent) {
                 $stamp.Groups[1].Value, $stamp.Groups[2].Value, $stamp.Groups[3].Value,
                 $currentFunctions, $currentConfigs, $currentLocales) -ForegroundColor DarkGray
             $needsCompile = $true
+        } elseif (-not [string]::IsNullOrWhiteSpace($stampHash)) {
+            $stampHasher = [System.Security.Cryptography.SHA256]::Create()
+            $stampSource = New-Object System.Text.StringBuilder
+            try {
+                foreach ($rel in @('Compile.ps1', 'scripts\start.ps1', 'scripts\main.ps1', 'xaml\inputXML.xaml', 'assets\offline\manifest.json', 'tools\DriverManager.ps1', 'assets\KaanProfile.ps1', 'tools\autounattend.xml')) {
+                    $full = [IO.Path]::Combine($PSScriptRootResolved, $rel)
+                    if ([IO.File]::Exists($full)) {
+                        $fi = [IO.FileInfo]::new($full)
+                        [void]$stampSource.Append($rel).Append('|').Append($fi.Length).Append('|').Append($fi.LastWriteTimeUtc.Ticks).Append("`n")
+                    }
+                }
+                foreach ($dirInfo in @(
+                    @{ Dir = $functionsRoot; Ext = '.ps1'; Rec = $true },
+                    @{ Dir = $configRoot; Ext = '.json'; Rec = $false },
+                    @{ Dir = (Join-Path $configRoot 'locales'); Ext = '.json'; Rec = $false }
+                )) {
+                    if ([IO.Directory]::Exists($dirInfo.Dir)) {
+                        $files = @(Get-ChildItem -LiteralPath $dirInfo.Dir -File -Recurse:($dirInfo.Rec) -Filter "*$($dirInfo.Ext)" -ErrorAction SilentlyContinue |
+                            Where-Object { [string]::Equals($_.Extension, $dirInfo.Ext, [StringComparison]::OrdinalIgnoreCase) } |
+                            ForEach-Object { $_.FullName })
+                        $sorted = [string[]]$files
+                        [Array]::Sort($sorted, [StringComparer]::OrdinalIgnoreCase)
+                        foreach ($p in $sorted) {
+                            $fi = [IO.FileInfo]::new($p)
+                            $relPath = $p.Substring($PSScriptRootResolved.TrimEnd('\').Length).TrimStart('\')
+                            [void]$stampSource.Append($relPath).Append('|').Append($fi.Length).Append('|').Append($fi.LastWriteTimeUtc.Ticks).Append("`n")
+                        }
+                    }
+                }
+                $currentHash = ([BitConverter]::ToString($stampHasher.ComputeHash([Text.Encoding]::UTF8.GetBytes($stampSource.ToString()))).Replace('-', '')).Substring(0, 16)
+            } finally {
+                $stampHasher.Dispose()
+            }
+            if (-not [string]::Equals($stampHash, $currentHash, [StringComparison]::OrdinalIgnoreCase)) {
+                Write-Host "Kaynak dosya envanter ozeti degisti; yeniden derleniyor." -ForegroundColor DarkGray
+                $needsCompile = $true
+            }
         }
     }
 }

@@ -33,7 +33,7 @@
             @("DisableTelemetry", "WPFTweaksTelemetry"),
             @("DisableWin11Ads", "WPFTweaksConsumerFeatures"),
             @("DisableConsumerFeatures", "WPFTweaksConsumerFeatures"),
-            @("DisableBingSearch", "WPFTweaksDisableStoreSearch"),
+            @("DisableBingSearch", "WPFToggleBingSearch"),
             @("DisableWidgets", "WPFTweaksWidget"),
             @("ClassicContextMenu", "WPFTweaksClassicContextMenu"),
             @("ExplorerTweaks", "WPFTweaksDisableExplorerAutoDiscovery"),
@@ -70,7 +70,9 @@
             @("PowerThrottling", "WPFTweaksPowerThrottling"),
             @("DisablePowerThrottling", "WPFTweaksPowerThrottling"),
             @("OptimizeTimerBcd", "WPFTweaksOptimizeTimerBcd"),
-            @("TimerBcd", "WPFTweaksOptimizeTimerBcd")
+            @("TimerBcd", "WPFTweaksOptimizeTimerBcd"),
+            @("DisableRecall", "WPFTweaksRecallAiDisable"),
+            @("WPFTweaksDisableRecall", "WPFTweaksRecallAiDisable")
         )) {
         $shortIds[$pair[0]] = $pair[1]
     }

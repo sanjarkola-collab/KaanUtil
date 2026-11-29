@@ -1,4 +1,4 @@
-function Set-KaanComboTweakState {
+﻿function Set-KaanComboTweakState {
     <#
     .SYNOPSIS
         Applies one state of a registry-backed tweaks.json combobox, honouring DryRun.

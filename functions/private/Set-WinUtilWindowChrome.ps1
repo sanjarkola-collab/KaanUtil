@@ -1,4 +1,4 @@
-function Set-WinUtilWindowChrome {
+﻿function Set-WinUtilWindowChrome {
     <#
     .SYNOPSIS
         Gives the window the native Windows 11 frame: rounded corners and a border that follows the
@@ -27,12 +27,13 @@ function Set-WinUtilWindowChrome {
         [switch]$Dark
     )
 
-    if ($null -eq $sync -or $null -eq $sync.Form) {
+    $form = if ($null -ne $sync -and ($sync -is [System.Collections.IDictionary])) { $sync['Form'] } else { $null }
+    if ($null -eq $form) {
         return
     }
 
     try {
-        $handle = [System.Windows.Interop.WindowInteropHelper]::new($sync.Form).Handle
+        $handle = [System.Windows.Interop.WindowInteropHelper]::new($form).Handle
         if ($handle -eq [IntPtr]::Zero) {
             return
         }
@@ -49,6 +50,20 @@ public static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref i
 
         $roundCorners = 2
         [void][KaanUtil.WinUtilDwmNative]::DwmSetWindowAttribute($handle, 33, [ref]$roundCorners, 4)
+
+        # Windows 11 Mica backdrop: DWMWA_SYSTEMBACKDROP_TYPE (38) = 2 (DWMSBT_MAINWINDOW)
+        # Fallback for Windows 11 21H2 (Build 22000): DWMWA_MICA_EFFECT (1029) = 1
+        $backdropType = 2
+        $hrBackdrop = [KaanUtil.WinUtilDwmNative]::DwmSetWindowAttribute($handle, 38, [ref]$backdropType, 4)
+        if ($hrBackdrop -eq 0) {
+            $sync.Form.Background = [System.Windows.Media.Brushes]::Transparent
+        } else {
+            $micaFallback = 1
+            $hrFallback = [KaanUtil.WinUtilDwmNative]::DwmSetWindowAttribute($handle, 1029, [ref]$micaFallback, 4)
+            if ($hrFallback -eq 0) {
+                $sync.Form.Background = [System.Windows.Media.Brushes]::Transparent
+            }
+        }
 
         $borderBrush = $sync.Form.Resources["CardBorderColor"]
         if ($borderBrush -is [System.Windows.Media.SolidColorBrush]) {

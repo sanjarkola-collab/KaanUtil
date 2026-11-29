@@ -1,4 +1,4 @@
-function Invoke-SetDWordWithBackup {
+﻿function Invoke-KaanSetDWordWithBackup {
     <#
     .SYNOPSIS
         Kayit defteri DWORD degerini ilk-yedek-kazanir ilkesiyle .reg olarak yedekler ve ayarlar.
@@ -41,11 +41,18 @@ function Invoke-SetDWordWithBackup {
         }
 
         $safeName = ($Name -replace '[^A-Za-z0-9_.-]', '_')
-        $existingBackup = Get-KaanOriginalBackupFile -BackupDirectory $backupRoot -Filter ("RegistryDword_{0}_*.reg" -f $safeName)
+        $sha256 = [System.Security.Cryptography.SHA256]::Create()
+        try {
+            $hashBytes = $sha256.ComputeHash([System.Text.Encoding]::UTF8.GetBytes("$Path|$Name"))
+            $pathHash = ([System.BitConverter]::ToString($hashBytes) -replace '-', '').Substring(0, 8).ToLowerInvariant()
+        } finally {
+            $sha256.Dispose()
+        }
+        $existingBackup = Get-KaanOriginalBackupFile -BackupDirectory $backupRoot -Filter ("RegistryDword_{0}_{1}_*.reg" -f $safeName, $pathHash)
 
         if (-not $existingBackup) {
             $timestamp = (Get-Date).ToString("yyyyMMdd_HHmmss")
-            $backupFile = Join-Path $backupRoot ("RegistryDword_{0}_{1}.reg" -f $safeName, $timestamp)
+            $backupFile = Join-Path $backupRoot ("RegistryDword_{0}_{1}_{2}.reg" -f $safeName, $pathHash, $timestamp)
 
             $regPath = $Path -replace '^HKLM:\\?', 'HKEY_LOCAL_MACHINE\' -replace '^HKCU:\\?', 'HKEY_CURRENT_USER\' -replace '\\+$', ''
             
@@ -87,4 +94,9 @@ function Invoke-SetDWordWithBackup {
         Write-KaanUiLog -Level "ERROR" -Component $Component -Message "Kayit defteri yazma hatasi ($Path\$Name): $($_.Exception.Message)"
         return $false
     }
+}
+
+function Invoke-SetDWordWithBackup {
+    param($Path, $Name, $Value)
+    Invoke-KaanSetDWordWithBackup -Path $Path -Name $Name -Value $Value
 }

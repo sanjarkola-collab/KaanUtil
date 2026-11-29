@@ -1,4 +1,4 @@
-function Start-WinUtilJob {
+﻿function Start-WinUtilJob {
     <#
         .SYNOPSIS
             Runs a long operation off the UI thread with the shared progress, taskbar, log and
@@ -46,7 +46,8 @@ function Start-WinUtilJob {
         [switch]$DisableAppList
     )
 
-    if ($sync.ShuttingDown -or $sync.FinishInConsole) {
+    $isShuttingDown = if ($sync -is [System.Collections.IDictionary]) { $sync['ShuttingDown'] -or $sync['FinishInConsole'] } elseif ($null -ne $sync) { $sync.ShuttingDown -or $sync.FinishInConsole } else { $false }
+    if ($isShuttingDown) {
         Write-WinUtilLog -Level "WARN" -Component $Name -Message "Refused to start $Name, WinUtil is closing."
         return $null
     }
@@ -54,8 +55,12 @@ function Start-WinUtilJob {
     # A nested job runs inline: the outer already owns the slot and the reporting, so claiming
     # again would refuse it and skip its work. Feature installs arrive twice, from feature.json
     # and from Invoke-WPFFeatureInstall.
-    if ($global:WinUtilIsJobWorker) {
+    if ((Test-Path 'variable:global:WinUtilIsJobWorker') -and $global:WinUtilIsJobWorker) {
         & $ScriptBlock @Parameters
+        return $null
+    }
+
+    if ($null -eq $sync) {
         return $null
     }
 
@@ -66,12 +71,19 @@ function Start-WinUtilJob {
     $blockedBy = $null
     [System.Threading.Monitor]::Enter($sync.SyncRoot)
     try {
-        if ($sync.ActiveJob) {
-            $blockedBy = $sync.ActiveJob
+        $activeJob = if ($sync -is [System.Collections.IDictionary]) { $sync['ActiveJob'] } else { $sync.ActiveJob }
+        if ($activeJob) {
+            $blockedBy = $activeJob
         } else {
-            $sync.ActiveJob = $Name
-            $sync.ActiveJobToken = $jobToken
-            $sync.LastJobResult = $null
+            if ($sync -is [System.Collections.IDictionary]) {
+                $sync['ActiveJob'] = $Name
+                $sync['ActiveJobToken'] = $jobToken
+                $sync['LastJobResult'] = $null
+            } else {
+                $sync.ActiveJob = $Name
+                $sync.ActiveJobToken = $jobToken
+                $sync.LastJobResult = $null
+            }
         }
     } finally {
         [System.Threading.Monitor]::Exit($sync.SyncRoot)
@@ -84,7 +96,8 @@ function Start-WinUtilJob {
 
     $label = if ($Description) { $Description } else { $Name }
     try {
-        $timingStartIndex = if ($sync.StepTimings) { $sync.StepTimings.Count } else { 0 }
+        $stepTimings = if ($sync -is [System.Collections.IDictionary]) { $sync['StepTimings'] } else { $sync.StepTimings }
+        $timingStartIndex = if ($stepTimings) { $stepTimings.Count } else { 0 }
 
         Write-WinUtilLog -Component $Name -Message "$Name job started."
         Write-WinUtilJobBanner -Message $label
@@ -92,7 +105,8 @@ function Start-WinUtilJob {
 
         if ($DisableAppList -and (Test-WinUtilUIAlive)) {
             Invoke-WPFUIThread -ScriptBlock {
-                if ($null -ne $sync.ItemsControl) { $sync.ItemsControl.IsEnabled = $false }
+                $itemsControl = if ($sync -is [System.Collections.IDictionary]) { $sync['ItemsControl'] } else { $sync.ItemsControl }
+                if ($null -ne $itemsControl) { $itemsControl.IsEnabled = $false }
             }
         }
 
@@ -186,9 +200,14 @@ function Start-WinUtilJob {
             $stillOwns = $false
             [System.Threading.Monitor]::Enter($sync.SyncRoot)
             try {
-                $stillOwns = $sync.ActiveJobToken -eq $JobToken
+                $currentActiveToken = if ($sync -is [System.Collections.IDictionary]) { $sync['ActiveJobToken'] } else { $sync.ActiveJobToken }
+                $stillOwns = $currentActiveToken -eq $JobToken
                 if ($stillOwns) {
-                    $sync.LastJobResult = $jobResult
+                    if ($sync -is [System.Collections.IDictionary]) {
+                        $sync['LastJobResult'] = $jobResult
+                    } else {
+                        $sync.LastJobResult = $jobResult
+                    }
                 }
             } finally {
                 [System.Threading.Monitor]::Exit($sync.SyncRoot)
@@ -198,7 +217,8 @@ function Start-WinUtilJob {
                 try {
                     if ($JobRestoresAppList -and (Test-WinUtilUIAlive)) {
                         Invoke-WPFUIThread -ScriptBlock {
-                            if ($null -ne $sync.ItemsControl) { $sync.ItemsControl.IsEnabled = $true }
+                            $itemsControl = if ($sync -is [System.Collections.IDictionary]) { $sync['ItemsControl'] } else { $sync.ItemsControl }
+                            if ($null -ne $itemsControl) { $itemsControl.IsEnabled = $true }
                         }
                     }
                 } catch {
@@ -224,7 +244,8 @@ function Start-WinUtilJob {
         $scheduleError = $_
         try {
             Write-WinUtilErrorRecord -ErrorRecord $scheduleError -Component $Name -Context "Could not schedule $Name"
-            $sync.LastJobResult = [pscustomobject]@{ Token = $jobToken; Errors = 1; Warnings = 0 }
+            $errResult = [pscustomobject]@{ Token = $jobToken; Errors = 1; Warnings = 0 }
+            if ($sync -is [System.Collections.IDictionary]) { $sync['LastJobResult'] = $errResult } else { $sync.LastJobResult = $errResult }
             Write-WinUtilJobBanner -Message "$label baslatilamadi" -Level "ERROR"
             Step-WinUtilJob -Status "$Name baslatilamadi" -Percent 100 -State "Error" -Overlay "warning"
         } catch {
@@ -233,7 +254,8 @@ function Start-WinUtilJob {
             try {
                 if ($DisableAppList -and (Test-WinUtilUIAlive)) {
                     Invoke-WPFUIThread -ScriptBlock {
-                        if ($null -ne $sync.ItemsControl) { $sync.ItemsControl.IsEnabled = $true }
+                        $itemsControl = if ($sync -is [System.Collections.IDictionary]) { $sync['ItemsControl'] } else { $sync.ItemsControl }
+                        if ($null -ne $itemsControl) { $itemsControl.IsEnabled = $true }
                     }
                 }
             } catch {
@@ -258,11 +280,21 @@ function Clear-WinUtilActiveJob {
     #>
     param([string]$Token)
 
+    if ($null -eq $sync) {
+        return $false
+    }
+
     [System.Threading.Monitor]::Enter($sync.SyncRoot)
     try {
-        if (-not $Token -or $sync.ActiveJobToken -eq $Token) {
-            $sync.ActiveJobToken = $null
-            $sync.ActiveJob = $null
+        $activeToken = if ($sync -is [System.Collections.IDictionary]) { $sync['ActiveJobToken'] } else { $sync.ActiveJobToken }
+        if (-not $Token -or $activeToken -eq $Token) {
+            if ($sync -is [System.Collections.IDictionary]) {
+                $sync['ActiveJobToken'] = $null
+                $sync['ActiveJob'] = $null
+            } else {
+                $sync.ActiveJobToken = $null
+                $sync.ActiveJob = $null
+            }
             return $true
         }
         return $false

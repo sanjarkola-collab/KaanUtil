@@ -21,8 +21,18 @@
  ╚═╝  ╚═╝╚═╝  ╚═╝╚═╝  ╚═╝╚═╝  ╚═══╝ ╚═════╝    ╚═╝   ╚═╝╚══════╝
 "@ -ForegroundColor Cyan
 
-    $version = if ($null -ne $sync -and -not [string]::IsNullOrWhiteSpace([string]$sync.version) -and -not ([string]$sync.version).StartsWith("#", [System.StringComparison]::Ordinal)) {
-        " $([string]$sync.version)"
+    $syncRef = if (Test-Path 'variable:sync') { $sync } elseif (Test-Path 'variable:global:sync') { $global:sync } else { $null }
+
+    $syncVersion = if ($null -ne $syncRef -and ($syncRef -is [System.Collections.IDictionary])) {
+        $syncRef['version']
+    } elseif ($null -ne $syncRef -and $null -ne $syncRef.PSObject.Properties['version']) {
+        $syncRef.version
+    } else {
+        $null
+    }
+
+    $version = if ($null -ne $syncVersion -and -not [string]::IsNullOrWhiteSpace([string]$syncVersion) -and -not ([string]$syncVersion).StartsWith("#", [System.StringComparison]::Ordinal)) {
+        " $([string]$syncVersion)"
     } else {
         ""
     }
@@ -34,7 +44,15 @@
     $isAdmin = Test-KaanAdminElevation
     $adminStatus = if ($isAdmin) { "YÖNETİCİ (Admin)" } else { "STANDART (Kısıtlı)" }
     $adminColor = if ($isAdmin) { "Green" } else { "Red" }
-    $isDryRun = $null -ne $sync -and $sync.DryRun -eq $true
+
+    $syncDryRun = if ($null -ne $syncRef -and ($syncRef -is [System.Collections.IDictionary])) {
+        $syncRef['DryRun']
+    } elseif ($null -ne $syncRef -and $null -ne $syncRef.PSObject.Properties['DryRun']) {
+        $syncRef.DryRun
+    } else {
+        $null
+    }
+    $isDryRun = ($syncDryRun -eq $true)
 
     Write-Host "  Kullanıcı: " -NoNewline -ForegroundColor Gray
     Write-Host $env:USERNAME -NoNewline -ForegroundColor White

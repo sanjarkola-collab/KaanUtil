@@ -1,4 +1,4 @@
-    function Initialize-InstallAppArea {
+﻿    function Initialize-WPFInstallAppArea {
         <#
             .SYNOPSIS
                 Creates a [Windows.Controls.ScrollViewer] containing a [Windows.Controls.ItemsControl] which is setup to use Virtualization to only load the visible elements for performance reasons.
@@ -44,3 +44,8 @@
 
         return $itemsControl
     }
+
+function Initialize-InstallAppArea {
+    param($TargetElement)
+    Initialize-WPFInstallAppArea -TargetElement $TargetElement
+}

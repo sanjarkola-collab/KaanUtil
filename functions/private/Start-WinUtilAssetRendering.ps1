@@ -1,4 +1,4 @@
-function Start-WinUtilAssetRendering {
+﻿function Start-WinUtilAssetRendering {
     <#
         .SYNOPSIS
             Renders the taskbar overlay bitmaps on a thread of their own
@@ -21,6 +21,8 @@ function Start-WinUtilAssetRendering {
     $shell = [powershell]::Create()
     $shell.Runspace = $runspace
     [void]$shell.AddScript({
+        [System.Threading.Thread]::CurrentThread.CurrentCulture = [System.Globalization.CultureInfo]::InvariantCulture
+        [System.Threading.Thread]::CurrentThread.CurrentUICulture = [System.Globalization.CultureInfo]::InvariantCulture
         # A new runspace does not inherit assemblies loaded by the interface runspace. On a cold
         # process these types otherwise fail before the off-thread render can do any work.
         Add-Type -AssemblyName WindowsBase

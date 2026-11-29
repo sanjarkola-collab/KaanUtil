@@ -1,4 +1,4 @@
-function Clear-KaanTempFiles {
+﻿function Clear-KaanTempFiles {
     <#
     .SYNOPSIS
         Deletes old items from the temp folders (the one implementation behind WPFTweaksDeleteTempFiles).

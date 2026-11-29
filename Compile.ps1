@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     Builds the single-file KaanUtil script, output\KaanUtil.ps1.
 
@@ -40,6 +40,9 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+
+[System.Threading.Thread]::CurrentThread.CurrentCulture = [System.Globalization.CultureInfo]::InvariantCulture
+[System.Threading.Thread]::CurrentThread.CurrentUICulture = [System.Globalization.CultureInfo]::InvariantCulture
 
 $compileRoot = $PSScriptRoot
 $newline = "`r`n"
@@ -233,8 +236,29 @@ try {
 
     # --- assemble --------------------------------------------------------------------------
     $localeCount = $localePaths.Count
+    $stampHasher = [System.Security.Cryptography.SHA256]::Create()
+    $stampSource = New-Object System.Text.StringBuilder
+    try {
+        foreach ($rel in @('Compile.ps1', 'scripts\start.ps1', 'scripts\main.ps1', 'xaml\inputXML.xaml', 'assets\offline\manifest.json', 'tools\DriverManager.ps1', 'assets\KaanProfile.ps1', 'tools\autounattend.xml')) {
+            $full = [IO.Path]::Combine($compileRoot, $rel)
+            if ([IO.File]::Exists($full)) {
+                $fi = [IO.FileInfo]::new($full)
+                [void]$stampSource.Append($rel).Append('|').Append($fi.Length).Append('|').Append($fi.LastWriteTimeUtc.Ticks).Append("`n")
+            }
+        }
+        foreach ($p in @($functionPaths + $configPaths + $localePaths)) {
+            $fi = [IO.FileInfo]::new($p)
+            [void]$stampSource.Append((Get-KaanRelativePath $p)).Append('|').Append($fi.Length).Append('|').Append($fi.LastWriteTimeUtc.Ticks).Append("`n")
+        }
+        $inputHashBytes = $stampHasher.ComputeHash([Text.Encoding]::UTF8.GetBytes($stampSource.ToString()))
+        $inputHash = ([BitConverter]::ToString($inputHashBytes).Replace('-', '')).Substring(0, 16)
+    } finally {
+        $stampHasher.Dispose()
+    }
+
     $builder = New-Object System.Text.StringBuilder
     [void]$builder.Append(("# KaanCompileInputs: functions={0};config={1};locales={2}" -f $functionPaths.Count, $configPaths.Count, $localeCount)).Append($newline)
+    [void]$builder.Append(("# KaanCompileHash: {0}" -f $inputHash)).Append($newline)
     [void]$builder.Append($startText).Append($newline)
     foreach ($functionText in $functionTexts) {
         [void]$builder.Append($functionText).Append($newline)

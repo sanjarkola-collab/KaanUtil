@@ -1,4 +1,4 @@
-function Get-KaanFileSystemAuditSetting {
+﻿function Get-KaanFileSystemAuditSetting {
     <#
     .SYNOPSIS
         'File System' denetim alt kategorisinin ayarini okur: 0 yok, 1 basari, 2 hata, 3 ikisi.

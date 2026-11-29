@@ -1,4 +1,4 @@
-function ConvertTo-KaanProcessArgumentString {
+﻿function ConvertTo-KaanProcessArgumentString {
     <#
     .SYNOPSIS
         Bir arguman dizisini Start-Process'in -ArgumentList parametresi icin TEK, dogru tirnakli satira cevirir.

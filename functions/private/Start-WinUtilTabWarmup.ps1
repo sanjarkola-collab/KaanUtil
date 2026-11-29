@@ -1,4 +1,4 @@
-function Start-WinUtilTabWarmup {
+﻿function Start-WinUtilTabWarmup {
     <#
         .SYNOPSIS
             Builds the tabs the user has not opened yet, while the interface is idle

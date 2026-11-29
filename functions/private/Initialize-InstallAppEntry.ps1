@@ -1,4 +1,4 @@
-function Initialize-InstallAppEntry {
+﻿function Initialize-InstallAppEntry {
     <#
         .SYNOPSIS
             Creates the app entry to be placed on the install tab for a given app
@@ -96,3 +96,5 @@ function Initialize-InstallAppEntry {
         $TargetElement.Children.Add($border) | Out-Null
         return $checkbox
     }
+
+Set-Alias -Name 'Initialize-WPFInstallAppEntry' -Value 'Initialize-InstallAppEntry'

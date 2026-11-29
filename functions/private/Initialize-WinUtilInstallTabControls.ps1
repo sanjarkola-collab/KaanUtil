@@ -1,4 +1,4 @@
-function Initialize-WinUtilInstallTabControls {
+﻿function Initialize-WinUtilInstallTabControls {
     <#
         .SYNOPSIS
             Wires the Install tab controls that are generated from config rather than declared

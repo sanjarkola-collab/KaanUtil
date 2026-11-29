@@ -67,7 +67,7 @@
             $cfg = Join-Path $dir '.git\config'
             if (-not [IO.File]::Exists($cfg)) { continue }
             try { $text = [IO.File]::ReadAllText($cfg) } catch { continue }
-            $m = [regex]::Match($text, '(?im)url\s*=\s*\S*github\.com[:/]+([^/\s]+)/([^/\s]+?)(\.git)?\s*$')
+            $m = [regex]::Match($text, 'url\s*=\s*\S*github\.com[:/]+([^/\s]+)/([^/\s]+?)(\.git)?\s*$', ([System.Text.RegularExpressions.RegexOptions]::IgnoreCase -bor [System.Text.RegularExpressions.RegexOptions]::Multiline -bor [System.Text.RegularExpressions.RegexOptions]::CultureInvariant))
             if (-not $m.Success) { continue }
             $foundSlug = ("{0}/{1}" -f $m.Groups[1].Value, $m.Groups[2].Value).ToLowerInvariant()
             $foundName = $m.Groups[2].Value.ToLowerInvariant()

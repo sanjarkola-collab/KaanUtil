@@ -126,7 +126,7 @@ $kaanRunMode = if ($script:KaanRunMode) { $script:KaanRunMode } else { "Gui" }
 $kaanDryRun = [bool]$sync.DryRun
 
 if ($kaanRunMode -ne "Gui" -and $kaanRunMode -ne "Terminal") {
-    $headlessCode = 1
+    $headlessCode = $null
 
     # Turns what a fast path returned into an exit code. Success has to be reported: a $true or
     # a result whose Success is set. Nothing at all, or any $false, is a failure.
@@ -156,6 +156,7 @@ if ($kaanRunMode -ne "Gui" -and $kaanRunMode -ne "Terminal") {
         $kaanSelection = $null
         if ($kaanRunMode -eq "Selection") {
             $kaanSelection = @{ Preset = $Preset; Config = $Config; Apps = @($OnlyApps) }
+            if (-not [string]::IsNullOrWhiteSpace($ExportConfig)) { $kaanSelection['ExportConfig'] = $ExportConfig }
         } elseif ($kaanRunMode -eq "Action" -and $Action -eq "QuickTweak") {
             $kaanSelection = @{ Preset = "Gaming"; Config = $null; Apps = @() }
         } elseif ($kaanRunMode -eq "Action" -and $Action -eq "InstallApps" -and @($OnlyApps | Where-Object { -not [string]::IsNullOrWhiteSpace($_) }).Count -gt 0) {
@@ -238,22 +239,43 @@ if ($kaanRunMode -ne "Gui" -and $kaanRunMode -ne "Terminal") {
                     [void](Update-WinUtilSelections -flatJson $kaanAppKeys.ToArray())
                 }
 
-                if ($kaanDryRun) {
-                    # The selection lists are only data; nothing below this line runs in DryRun
-                    $kaanPlanned = 0
-                    Write-Host "`n[DryRun] Secilenler uygulanmayacak. Plan:" -ForegroundColor Yellow
-                    foreach ($kaanListName in @("selectedTweaks", "selectedToggles", "selectedFeatures", "selectedApps", "selectedAppx", "selectedCrysisTweaks", "selectedCrysisConfigs")) {
-                        $kaanListItems = @($sync[$kaanListName])
-                        if ($kaanListItems.Count -gt 0) {
-                            $kaanPlanned += $kaanListItems.Count
-                            Write-Host ("  {0} ({1}): {2}" -f $kaanListName, $kaanListItems.Count, ($kaanListItems -join ", "))
+                if (-not [string]::IsNullOrWhiteSpace($kaanSelection.ExportConfig)) {
+                    $hasAnySelected = $false
+                    foreach ($listName in @('selectedApps', 'selectedTweaks', 'selectedToggles', 'selectedFeatures', 'selectedAppx', 'selectedCrysisTweaks', 'selectedCrysisConfigs')) {
+                        if ($sync[$listName] -and @($sync[$listName]).Count -gt 0) {
+                            $hasAnySelected = $true
+                            break
                         }
                     }
-                    Write-WinUtilLog -Component "AutoRun" -Message "[DryRun] $kaanPlanned item(s) would be applied; nothing was changed."
-                    $headlessCode = if ($kaanPlanned -gt 0) { 0 } else { 2 }
-                } else {
-                    $summary = Invoke-WinUtilAutoRun
-                    $headlessCode = Write-WinUtilAutoRunSummary -Summary $summary
+                    if (-not $hasAnySelected -and $null -ne $sync.configs.preset.Normal) {
+                        Write-WinUtilLog -Component "AutoRun" -Message "No preset specified with -ExportConfig; populating with 'Normal' preset."
+                        [void](Update-WinUtilSelections -flatJson $sync.configs.preset.Normal -SkipUnknown)
+                    }
+                    Write-WinUtilLog -Component "AutoRun" -Message "Exporting selections to '$($kaanSelection.ExportConfig)'."
+                    Invoke-WPFImpex -type "export" -Config $kaanSelection.ExportConfig -ThrowOnError
+                    if ([string]::IsNullOrWhiteSpace($kaanSelection.Preset) -and [string]::IsNullOrWhiteSpace($kaanSelection.Config) -and $kaanAppKeys.Count -eq 0) {
+                        $headlessCode = 0
+                    }
+                }
+
+                if ($null -eq $headlessCode) {
+                    if ($kaanDryRun) {
+                        # The selection lists are only data; nothing below this line runs in DryRun
+                        $kaanPlanned = 0
+                        Write-Host "`n[DryRun] Secilenler uygulanmayacak. Plan:" -ForegroundColor Yellow
+                        foreach ($kaanListName in @("selectedTweaks", "selectedToggles", "selectedFeatures", "selectedApps", "selectedAppx", "selectedCrysisTweaks", "selectedCrysisConfigs")) {
+                            $kaanListItems = @($sync[$kaanListName])
+                            if ($kaanListItems.Count -gt 0) {
+                                $kaanPlanned += $kaanListItems.Count
+                                Write-Host ("  {0} ({1}): {2}" -f $kaanListName, $kaanListItems.Count, ($kaanListItems -join ", "))
+                            }
+                        }
+                        Write-WinUtilLog -Component "AutoRun" -Message "[DryRun] $kaanPlanned item(s) would be applied; nothing was changed."
+                        $headlessCode = if ($kaanPlanned -gt 0) { 0 } else { 2 }
+                    } else {
+                        $summary = Invoke-WinUtilAutoRun
+                        $headlessCode = Write-WinUtilAutoRunSummary -Summary $summary
+                    }
                 }
             } else {
                 switch ($kaanRunMode) {
@@ -345,6 +367,9 @@ if ($kaanRunMode -ne "Gui" -and $kaanRunMode -ne "Terminal") {
         Write-Host "KaanUtil islemi tamamlayamadi: $($_.Exception.Message)" -ForegroundColor Red
         $headlessCode = 1
     } finally {
+        if ($null -eq $headlessCode) {
+            $headlessCode = 1
+        }
         Close-WinUtilRunspacePool
         [System.GC]::Collect()
         Stop-Transcript | Out-Null

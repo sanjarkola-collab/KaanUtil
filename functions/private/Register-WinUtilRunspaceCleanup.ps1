@@ -1,4 +1,4 @@
-function Register-WinUtilRunspaceCleanup {
+﻿function Register-WinUtilRunspaceCleanup {
     <#
         .SYNOPSIS
             Disposes a PowerShell instance and any owned runspace once its work has finished
@@ -31,6 +31,7 @@ function Register-WinUtilRunspaceCleanup {
     if (-not ("WinUtilRunspaceCleanupV3" -as [type])) {
         Add-Type @"
 using System;
+using System.Diagnostics;
 using System.Management.Automation;
 using System.Management.Automation.Runspaces;
 using System.Threading;
@@ -40,6 +41,7 @@ public sealed class WinUtilRunspaceCleanupStateV3
     public PowerShell PowerShell { get; set; }
     public IAsyncResult Handle { get; set; }
     public Runspace Runspace { get; set; }
+    public RegisteredWaitHandle WaitHandle { get; set; }
 }
 
 public static class WinUtilRunspaceCleanupV3
@@ -50,11 +52,12 @@ public static class WinUtilRunspaceCleanupV3
     {
         try
         {
-            ThreadPool.RegisterWaitForSingleObject(state.Handle.AsyncWaitHandle, Callback, state, -1, true);
+            state.WaitHandle = ThreadPool.RegisterWaitForSingleObject(state.Handle.AsyncWaitHandle, Callback, state, -1, true);
             return true;
         }
-        catch
+        catch (Exception regEx)
         {
+            Trace.WriteLine("Runspace cleanup RegisterWaitForSingleObject fallback: " + regEx.Message);
             // Registration is normally infallible, but work has already started. A background
             // waiter preserves asynchronous cleanup without blocking the WPF dispatcher.
             try
@@ -65,8 +68,9 @@ public static class WinUtilRunspaceCleanupV3
                     {
                         state.Handle.AsyncWaitHandle.WaitOne();
                     }
-                    catch
+                    catch (Exception waitEx)
                     {
+                        Trace.WriteLine("Runspace cleanup WaitOne: " + waitEx.Message);
                     }
                     Cleanup(state, false);
                 });
@@ -75,8 +79,9 @@ public static class WinUtilRunspaceCleanupV3
                 thread.Start();
                 return true;
             }
-            catch
+            catch (Exception threadEx)
             {
+                Trace.WriteLine("Runspace cleanup fallback thread failed: " + threadEx.Message);
                 return false;
             }
         }
@@ -90,12 +95,18 @@ public static class WinUtilRunspaceCleanupV3
             return;
         }
 
+        if (cleanupState.WaitHandle != null)
+        {
+            try { cleanupState.WaitHandle.Unregister(null); } catch (Exception ex) { Trace.WriteLine("Runspace cleanup unregister: " + ex.Message); }
+        }
+
         try
         {
             cleanupState.PowerShell.EndInvoke(cleanupState.Handle);
         }
-        catch
+        catch (Exception endEx)
         {
+            Trace.WriteLine("Runspace cleanup EndInvoke: " + endEx.Message);
         }
         finally
         {
@@ -106,8 +117,9 @@ public static class WinUtilRunspaceCleanupV3
                 {
                     cleanupState.Runspace.Close();
                 }
-                catch
+                catch (Exception closeEx)
                 {
+                    Trace.WriteLine("Runspace cleanup Close: " + closeEx.Message);
                 }
                 finally
                 {

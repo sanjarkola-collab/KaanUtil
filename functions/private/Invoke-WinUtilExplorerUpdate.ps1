@@ -1,4 +1,4 @@
-function Invoke-WinUtilExplorerUpdate {
+﻿function Invoke-WinUtilExplorerUpdate {
      <#
     .SYNOPSIS
         Refreshes the Windows Explorer
@@ -11,6 +11,8 @@ function Invoke-WinUtilExplorerUpdate {
         # The handle is of no use to the caller, and leaving it in the pipeline puts it into
         # whatever result the calling workflow returns
         $null = Invoke-WPFRunspace -ScriptBlock {
+            [System.Threading.Thread]::CurrentThread.CurrentCulture = [System.Globalization.CultureInfo]::InvariantCulture
+            [System.Threading.Thread]::CurrentThread.CurrentUICulture = [System.Globalization.CultureInfo]::InvariantCulture
             # Define the Win32 type only if it doesn't exist
             if (-not ([System.Management.Automation.PSTypeName]'Win32').Type) {
                 Add-Type -TypeDefinition @"

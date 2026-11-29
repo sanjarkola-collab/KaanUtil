@@ -1,4 +1,4 @@
-function Get-WinUtilSelectionIndex {
+﻿function Get-WinUtilSelectionIndex {
     <#
     .SYNOPSIS
         Returns the lookup that maps every selectable key to its selection list
@@ -18,12 +18,30 @@ function Get-WinUtilSelectionIndex {
         entries.
     #>
 
-    $configs = if ($null -ne $sync) { $sync.configs } else { $null }
+    $syncRef = if (Test-Path 'variable:sync') { $sync } elseif (Test-Path 'variable:global:sync') { $global:sync } else { $null }
+    $configs = if ($null -ne $syncRef -and ($syncRef -is [System.Collections.IDictionary])) {
+        $syncRef['configs']
+    } elseif ($null -ne $syncRef -and $null -ne $syncRef.PSObject.Properties['configs']) {
+        $syncRef.configs
+    } else {
+        $null
+    }
+
     $sourceNames = @('crysistweaks', 'crysisconfig', 'tweaks', 'feature', 'appxHashtable', 'appx', 'applicationsHashtable', 'applications')
-    $sources = @(foreach ($sourceName in $sourceNames) { if ($null -ne $configs) { $configs.$sourceName } else { $null } })
+    $sources = @(foreach ($sourceName in $sourceNames) {
+        if ($null -eq $configs) {
+            $null
+        } elseif ($configs -is [System.Collections.IDictionary]) {
+            $configs[$sourceName]
+        } elseif ($null -ne $configs.PSObject.Properties[$sourceName]) {
+            $configs.$sourceName
+        } else {
+            $null
+        }
+    })
     $counts = @(foreach ($source in $sources) { if ($source -is [System.Collections.IDictionary]) { $source.Count } else { -1 } })
 
-    $cached = $script:WinUtilSelectionIndexCache
+    $cached = if (Test-Path 'variable:script:WinUtilSelectionIndexCache') { $script:WinUtilSelectionIndexCache } else { $null }
     if ($null -ne $cached) {
         $isCurrent = $true
         for ($i = 0; $i -lt $sources.Count; $i++) {
@@ -208,6 +226,9 @@ function Update-WinUtilSelections {
 
         [switch]$SkipUnknown
     )
+
+    $sync = if (Test-Path 'variable:sync') { $sync } elseif (Test-Path 'variable:global:sync') { $global:sync } else { $null }
+    if ($null -eq $sync) { return }
 
     $listNames = @('selectedApps', 'selectedTweaks', 'selectedToggles', 'selectedFeatures', 'selectedAppx', 'selectedCrysisTweaks', 'selectedCrysisConfigs')
     $nextSelections = @{}

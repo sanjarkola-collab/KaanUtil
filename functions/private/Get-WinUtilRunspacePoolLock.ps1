@@ -1,17 +1,35 @@
-function Get-WinUtilRunspacePoolLock {
+﻿function Get-WinUtilRunspacePoolLock {
     <#
         .SYNOPSIS
             Returns the lock that serializes worker-pool startup and shutdown
     #>
 
-    [System.Threading.Monitor]::Enter($sync.SyncRoot)
+    $syncRef = if (Test-Path 'variable:sync') { $sync } elseif (Test-Path 'variable:global:sync') { $global:sync } else { $null }
+    if ($null -eq $syncRef) {
+        return [object]::new()
+    }
+
+    [System.Threading.Monitor]::Enter($syncRef.SyncRoot)
     try {
-        if ($null -eq $sync.RunspacePoolLock) {
-            $sync.RunspacePoolLock = [object]::new()
+        $poolLock = if ($syncRef -is [System.Collections.IDictionary]) {
+            $syncRef['RunspacePoolLock']
+        } elseif ($null -ne $syncRef.PSObject.Properties['RunspacePoolLock']) {
+            $syncRef.RunspacePoolLock
+        } else {
+            $null
         }
 
-        return $sync.RunspacePoolLock
+        if ($null -eq $poolLock) {
+            $poolLock = [object]::new()
+            if ($syncRef -is [System.Collections.IDictionary]) {
+                $syncRef['RunspacePoolLock'] = $poolLock
+            } else {
+                $syncRef.RunspacePoolLock = $poolLock
+            }
+        }
+
+        return $poolLock
     } finally {
-        [System.Threading.Monitor]::Exit($sync.SyncRoot)
+        [System.Threading.Monitor]::Exit($syncRef.SyncRoot)
     }
 }

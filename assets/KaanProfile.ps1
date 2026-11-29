@@ -146,7 +146,7 @@ try {
         }
 
         if ($global:KaanProfilePrevCommandNotFound) {
-            try { & $global:KaanProfilePrevCommandNotFound $commandName $commandLookupEventArgs } catch { }
+            try { & $global:KaanProfilePrevCommandNotFound $commandName $commandLookupEventArgs } catch { Write-Verbose ("Onceki CommandNotFoundAction isleyicisi atlandi: " + $_.Exception.Message) }
         }
     }
 
@@ -175,7 +175,7 @@ try {
     )) {
         try {
             Set-Alias -Name $pair[0] -Value $pair[1] -Scope Global -Force -Option AllScope -ErrorAction SilentlyContinue
-        } catch { }
+        } catch { Write-Verbose ("KaanProfile takma ad atamasi ($($pair[0])) atlandi: " + $_.Exception.Message) }
     }
 } catch { Write-KaanProfileTrace -Scope "Encoding" -Message "UTF-8 ve komut kancasi ayarlanamadi: $($_.Exception.Message)" }
 
@@ -2048,7 +2048,7 @@ function global:Test-BinaryTrust {
                     }
                 }
             }
-        } catch { }
+        } catch { Write-Verbose ("Symlink hedefi cozumlenemedi: " + $_.Exception.Message) }
 
         if (-not (Test-Path -LiteralPath $resolvedPath)) { return $false }
 
@@ -2056,7 +2056,7 @@ function global:Test-BinaryTrust {
         $sig = $null
         try {
             $sig = Get-AuthenticodeSignature -LiteralPath $resolvedPath -ErrorAction SilentlyContinue
-        } catch { }
+        } catch { Write-Verbose ("Authenticode imza denetimi basarisiz: " + $_.Exception.Message) }
 
         if ($sig -and $sig.Status -eq 'Valid') {
             if ($ExpectedPublisher) {
@@ -2079,7 +2079,7 @@ function global:Test-BinaryTrust {
             try {
                 $item = Get-Item -LiteralPath $resolvedPath -ErrorAction SilentlyContinue
                 if ($item -and $item.Target) { $targetPath = [string]$item.Target }
-            } catch { }
+            } catch { Write-Verbose ("speedtest.exe hedef yolu okunamadi: " + $_.Exception.Message) }
 
             $trustedHashes = @(
                 'C73C4AC2A7CDC48829FE0F9D7EC91CA41C8B434490D4EB3205AAD69C7AA3B921', # v1.2.0.84 x64
@@ -2097,7 +2097,7 @@ function global:Test-BinaryTrust {
             try {
                 $currentHash = (Get-FileHash -LiteralPath $targetPath -Algorithm SHA256 -ErrorAction Stop).Hash.ToUpperInvariant()
             } catch {
-                try { $currentHash = (Get-FileHash -LiteralPath $resolvedPath -Algorithm SHA256 -ErrorAction Stop).Hash.ToUpperInvariant() } catch { }
+                try { $currentHash = (Get-FileHash -LiteralPath $resolvedPath -Algorithm SHA256 -ErrorAction Stop).Hash.ToUpperInvariant() } catch { Write-Verbose ("Ikincil SHA256 ozet hesaplamasi basarisiz: " + $_.Exception.Message) }
             }
 
             if ($isWingetOokla -or ($currentHash -and ($trustedHashes -contains $currentHash))) {
@@ -2184,7 +2184,7 @@ function global:Measure-KaanProfileLatency {
             })
             $pending = @($tasks | Where-Object { $null -ne $_ })
             if ($pending.Count) {
-                try { [void][System.Threading.Tasks.Task]::WaitAll([System.Threading.Tasks.Task[]]$pending, $TimeoutMs + 2000) } catch { }
+                try { [void][System.Threading.Tasks.Task]::WaitAll([System.Threading.Tasks.Task[]]$pending, $TimeoutMs + 2000) } catch { Write-Verbose ("Ping gorevleri beklenirken hata olustu: " + $_.Exception.Message) }
             }
             for ($i = 0; $i -lt $targets.Count; $i++) {
                 $task = $tasks[$i]
@@ -2290,7 +2290,7 @@ function global:Invoke-KaanProfileCloudflareSpeed {
         # Testler icin yerel bir sunucu; varsayilan speed.cloudflare.com
         [string]$BaseUri = 'https://speed.cloudflare.com'
     )
-    try { Add-Type -AssemblyName System.Net.Http -ErrorAction SilentlyContinue } catch { }
+    try { Add-Type -AssemblyName System.Net.Http -ErrorAction SilentlyContinue } catch { Write-Verbose ("System.Net.Http derlemesi yuklenemedi: " + $_.Exception.Message) }
     if (-not ('System.Net.Http.HttpClient' -as [type])) { throw "System.Net.Http.HttpClient bulunamadi." }
 
     $base = $BaseUri.TrimEnd('/')
@@ -2553,7 +2553,7 @@ function global:Invoke-KaanProfileCloudflareSpeed {
                     $cts.Cancel()
                     foreach ($role in $roles) { if ($role.Response) { $role.Response.Dispose() } }
                     $pending = @($roles | Where-Object { $null -ne $_.Task } | ForEach-Object { $_.Task }) + @(if ($probe) { $probe.Task })
-                    if ($pending.Count) { try { [void][System.Threading.Tasks.Task]::WaitAll([System.Threading.Tasks.Task[]]$pending, 3000) } catch { } }
+                    if ($pending.Count) { try { [void][System.Threading.Tasks.Task]::WaitAll([System.Threading.Tasks.Task[]]$pending, 3000) } catch { Write-Verbose ("Bekleyen HTTP gorevleri kapatilirken hata olustu: " + $_.Exception.Message) } }
                     foreach ($role in $roles) {
                         if ($role.Task -and $role.Kind -ne 'read' -and $role.Task.Status -eq [System.Threading.Tasks.TaskStatus]::RanToCompletion -and $role.Task.Result -is [System.IDisposable]) { $role.Task.Result.Dispose() }
                         if ($role.Content) { $role.Content.Dispose() }
@@ -2717,7 +2717,7 @@ function global:hiz-capraz {
     $pingResult     = $null
     $waveformResult = $null
 
-    try { Add-Type -AssemblyName System.Net.Http -ErrorAction SilentlyContinue } catch { }
+    try { Add-Type -AssemblyName System.Net.Http -ErrorAction SilentlyContinue } catch { Write-Verbose ("System.Net.Http derlemesi yuklenemedi: " + $_.Exception.Message) }
     $httpClient = $null
     if ('System.Net.Http.HttpClient' -as [type]) {
         $httpClient = [System.Net.Http.HttpClient]::new()
@@ -2765,7 +2765,7 @@ function global:hiz-capraz {
                                     $parsed = $candidate
                                     break
                                 }
-                            } catch {}
+                            } catch { Write-Verbose ("Ookla JSON satiri ayristirilamadi: " + $_.Exception.Message) }
                         }
                     }
                     if ($parsed -and -not $parsed.PSObject.Properties['error'] -and $parsed.download -and [double]$parsed.download.bandwidth -gt 0) {
@@ -2855,7 +2855,7 @@ function global:hiz-capraz {
                             }
                         }
                     }
-                } catch { }
+                } catch { Write-Verbose ("Ookla hiz testi yedek motoru basarisiz: " + $_.Exception.Message) }
             }
 
             if ($ooklaResult -and $ooklaResult.Status -eq "Success") {
@@ -2957,7 +2957,7 @@ function global:hiz-capraz {
                         $tUri = [System.Uri]$targetUrl
                         $fastServerName = "Netflix OCA ($($tUri.Host))"
 
-                        try { $null = $httpClient.GetByteArrayAsync("$targetUrl&range=0-2047").GetAwaiter().GetResult() } catch { }
+                        try { $null = $httpClient.GetByteArrayAsync("$targetUrl&range=0-2047").GetAwaiter().GetResult() } catch { Write-Verbose ("Fast.com on isinma istegi basarisiz: " + $_.Exception.Message) }
 
                         $cdnOk = $true
                         :fastSets foreach ($fastSet in @(@(1000000, 4), @(10000000, 4), @(25000000, 3))) {
@@ -3354,7 +3354,7 @@ function global:tracerate {
                     $onPath = Get-Command -Name tracerate.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
                     if ($onPath) { $tracerateExe = $onPath.Source }
                 }
-            } catch { }
+            } catch { Write-Verbose ("tracerate.exe Python Scripts dizininden bulunamadi: " + $_.Exception.Message) }
         }
     }
 
@@ -3516,7 +3516,7 @@ function global:dnsleaktest {
                 Write-Host ("  | {0,-18} : {1}" -f $alias, $addrs) -ForegroundColor Gray
             }
         }
-    } catch { }
+    } catch { Write-Verbose ("Ag bagdastiricisi DNS adresleri alinamadi: " + $_.Exception.Message) }
 
     # 2. NextDNS Dogrudan Teshis & DoH Denetimi
     Write-Host "`n  * NextDNS DoH / Sifreli DNS durumu teshis ediliyor..." -ForegroundColor DarkGray
@@ -3529,7 +3529,7 @@ function global:dnsleaktest {
             if ($html -match 'https://([a-z0-9]+\.test\.nextdns\.io)/') {
                 $nextDnsInfo = Invoke-RestMethod -Uri $Matches[0] -TimeoutSec 3 -ErrorAction Stop
             }
-        } catch { }
+        } catch { Write-Verbose ("NextDNS yedek teshis sorgusu basarisiz: " + $_.Exception.Message) }
     }
 
     if ($nextDnsInfo -and $nextDnsInfo.status -eq "ok") {
@@ -3555,7 +3555,7 @@ function global:dnsleaktest {
                 $uniqueIps.Add($Matches[1]) | Out-Null
             }
         }
-    } catch { }
+    } catch { Write-Verbose ("Google DNS sizinti sondasi basarisiz: " + $_.Exception.Message) }
 
     # Sonda 2: Akamai Authoritative Resolver Probe
     try {
@@ -3568,7 +3568,7 @@ function global:dnsleaktest {
                 }
             }
         }
-    } catch { }
+    } catch { Write-Verbose ("Akamai DNS sizinti sondasi basarisiz: " + $_.Exception.Message) }
 
     # Sonda 3: Hizli dnsleaktest.com (2 sn sessiz deneme)
     try {
@@ -3590,14 +3590,14 @@ function global:dnsleaktest {
         try {
             $bashId = (Invoke-RestMethod -Uri "https://bash.ws/id" -TimeoutSec 4).Trim()
             if ($bashId) {
-                1..6 | ForEach-Object { try { $null = [System.Net.Dns]::GetHostAddresses("$($_).$bashId.bash.ws") } catch {} }
+                1..6 | ForEach-Object { try { $null = [System.Net.Dns]::GetHostAddresses("$($_).$bashId.bash.ws") } catch { Write-Verbose ("bash.ws DNS sondasi cozumlenemedi: " + $_.Exception.Message) } }
                 Start-Sleep -Milliseconds 300
                 $bashData = Invoke-RestMethod -Uri "https://bash.ws/dnsleak/test/${bashId}?json" -TimeoutSec 5
                 foreach ($item in $bashData) {
                     if ($item.type -eq 'dns' -and $item.ip) { $uniqueIps.Add([string]$item.ip) | Out-Null }
                 }
             }
-        } catch { }
+        } catch { Write-Verbose ("bash.ws DNS sizinti testi basarisiz: " + $_.Exception.Message) }
     }
 
     if ($uniqueIps.Count -eq 0) {

@@ -1,4 +1,4 @@
-function Get-KaanDynamicPagefileSizeMB {
+﻿function Get-KaanDynamicPagefileSizeMB {
     <#
     .SYNOPSIS
         RAM ve bos disk alanina gore uygun statik sayfa dosyasi boyutunu (MB) hesaplar.

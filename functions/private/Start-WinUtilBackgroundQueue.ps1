@@ -1,4 +1,4 @@
-function Start-WinUtilBackgroundQueue {
+﻿function Start-WinUtilBackgroundQueue {
     <#
         .SYNOPSIS
             Drains a queue of interface work one item at a time, between the things the user does
@@ -68,7 +68,13 @@ function Start-WinUtilBackgroundQueue {
             try {
                 & $Step $Queue.Dequeue()
             } catch {
-                Write-WinUtilErrorRecord -ErrorRecord $_ -Component "UI" -Context "Background queue '$Name'"
+                if (Get-Command -Name 'Write-WinUtilErrorRecord' -ErrorAction SilentlyContinue) {
+                    Write-WinUtilErrorRecord -ErrorRecord $_ -Component "UI" -Context "Background queue '$Name'"
+                } elseif (Get-Command -Name 'Write-WinUtilLog' -ErrorAction SilentlyContinue) {
+                    Write-WinUtilLog -Level "ERROR" -Component "UI" -Message "Background queue '$Name': $($_.Exception.Message)"
+                } else {
+                    Write-Warning "Background queue '$Name': $($_.Exception.Message)"
+                }
             }
         }
         # Released first, so a failing completion cannot strand the state
@@ -77,7 +83,13 @@ function Start-WinUtilBackgroundQueue {
             try {
                 & $OnComplete
             } catch {
-                Write-WinUtilErrorRecord -ErrorRecord $_ -Component "UI" -Context "Background queue '$Name' completion"
+                if (Get-Command -Name 'Write-WinUtilErrorRecord' -ErrorAction SilentlyContinue) {
+                    Write-WinUtilErrorRecord -ErrorRecord $_ -Component "UI" -Context "Background queue '$Name' completion"
+                } elseif (Get-Command -Name 'Write-WinUtilLog' -ErrorAction SilentlyContinue) {
+                    Write-WinUtilLog -Level "ERROR" -Component "UI" -Message "Background queue '$Name' completion: $($_.Exception.Message)"
+                } else {
+                    Write-Warning "Background queue '$Name' completion: $($_.Exception.Message)"
+                }
             }
         }
         return
@@ -143,7 +155,11 @@ function Invoke-WinUtilBackgroundQueueStep {
             $defer = $tabHidden -or (Test-WinUtilDeferBackgroundWork -RequiresTab $state.RequiresTab) -or
                      ($state.DeferWhile -and (& $state.DeferWhile))
         } catch {
-            Write-WinUtilErrorRecord -ErrorRecord $_ -Component "UI" -Context "Background queue '$Name' defer check"
+            if (Get-Command -Name 'Write-WinUtilErrorRecord' -ErrorAction SilentlyContinue) {
+                Write-WinUtilErrorRecord -ErrorRecord $_ -Component "UI" -Context "Background queue '$Name' defer check"
+            } else {
+                Write-Warning "Background queue '$Name' defer check: $($_.Exception.Message)"
+            }
         }
 
         # Its tab is not shown: parked, with no timer. Polled every 150 ms instead, the app list
@@ -167,7 +183,11 @@ function Invoke-WinUtilBackgroundQueueStep {
         try {
             & $state.Step $state.Queue.Dequeue()
         } catch {
-            Write-WinUtilErrorRecord -ErrorRecord $_ -Component "UI" -Context "Background queue '$Name'"
+            if (Get-Command -Name 'Write-WinUtilErrorRecord' -ErrorAction SilentlyContinue) {
+                Write-WinUtilErrorRecord -ErrorRecord $_ -Component "UI" -Context "Background queue '$Name'"
+            } else {
+                Write-Warning "Background queue '$Name': $($_.Exception.Message)"
+            }
         }
     }
 
@@ -181,7 +201,11 @@ function Invoke-WinUtilBackgroundQueueStep {
         try {
             & $state.OnComplete
         } catch {
-            Write-WinUtilErrorRecord -ErrorRecord $_ -Component "UI" -Context "Background queue '$Name' completion"
+            if (Get-Command -Name 'Write-WinUtilErrorRecord' -ErrorAction SilentlyContinue) {
+                Write-WinUtilErrorRecord -ErrorRecord $_ -Component "UI" -Context "Background queue '$Name' completion"
+            } else {
+                Write-Warning "Background queue '$Name' completion: $($_.Exception.Message)"
+            }
         }
     }
 }

@@ -1,4 +1,4 @@
-function Register-WinUtilDispatcherCrashShield {
+﻿function Register-WinUtilDispatcherCrashShield {
     <#
         .SYNOPSIS
             Keeps WinUtil open when an interface handler throws

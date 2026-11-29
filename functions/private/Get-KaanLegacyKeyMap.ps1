@@ -91,6 +91,7 @@
         "WPFTweaksAppAiFeatures",
         "WPFTweaksOfgbAds"
     )
+    & $add "WPFTweaksDisableRecall" @("WPFTweaksRecallAiDisable")
 
     return , $map
 }

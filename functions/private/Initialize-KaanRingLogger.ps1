@@ -1,4 +1,4 @@
-function Initialize-KaanRingLogger {
+﻿function Initialize-KaanRingLogger {
     <#
     .SYNOPSIS
         Initializes high-performance, thread-safe in-memory circular ring buffer for logging across all runspaces.

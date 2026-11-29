@@ -1,4 +1,4 @@
-function Get-KaanWmiPersistence {
+﻿function Get-KaanWmiPersistence {
     <#
     .SYNOPSIS
         WMI event subscription persistence (MITRE ATT&CK T1546.003) in root\subscription, as structured findings.

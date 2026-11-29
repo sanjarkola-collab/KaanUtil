@@ -1,4 +1,4 @@
-function New-KaanRegistryKeyIfMissing {
+﻿function New-KaanRegistryKeyIfMissing {
     <#
     .SYNOPSIS
         Kayit defteri anahtarini YALNIZCA yoksa olusturur; varsa DOKUNMAZ.

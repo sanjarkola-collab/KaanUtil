@@ -1,4 +1,4 @@
-function Start-WinUtilToggleStatusPrefetch {
+﻿function Start-WinUtilToggleStatusPrefetch {
     <#
         .SYNOPSIS
             Reads the live state of every toggle on a worker thread, before the Tweaks tab needs it
@@ -57,6 +57,8 @@ function Start-WinUtilToggleStatusPrefetch {
 
     $null = Invoke-WPFRunspace -ParameterList (, ('ToggleKeys', $toggleKeys)) -ScriptBlock {
         param([string[]]$ToggleKeys)
+        [System.Threading.Thread]::CurrentThread.CurrentCulture = [System.Globalization.CultureInfo]::InvariantCulture
+        [System.Threading.Thread]::CurrentThread.CurrentUICulture = [System.Globalization.CultureInfo]::InvariantCulture
         # Below normal priority, so on a busy machine the interface thread gets the processor
         # first. Pool threads are reused: restored after.
         $thread = [System.Threading.Thread]::CurrentThread
@@ -66,7 +68,11 @@ function Start-WinUtilToggleStatusPrefetch {
             $states = @{}
             foreach ($toggleKey in $ToggleKeys) {
                 # A value that cannot be read is left out; the interface reads that toggle itself
-                try { $states[$toggleKey] = [bool](Get-WinUtilToggleStatus $toggleKey -BypassCache) } catch { }
+                try {
+                    $states[$toggleKey] = [bool](Get-WinUtilToggleStatus $toggleKey -BypassCache)
+                } catch {
+                    Write-KaanUiLog -Level DEBUG -Component "Prefetch" -Message "Suppressed error: $($_.Exception.Message)"
+                }
             }
             $sync.ToggleStatusPrefetch = [hashtable]::Synchronized($states)
         } finally {

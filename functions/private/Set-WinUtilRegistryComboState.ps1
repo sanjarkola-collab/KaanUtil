@@ -1,4 +1,4 @@
-function Set-WinUtilRegistryComboState {
+﻿function Set-WinUtilRegistryComboState {
     <#
     .SYNOPSIS
         Applies and verifies a config-defined registry combo-box state.
@@ -8,16 +8,68 @@ function Set-WinUtilRegistryComboState {
 
     .PARAMETER State
         The state name to apply.
+
+    .PARAMETER Undo
+        Restores the previously backed up registry values (or each entry's OriginalValue if no backup exists).
     #>
     param(
         [Parameter(Mandatory)]
         $Registry,
 
-        [Parameter(Mandatory)]
-        [string]$State
+        [string]$State,
+
+        [switch]$Undo
     )
 
-    if ($Registry[0].Values.PSObject.Properties.Name -notcontains $State) {
+    $getComboBackupPath = {
+        param($RegItems)
+        $keys = @($RegItems | ForEach-Object { "$($_.Path)|$($_.Name)" } | Sort-Object) -join "`n"
+        $sha = [System.Security.Cryptography.SHA256]::Create()
+        try {
+            $bytes = [System.Text.Encoding]::UTF8.GetBytes($keys)
+            $hashBytes = $sha.ComputeHash($bytes)
+            $hash = ([System.BitConverter]::ToString($hashBytes) -replace '-', '').Substring(0, 12).ToLowerInvariant()
+        } finally {
+            $sha.Dispose()
+        }
+        $backupDir = Join-Path $env:LocalAppData 'winutil\backups'
+        return (Join-Path $backupDir "ComboState_$hash.json")
+    }
+
+    if ($Undo) {
+        if (Test-KaanDryRunBlocked -Action "Kayit defteri durumu geri alma") {
+            throw "Deneme kipi (DryRun) acik: geri alma uygulanmadi, sistem degistirilmedi."
+        }
+        $backupPath = & $getComboBackupPath $Registry
+        if (Test-Path -LiteralPath $backupPath -PathType Leaf) {
+            try {
+                $backupEntries = @(Get-Content -LiteralPath $backupPath -Raw -Encoding UTF8 | ConvertFrom-Json)
+                foreach ($entry in $backupEntries) {
+                    $setting = @($Registry | Where-Object { $_.Path -eq $entry.Path -and $_.Name -eq $entry.Name }) | Select-Object -First 1
+                    if ($null -eq $setting) { continue }
+                    $restoreVal = if ($entry.Exists) { $entry.Value } else { "<RemoveEntry>" }
+                    Set-WinUtilRegistry -Name $setting.Name -Path $setting.Path -Type $setting.Type -Value $restoreVal
+                }
+                Remove-Item -LiteralPath $backupPath -Force -ErrorAction SilentlyContinue
+                return
+            } catch {
+                if (Get-Command Write-WinUtilLog -ErrorAction SilentlyContinue) {
+                    Write-WinUtilLog -Level "WARN" -Component "Registry" -Message "Combobox yedeginden geri yukleme basarisiz ($backupPath): $($_.Exception.Message)"
+                }
+            }
+        }
+        foreach ($setting in @($Registry)) {
+            $fallback = if ($setting.PSObject.Properties['OriginalValue'] -and -not [string]::IsNullOrWhiteSpace([string]$setting.OriginalValue)) {
+                [string]$setting.OriginalValue
+            } else {
+                "<RemoveEntry>"
+            }
+            Set-WinUtilRegistry -Name $setting.Name -Path $setting.Path -Type $setting.Type -Value $fallback
+        }
+        return
+    }
+
+    if ([string]::IsNullOrWhiteSpace($State) -or ($Registry[0].Values.PSObject.Properties.Name -notcontains $State)) {
         throw "Unknown registry state '$State'."
     }
 
@@ -31,6 +83,31 @@ function Set-WinUtilRegistryComboState {
     $previousValues = foreach ($setting in @($Registry)) {
         $currentValue = Get-WinUtilRegistryComboValue -Setting $setting
         [pscustomobject]@{ Setting = $setting; Exists = $currentValue.Exists; Value = $currentValue.Value }
+    }
+
+    # First-backup-wins: persist original pre-change state for Invoke-WinUtilTweaks -undo / Invoke-WPFundoall
+    try {
+        $backupPath = & $getComboBackupPath $Registry
+        if (-not (Test-Path -LiteralPath $backupPath -PathType Leaf)) {
+            $backupDir = Split-Path -Parent $backupPath
+            if (-not (Test-Path -LiteralPath $backupDir -PathType Container)) {
+                New-Item -Path $backupDir -ItemType Directory -Force | Out-Null
+            }
+            $serializable = @($previousValues | ForEach-Object {
+                [pscustomobject]@{
+                    Path   = $_.Setting.Path
+                    Name   = $_.Setting.Name
+                    Type   = $_.Setting.Type
+                    Exists = [bool]$_.Exists
+                    Value  = $_.Value
+                }
+            })
+            $serializable | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $backupPath -Encoding UTF8 -Force
+        }
+    } catch {
+        if (Get-Command Write-WinUtilLog -ErrorAction SilentlyContinue) {
+            Write-WinUtilLog -Level "WARN" -Component "Registry" -Message "Combobox yedegi kaydedilemedi: $($_.Exception.Message)"
+        }
     }
 
     try {

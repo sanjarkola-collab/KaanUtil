@@ -1,4 +1,4 @@
-function Get-KaanTrustedToolRoots {
+﻿function Get-KaanTrustedToolRoots {
     <#
     .SYNOPSIS
         Mesru yapay zeka / gelistirme araclarinin kok dizinlerini dondurur.
@@ -44,7 +44,7 @@ function Get-KaanTrustedToolRoots {
 
     $candidates = New-Object System.Collections.Generic.List[string]
 
-    function Add-Candidate {
+    function Add-KaanCandidate {
         param([string]$Base, [string]$Child)
         if ([string]::IsNullOrWhiteSpace($Base)) { return }
         $full = if ([string]::IsNullOrWhiteSpace($Child)) { $Base } else { Join-Path $Base $Child }
@@ -62,30 +62,30 @@ function Get-KaanTrustedToolRoots {
             'Programs\Cua', 'Dart', 'hermes',
             'JetBrains', 'Programs\Python', 'pnpm', 'Yarn'
         )) {
-        Add-Candidate -Base $localAppData -Child $child
+        Add-KaanCandidate -Base $localAppData -Child $child
     }
 
     # --- Paket yoneticisi genel bin dizinleri (CLI ajanlari burada yasar) ---
-    Add-Candidate -Base $roamingAppData -Child 'npm'
-    Add-Candidate -Base $userProfile -Child '.local\bin'
-    Add-Candidate -Base $userProfile -Child 'go\bin'
-    Add-Candidate -Base $userProfile -Child '.cargo\bin'
-    Add-Candidate -Base $userProfile -Child '.dotnet\tools'
+    Add-KaanCandidate -Base $roamingAppData -Child 'npm'
+    Add-KaanCandidate -Base $userProfile -Child '.local\bin'
+    Add-KaanCandidate -Base $userProfile -Child 'go\bin'
+    Add-KaanCandidate -Base $userProfile -Child '.cargo\bin'
+    Add-KaanCandidate -Base $userProfile -Child '.dotnet\tools'
 
     # --- Makine kapsamli gelistirme araclari ---
     foreach ($base in @($programFiles, $programFilesX86)) {
         foreach ($child in @('Git', 'nodejs', 'Docker', 'PowerShell', 'Microsoft VS Code', 'JetBrains', 'Python')) {
-            Add-Candidate -Base $base -Child $child
+            Add-KaanCandidate -Base $base -Child $child
         }
     }
 
     if ($IncludeUserData) {
         foreach ($child in @('.claude', '.gemini', '.antigravity-ide', '.codex', '.cursor', '.vscode')) {
-            Add-Candidate -Base $userProfile -Child $child
+            Add-KaanCandidate -Base $userProfile -Child $child
         }
-        Add-Candidate -Base $roamingAppData -Child 'Antigravity'
-        Add-Candidate -Base $roamingAppData -Child 'Claude'
-        Add-Candidate -Base $roamingAppData -Child 'Code'
+        Add-KaanCandidate -Base $roamingAppData -Child 'Antigravity'
+        Add-KaanCandidate -Base $roamingAppData -Child 'Claude'
+        Add-KaanCandidate -Base $roamingAppData -Child 'Code'
     }
 
     $resolved = New-Object System.Collections.Generic.List[string]

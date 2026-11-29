@@ -1,4 +1,4 @@
-function Write-WinUtilJobBanner {
+﻿function Write-WinUtilJobBanner {
     <#
         .SYNOPSIS
             Writes the boxed start, finish or failure line a job prints to the console

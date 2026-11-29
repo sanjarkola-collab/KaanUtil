@@ -1,4 +1,4 @@
-function New-KaanSnapshotDocument {
+﻿function New-KaanSnapshotDocument {
     <#
     .SYNOPSIS
         Builds a snapshot file whose SHA-256 covers the state as JSON text kept in the file.

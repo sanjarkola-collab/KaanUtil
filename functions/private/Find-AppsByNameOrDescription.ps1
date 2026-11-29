@@ -49,19 +49,21 @@
     }
 
     # UI Thread Dispatcher & Shutdown Safety
-    if ($sync.Form -and $sync.Form.Dispatcher) {
+    $form = if ($null -ne $sync -and ($sync -is [System.Collections.IDictionary])) { $sync['Form'] } elseif ($null -ne $sync) { $sync.Form } else { $null }
+    $dispatcher = if ($null -ne $form -and $null -ne $form.PSObject.Properties['Dispatcher']) { $form.Dispatcher } else { $null }
+    if ($null -ne $dispatcher) {
         if (Get-Command -Name 'Test-WinUtilUIAlive' -ErrorAction SilentlyContinue) {
             if (-not (Test-WinUtilUIAlive)) {
                 return
             }
         }
-        if (($sync.Form.Dispatcher.PSObject.Properties['HasShutdownStarted'] -and $sync.Form.Dispatcher.HasShutdownStarted) -or
-            ($sync.Form.Dispatcher.PSObject.Properties['HasShutdownFinished'] -and $sync.Form.Dispatcher.HasShutdownFinished)) {
+        if (($null -ne $dispatcher.PSObject.Properties['HasShutdownStarted'] -and $dispatcher.HasShutdownStarted) -or
+            ($null -ne $dispatcher.PSObject.Properties['HasShutdownFinished'] -and $dispatcher.HasShutdownFinished)) {
             return
         }
-        if ($sync.Form.Dispatcher.PSObject.Methods['CheckAccess'] -and -not $sync.Form.Dispatcher.CheckAccess()) {
+        if ($null -ne $dispatcher.PSObject.Methods['CheckAccess'] -and -not $dispatcher.CheckAccess()) {
             try {
-                $sync.Form.Dispatcher.Invoke([Action]{
+                $dispatcher.Invoke([Action]{
                     Find-AppsByNameOrDescription -SearchString $SearchString -Categories $Categories -OnlyCategory $OnlyCategory
                 })
             }
@@ -227,3 +229,5 @@
         return
     }
 }
+
+Set-Alias -Name 'Find-WinUtilAppsByNameOrDescription' -Value 'Find-AppsByNameOrDescription'

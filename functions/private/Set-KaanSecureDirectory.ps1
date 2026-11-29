@@ -48,7 +48,7 @@ function Get-KaanTrustedOwnerSid {
             if (-not [string]::IsNullOrEmpty($userSid)) { $owners += $userSid }
         }
     } catch {
-        # Kullanici SID'i okunamazsa yalniz sabit liste kalir.
+        Write-KaanUiLog -Level DEBUG -Component "SecureDir" -Message "Suppressed error: $($_.Exception.Message)"
     }
     return $owners
 }

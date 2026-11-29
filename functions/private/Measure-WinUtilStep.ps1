@@ -1,4 +1,4 @@
-function Measure-WinUtilStep {
+﻿function Measure-WinUtilStep {
     <#
         .SYNOPSIS
             Times one step of a pipeline and records it for the timing summary

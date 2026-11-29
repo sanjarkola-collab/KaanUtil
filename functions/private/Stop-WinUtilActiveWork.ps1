@@ -1,4 +1,4 @@
-function Test-WinUtilShellRunning {
+﻿function Test-WinUtilShellRunning {
     <#
         .SYNOPSIS
             Whether one instance is still running, treating a disposed one as finished
@@ -30,12 +30,25 @@ function Register-WinUtilActiveShell {
         $PowerShell
     )
 
+    if ($null -eq $sync) { return }
+
     # Synchronized protects one operation, not a test followed by an assignment, so the
     # collection is created under the shared lock
     [System.Threading.Monitor]::Enter($sync.SyncRoot)
     try {
-        if ($null -eq $sync.ActiveShells) {
-            $sync.ActiveShells = [System.Collections.ArrayList]::Synchronized([System.Collections.ArrayList]::new())
+        $activeShells = $null
+        if ($sync -is [System.Collections.IDictionary]) {
+            $activeShells = $sync['ActiveShells']
+        } else {
+            $activeShells = $sync.ActiveShells
+        }
+        if ($null -eq $activeShells) {
+            $activeShells = [System.Collections.ArrayList]::Synchronized([System.Collections.ArrayList]::new())
+            if ($sync -is [System.Collections.IDictionary]) {
+                $sync['ActiveShells'] = $activeShells
+            } else {
+                $sync.ActiveShells = $activeShells
+            }
         }
     } finally {
         [System.Threading.Monitor]::Exit($sync.SyncRoot)
@@ -46,14 +59,14 @@ function Register-WinUtilActiveShell {
     foreach ($finished in (Get-WinUtilActiveShell)) {
         if (-not (Test-WinUtilShellRunning $finished)) {
             try {
-                $sync.ActiveShells.Remove($finished)
+                $activeShells.Remove($finished)
             } catch {
                 Write-WinUtilLog -Level "WARN" -Component "UI" -Message "Could not remove a completed worker from the active set: $_"
             }
         }
     }
 
-    $null = $sync.ActiveShells.Add($PowerShell)
+    $null = $activeShells.Add($PowerShell)
 }
 
 function Get-WinUtilActiveShell {
@@ -66,15 +79,26 @@ function Get-WinUtilActiveShell {
             Remove throws mid-loop. SyncRoot is the documented fix.
     #>
 
-    if ($null -eq $sync.ActiveShells) {
+    if ($null -eq $sync) {
         return @()
     }
 
-    [System.Threading.Monitor]::Enter($sync.ActiveShells.SyncRoot)
+    $syncRef = $sync
+    $activeShells = $null
+    if ($syncRef -is [System.Collections.IDictionary]) {
+        $activeShells = $syncRef['ActiveShells']
+    } elseif ($null -ne $syncRef.PSObject.Properties['ActiveShells']) {
+        $activeShells = $syncRef.ActiveShells
+    }
+    if ($null -eq $activeShells) {
+        return @()
+    }
+
+    [System.Threading.Monitor]::Enter($activeShells.SyncRoot)
     try {
-        return @($sync.ActiveShells.ToArray())
+        return @($activeShells.ToArray())
     } finally {
-        [System.Threading.Monitor]::Exit($sync.ActiveShells.SyncRoot)
+        [System.Threading.Monitor]::Exit($activeShells.SyncRoot)
     }
 }
 

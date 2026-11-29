@@ -1,4 +1,4 @@
-function Get-KaanBrowserShortcutStatePath {
+﻿function Get-KaanBrowserShortcutStatePath {
     <#
     .SYNOPSIS
         Where the browser session shield keeps the original arguments of the shortcuts it cleaned.

@@ -25,7 +25,7 @@
     try {
         $currentVersion = Get-ItemProperty -Path "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion" -ErrorAction Stop
         $build = 0
-        [void][int]::TryParse([string]$currentVersion.CurrentBuild, [ref]$build)
+        [void][int]::TryParse([string]$currentVersion.CurrentBuild, [System.Globalization.NumberStyles]::Integer, [System.Globalization.CultureInfo]::InvariantCulture, [ref]$build)
         # ProductName still says "Windows 10" on Windows 11; the build number is what tells them apart
         $product = if ($build -ge 22000) { "Windows 11" } else { "Windows 10" }
         $edition = switch ([string]$currentVersion.EditionID) {

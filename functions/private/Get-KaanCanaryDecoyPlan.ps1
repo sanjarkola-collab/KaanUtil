@@ -31,6 +31,8 @@
 
     # Root: the profile folder the decoy lives under; folders above it are never created or removed
     $decoys = @(
+        @{ Name = 'AppData passwords'; Root = $appData; AppRoot = "$appData\passwords.txt"; Path = "$appData\passwords.txt" },
+        @{ Name = 'AppData wallet backup'; Root = $appData; AppRoot = "$appData\wallet_backup.json"; Path = "$appData\wallet_backup.json" },
         @{ Name = 'Telegram tdata'; Root = $appData; AppRoot = "$appData\Telegram Desktop"; Path = "$appData\Telegram Desktop\tdata\key_datas" },
         @{ Name = 'Exodus'; Root = $appData; AppRoot = "$appData\Exodus"; Path = "$appData\Exodus\exodus.wallet\seed.seco" },
         @{ Name = 'Electrum'; Root = $appData; AppRoot = "$appData\Electrum"; Path = "$appData\Electrum\wallets\default_wallet" },

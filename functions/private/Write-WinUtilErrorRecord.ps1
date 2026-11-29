@@ -1,4 +1,4 @@
-function Write-WinUtilErrorRecord {
+﻿function Write-WinUtilErrorRecord {
     <#
         .SYNOPSIS
             Logs a failure with enough context to act on it

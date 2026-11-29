@@ -68,7 +68,7 @@
             }
         }
     } catch {
-        # Sessiz hata toleransi
+        Write-KaanUiLog -Level DEBUG -Component "AppIcon" -Message "Suppressed error: $($_.Exception.Message)"
     }
 }
 
@@ -159,7 +159,7 @@ function Get-KaanAppProductIconSource {
             $script:KaanAppProductIconCache[$cleanKey] = $bitmap
             return $bitmap
         } catch {
-            # Bozuk resim durumunda atla
+            Write-KaanUiLog -Level DEBUG -Component "AppIcon" -Message "Suppressed error: $($_.Exception.Message)"
         }
     }
 

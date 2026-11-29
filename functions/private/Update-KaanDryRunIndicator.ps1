@@ -1,4 +1,4 @@
-function Update-KaanDryRunIndicator {
+﻿function Update-KaanDryRunIndicator {
     <#
     .SYNOPSIS
         Makes the DryRun switch and banner show $sync.DryRun.

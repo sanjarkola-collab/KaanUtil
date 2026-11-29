@@ -1,4 +1,4 @@
-function Write-WinUtilLog {
+﻿function Write-WinUtilLog {
     <#
 
     .SYNOPSIS
@@ -43,18 +43,40 @@ function Write-WinUtilLog {
 
     # UI performance diagnostics are useful to developers but are too noisy for the release
     # transcript. Compile.ps1 stamps local builds so DEBUG output cannot leak into CI artifacts.
-    if ($Level -eq "DEBUG" -and ($null -eq $sync -or -not $sync.IsLocalCompile)) {
+    $syncRef = if (Test-Path 'variable:sync') { $sync } elseif (Test-Path 'variable:global:sync') { $global:sync } else { $null }
+
+    $isLocalCompile = if ($null -ne $syncRef -and ($syncRef -is [System.Collections.IDictionary])) {
+        $syncRef['IsLocalCompile'] -eq $true
+    } elseif ($null -ne $syncRef -and $null -ne $syncRef.PSObject.Properties['IsLocalCompile']) {
+        $syncRef.IsLocalCompile -eq $true
+    } else {
+        $false
+    }
+
+    if ($Level -eq "DEBUG" -and -not $isLocalCompile) {
         return
     }
 
-    if ($Level -eq "ERROR" -and -not $Detail -and $null -ne $sync.LoggedErrors) {
-        $null = $sync.LoggedErrors.Add("[$Component] $Message")
+    $loggedErrors = $null
+    if ($null -ne $syncRef) {
+        if ($syncRef -is [System.Collections.IDictionary]) {
+            $loggedErrors = $syncRef['LoggedErrors']
+        } elseif ($null -ne $syncRef.PSObject.Properties['LoggedErrors']) {
+            $loggedErrors = $syncRef.LoggedErrors
+        }
+    }
+
+    if ($Level -eq "ERROR" -and -not $Detail -and $null -ne $loggedErrors) {
+        $null = $loggedErrors.Add("[$Component] $Message")
     }
 
     # Global scope is per runspace, so this counter only ever sees errors logged by the
     # runspace that owns it: a job worker reads its own, and a tweak on the UI thread reads the
     # UI thread's
     if ($Level -eq "ERROR" -and -not $Detail) {
+        if (-not (Test-Path 'variable:global:WinUtilJobErrorCount')) {
+            $global:WinUtilJobErrorCount = 0
+        }
         $global:WinUtilJobErrorCount++
     }
 
@@ -73,30 +95,32 @@ function Write-WinUtilLog {
     try {
         $logPath = $null
         $transcriptPath = $null
-        if ($null -ne $sync -and $sync.ContainsKey("logPath")) {
-            $logPath = $sync.logPath
+        if ($null -ne $syncRef -and ($syncRef -is [System.Collections.IDictionary]) -and $syncRef.ContainsKey("logPath")) {
+            $logPath = $syncRef['logPath']
         }
 
-        if ($null -ne $sync -and $sync.ContainsKey("transcriptPath")) {
-            $transcriptPath = $sync.transcriptPath
+        if ($null -ne $syncRef -and ($syncRef -is [System.Collections.IDictionary]) -and $syncRef.ContainsKey("transcriptPath")) {
+            $transcriptPath = $syncRef['transcriptPath']
         }
 
         if ([string]::IsNullOrWhiteSpace($logPath) -and -not [string]::IsNullOrWhiteSpace($transcriptPath)) {
             $logPath = $transcriptPath
         }
 
-        if ([string]::IsNullOrWhiteSpace($logPath) -and $null -ne $sync -and $sync.ContainsKey("winutildir")) {
-            $logDirectory = Join-Path $sync.winutildir "logs"
+        if ([string]::IsNullOrWhiteSpace($logPath) -and $null -ne $syncRef -and ($syncRef -is [System.Collections.IDictionary]) -and $syncRef.ContainsKey("winutildir")) {
+            $logDirectory = Join-Path $syncRef['winutildir'] "logs"
             $logPath = Join-Path $logDirectory "winutil_$(Get-Date -Format "yyyy-MM-dd_HH-mm-ss").log"
-            $sync.logPath = $logPath
+            $syncRef['logPath'] = $logPath
         }
 
+        $cachedLogPath = if (Test-Path 'variable:script:WinUtilLogPath') { $script:WinUtilLogPath } else { $null }
         if ([string]::IsNullOrWhiteSpace($logPath) -and -not [string]::IsNullOrWhiteSpace($env:LocalAppData)) {
-            if ([string]::IsNullOrWhiteSpace($script:WinUtilLogPath)) {
+            if ([string]::IsNullOrWhiteSpace($cachedLogPath)) {
                 $logDirectory = Join-Path (Join-Path $env:LocalAppData "winutil") "logs"
                 $script:WinUtilLogPath = Join-Path $logDirectory "winutil_$(Get-Date -Format "yyyy-MM-dd_HH-mm-ss").log"
+                $cachedLogPath = $script:WinUtilLogPath
             }
-            $logPath = $script:WinUtilLogPath
+            $logPath = $cachedLogPath
         }
 
         if ([string]::IsNullOrWhiteSpace($logPath)) {

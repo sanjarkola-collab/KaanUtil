@@ -4,7 +4,15 @@
         RunspacePool ve tüm arka plan thread iş parçacıklarını güvenli şekilde sonlandırır ve kaynakları temizler.
     #>
     [CmdletBinding()]
-    param()
+    param(
+        [int]$StopTimeoutSeconds = 15,
+        [switch]$Recycle
+    )
+
+    if (Get-Command -Name 'Close-WinUtilRunspacePool' -ErrorAction SilentlyContinue) {
+        Close-WinUtilRunspacePool -StopTimeoutSeconds $StopTimeoutSeconds -Recycle:$Recycle
+        return
+    }
 
     if ($null -eq $sync -or -not $sync.ContainsKey("runspace") -or $null -eq $sync.runspace) {
         return

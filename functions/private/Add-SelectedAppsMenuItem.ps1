@@ -13,20 +13,26 @@
 
     param ([string]$name, [string]$key)
 
+    $form = if ($null -ne $sync -and ($sync -is [System.Collections.IDictionary])) { $sync['Form'] } else { $null }
+    if ($null -eq $form) {
+        return
+    }
+
     # UI Thread Dispatcher & Shutdown Safety
-    if ($sync -and $sync.Form -and $sync.Form.Dispatcher) {
+    $dispatcher = if ($null -ne $form.PSObject.Properties['Dispatcher']) { $form.Dispatcher } else { $null }
+    if ($null -ne $dispatcher) {
         if (Get-Command -Name 'Test-WinUtilUIAlive' -ErrorAction SilentlyContinue) {
             if (-not (Test-WinUtilUIAlive)) {
                 return
             }
         }
-        if (($sync.Form.Dispatcher.PSObject.Properties['HasShutdownStarted'] -and $sync.Form.Dispatcher.HasShutdownStarted) -or
-            ($sync.Form.Dispatcher.PSObject.Properties['HasShutdownFinished'] -and $sync.Form.Dispatcher.HasShutdownFinished)) {
+        if (($null -ne $dispatcher.PSObject.Properties['HasShutdownStarted'] -and $dispatcher.HasShutdownStarted) -or
+            ($null -ne $dispatcher.PSObject.Properties['HasShutdownFinished'] -and $dispatcher.HasShutdownFinished)) {
             return
         }
-        if ($sync.Form.Dispatcher.PSObject.Methods['CheckAccess'] -and -not $sync.Form.Dispatcher.CheckAccess()) {
+        if ($null -ne $dispatcher.PSObject.Methods['CheckAccess'] -and -not $dispatcher.CheckAccess()) {
             try {
-                $sync.Form.Dispatcher.Invoke([Action]{
+                $dispatcher.Invoke([Action]{
                     Add-SelectedAppsMenuItem -name $name -key $key
                 })
             }
@@ -75,3 +81,5 @@
     # Add new Element to Popup
     [void]$sync.selectedAppsstackPanel.Children.Add($selectedAppGrid)
 }
+
+Set-Alias -Name 'Add-WPFSelectedAppsMenuItem' -Value 'Add-SelectedAppsMenuItem'

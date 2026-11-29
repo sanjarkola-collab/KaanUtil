@@ -1,4 +1,4 @@
-function Invoke-WinUtilAppCategoryChip {
+﻿function Invoke-WinUtilAppCategoryChip {
     <#
         .SYNOPSIS
             Handles a click on an Install tab category chip

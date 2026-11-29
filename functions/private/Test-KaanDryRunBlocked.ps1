@@ -1,4 +1,4 @@
-function Test-KaanDryRunBlocked {
+﻿function Test-KaanDryRunBlocked {
     <#
     .SYNOPSIS
         In DryRun, says what an action would have done and returns $true; otherwise $false.

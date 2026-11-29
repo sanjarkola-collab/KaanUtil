@@ -1,4 +1,4 @@
-function Initialize-WinUtilTaskbarOverlayAssets {
+﻿function Initialize-WinUtilTaskbarOverlayAssets {
     param(
         [bool]$IncludeLogo = $true,
         [bool]$IncludeStatusAssets = $true

@@ -1,4 +1,4 @@
-function Set-KaanWindowsUpdateService {
+﻿function Set-KaanWindowsUpdateService {
     <#
     .SYNOPSIS
         Windows Update servislerinin baslangic turunu KORUMALI SERVISLERI de kapsayacak

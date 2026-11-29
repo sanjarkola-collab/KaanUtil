@@ -1,4 +1,4 @@
-function Get-WinUtilVariables {
+﻿function Get-WinUtilVariables {
 
     <#
     .SYNOPSIS
@@ -21,7 +21,7 @@ function Get-WinUtilVariables {
                 }
             }
             catch {
-                $null = $_
+                Write-Verbose ("Degisken turu okunamadi ($psitem): " + $_.Exception.Message)
             }
         }
         return $output

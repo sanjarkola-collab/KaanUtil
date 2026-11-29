@@ -1,4 +1,4 @@
-function Step-WinUtilJob {
+﻿function Step-WinUtilJob {
     <#
         .SYNOPSIS
             Reports a job's progress: the label, the bar and the taskbar item

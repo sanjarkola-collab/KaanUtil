@@ -1,4 +1,4 @@
-function Test-KaanStateFileUsable {
+﻿function Test-KaanStateFileUsable {
     <#
     .SYNOPSIS
         Whether an undo record may be read: it is absent, or its owner is trusted.

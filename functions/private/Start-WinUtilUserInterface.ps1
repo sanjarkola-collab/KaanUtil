@@ -98,7 +98,12 @@
     #===========================================================================
 
     Measure-WinUtilStep -Scope "UI" -Name "map named controls" -ScriptBlock {
-        $xaml.SelectNodes("//*[@Name]") | ForEach-Object {$sync["$("$($psitem.Name)")"] = $sync["Form"].FindName($psitem.Name)}
+        $xaml.SelectNodes("//*[@Name]") | ForEach-Object {
+            $foundControl = $sync["Form"].FindName($psitem.Name)
+            if ($null -ne $foundControl) {
+                $sync["$($psitem.Name)"] = $foundControl
+            }
+        }
     }
 
     # Built here so it carries this runspace's session state: posted work then runs as ordinary
@@ -129,6 +134,17 @@
         # decides, not -is
         $clickableTypes = [System.Collections.Generic.HashSet[string]]::new([string[]]@("Button", "ToggleButton"), [StringComparer]::OrdinalIgnoreCase)
         $alreadyWired = [System.Collections.Generic.HashSet[string]]::new([string[]]@($sync.Buttons), [StringComparer]::OrdinalIgnoreCase)
+        $explicitClickControls = [System.Collections.Generic.HashSet[string]]::new([string[]]@(
+            "SearchBarClearButton", "ThemeButton", "FontScalingButton", "FontScalingResetButton",
+            "FontScalingApplyButton", "SettingsButton",
+            "WPFSearchChipAll", "WPFSearchChipBrowsers", "WPFSearchChipCommunications",
+            "WPFSearchChipDevelopment", "WPFSearchChipDocument", "WPFSearchChipGames",
+            "WPFSearchChipMicrosoftTools", "WPFSearchChipMultimediaTools", "WPFSearchChipProTools",
+            "WPFSearchChipSelfhostedTools", "WPFSearchChipUtilities",
+            "WPFWin11ISOBrowseButton", "WPFWin11ISODownloadLink", "WPFWin11ISOMountButton",
+            "WPFWin11ISOModifyButton", "WPFWin11ISOCleanResetButton", "WPFWin11ISOChooseISOButton",
+            "WPFWin11ISOChooseUSBButton", "WPFWin11ISORefreshUSBButton", "WPFWin11ISOWriteUSBButton"
+        ), [StringComparer]::OrdinalIgnoreCase)
 
         $clickHandler = {
             [System.Object]$Sender = $args[0]
@@ -138,6 +154,9 @@
         foreach ($entry in @($sync.GetEnumerator())) {
             $control = $entry.Value
             if ($null -eq $control -or -not $clickableTypes.Contains($control.GetType().Name)) {
+                continue
+            }
+            if ($explicitClickControls.Contains([string]$entry.Key)) {
                 continue
             }
             if (-not $alreadyWired.Add([string]$entry.Key)) {
@@ -490,7 +509,7 @@ Windows 10 / 11 Gelişmiş Optimizasyon & Güvenlik Paketi
 <b>Lisanslar:</b> Revo Uninstaller Pro & WinRAR Entegrasyonu
 <b>Telif:</b> Açık Kaynak Topluluk Sürümü
 "@
-        Show-CustomDialog -Title "KaanUtil Pro Hakkında" -Message $authorInfo
+        Show-KaanCustomDialog -Title "KaanUtil Pro Hakkında" -Message $authorInfo
     })
     $sync["DocumentationMenuItem"].Add_Click({
         Invoke-WPFPopup -Action "Hide" -Popups @("Settings")
@@ -500,7 +519,7 @@ Windows 10 / 11 Gelişmiş Optimizasyon & Güvenlik Paketi
         if ($readmePath -and (Test-Path -LiteralPath $readmePath)) {
             Start-Process "notepad.exe" -ArgumentList @($readmePath)
         } else {
-            Show-CustomDialog -Title "Dokümantasyon" -Message "KaanUtil Pro kılavuzu ve belgeleri proje dizininde yer almaktadır."
+            Show-KaanCustomDialog -Title "Dokümantasyon" -Message "KaanUtil Pro kılavuzu ve belgeleri proje dizininde yer almaktadır."
         }
     })
     $sync["SponsorMenuItem"].Add_Click({
@@ -518,7 +537,7 @@ Windows 10 / 11 Gelişmiş Optimizasyon & Güvenlik Paketi
         } catch {
             $authorInfo += "Bilgiler yüklenirken hata oluştu: $_`n"
         }
-        Show-CustomDialog -Title "Geliştirici & Proje Bilgisi" -Message $authorInfo -EnableScroll $true
+        Show-KaanCustomDialog -Title "Geliştirici & Proje Bilgisi" -Message $authorInfo -EnableScroll $true
     })
 
 

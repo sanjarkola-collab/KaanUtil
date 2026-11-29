@@ -1,4 +1,4 @@
-function Invoke-KaanTweakFunction {
+﻿function Invoke-KaanTweakFunction {
     <#
     .SYNOPSIS
         Runs a config-named function ('function' / 'UndoFunction') and honours DryRun.

@@ -1,4 +1,4 @@
-function Get-WinUtilRegistryComboState {
+﻿function Get-WinUtilRegistryComboState {
     <#
     .SYNOPSIS
         Finds the configured combo-box state matching the current registry values.

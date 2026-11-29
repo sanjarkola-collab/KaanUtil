@@ -46,14 +46,33 @@ param (
     [switch]$ApplyAll,
     [switch]$Undo,
     [string[]]$OnlyApps,
-    [switch]$Unattended
+    [switch]$Unattended,
+    [switch]$Silent,
+    [string]$ImportConfig,
+    [string]$ExportConfig
 )
+
+# Alias ImportConfig to Config if provided; treat -Preset GUI as default window mode
+if (-not [string]::IsNullOrWhiteSpace($ImportConfig) -and [string]::IsNullOrWhiteSpace($Config)) {
+    $Config = $ImportConfig
+    $PSBoundParameters['Config'] = $Config
+}
+if ([string]::Equals(([string]$Preset).Trim(), 'GUI', [StringComparison]::OrdinalIgnoreCase)) {
+    $Preset = ""
+    [void]$PSBoundParameters.Remove('Preset')
+}
+if ($Silent) {
+    $Unattended = $true
+    $PSBoundParameters['Unattended'] = $true
+}
 
 # Compare, parse and format the same way on every Windows locale: under tr-TR 'I' does not
 # lower-case to 'i', and fi-FI writes times with '.'. Runspaces created with $Host keep the
 # host culture on Windows PowerShell 5.1, so the interface thread pins it again (main.ps1).
 [System.Threading.Thread]::CurrentThread.CurrentCulture = [System.Globalization.CultureInfo]::InvariantCulture
+[System.Threading.Thread]::CurrentThread.CurrentUICulture = [System.Globalization.CultureInfo]::InvariantCulture
 [System.Globalization.CultureInfo]::DefaultThreadCurrentCulture = [System.Globalization.CultureInfo]::InvariantCulture
+[System.Globalization.CultureInfo]::DefaultThreadCurrentUICulture = [System.Globalization.CultureInfo]::InvariantCulture
 
 # TLS 1.2 (and 1.3 where the runtime has it) for every download in this process: Windows
 # PowerShell 5.1 can default to older protocols that GitHub and the package CDNs refuse.
@@ -64,7 +83,9 @@ try {
     if ([enum]::GetNames([Net.SecurityProtocolType]) -contains 'Tls13') {
         [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls13
     }
-} catch { }
+} catch {
+    Write-Verbose ("TLS 1.2/1.3 protokol ayari atlandi: " + $_.Exception.Message)
+}
 
 function Test-WinUtilOwnsFileProcess {
     <#
@@ -208,7 +229,7 @@ if ($PSBoundParameters.ContainsKey('Action')) {
 }
 
 $kaanHasPreset = -not [string]::IsNullOrWhiteSpace($Preset)
-$kaanHasConfig = -not [string]::IsNullOrWhiteSpace($Config)
+$kaanHasConfig = -not [string]::IsNullOrWhiteSpace($Config) -or -not [string]::IsNullOrWhiteSpace($ExportConfig)
 $kaanHasOnlyApps = @($OnlyApps | Where-Object { -not [string]::IsNullOrWhiteSpace($_) }).Count -gt 0
 $kaanWantsTerminal = [bool]($Terminal -or $TUI)
 
@@ -375,6 +396,10 @@ if ($PSBoundParameters.ContainsKey('Config')) {
     $Config = Resolve-WinUtilLaunchPath -Path $Config
     $PSBoundParameters['Config'] = $Config
 }
+if ($PSBoundParameters.ContainsKey('ExportConfig')) {
+    $ExportConfig = Resolve-WinUtilLaunchPath -Path $ExportConfig
+    $PSBoundParameters['ExportConfig'] = $ExportConfig
+}
 
 if (!([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
     Write-Output "KaanUtil Pro yonetici (Administrator) olarak calistirilmalidir. Yeniden baslatiliyor..."
@@ -514,7 +539,9 @@ if (-not (Test-Path $logdir)) {
         Get-ChildItem -LiteralPath $logdir -Filter "winutil_*.log" -ErrorAction SilentlyContinue |
             Where-Object { $_.LastWriteTime -lt (Get-Date).AddDays(-30) } |
             Remove-Item -Force -ErrorAction SilentlyContinue
-    } catch { }
+    } catch {
+        Write-Verbose ("Eski gunluk temizligi atlandi: " + $_.Exception.Message)
+    }
 }
 # Keep console output and structured entries in the path reported to the user. Write-WinUtilLog
 # writes through the host while this transcript owns the file, avoiding competing file handles.

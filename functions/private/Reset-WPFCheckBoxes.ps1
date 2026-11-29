@@ -39,24 +39,32 @@
         [string[]]$ToggleKeys = @()
     )
 
+    $sync = if (Test-Path 'variable:sync') { $sync } elseif (Test-Path 'variable:global:sync') { $global:sync } else { $null }
+    if ($null -eq $sync) {
+        return
+    }
+
     # -------------------------------------------------------------------------
     # UI Thread Dispatcher & STA Cross-Thread Marshaling Safety
     # -------------------------------------------------------------------------
-    if ($sync -and $sync.Form -and $sync.Form.Dispatcher) {
+    $syncRef = $sync
+    $form = if ($syncRef -is [System.Collections.IDictionary]) { $syncRef['Form'] } elseif ($null -ne $syncRef.PSObject.Properties['Form']) { $syncRef.Form } else { $null }
+    $dispatcher = if ($null -ne $form -and $null -ne $form.PSObject.Properties['Dispatcher']) { $form.Dispatcher } else { $null }
+    if ($null -ne $dispatcher) {
         if (Get-Command -Name 'Test-WinUtilUIAlive' -ErrorAction SilentlyContinue) {
             if (-not (Test-WinUtilUIAlive)) {
                 return
             }
         }
-        if (($sync.Form.Dispatcher.PSObject.Properties['HasShutdownStarted'] -and $sync.Form.Dispatcher.HasShutdownStarted) -or
-            ($sync.Form.Dispatcher.PSObject.Properties['HasShutdownFinished'] -and $sync.Form.Dispatcher.HasShutdownFinished)) {
+        if (($dispatcher.PSObject.Properties['HasShutdownStarted'] -and $dispatcher.HasShutdownStarted) -or
+            ($dispatcher.PSObject.Properties['HasShutdownFinished'] -and $dispatcher.HasShutdownFinished)) {
             return
         }
 
         # Verify whether the current thread is the STA UI thread that owns the controls
         $isOffThread = $false
-        if ($sync.Form.Dispatcher.PSObject.Methods['CheckAccess']) {
-            if (-not $sync.Form.Dispatcher.CheckAccess()) {
+        if ($dispatcher.PSObject.Methods['CheckAccess']) {
+            if (-not $dispatcher.CheckAccess()) {
                 $isOffThread = $true
             }
         } elseif ([System.Threading.Thread]::CurrentThread.GetApartmentState() -ne [System.Threading.ApartmentState]::STA) {
@@ -76,7 +84,7 @@
                 return
             }
             try {
-                $sync.Form.Dispatcher.Invoke([Action]{
+                $dispatcher.Invoke([Action]{
                     Reset-WPFCheckBoxes -doToggles $doToggles -checkboxfilterpattern $checkboxfilterpattern -ToggleKeys $ToggleKeys
                 })
             }
@@ -123,7 +131,7 @@
         [System.Threading.Monitor]::Exit($sync.SyncRoot)
     }
     foreach ($syncEntry in $syncEntries) {
-        if ($syncEntry.Value -isnot [System.Windows.Controls.CheckBox]) {
+        if ($null -eq $syncEntry.Value -or $syncEntry.Value.GetType().FullName -ne 'System.Windows.Controls.CheckBox') {
             continue
         }
 
@@ -166,14 +174,28 @@
 
     # Update Installs tab UI values. These are built with the Install tab, and this runs for
     # whichever tab is built first: offline starts on Tweaks, so they are not there yet.
-    if ($sync.selectedAppsstackPanel -and $sync.WPFselectedAppsButton) {
-        $count = $sync.SelectedApps.Count
-        $sync.WPFselectedAppsButton.Content = "Seçili Uygulamalar: $count"
+    $syncRef = $sync
+    $selectedAppsstackPanel = if ($syncRef -is [System.Collections.IDictionary]) { $syncRef['selectedAppsstackPanel'] } elseif ($null -ne $syncRef.PSObject.Properties['selectedAppsstackPanel']) { $syncRef.selectedAppsstackPanel } else { $null }
+    $selectedAppsButton = if ($syncRef -is [System.Collections.IDictionary]) { $syncRef['WPFselectedAppsButton'] } elseif ($null -ne $syncRef.PSObject.Properties['WPFselectedAppsButton']) { $syncRef.WPFselectedAppsButton } else { $null }
+    if ($selectedAppsstackPanel -and $selectedAppsButton) {
+        $selectedApps = if ($syncRef -is [System.Collections.IDictionary]) { $syncRef['selectedApps'] } elseif ($null -ne $syncRef.PSObject.Properties['selectedApps']) { $syncRef.selectedApps } else { $null }
+        $count = @($selectedApps).Count
+        $selectedAppsButton.Content = "Seçili Uygulamalar: $count"
         # On every change, remove all entries inside the Popup Menu. This is done, so we can keep the alphabetical order even if elements are selected in a random way
-        $sortedApps = [System.Collections.Generic.List[string]]::new(@($sync.selectedApps))
+        $selectedAppsstackPanel.Children.Clear()
+        $sortedApps = [System.Collections.Generic.List[string]]::new()
+        if ($selectedApps) {
+            foreach ($appKey in $selectedApps) {
+                if (-not [string]::IsNullOrWhiteSpace($appKey)) {
+                    [void]$sortedApps.Add([string]$appKey)
+                }
+            }
+        }
         $sortedApps.Sort([System.StringComparer]::OrdinalIgnoreCase)
+        $configs = if ($syncRef -is [System.Collections.IDictionary]) { $syncRef['configs'] } elseif ($null -ne $syncRef.PSObject.Properties['configs']) { $syncRef.configs } else { $null }
+        $appHash = if ($null -ne $configs -and ($configs -is [System.Collections.IDictionary])) { $configs['applicationsHashtable'] } elseif ($null -ne $configs -and $null -ne $configs.PSObject.Properties['applicationsHashtable']) { $configs.applicationsHashtable } else { $null }
         foreach ($appKey in $sortedApps) {
-            $appName = $sync.configs.applicationsHashtable[$appKey].Content
+            $appName = if ($null -ne $appHash -and ($appHash -is [System.Collections.IDictionary])) { $appHash[$appKey].Content } elseif ($null -ne $appHash) { $appHash.$appKey.Content } else { $appKey }
             Add-SelectedAppsMenuItem -name $appName -key $appKey
         }
     }
@@ -181,7 +203,14 @@
     if ($doToggles -and @($ToggleKeys).Count -gt 0) {
         # Switching a toggle on runs its Checked handler, which applies the tweak to the machine
         # at once, so DryRun leaves the switch off and only says what it would have done
-        $isDryRun = ($null -ne $sync -and $sync.DryRun -eq $true)
+        $syncDryRun = if ($syncRef -is [System.Collections.IDictionary]) {
+            $syncRef['DryRun']
+        } elseif ($null -ne $syncRef.PSObject.Properties['DryRun']) {
+            $syncRef.DryRun
+        } else {
+            $null
+        }
+        $isDryRun = ($syncDryRun -eq $true)
         foreach ($toggleKey in @($ToggleKeys)) {
             if ([string]::IsNullOrWhiteSpace($toggleKey)) {
                 continue
@@ -197,8 +226,8 @@
             if (-not $index.KeyOf.TryGetValue($toggleKey, [ref]$canonical)) {
                 $canonical = $toggleKey
             }
-            $toggle = $sync[$canonical]
-            if ($toggle -is [System.Windows.Controls.CheckBox] -and $toggle.IsChecked -ne $true) {
+            $toggle = if ($syncRef -is [System.Collections.IDictionary]) { $syncRef[$canonical] } elseif ($null -ne $syncRef.PSObject.Properties[$canonical]) { $syncRef.$canonical } else { $null }
+            if ($null -ne $toggle -and $toggle.GetType().FullName -match 'CheckBox' -and $toggle.IsChecked -ne $true) {
                 if ($isDryRun) {
                     Write-WinUtilLog -Component "Toggles" -Message "[DryRun] Anahtar acilacakti: $canonical"
                     continue

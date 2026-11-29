@@ -1,4 +1,4 @@
-function Restore-KaanRegistryDwordBackup {
+﻿function Restore-KaanRegistryDwordBackup {
     <#
     .SYNOPSIS
         Restores the oldest .reg backup created by Invoke-SetDWordWithBackup.

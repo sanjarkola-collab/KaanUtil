@@ -1,4 +1,4 @@
-function Set-WinUtilTaskbaritem {
+﻿function Set-WinUtilTaskbarItem {
     <#
 
     .SYNOPSIS
@@ -42,6 +42,32 @@ function Set-WinUtilTaskbaritem {
         [string]$overlay,
         [string]$description
     )
+
+    if ($null -eq $sync -or $null -eq $sync["Form"] -or $null -eq $sync["Form"].TaskbarItemInfo) {
+        return
+    }
+
+    if (Get-Command -Name 'Test-WinUtilUIAlive' -ErrorAction SilentlyContinue) {
+        if (-not (Test-WinUtilUIAlive)) {
+            return
+        }
+    }
+
+    $dispatcher = $sync["Form"].Dispatcher
+    if ($null -ne $dispatcher -and -not $dispatcher.CheckAccess()) {
+        if (Get-Command -Name 'Invoke-WPFUIThread' -ErrorAction SilentlyContinue) {
+            $params = @{}
+            if ($PSBoundParameters.ContainsKey('state')) { $params['state'] = $state }
+            if ($PSBoundParameters.ContainsKey('value')) { $params['value'] = $value }
+            if ($PSBoundParameters.ContainsKey('overlay')) { $params['overlay'] = $overlay }
+            if ($PSBoundParameters.ContainsKey('description')) { $params['description'] = $description }
+            Invoke-WPFUIThread -Parameters $params -ScriptBlock {
+                param($state, $value, $overlay, $description)
+                Set-WinUtilTaskbarItem @PSBoundParameters
+            }
+            return
+        }
+    }
 
     if ($value) {
         $sync["Form"].taskbarItemInfo.ProgressValue = $value
@@ -93,3 +119,5 @@ function Set-WinUtilTaskbaritem {
         $sync["Form"].taskbarItemInfo.Description = $description
     }
 }
+
+Set-Alias -Name 'Set-WinUtilTaskbaritem' -Value 'Set-WinUtilTaskbarItem'

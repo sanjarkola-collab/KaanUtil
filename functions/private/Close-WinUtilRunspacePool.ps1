@@ -1,4 +1,4 @@
-function Close-WinUtilRunspacePool {
+﻿function Close-WinUtilRunspacePool {
     <#
         .SYNOPSIS
             Stops anything still running and closes the worker pool
@@ -27,6 +27,15 @@ function Close-WinUtilRunspacePool {
         # Set before stopping, so nothing that is winding down queues fresh work behind us
         if (-not $Recycle) {
             $sync.ShuttingDown = $true
+            if ($sync.ContainsKey("KaanTimerState") -and $null -ne $sync["KaanTimerState"] -and $sync["KaanTimerState"].Active) {
+                if (Get-Command -Name "Restore-KaanTimerResolutionNt" -ErrorAction SilentlyContinue) {
+                    try {
+                        Restore-KaanTimerResolutionNt | Out-Null
+                    } catch {
+                        Write-WinUtilLog -Level "WARN" -Component "UI" -Message "Could not restore NT timer resolution: $($_.Exception.Message)"
+                    }
+                }
+            }
         }
 
         if (-not $sync.ContainsKey("runspace") -or $null -eq $sync.runspace) {
@@ -89,35 +98,44 @@ function Register-WinUtilRunspacePoolCleanup {
         [System.Management.Automation.Runspaces.RunspacePool]$RunspacePool
     )
 
-    if (-not ("WinUtilRunspacePoolCleanup" -as [type])) {
+    if (-not ("WinUtilRunspacePoolCleanupV2" -as [type])) {
         Add-Type @"
 using System;
+using System.Diagnostics;
 using System.Management.Automation.Runspaces;
+using System.Threading;
 
-public sealed class WinUtilRunspacePoolCleanupState
+public sealed class WinUtilRunspacePoolCleanupStateV2
 {
     public RunspacePool RunspacePool { get; set; }
     public IAsyncResult Handle { get; set; }
+    public RegisteredWaitHandle WaitHandle { get; set; }
 }
 
-public static class WinUtilRunspacePoolCleanup
+public static class WinUtilRunspacePoolCleanupV2
 {
     public static readonly System.Threading.WaitOrTimerCallback Callback = Cleanup;
 
     public static void Cleanup(object state, bool timedOut)
     {
-        var cleanupState = state as WinUtilRunspacePoolCleanupState;
+        var cleanupState = state as WinUtilRunspacePoolCleanupStateV2;
         if (cleanupState == null || cleanupState.RunspacePool == null || cleanupState.Handle == null)
         {
             return;
+        }
+
+        if (cleanupState.WaitHandle != null)
+        {
+            try { cleanupState.WaitHandle.Unregister(null); } catch (Exception ex) { Trace.WriteLine("RunspacePool wait unregister: " + ex.Message); }
         }
 
         try
         {
             cleanupState.RunspacePool.EndClose(cleanupState.Handle);
         }
-        catch
+        catch (Exception ex)
         {
+            Trace.WriteLine("RunspacePool EndClose: " + ex.Message);
         }
         finally
         {
@@ -125,8 +143,9 @@ public static class WinUtilRunspacePoolCleanup
             {
                 cleanupState.RunspacePool.Dispose();
             }
-            catch
+            catch (Exception ex)
             {
+                Trace.WriteLine("RunspacePool Dispose: " + ex.Message);
             }
         }
     }
@@ -134,14 +153,14 @@ public static class WinUtilRunspacePoolCleanup
 "@
     }
 
-    $cleanupState = [WinUtilRunspacePoolCleanupState]::new()
+    $cleanupState = [WinUtilRunspacePoolCleanupStateV2]::new()
     $cleanupState.RunspacePool = $RunspacePool
     $cleanupState.Handle = $RunspacePool.BeginClose($null, $null)
-    [System.Threading.ThreadPool]::RegisterWaitForSingleObject(
+    $cleanupState.WaitHandle = [System.Threading.ThreadPool]::RegisterWaitForSingleObject(
         $cleanupState.Handle.AsyncWaitHandle,
-        [WinUtilRunspacePoolCleanup]::Callback,
+        [WinUtilRunspacePoolCleanupV2]::Callback,
         $cleanupState,
         -1,
         $true
-    ) | Out-Null
+    )
 }

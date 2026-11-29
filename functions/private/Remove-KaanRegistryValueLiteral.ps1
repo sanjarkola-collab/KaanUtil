@@ -1,4 +1,4 @@
-function Remove-KaanRegistryValueLiteral {
+﻿function Remove-KaanRegistryValueLiteral {
     <#
     .SYNOPSIS
         Removes exactly one registry value, taking its name literally.
@@ -22,13 +22,19 @@ function Remove-KaanRegistryValueLiteral {
         [Parameter(Mandatory)][AllowEmptyString()][string]$Name
     )
 
-    $hiveMatch = [regex]::Match($Path, '^(?i)(?<hive>HKLM|HKCU):\\(?<subKey>.+)$')
+    $hiveMatch = [regex]::Match($Path, '^(?:Microsoft\.PowerShell\.Core\\Registry::)?(?:(?<hive>HKLM|HKCU):\\|HKEY_USERS\\(?<sid>S-1-5-[0-9-]+)\\)(?<subKey>.+)$', ([System.Text.RegularExpressions.RegexOptions]::IgnoreCase -bor [System.Text.RegularExpressions.RegexOptions]::CultureInvariant))
     if (-not $hiveMatch.Success) {
         throw "Desteklenmeyen kayit defteri yolu: $Path"
     }
-    $baseKey = if ($hiveMatch.Groups['hive'].Value -ieq 'HKLM') { [Microsoft.Win32.Registry]::LocalMachine } else { [Microsoft.Win32.Registry]::CurrentUser }
+    $subKey = $hiveMatch.Groups['subKey'].Value.TrimEnd('\')
+    if ($hiveMatch.Groups['sid'].Success) {
+        $baseKey = [Microsoft.Win32.Registry]::Users
+        $subKey = $hiveMatch.Groups['sid'].Value + '\' + $subKey
+    } else {
+        $baseKey = if ([string]::Equals($hiveMatch.Groups['hive'].Value, 'HKLM', [StringComparison]::OrdinalIgnoreCase)) { [Microsoft.Win32.Registry]::LocalMachine } else { [Microsoft.Win32.Registry]::CurrentUser }
+    }
 
-    $key = $baseKey.OpenSubKey($hiveMatch.Groups['subKey'].Value.TrimEnd('\'), $true)
+    $key = $baseKey.OpenSubKey($subKey, $true)
     if ($null -eq $key) {
         return
     }

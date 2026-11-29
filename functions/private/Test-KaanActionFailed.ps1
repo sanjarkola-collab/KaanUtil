@@ -1,4 +1,4 @@
-function Test-KaanActionFailed {
+﻿function Test-KaanActionFailed {
     <#
     .SYNOPSIS
         Says whether a handler's result reports a failure.

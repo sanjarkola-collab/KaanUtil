@@ -20,25 +20,51 @@
                         -replace '^HKEY_USERS\\', 'HKU:\' `
                         -replace '^HKEY_CLASSES_ROOT\\', 'HKCR:\'
 
+    $isHkcu = $normalized -match '^HKCU:\\?(.*)$'
     $interactiveSid = $null
-    if ($global:KaanInteractiveUserSid) {
-        $interactiveSid = $global:KaanInteractiveUserSid
-    } else {
+    $currentProcessSid = $null
+
+    if ($isHkcu) {
         try {
-            $explorerProc = Get-CimInstance Win32_Process -Filter "Name = 'explorer.exe'" -ErrorAction SilentlyContinue | Select-Object -First 1
-            if ($explorerProc) {
-                $owner = Invoke-CimMethod -InputObject $explorerProc -MethodName GetOwnerSid -ErrorAction SilentlyContinue
-                if ($owner -and $owner.Sid) {
-                    $interactiveSid = $owner.Sid
-                    $global:KaanInteractiveUserSid = $interactiveSid
-                }
+            $currentProcessSid = [System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+        } catch {
+            if (Get-Command Write-KaanUiLog -ErrorAction SilentlyContinue) {
+                Write-KaanUiLog -Level "DEBUG" -Component "RegistryTarget" -Message "Mevcut islem SID degeri alinamadi: $($_.Exception.Message)"
             }
-        } catch { if (Get-Command Write-KaanUiLog -ErrorAction SilentlyContinue) { Write-KaanUiLog -Level "DEBUG" -Component "RegistryTarget" -Message "Etkilesimli kullanici SID degeri cozulemedi; HKCU yonlendirmesi atlandi: $($_.Exception.Message)" } }
+        }
+
+        $hasSyncDict = ($null -ne $sync -and ($sync -is [System.Collections.IDictionary]))
+        $syncDict = if ($hasSyncDict) { [System.Collections.IDictionary]$sync } else { $null }
+        if ($null -ne $syncDict -and $syncDict.Contains('KaanInteractiveUserSid') -and -not [string]::IsNullOrWhiteSpace([string]$syncDict['KaanInteractiveUserSid'])) {
+            $interactiveSid = [string]$syncDict['KaanInteractiveUserSid']
+        } elseif ($global:KaanInteractiveUserSid) {
+            $interactiveSid = [string]$global:KaanInteractiveUserSid
+            if ($null -ne $syncDict) { $syncDict['KaanInteractiveUserSid'] = $interactiveSid }
+        } else {
+            try {
+                $explorerProc = Get-CimInstance Win32_Process -Filter "Name = 'explorer.exe'" -ErrorAction SilentlyContinue | Select-Object -First 1
+                if ($explorerProc) {
+                    $owner = Invoke-CimMethod -InputObject $explorerProc -MethodName GetOwnerSid -ErrorAction SilentlyContinue
+                    if ($owner -and $owner.Sid) {
+                        $interactiveSid = [string]$owner.Sid
+                        $global:KaanInteractiveUserSid = $interactiveSid
+                        if ($null -ne $syncDict) { $syncDict['KaanInteractiveUserSid'] = $interactiveSid }
+                    }
+                }
+            } catch { if (Get-Command Write-KaanUiLog -ErrorAction SilentlyContinue) { Write-KaanUiLog -Level "DEBUG" -Component "RegistryTarget" -Message "Etkilesimli kullanici SID degeri cozulemedi; HKCU yonlendirmesi atlandi: $($_.Exception.Message)" } }
+        }
     }
 
-    if ($normalized -like "HKCU:\*" -and $interactiveSid) {
-        $sub = $normalized -replace '^HKCU:\\?', ''
-        $redirectedPath = "Registry::HKEY_USERS\$interactiveSid\$sub"
+    if ($normalized -match '^HKCU:\\?(.*)$' -and
+        -not [string]::IsNullOrWhiteSpace($interactiveSid) -and
+        ($interactiveSid -ne $currentProcessSid) -and
+        (Test-Path -Path "Registry::HKEY_USERS\$interactiveSid")) {
+        $sub = $Matches[1]
+        $redirectedPath = if ([string]::IsNullOrEmpty($sub)) {
+            "Registry::HKEY_USERS\$interactiveSid"
+        } else {
+            "Registry::HKEY_USERS\$interactiveSid\$sub"
+        }
         return [pscustomobject]@{
             Ok = $true
             OriginalPath = $Path

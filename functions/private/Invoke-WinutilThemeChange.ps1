@@ -1,4 +1,4 @@
-function Invoke-WinutilThemeChange {
+﻿function Invoke-WinutilThemeChange {
     <#
     .SYNOPSIS
         Applies the KaanUtil theme: Auto (follows Windows), Dark or Light.
@@ -35,7 +35,7 @@ function Invoke-WinutilThemeChange {
             [string]$currentTheme
         )
 
-        function Set-ThemeResourceProperty {
+        function Set-WinUtilThemeResourceProperty {
             <#
             .SYNOPSIS
                 Sets a specific UI property in the application's resources.
@@ -100,31 +100,31 @@ function Invoke-WinutilThemeChange {
         foreach ($themeProperty in $themeProperties) {
             # Apply properties that deal with colors
             if ($themeProperty.Name -like "*color*") {
-                Set-ThemeResourceProperty -Name $themeProperty.Name -Value $themeProperty.Value -Type "ColorBrush"
+                Set-WinUtilThemeResourceProperty -Name $themeProperty.Name -Value $themeProperty.Value -Type "ColorBrush"
                 # For certain color properties, also set complementary values (e.g., BorderColor -> CBorderColor) This is required because e.g DropShadowEffect requires a <Color> and not a <SolidColorBrush> object
                 if ($themeProperty.Name -in @("BorderColor", "ButtonBackgroundMouseoverColor")) {
-                    Set-ThemeResourceProperty -Name "C$($themeProperty.Name)" -Value $themeProperty.Value -Type "Color"
+                    Set-WinUtilThemeResourceProperty -Name "C$($themeProperty.Name)" -Value $themeProperty.Value -Type "Color"
                 }
             }
             # Apply corner radius properties
             elseif ($themeProperty.Name -like "*Radius*") {
-                Set-ThemeResourceProperty -Name $themeProperty.Name -Value $themeProperty.Value -Type "CornerRadius"
+                Set-WinUtilThemeResourceProperty -Name $themeProperty.Name -Value $themeProperty.Value -Type "CornerRadius"
             }
             # Apply row height properties
             elseif ($themeProperty.Name -like "*RowHeight*") {
-                Set-ThemeResourceProperty -Name $themeProperty.Name -Value $themeProperty.Value -Type "GridLength"
+                Set-WinUtilThemeResourceProperty -Name $themeProperty.Name -Value $themeProperty.Value -Type "GridLength"
             }
             # Apply thickness or margin properties
             elseif (($themeProperty.Name -like "*Thickness*") -or ($themeProperty.Name -like "*margin")) {
-                Set-ThemeResourceProperty -Name $themeProperty.Name -Value $themeProperty.Value -Type "Thickness"
+                Set-WinUtilThemeResourceProperty -Name $themeProperty.Name -Value $themeProperty.Value -Type "Thickness"
             }
             # Apply font family properties
             elseif ($themeProperty.Name -like "*FontFamily*") {
-                Set-ThemeResourceProperty -Name $themeProperty.Name -Value $themeProperty.Value -Type "FontFamily"
+                Set-WinUtilThemeResourceProperty -Name $themeProperty.Name -Value $themeProperty.Value -Type "FontFamily"
             }
             # Apply any other properties as doubles (numerical values)
             else {
-                Set-ThemeResourceProperty -Name $themeProperty.Name -Value $themeProperty.Value -Type "Double"
+                Set-WinUtilThemeResourceProperty -Name $themeProperty.Name -Value $themeProperty.Value -Type "Double"
             }
         }
     }
@@ -171,9 +171,16 @@ function Invoke-WinutilThemeChange {
         Invoke-WinUtilFontScaling -ScaleFactor $sync.FontScaleFactor
     }
 
+    if ($null -eq $sync -or $null -eq $sync.Form) { return }
+    if ($sync.Form -is [System.Windows.Threading.DispatcherObject] -and (Get-Command -Name 'Test-WinUtilUIAlive' -ErrorAction SilentlyContinue)) {
+        if (-not (Test-WinUtilUIAlive)) { return }
+    }
+
     # Update the theme selector button with the appropriate icon
     $ThemeButton = $sync.Form.FindName("ThemeButton")
-    $ThemeButton.Content = [string]$themeButtonIcon
+    if ($null -ne $ThemeButton) {
+        $ThemeButton.Content = [string]$themeButtonIcon
+    }
 
     # Repaint the native frame for the new theme. Only once the window has compiled its DWM
     # declaration after the first paint: the theme applied at startup must not pay for that.

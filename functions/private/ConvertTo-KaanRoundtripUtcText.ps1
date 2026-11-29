@@ -1,4 +1,4 @@
-function ConvertTo-KaanRoundtripUtcText {
+﻿function ConvertTo-KaanRoundtripUtcText {
     <#
     .SYNOPSIS
         Gives a time stamp read back from JSON as the round-trip ('o') UTC text it was written as.

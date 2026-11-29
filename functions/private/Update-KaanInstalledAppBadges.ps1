@@ -97,8 +97,8 @@ function Get-KaanInstalledAppVersions {
         if ([string]::IsNullOrWhiteSpace($packageId) -or $packageId -eq "na") { continue }
 
         # Kimlik satirin ortasinda, en az iki bosluk ile cevrili gecer.
-        $pattern = "(?im)^\s*(?<name>.+?)\s{2,}$([regex]::Escape($packageId))\s{2,}(?<version>\S+)"
-        $match = [regex]::Match(($lines -join "`n"), $pattern)
+        $pattern = "^\s*(?<name>.+?)\s{2,}$([regex]::Escape($packageId))\s{2,}(?<version>\S+)"
+        $match = [regex]::Match(($lines -join "`n"), $pattern, ([System.Text.RegularExpressions.RegexOptions]::IgnoreCase -bor [System.Text.RegularExpressions.RegexOptions]::Multiline -bor [System.Text.RegularExpressions.RegexOptions]::CultureInvariant))
         if ($match.Success) {
             $versions[[string]$entry.Key] = $match.Groups['version'].Value
         }

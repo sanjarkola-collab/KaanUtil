@@ -159,7 +159,7 @@
                 # can share a leaf name, and the full path is guaranteed unique per group.
                 $leafName = Split-Path -Path $driverFolder -Leaf
                 $dedupKey = $driverFolder
-                $nameMatch = [regex]::Match($leafName, '(?i)^(?<infname>.+)_(?<arch>x86|amd64|arm64|arm|wow)_[0-9a-f]{16}$')
+                $nameMatch = [regex]::Match($leafName, '^(?<infname>.+)_(?<arch>x86|amd64|arm64|arm|wow)_[0-9a-f]{16}$', ([System.Text.RegularExpressions.RegexOptions]::IgnoreCase -bor [System.Text.RegularExpressions.RegexOptions]::CultureInvariant))
                 if ($nameMatch.Success) {
                     $provider = Get-WinUtilISODriverProvider -InfFile $driverFolderGroup.Group[0]
                     $dedupKey = "$($nameMatch.Groups['infname'].Value.ToLowerInvariant())_$($nameMatch.Groups['arch'].Value.ToLowerInvariant())_$provider"

@@ -33,13 +33,20 @@
         return $true
     }
 
+    if (Get-Command Resolve-KaanRegistryTarget -ErrorAction SilentlyContinue) {
+        $target = Resolve-KaanRegistryTarget -Path $Path
+        if ($target -and $target.Ok -and -not [string]::IsNullOrWhiteSpace($target.ResolvedPath)) {
+            $Path = $target.ResolvedPath
+        }
+    }
+
     # Ayni degere yazan diger motorla (Set-WinUtilRegistry) seri hale getirilir.
     return Invoke-KaanGuardedRegistryWrite -Path $Path -Name $Name -Owner $Owner -Write {
         try {
-            if (-not (Test-Path 'HKU:\')) {
+            if (-not (Test-Path -LiteralPath 'HKU:\')) {
                 New-PSDrive -PSProvider Registry -Name HKU -Root HKEY_USERS -ErrorAction SilentlyContinue | Out-Null
             }
-            if (-not (Test-Path 'HKCR:\')) {
+            if (-not (Test-Path -LiteralPath 'HKCR:\')) {
                 New-PSDrive -PSProvider Registry -Name HKCR -Root HKEY_CLASSES_ROOT -ErrorAction SilentlyContinue | Out-Null
             }
 
@@ -63,11 +70,11 @@
                 return $true
             }
 
-            if (-not (Test-Path $Path)) {
+            if (-not (Test-Path -LiteralPath $Path)) {
                 New-Item -Path $Path -Force -ErrorAction Stop | Out-Null
             }
 
-            Set-ItemProperty -Path $Path -Name $Name -Type $Type -Value $Value -Force -ErrorAction Stop | Out-Null
+            Set-ItemProperty -LiteralPath $Path -Name $Name -Type $Type -Value $Value -Force -ErrorAction Stop | Out-Null
             Write-KaanUiLog -Level "SUCCESS" -Component "Registry" -Message "Registry ayarlandı: $Path\$Name = $Value"
             return $true
         } catch {

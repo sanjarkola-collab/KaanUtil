@@ -1,4 +1,4 @@
-function Show-CustomDialog {
+﻿function Show-KaanCustomDialog {
     <#
     .SYNOPSIS
     Displays a custom dialog box with an image, heading, message, and an OK button.
@@ -101,7 +101,14 @@ function Show-CustomDialog {
     # Parameters left out come from the live theme ($sync.Form.Resources); with no form yet
     # (or a headless run) they fall back to the Dark values of config\themes.json. They used to
     # default straight to $sync.Form.Resources, which gave 0 and $null while there was no form.
-    $resources = if ($null -ne $sync -and $null -ne $sync.Form) { $sync.Form.Resources } else { $null }
+    if (Get-Command -Name 'Test-WinUtilUIAlive' -ErrorAction SilentlyContinue) {
+        if (-not (Test-WinUtilUIAlive)) { return $null }
+    } elseif ([System.Threading.Thread]::CurrentThread.GetApartmentState() -ne [System.Threading.ApartmentState]::STA) {
+        return $null
+    }
+
+    $form = if ($null -ne $sync -and ($sync -is [System.Collections.IDictionary])) { $sync['Form'] } else { $null }
+    $resources = if ($null -ne $form -and $null -ne $form.PSObject.Properties['Resources']) { $form.Resources } else { $null }
     $parameterDefaults = @(
         @{ Name = 'Width';                    Key = 'CustomDialogWidth';            Fallback = 450 }
         @{ Name = 'Height';                   Key = 'CustomDialogHeight';           Fallback = 280 }
@@ -330,4 +337,28 @@ function Show-CustomDialog {
 
     # Show the custom dialog
     $dialog.ShowDialog()
+}
+
+function Show-CustomDialog {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$Title,
+        [Parameter(Mandatory = $true)]
+        [string]$Message,
+        [int]$Width = 450,
+        [int]$Height = 280,
+        $BorderBrush,
+        $Background,
+        $Foreground,
+        [string]$FontFamily,
+        $FontSize,
+        $FontWeight,
+        [string]$Image,
+        [switch]$ShowCancelButton,
+        [string]$CancelButtonText = "Cancel",
+        [string]$OKButtonText = "OK",
+        [switch]$EnableScroll
+    )
+    Show-KaanCustomDialog @PSBoundParameters
 }

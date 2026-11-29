@@ -1,4 +1,4 @@
-function Complete-WinUtilPackageRun {
+﻿function Complete-WinUtilPackageRun {
     <#
         .SYNOPSIS
             Reports what a package run actually did and fails the job on unexpected errors

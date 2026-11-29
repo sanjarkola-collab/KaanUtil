@@ -1,4 +1,4 @@
-function Write-WinUtilConsoleProgress {
+﻿function Write-WinUtilConsoleProgress {
     <#
         .SYNOPSIS
             Reports job progress on the console for runs that have no window

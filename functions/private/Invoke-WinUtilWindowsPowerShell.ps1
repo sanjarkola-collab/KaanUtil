@@ -1,4 +1,4 @@
-function Invoke-WinUtilWindowsPowerShell {
+﻿function Invoke-WinUtilWindowsPowerShell {
     <#
 
     .SYNOPSIS

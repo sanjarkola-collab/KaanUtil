@@ -24,6 +24,7 @@
         "WPFDeployCanarySentry" { return "RemoveCanarySentry" }
         { $_ -in @("WPFCrysisKaanSysmon", "WPFCrysisSysmonModular") } { return "UninstallSysmon" }
         "WPFSetKaanWallpaper" { return "ResetWallpaper" }
+        "WPFKaanVpnGuardToggle" { return "UnregisterVpnGuard" }
     }
     return $null
 }

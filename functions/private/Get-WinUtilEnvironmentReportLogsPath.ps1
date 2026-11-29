@@ -1,4 +1,4 @@
-function Get-WinUtilEnvironmentReportLogsPath {
+﻿function Get-WinUtilEnvironmentReportLogsPath {
     <#
     .SYNOPSIS
         Derives the companion logs .txt path from the environment report's JSON save path.

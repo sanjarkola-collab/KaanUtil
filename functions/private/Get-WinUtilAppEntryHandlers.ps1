@@ -1,4 +1,4 @@
-function Get-WinUtilAppEntryHandlers {
+﻿function Get-WinUtilAppEntryHandlers {
     <#
         .SYNOPSIS
             The event handlers shared by every app entry on the Install tab

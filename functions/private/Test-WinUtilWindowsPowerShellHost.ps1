@@ -1,4 +1,4 @@
-function Test-WinUtilWindowsPowerShellHost {
+﻿function Test-WinUtilWindowsPowerShellHost {
     <#
 
     .SYNOPSIS

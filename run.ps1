@@ -1,4 +1,4 @@
-#Requires -Version 5.1
+﻿#Requires -Version 5.1
 <#
 .SYNOPSIS
     KaanUtil Web One-Liner Launcher
@@ -180,7 +180,7 @@ function Invoke-KaanBootstrap {
             }
             $bootstrap = "`$env:KAANUTIL_REF = '$Ref'; " +
                          "[System.Net.ServicePointManager]::SecurityProtocol = 3072; " +
-                         "irm -Uri '$KaanRawBase/run.ps1' -UseBasicParsing -TimeoutSec 60 | iex"
+                         "& ([scriptblock]::Create((irm -Uri '$KaanRawBase/run.ps1' -UseBasicParsing -TimeoutSec 60)))"
             @("-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", "`"& { $bootstrap }`"")
         }
 

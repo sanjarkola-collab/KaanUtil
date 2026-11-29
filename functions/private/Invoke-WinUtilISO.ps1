@@ -55,7 +55,7 @@ function Write-WinUtilISOLog {
         $box = $sync["WPFWin11ISOStatusLog"]
         if ($null -eq $box) { return }
 
-        if ($box.Text -eq "Ready. Please select a Windows 11 ISO to begin.") {
+        if ($box.Text -eq "Ready. Please select a Windows 11 ISO to begin." -or $box.Text -eq "Hazır. Başlamak için lütfen bir Windows 11 ISO dosyası seçin.") {
             $box.Text = $LogLine
         } else {
             $box.Text += "`n$LogLine"
@@ -144,8 +144,12 @@ function Invoke-WinUtilISOBrowse {
 function Invoke-WinUtilISOMountAndVerify {
     $isoPath = $sync["WPFWin11ISOPath"].Text
 
-    if ([string]::IsNullOrWhiteSpace($isoPath) -or $isoPath -eq "No ISO selected...") {
-        Show-WinUtilMessage -Message "Please select an ISO file first." -Title "No ISO Selected" -Button "OK" -Icon "Warning" | Out-Null
+    if ([string]::IsNullOrWhiteSpace($isoPath) -or $isoPath -eq "No ISO selected..." -or $isoPath -eq "ISO seçilmedi...") {
+        Show-WinUtilMessage -Message "Lutfen once bir Windows 11 ISO dosyasi secin." -Title "ISO Secilmedi" -Button "OK" -Icon "Warning" | Out-Null
+        return
+    }
+
+    if (Test-KaanDryRunBlocked -Action "ISO Baglama ve Dogrulama" -Detail $isoPath) {
         return
     }
 
@@ -795,7 +799,16 @@ function Invoke-WinUtilISO {
 
     if (-not [string]::IsNullOrWhiteSpace($IsoPath)) {
         if ($null -ne $sync -and $null -ne $sync["WPFWin11ISOPath"]) {
-            $sync["WPFWin11ISOPath"].Text = $IsoPath
+            if (Get-Command -Name 'Test-WinUtilUIAlive' -ErrorAction SilentlyContinue) {
+                if (Test-WinUtilUIAlive) {
+                    Invoke-WPFUIThread -Parameters @{ TargetPath = $IsoPath } -ScriptBlock {
+                        param($TargetPath)
+                        if ($sync["WPFWin11ISOPath"]) { $sync["WPFWin11ISOPath"].Text = $TargetPath }
+                    }
+                }
+            } else {
+                $sync["WPFWin11ISOPath"].Text = $IsoPath
+            }
         }
         if ($null -ne $sync) {
             $sync["Win11ISOImagePath"] = $IsoPath

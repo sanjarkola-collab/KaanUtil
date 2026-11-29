@@ -1,4 +1,4 @@
-function New-WinUtilSessionState {
+﻿function New-WinUtilSessionState {
     <#
         .SYNOPSIS
             Builds the InitialSessionState every WinUtil runspace is created from
@@ -48,6 +48,27 @@ function New-WinUtilSessionState {
         $initialSessionState.Commands.Add(
             (New-Object System.Management.Automation.Runspaces.SessionStateFunctionEntry -ArgumentList $function.Name, $function.Definition)
         )
+    }
+
+    $builtInAliases = [System.Collections.Generic.HashSet[string]]::new(
+        [string[]]@($initialSessionState.Commands |
+            Where-Object { $_ -is [System.Management.Automation.Runspaces.SessionStateAliasEntry] } |
+            ForEach-Object { $_.Name }),
+        [StringComparer]::OrdinalIgnoreCase
+    )
+
+    foreach ($alias in (Get-ChildItem alias:\)) {
+        if ($builtInAliases.Contains($alias.Name)) {
+            continue
+        }
+
+        try {
+            $initialSessionState.Commands.Add(
+                (New-Object System.Management.Automation.Runspaces.SessionStateAliasEntry -ArgumentList $alias.Name, $alias.Definition)
+            )
+        } catch {
+            Write-Verbose ("SessionState alias '{0}' atlandi: {1}" -f $alias.Name, $_.Exception.Message)
+        }
     }
 
     $sync.SessionState = $initialSessionState

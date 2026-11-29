@@ -1,4 +1,4 @@
-function Set-WinUtilToolTipDuration {
+﻿function Set-WinUtilToolTipDuration {
     <#
         .SYNOPSIS
             Gives tooltips a finite open time, so an open tooltip no longer stops every timer

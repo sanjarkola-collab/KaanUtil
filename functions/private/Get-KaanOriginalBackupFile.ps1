@@ -1,4 +1,4 @@
-function Get-KaanOriginalBackupFile {
+﻿function Get-KaanOriginalBackupFile {
     <#
     .SYNOPSIS
         Bir yedek dizinindeki GERCEK ORIJINAL yedek dosyasini dondurur (en ESKI).
@@ -128,7 +128,8 @@ function Get-KaanTrustedBackupFile {
     )
 
     $roots = [System.Collections.Generic.List[string]]::new()
-    foreach ($root in @((Get-KaanBackupRoot), (Get-KaanLegacyBackupRoot))) {
+    $hardenedRoot = if (Get-Command -Name 'Get-KaanBackupRoot' -ErrorAction SilentlyContinue) { Get-KaanBackupRoot } else { $null }
+    foreach ($root in @($hardenedRoot, (Get-KaanLegacyBackupRoot))) {
         if ([string]::IsNullOrWhiteSpace($root)) { continue }
         $full = [System.IO.Path]::GetFullPath($root).TrimEnd('\')
         if (-not ($roots | Where-Object { [string]::Equals($_, $full, [StringComparison]::OrdinalIgnoreCase) })) { $roots.Add($full) }
@@ -169,7 +170,7 @@ function Save-KaanTrustedBackupFile {
         [string]$Component = "Backup"
     )
 
-    $root = Get-KaanBackupRoot
+    $root = if (Get-Command -Name 'Get-KaanBackupRoot' -ErrorAction SilentlyContinue) { Get-KaanBackupRoot } else { Get-KaanLegacyBackupRoot }
     if ((Set-KaanSecureDirectory -Path $root -Component $Component) -ne $true) {
         throw "Yedek dizini sertlestirilemedi (standart kullanici yazabilir): $root"
     }

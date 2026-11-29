@@ -136,14 +136,16 @@
                                 TokenSet     = $tokenSet
                             }) | Out-Null
                         }
-                    } catch { $null = $_ }
+                    } catch {
+                        Write-Verbose ("AppIcon kayit okunamadi: " + $_.Exception.Message)
+                    }
                 }
             }
         }
 
         $script:KaanAppShortcutIconIndex = $index
         if ($null -ne (Get-Variable -Name sync -Scope Global -ErrorAction SilentlyContinue).Value) {
-            try { $global:sync[$cacheKey] = $index } catch { $null = $_ }
+            try { $global:sync[$cacheKey] = $index } catch { Write-Verbose ("AppIcon onbellek yazilamadi: " + $_.Exception.Message) }
         }
     }
 

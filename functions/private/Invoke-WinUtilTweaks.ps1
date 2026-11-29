@@ -1,4 +1,4 @@
-function Invoke-WinUtilTweaks {
+﻿function Invoke-WinUtilTweaks {
     <#
 
     .SYNOPSIS
@@ -67,23 +67,96 @@ function Invoke-WinUtilTweaks {
         }
     }
     if ($sync.configs.tweaks.$CheckBox.service) {
-        $sync.configs.tweaks.$CheckBox.service | ForEach-Object {
-            $changeservice = $true
+        $safeCheckBox = ($CheckBox -replace '[^A-Za-z0-9_.-]', '_')
+        $serviceStateDir = Join-Path $env:LocalAppData 'winutil\backups'
+        $serviceStatePath = Join-Path $serviceStateDir ("ServiceState_{0}.json" -f $safeCheckBox)
 
-        # The check for !($undo) is required, without it the script will throw an error for accessing unavailable member, which's the 'OriginalService' Property
-            if ($KeepServiceStartup -AND !($undo)) {
-                # Check if the service exists. A typed catch on a missing service named a type
-                # .NET does not have, so a Home edition without CscService aborted the whole batch.
-                $service = Get-Service -Name $psitem.Name -ErrorAction SilentlyContinue
-                if ($null -eq $service) {
-                    Write-Warning "Service $($psitem.Name) was not found."
-                } elseif(!($service.StartType.ToString() -eq $psitem.$($values.OriginalService))) {
-                    $changeservice = $false
+        if ($undo) {
+            $savedServiceStates = @{}
+            if (Test-Path -LiteralPath $serviceStatePath -PathType Leaf) {
+                try {
+                    $parsedStates = @(Get-Content -LiteralPath $serviceStatePath -Raw -Encoding UTF8 | ConvertFrom-Json)
+                    foreach ($st in $parsedStates) {
+                        if ($st -and $st.Name) { $savedServiceStates[[string]$st.Name] = $st }
+                    }
+                } catch {
+                    Write-WinUtilLog -Level "WARN" -Component "Tweaks" -Message "Servis durum yedegi okunamadi ($serviceStatePath): $($_.Exception.Message)"
                 }
             }
 
-            if ($changeservice) {
-                Set-WinUtilService -Name $psitem.Name -StartupType $psitem.$($values.Service)
+            $sync.configs.tweaks.$CheckBox.service | ForEach-Object {
+                $changeservice = $true
+                $targetStartup = $psitem.$($values.Service)
+                if ($savedServiceStates.ContainsKey([string]$psitem.Name)) {
+                    $recorded = $savedServiceStates[[string]$psitem.Name]
+                    if ($recorded.Untouched -eq $true) {
+                        $changeservice = $false
+                        Write-WinUtilLog -Component "Tweaks" -Message "Skipping service $($psitem.Name) on undo because KeepServiceStartup left it untouched."
+                    } elseif (-not [string]::IsNullOrWhiteSpace([string]$recorded.OriginalType)) {
+                        $targetStartup = [string]$recorded.OriginalType
+                    }
+                }
+
+                if ($changeservice) {
+                    Set-WinUtilService -Name $psitem.Name -StartupType $targetStartup
+                }
+            }
+
+            if (Test-Path -LiteralPath $serviceStatePath -PathType Leaf) {
+                Remove-Item -LiteralPath $serviceStatePath -Force -ErrorAction SilentlyContinue
+            }
+        } else {
+            $recordedServiceStates = [System.Collections.Generic.List[object]]::new()
+            $sync.configs.tweaks.$CheckBox.service | ForEach-Object {
+                $changeservice = $true
+                $recordedType = $null
+
+                if ($KeepServiceStartup) {
+                    # Check if the service exists. A typed catch on a missing service named a type
+                    # .NET does not have, so a Home edition without CscService aborted the whole batch.
+                    $service = Get-Service -Name $psitem.Name -ErrorAction SilentlyContinue
+                    if ($null -eq $service) {
+                        Write-Warning "Service $($psitem.Name) was not found."
+                    } else {
+                        $actualStartType = [string]$service.StartType
+                        if (($PSVersionTable.PSVersion.Major -lt 7) -and ($actualStartType -eq "Automatic")) {
+                            $svcReg = "HKLM:\SYSTEM\CurrentControlSet\Services\$($psitem.Name)"
+                            if (Test-Path -LiteralPath $svcReg) {
+                                $delayedProp = Get-ItemProperty -LiteralPath $svcReg -Name "DelayedAutoStart" -ErrorAction SilentlyContinue
+                                if ($null -ne $delayedProp -and [int]$delayedProp.DelayedAutoStart -eq 1) {
+                                    $actualStartType = "AutomaticDelayedStart"
+                                }
+                            }
+                        }
+                        $recordedType = $actualStartType
+                        if (-not ($actualStartType -eq $psitem.$($values.OriginalService))) {
+                            $changeservice = $false
+                        }
+                    }
+                } else {
+                    $recordedType = [string]$psitem.$($values.OriginalService)
+                }
+
+                $recordedServiceStates.Add([pscustomobject]@{
+                    Name         = [string]$psitem.Name
+                    Untouched    = (-not $changeservice)
+                    OriginalType = $recordedType
+                })
+
+                if ($changeservice) {
+                    Set-WinUtilService -Name $psitem.Name -StartupType $psitem.$($values.Service)
+                }
+            }
+
+            if ($recordedServiceStates.Count -gt 0 -and -not (Test-Path -LiteralPath $serviceStatePath -PathType Leaf)) {
+                try {
+                    if (-not (Test-Path -LiteralPath $serviceStateDir -PathType Container)) {
+                        New-Item -Path $serviceStateDir -ItemType Directory -Force | Out-Null
+                    }
+                    $recordedServiceStates | ConvertTo-Json -Depth 3 | Set-Content -LiteralPath $serviceStatePath -Encoding UTF8 -Force
+                } catch {
+                    Write-WinUtilLog -Level "WARN" -Component "Tweaks" -Message "Servis durum yedegi kaydedilemedi ($serviceStatePath): $($_.Exception.Message)"
+                }
             }
         }
     }
@@ -93,6 +166,17 @@ function Invoke-WinUtilTweaks {
             # still marks this tweak and its job as failed.
             try {
                 Set-WinUtilRegistry -Name $psitem.Name -Path $psitem.Path -Type $psitem.Type -Value $psitem.$($values.registry)
+            } catch {
+                if ($_.Exception.Data["WinUtilErrorReported"] -ne $true) {
+                    Write-WinUtilErrorRecord -ErrorRecord $_ -Component "Tweaks" -Context "$action tweak $CheckBox"
+                }
+            }
+        }
+
+        $comboEntries = @($sync.configs.tweaks.$CheckBox.registry | Where-Object { $null -ne $psitem.Values })
+        if ($comboEntries.Count -gt 0 -and $undo) {
+            try {
+                Set-WinUtilRegistryComboState -Registry $comboEntries -Undo
             } catch {
                 if ($_.Exception.Data["WinUtilErrorReported"] -ne $true) {
                     Write-WinUtilErrorRecord -ErrorRecord $_ -Component "Tweaks" -Context "$action tweak $CheckBox"

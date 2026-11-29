@@ -1,4 +1,4 @@
-function Set-WinUtilRegistry {
+﻿function Set-WinUtilRegistry {
     <#
 
     .SYNOPSIS
@@ -28,11 +28,18 @@ function Set-WinUtilRegistry {
     )
 
     try {
-        if(!(Test-Path 'HKU:\')) {New-PSDrive -PSProvider Registry -Name HKU -Root HKEY_USERS -ErrorAction SilentlyContinue | Out-Null}
-        if(!(Test-Path 'HKCR:\')) {New-PSDrive -PSProvider Registry -Name HKCR -Root HKEY_CLASSES_ROOT -ErrorAction SilentlyContinue | Out-Null}
+        if(!(Test-Path -Path 'HKU:\')) {New-PSDrive -PSProvider Registry -Name HKU -Root HKEY_USERS -ErrorAction SilentlyContinue | Out-Null}
+        if(!(Test-Path -Path 'HKCR:\')) {New-PSDrive -PSProvider Registry -Name HKCR -Root HKEY_CLASSES_ROOT -ErrorAction SilentlyContinue | Out-Null}
+
+        if ($Path -match '^(HKCU:|HKEY_CURRENT_USER\\)' -and (Get-Command Resolve-KaanRegistryTarget -ErrorAction SilentlyContinue)) {
+            $target = Resolve-KaanRegistryTarget -Path $Path
+            if ($target -and $target.Ok -and -not [string]::IsNullOrWhiteSpace($target.ResolvedPath)) {
+                $Path = $target.ResolvedPath
+            }
+        }
 
         if ($Value -ne "<RemoveEntry>") {
-            If (!(Test-Path $Path)) {
+            If (!(Test-Path -Path $Path)) {
                 Write-Host "$Path was not found. Creating..."
                 Write-WinUtilLog -Component "Registry" -Message "Creating registry path: $Path"
                 New-Item -Path $Path -Force -ErrorAction Stop | Out-Null
@@ -52,7 +59,7 @@ function Set-WinUtilRegistry {
             # An absent value is already the requested state. Removing it would throw, and
             # creating its key first would leave an empty key behind.
             $existing = $null
-            if (Test-Path $Path) {
+            if (Test-Path -Path $Path) {
                 $existing = Get-ItemProperty -Path $Path -Name $Name -ErrorAction SilentlyContinue
             }
             if ($null -eq $existing) {

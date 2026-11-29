@@ -1,4 +1,4 @@
-function Get-WinUtilSelectedPackages {
+﻿function Get-WinUtilSelectedPackages {
 
      param(
          [Parameter(Mandatory = $true)]
@@ -22,7 +22,7 @@ function Get-WinUtilSelectedPackages {
         Scoop = $packagesScoop
     }
 
-    function Add-PackageId {
+    function Add-WinUtilPackageId {
         param(
             [System.Collections.ArrayList]$Target,
             $PackageId
@@ -41,22 +41,22 @@ function Get-WinUtilSelectedPackages {
         switch ($Preference) {
             "Choco" {
                 if ([string]::IsNullOrWhiteSpace([string]$package.choco) -or $package.choco -eq "na") {
-                    Add-PackageId -Target $packagesWinget -PackageId $package.winget
+                    Add-WinUtilPackageId -Target $packagesWinget -PackageId $package.winget
                 } else {
-                    Add-PackageId -Target $packagesChoco -PackageId $package.choco
+                    Add-WinUtilPackageId -Target $packagesChoco -PackageId $package.choco
                 }
             }
             "Scoop" {
                 if (-not [string]::IsNullOrWhiteSpace([string]$package.scoop) -and $package.scoop -ne "na") {
-                    Add-PackageId -Target $packagesScoop -PackageId $package.scoop
+                    Add-WinUtilPackageId -Target $packagesScoop -PackageId $package.scoop
                 } elseif (-not [string]::IsNullOrWhiteSpace([string]$package.choco) -and $package.choco -ne "na") {
-                    Add-PackageId -Target $packagesScoop -PackageId $package.choco
+                    Add-WinUtilPackageId -Target $packagesScoop -PackageId $package.choco
                 } else {
-                    Add-PackageId -Target $packagesWinget -PackageId $package.winget
+                    Add-WinUtilPackageId -Target $packagesWinget -PackageId $package.winget
                 }
             }
             "Winget" {
-                Add-PackageId -Target $packagesWinget -PackageId $package.winget
+                Add-WinUtilPackageId -Target $packagesWinget -PackageId $package.winget
             }
         }
     }

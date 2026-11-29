@@ -1,4 +1,4 @@
-function Show-WinUtilMessage {
+﻿function Show-WinUtilMessage {
     <#
     .SYNOPSIS
         Shows a KaanUtil message box and returns the selected result.

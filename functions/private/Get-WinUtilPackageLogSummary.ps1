@@ -1,4 +1,4 @@
-function Get-WinUtilPackageLogSummary {
+﻿function Get-WinUtilPackageLogSummary {
     param(
         [Parameter(Mandatory = $true)]
         [object[]]$Packages,

@@ -1,4 +1,4 @@
-function Get-KaanSecureStagingDirectory {
+﻿function Get-KaanSecureStagingDirectory {
     <#
     .SYNOPSIS
         A hardened folder under ProgramData\KaanToolbox for files the elevated app writes and then runs.

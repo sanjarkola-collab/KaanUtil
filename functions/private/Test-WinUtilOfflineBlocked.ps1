@@ -1,4 +1,4 @@
-function Test-WinUtilOfflineBlocked {
+﻿function Test-WinUtilOfflineBlocked {
     <#
     .SYNOPSIS
         Stops an action that needs the internet when KaanUtil is offline, and says so.

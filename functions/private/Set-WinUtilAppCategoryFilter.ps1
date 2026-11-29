@@ -1,4 +1,4 @@
-function Set-WinUtilAppCategoryFilter {
+﻿function Set-WinUtilAppCategoryFilter {
     <#
         .SYNOPSIS
             Applies the Install tab category filter and syncs the chip states to it

@@ -1,4 +1,4 @@
-function Get-KaanAssetPath {
+﻿function Get-KaanAssetPath {
     <#
     .SYNOPSIS
         Resolves a file shipped with KaanUtil (assets, tools, config) to a full path.

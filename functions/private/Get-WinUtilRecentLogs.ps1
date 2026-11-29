@@ -1,4 +1,4 @@
-function Get-WinUtilRecentLogs {
+﻿function Get-WinUtilRecentLogs {
     <#
     .SYNOPSIS
         Concatenates WinUtil session logs from the last N days into a single text blob.

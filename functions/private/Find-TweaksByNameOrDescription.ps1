@@ -27,38 +27,39 @@
     # 1. RESOLVE $SYNC WITH MULTI-LEVEL FALLBACK
     # ------------------------------------------------------------------------------
 
-    if ($null -eq $Sync) {
-        $Sync = $global:sync
-        if ($null -eq $Sync) {
-            $Sync = $script:sync
-        }
-    }
+    $resolvedSync = if (Test-Path 'variable:Sync') { $Sync }
+                    elseif (Test-Path 'variable:global:sync') { $global:sync }
+                    elseif (Test-Path 'variable:script:sync') { $script:sync }
+                    else { $null }
 
     # Validate that $Sync exists and has required structure
-    if ($null -eq $Sync) {
+    if ($null -eq $resolvedSync) {
         # Silent return - function called on every keystroke; no warning spam
         return
     }
+    $Sync = $resolvedSync
 
-    if ($null -eq $Sync.Form) {
+    $form = if ($null -ne $Sync -and ($Sync -is [System.Collections.IDictionary])) { $Sync['Form'] } else { $null }
+    if ($null -eq $form) {
         # Silent return - form not yet initialized
         return
     }
 
     # UI Thread Dispatcher & Shutdown Safety
-    if ($Sync -and $Sync.Form -and $Sync.Form.Dispatcher) {
+    $dispatcher = if ($null -ne $form.PSObject.Properties['Dispatcher']) { $form.Dispatcher } else { $null }
+    if ($null -ne $dispatcher) {
         if (Get-Command -Name 'Test-WinUtilUIAlive' -ErrorAction SilentlyContinue) {
             if (-not (Test-WinUtilUIAlive)) {
                 return
             }
         }
-        if (($Sync.Form.Dispatcher.PSObject.Properties['HasShutdownStarted'] -and $Sync.Form.Dispatcher.HasShutdownStarted) -or
-            ($Sync.Form.Dispatcher.PSObject.Properties['HasShutdownFinished'] -and $Sync.Form.Dispatcher.HasShutdownFinished)) {
+        if (($null -ne $dispatcher.PSObject.Properties['HasShutdownStarted'] -and $dispatcher.HasShutdownStarted) -or
+            ($null -ne $dispatcher.PSObject.Properties['HasShutdownFinished'] -and $dispatcher.HasShutdownFinished)) {
             return
         }
-        if ($Sync.Form.Dispatcher.PSObject.Methods['CheckAccess'] -and -not $Sync.Form.Dispatcher.CheckAccess()) {
+        if ($null -ne $dispatcher.PSObject.Methods['CheckAccess'] -and -not $dispatcher.CheckAccess()) {
             try {
-                $Sync.Form.Dispatcher.Invoke([Action]{
+                $dispatcher.Invoke([Action]{
                     Find-TweaksByNameOrDescription -SearchString $SearchString
                 })
             }
@@ -76,14 +77,15 @@
     # 2. GET REFERENCE TO TWEAKS OR APPX PANEL
     # ------------------------------------------------------------------------------
 
+    $currentTab = if ($null -ne $Sync -and ($Sync -is [System.Collections.IDictionary])) { $Sync['currentTab'] } else { $null }
     $panelName = "tweakspanel"
-    if ($null -ne $Sync.currentTab -and $Sync.currentTab -eq "AppX") {
+    if ($null -ne $currentTab -and $currentTab -eq "AppX") {
         $panelName = "appxpanel"
     }
 
     $tweaksPanel = $null
     try {
-        $tweaksPanel = $Sync.Form.FindName($panelName)
+        $tweaksPanel = $form.FindName($panelName)
     }
     catch {
         # Silent return - panel not found or disposed
@@ -413,6 +415,8 @@
     catch {
         # Silent catch - UI elements may be disposed or in unexpected state
         # Do not log to terminal as this function is called on every keystroke
-        $null = $_
+        Write-Verbose ("Find-TweaksByNameOrDescription UI state warning: " + $_.Exception.Message)
     }
 }
+
+Set-Alias -Name 'Find-WinUtilTweaksByNameOrDescription' -Value 'Find-TweaksByNameOrDescription'

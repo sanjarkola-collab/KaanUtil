@@ -1,4 +1,4 @@
-function Register-WinUtilInputWatch {
+﻿function Register-WinUtilInputWatch {
     <#
         .SYNOPSIS
             Records when the user last did something, so background work can step aside

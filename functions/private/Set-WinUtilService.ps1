@@ -1,4 +1,4 @@
-Function Set-WinUtilService {
+﻿Function Set-WinUtilService {
     <#
 
     .SYNOPSIS
@@ -24,8 +24,24 @@ Function Set-WinUtilService {
 
         # Check if the service exists
         $service = Get-Service -Name $Name -ErrorAction Stop
+        $svcRegPath = "HKLM:\SYSTEM\CurrentControlSet\Services\$Name"
+        $isDelayed = $false
+        if (($PSVersionTable.PSVersion.Major -lt 7) -and (Test-Path -LiteralPath $svcRegPath)) {
+            $delayedProp = Get-ItemProperty -LiteralPath $svcRegPath -Name "DelayedAutoStart" -ErrorAction SilentlyContinue
+            if ($null -ne $delayedProp -and [int]$delayedProp.DelayedAutoStart -eq 1) {
+                $isDelayed = $true
+            }
+        }
 
-        if (($service.PSObject.Properties.Name -contains "StartType") -and ([string]$service.StartType -eq [string]$StartupType) ) {
+        $effectiveStartType = if (($PSVersionTable.PSVersion.Major -lt 7) -and ($service.PSObject.Properties.Name -contains "StartType") -and ([string]$service.StartType -eq "Automatic") -and $isDelayed) {
+            "AutomaticDelayedStart"
+        } elseif ($service.PSObject.Properties.Name -contains "StartType") {
+            [string]$service.StartType
+        } else {
+            ""
+        }
+
+        if ($effectiveStartType -eq [string]$StartupType) {
             Write-Host "Service $Name is already set to $StartupType"
             Write-WinUtilLog -Component "Service" -Message "Service $Name startup type is already $StartupType; no change needed."
             return
@@ -33,12 +49,20 @@ Function Set-WinUtilService {
 
         # Service exists, proceed with changing properties -- while handling auto delayed start for PWSH 5
         if (($PSVersionTable.PSVersion.Major -lt 7) -and ($StartupType -eq "AutomaticDelayedStart")) {
-            sc.exe config $Name start= delayed-auto
-            if ($LASTEXITCODE -ne 0) {
-                throw "sc.exe config failed with exit code $LASTEXITCODE"
+            $service | Set-Service -StartupType Automatic -ErrorAction Stop
+            if (Test-Path -LiteralPath $svcRegPath) {
+                Set-ItemProperty -LiteralPath $svcRegPath -Name "DelayedAutoStart" -Type DWord -Value 1 -Force -ErrorAction Stop
+            } else {
+                sc.exe config $Name start= delayed-auto | Out-Null
+                if ($LASTEXITCODE -ne 0) {
+                    throw "sc.exe config failed with exit code $LASTEXITCODE"
+                }
             }
         } else {
             $service | Set-Service -StartupType $StartupType -ErrorAction Stop
+            if (($PSVersionTable.PSVersion.Major -lt 7) -and ($StartupType -eq "Automatic") -and $isDelayed -and (Test-Path -LiteralPath $svcRegPath)) {
+                Set-ItemProperty -LiteralPath $svcRegPath -Name "DelayedAutoStart" -Type DWord -Value 0 -Force -ErrorAction Stop
+            }
         }
         Write-WinUtilLog -Component "Service" -Message "Service $Name startup type set to $StartupType"
     } catch {

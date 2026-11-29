@@ -1,4 +1,4 @@
-﻿function Initialize-InstallCategoryAppList {
+﻿function Initialize-WPFInstallCategoryAppList {
     <#
         .SYNOPSIS
             Clears the Target Element and sets up a "Loading" message. This is done, because loading of all apps can take a bit of time in some scenarios
@@ -141,3 +141,11 @@
 
         Start-WinUtilInstallAppRendering
     }
+
+function Initialize-InstallCategoryAppList {
+    param(
+        $TargetElement,
+        $Apps
+    )
+    Initialize-WPFInstallCategoryAppList -TargetElement $TargetElement -Apps $Apps
+}

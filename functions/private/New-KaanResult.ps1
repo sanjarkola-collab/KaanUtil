@@ -1,4 +1,4 @@
-function New-KaanResult {
+﻿function New-KaanResult {
     <#
     .SYNOPSIS
         Creates a standardized KaanUtil operation result object conforming to the enterprise contract.

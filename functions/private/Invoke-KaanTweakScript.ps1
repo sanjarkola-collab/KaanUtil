@@ -1,4 +1,4 @@
-function Invoke-KaanTweakScript {
+﻿function Invoke-KaanTweakScript {
     <#
     .SYNOPSIS
         Runs one InvokeScript/UndoScript text from a config entry and reports whether it worked.

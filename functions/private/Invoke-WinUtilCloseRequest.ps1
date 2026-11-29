@@ -1,4 +1,4 @@
-function Invoke-WinUtilCloseRequest {
+﻿function Invoke-WinUtilCloseRequest {
     <#
         .SYNOPSIS
             Asks what to do about work that is still running when the window is closed
