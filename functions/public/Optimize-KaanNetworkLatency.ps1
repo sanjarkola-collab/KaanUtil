@@ -66,11 +66,27 @@
             $tcpBundle   = @(foreach ($n in @('TcpAckFrequency', 'TCPNoDelay', 'TcpDelAckTicks')) { @{ PathPattern = $tcpPattern; Name = $n; Type = 'DWord' } })
             $nicBundle   = @(foreach ($n in @('*EEE', 'EnableGreenEthernet', 'PowerSaveMode')) { @{ PathPattern = $nicPattern; Name = $n; Type = 'String' } })
         }
-        foreach ($bundle in @($mmcssBundle, $tcpBundle, $nicBundle)) {
+        foreach ($bundle in @($tcpBundle, $nicBundle)) {
             $restored = Restore-KaanPolicyBundle -BundleName $bundle -Values $bundleDefinitions[$bundle] -Component "Network" -DryRun:$isDryRun
             if ($restored -is [bool] -and -not $restored) { $allOk = $false }
         }
+        $hasMmcssResp = [bool](Get-Command Set-KaanMmcssResponsiveness -ErrorAction SilentlyContinue)
+        $hasFgPrio    = [bool](Get-Command Set-KaanForegroundPriority -ErrorAction SilentlyContinue)
+        if ($hasMmcssResp -and $hasFgPrio) {
+            if (Test-KaanActionFailed (Set-KaanMmcssResponsiveness -Undo -DryRun:$isDryRun)) { $allOk = $false }
+            if (Test-KaanActionFailed (Set-KaanForegroundPriority -Undo -DryRun:$isDryRun)) { $allOk = $false }
+        } else {
+            if (Get-Command Restore-KaanPolicyBundle -ErrorAction SilentlyContinue) {
+                $restoredMmcss = Restore-KaanPolicyBundle -BundleName $mmcssBundle -Values $mmcssValues -Component "Network" -DryRun:$isDryRun
+                if ($restoredMmcss -is [bool] -and -not $restoredMmcss) { $allOk = $false }
+            }
+        }
         if (-not (Restore-KaanMmcssTuning -DryRun:$isDryRun)) { $allOk = $false }
+        foreach ($subUndo in @('Set-KaanTcpGlobalTuning', 'Set-KaanTcpCongestionProvider', 'Set-KaanNicLatencyTuning')) {
+            if (Get-Command $subUndo -ErrorAction SilentlyContinue) {
+                if (Test-KaanActionFailed (& $subUndo -Undo -DryRun:$isDryRun)) { $allOk = $false }
+            }
+        }
 
         # RSS de geri alinir. Onceki surumde bu ADIM YOKTU: uygulama tarafi
         # Set-NetAdapterRss ile taban islemciyi CPU 2'ye tasiyor, geri alma
@@ -167,10 +183,21 @@
     }
 
     # =========================================================================
-    #  2. MMCSS  (PLACEBO.md ile hizali degerler; $mmcssValues yukarida)
+    #  2. MMCSS & On Plan Onceligi (Set-KaanMmcssResponsiveness / Set-KaanForegroundPriority)
     # =========================================================================
-    if (Test-KaanActionFailed (Set-KaanPolicyBundle -BundleName $mmcssBundle -Values $mmcssValues -Component "Network" -DryRun:$isDryRun)) {
-        $failedSteps.Add("MMCSS")
+    $hasMmcssResp = [bool](Get-Command Set-KaanMmcssResponsiveness -ErrorAction SilentlyContinue)
+    $hasFgPrio    = [bool](Get-Command Set-KaanForegroundPriority -ErrorAction SilentlyContinue)
+    if ($hasMmcssResp -and $hasFgPrio) {
+        if (Test-KaanActionFailed (Set-KaanMmcssResponsiveness -DryRun:$isDryRun)) {
+            $failedSteps.Add("MMCSS")
+        }
+        if (Test-KaanActionFailed (Set-KaanForegroundPriority -DryRun:$isDryRun)) {
+            $failedSteps.Add("Win32PrioritySeparation")
+        }
+    } else {
+        if (Test-KaanActionFailed (Set-KaanPolicyBundle -BundleName $mmcssBundle -Values $mmcssValues -Component "Network" -DryRun:$isDryRun)) {
+            $failedSteps.Add("MMCSS")
+        }
     }
     # Games gorev profilinin tek sahibi Set-KaanMmcssTuning
     if ($OptimizeMmmssGaming) {

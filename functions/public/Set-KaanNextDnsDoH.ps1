@@ -9,7 +9,7 @@
     #>
     [CmdletBinding()]
     param(
-        [ValidateSet("NextDNS")][string]$Provider = "NextDNS",
+        [ValidateSet("NextDNS", "Cloudflare", "Quad9")][string]$Provider = "NextDNS",
         [ValidatePattern('^[A-Za-z0-9_-]{1,64}$')][string]$ProfileId = "23eaec",
         [ValidateSet(2, 3)][int]$DoHPolicy = 2,
         [bool]$AllowFallbackToUdp = $true,
@@ -93,7 +93,8 @@
     }
 
     try {
-        $adapters = @(Get-NetAdapter -Physical -ErrorAction Stop | Where-Object { $_.Status -eq "Up" })
+        $hasVpnFilter = $null -ne (Get-Command -Name 'Test-KaanVpnOrVirtualAdapter' -ErrorAction SilentlyContinue)
+        $adapters = @(Get-NetAdapter -Physical -ErrorAction Stop | Where-Object { $_.Status -eq "Up" -and (-not $hasVpnFilter -or -not (Test-KaanVpnOrVirtualAdapter -Adapter $_)) })
         if ($adapters.Count -eq 0) { throw "Etkin fiziksel ag bagdastiricisi bulunamadi." }
 
         if ($StrictNoLeak -or $SaveState) {
@@ -134,8 +135,12 @@
             Write-Host " -> [OK] DNS atandi: $($adapter.Name)" -ForegroundColor Green
         }
 
-        $registryResult = Set-KaanRegistry -Path "HKLM:\SOFTWARE\Policies\Microsoft\Windows NT\DNSClient" -Name "DoHPolicy" -Type "DWord" -Value $DoHPolicy
-        if ($registryResult -is [bool] -and -not $registryResult) { throw "Windows DoH politikasi yazilamadi." }
+        if ($dohCmd) {
+            $registryResult = Set-KaanRegistry -Path "HKLM:\SOFTWARE\Policies\Microsoft\Windows NT\DNSClient" -Name "DoHPolicy" -Type "DWord" -Value $DoHPolicy
+            if ($registryResult -is [bool] -and -not $registryResult) { throw "Windows DoH politikasi yazilamadi." }
+        } else {
+            Write-KaanUiLog -Level "WARN" -Component "DNS" -Message "Windows 10 / eski surumde DoHPolicy kaydi yazilmadi; yalnizca duz DNS adresleri uygulandi."
+        }
 
         if ($ConfigureBrowsers) {
             $browserDohMode = if ($DoHPolicy -eq 3 -and -not $AllowFallbackToUdp) { "secure" } else { "automatic" }

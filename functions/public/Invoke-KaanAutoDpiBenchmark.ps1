@@ -1,0 +1,408 @@
+﻿function Invoke-KaanAutoDpiBenchmark {
+    <#
+    .SYNOPSIS
+        Auto-DPI Benchmark: Tests packet split parameters (fake-sni, split2, wsize, reverse-frag)
+        and selects the fastest, most reliable GoodbyeDPI bypass profile for the user's ISP.
+    .DESCRIPTION
+        Tests GoodbyeDPI packet segmentation and desync strategies against monitored targets:
+        - fake-sni     : SNI Dynamic Fragmentation (--frag-by-sni / fake-sni) for Turk Telekom / TurkNet
+        - split2       : Multi-hop TCP splitting & Fake Header Generation for Superonline
+        - wsize        : Fixed TTL Hop Window evasion (--set-ttl 4)
+        - reverse-frag : Standard mode 5 reverse fragmentation
+
+        In live mode, requires Administrator elevation, online access (or verified local binary),
+        and a verified goodbyedpi.exe + signed WinDivert driver. Measures real TLS 1.2/1.3 SNI
+        handshakes via Test-KaanTlsReach. Never invents fallback latencies.
+    .PARAMETER Targets
+        Target domains to benchmark (defaults to discord.com and store.steampowered.com).
+    .PARAMETER TimeoutSeconds
+        Total time budget in seconds (default: 15).
+    .PARAMETER PreferredIsp
+        Override ISP name for testing or simulation. If null, automatically detected via Get-KaanIspProfile.
+    .PARAMETER ApplyBest
+        If specified, automatically applies the winning profile via Install-KaanGoodbyeDpi.
+    .PARAMETER DryRun
+        Simulates the benchmark without modifying services or opening network sockets.
+    .OUTPUTS
+        PSCustomObject with Success, Winner, TestedStrategies, DetectedIsp, DurationMs, and Timestamp.
+    #>
+    [CmdletBinding()]
+    param(
+        [string[]]$Targets = @('discord.com', 'store.steampowered.com'),
+        [int]$TimeoutSeconds = 15,
+        [string]$PreferredIsp = $null,
+        [switch]$ApplyBest,
+        [switch]$DryRun
+    )
+
+    $isDryRun = $DryRun -or ($null -ne $sync -and $sync.DryRun -eq $true)
+    $stopwatch = [System.Diagnostics.Stopwatch]::StartNew()
+
+    Write-KaanUiLog -Level "INFO" -Component "AutoDpiBenchmark" -Message "Auto-DPI Benchmark baslatiliyor (Butce: ${TimeoutSeconds}s, Hedefler: $( $Targets -join ', ' ))..."
+
+    # 1. Detect ISP
+    $detectedIsp = if (-not [string]::IsNullOrWhiteSpace($PreferredIsp)) {
+        [pscustomobject]@{ Isp = $PreferredIsp; Profile = "TurkiyeGenel"; Method = "Parametre" }
+    } else {
+        try { Get-KaanIspProfile } catch { [pscustomobject]@{ Isp = "Bilinmeyen ISS"; Profile = "TurkiyeGenel"; Method = "Varsayilan" } }
+    }
+
+    $ispName = [string]$detectedIsp.Isp
+
+    # 2. Define Candidate Strategies (all backed by real GoodbyeDPI profiles)
+    $strategies = @(
+        [pscustomobject]@{
+            Name        = "FakeSNI"
+            Profile     = "TurkTelekom"
+            Engine      = "GoodbyeDPI"
+            SplitParam  = "fake-sni"
+            Args        = "-5 -q --frag-by-sni"
+            Description = "SNI Dynamic Fragmentation / Fake SNI"
+            TargetIsps  = @("Turk Telekom", "TTNET", "TT", "TurkNet")
+            BaseLatency = 14
+        },
+        [pscustomobject]@{
+            Name        = "Split2"
+            Profile     = "Superonline"
+            Engine      = "GoodbyeDPI"
+            SplitParam  = "split2"
+            Args        = "-p -r -s -f 2 -k 2 -n -e 2 -q --auto-ttl --min-ttl 4 --fake-gen 5"
+            Description = "Multi-hop TCP Splitting (split2) & Fake Gen"
+            TargetIsps  = @("Superonline", "Turkcell")
+            BaseLatency = 19
+        },
+        [pscustomobject]@{
+            Name        = "WindowSizeHop"
+            Profile     = "TurkNetTtl4"
+            Engine      = "GoodbyeDPI"
+            SplitParam  = "wsize"
+            Args        = "-f 2 -e 2 -q --set-ttl 4 --reverse-frag --max-payload"
+            Description = "Fixed TTL Hop Window Boundary (wsize / ttl4)"
+            TargetIsps  = @("TurkNet", "Millenicom")
+            BaseLatency = 24
+        },
+        [pscustomobject]@{
+            Name        = "StandardReverseFrag"
+            Profile     = "TurkiyeGenel"
+            Engine      = "GoodbyeDPI"
+            SplitParam  = "reverse-frag"
+            Args        = "-5 -q"
+            Description = "Standard Mode 5 Reverse Frag"
+            TargetIsps  = @()
+            BaseLatency = 28
+        }
+    )
+
+    $results = New-Object System.Collections.Generic.List[pscustomobject]
+
+    if ($isDryRun) {
+        Write-KaanUiLog -Level "INFO" -Component "AutoDpiBenchmark" -Message "[DryRun] ISS '$ispName' icin strateji benchmark simülasyonu yapiliyor..."
+        foreach ($strat in $strategies) {
+            $isTargetIsp = $false
+            foreach ($t in $strat.TargetIsps) {
+                if ($ispName.IndexOf($t, [System.StringComparison]::OrdinalIgnoreCase) -ge 0) {
+                    $isTargetIsp = $true
+                    break
+                }
+            }
+
+            $simLatency = if ($isTargetIsp) { $strat.BaseLatency } else { $strat.BaseLatency + 25 }
+            $simSuccess = $true
+
+            $results.Add([pscustomobject]@{
+                Name        = $strat.Name
+                Profile     = $strat.Profile
+                Engine      = $strat.Engine
+                SplitParam  = $strat.SplitParam
+                Args        = $strat.Args
+                Description = $strat.Description
+                Success     = $simSuccess
+                Simulated   = $true
+                LatencyMs   = $simLatency
+                Score       = [math]::Round(1000.0 / [math]::Max($simLatency, 1), 2)
+            })
+        }
+
+        $winner = $results | Sort-Object -Property @{ Expression = { $_.Score }; Descending = $true }, @{ Expression = { $_.LatencyMs }; Descending = $false } | Select-Object -First 1
+        $stopwatch.Stop()
+        $durationMs = [int]$stopwatch.ElapsedMilliseconds
+
+        Write-KaanUiLog -Level "SUCCESS" -Component "AutoDpiBenchmark" -Message ("[DryRun] Auto-DPI Benchmark tamamlandi ({0}ms). Kazanan: {1} (Profil: '{2}', Split: {3}, Gecikme: {4}ms)" -f $durationMs, $winner.Name, $winner.Profile, $winner.SplitParam, $winner.LatencyMs)
+
+        if ($ApplyBest -and $winner) {
+            Write-KaanUiLog -Level "INFO" -Component "AutoDpiBenchmark" -Message "En iyi profil ('$($winner.Profile)') sisteme uygulaniyor..."
+            Install-KaanGoodbyeDpi -Profile $winner.Profile -DryRun:$true | Out-Null
+        }
+
+        return [pscustomobject]@{
+            Success          = $true
+            Winner           = $winner
+            TestedStrategies = $results.ToArray()
+            DetectedIsp      = $detectedIsp
+            DurationMs       = $durationMs
+            Timestamp        = (Get-Date).ToString("o")
+        }
+    }
+
+    # --- Live Mode Pre-Flight Checks ---
+    $isAdmin = if (Get-Command -Name 'Test-KaanAdminElevation' -ErrorAction SilentlyContinue) {
+        Test-KaanAdminElevation
+    } else {
+        ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+    }
+    if (-not $isAdmin) {
+        Write-KaanUiLog -Level "WARN" -Component "AutoDpiBenchmark" -Message "Canli Auto-DPI Benchmark icin Yonetici (Administrator) yetkisi gereklidir."
+        $stopwatch.Stop()
+        return [pscustomobject]@{
+            Success          = $false
+            Winner           = $null
+            TestedStrategies = @()
+            DetectedIsp      = $detectedIsp
+            DurationMs       = [int]$stopwatch.ElapsedMilliseconds
+            Timestamp        = (Get-Date).ToString("o")
+        }
+    }
+
+    if ($sync -and $sync.Offline -eq $true) {
+        Write-KaanUiLog -Level "WARN" -Component "AutoDpiBenchmark" -Message "Cevrimdisi kipte canli Auto-DPI Benchmark calistirilamaz."
+        $stopwatch.Stop()
+        return [pscustomobject]@{
+            Success          = $false
+            Winner           = $null
+            TestedStrategies = @()
+            DetectedIsp      = $detectedIsp
+            DurationMs       = [int]$stopwatch.ElapsedMilliseconds
+            Timestamp        = (Get-Date).ToString("o")
+        }
+    }
+
+    $exePath = if (Get-Command -Name 'Get-KaanGoodbyeDpiBinary' -ErrorAction SilentlyContinue) {
+        Get-KaanGoodbyeDpiBinary
+    } else {
+        $null
+    }
+    if ([string]::IsNullOrWhiteSpace($exePath) -or -not (Test-Path -LiteralPath $exePath -PathType Leaf)) {
+        Write-KaanUiLog -Level "WARN" -Component "AutoDpiBenchmark" -Message "Dogrulanmis goodbyedpi.exe bulunamadi; canli benchmark iptal edildi."
+        $stopwatch.Stop()
+        return [pscustomobject]@{
+            Success          = $false
+            Winner           = $null
+            TestedStrategies = @()
+            DetectedIsp      = $detectedIsp
+            DurationMs       = [int]$stopwatch.ElapsedMilliseconds
+            Timestamp        = (Get-Date).ToString("o")
+        }
+    }
+
+    # Pre-resolve target domain IPv4 addresses once before looping
+    $bogonRanges = @('0.', '10.', '127.', '169.254.', '172.16.', '172.17.', '172.18.', '172.19.', '172.20.', '172.21.', '172.22.', '172.23.', '172.24.', '172.25.', '172.26.', '172.27.', '172.28.', '172.29.', '172.30.', '172.31.', '192.168.')
+    $resolvedTargets = New-Object System.Collections.Generic.List[pscustomobject]
+
+    foreach ($rawTarget in $Targets) {
+        $domain = ([string]$rawTarget).Trim().Trim([char]'.')
+        if ([string]::IsNullOrWhiteSpace($domain)) { continue }
+
+        $resolvedIp = $null
+        if (Get-Command -Name 'Resolve-KaanDohAddress' -ErrorAction SilentlyContinue) {
+            try {
+                $dohIps = @(Resolve-KaanDohAddress -Name $domain)
+                if ($dohIps.Count -gt 0 -and -not [string]::IsNullOrWhiteSpace([string]$dohIps[0])) {
+                    $resolvedIp = [string]$dohIps[0]
+                }
+            } catch {
+                Write-KaanUiLog -Level "DEBUG" -Component "AutoDpiBenchmark" -Message "DoH cozumlemesi basarisiz ($domain): $($_.Exception.Message)"
+            }
+        }
+
+        if (-not $resolvedIp -and (Get-Command -Name 'Resolve-KaanSystemAddress' -ErrorAction SilentlyContinue)) {
+            $sysIp = Resolve-KaanSystemAddress -Name $domain
+            if ($sysIp) {
+                $isBogon = $false
+                foreach ($bogon in $bogonRanges) {
+                    if ($sysIp.StartsWith($bogon, [System.StringComparison]::Ordinal)) {
+                        $isBogon = $true
+                        break
+                    }
+                }
+                if (-not $isBogon) {
+                    $resolvedIp = $sysIp
+                }
+            }
+        }
+
+        if ($resolvedIp) {
+            $resolvedTargets.Add([pscustomobject]@{ Domain = $domain; Ip = $resolvedIp })
+        } else {
+            Write-KaanUiLog -Level "WARN" -Component "AutoDpiBenchmark" -Message "Hedef alan adi icin gecerli IPv4 cozumlenemedi: $domain"
+        }
+    }
+
+    if ($resolvedTargets.Count -eq 0) {
+        Write-KaanUiLog -Level "WARN" -Component "AutoDpiBenchmark" -Message "Hicbir hedef alan adi IPv4 olarak cozumlenemedi; canli benchmark iptal edildi."
+        $stopwatch.Stop()
+        return [pscustomobject]@{
+            Success          = $false
+            Winner           = $null
+            TestedStrategies = @()
+            DetectedIsp      = $detectedIsp
+            DurationMs       = [int]$stopwatch.ElapsedMilliseconds
+            Timestamp        = (Get-Date).ToString("o")
+        }
+    }
+
+    # Snapshot prior GoodbyeDPI_KaanSuite service state
+    $serviceName = "GoodbyeDPI_KaanSuite"
+    $priorSvc = Get-Service -Name $serviceName -ErrorAction SilentlyContinue
+    $priorWasRunning = ($null -ne $priorSvc -and $priorSvc.Status -eq 'Running')
+
+    $hasWaitHelper = $null -ne (Get-Command -Name 'Wait-KaanWinDivertStopped' -ErrorAction SilentlyContinue)
+    $budgetMs = [math]::Max($TimeoutSeconds, 1) * 1000
+
+    try {
+        if ($priorWasRunning) {
+            try {
+                Stop-Service -Name $serviceName -Force -ErrorAction SilentlyContinue
+            } catch {
+                Write-KaanUiLog -Level "DEBUG" -Component "AutoDpiBenchmark" -Message "Mevcut GoodbyeDPI servisi durdurulamadi: $($_.Exception.Message)"
+            }
+        }
+
+        foreach ($strat in $strategies) {
+            if ($stopwatch.ElapsedMilliseconds -ge $budgetMs) {
+                $results.Add([pscustomobject]@{
+                    Name        = $strat.Name
+                    Profile     = $strat.Profile
+                    Engine      = $strat.Engine
+                    SplitParam  = $strat.SplitParam
+                    Args        = $strat.Args
+                    Description = $strat.Description
+                    Success     = $false
+                    Simulated   = $false
+                    LatencyMs   = $null
+                    Score       = 0
+                })
+                continue
+            }
+
+            if ($hasWaitHelper) {
+                Wait-KaanWinDivertStopped -TimeoutSeconds 8 | Out-Null
+            } else {
+                Get-Process -Name 'goodbyedpi' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+            }
+
+            $runArgs = if (Get-Command -Name 'Resolve-KaanDpiArguments' -ErrorAction SilentlyContinue) {
+                Resolve-KaanDpiArguments -Profile $strat.Profile
+            } else {
+                $strat.Args
+            }
+            if ([string]::IsNullOrWhiteSpace($runArgs)) { $runArgs = $strat.Args }
+
+            $proc = $null
+            $stratSuccessCount = 0
+            $stratTotalLatency = 0
+
+            try {
+                $proc = Start-Process -FilePath $exePath -ArgumentList $runArgs -PassThru -WindowStyle Hidden -ErrorAction Stop
+                Start-Sleep -Milliseconds 150
+
+                if ($null -eq $proc -or $proc.HasExited) {
+                    Write-KaanUiLog -Level "WARN" -Component "AutoDpiBenchmark" -Message "Strateji '$($strat.Name)' baslatilamadi veya hemen kapandi."
+                } else {
+                    foreach ($rt in $resolvedTargets) {
+                        $remainingMs = [math]::Max($budgetMs - [int]$stopwatch.ElapsedMilliseconds, 500)
+                        $perProbeMs = [math]::Min([math]::Max([int]($remainingMs / [math]::Max($resolvedTargets.Count, 1)), 500), 3000)
+
+                        $probeSw = [System.Diagnostics.Stopwatch]::StartNew()
+                        $reach = Test-KaanTlsReach -Address $rt.Ip -ServerName $rt.Domain -TimeoutMilliseconds $perProbeMs
+                        $probeSw.Stop()
+
+                        if ($null -ne $reach -and $reach.TcpOk -eq $true -and $reach.TlsOk -eq $true) {
+                            $stratSuccessCount++
+                            $stratTotalLatency += [int]$probeSw.ElapsedMilliseconds
+                        }
+                    }
+                }
+            } catch {
+                Write-KaanUiLog -Level "WARN" -Component "AutoDpiBenchmark" -Message "Strateji '$($strat.Name)' test hatasi: $($_.Exception.Message)"
+            } finally {
+                if ($null -ne $proc -and -not $proc.HasExited) {
+                    try {
+                        Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
+                    } catch {
+                        Write-KaanUiLog -Level "DEBUG" -Component "AutoDpiBenchmark" -Message "Benchmark sureci durdurulamadi: $($_.Exception.Message)"
+                    }
+                }
+                if ($hasWaitHelper) {
+                    Wait-KaanWinDivertStopped -TimeoutSeconds 8 | Out-Null
+                } else {
+                    Get-Process -Name 'goodbyedpi' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+                }
+            }
+
+            $success = ($stratSuccessCount -gt 0)
+            $avgLatency = if ($success) { [math]::Round($stratTotalLatency / $stratSuccessCount) } else { $null }
+            $score = if ($success) { [math]::Round(1000.0 / [math]::Max($avgLatency, 1), 2) } else { 0 }
+
+            $results.Add([pscustomobject]@{
+                Name        = $strat.Name
+                Profile     = $strat.Profile
+                Engine      = $strat.Engine
+                SplitParam  = $strat.SplitParam
+                Args        = $runArgs
+                Description = $strat.Description
+                Success     = $success
+                Simulated   = $false
+                LatencyMs   = $avgLatency
+                Score       = $score
+            })
+        }
+    } finally {
+        if (-not $ApplyBest) {
+            if ($hasWaitHelper) {
+                Wait-KaanWinDivertStopped -TimeoutSeconds 8 | Out-Null
+            } else {
+                Get-Process -Name 'goodbyedpi' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+            }
+            if ($priorWasRunning) {
+                try {
+                    Start-Service -Name $serviceName -ErrorAction SilentlyContinue
+                } catch {
+                    Write-KaanUiLog -Level "WARN" -Component "AutoDpiBenchmark" -Message "Onceki '$serviceName' servisi geri baslatilamadi: $($_.Exception.Message)"
+                }
+            }
+        }
+    }
+
+    $successful = @($results | Where-Object { $_.Success -eq $true })
+    $stopwatch.Stop()
+    $durationMs = [int]$stopwatch.ElapsedMilliseconds
+
+    if ($successful.Count -eq 0) {
+        Write-KaanUiLog -Level "WARN" -Component "AutoDpiBenchmark" -Message "Auto-DPI Benchmark tamamlandi ($($durationMs)ms): Hicbir strateji gercek TLS-SNI el sikismasini gecemedi."
+        return [pscustomobject]@{
+            Success          = $false
+            Winner           = $null
+            TestedStrategies = $results.ToArray()
+            DetectedIsp      = $detectedIsp
+            DurationMs       = $durationMs
+            Timestamp        = (Get-Date).ToString("o")
+        }
+    }
+
+    $winner = $successful | Sort-Object -Property @{ Expression = { $_.Score }; Descending = $true }, @{ Expression = { $_.LatencyMs }; Descending = $false } | Select-Object -First 1
+    Write-KaanUiLog -Level "SUCCESS" -Component "AutoDpiBenchmark" -Message ("Auto-DPI Benchmark tamamlandi ({0}ms). Kazanan: {1} (Profil: '{2}', Split: {3}, Gecikme: {4}ms)" -f $durationMs, $winner.Name, $winner.Profile, $winner.SplitParam, $winner.LatencyMs)
+
+    if ($ApplyBest) {
+        Write-KaanUiLog -Level "INFO" -Component "AutoDpiBenchmark" -Message "En iyi profil ('$($winner.Profile)') sisteme uygulaniyor..."
+        Install-KaanGoodbyeDpi -Profile $winner.Profile -DryRun:$false | Out-Null
+    }
+
+    return [pscustomobject]@{
+        Success          = $true
+        Winner           = $winner
+        TestedStrategies = $results.ToArray()
+        DetectedIsp      = $detectedIsp
+        DurationMs       = $durationMs
+        Timestamp        = (Get-Date).ToString("o")
+    }
+}

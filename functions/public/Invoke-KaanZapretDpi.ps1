@@ -19,19 +19,11 @@
 
     foreach ($ep in $endpoints) {
         $accessible = $false
-        $tcp = New-Object System.Net.Sockets.TcpClient
         try {
-            $asyncResult = $tcp.BeginConnect($ep.Host, $ep.Port, $null, $null)
-            $wait = $asyncResult.AsyncWaitHandle.WaitOne([TimeSpan]::FromSeconds($TimeoutSeconds))
-            if ($wait -and $tcp.Connected) {
-                $tcp.EndConnect($asyncResult)
-                $accessible = $true
-            }
+            $reach = Test-KaanTlsReach -Address $ep.Host -ServerName $ep.Host -TimeoutMilliseconds ([math]::Max($TimeoutSeconds, 1) * 1000)
+            $accessible = ($null -ne $reach -and $reach.TcpOk -eq $true -and $reach.TlsOk -eq $true)
         } catch {
             $accessible = $false
-        } finally {
-            $tcp.Close()
-            $tcp.Dispose()
         }
 
         $results.Add([pscustomobject]@{
@@ -129,10 +121,7 @@ function Invoke-KaanZapretDpi {
     # Auto-Fallback Strategy Matrix
     $autoFallbackDetected = $null
     if ($Profile -eq 'Auto-Fallback') {
-        Write-KaanUiLog -Level "INFO" -Component "ZapretDPI" -Message "Auto-Fallback Strateji Matrisi devreye aliniyor..."
-        # Strategy A: GoodbyeDPI (-9 --fake-gen 29 --fake-from-hex)
-        # Strategy B: Zapret NFQWS (--wf-raw=40 --dpi-desync=fake,split2 --dpi-desync-autottl=2)
-        # Strategy C: NextDNS DoH Encrypted Resolver (Profile: 23eaec)
+        Write-KaanUiLog -Level "INFO" -Component "ZapretDPI" -Message "Auto-Fallback ISS tespiti devreye aliniyor..."
         if (Get-Command -Name Get-KaanIspProfile -ErrorAction SilentlyContinue) {
             $autoFallbackDetected = Get-KaanIspProfile
             Write-KaanUiLog -Level "SUCCESS" -Component "ZapretDPI" -Message ("Auto-Fallback gercek ISS tespiti: {0} -> GoodbyeDPI '{1}' ({2})" -f $autoFallbackDetected.Isp, $autoFallbackDetected.Profile, $autoFallbackDetected.Method)

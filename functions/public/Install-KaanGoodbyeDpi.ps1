@@ -57,23 +57,25 @@
 
         if ($existingHash -eq $expectedExeHash) {
             # BYOVD Korumasi: WinDivert surucusu ve DLL dosyalarinin varligini ve dijital imzasini dogrula
-            $divertSys = Join-Path $installDir "WinDivert64.sys"
-            $divertDll = Join-Path $installDir "WinDivert.dll"
+            $sysFileName = if ($arch -eq 'x86_64') { 'WinDivert64.sys' } else { 'WinDivert32.sys' }
+            $divertSys = Join-Path $InstallDir $sysFileName
+            $divertDll = Join-Path $InstallDir "WinDivert.dll"
             $driversValid = $true
-            if (Test-Path -LiteralPath $divertSys) {
+            if (-not (Test-Path -LiteralPath $divertSys -PathType Leaf) -or -not (Test-Path -LiteralPath $divertDll -PathType Leaf)) {
+                $driversValid = $false
+            } else {
                 $sysSig = try { (Get-AuthenticodeSignature -LiteralPath $divertSys -ErrorAction SilentlyContinue).Status } catch { 'Unknown' }
-                if ($sysSig -ne 'Valid') { $driversValid = $false }
-            }
-            if (Test-Path -LiteralPath $divertDll) {
                 $dllSig = try { (Get-AuthenticodeSignature -LiteralPath $divertDll -ErrorAction SilentlyContinue).Status } catch { 'Unknown' }
-                if ($dllSig -ne 'Valid') { $driversValid = $false }
+                if ($sysSig -ne 'Valid' -or ($dllSig -ne 'Valid' -and $dllSig -ne 'NotSigned')) {
+                    $driversValid = $false
+                }
             }
 
             if ($driversValid) {
                 Write-KaanUiLog -Level "INFO" -Component "GoodbyeDPI" -Message "Ikili dosya ve WinDivert bilesenleri zaten mevcut ve dogrulandi: $exePath"
                 return $exePath
             }
-            Write-KaanUiLog -Level "WARN" -Component "GoodbyeDPI" -Message "WinDivert surucu/dll imzasi gecersiz veya supheli; dosya temizlenip yeniden kurulacak."
+            Write-KaanUiLog -Level "WARN" -Component "GoodbyeDPI" -Message "WinDivert surucu/dll eksik veya imzasi gecersiz; dosya temizlenip yeniden kurulacak."
             Remove-Item -LiteralPath $exePath -Force -ErrorAction SilentlyContinue
         }
 
@@ -145,11 +147,7 @@
                      Select-Object -First 1
         if (-not $sourceDir) { throw "Arsiv icinde '$arch' klasoru bulunamadi." }
 
-        # Dizin ProgramData mirasiyla acilirsa standart kullanici icine yazabilir;
-        # burada calistirilabilir bir ikili LocalSystem servisi olacagi icin miras kesilir.
-        if (-not (Set-KaanSecureDirectory -Path $InstallDir -Component "GoodbyeDPI")) {
-            throw "Kurulum dizini guvenli sekilde hazirlanamadi: $InstallDir"
-        }
+        # $InstallDir giriste Set-KaanSecureDirectory ile zaten guvenli hale getirildi.
         Copy-Item -Path (Join-Path $sourceDir.FullName '*') -Destination $InstallDir -Recurse -Force -ErrorAction Stop
 
         if (-not (Test-Path -LiteralPath $exePath -PathType Leaf)) { throw "goodbyedpi.exe kopyalanamadi." }
@@ -163,14 +161,25 @@
             throw "goodbyedpi.exe SHA-256 dogrulamasindan GECEMEDI (beklenen: $expectedExeHash, bulunan: $actualExeHash). Kurulum iptal edildi."
         }
 
-        # BYOVD Korumasi: Arşivden cikarilan WinDivert surucu ve DLL dosyalarini dogrula
-        $newSys = Join-Path $InstallDir "WinDivert64.sys"
-        if (Test-Path -LiteralPath $newSys) {
-            $newSysSig = try { (Get-AuthenticodeSignature -LiteralPath $newSys -ErrorAction SilentlyContinue).Status } catch { 'Unknown' }
-            if ($newSysSig -ne 'Valid') {
+        # BYOVD Korumasi: Arsivden cikarilan WinDivert surucu ve DLL dosyalarinin varligini ve imzasini dogrula
+        $sysFileName = if ($arch -eq 'x86_64') { 'WinDivert64.sys' } else { 'WinDivert32.sys' }
+        $newSys = Join-Path $InstallDir $sysFileName
+        $newDll = Join-Path $InstallDir "WinDivert.dll"
+        foreach ($drvPath in @($newSys, $newDll)) {
+            if (-not (Test-Path -LiteralPath $drvPath -PathType Leaf)) {
                 Remove-Item -LiteralPath $InstallDir -Recurse -Force -ErrorAction SilentlyContinue
-                throw "WinDivert64.sys surucu imzasi GECERSIZ ($newSysSig). BYOVD saldirisina karsi kurulum iptal edildi."
+                throw "Gerekli WinDivert bileseni bulunamadi: $drvPath. Kurulum iptal edildi."
             }
+        }
+        $newSysSig = try { (Get-AuthenticodeSignature -LiteralPath $newSys -ErrorAction SilentlyContinue).Status } catch { 'Unknown' }
+        if ($newSysSig -ne 'Valid') {
+            Remove-Item -LiteralPath $InstallDir -Recurse -Force -ErrorAction SilentlyContinue
+            throw "$sysFileName dijital imzasi GECERSIZ ($newSysSig). BYOVD saldirisina karsi kurulum iptal edildi."
+        }
+        $newDllSig = try { (Get-AuthenticodeSignature -LiteralPath $newDll -ErrorAction SilentlyContinue).Status } catch { 'Unknown' }
+        if ($newDllSig -ne 'Valid' -and $newDllSig -ne 'NotSigned') {
+            Remove-Item -LiteralPath $InstallDir -Recurse -Force -ErrorAction SilentlyContinue
+            throw "WinDivert.dll dijital imzasi GECERSIZ ($newDllSig). BYOVD saldirisina karsi kurulum iptal edildi."
         }
 
         Write-KaanUiLog -Level "SUCCESS" -Component "GoodbyeDPI" -Message "GoodbyeDPI-Turkey kuruldu: $InstallDir ($arch)"
@@ -217,7 +226,7 @@ function Resolve-KaanDpiArguments {
         switch ($Profile) {
             "TurkTelekom"     { $baseArgs = "-5 -q --frag-by-sni"; $useDnsRedirect = $true }
             "TurkNet"         { $baseArgs = "-5 -q --frag-by-sni"; $useDnsRedirect = $true }
-            "TurkNetTtl4"     { $baseArgs = "-5 -q --set-ttl 4"; $useDnsRedirect = $true }
+            "TurkNetTtl4"     { $baseArgs = "-f 2 -e 2 -q --set-ttl 4 --reverse-frag --max-payload"; $useDnsRedirect = $true }
             "Superonline"     { $baseArgs = "-p -r -s -f 2 -k 2 -n -e 2 -q --auto-ttl --min-ttl 4 --fake-gen 5"; $useDnsRedirect = $true }
             "SuperonlineAlt2" { $baseArgs = "-5"; $useDnsRedirect = $false }
             "SuperonlineAlt4" { $baseArgs = "-5"; $useDnsRedirect = $true }
@@ -330,9 +339,18 @@ function Install-KaanGoodbyeDpi {
     $installDir  = if ($svcCfg -and $svcCfg.installDir) { [string]$svcCfg.installDir } else { "$env:ProgramData\KaanToolbox\GoodbyeDPI" }
 
     if ($Profile -eq "Auto-Select") {
-        $detected = Get-KaanIspProfile
-        $Profile  = $detected.Profile
-        Write-KaanUiLog -Level "SUCCESS" -Component "GoodbyeDPI" -Message ("Otomatik ISS tespiti: {0} -> profil '{1}' ({2})" -f $detected.Isp, $Profile, $detected.Method)
+        $bench = if (Get-Command -Name Invoke-KaanAutoDpiBenchmark -ErrorAction SilentlyContinue) {
+            Invoke-KaanAutoDpiBenchmark -DryRun:$isDryRun
+        } else { $null }
+
+        if ($bench -and $bench.Winner -and $bench.Winner.Profile) {
+            $Profile = $bench.Winner.Profile
+            Write-KaanUiLog -Level "SUCCESS" -Component "GoodbyeDPI" -Message ("Auto-DPI Benchmark kazanan: {0} ({1}ms, split: {2}) -> profil '{3}'" -f $bench.Winner.Name, $bench.Winner.LatencyMs, $bench.Winner.SplitParam, $Profile)
+        } else {
+            $detected = Get-KaanIspProfile
+            $Profile  = $detected.Profile
+            Write-KaanUiLog -Level "SUCCESS" -Component "GoodbyeDPI" -Message ("Otomatik ISS tespiti: {0} -> profil '{1}' ({2})" -f $detected.Isp, $Profile, $detected.Method)
+        }
     }
 
     Write-KaanUiLog -Level "INFO" -Component "GoodbyeDPI" -Message "Kurulum basliyor (Profil: $Profile, DNS: $DnsBackend)..."

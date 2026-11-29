@@ -1,4 +1,4 @@
-function Get-KaanIspProfile {
+﻿function Get-KaanIspProfile {
     <#
     .SYNOPSIS
         Gercek ISS'i tespit edip en uygun GoodbyeDPI profilini dondurur.

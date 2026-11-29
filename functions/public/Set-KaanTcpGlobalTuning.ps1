@@ -1,4 +1,4 @@
-function Set-KaanTcpGlobalTuning {
+﻿function Set-KaanTcpGlobalTuning {
     <#
     .SYNOPSIS
         Kuresel TCP ayarlarini (RSS, otomatik ayarlama, Fast Open) geri alinabilir sekilde uygular.

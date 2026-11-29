@@ -39,7 +39,7 @@
         Write-Host "  TANI VE ALTERNATIF MOTOR:" -ForegroundColor Yellow
         Write-Host " [10] DNS Sızıntı Testi (dnsleaktest.com - hangi çözümleyici görüyor?)" -ForegroundColor White
         Write-Host " [11] Sansür Tanısı (katman katman: DNS / IP / TLS-SNI)" -ForegroundColor White
-        Write-Host " [12] Zapret Profili Seç (Zapret kurulmaz; GoodbyeDPI karşılığıyla uygulanır)" -ForegroundColor White
+        Write-Host " [12] GoodbyeDPI Gelismis Profil Sec" -ForegroundColor White
         Write-Host " [13] DPI Motorunu Durdur (GoodbyeDPI + VPN Guard + eski ZapretDPI servisi)" -ForegroundColor Yellow
         Write-Host "  [0] Ana Menüye Dön" -ForegroundColor Red
         Write-Host "-----------------------------------------------------------------------------------" -ForegroundColor DarkGray
@@ -59,17 +59,24 @@
                 Read-Host "`n  Devam etmek için ENTER'a basın..."
             }
             "3" {
-                Set-KaanNextDnsDoH -Provider "Cloudflare" -DoHPolicy 2 -AllowFallbackToUdp $true -StrictNoLeak:$false -SaveState -DryRun:$sync.DryRun
+                Set-KaanCloudflareDoH -AllowFallbackToUdp $true -SaveState -DryRun:$sync.DryRun | Out-Null
                 Read-Host "`n  Devam etmek için ENTER'a basın..."
             }
             "4" {
-                Set-KaanNextDnsDoH -Provider "Quad9" -DoHPolicy 2 -AllowFallbackToUdp $true -StrictNoLeak:$false -SaveState -DryRun:$sync.DryRun
+                Set-KaanNextDnsDoH -Provider "Quad9" -DoHPolicy 2 -AllowFallbackToUdp $true -StrictNoLeak:$false -SaveState -DryRun:$sync.DryRun | Out-Null
                 Read-Host "`n  Devam etmek için ENTER'a basın..."
             }
             "5" {
                 $customId = Read-Host "  NextDNS Profil ID'nizi girin (örn: abc123)"
-                if (-not [string]::IsNullOrWhiteSpace($customId)) {
-                    Set-KaanNextDnsDoH -Provider "NextDNS" -ProfileId $customId -DoHPolicy 2 -AllowFallbackToUdp $true -StrictNoLeak:$false -SaveState -DryRun:$sync.DryRun
+                if ([string]::IsNullOrWhiteSpace($customId)) {
+                    Write-Host "  Profil ID girilmedi; islem iptal edildi." -ForegroundColor Yellow
+                } else {
+                    $trimmedId = $customId.Trim()
+                    if ($trimmedId -notmatch '^[A-Za-z0-9_-]{1,64}$') {
+                        Write-Host "  Gecersiz NextDNS Profil ID: '$trimmedId'. Yalnizca harf, rakam, '-' ve '_' kullanilabilir." -ForegroundColor Yellow
+                    } else {
+                        Set-KaanNextDnsDoH -Provider "NextDNS" -ProfileId $trimmedId -DoHPolicy 2 -AllowFallbackToUdp $true -StrictNoLeak:$false -SaveState -DryRun:$sync.DryRun | Out-Null
+                    }
                 }
                 Read-Host "`n  Devam etmek için ENTER'a basın..."
             }
@@ -177,35 +184,41 @@
                 Read-Host "`n  Devam etmek için ENTER'a basın..."
             }
             "12" {
-                Write-Host "`n  Zapret Profili Seçin:" -ForegroundColor Cyan
-                Write-Host "  (Zapret kurulmaz; seçim GoodbyeDPI'nin karşılık gelen profiliyle uygulanır.)" -ForegroundColor DarkGray
-                Write-Host "  [1] Genel (Varsayılan, GoodbyeDPI TurkiyeGenel)"
+                Write-Host "`n  GoodbyeDPI Gelismis Profil Secin:" -ForegroundColor Cyan
+                Write-Host "  [1] Genel (Varsayilan, TurkiyeGenel)"
                 Write-Host "  [2] Turkcell Superonline"
-                Write-Host "  [3] Türk Telekom"
+                Write-Host "  [3] Turk Telekom"
                 Write-Host "  [4] Vodafone"
                 Write-Host "  [5] Agresif"
-                $zChoice = Read-Host "  Seçim [1-5]"
-                # Adlar Invoke-KaanZapretDpi ValidateSet'i ile BIREBIR ayni olmali:
-                # General, Superonline, Vodafone, TurkTelekom, Aggressive, Stop
+                Write-Host "  [0] Iptal" -ForegroundColor Red
+                $zChoice = Read-Host "  Secim [1-5] (iptal icin 0)"
                 $zProfile = switch ($zChoice) {
+                    "1" { "General" }
                     "2" { "Superonline" }
                     "3" { "TurkTelekom" }
                     "4" { "Vodafone" }
                     "5" { "Aggressive" }
-                    default { "General" }
+                    default { $null }
+                }
+                if ($zChoice -eq "0" -or [string]::IsNullOrWhiteSpace($zChoice)) {
+                    Write-Host "  Islem iptal edildi." -ForegroundColor Yellow
+                    Read-Host "`n  Devam etmek için ENTER'a basın..."
+                    break
+                }
+                if ($null -eq $zProfile) {
+                    Write-Host "  Gecersiz secim: '$zChoice'. Islem iptal edildi." -ForegroundColor Yellow
+                    Read-Host "`n  Devam etmek için ENTER'a basın..."
+                    break
                 }
                 try {
-                    # DONUS DEGERI DENETLENIR. Onceki hali '| Out-Null' ile sonucu
-                    # atiyordu; Zapret profil uygulamasi HICBIR SEY YAPMADIGI halde
-                    # kullanici TUI'de olumsuz bir sey gormuyordu.
                     $zApplied = Invoke-KaanZapretDpi -Profile $zProfile -DryRun:$sync.DryRun
                     if ($zApplied -eq $true) {
-                        Write-Host "`n  GoodbyeDPI '$zProfile' karşılığıyla uygulandı." -ForegroundColor Green
+                        Write-Host "`n  GoodbyeDPI '$zProfile' profiliyle uygulandi." -ForegroundColor Green
                     } else {
-                        Write-Host "`n  [UYGULANMADI] GoodbyeDPI kurulumu başarısız oldu; ayrıntı günlükte." -ForegroundColor Yellow
+                        Write-Host "`n  [UYGULANMADI] GoodbyeDPI kurulumu basarisiz oldu; ayrinti gunlukte." -ForegroundColor Yellow
                     }
                 } catch {
-                    Write-Host "`n  Zapret uygulanamadı ($zProfile): $($_.Exception.Message)" -ForegroundColor Red
+                    Write-Host "`n  GoodbyeDPI profili uygulanamadi ($zProfile): $($_.Exception.Message)" -ForegroundColor Red
                 }
                 Read-Host "`n  Devam etmek için ENTER'a basın..."
             }

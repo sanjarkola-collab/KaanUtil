@@ -1,4 +1,4 @@
-function Register-KaanVpnGuard {
+﻿function Register-KaanVpnGuard {
     <#
     .SYNOPSIS
         VPN tuneli acildiginda GoodbyeDPI servisini beklemeye alan gercek bir
@@ -41,7 +41,7 @@ function Register-KaanVpnGuard {
     $patterns = @(
         'WireGuard','OpenVPN','TAP-Windows','Wintun','Cisco AnyConnect',
         'WAN Miniport (IKEv2)','WAN Miniport (SSTP)','ProtonVPN','wgproton','Mullvad',
-        'NordLynx','Cloudflare WARP','ZeroTier','Tailscale','Surfshark','ExpressVPN'
+        'NordLynx','Cloudflare WARP','Surfshark','ExpressVPN'
     )
     if ($guardCfg -and $guardCfg.adapterPatterns) { $patterns = @($guardCfg.adapterPatterns) }
 
@@ -93,7 +93,7 @@ function Write-GuardLog {
 
 function Test-VpnActive {
     $virtual = Get-NetAdapter -ErrorAction SilentlyContinue |
-               Where-Object { $_.Status -eq "Up" -and $_.Virtual -eq $true -or $_.Status -eq "Up" }
+               Where-Object { $_.Status -eq "Up" -and $_.Virtual -eq $true }
     foreach ($adapter in $virtual) {
         foreach ($p in $patterns) {
             # OrdinalIgnoreCase: SYSTEM gorevi de tr-TR'de calisir; -like 'WIREGUARD' adini 'WireGuard' ile eslestiremiyordu
@@ -214,6 +214,16 @@ function Unregister-KaanVpnGuard {
         # eder ve asagida baslatilan servisi VPN acikken yeniden durdururdu.
         Stop-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue
         Unregister-ScheduledTask -TaskName $taskName -Confirm:$false -ErrorAction SilentlyContinue
+
+        try {
+            $lingering = Get-CimInstance -ClassName Win32_Process -Filter "Name = 'powershell.exe' OR Name = 'pwsh.exe'" -ErrorAction SilentlyContinue |
+                         Where-Object { $_.CommandLine -and $_.CommandLine.IndexOf('KaanVpnGuard.ps1', [StringComparison]::OrdinalIgnoreCase) -ge 0 }
+            foreach ($proc in @($lingering)) {
+                Stop-Process -Id $proc.ProcessId -Force -ErrorAction SilentlyContinue
+            }
+        } catch {
+            Write-KaanUiLog -Level "DEBUG" -Component "VpnGuard" -Message "KaanVpnGuard sureci sonlandirilamadi: $($_.Exception.Message)"
+        }
 
         # Guard servisi duraklattiysa geri ac; kullanici DPI'siz kalmasin.
         if (Test-Path -LiteralPath $flag) {

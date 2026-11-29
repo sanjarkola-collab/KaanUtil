@@ -124,10 +124,10 @@
             "isp": [
                 "TurkNet"
             ],
-            "args": "-5 -q --set-ttl 4",
+            "args": "-f 2 -e 2 -q --set-ttl 4 --reverse-frag --max-payload",
             "dnsRedirect": true,
             "verified": "inferred",
-            "evidence": "TurkNet VDSL bacaginda TT altyapisi kullanildigi icin hop sayisi degisir; TTL 4 ara deger.",
+            "evidence": "TurkNet VDSL bacaginda TT altyapisi kullanildigi icin hop sayisi degisir; TTL 4 ara deger (-5 icindeki --auto-ttl ile --set-ttl 4 cakismamasi icin acik bayraklar kullanilir).",
             "dnsBackend": "NextDNS"
         },
         "Superonline": {
@@ -295,8 +295,6 @@
             "Mullvad",
             "NordLynx",
             "Cloudflare WARP",
-            "ZeroTier",
-            "Tailscale",
             "Surfshark",
             "ExpressVPN"
         ]

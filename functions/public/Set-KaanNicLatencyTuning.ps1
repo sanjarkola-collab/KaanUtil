@@ -1,4 +1,4 @@
-function Set-KaanNicLatencyTuning {
+﻿function Set-KaanNicLatencyTuning {
     <#
     .SYNOPSIS
         NIC kesme moderasyonunu ACIK tutar ve oncelik/VLAN etiketini acar (geri alinabilir).

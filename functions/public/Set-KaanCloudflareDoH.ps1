@@ -32,7 +32,8 @@
     try {
         # Adapters first: with none up the DoH registrations below would already be changed
         # while the function reports failure (half an apply)
-        $adapters = @(Get-NetAdapter -Physical -ErrorAction SilentlyContinue | Where-Object { $_.Status -eq 'Up' })
+        $hasVpnFilter = $null -ne (Get-Command -Name 'Test-KaanVpnOrVirtualAdapter' -ErrorAction SilentlyContinue)
+        $adapters = @(Get-NetAdapter -Physical -ErrorAction SilentlyContinue | Where-Object { $_.Status -eq 'Up' -and (-not $hasVpnFilter -or -not (Test-KaanVpnOrVirtualAdapter -Adapter $_)) })
         if ($adapters.Count -eq 0) {
             Write-Warning "Etkin fiziksel ag bagdastiricisi bulunamadi; Cloudflare DNS hicbir bagdastiriciya atanmadi."
             return $false
@@ -74,10 +75,27 @@
             }
         }
 
+        if (-not $dohCmd) {
+            Write-KaanUiLog -Level "WARN" -Component "DNS" -Message "Bu Windows surumunde sistem DoH desteklenmiyor; Cloudflare yalnizca duz (sifresiz) DNS olarak atanacak."
+        }
+
+        $dnscacheBase = "HKLM:\System\CurrentControlSet\Services\Dnscache\InterfaceSpecificParameters"
         foreach ($adapter in $adapters) {
             try {
                 $dnsServers = @($primary4, $secondary4, $primary6, $secondary6)
                 Set-DnsClientServerAddress -InterfaceIndex $adapter.InterfaceIndex -ServerAddresses $dnsServers -ErrorAction Stop
+                if ($dohCmd -and $adapter.InterfaceGuid) {
+                    $guidStr = ([guid]$adapter.InterfaceGuid).ToString("B").ToLowerInvariant()
+                    $ifaceParams = "$dnscacheBase\$guidStr"
+                    foreach ($ip in $allDnsIps) {
+                        $leaf = if ($ip.Contains(':')) { 'Doh6' } else { 'Doh' }
+                        $regPath = "$ifaceParams\DohInterfaceSettings\$leaf\$ip"
+                        if (-not (Test-Path -LiteralPath $regPath)) {
+                            New-Item -Path $regPath -Force -ErrorAction Stop | Out-Null
+                        }
+                        New-ItemProperty -Path $regPath -Name "DohFlags" -Value 1 -PropertyType QWord -Force -ErrorAction Stop | Out-Null
+                    }
+                }
                 Write-Host " -> [OK] Ag Bagdastiricisina Cloudflare Atandi: $($adapter.Name) ($($adapter.InterfaceDescription))" -ForegroundColor Green
             } catch {
                 $failures++

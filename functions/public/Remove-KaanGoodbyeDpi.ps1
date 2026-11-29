@@ -1,4 +1,79 @@
-﻿function Remove-KaanGoodbyeDpi {
+﻿function Wait-KaanWinDivertStopped {
+    <#
+    .SYNOPSIS
+        Stops orphan goodbyedpi processes, waits for WinDivert/WinDivert14 to exit StopPending,
+        and deletes the WinDivert kernel driver services cleanly.
+    #>
+    [CmdletBinding()]
+    param(
+        [int]$TimeoutSeconds = 8,
+        [switch]$DeleteDriverService
+    )
+
+    try {
+        Get-Process -Name 'goodbyedpi' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+    } catch {
+        Write-KaanUiLog -Level "DEBUG" -Component "GoodbyeDPI" -Message "goodbyedpi sureci sonlandirilamadi: $($_.Exception.Message)"
+    }
+
+    $scExe = Join-Path $env:SystemRoot "System32\sc.exe"
+    $deadline = [DateTime]::UtcNow.AddSeconds([math]::Max($TimeoutSeconds, 1))
+    $allClean = $true
+
+    foreach ($drvName in @('WinDivert', 'WinDivert14')) {
+        $svc = Get-Service -Name $drvName -ErrorAction SilentlyContinue
+        if ($null -eq $svc) { continue }
+
+        if ($svc.Status -ne 'Stopped') {
+            try {
+                Stop-Service -Name $drvName -Force -ErrorAction SilentlyContinue
+            } catch {
+                Write-KaanUiLog -Level "DEBUG" -Component "GoodbyeDPI" -Message "'$drvName' durdurma istegi hatasi: $($_.Exception.Message)"
+            }
+            while ([DateTime]::UtcNow -lt $deadline) {
+                $svc = Get-Service -Name $drvName -ErrorAction SilentlyContinue
+                if ($null -eq $svc -or $svc.Status -eq 'Stopped') { break }
+                Start-Sleep -Milliseconds 150
+            }
+            $svc = Get-Service -Name $drvName -ErrorAction SilentlyContinue
+            if ($null -ne $svc -and $svc.Status -ne 'Stopped') {
+                $allClean = $false
+                Write-KaanUiLog -Level "WARN" -Component "GoodbyeDPI" -Message "'$drvName' surucusu ${TimeoutSeconds}s icinde durmadi (durum: $($svc.Status))."
+            }
+        }
+
+        if ($DeleteDriverService) {
+            $deleted = $false
+            if (Get-Command Invoke-KaanElevatedProcess -ErrorAction SilentlyContinue) {
+                $res = Invoke-KaanElevatedProcess -FilePath $scExe -ArgumentList "delete `"$drvName`"" -TimeoutSeconds 15
+                $exitCode = if ($res) { [int]$res.ExitCode } else { -1 }
+            } else {
+                & $scExe delete $drvName 2>&1 | Out-Null
+                $exitCode = $LASTEXITCODE
+            }
+
+            if ($exitCode -eq 0 -or $exitCode -eq 1060) {
+                $deleted = $true
+            } elseif ($exitCode -eq 1072) {
+                while ([DateTime]::UtcNow -lt $deadline) {
+                    if ($null -eq (Get-Service -Name $drvName -ErrorAction SilentlyContinue)) {
+                        $deleted = $true
+                        break
+                    }
+                    Start-Sleep -Milliseconds 150
+                }
+            }
+
+            if (-not $deleted) {
+                $allClean = $false
+            }
+        }
+    }
+
+    return $allClean
+}
+
+function Remove-KaanGoodbyeDpi {
     <#
     .SYNOPSIS
         GoodbyeDPI servisini ve WinDivert surucusunu TAMAMEN kaldirir.
@@ -37,6 +112,12 @@
     # still reported success, so 'DPI Servisini Durdur ve Kaldir' could not tell the user
     $anyFailed = $false
 
+    try {
+        Get-Process -Name 'goodbyedpi' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+    } catch {
+        Write-KaanUiLog -Level "DEBUG" -Component "GoodbyeDPI" -Message "goodbyedpi sureci sonlandirilamadi: $($_.Exception.Message)"
+    }
+
     foreach ($name in $targets) {
         $svc = Get-Service -Name $name -ErrorAction SilentlyContinue
         if ($null -eq $svc) { continue }
@@ -44,7 +125,12 @@
         try {
             if ($svc.Status -ne 'Stopped') {
                 Stop-Service -Name $name -Force -ErrorAction SilentlyContinue
-                $svc.WaitForStatus('Stopped', [TimeSpan]::FromSeconds(10))
+                $deadline = [DateTime]::UtcNow.AddSeconds(8)
+                while ([DateTime]::UtcNow -lt $deadline) {
+                    $cur = Get-Service -Name $name -ErrorAction SilentlyContinue
+                    if ($null -eq $cur -or $cur.Status -eq 'Stopped') { break }
+                    Start-Sleep -Milliseconds 150
+                }
             }
         } catch {
             Write-KaanUiLog -Level "DEBUG" -Component "GoodbyeDPI" -Message "'$name' durdurulamadi: $($_.Exception.Message)"
@@ -62,7 +148,19 @@
         }
         if (-not $deleted) {
             $res = Invoke-KaanElevatedProcess -FilePath $scExe -ArgumentList "delete `"$name`"" -TimeoutSeconds 15
-            $deleted = ($res -and $res.ExitCode -eq 0)
+            $exitCode = if ($res) { [int]$res.ExitCode } else { -1 }
+            if ($exitCode -eq 0 -or $exitCode -eq 1060) {
+                $deleted = $true
+            } elseif ($exitCode -eq 1072) {
+                $delDeadline = [DateTime]::UtcNow.AddSeconds(8)
+                while ([DateTime]::UtcNow -lt $delDeadline) {
+                    if ($null -eq (Get-Service -Name $name -ErrorAction SilentlyContinue)) {
+                        $deleted = $true
+                        break
+                    }
+                    Start-Sleep -Milliseconds 150
+                }
+            }
         }
 
         if ($deleted) {

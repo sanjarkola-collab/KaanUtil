@@ -34,7 +34,7 @@ function Test-KaanDnsStateObject {
         if ($adapters.Count -lt 1 -or $adapters.Count -gt 64) { return $false }
         foreach ($adapter in $adapters) {
             $index = 0
-            if (-not [int]::TryParse([string]$adapter.InterfaceIndex, [ref]$index) -or $index -le 0 -or $adapterIndexes.ContainsKey($index)) { return $false }
+            if (-not [int]::TryParse([string]$adapter.InterfaceIndex, [System.Globalization.NumberStyles]::Integer, [System.Globalization.CultureInfo]::InvariantCulture, [ref]$index) -or $index -le 0 -or $adapterIndexes.ContainsKey($index)) { return $false }
             $adapterIndexes[$index] = $true
             $parsedGuid = [guid]::Empty
             if (-not [guid]::TryParse([string]$adapter.InterfaceGuid, [ref]$parsedGuid) -or $parsedGuid -eq [guid]::Empty) { return $false }
@@ -65,7 +65,8 @@ function Test-KaanDnsStateObject {
         foreach ($record in $dohRecords) {
             $serverAddress = [string]$record.ServerAddress
             $parsedIp = $null
-            if (-not [Net.IPAddress]::TryParse($serverAddress, [ref]$parsedIp) -or $knownDohAddresses -notcontains $serverAddress -or $seenDohAddresses.ContainsKey($serverAddress)) { return $false }
+            $isKnownDoh = ($knownDohAddresses -contains $serverAddress) -or ($serverAddress -imatch '^2a07:a8c[01]::([0-9a-f]{1,4}:)?[0-9a-f]{1,4}$')
+            if (-not [Net.IPAddress]::TryParse($serverAddress, [ref]$parsedIp) -or -not $isKnownDoh -or $seenDohAddresses.ContainsKey($serverAddress)) { return $false }
             $seenDohAddresses[$serverAddress] = $true
             if ($record.Exists -isnot [bool] -or $record.AllowFallbackToUdp -isnot [bool] -or $record.AutoUpgrade -isnot [bool]) { return $false }
             if ($State.DohSupported -eq $false -and $record.Exists -eq $true) { return $false }
@@ -76,9 +77,9 @@ function Test-KaanDnsStateObject {
         }
 
         $allowedRegistry = @{}
-        function Add-AllowedDnsRegistryValue([string]$Path, [string]$Name) { $allowedRegistry[($Path.ToLowerInvariant() + "`n" + $Name.ToLowerInvariant())] = $true }
+        function Add-KaanAllowedDnsRegistryValue([string]$Path, [string]$Name) { $allowedRegistry[($Path.ToLowerInvariant() + "`n" + $Name.ToLowerInvariant())] = $true }
         $dnsPolicyPath = "HKLM:\SOFTWARE\Policies\Microsoft\Windows NT\DNSClient"
-        Add-AllowedDnsRegistryValue $dnsPolicyPath "DoHPolicy"
+        Add-KaanAllowedDnsRegistryValue $dnsPolicyPath "DoHPolicy"
         if ($State.ConfigureBrowsers -eq $true) {
             foreach ($entry in @(
                 @{ Path = "HKLM:\SOFTWARE\Policies\Google\Chrome"; Names = @("DnsOverHttpsMode", "DnsOverHttpsTemplates") },
@@ -86,15 +87,15 @@ function Test-KaanDnsStateObject {
                 @{ Path = "HKLM:\SOFTWARE\Policies\BraveSoftware\Brave"; Names = @("DnsOverHttpsMode", "DnsOverHttpsTemplates") },
                 @{ Path = "HKLM:\SOFTWARE\Policies\Mozilla\Firefox\DNSOverHTTPS"; Names = @("Enabled", "ProviderURL", "Locked") }
             )) {
-                foreach ($name in $entry.Names) { Add-AllowedDnsRegistryValue $entry.Path $name }
+                foreach ($name in $entry.Names) { Add-KaanAllowedDnsRegistryValue $entry.Path $name }
             }
         }
         if ($State.IncludeStrictNoLeak -eq $true) {
-            Add-AllowedDnsRegistryValue $dnsPolicyPath "DisableSmartNameResolution"
-            Add-AllowedDnsRegistryValue $dnsPolicyPath "EnableMulticast"
-            Add-AllowedDnsRegistryValue "HKCU:\Software\Microsoft\Windows\CurrentVersion\Internet Settings\Wpad" "WpadOverride"
+            Add-KaanAllowedDnsRegistryValue $dnsPolicyPath "DisableSmartNameResolution"
+            Add-KaanAllowedDnsRegistryValue $dnsPolicyPath "EnableMulticast"
+            Add-KaanAllowedDnsRegistryValue "HKCU:\Software\Microsoft\Windows\CurrentVersion\Internet Settings\Wpad" "WpadOverride"
             foreach ($guidText in $adapterGuids.Keys) {
-                Add-AllowedDnsRegistryValue "HKLM:\SYSTEM\CurrentControlSet\Services\NetBT\Parameters\Interfaces\Tcpip_$guidText" "NetbiosOptions"
+                Add-KaanAllowedDnsRegistryValue "HKLM:\SYSTEM\CurrentControlSet\Services\NetBT\Parameters\Interfaces\Tcpip_$guidText" "NetbiosOptions"
             }
         }
 
@@ -376,39 +377,85 @@ function Restore-KaanDnsState {
     }
 
     $success = $true
-    $activePhysical = @{}
+    $physicalByGuid = @{}
+    $physicalByIndex = @{}
+    $physicalByName = @{}
     try {
-        foreach ($adapter in @(Get-NetAdapter -Physical -ErrorAction Stop | Where-Object { $_.Status -eq "Up" })) {
-            $activePhysical[[int]$adapter.InterfaceIndex] = (([guid]$adapter.InterfaceGuid).ToString("B").ToUpperInvariant())
+        foreach ($adapter in @(Get-NetAdapter -Physical -ErrorAction Stop)) {
+            $aIndex = [int]$adapter.InterfaceIndex
+            $aGuid = if ($adapter.InterfaceGuid) { (([guid]$adapter.InterfaceGuid).ToString("B").ToUpperInvariant()) } else { $null }
+            $physicalByIndex[$aIndex] = $adapter
+            if ($aGuid) { $physicalByGuid[$aGuid] = $adapter }
+            if (-not [string]::IsNullOrWhiteSpace([string]$adapter.Name)) { $physicalByName[[string]$adapter.Name] = $adapter }
         }
     } catch {
-        Write-KaanUiLog -Level "ERROR" -Component "DNS" -Message "Etkin fiziksel bagdastiricilar okunamadi: $($_.Exception.Message)"
+        Write-KaanUiLog -Level "ERROR" -Component "DNS" -Message "Fiziksel bagdastiricilar okunamadi: $($_.Exception.Message)"
         return $false
     }
 
     foreach ($adapterState in @($state.Adapters)) {
         $interfaceIndex = [int]$adapterState.InterfaceIndex
         $savedGuid = (([guid]$adapterState.InterfaceGuid).ToString("B").ToUpperInvariant())
-        if (-not $activePhysical.ContainsKey($interfaceIndex) -or $activePhysical[$interfaceIndex] -ne $savedGuid) {
-            Write-KaanUiLog -Level "WARN" -Component "DNS" -Message "Kayitli fiziksel bagdastirici etkin degil; DNS geri yuklenemedi: $($adapterState.Name)"
+        $savedName = [string]$adapterState.Name
+
+        $matchedAdapter = $null
+        if ($physicalByGuid.ContainsKey($savedGuid)) {
+            $matchedAdapter = $physicalByGuid[$savedGuid]
+        } elseif ($physicalByIndex.ContainsKey($interfaceIndex)) {
+            $matchedAdapter = $physicalByIndex[$interfaceIndex]
+        } elseif (-not [string]::IsNullOrWhiteSpace($savedName) -and $physicalByName.ContainsKey($savedName)) {
+            $matchedAdapter = $physicalByName[$savedName]
+        }
+
+        $targetIndex = if ($matchedAdapter) { [int]$matchedAdapter.InterfaceIndex } else { $interfaceIndex }
+        $familyStates = @($adapterState.AddressFamilies)
+        $hasAutomaticFamily = @($familyStates | Where-Object { $_.WasAutomatic -eq $true }).Count -gt 0
+        $manualServers = @($familyStates | Where-Object { $_.WasAutomatic -eq $false } | ForEach-Object { @($_.ServerAddresses) } | Where-Object { -not [string]::IsNullOrWhiteSpace([string]$_) } | Select-Object -Unique)
+        $manualFamilyCount = @($familyStates | Where-Object { $_.WasAutomatic -eq $false }).Count
+
+        if ($manualFamilyCount -gt 0 -and $manualServers.Count -eq 0) {
+            Write-KaanUiLog -Level "ERROR" -Component "DNS" -Message "Bagdastirici DNS durumu geri yuklenemedi ($savedName): Kayitli statik DNS adresi bos."
             $success = $false
             continue
         }
-        try {
-            $familyStates = @($adapterState.AddressFamilies)
-            $hasAutomaticFamily = @($familyStates | Where-Object { $_.WasAutomatic -eq $true }).Count -gt 0
-            if ($hasAutomaticFamily) {
-                Set-DnsClientServerAddress -InterfaceIndex $interfaceIndex -ResetServerAddresses -ErrorAction Stop
+
+        $cmdletRestored = $false
+        if ($null -ne $matchedAdapter) {
+            try {
+                if ($hasAutomaticFamily) {
+                    Set-DnsClientServerAddress -InterfaceIndex $targetIndex -ResetServerAddresses -ErrorAction Stop
+                }
+                if ($manualServers.Count -gt 0) {
+                    Set-DnsClientServerAddress -InterfaceIndex $targetIndex -ServerAddresses $manualServers -ErrorAction Stop
+                }
+                $cmdletRestored = $true
+            } catch {
+                Write-KaanUiLog -Level "DEBUG" -Component "DNS" -Message "Set-DnsClientServerAddress basarisiz ($savedName), kayit defteri geri yuklemesi deneniyor: $($_.Exception.Message)"
             }
-            $manualServers = @($familyStates | Where-Object { $_.WasAutomatic -eq $false } | ForEach-Object { @($_.ServerAddresses) } | Where-Object { -not [string]::IsNullOrWhiteSpace([string]$_) } | Select-Object -Unique)
-            $manualFamilyCount = @($familyStates | Where-Object { $_.WasAutomatic -eq $false }).Count
-            if ($manualFamilyCount -gt 0 -and $manualServers.Count -eq 0) { throw "Kayitli statik DNS adresi bos." }
-            if ($manualServers.Count -gt 0) {
-                Set-DnsClientServerAddress -InterfaceIndex $interfaceIndex -ServerAddresses $manualServers -ErrorAction Stop
+        }
+
+        if (-not $cmdletRestored) {
+            # Disconnected physical adapter fallback via Tcpip/Tcpip6 interface registry
+            $regRestored = $false
+            try {
+                foreach ($familyState in $familyStates) {
+                    $familyCode = [int]$familyState.AddressFamily
+                    $tcpSub = if ($familyCode -eq 2) { "Tcpip" } else { "Tcpip6" }
+                    $ifaceRegPath = "HKLM:\SYSTEM\CurrentControlSet\Services\$tcpSub\Parameters\Interfaces\$savedGuid"
+                    if (Test-Path -LiteralPath $ifaceRegPath) {
+                        $nsValue = if ($familyState.WasAutomatic -eq $true) { "" } else { (@($familyState.ServerAddresses) -join ",") }
+                        Set-ItemProperty -LiteralPath $ifaceRegPath -Name "NameServer" -Value $nsValue -Type String -Force -ErrorAction Stop
+                        $regRestored = $true
+                    }
+                }
+            } catch {
+                Write-KaanUiLog -Level "ERROR" -Component "DNS" -Message "Bagdastirici DNS kayit defteri geri yuklenemedi ($savedName): $($_.Exception.Message)"
+                $regRestored = $false
             }
-        } catch {
-            Write-KaanUiLog -Level "ERROR" -Component "DNS" -Message "Bagdastirici DNS durumu geri yuklenemedi ($($adapterState.Name)): $($_.Exception.Message)"
-            $success = $false
+            if (-not $regRestored) {
+                Write-KaanUiLog -Level "WARN" -Component "DNS" -Message "Kayitli fiziksel bagdastirici geri yuklenemedi: $savedName"
+                $success = $false
+            }
         }
     }
 
@@ -587,7 +634,8 @@ function Set-KaanDnsState {
 
     if ($Action -eq 'Save' -or (-not $Action -and -not $isRestore)) {
         if (-not $Adapters) {
-            $Adapters = @(Get-NetAdapter -Physical -ErrorAction SilentlyContinue | Where-Object { $_.Status -eq "Up" })
+            $hasVpnFilter = $null -ne (Get-Command -Name 'Test-KaanVpnOrVirtualAdapter' -ErrorAction SilentlyContinue)
+            $Adapters = @(Get-NetAdapter -Physical -ErrorAction SilentlyContinue | Where-Object { $_.Status -eq "Up" -and (-not $hasVpnFilter -or -not (Test-KaanVpnOrVirtualAdapter -Adapter $_)) })
         }
         if (-not $DohServerAddresses) {
             $DohServerAddresses = @("1.1.1.1", "1.0.0.1", "9.9.9.9", "149.112.112.112")
