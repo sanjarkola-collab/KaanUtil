@@ -71,3 +71,10 @@ node_modules/
 !/Drivers/*/
 !/Drivers/*/.gitkeep
 .context-rider/
+
+# Local AI/DB residue
+*.db
+.agent-checkpoint.json
+TEST_READY.md
+.nagato/
+.ignore

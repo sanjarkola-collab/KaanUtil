@@ -952,7 +952,7 @@ $integrityResult = @(& {
                 }
             }
         }
-        foreach ($runtimeRelativePath in @('Start-KaanUtil.ps1', 'KaanUtil-Baslat.cmd', 'run.ps1', 'CrysisDaye.ps1', 'assets\KaanProfile.ps1', 'tools\DriverManager.ps1')) {
+        foreach ($runtimeRelativePath in @('Start-KaanUtil.ps1', 'KaanUtil-Baslat.cmd', 'run.ps1', 'assets\KaanProfile.ps1', 'tools\DriverManager.ps1')) {
             $runtimeFilePath = Join-Path $RepositoryRoot $runtimeRelativePath
             if (Test-Path -LiteralPath $runtimeFilePath -PathType Leaf) {
                 $runtimeSourceFiles.Add($runtimeFilePath)

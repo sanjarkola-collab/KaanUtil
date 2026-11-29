@@ -269,22 +269,10 @@ goto :eof
 call :REQUIRE_ADMIN "-CrysisDaye"
 if errorlevel 1 goto :ELEV_HANDLED
 echo.
-if defined ESC (echo !ESC![36m   [FAST-PATH]!ESC![0m CrysisDaye sistem ve ag sertlestirmesi calistiriliyor...) else (echo   [FAST-PATH] CrysisDaye sistem ve ag sertlestirmesi calistiriliyor...)
+if defined ESC (echo !ESC![36m   [FAST-PATH]!ESC![0m CrysisDaye moduler sistem ve ag sertlestirmesi calistiriliyor...) else (echo   [FAST-PATH] CrysisDaye moduler sistem ve ag sertlestirmesi calistiriliyor...)
 echo.
-set "CRYSISDAYE_PS1=!LAUNCHER_DIR!CrysisDaye.ps1"
-if not exist "!CRYSISDAYE_PS1!" (
-    echo   [HATA] CrysisDaye.ps1 bulunamadi: !CRYSISDAYE_PS1!
-    set "RC=1"
-    goto :FAST_DONE
-)
-rem Ilk argumandan sonraki HER arguman (-DryRun, -Unattended, -OnlyBolum ...) CrysisDaye.ps1'e
-rem iletilir. Onceki surum hicbirini iletmiyordu: "-CrysisDaye -DryRun" GERCEK sertlestirme
-rem uyguluyordu.
-set "KAANUTIL_SCRIPT_PATH=!CRYSISDAYE_PS1!"
-set "KAANUTIL_FWD_ACTION="
-set "KAANUTIL_ARG_START=2"
-call :BIND_AND_RUN
-goto :FAST_DONE
+set "KAANUTIL_FWD_ACTION=CrysisDaye"
+goto :FAST_FORWARD
 
 rem Menu [4] buraya gelir. Kendi belirteci (-CrysisDayi) vardir: yonetici olmayan menu
 rem REQUIRE_ADMIN ile bu belirteci yukseltilmis cocuga verir; -CrysisDaye verseydi cocuk
@@ -445,10 +433,13 @@ echo.
 echo   STANDART KIPLER:
 echo     -Gui                 Grafik arayuzu baslatir ^(WPF Modern UI^)
 echo     -Terminal            Konsol panosunu ^(TUI^) baslatir
+echo     -Silent              Sessiz otomasyon modu ^(soru sormadan arka planda uygular^)
 echo     -DryRun              Sistemi degistirmeden simule eder ^(guvenli test^)
 echo     -Offline             Internet olmadan calisir; ag denemesi yapilmaz
 echo     -Preset ^<ad^>         config\preset.json'daki hazir ayari penceresiz uygular
 echo     -Config ^<dosya^>      Disa aktarilmis secim dosyasini penceresiz uygular
+echo     -ImportConfig ^<yol^>  Config ile ayni; yapilandirma dosyasini ice aktarir
+echo     -ExportConfig ^<yol^>  Secili yapilandirmayi JSON dosyasina aktarir
 echo     -OnlyApps ^<a,b^>      Yalniz bu uygulamalari kurar ^(katalog anahtari veya winget kimligi^)
 echo     -ApplyAll            Onerilen paketi uygular
 echo     -Undo                Onerilen paketin kayitli kisimlarini geri alir
@@ -473,6 +464,9 @@ echo     -Build               Compile.ps1 ile output\KaanUtil.ps1 paketini derle
 echo     -Help, -?            Bu yardim ekranini goruntuler
 echo.
 echo   ORNEK:
+echo     KaanUtil-Baslat.cmd -Silent -Preset Gaming
+echo     KaanUtil-Baslat.cmd -ExportConfig "C:\Yedek\ayarlarim.json"
+echo     KaanUtil-Baslat.cmd -ImportConfig "C:\Yedek\ayarlarim.json" -Silent
 echo     KaanUtil-Baslat.cmd -QuickTweak -DryRun
 echo     KaanUtil-Baslat.cmd -CrysisDaye -DryRun
 echo.
