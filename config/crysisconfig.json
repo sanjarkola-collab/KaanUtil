@@ -1,4 +1,4 @@
-﻿{
+{
   "WPFAutoSelectDpi": {
     "Content": "GoodbyeDPI Profilini Gerçek ISS Tespitine Göre Seç ve Kur",
     "Panel": "0",
@@ -787,7 +787,7 @@
     "Source": "SALT OKUNUR PCI envanteri - MSI modunu AÇMAZ. Yazma tarafı ayrı bir tweak'tir (WPFTweaksEnableMsiMode) ve ilk-yedek-kazanır sözleşmesiyle geri alınır.",
     "function": "Invoke-KaanCrysisConfigAction",
     "Type": "Button",
-    "Order": "2",
+    "Order": "1",
     "Category": "07__Sistem, Sürücü & Donanım"
   },
   "WPFRunCpuParkingAudit": {
@@ -809,7 +809,7 @@
     "Source": "SALT OKUNUR powercfg sorgusu - güç şemasını DEĞİŞTİRMEZ.",
     "function": "Invoke-KaanCrysisConfigAction",
     "Type": "Button",
-    "Order": "3",
+    "Order": "2",
     "Category": "07__Sistem, Sürücü & Donanım"
   },
   "WPFRunTrimAudit": {
@@ -830,7 +830,7 @@
     "Source": "Get-KaanTrimPolicyAudit - 'fsutil behavior query DisableDeleteNotify', okunamazsa HKLM\\SYSTEM\\CurrentControlSet\\Control\\FileSystem; salt okunur.",
     "function": "Invoke-KaanCrysisConfigAction",
     "Type": "Button",
-    "Order": "4",
+    "Order": "3",
     "Category": "07__Sistem, Sürücü & Donanım"
   },
   "WPFRunDevPortAudit": {
@@ -893,7 +893,7 @@
     "Source": "tools/DriverManager.ps1 (Resolve-KaanBundledScript ile bulunur; derlenmiş betikte gömülü kopya %LOCALAPPDATA%\\KaanUtil\\bin altına açılır).",
     "function": "Invoke-KaanCrysisConfigAction",
     "Type": "Button",
-    "Order": "5",
+    "Order": "4",
     "Category": "07__Sistem, Sürücü & Donanım"
   },
   "WPFRunDriverRepair": {
@@ -914,7 +914,7 @@
     "Source": "scripts/driverguncelle.ps1 -> tools/DriverManager.ps1 (-Offline, -Mode Repair). KaanUtil klasörü yoksa DriverManager doğrudan -Mode Repair ile açılır.",
     "function": "Invoke-KaanCrysisConfigAction",
     "Type": "Button",
-    "Order": "6",
+    "Order": "5",
     "Category": "07__Sistem, Sürücü & Donanım"
   },
   "WPFSetKaanWallpaper": {
@@ -1000,7 +1000,7 @@
     "Source": "Invoke-KaanSystemDoctor",
     "function": "Invoke-KaanCrysisConfigAction",
     "Type": "Button",
-    "Order": "7",
+    "Order": "6",
     "Category": "07__Sistem, Sürücü & Donanım"
   },
   "WPFCreateRestorePoint": {
@@ -1021,7 +1021,7 @@
     "Source": "Invoke-KaanRestorePoint",
     "function": "Invoke-KaanCrysisConfigAction",
     "Type": "Button",
-    "Order": "8",
+    "Order": "7",
     "Category": "07__Sistem, Sürücü & Donanım"
   },
   "WPFCrysisPurgeNonNextDns": {

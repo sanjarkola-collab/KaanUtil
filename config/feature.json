@@ -16,13 +16,13 @@
   },
   "WPFFixesNTPPool": {
     "Content": "NTP Zaman Sunucusu (pool.ntp.org) - Etkinleştir",
-    "Description": "Varsayilan time.windows.com yerine pool.ntp.org kullanir; saat senkronizasyonu dogrulugunu ve guvenilirligini artirir.",
+    "Description": "Varsayılan time.windows.com yerine pool.ntp.org kullanır; saat senkronizasyonu doğruluğunu ve güvenilirliğini artırır.",
     "category": "02__Sistem Onarımları ve Hızlı Düzeltmeler",
     "panel": "1",
     "Type": "Button",
     "ButtonWidth": "300",
     "function": "Invoke-WPFFixesNTPPool",
-    "Order": "5"
+    "Order": "6"
   },
   "WPFFeatureshyperv": {
     "Content": "Hyper-V Sanallaştırma - Etkinleştir",
@@ -98,7 +98,7 @@
     "panel": "1",
     "feature": [],
     "InvokeScript": [
-      "\r\n      New-ItemProperty -Path 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Configuration Manager' -Name 'EnablePeriodicBackup' -Type DWord -Value 1 -Force\r\n      New-ItemProperty -Path 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Configuration Manager' -Name 'BackupCount' -Type DWord -Value 2 -Force\r\n      $action = New-ScheduledTaskAction -Execute 'schtasks' -Argument '/run /i /tn \"\\Microsoft\\Windows\\Registry\\RegIdleBackup\"'\r\n      $trigger = New-ScheduledTaskTrigger -Daily -At 00:30\r\n      Register-ScheduledTask -Action $action -Trigger $trigger -TaskName 'AutoRegBackup' -Description 'Create System Registry Backups' -User 'System'\r\n      "
+      "\r\n      New-ItemProperty -Path 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Configuration Manager' -Name 'EnablePeriodicBackup' -Type DWord -Value 1 -Force\r\n      New-ItemProperty -Path 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Configuration Manager' -Name 'BackupCount' -Type DWord -Value 2 -Force\r\n      $action = New-ScheduledTaskAction -Execute 'schtasks' -Argument '/run /i /tn \"\\Microsoft\\Windows\\Registry\\RegIdleBackup\"'\r\n      $trigger = New-ScheduledTaskTrigger -Daily -At 00:30\r\n      Register-ScheduledTask -Action $action -Trigger $trigger -TaskName 'AutoRegBackup' -Description 'Create System Registry Backups' -User 'System' -Force\r\n      "
     ],
     "UndoScript": [
       "\r\n      if (Get-ScheduledTask -TaskName 'AutoRegBackup' -ErrorAction SilentlyContinue) {\r\n          Stop-ScheduledTask -TaskName 'AutoRegBackup' -ErrorAction SilentlyContinue\r\n          Unregister-ScheduledTask -TaskName 'AutoRegBackup' -Confirm:$false -ErrorAction SilentlyContinue\r\n      }\r\n      $regPath = 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Configuration Manager'\r\n      if (Test-Path -LiteralPath $regPath) {\r\n          Remove-ItemProperty -Path $regPath -Name 'EnablePeriodicBackup' -ErrorAction SilentlyContinue\r\n          Remove-ItemProperty -Path $regPath -Name 'BackupCount' -ErrorAction SilentlyContinue\r\n      }\r\n      "

@@ -1,4 +1,4 @@
-﻿{
+{
     "_meta":  {
                   "schema":  2,
                   "newFields":  {
@@ -404,7 +404,7 @@
                                       "Panel":  "0",
                                       "function":  "Invoke-KaanCrysisTweak",
                                       "Type":  "Checkbox",
-                                      "Order":  "4",
+                                      "Order":  "3",
                                       "Category":  "02__Ağ Gecikmesi \u0026 Hosts Koruması"
                                   },
     "WPFTweaksCopilotRemove":  {
@@ -995,7 +995,7 @@
                                                     "Panel":  "1",
                                                     "function":  "Invoke-KaanCrysisTweak",
                                                     "Type":  "Checkbox",
-                                                    "Order":  "15",
+                                                    "Order":  "8",
                                                     "Category":  "05__SecureCore: Saldırı Yüzeyi Sertleştirme",
                                                     "registry":  [
                                                                      {
@@ -1091,7 +1091,7 @@
                                         "Panel":  "0",
                                         "function":  "Invoke-KaanCrysisTweak",
                                         "Type":  "Checkbox",
-                                        "Order":  "11",
+                                        "Order":  "10",
                                         "Category":  "01__Çekirdek, Zamanlayıcı \u0026 GPU Gecikmesi",
                                         "registry":  [
                                                          {
@@ -1121,7 +1121,7 @@
                                        "Panel":  "0",
                                        "function":  "Invoke-KaanCrysisTweak",
                                        "Type":  "Checkbox",
-                                       "Order":  "12",
+                                       "Order":  "11",
                                        "Category":  "01__Çekirdek, Zamanlayıcı \u0026 GPU Gecikmesi",
                                        "registry":  [
                                                         {
@@ -1268,7 +1268,7 @@
                                            "Panel":  "1",
                                            "function":  "Invoke-KaanCrysisTweak",
                                            "Type":  "Checkbox",
-                                           "Order":  "16",
+                                           "Order":  "9",
                                            "Category":  "05__SecureCore: Saldırı Yüzeyi Sertleştirme",
                                            "ScheduledTask":  [
                                                                  {
@@ -1312,7 +1312,7 @@
                                            "Panel":  "1",
                                            "function":  "Invoke-KaanCrysisTweak",
                                            "Type":  "Checkbox",
-                                           "Order":  "17",
+                                           "Order":  "10",
                                            "Category":  "05__SecureCore: Saldırı Yüzeyi Sertleştirme",
                                            "registry":  [
                                                             {
@@ -1356,7 +1356,7 @@
                                 "Panel":  "1",
                                 "function":  "Invoke-KaanCrysisTweak",
                                 "Type":  "Checkbox",
-                                "Order":  "18",
+                                "Order":  "11",
                                 "Category":  "05__SecureCore: Saldırı Yüzeyi Sertleştirme",
                                 "registry":  [
                                                  {
