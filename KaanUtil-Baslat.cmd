@@ -348,7 +348,7 @@ goto :FAST_FORWARD
 call :REQUIRE_ADMIN "-UpdateDNS"
 if errorlevel 1 goto :ELEV_HANDLED
 echo.
-if defined ESC (echo !ESC![36m   [FAST-PATH]!ESC![0m Kanonik NextDNS ^(ID: 23eaec^) DoH ayarlaniyor...) else (echo   [FAST-PATH] Kanonik NextDNS ^(ID: 23eaec^) DoH ayarlaniyor...)
+if defined ESC (echo !ESC![36m   [FAST-PATH]!ESC![0m Cloudflare DoH ^(1.1.1.1^) ayarlaniyor...) else (echo   [FAST-PATH] Cloudflare DoH ^(1.1.1.1^) ayarlaniyor...)
 echo.
 set "KAANUTIL_FWD_ACTION=UpdateDNS"
 goto :FAST_FORWARD
@@ -452,7 +452,7 @@ echo     -InstallApps         Uygulama kurulum yoneticisini acar ^(menu secenegi
 echo     -QuickTweak          Onerilen sistem ve oyun ayarlarini ^(Gaming^) uygular
 echo     -CpuParking          CPU Core Unparking ve gecikme optimizasyonu yapar
 echo     -MemoryPurge         RAM ve calisma seti onbellegini guvenle temizler
-echo     -UpdateDNS           Kanonik NextDNS ^(23eaec^) DoH profilini kurar
+echo     -UpdateDNS           Cloudflare DoH ^(1.1.1.1^) profilini kurar
 echo     -DPIBypass           GoodbyeDPI sansur atlatma servisini kurar
 echo     -StealerScan         Bellek ici stealer ve canary taramasi yapar
 echo     -PersistenceScan     Kalicilik ve WMI olay aboneliklerini denetler

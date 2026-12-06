@@ -289,7 +289,10 @@ function driverguncelle {
     if ([string]::IsNullOrWhiteSpace($DriversPath)) { $DriversPath = Join-Path $root 'Drivers' }
     $DriversPath = $DriversPath.TrimEnd('\')
     $driverManager = Join-Path $root 'tools\DriverManager.ps1'
-    $stateFile = Join-Path $root 'tools\State\DriverManager-state.json'
+    $localAppData = if (-not [string]::IsNullOrWhiteSpace($env:LOCALAPPDATA)) { $env:LOCALAPPDATA } else { [Environment]::GetFolderPath('LocalApplicationData') }
+    $localStateFile = Join-Path $localAppData 'KaanUtil\DriverManager\State\DriverManager-state.json'
+    $legacyStateFile = Join-Path $root 'tools\State\DriverManager-state.json'
+    $stateFile = if ((Test-Path -LiteralPath $localStateFile) -or (-not (Test-Path -LiteralPath $legacyStateFile))) { $localStateFile } else { $legacyStateFile }
 
     Write-Host ''
     Write-Host '=== driverguncelle: KaanUtil sürücü onarımı ===' -ForegroundColor Cyan
@@ -416,8 +419,8 @@ function Register-KaanDriverCommand {
         (ör. USB bellek E: yerine F:) taşınınca komut yeniden çalıştırılır ve eski satır yenisiyle
         değiştirilir. Bellek takılı değilken Test-Path yüzünden profil hata vermez.
 
-        Profil değişmeden önce KaanUtil\tools\State\ProfileBackups altına yedeklenir; KaanUtil
-        dışına yedek bırakılmaz. Mevcut satırlar ve dosyanın kodlaması korunur; yalnızca köprü
+        Profil değişmeden önce %LocalAppData%\KaanUtil\DriverManager\ProfileBackups altına yedeklenir;
+        KaanUtil klasörü içine çalışma verisi bırakılmaz. Mevcut satırlar ve dosyanın kodlaması korunur; yalnızca köprü
         satırı ASCII dışı karakter içeriyorsa (ör. Masaüstü) dosya UTF-8 BOM ile yazılır, çünkü
         Windows PowerShell 5.1 BOM'suz dosyayı ANSI okur ve yolu bozar.
 
@@ -444,7 +447,6 @@ function Register-KaanDriverCommand {
 
     $marker = '# KaanUtil driverguncelle'
     $scriptFile = $MyInvocation.MyCommand.ScriptBlock.File
-    $root = Get-KaanDriverRoot -ScriptFile $scriptFile
     $quoted = $scriptFile.Replace("'", "''")
     $bridge = "if (Test-Path -LiteralPath '$quoted') { . '$quoted' }  $marker"
 
@@ -505,7 +507,12 @@ function Register-KaanDriverCommand {
         if (-not $PSCmdlet.ShouldProcess($target, "driverguncelle profil köprüsü $verb")) { continue }
 
         if ($exists) {
-            $backupDir = Join-Path $root 'tools\State\ProfileBackups'
+            $localRoot = if (-not [string]::IsNullOrWhiteSpace($env:LOCALAPPDATA)) {
+                Join-Path $env:LOCALAPPDATA 'KaanUtil\DriverManager'
+            } else {
+                Join-Path (Get-KaanDriverRoot -ScriptFile $scriptFile) 'tools\State'
+            }
+            $backupDir = Join-Path $localRoot 'ProfileBackups'
             $null = New-Item -ItemType Directory -Path $backupDir -Force
             $backupName = '{0}-{1}.ps1' -f ([IO.Path]::GetFileNameWithoutExtension($target)), (Get-Date -Format 'yyyyMMdd-HHmmss')
             [IO.File]::WriteAllBytes((Join-Path $backupDir $backupName), $bytes)

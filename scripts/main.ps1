@@ -158,7 +158,7 @@ if ($kaanRunMode -ne "Gui" -and $kaanRunMode -ne "Terminal") {
             $kaanSelection = @{ Preset = $Preset; Config = $Config; Apps = @($OnlyApps) }
             if (-not [string]::IsNullOrWhiteSpace($ExportConfig)) { $kaanSelection['ExportConfig'] = $ExportConfig }
         } elseif ($kaanRunMode -eq "Action" -and $Action -eq "QuickTweak") {
-            $kaanSelection = @{ Preset = "Gaming"; Config = $null; Apps = @() }
+            $kaanSelection = @{ Preset = "Standard"; Config = $null; Apps = @() }
         } elseif ($kaanRunMode -eq "Action" -and $Action -eq "InstallApps" -and @($OnlyApps | Where-Object { -not [string]::IsNullOrWhiteSpace($_) }).Count -gt 0) {
             $kaanSelection = @{ Preset = $null; Config = $null; Apps = @($OnlyApps) }
         }
@@ -247,9 +247,9 @@ if ($kaanRunMode -ne "Gui" -and $kaanRunMode -ne "Terminal") {
                             break
                         }
                     }
-                    if (-not $hasAnySelected -and $null -ne $sync.configs.preset.Normal) {
-                        Write-WinUtilLog -Component "AutoRun" -Message "No preset specified with -ExportConfig; populating with 'Normal' preset."
-                        [void](Update-WinUtilSelections -flatJson $sync.configs.preset.Normal -SkipUnknown)
+                    if (-not $hasAnySelected -and $null -ne $sync.configs.preset.Standard) {
+                        Write-WinUtilLog -Component "AutoRun" -Message "No preset specified with -ExportConfig; populating with 'Standard' preset."
+                        [void](Update-WinUtilSelections -flatJson $sync.configs.preset.Standard -SkipUnknown)
                     }
                     Write-WinUtilLog -Component "AutoRun" -Message "Exporting selections to '$($kaanSelection.ExportConfig)'."
                     Invoke-WPFImpex -type "export" -Config $kaanSelection.ExportConfig -ThrowOnError
@@ -295,7 +295,7 @@ if ($kaanRunMode -ne "Gui" -and $kaanRunMode -ne "Terminal") {
                                 $headlessCode = & $kaanExitCodeFromResult @(Invoke-KaanMemoryPurge -DryRun:$kaanDryRun)
                             }
                             "UpdateDNS" {
-                                $headlessCode = & $kaanExitCodeFromResult @(Set-KaanNextDnsDoH -Provider "NextDNS" -ProfileId "23eaec" -DoHPolicy 2 -SaveState -DryRun:$kaanDryRun)
+                                $headlessCode = & $kaanExitCodeFromResult @(Set-KaanNextDnsDoH -Provider "Cloudflare" -DoHPolicy 2 -SaveState -DryRun:$kaanDryRun)
                             }
                             "DPIBypass" {
                                 $headlessCode = & $kaanExitCodeFromResult @(Install-KaanGoodbyeDpi -DryRun:$kaanDryRun)

@@ -115,9 +115,11 @@ $script:RunStamp = $script:RunStart.ToString('yyyyMMdd-HHmmss', $script:Inv)
 $script:ScriptPath = $PSCommandPath
 if ([string]::IsNullOrEmpty($script:ScriptPath)) { $script:ScriptPath = $MyInvocation.MyCommand.Path }
 if ($PSScriptRoot) { $script:BaseDir = $PSScriptRoot } else { $script:BaseDir = (Get-Location).ProviderPath }
-$script:LogDir = Join-Path $script:BaseDir 'Logs'
-$script:ReportDir = Join-Path $script:BaseDir 'Reports'
-$script:StateDir = Join-Path $script:BaseDir 'State'
+$localAppData = if (-not [string]::IsNullOrWhiteSpace($env:LOCALAPPDATA)) { $env:LOCALAPPDATA } else { [Environment]::GetFolderPath('LocalApplicationData') }
+$script:DataDir = Join-Path $localAppData 'KaanUtil\DriverManager'
+$script:LogDir = Join-Path $script:DataDir 'Logs'
+$script:ReportDir = Join-Path $script:DataDir 'Reports'
+$script:StateDir = Join-Path $script:DataDir 'State'
 $script:StateFile = Join-Path $script:StateDir 'DriverManager-state.json'
 $script:SettingsFile = Join-Path $script:StateDir 'DriverManager-settings.json'
 $script:LogFile = $null
@@ -152,7 +154,7 @@ foreach ($pair in @(
 $script:VendorIds = New-Object System.Collections.Hashtable ([System.StringComparer]::OrdinalIgnoreCase)
 foreach ($pair in @(
         @('8086', 'Intel'), @('8087', 'Intel'), @('10DE', 'NVIDIA'), @('1002', 'AMD'), @('1022', 'AMD'), @('10EC', 'Realtek'), @('0BDA', 'Realtek'),
-        @('1B21', 'ASMedia'), @('14C3', 'MediaTek'), @('0E8D', 'MediaTek'), @('17CB', 'Qualcomm'), @('168C', 'Qualcomm Atheros'), @('0CF3', 'Qualcomm Atheros'),
+        @('1B21', 'ASMedia'), @('14C3', 'MediaTek'), @('0E8D', 'MediaTek'), @('17CB', 'Qualcomm'), @('5143', 'Qualcomm'), @('168C', 'Qualcomm Atheros'), @('0CF3', 'Qualcomm Atheros'),
         @('1969', 'Qualcomm Atheros'), @('14E4', 'Broadcom'), @('0A5C', 'Broadcom'), @('1B4B', 'Marvell'), @('1D6A', 'Marvell (Aquantia)'), @('1414', 'Microsoft'),
         @('045E', 'Microsoft'), @('1106', 'VIA'), @('144D', 'Samsung'), @('15B7', 'Western Digital / SanDisk'), @('1987', 'Phison'), @('126F', 'Silicon Motion'),
         @('1C5C', 'SK hynix'), @('1179', 'Toshiba / Kioxia'), @('1E0F', 'Kioxia'), @('2646', 'Kingston'), @('046D', 'Logitech'), @('1532', 'Razer'),
@@ -166,6 +168,7 @@ $script:GpuVendorUrls = New-Object System.Collections.Hashtable ([System.StringC
 $script:GpuVendorUrls['NVIDIA'] = 'https://www.nvidia.com/Download/index.aspx'
 $script:GpuVendorUrls['AMD'] = 'https://www.amd.com/support'
 $script:GpuVendorUrls['Intel'] = 'https://www.intel.com/content/www/us/en/support/detect.html'
+$script:GpuVendorUrls['Qualcomm'] = 'https://www.qualcomm.com/support'
 
 $script:BoardVendors = @(
     @{ Pattern = 'ASUS'; Name = 'ASUS'; Url = 'https://www.asus.com/support/' },
@@ -175,7 +178,16 @@ $script:BoardVendors = @(
     @{ Pattern = '\bDell\b'; Name = 'Dell'; Url = 'https://www.dell.com/support/home' },
     @{ Pattern = '^HP\b|Hewlett'; Name = 'HP'; Url = 'https://support.hp.com/drivers' },
     @{ Pattern = 'Lenovo'; Name = 'Lenovo'; Url = 'https://pcsupport.lenovo.com' },
-    @{ Pattern = '\bAcer\b'; Name = 'Acer'; Url = 'https://www.acer.com/support' }
+    @{ Pattern = '\bAcer\b'; Name = 'Acer'; Url = 'https://www.acer.com/support' },
+    @{ Pattern = 'Monster'; Name = 'Monster'; Url = 'https://www.monsternotebook.com.tr/suruculer/' },
+    @{ Pattern = 'Casper|Excalibur'; Name = 'Casper'; Url = 'https://www.casper.com.tr/destek' },
+    @{ Pattern = 'Samsung'; Name = 'Samsung'; Url = 'https://www.samsung.com/support/' },
+    @{ Pattern = 'Huawei'; Name = 'Huawei'; Url = 'https://consumer.huawei.com/en/support/' },
+    @{ Pattern = 'Razer'; Name = 'Razer'; Url = 'https://mysupport.razer.com/' },
+    @{ Pattern = 'Framework'; Name = 'Framework'; Url = 'https://knowledgebase.frame.work/' },
+    @{ Pattern = 'BIOSTAR'; Name = 'BIOSTAR'; Url = 'https://www.biostar.com.tw/app/en/support/download.php' },
+    @{ Pattern = '\bLG\b|LG Electronics'; Name = 'LG'; Url = 'https://www.lg.com/support/software-firmware' },
+    @{ Pattern = 'Dynabook|Toshiba'; Name = 'Dynabook'; Url = 'https://support.dynabook.com/' }
 )
 
 # DriverStore temizliğinde asla kaldırılmayacak kritik sınıflar (GUID; dil bağımsız)
@@ -613,17 +625,8 @@ function Get-DMCim {
         if ($Filter) { $cimArgs['Filter'] = $Filter }
         $result = @(Get-CimInstance @cimArgs)
     } catch {
-        Write-DMLog -Level Info -Action 'CimQuery' -DeviceName $ClassName -Result 'Get-CimInstance başarısız, WMI yedeği denenecek' -ErrorText $_.Exception.Message -Quiet
-        if (Get-Command -Name 'Get-WmiObject' -ErrorAction SilentlyContinue) {
-            try {
-                $wmiArgs = @{ Class = $ClassName; Namespace = $Namespace.Replace('/', '\'); ErrorAction = 'Stop' }
-                if ($Filter) { $wmiArgs['Filter'] = $Filter }
-                $result = @(Get-WmiObject @wmiArgs)
-            } catch {
-                Write-DMLog -Level Info -Action 'CimQuery' -DeviceName $ClassName -Result 'WMI yedeği de başarısız' -ErrorText $_.Exception.Message -Quiet
-                $result = @()
-            }
-        }
+        Write-DMLog -Level Info -Action 'CimQuery' -DeviceName $ClassName -Result 'Get-CimInstance başarısız' -ErrorText $_.Exception.Message -Quiet
+        $result = @()
     }
     $script:Cache[$key] = $result
     return $result
@@ -918,6 +921,7 @@ function Get-DMVendorInfo {
         foreach ($id in $all) {
             if (Test-DMMatch $id '^ACPI\\(INT|GenuineIntel)') { $name = 'Intel'; break }
             if (Test-DMMatch $id '^ACPI\\(AMDI|AuthenticAMD)') { $name = 'AMD'; break }
+            if (Test-DMMatch $id '^ACPI\\(QCOM|VEN_QCOM)') { $name = 'Qualcomm'; break }
         }
     }
     if (-not $name -and $Manufacturer -and -not $Manufacturer.Trim().StartsWith('(', [System.StringComparison]::Ordinal)) { $name = $Manufacturer.Trim() }
@@ -1273,6 +1277,7 @@ function Get-DMGpuReport {
         if ($vendor -ceq 'NVIDIA') { $providerMatchesVendor = Test-DMMatch $d.DriverProvider 'NVIDIA' }
         elseif ($vendor -ceq 'AMD') { $providerMatchesVendor = Test-DMMatch $d.DriverProvider 'AMD|Advanced Micro|\bATI\b' }
         elseif ($vendor -ceq 'Intel') { $providerMatchesVendor = Test-DMMatch $d.DriverProvider 'Intel' }
+        elseif ($vendor -ceq 'Qualcomm') { $providerMatchesVendor = Test-DMMatch $d.DriverProvider 'Qualcomm' }
         $state = 'Kurulu'
         if ($d.IsProblem) { $state = 'Sorunlu: ' + $d.ProblemText }
         elseif ($d.IsBasicDisplay) { $state = 'Microsoft Basic Display Adapter kullanılıyor (üretici sürücüsü yok)' }

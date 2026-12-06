@@ -1,6 +1,6 @@
 ﻿# ==============================================================================
 #  KAANUTIL MASTERPIECE POWERSHELL PROFILE (v4.4 PRO RESILIENT EDITION)
-#  DOCTRINE: Low Ping | High FPS | Zero DNS Leaks | 5-Engine Speed | Zero-Port AI
+#  DOCTRINE: Low Ping | High FPS | Zero DNS Leaks | 5-Engine Speed
 # ==============================================================================
 #
 #  BOLUMLER (her biri #region ile katlanabilir):
@@ -100,53 +100,61 @@ try {
     $global:OutputEncoding = [Console]::OutputEncoding
 
     # PowerShell Komut Bulunamadi Kancasi: Komut basindaki yanlis tireleri (-) soyup cagirir ve yazim hatalarini cozer
+    $script:__kaanCmdNotFoundActive = $false
     $global:KaanProfilePrevCommandNotFound = $ExecutionContext.InvokeCommand.CommandNotFoundAction
     $ExecutionContext.InvokeCommand.CommandNotFoundAction = {
         param([string]$commandName, [System.Management.Automation.CommandLookupEventArgs]$commandLookupEventArgs)
+        if ($script:__kaanCmdNotFoundActive) { return }
         if ([string]::IsNullOrWhiteSpace($commandName)) { return }
-        $stripped = ($commandName -replace '^-+', '').Trim()
-        if ([string]::IsNullOrWhiteSpace($stripped)) { return }
+        $script:__kaanCmdNotFoundActive = $true
+        try {
+            $stripped = ($commandName -replace '^-+', '').Trim()
+            if ([string]::IsNullOrWhiteSpace($stripped)) { return }
 
-        $targets = [System.Collections.Generic.List[string]]::new()
-        $targets.Add($stripped)
-        $noDash = $stripped -replace '-', ''
-        if ($noDash -ne $stripped) { $targets.Add($noDash) }
+            $targets = [System.Collections.Generic.List[string]]::new()
+            $targets.Add($stripped)
+            $noDash = $stripped -replace '-', ''
+            if ($noDash -ne $stripped) { $targets.Add($noDash) }
 
-        # Turkce karakter normalizasyonu (Invariant Culture guvencesi: ı/i, ç/c, ş/s, ğ/g, ö/o, ü/u)
-        $norm = $stripped.Replace('ı', 'i').Replace('İ', 'i').Replace('I', 'i').ToLowerInvariant()
-        $norm = $norm.Replace('ç', 'c').Replace('ş', 's').Replace('ğ', 'g').Replace('ö', 'o').Replace('ü', 'u')
-        if ($norm -ne $stripped) {
-            $targets.Add($norm)
-            $normNoDash = $norm -replace '-', ''
-            if ($normNoDash -ne $norm) { $targets.Add($normNoDash) }
-        } else {
-            $normNoDash = $noDash
-        }
-
-        switch ($normNoDash) {
-            'hizcapraz'      { $targets.Add('hiz-capraz'); $targets.Add('hizcapraz') }
-            'speedtest'      { $targets.Add('speedtest'); $targets.Add('hiz-capraz') }
-            'guncelle'       { $targets.Add('guncelle'); $targets.Add('güncelle') }
-            'guncelletam'    { $targets.Add('guncelle-tam'); $targets.Add('guncelletam') }
-            'guncellesistem' { $targets.Add('guncelle-sistem') }
-            'oyunping'       { $targets.Add('pingzero'); $targets.Add('oyunping') }
-            'pingzero'       { $targets.Add('pingzero'); $targets.Add('oyunping') }
-            'dnstest'        { $targets.Add('dnstest'); $targets.Add('dns-test') }
-            'dnsleak'        { $targets.Add('dnsleak'); $targets.Add('dnsleaktest') }
-            'dnsleaktest'    { $targets.Add('dnsleaktest'); $targets.Add('dnsleak') }
-        }
-
-        foreach ($cand in $targets) {
-            $cmd = Get-Command -Name $cand -ErrorAction SilentlyContinue
-            if ($cmd) {
-                $commandLookupEventArgs.Command = $cmd
-                $commandLookupEventArgs.StopSearch = $true
-                return
+            # Turkce karakter normalizasyonu (Invariant Culture guvencesi: ı/i, ç/c, ş/s, ğ/g, ö/o, ü/u)
+            $norm = $stripped.Replace('ı', 'i').Replace('İ', 'i').Replace('I', 'i').ToLowerInvariant()
+            $norm = $norm.Replace('ç', 'c').Replace('ş', 's').Replace('ğ', 'g').Replace('ö', 'o').Replace('ü', 'u')
+            if ($norm -ne $stripped) {
+                $targets.Add($norm)
+                $normNoDash = $norm -replace '-', ''
+                if ($normNoDash -ne $norm) { $targets.Add($normNoDash) }
+            } else {
+                $normNoDash = $noDash
             }
-        }
 
-        if ($global:KaanProfilePrevCommandNotFound) {
-            try { & $global:KaanProfilePrevCommandNotFound $commandName $commandLookupEventArgs } catch { Write-Verbose ("Onceki CommandNotFoundAction isleyicisi atlandi: " + $_.Exception.Message) }
+            switch ($normNoDash) {
+                'hizcapraz'      { $targets.Add('hiz-capraz'); $targets.Add('hizcapraz') }
+                'speedtest'      { $targets.Add('speedtest'); $targets.Add('hiz-capraz') }
+                'guncelle'       { $targets.Add('guncelle'); $targets.Add('güncelle') }
+                'guncelletam'    { $targets.Add('guncelle-tam'); $targets.Add('guncelletam') }
+                'guncellesistem' { $targets.Add('guncelle-sistem') }
+                'oyunping'       { $targets.Add('pingzero'); $targets.Add('oyunping') }
+                'pingzero'       { $targets.Add('pingzero'); $targets.Add('oyunping') }
+                'dnstest'        { $targets.Add('dnstest'); $targets.Add('dns-test') }
+                'dnsleak'        { $targets.Add('dnsleak'); $targets.Add('dnsleaktest') }
+                'dnsleaktest'    { $targets.Add('dnsleaktest'); $targets.Add('dnsleak') }
+            }
+
+            foreach ($cand in $targets) {
+                if ([string]::IsNullOrWhiteSpace($cand) -or [string]::Equals($cand, $commandName, [System.StringComparison]::OrdinalIgnoreCase)) { continue }
+                $cmd = Get-Command -Name $cand -ErrorAction SilentlyContinue
+                if ($cmd) {
+                    $commandLookupEventArgs.Command = $cmd
+                    $commandLookupEventArgs.StopSearch = $true
+                    return
+                }
+            }
+
+            if ($global:KaanProfilePrevCommandNotFound) {
+                try { & $global:KaanProfilePrevCommandNotFound $commandName $commandLookupEventArgs } catch { Write-Verbose ("Onceki CommandNotFoundAction isleyicisi atlandi: " + $_.Exception.Message) }
+            }
+        } finally {
+            $script:__kaanCmdNotFoundActive = $false
         }
     }
 
@@ -551,7 +559,7 @@ function global:gundo { git reset --soft HEAD~1; Write-Host "  [OK] Son commit g
 #region [4] System & Admin Tools
 # ==============================================================================
 #  [4] SYSTEM & ADMIN TOOLS
-#  Guncelleme, surucu, otomatik kapatma, RAM / oyun modu, temizlik, durum, uptime, stealer avcisi, betik denetimi, admin / sudo / su / yukselt, winget otomatik guncelleme, FreeLLM.
+#  Guncelleme, surucu, otomatik kapatma, RAM / oyun modu, temizlik, durum, uptime, stealer avcisi, betik denetimi, admin / sudo / su / yukselt, winget otomatik guncelleme.
 # ==============================================================================
 
 # ==============================================================================
@@ -1305,7 +1313,7 @@ function global:temizle {
         Temp, CrashDump ve DNS onbellegini GUVENLI sekilde temizler.
     .DESCRIPTION
         Eski surum %TEMP% agacini yas filtresi ve izin listesi OLMADAN siliyordu.
-        Bu, calisan yapay zeka / gelistirme araclarini (Antigravity, MCP sunuculari,
+        Bu, calisan gelistirme araclarini (MCP sunuculari,
         IDE'ler, node) bozar: bu araclar acik dosyalarini ve soket/oturum
         durumlarini %TEMP% altinda tutar. Ayni kusur depo tarafinda
         Invoke-KaanTweak/CleanTempFiles icin daha once tespit edilip duzeltilmisti;
@@ -1340,16 +1348,11 @@ function global:temizle {
     # degiskenlerinden turetilir.
     $trustedRoots = @(
         (Join-Path $env:LOCALAPPDATA 'Programs'),
-        (Join-Path $env:LOCALAPPDATA 'Antigravity'),
         (Join-Path $env:LOCALAPPDATA 'Microsoft\WindowsApps'),
         (Join-Path $env:APPDATA    'Code'),
         (Join-Path $env:APPDATA    'npm'),
-        (Join-Path $env:USERPROFILE '.gemini'),
-        (Join-Path $env:USERPROFILE '.claude'),
-        (Join-Path $env:USERPROFILE '.hermes'),
         (Join-Path $env:USERPROFILE '.cache'),
-        (Join-Path $env:USERPROFILE 'scoop'),
-        'C:\MCP'
+        (Join-Path $env:USERPROFILE 'scoop')
     ) | Where-Object { $_ -and (Test-Path -LiteralPath $_) }
 
     function Test-KaanTrustedPath {
@@ -1737,231 +1740,6 @@ function global:yukselt {
         Write-Host "  [!] Yonetici penceresi acilamadi (UAC reddedildi veya engellendi)." -ForegroundColor Yellow
     }
 }
-
-# [FREELLM] Tekil FreeLLM / Failover CLI
-function global:freellm {
-    <#
-    .SYNOPSIS
-        Tek komutla yerel FreeLLMAPI servisini yonetir veya sifir-port failover motoruna soru sorar.
-    .DESCRIPTION
-        Profilde iki ayri global:freellm tanimi olamaz: PowerShell son tanimi
-        sessizce oncekini ezer. Bu tekil fonksiyon start/stop/open gibi servis
-        komutlarini ve chat/models/health/status gibi sifir-port komutlarini
-        ayni sozlesmede toplar.
-    #>
-    [CmdletBinding()]
-    param(
-        [Parameter(Position = 0)]
-        [string]$Subcommand,
-
-        [Parameter(Position = 1, ValueFromRemainingArguments = $true)]
-        [string[]]$RemainingArgs,
-
-        [Parameter(ValueFromPipeline = $true)]
-        [psobject]$InputObject
-    )
-
-    begin {
-        $pipelineData = New-Object System.Collections.Generic.List[string]
-    }
-    process {
-        if ($null -ne $InputObject) {
-            $pipelineData.Add(($InputObject | Out-String).TrimEnd())
-        }
-    }
-    end {
-        $apiUrl = "http://localhost:3001"
-    $appDir = $null
-    $nodeCmd = Get-Command node.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
-    $nodePath = if ($nodeCmd) { $nodeCmd.Source } elseif (Test-Path 'C:\Program Files\nodejs\node.exe') { 'C:\Program Files\nodejs\node.exe' } else { 'node' }
-    $mcpServer = $null
-    # Once ortam degiskeni, sonra tasinabilir kullanici yollari, en sonda bu
-    # makineye ozgu eski sabit yollar. Sabit surucu harfi TASINABILIR DEGILDIR;
-    # baska bir makinede sessizce bulunamaz.
-    $mcpCandidates = @()
-    if ($env:KAAN_MCP_SERVER) { $mcpCandidates += $env:KAAN_MCP_SERVER }
-    if ($env:KAAN_MCP_ROOT)   { $mcpCandidates += (Join-Path $env:KAAN_MCP_ROOT 'multi_provider_failover_mcp.js') }
-    $mcpCandidates += @(
-        (Join-Path $env:LOCALAPPDATA 'MCP\multi_provider_failover_mcp.js'),
-        (Join-Path $env:USERPROFILE  '.mcp\multi_provider_failover_mcp.js'),
-        'C:\MCP\multi_provider_failover_mcp.js',
-        'D:\MCP\multi_provider_failover_mcp.js'
-    )
-    foreach ($c in $mcpCandidates) {
-        if (Test-Path $c -PathType Leaf) { $mcpServer = $c; break }
-    }
-    if (-not $mcpServer) {
-        $hermesCwd = if ($env:HERMES_HOME) { $env:HERMES_HOME } else { $env:USERPROFILE }
-        # "$hermesCwd\ MCP\..." icindeki BASTAKI BOSLUK bir yazim hatasiydi: boyle
-        # bir dizin olusmaz, yani o aday HICBIR ZAMAN eslesemezdi.
-        $fallbackPaths = @(
-            (Join-Path $hermesCwd '.hermes\mcp\multi_provider_failover_mcp.js'),
-            (Join-Path $hermesCwd 'MCP\multi_provider_failover_mcp.js')
-        )
-        foreach ($p in $fallbackPaths) {
-            if (Test-Path $p -PathType Leaf) { $mcpServer = $p; break }
-        }
-    }
-    if (-not $mcpServer) {
-        Write-Verbose "[freellm] multi_provider_failover_mcp.js bulunamadi; MCP tabanli komutlar calismayi bilir."
-    }
-
-    # FreeLLMAPI yerel uygulama dizini coklu profil konumlarinda ara
-    $appDirCandidates = @(
-        (Join-Path ([Environment]::GetFolderPath('UserProfile')) ".gemini\antigravity\scratch\freellmapi"),
-        (Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) "freellmapi"),
-        (Join-Path ([Environment]::GetFolderPath('UserProfile')) ".freellmapi")
-    )
-    $appDirFound = $null
-    foreach ($d in $appDirCandidates) {
-        if (Test-Path $d -PathType Container) { $appDirFound = $d; break }
-    }
-    if ($appDirFound) { $appDir = $appDirFound }
-
-    function Invoke-KaanFreeLlmJsonRpc {
-        param([string]$ToolName, [hashtable]$Arguments = @{})
-        if (-not $mcpServer -or -not (Test-Path -LiteralPath $mcpServer)) {
-            Write-Host "  [!] multi_provider_failover_mcp.js bulunamadi. MCP sunucusu tanimli degil." -ForegroundColor Yellow
-            return $null
-        }
-        $payload = @{ jsonrpc = '2.0'; id = 1; method = 'tools/call'; params = @{ name = $ToolName; arguments = $Arguments } } | ConvertTo-Json -Depth 8 -Compress
-        $global:LASTEXITCODE = 0
-        $raw = & $nodePath -e @'
-const { spawnSync } = require('node:child_process');
-const payload = process.argv[1];
-const server = process.argv[2];
-const child = spawnSync('node', [server], { input: payload + '\n', encoding: 'utf8', timeout: 120000 });
-if (child.error) { console.error(child.error.message); process.exit(1); }
-if (child.status !== 0) { process.stderr.write(child.stderr || ''); process.exit(child.status || 1); }
-const lines = (child.stdout || '').trim().split(/\r?\n/).filter(Boolean);
-for (const line of lines) {
-  const msg = JSON.parse(line);
-  if (msg.id !== 1) continue;
-  if (msg.error) { console.error(msg.error.message || JSON.stringify(msg.error)); process.exit(2); }
-  const content = msg.result && msg.result.content && msg.result.content[0] ? msg.result.content[0].text : '';
-  const meta = msg.result ? msg.result._meta : null;
-  console.log(JSON.stringify({ content, meta }));
-  process.exit(0);
-}
-process.exit(3);
-'@ $payload $mcpServer
-        if ($LASTEXITCODE -ne 0) { return $null }
-        try { return ($raw | ConvertFrom-Json -ErrorAction Stop) } catch { return $null }
-    }
-
-    if (-not $Subcommand -and -not $RemainingArgs -and $pipelineData.Count -eq 0) { $Subcommand = 'help' }
-    $query = if ($RemainingArgs) { ($RemainingArgs -join ' ').Trim() } else { '' }
-    if ($Subcommand -and $Subcommand -notin @('start', 'stop', 'restart', 'open', 'models', 'health', 'status', 'help', 'chat', 'say')) {
-        $query = if ($query) { "$Subcommand $query" } else { $Subcommand }
-        $Subcommand = 'chat'
-    }
-    if ($pipelineData.Count -gt 0) {
-        $pipedText = ($pipelineData -join "`n").Trim()
-        $query = if ($query) { "$query`n`n--- [Dosya / Girdi Metni] ---`n$pipedText" } else { $pipedText }
-        if ($Subcommand -notin @('start', 'stop', 'restart', 'open', 'models', 'health', 'status')) {
-            $Subcommand = 'chat'
-        }
-    }
-
-    switch ($Subcommand) {
-        'start' {
-            $existing = Get-NetTCPConnection -LocalPort 3001 -State Listen -ErrorAction SilentlyContinue
-            if ($existing) { Write-Host "  [OK] FreeLLMAPI zaten calisiyor (Port 3001)." -ForegroundColor Green; return $true }
-            if (-not (Test-Path $appDir)) { Write-Host "  [!] FreeLLMAPI dizini bulunamadi: $appDir" -ForegroundColor Red; return $false }
-            Start-Process -FilePath $nodePath -ArgumentList "server/dist/index.js" -WorkingDirectory $appDir -WindowStyle Hidden
-            Write-Host "  [OK] FreeLLMAPI arka planda baslatildi: $apiUrl" -ForegroundColor Green
-            return $true
-        }
-        'stop' {
-            # Yalniz dinleyen sunucu: -State olmadan 3001'i yerel (gecici) port olarak kullanan alakasiz
-            # bir istemci baglantisinin sureci de zorla kapatilirdi
-            $existing = Get-NetTCPConnection -LocalPort 3001 -State Listen -ErrorAction SilentlyContinue
-            if ($existing) {
-                $existing | ForEach-Object { Stop-Process -Id $_.OwningProcess -Force -ErrorAction SilentlyContinue }
-                Write-Host "  [OK] FreeLLMAPI servisi durduruldu." -ForegroundColor Yellow
-            } else {
-                Write-Host "  FreeLLMAPI zaten calismiyor." -ForegroundColor DarkGray
-            }
-            return $true
-        }
-        'restart' { freellm stop | Out-Null; Start-Sleep -Seconds 1; return (freellm start) }
-        'open' { Start-Process $apiUrl; return $true }
-        'models' {
-            Write-Host "`n  [FreeLLM] Ucretsiz model katalog ozeti:" -ForegroundColor Cyan
-            if (Test-Path (Join-Path $appDir 'server\data\freeapi.db')) {
-                & $nodePath -e @'
-const { DatabaseSync } = require('node:sqlite');
-const db = new DatabaseSync(process.argv[1]);
-const rows = db.prepare('SELECT platform, model_id, display_name, intelligence_rank, context_window FROM models WHERE enabled=1 ORDER BY intelligence_rank ASC LIMIT 15').all();
-for (const r of rows) console.log('  * [' + r.platform + '] ' + (r.display_name || r.model_id) + ' (Rank: ' + r.intelligence_rank + ', Context: ' + r.context_window + ')');
-'@ (Join-Path $appDir 'server\data\freeapi.db')
-            } else {
-                Write-Host "  Katalog veritabani bulunamadi." -ForegroundColor Yellow
-            }
-            return $true
-        }
-        'health' {
-            $res = Invoke-KaanFreeLlmJsonRpc -ToolName 'test_all_providers'
-            if ($res) { Write-Host $res.content -ForegroundColor Cyan; return $true }
-            return $false
-        }
-        'status' {
-            $conn = Get-NetTCPConnection -LocalPort 3001 -State Listen -ErrorAction SilentlyContinue
-            Write-Host ("`n  FreeLLMAPI servis durumu: {0}" -f $(if ($conn) { 'AKTIF (Port 3001)' } else { 'KAPALI' })) -ForegroundColor $(if ($conn) { [ConsoleColor]::Green } else { [ConsoleColor]::Yellow })
-            $res = Invoke-KaanFreeLlmJsonRpc -ToolName 'get_failover_status'
-            if ($res) { Write-Host $res.content -ForegroundColor Cyan }
-            return $true
-        }
-        { $_ -in @('chat', 'say') } {
-            if ([string]::IsNullOrWhiteSpace($query)) { $query = Read-Host "  Soru / Prompt" }
-            if ([string]::IsNullOrWhiteSpace($query)) { return $false }
-            Write-Host "`n  [FreeLLM Yanitliyor...]`n" -ForegroundColor DarkCyan
-            $res = Invoke-KaanFreeLlmJsonRpc -ToolName 'chat_completion' -Arguments @{ prompt = $query; provider = 'freellm' }
-            if (-not $res -and -not [string]::IsNullOrWhiteSpace($env:OPENROUTER_API_KEY)) {
-                Write-Host "  [OpenRouter API Fallback (openai/gpt-6-luna-pro)]..." -ForegroundColor Cyan
-                try {
-                    $body = @{
-                        model = "openai/gpt-6-luna-pro"
-                        messages = @(@{ role = "user"; content = $query })
-                    } | ConvertTo-Json -Depth 5
-                    $resp = Invoke-RestMethod -Uri "https://openrouter.ai/api/v1/chat/completions" `
-                        -Method Post `
-                        -Headers @{ "Authorization" = "Bearer $env:OPENROUTER_API_KEY"; "Content-Type" = "application/json" } `
-                        -Body $body `
-                        -TimeoutSec 30
-                    if ($resp.choices -and $resp.choices[0].message) {
-                        Write-Host $resp.choices[0].message.content -ForegroundColor Green
-                        Write-Host ("`n--- [OpenRouter | Model: {0}] ---" -f $resp.model) -ForegroundColor DarkGray
-                        return $true
-                    }
-                } catch {
-                    Write-KaanProfileTrace -Scope "OpenRouterFallback" -Message "OpenRouter API hatasi: $($_.Exception.Message)"
-                }
-            }
-            if (-not $res) { Write-Host "  [!] FreeLLM / OpenRouter istegi basarisiz." -ForegroundColor Red; return $false }
-            Write-Host $res.content -ForegroundColor Green
-            if ($res.meta) { Write-Host ("`n--- [{0} | Model: {1}{2}] ---" -f $res.meta.provider, $res.meta.model, $(if ($res.meta.cached) { ' | CACHED' } else { '' })) -ForegroundColor DarkGray }
-            return $true
-        }
-        default {
-            Write-Host "`n  ==========================================================================" -ForegroundColor Cyan
-            Write-Host "   FreeLLM / Failover CLI" -ForegroundColor White
-            Write-Host "  ==========================================================================" -ForegroundColor Cyan
-            Write-Host "   * freellm <soru>     : Tek seferlik soru sorar" -ForegroundColor Yellow
-            Write-Host "   * freellm status     : Servis + failover durumunu gosterir" -ForegroundColor Yellow
-            Write-Host "   * freellm models     : Ucretsiz model katalogunu listeler" -ForegroundColor Yellow
-            Write-Host "   * freellm health     : Saglayici sagligini test eder" -ForegroundColor Yellow
-            Write-Host "   * freellm start/stop : FreeLLMAPI port 3001 servisini yonetir" -ForegroundColor Yellow
-            Write-Host "   * freellm open       : Dashboard'u acar" -ForegroundColor Yellow
-            Write-Host "  ==========================================================================" -ForegroundColor Cyan
-            return $true
-        }
-    }
-    }
-}
-
-# Kisa ad; boru hatti girdisi de iletilir: Get-Content log.txt | ai ozetle
-function global:ai { $input | freellm @args }
 
 # [WAU] Winget Otomatik Arka Plan Guncelleme Yoneticisi
 function global:wau {
@@ -3449,7 +3227,10 @@ function global:dnstest {
         Mevcut sistem DNS'i ile NextDNS (DoH), Cloudflare (DoH), Google (DoH) ve AdGuard sunucularini test eder.
     #>
     [CmdletBinding()]
-    param([string]$Domain = "google.com")
+    param(
+        [string]$Domain = "google.com",
+        [string]$NextDnsProfileId = $env:KAANUTIL_NEXTDNS_PROFILE_ID
+    )
 
     Write-Host ""
     Write-Host "  ==========================================================================" -ForegroundColor Cyan
@@ -3458,11 +3239,14 @@ function global:dnstest {
 
     $dohEndpoints = @(
         @{ Name = "Mevcut Sistem DNS"; Type = "System" }
-        @{ Name = "NextDNS (23eaec DoH)"; Url = "https://dns.nextdns.io/23eaec/dns-query?name=$Domain&type=A" }
         @{ Name = "Cloudflare DoH"; Url = "https://cloudflare-dns.com/dns-query?name=$Domain&type=A" }
+        @{ Name = "Quad9 DoH"; Url = "https://dns.quad9.net:5053/dns-query?name=$Domain&type=A" }
         @{ Name = "Google DoH"; Url = "https://dns.google/resolve?name=$Domain&type=A" }
         @{ Name = "AdGuard DoH"; Url = "https://dns.adguard-dns.com/dns-query?name=$Domain&type=A" }
     )
+    if (-not [string]::IsNullOrWhiteSpace($NextDnsProfileId)) {
+        $dohEndpoints += @{ Name = "NextDNS ($NextDnsProfileId DoH)"; Url = "https://dns.nextdns.io/$NextDnsProfileId/dns-query?name=$Domain&type=A" }
+    }
 
     foreach ($ep in $dohEndpoints) {
         $sw = [Diagnostics.Stopwatch]::StartNew()
@@ -3911,45 +3695,16 @@ function global:myip {
 
 function global:benim-ip { myip }
 
-# YouTube Indirici (Indirilenler / Downloads klasorune kaydeder)
-function global:ytd {
-    [CmdletBinding()]
-    param([Parameter(Mandatory = $true, Position = 0)][string]$Url)
-    $ytdlp = Get-Command yt-dlp.exe, yt-dlp -ErrorAction SilentlyContinue | Select-Object -First 1
-    if (-not $ytdlp) {
-        Write-Host "  [!] yt-dlp bulunamadi. Yuklemek icin: winget install yt-dlp" -ForegroundColor Red
-        return
-    }
-    $dlDir = Join-Path $HOME "Downloads"
-    if (-not (Test-Path $dlDir)) { New-Item -ItemType Directory -Path $dlDir -Force | Out-Null }
-    Write-Host "  [YTD] Video indiriliyor: $Url" -ForegroundColor Cyan
-    & $ytdlp.Source -P $dlDir -f "bestvideo+bestaudio/best" --merge-output-format mp4 $Url
-}
-
-function global:ytmp3 {
-    [CmdletBinding()]
-    param([Parameter(Mandatory = $true, Position = 0)][string]$Url)
-    $ytdlp = Get-Command yt-dlp.exe, yt-dlp -ErrorAction SilentlyContinue | Select-Object -First 1
-    if (-not $ytdlp) {
-        Write-Host "  [!] yt-dlp bulunamadi. Yuklemek icin: winget install yt-dlp" -ForegroundColor Red
-        return
-    }
-    $dlDir = Join-Path $HOME "Downloads"
-    if (-not (Test-Path $dlDir)) { New-Item -ItemType Directory -Path $dlDir -Force | Out-Null }
-    Write-Host "  [YTMP3] Ses (MP3) cikariliyor: $Url" -ForegroundColor Cyan
-    & $ytdlp.Source -P $dlDir -x --audio-format mp3 --audio-quality 0 $Url
-}
-
 #endregion
 
 #region [6] Fast JSON Engine
 # ==============================================================================
 #  [6] FAST JSON ENGINE
-#  jsonmin / jsonschema / fastjson (Python, jq) ve pyreap (onayli Python sureci temizligi).
+#  jsonmin / jsonschema / fastjson (Python, jq).
 # ==============================================================================
 
 # ==============================================================================
-#  FAST JSON ENGINE & PYTHON ARACLARI (jsonmin / jsonschema / fastjson / pyreap)
+#  FAST JSON ENGINE & PYTHON ARACLARI (jsonmin / jsonschema / fastjson)
 # ==============================================================================
 # jq varsa o kullanilir; yoksa Python (orjson kuruluysa orjson, degilse standart json).
 # Dosya yolu Python koduna gomulmez, arguman olarak gecer.
@@ -4102,62 +3857,6 @@ function global:Get-KaanProfileJsonPathCompletion {
             $kind = if ($_.PSIsContainer) { 'ProviderContainer' } else { 'ProviderItem' }
             [System.Management.Automation.CompletionResult]::new($completion, $text, $kind, $_.FullName)
         }
-}
-
-function global:pyreap {
-    <#
-    .SYNOPSIS
-        Uzun suredir calisan Python sureclerini komut satirlariyla listeler ve onayla sonlandirir.
-    .DESCRIPTION
-        Bu oturumdaki (servis olarak calismayan) python.exe / pythonw.exe surecleri,
-        -OlderThanMinutes dakikadan eskiyse aday olur. Sure tek basina bir surecin askida
-        kaldigini gostermez: Jupyter, MCP sunuculari ve uzun egitim isleri de eskidir. Bu yuzden
-        her aday komut satiriyla gosterilir ve sonlandirmadan once onay istenir.
-        -Force onaysiz sonlandirir, -WhatIf yalniz listeler.
-    #>
-    [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'High')]
-    param(
-        [int]$OlderThanMinutes = 20,
-        [switch]$Force
-    )
-    if ($Force -and -not $PSBoundParameters.ContainsKey('Confirm')) { $ConfirmPreference = 'None' }
-
-    $now = Get-Date
-    $cutoff = $now.AddMinutes(-$OlderThanMinutes)
-    $sessionId = (Get-Process -Id $PID).SessionId
-    $candidates = @(Get-Process -Name python, pythonw -ErrorAction SilentlyContinue | Where-Object {
-            # Yonetici olarak calisan bir surecin baslangic zamani okunamayabilir; o surec atlanir
-            try { $_.SessionId -eq $sessionId -and $_.StartTime -lt $cutoff } catch { $false }
-        })
-    if ($candidates.Count -eq 0) {
-        Write-Host "  [OK] $OlderThanMinutes dakikadan eski Python sureci yok." -ForegroundColor DarkGray
-        return
-    }
-
-    # Komut satirlari yalniz okunur. -WhatIf altinda Windows PowerShell 5.1, CimCmdlets'i otomatik
-    # yuklerken modulun her Set-Alias satiri icin "What if" basiyordu; okuma tercihten yalitilir.
-    $commandLines = @{}
-    & {
-        $WhatIfPreference = $false
-        Get-CimInstance -ClassName Win32_Process -Filter "Name = 'python.exe' OR Name = 'pythonw.exe'" -ErrorAction SilentlyContinue |
-            ForEach-Object { $commandLines[[int]$_.ProcessId] = $_.CommandLine }
-    }
-
-    $stopped = 0
-    foreach ($process in $candidates) {
-        $commandLine = if ($commandLines[[int]$process.Id]) { $commandLines[[int]$process.Id] } else { $process.Path }
-        $label = "PID {0} ({1:N0} dk): {2}" -f $process.Id, ($now - $process.StartTime).TotalMinutes, $commandLine
-        if ($PSCmdlet.ShouldProcess($label, "Python surecini sonlandir")) {
-            try {
-                Stop-Process -Id $process.Id -Force -ErrorAction Stop
-                $stopped++
-                Write-Host "  [OK] Sonlandirildi: $label" -ForegroundColor Green
-            } catch {
-                Write-Warning "Sonlandirilamadi ($label): $($_.Exception.Message)"
-            }
-        }
-    }
-    Write-Host ("  {0}/{1} Python sureci sonlandirildi." -f $stopped, $candidates.Count) -ForegroundColor Cyan
 }
 
 #endregion
@@ -4737,10 +4436,9 @@ function global:yardim {
         Write-Host "   * <ad>-koru / <ad>-geri-al   : " -NoNewline -ForegroundColor Yellow; Write-Host "ransom, lolbas, browser, canary, recall, token kalkanlari" -ForegroundColor Gray
         Write-Host "   * token-durum / guvenlik-hud : " -NoNewline -ForegroundColor Yellow; Write-Host "Oturum klasoru erisim denetimi, Sysmon/ASR/Canary paneli" -ForegroundColor Gray
 
-        Write-Host "`n  [ARACLAR & YAPAY ZEKA]" -ForegroundColor DarkCyan
-        Write-Host "   * freellm / ai <soru>        : " -NoNewline -ForegroundColor Yellow; Write-Host "Ucretsiz failover AI asistani (sifir port), kaangui ile GUI" -ForegroundColor Gray
-        Write-Host "   * ytd / ytmp3 <link>         : " -NoNewline -ForegroundColor Yellow; Write-Host "En yuksek kalitede MP4 video ve MP3 ses indirici" -ForegroundColor Gray
-        Write-Host "   * jsonmin / fastjson / pyreap: " -NoNewline -ForegroundColor Yellow; Write-Host "JSON sikistir ve sorgula, uzun suren Python sureclerini temizle" -ForegroundColor Gray
+        Write-Host "`n  [ARACLAR]" -ForegroundColor DarkCyan
+        Write-Host "   * kaangui                     : " -NoNewline -ForegroundColor Yellow; Write-Host "KaanUtil Grafik Arayuzunu (WPF GUI) baslatir" -ForegroundColor Gray
+        Write-Host "   * jsonmin / fastjson / jsonschema: " -NoNewline -ForegroundColor Yellow; Write-Host "JSON sikistir, sema cikar ve sorgula" -ForegroundColor Gray
 
         Write-Host "  ==========================================================================" -ForegroundColor Cyan
         Write-Host ""
@@ -4839,12 +4537,9 @@ function global:yardim {
         Write-Host "   * guvenlik-hud    : " -NoNewline -ForegroundColor Yellow; Write-Host "Sysmon, ASR, Canary ve oturum anahtari kalkanlarinin canli durumu" -ForegroundColor Gray
     }
 
-    # [7] ARACLAR & YAPAY ZEKA
-    if ($showAll -or ($kat -in @('arac', 'araclar', 'ai', 'tools'))) {
-        Write-Host "`n  [ARACLAR & YAPAY ZEKA]" -ForegroundColor DarkCyan
-        Write-Host "   * freellm / ai    : " -NoNewline -ForegroundColor Yellow; Write-Host "Yerel failover + OpenRouter (openai/gpt-6-luna-pro) AI asistani (ai <soru>)" -ForegroundColor Gray
-        Write-Host "   * ytd <link>      : " -NoNewline -ForegroundColor Yellow; Write-Host "En yuksek kalitede MP4 video/ses indirici" -ForegroundColor Gray
-        Write-Host "   * ytmp3 <link>    : " -NoNewline -ForegroundColor Yellow; Write-Host "Videoyu dogrudan en yuksek kaliteli MP3 olarak indirir" -ForegroundColor Gray
+    # [7] ARACLAR
+    if ($showAll -or ($kat -in @('arac', 'araclar', 'tools'))) {
+        Write-Host "`n  [ARACLAR]" -ForegroundColor DarkCyan
         Write-Host "   * kaangui         : " -NoNewline -ForegroundColor Yellow; Write-Host "KaanUtil Grafik Arayuzunu (WPF GUI) baslatir" -ForegroundColor Gray
     }
 
@@ -4863,7 +4558,6 @@ function global:yardim {
         Write-Host "   * jsonmin <file>  : " -NoNewline -ForegroundColor Yellow; Write-Host "JSON dosyasindaki bosluklari atar, tek satira sikistirir (minify)" -ForegroundColor Gray
         Write-Host "   * jsonschema <file>: " -NoNewline -ForegroundColor Yellow; Write-Host "Buyuk JSON dosyasinin yalniz anahtar semasini (schema) cikarir" -ForegroundColor Gray
         Write-Host "   * fastjson <file> [sorgu]: " -NoNewline -ForegroundColor Yellow; Write-Host "jq ile hizli sorgu; jq yoksa orjson/json ile okunakli gosterir" -ForegroundColor Gray
-        Write-Host "   * pyreap [-Force] : " -NoNewline -ForegroundColor Yellow; Write-Host "Uzun suredir calisan Python sureclerini listeler, onayla sonlandirir (-WhatIf: yalniz liste)" -ForegroundColor Gray
     }
     Write-Host "  ==========================================================================" -ForegroundColor Cyan
     Write-Host ""

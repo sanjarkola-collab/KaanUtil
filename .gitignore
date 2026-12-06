@@ -34,6 +34,7 @@ output/winutil.ps1
 output/KaanUtil.ps1
 Logs/
 Reports/
+*.log
 tools/Logs/
 tools/Reports/
 tools/DriverStoreBackup/
@@ -44,17 +45,6 @@ tools/State/
 assets/offline/Sysmon.zip
 assets/offline/swiftonsecurity-sysmonconfig-export.xml
 assets/offline/PersistenceSniper.zip
-
-# graft's local graph cache — regenerable, not committed (run `graft build`).
-/graft/
-
-# Local AI tooling wired by graft init (machine-specific paths; not part of KaanUtil)
-/.mcp.json
-/.claude/
-/.symbra/
-/.codebase-memory/
-/.agents/
-/.repo-memory/
 
 # Cloudflare Worker (tools/distribution): local secrets and wrangler state never go to git.
 # GITHUB_TOKEN and ACCESS_KEY are Cloudflare secrets (wrangler secret put), not files.
@@ -70,11 +60,6 @@ node_modules/
 /Drivers/**
 !/Drivers/*/
 !/Drivers/*/.gitkeep
-.context-rider/
 
-# Local AI/DB residue
+# Local database artifacts
 *.db
-.agent-checkpoint.json
-TEST_READY.md
-.nagato/
-.ignore
