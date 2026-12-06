@@ -49,29 +49,22 @@
     # -------------------------------------------------------------------------
     $syncRef = $sync
     $form = if ($syncRef -is [System.Collections.IDictionary]) { $syncRef['Form'] } elseif ($null -ne $syncRef.PSObject.Properties['Form']) { $syncRef.Form } else { $null }
+    $dispatcherObjectType = 'System.Windows.Threading.DispatcherObject' -as [type]
+    $dispatcherType = 'System.Windows.Threading.Dispatcher' -as [type]
+    $isRealWpfForm = ($null -ne $dispatcherObjectType -and $form -is $dispatcherObjectType)
     $dispatcher = if ($null -ne $form -and $null -ne $form.PSObject.Properties['Dispatcher']) { $form.Dispatcher } else { $null }
-    if ($null -ne $dispatcher) {
+    if ($isRealWpfForm -and $null -ne $dispatcherType -and ($dispatcher -is $dispatcherType)) {
         if (Get-Command -Name 'Test-WinUtilUIAlive' -ErrorAction SilentlyContinue) {
             if (-not (Test-WinUtilUIAlive)) {
                 return
             }
         }
-        if (($dispatcher.PSObject.Properties['HasShutdownStarted'] -and $dispatcher.HasShutdownStarted) -or
-            ($dispatcher.PSObject.Properties['HasShutdownFinished'] -and $dispatcher.HasShutdownFinished)) {
+        if ($dispatcher.HasShutdownStarted -or $dispatcher.HasShutdownFinished) {
             return
         }
 
         # Verify whether the current thread is the STA UI thread that owns the controls
-        $isOffThread = $false
-        if ($dispatcher.PSObject.Methods['CheckAccess']) {
-            if (-not $dispatcher.CheckAccess()) {
-                $isOffThread = $true
-            }
-        } elseif ([System.Threading.Thread]::CurrentThread.GetApartmentState() -ne [System.Threading.ApartmentState]::STA) {
-            $isOffThread = $true
-        }
-
-        if ($isOffThread) {
+        if (-not $dispatcher.CheckAccess()) {
             if (Get-Command -Name 'Invoke-WPFUIThread' -ErrorAction SilentlyContinue) {
                 Invoke-WPFUIThread -Parameters @{
                     doToggles             = $doToggles
@@ -238,7 +231,7 @@
     }
 
     if (Get-Command Update-KaanCrysisSelectionCount -ErrorAction SilentlyContinue) {
-        Update-KaanCrysisSelectionCount -TabName "CrysisConfig"
-        Update-KaanCrysisSelectionCount -TabName "CrysisTweaks"
+        Update-KaanCrysisSelectionCount -TabName "KaanConfig"
+        Update-KaanCrysisSelectionCount -TabName "KaanTweaks"
     }
 }

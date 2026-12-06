@@ -23,7 +23,7 @@
     # The two Crysis tabs render 77 generated entries between them; left out of the warmup, the
     # first click on either paid for the whole build while the window stood still.
     $pending = [System.Collections.Queue]::new()
-    foreach ($tab in @("Tweaks", "Config", "AppX", "CrysisConfig", "CrysisTweaks")) {
+    foreach ($tab in @("Tweaks", "Config", "AppX", "KaanConfig", "KaanTweaks")) {
         if (-not $sync.InitializedTabs[$tab]) {
             $pending.Enqueue($tab)
         }

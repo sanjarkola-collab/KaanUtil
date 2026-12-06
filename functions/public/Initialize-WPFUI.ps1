@@ -16,19 +16,35 @@
             $selectedAppsPopup.Placement = [System.Windows.Controls.Primitives.PlacementMode]::Bottom
             $selectedAppsPopup.AllowsTransparency = $true
 
-            # Style the popup with a border and background
+            $popupRadius = if ($null -ne $sync.Form.Resources -and $sync.Form.Resources["CardCornerRadius"] -is [Windows.CornerRadius]) {
+                $sync.Form.Resources["CardCornerRadius"]
+            } elseif ($null -ne $sync.Form.Resources -and $null -ne $sync.Form.Resources["CardCornerRadius"]) {
+                New-Object Windows.CornerRadius ([double]$sync.Form.Resources["CardCornerRadius"])
+            } else {
+                New-Object Windows.CornerRadius(10)
+            }
+
+            # Style the popup with a rounded card border and scrollable content
             $selectedAppsBorder = New-Object Windows.Controls.Border
-            $selectedAppsBorder.SetResourceReference([Windows.Controls.Control]::BackgroundProperty, "MainBackgroundColor")
-            $selectedAppsBorder.SetResourceReference([Windows.Controls.Control]::BorderBrushProperty, "MainForegroundColor")
+            $selectedAppsBorder.SetResourceReference([Windows.Controls.Control]::BackgroundProperty, "CardBackgroundColor")
+            $selectedAppsBorder.SetResourceReference([Windows.Controls.Control]::BorderBrushProperty, "CardBorderColor")
             $selectedAppsBorder.SetResourceReference([Windows.Controls.Control]::BorderThicknessProperty, "ButtonBorderThickness")
-            $selectedAppsBorder.Width = 200
-            $selectedAppsBorder.Padding = 5
+            $selectedAppsBorder.CornerRadius = $popupRadius
+            $selectedAppsBorder.Width = 230
+            $selectedAppsBorder.MaxHeight = 380
+            $selectedAppsBorder.Padding = 8
             $selectedAppsPopup.Child = $selectedAppsBorder
             $sync.selectedAppsPopup = $selectedAppsPopup
 
-            # Add a stack panel inside the popup's border to organize its child elements
+            $selectedAppsScroll = New-Object Windows.Controls.ScrollViewer
+            $selectedAppsScroll.VerticalScrollBarVisibility = [Windows.Controls.ScrollBarVisibility]::Auto
+            $selectedAppsScroll.HorizontalScrollBarVisibility = [Windows.Controls.ScrollBarVisibility]::Disabled
+            $selectedAppsScroll.MaxHeight = 360
+            $selectedAppsBorder.Child = $selectedAppsScroll
+
+            # Add a stack panel inside the popup's ScrollViewer to organize its child elements
             $sync.selectedAppsstackPanel = New-Object Windows.Controls.StackPanel
-            $selectedAppsBorder.Child = $sync.selectedAppsstackPanel
+            $selectedAppsScroll.Content = $sync.selectedAppsstackPanel
 
             # Close selectedAppsPopup when mouse leaves both button and selectedAppsPopup
             $sync.WPFselectedAppsButton.Add_MouseLeave({
@@ -52,12 +68,20 @@
             # Store the popup globally so the position can be set later
             $sync.appPopup = $appPopup
 
+            $appPopupBorder = New-Object Windows.Controls.Border
+            $appPopupBorder.SetResourceReference([Windows.Controls.Control]::BackgroundProperty, "CardBackgroundColor")
+            $appPopupBorder.SetResourceReference([Windows.Controls.Control]::BorderBrushProperty, "CardBorderColor")
+            $appPopupBorder.SetResourceReference([Windows.Controls.Control]::BorderThicknessProperty, "ButtonBorderThickness")
+            $appPopupBorder.CornerRadius = $popupRadius
+            $appPopupBorder.Padding = 4
+            $appPopup.Child = $appPopupBorder
+
             $appPopupStackPanel = New-Object Windows.Controls.StackPanel
             $appPopupStackPanel.Orientation = "Horizontal"
-            $appPopupStackPanel.Add_MouseLeave({
+            $appPopupBorder.Add_MouseLeave({
                 $sync.appPopup.IsOpen = $false
             })
-            $appPopup.Child = $appPopupStackPanel
+            $appPopupBorder.Child = $appPopupStackPanel
 
             $appButtons = @(
             [PSCustomObject]@{ Name = "Install";    Icon = [char]0xE118 },
@@ -74,32 +98,38 @@
                 switch ($button.Name) {
                     "Install" {
                         $newButton.Add_MouseEnter({
-                            $appObject = $sync.configs.applicationsHashtable.$($sync.appPopupSelectedApp)
-                            $this.ToolTip = "Kur / Güncelle: $($appObject.content)"
+                            $appKey = $sync.appPopupSelectedApp
+                            $appObject = if ($appKey) { $sync.configs.applicationsHashtable[$appKey] } else { $null }
+                            $this.ToolTip = if ($null -ne $appObject) { "Kur / Güncelle: $($appObject.content)" } else { "Kur / Güncelle" }
                         })
                         $newButton.Add_Click({
-                            $appObject = $sync.configs.applicationsHashtable.$($sync.appPopupSelectedApp)
-                            Invoke-WPFInstall -PackagesToInstall $appObject
+                            $appKey = $sync.appPopupSelectedApp
+                            $appObject = if ($appKey) { $sync.configs.applicationsHashtable[$appKey] } else { $null }
+                            if ($null -ne $appObject) { Invoke-WPFInstall -PackagesToInstall $appObject }
                         })
                     }
                     "Uninstall" {
                         $newButton.Add_MouseEnter({
-                            $appObject = $sync.configs.applicationsHashtable.$($sync.appPopupSelectedApp)
-                            $this.ToolTip = "Kaldır: $($appObject.content)"
+                            $appKey = $sync.appPopupSelectedApp
+                            $appObject = if ($appKey) { $sync.configs.applicationsHashtable[$appKey] } else { $null }
+                            $this.ToolTip = if ($null -ne $appObject) { "Kaldır: $($appObject.content)" } else { "Kaldır" }
                         })
                         $newButton.Add_Click({
-                            $appObject = $sync.configs.applicationsHashtable.$($sync.appPopupSelectedApp)
-                            Invoke-WPFUnInstall -PackagesToUninstall $appObject
+                            $appKey = $sync.appPopupSelectedApp
+                            $appObject = if ($appKey) { $sync.configs.applicationsHashtable[$appKey] } else { $null }
+                            if ($null -ne $appObject) { Invoke-WPFUnInstall -PackagesToUninstall $appObject }
                         })
                     }
                     "Info" {
                         $newButton.Add_MouseEnter({
-                            $appObject = $sync.configs.applicationsHashtable.$($sync.appPopupSelectedApp)
-                            $this.ToolTip = "Uygulamanın web sitesini varsayılan tarayıcıda açar`n$($appObject.link)"
+                            $appKey = $sync.appPopupSelectedApp
+                            $appObject = if ($appKey) { $sync.configs.applicationsHashtable[$appKey] } else { $null }
+                            $this.ToolTip = if ($null -ne $appObject) { "Uygulamanın web sitesini varsayılan tarayıcıda açar`n$($appObject.link)" } else { "Uygulama bilgisi" }
                         })
                         $newButton.Add_Click({
-                            $appObject = $sync.configs.applicationsHashtable.$($sync.appPopupSelectedApp)
-                            Start-Process $appObject.link
+                            $appKey = $sync.appPopupSelectedApp
+                            $appObject = if ($appKey) { $sync.configs.applicationsHashtable[$appKey] } else { $null }
+                            if ($null -ne $appObject -and -not [string]::IsNullOrWhiteSpace($appObject.link)) { Start-Process $appObject.link }
                         })
                     }
                 }

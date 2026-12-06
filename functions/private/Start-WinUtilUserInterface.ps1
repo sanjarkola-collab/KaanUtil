@@ -62,6 +62,9 @@
     $sync.Form.Add_Loaded({
         $interopHelper = New-Object System.Windows.Interop.WindowInteropHelper $sync.Form
         $hwndSource = [System.Windows.Interop.HwndSource]::FromHwnd($interopHelper.Handle)
+        if ($null -eq $hwndSource) {
+            return
+        }
         $hwndSource.AddHook({
             param (
                 [System.IntPtr]$hwnd,
@@ -71,15 +74,19 @@
                 [ref]$handled
             )
             $null = $hwnd, $wParam, $lParam
-            # Check for the Event WM_SETTINGCHANGE (0x1001A) and validate that Button shows the icon for "Auto" => [char]0xF08C
-            if (($msg -eq 0x001A) -and $sync.ThemeButton.Content -eq [char]0xF08C) {
-                $currentTime = [datetime]::Now
-                if ($currentTime - $themeState.LastChange -gt $debounceInterval) {
-                    Invoke-WinutilThemeChange -theme "Auto"
-                    $themeState.LastChange = $currentTime
-                    # [ref] out-parameter: assigning to $handled would only replace the local
-                    $handled.Value = $true
+            try {
+                # Check for the Event WM_SETTINGCHANGE (0x001A) and validate that Button shows the icon for "Auto" => [char]0xF08C
+                if (($msg -eq 0x001A) -and $null -ne $sync.ThemeButton -and $sync.ThemeButton.Content -eq [char]0xF08C) {
+                    $currentTime = [datetime]::Now
+                    if ($currentTime - $themeState.LastChange -gt $debounceInterval) {
+                        Invoke-WinutilThemeChange -theme "Auto"
+                        $themeState.LastChange = $currentTime
+                        # [ref] out-parameter: assigning to $handled would only replace the local
+                        $handled.Value = $true
+                    }
                 }
+            } catch {
+                Write-WinUtilErrorRecord -ErrorRecord $_ -Component "UI" -Context "Window theme message hook"
             }
             return 0
         })
@@ -136,7 +143,7 @@
         $alreadyWired = [System.Collections.Generic.HashSet[string]]::new([string[]]@($sync.Buttons), [StringComparer]::OrdinalIgnoreCase)
         $explicitClickControls = [System.Collections.Generic.HashSet[string]]::new([string[]]@(
             "SearchBarClearButton", "ThemeButton", "FontScalingButton", "FontScalingResetButton",
-            "FontScalingApplyButton", "SettingsButton",
+            "FontScalingApplyButton", "SettingsButton", "WPFHideAppliedToggle",
             "WPFSearchChipAll", "WPFSearchChipBrowsers", "WPFSearchChipCommunications",
             "WPFSearchChipDevelopment", "WPFSearchChipDocument", "WPFSearchChipGames",
             "WPFSearchChipMicrosoftTools", "WPFSearchChipMultimediaTools", "WPFSearchChipProTools",
@@ -231,7 +238,7 @@
         }
         # Handle Alt key combinations for navigation. The letter is the first one of the Turkish
         # label each tab's tooltip names (Uygulamalar, Optimizasyon, Yapilandirma, Guncellemeler,
-        # Win11 ISO, DPI, CrysisTweaks); I, T and K stay as aliases from the old English letters.
+        # Windows ISO, Ag & Guvenlik, Ileri Optimizasyon); I, T and K stay as aliases.
         # Handled also suppresses the Windows warning sound.
         if ($_.KeyboardDevice.Modifiers -eq "Alt") {
             $keyEventArgs = $_
@@ -240,9 +247,9 @@
                 { $_ -in "O", "T" } { Invoke-WPFButton "WPFTab2BT"; $keyEventArgs.Handled = $true } # Optimizasyon (Tweaks)
                 "Y" { Invoke-WPFButton "WPFTab3BT"; $keyEventArgs.Handled = $true } # Yapilandirma (Config)
                 "G" { Invoke-WPFButton "WPFTab4BT"; $keyEventArgs.Handled = $true } # Guncellemeler (Updates)
-                "W" { Invoke-WPFButton "WPFTab5BT"; $keyEventArgs.Handled = $true } # Win11 ISO
-                "D" { Invoke-WPFButton "WPFTab7BT"; $keyEventArgs.Handled = $true } # DPI & CrysisConfig
-                { $_ -in "C", "K" } { Invoke-WPFButton "WPFTab8BT"; $keyEventArgs.Handled = $true } # CrysisTweaks
+                "W" { Invoke-WPFButton "WPFTab5BT"; $keyEventArgs.Handled = $true } # Windows ISO
+                "D" { Invoke-WPFButton "WPFTab7BT"; $keyEventArgs.Handled = $true } # Ag & Guvenlik (KaanConfig)
+                { $_ -in "C", "K" } { Invoke-WPFButton "WPFTab8BT"; $keyEventArgs.Handled = $true } # Ileri Optimizasyon (KaanTweaks)
             }
         }
         # Handle Ctrl key combinations for specific actions
@@ -269,20 +276,35 @@
 
     $sync["Form"].Add_MouseLeftButtonDown({
         Invoke-WPFPopup -Action "Hide" -Popups @("Settings", "Theme", "FontScaling")
-        $sync["Form"].DragMove()
     })
 
-    $sync["Form"].Add_MouseDoubleClick({
-        if ($_.OriginalSource.Name -eq "NavDockPanel" -or
-            $_.OriginalSource.Name -eq "GridBesideNavDockPanel") {
+    if ($sync.ContainsKey("GridBesideNavDockPanel") -and $null -ne $sync["GridBesideNavDockPanel"]) {
+        $sync["GridBesideNavDockPanel"].Add_MouseLeftButtonDown({
+            param($titleBarSender, $e)
+            $null = $titleBarSender
+            $src = $e.OriginalSource -as [System.Windows.DependencyObject]
+            while ($null -ne $src) {
+                if ($src -is [System.Windows.Controls.Primitives.ButtonBase] -or
+                    $src -is [System.Windows.Controls.Primitives.TextBoxBase] -or
+                    $src -is [System.Windows.Controls.Slider] -or
+                    $src -is [System.Windows.Controls.ComboBox]) {
+                    return
+                }
+                $src = [System.Windows.Media.VisualTreeHelper]::GetParent($src)
+            }
+            if ($e.ClickCount -eq 2) {
                 if ($sync["Form"].WindowState -eq [Windows.WindowState]::Normal) {
                     [Windows.SystemCommands]::MaximizeWindow($sync.Form)
-                }
-                else{
+                } else {
                     [Windows.SystemCommands]::RestoreWindow($sync.Form)
                 }
-        }
-    })
+                return
+            }
+            if ([System.Windows.Input.Mouse]::LeftButton -eq [System.Windows.Input.MouseButtonState]::Pressed) {
+                try { $sync["Form"].DragMove() } catch { $null = $_ }
+            }
+        })
+    }
 
     $sync["Form"].Add_Deactivated({
         Invoke-WPFPopup -Action "Hide" -Popups @("Settings", "Theme", "FontScaling")
@@ -332,7 +354,7 @@
             # Online - ensure install tab is enabled
             $sync.WPFTab1BT.IsEnabled = $true
             $sync.WPFTab1BT.Opacity = 1.0
-            $sync.WPFTab1BT.ToolTip = $null
+            $sync.WPFTab1BT.ToolTip = "Uygulamalar (Alt+U)"
             # A start tab that fails to build must not skip the rest of startup below (the
             # DryRun banner, the status bar, the warmup); the crash shield would only log it
             if ($sync.StartTab -eq "WPFTab2BT") {
@@ -359,9 +381,11 @@
         $sync["Form"].Dispatcher.BeginInvoke([System.Windows.Threading.DispatcherPriority]::Background, [action]{
             Set-WinUtilTaskbaritem -overlay "logo"
         }) | Out-Null
-        # Rounded native frame; compiles its DWM declaration once, so after the first paint
+        # Rounded native frame & Mica backdrop; compiles its DWM declaration once, so after the first paint
         $sync["Form"].Dispatcher.BeginInvoke([System.Windows.Threading.DispatcherPriority]::Background, [action]{
-            Set-WinUtilWindowChrome -Dark:($sync.Form.Resources["MainBackgroundColor"].Color.R -lt 128)
+            $mainBg = $sync.Form.Resources["MainBackgroundColor"]
+            $isDark = ($null -ne $mainBg -and $null -ne $mainBg.PSObject.Properties['Color'] -and $mainBg.Color.R -lt 128)
+            Set-WinUtilWindowChrome -Dark:$isDark
         }) | Out-Null
         # The unopened tabs are built once the window has had 1.5 s to itself: started with the
         # first frame, the builds held the thread exactly while the user first clicked around.
@@ -393,6 +417,11 @@
             "AppX" {
                 Find-TweaksByNameOrDescription -SearchString $sync.SearchBar.Text
             }
+            { $_ -in @("KaanConfig", "KaanTweaks", "CrysisConfig", "CrysisTweaks") } {
+                if (Get-Command -Name 'Invoke-KaanCrysisSearch' -ErrorAction SilentlyContinue) {
+                    Invoke-KaanCrysisSearch -TabName $sync.currentTab
+                }
+            }
         }
     })
     $sync["SearchBar"].Add_TextChanged({
@@ -409,6 +438,26 @@
         }
         $searchBarTimer.Start()
     })
+
+    $applyLiveTweakFilters = {
+        if (Test-WinUtilTabBuilding -TabName $sync.currentTab) {
+            return
+        }
+        $searchText = if ($null -ne $sync.SearchBar) { [string]$sync.SearchBar.Text } else { "" }
+        if ($sync.currentTab -in @("Tweaks", "AppX")) {
+            Find-TweaksByNameOrDescription -SearchString $searchText
+        } elseif ($sync.currentTab -in @("KaanConfig", "KaanTweaks", "CrysisConfig", "CrysisTweaks")) {
+            if (Get-Command -Name 'Invoke-KaanCrysisSearch' -ErrorAction SilentlyContinue) {
+                Invoke-KaanCrysisSearch -TabName $sync.currentTab
+            }
+        }
+    }
+    if ($null -ne $sync["WPFRiskFilter"]) {
+        $sync["WPFRiskFilter"].Add_SelectionChanged($applyLiveTweakFilters)
+    }
+    if ($null -ne $sync["WPFHideAppliedToggle"]) {
+        $sync["WPFHideAppliedToggle"].Add_Click($applyLiveTweakFilters)
+    }
 
     # Category filter chips. The chip carries its category in Tag, so one handler covers all of them.
     $sync.AppCategoryChips = @(
@@ -458,7 +507,9 @@
 
     Measure-WinUtilStep -Scope "UI" -Name "build nav logo" -ScriptBlock {
         $NavLogoPanel = $sync["Form"].FindName("NavLogoPanel")
-        $NavLogoPanel.Children.Add((Invoke-WinUtilAssets -Type "logo" -Size 25)) | Out-Null
+        if ($null -ne $NavLogoPanel) {
+            $NavLogoPanel.Children.Add((Invoke-WinUtilAssets -Type "logo" -Size 25)) | Out-Null
+        }
     }
 
     $sync["Form"].Add_Activated({
@@ -504,9 +555,8 @@
 Windows 10 / 11 Gelişmiş Optimizasyon & Güvenlik Paketi
 
 <b>Geliştirici & Mimari:</b> Kaan (@Diab0)
-<b>Motor:</b> KaanUtil Native Core + Antigravity AI Engine
-<b>Özellikler:</b> CrysisTweaks, DPI & CrysisConfig, Uygulama Mağazası, Sistem Teşhis & Doktoru
-<b>Lisanslar:</b> Revo Uninstaller Pro & WinRAR Entegrasyonu
+<b>Motor:</b> KaanUtil Native Core
+<b>Özellikler:</b> Sistem Ayarları, DPI & DNS Yönetimi, Uygulama Mağazası, Sistem Teşhis & Doktoru
 <b>Telif:</b> Açık Kaynak Topluluk Sürümü
 "@
         Show-KaanCustomDialog -Title "KaanUtil Pro Hakkında" -Message $authorInfo
@@ -547,7 +597,8 @@ Windows 10 / 11 Gelişmiş Optimizasyon & Güvenlik Paketi
     })
 
     $sync["FontScalingSlider"].Add_ValueChanged({
-        param($slider)
+        param($slider, $valueArgs)
+        $null = $valueArgs
         $percentage = [math]::Round($slider.Value * 100)
         $sync.FontScalingValue.Text = "$percentage%"
     })
@@ -555,6 +606,7 @@ Windows 10 / 11 Gelişmiş Optimizasyon & Güvenlik Paketi
     $sync["FontScalingResetButton"].Add_Click({
         $sync.FontScalingSlider.Value = 1.0
         $sync.FontScalingValue.Text = "100%"
+        Invoke-WinUtilFontScaling -ScaleFactor 1.0
     })
 
     $sync["FontScalingApplyButton"].Add_Click({

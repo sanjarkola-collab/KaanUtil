@@ -178,6 +178,9 @@ function Get-KaanAppProductIconSource {
     }
 
     # Bulunamadi
+    if (-not [string]::IsNullOrWhiteSpace($Link)) {
+        Write-KaanUiLog -Level DEBUG -Component "AppIcon" -Message "Simge bulunamadi ($cleanKey | Link: $Link)"
+    }
     $script:KaanAppProductIconCache[$cleanKey] = $null
     return $null
 }

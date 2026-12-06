@@ -27,8 +27,16 @@
         $targetPrefix = if ($Action -eq "Expand") { "-" } else { "+" }
         $sourcePrefix = if ($Action -eq "Expand") { "+" } else { "-" }
 
-        # Iterate through all items in the ItemsControl
-        $sync.ItemsControl.Items | ForEach-Object {
+        # Iterate through all categories of the ItemsControl
+        $categoryPanels = if (Get-Command -Name 'Get-WinUtilInstallCategoryPanel' -ErrorAction SilentlyContinue) {
+            @(Get-WinUtilInstallCategoryPanel)
+        } else {
+            @(foreach ($item in $sync.ItemsControl.Items) {
+                if ($null -ne $item -and $null -ne $item.PSObject.Properties['Panel']) { $item.Panel } else { $item }
+            })
+        }
+
+        $categoryPanels | ForEach-Object {
             $categoryContainer = $_
 
             # Check if this is a category container (StackPanel with children)

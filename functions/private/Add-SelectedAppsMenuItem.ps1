@@ -62,7 +62,10 @@
     [void]$selectedAppGrid.Children.Add($selectedAppLabel)
 
     $selectedAppRemoveButton = New-Object Windows.Controls.Button
-    $selectedAppRemoveButton.FontFamily = "Segoe MDL2 Assets"
+    $selectedAppRemoveButton.FontFamily = New-Object System.Windows.Media.FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets")
+    if ($selectedAppRemoveButton -is [System.Windows.FrameworkElement]) {
+        $selectedAppRemoveButton.SetResourceReference([Windows.Controls.Control]::FontFamilyProperty, "IconFontFamily")
+    }
     $selectedAppRemoveButton.Content = [string]([char]0xE711)
     $selectedAppRemoveButton.HorizontalAlignment = "Center"
     $selectedAppRemoveButton.Tag = $key

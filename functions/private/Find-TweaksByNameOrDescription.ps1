@@ -20,7 +20,13 @@
     #>
     param(
         [Parameter(Mandatory = $false)]
-        [string]$SearchString = ""
+        [string]$SearchString = "",
+
+        [Parameter(Mandatory = $false)]
+        [string]$RiskFilter = "",
+
+        [Parameter(Mandatory = $false)]
+        [switch]$HideApplied
     )
 
     # ------------------------------------------------------------------------------
@@ -46,21 +52,23 @@
     }
 
     # UI Thread Dispatcher & Shutdown Safety
+    $dispatcherObjectType = 'System.Windows.Threading.DispatcherObject' -as [type]
+    $dispatcherType = 'System.Windows.Threading.Dispatcher' -as [type]
+    $isRealWpfForm = ($null -ne $dispatcherObjectType -and $form -is $dispatcherObjectType)
     $dispatcher = if ($null -ne $form.PSObject.Properties['Dispatcher']) { $form.Dispatcher } else { $null }
-    if ($null -ne $dispatcher) {
+    if ($isRealWpfForm -and $null -ne $dispatcherType -and ($dispatcher -is $dispatcherType)) {
         if (Get-Command -Name 'Test-WinUtilUIAlive' -ErrorAction SilentlyContinue) {
             if (-not (Test-WinUtilUIAlive)) {
                 return
             }
         }
-        if (($null -ne $dispatcher.PSObject.Properties['HasShutdownStarted'] -and $dispatcher.HasShutdownStarted) -or
-            ($null -ne $dispatcher.PSObject.Properties['HasShutdownFinished'] -and $dispatcher.HasShutdownFinished)) {
+        if ($dispatcher.HasShutdownStarted -or $dispatcher.HasShutdownFinished) {
             return
         }
-        if ($null -ne $dispatcher.PSObject.Methods['CheckAccess'] -and -not $dispatcher.CheckAccess()) {
+        if (-not $dispatcher.CheckAccess()) {
             try {
                 $dispatcher.Invoke([Action]{
-                    Find-TweaksByNameOrDescription -SearchString $SearchString
+                    Find-TweaksByNameOrDescription -SearchString $SearchString -RiskFilter $RiskFilter -HideApplied:$HideApplied
                 })
             }
             catch [System.OperationCanceledException] {
@@ -98,10 +106,48 @@
     }
 
     # ------------------------------------------------------------------------------
-    # 3. HANDLE EMPTY/WHITESPACE SEARCH STRING - RESET TO DEFAULT STATE
+    # 3. RESOLVE COMBINED RISK & HIDE-APPLIED FILTERS; HANDLE EMPTY RESET
     # ------------------------------------------------------------------------------
 
-    if ([string]::IsNullOrWhiteSpace($SearchString)) {
+    $normalizeRisk = {
+        param([string]$Val)
+        if ([string]::IsNullOrWhiteSpace($Val)) { return "" }
+        switch ($Val.Trim().ToLowerInvariant()) {
+            "güvenli"      { return "Safe" }
+            "guvenli"      { return "Safe" }
+            "safe"         { return "Safe" }
+            "orta"         { return "Moderate" }
+            "moderate"     { return "Moderate" }
+            "caution"      { return "Moderate" }
+            "riskli"       { return "Risky" }
+            "risky"        { return "Risky" }
+            "advanced"     { return "Risky" }
+            "irreversible" { return "Risky" }
+            default        { return "" }
+        }
+    }
+
+    $allowImplicitTweaksFilters = ([string]::IsNullOrEmpty($currentTab) -or $currentTab -eq 'Tweaks')
+    $effectiveRisk = & $normalizeRisk $RiskFilter
+    if ([string]::IsNullOrEmpty($effectiveRisk) -and $allowImplicitTweaksFilters -and $Sync.Contains('WPFRiskFilter') -and $null -ne $Sync['WPFRiskFilter']) {
+        $rfCtrl = $Sync['WPFRiskFilter']
+        $rawRf = if ($null -ne $rfCtrl.SelectedItem -and $null -ne $rfCtrl.SelectedItem.PSObject.Properties['Content']) {
+            [string]$rfCtrl.SelectedItem.Content
+        } elseif ($null -ne $rfCtrl.PSObject.Properties['Text']) {
+            [string]$rfCtrl.Text
+        } else { "" }
+        $effectiveRisk = & $normalizeRisk $rawRf
+    }
+
+    $effectiveHideApplied = [bool]$HideApplied
+    if (-not $effectiveHideApplied -and $allowImplicitTweaksFilters -and $Sync.Contains('WPFHideAppliedToggle') -and $null -ne $Sync['WPFHideAppliedToggle']) {
+        $effectiveHideApplied = ($Sync['WPFHideAppliedToggle'].IsChecked -eq $true)
+    }
+
+    $hasSearch = -not [string]::IsNullOrWhiteSpace($SearchString)
+    $hasRisk = -not [string]::IsNullOrEmpty($effectiveRisk)
+
+    if (-not $hasSearch -and -not $hasRisk -and -not $effectiveHideApplied) {
         try {
             foreach ($categoryBorder in $tweaksPanel.Children) {
                 # Safely set visibility
@@ -176,12 +222,31 @@
         # Same literal, case- and Turkish-letter-insensitive test the checkbox branches do inline
         $textMatchesSearch = {
             param($Content, $ToolTip)
+            if (-not $hasSearch) { return $true }
             foreach ($text in @($Content, $ToolTip)) {
                 if ($null -eq $text) { continue }
                 $key = ConvertTo-WinUtilSearchKey ([string]$text)
                 if ($null -ne $key -and $key.IndexOf($searchTerm, [System.StringComparison]::OrdinalIgnoreCase) -ge 0) { return $true }
             }
             return $false
+        }
+
+        $rowPassesFilters = {
+            param($RowElement)
+            $meta = if ($null -ne $RowElement -and $null -ne $RowElement.PSObject.Properties['Tag']) { $RowElement.Tag } else { $null }
+            if ($hasRisk) {
+                $rowRisk = if ($meta -is [System.Collections.IDictionary] -and $meta.Contains('RiskLevel')) { [string]$meta['RiskLevel'] } else { "" }
+                if ([string]::IsNullOrEmpty($rowRisk) -or $rowRisk -ne $effectiveRisk) {
+                    return $false
+                }
+            }
+            if ($effectiveHideApplied) {
+                $rowState = if ($meta -is [System.Collections.IDictionary] -and $meta.Contains('CurrentState')) { [string]$meta['CurrentState'] } else { "" }
+                if ($rowState -eq 'Applied') {
+                    return $false
+                }
+            }
+            return $true
         }
 
         # Iterate through all categories with compiled loop
@@ -256,7 +321,9 @@
                                 # Check if tweak matches search criteria
                                 $itemMatches = $false
 
-                                if ($null -ne $label) {
+                                if (-not $hasSearch) {
+                                    $itemMatches = $true
+                                } elseif ($null -ne $label) {
                                     $labelContent = $label.Content
                                     $labelToolTip = $label.ToolTip
 
@@ -279,6 +346,10 @@
                                     if ($contentMatch -or $toolTipMatch) {
                                         $itemMatches = $true
                                     }
+                                }
+
+                                if ($itemMatches) {
+                                    $itemMatches = & $rowPassesFilters $item
                                 }
 
                                 # Set visibility based on match result
@@ -306,7 +377,9 @@
 
                                 $itemMatches = $false
 
-                                if ($null -ne $checkbox) {
+                                if (-not $hasSearch) {
+                                    $itemMatches = $true
+                                } elseif ($null -ne $checkbox) {
                                     $checkboxContent = $checkbox.Content
                                     $checkboxToolTip = $checkbox.ToolTip
 
@@ -341,6 +414,10 @@
                                             }
                                         }
                                     }
+                                }
+
+                                if ($itemMatches) {
+                                    $itemMatches = & $rowPassesFilters $item
                                 }
 
                                 # Set visibility based on match result

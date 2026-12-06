@@ -116,13 +116,13 @@
         @{ Name = 'FontSize';                 Key = 'CustomDialogFontSize';         Fallback = 12 }
         @{ Name = 'HeaderFontSize';           Key = 'CustomDialogFontSizeHeader';   Fallback = 14 }
         @{ Name = 'LogoSize';                 Key = 'CustomDialogLogoSize';         Fallback = 25 }
-        @{ Name = 'LogoColor';                Key = 'LabelboxForegroundColor';      Fallback = '#F2F2F2' }
-        @{ Name = 'BorderColor';              Key = 'BorderColor';                  Fallback = '#333333' }
-        @{ Name = 'ForegroundColor';          Key = 'MainForegroundColor';          Fallback = '#F2F2F2' }
-        @{ Name = 'BackgroundColor';          Key = 'MainBackgroundColor';          Fallback = '#101010' }
-        @{ Name = 'ButtonForegroundColor';    Key = 'ButtonInstallForegroundColor'; Fallback = '#F2F2F2' }
-        @{ Name = 'ButtonBackgroundColor';    Key = 'ButtonInstallBackgroundColor'; Fallback = '#1A1A1A' }
-        @{ Name = 'LinkForegroundColor';      Key = 'LinkForegroundColor';          Fallback = '#4CC9E6' }
+        @{ Name = 'LogoColor';                Key = 'LabelboxForegroundColor';      Fallback = '#EDF2F7' }
+        @{ Name = 'BorderColor';              Key = 'CardBorderColor';              Fallback = '#2B3444' }
+        @{ Name = 'ForegroundColor';          Key = 'MainForegroundColor';          Fallback = '#EDF2F7' }
+        @{ Name = 'BackgroundColor';          Key = 'MainBackgroundColor';          Fallback = '#151921' }
+        @{ Name = 'ButtonForegroundColor';    Key = 'ButtonForegroundColor';        Fallback = '#EDF2F7' }
+        @{ Name = 'ButtonBackgroundColor';    Key = 'ButtonBackgroundColor';        Fallback = '#232B38' }
+        @{ Name = 'LinkForegroundColor';      Key = 'LinkForegroundColor';          Fallback = '#3BC9DB' }
         @{ Name = 'LinkHoverForegroundColor'; Key = 'LinkHoverForegroundColor';     Fallback = '#FFFFFF' }
     )
     foreach ($parameterDefault in $parameterDefaults) {
@@ -147,18 +147,57 @@
     $dialog.Width = $Width
     $dialog.Margin = New-Object Windows.Thickness(10)  # Add margin to the entire dialog box
     $dialog.WindowStyle = [Windows.WindowStyle]::None  # Remove title bar and window controls
+    $dialog.AllowsTransparency = $true
     $dialog.ResizeMode = [Windows.ResizeMode]::NoResize  # Disable resizing
-    $dialog.WindowStartupLocation = [Windows.WindowStartupLocation]::CenterScreen  # Center the window
+    if ($null -ne $sync -and $sync['Form'] -is [System.Windows.Window] -and $sync['Form'].IsVisible) {
+        $dialog.Owner = $sync['Form']
+        $dialog.WindowStartupLocation = [Windows.WindowStartupLocation]::CenterOwner
+    } else {
+        $dialog.WindowStartupLocation = [Windows.WindowStartupLocation]::CenterScreen
+    }
     $dialog.Foreground = $ForegroundColor
-    $dialog.Background = $BackgroundColor
+    $dialog.Background = [Windows.Media.Brushes]::Transparent
     $dialog.FontFamily = $FontFamily
     $dialog.FontSize = $FontSize
 
-    # Create a Border for the green edge with rounded corners
+    $displayFontFamily = if ($null -ne $resources -and $resources['DisplayFontFamily'] -is [System.Windows.Media.FontFamily]) {
+        $resources['DisplayFontFamily']
+    } elseif ($null -ne $resources -and $resources['DisplayFontFamily'] -is [string] -and -not [string]::IsNullOrWhiteSpace($resources['DisplayFontFamily'])) {
+        New-Object System.Windows.Media.FontFamily ($resources['DisplayFontFamily'])
+    } else {
+        $FontFamily
+    }
+    $cardCornerRadius = if ($null -ne $resources -and $resources['CardCornerRadius'] -is [Windows.CornerRadius]) {
+        $resources['CardCornerRadius']
+    } elseif ($null -ne $resources -and $null -ne $resources['CardCornerRadius']) {
+        New-Object Windows.CornerRadius ([double]$resources['CardCornerRadius'])
+    } else {
+        New-Object Windows.CornerRadius(10)
+    }
+    $buttonCornerRadius = if ($null -ne $resources -and $resources['ButtonCornerRadius'] -is [Windows.CornerRadius]) {
+        $resources['ButtonCornerRadius']
+    } elseif ($null -ne $resources -and $null -ne $resources['ButtonCornerRadius']) {
+        New-Object Windows.CornerRadius ([double]$resources['ButtonCornerRadius'])
+    } else {
+        New-Object Windows.CornerRadius(6)
+    }
+    $buttonHoverBg = if ($null -ne $resources -and $resources['ButtonBackgroundMouseoverColor'] -is [System.Windows.Media.SolidColorBrush]) {
+        $resources['ButtonBackgroundMouseoverColor']
+    } else {
+        New-Object System.Windows.Media.SolidColorBrush ([System.Windows.Media.Color]'#2B3545')
+    }
+    $buttonHoverBorder = if ($null -ne $resources -and $resources['CardHoverBorderColor'] -is [System.Windows.Media.SolidColorBrush]) {
+        $resources['CardHoverBorderColor']
+    } else {
+        New-Object System.Windows.Media.SolidColorBrush ([System.Windows.Media.Color]'#22B8CF')
+    }
+
+    # Create a Border for the rounded card container
     $border = New-Object Windows.Controls.Border
+    $border.Background = $BackgroundColor
     $border.BorderBrush = $BorderColor
     $border.BorderThickness = New-Object Windows.Thickness(1)  # Adjust border thickness as needed
-    $border.CornerRadius = New-Object Windows.CornerRadius(10)  # Adjust the radius for rounded corners
+    $border.CornerRadius = $cardCornerRadius  # Adjust the radius for rounded corners
 
     # Create a drop shadow effect
     $dropShadow = New-Object Windows.Media.Effects.DropShadowEffect
@@ -221,8 +260,11 @@
     $winutilTextBlock = New-Object Windows.Controls.TextBlock
     $winutilTextBlock.Text = "KaanUtil"
     $winutilTextBlock.FontSize = $HeaderFontSize
+    $winutilTextBlock.FontFamily = $displayFontFamily
+    $winutilTextBlock.FontWeight = [Windows.FontWeights]::SemiBold
     $winutilTextBlock.Foreground = $LogoColor
-    $winutilTextBlock.Margin = New-Object Windows.Thickness(10, 10, 10, 5)  # Add margins around the text block
+    $winutilTextBlock.VerticalAlignment = [Windows.VerticalAlignment]::Center
+    $winutilTextBlock.Margin = New-Object Windows.Thickness(10, 0, 10, 0)
     $stackPanel.Children.Add($winutilTextBlock)
     # Add TextBlock for information with text wrapping and margins
     $messageTextBlock = New-Object Windows.Controls.TextBlock
@@ -311,14 +353,54 @@
     $okButton = New-Object Windows.Controls.Button
     $okButton.Content = "Tamam"
     $okButton.FontSize = $FontSize
-    $okButton.Width = 80
-    $okButton.Height = 30
+    $okButton.FontFamily = $FontFamily
+    $okButton.FontWeight = [Windows.FontWeights]::SemiBold
+    $okButton.MinWidth = 96
+    $okButton.Height = 32
+    $okButton.Padding = New-Object Windows.Thickness(14, 4, 14, 4)
+    $okButton.Cursor = [System.Windows.Input.Cursors]::Hand
     $okButton.HorizontalAlignment = [Windows.HorizontalAlignment]::Center
     $okButton.VerticalAlignment = [Windows.VerticalAlignment]::Bottom
-    $okButton.Margin = New-Object Windows.Thickness(0, 0, 0, 10)
+    $okButton.Margin = New-Object Windows.Thickness(0, 6, 0, 12)
     $okButton.Background = $buttonBackgroundColor
     $okButton.Foreground = $buttonForegroundColor
     $okButton.BorderBrush = $BorderColor
+    $okButton.BorderThickness = New-Object Windows.Thickness(1)
+    if ($null -ne $resources -and $null -ne $resources[[Windows.Controls.Button]]) {
+        $okButton.Style = $resources[[Windows.Controls.Button]]
+    } else {
+        $okTemplateBorder = New-Object Windows.FrameworkElementFactory ([Windows.Controls.Border])
+        $okTemplateBorder.SetValue([Windows.Controls.Border]::CornerRadiusProperty, $buttonCornerRadius)
+        $okTemplateBorder.SetValue([Windows.Controls.Border]::BackgroundProperty, (New-Object Windows.TemplateBindingExtension([Windows.Controls.Control]::BackgroundProperty)))
+        $okTemplateBorder.SetValue([Windows.Controls.Border]::BorderBrushProperty, (New-Object Windows.TemplateBindingExtension([Windows.Controls.Control]::BorderBrushProperty)))
+        $okTemplateBorder.SetValue([Windows.Controls.Border]::BorderThicknessProperty, (New-Object Windows.TemplateBindingExtension([Windows.Controls.Control]::BorderThicknessProperty)))
+        $okTemplateBorder.SetValue([Windows.Controls.Border]::PaddingProperty, (New-Object Windows.TemplateBindingExtension([Windows.Controls.Control]::PaddingProperty)))
+        $okTemplateContent = New-Object Windows.FrameworkElementFactory ([Windows.Controls.ContentPresenter])
+        $okTemplateContent.SetValue([Windows.FrameworkElement]::HorizontalAlignmentProperty, [Windows.HorizontalAlignment]::Center)
+        $okTemplateContent.SetValue([Windows.FrameworkElement]::VerticalAlignmentProperty, [Windows.VerticalAlignment]::Center)
+        $okTemplateBorder.AppendChild($okTemplateContent)
+        $okTemplate = New-Object Windows.Controls.ControlTemplate ([Windows.Controls.Button])
+        $okTemplate.VisualTree = $okTemplateBorder
+        $okButton.Template = $okTemplate
+        $okButton.Tag = @{
+            NormalBg     = $buttonBackgroundColor
+            NormalBorder = $BorderColor
+            HoverBg      = $buttonHoverBg
+            HoverBorder  = $buttonHoverBorder
+        }
+        $okButton.Add_MouseEnter({
+            param($eventSender, $e)
+            $null = $e
+            $eventSender.Background = $eventSender.Tag.HoverBg
+            $eventSender.BorderBrush = $eventSender.Tag.HoverBorder
+        })
+        $okButton.Add_MouseLeave({
+            param($eventSender, $e)
+            $null = $e
+            $eventSender.Background = $eventSender.Tag.NormalBg
+            $eventSender.BorderBrush = $eventSender.Tag.NormalBorder
+        })
+    }
     $okButton.Add_Click({
         $dialog.Close()
     })
@@ -360,5 +442,18 @@ function Show-CustomDialog {
         [string]$OKButtonText = "OK",
         [switch]$EnableScroll
     )
-    Show-KaanCustomDialog @PSBoundParameters
+    $mappedParams = @{
+        Title   = $Title
+        Message = $Message
+        Width   = $Width
+        Height  = $Height
+    }
+    if ($PSBoundParameters.ContainsKey('BorderBrush') -and $null -ne $BorderBrush) { $mappedParams['BorderColor'] = $BorderBrush }
+    if ($PSBoundParameters.ContainsKey('Background') -and $null -ne $Background) { $mappedParams['BackgroundColor'] = $Background }
+    if ($PSBoundParameters.ContainsKey('Foreground') -and $null -ne $Foreground) { $mappedParams['ForegroundColor'] = $Foreground }
+    if ($PSBoundParameters.ContainsKey('FontFamily') -and -not [string]::IsNullOrWhiteSpace($FontFamily)) { $mappedParams['FontFamily'] = $FontFamily }
+    if ($PSBoundParameters.ContainsKey('FontSize') -and $null -ne $FontSize) { $mappedParams['FontSize'] = [int]$FontSize }
+    if ($EnableScroll) { $mappedParams['EnableScroll'] = $true }
+    $null = $FontWeight, $Image, $ShowCancelButton, $CancelButtonText, $OKButtonText
+    Show-KaanCustomDialog @mappedParams
 }

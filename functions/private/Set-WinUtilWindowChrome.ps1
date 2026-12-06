@@ -55,13 +55,43 @@ public static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref i
         # Fallback for Windows 11 21H2 (Build 22000): DWMWA_MICA_EFFECT (1029) = 1
         $backdropType = 2
         $hrBackdrop = [KaanUtil.WinUtilDwmNative]::DwmSetWindowAttribute($handle, 38, [ref]$backdropType, 4)
-        if ($hrBackdrop -eq 0) {
-            $sync.Form.Background = [System.Windows.Media.Brushes]::Transparent
-        } else {
+        $micaApplied = ($hrBackdrop -eq 0)
+        if (-not $micaApplied) {
             $micaFallback = 1
             $hrFallback = [KaanUtil.WinUtilDwmNative]::DwmSetWindowAttribute($handle, 1029, [ref]$micaFallback, 4)
-            if ($hrFallback -eq 0) {
-                $sync.Form.Background = [System.Windows.Media.Brushes]::Transparent
+            $micaApplied = ($hrFallback -eq 0)
+        }
+
+        $windowChrome = [System.Windows.Shell.WindowChrome]::GetWindowChrome($form)
+        $hwndSource = [System.Windows.Interop.HwndSource]::FromHwnd($handle)
+
+        if ($micaApplied) {
+            $form.Background = [System.Windows.Media.Brushes]::Transparent
+            if ($null -ne $hwndSource -and $null -ne $hwndSource.CompositionTarget) {
+                $hwndSource.CompositionTarget.BackgroundColor = [System.Windows.Media.Colors]::Transparent
+            }
+            if ($null -ne $windowChrome) {
+                $windowChrome.GlassFrameThickness = [System.Windows.Thickness]::new(-1)
+            }
+            if ($null -ne $form.Resources) {
+                $micaColorHex = if ($Dark) { "#B80F1217" } else { "#B8EDF1F7" }
+                $micaBrush = [System.Windows.Media.SolidColorBrush]::new(([System.Windows.Media.Color]$micaColorHex))
+                if ($micaBrush.CanFreeze) { $micaBrush.Freeze() }
+                $form.Resources["MicaShellBackgroundColor"] = $micaBrush
+            }
+        } else {
+            if ($null -ne $windowChrome) {
+                $windowChrome.GlassFrameThickness = [System.Windows.Thickness]::new(0)
+            }
+            if ($null -ne $form.Resources) {
+                $opaqueBrush = $form.Resources["ShellBackgroundColor"]
+                if ($null -eq $opaqueBrush) {
+                    $opaqueHex = if ($Dark) { "#0F1217" } else { "#EDF1F7" }
+                    $opaqueBrush = [System.Windows.Media.SolidColorBrush]::new(([System.Windows.Media.Color]$opaqueHex))
+                    if ($opaqueBrush.CanFreeze) { $opaqueBrush.Freeze() }
+                }
+                $form.Resources["MicaShellBackgroundColor"] = $opaqueBrush
+                $form.Background = $opaqueBrush
             }
         }
 

@@ -44,16 +44,16 @@
         }
 
         $categoryDisplayNames = @{
-            "Pro Tools"        = "⭐ Lisanslı & Pro Araçlar (Revo Pro, WinRAR, IDM, Office)"
-            "Browsers"         = "🌐 Web Tarayıcıları"
-            "Utilities"        = "🛠️ Sistem & Yardımcı Araçlar"
-            "Development"      = "💻 Yazılım & Geliştirici Araçları"
-            "Document"         = "📄 Belge, Ofis & PDF Araçları"
-            "Games"            = "🎮 E-Spor, Oyun & İstemciler"
-            "Multimedia Tools" = "🎬 Multimedya & Yayın Araçları"
-            "Communications"   = "💬 İletişim, Mesajlaşma & Ses"
-            "Microsoft Tools"  = "🏢 Resmi Microsoft Araçları"
-            "Selfhosted Tools" = "☁️ Sunucu, Bulut & Ağ Araçları"
+            "Pro Tools"        = "İleri Düzey & Profesyonel Araçlar (Sysinternals, Güvenlik, Ağ)"
+            "Browsers"         = "Web Tarayıcıları"
+            "Utilities"        = "Sistem & Yardımcı Araçlar"
+            "Development"      = "Yazılım & Geliştirici Araçları"
+            "Document"         = "Belge, Ofis & PDF Araçları"
+            "Games"            = "E-Spor, Oyun & İstemciler"
+            "Multimedia Tools" = "Multimedya & Yayın Araçları"
+            "Communications"   = "İletişim, Mesajlaşma & Ses"
+            "Microsoft Tools"  = "Resmi Microsoft Araçları"
+            "Selfhosted Tools" = "Sunucu, Bulut & Ağ Araçları"
         }
 
         $sortedCategories = @($appsByCategory.Keys | Sort-Object {
@@ -70,16 +70,19 @@
             $categoryContainer.HorizontalAlignment = [Windows.HorizontalAlignment]::Stretch
             [System.Windows.Automation.AutomationProperties]::SetName($categoryContainer, $Category)
 
-            # Bind Width to the ItemsControl's ActualWidth to force full-row layout in WrapPanel
-            $binding = New-Object Windows.Data.Binding
-            $binding.Path = New-Object Windows.PropertyPath("ActualWidth")
-            $binding.RelativeSource = New-Object Windows.Data.RelativeSource([Windows.Data.RelativeSourceMode]::FindAncestor, [Windows.Controls.ItemsControl], 1)
-            [void][Windows.Data.BindingOperations]::SetBinding($categoryContainer, [Windows.FrameworkElement]::WidthProperty, $binding)
+            # A full row by stretching: the items panel is a vertical VirtualizingStackPanel. The width
+            # used to be bound to the ItemsControl's ActualWidth to force full rows in a WrapPanel; the
+            # ItemsControl now holds the ScrollViewer, so that width would include the scroll bar.
 
             # Add category label to container
             $toggleButton = New-Object Windows.Controls.Label
             $toggleButton.Content = "- $displayTitle"
             $toggleButton.Tag = $Category
+            $toggleButton.FontWeight = 'SemiBold'
+            $toggleButton.Padding = New-Object Windows.Thickness(6, 10, 6, 6)
+            $toggleButton.Margin = New-Object Windows.Thickness(0, 6, 0, 4)
+            $toggleButton.BorderThickness = New-Object Windows.Thickness(0, 0, 0, 1)
+            $toggleButton.SetResourceReference([Windows.Controls.Control]::BorderBrushProperty, "CardBorderColor")
             $toggleButton.SetResourceReference([Windows.Controls.Control]::FontSizeProperty, "HeaderFontSize")
             $toggleButton.SetResourceReference([Windows.Controls.Control]::FontFamilyProperty, "HeaderFontFamily")
             $toggleButton.SetResourceReference([Windows.Controls.Control]::ForegroundProperty, "LabelboxForegroundColor")
@@ -129,8 +132,10 @@
 
             $null = $categoryContainer.Children.Add($wrapPanel)
 
-            # Add the entire category container to the target element
-            $null = $TargetElement.Items.Add($categoryContainer)
+            # As a record, not the panel itself: see Get-WinUtilInstallCategoryPanel. The cast matters:
+            # New-Object hands back the panel wrapped in a PSObject, the binding then passes that
+            # wrapper on, and the ContentPresenter shows its ToString() text instead of the panel.
+            $null = $TargetElement.Items.Add([pscustomobject]@{ Category = $category; Panel = [Windows.Controls.StackPanel]$categoryContainer })
 
             $sync.InstallAppRenderQueue.Enqueue([pscustomobject]@{
                 Category = $category

@@ -32,6 +32,151 @@ function Test-WinUtilDispatcherShutdownException {
     return $false
 }
 
+function Get-WinUtilUIDispatchFallbackBridge {
+    <#
+        .SYNOPSIS
+            Returns the compiled delegate bridge used when $sync.UIDispatchDelegate is absent
+    #>
+    [CmdletBinding()]
+    param()
+
+    $bridgeType = 'WinUtil.UiDispatchFallbackBridge' -as [type]
+    if ($null -eq $bridgeType) {
+        $compileLock = [type][System.Management.Automation.PSObject]
+        [System.Threading.Monitor]::Enter($compileLock)
+        try {
+            $bridgeType = 'WinUtil.UiDispatchFallbackBridge' -as [type]
+            if ($null -eq $bridgeType) {
+                $source = @'
+using System;
+using System.Collections;
+using System.Collections.ObjectModel;
+using System.Management.Automation;
+using System.Management.Automation.Runspaces;
+
+namespace WinUtil {
+    public sealed class UiDispatchWorkItem {
+        public string Body;
+        public IDictionary Parameters;
+        public object SyncRef;
+        public bool PropagateErrors;
+
+        public object Run() {
+            return UiDispatchFallbackBridge.ExecuteWork(Body, Parameters, SyncRef, PropagateErrors);
+        }
+    }
+
+    public static class UiDispatchFallbackBridge {
+        private const string WrapperScript = @"
+param(
+    [string]$__WinUtilBody,
+    [System.Collections.IDictionary]$__WinUtilParams,
+    $__WinUtilSyncRef,
+    [bool]$__WinUtilLogErrors
+)
+if ($null -ne $__WinUtilSyncRef -and -not (Test-Path 'variable:sync') -and -not (Test-Path 'variable:global:sync')) {
+    $sync = $__WinUtilSyncRef
+}
+try {
+    $__WinUtilSb = [scriptblock]::Create($__WinUtilBody)
+    if ($null -ne $__WinUtilParams -and $__WinUtilParams.Count -gt 0) {
+        & $__WinUtilSb @__WinUtilParams
+    } else {
+        & $__WinUtilSb
+    }
+} catch {
+    if ($__WinUtilLogErrors) {
+        if (Get-Command -Name 'Write-WinUtilErrorRecord' -ErrorAction SilentlyContinue) {
+            Write-WinUtilErrorRecord -ErrorRecord $_ -Component 'UI' -Context 'Interface work'
+        } else {
+            [System.Diagnostics.Trace]::TraceError('Invoke-WPFUIThread async fallback error: ' + $_.Exception.ToString())
+        }
+        return
+    }
+    throw
+}
+";
+
+        public static object InvokeOnCurrentThread(object workObj) {
+            var item = workObj as UiDispatchWorkItem;
+            if (item != null) {
+                return ExecuteWork(item.Body, item.Parameters, item.SyncRef, item.PropagateErrors);
+            }
+            var work = workObj as IDictionary;
+            if (work == null) return null;
+
+            string body = work["Body"] as string;
+            var parameters = work["Parameters"] as IDictionary;
+            object syncRef = work["SyncRef"];
+            bool propagate = work.Contains("PropagateErrors") && work["PropagateErrors"] is bool && (bool)work["PropagateErrors"];
+            return ExecuteWork(body, parameters, syncRef, propagate);
+        }
+
+        public static object ExecuteWork(string body, IDictionary parameters, object syncRef, bool propagate) {
+            if (string.IsNullOrEmpty(body)) return null;
+            bool logErrors = !propagate;
+
+            Runspace currentRs = Runspace.DefaultRunspace;
+            if (currentRs != null && currentRs.RunspaceStateInfo.State == RunspaceState.Opened) {
+                if (currentRs.RunspaceAvailability == RunspaceAvailability.Busy) {
+                    using (PowerShell ps = PowerShell.Create(RunspaceMode.CurrentRunspace)) {
+                        return Execute(ps, body, parameters, syncRef, logErrors);
+                    }
+                }
+                if (currentRs.RunspaceAvailability == RunspaceAvailability.Available &&
+                    (currentRs.ThreadOptions == PSThreadOptions.ReuseThread || currentRs.ThreadOptions == PSThreadOptions.UseCurrentThread)) {
+                    using (PowerShell ps = PowerShell.Create()) {
+                        ps.Runspace = currentRs;
+                        return Execute(ps, body, parameters, syncRef, logErrors);
+                    }
+                }
+            }
+
+            using (Runspace rs = RunspaceFactory.CreateRunspace()) {
+                rs.ThreadOptions = PSThreadOptions.UseCurrentThread;
+                rs.Open();
+                if (syncRef != null) {
+                    rs.SessionStateProxy.SetVariable("sync", syncRef);
+                }
+                using (PowerShell ps = PowerShell.Create()) {
+                    ps.Runspace = rs;
+                    return Execute(ps, body, parameters, syncRef, logErrors);
+                }
+            }
+        }
+
+        private static object Execute(PowerShell ps, string body, IDictionary parameters, object syncRef, bool logErrors) {
+            ps.AddScript(WrapperScript, true)
+              .AddParameter("__WinUtilBody", body)
+              .AddParameter("__WinUtilParams", parameters)
+              .AddParameter("__WinUtilSyncRef", syncRef)
+              .AddParameter("__WinUtilLogErrors", logErrors);
+
+            Collection<PSObject> results = ps.Invoke();
+            if (results == null || results.Count == 0) return null;
+            if (results.Count == 1) {
+                return results[0] == null ? null : results[0].BaseObject;
+            }
+            var arr = new object[results.Count];
+            for (int i = 0; i < results.Count; i++) {
+                arr[i] = results[i] == null ? null : results[i].BaseObject;
+            }
+            return arr;
+        }
+    }
+}
+'@
+                Add-Type -TypeDefinition $source -ReferencedAssemblies @([PSObject].Assembly.Location)
+                $bridgeType = 'WinUtil.UiDispatchFallbackBridge' -as [type]
+            }
+        } finally {
+            [System.Threading.Monitor]::Exit($compileLock)
+        }
+    }
+
+    return $bridgeType
+}
+
 function Invoke-WPFUIThread {
     <#
         .SYNOPSIS
@@ -87,26 +232,22 @@ function Invoke-WPFUIThread {
 
     $executor = if ($null -ne $syncRef -and ($syncRef -is [System.Collections.IDictionary])) { $syncRef['UIDispatchDelegate'] } elseif ($null -ne $syncRef -and $null -ne $syncRef.PSObject.Properties['UIDispatchDelegate']) { $syncRef.UIDispatchDelegate } else { $null }
     if ($null -eq $executor) {
-        # No interface runspace to hand the work to, so the block itself is marshalled. It has to
-        # receive its parameters and return what it produced, and [action] carries neither.
+        # No interface runspace delegate to hand the work to. A ScriptBlock-backed delegate created
+        # on a worker runspace retains runspace affinity and executes on the worker thread instead
+        # of the Dispatcher STA thread once the worker returns to its pool, so bind directly to a
+        # static CLR method that executes the body in a runspace bound to the Dispatcher thread.
+        $bridgeType = Get-WinUtilUIDispatchFallbackBridge
+        $workItem = [WinUtil.UiDispatchWorkItem]::new()
+        $workItem.Body = $ScriptBlock.ToString()
+        $workItem.Parameters = $Parameters
+        $workItem.SyncRef = $syncRef
+        $workItem.PropagateErrors = (-not $Async)
+
         if ($Async) {
-            # The values travel as the dispatcher's argument, since this call returns before the
-            # block runs and anything captured from here would be gone by then
+            $bridgeMethod = $bridgeType.GetMethod('InvokeOnCurrentThread')
+            $asyncDelegate = [System.Delegate]::CreateDelegate([System.Windows.Threading.DispatcherOperationCallback], $bridgeMethod)
             try {
-                $null = $dispatcher.BeginInvoke(
-                    [Windows.Threading.DispatcherPriority]::Background,
-                    [System.Windows.Threading.DispatcherOperationCallback]{
-                        param($Work)
-                        $body = $Work.Body
-                        $arguments = $Work.Parameters
-                        if ($arguments -and $arguments.Count -gt 0) {
-                            $null = & $body @arguments
-                        } else {
-                            $null = & $body
-                        }
-                        return $null
-                    },
-                    @{ Body = $ScriptBlock; Parameters = $Parameters })
+                $null = $dispatcher.BeginInvoke([Windows.Threading.DispatcherPriority]::Background, $asyncDelegate, $workItem)
             } catch {
                 $shutdownFailure = Test-WinUtilDispatcherShutdownException -Exception $_.Exception
                 if ($shutdownFailure -and -not (Test-WinUtilUIAlive)) { return }
@@ -115,9 +256,9 @@ function Invoke-WPFUIThread {
             return
         }
 
-        # Synchronous, so this frame is still alive while the block runs and can be captured from
+        $syncDelegate = [System.Delegate]::CreateDelegate([System.Func[object]], $workItem, 'Run')
         try {
-            $fallbackResult = $dispatcher.Invoke([System.Func[object]]{ & $ScriptBlock @Parameters })
+            $fallbackResult = $dispatcher.Invoke($syncDelegate)
         } catch {
             $shutdownFailure = Test-WinUtilDispatcherShutdownException -Exception $_.Exception
             if ($shutdownFailure -and -not (Test-WinUtilUIAlive)) { return }

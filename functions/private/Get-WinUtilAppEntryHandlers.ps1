@@ -44,11 +44,13 @@
             Invoke-WPFSelectedCheckboxesUpdate -type "Add" -checkboxName $this.Tag
             $borderElement = $this.Parent.Parent
             $borderElement.SetResourceReference([Windows.Controls.Control]::BackgroundProperty, "AppInstallSelectedColor")
+            $borderElement.SetResourceReference([Windows.Controls.Control]::BorderBrushProperty, "CardSelectedBorderColor")
         }
         Unchecked = {
             Invoke-WPFSelectedCheckboxesUpdate -type "Remove" -checkboxName $this.Tag
             $borderElement = $this.Parent.Parent
             $borderElement.SetResourceReference([Windows.Controls.Control]::BackgroundProperty, "AppInstallUnselectedColor")
+            $borderElement.SetResourceReference([Windows.Controls.Control]::BorderBrushProperty, "CardBorderColor")
         }
     }
 

@@ -1,7 +1,8 @@
 ﻿    function Initialize-WPFInstallAppArea {
         <#
             .SYNOPSIS
-                Creates a [Windows.Controls.ScrollViewer] containing a [Windows.Controls.ItemsControl] which is setup to use Virtualization to only load the visible elements for performance reasons.
+                Creates the [Windows.Controls.ItemsControl] of the install tab: a templated ScrollViewer over a
+                VirtualizingStackPanel, so only the categories on screen are measured and drawn.
                 This is used as the parent object for all category and app entries on the install tab
                 Used as part of the Install Tab UI generation
 
@@ -17,27 +18,36 @@
         $Border = New-Object Windows.Controls.Border
         $Border.VerticalAlignment = "Stretch"
         $Border.SetResourceReference([Windows.Controls.Control]::StyleProperty, "BorderStyle")
-        # Add a ScrollViewer, because the ItemsControl does not support scrolling by itself
-        $scrollViewer = New-Object Windows.Controls.ScrollViewer
-        $scrollViewer.VerticalScrollBarVisibility = 'Auto'
-        $scrollViewer.HorizontalAlignment = 'Stretch'
-        $scrollViewer.VerticalAlignment = 'Stretch'
-        $scrollViewer.CanContentScroll = $true
-        $Border.Child = $scrollViewer
 
-        ## Create the ItemsControl, which will be the parent of all the app entries
-        $itemsControl = New-Object Windows.Controls.ItemsControl
-        $itemsControl.HorizontalAlignment = 'Stretch'
-        $itemsControl.VerticalAlignment = 'Stretch'
-        $scrollViewer.Content = $itemsControl
-
-        # Use WrapPanel to create dynamic columns based on AppEntryWidth and window width
-        $itemsPanelTemplate = New-Object Windows.Controls.ItemsPanelTemplate
-        $factory = New-Object Windows.FrameworkElementFactory ([Windows.Controls.WrapPanel])
-        $factory.SetValue([Windows.Controls.WrapPanel]::OrientationProperty, [Windows.Controls.Orientation]::Horizontal)
-        $factory.SetValue([Windows.Controls.WrapPanel]::HorizontalAlignmentProperty, [Windows.HorizontalAlignment]::Left)
-        $itemsPanelTemplate.VisualTree = $factory
-        $itemsControl.ItemsPanel = $itemsPanelTemplate
+        # Virtualizing ItemsControl: the ScrollViewer sits inside the template over a vertical
+        # VirtualizingStackPanel (Recycling, ScrollUnit Pixel). Items are { Category; Panel }
+        # records shown through a ContentPresenter so containers can be recycled when scrolled
+        # away while each category panel stays alive in its record.
+        $itemsControl = [Windows.Markup.XamlReader]::Parse(@"
+<ItemsControl xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+              HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+              VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
+              VirtualizingPanel.ScrollUnit="Pixel" ScrollViewer.CanContentScroll="True">
+    <ItemsControl.Template>
+        <ControlTemplate TargetType="ItemsControl">
+            <ScrollViewer CanContentScroll="True" Focusable="False" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <ItemsPresenter />
+            </ScrollViewer>
+        </ControlTemplate>
+    </ItemsControl.Template>
+    <ItemsControl.ItemTemplate>
+        <DataTemplate>
+            <ContentPresenter Content="{Binding Panel}" />
+        </DataTemplate>
+    </ItemsControl.ItemTemplate>
+    <ItemsControl.ItemsPanel>
+        <ItemsPanelTemplate>
+            <VirtualizingStackPanel Orientation="Vertical" />
+        </ItemsPanelTemplate>
+    </ItemsControl.ItemsPanel>
+</ItemsControl>
+"@)
+        $Border.Child = $itemsControl
 
         # Add the Border containing the App Area to the target Grid
         $targetGrid.Children.Add($Border) | Out-Null

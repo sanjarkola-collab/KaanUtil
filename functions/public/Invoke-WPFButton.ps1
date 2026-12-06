@@ -38,7 +38,7 @@
         [string[]]@(
             "WPFInstallUpgrade", "WPFAddUltPerf", "WPFRemoveUltPerf",
             "WPFUpdatesdefault", "WPFUpdatesdisable", "WPFUpdatessecurity",
-            "WPFGetInstalledAppx", "WPFClearPackageCache", "WPFCrysisTweaksInstallProfile"
+            "WPFGetInstalledAppx", "WPFClearPackageCache", "WPFKaanTweaksInstallProfile", "WPFCrysisTweaksInstallProfile"
         ),
         [System.StringComparer]::OrdinalIgnoreCase
     )
@@ -76,6 +76,7 @@
         "WPFInstallUpgrade"      { "yuklu tum paketler guncellenecek ($($sync.preferences.packagemanager))" }
         "WPFTweaksbutton"        { "uygulanacak ayarlar: " + (@($sync.selectedTweaks) -join ", ") }
         "WPFUndoall"             { "geri alinacak ayarlar: " + (@($sync.selectedTweaks) -join ", ") }
+        "WPFRestoreTweakBackup"  { "son ayar yedegi geri yuklenecek" }
         "WPFAddUltPerf"          { "Nihai Performans guc plani eklenecek" }
         "WPFRemoveUltPerf"       { "Nihai Performans oncesindeki guc planina donulecek" }
         "WPFUpdatesdefault"      { "Windows Update varsayilanlari geri yuklenecek" }
@@ -91,6 +92,7 @@
         $dryRunPlans["WPFInstallUpgrade"] = "yuklu tum paketler guncellenecek ($($sync.preferences.packagemanager))"
         $dryRunPlans["WPFTweaksbutton"] = "uygulanacak ayarlar: " + (@($sync.selectedTweaks) -join ", ")
         $dryRunPlans["WPFUndoall"] = "geri alinacak ayarlar: " + (@($sync.selectedTweaks) -join ", ")
+        $dryRunPlans["WPFRestoreTweakBackup"] = "son ayar yedegi geri yuklenecek"
         $dryRunPlans["WPFAddUltPerf"] = "Nihai Performans guc plani eklenecek"
         $dryRunPlans["WPFRemoveUltPerf"] = "Nihai Performans oncesindeki guc planina donulecek"
         $dryRunPlans["WPFUpdatesdefault"] = "Windows Update varsayilanlari geri yuklenecek"
@@ -266,9 +268,31 @@ function Invoke-WPFButtonAction {
         return
     }
 
+    # Normalize legacy Crysis* button aliases to canonical WPFKaan* names
+    $legacyButtonMap = @{
+        "WPFCrysisConfigClear"           = "WPFKaanConfigClear"
+        "WPFCrysisConfigApplySelected"   = "WPFKaanConfigApplySelected"
+        "WPFCrysisConfigUndoSelected"    = "WPFKaanConfigUndoSelected"
+        "WPFCrysisConfigPresetStandard"  = "WPFKaanConfigPresetStandard"
+        "WPFCrysisConfigPresetMinimal"   = "WPFKaanConfigPresetMinimal"
+        "WPFCrysisConfigPresetAdvanced"  = "WPFKaanConfigPresetAdvanced"
+        "WPFCrysisConfigSelectAll"       = "WPFKaanConfigSelectAll"
+        "WPFCrysisTweaksClear"           = "WPFKaanTweaksClear"
+        "WPFCrysisTweaksApplySelected"   = "WPFKaanTweaksApplySelected"
+        "WPFCrysisTweaksUndoSelected"    = "WPFKaanTweaksUndoSelected"
+        "WPFCrysisTweaksPresetStandard"  = "WPFKaanTweaksPresetStandard"
+        "WPFCrysisTweaksPresetMinimal"   = "WPFKaanTweaksPresetMinimal"
+        "WPFCrysisTweaksPresetAdvanced"  = "WPFKaanTweaksPresetAdvanced"
+        "WPFCrysisTweaksSelectAll"       = "WPFKaanTweaksSelectAll"
+        "WPFCrysisTweaksInstallProfile"  = "WPFKaanTweaksInstallProfile"
+    }
+    if ($legacyButtonMap.ContainsKey($Button)) {
+        $Button = $legacyButtonMap[$Button]
+    }
+
     # Fallback to hard-coded switch for buttons not in feature.json
     Switch ($Button) {
-        "WPFCrysisConfigClear" {
+        "WPFKaanConfigClear" {
             if ($sync.selectedCrysisConfigs) {
                 $sync.selectedCrysisConfigs.ToArray() | ForEach-Object {
                     if ($sync.ContainsKey($_) -and $sync.$_) { $sync.$_.IsChecked = $false }
@@ -276,12 +300,12 @@ function Invoke-WPFButtonAction {
                 $sync.selectedCrysisConfigs.Clear()
             }
             if (Get-Command Update-KaanCrysisSelectionCount -ErrorAction SilentlyContinue) {
-                Update-KaanCrysisSelectionCount -TabName "CrysisConfig"
+                Update-KaanCrysisSelectionCount -TabName "KaanConfig"
             }
         }
-        "WPFCrysisConfigApplySelected" {Invoke-WPFCrysisApply -Kind "Configs"}
-        "WPFCrysisConfigUndoSelected" {Invoke-WPFCrysisApply -Kind "Configs" -Undo}
-        "WPFCrysisTweaksClear" {
+        "WPFKaanConfigApplySelected" {Invoke-WPFCrysisApply -Kind "Configs"}
+        "WPFKaanConfigUndoSelected" {Invoke-WPFCrysisApply -Kind "Configs" -Undo}
+        "WPFKaanTweaksClear" {
             if ($sync.selectedCrysisTweaks) {
                 $sync.selectedCrysisTweaks.ToArray() | ForEach-Object {
                     if ($sync.ContainsKey($_) -and $sync.$_) { $sync.$_.IsChecked = $false }
@@ -289,20 +313,20 @@ function Invoke-WPFButtonAction {
                 $sync.selectedCrysisTweaks.Clear()
             }
             if (Get-Command Update-KaanCrysisSelectionCount -ErrorAction SilentlyContinue) {
-                Update-KaanCrysisSelectionCount -TabName "CrysisTweaks"
+                Update-KaanCrysisSelectionCount -TabName "KaanTweaks"
             }
         }
-        "WPFCrysisConfigPresetStandard" {Invoke-WPFCrysisPreset -Kind "Configs" -Preset "Standard"}
-        "WPFCrysisConfigPresetMinimal" {Invoke-WPFCrysisPreset -Kind "Configs" -Preset "Minimal"}
-        "WPFCrysisConfigPresetAdvanced" {Invoke-WPFCrysisPreset -Kind "Configs" -Preset "Advanced"}
-        "WPFCrysisConfigSelectAll" {Invoke-WPFCrysisSelectAll -Kind "Configs"}
-        "WPFCrysisTweaksPresetStandard" {Invoke-WPFCrysisPreset -Kind "Tweaks" -Preset "Standard"}
-        "WPFCrysisTweaksPresetMinimal" {Invoke-WPFCrysisPreset -Kind "Tweaks" -Preset "Minimal"}
-        "WPFCrysisTweaksPresetAdvanced" {Invoke-WPFCrysisPreset -Kind "Tweaks" -Preset "Advanced"}
-        "WPFCrysisTweaksSelectAll" {Invoke-WPFCrysisSelectAll -Kind "Tweaks"}
-        "WPFCrysisTweaksApplySelected" {Invoke-WPFCrysisApply -Kind "Tweaks"}
-        "WPFCrysisTweaksUndoSelected" {Invoke-WPFCrysisApply -Kind "Tweaks" -Undo}
-        "WPFCrysisTweaksInstallProfile" {Invoke-WinUtilInstallPSProfile}
+        "WPFKaanConfigPresetStandard" {Invoke-WPFCrysisPreset -Kind "Configs" -Preset "Standard"}
+        "WPFKaanConfigPresetMinimal" {Invoke-WPFCrysisPreset -Kind "Configs" -Preset "Minimal"}
+        "WPFKaanConfigPresetAdvanced" {Invoke-WPFCrysisPreset -Kind "Configs" -Preset "Advanced"}
+        "WPFKaanConfigSelectAll" {Invoke-WPFCrysisSelectAll -Kind "Configs"}
+        "WPFKaanTweaksPresetStandard" {Invoke-WPFCrysisPreset -Kind "Tweaks" -Preset "Standard"}
+        "WPFKaanTweaksPresetMinimal" {Invoke-WPFCrysisPreset -Kind "Tweaks" -Preset "Minimal"}
+        "WPFKaanTweaksPresetAdvanced" {Invoke-WPFCrysisPreset -Kind "Tweaks" -Preset "Advanced"}
+        "WPFKaanTweaksSelectAll" {Invoke-WPFCrysisSelectAll -Kind "Tweaks"}
+        "WPFKaanTweaksApplySelected" {Invoke-WPFCrysisApply -Kind "Tweaks"}
+        "WPFKaanTweaksUndoSelected" {Invoke-WPFCrysisApply -Kind "Tweaks" -Undo}
+        "WPFKaanTweaksInstallProfile" {Invoke-WinUtilInstallPSProfile}
         "WPFToggleDryRun" {Switch-KaanDryRun}
         "WPFDriverStatusRefresh" {Update-KaanDriverStatusPanel -Force}
         "WPFSecurityHudRefresh" {Update-KaanSecurityHudPanel -Force}
@@ -314,6 +338,8 @@ function Invoke-WPFButtonAction {
         "WPFstandard" {Invoke-WPFPresets "Standard" -checkboxfilterpattern "WPFTweak*"}
         "WPFminimal" {Invoke-WPFPresets "Minimal" -checkboxfilterpattern "WPFTweak*"}
         "WPFAdvanced" {Invoke-WPFPresets "Advanced" -checkboxfilterpattern "WPFTweak*"}
+        "WPFPreviewTweaks" {Invoke-WPFPreviewTweaks}
+        "WPFRestoreTweakBackup" {Invoke-WPFRestoreTweakBackup}
         "WPFClearTweaksSelection" {Invoke-WPFPresets -imported $true -checkboxfilterpattern "WPFTweak*"}
         "WPFClearInstallSelection" {Invoke-WPFPresets -imported $true -checkboxfilterpattern "WPFInstall*"}
         "WPFKaanAppsSelect" {Invoke-WPFKaanAppsSelect}
@@ -332,7 +358,23 @@ function Invoke-WPFButtonAction {
             }
         }
         "WPFTweaksbutton" {Invoke-WPFtweaksbutton}
-        "WPFAddUltPerf" {Invoke-WPFUltimatePerformance -Enable}
+        "WPFAddUltPerf" {
+            $ultBlocked = $false
+            if (Get-Command -Name 'Test-KaanTweakOsCompatibility' -ErrorAction SilentlyContinue) {
+                $ultEntry = if ($null -ne $sync -and $null -ne $sync.configs -and $null -ne $sync.configs.tweaks -and $sync.configs.tweaks.PSObject.Properties['WPFAddUltPerf']) {
+                    $sync.configs.tweaks.WPFAddUltPerf
+                } else {
+                    [pscustomobject]@{ RequiredChassis = @('Desktop'); ExcludedCpuTraits = @('AmdX3dDualCcd') }
+                }
+                $compat = Test-KaanTweakOsCompatibility -TweakEntry $ultEntry -TweakKey 'WPFAddUltPerf'
+                if ($null -ne $compat -and ($compat.IsConditionBlocked -eq $true -or $compat.IsCompatible -eq $false)) {
+                    $ultBlocked = $true
+                    Write-WinUtilLog -Level "WARN" -Component "Power" -Message "WPFAddUltPerf engellendi: $($compat.Reason)"
+                    Show-WinUtilMessage -Message "Nihai Performans guc plani bu sistemde engellendi:`n$($compat.Reason)" -Title "Donanim Uyumluluk Korumasi" -Button "OK" -Icon "Warning"
+                }
+            }
+            if (-not $ultBlocked) { Invoke-WPFUltimatePerformance -Enable }
+        }
         "WPFRemoveUltPerf" {Invoke-WPFUltimatePerformance}
         "WPFUndoall" {Invoke-WPFundoall}
         "WPFUpdatesdefault" {Invoke-WPFUpdatesdefault}
@@ -341,15 +383,83 @@ function Invoke-WPFButtonAction {
         "WPFGetInstalled" {Invoke-WPFGetInstalled -CheckBox "winget"}
         "WPFGetInstalledTweaks" {Invoke-WPFGetInstalled -CheckBox "tweaks"}
         "WPFAppxRemoval" {Invoke-WPFTab "WPFTab6BT"}
+        "WPFNavAppxShortcut" {Invoke-WPFTab "WPFTab6BT"}
         "WPFBackToTweaks" {Invoke-WPFTab "WPFTab2BT"}
+        "WPFSmartOptimize" {
+            if (-not (Get-Command -Name 'Invoke-KaanSmartOptimizer' -ErrorAction SilentlyContinue)) {
+                Show-WinUtilMessage -Message "Akilli Optimizasyon motoru (Invoke-KaanSmartOptimizer) yuklu degil." -Title "KaanUtil - Akilli Analiz" -Button "OK" -Icon "Warning" | Out-Null
+                return
+            }
+            $analysis = Invoke-KaanSmartOptimizer
+            if ($null -eq $analysis) { return }
+            $selectedCount = 0
+            $prevImport = $sync.ImportInProgress
+            $sync.ImportInProgress = $true
+            try {
+                foreach ($recKey in @($analysis.RecommendedTweaks)) {
+                    if ([string]::IsNullOrWhiteSpace($recKey)) { continue }
+                    $resolved = if (Get-Command -Name 'Resolve-KaanTweakId' -ErrorAction SilentlyContinue) {
+                        Resolve-KaanTweakId -TweakId $recKey
+                    } else { $null }
+                    $targets = if ($null -ne $resolved -and $resolved.CanonicalIds) { @($resolved.CanonicalIds) } else { @($recKey) }
+                    foreach ($targetKey in $targets) {
+                        if ($sync.ContainsKey($targetKey) -and $null -ne $sync[$targetKey] -and $sync[$targetKey] -is [System.Windows.Controls.CheckBox]) {
+                            $sync[$targetKey].IsChecked = $true
+                            $selectedCount++
+                        }
+                    }
+                }
+            } finally {
+                $sync.ImportInProgress = $prevImport
+            }
+            if (Get-Command -Name 'Update-KaanCrysisSelectionCount' -ErrorAction SilentlyContinue) {
+                Update-KaanCrysisSelectionCount -TabName "KaanConfig"
+                Update-KaanCrysisSelectionCount -TabName "KaanTweaks"
+            }
+            $reasonsText = if ($analysis.OptimizationReasons -and $analysis.OptimizationReasons.Count -gt 0) {
+                ($analysis.OptimizationReasons | ForEach-Object { "• $_" }) -join "`n"
+            } else {
+                "Sistem profiline uygun guvenli ince ayarlar secildi."
+            }
+            $msg = "<b>Donanim ve Sistem Profili</b>`n" +
+                   "• Isletim Sistemi: $($analysis.OSName) (Build $($analysis.OSBuild))`n" +
+                   "• Islemci: $($analysis.CpuName) ($($analysis.CpuCores) cekirdek / $($analysis.CpuLogical) mantiksal)`n" +
+                   "• Kasa Tipi: $($analysis.ChassisKind) | GPU: $(@($analysis.GpuVendors) -join ', ')`n`n" +
+                   "<b>Onerilen ($($analysis.RecommendedTweaks.Count) ayar, $selectedCount onay kutusu isaretlendi)</b>`n" +
+                   "$reasonsText`n`n" +
+                   "Hicbir degisiklik henuz uygulanmadi. Onizleme yapabilir veya 'Tweakleri Uygula' ile onaylayabilirsiniz."
+            if (Get-Command -Name 'Show-KaanCustomDialog' -ErrorAction SilentlyContinue) {
+                Show-KaanCustomDialog -Title "KaanUtil - Akilli Donanim Analizi" -Message $msg -Width 620 -Height 440 -EnableScroll | Out-Null
+            } else {
+                Show-WinUtilMessage -Message $msg -Title "KaanUtil - Akilli Donanim Analizi" -Button "OK" -Icon "Information" | Out-Null
+            }
+        }
         "WPFInstallSelectedAppx" {Invoke-WPFAppxInstall}
         "WPFRemoveSelectedAppx" {Invoke-WPFAppxRemoval}
         "WPFDefaultAppxSelection" {Invoke-WPFPresets "AppxDefault" -checkboxfilterpattern "WPFAppx*"}
+        "WPFSelectSafeAppx" {
+            $hasProtectCheck = $null -ne (Get-Command -Name 'Test-KaanAppxProtected' -ErrorAction SilentlyContinue)
+            foreach ($appxKey in $sync.configs.appxHashtable.Keys) {
+                if ($sync.ContainsKey($appxKey) -and $null -ne $sync[$appxKey]) {
+                    $isProtected = if ($hasProtectCheck) {
+                        Test-KaanAppxProtected -PackageIdOrKey $appxKey
+                    } else {
+                        $entry = $sync.configs.appxHashtable[$appxKey]
+                        -not ($null -ne $entry -and $entry.SafeToRemove -eq $true)
+                    }
+                    $sync[$appxKey].IsChecked = (-not $isProtected)
+                }
+            }
+        }
         "WPFSelectAllAppx" {
-            $sync.configs.appxHashtable.Keys | ForEach-Object {$sync.$_.IsChecked = $true}
+            $sync.configs.appxHashtable.Keys | ForEach-Object {
+                if ($sync.ContainsKey($_) -and $null -ne $sync[$_]) { $sync.$_.IsChecked = $true }
+            }
         }
         "WPFClearAppxSelection" {
-            $sync.configs.appxHashtable.Keys | ForEach-Object {$sync.$_.IsChecked = $false}
+            $sync.configs.appxHashtable.Keys | ForEach-Object {
+                if ($sync.ContainsKey($_) -and $null -ne $sync[$_]) { $sync.$_.IsChecked = $false }
+            }
         }
         "WPFGetInstalledAppx" {
             $installedAppxPackages = Get-WinUtilInstalledAPPX

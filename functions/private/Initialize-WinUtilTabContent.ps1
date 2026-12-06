@@ -37,6 +37,9 @@
                 # instead of after both
                 if ($Yield -and (Test-WinUtilUIAlive)) {
                     Invoke-KaanUiYield
+                    if (-not (Test-WinUtilUIAlive)) {
+                        return
+                    }
                 }
                 Measure-WinUtilStep -Scope "UI" -Name "Install tab: app area" -ScriptBlock {
                     Initialize-WPFUI -targetGridName "appspanel"
@@ -57,13 +60,13 @@
                     $sync.Form.Dispatcher.BeginInvoke([System.Windows.Threading.DispatcherPriority]::Background, [action]{ Invoke-WinUtilISOCheckExistingWork }) | Out-Null
                 }
             }
-            "CrysisConfig" {
-                # Same column layout as Tweaks. The renderer also wires the tab's search box,
-                # live status text and selection counter once the controls exist.
-                Invoke-WPFUIElements -configVariable $sync.configs.crysisconfig -targetGridName "crysisconfigpanel" -columncount 2 -Yield:$Yield -SortByOrder
+            { $_ -in @("KaanConfig", "CrysisConfig") } {
+                $cfgPanel = if ($null -ne $sync.Form -and $null -ne $sync.Form.FindName("kaanconfigpanel")) { "kaanconfigpanel" } else { "crysisconfigpanel" }
+                Invoke-WPFUIElements -configVariable $sync.configs.crysisconfig -targetGridName $cfgPanel -columncount 2 -Yield:$Yield -SortByOrder
             }
-            "CrysisTweaks" {
-                Invoke-WPFUIElements -configVariable $sync.configs.crysistweaks -targetGridName "crysistweakspanel" -columncount 2 -Yield:$Yield -SortByOrder
+            { $_ -in @("KaanTweaks", "CrysisTweaks") } {
+                $twkPanel = if ($null -ne $sync.Form -and $null -ne $sync.Form.FindName("kaantweakspanel")) { "kaantweakspanel" } else { "crysistweakspanel" }
+                Invoke-WPFUIElements -configVariable $sync.configs.crysistweaks -targetGridName $twkPanel -columncount 2 -Yield:$Yield -SortByOrder
             }
         }
         # Controls built just now start unchecked, so anything already chosen by an import or a

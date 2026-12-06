@@ -50,9 +50,8 @@
     $wasBuilt =$null -ne $sync.InitializedTabs -and $sync.InitializedTabs[$sync.currentTab] -eq $true
     # A build still running further down the call stack has claimed the tab but not finished it
     $wasBuilt = $wasBuilt -and -not (Test-WinUtilTabBuilding -TabName $sync.currentTab)
-    $isCrysisTab = $sync.currentTab -eq "CrysisConfig" -or $sync.currentTab -eq "CrysisTweaks"
     # Any tab clicked before the warmup reached it is built in slices: Tweaks takes about a second
-    # and a Crysis tab several, and built in one go the window stood still for all of it. A click
+    # and advanced tabs several, and built in one go the window stood still for all of it. A click
     # let in between slices is safe now: it finds the tab Building and leaves its panels alone.
     $buildInSlices = $Yield -or -not $wasBuilt
     $selectedTab = $sync.currentTab
@@ -85,7 +84,7 @@
     }
 
     Measure-WinUtilStep -Scope "Tab" -Name "$ClickedTab search bar" -ScriptBlock {
-        # Show search bar in Install, Tweaks, and AppX tabs
+        # Show global search bar in Install, Tweaks, AppX, KaanConfig, and KaanTweaks tabs
         if ($null -eq $sync.SearchBar) {
             return
         }
@@ -94,9 +93,12 @@
         if ($null -ne $searchParent -and $null -ne $searchParent.PSObject.Properties['Children']) {
             $searchIcon = @($searchParent.Children | Where-Object { $_ -is [System.Windows.Controls.TextBlock] -and $_.Text -eq [char]0xE721 })[0]
         }
-        if ($tabNumber -eq 0 -or $tabNumber -eq 1 -or $tabNumber -eq 5) {
+        if ($tabNumber -in @(0, 1, 5, 6, 7)) {
             $sync.SearchBar.Visibility = "Visible"
             if ($searchIcon) { $searchIcon.Visibility = "Visible" }
+            if ($sync.SearchBar.Text -ne "" -and $null -ne $sync.SearchBarClearButton) {
+                $sync.SearchBarClearButton.Visibility = "Visible"
+            }
         } else {
             $sync.SearchBar.Visibility = "Collapsed"
             if ($searchIcon) { $searchIcon.Visibility = "Collapsed" }
@@ -134,20 +136,23 @@ function Invoke-WinUtilTabActivation {
         [switch]$RefreshLiveState
     )
 
-    $isCrysisTab = $TabName -eq "CrysisConfig" -or $TabName -eq "CrysisTweaks"
+    $isAdvancedTab = $TabName -in @("KaanConfig", "KaanTweaks", "CrysisConfig", "CrysisTweaks")
 
-    # A Crysis tab built earlier shows the state it read then; an apply or undo since may have
+    # An advanced tab built earlier shows the state it read then; an apply or undo since may have
     # changed it. Re-read it (read-only) on the way in.
-    if ($RefreshLiveState -and $isCrysisTab) {
+    if ($RefreshLiveState -and $isAdvancedTab) {
         Measure-WinUtilStep -Scope "Tab" -Name "$TabName live state" -ScriptBlock {
             Update-KaanCrysisStatusBadges -TabName $TabName
         }
     }
 
     # The driver panel measures in the background (network test, device query); read-only
-    if ($TabName -eq "CrysisConfig") {
+    if ($TabName -in @("KaanConfig", "CrysisConfig")) {
         Update-KaanDriverStatusPanel
         Update-KaanSecurityHudPanel
+        if ($null -eq $sync.KaanLastSnapshot -and -not ($sync.Offline -eq $true) -and (Get-Command -Name 'Update-KaanLiveTelemetry' -ErrorAction SilentlyContinue)) {
+            Update-KaanLiveTelemetry
+        }
     }
 
     Measure-WinUtilStep -Scope "Tab" -Name "$TabName filter reset" -ScriptBlock {
@@ -157,6 +162,8 @@ function Invoke-WinUtilTabActivation {
             Find-AppsByNameOrDescription -SearchString $searchText -Categories $selectedCategories
         } elseif ($TabName -eq "Tweaks" -or $TabName -eq "AppX") {
             Find-TweaksByNameOrDescription -SearchString $searchText
+        } elseif ($isAdvancedTab -and (Get-Command -Name 'Invoke-KaanCrysisSearch' -ErrorAction SilentlyContinue)) {
+            Invoke-KaanCrysisSearch -TabName $TabName
         }
     }
 }

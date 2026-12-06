@@ -87,20 +87,39 @@
 
         # Create an object for the application
         $entryObject = [PSCustomObject]@{
-            Name        = $entry
-            Category    = if ($entryInfo.Category) { $entryInfo.Category } elseif ($entryInfo.category) { $entryInfo.category } else { "General" }
-            Content     = $entryInfo.Content
-            Panel       = if ($entryInfo.Panel) { [string]$entryInfo.Panel } elseif ($entryInfo.panel) { [string]$entryInfo.panel } else { "0" }
-            Link        = if ($entryInfo.link) { $entryInfo.link } else { $entryInfo.Link }
-            Description = if ($entryInfo.description) { $entryInfo.description } else { $entryInfo.Description }
-            Type        = if ($entryInfo.type) { $entryInfo.type } else { $entryInfo.Type }
-            ComboItems  = $entryInfo.ComboItems
+            Name              = $entry
+            Category          = if ($entryInfo.Category) { $entryInfo.Category } elseif ($entryInfo.category) { $entryInfo.category } else { "General" }
+            Content           = $entryInfo.Content
+            Panel             = if ($entryInfo.Panel) { [string]$entryInfo.Panel } elseif ($entryInfo.panel) { [string]$entryInfo.panel } else { "0" }
+            Link              = if ($entryInfo.link) { $entryInfo.link } else { $entryInfo.Link }
+            Description       = if ($entryInfo.description) { $entryInfo.description } else { $entryInfo.Description }
+            Type              = if ($entryInfo.type) { $entryInfo.type } else { $entryInfo.Type }
+            ComboItems        = $entryInfo.ComboItems
             ComboDescriptions = $entryInfo.ComboDescriptions
-            Registry    = $entryInfo.registry
-            Checked     = $entryInfo.Checked
-            Order       = $entryInfo.Order
-            ButtonWidth = $entryInfo.ButtonWidth
-            GroupName   = $entryInfo.GroupName  # Added for RadioButton groupings
+            Registry          = $entryInfo.registry
+            Service           = $entryInfo.service
+            Checked           = $entryInfo.Checked
+            Order             = $entryInfo.Order
+            ButtonWidth       = $entryInfo.ButtonWidth
+            GroupName         = $entryInfo.GroupName  # Added for RadioButton groupings
+            MinBuild          = $entryInfo.MinBuild
+            MaxBuild          = $entryInfo.MaxBuild
+            SupportedEditions = $entryInfo.SupportedEditions
+            ExcludedEditions  = $entryInfo.ExcludedEditions
+            RequiredChassis   = $entryInfo.RequiredChassis
+            RequiredCpuVendors = $entryInfo.RequiredCpuVendors
+            RequiredGpuVendors = $entryInfo.RequiredGpuVendors
+            ExcludedCpuTraits = $entryInfo.ExcludedCpuTraits
+            MaxRamGB          = $entryInfo.MaxRamGB
+            RequiresS3        = $entryInfo.RequiresS3
+            RequiresS0        = $entryInfo.RequiresS0
+            Risk              = $entryInfo.Risk
+            RiskLevel         = if ($entryInfo.RiskLevel) { $entryInfo.RiskLevel } else { $entryInfo.Risk }
+            RequiresReboot    = $entryInfo.RequiresReboot
+            ImpactLabel       = $entryInfo.ImpactLabel
+            TechnicalTarget   = $entryInfo.TechnicalTarget
+            Reversible        = $entryInfo.Reversible
+            Protected         = $entryInfo.Protected
         }
 
         if (-not $organizedData.ContainsKey($entryObject.Panel)) {
@@ -115,6 +134,11 @@
         $organizedData[$entryObject.Panel][$entryObject.Category] += $entryObject
 
     }
+
+    # Resolve system profile once per panel render (cached & fail-open)
+    $uiSysProfile = if (Get-Command -Name 'Get-KaanSystemProfile' -ErrorAction SilentlyContinue) {
+        try { Get-KaanSystemProfile } catch { $null }
+    } else { $null }
 
     # Initialize panel count
     $panelcount = 0
@@ -176,6 +200,11 @@
             $label.Content = $categoryCleanName
             $label.Focusable = $true
             $label.IsTabStop = $true
+            $label.FontWeight = 'SemiBold'
+            $label.Padding = New-Object Windows.Thickness(4, 10, 4, 5)
+            $label.Margin = New-Object Windows.Thickness(0, 6, 0, 6)
+            $label.BorderThickness = New-Object Windows.Thickness(0, 0, 0, 1)
+            $label.SetResourceReference([Windows.Controls.Control]::BorderBrushProperty, "CardBorderColor")
             [System.Windows.Automation.AutomationProperties]::SetName($label, $categoryCleanName)
             $label.SetResourceReference([Windows.Controls.Control]::FontSizeProperty, "HeaderFontSize")
             $label.SetResourceReference([Windows.Controls.Control]::FontFamilyProperty, "HeaderFontFamily")
@@ -185,6 +214,7 @@
 
             # Sort entries by type (checkboxes first, then buttons, then comboboxes, notes last), then by
             # the config's Order when asked to, and then alphabetically by Content
+            $useSortByOrder = [bool]$SortByOrder
             $entries = $organizedData[$panelKey][$category] | Sort-Object @{Expression = {
                 switch ($_.Type) {
                     'Button' { 1 }
@@ -194,7 +224,7 @@
                 }
             }}, @{Expression = {
                 $entryOrder = 0
-                if ($SortByOrder -and -not [int]::TryParse([string]$_.Order, [System.Globalization.NumberStyles]::Integer, [System.Globalization.CultureInfo]::InvariantCulture, [ref]$entryOrder)) {
+                if ($useSortByOrder -and -not [int]::TryParse([string]$_.Order, [System.Globalization.NumberStyles]::Integer, [System.Globalization.CultureInfo]::InvariantCulture, [ref]$entryOrder)) {
                     $entryOrder = 9999
                 }
                 $entryOrder
@@ -219,6 +249,7 @@
                 }
 
                 # Create the UI elements based on the entry type
+                $toggleLabel = $null
                 switch ($entryInfo.Type) {
                     "Toggle" {
                         $dockPanel = New-Object Windows.Controls.DockPanel
@@ -240,6 +271,7 @@
                         $label.UseLayoutRounding = $true
                         $dockPanel.Children.Add($label) | Out-Null
                         $stackPanelContainer.Children.Add($dockPanel) | Out-Null
+                        $toggleLabel = $label
 
                         $sync[$entryInfo.Name] = $checkBox
                         $sync[$entryInfo.Name].IsChecked = (Get-WinUtilToggleStatus $entryInfo.Name)
@@ -608,6 +640,154 @@
                         })
                     }
                 }
+
+                $hasCompatCondition = (
+                    $null -ne $entryInfo.MinBuild -or
+                    $null -ne $entryInfo.MaxBuild -or
+                    $null -ne $entryInfo.SupportedEditions -or
+                    $null -ne $entryInfo.ExcludedEditions -or
+                    $null -ne $entryInfo.RequiredChassis -or
+                    $null -ne $entryInfo.RequiredCpuVendors -or
+                    $null -ne $entryInfo.RequiredGpuVendors -or
+                    $null -ne $entryInfo.ExcludedCpuTraits -or
+                    $null -ne $entryInfo.MaxRamGB -or
+                    $entryInfo.RequiresS3 -eq $true -or
+                    $entryInfo.RequiresS0 -eq $true
+                )
+                $isConditionBlocked = $false
+                $compatReason = ""
+                if ($hasCompatCondition -and
+                    (Get-Command -Name 'Test-KaanTweakOsCompatibility' -ErrorAction SilentlyContinue)) {
+                    $compat = Test-KaanTweakOsCompatibility -TweakEntry $entryInfo -TweakKey $entryInfo.Name -SystemProfile $uiSysProfile
+                    $isConditionBlocked = ($null -ne $compat) -and (
+                        ($null -ne $compat.PSObject.Properties['IsConditionBlocked'] -and $compat.IsConditionBlocked -eq $true) -or
+                        ($null -ne $compat.PSObject.Properties['Compatible'] -and $compat.Compatible -eq $false)
+                    )
+                    if ($isConditionBlocked) {
+                        $compatReason = [string]$compat.Reason
+                        $uiCtrl = $sync[$entryInfo.Name]
+                        if ($null -ne $uiCtrl) {
+                            $uiCtrl.IsEnabled = $false
+                            $existingTip = if ($uiCtrl.ToolTip) { [string]$uiCtrl.ToolTip + "`n`n" } else { "" }
+                            $uiCtrl.ToolTip = $existingTip + "[Uyumsuz] " + $compatReason
+                        }
+                        if ($null -ne $toggleLabel) {
+                            $toggleLabel.IsEnabled = $false
+                            $lblTip = if ($toggleLabel.ToolTip) { [string]$toggleLabel.ToolTip + "`n`n" } else { "" }
+                            $toggleLabel.ToolTip = $lblTip + "[Uyumsuz] " + $compatReason
+                        }
+                    }
+                }
+
+                # Scan-First live state + Risk normalization + Condition lock badge + TechnicalTarget Expander
+                $rawRisk = if (-not [string]::IsNullOrWhiteSpace([string]$entryInfo.RiskLevel)) { [string]$entryInfo.RiskLevel } else { [string]$entryInfo.Risk }
+                $normRisk = switch ($rawRisk.Trim().ToLowerInvariant()) {
+                    "safe"         { "Safe" }
+                    "moderate"     { "Moderate" }
+                    "caution"      { "Moderate" }
+                    "risky"        { "Risky" }
+                    "advanced"     { "Risky" }
+                    "irreversible" { "Risky" }
+                    default        { "" }
+                }
+                $curState = "Unknown"
+                if ($isConditionBlocked) {
+                    $curState = "Blocked"
+                } elseif ($targetGridName -eq "tweakspanel" -and (Get-Command -Name 'Get-KaanTweakCurrentState' -ErrorAction SilentlyContinue)) {
+                    try {
+                        $curState = Get-KaanTweakCurrentState -TweakEntry $entryInfo -TweakKey $entryInfo.Name -SystemProfile $uiSysProfile
+                    } catch {
+                        $curState = "Unknown"
+                    }
+                }
+
+                # Attach compact inline badges and optional TechnicalTarget Expander to checkbox/toggle rows
+                if ($horizontalStackPanel -and $entryInfo.Type -notin @("Combobox", "Button", "RadioButton", "Note")) {
+                    $horizontalStackPanel.Tag = @{
+                        Key                = $entryInfo.Name
+                        RiskLevel          = $normRisk
+                        CurrentState       = $curState
+                        IsConditionBlocked = $isConditionBlocked
+                    }
+                    if ($isConditionBlocked) {
+                        $lockBadge = New-Object Windows.Controls.TextBlock
+                        $lockBadge.Text = ([string][char]0xE72E) + " Uyumsuz"
+                        $lockBadge.Background = [Windows.Media.Brushes]::Transparent
+                        $lockBadge.Margin = New-Object Windows.Thickness(8, 0, 0, 0)
+                        $lockBadge.VerticalAlignment = "Center"
+                        $lockBadge.SetResourceReference([Windows.Controls.Control]::FontSizeProperty, "BadgeFontSize")
+                        $lockBadge.SetResourceReference([Windows.Controls.Control]::ForegroundProperty, "WarningGlowColor")
+                        if (-not [string]::IsNullOrWhiteSpace($compatReason)) {
+                            $lockBadge.ToolTip = $compatReason
+                        }
+                        $horizontalStackPanel.Children.Add($lockBadge) | Out-Null
+                    } elseif ($targetGridName -eq "tweakspanel" -and $curState -eq "Applied") {
+                        $appliedBadge = New-Object Windows.Controls.TextBlock
+                        $appliedBadge.Text = ([string][char]0x2713) + " Uygulandı"
+                        $appliedBadge.Background = [Windows.Media.Brushes]::Transparent
+                        $appliedBadge.Margin = New-Object Windows.Thickness(8, 0, 0, 0)
+                        $appliedBadge.VerticalAlignment = "Center"
+                        $appliedBadge.SetResourceReference([Windows.Controls.Control]::FontSizeProperty, "BadgeFontSize")
+                        $appliedBadge.SetResourceReference([Windows.Controls.Control]::ForegroundProperty, "SuccessGlowColor")
+                        $horizontalStackPanel.Children.Add($appliedBadge) | Out-Null
+                    }
+                    if (-not [string]::IsNullOrWhiteSpace([string]$entryInfo.TechnicalTarget) -and $targetGridName -eq "tweakspanel") {
+                        $horizontalStackPanel.Margin = New-Object Windows.Thickness(0, 2, 0, 2)
+                        $techExpander = New-Object Windows.Controls.Expander
+                        $techExpander.Header = "Teknik Detay"
+                        $techExpander.ExpandDirection = [Windows.Controls.ExpandDirection]::Down
+                        $techExpander.IsExpanded = $false
+                        $techExpander.Margin = New-Object Windows.Thickness(8, 0, 0, 0)
+                        $techExpander.VerticalAlignment = "Center"
+                        $techExpander.SetResourceReference([Windows.Controls.Control]::FontSizeProperty, "BadgeFontSize")
+                        $techExpander.SetResourceReference([Windows.Controls.Control]::ForegroundProperty, "MutedForegroundColor")
+                        $techText = New-Object Windows.Controls.TextBlock
+                        $techText.Text = [string]$entryInfo.TechnicalTarget
+                        $techText.TextWrapping = "Wrap"
+                        $techText.MaxWidth = 360
+                        $techText.Margin = New-Object Windows.Thickness(4, 4, 4, 2)
+                        $techText.Background = [Windows.Media.Brushes]::Transparent
+                        $techText.SetResourceReference([Windows.Controls.Control]::FontSizeProperty, "BadgeFontSize")
+                        $techText.SetResourceReference([Windows.Controls.Control]::ForegroundProperty, "MutedForegroundColor")
+                        $techExpander.Content = $techText
+                        $horizontalStackPanel.Children.Add($techExpander) | Out-Null
+                    }
+                } elseif ($dockPanel -and $entryInfo.Type -eq "Toggle") {
+                    $dockPanel.Tag = @{
+                        Key                = $entryInfo.Name
+                        RiskLevel          = $normRisk
+                        CurrentState       = $curState
+                        IsConditionBlocked = $isConditionBlocked
+                    }
+                }
+
+                # Risk class and reversibility (config Risk / Reversible) are shown in the tooltip
+                if (-not [string]::IsNullOrWhiteSpace([string]$entryInfo.Risk) -and $null -ne $sync[$entryInfo.Name]) {
+                    $riskLabel = switch ([string]$entryInfo.Risk) {
+                        "safe"     { "Güvenli" }
+                        "caution"  { "Orta" }
+                        "advanced" { "İleri Düzey" }
+                        default    { [string]$entryInfo.Risk }
+                    }
+                    $revLabel = if ($entryInfo.Reversible -eq $false) { "Geri alınamaz" } else { "Geri alınabilir" }
+                    $riskCtrl = $sync[$entryInfo.Name]
+                    if ($null -ne $riskCtrl.PSObject.Properties['ToolTip']) {
+                        $riskTip = if ($riskCtrl.ToolTip) { [string]$riskCtrl.ToolTip + "`n" } else { "" }
+                        $riskCtrl.ToolTip = $riskTip + "Risk: $riskLabel | $revLabel"
+                    }
+                    if ($null -ne $toggleLabel -and $null -ne $toggleLabel.PSObject.Properties['ToolTip']) {
+                        $lblRiskTip = if ($toggleLabel.ToolTip) { [string]$toggleLabel.ToolTip + "`n" } else { "" }
+                        $toggleLabel.ToolTip = $lblRiskTip + "Risk: $riskLabel | $revLabel"
+                    }
+                }
+
+                if ($entryInfo.Protected -eq $true -and $null -ne $sync[$entryInfo.Name]) {
+                    $protCtrl = $sync[$entryInfo.Name]
+                    if ($null -ne $protCtrl.PSObject.Properties['ToolTip']) {
+                        $protTip = if ($protCtrl.ToolTip) { [string]$protCtrl.ToolTip + "`n" } else { "" }
+                        $protCtrl.ToolTip = $protTip + "Korunan Paket (İzin Listesi)"
+                    }
+                }
             }
         }
     }
@@ -633,10 +813,11 @@
 function Get-KaanCrysisTabLayout {
     <#
     .SYNOPSIS
-        The static controls of one Crysis tab, by the name of its generated panel or its tab.
+        The static controls of one advanced tab, by the name of its generated panel or its tab.
     .DESCRIPTION
         One table, so the renderer, the search, the counter and the tests agree on the names
-        xaml/inputXML.xaml gives these controls. Returns $null for anything else.
+        xaml/inputXML.xaml gives these controls (with legacy CrysisConfig/CrysisTweaks aliases).
+        Returns $null for anything else.
     #>
     param(
         [string]$TargetGridName,
@@ -645,20 +826,30 @@ function Get-KaanCrysisTabLayout {
 
     $layouts = @(
         @{
-            Tab = "CrysisConfig"; Panel = "crysisconfigpanel"; ListName = "selectedCrysisConfigs"
-            Search = "WPFCrysisConfigSearch"; Count = "WPFCrysisConfigSelectedCount"
-            Summary = "WPFCrysisConfigSummary"; Empty = "WPFCrysisConfigEmpty"
+            Tab = "KaanConfig"; LegacyTab = "CrysisConfig"
+            Panel = "kaanconfigpanel"; LegacyPanel = "crysisconfigpanel"
+            ListName = "selectedCrysisConfigs"
+            Search = "SearchBar"; LegacySearch = "WPFCrysisConfigSearch"
+            Count = "WPFKaanConfigSelectedCount"; LegacyCount = "WPFCrysisConfigSelectedCount"
+            Summary = "WPFKaanConfigSummary"; LegacySummary = "WPFCrysisConfigSummary"
+            Empty = "WPFKaanConfigEmpty"; LegacyEmpty = "WPFCrysisConfigEmpty"
         },
         @{
-            Tab = "CrysisTweaks"; Panel = "crysistweakspanel"; ListName = "selectedCrysisTweaks"
-            Search = "WPFCrysisTweaksSearch"; Count = "WPFCrysisTweaksSelectedCount"
-            Summary = "WPFCrysisTweaksSummary"; Empty = "WPFCrysisTweaksEmpty"
+            Tab = "KaanTweaks"; LegacyTab = "CrysisTweaks"
+            Panel = "kaantweakspanel"; LegacyPanel = "crysistweakspanel"
+            ListName = "selectedCrysisTweaks"
+            Search = "SearchBar"; LegacySearch = "WPFCrysisTweaksSearch"
+            Count = "WPFKaanTweaksSelectedCount"; LegacyCount = "WPFCrysisTweaksSelectedCount"
+            Summary = "WPFKaanTweaksSummary"; LegacySummary = "WPFCrysisTweaksSummary"
+            Empty = "WPFKaanTweaksEmpty"; LegacyEmpty = "WPFCrysisTweaksEmpty"
         }
     )
 
     foreach ($layout in $layouts) {
         if ([string]::Equals($layout.Panel, $TargetGridName, [System.StringComparison]::OrdinalIgnoreCase) -or
-            [string]::Equals($layout.Tab, $TabName, [System.StringComparison]::OrdinalIgnoreCase)) {
+            [string]::Equals($layout.LegacyPanel, $TargetGridName, [System.StringComparison]::OrdinalIgnoreCase) -or
+            [string]::Equals($layout.Tab, $TabName, [System.StringComparison]::OrdinalIgnoreCase) -or
+            [string]::Equals($layout.LegacyTab, $TabName, [System.StringComparison]::OrdinalIgnoreCase)) {
             return $layout
         }
     }
@@ -1208,6 +1399,9 @@ function Initialize-WPFCrysisTab {
         Timer = $null
     }
     $sync.KaanCrysisViews[$Layout.Tab] = $view
+    if (-not [string]::IsNullOrEmpty($Layout.LegacyTab)) {
+        $sync.KaanCrysisViews[$Layout.LegacyTab] = $view
+    }
 
     # ---- one pass over the drawn panel: column border, category label, entry rows -------------
     $yieldClock = [System.Diagnostics.Stopwatch]::StartNew()
@@ -1280,10 +1474,21 @@ function Initialize-WPFCrysisTab {
 
             $control.ToolTip = Get-KaanCrysisEntryToolTip -Name $control.Name -Info $info -Title $title -RunsAtOnce:($kind -ne "Checkbox")
 
+            $rawRisk = if (-not [string]::IsNullOrWhiteSpace([string]$info.RiskLevel)) { [string]$info.RiskLevel } else { [string]$info.Risk }
+            $normRisk = switch ($rawRisk.Trim().ToLowerInvariant()) {
+                "safe"         { "Safe" }
+                "moderate"     { "Moderate" }
+                "caution"      { "Moderate" }
+                "risky"        { "Risky" }
+                "advanced"     { "Risky" }
+                "irreversible" { "Risky" }
+                default        { "" }
+            }
             $record = @{
                 Name = $control.Name
                 Info = $info
                 Kind = $kind
+                RiskLevel = $normRisk
                 Section = $section
                 Element = $item
                 StatusText = $null
@@ -1302,7 +1507,24 @@ function Initialize-WPFCrysisTab {
                     $control.Add_Checked({
                         param($source, $routedArgs)
                         $null = $routedArgs
-                        Update-KaanCrysisSelectionCount -TabName ([string]$source.Tag)
+                        $tabKey = [string]$source.Tag
+                        $viewObj = if ($null -ne $sync.KaanCrysisViews) { $sync.KaanCrysisViews[$tabKey] } else { $null }
+                        if ($null -ne $viewObj) {
+                            $thisRec = $viewObj.Records | Where-Object { $_.Name -eq $source.Name } | Select-Object -First 1
+                            $grp = if ($null -ne $thisRec -and $null -ne $thisRec.Info.PSObject.Properties['ExclusiveGroup']) { [string]$thisRec.Info.ExclusiveGroup } else { "" }
+                            if (-not [string]::IsNullOrWhiteSpace($grp)) {
+                                foreach ($other in $viewObj.Records) {
+                                    if ($other.Name -ne $source.Name -and
+                                        $null -ne $other.Info.PSObject.Properties['ExclusiveGroup'] -and
+                                        [string]$other.Info.ExclusiveGroup -eq $grp -and
+                                        $sync.ContainsKey($other.Name) -and $null -ne $sync[$other.Name] -and
+                                        $sync[$other.Name].IsChecked -eq $true) {
+                                        $sync[$other.Name].IsChecked = $false
+                                    }
+                                }
+                            }
+                        }
+                        Update-KaanCrysisSelectionCount -TabName $tabKey
                     })
                     $control.Add_Unchecked({
                         param($source, $routedArgs)
@@ -1361,10 +1583,11 @@ function Initialize-WPFCrysisTab {
     })
     $view.Timer = $timer
 
+    # Global SearchBar is already debounced & routed by Start-WinUtilUserInterface.ps1 via $sync.currentTab.
+    # Only attach local TextChanged wiring when a standalone search box is passed (e.g. unit tests).
     $searchBox = $sync[$Layout.Search]
-    if ($null -ne $searchBox -and [string]$searchBox.Tag -ne $Layout.Tab) {
+    if ($null -ne $searchBox -and $Layout.Search -ne "SearchBar" -and [string]$searchBox.Tag -ne $Layout.Tab) {
         $searchBox.Tag = $Layout.Tab
-        # Filtered after a short pause in typing, in one pass over the entries
         $searchBox.Add_TextChanged({
             param($source, $changeArgs)
             $null = $changeArgs
@@ -1392,14 +1615,14 @@ function Initialize-WPFCrysisTab {
 function Update-KaanCrysisSummary {
     <#
     .SYNOPSIS
-        Writes the entry counts under a Crysis tab's title.
+        Writes the entry counts under an advanced tab's title.
     #>
     param([string]$TabName)
 
     if ($null -eq $sync.KaanCrysisViews) { return }
     $view = $sync.KaanCrysisViews[$TabName]
     if ($null -eq $view) { return }
-    $summary = $sync[$view.Layout.Summary]
+    $summary = if ($sync[$view.Layout.Summary]) { $sync[$view.Layout.Summary] } elseif ($view.Layout.LegacySummary) { $sync[$view.Layout.LegacySummary] } else { $null }
     if ($null -eq $summary) { return }
 
     # The XAML text is the tab's description; the counts are added after it
@@ -1417,13 +1640,13 @@ function Update-KaanCrysisSummary {
 function Update-KaanCrysisSelectionCount {
     <#
     .SYNOPSIS
-        Shows how many entries of a Crysis tab are selected, in its action bar.
+        Shows how many entries of an advanced tab are selected, in its action bar.
     #>
     param([string]$TabName)
 
     $layout = Get-KaanCrysisTabLayout -TabName $TabName
     if ($null -eq $layout) { return }
-    $label = $sync[$layout.Count]
+    $label = if ($sync[$layout.Count]) { $sync[$layout.Count] } elseif ($layout.LegacyCount) { $sync[$layout.LegacyCount] } else { $null }
     if ($null -eq $label) { return }
 
     $list = $sync[$layout.ListName]
@@ -1434,7 +1657,7 @@ function Update-KaanCrysisSelectionCount {
 function Invoke-KaanCrysisSearch {
     <#
     .SYNOPSIS
-        Filters a Crysis tab by its search box, in one pass over its entries.
+        Filters an advanced tab by the global search box (and active Risk/HideApplied filters).
     .DESCRIPTION
         Every word typed has to appear in the entry's title, description, category, key, tags or
         labels (Turkish letters and case folded, see ConvertTo-KaanSearchFold). A category with
@@ -1446,9 +1669,13 @@ function Invoke-KaanCrysisSearch {
     $view = $sync.KaanCrysisViews[$TabName]
     if ($null -eq $view) { return }
 
-    $searchBox = $sync[$view.Layout.Search]
+    $searchBox = if ($null -ne $sync[$view.Layout.Search]) { $sync[$view.Layout.Search] } elseif ($view.Layout.LegacySearch) { $sync[$view.Layout.LegacySearch] } else { $null }
     $query = if ($null -ne $searchBox) { (ConvertTo-KaanSearchFold -Text ([string]$searchBox.Text)).Trim() } else { "" }
     $terms = @($query -split '\s+' | Where-Object { -not [string]::IsNullOrEmpty($_) })
+
+    $effectiveRisk = ""
+    $hideApplied = $false
+
     $visible = [System.Windows.Visibility]::Visible
     $collapsed = [System.Windows.Visibility]::Collapsed
 
@@ -1465,6 +1692,12 @@ function Invoke-KaanCrysisSearch {
                 $isMatch = $false
                 break
             }
+        }
+        if ($isMatch -and -not [string]::IsNullOrEmpty($effectiveRisk)) {
+            $isMatch = ([string]$record.RiskLevel -eq $effectiveRisk)
+        }
+        if ($isMatch -and $hideApplied -and [string]$record.State -eq "Applied") {
+            $isMatch = $false
         }
         $target = if ($isMatch) { $visible } else { $collapsed }
         if ($record.Element.Visibility -ne $target) {
@@ -1493,7 +1726,7 @@ function Invoke-KaanCrysisSearch {
         }
     }
 
-    $emptyLabel = $sync[$view.Layout.Empty]
+    $emptyLabel = if ($sync[$view.Layout.Empty]) { $sync[$view.Layout.Empty] } elseif ($view.Layout.LegacyEmpty) { $sync[$view.Layout.LegacyEmpty] } else { $null }
     if ($null -ne $emptyLabel) {
         $emptyLabel.Visibility = if ($anyVisible) { $collapsed } else { $visible }
     }

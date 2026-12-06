@@ -53,6 +53,14 @@
         return [pscustomobject]@{ Steps = @(); Failed = 0; TimedOut = 0; Errors = 0; Warnings = 0 }
     }
 
+    $preflight = $null
+    if (Get-Command -Name 'Test-KaanPreflightCheck' -ErrorAction SilentlyContinue) {
+        $preflight = Test-KaanPreflightCheck
+        foreach ($warn in @($preflight.Warnings)) {
+            Write-WinUtilLog -Level "WARN" -Component "Preflight" -Message $warn
+        }
+    }
+
     Write-WinUtilLog -Component "AutoRun" -Message "Headless run starting: $(($planned | ForEach-Object { "$($_.Name) ($($_.Count))" }) -join ', ')"
 
     $results = New-Object System.Collections.ArrayList
@@ -127,6 +135,7 @@
         TimedOut = @($results | Where-Object { $_.TimedOut }).Count
         Errors = (@($results | Measure-Object -Property Errors -Sum).Sum)
         Warnings = (@($results | Measure-Object -Property Warnings -Sum).Sum)
+        Preflight = $preflight
     }
 }
 

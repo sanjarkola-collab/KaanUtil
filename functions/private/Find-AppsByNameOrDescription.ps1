@@ -102,9 +102,17 @@
         $hasSearch = -not [string]::IsNullOrWhiteSpace($SearchString)
         $hasCategories = $activeCategories.Count -gt 0
 
+        $categoryPanels = if (Get-Command -Name 'Get-WinUtilInstallCategoryPanel' -ErrorAction SilentlyContinue) {
+            @(Get-WinUtilInstallCategoryPanel)
+        } else {
+            @(foreach ($item in $sync.ItemsControl.Items) {
+                if ($null -ne $item -and $null -ne $item.PSObject.Properties['Panel']) { $item.Panel } else { $item }
+            })
+        }
+
         # Nothing is filtered, so put every entry back and leave the collapsed categories collapsed
         if (-not $hasSearch -and -not $hasCategories) {
-            foreach ($catPanel in $sync.ItemsControl.Items) {
+            foreach ($catPanel in $categoryPanels) {
                 $catPanel.Visibility = [Windows.Visibility]::Visible
 
                 if ($catPanel.Children.Count -ge 2) {
@@ -148,8 +156,8 @@
             $script:WinUtilAppSearchKeys = [System.Collections.Generic.Dictionary[string, string]]::new([StringComparer]::Ordinal)
         }
 
-        foreach ($catPanel in $sync.ItemsControl.Items) {
-            # Each item is a StackPanel container with Children[0] = label, Children[1] = WrapPanel
+        foreach ($catPanel in $categoryPanels) {
+            # Each category is a StackPanel container with Children[0] = label, Children[1] = WrapPanel
             if ($catPanel.Children.Count -ge 2) {
                 $categoryLabel = $catPanel.Children[0]
                 if ($OnlyCategory -and [string]$categoryLabel.Tag -ne $OnlyCategory) {
@@ -203,7 +211,8 @@
                     # Remember that it was collapsed so clearing the filter can put it back.
                     if ($categoryLabel.Content -like "+*") {
                         $categoryLabel.Content = $categoryLabel.Content -replace "^\+ ", "- "
-                        $sync.AppCategoryAutoExpanded[($categoryLabel.Content -replace '^- ', '')] = $true
+                        $categoryName = if ($categoryLabel.Tag) { [string]$categoryLabel.Tag } else { ($categoryLabel.Content -replace '^[+-] ', '') }
+                        $sync.AppCategoryAutoExpanded[$categoryName] = $true
                     }
                 }
                 else {
