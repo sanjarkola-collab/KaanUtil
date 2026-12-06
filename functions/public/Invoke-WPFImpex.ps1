@@ -40,7 +40,7 @@
                 "import" { $FileBrowser = New-Object System.Windows.Forms.OpenFileDialog }
             }
             $FileBrowser.InitialDirectory = [Environment]::GetFolderPath('Desktop')
-            $FileBrowser.Filter = "JSON Files (*.json)|*.json"
+            $FileBrowser.Filter = "JSON Dosyaları (*.json)|*.json"
             $FileBrowser.ShowDialog() | Out-Null
 
             if ($FileBrowser.FileName -eq "") {
@@ -73,8 +73,8 @@
                             throw "No settings are selected to export. Please select at least one app, tweak, toggle, feature, or AppX package before exporting."
                         }
                         Show-WinUtilMessage -Message (
-                            "No settings are selected to export. Please select at least one app, tweak, toggle, feature, or AppX package before exporting."
-                        ) -Title "Nothing to Export" -Button "OK" -Icon "Warning" | Out-Null
+                            "Dışa aktarılacak hiçbir ayar seçilmedi. Dışa aktarmadan önce en az bir uygulama, ayar, anahtar, özellik veya AppX paketi seçin."
+                        ) -Title "Dışa Aktarılacak Öğe Yok" -Button "OK" -Icon "Warning" | Out-Null
                         return
                     }
 
@@ -194,7 +194,7 @@
                     }
 
                     if (-not $flattenedJson) {
-                        Show-WinUtilMessage -Message "The selected file contains no settings to import. No changes have been made." -Title "Empty Configuration" -Button "OK" -Icon "Warning" | Out-Null
+                        Show-WinUtilMessage -Message "Seçilen dosya içe aktarılacak ayar içermiyor. Hiçbir değişiklik yapılmadı." -Title "Boş Yapılandırma" -Button "OK" -Icon "Warning" | Out-Null
                         return
                     }
 
@@ -218,7 +218,7 @@
 
                         if ($skippedSelections.Count -eq @($flattenedJson).Count) {
                             if ($hasForm) {
-                                Show-WinUtilMessage -Message "This legacy configuration contains no settings supported by this version of KaanUtil. No changes have been made." -Title "Unsupported Legacy Configuration" -Icon "Warning" | Out-Null
+                                Show-WinUtilMessage -Message "Bu eski yapılandırma dosyası KaanUtil'in bu sürümü tarafından desteklenen hiçbir ayar içermiyor. Hiçbir değişiklik yapılmadı." -Title "Desteklenmeyen Eski Yapılandırma" -Icon "Warning" | Out-Null
                             }
                             return
                         }
@@ -226,10 +226,10 @@
                         if ($skippedSelections.Count -gt 0) {
                             $skippedDisplay = @($skippedSelections | Select-Object -First 10) -join ", "
                             if ($skippedSelections.Count -gt 10) {
-                                $skippedDisplay += "`n...and $($skippedSelections.Count - 10) more. See the WinUtil log for details."
+                                $skippedDisplay += "`n...ve $($skippedSelections.Count - 10) tane daha. Ayrıntılar için KaanUtil günlüğüne bakın."
                             }
                             if ($hasForm) {
-                                Show-WinUtilMessage -Message "Supported settings were imported. The following retired settings were skipped:`n`n$skippedDisplay" -Title "Legacy Configuration Partially Imported" -Icon "Warning" | Out-Null
+                                Show-WinUtilMessage -Message "Desteklenen ayarlar içe aktarıldı. Artık kullanılmayan şu ayarlar atlandı:`n`n$skippedDisplay" -Title "Eski Yapılandırma Kısmen İçe Aktarıldı" -Icon "Warning" | Out-Null
                             }
                         }
                     } else {

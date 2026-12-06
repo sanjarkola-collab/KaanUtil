@@ -79,6 +79,7 @@
         $sync.configs.tweaks | Get-Member -MemberType NoteProperty | ForEach-Object {
 
             $Config = $psitem.Name
+            if ($Config.StartsWith('_', [System.StringComparison]::Ordinal)) { return }
             $entry = $sync.configs.tweaks.$Config
             $registryKeys = $entry.registry
             $serviceKeys = $entry.service
@@ -111,15 +112,19 @@
                             }
 
                             if ($null -eq $regstate) {
-                                switch ($tweak.DefaultState) {
-                                    "true" {
-                                        $regstate = $tweak.Value
-                                    }
-                                    "false" {
-                                        $regstate = $tweak.OriginalValue
-                                    }
-                                    default {
-                                        $regstate = $tweak.OriginalValue
+                                if ([string]$tweak.Value -eq "<RemoveEntry>") {
+                                    $regstate = "<RemoveEntry>"
+                                } else {
+                                    switch ($tweak.DefaultState) {
+                                        "true" {
+                                            $regstate = $tweak.Value
+                                        }
+                                        "false" {
+                                            $regstate = $tweak.OriginalValue
+                                        }
+                                        default {
+                                            $regstate = $tweak.OriginalValue
+                                        }
                                     }
                                 }
                             }

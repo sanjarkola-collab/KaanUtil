@@ -183,17 +183,10 @@
                             else {
                                 $items = $targetPanel.Children
                             }
-                            # Show all items in the category
+                            # Show all items in the category (including Button, ToggleButton, TextBlock notes)
                             foreach ($item in $items) {
                                 if ($null -ne $item) {
-                                    # Check if it's a category label (first Label in the container)
-                                    if ($item -is [Windows.Controls.Label] -or $item.GetType().Name -eq "Label") {
-                                        $item.Visibility = [Windows.Visibility]::Visible
-                                    }
-                                    elseif ($item -is [Windows.Controls.DockPanel] -or $item -is [Windows.Controls.StackPanel] -or $item.GetType().Name -eq "DockPanel" -or $item.GetType().Name -eq "StackPanel") {
-                                        # Show all checkbox containers
-                                        $item.Visibility = [Windows.Visibility]::Visible
-                                    }
+                                    $item.Visibility = [Windows.Visibility]::Visible
                                 }
                             }
                         }
@@ -435,7 +428,7 @@
                             # ------------------------------------------------------------
 
                             elseif ($item.GetType().Name -in @('Button', 'ToggleButton')) {
-                                if (& $textMatchesSearch $item.Content $item.ToolTip) {
+                                if ((& $textMatchesSearch $item.Content $item.ToolTip) -and (& $rowPassesFilters $item)) {
                                     $item.Visibility = [Windows.Visibility]::Visible
                                     $categoryHasMatch = $true
                                 }

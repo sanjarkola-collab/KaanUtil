@@ -32,7 +32,27 @@
         Sort-Object LastWriteTime
 
     $sections = foreach ($logFile in $logFiles) {
-        "=== $($logFile.Name) ===`n$(Get-Content -LiteralPath $logFile.FullName -Raw -ErrorAction Stop)"
+        $content = $null
+        try {
+            $content = Get-Content -LiteralPath $logFile.FullName -Raw -ErrorAction Stop
+        } catch [System.IO.IOException] {
+            if (-not [System.IO.File]::Exists($logFile.FullName)) {
+                throw
+            }
+            # Active Start-Transcript holds a write lock; open with FileShare.ReadWrite
+            $stream = [System.IO.FileStream]::new($logFile.FullName, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::ReadWrite)
+            try {
+                $reader = [System.IO.StreamReader]::new($stream, [System.Text.Encoding]::UTF8, $true)
+                try {
+                    $content = $reader.ReadToEnd()
+                } finally {
+                    $reader.Dispose()
+                }
+            } finally {
+                $stream.Dispose()
+            }
+        }
+        "=== $($logFile.Name) ===`n$content"
     }
 
     return ($sections -join "`n`n")

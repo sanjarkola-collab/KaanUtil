@@ -58,7 +58,10 @@
                 try {
                     foreach ($name in $Found) {
                         if ($sync.ContainsKey($name) -and $null -ne $sync[$name]) {
-                            $sync[$name].ischecked = $true
+                            $ctrl = $sync[$name]
+                            if ($null -eq $ctrl.PSObject.Properties['IsEnabled'] -or $ctrl.IsEnabled -ne $false) {
+                                $ctrl.ischecked = $true
+                            }
                         }
                     }
                 } finally {

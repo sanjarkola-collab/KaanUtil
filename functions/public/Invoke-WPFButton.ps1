@@ -387,51 +387,122 @@ function Invoke-WPFButtonAction {
         "WPFBackToTweaks" {Invoke-WPFTab "WPFTab2BT"}
         "WPFSmartOptimize" {
             if (-not (Get-Command -Name 'Invoke-KaanSmartOptimizer' -ErrorAction SilentlyContinue)) {
-                Show-WinUtilMessage -Message "Akilli Optimizasyon motoru (Invoke-KaanSmartOptimizer) yuklu degil." -Title "KaanUtil - Akilli Analiz" -Button "OK" -Icon "Warning" | Out-Null
+                Show-WinUtilMessage -Message "Akıllı Optimizasyon motoru (Invoke-KaanSmartOptimizer) yüklü değil." -Title "KaanUtil - Akıllı Analiz" -Button "OK" -Icon "Warning" | Out-Null
                 return
             }
-            $analysis = Invoke-KaanSmartOptimizer
-            if ($null -eq $analysis) { return }
-            $selectedCount = 0
-            $prevImport = $sync.ImportInProgress
-            $sync.ImportInProgress = $true
-            try {
-                foreach ($recKey in @($analysis.RecommendedTweaks)) {
-                    if ([string]::IsNullOrWhiteSpace($recKey)) { continue }
-                    $resolved = if (Get-Command -Name 'Resolve-KaanTweakId' -ErrorAction SilentlyContinue) {
-                        Resolve-KaanTweakId -TweakId $recKey
-                    } else { $null }
-                    $targets = if ($null -ne $resolved -and $resolved.CanonicalIds) { @($resolved.CanonicalIds) } else { @($recKey) }
+
+            $applySmartPlanToUi = {
+                param($Analysis)
+                if ($null -eq $Analysis) { return }
+
+                $allRawKeys = [System.Collections.Generic.List[string]]::new()
+                foreach ($recKey in @($Analysis.RecommendedTweaks)) {
+                    if (-not [string]::IsNullOrWhiteSpace([string]$recKey)) {
+                        [void]$allRawKeys.Add([string]$recKey)
+                    }
+                }
+                foreach ($extraKey in @('WPFTweaksConsumerFeatures', 'WPFTweaksStorageSense', 'WPFTweaksDisableExplorerAutoDiscovery')) {
+                    [void]$allRawKeys.Add($extraKey)
+                }
+                if ($Analysis.IsWin11) {
+                    [void]$allRawKeys.Add('WPFTweaksEndTaskOnTaskbar')
+                }
+
+                $resolvedTargets = [System.Collections.Generic.List[string]]::new()
+                $seenTargets = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
+                $hasResolver = $null -ne (Get-Command -Name 'Resolve-KaanTweakId' -ErrorAction SilentlyContinue)
+                foreach ($rawKey in $allRawKeys) {
+                    $resolved = if ($hasResolver) { Resolve-KaanTweakId -TweakId $rawKey } else { $null }
+                    $targets = if ($null -ne $resolved -and $resolved.CanonicalIds) { @($resolved.CanonicalIds) } else { @($rawKey) }
                     foreach ($targetKey in $targets) {
-                        if ($sync.ContainsKey($targetKey) -and $null -ne $sync[$targetKey] -and $sync[$targetKey] -is [System.Windows.Controls.CheckBox]) {
-                            $sync[$targetKey].IsChecked = $true
-                            $selectedCount++
+                        if (-not [string]::IsNullOrWhiteSpace($targetKey) -and $seenTargets.Add($targetKey)) {
+                            [void]$resolvedTargets.Add($targetKey)
                         }
                     }
                 }
-            } finally {
-                $sync.ImportInProgress = $prevImport
+
+                $prevImport = $sync.ImportInProgress
+                $sync.ImportInProgress = $true
+                try {
+                    if (Get-Command -Name 'Update-WinUtilSelections' -ErrorAction SilentlyContinue) {
+                        $null = Update-WinUtilSelections -flatJson $resolvedTargets.ToArray() -SkipUnknown
+                    } else {
+                        foreach ($targetKey in $resolvedTargets) {
+                            if ($sync.ContainsKey($targetKey) -and $null -ne $sync[$targetKey] -and $sync[$targetKey] -is [System.Windows.Controls.CheckBox]) {
+                                $sync[$targetKey].IsChecked = $true
+                            }
+                        }
+                    }
+                    if (Get-Command -Name 'Reset-WPFCheckBoxes' -ErrorAction SilentlyContinue) {
+                        Reset-WPFCheckBoxes -doToggles $false
+                    }
+                } finally {
+                    $sync.ImportInProgress = $prevImport
+                }
+
+                $tab2Count = 0
+                $tab7Count = 0
+                $tab8Count = 0
+                if (Get-Command -Name 'Resolve-WinUtilSelectionKey' -ErrorAction SilentlyContinue) {
+                    foreach ($tKey in $resolvedTargets) {
+                        $sel = Resolve-WinUtilSelectionKey -Key $tKey
+                        switch ($sel.List) {
+                            'selectedTweaks'       { $tab2Count++ }
+                            'selectedCrysisConfigs' { $tab7Count++ }
+                            'selectedCrysisTweaks'  { $tab8Count++ }
+                        }
+                    }
+                } else {
+                    $tab8Count = $resolvedTargets.Count
+                }
+
+                $reasonsText = if ($Analysis.OptimizationReasons -and $Analysis.OptimizationReasons.Count -gt 0) {
+                    ($Analysis.OptimizationReasons | ForEach-Object { "• $_" }) -join "`n"
+                } else {
+                    "Sistem profiline uygun güvenli ince ayarlar seçildi."
+                }
+                $msg = "<b>Donanım ve Sistem Profili</b>`n" +
+                       "• İşletim Sistemi: $($Analysis.OSName) (Build $($Analysis.OSBuild))`n" +
+                       "• İşlemci: $($Analysis.CpuName) ($($Analysis.CpuCores) çekirdek / $($Analysis.CpuLogical) mantıksal)`n" +
+                       "• Kasa Tipi: $($Analysis.ChassisKind) | GPU: $(@($Analysis.GpuVendors) -join ', ')`n`n" +
+                       "<b>Sekmelere Göre İşaretlenen Öneriler (Toplam $($resolvedTargets.Count) ayar)</b>`n" +
+                       "• Optimizasyon (Alt+O): $tab2Count ayar`n" +
+                       "• İleri Optimizasyon (Alt+C): $tab8Count ayar`n" +
+                       "• Ağ &amp; Güvenlik (Alt+D): $tab7Count ayar`n`n" +
+                       "<b>Analiz Gerekçeleri</b>`n" +
+                       "$reasonsText`n`n" +
+                       "Henüz hiçbir sistem değişikliği yapılmadı. Önizleme yapabilir veya ilgili sekmelerde 'Seçilenleri Uygula' / 'Tweakleri Uygula' ile onaylayabilirsiniz."
+                if (Get-Command -Name 'Show-KaanCustomDialog' -ErrorAction SilentlyContinue) {
+                    Show-KaanCustomDialog -Title "KaanUtil - Akıllı Donanım Analizi" -Message $msg -Width 660 -Height 480 -EnableScroll $true | Out-Null
+                } else {
+                    Show-WinUtilMessage -Message $msg -Title "KaanUtil - Akıllı Donanım Analizi" -Button "OK" -Icon "Information" | Out-Null
+                }
             }
-            if (Get-Command -Name 'Update-KaanCrysisSelectionCount' -ErrorAction SilentlyContinue) {
-                Update-KaanCrysisSelectionCount -TabName "KaanConfig"
-                Update-KaanCrysisSelectionCount -TabName "KaanTweaks"
-            }
-            $reasonsText = if ($analysis.OptimizationReasons -and $analysis.OptimizationReasons.Count -gt 0) {
-                ($analysis.OptimizationReasons | ForEach-Object { "• $_" }) -join "`n"
+
+            $isLiveUi = ($null -ne $sync -and $sync['Form'] -is [System.Windows.Window] -and $sync['Form'].IsVisible -and (Get-Command -Name 'Start-WinUtilJob' -ErrorAction SilentlyContinue))
+            if ($isLiveUi) {
+                Start-WinUtilJob -Name "Akıllı Donanım Analizi" -Description "Donanım ve sistem profili taranıyor" -Parameters @{
+                    UiApplyScript = $applySmartPlanToUi.ToString()
+                } -ScriptBlock {
+                    param($UiApplyScript)
+                    Step-WinUtilJob -Status "Donanım profili analiz ediliyor..." -Percent 30
+                    $analysis = Invoke-KaanSmartOptimizer
+                    Step-WinUtilJob -Status "Önerilen ayarlar seçiliyor..." -Percent 90
+                    if ($null -ne $analysis) {
+                        Invoke-WPFUIThread -Parameters @{
+                            Analysis      = $analysis
+                            UiApplyScript = $UiApplyScript
+                        } -ScriptBlock {
+                            param($Analysis, $UiApplyScript)
+                            $cb = [scriptblock]::Create($UiApplyScript)
+                            & $cb $Analysis
+                        }
+                    }
+                    Step-WinUtilJob -Status "Akıllı analiz tamamlandı" -Percent 100
+                }
             } else {
-                "Sistem profiline uygun guvenli ince ayarlar secildi."
-            }
-            $msg = "<b>Donanim ve Sistem Profili</b>`n" +
-                   "• Isletim Sistemi: $($analysis.OSName) (Build $($analysis.OSBuild))`n" +
-                   "• Islemci: $($analysis.CpuName) ($($analysis.CpuCores) cekirdek / $($analysis.CpuLogical) mantiksal)`n" +
-                   "• Kasa Tipi: $($analysis.ChassisKind) | GPU: $(@($analysis.GpuVendors) -join ', ')`n`n" +
-                   "<b>Onerilen ($($analysis.RecommendedTweaks.Count) ayar, $selectedCount onay kutusu isaretlendi)</b>`n" +
-                   "$reasonsText`n`n" +
-                   "Hicbir degisiklik henuz uygulanmadi. Onizleme yapabilir veya 'Tweakleri Uygula' ile onaylayabilirsiniz."
-            if (Get-Command -Name 'Show-KaanCustomDialog' -ErrorAction SilentlyContinue) {
-                Show-KaanCustomDialog -Title "KaanUtil - Akilli Donanim Analizi" -Message $msg -Width 620 -Height 440 -EnableScroll | Out-Null
-            } else {
-                Show-WinUtilMessage -Message $msg -Title "KaanUtil - Akilli Donanim Analizi" -Button "OK" -Icon "Information" | Out-Null
+                $analysis = Invoke-KaanSmartOptimizer
+                & $applySmartPlanToUi $analysis
             }
         }
         "WPFInstallSelectedAppx" {Invoke-WPFAppxInstall}

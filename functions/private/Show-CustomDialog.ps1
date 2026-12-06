@@ -256,16 +256,35 @@
     # Add SVG path to the stack panel
     $stackPanel.Children.Add((Invoke-WinUtilAssets -Type "logo" -Size $LogoSize))
 
-    # Add the "KaanUtil" name beside the logo
+    # Add the dialog title beside the logo
     $winutilTextBlock = New-Object Windows.Controls.TextBlock
-    $winutilTextBlock.Text = "KaanUtil"
+    $winutilTextBlock.Text = if (-not [string]::IsNullOrWhiteSpace($Title)) { $Title } else { "KaanUtil" }
     $winutilTextBlock.FontSize = $HeaderFontSize
     $winutilTextBlock.FontFamily = $displayFontFamily
     $winutilTextBlock.FontWeight = [Windows.FontWeights]::SemiBold
+    $winutilTextBlock.TextTrimming = [Windows.TextTrimming]::CharacterEllipsis
     $winutilTextBlock.Foreground = $LogoColor
     $winutilTextBlock.VerticalAlignment = [Windows.VerticalAlignment]::Center
     $winutilTextBlock.Margin = New-Object Windows.Thickness(10, 0, 10, 0)
     $stackPanel.Children.Add($winutilTextBlock)
+
+    # Allow dragging the borderless dialog from non-interactive regions
+    $border.Add_MouseLeftButtonDown({
+        param($dragSender, $dragArgs)
+        $null = $dragSender
+        $src = $dragArgs.OriginalSource -as [System.Windows.DependencyObject]
+        while ($null -ne $src) {
+            if ($src -is [System.Windows.Controls.Primitives.ButtonBase] -or
+                $src -is [System.Windows.Controls.Primitives.ScrollBar] -or
+                $src -is [System.Windows.Documents.Hyperlink]) {
+                return
+            }
+            $src = [System.Windows.Media.VisualTreeHelper]::GetParent($src)
+        }
+        if ([System.Windows.Input.Mouse]::LeftButton -eq [System.Windows.Input.MouseButtonState]::Pressed) {
+            try { $dialog.DragMove() } catch { $null = $_ }
+        }
+    })
     # Add TextBlock for information with text wrapping and margins
     $messageTextBlock = New-Object Windows.Controls.TextBlock
     $messageTextBlock.FontSize = $FontSize
@@ -306,7 +325,10 @@
             $hyperlink.Add_Click({
                 param($eventSender, $routedEvent)
                 $null = $routedEvent
-                Start-Process $eventSender.NavigateUri.AbsoluteUri
+                $uri = $eventSender.NavigateUri
+                if ($null -ne $uri -and $uri.Scheme -in @('http', 'https')) {
+                    try { Start-Process $uri.AbsoluteUri } catch { $null = $_ }
+                }
             })
             $hyperlink.Add_MouseEnter({
                 param($eventSender, $routedEvent)
@@ -404,8 +426,50 @@
     $okButton.Add_Click({
         $dialog.Close()
     })
-    $grid.Children.Add($okButton)
-    [Windows.Controls.Grid]::SetRow($okButton, 2)  # Set the row to the third row (0-based index)
+    if ($EnableScroll) {
+        $footerPanel = New-Object Windows.Controls.StackPanel
+        $footerPanel.Orientation = [Windows.Controls.Orientation]::Horizontal
+        $footerPanel.HorizontalAlignment = [Windows.HorizontalAlignment]::Center
+        $footerPanel.VerticalAlignment = [Windows.VerticalAlignment]::Bottom
+
+        $copyButton = New-Object Windows.Controls.Button
+        $copyButton.Content = "Panoya Kopyala"
+        $copyButton.FontSize = $FontSize
+        $copyButton.FontFamily = $FontFamily
+        $copyButton.FontWeight = [Windows.FontWeights]::SemiBold
+        $copyButton.MinWidth = 128
+        $copyButton.Height = 32
+        $copyButton.Padding = New-Object Windows.Thickness(14, 4, 14, 4)
+        $copyButton.Cursor = [System.Windows.Input.Cursors]::Hand
+        $copyButton.Margin = New-Object Windows.Thickness(0, 6, 10, 12)
+        $copyButton.Background = $buttonBackgroundColor
+        $copyButton.Foreground = $buttonForegroundColor
+        $copyButton.BorderBrush = $BorderColor
+        $copyButton.BorderThickness = New-Object Windows.Thickness(1)
+        if ($null -ne $resources -and $null -ne $resources[[Windows.Controls.Button]]) {
+            $copyButton.Style = $resources[[Windows.Controls.Button]]
+        }
+        $plainMessageText = ([regex]::Replace($Message, '<a\s+href="[^"]+">([^<]*)</a>|</?b>', '$1')).Trim()
+        $copyButton.Tag = $plainMessageText
+        $copyButton.Add_Click({
+            param($btnSender, $btnArgs)
+            $null = $btnArgs
+            try {
+                Set-Clipboard -Value ([string]$btnSender.Tag) -ErrorAction Stop
+                $btnSender.Content = ([string][char]0x2713) + " Kopyalandı"
+            } catch {
+                $btnSender.Content = "Kopyalanamadı"
+            }
+        })
+
+        $footerPanel.Children.Add($copyButton) | Out-Null
+        $footerPanel.Children.Add($okButton) | Out-Null
+        $grid.Children.Add($footerPanel)
+        [Windows.Controls.Grid]::SetRow($footerPanel, 2)
+    } else {
+        $grid.Children.Add($okButton)
+        [Windows.Controls.Grid]::SetRow($okButton, 2)  # Set the row to the third row (0-based index)
+    }
 
     # Handle Escape key press to close the dialog
     $dialog.Add_KeyDown({
