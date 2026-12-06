@@ -489,6 +489,9 @@
                         $button.HorizontalAlignment = "Left"
                         $button.SetResourceReference([Windows.Controls.Control]::MarginProperty, "ButtonMargin")
                         $button.SetResourceReference([Windows.Controls.Control]::FontSizeProperty, "ButtonFontSize")
+                        if (-not [string]::IsNullOrWhiteSpace([string]$entryInfo.Description)) {
+                            $button.ToolTip = Get-WinUtilEntryToolTip -Description $entryInfo.Description -Key $entryInfo.Name
+                        }
                         if ($entryInfo.ButtonWidth) {
                             $baseWidth = [int]$entryInfo.ButtonWidth
                             $button.Width = [math]::Max($baseWidth, 350)
@@ -1674,7 +1677,35 @@ function Invoke-KaanCrysisSearch {
     $terms = @($query -split '\s+' | Where-Object { -not [string]::IsNullOrEmpty($_) })
 
     $effectiveRisk = ""
+    $riskControlName = if ($view.Tab -in @("KaanConfig", "CrysisConfig")) { "WPFKaanConfigRiskFilter" } else { "WPFKaanTweaksRiskFilter" }
+    $riskCtrl = if ($null -ne $sync[$riskControlName]) { $sync[$riskControlName] } else { $sync["WPFRiskFilter"] }
+    if ($null -ne $riskCtrl) {
+        $rawRisk = if ($null -ne $riskCtrl.SelectedItem -and $null -ne $riskCtrl.SelectedItem.PSObject.Properties['Content']) {
+            [string]$riskCtrl.SelectedItem.Content
+        } elseif ($null -ne $riskCtrl.PSObject.Properties['Text']) {
+            [string]$riskCtrl.Text
+        } else { "" }
+        $effectiveRisk = switch ($rawRisk.Trim().ToLowerInvariant()) {
+            "güvenli"      { "Safe" }
+            "guvenli"      { "Safe" }
+            "safe"         { "Safe" }
+            "orta"         { "Moderate" }
+            "moderate"     { "Moderate" }
+            "caution"      { "Moderate" }
+            "riskli"       { "Risky" }
+            "risky"        { "Risky" }
+            "advanced"     { "Risky" }
+            "irreversible" { "Risky" }
+            default        { "" }
+        }
+    }
+
     $hideApplied = $false
+    $hideControlName = if ($view.Tab -in @("KaanConfig", "CrysisConfig")) { "WPFKaanConfigHideApplied" } else { "WPFKaanTweaksHideApplied" }
+    $hideCtrl = if ($null -ne $sync[$hideControlName]) { $sync[$hideControlName] } else { $sync["WPFHideAppliedToggle"] }
+    if ($null -ne $hideCtrl -and $null -ne $hideCtrl.PSObject.Properties['IsChecked']) {
+        $hideApplied = ($hideCtrl.IsChecked -eq $true)
+    }
 
     $visible = [System.Windows.Visibility]::Visible
     $collapsed = [System.Windows.Visibility]::Collapsed

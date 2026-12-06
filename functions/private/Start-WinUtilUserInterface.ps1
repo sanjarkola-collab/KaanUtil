@@ -144,6 +144,7 @@
         $explicitClickControls = [System.Collections.Generic.HashSet[string]]::new([string[]]@(
             "SearchBarClearButton", "ThemeButton", "FontScalingButton", "FontScalingResetButton",
             "FontScalingApplyButton", "SettingsButton", "WPFHideAppliedToggle",
+            "WPFKaanConfigHideApplied", "WPFKaanTweaksHideApplied",
             "WPFSearchChipAll", "WPFSearchChipBrowsers", "WPFSearchChipCommunications",
             "WPFSearchChipDevelopment", "WPFSearchChipDocument", "WPFSearchChipGames",
             "WPFSearchChipMicrosoftTools", "WPFSearchChipMultimediaTools", "WPFSearchChipProTools",
@@ -268,6 +269,12 @@
             $keyEventArgs = $_
             switch ($_.Key) {
                 "F" { $sync.SearchBar.Focus() } # Focus on the search bar
+                "L" {
+                    if (Get-Command -Name 'Show-KaanSessionLogDialog' -ErrorAction SilentlyContinue) {
+                        Show-KaanSessionLogDialog
+                    }
+                    $keyEventArgs.Handled = $true
+                }
                 "Q" { $this.Close() } # Close the application
                 { $_ -in "D0", "NumPad0" } {
                     $sync.FontScalingSlider.Value = 1.0
@@ -474,6 +481,18 @@
     if ($null -ne $sync["WPFHideAppliedToggle"]) {
         $sync["WPFHideAppliedToggle"].Add_Click($applyLiveTweakFilters)
     }
+    if ($null -ne $sync["WPFKaanConfigRiskFilter"]) {
+        $sync["WPFKaanConfigRiskFilter"].Add_SelectionChanged($applyLiveTweakFilters)
+    }
+    if ($null -ne $sync["WPFKaanTweaksRiskFilter"]) {
+        $sync["WPFKaanTweaksRiskFilter"].Add_SelectionChanged($applyLiveTweakFilters)
+    }
+    if ($null -ne $sync["WPFKaanConfigHideApplied"]) {
+        $sync["WPFKaanConfigHideApplied"].Add_Click($applyLiveTweakFilters)
+    }
+    if ($null -ne $sync["WPFKaanTweaksHideApplied"]) {
+        $sync["WPFKaanTweaksHideApplied"].Add_Click($applyLiveTweakFilters)
+    }
 
     # Category filter chips. The chip carries its category in Tag, so one handler covers all of them.
     $sync.AppCategoryChips = @(
@@ -563,6 +582,21 @@
         Invoke-WPFPopup -Action "Hide" -Popups @("Settings")
         Invoke-WPFExportEnvironmentReport
     })
+    if ($null -ne $sync["SessionLogMenuItem"]) {
+        $sync["SessionLogMenuItem"].Add_Click({
+            Invoke-WPFPopup -Action "Hide" -Popups @("Settings")
+            if (Get-Command -Name 'Show-KaanSessionLogDialog' -ErrorAction SilentlyContinue) {
+                Show-KaanSessionLogDialog
+            }
+        })
+    }
+    if ($null -ne $sync["WPFStatusText"]) {
+        $sync["WPFStatusText"].Add_MouseLeftButtonUp({
+            if (Get-Command -Name 'Show-KaanSessionLogDialog' -ErrorAction SilentlyContinue) {
+                Show-KaanSessionLogDialog
+            }
+        })
+    }
     $sync["AboutMenuItem"].Add_Click({
         Invoke-WPFPopup -Action "Hide" -Popups @("Settings")
 

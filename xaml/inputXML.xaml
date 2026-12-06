@@ -1999,6 +1999,11 @@
                                     <ToolTip Content="Sorun giderme ve teşhis için salt okunur sistem raporu oluşturur."/>
                                 </MenuItem.ToolTip>
                             </MenuItem>
+                            <MenuItem FontSize="{DynamicResource ButtonFontSize}" Header="Oturum Günlüğünü Göster (Ctrl+L)" Name="SessionLogMenuItem" Foreground="{DynamicResource MainForegroundColor}">
+                                <MenuItem.ToolTip>
+                                    <ToolTip Content="Bu oturumun canlı günlüğünü, uyarıları ve hataları görüntüler (Ctrl+L)."/>
+                                </MenuItem.ToolTip>
+                            </MenuItem>
                             <Separator/>
                             <MenuItem FontSize="{DynamicResource ButtonFontSize}" Header="Hakkında" Name="AboutMenuItem" Foreground="{DynamicResource MainForegroundColor}"/>
                             <MenuItem FontSize="{DynamicResource ButtonFontSize}" Header="Dokümantasyon" Name="DocumentationMenuItem" Foreground="{DynamicResource MainForegroundColor}"/>
@@ -2875,6 +2880,19 @@
                                            Text="Türkiye ISS sansür aşma, şifreli DNS, siber güvenlik ve adli bilişim araçları."/>
                                 <TextBlock Name="WPFKaanTelemetrySummary" Margin="0,4,0,0" TextWrapping="Wrap" Background="Transparent" Foreground="{DynamicResource MutedForegroundColor}"
                                            Text="Canlı telemetri henüz ölçülmedi: 'Canlı Telemetri Panelini Yenile' ile ölçün."/>
+                                <WrapPanel Orientation="Horizontal" HorizontalAlignment="Left" Margin="0,8,0,0">
+                                    <TextBlock Text="Görünüm filtresi" VerticalAlignment="Center" Margin="0,0,10,0" FontWeight="SemiBold" Background="Transparent"
+                                               Foreground="{DynamicResource MainForegroundColor}"/>
+                                    <ComboBox Name="WPFKaanConfigRiskFilter" MinWidth="145" Width="Auto" Height="{DynamicResource ButtonHeight}" Margin="2,2,8,2" SelectedIndex="0"
+                                              ToolTip="Bu sekmedeki öğeleri risk seviyesine göre filtreler." AutomationProperties.Name="Ağ ve Güvenlik Risk Filtresi">
+                                        <ComboBoxItem Content="Tüm Riskler"/>
+                                        <ComboBoxItem Content="Güvenli"/>
+                                        <ComboBoxItem Content="Orta"/>
+                                        <ComboBoxItem Content="Riskli"/>
+                                    </ComboBox>
+                                    <ToggleButton Name="WPFKaanConfigHideApplied" Content="Uygulanmışları Gizle" Style="{StaticResource FilterChipToggleStyle}" Margin="2"
+                                                  ToolTip="Sistemde zaten uygulanmış olan öğeleri listeden gizler." AutomationProperties.Name="Uygulanmışları Gizle"/>
+                                </WrapPanel>
                             </StackPanel>
                             <Border Grid.Column="1" Margin="0,0,0,0" Padding="12,4,12,4" CornerRadius="{DynamicResource CardCornerRadius}" VerticalAlignment="Center" BorderThickness="1"
                                     Background="{DynamicResource ChipInactiveColor}" BorderBrush="{DynamicResource CardBorderColor}"
@@ -3031,6 +3049,19 @@
                                 <TextBlock Text="İleri Sistem &amp; Çekirdek Ayarları" FontSize="20" FontWeight="SemiBold" FontFamily="{DynamicResource DisplayFontFamily}" Background="Transparent" Foreground="{DynamicResource MainForegroundColor}"/>
                                 <TextBlock Name="WPFKaanTweaksSummary" Margin="0,2,0,0" TextWrapping="Wrap" Background="Transparent" Foreground="{DynamicResource MutedForegroundColor}"
                                            Text="Çekirdek gecikmesi, güvenlik sertleştirme, şifreli DNS ve kişiselleştirme ayarları."/>
+                                <WrapPanel Orientation="Horizontal" HorizontalAlignment="Left" Margin="0,8,0,0">
+                                    <TextBlock Text="Görünüm filtresi" VerticalAlignment="Center" Margin="0,0,10,0" FontWeight="SemiBold" Background="Transparent"
+                                               Foreground="{DynamicResource MainForegroundColor}"/>
+                                    <ComboBox Name="WPFKaanTweaksRiskFilter" MinWidth="145" Width="Auto" Height="{DynamicResource ButtonHeight}" Margin="2,2,8,2" SelectedIndex="0"
+                                              ToolTip="Bu sekmedeki öğeleri risk seviyesine göre filtreler." AutomationProperties.Name="İleri Optimizasyon Risk Filtresi">
+                                        <ComboBoxItem Content="Tüm Riskler"/>
+                                        <ComboBoxItem Content="Güvenli"/>
+                                        <ComboBoxItem Content="Orta"/>
+                                        <ComboBoxItem Content="Riskli"/>
+                                    </ComboBox>
+                                    <ToggleButton Name="WPFKaanTweaksHideApplied" Content="Uygulanmışları Gizle" Style="{StaticResource FilterChipToggleStyle}" Margin="2"
+                                                  ToolTip="Sistemde zaten uygulanmış olan öğeleri listeden gizler." AutomationProperties.Name="Uygulanmışları Gizle"/>
+                                </WrapPanel>
                             </StackPanel>
                             <Button Grid.Column="1" Name="WPFKaanTweaksInstallProfile" Content="PowerShell Profilini Yükle" MinWidth="190" Margin="0,0,0,0" VerticalAlignment="Center" ToolTip="KaanUtil gelişmiş PowerShell profilini (assets\KaanProfile.ps1) sisteme yükler."/>
                         </Grid>
@@ -3136,7 +3167,7 @@
                             </Style>
                         </Ellipse.Style>
                     </Ellipse>
-                    <TextBlock Name="WPFStatusText">
+                    <TextBlock Name="WPFStatusText" Cursor="Hand" ToolTip="Oturum günlüğünü ve son işlem ayrıntılarını görmek için tıklayın (Ctrl+L)">
                         <TextBlock.Style>
                             <Style TargetType="TextBlock" BasedOn="{StaticResource StatusBarTextStyle}">
                                 <Setter Property="Text" Value="Hazır"/>

@@ -150,6 +150,7 @@
   },
   "WPFFeatureInstall": {
     "Content": "Seçili Windows Özelliklerini Kur",
+    "Description": "Yukaridan isaretlediginiz istege bagli Windows ozelliklerini (Hyper-V, WSL, Sandbox, .NET vb.) kurar ve ilgili yapilandirma betiklerini uygular.",
     "category": "01__Windows Özellikleri",
     "panel": "1",
     "Type": "Button",
@@ -169,6 +170,7 @@
   },
   "WPFFixesNetwork": {
     "Content": "Ağ Yığınını Sıfırla (Winsock / TCP-IP)",
+    "Description": "Winsock katalogunu, TCP/IP yiginini ve DNS istemci onbellegini sifirlayarak baglanti ve DNS cozumleme sorunlarini giderir.",
     "category": "02__Sistem Onarımları ve Hızlı Düzeltmeler",
     "panel": "1",
     "Type": "Button",
@@ -208,6 +210,7 @@
   },
   "WPFPanelComputer": {
     "Content": "Bilgisayar Yönetimi",
+    "Description": "Disk Yonetimi, Aygıt Yoneticisi, Olay Goruntuleyicisi ve Zamanlanmis Gorevleri iceren Bilgisayar Yonetimi (compmgmt.msc) konsolunu acar.",
     "category": "03__Klasik Windows Denetim Masası",
     "panel": "2",
     "Type": "Button",
@@ -219,6 +222,7 @@
   },
   "WPFPanelControl": {
     "Content": "Denetim Masası",
+    "Description": "Klasik Windows Denetim Masasi penceresini acar.",
     "category": "03__Klasik Windows Denetim Masası",
     "panel": "2",
     "Type": "Button",
@@ -230,6 +234,7 @@
   },
   "WPFPanelMouse": {
     "Content": "Fare Özellikleri",
+    "Description": "Isaretci hizi, tekerlek ve tus ayarlarini iceren klasik Fare Ozellikleri (main.cpl) penceresini acar.",
     "category": "03__Klasik Windows Denetim Masası",
     "panel": "2",
     "Type": "Button",
@@ -241,6 +246,7 @@
   },
   "WPFPanelNetwork": {
     "Content": "Ağ Bağlantıları",
+    "Description": "Fiziksel ve sanal ag bagdastiricilarini, DNS ve IPv4/IPv6 ozelliklerini yoneten Ag Baglantilari (ncpa.cpl) penceresini acar.",
     "category": "03__Klasik Windows Denetim Masası",
     "panel": "2",
     "Type": "Button",
@@ -252,6 +258,7 @@
   },
   "WPFPanelPower": {
     "Content": "Güç Seçenekleri",
+    "Description": "Guc planlari ve gelismis guc ayarlarini iceren klasik Guc Secenekleri (powercfg.cpl) penceresini acar.",
     "category": "03__Klasik Windows Denetim Masası",
     "panel": "2",
     "Type": "Button",
@@ -263,6 +270,7 @@
   },
   "WPFPanelPrinter": {
     "Content": "Yazıcılar ve Tarayıcılar",
+    "Description": "Klasik Aygıtlar ve Yazıcılar penceresini acar.",
     "category": "03__Klasik Windows Denetim Masası",
     "panel": "2",
     "Type": "Button",
@@ -274,6 +282,7 @@
   },
   "WPFPanelPrograms": {
     "Content": "Programlar ve Özellikler",
+    "Description": "Yuklu masaustu programlarini kaldirma ve Windows ozelliklerini ac/kapa (appwiz.cpl) penceresini acar.",
     "category": "03__Klasik Windows Denetim Masası",
     "panel": "2",
     "Type": "Button",
@@ -285,6 +294,7 @@
   },
   "WPFPanelRegion": {
     "Content": "Bölge ve Dil",
+    "Description": "Tarih, saat, para birimi ve sistem yerel ayarlarini iceren klasik Bolge (intl.cpl) penceresini acar.",
     "category": "03__Klasik Windows Denetim Masası",
     "panel": "2",
     "Type": "Button",
@@ -296,6 +306,7 @@
   },
   "WPFPanelSecurity": {
     "Content": "Güvenlik ve Bakım",
+    "Description": "Klasik Guvenlik ve Bakım (wscui.cpl) durum penceresini acar.",
     "category": "03__Klasik Windows Denetim Masası",
     "panel": "2",
     "Type": "Button",
@@ -307,6 +318,7 @@
   },
   "WPFPanelSound": {
     "Content": "Ses Ayarları",
+    "Description": "Kayittan yurutme ve kayit aygitlarini, ornekleme hizini ve uzamsal sesi yoneten klasik Ses (mmsys.cpl) penceresini acar.",
     "category": "03__Klasik Windows Denetim Masası",
     "panel": "2",
     "Type": "Button",
@@ -318,6 +330,7 @@
   },
   "WPFPanelSystem": {
     "Content": "Sistem Özellikleri",
+    "Description": "Bilgisayar adi, ortam degiskenleri, sanal bellek ve sistem korumasi (sysdm.cpl) penceresini acar.",
     "category": "03__Klasik Windows Denetim Masası",
     "panel": "2",
     "Type": "Button",
@@ -329,6 +342,7 @@
   },
   "WPFPanelTimedate": {
     "Content": "Saat ve Tarih",
+    "Description": "Saat dilimi ve internet saati esitleme ayarlarini iceren klasik Tarih ve Saat (timedate.cpl) penceresini acar.",
     "category": "03__Klasik Windows Denetim Masası",
     "panel": "2",
     "Type": "Button",
@@ -340,6 +354,7 @@
   },
   "WPFPanelFirewall": {
     "Content": "Windows Defender Güvenlik Duvarı",
+    "Description": "Klasik Windows Defender Guvenlik Duvari (firewall.cpl) yonetim ekranini acar.",
     "category": "03__Klasik Windows Denetim Masası",
     "panel": "2",
     "Type": "Button",
@@ -351,6 +366,7 @@
   },
   "WPFPanelRestore": {
     "Content": "Sistem Geri Yükleme",
+    "Description": "Mevcut VSS geri yukleme noktalarini listeleyen Sistem Geri Yukleme (rstrui.exe) sihirbazini acar.",
     "category": "03__Klasik Windows Denetim Masası",
     "panel": "2",
     "Type": "Button",
@@ -388,6 +404,16 @@
     "Type": "Button",
     "ButtonWidth": "300",
     "function": "Invoke-WPFSSHServer",
+    "Order": "1"
+  },
+  "WPFKaanStartupAudit": {
+    "Content": "Başlangıç Uygulamaları Denetimi - Çalıştır",
+    "Description": "HKCU/HKLM Run anahtarlarını, Başlangıç klasörlerini, Görev Yöneticisi etkin/devre dışı durumlarını ve dijital imzaları salt okunur tarayarak açılışı yavaşlatan veya imzasız öğeleri raporlar.",
+    "category": "06__Başlangıç ve Sistem Tanılama",
+    "panel": "2",
+    "Type": "Button",
+    "ButtonWidth": "300",
+    "function": "Invoke-KaanStartupAudit",
     "Order": "1"
   }
 }
