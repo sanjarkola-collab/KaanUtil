@@ -7,34 +7,34 @@
     .PARAMETER value
         Value can be between 0 and 1, 0 being no progress done yet and 1 being fully completed
         Value does not affect item without setting the state to 'Normal', 'Error' or 'Paused'
-        Set-WinUtilTaskbaritem -value 0.5
+        Set-WinUtilTaskbarItem -value 0.5
 
     .PARAMETER state
         State can be 'None' > No progress, 'Indeterminate' > inf. loading gray, 'Normal' > Gray, 'Error' > Red, 'Paused' > Yellow
         no value needed:
-        - Set-WinUtilTaskbaritem -state "None"
-        - Set-WinUtilTaskbaritem -state "Indeterminate"
+        - Set-WinUtilTaskbarItem -state "None"
+        - Set-WinUtilTaskbarItem -state "Indeterminate"
         value needed:
-        - Set-WinUtilTaskbaritem -state "Error"
-        - Set-WinUtilTaskbaritem -state "Normal"
-        - Set-WinUtilTaskbaritem -state "Paused"
+        - Set-WinUtilTaskbarItem -state "Error"
+        - Set-WinUtilTaskbarItem -state "Normal"
+        - Set-WinUtilTaskbarItem -state "Paused"
 
     .PARAMETER overlay
         Overlay icon to display on the taskbar item, there are the presets 'None', 'logo' and 'checkmark' or you can specify a path/link to an image file.
         CTT logo preset:
-        - Set-WinUtilTaskbaritem -overlay "logo"
+        - Set-WinUtilTaskbarItem -overlay "logo"
         Checkmark preset:
-        - Set-WinUtilTaskbaritem -overlay "checkmark"
+        - Set-WinUtilTaskbarItem -overlay "checkmark"
         Warning preset:
-        - Set-WinUtilTaskbaritem -overlay "warning"
+        - Set-WinUtilTaskbarItem -overlay "warning"
         No overlay:
-        - Set-WinUtilTaskbaritem -overlay "None"
+        - Set-WinUtilTaskbarItem -overlay "None"
         Custom icon (needs to be supported by WPF):
-        - Set-WinUtilTaskbaritem -overlay "C:\path\to\icon.png"
+        - Set-WinUtilTaskbarItem -overlay "C:\path\to\icon.png"
 
     .PARAMETER description
         Description to display on the taskbar item preview
-        Set-WinUtilTaskbaritem -description "This is a description"
+        Set-WinUtilTaskbarItem -description "This is a description"
     #>
     param (
         [string]$state,
@@ -119,5 +119,3 @@
         $sync["Form"].taskbarItemInfo.Description = $description
     }
 }
-
-Set-Alias -Name 'Set-WinUtilTaskbaritem' -Value 'Set-WinUtilTaskbarItem' -Scope Global -ErrorAction SilentlyContinue

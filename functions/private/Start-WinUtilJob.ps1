@@ -139,10 +139,10 @@
         $global:WinUtilJobWarningCount = 0
 
         $jobClock = [System.Diagnostics.Stopwatch]::StartNew()
-        $slotReleased = $false
+        $slotState = @{ Released = $false }
         $releaseSlotOnce = {
-            if ($slotReleased) { return }
-            $slotReleased = $true
+            if ($slotState.Released) { return }
+            $slotState.Released = $true
 
             $jobResult = [pscustomobject]@{
                 Token = $JobToken

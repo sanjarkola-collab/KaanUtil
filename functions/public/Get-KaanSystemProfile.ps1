@@ -42,20 +42,27 @@
         }
     }
 
-    $useCachedCim = $null -ne (Get-Command -Name 'Get-KaanCachedCimInstance' -ErrorAction SilentlyContinue)
+    $useCachedCim = Test-Path -LiteralPath 'Function:\Get-KaanCachedCimInstance'
     $queryCim = {
         param(
             [string]$ClassName,
-            [string]$Namespace = 'root\cimv2'
+            [string]$Namespace = 'root\cimv2',
+            [string[]]$Property = @()
         )
         try {
-            if ($useCachedCim) {
-                if ($Refresh) {
-                    return @(Get-KaanCachedCimInstance -ClassName $ClassName -Namespace $Namespace -Refresh -ErrorAction SilentlyContinue | Where-Object { $null -ne $_ })
-                }
-                return @(Get-KaanCachedCimInstance -ClassName $ClassName -Namespace $Namespace -ErrorAction SilentlyContinue | Where-Object { $null -ne $_ })
+            $cimArgs = @{
+                ClassName   = $ClassName
+                Namespace   = $Namespace
+                ErrorAction = 'SilentlyContinue'
             }
-            return @(Get-CimInstance -ClassName $ClassName -Namespace $Namespace -ErrorAction SilentlyContinue | Where-Object { $null -ne $_ })
+            if ($null -ne $Property -and $Property.Count -gt 0) {
+                $cimArgs['Property'] = $Property
+            }
+            if ($useCachedCim) {
+                if ($Refresh) { $cimArgs['Refresh'] = $true }
+                return @(Get-KaanCachedCimInstance @cimArgs | Where-Object { $null -ne $_ })
+            }
+            return @(Get-CimInstance @cimArgs | Where-Object { $null -ne $_ })
         } catch {
             Write-Verbose "CIM query failed ($Namespace/$ClassName): $($_.Exception.Message)"
             return @()
@@ -168,7 +175,7 @@
     $cpuLogical = 0
     $cpuManufacturer = ''
     try {
-        $cpuCim = & $queryCim -ClassName 'Win32_Processor' | Select-Object -First 1
+        $cpuCim = & $queryCim -ClassName 'Win32_Processor' -Property @('Name', 'Manufacturer', 'NumberOfCores', 'NumberOfLogicalProcessors') | Select-Object -First 1
         if ($null -ne $cpuCim) {
             if ($null -ne $cpuCim.PSObject.Properties['Name'] -and $cpuCim.Name) {
                 $cpuName = ([string]$cpuCim.Name).Trim()

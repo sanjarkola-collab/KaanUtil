@@ -150,8 +150,14 @@
             }
         }
     }
-    $uiSysProfile = if ($needsSysProfile -and (Get-Command -Name 'Get-KaanSystemProfile' -ErrorAction SilentlyContinue)) {
+    $hasSysProfileFn = Test-Path -LiteralPath 'Function:\Get-KaanSystemProfile'
+    $hasCompatFn = Test-Path -LiteralPath 'Function:\Test-KaanTweakOsCompatibility'
+    $hasCurrentStateFn = Test-Path -LiteralPath 'Function:\Get-KaanTweakCurrentState'
+    $uiSysProfile = if ($needsSysProfile -and $hasSysProfileFn) {
         try { Get-KaanSystemProfile } catch { $null }
+    } else { $null }
+    $tweakStatePrefetch = if ($targetGridName -eq "tweakspanel" -and $null -ne $sync -and ($sync -is [System.Collections.IDictionary]) -and $sync['TweakCurrentStatePrefetch'] -is [System.Collections.IDictionary]) {
+        $sync['TweakCurrentStatePrefetch']
     } else { $null }
 
     # Initialize panel count
@@ -673,8 +679,7 @@
                 )
                 $isConditionBlocked = $false
                 $compatReason = ""
-                if ($hasCompatCondition -and
-                    (Get-Command -Name 'Test-KaanTweakOsCompatibility' -ErrorAction SilentlyContinue)) {
+                if ($hasCompatCondition -and $hasCompatFn) {
                     $compat = Test-KaanTweakOsCompatibility -TweakEntry $entryInfo -TweakKey $entryInfo.Name -SystemProfile $uiSysProfile
                     $isConditionBlocked = ($null -ne $compat) -and (
                         ($null -ne $compat.PSObject.Properties['IsConditionBlocked'] -and $compat.IsConditionBlocked -eq $true) -or
@@ -710,11 +715,15 @@
                 $curState = "Unknown"
                 if ($isConditionBlocked) {
                     $curState = "Blocked"
-                } elseif ($targetGridName -eq "tweakspanel" -and (Get-Command -Name 'Get-KaanTweakCurrentState' -ErrorAction SilentlyContinue)) {
-                    try {
-                        $curState = Get-KaanTweakCurrentState -TweakEntry $entryInfo -TweakKey $entryInfo.Name -SystemProfile $uiSysProfile
-                    } catch {
-                        $curState = "Unknown"
+                } elseif ($targetGridName -eq "tweakspanel") {
+                    if ($null -ne $tweakStatePrefetch -and $tweakStatePrefetch.Contains($entryInfo.Name)) {
+                        $curState = [string]$tweakStatePrefetch[$entryInfo.Name]
+                    } elseif ($hasCurrentStateFn) {
+                        try {
+                            $curState = Get-KaanTweakCurrentState -TweakEntry $entryInfo -TweakKey $entryInfo.Name -SystemProfile $uiSysProfile -SkipSlowCim
+                        } catch {
+                            $curState = "Unknown"
+                        }
                     }
                 }
 

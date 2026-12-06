@@ -24,7 +24,9 @@
 
         [string]$TweakKey = "",
 
-        [PSObject]$SystemProfile = $null
+        [PSObject]$SystemProfile = $null,
+
+        [switch]$SkipSlowCim
     )
 
     $getProp = {
@@ -60,7 +62,7 @@
     }
 
     $resolvedProfile = $SystemProfile
-    if ($null -eq $resolvedProfile -and (Get-Command -Name 'Get-KaanSystemProfile' -ErrorAction SilentlyContinue)) {
+    if ($null -eq $resolvedProfile -and (Test-Path -LiteralPath 'Function:\Get-KaanSystemProfile')) {
         try {
             $resolvedProfile = Get-KaanSystemProfile
         } catch {
@@ -68,7 +70,7 @@
         }
     }
 
-    if (Get-Command -Name 'Test-KaanTweakOsCompatibility' -ErrorAction SilentlyContinue) {
+    if (Test-Path -LiteralPath 'Function:\Test-KaanTweakOsCompatibility') {
         try {
             $compat = Test-KaanTweakOsCompatibility -TweakEntry $entry -TweakKey $TweakKey -SystemProfile $resolvedProfile
             if ($null -ne $compat) {
@@ -90,7 +92,7 @@
         }
     }
 
-    if (-not [string]::IsNullOrWhiteSpace($TweakKey) -and (Get-Command -Name 'Get-KaanCrysisHandWrittenKey' -ErrorAction SilentlyContinue)) {
+    if (-not [string]::IsNullOrWhiteSpace($TweakKey) -and (Test-Path -LiteralPath 'Function:\Get-KaanCrysisHandWrittenKey')) {
         try {
             $handWritten = Get-KaanCrysisHandWrittenKey
             if ($null -ne $handWritten -and $handWritten.Contains($TweakKey)) {
@@ -126,7 +128,7 @@
         if ($isSpecialHome -or $isSpecialAi) {
             $testPageHidden = {
                 param([string]$PageName)
-                if (Get-Command -Name 'Test-KaanSettingsPageHidden' -ErrorAction SilentlyContinue) {
+                if (Test-Path -LiteralPath 'Function:\Test-KaanSettingsPageHidden') {
                     return [bool](Test-KaanSettingsPageHidden -Page $PageName)
                 }
                 $targetPage = $PageName.Trim().ToLowerInvariant()
@@ -189,9 +191,12 @@
                     if ($null -ne $svcKey) { $svcKey.Close() }
                 }
 
-                # Verify Recall optional feature if present and queryable
-                $featCmd = Get-Command -Name 'Get-WindowsOptionalFeature' -ErrorAction SilentlyContinue
-                $hasMockedFeatCmd = ($null -ne $featCmd -and -not [string]::Equals([string]$featCmd.Source, 'Dism', [System.StringComparison]::OrdinalIgnoreCase) -and -not [string]::Equals([string]$featCmd.ModuleName, 'Dism', [System.StringComparison]::OrdinalIgnoreCase))
+                # Verify Recall optional feature if present and queryable (avoid loading Dism module via Get-Command unless mocked as a Function)
+                $hasMockedFeatCmd = $false
+                if (Test-Path -LiteralPath 'Function:\Get-WindowsOptionalFeature') {
+                    $featCmd = Get-Command -Name 'Get-WindowsOptionalFeature' -CommandType Function -ErrorAction SilentlyContinue
+                    $hasMockedFeatCmd = ($null -ne $featCmd -and -not [string]::Equals([string]$featCmd.Source, 'Dism', [System.StringComparison]::OrdinalIgnoreCase) -and -not [string]::Equals([string]$featCmd.ModuleName, 'Dism', [System.StringComparison]::OrdinalIgnoreCase))
+                }
                 if ($hasMockedFeatCmd) {
                     try {
                         $recallFeat = Get-WindowsOptionalFeature -Online -FeatureName 'Recall' -ErrorAction SilentlyContinue
@@ -235,7 +240,7 @@
                             if ($null -ne $recallPolicyKey) { $recallPolicyKey.Close() }
                         }
                     }
-                    if (-not $cbsRecallChecked -and (Get-Command -Name 'Get-CimInstance' -ErrorAction SilentlyContinue)) {
+                    if (-not $SkipSlowCim -and -not $cbsRecallChecked -and (Get-Command -Name 'Get-CimInstance' -CommandType Cmdlet,Function -ErrorAction SilentlyContinue)) {
                         try {
                             $recallCim = Get-CimInstance -ClassName 'Win32_OptionalFeature' -Filter "Name='Recall'" -ErrorAction SilentlyContinue
                             foreach ($rc in @($recallCim)) {

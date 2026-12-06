@@ -39,7 +39,8 @@
     # the clicked tab half made until the warmup was done. The warmup's own build has returned by
     # the time its next step looks, so it never waits on itself.
     Start-WinUtilBackgroundQueue -Name "TabWarmup" -Queue $pending -DeferWhile {
-        $null -ne $sync.TabBuildState -and @($sync.TabBuildState.Values) -contains 'Building'
+        ($null -ne $sync.TabBuildState -and @($sync.TabBuildState.Values) -contains 'Building') -or
+        ($sync.ToggleStatusPrefetchRunning -eq $true)
     } -Step {
         param($Tab)
 

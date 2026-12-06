@@ -50,13 +50,22 @@
             $property.Name
         }
     })
-    if ($toggleKeys.Count -eq 0) {
+    $tweakKeys = @(foreach ($property in $sync.configs.tweaks.PSObject.Properties) {
+        if (-not $property.Name.StartsWith('_', [System.StringComparison]::Ordinal) -and $property.Value -is [pscustomobject]) {
+            $property.Name
+        }
+    })
+    if ($toggleKeys.Count -eq 0 -and $tweakKeys.Count -eq 0) {
         return
     }
     $sync.ToggleStatusPrefetchStarted = $true
+    $sync.ToggleStatusPrefetchRunning = $true
 
-    $null = Invoke-WPFRunspace -ParameterList (, ('ToggleKeys', $toggleKeys)) -ScriptBlock {
-        param([string[]]$ToggleKeys)
+    $null = Invoke-WPFRunspace -ParameterList @(
+        ('ToggleKeys', $toggleKeys),
+        ('TweakKeys', $tweakKeys)
+    ) -ScriptBlock {
+        param([string[]]$ToggleKeys, [string[]]$TweakKeys)
         [System.Threading.Thread]::CurrentThread.CurrentCulture = [System.Globalization.CultureInfo]::InvariantCulture
         [System.Threading.Thread]::CurrentThread.CurrentUICulture = [System.Globalization.CultureInfo]::InvariantCulture
         # Below normal priority, so on a busy machine the interface thread gets the processor
@@ -65,8 +74,9 @@
         $priority = $thread.Priority
         $thread.Priority = [System.Threading.ThreadPriority]::BelowNormal
         try {
-            if (Get-Command -Name 'Get-KaanSystemProfile' -ErrorAction SilentlyContinue) {
-                try { [void](Get-KaanSystemProfile) } catch { Write-Verbose $_.Exception.Message }
+            $sysProfile = $null
+            if (Test-Path -LiteralPath 'Function:\Get-KaanSystemProfile') {
+                try { $sysProfile = Get-KaanSystemProfile } catch { Write-Verbose $_.Exception.Message }
             }
             $states = @{}
             foreach ($toggleKey in $ToggleKeys) {
@@ -78,7 +88,23 @@
                 }
             }
             $sync.ToggleStatusPrefetch = [hashtable]::Synchronized($states)
+
+            if (Test-Path -LiteralPath 'Function:\Get-KaanTweakCurrentState') {
+                $tweakStates = @{}
+                foreach ($tweakKey in $TweakKeys) {
+                    try {
+                        $tweakEntry = $sync.configs.tweaks.$tweakKey
+                        if ($null -ne $tweakEntry) {
+                            $tweakStates[$tweakKey] = Get-KaanTweakCurrentState -TweakEntry $tweakEntry -TweakKey $tweakKey -SystemProfile $sysProfile -SkipSlowCim
+                        }
+                    } catch {
+                        Write-KaanUiLog -Level DEBUG -Component "Prefetch" -Message "Tweak state prefetch error ($tweakKey): $($_.Exception.Message)"
+                    }
+                }
+                $sync.TweakCurrentStatePrefetch = [hashtable]::Synchronized($tweakStates)
+            }
         } finally {
+            $sync.ToggleStatusPrefetchRunning = $false
             $thread.Priority = $priority
         }
     }

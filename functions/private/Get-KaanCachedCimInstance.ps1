@@ -36,6 +36,9 @@
         [string]$Filter = '',
 
         [Parameter(Mandatory = $false)]
+        [string[]]$Property = @(),
+
+        [Parameter(Mandatory = $false)]
         [Alias('Force')]
         [switch]$Refresh
     )
@@ -74,7 +77,9 @@
         $script:KaanCimCache
     }
 
-    $cacheKey = "$($ns.ToLowerInvariant()):$($cls.ToLowerInvariant()):$($flt.ToLowerInvariant())"
+    $propList = @($Property | Where-Object { -not [string]::IsNullOrWhiteSpace($_) } | ForEach-Object { $_.Trim() })
+    $propKey = if ($propList.Count -gt 0) { ($propList | Sort-Object | ForEach-Object { $_.ToLowerInvariant() }) -join ',' } else { '' }
+    $cacheKey = "$($ns.ToLowerInvariant()):$($cls.ToLowerInvariant()):$($flt.ToLowerInvariant()):$propKey"
 
     if (-not $Refresh -and $cimCache.ContainsKey($cacheKey)) {
         return $cimCache[$cacheKey]
@@ -88,6 +93,9 @@
         }
         if (-not [string]::IsNullOrWhiteSpace($flt)) {
             $params['Filter'] = $flt
+        }
+        if ($propList.Count -gt 0) {
+            $params['Property'] = $propList
         }
 
         $result = @(Get-CimInstance @params)

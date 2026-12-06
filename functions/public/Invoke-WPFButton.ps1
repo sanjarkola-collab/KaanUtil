@@ -931,55 +931,94 @@ function Start-KaanCrysisApplyJob {
 
         $total = @($Keys).Count
         $done = 0
+        $succeededCount = 0
         $failed = New-Object System.Collections.Generic.List[string]
         $source = if ($Kind -eq "Tweaks") { $sync.configs.crysistweaks } else { $sync.configs.crysisconfig }
         $defaultHandler = if ($Kind -eq "Tweaks") { "Invoke-KaanCrysisTweak" } else { "Invoke-KaanCrysisConfigAction" }
 
-        foreach ($key in @($Keys)) {
-            Step-WinUtilJob -Status "Uygulaniyor: $key ($($done + 1)/$total)" -Percent ([int](($done / $total) * 100))
-
-            $entry = if ($null -ne $source) { $source.PSObject.Properties[$key] } else { $null }
-            $handler = if ($null -ne $entry -and -not [string]::IsNullOrWhiteSpace([string]$entry.Value.function)) { [string]$entry.Value.function } else { $defaultHandler }
-            $hasToggleState = $null -ne $ToggleStates -and $ToggleStates.ContainsKey($key)
-
-            $arguments = @{ DryRun = [bool]$DryRun }
-            if ($Undo) { $arguments.Undo = $true }
-            if ($Kind -eq "Tweaks") { $arguments.TweakKey = $key } else { $arguments.ActionKey = $key }
-            if ($hasToggleState) { $arguments.ToggleState = [bool]$ToggleStates[$key] }
-
-            $errorsBefore = [int]$global:WinUtilJobErrorCount
-            $succeeded = $true
+        $batchTx = $null
+        $batchTxCompleted = $false
+        $hasTxHelpers = (Test-Path -LiteralPath 'Function:\Start-KaanRevertTransaction') -and
+                        (Test-Path -LiteralPath 'Function:\Complete-KaanRevertTransaction')
+        if (-not $DryRun -and -not $Undo -and $hasTxHelpers) {
             try {
-                $output = @(& $handler @arguments)
-                # $false anywhere, or a result object with Success = $false (New-KaanResult)
-                if (Test-KaanActionFailed $output) {
-                    $succeeded = $false
-                    # A handler that logged its own ERROR has already been counted
-                    $alreadyCounted = [int]$global:WinUtilJobErrorCount -gt $errorsBefore
-                    Write-WinUtilLog -Level "ERROR" -Detail:$alreadyCounted -Component $JobTitle -Message "$key basarisiz oldu."
-                }
+                $batchTx = Start-KaanRevertTransaction -Name $JobTitle -DryRun:$false
             } catch {
-                $succeeded = $false
-                $alreadyReported = $_.Exception.Data["WinUtilErrorReported"] -eq $true
-                Write-WinUtilErrorRecord -ErrorRecord $_ -Component $JobTitle -Context $key -DetailOnly:$alreadyReported
+                $batchTx = $null
             }
+        }
 
-            if (-not $succeeded) {
-                $failed.Add($key)
-            }
+        try {
+            foreach ($key in @($Keys)) {
+                Step-WinUtilJob -Status "Uygulaniyor: $key ($($done + 1)/$total)" -Percent ([int](($done / $total) * 100))
 
-            if ($hasToggleState -and (-not $succeeded -or $DryRun)) {
-                Invoke-WPFUIThread -Async -Parameters @{ ControlName = $key; State = -not [bool]$ToggleStates[$key] } -ScriptBlock {
-                    param($ControlName, $State)
-                    $control = $sync[$ControlName]
-                    if ($null -ne $control -and $null -ne $control.PSObject.Properties['IsChecked']) {
-                        $control.IsChecked = $State
+                $entry = if ($null -ne $source) { $source.PSObject.Properties[$key] } else { $null }
+                $handler = if ($null -ne $entry -and -not [string]::IsNullOrWhiteSpace([string]$entry.Value.function)) { [string]$entry.Value.function } else { $defaultHandler }
+                $hasToggleState = $null -ne $ToggleStates -and $ToggleStates.ContainsKey($key)
+
+                $arguments = @{ DryRun = [bool]$DryRun }
+                if ($Undo) { $arguments.Undo = $true }
+                if ($Kind -eq "Tweaks") { $arguments.TweakKey = $key } else { $arguments.ActionKey = $key }
+                if ($hasToggleState) { $arguments.ToggleState = [bool]$ToggleStates[$key] }
+
+                $errorsBefore = [int]$global:WinUtilJobErrorCount
+                $succeeded = $true
+                try {
+                    $output = @(& $handler @arguments)
+                    # $false anywhere, or a result object with Success = $false (New-KaanResult)
+                    if (Test-KaanActionFailed $output) {
+                        $succeeded = $false
+                        # A handler that logged its own ERROR has already been counted
+                        $alreadyCounted = [int]$global:WinUtilJobErrorCount -gt $errorsBefore
+                        Write-WinUtilLog -Level "ERROR" -Detail:$alreadyCounted -Component $JobTitle -Message "$key basarisiz oldu."
+                    }
+                } catch {
+                    $succeeded = $false
+                    $alreadyReported = $_.Exception.Data["WinUtilErrorReported"] -eq $true
+                    Write-WinUtilErrorRecord -ErrorRecord $_ -Component $JobTitle -Context $key -DetailOnly:$alreadyReported
+                }
+
+                if (-not $succeeded) {
+                    $failed.Add($key)
+                } else {
+                    $succeededCount++
+                }
+
+                if ($hasToggleState -and (-not $succeeded -or $DryRun)) {
+                    Invoke-WPFUIThread -Async -Parameters @{ ControlName = $key; State = -not [bool]$ToggleStates[$key] } -ScriptBlock {
+                        param($ControlName, $State)
+                        $control = $sync[$ControlName]
+                        if ($null -ne $control -and $null -ne $control.PSObject.Properties['IsChecked']) {
+                            $control.IsChecked = $State
+                        }
                     }
                 }
+
+                $done++
+                Step-WinUtilJob -Percent ([int](($done / $total) * 100))
             }
 
-            $done++
-            Step-WinUtilJob -Percent ([int](($done / $total) * 100))
+            if ($null -ne $batchTx) {
+                try {
+                    if ($succeededCount -gt 0 -or $batchTx.Steps.Count -gt 0) {
+                        $null = Complete-KaanRevertTransaction -Transaction $batchTx
+                    } else {
+                        $null = Complete-KaanRevertTransaction -Transaction $batchTx -Cancel
+                    }
+                } catch {
+                    Write-WinUtilLog -Level "WARN" -Component $JobTitle -Message "Toplu geri alma yedegi kaydedilemedi: $($_.Exception.Message)"
+                } finally {
+                    $batchTxCompleted = $true
+                }
+            }
+        } finally {
+            if ($null -ne $batchTx -and -not $batchTxCompleted -and (Test-Path -LiteralPath 'Function:\Complete-KaanRevertTransaction')) {
+                try {
+                    $null = Complete-KaanRevertTransaction -Transaction $batchTx -Cancel
+                } catch {
+                    Write-Verbose $_.Exception.Message
+                }
+            }
         }
 
         # The cards' "Uygulandi" badges and the summary were re-read only when the tab was entered
