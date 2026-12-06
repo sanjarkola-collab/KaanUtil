@@ -100,4 +100,99 @@ Describe "Wave 2 Improvements & Verified Tweaks" {
             $uiText | Should -Not -Match 'Internet connection required for installing applications'
         }
     }
+
+    Context "Behavioral DryRun & STA WPF Binding" {
+        It "applies and undoes all Wave 2 tweaks and legacy split/combo keys in DryRun" {
+            . (Join-Path $script:repoRoot "functions\public\Invoke-KaanTweak.ps1")
+            . (Join-Path $script:repoRoot "functions\public\Undo-KaanTweak.ps1")
+            . (Join-Path $script:repoRoot "functions\private\Resolve-KaanTweakId.ps1")
+            . (Join-Path $script:repoRoot "functions\private\Test-KaanActionFailed.ps1")
+            . (Join-Path $script:repoRoot "functions\private\Invoke-KaanTweakScript.ps1")
+            . (Join-Path $script:repoRoot "functions\private\Set-KaanRegistry.ps1")
+            . (Join-Path $script:repoRoot "functions\private\Set-KaanComboTweakState.ps1")
+            . (Join-Path $script:repoRoot "functions\private\Set-WinUtilRegistryComboState.ps1")
+            . (Join-Path $script:repoRoot "functions\private\Test-KaanDryRunBlocked.ps1")
+            . (Join-Path $script:repoRoot "functions\private\Set-WinUtilRegistry.ps1")
+            . (Join-Path $script:repoRoot "functions\private\Write-WinUtilLog.ps1")
+
+            function script:Write-KaanUiLog { param($Level, $Component, $Message) }
+            $global:sync = [hashtable]::Synchronized(@{
+                DryRun  = $true
+                configs = [pscustomobject]@{ tweaks = $script:tweaksJson }
+            })
+            try {
+                foreach ($id in @(
+                    'WPFTweaksStorageSense',
+                    'WPFToggleHideExplorerHome',
+                    'WPFToggleHideExplorerGallery',
+                    'WPFTweaksExplorerLaunchToThisPC',
+                    'WPFToggleSnapAssistFlyout',
+                    'WPFToggleTaskbarSearch',
+                    'WPFTweaksRemoveHomeAndGallery'
+                )) {
+                    (Invoke-KaanTweak -TweakId $id -DryRun) | Should -BeTrue -Because "$id should apply in DryRun"
+                    (Undo-KaanTweak -TweakId $id -DryRun) | Should -BeTrue -Because "$id should undo in DryRun"
+                }
+            } finally {
+                Remove-Variable -Name sync -Scope Global -ErrorAction SilentlyContinue
+            }
+        }
+
+        It "builds Wave 2 controls and 4-item WPFTaskbarSearchMode ComboBox in STA WPF" {
+            $runspace = [runspacefactory]::CreateRunspace()
+            $runspace.ApartmentState = "STA"
+            $runspace.ThreadOptions = "ReuseThread"
+            $runspace.Open()
+            $shell = [powershell]::Create()
+            $shell.Runspace = $runspace
+            try {
+                [void]$shell.AddScript({
+                    param($RepoRoot)
+                    $ErrorActionPreference = 'Stop'
+                    Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase
+                    $text = [IO.File]::ReadAllText((Join-Path $RepoRoot "xaml\inputXML.xaml"), [Text.Encoding]::UTF8)
+                    [xml]$xml = $text
+                    $form = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader $xml))
+                    $sync = [Hashtable]::Synchronized(@{})
+                    $sync.Form = $form
+                    foreach ($node in $xml.SelectNodes("//*[@Name]")) {
+                        $name = $node.GetAttribute("Name")
+                        $sync[$name] = $form.FindName($name)
+                    }
+                    $sync.configs = @{ tweaks = ([IO.File]::ReadAllText((Join-Path $RepoRoot "config\tweaks.json"), [Text.Encoding]::UTF8) | ConvertFrom-Json) }
+                    $sync.Buttons = [System.Collections.Generic.List[PSObject]]::new()
+                    $sync.selectedTweaks = [System.Collections.Generic.List[string]]::new()
+                    $sync.ActiveJob = $null
+                    foreach ($dir in @("private", "public")) {
+                        Get-ChildItem -Path (Join-Path $RepoRoot "functions\$dir") -Filter "*.ps1" | ForEach-Object { . $_.FullName }
+                    }
+                    function Write-WinUtilLog { param($Message, $Level, $Component) }
+                    Invoke-WPFUIElements -configVariable $sync.configs.tweaks -targetGridName "tweakspanel" -columncount 2
+                    $cb = $sync["WPFTaskbarSearchMode"]
+                    [pscustomobject]@{
+                        HasStorageSense    = ($null -ne $sync["WPFTweaksStorageSense"])
+                        HasExplorerHome    = ($null -ne $sync["WPFToggleHideExplorerHome"])
+                        HasExplorerGallery = ($null -ne $sync["WPFToggleHideExplorerGallery"])
+                        HasLaunchToThisPC  = ($null -ne $sync["WPFTweaksExplorerLaunchToThisPC"])
+                        HasSnapFlyout      = ($null -ne $sync["WPFToggleSnapAssistFlyout"])
+                        ComboType          = if ($cb) { $cb.GetType().Name } else { "MISSING" }
+                        ComboCount         = if ($cb) { $cb.Items.Count } else { 0 }
+                    }
+                }).AddArgument($script:repoRoot)
+                $res = $shell.Invoke() | Select-Object -Last 1
+                $shell.HadErrors | Should -BeFalse
+                $res.HasStorageSense | Should -BeTrue
+                $res.HasExplorerHome | Should -BeTrue
+                $res.HasExplorerGallery | Should -BeTrue
+                $res.HasLaunchToThisPC | Should -BeTrue
+                $res.HasSnapFlyout | Should -BeTrue
+                $res.ComboType | Should -Be "ComboBox"
+                $res.ComboCount | Should -Be 4
+            } finally {
+                $shell.Dispose()
+                $runspace.Close()
+                $runspace.Dispose()
+            }
+        }
+    }
 }
