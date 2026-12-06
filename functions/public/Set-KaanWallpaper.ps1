@@ -50,12 +50,20 @@ function Set-KaanWallpaper {
 
     Write-KaanUiLog "Duvar kagidi ayarlaniyor..." -Level "INFO" -Component "Theme"
 
-    # Kural 4: degistirmeden ONCE onceki duvar kagidini yedekle. Yedek yazilamazsa duvar kagidi
+    # Geri alma guvenligi: degistirmeden ONCE onceki duvar kagidini yedekle. Yedek yazilamazsa duvar kagidi
     # DEGISTIRILMEZ: Reset-KaanWallpaper onceki gorsele ancak bu dosyayla donebilir. Onceki
     # surumde hata yalniz DEBUG olarak yaziliyordu ve -ErrorAction Stop olmadigi icin catch'e
     # cogu zaman hic ulasmiyordu; degisiklik yedeksiz uygulaniyordu.
     try {
-        $backupDir = if ($sync -and $sync.winutildir) { Join-Path $sync.winutildir "backups" } else { "$env:ProgramData\KaanToolbox\backups" }
+        $backupDir = if (Get-Command -Name 'Get-KaanUnifiedBackupRoot' -ErrorAction SilentlyContinue) {
+            Get-KaanUnifiedBackupRoot
+        } elseif ($sync -and $sync.winutildir) {
+            Join-Path $sync.winutildir "backups"
+        } elseif (-not [string]::IsNullOrWhiteSpace($env:LocalAppData)) {
+            Join-Path $env:LocalAppData "winutil\backups"
+        } else {
+            "$env:ProgramData\KaanToolbox\backups"
+        }
         $stateFile = Join-Path $backupDir "Wallpaper_original.json"
         if (-not (Test-Path -LiteralPath $stateFile)) {
             if (-not (Test-Path -LiteralPath $backupDir -PathType Container)) { New-Item -Path $backupDir -ItemType Directory -Force -ErrorAction Stop | Out-Null }
@@ -150,7 +158,7 @@ function Reset-KaanWallpaper {
     .SYNOPSIS
         Masaustu arka planini Windows varsayilanina dondurur.
     .DESCRIPTION
-        Kural 4 geregi Set-KaanWallpaper icin calisan geri alma yolu.
+        Set-KaanWallpaper icin calisan geri alma yolu.
         Kullanicinin onceki duvar kagidi yolu yedeklenmisse ona doner;
         yoksa Windows'un varsayilan img0.jpg dosyasini uygular. Yedekte varsa
         WallpaperStyle ve TileWallpaper da onceki degerlerine doner.
@@ -160,8 +168,25 @@ function Reset-KaanWallpaper {
 
     $isDryRun = $DryRun -or ($null -ne $sync -and $sync.DryRun -eq $true)
     $desktopKey = "HKCU:\Control Panel\Desktop"
-    $backupDir = if ($sync -and $sync.winutildir) { Join-Path $sync.winutildir "backups" } else { "$env:ProgramData\KaanToolbox\backups" }
+    $backupDir = if (Get-Command -Name 'Get-KaanUnifiedBackupRoot' -ErrorAction SilentlyContinue) {
+        Get-KaanUnifiedBackupRoot
+    } elseif ($sync -and $sync.winutildir) {
+        Join-Path $sync.winutildir "backups"
+    } elseif (-not [string]::IsNullOrWhiteSpace($env:LocalAppData)) {
+        Join-Path $env:LocalAppData "winutil\backups"
+    } else {
+        "$env:ProgramData\KaanToolbox\backups"
+    }
     $stateFile = Join-Path $backupDir "Wallpaper_original.json"
+    if (-not (Test-Path -LiteralPath $stateFile -PathType Leaf) -and (Get-Command -Name 'Get-KaanLegacyBackupRoot' -ErrorAction SilentlyContinue)) {
+        $legacyDir = Get-KaanLegacyBackupRoot
+        if (-not [string]::IsNullOrWhiteSpace($legacyDir) -and $legacyDir -ne $backupDir) {
+            $legacyStateFile = Join-Path $legacyDir "Wallpaper_original.json"
+            if (Test-Path -LiteralPath $legacyStateFile -PathType Leaf) {
+                $stateFile = $legacyStateFile
+            }
+        }
+    }
 
     if ($isDryRun) {
         Write-KaanUiLog -Level "INFO" -Component "Theme" -Message "[DryRun] Duvar kagidi onceki/varsayilan degerine dondurulecek."

@@ -554,7 +554,10 @@ $appxList
     Set-WinUtilRegistryValue 'HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\ReserveManager' 'ShippedWithReserves' 'REG_DWORD' '0'
     Set-WinUtilRegistryValue 'HKLM\SYSTEM\CurrentControlSet\Control\BitLocker' 'PreventDeviceEncryption' 'REG_DWORD' '1'
     Set-WinUtilRegistryValue 'HKLM\SOFTWARE\Policies\Microsoft\Windows\Windows Chat' 'ChatIcon' 'REG_DWORD' '3'
-    Set-WinUtilRegistryValue 'HKLM\SOFTWARE\Policies\Microsoft\Windows\DataCollection' 'AllowTelemetry' 'REG_DWORD' '0'
+    `$editionId = ''
+    try { `$editionId = [string](Get-ItemPropertyValue -Path 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion' -Name 'EditionID' -ErrorAction SilentlyContinue) } catch { `$editionId = '' }
+    `$allowTelVal = if (`$editionId -match '^(?i)(Enterprise|Education|IoTEnterprise|Server)') { '0' } else { '1' }
+    Set-WinUtilRegistryValue 'HKLM\SOFTWARE\Policies\Microsoft\Windows\DataCollection' 'AllowTelemetry' 'REG_DWORD' `$allowTelVal
     Set-WinUtilRegistryValue 'HKLM\SYSTEM\CurrentControlSet\Services\dmwappushservice' 'Start' 'REG_DWORD' '4'
     Set-WinUtilRegistryValue 'HKLM\SOFTWARE\Policies\Microsoft\Windows\WindowsCopilot' 'TurnOffWindowsCopilot' 'REG_DWORD' '1'
     Set-WinUtilRegistryValue 'HKLM\SOFTWARE\Policies\Microsoft\Edge' 'HubsSidebarEnabled' 'REG_DWORD' '0'
@@ -579,19 +582,6 @@ $appxList
     Set-WinUtilRegistryValue 'HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\WindowsUpdate\Orchestrator\UScheduler\DevHomeUpdate' 'workCompleted' 'REG_DWORD' '1'
     reg.exe delete 'HKLM\SOFTWARE\Microsoft\WindowsUpdate\Orchestrator\UScheduler_Oobe\OutlookUpdate' /f 2>&1 | Out-Null
     reg.exe delete 'HKLM\SOFTWARE\Microsoft\WindowsUpdate\Orchestrator\UScheduler_Oobe\DevHomeUpdate' /f 2>&1 | Out-Null
-    Set-WinUtilRegistryValue 'HKLM\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\AU' 'NoAutoUpdate' 'REG_DWORD' '1'
-    Set-WinUtilRegistryValue 'HKLM\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\AU' 'AUOptions' 'REG_DWORD' '1'
-    Set-WinUtilRegistryValue 'HKLM\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\AU' 'UseWUServer' 'REG_DWORD' '1'
-    Set-WinUtilRegistryValue 'HKLM\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate' 'DisableWindowsUpdateAccess' 'REG_DWORD' '1'
-    Set-WinUtilRegistryValue 'HKLM\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate' 'WUServer' 'REG_SZ' 'http://localhost:8080'
-    Set-WinUtilRegistryValue 'HKLM\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate' 'WUStatusServer' 'REG_SZ' 'http://localhost:8080'
-    Set-WinUtilRegistryValue 'HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\WindowsUpdate\Orchestrator\UScheduler_Oobe\WindowsUpdate' 'workCompleted' 'REG_DWORD' '1'
-    reg.exe delete 'HKLM\SOFTWARE\Microsoft\WindowsUpdate\Orchestrator\UScheduler_Oobe\WindowsUpdate' /f 2>&1 | Out-Null
-    Set-WinUtilRegistryValue 'HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\DeliveryOptimization\Config' 'DODownloadMode' 'REG_DWORD' '0'
-    Set-WinUtilRegistryValue 'HKLM\SYSTEM\CurrentControlSet\Services\BITS' 'Start' 'REG_DWORD' '4'
-    Set-WinUtilRegistryValue 'HKLM\SYSTEM\CurrentControlSet\Services\wuauserv' 'Start' 'REG_DWORD' '4'
-    Set-WinUtilRegistryValue 'HKLM\SYSTEM\CurrentControlSet\Services\UsoSvc' 'Start' 'REG_DWORD' '4'
-    Set-WinUtilRegistryValue 'HKLM\SYSTEM\CurrentControlSet\Services\WaaSMedicSvc' 'Start' 'REG_DWORD' '4'
 
     `$defaultHive = 'HKU\WinUtilDefault'
     reg.exe load `$defaultHive 'C:\Users\Default\NTUSER.DAT' 2>&1 | Out-Null
@@ -629,17 +619,15 @@ $appxList
         'C:\Windows\System32\Tasks\Microsoft\Windows\Customer Experience Improvement Program',
         'C:\Windows\System32\Tasks\Microsoft\Windows\Application Experience\ProgramDataUpdater',
         'C:\Windows\System32\Tasks\Microsoft\Windows\Chkdsk\Proxy',
-        'C:\Windows\System32\Tasks\Microsoft\Windows\Windows Error Reporting\QueueReporting',
-        'C:\Windows\System32\Tasks\Microsoft\Windows\InstallService',
-        'C:\Windows\System32\Tasks\Microsoft\Windows\UpdateOrchestrator',
-        'C:\Windows\System32\Tasks\Microsoft\Windows\UpdateAssistant',
-        'C:\Windows\System32\Tasks\Microsoft\Windows\WaaSMedic',
-        'C:\Windows\System32\Tasks\Microsoft\Windows\WindowsUpdate',
-        'C:\Windows\System32\Tasks\Microsoft\WindowsUpdate'
+        'C:\Windows\System32\Tasks\Microsoft\Windows\Windows Error Reporting\QueueReporting'
     )
     foreach (`$taskPath in `$taskPaths) { Remove-Item -LiteralPath `$taskPath -Recurse -Force -ErrorAction SilentlyContinue }
 
-    Start-Process -FilePath 'C:\Windows\System32\OneDriveSetup.exe' -ArgumentList '/uninstall' -Wait -ErrorAction SilentlyContinue
+    foreach (`$oneDrivePath in @("`$env:SystemRoot\System32\OneDriveSetup.exe", "`$env:SystemRoot\SysWOW64\OneDriveSetup.exe")) {
+        if (Test-Path -LiteralPath `$oneDrivePath -PathType Leaf) {
+            Start-Process -FilePath `$oneDrivePath -ArgumentList '/uninstall' -Wait -ErrorAction SilentlyContinue
+        }
+    }
     Write-Host 'WinUtil: Post-install customization complete.'
 } finally {
     Stop-Transcript -ErrorAction SilentlyContinue
@@ -653,42 +641,44 @@ $appxList
         $nsMgr.AddNamespace('u', 'urn:schemas-microsoft-com:unattend')
         $nsMgr.AddNamespace('sg', 'https://schneegans.de/windows/unattend-generator/')
 
-        $setupComponent = $xmlDoc.SelectSingleNode('/u:unattend/u:settings[@pass="windowsPE"]/u:component[@name="Microsoft-Windows-Setup"]', $nsMgr)
+        $setupComponents = @($xmlDoc.SelectNodes('/u:unattend/u:settings[@pass="windowsPE"]/u:component[@name="Microsoft-Windows-Setup"]', $nsMgr))
         $extensions = $xmlDoc.SelectSingleNode('//sg:Extensions', $nsMgr)
         $firstLogonFile = $xmlDoc.SelectSingleNode('//sg:File[@path="C:\Windows\Setup\Scripts\FirstLogon.ps1"]', $nsMgr)
-        if (-not $setupComponent -or -not $extensions -or -not $firstLogonFile) {
+        if ($setupComponents.Count -eq 0 -or -not $extensions -or -not $firstLogonFile) {
             throw 'autounattend.xml is missing a required Windows Setup, Extensions, or FirstLogon.ps1 node.'
         }
 
-        $imageInstall = $setupComponent.SelectSingleNode('u:ImageInstall', $nsMgr)
-        if (-not $imageInstall) {
-            $imageInstall = $xmlDoc.CreateElement('ImageInstall', $setupComponent.NamespaceURI)
-            [void]$setupComponent.AppendChild($imageInstall)
+        foreach ($setupComponent in $setupComponents) {
+            $imageInstall = $setupComponent.SelectSingleNode('u:ImageInstall', $nsMgr)
+            if (-not $imageInstall) {
+                $imageInstall = $xmlDoc.CreateElement('ImageInstall', $setupComponent.NamespaceURI)
+                [void]$setupComponent.AppendChild($imageInstall)
+            }
+            $osImage = $imageInstall.SelectSingleNode('u:OSImage', $nsMgr)
+            if (-not $osImage) {
+                $osImage = $xmlDoc.CreateElement('OSImage', $setupComponent.NamespaceURI)
+                [void]$imageInstall.AppendChild($osImage)
+            }
+            $installFrom = $osImage.SelectSingleNode('u:InstallFrom', $nsMgr)
+            if (-not $installFrom) {
+                $installFrom = $xmlDoc.CreateElement('InstallFrom', $setupComponent.NamespaceURI)
+                [void]$osImage.AppendChild($installFrom)
+            }
+            foreach ($existingMetadata in @($installFrom.SelectNodes('u:MetaData', $nsMgr))) {
+                [void]$installFrom.RemoveChild($existingMetadata)
+            }
+            $metadata = $xmlDoc.CreateElement('MetaData', $setupComponent.NamespaceURI)
+            $action = $xmlDoc.CreateAttribute('wcm', 'action', 'http://schemas.microsoft.com/WMIConfig/2002/State')
+            $action.Value = 'add'
+            [void]$metadata.Attributes.Append($action)
+            $key = $xmlDoc.CreateElement('Key', $setupComponent.NamespaceURI)
+            $key.InnerText = '/IMAGE/INDEX'
+            [void]$metadata.AppendChild($key)
+            $value = $xmlDoc.CreateElement('Value', $setupComponent.NamespaceURI)
+            $value.InnerText = [string]$InstallImageIndex
+            [void]$metadata.AppendChild($value)
+            [void]$installFrom.AppendChild($metadata)
         }
-        $osImage = $imageInstall.SelectSingleNode('u:OSImage', $nsMgr)
-        if (-not $osImage) {
-            $osImage = $xmlDoc.CreateElement('OSImage', $setupComponent.NamespaceURI)
-            [void]$imageInstall.AppendChild($osImage)
-        }
-        $installFrom = $osImage.SelectSingleNode('u:InstallFrom', $nsMgr)
-        if (-not $installFrom) {
-            $installFrom = $xmlDoc.CreateElement('InstallFrom', $setupComponent.NamespaceURI)
-            [void]$osImage.AppendChild($installFrom)
-        }
-        foreach ($existingMetadata in @($installFrom.SelectNodes('u:MetaData', $nsMgr))) {
-            [void]$installFrom.RemoveChild($existingMetadata)
-        }
-        $metadata = $xmlDoc.CreateElement('MetaData', $setupComponent.NamespaceURI)
-        $action = $xmlDoc.CreateAttribute('wcm', 'action', 'http://schemas.microsoft.com/WMIConfig/2002/State')
-        $action.Value = 'add'
-        [void]$metadata.Attributes.Append($action)
-        $key = $xmlDoc.CreateElement('Key', $setupComponent.NamespaceURI)
-        $key.InnerText = '/IMAGE/INDEX'
-        [void]$metadata.AppendChild($key)
-        $value = $xmlDoc.CreateElement('Value', $setupComponent.NamespaceURI)
-        $value.InnerText = [string]$InstallImageIndex
-        [void]$metadata.AppendChild($value)
-        [void]$installFrom.AppendChild($metadata)
 
         $postInstallFile = $xmlDoc.CreateElement('File', $extensions.NamespaceURI)
         $postInstallFile.SetAttribute('path', 'C:\Windows\Setup\Scripts\WinUtil-PostInstall.ps1')
@@ -737,9 +727,11 @@ $appxList
             $stagedCount++
         }
 
-        $useConfigurationSet = $xmlDoc.SelectSingleNode('/u:unattend/u:settings[@pass="windowsPE"]/u:component[@name="Microsoft-Windows-Setup"]/u:UseConfigurationSet', $nsMgr)
-        if ($useConfigurationSet) {
-            $useConfigurationSet.InnerText = 'true'
+        $useConfigurationSets = @($xmlDoc.SelectNodes('/u:unattend/u:settings[@pass="windowsPE"]/u:component[@name="Microsoft-Windows-Setup"]/u:UseConfigurationSet', $nsMgr))
+        if ($useConfigurationSets.Count -gt 0) {
+            foreach ($useConfigurationSet in $useConfigurationSets) {
+                $useConfigurationSet.InnerText = 'true'
+            }
             [System.IO.File]::WriteAllText((Join-Path $ContentRoot 'autounattend.xml'), $xmlDoc.OuterXml, [System.Text.UTF8Encoding]::new($false))
         }
         & $Logger "Staged $stagedCount WinUtil setup script fallback files at '$setupScriptsRoot'."

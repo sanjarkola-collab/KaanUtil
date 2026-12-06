@@ -59,6 +59,26 @@
         }
 
     } else {
+        $tweakEntry = if ($null -ne $sync -and $null -ne $sync.configs -and $null -ne $sync.configs.tweaks) {
+            $sync.configs.tweaks.$CheckBox
+        } else {
+            $null
+        }
+        if ($null -ne $tweakEntry -and (Get-Command -Name 'Test-KaanTweakOsCompatibility' -ErrorAction SilentlyContinue)) {
+            $osCompat = Test-KaanTweakOsCompatibility -TweakEntry $tweakEntry -TweakKey ([string]$CheckBox)
+            $isCompat = if ($null -ne $osCompat -and $null -ne $osCompat.PSObject.Properties['Compatible']) {
+                [bool]$osCompat.Compatible
+            } elseif ($null -ne $osCompat -and $null -ne $osCompat.PSObject.Properties['IsCompatible']) {
+                [bool]$osCompat.IsCompatible
+            } else {
+                $true
+            }
+            if (-not $isCompat) {
+                Write-WinUtilLog -Level "WARN" -Component "Tweaks" -Message "Tweak skipped ($CheckBox): $($osCompat.Reason)"
+                return
+            }
+        }
+
         $Values = @{
             Registry = "Value"
             Service = "StartupType"
@@ -66,12 +86,48 @@
             ScriptType = "InvokeScript"
         }
     }
+
+    $hasTxHelpers = [bool](Get-Command -Name 'Start-KaanRevertTransaction' -ErrorAction SilentlyContinue) -and
+                    [bool](Get-Command -Name 'Add-KaanRevertStep' -ErrorAction SilentlyContinue) -and
+                    [bool](Get-Command -Name 'Complete-KaanRevertTransaction' -ErrorAction SilentlyContinue)
+    $hasActiveTx = ($null -ne $sync -and ($sync -is [System.Collections.IDictionary]) -and $null -ne $sync['KaanActiveRevertTx']) -or ($null -ne $script:KaanActiveRevertTx)
+    $localTx = $null
+    if (-not $undo -and $hasTxHelpers -and -not $hasActiveTx) {
+        try {
+            $localTx = Start-KaanRevertTransaction -Name ([string]$CheckBox)
+        } catch {
+            $localTx = $null
+        }
+    }
+
+    try {
     if ($sync.configs.tweaks.$CheckBox.service) {
         $safeCheckBox = ($CheckBox -replace '[^A-Za-z0-9_.-]', '_')
-        $serviceStateDir = Join-Path $env:LocalAppData 'winutil\backups'
+        $serviceStateDir = if (Get-Command -Name 'Get-KaanUnifiedBackupRoot' -ErrorAction SilentlyContinue) {
+            Get-KaanUnifiedBackupRoot
+        } elseif ($null -ne $sync -and $sync.winutildir) {
+            Join-Path $sync.winutildir 'backups'
+        } else {
+            Join-Path $env:LocalAppData 'winutil\backups'
+        }
         $serviceStatePath = Join-Path $serviceStateDir ("ServiceState_{0}.json" -f $safeCheckBox)
 
         if ($undo) {
+            if (-not (Test-Path -LiteralPath $serviceStatePath -PathType Leaf)) {
+                $legacyDir = if (Get-Command -Name 'Get-KaanLegacyBackupRoot' -ErrorAction SilentlyContinue) {
+                    Get-KaanLegacyBackupRoot
+                } elseif (-not [string]::IsNullOrWhiteSpace($env:LocalAppData)) {
+                    Join-Path $env:LocalAppData 'winutil\backups'
+                } else {
+                    $null
+                }
+                if (-not [string]::IsNullOrWhiteSpace($legacyDir)) {
+                    $legacyPath = Join-Path $legacyDir ("ServiceState_{0}.json" -f $safeCheckBox)
+                    if (Test-Path -LiteralPath $legacyPath -PathType Leaf) {
+                        $serviceStatePath = $legacyPath
+                    }
+                }
+            }
             $savedServiceStates = @{}
             if (Test-Path -LiteralPath $serviceStatePath -PathType Leaf) {
                 try {
@@ -144,6 +200,9 @@
                 })
 
                 if ($changeservice) {
+                    if ($hasTxHelpers) {
+                        try { $null = Add-KaanRevertStep -TweakKey ([string]$CheckBox) -Type 'Service' -Name ([string]$psitem.Name) -OriginalStartType $recordedType } catch { Write-Verbose $_.Exception.Message }
+                    }
                     Set-WinUtilService -Name $psitem.Name -StartupType $psitem.$($values.Service)
                 }
             }
@@ -153,7 +212,12 @@
                     if (-not (Test-Path -LiteralPath $serviceStateDir -PathType Container)) {
                         New-Item -Path $serviceStateDir -ItemType Directory -Force | Out-Null
                     }
-                    $recordedServiceStates | ConvertTo-Json -Depth 3 | Set-Content -LiteralPath $serviceStatePath -Encoding UTF8 -Force
+                    $svcJson = $recordedServiceStates | ConvertTo-Json -Depth 3
+                    if (Get-Command -Name 'Write-KaanAtomicTextFile' -ErrorAction SilentlyContinue) {
+                        Write-KaanAtomicTextFile -Path $serviceStatePath -Content $svcJson -Encoding ([System.Text.UTF8Encoding]::new($false))
+                    } else {
+                        $svcJson | Set-Content -LiteralPath $serviceStatePath -Encoding UTF8 -Force
+                    }
                 } catch {
                     Write-WinUtilLog -Level "WARN" -Component "Tweaks" -Message "Servis durum yedegi kaydedilemedi ($serviceStatePath): $($_.Exception.Message)"
                 }
@@ -161,11 +225,35 @@
         }
     }
     if ($sync.configs.tweaks.$CheckBox.registry) {
+        $resolvedEditionCategory = ''
+        if (-not $undo -and (Get-Command -Name 'Get-KaanSystemProfile' -ErrorAction SilentlyContinue)) {
+            try {
+                $sysProfile = Get-KaanSystemProfile
+                if ($null -ne $sysProfile -and $null -ne $sysProfile.OS -and $null -ne $sysProfile.OS.PSObject.Properties['EditionCategory']) {
+                    $resolvedEditionCategory = [string]$sysProfile.OS.EditionCategory
+                }
+            } catch {
+                $resolvedEditionCategory = ''
+            }
+        }
         $sync.configs.tweaks.$CheckBox.registry | Where-Object { -not $psitem.Values } | ForEach-Object {
             # One refused value must not stop the remaining entries and tweaks. The error count
             # still marks this tweak and its job as failed.
             try {
-                Set-WinUtilRegistry -Name $psitem.Name -Path $psitem.Path -Type $psitem.Type -Value $psitem.$($values.registry)
+                if (-not $undo -and $hasTxHelpers) {
+                    $regType = if ($psitem.Type) { [string]$psitem.Type } else { 'DWord' }
+                    try { $null = Add-KaanRevertStep -TweakKey ([string]$CheckBox) -Type 'Registry' -Path ([string]$psitem.Path) -Name ([string]$psitem.Name) -OriginalKind $regType } catch { Write-Verbose $_.Exception.Message }
+                }
+                $targetRegValue = $psitem.$($values.registry)
+                if (-not $undo -and [string]::Equals([string]$psitem.Name, 'AllowTelemetry', [System.StringComparison]::OrdinalIgnoreCase) -and [string]$targetRegValue -eq '0') {
+                    if ($resolvedEditionCategory -in @('Enterprise', 'Education', 'LTSC')) {
+                        $targetRegValue = '0'
+                    } elseif ($resolvedEditionCategory -in @('Home', 'Pro')) {
+                        $targetRegValue = '1'
+                        Write-WinUtilLog -Level "INFO" -Component "Tweaks" -Message "AllowTelemetry surumu ($resolvedEditionCategory) geregi 1 (Gerekli) olarak uygulaniyor (0 yalniz Enterprise/Education/LTSC icindir)."
+                    }
+                }
+                Set-WinUtilRegistry -Name $psitem.Name -Path $psitem.Path -Type $psitem.Type -Value $targetRegValue
             } catch {
                 if ($_.Exception.Data["WinUtilErrorReported"] -ne $true) {
                     Write-WinUtilErrorRecord -ErrorRecord $_ -Component "Tweaks" -Context "$action tweak $CheckBox"
@@ -192,11 +280,32 @@
     }
 
     if (!$undo) {
-        if($sync.configs.tweaks.$CheckBox.appx) {
-            $sync.configs.tweaks.$CheckBox.appx | ForEach-Object {
-                Remove-WinUtilAPPX -Name $psitem
+        if ($sync.configs.tweaks.$CheckBox.appx) {
+            $hasAppxProtect = [bool](Get-Command -Name 'Test-KaanAppxProtected' -ErrorAction SilentlyContinue)
+            $appxToRemove = [System.Collections.Generic.List[string]]::new()
+            foreach ($pkgName in @($sync.configs.tweaks.$CheckBox.appx)) {
+                if ([string]::IsNullOrWhiteSpace([string]$pkgName)) { continue }
+                if ($hasAppxProtect -and (Test-KaanAppxProtected -PackageIdOrKey ([string]$pkgName))) {
+                    Write-WinUtilLog -Level "WARN" -Component "Tweaks" -Message "Korumali AppX paketi atlandi: $pkgName"
+                    continue
+                }
+                $appxToRemove.Add([string]$pkgName)
             }
-            Remove-WinUtilProvisionedAPPX -PackageList $sync.configs.tweaks.$CheckBox.appx
+            foreach ($pkgName in $appxToRemove) {
+                Remove-WinUtilAPPX -Name $pkgName
+            }
+            if ($appxToRemove.Count -gt 0) {
+                Remove-WinUtilProvisionedAPPX -PackageList @($appxToRemove)
+            }
+        }
+    }
+    } finally {
+        if ($null -ne $localTx) {
+            try {
+                $null = Complete-KaanRevertTransaction -Transaction $localTx
+            } catch {
+                Write-WinUtilLog -Level "WARN" -Component "Backup" -Message "Anlik geri alma yedegi yazilamadi ($CheckBox): $($_.Exception.Message)"
+            }
         }
     }
     # Ported from upstream WinUtil commit d0d39d64 (#5090): a failed step used to be followed by

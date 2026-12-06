@@ -92,8 +92,8 @@
     "Order": "5"
   },
   "WPFFeatureRegBackup": {
-    "Content": "Kayıt Defteri Yedeği (Günlük 00:30 Görevi) - Etkinleştir",
-    "Description": "Windows'un devre disi biraktigi otomatik kayit defteri yedeklemesini geri acar ve gunluk zamanlanmis gorev olusturur.",
+    "Content": "Kayıt Defteri Yedeği (Eski/Kullanımdan Kaldırıldı - Win10 1803+)",
+    "Description": "NOT: Microsoft, Windows 10 1803 ve sonrasında otomatik RegBack yedeklemesini kullanımdan kaldırmıştır (önerilen: Sistem Geri Yükleme / VSS). Eski uyumluluk için korunan bu seçenek EnablePeriodicBackup=1 ve günlük AutoRegBackup zamanlanmış görevi oluşturur.",
     "category": "01__Windows Özellikleri",
     "panel": "1",
     "feature": [],
@@ -126,12 +126,12 @@
     "panel": "1",
     "feature": [],
     "InvokeScript": [
-      "$bp = Join-Path $env:LocalAppData 'winutil\\backups\\WPFFeatureDisableLegacyRecovery.txt'; $bd = Split-Path -Parent $bp; if (-not (Test-Path -LiteralPath $bd)) { New-Item -Path $bd -ItemType Directory -Force | Out-Null }; if (-not (Test-Path -LiteralPath $bp)) { $cur = (bcdedit /enum '{current}' 2>$null | Select-String -Pattern 'bootmenupolicy\\s+(\\S+)' | ForEach-Object { $_.Matches[0].Groups[1].Value } | Select-Object -First 1); if (-not [string]::IsNullOrWhiteSpace($cur)) { Set-Content -LiteralPath $bp -Value $cur.Trim() -Encoding UTF8 -Force } }",
+      "$bRoot = if (Get-Command -Name 'Get-KaanUnifiedBackupRoot' -ErrorAction SilentlyContinue) { Get-KaanUnifiedBackupRoot } else { Join-Path $env:LocalAppData 'winutil\\backups' }; $bp = Join-Path $bRoot 'WPFFeatureDisableLegacyRecovery.txt'; $bd = Split-Path -Parent $bp; if (-not (Test-Path -LiteralPath $bd)) { New-Item -Path $bd -ItemType Directory -Force | Out-Null }; if (-not (Test-Path -LiteralPath $bp)) { $cur = (bcdedit /enum '{current}' 2>$null | Select-String -Pattern 'bootmenupolicy\\s+(\\S+)' | ForEach-Object { $_.Matches[0].Groups[1].Value } | Select-Object -First 1); if (-not [string]::IsNullOrWhiteSpace($cur)) { Set-Content -LiteralPath $bp -Value $cur.Trim() -Encoding UTF8 -Force } }",
       "bcdedit /set bootmenupolicy standard"
     ],
     "UndoScript": [
       "bcdedit /set bootmenupolicy legacy",
-      "$bp = Join-Path $env:LocalAppData 'winutil\\backups\\WPFFeatureDisableLegacyRecovery.txt'; if (Test-Path -LiteralPath $bp) { $prev = (Get-Content -LiteralPath $bp -Raw -Encoding UTF8).Trim(); if ($prev -in @('standard','legacy')) { bcdedit /set bootmenupolicy $prev | Out-Null }; Remove-Item -LiteralPath $bp -Force -ErrorAction SilentlyContinue }"
+      "$bRoot = if (Get-Command -Name 'Get-KaanUnifiedBackupRoot' -ErrorAction SilentlyContinue) { Get-KaanUnifiedBackupRoot } else { Join-Path $env:LocalAppData 'winutil\\backups' }; $bp = Join-Path $bRoot 'WPFFeatureDisableLegacyRecovery.txt'; if (-not (Test-Path -LiteralPath $bp)) { $legacyBp = Join-Path $env:LocalAppData 'winutil\\backups\\WPFFeatureDisableLegacyRecovery.txt'; if (Test-Path -LiteralPath $legacyBp) { $bp = $legacyBp } }; if (Test-Path -LiteralPath $bp) { $prev = (Get-Content -LiteralPath $bp -Raw -Encoding UTF8).Trim(); if ($prev -in @('standard','legacy')) { bcdedit /set bootmenupolicy $prev | Out-Null }; Remove-Item -LiteralPath $bp -Force -ErrorAction SilentlyContinue }"
     ],
     "Order": "9"
   },
@@ -195,6 +195,16 @@
     "ButtonWidth": "300",
     "function": "Invoke-WPFFixesWinget",
     "Order": "4"
+  },
+  "WPFFixesIconCache": {
+    "Content": "Simge ve Önbellek Onarımı (Icon + D3D)",
+    "Description": "Bozulan masaustu/gorev cubugu simgelerini, kucuk resim (thumbnail) veritabanini ve DirectX golgelendirici (D3DSCache) onbellegini temizleyip Gezgin'i yeniler.",
+    "category": "02__Sistem Onarımları ve Hızlı Düzeltmeler",
+    "panel": "1",
+    "Type": "Button",
+    "ButtonWidth": "300",
+    "function": "Invoke-WPFFixesIconCache",
+    "Order": "5"
   },
   "WPFPanelComputer": {
     "Content": "Bilgisayar Yönetimi",

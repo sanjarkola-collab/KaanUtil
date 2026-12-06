@@ -1,9 +1,9 @@
 ﻿Function Invoke-WinUtilSponsors {
     $contributors = @(
         "Kaan (Lead Developer & Architect)",
-        "Antigravity Frontier AI Agent Ecosystem",
+        "Windows PowerShell & WPF Açık Kaynak Ekosistemi",
         "KaanUtil Açık Kaynak Topluluğu",
-        "DeepSeek & GLM AI Intelligence Core"
+        "Türkçe Yerelleştirme ve Donanım Uyumluluğu Katkıcıları"
     )
     return $contributors
 }

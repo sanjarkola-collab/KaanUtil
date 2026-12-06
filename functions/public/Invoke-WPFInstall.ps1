@@ -64,24 +64,32 @@
         $packagesWinget = $packagesSorted['Winget']
         $packagesChoco = $packagesSorted['Choco']
         $packagesScoop = $packagesSorted['Scoop']
+
+        $upstreamTools = @()
+        $hasScoop = $false
+        foreach ($pkg in $PackagesToInstall) {
+            $upstreamRepo = if ($null -ne $pkg.upstream) { [string]$pkg.upstream.repo } else { "" }
+            if ([string]::Equals($upstreamRepo, 'ScoopInstaller/Install', [StringComparison]::OrdinalIgnoreCase)) {
+                $hasScoop = $true
+            } elseif ($null -ne $pkg.upstream -and (-not [string]::IsNullOrWhiteSpace([string]$pkg.upstream.url) -or -not [string]::IsNullOrWhiteSpace($upstreamRepo))) {
+                $hasMgr = $false
+                foreach ($srcField in @('winget', 'choco', 'scoop')) {
+                    $val = [string]$pkg.$srcField
+                    if (-not [string]::IsNullOrWhiteSpace($val) -and $val -ne 'na') { $hasMgr = $true; break }
+                }
+                if (-not $hasMgr) { $upstreamTools += $pkg }
+            }
+        }
+
         # A manager with no list counts as zero; @($null).Count is 1, which inflated every step
-        $totalPackages = 0
+        $totalPackages = @($upstreamTools).Count
         foreach ($managerList in @($packagesWinget, $packagesChoco, $packagesScoop)) {
             if ($null -ne $managerList) { $totalPackages += @($managerList).Count }
         }
         $completedPackages = 0
-        Write-WinUtilLog -Component "Install" -Message "Install package manager split: winget=$(@($packagesWinget).Count), choco=$(@($packagesChoco).Count), scoop=$(@($packagesScoop).Count)"
+        Write-WinUtilLog -Component "Install" -Message "Install package manager split: winget=$(@($packagesWinget).Count), choco=$(@($packagesChoco).Count), scoop=$(@($packagesScoop).Count), upstream=$(@($upstreamTools).Count)"
 
         $results = @()
-
-        # Scoop itself has no winget/choco id; its catalog entry ('scoopinstaller') names the
-        # official installer repository. Matched on that, not on 'Scoop' in the display name,
-        # which also matched apps that merely mention Scoop (UniGetUI).
-        $hasScoop = $false
-        foreach ($pkg in $PackagesToInstall) {
-            $upstreamRepo = if ($null -ne $pkg.upstream) { [string]$pkg.upstream.repo } else { "" }
-            if ([string]::Equals($upstreamRepo, 'ScoopInstaller/Install', [StringComparison]::OrdinalIgnoreCase)) { $hasScoop = $true }
-        }
 
         if ($hasScoop) {
             Step-WinUtilJob -Status "Scoop paket yoneticisi kuruluyor/hazirlaniyor..." -State "Indeterminate"
@@ -145,6 +153,33 @@
             }
             $completedPackages += @($packagesScoop).Count
             Step-WinUtilJob -Status "Installed Scoop packages ($completedPackages/$totalPackages)" -Percent ([int](($completedPackages / $totalPackages) * 100))
+        }
+
+        if (@($upstreamTools).Count -gt 0) {
+            foreach ($upPkg in $upstreamTools) {
+                $pkgLabel = if ([string]::IsNullOrWhiteSpace([string]$upPkg.content)) { "Upstream Tool" } else { [string]$upPkg.content }
+                $position = $completedPackages + 1
+                Step-WinUtilJob -Status "Installing $pkgLabel ($position/$totalPackages)" -Percent ([int](($completedPackages / $totalPackages) * 100))
+                try {
+                    $upOk = Install-KaanUpstreamTool -Entry $upPkg
+                    $results += [pscustomobject]@{
+                        Package  = $pkgLabel
+                        Outcome  = $(if ($upOk) { "Succeeded" } else { "Failed" })
+                        Detail   = $(if ($upOk) { "Upstream betigi basariyla calistirildi." } else { "Upstream kurulumu basarisiz oldu." })
+                        ExitCode = $(if ($upOk) { 0 } else { 1 })
+                    }
+                } catch {
+                    Write-WinUtilLog -Component "Install" -Level "WARN" -Message "Upstream kurulum hatasi ($pkgLabel): $($_.Exception.Message)"
+                    $results += [pscustomobject]@{
+                        Package  = $pkgLabel
+                        Outcome  = "Failed"
+                        Detail   = $_.Exception.Message
+                        ExitCode = 1
+                    }
+                }
+                $completedPackages++
+                Step-WinUtilJob -Status "Installed $pkgLabel ($completedPackages/$totalPackages)" -Percent ([int](($completedPackages / $totalPackages) * 100))
+            }
         }
 
         Complete-WinUtilPackageRun -Action "Install" -Results $results

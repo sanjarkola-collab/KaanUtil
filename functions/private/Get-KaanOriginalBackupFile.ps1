@@ -151,6 +151,135 @@ function Get-KaanTrustedBackupFile {
     return $null
 }
 
+function Get-KaanUnifiedBackupRoot {
+    <#
+    .SYNOPSIS
+        Tum yedekleme ve geri alma modulleri icin tek birlesik yedek kokunu dondurur.
+    .DESCRIPTION
+        Oncelik sirasi:
+          1. Acikca verilen -BackupDirectory parametresi.
+          2. Test/oturum yonlendirmeli $sync.winutildir (*TestDrive* veya varsayilan
+             %LocalAppData%\winutil yolundan farkli bir yol).
+          3. Yonlendirilmis $env:LocalAppData (*TestDrive* veya sistem LocalApplicationData
+             klasorunden farkli).
+          4. Get-KaanBackupRoot (mevcutsa, %ProgramData%\KaanToolbox\backups).
+          5. Varsayilan %ProgramData%\KaanToolbox\backups.
+    .OUTPUTS
+        [string]
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param(
+        [string]$BackupDirectory
+    )
+
+    if (-not [string]::IsNullOrWhiteSpace($BackupDirectory)) {
+        return $BackupDirectory
+    }
+
+    $localAppData = $env:LocalAppData
+    $defaultWinUtilDir = if (-not [string]::IsNullOrWhiteSpace($localAppData)) {
+        Join-Path $localAppData 'winutil'
+    } else {
+        $null
+    }
+
+    $syncWinUtilDir = if ($null -ne $sync -and $sync.winutildir) { [string]$sync.winutildir } else { $null }
+    if (-not [string]::IsNullOrWhiteSpace($syncWinUtilDir)) {
+        $isTestDrive = ($syncWinUtilDir -like '*TestDrive*')
+        $differsFromDefault = $true
+        if (-not [string]::IsNullOrWhiteSpace($defaultWinUtilDir)) {
+            try {
+                $normSync = [System.IO.Path]::GetFullPath($syncWinUtilDir).TrimEnd('\')
+                $normDef = [System.IO.Path]::GetFullPath($defaultWinUtilDir).TrimEnd('\')
+                $differsFromDefault = -not [string]::Equals($normSync, $normDef, [System.StringComparison]::OrdinalIgnoreCase)
+            } catch {
+                $differsFromDefault = -not [string]::Equals($syncWinUtilDir.TrimEnd('\'), $defaultWinUtilDir.TrimEnd('\'), [System.StringComparison]::OrdinalIgnoreCase)
+            }
+        }
+        if ($isTestDrive -or $differsFromDefault) {
+            return (Join-Path $syncWinUtilDir 'backups')
+        }
+    }
+
+    if (-not [string]::IsNullOrWhiteSpace($localAppData)) {
+        $systemLocalAppData = [Environment]::GetFolderPath('LocalApplicationData')
+        $isRedirected = ($localAppData -like '*TestDrive*')
+        if (-not $isRedirected -and -not [string]::IsNullOrWhiteSpace($systemLocalAppData)) {
+            try {
+                $normEnv = [System.IO.Path]::GetFullPath($localAppData).TrimEnd('\')
+                $normSys = [System.IO.Path]::GetFullPath($systemLocalAppData).TrimEnd('\')
+                $isRedirected = -not [string]::Equals($normEnv, $normSys, [System.StringComparison]::OrdinalIgnoreCase)
+            } catch {
+                $isRedirected = -not [string]::Equals($localAppData.TrimEnd('\'), $systemLocalAppData.TrimEnd('\'), [System.StringComparison]::OrdinalIgnoreCase)
+            }
+        }
+        if ($isRedirected) {
+            return (Join-Path $localAppData 'winutil\backups')
+        }
+    }
+
+    if (Get-Command -Name 'Get-KaanBackupRoot' -ErrorAction SilentlyContinue) {
+        $hardenedRoot = Get-KaanBackupRoot
+        if (-not [string]::IsNullOrWhiteSpace($hardenedRoot)) {
+            return $hardenedRoot
+        }
+    }
+
+    return (Join-Path $env:ProgramData 'KaanToolbox\backups')
+}
+
+function Write-KaanAtomicTextFile {
+    <#
+    .SYNOPSIS
+        Gecici dosya + atomik Replace/Move deseniyle metin dosyasi yazar.
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$Path,
+
+        [Parameter(Mandatory = $true)]
+        [AllowEmptyString()]
+        [string]$Content,
+
+        [System.Text.Encoding]$Encoding
+    )
+
+    if ($null -eq $Encoding) {
+        $Encoding = [System.Text.UTF8Encoding]::new($false)
+    }
+
+    $resolvedPath = $Path
+    if ($resolvedPath -match '^[A-Za-z0-9_]{2,}:\\') {
+        $resolvedPath = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($resolvedPath)
+    }
+
+    $parentDir = Split-Path -Parent $resolvedPath
+    if (-not [string]::IsNullOrWhiteSpace($parentDir) -and -not (Test-Path -LiteralPath $parentDir -PathType Container)) {
+        $null = New-Item -Path $parentDir -ItemType Directory -Force -ErrorAction Stop
+    }
+
+    $guid8 = [guid]::NewGuid().ToString('N').Substring(0, 8)
+    $tmpPath = "$resolvedPath.tmp.$PID.$guid8"
+    try {
+        [System.IO.File]::WriteAllText($tmpPath, $Content, $Encoding)
+        if ([System.IO.File]::Exists($resolvedPath)) {
+            [System.IO.File]::Replace($tmpPath, $resolvedPath, [NullString]::Value, $true)
+        } else {
+            [System.IO.File]::Move($tmpPath, $resolvedPath)
+        }
+    } finally {
+        if ([System.IO.File]::Exists($tmpPath)) {
+            try {
+                [System.IO.File]::Delete($tmpPath)
+            } catch {
+                Write-Verbose "Gecici dosya temizlenemedi ($tmpPath): $($_.Exception.Message)"
+            }
+        }
+    }
+}
+
 function Save-KaanTrustedBackupFile {
     <#
     .SYNOPSIS
@@ -175,7 +304,7 @@ function Save-KaanTrustedBackupFile {
         throw "Yedek dizini sertlestirilemedi (standart kullanici yazabilir): $root"
     }
     $path = Join-Path $root $Name
-    [System.IO.File]::WriteAllText($path, $Content, (New-Object System.Text.UTF8Encoding($false)))
+    Write-KaanAtomicTextFile -Path $path -Content $Content -Encoding (New-Object System.Text.UTF8Encoding($false))
 
     if ($Replaces -and -not [string]::Equals([System.IO.Path]::GetFullPath($Replaces.FullName), [System.IO.Path]::GetFullPath($path), [StringComparison]::OrdinalIgnoreCase)) {
         try {

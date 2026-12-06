@@ -26,7 +26,7 @@
     #     istisnasi firlatiyordu
     # Dize anahtar Item(object key)'e gider ve karisiklik ortadan kalkar.
     $options = [ordered]@{
-        '1' = @{ Name = "NextDNS DoH (DoHPolicy=2 / Fallback Acik)"; Enabled = $true; Key = "NextDns" }
+        '1' = @{ Name = "Cloudflare DoH (DoHPolicy=2 / Fallback Acik)"; Enabled = $true; Key = "PublicDns" }
         '2' = @{ Name = "Windows 11 Reklam, Telemetry ve Bing Temizligi"; Enabled = $true; Key = "Debloat" }
         '3' = @{ Name = "Windows 10 Klasik Sag Tik Menusu"; Enabled = $true; Key = "ContextMenu" }
         '4' = @{ Name = "Defender ASR Saldiri Yuzeyi Azaltma (Tier 1 & 2)"; Enabled = $true; Key = "Asr" }
@@ -95,17 +95,18 @@
             }
 
             if ($options['1'].Enabled) {
-                Write-Host "  -> NextDNS DoH ayarlaniyor..." -ForegroundColor Cyan
-                Invoke-KaanBatchStep -Label "NextDNS DoH" -State $state -Body {
-                    Set-KaanNextDnsDoH -Provider "NextDNS" -DoHPolicy 2 -AllowFallbackToUdp $true -DryRun:$sync.DryRun
+                Write-Host "  -> Cloudflare DoH ayarlaniyor..." -ForegroundColor Cyan
+                Invoke-KaanBatchStep -Label "Cloudflare DoH" -State $state -Body {
+                    Set-KaanNextDnsDoH -Provider "Cloudflare" -DoHPolicy 2 -AllowFallbackToUdp $true -DryRun:$sync.DryRun
                 }
             }
             if ($options['2'].Enabled) {
                 Write-Host "  -> Debloat tweakleri uygulaniyor..." -ForegroundColor Cyan
-                $deb = @("DisableTelemetry", "DisableWin11Ads", "DisableBingSearch", "DisableWidgets", "DisableDeliveryOptimization")
+                $deb = @("DisableTelemetry", "DisableWin11Ads", "DisableDeliveryOptimization")
                 foreach ($tw in $deb) {
                     Invoke-KaanBatchStep -Label "Debloat/$tw" -State $state -Body { Invoke-KaanTweak -TweakId $tw -DryRun:$sync.DryRun }.GetNewClosure()
                 }
+                Invoke-KaanBatchStep -Label "Debloat/DisableBingSearch" -State $state -Body { Undo-KaanTweak -TweakId "WPFToggleBingSearch" -DryRun:$sync.DryRun }
             }
             if ($options['3'].Enabled) {
                 Write-Host "  -> Klasik sag tik uygulaniyor..." -ForegroundColor Cyan

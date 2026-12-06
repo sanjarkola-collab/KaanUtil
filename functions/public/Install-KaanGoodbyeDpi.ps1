@@ -21,6 +21,21 @@
 
     $isDryRun = $DryRun -or ($null -ne $sync -and $sync.DryRun -eq $true)
 
+    $isArm64 = ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64') -or ($env:PROCESSOR_ARCHITEW6432 -eq 'ARM64')
+    if (-not $isArm64) {
+        try {
+            if ([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture -eq [System.Runtime.InteropServices.Architecture]::Arm64) {
+                $isArm64 = $true
+            }
+        } catch {
+            Write-Verbose "OSArchitecture kontrolu atlandi: $($_.Exception.Message)"
+        }
+    }
+    if ($isArm64) {
+        Write-KaanUiLog -Level "ERROR" -Component "GoodbyeDPI" -Message "ARM64 mimarisi algilandi: WinDivert cekirdek surucusu ARM64 Windows sistemlerde desteklenmediginden kurulum iptal edildi."
+        return $null
+    }
+
     $release = $null
     if ($null -ne $sync -and $sync.configs -and $sync.configs.goodbyedpi -and $sync.configs.goodbyedpi.Service) {
         $release = $sync.configs.goodbyedpi.Service.release
@@ -120,9 +135,17 @@
 
             # PowerShell 5.1'de varsayilan TLS surumu yetersiz olabilir.
             try {
-                [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+                if (Get-Command -Name 'Set-KaanTlsSecurityProtocol' -ErrorAction SilentlyContinue) {
+                    Set-KaanTlsSecurityProtocol
+                } else {
+                    $tlsProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+                    if ([enum]::GetNames([Net.SecurityProtocolType]) -contains 'Tls13') {
+                        $tlsProtocol = $tlsProtocol -bor [Net.SecurityProtocolType]::Tls13
+                    }
+                    [Net.ServicePointManager]::SecurityProtocol = $tlsProtocol
+                }
             } catch {
-                Write-KaanUiLog -Level "DEBUG" -Component "GoodbyeDPI" -Message "TLS 1.2 zorlanamadi: $($_.Exception.Message)"
+                Write-KaanUiLog -Level "DEBUG" -Component "GoodbyeDPI" -Message "TLS 1.2/1.3 zorlanamadi: $($_.Exception.Message)"
             }
 
             $previousProgress = $ProgressPreference
@@ -204,7 +227,9 @@ function Resolve-KaanDpiArguments {
     #>
     [CmdletBinding()]
     param(
-        [Parameter(Mandatory = $true)][string]$Profile,
+        [Parameter(Mandatory = $true)]
+        [Alias('Profile')]
+        [string]$DpiProfile,
         [string]$DnsBackend
     )
 
@@ -214,16 +239,16 @@ function Resolve-KaanDpiArguments {
     # --- Profil argumanlari ---
     $baseArgs = $null
     $useDnsRedirect = $false
-    if ($cfg -and $cfg.Profiles -and $cfg.Profiles.$Profile) {
-        $baseArgs       = [string]$cfg.Profiles.$Profile.args
-        $useDnsRedirect = ($cfg.Profiles.$Profile.dnsRedirect -eq $true)
+    if ($cfg -and $cfg.Profiles -and $cfg.Profiles.$DpiProfile) {
+        $baseArgs       = [string]$cfg.Profiles.$DpiProfile.args
+        $useDnsRedirect = ($cfg.Profiles.$DpiProfile.dnsRedirect -eq $true)
     }
     if ([string]::IsNullOrWhiteSpace($baseArgs)) {
         # Yapilandirma yuklenemediyse gomulu varsayilanlar. config/goodbyedpi.json Profiles ile
         # BIREBIR ayni olmalidir (pester/dpi-engine.Tests.ps1 denetler): eski kopya TurkTelekom'a
         # '-3 --set-ttl 3', Superonline'a -q ve --fake-gen'siz arguman veriyordu; yapilandirma
         # okunamadiginda kullanici fark etmeden baska bir profille calisiyordu.
-        switch ($Profile) {
+        switch ($DpiProfile) {
             "TurkTelekom"     { $baseArgs = "-5 -q --frag-by-sni"; $useDnsRedirect = $true }
             "TurkNet"         { $baseArgs = "-5 -q --frag-by-sni"; $useDnsRedirect = $true }
             "TurkNetTtl4"     { $baseArgs = "-f 2 -e 2 -q --set-ttl 4 --reverse-frag --max-payload"; $useDnsRedirect = $true }
@@ -245,26 +270,26 @@ function Resolve-KaanDpiArguments {
     # alani > DnsBackends icinde default:true isaretli olan > Quad9.
     if ([string]::IsNullOrWhiteSpace($DnsBackend)) {
         $profileBackend = $null
-        if ($cfg -and $cfg.Profiles -and $cfg.Profiles.$Profile -and $cfg.Profiles.$Profile.dnsBackend) {
-            $profileBackend = [string]$cfg.Profiles.$Profile.dnsBackend
+        if ($cfg -and $cfg.Profiles -and $cfg.Profiles.$DpiProfile -and $cfg.Profiles.$DpiProfile.dnsBackend) {
+            $profileBackend = [string]$cfg.Profiles.$DpiProfile.dnsBackend
         }
         if ($profileBackend) {
             $DnsBackend = $profileBackend
         } elseif ($cfg -and $cfg.DnsBackends) {
             $defaultBackend = $cfg.DnsBackends.PSObject.Properties |
                 Where-Object { $_.Value.default -eq $true } | Select-Object -First 1
-            $DnsBackend = if ($defaultBackend) { $defaultBackend.Name } else { "NextDNS" }
+            $DnsBackend = if ($defaultBackend) { $defaultBackend.Name } else { "Quad9" }
         } else {
-            $DnsBackend = "NextDNS"
+            $DnsBackend = "Quad9"
         }
     }
 
     if ($useDnsRedirect -and $DnsBackend -ne "None") {
         $backend = $null
         if ($cfg -and $cfg.DnsBackends -and $cfg.DnsBackends.$DnsBackend) { $backend = $cfg.DnsBackends.$DnsBackend }
-        $v4   = if ($backend -and $backend.ipv4) { [string]$backend.ipv4 } else { "45.90.28.0" }
-        $v6   = if ($backend -and $backend.ipv6) { [string]$backend.ipv6 } else { "2a07:a8c0::23:eaec" }
-        $port = if ($backend -and $backend.port) { [int]$backend.port }    else { 53 }
+        $v4   = if ($backend -and $backend.ipv4) { [string]$backend.ipv4 } else { "9.9.9.9" }
+        $v6   = if ($backend -and $backend.ipv6) { [string]$backend.ipv6 } else { "2620:fe::fe" }
+        $port = if ($backend -and $backend.port) { [int]$backend.port }    else { 9953 }
         $baseArgs = "$baseArgs --dns-addr $v4 --dns-port $port --dnsv6-addr $v6 --dnsv6-port $port"
     }
 
@@ -322,9 +347,10 @@ function Install-KaanGoodbyeDpi {
         [ValidateSet("TurkTelekom","TurkNet","TurkNetTtl4","Superonline","SuperonlineAlt2",
                      "SuperonlineAlt4","Vodafone","Millenicom","Kablonet","TurkiyeGenel",
                      "Aggressive","Minimal","Auto-Select")]
-        [string]$Profile = "TurkiyeGenel",
+        [Alias('Profile')]
+        [string]$DpiProfile = "TurkiyeGenel",
 
-        [ValidateSet("NextDNS","Cloudflare","Quad9","None")]
+        [ValidateSet("Quad9","Cloudflare","AdGuard","None")]
         [string]$DnsBackend,
 
         [switch]$EnableVpnGuard,
@@ -332,30 +358,45 @@ function Install-KaanGoodbyeDpi {
         [switch]$DryRun
     )
 
+    $isArm64 = ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64') -or ($env:PROCESSOR_ARCHITEW6432 -eq 'ARM64')
+    if (-not $isArm64) {
+        try {
+            if ([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture -eq [System.Runtime.InteropServices.Architecture]::Arm64) {
+                $isArm64 = $true
+            }
+        } catch {
+            Write-Verbose "OSArchitecture kontrolu atlandi: $($_.Exception.Message)"
+        }
+    }
+    if ($isArm64) {
+        Write-KaanUiLog -Level "ERROR" -Component "GoodbyeDPI" -Message "ARM64 mimarisi algilandi: GoodbyeDPI / WinDivert cekirdek surucusu ARM64 sistemlerde desteklenmediginden kurulum iptal edildi."
+        return $false
+    }
+
     $isDryRun    = $DryRun -or ($null -ne $sync -and $sync.DryRun -eq $true)
     $svcCfg      = if ($null -ne $sync -and $sync.configs -and $sync.configs.goodbyedpi) { $sync.configs.goodbyedpi.Service } else { $null }
     $serviceName = if ($svcCfg -and $svcCfg.name) { [string]$svcCfg.name } else { "GoodbyeDPI_KaanSuite" }
     $displayName = if ($svcCfg -and $svcCfg.displayName) { [string]$svcCfg.displayName } else { "Kaan Windows Toolbox - GoodbyeDPI (Turkiye)" }
     $installDir  = if ($svcCfg -and $svcCfg.installDir) { [string]$svcCfg.installDir } else { "$env:ProgramData\KaanToolbox\GoodbyeDPI" }
 
-    if ($Profile -eq "Auto-Select") {
+    if ($DpiProfile -eq "Auto-Select") {
         $bench = if (Get-Command -Name Invoke-KaanAutoDpiBenchmark -ErrorAction SilentlyContinue) {
             Invoke-KaanAutoDpiBenchmark -DryRun:$isDryRun
         } else { $null }
 
         if ($bench -and $bench.Winner -and $bench.Winner.Profile) {
-            $Profile = $bench.Winner.Profile
-            Write-KaanUiLog -Level "SUCCESS" -Component "GoodbyeDPI" -Message ("Auto-DPI Benchmark kazanan: {0} ({1}ms, split: {2}) -> profil '{3}'" -f $bench.Winner.Name, $bench.Winner.LatencyMs, $bench.Winner.SplitParam, $Profile)
+            $DpiProfile = $bench.Winner.Profile
+            Write-KaanUiLog -Level "SUCCESS" -Component "GoodbyeDPI" -Message ("Auto-DPI Benchmark kazanan: {0} ({1}ms, split: {2}) -> profil '{3}'" -f $bench.Winner.Name, $bench.Winner.LatencyMs, $bench.Winner.SplitParam, $DpiProfile)
         } else {
             $detected = Get-KaanIspProfile
-            $Profile  = $detected.Profile
-            Write-KaanUiLog -Level "SUCCESS" -Component "GoodbyeDPI" -Message ("Otomatik ISS tespiti: {0} -> profil '{1}' ({2})" -f $detected.Isp, $Profile, $detected.Method)
+            $DpiProfile = $detected.Profile
+            Write-KaanUiLog -Level "SUCCESS" -Component "GoodbyeDPI" -Message ("Otomatik ISS tespiti: {0} -> profil '{1}' ({2})" -f $detected.Isp, $DpiProfile, $detected.Method)
         }
     }
 
-    Write-KaanUiLog -Level "INFO" -Component "GoodbyeDPI" -Message "Kurulum basliyor (Profil: $Profile, DNS: $DnsBackend)..."
+    Write-KaanUiLog -Level "INFO" -Component "GoodbyeDPI" -Message "Kurulum basliyor (Profil: $DpiProfile, DNS: $DnsBackend)..."
 
-    $dpiArgs = Resolve-KaanDpiArguments -Profile $Profile -DnsBackend $DnsBackend
+    $dpiArgs = Resolve-KaanDpiArguments -DpiProfile $DpiProfile -DnsBackend $DnsBackend
     if (-not $dpiArgs) { return $false }
 
     if ($UseBlacklist) {
@@ -412,7 +453,7 @@ function Install-KaanGoodbyeDpi {
             throw "Servis kaydedildi ancak calisir duruma gecmedi (durum: $($svc.Status))."
         }
 
-        Write-KaanUiLog -Level "SUCCESS" -Component "GoodbyeDPI" -Message "GoodbyeDPI servisi calisiyor. Profil: $Profile"
+        Write-KaanUiLog -Level "SUCCESS" -Component "GoodbyeDPI" -Message "GoodbyeDPI servisi calisiyor. Profil: $DpiProfile"
 
         # --- 5. VPN Guard (K-04: artik gercek) ---
         if ($EnableVpnGuard) {
@@ -426,7 +467,7 @@ function Install-KaanGoodbyeDpi {
         try {
             $statePath = Join-Path $installDir "kaan-dpi-state.json"
             [pscustomobject]@{
-                Profile     = $Profile
+                Profile     = $DpiProfile
                 DnsBackend  = $DnsBackend
                 Arguments   = $dpiArgs
                 ServiceName = $serviceName

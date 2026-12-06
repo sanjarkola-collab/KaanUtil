@@ -50,7 +50,7 @@
                 if (-not [string]::IsNullOrWhiteSpace([string]$package.scoop) -and $package.scoop -ne "na") {
                     Add-WinUtilPackageId -Target $packagesScoop -PackageId $package.scoop
                 } elseif (-not [string]::IsNullOrWhiteSpace([string]$package.choco) -and $package.choco -ne "na") {
-                    Add-WinUtilPackageId -Target $packagesScoop -PackageId $package.choco
+                    Add-WinUtilPackageId -Target $packagesChoco -PackageId $package.choco
                 } else {
                     Add-WinUtilPackageId -Target $packagesWinget -PackageId $package.winget
                 }

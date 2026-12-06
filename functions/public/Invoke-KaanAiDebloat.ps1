@@ -11,7 +11,7 @@
         Onceki surum her degeri dogrudan Set-KaanRegistry ile yaziyordu;
         Set-KaanRegistry hicbir yedek almadigi icin geri alma tarafi elle
         yazilmis kismi bir listeye mahkumdu ve yazilan ~30 degerin cogu
-        geri alinamiyordu (Kural 4 ihlali).
+        geri alinamiyordu.
     .PARAMETER DisableRecall
         Windows AI / Recall anlik goruntu ve veri analizi ilkelerini kapatir.
     .PARAMETER DisableCopilot

@@ -26,8 +26,8 @@
         Write-Host $dpiStatus -ForegroundColor $dpiColor
         Write-Host "-----------------------------------------------------------------------------------" -ForegroundColor DarkGray
 
-        Write-Host "  [1] NextDNS DoH Etkinleştir (DoHPolicy=2 / Fallback AÇIK - Önerilen)" -ForegroundColor White
-        Write-Host "  [2] NextDNS DoH Sıkı Mod (DoHPolicy=3 / Fallback KAPALI / Sıkı Şifreleme)" -ForegroundColor White
+        Write-Host "  [1] NextDNS DoH Etkinleştir (Profil ID ile - DoHPolicy=2 / Fallback AÇIK)" -ForegroundColor White
+        Write-Host "  [2] NextDNS DoH Sıkı Mod (Profil ID ile - DoHPolicy=3 / Fallback KAPALI)" -ForegroundColor White
         Write-Host "  [3] Cloudflare DNS (1.1.1.1 DoH) Etkinleştir" -ForegroundColor White
         Write-Host "  [4] Quad9 Güvenli DNS (9.9.9.9 DoH) Etkinleştir" -ForegroundColor White
         Write-Host "  [5] Özel NextDNS Profil ID'si ile DoH Kur" -ForegroundColor White
@@ -51,11 +51,37 @@
         switch ($choice) {
             "0" { return }
             "1" {
-                Set-KaanNextDnsDoH -Provider "NextDNS" -DoHPolicy 2 -AllowFallbackToUdp $true -StrictNoLeak:$false -SaveState -DryRun:$sync.DryRun
+                $nextDnsId = $env:KAANUTIL_NEXTDNS_PROFILE_ID
+                if ([string]::IsNullOrWhiteSpace($nextDnsId)) {
+                    $nextDnsId = Read-Host "  NextDNS Profil ID'nizi girin (orn: a1b2c3)"
+                }
+                if ([string]::IsNullOrWhiteSpace($nextDnsId)) {
+                    Write-Host "  Profil ID girilmedi; islem iptal edildi." -ForegroundColor Yellow
+                } else {
+                    $trimmedId = $nextDnsId.Trim()
+                    if ($trimmedId -notmatch '^[A-Za-z0-9_-]{1,64}$') {
+                        Write-Host "  Gecersiz NextDNS Profil ID: '$trimmedId'. Yalnizca harf, rakam, '-' ve '_' kullanilabilir." -ForegroundColor Yellow
+                    } else {
+                        Set-KaanNextDnsDoH -Provider "NextDNS" -ProfileId $trimmedId -DoHPolicy 2 -AllowFallbackToUdp $true -StrictNoLeak:$false -SaveState -DryRun:$sync.DryRun
+                    }
+                }
                 Read-Host "`n  Devam etmek için ENTER'a basın..."
             }
             "2" {
-                Set-KaanNextDnsDoH -Provider "NextDNS" -DoHPolicy 3 -AllowFallbackToUdp $false -StrictNoLeak -SaveState -DryRun:$sync.DryRun
+                $nextDnsId = $env:KAANUTIL_NEXTDNS_PROFILE_ID
+                if ([string]::IsNullOrWhiteSpace($nextDnsId)) {
+                    $nextDnsId = Read-Host "  NextDNS Profil ID'nizi girin (orn: a1b2c3)"
+                }
+                if ([string]::IsNullOrWhiteSpace($nextDnsId)) {
+                    Write-Host "  Profil ID girilmedi; islem iptal edildi." -ForegroundColor Yellow
+                } else {
+                    $trimmedId = $nextDnsId.Trim()
+                    if ($trimmedId -notmatch '^[A-Za-z0-9_-]{1,64}$') {
+                        Write-Host "  Gecersiz NextDNS Profil ID: '$trimmedId'. Yalnizca harf, rakam, '-' ve '_' kullanilabilir." -ForegroundColor Yellow
+                    } else {
+                        Set-KaanNextDnsDoH -Provider "NextDNS" -ProfileId $trimmedId -DoHPolicy 3 -AllowFallbackToUdp $false -StrictNoLeak -SaveState -DryRun:$sync.DryRun
+                    }
+                }
                 Read-Host "`n  Devam etmek için ENTER'a basın..."
             }
             "3" {

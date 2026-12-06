@@ -327,7 +327,7 @@
     $failedCount = 0
 
     # ---- 1. AsAMA: yalniz OKU, hicbir sey degistirme -------------------------
-    # Kural 4: geri alma kaydi diske yazilmadan sisteme DOKUNULMAZ. Onceki surum
+    # Geri alma guvenligi: geri alma kaydi diske yazilmadan sisteme DOKUNULMAZ. Onceki surum
     # her adaptoru okuyup ANINDA degistiriyor, kaydi ise dongu BITTIKTEN SONRA
     # yaziyordu; Save-KaanNetworkStateFile basarisiz olursa (disk dolu, yetki, gecersiz
     # yol) veya surec dongu ortasinda olursa adaptorler DEGISMIS ama geri alma

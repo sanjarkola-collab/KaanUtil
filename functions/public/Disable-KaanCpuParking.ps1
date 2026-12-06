@@ -26,7 +26,8 @@
     [CmdletBinding()]
     param(
         [switch]$ApplyToBattery,
-        [switch]$DryRun
+        [switch]$DryRun,
+        [psobject]$SystemProfile
     )
 
     $isDryRun = $DryRun -or ($null -ne $sync -and $sync.DryRun -eq $true)
@@ -41,27 +42,98 @@
     # ---------- Guc plani ayar GUID'leri (takma ad DEGIL - ham GUID) ----------
     $SUB_PROCESSOR = '54533251-82be-4824-96c1-47b60b740d00'
 
-    # CPU Mimarisi Otomatik Tespiti (AMD 3D V-Cache vs Intel Hibrit P/E vs Standart)
-    $cpuInfo = Get-KaanCachedCimInstance -ClassName 'Win32_Processor' -ErrorAction SilentlyContinue | Select-Object -First 1
-    $cpuName = if ($cpuInfo -and $cpuInfo.Name) { $cpuInfo.Name.Trim() } else { "Unknown CPU" }
+    # CPU Mimarisi Otomatik Tespiti (AMD 3D V-Cache vs Intel Hibrit P/E vs Non-HT E-Core vs Standart)
+    $sysProfile = $SystemProfile
+    if ($null -eq $sysProfile -and (Get-Command -Name 'Get-KaanSystemProfile' -ErrorAction SilentlyContinue)) {
+        try { $sysProfile = Get-KaanSystemProfile } catch { $sysProfile = $null }
+    }
+    $cpuInfo = if (Get-Command -Name 'Get-KaanCachedCimInstance' -ErrorAction SilentlyContinue) {
+        Get-KaanCachedCimInstance -ClassName 'Win32_Processor' -ErrorAction SilentlyContinue | Select-Object -First 1
+    } else {
+        $null
+    }
+
+    $useSysProfileCpu = ($null -ne $SystemProfile -and $null -ne $SystemProfile.CPU)
+    if (-not $useSysProfileCpu -and ($null -eq $cpuInfo -or [string]::IsNullOrWhiteSpace([string]$cpuInfo.Name)) -and $null -ne $sysProfile -and $null -ne $sysProfile.CPU) {
+        $useSysProfileCpu = $true
+    }
+
+    if ($useSysProfileCpu) {
+        $cpuName = if ($sysProfile.CPU.Name) { [string]$sysProfile.CPU.Name.Trim() } else { "Unknown CPU" }
+        $coreCount = if ($null -ne $sysProfile.CPU.Cores) { [int]$sysProfile.CPU.Cores } else { 0 }
+        $logicalCount = if ($null -ne $sysProfile.CPU.LogicalProcessors) { [int]$sysProfile.CPU.LogicalProcessors } else { $coreCount }
+    } else {
+        $cpuName = if ($cpuInfo -and $cpuInfo.Name) { [string]$cpuInfo.Name.Trim() } else { "Unknown CPU" }
+        $coreCount = if ($cpuInfo -and $null -ne $cpuInfo.NumberOfCores) { [int]$cpuInfo.NumberOfCores } else { 0 }
+        $logicalCount = if ($cpuInfo -and $null -ne $cpuInfo.NumberOfLogicalProcessors) { [int]$cpuInfo.NumberOfLogicalProcessors } else { $coreCount }
+    }
+
+    $profileMatchesCpu = ($null -ne $sysProfile -and $null -ne $sysProfile.CPU -and (
+        $useSysProfileCpu -or [string]::Equals([string]$sysProfile.CPU.Name, $cpuName, [System.StringComparison]::OrdinalIgnoreCase)
+    ))
+
     $isAmdX3dDualCcd = $false
     $isIntelHybrid = $false
+    $isNonHtEcore = ($cpuName -match '\bN(?:95|97|100|150|200|250|300|305)\b') -or ($profileMatchesCpu -and $sysProfile.CPU.IsNonHtHybrid -eq $true)
 
-    if ($cpuName -match "AMD" -and ($cpuName -match "X3D|3D") -and [int]$cpuInfo.NumberOfCores -gt 8) {
-        # Ryzen 9 7900X3D / 7950X3D: 1 CCD V-Cache + 1 CCD Frequency
+    if ($cpuName -match "AMD" -and ($cpuName -match "X3D|3D") -and $coreCount -gt 8) {
+        # Ryzen 9 7900X3D / 7950X3D / 9900X3D / 9950X3D: 1 CCD V-Cache + 1 CCD Frequency
         # Tum cekirdekleri koru korune acmak cross-CCD cache bouncing ve latency yaratir.
         $isAmdX3dDualCcd = $true
         Write-KaanUiLog -Level "INFO" -Component "Power" -Message "AMD 3D V-Cache (Dual CCD) algilandi: CCD0 (V-Cache) unpark (%100) edildi, CCD1 park korundu, thread affinitesi CCD0 V-Cache icin HeteroPolicy 2 olarak yapilandirildi."
-    } elseif ($cpuName -match "Intel" -and ($cpuName -match "i[579]-(1[234]|2[0-9])[0-9]{3}|Ultra" -or ([int]$cpuInfo.NumberOfLogicalProcessors -ne ([int]$cpuInfo.NumberOfCores * 2) -and [int]$cpuInfo.NumberOfLogicalProcessors -gt [int]$cpuInfo.NumberOfCores))) {
+    } elseif ($isNonHtEcore) {
+        $isIntelHybrid = $false
+        Write-KaanUiLog -Level "INFO" -Component "Power" -Message "Intel E-core / HT olmayan mimari ($cpuName) algilandi: HeteroPolicy/SchedPolicy atandi olmadan yalniz temel parklama ayarlari uygulanacak."
+    } elseif ($cpuName -match "Intel" -and ($cpuName -match "i[579]-(1[234]|2[0-9])[0-9]{3}|Ultra" -or ($logicalCount -ne ($coreCount * 2) -and $logicalCount -gt $coreCount))) {
         $isIntelHybrid = $true
         Write-KaanUiLog -Level "INFO" -Component "Power" -Message "Intel Hibrit Mimari (P/E-Core) algilandi: On plan uygulamalari icin P-Core onceliklendirmesi (HeteroPolicy 2) yapilandiriliyor."
     }
 
+    if ($isAmdX3dDualCcd) {
+        $balancedGuid = '381b4222-f694-41f0-9685-ff5bb260df2e'
+        $activeSchemeRes = Invoke-KaanNativeTool -FilePath $powercfg -Arguments @('/getactivescheme') -Component "Power" -What "powercfg /getactivescheme"
+        if ($activeSchemeRes.Success -and $activeSchemeRes.Output -notmatch [regex]::Escape($balancedGuid)) {
+            Write-KaanUiLog -Level "WARN" -Component "Power" -Message "AMD Dual-CCD X3D sistemde etkin guc plani 'Balanced' (Dengeli) degil; cekirdek park etme sagligi icin Balanced planina geciliyor."
+            $null = Invoke-KaanNativeTool -FilePath $powercfg -Arguments @('-setactive', $balancedGuid) -Component "Power" -What "AMD X3D Balanced guc plani" -DryRun:$isDryRun
+        }
+
+        $has3dVCacheSvc = $false
+        if ($profileMatchesCpu -and $null -ne $sysProfile.CPU.HasAmd3dVCacheDriver) {
+            $has3dVCacheSvc = [bool]$sysProfile.CPU.HasAmd3dVCacheDriver
+        } else {
+            try {
+                if ($null -ne (Get-Service -Name 'amd3dvcache' -ErrorAction SilentlyContinue)) {
+                    $has3dVCacheSvc = $true
+                }
+            } catch {
+                $has3dVCacheSvc = $false
+            }
+        }
+        if (-not $has3dVCacheSvc) {
+            Write-KaanUiLog -Level "WARN" -Component "Power" -Message "AMD Dual-CCD X3D sistemde 'amd3dvcache' servisi bulunamadi; AMD Chipset surucusunun kurulu oldugunu dogrulayin."
+        }
+
+        $hasGameBar = $false
+        try {
+            if (Get-Command -Name 'Import-KaanAppxCompatModule' -ErrorAction SilentlyContinue) {
+                Import-KaanAppxCompatModule
+            }
+            if (Get-Command -Name 'Get-AppxPackage' -ErrorAction SilentlyContinue) {
+                $gameBarPkg = Get-AppxPackage -Name 'Microsoft.XboxGamingOverlay' -ErrorAction SilentlyContinue
+                if ($null -ne $gameBarPkg) { $hasGameBar = $true }
+            }
+        } catch {
+            $hasGameBar = $false
+        }
+        if (-not $hasGameBar) {
+            Write-KaanUiLog -Level "WARN" -Component "Power" -Message "AMD Dual-CCD X3D cekirdek yonlendirmesi icin gereken 'Microsoft.XboxGamingOverlay' (Xbox Game Bar) bulunamadi."
+        }
+    }
+
     # Windows 11 24H2 (Build >= 26100) scheduler farkindaligi notu:
-    #   Win32PrioritySeparation, SystemResponsiveness ve NetworkThrottlingIndex
-    #   degerlerine bu fonksiyon DOKUNMAZ. Her birinin kendine ait CrysisTweak
-    #   acma/kapama dugmesi vardir (WPFTweaksWin32PrioritySeparation,
-    #   WPFTweaksMmcssResponsiveness, WPFTweaksTcpNoDelayThrottling) ve bu
+    #   Win32PrioritySeparation ve SystemResponsiveness degerlerine bu fonksiyon
+    #   DOKUNMAZ. Her birinin kendine ait CrysisTweak acma/kapama dugmesi vardir
+    #   (WPFTweaksWin32PrioritySeparation, WPFTweaksMmcssResponsiveness) ve bu
     #   dugmeler kendi yedek/geri-alma (PolicyBundle) yolunu kullanir. Burada
     #   ayni degerleri Invoke-SetDWordWithBackup ile ikinci kez yazmak,
     #   kullanicinin ayar dugmesini geri aldiginda CPU parking tarafindan
@@ -70,7 +142,7 @@
     $buildNumber = if ($cv -and $cv.CurrentBuildNumber) { [int]$cv.CurrentBuildNumber } else { [Environment]::OSVersion.Version.Build }
     $isWin11_24H2 = ($buildNumber -ge 26100)
     if ($isWin11_24H2) {
-        Write-KaanUiLog -Level "INFO" -Component "Power" -Message "Windows 11 24H2 (Build $buildNumber) algilandi. Win32PrioritySeparation / SystemResponsiveness / NetworkThrottlingIndex ayrı CrysisTweak dügmeleri tarafından yönetilir; bu işlev dokunmuyor."
+        Write-KaanUiLog -Level "INFO" -Component "Power" -Message "Windows 11 24H2 (Build $buildNumber) algilandi. Win32PrioritySeparation / SystemResponsiveness ayrı CrysisTweak dügmeleri tarafından yönetilir; bu işlev dokunmuyor."
     }
 
 
@@ -113,7 +185,15 @@
     $applyDc = (-not $isMobile) -or $ApplyToBattery
 
     # ---------- 2. Guc plani yedegi (Kural 1) ----------
-    $backupDir = if ($sync -and $sync.winutildir) { Join-Path $sync.winutildir "backups" } else { "$env:ProgramData\KaanToolbox\backups" }
+    $backupDir = if (Get-Command -Name 'Get-KaanUnifiedBackupRoot' -ErrorAction SilentlyContinue) {
+        Get-KaanUnifiedBackupRoot
+    } elseif ($sync -and $sync.winutildir) {
+        Join-Path $sync.winutildir "backups"
+    } elseif (-not [string]::IsNullOrWhiteSpace($env:LocalAppData)) {
+        Join-Path $env:LocalAppData "winutil\backups"
+    } else {
+        "$env:ProgramData\KaanToolbox\backups"
+    }
     $timestamp = Get-Date -Format "yyyyMMdd_HHmmss"
     $backupPow = Join-Path $backupDir "PowerScheme_$timestamp.pow"
 

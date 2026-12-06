@@ -69,7 +69,7 @@ function Set-KaanPolicyBundle {
     .SYNOPSIS
         Bir kayit defteri degeri demetini, ONCEKI DURUMU YEDEKLEYEREK uygular.
     .DESCRIPTION
-        Kural 4 (%100 Durumsal Geri Alma) icin ortak altyapi. Her demet
+        %100 Durumsal Geri Alma icin ortak altyapi. Her demet
         C:\ProgramData\KaanToolbox\backups\Policy_<Ad>_<zaman>.json altina
         ONCEKI degerleriyle yazilir; deger hic yoksa '__ABSENT__' isaretlenir,
         boylece geri alma sifira degil GERCEK ORIJINAL duruma doner.
@@ -121,7 +121,7 @@ function Set-KaanPolicyBundle {
     }
 
     try {
-        # KRITIK (Kural 4): Ayni demet IKINCI kez uygulanirsa, o anda okunan
+        # KRITIK: Ayni demet IKINCI kez uygulanirsa, o anda okunan
         # "onceki" degerler ARTIK BIZIM YAZDIGIMIZ degerlerdir. Yeni bir yedek
         # yazmak, gercek Windows orijinalini iceren ilk yedegin uzerine daha
         # yeni bir dosya koyar; Restore en yeniyi sectigi icin geri alma
@@ -356,7 +356,7 @@ function Restore-KaanPolicyBundle {
 function Get-KaanBackupRoot {
     <#
     .SYNOPSIS
-        Yedek dizinini dondurur (Kural 4: C:\ProgramData\KaanToolbox\backups).
+        Yedek dizinini dondurur (C:\ProgramData\KaanToolbox\backups).
     .DESCRIPTION
         Bu yedekler yonetici haklariyla geri yuklenir (kayit defteri yolu ve degeri, SDDL, RSS),
         bu yuzden standart kullanicinin yazabildigi %LocalAppData%\winutil altinda tutulmaz.
@@ -428,17 +428,15 @@ function Set-KaanMmcssResponsiveness {
 function Set-KaanCopilotState {
     <#
     .SYNOPSIS
-        Windows Copilot'u politika + gorev cubugu + Appx duzeyinde kapatir.
+        Windows Copilot'u politika + gorev cubugu dugmesi duzeyinde kapatir.
     .NOTES
         TurnOffWindowsCopilot HEM HKLM HEM HKCU altina yazilmalidir; yalniz HKLM
         yetersiz raporlanmistir (privacy.sexy windows.yaml notu).
-        Win11 24H2'de Copilot bagimsiz bir Store uygulamasina donustugu icin
-        politika TEK BASINA yeterli degildir - Appx de kaldirilir.
+        Microsoft.Copilot Appx paketi AppX sekmesi (config/appx.json) tarafindan tek elden yonetilir.
     #>
     [CmdletBinding()]
     param([switch]$Undo, [switch]$DryRun)
 
-    $isDryRun = $DryRun -or ($null -ne $sync -and $sync.DryRun -eq $true)
     $values = @(
         @{ Path = "HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsCopilot"; Name = "TurnOffWindowsCopilot"; Type = "DWord"; Value = 1 },
         @{ Path = "HKCU:\SOFTWARE\Policies\Microsoft\Windows\WindowsCopilot"; Name = "TurnOffWindowsCopilot"; Type = "DWord"; Value = 1 },
@@ -455,24 +453,10 @@ function Set-KaanCopilotState {
     }
 
     $applied = Set-KaanPolicyBundle -BundleName "Copilot" -Component "AiDebloat" -Values $values -DryRun:$DryRun
-    if (-not $applied) { return $false }
-
-    if ($isDryRun) {
-        Write-KaanUiLog -Level "INFO" -Component "AiDebloat" -Message "[DryRun] Microsoft.Copilot Appx paketi kaldirilacak."
-        return $true
+    if ($applied) {
+        Write-KaanUiLog -Level "INFO" -Component "AiDebloat" -Message "Copilot ilke ve gorev cubugu ayarlari uygulandi (Microsoft.Copilot Appx paketi AppX sekmesinden yonetilir)."
     }
-    try {
-        $pkg = Get-AppxPackage -Name "Microsoft.Copilot" -ErrorAction SilentlyContinue
-        if ($pkg) {
-            $pkg | Remove-AppxPackage -ErrorAction Stop
-            Write-KaanUiLog -Level "SUCCESS" -Component "AiDebloat" -Message "Microsoft.Copilot uygulamasi kaldirildi."
-        } else {
-            Write-KaanUiLog -Level "INFO" -Component "AiDebloat" -Message "Microsoft.Copilot paketi zaten kurulu degil."
-        }
-    } catch {
-        Write-KaanUiLog -Level "WARN" -Component "AiDebloat" -Message "Copilot uygulamasi kaldirilamadi (politika yine de uygulandi): $($_.Exception.Message)"
-    }
-    return $true
+    return $applied
 }
 
 
@@ -553,11 +537,11 @@ function Set-KaanAppAiFeatureState {
 function Set-KaanWindowsAdsState {
     <#
     .SYNOPSIS
-        OFGB'nin temizledigi 16 reklam/oneri degerinin tamamini uygular.
+        OFGB'nin temizledigi 14 reklam/oneri degerinin tamamini uygular.
     .NOTES
         DIKKAT - DisableSearchBoxSuggestions TERS MANTIKLIDIR: 1 = kapali.
         Diger tum degerlerde 0 = kapali.
-        Kaynak: OFGB MainWindow.xaml.cs (13 kullanici + 3 yonetici degeri)
+        Kaynak: OFGB MainWindow.xaml.cs (13 kullanici + 1 yonetici degeri)
     #>
     [CmdletBinding()]
     param([switch]$Undo, [switch]$DryRun)
@@ -575,16 +559,10 @@ function Set-KaanWindowsAdsState {
         @{ Path = $cdm; Name = "SubscribedContent-338389Enabled";  Type = "DWord"; Value = 0 },
         @{ Path = $cdm; Name = "SubscribedContent-310093Enabled";  Type = "DWord"; Value = 0 },
         @{ Path = "HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\UserProfileEngagement"; Name = "ScoobeSystemSettingEnabled"; Type = "DWord"; Value = 0 },
-        @{ Path = "HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\AdvertisingInfo"; Name = "Enabled"; Type = "DWord"; Value = 0 },
-        @{ Path = "HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Privacy"; Name = "TailoredExperiencesWithDiagnosticDataEnabled"; Type = "DWord"; Value = 0 },
         @{ Path = "HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Notifications\Settings\Windows.ActionCenter.SmartOptOut"; Name = "Enabled"; Type = "DWord"; Value = 0 },
         @{ Path = "HKCU:\SOFTWARE\Policies\Microsoft\Windows\Explorer"; Name = "DisableSearchBoxSuggestions"; Type = "DWord"; Value = 1 },
-        @{ Path = "HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Search"; Name = "BingSearchEnabled"; Type = "DWord"; Value = 0 },
         @{ Path = "HKCU:\SOFTWARE\Policies\Microsoft\Edge"; Name = "WebWidgetAllowed"; Type = "DWord"; Value = 0 },
-        @{ Path = "HKLM:\SOFTWARE\Policies\Microsoft\Windows\Windows Search"; Name = "ConnectedSearchUseWeb"; Type = "DWord"; Value = 0 },
-        @{ Path = "HKLM:\SOFTWARE\Policies\Microsoft\Windows\Windows Search"; Name = "DisableWebSearch"; Type = "DWord"; Value = 1 },
-        @{ Path = "HKLM:\SOFTWARE\Policies\Microsoft\Windows\Windows Search"; Name = "AllowCortana"; Type = "DWord"; Value = 0 },
-        @{ Path = "HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Search"; Name = "CortanaConsent"; Type = "DWord"; Value = 0 }
+        @{ Path = "HKLM:\SOFTWARE\Policies\Microsoft\Windows\Windows Search"; Name = "DisableWebSearch"; Type = "DWord"; Value = 1 }
     )
     if ($Undo) {
         # Without a backup the Windows default is the value being absent; writing 1 forced

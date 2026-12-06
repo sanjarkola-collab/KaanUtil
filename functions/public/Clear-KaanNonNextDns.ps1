@@ -4,17 +4,31 @@
         NextDNS disindaki tum yabanci DoH ve DNS sunucularini Windows ve ag bagdastiricilarindan temizler.
     .DESCRIPTION
         Windows DoH tablosundan (1.1.1.1, 8.8.8.8, 9.9.9.9 vb.) ve bagdastirici DNS ayarlarindan
-        NextDNS harici tum adresleri siler; yalnizca NextDNS (23eaec) adreslerini birakir.
+        NextDNS harici tum adresleri siler; yalnizca NextDNS sunucularini birakir.
     #>
     [CmdletBinding()]
     param(
+        [AllowEmptyString()][string]$ProfileId = $env:KAANUTIL_NEXTDNS_PROFILE_ID,
         [switch]$DryRun
     )
 
     $isDryRun = $DryRun -or ($null -ne $sync -and $sync.DryRun -eq $true)
     Write-KaanUiLog -Level "INFO" -Component "DNS" -Message "Yabanci DNS/DoH sunuculari taranip temizleniyor (Yalnizca NextDNS tutulacak)..."
 
-    $nextDnsIps = @("45.90.28.0", "45.90.30.0", "45.90.28.234", "45.90.30.234", "2a07:a8c0::23:eaec", "2a07:a8c1::23:eaec")
+    $nextDnsIps = New-Object System.Collections.Generic.List[string]
+    foreach ($ip in @("45.90.28.0", "45.90.30.0")) { $nextDnsIps.Add($ip) }
+    if (-not [string]::IsNullOrWhiteSpace($ProfileId) -and $ProfileId -match '^[0-9a-fA-F]{1,32}$') {
+        $hextets = @()
+        $remaining = $ProfileId
+        while ($remaining.Length -gt 4) {
+            $hextets = @($remaining.Substring($remaining.Length - 4)) + $hextets
+            $remaining = $remaining.Substring(0, $remaining.Length - 4)
+        }
+        if ($remaining.Length -gt 0) { $hextets = @($remaining) + $hextets }
+        $profileHextets = ($hextets -join ':')
+        $nextDnsIps.Add("2a07:a8c0::$profileHextets")
+        $nextDnsIps.Add("2a07:a8c1::$profileHextets")
+    }
     $foreignPurged = 0
 
     if ($isDryRun) {

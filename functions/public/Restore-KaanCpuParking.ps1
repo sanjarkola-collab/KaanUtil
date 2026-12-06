@@ -25,7 +25,15 @@
     $isDryRun = $DryRun -or ($null -ne $sync -and $sync.DryRun -eq $true)
     Write-KaanUiLog -Level "INFO" -Component "Power" -Message "CPU guc plani geri yukleniyor..."
 
-    $backupDir = if ($sync -and $sync.winutildir) { Join-Path $sync.winutildir "backups" } else { "$env:ProgramData\KaanToolbox\backups" }
+    $backupDir = if (Get-Command -Name 'Get-KaanUnifiedBackupRoot' -ErrorAction SilentlyContinue) {
+        Get-KaanUnifiedBackupRoot
+    } elseif ($sync -and $sync.winutildir) {
+        Join-Path $sync.winutildir "backups"
+    } elseif (-not [string]::IsNullOrWhiteSpace($env:LocalAppData)) {
+        Join-Path $env:LocalAppData "winutil\backups"
+    } else {
+        "$env:ProgramData\KaanToolbox\backups"
+    }
 
 
 
@@ -56,12 +64,16 @@
     $targetPow = $BackupPath
     # Kullanici -BackupPath ile kendi dosyasini verdiyse onu emekliye AYIRMAYIZ.
     $autoSelected = $false
-    if ([string]::IsNullOrWhiteSpace($targetPow) -and (Test-Path -LiteralPath $backupDir)) {
-        # EN ESKI .pow secilir - EN YENI DEGIL. Disable-KaanCpuParking her kosuda
-        # yeni bir disa aktarim aliyordu; ikinci kosumda alinan yedek ARTIK
-        # PARKLANMA KAPALI plandir. Onu geri yuklemek guc planini eski haline
-        # DONDURMEZ (olculdu). Gercek orijinal ILK yedektedir.
-        $originalPow = Get-KaanOriginalBackupFile -BackupDirectory $backupDir -Filter 'PowerScheme_*.pow'
+    if ([string]::IsNullOrWhiteSpace($targetPow)) {
+        $originalPow = if (Test-Path -LiteralPath $backupDir) {
+            Get-KaanOriginalBackupFile -BackupDirectory $backupDir -Filter 'PowerScheme_*.pow'
+        } else { $null }
+        if (-not $originalPow -and (Get-Command -Name 'Get-KaanLegacyBackupRoot' -ErrorAction SilentlyContinue)) {
+            $legacyDir = Get-KaanLegacyBackupRoot
+            if (-not [string]::IsNullOrWhiteSpace($legacyDir) -and $legacyDir -ne $backupDir -and (Test-Path -LiteralPath $legacyDir)) {
+                $originalPow = Get-KaanOriginalBackupFile -BackupDirectory $legacyDir -Filter 'PowerScheme_*.pow'
+            }
+        }
         if ($originalPow) { $targetPow = $originalPow.FullName; $autoSelected = $true }
     }
 

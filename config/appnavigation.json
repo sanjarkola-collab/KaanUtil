@@ -54,7 +54,7 @@
     "Category": "__Seçim",
     "Type": "Button",
     "Order": "2",
-    "Description": "Kağan Omega V18.3 varsayılan önerilen tüm uygulamalarını otomatik olarak seçer"
+    "Description": "KaanUtil varsayılan önerilen tüm uygulamalarını otomatik olarak seçer"
   },
   "WPFCollapseAllCategories": {
     "Content": "Tüm Kategorileri Daralt",
@@ -114,7 +114,7 @@
     "Category": "__Hazır Paketler",
     "Type": "Button",
     "Order": "1",
-    "Description": "VSCode, Git, Docker, Node.js, Python 3.12, Bun, Windows Terminal, DBeaver, GitHub Desktop, Postman. Seçimi bu pakete ayarlar; kurmak için \"Kur / Güncelle\" düğmesine basın."
+    "Description": "VSCode, Git, Docker, Node.js, Python 3.13, Bun, Windows Terminal, DBeaver, GitHub Desktop, Postman. Seçimi bu pakete ayarlar; kurmak için \"Kur / Güncelle\" düğmesine basın."
   },
   "WPFBundleGamer": {
     "Content": "Gamer & Yayıncı Paketi",
@@ -128,7 +128,7 @@
     "Category": "__Hazır Paketler",
     "Type": "Button",
     "Order": "3",
-    "Description": "Wireshark, Nmap, Sysinternals, System Informer, Git, Python 3.12, PuTTY, 7-Zip. Seçimi bu pakete ayarlar; kurmak için \"Kur / Güncelle\" düğmesine basın."
+    "Description": "Wireshark, Nmap, Sysinternals, System Informer, Git, Python 3.13, PuTTY, 7-Zip. Seçimi bu pakete ayarlar; kurmak için \"Kur / Güncelle\" düğmesine basın."
   },
   "WPFBundleOffice": {
     "Content": "Ofis & Günlük Paket",

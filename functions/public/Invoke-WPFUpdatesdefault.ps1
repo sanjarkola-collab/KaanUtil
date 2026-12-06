@@ -45,10 +45,33 @@
 
     $explorerPolicyPath = "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\Explorer"
     $settingsPageVisibility = (Get-ItemProperty -Path $explorerPolicyPath -Name "SettingsPageVisibility" -ErrorAction SilentlyContinue).SettingsPageVisibility
-    if ($settingsPageVisibility -eq "hide:windowsupdate") {
-        Write-Host "Removing the legacy Windows Update page restriction..."
-        Write-WinUtilLog -Component "Updates" -Message "Removing the legacy Windows Update settings page restriction."
-        Remove-ItemProperty -Path $explorerPolicyPath -Name "SettingsPageVisibility" -ErrorAction SilentlyContinue
+    if (-not [string]::IsNullOrWhiteSpace([string]$settingsPageVisibility)) {
+        $spvText = ([string]$settingsPageVisibility).Trim()
+        if ($spvText.StartsWith("hide:", [System.StringComparison]::OrdinalIgnoreCase)) {
+            $hasWindowsUpdate = $false
+            $remainingTokens = [System.Collections.Generic.List[string]]::new()
+            $seenTokens = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
+            foreach ($part in ($spvText.Substring(5) -split ';')) {
+                $token = $part.Trim().ToLowerInvariant()
+                if ([string]::IsNullOrWhiteSpace($token)) { continue }
+                if ([string]::Equals($token, 'windowsupdate', [System.StringComparison]::OrdinalIgnoreCase)) {
+                    $hasWindowsUpdate = $true
+                    continue
+                }
+                if ($seenTokens.Add($token)) {
+                    $remainingTokens.Add($token)
+                }
+            }
+            if ($hasWindowsUpdate) {
+                Write-Host "Removing the legacy Windows Update page restriction..."
+                Write-WinUtilLog -Component "Updates" -Message "Removing the legacy Windows Update settings page restriction."
+                if ($remainingTokens.Count -eq 0) {
+                    Remove-ItemProperty -Path $explorerPolicyPath -Name "SettingsPageVisibility" -ErrorAction SilentlyContinue
+                } else {
+                    Set-ItemProperty -Path $explorerPolicyPath -Name "SettingsPageVisibility" -Type String -Value ("hide:" + ($remainingTokens -join ';')) -Force -ErrorAction SilentlyContinue
+                }
+            }
+        }
     }
 
     Write-Host "Reenabling Windows Update Services..." -ForegroundColor Green

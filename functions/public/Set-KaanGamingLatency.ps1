@@ -3,12 +3,10 @@
     .SYNOPSIS
         E-Spor sifir-gecikme (Zero-Ping), MMCSS ve DPC/ISR oncelik ayarlarini uygular veya geri alir.
     .DESCRIPTION
-        Valleyofdoom/PC-Tuning, AmitXWx/GamingPCSetup ve NicholasBly/Windows-11-Latency-Optimization
-        repolarindan derlenen e-spor MMCSS ve ag gecikme azaltma anahtarlarini guvenle uygular:
+        MMCSS, on plan onceligi, TCP genel ayarlari ve NIC kesme moderasyonunu guvenle uygular:
         - SystemResponsiveness = 10 (MMCSS ag kuyruk gecikmesini optimize eder)
-        - NetworkThrottlingIndex = 10 (Windows ag ve MMCSS dengeli onceliklendirmesi)
         - Games Task (Set-KaanMmcssTuning): GPU Priority = 8, Priority = 6, Scheduling Category = High, SFIO Priority = High
-        - TCP Fast Open & Nagle algoritmasi optimizasyonu
+        - Win32PrioritySeparation = 0x26 & TCP/NIC gecikme iyilestirmeleri
     .PARAMETER Undo
         Degisiklikleri orijinal Windows varsayilanlarina geri dondurur.
     .OUTPUTS
@@ -23,21 +21,21 @@
     $isDryRun = $DryRun -or ($null -ne $sync -and $sync.DryRun -eq $true)
     $bundleName = "GamingLatency_MMCSS"
 
-    $values = @(
-        # 1. Multimedia Class Scheduler Service (MMCSS) - NoLazyMode
-        # SystemResponsiveness & NetworkThrottlingIndex -> Set-KaanMmcssResponsiveness
-        # Win32PrioritySeparation -> Set-KaanForegroundPriority
-        @{
-            Path  = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile'
-            Name  = 'NoLazyMode'
-            Type  = 'DWord'
-            Value = 1
-        }
-    )
+    # SystemResponsiveness -> Set-KaanMmcssResponsiveness
+    # Win32PrioritySeparation -> Set-KaanForegroundPriority
+    $values = @()
 
     if ($Undo) {
         Write-KaanUiLog -Level "INFO" -Component "Gaming" -Message "E-Spor MMCSS ve gecikme ayarlari geri aliniyor..."
-        $ok = Restore-KaanPolicyBundle -BundleName $bundleName -Values $values -Component "Gaming" -DryRun:$isDryRun
+        $ok = $true
+        if (Get-Command Restore-KaanPolicyBundle -ErrorAction SilentlyContinue) {
+            $bundleBackup = if (Get-Command Get-KaanTrustedBackupFile -ErrorAction SilentlyContinue) {
+                Get-KaanTrustedBackupFile -Filter "Policy_${bundleName}_*.json" -Component "Gaming"
+            } else { $null }
+            if ($null -ne $bundleBackup) {
+                if (-not (Restore-KaanPolicyBundle -BundleName $bundleName -Values $values -Component "Gaming" -DryRun:$isDryRun)) { $ok = $false }
+            }
+        }
 
         if (Get-Command Set-KaanMmcssResponsiveness -ErrorAction SilentlyContinue) {
             if (Test-KaanActionFailed (Set-KaanMmcssResponsiveness -Undo -DryRun:$isDryRun)) { $ok = $false }
@@ -62,9 +60,9 @@
         return $ok
     }
 
-    Write-KaanUiLog -Level "INFO" -Component "Gaming" -Message "E-Spor sifir-gecikme (Zero-Ping) & MMCSS ayarlari uygulaniyor..."
+    Write-KaanUiLog -Level "INFO" -Component "Gaming" -Message "E-Spor & MMCSS gecikme ayarlari uygulaniyor..."
 
-    $result = Set-KaanPolicyBundle -BundleName $bundleName -Values $values -Component "Gaming" -DryRun:$isDryRun
+    $result = $true
     if ($result -and (Get-Command Set-KaanMmcssResponsiveness -ErrorAction SilentlyContinue)) {
         if (Test-KaanActionFailed (Set-KaanMmcssResponsiveness -DryRun:$isDryRun)) { $result = $false }
     }

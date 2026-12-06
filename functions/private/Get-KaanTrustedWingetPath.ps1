@@ -7,6 +7,9 @@
     param()
 
     try {
+        if (Get-Command -Name 'Import-KaanAppxCompatModule' -ErrorAction SilentlyContinue) {
+            Import-KaanAppxCompatModule
+        }
         $package = Get-AppxPackage -Name "Microsoft.DesktopAppInstaller" -ErrorAction Stop |
             Sort-Object Version -Descending |
             Select-Object -First 1

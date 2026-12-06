@@ -96,7 +96,7 @@ function Get-WinUtilEditionIdFromName {
     #>
     param([string]$EditionName)
 
-    $normalizedName = ($EditionName -replace '^Windows\s+11\s+', '').Trim()
+    $normalizedName = ($EditionName -replace '^Windows\s+(?:10|11)\s+', '').Trim()
     switch -Regex ($normalizedName) {
         '^Home Single Language$'      { return 'CoreSingleLanguage' }
         '^Home N$'                    { return 'CoreN' }
@@ -218,10 +218,10 @@ function Invoke-WinUtilISOMountAndVerify {
             Step-WinUtilJob -Status "Reading image metadata..." -Percent 55
             $imageInfo = Get-WindowsImage -ImagePath $activeWim | Select-Object ImageIndex, ImageName
 
-            if (-not ($imageInfo | Where-Object { $_.ImageName -match "Windows 11" })) {
-                Write-WinUtilISOLog -Level "ERROR" -Message "No 'Windows 11' edition found in the image."
-                Show-WinUtilMessage -Message "No Windows 11 edition was found in this ISO.`n`nOnly official Windows 11 ISOs are supported." -Title "Not a Windows 11 ISO" -Button "OK" -Icon "Error" | Out-Null
-                $exception = [System.InvalidOperationException]::new("No Windows 11 edition was found in $isoPath.")
+            if (-not ($imageInfo | Where-Object { $_.ImageName -match "Windows\s*(?:10|11)" })) {
+                Write-WinUtilISOLog -Level "ERROR" -Message "No 'Windows 10' or 'Windows 11' edition found in the image."
+                Show-WinUtilMessage -Message "No Windows 10 or Windows 11 edition was found in this ISO.`n`nOnly official Windows 10/11 ISOs are supported." -Title "Not a Windows 10/11 ISO" -Button "OK" -Icon "Error" | Out-Null
+                $exception = [System.InvalidOperationException]::new("No Windows 10/11 edition was found in $isoPath.")
                 $exception.Data["WinUtilErrorReported"] = $true
                 throw $exception
             }
@@ -246,7 +246,7 @@ function Invoke-WinUtilISOMountAndVerify {
                 if ($sync["WPFWin11ISOEditionComboBox"].Items.Count -gt 0) {
                     $proIndex = -1
                     for ($i = 0; $i -lt $sync["WPFWin11ISOEditionComboBox"].Items.Count; $i++) {
-                        if ($sync["WPFWin11ISOEditionComboBox"].Items[$i] -match "Windows 11 Pro(?![\w ])") {
+                        if ($sync["WPFWin11ISOEditionComboBox"].Items[$i] -match "Windows\s*(?:10|11)\s+Pro(?![\w ])") {
                             $proIndex = $i; break
                         }
                     }
@@ -635,7 +635,13 @@ function Invoke-WinUtilISOExport {
             Write-WinUtilISOLog "Exporting to ISO: $outputISO"
             Step-WinUtilJob -Status "Building ISO..." -Percent 10
 
-            $bootData    = "2#p0,e,b`"$contentsDir\boot\etfsboot.com`"#pEF,e,b`"$contentsDir\efi\microsoft\boot\efisys.bin`""
+            $etfsboot = Join-Path $contentsDir "boot\etfsboot.com"
+            $efisys   = Join-Path $contentsDir "efi\microsoft\boot\efisys.bin"
+            $bootData = if (Test-Path -LiteralPath $etfsboot -PathType Leaf) {
+                "2#p0,e,b`"$etfsboot`"#pEF,e,b`"$efisys`""
+            } else {
+                "1#pEF,e,b`"$efisys`""
+            }
             $oscdimgArgs = @("-m", "-o", "-u2", "-udfver102", "-bootdata:$bootData", "-l`"CTOS_MODIFIED`"", "`"$contentsDir`"", "`"$outputISO`"")
 
             Write-WinUtilISOLog "Running oscdimg..."

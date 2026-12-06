@@ -15,7 +15,20 @@
     $gfxPath = "HKLM:\SYSTEM\CurrentControlSet\Control\GraphicsDrivers"
     $val = $null
     $disableOverlaysVal = $null
-    $osBuild = [Environment]::OSVersion.Version.Build
+    $osBuild = 0
+    if (Get-Command -Name 'Get-KaanSystemProfile' -ErrorAction SilentlyContinue) {
+        try {
+            $sysProf = Get-KaanSystemProfile
+            if ($null -ne $sysProf -and $null -ne $sysProf.OS -and [int]$sysProf.OS.BuildNumber -gt 0) {
+                $osBuild = [int]$sysProf.OS.BuildNumber
+            }
+        } catch {
+            Write-Verbose $_.Exception.Message
+        }
+    }
+    if ($osBuild -le 0) {
+        $osBuild = [Environment]::OSVersion.Version.Build
+    }
     try {
         if (Test-Path -LiteralPath $dwmPath) {
             $val = (Get-ItemProperty -LiteralPath $dwmPath -Name "OverlayTestMode" -ErrorAction SilentlyContinue).OverlayTestMode
@@ -74,14 +87,37 @@ function Set-KaanMpoState {
 
     $isDryRun = $DryRun -or ($null -ne $sync -and $sync.DryRun -eq $true)
     $dwmPath = "HKLM:\SOFTWARE\Microsoft\Windows\Dwm"
-    $osBuild = [Environment]::OSVersion.Version.Build
+    $osBuild = 0
+    if (Get-Command -Name 'Get-KaanSystemProfile' -ErrorAction SilentlyContinue) {
+        try {
+            $sysProf = Get-KaanSystemProfile
+            if ($null -ne $sysProf -and $null -ne $sysProf.OS -and [int]$sysProf.OS.BuildNumber -gt 0) {
+                $osBuild = [int]$sysProf.OS.BuildNumber
+            }
+        } catch {
+            Write-Verbose $_.Exception.Message
+        }
+    }
+    if ($osBuild -le 0) {
+        $osBuild = [Environment]::OSVersion.Version.Build
+    }
 
-    if ($Undo) {
+    $gfxPath = "HKLM:\SYSTEM\CurrentControlSet\Control\GraphicsDrivers"
+    $shouldUndo = $Undo -or ($PSBoundParameters.ContainsKey('DisableMpo') -and -not $DisableMpo)
+    if ($shouldUndo) {
         Write-KaanUiLog -Level "INFO" -Component "MPO" -Message "MPO ayari Windows varsayilanina donduruluyor (DryRun=$isDryRun)..."
-        return (Set-KaanRegistry -Path $dwmPath -Name "OverlayTestMode" -Type "DWord" -Value "<RemoveEntry>" -Owner "MpoTuning" -DryRun:$isDryRun)
+        $r1 = Set-KaanRegistry -Path $dwmPath -Name "OverlayTestMode" -Type "DWord" -Value "<RemoveEntry>" -Owner "MpoTuning" -DryRun:$isDryRun
+        $r2 = Set-KaanRegistry -Path $gfxPath -Name "DisableOverlays" -Type "DWord" -Value "<RemoveEntry>" -Owner "MpoTuning" -DryRun:$isDryRun
+        return ($r1 -and $r2)
     } else {
+        if ($DisableMpo) {
+            Write-KaanUiLog -Level "INFO" -Component "MPO" -Message "MPO devre disi birakma istendi (-DisableMpo, Build=$osBuild, DryRun=$isDryRun)..."
+        }
         if ($osBuild -ge 26100) {
-            Write-KaanUiLog -Level "WARN" -Component "MPO" -Message "Win11 24H2+ (Build $osBuild) tespit edildi: DWM OverlayTestMode=5 degerini yoksayar; tam MPO devre disi birakma icin Multiplane Overlay combobox'indan 'Fully Disabled' (DisableOverlays=1) secin."
+            Write-KaanUiLog -Level "INFO" -Component "MPO" -Message "Win11 24H2+ (Build $osBuild) algilandi: DisableOverlays=1 ve OverlayTestMode=5 yaziliyor (DryRun=$isDryRun)..."
+            $rGfx = Set-KaanRegistry -Path $gfxPath -Name "DisableOverlays" -Type "DWord" -Value 1 -Owner "MpoTuning" -DryRun:$isDryRun
+            $rDwm = Set-KaanRegistry -Path $dwmPath -Name "OverlayTestMode" -Type "DWord" -Value 5 -Owner "MpoTuning" -DryRun:$isDryRun
+            return ($rGfx -and $rDwm)
         }
         Write-KaanUiLog -Level "INFO" -Component "MPO" -Message "MPO devre disi birakiliyor (OverlayTestMode=5, DryRun=$isDryRun)..."
         return (Set-KaanRegistry -Path $dwmPath -Name "OverlayTestMode" -Type "DWord" -Value 5 -Owner "MpoTuning" -DryRun:$isDryRun)

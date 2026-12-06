@@ -124,7 +124,21 @@ function Restore-KaanUpdateTaskState {
         $leftAlone = 0
         $failedTasks = 0
 
+        $filterPatterns = @($TaskPaths | Where-Object { -not [string]::IsNullOrWhiteSpace([string]$_) })
         foreach ($entry in @($state.Tasks)) {
+            if ($filterPatterns.Count -gt 0) {
+                $fullTask = ($entry.TaskPath.TrimEnd('\') + '\' + $entry.TaskName)
+                $matchedPath = $false
+                foreach ($pattern in $filterPatterns) {
+                    if ($fullTask -like $pattern -or $entry.TaskPath -like $pattern) {
+                        $matchedPath = $true
+                        break
+                    }
+                }
+                if (-not $matchedPath) {
+                    continue
+                }
+            }
             # Yalnizca ONCEDEN ETKIN olanlar geri acilir. 'Disabled' kaydedilmis
             # bir gorev Windows'un kasitli tercihidir; ona dokunulmaz.
             if ([string]$entry.State -ne 'Ready' -and [string]$entry.State -ne 'Running') {

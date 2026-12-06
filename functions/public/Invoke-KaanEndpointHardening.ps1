@@ -28,9 +28,9 @@
         [switch]$AllAsrRules,
         # "Prevalans/yas olcutunu karsilamayan calistirilabilirleri engelle"
         # (01443614) kurali, KULLANICI KLASORUNE kurulan her yeni uygulamayi
-        # engeller: Antigravity, VS Code, Discord, Electron guncelleyicileri.
-        # Bu makinede olculdu - kural Block modundayken Antigravity.exe
-        # "Erisim engellendi" ile hic acilmadi (Defender olay kimligi 1121).
+        # engeller: VS Code, Discord, Electron guncelleyicileri ve yerel IDE'ler.
+        # Kural Block modundayken kullanici dizinindeki mesru uygulamalar
+        # "Erisim engellendi" ile acilmayabilir (Defender olay kimligi 1121).
         # Bu yuzden Block modunda VARSAYILAN OLARAK Warn'a dusurulur: koruma
         # korunur, kullaniciya sorulur ama mesru uygulama kirilmaz.
         # Kurali gercekten Block yapmak icin bu anahtari gecin.
@@ -147,7 +147,7 @@
     }
 
     if ($softenedUntrustedRule) {
-        Write-KaanUiLog -Level "WARN" -Component "Hardening" -Message "'Prevalans/yas olcutunu karsilamayan calistirilabilirleri engelle' (01443614) kurali Block yerine UYARI (Warn) modunda uygulanıyor: bu kural kullanıcı klasörüne kurulan yeni uygulamaları (Antigravity, VS Code, Discord, Electron güncelleyicileri) engelliyor. Block'a zorlamak için -AsrStrictUntrusted anahtarını kullanın."
+        Write-KaanUiLog -Level "WARN" -Component "Hardening" -Message "'Prevalans/yas olcutunu karsilamayan calistirilabilirleri engelle' (01443614) kurali Block yerine UYARI (Warn) modunda uygulanıyor: bu kural kullanıcı klasörüne kurulan yeni uygulamaları (VS Code, Discord, Electron güncelleyicileri ve yerel geliştirme araçları) engelliyor. Block'a zorlamak için -AsrStrictUntrusted anahtarını kullanın."
     }
     if ($softenedTier2HighFp) {
         Write-KaanUiLog -Level "WARN" -Component "Hardening" -Message "Yuksek yanlis-pozitif riskli Tier-2 ASR kurallari (d1e49aac, c0033c00, b2b3f03d) Block yerine DENETIM (Audit=2) modunda uygulaniyor. Block'a zorlamak icin -AsrStrictUntrusted kullanin."

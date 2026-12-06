@@ -3,7 +3,7 @@
     .SYNOPSIS
         Gercek ISS'i tespit edip en uygun GoodbyeDPI profilini dondurur.
     .DESCRIPTION
-        ONCEKI SURUMDEKI HATA (bulgu K-10): Auto-Select,
+        Onceki surum Auto-Select icin
         Win32_NetworkAdapterConfiguration.Description alanini okuyup icinde
         "Superonline" ariyordu. O alan AGDA KULLANILAN DONANIMIN adidir
         ("Intel(R) Ethernet Connection I219-V"), ISS'in adi degildir -
@@ -95,8 +95,9 @@
     }
 
     # --- 2. Yol: kendi genel IP'mizin ters DNS'i ---
+    $timeoutSec = [Math]::Max(1, [int][Math]::Ceiling($TimeoutMs / 1000.0))
     try {
-        $publicIp = (Invoke-RestMethod -Uri 'https://api.ipify.org?format=json' -TimeoutSec 6 -ErrorAction Stop).ip
+        $publicIp = (Invoke-RestMethod -Uri 'https://api.ipify.org?format=json' -TimeoutSec $timeoutSec -ErrorAction Stop).ip
         if ($publicIp) {
             $ptr = Resolve-DnsName -Name $publicIp -Type PTR -DnsOnly -QuickTimeout -ErrorAction SilentlyContinue |
                    Select-Object -First 1 -ExpandProperty NameHost

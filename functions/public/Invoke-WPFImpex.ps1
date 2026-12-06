@@ -151,7 +151,18 @@
                     $isLegacyConfig = $jsonFile -is [System.Management.Automation.PSCustomObject] -and
                         $null -ne $jsonFile.PSObject.Properties["Install"] -and
                         $null -ne $jsonFile.PSObject.Properties["WPFInstall"]
-                    if ($isLegacyConfig) {
+                    $isV2Envelope = $jsonFile -is [System.Management.Automation.PSCustomObject] -and
+                        $null -ne $jsonFile.PSObject.Properties["schemaVersion"] -and
+                        $null -ne $jsonFile.PSObject.Properties["selections"]
+                    if ($isV2Envelope) {
+                        Write-WinUtilLog -Component "Impex" -Message "Detected KaanUtil v2 config envelope (schemaVersion $($jsonFile.schemaVersion))."
+                        $importEntries = @($jsonFile.selections | Where-Object { $null -ne $_ })
+                        $nonStringEntries = @($importEntries | Where-Object { $_ -isnot [string] })
+                        if ($nonStringEntries.Count -gt 0) {
+                            throw "v2 config selections icinde metin olmayan oge var."
+                        }
+                        $flattenedJson = @($importEntries | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
+                    } elseif ($isLegacyConfig) {
                         Write-WinUtilLog -Component "Impex" -Message "Detected legacy WinUtil config structure; flattening import object."
                         # Legacy exports stored checkbox keys in WPFInstall and duplicated package
                         # source metadata in Install. Current package IDs come from the app catalog,

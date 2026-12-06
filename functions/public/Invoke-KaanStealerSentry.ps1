@@ -20,7 +20,7 @@
         -AllAsrRules -AsrActionMode Block -EnableLsaProtection
         -ClearRiskyExclusions` zincirini calistiriyordu. Bunun olculen sonucu:
         ASR kurali 01443614 Block moduna geciyor ve kullanici klasorune kurulu
-        uygulamalar (Antigravity, VS Code, Electron guncelleyicileri) "Erisim
+        uygulamalar (VS Code, Electron guncelleyicileri) "Erisim
         engellendi" ile acilmaz hale geliyordu. Ayrica -ClearRiskyExclusions
         kullanicinin Defender muafiyetlerini haber vermeden siliyordu.
 

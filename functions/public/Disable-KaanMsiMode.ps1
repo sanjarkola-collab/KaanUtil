@@ -26,7 +26,15 @@
     }
 
     if (-not $isDryRun) {
-        $backupDir = if ($sync -and $sync.winutildir) { Join-Path $sync.winutildir "backups" } else { "$env:ProgramData\KaanToolbox\backups" }
+        $backupDir = if (Get-Command -Name 'Get-KaanUnifiedBackupRoot' -ErrorAction SilentlyContinue) {
+            Get-KaanUnifiedBackupRoot
+        } elseif ($sync -and $sync.winutildir) {
+            Join-Path $sync.winutildir "backups"
+        } elseif (-not [string]::IsNullOrWhiteSpace($env:LocalAppData)) {
+            Join-Path $env:LocalAppData "winutil\backups"
+        } else {
+            "$env:ProgramData\KaanToolbox\backups"
+        }
         $timestamp = Get-Date -Format "yyyyMMdd_HHmmss"
         $stateList = New-Object System.Collections.Generic.List[object]
         foreach ($d in $targetDevices) {

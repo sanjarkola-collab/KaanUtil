@@ -1,5 +1,11 @@
-﻿{
+{
     "WPFTweaksActivity": {
+        "Risk": "safe",
+        "RiskLevel": "Safe",
+        "RequiresReboot": false,
+        "ImpactLabel": "Gizlilik (Düşük Etki)",
+        "TechnicalTarget": "HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows\\System (ActivityFeed)",
+        "Reversible": true,
         "Content": "Etkinlik Geçmişi - Devre Dışı",
         "Description": "Son belgeleri, pano geçmişini ve Çalıştır geçmişini siler.",
         "category": "Temel İnce Ayarlar",
@@ -8,7 +14,7 @@
             {
                 "Path": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\System",
                 "Name": "EnableActivityFeed",
-                "Value": "1",
+                "Value": "0",
                 "Type": "DWord",
                 "OriginalValue": "<RemoveEntry>"
             },
@@ -29,6 +35,13 @@
         ]
     },
     "WPFTweaksHiber": {
+        "Risk": "caution",
+        "RiskLevel": "Moderate",
+        "RequiresReboot": false,
+        "ImpactLabel": "Güç & Depolama (Masaüstü)",
+        "TechnicalTarget": "HKLM\\SYSTEM\\...\\Power (HibernateEnabled) + powercfg /hibernate off",
+        "RequiredChassis": "Desktop",
+        "Reversible": true,
         "Content": "Hazırda Beklet (Hiberfil) - Devre Dışı",
         "Description": "Hazırda bekletme, bilgisayarı kapatmadan önce bellekteki her şeyi diske yazar ve esasen dizüstü bilgisayarlar içindir. Masaüstü sistemlerde genellikle gerekmez.",
         "category": "Temel İnce Ayarlar",
@@ -57,45 +70,34 @@
         ]
     },
     "WPFTweaksWidget": {
-        "Content": "Windows Widget / Haberleri Kaldır",
-        "Description": "Görev çubuğunun sol altındaki pencere öğelerini (Widget) kaldırır: Microsoft.WidgetsPlatformRuntime ve MicrosoftWindows.Client.WebExperience paketleri tüm kullanıcılar için silinir. Geri alma (yeniden kurulum) internet gerektirir: Windows Web Experience Pack, winget ile Microsoft Store'dan kurulur.",
-        "category": "Temel İnce Ayarlar",
-        "panel": "1",
-        "InvokeScript": [
-            "\r\n      # Sometimes if you dont stop the Widgets process the removal may fail\r\n\r\n      Get-Process *Widget* | Stop-Process\r\n      Get-AppxPackage Microsoft.WidgetsPlatformRuntime -AllUsers | Remove-AppxPackage -AllUsers\r\n      Get-AppxPackage MicrosoftWindows.Client.WebExperience -AllUsers | Remove-AppxPackage -AllUsers\r\n\r\n      Invoke-WinUtilExplorerUpdate -action \"restart\"\r\n      Write-Host \"Removed widgets\"\r\n      "
-        ],
-        "UndoScript": [
-            "\r\n      # Reinstalls the Windows Web Experience Pack (the widgets board) from the Microsoft Store;\r\n      # Microsoft.WidgetsPlatformRuntime comes back with it as a dependency. Needs internet.\r\n      Write-Host \"Installing Windows Web Experience Pack\"\r\n      winget install --id 9MSSGKG348SP --source msstore --accept-package-agreements --accept-source-agreements\r\n\r\n      Invoke-WinUtilExplorerUpdate -action \"restart\"\r\n      "
-        ]
-    },
-    "WPFTweaksRevertStartMenu": {
-        "Content": "Başlat Menüsü Klasik Düzen - Etkin",
-        "Description": "25H2 ile kademeli olarak dağıtılan yeni düzenden önceki eski Başlat menüsü düzenini geri getirir. Windows'un daha yeni sürümlerinde BU AYAR ÇALIŞMAZ!",
+        "Risk": "safe",
+        "RiskLevel": "Safe",
+        "RequiresReboot": false,
+        "ImpactLabel": "Arayüz Sadeleştirme",
+        "TechnicalTarget": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced (TaskbarDa)",
+        "Reversible": true,
+        "MinBuild": 22000,
+        "Content": "Görev Çubuğu Widget Düğmesi - Gizle",
+        "Description": "Görev çubuğundaki Widget (Hava Durumu / Haberler) düğmesini gizler (TaskbarDa=0); WebExperience paketlerini kaldırmaz. Tamamen geri alınabilir.",
         "category": "Temel İnce Ayarlar",
         "panel": "1",
         "registry": [
             {
-                "Path": "HKLM:\\SYSTEM\\ControlSet001\\Control\\FeatureManagement\\Overrides\\8\\3036241548",
-                "Name": "EnabledState",
-                "Value": "1",
+                "Path": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+                "Name": "TaskbarDa",
+                "Value": "0",
                 "Type": "DWord",
-                "OriginalValue": "<RemoveEntry>"
+                "OriginalValue": "1"
             }
         ]
     },
-    "WPFTweaksDisableStoreSearch": {
-        "Content": "Store Önerilen Arama Sonuçları - Devre Dışı",
-        "Description": "Başlat menüsünde uygulama ararken önerilen Microsoft Store uygulamalarını göstermez.",
-        "category": "Temel İnce Ayarlar",
-        "panel": "1",
-        "InvokeScript": [
-            "if (Test-Path \"$Env:LocalAppData\\Packages\\Microsoft.WindowsStore_8wekyb3d8bbwe\\LocalState\\store.db\") { icacls \"$Env:LocalAppData\\Packages\\Microsoft.WindowsStore_8wekyb3d8bbwe\\LocalState\\store.db\" /deny *S-1-1-0:F }"
-        ],
-        "UndoScript": [
-            "if (Test-Path \"$Env:LocalAppData\\Packages\\Microsoft.WindowsStore_8wekyb3d8bbwe\\LocalState\\store.db\") { icacls \"$Env:LocalAppData\\Packages\\Microsoft.WindowsStore_8wekyb3d8bbwe\\LocalState\\store.db\" /remove:d *S-1-1-0 }"
-        ]
-    },
     "WPFTweaksLocation": {
+        "Risk": "safe",
+        "RiskLevel": "Safe",
+        "RequiresReboot": false,
+        "ImpactLabel": "Gizlilik",
+        "TechnicalTarget": "lfsvc servisi + ConsentStore\\location & SensorPermissionState",
+        "Reversible": true,
         "Content": "Konum Takibi - Devre Dışı",
         "Description": "Konum takibini devre dışı bırakır.",
         "category": "Temel İnce Ayarlar",
@@ -132,8 +134,14 @@
         ]
     },
     "WPFTweaksServices": {
+        "Risk": "caution",
+        "RiskLevel": "Moderate",
+        "RequiresReboot": false,
+        "ImpactLabel": "Arka Plan Servisleri",
+        "TechnicalTarget": "Windows Servisleri (CscService, MapsBroker)",
+        "Reversible": true,
         "Content": "Gereksiz Servisleri Elle Başlatmaya Ayarla",
-        "Description": "Bazı servisleri Elle başlatmaya ayarlar ve SvcHostSplitThresholdInKB kayıt değerini sistem belleğine göre düzenler; bu, svchost.exe işlem sayısını önemli ölçüde azaltabilir.",
+        "Description": "Gereksiz arka plan servislerini (CscService, MapsBroker) elle veya devre dışı başlatmaya ayarlar; SvcHost bellek eşiği ayrı ayarda yönetilir.",
         "category": "Temel İnce Ayarlar",
         "panel": "1",
         "service": [
@@ -146,26 +154,16 @@
                 "Name": "MapsBroker",
                 "StartupType": "Manual",
                 "OriginalType": "Automatic"
-            },
-            {
-                "Name": "StorSvc",
-                "StartupType": "Manual",
-                "OriginalType": "Automatic"
-            },
-            {
-                "Name": "SharedAccess",
-                "StartupType": "Disabled",
-                "OriginalType": "Manual"
             }
-        ],
-        "InvokeScript": [
-            "\r\n      $Memory = (Get-CimInstance Win32_PhysicalMemory -ErrorAction SilentlyContinue | Measure-Object Capacity -Sum).Sum / 1KB\r\n      if ($Memory -gt 0) {\r\n          Set-ItemProperty -Path \"HKLM:\\SYSTEM\\CurrentControlSet\\Control\" -Name SvcHostSplitThresholdInKB -Value ([int]$Memory) -Type DWord\r\n      }\r\n      "
-        ],
-        "UndoScript": [
-            "\r\n      # Windows default is 0x380000 (3670016 KB); the decimal 380000 is not the default\r\n      Set-ItemProperty -Path \"HKLM:\\SYSTEM\\CurrentControlSet\\Control\" -Name SvcHostSplitThresholdInKB -Value 3670016 -Type DWord\r\n      "
         ]
     },
     "WPFTweaksBraveDebloat": {
+        "Risk": "advanced",
+        "RiskLevel": "Moderate",
+        "RequiresReboot": false,
+        "ImpactLabel": "Tarayıcı Gizliliği",
+        "TechnicalTarget": "HKLM\\SOFTWARE\\Policies\\BraveSoftware\\Brave",
+        "Reversible": true,
         "Content": "Brave Tarayıcı - Sadeleştir",
         "Description": "Brave Rewards, Leo AI, Kripto Cüzdan ve VPN gibi rahatsız edici özellikleri kapatır.",
         "category": "z__Gelişmiş Ayarlar - DİKKAT",
@@ -257,29 +255,13 @@
             }
         ]
     },
-    "WPFTweaksDisableWarningForUnsignedRdp": {
-        "Content": "İmzasız RDP Dosyası Uyarıları - Devre Dışı",
-        "Description": "Son Windows 10 ve 11 güncellemeleriyle gelen, imzasız RDP dosyaları açılırken gösterilen uyarıları kapatır.",
-        "category": "z__Gelişmiş Ayarlar - DİKKAT",
-        "panel": "1",
-        "registry": [
-            {
-                "Path": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows NT\\Terminal Services\\Client",
-                "Name": "RedirectionWarningDialogVersion",
-                "Value": "1",
-                "Type": "DWord",
-                "OriginalValue": "<RemoveEntry>"
-            },
-            {
-                "Path": "HKCU:\\SOFTWARE\\Microsoft\\Terminal Server Client",
-                "Name": "RdpLaunchConsentAccepted",
-                "Value": "1",
-                "Type": "DWord",
-                "OriginalValue": "<RemoveEntry>"
-            }
-        ]
-    },
     "WPFTweaksEdgeDebloat": {
+        "Risk": "advanced",
+        "RiskLevel": "Moderate",
+        "RequiresReboot": false,
+        "ImpactLabel": "Tarayıcı Gizliliği",
+        "TechnicalTarget": "HKLM\\SOFTWARE\\Policies\\Microsoft\\Edge",
+        "Reversible": true,
         "Content": "Microsoft Edge - Sadeleştir",
         "Description": "Edge'deki çeşitli telemetri seçeneklerini, açılır pencereleri ve diğer rahatsız edici özellikleri kapatır.",
         "category": "z__Gelişmiş Ayarlar - DİKKAT",
@@ -407,6 +389,12 @@
         ]
     },
     "WPFTweaksConsumerFeatures": {
+        "Risk": "safe",
+        "RiskLevel": "Safe",
+        "RequiresReboot": false,
+        "ImpactLabel": "Reklam & Öneri Temizliği",
+        "TechnicalTarget": "HKLM\\...\\CloudContent + HKCU\\...\\ContentDeliveryManager",
+        "Reversible": true,
         "Content": "Tüketici Özellikleri & Reklamlar - Devre Dışı",
         "Description": "Sponsorlu uygulamaların kendiliğinden kurulmasını ve Store öneri içeriğini kapatır: DisableWindowsConsumerFeatures ilkesi ve kullanıcı tarafında SilentInstalledAppsEnabled=0. NOT: Microsoft bu ilkeyi yalnız Enterprise/Education için destekler; Pro/Home'da etkili olan SilentInstalledAppsEnabled değeridir.",
         "category": "Temel İnce Ayarlar",
@@ -429,8 +417,15 @@
         ]
     },
     "WPFTweaksTelemetry": {
+        "Risk": "safe",
+        "RiskLevel": "Safe",
+        "RequiresReboot": false,
+        "ImpactLabel": "Gizlilik & Telemetri",
+        "TechnicalTarget": "AllowTelemetry (Ent/Edu/LTSC: 0, Home/Pro: 1) + DiagTrack/dmwappushservice",
+        "MaxAllowTelemetryHomePro": 1,
+        "Reversible": true,
         "Content": "Windows Telemetri & Veri Toplama - Devre Dışı",
-        "Description": "Microsoft telemetrisinin tek sahibi: AllowTelemetry=0 (grup ilkesi ve CurrentVersion yolu), DiagTrack ve dmwappushservice servisleri, reklam kimliği, özel deneyimler, konuşma/yazma kişiselleştirmesi, uygulama başlatma izleme ve geri bildirim sıklığı. PowerShell 7 telemetrisi POWERSHELL_TELEMETRY_OPTOUT ile kapatılır. NOT: Windows Pro/Home AllowTelemetry=0 değerini 1 (Gerekli) gibi uygular; 0 yalnız Enterprise/Education/Server sürümlerinde geçerlidir. Etkinlik geçmişi 'Etkinlik Geçmişi - Devre Dışı', Defender örnek gönderimi 'Defender Cloud Koruma Seviyesi (High+ ve MAPS)' ayarına aittir.",
+        "Description": "Microsoft telemetrisinin tek sahibi: AllowTelemetry (Enterprise/Education/LTSC sürümlerinde 0, Home/Pro sürümlerinde desteklenen en düşük seviye olan 1), DiagTrack ve dmwappushservice servisleri, reklam kimliği, özel deneyimler, konuşma/yazma kişiselleştirmesi, uygulama başlatma izleme ve geri bildirim sıklığı. PowerShell 7 telemetrisi POWERSHELL_TELEMETRY_OPTOUT ile kapatılır.",
         "category": "Temel İnce Ayarlar",
         "panel": "1",
         "registry": [
@@ -539,6 +534,12 @@
         ]
     },
     "WPFTweaksDeliveryOptimization": {
+        "Risk": "safe",
+        "RiskLevel": "Safe",
+        "RequiresReboot": false,
+        "ImpactLabel": "Ağ Bant Genişliği",
+        "TechnicalTarget": "HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows\\DeliveryOptimization (DODownloadMode)",
+        "Reversible": true,
         "Content": "Teslimat İyileştirme (P2P Dağıtım) - Devre Dışı",
         "Description": "Windows'un bant genişliğinizi internetteki veya yerel ağdaki diğer bilgisayarlara güncelleme yüklemek için kullanmasını durdurur.",
         "category": "Temel İnce Ayarlar",
@@ -553,31 +554,13 @@
             }
         ]
     },
-    "WPFTweaksRemoveEdge": {
-        "Content": "Microsoft Edge - Kaldır",
-        "Description": "Eski Edge klasörüne sahte bir MicrosoftEdge.exe oluşturarak Microsoft Edge'i kaldırır; bu, Windows'un resmi Edge kaldırıcısının kilidini açar ve sistem düzeyinde kaldırmaya izin verir. Geri alma (yeniden kurulum) internet gerektirir: winget ile indirilir.",
-        "category": "z__Gelişmiş Ayarlar - DİKKAT",
-        "panel": "1",
-        "InvokeScript": [
-            "\r\n      $Path = Resolve-Path -Path \"$Env:ProgramFiles (x86)\\Microsoft\\Edge\\Application\\*\\Installer\\setup.exe\" -ErrorAction SilentlyContinue | Select-Object -Last 1\r\n\r\n      if ($Path -and (Test-Path -LiteralPath $Path)) {\r\n          New-Item -Path \"$Env:SystemRoot\\SystemApps\\Microsoft.MicrosoftEdge_8wekyb3d8bbwe\\MicrosoftEdge.exe\" -Force\r\n          Start-Process -FilePath $Path -ArgumentList \"--uninstall --system-level --force-uninstall --delete-profile\" -Wait\r\n          Write-Host \"Microsoft Edge was removed\"\r\n      } else {\r\n          Write-Host \"Microsoft Edge is not installed\"\r\n      }\r\n      "
-        ],
-        "UndoScript": [
-            "\r\n      Write-Host \"Installing Microsoft Edge...\"\r\n      winget install Microsoft.Edge --source winget\r\n      "
-        ]
-    },
-    "WPFTweaksDisableBitLocker": {
-        "Content": "BitLocker - Devre Dışı",
-        "Description": "BitLocker'ı devre dışı bırakır ve sistem sürücüsünün şifresini çözer. Geri alma, BitLocker Sürücü Şifrelemesi panelini açar: şifrelemeyi kurtarma anahtarını yedekleyerek oradan yeniden başlatın.",
-        "category": "Temel İnce Ayarlar",
-        "panel": "1",
-        "InvokeScript": [
-            "Disable-BitLocker -MountPoint $Env:SystemDrive -ErrorAction SilentlyContinue"
-        ],
-        "UndoScript": [
-            "\r\n      # Re-encrypting needs a protector and a recovery key the user has saved; a silent Enable-BitLocker\r\n      # cannot bind without a protector switch, and one that created a recovery password nobody\r\n      # saw would risk the data. Windows' own wizard makes the user back the key up.\r\n      Write-Host \"BitLocker yeniden etkinlestirme, kurtarma anahtari yedeklenerek Windows sihirbazindan yapilir; BitLocker Surucu Sifrelemesi paneli aciliyor.\"\r\n      Start-Process -FilePath \"$Env:SystemRoot\\System32\\control.exe\" -ArgumentList '/name Microsoft.BitLockerDriveEncryption'\r\n      "
-        ]
-    },
     "WPFTweaksUTC": {
+        "Risk": "advanced",
+        "RiskLevel": "Moderate",
+        "RequiresReboot": true,
+        "ImpactLabel": "Sistem Saati (Dual Boot)",
+        "TechnicalTarget": "HKLM\\SYSTEM\\CurrentControlSet\\Control\\TimeZoneInformation (RealTimeIsUniversal)",
+        "Reversible": true,
         "Content": "Tarih & Saat - Donanım Saatini UTC Yap",
         "Description": "Çift önyüklemeli (dual boot) bilgisayarlar için gereklidir. Linux sistemleriyle saat uyumsuzluğunu giderir.",
         "category": "z__Gelişmiş Ayarlar - DİKKAT",
@@ -593,6 +576,12 @@
         ]
     },
     "WPFTweaksRemoveOneDrive": {
+        "Risk": "advanced",
+        "RiskLevel": "Risky",
+        "RequiresReboot": false,
+        "ImpactLabel": "Bulut Depolama Kaldırma",
+        "TechnicalTarget": "OneDriveSetup.exe /uninstall + OneSyncSvc",
+        "Reversible": true,
         "Content": "Microsoft OneDrive - Kaldır",
         "Description": "OneDrive kullanıcı dosyalarının silinmesini izinle engeller, OneDrive'ı kendi kaldırıcısıyla kaldırır ve ardından özgün izni geri yükler. Geri alma (yeniden kurulum) internet gerektirir: winget ile indirilir.",
         "category": "z__Gelişmiş Ayarlar - DİKKAT",
@@ -605,6 +594,13 @@
         ]
     },
     "WPFTweaksRemoveHomeAndGallery": {
+        "Risk": "advanced",
+        "RiskLevel": "Moderate",
+        "RequiresReboot": false,
+        "ImpactLabel": "Dosya Gezgini Arayüzü",
+        "TechnicalTarget": "HKCU\\Software\\Classes\\CLSID + LaunchTo",
+        "Reversible": true,
+        "MinBuild": 22621,
         "Content": "Dosya Gezgini Giriş & Galeri - Devre Dışı",
         "Description": "Dosya Gezgini'nden Giriş ve Galeri'yi kaldırır ve varsayılan olarak Bu Bilgisayar'ı açar.",
         "category": "z__Gelişmiş Ayarlar - DİKKAT",
@@ -634,6 +630,12 @@
         ]
     },
     "WPFTweaksDisplay": {
+        "Risk": "advanced",
+        "RiskLevel": "Moderate",
+        "RequiresReboot": false,
+        "ImpactLabel": "Görsel Efektler",
+        "TechnicalTarget": "HKCU\\Control Panel\\Desktop + VisualFXSetting",
+        "Reversible": true,
         "Content": "Görsel Efektler - En İyi Performans",
         "Description": "Sistem görünüm tercihlerini performansa ayarlar. Aynı ayarı sysdm.cpl ile elle de yapabilirsiniz.",
         "category": "z__Gelişmiş Ayarlar - DİKKAT",
@@ -701,13 +703,6 @@
                 "Value": "0",
                 "Type": "DWord",
                 "OriginalValue": "1"
-            },
-            {
-                "Path": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
-                "Name": "TaskbarMn",
-                "Value": "0",
-                "Type": "DWord",
-                "OriginalValue": "1"
             }
         ],
         "InvokeScript": [
@@ -718,6 +713,12 @@
         ]
     },
     "WPFTweaksReservedStorage": {
+        "Risk": "advanced",
+        "RiskLevel": "Moderate",
+        "RequiresReboot": false,
+        "ImpactLabel": "Depolama Yönetimi",
+        "TechnicalTarget": "DISM /Online /Set-ReservedStorageState",
+        "Reversible": true,
         "Content": "Ayrılmış Sistem Depolamasını Devre Dışı Bırak",
         "Description": "Windows Ayrılmış Depolama'yı (güncellemeler ve geçici dosyalar için ayrılan 7-10 GB) kapatır. Yalnızca küçük disklerde önerilir. Büyük Windows özellik güncellemelerinden önce kurulum hatalarını önlemek için yeniden açın.",
         "category": "z__Gelişmiş Ayarlar - DİKKAT",
@@ -730,6 +731,12 @@
         ]
     },
     "WPFTweaksRestorePoint": {
+        "Risk": "safe",
+        "RiskLevel": "Safe",
+        "RequiresReboot": false,
+        "ImpactLabel": "Güvenli Yedekleme",
+        "TechnicalTarget": "Invoke-KaanRestorePoint (Sistem Geri Yükleme)",
+        "Reversible": false,
         "Content": "Sistem Geri Yükleme Noktası - Oluştur",
         "Description": "Seçili ayarlar uygulanmadan ÖNCE bir sistem geri yükleme noktası oluşturur (Invoke-KaanRestorePoint). Windows'un 24 saatlik sıklık sınırı yalnız işlem süresince kaldırılır, ardından eski haline getirilir. Geri alınacak bir ayar değildir.",
         "category": "Temel İnce Ayarlar",
@@ -740,6 +747,13 @@
         ]
     },
     "WPFTweaksEndTaskOnTaskbar": {
+        "Risk": "safe",
+        "RiskLevel": "Safe",
+        "RequiresReboot": false,
+        "ImpactLabel": "Görev Çubuğu Kısayolu",
+        "TechnicalTarget": "HKCU\\...\\TaskbarDeveloperSettings (TaskbarEndTask)",
+        "Reversible": true,
+        "MinBuild": 22621,
         "Content": "Sağ Tık İle Görevi Sonlandır - Etkin",
         "Description": "Görev çubuğunda bir programa sağ tıklandığında görevi sonlandırma seçeneğini ekler.",
         "category": "Temel İnce Ayarlar",
@@ -754,43 +768,32 @@
             }
         ]
     },
-    "WPFTweaksStorage": {
-        "Content": "Depolama Algısı - Devre Dışı",
-        "Description": "Depolama Algısı geçici dosyaları otomatik olarak siler; bu ayar onu kapatır.",
-        "category": "z__Gelişmiş Ayarlar - DİKKAT",
-        "panel": "1",
-        "registry": [
-            {
-                "Path": "HKCU:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\StorageSense\\Parameters\\StoragePolicy",
-                "Name": "01",
-                "Value": "0",
-                "Type": "DWord",
-                "OriginalValue": "1"
-            }
-        ]
-    },
     "WPFTweaksWindowsAI": {
+        "Risk": "advanced",
+        "RiskLevel": "Moderate",
+        "RequiresReboot": false,
+        "ImpactLabel": "AI Bileşenleri & Gizlilik",
+        "TechnicalTarget": "SettingsPageVisibility + CoreAI + WSAIFabricSvc + Recall",
+        "Reversible": true,
+        "MinBuild": 22621,
         "Content": "Windows AI - Devre Dışı Bırak ve Kaldır",
-        "Description": "Ayarlar'daki AI bileşenleri sayfasını gizler, MicrosoftWindows.Client.CoreAI paketini kaldırır, WSAIFabricSvc servisini kapatır ve Recall özelliğini devre dışı bırakır. Geri alma: gizlenen ayar sayfasını, servisin önceki başlangıç türünü ve daha önce açıksa Recall özelliğini geri getirir. CoreAI paketi geri getirilemez (Windows Update veya Microsoft Store yeniden yükleyebilir). Copilot uygulaması AppX sekmesinden (Copilot), Copilot ilkesi 'Copilot'u kapat ve kaldır', Notepad/Paint/Edge AI özellikleri 'Paint / Notepad / Edge AI ajanlarını kapat' ayarından yönetilir.",
+        "Description": "Ayarlar'daki AI bileşenleri sayfasını gizler, MicrosoftWindows.Client.CoreAI paketini kaldırır, WSAIFabricSvc servisini elle başlatmaya (Manual) çeker ve Recall özelliğini devre dışı bırakır. Geri alma: gizlenen ayar sayfasını, servisin önceki başlangıç türünü ve daha önce açıksa Recall özelliğini geri getirir. CoreAI paketi geri getirilemez (Windows Update veya Microsoft Store yeniden yükleyebilir). Copilot uygulaması AppX sekmesinden (Copilot), Copilot ilkesi 'Copilot'u kapat ve kaldır', Notepad/Paint/Edge AI özellikleri 'Paint / Notepad / Edge AI ajanlarını kapat' ayarından yönetilir.",
         "category": "z__Gelişmiş Ayarlar - DİKKAT",
         "panel": "1",
-        "registry": [
-            {
-                "Path": "HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\Explorer",
-                "Name": "SettingsPageVisibility",
-                "Value": "hide:aicomponents",
-                "Type": "String",
-                "OriginalValue": "<RemoveEntry>"
-            }
-        ],
         "InvokeScript": [
-            "\r\n      # SID of the running account; Get-LocalUser fails for domain accounts\r\n      $Sid = [System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value\r\n\r\n      # One key per registered version: with two versions the full names were joined into one path\r\n      foreach ($Appx in @((Get-AppxPackage MicrosoftWindows.Client.CoreAI).PackageFullName | Where-Object { $_ })) {\r\n          New-Item \"HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Appx\\AppxAllUserStore\\EndOfLife\\$Sid\\$Appx\" -Force\r\n          Remove-AppxPackage $Appx\r\n      }\r\n\r\n      # What the next two steps change is recorded once, so the undo restores only that. A second\r\n      # apply must not record the already-changed state as the original.\r\n      $StateFile = Join-Path $env:LocalAppData 'winutil\\backups\\WPFTweaksWindowsAI.json'\r\n      if (-not (Test-Path -LiteralPath $StateFile)) {\r\n          $Svc = Get-CimInstance Win32_Service -Filter \"Name='WSAIFabricSvc'\" -ErrorAction SilentlyContinue\r\n          $Recall = Get-WindowsOptionalFeature -Online -FeatureName Recall -ErrorAction SilentlyContinue\r\n          New-Item -ItemType Directory -Path (Split-Path -Parent $StateFile) -Force | Out-Null\r\n          [pscustomobject]@{\r\n              ServiceStartMode = $(if ($Svc) { [string]$Svc.StartMode } else { '' })\r\n              ServiceDelayed   = $(if ($Svc) { [bool]$Svc.DelayedAutoStart } else { $false })\r\n              RecallState      = $(if ($Recall) { [string]$Recall.State } else { '' })\r\n          } | ConvertTo-Json | Set-Content -LiteralPath $StateFile -Encoding UTF8\r\n      }\r\n\r\n      # Windows 10 and Windows 11 before 24H2 have neither; unchecked, both raised an error there\r\n      # and the tweak was reported as failed after its registry part had been applied\r\n      if (Get-Service -Name WSAIFabricSvc -ErrorAction SilentlyContinue) {\r\n          Set-Service -Name WSAIFabricSvc -StartupType Disabled\r\n      }\r\n      $RecallNow = Get-WindowsOptionalFeature -Online -FeatureName Recall -ErrorAction SilentlyContinue\r\n      if ($RecallNow -and [string]$RecallNow.State -notin @('Disabled', 'DisablePending')) {\r\n          Disable-WindowsOptionalFeature -FeatureName Recall -Online -NoRestart\r\n      }\r\n\r\n      Write-Host \"Windows AI Disabled\"\r\n      "
+            "\r\n      if (Get-Command -Name 'Set-KaanSettingsPageVisibility' -ErrorAction SilentlyContinue) {\r\n          $null = Set-KaanSettingsPageVisibility -Page 'aicomponents' -Action Hide\r\n      } else {\r\n          try {\r\n              $spPath = 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\Explorer'\r\n              $spProps = Get-ItemProperty -LiteralPath $spPath -ErrorAction SilentlyContinue\r\n              $curSp = if ($null -ne $spProps -and $null -ne $spProps.PSObject.Properties['SettingsPageVisibility']) { ([string]$spProps.PSObject.Properties['SettingsPageVisibility'].Value).Trim() } else { '' }\r\n              if ($curSp.StartsWith('showonly:', [System.StringComparison]::OrdinalIgnoreCase)) {\r\n                  $tok = [System.Collections.Generic.List[string]]::new()\r\n                  $seen = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)\r\n                  foreach ($p in ($curSp.Substring(9) -split ';')) {\r\n                      $t = $p.Trim().ToLowerInvariant()\r\n                      if (-not [string]::IsNullOrWhiteSpace($t) -and -not [string]::Equals($t, 'aicomponents', [System.StringComparison]::OrdinalIgnoreCase) -and $seen.Add($t)) { $tok.Add($t) }\r\n                  }\r\n                  if ($tok.Count -gt 0) {\r\n                      Set-ItemProperty -LiteralPath $spPath -Name 'SettingsPageVisibility' -Type String -Value ('showonly:' + ($tok -join ';')) -Force -ErrorAction Stop\r\n                  }\r\n              } else {\r\n                  $tok = [System.Collections.Generic.List[string]]::new()\r\n                  $seen = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)\r\n                  if ($curSp.StartsWith('hide:', [System.StringComparison]::OrdinalIgnoreCase)) {\r\n                      foreach ($p in ($curSp.Substring(5) -split ';')) {\r\n                          $t = $p.Trim().ToLowerInvariant()\r\n                          if (-not [string]::IsNullOrWhiteSpace($t) -and $seen.Add($t)) { $tok.Add($t) }\r\n                      }\r\n                  }\r\n                  if ($seen.Add('aicomponents')) { $tok.Add('aicomponents') }\r\n                  if (-not (Test-Path -LiteralPath $spPath)) { $null = New-Item -Path $spPath -Force -ErrorAction Stop }\r\n                  Set-ItemProperty -LiteralPath $spPath -Name 'SettingsPageVisibility' -Type String -Value ('hide:' + ($tok -join ';')) -Force -ErrorAction Stop\r\n              }\r\n          } catch [System.Security.SecurityException], [System.UnauthorizedAccessException] {\r\n              Write-Verbose \"SettingsPageVisibility guncellenemedi: $($_.Exception.Message)\"\r\n          }\r\n      }\r\n\r\n      # SID of the running account; Get-LocalUser fails for domain accounts\r\n      $Sid = [System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value\r\n\r\n      # One key per registered version: with two versions the full names were joined into one path\r\n      foreach ($Appx in @((Get-AppxPackage MicrosoftWindows.Client.CoreAI).PackageFullName | Where-Object { $_ })) {\r\n          New-Item \"HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Appx\\AppxAllUserStore\\EndOfLife\\$Sid\\$Appx\" -Force\r\n          Remove-AppxPackage $Appx\r\n      }\r\n\r\n      # What the next two steps change is recorded once, so the undo restores only that. A second\r\n      # apply must not record the already-changed state as the original.\r\n      $StateFile = Join-Path $env:LocalAppData 'winutil\\backups\\WPFTweaksWindowsAI.json'\r\n      if (-not (Test-Path -LiteralPath $StateFile)) {\r\n          $Svc = Get-CimInstance Win32_Service -Filter \"Name='WSAIFabricSvc'\" -ErrorAction SilentlyContinue\r\n          $Recall = Get-WindowsOptionalFeature -Online -FeatureName Recall -ErrorAction SilentlyContinue\r\n          New-Item -ItemType Directory -Path (Split-Path -Parent $StateFile) -Force | Out-Null\r\n          [pscustomobject]@{\r\n              ServiceStartMode = $(if ($Svc) { [string]$Svc.StartMode } else { '' })\r\n              ServiceDelayed   = $(if ($Svc) { [bool]$Svc.DelayedAutoStart } else { $false })\r\n              RecallState      = $(if ($Recall) { [string]$Recall.State } else { '' })\r\n          } | ConvertTo-Json | Set-Content -LiteralPath $StateFile -Encoding UTF8\r\n      }\r\n\r\n      # Windows 10 and Windows 11 before 24H2 have neither; unchecked, both raised an error there\r\n      # and the tweak was reported as failed after its registry part had been applied\r\n      if (Get-Service -Name WSAIFabricSvc -ErrorAction SilentlyContinue) {\r\n          Set-Service -Name WSAIFabricSvc -StartupType Manual\r\n      }\r\n      $RecallNow = Get-WindowsOptionalFeature -Online -FeatureName Recall -ErrorAction SilentlyContinue\r\n      if ($RecallNow -and [string]$RecallNow.State -notin @('Disabled', 'DisablePending')) {\r\n          Disable-WindowsOptionalFeature -FeatureName Recall -Online -NoRestart\r\n      }\r\n\r\n      Write-Host \"Windows AI Disabled\"\r\n      "
         ],
         "UndoScript": [
-            "\r\n      # Restores only what the apply step recorded changing: the service start type, and Recall\r\n      # when it was enabled. The CoreAI AppX package cannot be put back from here.\r\n      $StateFile = Join-Path $env:LocalAppData 'winutil\\backups\\WPFTweaksWindowsAI.json'\r\n      if (-not (Test-Path -LiteralPath $StateFile)) {\r\n          Write-Host \"Windows AI: no recorded state, service and Recall were left as they are\"\r\n      } else {\r\n          $State = Get-Content -LiteralPath $StateFile -Raw | ConvertFrom-Json\r\n\r\n          $Mode = switch ([string]$State.ServiceStartMode) {\r\n              'Auto'   { if ($State.ServiceDelayed) { 'delayed-auto' } else { 'auto' } }\r\n              'Manual' { 'demand' }\r\n              default  { $null }\r\n          }\r\n          if ($Mode -and (Get-Service -Name WSAIFabricSvc -ErrorAction SilentlyContinue)) {\r\n              sc.exe config WSAIFabricSvc start= $Mode\r\n              if ($LASTEXITCODE -ne 0) { throw \"sc.exe config WSAIFabricSvc failed with exit code $LASTEXITCODE\" }\r\n          }\r\n\r\n          if ([string]$State.RecallState -eq 'Enabled') {\r\n              Enable-WindowsOptionalFeature -FeatureName Recall -Online -NoRestart\r\n          }\r\n\r\n          Remove-Item -LiteralPath $StateFile -Force\r\n      }\r\n      Write-Host \"Windows AI settings restored (the CoreAI package is not reinstalled)\"\r\n      "
+            "\r\n      if (Get-Command -Name 'Set-KaanSettingsPageVisibility' -ErrorAction SilentlyContinue) {\r\n          $null = Set-KaanSettingsPageVisibility -Page 'aicomponents' -Action Show\r\n      } else {\r\n          try {\r\n              $spPath = 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\Explorer'\r\n              $spProps = Get-ItemProperty -LiteralPath $spPath -ErrorAction SilentlyContinue\r\n              $curSp = if ($null -ne $spProps -and $null -ne $spProps.PSObject.Properties['SettingsPageVisibility']) { ([string]$spProps.PSObject.Properties['SettingsPageVisibility'].Value).Trim() } else { '' }\r\n              if ($curSp.StartsWith('hide:', [System.StringComparison]::OrdinalIgnoreCase)) {\r\n                  $tok = [System.Collections.Generic.List[string]]::new()\r\n                  $seen = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)\r\n                  foreach ($p in ($curSp.Substring(5) -split ';')) {\r\n                      $t = $p.Trim().ToLowerInvariant()\r\n                      if (-not [string]::IsNullOrWhiteSpace($t) -and -not [string]::Equals($t, 'aicomponents', [System.StringComparison]::OrdinalIgnoreCase) -and $seen.Add($t)) { $tok.Add($t) }\r\n                  }\r\n                  if ($tok.Count -eq 0) {\r\n                      Remove-ItemProperty -LiteralPath $spPath -Name 'SettingsPageVisibility' -Force -ErrorAction Stop\r\n                  } else {\r\n                      Set-ItemProperty -LiteralPath $spPath -Name 'SettingsPageVisibility' -Type String -Value ('hide:' + ($tok -join ';')) -Force -ErrorAction Stop\r\n                  }\r\n              } elseif ($curSp.StartsWith('showonly:', [System.StringComparison]::OrdinalIgnoreCase)) {\r\n                  $tok = [System.Collections.Generic.List[string]]::new()\r\n                  $seen = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)\r\n                  foreach ($p in ($curSp.Substring(9) -split ';')) {\r\n                      $t = $p.Trim().ToLowerInvariant()\r\n                      if (-not [string]::IsNullOrWhiteSpace($t) -and $seen.Add($t)) { $tok.Add($t) }\r\n                  }\r\n                  if ($seen.Add('aicomponents')) { $tok.Add('aicomponents') }\r\n                  Set-ItemProperty -LiteralPath $spPath -Name 'SettingsPageVisibility' -Type String -Value ('showonly:' + ($tok -join ';')) -Force -ErrorAction Stop\r\n              }\r\n          } catch [System.Security.SecurityException], [System.UnauthorizedAccessException] {\r\n              Write-Verbose \"SettingsPageVisibility geri alinamadi: $($_.Exception.Message)\"\r\n          }\r\n      }\r\n\r\n      # Restores only what the apply step recorded changing: the service start type, and Recall\r\n      # when it was enabled. The CoreAI AppX package cannot be put back from here.\r\n      $StateFile = Join-Path $env:LocalAppData 'winutil\\backups\\WPFTweaksWindowsAI.json'\r\n      if (-not (Test-Path -LiteralPath $StateFile)) {\r\n          Write-Host \"Windows AI: no recorded state, service and Recall were left as they are\"\r\n      } else {\r\n          $State = Get-Content -LiteralPath $StateFile -Raw | ConvertFrom-Json\r\n\r\n          $Mode = switch ([string]$State.ServiceStartMode) {\r\n              'Auto'   { if ($State.ServiceDelayed) { 'delayed-auto' } else { 'auto' } }\r\n              'Manual' { 'demand' }\r\n              default  { $null }\r\n          }\r\n          if ($Mode -and (Get-Service -Name WSAIFabricSvc -ErrorAction SilentlyContinue)) {\r\n              sc.exe config WSAIFabricSvc start= $Mode\r\n              if ($LASTEXITCODE -ne 0) { throw \"sc.exe config WSAIFabricSvc failed with exit code $LASTEXITCODE\" }\r\n          }\r\n\r\n          if ([string]$State.RecallState -eq 'Enabled') {\r\n              Enable-WindowsOptionalFeature -FeatureName Recall -Online -NoRestart\r\n          }\r\n\r\n          Remove-Item -LiteralPath $StateFile -Force\r\n      }\r\n      Write-Host \"Windows AI settings restored (the CoreAI package is not reinstalled)\"\r\n      "
         ]
     },
     "WPFTweaksWPBT": {
+        "Risk": "safe",
+        "RiskLevel": "Safe",
+        "RequiresReboot": true,
+        "ImpactLabel": "Güvenlik (BIOS WPBT)",
+        "TechnicalTarget": "HKLM\\SYSTEM\\CurrentControlSet\\Control\\Session Manager (DisableWpbtExecution)",
+        "Reversible": true,
         "Content": "WPBT BIOS İkili Tablosu - Devre Dışı",
         "Description": "Etkinse WPBT, bilgisayar üreticisinin önyükleme sırasında hırsızlık önleme yazılımı ve sürücüler gibi programları çalıştırmasına ve kullanıcı onayı olmadan yazılım kurmasına izin verir. Olası bir güvenlik riskidir.",
         "category": "Temel İnce Ayarlar",
@@ -806,6 +809,12 @@
         ]
     },
     "WPFTweaksPreventDeviceMetadataFromNetwork": {
+        "Risk": "safe",
+        "RiskLevel": "Safe",
+        "RequiresReboot": false,
+        "ImpactLabel": "Gizlilik & Sürücü Güvenliği",
+        "TechnicalTarget": "HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows\\Device Metadata",
+        "Reversible": true,
         "Content": "Cihaz Yardımcı Uygulamalarını Engelle",
         "Description": "Bir cihaz takıldığında ek yazılımların kurulmasını engeller (ör. monitör takınca gelen reklamlar). Olası bir güvenlik riskini kapatır.",
         "category": "Temel İnce Ayarlar",
@@ -820,35 +829,13 @@
             }
         ]
     },
-    "WPFTweaksRazerBlock": {
-        "Content": "Razer Yazılımı Otomatik Kurulumu - Devre Dışı",
-        "Description": "TÜM Razer yazılımı kurulumlarını engeller. Donanım yazılım olmadan da sorunsuz çalışır.",
-        "category": "z__Gelişmiş Ayarlar - DİKKAT",
-        "panel": "1",
-        "registry": [
-            {
-                "Path": "HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\DriverSearching",
-                "Name": "SearchOrderConfig",
-                "Value": "0",
-                "Type": "DWord",
-                "OriginalValue": "1"
-            },
-            {
-                "Path": "HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Device Installer",
-                "Name": "DisableCoInstallers",
-                "Value": "1",
-                "Type": "DWord",
-                "OriginalValue": "0"
-            }
-        ],
-        "InvokeScript": [
-            "\r\n      $RazerPath = \"$Env:SystemRoot\\Installer\\Razer\"\r\n\r\n      if (Test-Path $RazerPath) {\r\n        Remove-Item $RazerPath\\* -Recurse -Force -ErrorAction SilentlyContinue\r\n      } else {\r\n        New-Item -Path $RazerPath -ItemType Directory\r\n      }\r\n\r\n      icacls $RazerPath /deny \"*S-1-1-0:(W)\"\r\n      "
-        ],
-        "UndoScript": [
-            "\r\n      if (Test-Path -LiteralPath \"$Env:SystemRoot\\Installer\\Razer\") {\r\n          icacls \"$Env:SystemRoot\\Installer\\Razer\" /remove:d *S-1-1-0\r\n      }\r\n      "
-        ]
-    },
     "WPFTweaksDisableNotifications": {
+        "Risk": "advanced",
+        "RiskLevel": "Moderate",
+        "RequiresReboot": false,
+        "ImpactLabel": "Bildirim Arayüzü",
+        "TechnicalTarget": "HKCU\\...\\Explorer (DisableNotificationCenter) + PushNotifications",
+        "Reversible": true,
         "Content": "Sistem Tepsisi Bildirimleri & Takvim - Devre Dışı",
         "Description": "Takvim DAHİL tüm bildirimleri kapatır.",
         "category": "z__Gelişmiş Ayarlar - DİKKAT",
@@ -871,6 +858,12 @@
         ]
     },
     "WPFTweaksDiskCleanup": {
+        "Risk": "safe",
+        "RiskLevel": "Safe",
+        "RequiresReboot": false,
+        "ImpactLabel": "Disk Temizliği",
+        "TechnicalTarget": "cleanmgr.exe + DISM /StartComponentCleanup",
+        "Reversible": false,
         "Content": "Disk Temizleme - Çalıştır",
         "Description": "C: sürücüsünde Disk Temizleme'yi çalıştırır ve eski bileşen deposu dosyalarını temizler. Geri alınamaz: silinen geçici ve önbellek dosyaları geri getirilemez.",
         "category": "Temel İnce Ayarlar",
@@ -880,6 +873,12 @@
         ]
     },
     "WPFTweaksDeleteTempFiles": {
+        "Risk": "safe",
+        "RiskLevel": "Safe",
+        "RequiresReboot": false,
+        "ImpactLabel": "Geçici Dosya Temizliği",
+        "TechnicalTarget": "Clear-KaanTempFiles (%TEMP%, Windows\\Temp, Prefetch)",
+        "Reversible": false,
         "Content": "Geçici Dosyaları Temizle",
         "Description": "%TEMP%, Windows\\Temp, Prefetch ve SoftwareDistribution\\Download içindeki 24 saatten eski öğeleri siler (Clear-KaanTempFiles). Çalışan araçların dizinleri, bağlantılar ve yeni dosyalar korunur. Geri alınamaz.",
         "category": "Temel İnce Ayarlar",
@@ -889,8 +888,14 @@
         ]
     },
     "WPFTweaksIPv6Mode": {
+        "Risk": "advanced",
+        "RiskLevel": "Moderate",
+        "RequiresReboot": true,
+        "ImpactLabel": "Ağ Yığını (IPv6)",
+        "TechnicalTarget": "HKLM\\SYSTEM\\CurrentControlSet\\Services\\Tcpip6\\Parameters (DisabledComponents)",
+        "Reversible": true,
         "Content": "IPv6 Yapılandırması",
-        "Description": "Tcpip6\\Parameters\\DisabledComponents değerinin tek sahibidir. Varsayılan: değer kaldırılır (Windows varsayılanı). IPv4 Öncelikli: 0x20, IPv6 açık kalır ama IPv4 tercih edilir. Tüneller Kapalı: 0x01, Teredo/6to4/ISATAP tünel arayüzleri kapanır. IPv6 Kapalı: 0xFF, geri döngü dışında IPv6 kapanır. Seçim anında kayıt defterine yazılır; tam etki için yeniden başlatma gerekir. Teredo istemcisi (netsh) ve bağdaştırıcı bağlamaları ayrı ayarlardır: 'Teredo İstemcisi - Devre Dışı' ve 'IPv6 Bağdaştırıcı Bağlamaları - Devre Dışı'.",
+        "Description": "Tcpip6\\Parameters\\DisabledComponents değerinin tek sahibidir. Varsayılan: değer kaldırılır (Windows varsayılanı). IPv4 Öncelikli: 0x20, IPv6 açık kalır ama IPv4 tercih edilir. Tüneller Kapalı: 0x01, Teredo/6to4/ISATAP tünel arayüzleri kapanır. IPv6 Kapalı: 0xFF, geri döngü dışında IPv6 kapanır. Seçim anında kayıt defterine yazılır; tam etki için yeniden başlatma gerekir.",
         "category": "z__Gelişmiş Ayarlar - DİKKAT",
         "panel": "1",
         "Type": "Combobox",
@@ -917,31 +922,13 @@
             }
         ]
     },
-    "WPFTweaksTeredo": {
-        "Content": "Teredo İstemcisi - Devre Dışı",
-        "Description": "Teredo IPv6 tünel istemcisini netsh ile kapatır (netsh interface teredo set state disabled); geri alma varsayılan duruma döndürür. DisabledComponents değerine dokunmaz, o değer 'IPv6 Yapılandırması' ayarına aittir. Teredo gerektiren bazı oyun eşleşmeleri çalışmayabilir.",
-        "category": "z__Gelişmiş Ayarlar - DİKKAT",
-        "panel": "1",
-        "InvokeScript": [
-            "netsh interface teredo set state disabled"
-        ],
-        "UndoScript": [
-            "netsh interface teredo set state default"
-        ]
-    },
-    "WPFTweaksDisableIPv6": {
-        "Content": "IPv6 Bağdaştırıcı Bağlamaları - Devre Dışı",
-        "Description": "Tüm ağ bağdaştırıcılarında IPv6 (ms_tcpip6) bağlamasını kapatır; geri alma bağlamaları yeniden açar. DisabledComponents değerine dokunmaz: IPv6'yı sistem genelinde kapatmak için 'IPv6 Yapılandırması' listesinden 'IPv6 Kapalı' seçin.",
-        "category": "z__Gelişmiş Ayarlar - DİKKAT",
-        "panel": "1",
-        "InvokeScript": [
-            "Disable-NetAdapterBinding -Name * -ComponentID ms_tcpip6 -ErrorAction SilentlyContinue"
-        ],
-        "UndoScript": [
-            "Enable-NetAdapterBinding -Name * -ComponentID ms_tcpip6 -ErrorAction SilentlyContinue"
-        ]
-    },
     "WPFTweaksDisableBGapps": {
+        "Risk": "advanced",
+        "RiskLevel": "Moderate",
+        "RequiresReboot": false,
+        "ImpactLabel": "Arka Plan Uygulamaları",
+        "TechnicalTarget": "HKCU\\...\\BackgroundAccessApplications (GlobalUserDisabled)",
+        "Reversible": true,
         "Content": "Arka Plan Uygulamaları - Devre Dışı",
         "Description": "Tüm Microsoft Store uygulamalarının arka planda çalışmasını engeller; Windows 11'den beri bu her uygulama için ayrı ayrı yapılmak zorundadır.",
         "category": "z__Gelişmiş Ayarlar - DİKKAT",
@@ -956,30 +943,13 @@
             }
         ]
     },
-    "WPFTweaksDisablePowerThrottling": {
-        "Content": "Power Throttling (ECOQoS) - Devre Dışı",
-        "Description": "Windows Zamanlayıcısının oyunları, ses/yayın iş parçacıklarını ve arka plan süreçlerini ECOQoS güç tasarrufu moduna zorlamasını engeller. HKLM PowerThrottling ve System Group Policy kayıtlarını yapılandırır.",
-        "category": "Gelişmiş İnce Ayarlar",
-        "panel": "1",
-        "ExclusiveGroup": "PowerThrottling",
-        "registry": [
-            {
-                "Path": "HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Power\\PowerThrottling",
-                "Name": "PowerThrottlingOff",
-                "Value": "1",
-                "Type": "DWord",
-                "OriginalValue": "<RemoveEntry>"
-            },
-            {
-                "Path": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\System",
-                "Name": "PowerThrottlingOff",
-                "Value": "1",
-                "Type": "DWord",
-                "OriginalValue": "<RemoveEntry>"
-            }
-        ]
-    },
     "WPFTweaksDisableExplorerAutoDiscovery": {
+        "Risk": "safe",
+        "RiskLevel": "Safe",
+        "RequiresReboot": false,
+        "ImpactLabel": "Dosya Gezgini Hızı",
+        "TechnicalTarget": "HKCU\\...\\Shell\\Bags & BagMRU",
+        "Reversible": true,
         "Content": "Otomatik Klasör Türü Algılama - Devre Dışı",
         "Description": "Dosya Gezgini klasör türünü içeriğine göre tahmin etmeye çalışır ve bu, gezinmeyi yavaşlatır. UYARI! Dosya Gezgini gruplandırmasını da kapatır.",
         "category": "Temel İnce Ayarlar",
@@ -992,6 +962,12 @@
         ]
     },
     "WPFToggleDetailedBSoD": {
+        "Risk": "safe",
+        "RiskLevel": "Safe",
+        "RequiresReboot": false,
+        "ImpactLabel": "Hata Ayıklama Bilgisi",
+        "TechnicalTarget": "HKLM\\SYSTEM\\CurrentControlSet\\Control\\CrashControl",
+        "Reversible": true,
         "Content": "Ayrıntılı Mavi Ekran (BSoD)",
         "Description": "Mavi ekran hatasında daha fazla bilgi gösterir.",
         "category": "Kişiselleştirme Tercihleri",
@@ -1017,6 +993,12 @@
         ]
     },
     "WPFToggleBatteryPercentage": {
+        "Risk": "safe",
+        "RiskLevel": "Safe",
+        "RequiresReboot": false,
+        "ImpactLabel": "Görev Çubuğu Göstergesi",
+        "TechnicalTarget": "HKCU\\...\\Explorer\\Advanced (IsBatteryPercentageEnabled)",
+        "Reversible": true,
         "Content": "Sistem Tepsisi Pil Yüzdesi",
         "Description": "Sistem tepsisinde pil simgesinin yanında sayısal pil yüzdesini gösterir.",
         "category": "Kişiselleştirme Tercihleri",
@@ -1034,6 +1016,12 @@
         ]
     },
     "WPFToggleDarkMode": {
+        "Risk": "safe",
+        "RiskLevel": "Safe",
+        "RequiresReboot": false,
+        "ImpactLabel": "Tema & Arayüz",
+        "TechnicalTarget": "HKCU\\...\\Themes\\Personalize (AppsUseLightTheme/SystemUsesLightTheme)",
+        "Reversible": true,
         "Content": "Windows Karanlık Tema",
         "Description": "Sistem ve uygulamalar için karanlık mod.",
         "category": "Kişiselleştirme Tercihleri",
@@ -1065,6 +1053,12 @@
         ]
     },
     "WPFToggleShowExt": {
+        "Risk": "safe",
+        "RiskLevel": "Safe",
+        "RequiresReboot": false,
+        "ImpactLabel": "Dosya Gezgini Görünümü",
+        "TechnicalTarget": "HKCU\\...\\Explorer\\Advanced (HideFileExt)",
+        "Reversible": true,
         "Content": "Dosya Gezgini Uzantılarını Göster",
         "Description": "Dosya Gezgini'nde dosya uzantılarını gösterir (.exe, .png vb.).",
         "category": "Kişiselleştirme Tercihleri",
@@ -1088,6 +1082,12 @@
         ]
     },
     "WPFToggleHiddenFiles": {
+        "Risk": "safe",
+        "RiskLevel": "Safe",
+        "RequiresReboot": false,
+        "ImpactLabel": "Dosya Gezgini Görünümü",
+        "TechnicalTarget": "HKCU\\...\\Explorer\\Advanced (Hidden)",
+        "Reversible": true,
         "Content": "Gizli Dosya ve Klasörleri Göster",
         "Description": "Dosya Gezgini'nde gizli dosyaları gösterir.",
         "category": "Kişiselleştirme Tercihleri",
@@ -1099,7 +1099,7 @@
                 "Name": "Hidden",
                 "Value": "1",
                 "Type": "DWord",
-                "OriginalValue": "0",
+                "OriginalValue": "2",
                 "DefaultState": "false"
             }
         ],
@@ -1111,6 +1111,12 @@
         ]
     },
     "WPFToggleVerboseLogon": {
+        "Risk": "safe",
+        "RiskLevel": "Safe",
+        "RequiresReboot": false,
+        "ImpactLabel": "Açılış/Kapanış Teşhis",
+        "TechnicalTarget": "HKLM\\...\\Policies\\System (VerboseStatus)",
+        "Reversible": true,
         "Content": "Ayrıntılı Açılış/Kapanış Mesajları",
         "Description": "Açılış ve kapanış sırasında ayrıntılı durum mesajları gösterir.",
         "category": "Kişiselleştirme Tercihleri",
@@ -1128,6 +1134,12 @@
         ]
     },
     "WPFToggleNewOutlook": {
+        "Risk": "safe",
+        "RiskLevel": "Safe",
+        "RequiresReboot": false,
+        "ImpactLabel": "Office / Outlook Tercihi",
+        "TechnicalTarget": "HKCU\\SOFTWARE\\Microsoft\\Office\\16.0\\Outlook (UseNewOutlook)",
+        "Reversible": true,
         "Content": "Klasik Outlook Kullan (Yeni Outlook Devre Dışı)",
         "Description": "Yeni Outlook yerine klasik Outlook uygulamasının kullanılmasını ve otomatik geçişin engellenmesini sağlar.",
         "category": "Kişiselleştirme Tercihleri",
@@ -1169,6 +1181,12 @@
         ]
     },
     "WPFToggleScrollbars": {
+        "Risk": "safe",
+        "RiskLevel": "Safe",
+        "RequiresReboot": false,
+        "ImpactLabel": "Erişilebilirlik & Arayüz",
+        "TechnicalTarget": "HKCU\\Control Panel\\Accessibility (DynamicScrollbars)",
+        "Reversible": true,
         "Content": "Kaydırma Çubukları Daima Görünür",
         "Description": "Etkinse kaydırma çubukları her zaman görünür. Devre dışıysa Windows kullanılmayan kaydırma çubuklarını otomatik olarak gizler.",
         "category": "Kişiselleştirme Tercihleri",
@@ -1186,6 +1204,12 @@
         ]
     },
     "WPFMultiplaneOverlay": {
+        "Risk": "safe",
+        "RiskLevel": "Moderate",
+        "RequiresReboot": true,
+        "ImpactLabel": "GPU / DWM Görüntü Katmanı",
+        "TechnicalTarget": "Dwm\\OverlayTestMode + GraphicsDrivers\\DisableOverlays",
+        "Reversible": true,
         "Content": "Multiplane Overlay (MPO)",
         "Description": "Multiplane Overlay birden çok görüntü katmanını birleştirir ve bazı ekran kartlarında sorunlara yol açabilir. Bu tercihteki değişiklikler hemen uygulanır. OverlayTestMode ve DisableOverlays değerlerinin tek sahibi bu listedir; DWM takılması için Disabled (Compatibility) seçin. Tam etki için oturumu kapatıp açmak veya yeniden başlatmak gerekebilir.",
         "category": "Kişiselleştirme Tercihleri",
@@ -1193,9 +1217,9 @@
         "Type": "Combobox",
         "ComboItems": "Enabled|Disabled (Compatibility)|Fully Disabled",
         "ComboDescriptions": {
-            "Enabled": "Uses Windows' default overlay behavior.",
-            "Disabled (Compatibility)": "Disables MPO using OverlayTestMode=5, the less aggressive compatibility method.",
-            "Fully Disabled": "Disables MPO using OverlayTestMode=5 and DisableOverlays=1, the more aggressive method."
+            "Enabled": "Windows'un varsayılan MPO katman davranışını kullanır.",
+            "Disabled (Compatibility)": "Daha uyumlu yöntem olan OverlayTestMode=5 ile MPO'yu devre dışı bırakır.",
+            "Fully Disabled": "OverlayTestMode=5 ve DisableOverlays=1 değerlerini yazarak MPO'yu tamamen kapatır."
         },
         "registry": [
             {
@@ -1225,6 +1249,12 @@
         ]
     },
     "WPFToggleMouseAcceleration": {
+        "Risk": "safe",
+        "RiskLevel": "Safe",
+        "RequiresReboot": false,
+        "ImpactLabel": "Giriş & Fare Hassasiyeti",
+        "TechnicalTarget": "HKCU\\Control Panel\\Mouse (MouseSpeed/Threshold)",
+        "Reversible": true,
         "Content": "Fare İvmelendirmesi (Giriş Gecikmesi)",
         "Description": "İmleç hareketinin fiziksel fare hareketinizin hızından etkilenmesini sağlar.",
         "category": "Kişiselleştirme Tercihleri",
@@ -1258,6 +1288,12 @@
         ]
     },
     "WPFToggleNumLock": {
+        "Risk": "safe",
+        "RiskLevel": "Safe",
+        "RequiresReboot": false,
+        "ImpactLabel": "Klavye Başlangıç Durumu",
+        "TechnicalTarget": "HKU\\.Default & HKCU\\Control Panel\\Keyboard (InitialKeyboardIndicators)",
+        "Reversible": true,
         "Content": "Açılışta NumLock Açık",
         "Description": "Bilgisayar açılırken Num Lock tuşunun durumunu belirler.",
         "category": "Kişiselleştirme Tercihleri",
@@ -1283,6 +1319,12 @@
         ]
     },
     "WPFToggleWindowSnapping": {
+        "Risk": "safe",
+        "RiskLevel": "Safe",
+        "RequiresReboot": false,
+        "ImpactLabel": "Pencere Yönetimi",
+        "TechnicalTarget": "HKCU\\Control Panel\\Desktop (WindowArrangementActive)",
+        "Reversible": true,
         "Content": "Pencere Yaslama (Snap)",
         "Description": "Pencereler sürüklenirken ekran kenarlarına yaslama özelliğini açar veya kapatır.",
         "category": "Kişiselleştirme Tercihleri",
@@ -1300,15 +1342,29 @@
         ]
     },
     "WPFToggleStandbyFix": {
+        "Risk": "safe",
+        "RiskLevel": "Safe",
+        "RequiresReboot": false,
+        "ImpactLabel": "Modern Bekleme Ağ Politikası",
+        "TechnicalTarget": "HKLM\\SOFTWARE\\Policies\\Microsoft\\Power\\PowerSettings\\f15576e8... (AC/DCSettingIndex)",
+        "Reversible": true,
         "Content": "S0 Modern Bekleme Ağ Bağlantısı",
-        "Description": "Modern dizüstü bilgisayarlardaki düşük güçlü S0 uykusu sırasında ağ bağlantısını açar veya kapatır.",
+        "Description": "Modern dizüstü bilgisayarlardaki düşük güçlü S0 uykusu sırasında ağ bağlantısını prizde (AC) ve pilde (DC) sistem politikası üzerinden açar veya kapatır.",
         "category": "Kişiselleştirme Tercihleri",
         "panel": "2",
         "Type": "Toggle",
         "registry": [
             {
-                "Path": "HKCU:\\SOFTWARE\\Policies\\Microsoft\\Power\\PowerSettings\\f15576e8-98b7-4186-b944-eafa664402d9",
+                "Path": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Power\\PowerSettings\\f15576e8-98b7-4186-b944-eafa664402d9",
                 "Name": "ACSettingIndex",
+                "Value": "1",
+                "Type": "DWord",
+                "OriginalValue": "0",
+                "DefaultState": "true"
+            },
+            {
+                "Path": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Power\\PowerSettings\\f15576e8-98b7-4186-b944-eafa664402d9",
+                "Name": "DCSettingIndex",
                 "Value": "1",
                 "Type": "DWord",
                 "OriginalValue": "0",
@@ -1317,8 +1373,15 @@
         ]
     },
     "WPFToggleS3Sleep": {
+        "Risk": "caution",
+        "RiskLevel": "Moderate",
+        "RequiresReboot": true,
+        "ImpactLabel": "Güç & Uyku (Yalnız S3 Destekli Donanım)",
+        "TechnicalTarget": "HKLM\\SYSTEM\\CurrentControlSet\\Control\\Power (PlatformAoAcOverride)",
+        "RequiresS3": true,
+        "Reversible": true,
         "Content": "S3 Klasik Uyku Modu",
-        "Description": "Modern Bekleme ile S3 Uyku arasında geçiş yapar; S3, belleği tazelemeye devam ederken işlemcinin gücünü keser.",
+        "Description": "Modern Bekleme (S0) ile klasik S3 Uyku arasında geçiş yapar. UYARI: Anakart/BIOS donanım düzeyinde S3 desteklemiyorsa uyku modu bozulabilir veya sistem kilitlenebilir; yalnızca S3 destekleyen sistemlerde etkinleştirin.",
         "category": "Kişiselleştirme Tercihleri",
         "panel": "2",
         "Type": "Toggle",
@@ -1334,23 +1397,33 @@
         ]
     },
     "WPFToggleHideSettingsHome": {
+        "Risk": "safe",
+        "RiskLevel": "Safe",
+        "RequiresReboot": false,
+        "ImpactLabel": "Ayarlar Arayüzü",
+        "TechnicalTarget": "HKLM\\...\\Policies\\Explorer (SettingsPageVisibility: hide:home)",
+        "Reversible": true,
+        "MinBuild": 22621,
         "Content": "Ayarlar Ana Sayfası",
         "Description": "Windows Ayarlar uygulamasındaki Giriş sayfasını açar veya kapatır.",
         "category": "Kişiselleştirme Tercihleri",
         "panel": "2",
         "Type": "Toggle",
-        "registry": [
-            {
-                "Path": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Policies\\Explorer",
-                "Name": "SettingsPageVisibility",
-                "Value": "show:home",
-                "Type": "String",
-                "OriginalValue": "hide:home",
-                "DefaultState": "true"
-            }
+        "DefaultState": "true",
+        "InvokeScript": [
+            "Set-KaanSettingsPageVisibility -Page 'home' -Action Show"
+        ],
+        "UndoScript": [
+            "Set-KaanSettingsPageVisibility -Page 'home' -Action Hide"
         ]
     },
     "WPFToggleBingSearch": {
+        "Risk": "safe",
+        "RiskLevel": "Safe",
+        "RequiresReboot": false,
+        "ImpactLabel": "Arama & Gizlilik",
+        "TechnicalTarget": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Search (BingSearchEnabled)",
+        "Reversible": true,
         "Content": "Başlat Menüsü Bing Arama Sonuçları",
         "Description": "Windows Arama'daki Bing web arama sonuçlarını açar veya kapatır.",
         "category": "Kişiselleştirme Tercihleri",
@@ -1368,6 +1441,12 @@
         ]
     },
     "WPFToggleLoginBlur": {
+        "Risk": "safe",
+        "RiskLevel": "Safe",
+        "RequiresReboot": false,
+        "ImpactLabel": "Görsel Efekt (Giriş Ekranı)",
+        "TechnicalTarget": "HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows\\System (DisableAcrylicBackgroundOnLogon)",
+        "Reversible": true,
         "Content": "Giriş Ekranı Akrilik Bulanıklığı",
         "Description": "Giriş ekranı arka planındaki akrilik bulanıklık efektini açar veya kapatır.",
         "category": "Kişiselleştirme Tercihleri",
@@ -1385,6 +1464,12 @@
         ]
     },
     "WPFToggleDisableLockscreen": {
+        "Risk": "safe",
+        "RiskLevel": "Safe",
+        "RequiresReboot": false,
+        "ImpactLabel": "Kilit Ekranı Davranışı",
+        "TechnicalTarget": "HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows\\Personalization (NoLockScreen)",
+        "Reversible": true,
         "Content": "Kilit Ekranı - Devre Dışı",
         "Description": "Açılışta ve uykudan uyanışta kilit ekranını tamamen atlar ve doğrudan oturum açma ekranına geçer.",
         "category": "Kişiselleştirme Tercihleri",
@@ -1402,6 +1487,13 @@
         ]
     },
     "WPFToggleStartMenuRecommendations": {
+        "Risk": "safe",
+        "RiskLevel": "Safe",
+        "RequiresReboot": false,
+        "ImpactLabel": "Başlat Menüsü Arayüzü",
+        "TechnicalTarget": "PolicyManager\\Start & Policies\\Explorer (HideRecommendedSection)",
+        "Reversible": true,
+        "MinBuild": 22000,
         "Content": "Başlat Menüsü Önerileri",
         "Description": "Başlat menüsündeki Önerilenler bölümünü açar veya kapatır. UYARI: Yan etki olarak kilit ekranındaki Windows Spotlight'ı da kapatır.",
         "category": "Kişiselleştirme Tercihleri",
@@ -1441,6 +1533,12 @@
         ]
     },
     "WPFToggleStickyKeys": {
+        "Risk": "safe",
+        "RiskLevel": "Safe",
+        "RequiresReboot": false,
+        "ImpactLabel": "Erişilebilirlik Kısayolu",
+        "TechnicalTarget": "HKCU\\Control Panel\\Accessibility\\StickyKeys (Flags)",
+        "Reversible": true,
         "Content": "Yapışkan Tuşlar Uyarısı",
         "Description": "Shift tuşuna art arda hızlıca basıldığında devreye giren Yapışkan Tuşlar'ı açar veya kapatır.",
         "category": "Kişiselleştirme Tercihleri",
@@ -1458,6 +1556,13 @@
         ]
     },
     "WPFToggleTaskbarAlignment": {
+        "Risk": "safe",
+        "RiskLevel": "Safe",
+        "RequiresReboot": false,
+        "ImpactLabel": "Görev Çubuğu Hizalaması",
+        "TechnicalTarget": "HKCU\\...\\Explorer\\Advanced (TaskbarAl)",
+        "Reversible": true,
+        "MinBuild": 22000,
         "Content": "Görev Çubuğu Simgelerini Ortala",
         "Description": "Görev çubuğu simgelerini ortaya veya sola hizalar.",
         "category": "Kişiselleştirme Tercihleri",
@@ -1481,6 +1586,12 @@
         ]
     },
     "WPFToggleTaskbarSearch": {
+        "Risk": "safe",
+        "RiskLevel": "Safe",
+        "RequiresReboot": false,
+        "ImpactLabel": "Görev Çubuğu Öğeleri",
+        "TechnicalTarget": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Search (SearchboxTaskbarMode)",
+        "Reversible": true,
         "Content": "Görev Çubuğu Arama Simgesi",
         "Description": "Görev çubuğundaki Arama düğmesini açar veya kapatır.",
         "category": "Kişiselleştirme Tercihleri",
@@ -1498,6 +1609,12 @@
         ]
     },
     "WPFToggleTaskView": {
+        "Risk": "safe",
+        "RiskLevel": "Safe",
+        "RequiresReboot": false,
+        "ImpactLabel": "Görev Çubuğu Öğeleri",
+        "TechnicalTarget": "HKCU\\...\\Explorer\\Advanced (ShowTaskViewButton)",
+        "Reversible": true,
         "Content": "Görev Çubuğu Görev Görünümü Simgesi",
         "Description": "Görev çubuğundaki Görev Görünümü düğmesini açar veya kapatır.",
         "category": "Kişiselleştirme Tercihleri",
@@ -1515,6 +1632,12 @@
         ]
     },
     "WPFToggleGameMode": {
+        "Risk": "safe",
+        "RiskLevel": "Safe",
+        "RequiresReboot": false,
+        "ImpactLabel": "Oyun Kaynak Önceliği",
+        "TechnicalTarget": "HKCU\\Software\\Microsoft\\GameBar (AllowAutoGameMode/AutoGameModeEnabled)",
+        "Reversible": true,
         "Content": "Windows Oyun Modu (Game Mode)",
         "Description": "Sistem kaynaklarını oyunlara ayırarak Windows'un oyun performansına öncelik vermesini açar veya kapatır.",
         "category": "Kişiselleştirme Tercihleri",
@@ -1540,6 +1663,12 @@
         ]
     },
     "WPFToggleLongPaths": {
+        "Risk": "safe",
+        "RiskLevel": "Safe",
+        "RequiresReboot": false,
+        "ImpactLabel": "Dosya Sistemi Uyumluluğu",
+        "TechnicalTarget": "HKLM\\SYSTEM\\CurrentControlSet\\Control\\FileSystem (LongPathsEnabled)",
+        "Reversible": true,
         "Content": "Uzun Dosya Yolları (260+ Karakter)",
         "Description": "Dosya Gezgini'nde 260 karakterden uzun dosya yolları desteğini açar veya kapatır.",
         "category": "Kişiselleştirme Tercihleri",
@@ -1556,32 +1685,150 @@
             }
         ]
     },
+    "WPFToggleTaskbarSeconds": {
+        "Risk": "safe",
+        "RiskLevel": "Safe",
+        "RequiresReboot": false,
+        "ImpactLabel": "Görsel & Zaman Takibi",
+        "TechnicalTarget": "HKCU\\...\\Explorer\\Advanced (ShowSecondsInSystemClock)",
+        "Reversible": true,
+        "MinBuild": 22621,
+        "Content": "Görev Çubuğu Saatinde Saniyeleri Göster",
+        "Description": "Windows 11 görev çubuğu sistem tepsisi saatinde saniye bilgisini etkinleştirir (Build 22621+).",
+        "category": "Kişiselleştirme Tercihleri",
+        "panel": "2",
+        "Type": "Toggle",
+        "registry": [
+            {
+                "Path": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+                "Name": "ShowSecondsInSystemClock",
+                "Value": "1",
+                "Type": "DWord",
+                "OriginalValue": "0",
+                "DefaultState": "false"
+            }
+        ]
+    },
+    "WPFToggleCompactExplorer": {
+        "Risk": "safe",
+        "RiskLevel": "Safe",
+        "RequiresReboot": false,
+        "ImpactLabel": "Dosya Gezgini Verimliliği",
+        "TechnicalTarget": "HKCU\\...\\Explorer\\Advanced (UseCompactMode)",
+        "Reversible": true,
+        "MinBuild": 22000,
+        "Content": "Dosya Gezgini Kompakt Görünüm",
+        "Description": "Windows 11 Dosya Gezgini satır aralıklarını daraltarak tek ekranda daha fazla dosya listeler.",
+        "category": "Kişiselleştirme Tercihleri",
+        "panel": "2",
+        "Type": "Toggle",
+        "registry": [
+            {
+                "Path": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+                "Name": "UseCompactMode",
+                "Value": "1",
+                "Type": "DWord",
+                "OriginalValue": "0",
+                "DefaultState": "false"
+            }
+        ]
+    },
+    "WPFTweaksDeveloperMode": {
+        "Risk": "caution",
+        "RiskLevel": "Moderate",
+        "RequiresReboot": false,
+        "ImpactLabel": "Geliştirici Araçları",
+        "TechnicalTarget": "HKLM\\...\\AppModelUnlock (AllowDevelopmentWithoutDevLicense)",
+        "Reversible": true,
+        "Content": "Windows Geliştirici Modu - Etkinleştir",
+        "Description": "Symlink oluşturma, yerelden AppX/MSIX paket test etme ve gelişmiş CLI geliştirici araçları için Windows Geliştirici Modunu açar.",
+        "category": "z__Gelişmiş Ayarlar - DİKKAT",
+        "panel": "1",
+        "registry": [
+            {
+                "Path": "HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\AppModelUnlock",
+                "Name": "AllowDevelopmentWithoutDevLicense",
+                "Value": "1",
+                "Type": "DWord",
+                "OriginalValue": "0"
+            }
+        ]
+    },
     "WPFchangedns": {
+        "Risk": "safe",
+        "RiskLevel": "Safe",
+        "RequiresReboot": false,
+        "ImpactLabel": "DNS & DoH Sağlayıcı",
+        "TechnicalTarget": "Set-WinUtilDNS (NetAdapter DNS + DoH Şablonu)",
+        "Reversible": true,
         "Content": "DNS - Ayarla:",
-        "Description": "Sistem genelinde DNS ve DoH (DNS-over-HTTPS) sağlayıcısını yapılandırır. NextDNS (profil 23eaec) şifreli DoH ve reklam/izleyici koruması sunar.",
+        "Description": "Sistem genelinde DNS ve DoH (DNS-over-HTTPS) sağlayıcısını yapılandırır. Cloudflare, Quad9, AdGuard (reklam/izleyici korumalı) veya Google genel çözümleyicilerinden birini seçebilirsiniz.",
         "category": "0__DNS Yapılandırması",
         "Order": "0",
         "panel": "1",
         "Type": "Combobox",
-        "ComboItems": "Default DHCP NextDNS",
+        "ComboItems": "Default DHCP Cloudflare Quad9 AdGuard Google",
         "ComboDescriptions": {
             "Default": "Mevcut sistem DNS ayarlarini korur.",
-            "NextDNS": "KaanUtil kanonik NextDNS profili (23eaec) - Guvenli DoH, reklam ve izleyici korumasi.",
-            "DHCP": "DNS ayarlarini modeme/DHCP sunucusuna devreder."
+            "DHCP": "DNS ayarlarini modeme/DHCP sunucusuna devreder.",
+            "Cloudflare": "Cloudflare (1.1.1.1) - Yuksek hizli ve gizlilik odakli DoH.",
+            "Quad9": "Quad9 (9.9.9.9) - Zararli alan adi engellemeli guvenli DoH.",
+            "AdGuard": "AdGuard DNS (94.140.14.14) - Reklam ve izleyici engellemeli DoH.",
+            "Google": "Google Public DNS (8.8.8.8) - Yuksek erisilebilirlikli genel DoH."
         }
     },
     "WPFAddUltPerf": {
+        "Risk": "caution",
+        "RiskLevel": "Moderate",
+        "RequiresReboot": false,
+        "ImpactLabel": "Güç Planı (Yalnız Masaüstü / Tek CCD)",
+        "TechnicalTarget": "powercfg Ultimate Performance (Set-KaanUltimatePowerPlan)",
+        "RequiredChassis": "Desktop",
+        "ExcludedCpuTraits": [
+            "AmdX3dDualCcd"
+        ],
+        "Reversible": true,
         "Content": "Nihai Performans Profili - Etkinleştir",
+        "Description": "Masaüstü bilgisayarlar için Windows Nihai Performans güç planını etkinleştirir (dizüstü cihazlarda ve çift CCD AMD Ryzen X3D işlemcilerde otomatik olarak engellenir).",
         "category": "Performans Planları - DİZÜSTÜ İÇİN DEĞİL",
         "panel": "2",
         "Type": "Button",
         "ButtonWidth": "300"
     },
     "WPFRemoveUltPerf": {
+        "Risk": "safe",
+        "RiskLevel": "Safe",
+        "RequiresReboot": false,
+        "ImpactLabel": "Güç Planı Geri Alma",
+        "TechnicalTarget": "powercfg Balanced / Ultimate Performance Kaldırma",
+        "Reversible": true,
         "Content": "Nihai Performans Profili - Devre Dışı Bırak",
+        "Description": "Nihai Performans güç planını kaldırır ve sistemi varsayılan Dengeli (Balanced) güç planına döndürür.",
         "category": "Performans Planları - DİZÜSTÜ İÇİN DEĞİL",
         "panel": "2",
         "Type": "Button",
         "ButtonWidth": "300"
+    },
+    "WPFTweaksDisableStartAccountNotifications": {
+        "Content":  "Başlat Menüsü Hesap Bildirimleri / Reklamları - Devre Dışı",
+        "Description":  "Windows 11 Başlat menüsündeki Microsoft hesabı reklam ve bildirim önerilerini (Start_AccountNotifications = 0) devre dışı bırakır. Tamamen geri alınabilir.",
+        "category":  "Temel İnce Ayarlar",
+        "panel":  "1",
+        "MinBuild":  22621,
+        "Risk":  "safe",
+        "RiskLevel":  "Safe",
+        "RequiresReboot":  false,
+        "ImpactLabel":  "Başlat Menüsü Sadeleştirme",
+        "TechnicalTarget":  "HKCU\\...\\Explorer\\Advanced (Start_AccountNotifications=0)",
+        "Reversible":  true,
+        "registry":  [
+                         {
+                             "Path":  "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+                             "Name":  "Start_AccountNotifications",
+                             "Value":  "0",
+                             "Type":  "DWord",
+                             "OriginalValue":  "1"
+                         }
+                     ]
     }
 }

@@ -29,7 +29,7 @@ function Test-KaanWingetDownloadSupport {
     param([Parameter(Mandatory = $true)][string]$WingetPath)
 
     try {
-        $help = & $WingetPath download --help 2>&1
+        $null = & $WingetPath download --help 2>&1
         return ($LASTEXITCODE -eq 0)
     } catch {
         Write-WinUtilLog -Level "DEBUG" -Component "Cache" -Message "winget download destegi olculemedi: $($_.Exception.Message)"
@@ -159,6 +159,9 @@ function Invoke-KaanParallelPackageDownload {
     $jobs = New-Object System.Collections.Generic.List[object]
     $downloadScript = {
         param($WingetPath, $Program, $Target, $ArgumentLine, $State)
+
+        [System.Threading.Thread]::CurrentThread.CurrentCulture = [System.Globalization.CultureInfo]::InvariantCulture
+        [System.Threading.Thread]::CurrentThread.CurrentUICulture = [System.Globalization.CultureInfo]::InvariantCulture
 
         $target = $Target
         $ok = $false

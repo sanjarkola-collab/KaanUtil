@@ -3,7 +3,7 @@
     .SYNOPSIS
         Windows Sanal Bellek (Pagefile) Ayarlarini Orijinal Varsayilanina Dondurur
     .DESCRIPTION
-        Kural 4 geri alma simetrisi geregi Set-KaanPagefile'in tam karsiti. Set-KaanPagefile
+        Tam geri alma simetrisi geregi Set-KaanPagefile'in tam karsiti. Set-KaanPagefile
         ilk calismada Pagefile_original.json'a onceki durumu yazar; bu kayit varsa AYNEN geri
         yuklenir: otomatik yonetim acik idiyse acilir, kapaliysa onceki sayfa dosyalari ayni ad ve
         boyutlarla yeniden olusturulur (hic sayfa dosyasi yoktuysa hicbiri olusturulmaz). Basarili geri yuklemeden sonra kayit silinir, bir sonraki
@@ -23,8 +23,25 @@
     }
 
     try {
-        $backupDir = if ($sync -and $sync.winutildir) { Join-Path $sync.winutildir "backups" } else { "$env:ProgramData\KaanToolbox\backups" }
+        $backupDir = if (Get-Command -Name 'Get-KaanUnifiedBackupRoot' -ErrorAction SilentlyContinue) {
+            Get-KaanUnifiedBackupRoot
+        } elseif ($sync -and $sync.winutildir) {
+            Join-Path $sync.winutildir "backups"
+        } elseif (-not [string]::IsNullOrWhiteSpace($env:LocalAppData)) {
+            Join-Path $env:LocalAppData "winutil\backups"
+        } else {
+            "$env:ProgramData\KaanToolbox\backups"
+        }
         $stateFile = Join-Path $backupDir "Pagefile_original.json"
+        if (-not (Test-Path -LiteralPath $stateFile -PathType Leaf) -and (Get-Command -Name 'Get-KaanLegacyBackupRoot' -ErrorAction SilentlyContinue)) {
+            $legacyDir = Get-KaanLegacyBackupRoot
+            if (-not [string]::IsNullOrWhiteSpace($legacyDir) -and $legacyDir -ne $backupDir) {
+                $legacyStateFile = Join-Path $legacyDir "Pagefile_original.json"
+                if (Test-Path -LiteralPath $legacyStateFile -PathType Leaf) {
+                    $stateFile = $legacyStateFile
+                }
+            }
+        }
 
         $compSys = Get-CimInstance -ClassName Win32_ComputerSystem -ErrorAction Stop
         if ($null -eq $compSys) { throw "Win32_ComputerSystem okunamadi." }

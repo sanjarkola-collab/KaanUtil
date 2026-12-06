@@ -1,19 +1,4 @@
 ﻿{
-  "win11debloat": {
-    "category": "Pro Tools",
-    "content": "Win11Debloat (Raphire)",
-    "description": "Windows 11 telemetri, bloatware ve gereksiz uygulamalari kaldiran acik kaynakli PowerShell betigi.",
-    "winget": "",
-    "choco": "",
-    "scoop": "",
-    "link": "https://github.com/Raphire/Win11Debloat",
-    "foss": true,
-    "upstream": {
-      "type": "ps-script",
-      "url": "https://raw.githubusercontent.com/Raphire/Win11Debloat/master/Win11Debloat.ps1",
-      "repo": "Raphire/Win11Debloat"
-    }
-  },
   "1password": {
     "choco": "1password",
     "description": "Parolalari guvenle saklayip yoneten sifre kasasi uygulamasi.",
@@ -182,7 +167,7 @@
   },
   "bottom": {
     "kaanSelect": true,
-    "choco": "",
+    "choco": "na",
     "description": "Gorsel sistem ve kaynak izleme konsolu.",
     "winget": "Clement.bottom",
     "content": "Bottom (btm)",
@@ -371,7 +356,7 @@
   },
   "croc": {
     "kaanSelect": true,
-    "choco": "",
+    "choco": "na",
     "description": "Bilgisayarlar arasi uctan uca sifreli dosya transfer araci.",
     "winget": "schollz.croc",
     "content": "Croc (P2P Transfer)",
@@ -524,7 +509,7 @@
   },
   "doggo": {
     "kaanSelect": true,
-    "choco": "",
+    "choco": "na",
     "description": "DoH ve DoT destekli modern ve renkli DNS sorgu istemcisi.",
     "winget": "MrKaran.Doggo",
     "content": "Doggo (DoH DNS CLI)",
@@ -573,7 +558,7 @@
   },
   "dotnetdesktop9": {
     "kaanSelect": true,
-    "choco": "",
+    "choco": "na",
     "description": ".NET 9 Masaustu calisma zamani motoru.",
     "winget": "Microsoft.DotNet.DesktopRuntime.9",
     "content": ".NET Desktop Runtime 9.0",
@@ -611,7 +596,7 @@
   },
   "dust": {
     "kaanSelect": true,
-    "choco": "",
+    "choco": "na",
     "description": "Dizin boyutlarini agac grafigiyle gosteren du alternatifi.",
     "winget": "bootandy.dust",
     "content": "Dust",
@@ -677,7 +662,7 @@
     "category": "Games"
   },
   "es-de": {
-    "choco": "",
+    "choco": "na",
     "description": "EmulationStation Desktop Edition: coklu emulator kutuphanesi icin oyun on yuzu.",
     "winget": "ES-DE.EmulationStation-DE",
     "content": "EmulationStation Desktop Edition",
@@ -725,7 +710,7 @@
   },
   "fastfetch": {
     "kaanSelect": true,
-    "choco": "",
+    "choco": "na",
     "description": "Ultra hizli ve renkli terminal sistem ozeti goruntuleyici.",
     "winget": "Fastfetch-cli.Fastfetch",
     "content": "Fastfetch",
@@ -949,7 +934,7 @@
   },
   "githubdesktop": {
     "kaanSelect": true,
-    "choco": "git;github-desktop",
+    "choco": "github-desktop",
     "description": "Git ve GitHub icin gorsel istemci.",
     "winget": "GitHub.GitHubDesktop",
     "content": "GitHub Desktop",
@@ -1005,7 +990,7 @@
   },
   "gping": {
     "kaanSelect": true,
-    "choco": "",
+    "choco": "na",
     "description": "Terminal icinde canli grafikli ping ve gecikme olcer.",
     "winget": "orf.gping",
     "content": "Gping (Grafikli Ping)",
@@ -1165,7 +1150,7 @@
   },
   "iperf3": {
     "kaanSelect": true,
-    "choco": "",
+    "choco": "na",
     "description": "Ag bant genisligi ve ag gecikme test araci.",
     "winget": "ar51an.iPerf3",
     "content": "iPerf3",
@@ -1460,7 +1445,7 @@
     "category": "Games"
   },
   "mpc-qt": {
-    "choco": "mediainfo",
+    "choco": "mpc-qt",
     "description": "Media Player Classic Qute Theater: Qt tabanli hafif medya oynatici.",
     "winget": "mpc-qt.mpc-qt",
     "content": "mpc-qt",
@@ -1922,7 +1907,7 @@
     "category": "Selfhosted Tools"
   },
   "pnpm": {
-    "choco": "",
+    "choco": "na",
     "description": "Disk alanini verimli kullanan hizli JavaScript paket yoneticisi.",
     "winget": "pnpm.pnpm",
     "content": "pnpm",
@@ -2168,7 +2153,7 @@
     "category": "Utilities"
   },
   "qbittorrentenhanced": {
-    "choco": "",
+    "choco": "na",
     "description": "Leecher ve hileci istemcileri otomatik engelleyen gelismis qBittorrent surumu.",
     "winget": "c0re100.qBittorrent-Enhanced-Edition",
     "content": "qBittorrent Enhanced Edition",
@@ -2221,16 +2206,6 @@
     "link": "https://www.revouninstaller.com/",
     "foss": false,
     "category": "Utilities"
-  },
-  "revouninstaller": {
-    "kaanSelect": true,
-    "choco": "na",
-    "description": "Kalinti birakmadan program kaldiran gelismis kaldirici. Pro surumu kendi lisansinizla etkinlestirilir.",
-    "winget": "RevoUninstaller.RevoUninstallerPro",
-    "content": "Revo Uninstaller Pro",
-    "link": "https://www.revouninstaller.com/",
-    "foss": false,
-    "category": "Pro Tools"
   },
   "ripgrep": {
     "kaanSelect": true,
@@ -2526,7 +2501,7 @@
     "category": "Communications"
   },
   "teamviewer": {
-    "choco": "teamviewer9",
+    "choco": "teamviewer",
     "description": "Uzaktan masaustu destek ve erisim istemcisi.",
     "winget": "TeamViewer.TeamViewer",
     "content": "TeamViewer",
@@ -2563,7 +2538,7 @@
     "category": "Pro Tools"
   },
   "thorium": {
-    "choco": "",
+    "choco": "na",
     "description": "AVX2/AVX512 optimizasyonlu, dunyanin en hizli Chromium tarayicisi.",
     "winget": "Alex313031.Thorium",
     "content": "Thorium Browser",
@@ -2582,7 +2557,7 @@
   },
   "ticker": {
     "kaanSelect": true,
-    "choco": "",
+    "choco": "na",
     "description": "Terminal tabanli canli hisse senedi ve borsa takip araci.",
     "winget": "achannarasappa.ticker",
     "content": "Ticker (Borsa Takip)",
@@ -2629,7 +2604,7 @@
   },
   "trippy": {
     "kaanSelect": true,
-    "choco": "",
+    "choco": "na",
     "description": "Gorsel ag yolu ve traceroute analiz istemcisi.",
     "winget": "FujiApple.Trippy",
     "content": "Trippy (Network Path)",
@@ -2949,7 +2924,7 @@
   },
   "xnaredist": {
     "kaanSelect": true,
-    "choco": "",
+    "choco": "na",
     "description": "XNA tabanli bagimsiz oyunlar icin gerekli calisma zamani paketi.",
     "winget": "Microsoft.XNARedist",
     "content": "Microsoft XNA Framework",
@@ -3032,7 +3007,7 @@
   },
   "zoxide": {
     "kaanSelect": true,
-    "choco": "",
+    "choco": "na",
     "description": "Aliskanliklarinizi ogrenen akilli cd alternatifi.",
     "winget": "ajeetdsouza.zoxide",
     "content": "Zoxide (z)",
@@ -3106,7 +3081,7 @@
     "content": "SpotX (Spotify Reklam Engelleyici)",
     "description": "Spotify masaustu uygulamasindaki sesli ve gorsel reklamlari engelleyen acik kaynakli patch araci.",
     "winget": "",
-    "choco": "",
+    "choco": "na",
     "foss": true,
     "link": "https://github.com/SpotX-Official/SpotX",
     "upstream": {
@@ -3346,42 +3321,12 @@
     "foss": false,
     "link": "https://www.java.com/"
   },
-  "antigravity": {
-    "kaanSelect": true,
-    "choco": "na",
-    "description": "Google Antigravity ajan tabanli yapay zeka gelistirme platformu (kararli surum).",
-    "winget": "Google.Antigravity",
-    "content": "Google Antigravity",
-    "link": "https://antigravity.google/",
-    "foss": false,
-    "category": "Development"
-  },
-  "antigravityide": {
-    "kaanSelect": true,
-    "category": "Development",
-    "content": "Google Antigravity IDE",
-    "description": "Google Antigravity yapay zeka destekli yeni nesil gelistirme ortami.",
-    "winget": "Google.AntigravityIDE",
-    "choco": "na",
-    "foss": false,
-    "link": "https://antigravity.google/"
-  },
-  "ghostty": {
-    "category": "Development",
-    "content": "Ghostty Terminal",
-    "description": "GPU hizlandirmali, hizli ve modern terminal emulatoru.",
-    "winget": "Ghostty.Ghostty",
-    "choco": "",
-    "scoop": "",
-    "foss": true,
-    "link": "https://ghostty.org/"
-  },
   "windsurf": {
     "category": "Development",
     "content": "Windsurf AI Editor",
     "description": "Codeium tarafindan gelistirilen yapay zeka odakli yeni nesil IDE.",
     "winget": "Codeium.Windsurf",
-    "choco": "",
+    "choco": "na",
     "scoop": "",
     "foss": false,
     "link": "https://codeium.com/windsurf"
@@ -3391,7 +3336,7 @@
     "content": "Warp Terminal",
     "description": "Yapay zeka asistanli, blok tabanli modern komut istemi ve terminal emulatoru.",
     "winget": "Warp.Warp",
-    "choco": "",
+    "choco": "na",
     "scoop": "",
     "foss": false,
     "link": "https://www.warp.dev/"
@@ -3401,7 +3346,7 @@
     "content": "Jan AI",
     "description": "Tamamen yerel, cevrimdisi calisan yapay zeka modeli calistirma arayuzu.",
     "winget": "Jan.Jan",
-    "choco": "",
+    "choco": "na",
     "scoop": "",
     "foss": true,
     "link": "https://jan.ai/"
@@ -3411,7 +3356,7 @@
     "content": "AnythingLLM",
     "description": "RAG ve dokuman analizi destekli hepsi bir arada yerel yapay zeka uygulamasi.",
     "winget": "MintplexLabs.AnythingLLM",
-    "choco": "",
+    "choco": "na",
     "scoop": "",
     "foss": true,
     "link": "https://useanything.com/"
@@ -3491,7 +3436,7 @@
     "content": "G-Helper",
     "description": "Asus dizustu bilgisayarlar icin hafif ve sissiz kontrol paneli (Armoury Crate alternatifi).",
     "winget": "Seerge.g-helper",
-    "choco": "",
+    "choco": "na",
     "scoop": "",
     "foss": true,
     "link": "https://github.com/seerge/g-helper"
@@ -3521,7 +3466,7 @@
     "content": "DuckDuckGo Browser",
     "description": "Takip engelleme ve gizlilik odakli hafif masaustu web tarayicisi.",
     "winget": "DuckDuckGo.DesktopBrowser",
-    "choco": "",
+    "choco": "na",
     "scoop": "",
     "foss": false,
     "link": "https://duckduckgo.com/windows"
@@ -3551,7 +3496,7 @@
     "content": "Scoop Paket Yoneticisi Kurulumu",
     "description": "Windows icin kullanici alanina calisan paket yoneticisi Scoop'u otomatik kuran resmi betik.",
     "winget": "",
-    "choco": "",
+    "choco": "na",
     "scoop": "",
     "foss": true,
     "link": "https://scoop.sh/",
@@ -3567,7 +3512,7 @@
     "content": "act (GitHub Actions Local)",
     "description": "GitHub Actions CI/CD is akislarini yerel Docker uzerinde calistirma ve test etme araci.",
     "winget": "nektos.act",
-    "choco": "",
+    "choco": "na",
     "scoop": "",
     "link": "https://github.com/nektos/act",
     "foss": true
@@ -3577,7 +3522,7 @@
     "content": "Helix Editor",
     "description": "Rust ile yazilmis modern, modal, Tree-sitter ve LSP destekli terminal metin editoru.",
     "winget": "Helix.Helix",
-    "choco": "",
+    "choco": "na",
     "scoop": "",
     "link": "https://helix-editor.com/",
     "foss": true
@@ -3587,7 +3532,7 @@
     "content": "LazyDocker",
     "description": "Docker konteynerleri ve docker-compose yonetimi icin terminal tabanli zengin TUI arayuzu.",
     "winget": "jesseduffield.lazydocker",
-    "choco": "",
+    "choco": "na",
     "scoop": "",
     "link": "https://github.com/jesseduffield/lazydocker",
     "foss": true
@@ -3597,7 +3542,7 @@
     "content": "mitmproxy",
     "description": "Guvenlik arastirmasi ve SSL/TLS ag trafigi analizi icin gelismis interaktif vekil sunucu.",
     "winget": "mitmproxy.mitmproxy",
-    "choco": "",
+    "choco": "na",
     "scoop": "",
     "link": "https://mitmproxy.org/",
     "foss": true
@@ -3607,7 +3552,7 @@
     "content": "Ruff (Astral)",
     "description": "Rust ile gelistirilen son derece hizli Python linter ve kod bicimlendirici.",
     "winget": "Astral-sh.ruff",
-    "choco": "",
+    "choco": "na",
     "scoop": "",
     "link": "https://astral.sh/ruff",
     "foss": true
@@ -3617,7 +3562,7 @@
     "content": "Trivy (Aqua Security)",
     "description": "Konteynerler, dosya sistemleri, Git depolari ve SBOM icin kapsamli guvenlik acigi tarayicisi.",
     "winget": "aquasecurity.trivy",
-    "choco": "",
+    "choco": "na",
     "scoop": "",
     "link": "https://trivy.dev/",
     "foss": true

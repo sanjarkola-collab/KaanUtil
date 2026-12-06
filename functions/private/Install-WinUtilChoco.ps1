@@ -13,7 +13,15 @@
 
     # Windows PowerShell 5.1 can negotiate a protocol the site refuses, which the official
     # bootstrap sets explicitly for the same reason
-    [System.Net.ServicePointManager]::SecurityProtocol = [System.Net.ServicePointManager]::SecurityProtocol -bor [System.Net.SecurityProtocolType]::Tls12
+    if (Get-Command -Name 'Set-KaanTlsSecurityProtocol' -ErrorAction SilentlyContinue) {
+        Set-KaanTlsSecurityProtocol
+    } else {
+        $tlsProtocol = [System.Net.ServicePointManager]::SecurityProtocol -bor [System.Net.SecurityProtocolType]::Tls12
+        if ([System.Enum]::GetNames([System.Net.SecurityProtocolType]) -contains 'Tls13') {
+            $tlsProtocol = $tlsProtocol -bor [System.Net.SecurityProtocolType]::Tls13
+        }
+        [System.Net.ServicePointManager]::SecurityProtocol = $tlsProtocol
+    }
     $installScript = Invoke-WebRequest -Uri https://community.chocolatey.org/install.ps1 -UseBasicParsing -TimeoutSec 60
     if ([string]::IsNullOrWhiteSpace($installScript.Content)) { throw "Chocolatey bootstrap could not be downloaded." }
     $tempScript = Join-Path ([System.IO.Path]::GetTempPath()) ("choco_install_{0}.ps1" -f [Guid]::NewGuid().ToString('N'))

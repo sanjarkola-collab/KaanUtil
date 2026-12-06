@@ -61,14 +61,15 @@
     if ($resolved.ConfigName -eq "crysisconfig") {
         # CrysisConfig eylemlerinin cogu kendi geri alma girdisine sahiptir (ayni ExclusiveGroup).
         $undoActions = [System.Collections.Generic.Dictionary[string, string]]::new([System.StringComparer]::OrdinalIgnoreCase)
+        $undoActions["WPFCrysisPublicDoH"] = "RestoreDnsState"
+        $undoActions["WPFCrysisPublicDoHStrict"] = "RestoreDnsState"
         $undoActions["WPFCrysisNextDnsDoH"] = "RestoreDnsState"
         $undoActions["WPFCrysisNextDnsStrict"] = "RestoreDnsState"
-        # Cloudflare's undo is Get-KaanCrysisConfigUndoKind's call: the saved DNS state, else the DHCP reset
+        # WPFCrysisPurgeNonNextDns's undo is Get-KaanCrysisConfigUndoKind's call: the saved DNS state, else the DHCP reset
         $undoActions["WPFCrysisPurgeNonNextDns"] = "SelfUndo"
-        $undoActions["WPFCrysisCloudflareDoH"] = "SelfUndo"
+        $undoActions["WPFCrysisCloudflareDoH"] = "RestoreDnsState"
         $undoActions["WPFDeployCanarySentry"] = "WPFRemoveCanarySentry"
         $undoActions["WPFSetKaanWallpaper"] = "WPFResetKaanWallpaper"
-        $undoActions["WPFPagefileOptimize"] = "WPFResetPagefile"
         $undoActions["WPFCrysisKaanSysmon"] = "WPFUninstallSysmon"
         $undoActions["WPFCrysisSysmonModular"] = "WPFUninstallSysmon"
         foreach ($dpiKey in @("WPFAutoSelectDpi", "WPFDpiTurkTelekom", "WPFDpiTurkNet", "WPFDpiSuperonline", "WPFDpiVodafone", "WPFDpiMillenicom", "WPFDpiKablonet", "WPFDpiTurkiyeGenel", "WPFDpiTurkNetTtl4", "WPFDpiSuperonlineAlt4", "WPFDpiAggressive", "WPFDpiBlacklistOnly")) {

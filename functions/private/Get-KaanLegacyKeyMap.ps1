@@ -41,8 +41,8 @@
     # crysisconfig keys that started with WPFInstall and were read as apps (C7)
     & $add "WPFInstallNextDnsDoH" @("WPFCrysisNextDnsDoH")
     & $add "WPFInstallNextDnsStrict" @("WPFCrysisNextDnsStrict")
-    & $add "WPFInstallCloudflareDoH" @("WPFCrysisNextDnsDoH")
-    & $add "WPFCrysisCloudflareDoH" @("WPFCrysisPurgeNonNextDns")
+    & $add "WPFInstallCloudflareDoH" @("WPFCrysisPublicDoH")
+    & $add "WPFCrysisCloudflareDoH" @("WPFCrysisPublicDoH")
     & $add "WPFInstallOfficeProPlus" @("WPFCrysisOfficeProPlus")
     & $add "WPFInstallKaanSysmon" @("WPFCrysisKaanSysmon")
     & $add "WPFInstallSysmonModular" @("WPFCrysisSysmonModular")
@@ -54,8 +54,9 @@
     & $add "WPFTweaksInstallSysmon" @("WPFCrysisSysmonModular")
     & $add "WPFTweaksCanaryDecoys" @("WPFDeployCanarySentry")
     & $add "WPFTweaksRightClickMenu" @("WPFTweaksClassicContextMenu")
-    & $add "WPFTweaksPagefile" @("WPFPagefileOptimize")
     & $add "WPFTweaksDisableLockscreen" @("WPFToggleDisableLockscreen")
+    & $add "WPFTweaksDisablePowerThrottling" @("WPFTweaksPowerThrottling")
+    & $add "WPFTweaksDisableRecallPolicy" @("WPFTweaksRecallAiDisable")
 
     # AppX removal belongs to appx.json; the old debloat entry removed these five packages
     & $add "WPFTweaksRemoveStoreBloat" @(
@@ -69,6 +70,11 @@
     # Entries merged into a tweaks.json combobox
     & $add "WPFTweaksDisableMpo" @("WPFMultiplaneOverlay") "Disabled (Compatibility)" "Enabled"
     & $add "WPFTweaksIPv46" @("WPFTweaksIPv6Mode") "IPv4 Oncelikli" "Varsayilan"
+    & $add "WPFTweaksDisableIPv6" @("WPFTweaksIPv6Mode") "IPv6 Kapali" "Varsayilan"
+    & $add "WPFTweaksTeredo" @("WPFTweaksIPv6Mode") "Tuneller Kapali" "Varsayilan"
+    & $add "WPFTweaksDisableBitLocker" @("WPFTweaksPreventBitLockerAutoEncryption")
+    & $add "WPFTweaksRemoveEdge" @("WPFTweaksEdgeDebloat")
+    & $add "WPFTweaksDisableStoreSearch" @("WPFTweaksOfgbAds")
 
     # Handler-only keys that other functions (Smart Optimizer, older presets) still name
     & $add "WPFTweaksNextDnsDoH" @("WPFCrysisNextDnsDoH")

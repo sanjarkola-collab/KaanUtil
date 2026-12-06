@@ -19,6 +19,18 @@
     #>
 
     if ($Enable) {
+        if (Get-Command -Name 'Test-KaanTweakOsCompatibility' -ErrorAction SilentlyContinue) {
+            $ultEntry = if ($null -ne $sync -and $null -ne $sync.configs -and $null -ne $sync.configs.tweaks -and $sync.configs.tweaks.PSObject.Properties['WPFAddUltPerf']) {
+                $sync.configs.tweaks.WPFAddUltPerf
+            } else {
+                [pscustomobject]@{ RequiredChassis = @('Desktop'); ExcludedCpuTraits = @('AmdX3dDualCcd') }
+            }
+            $compat = Test-KaanTweakOsCompatibility -TweakEntry $ultEntry -TweakKey 'WPFAddUltPerf'
+            if ($null -ne $compat -and ($compat.IsConditionBlocked -eq $true -or $compat.IsCompatible -eq $false)) {
+                Write-WinUtilLog -Level "WARN" -Component "Power" -Message "Ultimate Performance blocked: $($compat.Reason)"
+                return
+            }
+        }
         Step-WinUtilJob -Status "Adding the Ultimate Performance power plan" -State "Indeterminate"
         Write-WinUtilLog -Component "Power" -Message "Activating the Ultimate Performance power plan."
         if (-not (Set-KaanUltimatePowerPlan)) {

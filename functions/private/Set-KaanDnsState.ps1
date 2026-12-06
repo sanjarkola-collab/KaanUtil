@@ -24,9 +24,10 @@ function Test-KaanDnsStateObject {
         if ([string]::IsNullOrWhiteSpace($currentSid) -or [string]$State.UserSid -ne $currentSid) { return $false }
 
         $knownDohAddresses = @(
-            "45.90.28.0", "45.90.30.0", "2a07:a8c0::23:eaec", "2a07:a8c1::23:eaec",
+            "45.90.28.0", "45.90.30.0",
             "1.1.1.1", "1.0.0.1", "2606:4700:4700::1111", "2606:4700:4700::1001",
-            "9.9.9.9", "149.112.112.112", "2620:fe::fe", "2620:fe::9"
+            "9.9.9.9", "149.112.112.112", "2620:fe::fe", "2620:fe::9",
+            "94.140.14.14", "94.140.15.15", "2a10:50c0::ad1:ff", "2a10:50c0::ad2:ff"
         )
         $adapterIndexes = @{}
         $adapterGuids = @{}

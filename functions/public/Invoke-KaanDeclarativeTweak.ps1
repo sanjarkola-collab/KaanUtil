@@ -97,9 +97,34 @@ function Invoke-KaanDeclarativeTweak {
         return $false
     }
 
+    if (-not $Undo -and (Get-Command -Name 'Test-KaanTweakOsCompatibility' -ErrorAction SilentlyContinue)) {
+        $compat = Test-KaanTweakOsCompatibility -TweakEntry $config -TweakKey $TweakKey
+        $isCompat = if ($null -ne $compat -and $null -ne $compat.PSObject.Properties['Compatible']) {
+            [bool]$compat.Compatible
+        } elseif ($null -ne $compat -and $null -ne $compat.PSObject.Properties['IsCompatible']) {
+            [bool]$compat.IsCompatible
+        } else {
+            $true
+        }
+        if (-not $isCompat) {
+            Write-KaanUiLog -Level "WARN" -Component "Tweaks" -Message "Tweak skipped ($TweakKey): $($compat.Reason)"
+            return $true
+        }
+    }
+
     $action = if ($Undo) { "Geri aliniyor" } else { "Uygulaniyor" }
     Write-KaanUiLog -Level "INFO" -Component "Tweaks" -Message "$action (bildirimsel): $TweakKey"
 
+    $hasTxHelpers = [bool](Get-Command -Name 'Start-KaanRevertTransaction' -ErrorAction SilentlyContinue) -and
+                    [bool](Get-Command -Name 'Add-KaanRevertStep' -ErrorAction SilentlyContinue) -and
+                    [bool](Get-Command -Name 'Complete-KaanRevertTransaction' -ErrorAction SilentlyContinue)
+    $hasActiveTx = ($null -ne $sync -and ($sync -is [System.Collections.IDictionary]) -and $null -ne $sync['KaanActiveRevertTx']) -or ($null -ne $script:KaanActiveRevertTx)
+    $localTx = $null
+    if (-not $Undo -and -not $isDryRun -and $hasTxHelpers -and -not $hasActiveTx) {
+        try { $localTx = Start-KaanRevertTransaction -Name $TweakKey } catch { $localTx = $null }
+    }
+
+    try {
     $failed = 0
     $applied = 0
 
@@ -113,6 +138,9 @@ function Invoke-KaanDeclarativeTweak {
         }
 
         $type = if ([string]::IsNullOrWhiteSpace([string]$item.Type)) { "DWord" } else { [string]$item.Type }
+        if (-not $Undo -and -not $isDryRun -and $hasTxHelpers) {
+            try { $null = Add-KaanRevertStep -TweakKey $TweakKey -Type 'Registry' -Path ([string]$item.Path) -Name ([string]$item.Name) -OriginalKind $type } catch { Write-Verbose $_.Exception.Message }
+        }
         if ([string]$value -eq '<RemoveEntry>' -and [System.Management.Automation.WildcardPattern]::ContainsWildcardCharacters([string]$item.Name)) {
             # Set-KaanRegistry removes with Remove-ItemProperty, which reads '*' in a value name
             # as a wildcard and would delete every value of the key (ModuleLogging\ModuleNames
@@ -168,6 +196,9 @@ function Invoke-KaanDeclarativeTweak {
         $startupType = if ($Undo) { [string]$item.OriginalType } else { [string]$item.StartupType }
         if ([string]::IsNullOrWhiteSpace($startupType)) { continue }
 
+        if (-not $Undo -and -not $isDryRun -and $hasTxHelpers) {
+            try { $null = Add-KaanRevertStep -TweakKey $TweakKey -Type 'Service' -Name ([string]$item.Name) } catch { Write-Verbose $_.Exception.Message }
+        }
         $result = Set-KaanService -Name ([string]$item.Name) -StartupType $startupType -DryRun:$isDryRun
         # Sistemde olmayan bir servis hata degildir (surum farki); Set-KaanService
         # zaten uyari birakir. Yalnizca gercek yapilandirma hatalari sayilir.
@@ -203,6 +234,10 @@ function Invoke-KaanDeclarativeTweak {
                 continue
             }
 
+            if (-not $Undo -and $hasTxHelpers) {
+                try { $null = Add-KaanRevertStep -TweakKey $TweakKey -Type 'ScheduledTask' -Path $taskPath -Name $taskName -Target ([string]$item.Name) -OriginalState ([string]$task.State) } catch { Write-Verbose $_.Exception.Message }
+            }
+
             if ($state -eq "Disabled") { Disable-ScheduledTask -TaskName $taskName -TaskPath $taskPath -ErrorAction Stop | Out-Null }
             else { Enable-ScheduledTask -TaskName $taskName -TaskPath $taskPath -ErrorAction Stop | Out-Null }
 
@@ -226,4 +261,13 @@ function Invoke-KaanDeclarativeTweak {
 
     Write-KaanUiLog -Level "SUCCESS" -Component "Tweaks" -Message "$TweakKey tamamlandi ($applied islem)."
     return $true
+    } finally {
+        if ($null -ne $localTx) {
+            try {
+                $null = Complete-KaanRevertTransaction -Transaction $localTx
+            } catch {
+                Write-KaanUiLog -Level "WARN" -Component "Backup" -Message "Anlik geri alma yedegi yazilamadi ($TweakKey): $($_.Exception.Message)"
+            }
+        }
+    }
 }

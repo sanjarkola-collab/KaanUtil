@@ -63,8 +63,15 @@
     }
 
     Write-Host "`n  [1/7] Windows tweak kayıtları geri alınıyor..." -ForegroundColor Cyan
-    foreach ($tweakId in @("DisableTelemetry", "DisableWin11Ads", "DisableBingSearch", "DisableWidgets", "ClassicContextMenu", "ExplorerTweaks", "DisableGameDvr", "DisableNicPowerSaving", "DisableDeliveryOptimization")) {
+    foreach ($tweakId in @("DisableTelemetry", "DisableWin11Ads", "ClassicContextMenu", "ExplorerTweaks", "DisableGameDvr", "DisableNicPowerSaving", "DisableDeliveryOptimization")) {
         [void](Invoke-KaanUndoStep -Label $tweakId -Operation { Undo-KaanTweak -TweakId $tweakId -DryRun:$isDryRun })
+    }
+    if (Get-Command -Name 'Invoke-KaanTweak' -ErrorAction SilentlyContinue) {
+        [void](Invoke-KaanUndoStep -Label "DisableBingSearch" -Operation { Invoke-KaanTweak -TweakId "WPFToggleBingSearch" -DryRun:$isDryRun })
+    } elseif (Get-Command -Name 'Set-KaanRegistry' -ErrorAction SilentlyContinue) {
+        [void](Invoke-KaanUndoStep -Label "DisableBingSearch" -Operation {
+            Set-KaanRegistry -Path "HKCU:\Software\Microsoft\Windows\CurrentVersion\Search" -Name "BingSearchEnabled" -Type "DWord" -Value "1" -Owner "WPFToggleBingSearch" -DryRun:$isDryRun
+        })
     }
 
     # AG GECIKMESI OPTIMIZASYONU DA GERI ALINIR.

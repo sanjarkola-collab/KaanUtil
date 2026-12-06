@@ -22,7 +22,7 @@
     )
 
     $getComboBackupPath = {
-        param($RegItems)
+        param($RegItems, [switch]$Legacy)
         $keys = @($RegItems | ForEach-Object { "$($_.Path)|$($_.Name)" } | Sort-Object) -join "`n"
         $sha = [System.Security.Cryptography.SHA256]::Create()
         try {
@@ -32,7 +32,22 @@
         } finally {
             $sha.Dispose()
         }
-        $backupDir = Join-Path $env:LocalAppData 'winutil\backups'
+        $backupDir = if ($Legacy) {
+            if (Get-Command -Name 'Get-KaanLegacyBackupRoot' -ErrorAction SilentlyContinue) {
+                Get-KaanLegacyBackupRoot
+            } elseif (-not [string]::IsNullOrWhiteSpace($env:LocalAppData)) {
+                Join-Path $env:LocalAppData 'winutil\backups'
+            } else {
+                $null
+            }
+        } elseif (Get-Command -Name 'Get-KaanUnifiedBackupRoot' -ErrorAction SilentlyContinue) {
+            Get-KaanUnifiedBackupRoot
+        } elseif ($null -ne $sync -and $sync.winutildir) {
+            Join-Path $sync.winutildir 'backups'
+        } else {
+            Join-Path $env:LocalAppData 'winutil\backups'
+        }
+        if ([string]::IsNullOrWhiteSpace($backupDir)) { return $null }
         return (Join-Path $backupDir "ComboState_$hash.json")
     }
 
@@ -41,6 +56,12 @@
             throw "Deneme kipi (DryRun) acik: geri alma uygulanmadi, sistem degistirilmedi."
         }
         $backupPath = & $getComboBackupPath $Registry
+        if (-not (Test-Path -LiteralPath $backupPath -PathType Leaf)) {
+            $legacyComboPath = & $getComboBackupPath $Registry -Legacy
+            if (-not [string]::IsNullOrWhiteSpace($legacyComboPath) -and (Test-Path -LiteralPath $legacyComboPath -PathType Leaf)) {
+                $backupPath = $legacyComboPath
+            }
+        }
         if (Test-Path -LiteralPath $backupPath -PathType Leaf) {
             try {
                 $backupEntries = @(Get-Content -LiteralPath $backupPath -Raw -Encoding UTF8 | ConvertFrom-Json)
@@ -102,7 +123,12 @@
                     Value  = $_.Value
                 }
             })
-            $serializable | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $backupPath -Encoding UTF8 -Force
+            $comboJson = $serializable | ConvertTo-Json -Depth 4
+            if (Get-Command -Name 'Write-KaanAtomicTextFile' -ErrorAction SilentlyContinue) {
+                Write-KaanAtomicTextFile -Path $backupPath -Content $comboJson -Encoding ([System.Text.UTF8Encoding]::new($false))
+            } else {
+                $comboJson | Set-Content -LiteralPath $backupPath -Encoding UTF8 -Force
+            }
         }
     } catch {
         if (Get-Command Write-WinUtilLog -ErrorAction SilentlyContinue) {

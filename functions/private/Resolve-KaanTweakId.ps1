@@ -44,7 +44,7 @@
             @("CleanTempFiles", "WPFTweaksDeleteTempFiles"),
             @("NextDnsDoH", "WPFCrysisNextDnsDoH"),
             @("NextDnsStrict", "WPFCrysisNextDnsStrict"),
-            @("CloudflareDoH", "WPFCrysisPurgeNonNextDns"),
+            @("CloudflareDoH", "WPFCrysisPublicDoH"),
             @("InstallSysmon", "WPFCrysisSysmonModular"),
             @("Sysmon", "WPFCrysisSysmonModular"),
             @("CanaryDecoys", "WPFDeployCanarySentry"),

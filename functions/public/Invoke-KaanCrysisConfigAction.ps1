@@ -238,9 +238,11 @@ function Invoke-KaanCrysisConfigAction {
     Write-KaanUiLog -Level "INFO" -Component "CrysisConfig" -Message "Islem baslatildi: $ActionKey"
 
     $result = switch ($ActionKey) {
-        "WPFCrysisNextDnsDoH" { Set-KaanNextDnsDoH -DoHPolicy 2 -AllowFallbackToUdp $true -StrictNoLeak:$false -SaveState -DryRun:$isDryRun }
-        # DoHPolicy=3 yalniz bu anahtarda; -StrictNoLeak onceki DNS durumunu da kaydeder.
-        "WPFCrysisNextDnsStrict" { Set-KaanNextDnsDoH -DoHPolicy 3 -AllowFallbackToUdp $false -StrictNoLeak -DryRun:$isDryRun }
+        "WPFCrysisPublicDoH" { Set-KaanNextDnsDoH -Provider "Cloudflare" -DoHPolicy 2 -AllowFallbackToUdp $true -StrictNoLeak:$false -SaveState -DryRun:$isDryRun }
+        "WPFCrysisPublicDoHStrict" { Set-KaanNextDnsDoH -Provider "Cloudflare" -DoHPolicy 3 -AllowFallbackToUdp $false -StrictNoLeak -DryRun:$isDryRun }
+        "WPFCrysisNextDnsDoH" { Set-KaanNextDnsDoH -Provider "NextDNS" -DoHPolicy 2 -AllowFallbackToUdp $true -StrictNoLeak:$false -SaveState -DryRun:$isDryRun }
+        # DoHPolicy=3 yalniz acik siki anahtarlarda; -StrictNoLeak onceki DNS durumunu da kaydeder.
+        "WPFCrysisNextDnsStrict" { Set-KaanNextDnsDoH -DoHPolicy 3 -Provider "NextDNS" -AllowFallbackToUdp $false -StrictNoLeak -DryRun:$isDryRun }
         "WPFCrysisPurgeNonNextDns" { Clear-KaanNonNextDns -DryRun:$isDryRun }
         "WPFCrysisNextDnsLinkIp" { Update-KaanNextDnsLinkedIp -DryRun:$isDryRun }
         "WPFResetDnsDhcp" { Reset-KaanDnsDhcp -DryRun:$isDryRun }
@@ -447,8 +449,6 @@ function Invoke-KaanCrysisConfigAction {
         }
         "WPFSetKaanWallpaper"      { Set-KaanWallpaper -DryRun:$isDryRun }
         "WPFResetKaanWallpaper"    { Reset-KaanWallpaper -DryRun:$isDryRun }
-        "WPFPagefileOptimize"      { Set-KaanPagefile -DryRun:$isDryRun }
-        "WPFResetPagefile"         { Reset-KaanPagefile -DryRun:$isDryRun }
         "WPFRunStealerHunter" {
             if ($isDryRun) {
                 Write-KaanUiLog -Level "INFO" -Component "StealerHunter" -Message "[DryRun] Stealer ve bellek tehdit avcisi calistirilacak."

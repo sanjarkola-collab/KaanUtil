@@ -55,6 +55,10 @@
     )
 
     $isDryRun = $DryRun -or ($null -ne $sync -and $sync.DryRun -eq $true)
+    $isEnableMode = $Enable.IsPresent -or (-not $Remove -and -not $ListPolicies)
+    if ($PSBoundParameters.ContainsKey('Enable') -and -not $Enable) {
+        $isEnableMode = $false
+    }
     $component = "GamingQoS"
     $policyPrefix = "KaanQoS-"
     $dscpValue = 46   # Expedited Forwarding
@@ -200,6 +204,9 @@
     # ========================================================================
     #  Enable Modu (Varsayilan)
     # ========================================================================
+    if (-not $isEnableMode) {
+        return @()
+    }
     Write-KaanUiLog -Level "INFO" -Component $component -Message "Oyun QoS politikalari olusturuluyor (DSCP $dscpValue - Expedited Forwarding)..."
 
     # Mevcut KaanQoS politikalarini kontrol et

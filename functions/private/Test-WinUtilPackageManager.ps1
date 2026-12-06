@@ -22,7 +22,17 @@
         if (Get-Command winget -ErrorAction SilentlyContinue) {
             $status = "installed"
         } else {
-            $status = "not-installed"
+            $wingetFallback = $null
+            if (Get-Command -Name 'Get-KaanTrustedWingetPath' -ErrorAction SilentlyContinue) {
+                $wingetFallback = Get-KaanTrustedWingetPath
+            }
+            if (-not $wingetFallback -and -not [string]::IsNullOrWhiteSpace($env:LOCALAPPDATA)) {
+                $candidate = Join-Path $env:LOCALAPPDATA "Microsoft\WindowsApps\winget.exe"
+                if (Test-Path -LiteralPath $candidate -PathType Leaf) {
+                    $wingetFallback = $candidate
+                }
+            }
+            $status = if ($wingetFallback) { "installed" } else { "not-installed" }
         }
     }
 

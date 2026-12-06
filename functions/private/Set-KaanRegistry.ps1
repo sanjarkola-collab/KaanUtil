@@ -40,6 +40,9 @@
         }
     }
 
+    $uiLogCmd = Get-Command -Name 'Write-KaanUiLog' -ErrorAction SilentlyContinue
+    $removeLiteralCmd = Get-Command -Name 'Remove-KaanRegistryValueLiteral' -ErrorAction SilentlyContinue
+
     # Ayni degere yazan diger motorla (Set-WinUtilRegistry) seri hale getirilir.
     return Invoke-KaanGuardedRegistryWrite -Path $Path -Name $Name -Owner $Owner -Write {
         try {
@@ -55,7 +58,9 @@
                 # returned $true. A value that is there is removed with Stop and must then be gone.
                 if ([System.Management.Automation.WildcardPattern]::ContainsWildcardCharacters($Name)) {
                     # '*' as a -Name is a wildcard: it would remove every value of the key
-                    Remove-KaanRegistryValueLiteral -Path $Path -Name $Name
+                    if ($removeLiteralCmd) {
+                        & $removeLiteralCmd -Path $Path -Name $Name
+                    }
                     return $true
                 }
                 $present = (Test-Path -LiteralPath $Path) -and
@@ -65,7 +70,9 @@
                     if ($null -ne (Get-ItemProperty -LiteralPath $Path -Name $Name -ErrorAction SilentlyContinue)) {
                         throw "deger silme denemesinden sonra hala duruyor"
                     }
-                    Write-KaanUiLog -Level "SUCCESS" -Component "Registry" -Message "Registry değeri kaldırıldı: $Path\$Name"
+                    if ($uiLogCmd) {
+                        & $uiLogCmd -Level "SUCCESS" -Component "Registry" -Message "Registry değeri kaldırıldı: $Path\$Name"
+                    }
                 }
                 return $true
             }
@@ -75,10 +82,14 @@
             }
 
             Set-ItemProperty -LiteralPath $Path -Name $Name -Type $Type -Value $Value -Force -ErrorAction Stop | Out-Null
-            Write-KaanUiLog -Level "SUCCESS" -Component "Registry" -Message "Registry ayarlandı: $Path\$Name = $Value"
+            if ($uiLogCmd) {
+                & $uiLogCmd -Level "SUCCESS" -Component "Registry" -Message "Registry ayarlandı: $Path\$Name = $Value"
+            }
             return $true
         } catch {
-            Write-KaanUiLog -Level "ERROR" -Component "Registry" -Message "Registry yazma hatası ($Path\$Name): $($_.Exception.Message)"
+            if ($uiLogCmd) {
+                & $uiLogCmd -Level "ERROR" -Component "Registry" -Message "Registry yazma hatası ($Path\$Name): $($_.Exception.Message)"
+            }
             return $false
         }
     }.GetNewClosure()

@@ -50,8 +50,34 @@
     $tweak = $resolved.Entry
     $resolvedTweakKey = $resolved.Key
     $tweakName = if ($tweak.Content -is [string] -and $tweak.Content) { $tweak.Content } else { $resolvedTweakKey }
+
+    if ($null -ne $tweak -and (Get-Command -Name 'Test-KaanTweakOsCompatibility' -ErrorAction SilentlyContinue)) {
+        $compat = Test-KaanTweakOsCompatibility -TweakEntry $tweak -TweakKey $resolvedTweakKey
+        $isCompat = if ($null -ne $compat -and $null -ne $compat.PSObject.Properties['Compatible']) {
+            [bool]$compat.Compatible
+        } elseif ($null -ne $compat -and $null -ne $compat.PSObject.Properties['IsCompatible']) {
+            [bool]$compat.IsCompatible
+        } else {
+            $true
+        }
+        if (-not $isCompat) {
+            Write-KaanUiLog -Level "WARN" -Component "Tweaks" -Message "Tweak skipped ($resolvedTweakKey): $($compat.Reason)"
+            return $true
+        }
+    }
+
     Write-KaanUiLog -Level "INFO" -Component "Tweaks" -Message "Tweak uygulaniyor: $tweakName..."
 
+    $hasTxHelpers = [bool](Get-Command -Name 'Start-KaanRevertTransaction' -ErrorAction SilentlyContinue) -and
+                    [bool](Get-Command -Name 'Add-KaanRevertStep' -ErrorAction SilentlyContinue) -and
+                    [bool](Get-Command -Name 'Complete-KaanRevertTransaction' -ErrorAction SilentlyContinue)
+    $hasActiveTx = ($null -ne $sync -and ($sync -is [System.Collections.IDictionary]) -and $null -ne $sync['KaanActiveRevertTx']) -or ($null -ne $script:KaanActiveRevertTx)
+    $localTx = $null
+    if (-not $isDryRun -and $hasTxHelpers -and -not $hasActiveTx -and @('crysistweaks', 'tweaks') -contains $resolved.ConfigName) {
+        try { $localTx = Start-KaanRevertTransaction -Name $resolvedTweakKey } catch { $localTx = $null }
+    }
+
+    try {
     switch ($resolved.ConfigName) {
         "crysistweaks" {
             try {
@@ -82,9 +108,18 @@
                 Write-KaanUiLog -Level "ERROR" -Component "Tweaks" -Message "$resolvedTweakKey icin PackageId tanimli degil."
                 return $false
             }
+            if (Get-Command -Name 'Test-KaanAppxProtected' -ErrorAction SilentlyContinue) {
+                if ((Test-KaanAppxProtected -PackageIdOrKey $resolvedTweakKey) -or (Test-KaanAppxProtected -PackageIdOrKey $packageId)) {
+                    Write-KaanUiLog -Level "WARN" -Component "Tweaks" -Message "Korumali AppX paketi kaldirilamaz (atlandi): $tweakName ($packageId)"
+                    return $false
+                }
+            }
             if ($isDryRun) {
                 Write-KaanUiLog -Level "INFO" -Component "Tweaks" -Message "[DryRun] AppX paketi kaldirilacak: $tweakName ($packageId)"
                 return $true
+            }
+            if (Get-Command -Name 'Import-KaanAppxCompatModule' -ErrorAction SilentlyContinue) {
+                Import-KaanAppxCompatModule
             }
             try {
                 Remove-WinUtilAPPX -Name $packageId | Out-Null
@@ -134,16 +169,42 @@
     $success = $true
     $executedSteps = 0
 
+    $editionCategory = ''
+    if (Get-Command -Name 'Get-KaanSystemProfile' -ErrorAction SilentlyContinue) {
+        try {
+            $sysProf = Get-KaanSystemProfile
+            if ($null -ne $sysProf -and $null -ne $sysProf.OS -and $null -ne $sysProf.OS.PSObject.Properties['EditionCategory']) {
+                $editionCategory = [string]$sysProf.OS.EditionCategory
+            }
+        } catch {
+            $editionCategory = ''
+        }
+    }
+
     foreach ($reg in @($tweak.registry)) {
         if ($null -eq $reg -or $null -ne $reg.Values) { continue }
         $executedSteps++
-        $res = Set-KaanRegistry -Path $reg.Path -Name $reg.Name -Type $reg.Type -Value $reg.Value -Owner $resolvedTweakKey -DryRun:$isDryRun
+        if (-not $isDryRun -and $hasTxHelpers) {
+            $regType = if ($reg.Type) { [string]$reg.Type } else { 'DWord' }
+            try { $null = Add-KaanRevertStep -TweakKey $resolvedTweakKey -Type 'Registry' -Path ([string]$reg.Path) -Name ([string]$reg.Name) -OriginalKind $regType } catch { Write-Verbose $_.Exception.Message }
+        }
+        $targetVal = $reg.Value
+        if ([string]::Equals([string]$reg.Name, 'AllowTelemetry', [System.StringComparison]::OrdinalIgnoreCase) -and [string]$targetVal -eq '0') {
+            if ($editionCategory -in @('Home', 'Pro')) {
+                $targetVal = '1'
+                Write-KaanUiLog -Level "INFO" -Component "Tweaks" -Message "AllowTelemetry ($editionCategory surumu): 1 (Gerekli) uygulanacak; 0 yalniz Enterprise/Education/LTSC icindir."
+            }
+        }
+        $res = Set-KaanRegistry -Path $reg.Path -Name $reg.Name -Type $reg.Type -Value $targetVal -Owner $resolvedTweakKey -DryRun:$isDryRun
         if (-not $res) { $success = $false }
     }
 
     foreach ($svc in @($tweak.service)) {
         if ($null -eq $svc) { continue }
         $executedSteps++
+        if (-not $isDryRun -and $hasTxHelpers) {
+            try { $null = Add-KaanRevertStep -TweakKey $resolvedTweakKey -Type 'Service' -Name ([string]$svc.Name) } catch { Write-Verbose $_.Exception.Message }
+        }
         $res = Set-KaanService -Name $svc.Name -StartupType $svc.StartupType -DryRun:$isDryRun
         if (-not $res) {
             # A service missing on this Windows edition is not a failure; Set-KaanService warned.
@@ -169,4 +230,13 @@
         Write-KaanUiLog -Level "ERROR" -Component "Tweaks" -Message "Tweak tamamlanamadi: $tweakName"
     }
     return $success
+    } finally {
+        if ($null -ne $localTx) {
+            try {
+                $null = Complete-KaanRevertTransaction -Transaction $localTx
+            } catch {
+                Write-KaanUiLog -Level "WARN" -Component "Backup" -Message "Anlik geri alma yedegi yazilamadi ($resolvedTweakKey): $($_.Exception.Message)"
+            }
+        }
+    }
 }

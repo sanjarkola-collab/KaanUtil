@@ -25,9 +25,24 @@
     try {
         $systemDrive = if ([string]::IsNullOrWhiteSpace($env:SystemDrive)) { "C:" } else { $env:SystemDrive }
         
-        # Ensure System Protection is enabled on SystemDrive
+        # Ensure System Protection is enabled on SystemDrive (PS 5.1 cmdlet + PS 7+ CIM fallback)
         try {
-            Enable-ComputerRestore -Drive "$systemDrive\" -ErrorAction SilentlyContinue
+            $enableCmd = Get-Command -Name 'Enable-ComputerRestore' -ErrorAction SilentlyContinue
+            $enabledViaCmdlet = $false
+            if ($enableCmd) {
+                try {
+                    Enable-ComputerRestore -Drive "$systemDrive\" -ErrorAction Stop
+                    $enabledViaCmdlet = $true
+                } catch {
+                    Write-KaanUiLog -Level "WARN" -Component "RestorePoint" -Message "Enable-ComputerRestore uyarisi, CIM SystemRestore deneniyor: $($_.Exception.Message)"
+                }
+            }
+            if (-not $enabledViaCmdlet) {
+                $enableRes = Invoke-CimMethod -Namespace 'root\default' -ClassName 'SystemRestore' -MethodName 'Enable' -Arguments @{ Drive = "$systemDrive\" } -ErrorAction SilentlyContinue
+                if ($null -ne $enableRes -and [uint32]$enableRes.ReturnValue -ne [uint32]0) {
+                    Write-KaanUiLog -Level "WARN" -Component "RestorePoint" -Message "SystemRestore.Enable uyarisi (ReturnValue: $($enableRes.ReturnValue))"
+                }
+            }
         } catch {
             Write-KaanUiLog -Level "WARN" -Component "RestorePoint" -Message "Enable-ComputerRestore uyarisi: $($_.Exception.Message)"
         }
@@ -68,7 +83,28 @@
         }
 
         try {
-            Checkpoint-Computer -Description $Description -RestorePointType "MODIFY_SETTINGS" -ErrorAction Stop
+            $checkpointCmd = Get-Command -Name 'Checkpoint-Computer' -ErrorAction SilentlyContinue
+            $createdViaCmdlet = $false
+            if ($checkpointCmd) {
+                try {
+                    Checkpoint-Computer -Description $Description -RestorePointType "MODIFY_SETTINGS" -ErrorAction Stop
+                    $createdViaCmdlet = $true
+                } catch {
+                    Write-KaanUiLog -Level "WARN" -Component "RestorePoint" -Message "Checkpoint-Computer basarisiz, CIM SystemRestore deneniyor: $($_.Exception.Message)"
+                }
+            }
+            if (-not $createdViaCmdlet) {
+                $cimArgs = @{
+                    Description      = $Description
+                    RestorePointType = [uint32]12
+                    EventType        = [uint32]100
+                }
+                $cr = Invoke-CimMethod -Namespace 'root\default' -ClassName 'SystemRestore' -MethodName 'CreateRestorePoint' -Arguments $cimArgs -ErrorAction Stop
+                if ($null -eq $cr -or [uint32]$cr.ReturnValue -ne [uint32]0) {
+                    $retVal = if ($null -ne $cr) { $cr.ReturnValue } else { 'null' }
+                    throw "SystemRestore.CreateRestorePoint basarisiz oldu (ReturnValue: $retVal)."
+                }
+            }
         }
         finally {
             # Checkpoint basarili da olsa HATA da verse sistem ayari eski haline

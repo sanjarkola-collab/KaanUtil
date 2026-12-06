@@ -74,13 +74,26 @@
         return $false
     }
 
+    $editionCategory = 'Unknown'
+    if (Get-Command -Name 'Get-KaanSystemProfile' -ErrorAction SilentlyContinue) {
+        try {
+            $sysProf = Get-KaanSystemProfile
+            if ($null -ne $sysProf -and $null -ne $sysProf.OS -and $null -ne $sysProf.OS.PSObject.Properties['EditionCategory']) {
+                $editionCategory = [string]$sysProf.OS.EditionCategory
+            }
+        } catch {
+            $editionCategory = 'Unknown'
+        }
+    }
+    $targetTelemetryVal = if ($editionCategory -in @('Enterprise', 'Education', 'LTSC')) { '0' } else { '1 (Gerekli - Home/Pro siniri; 0 yalniz Enterprise/Education/LTSC icindir)' }
+
     $verb = if ($Undo) { 'geri alinacak' } else { 'uygulanacak' }
     if ($isDryRun) {
-        Write-KaanUiLog -Level 'INFO' -Component 'Telemetry' -Message "[DryRun] $tweakKey $verb; sistem degistirilmedi. Pro/Home surumlerinde AllowTelemetry=0, 1 (Gerekli) olarak uygulanir."
+        Write-KaanUiLog -Level 'INFO' -Component 'Telemetry' -Message "[DryRun] $tweakKey $verb; sistem degistirilmedi. Edisyon ($editionCategory) -> AllowTelemetry=$targetTelemetryVal."
         return $true
     }
 
-    Write-KaanUiLog -Level 'INFO' -Component 'Telemetry' -Message "$tweakKey $verb. Pro/Home, AllowTelemetry=0 degerini 1 olarak uygular."
+    Write-KaanUiLog -Level 'INFO' -Component 'Telemetry' -Message "$tweakKey $verb. Edisyon ($editionCategory) -> AllowTelemetry=$targetTelemetryVal."
 
     $errorsBefore = 0
     $errorCounter = Get-Variable -Name WinUtilJobErrorCount -Scope Global -ErrorAction SilentlyContinue

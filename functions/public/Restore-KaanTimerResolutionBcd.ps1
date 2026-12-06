@@ -30,10 +30,24 @@
 
     $overallSuccess = $true
     $bcdExe = Join-Path $env:SystemRoot "System32\bcdedit.exe"
-    $backupDir = if ($sync -and $sync.winutildir) { Join-Path $sync.winutildir "backups" } else { "$env:ProgramData\KaanToolbox\backups" }
+    $backupDir = if (Get-Command -Name 'Get-KaanUnifiedBackupRoot' -ErrorAction SilentlyContinue) {
+        Get-KaanUnifiedBackupRoot
+    } elseif ($sync -and $sync.winutildir) {
+        Join-Path $sync.winutildir "backups"
+    } elseif (-not [string]::IsNullOrWhiteSpace($env:LocalAppData)) {
+        Join-Path $env:LocalAppData "winutil\backups"
+    } else {
+        "$env:ProgramData\KaanToolbox\backups"
+    }
 
     # ---------- Birebir geri alma (TimerBcdState_*.json) ----------
     $stateFile = Get-KaanOriginalBackupFile -BackupDirectory $backupDir -Filter 'TimerBcdState_*.json'
+    if (-not $stateFile -and (Get-Command -Name 'Get-KaanLegacyBackupRoot' -ErrorAction SilentlyContinue)) {
+        $legacyDir = Get-KaanLegacyBackupRoot
+        if (-not [string]::IsNullOrWhiteSpace($legacyDir) -and $legacyDir -ne $backupDir) {
+            $stateFile = Get-KaanOriginalBackupFile -BackupDirectory $legacyDir -Filter 'TimerBcdState_*.json'
+        }
+    }
     if ($stateFile) {
         $items = New-Object System.Collections.Generic.List[object]
         try {
@@ -172,6 +186,21 @@ function Test-KaanTimerBcdRecord {
     [OutputType([bool])]
     param()
 
-    $backupDir = if ($sync -and $sync.winutildir) { Join-Path $sync.winutildir "backups" } else { "$env:ProgramData\KaanToolbox\backups" }
-    return [bool](Get-KaanOriginalBackupFile -BackupDirectory $backupDir -Filter 'TimerBcdState_*.json')
+    $backupDir = if (Get-Command -Name 'Get-KaanUnifiedBackupRoot' -ErrorAction SilentlyContinue) {
+        Get-KaanUnifiedBackupRoot
+    } elseif ($sync -and $sync.winutildir) {
+        Join-Path $sync.winutildir "backups"
+    } elseif (-not [string]::IsNullOrWhiteSpace($env:LocalAppData)) {
+        Join-Path $env:LocalAppData "winutil\backups"
+    } else {
+        "$env:ProgramData\KaanToolbox\backups"
+    }
+    $found = [bool](Get-KaanOriginalBackupFile -BackupDirectory $backupDir -Filter 'TimerBcdState_*.json')
+    if (-not $found -and (Get-Command -Name 'Get-KaanLegacyBackupRoot' -ErrorAction SilentlyContinue)) {
+        $legacyDir = Get-KaanLegacyBackupRoot
+        if (-not [string]::IsNullOrWhiteSpace($legacyDir) -and $legacyDir -ne $backupDir) {
+            $found = [bool](Get-KaanOriginalBackupFile -BackupDirectory $legacyDir -Filter 'TimerBcdState_*.json')
+        }
+    }
+    return $found
 }

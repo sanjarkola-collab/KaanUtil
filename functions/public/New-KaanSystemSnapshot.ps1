@@ -106,9 +106,6 @@
             Write-Warning "Nagle arayuz degerleri anlik goruntuye alinamadi; geri yukleme bunlari geri getiremez: $($_.Exception.Message)"
         })
 
-        # DisablePagingExecutive - cekirdek bellek sayfalanmasi
-        DisablePagingExecutive = (Read-KaanRegValue -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management' -Name 'DisablePagingExecutive')
-
         # LargeSystemCache
         LargeSystemCache = (Read-KaanRegValue -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management' -Name 'LargeSystemCache')
     }

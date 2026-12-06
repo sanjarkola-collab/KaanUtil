@@ -52,11 +52,31 @@
         Foreach ($Adapter in $Adapters) {
             $interfaceParams = "$dnscacheBase\$($Adapter.InterfaceGuid)"
 
+            $ipv6Enabled = $true
+            if (Get-Command -Name 'Get-NetAdapterBinding' -ErrorAction SilentlyContinue) {
+                try {
+                    $binding = Get-NetAdapterBinding -Name $Adapter.Name -ComponentID 'ms_tcpip6' -ErrorAction SilentlyContinue | Select-Object -First 1
+                    if ($null -ne $binding -and $binding.Enabled -eq $false) {
+                        $ipv6Enabled = $false
+                    }
+                } catch {
+                    $ipv6Enabled = $true
+                }
+            }
+
             if($DNSProvider -eq "DHCP") {
                 Write-WinUtilLog -Component "DNS" -Message "Resetting DNS to DHCP on adapter $($Adapter.Name) (ifIndex: $($Adapter.ifIndex))."
                 Set-DnsClientServerAddress -InterfaceIndex $Adapter.ifIndex -ResetServerAddresses
                 netsh interface ip set dnsservers name="$($Adapter.Name)" source=dhcp
-                netsh interface ipv6 set dnsservers name="$($Adapter.Name)" source=dhcp
+                if ($ipv6Enabled) {
+                    try {
+                        netsh interface ipv6 set dnsservers name="$($Adapter.Name)" source=dhcp
+                    } catch {
+                        Write-WinUtilLog -Level "WARN" -Component "DNS" -Message "IPv6 DHCP sifirlama $($Adapter.Name) bagdastiricisinda atlandi: $($_.Exception.Message)"
+                    }
+                } else {
+                    Write-WinUtilLog -Level "INFO" -Component "DNS" -Message "IPv6 DHCP sifirlama $($Adapter.Name) bagdastiricisinda atlandi (ms_tcpip6 devre disi)."
+                }
 
                 $dohInterfaceSettings = "$interfaceParams\DohInterfaceSettings"
                 if (Test-Path $dohInterfaceSettings) {
@@ -82,28 +102,42 @@
 
                 if ($dohSupported -and $dns.DohTemplate) {
                     try {
-                        $ips = @($dns.Primary, $dns.Secondary, $dns.Primary6, $dns.Secondary6) | Where-Object { $_ }
+                        $rawIps = if ($ipv6Enabled) {
+                            @($dns.Primary, $dns.Secondary, $dns.Primary6, $dns.Secondary6)
+                        } else {
+                            @($dns.Primary, $dns.Secondary)
+                        }
+                        $ips = @($rawIps | Where-Object { $_ })
                         foreach ($ip in $ips) {
+                            $isIpv6Addr = $ip.Contains(':')
                             $dohTemplate = if ($dns.SecondaryDohTemplate -and @($dns.Secondary, $dns.Secondary6) -contains $ip) {
                                 $dns.SecondaryDohTemplate
                             } else {
                                 $dns.DohTemplate
                             }
-                            $existing = Get-DnsClientDohServerAddress -ServerAddress $ip -ErrorAction SilentlyContinue
-                            if ($existing) {
-                                Set-DnsClientDohServerAddress -ServerAddress $ip -DohTemplate $dohTemplate -AllowFallbackToUdp $false -AutoUpgrade $true -ErrorAction Stop
-                            } else {
-                                Write-WinUtilLog -Component "DNS" -Message "Registering DoH template for $ip."
-                                Add-DnsClientDohServerAddress -ServerAddress $ip -DohTemplate $dohTemplate -AllowFallbackToUdp $false -AutoUpgrade $true -ErrorAction Stop
-                            }
+                            try {
+                                $existing = Get-DnsClientDohServerAddress -ServerAddress $ip -ErrorAction SilentlyContinue
+                                if ($existing) {
+                                    Set-DnsClientDohServerAddress -ServerAddress $ip -DohTemplate $dohTemplate -AllowFallbackToUdp $false -AutoUpgrade $true -ErrorAction Stop
+                                } else {
+                                    Write-WinUtilLog -Component "DNS" -Message "Registering DoH template for $ip."
+                                    Add-DnsClientDohServerAddress -ServerAddress $ip -DohTemplate $dohTemplate -AllowFallbackToUdp $false -AutoUpgrade $true -ErrorAction Stop
+                                }
 
-                            $leaf = if ($ip.Contains(':')) { 'Doh6' } else { 'Doh' }
-                            $regPath = "$interfaceParams\DohInterfaceSettings\$leaf\$ip"
+                                $leaf = if ($isIpv6Addr) { 'Doh6' } else { 'Doh' }
+                                $regPath = "$interfaceParams\DohInterfaceSettings\$leaf\$ip"
 
-                            if (-not (Test-Path $regPath)) {
-                                New-Item -Path $regPath -Force -ErrorAction Stop | Out-Null
+                                if (-not (Test-Path $regPath)) {
+                                    New-Item -Path $regPath -Force -ErrorAction Stop | Out-Null
+                                }
+                                New-ItemProperty -Path $regPath -Name "DohFlags" -Value 1 -PropertyType QWord -Force -ErrorAction Stop | Out-Null
+                            } catch {
+                                if ($isIpv6Addr) {
+                                    Write-WinUtilLog -Level "WARN" -Component "DNS" -Message "IPv6 DoH kaydi ($ip) atlandi: $($_.Exception.Message)"
+                                } else {
+                                    throw
+                                }
                             }
-                            New-ItemProperty -Path $regPath -Name "DohFlags" -Value 1 -PropertyType QWord -Force -ErrorAction Stop | Out-Null
                         }
                     } catch {
                         if ($dns.DohOnly) {
@@ -117,8 +151,16 @@
 
                 Write-WinUtilLog -Component "DNS" -Message "Setting IPv4 DNS on adapter $($Adapter.Name) (ifIndex: $($Adapter.ifIndex)) to $($dns.Primary), $($dns.Secondary)."
                 Set-DnsClientServerAddress -InterfaceIndex $Adapter.ifIndex -ServerAddresses $ipv4Addresses -ErrorAction Stop
-                Write-WinUtilLog -Component "DNS" -Message "Setting IPv6 DNS on adapter $($Adapter.Name) (ifIndex: $($Adapter.ifIndex)) to $($dns.Primary6), $($dns.Secondary6)."
-                Set-DnsClientServerAddress -InterfaceIndex $Adapter.ifIndex -ServerAddresses $ipv6Addresses -ErrorAction Stop
+                if ($ipv6Enabled -and $ipv6Addresses.Count -gt 0) {
+                    try {
+                        Write-WinUtilLog -Component "DNS" -Message "Setting IPv6 DNS on adapter $($Adapter.Name) (ifIndex: $($Adapter.ifIndex)) to $($dns.Primary6), $($dns.Secondary6)."
+                        Set-DnsClientServerAddress -InterfaceIndex $Adapter.ifIndex -ServerAddresses $ipv6Addresses -ErrorAction Stop
+                    } catch {
+                        Write-WinUtilLog -Level "WARN" -Component "DNS" -Message "IPv6 DNS ayari $($Adapter.Name) bagdastiricisinda atlandi: $($_.Exception.Message)"
+                    }
+                } else {
+                    Write-WinUtilLog -Level "INFO" -Component "DNS" -Message "IPv6 DNS ayari $($Adapter.Name) bagdastiricisinda atlandi (ms_tcpip6 devre disi veya adres yok)."
+                }
             }
         }
         if ($DNSProvider -ne "DHCP" -and $dohSupported -and $dns.DohTemplate) {

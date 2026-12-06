@@ -43,7 +43,7 @@
     Write-Host "  ÖNERİLEN SİSTEM VE GÜVENLİK YAPILANDIRMASI BAŞLATILIYOR" -ForegroundColor Yellow
     Write-Host "  =================================================================================" -ForegroundColor Cyan
     Write-Host "  Uygulanacak adımlar:" -ForegroundColor Gray
-    Write-Host "  1. NextDNS DoH (Policy 2, UDP geri dönüş açık)" -ForegroundColor White
+    Write-Host "  1. Cloudflare DoH (Policy 2, UDP geri dönüş açık)" -ForegroundColor White
     Write-Host "  2. Windows reklam, telemetri, Bing, Widget ve teslim iyileştirme ayarları" -ForegroundColor White
     Write-Host "  3. Klasik sağ tık menüsü ve Gezgin ayarları" -ForegroundColor White
     Write-Host "  4. Defender ASR Tier 1/2 ve LSA koruması" -ForegroundColor White
@@ -62,15 +62,16 @@
         }
     }
 
-    Write-Host "`n  [1/8] NextDNS DoH yapılandırılıyor..." -ForegroundColor Cyan
-    [void](Invoke-KaanApplyStep -Label "NextDNS DoH" -Operation {
-        Set-KaanNextDnsDoH -Provider "NextDNS" -DoHPolicy 2 -AllowFallbackToUdp $true -StrictNoLeak:$false -SaveState -DryRun:$isDryRun
+    Write-Host "`n  [1/8] Cloudflare DoH yapılandırılıyor..." -ForegroundColor Cyan
+    [void](Invoke-KaanApplyStep -Label "Cloudflare DoH" -Operation {
+        Set-KaanNextDnsDoH -Provider "Cloudflare" -DoHPolicy 2 -AllowFallbackToUdp $true -StrictNoLeak:$false -SaveState -DryRun:$isDryRun
     })
 
     Write-Host "`n  [2/8] Gizlilik ve Windows öneri ayarları uygulanıyor..." -ForegroundColor Cyan
-    foreach ($tweakId in @("DisableTelemetry", "DisableWin11Ads", "DisableBingSearch", "DisableWidgets", "DisableDeliveryOptimization")) {
+    foreach ($tweakId in @("DisableTelemetry", "DisableWin11Ads", "DisableDeliveryOptimization")) {
         [void](Invoke-KaanApplyStep -Label $tweakId -Operation { Invoke-KaanTweak -TweakId $tweakId -DryRun:$isDryRun })
     }
+    [void](Invoke-KaanApplyStep -Label "DisableBingSearch" -Operation { Undo-KaanTweak -TweakId "WPFToggleBingSearch" -DryRun:$isDryRun })
 
     Write-Host "`n  [3/8] Sağ tık menüsü ve Gezgin ayarlanıyor..." -ForegroundColor Cyan
     foreach ($tweakId in @("ClassicContextMenu", "ExplorerTweaks")) {

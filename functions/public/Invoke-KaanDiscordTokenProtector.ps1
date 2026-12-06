@@ -117,7 +117,7 @@ function Invoke-KaanDiscordTokenProtector {
           kullanici baglaminda seffaftir ve InfoStealer'lar tam olarak o baglamda calisir. Bu modul
           erisimi gorunur kilar, durdurmaz.
 
-        GERI ALMA (Kural 4)
+        GERI ALMA SOZLESMESI
           Her klasorun DACL ve SACL'i degisiklikten ONCE SDDL olarak yedeklenir; klasor basina ilk
           yakalanan kazanir. Denetim alt kategorisi yalniz basari bitinden yoksunsa acilir ve onceki
           deger ayni yedege yazilir. Yedek yazilamazsa hicbir sey degistirilmez.

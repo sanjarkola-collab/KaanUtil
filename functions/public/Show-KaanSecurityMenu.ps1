@@ -180,7 +180,7 @@
                 # Onceki surum bunu SESSIZCE uyguluyordu: kullanici "tarama" secip
                 # ASR kurallarinin Block'a alinmasi ve Defender muafiyetlerinin
                 # silinmesiyle karsilasiyordu. Olculen sonuc: kullanici klasorune
-                # kurulu uygulamalar (Antigravity dahil) acilmaz hale geliyordu.
+                # kurulu uygulamalar (VS Code, Electron uygulamalari vb.) acilmaz hale geliyordu.
                 Write-Host "`n  [SISTEM DEGISIKLIGI] Sertlestirme; 19 ASR kuralini, LSA korumasini" -ForegroundColor Yellow
                 Write-Host "  uygular ve riskli Defender muafiyetlerini SILER. Tarama icin GEREKLI DEGILDIR." -ForegroundColor Yellow
                 $harden = Read-Host "  ASR/LSA sertleştirmesi de UYGULANSIN mı? (E/H, varsayılan H)"

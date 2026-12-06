@@ -17,7 +17,7 @@
         Kural 1  Degisiklikten once BCD durumu yedeklenmiyordu. Artik
               'bcdedit /enum {current}' ciktisi zaman damgali dosyaya yaziliyor.
 
-        Kural 4  GlobalTimerResolutionRequests, Windows 10 kernellerinde
+        Surum Gate  GlobalTimerResolutionRequests, Windows 10 kernellerinde
               BULUNMAYAN bir semboldur (PC-Tuning: IDA + kernel karsilastirmasi).
               Win10'da yazmak plasebodur; artik surum kapisi var.
 
@@ -25,37 +25,42 @@
               once TimerBcdState_*.json'a yazilir; Restore-KaanTimerResolutionBcd
               onu birebir geri yukler. Kayit yazilamazsa hicbir sey degismez.
     .NOTES
-        disabledynamictick icin bu depolarda olculmus bir frametime/DPC kazanci
-        YOK; Atlas gibi olgun projeler bu ayara hic dokunmuyor. Bu yuzden
-        varsayilan olarak KAPALI birakildi ve yalniz -EnableDynamicTickTweak ile
-        acilir.
+        Modern Windows 10/11 cekirdeklerinde dynamic tick kapatilmaz ve HPET
+        (useplatformclock) zorlanmaz; yalnizca varsa useplatformclock kaldirilir
+        ve Windows 11/Server 2022+ uzerinde GlobalTimerResolutionRequests=1 ayarlanir.
     #>
     [CmdletBinding()]
     param(
         [switch]$OptimizeBcd,
-        [switch]$EnableDynamicTickTweak,
         [switch]$ForceOnBattery,
         [switch]$DryRun
     )
 
     $isDryRun = $DryRun -or ($null -ne $sync -and $sync.DryRun -eq $true)
+    if (-not $ForceOnBattery -and (Get-Command -Name 'Test-KaanIsMobileChassis' -ErrorAction SilentlyContinue) -and (Test-KaanIsMobileChassis)) {
+        Write-KaanUiLog -Level "INFO" -Component "Kernel" -Message "Mobil kasa algilandi (ForceOnBattery verilmedi); yalniz guvenli BCD/Timer adimlari uygulanacak."
+    }
     Write-KaanUiLog -Level "INFO" -Component "Kernel" -Message "Timer Resolution ve BCD optimizasyonu basliyor..."
 
     $overallSuccess = $true
     $bcdExe = Join-Path $env:SystemRoot "System32\bcdedit.exe"
     $kernelPath = "HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\kernel"
 
-    $backupDir = if ($sync -and $sync.winutildir) { Join-Path $sync.winutildir "backups" } else { "$env:ProgramData\KaanToolbox\backups" }
+    $backupDir = if (Get-Command -Name 'Get-KaanUnifiedBackupRoot' -ErrorAction SilentlyContinue) {
+        Get-KaanUnifiedBackupRoot
+    } elseif ($sync -and $sync.winutildir) {
+        Join-Path $sync.winutildir "backups"
+    } elseif (-not [string]::IsNullOrWhiteSpace($env:LocalAppData)) {
+        Join-Path $env:LocalAppData "winutil\backups"
+    } else {
+        "$env:ProgramData\KaanToolbox\backups"
+    }
     $timestamp = Get-Date -Format "yyyyMMdd_HHmmss"
 
     # Birebir geri alma: dokunulacak her ogenin ONCEKI durumu, hicbir sey
-    # degismeden once TimerBcdState_*.json'a yazilir. Onceki surum
-    # useplatformclock'u SILIYOR ve geri alma onu hic geri getirmiyordu;
-    # geri alma ayrica uygulamanin dokunmadigi disabledynamictick /
-    # useplatformtick degerlerini de kosulsuz siliyordu.
+    # degismeden once TimerBcdState_*.json'a yazilir.
     $undoItems = New-Object System.Collections.Generic.List[object]
     $applyTimerResolution = Test-KaanTimerResolutionSupported
-    $applyDynamicTick = $false
     $deletePlatformClock = $false
 
     if ($applyTimerResolution) {
@@ -108,30 +113,6 @@
             Write-KaanUiLog -Level "INFO" -Component "BCD" -Message "[DryRun] BCD durumu $backupDir altina yedeklenecek."
         }
 
-        # disabledynamictick - dizustu korumasi (K-06)
-        if ($EnableDynamicTickTweak) {
-            $isMobile = Test-KaanIsMobileChassis
-            if ($isMobile -and -not $ForceOnBattery) {
-                Write-KaanUiLog -Level "WARN" -Component "BCD" -Message "Dizustu/tablet sasi algilandi: 'disabledynamictick' ATLANDI (pil omru ve C-state korumasi). Zorlamak icin -ForceOnBattery kullan."
-            } else {
-                $tickItems = @(
-                    Get-KaanBcdElementValue -EnumText $enumText -Name 'disabledynamictick'
-                )
-                $unknown = @($tickItems | Where-Object { $_.Present -and $null -eq $_.Value })
-                if ($unknown.Count -gt 0) {
-                    $unknownNames = ($unknown | ForEach-Object { $_.Name }) -join ', '
-                    Write-KaanUiLog -Level "WARN" -Component "BCD" -Message "'$unknownNames' taninmayan bir degerde; birebir geri yazilamayacagi icin dinamik tick ayari ATLANDI."
-                } else {
-                    foreach ($tick in $tickItems) {
-                        $undoItems.Add([pscustomobject]@{ Kind = "Bcd"; Path = $null; Name = $tick.Name; Present = $tick.Present; Value = $tick.Value })
-                    }
-                    $applyDynamicTick = $true
-                }
-            }
-        } else {
-            Write-KaanUiLog -Level "INFO" -Component "BCD" -Message "'disabledynamictick' varsayilan olarak uygulanmiyor - bu depolarda olculmus bir kazanci yok. Istersen -EnableDynamicTickTweak ile ac."
-        }
-
         # useplatformclock
         # Windows varsayilani zaten "tanimsiz" (= kapali). Deger hic yoksa 'no' yazmak
         # gereksiz bir BCD girdisi olusturur; dogru olan degeri SILMEKTIR.
@@ -171,12 +152,6 @@
     if (-not $OptimizeBcd) {
         Write-KaanUiLog -Level "INFO" -Component "BCD" -Message "BCD optimizasyonu istenmedi (-OptimizeBcd verilmedi); atlandi."
         return $overallSuccess
-    }
-
-    if ($applyDynamicTick) {
-        $res = Invoke-KaanNativeTool -FilePath $bcdExe -Arguments @('/set', 'disabledynamictick', 'yes') `
-                                     -Component "BCD" -What "bcdedit /set disabledynamictick yes" -DryRun:$isDryRun
-        if (-not $res.Success) { $overallSuccess = $false }
     }
 
     if ($deletePlatformClock) {

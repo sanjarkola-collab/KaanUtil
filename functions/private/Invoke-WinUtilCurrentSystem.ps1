@@ -15,6 +15,26 @@
         [switch]$BypassToggleStatusCache,
         [switch]$StopOnReadError
     )
+    if ($CheckBox -eq "scoop") {
+        $scoopApps = @()
+        if (Get-Command -Name 'scoop' -ErrorAction SilentlyContinue) {
+            try {
+                $scoopRaw = @(scoop list 2>$null)
+                foreach ($line in $scoopRaw) {
+                    if ($line -match '^\s*([A-Za-z0-9._-]+)\s+[0-9]') {
+                        $scoopApps += $Matches[1]
+                    }
+                }
+            } catch { $null = $_ }
+        }
+        $sync.configs.applicationsHashtable.GetEnumerator() | ForEach-Object {
+            $pkg = if ($null -ne $_.Value.PSObject.Properties['scoop']) { ($_.Value.scoop -split ";")[-1].Trim() } else { "na" }
+            if (-not [string]::IsNullOrWhiteSpace($pkg) -and $pkg -ne "na" -and $pkg -in $scoopApps) {
+                Write-Output $_.Key
+            }
+        }
+    }
+
     if ($CheckBox -eq "choco") {
         $apps = (choco list | Select-String -Pattern "^\S+").Matches.Value
         $sync.configs.applicationsHashtable.GetEnumerator() | ForEach-Object {
@@ -64,7 +84,7 @@
             $serviceKeys = $entry.service
             $entryType = $entry.Type
 
-            if (($registryKeys -or $serviceKeys) -and $entryType -ne "Combobox") {
+            if (($registryKeys -or $serviceKeys -or $entryType -eq "Toggle") -and $entryType -ne "Combobox") {
                 $Values = @()
 
                 if ($entryType -eq "Toggle") {

@@ -47,11 +47,110 @@
 
             Write-Host "Set $Path\$Name to $Value"
             Write-WinUtilLog -Component "Registry" -Message "Setting $Path\$Name ($Type) to $Value"
-            Set-ItemProperty -Path $Path -Name $Name -Type $Type -Value $Value -Force -ErrorAction Stop | Out-Null
+            $writeValue = $Value
+            $parsedExpectedInt64 = $null
+            if ($Type -in @('DWord', 'QWord')) {
+                if ($Value -is [string] -and $Value.Trim().StartsWith('0x', [System.StringComparison]::OrdinalIgnoreCase)) {
+                    $hexStr = $Value.Trim().Substring(2)
+                    if ($Type -eq 'DWord') {
+                        $u32 = [uint32]0
+                        if ([uint32]::TryParse($hexStr, [System.Globalization.NumberStyles]::HexNumber, [System.Globalization.CultureInfo]::InvariantCulture, [ref]$u32)) {
+                            $parsedExpectedInt64 = [int64]$u32
+                            $writeValue = [System.BitConverter]::ToInt32([System.BitConverter]::GetBytes($u32), 0)
+                        }
+                    } else {
+                        $u64 = [uint64]0
+                        if ([uint64]::TryParse($hexStr, [System.Globalization.NumberStyles]::HexNumber, [System.Globalization.CultureInfo]::InvariantCulture, [ref]$u64)) {
+                            $parsedExpectedInt64 = [System.BitConverter]::ToInt64([System.BitConverter]::GetBytes($u64), 0)
+                            $writeValue = $parsedExpectedInt64
+                        }
+                    }
+                } elseif ($Type -eq 'DWord' -and ($Value -is [int64] -or $Value -is [uint32] -or $Value -is [uint64] -or $Value -is [decimal])) {
+                    $dwNumeric = [int64]$Value
+                    $parsedExpectedInt64 = $dwNumeric
+                    if ($dwNumeric -gt [int32]::MaxValue -and $dwNumeric -le [uint32]::MaxValue) {
+                        $writeValue = [System.BitConverter]::ToInt32([System.BitConverter]::GetBytes([uint32]$dwNumeric), 0)
+                    }
+                } elseif ($Type -eq 'DWord' -and $Value -is [string]) {
+                    $dwParsed = [int64]0
+                    if ([int64]::TryParse($Value.Trim(), [System.Globalization.NumberStyles]::Integer, [System.Globalization.CultureInfo]::InvariantCulture, [ref]$dwParsed)) {
+                        $parsedExpectedInt64 = $dwParsed
+                        if ($dwParsed -gt [int32]::MaxValue -and $dwParsed -le [uint32]::MaxValue) {
+                            $writeValue = [System.BitConverter]::ToInt32([System.BitConverter]::GetBytes([uint32]$dwParsed), 0)
+                        }
+                    }
+                }
+            }
+            Set-ItemProperty -Path $Path -Name $Name -Type $Type -Value $writeValue -Force -ErrorAction Stop | Out-Null
             
             # T006: Registry verification
             $verify = Get-ItemProperty -Path $Path -Name $Name -ErrorAction SilentlyContinue
-            if ($null -eq $verify -or [string]$verify.$Name -ne [string]$Value) {
+            $verified = $false
+            if ($null -ne $verify) {
+                $verifyProp = $verify.PSObject.Properties[$Name]
+                $actualValue = if ($null -ne $verifyProp) { $verifyProp.Value } else { $verify.$Name }
+                if ($null -ne $verifyProp -and [string]$actualValue -eq [string]$Value) {
+                    $verified = $true
+                } elseif ($Type -eq 'ExpandString') {
+                    $regKey = $null
+                    try {
+                        $regKey = Get-Item -LiteralPath $Path -ErrorAction SilentlyContinue
+                        if ($null -ne $regKey -and $regKey -is [Microsoft.Win32.RegistryKey]) {
+                            $lookupName = if ([string]::Equals([string]$Name, '(Default)', [System.StringComparison]::OrdinalIgnoreCase) -or [string]::IsNullOrEmpty([string]$Name)) { '' } else { [string]$Name }
+                            $rawKind = $regKey.GetValueKind($lookupName)
+                            $rawExpand = $regKey.GetValue($lookupName, $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
+                            if ($rawKind -eq [Microsoft.Win32.RegistryValueKind]::ExpandString -and $null -ne $rawExpand -and [string]$rawExpand -eq [string]$Value) {
+                                $verified = $true
+                            }
+                        }
+                    } catch {
+                        $verified = $false
+                    } finally {
+                        if ($null -ne $regKey -and $regKey -is [System.IDisposable]) {
+                            $regKey.Dispose()
+                        }
+                    }
+                } elseif ($Type -eq 'DWord' -and $null -ne $verifyProp -and $null -ne $actualValue -and $null -ne $Value) {
+                    try {
+                        $expectedBase = if ($null -ne $parsedExpectedInt64) { $parsedExpectedInt64 } else { [int64]$Value }
+                        $expectedDword = ($expectedBase -band 0xFFFFFFFFL)
+                        $actualDword = ([int64]$actualValue -band 0xFFFFFFFFL)
+                        if ($actualDword -eq $expectedDword) {
+                            $verified = $true
+                        }
+                    } catch {
+                        $verified = $false
+                    }
+                } elseif ($Type -eq 'QWord' -and $null -ne $verifyProp -and $null -ne $actualValue -and $null -ne $Value) {
+                    try {
+                        $toUInt64 = {
+                            param($InputVal)
+                            if ($InputVal -is [uint64]) { return [uint64]$InputVal }
+                            if ($InputVal -is [int64] -or $InputVal -is [int32]) {
+                                return [System.BitConverter]::ToUInt64([System.BitConverter]::GetBytes([int64]$InputVal), 0)
+                            }
+                            $strVal = ([string]$InputVal).Trim()
+                            if ($strVal.StartsWith('0x', [System.StringComparison]::OrdinalIgnoreCase)) {
+                                $parsedHexU64 = [uint64]0
+                                if ([uint64]::TryParse($strVal.Substring(2), [System.Globalization.NumberStyles]::HexNumber, [System.Globalization.CultureInfo]::InvariantCulture, [ref]$parsedHexU64)) {
+                                    return $parsedHexU64
+                                }
+                            }
+                            $parsedSigned = [int64]0
+                            if ([int64]::TryParse($strVal, [System.Globalization.NumberStyles]::Integer, [System.Globalization.CultureInfo]::InvariantCulture, [ref]$parsedSigned)) {
+                                return [System.BitConverter]::ToUInt64([System.BitConverter]::GetBytes($parsedSigned), 0)
+                            }
+                            return [uint64]$InputVal
+                        }
+                        if ((& $toUInt64 $actualValue) -eq (& $toUInt64 $Value)) {
+                            $verified = $true
+                        }
+                    } catch {
+                        $verified = $false
+                    }
+                }
+            }
+            if (-not $verified) {
                 throw "Registry value $Path\$Name could not be verified after write."
             }
         }

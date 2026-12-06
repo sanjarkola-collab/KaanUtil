@@ -29,6 +29,19 @@
         return (Restore-KaanPowerPlan -StatePath $StatePath -DryRun:$isDryRun)
     }
 
+    if (Get-Command -Name 'Test-KaanTweakOsCompatibility' -ErrorAction SilentlyContinue) {
+        $ultEntry = if ($null -ne $sync -and $null -ne $sync.configs -and $null -ne $sync.configs.tweaks -and $sync.configs.tweaks.PSObject.Properties['WPFAddUltPerf']) {
+            $sync.configs.tweaks.WPFAddUltPerf
+        } else {
+            [pscustomobject]@{ RequiredChassis = @('Desktop'); ExcludedCpuTraits = @('AmdX3dDualCcd') }
+        }
+        $compat = Test-KaanTweakOsCompatibility -TweakEntry $ultEntry -TweakKey 'WPFAddUltPerf'
+        if ($null -ne $compat -and ($compat.IsConditionBlocked -eq $true -or $compat.IsCompatible -eq $false)) {
+            Write-KaanUiLog -Level "WARN" -Component "Power" -Message "Nihai Performans guc plani engellendi: $($compat.Reason)"
+            return $false
+        }
+    }
+
     Write-Host "`n[POWER] Nihai Performans (Ultimate Performance) guc plani ayarlaniyor..." -ForegroundColor Cyan
     if ($isDryRun) {
         Write-Host " [DryRun] Onceki plan kaydedilip Ultimate Performance guc plani etkinlestirilecek." -ForegroundColor Yellow

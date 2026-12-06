@@ -7,7 +7,7 @@
 
         Onceki kod su desende yaziliydi:
 
-            & bcdedit.exe /set disabledynamictick yes 2>&1 | Out-Null
+            & bcdedit.exe /deletevalue useplatformclock 2>&1 | Out-Null
             Write-KaanUiLog -Level "SUCCESS" ...
 
         Yerel araclar PowerShell istisnasi FIRLATMAZ - cikis kodu dondururler.
@@ -99,7 +99,7 @@ function Test-KaanTimerResolutionSupported {
         bu sembolun Windows 10'un HICBIR surumunde (2004 - 22H2, LTSC dahil)
         bulunmadigini kanitliyor. Yalnizca Windows 11 ve Server 2022+ kernellerinde var.
 
-        Yani Win10'da bu anahtari yazmak plasebodur - Kural 4 ihlali.
+        Yani Win10'da bu anahtari yazmak plasebodur ve uygulanmaz.
     #>
     [CmdletBinding()]
     param()

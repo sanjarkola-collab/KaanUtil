@@ -24,6 +24,24 @@
         return
     }
 
+    if (Get-Command -Name 'Test-KaanAppxProtected' -ErrorAction SilentlyContinue) {
+        $protectedSelected = @($selectedAppx | Where-Object { Test-KaanAppxProtected -PackageIdOrKey $_ })
+        if ($protectedSelected.Count -gt 0) {
+            $includeProtected = $false
+            if ((Get-Command -Name 'Test-WinUtilUIAlive' -ErrorAction SilentlyContinue) -and (Test-WinUtilUIAlive)) {
+                $ans = Show-WinUtilMessage -Message ("Secilenler arasinda $($protectedSelected.Count) adet korunan sistem/uygulama paketi var:`n`n" + ($protectedSelected -join ", ") + "`n`nBunlari da kaldirmak istiyor musunuz? (Hayir derseniz yalnizca guvenli paketler kaldirilir)") -Title "KaanUtil - Korunan AppX Uyarisi" -Button "YesNo" -Icon "Warning"
+                $includeProtected = ($ans -eq "Yes")
+            }
+            if (-not $includeProtected) {
+                $selectedAppx = @($selectedAppx | Where-Object { $protectedSelected -notcontains $_ })
+                Write-WinUtilLog -Level "WARN" -Component "AppX" -Message "Korunan AppX paketleri atlandi: $($protectedSelected -join ', ')"
+                if ($selectedAppx.Count -eq 0) {
+                    return
+                }
+            }
+        }
+    }
+
     $configs = if ($null -ne $syncRef -and ($syncRef -is [System.Collections.IDictionary])) { $syncRef['configs'] } elseif ($null -ne $syncRef -and $null -ne $syncRef.PSObject.Properties['configs']) { $syncRef.configs } else { $null }
     $appxHash = if ($null -ne $configs -and ($configs -is [System.Collections.IDictionary])) { $configs['appxHashtable'] } elseif ($null -ne $configs -and $null -ne $configs.PSObject.Properties['appxHashtable']) { $configs.appxHashtable } else { $null }
 

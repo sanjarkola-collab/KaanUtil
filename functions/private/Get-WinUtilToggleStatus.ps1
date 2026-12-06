@@ -29,6 +29,54 @@
 
     $readErrorAction = if ($StopOnReadError) { "Stop" } else { "Continue" }
 
+    if ([string]::Equals([string]$ToggleSwitch, 'WPFToggleHideSettingsHome', [System.StringComparison]::OrdinalIgnoreCase)) {
+        $isHomeHidden = $false
+        if (Get-Command -Name 'Test-KaanSettingsPageHidden' -ErrorAction SilentlyContinue) {
+            $isHomeHidden = Test-KaanSettingsPageHidden -Page 'home' -StopOnReadError:$StopOnReadError
+        } else {
+            $activePolicy = $null
+            foreach ($spPath in @('HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\Explorer', 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Policies\Explorer')) {
+                if (Test-Path -LiteralPath $spPath -ErrorAction $readErrorAction) {
+                    $spProps = Get-ItemProperty -LiteralPath $spPath -ErrorAction $readErrorAction
+                    if ($null -ne $spProps -and $null -ne $spProps.PSObject.Properties['SettingsPageVisibility']) {
+                        $cand = [string]$spProps.PSObject.Properties['SettingsPageVisibility'].Value
+                        if (-not [string]::IsNullOrWhiteSpace($cand)) {
+                            $t = $cand.Trim()
+                            if ($t.StartsWith('hide:', [System.StringComparison]::OrdinalIgnoreCase) -or
+                                $t.StartsWith('showonly:', [System.StringComparison]::OrdinalIgnoreCase)) {
+                                $activePolicy = $t
+                                break
+                            }
+                        }
+                    }
+                }
+            }
+            if ($null -ne $activePolicy) {
+                if ($activePolicy.StartsWith('hide:', [System.StringComparison]::OrdinalIgnoreCase)) {
+                    foreach ($part in ($activePolicy.Substring(5) -split ';')) {
+                        if ([string]::Equals($part.Trim(), 'home', [System.StringComparison]::OrdinalIgnoreCase)) {
+                            $isHomeHidden = $true
+                            break
+                        }
+                    }
+                } elseif ($activePolicy.StartsWith('showonly:', [System.StringComparison]::OrdinalIgnoreCase)) {
+                    $isHomeHidden = $true
+                    foreach ($part in ($activePolicy.Substring(9) -split ';')) {
+                        if ([string]::Equals($part.Trim(), 'home', [System.StringComparison]::OrdinalIgnoreCase)) {
+                            $isHomeHidden = $false
+                            break
+                        }
+                    }
+                }
+            }
+        }
+        $toggleResult = (-not $isHomeHidden)
+        if (-not $BypassCache) {
+            $sync.ToggleStatusCache[$ToggleSwitch] = $toggleResult
+        }
+        return $toggleResult
+    }
+
     if (-not (Get-PSDrive -Name HKU -ErrorAction SilentlyContinue)) {
         New-PSDrive -PSProvider Registry -Name HKU -Root HKEY_USERS -ErrorAction $readErrorAction | Out-Null
     }

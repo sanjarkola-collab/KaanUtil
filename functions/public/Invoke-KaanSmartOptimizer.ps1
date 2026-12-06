@@ -23,137 +23,223 @@
     $isOffline = ($null -ne $sync -and $sync.Offline -eq $true)
     Write-KaanUiLog -Level "INFO" -Component "SmartOptimizer" -Message "Donanim ve isletim sistemi analizi baslatiliyor..."
 
-    $cv = Get-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion' -ErrorAction SilentlyContinue
-    $buildNumber = if ($cv -and $cv.CurrentBuildNumber) { [int]$cv.CurrentBuildNumber } else { [Environment]::OSVersion.Version.Build }
-
-    $analysis = [pscustomobject]@{
-        OSName              = (Get-KaanCachedCimInstance -ClassName 'Win32_OperatingSystem' -ErrorAction SilentlyContinue | Select-Object -First 1).Caption
-        OSBuild             = $buildNumber
-        IsWin11             = ($buildNumber -ge 22000)
-        IsWin11_24H2        = ($buildNumber -ge 26100)
-        CpuName             = ""
-        CpuVendor           = "Unknown"
-        CpuCores            = 0
-        CpuLogical          = 0
-        IsHybridCpu         = $false
-        IsAmdVcache         = $false
-        IsLaptop            = $false
-        GpuVendors          = @()
-        StorageTypes        = @()
-        RecommendedTweaks   = New-Object System.Collections.Generic.List[string]
-        OptimizationReasons = New-Object System.Collections.Generic.List[string]
-        ApplySucceeded      = $true
-        FailedTweaks        = @()
+    $sysProfile = $null
+    if (Get-Command -Name 'Get-KaanSystemProfile' -ErrorAction SilentlyContinue) {
+        try {
+            $sysProfile = Get-KaanSystemProfile -Refresh
+        } catch {
+            $sysProfile = $null
+        }
     }
 
-    # 1. CPU Tespiti
+    $cv = Get-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion' -ErrorAction SilentlyContinue
+    $buildNumber = if ($null -ne $sysProfile -and $null -ne $sysProfile.OS -and $sysProfile.OS.BuildNumber -gt 0) {
+        [int]$sysProfile.OS.BuildNumber
+    } elseif ($cv -and $cv.CurrentBuildNumber) {
+        [int]$cv.CurrentBuildNumber
+    } else {
+        [Environment]::OSVersion.Version.Build
+    }
+
+    $osCaption = ''
     try {
-        $cpu = Get-KaanCachedCimInstance -ClassName 'Win32_Processor' -ErrorAction SilentlyContinue | Select-Object -First 1
-        if ($cpu) {
-            $analysis.CpuName = $cpu.Name.Trim()
-            $analysis.CpuCores = [int]$cpu.NumberOfCores
-            $analysis.CpuLogical = [int]$cpu.NumberOfLogicalProcessors
+        $osCim = if (Get-Command -Name 'Get-KaanCachedCimInstance' -ErrorAction SilentlyContinue) {
+            Get-KaanCachedCimInstance -ClassName 'Win32_OperatingSystem' -ErrorAction SilentlyContinue | Select-Object -First 1
+        } else {
+            Get-CimInstance -ClassName 'Win32_OperatingSystem' -ErrorAction SilentlyContinue | Select-Object -First 1
+        }
+        if ($osCim -and $osCim.Caption) { $osCaption = [string]$osCim.Caption }
+    } catch {
+        $osCaption = ''
+    }
 
-            $rxIntel = [regex]::new('Intel', [System.Text.RegularExpressions.RegexOptions]::CultureInvariant -bor [System.Text.RegularExpressions.RegexOptions]::IgnoreCase)
-            $rxIntelGen = [regex]::new('i[3579]-(1[234]|2[0-9])[0-9]{3}|Core\s+Ultra', [System.Text.RegularExpressions.RegexOptions]::CultureInvariant -bor [System.Text.RegularExpressions.RegexOptions]::IgnoreCase)
-            $rxAmd = [regex]::new('AMD', [System.Text.RegularExpressions.RegexOptions]::CultureInvariant -bor [System.Text.RegularExpressions.RegexOptions]::IgnoreCase)
-            $rxX3d = [regex]::new('X3D|3D', [System.Text.RegularExpressions.RegexOptions]::CultureInvariant -bor [System.Text.RegularExpressions.RegexOptions]::IgnoreCase)
+    $analysis = [pscustomobject]@{
+        OSName                = $osCaption
+        OSBuild               = $buildNumber
+        IsWin11               = ($buildNumber -ge 22000)
+        IsWin11_24H2          = ($buildNumber -ge 26100)
+        EditionCategory       = if ($null -ne $sysProfile -and $null -ne $sysProfile.OS) { [string]$sysProfile.OS.EditionCategory } else { 'Unknown' }
+        PartOfDomain          = if ($null -ne $sysProfile -and $null -ne $sysProfile.OS) { [bool]$sysProfile.OS.PartOfDomain } else { $false }
+        CpuName               = ""
+        CpuVendor             = "Unknown"
+        CpuCores              = 0
+        CpuLogical            = 0
+        IsHybridCpu           = $false
+        IsNonHtHybrid         = $false
+        IsAmdVcache           = $false
+        IsAmdX3dDualCcd       = $false
+        HasAmd3dVCacheDriver  = $false
+        IsLaptop              = $false
+        ChassisKind           = "Unknown"
+        GpuVendors            = @()
+        StorageTypes          = @()
+        RecommendedTweaks     = New-Object System.Collections.Generic.List[string]
+        OptimizationReasons   = New-Object System.Collections.Generic.List[string]
+        ApplySucceeded        = $true
+        FailedTweaks          = @()
+    }
 
-            if ($rxIntel.IsMatch($analysis.CpuName)) {
-                $analysis.CpuVendor = "Intel"
-                # Intel 12th+ Gen (Alder/Raptor/Meteor/Arrow Lake) hibrit mimari tespiti
-                if ($rxIntelGen.IsMatch($analysis.CpuName) -or $analysis.CpuLogical -gt ($analysis.CpuCores * 2) -or ($analysis.CpuLogical -ne ($analysis.CpuCores * 2) -and $analysis.CpuLogical -gt $analysis.CpuCores)) {
-                    $analysis.IsHybridCpu = $true
-                }
-            } elseif ($rxAmd.IsMatch($analysis.CpuName)) {
-                $analysis.CpuVendor = "AMD"
-                if ($rxX3d.IsMatch($analysis.CpuName)) {
-                    $analysis.IsAmdVcache = $true
+    if ($null -ne $sysProfile) {
+        if ($null -ne $sysProfile.CPU) {
+            $analysis.CpuName = [string]$sysProfile.CPU.Name
+            $analysis.CpuVendor = [string]$sysProfile.CPU.Vendor
+            $analysis.CpuCores = [int]$sysProfile.CPU.Cores
+            $analysis.CpuLogical = [int]$sysProfile.CPU.LogicalProcessors
+            $analysis.IsHybridCpu = [bool]$sysProfile.CPU.IsIntelHybrid
+            $analysis.IsNonHtHybrid = [bool]$sysProfile.CPU.IsNonHtHybrid
+            $analysis.IsAmdVcache = [bool]$sysProfile.CPU.IsAmdX3d
+            $analysis.IsAmdX3dDualCcd = [bool]$sysProfile.CPU.IsAmdX3dDualCcd
+            $analysis.HasAmd3dVCacheDriver = [bool]$sysProfile.CPU.HasAmd3dVCacheDriver
+        }
+        if ($null -ne $sysProfile.Chassis) {
+            $analysis.ChassisKind = [string]$sysProfile.Chassis.DeviceKind
+            $analysis.IsLaptop = ($sysProfile.Chassis.DeviceKind -eq 'Laptop')
+        }
+        if ($null -ne $sysProfile.GPUs) {
+            $gpuSet = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
+            foreach ($g in @($sysProfile.GPUs)) {
+                if ($null -ne $g -and -not [string]::IsNullOrWhiteSpace([string]$g.Vendor) -and $g.Vendor -ne 'Unknown') {
+                    [void]$gpuSet.Add([string]$g.Vendor)
                 }
             }
+            $analysis.GpuVendors = @($gpuSet)
         }
-    } catch { Write-KaanUiLog -Level "WARN" -Component "SmartOptimizer" -Message "Islemci kimligi WMI uzerinden okunamadi: $($_.Exception.Message)" }
+        if ($null -ne $sysProfile.Storage) {
+            $stList = New-Object System.Collections.Generic.List[string]
+            if ($sysProfile.Storage.HasNVMe) { $stList.Add('NVMe') }
+            if ($sysProfile.Storage.HasSSD) { $stList.Add('SSD') }
+            if ($sysProfile.Storage.HasHDD) { $stList.Add('HDD') }
+            $analysis.StorageTypes = @($stList)
+        }
+    } else {
+        # 1. CPU Tespiti (fallback when Get-KaanSystemProfile is not loaded)
+        try {
+            $cpu = Get-KaanCachedCimInstance -ClassName 'Win32_Processor' -ErrorAction SilentlyContinue | Select-Object -First 1
+            if ($cpu) {
+                $analysis.CpuName = $cpu.Name.Trim()
+                $analysis.CpuCores = [int]$cpu.NumberOfCores
+                $analysis.CpuLogical = [int]$cpu.NumberOfLogicalProcessors
 
-    # 2. Sasi / Cihaz Turu (Masaustu vs Dizustu)
-    try {
-        $enclosure = Get-KaanCachedCimInstance -ClassName 'Win32_SystemEnclosure' -ErrorAction SilentlyContinue | Select-Object -First 1
-        if ($enclosure -and $enclosure.ChassisTypes) {
-            $laptopTypes = @(8, 9, 10, 11, 12, 14, 18, 21, 31, 32)
-            foreach ($t in $enclosure.ChassisTypes) {
-                if ($laptopTypes -contains [int]$t) {
+                $rxIntel = [regex]::new('Intel', [System.Text.RegularExpressions.RegexOptions]::CultureInvariant -bor [System.Text.RegularExpressions.RegexOptions]::IgnoreCase)
+                $rxIntelGen = [regex]::new('i[3579]-(1[2-9]|2[0-9])[0-9]{3}|Core\s+Ultra|\bN(?:95|97|100|150|200|250|300|305)\b', [System.Text.RegularExpressions.RegexOptions]::CultureInvariant -bor [System.Text.RegularExpressions.RegexOptions]::IgnoreCase)
+                $rxNonHt = [regex]::new('\bN(?:95|97|100|150|200|250|300|305)\b', [System.Text.RegularExpressions.RegexOptions]::CultureInvariant -bor [System.Text.RegularExpressions.RegexOptions]::IgnoreCase)
+                $rxAmd = [regex]::new('AMD', [System.Text.RegularExpressions.RegexOptions]::CultureInvariant -bor [System.Text.RegularExpressions.RegexOptions]::IgnoreCase)
+                $rxX3d = [regex]::new('X3D|3D\s*V-Cache', [System.Text.RegularExpressions.RegexOptions]::CultureInvariant -bor [System.Text.RegularExpressions.RegexOptions]::IgnoreCase)
+                $rxQualcomm = [regex]::new('Qualcomm|Snapdragon|QCOM|Oryon', [System.Text.RegularExpressions.RegexOptions]::CultureInvariant -bor [System.Text.RegularExpressions.RegexOptions]::IgnoreCase)
+
+                if ($rxIntel.IsMatch($analysis.CpuName)) {
+                    $analysis.CpuVendor = "Intel"
+                    if ($rxNonHt.IsMatch($analysis.CpuName) -or ($analysis.CpuName -match '(?i)Core\s+Ultra' -and $analysis.CpuCores -gt 0 -and $analysis.CpuLogical -eq $analysis.CpuCores)) {
+                        $analysis.IsNonHtHybrid = $true
+                        $analysis.IsHybridCpu = $true
+                    } elseif ($rxIntelGen.IsMatch($analysis.CpuName) -or $analysis.CpuLogical -gt ($analysis.CpuCores * 2) -or ($analysis.CpuLogical -ne ($analysis.CpuCores * 2) -and $analysis.CpuLogical -gt $analysis.CpuCores)) {
+                        $analysis.IsHybridCpu = $true
+                    }
+                } elseif ($rxAmd.IsMatch($analysis.CpuName)) {
+                    $analysis.CpuVendor = "AMD"
+                    if ($rxX3d.IsMatch($analysis.CpuName)) {
+                        $analysis.IsAmdVcache = $true
+                        $analysis.IsAmdX3dDualCcd = ($analysis.CpuCores -gt 8)
+                    }
+                } elseif ($rxQualcomm.IsMatch($analysis.CpuName)) {
+                    $analysis.CpuVendor = "Qualcomm"
+                }
+            }
+        } catch { Write-KaanUiLog -Level "WARN" -Component "SmartOptimizer" -Message "Islemci kimligi CIM uzerinden okunamadi: $($_.Exception.Message)" }
+
+        # 2. Sasi / Cihaz Turu (Masaustu vs Dizustu)
+        try {
+            $enclosure = Get-KaanCachedCimInstance -ClassName 'Win32_SystemEnclosure' -ErrorAction SilentlyContinue | Select-Object -First 1
+            if ($enclosure -and $enclosure.ChassisTypes) {
+                $laptopTypes = @(8, 9, 10, 11, 14, 30, 31, 32)
+                foreach ($t in $enclosure.ChassisTypes) {
+                    if ($laptopTypes -contains [int]$t) {
+                        $analysis.IsLaptop = $true
+                        $analysis.ChassisKind = "Laptop"
+                        break
+                    }
+                }
+            }
+            if (-not $analysis.IsLaptop) {
+                $battery = Get-KaanCachedCimInstance -ClassName 'Win32_Battery' -ErrorAction SilentlyContinue
+                if ($battery) {
                     $analysis.IsLaptop = $true
-                    break
+                    $analysis.ChassisKind = "Laptop"
                 }
             }
-        }
-        if (-not $analysis.IsLaptop) {
-            $battery = Get-CimInstance Win32_Battery -ErrorAction SilentlyContinue
-            if ($battery) { $analysis.IsLaptop = $true }
-        }
-    } catch { Write-KaanUiLog -Level "WARN" -Component "SmartOptimizer" -Message "Sasi/pil bilgisi okunamadi; dizustu tespiti atlandi: $($_.Exception.Message)" }
+        } catch { Write-KaanUiLog -Level "WARN" -Component "SmartOptimizer" -Message "Sasi/pil bilgisi okunamadi; dizustu tespiti atlandi: $($_.Exception.Message)" }
 
-    # 3. GPU Tespiti
-    try {
-        $gpus = @(Get-KaanCachedCimInstance -ClassName 'Win32_VideoController' -ErrorAction SilentlyContinue)
-        $gpuVendors = New-Object System.Collections.Generic.HashSet[string]
-        # PCI vendor ID from the device instance path (PCI\VEN_10DE&DEV_...), not the marketing
-        # name: names vary by driver and language, and '-like "*Intel*"' misses 'INTEL' under tr-TR
-        $vendorIds = @{ 'VEN_10DE' = 'NVIDIA'; 'VEN_1002' = 'AMD'; 'VEN_1022' = 'AMD'; 'VEN_8086' = 'Intel' }
-        foreach ($g in $gpus) {
-            $deviceId = [string]$g.PNPDeviceID
-            foreach ($vendorId in $vendorIds.Keys) {
-                if ($deviceId.IndexOf($vendorId, [StringComparison]::OrdinalIgnoreCase) -ge 0) { [void]$gpuVendors.Add($vendorIds[$vendorId]) }
+        # 3. GPU Tespiti
+        try {
+            $gpus = @(Get-KaanCachedCimInstance -ClassName 'Win32_VideoController' -ErrorAction SilentlyContinue)
+            $gpuVendors = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
+            $vendorIds = @{ 'VEN_10DE' = 'NVIDIA'; 'VEN_1002' = 'AMD'; 'VEN_1022' = 'AMD'; 'VEN_8086' = 'Intel'; 'VEN_5143' = 'Qualcomm'; 'QCOM' = 'Qualcomm' }
+            $virtualRx = '(?i)Microsoft Basic|Remote Desktop|VMware|VirtualBox|Citrix|Parsec|Hyper-V|RDPDD'
+            foreach ($g in $gpus) {
+                if ([string]$g.Name -match $virtualRx -or [string]$g.PNPDeviceID -match '^(?i)(ROOT|SWD)\\') { continue }
+                $deviceId = [string]$g.PNPDeviceID
+                foreach ($vendorId in $vendorIds.Keys) {
+                    if ($deviceId.IndexOf($vendorId, [StringComparison]::OrdinalIgnoreCase) -ge 0) { [void]$gpuVendors.Add($vendorIds[$vendorId]) }
+                }
             }
-        }
-        $analysis.GpuVendors = @($gpuVendors)
-    } catch { Write-KaanUiLog -Level "WARN" -Component "SmartOptimizer" -Message "Ekran karti listesi okunamadi: $($_.Exception.Message)" }
+            $analysis.GpuVendors = @($gpuVendors)
+        } catch { Write-KaanUiLog -Level "WARN" -Component "SmartOptimizer" -Message "Ekran karti listesi okunamadi: $($_.Exception.Message)" }
 
-    # 3b. Depolama Tespiti (NVMe / SSD / HDD)
-    try {
-        if (Get-Command Get-PhysicalDisk -ErrorAction SilentlyContinue) {
-            $disks = @(Get-PhysicalDisk -ErrorAction SilentlyContinue)
-            $storageSet = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
-            foreach ($d in $disks) {
-                $bus = [string]$d.BusType
-                $media = [string]$d.MediaType
-                if (-not [string]::IsNullOrWhiteSpace($bus) -and $bus -ne 'Unspecified') { [void]$storageSet.Add($bus) }
-                if (-not [string]::IsNullOrWhiteSpace($media) -and $media -ne 'Unspecified') { [void]$storageSet.Add($media) }
+        # 3b. Depolama Tespiti (NVMe / SSD / HDD)
+        try {
+            if (Get-Command Get-PhysicalDisk -ErrorAction SilentlyContinue) {
+                $disks = @(Get-PhysicalDisk -ErrorAction SilentlyContinue)
+                $storageSet = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
+                foreach ($d in $disks) {
+                    $bus = [string]$d.BusType
+                    $media = [string]$d.MediaType
+                    if (-not [string]::IsNullOrWhiteSpace($bus) -and $bus -ne 'Unspecified') { [void]$storageSet.Add($bus) }
+                    if (-not [string]::IsNullOrWhiteSpace($media) -and $media -ne 'Unspecified') { [void]$storageSet.Add($media) }
+                }
+                $analysis.StorageTypes = @($storageSet)
             }
-            $analysis.StorageTypes = @($storageSet)
-        }
-    } catch { Write-KaanUiLog -Level "WARN" -Component "SmartOptimizer" -Message "Depolama birimi turleri okunamadi: $($_.Exception.Message)" }
+        } catch { Write-KaanUiLog -Level "WARN" -Component "SmartOptimizer" -Message "Depolama birimi turleri okunamadi: $($_.Exception.Message)" }
+    }
 
     # 4. Donanima Ozel Akilli Oneri Kurallari
     Write-KaanUiLog -Level "INFO" -Component "SmartOptimizer" -Message "Sistem: $($analysis.OSName) (Build $($analysis.OSBuild)) | CPU: $($analysis.CpuName) | Sasi: $(if ($analysis.IsLaptop) { 'Dizustu (Mobil)' } else { 'Masaustu' })"
 
-    # Kural A: Genel Temel Guvenlik & Gizlilik
-    $analysis.RecommendedTweaks.Add("WPFTweaksLsaProtection")
+    # Kural A: Genel Temel Guvenlik & Yanit Suresi
     $analysis.RecommendedTweaks.Add("WPFTweaksAsrTier1")
     $analysis.RecommendedTweaks.Add("WPFTweaksWin32PrioritySeparation")
     $analysis.RecommendedTweaks.Add("WPFTweaksMmcssResponsiveness")
-    $analysis.OptimizationReasons.Add("LSA PPL + ASR Tier 1: Sifre hirsizligi ve ransomware kalkanı.")
+    $analysis.OptimizationReasons.Add("ASR Tier 1: Kimlik hirsizligi ve fidye yazilimi kurallari etkin.")
+    if ($analysis.PartOfDomain) {
+        $analysis.OptimizationReasons.Add("Etki Alani (Domain) algilandi: Kurumsal GPO ilkeleriyle cakismamasi icin LSA RunAsPPL manuel onayda birakildi.")
+    } else {
+        $analysis.OptimizationReasons.Add("LSA PPL (WPFTweaksLsaProtection): Uyumsuz 3. parti AV/EDR surucusu olmadigindan emin olundugunda ayri uygulanabilir.")
+    }
     $analysis.OptimizationReasons.Add("Win32PrioritySeparation (0x26): Oyun ve on plan tepkiselligi artisi.")
 
-    # Kural B: GPU & MPO Takilma Giderme
+    # Kural B: GPU Topolojisi
     if ($analysis.GpuVendors -contains "NVIDIA" -or $analysis.GpuVendors -contains "AMD") {
-        $analysis.RecommendedTweaks.Add("WPFTweaksDisableMpo")
-        $analysis.OptimizationReasons.Add("MPO Devre Disi: $($analysis.GpuVendors -join '/') GPU icin pencereli oyunlarda stuttering onleyici.")
+        $analysis.OptimizationReasons.Add("GPU ($($analysis.GpuVendors -join '/')): VRR/HDR korumasi icin MPO varsayilan birakildi; pencereli oyunlarda takilma olursa WPFMultiplaneOverlay kullanilabilir.")
+    } elseif ($analysis.GpuVendors -contains "Qualcomm") {
+        $analysis.OptimizationReasons.Add("Qualcomm Adreno GPU algilandi: Yerlesik goruntu ve guc zamanlamasi korunuyor.")
     }
 
     # Kural C: MSI Modu & Kesme Onceligi
     $analysis.RecommendedTweaks.Add("WPFTweaksEnableMsiMode")
-    $analysis.OptimizationReasons.Add("MSI Mode (High Priority): GPU ve Ethernet kesme gecikmelerini minimize eder.")
+    $analysis.OptimizationReasons.Add("MSI Mode: GPU ve ag denetleyicisi kesme gecikmelerini optimize eder.")
 
     # Kural D: CPU Cekirdek Parki & Guc Profili
-    if ($analysis.IsHybridCpu) {
+    if ($analysis.IsNonHtHybrid) {
+        $analysis.OptimizationReasons.Add("HT'siz Intel Hibrit/E-Core CPU (or. N100-N305 / non-HT Core Ultra) algilandi: Termal ve cekirdek zamanlama dengesi icin CpuParking/PowerThrottling atlandi.")
+    } elseif ($analysis.IsHybridCpu) {
         $analysis.OptimizationReasons.Add("Hibrit CPU (P/E cekirdek) algilandi: Thread Director ve ECOQoS zamanlamasini korumak icin WPFTweaksPowerThrottling ve WPFTweaksDisableCpuParking atlandi.")
     } elseif ($analysis.IsAmdVcache) {
-        if (-not $analysis.IsLaptop) {
+        if ($analysis.IsAmdX3dDualCcd) {
+            $vcacheNote = if ($analysis.HasAmd3dVCacheDriver) { "amd3dvcache surucusu aktif" } else { "amd3dvcache yonga seti surucusu onerilir" }
+            $analysis.OptimizationReasons.Add("Cift CCD AMD 3D V-Cache ($($analysis.CpuCores) cekirdek) algilandi ($vcacheNote): CCD park etmeyi korumak icin Balanced guc plani ve Xbox Game Bar korunuyor; CpuParking/PowerThrottling atlandi.")
+        } elseif (-not $analysis.IsLaptop) {
             $analysis.RecommendedTweaks.Add("WPFTweaksDisableCpuParking")
-            if ($analysis.CpuCores -le 8) {
-                $analysis.RecommendedTweaks.Add("WPFTweaksPowerThrottling")
-            }
-            $analysis.OptimizationReasons.Add("AMD 3D V-Cache (X3D) algilandi: CCD0 V-Cache yerlesimi ve cekirdek zamanlama dengesi korunuyor.")
+            $analysis.RecommendedTweaks.Add("WPFTweaksPowerThrottling")
+            $analysis.OptimizationReasons.Add("Tek CCD AMD 3D V-Cache (X3D) algilandi: CCD0 V-Cache yerlesimi ve cekirdek zamanlama dengesi korunuyor.")
         } else {
             $analysis.OptimizationReasons.Add("Mobil AMD 3D V-Cache algilandi: Pil sagligi ve sicaklik korumasi icin guc profili zorlanmadi.")
         }
@@ -176,12 +262,14 @@
 
     # Kural E: Windows 11 ve 24H2 AI Debloat
     if ($analysis.IsWin11) {
-        $analysis.RecommendedTweaks.Add("WPFTweaksOptimizeTimerBcd")
-        $analysis.RecommendedTweaks.Add("WPFTweaksCopilotRemove")
+        if ($analysis.OSBuild -ge 22621) {
+            $analysis.RecommendedTweaks.Add("WPFTweaksOptimizeTimerBcd")
+            $analysis.RecommendedTweaks.Add("WPFTweaksCopilotRemove")
+            $analysis.OptimizationReasons.Add("Windows 11 22H2+ BCD: GlobalTimerResolutionRequests=1 ve Copilot temizligi.")
+        }
         $analysis.RecommendedTweaks.Add("WPFTweaksOfgbAds")
         $analysis.RecommendedTweaks.Add("WPFTweaksClassicContextMenu")
-        $analysis.OptimizationReasons.Add("Windows 11 BCD: GlobalTimerResolutionRequests=1 ile mikrosaniyelik saat dogrulugu.")
-        $analysis.OptimizationReasons.Add("Win11 Debloat: Copilot, reklamlar ve gereksiz telemetri temizligi.")
+        $analysis.OptimizationReasons.Add("Win11 Debloat: Reklam, gereksiz telemetri ve klasik sag tik iyilestirmesi.")
 
         if ($analysis.IsWin11_24H2) {
             $analysis.RecommendedTweaks.Add("WPFTweaksRecallAiDisable")
@@ -192,12 +280,12 @@
 
     # Kural F: Ag & Sifreli DNS
     $analysis.RecommendedTweaks.Add("WPFTweaksEnableLowLatencyNic")
-    $analysis.RecommendedTweaks.Add("WPFCrysisNextDnsDoH")
+    $analysis.RecommendedTweaks.Add("WPFCrysisPublicDoH")
     if (-not $isOffline) {
         $analysis.RecommendedTweaks.Add("WPFTweaksGoodbyeDpi")
-        $analysis.OptimizationReasons.Add("Ag ve Sansur Kalkani: RSS CPU 2, NextDNS DoH ve otomatik Turkiye ISS DPI motoru.")
+        $analysis.OptimizationReasons.Add("Ag ve Sansur Kalkani: RSS CPU 2, Cloudflare DoH ve otomatik Turkiye ISS DPI motoru.")
     } else {
-        $analysis.OptimizationReasons.Add("Cevrimdisi kip: GoodbyeDPI atlandi; RSS CPU 2 ve NextDNS DoH yerelde onerildi.")
+        $analysis.OptimizationReasons.Add("Cevrimdisi kip: GoodbyeDPI atlandi; RSS CPU 2 ve Cloudflare DoH yerelde onerildi.")
     }
 
     # Sonuclari Goster

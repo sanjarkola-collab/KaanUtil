@@ -78,13 +78,13 @@
     foreach ($sName in $svcNames) {
         $svc = Get-Service -Name $sName -ErrorAction SilentlyContinue
         if ($svc) {
-            Write-KaanUiLog -Level "INFO" -Component "RecallShield" -Message "AI Servisi kapatiliyor: $sName"
+            Write-KaanUiLog -Level "INFO" -Component "RecallShield" -Message "AI Servisi durdurulup Manual moda aliniyor: $sName"
             if (-not $isDryRun) {
                 try {
                     if ($svc.Status -eq 'Running') {
                         Stop-Service -Name $sName -Force -ErrorAction SilentlyContinue
                     }
-                    Set-Service -Name $sName -StartupType Disabled -ErrorAction SilentlyContinue
+                    Set-Service -Name $sName -StartupType Manual -ErrorAction SilentlyContinue
                 } catch {
                     Write-KaanUiLog -Level "WARN" -Component "RecallShield" -Message "Servis durumu degistirilemedi ($sName): $($_.Exception.Message)"
                 }

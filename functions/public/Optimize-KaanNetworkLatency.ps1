@@ -18,7 +18,7 @@
             hangi fonksiyonun son calistigina bagli belirsiz sistem durumu
             olusturuyordu. Tek deger: 10.
 
-        KURAL 4 (GERI ALMA) UYUMU:
+        GERI ALMA UYUMU:
           Tum registry yazmalari Set-KaanPolicyBundle uzerinden yapilir; onceki
           durum yedeklenir ve -Undo ile GERCEK orijinal degere donulur. Deger
           onceden yoksa geri almada silinir, sifirlanmaz.
@@ -43,7 +43,6 @@
 
     $profilePath = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile'
     $mmcssValues = @(
-        @{ Path = $profilePath; Name = 'NetworkThrottlingIndex'; Type = 'DWord'; Value = 10 },
         @{ Path = $profilePath; Name = 'SystemResponsiveness';   Type = 'DWord'; Value = 10 },
         # Win32PrioritySeparation = 0x26 (38): kisa kuantum + degisken + on plan
         # artisi 2. Yaygin paylasilan 0x24 (36) YANLISTIR: PsPrioritySeparation
@@ -224,7 +223,7 @@
 
             $physicalNics = @(Get-NetAdapter -Physical -ErrorAction SilentlyContinue | Where-Object { $_.Status -eq 'Up' })
 
-            # RSS DURUMU YEDEKLENIR (Kural 4).
+            # RSS DURUMU YEDEKLENIR.
             # Bu blok Set-NetAdapterRss ile ADAPTOR AYARI degistiriyor ama
             # yedegini ALMIYORDU; -Undo dali yalnizca uc kayit defteri demetini
             # geri yukluyor, RSS'e HIC dokunmuyordu. Yani "geri alindi" denen
@@ -255,7 +254,7 @@
                         }
                     }
                 } catch {
-                    # Kural 4: yedek alinamazsa RSS'e DOKUNMA.
+                    # Yedek alinamazsa RSS'e DOKUNMA.
                     Write-KaanUiLog -Level "ERROR" -Component "Network" -Message "RSS yedegi alinamadi; RSS ayari IPTAL edildi (geri alinamaz degisiklik yapilmaz): $($_.Exception.Message)"
                     $physicalNics = @()
                 }

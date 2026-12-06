@@ -95,7 +95,7 @@ function Set-KaanInterruptAffinity {
         return $false
     }
 
-    # Kural 4: uygulama ve geri alma "InterruptAffinity" ilke demeti uzerinden
+    # Geri alma sozlesmesi: uygulama ve geri alma "InterruptAffinity" ilke demeti uzerinden
     # yurutulur. Set-KaanPolicyBundle her degerin ONCEKI durumunu degisiklikten
     # once yedekler; deger o sirada YOKSA '__ABSENT__' isaretlenir ve geri alma
     # onu SILER.

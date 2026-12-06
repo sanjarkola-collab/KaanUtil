@@ -130,6 +130,7 @@
         # 'superonline' was false here while true on PowerShell 7. A startup script or a separate
         # statement is reset before the next pipeline; the pin holds only inside this scriptblock.
         [System.Threading.Thread]::CurrentThread.CurrentCulture = [System.Globalization.CultureInfo]::InvariantCulture
+        [System.Threading.Thread]::CurrentThread.CurrentUICulture = [System.Globalization.CultureInfo]::InvariantCulture
 
         # Marks this runspace as the one doing the work, so the errors it logs count against this
         # job and not against whoever asked for it

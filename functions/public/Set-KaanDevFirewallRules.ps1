@@ -1,7 +1,7 @@
 ﻿function Set-KaanDevFirewallRules {
     <#
     .SYNOPSIS
-        Yerel gelistirme ve Antigravity IDE portlari icin guvenlik duvari izin kurallari olusturur.
+        Yerel gelistirme ve IDE portlari icin guvenlik duvari izin kurallari olusturur.
     .DESCRIPTION
         Sertlestirme sonrasi yerel gelistirme sunuculari (Node, Vite, Flask,
         ASP.NET Core, veritabanlari) gelen baglantilarda engellenebiliyor.
@@ -92,7 +92,7 @@
 
         $firewallParams = @{
             DisplayName = $ruleName
-            Description = "KaanUtil: yerel gelistirme ve Antigravity IDE portlari icin gelen TCP izni."
+            Description = "KaanUtil: yerel gelistirme ve IDE portlari icin gelen TCP izni."
             Direction   = 'Inbound'
             Action      = 'Allow'
             Protocol    = 'TCP'

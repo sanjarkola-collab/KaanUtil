@@ -1,19 +1,20 @@
 ﻿function Get-KaanTrustedToolRoots {
     <#
     .SYNOPSIS
-        Mesru yapay zeka / gelistirme araclarinin kok dizinlerini dondurur.
+        Mesru gelistirme ve kullanici araclarinin kok dizinlerini dondurur.
     .DESCRIPTION
         KaanUtil'in guvenlik ve temizlik fonksiyonlari, kullanici klasorunden
-        calisan imzasiz ikilileri "supheli" saydigi icin MESRU araclari kiriyordu.
-        Olculen gercek zararlar:
+        calisan imzasiz ikilileri "supheli" saydigi icin mesru araclari kirabiliyordu.
+        Ozellikle:
 
-        - Defender ASR kurali 01443614 Antigravity.exe'yi 30 gunde 40 kez
-          engelledi (olay kimligi 1121); dart_mcp_server.exe 18, hermes-agent 7 kez.
+        - Defender ASR kurali 01443614, kullanici klasorune kurulan IDE ve
+          gelistirici araclarini (VS Code, Electron guncelleyicileri vb.)
+          engelleyebilir.
         - Invoke-KaanStealerSentry, %TEMP% altinda calisan ve imzasi 'Valid'
-          olmayan HER sureci oldurur. Python/node tabanli ajanlar, uv trampoline'lari
-          ve sandbox yardimcilari tam olarak boyle gorunur.
+          olmayan surecleri denetler; gelistirici araclari ve yerel CLI
+          ortamlari mesru arac dizinlerinden ayirt edilmelidir.
         - CleanTempFiles, %TEMP% agacini yas filtresi ve kilit denetimi olmadan
-          siler; calisan ajan/IDE oturum verileri bunun altindadir.
+          siler; calisan IDE oturum verileri bunun altindadir.
         - Invoke-KaanRansomwareShield, Controlled Folder Access'i izin listesi
           TANIMLAMADAN Enabled yapar; CFA, Microsoft'un guvenilir listesinde
           olmayan her surecin Masaustu/Belgeler'e yazmasini reddeder.
@@ -51,26 +52,21 @@
         $candidates.Add($full)
     }
 
-    # --- Yapay zeka ajanlari / IDE'ler (kullanici kapsamli kurulumlar) ---
+    # --- Gelistirme araclari ve IDE'ler (kullanici kapsamli kurulumlar) ---
     foreach ($child in @(
-            'Programs\antigravity', 'Programs\Antigravity IDE', 'antigravity',
-            'antigravity-updater', 'agy',
-            'Claude', 'Claude-3p', 'AnthropicClaude',
-            'OpenAI', 'Programs\ChatGPT',
-            'Programs\Microsoft VS Code', 'Programs\cursor', 'Programs\Windsurf',
-            'Programs\Ollama', 'Programs\AbacusAI', 'Programs\AbacusAI Listener',
-            'Programs\Cua', 'Dart', 'hermes',
+            'Programs\Microsoft VS Code', 'Programs\Git', 'Programs\nodejs',
             'JetBrains', 'Programs\Python', 'pnpm', 'Yarn'
         )) {
         Add-KaanCandidate -Base $localAppData -Child $child
     }
 
-    # --- Paket yoneticisi genel bin dizinleri (CLI ajanlari burada yasar) ---
+    # --- Paket yoneticisi genel bin dizinleri ---
     Add-KaanCandidate -Base $roamingAppData -Child 'npm'
     Add-KaanCandidate -Base $userProfile -Child '.local\bin'
     Add-KaanCandidate -Base $userProfile -Child 'go\bin'
     Add-KaanCandidate -Base $userProfile -Child '.cargo\bin'
     Add-KaanCandidate -Base $userProfile -Child '.dotnet\tools'
+    Add-KaanCandidate -Base $userProfile -Child 'scoop'
 
     # --- Makine kapsamli gelistirme araclari ---
     foreach ($base in @($programFiles, $programFilesX86)) {
@@ -80,11 +76,7 @@
     }
 
     if ($IncludeUserData) {
-        foreach ($child in @('.claude', '.gemini', '.antigravity-ide', '.codex', '.cursor', '.vscode')) {
-            Add-KaanCandidate -Base $userProfile -Child $child
-        }
-        Add-KaanCandidate -Base $roamingAppData -Child 'Antigravity'
-        Add-KaanCandidate -Base $roamingAppData -Child 'Claude'
+        Add-KaanCandidate -Base $userProfile -Child '.vscode'
         Add-KaanCandidate -Base $roamingAppData -Child 'Code'
     }
 
@@ -107,7 +99,7 @@
 function Test-KaanTrustedToolPath {
     <#
     .SYNOPSIS
-        Verilen yolun mesru bir yapay zeka / gelistirme araci dizini ALTINDA olup
+        Verilen yolun mesru bir gelistirme araci dizini ALTINDA olup
         olmadigini soyler.
     .DESCRIPTION
         Alt dizin karsilastirmasi DIZIN SINIRINA saygi gosterir: "C:\X\Ollama2"

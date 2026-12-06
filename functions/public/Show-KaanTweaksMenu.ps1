@@ -42,15 +42,16 @@
         switch ($choice) {
             "0" { return }
             "1" {
-                $stdTweaks = @("DisableTelemetry", "DisableWin11Ads", "DisableBingSearch", "DisableWidgets", "ClassicContextMenu", "ExplorerTweaks", "DisableDeliveryOptimization", "CleanTempFiles")
+                $stdTweaks = @("DisableTelemetry", "DisableWin11Ads", "ClassicContextMenu", "ExplorerTweaks", "DisableDeliveryOptimization", "CleanTempFiles")
                 foreach ($tw in $stdTweaks) {
                     Invoke-KaanTweak -TweakId $tw -DryRun:$sync.DryRun
                 }
+                Undo-KaanTweak -TweakId "WPFToggleBingSearch" -DryRun:$sync.DryRun
                 Invoke-KaanAiDebloat -DryRun:$sync.DryRun
                 Read-Host "`n  Devam etmek için ENTER'a basın..."
             }
             "2" {
-                Enable-KaanMsiMode -Priority "High" -DryRun:$sync.DryRun
+                Enable-KaanMsiMode -Priority "Undefined" -DryRun:$sync.DryRun
                 Read-Host "`n  Devam etmek için ENTER..."
             }
             "3" {
@@ -67,7 +68,7 @@
             }
             "6" { Invoke-KaanTweak -TweakId "DisableTelemetry" -DryRun:$sync.DryRun; Read-Host "`n  Devam etmek için ENTER..." }
             "7" { Invoke-KaanTweak -TweakId "DisableWin11Ads" -DryRun:$sync.DryRun; Read-Host "`n  Devam etmek için ENTER..." }
-            "8" { Invoke-KaanTweak -TweakId "DisableBingSearch" -DryRun:$sync.DryRun; Read-Host "`n  Devam etmek için ENTER..." }
+            "8" { Undo-KaanTweak -TweakId "WPFToggleBingSearch" -DryRun:$sync.DryRun; Read-Host "`n  Devam etmek için ENTER..." }
             "9" { Invoke-KaanTweak -TweakId "ClassicContextMenu" -DryRun:$sync.DryRun; Read-Host "`n  Devam etmek için ENTER..." }
             "10" { Invoke-KaanTweak -TweakId "DisableGameDvr" -DryRun:$sync.DryRun; Read-Host "`n  Devam etmek için ENTER..." }
             "11" {
@@ -77,10 +78,11 @@
             }
             "12" { Invoke-KaanTweak -TweakId "CleanTempFiles" -DryRun:$sync.DryRun; Read-Host "`n  Devam etmek için ENTER..." }
             "13" {
-                $allTweaks = @("DisableTelemetry", "DisableWin11Ads", "DisableBingSearch", "DisableWidgets", "ClassicContextMenu", "ExplorerTweaks", "DisableGameDvr", "DisableNicPowerSaving", "DisableDeliveryOptimization")
+                $allTweaks = @("DisableTelemetry", "DisableWin11Ads", "ClassicContextMenu", "ExplorerTweaks", "DisableGameDvr", "DisableNicPowerSaving", "DisableDeliveryOptimization")
                 foreach ($tw in $allTweaks) {
                     Undo-KaanTweak -TweakId $tw -DryRun:$sync.DryRun
                 }
+                Invoke-KaanTweak -TweakId "WPFToggleBingSearch" -DryRun:$sync.DryRun
                 Undo-KaanAiDebloat -DryRun:$sync.DryRun
                 Restore-KaanMsiMode -DryRun:$sync.DryRun
                 Restore-KaanCpuParking -DryRun:$sync.DryRun

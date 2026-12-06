@@ -16,17 +16,34 @@
     )
 
     $isDryRun = $DryRun -or ($null -ne $sync -and $sync.DryRun -eq $true)
-    $backupRoot = if (-not [string]::IsNullOrWhiteSpace($BackupDirectory)) { $BackupDirectory }
-                  elseif ($null -ne $sync -and $sync.winutildir) { Join-Path $sync.winutildir 'backups' }
-                  else { Join-Path $env:ProgramData 'KaanToolbox\backups' }
+    $backupRoot = if (Get-Command -Name 'Get-KaanUnifiedBackupRoot' -ErrorAction SilentlyContinue) {
+                      Get-KaanUnifiedBackupRoot -BackupDirectory $BackupDirectory
+                  } elseif (-not [string]::IsNullOrWhiteSpace($BackupDirectory)) {
+                      $BackupDirectory
+                  } elseif ($null -ne $sync -and $sync.winutildir) {
+                      Join-Path $sync.winutildir 'backups'
+                  } elseif (-not [string]::IsNullOrWhiteSpace($env:LocalAppData)) {
+                      Join-Path $env:LocalAppData 'winutil\backups'
+                  } else {
+                      Join-Path $env:ProgramData 'KaanToolbox\backups'
+                  }
 
-    if (-not (Test-Path -LiteralPath $backupRoot -PathType Container)) {
+    $safeName = ($Name -replace '[^A-Za-z0-9_.-]', '_')
+    $backup = if (Test-Path -LiteralPath $backupRoot -PathType Container) {
+        Get-KaanOriginalBackupFile -BackupDirectory $backupRoot -Filter ("RegistryDword_{0}_*.reg" -f $safeName)
+    } else {
+        $null
+    }
+    if (-not $backup -and [string]::IsNullOrWhiteSpace($BackupDirectory) -and (Get-Command -Name 'Get-KaanLegacyBackupRoot' -ErrorAction SilentlyContinue)) {
+        $legacyRoot = Get-KaanLegacyBackupRoot
+        if (-not [string]::IsNullOrWhiteSpace($legacyRoot) -and $legacyRoot -ne $backupRoot -and (Test-Path -LiteralPath $legacyRoot -PathType Container)) {
+            $backup = Get-KaanOriginalBackupFile -BackupDirectory $legacyRoot -Filter ("RegistryDword_{0}_*.reg" -f $safeName)
+        }
+    }
+    if (-not $backup -and -not (Test-Path -LiteralPath $backupRoot -PathType Container)) {
         Write-KaanUiLog -Level 'INFO' -Component $Component -Message ("Registry DWORD yedek dizini yok, atlandi: {0}" -f $backupRoot)
         return $true
     }
-
-    $safeName = ($Name -replace '[^A-Za-z0-9_.-]', '_')
-    $backup = Get-KaanOriginalBackupFile -BackupDirectory $backupRoot -Filter ("RegistryDword_{0}_*.reg" -f $safeName)
     if (-not $backup) {
         Write-KaanUiLog -Level 'INFO' -Component $Component -Message ("Registry DWORD yedegi yok, atlandi: {0}" -f $Name)
         return $true

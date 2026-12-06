@@ -12,7 +12,15 @@
     $isDryRun = $DryRun -or ($null -ne $sync -and $sync.DryRun -eq $true)
     Write-KaanUiLog -Level "INFO" -Component "MSI" -Message "MSI durumu geri yükleniyor..."
 
-    $backupDir = if ($sync -and $sync.winutildir) { Join-Path $sync.winutildir "backups" } else { "$env:ProgramData\KaanToolbox\backups" }
+    $backupDir = if (Get-Command -Name 'Get-KaanUnifiedBackupRoot' -ErrorAction SilentlyContinue) {
+        Get-KaanUnifiedBackupRoot
+    } elseif ($sync -and $sync.winutildir) {
+        Join-Path $sync.winutildir "backups"
+    } elseif (-not [string]::IsNullOrWhiteSpace($env:LocalAppData)) {
+        Join-Path $env:LocalAppData "winutil\backups"
+    } else {
+        "$env:ProgramData\KaanToolbox\backups"
+    }
     $targetFile = $BackupPath
     # Yedegi biz mi sectik? Kullanici -BackupPath ile KENDI dosyasini verdiyse
     # onu emekliye AYIRMAYIZ; kendi dosyasinin yeniden adlandirilmasi surpriz olur.
@@ -26,6 +34,12 @@
             Get-KaanTrustedBackupFile -Filter 'MsiState_*.json' -Component "MSI"
         } else {
             Get-KaanOriginalBackupFile -BackupDirectory $backupDir -Filter 'MsiState_*.json'
+        }
+        if (-not $original -and -not $canUseTrustedRoot -and (Get-Command -Name 'Get-KaanLegacyBackupRoot' -ErrorAction SilentlyContinue)) {
+            $legacyDir = Get-KaanLegacyBackupRoot
+            if (-not [string]::IsNullOrWhiteSpace($legacyDir) -and $legacyDir -ne $backupDir) {
+                $original = Get-KaanOriginalBackupFile -BackupDirectory $legacyDir -Filter 'MsiState_*.json'
+            }
         }
         if ($original) { $targetFile = $original.FullName; $autoSelected = $true }
     }

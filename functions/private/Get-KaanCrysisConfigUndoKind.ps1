@@ -16,11 +16,10 @@
 
     switch ($ActionKey) {
         { $_ -in @("WPFAutoSelectDpi", "WPFDpiTurkTelekom", "WPFDpiTurkNet", "WPFDpiSuperonline", "WPFDpiVodafone", "WPFDpiMillenicom", "WPFDpiKablonet", "WPFDpiTurkiyeGenel", "WPFDpiTurkNetTtl4", "WPFDpiSuperonlineAlt4", "WPFDpiAggressive", "WPFDpiBlacklistOnly") } { return "StopDpi" }
-        # Both NextDNS entries save the DNS state first (-SaveState / -StrictNoLeak)
-        { $_ -in @("WPFCrysisNextDnsDoH", "WPFCrysisNextDnsStrict") } { return "RestoreDnsState" }
+        # Both public DoH and NextDNS entries save the DNS state first (-SaveState / -StrictNoLeak)
+        { $_ -in @("WPFCrysisPublicDoH", "WPFCrysisPublicDoHStrict", "WPFCrysisNextDnsDoH", "WPFCrysisNextDnsStrict", "WPFCrysisCloudflareDoH", "WPFInstallCloudflareDoH") } { return "RestoreDnsState" }
         # WPFCrysisPurgeNonNextDns: onceki kaydedilen DNS durumuna doner; yoksa DHCP'ye doner
-        { $_ -in @("WPFCrysisPurgeNonNextDns", "WPFCrysisCloudflareDoH") } { return "RestoreDnsStateOrDhcp" }
-        "WPFPagefileOptimize" { return "ResetPagefile" }
+        { $_ -in @("WPFCrysisPurgeNonNextDns") } { return "RestoreDnsStateOrDhcp" }
         "WPFDeployCanarySentry" { return "RemoveCanarySentry" }
         { $_ -in @("WPFCrysisKaanSysmon", "WPFCrysisSysmonModular") } { return "UninstallSysmon" }
         "WPFSetKaanWallpaper" { return "ResetWallpaper" }

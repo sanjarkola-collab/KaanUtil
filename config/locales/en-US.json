@@ -4,11 +4,11 @@
   "tabs": {
     "Install": "Applications",
     "Tweaks": "Optimization",
-    "CrysisTweaks": "Crysis Tweaks",
-    "CrysisConfig": "Crysis Config",
+    "KaanTweaks": "Advanced Optimization",
+    "KaanConfig": "Network & Security",
     "Config": "Configuration",
     "Updates": "Updates",
-    "Win11ISO": "Win11 ISO Builder",
+    "Win11ISO": "Windows ISO Builder",
     "Security": "Security & Hardening",
     "Gaming": "Gaming & Latency",
     "Repair": "System Health & Repair"
@@ -29,7 +29,7 @@
     "RestorePoint": "Create System Restore Point",
     "QuickClean": "Disk & WinSxS Cleanup",
     "MsiHigh": "Set GPU MSI Mode to High Priority",
-    "TimerRes": "Lock 0.5ms Timer Resolution",
+    "TimerRes": "Enable Global Timer Resolution Requests",
     "Save": "Save",
     "Cancel": "Cancel",
     "Close": "Close"
@@ -40,9 +40,9 @@
     "StatusWorking": "Processing...",
     "StatusComplete": "Operation completed successfully.",
     "StatusError": "An error occurred: {0}",
-    "HeroTitle": "CRYSIS CONFIG // LIVE DIAGNOSTICS, HARDENING AND LICENSING CENTER",
-    "HeroSub": "System Configuration, Security & Custom Engine Controls",
-    "HeroDesc": "Manage GoodbyeDPI profiles, encrypted DNS (NextDNS / Cloudflare), Defender shields, hardware diagnostics, and open-source licensing engines from a single pane.",
+    "HeroTitle": "KAANUTIL // LIVE DIAGNOSTICS, NETWORK AND SECURITY CENTER",
+    "HeroSub": "System Configuration, Security & Diagnostics",
+    "HeroDesc": "Manage GoodbyeDPI profiles, encrypted DNS (Cloudflare / Quad9 / AdGuard / Custom), Defender shields, hardware diagnostics, and system settings from a single pane.",
     "RestorePointCreating": "Creating System Restore Point, please wait...",
     "RestorePointCreated": "System Restore Point created successfully.",
     "RestorePointFailed": "Failed to create Restore Point (VSS or System Protection might be disabled).",
@@ -59,9 +59,9 @@
     },
     "gaming": {
       "title": "Gaming & Kernel Latency Optimization",
-      "timer": "NtSetTimerResolution 0.5ms Global Resolution",
+      "timer": "Enable Global Timer Resolution Requests (Win11 22H2+)",
       "msi": "GPU MSI (Message Signaled Interrupts) Mode",
-      "mmcss": "Disable MMCSS Network Throttling Index",
+      "mmcss": "Optimize MMCSS System Responsiveness (SystemResponsiveness=10)",
       "coreparking": "Disable CPU Core Parking"
     },
     "repair": {

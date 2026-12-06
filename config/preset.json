@@ -1,7 +1,6 @@
-﻿{
+{
   "Standard": [
-    "WPFCrysisNextDnsDoH",
-    "WPFTweaksLsaProtection",
+    "WPFCrysisPublicDoH",
     "WPFTweaksAsrTier1",
     "WPFTweaksClearDefenderExclusions",
     "WPFTweaksDisableNicPowerSaving",
@@ -19,15 +18,15 @@
     "WPFTweaksRestorePoint"
   ],
   "Minimal": [
-    "WPFCrysisNextDnsDoH",
-    "WPFTweaksLsaProtection",
+    "WPFCrysisPublicDoH",
+    "WPFTweaksDefenderPuaProtection",
     "WPFTweaksConsumerFeatures",
     "WPFTweaksWPBT",
     "WPFTweaksServices",
     "WPFTweaksTelemetry"
   ],
   "Advanced": [
-    "WPFCrysisNextDnsStrict",
+    "WPFCrysisPublicDoHStrict",
     "WPFTweaksLsaProtection",
     "WPFTweaksAsrTier1",
     "WPFTweaksAsrTier2",
@@ -58,74 +57,9 @@
     "WPFTweaksDeliveryOptimization",
     "WPFTweaksDeleteTempFiles",
     "WPFTweaksEndTaskOnTaskbar",
-    "WPFTweaksDisableStoreSearch",
-    "WPFTweaksWidget",
     "WPFTweaksRemoveOneDrive",
     "WPFTweaksClassicContextMenu",
     "WPFAppxMicrosoft_MicrosoftOfficeHub"
-  ],
-  "Normal": [
-    "WPFCrysisNextDnsDoH",
-    "WPFTweaksLsaProtection",
-    "WPFTweaksAsrTier1",
-    "WPFTweaksClearDefenderExclusions",
-    "WPFTweaksRecallAiDisable",
-    "WPFTweaksCopilotRemove",
-    "WPFTweaksClickToDo",
-    "WPFTweaksAppAiFeatures",
-    "WPFTweaksOfgbAds",
-    "WPFAutoSelectDpi",
-    "WPFTweaksDisableNicPowerSaving",
-    "WPFTweaksActivity",
-    "WPFTweaksConsumerFeatures",
-    "WPFTweaksTelemetry",
-    "WPFTweaksDeliveryOptimization",
-    "WPFTweaksDiskCleanup",
-    "WPFTweaksDeleteTempFiles",
-    "WPFTweaksDisableStoreSearch",
-    "WPFTweaksWidget",
-    "WPFTweaksClassicContextMenu",
-    "WPFTweaksDisableExplorerAutoDiscovery"
-  ],
-  "Gaming": [
-    "WPFCrysisNextDnsDoH",
-    "WPFAutoSelectDpi",
-    "WPFTweaksLsaProtection",
-    "WPFTweaksEnableMsiMode",
-    "WPFTweaksDisableCpuParking",
-    "WPFTweaksOptimizeTimerBcd",
-    "WPFTweaksMmcssResponsiveness",
-    "WPFTweaksWin32PrioritySeparation",
-    "WPFTweaksDisableNicPowerSaving",
-    "WPFTweaksEnableLowLatencyNic",
-    "WPFToggleGameMode",
-    "WPFTweaksGameDVR",
-    "WPFTweaksTelemetry",
-    "WPFTweaksDeliveryOptimization",
-    "WPFTweaksDeleteTempFiles",
-    "WPFTweaksEndTaskOnTaskbar"
-  ],
-  "Easy": [
-    "WPFCrysisNextDnsDoH",
-    "WPFTweaksDisableNicPowerSaving",
-    "WPFTweaksDeleteTempFiles",
-    "WPFTweaksTelemetry"
-  ],
-  "KaanUtil": [
-    "WPFTweaksActivity",
-    "WPFTweaksConsumerFeatures",
-    "WPFTweaksDisableExplorerAutoDiscovery",
-    "WPFTweaksWPBT",
-    "WPFTweaksLocation",
-    "WPFTweaksServices",
-    "WPFTweaksTelemetry",
-    "WPFTweaksDeliveryOptimization",
-    "WPFTweaksDiskCleanup",
-    "WPFTweaksDeleteTempFiles",
-    "WPFTweaksEndTaskOnTaskbar",
-    "WPFTweaksRestorePoint",
-    "WPFTweaksRemoveEdge",
-    "WPFTweaksRemoveOneDrive"
   ],
   "AppxDefault": [
     "WPFAppxMicrosoft_WindowsFeedbackHub",
@@ -149,13 +83,9 @@
     "WPFAppxMicrosoft_WindowsSoundRecorder",
     "WPFAppxMicrosoft_YourPhone",
     "WPFAppxMicrosoft_ZuneMusic",
-    "WPFAppxMicrosoft_WindowsCamera",
-    "WPFAppxMicrosoft_Paint",
     "WPFAppxMicrosoft_WindowsAlarms",
     "WPFAppxMicrosoft_GamingApp",
-    "WPFAppxMicrosoft_XboxIdentityProvider",
-    "WPFAppxMicrosoft_XboxSpeechToTextOverlay",
-    "WPFAppxMicrosoft_XboxGamingOverlay"
+    "WPFAppxMicrosoft_XboxSpeechToTextOverlay"
   ],
   "KaanDeveloper": [
     "WPFInstallvscode",

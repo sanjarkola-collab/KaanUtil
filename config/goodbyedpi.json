@@ -74,13 +74,12 @@
             "port": 53,
             "default": false
         },
-        "NextDNS": {
-            "name": "NextDNS 23eaec (kullanici profili - DoH ile entegre)",
-            "ipv4": "45.90.28.0",
-            "ipv6": "2a07:a8c0::23:eaec",
+        "AdGuard": {
+            "name": "AdGuard DNS (94.140.14.14 / 2a10:50c0::ad1:ff)",
+            "ipv4": "94.140.14.14",
+            "ipv6": "2a10:50c0::ad1:ff",
             "port": 53,
-            "default": false,
-            "note": "NextDNS profil 23eaec sifreli DoH ve reklam/izleyici filtreleme uc noktasi."
+            "default": false
         },
         "None": {
             "name": "DNS yonlendirme yok",
@@ -102,7 +101,7 @@
             "verified": "inferred",
             "evidence": "Turk Telekom DPI omurgasinda QUIC/HTTP3 gecikmelerini -q ile engeller, TLS SNI'yi dinamik parcalar. GoodbyeDPI-Turkey issue #142 saha testi eski '-3 --set-ttl 3' argumanlari icindi; bu argumanlar icin bagimsiz saha dogrulamasi yoktur.",
             "note": "Millenicom ve TT toptan altyapisi kullanan ISS'ler bu profille baslamali.",
-            "dnsBackend": "NextDNS"
+            "dnsBackend": "Quad9"
         },
         "TurkNet": {
             "priority": 2,
@@ -116,7 +115,7 @@
             "verified": "inferred",
             "evidence": "-5 modern modeset + -q ile QUIC donmalarini onler; dinamik SNI parcalama uygular.",
             "note": "Site acilmiyorsa sirasiyla dene: TurkNetTtl4 -> TurkTelekom -> Aggressive.",
-            "dnsBackend": "NextDNS"
+            "dnsBackend": "Quad9"
         },
         "TurkNetTtl4": {
             "priority": 2,
@@ -128,7 +127,7 @@
             "dnsRedirect": true,
             "verified": "inferred",
             "evidence": "TurkNet VDSL bacaginda TT altyapisi kullanildigi icin hop sayisi degisir; TTL 4 ara deger (-5 icindeki --auto-ttl ile --set-ttl 4 cakismamasi icin acik bayraklar kullanilir).",
-            "dnsBackend": "NextDNS"
+            "dnsBackend": "Quad9"
         },
         "Superonline": {
             "priority": 3,
@@ -177,7 +176,7 @@
             "verified": "inferred",
             "evidence": "Vodafone DPI omurgasinda -5 + -q ile QUIC/HTTP3 gecikmelerini onler.",
             "note": "Calismazsa Auto-Select ile olcum yaptirin.",
-            "dnsBackend": "NextDNS"
+            "dnsBackend": "Quad9"
         },
         "Millenicom": {
             "priority": 5,
@@ -189,7 +188,7 @@
             "dnsRedirect": true,
             "verified": "inferred",
             "evidence": "Millenicom son mil olarak Turk Telekom altyapisini kullanir; dinamik SNI parcalama ve QUIC bloklama miras alindi.",
-            "dnsBackend": "NextDNS"
+            "dnsBackend": "Quad9"
         },
         "Kablonet": {
             "priority": 6,
@@ -203,7 +202,7 @@
             "dnsRedirect": true,
             "verified": "inferred",
             "evidence": "Kablonet omurgasinda -5 + -q QUIC uyarlamasi.",
-            "dnsBackend": "NextDNS"
+            "dnsBackend": "Quad9"
         },
         "TurkiyeGenel": {
             "priority": 7,

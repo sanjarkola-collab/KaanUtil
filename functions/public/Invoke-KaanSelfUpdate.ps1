@@ -26,7 +26,8 @@
     # yalnizca SHA-256 listesi tasiyor ve depo private oldugu icin anonim
     # okuma 404 doner. Uydurmak yerine ozellik DURUSTCE DESTEKLENMIYOR
     # bildirir; calisan tek yol kullaniciya soylenir.
-    Write-KaanUiLog -Level "WARN" -Component "Updater" -Message "Otomatik surum kontrolu DESTEKLENMIYOR: bu depo yayinlanan bir surum listesi sunmuyor."
+    $modeNote = if ($CheckOnly) { "Otomatik surum kontrolu (-CheckOnly) DESTEKLENMIYOR: bu depo yayinlanan bir surum listesi sunmuyor." } else { "Otomatik surum guncelleme DESTEKLENMIYOR: bu depo yayinlanan bir surum listesi sunmuyor." }
+    Write-KaanUiLog -Level "WARN" -Component "Updater" -Message $modeNote
     Write-KaanUiLog -Level "INFO" -Component "Updater" -Message "Guncellemek icin yerel klonda 'git pull' calistirip .\Start-KaanUtil.ps1 ile yeniden derleyin."
     return $false
 }

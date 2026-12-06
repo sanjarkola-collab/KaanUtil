@@ -1,7 +1,7 @@
 ﻿function Set-KaanNextDnsDoH {
     <#
     .SYNOPSIS
-        NextDNS veya Cloudflare adreslerini etkin fiziksel bagdastiricilara uygular.
+        Cloudflare, Quad9, AdGuard veya kullanici tarafindan saglanan NextDNS adreslerini etkin fiziksel bagdastiricilara uygular.
     .DESCRIPTION
         Normal mod DoH Policy 2 ve UDP geri donusunu kullanabilir. StrictNoLeak
         yalniz acikca istendiginde ek politikalar uygular ve onceki durumu geri
@@ -9,8 +9,8 @@
     #>
     [CmdletBinding()]
     param(
-        [ValidateSet("NextDNS", "Cloudflare", "Quad9")][string]$Provider = "NextDNS",
-        [ValidatePattern('^[A-Za-z0-9_-]{1,64}$')][string]$ProfileId = "23eaec",
+        [ValidateSet("NextDNS", "Cloudflare", "Quad9", "AdGuard")][string]$Provider = "Cloudflare",
+        [AllowEmptyString()][ValidatePattern('^$|^[A-Za-z0-9_-]{1,64}$')][string]$ProfileId = $env:KAANUTIL_NEXTDNS_PROFILE_ID,
         [ValidateSet(2, 3)][int]$DoHPolicy = 2,
         [bool]$AllowFallbackToUdp = $true,
         [switch]$StrictNoLeak,
@@ -21,46 +21,62 @@
     )
 
     $isDryRun = $DryRun -or ($null -ne $sync -and $sync.DryRun -eq $true)
-    $dohTemplate = "https://dns.nextdns.io/$ProfileId"
-    $primary4 = "45.90.28.0"
-    $secondary4 = "45.90.30.0"
+    $dohTemplate = $null
+    $primary4 = $null
+    $secondary4 = $null
+    $primary6 = $null
+    $secondary6 = $null
 
-    # NextDNS IPv6 adresleri PROFIL KIMLIGINI ICERIR.
-    #
-    # Onceki surumde iki adres '23eaec' profiline SABIT KODLANMISTI. -ProfileId
-    # ile baska bir profil verildiginde IPv4 ve DoH sablonu dogru profile,
-    # IPv6 ise HALA 23eaec'e gidiyordu. Sonuc: IPv6 tercih eden bir aygitta
-    # sorgular kullanicinin profiline degil BASKASININ profiline dusuyor -
-    # hem filtreleme calismiyor hem de sorgu gunlugu yanlis hesaba yaziliyor.
-    # Deger '23eaec' varsayilaniyla dogru gorundugu icin fark edilmiyordu.
-    #
-    # Bicim: 2a07:a8c0::<kimlik 4'erli hextet gruplarina bolunmus>
-    #   '23eaec'   -> '23:eaec'      (2a07:a8c0::23:eaec  - varsayilanla ayni)
-    #   'abcdef12' -> 'abcd:ef12'
-    #   'abc'      -> 'abc'
-    $hextets = @()
-    $remaining = $ProfileId
-    while ($remaining.Length -gt 4) {
-        # Gruplar SAGDAN olusur; bastaki grup kisa kalabilir.
-        $hextets = @($remaining.Substring($remaining.Length - 4)) + $hextets
-        $remaining = $remaining.Substring(0, $remaining.Length - 4)
-    }
-    if ($remaining.Length -gt 0) { $hextets = @($remaining) + $hextets }
-    $profileHextets = ($hextets -join ':')
+    if ($Provider -eq "NextDNS") {
+        if ([string]::IsNullOrWhiteSpace($ProfileId)) {
+            $hasGuiForm = ($null -ne $sync -and $null -ne $sync.Form)
+            if (-not $isDryRun -and -not $hasGuiForm -and [Environment]::UserInteractive -and -not [Console]::IsInputRedirected) {
+                $entered = Read-Host "  NextDNS Profil ID'nizi girin (orn: a1b2c3)"
+                if (-not [string]::IsNullOrWhiteSpace($entered)) {
+                    $ProfileId = $entered.Trim()
+                }
+            }
+        }
+        if ([string]::IsNullOrWhiteSpace($ProfileId)) {
+            Write-KaanUiLog -Level "WARN" -Component "DNS" -Message "NextDNS secildi ancak Profil ID tanimli degil. -ProfileId parametresi verin veya KAANUTIL_NEXTDNS_PROFILE_ID ortam degiskenini ayarlayin."
+            return $false
+        }
+        if ($ProfileId -notmatch '^[A-Za-z0-9_-]{1,64}$') {
+            Write-KaanUiLog -Level "WARN" -Component "DNS" -Message "Gecersiz NextDNS Profil ID: '$ProfileId'."
+            return $false
+        }
 
-    $primary6 = "2a07:a8c0::$profileHextets"
-    $secondary6 = "2a07:a8c1::$profileHextets"
+        $dohTemplate = "https://dns.nextdns.io/$ProfileId"
+        $primary4 = "45.90.28.0"
+        $secondary4 = "45.90.30.0"
 
-    # NextDNS profil kimlikleri ONALTILIKTIR. ValidatePattern '_' ve '-' de
-    # kabul ettigi icin gecersiz bir kimlik gecerli olmayan bir IPv6 uretebilir;
-    # o durumda IPv6'yi HIC uygulamamak, yanlis profile yonlendirmekten iyidir.
-    if ($Provider -eq "NextDNS" -and $ProfileId -notmatch '^[0-9a-fA-F]{1,32}$') {
-        Write-KaanUiLog -Level "WARN" -Component "DNS" -Message "ProfileId '$ProfileId' onaltilik degil; NextDNS IPv6 adresleri uretilemedi, yalnizca IPv4 + DoH uygulanacak."
-        $primary6 = $null
-        $secondary6 = $null
-    }
+        # NextDNS IPv6 adresleri PROFIL KIMLIGINI ICERIR.
+        # Bicim: 2a07:a8c0::<kimlik 4'erli hextet gruplarina bolunmus>
+        #   'a1b2c3'   -> 'a1:b2c3'      (2a07:a8c0::a1:b2c3)
+        #   'abcdef12' -> 'abcd:ef12'
+        #   'abc'      -> 'abc'
+        $hextets = @()
+        $remaining = $ProfileId
+        while ($remaining.Length -gt 4) {
+            # Gruplar SAGDAN olusur; bastaki grup kisa kalabilir.
+            $hextets = @($remaining.Substring($remaining.Length - 4)) + $hextets
+            $remaining = $remaining.Substring(0, $remaining.Length - 4)
+        }
+        if ($remaining.Length -gt 0) { $hextets = @($remaining) + $hextets }
+        $profileHextets = ($hextets -join ':')
 
-    if ($Provider -eq "Cloudflare") {
+        $primary6 = "2a07:a8c0::$profileHextets"
+        $secondary6 = "2a07:a8c1::$profileHextets"
+
+        # NextDNS profil kimlikleri ONALTILIKTIR. ValidatePattern '_' ve '-' de
+        # kabul ettigi icin gecersiz bir kimlik gecerli olmayan bir IPv6 uretebilir;
+        # o durumda IPv6'yi HIC uygulamamak, yanlis profile yonlendirmekten iyidir.
+        if ($ProfileId -notmatch '^[0-9a-fA-F]{1,32}$') {
+            Write-KaanUiLog -Level "WARN" -Component "DNS" -Message "ProfileId '$ProfileId' onaltilik degil; NextDNS IPv6 adresleri uretilemedi, yalnizca IPv4 + DoH uygulanacak."
+            $primary6 = $null
+            $secondary6 = $null
+        }
+    } elseif ($Provider -eq "Cloudflare") {
         $primary4 = "1.1.1.1"
         $secondary4 = "1.0.0.1"
         $primary6 = "2606:4700:4700::1111"
@@ -72,6 +88,12 @@
         $primary6 = "2620:fe::fe"
         $secondary6 = "2620:fe::9"
         $dohTemplate = "https://dns.quad9.net/dns-query"
+    } elseif ($Provider -eq "AdGuard") {
+        $primary4 = "94.140.14.14"
+        $secondary4 = "94.140.15.15"
+        $primary6 = "2a10:50c0::ad1:ff"
+        $secondary6 = "2a10:50c0::ad2:ff"
+        $dohTemplate = "https://dns.adguard-dns.com/dns-query"
     }
 
     # $null IPv6 girisleri (gecersiz profil kimligi) listeden DUSER; aksi halde

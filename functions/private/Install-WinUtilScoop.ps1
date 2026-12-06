@@ -27,7 +27,15 @@
     $installerPath = Join-Path $stagingDirectory ("KaanScoopInstall_{0}.ps1" -f [Guid]::NewGuid().ToString('N').Substring(0, 8))
     try {
         Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser -Force -ErrorAction SilentlyContinue
-        [System.Net.ServicePointManager]::SecurityProtocol = [System.Net.ServicePointManager]::SecurityProtocol -bor [System.Net.SecurityProtocolType]::Tls12
+        if (Get-Command -Name 'Set-KaanTlsSecurityProtocol' -ErrorAction SilentlyContinue) {
+            Set-KaanTlsSecurityProtocol
+        } else {
+            $tlsProtocol = [System.Net.ServicePointManager]::SecurityProtocol -bor [System.Net.SecurityProtocolType]::Tls12
+            if ([System.Enum]::GetNames([System.Net.SecurityProtocolType]) -contains 'Tls13') {
+                $tlsProtocol = $tlsProtocol -bor [System.Net.SecurityProtocolType]::Tls13
+            }
+            [System.Net.ServicePointManager]::SecurityProtocol = $tlsProtocol
+        }
         Invoke-WebRequest -Uri "https://get.scoop.sh" -UseBasicParsing -TimeoutSec 60 -OutFile $installerPath -ErrorAction Stop
 
         $identity = [Security.Principal.WindowsIdentity]::GetCurrent()

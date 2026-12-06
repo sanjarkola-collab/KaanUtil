@@ -1,7 +1,7 @@
 ﻿function Invoke-KaanCrysisAppsBatch {
     <#
     .SYNOPSIS
-        CrysisApps: Kagan18.3 Hazir Uygulama Paketini (IDM, 7-Zip, Everything, WizTree, qBittorrent, SpotX, Thorium, Discord, Steam, System Informer) hizli kurar.
+        KaanUtil: Hazir Uygulama Paketini (IDM, 7-Zip, Everything, WizTree, qBittorrent, Spotify, Thorium, Discord, Steam, System Informer) hizli kurar.
     .DESCRIPTION
         Secili en onemli e-spor, guvenlik ve verimlilik araclarini arka planda sirayla sessizce kurar.
     #>
@@ -13,13 +13,13 @@
     $isDryRun = $DryRun -or ($null -ne $sync -and $sync.DryRun -eq $true)
 
     Write-Host "`n====================================================================" -ForegroundColor Cyan
-    Write-Host "   📦 CRYSISAPPS: KAGAN18.3 HAZIR UYGULAMA PAKETI KURUCUSU        " -ForegroundColor Cyan
+    Write-Host "   📦 KAANUTIL HAZIR UYGULAMA PAKETI KURUCUSU                     " -ForegroundColor Cyan
     Write-Host "====================================================================" -ForegroundColor Cyan
     if ($isDryRun) {
         Write-Host " [DryRun] Simulasyon modu aktif - uygulamalar gercekten kurulmayacak.`n" -ForegroundColor DarkGray
     }
 
-    Write-KaanUiLog -Level "INFO" -Component "CrysisApps" -Message "Kagan18.3 CrysisApps paket kurulumu baslatiliyor..."
+    Write-KaanUiLog -Level "INFO" -Component "CrysisApps" -Message "KaanUtil hazir uygulama paketi kurulumu baslatiliyor..."
 
     # 1. IDM
     # NOT: Onceki surum burada Install-KaanIdmWithActivation cagiriyordu; boyle bir

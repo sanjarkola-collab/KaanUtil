@@ -9,7 +9,9 @@
     #>
     param($checkbox)
 
-    if (($checkbox -eq "winget") -and ($sync.ChocoRadioButton.IsChecked -eq $false) -and ((Test-WinUtilPackageManager -winget) -eq "not-installed")) {
+    $isChocoSelected = ($null -ne $sync.ChocoRadioButton -and $sync.ChocoRadioButton.IsChecked -eq $true)
+    $isScoopSelected = ($null -ne $sync.ScoopRadioButton -and $sync.ScoopRadioButton.IsChecked -eq $true)
+    if (($checkbox -eq "winget") -and -not $isChocoSelected -and -not $isScoopSelected -and ((Test-WinUtilPackageManager -winget) -eq "not-installed")) {
         return
     }
 
@@ -23,7 +25,11 @@
 
         $found = @()
         if ($Checkbox -eq "winget") {
-            $source = if ($ManagerPreference -eq "Choco") { "choco" } else { $Checkbox }
+            $source = switch ($ManagerPreference) {
+                "Choco" { "choco" }
+                "Scoop" { "scoop" }
+                default { $Checkbox }
+            }
             $found = @(Invoke-WinUtilCurrentSystem -CheckBox $source)
         } elseif ($Checkbox -eq "tweaks") {
             # The toggle cache holds what was read when the tab was built; a switch the user turned

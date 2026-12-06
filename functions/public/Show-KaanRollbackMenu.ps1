@@ -29,10 +29,11 @@
         switch ($choice) {
             "0" { return }
             "1" {
-                $allTweaks = @("DisableTelemetry", "DisableWin11Ads", "DisableBingSearch", "DisableWidgets", "ClassicContextMenu", "ExplorerTweaks", "DisableGameDvr", "DisableNicPowerSaving", "DisableDeliveryOptimization")
+                $allTweaks = @("DisableTelemetry", "DisableWin11Ads", "ClassicContextMenu", "ExplorerTweaks", "DisableGameDvr", "DisableNicPowerSaving", "DisableDeliveryOptimization")
                 foreach ($tw in $allTweaks) {
                     Undo-KaanTweak -TweakId $tw -DryRun:$sync.DryRun
                 }
+                Invoke-KaanTweak -TweakId "WPFToggleBingSearch" -DryRun:$sync.DryRun
                 Read-Host "`n  Devam etmek için ENTER'a basın..."
             }
             "2" {
@@ -91,12 +92,15 @@
                     }.GetNewClosure()
 
                     # 1. Tweaks
-                    $allTweaks = @("DisableTelemetry", "DisableWin11Ads", "DisableBingSearch", "DisableWidgets", "ClassicContextMenu", "ExplorerTweaks", "DisableGameDvr", "DisableNicPowerSaving", "DisableDeliveryOptimization")
+                    $allTweaks = @("DisableTelemetry", "DisableWin11Ads", "ClassicContextMenu", "ExplorerTweaks", "DisableGameDvr", "DisableNicPowerSaving", "DisableDeliveryOptimization")
                     foreach ($tw in $allTweaks) {
                         $rollbackSteps++
                         try { & $recordStep $tw (Undo-KaanTweak -TweakId $tw -DryRun:$sync.DryRun) }
                         catch { Write-Host "     HATA ($tw): $($_.Exception.Message)" -ForegroundColor Red; [void]$rollbackFailures.Add($tw) }
                     }
+                    $rollbackSteps++
+                    try { & $recordStep "DisableBingSearch" (Invoke-KaanTweak -TweakId "WPFToggleBingSearch" -DryRun:$sync.DryRun) }
+                    catch { Write-Host "     HATA (DisableBingSearch): $($_.Exception.Message)" -ForegroundColor Red; [void]$rollbackFailures.Add("DisableBingSearch") }
                     # 2. Hardening
                     $rollbackSteps++
                     try { & $recordStep "Defender ASR / LSA" (Undo-KaanEndpointHardening -DryRun:$sync.DryRun) }

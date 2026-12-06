@@ -4,11 +4,11 @@
   "tabs": {
     "Install": "Uygulamalar",
     "Tweaks": "Optimizasyon",
-    "CrysisTweaks": "Crysis Tweaks",
-    "CrysisConfig": "Crysis Config",
+    "KaanTweaks": "İleri Optimizasyon",
+    "KaanConfig": "Ağ & Güvenlik",
     "Config": "Yapılandırma",
     "Updates": "Güncellemeler",
-    "Win11ISO": "Win11 ISO Oluşturucu",
+    "Win11ISO": "Windows ISO Oluşturucu",
     "Security": "Güvenlik & Sertleştirme",
     "Gaming": "Oyun & Gecikme",
     "Repair": "Sistem Sağlığı & Onarım"
@@ -29,7 +29,7 @@
     "RestorePoint": "Geri Yükleme Noktası Oluştur",
     "QuickClean": "Disk & WinSxS Temizliği",
     "MsiHigh": "GPU MSI Modunu Yüksek Önceliğe Al",
-    "TimerRes": "0.5ms Timer Çözünürlüğünü Kilitle",
+    "TimerRes": "Global Timer Çözünürlük İsteğini Aç",
     "Save": "Kaydet",
     "Cancel": "İptal",
     "Close": "Kapat"
@@ -40,9 +40,9 @@
     "StatusWorking": "İşlem yürütülüyor...",
     "StatusComplete": "İşlem başarıyla tamamlandı.",
     "StatusError": "Hata oluştu: {0}",
-    "HeroTitle": "CRYSIS CONFIG // CANLI TANI, GÜÇLENDİRME VE LİSANSLAMA MERKEZİ",
+    "HeroTitle": "KAANUTIL // CANLI TANI, AĞ VE GÜVENLİK MERKEZİ",
     "HeroSub": "Sistem Yapılandırma, Güvenlik ve Özel Motor Kontrolleri",
-    "HeroDesc": "GoodbyeDPI profilleri, şifreli DNS (NextDNS / Cloudflare), Defender güvenlik kalkanları, donanım teşhis araçları ve açık kaynaklı lisanslama motorlarını tek noktadan yönetin.",
+    "HeroDesc": "GoodbyeDPI profilleri, şifreli DNS (Cloudflare / Quad9 / AdGuard / Özel), Defender güvenlik kalkanları, donanım teşhis araçları ve sistem yapılandırmasını tek noktadan yönetin.",
     "RestorePointCreating": "Sistem Geri Yükleme Noktası oluşturuluyor, lütfen bekleyin...",
     "RestorePointCreated": "Sistem Geri Yükleme Noktası başarıyla oluşturuldu.",
     "RestorePointFailed": "Geri Yükleme Noktası oluşturulamadı (VSS/Sistem Koruması kapalı olabilir).",
@@ -59,9 +59,9 @@
     },
     "gaming": {
       "title": "Oyun & Kernel Gecikme Optimizasyonu",
-      "timer": "NtSetTimerResolution 0.5ms Global Çözünürlük",
+      "timer": "Global Timer Resolution İsteklerini Etkinleştir (Win11 22H2+)",
       "msi": "Ekran Kartı MSI (Message Signaled Interrupts) Modu",
-      "mmcss": "MMCSS Ağ Kısıtlamasını (Network Throttling) Devre Dışı Bırak",
+      "mmcss": "MMCSS Sistem Yanıt Önceliğini (SystemResponsiveness) Optimize Et",
       "coreparking": "CPU Çekirdek Park Etmeyi (Core Parking) Kapat"
     },
     "repair": {

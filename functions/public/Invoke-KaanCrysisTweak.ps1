@@ -55,6 +55,34 @@ function Invoke-KaanCrysisTweak {
 
     $isDryRun = $DryRun -or ($null -ne $sync -and $sync.DryRun -eq $true)
 
+    if (-not $Undo -and $null -ne $sync -and $null -ne $sync.configs -and $null -ne $sync.configs.crysistweaks) {
+        $crysisEntryProp = $sync.configs.crysistweaks.PSObject.Properties[$TweakKey]
+        if ($null -ne $crysisEntryProp -and $null -ne $crysisEntryProp.Value -and (Get-Command -Name 'Test-KaanTweakOsCompatibility' -ErrorAction SilentlyContinue)) {
+            $compat = Test-KaanTweakOsCompatibility -TweakEntry $crysisEntryProp.Value -TweakKey $TweakKey
+            $isCompat = if ($null -ne $compat -and $null -ne $compat.PSObject.Properties['Compatible']) {
+                [bool]$compat.Compatible
+            } elseif ($null -ne $compat -and $null -ne $compat.PSObject.Properties['IsCompatible']) {
+                [bool]$compat.IsCompatible
+            } else {
+                $true
+            }
+            if (-not $isCompat) {
+                Write-KaanUiLog -Level "WARN" -Component "Tweaks" -Message "Tweak skipped ($TweakKey): $($compat.Reason)"
+                return $true
+            }
+        }
+    }
+
+    $hasTxHelpers = [bool](Get-Command -Name 'Start-KaanRevertTransaction' -ErrorAction SilentlyContinue) -and
+                    [bool](Get-Command -Name 'Add-KaanRevertStep' -ErrorAction SilentlyContinue) -and
+                    [bool](Get-Command -Name 'Complete-KaanRevertTransaction' -ErrorAction SilentlyContinue)
+    $hasActiveTx = ($null -ne $sync -and ($sync -is [System.Collections.IDictionary]) -and $null -ne $sync['KaanActiveRevertTx']) -or ($null -ne $script:KaanActiveRevertTx)
+    $localTx = $null
+    if (-not $Undo -and -not $isDryRun -and $hasTxHelpers -and -not $hasActiveTx) {
+        try { $localTx = Start-KaanRevertTransaction -Name $TweakKey } catch { $localTx = $null }
+    }
+
+    try {
     switch ($TweakKey) {
         "WPFTweaksLsaProtection" {
             if ($Undo) {
@@ -79,6 +107,9 @@ function Invoke-KaanCrysisTweak {
                 }
                 foreach ($lsaValue in $lsaValues) {
                     $valueType = if ([string]::IsNullOrWhiteSpace([string]$lsaValue.Type)) { "DWord" } else { [string]$lsaValue.Type }
+                    if (-not $isDryRun -and $hasTxHelpers) {
+                        try { $null = Add-KaanRevertStep -TweakKey $TweakKey -Type 'Registry' -Path ([string]$lsaValue.Path) -Name ([string]$lsaValue.Name) -OriginalKind $valueType } catch { Write-Verbose $_.Exception.Message }
+                    }
                     $writeResult = Set-KaanRegistry -Path ([string]$lsaValue.Path) -Name ([string]$lsaValue.Name) -Type $valueType -Value $lsaValue.Value -Owner $TweakKey -DryRun:$isDryRun
                     if (Test-KaanActionFailed $writeResult) { return $false }
                 }
@@ -114,8 +145,18 @@ function Invoke-KaanCrysisTweak {
             if ($Undo) {
                 $msiResult = Restore-KaanMsiMode -DryRun:$isDryRun
                 if (Test-KaanActionFailed $msiResult) {
-                    $backupDir = if ($sync -and $sync.winutildir) { Join-Path $sync.winutildir "backups" } else { "$env:ProgramData\KaanToolbox\backups" }
-                    $hasBackup = (Test-Path -LiteralPath $backupDir) -and @(Get-ChildItem -Path $backupDir -Filter 'MsiState_*.json' -ErrorAction SilentlyContinue).Count -gt 0
+                    $backupDir = if (Get-Command -Name 'Get-KaanUnifiedBackupRoot' -ErrorAction SilentlyContinue) {
+                        Get-KaanUnifiedBackupRoot
+                    } elseif ($sync -and $sync.winutildir) {
+                        Join-Path $sync.winutildir "backups"
+                    } elseif (-not [string]::IsNullOrWhiteSpace($env:LocalAppData)) {
+                        Join-Path $env:LocalAppData "winutil\backups"
+                    } else {
+                        "$env:ProgramData\KaanToolbox\backups"
+                    }
+                    $legacyDir = if (Get-Command -Name 'Get-KaanLegacyBackupRoot' -ErrorAction SilentlyContinue) { Get-KaanLegacyBackupRoot } else { $null }
+                    $hasBackup = ((Test-Path -LiteralPath $backupDir) -and @(Get-ChildItem -Path $backupDir -Filter 'MsiState_*.json' -ErrorAction SilentlyContinue).Count -gt 0) -or
+                                 ((-not [string]::IsNullOrWhiteSpace($legacyDir)) -and (Test-Path -LiteralPath $legacyDir) -and @(Get-ChildItem -Path $legacyDir -Filter 'MsiState_*.json' -ErrorAction SilentlyContinue).Count -gt 0)
                     if (-not $hasBackup) {
                         Write-KaanUiLog -Level "INFO" -Component "MSI" -Message "Geri yuklenecek MSI yedek dosyasi yok; ayar zaten uygulanmamis."
                         $msiResult = $true
@@ -124,7 +165,7 @@ function Invoke-KaanCrysisTweak {
                     }
                 }
             }
-            else { $msiResult = Enable-KaanMsiMode -Priority "High" -DryRun:$isDryRun }
+            else { $msiResult = Enable-KaanMsiMode -Priority "Undefined" -DryRun:$isDryRun }
             if (Test-KaanActionFailed $msiResult) { return $false }
         }
         "WPFTweaksDisableCpuParking" {
@@ -271,4 +312,13 @@ function Invoke-KaanCrysisTweak {
     }
 
     return $true
+    } finally {
+        if ($null -ne $localTx) {
+            try {
+                $null = Complete-KaanRevertTransaction -Transaction $localTx
+            } catch {
+                Write-KaanUiLog -Level "WARN" -Component "Backup" -Message "Anlik geri alma yedegi yazilamadi ($TweakKey): $($_.Exception.Message)"
+            }
+        }
+    }
 }

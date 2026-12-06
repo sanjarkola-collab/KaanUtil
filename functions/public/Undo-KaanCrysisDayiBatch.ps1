@@ -66,7 +66,7 @@
     & $runStep "GoodbyeDPI" { Remove-KaanGoodbyeDpi -DryRun:$isDryRun }
 
     Write-Host "`n[3/7] Telemetri, reklam ve AI ayarlari geri aliniyor..." -ForegroundColor Yellow
-    foreach ($tweakId in @("DisableWidgets", "DisableBingSearch", "DisableWin11Ads", "DisableTelemetry")) {
+    foreach ($tweakId in @("DisableWin11Ads", "DisableTelemetry")) {
         & $runStep $tweakId { Undo-KaanTweak -TweakId $tweakId -DryRun:$isDryRun }
     }
     & $runStep "AI debloat" { Undo-KaanAiDebloat -DryRun:$isDryRun }

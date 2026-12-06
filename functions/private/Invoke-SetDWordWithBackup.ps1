@@ -32,9 +32,17 @@
     }
 
     try {
-        $backupRoot = if (-not [string]::IsNullOrWhiteSpace($BackupDirectory)) { $BackupDirectory }
-                      elseif ($null -ne $sync -and $sync.winutildir) { Join-Path $sync.winutildir 'backups' }
-                      else { Join-Path $env:ProgramData 'KaanToolbox\backups' }
+        $backupRoot = if (Get-Command -Name 'Get-KaanUnifiedBackupRoot' -ErrorAction SilentlyContinue) {
+                          Get-KaanUnifiedBackupRoot -BackupDirectory $BackupDirectory
+                      } elseif (-not [string]::IsNullOrWhiteSpace($BackupDirectory)) {
+                          $BackupDirectory
+                      } elseif ($null -ne $sync -and $sync.winutildir) {
+                          Join-Path $sync.winutildir 'backups'
+                      } elseif (-not [string]::IsNullOrWhiteSpace($env:LocalAppData)) {
+                          Join-Path $env:LocalAppData 'winutil\backups'
+                      } else {
+                          Join-Path $env:ProgramData 'KaanToolbox\backups'
+                      }
 
         if (-not (Test-Path -LiteralPath $backupRoot -PathType Container)) {
             New-Item -Path $backupRoot -ItemType Directory -Force | Out-Null
@@ -88,6 +96,9 @@
         Set-ItemProperty -Path $Path -Name $Name -Type DWord -Value $Value -Force -ErrorAction Stop | Out-Null
         
         $msg = if ($ApplyMessage) { $ApplyMessage } else { "$Path\$Name = $Value" }
+        if (-not [string]::IsNullOrWhiteSpace($RestoreMessage)) {
+            Write-KaanUiLog -Level "DEBUG" -Component $Component -Message "Geri yukleme bilgisi: $RestoreMessage"
+        }
         Write-KaanUiLog -Level "SUCCESS" -Component $Component -Message $msg
         return $true
     } catch {

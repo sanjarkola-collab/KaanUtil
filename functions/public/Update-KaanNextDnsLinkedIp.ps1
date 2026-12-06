@@ -10,13 +10,17 @@
     #>
     [CmdletBinding()]
     param(
-        [string]$ProfileId = "23eaec",
+        [AllowEmptyString()][string]$ProfileId = $env:KAANUTIL_NEXTDNS_PROFILE_ID,
         [string]$ApiKey = $env:KAANUTIL_NEXTDNS_API_KEY,
         [string]$LinkedIpUrl = $env:KAANUTIL_NEXTDNS_LINKED_IP_URL,
         [switch]$DryRun
     )
 
     $isDryRun = $DryRun -or ($null -ne $sync -and $sync.DryRun -eq $true)
+    if ([string]::IsNullOrWhiteSpace($LinkedIpUrl) -and [string]::IsNullOrWhiteSpace($ProfileId)) {
+        Write-KaanUiLog -Level "WARN" -Component "NextDNS" -Message "NextDNS Profil ID tanimli degil. -ProfileId verin veya KAANUTIL_NEXTDNS_PROFILE_ID / KAANUTIL_NEXTDNS_LINKED_IP_URL ortam degiskenini ayarlayin."
+        return $false
+    }
     if ($isDryRun) {
         Write-KaanUiLog -Level "INFO" -Component "NextDNS" -Message "[DryRun] NextDNS $ProfileId icin bagli IP yenileme istegi gonderilecek."
         return $true

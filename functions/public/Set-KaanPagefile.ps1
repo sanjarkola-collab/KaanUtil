@@ -39,8 +39,16 @@
             return $true
         }
 
-        # Kural 4: Degistirmeden ONCE orijinal durumu yedekle (ilk yedek kazanir)
-        $backupDir = if ($sync -and $sync.winutildir) { Join-Path $sync.winutildir "backups" } else { "$env:ProgramData\KaanToolbox\backups" }
+        # Degistirmeden ONCE orijinal durumu yedekle (ilk yedek kazanir)
+        $backupDir = if (Get-Command -Name 'Get-KaanUnifiedBackupRoot' -ErrorAction SilentlyContinue) {
+            Get-KaanUnifiedBackupRoot
+        } elseif ($sync -and $sync.winutildir) {
+            Join-Path $sync.winutildir "backups"
+        } elseif (-not [string]::IsNullOrWhiteSpace($env:LocalAppData)) {
+            Join-Path $env:LocalAppData "winutil\backups"
+        } else {
+            "$env:ProgramData\KaanToolbox\backups"
+        }
         $stateFile = Join-Path $backupDir "Pagefile_original.json"
         if (-not (Test-Path -LiteralPath $stateFile)) {
             if (-not (Test-Path -LiteralPath $backupDir)) { New-Item -Path $backupDir -ItemType Directory -Force | Out-Null }

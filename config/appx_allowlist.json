@@ -1,0 +1,56 @@
+{
+  "ProtectedPackages": [
+    "Microsoft.WindowsStore",
+    "Microsoft.StorePurchaseApp",
+    "Microsoft.DesktopAppInstaller",
+    "Microsoft.SecHealthUI",
+    "Microsoft.VCLibs",
+    "Microsoft.UI.Xaml",
+    "Microsoft.NET.Native",
+    "Microsoft.Services.Store.Engagement",
+    "Microsoft.Windows.ShellExperienceHost",
+    "Microsoft.Windows.StartMenuExperienceHost",
+    "Microsoft.XboxIdentityProvider",
+    "Microsoft.XboxGamingOverlay",
+    "Microsoft.Xbox.TCUI",
+    "Microsoft.WindowsCalculator",
+    "Microsoft.WindowsCamera",
+    "Microsoft.Windows.Photos",
+    "Microsoft.WindowsNotepad",
+    "Microsoft.ScreenSketch",
+    "Microsoft.Paint"
+  ],
+  "SafeCategories": {
+    "BloatwareSafe": [
+      "Microsoft.WindowsFeedbackHub",
+      "Microsoft.GetHelp",
+      "Microsoft.MicrosoftSolitaireCollection",
+      "Microsoft.PowerAutomateDesktop",
+      "Microsoft.Todos",
+      "Microsoft.BingNews",
+      "Microsoft.BingWeather",
+      "Microsoft.MicrosoftOfficeHub",
+      "Clipchamp.Clipchamp",
+      "Microsoft.Getstarted"
+    ],
+    "BingAndWeb": [
+      "Microsoft.BingSearch",
+      "Microsoft.BingNews",
+      "Microsoft.BingWeather",
+      "Microsoft.Copilot",
+      "Microsoft.StartExperiencesApp"
+    ],
+    "MicrosoftApps": [
+      "Microsoft.WindowsFeedbackHub",
+      "Microsoft.GetHelp",
+      "Microsoft.OutlookForWindows",
+      "MSTeams",
+      "Microsoft.MicrosoftOfficeHub",
+      "Microsoft.Getstarted"
+    ],
+    "DeveloperTools": [
+      "Microsoft.Windows.DevHome",
+      "Microsoft.PowerAutomateDesktop"
+    ]
+  }
+}

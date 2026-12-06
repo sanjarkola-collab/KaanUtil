@@ -34,7 +34,6 @@
         Write-Host " [12] ntdll Çekirdek Zamanlayıcısını 0.500ms Kilitle (Geçici Süreç Modu)" -ForegroundColor White
         Write-Host " [16] ntdll Zamanlayıcı Kilidini GERİ AL ([12] - varsayılan çözünürlüğe dön)" -ForegroundColor Yellow
         Write-Host " [14] İstenmeyen Masaüstü Kısayollarını Temizle (Snapshot Karşılaştırmalı)" -ForegroundColor White
-        Write-Host " [15] CryEngine / Oyun Motoru Düşük Gecikme Yapılandırması (autoexec.cfg)" -ForegroundColor White
         Write-Host "-----------------------------------------------------------------------------------" -ForegroundColor DarkGray
         Write-Host "  AĞ / DNS TEŞHİS VE ONARIM:" -ForegroundColor Yellow
         Write-Host "  [9] Canlı Sağlık Denetimi (DoH/VPN uyumu, DPI çakışması, tünel DNS, loopback)" -ForegroundColor White
@@ -259,12 +258,6 @@
                 } elseif ($sub -eq "2") {
                     Invoke-KaanDesktopCleanup -RemoveNew -DryRun:$sync.DryRun
                 }
-                Read-Host "`n  Devam etmek için ENTER'a basın..."
-            }
-
-            "15" {
-                $gamePath = Read-Host "`n  Hedef Crysis / CryEngine oyun dizini (boş bırakılırsa simüle/varsayılan)"
-                Invoke-KaanCrysisEngineTweak -TargetGamePath $gamePath -DryRun:$sync.DryRun
                 Read-Host "`n  Devam etmek için ENTER'a basın..."
             }
 

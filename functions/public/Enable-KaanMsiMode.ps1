@@ -1,7 +1,7 @@
 ﻿function Enable-KaanMsiMode {
     <#
     .SYNOPSIS
-        GPU, Ağ Kartı (NIC) ve USB Controller için MSI (Message Signaled Interrupts) modunu ve 'High' önceliği etkinleştirir.
+        GPU, Ağ Kartı (NIC) ve USB Controller için MSI (Message Signaled Interrupts) modunu etkinleştirir (varsayılan öncelik: 'Undefined').
     .DESCRIPTION
         Kayıt defteri yedeği alarak PCI aygıtlarının Interrupt Management özelliklerini MSI moduna geçirir.
     #>
@@ -9,7 +9,7 @@
     param(
         [string[]]$Categories = @('GPU', 'Network'),
         [string[]]$DeviceIds,
-        [ValidateSet('High', 'Normal', 'Undefined')][string]$Priority = 'High',
+        [ValidateSet('High', 'Normal', 'Undefined')][string]$Priority = 'Undefined',
         # MessageNumberLimit: kac MSI-X mesaj vektoru ayrilacagi.
         # VARSAYILAN 0 = DOKUNMA. Bu bilerek opt-in birakildi: aygitin
         # DESTEKLEDIGINDEN fazla vektor istemek surucunun baslamamasina
@@ -41,7 +41,15 @@
         return $false
     }
 
-    $backupDir = if ($sync -and $sync.winutildir) { Join-Path $sync.winutildir "backups" } else { "$env:ProgramData\KaanToolbox\backups" }
+    $backupDir = if (Get-Command -Name 'Get-KaanUnifiedBackupRoot' -ErrorAction SilentlyContinue) {
+        Get-KaanUnifiedBackupRoot
+    } elseif ($sync -and $sync.winutildir) {
+        Join-Path $sync.winutildir "backups"
+    } elseif (-not [string]::IsNullOrWhiteSpace($env:LocalAppData)) {
+        Join-Path $env:LocalAppData "winutil\backups"
+    } else {
+        "$env:ProgramData\KaanToolbox\backups"
+    }
     if (-not $isDryRun -and -not (Test-Path -LiteralPath $backupDir)) {
         New-Item -Path $backupDir -ItemType Directory -Force | Out-Null
     }
@@ -107,7 +115,7 @@
         }
     }
 
-    # ILK YEDEK KAZANIR (Kural 4) + Artimli guvenilir yedekleme.
+    # ILK YEDEK KAZANIR + Artimli guvenilir yedekleme.
     $canUseTrustedRoot = [bool](Get-Command -Name Get-KaanBackupRoot -ErrorAction SilentlyContinue) -and
                          [bool](Get-Command -Name Get-KaanTrustedBackupFile -ErrorAction SilentlyContinue) -and
                          (-not ($sync -and $sync.winutildir -and $sync.winutildir -like '*TestDrive*'))

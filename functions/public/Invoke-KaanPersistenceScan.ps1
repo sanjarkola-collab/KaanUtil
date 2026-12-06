@@ -19,7 +19,9 @@
         [switch]$DryRun
     )
 
-    Write-KaanUiLog -Level "INFO" -Component "Persistence" -Message "Kalicilik taramasi basliyor (salt okunur)..."
+    $isDryRun = $DryRun -or ($null -ne $sync -and $sync.DryRun -eq $true)
+    $startMsg = if ($isDryRun) { "[DryRun] Kalicilik taramasi basliyor (salt okunur)..." } else { "Kalicilik taramasi basliyor (salt okunur)..." }
+    Write-KaanUiLog -Level "INFO" -Component "Persistence" -Message $startMsg
 
     $findings = New-Object System.Collections.Generic.List[object]
 

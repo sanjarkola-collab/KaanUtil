@@ -160,7 +160,6 @@
             @{ Path = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile\Tasks\Games'; Name = 'Scheduling Category'; SnapValue = $state.RegistryKeys.MMCSS_Games_SchedulingCategory },
             @{ Path = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile\Tasks\Games'; Name = 'SFIO Priority'; SnapValue = $state.RegistryKeys.MMCSS_Games_SFIOPriority },
             @{ Path = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile'; Name = 'NetworkThrottlingIndex'; SnapValue = $state.RegistryKeys.NetworkThrottlingIndex },
-            @{ Path = 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management'; Name = 'DisablePagingExecutive'; SnapValue = $state.RegistryKeys.DisablePagingExecutive },
             @{ Path = 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management'; Name = 'LargeSystemCache'; SnapValue = $state.RegistryKeys.LargeSystemCache }
         )
 

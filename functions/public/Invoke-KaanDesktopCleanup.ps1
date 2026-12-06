@@ -66,7 +66,7 @@
     }
 
     # ---------------- Anlik goruntu ----------------
-    if ($PSCmdlet.ParameterSetName -eq 'Snapshot' -or $Snapshot) {
+    if (-not $RemoveNew -and ($PSCmdlet.ParameterSetName -eq 'Snapshot' -or $Snapshot)) {
         $current = @(Get-KaanDesktopLnk)
 
         if ($isDryRun) {
