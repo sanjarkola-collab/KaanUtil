@@ -72,6 +72,8 @@
     & $add "WPFTweaksIPv46" @("WPFTweaksIPv6Mode") "IPv4 Oncelikli" "Varsayilan"
     & $add "WPFTweaksDisableIPv6" @("WPFTweaksIPv6Mode") "IPv6 Kapali" "Varsayilan"
     & $add "WPFTweaksTeredo" @("WPFTweaksIPv6Mode") "Tuneller Kapali" "Varsayilan"
+    & $add "WPFToggleTaskbarSearch" @("WPFTaskbarSearchMode") "Yalnizca Simge" "Gizli"
+    & $add "WPFTweaksRemoveHomeAndGallery" @("WPFToggleHideExplorerHome", "WPFToggleHideExplorerGallery", "WPFTweaksExplorerLaunchToThisPC")
     & $add "WPFTweaksDisableBitLocker" @("WPFTweaksPreventBitLockerAutoEncryption")
     & $add "WPFTweaksRemoveEdge" @("WPFTweaksEdgeDebloat")
     & $add "WPFTweaksDisableStoreSearch" @("WPFTweaksOfgbAds")

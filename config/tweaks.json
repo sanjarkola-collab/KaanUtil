@@ -593,33 +593,19 @@
             "\r\n      Write-Host \"Installing OneDrive\"\r\n      winget install Microsoft.Onedrive --source winget\r\n\r\n      # Enabled OneSyncSvc\r\n      Set-Service -Name OneSyncSvc -StartupType Automatic -ErrorAction SilentlyContinue\r\n      "
         ]
     },
-    "WPFTweaksRemoveHomeAndGallery": {
-        "Risk": "advanced",
-        "RiskLevel": "Moderate",
+    "WPFTweaksExplorerLaunchToThisPC": {
+        "Risk": "safe",
+        "RiskLevel": "Safe",
         "RequiresReboot": false,
         "ImpactLabel": "Dosya Gezgini Arayüzü",
-        "TechnicalTarget": "HKCU\\Software\\Classes\\CLSID + LaunchTo",
+        "TechnicalTarget": "HKCU\\...\\Explorer\\Advanced (LaunchTo)",
         "Reversible": true,
-        "MinBuild": 22621,
-        "Content": "Dosya Gezgini Giriş & Galeri - Devre Dışı",
-        "Description": "Dosya Gezgini'nden Giriş ve Galeri'yi kaldırır ve varsayılan olarak Bu Bilgisayar'ı açar.",
-        "category": "z__Gelişmiş Ayarlar - DİKKAT",
+        "MinBuild": 19041,
+        "Content": "Dosya Gezgini Varsayılanını 'Bu Bilgisayar' Yap",
+        "Description": "Dosya Gezgini açıldığında Giriş/Hızlı Erişim yerine doğrudan 'Bu Bilgisayar' görünümünü açar.",
+        "category": "Kişiselleştirme Tercihleri",
         "panel": "1",
         "registry": [
-            {
-                "Path": "HKCU:\\Software\\Classes\\CLSID\\{f874310e-b6b7-47dc-bc84-b9e6b38f5903}",
-                "Name": "System.IsPinnedToNameSpaceTree",
-                "Value": "0",
-                "Type": "DWord",
-                "OriginalValue": "<RemoveEntry>"
-            },
-            {
-                "Path": "HKCU:\\Software\\Classes\\CLSID\\{e88865ea-0e1c-4e20-9aa6-edcd0212c87c}",
-                "Name": "System.IsPinnedToNameSpaceTree",
-                "Value": "0",
-                "Type": "DWord",
-                "OriginalValue": "<RemoveEntry>"
-            },
             {
                 "Path": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
                 "Name": "LaunchTo",
@@ -885,6 +871,62 @@
         "panel": "1",
         "InvokeScript": [
             "\r\n      if (-not (Clear-KaanTempFiles)) {\r\n          throw \"Gecici dosyalar temizlenemedi.\"\r\n      }\r\n      "
+        ]
+    },
+    "WPFTweaksStorageSense": {
+        "Risk": "safe",
+        "RiskLevel": "Safe",
+        "RequiresReboot": false,
+        "ImpactLabel": "Depolama Bakımı",
+        "TechnicalTarget": "HKCU\\...\\StorageSense\\Parameters\\StoragePolicy (01, 04, 08, 32, 256, 2048)",
+        "Reversible": true,
+        "Content": "Akıllı Depolama (Storage Sense) - Güvenli Otomatik Temizlik",
+        "Description": "Windows Akıllı Depolama'yı aylık güvenli temizlik için etkinleştirir: kullanılmayan geçici dosyaları ve 30 günden eski Geri Dönüşüm Kutusu öğelerini temizler. İndirilenler klasörüne (32=0) kesinlikle dokunmaz.",
+        "category": "Temel İnce Ayarlar",
+        "panel": "1",
+        "registry": [
+            {
+                "Path": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\StorageSense\\Parameters\\StoragePolicy",
+                "Name": "01",
+                "Value": "1",
+                "Type": "DWord",
+                "OriginalValue": "0"
+            },
+            {
+                "Path": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\StorageSense\\Parameters\\StoragePolicy",
+                "Name": "04",
+                "Value": "1",
+                "Type": "DWord",
+                "OriginalValue": "0"
+            },
+            {
+                "Path": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\StorageSense\\Parameters\\StoragePolicy",
+                "Name": "08",
+                "Value": "1",
+                "Type": "DWord",
+                "OriginalValue": "0"
+            },
+            {
+                "Path": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\StorageSense\\Parameters\\StoragePolicy",
+                "Name": "256",
+                "Value": "30",
+                "Type": "DWord",
+                "OriginalValue": "<RemoveEntry>"
+            },
+            {
+                "Path": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\StorageSense\\Parameters\\StoragePolicy",
+                "Name": "32",
+                "Value": "0",
+                "Type": "DWord",
+                "OriginalValue": "<RemoveEntry>"
+            },
+            {
+                "Path": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\StorageSense\\Parameters\\StoragePolicy",
+                "Name": "2048",
+                "Value": "30",
+                "Type": "DWord",
+                "OriginalValue": "0"
+            }
         ]
     },
     "WPFTweaksIPv6Mode": {
@@ -1341,6 +1383,30 @@
             }
         ]
     },
+    "WPFToggleSnapAssistFlyout": {
+        "Risk": "safe",
+        "RiskLevel": "Safe",
+        "RequiresReboot": false,
+        "ImpactLabel": "Pencere Yönetimi",
+        "TechnicalTarget": "HKCU\\...\\Explorer\\Advanced (EnableSnapAssistFlyout)",
+        "Reversible": true,
+        "MinBuild": 22000,
+        "Content": "Büyüt Düğmesi Yaslama (Snap Flyout) Menüsü",
+        "Description": "Windows 11'de bir pencerenin Büyüt (Maximize) düğmesinin üzerine gelindiğinde açılan Snap düzenleri penceresini açar veya kapatır.",
+        "category": "Kişiselleştirme Tercihleri",
+        "panel": "2",
+        "Type": "Toggle",
+        "registry": [
+            {
+                "Path": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+                "Name": "EnableSnapAssistFlyout",
+                "Value": "1",
+                "Type": "DWord",
+                "OriginalValue": "0",
+                "DefaultState": "true"
+            }
+        ]
+    },
     "WPFToggleStandbyFix": {
         "Risk": "safe",
         "RiskLevel": "Safe",
@@ -1585,26 +1651,38 @@
             "\r\n      Invoke-WinUtilExplorerUpdate -action \"restart\"\r\n      "
         ]
     },
-    "WPFToggleTaskbarSearch": {
+    "WPFTaskbarSearchMode": {
         "Risk": "safe",
         "RiskLevel": "Safe",
         "RequiresReboot": false,
         "ImpactLabel": "Görev Çubuğu Öğeleri",
         "TechnicalTarget": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Search (SearchboxTaskbarMode)",
         "Reversible": true,
-        "Content": "Görev Çubuğu Arama Simgesi",
-        "Description": "Görev çubuğundaki Arama düğmesini açar veya kapatır.",
+        "Content": "Görev Çubuğu Arama Görünümü",
+        "Description": "Görev çubuğundaki Windows Arama görünümünü seçer (Gizli, Yalnızca Simge, Simge ve Etiket, Arama Kutusu). SearchboxTaskbarMode değerinin tek sahibidir.",
         "category": "Kişiselleştirme Tercihleri",
         "panel": "2",
-        "Type": "Toggle",
+        "Type": "Combobox",
+        "ComboItems": "Gizli|Yalnizca Simge|Simge ve Etiket|Arama Kutusu",
+        "ComboDescriptions": {
+            "Gizli": "Arama simgesi ve kutusunu görev çubuğundan tamamen gizler (SearchboxTaskbarMode=0).",
+            "Yalnizca Simge": "Yalnızca büyüteç arama simgesini gösterir (SearchboxTaskbarMode=1).",
+            "Simge ve Etiket": "Arama simgesi ile birlikte 'Ara' etiketini gösterir (SearchboxTaskbarMode=2).",
+            "Arama Kutusu": "Görev çubuğunda tam arama kutusunu gösterir (SearchboxTaskbarMode=3)."
+        },
         "registry": [
             {
                 "Path": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Search",
                 "Name": "SearchboxTaskbarMode",
-                "Value": "1",
                 "Type": "DWord",
+                "DefaultValue": "1",
                 "OriginalValue": "0",
-                "DefaultState": "true"
+                "Values": {
+                    "Gizli": "0",
+                    "Yalnizca Simge": "1",
+                    "Simge ve Etiket": "2",
+                    "Arama Kutusu": "3"
+                }
             }
         ]
     },
@@ -1729,6 +1807,54 @@
                 "Value": "1",
                 "Type": "DWord",
                 "OriginalValue": "0",
+                "DefaultState": "false"
+            }
+        ]
+    },
+    "WPFToggleHideExplorerHome": {
+        "Risk": "safe",
+        "RiskLevel": "Safe",
+        "RequiresReboot": false,
+        "ImpactLabel": "Dosya Gezgini Gezinti",
+        "TechnicalTarget": "HKCU\\Software\\Classes\\CLSID\\{f874310e-b6b7-47dc-bc84-b9e6b38f5903} (System.IsPinnedToNameSpaceTree)",
+        "Reversible": true,
+        "MinBuild": 22621,
+        "Content": "Dosya Gezgini Giriş (Home) - Gizle",
+        "Description": "Windows 11 Dosya Gezgini sol gezinti bölmesindeki 'Giriş' (Home) kısayolunu gizler veya yeniden gösterir.",
+        "category": "Kişiselleştirme Tercihleri",
+        "panel": "2",
+        "Type": "Toggle",
+        "registry": [
+            {
+                "Path": "HKCU:\\Software\\Classes\\CLSID\\{f874310e-b6b7-47dc-bc84-b9e6b38f5903}",
+                "Name": "System.IsPinnedToNameSpaceTree",
+                "Value": "0",
+                "Type": "DWord",
+                "OriginalValue": "<RemoveEntry>",
+                "DefaultState": "false"
+            }
+        ]
+    },
+    "WPFToggleHideExplorerGallery": {
+        "Risk": "safe",
+        "RiskLevel": "Safe",
+        "RequiresReboot": false,
+        "ImpactLabel": "Dosya Gezgini Gezinti",
+        "TechnicalTarget": "HKCU\\Software\\Classes\\CLSID\\{e88865ea-0e1c-4e20-9aa6-edcd0212c87c} (System.IsPinnedToNameSpaceTree)",
+        "Reversible": true,
+        "MinBuild": 22621,
+        "Content": "Dosya Gezgini Galeri (Gallery) - Gizle",
+        "Description": "Windows 11 Dosya Gezgini sol gezinti bölmesindeki 'Galeri' (Gallery) kısayolunu gizler veya yeniden gösterir.",
+        "category": "Kişiselleştirme Tercihleri",
+        "panel": "2",
+        "Type": "Toggle",
+        "registry": [
+            {
+                "Path": "HKCU:\\Software\\Classes\\CLSID\\{e88865ea-0e1c-4e20-9aa6-edcd0212c87c}",
+                "Name": "System.IsPinnedToNameSpaceTree",
+                "Value": "0",
+                "Type": "DWord",
+                "OriginalValue": "<RemoveEntry>",
                 "DefaultState": "false"
             }
         ]
