@@ -101,6 +101,7 @@
             $selectedApps = $appsList
         } elseif ($choice -imatch "^A$") {
             $searchQuery = Read-Host "  Aranacak kelimeyi girin"
+            if ([string]::IsNullOrWhiteSpace($searchQuery)) { continue }
             # KULTUR TUZAGI: -like'in buyuk/kucuk harf esitligi gecerli kulture gore
             # yapilir; tr-TR'de 'IDM' -like '*idm*' FALSE doner ve icinde I/i gecen
             # uygulamalar aranamaz. Arayuz tarafi (Find-AppsByNameOrDescription) ayni

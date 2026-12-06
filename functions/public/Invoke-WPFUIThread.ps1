@@ -77,6 +77,8 @@ param(
 if ($null -ne $__WinUtilSyncRef -and -not (Test-Path 'variable:sync') -and -not (Test-Path 'variable:global:sync')) {
     $sync = $__WinUtilSyncRef
 }
+[System.Threading.Thread]::CurrentThread.CurrentCulture = [System.Globalization.CultureInfo]::InvariantCulture
+[System.Threading.Thread]::CurrentThread.CurrentUICulture = [System.Globalization.CultureInfo]::InvariantCulture
 try {
     $__WinUtilSb = [scriptblock]::Create($__WinUtilBody)
     if ($null -ne $__WinUtilParams -and $__WinUtilParams.Count -gt 0) {

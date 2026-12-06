@@ -430,11 +430,11 @@ function Update-KaanLiveTelemetry {
 
     # Bir olcum ~4-5 sn surer (3 hedefe 4'er ICMP). Zamanlayici bu sirada tekrar
     # tetiklerse olcumler ust uste biner; bayrak bunu engeller.
-    if ($sync.KaanTelemetryBusy -eq $true) {
+    if ($null -ne $sync -and $sync.KaanTelemetryBusy -eq $true) {
         Write-KaanUiLog -Level "DEBUG" -Component "Telemetry" -Message "Onceki olcum surerken yeni istek atlandi."
         return $true
     }
-    $sync.KaanTelemetryBusy = $true
+    if ($null -ne $sync) { $sync.KaanTelemetryBusy = $true }
 
     # Invoke-WPFRunspace declares only ScriptBlock/ArgumentList/ParameterList. The previous
     # '-OperationName' failed to bind on every call, so no measurement ever started, and since
@@ -445,19 +445,19 @@ function Update-KaanLiveTelemetry {
             [System.Threading.Thread]::CurrentThread.CurrentUICulture = [System.Globalization.CultureInfo]::InvariantCulture
             try {
                 $snapshot = Get-KaanTelemetrySnapshot
-                $sync.KaanLastSnapshot = $snapshot
+                if ($null -ne $sync) { $sync.KaanLastSnapshot = $snapshot }
                 Write-KaanTelemetryReport -Snapshot $snapshot | Out-Null
                 Update-KaanTelemetryUi -Snapshot $snapshot | Out-Null
             } finally {
-                $sync.KaanTelemetryBusy = $false
+                if ($null -ne $sync) { $sync.KaanTelemetryBusy = $false }
             }
         }
-        if ($null -eq $handle) {
+        if ($null -eq $handle -and $null -ne $sync) {
             $sync.KaanTelemetryBusy = $false
         }
     } catch {
         # The worker never started, so its finally will not release the flag
-        $sync.KaanTelemetryBusy = $false
+        if ($null -ne $sync) { $sync.KaanTelemetryBusy = $false }
         Write-KaanUiLog -Level "WARN" -Component "Telemetry" -Message "Canli telemetri olcumu baslatilamadi: $($_.Exception.Message)"
         return $false
     }

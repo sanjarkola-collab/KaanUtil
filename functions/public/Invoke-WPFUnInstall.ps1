@@ -16,13 +16,21 @@
     }
 
     # The per-app popup calls this directly, past the Invoke-WPFButton DryRun plan
-    if (Test-KaanDryRunBlocked -Action "Uninstall" -Detail ("kaldirilacak uygulamalar: " + (@($PackagesToUninstall | ForEach-Object { $_.Name }) -join ", "))) {
+    $dryRunPkgNames = @($PackagesToUninstall | ForEach-Object {
+        if ($_.content) { $_.content } elseif ($_.Content) { $_.Content } elseif ($_.Name) { $_.Name } else { $_.winget }
+    })
+    if (Test-KaanDryRunBlocked -Action "Uninstall" -Detail ("kaldirilacak uygulamalar: " + ($dryRunPkgNames -join ", "))) {
         return
     }
 
     $ButtonType = "YesNo"
     $MessageboxTitle = "KaanUtil - Emin misiniz?"
-    $Messageboxbody = ("Su uygulamalar kaldirilacak: `n $($PackagesToUninstall | Select-Object Name, Description| Out-String)")
+    $pkgLines = @($PackagesToUninstall | ForEach-Object {
+        $label = if ($_.content) { $_.content } elseif ($_.Content) { $_.Content } elseif ($_.Name) { $_.Name } else { "Bilinmeyen Uygulama" }
+        $pkgId = if ($_.winget -and $_.winget -ne "na") { $_.winget } elseif ($_.choco -and $_.choco -ne "na") { $_.choco } elseif ($_.scoop -and $_.scoop -ne "na") { $_.scoop } else { "" }
+        if ($pkgId) { "• $label ($pkgId)" } else { "• $label" }
+    })
+    $Messageboxbody = "Su uygulamalar kaldirilacak:`n`n" + ($pkgLines -join "`n")
     $MessageIcon = "Information"
 
     $confirm = Show-WinUtilMessage -Message $Messageboxbody -Title $MessageboxTitle -Button $ButtonType -Icon $MessageIcon
@@ -53,7 +61,11 @@
         Write-WinUtilLog -Component "Uninstall" -Message "Uninstall package manager split: winget=$(@($packagesWinget).Count), choco=$(@($packagesChoco).Count), scoop=$(@($packagesScoop).Count)"
 
         if ($packagesWinget -contains "Microsoft.Edge") {
-            New-Item -Path "$Env:SystemRoot\SystemApps\Microsoft.MicrosoftEdge_8wekyb3d8bbwe\MicrosoftEdge.exe" -Force | Out-Null
+            try {
+                New-Item -Path "$Env:SystemRoot\SystemApps\Microsoft.MicrosoftEdge_8wekyb3d8bbwe\MicrosoftEdge.exe" -Force -ErrorAction SilentlyContinue | Out-Null
+            } catch {
+                Write-WinUtilLog -Level "DEBUG" -Component "Uninstall" -Message "Edge dummy dosya olusturulamadi (TrustedInstaller): $($_.Exception.Message)"
+            }
         }
 
         $results = @()

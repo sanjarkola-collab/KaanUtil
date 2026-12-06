@@ -119,6 +119,8 @@
     $sync.UIDispatchDelegate = [System.Func[object, object]]{
         param($Work)
 
+        [System.Threading.Thread]::CurrentThread.CurrentCulture = [System.Globalization.CultureInfo]::InvariantCulture
+        [System.Threading.Thread]::CurrentThread.CurrentUICulture = [System.Globalization.CultureInfo]::InvariantCulture
         try {
             $body = [scriptblock]::Create($Work.Body)
             $parameters = $Work.Parameters
@@ -182,7 +184,7 @@
 
     # Progress bar in taskbaritem > Set-WinUtilProgressbar
     $sync["Form"].TaskbarItemInfo = New-Object System.Windows.Shell.TaskbarItemInfo
-    Set-WinUtilTaskbaritem -state "None"
+    Set-WinUtilTaskbarItem -state "None"
 
     # Wired before the window is shown, so work queued during startup already knows to stand
     # aside for anything the user does
@@ -402,7 +404,9 @@
             try { Start-WinUtilToggleStatusPrefetch -AfterTabBuilds } catch { Write-WinUtilErrorRecord -ErrorRecord $_ -Component "UI" -Context "Toggle status prefetch" }
         }
         $sync["Form"].Dispatcher.BeginInvoke([System.Windows.Threading.DispatcherPriority]::Background, [action]{
-            Set-WinUtilTaskbaritem -overlay "logo"
+            [System.Threading.Thread]::CurrentThread.CurrentCulture = [System.Globalization.CultureInfo]::InvariantCulture
+            [System.Threading.Thread]::CurrentThread.CurrentUICulture = [System.Globalization.CultureInfo]::InvariantCulture
+            Set-WinUtilTaskbarItem -overlay "logo"
         }) | Out-Null
         # Rounded native frame & Mica backdrop; compiles its DWM declaration once, so after the first paint
         $sync["Form"].Dispatcher.BeginInvoke([System.Windows.Threading.DispatcherPriority]::Background, [action]{
@@ -548,7 +552,9 @@
     }
 
     $sync["Form"].Add_Activated({
-        Set-WinUtilTaskbaritem -overlay "logo"
+        [System.Threading.Thread]::CurrentThread.CurrentCulture = [System.Globalization.CultureInfo]::InvariantCulture
+        [System.Threading.Thread]::CurrentThread.CurrentUICulture = [System.Globalization.CultureInfo]::InvariantCulture
+        Set-WinUtilTaskbarItem -overlay "logo"
     })
 
     $sync["ThemeButton"].Add_Click({

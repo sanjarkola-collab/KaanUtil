@@ -120,4 +120,4 @@
     }
 }
 
-Set-Alias -Name 'Set-WinUtilTaskbaritem' -Value 'Set-WinUtilTaskbarItem'
+Set-Alias -Name 'Set-WinUtilTaskbaritem' -Value 'Set-WinUtilTaskbarItem' -Scope Global -ErrorAction SilentlyContinue

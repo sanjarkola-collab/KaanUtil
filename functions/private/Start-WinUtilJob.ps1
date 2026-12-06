@@ -139,65 +139,21 @@
         $global:WinUtilJobWarningCount = 0
 
         $jobClock = [System.Diagnostics.Stopwatch]::StartNew()
-        try {
-            $body = [scriptblock]::Create($JobBody)
+        $slotReleased = $false
+        $releaseSlotOnce = {
+            if ($slotReleased) { return }
+            $slotReleased = $true
 
-            # A worker's warning and error streams buffer on a PowerShell object nobody reads.
-            # Merging them into the output stream is what gets them to the log.
-            & $body @JobParameters 2>&1 3>&1 | ForEach-Object {
-                if ($_ -is [System.Management.Automation.WarningRecord]) {
-                    $global:WinUtilJobWarningCount++
-                    Write-WinUtilLog -Level "WARN" -Component $JobName -Message $_.Message
-                } elseif ($_ -is [System.Management.Automation.ErrorRecord]) {
-                    Write-WinUtilErrorRecord -ErrorRecord $_ -Component $JobName -Context "Non-terminating error"
-                }
-            }
-
-            $jobClock.Stop()
-
-            # A step can fail without throwing, for example a registry write refused by policy.
-            # The counter belongs to this worker runspace, so unrelated UI errors cannot change
-            # this job's result while it is running.
-            $newErrors = $global:WinUtilJobErrorCount
-            $newWarnings = $global:WinUtilJobWarningCount
-            if ($newErrors -gt 0) {
-                Write-WinUtilLog -Level "WARN" -Component $JobName -Message "$JobName job finished in $($jobClock.ElapsedMilliseconds) ms with $newErrors error(s)."
-                Write-WinUtilJobBanner -Message "$JobLabel $newErrors hata ile bitti, gunluge bakin" -Level "ERROR"
-                Step-WinUtilJob -Status "$JobName $newErrors hata ile bitti" -Percent 100 -State "Paused" -Overlay "warning"
-            } elseif ($newWarnings -gt 0) {
-                Write-WinUtilLog -Level "WARN" -Component $JobName -Message "$JobName job finished in $($jobClock.ElapsedMilliseconds) ms with $newWarnings warning(s)."
-                Write-WinUtilJobBanner -Message "$JobLabel $newWarnings uyari ile bitti, gunluge bakin"
-                Step-WinUtilJob -Status "$JobName $newWarnings uyari ile bitti" -Percent 100 -State "Paused" -Overlay "warning"
-            } else {
-                Write-WinUtilLog -Component $JobName -Message "$JobName job finished in $($jobClock.ElapsedMilliseconds) ms."
-                Write-WinUtilJobBanner -Message "$JobLabel tamamlandi"
-                Step-WinUtilJob -Status "$JobName tamamlandi" -Percent 100 -State "None" -Overlay "checkmark"
-            }
-        } catch {
-            $jobClock.Stop()
-            # A leaf that logs before rethrowing marks that exact exception. Preserve the outer
-            # context and stack without counting it twice; unrelated earlier errors do not qualify.
-            $errorAlreadyReported = $_.Exception.Data["WinUtilErrorReported"] -eq $true
-            Write-WinUtilErrorRecord -ErrorRecord $_ -Component $JobName -Context "$JobName failed after $($jobClock.ElapsedMilliseconds) ms" -DetailOnly:$errorAlreadyReported
-            Write-WinUtilJobBanner -Message "$JobLabel basarisiz: $($_.Exception.Message)" -Level "ERROR"
-            Step-WinUtilJob -Status "$JobName basarisiz" -Percent 100 -State "Error" -Overlay "warning"
-        } finally {
             $jobResult = [pscustomobject]@{
                 Token = $JobToken
                 Errors = $global:WinUtilJobErrorCount
                 Warnings = $global:WinUtilJobWarningCount
             }
 
-            # Pool runspaces are reused, so leaving this set would make the next piece of
-            # background work on this runspace believe it is a job worker
             $global:WinUtilIsJobWorker = $false
             $global:WinUtilJobErrorCount = 0
             $global:WinUtilJobWarningCount = 0
 
-            Write-WinUtilTimingSummary -Scope $JobName -TotalMilliseconds $jobClock.ElapsedMilliseconds -StartIndex $TimingStartIndex
-
-            # A worker the watchdog cut off can reach here after the next job claimed the slot,
-            # and everything below releases shared state.
             $stillOwns = $false
             [System.Threading.Monitor]::Enter($sync.SyncRoot)
             try {
@@ -225,13 +181,62 @@
                 } catch {
                     Write-WinUtilLog -Level "WARN" -Component $JobName -Message "Could not restore the app list after $JobName finished: $($_.Exception.Message)"
                 } finally {
-                    # Dispatcher shutdown can race the alive check and abort the restore call.
-                    # The worker is still finished, so its slot must always be released.
                     $null = Clear-WinUtilActiveJob -Token $JobToken
                 }
             } else {
                 Write-WinUtilLog -Level "WARN" -Component $JobName -Message "$JobName unwound after another job had started; leaving its state alone."
             }
+        }
+        try {
+            $body = [scriptblock]::Create($JobBody)
+
+            # A worker's warning and error streams buffer on a PowerShell object nobody reads.
+            # Merging them into the output stream is what gets them to the log.
+            & $body @JobParameters 2>&1 3>&1 | ForEach-Object {
+                if ($_ -is [System.Management.Automation.WarningRecord]) {
+                    $global:WinUtilJobWarningCount++
+                    Write-WinUtilLog -Level "WARN" -Component $JobName -Message $_.Message
+                } elseif ($_ -is [System.Management.Automation.ErrorRecord]) {
+                    Write-WinUtilErrorRecord -ErrorRecord $_ -Component $JobName -Context "Non-terminating error"
+                }
+            }
+
+            $jobClock.Stop()
+
+            # A step can fail without throwing, for example a registry write refused by policy.
+            # The counter belongs to this worker runspace, so unrelated UI errors cannot change
+            # this job's result while it is running.
+            $newErrors = $global:WinUtilJobErrorCount
+            $newWarnings = $global:WinUtilJobWarningCount
+            & $releaseSlotOnce
+            Write-WinUtilTimingSummary -Scope $JobName -TotalMilliseconds $jobClock.ElapsedMilliseconds -StartIndex $TimingStartIndex
+
+            if ($newErrors -gt 0) {
+                Write-WinUtilLog -Level "WARN" -Component $JobName -Message "$JobName job finished in $($jobClock.ElapsedMilliseconds) ms with $newErrors error(s)."
+                Write-WinUtilJobBanner -Message "$JobLabel $newErrors hata ile bitti, gunluge bakin" -Level "ERROR"
+                Step-WinUtilJob -Status "$JobName $newErrors hata ile bitti" -Percent 100 -State "Paused" -Overlay "warning"
+            } elseif ($newWarnings -gt 0) {
+                Write-WinUtilLog -Level "WARN" -Component $JobName -Message "$JobName job finished in $($jobClock.ElapsedMilliseconds) ms with $newWarnings warning(s)."
+                Write-WinUtilJobBanner -Message "$JobLabel $newWarnings uyari ile bitti, gunluge bakin"
+                Step-WinUtilJob -Status "$JobName $newWarnings uyari ile bitti" -Percent 100 -State "Paused" -Overlay "warning"
+            } else {
+                Write-WinUtilLog -Component $JobName -Message "$JobName job finished in $($jobClock.ElapsedMilliseconds) ms."
+                Write-WinUtilJobBanner -Message "$JobLabel tamamlandi"
+                Step-WinUtilJob -Status "$JobName tamamlandi" -Percent 100 -State "None" -Overlay "checkmark"
+            }
+        } catch {
+            $jobClock.Stop()
+            # A leaf that logs before rethrowing marks that exact exception. Preserve the outer
+            # context and stack without counting it twice; unrelated earlier errors do not qualify.
+            $errorAlreadyReported = $_.Exception.Data["WinUtilErrorReported"] -eq $true
+            Write-WinUtilErrorRecord -ErrorRecord $_ -Component $JobName -Context "$JobName failed after $($jobClock.ElapsedMilliseconds) ms" -DetailOnly:$errorAlreadyReported
+            & $releaseSlotOnce
+            Write-WinUtilTimingSummary -Scope $JobName -TotalMilliseconds $jobClock.ElapsedMilliseconds -StartIndex $TimingStartIndex
+            Write-WinUtilJobBanner -Message "$JobLabel basarisiz: $($_.Exception.Message)" -Level "ERROR"
+            Step-WinUtilJob -Status "$JobName basarisiz" -Percent 100 -State "Error" -Overlay "warning"
+        } finally {
+            # Idempotent fallback in case a failure occurred before reaching the completion/catch release.
+            & $releaseSlotOnce
         }
         }
 

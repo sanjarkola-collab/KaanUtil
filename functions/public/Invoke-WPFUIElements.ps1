@@ -135,8 +135,22 @@
 
     }
 
-    # Resolve system profile once per panel render (cached & fail-open)
-    $uiSysProfile = if (Get-Command -Name 'Get-KaanSystemProfile' -ErrorAction SilentlyContinue) {
+    # Resolve system profile once per panel render ONLY if cached, tweakspanel, or any entry has hardware/OS conditions
+    $needsSysProfile = ($targetGridName -eq "tweakspanel") -or
+        ($null -ne $sync -and ($sync -is [System.Collections.IDictionary]) -and $null -ne $sync['KaanSystemProfileCache'])
+    if (-not $needsSysProfile) {
+        foreach ($entryVal in $configHashtable.Values) {
+            if ($null -ne $entryVal.MinBuild -or $null -ne $entryVal.MaxBuild -or
+                $null -ne $entryVal.SupportedEditions -or $null -ne $entryVal.ExcludedEditions -or
+                $null -ne $entryVal.RequiredChassis -or $null -ne $entryVal.RequiredCpuVendors -or
+                $null -ne $entryVal.RequiredGpuVendors -or $null -ne $entryVal.ExcludedCpuTraits -or
+                $null -ne $entryVal.MaxRamGB -or $entryVal.RequiresS3 -eq $true -or $entryVal.RequiresS0 -eq $true) {
+                $needsSysProfile = $true
+                break
+            }
+        }
+    }
+    $uiSysProfile = if ($needsSysProfile -and (Get-Command -Name 'Get-KaanSystemProfile' -ErrorAction SilentlyContinue)) {
         try { Get-KaanSystemProfile } catch { $null }
     } else { $null }
 
@@ -299,7 +313,7 @@
                             # Skip undoing tweaks while an import is restoring toggle states
                             if (-not $sync.ImportInProgress) {
                                 try {
-                                    Invoke-WinUtiltweaks $Sender.name -undo $true
+                                    Invoke-WinUtilTweaks $Sender.name -undo $true
                                 } catch {
                                     Write-WinUtilErrorRecord -ErrorRecord $_ -Component "Tweaks" -Context "Undo tweak $($Sender.name)"
                                 }

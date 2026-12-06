@@ -95,10 +95,10 @@
             }
             $sync.WPFTweaksProgressValue.SetResourceReference([Windows.Controls.Control]::ForegroundProperty, $barColor)
 
-            Set-WinUtilTaskbaritem -state $State
+            Set-WinUtilTaskbarItem -state $State
         }
         if ($HasOverlay) {
-            Set-WinUtilTaskbaritem -overlay $Overlay
+            Set-WinUtilTaskbarItem -overlay $Overlay
         }
     }
 }

@@ -24,7 +24,7 @@
         for ($i = 0; $i -lt $total; $i++) {
             Step-WinUtilJob -Status "Undoing $($Tweaks[$i]) ($($i + 1)/$total)" -Percent ([int](($i / $total) * 100))
             Measure-WinUtilStep -Scope "Undo tweaks" -Name $Tweaks[$i] -ScriptBlock {
-                Invoke-WinUtiltweaks $Tweaks[$i] -undo $true
+                Invoke-WinUtilTweaks $Tweaks[$i] -undo $true
             }
             Step-WinUtilJob -Percent ([int]((($i + 1) / $total) * 100))
         }

@@ -112,10 +112,12 @@
       (Test-KaanTweakOsCompatibility -TweakEntry $e -TweakKey $_).Compatible
     })
 
+    $batchBackupSaved = $false
     if ($compatibleTweaksToBackUp.Count -gt 0 -and (Get-Command -Name 'Save-KaanTweakBackup' -ErrorAction SilentlyContinue)) {
       Step-WinUtilJob -Status "Saving pre-tweak backup" -Percent 0
       try {
-        [void](Save-KaanTweakBackup -TweakKeys $compatibleTweaksToBackUp)
+        $bkpRes = Save-KaanTweakBackup -TweakKeys $compatibleTweaksToBackUp
+        $batchBackupSaved = ($null -ne $bkpRes -and $bkpRes.Success -eq $true)
       } catch {
         Write-WinUtilLog -Level "WARN" -Component "Backup" -Message "Pre-tweak backup failed: $($_.Exception.Message)"
       }
@@ -147,7 +149,16 @@
     $skippedCount = 0
     $failedCount = 0
     $hasCompat = $null -ne (Get-Command -Name 'Test-KaanTweakOsCompatibility' -ErrorAction SilentlyContinue)
+    $batchTx = $null
+    if ($batchBackupSaved -and (Get-Command -Name 'Start-KaanRevertTransaction' -ErrorAction SilentlyContinue)) {
+      try {
+        $batchTx = Start-KaanRevertTransaction -Name "TweaksBatch"
+      } catch {
+        $batchTx = $null
+      }
+    }
 
+    try {
     foreach ($tweak in $tweaksToRun) {
       Step-WinUtilJob -Status "Applying $tweak ($($completedSteps + 1)/$totalSteps)" -Percent ([int](($completedSteps / $totalSteps) * 100))
 
@@ -184,6 +195,15 @@
 
       $completedSteps++
       Step-WinUtilJob -Percent ([int](($completedSteps / $totalSteps) * 100))
+    }
+    } finally {
+      if ($null -ne $batchTx -and (Get-Command -Name 'Complete-KaanRevertTransaction' -ErrorAction SilentlyContinue)) {
+        try {
+          $null = Complete-KaanRevertTransaction -Transaction $batchTx -Cancel
+        } catch {
+          Write-Verbose $_.Exception.Message
+        }
+      }
     }
 
     if ($null -ne $sync -and ($sync -is [System.Collections.IDictionary])) {

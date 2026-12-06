@@ -9,7 +9,7 @@
 
     @($Packages | ForEach-Object {
         $package = $_
-        $packageName = @($package.Name, $package.Description, $package.winget, $package.choco) |
+        $packageName = @($package.content, $package.Content, $package.Name, $package.Description, $package.winget, $package.choco) |
             Where-Object { -not [string]::IsNullOrWhiteSpace([string]$_) -and $_ -ne "na" } |
             Select-Object -First 1
 

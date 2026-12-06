@@ -201,16 +201,51 @@
                     } catch {
                         Write-Verbose $_.Exception.Message
                     }
-                } elseif (Get-Command -Name 'Get-CimInstance' -ErrorAction SilentlyContinue) {
+                } else {
+                    # Fast CBS OptionalFeatures registry probe first (avoids 3-4s Win32_OptionalFeature CIM scan on UI thread)
+                    $cbsRecallChecked = $false
+                    $cbsKey = $null
                     try {
-                        $recallCim = Get-CimInstance -ClassName 'Win32_OptionalFeature' -Filter "Name='Recall'" -ErrorAction SilentlyContinue
-                        foreach ($rc in @($recallCim)) {
-                            if ($null -ne $rc -and $null -ne $rc.PSObject.Properties['InstallState'] -and $null -ne $rc.InstallState -and ([int]$rc.InstallState -eq 1)) {
+                        $cbsKey = [Microsoft.Win32.Registry]::LocalMachine.OpenSubKey('SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\Notifications\OptionalFeatures\Recall', $false)
+                        if ($null -ne $cbsKey) {
+                            $cbsRecallChecked = $true
+                            $selVal = $cbsKey.GetValue('Selection', $null)
+                            if ($null -ne $selVal -and [int]$selVal -eq 1) {
                                 return 'NotApplied'
                             }
                         }
                     } catch {
                         Write-Verbose $_.Exception.Message
+                    } finally {
+                        if ($null -ne $cbsKey) { $cbsKey.Close() }
+                    }
+                    if (-not $cbsRecallChecked) {
+                        $recallPolicyKey = $null
+                        try {
+                            $recallPolicyKey = [Microsoft.Win32.Registry]::LocalMachine.OpenSubKey('SOFTWARE\Policies\Microsoft\Windows\WindowsAI', $false)
+                            if ($null -ne $recallPolicyKey) {
+                                $allowRec = $recallPolicyKey.GetValue('AllowRecallEnablement', $null)
+                                if ($null -ne $allowRec -and [int]$allowRec -eq 0) {
+                                    $cbsRecallChecked = $true
+                                }
+                            }
+                        } catch {
+                            Write-Verbose $_.Exception.Message
+                        } finally {
+                            if ($null -ne $recallPolicyKey) { $recallPolicyKey.Close() }
+                        }
+                    }
+                    if (-not $cbsRecallChecked -and (Get-Command -Name 'Get-CimInstance' -ErrorAction SilentlyContinue)) {
+                        try {
+                            $recallCim = Get-CimInstance -ClassName 'Win32_OptionalFeature' -Filter "Name='Recall'" -ErrorAction SilentlyContinue
+                            foreach ($rc in @($recallCim)) {
+                                if ($null -ne $rc -and $null -ne $rc.PSObject.Properties['InstallState'] -and $null -ne $rc.InstallState -and ([int]$rc.InstallState -eq 1)) {
+                                    return 'NotApplied'
+                                }
+                            }
+                        } catch {
+                            Write-Verbose $_.Exception.Message
+                        }
                     }
                 }
 

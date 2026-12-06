@@ -65,6 +65,9 @@
         $priority = $thread.Priority
         $thread.Priority = [System.Threading.ThreadPriority]::BelowNormal
         try {
+            if (Get-Command -Name 'Get-KaanSystemProfile' -ErrorAction SilentlyContinue) {
+                try { [void](Get-KaanSystemProfile) } catch { Write-Verbose $_.Exception.Message }
+            }
             $states = @{}
             foreach ($toggleKey in $ToggleKeys) {
                 # A value that cannot be read is left out; the interface reads that toggle itself

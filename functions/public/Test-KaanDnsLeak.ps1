@@ -86,7 +86,8 @@
     if (-not $res -or $res.Count -eq 0) {
         try {
             if (-not $Json) { Write-Host "  * dnsleaktest.com yanitsiz; bash.ws motoruna geciliyor..." -ForegroundColor DarkYellow }
-            $bashId = (Invoke-RestMethod -Uri "https://bash.ws/id" -TimeoutSec 6).Trim()
+            $bashRaw = Invoke-RestMethod -Uri "https://bash.ws/id" -TimeoutSec 6
+            $bashId = if ($null -ne $bashRaw) { ([string]$bashRaw).Trim() } else { "" }
             if (-not [string]::IsNullOrWhiteSpace($bashId)) {
                 1..$testCount | ForEach-Object {
                     try { $null = [System.Net.Dns]::GetHostAddresses("$($_).$bashId.bash.ws") } catch { Write-Verbose "Beklenen NXDOMAIN ($($_).$bashId.bash.ws): $($_.Exception.Message)" }
@@ -110,6 +111,7 @@
     }
 
     if ($Json) {
+        if ($null -eq $res) { return "[]" }
         return ($res | ConvertTo-Json -Depth 5)
     }
 
@@ -132,7 +134,8 @@
         $ip = $server.ip_address
         $hostName = if ($server.hostname -and $server.hostname -ne "None") { $server.hostname } else { "No PTR" }
         $isp = $server.isp
-        $location = "$($server.city), $($server.country)"
+        $locParts = @($server.city, $server.country) | Where-Object { -not [string]::IsNullOrWhiteSpace([string]$_) }
+        $location = if ($locParts.Count -gt 0) { $locParts -join ", " } else { "-" }
         Write-Host ("  {0,-18} {1,-30} {2,-25} {3}" -f $ip, $hostName, $isp, $location) -ForegroundColor Cyan
     }
 

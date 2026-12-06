@@ -39,7 +39,10 @@
     }
 
     # The per-app popup calls this directly, past the Invoke-WPFButton DryRun plan
-    if (Test-KaanDryRunBlocked -Action "Install" -Detail ("kurulacak uygulamalar: " + (@($PackagesToInstall | ForEach-Object { $_.Name }) -join ", "))) {
+    $dryRunPkgNames = @($PackagesToInstall | ForEach-Object {
+        if ($_.content) { $_.content } elseif ($_.Content) { $_.Content } elseif ($_.Name) { $_.Name } else { $_.winget }
+    })
+    if (Test-KaanDryRunBlocked -Action "Install" -Detail ("kurulacak uygulamalar: " + ($dryRunPkgNames -join ", "))) {
         return
     }
 
