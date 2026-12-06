@@ -2281,22 +2281,27 @@
                     </ScrollViewer>
                     <!-- Action bar -->
                     <Border Grid.Row="1" Background="{DynamicResource CardBackgroundColor}" BorderBrush="{DynamicResource CardBorderColor}" BorderThickness="1"
-                            CornerRadius="{DynamicResource CardCornerRadius}" HorizontalAlignment="Stretch" Padding="12,8,12,8" Margin="10,2,10,8">
-                        <DockPanel LastChildFill="True">
-                            <WrapPanel DockPanel.Dock="Right" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-                                <Button Name="WPFRestoreTweakBackup" Content="Yedeği Geri Yükle" Margin="4,2,4,2" Width="Auto" MinWidth="125" Height="{DynamicResource ButtonHeight}"
+                            CornerRadius="{DynamicResource CardCornerRadius}" HorizontalAlignment="Stretch" Padding="14,8,14,8" Margin="10,2,10,8">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+                            <TextBlock Grid.Row="0" VerticalAlignment="Center" TextWrapping="Wrap" Background="Transparent" Foreground="{DynamicResource MutedForegroundColor}"
+                                       FontSize="{DynamicResource BadgeFontSize}"
+                                       Text="Onay kutularını işaretleyip uygulayın; anahtar (aç/kapa) ayarları tıklandığı anda uygulanır."/>
+                            <WrapPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,6,0,0">
+                                <Button Name="WPFRestoreTweakBackup" Content="Yedeği Geri Yükle" Margin="4,2,4,2" Padding="12,0" Width="Auto" MinWidth="120" Height="{DynamicResource ButtonHeight}"
                                         ToolTip="Tweakleri uygulamadan hemen önce otomatik alınan son kayıt defteri/servis yedeğini doğrulayıp geri yükler."/>
-                                <Button Name="WPFPreviewTweaks" Content="Önizle / Analiz Et" Margin="4,2,4,2" Width="Auto" MinWidth="125" Height="{DynamicResource ButtonHeight}"
+                                <Button Name="WPFPreviewTweaks" Content="Önizle / Analiz Et" Margin="4,2,4,2" Padding="12,0" Width="Auto" MinWidth="120" Height="{DynamicResource ButtonHeight}"
                                         ToolTip="Seçili ayarların sistemdeki mevcut durumunu tarar ve uygulanacak değişikliklerin önizlemesini gösterir (salt okunur)."/>
-                                <Button Name="WPFUndoall" Content="Seçilenleri Geri Al" Margin="4,2,4,2" Width="Auto" MinWidth="135" Height="{DynamicResource ButtonHeight}"
+                                <Border Width="1" Height="18" Margin="6,0,6,0" VerticalAlignment="Center" Background="{DynamicResource CardBorderColor}"/>
+                                <Button Name="WPFUndoall" Content="Seçilenleri Geri Al" Margin="4,2,4,2" Padding="12,0" Width="Auto" MinWidth="130" Height="{DynamicResource ButtonHeight}"
                                         ToolTip="Seçili ayarları önceki değerlerine döndürür."/>
-                                <Button Name="WPFTweaksbutton" Content="Tweakleri Uygula" Margin="4,2,0,2" Width="Auto" MinWidth="135" Height="{DynamicResource ButtonHeight}"
+                                <Button Name="WPFTweaksbutton" Content="Tweakleri Uygula" Margin="4,2,0,2" Padding="14,0" Width="Auto" MinWidth="135" Height="{DynamicResource ButtonHeight}"
                                         Style="{StaticResource KaanPrimaryButtonStyle}" ToolTip="Seçili ayarları sisteme uygular."/>
                             </WrapPanel>
-                            <TextBlock VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Background="Transparent" Foreground="{DynamicResource MutedForegroundColor}"
-                                       Text="Onay kutularını işaretleyip uygulayın; anahtar (aç/kapa) ayarları tıklandığı anda uygulanır."
-                                       ToolTip="Onay kutularını işaretleyip uygulayın; anahtar (aç/kapa) ayarları tıklandığı anda uygulanır."/>
-                        </DockPanel>
+                        </Grid>
                     </Border>
                 </Grid>
             </TabItem>
@@ -3004,26 +3009,30 @@
                     <TextBlock Grid.Row="2" Name="WPFKaanConfigEmpty" Visibility="Collapsed" IsHitTestVisible="False" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,40,0,0"
                                Text="Aramanızla eşleşen öğe yok." Background="Transparent" Foreground="{DynamicResource MutedForegroundColor}"/>
 
-                    <Border Grid.Row="3" Margin="8,6,8,8" Padding="14,8,10,8" CornerRadius="{DynamicResource CardCornerRadius}" BorderThickness="1"
+                    <Border Grid.Row="3" Margin="8,6,8,8" Padding="14,8,14,8" CornerRadius="{DynamicResource CardCornerRadius}" BorderThickness="1"
                             Background="{DynamicResource CardBackgroundColor}" BorderBrush="{DynamicResource CardBorderColor}">
                         <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="Auto"/>
-                            </Grid.ColumnDefinitions>
-                            <DockPanel Grid.Column="0" LastChildFill="True" VerticalAlignment="Center">
-                                <TextBlock Name="WPFKaanConfigSelectedCount" DockPanel.Dock="Left" Text="0 öğe seçili" FontWeight="SemiBold" VerticalAlignment="Center" Background="Transparent" Foreground="{DynamicResource MainForegroundColor}"/>
-                                <TextBlock Text="Onay kutularını seçip uygulayın; düğmeler ve anahtar tıklanınca hemen çalışır." Margin="12,0,8,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip="Onay kutularını seçip uygulayın; düğmeler ve anahtar tıklanınca hemen çalışır."
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+                            <DockPanel Grid.Row="0" LastChildFill="True" VerticalAlignment="Center">
+                                <TextBlock Name="WPFKaanConfigSelectedCount" DockPanel.Dock="Left" Text="0 öğe seçili" FontWeight="SemiBold"
+                                           VerticalAlignment="Center" Background="Transparent" Foreground="{DynamicResource AccentNeonColor}"/>
+                                <TextBlock Text="Onay kutularını seçip uygulayın; düğmeler ve anahtar tıklanınca hemen çalışır." Margin="12,0,0,0" VerticalAlignment="Center"
+                                           FontSize="{DynamicResource BadgeFontSize}" TextTrimming="CharacterEllipsis"
+                                           ToolTip="Onay kutularını seçip uygulayın; düğmeler ve anahtar tıklanınca hemen çalışır."
                                            Background="Transparent" Foreground="{DynamicResource MutedForegroundColor}"/>
                             </DockPanel>
-                            <WrapPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                            <WrapPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,6,0,0">
                                 <Button Name="WPFKaanConfigPresetStandard" Content="Standart" Width="Auto" MinWidth="76" Padding="10,0" Margin="3,2" ToolTip="preset.json'daki Standart listesinin bu sekmedeki öğelerini seçer; sistemi değiştirmez."/>
                                 <Button Name="WPFKaanConfigPresetMinimal" Content="Minimal" Width="Auto" MinWidth="72" Padding="10,0" Margin="3,2" ToolTip="preset.json'daki Minimal listesinin bu sekmedeki öğelerini seçer; sistemi değiştirmez."/>
                                 <Button Name="WPFKaanConfigPresetAdvanced" Content="Gelişmiş" Width="Auto" MinWidth="76" Padding="10,0" Margin="3,2" ToolTip="preset.json'daki Gelişmiş listesinin bu sekmedeki öğelerini seçer; sistemi değiştirmez."/>
                                 <Button Name="WPFKaanConfigSelectAll" Content="Tümünü Seç" Width="Auto" MinWidth="88" Padding="10,0" Margin="3,2" ToolTip="Bu sekmedeki, birbirini dışlamayan tüm yapılandırma öğelerini seçer (DPI profilleri, DNS ve Sysmon gibi 'birini seç' grupları hariç); sistemi değiştirmez."/>
                                 <Button Name="WPFKaanConfigClear" Content="Temizle" Width="Auto" MinWidth="72" Padding="10,0" Margin="3,2" ToolTip="Bu sekmedeki seçimi kaldırır; sistemi değiştirmez."/>
-                                <Button Name="WPFKaanConfigUndoSelected" Content="Seçilenleri Geri Al" Width="Auto" MinWidth="130" Padding="10,0" Margin="3,2" ToolTip="Seçili ağ ve güvenlik öğelerini geri alır; geri alması olmayanlar atlanır."/>
-                                <Button Name="WPFKaanConfigApplySelected" Content="Seçilenleri Uygula" Width="Auto" MinWidth="130" Padding="10,0" Margin="3,2,0,2" Style="{StaticResource KaanPrimaryButtonStyle}"/>
+                                <Border Width="1" Height="18" Margin="6,0,6,0" VerticalAlignment="Center" Background="{DynamicResource CardBorderColor}"/>
+                                <Button Name="WPFKaanConfigUndoSelected" Content="Seçilenleri Geri Al" Width="Auto" MinWidth="128" Padding="12,0" Margin="3,2" ToolTip="Seçili ağ ve güvenlik öğelerini geri alır; geri alması olmayanlar atlanır."/>
+                                <Button Name="WPFKaanConfigApplySelected" Content="Seçilenleri Uygula" Width="Auto" MinWidth="132" Padding="14,0" Margin="3,2,0,2" Style="{StaticResource KaanPrimaryButtonStyle}"/>
                             </WrapPanel>
                         </Grid>
                     </Border>
@@ -3063,7 +3072,7 @@
                                                   ToolTip="Sistemde zaten uygulanmış olan öğeleri listeden gizler." AutomationProperties.Name="Uygulanmışları Gizle"/>
                                 </WrapPanel>
                             </StackPanel>
-                            <Button Grid.Column="1" Name="WPFKaanTweaksInstallProfile" Content="PowerShell Profilini Yükle" MinWidth="190" Margin="0,0,0,0" VerticalAlignment="Center" ToolTip="KaanUtil gelişmiş PowerShell profilini (assets\KaanProfile.ps1) sisteme yükler."/>
+                            <Button Grid.Column="1" Name="WPFKaanTweaksInstallProfile" Content="PowerShell Profilini Yükle" Width="Auto" MinWidth="150" Padding="12,0" Margin="0,0,0,0" VerticalAlignment="Center" ToolTip="KaanUtil gelişmiş PowerShell profilini (assets\KaanProfile.ps1) sisteme yükler."/>
                         </Grid>
                     </Border>
 
@@ -3074,26 +3083,30 @@
                     <TextBlock Grid.Row="1" Name="WPFKaanTweaksEmpty" Visibility="Collapsed" IsHitTestVisible="False" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,40,0,0"
                                Text="Aramanızla eşleşen öğe yok." Background="Transparent" Foreground="{DynamicResource MutedForegroundColor}"/>
 
-                    <Border Grid.Row="2" Margin="8,6,8,8" Padding="14,8,10,8" CornerRadius="{DynamicResource CardCornerRadius}" BorderThickness="1"
+                    <Border Grid.Row="2" Margin="8,6,8,8" Padding="14,8,14,8" CornerRadius="{DynamicResource CardCornerRadius}" BorderThickness="1"
                             Background="{DynamicResource CardBackgroundColor}" BorderBrush="{DynamicResource CardBorderColor}">
                         <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="Auto"/>
-                            </Grid.ColumnDefinitions>
-                            <DockPanel Grid.Column="0" LastChildFill="True" VerticalAlignment="Center">
-                                <TextBlock Name="WPFKaanTweaksSelectedCount" DockPanel.Dock="Left" Text="0 öğe seçili" FontWeight="SemiBold" VerticalAlignment="Center" Background="Transparent" Foreground="{DynamicResource MainForegroundColor}"/>
-                                <TextBlock Text="'✓ Uygulandı' kayıt defteri ve servis durumundan okunur; her dönüşte yenilenir." Margin="12,0,8,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip="'✓ Uygulandı' kayıt defteri ve servis durumundan okunur; her dönüşte yenilenir."
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+                            <DockPanel Grid.Row="0" LastChildFill="True" VerticalAlignment="Center">
+                                <TextBlock Name="WPFKaanTweaksSelectedCount" DockPanel.Dock="Left" Text="0 öğe seçili" FontWeight="SemiBold"
+                                           VerticalAlignment="Center" Background="Transparent" Foreground="{DynamicResource AccentNeonColor}"/>
+                                <TextBlock Text="'✓ Uygulandı' kayıt defteri ve servis durumundan okunur; her dönüşte yenilenir." Margin="12,0,0,0" VerticalAlignment="Center"
+                                           FontSize="{DynamicResource BadgeFontSize}" TextTrimming="CharacterEllipsis"
+                                           ToolTip="'✓ Uygulandı' kayıt defteri ve servis durumundan okunur; her dönüşte yenilenir."
                                            Background="Transparent" Foreground="{DynamicResource MutedForegroundColor}"/>
                             </DockPanel>
-                            <WrapPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                            <WrapPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,6,0,0">
                                 <Button Name="WPFKaanTweaksPresetStandard" Content="Standart" Width="Auto" MinWidth="76" Padding="10,0" Margin="3,2" ToolTip="preset.json'daki Standart listesinin bu sekmedeki öğelerini seçer; sistemi değiştirmez."/>
                                 <Button Name="WPFKaanTweaksPresetMinimal" Content="Minimal" Width="Auto" MinWidth="72" Padding="10,0" Margin="3,2" ToolTip="preset.json'daki Minimal listesinin bu sekmedeki öğelerini seçer; sistemi değiştirmez."/>
                                 <Button Name="WPFKaanTweaksPresetAdvanced" Content="Gelişmiş" Width="Auto" MinWidth="76" Padding="10,0" Margin="3,2" ToolTip="preset.json'daki Gelişmiş listesinin bu sekmedeki öğelerini seçer; sistemi değiştirmez."/>
                                 <Button Name="WPFKaanTweaksSelectAll" Content="Tümünü Seç" Width="Auto" MinWidth="88" Padding="10,0" Margin="3,2" ToolTip="Bu sekmedeki tüm ince ayar öğelerini seçer; sistemi değiştirmez."/>
                                 <Button Name="WPFKaanTweaksClear" Content="Temizle" Width="Auto" MinWidth="72" Padding="10,0" Margin="3,2" ToolTip="Bu sekmedeki seçimi kaldırır; sistemi değiştirmez."/>
-                                <Button Name="WPFKaanTweaksUndoSelected" Content="Seçilenleri Geri Al" Width="Auto" MinWidth="130" Padding="10,0" Margin="3,2" ToolTip="Seçili ileri optimizasyon öğelerini önceki hallerine döndürür."/>
-                                <Button Name="WPFKaanTweaksApplySelected" Content="Seçilenleri Uygula" Width="Auto" MinWidth="130" Padding="10,0" Margin="3,2,0,2" Style="{StaticResource KaanPrimaryButtonStyle}"/>
+                                <Border Width="1" Height="18" Margin="6,0,6,0" VerticalAlignment="Center" Background="{DynamicResource CardBorderColor}"/>
+                                <Button Name="WPFKaanTweaksUndoSelected" Content="Seçilenleri Geri Al" Width="Auto" MinWidth="128" Padding="12,0" Margin="3,2" ToolTip="Seçili ileri optimizasyon öğelerini önceki hallerine döndürür."/>
+                                <Button Name="WPFKaanTweaksApplySelected" Content="Seçilenleri Uygula" Width="Auto" MinWidth="132" Padding="14,0" Margin="3,2,0,2" Style="{StaticResource KaanPrimaryButtonStyle}"/>
                             </WrapPanel>
                         </Grid>
                     </Border>
@@ -3209,8 +3222,11 @@
                             </Style>
                         </StackPanel.Style>
                         <Border Style="{StaticResource StatusBarSeparatorStyle}"/>
-                        <TextBlock Text="Deneme kipi" FontSize="{DynamicResource BadgeFontSize}" FontWeight="SemiBold" VerticalAlignment="Center"
-                                   Background="Transparent" Foreground="{DynamicResource WarningGlowColor}"/>
+                        <Border Background="{DynamicResource InfoBarWarningBackgroundColor}" BorderBrush="{DynamicResource InfoBarWarningBorderColor}" BorderThickness="1"
+                                CornerRadius="5" Padding="6,1,6,1" VerticalAlignment="Center">
+                            <TextBlock Text="Deneme kipi" FontSize="{DynamicResource BadgeFontSize}" FontWeight="SemiBold" VerticalAlignment="Center"
+                                       Background="Transparent" Foreground="{DynamicResource WarningGlowColor}"/>
+                        </Border>
                     </StackPanel>
                 </StackPanel>
             </DockPanel>

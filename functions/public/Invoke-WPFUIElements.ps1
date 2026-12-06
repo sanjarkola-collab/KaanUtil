@@ -156,8 +156,8 @@
     $uiSysProfile = if ($needsSysProfile -and $hasSysProfileFn) {
         try { Get-KaanSystemProfile } catch { $null }
     } else { $null }
-    $tweakStatePrefetch = if ($targetGridName -eq "tweakspanel" -and $null -ne $sync -and ($sync -is [System.Collections.IDictionary]) -and $sync['TweakCurrentStatePrefetch'] -is [System.Collections.IDictionary]) {
-        $sync['TweakCurrentStatePrefetch']
+    $tweakStatePrefetch = if ($targetGridName -eq "tweakspanel" -and $null -ne $sync -and ($sync -is [System.Collections.IDictionary]) -and $sync['ToggleStatusPrefetch'] -is [System.Collections.IDictionary] -and $sync['ToggleStatusPrefetch']['__TweakCurrentStates'] -is [System.Collections.IDictionary]) {
+        $sync['ToggleStatusPrefetch']['__TweakCurrentStates']
     } else { $null }
 
     # Initialize panel count

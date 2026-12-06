@@ -40,7 +40,7 @@
     # the time its next step looks, so it never waits on itself.
     Start-WinUtilBackgroundQueue -Name "TabWarmup" -Queue $pending -DeferWhile {
         ($null -ne $sync.TabBuildState -and @($sync.TabBuildState.Values) -contains 'Building') -or
-        ($sync.ToggleStatusPrefetchRunning -eq $true)
+        ($sync.ToggleStatusPrefetchStarted -eq $true -and $null -eq $sync.ToggleStatusPrefetch)
     } -Step {
         param($Tab)
 

@@ -59,7 +59,6 @@
         return
     }
     $sync.ToggleStatusPrefetchStarted = $true
-    $sync.ToggleStatusPrefetchRunning = $true
 
     $null = Invoke-WPFRunspace -ParameterList @(
         ('ToggleKeys', $toggleKeys),
@@ -87,7 +86,6 @@
                     Write-KaanUiLog -Level DEBUG -Component "Prefetch" -Message "Suppressed error: $($_.Exception.Message)"
                 }
             }
-            $sync.ToggleStatusPrefetch = [hashtable]::Synchronized($states)
 
             if (Test-Path -LiteralPath 'Function:\Get-KaanTweakCurrentState') {
                 $tweakStates = @{}
@@ -101,10 +99,13 @@
                         Write-KaanUiLog -Level DEBUG -Component "Prefetch" -Message "Tweak state prefetch error ($tweakKey): $($_.Exception.Message)"
                     }
                 }
-                $sync.TweakCurrentStatePrefetch = [hashtable]::Synchronized($tweakStates)
+                $states['__TweakCurrentStates'] = [hashtable]::Synchronized($tweakStates)
             }
+            $sync.ToggleStatusPrefetch = [hashtable]::Synchronized($states)
         } finally {
-            $sync.ToggleStatusPrefetchRunning = $false
+            if ($null -eq $sync.ToggleStatusPrefetch) {
+                $sync.ToggleStatusPrefetch = [hashtable]::Synchronized(@{})
+            }
             $thread.Priority = $priority
         }
     }
