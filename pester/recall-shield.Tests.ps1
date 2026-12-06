@@ -127,7 +127,7 @@ Describe "Recall Shield" {
         Invoke-KaanRecallShield | Should -BeTrue
 
         $script:svcStatus['WSAIFabricSvc'] | Should -Be 'Stopped'
-        $script:svcStartup['WSAIFabricSvc'] | Should -Be 'Disabled'
+        $script:svcStartup['WSAIFabricSvc'] | Should -Be 'Manual'
         $script:dismState | Should -Be 'Disabled'
 
         Undo-KaanRecallShield | Should -BeTrue

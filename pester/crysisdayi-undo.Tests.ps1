@@ -77,11 +77,11 @@ Describe "Undo-KaanCrysisDayiBatch" {
         Mock Test-KaanTimerBcdRecord { $true }
     }
 
-    It "undoes the seven steps in reverse order and passes DryRun to every one" {
+    It "undoes the remaining steps in reverse order and passes DryRun to every one" {
         Undo-KaanCrysisDayiBatch -DryRun | Should -BeTrue
         $script:order | Should -Be @(
             "PowerPlan:True", "CpuParking:True", "VpnGuard:True", "GoodbyeDpi:True",
-            "Tweak-DisableWidgets:True", "Tweak-DisableBingSearch:True", "Tweak-DisableWin11Ads:True", "Tweak-DisableTelemetry:True",
+            "Tweak-DisableWin11Ads:True", "Tweak-DisableTelemetry:True",
             "AiDebloat:True", "Asr:True", "Hosts:True:True", "Dns:True",
             "TimerBcd:True", "Tcp:True:True", "Nic:True:True", "Gaming:True"
         )

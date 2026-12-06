@@ -72,8 +72,8 @@ BeforeAll {
 
                 $sync.selectedCrysisTweaks.Add("WPFTweaksGameDVR")
                 # The same call Initialize-WinUtilTabContent makes: the plain column renderer
-                Invoke-WPFUIElements -configVariable $sync.configs.crysistweaks -targetGridName "crysistweakspanel" -columncount 2 -SortByOrder
-                Invoke-WPFUIElements -configVariable $sync.configs.crysisconfig -targetGridName "crysisconfigpanel" -columncount 2 -SortByOrder
+                Invoke-WPFUIElements -configVariable $sync.configs.crysistweaks -targetGridName "kaantweakspanel" -columncount 2 -SortByOrder
+                Invoke-WPFUIElements -configVariable $sync.configs.crysisconfig -targetGridName "kaanconfigpanel" -columncount 2 -SortByOrder
 
                 $result = @{}
                 $result.MetaControl = $null -ne $sync["_meta"]
@@ -88,17 +88,17 @@ BeforeAll {
                         $result.Types[$property.Name] = if ($null -eq $control) { "<missing>" } else { $control.GetType().Name + "|" + $control.Name }
                     }
                 }
-                $result.TweaksRecords = $sync.KaanCrysisViews["CrysisTweaks"].Records.Count
-                $result.ConfigRecords = $sync.KaanCrysisViews["CrysisConfig"].Records.Count
+                $result.TweaksRecords = $sync.KaanCrysisViews["KaanTweaks"].Records.Count
+                $result.ConfigRecords = $sync.KaanCrysisViews["KaanConfig"].Records.Count
                 # The panels are the standard ones: a border per config Panel, a plain label per category
-                $result.ConfigColumns = @($sync["crysisconfigpanel"].Children | Where-Object { $_ -is [System.Windows.Controls.Border] }).Count
-                $result.ConfigLabels = @($sync.KaanCrysisViews["CrysisConfig"].Sections | ForEach-Object { $_.Label.GetType().Name } | Sort-Object -Unique)
-                $result.ConfigSections = $sync.KaanCrysisViews["CrysisConfig"].Sections.Count
+                $result.ConfigColumns = @($sync["kaanconfigpanel"].Children | Where-Object { $_ -is [System.Windows.Controls.Border] }).Count
+                $result.ConfigLabels = @($sync.KaanCrysisViews["KaanConfig"].Sections | ForEach-Object { $_.Label.GetType().Name } | Sort-Object -Unique)
+                $result.ConfigSections = $sync.KaanCrysisViews["KaanConfig"].Sections.Count
 
                 # Within a category the config's Order holds, checkboxes before buttons as on every tab
                 $result.OrderViolations = @()
-                foreach ($tab in "CrysisTweaks", "CrysisConfig") {
-                    $tabConfig = if ($tab -eq "CrysisTweaks") { $sync.configs.crysistweaks } else { $sync.configs.crysisconfig }
+                foreach ($tab in "KaanTweaks", "KaanConfig") {
+                    $tabConfig = if ($tab -eq "KaanTweaks") { $sync.configs.crysistweaks } else { $sync.configs.crysisconfig }
                     $lastSection = $null
                     $lastRank = 0
                     $lastOrder = 0
@@ -119,7 +119,7 @@ BeforeAll {
                 }
 
                 # A button is as wide as its caption (the theme width would cut it), never narrower than the Config tab's
-                $result.NarrowButtons = @($sync.KaanCrysisViews["CrysisConfig"].Records | Where-Object {
+                $result.NarrowButtons = @($sync.KaanCrysisViews["KaanConfig"].Records | Where-Object {
                     $_.Kind -eq "Button" -and -not ([double]::IsNaN($_.Element.Width) -and $_.Element.MinWidth -ge 350)
                 } | ForEach-Object { $_.Name })
 
@@ -128,12 +128,12 @@ BeforeAll {
                 $result.ButtonTip = [string]$sync["WPFRunDnsLeakTest"].ToolTip
 
                 # Only an entry described by registry or service fields has a place for 'Uygulandi'
-                $result.StatusMismatch = @(foreach ($record in $sync.KaanCrysisViews["CrysisTweaks"].Records) {
+                $result.StatusMismatch = @(foreach ($record in $sync.KaanCrysisViews["KaanTweaks"].Records) {
                     $declarative = $null -ne $record.Info.PSObject.Properties['registry'] -or $null -ne $record.Info.PSObject.Properties['service']
                     if (($null -ne $record.StatusText) -ne $declarative) { $record.Name }
                 })
-                Update-KaanCrysisStatusBadges -TabName "CrysisTweaks"
-                $tweaksView = $sync.KaanCrysisViews["CrysisTweaks"]
+                Update-KaanCrysisStatusBadges -TabName "KaanTweaks"
+                $tweaksView = $sync.KaanCrysisViews["KaanTweaks"]
                 $result.AppliedAfterRefresh = $tweaksView.AppliedCount
                 $result.AppliedShown = @($tweaksView.Records | Where-Object { $_.State -eq "Applied" }).Count
                 $result.StatusShownOnlyWhenKnown = @($tweaksView.Records | Where-Object {
@@ -148,20 +148,20 @@ BeforeAll {
 
                 # Checking a box goes through the selection handler and the counter
                 $sync["WPFTweaksAsrTier1"].IsChecked = $true
-                $result.CountAfterCheck = $sync["WPFCrysisTweaksSelectedCount"].Text
+                $result.CountAfterCheck = $sync["WPFKaanTweaksSelectedCount"].Text
                 $result.TweaksSelection = @($sync.selectedCrysisTweaks)
 
                 # Search, folded: capital dotless-I spelling finds the Turkish "Sizinti" entry
-                $sync["WPFCrysisConfigSearch"].Text = "SIZINTI"
-                Invoke-KaanCrysisSearch -TabName "CrysisConfig"
-                $result.SearchVisible = @($sync.KaanCrysisViews["CrysisConfig"].Records | Where-Object { $_.Element.Visibility -eq [System.Windows.Visibility]::Visible } | ForEach-Object { $_.Name })
-                $result.EmptyAfterSearch = [string]$sync["WPFCrysisConfigEmpty"].Visibility
-                $sync["WPFCrysisConfigSearch"].Text = "no-such-entry-anywhere"
-                Invoke-KaanCrysisSearch -TabName "CrysisConfig"
-                $result.EmptyAfterMiss = [string]$sync["WPFCrysisConfigEmpty"].Visibility
-                $sync["WPFCrysisConfigSearch"].Text = ""
-                Invoke-KaanCrysisSearch -TabName "CrysisConfig"
-                $result.VisibleAfterClear = @($sync.KaanCrysisViews["CrysisConfig"].Records | Where-Object { $_.Element.Visibility -eq [System.Windows.Visibility]::Visible }).Count
+                $sync["SearchBar"].Text = "SIZINTI"
+                Invoke-KaanCrysisSearch -TabName "KaanConfig"
+                $result.SearchVisible = @($sync.KaanCrysisViews["KaanConfig"].Records | Where-Object { $_.Element.Visibility -eq [System.Windows.Visibility]::Visible } | ForEach-Object { $_.Name })
+                $result.EmptyAfterSearch = [string]$sync["WPFKaanConfigEmpty"].Visibility
+                $sync["SearchBar"].Text = "no-such-entry-anywhere"
+                Invoke-KaanCrysisSearch -TabName "KaanConfig"
+                $result.EmptyAfterMiss = [string]$sync["WPFKaanConfigEmpty"].Visibility
+                $sync["SearchBar"].Text = ""
+                Invoke-KaanCrysisSearch -TabName "KaanConfig"
+                $result.VisibleAfterClear = @($sync.KaanCrysisViews["KaanConfig"].Records | Where-Object { $_.Element.Visibility -eq [System.Windows.Visibility]::Visible }).Count
 
                 # A tile routes its click through Invoke-WPFButton by name
                 $tile = $sync["WPFRunDnsLeakTest"]
@@ -198,7 +198,7 @@ Describe "Crysis tabs in inputXML.xaml" {
                 [xml]$xml = $Text
                 $form = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader $xml))
                 $form.GetType().Name
-                foreach ($key in "CrysisSearchBoxStyle", "CrysisPrimaryButtonStyle") {
+                foreach ($key in @("KaanPrimaryButtonStyle")) {
                     [bool]$form.TryFindResource($key)
                 }
             }).AddArgument($script:xamlText)
@@ -215,14 +215,14 @@ Describe "Crysis tabs in inputXML.xaml" {
 
     It "names every control the Crysis code reaches for" {
         $required = @(
-            "WPFTab7", "WPFTab8", "WPFTab7BT", "WPFTab8BT", "crysisconfigpanel", "crysistweakspanel",
-            "WPFCrysisConfigClear", "WPFCrysisConfigApplySelected",
-            "WPFCrysisTweaksClear", "WPFCrysisTweaksApplySelected",
+            "WPFTab7", "WPFTab8", "WPFTab7BT", "WPFTab8BT", "kaanconfigpanel", "kaantweakspanel",
+            "WPFKaanConfigClear", "WPFKaanConfigApplySelected",
+            "WPFKaanTweaksClear", "WPFKaanTweaksApplySelected",
             "WPFKaanScoreValue", "WPFKaanScoreCaption", "WPFKaanTelemetrySummary"
         )
         # The layout table in the renderer is the other source of names
-        $layoutNames = @([regex]::Matches($script:rendererText, '(?:Search|Scroll|Count|Summary|Empty|Panel)\s*=\s*"([A-Za-z0-9]+)"') | ForEach-Object { $_.Groups[1].Value })
-        $layoutNames.Count | Should -BeGreaterOrEqual 10
+        $layoutNames = @([regex]::Matches($script:rendererText, '\b(?:Panel|Count|Summary|Empty)\s*=\s*"([A-Za-z0-9]+)"') | ForEach-Object { $_.Groups[1].Value })
+        $layoutNames.Count | Should -BeGreaterOrEqual 8
 
         $missing = @(($required + $layoutNames) | Sort-Object -Unique | Where-Object { $script:xamlNames -notcontains $_ })
         $missing | Should -BeNullOrEmpty
@@ -250,7 +250,7 @@ Describe "Crysis tabs in inputXML.xaml" {
     It "resolves every theme token the Crysis layout uses in both themes" {
         $themes = Get-KaanTestConfig -Name "themes"
         $keys = @(
-            [regex]::Matches(($script:xaml.SelectNodes("//*[local-name()='Style'][starts-with(@*[local-name()='Key'],'Crysis')]") | ForEach-Object { $_.OuterXml }) -join "", 'DynamicResource (\w+)') |
+            [regex]::Matches(($script:xaml.SelectNodes("//*[local-name()='Style'][starts-with(@*[local-name()='Key'],'Kaan')]") | ForEach-Object { $_.OuterXml }) -join "", 'DynamicResource (\w+)') |
                 ForEach-Object { $_.Groups[1].Value }
             [regex]::Matches($script:rendererText, '(?:ForegroundKey|ColorKey|Color)\s*=?\s*"(\w+Color)"') | ForEach-Object { $_.Groups[1].Value }
             [regex]::Matches($script:rendererText, 'SetResourceReference\([^,]+,\s*"(\w+)"\)') | ForEach-Object { $_.Groups[1].Value }

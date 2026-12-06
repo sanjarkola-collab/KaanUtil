@@ -80,12 +80,12 @@ Describe "Timer/BCD undo" {
         @($script:nativeCalls | Where-Object { $_ -like '*deletevalue*' }).Count | Should -Be 0
     }
 
-    It "keeps the first recorded state when applied twice and records what the second apply adds" {
+    It "keeps the first recorded state when applied twice and never touches disabledynamictick" {
         $script:bcd['useplatformclock'] = 'Yes'
 
         Set-KaanTimerResolutionBcd -OptimizeBcd | Should -BeTrue
-        Set-KaanTimerResolutionBcd -OptimizeBcd -EnableDynamicTickTweak | Should -BeTrue
-        $script:bcd['disabledynamictick'] | Should -Be 'Yes'
+        Set-KaanTimerResolutionBcd -OptimizeBcd | Should -BeTrue
+        $script:bcd.ContainsKey('disabledynamictick') | Should -BeFalse
         @(Get-ChildItem -LiteralPath $script:backupDir -Filter 'TimerBcdState_*.json').Count | Should -Be 1
 
         Restore-KaanTimerResolutionBcd | Should -BeTrue
@@ -126,7 +126,7 @@ Describe "Timer/BCD undo" {
     It "writes no record and changes nothing in DryRun" {
         $script:bcd['useplatformclock'] = 'Yes'
 
-        Set-KaanTimerResolutionBcd -OptimizeBcd -EnableDynamicTickTweak -DryRun | Should -BeTrue
+        Set-KaanTimerResolutionBcd -OptimizeBcd -DryRun | Should -BeTrue
         $script:bcd['useplatformclock'] | Should -Be 'Yes'
         $script:bcd.ContainsKey('disabledynamictick') | Should -BeFalse
         $script:timer | Should -BeNullOrEmpty

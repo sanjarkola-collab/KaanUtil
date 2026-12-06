@@ -38,31 +38,24 @@ Describe "Power Throttling Engine Suite" -Tag "PowerThrottling" {
 }
 
     Context "Power Throttling Engine - Configuration Schema Integrity" -Tag "Config", "Schema" {
-    It "config/tweaks.json contains valid WPFTweaksDisablePowerThrottling definition" {
+    It "config/tweaks.json deduplicates WPFTweaksDisablePowerThrottling into WPFTweaksPowerThrottling via legacy alias" {
         $tweaks = $script:configs["tweaks"]
         $tweaks | Should -Not -BeNullOrEmpty
-        $entry = $tweaks.WPFTweaksDisablePowerThrottling
-        $entry | Should -Not -BeNullOrEmpty
+        $tweaks.PSObject.Properties["WPFTweaksDisablePowerThrottling"] | Should -BeNullOrEmpty
 
-        $entry.Content | Should -Not -BeNullOrEmpty
-        $entry.Description | Should -Not -BeNullOrEmpty
-        $entry.ExclusiveGroup | Should -Be "PowerThrottling"
-        $entry.registry | Should -Not -BeNullOrEmpty
-        @($entry.registry).Count | Should -Be 2
-
-        $kernelReg = @($entry.registry) | Where-Object { $_.Path -replace '\\+$', '' -eq $script:kernelPath }
-        $kernelReg | Should -Not -BeNullOrEmpty
-        $kernelReg.Name | Should -Be "PowerThrottlingOff"
-        $kernelReg.Value | Should -Be "1"
-        $kernelReg.Type | Should -Be "DWord"
-        $kernelReg.OriginalValue | Should -Be "<RemoveEntry>"
-
-        $gpoReg = @($entry.registry) | Where-Object { $_.Path -replace '\\+$', '' -eq $script:gpoPath }
-        $gpoReg | Should -Not -BeNullOrEmpty
-        $gpoReg.Name | Should -Be "PowerThrottlingOff"
-        $gpoReg.Value | Should -Be "1"
-        $gpoReg.Type | Should -Be "DWord"
-        $gpoReg.OriginalValue | Should -Be "<RemoveEntry>"
+        $prevSync = Get-Variable -Name sync -Scope Global -ValueOnly -ErrorAction SilentlyContinue
+        try {
+            $global:sync = [hashtable]::Synchronized(@{ configs = $script:configs })
+            $resolved = Resolve-KaanTweakId -TweakId "WPFTweaksDisablePowerThrottling"
+            $resolved.Key | Should -Be "WPFTweaksPowerThrottling"
+            $resolved.ConfigName | Should -Be "crysistweaks"
+        } finally {
+            if ($null -eq $prevSync) {
+                Remove-Variable -Name sync -Scope Global -ErrorAction SilentlyContinue
+            } else {
+                $global:sync = $prevSync
+            }
+        }
     }
 
     It "config/crysistweaks.json contains valid WPFTweaksPowerThrottling definition" {
@@ -82,17 +75,17 @@ Describe "Power Throttling Engine Suite" -Tag "PowerThrottling" {
         $entry.Tags | Should -Contain "Reversible"
     }
 
-    It "config/preset.json omits WPFTweaksPowerThrottling from Advanced and Gaming presets to preserve Win11 Thread Director EcoQoS" {
+    It "config/preset.json omits WPFTweaksPowerThrottling from Standard and Advanced presets to preserve Win11 Thread Director EcoQoS" {
         $preset = $script:configs["preset"]
         $preset | Should -Not -BeNullOrEmpty
+
+        $standardPreset = $preset.Standard
+        $standardPreset | Should -Not -BeNullOrEmpty
+        $standardPreset | Should -Not -Contain "WPFTweaksPowerThrottling"
 
         $advancedPreset = $preset.Advanced
         $advancedPreset | Should -Not -BeNullOrEmpty
         $advancedPreset | Should -Not -Contain "WPFTweaksPowerThrottling"
-
-        $gamingPreset = $preset.Gaming
-        $gamingPreset | Should -Not -BeNullOrEmpty
-        $gamingPreset | Should -Not -Contain "WPFTweaksPowerThrottling"
     }
 }
 

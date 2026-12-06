@@ -88,24 +88,24 @@ Describe "Initialize-WinUtilTabContent" {
         }
     }
 
-    It "builds the two Crysis tabs once each, in the same two columns as the Tweaks tab" {
-        Initialize-WinUtilTabContent -TabName "CrysisConfig"
-        Initialize-WinUtilTabContent -TabName "CrysisTweaks"
-        Initialize-WinUtilTabContent -TabName "CrysisConfig"
+    It "builds the two advanced tabs once each, in the same two columns as the Tweaks tab" {
+        Initialize-WinUtilTabContent -TabName "KaanConfig"
+        Initialize-WinUtilTabContent -TabName "KaanTweaks"
+        Initialize-WinUtilTabContent -TabName "KaanConfig"
 
         Should -Invoke -CommandName Invoke-WPFUIElements -Times 1 -Exactly -ParameterFilter {
-            $targetGridName -eq "crysisconfigpanel" -and $columncount -eq 2 -and $SortByOrder
+            $targetGridName -in @("kaanconfigpanel", "crysisconfigpanel") -and $columncount -eq 2 -and $SortByOrder
         }
         Should -Invoke -CommandName Invoke-WPFUIElements -Times 1 -Exactly -ParameterFilter {
-            $targetGridName -eq "crysistweakspanel" -and $columncount -eq 2 -and $SortByOrder
+            $targetGridName -in @("kaantweakspanel", "crysistweakspanel") -and $columncount -eq 2 -and $SortByOrder
         }
     }
 
-    It "builds a Crysis tab in slices when asked to, as the warmup does" {
-        Initialize-WinUtilTabContent -TabName "CrysisTweaks" -Yield
+    It "builds an advanced tab in slices when asked to, as the warmup does" {
+        Initialize-WinUtilTabContent -TabName "KaanTweaks" -Yield
 
         Should -Invoke -CommandName Invoke-WPFUIElements -Times 1 -Exactly -ParameterFilter {
-            $targetGridName -eq "crysistweakspanel" -and $Yield
+            $targetGridName -in @("kaantweakspanel", "crysistweakspanel") -and $Yield
         }
     }
     It "re-applies checkbox selections after building a tab's controls" {

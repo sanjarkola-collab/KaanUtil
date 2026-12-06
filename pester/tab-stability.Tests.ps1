@@ -30,10 +30,11 @@ BeforeAll {
     function Update-KaanSecurityHudPanel { param([switch]$Force) }
     function Get-WinUtilVariables { param($Type) $script:tabNames | ForEach-Object { "WPFTab$($script:tabNames.IndexOf($_) + 1)BT" } }
 
-    $script:tabNames = [System.Collections.Generic.List[string]]@('Install', 'Tweaks', 'Config', 'CrysisConfig', 'CrysisTweaks', 'AppX')
+    $script:tabNames = [System.Collections.Generic.List[string]]@('Install', 'Tweaks', 'Config', 'KaanConfig', 'KaanTweaks', 'AppX')
     $script:gridOf = @{
         tweakspanel = 'Tweaks'; featurespanel = 'Config'; appxpanel = 'AppX'
-        crysisconfigpanel = 'CrysisConfig'; crysistweakspanel = 'CrysisTweaks'
+        kaanconfigpanel = 'KaanConfig'; kaantweakspanel = 'KaanTweaks'
+        crysisconfigpanel = 'KaanConfig'; crysistweakspanel = 'KaanTweaks'
     }
 
     function New-TabTestSync {
@@ -81,8 +82,8 @@ Describe "Tab build states" {
         Mock Find-TweaksByNameOrDescription { Add-TabEvent -Kind 'filter' -Tab $sync.currentTab }
         Mock Find-AppsByNameOrDescription { Add-TabEvent -Kind 'filter' -Tab $sync.currentTab }
         Mock Update-KaanCrysisStatusBadges { Add-TabEvent -Kind 'badges' -Tab $TabName }
-        Mock Update-KaanDriverStatusPanel { Add-TabEvent -Kind 'panel' -Tab 'CrysisConfig' }
-        Mock Update-KaanSecurityHudPanel { Add-TabEvent -Kind 'panel' -Tab 'CrysisConfig' }
+        Mock Update-KaanDriverStatusPanel { Add-TabEvent -Kind 'panel' -Tab 'KaanConfig' }
+        Mock Update-KaanSecurityHudPanel { Add-TabEvent -Kind 'panel' -Tab 'KaanConfig' }
     }
 
     It "is Building during the build and Ready only once it is complete" {
@@ -117,14 +118,14 @@ Describe "Tab build states" {
         $script:sync.TabActivationPending.Count | Should -Be 0
     }
 
-    It "reads no driver or security panel on a CrysisConfig tab that is still being built" {
+    It "reads no driver or security panel on a KaanConfig tab that is still being built" {
         $script:sync.currentTab = 'Install'
         $script:sync.InitializedTabs = @{ Install = $true }
-        # The warmup reaches CrysisConfig fourth; the click lands in its first slice
+        # The warmup reaches KaanConfig fourth; the click lands in its first slice
         Mock Invoke-WPFUIElements {
             $tab = $script:gridOf[$targetGridName]
             Add-TabEvent -Kind 'build' -Tab $tab
-            if ($Yield -and $tab -eq 'CrysisConfig') { Invoke-TabClick -Tab 'CrysisConfig' }
+            if ($Yield -and $tab -eq 'KaanConfig') { Invoke-TabClick -Tab 'KaanConfig' }
         }
 
         Start-WinUtilTabWarmup
@@ -134,15 +135,15 @@ Describe "Tab build states" {
         @($panelReads | Where-Object { $_.State -ne 'Ready' }).Count | Should -Be 0
     }
 
-    It "activates a Crysis tab once when it is clicked again while its own click builds it" {
+    It "activates an advanced tab once when it is clicked again while its own click builds it" {
         $script:sync.currentTab = 'Install'
         $script:sync.InitializedTabs = @{ Install = $true }
-        $script:sliceInput.Enqueue('CrysisTweaks')
+        $script:sliceInput.Enqueue('KaanTweaks')
 
-        Invoke-TabClick -Tab 'CrysisTweaks'
+        Invoke-TabClick -Tab 'KaanTweaks'
 
         @($script:events | Where-Object { $_.Kind -eq 'build' }).Count | Should -Be 1
-        $script:sync.TabBuildState['CrysisTweaks'] | Should -Be 'Ready'
+        $script:sync.TabBuildState['KaanTweaks'] | Should -Be 'Ready'
         $script:sync.TabActivationPending.Count | Should -Be 0
     }
 
@@ -150,10 +151,10 @@ Describe "Tab build states" {
         $script:sync.currentTab = 'Install'
         $script:sync.InitializedTabs = @{ Install = $true; Config = $true }
         $script:sync.TabBuildState = @{ Install = 'Ready'; Config = 'Ready' }
-        $script:sliceInput.Enqueue('CrysisConfig')
+        $script:sliceInput.Enqueue('KaanConfig')
         $script:sliceInput.Enqueue('Config')
 
-        Invoke-TabClick -Tab 'CrysisConfig'
+        Invoke-TabClick -Tab 'KaanConfig'
 
         $script:sync.currentTab | Should -Be 'Config'
         $script:sync.TabActivationPending.Count | Should -Be 0

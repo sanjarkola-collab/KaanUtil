@@ -39,6 +39,10 @@ namespace System.Windows.Controls
     public class CheckBox
     {
         private bool? isChecked;
+        public object Content { get; set; }
+        public object ToolTip { get; set; }
+        public object Tag { get; set; }
+        public object Visibility { get; set; }
         public event System.EventHandler Checked;
         public event System.EventHandler Unchecked;
 
@@ -58,6 +62,9 @@ namespace System.Windows.Controls
     public class Label
     {
         public object Content { get; set; }
+        public object ToolTip { get; set; }
+        public object Tag { get; set; }
+        public object Visibility { get; set; }
     }
 
     public class WrapPanel
@@ -68,6 +75,8 @@ namespace System.Windows.Controls
     public class StackPanel
     {
         public System.Collections.ArrayList Children { get; private set; }
+        public object Visibility { get; set; }
+        public object Tag { get; set; }
 
         public StackPanel()
         {

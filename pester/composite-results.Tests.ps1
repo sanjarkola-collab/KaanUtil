@@ -15,7 +15,7 @@ BeforeAll {
     function Set-KaanTcpGlobalTuning { param([switch]$Undo, [switch]$DryRun, $StatePath) $true }
     function Set-KaanTcpCongestionProvider { param([switch]$Undo, [switch]$DryRun) $true }
     function Set-KaanTimerResolutionBcd { param([switch]$DryRun) $true }
-    function Set-KaanNextDnsDoH { param($ProfileId, $DoHPolicy, $AllowFallbackToUdp, [switch]$SaveState, [switch]$DryRun) $true }
+    function Set-KaanNextDnsDoH { param($Provider, $ProfileId, $DoHPolicy, $AllowFallbackToUdp, [switch]$SaveState, [switch]$DryRun) $true }
     function Set-KaanHostsShield { param($Variant, [switch]$Undo, [switch]$DryRun) $true }
     function Invoke-KaanEndpointHardening { param([switch]$DryRun) $true }
     function Invoke-KaanAiDebloat { param([switch]$DryRun) $true }

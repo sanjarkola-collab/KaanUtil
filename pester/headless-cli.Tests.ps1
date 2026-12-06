@@ -18,20 +18,18 @@ BeforeAll {
 }
 
 Describe "WPF XAML Virtualization (inputXML.xaml)" {
-    It "configures VirtualizingStackPanel and recycling on major scrollable panels" {
+    It "avoids placing invalid VirtualizingStackPanel.IsVirtualizing='True' on ScrollViewers wrapping Grid containers" {
         $xaml = Get-Content -Path $script:xamlPath -Raw
-        $xaml | Should -Match 'VirtualizingStackPanel\.IsVirtualizing="True"'
-        $xaml | Should -Match 'VirtualizingStackPanel\.VirtualizationMode="Recycling"'
-        $xaml | Should -Match 'ScrollViewer\.CanContentScroll="True"'
+        $xaml | Should -Not -Match 'VirtualizingStackPanel\.IsVirtualizing="True"[^>]*>\s*<Grid'
     }
 
-    It "enables virtualization on tweakspanel, featurespanel, appxpanel, crysisconfigpanel and crysistweakspanel" {
+    It "defines tweakspanel, featurespanel, appxpanel, kaanconfigpanel and kaantweakspanel inside scrollable containers" {
         $xaml = Get-Content -Path $script:xamlPath -Raw
-        $xaml | Should -Match 'VirtualizingStackPanel\.IsVirtualizing="True"[\s\S]*?Name="tweakspanel"'
-        $xaml | Should -Match 'VirtualizingStackPanel\.IsVirtualizing="True"[\s\S]*?Name="featurespanel"'
-        $xaml | Should -Match 'VirtualizingStackPanel\.IsVirtualizing="True"[\s\S]*?Name="appxpanel"'
-        $xaml | Should -Match 'VirtualizingStackPanel\.IsVirtualizing="True"[\s\S]*?Name="crysisconfigpanel"'
-        $xaml | Should -Match 'VirtualizingStackPanel\.IsVirtualizing="True"[\s\S]*?Name="crysistweakspanel"'
+        $xaml | Should -Match '<ScrollViewer[\s\S]*?Name="tweakspanel"'
+        $xaml | Should -Match '<ScrollViewer[\s\S]*?Name="featurespanel"'
+        $xaml | Should -Match '<ScrollViewer[\s\S]*?Name="appxpanel"'
+        $xaml | Should -Match '<ScrollViewer[\s\S]*?Name="kaanconfigpanel"'
+        $xaml | Should -Match '<ScrollViewer[\s\S]*?Name="kaantweakspanel"'
     }
 }
 

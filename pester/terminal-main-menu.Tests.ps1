@@ -483,3 +483,45 @@ Describe "Install-KaanRuntimes summary" {
         $menu | Should -Match '(?s)-imatch "\^R\$"\) \{\s+Install-KaanRuntimes -DryRun:\$sync\.DryRun'
     }
 }
+
+Describe "Set-KaanGamingQoS -Enable parameter handling" {
+    BeforeAll {
+        . (Join-Path $script:repoRoot "functions\public\Set-KaanGamingQoS.ps1")
+        if (-not (Get-Command -Name Write-KaanUiLog -ErrorAction SilentlyContinue)) {
+            function Write-KaanUiLog { param($Level, $Component, $Message) }
+        }
+        if (-not (Get-Command -Name Get-NetQosPolicy -ErrorAction SilentlyContinue)) {
+            function Get-NetQosPolicy { param([Parameter(ValueFromRemainingArguments = $true)]$Rest) @() }
+        }
+        if (-not (Get-Command -Name New-NetQosPolicy -ErrorAction SilentlyContinue)) {
+            function New-NetQosPolicy { param([Parameter(ValueFromRemainingArguments = $true)]$Rest) }
+        }
+        $script:previousSync = $global:sync
+    }
+
+    AfterAll { $global:sync = $script:previousSync }
+
+    BeforeEach {
+        $global:sync = [hashtable]::Synchronized(@{ DryRun = $false })
+        Mock Write-Host { }
+        Mock Write-KaanUiLog { }
+        Mock Get-NetQosPolicy { @() }
+        Mock New-NetQosPolicy { }
+    }
+
+    It "does not enter Enable mode when -Enable:`$false is explicitly passed with -DryRun" {
+        $res = @(Set-KaanGamingQoS -Enable:$false -DryRun)
+        $res.Count | Should -Be 0
+        Should -Invoke New-NetQosPolicy -Times 0 -Exactly
+    }
+
+    It "enters Enable mode with -Enable -DryRun and default -DryRun" {
+        $resExplicit = @(Set-KaanGamingQoS -Enable -DryRun)
+        $resExplicit.Count | Should -Be 7
+        @($resExplicit | Where-Object { $_.Action -eq 'Create' -and $_.Status -eq 'DryRun' }).Count | Should -Be 7
+
+        $resDefault = @(Set-KaanGamingQoS -DryRun)
+        $resDefault.Count | Should -Be 7
+        @($resDefault | Where-Object { $_.Action -eq 'Create' -and $_.Status -eq 'DryRun' }).Count | Should -Be 7
+    }
+}

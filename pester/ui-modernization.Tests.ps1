@@ -1,0 +1,442 @@
+﻿#===========================================================================
+# Tests - UI Modernization (Contrast, Mica WindowChrome, Responsive XAML, Dialog)
+#===========================================================================
+
+BeforeAll {
+    $script:repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
+    $script:xamlPath = Join-Path $script:repoRoot "xaml\inputXML.xaml"
+    $script:themesPath = Join-Path $script:repoRoot "config\themes.json"
+    $script:addSelectedPath = Join-Path $script:repoRoot "functions\private\Add-SelectedAppsMenuItem.ps1"
+    $script:chromePath = Join-Path $script:repoRoot "functions\private\Set-WinUtilWindowChrome.ps1"
+    $script:dialogPath = Join-Path $script:repoRoot "functions\private\Show-CustomDialog.ps1"
+
+    function script:Get-RelativeLuminance {
+        param([Parameter(Mandatory = $true)][string]$Hex)
+        $clean = $Hex.Trim().TrimStart('#')
+        if ($clean.Length -eq 8) { $clean = $clean.Substring(2) }
+        $channels = foreach ($offset in 0, 2, 4) {
+            $c = [Convert]::ToInt32($clean.Substring($offset, 2), 16) / 255.0
+            if ($c -le 0.03928) { $c / 12.92 } else { [Math]::Pow(($c + 0.055) / 1.055, 2.4) }
+        }
+        return (0.2126 * $channels[0]) + (0.7152 * $channels[1]) + (0.0722 * $channels[2])
+    }
+
+    function script:Get-ContrastRatio {
+        param(
+            [Parameter(Mandatory = $true)][string]$ColorA,
+            [Parameter(Mandatory = $true)][string]$ColorB
+        )
+        $l1 = Get-RelativeLuminance -Hex $ColorA
+        $l2 = Get-RelativeLuminance -Hex $ColorB
+        $hi = [Math]::Max($l1, $l2)
+        $lo = [Math]::Min($l1, $l2)
+        return (($hi + 0.05) / ($lo + 0.05))
+    }
+
+    function script:Invoke-UiModernizationSta {
+        param([Parameter(Mandatory = $true)][scriptblock]$ScriptBlock)
+        $runspace = [runspacefactory]::CreateRunspace()
+        $runspace.ApartmentState = "STA"
+        $runspace.ThreadOptions = "ReuseThread"
+        $runspace.Open()
+        $shell = [powershell]::Create()
+        $shell.Runspace = $runspace
+        try {
+            [void]$shell.AddScript($ScriptBlock).AddArgument($script:repoRoot)
+            $out = $shell.Invoke()
+            if ($shell.HadErrors) {
+                $err = $shell.Streams.Error[0]
+                throw $err.Exception
+            }
+            return ($out | Select-Object -Last 1)
+        } finally {
+            $shell.Dispose()
+            $runspace.Close()
+            $runspace.Dispose()
+        }
+    }
+}
+
+Describe "Theme WCAG AA contrast and Mica resources" {
+    BeforeAll {
+        $script:themes = [IO.File]::ReadAllText($script:themesPath, [Text.Encoding]::UTF8) | ConvertFrom-Json
+    }
+
+    It "ensures Light and Dark ToggleButtonOffColor meets >= 4.5:1 on CardBackgroundColor and ComboBoxBackgroundColor" {
+        foreach ($themeName in @("Light", "Dark")) {
+            $t = $script:themes.$themeName
+            $onCard = Get-ContrastRatio -ColorA $t.ToggleButtonOffColor -ColorB $t.CardBackgroundColor
+            $onCombo = Get-ContrastRatio -ColorA $t.ToggleButtonOffColor -ColorB $t.ComboBoxBackgroundColor
+
+            $onCard | Should -BeGreaterOrEqual 4.5 -Because "$themeName ToggleButtonOffColor on CardBackgroundColor must meet WCAG AA (4.5:1)"
+            $onCombo | Should -BeGreaterOrEqual 4.5 -Because "$themeName ToggleButtonOffColor on ComboBoxBackgroundColor must meet WCAG AA (4.5:1)"
+        }
+    }
+
+    It "ensures Light and Dark ScrollBarBackgroundColor and ScrollBarHoverColor meet >= 3.0:1 on MainBackgroundColor and CardBackgroundColor" {
+        foreach ($themeName in @("Light", "Dark")) {
+            $t = $script:themes.$themeName
+            (Get-ContrastRatio -ColorA $t.ScrollBarBackgroundColor -ColorB $t.MainBackgroundColor) | Should -BeGreaterOrEqual 3.0
+            (Get-ContrastRatio -ColorA $t.ScrollBarBackgroundColor -ColorB $t.CardBackgroundColor) | Should -BeGreaterOrEqual 3.0
+            (Get-ContrastRatio -ColorA $t.ScrollBarHoverColor -ColorB $t.MainBackgroundColor) | Should -BeGreaterOrEqual 3.0
+            (Get-ContrastRatio -ColorA $t.ScrollBarHoverColor -ColorB $t.CardBackgroundColor) | Should -BeGreaterOrEqual 3.0
+        }
+    }
+
+    It "defines MicaShellBackgroundColor in both Light and Dark themes" {
+        foreach ($themeName in @("Light", "Dark")) {
+            $t = $script:themes.$themeName
+            $t.PSObject.Properties.Name | Should -Contain "MicaShellBackgroundColor"
+            [string]$t.MicaShellBackgroundColor | Should -Match '^#[0-9A-Fa-f]{6,8}$'
+        }
+    }
+}
+
+Describe "XAML and script IconFontFamily and responsive layout contracts" {
+    BeforeAll {
+        $script:xamlText = [IO.File]::ReadAllText($script:xamlPath, [Text.Encoding]::UTF8)
+        [xml]$script:xamlDoc = $script:xamlText
+        $script:addSelectedText = [IO.File]::ReadAllText($script:addSelectedPath, [Text.Encoding]::UTF8)
+    }
+
+    It "has zero hardcoded FontFamily='Segoe MDL2 Assets' in inputXML.xaml or Add-SelectedAppsMenuItem.ps1" {
+        $script:xamlText | Should -Not -Match 'FontFamily\s*=\s*["'']Segoe MDL2 Assets["'']'
+        $script:xamlText | Should -Not -Match 'Property\s*=\s*["'']FontFamily["''][^>]*Value\s*=\s*["'']Segoe MDL2 Assets["'']'
+        $script:addSelectedText | Should -Not -Match 'new\s+System\.Windows\.Media\.FontFamily\(\s*["'']Segoe MDL2 Assets["'']\s*\)'
+        $script:addSelectedText | Should -Match 'SetResourceReference\([^)]*FontFamilyProperty,\s*["'']IconFontFamily["'']'
+    }
+
+    It "configures WPFTab4 action buttons with MinWidth='0' instead of MinWidth='200'" {
+        foreach ($btnName in @("WPFUpdatessecurity", "WPFUpdatesdefault", "WPFUpdatesdisable")) {
+            $btn = $script:xamlDoc.SelectSingleNode("//*[local-name()='Button'][@Name='$btnName']")
+            $btn | Should -Not -BeNullOrEmpty
+            $btn.GetAttribute("MinWidth") | Should -Be "0"
+            $btn.GetAttribute("MinWidth") | Should -Not -Be "200"
+        }
+    }
+
+    It "places Win11ISOPanel Steps ScrollViewer inside a bounded star-height RowDefinition (Height='*')" {
+        $panel = $script:xamlDoc.SelectSingleNode("//*[@Name='Win11ISOPanel']")
+        $panel | Should -Not -BeNullOrEmpty
+        $rows = @($panel.SelectNodes("./*[local-name()='Grid.RowDefinitions']/*[local-name()='RowDefinition']"))
+        $rows.Count | Should -BeGreaterOrEqual 2
+        $rows[0].GetAttribute("Height") | Should -Be "*"
+        $rows[0].GetAttribute("Height") | Should -Not -Be "Auto"
+
+        $stepsScroll = $panel.SelectSingleNode("./*[local-name()='ScrollViewer']")
+        $stepsScroll | Should -Not -BeNullOrEmpty
+        $gridRow = $stepsScroll.GetAttribute("Grid.Row")
+        ($gridRow -eq "" -or $gridRow -eq "0") | Should -BeTrue
+    }
+}
+
+Describe "Live STA WPF runtime checks (960x640 layout, WindowChrome, Show-CustomDialog)" {
+    It "loads inputXML.xaml with theme resources, lays out cleanly at 960x640, and applies Set-WinUtilWindowChrome without error" {
+        $snap = Invoke-UiModernizationSta -ScriptBlock {
+            param($RepoRoot)
+            $ErrorActionPreference = "Stop"
+            Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase
+
+            $themesJson = [IO.File]::ReadAllText((Join-Path $RepoRoot "config\themes.json"), [Text.Encoding]::UTF8) | ConvertFrom-Json
+            $xamlText = [IO.File]::ReadAllText((Join-Path $RepoRoot "xaml\inputXML.xaml"), [Text.Encoding]::UTF8)
+            [xml]$xml = $xamlText
+            $form = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader $xml))
+
+            foreach ($sectionName in @("shared", "Dark")) {
+                foreach ($prop in $themesJson.$sectionName.PSObject.Properties) {
+                    $name = $prop.Name
+                    $val = $prop.Value
+                    if ($name -like "*color*") {
+                        $brush = [Windows.Media.SolidColorBrush]::new(([Windows.Media.Color]$val))
+                        if ($brush.CanFreeze) { $brush.Freeze() }
+                        $form.Resources[$name] = $brush
+                    } elseif ($name -like "*Radius*") {
+                        $form.Resources[$name] = [System.Windows.CornerRadius]::new($val)
+                    } elseif ($name -like "*RowHeight*") {
+                        $form.Resources[$name] = [System.Windows.GridLength]::new($val)
+                    } elseif ($name -like "*Thickness*" -or $name -like "*margin") {
+                        $parts = @($val -split ",")
+                        $form.Resources[$name] = switch ($parts.Count) {
+                            1 { [System.Windows.Thickness]::new([double]$parts[0]) }
+                            2 { [System.Windows.Thickness]::new([double]$parts[0], [double]$parts[1]) }
+                            4 { [System.Windows.Thickness]::new([double]$parts[0], [double]$parts[1], [double]$parts[2], [double]$parts[3]) }
+                        }
+                    } elseif ($name -like "*FontFamily*") {
+                        $form.Resources[$name] = [Windows.Media.FontFamily]::new($val)
+                    } else {
+                        $form.Resources[$name] = [double]$val
+                    }
+                }
+            }
+
+            $form.Width = 960
+            $form.Height = 640
+            $form.Measure([System.Windows.Size]::new(960, 640))
+            $form.Arrange([System.Windows.Rect]::new(0, 0, 960, 640))
+            $form.UpdateLayout()
+
+            $helper = [System.Windows.Interop.WindowInteropHelper]::new($form)
+            $hwnd = $helper.EnsureHandle()
+
+            $global:sync = [hashtable]::Synchronized(@{ Form = $form })
+            function global:Write-WinUtilLog { param($Level, $Component, $Message) }
+            . (Join-Path $RepoRoot "functions\private\Set-WinUtilWindowChrome.ps1")
+
+            Set-WinUtilWindowChrome -Dark
+            $chrome = [System.Windows.Shell.WindowChrome]::GetWindowChrome($form)
+            $micaBrush = $form.Resources["MicaShellBackgroundColor"]
+            $tab4Sec = $form.FindName("WPFUpdatessecurity")
+            $tab5Panel = $form.FindName("Win11ISOPanel")
+
+            try { $form.Close() } catch { Write-Verbose "Close skipped" }
+            Remove-Variable -Name sync -Scope Global -ErrorAction SilentlyContinue
+
+            return [pscustomobject]@{
+                HasHandle             = ($hwnd -ne [IntPtr]::Zero)
+                HasWindowChrome       = ($null -ne $chrome)
+                GlassFrameLeft        = if ($null -ne $chrome) { [double]$chrome.GlassFrameThickness.Left } else { -99 }
+                MicaBrushIsBrush      = ($micaBrush -is [System.Windows.Media.SolidColorBrush])
+                MicaBrushHex          = if ($micaBrush -is [System.Windows.Media.SolidColorBrush]) { $micaBrush.Color.ToString() } else { "" }
+                Tab4SecurityMinWidth  = [double]$tab4Sec.MinWidth
+                Tab5Row0IsStar        = ($tab5Panel.RowDefinitions[0].Height.IsStar)
+            }
+        }
+
+        $snap.HasHandle | Should -BeTrue
+        $snap.HasWindowChrome | Should -BeTrue
+        $snap.GlassFrameLeft | Should -BeIn @(-1.0, 0.0)
+        $snap.MicaBrushIsBrush | Should -BeTrue
+        $snap.MicaBrushHex | Should -Not -BeNullOrEmpty
+        $snap.Tab4SecurityMinWidth | Should -Be 0
+        $snap.Tab5Row0IsStar | Should -BeTrue
+    }
+
+    It "aligns Show-CustomDialog styling and resource resolution with the Dark theme palette" {
+        $dialogText = [IO.File]::ReadAllText($script:dialogPath, [Text.Encoding]::UTF8)
+        $dialogText | Should -Match '#151921'
+        $dialogText | Should -Match '#2B3444'
+        $dialogText | Should -Match '#EDF2F7'
+        $dialogText | Should -Match "DisplayFontFamily"
+        $dialogText | Should -Match "CardCornerRadius"
+
+        $snap = Invoke-UiModernizationSta -ScriptBlock {
+            param($RepoRoot)
+            $ErrorActionPreference = "Stop"
+            Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase
+
+            $themesJson = [IO.File]::ReadAllText((Join-Path $RepoRoot "config\themes.json"), [Text.Encoding]::UTF8) | ConvertFrom-Json
+            $owner = [Windows.Window]::new()
+            $owner.WindowStyle = [Windows.WindowStyle]::None
+            $owner.ShowInTaskbar = $false
+            $owner.AllowsTransparency = $true
+            $owner.Opacity = 0
+            $owner.Width = 10
+            $owner.Height = 10
+            $owner.Left = -32000
+            $owner.Top = -32000
+            foreach ($sectionName in @("shared", "Dark")) {
+                foreach ($prop in $themesJson.$sectionName.PSObject.Properties) {
+                    $name = $prop.Name
+                    $val = $prop.Value
+                    if ($name -like "*color*") {
+                        $brush = [Windows.Media.SolidColorBrush]::new(([Windows.Media.Color]$val))
+                        if ($brush.CanFreeze) { $brush.Freeze() }
+                        $owner.Resources[$name] = $brush
+                    } elseif ($name -like "*Radius*") {
+                        $owner.Resources[$name] = [System.Windows.CornerRadius]::new($val)
+                    } elseif ($name -like "*FontFamily*") {
+                        $owner.Resources[$name] = [Windows.Media.FontFamily]::new($val)
+                    } elseif ($name -notlike "*RowHeight*" -and $name -notlike "*Thickness*" -and $name -notlike "*margin") {
+                        $owner.Resources[$name] = [double]$val
+                    }
+                }
+            }
+
+            $global:sync = [hashtable]::Synchronized(@{ Form = $owner })
+            function global:Invoke-WinUtilAssets {
+                param($Type, $Size)
+                $r = [Windows.Shapes.Rectangle]::new()
+                $r.Width = $Size; $r.Height = $Size
+                return $r
+            }
+            function global:Test-WinUtilUIAlive { $true }
+            . (Join-Path $RepoRoot "functions\private\Show-CustomDialog.ps1")
+
+            $captured = [hashtable]::Synchronized(@{
+                DialogFound       = $false
+                BorderBackground  = ""
+                BorderRadiusLeft  = 0.0
+                ButtonContent     = ""
+                HeaderFontFamily  = ""
+            })
+
+            $owner.Show()
+            $timer = [System.Windows.Threading.DispatcherTimer]::new()
+            $timer.Interval = [TimeSpan]::FromMilliseconds(40)
+            $timer.Add_Tick({
+                $timer.Stop()
+                if ($owner.OwnedWindows.Count -gt 0) {
+                    $dlg = $owner.OwnedWindows[0]
+                    $captured.DialogFound = $true
+                    $border = $dlg.Content
+                    $captured.BorderBackground = $border.Background.Color.ToString()
+                    $captured.BorderRadiusLeft = [double]$border.CornerRadius.TopLeft
+                    $grid = $border.Child
+                    $headerStack = $grid.Children[0]
+                    $captured.HeaderFontFamily = [string]$headerStack.Children[1].FontFamily.Source
+                    $okBtn = $grid.Children[2]
+                    $captured.ButtonContent = [string]$okBtn.Content
+                    $dlg.Close()
+                }
+            })
+            $timer.Start()
+
+            $null = Show-CustomDialog -Title "Test" -Message "Hello <b>KaanUtil</b>"
+            try { $owner.Close() } catch { Write-Verbose "Owner close skipped" }
+            Remove-Variable -Name sync -Scope Global -ErrorAction SilentlyContinue
+            return [pscustomobject]$captured
+        }
+
+        $snap.DialogFound | Should -BeTrue
+        $snap.BorderBackground | Should -Be "#FF151921"
+        $snap.BorderRadiusLeft | Should -Be 10.0
+        $snap.ButtonContent | Should -Be "Tamam"
+        $snap.HeaderFontFamily | Should -Match "Segoe UI"
+    }
+
+    It "executes Invoke-WPFUIThread -Async and sync -PassThru on the STA Dispatcher thread from a background RunspacePool when UIDispatchDelegate is null" {
+        Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase
+
+        $state = [hashtable]::Synchronized(@{
+            Dispatcher   = $null
+            Form         = $null
+            TextBlock    = $null
+            UiThreadId   = -1
+            AsyncDone    = [System.Threading.ManualResetEventSlim]::new($false)
+            AsyncResults = [hashtable]::Synchronized(@{})
+        })
+        $readyEvent = [System.Threading.ManualResetEventSlim]::new($false)
+
+        $uiRs = [runspacefactory]::CreateRunspace()
+        $uiRs.ApartmentState = 'STA'
+        $uiRs.ThreadOptions = 'ReuseThread'
+        $uiRs.Open()
+        $uiShell = [powershell]::Create()
+        $uiShell.Runspace = $uiRs
+
+        $pool = $null
+        $workerShell = $null
+        $uiHandle = $null
+        try {
+            [void]$uiShell.AddScript({
+                param($Shared, $Ready)
+                $ErrorActionPreference = 'Stop'
+                Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase
+                $disp = [System.Windows.Threading.Dispatcher]::CurrentDispatcher
+                $tb = [System.Windows.Controls.TextBlock]::new()
+                $Shared['Dispatcher'] = $disp
+                $Shared['Form'] = [pscustomobject]@{ Dispatcher = $disp }
+                $Shared['TextBlock'] = $tb
+                $Shared['UiThreadId'] = [System.Threading.Thread]::CurrentThread.ManagedThreadId
+                $Ready.Set()
+                [System.Windows.Threading.Dispatcher]::Run()
+            }).AddArgument($state).AddArgument($readyEvent)
+
+            $uiHandle = $uiShell.BeginInvoke()
+            $readyEvent.Wait(10000) | Should -BeTrue -Because 'STA UI Dispatcher should initialize within 10s'
+
+            $pool = [runspacefactory]::CreateRunspacePool(1, 2)
+            $pool.ApartmentState = 'MTA'
+            $pool.Open()
+
+            $workerShell = [powershell]::Create()
+            $workerShell.RunspacePool = $pool
+            [void]$workerShell.AddScript({
+                param($RepoRoot, $Shared)
+                $ErrorActionPreference = 'Stop'
+                Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase
+                . (Join-Path $RepoRoot 'functions\public\Invoke-WPFUIThread.ps1')
+
+                $workerThreadId = [System.Threading.Thread]::CurrentThread.ManagedThreadId
+                $global:sync = [hashtable]::Synchronized(@{
+                    Form               = $Shared['Form']
+                    UIDispatchDelegate = $null
+                })
+
+                try {
+                    Invoke-WPFUIThread -Async -Parameters @{
+                        Tb    = $Shared['TextBlock']
+                        Done  = $Shared['AsyncDone']
+                        Bag   = $Shared['AsyncResults']
+                    } -ScriptBlock {
+                        param($Tb, $Done, $Bag)
+                        $Bag['AsyncThreadId'] = [System.Threading.Thread]::CurrentThread.ManagedThreadId
+                        $Bag['AsyncApartment'] = [System.Threading.Thread]::CurrentThread.GetApartmentState().ToString()
+                        $Tb.Text = 'AsyncFromPool'
+                        $Bag['AsyncText'] = [string]$Tb.Text
+                        $Done.Set()
+                    }
+
+                    $asyncSignaled = $Shared['AsyncDone'].Wait(10000)
+
+                    $syncResult = Invoke-WPFUIThread -PassThru -Parameters @{
+                        Tb = $Shared['TextBlock']
+                    } -ScriptBlock {
+                        param($Tb)
+                        $tid = [System.Threading.Thread]::CurrentThread.ManagedThreadId
+                        $apt = [System.Threading.Thread]::CurrentThread.GetApartmentState().ToString()
+                        $Tb.Text = 'SyncFromPool'
+                        return @{
+                            ThreadId  = $tid
+                            Apartment = $apt
+                            Text      = [string]$Tb.Text
+                        }
+                    }
+
+                    return [pscustomobject]@{
+                        WorkerThreadId = $workerThreadId
+                        AsyncSignaled  = $asyncSignaled
+                        SyncResult     = $syncResult
+                    }
+                } finally {
+                    Remove-Variable -Name sync -Scope Global -ErrorAction SilentlyContinue
+                }
+            }).AddArgument($script:repoRoot).AddArgument($state)
+
+            $workerHandle = $workerShell.BeginInvoke()
+            $workerSignaled = $workerHandle.AsyncWaitHandle.WaitOne(15000)
+            $workerSignaled | Should -BeTrue -Because 'Background RunspacePool worker should complete within 15s'
+            $workerOut = $workerShell.EndInvoke($workerHandle)
+            $workerShell.HadErrors | Should -BeFalse -Because (($workerShell.Streams.Error | Out-String))
+
+            $res = $workerOut | Select-Object -Last 1
+            $res.WorkerThreadId | Should -Not -Be $state['UiThreadId']
+            $res.AsyncSignaled | Should -BeTrue
+            $state['AsyncResults']['AsyncThreadId'] | Should -Be $state['UiThreadId']
+            $state['AsyncResults']['AsyncApartment'] | Should -Be 'STA'
+            $state['AsyncResults']['AsyncText'] | Should -Be 'AsyncFromPool'
+
+            $res.SyncResult | Should -Not -BeNullOrEmpty
+            $res.SyncResult['ThreadId'] | Should -Be $state['UiThreadId']
+            $res.SyncResult['Apartment'] | Should -Be 'STA'
+            $res.SyncResult['Text'] | Should -Be 'SyncFromPool'
+        } finally {
+            if ($null -ne $state['Dispatcher']) {
+                try { $state['Dispatcher'].InvokeShutdown() } catch { Write-Verbose 'Dispatcher shutdown skipped' }
+            }
+            if ($null -ne $uiHandle) {
+                [void]$uiHandle.AsyncWaitHandle.WaitOne(5000)
+                if ($uiHandle.IsCompleted) {
+                    try { $null = $uiShell.EndInvoke($uiHandle) } catch { Write-Verbose 'UI EndInvoke skipped' }
+                }
+            }
+            if ($null -ne $workerShell) { $workerShell.Dispose() }
+            if ($null -ne $pool) { $pool.Close(); $pool.Dispose() }
+            $uiShell.Dispose()
+            $uiRs.Close()
+            $uiRs.Dispose()
+            $readyEvent.Dispose()
+            $state['AsyncDone'].Dispose()
+        }
+    }
+}

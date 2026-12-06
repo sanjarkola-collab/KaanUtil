@@ -244,12 +244,7 @@ BeforeAll {
     # One-owner violations whose fix is handed off to the owner of the handler file. Each line
     # is target => owners. A listed overlap that is gone marks a test inconclusive, so the list
     # is trimmed once the handler changes.
-    $script:pendingOwnerHandoffs = @{
-        'HKCU\software\microsoft\windows\currentversion\advertisinginfo|enabled'                             = 'crysistweaks/WPFTweaksOfgbAds, tweaks/WPFTweaksTelemetry'
-        'HKCU\software\microsoft\windows\currentversion\privacy|tailoredexperienceswithdiagnosticdataenabled' = 'crysistweaks/WPFTweaksOfgbAds, tweaks/WPFTweaksTelemetry'
-        'HKCU\software\microsoft\windows\currentversion\search|bingsearchenabled'                             = 'crysistweaks/WPFTweaksOfgbAds, tweaks/WPFToggleBingSearch'
-        'appx|microsoft.copilot'                                                                             = 'appx/WPFAppxMicrosoft_Copilot, crysistweaks/WPFTweaksCopilotRemove'
-    }
+    $script:pendingOwnerHandoffs = @{}
 }
 
 Describe "Config JSON" {
@@ -416,10 +411,11 @@ Describe "Presets" {
         $clashes | Should -BeNullOrEmpty
     }
 
-    It "uses DoHPolicy 3 only through the explicit strict key" {
+    It "uses DoHPolicy 3 only through the explicit strict keys" {
         $crysisConfigSource = Get-Content -LiteralPath (Join-Path $script:repoRoot "functions\public\Invoke-KaanCrysisConfigAction.ps1") -Raw -Encoding UTF8
         $strictCalls = [regex]::Matches($crysisConfigSource, '-DoHPolicy\s+3')
-        $strictCalls.Count | Should -Be 1
+        $strictCalls.Count | Should -Be 2
+        $crysisConfigSource | Should -Match '"WPFCrysisPublicDoHStrict"\s*\{[^\r\n]*-DoHPolicy\s+3'
         $crysisConfigSource | Should -Match '"WPFCrysisNextDnsStrict"\s*\{\s*Set-KaanNextDnsDoH\s+-DoHPolicy\s+3'
     }
 
@@ -626,11 +622,16 @@ Describe "Tweak ID resolution and DryRun" {
         $states | Should -Contain $resolved.UndoState
     }
 
-    It "keeps the Teredo client and the adapter bindings as their own entries" {
-        (Resolve-KaanTweakId -TweakId 'WPFTweaksTeredo').ConfigName | Should -Be 'tweaks'
-        (Resolve-KaanTweakId -TweakId 'WPFTweaksDisableIPv6').ConfigName | Should -Be 'tweaks'
-        @($script:configs['tweaks'].WPFTweaksTeredo.registry) | Where-Object { $_ } | Should -BeNullOrEmpty
-        @($script:configs['tweaks'].WPFTweaksDisableIPv6.registry) | Where-Object { $_ } | Should -BeNullOrEmpty
+    It "maps retired WPFTweaksTeredo and legacy WPFTweaksDisableIPv6 to WPFTweaksIPv6Mode" {
+        $teredo = Resolve-KaanTweakId -TweakId 'WPFTweaksTeredo'
+        $teredo.ConfigName | Should -Be 'tweaks'
+        $teredo.Key | Should -Be 'WPFTweaksIPv6Mode'
+        $teredo.State | Should -Be 'Tuneller Kapali'
+
+        $resolved = Resolve-KaanTweakId -TweakId 'WPFTweaksDisableIPv6'
+        $resolved.ConfigName | Should -Be 'tweaks'
+        $resolved.Key | Should -Be 'WPFTweaksIPv6Mode'
+        $resolved.State | Should -Be 'IPv6 Kapali'
     }
 
     It "resolves IDs case-insensitively without the culture" {

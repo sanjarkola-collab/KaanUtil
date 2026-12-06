@@ -23,11 +23,12 @@ Describe "tweaks.json entries with one-way effects" {
         $gaps | Should -BeNullOrEmpty
     }
 
-    It "reinstalls the Widgets board from the Microsoft Store on undo, without a prompt" {
-        $undo = @($script:tweaks.WPFTweaksWidget.UndoScript) -join "`n"
-        $undo | Should -Match '(?-i)winget install --id 9MSSGKG348SP --source msstore'
-        $undo | Should -Match '(?-i)--accept-package-agreements --accept-source-agreements'
-        { [scriptblock]::Create($undo) } | Should -Not -Throw
+    It "uses a safe policy-only TaskbarDa toggle without removing WebExperience or running winget" {
+        $reg = @($script:tweaks.WPFTweaksWidget.registry)
+        $reg.Count | Should -BeGreaterThan 0
+        @($reg | Where-Object { $_.Name -eq 'TaskbarDa' -and $_.Value -eq '0' -and $_.OriginalValue -eq '1' }).Count | Should -Be 1
+        @($script:tweaks.WPFTweaksWidget.InvokeScript) | Should -BeNullOrEmpty
+        @($script:tweaks.WPFTweaksWidget.UndoScript) | Should -BeNullOrEmpty
     }
 
     It "removes DoNewOutlookAutoMigration on undo, because the policy does not exist by default" {
@@ -67,7 +68,7 @@ Describe "WPFTweaksWindowsAI undo" {
     It "records the original service start mode and Recall state before changing them" {
         & $script:aiApply
 
-        Should -Invoke Set-Service -Times 1 -Exactly -ParameterFilter { $Name -eq 'WSAIFabricSvc' -and $StartupType -eq 'Disabled' }
+        Should -Invoke Set-Service -Times 1 -Exactly -ParameterFilter { $Name -eq 'WSAIFabricSvc' -and $StartupType -eq 'Manual' }
         Should -Invoke Disable-WindowsOptionalFeature -Times 1 -Exactly
         $state = Get-Content -LiteralPath $script:stateFile -Raw | ConvertFrom-Json
         $state.ServiceStartMode | Should -Be 'Manual'
@@ -130,10 +131,9 @@ Describe "Undo values that match stock Windows" {
         $script:crysisTweaksConfig = Get-Content -LiteralPath (Join-Path $script:repoRoot "config\crysistweaks.json") -Raw -Encoding UTF8 | ConvertFrom-Json
     }
 
-    It "puts Internet Connection Sharing back to Manual, its Windows default" {
+    It "excludes SharedAccess from WPFTweaksServices to preserve Internet Connection Sharing" {
         $service = @($script:tweaksConfig.PSObject.Properties | ForEach-Object { @($_.Value.service) } | Where-Object { $_.Name -eq 'SharedAccess' })
-        $service.Count | Should -BeGreaterThan 0
-        @($service | Where-Object { $_.OriginalType -ne 'Manual' }) | Should -BeNullOrEmpty
+        $service | Should -BeNullOrEmpty
     }
 
     It "writes the Control Panel mouse, keyboard and StickyKeys values as REG_SZ, as Windows keeps them" {

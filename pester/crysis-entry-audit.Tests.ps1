@@ -346,11 +346,13 @@ Describe "Cloudflare DoH undo" {
         Remove-Item -LiteralPath $script:dnsStateFile -Force -ErrorAction SilentlyContinue
     }
 
-    It "names the state-or-DHCP undo for the Cloudflare entry" {
-        Get-KaanCrysisConfigUndoKind -ActionKey 'WPFCrysisCloudflareDoH' | Should -Be 'RestoreDnsStateOrDhcp'
+    It "names the state restore undo for the legacy Cloudflare DoH entry via WPFCrysisPublicDoH" {
+        Get-KaanCrysisConfigUndoKind -ActionKey 'WPFCrysisCloudflareDoH' | Should -Be 'RestoreDnsState'
+        Get-KaanCrysisConfigUndoKind -ActionKey 'WPFCrysisPublicDoH' | Should -Be 'RestoreDnsState'
+        Get-KaanCrysisConfigUndoKind -ActionKey 'WPFCrysisPurgeNonNextDns' | Should -Be 'RestoreDnsStateOrDhcp'
     }
 
-    It "restores the saved DNS state when there is one" {
+    It "restores the saved DNS state when undoing WPFCrysisCloudflareDoH" {
         Set-Content -LiteralPath $script:dnsStateFile -Value '{}'
 
         Invoke-KaanCrysisConfigAction -ActionKey 'WPFCrysisCloudflareDoH' -Undo | Should -BeTrue
@@ -358,8 +360,8 @@ Describe "Cloudflare DoH undo" {
         Should -Invoke Reset-KaanDnsDhcp -Times 0 -Exactly
     }
 
-    It "falls back to the DHCP reset for an install that saved nothing" {
-        Invoke-KaanCrysisConfigAction -ActionKey 'WPFCrysisCloudflareDoH' -Undo | Should -BeTrue
+    It "falls back to the DHCP reset for WPFCrysisPurgeNonNextDns when nothing was saved" {
+        Invoke-KaanCrysisConfigAction -ActionKey 'WPFCrysisPurgeNonNextDns' -Undo | Should -BeTrue
         Should -Invoke Reset-KaanDnsDhcp -Times 1 -Exactly
         Should -Invoke Restore-KaanDnsState -Times 0 -Exactly
     }

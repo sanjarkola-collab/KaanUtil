@@ -233,10 +233,10 @@ Describe "Feature 18: MSI Mode & DPC Latency Diagnostics" -Tag "Milestone4", "Ms
     # Context 2: Enable-KaanMsiMode Optimization & Configuration
     #-----------------------------------------------------------------------
     Context "2. Enable-KaanMsiMode Optimization & Registry Mutation" {
-        It "enables MSISupported = 1 and DevicePriority = 3 (High) across specified categories" {
+        It "enables MSISupported = 1 and DevicePriority = 3 (High) when -Priority High is specified" {
             Mock Get-KaanMsiDeviceList { $script:fixtureDevices }
 
-            $result = Enable-KaanMsiMode -Categories @('GPU', 'Network')
+            $result = Enable-KaanMsiMode -Categories @('GPU', 'Network') -Priority High
             $result | Should -BeTrue
 
             # Check GPU in mock registry
@@ -254,6 +254,23 @@ Describe "Feature 18: MSI Mode & DPC Latency Diagnostics" -Tag "Milestone4", "Ms
             # USB was NOT in targeted categories, so it should be untouched
             $usbCalls = @($script:setCalls | Where-Object { $_.Path -like '*DEV_USB_003*' })
             $usbCalls.Count | Should -Be 0
+        }
+
+        It "defaults -Priority to 'Undefined' (writes MSISupported = 1 without forcing DevicePriority = 3)" {
+            Mock Get-KaanMsiDeviceList { $script:fixtureDevices }
+
+            $result = Enable-KaanMsiMode -Categories @('GPU', 'Network')
+            $result | Should -BeTrue
+
+            $gpuMsiKey = "$($script:fixtureDevices[0].MsiRegPath)|MSISupported"
+            $gpuAffKey = "$($script:fixtureDevices[0].AffinityRegPath)|DevicePriority"
+            $script:mockRegValues[$gpuMsiKey] | Should -Be 1
+            $script:mockRegValues.ContainsKey($gpuAffKey) | Should -BeFalse
+
+            $netMsiKey = "$($script:fixtureDevices[1].MsiRegPath)|MSISupported"
+            $netAffKey = "$($script:fixtureDevices[1].AffinityRegPath)|DevicePriority"
+            $script:mockRegValues[$netMsiKey] | Should -Be 1
+            $script:mockRegValues.ContainsKey($netAffKey) | Should -BeFalse
         }
 
         It "filters target devices by DeviceIds parameter when supplied" {

@@ -626,13 +626,13 @@ Describe "Invoke-WPFtweaksbutton Headless & Null Safety" {
         $global:sync = [hashtable]::Synchronized(@{
             Form = [pscustomobject]@{ Dispatcher = [pscustomobject]@{ HasShutdownStarted = $false } }
             selectedTweaks = [System.Collections.Generic.List[string]]::new()
-            WPFchangedns = [pscustomobject]@{ text = "NextDNS" }
+            WPFchangedns = [pscustomobject]@{ text = "Quad9" }
         })
         $global:sync.selectedTweaks.Add("WPFTweaksClean")
 
         Invoke-WPFtweaksbutton
 
-        $script:capturedJob.Parameters.DnsProvider | Should -Be "NextDNS"
+        $script:capturedJob.Parameters.DnsProvider | Should -Be "Quad9"
     }
 
     It "ignores dead UI control when dispatcher shutdown has started" {
@@ -640,7 +640,7 @@ Describe "Invoke-WPFtweaksbutton Headless & Null Safety" {
         $global:sync = [hashtable]::Synchronized(@{
             Form = [pscustomobject]@{ Dispatcher = [pscustomobject]@{ HasShutdownStarted = $true } }
             selectedTweaks = [System.Collections.Generic.List[string]]::new()
-            WPFchangedns = [pscustomobject]@{ text = "NextDNS" }
+            WPFchangedns = [pscustomobject]@{ text = "Quad9" }
         })
         $global:sync.selectedTweaks.Add("WPFTweaksClean")
 

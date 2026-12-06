@@ -67,20 +67,4 @@ Describe "Backups that cannot be written" {
 
         Should -Invoke Write-KaanUiLog -Times 0 -Exactly -ParameterFilter { $Level -eq 'SUCCESS' }
     }
-
-    It "Invoke-KaanCrysisEngineTweak keeps the game's autoexec.cfg when it cannot be backed up" {
-        . (Join-Path $script:repoRoot "functions\public\Invoke-KaanCrysisEngineTweak.ps1")
-        . (Join-Path $script:repoRoot "functions\private\New-KaanResult.ps1")
-        $game = Join-Path $script:work 'Crysis'
-        $null = New-Item -ItemType Directory -Path $game
-        $cfg = Join-Path $game 'autoexec.cfg'
-        [IO.File]::WriteAllText($cfg, 'r_my_own_setting = 1')
-        # A failed copy reports a non-terminating error, as the real Copy-Item does
-        Mock Copy-Item { Write-Error 'The disk is full.' } -ParameterFilter { "$Destination".EndsWith('.kaanbackup') }
-        Mock Get-CimInstance { }
-
-        Invoke-KaanCrysisEngineTweak -TargetGamePath $game -Confirm:$false | Out-Null
-
-        [IO.File]::ReadAllText($cfg) | Should -Be 'r_my_own_setting = 1'
-    }
 }

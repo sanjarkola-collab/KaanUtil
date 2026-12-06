@@ -273,13 +273,13 @@ Describe "Invoke-WPFCrysisApply" {
     }
 
     It "runs DNS before GoodbyeDPI and keeps the selection order otherwise" {
-        foreach ($key in @("WPFPagefileOptimize", "WPFDpiTurkNet", "WPFSetKaanWallpaper", "WPFCrysisNextDnsDoH")) {
+        foreach ($key in @("WPFDeployCanarySentry", "WPFDpiTurkNet", "WPFSetKaanWallpaper", "WPFCrysisNextDnsDoH")) {
             $sync.selectedCrysisConfigs.Add($key)
         }
 
         Invoke-WPFCrysisApply -Kind "Configs"
 
-        $script:startedKeys | Should -Be @("WPFCrysisNextDnsDoH", "WPFDpiTurkNet", "WPFPagefileOptimize", "WPFSetKaanWallpaper")
+        $script:startedKeys | Should -Be @("WPFCrysisNextDnsDoH", "WPFDpiTurkNet", "WPFDeployCanarySentry", "WPFSetKaanWallpaper")
     }
 
     It "asks before an irreversible entry and runs the rest when the answer is No" {

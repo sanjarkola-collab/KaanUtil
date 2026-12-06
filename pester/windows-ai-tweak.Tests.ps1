@@ -49,7 +49,7 @@ Describe "WPFTweaksWindowsAI apply" {
 
         & $script:applyScript
 
-        Should -Invoke Set-Service -Times 1 -Exactly -ParameterFilter { $Name -eq 'WSAIFabricSvc' -and $StartupType -eq 'Disabled' }
+        Should -Invoke Set-Service -Times 1 -Exactly -ParameterFilter { $Name -eq 'WSAIFabricSvc' -and $StartupType -eq 'Manual' }
         Should -Invoke Disable-WindowsOptionalFeature -Times 1 -Exactly
     }
 

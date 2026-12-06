@@ -6,6 +6,9 @@ BeforeAll {
     $script:repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 
     function Get-NetAdapter { }
+    function Get-NetAdapterBinding {
+        param($Name, $ComponentID, $ErrorAction)
+    }
     function Set-DnsClientServerAddress {
         param(
             $InterfaceIndex,
@@ -82,6 +85,13 @@ Describe "Set-WinUtilDNS" {
                 Status = "Up"
                 ifIndex = 7
                 InterfaceGuid = "{1234-5678-90AB-CDEF}"
+            }
+        }
+        Mock Get-NetAdapterBinding {
+            [pscustomobject]@{
+                Name = "Ethernet"
+                ComponentID = "ms_tcpip6"
+                Enabled = $true
             }
         }
         Mock Set-DnsClientServerAddress { }

@@ -174,12 +174,6 @@ Describe "Other profile fixes, by their code" {
         $script:profileText | Should -Match 'while \(\$null -ne \(\$line = \$proc\.StandardOutput\.ReadLine\(\)\)\)'
     }
 
-    It "freellm stop stops only the listening server on port 3001" {
-        $freellm = Get-ProfileFunctionText -Name 'freellm'
-        [regex]::Matches($freellm, 'Get-NetTCPConnection -LocalPort 3001(?! -State Listen)').Count | Should -Be 0
-        $freellm | Should -Match "'stop' \{[\s\S]{0,400}Get-NetTCPConnection -LocalPort 3001 -State Listen"
-    }
-
     It "tracerate asks Python where pip put the script instead of one fixed Python 3.13 path" {
         $tracerate = Get-ProfileFunctionText -Name 'tracerate'
         $tracerate | Should -Not -Match '\$cand = "\$env:LOCALAPPDATA\\Programs\\Python\\Python313\\Scripts\\tracerate\.exe"'
@@ -190,5 +184,42 @@ Describe "Other profile fixes, by their code" {
         $function = @($script:profileAst.FindAll({ param($node) $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Extent.Text.Contains('random4000x4000.jpg') }, $true))[0]
         $function.Extent.Text | Should -Match '(?s)if \(\$dlBytes -eq 0\) \{.{0,400}speed\.cloudflare\.com/__down\?bytes=25000000'
         $function.Extent.Text | Should -Match 'Engine\s+=\s+\$dlEngine'
+    }
+}
+
+Describe "CommandNotFoundAction" {
+    It "completes promptly without infinite recursion on unknown commands and resolves valid fallbacks" {
+        $exe = (Get-Process -Id $PID).Path
+        $probeFile = Join-Path $TestDrive 'cmdnotfound-probe.ps1'
+        $stdoutFile = Join-Path $TestDrive 'cmdnotfound-out.txt'
+        $probeScript = @"
+. '$($script:profilePath)' 6>`$null
+`$null = Get-Command 'nonexistent_probe_xyz' -ErrorAction SilentlyContinue
+`$null = Get-Command -Name '-nonexistent_probe_xyz' -ErrorAction SilentlyContinue
+try { & 'nonexistent_probe_xyz' 2>`$null } catch { }
+function global:kaanprobetest { 'FALLBACK_HIT' }
+function global:guncelledummy { 'TR_HIT' }
+`$r1 = & '-kaanprobetest'
+`$r2 = & 'kaan-probe-test'
+`$r3 = & 'güncelledummy'
+Write-Output ("PROBE_OK|{0}|{1}|{2}" -f `$r1, `$r2, `$r3)
+"@
+        [System.IO.File]::WriteAllText($probeFile, $probeScript, [System.Text.UTF8Encoding]::new($true))
+        $proc = Start-Process -FilePath $exe -ArgumentList @('-NoLogo', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', $probeFile) -RedirectStandardOutput $stdoutFile -PassThru -WindowStyle Hidden
+        try {
+            $null = $proc.Handle
+            $finished = $proc.WaitForExit(5000)
+            if ($finished) {
+                $proc.WaitForExit()
+            } else {
+                $proc.Kill()
+            }
+            $finished | Should -BeTrue
+            $proc.ExitCode | Should -Be 0
+            $out = (Get-Content -LiteralPath $stdoutFile -Raw).Trim()
+            $out | Should -Match 'PROBE_OK\|FALLBACK_HIT\|FALLBACK_HIT\|TR_HIT$'
+        } finally {
+            if (-not $proc.HasExited) { $proc.Kill() }
+        }
     }
 }

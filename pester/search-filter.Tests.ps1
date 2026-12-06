@@ -24,12 +24,19 @@ namespace System.Windows.Controls
 {
     public class CheckBox
     {
+        public object Content { get; set; }
+        public object ToolTip { get; set; }
+        public object Tag { get; set; }
+        public object Visibility { get; set; }
         public bool? IsChecked { get; set; }
     }
 
     public class Label
     {
         public object Content { get; set; }
+        public object ToolTip { get; set; }
+        public object Tag { get; set; }
+        public object Visibility { get; set; }
     }
 
     public class WrapPanel
@@ -40,6 +47,8 @@ namespace System.Windows.Controls
     public class StackPanel
     {
         public System.Collections.ArrayList Children { get; private set; }
+        public object Visibility { get; set; }
+        public object Tag { get; set; }
 
         public StackPanel()
         {
@@ -75,6 +84,7 @@ namespace Windows.Controls
     {
         public System.Collections.ArrayList Children { get; private set; }
         public object Visibility { get; set; }
+        public object Tag { get; set; }
 
         public StackPanel()
         {

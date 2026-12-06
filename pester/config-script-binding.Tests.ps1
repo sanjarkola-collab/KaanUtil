@@ -48,13 +48,16 @@ Describe "Config script calls" {
     }
 }
 
-Describe "BitLocker tweak undo" {
-    It "opens the BitLocker panel instead of a silent re-encryption that cannot bind" {
+Describe "Retired risky tweaks legacy mapping" {
+    It "retires WPFTweaksDisableBitLocker and WPFTweaksRemoveEdge from tweaks.json and maps them to safe replacements" {
         $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
-        $tweak = (Get-Content -LiteralPath (Join-Path $repoRoot "config\tweaks.json") -Raw -Encoding UTF8 | ConvertFrom-Json).WPFTweaksDisableBitLocker
-        $undo = @($tweak.UndoScript) -join "`n"
+        $tweaks = Get-Content -LiteralPath (Join-Path $repoRoot "config\tweaks.json") -Raw -Encoding UTF8 | ConvertFrom-Json
+        $tweaks.PSObject.Properties.Name | Should -Not -Contain 'WPFTweaksDisableBitLocker'
+        $tweaks.PSObject.Properties.Name | Should -Not -Contain 'WPFTweaksRemoveEdge'
 
-        $undo | Should -Not -Match '(?m)^\s*Enable-BitLocker\b'
-        $undo | Should -Match 'Microsoft\.BitLockerDriveEncryption'
+        . (Join-Path $repoRoot "functions\private\Get-KaanLegacyKeyMap.ps1")
+        $legacyMap = Get-KaanLegacyKeyMap
+        $legacyMap['WPFTweaksDisableBitLocker'].Keys | Should -Contain 'WPFTweaksPreventBitLockerAutoEncryption'
+        $legacyMap['WPFTweaksRemoveEdge'].Keys | Should -Contain 'WPFTweaksEdgeDebloat'
     }
 }

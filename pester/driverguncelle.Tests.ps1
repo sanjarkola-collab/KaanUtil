@@ -238,7 +238,13 @@ Describe "driverguncelle" {
 Describe "Register-KaanDriverCommand" {
     BeforeEach {
         $script:profile = Join-Path $TestDrive ("profile-{0}.ps1" -f [guid]::NewGuid())
+        $script:prevLocalAppData = $env:LOCALAPPDATA
+        $env:LOCALAPPDATA = $TestDrive
         Mock Write-Host { }
+    }
+
+    AfterEach {
+        $env:LOCALAPPDATA = $script:prevLocalAppData
     }
 
     It "adds one guarded dot-source line for the script's current location" {
@@ -273,12 +279,12 @@ Describe "Register-KaanDriverCommand" {
         $text | Should -Match ([regex]::Escape($script:portableScript))
     }
 
-    It "backs the profile up inside the KaanUtil folder before changing it" {
+    It "backs the profile up inside LocalAppData KaanUtil DriverManager before changing it" {
         Set-Content -LiteralPath $script:profile -Value "# eski" -Encoding UTF8
 
         Register-KaanDriverCommand -ProfilePath $script:profile
 
-        @(Get-ChildItem -LiteralPath (Join-Path $script:portableRoot "tools\State\ProfileBackups") -Filter "profile-*.ps1").Count | Should -BeGreaterThan 0
+        @(Get-ChildItem -LiteralPath (Join-Path $TestDrive "KaanUtil\DriverManager\ProfileBackups") -Filter "profile-*.ps1").Count | Should -BeGreaterThan 0
     }
 
     It "removes only its own line with -Remove" {
@@ -315,7 +321,13 @@ Describe "Register-KaanDriverCommand with a non-ASCII KaanUtil path" {
 
     BeforeEach {
         $script:profile = Join-Path $TestDrive ("profile-{0}.ps1" -f [guid]::NewGuid())
+        $script:prevLocalAppData = $env:LOCALAPPDATA
+        $env:LOCALAPPDATA = $TestDrive
         Mock Write-Host { }
+    }
+
+    AfterEach {
+        $env:LOCALAPPDATA = $script:prevLocalAppData
     }
 
     It "writes a UTF-8 BOM into a BOM-less UTF-8 profile and keeps its text and the path intact" {

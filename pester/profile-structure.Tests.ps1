@@ -59,7 +59,6 @@ Describe "KaanProfile layout" {
         @{ Name = 'myip'; Region = 5 }
         @{ Name = 'speedtest'; Region = 5 }
         @{ Name = 'jsonmin'; Region = 6 }
-        @{ Name = 'pyreap'; Region = 6 }
         @{ Name = 'Import-KaanProfileFunction'; Region = 7 }
         @{ Name = 'snapshot'; Region = 7 }
         @{ Name = 'kaangui'; Region = 7 }
@@ -76,7 +75,7 @@ Describe "KaanProfile layout" {
         $names = @($script:topFunctions | ForEach-Object { $_.Name -replace '^global:' })
         foreach ($command in 'admin', 'su', 'sudo', 'uptime', 'reload-profile', 'durum', 'guncelle', 'temizle', 'otokapat',
             'll', 'la', 'which', 'grep', 'touch', 'myip', 'benim-ip', 'flushdns', 'ports', 'acik-portlar', 'speedtest',
-            'hiz-capraz', 'pingzero', 'dnsleak', 'fastjson', 'jsonmin', 'jsonschema', 'pyreap', 'snapshot', 'rollback',
+            'hiz-capraz', 'pingzero', 'dnsleak', 'fastjson', 'jsonmin', 'jsonschema', 'snapshot', 'rollback',
             'dpi-durum', 'vpn-guard-baslat', 'kaangui', 'yardim', 'yukselt', 'kaanutil') {
             $names | Should -Contain $command
         }

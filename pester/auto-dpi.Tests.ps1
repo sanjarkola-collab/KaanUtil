@@ -20,17 +20,34 @@ BeforeAll {
 
 Describe "NextDNS DoH Configuration (Set-KaanNextDnsDoH)" {
     It "computes correct IPv6 hextets for standard hexadecimal ProfileIds" {
-        # Profile '23eaec' -> '23:eaec'
-        Set-KaanNextDnsDoH -ProfileId '23eaec' -DryRun | Should -BeTrue
+        # Profile 'a1b2c3' -> 'a1:b2c3'
+        Set-KaanNextDnsDoH -Provider NextDNS -ProfileId 'a1b2c3' -DryRun | Should -BeTrue
     }
 
     It "runs Set-KaanNextDnsDoH in DryRun without touching physical network adapters" {
         Mock Get-NetAdapter { throw "Should not be called in DryRun" }
-        Set-KaanNextDnsDoH -Provider NextDNS -ProfileId '23eaec' -DoHPolicy 3 -StrictNoLeak -DryRun | Should -BeTrue
+        Set-KaanNextDnsDoH -Provider NextDNS -ProfileId 'a1b2c3' -DoHPolicy 3 -StrictNoLeak -DryRun | Should -BeTrue
     }
 
     It "handles non-hexadecimal ProfileIds by omitting IPv6 addresses" {
-        Set-KaanNextDnsDoH -ProfileId 'test-profile_nonhex' -DryRun | Should -BeTrue
+        Set-KaanNextDnsDoH -Provider NextDNS -ProfileId 'test-profile_nonhex' -DryRun | Should -BeTrue
+    }
+
+    It "defaults Provider to Cloudflare and supports AdGuard in DryRun" {
+        Set-KaanNextDnsDoH -DryRun | Should -BeTrue
+        Set-KaanNextDnsDoH -Provider AdGuard -DryRun | Should -BeTrue
+    }
+
+    It "returns `$false with a warning when NextDNS is selected without a ProfileId" {
+        $prevProfileId = $env:KAANUTIL_NEXTDNS_PROFILE_ID
+        try {
+            Remove-Item Env:\KAANUTIL_NEXTDNS_PROFILE_ID -ErrorAction SilentlyContinue
+            Mock Write-KaanUiLog { }
+            Set-KaanNextDnsDoH -Provider NextDNS -ProfileId '' -DryRun | Should -BeFalse
+            Should -Invoke Write-KaanUiLog -Times 1 -Exactly -ParameterFilter { $Level -eq 'WARN' -and $Message -like '*Profil ID*' }
+        } finally {
+            if ($null -ne $prevProfileId) { $env:KAANUTIL_NEXTDNS_PROFILE_ID = $prevProfileId }
+        }
     }
 }
 
@@ -163,12 +180,14 @@ Describe "Auto-DPI Benchmark (Invoke-KaanAutoDpiBenchmark)" {
     }
 }
 
-Describe "GoodbyeDPI & NextDNS Config Schemas" {
-    It "verifies config/dns.json canonical NextDNS ProfileId is 23eaec" {
+Describe "GoodbyeDPI & Public DNS Config Schemas" {
+    It "verifies config/dns.json exposes standard public DNS providers without hardcoded NextDNS" {
         $dnsConfig = Get-Content -LiteralPath (Join-Path $script:repoRoot "config\dns.json") -Raw -Encoding UTF8 | ConvertFrom-Json
-        $dnsConfig.NextDNS.ProfileId | Should -Be '23eaec'
-        $dnsConfig.NextDNS.Primary | Should -Be '45.90.28.0'
-        $dnsConfig.NextDNS.Secondary | Should -Be '45.90.30.0'
+        $dnsConfig.PSObject.Properties.Name | Should -Not -Contain 'NextDNS'
+        $dnsConfig.Cloudflare.Primary | Should -Be '1.1.1.1'
+        $dnsConfig.Quad9.Primary | Should -Be '9.9.9.9'
+        $dnsConfig.AdGuard.Primary | Should -Be '94.140.14.14'
+        $dnsConfig.Google.Primary | Should -Be '8.8.8.8'
     }
 
     It "verifies config/goodbyedpi.json has valid meta schema and valid options" {

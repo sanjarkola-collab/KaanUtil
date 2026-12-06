@@ -281,8 +281,8 @@ Describe "XAML document" {
             "WPFTab4:Updates",
             "WPFTab5:Win11ISO",
             "WPFTab6:AppX",
-            "WPFTab7:CrysisConfig",
-            "WPFTab8:CrysisTweaks"
+            "WPFTab7:KaanConfig",
+            "WPFTab8:KaanTweaks"
         )
 
         if (@($actualTabs).Count -ne $expectedTabs.Count) {
@@ -381,7 +381,7 @@ Describe "XAML document" {
         $restoreIcon = $maximizedTrigger.SelectSingleNode('./*[local-name()="Setter"][@Property="Content"]')
 
         foreach ($button in @($minimizeButton, $maximizeButton, $closeButton)) {
-            $button.GetAttribute("FontFamily") | Should -Be "Segoe MDL2 Assets"
+            $button.GetAttribute("FontFamily") | Should -Be "{DynamicResource IconFontFamily}"
             $button.GetAttribute("FontSize") | Should -Be "{DynamicResource CloseIconFontSize}"
             $button.GetAttribute("Margin") | Should -BeIn @("0", "0,0,0,0")
         }
@@ -554,10 +554,16 @@ Describe "XAML and sync wiring" {
             "KaanRepoHub",
             # Shared CIM memoization cache (Feature 9)
             "KaanCimCache",
+            # Cached hardware/OS compatibility profile (Get-KaanSystemProfile)
+            "KaanSystemProfileCache",
+            # Active atomic revert transaction state (Save-KaanTweakBackup)
+            "KaanActiveRevertTx",
             # Interactive user SID cache for Split-UAC HKCU redirection (Resolve-KaanRegistryTarget)
             "KaanInteractiveUserSid",
             # Background timer resolution state
-            "KaanTimerState"
+            "KaanTimerState",
+            # Structured tweak execution summary (Invoke-WPFtweaksbutton)
+            "LastTweakRunReport"
         )
         $allowedNames = @($xamlNames + $generatedNames + $dynamicStateNames) | Sort-Object -Unique
         $bracketReferences = @(
@@ -652,7 +658,7 @@ Describe "WPF handler wiring" {
     }
 }
 
-Describe "Crysis tab layout" {
+Describe "Advanced tab layout" {
     BeforeAll {
         function script:Get-CrysisXamlNode {
             param([string]$Name)
@@ -660,14 +666,14 @@ Describe "Crysis tab layout" {
         }
     }
 
-    It "puts the PowerShell profile button in the CrysisTweaks header card next to the search box, not in the action bar" {
-        $install = Get-CrysisXamlNode -Name "WPFCrysisTweaksInstallProfile"
+    It "puts the PowerShell profile button in the KaanTweaks header card, not in the action bar" {
+        $install = Get-CrysisXamlNode -Name "WPFKaanTweaksInstallProfile"
         $install | Should -Not -BeNullOrEmpty
         $card = $install.SelectSingleNode("ancestor::*[local-name()='Border'][1]")
 
-        $card.SelectSingleNode(".//*[@Name='WPFCrysisTweaksSearch']") | Should -Not -BeNullOrEmpty
-        $card.SelectSingleNode(".//*[@Name='WPFCrysisTweaksApplySelected']") | Should -BeNullOrEmpty
-        $card.SelectSingleNode(".//*[@Name='WPFCrysisTweaksSelectedCount']") | Should -BeNullOrEmpty
+        $card.SelectSingleNode(".//*[@Name='WPFKaanTweaksApplySelected']") | Should -BeNullOrEmpty
+        $card.SelectSingleNode(".//*[@Name='WPFKaanTweaksSelectedCount']") | Should -BeNullOrEmpty
+        Get-CrysisXamlNode -Name "WPFCrysisTweaksSearch" | Should -BeNullOrEmpty
     }
 
     It "shows the driver and live security cards side by side in one grid" {
@@ -704,8 +710,8 @@ Describe "Crysis tab layout" {
     }
 
     It "<Tab>: the action bar hint trims with an ellipsis and keeps its full text in a tooltip" -TestCases @(
-        @{ Tab = "WPFTab7"; Count = "WPFCrysisConfigSelectedCount" }
-        @{ Tab = "WPFTab8"; Count = "WPFCrysisTweaksSelectedCount" }
+        @{ Tab = "WPFTab7"; Count = "WPFKaanConfigSelectedCount" }
+        @{ Tab = "WPFTab8"; Count = "WPFKaanTweaksSelectedCount" }
     ) {
         $selectedCount = Get-CrysisXamlNode -Name $Count
         $bar = $selectedCount.ParentNode

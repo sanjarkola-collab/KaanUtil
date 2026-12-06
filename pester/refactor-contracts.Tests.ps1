@@ -112,7 +112,7 @@ Describe "SmartOptimizer, SystemDoctor & HealthCheck Offline/DryRun" {
         $res = Invoke-KaanSmartOptimizer -DryRun
         $res.RecommendedTweaks | Should -Not -Contain 'WPFTweaksGoodbyeDpi'
         $res.RecommendedTweaks | Should -Not -Contain 'WPFTweaksNextDnsStrict'
-        $res.RecommendedTweaks | Should -Contain 'WPFCrysisNextDnsDoH'
+        $res.RecommendedTweaks | Should -Contain 'WPFCrysisPublicDoH'
     }
 
     It "never calls Clear-DnsClientCache in SystemDoctor -DryRun" {

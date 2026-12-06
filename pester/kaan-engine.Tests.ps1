@@ -321,7 +321,7 @@ Describe "Presets from preset.json" {
 
     It "selects only its own tab's entries from a Crysis tab's preset button" {
         $sync.selectedTweaks.Add('WPFTweaksTelemetry')
-        $sync.selectedCrysisConfigs.Add('WPFCrysisCloudflareDoH')
+        $sync.selectedCrysisConfigs.Add('WPFCrysisPublicDoH')
         $sync.selectedCrysisTweaks.Add('WPFTweaksDisableCpuParking')
 
         Invoke-WPFCrysisPreset -Kind "Tweaks" -Preset "Minimal"
@@ -330,7 +330,7 @@ Describe "Presets from preset.json" {
         $expected.Count | Should -BeGreaterThan 0
         @($sync.selectedCrysisTweaks | Sort-Object) | Should -Be @($expected | Sort-Object)
         @($sync.selectedTweaks) | Should -Be @('WPFTweaksTelemetry')
-        @($sync.selectedCrysisConfigs) | Should -Be @('WPFCrysisCloudflareDoH')
+        @($sync.selectedCrysisConfigs) | Should -Be @('WPFCrysisPublicDoH')
     }
 
     It "replaces the tweak family but keeps the app selection" {

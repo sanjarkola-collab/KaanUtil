@@ -664,7 +664,7 @@ Describe "KaanProfile terminal commands" {
 
 Describe "KaanProfile JSON and Python tools" {
     BeforeAll {
-        $script:jsonNames = 'Invoke-KaanProfileJsonPython', 'jsonmin', 'jsonschema', 'fastjson', 'pyreap'
+        $script:jsonNames = 'Invoke-KaanProfileJsonPython', 'jsonmin', 'jsonschema', 'fastjson'
         $script:jsonAst = [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $script:repoRoot 'assets\KaanProfile.ps1'), [ref]$null, [ref]$null)
         foreach ($name in $script:jsonNames) {
             $definition = $script:jsonAst.Find({
@@ -731,54 +731,5 @@ Describe "KaanProfile JSON and Python tools" {
         if (-not $script:jq) { Set-ItResult -Skipped -Because 'jq is not installed'; return }
 
         jsonschema $script:sample | Should -Be '["a","b"]'
-    }
-
-    Context "pyreap" {
-        BeforeEach {
-            $script:now = Get-Date
-            Mock Get-Process { [pscustomobject]@{ Id = $PID; SessionId = 1 } } -ParameterFilter { $Id -eq $PID }
-            Mock Get-Process {
-                [pscustomobject]@{ Id = 101; SessionId = 1; StartTime = $script:now.AddMinutes(-90); Path = 'C:\Python\python.exe' }
-                [pscustomobject]@{ Id = 102; SessionId = 1; StartTime = $script:now.AddMinutes(-5); Path = 'C:\Python\python.exe' }
-                [pscustomobject]@{ Id = 103; SessionId = 0; StartTime = $script:now.AddMinutes(-600); Path = 'C:\Python\pythonw.exe' }
-            } -ParameterFilter { @($Name) -contains 'python' }
-            Mock Get-CimInstance {
-                [pscustomobject]@{ ProcessId = 101; CommandLine = 'python.exe C:\MCP\server.py' }
-            }
-            Mock Stop-Process { }
-            Mock Write-Host { }
-        }
-
-        It "asks before stopping anything unless -Force is given" {
-            $definition = $script:jsonAst.Find({
-                param($node)
-                $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq 'global:pyreap'
-            }, $true)
-            $binding = $definition.Body.ParamBlock.Attributes | Where-Object { $_.TypeName.Name -eq 'CmdletBinding' }
-            ($binding.NamedArguments | Where-Object ArgumentName -eq 'ConfirmImpact').Argument.Value | Should -Be 'High'
-            ($binding.NamedArguments | Where-Object ArgumentName -eq 'SupportsShouldProcess') | Should -Not -BeNullOrEmpty
-        }
-
-        It "only lists with -WhatIf" {
-            pyreap -WhatIf
-
-            Should -Invoke Stop-Process -Times 0 -Exactly
-        }
-
-        It "stops only old Python processes of this session, and names their command line" {
-            pyreap -Force
-
-            Should -Invoke Stop-Process -Times 1 -Exactly
-            Should -Invoke Stop-Process -Times 1 -Exactly -ParameterFilter { $Id -eq 101 }
-            Should -Invoke Write-Host -Times 1 -Exactly -ParameterFilter { "$Object".Contains('C:\MCP\server.py') }
-        }
-
-        It "honours the age limit it is given" {
-            pyreap -Force -OlderThanMinutes 1
-
-            Should -Invoke Stop-Process -Times 1 -Exactly -ParameterFilter { $Id -eq 101 }
-            Should -Invoke Stop-Process -Times 1 -Exactly -ParameterFilter { $Id -eq 102 }
-            Should -Invoke Stop-Process -Times 0 -Exactly -ParameterFilter { $Id -eq 103 }
-        }
     }
 }

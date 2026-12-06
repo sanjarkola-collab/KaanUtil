@@ -42,6 +42,10 @@ BeforeAll {
     function Install-WinUtilProgramChoco {
         param($Action, $Programs)
     }
+    function Install-KaanUpstreamTool {
+        param($PackageId, $Entry, [switch]$DryRun)
+        $true
+    }
     function Complete-WinUtilPackageRun {
         param([string]$Action, [object[]]$Results)
     }
@@ -265,6 +269,35 @@ Describe "Invoke-WPFInstall job body" {
         { $jobParameters = $script:capturedInstallJob.Parameters
         & $script:capturedInstallJob.ScriptBlock @jobParameters } |
             Should -Throw "winget failed"
+    }
+
+    It "dispatches non-Scoop upstream entries through Install-KaanUpstreamTool" {
+        $spotxPkg = [pscustomobject]@{
+            Name        = "SpotX"
+            content     = "SpotX"
+            Description = "SpotX patch"
+            winget      = ""
+            choco       = ""
+            scoop       = ""
+            upstream    = [pscustomobject]@{
+                type = "ps-script"
+                url  = "https://raw.githubusercontent.com/SpotX-Official/SpotX/main/Install.ps1"
+                repo = "SpotX-Official/SpotX"
+            }
+        }
+        New-WinUtilInstallTestContext -Packages @($spotxPkg)
+        Mock Get-WinUtilSelectedPackages { New-WinUtilPackageSplit }
+        Mock Install-KaanUpstreamTool { $true }
+        Mock Complete-WinUtilPackageRun { }
+
+        Invoke-WPFInstall
+        $jobParameters = $script:capturedInstallJob.Parameters
+        & $script:capturedInstallJob.ScriptBlock @jobParameters
+
+        Should -Invoke -CommandName Install-KaanUpstreamTool -Times 1 -Exactly -ParameterFilter { $Entry.content -eq "SpotX" }
+        Should -Invoke -CommandName Complete-WinUtilPackageRun -Times 1 -Exactly -ParameterFilter {
+            @($Results).Count -eq 1 -and $Results[0].Package -eq "SpotX" -and $Results[0].Outcome -eq "Succeeded"
+        }
     }
 }
 

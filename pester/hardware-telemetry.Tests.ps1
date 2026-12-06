@@ -33,6 +33,31 @@ Describe "Get-KaanHardwareDiagnostics" {
         $diag.Cores | Should -Be 0
         $diag.SystemDrive | Should -Be "C:"
     }
+
+    It "filters virtual adapters and prioritizes discrete primary GPU over integrated GPU" {
+        Mock Get-CimInstance {
+            param($ClassName)
+            switch ($ClassName) {
+                'Win32_LogicalDisk' { return [pscustomobject]@{ DeviceID = 'C:'; FreeSpace = 100GB; Size = 500GB } }
+                'Win32_Processor' { return [pscustomobject]@{ Name = 'Intel(R) Core(TM) i7-14700H'; NumberOfLogicalProcessors = 20 } }
+                'Win32_VideoController' {
+                    return @(
+                        [pscustomobject]@{ Name = 'Microsoft Basic Display Adapter'; PNPDeviceID = 'ROOT\DISPLAY\0000'; AdapterRAM = 0; Availability = 3; Status = 'OK' },
+                        [pscustomobject]@{ Name = 'Intel(R) Iris(R) Xe Graphics'; PNPDeviceID = 'PCI\VEN_8086&DEV_A7A0'; AdapterRAM = 1GB; Availability = 3; Status = 'OK' },
+                        [pscustomobject]@{ Name = 'NVIDIA GeForce RTX 4070 Laptop GPU'; PNPDeviceID = 'PCI\VEN_10DE&DEV_2820'; AdapterRAM = 4GB; Availability = 3; Status = 'OK' }
+                    )
+                }
+                'Win32_PhysicalMemory' { return [pscustomobject]@{ Capacity = 32GB } }
+                default { return @() }
+            }
+        }
+
+        $diag = Get-KaanHardwareDiagnostics
+        $diag.CPU | Should -Be 'Intel(R) Core(TM) i7-14700H'
+        $diag.Cores | Should -Be 20
+        $diag.GPU | Should -Be 'NVIDIA GeForce RTX 4070 Laptop GPU'
+        $diag.RAM_GB | Should -Be 32
+    }
 }
 
 Describe "Disable-KaanOsTelemetry" {
