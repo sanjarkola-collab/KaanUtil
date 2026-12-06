@@ -371,58 +371,72 @@
         [Windows.Controls.Grid]::SetRow($messageTextBlock, 1)  # Set the row to the second row (0-based index)
     }
 
-    # Add OK button
-    $okButton = New-Object Windows.Controls.Button
-    $okButton.Content = "Tamam"
-    $okButton.FontSize = $FontSize
-    $okButton.FontFamily = $FontFamily
-    $okButton.FontWeight = [Windows.FontWeights]::SemiBold
-    $okButton.MinWidth = 96
-    $okButton.Height = 32
-    $okButton.Padding = New-Object Windows.Thickness(14, 4, 14, 4)
-    $okButton.Cursor = [System.Windows.Input.Cursors]::Hand
-    $okButton.HorizontalAlignment = [Windows.HorizontalAlignment]::Center
-    $okButton.VerticalAlignment = [Windows.VerticalAlignment]::Bottom
-    $okButton.Margin = New-Object Windows.Thickness(0, 6, 0, 12)
-    $okButton.Background = $buttonBackgroundColor
-    $okButton.Foreground = $buttonForegroundColor
-    $okButton.BorderBrush = $BorderColor
-    $okButton.BorderThickness = New-Object Windows.Thickness(1)
-    if ($null -ne $resources -and $null -ne $resources[[Windows.Controls.Button]]) {
-        $okButton.Style = $resources[[Windows.Controls.Button]]
-    } else {
-        $okTemplateBorder = New-Object Windows.FrameworkElementFactory ([Windows.Controls.Border])
-        $okTemplateBorder.SetValue([Windows.Controls.Border]::CornerRadiusProperty, $buttonCornerRadius)
-        $okTemplateBorder.SetValue([Windows.Controls.Border]::BackgroundProperty, (New-Object Windows.TemplateBindingExtension([Windows.Controls.Control]::BackgroundProperty)))
-        $okTemplateBorder.SetValue([Windows.Controls.Border]::BorderBrushProperty, (New-Object Windows.TemplateBindingExtension([Windows.Controls.Control]::BorderBrushProperty)))
-        $okTemplateBorder.SetValue([Windows.Controls.Border]::BorderThicknessProperty, (New-Object Windows.TemplateBindingExtension([Windows.Controls.Control]::BorderThicknessProperty)))
-        $okTemplateBorder.SetValue([Windows.Controls.Border]::PaddingProperty, (New-Object Windows.TemplateBindingExtension([Windows.Controls.Control]::PaddingProperty)))
-        $okTemplateContent = New-Object Windows.FrameworkElementFactory ([Windows.Controls.ContentPresenter])
-        $okTemplateContent.SetValue([Windows.FrameworkElement]::HorizontalAlignmentProperty, [Windows.HorizontalAlignment]::Center)
-        $okTemplateContent.SetValue([Windows.FrameworkElement]::VerticalAlignmentProperty, [Windows.VerticalAlignment]::Center)
-        $okTemplateBorder.AppendChild($okTemplateContent)
-        $okTemplate = New-Object Windows.Controls.ControlTemplate ([Windows.Controls.Button])
-        $okTemplate.VisualTree = $okTemplateBorder
-        $okButton.Template = $okTemplate
-        $okButton.Tag = @{
-            NormalBg     = $buttonBackgroundColor
-            NormalBorder = $BorderColor
-            HoverBg      = $buttonHoverBg
-            HoverBorder  = $buttonHoverBorder
+    function New-KaanDialogButton {
+        param(
+            [Parameter(Mandatory = $true)][string]$Content,
+            [double]$MinWidth = 96,
+            [Windows.Thickness]$Margin = (New-Object Windows.Thickness(0, 6, 0, 12))
+        )
+        $btn = New-Object Windows.Controls.Button
+        $btn.Content = $Content
+        $btn.FontSize = $FontSize
+        $btn.FontFamily = $FontFamily
+        $btn.FontWeight = [Windows.FontWeights]::SemiBold
+        $btn.MinWidth = $MinWidth
+        $btn.Height = 32
+        $btn.Padding = New-Object Windows.Thickness(14, 4, 14, 4)
+        $btn.Cursor = [System.Windows.Input.Cursors]::Hand
+        $btn.HorizontalAlignment = [Windows.HorizontalAlignment]::Center
+        $btn.VerticalAlignment = [Windows.VerticalAlignment]::Bottom
+        $btn.Margin = $Margin
+        $btn.Background = $buttonBackgroundColor
+        $btn.Foreground = $buttonForegroundColor
+        $btn.BorderBrush = $BorderColor
+        $btn.BorderThickness = New-Object Windows.Thickness(1)
+        if ($null -ne $resources -and $null -ne $resources[[Windows.Controls.Button]]) {
+            $btn.Style = $resources[[Windows.Controls.Button]]
+        } else {
+            $tplBorder = New-Object Windows.FrameworkElementFactory ([Windows.Controls.Border])
+            $tplBorder.SetValue([Windows.Controls.Border]::CornerRadiusProperty, $buttonCornerRadius)
+            $tplBorder.SetValue([Windows.Controls.Border]::BackgroundProperty, (New-Object Windows.TemplateBindingExtension([Windows.Controls.Control]::BackgroundProperty)))
+            $tplBorder.SetValue([Windows.Controls.Border]::BorderBrushProperty, (New-Object Windows.TemplateBindingExtension([Windows.Controls.Control]::BorderBrushProperty)))
+            $tplBorder.SetValue([Windows.Controls.Border]::BorderThicknessProperty, (New-Object Windows.TemplateBindingExtension([Windows.Controls.Control]::BorderThicknessProperty)))
+            $tplBorder.SetValue([Windows.Controls.Border]::PaddingProperty, (New-Object Windows.TemplateBindingExtension([Windows.Controls.Control]::PaddingProperty)))
+            $tplContent = New-Object Windows.FrameworkElementFactory ([Windows.Controls.ContentPresenter])
+            $tplContent.SetValue([Windows.FrameworkElement]::HorizontalAlignmentProperty, [Windows.HorizontalAlignment]::Center)
+            $tplContent.SetValue([Windows.FrameworkElement]::VerticalAlignmentProperty, [Windows.VerticalAlignment]::Center)
+            $tplBorder.AppendChild($tplContent)
+            $tpl = New-Object Windows.Controls.ControlTemplate ([Windows.Controls.Button])
+            $tpl.VisualTree = $tplBorder
+            $btn.Template = $tpl
+            $btn.Tag = @{
+                NormalBg     = $buttonBackgroundColor
+                NormalBorder = $BorderColor
+                HoverBg      = $buttonHoverBg
+                HoverBorder  = $buttonHoverBorder
+            }
+            $btn.Add_MouseEnter({
+                param($eventSender, $e)
+                $null = $e
+                if ($eventSender.Tag -is [hashtable]) {
+                    $eventSender.Background = $eventSender.Tag.HoverBg
+                    $eventSender.BorderBrush = $eventSender.Tag.HoverBorder
+                }
+            })
+            $btn.Add_MouseLeave({
+                param($eventSender, $e)
+                $null = $e
+                if ($eventSender.Tag -is [hashtable]) {
+                    $eventSender.Background = $eventSender.Tag.NormalBg
+                    $eventSender.BorderBrush = $eventSender.Tag.NormalBorder
+                }
+            })
         }
-        $okButton.Add_MouseEnter({
-            param($eventSender, $e)
-            $null = $e
-            $eventSender.Background = $eventSender.Tag.HoverBg
-            $eventSender.BorderBrush = $eventSender.Tag.HoverBorder
-        })
-        $okButton.Add_MouseLeave({
-            param($eventSender, $e)
-            $null = $e
-            $eventSender.Background = $eventSender.Tag.NormalBg
-            $eventSender.BorderBrush = $eventSender.Tag.NormalBorder
-        })
+        return $btn
     }
+
+    # Add OK button
+    $okButton = New-KaanDialogButton -Content "Tamam" -MinWidth 96 -Margin (New-Object Windows.Thickness(0, 6, 0, 12))
     $okButton.Add_Click({
         $dialog.Close()
     })
@@ -432,30 +446,19 @@
         $footerPanel.HorizontalAlignment = [Windows.HorizontalAlignment]::Center
         $footerPanel.VerticalAlignment = [Windows.VerticalAlignment]::Bottom
 
-        $copyButton = New-Object Windows.Controls.Button
-        $copyButton.Content = "Panoya Kopyala"
-        $copyButton.FontSize = $FontSize
-        $copyButton.FontFamily = $FontFamily
-        $copyButton.FontWeight = [Windows.FontWeights]::SemiBold
-        $copyButton.MinWidth = 128
-        $copyButton.Height = 32
-        $copyButton.Padding = New-Object Windows.Thickness(14, 4, 14, 4)
-        $copyButton.Cursor = [System.Windows.Input.Cursors]::Hand
-        $copyButton.Margin = New-Object Windows.Thickness(0, 6, 10, 12)
-        $copyButton.Background = $buttonBackgroundColor
-        $copyButton.Foreground = $buttonForegroundColor
-        $copyButton.BorderBrush = $BorderColor
-        $copyButton.BorderThickness = New-Object Windows.Thickness(1)
-        if ($null -ne $resources -and $null -ne $resources[[Windows.Controls.Button]]) {
-            $copyButton.Style = $resources[[Windows.Controls.Button]]
-        }
+        $copyButton = New-KaanDialogButton -Content "Panoya Kopyala" -MinWidth 128 -Margin (New-Object Windows.Thickness(0, 6, 10, 12))
         $plainMessageText = ([regex]::Replace($Message, '<a\s+href="[^"]+">([^<]*)</a>|</?b>', '$1')).Trim()
-        $copyButton.Tag = $plainMessageText
+        if ($copyButton.Tag -is [hashtable]) {
+            $copyButton.Tag['PlainText'] = $plainMessageText
+        } else {
+            $copyButton.Tag = @{ PlainText = $plainMessageText }
+        }
         $copyButton.Add_Click({
             param($btnSender, $btnArgs)
             $null = $btnArgs
             try {
-                Set-Clipboard -Value ([string]$btnSender.Tag) -ErrorAction Stop
+                $clipText = if ($btnSender.Tag -is [hashtable]) { [string]$btnSender.Tag['PlainText'] } else { [string]$btnSender.Tag }
+                Set-Clipboard -Value $clipText -ErrorAction Stop
                 $btnSender.Content = ([string][char]0x2713) + " Kopyalandı"
             } catch {
                 $btnSender.Content = "Kopyalanamadı"
@@ -509,9 +512,9 @@ function Show-CustomDialog {
     $mappedParams = @{
         Title   = $Title
         Message = $Message
-        Width   = $Width
-        Height  = $Height
     }
+    if ($PSBoundParameters.ContainsKey('Width') -and $Width -gt 0) { $mappedParams['Width'] = $Width }
+    if ($PSBoundParameters.ContainsKey('Height') -and $Height -gt 0) { $mappedParams['Height'] = $Height }
     if ($PSBoundParameters.ContainsKey('BorderBrush') -and $null -ne $BorderBrush) { $mappedParams['BorderColor'] = $BorderBrush }
     if ($PSBoundParameters.ContainsKey('Background') -and $null -ne $Background) { $mappedParams['BackgroundColor'] = $Background }
     if ($PSBoundParameters.ContainsKey('Foreground') -and $null -ne $Foreground) { $mappedParams['ForegroundColor'] = $Foreground }

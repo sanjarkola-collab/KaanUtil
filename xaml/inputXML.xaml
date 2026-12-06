@@ -16,10 +16,10 @@
         <WindowChrome CaptionHeight="0" CornerRadius="10" GlassFrameThickness="0" UseAeroCaptionButtons="False"/>
     </WindowChrome.WindowChrome>
     <Window.Resources>
-        <SolidColorBrush x:Key="ButtonKaanConfigBackgroundColor" Color="#0F2F3B"/>
-        <SolidColorBrush x:Key="ButtonKaanConfigForegroundColor" Color="#4CC9E6"/>
-        <SolidColorBrush x:Key="ButtonKaanTweaksBackgroundColor" Color="#0F3325"/>
-        <SolidColorBrush x:Key="ButtonKaanTweaksForegroundColor" Color="#4CCB7A"/>
+        <SolidColorBrush x:Key="ButtonKaanConfigBackgroundColor" Color="#132D36"/>
+        <SolidColorBrush x:Key="ButtonKaanConfigForegroundColor" Color="#3BC9DB"/>
+        <SolidColorBrush x:Key="ButtonKaanTweaksBackgroundColor" Color="#123228"/>
+        <SolidColorBrush x:Key="ButtonKaanTweaksForegroundColor" Color="#38D9A9"/>
         <!-- Navigation pane: full width with labels, or a narrow icon rail on small windows.
              Start-WinUtilUserInterface switches both from the window width; themes do not touch them. -->
         <sys:Double x:Key="NavPaneWidth">228</sys:Double>
@@ -132,7 +132,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="{x:Type MenuItem}">
-                    <Border Name="RowBorder" Background="{TemplateBinding Background}" CornerRadius="4" Margin="0,1,0,1"
+                    <Border Name="RowBorder" Background="{TemplateBinding Background}" CornerRadius="{DynamicResource SmallCornerRadius}" Margin="0,1,0,1"
                             Padding="{TemplateBinding Padding}" SnapsToDevicePixels="True">
                         <ContentPresenter ContentSource="Header" RecognizesAccessKey="True" VerticalAlignment="Center"/>
                     </Border>
@@ -579,7 +579,7 @@
                     <ControlTemplate TargetType="ComboBoxItem">
                         <Border Name="ItemBorder"
                                 Background="{TemplateBinding Background}"
-                                CornerRadius="4"
+                                CornerRadius="{DynamicResource SmallCornerRadius}"
                                 Margin="0,1"
                                 Padding="{TemplateBinding Padding}"
                                 SnapsToDevicePixels="True">
@@ -1785,7 +1785,7 @@
                 </StackPanel>
                 <TextBlock Text="KaanUtil" FontWeight="SemiBold" FontSize="15.5" VerticalAlignment="Center" Background="Transparent"
                            Foreground="{DynamicResource MainForegroundColor}" FontFamily="{DynamicResource DisplayFontFamily}"/>
-                <Border Background="{DynamicResource ChipActiveColor}" BorderBrush="{DynamicResource AccentNeonColor}" BorderThickness="1" CornerRadius="5" Padding="6,1,6,1" Margin="8,1,0,0" VerticalAlignment="Center">
+                <Border Background="{DynamicResource ChipActiveColor}" BorderBrush="{DynamicResource AccentNeonColor}" BorderThickness="1" CornerRadius="{DynamicResource SmallCornerRadius}" Padding="6,1,6,1" Margin="8,1,0,0" VerticalAlignment="Center">
                     <TextBlock Text="v2" FontSize="10" FontWeight="SemiBold" Background="Transparent" Foreground="{DynamicResource AccentNeonColor}"/>
                 </Border>
             </StackPanel>
@@ -2084,16 +2084,16 @@
                  (Start-WinUtilUserInterface sets NavPaneWidth and NavLabelVisibility). -->
             <DockPanel Grid.Column="0" Width="{DynamicResource NavPaneWidth}" Background="Transparent" LastChildFill="True">
                 <TextBlock DockPanel.Dock="Bottom" Name="WPFNavFooterText" Style="{StaticResource StatusBarTextStyle}"
-                           Visibility="{DynamicResource NavLabelVisibility}" TextWrapping="Wrap" Margin="18,4,12,12"
-                           Text="Alt + harf ile sekmeler arasında geçin; imleci bir sekmenin üzerinde tutunca kısayolu görünür."/>
+                           Visibility="{DynamicResource NavLabelVisibility}" TextWrapping="Wrap" Margin="16,4,12,10"
+                           Text="Alt + harf ile hızlı sekme geçişi"/>
                 <Button DockPanel.Dock="Bottom" Name="WPFNavAppxShortcut" Style="{StaticResource HoverButtonStyle}"
-                        Margin="12,4,12,4" Padding="10,7,10,7" HorizontalContentAlignment="Left"
+                        Margin="8,4,8,4" Padding="10,7,10,7" HorizontalContentAlignment="Left"
                         ToolTip="Microsoft Store ve yerleşik AppX paketlerini yönet"
                         AutomationProperties.Name="Mağaza / AppX Temizleyici">
-                    <StackPanel Orientation="Horizontal" Background="Transparent">
-                        <TextBlock Text="&#xE74D;" FontFamily="{DynamicResource IconFontFamily}" FontSize="14"
-                                   Foreground="{DynamicResource MutedForegroundColor}" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                        <TextBlock Text="AppX Temizleyici" FontSize="12.5" Visibility="{DynamicResource NavLabelVisibility}"
+                    <StackPanel Orientation="Horizontal" Background="Transparent" VerticalAlignment="Center">
+                        <TextBlock Text="&#xE74D;" FontFamily="{DynamicResource IconFontFamily}" FontSize="14" Width="20" TextAlignment="Center"
+                                   Foreground="{DynamicResource MutedForegroundColor}" VerticalAlignment="Center"/>
+                        <TextBlock Text="AppX Temizleyici" FontSize="12.5" Visibility="{DynamicResource NavLabelVisibility}" Margin="10,0,0,0"
                                    Foreground="{DynamicResource MainForegroundColor}" VerticalAlignment="Center"/>
                     </StackPanel>
                 </Button>
@@ -2833,14 +2833,16 @@
                             <Grid Name="appxpanel" Grid.Row="1">
                             </Grid>
 
-                            <Border Grid.Row="2" Style="{StaticResource BorderStyle}" Margin="5,15,5,5">
-                                <StackPanel Background="{DynamicResource MainBackgroundColor}" Orientation="Horizontal" HorizontalAlignment="Left">
-                                    <TextBlock Padding="10" TextWrapping="Wrap" Foreground="{DynamicResource MainForegroundColor}">
-                                        Not: Yüklemek veya kaldırmak istediğiniz Windows AppX / Mağaza paketlerini seçin.
-                                        <LineBreak/>'Seçilenleri Yükle', yerel bildirim mevcut olduğunda kaydeder, aksi takdirde Microsoft Store'a başvurur.
-                                        <LineBreak/>'Seçilenleri Kaldır', paketleri mevcut kullanıcı ve gelecekteki tüm kullanıcı profilleri için temizler.
+                            <Border Grid.Row="2" Style="{StaticResource InfoBarBorderStyle}" Margin="5,10,5,5"
+                                    Background="{DynamicResource CardBackgroundColor}" BorderBrush="{DynamicResource CardBorderColor}">
+                                <DockPanel>
+                                    <TextBlock DockPanel.Dock="Left" Text="&#xE946;" FontFamily="{DynamicResource IconFontFamily}" FontSize="16" Margin="0,1,10,0"
+                                               VerticalAlignment="Top" Background="Transparent" Foreground="{DynamicResource AccentNeonColor}"/>
+                                    <TextBlock TextWrapping="Wrap" Background="Transparent" Foreground="{DynamicResource MainForegroundColor}">
+                                        <Run Text="Not:" FontWeight="SemiBold"/>
+                                        <Run Text=" 'Seçilenleri Yükle' yerel bildirim mevcutsa kaydeder, aksi halde Microsoft Store'u kullanır. 'Seçilenleri Kaldır' paketleri mevcut ve yeni kullanıcı profillerinden temizler."/>
                                     </TextBlock>
-                                </StackPanel>
+                                </DockPanel>
                             </Border>
                         </Grid>
                     </ScrollViewer>
@@ -2921,33 +2923,38 @@
                             <ColumnDefinition Width="*"/>
                             <ColumnDefinition Width="*"/>
                         </Grid.ColumnDefinitions>
-                        <Border Grid.Column="0" Name="WPFDriverStatusPanel" Margin="8,0,4,6" Padding="14,10,14,10" CornerRadius="{DynamicResource CardCornerRadius}" BorderThickness="1"
+                        <Border Grid.Column="0" Name="WPFDriverStatusPanel" Margin="8,0,4,6" Padding="14,8,14,8" CornerRadius="{DynamicResource CardCornerRadius}" BorderThickness="1"
                                 Background="{DynamicResource CardBackgroundColor}" BorderBrush="{DynamicResource CardBorderColor}"
                                 AutomationProperties.Name="Sürücü durumu">
                             <Grid>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                </Grid.RowDefinitions>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*"/>
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
-                                <StackPanel Grid.Column="0" VerticalAlignment="Top">
+                                <StackPanel Grid.Row="0" Grid.Column="0" VerticalAlignment="Center" Margin="0,0,10,0">
                                     <WrapPanel Orientation="Horizontal">
                                         <TextBlock Text="Sürücü Durumu" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" Background="Transparent" Foreground="{DynamicResource MainForegroundColor}"/>
-                                        <Border Margin="12,0,0,0" Padding="8,2,10,2" CornerRadius="10" VerticalAlignment="Center" Background="{DynamicResource ChipInactiveColor}">
+                                        <Border Margin="10,0,0,0" Padding="8,2,10,2" CornerRadius="{DynamicResource BadgeCornerRadius}" VerticalAlignment="Center" Background="{DynamicResource ChipInactiveColor}">
                                             <StackPanel Orientation="Horizontal">
                                                 <Ellipse Name="WPFDriverNetDot" Width="8" Height="8" Margin="0,0,6,0" VerticalAlignment="Center" Fill="{DynamicResource MutedForegroundColor}"/>
                                                 <TextBlock Name="WPFDriverNetText" Text="Ağ ölçülüyor..." FontSize="11" VerticalAlignment="Center" Background="Transparent" Foreground="{DynamicResource MainForegroundColor}"/>
                                             </StackPanel>
                                         </Border>
                                     </WrapPanel>
-                                    <TextBlock Name="WPFDriverSummary" Margin="0,4,0,0" TextWrapping="Wrap" Background="Transparent" Foreground="{DynamicResource MutedForegroundColor}"
+                                    <TextBlock Name="WPFDriverSummary" Margin="0,2,0,0" FontSize="11" TextWrapping="Wrap" Background="Transparent" Foreground="{DynamicResource MutedForegroundColor}"
                                                Text="Sekme açılınca aygıtlar taranır; hiçbir şey değiştirilmez."/>
-                                    <WrapPanel Name="WPFDriverDeviceList" Orientation="Horizontal"/>
                                 </StackPanel>
-                                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Top" Margin="12,0,0,0">
-                                    <Button Name="WPFDriverStatusRefresh" Content="Yenile" Width="90" Margin="0,0,6,0" ToolTip="Ağı ve aygıtları yeniden tarar (salt okunur)."/>
-                                    <Button Name="WPFDriverRepairNow" Content="Eksik Sürücüleri Onar" Width="180" IsEnabled="False" Style="{StaticResource KaanPrimaryButtonStyle}"
+                                <Button Grid.Row="0" Grid.Column="1" Name="WPFDriverStatusRefresh" Content="Yenile" Width="Auto" MinWidth="74" Padding="10,0" VerticalAlignment="Center" Margin="4,0,0,0"
+                                        ToolTip="Ağı ve aygıtları yeniden tarar (salt okunur)."/>
+                                <DockPanel Grid.Row="1" Grid.ColumnSpan="2" Margin="0,6,0,0" LastChildFill="True">
+                                    <Button DockPanel.Dock="Right" Name="WPFDriverRepairNow" Content="Eksik Sürücüleri Onar" Width="Auto" MinWidth="148" Padding="12,0" Margin="8,2,0,2" IsEnabled="False" Style="{StaticResource KaanPrimaryButtonStyle}"
                                             ToolTip="driverguncelle'yi yeni pencerede açar: ağ yoksa yalnız KaanUtil\Drivers kullanılır. DryRun açıkken yalnız plan gösterilir."/>
-                                </StackPanel>
+                                    <WrapPanel Name="WPFDriverDeviceList" Orientation="Horizontal" VerticalAlignment="Center"/>
+                                </DockPanel>
                             </Grid>
                         </Border>
 
@@ -2969,7 +2976,7 @@
                                                Text="Sekme açılınca kalkanlar okunur; hiçbir şey değiştirilmez."/>
                                 </StackPanel>
                                 <WrapPanel Grid.Row="1" Grid.ColumnSpan="2" Margin="0,6,0,0" Orientation="Horizontal" VerticalAlignment="Center">
-                                    <Border Name="WPFSecurityHudSysmonBadge" Margin="0,3,8,3" Padding="8,3,10,3" CornerRadius="10" BorderThickness="1"
+                                    <Border Name="WPFSecurityHudSysmonBadge" Margin="0,3,8,3" Padding="8,3,10,3" CornerRadius="{DynamicResource BadgeCornerRadius}" BorderThickness="1"
                                             Background="{DynamicResource ChipInactiveColor}" BorderBrush="{DynamicResource CardBorderColor}">
                                         <StackPanel Orientation="Horizontal">
                                             <Ellipse Name="WPFSecurityHudSysmonDot" Width="8" Height="8" Margin="0,0,6,0" VerticalAlignment="Center" Fill="{DynamicResource MutedForegroundColor}"/>
@@ -2977,7 +2984,7 @@
                                             <TextBlock Name="WPFSecurityHudSysmonText" Text="--" FontSize="11" VerticalAlignment="Center" Background="Transparent" Foreground="{DynamicResource MainForegroundColor}"/>
                                         </StackPanel>
                                     </Border>
-                                    <Border Name="WPFSecurityHudAsrBadge" Margin="0,3,8,3" Padding="8,3,10,3" CornerRadius="10" BorderThickness="1"
+                                    <Border Name="WPFSecurityHudAsrBadge" Margin="0,3,8,3" Padding="8,3,10,3" CornerRadius="{DynamicResource BadgeCornerRadius}" BorderThickness="1"
                                             Background="{DynamicResource ChipInactiveColor}" BorderBrush="{DynamicResource CardBorderColor}">
                                         <StackPanel Orientation="Horizontal">
                                             <Ellipse Name="WPFSecurityHudAsrDot" Width="8" Height="8" Margin="0,0,6,0" VerticalAlignment="Center" Fill="{DynamicResource MutedForegroundColor}"/>
@@ -2985,7 +2992,7 @@
                                             <TextBlock Name="WPFSecurityHudAsrText" Text="--" FontSize="11" VerticalAlignment="Center" Background="Transparent" Foreground="{DynamicResource MainForegroundColor}"/>
                                         </StackPanel>
                                     </Border>
-                                    <Border Name="WPFSecurityHudCanaryBadge" Margin="0,3,8,3" Padding="8,3,10,3" CornerRadius="10" BorderThickness="1"
+                                    <Border Name="WPFSecurityHudCanaryBadge" Margin="0,3,8,3" Padding="8,3,10,3" CornerRadius="{DynamicResource BadgeCornerRadius}" BorderThickness="1"
                                             Background="{DynamicResource ChipInactiveColor}" BorderBrush="{DynamicResource CardBorderColor}">
                                         <StackPanel Orientation="Horizontal">
                                             <Ellipse Name="WPFSecurityHudCanaryDot" Width="8" Height="8" Margin="0,0,6,0" VerticalAlignment="Center" Fill="{DynamicResource MutedForegroundColor}"/>
@@ -2993,7 +3000,7 @@
                                             <TextBlock Name="WPFSecurityHudCanaryText" Text="--" FontSize="11" VerticalAlignment="Center" Background="Transparent" Foreground="{DynamicResource MainForegroundColor}"/>
                                         </StackPanel>
                                     </Border>
-                                    <Border Name="WPFSecurityHudTokenBadge" Margin="0,3,8,3" Padding="8,3,10,3" CornerRadius="10" BorderThickness="1"
+                                    <Border Name="WPFSecurityHudTokenBadge" Margin="0,3,8,3" Padding="8,3,10,3" CornerRadius="{DynamicResource BadgeCornerRadius}" BorderThickness="1"
                                             Background="{DynamicResource ChipInactiveColor}" BorderBrush="{DynamicResource CardBorderColor}">
                                         <StackPanel Orientation="Horizontal">
                                             <Ellipse Name="WPFSecurityHudTokenDot" Width="8" Height="8" Margin="0,0,6,0" VerticalAlignment="Center" Fill="{DynamicResource MutedForegroundColor}"/>
@@ -3002,7 +3009,7 @@
                                         </StackPanel>
                                     </Border>
                                 </WrapPanel>
-                                <Button Grid.Column="1" Name="WPFSecurityHudRefresh" Content="Yenile" Width="90" VerticalAlignment="Center" Margin="12,0,0,0"
+                                <Button Grid.Column="1" Name="WPFSecurityHudRefresh" Content="Yenile" Width="Auto" MinWidth="74" Padding="10,0" VerticalAlignment="Center" Margin="8,0,0,0"
                                         ToolTip="Sysmon, ASR, Canary ve oturum klasörü durumunu yeniden okur (salt okunur)."/>
                             </Grid>
                         </Border>
@@ -3229,7 +3236,7 @@
                         </StackPanel.Style>
                         <Border Style="{StaticResource StatusBarSeparatorStyle}"/>
                         <Border Background="{DynamicResource InfoBarWarningBackgroundColor}" BorderBrush="{DynamicResource InfoBarWarningBorderColor}" BorderThickness="1"
-                                CornerRadius="5" Padding="6,1,6,1" VerticalAlignment="Center">
+                                CornerRadius="{DynamicResource SmallCornerRadius}" Padding="6,1,6,1" VerticalAlignment="Center">
                             <TextBlock Text="Deneme kipi" FontSize="{DynamicResource BadgeFontSize}" FontWeight="SemiBold" VerticalAlignment="Center"
                                        Background="Transparent" Foreground="{DynamicResource WarningGlowColor}"/>
                         </Border>

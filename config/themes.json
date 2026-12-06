@@ -1,4 +1,4 @@
-{
+﻿{
   "shared": {
     "AppEntryWidth": "240",
     "AppEntryFontSize": "13.2",
@@ -43,6 +43,8 @@
     "ButtonMargin": "2",
     "ButtonCornerRadius": "6",
     "CardCornerRadius": "10",
+    "SmallCornerRadius": "4",
+    "BadgeCornerRadius": "10",
     "IconFontFamily": "Segoe Fluent Icons, Segoe MDL2 Assets",
     "DisplayFontFamily": "Segoe UI Variable Display, Segoe UI",
     "NavItemHeight": "40",

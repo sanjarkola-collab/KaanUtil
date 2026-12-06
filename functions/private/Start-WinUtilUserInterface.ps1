@@ -55,42 +55,34 @@
     # window stays open, instead of ShowDialog rethrowing it and the session ending
     Register-WinUtilDispatcherCrashShield -Dispatcher $sync.Form.Dispatcher
 
-    # Setup the Window to follow listen for windows Theme Change events and update the winutil theme
-    # throttle logic needed, because windows seems to send more than one theme change event per change
-    $themeState = @{ LastChange = [datetime]::MinValue }
-    $debounceInterval = [timespan]::FromSeconds(2)
-    $sync.Form.Add_Loaded({
-        $interopHelper = New-Object System.Windows.Interop.WindowInteropHelper $sync.Form
-        $hwndSource = [System.Windows.Interop.HwndSource]::FromHwnd($interopHelper.Handle)
-        if ($null -eq $hwndSource) {
-            return
-        }
-        $hwndSource.AddHook({
-            param (
-                [System.IntPtr]$hwnd,
-                [int]$msg,
-                [System.IntPtr]$wParam,
-                [System.IntPtr]$lParam,
-                [ref]$handled
-            )
-            $null = $hwnd, $wParam, $lParam
-            try {
-                # Check for the Event WM_SETTINGCHANGE (0x001A) and validate that Button shows the icon for "Auto" => [char]0xF08C
-                if (($msg -eq 0x001A) -and $null -ne $sync.ThemeButton -and $sync.ThemeButton.Content -eq [char]0xF08C) {
-                    $currentTime = [datetime]::Now
-                    if ($currentTime - $themeState.LastChange -gt $debounceInterval) {
-                        Invoke-WinutilThemeChange -theme "Auto"
-                        $themeState.LastChange = $currentTime
-                        # [ref] out-parameter: assigning to $handled would only replace the local
-                        $handled.Value = $true
+    # Setup the Window to listen for Windows Theme Change events and update the KaanUtil theme
+    function Register-WinUtilThemeMessageHook {
+        $themeState = @{ LastChange = [datetime]::MinValue }
+        $debounceInterval = [timespan]::FromSeconds(2)
+        $sync.Form.Add_Loaded({
+            $interopHelper = New-Object System.Windows.Interop.WindowInteropHelper $sync.Form
+            $hwndSource = [System.Windows.Interop.HwndSource]::FromHwnd($interopHelper.Handle)
+            if ($null -eq $hwndSource) { return }
+            $hwndSource.AddHook({
+                param([System.IntPtr]$hwnd, [int]$msg, [System.IntPtr]$wParam, [System.IntPtr]$lParam, [ref]$handled)
+                $null = $hwnd, $wParam, $lParam
+                try {
+                    if (($msg -eq 0x001A) -and $null -ne $sync.ThemeButton -and $sync.ThemeButton.Content -eq [char]0xF08C) {
+                        $currentTime = [datetime]::Now
+                        if ($currentTime - $themeState.LastChange -gt $debounceInterval) {
+                            Invoke-WinutilThemeChange -theme "Auto"
+                            $themeState.LastChange = $currentTime
+                            $handled.Value = $true
+                        }
                     }
+                } catch {
+                    Write-WinUtilErrorRecord -ErrorRecord $_ -Component "UI" -Context "Window theme message hook"
                 }
-            } catch {
-                Write-WinUtilErrorRecord -ErrorRecord $_ -Component "UI" -Context "Window theme message hook"
-            }
-            return 0
+                return 0
+            })
         })
-    })
+    }
+    Register-WinUtilThemeMessageHook
 
     Measure-WinUtilStep -Scope "UI" -Name "apply theme" -ScriptBlock {
         Invoke-WinutilThemeChange -theme $sync.preferences.theme
@@ -557,56 +549,55 @@
         Set-WinUtilTaskbarItem -overlay "logo"
     })
 
-    $sync["ThemeButton"].Add_Click({
-        Invoke-WPFPopup -PopupActionTable @{ "Settings" = "Hide"; "Theme" = "Toggle"; "FontScaling" = "Hide" }
-    })
-    $sync["AutoThemeMenuItem"].Add_Click({
-        Invoke-WPFPopup -Action "Hide" -Popups @("Theme")
-        Invoke-WinutilThemeChange -theme "Auto"
-    })
-    $sync["DarkThemeMenuItem"].Add_Click({
-        Invoke-WPFPopup -Action "Hide" -Popups @("Theme")
-        Invoke-WinutilThemeChange -theme "Dark"
-    })
-    $sync["LightThemeMenuItem"].Add_Click({
-        Invoke-WPFPopup -Action "Hide" -Popups @("Theme")
-        Invoke-WinutilThemeChange -theme "Light"
-    })
+    function Register-WinUtilHeaderPopups {
+        $sync["ThemeButton"].Add_Click({
+            Invoke-WPFPopup -PopupActionTable @{ "Settings" = "Hide"; "Theme" = "Toggle"; "FontScaling" = "Hide" }
+        })
+        foreach ($themeChoice in @(
+            @{ Control = "AutoThemeMenuItem";  Theme = "Auto" }
+            @{ Control = "DarkThemeMenuItem";  Theme = "Dark" }
+            @{ Control = "LightThemeMenuItem"; Theme = "Light" }
+        )) {
+            $selectedTheme = $themeChoice.Theme
+            $sync[$themeChoice.Control].Add_Click({
+                Invoke-WPFPopup -Action "Hide" -Popups @("Theme")
+                Invoke-WinutilThemeChange -theme $selectedTheme
+            }.GetNewClosure())
+        }
 
-    $sync["SettingsButton"].Add_Click({
-        Invoke-WPFPopup -PopupActionTable @{ "Settings" = "Toggle"; "Theme" = "Hide"; "FontScaling" = "Hide" }
-    })
-    $sync["ImportMenuItem"].Add_Click({
-        Invoke-WPFPopup -Action "Hide" -Popups @("Settings")
-        Invoke-WPFImpex -type "import"
-    })
-    $sync["ExportMenuItem"].Add_Click({
-        Invoke-WPFPopup -Action "Hide" -Popups @("Settings")
-        Invoke-WPFImpex -type "export"
-    })
-    $sync["ExportEnvironmentReportMenuItem"].Add_Click({
-        Invoke-WPFPopup -Action "Hide" -Popups @("Settings")
-        Invoke-WPFExportEnvironmentReport
-    })
-    if ($null -ne $sync["SessionLogMenuItem"]) {
-        $sync["SessionLogMenuItem"].Add_Click({
+        $sync["SettingsButton"].Add_Click({
+            Invoke-WPFPopup -PopupActionTable @{ "Settings" = "Toggle"; "Theme" = "Hide"; "FontScaling" = "Hide" }
+        })
+        $sync["ImportMenuItem"].Add_Click({
             Invoke-WPFPopup -Action "Hide" -Popups @("Settings")
-            if (Get-Command -Name 'Show-KaanSessionLogDialog' -ErrorAction SilentlyContinue) {
-                Show-KaanSessionLogDialog
-            }
+            Invoke-WPFImpex -type "import"
         })
-    }
-    if ($null -ne $sync["WPFStatusText"]) {
-        $sync["WPFStatusText"].Add_MouseLeftButtonUp({
-            if (Get-Command -Name 'Show-KaanSessionLogDialog' -ErrorAction SilentlyContinue) {
-                Show-KaanSessionLogDialog
-            }
+        $sync["ExportMenuItem"].Add_Click({
+            Invoke-WPFPopup -Action "Hide" -Popups @("Settings")
+            Invoke-WPFImpex -type "export"
         })
-    }
-    $sync["AboutMenuItem"].Add_Click({
-        Invoke-WPFPopup -Action "Hide" -Popups @("Settings")
-
-        $authorInfo = @"
+        $sync["ExportEnvironmentReportMenuItem"].Add_Click({
+            Invoke-WPFPopup -Action "Hide" -Popups @("Settings")
+            Invoke-WPFExportEnvironmentReport
+        })
+        if ($null -ne $sync["SessionLogMenuItem"]) {
+            $sync["SessionLogMenuItem"].Add_Click({
+                Invoke-WPFPopup -Action "Hide" -Popups @("Settings")
+                if (Get-Command -Name 'Show-KaanSessionLogDialog' -ErrorAction SilentlyContinue) {
+                    Show-KaanSessionLogDialog
+                }
+            })
+        }
+        if ($null -ne $sync["WPFStatusText"]) {
+            $sync["WPFStatusText"].Add_MouseLeftButtonUp({
+                if (Get-Command -Name 'Show-KaanSessionLogDialog' -ErrorAction SilentlyContinue) {
+                    Show-KaanSessionLogDialog
+                }
+            })
+        }
+        $sync["AboutMenuItem"].Add_Click({
+            Invoke-WPFPopup -Action "Hide" -Popups @("Settings")
+            $authorInfo = @"
 <b>KaanUtil Pro v$($sync.version)</b>
 Windows 10 / 11 Gelişmiş Optimizasyon & Güvenlik Paketi
 
@@ -615,61 +606,50 @@ Windows 10 / 11 Gelişmiş Optimizasyon & Güvenlik Paketi
 <b>Özellikler:</b> Sistem Ayarları, DPI & DNS Yönetimi, Uygulama Mağazası, Sistem Teşhis & Doktoru
 <b>Telif:</b> Açık Kaynak Topluluk Sürümü
 "@
-        Show-KaanCustomDialog -Title "KaanUtil Pro Hakkında" -Message $authorInfo
-    })
-    $sync["DocumentationMenuItem"].Add_Click({
-        Invoke-WPFPopup -Action "Hide" -Popups @("Settings")
-        # $sync.KaanRoot, not $PSScriptRoot: that is empty when the script was piped in, and
-        # Split-Path then threw out of the click handler instead of showing the fallback text
-        $readmePath = if ($sync.KaanRoot) { Join-Path $sync.KaanRoot "README.md" } else { $null }
-        if ($readmePath -and (Test-Path -LiteralPath $readmePath)) {
-            Start-Process "notepad.exe" -ArgumentList @($readmePath)
-        } else {
-            Show-KaanCustomDialog -Title "Dokümantasyon" -Message "KaanUtil Pro kılavuzu ve belgeleri proje dizininde yer almaktadır."
-        }
-    })
-    $sync["SponsorMenuItem"].Add_Click({
-        Invoke-WPFPopup -Action "Hide" -Popups @("Settings")
-
-        $authorInfo = @"
-<b>KaanUtil Pro Geliştirici & Katkıda Bulunanlar:</b>
-"@
-        $authorInfo += "`n`n"
-        try {
-            $sponsors = Invoke-WinUtilSponsors
-            foreach ($sponsor in $sponsors) {
-                $authorInfo += "• $sponsor`n"
+            Show-KaanCustomDialog -Title "KaanUtil Pro Hakkında" -Message $authorInfo
+        })
+        $sync["DocumentationMenuItem"].Add_Click({
+            Invoke-WPFPopup -Action "Hide" -Popups @("Settings")
+            $readmePath = if ($sync.KaanRoot) { Join-Path $sync.KaanRoot "README.md" } else { $null }
+            if ($readmePath -and (Test-Path -LiteralPath $readmePath)) {
+                Start-Process "notepad.exe" -ArgumentList @($readmePath)
+            } else {
+                Show-KaanCustomDialog -Title "Dokümantasyon" -Message "KaanUtil Pro kılavuzu ve belgeleri proje dizininde yer almaktadır."
             }
-        } catch {
-            $authorInfo += "Bilgiler yüklenirken hata oluştu: $_`n"
-        }
-        Show-KaanCustomDialog -Title "Geliştirici & Proje Bilgisi" -Message $authorInfo -EnableScroll $true
-    })
+        })
+        $sync["SponsorMenuItem"].Add_Click({
+            Invoke-WPFPopup -Action "Hide" -Popups @("Settings")
+            $authorInfo = "<b>KaanUtil Pro Geliştirici & Katkıda Bulunanlar:</b>`n`n"
+            try {
+                foreach ($sponsor in (Invoke-WinUtilSponsors)) {
+                    $authorInfo += "• $sponsor`n"
+                }
+            } catch {
+                $authorInfo += "Bilgiler yüklenirken hata oluştu: $_`n"
+            }
+            Show-KaanCustomDialog -Title "Geliştirici & Proje Bilgisi" -Message $authorInfo -EnableScroll $true
+        })
 
-
-    # Font Scaling Event Handlers
-    $sync["FontScalingButton"].Add_Click({
-        Invoke-WPFPopup -PopupActionTable @{ "Settings" = "Hide"; "Theme" = "Hide"; "FontScaling" = "Toggle" }
-    })
-
-    $sync["FontScalingSlider"].Add_ValueChanged({
-        param($slider, $valueArgs)
-        $null = $valueArgs
-        $percentage = [math]::Round($slider.Value * 100)
-        $sync.FontScalingValue.Text = "$percentage%"
-    })
-
-    $sync["FontScalingResetButton"].Add_Click({
-        $sync.FontScalingSlider.Value = 1.0
-        $sync.FontScalingValue.Text = "100%"
-        Invoke-WinUtilFontScaling -ScaleFactor 1.0
-    })
-
-    $sync["FontScalingApplyButton"].Add_Click({
-        $scaleFactor = $sync.FontScalingSlider.Value
-        Invoke-WinUtilFontScaling -ScaleFactor $scaleFactor
-        Invoke-WPFPopup -Action "Hide" -Popups @("FontScaling")
-    })
+        $sync["FontScalingButton"].Add_Click({
+            Invoke-WPFPopup -PopupActionTable @{ "Settings" = "Hide"; "Theme" = "Hide"; "FontScaling" = "Toggle" }
+        })
+        $sync["FontScalingSlider"].Add_ValueChanged({
+            param($slider, $valueArgs)
+            $null = $valueArgs
+            $percentage = [math]::Round($slider.Value * 100)
+            $sync.FontScalingValue.Text = "$percentage%"
+        })
+        $sync["FontScalingResetButton"].Add_Click({
+            $sync.FontScalingSlider.Value = 1.0
+            $sync.FontScalingValue.Text = "100%"
+            Invoke-WinUtilFontScaling -ScaleFactor 1.0
+        })
+        $sync["FontScalingApplyButton"].Add_Click({
+            Invoke-WinUtilFontScaling -ScaleFactor $sync.FontScalingSlider.Value
+            Invoke-WPFPopup -Action "Hide" -Popups @("FontScaling")
+        })
+    }
+    Register-WinUtilHeaderPopups
 
     # Win11ISO Tab button handlers
     $sync["WPFWin11ISOBrowseButton"].Add_Click({
