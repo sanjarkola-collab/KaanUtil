@@ -294,7 +294,6 @@ function Invoke-KaanCrysisConfigAction {
         "WPFDpiSuperonline"       { Install-KaanGoodbyeDpi -Profile "Superonline" -EnableVpnGuard -DryRun:$isDryRun }
         "WPFDpiTurkiyeGenel"      { Install-KaanGoodbyeDpi -Profile "TurkiyeGenel" -EnableVpnGuard -DryRun:$isDryRun }
         "WPFDpiBlacklistOnly"     { Install-KaanGoodbyeDpi -Profile "TurkiyeGenel" -UseBlacklist -EnableVpnGuard -DryRun:$isDryRun }
-        "WPFDpiSuperonlineAlt4"   { Install-KaanGoodbyeDpi -Profile "SuperonlineAlt4" -EnableVpnGuard -DryRun:$isDryRun }
         "WPFDpiAggressive"        { Install-KaanGoodbyeDpi -Profile "Aggressive"  -EnableVpnGuard -DryRun:$isDryRun }
         "WPFDpiStop"              { Unregister-KaanVpnGuard -DryRun:$isDryRun | Out-Null; Remove-KaanGoodbyeDpi -DryRun:$isDryRun }
         "WPFKaanVpnGuardToggle" {
@@ -460,17 +459,6 @@ function Invoke-KaanCrysisConfigAction {
                 $true
             }
         }
-        "WPFRunBrowserShield" {
-            if ($isDryRun) {
-                Write-KaanUiLog -Level "INFO" -Component "BrowserShield" -Message "[DryRun] Tarayici eklentileri ve oturum guvenligi denetimi planlandi."
-                $true
-            } else {
-                $browserFindings = @(Invoke-KaanBrowserSessionShield -DeepScriptScan | Where-Object { $null -ne $_ })
-                $browserLevel = if ($browserFindings.Count -gt 0) { "WARN" } else { "SUCCESS" }
-                Write-KaanUiLog -Level $browserLevel -Component "BrowserShield" -Message "Tarayici oturum ve eklenti guvenlik taramasi tamamlandi: $($browserFindings.Count) bulgu."
-                $true
-            }
-        }
         "WPFRunStealerSentryV2" {
             if ($isDryRun) {
                 Write-KaanUiLog -Level "INFO" -Component "StealerSentryV2" -Message "[DryRun] Stealer Sentry V2 derin taramasi planlandi."
@@ -540,18 +528,6 @@ function Invoke-KaanCrysisConfigAction {
                 Show-WinUtilMessage -Message "Sistem Doktoru Taramasi Tamamlandi!`r`n`r`n$repairMsg" -Title "KaanUtil Sistem Doktoru" -Button "OK" -Icon "Information"
             }
             $docResult
-        }
-        "WPFCreateRestorePoint" {
-            $rpResult = Invoke-KaanRestorePoint -Description "KaanUtil_GeriYukleme_Noktasi" -DryRun:$isDryRun
-            $isSuccess = ($null -ne $rpResult -and ($rpResult -eq $true -or $rpResult.Success -eq $true))
-            if ($hasForm -and -not $isDryRun) {
-                if ($isSuccess) {
-                    Show-WinUtilMessage -Message "Sistem Geri Yukleme Noktasi basariyla olusturuldu!`r`nNokta Adi: KaanUtil_GeriYukleme_Noktasi" -Title "Sistem Geri Yukleme" -Button "OK" -Icon "Information"
-                } else {
-                    Show-WinUtilMessage -Message "Geri yukleme noktasi olusturulamadi veya Windows Sistem Korumasi devre disi." -Title "Sistem Geri Yukleme" -Button "OK" -Icon "Warning"
-                }
-            }
-            $rpResult
         }
         default {
             Write-KaanUiLog -Level "WARN" -Component "CrysisConfig" -Message "Bilinmeyen CrysisConfig islemi: $ActionKey"

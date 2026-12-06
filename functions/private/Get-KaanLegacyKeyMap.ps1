@@ -106,8 +106,11 @@
     & $add "WPFDpiKablonet" @("WPFDpiTurkiyeGenel")
     & $add "WPFDpiMillenicom" @("WPFDpiTurkTelekom")
     & $add "WPFDpiTurkNetTtl4" @("WPFDpiTurkNet")
+    & $add "WPFDpiSuperonlineAlt4" @("WPFDpiSuperonline")
     & $add "WPFCrysisNextDnsLinkIp" @("WPFCrysisNextDnsDoH")
     & $add "WPFRunCensorshipScan" @("WPFRunCensorshipLayerScan")
+    & $add "WPFRunBrowserShield" @("WPFRunStealerSentryV2")
+    & $add "WPFCreateRestorePoint" @("WPFTweaksRestorePoint")
 
     return , $map
 }
