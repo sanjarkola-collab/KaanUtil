@@ -60,53 +60,63 @@
     }
     $sync.ToggleStatusPrefetchStarted = $true
 
-    $null = Invoke-WPFRunspace -ParameterList @(
-        ('ToggleKeys', $toggleKeys),
-        ('TweakKeys', $tweakKeys)
-    ) -ScriptBlock {
-        param([string[]]$ToggleKeys, [string[]]$TweakKeys)
-        [System.Threading.Thread]::CurrentThread.CurrentCulture = [System.Globalization.CultureInfo]::InvariantCulture
-        [System.Threading.Thread]::CurrentThread.CurrentUICulture = [System.Globalization.CultureInfo]::InvariantCulture
-        # Below normal priority, so on a busy machine the interface thread gets the processor
-        # first. Pool threads are reused: restored after.
-        $thread = [System.Threading.Thread]::CurrentThread
-        $priority = $thread.Priority
-        $thread.Priority = [System.Threading.ThreadPriority]::BelowNormal
-        try {
-            $sysProfile = $null
-            if (Test-Path -LiteralPath 'Function:\Get-KaanSystemProfile') {
-                try { $sysProfile = Get-KaanSystemProfile } catch { Write-Verbose $_.Exception.Message }
-            }
-            $states = @{}
-            foreach ($toggleKey in $ToggleKeys) {
-                # A value that cannot be read is left out; the interface reads that toggle itself
-                try {
-                    $states[$toggleKey] = [bool](Get-WinUtilToggleStatus $toggleKey -BypassCache)
-                } catch {
-                    Write-KaanUiLog -Level DEBUG -Component "Prefetch" -Message "Suppressed error: $($_.Exception.Message)"
+    $prefetchHandle = $null
+    try {
+        $prefetchHandle = Invoke-WPFRunspace -ParameterList @(
+            ('ToggleKeys', $toggleKeys),
+            ('TweakKeys', $tweakKeys)
+        ) -ScriptBlock {
+            param([string[]]$ToggleKeys, [string[]]$TweakKeys)
+            [System.Threading.Thread]::CurrentThread.CurrentCulture = [System.Globalization.CultureInfo]::InvariantCulture
+            [System.Threading.Thread]::CurrentThread.CurrentUICulture = [System.Globalization.CultureInfo]::InvariantCulture
+            # Below normal priority, so on a busy machine the interface thread gets the processor
+            # first. Pool threads are reused: restored after.
+            $thread = [System.Threading.Thread]::CurrentThread
+            $priority = $thread.Priority
+            $thread.Priority = [System.Threading.ThreadPriority]::BelowNormal
+            try {
+                $sysProfile = $null
+                if (Test-Path -LiteralPath 'Function:\Get-KaanSystemProfile') {
+                    try { $sysProfile = Get-KaanSystemProfile } catch { Write-Verbose $_.Exception.Message }
                 }
-            }
-
-            if (Test-Path -LiteralPath 'Function:\Get-KaanTweakCurrentState') {
-                $tweakStates = @{}
-                foreach ($tweakKey in $TweakKeys) {
+                $states = @{}
+                foreach ($toggleKey in $ToggleKeys) {
+                    # A value that cannot be read is left out; the interface reads that toggle itself
                     try {
-                        $tweakEntry = $sync.configs.tweaks.$tweakKey
-                        if ($null -ne $tweakEntry) {
-                            $tweakStates[$tweakKey] = Get-KaanTweakCurrentState -TweakEntry $tweakEntry -TweakKey $tweakKey -SystemProfile $sysProfile -SkipSlowCim
-                        }
+                        $states[$toggleKey] = [bool](Get-WinUtilToggleStatus $toggleKey -BypassCache)
                     } catch {
-                        Write-KaanUiLog -Level DEBUG -Component "Prefetch" -Message "Tweak state prefetch error ($tweakKey): $($_.Exception.Message)"
+                        Write-KaanUiLog -Level DEBUG -Component "Prefetch" -Message "Suppressed error: $($_.Exception.Message)"
                     }
                 }
-                $states['__TweakCurrentStates'] = [hashtable]::Synchronized($tweakStates)
+
+                if (Test-Path -LiteralPath 'Function:\Get-KaanTweakCurrentState') {
+                    $tweakStates = @{}
+                    foreach ($tweakKey in $TweakKeys) {
+                        try {
+                            $tweakEntry = $sync.configs.tweaks.$tweakKey
+                            if ($null -ne $tweakEntry) {
+                                $tweakStates[$tweakKey] = Get-KaanTweakCurrentState -TweakEntry $tweakEntry -TweakKey $tweakKey -SystemProfile $sysProfile -SkipSlowCim
+                            }
+                        } catch {
+                            Write-KaanUiLog -Level DEBUG -Component "Prefetch" -Message "Tweak state prefetch error ($tweakKey): $($_.Exception.Message)"
+                        }
+                    }
+                    $states['__TweakCurrentStates'] = [hashtable]::Synchronized($tweakStates)
+                }
+                $sync.ToggleStatusPrefetch = [hashtable]::Synchronized($states)
+            } finally {
+                if ($null -eq $sync.ToggleStatusPrefetch) {
+                    $sync.ToggleStatusPrefetch = [hashtable]::Synchronized(@{})
+                }
+                $thread.Priority = $priority
             }
-            $sync.ToggleStatusPrefetch = [hashtable]::Synchronized($states)
-        } finally {
-            if ($null -eq $sync.ToggleStatusPrefetch) {
-                $sync.ToggleStatusPrefetch = [hashtable]::Synchronized(@{})
-            }
-            $thread.Priority = $priority
         }
+    } catch {
+        Write-KaanUiLog -Level DEBUG -Component "Prefetch" -Message "Prefetch scheduling failed: $($_.Exception.Message)"
+        $prefetchHandle = $null
+    }
+
+    if ($null -eq $prefetchHandle -and $null -eq $sync.ToggleStatusPrefetch) {
+        $sync.ToggleStatusPrefetch = [hashtable]::Synchronized(@{})
     }
 }

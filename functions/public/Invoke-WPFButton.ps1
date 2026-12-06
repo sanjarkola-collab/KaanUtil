@@ -949,8 +949,9 @@ function Start-KaanCrysisApplyJob {
         }
 
         try {
+            $stepVerb = if ($Undo) { "Geri aliniyor" } else { "Uygulaniyor" }
             foreach ($key in @($Keys)) {
-                Step-WinUtilJob -Status "Uygulaniyor: $key ($($done + 1)/$total)" -Percent ([int](($done / $total) * 100))
+                Step-WinUtilJob -Status "$($stepVerb): $key ($($done + 1)/$total)" -Percent ([int](($done / $total) * 100))
 
                 $entry = if ($null -ne $source) { $source.PSObject.Properties[$key] } else { $null }
                 $handler = if ($null -ne $entry -and -not [string]::IsNullOrWhiteSpace([string]$entry.Value.function)) { [string]$entry.Value.function } else { $defaultHandler }

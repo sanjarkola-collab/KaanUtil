@@ -718,6 +718,7 @@
                 } elseif ($targetGridName -eq "tweakspanel") {
                     if ($null -ne $tweakStatePrefetch -and $tweakStatePrefetch.Contains($entryInfo.Name)) {
                         $curState = [string]$tweakStatePrefetch[$entryInfo.Name]
+                        $tweakStatePrefetch.Remove($entryInfo.Name)
                     } elseif ($hasCurrentStateFn) {
                         try {
                             $curState = Get-KaanTweakCurrentState -TweakEntry $entryInfo -TweakKey $entryInfo.Name -SystemProfile $uiSysProfile -SkipSlowCim
