@@ -184,7 +184,7 @@
 
     # Repaint the native frame for the new theme. Only once the window has compiled its DWM
     # declaration after the first paint: the theme applied at startup must not pay for that.
-    if ('KaanUtil.WinUtilDwmNative' -as [type]) {
+    if (('KaanUtil.WinUtilDwmNative' -as [type]) -and (Get-Command -Name 'Set-WinUtilWindowChrome' -ErrorAction SilentlyContinue)) {
         Set-WinUtilWindowChrome -Dark:($theme -eq "Dark")
     }
 }

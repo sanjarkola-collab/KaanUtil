@@ -55,10 +55,12 @@
     # window stays open, instead of ShowDialog rethrowing it and the session ending
     Register-WinUtilDispatcherCrashShield -Dispatcher $sync.Form.Dispatcher
 
-    # Setup the Window to listen for Windows Theme Change events and update the KaanUtil theme
+    # Setup the Window to listen for Windows Theme Change events and update the KaanUtil theme.
+    # State lives in Start-WinUtilUserInterface's scope (active throughout ShowDialog) because
+    # PowerShell scriptblocks do not capture local variables from an exited helper function.
+    $themeState = @{ LastChange = [datetime]::MinValue }
+    $debounceInterval = [timespan]::FromSeconds(2)
     function Register-WinUtilThemeMessageHook {
-        $themeState = @{ LastChange = [datetime]::MinValue }
-        $debounceInterval = [timespan]::FromSeconds(2)
         $sync.Form.Add_Loaded({
             $interopHelper = New-Object System.Windows.Interop.WindowInteropHelper $sync.Form
             $hwndSource = [System.Windows.Interop.HwndSource]::FromHwnd($interopHelper.Handle)

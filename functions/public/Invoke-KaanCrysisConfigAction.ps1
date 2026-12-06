@@ -204,6 +204,23 @@ function Invoke-KaanCrysisConfigAction {
         $ActionKey = [string]@($legacyTarget.Keys)[0]
     }
 
+    # Cross-tab legacy target: WPFCreateRestorePoint now lives in tweaks.json as WPFTweaksRestorePoint.
+    # Handle before the CrysisConfig switch so legacy callers/presets keep working without adding a
+    # non-crysisconfig label to the dispatch switch.
+    if (-not $Undo -and $ActionKey -eq "WPFTweaksRestorePoint") {
+        Write-KaanUiLog -Level "INFO" -Component "CrysisConfig" -Message "Islem baslatildi: $ActionKey"
+        $rpResult = Invoke-KaanRestorePoint -Description "KaanUtil_GeriYukleme_Noktasi" -DryRun:$isDryRun
+        $isSuccess = ($null -ne $rpResult -and ($rpResult -eq $true -or $rpResult.Success -eq $true))
+        if ($hasForm -and -not $isDryRun) {
+            if ($isSuccess) {
+                Show-WinUtilMessage -Message "Sistem Geri Yukleme Noktasi basariyla olusturuldu!`r`nNokta Adi: KaanUtil_GeriYukleme_Noktasi" -Title "Sistem Geri Yukleme" -Button "OK" -Icon "Information"
+            } else {
+                Show-WinUtilMessage -Message "Geri yukleme noktasi olusturulamadi veya Windows Sistem Korumasi devre disi." -Title "Sistem Geri Yukleme" -Button "OK" -Icon "Warning"
+            }
+        }
+        return $rpResult
+    }
+
     # -Undo runs only the undo Get-KaanCrysisConfigUndoKind names; every other branch below
     # would apply the entry again, so an entry without one is refused and nothing changes
     if ($Undo) {
