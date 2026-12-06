@@ -62,6 +62,8 @@
         # CrysisConfig eylemlerinin cogu kendi geri alma girdisine sahiptir (ayni ExclusiveGroup).
         $undoActions = [System.Collections.Generic.Dictionary[string, string]]::new([System.StringComparer]::OrdinalIgnoreCase)
         $undoActions["WPFCrysisPublicDoH"] = "RestoreDnsState"
+        $undoActions["WPFCrysisQuad9DoH"] = "RestoreDnsState"
+        $undoActions["WPFCrysisAdGuardDoH"] = "RestoreDnsState"
         $undoActions["WPFCrysisPublicDoHStrict"] = "RestoreDnsState"
         $undoActions["WPFCrysisNextDnsDoH"] = "RestoreDnsState"
         $undoActions["WPFCrysisNextDnsStrict"] = "RestoreDnsState"

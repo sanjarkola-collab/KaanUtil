@@ -1893,11 +1893,12 @@
         "Order": "0",
         "panel": "1",
         "Type": "Combobox",
-        "ComboItems": "Default DHCP Cloudflare Quad9 AdGuard Google",
+        "ComboItems": "Default DHCP Cloudflare Cloudflare_Malware Quad9 AdGuard Google",
         "ComboDescriptions": {
             "Default": "Mevcut sistem DNS ayarlarini korur.",
             "DHCP": "DNS ayarlarini modeme/DHCP sunucusuna devreder.",
             "Cloudflare": "Cloudflare (1.1.1.1) - Yuksek hizli ve gizlilik odakli DoH.",
+            "Cloudflare_Malware": "Cloudflare Malware (1.1.1.2) - Zararli yazilim ve oltalama engellemeli DoH.",
             "Quad9": "Quad9 (9.9.9.9) - Zararli alan adi engellemeli guvenli DoH.",
             "AdGuard": "AdGuard DNS (94.140.14.14) - Reklam ve izleyici engellemeli DoH.",
             "Google": "Google Public DNS (8.8.8.8) - Yuksek erisilebilirlikli genel DoH."

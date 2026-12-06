@@ -37,17 +37,30 @@
     }
 
     try {
-        # 1. DoH sunucu tablosunu tara ve yabancilari kaldir
+        # 1. DoH sunucu tablosunu tara: yerlesik Windows sunucularinda AutoUpgrade'i kapat, ozel yabancilari sil
+        $builtInWellKnownIps = @(
+            "1.1.1.1", "1.0.0.1", "2606:4700:4700::1111", "2606:4700:4700::1001",
+            "8.8.8.8", "8.8.4.4", "2001:4860:4860::8888", "2001:4860:4860::8844",
+            "9.9.9.9", "149.112.112.112", "2620:fe::fe", "2620:fe::9"
+        )
         if (Get-Command "Get-DnsClientDohServerAddress" -ErrorAction SilentlyContinue) {
             $currentDoh = @(Get-DnsClientDohServerAddress -ErrorAction SilentlyContinue)
             foreach ($entry in $currentDoh) {
                 if ($entry.ServerAddress -notin $nextDnsIps -and $entry.DohTemplate -notlike "*nextdns.io*") {
                     try {
-                        Remove-DnsClientDohServerAddress -ServerAddress $entry.ServerAddress -Confirm:$false -ErrorAction SilentlyContinue
-                        $foreignPurged++
-                        Write-KaanUiLog -Level "INFO" -Component "DNS" -Message "Yabanci DoH kaydi silindi: $($entry.ServerAddress) ($($entry.DohTemplate))"
+                        if ($builtInWellKnownIps -contains $entry.ServerAddress) {
+                            if ($entry.AutoUpgrade -eq $true) {
+                                Set-DnsClientDohServerAddress -ServerAddress $entry.ServerAddress -DohTemplate $entry.DohTemplate -AllowFallbackToUdp $true -AutoUpgrade $false -ErrorAction SilentlyContinue
+                                $foreignPurged++
+                                Write-KaanUiLog -Level "INFO" -Component "DNS" -Message "Yerlesik DoH kaydinda AutoUpgrade kapatildi: $($entry.ServerAddress)"
+                            }
+                        } else {
+                            Remove-DnsClientDohServerAddress -ServerAddress $entry.ServerAddress -Confirm:$false -ErrorAction SilentlyContinue
+                            $foreignPurged++
+                            Write-KaanUiLog -Level "INFO" -Component "DNS" -Message "Yabanci ozel DoH kaydi silindi: $($entry.ServerAddress) ($($entry.DohTemplate))"
+                        }
                     } catch {
-                        Write-KaanUiLog -Level "WARN" -Component "DNS" -Message "DoH kaydi silinemedi: $($entry.ServerAddress): $($_.Exception.Message)"
+                        Write-KaanUiLog -Level "WARN" -Component "DNS" -Message "DoH kaydi guncellenemedi/silinemedi: $($entry.ServerAddress): $($_.Exception.Message)"
                     }
                 }
             }

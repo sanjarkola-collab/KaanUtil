@@ -211,7 +211,114 @@ function Save-KaanDnsState {
         }
         try {
             $existingState = Get-Content -LiteralPath $resolvedStatePath -Raw -Encoding UTF8 -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop
-            return (Test-KaanDnsStateCoverage -State $existingState -Adapters $Adapters -DohServerAddresses $DohServerAddresses -ConfigureBrowsers $ConfigureBrowsers -IncludeStrictNoLeak $IncludeStrictNoLeak)
+            if (Test-KaanDnsStateCoverage -State $existingState -Adapters $Adapters -DohServerAddresses $DohServerAddresses -ConfigureBrowsers $ConfigureBrowsers -IncludeStrictNoLeak $IncludeStrictNoLeak) {
+                return $true
+            }
+            if (-not (Test-KaanDnsStateObject -State $existingState)) {
+                Write-KaanUiLog -Level "ERROR" -Component "DNS" -Message "Mevcut DNS geri alma kaydi gecersiz; guvenlik icin uzerine yazilmadi: $resolvedStatePath"
+                return $false
+            }
+
+            # Merge newly requested DoH server addresses, browser policies, or strict no-leak keys into the original pre-change record
+            $dohList = [System.Collections.Generic.List[object]]::new()
+            $seenDoh = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
+            foreach ($rec in @($existingState.DohRecords)) {
+                $dohList.Add($rec)
+                [void]$seenDoh.Add([string]$rec.ServerAddress)
+            }
+            $dohSupportedNow = [bool]$existingState.DohSupported
+            $hasGetDoh = $null -ne (Get-Command "Get-DnsClientDohServerAddress" -ErrorAction SilentlyContinue)
+            foreach ($srv in @($DohServerAddresses | Select-Object -Unique)) {
+                if ($seenDoh.Add([string]$srv)) {
+                    $recNow = if ($dohSupportedNow -and $hasGetDoh) { @(Get-DnsClientDohServerAddress -ServerAddress $srv -ErrorAction SilentlyContinue) | Select-Object -First 1 } else { $null }
+                    $dohList.Add([pscustomobject]@{
+                        ServerAddress = [string]$srv
+                        Exists = ($null -ne $recNow)
+                        DohTemplate = if ($recNow) { [string]$recNow.DohTemplate } else { $null }
+                        AllowFallbackToUdp = if ($recNow) { [bool]$recNow.AllowFallbackToUdp } else { $false }
+                        AutoUpgrade = if ($recNow) { [bool]$recNow.AutoUpgrade } else { $false }
+                    })
+                }
+            }
+
+            $mergedConfigureBrowsers = ([bool]$existingState.ConfigureBrowsers) -or $ConfigureBrowsers
+            $mergedStrictNoLeak = ([bool]$existingState.IncludeStrictNoLeak) -or $IncludeStrictNoLeak
+            $regList = [System.Collections.Generic.List[object]]::new()
+            $seenReg = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
+            foreach ($rv in @($existingState.RegistryValues)) {
+                $regList.Add($rv)
+                [void]$seenReg.Add(([string]$rv.Path).ToLowerInvariant() + "`n" + ([string]$rv.Name).ToLowerInvariant())
+            }
+            $dnsPolicyPath = "HKLM:\SOFTWARE\Policies\Microsoft\Windows NT\DNSClient"
+            if ($mergedConfigureBrowsers -and -not ([bool]$existingState.ConfigureBrowsers)) {
+                foreach ($entry in @(
+                    @{ Path = "HKLM:\SOFTWARE\Policies\Google\Chrome"; Names = @("DnsOverHttpsMode", "DnsOverHttpsTemplates") },
+                    @{ Path = "HKLM:\SOFTWARE\Policies\Microsoft\Edge"; Names = @("DnsOverHttpsMode", "DnsOverHttpsTemplates") },
+                    @{ Path = "HKLM:\SOFTWARE\Policies\BraveSoftware\Brave"; Names = @("DnsOverHttpsMode", "DnsOverHttpsTemplates") },
+                    @{ Path = "HKLM:\SOFTWARE\Policies\Mozilla\Firefox\DNSOverHTTPS"; Names = @("Enabled", "ProviderURL", "Locked") }
+                )) {
+                    foreach ($name in $entry.Names) {
+                        $rk = ($entry.Path).ToLowerInvariant() + "`n" + $name.ToLowerInvariant()
+                        if ($seenReg.Add($rk)) { $regList.Add((Get-KaanDnsRegistryValueState -Path $entry.Path -Name $name)) }
+                    }
+                }
+            }
+            $mergedTunnels = $existingState.Tunnels
+            if ($mergedStrictNoLeak -and -not ([bool]$existingState.IncludeStrictNoLeak)) {
+                foreach ($p in @(
+                    @{ Path = $dnsPolicyPath; Name = "DisableSmartNameResolution" },
+                    @{ Path = $dnsPolicyPath; Name = "EnableMulticast" },
+                    @{ Path = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Internet Settings\Wpad"; Name = "WpadOverride" }
+                )) {
+                    $rk = ($p.Path).ToLowerInvariant() + "`n" + ($p.Name).ToLowerInvariant()
+                    if ($seenReg.Add($rk)) { $regList.Add((Get-KaanDnsRegistryValueState -Path $p.Path -Name $p.Name)) }
+                }
+                foreach ($ad in @($existingState.Adapters)) {
+                    $gText = [string]$ad.InterfaceGuid
+                    if (-not [string]::IsNullOrWhiteSpace($gText)) {
+                        $nbPath = "HKLM:\SYSTEM\CurrentControlSet\Services\NetBT\Parameters\Interfaces\Tcpip_$gText"
+                        $rk = $nbPath.ToLowerInvariant() + "`nnetbiosoptions"
+                        if ($seenReg.Add($rk)) { $regList.Add((Get-KaanDnsRegistryValueState -Path $nbPath -Name "NetbiosOptions")) }
+                    }
+                }
+                $mergedTunnels = [ordered]@{ SixToFour = $null; Isatap = $null; Teredo = $null }
+                if (Get-Command "Get-Net6to4Configuration" -ErrorAction SilentlyContinue) { $mergedTunnels.SixToFour = [string](Get-Net6to4Configuration -ErrorAction Stop).State }
+                if (Get-Command "Get-NetIsatapConfiguration" -ErrorAction SilentlyContinue) { $mergedTunnels.Isatap = [string](Get-NetIsatapConfiguration -ErrorAction Stop).State }
+                if (Get-Command "Get-NetTeredoConfiguration" -ErrorAction SilentlyContinue) { $mergedTunnels.Teredo = [string](Get-NetTeredoConfiguration -ErrorAction Stop).Type }
+            }
+
+            if ($dohList.Count -gt 8) {
+                Write-KaanUiLog -Level "INFO" -Component "DNS" -Message "Mevcut DNS geri alma kaydi maksimum DoH kaydi sinirinda; orijinal kayit korundu."
+                return $true
+            }
+
+            $mergedState = [ordered]@{
+                StateVersion = 1
+                Complete = $true
+                SavedAtUtc = [string]$existingState.SavedAtUtc
+                UserSid = [string]$existingState.UserSid
+                IncludeStrictNoLeak = $mergedStrictNoLeak
+                ConfigureBrowsers = $mergedConfigureBrowsers
+                Adapters = @($existingState.Adapters)
+                DohSupported = $dohSupportedNow
+                DohRecords = @($dohList | ForEach-Object { $_ })
+                RegistryValues = @($regList | ForEach-Object { $_ })
+                Tunnels = $mergedTunnels
+            }
+            $mergedObj = [pscustomobject]$mergedState
+            if (-not (Test-KaanDnsStateObject -State $mergedObj)) {
+                return $false
+            }
+            $dir = Split-Path -Parent $resolvedStatePath
+            if (-not (Set-KaanSecureDirectory -Path $dir -Component "DNS")) { return $false }
+            $tmpMerge = Join-Path $dir (".{0}.{1}.tmp" -f ([IO.Path]::GetFileName($resolvedStatePath)), [guid]::NewGuid().ToString("N"))
+            try {
+                [IO.File]::WriteAllText($tmpMerge, ($mergedState | ConvertTo-Json -Depth 10), (New-Object Text.UTF8Encoding($false)))
+                [IO.File]::Replace($tmpMerge, $resolvedStatePath, [NullString]::Value)
+            } finally {
+                if (Test-Path -LiteralPath $tmpMerge -PathType Leaf) { Remove-Item -LiteralPath $tmpMerge -Force -ErrorAction SilentlyContinue }
+            }
+            return $true
         } catch {
             Write-KaanUiLog -Level "ERROR" -Component "DNS" -Message "Mevcut DNS geri alma kaydi gecersiz; guvenlik icin uzerine yazilmadi: $resolvedStatePath"
             return $false

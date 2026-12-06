@@ -374,6 +374,14 @@ function Install-KaanGoodbyeDpi {
     }
 
     $isDryRun    = $DryRun -or ($null -ne $sync -and $sync.DryRun -eq $true)
+    try {
+        $kasperskySvcs = @(Get-Service -Name 'AVP*', 'klif*' -ErrorAction SilentlyContinue)
+        if ($kasperskySvcs.Count -gt 0) {
+            Write-KaanUiLog -Level "WARN" -Component "GoodbyeDPI" -Message "Kaspersky/KLIF surucusu algilandi: Kaspersky NDIS/WFP filtresi devre disi birakilsa bile WinDivert/GoodbyeDPI trafigini engelleyebilir."
+        }
+    } catch {
+        Write-Verbose "Kaspersky kontrolu atlandi: $($_.Exception.Message)"
+    }
     $svcCfg      = if ($null -ne $sync -and $sync.configs -and $sync.configs.goodbyedpi) { $sync.configs.goodbyedpi.Service } else { $null }
     $serviceName = if ($svcCfg -and $svcCfg.name) { [string]$svcCfg.name } else { "GoodbyeDPI_KaanSuite" }
     $displayName = if ($svcCfg -and $svcCfg.displayName) { [string]$svcCfg.displayName } else { "Kaan Windows Toolbox - GoodbyeDPI (Turkiye)" }

@@ -15,12 +15,17 @@
         [bool]$AllowFallbackToUdp = $true,
         [switch]$StrictNoLeak,
         [switch]$SaveState,
-        [switch]$ConfigureBrowsers = $true,
+        [switch]$ConfigureBrowsers,
         [switch]$PurgeStaleDns = $true,
         [switch]$DryRun
     )
 
     $isDryRun = $DryRun -or ($null -ne $sync -and $sync.DryRun -eq $true)
+    $applyBrowserPolicies = if ($PSBoundParameters.ContainsKey('ConfigureBrowsers')) {
+        [bool]$ConfigureBrowsers
+    } else {
+        [bool]$StrictNoLeak
+    }
     $dohTemplate = $null
     $primary4 = $null
     $secondary4 = $null
@@ -30,7 +35,76 @@
     if ($Provider -eq "NextDNS") {
         if ([string]::IsNullOrWhiteSpace($ProfileId)) {
             $hasGuiForm = ($null -ne $sync -and $null -ne $sync.Form)
-            if (-not $isDryRun -and -not $hasGuiForm -and [Environment]::UserInteractive -and -not [Console]::IsInputRedirected) {
+            $isUnattended = ($null -ne $sync -and $sync.Unattended -eq $true)
+            $explicitEmpty = $PSBoundParameters.ContainsKey('ProfileId')
+            if (-not $isDryRun -and -not $explicitEmpty -and $hasGuiForm -and -not $isUnattended -and (Get-Command -Name 'Invoke-WPFUIThread' -ErrorAction SilentlyContinue)) {
+                $promptedId = Invoke-WPFUIThread -PassThru -ScriptBlock {
+                    $win = New-Object System.Windows.Window
+                    $win.Title = "NextDNS Profil ID"
+                    $win.Width = 420
+                    $win.Height = 200
+                    $win.WindowStartupLocation = [System.Windows.WindowStartupLocation]::CenterOwner
+                    $win.ResizeMode = [System.Windows.ResizeMode]::NoResize
+                    if ($null -ne $sync -and $sync.Form -is [System.Windows.Window] -and $sync.Form.IsVisible) {
+                        $win.Owner = $sync.Form
+                    }
+                    $win.Background = [System.Windows.Media.SolidColorBrush]([System.Windows.Media.ColorConverter]::ConvertFromString("#1E1E2E"))
+                    $win.Foreground = [System.Windows.Media.Brushes]::White
+
+                    $panel = New-Object System.Windows.Controls.StackPanel
+                    $panel.Margin = New-Object System.Windows.Thickness(18)
+                    $lbl = New-Object System.Windows.Controls.TextBlock
+                    $lbl.Text = "my.nextdns.io adresindeki NextDNS Profil ID'nizi girin (örn: a1b2c3):"
+                    $lbl.TextWrapping = [System.Windows.TextWrapping]::Wrap
+                    $lbl.Margin = New-Object System.Windows.Thickness(0, 0, 0, 10)
+                    $panel.Children.Add($lbl) | Out-Null
+
+                    $box = New-Object System.Windows.Controls.TextBox
+                    $box.Height = 32
+                    $box.Padding = New-Object System.Windows.Thickness(8, 4, 8, 4)
+                    $box.Background = [System.Windows.Media.SolidColorBrush]([System.Windows.Media.ColorConverter]::ConvertFromString("#2B2B3C"))
+                    $box.Foreground = [System.Windows.Media.Brushes]::White
+                    $box.BorderBrush = [System.Windows.Media.SolidColorBrush]([System.Windows.Media.ColorConverter]::ConvertFromString("#4E536A"))
+                    $panel.Children.Add($box) | Out-Null
+
+                    $btnRow = New-Object System.Windows.Controls.StackPanel
+                    $btnRow.Orientation = [System.Windows.Controls.Orientation]::Horizontal
+                    $btnRow.HorizontalAlignment = [System.Windows.HorizontalAlignment]::Right
+                    $btnRow.Margin = New-Object System.Windows.Thickness(0, 14, 0, 0)
+
+                    $okBtn = New-Object System.Windows.Controls.Button
+                    $okBtn.Content = "Uygula"
+                    $okBtn.Width = 90
+                    $okBtn.Height = 30
+                    $okBtn.IsDefault = $true
+                    $okBtn.Margin = New-Object System.Windows.Thickness(0, 0, 8, 0)
+                    $okBtn.Add_Click({ $win.DialogResult = $true; $win.Close() })
+
+                    $cancelBtn = New-Object System.Windows.Controls.Button
+                    $cancelBtn.Content = "İptal"
+                    $cancelBtn.Width = 80
+                    $cancelBtn.Height = 30
+                    $cancelBtn.IsCancel = $true
+                    $cancelBtn.Add_Click({ $win.DialogResult = $false; $win.Close() })
+
+                    $btnRow.Children.Add($okBtn) | Out-Null
+                    $btnRow.Children.Add($cancelBtn) | Out-Null
+                    $panel.Children.Add($btnRow) | Out-Null
+                    $win.Content = $panel
+                    $box.Focus() | Out-Null
+
+                    if ($win.ShowDialog() -eq $true -and -not [string]::IsNullOrWhiteSpace($box.Text)) {
+                        return $box.Text.Trim()
+                    }
+                    return $null
+                }
+                if (-not [string]::IsNullOrWhiteSpace([string]$promptedId)) {
+                    $ProfileId = [string]$promptedId
+                    if ($ProfileId -match '^[A-Za-z0-9_-]{1,64}$') {
+                        $env:KAANUTIL_NEXTDNS_PROFILE_ID = $ProfileId
+                    }
+                }
+            } elseif (-not $isDryRun -and -not $hasGuiForm -and [Environment]::UserInteractive -and -not [Console]::IsInputRedirected) {
                 $entered = Read-Host "  NextDNS Profil ID'nizi girin (orn: a1b2c3)"
                 if (-not [string]::IsNullOrWhiteSpace($entered)) {
                     $ProfileId = $entered.Trim()
@@ -120,7 +194,7 @@
         if ($adapters.Count -eq 0) { throw "Etkin fiziksel ag bagdastiricisi bulunamadi." }
 
         if ($StrictNoLeak -or $SaveState) {
-            $saved = Save-KaanDnsState -Adapters $adapters -DohServerAddresses $allDnsIps -ConfigureBrowsers ([bool]$ConfigureBrowsers) -IncludeStrictNoLeak ([bool]$StrictNoLeak)
+            $saved = Save-KaanDnsState -Adapters $adapters -DohServerAddresses $allDnsIps -ConfigureBrowsers $applyBrowserPolicies -IncludeStrictNoLeak ([bool]$StrictNoLeak)
             if ($saved -is [bool] -and -not $saved) {
                 throw "Onceki DNS durumu guvenle kaydedilemedigi icin ayarlar uygulanmadi."
             }
@@ -164,7 +238,7 @@
             Write-KaanUiLog -Level "WARN" -Component "DNS" -Message "Windows 10 / eski surumde DoHPolicy kaydi yazilmadi; yalnizca duz DNS adresleri uygulandi."
         }
 
-        if ($ConfigureBrowsers) {
+        if ($applyBrowserPolicies) {
             $browserDohMode = if ($DoHPolicy -eq 3 -and -not $AllowFallbackToUdp) { "secure" } else { "automatic" }
             foreach ($entry in @(
                 @{ Path = "HKLM:\SOFTWARE\Policies\Google\Chrome"; Values = @{ DnsOverHttpsMode = $browserDohMode; DnsOverHttpsTemplates = $dohTemplate } },

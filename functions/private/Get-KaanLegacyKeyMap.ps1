@@ -101,5 +101,13 @@
     )
     & $add "WPFTweaksDisableRecall" @("WPFTweaksRecallAiDisable")
 
+    # Consolidated / retired Ag & Guvenlik cards
+    & $add "WPFDpiVodafone" @("WPFDpiTurkiyeGenel")
+    & $add "WPFDpiKablonet" @("WPFDpiTurkiyeGenel")
+    & $add "WPFDpiMillenicom" @("WPFDpiTurkTelekom")
+    & $add "WPFDpiTurkNetTtl4" @("WPFDpiTurkNet")
+    & $add "WPFCrysisNextDnsLinkIp" @("WPFCrysisNextDnsDoH")
+    & $add "WPFRunCensorshipScan" @("WPFRunCensorshipLayerScan")
+
     return , $map
 }

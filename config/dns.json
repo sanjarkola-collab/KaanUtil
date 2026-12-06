@@ -6,6 +6,13 @@
         "Secondary6": "2606:4700:4700::1001",
         "DohTemplate": "https://cloudflare-dns.com/dns-query"
     },
+    "Cloudflare_Malware": {
+        "Primary": "1.1.1.2",
+        "Secondary": "1.0.0.2",
+        "Primary6": "2606:4700:4700::1112",
+        "Secondary6": "2606:4700:4700::1002",
+        "DohTemplate": "https://security.cloudflare-dns.com/dns-query"
+    },
     "Quad9": {
         "Primary": "9.9.9.9",
         "Secondary": "149.112.112.112",

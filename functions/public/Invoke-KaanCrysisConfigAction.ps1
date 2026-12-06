@@ -239,15 +239,16 @@ function Invoke-KaanCrysisConfigAction {
 
     $result = switch ($ActionKey) {
         "WPFCrysisPublicDoH" { Set-KaanNextDnsDoH -Provider "Cloudflare" -DoHPolicy 2 -AllowFallbackToUdp $true -StrictNoLeak:$false -SaveState -DryRun:$isDryRun }
+        "WPFCrysisQuad9DoH" { Set-KaanNextDnsDoH -Provider "Quad9" -DoHPolicy 2 -AllowFallbackToUdp $true -StrictNoLeak:$false -SaveState -DryRun:$isDryRun }
+        "WPFCrysisAdGuardDoH" { Set-KaanNextDnsDoH -Provider "AdGuard" -DoHPolicy 2 -AllowFallbackToUdp $true -StrictNoLeak:$false -SaveState -DryRun:$isDryRun }
         "WPFCrysisPublicDoHStrict" { Set-KaanNextDnsDoH -Provider "Cloudflare" -DoHPolicy 3 -AllowFallbackToUdp $false -StrictNoLeak -DryRun:$isDryRun }
         "WPFCrysisNextDnsDoH" { Set-KaanNextDnsDoH -Provider "NextDNS" -DoHPolicy 2 -AllowFallbackToUdp $true -StrictNoLeak:$false -SaveState -DryRun:$isDryRun }
         # DoHPolicy=3 yalniz acik siki anahtarlarda; -StrictNoLeak onceki DNS durumunu da kaydeder.
         "WPFCrysisNextDnsStrict" { Set-KaanNextDnsDoH -DoHPolicy 3 -Provider "NextDNS" -AllowFallbackToUdp $false -StrictNoLeak -DryRun:$isDryRun }
         "WPFCrysisPurgeNonNextDns" { Clear-KaanNonNextDns -DryRun:$isDryRun }
-        "WPFCrysisNextDnsLinkIp" { Update-KaanNextDnsLinkedIp -DryRun:$isDryRun }
         "WPFResetDnsDhcp" { Reset-KaanDnsDhcp -DryRun:$isDryRun }
+        "WPFRunDnsBenchmark" { Invoke-KaanDnsBenchmark -DryRun:$isDryRun }
         "WPFRunSpeedTest" { Measure-KaanNetworkQuality -DryRun:$isDryRun }
-        "WPFRunCensorshipScan" { Test-KaanCensorshipPath -DryRun:$isDryRun }
         "WPFRunCensorshipLayerScan" {
             if ($isDryRun) {
                 Write-KaanUiLog -Level "INFO" -Component "CensorshipScan" -Message "[DryRun] Katmanli sansur teshisi (DNS / IP / TLS-SNI) calistirilacak."
@@ -291,11 +292,7 @@ function Invoke-KaanCrysisConfigAction {
         "WPFDpiTurkTelekom"       { Install-KaanGoodbyeDpi -Profile "TurkTelekom" -EnableVpnGuard -DryRun:$isDryRun }
         "WPFDpiTurkNet"           { Install-KaanGoodbyeDpi -Profile "TurkNet"     -EnableVpnGuard -DryRun:$isDryRun }
         "WPFDpiSuperonline"       { Install-KaanGoodbyeDpi -Profile "Superonline" -EnableVpnGuard -DryRun:$isDryRun }
-        "WPFDpiVodafone"          { Install-KaanGoodbyeDpi -Profile "Vodafone"    -EnableVpnGuard -DryRun:$isDryRun }
-        "WPFDpiMillenicom"        { Install-KaanGoodbyeDpi -Profile "Millenicom"  -EnableVpnGuard -DryRun:$isDryRun }
-        "WPFDpiKablonet"          { Install-KaanGoodbyeDpi -Profile "Kablonet"    -EnableVpnGuard -DryRun:$isDryRun }
         "WPFDpiTurkiyeGenel"      { Install-KaanGoodbyeDpi -Profile "TurkiyeGenel" -EnableVpnGuard -DryRun:$isDryRun }
-        "WPFDpiTurkNetTtl4"       { Install-KaanGoodbyeDpi -Profile "TurkNetTtl4" -EnableVpnGuard -DryRun:$isDryRun }
         "WPFDpiBlacklistOnly"     { Install-KaanGoodbyeDpi -Profile "TurkiyeGenel" -UseBlacklist -EnableVpnGuard -DryRun:$isDryRun }
         "WPFDpiSuperonlineAlt4"   { Install-KaanGoodbyeDpi -Profile "SuperonlineAlt4" -EnableVpnGuard -DryRun:$isDryRun }
         "WPFDpiAggressive"        { Install-KaanGoodbyeDpi -Profile "Aggressive"  -EnableVpnGuard -DryRun:$isDryRun }

@@ -48,7 +48,16 @@
             @{ Path = $dnsPolicyPath; Name = "DoHPolicy" },
             @{ Path = $dnsPolicyPath; Name = "DisableSmartNameResolution" },
             @{ Path = $dnsPolicyPath; Name = "EnableMulticast" },
-            @{ Path = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Internet Settings\Wpad"; Name = "WpadOverride" }
+            @{ Path = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Internet Settings\Wpad"; Name = "WpadOverride" },
+            @{ Path = "HKLM:\SOFTWARE\Policies\Google\Chrome"; Name = "DnsOverHttpsMode" },
+            @{ Path = "HKLM:\SOFTWARE\Policies\Google\Chrome"; Name = "DnsOverHttpsTemplates" },
+            @{ Path = "HKLM:\SOFTWARE\Policies\Microsoft\Edge"; Name = "DnsOverHttpsMode" },
+            @{ Path = "HKLM:\SOFTWARE\Policies\Microsoft\Edge"; Name = "DnsOverHttpsTemplates" },
+            @{ Path = "HKLM:\SOFTWARE\Policies\BraveSoftware\Brave"; Name = "DnsOverHttpsMode" },
+            @{ Path = "HKLM:\SOFTWARE\Policies\BraveSoftware\Brave"; Name = "DnsOverHttpsTemplates" },
+            @{ Path = "HKLM:\SOFTWARE\Policies\Mozilla\Firefox\DNSOverHTTPS"; Name = "Enabled" },
+            @{ Path = "HKLM:\SOFTWARE\Policies\Mozilla\Firefox\DNSOverHTTPS"; Name = "ProviderURL" },
+            @{ Path = "HKLM:\SOFTWARE\Policies\Mozilla\Firefox\DNSOverHTTPS"; Name = "Locked" }
         )) {
             if (Test-Path -LiteralPath $policyEntry.Path) {
                 try {
@@ -56,6 +65,13 @@
                 } catch {
                     Write-KaanUiLog -Level "DEBUG" -Component "DNS" -Message "Ilke kaydi temizlenemedi ($($policyEntry.Path)\$($policyEntry.Name)): $($_.Exception.Message)"
                 }
+            }
+        }
+
+        if (Get-Command -Name 'Get-KaanDnsStatePath' -ErrorAction SilentlyContinue) {
+            $statePath = Get-KaanDnsStatePath
+            if ((Test-Path -LiteralPath $statePath -PathType Leaf) -and (-not (Get-Command -Name 'Test-KaanTrustedStateFile' -ErrorAction SilentlyContinue) -or (Test-KaanTrustedStateFile -Path $statePath))) {
+                Remove-Item -LiteralPath $statePath -Force -ErrorAction SilentlyContinue
             }
         }
 
