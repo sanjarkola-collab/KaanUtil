@@ -62,8 +62,8 @@ function Invoke-KaanZapretDpi {
         working tool: Install-KaanGoodbyeDpi (downloads, verifies SHA-256, extracts, and
         registers the service). A profile-name mapping connects Zapret strategy names to
         GoodbyeDPI-Turkey profile names; 'General' is GoodbyeDPI's TurkiyeGenel profile.
-    .PARAMETER Profile
-        Strategy name. The apply path now routes to Install-KaanGoodbyeDpi with a mapped
+    .PARAMETER DpiProfile
+        Strategy name (aliased as -Profile for backward compatibility). The apply path now routes to Install-KaanGoodbyeDpi with a mapped
         GoodbyeDPI-Turkey profile; only 'Stop' operates on the Zapret service directly.
     .PARAMETER ProbeFirst
         Probes filtered endpoints (WORKS).
@@ -75,17 +75,18 @@ function Invoke-KaanZapretDpi {
     #>
     [CmdletBinding()]
     param(
+        [Alias('Profile')]
         [ValidateSet('General', 'Superonline', 'Vodafone', 'TurkTelekom', 'Aggressive', 'Auto-Fallback', 'Stop')]
-        [string]$Profile = 'General',
+        [string]$DpiProfile = 'General',
         [switch]$ProbeFirst,
         [switch]$Stop,
         [switch]$DryRun
     )
 
     $isDryRun = $DryRun -or ($null -ne $sync -and $sync.DryRun -eq $true)
-    Write-KaanUiLog -Level "INFO" -Component "ZapretDPI" -Message "Zapret gelismis DPI motoru islemi: $Profile (DryRun=$isDryRun)..."
+    Write-KaanUiLog -Level "INFO" -Component "ZapretDPI" -Message "Zapret gelismis DPI motoru islemi: $DpiProfile (DryRun=$isDryRun)..."
 
-    if ($Stop -or $Profile -eq 'Stop') {
+    if ($Stop -or $DpiProfile -eq 'Stop') {
         # Uygulama yolu GoodbyeDPI kurar; durdurma da onu geri almalidir. Onceki surum yalniz
         # hic kurulmayan ZapretDPI servisini siliyor, sc.exe kodunu okumadan "kaldirildi"
         # diyordu ve GoodbyeDPI calismaya devam ediyordu. Adimlar GoodbyeDPI durdurma kartiyla
@@ -120,13 +121,13 @@ function Invoke-KaanZapretDpi {
 
     # Auto-Fallback Strategy Matrix
     $autoFallbackDetected = $null
-    if ($Profile -eq 'Auto-Fallback') {
+    if ($DpiProfile -eq 'Auto-Fallback') {
         Write-KaanUiLog -Level "INFO" -Component "ZapretDPI" -Message "Auto-Fallback ISS tespiti devreye aliniyor..."
         if (Get-Command -Name Get-KaanIspProfile -ErrorAction SilentlyContinue) {
             $autoFallbackDetected = Get-KaanIspProfile
             Write-KaanUiLog -Level "SUCCESS" -Component "ZapretDPI" -Message ("Auto-Fallback gercek ISS tespiti: {0} -> GoodbyeDPI '{1}' ({2})" -f $autoFallbackDetected.Isp, $autoFallbackDetected.Profile, $autoFallbackDetected.Method)
         }
-        $Profile = switch ([string]$autoFallbackDetected.Profile) {
+        $DpiProfile = switch ([string]$autoFallbackDetected.Profile) {
             'Superonline' { 'Superonline' }
             'Vodafone'    { 'Vodafone' }
             'TurkTelekom' { 'TurkTelekom' }
@@ -150,11 +151,11 @@ function Invoke-KaanZapretDpi {
     $gdpProfile = if ($autoFallbackDetected -and $autoFallbackDetected.Profile) {
         [string]$autoFallbackDetected.Profile
     } else {
-        $gdpMap[$Profile]
+        $gdpMap[$DpiProfile]
     }
 
     if ($isDryRun) {
-        Write-KaanUiLog -Level "INFO" -Component "GoodbyeDPI" -Message "[DryRun] Uygulanmamiss Zapret profili '$Profile' yerine GoodbyeDPI-Turkey '$gdpProfile' olacaktir (gercek kosumda Install-KaanGoodbyeDpi calistirilir)."
+        Write-KaanUiLog -Level "INFO" -Component "GoodbyeDPI" -Message "[DryRun] Uygulanmamiss Zapret profili '$DpiProfile' yerine GoodbyeDPI-Turkey '$gdpProfile' olacaktir (gercek kosumda Install-KaanGoodbyeDpi calistirilir)."
         return $true
     }
 
