@@ -115,11 +115,11 @@ Describe "Wave 2 Improvements & Verified Tweaks" {
             . (Join-Path $script:repoRoot "functions\private\Set-WinUtilRegistry.ps1")
             . (Join-Path $script:repoRoot "functions\private\Write-WinUtilLog.ps1")
 
-            function script:Write-KaanUiLog { param($Level, $Component, $Message) }
-            $global:sync = [hashtable]::Synchronized(@{
+            function script:Write-KaanUiLog { param($Level, $Component, $Message) [void]$Level; [void]$Component; [void]$Message }
+            Set-Variable -Name sync -Scope Global -Value ([hashtable]::Synchronized(@{
                 DryRun  = $true
                 configs = [pscustomobject]@{ tweaks = $script:tweaksJson }
-            })
+            }))
             try {
                 foreach ($id in @(
                     'WPFTweaksStorageSense',
@@ -166,7 +166,7 @@ Describe "Wave 2 Improvements & Verified Tweaks" {
                     foreach ($dir in @("private", "public")) {
                         Get-ChildItem -Path (Join-Path $RepoRoot "functions\$dir") -Filter "*.ps1" | ForEach-Object { . $_.FullName }
                     }
-                    function Write-WinUtilLog { param($Message, $Level, $Component) }
+                    function Write-WinUtilLog { param($Message, $Level, $Component) [void]$Message; [void]$Level; [void]$Component }
                     Invoke-WPFUIElements -configVariable $sync.configs.tweaks -targetGridName "tweakspanel" -columncount 2
                     $cb = $sync["WPFTaskbarSearchMode"]
                     [pscustomobject]@{
