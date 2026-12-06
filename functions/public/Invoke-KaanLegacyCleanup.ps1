@@ -42,7 +42,6 @@
 
     $isDryRun = $DryRun -or ($null -ne $sync -and $sync.DryRun -eq $true)
     $dnsClientPath = "HKLM:\SOFTWARE\Policies\Microsoft\Windows NT\DNSClient"
-    $tunnelPatterns = @('WireGuard', 'OpenVPN', 'TAP-Windows', 'Wintun', 'wgproton', 'ProtonVPN', 'Mullvad')
 
     # ---------------- Geri alma ----------------
     if ($Undo) {

@@ -234,7 +234,18 @@
 
         # Handle key presses of single keys
         switch ($_.Key) {
-            "Escape" { $sync.SearchBar.Text = "" }
+            "Escape" {
+                $anyPopupOpen = ($null -ne $sync.SettingsPopup -and $sync.SettingsPopup.IsOpen) -or
+                                ($null -ne $sync.ThemePopup -and $sync.ThemePopup.IsOpen) -or
+                                ($null -ne $sync.FontScalingPopup -and $sync.FontScalingPopup.IsOpen)
+                if ($anyPopupOpen) {
+                    Invoke-WPFPopup -Action "Hide" -Popups @("Settings", "Theme", "FontScaling")
+                    $_.Handled = $true
+                } elseif ($null -ne $sync.SearchBar -and -not [string]::IsNullOrEmpty($sync.SearchBar.Text)) {
+                    $sync.SearchBar.Text = ""
+                    $_.Handled = $true
+                }
+            }
         }
         # Handle Alt key combinations for navigation. The letter is the first one of the Turkish
         # label each tab's tooltip names (Uygulamalar, Optimizasyon, Yapilandirma, Guncellemeler,
@@ -258,6 +269,11 @@
             switch ($_.Key) {
                 "F" { $sync.SearchBar.Focus() } # Focus on the search bar
                 "Q" { $this.Close() } # Close the application
+                { $_ -in "D0", "NumPad0" } {
+                    $sync.FontScalingSlider.Value = 1.0
+                    Invoke-WinUtilFontScaling -ScaleFactor 1.0
+                    $keyEventArgs.Handled = $true
+                }
             }
         }
         $ctrlShiftModifiers = [Windows.Input.ModifierKeys]::Control -bor [Windows.Input.ModifierKeys]::Shift
@@ -337,7 +353,7 @@
             # Disable the install tab
             $sync.WPFTab1BT.IsEnabled = $false
             $sync.WPFTab1BT.Opacity = 0.5
-            $sync.WPFTab1BT.ToolTip = "Internet connection required for installing applications."
+            $sync.WPFTab1BT.ToolTip = "Uygulama kurulumu için internet bağlantısı gereklidir."
 
             # The install action buttons are generated with the Install tab, so
             # Initialize-WinUtilInstallTabControls disables them when that tab is built
