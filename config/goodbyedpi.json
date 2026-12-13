@@ -141,7 +141,8 @@
             "dnsRedirect": true,
             "verified": "corrected",
             "evidence": "Istenen dizeden iki hata ayiklandi: (1) '--max-ttl 4' gecersiz arguman, servisi tamamen durduruyordu; (2) bastaki '-e 1' sonraki '-e 2' tarafindan eziliyordu (olu parametre). Kalan kismi '-1' modeset'ine esittir.",
-            "note": "--auto-ttl ile --min-ttl birlikte GECERLIDIR (ikisi de fake paket TTL mantiginda kullanilir); --set-ttl ile birlikte kullanilamaz. Site acilmiyorsa sirasiyla dene: SuperonlineAlt4 (TTL'siz, resmi) -> SuperonlineAlt2 -> Aggressive."
+            "note": "--auto-ttl ile --min-ttl birlikte GECERLIDIR (ikisi de fake paket TTL mantiginda kullanilir); --set-ttl ile birlikte kullanilamaz. Site acilmiyorsa sirasiyla dene: SuperonlineAlt4 (TTL'siz, resmi) -> SuperonlineAlt2 -> Aggressive.",
+            "dnsBackend": "Quad9"
         },
         "SuperonlineAlt2": {
             "priority": 3,
@@ -163,7 +164,8 @@
             "args": "-5",
             "dnsRedirect": true,
             "verified": "official",
-            "evidence": "turkey_dnsredir_alternative4_superonline.cmd. README: siteler yavas aciliyorsa TTL'siz 2 ve 4 numarali metodlari kullanin."
+            "evidence": "turkey_dnsredir_alternative4_superonline.cmd. README: siteler yavas aciliyorsa TTL'siz 2 ve 4 numarali metodlari kullanin.",
+            "dnsBackend": "Quad9"
         },
         "Vodafone": {
             "priority": 4,
@@ -226,7 +228,8 @@
             "dnsRedirect": true,
             "verified": "official",
             "evidence": "turkey_dnsredir_alternative5_superonline.cmd. -9 = -f 2 -e 2 --wrong-seq --wrong-chksum --reverse-frag --max-payload -q",
-            "note": "QUIC/HTTP3 bloklanir; bazi uygulamalar (YouTube, Google Meet) TCP'ye duser ve yavaslayabilir."
+            "note": "QUIC/HTTP3 bloklanir; bazi uygulamalar (YouTube, Google Meet) TCP'ye duser ve yavaslayabilir.",
+            "dnsBackend": "Quad9"
         },
         "Minimal": {
             "priority": 9,

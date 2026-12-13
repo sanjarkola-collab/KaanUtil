@@ -40,8 +40,21 @@
             }
         }
 
+        $isDohOnly = $false
+        $primaryDohTemplate = ''
+        $secondaryDohTemplate = ''
+        if ($DNSProvider -ne "DHCP") {
+            $isDohOnly = ($null -ne $dns.PSObject.Properties['DohOnly']) -and ([bool]$dns.DohOnly)
+            if ($null -ne $dns.PSObject.Properties['DohTemplate']) {
+                $primaryDohTemplate = [string]$dns.DohTemplate
+            }
+            if ($null -ne $dns.PSObject.Properties['SecondaryDohTemplate']) {
+                $secondaryDohTemplate = [string]$dns.SecondaryDohTemplate
+            }
+        }
+
         $dohSupported = [bool](Get-Command Add-DnsClientDohServerAddress -ErrorAction SilentlyContinue)
-        if ($DNSProvider -ne "DHCP" -and $dns.DohOnly -and -not $dohSupported) {
+        if ($isDohOnly -and -not $dohSupported) {
             Write-Warning "DNS provider $DNSProvider requires DNS over HTTPS, which is not supported on this system."
             Write-WinUtilLog -Level "ERROR" -Component "DNS" -Message "DNS provider $DNSProvider requires DNS over HTTPS, which is not supported on this system."
             return $false
@@ -100,7 +113,7 @@
                 $ipv4Addresses = @(@($dns.Primary, $dns.Secondary) | Where-Object { $_ })
                 $ipv6Addresses = @(@($dns.Primary6, $dns.Secondary6) | Where-Object { $_ })
 
-                if ($dohSupported -and $dns.DohTemplate) {
+                if ($dohSupported -and -not [string]::IsNullOrWhiteSpace($primaryDohTemplate)) {
                     try {
                         $rawIps = if ($ipv6Enabled) {
                             @($dns.Primary, $dns.Secondary, $dns.Primary6, $dns.Secondary6)
@@ -110,10 +123,10 @@
                         $ips = @($rawIps | Where-Object { $_ })
                         foreach ($ip in $ips) {
                             $isIpv6Addr = $ip.Contains(':')
-                            $dohTemplate = if ($dns.SecondaryDohTemplate -and @($dns.Secondary, $dns.Secondary6) -contains $ip) {
-                                $dns.SecondaryDohTemplate
+                            $dohTemplate = if (-not [string]::IsNullOrWhiteSpace($secondaryDohTemplate) -and @($dns.Secondary, $dns.Secondary6) -contains $ip) {
+                                $secondaryDohTemplate
                             } else {
-                                $dns.DohTemplate
+                                $primaryDohTemplate
                             }
                             try {
                                 $existing = Get-DnsClientDohServerAddress -ServerAddress $ip -ErrorAction SilentlyContinue
@@ -140,7 +153,7 @@
                             }
                         }
                     } catch {
-                        if ($dns.DohOnly) {
+                        if ($isDohOnly) {
                             throw
                         }
 
@@ -163,7 +176,7 @@
                 }
             }
         }
-        if ($DNSProvider -ne "DHCP" -and $dohSupported -and $dns.DohTemplate) {
+        if ($DNSProvider -ne "DHCP" -and $dohSupported -and -not [string]::IsNullOrWhiteSpace($primaryDohTemplate)) {
             Clear-DnsClientCache
         }
         Write-WinUtilLog -Component "DNS" -Message "DNS provider change completed: $DNSProvider"

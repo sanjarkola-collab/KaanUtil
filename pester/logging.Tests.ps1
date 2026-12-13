@@ -272,3 +272,42 @@ Describe "Write-KaanUiLog" {
         $script:sync.LoggedErrors.Count | Should -Be 1
     }
 }
+
+Describe "Write-WinUtilJobBanner" {
+    BeforeAll {
+        function Complete-WinUtilConsoleProgress { }
+        . (Join-Path $script:repoRoot "functions\private\Write-WinUtilJobBanner.ps1")
+    }
+
+    BeforeEach {
+        $script:bannerLogPath = Join-Path $TestDrive "logs\winutil_2026-07-01_12-00-00.log"
+        $script:sync = [hashtable]::Synchronized(@{ logPath = $script:bannerLogPath })
+        Mock Write-Host { }
+    }
+
+    AfterEach {
+        Remove-Variable -Name sync, bannerLogPath -Scope Script -ErrorAction SilentlyContinue
+    }
+
+    It "shows the session log path for WARN and ERROR banners" -ForEach @(
+        @{ Level = "WARN"; Colour = "Yellow" }
+        @{ Level = "ERROR"; Colour = "Red" }
+    ) {
+        Write-WinUtilJobBanner -Message "Job finished with issues" -Level $Level
+
+        Should -Invoke Write-Host -Times 1 -Exactly -ParameterFilter {
+            $Object -eq "Oturum gunlugu: $script:bannerLogPath"
+        }
+        Should -Invoke Write-Host -Times 1 -ParameterFilter {
+            $ForegroundColor -eq $Colour
+        }
+    }
+
+    It "does not show the session log path for INFO banners" {
+        Write-WinUtilJobBanner -Message "Job finished cleanly" -Level "INFO"
+
+        Should -Invoke Write-Host -Times 0 -Exactly -ParameterFilter {
+            $Object -like "Oturum gunlugu:*"
+        }
+    }
+}

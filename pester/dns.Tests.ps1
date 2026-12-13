@@ -301,4 +301,15 @@ Describe "Set-WinUtilDNS" {
         $result | Should -BeFalse
         Should -Invoke -CommandName Set-DnsClientServerAddress -Times 0 -Exactly
     }
+
+    It "works cleanly under StrictMode when optional DohOnly and SecondaryDohTemplate are absent" {
+        $script:sync.DryRun = $false
+        Set-StrictMode -Version Latest
+        try {
+            $result = Set-WinUtilDNS -DNSProvider "Cloudflare"
+            $result | Should -BeTrue
+        } finally {
+            Set-StrictMode -Off
+        }
+    }
 }

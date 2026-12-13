@@ -1,0 +1,205 @@
+﻿#===========================================================================
+# Tests - NextDNS DPAPI Vault, API Client & Anti-Leak Diagnostics
+#===========================================================================
+
+BeforeAll {
+    $script:repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
+    . (Join-Path $script:repoRoot "functions\public\Invoke-KaanNextDnsApi.ps1")
+    . (Join-Path $script:repoRoot "functions\public\Set-KaanNextDnsDoH.ps1")
+
+    function Write-KaanUiLog { param($Level, $Component, $Message) }
+    function Set-KaanTlsSecurityProtocol { }
+}
+
+Describe "NextDNS DPAPI Local Config Vault" {
+    BeforeEach {
+        $script:prevProfile = $env:KAANUTIL_NEXTDNS_PROFILE_ID
+        $script:prevDevice  = $env:KAANUTIL_NEXTDNS_DEVICE_NAME
+        $script:prevApiKey  = $env:KAANUTIL_NEXTDNS_API_KEY
+        Remove-Item Env:\KAANUTIL_NEXTDNS_PROFILE_ID -ErrorAction SilentlyContinue
+        Remove-Item Env:\KAANUTIL_NEXTDNS_DEVICE_NAME -ErrorAction SilentlyContinue
+        Remove-Item Env:\KAANUTIL_NEXTDNS_API_KEY -ErrorAction SilentlyContinue
+        $script:vaultPath = Join-Path $TestDrive ("nextdns-" + [guid]::NewGuid().ToString("N") + ".json")
+    }
+
+    AfterEach {
+        if ($null -ne $script:prevProfile) { $env:KAANUTIL_NEXTDNS_PROFILE_ID = $script:prevProfile } else { Remove-Item Env:\KAANUTIL_NEXTDNS_PROFILE_ID -ErrorAction SilentlyContinue }
+        if ($null -ne $script:prevDevice) { $env:KAANUTIL_NEXTDNS_DEVICE_NAME = $script:prevDevice } else { Remove-Item Env:\KAANUTIL_NEXTDNS_DEVICE_NAME -ErrorAction SilentlyContinue }
+        if ($null -ne $script:prevApiKey) { $env:KAANUTIL_NEXTDNS_API_KEY = $script:prevApiKey } else { Remove-Item Env:\KAANUTIL_NEXTDNS_API_KEY -ErrorAction SilentlyContinue }
+    }
+
+    It "encrypts the API key with DPAPI on disk and never stores plaintext" {
+        $dummySecret = "dummy-test-api-key-00000000"
+        $saved = Set-KaanNextDnsConfig -ProfileId "a1b2c3" -DeviceName "TestPC" -ApiKey $dummySecret -ConfigPath $script:vaultPath
+
+        $saved | Should -BeTrue
+        Test-Path -LiteralPath $script:vaultPath | Should -BeTrue
+
+        $rawFile = [IO.File]::ReadAllText($script:vaultPath, [Text.Encoding]::UTF8)
+        $rawFile | Should -Not -Match ([regex]::Escape($dummySecret))
+
+        $publicCfg = Get-KaanNextDnsConfig -ConfigPath $script:vaultPath
+        $publicCfg.ProfileId | Should -Be "a1b2c3"
+        $publicCfg.DeviceName | Should -Be "TestPC"
+        $publicCfg.HasApiKey | Should -BeTrue
+        $publicCfg.ApiKey | Should -BeNullOrEmpty
+
+        $secretCfg = Get-KaanNextDnsConfig -IncludeSecret -ConfigPath $script:vaultPath
+        $secretCfg.ApiKey | Should -Be $dummySecret
+    }
+
+    It "clears ApiKeyProtected on -ClearApiKey while preserving ProfileId" {
+        Set-KaanNextDnsConfig -ProfileId "a1b2c3" -ApiKey "dummy-test-api-key-00000000" -ConfigPath $script:vaultPath | Should -BeTrue
+        Set-KaanNextDnsConfig -ClearApiKey -ConfigPath $script:vaultPath | Should -BeTrue
+
+        $cfg = Get-KaanNextDnsConfig -IncludeSecret -ConfigPath $script:vaultPath
+        $cfg.ProfileId | Should -Be "a1b2c3"
+        $cfg.HasApiKey | Should -BeFalse
+        $cfg.ApiKey | Should -BeNullOrEmpty
+    }
+
+    It "rejects invalid ProfileId values" {
+        Set-KaanNextDnsConfig -ProfileId "bad id with spaces!" -ConfigPath $script:vaultPath | Should -BeFalse
+        Test-Path -LiteralPath $script:vaultPath | Should -BeFalse
+    }
+}
+
+Describe "Invoke-KaanNextDnsApi" {
+    BeforeEach {
+        $script:prevApiKey = $env:KAANUTIL_NEXTDNS_API_KEY
+        $env:KAANUTIL_NEXTDNS_API_KEY = "dummy-test-api-key-00000000"
+        Mock Write-KaanUiLog { }
+    }
+
+    AfterEach {
+        if ($null -ne $script:prevApiKey) { $env:KAANUTIL_NEXTDNS_API_KEY = $script:prevApiKey } else { Remove-Item Env:\KAANUTIL_NEXTDNS_API_KEY -ErrorAction SilentlyContinue }
+    }
+
+    It "sends X-Api-Key header to api.nextdns.io" {
+        Mock Invoke-RestMethod { [pscustomobject]@{ data = @([pscustomobject]@{ id = "a1b2c3"; name = "Main" }) } }
+
+        $res = Invoke-KaanNextDnsApi -Endpoint "/profiles"
+        $res.data[0].id | Should -Be "a1b2c3"
+        Should -Invoke Invoke-RestMethod -Times 1 -Exactly -ParameterFilter {
+            $Uri -eq "https://api.nextdns.io/profiles" -and $Headers['X-Api-Key'] -eq "dummy-test-api-key-00000000"
+        }
+    }
+
+    It "rejects external or non-relative endpoints" {
+        Mock Invoke-RestMethod { throw "Should not be called" }
+
+        Invoke-KaanNextDnsApi -Endpoint "https://evil.example/steal" | Should -BeNullOrEmpty
+        Should -Invoke Invoke-RestMethod -Times 0 -Exactly
+    }
+
+    It "returns null with a warning when no API key is configured" {
+        Remove-Item Env:\KAANUTIL_NEXTDNS_API_KEY -ErrorAction SilentlyContinue
+        Mock Get-KaanNextDnsConfig { [pscustomobject]@{ HasApiKey = $false; ApiKey = $null; ProfileId = '' } }
+
+        Invoke-KaanNextDnsApi -Endpoint "/profiles" | Should -BeNullOrEmpty
+        Should -Invoke Write-KaanUiLog -Times 1 -Exactly -ParameterFilter { $Level -eq "WARN" }
+    }
+}
+
+Describe "Get-KaanNextDnsProfileSummary & Set-KaanNextDnsListEntry" {
+    BeforeEach {
+        $script:prevApiKey = $env:KAANUTIL_NEXTDNS_API_KEY
+        $env:KAANUTIL_NEXTDNS_API_KEY = "dummy-test-api-key-00000000"
+        Mock Write-KaanUiLog { }
+    }
+
+    AfterEach {
+        if ($null -ne $script:prevApiKey) { $env:KAANUTIL_NEXTDNS_API_KEY = $script:prevApiKey } else { Remove-Item Env:\KAANUTIL_NEXTDNS_API_KEY -ErrorAction SilentlyContinue }
+    }
+
+    It "computes query, block, encrypted, and unidentified metrics from analytics responses" {
+        Mock Invoke-RestMethod {
+            if ($Uri -like "*/profiles/a1b2c3") {
+                return [pscustomobject]@{ data = [pscustomobject]@{ id = "a1b2c3"; name = "Ev"; setup = [pscustomobject]@{ linkedIp = [pscustomobject]@{ ddns = "host.ddns.net" } } } }
+            }
+            if ($Uri -like "*/analytics/status*") {
+                return [pscustomobject]@{ data = @(
+                    [pscustomobject]@{ status = "default"; queries = 800 },
+                    [pscustomobject]@{ status = "blocked"; queries = 200 }
+                ) }
+            }
+            if ($Uri -like "*/analytics/protocols*") {
+                return [pscustomobject]@{ data = @(
+                    [pscustomobject]@{ protocol = "DoH"; queries = 900 },
+                    [pscustomobject]@{ protocol = "UDP"; queries = 100 }
+                ) }
+            }
+            if ($Uri -like "*/analytics/devices*") {
+                return [pscustomobject]@{ data = @(
+                    [pscustomobject]@{ id = "DEV1"; name = "Kaan-PC"; queries = 900 },
+                    [pscustomobject]@{ id = "__UNIDENTIFIED__"; name = ""; queries = 100 }
+                ) }
+            }
+        }
+
+        $summary = Get-KaanNextDnsProfileSummary -ProfileId "a1b2c3"
+        $summary.ProfileName | Should -Be "Ev"
+        $summary.TotalQueries | Should -Be 1000
+        $summary.BlockedQueries | Should -Be 200
+        $summary.BlockedPercent | Should -Be 20.0
+        $summary.EncryptedQueries | Should -Be 900
+        $summary.UnencryptedQueries | Should -Be 100
+        $summary.EncryptedPercent | Should -Be 90.0
+        $summary.UnidentifiedQueries | Should -Be 100
+        $summary.DeviceCount | Should -Be 2
+    }
+
+    It "posts denylist entries and rejects invalid domains" {
+        Mock Invoke-RestMethod { [pscustomobject]@{ data = [pscustomobject]@{ id = "ads.example.com"; active = $true } } }
+
+        Set-KaanNextDnsListEntry -List Denylist -Domain "ads.example.com" -ProfileId "a1b2c3" | Should -BeTrue
+        Should -Invoke Invoke-RestMethod -Times 1 -Exactly -ParameterFilter {
+            $Uri -eq "https://api.nextdns.io/profiles/a1b2c3/denylist" -and $Method -eq "Post"
+        }
+
+        Set-KaanNextDnsListEntry -List Denylist -Domain "not a valid domain!" -ProfileId "a1b2c3" | Should -BeFalse
+    }
+}
+
+Describe "Test-KaanNextDnsConnection & Device-Named DoH" {
+    It "reports ok/DOH with no protocol warning when test.nextdns.io matches" {
+        Mock Invoke-RestMethod {
+            [pscustomobject]@{
+                status     = "ok"
+                protocol   = "DOH"
+                profile    = "a1b2c3"
+                server     = "zepto-ist-1"
+                clientName = "Kaan-PC"
+                anycast    = $true
+            }
+        }
+        Mock Get-NetAdapter { @() }
+        Mock Get-ItemProperty { [pscustomobject]@{ DnsOverHttpsMode = "automatic"; Enabled = 1 } }
+
+        $res = Test-KaanNextDnsConnection -ExpectedProfileId "a1b2c3"
+        $res.Status | Should -Be "ok"
+        $res.Protocol | Should -Be "DOH"
+        $res.MatchesExpectedProfile | Should -BeTrue
+        $res.Warnings | Should -BeNullOrEmpty
+    }
+
+    It "warns when protocol is unencrypted UDP" {
+        Mock Invoke-RestMethod {
+            [pscustomobject]@{ status = "ok"; protocol = "UDP"; profile = "a1b2c3"; server = "zepto-ist-1"; anycast = $true }
+        }
+        Mock Get-NetAdapter { @() }
+        Mock Get-ItemProperty { $null }
+
+        $res = Test-KaanNextDnsConnection -ExpectedProfileId "a1b2c3"
+        ($res.Warnings -join " ") | Should -Match "UDP"
+    }
+
+    It "builds URL-encoded device-named DoH template in Set-KaanNextDnsDoH" {
+        Mock Write-Host { }
+        $out = Set-KaanNextDnsDoH -Provider NextDNS -ProfileId "a1b2c3" -DeviceName "Kaan PC" -DryRun
+        $out | Should -BeTrue
+        Should -Invoke Write-Host -Times 1 -ParameterFilter {
+            $Object -match "https://dns\.nextdns\.io/a1b2c3/Kaan%20PC"
+        }
+    }
+}

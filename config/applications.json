@@ -161,7 +161,7 @@
     "description": "Gelismis ozellikli, dusuk kaynak tuketen otomatik tiklayici.",
     "winget": "Blur009.BlurAutoClicker",
     "content": "BlurAutoClicker",
-    "link": "https://blur009.vercel.app/projects/blur-autoclicker/",
+    "link": "https://autoclicker.blur009.com/",
     "foss": true,
     "category": "Utilities"
   },
@@ -553,7 +553,7 @@
     "winget": "Microsoft.DotNet.DesktopRuntime.8",
     "content": ".NET Desktop Runtime 8.0",
     "link": "https://dotnet.microsoft.com",
-    "foss": false,
+    "foss": true,
     "category": "Multimedia Tools"
   },
   "dotnetdesktop9": {
@@ -563,7 +563,7 @@
     "winget": "Microsoft.DotNet.DesktopRuntime.9",
     "content": ".NET Desktop Runtime 9.0",
     "link": "https://dotnet.microsoft.com",
-    "foss": false,
+    "foss": true,
     "category": "Multimedia Tools"
   },
   "drawio": {
@@ -802,7 +802,7 @@
     "category": "Utilities"
   },
   "flux": {
-    "choco": "flux",
+    "choco": "f.lux",
     "description": "Ekran renk sicakligini gun icine gore ayarlayarak goz yorgunlugunu azaltir.",
     "winget": "flux.flux",
     "content": "F.lux",
@@ -1409,7 +1409,7 @@
     "category": "Development"
   },
   "minitoolpartitionwizard": {
-    "choco": "minitoolpartitionwizard",
+    "choco": "partitionwizard",
     "description": "Windows'un yapamadigi gelismis bolum islemlerini yapan ucretsiz disk bolum yoneticisi.",
     "winget": "MiniTool.PartitionWizard.Free",
     "content": "MiniTool Partition Wizard",
@@ -1569,7 +1569,7 @@
     "winget": "Nilesoft.Shell",
     "content": "Nilesoft Shell",
     "link": "https://nilesoft.org/",
-    "foss": false,
+    "foss": true,
     "category": "Utilities"
   },
   "nmap": {
@@ -1780,6 +1780,7 @@
     "category": "Browsers"
   },
   "Overwolf": {
+    "choco": "na",
     "description": "Birden fazla oyunda mod ve mod paketlerini yoneten masaustu uygulamasi (Overwolf tabanli).",
     "winget": "Overwolf.CurseForge",
     "content": "CurseForge",
@@ -2019,7 +2020,7 @@
     "category": "Utilities"
   },
   "processmonitor": {
-    "choco": "na",
+    "choco": "procmon",
     "description": "Sysinternals: dosya, registry ve surec etkinligini gercek zamanli izler.",
     "winget": "Microsoft.Sysinternals.ProcessMonitor",
     "content": "Process Monitor",
@@ -2138,7 +2139,7 @@
     "content": "AB Download Manager",
     "description": "IDM'nin modern acik kaynakli alternatifi; cok kanalli segment indirme ve tarayici entegrasyonu sunar.",
     "winget": "amir1376.ABDownloadManager",
-    "choco": "abdownloadmanager",
+    "choco": "ab-download-manager",
     "scoop": "",
     "link": "https://abdownloadmanager.com/",
     "foss": true
@@ -2453,7 +2454,7 @@
     "winget": "Winsiderss.SystemInformer",
     "choco": "systeminformer",
     "foss": true,
-    "link": "https://systeminformer.sourceforge.io/"
+    "link": "https://systeminformer.com/"
   },
   "tailscale": {
     "choco": "tailscale",
@@ -2461,7 +2462,7 @@
     "winget": "Tailscale.Tailscale",
     "content": "Tailscale Mesh VPN",
     "link": "https://tailscale.com/",
-    "foss": true,
+    "foss": false,
     "category": "Pro Tools"
   },
   "tcpview": {
@@ -2641,7 +2642,7 @@
     "category": "Browsers"
   },
   "unity": {
-    "choco": "unityhub",
+    "choco": "unity-hub",
     "description": "2D, 3D ve artirilmis gerceklik oyunlari icin oyun gelistirme platformu.",
     "winget": "Unity.UnityHub",
     "content": "Unity Game Engine",
@@ -3636,5 +3637,68 @@
     "scoop": "",
     "link": "https://kdenlive.org/",
     "foss": true
+  },
+  "opencode": {
+    "category": "Development",
+    "content": "OpenCode",
+    "description": "Terminal tabanli acik kaynakli yapay zeka kodlama asistani; yerel ve bulut modelleri destekler.",
+    "winget": "Anomaly.OpenCode",
+    "choco": "opencode",
+    "foss": true,
+    "link": "https://opencode.ai/"
+  },
+  "syncthing": {
+    "category": "Selfhosted Tools",
+    "content": "Syncthing (CLI / Web UI)",
+    "description": "Cihazlar arasi merkezi sunucu olmadan sifreli ve acik kaynakli dosya esitleme araci.",
+    "winget": "Syncthing.Syncthing",
+    "choco": "syncthing",
+    "foss": true,
+    "link": "https://syncthing.net/"
+  },
+  "synctrayzor": {
+    "category": "Selfhosted Tools",
+    "content": "SyncTrayzor",
+    "description": "Syncthing icin Windows sistem tepsisi ve masaustu yonetim arayuzu.",
+    "winget": "GermanCoding.SyncTrayzor",
+    "choco": "synctrayzor",
+    "foss": true,
+    "link": "https://github.com/GermanCoding/SyncTrayzor"
+  },
+  "fileconverter": {
+    "category": "Multimedia Tools",
+    "content": "File Converter",
+    "description": "Windows sag tik menusu uzerinden ses, video, gorsel ve belge donusumu yapan acik kaynakli arac.",
+    "winget": "AdrienAllard.FileConverter",
+    "choco": "file-converter",
+    "foss": true,
+    "link": "https://file-converter.io/"
+  },
+  "pstools": {
+    "category": "Microsoft Tools",
+    "content": "PsTools (Sysinternals)",
+    "description": "Yerel ve uzak Windows sistemlerini yonetmek icin Microsoft Sysinternals komut satiri arac paketi.",
+    "winget": "Microsoft.Sysinternals.PsTools",
+    "choco": "pstools",
+    "foss": false,
+    "link": "https://learn.microsoft.com/en-us/sysinternals/downloads/pstools"
+  },
+  "nextdns": {
+    "category": "Utilities",
+    "content": "NextDNS (Windows Istemcisi)",
+    "description": "NextDNS resmi Windows uygulamasi; sistem genelinde sifreli DNS, cihaz tanimlama ve profil yonetimi saglar.",
+    "winget": "NextDNS.NextDNS",
+    "choco": "na",
+    "foss": false,
+    "link": "https://nextdns.io/"
+  },
+  "yogadns": {
+    "category": "Utilities",
+    "content": "YogaDNS",
+    "description": "Windows icin gelismis DNS istemcisi; NextDNS DoH/DoT/DoQ yonlendirme ve kural tabanli cozumleme sunar.",
+    "winget": "Initex.YogaDNS",
+    "choco": "na",
+    "foss": false,
+    "link": "https://yogadns.com/"
   }
 }

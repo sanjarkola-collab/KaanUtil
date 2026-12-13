@@ -338,7 +338,10 @@ Describe "Install-KaanGoodbyeDpi failed start" {
         Install-KaanGoodbyeDpi -Profile 'TurkiyeGenel' | Should -BeTrue
 
         Should -Invoke Remove-KaanGoodbyeDpi -Times 1 -Exactly
-        Test-Path -LiteralPath (Join-Path $script:installDir 'kaan-dpi-state.json') | Should -BeTrue
+        $statePath = Join-Path $script:installDir 'kaan-dpi-state.json'
+        Test-Path -LiteralPath $statePath | Should -BeTrue
+        $state = Get-Content -LiteralPath $statePath -Raw -Encoding UTF8 | ConvertFrom-Json
+        $state.DnsBackend | Should -Be 'Quad9'
     }
 
     It "registers and removes nothing in DryRun" {

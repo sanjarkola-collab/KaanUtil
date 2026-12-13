@@ -68,7 +68,11 @@
 
                 # This stops annoying ms-gamebar popup when launching games.
                 Write-WinUtilLog -Component "AppX" -Message "Disabling Game DVR capture before removing Xbox Gaming Overlay."
-                Set-ItemProperty -Path HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\GameDVR -Name AppCaptureEnabled -Value 0
+                $gameDvrPath = 'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\GameDVR'
+                if (-not (Test-Path -LiteralPath $gameDvrPath)) {
+                    New-Item -Path $gameDvrPath -Force -ErrorAction SilentlyContinue | Out-Null
+                }
+                Set-ItemProperty -Path $gameDvrPath -Name AppCaptureEnabled -Type DWord -Value 0 -Force -ErrorAction SilentlyContinue
             }
 
             if ($key -eq "WPFAppxMicrosoft_WindowsNotepad") {
@@ -84,7 +88,11 @@
             if ($key -eq "WPFAppxMSTeams") {
                 # Uninstalls Microsoft Teams Meeting Add-in for Microsoft Office
                 Write-WinUtilLog -Component "AppX" -Message "Uninstalling Microsoft Teams meeting add-in package."
-                Get-Package -Name "Microsoft Teams*" -ErrorAction SilentlyContinue | Uninstall-Package -Force
+                try {
+                    Get-Package -Name "Microsoft Teams*" -ErrorAction SilentlyContinue | Uninstall-Package -Force
+                } catch {
+                    Write-WinUtilLog -Level "WARN" -Component "AppX" -Message "Microsoft Teams meeting add-in kaldirilamadi: $($_.Exception.Message)"
+                }
             }
 
             Step-WinUtilJob -Status "Removed $($app.Content) ($position/$total)" -Percent ([int](($position / $total) * 90))

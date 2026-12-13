@@ -12,13 +12,13 @@
             The line to box, for example "Installing apps".
 
         .PARAMETER Level
-            INFO for a normal banner, ERROR to colour it as a failure.
+            INFO for a normal banner, WARN or ERROR to colour it and show the active session log.
     #>
     param(
         [Parameter(Mandatory)]
         [string]$Message,
 
-        [ValidateSet("INFO", "ERROR")]
+        [ValidateSet("INFO", "WARN", "ERROR")]
         [string]$Level = "INFO"
     )
 
@@ -43,7 +43,11 @@
 
     $longest = ($lines | Measure-Object -Property Length -Maximum).Maximum
     $border = "=" * ($longest + 6)
-    $colour = if ($Level -eq "ERROR") { "Red" } else { "Cyan" }
+    $colour = switch ($Level) {
+        "ERROR" { "Red" }
+        "WARN"  { "Yellow" }
+        default { "Cyan" }
+    }
 
     Write-Host ""
     Write-Host $border -ForegroundColor $colour
@@ -51,4 +55,25 @@
         Write-Host ("-- {0}$(' ' * ($longest - $line.Length)) --" -f $line) -ForegroundColor $colour
     }
     Write-Host $border -ForegroundColor $colour
+
+    if ($Level -ne "INFO") {
+        $syncRef = if (Test-Path 'variable:sync') { $sync } elseif (Test-Path 'variable:global:sync') { $global:sync } else { $null }
+        $sessionLogPath = $null
+        if ($null -ne $syncRef) {
+            if ($syncRef -is [System.Collections.IDictionary]) {
+                if ($syncRef.ContainsKey('logPath') -and -not [string]::IsNullOrWhiteSpace([string]$syncRef['logPath'])) {
+                    $sessionLogPath = [string]$syncRef['logPath']
+                } elseif ($syncRef.ContainsKey('transcriptPath') -and -not [string]::IsNullOrWhiteSpace([string]$syncRef['transcriptPath'])) {
+                    $sessionLogPath = [string]$syncRef['transcriptPath']
+                }
+            } elseif ($null -ne $syncRef.PSObject.Properties['logPath'] -and -not [string]::IsNullOrWhiteSpace([string]$syncRef.logPath)) {
+                $sessionLogPath = [string]$syncRef.logPath
+            } elseif ($null -ne $syncRef.PSObject.Properties['transcriptPath'] -and -not [string]::IsNullOrWhiteSpace([string]$syncRef.transcriptPath)) {
+                $sessionLogPath = [string]$syncRef.transcriptPath
+            }
+        }
+        if (-not [string]::IsNullOrWhiteSpace($sessionLogPath)) {
+            Write-Host "Oturum gunlugu: $sessionLogPath" -ForegroundColor DarkGray
+        }
+    }
 }

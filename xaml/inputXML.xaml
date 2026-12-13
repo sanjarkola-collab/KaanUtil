@@ -1781,7 +1781,7 @@
             </Grid.ColumnDefinitions>
 
             <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="14,0,18,0" IsHitTestVisible="False">
-                <StackPanel Name="NavLogoPanel" Orientation="Horizontal" VerticalAlignment="Center" Background="Transparent" SnapsToDevicePixels="True" Margin="0,0,10,0">
+                <StackPanel Name="NavLogoPanel" Orientation="Horizontal" VerticalAlignment="Center" Background="Transparent" SnapsToDevicePixels="True" UseLayoutRounding="False" Margin="0,0,10,0">
                 </StackPanel>
                 <TextBlock Text="KaanUtil" FontWeight="SemiBold" FontSize="15.5" VerticalAlignment="Center" Background="Transparent"
                            Foreground="{DynamicResource MainForegroundColor}" FontFamily="{DynamicResource DisplayFontFamily}"/>

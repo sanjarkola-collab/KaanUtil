@@ -11,6 +11,7 @@
     param(
         [ValidateSet("NextDNS", "Cloudflare", "Quad9", "AdGuard")][string]$Provider = "Cloudflare",
         [AllowEmptyString()][ValidatePattern('^$|^[A-Za-z0-9_-]{1,64}$')][string]$ProfileId = $env:KAANUTIL_NEXTDNS_PROFILE_ID,
+        [AllowEmptyString()][string]$DeviceName = $env:KAANUTIL_NEXTDNS_DEVICE_NAME,
         [ValidateSet(2, 3)][int]$DoHPolicy = 2,
         [bool]$AllowFallbackToUdp = $true,
         [switch]$StrictNoLeak,
@@ -33,6 +34,15 @@
     $secondary6 = $null
 
     if ($Provider -eq "NextDNS") {
+        if ([string]::IsNullOrWhiteSpace($ProfileId) -and -not $PSBoundParameters.ContainsKey('ProfileId') -and (Get-Command -Name 'Get-KaanNextDnsConfig' -ErrorAction SilentlyContinue)) {
+            $savedNextDns = Get-KaanNextDnsConfig
+            if ($null -ne $savedNextDns -and -not [string]::IsNullOrWhiteSpace([string]$savedNextDns.ProfileId)) {
+                $ProfileId = [string]$savedNextDns.ProfileId
+            }
+            if ([string]::IsNullOrWhiteSpace($DeviceName) -and -not $PSBoundParameters.ContainsKey('DeviceName') -and $null -ne $savedNextDns -and -not [string]::IsNullOrWhiteSpace([string]$savedNextDns.DeviceName)) {
+                $DeviceName = [string]$savedNextDns.DeviceName
+            }
+        }
         if ([string]::IsNullOrWhiteSpace($ProfileId)) {
             $hasGuiForm = ($null -ne $sync -and $null -ne $sync.Form)
             $isUnattended = ($null -ne $sync -and $sync.Unattended -eq $true)
@@ -120,7 +130,12 @@
             return $false
         }
 
-        $dohTemplate = "https://dns.nextdns.io/$ProfileId"
+        $cleanDevName = if (-not [string]::IsNullOrWhiteSpace($DeviceName)) { ($DeviceName -replace '[\x00-\x1F\x7F]', '').Trim() } else { '' }
+        $dohTemplate = if (-not [string]::IsNullOrWhiteSpace($cleanDevName)) {
+            "https://dns.nextdns.io/$ProfileId/$([Uri]::EscapeDataString($cleanDevName))"
+        } else {
+            "https://dns.nextdns.io/$ProfileId"
+        }
         $primary4 = "45.90.28.0"
         $secondary4 = "45.90.30.0"
 
@@ -226,8 +241,51 @@
             Write-KaanUiLog -Level "WARN" -Component "DNS" -Message "Bu Windows surumunde DoH sunucu adresi cmdlet'i bulunamadi; yalniz DNS adresleri ve desteklenen politikalar uygulanacak."
         }
 
+        $ipv4Servers = @(@($primary4, $secondary4) | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
+        $ipv6Servers = @(@($primary6, $secondary6) | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
+        $dnscacheBase = "HKLM:\System\CurrentControlSet\Services\Dnscache\InterfaceSpecificParameters"
+
         foreach ($adapter in $adapters) {
-            Set-DnsClientServerAddress -InterfaceIndex $adapter.InterfaceIndex -ServerAddresses $allDnsIps -ErrorAction Stop
+            $ipv6Enabled = $true
+            if (Get-Command -Name 'Get-NetAdapterBinding' -ErrorAction SilentlyContinue) {
+                try {
+                    $binding = Get-NetAdapterBinding -Name $adapter.Name -ComponentID 'ms_tcpip6' -ErrorAction SilentlyContinue | Select-Object -First 1
+                    if ($null -ne $binding -and $binding.Enabled -eq $false) {
+                        $ipv6Enabled = $false
+                    }
+                } catch {
+                    $ipv6Enabled = $true
+                }
+            }
+
+            if ($ipv4Servers.Count -gt 0) {
+                Set-DnsClientServerAddress -InterfaceIndex $adapter.InterfaceIndex -ServerAddresses $ipv4Servers -ErrorAction Stop
+            }
+            if ($ipv6Enabled -and $ipv6Servers.Count -gt 0) {
+                try {
+                    Set-DnsClientServerAddress -InterfaceIndex $adapter.InterfaceIndex -ServerAddresses $ipv6Servers -ErrorAction Stop
+                } catch {
+                    Write-KaanUiLog -Level "WARN" -Component "DNS" -Message "IPv6 DNS atamasi $($adapter.Name) bagdastiricisinda atlandi: $($_.Exception.Message)"
+                }
+            }
+
+            if ($dohCmd -and $adapter.InterfaceGuid) {
+                $guidStr = ([guid]$adapter.InterfaceGuid).ToString("B").ToLowerInvariant()
+                $ifaceParams = "$dnscacheBase\$guidStr"
+                $ifaceDohIps = if ($ipv6Enabled) { $allDnsIps } else { $ipv4Servers }
+                foreach ($ip in $ifaceDohIps) {
+                    $leaf = if ($ip.Contains(':')) { 'Doh6' } else { 'Doh' }
+                    $regPath = "$ifaceParams\DohInterfaceSettings\$leaf\$ip"
+                    try {
+                        if (-not (Test-Path -LiteralPath $regPath)) {
+                            New-Item -Path $regPath -Force -ErrorAction Stop | Out-Null
+                        }
+                        New-ItemProperty -Path $regPath -Name "DohFlags" -Value 1 -PropertyType QWord -Force -ErrorAction Stop | Out-Null
+                    } catch {
+                        Write-KaanUiLog -Level "WARN" -Component "DNS" -Message "DohInterfaceSettings yazilamadi ($($adapter.Name) / $ip): $($_.Exception.Message)"
+                    }
+                }
+            }
             Write-Host " -> [OK] DNS atandi: $($adapter.Name)" -ForegroundColor Green
         }
 

@@ -263,6 +263,57 @@ function Invoke-KaanCrysisConfigAction {
         # DoHPolicy=3 yalniz acik siki anahtarlarda; -StrictNoLeak onceki DNS durumunu da kaydeder.
         "WPFCrysisNextDnsStrict" { Set-KaanNextDnsDoH -DoHPolicy 3 -Provider "NextDNS" -AllowFallbackToUdp $false -StrictNoLeak -DryRun:$isDryRun }
         "WPFCrysisPurgeNonNextDns" { Clear-KaanNonNextDns -DryRun:$isDryRun }
+        "WPFConfigureNextDnsApi" { Show-KaanNextDnsConfigDialog -DryRun:$isDryRun }
+        "WPFRunNextDnsDiagnostics" {
+            if ($isDryRun) {
+                Write-KaanUiLog -Level "INFO" -Component "NextDNS" -Message "[DryRun] test.nextdns.io ve NextDNS API analitik ozeti calistirilacak."
+                $true
+            } else {
+                $conn = Test-KaanNextDnsConnection
+                $cfg = Get-KaanNextDnsConfig
+                $apiSummary = if ($cfg.HasApiKey -and -not [string]::IsNullOrWhiteSpace([string]$cfg.ProfileId)) {
+                    Get-KaanNextDnsProfileSummary -ProfileId $cfg.ProfileId
+                } else {
+                    $null
+                }
+
+                $lines = [System.Collections.Generic.List[string]]::new()
+                $lines.Add("Durum          : $($conn.Status)")
+                $lines.Add("Protokol       : $(if ($conn.Protocol) { $conn.Protocol } else { '-' })")
+                $lines.Add("Profil         : $(if ($conn.Profile) { $conn.Profile } else { '-' })")
+                $lines.Add("Sunucu / PoP   : $(if ($conn.Server) { $conn.Server } else { '-' }) (Anycast: $($conn.Anycast))")
+                $lines.Add("Tarayici DoH   : $($conn.BrowserDohPolicyCount) ilke")
+                if ($null -ne $apiSummary) {
+                    $lines.Add("")
+                    $lines.Add("--- Son 24 Saat API Ozeti ($($apiSummary.ProfileName)) ---")
+                    $lines.Add("Toplam Sorgu   : $($apiSummary.TotalQueries) | Engellenen: $($apiSummary.BlockedQueries) (%$($apiSummary.BlockedPercent))")
+                    $lines.Add("Sifreli Oran   : %$($apiSummary.EncryptedPercent) (Sifreli: $($apiSummary.EncryptedQueries), Acik: $($apiSummary.UnencryptedQueries))")
+                    $lines.Add("Tanimsiz Cihaz : $($apiSummary.UnidentifiedQueries) sorgu | Cihaz sayisi: $($apiSummary.DeviceCount)")
+                    if (-not [string]::IsNullOrWhiteSpace($apiSummary.TopProtocols)) {
+                        $lines.Add("Protokoller    : $($apiSummary.TopProtocols)")
+                    }
+                } elseif (-not $cfg.HasApiKey) {
+                    $lines.Add("")
+                    $lines.Add("Not: API analitigi icin 'NextDNS Profil & API Ayarla' dugmesinden API anahtarinizi kaydedin.")
+                }
+                if (@($conn.Warnings).Count -gt 0) {
+                    $lines.Add("")
+                    $lines.Add("Uyarilar:")
+                    foreach ($w in @($conn.Warnings)) { $lines.Add("- $w") }
+                }
+
+                $reportText = $lines -join "`r`n"
+                Write-KaanUiLog -Level $(if (@($conn.Warnings).Count -gt 0) { "WARN" } else { "SUCCESS" }) -Component "NextDNS" -Message ("NextDNS Teshis -> Status=$($conn.Status), Protocol=$($conn.Protocol), Profile=$($conn.Profile)")
+                if ($hasForm) {
+                    $icon = if (@($conn.Warnings).Count -gt 0) { "Warning" } else { "Information" }
+                    Show-WinUtilMessage -Message $reportText -Title "NextDNS Canli Durum & API Analitigi" -Button "OK" -Icon $icon | Out-Null
+                }
+                [pscustomobject]@{
+                    Connection = $conn
+                    ApiSummary = $apiSummary
+                }
+            }
+        }
         "WPFResetDnsDhcp" { Reset-KaanDnsDhcp -DryRun:$isDryRun }
         "WPFRunDnsBenchmark" { Invoke-KaanDnsBenchmark -DryRun:$isDryRun }
         "WPFRunSpeedTest" { Measure-KaanNetworkQuality -DryRun:$isDryRun }
@@ -522,7 +573,8 @@ function Invoke-KaanCrysisConfigAction {
         }
         "WPFRunRansomwareCheck" {
             $pref = Get-MpPreference -ErrorAction SilentlyContinue
-            $cfa = switch ($pref.EnableControlledFolderAccess) {
+            $cfaVal = if ($null -ne $pref -and $null -ne $pref.PSObject.Properties['EnableControlledFolderAccess']) { $pref.EnableControlledFolderAccess } else { $null }
+            $cfa = switch ($cfaVal) {
                 0 { 'Devre Disi' }
                 1 { 'Aktif (Engelleme Modu)' }
                 2 { 'Denetim Kipi (Audit Mode)' }

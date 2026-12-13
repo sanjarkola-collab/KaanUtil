@@ -13,6 +13,12 @@
     )
 
     $isDryRun = $DryRun -or ($null -ne $sync -and $sync.DryRun -eq $true)
+    if ([string]::IsNullOrWhiteSpace($ProfileId) -and -not $PSBoundParameters.ContainsKey('ProfileId') -and (Get-Command -Name 'Get-KaanNextDnsConfig' -ErrorAction SilentlyContinue)) {
+        $savedNextDns = Get-KaanNextDnsConfig
+        if ($null -ne $savedNextDns -and -not [string]::IsNullOrWhiteSpace([string]$savedNextDns.ProfileId)) {
+            $ProfileId = [string]$savedNextDns.ProfileId
+        }
+    }
     Write-KaanUiLog -Level "INFO" -Component "DNS" -Message "Yabanci DNS/DoH sunuculari taranip temizleniyor (Yalnizca NextDNS tutulacak)..."
 
     $nextDnsIps = New-Object System.Collections.Generic.List[string]
@@ -78,6 +84,18 @@
             if ($hasForeign) {
                 Set-DnsClientServerAddress -InterfaceIndex $adapter.InterfaceIndex -ServerAddresses @("45.90.28.0", "45.90.30.0") -ErrorAction SilentlyContinue
                 Write-KaanUiLog -Level "SUCCESS" -Component "DNS" -Message "$($adapter.Name) uzerindeki yabanci DNS temizlendi ve NextDNS adresleri atandi."
+            }
+
+            $currentV6 = @(Get-DnsClientServerAddress -InterfaceIndex $adapter.InterfaceIndex -AddressFamily IPv6 -ErrorAction SilentlyContinue | Select-Object -ExpandProperty ServerAddresses)
+            $foreignV6 = @($currentV6 | Where-Object { $_ -and ($_ -notin $nextDnsIps) -and ($_ -ne '::1') -and ($_ -notmatch '^fec0:') })
+            if ($foreignV6.Count -gt 0) {
+                $nextDnsV6 = @($nextDnsIps | Where-Object { $_.Contains(':') })
+                if ($nextDnsV6.Count -gt 0) {
+                    Set-DnsClientServerAddress -InterfaceIndex $adapter.InterfaceIndex -ServerAddresses $nextDnsV6 -ErrorAction SilentlyContinue
+                    Write-KaanUiLog -Level "SUCCESS" -Component "DNS" -Message "$($adapter.Name) uzerindeki yabanci IPv6 DNS temizlendi ve NextDNS IPv6 atandi."
+                } else {
+                    Write-KaanUiLog -Level "WARN" -Component "DNS" -Message "$($adapter.Name) uzerinde NextDNS disi IPv6 DNS algilandi ($($foreignV6 -join ', ')); IPv6 sizintisini onlemek icin Profil ID tanimlayin."
+                }
             }
         }
 

@@ -33,7 +33,7 @@
       "Microsoft-Hyper-V-All"
     ],
     "UndoScript": [
-      "Disable-WindowsOptionalFeature -Online -FeatureName Microsoft-Hyper-V-All -NoRestart -ErrorAction SilentlyContinue"
+      "Disable-WindowsOptionalFeature -Online -FeatureName Microsoft-Hyper-V-All -NoRestart -ErrorAction SilentlyContinue | Out-Null"
     ],
     "Order": "2"
   },
@@ -80,11 +80,11 @@
       "NFS-Administration"
     ],
     "InvokeScript": [
-      "nfsadmin client stop",
+      "if (Get-Command nfsadmin -ErrorAction SilentlyContinue) { nfsadmin client stop }",
+      "if (-not (Test-Path -LiteralPath 'HKLM:\\SOFTWARE\\Microsoft\\ClientForNFS\\CurrentVersion\\Default')) { New-Item -Path 'HKLM:\\SOFTWARE\\Microsoft\\ClientForNFS\\CurrentVersion\\Default' -Force | Out-Null }",
       "Set-ItemProperty -Path 'HKLM:\\SOFTWARE\\Microsoft\\ClientForNFS\\CurrentVersion\\Default' -Name 'AnonymousUID' -Type DWord -Value 0",
       "Set-ItemProperty -Path 'HKLM:\\SOFTWARE\\Microsoft\\ClientForNFS\\CurrentVersion\\Default' -Name 'AnonymousGID' -Type DWord -Value 0",
-      "nfsadmin client start",
-      "nfsadmin client localhost config fileaccess=755 SecFlavors=+sys -krb5 -krb5i"
+      "if (Get-Command nfsadmin -ErrorAction SilentlyContinue) { nfsadmin client start; nfsadmin client localhost config fileaccess=755 SecFlavors=+sys -krb5 -krb5i }"
     ],
     "UndoScript": [
       "\r\n      if (Get-Command nfsadmin -ErrorAction SilentlyContinue) {\r\n          nfsadmin client stop\r\n      }\r\n      Get-Service -Name NfsClnt, NfsRdr -ErrorAction SilentlyContinue | Stop-Service -Force -ErrorAction SilentlyContinue\r\n      $nfsReg = 'HKLM:\\SOFTWARE\\Microsoft\\ClientForNFS\\CurrentVersion\\Default'\r\n      if (Test-Path -LiteralPath $nfsReg) {\r\n          Remove-ItemProperty -Path $nfsReg -Name 'AnonymousUID' -ErrorAction SilentlyContinue\r\n          Remove-ItemProperty -Path $nfsReg -Name 'AnonymousGID' -ErrorAction SilentlyContinue\r\n      }\r\n      if ([System.Environment]::OSVersion.Version.Major -ge 10) {\r\n          foreach ($feat in @('NFS-Administration', 'ClientForNFS-Infrastructure', 'ServicesForNFS-ClientOnly')) {\r\n              $f = Get-WindowsOptionalFeature -Online -FeatureName $feat -ErrorAction SilentlyContinue\r\n              if ($null -eq $f -or ($f.State -and $f.State -notin @('Disabled', 'DisablePending'))) {\r\n                  Disable-WindowsOptionalFeature -Online -FeatureName $feat -NoRestart -ErrorAction SilentlyContinue | Out-Null\r\n              }\r\n          }\r\n      }\r\n      "
@@ -137,14 +137,14 @@
   },
   "WPFFeaturesSandbox": {
     "Content": "Windows Sandbox - Etkinleştir",
-    "Description": "Suphesi uygulamalari ana sistemden yalitilmis, her kapanista sifirlanan gecici bir masaustunde calistirmanizi saglar.",
+    "Description": "Şüpheli uygulamaları ana sistemden yalıtılmış, her kapanışta sıfırlanan geçici bir masaüstünde çalıştırmanızı sağlar.",
     "category": "01__Windows Özellikleri",
     "panel": "1",
     "feature": [
       "Containers-DisposableClientVM"
     ],
     "UndoScript": [
-      "Disable-WindowsOptionalFeature -Online -FeatureName Containers-DisposableClientVM -NoRestart -ErrorAction SilentlyContinue"
+      "Disable-WindowsOptionalFeature -Online -FeatureName Containers-DisposableClientVM -NoRestart -ErrorAction SilentlyContinue | Out-Null"
     ],
     "Order": "3"
   },

@@ -402,7 +402,28 @@ function Install-KaanGoodbyeDpi {
         }
     }
 
-    Write-KaanUiLog -Level "INFO" -Component "GoodbyeDPI" -Message "Kurulum basliyor (Profil: $DpiProfile, DNS: $DnsBackend)..."
+    $effectiveDnsBackend = $DnsBackend
+    if ([string]::IsNullOrWhiteSpace($effectiveDnsBackend)) {
+        $gdpiCfg = if ($null -ne $sync -and $sync.configs) { $sync.configs.goodbyedpi } else { $null }
+        $profileObj = if ($gdpiCfg -and $gdpiCfg.Profiles) { $gdpiCfg.Profiles.$DpiProfile } else { $null }
+        $profileRedirects = if ($null -ne $profileObj) {
+            $profileObj.dnsRedirect -eq $true
+        } else {
+            $DpiProfile -notin @("SuperonlineAlt2", "Minimal")
+        }
+        if (-not $profileRedirects) {
+            $effectiveDnsBackend = "None"
+        } elseif ($profileObj -and -not [string]::IsNullOrWhiteSpace([string]$profileObj.dnsBackend)) {
+            $effectiveDnsBackend = [string]$profileObj.dnsBackend
+        } elseif ($gdpiCfg -and $gdpiCfg.DnsBackends) {
+            $defaultBackend = $gdpiCfg.DnsBackends.PSObject.Properties | Where-Object { $_.Value.default -eq $true } | Select-Object -First 1
+            $effectiveDnsBackend = if ($defaultBackend) { [string]$defaultBackend.Name } else { "Quad9" }
+        } else {
+            $effectiveDnsBackend = "Quad9"
+        }
+    }
+
+    Write-KaanUiLog -Level "INFO" -Component "GoodbyeDPI" -Message "Kurulum basliyor (Profil: $DpiProfile, DNS: $effectiveDnsBackend)..."
 
     $dpiArgs = Resolve-KaanDpiArguments -DpiProfile $DpiProfile -DnsBackend $DnsBackend
     if (-not $dpiArgs) { return $false }
@@ -476,7 +497,7 @@ function Install-KaanGoodbyeDpi {
             $statePath = Join-Path $installDir "kaan-dpi-state.json"
             [pscustomobject]@{
                 Profile     = $DpiProfile
-                DnsBackend  = $DnsBackend
+                DnsBackend  = $effectiveDnsBackend
                 Arguments   = $dpiArgs
                 ServiceName = $serviceName
                 InstalledAt = (Get-Date).ToString('o')

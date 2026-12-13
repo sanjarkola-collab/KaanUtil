@@ -983,5 +983,51 @@
                                      "ExclusiveGroup":  "DNS Temizligi",
                                      "Order":  "9",
                                      "Category":  "02__Şifreli DNS \u0026 VPN Koruması"
+                                 },
+    "WPFConfigureNextDnsApi":  {
+                                   "Content":  "NextDNS Profil \u0026 API Ayarla (Yerel DPAPI)",
+                                   "Panel":  "0",
+                                   "Description":  "Kişisel NextDNS Profil ID, isteğe bağlı Cihaz Adı ve NextDNS API anahtarınızı yalnızca bu bilgisayarda Windows DPAPI ile şifrelenmiş olarak yerel yapılandırmaya kaydeder; depo dosyalarına asla düz metin yazmaz.",
+                                   "Icon":  "🔑",
+                                   "Chip":  "network",
+                                   "Tags":  [
+                                                "Network",
+                                                "Privacy",
+                                                "NextDNS",
+                                                "Local"
+                                            ],
+                                   "Risk":  "safe",
+                                   "RiskLevel":  "Safe",
+                                   "RequiresReboot":  false,
+                                   "ImpactLabel":  "NextDNS Yerel Kasası",
+                                   "TechnicalTarget":  "%LocalAppData%\\winutil\\nextdns-config.json (DPAPI)",
+                                   "Source":  "NextDNS API (api.nextdns.io) yerel DPAPI kimlik bilgisi saklama",
+                                   "function":  "Invoke-KaanCrysisConfigAction",
+                                   "Type":  "Button",
+                                   "Order":  "10",
+                                   "Category":  "02__Şifreli DNS \u0026 VPN Koruması"
+                               },
+    "WPFRunNextDnsDiagnostics":  {
+                                     "Content":  "NextDNS Canlı Durum \u0026 API Analitiği",
+                                     "Panel":  "0",
+                                     "Description":  "test.nextdns.io üzerinden aktif NextDNS protokolünü (DoH/DoT/UDP), IPv6/tarayıcı sızıntılarını denetler ve API anahtarı kayıtlıysa son 24 saatlik sorgu/engelleme/protokol istatistiklerini özetler (salt okunur).",
+                                     "Icon":  "📊",
+                                     "Chip":  "diagnostics",
+                                     "Tags":  [
+                                                  "Network",
+                                                  "NextDNS",
+                                                  "Diagnostics",
+                                                  "Read-Only"
+                                              ],
+                                     "Risk":  "safe",
+                                     "RiskLevel":  "Safe",
+                                     "RequiresReboot":  false,
+                                     "ImpactLabel":  "NextDNS Teşhis \u0026 Analitik",
+                                     "TechnicalTarget":  "test.nextdns.io + api.nextdns.io (Salt Okunur)",
+                                     "Source":  "NextDNS canlı bağlantı testi, tarayıcı/IPv6 bypass denetimi ve API analitik özeti",
+                                     "function":  "Invoke-KaanCrysisConfigAction",
+                                     "Type":  "Button",
+                                     "Order":  "11",
+                                     "Category":  "02__Şifreli DNS \u0026 VPN Koruması"
                                  }
 }

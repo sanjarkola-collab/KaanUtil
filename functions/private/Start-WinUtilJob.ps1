@@ -217,7 +217,7 @@
                 Step-WinUtilJob -Status "$JobName $newErrors hata ile bitti" -Percent 100 -State "Paused" -Overlay "warning"
             } elseif ($newWarnings -gt 0) {
                 Write-WinUtilLog -Level "WARN" -Component $JobName -Message "$JobName job finished in $($jobClock.ElapsedMilliseconds) ms with $newWarnings warning(s)."
-                Write-WinUtilJobBanner -Message "$JobLabel $newWarnings uyari ile bitti, gunluge bakin"
+                Write-WinUtilJobBanner -Message "$JobLabel $newWarnings uyari ile bitti, gunluge bakin" -Level "WARN"
                 Step-WinUtilJob -Status "$JobName $newWarnings uyari ile bitti" -Percent 100 -State "Paused" -Overlay "warning"
             } else {
                 Write-WinUtilLog -Component $JobName -Message "$JobName job finished in $($jobClock.ElapsedMilliseconds) ms."
