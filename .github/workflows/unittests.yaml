@@ -2,6 +2,13 @@ name: Unit Tests
 
 on:
   push:
+  pull_request:
+    branches: [ master, main ]
+  workflow_dispatch:
+
+concurrency:
+  group: unittests-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -10,13 +17,14 @@ jobs:
   lint:
     name: PS Script Analyzer
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
     - name: Install PSScriptAnalyzer
       run: |
         Set-PSRepository -Name PSGallery -InstallationPolicy Trusted
-        Install-Module -Name PSScriptAnalyzer -RequiredVersion 1.20.0 -Scope CurrentUser -Force
-        Import-Module PSScriptAnalyzer -RequiredVersion 1.20.0 -Force
+        Install-Module -Name PSScriptAnalyzer -RequiredVersion 1.25.0 -Scope CurrentUser -Force
+        Import-Module PSScriptAnalyzer -RequiredVersion 1.25.0 -Force
         Get-Module PSScriptAnalyzer | Select-Object Name, Version, Path
       shell: pwsh
     - name: Run PSScriptAnalyzer
@@ -27,7 +35,7 @@ jobs:
         } else {
             Write-Host "PSScriptAnalyzer found no diagnostics."
         }
-        # Warnings and information stay advisory (accepted convention warnings, see AGENTS.md);
+        # Warnings and information stay advisory (accepted convention warnings, see lint/PSScriptAnalyser.ps1);
         # an error-severity diagnostic or a script that does not parse fails the job.
         $blocking = @($results | Where-Object { [string]$_.Severity -in @('Error', 'ParseError') })
         if ($blocking.Count -gt 0) {
@@ -37,6 +45,7 @@ jobs:
       shell: pwsh
   test:
     runs-on: windows-latest
+    timeout-minutes: 30
 
     steps:
     - name: Checkout code
@@ -56,6 +65,33 @@ jobs:
         Import-Module Pester -RequiredVersion 5.8.0 -Force
         Invoke-Pester -Path 'pester/*.Tests.ps1' -Output Detailed -CI
 
+      shell: pwsh
+      env:
+        TEMP: ${{ runner.temp }}
+  e2e:
+    name: E2E Tests
+    runs-on: windows-latest
+    timeout-minutes: 30
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+    - name: Install Pester and PSScriptAnalyzer
+      run: |
+        Set-ExecutionPolicy -ExecutionPolicy Bypass -Scope Process
+        Set-PSRepository -Name PSGallery -InstallationPolicy Trusted
+        Install-Module -Name Pester -RequiredVersion 5.8.0 -Force -SkipPublisherCheck -AllowClobber
+        Install-Module -Name PSScriptAnalyzer -RequiredVersion 1.25.0 -Scope CurrentUser -Force
+        Import-Module Pester -RequiredVersion 5.8.0 -Force
+        Import-Module PSScriptAnalyzer -RequiredVersion 1.25.0 -Force
+      shell: pwsh
+
+    - name: Run E2E Pester tests
+      run: |
+        Set-ExecutionPolicy -ExecutionPolicy Bypass -Scope Process
+        Import-Module Pester -RequiredVersion 5.8.0 -Force
+        Invoke-Pester -Path 'pester/e2e/*.Tests.ps1' -Output Detailed -CI
       shell: pwsh
       env:
         TEMP: ${{ runner.temp }}

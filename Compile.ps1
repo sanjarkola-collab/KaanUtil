@@ -30,8 +30,9 @@
     Start the compiled script after a successful build.
 
 .PARAMETER Release
-    Also write output\release-checksums.txt (SHA-256 of KaanUtil.ps1). GitHub Actions builds
-    always write it; a local build does so only when asked, since the file is tracked.
+    Also write output\release-checksums.txt (SHA-256 of KaanUtil.ps1). Both output\KaanUtil.ps1
+    and output\release-checksums.txt are gitignored build/release outputs produced by
+    Compile.ps1 -Release and CI (ci-release.yml).
 #>
 [CmdletBinding()]
 param(

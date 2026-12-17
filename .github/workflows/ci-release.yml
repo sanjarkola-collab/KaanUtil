@@ -24,6 +24,7 @@ jobs:
   lint-and-validate:
     name: AST Integrity & Quality Assurance
     runs-on: windows-latest
+    timeout-minutes: 30
     steps:
       - name: Checkout Repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -39,15 +40,19 @@ jobs:
           }
           Write-Host "Integrity checks passed with 0 errors!" -ForegroundColor Green
 
-      # Yayin kapisi: 'v*' etiketi yalniz Pester paketi gectiyse yayinlanir. Etiketsiz
-      # push ve PR'larda ayni paketi unittests.yaml calistirir; burada iki kez kosmaz.
+      # Yayin kapisi: 'v*' etiketi yalniz Pester (birim + E2E) paketi gectiyse yayinlanir.
       - name: Pester test suite (release gate)
         if: startsWith(github.ref, 'refs/tags/v')
         shell: pwsh
         run: |
-          Install-Module -Name Pester -RequiredVersion 5.8.0 -Repository PSGallery -Scope CurrentUser -Force -SkipPublisherCheck
+          Set-PSRepository -Name PSGallery -InstallationPolicy Trusted
+          Install-Module -Name Pester -RequiredVersion 5.8.0 -Repository PSGallery -Scope CurrentUser -Force -SkipPublisherCheck -AllowClobber
+          Install-Module -Name PSScriptAnalyzer -RequiredVersion 1.25.0 -Repository PSGallery -Scope CurrentUser -Force
           Import-Module Pester -RequiredVersion 5.8.0 -Force
           Invoke-Pester -Path 'pester/*.Tests.ps1' -Output Detailed -CI
+          Remove-Item -LiteralPath 'testResults.xml' -Force -ErrorAction SilentlyContinue
+          Invoke-Pester -Path 'pester/e2e/*.Tests.ps1' -Output Detailed -CI
+          Remove-Item -LiteralPath 'testResults.xml' -Force -ErrorAction SilentlyContinue
 
       - name: Compile Standalone KaanUtil Package
         shell: pwsh
@@ -61,6 +66,16 @@ jobs:
           $size = (Get-Item "output\KaanUtil.ps1").Length
           Write-Host "KaanUtil.ps1 successfully compiled: $([Math]::Round($size / 1MB, 2)) MB" -ForegroundColor Green
 
+      - name: Build Portable Release ZIP
+        shell: pwsh
+        run: |
+          Write-Host "Building verified KaanUtil_Release.zip..." -ForegroundColor Cyan
+          .\tools\New-KaanReleaseZip.ps1 -SkipBuild -OutputPath 'output\KaanUtil_Release.zip'
+          if (-not (Test-Path -LiteralPath 'output\KaanUtil_Release.zip')) {
+            Write-Error "Release ZIP was not produced!"
+            exit 1
+          }
+
       - name: Upload Build Artifacts
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -69,6 +84,7 @@ jobs:
           path: |
             output/KaanUtil.ps1
             output/release-checksums.txt
+            output/KaanUtil_Release.zip
           if-no-files-found: error
 
   publish-release:
@@ -76,6 +92,7 @@ jobs:
     needs: lint-and-validate
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: windows-latest
+    timeout-minutes: 30
     permissions:
       contents: write
     steps:
@@ -89,11 +106,12 @@ jobs:
           path: output/
 
       - name: Create GitHub Release
-        uses: softprops/action-gh-release@efb35369e0ad2afab669f228072c1b0d510eae64 # v3.0.3
+        uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3.0.6
         with:
           files: |
             output/KaanUtil.ps1
             output/release-checksums.txt
+            output/KaanUtil_Release.zip
           fail_on_unmatched_files: true
           generate_release_notes: true
           draft: false

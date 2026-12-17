@@ -86,7 +86,7 @@ if (-not $SkipProfile) {
     $kaanProbe.ProfileLoadedMs = ([datetime]::Now - $kaanProbeStart).TotalMilliseconds
 }
 if (-not $Interactive) {
-    $kaanProbe | ConvertTo-Json -Compress | Set-Content -LiteralPath $Out -Encoding UTF8
+    $kaanProbe | ConvertTo-Json -Compress -Depth 4 | Set-Content -LiteralPath $Out -Encoding UTF8
     return
 }
 
@@ -112,7 +112,7 @@ $null = Register-EngineEvent -SourceIdentifier PowerShell.OnIdle -MaxTriggerCoun
         $p.TabHandler = [string]((Get-PSReadLineKeyHandler -Bound | Where-Object Key -eq 'Tab' | Select-Object -First 1).Function)
     }
     $p.Modules = @(Get-Module | ForEach-Object Name) -join ','
-    $p | ConvertTo-Json -Compress | Set-Content -LiteralPath $global:KaanProbeOut -Encoding UTF8
+    $p | ConvertTo-Json -Compress -Depth 4 | Set-Content -LiteralPath $global:KaanProbeOut -Encoding UTF8
     [Environment]::Exit(0)
 }
 '@

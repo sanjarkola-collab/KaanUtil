@@ -32,6 +32,7 @@ KaanUtil_Master_Full_Backup.zip
 !assets/offline/*.zip
 output/winutil.ps1
 output/KaanUtil.ps1
+output/release-checksums.txt
 Logs/
 Reports/
 *.log
