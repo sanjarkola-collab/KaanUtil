@@ -361,7 +361,7 @@
                     return $false
                 }
                 $backup = [pscustomobject]@{ Subcategory = $fileSystemAuditGuid; SettingValue = $original; SavedUtc = [DateTime]::UtcNow.ToString('o') }
-                [IO.File]::WriteAllText($plan.AuditBackupFile, (ConvertTo-Json -InputObject $backup), (New-Object System.Text.UTF8Encoding($false)))
+                [IO.File]::WriteAllText($plan.AuditBackupFile, (ConvertTo-Json -InputObject $backup -Depth 4), (New-Object System.Text.UTF8Encoding($false)))
             }
         } catch {
             Write-KaanUiLog -Level "ERROR" -Component "CanarySentry" -Message "Denetim ayari yedeklenemedi; hicbir sey degistirilmedi: $($_.Exception.Message)"

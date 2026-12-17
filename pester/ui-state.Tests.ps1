@@ -345,7 +345,7 @@ Describe "Invoke-WPFImpex import selection state" {
             $Message -eq "Skipped unsupported legacy selections: WPFInstallRetired"
         }
         Should -Invoke -CommandName Show-WinUtilMessage -Times 1 -Exactly -ParameterFilter {
-            $Title -eq "Legacy Configuration Partially Imported" -and
+            $Title -eq "Eski Yapılandırma Kısmen İçe Aktarıldı" -and
             $Message -like "*WPFInstallRetired*"
         }
         Should -Invoke -CommandName Write-Error -Times 0 -Exactly
@@ -389,7 +389,7 @@ Describe "Invoke-WPFImpex import selection state" {
             $Message -eq "Skipped unsupported legacy selections: WPFInstallRetired"
         }
         Should -Invoke -CommandName Show-WinUtilMessage -Times 1 -Exactly -ParameterFilter {
-            $Title -eq "Unsupported Legacy Configuration"
+            $Title -eq "Desteklenmeyen Eski Yapılandırma"
         }
         Should -Invoke -CommandName Write-Error -Times 0 -Exactly
     }

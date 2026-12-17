@@ -359,7 +359,7 @@ function Resolve-WinUtilLaunchPath {
     #>
     param([string]$Path)
 
-    if ([string]::IsNullOrWhiteSpace($Path) -or $Path -match '^[A-Za-z][A-Za-z0-9+.-]*://' -or
+    if ([string]::IsNullOrWhiteSpace($Path) -or $Path -cmatch '^[A-Za-z][A-Za-z0-9+.-]*://' -or
         $Path.StartsWith('~') -or [IO.Path]::IsPathRooted($Path)) {
         return $Path
     }
@@ -501,8 +501,8 @@ $sync.DryRun = [bool]$DryRun
 $sync.Unattended = [bool]$Unattended
 $sync.KaanRunMode = $script:KaanRunMode
 # -Offline is the user's word; scripts/main.ps1 may also set Offline after a connectivity probe
-$sync.Offline = [bool]$Offline
-$sync.OfflineSource = if ($Offline) { "Parameter" } else { $null }
+$sync.Offline = [bool]$PARAM_OFFLINE
+$sync.OfflineSource = if ($PARAM_OFFLINE) { "Parameter" } else { $null }
 
 # The folder that holds config\ and assets\. The compiled script lives in <root>\output, so
 # its parent is the root there; a copy run from anywhere else uses its own folder. Functions
@@ -549,5 +549,13 @@ $sync.logPath = "$logdir\winutil_$dateTime.log"
 $sync.transcriptPath = $sync.logPath
 Start-Transcript -Path $sync.transcriptPath -Append -NoClobber | Out-Null
 
-$Host.UI.RawUI.WindowTitle = if ($sync.DryRun) { "KaanUtil Pro [DryRun]" } else { "KaanUtil Pro" }
-Clear-Host
+if ([Environment]::UserInteractive -and -not [Console]::IsOutputRedirected -and -not $script:KaanIsHeadless) {
+    try {
+        if ($null -ne $Host -and $null -ne $Host.UI -and $null -ne $Host.UI.RawUI) {
+            $Host.UI.RawUI.WindowTitle = if ($sync.DryRun) { "KaanUtil Pro [DryRun]" } else { "KaanUtil Pro" }
+        }
+        Clear-Host
+    } catch {
+        Write-Verbose ("Konsol basligi veya temizleme atlandi: " + $_.Exception.Message)
+    }
+}

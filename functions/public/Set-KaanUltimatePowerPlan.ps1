@@ -151,7 +151,7 @@ function Save-KaanPowerPlanState {
                 $record.CreatedSchemeGuid = $storedCreated
             }
         }
-        [IO.File]::WriteAllText($StatePath, ($record | ConvertTo-Json), (New-Object Text.UTF8Encoding($false)))
+        [IO.File]::WriteAllText($StatePath, ($record | ConvertTo-Json -Depth 4), (New-Object Text.UTF8Encoding($false)))
         return $true
     } catch {
         Write-KaanUiLog -Level "ERROR" -Component "Power" -Message "Guc plani geri alma kaydi yazilamadi: $($_.Exception.Message)"

@@ -20,7 +20,7 @@ BeforeAll {
     function script:Start-FakeSpeedServer {
         param([ValidateSet('all429', 'latency-only')][string]$Mode)
         $prefix = "http://+:80/Temporary_Listen_Addresses/kaan-speed-$([guid]::NewGuid().ToString('N'))/"
-        $state = [hashtable]::Synchronized(@{ Hits = [System.Collections.ArrayList]::Synchronized([System.Collections.ArrayList]::new()); Listener = $null })
+        $state = [hashtable]::Synchronized(@{ Hits = [System.Collections.ArrayList]::Synchronized([System.Collections.ArrayList]::new()); Listener = $null; Stopping = $false })
         $runspace = [runspacefactory]::CreateRunspace()
         $runspace.Open()
         $shell = [powershell]::Create()
@@ -31,21 +31,34 @@ BeforeAll {
             $listener.Prefixes.Add($Prefix)
             $listener.Start()
             $State.Listener = $listener
-            while ($listener.IsListening) {
-                try { $context = $listener.GetContext() } catch { break }
-                $request = $context.Request
-                $bytes = $request.QueryString['bytes']
-                [void]$State.Hits.Add("$($request.HttpMethod) $($request.Url.AbsolutePath) $bytes")
-                if ($request.HasEntityBody) { $request.InputStream.CopyTo([System.IO.Stream]::Null) }
-                if ($Mode -eq 'latency-only' -and $request.HttpMethod -eq 'GET' -and $bytes -eq '0') {
-                    $context.Response.StatusCode = 200
-                    $context.Response.AddHeader('Server-Timing', 'cfSpeedEdge;dur=1, cfSpeedWorker;dur=2')
-                    $context.Response.AddHeader('CF-RAY', 'a50d6b9efa0fdc33-IST')
-                } else {
-                    $context.Response.StatusCode = 429
+            try {
+                while (-not $State.Stopping -and $listener.IsListening) {
+                    $ctxTask = $null
+                    try {
+                        $ctxTask = $listener.GetContextAsync()
+                        while (-not $State.Stopping -and -not $ctxTask.Wait(200)) { }
+                        if ($State.Stopping -or -not $ctxTask.IsCompleted) { break }
+                        $context = $ctxTask.GetAwaiter().GetResult()
+                    } catch {
+                        break
+                    }
+                    $request = $context.Request
+                    $bytes = $request.QueryString['bytes']
+                    [void]$State.Hits.Add("$($request.HttpMethod) $($request.Url.AbsolutePath) $bytes")
+                    if ($request.HasEntityBody) { $request.InputStream.CopyTo([System.IO.Stream]::Null) }
+                    if ($Mode -eq 'latency-only' -and $request.HttpMethod -eq 'GET' -and $bytes -eq '0') {
+                        $context.Response.StatusCode = 200
+                        $context.Response.AddHeader('Server-Timing', 'cfSpeedEdge;dur=1, cfSpeedWorker;dur=2')
+                        $context.Response.AddHeader('CF-RAY', 'a50d6b9efa0fdc33-IST')
+                    } else {
+                        $context.Response.StatusCode = 429
+                    }
+                    $context.Response.KeepAlive = $false
+                    $context.Response.ContentLength64 = 0
+                    $context.Response.Close()
                 }
-                $context.Response.ContentLength64 = 0
-                $context.Response.Close()
+            } finally {
+                try { $listener.Close() } catch { $null = $_ }
             }
         }).AddArgument($prefix).AddArgument($Mode).AddArgument($state)
         $handle = $shell.BeginInvoke()
@@ -57,10 +70,18 @@ BeforeAll {
 
     function script:Stop-FakeSpeedServer {
         param($Server)
-        $Server.State.Listener.Stop()
-        [void]$Server.Handle.AsyncWaitHandle.WaitOne(5000)
-        $Server.Shell.Dispose()
-        $Server.Runspace.Dispose()
+        $Server.State.Stopping = $true
+        try { $Server.State.Listener.Abort() } catch { $null = $_ }
+        try { $Server.State.Listener.Close() } catch { $null = $_ }
+        $finished = $Server.Handle.AsyncWaitHandle.WaitOne(5000)
+        if ($finished) {
+            try { $null = $Server.Shell.EndInvoke($Server.Handle) } catch { $null = $_ }
+            $Server.Shell.Dispose()
+            $Server.Runspace.Dispose()
+        } else {
+            try { $null = $Server.Shell.BeginStop($null, $null) } catch { $null = $_ }
+            try { $Server.Runspace.CloseAsync() } catch { $null = $_ }
+        }
     }
 }
 

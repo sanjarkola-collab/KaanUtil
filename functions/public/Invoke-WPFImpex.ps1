@@ -86,7 +86,7 @@
                     }
 
                     # -InputObject keeps a single selection an array; piping it would write a bare string.
-                    $jsonFile = ConvertTo-Json -InputObject @($allConfs.ToArray())
+                    $jsonFile = ConvertTo-Json -InputObject @($allConfs.ToArray()) -Depth 4
                     Set-Content -LiteralPath $Config -Value $jsonFile -Encoding UTF8 -Force -ErrorAction Stop
 
                     if (-not (Test-Path -LiteralPath $Config -PathType Leaf)) {

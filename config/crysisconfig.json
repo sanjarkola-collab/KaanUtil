@@ -1012,7 +1012,7 @@
                                      "Panel":  "0",
                                      "Description":  "test.nextdns.io üzerinden aktif NextDNS protokolünü (DoH/DoT/UDP), IPv6/tarayıcı sızıntılarını denetler ve API anahtarı kayıtlıysa son 24 saatlik sorgu/engelleme/protokol istatistiklerini özetler (salt okunur).",
                                      "Icon":  "📊",
-                                     "Chip":  "diagnostics",
+                                     "Chip":  "diag",
                                      "Tags":  [
                                                   "Network",
                                                   "NextDNS",

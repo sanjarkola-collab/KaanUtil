@@ -32,7 +32,7 @@ BeforeAll {
 
 AfterAll {
     foreach ($name in $script:lifted + @('git', 'admin', 'Test-KaanProfileElevated', 'Import-KaanProfileFunction', 'Install-KaanGoodbyeDpi')) {
-        Remove-Item -LiteralPath "function:global:$name" -ErrorAction SilentlyContinue
+        Remove-Item -Path "function:\$name" -ErrorAction SilentlyContinue
     }
     Remove-Variable -Name KaanProfileTrace -Scope Global -ErrorAction SilentlyContinue
 }

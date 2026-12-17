@@ -70,7 +70,7 @@ function Set-KaanWallpaper {
             # WallpaperStyle and TileWallpaper are overwritten below as well, so the undo needs them too
             $current = Get-ItemProperty -Path "HKCU:\Control Panel\Desktop" -ErrorAction SilentlyContinue
             [pscustomobject]@{ Wallpaper = $current.Wallpaper; WallpaperStyle = $current.WallpaperStyle; TileWallpaper = $current.TileWallpaper; SavedAt = (Get-Date).ToString('o') } |
-                ConvertTo-Json | Set-Content -LiteralPath $stateFile -Encoding UTF8 -ErrorAction Stop
+                ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $stateFile -Encoding UTF8 -ErrorAction Stop
         }
     } catch {
         Write-KaanUiLog -Level "ERROR" -Component "Theme" -Message "Onceki duvar kagidi yedeklenemedi; duvar kagidi degistirilmedi: $($_.Exception.Message)"

@@ -103,6 +103,8 @@ Describe "Show-KaanMainMenu" {
         # A sub-menu that only leaves on "0" looped forever on it, and the main menu never got control back
         $offenders = foreach ($file in Get-ChildItem -LiteralPath (Join-Path $script:repoRoot "functions\public") -Filter "Show-Kaan*.ps1") {
             $ast = [System.Management.Automation.Language.Parser]::ParseFile($file.FullName, [ref]$null, [ref]$null)
+            $hasReadHost = $null -ne $ast.Find({ param($node) $node -is [System.Management.Automation.Language.CommandAst] -and $node.GetCommandName() -eq 'Read-Host' }, $true)
+            if ($file.Name -like '*Dialog.ps1' -and -not $hasReadHost) { continue }
             $loop = $ast.Find({ param($node) $node -is [System.Management.Automation.Language.WhileStatementAst] -and $node.Condition.Extent.Text -eq '$true' }, $true)
             $statements = @($loop.Body.Statements)
             $readIndex = -1

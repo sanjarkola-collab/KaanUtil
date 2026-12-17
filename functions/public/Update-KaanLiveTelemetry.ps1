@@ -305,7 +305,7 @@ function Write-KaanTelemetryReport {
 
     # VPN Guard anahtari XAML'de degil, crysisconfig.json'dan uretilir; gercek zamanlanmis
     # gorev durumuyla esitlenir. Deger -Parameters ile tasinir: arka plandan gonderilen bir
-    # GetNewClosure blogu komut aramasini kopyalanmis bir kapsama baglardi (AGENTS.md).
+    # GetNewClosure blogu komut aramasini kopyalanmis bir kapsama baglardi.
     if ($null -ne $s.VpnGuardTask) {
         Invoke-WPFUIThread -Async -Parameters @{ GuardActive = [bool]$s.VpnGuardTask } -ScriptBlock {
             param($GuardActive)

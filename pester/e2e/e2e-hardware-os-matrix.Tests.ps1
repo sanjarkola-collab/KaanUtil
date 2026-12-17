@@ -539,11 +539,15 @@ BeforeAll {
     function Get-NetAdapter { return @() }
     function Get-NetAdapterBinding { param($Name, $ComponentID) $null = $Name; $null = $ComponentID; return @() }
     function Get-NetIPInterface { param($InterfaceIndex, $AddressFamily) $null = $InterfaceIndex; $null = $AddressFamily; return @() }
-    function Set-DnsClientServerAddress { param($InterfaceIndex, $ServerAddresses, [switch]$ResetServerAddresses) $null = $InterfaceIndex; $null = $ServerAddresses; $null = $ResetServerAddresses }
+    function Set-DnsClientServerAddress { [CmdletBinding(SupportsShouldProcess = $true)] param($InterfaceIndex, $ServerAddresses, [switch]$ResetServerAddresses) $null = $InterfaceIndex, $ServerAddresses, $ResetServerAddresses, $PSCmdlet.ShouldProcess("$InterfaceIndex", 'Set-DnsClientServerAddress') }
     function Add-DnsClientDohServerAddress { param($ServerAddress, $DohTemplate, $AllowFallbackToUdp, $AutoUpgrade) $null = $ServerAddress; $null = $DohTemplate; $null = $AllowFallbackToUdp; $null = $AutoUpgrade }
-    function Set-DnsClientDohServerAddress { param($ServerAddress, $DohTemplate, $AllowFallbackToUdp, $AutoUpgrade) $null = $ServerAddress; $null = $DohTemplate; $null = $AllowFallbackToUdp; $null = $AutoUpgrade }
+    function Set-DnsClientDohServerAddress { [CmdletBinding(SupportsShouldProcess = $true)] param($ServerAddress, $DohTemplate, $AllowFallbackToUdp, $AutoUpgrade) $null = $ServerAddress, $DohTemplate, $AllowFallbackToUdp, $AutoUpgrade, $PSCmdlet.ShouldProcess("$ServerAddress", 'Set-DnsClientDohServerAddress') }
     function Get-DnsClientDohServerAddress { param($ServerAddress) $null = $ServerAddress; return $null }
-    function Remove-DnsClientDohServerAddress { param($ServerAddress, $Confirm) $null = $ServerAddress; $null = $Confirm }
+    function Remove-DnsClientDohServerAddress {
+        [CmdletBinding(SupportsShouldProcess = $true)]
+        param($ServerAddress)
+        $null = $ServerAddress, $PSCmdlet.ShouldProcess("$ServerAddress", 'Remove-DnsClientDohServerAddress')
+    }
     function Clear-DnsClientCache { }
     function powercfg { param([Parameter(ValueFromRemainingArguments = $true)]$Arguments) $null = $Arguments; return @() }
 }

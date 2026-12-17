@@ -11,7 +11,13 @@
         [string]$SubTitle = "Windows Optimizasyon & Güvenlik Paketi"
     )
 
-    Clear-Host
+    if ([Environment]::UserInteractive -and -not [Console]::IsOutputRedirected) {
+        try {
+            Clear-Host
+        } catch {
+            Write-Verbose ("Clear-Host atlandi (yonlendirilmis veya etkilesimsiz konsol): " + $_.Exception.Message)
+        }
+    }
     Write-Host @"
  ██╗  ██╗ █████╗  █████╗ ███╗   ██╗██╗   ██╗████████╗██╗██╗
  ██║ ██╔╝██╔══██╗██╔══██╗████╗  ██║██║   ██║╚══██╔══╝██║██║

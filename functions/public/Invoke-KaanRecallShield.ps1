@@ -138,6 +138,7 @@ function Get-KaanRecallShieldValues {
         @{ Path = "HKCU:\Software\$ai";      Name = "DisableClickToDo";      Type = "DWord"; Value = 1 },
         @{ Path = "HKLM:\SOFTWARE\$copilot"; Name = "TurnOffWindowsCopilot"; Type = "DWord"; Value = 1 },
         @{ Path = "HKCU:\Software\$copilot"; Name = "TurnOffWindowsCopilot"; Type = "DWord"; Value = 1 },
-        @{ Path = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced"; Name = "ShowCopilotButton"; Type = "DWord"; Value = 0 }
+        @{ Path = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced"; Name = "ShowCopilotButton"; Type = "DWord"; Value = 0 },
+        @{ Path = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced"; Name = "RecallPin"; Type = "DWord"; Value = 0 }
     )
 }

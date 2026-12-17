@@ -76,7 +76,7 @@ function Set-KaanPolicyBundle {
     .PARAMETER Values
         @{ Path=...; Name=...; Type=...; Value=... } nesnelerinden olusan dizi.
     #>
-    [CmdletBinding()]
+    [CmdletBinding(SupportsShouldProcess = $true)]
     param(
         [Parameter(Mandatory = $true)][string]$BundleName,
         [Parameter(Mandatory = $true)][object[]]$Values,
@@ -85,6 +85,9 @@ function Set-KaanPolicyBundle {
     )
 
     $isDryRun = $DryRun -or ($null -ne $sync -and $sync.DryRun -eq $true)
+    if (-not $isDryRun -and -not $PSCmdlet.ShouldProcess($BundleName, "Kayit defteri politika demetini uygula")) {
+        return $false
+    }
     $snapshot  = New-Object System.Collections.Generic.List[object]
     # Values another live bundle already backed up: their true original is in that backup
     $ledger = if ($isDryRun) { @{} } else { Get-KaanPolicyLedger -ExcludeBundle $BundleName -Component $Component }
@@ -382,9 +385,13 @@ function Set-KaanForegroundPriority {
         PC-Tuning docs/research.md bitmask tablosu (WinDbg ile dogrulanmis).
         Yeniden baslatma GEREKMEZ, aninda uygulanir.
     #>
-    [CmdletBinding()]
+    [CmdletBinding(SupportsShouldProcess = $true)]
     param([switch]$Undo, [switch]$DryRun)
 
+    $isDryRun = $DryRun -or ($null -ne $sync -and $sync.DryRun -eq $true)
+    if (-not $isDryRun -and -not $PSCmdlet.ShouldProcess("Win32PrioritySeparation", $(if ($Undo) { "Geri al" } else { "Uygula" }))) {
+        return $false
+    }
     $path = "HKLM:\SYSTEM\CurrentControlSet\Control\PriorityControl"
     if ($Undo) {
         # Windows masaustu varsayilani 2 (0x02) - Windows bunu dinamik yonetir.
@@ -409,9 +416,13 @@ function Set-KaanMmcssResponsiveness {
         olarak paylasilan 0 degeri aralik disidir ve hicbir kaynakta olculmemistir
         - bu yuzden kullanilmiyor.
     #>
-    [CmdletBinding()]
+    [CmdletBinding(SupportsShouldProcess = $true)]
     param([switch]$Undo, [switch]$DryRun)
 
+    $isDryRun = $DryRun -or ($null -ne $sync -and $sync.DryRun -eq $true)
+    if (-not $isDryRun -and -not $PSCmdlet.ShouldProcess("SystemResponsiveness", $(if ($Undo) { "Geri al" } else { "Uygula" }))) {
+        return $false
+    }
     $path = "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile"
     if ($Undo) {
         return Restore-KaanPolicyBundle -BundleName "MmcssResponsiveness" -Component "Latency" -DryRun:$DryRun `
@@ -434,13 +445,23 @@ function Set-KaanCopilotState {
         yetersiz raporlanmistir (privacy.sexy windows.yaml notu).
         Microsoft.Copilot Appx paketi AppX sekmesi (config/appx.json) tarafindan tek elden yonetilir.
     #>
-    [CmdletBinding()]
+    [CmdletBinding(SupportsShouldProcess = $true)]
     param([switch]$Undo, [switch]$DryRun)
 
+    $isDryRun = $DryRun -or ($null -ne $sync -and $sync.DryRun -eq $true)
+    if (-not $isDryRun -and -not $PSCmdlet.ShouldProcess("WindowsCopilot", $(if ($Undo) { "Geri al" } else { "Uygula" }))) {
+        return $false
+    }
     $values = @(
         @{ Path = "HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsCopilot"; Name = "TurnOffWindowsCopilot"; Type = "DWord"; Value = 1 },
         @{ Path = "HKCU:\SOFTWARE\Policies\Microsoft\Windows\WindowsCopilot"; Name = "TurnOffWindowsCopilot"; Type = "DWord"; Value = 1 },
-        @{ Path = "HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\Advanced"; Name = "ShowCopilotButton"; Type = "DWord"; Value = 0 }
+        @{ Path = "HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\Advanced"; Name = "ShowCopilotButton"; Type = "DWord"; Value = 0 },
+        @{ Path = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced"; Name = "CopilotPWAPin"; Type = "DWord"; Value = 0 },
+        @{ Path = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced"; Name = "TaskbarCompanion"; Type = "DWord"; Value = 0 },
+        @{ Path = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced"; Name = "ShowCopilotNudges"; Type = "DWord"; Value = 0 },
+        @{ Path = "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Shell Extensions\Blocked"; Name = "{CB3B0003-8088-4EDE-8769-8B354AB2FF8C}"; Type = "String"; Value = "" },
+        @{ Path = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\ContextMenu\Preferences\extensions\Microsoft.MicrosoftOfficeHub_8wekyb3d8bbwe"; Name = "Enabled"; Type = "DWord"; Value = 0 },
+        @{ Path = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\ContextMenu\DefaultState\extensions\Microsoft.MicrosoftOfficeHub_8wekyb3d8bbwe"; Name = "Enabled"; Type = "DWord"; Value = 0 }
     )
 
     if ($Undo) {
@@ -470,9 +491,13 @@ function Set-KaanClickToDoState {
     .NOTES
         Kaynak: Win11Debloat Disable_Click_to_Do.reg
     #>
-    [CmdletBinding()]
+    [CmdletBinding(SupportsShouldProcess = $true)]
     param([switch]$Undo, [switch]$DryRun)
 
+    $isDryRun = $DryRun -or ($null -ne $sync -and $sync.DryRun -eq $true)
+    if (-not $isDryRun -and -not $PSCmdlet.ShouldProcess("ClickToDo", $(if ($Undo) { "Geri al" } else { "Uygula" }))) {
+        return $false
+    }
     $values = @(
         @{ Path = "HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsAI"; Name = "DisableClickToDo"; Type = "DWord"; Value = 1 },
         @{ Path = "HKCU:\SOFTWARE\Policies\Microsoft\Windows\WindowsAI"; Name = "DisableClickToDo"; Type = "DWord"; Value = 1 }
@@ -500,11 +525,17 @@ function Set-KaanAppAiFeatureState {
         1 = devre disi.
         Kaynak: Win11Debloat Disable_Paint/Notepad/Edge_AI_Features.reg
     #>
-    [CmdletBinding()]
+    [CmdletBinding(SupportsShouldProcess = $true)]
     param([switch]$Undo, [switch]$DryRun)
 
+    $isDryRun = $DryRun -or ($null -ne $sync -and $sync.DryRun -eq $true)
+    if (-not $isDryRun -and -not $PSCmdlet.ShouldProcess("AppAiFeatures", $(if ($Undo) { "Geri al" } else { "Uygula" }))) {
+        return $false
+    }
     $paint = "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\Paint"
     $edge  = "HKLM:\SOFTWARE\Policies\Microsoft\Edge"
+    $officeCommon  = "HKLM:\SOFTWARE\Policies\Microsoft\office\16.0\common"
+    $officeWriting = "HKCU:\Software\Policies\Microsoft\office\16.0\writingassistant"
     $values = @(
         @{ Path = $paint; Name = "DisableCocreator";       Type = "DWord"; Value = 1 },
         @{ Path = $paint; Name = "DisableGenerativeFill";  Type = "DWord"; Value = 1 },
@@ -519,7 +550,18 @@ function Set-KaanAppAiFeatureState {
         @{ Path = $edge; Name = "EdgeHistoryAISearchEnabled";    Type = "DWord"; Value = 0 },
         @{ Path = $edge; Name = "ComposeInlineEnabled";          Type = "DWord"; Value = 0 },
         @{ Path = $edge; Name = "NewTabPageBingChatEnabled";     Type = "DWord"; Value = 0 },
-        @{ Path = $edge; Name = "GenAILocalFoundationalModelSettings"; Type = "DWord"; Value = 1 }
+        @{ Path = $edge; Name = "GenAILocalFoundationalModelSettings"; Type = "DWord"; Value = 1 },
+        @{ Path = $edge; Name = "Microsoft365CopilotChatIconEnabled"; Type = "DWord"; Value = 0 },
+        @{ Path = $edge; Name = "BuiltInAIAPIsEnabled";               Type = "DWord"; Value = 0 },
+        @{ Path = $edge; Name = "AIGenThemesEnabled";                 Type = "DWord"; Value = 0 },
+        @{ Path = $edge; Name = "ShareBrowsingHistoryWithCopilotSearchAllowed"; Type = "DWord"; Value = 0 },
+        @{ Path = $officeCommon; Name = "copilotdevicecodetabpreinstall";  Type = "DWord"; Value = 0 },
+        @{ Path = $officeCommon; Name = "copilotdevicefileuploadenabled";  Type = "DWord"; Value = 0 },
+        @{ Path = $officeCommon; Name = "copilotdevicereadenabled";        Type = "DWord"; Value = 0 },
+        @{ Path = $officeCommon; Name = "copilotdevicesearchenabled";      Type = "DWord"; Value = 0 },
+        @{ Path = $officeCommon; Name = "copilotdevicewriteenabled";       Type = "DWord"; Value = 0 },
+        @{ Path = $officeWriting; Name = "writingassistantadminchoice";               Type = "DWord"; Value = 0 },
+        @{ Path = $officeWriting; Name = "writingassistantinstallandstartupadminchoice"; Type = "DWord"; Value = 0 }
     )
     if ($Undo) {
         # Policy values: the Windows default is no policy at all. Writing 0 kept seven of the Edge
@@ -543,9 +585,13 @@ function Set-KaanWindowsAdsState {
         Diger tum degerlerde 0 = kapali.
         Kaynak: OFGB MainWindow.xaml.cs (13 kullanici + 1 yonetici degeri)
     #>
-    [CmdletBinding()]
+    [CmdletBinding(SupportsShouldProcess = $true)]
     param([switch]$Undo, [switch]$DryRun)
 
+    $isDryRun = $DryRun -or ($null -ne $sync -and $sync.DryRun -eq $true)
+    if (-not $isDryRun -and -not $PSCmdlet.ShouldProcess("WindowsAds", $(if ($Undo) { "Geri al" } else { "Uygula" }))) {
+        return $false
+    }
     $cdm = "HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\ContentDeliveryManager"
     $adv = "HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\Advanced"
     $values = @(

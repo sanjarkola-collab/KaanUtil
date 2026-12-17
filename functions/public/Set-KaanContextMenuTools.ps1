@@ -10,12 +10,15 @@
     .OUTPUTS
         [bool] Tum adimlar uygulanabildiyse $true, aksi halde $false.
     #>
-    [CmdletBinding()]
+    [CmdletBinding(SupportsShouldProcess = $true)]
     param(
         [switch]$DryRun
     )
 
     $isDryRun = $DryRun -or ($null -ne $sync -and $sync.DryRun -eq $true)
+    if (-not $isDryRun -and -not $PSCmdlet.ShouldProcess("HKCU:\Software\Classes", "Windows 11 klasik sag tik menusu ve yonetici PowerShell kisayolu uygula")) {
+        return $false
+    }
     Write-KaanUiLog -Level "INFO" -Component "ContextMenu" -Message "Gelismiş sag tik baglam menusu araclari uygulaniyor (DryRun=$isDryRun)..."
 
     # BASARISIZLIK ARTIK SAYILIYOR.
@@ -26,10 +29,13 @@
     # cagriliyor; oradaki basarisizlik ozetleri bu yuzden HEP BOS kaliyordu.
     $failed = 0
 
-    # 1. Windows 11 Klasik Sağ Tık Menüsü
+    # 1. Windows 11 Klasik Sağ Tık Menüsü (86ca1aa0 + 25H2/26H2 51668040 geçici çözümü)
     $w11ClassicKey = "HKCU:\Software\Classes\CLSID\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}\InprocServer32"
+    $workaroundRoot = "HKCU:\Software\Classes\CLSID\{51668040-5e31-4023-bbe3-149163bd80f1}"
+    $workaroundServer = "$workaroundRoot\InprocServer32"
+    $markerName = "KaanClassicContextMenu"
     if ($isDryRun) {
-        Write-KaanUiLog -Level "INFO" -Component "ContextMenu" -Message "[DryRun] $w11ClassicKey anahtari olusturulacak (Klasik Sag Tik Menusu)."
+        Write-KaanUiLog -Level "INFO" -Component "ContextMenu" -Message "[DryRun] $w11ClassicKey ve $workaroundServer anahtarlari olusturulacak (Klasik Sag Tik Menusu)."
     } else {
         try {
             if (-not (Test-Path -LiteralPath $w11ClassicKey)) {
@@ -38,6 +44,22 @@
             # -ErrorAction SilentlyContinue sonucu YUTUYORDU; artik Stop ile
             # catch'e dusuyor ve sayaca yansiyor.
             Set-ItemProperty -LiteralPath $w11ClassicKey -Name "(Default)" -Value "" -Type String -Force -ErrorAction Stop
+
+            $workaroundExists = Test-Path -LiteralPath $workaroundRoot
+            $markerProps = if ($workaroundExists) { Get-ItemProperty -LiteralPath $workaroundRoot -Name $markerName -ErrorAction SilentlyContinue } else { $null }
+            $ownsWorkaround = ($null -ne $markerProps -and $null -ne $markerProps.PSObject.Properties[$markerName] -and $markerProps.$markerName -eq 1)
+            if (-not $workaroundExists) {
+                New-Item -Path $workaroundRoot -ItemType Directory -Force -ErrorAction Stop | Out-Null
+                Set-ItemProperty -LiteralPath $workaroundRoot -Name $markerName -Value 1 -Type DWord -Force -ErrorAction Stop
+                $ownsWorkaround = $true
+            }
+            if ($ownsWorkaround) {
+                if (-not (Test-Path -LiteralPath $workaroundServer)) {
+                    New-Item -Path $workaroundServer -ItemType Directory -Force -ErrorAction Stop | Out-Null
+                }
+                Set-ItemProperty -LiteralPath $workaroundServer -Name "(Default)" -Value "" -Type String -Force -ErrorAction Stop
+            }
+
             Write-KaanUiLog -Level "SUCCESS" -Component "ContextMenu" -Message "Windows 11 Klasik Sag Tik Menusu etkinlestirildi (Explorer yeniden baslatildiginda aktif olur)."
         } catch {
             $failed++
@@ -95,12 +117,15 @@ function Undo-KaanContextMenuTools {
     .OUTPUTS
         [bool] Tum anahtarlar kaldirilabildiyse $true, aksi halde $false.
     #>
-    [CmdletBinding()]
+    [CmdletBinding(SupportsShouldProcess = $true)]
     param(
         [switch]$DryRun
     )
 
     $isDryRun = $DryRun -or ($null -ne $sync -and $sync.DryRun -eq $true)
+    if (-not $isDryRun -and -not $PSCmdlet.ShouldProcess("HKCU:\Software\Classes", "Windows 11 klasik sag tik menusu ve yonetici PowerShell kisayolunu geri al")) {
+        return $false
+    }
     Write-KaanUiLog -Level "INFO" -Component "ContextMenu" -Message "Sag tik menusu ayarlari varsayilana donduruluyor..."
 
     # Silme sonucu de KOSULSUZ basari bildiriyordu (bkz. Set- tarafindaki not).
@@ -123,6 +148,37 @@ function Undo-KaanContextMenuTools {
                 if (Test-Path -LiteralPath $k) {
                     $undoFailed++
                     Write-KaanUiLog -Level "ERROR" -Component "ContextMenu" -Message "Anahtar kaldirilamadi (yetki veya kilit): $k"
+                }
+            }
+        }
+    }
+
+    $workaroundRoot = "HKCU:\Software\Classes\CLSID\{51668040-5e31-4023-bbe3-149163bd80f1}"
+    $markerName = "KaanClassicContextMenu"
+    if ($isDryRun) {
+        Write-KaanUiLog -Level "INFO" -Component "ContextMenu" -Message "[DryRun] $workaroundRoot (yalnizca KaanUtil tarafindan eklendiyse) kaldirilacak."
+    } elseif (Test-Path -LiteralPath $workaroundRoot) {
+        $markerProps = Get-ItemProperty -LiteralPath $workaroundRoot -Name $markerName -ErrorAction SilentlyContinue
+        $ownsWorkaround = ($null -ne $markerProps -and $null -ne $markerProps.PSObject.Properties[$markerName] -and $markerProps.$markerName -eq 1)
+        if ($ownsWorkaround) {
+            $canRemoveWorkaround = $true
+            try {
+                $wkItem = Get-Item -LiteralPath $workaroundRoot -ErrorAction SilentlyContinue
+                if ($null -ne $wkItem) {
+                    $extraSubKeys = @($wkItem.GetSubKeyNames() | Where-Object { $_ -ne 'InprocServer32' })
+                    if ($wkItem.ValueCount -gt 1 -or $extraSubKeys.Count -gt 0) {
+                        $canRemoveWorkaround = $false
+                        Write-KaanUiLog -Level "WARN" -Component "ContextMenu" -Message "$workaroundRoot anahtarinda ucuncu taraf ek degerler bulundugu icin dokunulmadi."
+                    }
+                }
+            } catch {
+                $canRemoveWorkaround = $true
+            }
+            if ($canRemoveWorkaround) {
+                Microsoft.PowerShell.Management\Remove-Item -LiteralPath $workaroundRoot -Recurse -Force -ErrorAction SilentlyContinue
+                if (Test-Path -LiteralPath $workaroundRoot) {
+                    $undoFailed++
+                    Write-KaanUiLog -Level "ERROR" -Component "ContextMenu" -Message "Anahtar kaldirilamadi (yetki veya kilit): $workaroundRoot"
                 }
             }
         }

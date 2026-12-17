@@ -7,7 +7,7 @@
 BeforeAll {
     $script:repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
     . (Join-Path $script:repoRoot "functions\public\Set-KaanContextMenuTools.ps1")
-    function Write-KaanUiLog { param($Level, $Component, $Message) }
+    function Write-KaanUiLog { param($Level, $Component, $Message) $null = $Level, $Component, $Message }
 
     function script:Get-KaanEncodedScript {
         param([string]$CommandLine)
@@ -60,5 +60,40 @@ Describe "Set-KaanContextMenuTools admin PowerShell entry" {
         Set-KaanContextMenuTools -DryRun | Should -BeTrue
 
         Should -Invoke Set-ItemProperty -Times 0 -Exactly
+    }
+
+    It "creates the 25H2/26H2 classic context menu workaround key with ownership marker and removes only owned keys on undo" {
+        $wkRoot = 'HKCU:\Software\Classes\CLSID\{51668040-5e31-4023-bbe3-149163bd80f1}'
+        $wkServer = "$wkRoot\InprocServer32"
+        Mock Test-Path {
+            if ($LiteralPath -eq $wkRoot -or $LiteralPath -eq $wkServer) { return $false }
+            return $true
+        }
+
+        Set-KaanContextMenuTools | Should -BeTrue
+        $script:written["$wkRoot|KaanClassicContextMenu"] | Should -Be 1
+        $script:written["$wkServer|(Default)"] | Should -Be ""
+
+        $script:removed = [System.Collections.Generic.List[string]]::new()
+        Mock Test-Path {
+            if ($LiteralPath -eq $wkRoot) { return ($script:removed -notcontains $wkRoot) }
+            return $false
+        }
+        Mock Get-ItemProperty {
+            if ($LiteralPath -eq $wkRoot -and $Name -eq 'KaanClassicContextMenu') {
+                return [pscustomobject]@{ KaanClassicContextMenu = 1 }
+            }
+            return $null
+        }
+        Mock Get-Item {
+            [pscustomobject]@{
+                ValueCount     = 1
+                GetSubKeyNames = { @('InprocServer32') }
+            } | Add-Member -MemberType ScriptMethod -Name GetSubKeyNames -Value { @('InprocServer32') } -Force -PassThru
+        }
+        Mock Remove-Item { $script:removed.Add($LiteralPath) }
+
+        Undo-KaanContextMenuTools | Should -BeTrue
+        $script:removed | Should -Contain $wkRoot
     }
 }

@@ -166,3 +166,39 @@ Describe "Initialize-InstallAppEntry card" {
         Should -Invoke Initialize-KaanAppIconBundle -Times 1 -Exactly
     }
 }
+
+Describe "Application catalog fallback glyphs for entries without shipped PNGs" {
+    It "generates valid tr-TR-safe monogram tiles for every catalog app lacking an assets/icons PNG" {
+        Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase
+        $appsPath = Join-Path $script:repoRoot "config\applications.json"
+        $iconsDir = Join-Path $script:repoRoot "assets\icons"
+        $apps = Get-Content -LiteralPath $appsPath -Raw -Encoding UTF8 | ConvertFrom-Json
+        $iconSet = [System.Collections.Generic.HashSet[string]]::new(
+            [string[]]@(Get-ChildItem -LiteralPath $iconsDir -Filter '*.png' -File | ForEach-Object { $_.BaseName }),
+            [StringComparer]::OrdinalIgnoreCase
+        )
+        $missingKeys = @($apps.PSObject.Properties | Where-Object { $_.Name -notlike '_*' -and -not $iconSet.Contains($_.Name) } | ForEach-Object { $_.Name })
+        foreach ($expected in @('opencode', 'syncthing', 'synctrayzor', 'fileconverter', 'pstools', 'nextdns', 'yogadns')) {
+            $missingKeys | Should -Contain $expected
+        }
+
+        $savedCulture = [System.Threading.Thread]::CurrentThread.CurrentCulture
+        try {
+            [System.Threading.Thread]::CurrentThread.CurrentCulture = [System.Globalization.CultureInfo]::GetCultureInfo('tr-TR')
+            foreach ($k in $missingKeys) {
+                $app = $apps.$k
+                $glyphText = Get-KaanAppGlyphText -Name $app.content
+                $glyphText | Should -Match '^(?-i)[A-Z0-9]{1,2}$'
+                $colorHex = Get-KaanAppGlyphColor -Key $k
+                $colorHex | Should -Match '^#[0-9A-Fa-f]{6}$'
+                $tile = New-KaanAppGlyph -Name $app.content -Key $k
+                $tile | Should -BeOfType [Windows.Controls.Border]
+                $tile.Background.IsFrozen | Should -BeTrue
+                $tile.Child | Should -BeOfType [Windows.Controls.TextBlock]
+                $tile.Child.Text | Should -BeExactly $glyphText
+            }
+        } finally {
+            [System.Threading.Thread]::CurrentThread.CurrentCulture = $savedCulture
+        }
+    }
+}

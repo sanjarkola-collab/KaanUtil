@@ -510,7 +510,7 @@
                         $button.SetResourceReference([Windows.Controls.Control]::MarginProperty, "ButtonMargin")
                         $button.SetResourceReference([Windows.Controls.Control]::FontSizeProperty, "ButtonFontSize")
                         if (-not [string]::IsNullOrWhiteSpace([string]$entryInfo.Description)) {
-                            $button.ToolTip = Get-WinUtilEntryToolTip -Description $entryInfo.Description -Key $entryInfo.Name
+                            $button.ToolTip = $entryInfo.Description
                         }
                         if ($entryInfo.ButtonWidth) {
                             $baseWidth = [int]$entryInfo.ButtonWidth
@@ -1195,6 +1195,7 @@ function Get-KaanCrysisClassName {
         "debloat" { return "Temizlik" }
         "diag" { return "Teşhis" }
         "backup" { return "Yedek" }
+        "privacy" { return "Gizlilik" }
         default { return "Ayar" }
     }
 }

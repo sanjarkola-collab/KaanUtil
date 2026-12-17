@@ -275,8 +275,8 @@ set "KAANUTIL_FWD_ACTION=CrysisDaye"
 goto :FAST_FORWARD
 
 rem Menu [4] buraya gelir. Kendi belirteci (-CrysisDayi) vardir: yonetici olmayan menu
-rem REQUIRE_ADMIN ile bu belirteci yukseltilmis cocuga verir; -CrysisDaye verseydi cocuk
-rem yine CrysisDaye.ps1'e giderdi. -CrysisDaye komutu tum anahtarlariyla CrysisDaye.ps1'de kalir.
+rem REQUIRE_ADMIN ile bu belirteci yukseltilmis cocuga verir ve moduler -Action CrysisDaye
+rem yoluna iletir (-CrysisDaye de ayni moduler aksiyona yonlenir).
 :FAST_CRYSISDAYI
 call :REQUIRE_ADMIN "-CrysisDayi"
 if errorlevel 1 goto :ELEV_HANDLED
