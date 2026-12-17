@@ -27,10 +27,10 @@ BeforeAll {
             'dns.json'          = '{ "Cloudflare": { "Primary": "1.1.1.1" } }'
         }
         foreach ($name in $json.Keys) {
-            [IO.File]::WriteAllText((Join-Path $root "config\$name"), $json[$name], (New-Object System.Text.UTF8Encoding($false)))
+            [IO.File]::WriteAllText((Join-Path $root "config\$name"), $json[$name], (New-Object System.Text.UTF8Encoding($true)))
         }
         $presetJson = '{ "Test": [' + (($Preset | ForEach-Object { '"' + $_ + '"' }) -join ', ') + '] }'
-        [IO.File]::WriteAllText((Join-Path $root 'config\preset.json'), $presetJson, (New-Object System.Text.UTF8Encoding($false)))
+        [IO.File]::WriteAllText((Join-Path $root 'config\preset.json'), $presetJson, (New-Object System.Text.UTF8Encoding($true)))
         [IO.File]::WriteAllText((Join-Path $root 'xaml\inputXML.xaml'), '<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"/>', (New-Object System.Text.UTF8Encoding($false)))
         if ($null -ne $CmdBytes) {
             [IO.File]::WriteAllBytes((Join-Path $root 'Launch.cmd'), $CmdBytes)
@@ -127,5 +127,33 @@ Describe "Test-KaanIntegrity batch launchers" {
         $attributes = [IO.File]::ReadAllText((Join-Path $script:repoRoot '.gitattributes'))
         $attributes | Should -Match '(?m)^\*\.cmd\s+text\s+eol=crlf\s*$'
         $attributes | Should -Match '(?m)^\*\.bat\s+text\s+eol=crlf\s*$'
+    }
+}
+
+Describe "Test-KaanIntegrity encoding and line endings" {
+    It "flags a PowerShell source file without UTF-8 BOM" {
+        $root = New-KaanScanRepo
+        [IO.File]::WriteAllText((Join-Path $root 'ascii-nobom.ps1'), "Write-Output 'hi'`r`n", (New-Object System.Text.UTF8Encoding($false)))
+        $result = Invoke-KaanScan -Root $root
+
+        @($result.Issues | Where-Object { $_.Type -eq 'PowerShellMissingUtf8Bom' }).Count | Should -Be 1
+    }
+
+    It "flags a PowerShell source file with bare LF line endings" {
+        $root = New-KaanScanRepo
+        [IO.File]::WriteAllText((Join-Path $root 'bare-lf.ps1'), "Write-Output 'a'`nWrite-Output 'b'`n", (New-Object System.Text.UTF8Encoding($true)))
+        $result = Invoke-KaanScan -Root $root
+
+        $issue = @($result.Issues | Where-Object { $_.Type -eq 'PowerShellLineEndings' })
+        $issue.Count | Should -Be 1
+        $issue[0].Line | Should -Be 1
+    }
+
+    It "flags a config JSON file without UTF-8 BOM" {
+        $root = New-KaanScanRepo
+        [IO.File]::WriteAllText((Join-Path $root 'config\themes.json'), '{ "Dark": { "Background": "#000" } }', (New-Object System.Text.UTF8Encoding($false)))
+        $result = Invoke-KaanScan -Root $root
+
+        @($result.Issues | Where-Object { $_.Type -eq 'JsonConfigMissingUtf8Bom' }).Count | Should -Be 1
     }
 }

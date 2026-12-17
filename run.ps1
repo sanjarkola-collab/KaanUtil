@@ -51,7 +51,7 @@ param(
 $KaanRepositorySlug = if (-not [string]::IsNullOrWhiteSpace($env:KAANUTIL_REPO)) { $env:KAANUTIL_REPO } else { "sanjarkola-collab/KaanUtil" }
 
 function Test-KaanRepositoryConfigured {
-    if ($KaanRepositorySlug -notmatch '^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$' -or $KaanRepositorySlug -eq "OWNER/REPO") {
+    if ($KaanRepositorySlug -cnotmatch '^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$' -or $KaanRepositorySlug -eq "OWNER/REPO") {
         Write-Host "`n[KaanUtil] Depo adresi henuz ayarlanmadi." -ForegroundColor Yellow
         Write-Host "  run.ps1 icindeki `$KaanRepositorySlug degerini gercek GitHub deposuyla degistirin," -ForegroundColor Yellow
         Write-Host "  ya da calistirmadan once ortam degiskenini ayarlayin:" -ForegroundColor Yellow
@@ -88,7 +88,7 @@ function Invoke-KaanBootstrap {
     # giriyor. Dogrulanmadan gecerse tirnak/noktali virgul iceren bir deger
     # yukseltilmis kabukta komut enjeksiyonuna donusur. Git ref dilbilgisi zaten
     # bu karakterlere izin vermez; kapiyi burada koyariz.
-    if ($Ref -notmatch '^[A-Za-z0-9][A-Za-z0-9._/-]{0,100}$' -or $Ref -match '\.\.') {
+    if ($Ref -cnotmatch '^[A-Za-z0-9][A-Za-z0-9._/-]{0,100}$' -or $Ref -match '\.\.') {
         Write-Host "[KaanUtil] Gecersiz -Ref degeri: $Ref" -ForegroundColor Red
         Write-Host "           Yalnizca harf, rakam, nokta, alt cizgi, tire ve / kullanilabilir." -ForegroundColor Yellow
         $script:KaanBootstrapExit = 4
@@ -168,21 +168,22 @@ function Invoke-KaanBootstrap {
         # en son surumun PAKETINI aliyordu - surum sabitlemenin tek amaci buydu.
         # Ayni sekilde -SkipIntegrityCheck de dusuyordu.
         #
-        # Cozum: metni scriptblock'a cevirip PARAMETRELERLE cagirmak. $Ref yukarida
-        # dogrulandigi icin tek tirnak icinde guvenle gomulebilir.
-        $elevArgs = if ($localCompiled) {
-            @("-NoProfile", "-ExecutionPolicy", "Bypass", "-STA", "-File", "`"$localCompiled`"")
-        } else {
-            if (-not (Test-KaanRepositoryConfigured)) { $script:KaanBootstrapExit = 4; return }
-            if ($SkipIntegrityCheck) {
-                Write-Host "[BILGI] -SkipIntegrityCheck yukseltilmis surece AKTARILMAZ; paket yine dogrulanacak." -ForegroundColor Yellow
-                Write-Host "        Bayragi kullanmak icin zaten yonetici olan bir kabuktan calistirin." -ForegroundColor Gray
+            # Cozum: metni scriptblock'a cevirip PARAMETRELERLE cagirmak. $Ref ve
+            # $KaanRepositorySlug yukarida dogrulandigi icin tek tirnak icinde guvenle gomulebilir.
+            $elevArgs = if ($localCompiled) {
+                @("-NoProfile", "-ExecutionPolicy", "Bypass", "-STA", "-File", "`"$localCompiled`"")
+            } else {
+                if (-not (Test-KaanRepositoryConfigured)) { $script:KaanBootstrapExit = 4; return }
+                if ($SkipIntegrityCheck) {
+                    Write-Host "[BILGI] -SkipIntegrityCheck yukseltilmis surece AKTARILMAZ; paket yine dogrulanacak." -ForegroundColor Yellow
+                    Write-Host "        Bayragi kullanmak icin zaten yonetici olan bir kabuktan calistirin." -ForegroundColor Gray
+                }
+                $bootstrap = "`$env:KAANUTIL_REF = '$Ref'; " +
+                             "`$env:KAANUTIL_REPO = '$KaanRepositorySlug'; " +
+                             "[System.Net.ServicePointManager]::SecurityProtocol = 3072; " +
+                             "& ([scriptblock]::Create((irm -Uri '$KaanRawBase/run.ps1' -UseBasicParsing -TimeoutSec 60)))"
+                @("-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", "`"& { $bootstrap }`"")
             }
-            $bootstrap = "`$env:KAANUTIL_REF = '$Ref'; " +
-                         "[System.Net.ServicePointManager]::SecurityProtocol = 3072; " +
-                         "& ([scriptblock]::Create((irm -Uri '$KaanRawBase/run.ps1' -UseBasicParsing -TimeoutSec 60)))"
-            @("-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", "`"& { $bootstrap }`"")
-        }
 
         try {
             Start-Process powershell.exe -Verb RunAs -ArgumentList $elevArgs -ErrorAction Stop | Out-Null

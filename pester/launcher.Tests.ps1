@@ -137,6 +137,18 @@ Describe "run.ps1 elevation bootstrap" {
         $output | Should -Match "KAANUTIL_REF = 'latest'"
         $output | Should -Not -Match "KAANUTIL_REF = 'main'"
     }
+
+    It "forwards KAANUTIL_REPO into the elevated bootstrap command so forks do not fall back to upstream" -Skip:$script:runningAsAdmin {
+        $output = Invoke-KaanLauncherChild -Prelude "`$env:KAANUTIL_REPO = 'acme/kaan-fork'; `$env:KAANUTIL_REF = 'v1.2.3'; $script:printOnlyStartProcess"
+
+        $output | Should -Match "KAANUTIL_REPO = 'acme/kaan-fork'"
+    }
+
+    It "validates KaanRepositorySlug with culture-invariant regex and embeds KAANUTIL_REPO in the elevation bootstrap" {
+        $script:runText | Should -Match "\`$KaanRepositorySlug -cnotmatch '\^\[A-Za-z0-9\._-\]\+/\[A-Za-z0-9\._-\]\+\`$'"
+        $script:runText | Should -Match 'if \(-not \(Test-KaanRepositoryConfigured\)\)'
+        $script:runText | Should -Match "\`$env:KAANUTIL_REPO = '\`$KaanRepositorySlug'"
+    }
 }
 
 Describe "KaanUtil-Baslat.cmd" {

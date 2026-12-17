@@ -1,4 +1,4 @@
-Describe "Wave 2 Improvements & Verified Tweaks" {
+﻿Describe "Wave 2 Improvements & Verified Tweaks" {
     BeforeAll {
         $script:repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
         $script:tweaksJson = Get-Content (Join-Path $script:repoRoot "config\tweaks.json") -Raw -Encoding UTF8 | ConvertFrom-Json

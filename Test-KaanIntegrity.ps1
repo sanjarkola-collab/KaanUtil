@@ -524,10 +524,10 @@ $integrityResult = @(& {
                 $fileBytes = [IO.File]::ReadAllBytes($file.FullName)
                 $hasUtf8Bom = $fileBytes.Length -ge 3 -and $fileBytes[0] -eq 0xEF -and $fileBytes[1] -eq 0xBB -and $fileBytes[2] -eq 0xBF
                 $hasUtf16Bom = $fileBytes.Length -ge 2 -and (($fileBytes[0] -eq 0xFF -and $fileBytes[1] -eq 0xFE) -or ($fileBytes[0] -eq 0xFE -and $fileBytes[1] -eq 0xFF))
+                $byteText = [Text.Encoding]::GetEncoding(28591).GetString($fileBytes)
                 if (-not $hasUtf8Bom -and -not $hasUtf16Bom) {
                     # ISO-8859-1 maps every byte to the char of the same value, so a regex
                     # finds the first byte above 0x7F without a per-byte PowerShell loop
-                    $byteText = [Text.Encoding]::GetEncoding(28591).GetString($fileBytes)
                     $nonAsciiMatch = [regex]::Match($byteText, '[^\x00-\x7F]')
                     if ($nonAsciiMatch.Success) {
                         $bomLine = [regex]::Matches($byteText.Substring(0, $nonAsciiMatch.Index), "`n").Count + 1
@@ -537,6 +537,21 @@ $integrityResult = @(& {
                             -Path $file.FullName `
                             -Line $bomLine
                     }
+                    else {
+                        Add-KaanIntegrityIssue `
+                            -Type 'PowerShellMissingUtf8Bom' `
+                            -Message 'PowerShell source file has no UTF-8 BOM. Save it as UTF-8 with BOM.' `
+                            -Path $file.FullName `
+                            -Line 1
+                    }
+                }
+                $psBadEol = [regex]::Match($byteText, '(?<!\r)\n|\r(?!\n)')
+                if ($psBadEol.Success) {
+                    Add-KaanIntegrityIssue `
+                        -Type 'PowerShellLineEndings' `
+                        -Message 'PowerShell source file has a line ending that is not CRLF. Save it with CRLF line endings.' `
+                        -Path $file.FullName `
+                        -Line ([regex]::Matches($byteText.Substring(0, $psBadEol.Index), "`n").Count + 1)
                 }
             }
 
@@ -651,6 +666,15 @@ $integrityResult = @(& {
 
         foreach ($file in $jsonFiles) {
             try {
+                $jsonBytes = [IO.File]::ReadAllBytes($file.FullName)
+                $jsonHasUtf8Bom = $jsonBytes.Length -ge 3 -and $jsonBytes[0] -eq 0xEF -and $jsonBytes[1] -eq 0xBB -and $jsonBytes[2] -eq 0xBF
+                if (-not $jsonHasUtf8Bom) {
+                    Add-KaanIntegrityIssue `
+                        -Type 'JsonConfigMissingUtf8Bom' `
+                        -Message 'Config JSON file has no UTF-8 BOM. Save it as UTF-8 with BOM.' `
+                        -Path $file.FullName `
+                        -Line 1
+                }
                 $rawJson = Get-Content -LiteralPath $file.FullName -Raw -Encoding UTF8 -ErrorAction Stop
                 if ([string]::IsNullOrWhiteSpace($rawJson)) {
                     Add-KaanIntegrityIssue -Type 'JsonEmptyConfig' -Message 'JSON config file is empty.' -Path $file.FullName
