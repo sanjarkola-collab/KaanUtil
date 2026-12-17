@@ -108,7 +108,7 @@ function Set-KaanNextDnsConfig {
     .SYNOPSIS
         NextDNS Profil ID, Cihaz Adı ve DPAPI ile sifrelenmis API anahtarini yerel yapilandirmaya kaydeder.
     #>
-    [CmdletBinding()]
+    [CmdletBinding(SupportsShouldProcess = $true)]
     [OutputType([bool])]
     param(
         [AllowEmptyString()][string]$ProfileId,
@@ -123,7 +123,7 @@ function Set-KaanNextDnsConfig {
     $isDryRun = [bool]$DryRun -or ($null -ne $syncRef -and ($syncRef -is [System.Collections.IDictionary]) -and $syncRef['DryRun'] -eq $true)
 
     $trimmedProfile = if ($null -ne $ProfileId) { $ProfileId.Trim() } else { '' }
-    if (-not [string]::IsNullOrWhiteSpace($trimmedProfile) -and $trimmedProfile -notmatch '^[A-Za-z0-9_-]{1,64}$') {
+    if (-not [string]::IsNullOrWhiteSpace($trimmedProfile) -and $trimmedProfile -cnotmatch '^[A-Za-z0-9_-]{1,64}$') {
         if (Get-Command -Name 'Write-KaanUiLog' -ErrorAction SilentlyContinue) {
             Write-KaanUiLog -Level "WARN" -Component "NextDNS" -Message "Gecersiz NextDNS Profil ID: '$trimmedProfile'."
         }
@@ -142,6 +142,10 @@ function Set-KaanNextDnsConfig {
             Write-KaanUiLog -Level "INFO" -Component "NextDNS" -Message "[DryRun] NextDNS yerel DPAPI yapilandirmasi guncellenecek: $path"
         }
         return $true
+    }
+
+    if (-not $PSCmdlet.ShouldProcess($path, "NextDNS yerel DPAPI yapilandirmasini kaydet")) {
+        return $false
     }
 
     $existing = $null
@@ -206,11 +210,24 @@ function Set-KaanNextDnsConfig {
         $json = $payload | ConvertTo-Json -Depth 4
         [IO.File]::WriteAllText($path, $json, [Text.UTF8Encoding]::new($false))
 
-        if (-not [string]::IsNullOrWhiteSpace($finalProfile)) {
-            $env:KAANUTIL_NEXTDNS_PROFILE_ID = $finalProfile
-        }
-        if ($PSBoundParameters.ContainsKey('DeviceName') -and -not [string]::IsNullOrWhiteSpace($finalDevice)) {
-            $env:KAANUTIL_NEXTDNS_DEVICE_NAME = $finalDevice
+        if ([string]::IsNullOrWhiteSpace($ConfigPath)) {
+            if ($PSBoundParameters.ContainsKey('ProfileId')) {
+                if (-not [string]::IsNullOrWhiteSpace($finalProfile)) {
+                    $env:KAANUTIL_NEXTDNS_PROFILE_ID = $finalProfile
+                } else {
+                    Remove-Item Env:\KAANUTIL_NEXTDNS_PROFILE_ID -ErrorAction SilentlyContinue
+                }
+            } elseif (-not [string]::IsNullOrWhiteSpace($finalProfile) -and [string]::IsNullOrWhiteSpace($env:KAANUTIL_NEXTDNS_PROFILE_ID)) {
+                $env:KAANUTIL_NEXTDNS_PROFILE_ID = $finalProfile
+            }
+
+            if ($PSBoundParameters.ContainsKey('DeviceName')) {
+                if (-not [string]::IsNullOrWhiteSpace($finalDevice)) {
+                    $env:KAANUTIL_NEXTDNS_DEVICE_NAME = $finalDevice
+                } else {
+                    Remove-Item Env:\KAANUTIL_NEXTDNS_DEVICE_NAME -ErrorAction SilentlyContinue
+                }
+            }
         }
 
         if (Get-Command -Name 'Write-KaanUiLog' -ErrorAction SilentlyContinue) {
@@ -250,15 +267,19 @@ function Show-KaanNextDnsConfigDialog {
     $hasGuiForm = ($null -ne $syncRef -and ($syncRef -is [System.Collections.IDictionary]) -and $null -ne $syncRef['Form'])
 
     if ($hasGuiForm -and (Get-Command -Name 'Invoke-WPFUIThread' -ErrorAction SilentlyContinue)) {
-        $dialogResult = Invoke-WPFUIThread -PassThru -ScriptBlock {
+        $dialogResult = Invoke-WPFUIThread -PassThru -Parameters @{ Current = $current } -ScriptBlock {
+            param($Current)
+
             $win = New-Object System.Windows.Window
             $win.Title = "NextDNS Profil & API Ayarlari (Yerel DPAPI)"
             $win.Width = 460
             $win.Height = 330
-            $win.WindowStartupLocation = [System.Windows.WindowStartupLocation]::CenterOwner
             $win.ResizeMode = [System.Windows.ResizeMode]::NoResize
             if ($null -ne $sync -and $sync.Form -is [System.Windows.Window] -and $sync.Form.IsVisible) {
                 $win.Owner = $sync.Form
+                $win.WindowStartupLocation = [System.Windows.WindowStartupLocation]::CenterOwner
+            } else {
+                $win.WindowStartupLocation = [System.Windows.WindowStartupLocation]::CenterScreen
             }
             $win.Background = [System.Windows.Media.SolidColorBrush]([System.Windows.Media.ColorConverter]::ConvertFromString("#1E1E2E"))
             $win.Foreground = [System.Windows.Media.Brushes]::White
@@ -275,11 +296,15 @@ function Show-KaanNextDnsConfigDialog {
                 $lbl
             }
 
+            $curProfileId = if ($null -ne $Current -and $null -ne $Current.PSObject.Properties['ProfileId']) { [string]$Current.ProfileId } else { '' }
+            $curDeviceName = if ($null -ne $Current -and $null -ne $Current.PSObject.Properties['DeviceName']) { [string]$Current.DeviceName } else { '' }
+            $curHasApiKey = ($null -ne $Current -and $null -ne $Current.PSObject.Properties['HasApiKey'] -and [bool]$Current.HasApiKey)
+
             $panel.Children.Add((& $makeLabel "NextDNS Profil ID (orn: a1b2c3):")) | Out-Null
             $profileBox = New-Object System.Windows.Controls.TextBox
             $profileBox.Height = 30
             $profileBox.Padding = New-Object System.Windows.Thickness(8, 4, 8, 4)
-            $profileBox.Text = [string]$current.ProfileId
+            $profileBox.Text = $curProfileId
             $profileBox.Background = [System.Windows.Media.SolidColorBrush]([System.Windows.Media.ColorConverter]::ConvertFromString("#2B2B3C"))
             $profileBox.Foreground = [System.Windows.Media.Brushes]::White
             $profileBox.BorderBrush = [System.Windows.Media.SolidColorBrush]([System.Windows.Media.ColorConverter]::ConvertFromString("#4E536A"))
@@ -289,13 +314,13 @@ function Show-KaanNextDnsConfigDialog {
             $deviceBox = New-Object System.Windows.Controls.TextBox
             $deviceBox.Height = 30
             $deviceBox.Padding = New-Object System.Windows.Thickness(8, 4, 8, 4)
-            $deviceBox.Text = [string]$current.DeviceName
+            $deviceBox.Text = $curDeviceName
             $deviceBox.Background = [System.Windows.Media.SolidColorBrush]([System.Windows.Media.ColorConverter]::ConvertFromString("#2B2B3C"))
             $deviceBox.Foreground = [System.Windows.Media.Brushes]::White
             $deviceBox.BorderBrush = [System.Windows.Media.SolidColorBrush]([System.Windows.Media.ColorConverter]::ConvertFromString("#4E536A"))
             $panel.Children.Add($deviceBox) | Out-Null
 
-            $apiHint = if ($current.HasApiKey) {
+            $apiHint = if ($curHasApiKey) {
                 "NextDNS API Anahtari (Mevcut: Kayitli DPAPI - degistirmek istemiyorsaniz bos birakin):"
             } else {
                 "NextDNS API Anahtari (my.nextdns.io/account - yalnizca yerel DPAPI kasasina kaydedilir):"
@@ -320,14 +345,20 @@ function Show-KaanNextDnsConfigDialog {
             $okBtn.Height = 30
             $okBtn.IsDefault = $true
             $okBtn.Margin = New-Object System.Windows.Thickness(0, 0, 8, 0)
-            $okBtn.Add_Click({ $win.DialogResult = $true; $win.Close() })
+            $okBtn.Add_Click({
+                $w = [System.Windows.Window]::GetWindow($args[0])
+                if ($null -ne $w) { $w.DialogResult = $true }
+            })
 
             $cancelBtn = New-Object System.Windows.Controls.Button
             $cancelBtn.Content = "İptal"
             $cancelBtn.Width = 84
             $cancelBtn.Height = 30
             $cancelBtn.IsCancel = $true
-            $cancelBtn.Add_Click({ $win.DialogResult = $false; $win.Close() })
+            $cancelBtn.Add_Click({
+                $w = [System.Windows.Window]::GetWindow($args[0])
+                if ($null -ne $w) { $w.DialogResult = $false }
+            })
 
             $btnRow.Children.Add($okBtn) | Out-Null
             $btnRow.Children.Add($cancelBtn) | Out-Null
@@ -361,8 +392,8 @@ function Show-KaanNextDnsConfigDialog {
     }
 
     if ([Environment]::UserInteractive -and -not [Console]::IsInputRedirected) {
-        $pId = Read-Host "  NextDNS Profil ID [$($current.ProfileId)]"
-        if ([string]::IsNullOrWhiteSpace($pId)) { $pId = $current.ProfileId }
+        $inputProfileId = Read-Host "  NextDNS Profil ID [$($current.ProfileId)]"
+        if ([string]::IsNullOrWhiteSpace($inputProfileId)) { $inputProfileId = $current.ProfileId }
         $dName = Read-Host "  Cihaz Adi [$($current.DeviceName)]"
         if ([string]::IsNullOrWhiteSpace($dName)) { $dName = $current.DeviceName }
         $secKey = Read-Host "  NextDNS API Anahtari (bos birakilirsa mevcut korunur)" -AsSecureString
@@ -372,7 +403,7 @@ function Show-KaanNextDnsConfigDialog {
             try { $plainKey = [System.Runtime.InteropServices.Marshal]::PtrToStringAuto($bstr) }
             finally { [System.Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr) }
         }
-        $saveParams = @{ ProfileId = $pId; DeviceName = $dName }
+        $saveParams = @{ ProfileId = $inputProfileId; DeviceName = $dName }
         if (-not [string]::IsNullOrWhiteSpace($plainKey)) { $saveParams['ApiKey'] = $plainKey }
         return (Set-KaanNextDnsConfig @saveParams)
     }
@@ -404,7 +435,7 @@ function Invoke-KaanNextDnsApi {
         [int]$TimeoutSeconds = 15
     )
 
-    if ($Endpoint -notmatch '^/[A-Za-z0-9/_\.\-\?=&%:+]+$') {
+    if ($Endpoint -cnotmatch '^/[A-Za-z0-9/_\.\-\?=&%:+]+$' -or $Endpoint -match '\.\.') {
         if (Get-Command -Name 'Write-KaanUiLog' -ErrorAction SilentlyContinue) {
             Write-KaanUiLog -Level "WARN" -Component "NextDNS" -Message "Gecersiz NextDNS API uc noktasi reddedildi: '$Endpoint'."
         }
@@ -455,7 +486,11 @@ function Invoke-KaanNextDnsApi {
     }
 
     try {
-        return (Invoke-RestMethod @irmParams)
+        $response = Invoke-RestMethod @irmParams
+        if (($null -eq $response -or ($response -is [string] -and [string]::IsNullOrEmpty($response))) -and $Method -in @('POST', 'PATCH', 'DELETE')) {
+            return [pscustomobject]@{ ok = $true; empty = $true }
+        }
+        return $response
     } catch {
         if (Get-Command -Name 'Write-KaanUiLog' -ErrorAction SilentlyContinue) {
             Write-KaanUiLog -Level "WARN" -Component "NextDNS" -Message "NextDNS API istegi basarisiz ($Method $Endpoint): $($_.Exception.Message)"
@@ -522,12 +557,12 @@ function Test-KaanNextDnsConnection {
         $warnings.Add("test.nextdns.io erisilemedi: $($_.Exception.Message)")
     }
 
-    $status     = if ($null -ne $probe -and $null -ne $probe.PSObject.Properties['status']) { [string]$probe.status } else { 'unreachable' }
-    $protocol   = if ($null -ne $probe -and $null -ne $probe.PSObject.Properties['protocol']) { [string]$probe.protocol } else { '' }
-    $profile    = if ($null -ne $probe -and $null -ne $probe.PSObject.Properties['profile']) { [string]$probe.profile } else { '' }
-    $server     = if ($null -ne $probe -and $null -ne $probe.PSObject.Properties['server']) { [string]$probe.server } else { '' }
-    $clientName = if ($null -ne $probe -and $null -ne $probe.PSObject.Properties['clientName']) { [string]$probe.clientName } else { '' }
-    $anycast    = if ($null -ne $probe -and $null -ne $probe.PSObject.Properties['anycast']) { [bool]$probe.anycast } else { $false }
+    $status        = if ($null -ne $probe -and $null -ne $probe.PSObject.Properties['status']) { [string]$probe.status } else { 'unreachable' }
+    $protocol      = if ($null -ne $probe -and $null -ne $probe.PSObject.Properties['protocol']) { [string]$probe.protocol } else { '' }
+    $activeProfile = if ($null -ne $probe -and $null -ne $probe.PSObject.Properties['profile']) { [string]$probe.profile } else { '' }
+    $server        = if ($null -ne $probe -and $null -ne $probe.PSObject.Properties['server']) { [string]$probe.server } else { '' }
+    $clientName    = if ($null -ne $probe -and $null -ne $probe.PSObject.Properties['clientName']) { [string]$probe.clientName } else { '' }
+    $anycast       = if ($null -ne $probe -and $null -ne $probe.PSObject.Properties['anycast']) { [bool]$probe.anycast } else { $false }
 
     if ($status -ne 'ok') {
         $warnings.Add("Bu cihaz su anda NextDNS uzerinden cozumleme yapmiyor (durum: $status).")
@@ -536,10 +571,10 @@ function Test-KaanNextDnsConnection {
     }
 
     $matchesProfile = $true
-    if (-not [string]::IsNullOrWhiteSpace($ExpectedProfileId) -and -not [string]::IsNullOrWhiteSpace($profile)) {
-        if (-not [string]::Equals($ExpectedProfileId, $profile, [StringComparison]::OrdinalIgnoreCase)) {
+    if (-not [string]::IsNullOrWhiteSpace($ExpectedProfileId) -and -not [string]::IsNullOrWhiteSpace($activeProfile)) {
+        if (-not [string]::Equals($ExpectedProfileId, $activeProfile, [StringComparison]::OrdinalIgnoreCase)) {
             $matchesProfile = $false
-            $warnings.Add("Aktif profil ('$profile') beklenen profilden ('$ExpectedProfileId') farkli.")
+            $warnings.Add("Aktif profil ('$activeProfile') beklenen profilden ('$ExpectedProfileId') farkli.")
         }
     }
 
@@ -598,7 +633,7 @@ function Test-KaanNextDnsConnection {
     return [pscustomobject]@{
         Status                 = $status
         Protocol               = $protocol
-        Profile                = $profile
+        Profile                = $activeProfile
         Server                 = $server
         ClientName             = $clientName
         Anycast                = $anycast
@@ -635,6 +670,18 @@ function Get-KaanNextDnsProfileSummary {
         }
         return $null
     }
+    if ($ProfileId -cnotmatch '^[A-Za-z0-9_-]{1,64}$') {
+        if (Get-Command -Name 'Write-KaanUiLog' -ErrorAction SilentlyContinue) {
+            Write-KaanUiLog -Level "WARN" -Component "NextDNS" -Message "Gecersiz NextDNS Profil ID reddedildi: '$ProfileId'."
+        }
+        return $null
+    }
+    if ($From -cnotmatch '^[A-Za-z0-9\-+:._]{1,64}$') {
+        if (Get-Command -Name 'Write-KaanUiLog' -ErrorAction SilentlyContinue) {
+            Write-KaanUiLog -Level "WARN" -Component "NextDNS" -Message "Gecersiz NextDNS zaman araligi parametresi reddedildi: '$From'."
+        }
+        return $null
+    }
 
     if ($isDryRun) {
         if (Get-Command -Name 'Write-KaanUiLog' -ErrorAction SilentlyContinue) {
@@ -655,9 +702,11 @@ function Get-KaanNextDnsProfileSummary {
     $blockedQueries = 0L
     if ($null -ne $statusRes -and $null -ne $statusRes.PSObject.Properties['data']) {
         foreach ($row in @($statusRes.data)) {
-            $q = [int64]$row.queries
+            if ($null -eq $row) { continue }
+            $q = if ($null -ne $row.PSObject.Properties['queries'] -and $null -ne $row.queries) { [int64]$row.queries } else { 0L }
+            $rowStatus = if ($null -ne $row.PSObject.Properties['status']) { [string]$row.status } else { '' }
             $totalQueries += $q
-            if ([string]$row.status -eq 'blocked') { $blockedQueries += $q }
+            if ($rowStatus -eq 'blocked') { $blockedQueries += $q }
         }
     }
     $blockedPct = if ($totalQueries -gt 0) { [Math]::Round(($blockedQueries * 100.0) / $totalQueries, 1) } else { 0.0 }
@@ -667,8 +716,9 @@ function Get-KaanNextDnsProfileSummary {
     $topProtocols = [System.Collections.Generic.List[string]]::new()
     if ($null -ne $protoRes -and $null -ne $protoRes.PSObject.Properties['data']) {
         foreach ($row in @($protoRes.data)) {
-            $pName = [string]$row.protocol
-            $q = [int64]$row.queries
+            if ($null -eq $row) { continue }
+            $pName = if ($null -ne $row.PSObject.Properties['protocol']) { [string]$row.protocol } else { '' }
+            $q = if ($null -ne $row.PSObject.Properties['queries'] -and $null -ne $row.queries) { [int64]$row.queries } else { 0L }
             $topProtocols.Add("${pName}:$q")
             if ($pName -in @('DoH', 'DoT', 'DoQ', 'DNS-over-HTTPS', 'DNS-over-TLS', 'DNS-over-QUIC')) {
                 $encryptedQueries += $q
@@ -686,22 +736,27 @@ function Get-KaanNextDnsProfileSummary {
         $devRows = @($devRes.data)
         $deviceCount = $devRows.Count
         foreach ($row in $devRows) {
-            if ([string]$row.id -eq '__UNIDENTIFIED__' -or [string]::IsNullOrWhiteSpace([string]$row.name)) {
-                $unidentifiedQueries += [int64]$row.queries
+            if ($null -eq $row) { continue }
+            $devId = if ($null -ne $row.PSObject.Properties['id']) { [string]$row.id } else { '' }
+            $devName = if ($null -ne $row.PSObject.Properties['name']) { [string]$row.name } else { '' }
+            $devQueries = if ($null -ne $row.PSObject.Properties['queries'] -and $null -ne $row.queries) { [int64]$row.queries } else { 0L }
+            if ($devId -eq '__UNIDENTIFIED__' -or [string]::IsNullOrWhiteSpace($devName)) {
+                $unidentifiedQueries += $devQueries
             }
         }
     }
 
     $linkedDdns = ''
-    if ($null -ne $profData.PSObject.Properties['setup'] -and $null -ne $profData.setup -and
+    if ($null -ne $profData -and $null -ne $profData.PSObject.Properties['setup'] -and $null -ne $profData.setup -and
         $null -ne $profData.setup.PSObject.Properties['linkedIp'] -and $null -ne $profData.setup.linkedIp -and
         $null -ne $profData.setup.linkedIp.PSObject.Properties['ddns']) {
         $linkedDdns = [string]$profData.setup.linkedIp.ddns
     }
+    $profName = if ($null -ne $profData -and $null -ne $profData.PSObject.Properties['name']) { [string]$profData.name } else { '' }
 
     return [pscustomobject]@{
         ProfileId           = $ProfileId
-        ProfileName         = [string]$profData.name
+        ProfileName         = $profName
         LinkedIpDdns        = $linkedDdns
         TotalQueries        = $totalQueries
         BlockedQueries      = $blockedQueries
@@ -720,7 +775,7 @@ function Set-KaanNextDnsListEntry {
     .SYNOPSIS
         NextDNS Allowlist veya Denylist uzerine alan adi ekler ya da kaldirir.
     #>
-    [CmdletBinding()]
+    [CmdletBinding(SupportsShouldProcess = $true)]
     [OutputType([bool])]
     param(
         [Parameter(Mandatory = $true)]
@@ -738,7 +793,7 @@ function Set-KaanNextDnsListEntry {
     )
 
     $cleanDomain = $Domain.Trim().ToLowerInvariant()
-    if ($cleanDomain -notmatch '^[a-z0-9]([a-z0-9\-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9\-]*[a-z0-9])?)+$') {
+    if ($cleanDomain -cnotmatch '^[a-z0-9]([a-z0-9\-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9\-]*[a-z0-9])?)+$') {
         if (Get-Command -Name 'Write-KaanUiLog' -ErrorAction SilentlyContinue) {
             Write-KaanUiLog -Level "WARN" -Component "NextDNS" -Message "Gecersiz alan adi: '$Domain'."
         }
@@ -754,6 +809,12 @@ function Set-KaanNextDnsListEntry {
         }
         return $false
     }
+    if ($ProfileId -cnotmatch '^[A-Za-z0-9_-]{1,64}$') {
+        if (Get-Command -Name 'Write-KaanUiLog' -ErrorAction SilentlyContinue) {
+            Write-KaanUiLog -Level "WARN" -Component "NextDNS" -Message "Gecersiz NextDNS Profil ID reddedildi: '$ProfileId'."
+        }
+        return $false
+    }
 
     $syncRef = if (Test-Path 'variable:sync') { $sync } elseif (Test-Path 'variable:global:sync') { $global:sync } else { $null }
     $isDryRun = [bool]$DryRun -or ($null -ne $syncRef -and ($syncRef -is [System.Collections.IDictionary]) -and $syncRef['DryRun'] -eq $true)
@@ -765,6 +826,10 @@ function Set-KaanNextDnsListEntry {
             Write-KaanUiLog -Level "INFO" -Component "NextDNS" -Message "[DryRun] NextDNS $listPath -> $cleanDomain $op (ProfileId=$ProfileId)."
         }
         return $true
+    }
+
+    if (-not $PSCmdlet.ShouldProcess("$ProfileId/$listPath/$cleanDomain", $(if ($Remove) { "NextDNS listesinden kaldir" } else { "NextDNS listesine ekle" }))) {
+        return $false
     }
 
     $res = if ($Remove) {

@@ -677,7 +677,7 @@ function global:guncelle {
             for ($i = $sepIdx + 1; $i -lt $lines.Count; $i++) {
                 $line = $lines[$i]
                 if ([string]::IsNullOrWhiteSpace($line) -or $line -match '^\d+\s+upgrades available' -or $line -match '^\d+\s+package\(s\)') { break }
-                if ($line -match '^\s*(?<Name>.+?)\s{2,}(?<Id>[A-Za-z0-9_\-\.\\]+)\s{2,}(?<Ver>\S+)\s{2,}(?<Avail>\S+)') {
+                if ($line -cmatch '^\s*(?<Name>.+?)\s{2,}(?<Id>[A-Za-z0-9_\-\.\\]+)\s{2,}(?<Ver>\S+)\s{2,}(?<Avail>\S+)') {
                     $pName = $Matches['Name'].Trim()
                     $packageId = $Matches['Id'].Trim()
                     $pVer = $Matches['Ver'].Trim()
@@ -2693,9 +2693,9 @@ function global:hiz-capraz {
             $fastTokens = [System.Collections.Generic.List[string]]::new()
             try {
                 $fHtml = $httpClient.GetStringAsync("https://fast.com").GetAwaiter().GetResult()
-                if ($fHtml -match 'app-([a-zA-Z0-9]+)\.js') {
+                if ($fHtml -cmatch 'app-([a-zA-Z0-9]+)\.js') {
                     $jsCode = $httpClient.GetStringAsync("https://fast.com/$($matches[0])").GetAwaiter().GetResult()
-                    if ($jsCode -match 'token:"([a-zA-Z0-9_-]+)"') { $fastTokens.Add($matches[1]) }
+                    if ($jsCode -cmatch 'token:"([a-zA-Z0-9_-]+)"') { $fastTokens.Add($matches[1]) }
                 }
             } catch {
                 Write-KaanProfileTrace -Scope "FastCom" -Message "Fast.com dinamik token alinamadi: $($_.Exception.Message)"
@@ -3310,8 +3310,9 @@ function global:dnsleaktest {
     } catch {
         try {
             $resp = Invoke-WebRequest -Uri "https://test.nextdns.io" -UseBasicParsing -TimeoutSec 3 -ErrorAction Stop; try { $html = if ($resp) { $resp.Content } else { "" } } finally { if ($resp -is [IDisposable]) { $resp.Dispose() } }
-            if ($html -match 'https://([a-z0-9]+\.test\.nextdns\.io)/') {
-                $nextDnsInfo = Invoke-RestMethod -Uri $Matches[0] -TimeoutSec 3 -ErrorAction Stop
+            $nextDnsMatch = [regex]::Match($html, 'https://([a-z0-9]+\.test\.nextdns\.io)/', [System.Text.RegularExpressions.RegexOptions]::IgnoreCase -bor [System.Text.RegularExpressions.RegexOptions]::CultureInvariant)
+            if ($nextDnsMatch.Success) {
+                $nextDnsInfo = Invoke-RestMethod -Uri $nextDnsMatch.Value -TimeoutSec 3 -ErrorAction Stop
             }
         } catch { Write-Verbose ("NextDNS yedek teshis sorgusu basarisiz: " + $_.Exception.Message) }
     }
@@ -3357,11 +3358,11 @@ function global:dnsleaktest {
     # Sonda 3: Hizli dnsleaktest.com (2 sn sessiz deneme)
     try {
         $testId = [System.Guid]::NewGuid().ToString("N")
-        $body = @{ identifiers = @($testId) } | ConvertTo-Json -Compress
+        $body = @{ identifiers = @($testId) } | ConvertTo-Json -Compress -Depth 4
         $init = Invoke-RestMethod -Uri "https://www.dnsleaktest.com/api/v1/identifiers" -Method Post -Body $body -ContentType "application/json" -TimeoutSec 2 -ErrorAction Stop
         if ($init) {
             $null = [System.Net.Dns]::GetHostAddresses("$testId.test.dnsleaktest.com")
-            $qBody = @{ queries = @($testId) } | ConvertTo-Json -Compress
+            $qBody = @{ queries = @($testId) } | ConvertTo-Json -Compress -Depth 4
             $leakRes = Invoke-RestMethod -Uri "https://www.dnsleaktest.com/api/v1/servers-for-result" -Method Post -Body $qBody -ContentType "application/json" -TimeoutSec 3 -ErrorAction Stop
             if ($leakRes) {
                 foreach ($srv in $leakRes) {

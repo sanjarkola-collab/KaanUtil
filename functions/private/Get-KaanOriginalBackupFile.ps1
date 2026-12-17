@@ -251,7 +251,7 @@ function Write-KaanAtomicTextFile {
     }
 
     $resolvedPath = $Path
-    if ($resolvedPath -match '^[A-Za-z0-9_]{2,}:\\') {
+    if ($resolvedPath -cmatch '^[A-Za-z0-9_]{2,}:\\') {
         $resolvedPath = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($resolvedPath)
     }
 

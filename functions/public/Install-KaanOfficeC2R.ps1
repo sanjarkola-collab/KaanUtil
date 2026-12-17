@@ -38,7 +38,7 @@
         [ValidateSet("x64", "x86")]
         [string]$Architecture = "x64",
 
-        [ValidatePattern('^[a-z]{2}-[a-z]{2}$')]
+        [ValidatePattern('(?-i)^[a-zA-Z]{2}-[a-zA-Z]{2}$')]
         [string]$Language = "tr-tr",
 
         [switch]$DryRun

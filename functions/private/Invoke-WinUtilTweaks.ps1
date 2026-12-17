@@ -102,7 +102,7 @@
 
     try {
     if ($sync.configs.tweaks.$CheckBox.service) {
-        $safeCheckBox = ($CheckBox -replace '[^A-Za-z0-9_.-]', '_')
+        $safeCheckBox = ($CheckBox -creplace '[^A-Za-z0-9_.-]', '_')
         $serviceStateDir = if (Get-Command -Name 'Get-KaanUnifiedBackupRoot' -ErrorAction SilentlyContinue) {
             Get-KaanUnifiedBackupRoot
         } elseif ($null -ne $sync -and $sync.winutildir) {

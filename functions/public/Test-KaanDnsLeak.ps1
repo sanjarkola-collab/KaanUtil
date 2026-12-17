@@ -56,7 +56,7 @@
 
     # 1. Aşama: UUID tanımlayıcılarını servise bildir
     try {
-        $initBody = @{ identifiers = $testIDs } | ConvertTo-Json -Compress
+        $initBody = @{ identifiers = $testIDs } | ConvertTo-Json -Compress -Depth 4
         $null = Invoke-RestMethod -Uri "https://www.dnsleaktest.com/api/v1/identifiers" -Method Post -Body $initBody -Headers $headers -TimeoutSec 10 -ErrorAction SilentlyContinue
     } catch { Write-KaanUiLog -Level "WARN" -Component "DnsLeak" -Message "DNS leak testi baslatilamadi: $($_.Exception.Message)" }
 
@@ -76,7 +76,7 @@
     # 3. Aşama: Tespit edilen recursor sunucularını al
     $res = $null
     try {
-        $queryBody = @{ queries = $testIDs } | ConvertTo-Json -Compress
+        $queryBody = @{ queries = $testIDs } | ConvertTo-Json -Compress -Depth 4
         $res = Invoke-RestMethod -Uri "https://www.dnsleaktest.com/api/v1/servers-for-result" -Method Post -Body $queryBody -Headers $headers -TimeoutSec 10
     } catch {
         Write-KaanUiLog -Level "WARN" -Component "DnsLeak" -Message "dnsleaktest.com sonuc servisine ulasilamadi, bash.ws motoruna geciliyor: $($_.Exception.Message)"

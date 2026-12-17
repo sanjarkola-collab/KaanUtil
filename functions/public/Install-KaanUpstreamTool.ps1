@@ -205,7 +205,7 @@ function Install-KaanUpstreamTool {
     $extension = if ($manifest.Type -eq 'cmd-script') { '.cmd' } else { '.ps1' }
     # PackageId gorunen ad da olabilir ("Win11Debloat (Guncel)"); dosya adinda
     # gecersiz karakter birakmamak icin sadelestirilir.
-    $safeId = ([string]$manifest.PackageId -replace '[^A-Za-z0-9]', '')
+    $safeId = ([string]$manifest.PackageId -creplace '[^A-Za-z0-9]', '')
     if ([string]::IsNullOrWhiteSpace($safeId)) { $safeId = 'Tool' }
     if ($safeId.Length -gt 24) { $safeId = $safeId.Substring(0, 24) }
     # Checked and then run elevated: in %TEMP% the user's non-elevated processes could replace it

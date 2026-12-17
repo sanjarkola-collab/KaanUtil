@@ -222,7 +222,7 @@ function Invoke-KaanParallelPackageDownload {
         # baslatilmis akislari finally disinda birakiyordu
         foreach ($program in $downloadable) {
             # Paket kimligi dosya adi olarak guvenli degildir (nokta, tire, bazen slash).
-            $target = Join-Path $cacheRoot ($program -replace '[^A-Za-z0-9\.\-_]', '_')
+            $target = Join-Path $cacheRoot ($program -creplace '[^A-Za-z0-9\.\-_]', '_')
             # Start-Process (5.1) dizi ogelerini tirnaksiz birlestirir: bosluklu bir kullanici
             # profili (C:\Users\John Doe\...) --download-directory'yi parcalar, her indirme
             # basarisiz olup sessizce klasik yola dusuyordu. Satir burada (yardimcinin gorundugu

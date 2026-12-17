@@ -48,7 +48,7 @@
             New-Item -Path $backupRoot -ItemType Directory -Force | Out-Null
         }
 
-        $safeName = ($Name -replace '[^A-Za-z0-9_.-]', '_')
+        $safeName = ($Name -creplace '[^A-Za-z0-9_.-]', '_')
         $sha256 = [System.Security.Cryptography.SHA256]::Create()
         try {
             $hashBytes = $sha256.ComputeHash([System.Text.Encoding]::UTF8.GetBytes("$Path|$Name"))

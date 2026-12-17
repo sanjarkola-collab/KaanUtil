@@ -59,7 +59,7 @@
                     Write-Host "  Profil ID girilmedi; islem iptal edildi." -ForegroundColor Yellow
                 } else {
                     $trimmedId = $nextDnsId.Trim()
-                    if ($trimmedId -notmatch '^[A-Za-z0-9_-]{1,64}$') {
+                    if ($trimmedId -cnotmatch '^[A-Za-z0-9_-]{1,64}$') {
                         Write-Host "  Gecersiz NextDNS Profil ID: '$trimmedId'. Yalnizca harf, rakam, '-' ve '_' kullanilabilir." -ForegroundColor Yellow
                     } else {
                         Set-KaanNextDnsDoH -Provider "NextDNS" -ProfileId $trimmedId -DoHPolicy 2 -AllowFallbackToUdp $true -StrictNoLeak:$false -SaveState -DryRun:$sync.DryRun
@@ -76,7 +76,7 @@
                     Write-Host "  Profil ID girilmedi; islem iptal edildi." -ForegroundColor Yellow
                 } else {
                     $trimmedId = $nextDnsId.Trim()
-                    if ($trimmedId -notmatch '^[A-Za-z0-9_-]{1,64}$') {
+                    if ($trimmedId -cnotmatch '^[A-Za-z0-9_-]{1,64}$') {
                         Write-Host "  Gecersiz NextDNS Profil ID: '$trimmedId'. Yalnizca harf, rakam, '-' ve '_' kullanilabilir." -ForegroundColor Yellow
                     } else {
                         Set-KaanNextDnsDoH -Provider "NextDNS" -ProfileId $trimmedId -DoHPolicy 3 -AllowFallbackToUdp $false -StrictNoLeak -SaveState -DryRun:$sync.DryRun
@@ -98,7 +98,7 @@
                     Write-Host "  Profil ID girilmedi; islem iptal edildi." -ForegroundColor Yellow
                 } else {
                     $trimmedId = $customId.Trim()
-                    if ($trimmedId -notmatch '^[A-Za-z0-9_-]{1,64}$') {
+                    if ($trimmedId -cnotmatch '^[A-Za-z0-9_-]{1,64}$') {
                         Write-Host "  Gecersiz NextDNS Profil ID: '$trimmedId'. Yalnizca harf, rakam, '-' ve '_' kullanilabilir." -ForegroundColor Yellow
                     } else {
                         Set-KaanNextDnsDoH -Provider "NextDNS" -ProfileId $trimmedId -DoHPolicy 2 -AllowFallbackToUdp $true -StrictNoLeak:$false -SaveState -DryRun:$sync.DryRun | Out-Null

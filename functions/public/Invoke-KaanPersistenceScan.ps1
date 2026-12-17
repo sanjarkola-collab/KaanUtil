@@ -185,7 +185,7 @@
             foreach ($prop in $props.PSObject.Properties) {
                 if ($prop.Name -like 'PS*') { continue }
                 $value = [string]$prop.Value
-                $risk = if ($value -match '^[a-z0-9]+\.dll$') { 'info' } else { 'review' }
+                $risk = if ([regex]::IsMatch($value, '^[a-z0-9]+\.dll$', [System.Text.RegularExpressions.RegexOptions]::IgnoreCase -bor [System.Text.RegularExpressions.RegexOptions]::CultureInvariant)) { 'info' } else { 'review' }
                 if ($risk -eq 'info' -and -not $IncludeLowSignal) { continue }
                 Add-KaanFinding 'Netsh Helper DLL (T1546.007)' $netsh $prop.Name $value $risk
             }

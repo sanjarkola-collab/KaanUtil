@@ -28,7 +28,7 @@
                       Join-Path $env:ProgramData 'KaanToolbox\backups'
                   }
 
-    $safeName = ($Name -replace '[^A-Za-z0-9_.-]', '_')
+    $safeName = ($Name -creplace '[^A-Za-z0-9_.-]', '_')
     $backup = if (Test-Path -LiteralPath $backupRoot -PathType Container) {
         Get-KaanOriginalBackupFile -BackupDirectory $backupRoot -Filter ("RegistryDword_{0}_*.reg" -f $safeName)
     } else {

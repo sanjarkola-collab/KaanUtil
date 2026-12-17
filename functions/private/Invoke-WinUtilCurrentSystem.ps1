@@ -21,7 +21,7 @@
             try {
                 $scoopRaw = @(scoop list 2>$null)
                 foreach ($line in $scoopRaw) {
-                    if ($line -match '^\s*([A-Za-z0-9._-]+)\s+[0-9]') {
+                    if ($line -cmatch '^\s*([A-Za-z0-9._-]+)\s+[0-9]') {
                         $scoopApps += $Matches[1]
                     }
                 }
@@ -64,8 +64,8 @@
                 return
             }
 
-            $packagePattern = "(?im)[^\S\r\n]{2,}$([regex]::Escape($packageId))(?=[^\S\r\n]{2,}|$)"
-            if ($installedProgramText -match $packagePattern) {
+            $packagePattern = "[^\S\r\n]{2,}$([regex]::Escape($packageId))(?=[^\S\r\n]{2,}|$)"
+            if ([regex]::IsMatch($installedProgramText, $packagePattern, [System.Text.RegularExpressions.RegexOptions]::IgnoreCase -bor [System.Text.RegularExpressions.RegexOptions]::Multiline -bor [System.Text.RegularExpressions.RegexOptions]::CultureInvariant)) {
                 Write-Output $_.Key
             }
         }

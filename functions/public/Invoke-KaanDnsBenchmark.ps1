@@ -92,7 +92,7 @@
                                 # Quad9 TLS/443 edge responds 505 when HTTP/1.1 is used by PS 5.1; RTT is valid
                                 $probeOk = $true
                             }
-                        } catch { }
+                        } catch { Write-Verbose "HTTP durum kodu okunamadi: $($_.Exception.Message)" }
                     }
                     if (-not $probeOk -and $i -eq 0) {
                         $sw.Stop()

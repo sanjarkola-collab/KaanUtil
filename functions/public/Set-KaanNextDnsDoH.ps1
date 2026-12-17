@@ -7,21 +7,22 @@
         yalniz acikca istendiginde ek politikalar uygular ve onceki durumu geri
         alma icin tek seferlik olarak kaydeder.
     #>
-    [CmdletBinding()]
+    [CmdletBinding(SupportsShouldProcess = $true)]
     param(
         [ValidateSet("NextDNS", "Cloudflare", "Quad9", "AdGuard")][string]$Provider = "Cloudflare",
-        [AllowEmptyString()][ValidatePattern('^$|^[A-Za-z0-9_-]{1,64}$')][string]$ProfileId = $env:KAANUTIL_NEXTDNS_PROFILE_ID,
+        [AllowEmptyString()][ValidatePattern('(?-i)^(?:|[A-Za-z0-9_-]{1,64})$')][string]$ProfileId = $env:KAANUTIL_NEXTDNS_PROFILE_ID,
         [AllowEmptyString()][string]$DeviceName = $env:KAANUTIL_NEXTDNS_DEVICE_NAME,
         [ValidateSet(2, 3)][int]$DoHPolicy = 2,
         [bool]$AllowFallbackToUdp = $true,
         [switch]$StrictNoLeak,
         [switch]$SaveState,
         [switch]$ConfigureBrowsers,
-        [switch]$PurgeStaleDns = $true,
+        [switch]$PurgeStaleDns,
         [switch]$DryRun
     )
 
     $isDryRun = $DryRun -or ($null -ne $sync -and $sync.DryRun -eq $true)
+    $shouldPurgeStaleDns = if ($PSBoundParameters.ContainsKey('PurgeStaleDns')) { [bool]$PurgeStaleDns } else { $true }
     $applyBrowserPolicies = if ($PSBoundParameters.ContainsKey('ConfigureBrowsers')) {
         [bool]$ConfigureBrowsers
     } else {
@@ -53,10 +54,12 @@
                     $win.Title = "NextDNS Profil ID"
                     $win.Width = 420
                     $win.Height = 200
-                    $win.WindowStartupLocation = [System.Windows.WindowStartupLocation]::CenterOwner
                     $win.ResizeMode = [System.Windows.ResizeMode]::NoResize
                     if ($null -ne $sync -and $sync.Form -is [System.Windows.Window] -and $sync.Form.IsVisible) {
                         $win.Owner = $sync.Form
+                        $win.WindowStartupLocation = [System.Windows.WindowStartupLocation]::CenterOwner
+                    } else {
+                        $win.WindowStartupLocation = [System.Windows.WindowStartupLocation]::CenterScreen
                     }
                     $win.Background = [System.Windows.Media.SolidColorBrush]([System.Windows.Media.ColorConverter]::ConvertFromString("#1E1E2E"))
                     $win.Foreground = [System.Windows.Media.Brushes]::White
@@ -88,14 +91,20 @@
                     $okBtn.Height = 30
                     $okBtn.IsDefault = $true
                     $okBtn.Margin = New-Object System.Windows.Thickness(0, 0, 8, 0)
-                    $okBtn.Add_Click({ $win.DialogResult = $true; $win.Close() })
+                    $okBtn.Add_Click({
+                        $w = [System.Windows.Window]::GetWindow($args[0])
+                        if ($null -ne $w) { $w.DialogResult = $true }
+                    })
 
                     $cancelBtn = New-Object System.Windows.Controls.Button
                     $cancelBtn.Content = "İptal"
                     $cancelBtn.Width = 80
                     $cancelBtn.Height = 30
                     $cancelBtn.IsCancel = $true
-                    $cancelBtn.Add_Click({ $win.DialogResult = $false; $win.Close() })
+                    $cancelBtn.Add_Click({
+                        $w = [System.Windows.Window]::GetWindow($args[0])
+                        if ($null -ne $w) { $w.DialogResult = $false }
+                    })
 
                     $btnRow.Children.Add($okBtn) | Out-Null
                     $btnRow.Children.Add($cancelBtn) | Out-Null
@@ -110,7 +119,7 @@
                 }
                 if (-not [string]::IsNullOrWhiteSpace([string]$promptedId)) {
                     $ProfileId = [string]$promptedId
-                    if ($ProfileId -match '^[A-Za-z0-9_-]{1,64}$') {
+                    if ($ProfileId -cmatch '^[A-Za-z0-9_-]{1,64}$') {
                         $env:KAANUTIL_NEXTDNS_PROFILE_ID = $ProfileId
                     }
                 }
@@ -125,7 +134,7 @@
             Write-KaanUiLog -Level "WARN" -Component "DNS" -Message "NextDNS secildi ancak Profil ID tanimli degil. -ProfileId parametresi verin veya KAANUTIL_NEXTDNS_PROFILE_ID ortam degiskenini ayarlayin."
             return $false
         }
-        if ($ProfileId -notmatch '^[A-Za-z0-9_-]{1,64}$') {
+        if ($ProfileId -cnotmatch '^[A-Za-z0-9_-]{1,64}$') {
             Write-KaanUiLog -Level "WARN" -Component "DNS" -Message "Gecersiz NextDNS Profil ID: '$ProfileId'."
             return $false
         }
@@ -160,7 +169,7 @@
         # NextDNS profil kimlikleri ONALTILIKTIR. ValidatePattern '_' ve '-' de
         # kabul ettigi icin gecersiz bir kimlik gecerli olmayan bir IPv6 uretebilir;
         # o durumda IPv6'yi HIC uygulamamak, yanlis profile yonlendirmekten iyidir.
-        if ($ProfileId -notmatch '^[0-9a-fA-F]{1,32}$') {
+        if ($ProfileId -cnotmatch '^[0-9a-fA-F]{1,32}$') {
             Write-KaanUiLog -Level "WARN" -Component "DNS" -Message "ProfileId '$ProfileId' onaltilik degil; NextDNS IPv6 adresleri uretilemedi, yalnizca IPv4 + DoH uygulanacak."
             $primary6 = $null
             $secondary6 = $null
@@ -203,6 +212,10 @@
         return $true
     }
 
+    if (-not $PSCmdlet.ShouldProcess($Provider, "DoH ve DNS ayarlarini uygula")) {
+        return $false
+    }
+
     try {
         $hasVpnFilter = $null -ne (Get-Command -Name 'Test-KaanVpnOrVirtualAdapter' -ErrorAction SilentlyContinue)
         $adapters = @(Get-NetAdapter -Physical -ErrorAction Stop | Where-Object { $_.Status -eq "Up" -and (-not $hasVpnFilter -or -not (Test-KaanVpnOrVirtualAdapter -Adapter $_)) })
@@ -215,7 +228,7 @@
             }
         }
 
-        if ($PurgeStaleDns) {
+        if ($shouldPurgeStaleDns) {
             Write-Host " -> [DNS] Etkin fiziksel bagdastiricilar yeni adreslerden once DHCP DNS durumuna aliniyor..." -ForegroundColor DarkGray
             foreach ($adapter in $adapters) {
                 Set-DnsClientServerAddress -InterfaceIndex $adapter.InterfaceIndex -ResetServerAddresses -ErrorAction Stop

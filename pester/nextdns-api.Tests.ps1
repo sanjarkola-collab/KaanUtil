@@ -7,8 +7,8 @@ BeforeAll {
     . (Join-Path $script:repoRoot "functions\public\Invoke-KaanNextDnsApi.ps1")
     . (Join-Path $script:repoRoot "functions\public\Set-KaanNextDnsDoH.ps1")
 
-    function Write-KaanUiLog { param($Level, $Component, $Message) }
-    function Set-KaanTlsSecurityProtocol { }
+    function Write-KaanUiLog { param($Level, $Component, $Message) $null = $Level, $Component, $Message }
+    function Set-KaanTlsSecurityProtocol { [CmdletBinding(SupportsShouldProcess = $true)] param() $null = $PSCmdlet.ShouldProcess('TLS', 'Configure') }
 }
 
 Describe "NextDNS DPAPI Local Config Vault" {
@@ -61,6 +61,29 @@ Describe "NextDNS DPAPI Local Config Vault" {
     It "rejects invalid ProfileId values" {
         Set-KaanNextDnsConfig -ProfileId "bad id with spaces!" -ConfigPath $script:vaultPath | Should -BeFalse
         Test-Path -LiteralPath $script:vaultPath | Should -BeFalse
+    }
+
+    It "does not mutate process environment variables when -ConfigPath is specified" {
+        Set-KaanNextDnsConfig -ProfileId "a1b2c3" -DeviceName "CustomVaultPC" -ConfigPath $script:vaultPath | Should -BeTrue
+        $env:KAANUTIL_NEXTDNS_PROFILE_ID | Should -BeNullOrEmpty
+        $env:KAANUTIL_NEXTDNS_DEVICE_NAME | Should -BeNullOrEmpty
+    }
+
+    It "updates and clears default-path environment variables inside isolated winutildir" {
+        $isolatedDir = Join-Path $TestDrive ("winutil-" + [guid]::NewGuid().ToString("N"))
+        $prevSync = $global:sync
+        try {
+            $global:sync = @{ winutildir = $isolatedDir; DryRun = $false }
+            Set-KaanNextDnsConfig -ProfileId "a1b2c3" -DeviceName "IsolatedPC" | Should -BeTrue
+            $env:KAANUTIL_NEXTDNS_PROFILE_ID | Should -Be "a1b2c3"
+            $env:KAANUTIL_NEXTDNS_DEVICE_NAME | Should -Be "IsolatedPC"
+
+            Set-KaanNextDnsConfig -ProfileId "" -DeviceName "" | Should -BeTrue
+            $env:KAANUTIL_NEXTDNS_PROFILE_ID | Should -BeNullOrEmpty
+            $env:KAANUTIL_NEXTDNS_DEVICE_NAME | Should -BeNullOrEmpty
+        } finally {
+            $global:sync = $prevSync
+        }
     }
 }
 
@@ -159,6 +182,37 @@ Describe "Get-KaanNextDnsProfileSummary & Set-KaanNextDnsListEntry" {
 
         Set-KaanNextDnsListEntry -List Denylist -Domain "not a valid domain!" -ProfileId "a1b2c3" | Should -BeFalse
     }
+
+    It "treats HTTP 204 No Content (null body) on DELETE as success and throws/errors as failure" {
+        Mock Invoke-RestMethod { $null }
+        Set-KaanNextDnsListEntry -List Denylist -Domain "ads.example.com" -ProfileId "a1b2c3" -Remove | Should -BeTrue
+
+        Mock Invoke-RestMethod { throw [System.Net.WebException]::new("404 Not Found") }
+        Set-KaanNextDnsListEntry -List Denylist -Domain "ads.example.com" -ProfileId "a1b2c3" -Remove | Should -BeFalse
+    }
+
+    It "handles unidentified device rows without id/name under StrictMode and rejects invalid ProfileId" {
+        Set-StrictMode -Version Latest
+        try {
+            Get-KaanNextDnsProfileSummary -ProfileId "../evil" | Should -BeNullOrEmpty
+
+            Mock Invoke-RestMethod {
+                if ($Uri -like "*/profiles/a1b2c3") {
+                    return [pscustomobject]@{ data = [pscustomobject]@{ id = "a1b2c3"; name = "Ev" } }
+                }
+                if ($Uri -like "*/analytics/devices*") {
+                    return [pscustomobject]@{ data = @([pscustomobject]@{ queries = 25 }) }
+                }
+                return [pscustomobject]@{ data = @() }
+            }
+
+            $summary = Get-KaanNextDnsProfileSummary -ProfileId "a1b2c3"
+            $summary.UnidentifiedQueries | Should -Be 25
+            $summary.DeviceCount | Should -Be 1
+        } finally {
+            Set-StrictMode -Off
+        }
+    }
 }
 
 Describe "Test-KaanNextDnsConnection & Device-Named DoH" {
@@ -201,5 +255,50 @@ Describe "Test-KaanNextDnsConnection & Device-Named DoH" {
         Should -Invoke Write-Host -Times 1 -ParameterFilter {
             $Object -match "https://dns\.nextdns\.io/a1b2c3/Kaan%20PC"
         }
+    }
+
+    It "passes Current config object into Invoke-WPFUIThread Parameters in Show-KaanNextDnsConfigDialog" {
+        function Invoke-WPFUIThread { param([scriptblock]$ScriptBlock, [hashtable]$Parameters, [switch]$Async, [switch]$PassThru) $null = $ScriptBlock, $Parameters, $Async, $PassThru }
+        $prevSync = $global:sync
+        try {
+            $global:sync = @{ Form = [pscustomobject]@{}; DryRun = $false }
+            Mock Get-KaanNextDnsConfig {
+                [pscustomobject]@{ ProfileId = "z9y8x7"; DeviceName = "DeskPC"; HasApiKey = $true; ApiKey = $null }
+            }
+            Mock Invoke-WPFUIThread {
+                [pscustomobject]@{ Accepted = $false }
+            }
+
+            Show-KaanNextDnsConfigDialog | Should -BeFalse
+            Should -Invoke Invoke-WPFUIThread -Times 1 -Exactly -ParameterFilter {
+                $PassThru -eq $true -and
+                $null -ne $Parameters -and
+                $null -ne $Parameters['Current'] -and
+                $Parameters['Current'].ProfileId -eq "z9y8x7" -and
+                $Parameters['Current'].DeviceName -eq "DeskPC" -and
+                $Parameters['Current'].HasApiKey -eq $true
+            }
+        } finally {
+            $global:sync = $prevSync
+        }
+    }
+
+    It "defaults PurgeStaleDns to true when omitted and skips DHCP DNS reset when -PurgeStaleDns:`$false" {
+        function Get-NetAdapter { param([switch]$Physical) $null = $Physical; @([pscustomobject]@{ Name = 'Ethernet'; Status = 'Up'; InterfaceIndex = 12; InterfaceGuid = [guid]::Empty }) }
+        function Set-DnsClientServerAddress { param($InterfaceIndex, $ServerAddresses, [switch]$ResetServerAddresses) $null = $InterfaceIndex, $ServerAddresses, $ResetServerAddresses }
+        function Get-DnsClientDohServerAddress { param($ServerAddress) $null = $ServerAddress; $null }
+        function Add-DnsClientDohServerAddress { param($ServerAddress, $DohTemplate, $AllowFallbackToUdp, $AutoUpgrade) $null = $ServerAddress, $DohTemplate, $AllowFallbackToUdp, $AutoUpgrade }
+        function Set-KaanRegistry { param($Path, $Name, $Type, $Value) $null = $Path, $Name, $Type, $Value; $true }
+        function Clear-DnsClientCache { }
+
+        $script:resetCalls = 0
+        Mock Set-DnsClientServerAddress { if ($ResetServerAddresses) { $script:resetCalls++ } }
+
+        Set-KaanNextDnsDoH -Provider Cloudflare | Should -BeTrue
+        $script:resetCalls | Should -Be 1
+
+        $script:resetCalls = 0
+        Set-KaanNextDnsDoH -Provider Cloudflare -PurgeStaleDns:$false | Should -BeTrue
+        $script:resetCalls | Should -Be 0
     }
 }
