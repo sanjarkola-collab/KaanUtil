@@ -41,10 +41,12 @@
         Write-Host " [11] Sansür Tanısı (katman katman: DNS / IP / TLS-SNI)" -ForegroundColor White
         Write-Host " [12] GoodbyeDPI Gelismis Profil Sec" -ForegroundColor White
         Write-Host " [13] DPI Motorunu Durdur (GoodbyeDPI + VPN Guard + eski ZapretDPI servisi)" -ForegroundColor Yellow
+        Write-Host " [14] NextDNS Profil & API Kasasi / Uc Noktalari (DoH / DoT / IPv6)" -ForegroundColor White
+        Write-Host " [15] NextDNS CLI Kur / Yapilandir / Durum (nextdns.exe)" -ForegroundColor White
         Write-Host "  [0] Ana Menüye Dön" -ForegroundColor Red
         Write-Host "-----------------------------------------------------------------------------------" -ForegroundColor DarkGray
 
-        $choice = Read-Host "  Lütfen bir işlem seçiniz [0-13]"
+        $choice = Read-Host "  Lütfen bir işlem seçiniz [0-15]"
         # $null (not ""): stdin is closed and no answer will come; leave instead of looping on it
         if ($null -eq $choice) { return }
 
@@ -52,6 +54,9 @@
             "0" { return }
             "1" {
                 $nextDnsId = $env:KAANUTIL_NEXTDNS_PROFILE_ID
+                if ([string]::IsNullOrWhiteSpace($nextDnsId) -and (Get-Command -Name 'Get-KaanNextDnsConfig' -ErrorAction SilentlyContinue)) {
+                    $nextDnsId = (Get-KaanNextDnsConfig).ProfileId
+                }
                 if ([string]::IsNullOrWhiteSpace($nextDnsId)) {
                     $nextDnsId = Read-Host "  NextDNS Profil ID'nizi girin (orn: a1b2c3)"
                 }
@@ -69,6 +74,9 @@
             }
             "2" {
                 $nextDnsId = $env:KAANUTIL_NEXTDNS_PROFILE_ID
+                if ([string]::IsNullOrWhiteSpace($nextDnsId) -and (Get-Command -Name 'Get-KaanNextDnsConfig' -ErrorAction SilentlyContinue)) {
+                    $nextDnsId = (Get-KaanNextDnsConfig).ProfileId
+                }
                 if ([string]::IsNullOrWhiteSpace($nextDnsId)) {
                     $nextDnsId = Read-Host "  NextDNS Profil ID'nizi girin (orn: a1b2c3)"
                 }
@@ -253,6 +261,36 @@
                     Write-Host "`n  DPI motoru durduruldu." -ForegroundColor Green
                 } else {
                     Write-Host "`n  [TAMAMLANMADI] DPI motoru tam kaldırılamadı; ayrıntı günlükte." -ForegroundColor Yellow
+                }
+                Read-Host "`n  Devam etmek için ENTER'a basın..."
+            }
+            "14" {
+                $saved = Show-KaanNextDnsConfigDialog
+                if ($saved -and (Get-Command -Name 'Get-KaanNextDnsEndpoints' -ErrorAction SilentlyContinue)) {
+                    $ep = Get-KaanNextDnsEndpoints
+                    if ($null -ne $ep) {
+                        Write-Host "`n  NextDNS Uc Noktalari ($($ep.ProfileId)):" -ForegroundColor Cyan
+                        Write-Host "    DoH  : $($ep.DoHUrl)" -ForegroundColor Green
+                        Write-Host "    DoT  : $($ep.DoTHostname)" -ForegroundColor Green
+                        Write-Host ("    IPv4 : " + ($ep.Ipv4DoH -join ', ')) -ForegroundColor Gray
+                        if ($ep.Ipv6Servers.Count -gt 0) {
+                            Write-Host ("    IPv6 : " + ($ep.Ipv6Servers -join ', ')) -ForegroundColor Gray
+                        }
+                    }
+                }
+                Read-Host "`n  Devam etmek için ENTER'a basın..."
+            }
+            "15" {
+                Write-Host "`n  NextDNS CLI (nextdns.exe) Islemleri:" -ForegroundColor Cyan
+                Write-Host "  [1] Yapilandir & Etkinlestir (-report-client-info -cache-size 10MB)" -ForegroundColor White
+                Write-Host "  [2] Durum Sorgula (nextdns status)" -ForegroundColor White
+                Write-Host "  [3] Devre Disi Birak ve Kaldir" -ForegroundColor Yellow
+                Write-Host "  [0] Iptal" -ForegroundColor Red
+                $cliChoice = Read-Host "  Secim [0-3]"
+                switch ($cliChoice) {
+                    "1" { [void](Set-KaanNextDnsCliConfig -DryRun:$sync.DryRun) }
+                    "2" { [void](Set-KaanNextDnsCliConfig -StatusOnly -DryRun:$sync.DryRun) }
+                    "3" { [void](Set-KaanNextDnsCliConfig -Uninstall -DryRun:$sync.DryRun) }
                 }
                 Read-Host "`n  Devam etmek için ENTER'a basın..."
             }

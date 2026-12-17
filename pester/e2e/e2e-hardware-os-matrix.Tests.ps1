@@ -1158,17 +1158,31 @@ Describe 'F8 Tier 1 - PS 5.1/7+ Cross-Engine Compat and Turkish Locale Determini
         (Get-Command -Name 'Install-WinUtilWinget' -ErrorAction SilentlyContinue) | Should -Not -BeNullOrEmpty
         (Get-Command -Name 'Invoke-WPFFixesWinget' -ErrorAction SilentlyContinue) | Should -Not -BeNullOrEmpty
 
-        function script:Install-PackageProvider { param($Name, [switch]$Force) $null = $Name; $null = $Force }
-        function script:Install-Module { param($Name, [switch]$Force) $null = $Name; $null = $Force }
-        function script:Repair-WinGetPackageManager { param([switch]$AllUsers) $null = $AllUsers }
-        function script:Step-WinUtilJob { param($Status, $State) $null = $Status; $null = $State }
+        function script:Install-PackageProvider {
+            [CmdletBinding(SupportsShouldProcess = $true)]
+            param($Name, $MinimumVersion, [switch]$Force)
+            $null = $Name, $MinimumVersion, $Force, $PSCmdlet.ShouldProcess("$Name", 'Install-PackageProvider')
+        }
+        function script:Install-Module {
+            [CmdletBinding(SupportsShouldProcess = $true)]
+            param($Name, $Scope, [switch]$Force, [switch]$AllowClobber)
+            $null = $Name, $Scope, $Force, $AllowClobber, $PSCmdlet.ShouldProcess("$Name", 'Install-Module')
+        }
+        function script:Repair-WinGetPackageManager {
+            [CmdletBinding(SupportsShouldProcess = $true)]
+            param([switch]$AllUsers)
+            $null = $AllUsers, $PSCmdlet.ShouldProcess('WinGet', 'Repair-WinGetPackageManager')
+        }
+        function script:Step-WinUtilJob { param($Status, $State) $null = $Status, $State }
 
         Mock Test-WinUtilPackageManager { return 'not-installed' }
         Mock Write-Host { }
         Mock Install-PackageProvider { }
         Mock Install-Module { }
+        Mock Import-Module -ParameterFilter { $Name -eq 'Microsoft.WinGet.Client' } { }
         Mock Repair-WinGetPackageManager { }
         Mock Step-WinUtilJob { }
+        Mock Invoke-WebRequest { throw 'E2E test must not download aka.ms/getwinget when Repair-WinGetPackageManager succeeds' }
 
         Install-WinUtilWinget
         Should -Invoke Install-PackageProvider -Times 1 -Exactly

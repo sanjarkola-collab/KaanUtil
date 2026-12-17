@@ -301,4 +301,46 @@ Describe "Test-KaanNextDnsConnection & Device-Named DoH" {
         Set-KaanNextDnsDoH -Provider Cloudflare -PurgeStaleDns:$false | Should -BeTrue
         $script:resetCalls | Should -Be 0
     }
+
+    It "computes official DoH, DoT (-- space encoding), IPv4 DoH, and IPv6 endpoints under tr-TR" {
+        $savedCulture = [System.Threading.Thread]::CurrentThread.CurrentCulture
+        try {
+            [System.Threading.Thread]::CurrentThread.CurrentCulture = [System.Globalization.CultureInfo]::GetCultureInfo('tr-TR')
+            $ep = Get-KaanNextDnsEndpoints -ProfileId 'a1b2c3' -DeviceName 'John Router'
+            $ep | Should -Not -BeNullOrEmpty
+            $ep.DoHUrl | Should -BeExactly 'https://dns.nextdns.io/a1b2c3/John%20Router'
+            $ep.DoTHostname | Should -BeExactly 'John--Router-a1b2c3.dns.nextdns.io'
+            $ep.Ipv4DoH | Should -Be @('45.90.28.0', '45.90.30.0')
+            $ep.Ipv6Servers | Should -Be @('2a07:a8c0::a1:b2c3', '2a07:a8c1::a1:b2c3')
+
+            $nonHex = Get-KaanNextDnsEndpoints -ProfileId 'a1I2c3' -DeviceName ''
+            $nonHex.DoHUrl | Should -BeExactly 'https://dns.nextdns.io/a1I2c3'
+            $nonHex.DoTHostname | Should -BeExactly 'a1I2c3.dns.nextdns.io'
+            $nonHex.Ipv6Servers.Count | Should -Be 0
+        } finally {
+            [System.Threading.Thread]::CurrentThread.CurrentCulture = $savedCulture
+        }
+    }
+
+    It "lists profiles from /profiles via Get-KaanNextDnsProfiles and supports DryRun" {
+        Get-KaanNextDnsProfiles -DryRun | Should -BeNullOrEmpty
+
+        $env:KAANUTIL_NEXTDNS_API_KEY = 'dummy-test-key'
+        Mock Invoke-RestMethod {
+            [pscustomobject]@{ data = @([pscustomobject]@{ id = 'a1b2c3'; name = 'Default' }) }
+        }
+        $profiles = @(Get-KaanNextDnsProfiles)
+        $profiles.Count | Should -Be 1
+        $profiles[0].id | Should -BeExactly 'a1b2c3'
+    }
+
+    It "validates ProfileId and formats DryRun/Uninstall calls in Set-KaanNextDnsCliConfig" {
+        Mock Write-KaanUiLog { }
+        Set-KaanNextDnsCliConfig -ProfileId 'bad id!' -DryRun | Should -BeFalse
+        Set-KaanNextDnsCliConfig -ProfileId 'a1b2c3' -DryRun | Should -BeTrue
+        Should -Invoke Write-KaanUiLog -Times 1 -ParameterFilter {
+            $Message -match 'nextdns\.exe install -config a1b2c3 -auto-activate -report-client-info -cache-size 10MB -max-ttl 5s'
+        }
+        Set-KaanNextDnsCliConfig -Uninstall -DryRun | Should -BeTrue
+    }
 }

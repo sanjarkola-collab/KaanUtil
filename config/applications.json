@@ -3692,6 +3692,15 @@
     "foss": false,
     "link": "https://nextdns.io/"
   },
+  "nextdnscli": {
+    "category": "Utilities",
+    "content": "NextDNS CLI",
+    "description": "NextDNS resmi acik kaynakli komut satiri istemcisi ve yerel DoH/DoT proxy servisi (github.com/nextdns/nextdns); cihaz raporlama, onbellek ve profil yonetimi sunar.",
+    "winget": "NextDNS.NextDNS.CLI",
+    "choco": "na",
+    "foss": true,
+    "link": "https://github.com/nextdns/nextdns"
+  },
   "yogadns": {
     "category": "Utilities",
     "content": "YogaDNS",

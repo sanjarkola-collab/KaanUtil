@@ -178,7 +178,7 @@ Describe "Application catalog fallback glyphs for entries without shipped PNGs" 
             [StringComparer]::OrdinalIgnoreCase
         )
         $missingKeys = @($apps.PSObject.Properties | Where-Object { $_.Name -notlike '_*' -and -not $iconSet.Contains($_.Name) } | ForEach-Object { $_.Name })
-        foreach ($expected in @('opencode', 'syncthing', 'synctrayzor', 'fileconverter', 'pstools', 'nextdns', 'yogadns')) {
+        foreach ($expected in @('opencode', 'syncthing', 'synctrayzor', 'fileconverter', 'pstools', 'nextdns', 'nextdnscli', 'yogadns')) {
             $missingKeys | Should -Contain $expected
         }
 

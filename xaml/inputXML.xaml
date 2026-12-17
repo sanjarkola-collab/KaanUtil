@@ -15,6 +15,7 @@
     <WindowChrome.WindowChrome>
         <WindowChrome CaptionHeight="0" CornerRadius="10" GlassFrameThickness="0" UseAeroCaptionButtons="False"/>
     </WindowChrome.WindowChrome>
+    <!-- ===== SECTION: Window Resources & Themes ===== -->
     <Window.Resources>
         <SolidColorBrush x:Key="ButtonKaanConfigBackgroundColor" Color="#132D36"/>
         <SolidColorBrush x:Key="ButtonKaanConfigForegroundColor" Color="#3BC9DB"/>
@@ -2157,6 +2158,7 @@
                         </Border>
                     </StackPanel>
 
+        <!-- ===== SECTION: Main Layout & Tabs ===== -->
         <TabControl Name="WPFTabNav" Background="Transparent" Width="Auto" Height="Auto" BorderBrush="Transparent" BorderThickness="0" Grid.Row="1" Grid.Column="0" Padding="-1" Margin="4,4,4,0">
             <TabItem Header="Install" Visibility="Collapsed" Name="WPFTab1">
                 <Grid Background="Transparent" >

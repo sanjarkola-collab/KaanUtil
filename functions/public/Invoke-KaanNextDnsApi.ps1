@@ -839,3 +839,237 @@ function Set-KaanNextDnsListEntry {
     }
     return ($null -ne $res)
 }
+
+function Get-KaanNextDnsEndpoints {
+    <#
+    .SYNOPSIS
+        NextDNS profil kimligi ve cihaz adina gore resmi DoH, DoT/DoQ, IPv4 DoH ve IPv6 uc noktalarini hesaplar.
+    #>
+    [CmdletBinding()]
+    param(
+        [string]$ProfileId,
+        [string]$DeviceName,
+        [string]$ConfigPath
+    )
+
+    if ([string]::IsNullOrWhiteSpace($ProfileId) -or (-not $PSBoundParameters.ContainsKey('DeviceName') -and [string]::IsNullOrWhiteSpace($DeviceName))) {
+        $cfg = Get-KaanNextDnsConfig -ConfigPath $ConfigPath
+        if ([string]::IsNullOrWhiteSpace($ProfileId) -and $null -ne $cfg) {
+            $ProfileId = [string]$cfg.ProfileId
+        }
+        if (-not $PSBoundParameters.ContainsKey('DeviceName') -and [string]::IsNullOrWhiteSpace($DeviceName) -and $null -ne $cfg) {
+            $DeviceName = [string]$cfg.DeviceName
+        }
+    }
+
+    $cleanProfile = if ($null -ne $ProfileId) { $ProfileId.Trim() } else { '' }
+    if ([string]::IsNullOrWhiteSpace($cleanProfile) -or $cleanProfile -cnotmatch '^[A-Za-z0-9_-]{1,64}$') {
+        if (Get-Command -Name 'Write-KaanUiLog' -ErrorAction SilentlyContinue) {
+            Write-KaanUiLog -Level "WARN" -Component "NextDNS" -Message "NextDNS uc noktalari hesaplanamadi: gecerli Profil ID bulunamadi."
+        }
+        return $null
+    }
+
+    $cleanDev = if (-not [string]::IsNullOrWhiteSpace($DeviceName)) { ($DeviceName -replace '[\x00-\x1F\x7F]', '').Trim() } else { '' }
+    $dohUrl = if (-not [string]::IsNullOrWhiteSpace($cleanDev)) {
+        "https://dns.nextdns.io/$cleanProfile/$([Uri]::EscapeDataString($cleanDev))"
+    } else {
+        "https://dns.nextdns.io/$cleanProfile"
+    }
+
+    # Resmi NextDNS DoT/DoQ cihaz adlandirma kurali: bosluklar '--', yalniz [A-Za-z0-9-] korunur.
+    $dotLabel = if (-not [string]::IsNullOrWhiteSpace($cleanDev)) {
+        ((($cleanDev -replace '\s+', '--') -creplace '[^A-Za-z0-9-]', '').Trim('-'))
+    } else { '' }
+    $dotHost = if (-not [string]::IsNullOrWhiteSpace($dotLabel)) {
+        "$dotLabel-$cleanProfile.dns.nextdns.io"
+    } else {
+        "$cleanProfile.dns.nextdns.io"
+    }
+
+    $ipv6Servers = @()
+    if ($cleanProfile -cmatch '^[0-9a-fA-F]{1,32}$') {
+        $hextets = @()
+        $remaining = $cleanProfile.ToLowerInvariant()
+        while ($remaining.Length -gt 4) {
+            $hextets = @($remaining.Substring($remaining.Length - 4)) + $hextets
+            $remaining = $remaining.Substring(0, $remaining.Length - 4)
+        }
+        if ($remaining.Length -gt 0) { $hextets = @($remaining) + $hextets }
+        $joined = $hextets -join ':'
+        $ipv6Servers = @("2a07:a8c0::$joined", "2a07:a8c1::$joined")
+    }
+
+    return [pscustomobject]@{
+        ProfileId   = $cleanProfile
+        DeviceName  = $cleanDev
+        DoHUrl      = $dohUrl
+        DoTHostname = $dotHost
+        Ipv4DoH     = @('45.90.28.0', '45.90.30.0')
+        Ipv6Servers = $ipv6Servers
+    }
+}
+
+function Get-KaanNextDnsProfiles {
+    <#
+    .SYNOPSIS
+        NextDNS API uzerinden hesap profillerini listeler (salt okunur).
+    #>
+    [CmdletBinding()]
+    param(
+        [string]$ApiKey,
+        [switch]$DryRun
+    )
+
+    $syncRef = if (Test-Path 'variable:sync') { $sync } elseif (Test-Path 'variable:global:sync') { $global:sync } else { $null }
+    $isDryRun = [bool]$DryRun -or ($null -ne $syncRef -and ($syncRef -is [System.Collections.IDictionary]) -and $syncRef['DryRun'] -eq $true)
+    if ($isDryRun) {
+        if (Get-Command -Name 'Write-KaanUiLog' -ErrorAction SilentlyContinue) {
+            Write-KaanUiLog -Level "INFO" -Component "NextDNS" -Message "[DryRun] NextDNS API /profiles listesi sorgulanacak."
+        }
+        return @()
+    }
+
+    $res = Invoke-KaanNextDnsApi -Endpoint '/profiles' -Method 'GET' -ApiKey $ApiKey
+    if ($null -ne $res -and $null -ne $res.PSObject.Properties['data'] -and $null -ne $res.data) {
+        return @($res.data)
+    }
+    return @()
+}
+
+function Set-KaanNextDnsCliConfig {
+    <#
+    .SYNOPSIS
+        Kurulu NextDNS CLI (nextdns.exe) aracini resmi bayraklarla yapilandirir, durumunu denetler veya kaldirir.
+    #>
+    [CmdletBinding(SupportsShouldProcess = $true)]
+    [OutputType([bool])]
+    param(
+        [string]$ProfileId,
+        [ValidatePattern('(?-i)^[0-9]{1,4}(?:KB|MB|GB|B)$')][string]$CacheSize = '10MB',
+        [ValidatePattern('(?-i)^[0-9]{1,5}[smh]$')][string]$MaxTtl = '5s',
+        [switch]$NoReportClientInfo,
+        [switch]$DisableCache,
+        [switch]$Uninstall,
+        [switch]$StatusOnly,
+        [switch]$DryRun
+    )
+
+    $syncRef = if (Test-Path 'variable:sync') { $sync } elseif (Test-Path 'variable:global:sync') { $global:sync } else { $null }
+    $isDryRun = [bool]$DryRun -or ($null -ne $syncRef -and ($syncRef -is [System.Collections.IDictionary]) -and $syncRef['DryRun'] -eq $true)
+
+    $cliCmd = Get-Command -Name 'nextdns' -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+    $cliPath = if ($null -ne $cliCmd) { $cliCmd.Source } else { $null }
+    if ([string]::IsNullOrWhiteSpace($cliPath)) {
+        foreach ($candidate in @(
+            (Join-Path $env:ProgramFiles 'NextDNS\nextdns.exe'),
+            (Join-Path $env:LOCALAPPDATA 'Microsoft\WinGet\Links\nextdns.exe')
+        )) {
+            if (-not [string]::IsNullOrWhiteSpace($candidate) -and (Test-Path -LiteralPath $candidate -PathType Leaf)) {
+                $cliPath = $candidate
+                break
+            }
+        }
+    }
+
+    if ($StatusOnly) {
+        if ($isDryRun) {
+            if (Get-Command -Name 'Write-KaanUiLog' -ErrorAction SilentlyContinue) {
+                Write-KaanUiLog -Level "INFO" -Component "NextDNS" -Message "[DryRun] nextdns.exe status calistirilacak."
+            }
+            return $true
+        }
+        if ([string]::IsNullOrWhiteSpace($cliPath)) {
+            if (Get-Command -Name 'Write-KaanUiLog' -ErrorAction SilentlyContinue) {
+                Write-KaanUiLog -Level "WARN" -Component "NextDNS" -Message "NextDNS CLI (nextdns.exe) kurulu degil. Uygulamalar sekmesinden 'NextDNS CLI' kurabilirsiniz."
+            }
+            return $false
+        }
+        $statusOut = & $cliPath status 2>&1
+        $statusExit = $LASTEXITCODE
+        if (Get-Command -Name 'Write-KaanUiLog' -ErrorAction SilentlyContinue) {
+            Write-KaanUiLog -Level "INFO" -Component "NextDNS" -Message ("NextDNS CLI durum: " + (($statusOut | Out-String).Trim()))
+        }
+        return ($statusExit -eq 0)
+    }
+
+    if ($Uninstall) {
+        if ($isDryRun) {
+            if (Get-Command -Name 'Write-KaanUiLog' -ErrorAction SilentlyContinue) {
+                Write-KaanUiLog -Level "INFO" -Component "NextDNS" -Message "[DryRun] nextdns.exe deactivate && nextdns.exe uninstall calistirilacak."
+            }
+            return $true
+        }
+        if (-not $PSCmdlet.ShouldProcess('NextDNS CLI', 'Devre disi birak ve kaldir')) {
+            return $false
+        }
+        if ([string]::IsNullOrWhiteSpace($cliPath)) {
+            if (Get-Command -Name 'Write-KaanUiLog' -ErrorAction SilentlyContinue) {
+                Write-KaanUiLog -Level "WARN" -Component "NextDNS" -Message "NextDNS CLI (nextdns.exe) bulunamadi."
+            }
+            return $false
+        }
+        $null = & $cliPath deactivate 2>&1
+        $null = & $cliPath uninstall 2>&1
+        $uExit = $LASTEXITCODE
+        if (Get-Command -Name 'Write-KaanUiLog' -ErrorAction SilentlyContinue) {
+            Write-KaanUiLog -Level $(if ($uExit -eq 0) { 'SUCCESS' } else { 'WARN' }) -Component "NextDNS" -Message "NextDNS CLI kaldirma tamamlandi (cikis kodu: $uExit)."
+        }
+        return ($uExit -eq 0)
+    }
+
+    if ([string]::IsNullOrWhiteSpace($ProfileId)) {
+        $ProfileId = (Get-KaanNextDnsConfig).ProfileId
+    }
+    $cleanProfile = if ($null -ne $ProfileId) { $ProfileId.Trim() } else { '' }
+    if ([string]::IsNullOrWhiteSpace($cleanProfile) -or $cleanProfile -cnotmatch '^[A-Za-z0-9_-]{1,64}$') {
+        if (Get-Command -Name 'Write-KaanUiLog' -ErrorAction SilentlyContinue) {
+            Write-KaanUiLog -Level "WARN" -Component "NextDNS" -Message "Gecersiz veya eksik NextDNS Profil ID: '$ProfileId'."
+        }
+        return $false
+    }
+
+    $cliArgs = New-Object System.Collections.Generic.List[string]
+    $cliArgs.Add('install')
+    $cliArgs.Add('-config')
+    $cliArgs.Add($cleanProfile)
+    $cliArgs.Add('-auto-activate')
+    if (-not $NoReportClientInfo) {
+        $cliArgs.Add('-report-client-info')
+    }
+    if (-not $DisableCache) {
+        $cliArgs.Add('-cache-size')
+        $cliArgs.Add($CacheSize)
+        $cliArgs.Add('-max-ttl')
+        $cliArgs.Add($MaxTtl)
+    }
+
+    if ($isDryRun) {
+        if (Get-Command -Name 'Write-KaanUiLog' -ErrorAction SilentlyContinue) {
+            Write-KaanUiLog -Level "INFO" -Component "NextDNS" -Message ("[DryRun] nextdns.exe " + ($cliArgs -join ' '))
+        }
+        return $true
+    }
+
+    if (-not $PSCmdlet.ShouldProcess("NextDNS CLI ($cleanProfile)", "NextDNS CLI servisini yapilandir ve etkinlestir")) {
+        return $false
+    }
+
+    if ([string]::IsNullOrWhiteSpace($cliPath)) {
+        if (Get-Command -Name 'Write-KaanUiLog' -ErrorAction SilentlyContinue) {
+            Write-KaanUiLog -Level "WARN" -Component "NextDNS" -Message "NextDNS CLI (nextdns.exe) bulunamadi. Lutfen Uygulamalar sekmesinden 'NextDNS CLI' (NextDNS.NextDNS.CLI) kurun."
+        }
+        return $false
+    }
+
+    $null = & $cliPath @($cliArgs.ToArray()) 2>&1
+    $cliExit = $LASTEXITCODE
+    if (Get-Command -Name 'Write-KaanUiLog' -ErrorAction SilentlyContinue) {
+        if ($cliExit -eq 0) {
+            Write-KaanUiLog -Level "SUCCESS" -Component "NextDNS" -Message "NextDNS CLI '$cleanProfile' profili ile yapilandirildi ve etkinlestirildi."
+        } else {
+            Write-KaanUiLog -Level "ERROR" -Component "NextDNS" -Message "NextDNS CLI yapilandirilamadi (cikis kodu: $cliExit)."
+        }
+    }
+    return ($cliExit -eq 0)
+}
