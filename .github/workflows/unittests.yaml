@@ -35,11 +35,31 @@ jobs:
         } else {
             Write-Host "PSScriptAnalyzer found no diagnostics."
         }
-        # Warnings and information stay advisory (accepted convention warnings, see lint/PSScriptAnalyser.ps1);
-        # an error-severity diagnostic or a script that does not parse fails the job.
+        # Warnings stay advisory up to the ratchet ceiling; errors, parse errors,
+        # high-signal security/hygiene rules, or warning regressions fail the job.
         $blocking = @($results | Where-Object { [string]$_.Severity -in @('Error', 'ParseError') })
         if ($blocking.Count -gt 0) {
             Write-Host "::error::PSScriptAnalyzer reported $($blocking.Count) error-severity diagnostic(s)."
+            exit 1
+        }
+        $highRules = @(
+            'PSAvoidUsingEmptyCatchBlock',
+            'PSAvoidUsingInvokeExpression',
+            'PSAvoidUsingPlainTextForPassword',
+            'PSAvoidUsingConvertToSecureStringWithPlainText',
+            'PSAvoidDefaultValueSwitchParameter'
+        )
+        $highFindings = @($results | Where-Object { $_.RuleName -in $highRules })
+        if ($highFindings.Count -gt 0) {
+            $highFindings | Format-Table RuleName, Severity, ScriptName, Line, Message -AutoSize | Out-String -Width 4096 | Write-Host
+            Write-Host "::error::PSScriptAnalyzer reported $($highFindings.Count) high-signal diagnostic(s)."
+            exit 1
+        }
+        $warningCeiling = 2990
+        $warningCount = @($results | Where-Object { [string]$_.Severity -eq 'Warning' }).Count
+        Write-Host "PSScriptAnalyzer summary: Error=0 HighSignal=0 Warnings=$warningCount (ceiling=$warningCeiling)"
+        if ($warningCount -gt $warningCeiling) {
+            Write-Host "::error::PSScriptAnalyzer warning count ($warningCount) exceeded ratchet ceiling ($warningCeiling)."
             exit 1
         }
       shell: pwsh
