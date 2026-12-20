@@ -243,6 +243,7 @@ function Invoke-KaanCrysisConfigAction {
             "UninstallSysmon" { Uninstall-KaanSysmon -DryRun:$isDryRun }
             "ResetWallpaper" { Reset-KaanWallpaper -DryRun:$isDryRun }
             "UnregisterVpnGuard" { Unregister-KaanVpnGuard -DryRun:$isDryRun }
+            "UninstallNextDnsCli" { Set-KaanNextDnsCliConfig -Uninstall -DryRun:$isDryRun }
         }
         if (Test-KaanActionFailed $undoResult) {
             Write-KaanUiLog -Level "WARN" -Component "CrysisConfig" -Message "Geri alma basarisiz veya uyarili sonuc bildirdi: $ActionKey"
@@ -263,6 +264,7 @@ function Invoke-KaanCrysisConfigAction {
         # DoHPolicy=3 yalniz acik siki anahtarlarda; -StrictNoLeak onceki DNS durumunu da kaydeder.
         "WPFCrysisNextDnsStrict" { Set-KaanNextDnsDoH -DoHPolicy 3 -Provider "NextDNS" -AllowFallbackToUdp $false -StrictNoLeak -DryRun:$isDryRun }
         "WPFCrysisPurgeNonNextDns" { Clear-KaanNonNextDns -DryRun:$isDryRun }
+        "WPFCrysisNextDnsCli" { Set-KaanNextDnsCliConfig -DryRun:$isDryRun }
         "WPFConfigureNextDnsApi" { Show-KaanNextDnsConfigDialog -DryRun:$isDryRun }
         "WPFRunNextDnsDiagnostics" {
             if ($isDryRun) {
@@ -271,10 +273,40 @@ function Invoke-KaanCrysisConfigAction {
             } else {
                 $conn = Test-KaanNextDnsConnection
                 $cfg = Get-KaanNextDnsConfig
+                $endpoints = if (-not [string]::IsNullOrWhiteSpace([string]$cfg.ProfileId) -and (Get-Command -Name 'Get-KaanNextDnsEndpoints' -ErrorAction SilentlyContinue)) {
+                    Get-KaanNextDnsEndpoints -ProfileId $cfg.ProfileId -DeviceName $cfg.DeviceName
+                } else {
+                    $null
+                }
                 $apiSummary = if ($cfg.HasApiKey -and -not [string]::IsNullOrWhiteSpace([string]$cfg.ProfileId)) {
                     Get-KaanNextDnsProfileSummary -ProfileId $cfg.ProfileId
                 } else {
                     $null
+                }
+
+                $cliCmd = Get-Command -Name 'nextdns' -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+                $cliPath = if ($null -ne $cliCmd) { $cliCmd.Source } else { $null }
+                if ([string]::IsNullOrWhiteSpace($cliPath)) {
+                    foreach ($candidate in @(
+                        (Join-Path $env:ProgramFiles 'NextDNS\nextdns.exe'),
+                        (Join-Path $env:LOCALAPPDATA 'Microsoft\WinGet\Links\nextdns.exe')
+                    )) {
+                        if (-not [string]::IsNullOrWhiteSpace($candidate) -and (Test-Path -LiteralPath $candidate -PathType Leaf)) {
+                            $cliPath = $candidate
+                            break
+                        }
+                    }
+                }
+                $cliInstalled = -not [string]::IsNullOrWhiteSpace($cliPath)
+                $cliStatus = if ($cliInstalled) {
+                    try {
+                        $rawCli = (& $cliPath status 2>&1 | Out-String).Trim()
+                        if ([string]::IsNullOrWhiteSpace($rawCli)) { 'kurulu' } else { $rawCli }
+                    } catch {
+                        'durum okunamadi'
+                    }
+                } else {
+                    'Kurulu degil'
                 }
 
                 $lines = [System.Collections.Generic.List[string]]::new()
@@ -283,6 +315,16 @@ function Invoke-KaanCrysisConfigAction {
                 $lines.Add("Profil         : $(if ($conn.Profile) { $conn.Profile } else { '-' })")
                 $lines.Add("Sunucu / PoP   : $(if ($conn.Server) { $conn.Server } else { '-' }) (Anycast: $($conn.Anycast))")
                 $lines.Add("Tarayici DoH   : $($conn.BrowserDohPolicyCount) ilke")
+                $lines.Add("NextDNS CLI    : $cliStatus")
+                if ($null -ne $endpoints) {
+                    $lines.Add("")
+                    $lines.Add("--- Resmi Uc Noktalar ---")
+                    $lines.Add("DoH            : $($endpoints.DoHUrl)")
+                    $lines.Add("DoT / DoQ      : $($endpoints.DoTHostname)")
+                    if (@($endpoints.Ipv6Servers).Count -gt 0) {
+                        $lines.Add("IPv6           : $(@($endpoints.Ipv6Servers) -join ', ')")
+                    }
+                }
                 if ($null -ne $apiSummary) {
                     $lines.Add("")
                     $lines.Add("--- Son 24 Saat API Ozeti ($($apiSummary.ProfileName)) ---")
@@ -303,14 +345,17 @@ function Invoke-KaanCrysisConfigAction {
                 }
 
                 $reportText = $lines -join "`r`n"
-                Write-KaanUiLog -Level $(if (@($conn.Warnings).Count -gt 0) { "WARN" } else { "SUCCESS" }) -Component "NextDNS" -Message ("NextDNS Teshis -> Status=$($conn.Status), Protocol=$($conn.Protocol), Profile=$($conn.Profile)")
+                Write-KaanUiLog -Level $(if (@($conn.Warnings).Count -gt 0) { "WARN" } else { "SUCCESS" }) -Component "NextDNS" -Message ("NextDNS Teshis -> Status=$($conn.Status), Protocol=$($conn.Protocol), Profile=$($conn.Profile), CLI=$cliStatus")
                 if ($hasForm) {
                     $icon = if (@($conn.Warnings).Count -gt 0) { "Warning" } else { "Information" }
-                    Show-WinUtilMessage -Message $reportText -Title "NextDNS Canli Durum & API Analitigi" -Button "OK" -Icon $icon | Out-Null
+                    Show-WinUtilMessage -Message $reportText -Title "NextDNS Canli Durum & API Analitiği" -Button "OK" -Icon $icon | Out-Null
                 }
                 [pscustomobject]@{
-                    Connection = $conn
-                    ApiSummary = $apiSummary
+                    Connection   = $conn
+                    ApiSummary   = $apiSummary
+                    Endpoints    = $endpoints
+                    CliInstalled = $cliInstalled
+                    CliStatus    = $cliStatus
                 }
             }
         }

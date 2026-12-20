@@ -37,7 +37,8 @@ BeforeAll {
         param($ServerAddress, $ErrorAction)
     }
     function Remove-DnsClientDohServerAddress {
-        param($ServerAddress, $Confirm, $ErrorAction)
+        [CmdletBinding(SupportsShouldProcess = $true)]
+        param($ServerAddress)
     }
     function Clear-DnsClientCache { }
 

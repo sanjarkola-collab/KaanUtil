@@ -365,6 +365,32 @@ Describe "Cloudflare DoH undo" {
         Should -Invoke Reset-KaanDnsDhcp -Times 1 -Exactly
         Should -Invoke Restore-KaanDnsState -Times 0 -Exactly
     }
+
+    It "routes WPFCrysisNextDnsCli apply and -Undo to Set-KaanNextDnsCliConfig" {
+        function Set-KaanNextDnsCliConfig { param([string]$ProfileId, [switch]$Uninstall, [switch]$DryRun) $null = $ProfileId, $Uninstall, $DryRun; $true }
+        Mock Set-KaanNextDnsCliConfig { $true }
+
+        Get-KaanCrysisConfigUndoKind -ActionKey 'WPFCrysisNextDnsCli' | Should -Be 'UninstallNextDnsCli'
+        Invoke-KaanCrysisConfigAction -ActionKey 'WPFCrysisNextDnsCli' | Should -BeTrue
+        Should -Invoke Set-KaanNextDnsCliConfig -Times 1 -Exactly -ParameterFilter { -not $Uninstall }
+
+        Invoke-KaanCrysisConfigAction -ActionKey 'WPFCrysisNextDnsCli' -Undo | Should -BeTrue
+        Should -Invoke Set-KaanNextDnsCliConfig -Times 1 -Exactly -ParameterFilter { $Uninstall -eq $true }
+    }
+
+    It "includes computed official endpoints and CLI status in WPFRunNextDnsDiagnostics" {
+        function Test-KaanNextDnsConnection { [pscustomobject]@{ Status = 'ok'; Protocol = 'DOH'; Profile = 'a1b2c3'; Server = 'ist-1'; Anycast = $true; BrowserDohPolicyCount = 0; Warnings = @() } }
+        function Get-KaanNextDnsConfig { [pscustomobject]@{ ProfileId = 'a1b2c3'; DeviceName = 'LabPC'; HasApiKey = $false } }
+        function Get-KaanNextDnsEndpoints { param([string]$ProfileId, [string]$DeviceName) $null = $ProfileId, $DeviceName; [pscustomobject]@{ DoHUrl = 'https://dns.nextdns.io/a1b2c3/LabPC'; DoTHostname = 'LabPC-a1b2c3.dns.nextdns.io'; Ipv6Servers = @('2a07:a8c0::a1:b2c3') } }
+        function Get-KaanNextDnsProfileSummary { param([string]$ProfileId) $null = $ProfileId; $null }
+        Mock Write-KaanUiLog { }
+
+        $diag = Invoke-KaanCrysisConfigAction -ActionKey 'WPFRunNextDnsDiagnostics'
+        $diag.Connection.Status | Should -Be 'ok'
+        $diag.Endpoints.DoHUrl | Should -BeExactly 'https://dns.nextdns.io/a1b2c3/LabPC'
+        $diag.PSObject.Properties.Name | Should -Contain 'CliInstalled'
+        $diag.PSObject.Properties.Name | Should -Contain 'CliStatus'
+    }
 }
 
 Describe "GoodbyeDPI removal result" {
@@ -1218,5 +1244,22 @@ Describe "CrysisTweaks text keeps its Turkish characters" {
         $entry.Risk | Should -Be 'caution'
         @($entry.Tags) | Should -Contain 'Reversible'
         @($entry.Tags) | Should -Not -Contain 'Irreversible'
+    }
+
+    It "ships December 2026 Win11Debloat Explorer preloading, Edge startup boost, and AI policies" {
+        $config = Get-Content -LiteralPath (Join-Path $script:repoRoot "config\crysistweaks.json") -Raw -Encoding UTF8 | ConvertFrom-Json
+        $config.WPFTweaksDisableExplorerPreloading | Should -Not -BeNullOrEmpty
+        $config.WPFTweaksDisableExplorerPreloading.MinBuild | Should -Be 26100
+        $config.WPFTweaksDisableExplorerPreloading.registry[0].Name | Should -BeExactly 'ShouldPrelaunchFileExplorer'
+        $config.WPFTweaksDisableEdgeStartupBoost | Should -Not -BeNullOrEmpty
+        @($config.WPFTweaksDisableEdgeStartupBoost.registry | ForEach-Object Name) | Should -Contain 'StartupBoostEnabled'
+        @($config.WPFTweaksDisableEdgeStartupBoost.registry | ForEach-Object Name) | Should -Contain 'BackgroundModeEnabled'
+
+        . (Join-Path $script:repoRoot "functions\public\Invoke-KaanAiDebloat.ps1")
+        $aiValues = @(Invoke-KaanAiDebloat -ValuesOnly)
+        $aiNames = @($aiValues | ForEach-Object { $_.Name })
+        foreach ($expected in @('RecallPin', 'CopilotPWAPin', 'TaskbarCompanion', 'ShowCopilotNudges', '{CB3B0003-8088-4EDE-8769-8B354AB2FF8C}', 'Microsoft365CopilotChatIconEnabled', 'BuiltInAIAPIsEnabled', 'AIGenThemesEnabled', 'ShareBrowsingHistoryWithCopilotSearchAllowed')) {
+            $aiNames | Should -Contain $expected
+        }
     }
 }

@@ -27,12 +27,13 @@
     [CmdletBinding()]
     param(
         [switch]$DeepScriptScan,
-        [switch]$AuditShortcuts = $true,
+        [switch]$AuditShortcuts,
         [switch]$Harden,
         [switch]$Undo,
         [switch]$DryRun
     )
 
+    $doAuditShortcuts = if ($PSBoundParameters.ContainsKey('AuditShortcuts')) { [bool]$AuditShortcuts } else { $true }
     $isDryRun = $DryRun -or ($null -ne $sync -and $sync.DryRun -eq $true)
 
     if ($Undo) {
@@ -124,7 +125,7 @@
     }
 
     # 2. Kisayol Arguman Enjeksiyon Denetimi
-    if ($AuditShortcuts) {
+    if ($doAuditShortcuts) {
         $shortcutLocations = @(
             [Environment]::GetFolderPath([Environment+SpecialFolder]::Desktop),
             # CommonDesktopDirectory: "CommonDesktop" is no SpecialFolder value, it gave $null and

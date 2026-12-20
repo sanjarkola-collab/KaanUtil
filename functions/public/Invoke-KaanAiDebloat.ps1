@@ -28,13 +28,18 @@
     #>
     [CmdletBinding()]
     param(
-        [switch]$DisableRecall = $true,
-        [switch]$DisableCopilot = $true,
-        [switch]$DisableAppAi = $true,
-        [switch]$DisableOfgbAds = $true,
+        [switch]$DisableRecall,
+        [switch]$DisableCopilot,
+        [switch]$DisableAppAi,
+        [switch]$DisableOfgbAds,
         [switch]$ValuesOnly,
         [switch]$DryRun
     )
+
+    $doDisableRecall = if ($PSBoundParameters.ContainsKey('DisableRecall')) { [bool]$DisableRecall } else { $true }
+    $doDisableCopilot = if ($PSBoundParameters.ContainsKey('DisableCopilot')) { [bool]$DisableCopilot } else { $true }
+    $doDisableAppAi = if ($PSBoundParameters.ContainsKey('DisableAppAi')) { [bool]$DisableAppAi } else { $true }
+    $doDisableOfgbAds = if ($PSBoundParameters.ContainsKey('DisableOfgbAds')) { [bool]$DisableOfgbAds } else { $true }
 
     $isDryRun = $DryRun -or ($null -ne $sync -and $sync.DryRun -eq $true)
     if (-not $ValuesOnly) {
@@ -45,7 +50,7 @@
     $sections = New-Object System.Collections.Generic.List[string]
 
     # 1. Windows AI & Recall (Snapshot kaydı ve veri analizi engeli)
-    if ($DisableRecall) {
+    if ($doDisableRecall) {
         foreach ($p in @(
                 "HKCU:\Software\Policies\Microsoft\Windows\WindowsAI",
                 "HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsAI")) {
@@ -54,19 +59,24 @@
         }
         $values.Add(@{ Path = "HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsAI"; Name = "AllowRecallEnablement";  Type = "DWord"; Value = 0 })
         $values.Add(@{ Path = "HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsAI"; Name = "TurnOffSavingSnapshots"; Type = "DWord"; Value = 1 })
+        $values.Add(@{ Path = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced"; Name = "RecallPin"; Type = "DWord"; Value = 0 })
         $sections.Add("Windows AI Recall ve Click-to-Do")
     }
 
     # 2. Windows Copilot
-    if ($DisableCopilot) {
+    if ($doDisableCopilot) {
         $values.Add(@{ Path = "HKCU:\Software\Policies\Microsoft\Windows\WindowsCopilot"; Name = "TurnOffWindowsCopilot"; Type = "DWord"; Value = 1 })
         $values.Add(@{ Path = "HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsCopilot"; Name = "TurnOffWindowsCopilot"; Type = "DWord"; Value = 1 })
         $values.Add(@{ Path = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced"; Name = "ShowCopilotButton"; Type = "DWord"; Value = 0 })
+        $values.Add(@{ Path = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced"; Name = "CopilotPWAPin"; Type = "DWord"; Value = 0 })
+        $values.Add(@{ Path = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced"; Name = "TaskbarCompanion"; Type = "DWord"; Value = 0 })
+        $values.Add(@{ Path = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced"; Name = "ShowCopilotNudges"; Type = "DWord"; Value = 0 })
+        $values.Add(@{ Path = "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Shell Extensions\Blocked"; Name = "{CB3B0003-8088-4EDE-8769-8B354AB2FF8C}"; Type = "String"; Value = "" })
         $sections.Add("Windows Copilot")
     }
 
     # 3. Paint, Notepad ve Edge AI Özellikleri
-    if ($DisableAppAi) {
+    if ($doDisableAppAi) {
         $paintPath = "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\Paint"
         foreach ($name in @("DisableCocreator", "DisableGenerativeFill", "DisableImageCreator", "DisableGenerativeErase", "DisableRemoveBackground")) {
             $values.Add(@{ Path = $paintPath; Name = $name; Type = "DWord"; Value = 1 })
@@ -76,16 +86,21 @@
         $edgePath = "HKLM:\SOFTWARE\Policies\Microsoft\Edge"
         $values.Add(@{ Path = $edgePath; Name = "CopilotCDPPageContext";               Type = "DWord"; Value = 0 })
         $values.Add(@{ Path = $edgePath; Name = "CopilotPageContext";                  Type = "DWord"; Value = 0 })
+        $values.Add(@{ Path = $edgePath; Name = "EdgeEntraCopilotPageContext";         Type = "DWord"; Value = 0 })
         $values.Add(@{ Path = $edgePath; Name = "HubsSidebarEnabled";                  Type = "DWord"; Value = 0 })
+        $values.Add(@{ Path = $edgePath; Name = "Microsoft365CopilotChatIconEnabled";  Type = "DWord"; Value = 0 })
         $values.Add(@{ Path = $edgePath; Name = "EdgeHistoryAISearchEnabled";          Type = "DWord"; Value = 0 })
         $values.Add(@{ Path = $edgePath; Name = "ComposeInlineEnabled";                Type = "DWord"; Value = 0 })
         $values.Add(@{ Path = $edgePath; Name = "GenAILocalFoundationalModelSettings"; Type = "DWord"; Value = 1 })
         $values.Add(@{ Path = $edgePath; Name = "NewTabPageBingChatEnabled";           Type = "DWord"; Value = 0 })
+        $values.Add(@{ Path = $edgePath; Name = "BuiltInAIAPIsEnabled";                Type = "DWord"; Value = 0 })
+        $values.Add(@{ Path = $edgePath; Name = "AIGenThemesEnabled";                  Type = "DWord"; Value = 0 })
+        $values.Add(@{ Path = $edgePath; Name = "ShareBrowsingHistoryWithCopilotSearchAllowed"; Type = "DWord"; Value = 0 })
         $sections.Add("Paint, Notepad ve Edge AI")
     }
 
     # 4. OFGB Windows 11 Reklam ve Öneri Temizliği
-    if ($DisableOfgbAds) {
+    if ($doDisableOfgbAds) {
         $adv = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced"
         $values.Add(@{ Path = $adv; Name = "ShowSyncProviderNotifications"; Type = "DWord"; Value = 0 })
         $values.Add(@{ Path = $adv; Name = "Start_IrisRecommendations";     Type = "DWord"; Value = 0 })

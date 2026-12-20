@@ -10,8 +10,9 @@
  *                                elevates itself, which the compiled script cannot do when piped
  *   GET /KaanUtil.ps1            the latest release's compiled script, byte for byte and streamed;
  *                                X-KaanUtil-SHA256 carries the release's expected SHA-256
+ *   GET /KaanUtil_Release.zip    the latest release's portable ZIP archive, byte for byte and streamed
  *   GET /release-checksums.txt   the latest release's SHA-256 list
- *   GET /tag/<tag>/...           the same three for one release
+ *   GET /tag/<tag>/...           the same four for one release
  *   GET /health                  "ok", without calling GitHub
  *
  * With the ACCESS_KEY secret set, every path must start with /k/<ACCESS_KEY>; anything else is 404.
@@ -22,6 +23,7 @@ const GITHUB_API = 'https://api.github.com';
 const USER_AGENT = 'kaanutil-distribution-worker';
 const SCRIPT_ASSET = 'KaanUtil.ps1';
 const CHECKSUM_ASSET = 'release-checksums.txt';
+const ZIP_ASSET = 'KaanUtil_Release.zip';
 const CACHE_SECONDS = 300;
 const NAME_PATTERN = /^[A-Za-z0-9._-]{1,100}$/;
 const TAG_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,100}$/;
@@ -104,6 +106,8 @@ async function handle(request, env, ctx) {
     kind = 'script';
   } else if (path === `/${CHECKSUM_ASSET}`) {
     kind = 'checksums';
+  } else if (path === `/${ZIP_ASSET}`) {
+    kind = 'zip';
   } else {
     return notFound();
   }
@@ -178,6 +182,27 @@ async function assetResponse(config, tag, kind) {
     : `/repos/${config.owner}/${config.repo}/releases/latest`;
   const release = await (await github(config, releasePath, 'application/vnd.github+json')).json();
   const assets = Array.isArray(release.assets) ? release.assets : [];
+  const version = String(release.tag_name || '');
+  const versionHeader = TAG_PATTERN.test(version) ? { 'X-KaanUtil-Version': version } : {};
+
+  if (kind === 'zip') {
+    const zipAsset = assets.find((asset) => asset.name === ZIP_ASSET);
+    if (!zipAsset) {
+      throw new UpstreamError(404, `release ${release.tag_name} has no ${ZIP_ASSET}`);
+    }
+    const zipBody = await downloadAsset(config, zipAsset);
+    return new Response(zipBody, {
+      status: 200,
+      headers: {
+        'Content-Type': 'application/zip',
+        'Content-Disposition': `attachment; filename="${ZIP_ASSET}"`,
+        'X-Content-Type-Options': 'nosniff',
+        ...versionHeader,
+        ...cacheHeaders(),
+      },
+    });
+  }
+
   const scriptAsset = assets.find((asset) => asset.name === SCRIPT_ASSET);
   const checksumAsset = assets.find((asset) => asset.name === CHECKSUM_ASSET);
   if (!scriptAsset || !checksumAsset) {
@@ -185,8 +210,6 @@ async function assetResponse(config, tag, kind) {
   }
 
   const checksumText = await new Response(await downloadAsset(config, checksumAsset)).text();
-  const version = String(release.tag_name || '');
-  const versionHeader = TAG_PATTERN.test(version) ? { 'X-KaanUtil-Version': version } : {};
   if (kind === 'checksums') {
     return textResponse(200, checksumText, { ...cacheHeaders(), ...versionHeader });
   }

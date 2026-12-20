@@ -153,7 +153,61 @@
     $hasSysProfileFn = Test-Path -LiteralPath 'Function:\Get-KaanSystemProfile'
     $hasCompatFn = Test-Path -LiteralPath 'Function:\Test-KaanTweakOsCompatibility'
     $hasCurrentStateFn = Test-Path -LiteralPath 'Function:\Get-KaanTweakCurrentState'
-    $uiSysProfile = if ($needsSysProfile -and $hasSysProfileFn) {
+    $hasCachedProfile = ($null -ne $sync -and ($sync -is [System.Collections.IDictionary]) -and $null -ne $sync['KaanSystemProfileCache'])
+    $usedFastProfileFallback = $false
+    $uiSysProfile = if ($needsSysProfile -and $hasCachedProfile) {
+        $sync['KaanSystemProfileCache']
+    } elseif ($needsSysProfile -and $Yield) {
+        # Yielding UI build must never block on cold WMI/CIM + powercfg; use a fast registry-only snapshot
+        # and re-evaluate hardware/power-conditional entries asynchronously once the worker warms the cache.
+        $usedFastProfileFallback = $true
+        $fbBuild = 0
+        $fbEditionId = ''
+        $fbProductName = ''
+        try {
+            $fbCv = Get-ItemProperty -LiteralPath 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion' -ErrorAction SilentlyContinue
+            if ($null -ne $fbCv) {
+                if ($null -ne $fbCv.PSObject.Properties['CurrentBuildNumber']) { [void][int]::TryParse([string]$fbCv.CurrentBuildNumber, [ref]$fbBuild) }
+                if ($null -ne $fbCv.PSObject.Properties['EditionID']) { $fbEditionId = [string]$fbCv.EditionID }
+                if ($null -ne $fbCv.PSObject.Properties['ProductName']) { $fbProductName = [string]$fbCv.ProductName }
+            }
+        } catch { $null = $_ }
+        if ($fbBuild -le 0) {
+            try { $fbBuild = [int][Environment]::OSVersion.Version.Build } catch { $fbBuild = 0 }
+        }
+        $fbEditionCategory = 'Unknown'
+        $fbEditionCheck = if (-not [string]::IsNullOrWhiteSpace($fbEditionId)) { $fbEditionId.Trim() } else { $fbProductName.Trim() }
+        if (-not [string]::IsNullOrWhiteSpace($fbEditionCheck)) {
+            $fbRxOpts = [System.Text.RegularExpressions.RegexOptions]::IgnoreCase -bor [System.Text.RegularExpressions.RegexOptions]::CultureInvariant
+            if ([regex]::IsMatch($fbEditionCheck, '^(EnterpriseS|EnterpriseSN|IoTEnterpriseS|IoTEnterpriseSN)|LTSC|LTSB', $fbRxOpts)) { $fbEditionCategory = 'LTSC' }
+            elseif ([regex]::IsMatch($fbEditionCheck, '^(Core|Home)|\bHome\b', $fbRxOpts)) { $fbEditionCategory = 'Home' }
+            elseif ([regex]::IsMatch($fbEditionCheck, '^(Education|EducationN)|\bEducation\b', $fbRxOpts)) { $fbEditionCategory = 'Education' }
+            elseif ([regex]::IsMatch($fbEditionCheck, '^(Professional|Pro)|\bPro\b', $fbRxOpts)) { $fbEditionCategory = 'Pro' }
+            elseif ([regex]::IsMatch($fbEditionCheck, '^(Enterprise|IoTEnterprise|Server)|\bEnterprise\b', $fbRxOpts)) { $fbEditionCategory = 'Enterprise' }
+        }
+        $fbCpuVendor = 'Unknown'
+        try {
+            $fbCpuReg = Get-ItemProperty -LiteralPath 'HKLM:\HARDWARE\DESCRIPTION\System\CentralProcessor\0' -ErrorAction SilentlyContinue
+            $fbVendorId = if ($null -ne $fbCpuReg -and $null -ne $fbCpuReg.PSObject.Properties['VendorIdentifier']) { ([string]$fbCpuReg.VendorIdentifier).Trim() } else { '' }
+            $fbRxOpts = [System.Text.RegularExpressions.RegexOptions]::IgnoreCase -bor [System.Text.RegularExpressions.RegexOptions]::CultureInvariant
+            if ([regex]::IsMatch($fbVendorId, 'AuthenticAMD', $fbRxOpts)) { $fbCpuVendor = 'AMD' }
+            elseif ([regex]::IsMatch($fbVendorId, 'GenuineIntel', $fbRxOpts)) { $fbCpuVendor = 'Intel' }
+            elseif ([regex]::IsMatch($fbVendorId, 'QCOM|Qualcomm', $fbRxOpts)) { $fbCpuVendor = 'Qualcomm' }
+        } catch { $null = $_ }
+        [PSCustomObject]@{
+            OS = [PSCustomObject]@{
+                IsWin10         = ($fbBuild -gt 0 -and $fbBuild -lt 22000)
+                IsWin11         = ($fbBuild -ge 22000)
+                BuildNumber     = $fbBuild
+                EditionId       = $fbEditionId
+                EditionCategory = $fbEditionCategory
+            }
+            CPU     = [PSCustomObject]@{ Vendor = $fbCpuVendor; Name = ''; IsIntelHybrid = $false; IsNonHtHybrid = $false; IsAmdX3d = $false; IsAmdX3dDualCcd = $false; HasAmd3dVCacheDriver = $false }
+            GPUs    = @()
+            Chassis = [PSCustomObject]@{ DeviceKind = 'Unknown'; ChassisTypes = [int[]]@(); HasBattery = $false; SupportsS0ModernStandby = $null; SupportsS3Sleep = $null; OemVendor = 'Unknown' }
+            Memory  = [PSCustomObject]@{ TotalGB = 0 }
+        }
+    } elseif ($needsSysProfile -and $hasSysProfileFn) {
         try { Get-KaanSystemProfile } catch { $null }
     } else { $null }
     $tweakStatePrefetch = if ($targetGridName -eq "tweakspanel" -and $null -ne $sync -and ($sync -is [System.Collections.IDictionary]) -and $sync['ToggleStatusPrefetch'] -is [System.Collections.IDictionary] -and $sync['ToggleStatusPrefetch']['__TweakCurrentStates'] -is [System.Collections.IDictionary]) {
@@ -664,11 +718,7 @@
                     }
                 }
 
-                $hasCompatCondition = (
-                    $null -ne $entryInfo.MinBuild -or
-                    $null -ne $entryInfo.MaxBuild -or
-                    $null -ne $entryInfo.SupportedEditions -or
-                    $null -ne $entryInfo.ExcludedEditions -or
+                $hasHwCompatCondition = (
                     $null -ne $entryInfo.RequiredChassis -or
                     $null -ne $entryInfo.RequiredCpuVendors -or
                     $null -ne $entryInfo.RequiredGpuVendors -or
@@ -676,6 +726,13 @@
                     $null -ne $entryInfo.MaxRamGB -or
                     $entryInfo.RequiresS3 -eq $true -or
                     $entryInfo.RequiresS0 -eq $true
+                )
+                $hasCompatCondition = (
+                    $null -ne $entryInfo.MinBuild -or
+                    $null -ne $entryInfo.MaxBuild -or
+                    $null -ne $entryInfo.SupportedEditions -or
+                    $null -ne $entryInfo.ExcludedEditions -or
+                    $hasHwCompatCondition
                 )
                 $isConditionBlocked = $false
                 $compatReason = ""
@@ -698,6 +755,17 @@
                             $lblTip = if ($toggleLabel.ToolTip) { [string]$toggleLabel.ToolTip + "`n`n" } else { "" }
                             $toggleLabel.ToolTip = $lblTip + "[Uyumsuz] " + $compatReason
                         }
+                    }
+                }
+                if ($usedFastProfileFallback -and $hasHwCompatCondition -and -not $isConditionBlocked -and $null -ne $sync -and ($sync -is [System.Collections.IDictionary])) {
+                    if ($null -eq $sync['DeferredCompatEntries'] -or -not ($sync['DeferredCompatEntries'] -is [System.Collections.IDictionary])) {
+                        $sync['DeferredCompatEntries'] = [hashtable]::Synchronized(@{})
+                    }
+                    $sync['DeferredCompatEntries'][$entryInfo.Name] = @{
+                        Entry          = $entryInfo
+                        TargetGridName = $targetGridName
+                        Row            = $horizontalStackPanel
+                        ToggleLabel    = $toggleLabel
                     }
                 }
 
@@ -817,6 +885,93 @@
                 }
             }
         }
+    }
+
+    # Warm hardware/OS profile cache once in the background after a fast-fallback yielding build,
+    # then refresh the status bar and re-evaluate deferred hardware/power-conditional entries on the UI thread.
+    # Posted at ApplicationIdle so Start-WinUtilUserInterface's Background Initialize-WinUtilRunspacePool
+    # and active tab rendering finish first without stalling the UI thread on synchronous pool creation.
+    if ($usedFastProfileFallback -and $hasSysProfileFn -and $null -ne $sync -and ($sync -is [System.Collections.IDictionary]) -and
+        $sync['KaanSystemProfileWarmupStarted'] -ne $true -and (Get-Command -Name 'Invoke-WPFRunspace' -ErrorAction SilentlyContinue) -and
+        (Test-WinUtilUIAlive)) {
+        $sync['KaanSystemProfileWarmupStarted'] = $true
+        $sync.Form.Dispatcher.BeginInvoke([System.Windows.Threading.DispatcherPriority]::ApplicationIdle, [action]{
+            if (-not (Test-WinUtilUIAlive)) { return }
+            try {
+                $null = Invoke-WPFRunspace -ScriptBlock {
+                    [System.Threading.Thread]::CurrentThread.CurrentCulture = [System.Globalization.CultureInfo]::InvariantCulture
+                    [System.Threading.Thread]::CurrentThread.CurrentUICulture = [System.Globalization.CultureInfo]::InvariantCulture
+                    $thread = [System.Threading.Thread]::CurrentThread
+                    $prevPriority = $thread.Priority
+                    $thread.Priority = [System.Threading.ThreadPriority]::BelowNormal
+                    try {
+                        $prof = Get-KaanSystemProfile
+                        if ($null -ne $prof -and (Get-Command -Name 'Invoke-WPFUIThread' -ErrorAction SilentlyContinue) -and (Test-WinUtilUIAlive)) {
+                            Invoke-WPFUIThread -Async -ScriptBlock {
+                                if (-not (Test-WinUtilUIAlive)) { return }
+                                if (Get-Command -Name 'Update-WinUtilStatusBar' -ErrorAction SilentlyContinue) {
+                                    Update-WinUtilStatusBar
+                                }
+                                $fullProf = $sync['KaanSystemProfileCache']
+                                $deferred = $sync['DeferredCompatEntries']
+                                if ($null -ne $fullProf -and $null -ne $deferred -and $deferred.Count -gt 0 -and (Test-Path -LiteralPath 'Function:\Test-KaanTweakOsCompatibility')) {
+                                    foreach ($defKey in @($deferred.Keys)) {
+                                        $item = $deferred[$defKey]
+                                        if ($null -eq $item) { continue }
+                                        try {
+                                            $compat = Test-KaanTweakOsCompatibility -TweakEntry $item.Entry -TweakKey $defKey -SystemProfile $fullProf
+                                            $blocked = ($null -ne $compat) -and (
+                                                ($null -ne $compat.PSObject.Properties['IsConditionBlocked'] -and $compat.IsConditionBlocked -eq $true) -or
+                                                ($null -ne $compat.PSObject.Properties['Compatible'] -and $compat.Compatible -eq $false)
+                                            )
+                                            if ($blocked) {
+                                                $reason = [string]$compat.Reason
+                                                $ctrl = $sync[$defKey]
+                                                if ($null -ne $ctrl) {
+                                                    $ctrl.IsEnabled = $false
+                                                    $tip = if ($ctrl.ToolTip) { [string]$ctrl.ToolTip + "`n`n" } else { "" }
+                                                    $ctrl.ToolTip = $tip + "[Uyumsuz] " + $reason
+                                                }
+                                                if ($null -ne $item.ToggleLabel) {
+                                                    $item.ToggleLabel.IsEnabled = $false
+                                                    $lTip = if ($item.ToggleLabel.ToolTip) { [string]$item.ToggleLabel.ToolTip + "`n`n" } else { "" }
+                                                    $item.ToggleLabel.ToolTip = $lTip + "[Uyumsuz] " + $reason
+                                                }
+                                                if ($null -ne $item.Row -and $item.Entry.Type -notin @("Combobox", "Button", "RadioButton", "Note")) {
+                                                    $lockBadge = New-Object Windows.Controls.TextBlock
+                                                    $lockBadge.Text = ([string][char]0xE72E) + " Uyumsuz"
+                                                    $lockBadge.Background = [Windows.Media.Brushes]::Transparent
+                                                    $lockBadge.Margin = New-Object Windows.Thickness(8, 0, 0, 0)
+                                                    $lockBadge.VerticalAlignment = "Center"
+                                                    $lockBadge.SetResourceReference([Windows.Controls.Control]::FontSizeProperty, "BadgeFontSize")
+                                                    $lockBadge.SetResourceReference([Windows.Controls.Control]::ForegroundProperty, "WarningGlowColor")
+                                                    if (-not [string]::IsNullOrWhiteSpace($reason)) { $lockBadge.ToolTip = $reason }
+                                                    $item.Row.Children.Add($lockBadge) | Out-Null
+                                                    if ($item.Row.Tag -is [System.Collections.IDictionary]) {
+                                                        $item.Row.Tag['CurrentState'] = 'Blocked'
+                                                        $item.Row.Tag['IsConditionBlocked'] = $true
+                                                    }
+                                                }
+                                            }
+                                        } catch {
+                                            $null = $_
+                                        }
+                                    }
+                                    $deferred.Clear()
+                                }
+                            }
+                        }
+                    } catch {
+                        $null = $_
+                    } finally {
+                        $thread.Priority = $prevPriority
+                    }
+                }
+            } catch {
+                $sync['KaanSystemProfileWarmupStarted'] = $false
+                $null = $_
+            }
+        }) | Out-Null
     }
 
     # A search event can run inside one of the yielded dispatcher frames above. Controls added

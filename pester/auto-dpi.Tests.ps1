@@ -117,7 +117,7 @@ Describe "Auto-DPI Benchmark (Invoke-KaanAutoDpiBenchmark)" {
 
     It "applies the best profile via Install-KaanGoodbyeDpi when -ApplyBest is specified" {
         Mock Install-KaanGoodbyeDpi { $true }
-        $bench = Invoke-KaanAutoDpiBenchmark -PreferredIsp 'TurkNet' -ApplyBest -DryRun
+        $null = Invoke-KaanAutoDpiBenchmark -PreferredIsp 'TurkNet' -ApplyBest -DryRun
         Should -Invoke Install-KaanGoodbyeDpi -Times 1 -Exactly -ParameterFilter {
             $Profile -eq 'TurkTelekom' -or $Profile -eq 'TurkNet'
         }

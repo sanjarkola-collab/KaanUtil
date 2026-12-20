@@ -330,15 +330,11 @@
     })
 
     $sync["Form"].Add_ContentRendered({
-        # Load the Windows Forms assembly
-        Add-Type -AssemblyName System.Windows.Forms
-        $primaryScreen = [System.Windows.Forms.Screen]::PrimaryScreen
-        # Check if the primary screen is found
-        if ($primaryScreen) {
-            # Extract screen width and height for the primary monitor
-            $screenWidth = $primaryScreen.Bounds.Width
-            $screenHeight = $primaryScreen.Bounds.Height
-            $sync.Form.MinWidth = [Math]::Min([double]$sync.Form.MinWidth, [double]$screenWidth)
+        # WPF native primary work-area / screen dimensions in DIPs (High-DPI safe, avoids loading WinForms on UI startup)
+        $screenWidth = [double][System.Windows.SystemParameters]::PrimaryScreenWidth
+        $screenHeight = [double][System.Windows.SystemParameters]::PrimaryScreenHeight
+        if ($screenWidth -gt 0 -and $screenHeight -gt 0) {
+            $sync.Form.MinWidth = [Math]::Min([double]$sync.Form.MinWidth, $screenWidth)
 
             # Compare with the primary monitor size
             if ($sync.Form.ActualWidth -gt $screenWidth -or $sync.Form.ActualHeight -gt $screenHeight) {

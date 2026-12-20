@@ -556,6 +556,9 @@ Describe "XAML and sync wiring" {
             "KaanCimCache",
             # Cached hardware/OS compatibility profile (Get-KaanSystemProfile)
             "KaanSystemProfileCache",
+            # Async profile warmup & deferred hardware-compatibility entries (Invoke-WPFUIElements)
+            "DeferredCompatEntries",
+            "KaanSystemProfileWarmupStarted",
             # Active atomic revert transaction state (Save-KaanTweakBackup)
             "KaanActiveRevertTx",
             # Interactive user SID cache for Split-UAC HKCU redirection (Resolve-KaanRegistryTarget)

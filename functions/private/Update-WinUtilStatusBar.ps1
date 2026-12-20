@@ -44,26 +44,21 @@
             $buildText = if ($null -ne $currentVersion.UBR) { "$build.$($currentVersion.UBR)" } else { "$build" }
             $parts += "Derleme $buildText"
         }
-        if (Get-Command -Name 'Get-KaanSystemProfile' -ErrorAction SilentlyContinue) {
-            try {
-                $sysProf = Get-KaanSystemProfile
-                if ($null -ne $sysProf) {
-                    if ($null -ne $sysProf.CPU -and -not [string]::IsNullOrWhiteSpace([string]$sysProf.CPU.Vendor) -and $sysProf.CPU.Vendor -ne 'Unknown') {
-                        $parts += [string]$sysProf.CPU.Vendor
-                    }
-                    if ($null -ne $sysProf.GPUs -and @($sysProf.GPUs).Count -gt 0) {
-                        $primaryGpu = @($sysProf.GPUs | Where-Object { $_.IsPrimary -eq $true } | Select-Object -First 1)[0]
-                        if ($null -eq $primaryGpu) { $primaryGpu = @($sysProf.GPUs)[0] }
-                        if ($null -ne $primaryGpu -and -not [string]::IsNullOrWhiteSpace([string]$primaryGpu.Vendor) -and $primaryGpu.Vendor -ne 'Unknown') {
-                            $parts += [string]$primaryGpu.Vendor
-                        }
-                    }
-                    if ($null -ne $sysProf.Chassis -and -not [string]::IsNullOrWhiteSpace([string]$sysProf.Chassis.DeviceKind) -and $sysProf.Chassis.DeviceKind -ne 'Unknown') {
-                        $parts += $(if ($sysProf.Chassis.DeviceKind -eq 'Laptop') { 'Dizüstü' } else { 'Masaüstü' })
-                    }
+        # Never invoke cold WMI/CIM on the UI thread; use cached profile only and refresh once the worker finishes
+        $sysProf = if ($null -ne $sync -and ($sync -is [System.Collections.IDictionary])) { $sync['KaanSystemProfileCache'] } else { $null }
+        if ($null -ne $sysProf) {
+            if ($null -ne $sysProf.CPU -and -not [string]::IsNullOrWhiteSpace([string]$sysProf.CPU.Vendor) -and $sysProf.CPU.Vendor -ne 'Unknown') {
+                $parts += [string]$sysProf.CPU.Vendor
+            }
+            if ($null -ne $sysProf.GPUs -and @($sysProf.GPUs).Count -gt 0) {
+                $primaryGpu = @($sysProf.GPUs | Where-Object { $_.IsPrimary -eq $true } | Select-Object -First 1)[0]
+                if ($null -eq $primaryGpu) { $primaryGpu = @($sysProf.GPUs)[0] }
+                if ($null -ne $primaryGpu -and -not [string]::IsNullOrWhiteSpace([string]$primaryGpu.Vendor) -and $primaryGpu.Vendor -ne 'Unknown') {
+                    $parts += [string]$primaryGpu.Vendor
                 }
-            } catch {
-                $null = $_
+            }
+            if ($null -ne $sysProf.Chassis -and -not [string]::IsNullOrWhiteSpace([string]$sysProf.Chassis.DeviceKind) -and $sysProf.Chassis.DeviceKind -ne 'Unknown') {
+                $parts += $(if ($sysProf.Chassis.DeviceKind -eq 'Laptop') { 'Dizüstü' } else { 'Masaüstü' })
             }
         }
         $sync.WPFStatusSystem.Text = $parts -join " · "

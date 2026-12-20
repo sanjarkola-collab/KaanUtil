@@ -36,6 +36,7 @@ Describe "E2E Headless Execution & Error Handling Safety" {
             $errors = $null
             $ast = [System.Management.Automation.Language.Parser]::ParseFile($path, [ref]$tokens, [ref]$errors)
             $errors.Count | Should -Be 0
+            $null = $ast
 
             # The code should either call Test-WinUtilUIAlive or check $sync["WPFchangedns"] before .text
             $text = Get-Content -LiteralPath $path -Raw
@@ -114,6 +115,7 @@ Describe "E2E Headless Execution & Error Handling Safety" {
             $errors = $null
             $ast = [System.Management.Automation.Language.Parser]::ParseFile($path, [ref]$tokens, [ref]$errors)
             $errors.Count | Should -Be 0
+            $null = $ast
 
             $emptyCatches = @($ast.FindAll({
                 param($node)
@@ -148,7 +150,7 @@ Describe "E2E Headless Execution & Error Handling Safety" {
             $null = New-Item -ItemType Directory -Path $stateDir -Force
             [System.IO.File]::WriteAllText((Join-Path $stateDir "network-adapter-policy.json"), "{ invalid json corrupt content !!!", [System.Text.Encoding]::UTF8)
 
-            $result = Invoke-KaanCrysisTweak -TweakKey 'WPFTweaksDisableNicPowerSaving' -Undo
+            $null = Invoke-KaanCrysisTweak -TweakKey 'WPFTweaksDisableNicPowerSaving' -Undo
 
             # Should log a warning about corrupted state rather than silently swallowing
             $warningLogs = @($logs | Where-Object { $_ -match 'WARN' -or $_ -match 'ERROR' -or $_ -match 'bozuk|okunamadi|hata|corrupt' })

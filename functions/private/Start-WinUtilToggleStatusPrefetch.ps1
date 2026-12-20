@@ -77,7 +77,16 @@
             try {
                 $sysProfile = $null
                 if (Test-Path -LiteralPath 'Function:\Get-KaanSystemProfile') {
-                    try { $sysProfile = Get-KaanSystemProfile } catch { Write-Verbose $_.Exception.Message }
+                    try {
+                        $sysProfile = Get-KaanSystemProfile
+                        if ($null -ne $sysProfile -and (Get-Command -Name 'Invoke-WPFUIThread' -ErrorAction SilentlyContinue) -and (Test-WinUtilUIAlive)) {
+                            Invoke-WPFUIThread -Async -ScriptBlock {
+                                if (Test-WinUtilUIAlive -and (Get-Command -Name 'Update-WinUtilStatusBar' -ErrorAction SilentlyContinue)) {
+                                    Update-WinUtilStatusBar
+                                }
+                            }
+                        }
+                    } catch { Write-Verbose $_.Exception.Message }
                 }
                 $states = @{}
                 foreach ($toggleKey in $ToggleKeys) {

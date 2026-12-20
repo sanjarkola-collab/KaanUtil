@@ -611,6 +611,7 @@ Describe "KaanProfile terminal commands" {
                 CurrentUserAllHosts    = $allHosts
                 CurrentUserCurrentHost = $currentHost
             }
+            $null = $PROFILE
             $global:KaanReloadOrder = @()
             Mock Write-Host { }
 
@@ -631,6 +632,7 @@ Describe "KaanProfile terminal commands" {
             Set-Content -LiteralPath $broken -Value 'throw "broken profile"'
             Set-Content -LiteralPath $current -Value '$global:KaanProfileLoaded = $true'
             $PROFILE = [pscustomobject]@{ AllUsersAllHosts = $null; AllUsersCurrentHost = $null; CurrentUserAllHosts = $broken; CurrentUserCurrentHost = $current }
+            $null = $PROFILE
             Mock Write-Warning { }
             Mock Write-Host { }
 
@@ -648,6 +650,7 @@ Describe "KaanProfile terminal commands" {
             $other = Join-Path $TestDrive 'other-profile.ps1'
             Set-Content -LiteralPath $other -Value '$null = 1'
             $PROFILE = [pscustomobject]@{ AllUsersAllHosts = $null; AllUsersCurrentHost = $null; CurrentUserAllHosts = $null; CurrentUserCurrentHost = $other }
+            $null = $PROFILE
             Mock Write-Host { }
 
             try {

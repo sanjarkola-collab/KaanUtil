@@ -5,14 +5,6 @@
 # -match / -like missed adapter names such as 'WINTUN' and 'WIREGUARD'. Adapters
 # are stubbed; nothing is changed.
 
-BeforeDiscovery {
-    $tunnels = @(
-        @{ Name = 'WG0'; Description = 'WIREGUARD TUNNEL' }
-        @{ Name = 'OVPN'; Description = 'TAP-WINDOWS ADAPTER V9' }
-        @{ Name = 'WINTUN'; Description = 'Wintun Userspace Tunnel' }
-    )
-}
-
 BeforeAll {
     $script:repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
     . (Join-Path $script:repoRoot "functions\public\Set-KaanNicLatencyTuning.ps1")

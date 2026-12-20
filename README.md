@@ -70,7 +70,7 @@ Doğrulanmış taşınabilir arşiv üretmek için:
 
 - **Tek Satır Uzaktan Kurulum:** `run.ps1`, GitHub Releases üzerinden `KaanUtil.ps1` ve `release-checksums.txt` varlıklarını indirir; SHA-256 uyuşmazlığında veya liste eksikliğinde çalıştırmayı koşulsuz durdurur (fail-closed). Sürüm sabitlemek için `-Ref v26.XX.XX` kullanabilirsiniz.
 - **Fork Desteği:** Başlatmadan önce `$env:KAANUTIL_REPO = 'kullanici/KaanUtil'` ayarlandığında UAC yükseltmesi sonrasında da aynı fork deposu korunur.
-- **Private Depo / Cloudflare Worker:** `tools\distribution\Deploy-Worker.ps1` ile kurulan Worker `/health`, `/release-checksums.txt` ve `/KaanUtil.ps1` uçlarını sunar (`irm https://<worker> | iex`).
+- **Private Depo / Cloudflare Worker:** `tools\distribution\Deploy-Worker.ps1` ile kurulan Worker `/health`, `/release-checksums.txt`, `/KaanUtil.ps1` ve `/KaanUtil_Release.zip` uçlarını sunar (`irm https://<worker> | iex`).
 
 ## Lisans
 

@@ -1010,7 +1010,7 @@
     "WPFRunNextDnsDiagnostics":  {
                                      "Content":  "NextDNS Canlı Durum \u0026 API Analitiği",
                                      "Panel":  "0",
-                                     "Description":  "test.nextdns.io üzerinden aktif NextDNS protokolünü (DoH/DoT/UDP), IPv6/tarayıcı sızıntılarını denetler ve API anahtarı kayıtlıysa son 24 saatlik sorgu/engelleme/protokol istatistiklerini özetler (salt okunur).",
+                                     "Description":  "test.nextdns.io üzerinden aktif NextDNS protokolünü (DoH/DoT/UDP), IPv6/tarayıcı sızıntılarını, resmi DoH/DoT/IPv6 uç noktalarını ve NextDNS CLI durumunu denetler; API anahtarı kayıtlıysa son 24 saatlik sorgu/engelleme/protokol istatistiklerini özetler (salt okunur).",
                                      "Icon":  "📊",
                                      "Chip":  "diag",
                                      "Tags":  [
@@ -1023,11 +1023,35 @@
                                      "RiskLevel":  "Safe",
                                      "RequiresReboot":  false,
                                      "ImpactLabel":  "NextDNS Teşhis \u0026 Analitik",
-                                     "TechnicalTarget":  "test.nextdns.io + api.nextdns.io (Salt Okunur)",
-                                     "Source":  "NextDNS canlı bağlantı testi, tarayıcı/IPv6 bypass denetimi ve API analitik özeti",
+                                     "TechnicalTarget":  "test.nextdns.io + api.nextdns.io + NextDNS CLI (Salt Okunur)",
+                                     "Source":  "NextDNS canlı bağlantı testi, resmi uç noktalar, NextDNS CLI durumu, tarayıcı/IPv6 bypass denetimi ve API analitik özeti",
                                      "function":  "Invoke-KaanCrysisConfigAction",
                                      "Type":  "Button",
                                      "Order":  "11",
                                      "Category":  "02__Şifreli DNS \u0026 VPN Koruması"
-                                 }
+                                 },
+    "WPFCrysisNextDnsCli":  {
+                                "Content":  "NextDNS CLI Servisini Kur / Yapılandır (Yerel Profil)",
+                                "Panel":  "0",
+                                "Description":  "Kurulu NextDNS CLI (nextdns.exe) aracını yerel DPAPI kasasındaki Profil ID ile yapılandırıp etkinleştirir (-report-client-info, -cache-size 10MB, -max-ttl 5s, -auto-activate). İstemci kurulu değilse Uygulamalar sekmesinden 'NextDNS CLI' kurun.",
+                                "Icon":  "⚙",
+                                "Chip":  "network",
+                                "Tags":  [
+                                             "DNS",
+                                             "Network",
+                                             "NextDNS",
+                                             "Reversible"
+                                         ],
+                                "Risk":  "safe",
+                                "RiskLevel":  "Safe",
+                                "RequiresReboot":  false,
+                                "ImpactLabel":  "NextDNS CLI Yerel Servisi",
+                                "TechnicalTarget":  "nextdns.exe install -config \u003cID\u003e -report-client-info -cache-size 10MB -max-ttl 5s -auto-activate",
+                                "Source":  "Resmi NextDNS CLI (NextDNS.NextDNS.CLI). Kurulu nextdns.exe servisini yerel DPAPI kasasındaki Profil ID ile yapılandırır ve etkinleştirir; Geri Al ile nextdns deactivate + uninstall çalıştırır.",
+                                "function":  "Invoke-KaanCrysisConfigAction",
+                                "Type":  "Checkbox",
+                                "ExclusiveGroup":  "DNS Yapilandirmasi",
+                                "Order":  "12",
+                                "Category":  "02__Şifreli DNS \u0026 VPN Koruması"
+                            }
 }

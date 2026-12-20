@@ -241,19 +241,21 @@
     $isAmdX3dDualCcd = ($isAmdX3d -and $cpuCores -gt 8)
 
     $hasAmd3dVCacheDriver = $false
-    try {
-        $svcMatches = @(Get-Service -Name 'amd3dvcache*' -ErrorAction SilentlyContinue)
-        if ($svcMatches.Count -gt 0) {
-            $hasAmd3dVCacheDriver = $true
-        } elseif (Test-Path -LiteralPath 'HKLM:\SYSTEM\CurrentControlSet\Services' -ErrorAction SilentlyContinue) {
-            $regSvcMatches = @(Get-ChildItem -LiteralPath 'HKLM:\SYSTEM\CurrentControlSet\Services' -ErrorAction SilentlyContinue |
-                Where-Object { $_.PSChildName -like 'amd3dvcache*' })
-            if ($regSvcMatches.Count -gt 0) {
+    if ($cpuVendor -eq 'AMD') {
+        try {
+            $svcMatches = @(Get-Service -Name 'amd3dvcache*' -ErrorAction SilentlyContinue)
+            if ($svcMatches.Count -gt 0) {
                 $hasAmd3dVCacheDriver = $true
+            } elseif (Test-Path -LiteralPath 'HKLM:\SYSTEM\CurrentControlSet\Services' -ErrorAction SilentlyContinue) {
+                $regSvcMatches = @(Get-ChildItem -LiteralPath 'HKLM:\SYSTEM\CurrentControlSet\Services' -ErrorAction SilentlyContinue |
+                    Where-Object { $_.PSChildName -like 'amd3dvcache*' })
+                if ($regSvcMatches.Count -gt 0) {
+                    $hasAmd3dVCacheDriver = $true
+                }
             }
+        } catch {
+            $hasAmd3dVCacheDriver = $false
         }
-    } catch {
-        $hasAmd3dVCacheDriver = $false
     }
 
     $cpuObj = [PSCustomObject]@{

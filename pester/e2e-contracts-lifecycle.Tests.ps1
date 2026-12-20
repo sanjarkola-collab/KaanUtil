@@ -6,8 +6,7 @@
 #===========================================================================
 
 BeforeDiscovery {
-    $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
-    $mismatchedFiles = @(
+    $script:mismatchedFiles = @(
         'Invoke-KaanPackageCache.ps1',
         'Invoke-WinUtilISO.ps1',
         'Invoke-WinUtilISOUSB.ps1',
@@ -16,7 +15,7 @@ BeforeDiscovery {
         'Set-KaanRegistryGuard.ps1',
         'Set-KaanUpdateTaskState.ps1'
     )
-    $targetHandlers = @(
+    $script:targetHandlers = @(
         'functions\private\Find-TweaksByNameOrDescription.ps1',
         'functions\private\Find-AppsByNameOrDescription.ps1',
         'functions\private\Add-SelectedAppsMenuItem.ps1'
@@ -30,7 +29,7 @@ BeforeAll {
 Describe "E2E Architectural Contracts, Lifecycle & Performance Safety" {
 
     Describe "Feature 8: Private Function Naming Contract Alignment" {
-        foreach ($fileName in $mismatchedFiles) {
+        foreach ($fileName in $script:mismatchedFiles) {
             It "verifies that $fileName defines a function matching its base name" -TestCases @(@{ FileName = $fileName }) {
                 param($FileName)
                 $filePath = Join-Path $script:repoRoot "functions\private\$FileName"
@@ -52,7 +51,7 @@ Describe "E2E Architectural Contracts, Lifecycle & Performance Safety" {
     }
 
     Describe "Feature 9: UI Dispatcher Shutdown Safety" {
-        foreach ($relPath in $targetHandlers) {
+        foreach ($relPath in $script:targetHandlers) {
             It "guards Dispatcher.Invoke with Test-WinUtilUIAlive or shutdown check in $relPath" -TestCases @(@{ RelPath = $relPath }) {
                 param($RelPath)
                 $filePath = Join-Path $script:repoRoot $RelPath

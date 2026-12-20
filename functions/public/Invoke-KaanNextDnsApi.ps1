@@ -388,7 +388,19 @@ function Show-KaanNextDnsConfigDialog {
         if (-not [string]::IsNullOrWhiteSpace([string]$dialogResult.ApiKey)) {
             $saveParams['ApiKey'] = [string]$dialogResult.ApiKey
         }
-        return (Set-KaanNextDnsConfig @saveParams)
+        $saved = Set-KaanNextDnsConfig @saveParams
+        if ($saved -and [string]::IsNullOrWhiteSpace([string]$saveParams.ProfileId) -and ($saveParams.ContainsKey('ApiKey') -or $current.HasApiKey)) {
+            $profiles = @(Get-KaanNextDnsProfiles)
+            if ($profiles.Count -ge 1 -and -not [string]::IsNullOrWhiteSpace([string]$profiles[0].id)) {
+                $discoveredId = [string]$profiles[0].id
+                $discoveredName = [string]$profiles[0].name
+                $saved = Set-KaanNextDnsConfig -ProfileId $discoveredId -DeviceName $saveParams.DeviceName
+                if ($saved -and (Get-Command -Name 'Write-KaanUiLog' -ErrorAction SilentlyContinue)) {
+                    Write-KaanUiLog -Level "INFO" -Component "NextDNS" -Message "NextDNS API uzerinden ilk profil otomatik secildi: $discoveredName ($discoveredId)."
+                }
+            }
+        }
+        return $saved
     }
 
     if ([Environment]::UserInteractive -and -not [Console]::IsInputRedirected) {
@@ -405,7 +417,19 @@ function Show-KaanNextDnsConfigDialog {
         }
         $saveParams = @{ ProfileId = $inputProfileId; DeviceName = $dName }
         if (-not [string]::IsNullOrWhiteSpace($plainKey)) { $saveParams['ApiKey'] = $plainKey }
-        return (Set-KaanNextDnsConfig @saveParams)
+        $saved = Set-KaanNextDnsConfig @saveParams
+        if ($saved -and [string]::IsNullOrWhiteSpace([string]$saveParams.ProfileId) -and ($saveParams.ContainsKey('ApiKey') -or $current.HasApiKey)) {
+            $profiles = @(Get-KaanNextDnsProfiles)
+            if ($profiles.Count -ge 1 -and -not [string]::IsNullOrWhiteSpace([string]$profiles[0].id)) {
+                $discoveredId = [string]$profiles[0].id
+                $discoveredName = [string]$profiles[0].name
+                $saved = Set-KaanNextDnsConfig -ProfileId $discoveredId -DeviceName $saveParams.DeviceName
+                if ($saved -and (Get-Command -Name 'Write-KaanUiLog' -ErrorAction SilentlyContinue)) {
+                    Write-KaanUiLog -Level "INFO" -Component "NextDNS" -Message "NextDNS API uzerinden ilk profil otomatik secildi: $discoveredName ($discoveredId)."
+                }
+            }
+        }
+        return $saved
     }
 
     if (Get-Command -Name 'Write-KaanUiLog' -ErrorAction SilentlyContinue) {
@@ -552,7 +576,7 @@ function Test-KaanNextDnsConnection {
     $probe = $null
     $warnings = [System.Collections.Generic.List[string]]::new()
     try {
-        $probe = Invoke-RestMethod -Uri 'https://test.nextdns.io/' -TimeoutSec $TimeoutSeconds -ErrorAction Stop
+        $probe = Invoke-RestMethod -Uri 'https://test.nextdns.io/' -Headers @{ Accept = 'application/json' } -TimeoutSec $TimeoutSeconds -ErrorAction Stop
     } catch {
         $warnings.Add("test.nextdns.io erisilemedi: $($_.Exception.Message)")
     }
@@ -571,7 +595,8 @@ function Test-KaanNextDnsConnection {
     }
 
     $matchesProfile = $true
-    if (-not [string]::IsNullOrWhiteSpace($ExpectedProfileId) -and -not [string]::IsNullOrWhiteSpace($activeProfile)) {
+    $isHashedFingerprint = ($activeProfile -cmatch '^fp[0-9a-f]{16}$')
+    if (-not [string]::IsNullOrWhiteSpace($ExpectedProfileId) -and -not [string]::IsNullOrWhiteSpace($activeProfile) -and -not $isHashedFingerprint) {
         if (-not [string]::Equals($ExpectedProfileId, $activeProfile, [StringComparison]::OrdinalIgnoreCase)) {
             $matchesProfile = $false
             $warnings.Add("Aktif profil ('$activeProfile') beklenen profilden ('$ExpectedProfileId') farkli.")

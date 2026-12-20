@@ -89,7 +89,7 @@ Describe "Tracking what is running" {
             $clock.Elapsed.TotalSeconds | Should -BeLessThan 10
             $shell.InvocationStateInfo.State | Should -Not -Be ([System.Management.Automation.PSInvocationState]::Running)
         } finally {
-            try { $shell.Dispose() } catch { }
+            try { $shell.Dispose() } catch { $null = $_ }
             $pool.Close(); $pool.Dispose()
         }
     }

@@ -237,6 +237,36 @@ Describe "Test-KaanNextDnsConnection & Device-Named DoH" {
         $res.Warnings | Should -BeNullOrEmpty
     }
 
+    It "sends Accept application/json and accepts NextDNS hashed fingerprint profiles while flagging plain mismatches" {
+        Mock Invoke-RestMethod {
+            [pscustomobject]@{
+                status     = "ok"
+                protocol   = "DOH"
+                profile    = "fp0123456789abcdef"
+                server     = "zepto-ist-1"
+                clientName = "nextdns-cli"
+                anycast    = $false
+            }
+        }
+        Mock Get-NetAdapter { @() }
+        Mock Get-ItemProperty { [pscustomobject]@{ DnsOverHttpsMode = "automatic"; Enabled = 1 } }
+
+        $fpRes = Test-KaanNextDnsConnection -ExpectedProfileId "a1b2c3"
+        Should -Invoke Invoke-RestMethod -Times 1 -Exactly -ParameterFilter {
+            $null -ne $Headers -and $Headers['Accept'] -eq 'application/json'
+        }
+        $fpRes.Status | Should -Be "ok"
+        $fpRes.MatchesExpectedProfile | Should -BeTrue
+        $fpRes.Warnings | Should -BeNullOrEmpty
+
+        Mock Invoke-RestMethod {
+            [pscustomobject]@{ status = "ok"; protocol = "DOH"; profile = "other99"; server = "zepto-ist-1"; anycast = $false }
+        }
+        $mismatch = Test-KaanNextDnsConnection -ExpectedProfileId "a1b2c3"
+        $mismatch.MatchesExpectedProfile | Should -BeFalse
+        @($mismatch.Warnings | Where-Object { $_ -like '*farkli*' }).Count | Should -Be 1
+    }
+
     It "warns when protocol is unencrypted UDP" {
         Mock Invoke-RestMethod {
             [pscustomobject]@{ status = "ok"; protocol = "UDP"; profile = "a1b2c3"; server = "zepto-ist-1"; anycast = $true }
@@ -342,5 +372,29 @@ Describe "Test-KaanNextDnsConnection & Device-Named DoH" {
             $Message -match 'nextdns\.exe install -config a1b2c3 -auto-activate -report-client-info -cache-size 10MB -max-ttl 5s'
         }
         Set-KaanNextDnsCliConfig -Uninstall -DryRun | Should -BeTrue
+    }
+
+    It "auto-discovers the first ProfileId via Get-KaanNextDnsProfiles when ProfileId is left blank in Show-KaanNextDnsConfigDialog" {
+        function Invoke-WPFUIThread { param([scriptblock]$ScriptBlock, [hashtable]$Parameters, [switch]$Async, [switch]$PassThru) $null = $ScriptBlock, $Parameters, $Async, $PassThru }
+        $prevSync = $global:sync
+        $isolatedDir = Join-Path $TestDrive ("winutil-autodiscover-" + [guid]::NewGuid().ToString("N"))
+        try {
+            $global:sync = @{ Form = [pscustomobject]@{}; DryRun = $false; winutildir = $isolatedDir }
+            Mock Invoke-WPFUIThread {
+                [pscustomobject]@{ Accepted = $true; ProfileId = ''; DeviceName = 'AutoPC'; ApiKey = 'dummy-test-api-key-00000000' }
+            }
+            Mock Get-KaanNextDnsProfiles {
+                @([pscustomobject]@{ id = 'a1b2c3'; name = 'Primary' })
+            }
+            Mock Write-KaanUiLog { }
+
+            Show-KaanNextDnsConfigDialog | Should -BeTrue
+            $savedCfg = Get-KaanNextDnsConfig
+            $savedCfg.ProfileId | Should -BeExactly 'a1b2c3'
+            $savedCfg.DeviceName | Should -BeExactly 'AutoPC'
+            $savedCfg.HasApiKey | Should -BeTrue
+        } finally {
+            $global:sync = $prevSync
+        }
     }
 }

@@ -29,13 +29,16 @@
     #>
     [CmdletBinding()]
     param(
-        [switch]$DisableNicPowerSaving = $true,
-        [switch]$EnableRss = $true,
-        [switch]$OptimizeMmmssGaming = $true,
+        [switch]$DisableNicPowerSaving,
+        [switch]$EnableRss,
+        [switch]$OptimizeMmmssGaming,
         [switch]$Undo,
         [switch]$DryRun
     )
 
+    $doDisableNicPowerSaving = if ($PSBoundParameters.ContainsKey('DisableNicPowerSaving')) { [bool]$DisableNicPowerSaving } else { $true }
+    $doEnableRss = if ($PSBoundParameters.ContainsKey('EnableRss')) { [bool]$EnableRss } else { $true }
+    $doOptimizeMmmssGaming = if ($PSBoundParameters.ContainsKey('OptimizeMmmssGaming')) { [bool]$OptimizeMmmssGaming } else { $true }
     $isDryRun = $DryRun -or ($null -ne $sync -and $sync.DryRun -eq $true)
     $mmcssBundle = "NetworkLatency_MMCSS"
     $tcpBundle   = "NetworkLatency_TcpInterfaces"
@@ -199,7 +202,7 @@
         }
     }
     # Games gorev profilinin tek sahibi Set-KaanMmcssTuning
-    if ($OptimizeMmmssGaming) {
+    if ($doOptimizeMmmssGaming) {
         if (Test-KaanActionFailed (Set-KaanMmcssTuning -DryRun:$isDryRun)) {
             $failedSteps.Add("MMCSS oyun profili")
         } else {
@@ -210,7 +213,7 @@
     # =========================================================================
     #  3. RSS  (acik tutulur - PLACEBO.md: RSS kapatmak DPC'leri tek CPU'ya yigar)
     # =========================================================================
-    if ($EnableRss -and (Get-Command Set-NetAdapterRss -ErrorAction SilentlyContinue)) {
+    if ($doEnableRss -and (Get-Command Set-NetAdapterRss -ErrorAction SilentlyContinue)) {
         try {
             # PLACEBO.md / PC-Tuning + GamingPCSetup: RSS ACIK kalir ve taban islemci
             # CPU 2'ye tasinir. RSS'i KAPATMAK tum NDIS DPC'lerini tek CPU'ya (genelde
@@ -311,7 +314,7 @@
     # =========================================================================
     #  4. NIC guc yonetimi  (YALNIZ gercek ag kartlari)
     # =========================================================================
-    if ($DisableNicPowerSaving) {
+    if ($doDisableNicPowerSaving) {
         Write-KaanUiLog -Level "INFO" -Component "Network" -Message "NIC Güç Tasarrufu (Energy Efficient Ethernet) devre dışı bırakılıyor..."
         try {
             $classKey = "HKLM:\SYSTEM\CurrentControlSet\Control\Class\{4d36e972-e325-11ce-bfc1-08002be10318}"

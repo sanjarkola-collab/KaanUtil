@@ -420,6 +420,7 @@ Describe "Crysis read-only state helpers" {
     It "leaves an entry with a hand-written handler branch unknown, even with registry fields" {
         . (Join-Path $script:repoRoot "functions\public\Invoke-KaanCrysisTweak.ps1")
         $sync = @{}
+        $null = $sync
         try {
             $handWritten = Get-KaanCrysisHandWrittenKey
             $handWritten.Count | Should -BeGreaterThan 5
@@ -437,6 +438,7 @@ Describe "Crysis read-only state helpers" {
     It "keeps every hand-written crysistweaks branch free of registry and service fields" {
         . (Join-Path $script:repoRoot "functions\public\Invoke-KaanCrysisTweak.ps1")
         $sync = @{}
+        $null = $sync
         try {
             $handWritten = Get-KaanCrysisHandWrittenKey
         } finally {

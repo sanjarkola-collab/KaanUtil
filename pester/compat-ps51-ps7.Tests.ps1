@@ -64,10 +64,12 @@ BeforeAll {
         param($Path, $Register, [switch]$DisableDevelopmentMode, $ErrorAction)
     }
     function Install-PackageProvider {
-        param($Name, $MinimumVersion, [switch]$Force, $Confirm, $ErrorAction)
+        [CmdletBinding(SupportsShouldProcess = $true)]
+        param($Name, $MinimumVersion, [switch]$Force)
     }
     function Install-Module {
-        param($Name, $Scope, [switch]$Force, [switch]$AllowClobber, $Confirm, $ErrorAction)
+        [CmdletBinding(SupportsShouldProcess = $true)]
+        param($Name, $Scope, [switch]$Force, [switch]$AllowClobber)
     }
     function Repair-WinGetPackageManager {
         param([switch]$AllUsers, $ErrorAction)
@@ -89,7 +91,8 @@ BeforeAll {
         param($ServerAddress, $ErrorAction)
     }
     function Remove-DnsClientDohServerAddress {
-        param($ServerAddress, $Confirm, $ErrorAction)
+        [CmdletBinding(SupportsShouldProcess = $true)]
+        param($ServerAddress)
     }
     function Clear-DnsClientCache { }
     function netsh {

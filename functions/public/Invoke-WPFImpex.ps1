@@ -35,6 +35,7 @@
 
     function Show-WPFImpexConfigDialog {
         if (!$Config) {
+            Add-Type -AssemblyName System.Windows.Forms
             switch ($type) {
                 "export" { $FileBrowser = New-Object System.Windows.Forms.SaveFileDialog }
                 "import" { $FileBrowser = New-Object System.Windows.Forms.OpenFileDialog }

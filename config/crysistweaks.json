@@ -1249,6 +1249,74 @@
                                                     }
                                                 ]
                                },
+    "WPFTweaksDisableExplorerPreloading":  {
+                                               "Content":  "Dosya Gezgini Arka Plan Ön Yüklemesini Kapat",
+                                               "Description":  "Windows 11 24H2/25H2\u0027de oturum açılışında Dosya Gezgini\u0027ni arka planda ön yükleyen davranışı kapatarak boşta RAM kullanımını azaltır.",
+                                               "Icon":  "📂",
+                                               "Chip":  "latency",
+                                               "Tags":  [
+                                                            "Performance",
+                                                            "Reversible"
+                                                        ],
+                                               "Risk":  "safe",
+                                               "RiskLevel":  "Safe",
+                                               "RequiresReboot":  false,
+                                               "MinBuild":  26100,
+                                               "ImpactLabel":  "Boşta Bellek Optimizasyonu",
+                                               "TechnicalTarget":  "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced (ShouldPrelaunchFileExplorer=0)",
+                                               "Source":  "Win11Debloat Disable_Explorer_Preloading.reg (#941)",
+                                               "Panel":  "0",
+                                               "function":  "Invoke-KaanCrysisTweak",
+                                               "Type":  "Checkbox",
+                                               "Order":  "12",
+                                               "Category":  "03__Gizlilik, AI \u0026 Arayüz",
+                                               "registry":  [
+                                                                {
+                                                                    "Path":  "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+                                                                    "Name":  "ShouldPrelaunchFileExplorer",
+                                                                    "Type":  "DWord",
+                                                                    "Value":  0,
+                                                                    "OriginalValue":  "\u003cRemoveEntry\u003e"
+                                                                }
+                                                            ]
+                                           },
+    "WPFTweaksDisableEdgeStartupBoost":  {
+                                             "Content":  "Microsoft Edge Başlangıç Hızlandırması ve Arka Plan Kipini Kapat",
+                                             "Description":  "Edge tarayıcısının sistem açılışında arka planda başlatılmasını (Startup Boost) ve tüm pencereler kapatıldıktan sonra bellekte kalmasını ilkeyle devre dışı bırakır.",
+                                             "Icon":  "🌐",
+                                             "Chip":  "latency",
+                                             "Tags":  [
+                                                          "Performance",
+                                                          "Reversible"
+                                                      ],
+                                             "Risk":  "safe",
+                                             "RiskLevel":  "Safe",
+                                             "RequiresReboot":  false,
+                                             "ImpactLabel":  "Arka Plan Bellek \u0026 Açılış",
+                                             "TechnicalTarget":  "HKLM\\SOFTWARE\\Policies\\Microsoft\\Edge (StartupBoostEnabled=0, BackgroundModeEnabled=0)",
+                                             "Source":  "Win11Debloat Disable_Edge_Startup.reg (#940)",
+                                             "Panel":  "0",
+                                             "function":  "Invoke-KaanCrysisTweak",
+                                             "Type":  "Checkbox",
+                                             "Order":  "13",
+                                             "Category":  "03__Gizlilik, AI \u0026 Arayüz",
+                                             "registry":  [
+                                                              {
+                                                                  "Path":  "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Edge",
+                                                                  "Name":  "StartupBoostEnabled",
+                                                                  "Type":  "DWord",
+                                                                  "Value":  0,
+                                                                  "OriginalValue":  "\u003cRemoveEntry\u003e"
+                                                              },
+                                                              {
+                                                                  "Path":  "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Edge",
+                                                                  "Name":  "BackgroundModeEnabled",
+                                                                  "Type":  "DWord",
+                                                                  "Value":  0,
+                                                                  "OriginalValue":  "\u003cRemoveEntry\u003e"
+                                                              }
+                                                          ]
+                                         },
     "WPFTweaksDisableTelemetryTasks":  {
                                            "Content":  "Telemetri \u0026 Uyumluluk Zamanlanmış Görevlerini Kapat",
                                            "Description":  "CompatTelRunner.exe, Müşteri Deneyimi (CEIP) ve Disk Tanılama gibi arka planda sürekli çalışan telemetri görevlerini devre dışı bırakır.",

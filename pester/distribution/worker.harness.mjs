@@ -12,6 +12,7 @@ const ORIGIN = 'https://kaanutil.test.workers.dev';
 const BOM = '﻿';
 const SCRIPT = Buffer.from(BOM + '# compiled KaanUtil\r\nWrite-Host "Merhaba"\r\n', 'utf8');
 const SCRIPT_HASH = createHash('sha256').update(SCRIPT).digest('hex').toUpperCase();
+const ZIP = Buffer.from('PK\x03\x04fake-kaanutil-release-zip', 'binary');
 const RUN_PS1 = BOM + '#Requires -Version 5.1\r\nparam([string]$Ref)\r\n"run.ps1 body"\r\n';
 
 let calls = [];
@@ -26,6 +27,7 @@ function resetScenario(overrides = {}) {
     redirectTo: 'https://objects.githubusercontent.com/signed/asset?sig=abc',
     contentsStatus: 200,
     runPs1: RUN_PS1,
+    includeZip: true,
     ...overrides,
   };
   cacheStore.clear();
@@ -65,12 +67,16 @@ globalThis.fetch = async (input, init = {}) => {
         return new Response(`{"message":"GitHub said no ${TOKEN}"}`, { status: scenario.releaseStatus });
       }
       const tag = parsed.pathname.includes('/tags/') ? decodeURIComponent(parsed.pathname.split('/tags/')[1]) : 'v26.10.13';
+      const assets = [
+        { name: 'KaanUtil.ps1', url: 'https://api.github.com/repos/sanjarkola-collab/KaanUtil/releases/assets/1' },
+        { name: 'release-checksums.txt', url: 'https://api.github.com/repos/sanjarkola-collab/KaanUtil/releases/assets/2' },
+      ];
+      if (scenario.includeZip) {
+        assets.push({ name: 'KaanUtil_Release.zip', url: 'https://api.github.com/repos/sanjarkola-collab/KaanUtil/releases/assets/3' });
+      }
       return Response.json({
         tag_name: tag,
-        assets: [
-          { name: 'KaanUtil.ps1', url: 'https://api.github.com/repos/sanjarkola-collab/KaanUtil/releases/assets/1' },
-          { name: 'release-checksums.txt', url: 'https://api.github.com/repos/sanjarkola-collab/KaanUtil/releases/assets/2' },
-        ],
+        assets,
       });
     }
     if (parsed.pathname.startsWith('/repos/sanjarkola-collab/KaanUtil/releases/assets/')) {
@@ -83,6 +89,7 @@ globalThis.fetch = async (input, init = {}) => {
   if (parsed.hostname.endsWith('githubusercontent.com')) {
     if (parsed.searchParams.get('id') === '1') return new Response(scenario.script, { status: 200 });
     if (parsed.searchParams.get('id') === '2') return new Response(scenario.checksums, { status: 200 });
+    if (parsed.searchParams.get('id') === '3') return new Response(ZIP, { status: 200 });
   }
   return new Response('unexpected host', { status: 599 });
 };
@@ -268,6 +275,36 @@ test('answers 404 for any other path', async () => {
   resetScenario();
   const r = await call('/.env');
   return [r.response.status === 404, calls.length === 0];
+});
+
+test('streams /KaanUtil_Release.zip byte for byte, supports HEAD, /tag/<tag>, and ACCESS_KEY', async () => {
+  resetScenario();
+  const r = await call('/KaanUtil_Release.zip');
+  const head = await call('/KaanUtil_Release.zip', { method: 'HEAD' });
+  const tagged = await call('/tag/v1.2.3/KaanUtil_Release.zip');
+  const env = { ...baseEnv, ACCESS_KEY: 'k3y_Test-0123456789abcdefABCDEF' };
+  const authed = await call('/k/k3y_Test-0123456789abcdefABCDEF/KaanUtil_Release.zip', { env });
+  const signedCalls = calls.filter((c) => c.url.includes('githubusercontent.com'));
+  return [
+    r.response.status === 200,
+    Buffer.compare(r.bytes, ZIP) === 0,
+    r.response.headers.get('Content-Type') === 'application/zip',
+    r.response.headers.get('Content-Disposition') === 'attachment; filename="KaanUtil_Release.zip"',
+    r.response.headers.get('X-KaanUtil-Version') === 'v26.10.13',
+    head.response.status === 200 && head.bytes.length === 0,
+    tagged.response.status === 200 && tagged.response.headers.get('X-KaanUtil-Version') === 'v1.2.3',
+    authed.response.status === 200 && Buffer.compare(authed.bytes, ZIP) === 0,
+    tokenOnlyToGitHubApi(),
+    signedCalls.every((c) => c.authorization === null),
+    !leaked(r),
+  ];
+});
+
+test('returns 404 for /KaanUtil_Release.zip on legacy releases while /KaanUtil.ps1 keeps working', async () => {
+  resetScenario({ includeZip: false });
+  const zipRes = await call('/KaanUtil_Release.zip');
+  const scriptRes = await call('/KaanUtil.ps1');
+  return [zipRes.response.status === 404, scriptRes.response.status === 200, !leaked(zipRes)];
 });
 
 for (const { name, fn } of cases) {

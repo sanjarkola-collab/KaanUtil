@@ -144,7 +144,7 @@ Describe "grep streaming" {
         $seen = [System.Collections.Generic.List[string]]::new()
         try {
             & { 'hata 1'; 'tamam'; throw 'akis kesildi' } | grep hata | ForEach-Object { $seen.Add($_.Line) }
-        } catch { }
+        } catch { $null = $_ }
 
         $seen | Should -Be @('hata 1')
     }

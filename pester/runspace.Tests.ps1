@@ -159,7 +159,7 @@ Describe "Invoke-WPFRunspace behavior" {
         } finally {
             if ($null -ne $handle) {
                 $shell = @(Get-WinUtilActiveShell)[0]
-                try { $null = $shell.EndInvoke($handle) } catch { }
+                try { $null = $shell.EndInvoke($handle) } catch { $null = $_ }
                 $shell.Dispose()
                 $script:sync.ActiveShells.Remove($shell)
             }

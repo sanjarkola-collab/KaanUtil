@@ -62,7 +62,8 @@ Describe "Turkish culture (tr-TR) case-insensitive matching" {
             foreach ($name in 'Test-WinUtilISOStorageDriver', 'Get-WinUtilISODriverProvider', 'Get-WinUtilISODriverPackageVersion') {
                 . ([scriptblock]::Create((Get-KaanTrTestFunctionText -Path $isoScriptPath -Name $name)))
             }
-            $Logger = { param($Message) }
+            $Logger = { param($Message) $null = $Message }
+            $null = $Logger
 
             function New-KaanTrTestInf {
                 param ([string]$Name, [string[]]$Lines)

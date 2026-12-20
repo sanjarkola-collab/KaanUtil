@@ -18,6 +18,7 @@
         { $_ -in @("WPFAutoSelectDpi", "WPFDpiTurkTelekom", "WPFDpiTurkNet", "WPFDpiSuperonline", "WPFDpiVodafone", "WPFDpiMillenicom", "WPFDpiKablonet", "WPFDpiTurkiyeGenel", "WPFDpiTurkNetTtl4", "WPFDpiSuperonlineAlt4", "WPFDpiAggressive", "WPFDpiBlacklistOnly") } { return "StopDpi" }
         # Both public DoH and NextDNS entries save the DNS state first (-SaveState / -StrictNoLeak)
         { $_ -in @("WPFCrysisPublicDoH", "WPFCrysisQuad9DoH", "WPFCrysisAdGuardDoH", "WPFCrysisPublicDoHStrict", "WPFCrysisNextDnsDoH", "WPFCrysisNextDnsStrict", "WPFCrysisCloudflareDoH", "WPFInstallCloudflareDoH") } { return "RestoreDnsState" }
+        "WPFCrysisNextDnsCli" { return "UninstallNextDnsCli" }
         # WPFCrysisPurgeNonNextDns: onceki kaydedilen DNS durumuna doner; yoksa DHCP'ye doner
         { $_ -in @("WPFCrysisPurgeNonNextDns") } { return "RestoreDnsStateOrDhcp" }
         "WPFDeployCanarySentry" { return "RemoveCanarySentry" }
