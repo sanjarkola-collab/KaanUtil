@@ -646,6 +646,21 @@ function Invoke-KaanCrysisConfigAction {
         "WPFRunOrphanAudit" {
             $auditResult = Invoke-KaanOrphanAudit -DryRun:$isDryRun
             if ($hasForm -and -not $isDryRun -and $null -ne $auditResult) {
+                $detailLines = [System.Collections.Generic.List[string]]::new()
+                foreach ($dp in @($auditResult.DeadPathEntries | Select-Object -First 3)) {
+                    $detailLines.Add("  * [Olu PATH/$($dp.Scope)] $($dp.Raw)")
+                }
+                foreach ($bs in @($auditResult.BrokenShortcuts | Select-Object -First 2)) {
+                    $detailLines.Add("  * [Kirik .lnk] $([IO.Path]::GetFileName($bs.ShortcutPath)) -> $($bs.TargetPath)")
+                }
+                foreach ($gs in @($auditResult.GhostServices | Select-Object -First 2)) {
+                    $detailLines.Add("  * [Hayalet Servis] $($gs.ServiceName) -> $($gs.ImagePath)")
+                }
+                $sampleBlock = if ($detailLines.Count -gt 0) {
+                    "`r`n`r`nOrnek Bulgular:`r`n" + ($detailLines -join "`r`n")
+                } else {
+                    ""
+                }
                 $summaryText = "Artik & Hayalet Kalinti Denetimi (Salt Okunur):`r`n`r`n" +
                                "- Olu / Eksik PATH Girdisi  : $($auditResult.DeadPathEntries.Count)`r`n" +
                                "- Yinelenen PATH Girdisi    : $($auditResult.DuplicatePathEntries.Count)`r`n" +
@@ -653,8 +668,8 @@ function Invoke-KaanCrysisConfigAction {
                                "- Yetim Uninstall Kaydi     : $($auditResult.OrphanUninstallEntries.Count)`r`n" +
                                "- Hayalet Servis (ImagePath): $($auditResult.GhostServices.Count)`r`n" +
                                "- CrashDump / WER Dokumleri : $($auditResult.StaleDumpFileCount) dosya ($($auditResult.StaleDumpSizeMB) MB)`r`n`r`n" +
-                               "Toplam Bulgu: $($auditResult.TotalFindings) (Salt okunur; hicbir oge silinmedi)."
-                $icon = if ($auditResult.TotalFindings -gt 0) { "Information" } else { "Information" }
+                               "Toplam Bulgu: $($auditResult.TotalFindings) (Salt okunur; hicbir oge silinmedi)." + $sampleBlock
+                $icon = if ($auditResult.TotalFindings -gt 0) { "Warning" } else { "Information" }
                 Show-WinUtilMessage -Message $summaryText -Title "KaanUtil Artik Kalinti Denetimi" -Button "OK" -Icon $icon | Out-Null
             }
             $auditResult

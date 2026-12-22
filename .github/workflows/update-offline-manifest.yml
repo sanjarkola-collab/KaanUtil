@@ -54,4 +54,9 @@ jobs:
           git add assets/offline/manifest.json assets/offline/*.zip assets/offline/*.xml assets/offline/*.md
           git commit -m "chore(offline): refresh redistributable offline assets and SHA-256 manifest ($stamp)"
           git push -f origin $branch
-          gh pr create --title "chore(offline): update offline assets manifest ($stamp)" --body "Automated monthly refresh of redistributable offline assets and SHA-256 hashes verified by Test-KaanIntegrity.ps1." --base master --head $branch
+          $openPrCount = [int](gh pr list --head $branch --state open --json number --jq 'length')
+          if ($openPrCount -eq 0) {
+            gh pr create --title "chore(offline): update offline assets manifest ($stamp)" --body "Automated monthly refresh of redistributable offline assets and SHA-256 hashes verified by Test-KaanIntegrity.ps1." --base master --head $branch
+          } else {
+            Write-Host "Open PR already exists for branch $branch; updated commit in place."
+          }

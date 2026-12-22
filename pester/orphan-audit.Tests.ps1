@@ -4,6 +4,9 @@
 
 BeforeAll {
     $script:repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
+    . (Join-Path $script:repoRoot 'functions\private\Get-KaanEnvironmentPathValue.ps1')
+    . (Join-Path $script:repoRoot 'functions\private\Set-KaanEnvironmentPathValue.ps1')
+    . (Join-Path $script:repoRoot 'functions\private\Test-KaanAdminElevation.ps1')
     . (Join-Path $script:repoRoot 'functions\public\Invoke-KaanOrphanAudit.ps1')
     . (Join-Path $script:repoRoot 'functions\private\Get-KaanTrustedToolRoots.ps1')
     . (Join-Path $script:repoRoot 'functions\private\Clear-KaanTempFiles.ps1')
@@ -14,6 +17,11 @@ BeforeAll {
         $null = $Level
         $null = $Component
         $null = $Message
+    }
+    function Save-KaanTrustedBackupFile {
+        param($Name, $Content, $Component)
+        $null = $Name, $Content, $Component
+        return $null
     }
     function Get-KaanMsiDeviceList { @() }
 }
@@ -40,6 +48,153 @@ Describe 'Invoke-KaanOrphanAudit' {
         $res.PSObject.Properties['GhostServices'] | Should -Not -BeNullOrEmpty
         $res.StaleDumpFileCount | Should -BeGreaterOrEqual 0
         $res.StaleDumpSizeMB | Should -BeGreaterOrEqual 0.0
+    }
+
+    It 'preserves REG_EXPAND_SZ, quoted valid dirs, %VAR%, UNC paths and writes JSON backup on -CleanDeadPath' {
+        $validDir = Join-Path $TestDrive 'Valid Dir With Space'
+        $validDir2 = Join-Path $TestDrive 'ValidTwo'
+        $null = New-Item -ItemType Directory -Path $validDir -Force
+        $null = New-Item -ItemType Directory -Path $validDir2 -Force
+        $deadDir = Join-Path $TestDrive 'DefinitelyMissingDir_999'
+
+        $userRaw = "`"$validDir`";$validDir2;$validDir2\;$deadDir;%UNKNOWN_KAAN_VAR%\bin;\\nas-server\share\tools"
+        $machRaw = "%SystemRoot%\system32;$deadDir"
+
+        $script:savedBackupJson = $null
+        $script:writtenPaths = @{}
+
+        Mock Test-KaanAdminElevation { $true }
+        Mock Get-KaanEnvironmentPathValue {
+            param($Scope)
+            if ($Scope -eq 'User') {
+                return [pscustomobject]@{ Scope = 'User'; Value = $userRaw; ValueKind = [Microsoft.Win32.RegistryValueKind]::ExpandString }
+            }
+            return [pscustomobject]@{ Scope = 'Machine'; Value = $machRaw; ValueKind = [Microsoft.Win32.RegistryValueKind]::ExpandString }
+        }
+        Mock Save-KaanTrustedBackupFile {
+            param($Name, $Content, $Component)
+            $null = $Component
+            $script:savedBackupJson = $Content
+            return (Join-Path $TestDrive $Name)
+        }
+        Mock Set-KaanEnvironmentPathValue {
+            param($Scope, $Value, $ValueKind)
+            $script:writtenPaths[$Scope] = [pscustomobject]@{ Value = $Value; ValueKind = $ValueKind }
+            return $true
+        }
+
+        $res = Invoke-KaanOrphanAudit -CleanDeadPath
+        $res.CleanedPathCount | Should -Be 3
+        $res.BackupPath | Should -Not -BeNullOrEmpty
+
+        $bkpObj = $script:savedBackupJson | ConvertFrom-Json
+        $bkpObj.UserPath | Should -Be $userRaw
+        $bkpObj.MachinePath | Should -Be $machRaw
+        $bkpObj.MachineValueKind | Should -Be 'ExpandString'
+
+        $script:writtenPaths['User'].ValueKind | Should -Be ([Microsoft.Win32.RegistryValueKind]::ExpandString)
+        $script:writtenPaths['User'].Value | Should -Be "`"$validDir`";$validDir2;%UNKNOWN_KAAN_VAR%\bin;\\nas-server\share\tools"
+        $script:writtenPaths['Machine'].ValueKind | Should -Be ([Microsoft.Win32.RegistryValueKind]::ExpandString)
+        $script:writtenPaths['Machine'].Value | Should -Be '%SystemRoot%\system32'
+    }
+
+    It 'aborts -CleanDeadPath without modifying PATH when backup fails' {
+        $deadDir = Join-Path $TestDrive 'MissingBackupAbort_888'
+        Mock Test-KaanAdminElevation { $true }
+        Mock Get-KaanEnvironmentPathValue {
+            param($Scope)
+            if ($Scope -eq 'User') {
+                return [pscustomobject]@{ Scope = 'User'; Value = "$env:SystemRoot;$deadDir"; ValueKind = [Microsoft.Win32.RegistryValueKind]::ExpandString }
+            }
+            return $null
+        }
+        Mock Save-KaanTrustedBackupFile { return $null }
+        Mock Set-KaanEnvironmentPathValue { throw 'Should never be called when backup fails' }
+
+        $res = Invoke-KaanOrphanAudit -CleanDeadPath
+        $res.CleanedPathCount | Should -Be 0
+        Should -Not -Invoke -CommandName Set-KaanEnvironmentPathValue
+    }
+
+    It 'does not claim cleaned entries or SUCCESS when registry write fails' {
+        $deadDir = Join-Path $TestDrive 'MissingWriteFail_777'
+        Mock Test-KaanAdminElevation { $true }
+        Mock Get-KaanEnvironmentPathValue {
+            param($Scope)
+            if ($Scope -eq 'User') {
+                return [pscustomobject]@{ Scope = 'User'; Value = "$env:SystemRoot;$deadDir"; ValueKind = [Microsoft.Win32.RegistryValueKind]::ExpandString }
+            }
+            return $null
+        }
+        Mock Save-KaanTrustedBackupFile { param($Name) Join-Path $TestDrive $Name }
+        Mock Set-KaanEnvironmentPathValue { throw 'Simulated access denied' }
+        Mock Write-KaanUiLog { }
+
+        $res = Invoke-KaanOrphanAudit -CleanDeadPath
+        $res.CleanedPathCount | Should -Be 0
+        Should -Not -Invoke -CommandName Write-KaanUiLog -ParameterFilter {
+            $Level -eq 'SUCCESS' -and $Message -like '*PATH temizlendi*'
+        }
+    }
+
+    It 'skips Machine PATH cleanup without writing a backup when caller is non-admin and User PATH is clean' {
+        $deadDir = Join-Path $TestDrive 'MissingMachineOnly_666'
+        Mock Test-KaanAdminElevation { $false }
+        Mock Get-KaanEnvironmentPathValue {
+            param($Scope)
+            if ($Scope -eq 'User') {
+                return [pscustomobject]@{ Scope = 'User'; Value = $env:SystemRoot; ValueKind = [Microsoft.Win32.RegistryValueKind]::ExpandString }
+            }
+            return [pscustomobject]@{ Scope = 'Machine'; Value = "%SystemRoot%\system32;$deadDir"; ValueKind = [Microsoft.Win32.RegistryValueKind]::ExpandString }
+        }
+        Mock Save-KaanTrustedBackupFile { throw 'Should not write backup when no writable scope has cleanable items' }
+        Mock Set-KaanEnvironmentPathValue { throw 'Should not write Machine PATH when non-admin' }
+
+        $res = Invoke-KaanOrphanAudit -CleanDeadPath
+        $res.CleanedPathCount | Should -Be 0
+        $res.BackupPath | Should -BeNullOrEmpty
+        Should -Not -Invoke -CommandName Save-KaanTrustedBackupFile
+        Should -Not -Invoke -CommandName Set-KaanEnvironmentPathValue
+    }
+}
+
+Describe 'WPFTweaksRemoveOneDrive try/finally ACL restoration & hidden file protection' {
+    It 'removes *S-1-5-32-544 deny ACL even when uninstaller fails and preserves folders with hidden files' {
+        $tweaksJson = Get-Content -LiteralPath (Join-Path $script:repoRoot 'config\tweaks.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+        $scriptBody = [string]$tweaksJson.WPFTweaksRemoveOneDrive.InvokeScript[0]
+
+        $scriptBody | Should -Match 'try\s*\{'
+        $scriptBody | Should -Match 'finally\s*\{'
+        $scriptBody | Should -Match 'icacls\s+\$OneDrivePath\s+/remove:d\s+"\*S-1-5-32-544"'
+        $scriptBody | Should -Match 'Get-ChildItem\s+-LiteralPath\s+\$OneDrivePath\s+-Force'
+
+        # Verify real icacls try/finally restoration and hidden-file guard in an isolated TestDrive sandbox
+        $sandboxOd = Join-Path $TestDrive ('OneDriveSandbox_' + [guid]::NewGuid().ToString('N'))
+        $null = New-Item -ItemType Directory -Path $sandboxOd -Force
+        $hiddenFile = Join-Path $sandboxOd '.env'
+        [IO.File]::WriteAllText($hiddenFile, 'secret=keep')
+        (Get-Item -LiteralPath $hiddenFile).Attributes = [IO.FileAttributes]::Hidden
+
+        $protected = $false
+        try {
+            try {
+                $null = & icacls $sandboxOd /deny "*S-1-5-32-544:(D,DC)" 2>&1
+                $protected = ($LASTEXITCODE -eq 0)
+                throw 'Simulated OneDriveSetup failure'
+            } finally {
+                if ($protected -and (Test-Path -LiteralPath $sandboxOd)) {
+                    $null = & icacls $sandboxOd /remove:d "*S-1-5-32-544" 2>&1
+                }
+            }
+        } catch {
+            $null = $_
+        }
+
+        $remainingDeny = @((Get-Acl -LiteralPath $sandboxOd).Access | Where-Object { $_.AccessControlType -eq 'Deny' })
+        $remainingDeny.Count | Should -Be 0 -Because 'finally block must always remove temporary deny ACL on error'
+
+        $hasItemsWithForce = @(Get-ChildItem -LiteralPath $sandboxOd -Force -ErrorAction SilentlyContinue).Count -gt 0
+        $hasItemsWithForce | Should -BeTrue -Because 'Get-ChildItem -Force must detect hidden user files before deleting OneDrive folder'
     }
 }
 

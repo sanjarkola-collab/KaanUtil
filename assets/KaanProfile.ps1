@@ -575,15 +575,30 @@ function global:guncelle {
         durumunu konsola canli plaintext olarak yansitir. Kilitli veya hata veren
         paketlerde tum sureci durdurmaz, diger paketlere devam eder.
     #>
-    [CmdletBinding()]
+    [CmdletBinding(SupportsShouldProcess = $true)]
     param(
         [Parameter(Position = 0)]
         [string]$Id,
+        [string[]]$Exclude = @(),
         [switch]$Silent,
+        [switch]$Auto,
         [switch]$IncludeUnknown,
         [switch]$Full,
-        [switch]$DryRun
+        [switch]$DryRun,
+        [switch]$Force,
+        [switch]$ListOnly,
+        [switch]$Kapat,
+        [switch]$PassThru,
+        [string]$Source,
+        [switch]$RefreshSources,
+        [switch]$SkipGitSync,
+        [switch]$SkipModules,
+        [ValidateRange(30, 900)]
+        [int]$TimeoutSeconds = 180
     )
+
+    $null = $Auto, $Kapat, $SkipGitSync, $TimeoutSeconds
+    $effectiveDryRun = [bool]$DryRun -or [bool]$WhatIfPreference -or ($PSBoundParameters.ContainsKey('WhatIf') -and [bool]$PSBoundParameters['WhatIf'])
 
     if ($Full) {
         Write-Host "`n  ==========================================================================" -ForegroundColor Cyan
@@ -593,7 +608,7 @@ function global:guncelle {
         # 1. Windows Defender Imza Guncellemesi
         if (Get-Command Update-MpSignature -ErrorAction SilentlyContinue) {
             Write-Host "  -> Microsoft Defender antivirüs imzalari guncelleniyor..." -ForegroundColor Yellow
-            if (-not $DryRun) {
+            if (-not $effectiveDryRun -and -not $ListOnly) {
                 try { Update-MpSignature -ErrorAction SilentlyContinue; Write-Host "     [OK] Defender imzalari guncellendi." -ForegroundColor Green }
                 catch { Write-Host "     [!] Defender guncellemesi atlandi: $($_.Exception.Message)" -ForegroundColor DarkGray }
             }
@@ -603,7 +618,7 @@ function global:guncelle {
         $scoopCmd = Get-Command scoop.cmd, scoop.ps1, scoop -ErrorAction SilentlyContinue | Select-Object -First 1
         if ($scoopCmd) {
             Write-Host "  -> Scoop paketleri taranip guncelleniyor..." -ForegroundColor Yellow
-            if (-not $DryRun) {
+            if (-not $effectiveDryRun -and -not $ListOnly) {
                 try { & $scoopCmd update *; Write-Host "     [OK] Scoop paketleri tamamlandi." -ForegroundColor Green }
                 catch { Write-Host "     [!] Scoop guncellemesi basarisiz: $($_.Exception.Message)" -ForegroundColor DarkGray }
             }
@@ -613,10 +628,17 @@ function global:guncelle {
         $chocoCmd = Get-Command choco.exe, choco -ErrorAction SilentlyContinue | Select-Object -First 1
         if ($chocoCmd) {
             Write-Host "  -> Chocolatey paketleri taranip guncelleniyor..." -ForegroundColor Yellow
-            if (-not $DryRun) {
+            if (-not $effectiveDryRun -and -not $ListOnly) {
                 try { & $chocoCmd upgrade all -y; Write-Host "     [OK] Chocolatey paketleri tamamlandi." -ForegroundColor Green }
                 catch { Write-Host "     [!] Chocolatey guncellemesi basarisiz: $($_.Exception.Message)" -ForegroundColor DarkGray }
             }
+        }
+
+        # 4. CLI Araclari (npm, pip, uv, gh, pnpm, bun)
+        if (-not $SkipModules -and -not $ListOnly -and (Get-Command -Name 'cliguncelle' -CommandType Function -ErrorAction SilentlyContinue)) {
+            Write-Host "  -> Gelistirici CLI araclari (cliguncelle) denetleniyor..." -ForegroundColor Yellow
+            try { cliguncelle -DryRun:$effectiveDryRun | Out-Null }
+            catch { Write-Host "     [!] cliguncelle adimi atlandi: $($_.Exception.Message)" -ForegroundColor DarkGray }
         }
     }
 
@@ -634,9 +656,14 @@ function global:guncelle {
     }
     $wingetExe = if (-not [string]::IsNullOrWhiteSpace([string]$winget.Source)) { [string]$winget.Source } else { [string]$winget.Name }
 
+    if ($RefreshSources -and -not $effectiveDryRun) {
+        try { $null = & $wingetExe source update 2>&1 } catch { $null = $_ }
+    }
+
     Write-Host "`n  [GUNCELLE] Winget paketleri taranıyor..." -ForegroundColor Cyan
     $scanArgs = @('upgrade', '--locale', 'en-US', '--accept-source-agreements', '--accept-package-agreements')
     if ($IncludeUnknown) { $scanArgs += '--include-unknown' }
+    if (-not [string]::IsNullOrWhiteSpace($Source)) { $scanArgs += @('--source', $Source) }
 
     $scanOutput = & $wingetExe @scanArgs 2>&1
     $lines = $scanOutput -split "`r?`n"
@@ -711,6 +738,25 @@ function global:guncelle {
         }
     }
 
+    if ($Exclude -and $Exclude.Count -gt 0 -and $packages.Count -gt 0) {
+        $excludePatterns = @(foreach ($ex in $Exclude) {
+            if (-not [string]::IsNullOrWhiteSpace($ex)) {
+                [System.Management.Automation.WildcardPattern]::new("*$($ex.Trim())*", [System.Management.Automation.WildcardOptions]'IgnoreCase, CultureInvariant')
+            }
+        })
+        if ($excludePatterns.Count -gt 0) {
+            $kept = [System.Collections.Generic.List[PSCustomObject]]::new()
+            foreach ($pkgCand in $packages) {
+                $isExcluded = $false
+                foreach ($ep in $excludePatterns) {
+                    if ($ep.IsMatch([string]$pkgCand.Id) -or $ep.IsMatch([string]$pkgCand.Name)) { $isExcluded = $true; break }
+                }
+                if (-not $isExcluded) { $kept.Add($pkgCand) | Out-Null }
+            }
+            $packages = $kept
+        }
+    }
+
     if ($packages.Count -eq 0) {
         Write-Host "  [OK] Guncellenecek yeni paket bulunamadi. Tum programlar guncel!" -ForegroundColor Green
         return $true
@@ -722,8 +768,9 @@ function global:guncelle {
     }
     Write-Host ""
 
-    if ($DryRun) {
+    if ($effectiveDryRun -or $ListOnly) {
         Write-Host "  [DryRun] Tarama tamamlandi, kurulum yapilmadi." -ForegroundColor DarkYellow
+        if ($PassThru) { return $packages.ToArray() }
         return $true
     }
 
@@ -739,6 +786,8 @@ function global:guncelle {
 
         $upArgs = @('upgrade', '--id', $pkg.Id, '--exact', '--accept-package-agreements', '--accept-source-agreements', '--disable-interactivity')
         if ($Silent) { $upArgs += '--silent' }
+        if ($Force) { $upArgs += '--force' }
+        if (-not [string]::IsNullOrWhiteSpace($Source)) { $upArgs += @('--source', $Source) }
 
         $downloadMB = [double]0.0
         $rawOutput = [System.Collections.Generic.List[string]]::new()
@@ -1785,7 +1834,7 @@ function global:wau {
 
 
 # --- BEGIN ARSENIK-CLI SYNC: SYSTEM ---
-# Source: arsenik-cli (local:dd32343) via tools/Sync-KaanProfile.ps1
+# Source: arsenik-cli (local:2fe8b73) via tools/Sync-KaanProfile.ps1
 function global:Initialize-ArsenikTheme {
     [CmdletBinding()]
     param()
@@ -2013,6 +2062,7 @@ function global:arsenik-doktor {
 
     $uiPath = Join-Path $PSScriptRoot 'ui.ps1'
     if ((-not $global:ArsenikUiLoaded) -and (Test-Path -LiteralPath $uiPath)) { . $uiPath }
+    if (-not $global:ArsenikTheme) { Initialize-ArsenikTheme }
 
     $t = $global:ArsenikTheme
     $isAdmin = Test-KaanProfileElevated -Quiet
@@ -2021,9 +2071,9 @@ function global:arsenik-doktor {
     } else {
         '(henuz yok)'
     }
-    $traceCount = if ($global:ArsenikProfileTrace) { $global:ArsenikProfileTrace.Count } else { 0 }
-    $traceErrCount = if ($global:ArsenikProfileTrace) {
-        @($global:ArsenikProfileTrace | Where-Object { $_ -match '(?i)\b(fail|failed|error|hata|not found|recursion|exception|hatasi)\b' }).Count
+    $traceCount = if ($global:KaanProfileTrace) { $global:KaanProfileTrace.Count } else { 0 }
+    $traceErrCount = if ($global:KaanProfileTrace) {
+        @($global:KaanProfileTrace | Where-Object { $_ -match '(?i)\b(fail|failed|error|hata|not found|recursion|exception|hatasi)\b' }).Count
     } else { 0 }
     $cp = [Console]::OutputEncoding.CodePage
 
@@ -5806,7 +5856,7 @@ function global:benim-ip { myip }
 
 
 # --- BEGIN ARSENIK-CLI SYNC: NETWORK ---
-# Source: arsenik-cli (local:dd32343) via tools/Sync-KaanProfile.ps1
+# Source: arsenik-cli (local:2fe8b73) via tools/Sync-KaanProfile.ps1
 function global:nextdns-durum {
     <#
     .SYNOPSIS
@@ -6219,10 +6269,15 @@ function global:Import-KaanProfileFunction {
 # erisim hatasi verir; ikisi de once soyler. -DryRun yalniz okur ve her kabukta calisir.
 function global:Test-KaanProfileElevated {
     [CmdletBinding()]
-    param([string]$Command, [object[]]$Arguments)
-    if (@($Arguments | Where-Object { [string]::Equals([string]$_, '-DryRun', [StringComparison]::OrdinalIgnoreCase) }).Count -gt 0) { return $true }
+    param(
+        [string]$Command,
+        [object[]]$Arguments,
+        [switch]$Quiet
+    )
+    if (-not $Quiet -and @($Arguments | Where-Object { [string]::Equals([string]$_, '-DryRun', [StringComparison]::OrdinalIgnoreCase) }).Count -gt 0) { return $true }
     $principal = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
     if ($principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { return $true }
+    if ($Quiet) { return $false }
     # Hata degil uyari: komut hicbir sey degistirmeden durur. Otomatik UAC istemi ACILMAZ;
     # betiklerde ve testlerde bekleyen bir istem kabugu kilitlerdi. Yukseltme acik bir secimdir.
     Write-Host "  [!] '$Command' yonetici kabugu ister; hicbir sey degistirilmedi. -DryRun ile onizleyebilirsiniz." -ForegroundColor Yellow

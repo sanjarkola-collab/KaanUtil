@@ -68,4 +68,36 @@ Describe 'Test-KaanProfileSync' {
             $fnNames | Should -Contain $cmd -Because "KaanProfile.ps1 must stay synced with $cmd"
         }
     }
+
+    It 'executes Test-KaanProfileElevated -Quiet, arsenik-doktor theme init, and guncelle-full -DryRun without parameter errors' {
+        $profilePath = Join-Path $script:repoRoot 'assets\KaanProfile.ps1'
+        $probeScript = @"
+`$ErrorActionPreference = 'Stop'
+. '$($profilePath.Replace("'", "''"))'
+`$elev = Test-KaanProfileElevated -Quiet
+if (`$elev -isnot [bool]) { throw 'Test-KaanProfileElevated -Quiet did not return bool' }
+`$global:ArsenikTheme = `$null
+function global:Get-Command {
+    param([string[]]`$Name, [string]`$CommandType, [string]`$ErrorAction)
+    if (`$Name -contains 'winget.exe') {
+        return [pscustomobject]@{ Source = 'Invoke-FakeWingetForProfileTest'; Name = 'winget.exe' }
+    }
+    return (Microsoft.PowerShell.Core\Get-Command @PSBoundParameters)
+}
+function global:Invoke-FakeWingetForProfileTest {
+    'Name Id Version Available Source'
+    '---------------------------------'
+    '0 upgrades available.'
+}
+arsenik-doktor | Out-Null
+if (-not `$global:ArsenikTheme) { throw 'arsenik-doktor did not initialize ArsenikTheme' }
+`$gfRes = guncelle-full -DryRun -SkipGitSync -SkipModules
+Write-Output ("RUNTIME_OK:" + [bool]`$gfRes)
+"@
+        $enc = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($probeScript))
+        $exe = if (Get-Command pwsh -ErrorAction SilentlyContinue) { (Get-Command pwsh).Source } else { (Get-Command powershell).Source }
+        $out = & $exe -NoLogo -NoProfile -NonInteractive -EncodedCommand $enc 2>&1 | Out-String
+        $LASTEXITCODE | Should -Be 0 -Because $out
+        $out | Should -Match 'RUNTIME_OK:True'
+    }
 }

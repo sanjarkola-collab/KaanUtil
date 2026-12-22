@@ -145,13 +145,16 @@ function global:Write-ArsenikTrace {
                 throw "arsenik-cli icinde beklenen fonksiyon bulunamadi: $name"
             }
             $txt = $fnDefs[$name]
-            if ($name -in @('Get-ArsenikColor','Write-ArsenikBanner','Write-ArsenikSection','Write-ArsenikSectionEnd','Write-ArsenikKV','Format-ArsenikBar','Format-ArsenikBadge')) {
+            if ($txt -match '\$global:ArsenikTheme') {
                 $guardLine = '    if (-not $global:ArsenikTheme) { Initialize-ArsenikTheme }'
                 $txt = [regex]::Replace($txt, '(?m)(^\s*\$t\s*=\s*\$global:ArsenikTheme\s*$)', "$guardLine`r`n`$1")
                 $txt = [regex]::Replace($txt, '(?m)(^\s*\$c\s*=\s*\$global:ArsenikTheme\s*$)', "$guardLine`r`n`$1")
-                if ($txt -match '\$global:ArsenikTheme' -and $txt -notmatch 'Initialize-ArsenikTheme') {
+                if ($txt -notmatch 'Initialize-ArsenikTheme') {
                     $txt = [regex]::Replace($txt, '(?m)(param\s*\([^\)]*\)\s*\r?\n)', "`$1$guardLine`r`n", 1)
                 }
+            }
+            if ($name -eq 'arsenik-doktor') {
+                $txt = $txt.Replace('$global:ArsenikProfileTrace', '$global:KaanProfileTrace')
             }
             # Ensure no bare personal/forbidden tokens leaked in (split to avoid literal self-match)
             $forbiddenPattern = 'freellm|\bytd\b|\bytmp3\b|' + '23' + 'eaec|\.gemini|\.claude'
@@ -221,7 +224,7 @@ function global:Initialize-ArsenikTheme {
     $updated = $existing
     if ($updated.Contains($sysMarkerStart) -and $updated.Contains($sysMarkerEnd)) {
         $sysRx = [regex]::Escape($sysMarkerStart) + '[\s\S]*?' + [regex]::Escape($sysMarkerEnd)
-        $updated = [regex]::Replace($updated, $sysRx, { param($m) $sysBlock })
+        $updated = [regex]::Replace($updated, $sysRx, { param($m) $null = $m; $sysBlock })
     } else {
         $r4End = $updated.IndexOf("`r`n#endregion`r`n`r`n#region [5] Network, Ping & Speed Tools", [StringComparison]::Ordinal)
         if ($r4End -lt 0) { throw "Region [4] sonu bulunamadi: $OutputPath" }
@@ -230,7 +233,7 @@ function global:Initialize-ArsenikTheme {
 
     if ($updated.Contains($netMarkerStart) -and $updated.Contains($netMarkerEnd)) {
         $netRx = [regex]::Escape($netMarkerStart) + '[\s\S]*?' + [regex]::Escape($netMarkerEnd)
-        $updated = [regex]::Replace($updated, $netRx, { param($m) $netBlock })
+        $updated = [regex]::Replace($updated, $netRx, { param($m) $null = $m; $netBlock })
     } else {
         $r5End = $updated.IndexOf("`r`n#endregion`r`n`r`n#region [6] Fast JSON Engine", [StringComparison]::Ordinal)
         if ($r5End -lt 0) { throw "Region [5] sonu bulunamadi: $OutputPath" }

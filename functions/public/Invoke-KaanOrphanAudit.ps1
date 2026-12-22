@@ -5,14 +5,15 @@
     .DESCRIPTION
         Inspired by WinTrash-style leftover hygiene audits, inspects five high-signal categories without
         modifying the system by default:
-          1. Dead and duplicate User/Machine PATH entries (expanding %ENV% variables before checking).
+          1. Dead and duplicate User/Machine PATH entries (expanding %ENV% variables and stripping quotes before checking).
           2. Broken Desktop and Start Menu .lnk shortcuts (skipping UNC/network paths and MSI advertised shortcuts).
-          3. Orphaned Uninstall registry entries whose InstallLocation directory no longer exists.
+          3. Orphaned Uninstall registry entries whose drive-rooted InstallLocation directory no longer exists.
           4. Ghost non-Microsoft Windows services whose ImagePath executable is missing on disk.
           5. Reclaimable CrashDump and Windows Error Reporting (WER) queue files.
 
         Optionally cleans dead/duplicate PATH entries ONLY when -CleanDeadPath is explicitly specified
-        and -DryRun is not active, saving a trusted JSON backup first via Save-KaanTrustedBackupFile.
+        and -DryRun is not active, saving a trusted JSON backup first via Save-KaanTrustedBackupFile
+        and writing back via Set-KaanEnvironmentPathValue to preserve REG_EXPAND_SZ (ExpandString).
     .PARAMETER CleanDeadPath
         When explicitly passed (and not in DryRun), removes dead and duplicate entries from User PATH
         (and Machine PATH when running elevated) after saving a reversible JSON backup.
@@ -58,43 +59,63 @@
         }
     }
 
+    $isDriveRooted = {
+        param([string]$Candidate)
+        if ([string]::IsNullOrWhiteSpace($Candidate) -or $Candidate.Length -lt 3) { return $false }
+        $c0 = $Candidate[0]
+        $isAsciiLetter = (($c0 -ge 'A' -and $c0 -le 'Z') -or ($c0 -ge 'a' -and $c0 -le 'z'))
+        return ($isAsciiLetter -and $Candidate[1] -eq ':' -and ($Candidate[2] -eq '\' -or $Candidate[2] -eq '/'))
+    }
+
     # -------------------------------------------------------------------------
     # 1. Dead & Duplicate PATH entries (User + Machine)
     # -------------------------------------------------------------------------
-    $pathScopes = [ordered]@{
-        User    = 'HKCU:\Environment'
-        Machine = 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Environment'
-    }
-    $rawScopeValues = @{}
-    foreach ($scopeName in $pathScopes.Keys) {
+    $hasGetPathHelper = [bool](Get-Command -Name 'Get-KaanEnvironmentPathValue' -ErrorAction SilentlyContinue)
+    $rawScopeInfo = @{}
+    foreach ($scopeName in @('User', 'Machine')) {
         try {
-            $regPath = $pathScopes[$scopeName]
-            if (-not (Test-Path -LiteralPath $regPath)) { continue }
             $rawVal = $null
-            try {
+            $valKind = [Microsoft.Win32.RegistryValueKind]::ExpandString
+            if ($hasGetPathHelper) {
+                $pathInfo = Get-KaanEnvironmentPathValue -Scope $scopeName
+                if ($null -ne $pathInfo) {
+                    $rawVal = [string]$pathInfo.Value
+                    if ($null -ne $pathInfo.PSObject.Properties['ValueKind'] -and $null -ne $pathInfo.ValueKind) {
+                        $valKind = $pathInfo.ValueKind
+                    }
+                }
+            } else {
                 $baseKey = if ($scopeName -eq 'User') { [Microsoft.Win32.Registry]::CurrentUser } else { [Microsoft.Win32.Registry]::LocalMachine }
                 $subPath = if ($scopeName -eq 'User') { 'Environment' } else { 'SYSTEM\CurrentControlSet\Control\Session Manager\Environment' }
                 $rk = $baseKey.OpenSubKey($subPath, $false)
                 if ($null -ne $rk) {
                     try {
-                        $rawVal = [string]$rk.GetValue('Path', '', [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
+                        $rawObj = $rk.GetValue('Path', $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
+                        if ($null -ne $rawObj) {
+                            $rawVal = [string]$rawObj
+                            try { $valKind = $rk.GetValueKind('Path') } catch { $valKind = [Microsoft.Win32.RegistryValueKind]::ExpandString }
+                        }
                     } finally {
                         $rk.Dispose()
                     }
                 }
-            } catch {
-                $prop = Get-ItemProperty -LiteralPath $regPath -Name 'Path' -ErrorAction SilentlyContinue
-                if ($null -ne $prop) { $rawVal = [string]$prop.Path }
             }
+
             if ([string]::IsNullOrWhiteSpace($rawVal)) { continue }
-            $rawScopeValues[$scopeName] = $rawVal
+            $rawScopeInfo[$scopeName] = [pscustomobject]@{
+                Value     = $rawVal
+                ValueKind = $valKind
+            }
 
             $seenInScope = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
             foreach ($segment in ($rawVal -split ';')) {
                 $trimmed = $segment.Trim()
                 if ([string]::IsNullOrWhiteSpace($trimmed)) { continue }
-                $expanded = [Environment]::ExpandEnvironmentVariables($trimmed)
+                $unquoted = $trimmed.Trim('"').Trim()
+                if ([string]::IsNullOrWhiteSpace($unquoted)) { continue }
+                $expanded = [Environment]::ExpandEnvironmentVariables($unquoted)
                 $normKey = $expanded.TrimEnd('\')
+                if ([string]::IsNullOrEmpty($normKey)) { $normKey = $expanded }
                 if (-not $seenInScope.Add($normKey)) {
                     $duplicatePaths.Add([pscustomobject]@{
                         Scope    = $scopeName
@@ -120,11 +141,77 @@
 
     # Optional safe cleanup of dead/duplicate PATH entries (ONLY when explicitly requested)
     if ($CleanDeadPath -and ($deadPaths.Count -gt 0 -or $duplicatePaths.Count -gt 0)) {
-        if ($PSCmdlet.ShouldProcess("User/Machine PATH", "Olu ve yinelenen PATH girdilerini yedekleyerek temizle")) {
+        $isAdmin = if (Get-Command -Name 'Test-KaanAdminElevation' -ErrorAction SilentlyContinue) {
+            [bool](Test-KaanAdminElevation)
+        } else {
+            try {
+                $principal = [Security.Principal.WindowsPrincipal]::new([Security.Principal.WindowsIdentity]::GetCurrent())
+                $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+            } catch { $false }
+        }
+
+        $cleanupPlans = [System.Collections.Generic.List[object]]::new()
+        $skippedMachineNoAdmin = $false
+
+        foreach ($scopeName in @('User', 'Machine')) {
+            if (-not $rawScopeInfo.ContainsKey($scopeName)) { continue }
+            $scopeObj = $rawScopeInfo[$scopeName]
+            $keep = [System.Collections.Generic.List[string]]::new()
+            $seenKeep = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+            $origSegments = @($scopeObj.Value -split ';' | Where-Object { -not [string]::IsNullOrWhiteSpace($_.Trim()) })
+            $removedInScope = 0
+            foreach ($seg in $origSegments) {
+                $t = $seg.Trim()
+                $uq = $t.Trim('"').Trim()
+                if ([string]::IsNullOrWhiteSpace($uq)) {
+                    $removedInScope++
+                    continue
+                }
+                $exp = [Environment]::ExpandEnvironmentVariables($uq)
+                $nk = $exp.TrimEnd('\')
+                if ([string]::IsNullOrEmpty($nk)) { $nk = $exp }
+                if (-not $seenKeep.Add($nk)) {
+                    $removedInScope++
+                    continue
+                }
+                if ($exp.Contains('%') -or $exp.StartsWith('\\', [StringComparison]::Ordinal) -or (Test-Path -LiteralPath $exp -PathType Container)) {
+                    $keep.Add($t)
+                } else {
+                    $removedInScope++
+                }
+            }
+
+            if ($removedInScope -gt 0) {
+                if ($scopeName -eq 'Machine' -and -not $isAdmin) {
+                    $skippedMachineNoAdmin = $true
+                    continue
+                }
+                $newValue = ($keep -join ';')
+                $effectiveKind = if ($scopeObj.ValueKind -eq [Microsoft.Win32.RegistryValueKind]::ExpandString -or $newValue.Contains('%')) {
+                    [Microsoft.Win32.RegistryValueKind]::ExpandString
+                } else {
+                    [Microsoft.Win32.RegistryValueKind]::String
+                }
+                $cleanupPlans.Add([pscustomobject]@{
+                    Scope        = $scopeName
+                    NewValue     = $newValue
+                    ValueKind    = $effectiveKind
+                    RemovedCount = $removedInScope
+                })
+            }
+        }
+
+        if ($skippedMachineNoAdmin) {
+            Write-KaanUiLog -Level "WARN" -Component "OrphanAudit" -Message "Machine PATH temizligi Yonetici (Administrator) yetkisi gerektirir; atlandi."
+        }
+
+        if ($cleanupPlans.Count -gt 0 -and $PSCmdlet.ShouldProcess("User/Machine PATH", "Olu ve yinelenen PATH girdilerini yedekleyerek temizle")) {
             $backupPayload = [pscustomobject]@{
-                CreatedUtc = [DateTime]::UtcNow.ToString('o', [Globalization.CultureInfo]::InvariantCulture)
-                UserPath   = if ($rawScopeValues.ContainsKey('User')) { $rawScopeValues['User'] } else { $null }
-                MachinePath = if ($rawScopeValues.ContainsKey('Machine')) { $rawScopeValues['Machine'] } else { $null }
+                CreatedUtc      = [DateTime]::UtcNow.ToString('o', [Globalization.CultureInfo]::InvariantCulture)
+                UserPath        = if ($rawScopeInfo.ContainsKey('User')) { $rawScopeInfo['User'].Value } else { $null }
+                UserValueKind   = if ($rawScopeInfo.ContainsKey('User')) { [string]$rawScopeInfo['User'].ValueKind } else { $null }
+                MachinePath     = if ($rawScopeInfo.ContainsKey('Machine')) { $rawScopeInfo['Machine'].Value } else { $null }
+                MachineValueKind = if ($rawScopeInfo.ContainsKey('Machine')) { [string]$rawScopeInfo['Machine'].ValueKind } else { $null }
             }
             $backupSaved = $false
             try {
@@ -139,6 +226,8 @@
                     $backupPath = Join-Path $bRoot $backupName
                     [IO.File]::WriteAllText($backupPath, $backupJson, [Text.UTF8Encoding]::new($false))
                     $backupSaved = $true
+                } else {
+                    Write-KaanUiLog -Level "WARN" -Component "OrphanAudit" -Message "Yedekleme yardimcisi yuklu olmadigi icin PATH temizligi guvenlik amaciyla iptal edildi."
                 }
             } catch {
                 Write-KaanUiLog -Level "ERROR" -Component "OrphanAudit" -Message "PATH yedegi yazilamadi; temizlik iptal edildi: $($_.Exception.Message)"
@@ -146,42 +235,35 @@
             }
 
             if ($backupSaved) {
-                $isAdmin = $false
-                try {
-                    $principal = [Security.Principal.WindowsPrincipal]::new([Security.Principal.WindowsIdentity]::GetCurrent())
-                    $isAdmin = $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
-                } catch { $isAdmin = $false }
-
-                foreach ($scopeName in @('User', 'Machine')) {
-                    if ($scopeName -eq 'Machine' -and -not $isAdmin) { continue }
-                    if (-not $rawScopeValues.ContainsKey($scopeName)) { continue }
-                    $keep = [System.Collections.Generic.List[string]]::new()
-                    $seenKeep = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
-                    $origSegments = @($rawScopeValues[$scopeName] -split ';' | Where-Object { -not [string]::IsNullOrWhiteSpace($_.Trim()) })
-                    foreach ($seg in $origSegments) {
-                        $t = $seg.Trim()
-                        $exp = [Environment]::ExpandEnvironmentVariables($t)
-                        $nk = $exp.TrimEnd('\')
-                        if (-not $seenKeep.Add($nk)) {
-                            $cleanedPathCount++
-                            continue
-                        }
-                        if ($exp.Contains('%') -or $exp.StartsWith('\\', [StringComparison]::Ordinal) -or (Test-Path -LiteralPath $exp -PathType Container)) {
-                            $keep.Add($t)
+                $hasSetPathHelper = [bool](Get-Command -Name 'Set-KaanEnvironmentPathValue' -ErrorAction SilentlyContinue)
+                foreach ($plan in $cleanupPlans) {
+                    try {
+                        if ($hasSetPathHelper) {
+                            $written = Set-KaanEnvironmentPathValue -Scope $plan.Scope -Value $plan.NewValue -ValueKind $plan.ValueKind
+                            if ($written -ne $false) {
+                                $cleanedPathCount += $plan.RemovedCount
+                            }
                         } else {
-                            $cleanedPathCount++
+                            $baseKey = if ($plan.Scope -eq 'User') { [Microsoft.Win32.Registry]::CurrentUser } else { [Microsoft.Win32.Registry]::LocalMachine }
+                            $subPath = if ($plan.Scope -eq 'User') { 'Environment' } else { 'SYSTEM\CurrentControlSet\Control\Session Manager\Environment' }
+                            $rkW = $baseKey.OpenSubKey($subPath, $true)
+                            if ($null -eq $rkW) { throw "Registry key could not be opened for writing: $($plan.Scope)\$subPath" }
+                            try {
+                                $rkW.SetValue('Path', $plan.NewValue, $plan.ValueKind)
+                            } finally {
+                                $rkW.Dispose()
+                            }
+                            $cleanedPathCount += $plan.RemovedCount
                         }
-                    }
-                    if ($keep.Count -ne $origSegments.Count) {
-                        try {
-                            $targetKind = if ($scopeName -eq 'User') { [EnvironmentVariableTarget]::User } else { [EnvironmentVariableTarget]::Machine }
-                            [Environment]::SetEnvironmentVariable('Path', ($keep -join ';'), $targetKind)
-                        } catch {
-                            Write-KaanUiLog -Level "WARN" -Component "OrphanAudit" -Message "PATH ($scopeName) guncellenemedi: $($_.Exception.Message)"
-                        }
+                    } catch {
+                        Write-KaanUiLog -Level "WARN" -Component "OrphanAudit" -Message "PATH ($($plan.Scope)) guncellenemedi: $($_.Exception.Message)"
                     }
                 }
-                Write-KaanUiLog -Level "SUCCESS" -Component "OrphanAudit" -Message "PATH temizlendi ($cleanedPathCount girdi kaldirildi). Yedek: $backupPath"
+                if ($cleanedPathCount -gt 0) {
+                    Write-KaanUiLog -Level "SUCCESS" -Component "OrphanAudit" -Message "PATH temizlendi ($cleanedPathCount girdi kaldirildi, REG_EXPAND_SZ korundu). Yedek: $backupPath"
+                } else {
+                    Write-KaanUiLog -Level "WARN" -Component "OrphanAudit" -Message "PATH temizligi uygulanamadi (0 girdi kaldirildi). Yedek korundu: $backupPath"
+                }
             }
         }
     }
@@ -201,6 +283,7 @@
 
         foreach ($sDir in $shortcutDirs) {
             foreach ($lnk in @(Get-ChildItem -LiteralPath $sDir -Filter '*.lnk' -Recurse -File -ErrorAction SilentlyContinue)) {
+                $sc = $null
                 try {
                     $sc = $shellCom.CreateShortcut($lnk.FullName)
                     $target = [string]$sc.TargetPath
@@ -211,7 +294,7 @@
                         continue
                     }
                     $expandedTarget = [Environment]::ExpandEnvironmentVariables($target)
-                    if ($expandedTarget.Contains('%')) { continue }
+                    if ($expandedTarget.Contains('%') -or -not (& $isDriveRooted $expandedTarget)) { continue }
                     if (-not (Test-Path -LiteralPath $expandedTarget)) {
                         $brokenShortcuts.Add([pscustomobject]@{
                             ShortcutPath = $lnk.FullName
@@ -220,6 +303,10 @@
                     }
                 } catch {
                     Write-KaanUiLog -Level "DEBUG" -Component "OrphanAudit" -Message "Kisayol okunamadi ($($lnk.Name)): $($_.Exception.Message)"
+                } finally {
+                    if ($null -ne $sc) {
+                        try { $null = [Runtime.InteropServices.Marshal]::ReleaseComObject($sc) } catch { Write-Verbose $_.Exception.Message }
+                    }
                 }
             }
         }
@@ -232,7 +319,7 @@
     }
 
     # -------------------------------------------------------------------------
-    # 3. Orphaned Uninstall Registry Entries (missing InstallLocation)
+    # 3. Orphaned Uninstall Registry Entries (missing drive-rooted InstallLocation)
     # -------------------------------------------------------------------------
     $uninstallRoots = @(
         'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall',
@@ -250,7 +337,7 @@
                 if ([string]::IsNullOrWhiteSpace($displayName) -or [string]::IsNullOrWhiteSpace($installLoc)) { continue }
                 if ($installLoc.StartsWith('\\', [StringComparison]::Ordinal) -or $installLoc.Length -lt 4) { continue }
                 $expLoc = [Environment]::ExpandEnvironmentVariables($installLoc)
-                if ($expLoc.Contains('%')) { continue }
+                if ($expLoc.Contains('%') -or -not (& $isDriveRooted $expLoc)) { continue }
                 if (-not (Test-Path -LiteralPath $expLoc)) {
                     $orphanUninstall.Add([pscustomobject]@{
                         DisplayName     = $displayName
@@ -270,6 +357,7 @@
     try {
         $svcRegRoot = 'HKLM:\SYSTEM\CurrentControlSet\Services'
         $sysRoot = if ([string]::IsNullOrWhiteSpace($env:SystemRoot)) { 'C:\Windows' } else { $env:SystemRoot }
+        $sysRootPrefix = $sysRoot.TrimEnd('\') + '\'
         foreach ($svcKey in @(Get-ChildItem -LiteralPath $svcRegRoot -ErrorAction SilentlyContinue)) {
             try {
                 $sp = Get-ItemProperty -LiteralPath $svcKey.PSPath -ErrorAction SilentlyContinue
@@ -289,9 +377,12 @@
                 }
                 if ([string]::IsNullOrWhiteSpace($exePath) -or $exePath.Contains('%')) { continue }
                 if ($exePath.StartsWith('\??\', [StringComparison]::Ordinal)) { $exePath = $exePath.Substring(4) }
-                # Skip Windows core services under %SystemRoot%
-                if ($exePath.StartsWith($sysRoot, [StringComparison]::OrdinalIgnoreCase)) { continue }
-                if (-not [IO.Path]::IsPathRooted($exePath)) { continue }
+                if ($exePath.StartsWith('\SystemRoot\', [StringComparison]::OrdinalIgnoreCase)) {
+                    $exePath = $sysRootPrefix + $exePath.Substring('\SystemRoot\'.Length)
+                }
+                # Skip Windows core services under %SystemRoot%\
+                if ($exePath.StartsWith($sysRootPrefix, [StringComparison]::OrdinalIgnoreCase)) { continue }
+                if (-not (& $isDriveRooted $exePath)) { continue }
                 if (-not (Test-Path -LiteralPath $exePath -PathType Leaf)) {
                     $ghostServices.Add([pscustomobject]@{
                         ServiceName = $svcKey.PSChildName
