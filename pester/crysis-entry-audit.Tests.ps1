@@ -216,7 +216,7 @@ Describe "Stealer Sentry V2 scan" {
     }
 
     It "is a read-only button in the security category" {
-        $config = Get-Content -LiteralPath (Join-Path $script:repoRoot "config\crysisconfig.json") -Raw -Encoding UTF8 | ConvertFrom-Json
+        $config = Get-Content -LiteralPath (Join-Path $script:repoRoot "config\kaanconfig.json") -Raw -Encoding UTF8 | ConvertFrom-Json
         $entry = $config.WPFRunStealerSentryV2
 
         $entry | Should -Not -BeNullOrEmpty
@@ -1154,7 +1154,7 @@ Describe "Defender exclusion tweak undo" {
 Describe "CrysisConfig 'Reversible' tag" {
     It "is carried only by entries Undo can reverse, or by the undo entries themselves" {
         . (Join-Path $script:repoRoot "functions\private\Get-KaanCrysisConfigUndoKind.ps1")
-        $config = Get-Content -LiteralPath (Join-Path $script:repoRoot "config\crysisconfig.json") -Raw -Encoding UTF8 | ConvertFrom-Json
+        $config = Get-Content -LiteralPath (Join-Path $script:repoRoot "config\kaanconfig.json") -Raw -Encoding UTF8 | ConvertFrom-Json
         # The stop / reset / uninstall entries are the undo of another entry; a toggle is its own undo
         $undoEntries = @('WPFDpiStop', 'WPFResetDnsDhcp', 'WPFUninstallSysmon')
 
@@ -1168,8 +1168,8 @@ Describe "CrysisConfig 'Reversible' tag" {
 }
 
 Describe "Crysis tab data layout" -ForEach @(
-    @{ Name = 'crysistweaks' }
-    @{ Name = 'crysisconfig' }
+    @{ Name = 'kaantweaks' }
+    @{ Name = 'kaanconfig' }
 ) {
     BeforeAll {
         $config = Get-Content -LiteralPath (Join-Path $script:repoRoot "config\$Name.json") -Raw -Encoding UTF8 | ConvertFrom-Json
@@ -1221,7 +1221,7 @@ Describe "Crysis tab data layout" -ForEach @(
 
 Describe "CrysisTweaks text keeps its Turkish characters" {
     BeforeAll {
-        $config = Get-Content -LiteralPath (Join-Path $script:repoRoot "config\crysistweaks.json") -Raw -Encoding UTF8 | ConvertFrom-Json
+        $config = Get-Content -LiteralPath (Join-Path $script:repoRoot "config\kaantweaks.json") -Raw -Encoding UTF8 | ConvertFrom-Json
         $script:tweakEntries = @(foreach ($entry in $config.PSObject.Properties) {
             if (-not $entry.Name.StartsWith('_')) { [pscustomobject]@{ Key = $entry.Name; Category = [string]$entry.Value.Category; Content = [string]$entry.Value.Content } }
         })
@@ -1239,7 +1239,7 @@ Describe "CrysisTweaks text keeps its Turkish characters" {
     }
 
     It "marks the exclusion cleanup as reversible now that its undo restores the removed paths" {
-        $config = Get-Content -LiteralPath (Join-Path $script:repoRoot "config\crysistweaks.json") -Raw -Encoding UTF8 | ConvertFrom-Json
+        $config = Get-Content -LiteralPath (Join-Path $script:repoRoot "config\kaantweaks.json") -Raw -Encoding UTF8 | ConvertFrom-Json
         $entry = $config.WPFTweaksClearDefenderExclusions
         $entry.Risk | Should -Be 'caution'
         @($entry.Tags) | Should -Contain 'Reversible'
@@ -1247,7 +1247,7 @@ Describe "CrysisTweaks text keeps its Turkish characters" {
     }
 
     It "ships December 2026 Win11Debloat Explorer preloading, Edge startup boost, and AI policies" {
-        $config = Get-Content -LiteralPath (Join-Path $script:repoRoot "config\crysistweaks.json") -Raw -Encoding UTF8 | ConvertFrom-Json
+        $config = Get-Content -LiteralPath (Join-Path $script:repoRoot "config\kaantweaks.json") -Raw -Encoding UTF8 | ConvertFrom-Json
         $config.WPFTweaksDisableExplorerPreloading | Should -Not -BeNullOrEmpty
         $config.WPFTweaksDisableExplorerPreloading.MinBuild | Should -Be 26100
         $config.WPFTweaksDisableExplorerPreloading.registry[0].Name | Should -BeExactly 'ShouldPrelaunchFileExplorer'

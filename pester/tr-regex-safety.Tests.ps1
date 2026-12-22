@@ -92,7 +92,8 @@ Describe "Turkish (tr-TR) regex range safety" {
             (Join-Path $script:repoRoot 'run.ps1'),
             (Join-Path $script:repoRoot 'Start-KaanUtil.ps1'),
             (Join-Path $script:repoRoot 'Compile.ps1'),
-            (Join-Path $script:repoRoot 'tools\DriverManager.ps1')
+            (Join-Path $script:repoRoot 'tools\DriverManager.ps1'),
+            (Join-Path $script:repoRoot 'tools\drivermanager')
         )
         $rxMatch = [regex]'-(?:not)?match\s+[''"][^''"]*\[[^\]]*(?:A-Z|a-z)[^\]]*\][^''"]*[''"]'
         $rxReplace = [regex]'-replace\s+[''"][^''"]*\[[^\]]*(?:A-Z|a-z)[^\]]*\][^''"]*[''"]'

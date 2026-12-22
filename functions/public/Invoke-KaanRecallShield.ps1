@@ -92,20 +92,21 @@
         }
     }
 
+    if ($isDryRun) {
+        Write-KaanUiLog -Level "INFO" -Component "RecallShield" -Message "[DryRun] Windows Recall istege bagli ozelligi devre disi birakilacak (DISM atlandi)."
+        return $true
+    }
+
     # DISM / Optional Feature: Recall paketini devre disi birak
     try {
         $recallFeature = Get-WindowsOptionalFeature -Online -FeatureName Recall -ErrorAction SilentlyContinue
         if ($recallFeature -and [string]$recallFeature.State -notin @('Disabled', 'DisablePending')) {
             Write-KaanUiLog -Level "INFO" -Component "RecallShield" -Message "Windows Recall istege bagli ozelligi devre disi birakiliyor..."
-            if (-not $isDryRun) {
-                Disable-WindowsOptionalFeature -Online -FeatureName Recall -NoRestart -ErrorAction SilentlyContinue | Out-Null
-            }
+            Disable-WindowsOptionalFeature -Online -FeatureName Recall -NoRestart -ErrorAction SilentlyContinue | Out-Null
         }
     } catch {
         Write-KaanUiLog -Level "WARN" -Component "RecallShield" -Message "Recall ozelligi denetlenemedi: $($_.Exception.Message)"
     }
-
-    if ($isDryRun) { return $true }
 
     Write-KaanUiLog -Level "SUCCESS" -Component "RecallShield" -Message "Windows Recall ve Copilot AI gizlilik kalkani basariyla uygulandi ($($values.Count) ayar)."
     return $true

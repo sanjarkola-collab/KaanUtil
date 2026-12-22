@@ -19,6 +19,8 @@ BeforeAll {
     foreach ($file in Get-ChildItem -LiteralPath $script:configRoot -Filter "*.json") {
         $script:configs[$file.BaseName] = Read-KaanConfigFile -Name $file.BaseName
     }
+    if ($script:configs.ContainsKey('kaanconfig') -and -not $script:configs.ContainsKey('crysisconfig')) { $script:configs['crysisconfig'] = $script:configs['kaanconfig'] }
+    if ($script:configs.ContainsKey('kaantweaks') -and -not $script:configs.ContainsKey('crysistweaks')) { $script:configs['crysistweaks'] = $script:configs['kaantweaks'] }
 
     function script:ConvertTo-KaanRegistryTarget {
         # Normalises a registry path + value name so HKLM:\X, HKEY_LOCAL_MACHINE\x and

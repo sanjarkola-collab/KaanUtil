@@ -49,9 +49,16 @@
         if (-not (Set-KaanWindowsUpdateService -Name $serviceName -StartupType Disabled -Stop)) { $serviceFailures.Add($serviceName) }
     }
 
-    Remove-Item -Path (Join-Path $env:SystemRoot "SoftwareDistribution\*") -Recurse -Force -ErrorAction SilentlyContinue
-    Write-Host "Cleared SoftwareDistribution folder."
-    Write-WinUtilLog -Component "Updates" -Message "Cleared SoftwareDistribution folder."
+    $sdPath = Join-Path $env:SystemRoot "SoftwareDistribution\*"
+    $sdRemoveErrors = $null
+    Remove-Item -Path $sdPath -Recurse -Force -ErrorAction SilentlyContinue -ErrorVariable sdRemoveErrors
+    if (@($sdRemoveErrors).Count -gt 0) {
+        Write-Warning "Some files in SoftwareDistribution could not be removed."
+        Write-WinUtilLog -Level "WARN" -Component "Updates" -Message "SoftwareDistribution klasoru kismen temizlenemedi ($($sdRemoveErrors.Count) hata)."
+    } else {
+        Write-Host "Cleared SoftwareDistribution folder."
+        Write-WinUtilLog -Component "Updates" -Message "Cleared SoftwareDistribution folder."
+    }
 
     Write-Host "Disabling update related scheduled tasks..." -ForegroundColor Yellow
     Write-WinUtilLog -Component "Updates" -Message "Disabling update related scheduled tasks."

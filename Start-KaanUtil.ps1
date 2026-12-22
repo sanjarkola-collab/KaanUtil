@@ -1,15 +1,11 @@
 ﻿<#
 .SYNOPSIS
-    KaanUtil baslaticisi: gerekirse yeniden derler ve output\KaanUtil.ps1'i calistirir.
+    KaanUtil tekil baslaticisi: arguman/kisayol yonlendirme, gerekirse derleme ve output\KaanUtil.ps1 calistirma.
 .DESCRIPTION
-    Yerel kaynaklar derlenmis paketten yeniyse (ya da kaynak dosya sayisi paketteki
-    "# KaanCompileInputs" damgasiyla tutmuyorsa) Compile.ps1 calistirilir. Derleme hatasi
-    baslatmayi durdurur (cikis 3); eski paket sessizce calistirilmaz.
-
-    Parametreler derlenmis betige aynen iletilir. Yalnizca hedefin gercekten tanimladigi
-    parametreler iletilir; tanimlamadigi bir parametre sessizce dusurulmez, cikis 4 olur.
-    -Action, -Preset ve digerlerinin gecerliligini derlenmis betik denetler
-    (scripts/start.ps1 ve scripts/main.ps1) - burada ikinci bir liste tutulmaz.
+    KaanUtil-Baslat.cmd artik minimal bir ASCII bootstrapper'dir; tum arguman ayristirma,
+    kisayol esleme (-KaanSuite, deprecated -CrysisDaye/-CrysisDayi, -QuickTweak vb.) ve
+    -Help ciktilari burada tekillestirilmistir. UAC yukseltmesini derlenmis paket
+    (scripts/start.ps1) tek noktadan yonetir.
 
     Cikis kodlari: 0 basarili, 1 hata, 2 derleyici yok / secim yok, 3 derleme hatasi,
     4 gecersiz arguman.
@@ -32,23 +28,159 @@ param(
     [string]$ExportConfig,
     [string[]]$OnlyApps,
     [string]$Action,
+    [switch]$Help,
+    [switch]$Verify,
+    [switch]$Build,
+    [switch]$KaanSuite,
+    [switch]$CrysisDaye,
+    [switch]$CrysisDayi,
+    [switch]$QuickTweak,
+    [switch]$InstallApps,
+    [switch]$CpuParking,
+    [switch]$MemoryPurge,
+    [switch]$UpdateDNS,
+    [switch]$DPIBypass,
+    [switch]$StealerScan,
+    [switch]$PersistenceScan,
+    [switch]$SecurityDashboard,
+    [switch]$RestorePoint,
+    [switch]$DiagReport,
 
-    # BILINMEYEN ARGUMANLARI YAKALA.
-    #
-    # Sozlesme: gecersiz arguman -> cikis kodu 4. Baglama hatasi PowerShell HOST'unda,
-    # betik govdesi HIC calismadan olusur ve 1 dondururdu; ValueFromRemainingArguments ile
-    # bilinmeyen belirtecler bu diziye toplanir ve dogrulamayi betik KENDISI yapar.
     [Parameter(ValueFromRemainingArguments = $true)]
     [string[]]$UnknownArguments
 )
 
-# Hata raporlari 'Write-Error; exit N' bicimindedir. Cagiran 'Stop' tercihiyle calisiyorsa
-# (orn. baslaticinin baglayicisi) Write-Error firlatir ve 2/3/4 kodlari 1'e donusurdu; ayni
-# tercih derlenmis betige de gecip ilk sonlandirmayan hatada hizli yolu bitiriyordu.
 $ErrorActionPreference = 'Continue'
 
 [System.Threading.Thread]::CurrentThread.CurrentCulture = [System.Globalization.CultureInfo]::InvariantCulture
 [System.Threading.Thread]::CurrentThread.CurrentUICulture = [System.Globalization.CultureInfo]::InvariantCulture
+
+$PSScriptRootResolved = if ($PSScriptRoot) { $PSScriptRoot } else { (Get-Location).Path }
+
+function Show-KaanLauncherHelp {
+    Write-Host ''
+    Write-Host '  KAAN WINDOWS TOOLBOX & SECURITY SUITE (KAANUTIL)' -ForegroundColor Cyan
+    Write-Host '  ----------------------------------------------------------------' -ForegroundColor DarkGray
+    Write-Host '  Kullanim: KaanUtil-Baslat.cmd [secenekler]  |  .\Start-KaanUtil.ps1 [secenekler]' -ForegroundColor Gray
+    Write-Host ''
+    Write-Host '  Modlar:' -ForegroundColor Yellow
+    Write-Host '    -Gui                  WPF arayuzunu acar (varsayilan)'
+    Write-Host '    -Terminal / -TUI      Konsol panosunu acar'
+    Write-Host '    -DryRun               Simulasyon kipi (sistem ayari degistirilmez)'
+    Write-Host '    -Offline              Cevrimdisi kip (ag sondasi atlanir)'
+    Write-Host '    -Preset <ad>          config\preset.json hazir ayarini uygular'
+    Write-Host '    -Config <yol|url>     Secim dosyasi ice aktarir ve uygular'
+    Write-Host '    -OnlyApps <a,b>       Yalnizca belirtilen uygulamalari kurar'
+    Write-Host '    -ApplyAll / -Undo     Onerilen paketi uygular veya geri alir'
+    Write-Host '    -Unattended / -Silent Etkilesimsiz calistirma'
+    Write-Host ''
+    Write-Host '  Hizli Eylemler:' -ForegroundColor Yellow
+    Write-Host '    -KaanSuite            KaanSuite moduler optimizasyon paketini uygular'
+    Write-Host '    -CrysisDaye           [DEPRECATED] -KaanSuite icin eski takma ad'
+    Write-Host '    -CrysisDayi           [DEPRECATED] -KaanSuite icin eski takma ad'
+    Write-Host '    -QuickTweak           Standart hizli optimizasyon'
+    Write-Host '    -InstallApps          Uygulama katalogunu acar'
+    Write-Host '    -CpuParking           CPU Core Parking kapatir'
+    Write-Host '    -MemoryPurge          Bellek temizligi calistirir'
+    Write-Host '    -UpdateDNS            Guvenli DNS yapilandirir'
+    Write-Host '    -DPIBypass            GoodbyeDPI sansur asma araci'
+    Write-Host '    -StealerScan          Stealer taramasi (salt okunur)'
+    Write-Host '    -PersistenceScan      Kalicilik taramasi'
+    Write-Host '    -SecurityDashboard    Guvenlik ozet panosu'
+    Write-Host '    -RestorePoint         Sistem geri yukleme noktasi olusturur'
+    Write-Host '    -DiagReport           Tanilama raporu uretir'
+    Write-Host '    -Verify               Test-KaanIntegrity.ps1 butunluk taramasi'
+    Write-Host '    -Build                Compile.ps1 ile yeniden derler'
+    Write-Host '    -Help                 Bu yardim ekranini gosterir'
+    Write-Host ''
+}
+
+# Parse raw arguments forwarded from KaanUtil-Baslat.cmd via environment (preserves '!' and quotes safely)
+$cmdBound = @{}
+if ($env:KAANUTIL_FROM_CMD -eq '1') {
+    Remove-Item -LiteralPath Env:\KAANUTIL_FROM_CMD -ErrorAction SilentlyContinue
+    $rawCount = 0
+    if (-not [int]::TryParse([string]$env:KAANUTIL_ARG_COUNT, [ref]$rawCount)) { $rawCount = 0 }
+    Remove-Item -LiteralPath Env:\KAANUTIL_ARG_COUNT -ErrorAction SilentlyContinue
+    $rawArgs = New-Object System.Collections.Generic.List[string]
+    for ($i = 1; $i -le $rawCount; $i++) {
+        $varName = "KAANUTIL_ARG_$i"
+        $val = [System.Environment]::GetEnvironmentVariable($varName, 'Process')
+        [System.Environment]::SetEnvironmentVariable($varName, $null, 'Process')
+        if ($null -ne $val) { $rawArgs.Add($val) }
+    }
+
+    $switchMap = [System.Collections.Generic.Dictionary[string,string]]::new([StringComparer]::OrdinalIgnoreCase)
+    foreach ($sw in @('Terminal','TUI','Gui','DryRun','Offline','ApplyAll','Undo','Unattended','Silent','Help','Verify','Build','KaanSuite','CrysisDaye','CrysisDayi','QuickTweak','InstallApps','CpuParking','MemoryPurge','UpdateDNS','DPIBypass','StealerScan','PersistenceScan','SecurityDashboard','RestorePoint','DiagReport')) {
+        $switchMap["-$sw"] = $sw
+    }
+    $valueMap = [System.Collections.Generic.Dictionary[string,string]]::new([StringComparer]::OrdinalIgnoreCase)
+    foreach ($vp in @('Preset','Config','ImportConfig','ExportConfig','OnlyApps','Action')) {
+        $valueMap["-$vp"] = $vp
+    }
+
+    for ($idx = 0; $idx -lt $rawArgs.Count; $idx++) {
+        $tok = $rawArgs[$idx]
+        if ($switchMap.ContainsKey($tok)) {
+            $cmdBound[$switchMap[$tok]] = $true
+        } elseif ($valueMap.ContainsKey($tok)) {
+            if ($idx + 1 -ge $rawArgs.Count) {
+                Write-Error "Parametre degeri eksik: $tok"
+                exit 4
+            }
+            $idx++
+            $pName = $valueMap[$tok]
+            if ($pName -eq 'OnlyApps') {
+                $cmdBound[$pName] = @($rawArgs[$idx] -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+            } else {
+                $cmdBound[$pName] = $rawArgs[$idx]
+            }
+        } else {
+            Write-Error ("Taninmayan arguman(lar): {0}" -f $tok)
+            exit 4
+        }
+    }
+}
+
+foreach ($kv in $cmdBound.GetEnumerator()) {
+    switch ($kv.Key) {
+        'Preset'            { $Preset = [string]$kv.Value }
+        'Config'            { $Config = [string]$kv.Value }
+        'ImportConfig'      { $ImportConfig = [string]$kv.Value }
+        'ExportConfig'      { $ExportConfig = [string]$kv.Value }
+        'OnlyApps'          { $OnlyApps = @($kv.Value) }
+        'Action'            { $Action = [string]$kv.Value }
+        'Terminal'          { $Terminal = $true }
+        'TUI'               { $TUI = $true }
+        'Gui'               { $Gui = $true }
+        'DryRun'            { $DryRun = $true }
+        'Offline'           { $Offline = $true }
+        'ApplyAll'          { $ApplyAll = $true }
+        'Undo'              { $Undo = $true }
+        'Unattended'        { $Unattended = $true }
+        'Silent'            { $Silent = $true }
+        'Help'              { $Help = $true }
+        'Verify'            { $Verify = $true }
+        'Build'             { $Build = $true }
+        'KaanSuite'         { $KaanSuite = $true }
+        'CrysisDaye'        { $CrysisDaye = $true }
+        'CrysisDayi'        { $CrysisDayi = $true }
+        'QuickTweak'        { $QuickTweak = $true }
+        'InstallApps'       { $InstallApps = $true }
+        'CpuParking'        { $CpuParking = $true }
+        'MemoryPurge'       { $MemoryPurge = $true }
+        'UpdateDNS'         { $UpdateDNS = $true }
+        'DPIBypass'         { $DPIBypass = $true }
+        'StealerScan'       { $StealerScan = $true }
+        'PersistenceScan'   { $PersistenceScan = $true }
+        'SecurityDashboard' { $SecurityDashboard = $true }
+        'RestorePoint'      { $RestorePoint = $true }
+        'DiagReport'        { $DiagReport = $true }
+    }
+    if (-not $PSBoundParameters.ContainsKey($kv.Key)) {
+        $PSBoundParameters[$kv.Key] = $kv.Value
+    }
+}
 
 # --- Arguman sozlesmesi: gecersiz giris -> 4 (pahali derlemeden ONCE) -------
 if ($UnknownArguments -and $UnknownArguments.Count -gt 0) {
@@ -56,44 +188,92 @@ if ($UnknownArguments -and $UnknownArguments.Count -gt 0) {
     exit 4
 }
 
-$PSScriptRootResolved = if ($PSScriptRoot) { $PSScriptRoot } else { (Get-Location).Path }
+if ($Help) {
+    Show-KaanLauncherHelp
+    exit 0
+}
+
+if ($Verify) {
+    $integrityPath = Join-Path $PSScriptRootResolved 'Test-KaanIntegrity.ps1'
+    if (-not (Test-Path -LiteralPath $integrityPath -PathType Leaf)) {
+        Write-Error "Butunluk tarayicisi bulunamadi: $integrityPath"
+        exit 2
+    }
+    $res = & $integrityPath | Select-Object -Last 1
+    if ($res -and $res.Passed) {
+        Write-Host 'Butunluk taramasi temiz.' -ForegroundColor Green
+        exit 0
+    }
+    exit 1
+}
+
+if ($Build) {
+    $compileOnlyPath = Join-Path $PSScriptRootResolved 'Compile.ps1'
+    if (-not (Test-Path -LiteralPath $compileOnlyPath -PathType Leaf)) {
+        Write-Error "Derleyici bulunamadi: $compileOnlyPath"
+        exit 2
+    }
+    & $compileOnlyPath
+    exit ([int]$LASTEXITCODE)
+}
+
+# Map shortcut switches to canonical -Action
+$shortcutActions = [ordered]@{
+    KaanSuite         = 'KaanSuite'
+    CrysisDaye        = 'KaanSuite'
+    CrysisDayi        = 'KaanSuite'
+    QuickTweak        = 'QuickTweak'
+    InstallApps       = 'InstallApps'
+    CpuParking        = 'CpuParking'
+    MemoryPurge       = 'MemoryPurge'
+    UpdateDNS         = 'UpdateDNS'
+    DPIBypass         = 'DPIBypass'
+    StealerScan       = 'StealerScan'
+    PersistenceScan   = 'PersistenceScan'
+    SecurityDashboard = 'SecurityDashboard'
+    RestorePoint      = 'RestorePoint'
+    DiagReport        = 'DiagReport'
+}
+foreach ($scKey in $shortcutActions.Keys) {
+    if ($PSBoundParameters.ContainsKey($scKey) -and [bool]$PSBoundParameters[$scKey]) {
+        if ($scKey -eq 'CrysisDaye' -or $scKey -eq 'CrysisDayi') {
+            Write-Warning "[UYARI] -$scKey kullanimdan kalkacaktir; yerine -KaanSuite kullanin."
+        }
+        $Action = $shortcutActions[$scKey]
+        $PSBoundParameters['Action'] = $Action
+        [void]$PSBoundParameters.Remove($scKey)
+    }
+}
+
 $targetCompiled = Join-Path $PSScriptRootResolved "output\KaanUtil.ps1"
-# Yalniz Compile.ps1'in gercekten okudugu girdiler. assets\ ve tools\ agaclarinin tamami
-# izlenmez: DriverManager.ps1 calistikca tools\Logs, tools\Reports ve tools\State altina yazar
-# ve her acilista gereksiz bir derleme tetiklerdi.
-$compileInputs = @(
-    (Join-Path $PSScriptRootResolved "Compile.ps1"),
-    (Join-Path $PSScriptRootResolved "scripts"),
-    (Join-Path $PSScriptRootResolved "functions"),
-    (Join-Path $PSScriptRootResolved "config"),
-    (Join-Path $PSScriptRootResolved "xaml"),
-    (Join-Path $PSScriptRootResolved "assets\offline\manifest.json"),
-    (Join-Path $PSScriptRootResolved "assets\KaanProfile.ps1"),
-    (Join-Path $PSScriptRootResolved "tools\DriverManager.ps1"),
-    (Join-Path $PSScriptRootResolved "tools\autounattend.xml")
-)
+$compilerPresent = Test-Path -LiteralPath (Join-Path $PSScriptRootResolved "Compile.ps1") -PathType Leaf
+$functionsRoot = Join-Path $PSScriptRootResolved "functions"
+$configRoot = Join-Path $PSScriptRootResolved "config"
+$sourceTreePresent = (Test-Path -LiteralPath $functionsRoot -PathType Container) -and
+                     (Test-Path -LiteralPath $configRoot -PathType Container)
+
+# Runtime-only ZIP packages (KaanUtil_Release.zip) have no Compile.ps1 or source tree;
+# only check staleness/timestamps when both compiler and source tree exist.
 $needsCompile = -not (Test-Path -LiteralPath $targetCompiled -PathType Leaf)
-if (-not $needsCompile) {
+if (-not $needsCompile -and $compilerPresent -and $sourceTreePresent) {
+    $compileInputs = @(
+        (Join-Path $PSScriptRootResolved "Compile.ps1"),
+        (Join-Path $PSScriptRootResolved "scripts"),
+        (Join-Path $PSScriptRootResolved "functions"),
+        (Join-Path $PSScriptRootResolved "config"),
+        (Join-Path $PSScriptRootResolved "xaml"),
+        (Join-Path $PSScriptRootResolved "assets\offline\manifest.json"),
+        (Join-Path $PSScriptRootResolved "assets\KaanProfile.ps1"),
+        (Join-Path $PSScriptRootResolved "tools\DriverManager.ps1"),
+        (Join-Path $PSScriptRootResolved "tools\drivermanager"),
+        (Join-Path $PSScriptRootResolved "tools\autounattend.xml")
+    ) | Where-Object { Test-Path -LiteralPath $_ }
     $compiledTime = (Get-Item -LiteralPath $targetCompiled).LastWriteTimeUtc
     $newerInput = Get-ChildItem -LiteralPath $compileInputs -Recurse -File -ErrorAction SilentlyContinue |
         Where-Object { $_.LastWriteTimeUtc -gt $compiledTime } |
         Select-Object -First 1
     $needsCompile = $null -ne $newerInput
 }
-
-# BAYAT PAKET - SILME DURUMU:
-# Yukaridaki denetim yalniz MEVCUT girdilerin zaman damgasina bakar. Bir kaynak dosya
-# SILINDIGINDE hicbir girdi paketten yeni olmaz ve silinen fonksiyonun kodu paketin icinde
-# yasar. Compile.ps1 gomdugu dosya sayilarini paketin ilk satirina damgalar
-# ("# KaanCompileInputs: functions=N;config=N;locales=N"); burada ayni sayim yapilir.
-# Sayim Compile.ps1 ile BIREBIR ayni kurala uyar: yalniz uzantisi tam .ps1 / .json olanlar.
-# Derleyici veya kaynak agaci yoksa (yalniz output\KaanUtil.ps1 kopyalanmissa) damga
-# aranmaz: yapilamayacak bir derleme talep edilmez.
-$compilerPresent = Test-Path -LiteralPath (Join-Path $PSScriptRootResolved "Compile.ps1") -PathType Leaf
-$functionsRoot = Join-Path $PSScriptRootResolved "functions"
-$configRoot = Join-Path $PSScriptRootResolved "config"
-$sourceTreePresent = (Test-Path -LiteralPath $functionsRoot -PathType Container) -and
-                     (Test-Path -LiteralPath $configRoot -PathType Container)
 
 function Get-KaanSourceFileCount {
     param(
@@ -127,8 +307,6 @@ if (-not $needsCompile -and $compilerPresent -and $sourceTreePresent) {
     $stampHash = if ($hashMatch.Success) { $hashMatch.Groups[1].Value } else { $null }
 
     if (-not $stamp.Success) {
-        # Damgasiz paket ESKI bir derleyiciden gelmistir; silinmis kaynak olup
-        # olmadigini bilemeyiz. Bir kez derlenir, sonra damga yerinde olur.
         Write-Host "KaanUtil paketinde girdi envanteri damgasi yok; yeniden derleniyor." -ForegroundColor DarkGray
         $needsCompile = $true
     } else {
@@ -157,7 +335,8 @@ if (-not $needsCompile -and $compilerPresent -and $sourceTreePresent) {
                 foreach ($dirInfo in @(
                     @{ Dir = $functionsRoot; Ext = '.ps1'; Rec = $true },
                     @{ Dir = $configRoot; Ext = '.json'; Rec = $false },
-                    @{ Dir = (Join-Path $configRoot 'locales'); Ext = '.json'; Rec = $false }
+                    @{ Dir = (Join-Path $configRoot 'locales'); Ext = '.json'; Rec = $false },
+                    @{ Dir = (Join-Path $PSScriptRootResolved 'tools\drivermanager'); Ext = '.ps1'; Rec = $false }
                 )) {
                     if ([IO.Directory]::Exists($dirInfo.Dir)) {
                         $files = @(Get-ChildItem -LiteralPath $dirInfo.Dir -File -Recurse:($dirInfo.Rec) -Filter "*$($dirInfo.Ext)" -ErrorAction SilentlyContinue |
@@ -192,8 +371,6 @@ if ($needsCompile) {
         exit 2
     }
 
-    # Compile.ps1 basarisizlikta 'exit 1' ile doner ve onceki paketi degistirmez. Onceki
-    # surum yalniz $? denetliyordu; bos bir paket "basarili" sayilip calistiriliyordu.
     $global:LASTEXITCODE = 0
     $compileSucceeded = $true
     try {
@@ -221,16 +398,13 @@ try {
     exit 1
 }
 
-# Yalnizca hedefin tanimladigi parametreler iletilir. Eski bir paket bir parametreyi
-# tanimlamiyorsa (orn. -DryRun) sessizce dusurmek yerine reddedilir: -DryRun'in dusmesi
-# gercek degisiklik demekti.
 $forwardParameters = @{}
 $undeclaredParameters = New-Object System.Collections.Generic.List[string]
+$launcherOnly = @('UnknownArguments', 'Help', 'Verify', 'Build') + @($shortcutActions.Keys)
 foreach ($boundParameter in $PSBoundParameters.GetEnumerator()) {
     $parameterName = [string]$boundParameter.Key
-    if ($parameterName -eq 'UnknownArguments') { continue }
+    if ($launcherOnly -contains $parameterName) { continue }
     if ([System.Management.Automation.PSCmdlet]::CommonParameters.Contains($parameterName)) { continue }
-    # -Preset GUI eskiden "pencereyi ac" demekti; hazir ayar degildir
     if ($parameterName -eq 'Preset' -and ([string]::IsNullOrWhiteSpace([string]$boundParameter.Value) -or
         [string]::Equals(([string]$boundParameter.Value).Trim(), 'GUI', [StringComparison]::OrdinalIgnoreCase))) { continue }
     if (-not $targetCommand.Parameters.ContainsKey($parameterName)) {
@@ -244,14 +418,9 @@ if ($undeclaredParameters.Count -gt 0) {
     exit 4
 }
 
-# Ic ice betikteki 'exit N' denetimi bu sarmalayiciya dondurur. Once eski bir yerel cikis kodu
-# sifirlanir, sonra derlenmis betigin acikca bildirdigi sonuc aktarilir. Derlenmis betik her
-# yolda $LASTEXITCODE'u kendisi ayarlar (pencere yolu dahil).
 $global:LASTEXITCODE = 0
 $targetExitCode = 1
 try {
-    # Bellek ici cagiran icin derlenmis betik sonucu ayrica 'return <kod>' ile dondurur; kod
-    # zaten $LASTEXITCODE'da oldugu icin konsola ciplak bir "0"/"4" basilmaz
     & $targetCommand @forwardParameters | Where-Object { $_ -isnot [int] }
     $targetExitCode = [int]$global:LASTEXITCODE
 } catch [System.Management.Automation.ParameterBindingException] {

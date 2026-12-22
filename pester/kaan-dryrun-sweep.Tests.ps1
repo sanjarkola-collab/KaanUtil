@@ -13,7 +13,12 @@ BeforeDiscovery {
     $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
     function Read-KaanSweepConfig {
         param([string]$Name)
-        Get-Content -Path (Join-Path $repoRoot "config\$Name.json") -Raw -Encoding UTF8 | ConvertFrom-Json
+        $path = Join-Path $repoRoot "config\$Name.json"
+        if (-not (Test-Path -LiteralPath $path)) {
+            if ($Name -eq 'crysisconfig') { $path = Join-Path $repoRoot "config\kaanconfig.json" }
+            elseif ($Name -eq 'crysistweaks') { $path = Join-Path $repoRoot "config\kaantweaks.json" }
+        }
+        Get-Content -Path $path -Raw -Encoding UTF8 | ConvertFrom-Json
     }
 
     $script:configActionCases = @(
@@ -120,6 +125,8 @@ BeforeAll {
     foreach ($file in @(Get-ChildItem -Path (Join-Path $script:repoRoot "config") -Filter *.json)) {
         $configs | Add-Member -MemberType NoteProperty -Name $file.BaseName -Value (Read-KaanSweepConfig -Name $file.BaseName)
     }
+    if ($configs.PSObject.Properties['kaanconfig'] -and -not $configs.PSObject.Properties['crysisconfig']) { $configs | Add-Member -MemberType NoteProperty -Name crysisconfig -Value $configs.kaanconfig }
+    if ($configs.PSObject.Properties['kaantweaks'] -and -not $configs.PSObject.Properties['crysistweaks']) { $configs | Add-Member -MemberType NoteProperty -Name crysistweaks -Value $configs.kaantweaks }
     $appTable = [System.Collections.Hashtable]::new([StringComparer]::OrdinalIgnoreCase)
     foreach ($app in $configs.applications.PSObject.Properties) { $appTable["WPFInstall$($app.Name)"] = $app.Value }
     $configs | Add-Member -MemberType NoteProperty -Name applicationsHashtable -Value $appTable

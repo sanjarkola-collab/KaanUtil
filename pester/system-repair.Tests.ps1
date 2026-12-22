@@ -7,8 +7,14 @@ BeforeAll {
 
     . (Join-Path $script:repoRoot "functions\public\Invoke-WPFSystemRepair.ps1")
 
-    function Step-WinUtilJob { param([string]$Status, [int]$Percent, [string]$State, [string]$Overlay, [switch]$Hide) }
-    function Write-WinUtilLog { param($Message, $Level, $Component) }
+    function Step-WinUtilJob {
+        param([string]$Status, [int]$Percent, [string]$State, [string]$Overlay, [switch]$Hide)
+        $null = $Status, $Percent, $State, $Overlay, $Hide
+    }
+    function Write-WinUtilLog {
+        param($Message, $Level, $Component)
+        $null = $Message, $Level, $Component
+    }
 }
 
 Describe "Invoke-WPFSystemRepair chkdsk exit codes" {
@@ -18,11 +24,18 @@ Describe "Invoke-WPFSystemRepair chkdsk exit codes" {
         Mock Step-WinUtilJob { }
     }
 
-    It "treats chkdsk exit code 0 as a clean disk" {
-        Mock Start-Process { [pscustomobject]@{ ExitCode = 0 } }
+    It "runs CHKDSK, DISM, then SFC in order when each succeeds" {
+        $script:repairOrder = [System.Collections.Generic.List[string]]::new()
+        Mock Start-Process {
+            $script:repairOrder.Add(($ArgumentList -join ' '))
+            [pscustomobject]@{ ExitCode = 0 }
+        }
 
         { Invoke-WPFSystemRepair } | Should -Not -Throw
         Should -Invoke -CommandName Start-Process -Times 3 -Exactly
+        $script:repairOrder[0] | Should -Be '/c chkdsk /scan /perf'
+        $script:repairOrder[1] | Should -Be '/c dism /online /cleanup-image /restorehealth'
+        $script:repairOrder[2] | Should -Be '/c sfc /scannow'
     }
 
     It "treats chkdsk exit code 1 as success and says what it means" {

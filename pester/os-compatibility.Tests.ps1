@@ -38,7 +38,7 @@ Describe "OS/Build compatibility engine" {
     }
 
     It "includes WPFTweaksRecallAiDisable (crysistweaks) and WPFTweaksDisableStartAccountNotifications (tweaks) with undo/build metadata" {
-        $crysisTweaks = Get-Content -LiteralPath (Join-Path $script:repoRoot "config\crysistweaks.json") -Raw -Encoding UTF8 | ConvertFrom-Json
+        $crysisTweaks = Get-Content -LiteralPath (Join-Path $script:repoRoot "config\kaantweaks.json") -Raw -Encoding UTF8 | ConvertFrom-Json
         $tweaks = Get-Content -LiteralPath (Join-Path $script:repoRoot "config\tweaks.json") -Raw -Encoding UTF8 | ConvertFrom-Json
         $crysisTweaks.WPFTweaksRecallAiDisable | Should -Not -BeNullOrEmpty
         $crysisTweaks.WPFTweaksRecallAiDisable.MinBuild | Should -Be 26100
@@ -191,7 +191,7 @@ Describe "OS/Build compatibility engine" {
     }
 
     It "has baseline Win11 MinBuild metadata on Win11-only crysistweaks.json entries" {
-        $crysis = Get-Content -LiteralPath (Join-Path $script:repoRoot "config\crysistweaks.json") -Raw -Encoding UTF8 | ConvertFrom-Json
+        $crysis = Get-Content -LiteralPath (Join-Path $script:repoRoot "config\kaantweaks.json") -Raw -Encoding UTF8 | ConvertFrom-Json
         $crysis.WPFTweaksRecallAiDisable.MinBuild | Should -Be 26100
         $crysis.WPFTweaksClickToDo.MinBuild | Should -Be 26100
         $crysis.WPFTweaksCopilotRemove.MinBuild | Should -Be 22621

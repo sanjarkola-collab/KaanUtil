@@ -63,6 +63,8 @@ BeforeAll {
     foreach ($file in Get-ChildItem -LiteralPath (Join-Path $script:repoRoot "config") -Filter "*.json") {
         $script:configs[$file.BaseName] = Read-KaanEngineConfig -Name $file.BaseName
     }
+    if ($script:configs.ContainsKey('kaanconfig') -and -not $script:configs.ContainsKey('crysisconfig')) { $script:configs['crysisconfig'] = $script:configs['kaanconfig'] }
+    if ($script:configs.ContainsKey('kaantweaks') -and -not $script:configs.ContainsKey('crysistweaks')) { $script:configs['crysistweaks'] = $script:configs['kaantweaks'] }
 
     $prefixedApps = [ordered]@{}
     $script:configs.applicationsHashtable = [System.Collections.Hashtable]::new([System.StringComparer]::OrdinalIgnoreCase)

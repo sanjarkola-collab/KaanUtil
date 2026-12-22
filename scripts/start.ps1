@@ -212,8 +212,8 @@ $script:WinUtilIsFileProcess = Test-WinUtilOwnsFileProcess
 # -Action unchanged and rely on this check.
 $script:KaanValidActions = @(
     'QuickTweak', 'CpuParking', 'MemoryPurge', 'UpdateDNS', 'DPIBypass', 'StealerScan',
-    'PersistenceScan', 'SecurityDashboard', 'RestorePoint', 'DiagReport', 'InstallApps', 'CrysisDaye',
-    'CrysisDayeUndo'
+    'PersistenceScan', 'SecurityDashboard', 'RestorePoint', 'DiagReport', 'InstallApps',
+    'KaanSuite', 'KaanSuiteUndo', 'CrysisDaye', 'CrysisDayeUndo'
 )
 
 $kaanArgumentErrors = New-Object System.Collections.Generic.List[string]
@@ -223,6 +223,13 @@ if ($PSBoundParameters.ContainsKey('Action')) {
     })
     if ($kaanActionMatch.Count -eq 1) {
         $Action = $kaanActionMatch[0]
+        if ([string]::Equals($Action, 'CrysisDaye', [StringComparison]::OrdinalIgnoreCase)) {
+            Write-Warning "[UYARI] -Action CrysisDaye kullanimdan kalkacaktir; yerine -Action KaanSuite kullanin."
+            $Action = 'KaanSuite'
+        } elseif ([string]::Equals($Action, 'CrysisDayeUndo', [StringComparison]::OrdinalIgnoreCase)) {
+            Write-Warning "[UYARI] -Action CrysisDayeUndo kullanimdan kalkacaktir; yerine -Action KaanSuiteUndo kullanin."
+            $Action = 'KaanSuiteUndo'
+        }
     } else {
         $kaanArgumentErrors.Add(("Gecersiz -Action degeri: '{0}'. Gecerli degerler: {1}" -f $Action, ($script:KaanValidActions -join ', ')))
     }

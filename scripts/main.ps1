@@ -300,10 +300,10 @@ if ($kaanRunMode -ne "Gui" -and $kaanRunMode -ne "Terminal") {
                             "DPIBypass" {
                                 $headlessCode = & $kaanExitCodeFromResult @(Install-KaanGoodbyeDpi -DryRun:$kaanDryRun)
                             }
-                            "CrysisDaye" {
+                            { $_ -in @("KaanSuite", "CrysisDaye") } {
                                 $headlessCode = & $kaanExitCodeFromResult @(Invoke-KaanCrysisDayiBatch -DryRun:$kaanDryRun)
                             }
-                            "CrysisDayeUndo" {
+                            { $_ -in @("KaanSuiteUndo", "CrysisDayeUndo") } {
                                 $headlessCode = & $kaanExitCodeFromResult @(Undo-KaanCrysisDayiBatch -DryRun:$kaanDryRun)
                             }
                             "RestorePoint" {

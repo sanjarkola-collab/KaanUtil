@@ -38,7 +38,16 @@
 [CmdletBinding()]
 param(
     [string]$Ref = $(if (-not [string]::IsNullOrWhiteSpace($env:KAANUTIL_REF)) { $env:KAANUTIL_REF } else { "latest" }),
-    [switch]$SkipIntegrityCheck
+    [switch]$SkipIntegrityCheck,
+    [string]$Preset = $(if (-not [string]::IsNullOrWhiteSpace($env:KAANUTIL_PRESET)) { $env:KAANUTIL_PRESET } else { "" }),
+    [switch]$DryRun,
+    [switch]$ApplyAll,
+    [string]$Config = $(if (-not [string]::IsNullOrWhiteSpace($env:KAANUTIL_CONFIG)) { $env:KAANUTIL_CONFIG } else { "" }),
+    [string[]]$OnlyApps = @(),
+    [switch]$Undo,
+    [switch]$Offline,
+    [switch]$Terminal,
+    [switch]$Unattended
 )
 
 # --- Tek dogruluk kaynagi: depo adresi -------------------------------------
@@ -78,10 +87,51 @@ function Invoke-KaanBootstrap {
     [CmdletBinding()]
     param(
         [string]$Ref,
-        [switch]$SkipIntegrityCheck
+        [switch]$SkipIntegrityCheck,
+        [string]$Preset = "",
+        [switch]$DryRun,
+        [switch]$ApplyAll,
+        [string]$Config = "",
+        [string[]]$OnlyApps = @(),
+        [switch]$Undo,
+        [switch]$Offline,
+        [switch]$Terminal,
+        [switch]$Unattended
     )
 
     $script:KaanBootstrapExit = 0
+
+    # UAC yukseltme sonrasi Base64 JSON zarfi varsa eksik parametreleri guvenle doldur.
+    if (-not [string]::IsNullOrWhiteSpace($env:KAANUTIL_ARGS_B64)) {
+        $rawArgsB64 = $env:KAANUTIL_ARGS_B64
+        Remove-Item -LiteralPath Env:\KAANUTIL_ARGS_B64 -ErrorAction SilentlyContinue
+        if ($rawArgsB64 -cnotmatch '^[A-Za-z0-9+/=]{1,8192}$') {
+            Write-Host "[KaanUtil] Gecersiz KAANUTIL_ARGS_B64 degeri." -ForegroundColor Red
+            $script:KaanBootstrapExit = 4
+            return
+        }
+        try {
+            $decodedArgsJson = [System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String($rawArgsB64))
+            $decodedArgs = ConvertFrom-Json -InputObject $decodedArgsJson -ErrorAction Stop
+            if ($null -ne $decodedArgs) {
+                if ([string]::IsNullOrWhiteSpace($Preset) -and $decodedArgs.PSObject.Properties['Preset'] -and -not [string]::IsNullOrWhiteSpace([string]$decodedArgs.Preset)) { $Preset = [string]$decodedArgs.Preset }
+                if ([string]::IsNullOrWhiteSpace($Config) -and $decodedArgs.PSObject.Properties['Config'] -and -not [string]::IsNullOrWhiteSpace([string]$decodedArgs.Config)) { $Config = [string]$decodedArgs.Config }
+                if ((@($OnlyApps | Where-Object { -not [string]::IsNullOrWhiteSpace($_) }).Count -eq 0) -and $decodedArgs.PSObject.Properties['OnlyApps'] -and $decodedArgs.OnlyApps) {
+                    $OnlyApps = @($decodedArgs.OnlyApps | ForEach-Object { [string]$_ })
+                }
+                if (-not $DryRun -and $decodedArgs.PSObject.Properties['DryRun'] -and [bool]$decodedArgs.DryRun) { $DryRun = $true }
+                if (-not $ApplyAll -and $decodedArgs.PSObject.Properties['ApplyAll'] -and [bool]$decodedArgs.ApplyAll) { $ApplyAll = $true }
+                if (-not $Undo -and $decodedArgs.PSObject.Properties['Undo'] -and [bool]$decodedArgs.Undo) { $Undo = $true }
+                if (-not $Offline -and $decodedArgs.PSObject.Properties['Offline'] -and [bool]$decodedArgs.Offline) { $Offline = $true }
+                if (-not $Terminal -and $decodedArgs.PSObject.Properties['Terminal'] -and [bool]$decodedArgs.Terminal) { $Terminal = $true }
+                if (-not $Unattended -and $decodedArgs.PSObject.Properties['Unattended'] -and [bool]$decodedArgs.Unattended) { $Unattended = $true }
+            }
+        } catch {
+            Write-Host "[KaanUtil] KAANUTIL_ARGS_B64 cozulemedi: $($_.Exception.Message)" -ForegroundColor Red
+            $script:KaanBootstrapExit = 4
+            return
+        }
+    }
 
     # --- Ref dogrulamasi -------------------------------------------------------
     # $Ref hem URL'ye hem de (yukseltme sirasinda) ALT SURECIN KOMUT SATIRINA
@@ -96,6 +146,89 @@ function Invoke-KaanBootstrap {
     }
     # Eski varsayilan dal adlari: dallarin surum varligi yoktur, en son surum alinir.
     if ($Ref -ceq 'master' -or $Ref -ceq 'main') { $Ref = 'latest' }
+
+    # --- Calistirma parametreleri dogrulamasi (whitelist / regex) --------------
+    if (-not [string]::IsNullOrWhiteSpace($Preset)) {
+        $Preset = $Preset.Trim()
+        if ($Preset -cnotmatch '^[A-Za-z0-9][A-Za-z0-9 _.-]{0,63}$') {
+            Write-Host "[KaanUtil] Gecersiz -Preset degeri: $Preset" -ForegroundColor Red
+            $script:KaanBootstrapExit = 4
+            return
+        }
+    }
+
+    if (-not [string]::IsNullOrWhiteSpace($Config)) {
+        $Config = $Config.Trim()
+        $isHttpsConfig = ($Config -cmatch '^https://[A-Za-z0-9.-]+(:[0-9]{1,5})?(/[A-Za-z0-9._~:/?#\[\]@!$&()*+,;=%-]+)?$')
+        if (-not $isHttpsConfig) {
+            if ([regex]::IsMatch($Config, '[\x00\r\n"''`$;|&<>]', [System.Text.RegularExpressions.RegexOptions]::CultureInvariant) -or
+                $Config -cmatch '^[A-Za-z][A-Za-z0-9+.-]*://') {
+                Write-Host "[KaanUtil] Gecersiz -Config degeri: $Config" -ForegroundColor Red
+                $script:KaanBootstrapExit = 4
+                return
+            }
+            if (-not $Config.StartsWith('~', [StringComparison]::Ordinal) -and -not [System.IO.Path]::IsPathRooted($Config)) {
+                try {
+                    $Config = [System.IO.Path]::GetFullPath((Join-Path (Get-Location).Path $Config))
+                } catch {
+                    Write-Host "[KaanUtil] Gecersiz -Config yolu: $Config" -ForegroundColor Red
+                    $script:KaanBootstrapExit = 4
+                    return
+                }
+            }
+        }
+    }
+
+    $validatedApps = New-Object System.Collections.Generic.List[string]
+    foreach ($rawAppEntry in @($OnlyApps)) {
+        foreach ($token in ([string]$rawAppEntry -split ',')) {
+            $trimmedToken = $token.Trim()
+            if ([string]::IsNullOrWhiteSpace($trimmedToken)) { continue }
+            if ($trimmedToken -cnotmatch '^[A-Za-z0-9][A-Za-z0-9._+-]{0,127}$') {
+                Write-Host "[KaanUtil] Gecersiz -OnlyApps ogesi: $trimmedToken" -ForegroundColor Red
+                $script:KaanBootstrapExit = 4
+                return
+            }
+            if (-not $validatedApps.Contains($trimmedToken)) {
+                $validatedApps.Add($trimmedToken)
+            }
+        }
+    }
+
+    $forwardArgs = New-Object System.Collections.Generic.List[string]
+    if (-not [string]::IsNullOrWhiteSpace($Preset)) {
+        $forwardArgs.Add('-Preset'); $forwardArgs.Add($Preset)
+    }
+    if (-not [string]::IsNullOrWhiteSpace($Config)) {
+        $forwardArgs.Add('-Config'); $forwardArgs.Add($Config)
+    }
+    if ($validatedApps.Count -gt 0) {
+        $forwardArgs.Add('-OnlyApps'); $forwardArgs.Add(($validatedApps -join ','))
+    }
+    if ($DryRun)     { $forwardArgs.Add('-DryRun') }
+    if ($ApplyAll)   { $forwardArgs.Add('-ApplyAll') }
+    if ($Undo)       { $forwardArgs.Add('-Undo') }
+    if ($Offline)    { $forwardArgs.Add('-Offline') }
+    if ($Terminal)   { $forwardArgs.Add('-Terminal') }
+    if ($Unattended) { $forwardArgs.Add('-Unattended') }
+
+    $hasForwardPayload = ($forwardArgs.Count -gt 0)
+    $argsEnvelopeB64 = ''
+    if ($hasForwardPayload) {
+        $envelopeObj = [ordered]@{
+            Preset     = $Preset
+            Config     = $Config
+            OnlyApps   = @($validatedApps)
+            DryRun     = [bool]$DryRun
+            ApplyAll   = [bool]$ApplyAll
+            Undo       = [bool]$Undo
+            Offline    = [bool]$Offline
+            Terminal   = [bool]$Terminal
+            Unattended = [bool]$Unattended
+        }
+        $envelopeJson = $envelopeObj | ConvertTo-Json -Depth 4 -Compress
+        $argsEnvelopeB64 = [System.Convert]::ToBase64String([System.Text.Encoding]::UTF8.GetBytes($envelopeJson))
+    }
 
     # run.ps1'in kendisi git'te izlenir (raw.githubusercontent.com'dan gelir); paket ise
     # SURUM varligidir. 'latest' bir git ref'i degildir: yukseltmede betik varsayilan daldan alinir.
@@ -133,7 +266,8 @@ function Invoke-KaanBootstrap {
         if ((Test-Path -LiteralPath $localLauncher -PathType Leaf) -and
             (Test-Path -LiteralPath (Join-Path $PSScriptRoot "Compile.ps1") -PathType Leaf)) {
             Write-Host "[KaanUtil] Yerel kaynak agaci bulundu; Start-KaanUtil.ps1 ile baslatiliyor." -ForegroundColor Cyan
-            & powershell.exe -NoProfile -ExecutionPolicy Bypass -STA -File $localLauncher
+            $localFwd = $forwardArgs.ToArray()
+            & powershell.exe -NoProfile -ExecutionPolicy Bypass -STA -File $localLauncher @localFwd
             $script:KaanBootstrapExit = [int]$LASTEXITCODE
             return
         }
@@ -171,14 +305,20 @@ function Invoke-KaanBootstrap {
             # Cozum: metni scriptblock'a cevirip PARAMETRELERLE cagirmak. $Ref ve
             # $KaanRepositorySlug yukarida dogrulandigi icin tek tirnak icinde guvenle gomulebilir.
             $elevArgs = if ($localCompiled) {
-                @("-NoProfile", "-ExecutionPolicy", "Bypass", "-STA", "-File", "`"$localCompiled`"")
+                $localElev = @("-NoProfile", "-ExecutionPolicy", "Bypass", "-STA", "-File", "`"$localCompiled`"")
+                foreach ($fa in $forwardArgs) {
+                    if ($fa -match '\s') { $localElev += "`"$fa`"" } else { $localElev += $fa }
+                }
+                $localElev
             } else {
                 if (-not (Test-KaanRepositoryConfigured)) { $script:KaanBootstrapExit = 4; return }
                 if ($SkipIntegrityCheck) {
                     Write-Host "[BILGI] -SkipIntegrityCheck yukseltilmis surece AKTARILMAZ; paket yine dogrulanacak." -ForegroundColor Yellow
                     Write-Host "        Bayragi kullanmak icin zaten yonetici olan bir kabuktan calistirin." -ForegroundColor Gray
                 }
-                $bootstrap = "`$env:KAANUTIL_REF = '$Ref'; " +
+                $argsPrefix = if ($argsEnvelopeB64) { "`$env:KAANUTIL_ARGS_B64 = '$argsEnvelopeB64'; " } else { "" }
+                $bootstrap = $argsPrefix +
+                             "`$env:KAANUTIL_REF = '$Ref'; " +
                              "`$env:KAANUTIL_REPO = '$KaanRepositorySlug'; " +
                              "[System.Net.ServicePointManager]::SecurityProtocol = 3072; " +
                              "& ([scriptblock]::Create((irm -Uri '$KaanRawBase/run.ps1' -UseBasicParsing -TimeoutSec 60)))"
@@ -234,7 +374,8 @@ function Invoke-KaanBootstrap {
     # --- 2. Yerel derleme varsa onu calistir ------------------------------------
     if ($localCompiled) {
         Write-Host "[KaanUtil] Yerel derleme baslatiliyor: $localCompiled" -ForegroundColor Cyan
-        & powershell.exe -NoProfile -ExecutionPolicy Bypass -STA -File $localCompiled
+        $localFwd = $forwardArgs.ToArray()
+        & powershell.exe -NoProfile -ExecutionPolicy Bypass -STA -File $localCompiled @localFwd
         $script:KaanBootstrapExit = [int]$LASTEXITCODE
         return
     }
@@ -342,7 +483,8 @@ function Invoke-KaanBootstrap {
         # Arayuz WPF'tir: STA zorunludur. PowerShell 7 varsayilani MTA oldugundan
         # paket her zaman ayri bir Windows PowerShell surecinde -STA ile baslatilir.
         Write-Host "[KaanUtil] Baslatiliyor...`n" -ForegroundColor Cyan
-        & powershell.exe -NoProfile -ExecutionPolicy Bypass -STA -File $payloadPath
+        $payloadFwd = $forwardArgs.ToArray()
+        & powershell.exe -NoProfile -ExecutionPolicy Bypass -STA -File $payloadPath @payloadFwd
         $exitCode = [int]$LASTEXITCODE
     } catch {
         Write-Host "[HATA] KaanUtil calistirilamadi: $($_.Exception.Message)" -ForegroundColor Red
@@ -357,9 +499,23 @@ function Invoke-KaanBootstrap {
 }
 
 $script:KaanBootstrapExit = 0
-Invoke-KaanBootstrap -Ref $Ref -SkipIntegrityCheck:$SkipIntegrityCheck
+$kaanInvokeParams = @{
+    Ref                = $Ref
+    SkipIntegrityCheck = [bool]$SkipIntegrityCheck
+    Preset             = $Preset
+    DryRun             = [bool]$DryRun
+    ApplyAll           = [bool]$ApplyAll
+    Config             = $Config
+    OnlyApps           = @($OnlyApps)
+    Undo               = [bool]$Undo
+    Offline            = [bool]$Offline
+    Terminal           = [bool]$Terminal
+    Unattended         = [bool]$Unattended
+}
+Invoke-KaanBootstrap @kaanInvokeParams
 $kaanFinalExit = [int]$script:KaanBootstrapExit
 Remove-Variable -Name KaanBootstrapExit -Scope Script -ErrorAction SilentlyContinue
+Remove-Variable -Name kaanInvokeParams -ErrorAction SilentlyContinue
 
 # Betik dosyasi olarak (-File / & .\run.ps1) calisiyorsa cikis kodu surec kodudur. "irm | iex"
 # cagirananin kabugunda calisir: orada 'exit' kabugu kapatirdi, kod yalniz $LASTEXITCODE'a yazilir.

@@ -180,6 +180,11 @@ try {
         $configText = Read-KaanCompileInput -RelativePath $relativeConfig
         Assert-KaanJsonText -Text $configText -Label $relativeConfig
         $configBlocks.Add("`$sync.configs.$configName = " + (ConvertTo-KaanHereString -Text $configText -Label $relativeConfig) + " | ConvertFrom-Json")
+        if ([string]::Equals($configName, "kaanconfig", [StringComparison]::OrdinalIgnoreCase)) {
+            $configBlocks.Add("`$sync.configs.crysisconfig = `$sync.configs.kaanconfig")
+        } elseif ([string]::Equals($configName, "kaantweaks", [StringComparison]::OrdinalIgnoreCase)) {
+            $configBlocks.Add("`$sync.configs.crysistweaks = `$sync.configs.kaantweaks")
+        }
     }
 
     # --- 5. locales ------------------------------------------------------------------------
@@ -222,9 +227,32 @@ try {
         if ($bundleBytes.Length -eq 0) {
             throw "Girdi bos: $($bundle.Path)"
         }
+        $bundleText = $readEncoding.GetString($bundleBytes).TrimStart([char]0xFEFF)
+        if ($bundle.Name -eq "DriverManager.ps1") {
+            $dmModDir = [IO.Path]::Combine($compileRoot, "tools\drivermanager")
+            if ([IO.Directory]::Exists($dmModDir)) {
+                $dmModPaths = Get-KaanCompileFileList -RelativeDirectory "tools\drivermanager" -Extension ".ps1"
+                if ($dmModPaths.Count -gt 0) {
+                    $dmMerged = New-Object System.Text.StringBuilder
+                    foreach ($dmModPath in $dmModPaths) {
+                        $modText = [IO.File]::ReadAllText($dmModPath, $readEncoding).TrimStart([char]0xFEFF)
+                        [void]$dmMerged.Append($modText).Append($newline)
+                    }
+                    $bundleText = [regex]::Replace(
+                        $bundleText,
+                        '(?s)if\s*\(Test-Path\s+-LiteralPath\s+\$dmModulesDir\s+-PathType\s+Container\)\s*\{.*?# KAAN_DM_MODULES_END\s*\}\s*else\s*\{[^}]*\}',
+                        { param($m) $dmMerged.ToString().TrimEnd() }
+                    )
+                    if ($bundleText -cmatch 'KAAN_DM_MODULES_BEGIN') {
+                        throw "DriverManager.ps1 modul inline birlestirme basarisiz (KAAN_DM_MODULES_BEGIN kaldi)."
+                    }
+                    $bundleBytes = $writeEncoding.GetBytes($bundleText)
+                }
+            }
+        }
         $bundleTokens = $null
         $bundleErrors = $null
-        [void][System.Management.Automation.Language.Parser]::ParseInput($readEncoding.GetString($bundleBytes).TrimStart([char]0xFEFF), [ref]$bundleTokens, [ref]$bundleErrors)
+        [void][System.Management.Automation.Language.Parser]::ParseInput($bundleText, [ref]$bundleTokens, [ref]$bundleErrors)
         if (@($bundleErrors).Count -gt 0) {
             throw "$($bundle.Path) ayristirilamiyor: $(@($bundleErrors)[0].Message)"
         }
@@ -247,7 +275,7 @@ try {
                 [void]$stampSource.Append($rel).Append('|').Append($fi.Length).Append('|').Append($fi.LastWriteTimeUtc.Ticks).Append("`n")
             }
         }
-        foreach ($p in @($functionPaths + $configPaths + $localePaths)) {
+        foreach ($p in @($functionPaths + $configPaths + $localePaths + (Get-KaanCompileFileList -RelativeDirectory "tools\drivermanager" -Extension ".ps1"))) {
             $fi = [IO.FileInfo]::new($p)
             [void]$stampSource.Append((Get-KaanRelativePath $p)).Append('|').Append($fi.Length).Append('|').Append($fi.LastWriteTimeUtc.Ticks).Append("`n")
         }

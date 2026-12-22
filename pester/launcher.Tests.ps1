@@ -149,6 +149,44 @@ Describe "run.ps1 elevation bootstrap" {
         $script:runText | Should -Match 'if \(-not \(Test-KaanRepositoryConfigured\)\)'
         $script:runText | Should -Match "\`$env:KAANUTIL_REPO = '\`$KaanRepositorySlug'"
     }
+
+    It "rejects invalid -Preset, -Config and -OnlyApps before elevation with exit 4" {
+        & $script:windowsPowerShell -NoProfile -ExecutionPolicy Bypass -File $script:runScript -Preset 'bad;preset' *>$null
+        $LASTEXITCODE | Should -Be 4
+
+        & $script:windowsPowerShell -NoProfile -ExecutionPolicy Bypass -File $script:runScript -Config "http://insecure.example/c.json" *>$null
+        $LASTEXITCODE | Should -Be 4
+
+        & $script:windowsPowerShell -NoProfile -ExecutionPolicy Bypass -File $script:runScript -OnlyApps '7zip;calc' *>$null
+        $LASTEXITCODE | Should -Be 4
+    }
+
+    It "forwards validated remote run parameters through KAANUTIL_ARGS_B64 across elevation" -Skip:$script:runningAsAdmin {
+        $payload = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes((@{
+            Preset     = 'Gaming'
+            DryRun     = $true
+            ApplyAll   = $false
+            Config     = 'https://example.com/kaan.json'
+            OnlyApps   = @('7zip', 'git')
+            Undo       = $false
+            Offline    = $true
+            Terminal   = $false
+            Unattended = $true
+        } | ConvertTo-Json -Compress)))
+        $output = Invoke-KaanLauncherChild -Prelude "`$env:KAANUTIL_REPO = 'acme/kaan-fork'; `$env:KAANUTIL_ARGS_B64 = '$payload'; $script:printOnlyStartProcess"
+
+        $output | Should -Match 'SP\|RunAs\|'
+        $m = [regex]::Match($output, "KAANUTIL_ARGS_B64 = '([A-Za-z0-9+/=]+)'")
+        $m.Success | Should -BeTrue
+        $decoded = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($m.Groups[1].Value)) | ConvertFrom-Json
+        $decoded.Preset | Should -Be 'Gaming'
+        [bool]$decoded.DryRun | Should -BeTrue
+        $decoded.Config | Should -Be 'https://example.com/kaan.json'
+        ($decoded.OnlyApps -join ',') | Should -Be '7zip,git'
+        [bool]$decoded.Offline | Should -BeTrue
+        [bool]$decoded.Unattended | Should -BeTrue
+        $output | Should -Match 'ALIVE\|0'
+    }
 }
 
 Describe "KaanUtil-Baslat.cmd" {
@@ -210,42 +248,29 @@ Describe "KaanUtil-Baslat.cmd" {
         [regex]::Matches($script:launcherText, 'set "KAANUTIL_CALLER_CWD=').Count | Should -Be 1
     }
 
-    It "never elevates again from an elevated child and does not depend on the Server service to tell if it is admin" {
-        # the labels at the start of a line, not the "call :REQUIRE_ADMIN" / "goto :ELEV_HANDLED" uses
-        $sectionStart = $script:launcherText.IndexOf("`n:REQUIRE_ADMIN")
-        $sectionEnd = $script:launcherText.IndexOf("`n:ELEV_HANDLED")
-        $sectionStart | Should -BeGreaterThan -1
-        $sectionEnd | Should -BeGreaterThan $sectionStart
-        $section = $script:launcherText.Substring($sectionStart, $sectionEnd - $sectionStart)
-        $guard = $section.IndexOf('KAANUTIL_ELEVATED_CHILD')
-        $firstElevation = $section.IndexOf('-Verb RunAs')
-
-        $guard | Should -BeGreaterThan -1
-        $guard | Should -BeLessThan $firstElevation
-        $section | Should -Match 'call :ADMIN_PROBE'
-        # net session survives only as the fallback inside ADMIN_PROBE
-        [regex]::Matches($script:launcherText, 'net\.exe" session').Count | Should -Be 1
-        $script:launcherText | Should -Match '(?s):ADMIN_PROBE\s+if exist "%SYS%\\fltMC\.exe"'
+    It "never elevates again from an elevated child and delegates elevation to Start-KaanUtil.ps1 / scripts/start.ps1" {
+        $launcherLines = @($script:launcherText -split "`r?`n")
+        $launcherLines.Count | Should -BeLessThan 150
+        $script:launcherText | Should -Not -Match '-Verb RunAs'
+        $script:launcherText | Should -Not -Match 'net\.exe" session'
+        $script:launcherText | Should -Not -Match '[^\x00-\x7F]'
+        $bytes = [IO.File]::ReadAllBytes($script:launcherCmd)
+        ($bytes.Length -ge 3 -and $bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB -and $bytes[2] -eq 0xBF) | Should -BeFalse
     }
 
-    It "sends menu [4] to the modular CrysisDayi engine through its own elevation token" {
-        $script:launcherText | Should -Match '(?m)^:MENU_CRYSISDAYE\r?\ncall :FAST_CRYSISDAYI\r?$'
-        $script:launcherText | Should -Match '(?m)^if /i "!FIRSTARG!"=="-CrysisDayi" goto :FAST_CRYSISDAYI\r?$'
-        $block = [regex]::Match($script:launcherText, '(?ms)^:FAST_CRYSISDAYI\r?\n(.*?)^goto :FAST_FORWARD').Groups[1].Value
-        $block | Should -Match 'call :REQUIRE_ADMIN "-CrysisDayi"'
-        $block | Should -Match 'set "KAANUTIL_FWD_ACTION=CrysisDaye"'
+    It "routes -KaanSuite and deprecated -CrysisDaye/-CrysisDayi aliases in Start-KaanUtil.ps1" {
+        $startLauncherText = [IO.File]::ReadAllText((Join-Path $script:repoRoot 'Start-KaanUtil.ps1'), [Text.Encoding]::UTF8)
+        $startLauncherText | Should -Match "KaanSuite\s*=\s*'KaanSuite'"
+        $startLauncherText | Should -Match "CrysisDaye\s*=\s*'KaanSuite'"
+        $startLauncherText | Should -Match "CrysisDayi\s*=\s*'KaanSuite'"
+        $startLauncherText | Should -Match 'kullanimdan kalkacaktir'
     }
 
-    It "routes the -CrysisDaye command to the modular CrysisDaye action through :FAST_FORWARD" {
-        $script:launcherText | Should -Match '(?m)^if /i "!FIRSTARG!"=="-CrysisDaye" goto :FAST_CRYSISDAYE\r?$'
-        $block = [regex]::Match($script:launcherText, '(?ms)^:FAST_CRYSISDAYE\r?\n(.*?)^goto :FAST_FORWARD').Groups[1].Value
-        $block | Should -Match 'call :REQUIRE_ADMIN "-CrysisDaye"'
-        $block | Should -Match 'set "KAANUTIL_FWD_ACTION=CrysisDaye"'
-    }
-
-    It "lists -CrysisDayi in -Help" {
+    It "lists -KaanSuite and deprecated -CrysisDayi in -Help" {
         $result = Invoke-KaanBaslat -ArgumentText '-Help'
-        $result.Text | Should -Match '-CrysisDayi\s+CrysisDayi moduler paketini uygular'
+        $result.ExitCode | Should -Be 0
+        $result.Text | Should -Match '-KaanSuite\s+'
+        $result.Text | Should -Match '-CrysisDayi\s+\[DEPRECATED\]'
     }
 }
 

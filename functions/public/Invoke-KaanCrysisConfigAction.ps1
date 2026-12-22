@@ -643,6 +643,22 @@ function Invoke-KaanCrysisConfigAction {
             }
             $docResult
         }
+        "WPFRunOrphanAudit" {
+            $auditResult = Invoke-KaanOrphanAudit -DryRun:$isDryRun
+            if ($hasForm -and -not $isDryRun -and $null -ne $auditResult) {
+                $summaryText = "Artik & Hayalet Kalinti Denetimi (Salt Okunur):`r`n`r`n" +
+                               "- Olu / Eksik PATH Girdisi  : $($auditResult.DeadPathEntries.Count)`r`n" +
+                               "- Yinelenen PATH Girdisi    : $($auditResult.DuplicatePathEntries.Count)`r`n" +
+                               "- Kirik Kisayol (.lnk)      : $($auditResult.BrokenShortcuts.Count)`r`n" +
+                               "- Yetim Uninstall Kaydi     : $($auditResult.OrphanUninstallEntries.Count)`r`n" +
+                               "- Hayalet Servis (ImagePath): $($auditResult.GhostServices.Count)`r`n" +
+                               "- CrashDump / WER Dokumleri : $($auditResult.StaleDumpFileCount) dosya ($($auditResult.StaleDumpSizeMB) MB)`r`n`r`n" +
+                               "Toplam Bulgu: $($auditResult.TotalFindings) (Salt okunur; hicbir oge silinmedi)."
+                $icon = if ($auditResult.TotalFindings -gt 0) { "Information" } else { "Information" }
+                Show-WinUtilMessage -Message $summaryText -Title "KaanUtil Artik Kalinti Denetimi" -Button "OK" -Icon $icon | Out-Null
+            }
+            $auditResult
+        }
         default {
             Write-KaanUiLog -Level "WARN" -Component "CrysisConfig" -Message "Bilinmeyen CrysisConfig islemi: $ActionKey"
             $false

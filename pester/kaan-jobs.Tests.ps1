@@ -38,7 +38,12 @@ BeforeAll {
 
     function script:Read-KaanConfig {
         param([string]$Name)
-        Get-Content -Path (Join-Path $script:repoRoot "config\$Name.json") -Raw -Encoding UTF8 | ConvertFrom-Json
+        $path = Join-Path $script:repoRoot "config\$Name.json"
+        if (-not (Test-Path -LiteralPath $path)) {
+            if ($Name -eq 'crysisconfig') { $path = Join-Path $script:repoRoot "config\kaanconfig.json" }
+            elseif ($Name -eq 'crysistweaks') { $path = Join-Path $script:repoRoot "config\kaantweaks.json" }
+        }
+        Get-Content -Path $path -Raw -Encoding UTF8 | ConvertFrom-Json
     }
 
     $script:realConfigs = @{

@@ -55,7 +55,7 @@ jobs:
             Write-Host "::error::PSScriptAnalyzer reported $($highFindings.Count) high-signal diagnostic(s)."
             exit 1
         }
-        $warningCeiling = 2990
+        $warningCeiling = 2799
         $warningCount = @($results | Where-Object { [string]$_.Severity -eq 'Warning' }).Count
         Write-Host "PSScriptAnalyzer summary: Error=0 HighSignal=0 Warnings=$warningCount (ceiling=$warningCeiling)"
         if ($warningCount -gt $warningCeiling) {
@@ -70,6 +70,28 @@ jobs:
     steps:
     - name: Checkout code
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+    - name: Checkout arsenik-cli for profile parity check (optional)
+      id: checkout-arsenik
+      continue-on-error: true
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        repository: sanjarkola-collab/arsenik-cli
+        path: _arsenik-cli
+        token: ${{ secrets.ARSENIK_REPO_TOKEN || github.token }}
+
+    - name: Audit KaanProfile hygiene and arsenik-cli parity
+      shell: pwsh
+      run: |
+        if (Test-Path -LiteralPath '_arsenik-cli\subsystems' -PathType Container) {
+          $res = & .\tools\Test-KaanProfileSync.ps1 -ArsenikPath '_arsenik-cli' -FailOnDrift | Select-Object -Last 1
+        } else {
+          Write-Host "::warning::arsenik-cli checkout unavailable; running local KaanProfile hygiene check only."
+          $res = & .\tools\Test-KaanProfileSync.ps1 | Select-Object -Last 1
+        }
+        if (-not $res.Passed) {
+          throw "KaanProfile sync audit failed: $($res.Errors -join '; ')"
+        }
 
     - name: Install Pester
       run: |

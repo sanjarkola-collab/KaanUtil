@@ -9,6 +9,7 @@
 param(
     [string]$EmbeddedProfilePath,
     [string]$ArsenikPath,
+    [switch]$FailOnDrift,
     [switch]$Quiet,
     [switch]$Json
 )
@@ -21,8 +22,9 @@ if ([string]::IsNullOrWhiteSpace($EmbeddedProfilePath)) {
 }
 
 $coreCommands = @(
-    'yardim', 'guncelle', 'sistem-saglik', 'nextdns-durum',
-    'hiz-capraz', 'bufferbloat', 'pingzero', 'dnsleak', 'myip', 'arsenik-doktor'
+    'yardim', 'guncelle', 'guncelle-full', 'cliguncelle', 'sistem-saglik', 'nextdns-durum',
+    'hiz-capraz', 'bufferbloat', 'pingzero', 'dnsleak', 'myip', 'arsenik-doktor',
+    'Invoke-ArsenikDeElevatedCliProcess'
 )
 
 $errors = [System.Collections.Generic.List[string]]::new()
@@ -106,7 +108,7 @@ if (-not [string]::IsNullOrWhiteSpace($ArsenikPath) -and (Test-Path -LiteralPath
     $extFiles = @(Get-ChildItem -LiteralPath $ArsenikPath -Filter '*.ps1' -File -ErrorAction SilentlyContinue)
     $subDir = Join-Path $ArsenikPath 'subsystems'
     if (Test-Path -LiteralPath $subDir -PathType Container) {
-        $extFiles += @(Get-ChildItem -LiteralPath $subDir -Filter '*.ps1' -File -ErrorAction SilentlyContinue)
+        $extFiles += @(Get-ChildItem -LiteralPath $subDir -Filter '*.ps1' -Recurse -File -ErrorAction SilentlyContinue)
     }
     $extBuilder = [System.Text.StringBuilder]::new()
     foreach ($ef in $extFiles) {
@@ -125,6 +127,10 @@ if (-not [string]::IsNullOrWhiteSpace($ArsenikPath) -and (Test-Path -LiteralPath
         } elseif ($inEmb -and -not $inExt) {
             $missingInExternal.Add($cmd)
         }
+    }
+
+    if ($FailOnDrift -and $missingInEmbedded.Count -gt 0) {
+        $errors.Add("Parity drift: missing in embedded profile: $($missingInEmbedded -join ', ')")
     }
 }
 

@@ -201,44 +201,24 @@ Describe "Start-KaanUtil.ps1" {
         $LASTEXITCODE | Should -Be 3
     }
 
-    It "keeps a target's exit code through the argument binder of KaanUtil-Baslat.cmd" {
+    It "keeps a target's exit code through the minimal KaanUtil-Baslat.cmd bootstrapper" {
         if (-not $script:windowsPowerShell) {
             Set-ItResult -Skipped -Because "powershell.exe is not available"
             return
         }
 
-        # Reports like Start-KaanUtil.ps1 does, but without pinning the preference itself, so
-        # only the binder decides whether Write-Error throws
-        $binderTarget = Join-Path $TestDrive "binder-target.ps1"
-        [IO.File]::WriteAllText($binderTarget, "param([switch]`$DryRun)`r`nWrite-Error 'stand-in build failure'`r`nexit 3`r`n")
+        $fakeRoot = Join-Path $TestDrive ("cmd-exit-" + [guid]::NewGuid().ToString('N'))
+        $null = New-Item -ItemType Directory -Path $fakeRoot -Force
+        Copy-Item -LiteralPath (Join-Path $script:repoRoot 'KaanUtil-Baslat.cmd') -Destination (Join-Path $fakeRoot 'KaanUtil-Baslat.cmd') -Force
+        [IO.File]::WriteAllText((Join-Path $fakeRoot 'Start-KaanUtil.ps1'), "Write-Error 'stand-in build failure'`r`nexit 3`r`n", [System.Text.UTF8Encoding]::new($true))
 
-        $binderPrefix = '"!PSEXE!" -NoProfile -NoLogo -ExecutionPolicy Bypass -Command "'
-        $binderLine = @([IO.File]::ReadAllLines((Join-Path $script:repoRoot "KaanUtil-Baslat.cmd")) | Where-Object {
-            $_.StartsWith($binderPrefix + '$ErrorActionPreference', [StringComparison]::Ordinal)
-        })
-        $binderLine.Count | Should -Be 1
-        $binderCommand = $binderLine[0].Substring($binderPrefix.Length)
-        $binderCommand = $binderCommand.Substring(0, $binderCommand.Length - 1)
-
-        $savedVariables = @{}
-        $binderVariables = @{
-            KAANUTIL_SCRIPT_PATH = $binderTarget
-            KAANUTIL_ARG_START   = "1"
-            KAANUTIL_ARG_COUNT   = "1"
-            KAANUTIL_ARG_1       = "-DryRun"
-            KAANUTIL_FWD_ACTION  = $null
-        }
-        foreach ($name in $binderVariables.Keys) {
-            $savedVariables[$name] = [Environment]::GetEnvironmentVariable($name)
-            [Environment]::SetEnvironmentVariable($name, $binderVariables[$name])
-        }
+        $prevPs5 = $env:KAANUTIL_PS5
+        $env:KAANUTIL_PS5 = '1'
         try {
-            & $script:windowsPowerShell -NoProfile -NoLogo -NonInteractive -ExecutionPolicy Bypass -Command $binderCommand *> $null
+            & cmd.exe /d /s /c "`"`"$(Join-Path $fakeRoot 'KaanUtil-Baslat.cmd')`" -DryRun`"" *> $null
             $binderExitCode = $LASTEXITCODE
         } finally {
-            foreach ($name in $savedVariables.Keys) {
-                [Environment]::SetEnvironmentVariable($name, $savedVariables[$name])
-            }
+            if ($null -ne $prevPs5) { $env:KAANUTIL_PS5 = $prevPs5 } else { Remove-Item Env:\KAANUTIL_PS5 -ErrorAction SilentlyContinue }
         }
 
         $binderExitCode | Should -Be 3

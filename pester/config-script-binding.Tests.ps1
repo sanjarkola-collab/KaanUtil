@@ -9,7 +9,7 @@
 
 BeforeDiscovery {
     $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
-    $script:scriptCases = foreach ($configName in 'tweaks', 'crysistweaks', 'feature', 'appx', 'crysisconfig') {
+    $script:scriptCases = foreach ($configName in 'tweaks', 'kaantweaks', 'feature', 'appx', 'kaanconfig') {
         $path = Join-Path $repoRoot "config\$configName.json"
         if (-not (Test-Path -LiteralPath $path)) { continue }
         $config = Get-Content -LiteralPath $path -Raw -Encoding UTF8 | ConvertFrom-Json

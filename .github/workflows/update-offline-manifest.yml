@@ -1,0 +1,57 @@
+name: Update Offline Asset Manifest
+
+on:
+  schedule:
+    - cron: '0 6 1 * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: update-offline-manifest
+  cancel-in-progress: false
+
+jobs:
+  refresh-manifest:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Refresh redistributable offline assets and SHA-256 manifest
+        shell: pwsh
+        run: |
+          & .\tools\Update-KaanOfflineManifest.ps1
+
+      - name: Run integrity scanner
+        shell: pwsh
+        run: |
+          $res = .\Test-KaanIntegrity.ps1 | Select-Object -Last 1
+          if (-not $res.Passed) {
+            throw "Integrity check failed after manifest update."
+          }
+
+      - name: Open PR when manifest or assets changed
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $dirty = git status --porcelain assets/offline/
+          if ([string]::IsNullOrWhiteSpace($dirty)) {
+            Write-Host "No offline asset updates available."
+            exit 0
+          }
+          $stamp = [DateTime]::UtcNow.ToString('yyyy-MM')
+          $branch = "chore/offline-manifest-$stamp"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B $branch
+          git add assets/offline/manifest.json assets/offline/*.zip assets/offline/*.xml assets/offline/*.md
+          git commit -m "chore(offline): refresh redistributable offline assets and SHA-256 manifest ($stamp)"
+          git push -f origin $branch
+          gh pr create --title "chore(offline): update offline assets manifest ($stamp)" --body "Automated monthly refresh of redistributable offline assets and SHA-256 hashes verified by Test-KaanIntegrity.ps1." --base master --head $branch

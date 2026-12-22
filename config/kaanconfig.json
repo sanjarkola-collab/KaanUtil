@@ -1053,5 +1053,27 @@
                                 "ExclusiveGroup":  "DNS Yapilandirmasi",
                                 "Order":  "12",
                                 "Category":  "02__Şifreli DNS \u0026 VPN Koruması"
-                            }
+                            },
+    "WPFRunOrphanAudit":  {
+                              "Content":  "Artık \u0026 Hayalet Kalıntı Denetimi (PATH / Kısayol / Servis)",
+                              "Panel":  "1",
+                              "Description":  "Sistem ve kullanıcı PATH dizinlerindeki ölü/yinelenen yolları, hedefi silinmiş Masaüstü/Başlat kısayollarını (.lnk), kaldırılmış uygulamaların artık Uninstall kayıtlarını, çalıştırılabilir dosyası eksik hayalet servisleri ve birikmiş CrashDump/WER döküm boyutunu SALT OKUNUR olarak denetler ve raporlar.",
+                              "Icon":  "🔍",
+                              "Chip":  "diag",
+                              "Tags":  [
+                                           "System",
+                                           "Debloat",
+                                           "Read-Only"
+                                       ],
+                              "Risk":  "safe",
+                              "RiskLevel":  "Safe",
+                              "RequiresReboot":  false,
+                              "ImpactLabel":  "Salt Okunur Kalıntı Denetimi",
+                              "TechnicalTarget":  "Invoke-KaanOrphanAudit (PATH / .lnk / Uninstall / Ghost Services / CrashDumps)",
+                              "Source":  "Invoke-KaanOrphanAudit - WinTrash esintili salt okunur artık kalıntı tarayıcısı (ortam değişkenlerini açarak yanlış pozitifleri önler).",
+                              "function":  "Invoke-KaanCrysisConfigAction",
+                              "Type":  "Button",
+                              "Order":  "7",
+                              "Category":  "07__Sistem, Sürücü \u0026 Donanım"
+                          }
 }

@@ -55,8 +55,7 @@ BeforeAll {
         'functions\public\Invoke-KaanSmartOptimizer.ps1',
         'functions\public\Set-KaanMpoState.ps1',
         'functions\public\Invoke-KaanPersistenceScan.ps1',
-        'functions\public\Set-KaanGamingQoS.ps1',
-        'functions\public\Invoke-KaanSelfUpdate.ps1'
+        'functions\public\Set-KaanGamingQoS.ps1'
     )
 
     foreach ($relPath in $functionFiles) {
@@ -69,13 +68,15 @@ BeforeAll {
     function script:Import-KaanE2ECatalog {
         $cfgDir = Join-Path $script:repoRoot 'config'
         $configs = @{}
-        foreach ($name in @('tweaks', 'crysistweaks', 'crysisconfig', 'feature', 'appx', 'appx_allowlist', 'preset', 'security')) {
+        foreach ($name in @('tweaks', 'kaantweaks', 'kaanconfig', 'crysistweaks', 'crysisconfig', 'feature', 'appx', 'appx_allowlist', 'preset', 'security')) {
             $jsonPath = Join-Path $cfgDir "$name.json"
             if (Test-Path -LiteralPath $jsonPath -PathType Leaf) {
                 $raw = [System.IO.File]::ReadAllText($jsonPath, [System.Text.Encoding]::UTF8)
                 $configs[$name] = $raw | ConvertFrom-Json -ErrorAction Stop
             }
         }
+        if ($configs.ContainsKey('kaanconfig') -and -not $configs.ContainsKey('crysisconfig')) { $configs['crysisconfig'] = $configs['kaanconfig'] }
+        if ($configs.ContainsKey('kaantweaks') -and -not $configs.ContainsKey('crysistweaks')) { $configs['crysistweaks'] = $configs['kaantweaks'] }
         return $configs
     }
 
@@ -409,7 +410,6 @@ Describe 'E2E F6 & F7: Compatibility Gate, Catalog Contracts, Scan-First Probe &
             $paramChecks = @(
                 @{ Rel = 'functions\public\Invoke-KaanPersistenceScan.ps1'; Fn = 'Invoke-KaanPersistenceScan'; Param = 'DryRun' },
                 @{ Rel = 'functions\public\Set-KaanGamingQoS.ps1';           Fn = 'Set-KaanGamingQoS';           Param = 'Enable' },
-                @{ Rel = 'functions\public\Invoke-KaanSelfUpdate.ps1';       Fn = 'Invoke-KaanSelfUpdate';       Param = 'CheckOnly' },
                 @{ Rel = 'functions\private\Get-KaanIspProfile.ps1';         Fn = 'Get-KaanIspProfile';          Param = 'TimeoutMs' },
                 @{ Rel = 'functions\private\Set-KaanUpdateTaskState.ps1';    Fn = 'Set-KaanUpdateTaskState';     Param = 'TaskPaths' }
             )
@@ -440,7 +440,7 @@ Describe 'E2E F6 & F7: Compatibility Gate, Catalog Contracts, Scan-First Probe &
                 }
             }
 
-            $allConfigText = (@('tweaks', 'crysistweaks', 'crysisconfig') | ForEach-Object {
+            $allConfigText = (@('tweaks', 'kaantweaks', 'kaanconfig') | ForEach-Object {
                 [System.IO.File]::ReadAllText((Join-Path $script:repoRoot "config\$_.json"), [System.Text.Encoding]::UTF8)
             }) -join "`n"
 

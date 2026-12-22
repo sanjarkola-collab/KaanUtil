@@ -131,7 +131,7 @@ Describe "Single owner of the Games task values" {
 
 Describe "WPFTweaksMmcssGameTuning dispatch" {
     BeforeAll {
-        $script:entry = (Get-Content -LiteralPath (Join-Path $script:repoRoot "config\crysistweaks.json") -Raw -Encoding UTF8 | ConvertFrom-Json).WPFTweaksMmcssGameTuning
+        $script:entry = (Get-Content -LiteralPath (Join-Path $script:repoRoot "config\kaantweaks.json") -Raw -Encoding UTF8 | ConvertFrom-Json).WPFTweaksMmcssGameTuning
     }
 
     It "is a CrysisTweaks checkbox handled by Invoke-KaanCrysisTweak" {

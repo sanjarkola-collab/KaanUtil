@@ -10,8 +10,9 @@
  *                                elevates itself, which the compiled script cannot do when piped
  *   GET /KaanUtil.ps1            the latest release's compiled script, byte for byte and streamed;
  *                                X-KaanUtil-SHA256 carries the release's expected SHA-256
- *   GET /KaanUtil_Release.zip    the latest release's portable ZIP archive, byte for byte and streamed
- *   GET /release-checksums.txt   the latest release's SHA-256 list
+ *   GET /KaanUtil_Release.zip        the latest release's slim portable ZIP archive, byte for byte and streamed
+ *   GET /KaanUtil_Offline_Assets.zip the latest release's optional offline assets ZIP archive, byte for byte and streamed
+ *   GET /release-checksums.txt       the latest release's SHA-256 list
  *   GET /tag/<tag>/...           the same four for one release
  *   GET /health                  "ok", without calling GitHub
  *
@@ -24,6 +25,7 @@ const USER_AGENT = 'kaanutil-distribution-worker';
 const SCRIPT_ASSET = 'KaanUtil.ps1';
 const CHECKSUM_ASSET = 'release-checksums.txt';
 const ZIP_ASSET = 'KaanUtil_Release.zip';
+const OFFLINE_ZIP_ASSET = 'KaanUtil_Offline_Assets.zip';
 const CACHE_SECONDS = 300;
 const NAME_PATTERN = /^[A-Za-z0-9._-]{1,100}$/;
 const TAG_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,100}$/;
@@ -108,6 +110,8 @@ async function handle(request, env, ctx) {
     kind = 'checksums';
   } else if (path === `/${ZIP_ASSET}`) {
     kind = 'zip';
+  } else if (path === `/${OFFLINE_ZIP_ASSET}`) {
+    kind = 'offline_zip';
   } else {
     return notFound();
   }
@@ -185,17 +189,18 @@ async function assetResponse(config, tag, kind) {
   const version = String(release.tag_name || '');
   const versionHeader = TAG_PATTERN.test(version) ? { 'X-KaanUtil-Version': version } : {};
 
-  if (kind === 'zip') {
-    const zipAsset = assets.find((asset) => asset.name === ZIP_ASSET);
+  if (kind === 'zip' || kind === 'offline_zip') {
+    const targetZipName = kind === 'offline_zip' ? OFFLINE_ZIP_ASSET : ZIP_ASSET;
+    const zipAsset = assets.find((asset) => asset.name === targetZipName);
     if (!zipAsset) {
-      throw new UpstreamError(404, `release ${release.tag_name} has no ${ZIP_ASSET}`);
+      throw new UpstreamError(404, `release ${release.tag_name} has no ${targetZipName}`);
     }
     const zipBody = await downloadAsset(config, zipAsset);
     return new Response(zipBody, {
       status: 200,
       headers: {
         'Content-Type': 'application/zip',
-        'Content-Disposition': `attachment; filename="${ZIP_ASSET}"`,
+        'Content-Disposition': `attachment; filename="${targetZipName}"`,
         'X-Content-Type-Options': 'nosniff',
         ...versionHeader,
         ...cacheHeaders(),

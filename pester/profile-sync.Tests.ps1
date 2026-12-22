@@ -44,4 +44,28 @@ Describe 'Test-KaanProfileSync' {
         $obj.Passed | Should -BeTrue
         $obj.AstErrorCount | Should -Be 0
     }
+
+    It 'fails when -FailOnDrift is passed and a core command is missing in embedded profile' {
+        $mockRoot = Join-Path $TestDrive 'mock-arsenik-drift'
+        $mockSub = Join-Path $mockRoot 'subsystems\system'
+        $null = New-Item -ItemType Directory -Path $mockSub -Force
+        $mockEmb = Join-Path $TestDrive 'mock-embedded-drift.ps1'
+
+        $utf8Bom = [System.Text.UTF8Encoding]::new($true)
+        [System.IO.File]::WriteAllText($mockEmb, "function global:yardim { 'help' }`r`n", $utf8Bom)
+        [System.IO.File]::WriteAllText((Join-Path $mockSub 'winget.ps1'), "function global:guncelle-full { 'full' }`r`n", $utf8Bom)
+
+        $res = & $script:syncTool -EmbeddedProfilePath $mockEmb -ArsenikPath $mockRoot -FailOnDrift -Quiet
+        $res.Passed | Should -BeFalse
+        $res.MissingInEmbedded | Should -Contain 'guncelle-full'
+    }
+
+    It 'includes all prioritized arsenik-cli commands in assets\KaanProfile.ps1' {
+        $profilePath = Join-Path $script:repoRoot 'assets\KaanProfile.ps1'
+        $ast = [System.Management.Automation.Language.Parser]::ParseFile($profilePath, [ref]$null, [ref]$null)
+        $fnNames = @($ast.EndBlock.Statements | Where-Object { $_ -is [System.Management.Automation.Language.FunctionDefinitionAst] } | ForEach-Object { $_.Name -replace '^global:', '' })
+        foreach ($cmd in @('guncelle-full', 'cliguncelle', 'sistem-saglik', 'nextdns-durum', 'arsenik-doktor', 'Invoke-ArsenikDeElevatedCliProcess')) {
+            $fnNames | Should -Contain $cmd -Because "KaanProfile.ps1 must stay synced with $cmd"
+        }
+    }
 }

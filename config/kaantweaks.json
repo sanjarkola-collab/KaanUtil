@@ -1442,5 +1442,307 @@
                                                           "OriginalState":  "Ready"
                                                       }
                                                   ]
-                            }
+                            },
+    "WPFTweaksDisableStartupDelay":  {
+                                         "Content":  "Oturum Açılışında Başlangıç Uygulama Gecikmesini Kapat",
+                                         "Description":  "Windows Explorer\u0027ın oturum açıldıktan sonra başlangıç uygulamalarını bekleten yapay gecikme zamanlayıcısını (Startupdelayinmsec=0, WaitForIdleState=0) kapatarak masaüstü hazır olma süresini hızlandırır.",
+                                         "Icon":  "⚡",
+                                         "Chip":  "latency",
+                                         "Tags":  [
+                                                      "Latency",
+                                                      "System",
+                                                      "Reversible"
+                                                  ],
+                                         "Risk":  "safe",
+                                         "RiskLevel":  "Safe",
+                                         "RequiresReboot":  false,
+                                         "ImpactLabel":  "Açılış Hızı Optimizasyonu",
+                                         "TechnicalTarget":  "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Serialize (Startupdelayinmsec=0, WaitForIdleState=0)",
+                                         "Source":  "Win11Debloat Disable_Startup_Delay.reg (#898)",
+                                         "Panel":  "0",
+                                         "function":  "Invoke-KaanCrysisTweak",
+                                         "Type":  "Checkbox",
+                                         "Order":  "12",
+                                         "Category":  "01__Çekirdek, Zamanlayıcı \u0026 GPU Gecikmesi",
+                                         "registry":  [
+                                                          {
+                                                              "Path":  "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Serialize",
+                                                              "Name":  "Startupdelayinmsec",
+                                                              "Type":  "DWord",
+                                                              "Value":  0,
+                                                              "OriginalValue":  "\u003cRemoveEntry\u003e"
+                                                          },
+                                                          {
+                                                              "Path":  "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Serialize",
+                                                              "Name":  "WaitForIdleState",
+                                                              "Type":  "DWord",
+                                                              "Value":  0,
+                                                              "OriginalValue":  "\u003cRemoveEntry\u003e"
+                                                          }
+                                                      ]
+                                     },
+    "WPFTweaksDisableStartWebView2":  {
+                                          "Content":  "Başlat Arama WebView2 Motorunu Kapat (Düşük RAM)",
+                                          "Description":  "Windows 11 Başlat Aramasında ağır WebView2 tabanlı web arayüzü işleme katmanını devre dışı bırakarak arama bellek kullanımını ve tepki gecikmesini azaltır.",
+                                          "Icon":  "🚀",
+                                          "Chip":  "latency",
+                                          "Tags":  [
+                                                       "Latency",
+                                                       "Debloat",
+                                                       "UI",
+                                                       "Reversible"
+                                                   ],
+                                          "Risk":  "safe",
+                                          "RiskLevel":  "Safe",
+                                          "RequiresReboot":  true,
+                                          "MinBuild":  22621,
+                                          "ImpactLabel":  "Başlat Arama Bellek Optimizasyonu",
+                                          "TechnicalTarget":  "HKLM\\SYSTEM\\CurrentControlSet\\Control\\FeatureManagement\\Overrides\\8\\1694661260 (EnabledState=1)",
+                                          "Source":  "Win11Debloat Disable_Start_WebView2.reg (#884)",
+                                          "Panel":  "0",
+                                          "function":  "Invoke-KaanCrysisTweak",
+                                          "Type":  "Checkbox",
+                                          "Order":  "14",
+                                          "Category":  "03__Gizlilik, AI \u0026 Arayüz",
+                                          "registry":  [
+                                                           {
+                                                               "Path":  "HKLM:\\SYSTEM\\CurrentControlSet\\Control\\FeatureManagement\\Overrides\\8\\1694661260",
+                                                               "Name":  "EnabledState",
+                                                               "Type":  "DWord",
+                                                               "Value":  1,
+                                                               "OriginalValue":  "\u003cRemoveEntry\u003e"
+                                                           }
+                                                       ]
+                                      },
+    "WPFTweaksChromeAiFeatures":  {
+                                      "Content":  "Google Chrome Gemini \u0026 Yerel AI Özelliklerini Kapat",
+                                      "Description":  "Resmi Google Chrome kurumsal ilkeleriyle (HKLM\\SOFTWARE\\Policies\\Google\\Chrome) Gemini, yerel GenAI temel modeli, DevTools AI, Sekme Karşılaştırma ve Yazma Yardımcısını kapatır.",
+                                      "Icon":  "🧠",
+                                      "Chip":  "debloat",
+                                      "Tags":  [
+                                                   "AI",
+                                                   "Privacy",
+                                                   "Debloat",
+                                                   "Reversible"
+                                               ],
+                                      "Risk":  "safe",
+                                      "RiskLevel":  "Safe",
+                                      "RequiresReboot":  false,
+                                      "ImpactLabel":  "Tarayıcı AI Politikaları (Chrome)",
+                                      "TechnicalTarget":  "HKLM\\SOFTWARE\\Policies\\Google\\Chrome (Gemini / GenAI ilkeleri)",
+                                      "Source":  "Win11Debloat Disable_Chrome_AI_Features.reg + Google Chrome Enterprise Policy",
+                                      "Panel":  "0",
+                                      "function":  "Invoke-KaanCrysisTweak",
+                                      "Type":  "Checkbox",
+                                      "Order":  "15",
+                                      "Category":  "03__Gizlilik, AI \u0026 Arayüz",
+                                      "registry":  [
+                                                       {
+                                                           "Path":  "HKLM:\\SOFTWARE\\Policies\\Google\\Chrome",
+                                                           "Name":  "AIModeSettings",
+                                                           "Type":  "DWord",
+                                                           "Value":  1,
+                                                           "OriginalValue":  "\u003cRemoveEntry\u003e"
+                                                       },
+                                                       {
+                                                           "Path":  "HKLM:\\SOFTWARE\\Policies\\Google\\Chrome",
+                                                           "Name":  "AutofillPredictionSettings",
+                                                           "Type":  "DWord",
+                                                           "Value":  2,
+                                                           "OriginalValue":  "\u003cRemoveEntry\u003e"
+                                                       },
+                                                       {
+                                                           "Path":  "HKLM:\\SOFTWARE\\Policies\\Google\\Chrome",
+                                                           "Name":  "ChromeSuggestionsSettings",
+                                                           "Type":  "DWord",
+                                                           "Value":  1,
+                                                           "OriginalValue":  "\u003cRemoveEntry\u003e"
+                                                       },
+                                                       {
+                                                           "Path":  "HKLM:\\SOFTWARE\\Policies\\Google\\Chrome",
+                                                           "Name":  "CreateThemesSettings",
+                                                           "Type":  "DWord",
+                                                           "Value":  2,
+                                                           "OriginalValue":  "\u003cRemoveEntry\u003e"
+                                                       },
+                                                       {
+                                                           "Path":  "HKLM:\\SOFTWARE\\Policies\\Google\\Chrome",
+                                                           "Name":  "DevToolsGenAiSettings",
+                                                           "Type":  "DWord",
+                                                           "Value":  2,
+                                                           "OriginalValue":  "\u003cRemoveEntry\u003e"
+                                                       },
+                                                       {
+                                                           "Path":  "HKLM:\\SOFTWARE\\Policies\\Google\\Chrome",
+                                                           "Name":  "FindAndFillWithGeminiSettings",
+                                                           "Type":  "DWord",
+                                                           "Value":  2,
+                                                           "OriginalValue":  "\u003cRemoveEntry\u003e"
+                                                       },
+                                                       {
+                                                           "Path":  "HKLM:\\SOFTWARE\\Policies\\Google\\Chrome",
+                                                           "Name":  "GeminiSettings",
+                                                           "Type":  "DWord",
+                                                           "Value":  1,
+                                                           "OriginalValue":  "\u003cRemoveEntry\u003e"
+                                                       },
+                                                       {
+                                                           "Path":  "HKLM:\\SOFTWARE\\Policies\\Google\\Chrome",
+                                                           "Name":  "GeminiSparkSettings",
+                                                           "Type":  "DWord",
+                                                           "Value":  1,
+                                                           "OriginalValue":  "\u003cRemoveEntry\u003e"
+                                                       },
+                                                       {
+                                                           "Path":  "HKLM:\\SOFTWARE\\Policies\\Google\\Chrome",
+                                                           "Name":  "GenAILocalFoundationalModelSettings",
+                                                           "Type":  "DWord",
+                                                           "Value":  1,
+                                                           "OriginalValue":  "\u003cRemoveEntry\u003e"
+                                                       },
+                                                       {
+                                                           "Path":  "HKLM:\\SOFTWARE\\Policies\\Google\\Chrome",
+                                                           "Name":  "HelpMeWriteSettings",
+                                                           "Type":  "DWord",
+                                                           "Value":  2,
+                                                           "OriginalValue":  "\u003cRemoveEntry\u003e"
+                                                       },
+                                                       {
+                                                           "Path":  "HKLM:\\SOFTWARE\\Policies\\Google\\Chrome",
+                                                           "Name":  "HistorySearchSettings",
+                                                           "Type":  "DWord",
+                                                           "Value":  2,
+                                                           "OriginalValue":  "\u003cRemoveEntry\u003e"
+                                                       },
+                                                       {
+                                                           "Path":  "HKLM:\\SOFTWARE\\Policies\\Google\\Chrome",
+                                                           "Name":  "SearchContentSharingSettings",
+                                                           "Type":  "DWord",
+                                                           "Value":  1,
+                                                           "OriginalValue":  "\u003cRemoveEntry\u003e"
+                                                       },
+                                                       {
+                                                           "Path":  "HKLM:\\SOFTWARE\\Policies\\Google\\Chrome",
+                                                           "Name":  "SmartTabSharingSettings",
+                                                           "Type":  "DWord",
+                                                           "Value":  1,
+                                                           "OriginalValue":  "\u003cRemoveEntry\u003e"
+                                                       },
+                                                       {
+                                                           "Path":  "HKLM:\\SOFTWARE\\Policies\\Google\\Chrome",
+                                                           "Name":  "TabCompareSettings",
+                                                           "Type":  "DWord",
+                                                           "Value":  2,
+                                                           "OriginalValue":  "\u003cRemoveEntry\u003e"
+                                                       },
+                                                       {
+                                                           "Path":  "HKLM:\\SOFTWARE\\Policies\\Google\\Chrome",
+                                                           "Name":  "ThirdPartyAiChatSettings",
+                                                           "Type":  "DWord",
+                                                           "Value":  1,
+                                                           "OriginalValue":  "\u003cRemoveEntry\u003e"
+                                                       },
+                                                       {
+                                                           "Path":  "HKLM:\\SOFTWARE\\Policies\\Google\\Chrome",
+                                                           "Name":  "VoiceTypingSettings",
+                                                           "Type":  "DWord",
+                                                           "Value":  2,
+                                                           "OriginalValue":  "\u003cRemoveEntry\u003e"
+                                                       }
+                                                   ]
+                                  },
+    "WPFTweaksHideM365CopilotSetup":  {
+                                          "Content":  "M365 Copilot Kurulum Ekranı, Paylaşım \u0026 Yedekleme Reklamlarını Gizle",
+                                          "Description":  "Microsoft 365 Copilot sabitleme/kurulum ekranını, Başlarken (Get Started) uyarılarını, Başlat menüsündeki kişiselleştirilmiş site önerilerini, Paylaşım penceresindeki reklam uygulamalarını ve Windows Yedekleme hatırlatma bildirimlerini ilkeyle kapatır.",
+                                          "Icon":  "🧹",
+                                          "Chip":  "debloat",
+                                          "Tags":  [
+                                                       "Debloat",
+                                                       "Privacy",
+                                                       "UI",
+                                                       "Reversible"
+                                                   ],
+                                          "Risk":  "safe",
+                                          "RiskLevel":  "Safe",
+                                          "RequiresReboot":  false,
+                                          "MinBuild":  22000,
+                                          "ImpactLabel":  "2026 Reklam \u0026 Bildirim Temizliği",
+                                          "TechnicalTarget":  "CloudContent (DisableCopilotPinScreen, DisableGetStarted) + Explorer + CDP + BackupReminder",
+                                          "Source":  "Win11Debloat Disable_Windows_Suggestions.reg (#883)",
+                                          "Panel":  "0",
+                                          "function":  "Invoke-KaanCrysisTweak",
+                                          "Type":  "Checkbox",
+                                          "Order":  "16",
+                                          "Category":  "03__Gizlilik, AI \u0026 Arayüz",
+                                          "registry":  [
+                                                           {
+                                                               "Path":  "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\CloudContent",
+                                                               "Name":  "DisableCopilotPinScreen",
+                                                               "Type":  "DWord",
+                                                               "Value":  1,
+                                                               "OriginalValue":  "\u003cRemoveEntry\u003e"
+                                                           },
+                                                           {
+                                                               "Path":  "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\CloudContent",
+                                                               "Name":  "DisableGetStarted",
+                                                               "Type":  "DWord",
+                                                               "Value":  1,
+                                                               "OriginalValue":  "\u003cRemoveEntry\u003e"
+                                                           },
+                                                           {
+                                                               "Path":  "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\Explorer",
+                                                               "Name":  "HideRecommendedPersonalizedSites",
+                                                               "Type":  "DWord",
+                                                               "Value":  1,
+                                                               "OriginalValue":  "\u003cRemoveEntry\u003e"
+                                                           },
+                                                           {
+                                                               "Path":  "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\CDP",
+                                                               "Name":  "EnablePromotionalAppsForShare",
+                                                               "Type":  "DWord",
+                                                               "Value":  0,
+                                                               "OriginalValue":  "\u003cRemoveEntry\u003e"
+                                                           },
+                                                           {
+                                                               "Path":  "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Notifications\\Settings\\Windows.SystemToast.BackupReminder",
+                                                               "Name":  "Enabled",
+                                                               "Type":  "DWord",
+                                                               "Value":  0,
+                                                               "OriginalValue":  "\u003cRemoveEntry\u003e"
+                                                           }
+                                                       ]
+                                      },
+    "WPFTweaksHideStartUserInfo":  {
+                                       "Content":  "Başlat Menüsünde Kullanıcı Adı ve Profil Resmini Gizle",
+                                       "Description":  "Başlat menüsünün altındaki adınızı ve profil fotoğrafınızı genel bir simgeyle değiştirerek ekran paylaşımı ve ortak kullanımda gizliliği artırır (simgeye tıklanınca hesap ayrıntıları yine erişilebilir kalır).",
+                                       "Icon":  "👤",
+                                       "Chip":  "privacy",
+                                       "Tags":  [
+                                                    "Privacy",
+                                                    "UI",
+                                                    "Customization",
+                                                    "Reversible"
+                                                ],
+                                       "Risk":  "safe",
+                                       "RiskLevel":  "Safe",
+                                       "RequiresReboot":  false,
+                                       "MinBuild":  22621,
+                                       "ImpactLabel":  "Başlat Menüsü Gizliliği",
+                                       "TechnicalTarget":  "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Start (HideUserInformation=1)",
+                                       "Source":  "Win11Debloat Hide_Start_User_Information.reg (#945)",
+                                       "Panel":  "0",
+                                       "function":  "Invoke-KaanCrysisTweak",
+                                       "Type":  "Checkbox",
+                                       "Order":  "17",
+                                       "Category":  "03__Gizlilik, AI \u0026 Arayüz",
+                                       "registry":  [
+                                                        {
+                                                            "Path":  "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Start",
+                                                            "Name":  "HideUserInformation",
+                                                            "Type":  "DWord",
+                                                            "Value":  1,
+                                                            "OriginalValue":  0
+                                                        }
+                                                    ]
+                                   }
 }

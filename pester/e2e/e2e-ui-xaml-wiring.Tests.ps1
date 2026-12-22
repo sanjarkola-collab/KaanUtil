@@ -86,7 +86,7 @@ BeforeAll {
 
     function script:Get-E2EGeneratedControlName {
         $names = New-Object System.Collections.Generic.HashSet[string] ([System.StringComparer]::OrdinalIgnoreCase)
-        foreach ($cfgRel in @('appnavigation.json', 'tweaks.json', 'feature.json', 'appx.json', 'crysistweaks.json', 'crysisconfig.json')) {
+        foreach ($cfgRel in @('appnavigation.json', 'tweaks.json', 'feature.json', 'appx.json', 'kaantweaks.json', 'kaanconfig.json')) {
             $cfg = Get-E2EConfigJson -RelativePath $cfgRel
             if ($null -ne $cfg) {
                 foreach ($prop in $cfg.PSObject.Properties) {
@@ -189,7 +189,7 @@ Describe 'F4 Tier 1 — UI Control Wiring, Navigation & Turkish Localization' -T
         if ($null -ne $featureCfg) {
             foreach ($p in $featureCfg.PSObject.Properties) { [void]$featureNames.Add($p.Name) }
         }
-        $crysisCfg = Get-E2EConfigJson -RelativePath 'crysisconfig.json'
+        $crysisCfg = Get-E2EConfigJson -RelativePath 'kaanconfig.json'
         if ($null -ne $crysisCfg) {
             foreach ($p in $crysisCfg.PSObject.Properties) {
                 if (-not $p.Name.StartsWith('_', [System.StringComparison]::Ordinal)) { [void]$featureNames.Add($p.Name) }
@@ -646,7 +646,7 @@ Describe 'F4 Tier 2 — Responsive Layout, XAML Hygiene, Glyphs, Metadata & Sear
         $validRisks = @('Safe', 'Moderate', 'Risky', 'safe', 'caution', 'advanced', 'irreversible')
         $incompleteEntries = New-Object System.Collections.Generic.List[string]
 
-        foreach ($cfgRel in @('tweaks.json', 'crysistweaks.json')) {
+        foreach ($cfgRel in @('tweaks.json', 'kaantweaks.json')) {
             $cfg = Get-E2EConfigJson -RelativePath $cfgRel
             if ($null -eq $cfg) { continue }
             foreach ($p in $cfg.PSObject.Properties) {

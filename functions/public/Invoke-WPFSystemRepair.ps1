@@ -1,13 +1,13 @@
 ﻿function Invoke-WPFSystemRepair {
     <#
     .SYNOPSIS
-        Checks for system corruption using SFC, and DISM
+        Checks for system corruption using DISM and SFC
         Checks for disk failure using Chkdsk
 
     .DESCRIPTION
         1. Chkdsk - Checks for disk errors, which can cause system file corruption and notifies of early disk failure
-        2. SFC - scans protected system files for corruption and fixes them
-        3. DISM - Repair a corrupted Windows operating system image
+        2. DISM - Repairs a corrupted Windows component store (WinSxS) before SFC reads from it
+        3. SFC - Scans protected system files for corruption and fixes them using the healthy component store
     #>
 
     # SuccessCodes maps the non-zero exits a step treats as success to what they mean. The codes
@@ -25,16 +25,16 @@
             }
         },
         @{
-            Label = "Scanning protected system files"
-            Arguments = @('/c', 'sfc', '/scannow')
-            SuccessCodes = @{}
-        },
-        @{
             Label = "Repairing the Windows image"
             Arguments = @('/c', 'dism', '/online', '/cleanup-image', '/restorehealth')
             SuccessCodes = @{
                 3010 = "a restart is needed for the repair to take effect"
             }
+        },
+        @{
+            Label = "Scanning protected system files"
+            Arguments = @('/c', 'sfc', '/scannow')
+            SuccessCodes = @{}
         }
     )
 

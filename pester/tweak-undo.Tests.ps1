@@ -128,7 +128,7 @@ Describe "WPFTweaksWindowsAI undo" {
 Describe "Undo values that match stock Windows" {
     BeforeAll {
         $script:tweaksConfig = Get-Content -LiteralPath (Join-Path $script:repoRoot "config\tweaks.json") -Raw -Encoding UTF8 | ConvertFrom-Json
-        $script:crysisTweaksConfig = Get-Content -LiteralPath (Join-Path $script:repoRoot "config\crysistweaks.json") -Raw -Encoding UTF8 | ConvertFrom-Json
+        $script:crysisTweaksConfig = Get-Content -LiteralPath (Join-Path $script:repoRoot "config\kaantweaks.json") -Raw -Encoding UTF8 | ConvertFrom-Json
     }
 
     It "excludes SharedAccess from WPFTweaksServices to preserve Internet Connection Sharing" {

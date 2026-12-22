@@ -44,6 +44,12 @@
                     $skipped++
                     continue
                 }
+                # PowerShell 7 Windows Compatibility sessions keep active Appx/WinPS proxy modules
+                # under %TEMP%\remoteIpMoProxy_*; deleting them breaks Get-AppxPackage mid-session.
+                if ($entry.PSIsContainer -and $entry.Name.StartsWith('remoteIpMoProxy_', [System.StringComparison]::OrdinalIgnoreCase)) {
+                    $skipped++
+                    continue
+                }
                 # A junction inside %TEMP% can point anywhere; -Recurse would follow it.
                 if ($entry.Attributes -band [IO.FileAttributes]::ReparsePoint) {
                     $skipped++

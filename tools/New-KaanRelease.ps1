@@ -93,9 +93,9 @@ if ($mismatch -gt 0) {
 Write-Host "`n[Release] release-checksums.txt paketle uyusuyor: $releaseChecksumFile" -ForegroundColor Cyan
 
 if (-not $SkipZip) {
-    Write-Host "`n[4/4] Tasinabilir surum ZIP arsivi olusturuluyor..." -ForegroundColor Yellow
+    Write-Host "`n[4/4] Tasinabilir surum ZIP arsivleri olusturuluyor..." -ForegroundColor Yellow
     $zipScript = Join-Path $root 'tools\New-KaanReleaseZip.ps1'
-    $zipParams = @{ SkipBuild = $true }
+    $zipParams = @{ PackageMode = 'Release'; SkipBuild = $true }
     if (-not [string]::IsNullOrWhiteSpace($ZipOutputPath)) {
         $zipParams['OutputPath'] = $ZipOutputPath
     }
@@ -106,6 +106,14 @@ if (-not $SkipZip) {
     if ($null -eq $zipResult -or -not $zipResult.Verified) {
         Write-Error "Tasinabilir surum ZIP arsivi dogrulanamadi!"
         exit 1
+    }
+
+    if (-not $IncludeNonRedistributable) {
+        $offlineResult = & $zipScript -PackageMode OfflineAssets -SkipBuild | Select-Object -Last 1
+        if ($null -eq $offlineResult -or -not $offlineResult.Verified) {
+            Write-Error "Offline varlik ZIP arsivi dogrulanamadi!"
+            exit 1
+        }
     }
 }
 

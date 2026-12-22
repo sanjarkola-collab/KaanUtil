@@ -110,7 +110,11 @@ public class KaanTimerApi {
     }
 
     if ($report.DpcTimePercent -gt 5.0 -or $report.InterruptTimePercent -gt 5.0) {
-        $report.Status = "Yuksek Gecikme (Surucu Denetimi Gerekir)"
+        if ($report.HighLatencyDrivers.Count -gt 0) {
+            $report.Status = "Yuksek Gecikme (Surucu Denetimi ve MSI Optimizasyonu Gerekir)"
+        } else {
+            $report.Status = "Yuksek Gecikme (Surucu Denetimi Gerekir)"
+        }
     } elseif ($report.HighLatencyDrivers.Count -gt 0) {
         $report.Status = "MSI Modu Kapali Suruculer Var (MSI Optimizasyonu Onerilir)"
     } else {

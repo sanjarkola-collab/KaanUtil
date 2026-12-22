@@ -246,6 +246,13 @@ Describe 'F1 Tier 1 - Repo Hygiene and Personal Residue Purge' -Tag 'E2E', 'Tier
         $offenders | Should -BeNullOrEmpty
     }
 
+    It 'removes risky and orphaned icon files from assets/icons' -Tag 'E2E', 'Tier1', 'F1' {
+        $iconsDir = Join-Path $script:repoRoot 'assets\icons'
+        $removedIcons = @('idmactivator.png', 'kmsvlall.png', 'massgrave.png', 'antigravity.png', 'antigravityide.png', 'revouninstaller.png', 'win11debloat.png', 'ghostty.png')
+        $stillPresent = @($removedIcons | Where-Object { Test-Path -LiteralPath (Join-Path $iconsDir $_) -PathType Leaf })
+        $stillPresent | Should -BeNullOrEmpty
+    }
+
     It 'provides a clean Turkish user README.md without AGENTS.md, SPEC.md, 23eaec, or Antigravity' -Tag 'E2E', 'Tier1', 'F1' {
         $readmePath = Join-Path $script:repoRoot 'README.md'
         Test-Path -LiteralPath $readmePath -PathType Leaf | Should -BeTrue

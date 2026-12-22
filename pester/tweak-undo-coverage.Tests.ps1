@@ -12,7 +12,7 @@
 
 BeforeDiscovery {
     $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
-    $script:tweakEntries = foreach ($file in 'tweaks.json', 'crysistweaks.json', 'security.json') {
+    $script:tweakEntries = foreach ($file in 'tweaks.json', 'kaantweaks.json', 'security.json') {
         $json = Get-Content -LiteralPath (Join-Path $repoRoot "config\$file") -Raw -Encoding UTF8 | ConvertFrom-Json
         foreach ($property in $json.PSObject.Properties) {
             if ($property.Value -isnot [pscustomobject]) { continue }
@@ -30,7 +30,7 @@ BeforeDiscovery {
 
 BeforeAll {
     $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
-    $script:entries = foreach ($file in 'tweaks.json', 'crysistweaks.json', 'security.json') {
+    $script:entries = foreach ($file in 'tweaks.json', 'kaantweaks.json', 'security.json') {
         $json = Get-Content -LiteralPath (Join-Path $repoRoot "config\$file") -Raw -Encoding UTF8 | ConvertFrom-Json
         foreach ($property in $json.PSObject.Properties) {
             if ($property.Value -isnot [pscustomobject]) { continue }
@@ -48,7 +48,7 @@ BeforeAll {
 
 Describe "Tweak undo coverage" {
     It "finds tweaks to check in every config file" {
-        foreach ($file in 'tweaks.json', 'crysistweaks.json', 'security.json') {
+        foreach ($file in 'tweaks.json', 'kaantweaks.json', 'security.json') {
             @($script:entries | Where-Object File -eq $file).Count | Should -BeGreaterThan 0 -Because $file
         }
     }
@@ -127,7 +127,7 @@ Describe "Tweak undo coverage" {
         }
         @($branches.Keys | Where-Object { -not $branches[$_] }) | Should -BeNullOrEmpty -Because "every hand-written branch must apply and undo"
 
-        $gaps = foreach ($tweak in @($script:entries | Where-Object { $_.File -eq 'crysistweaks.json' -and $_.Name -ne '_meta' })) {
+        $gaps = foreach ($tweak in @($script:entries | Where-Object { $_.File -eq 'kaantweaks.json' -and $_.Name -ne '_meta' })) {
             if ($branches.ContainsKey($tweak.Name)) { continue }
             $declarative = $false
             foreach ($field in 'registry', 'service', 'ScheduledTask') {

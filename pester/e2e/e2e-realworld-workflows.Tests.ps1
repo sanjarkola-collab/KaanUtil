@@ -83,6 +83,8 @@ BeforeAll {
                 $cfg[$jsonFile.BaseName] = ($raw | ConvertFrom-Json)
             }
         }
+        if ($cfg.ContainsKey('kaanconfig') -and -not $cfg.ContainsKey('crysisconfig')) { $cfg['crysisconfig'] = $cfg['kaanconfig'] }
+        if ($cfg.ContainsKey('kaantweaks') -and -not $cfg.ContainsKey('crysistweaks')) { $cfg['crysistweaks'] = $cfg['kaantweaks'] }
         return $cfg
     }
 
@@ -888,6 +890,8 @@ foreach ($f in (Get-ChildItem -LiteralPath (Join-Path $repo 'config') -File -Fil
     $raw = [System.IO.File]::ReadAllText($f.FullName, [System.Text.Encoding]::UTF8)
     if (-not [string]::IsNullOrWhiteSpace($raw)) { $cfg[$f.BaseName] = ($raw | ConvertFrom-Json) }
 }
+if ($cfg.ContainsKey('kaanconfig') -and -not $cfg.ContainsKey('crysisconfig')) { $cfg['crysisconfig'] = $cfg['kaanconfig'] }
+if ($cfg.ContainsKey('kaantweaks') -and -not $cfg.ContainsKey('crysistweaks')) { $cfg['crysistweaks'] = $cfg['kaantweaks'] }
 $global:sync = [System.Collections.Hashtable]::Synchronized(@{ configs = $cfg })
 $r1 = @(Resolve-KaanTweakId -TweakId 'DISABLETELEMETRY')
 $r2 = @(Resolve-KaanTweakId -TweakId 'installsysmon')
@@ -1349,6 +1353,8 @@ foreach ($f in (Get-ChildItem -LiteralPath (Join-Path $repo 'config') -File -Fil
     $raw = [System.IO.File]::ReadAllText($f.FullName, [System.Text.Encoding]::UTF8)
     if (-not [string]::IsNullOrWhiteSpace($raw)) { $cfg[$f.BaseName] = ($raw | ConvertFrom-Json) }
 }
+if ($cfg.ContainsKey('kaanconfig') -and -not $cfg.ContainsKey('crysisconfig')) { $cfg['crysisconfig'] = $cfg['kaanconfig'] }
+if ($cfg.ContainsKey('kaantweaks') -and -not $cfg.ContainsKey('crysistweaks')) { $cfg['crysistweaks'] = $cfg['kaantweaks'] }
 $global:sync = [System.Collections.Hashtable]::Synchronized(@{
     configs        = $cfg
     winutildir     = (Split-Path -Parent $bkpDir)

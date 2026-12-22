@@ -32,6 +32,8 @@ Describe "Power Throttling Engine Suite" -Tag "PowerThrottling" {
     foreach ($file in Get-ChildItem -LiteralPath $script:configRoot -Filter "*.json") {
         $script:configs[$file.BaseName] = Read-KaanConfigFile -Name $file.BaseName
     }
+    if ($script:configs.ContainsKey('kaanconfig') -and -not $script:configs.ContainsKey('crysisconfig')) { $script:configs['crysisconfig'] = $script:configs['kaanconfig'] }
+    if ($script:configs.ContainsKey('kaantweaks') -and -not $script:configs.ContainsKey('crysistweaks')) { $script:configs['crysistweaks'] = $script:configs['kaantweaks'] }
 
     $script:kernelPath = "HKLM:\SYSTEM\CurrentControlSet\Control\Power\PowerThrottling"
     $script:gpoPath    = "HKLM:\SOFTWARE\Policies\Microsoft\Windows\System"

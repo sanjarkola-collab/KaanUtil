@@ -321,7 +321,7 @@ Describe "Invoke-KaanDiscordTokenProtector -Status" {
 
 Describe "WPFTweaksDiscordTokenProtector config" {
     It "is a reversible SecureCore checkbox handled by Invoke-KaanCrysisTweak" {
-        $entry = (Get-Content -LiteralPath (Join-Path $script:repoRoot "config\crysistweaks.json") -Raw -Encoding UTF8 | ConvertFrom-Json).WPFTweaksDiscordTokenProtector
+        $entry = (Get-Content -LiteralPath (Join-Path $script:repoRoot "config\kaantweaks.json") -Raw -Encoding UTF8 | ConvertFrom-Json).WPFTweaksDiscordTokenProtector
         $entry | Should -Not -BeNullOrEmpty
         $entry.function | Should -Be 'Invoke-KaanCrysisTweak'
         $entry.Type | Should -Be 'Checkbox'

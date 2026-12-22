@@ -13,11 +13,20 @@ BeforeAll {
     $script:xaml = [xml]$script:xamlText
     $script:xamlNames = @($script:xaml.SelectNodes("//*[@Name]") | ForEach-Object { $_.GetAttribute("Name") })
     $script:rendererPath = Join-Path $script:repoRoot "functions\public\Invoke-WPFUIElements.ps1"
-    $script:rendererText = [IO.File]::ReadAllText($script:rendererPath, [Text.Encoding]::UTF8)
+    $script:rendererText = @(
+        [IO.File]::ReadAllText($script:rendererPath, [Text.Encoding]::UTF8),
+        [IO.File]::ReadAllText((Join-Path $script:repoRoot "functions\private\Get-KaanCrysisEntryState.ps1"), [Text.Encoding]::UTF8),
+        [IO.File]::ReadAllText((Join-Path $script:repoRoot "functions\private\Initialize-WPFCrysisTab.ps1"), [Text.Encoding]::UTF8)
+    ) -join "`r`n"
 
     function script:Get-KaanTestConfig {
         param([string]$Name)
-        [IO.File]::ReadAllText((Join-Path $script:repoRoot "config\$Name.json"), [Text.Encoding]::UTF8) | ConvertFrom-Json
+        $path = Join-Path $script:repoRoot "config\$Name.json"
+        if (-not (Test-Path -LiteralPath $path)) {
+            if ($Name -eq 'crysisconfig') { $path = Join-Path $script:repoRoot "config\kaanconfig.json" }
+            elseif ($Name -eq 'crysistweaks') { $path = Join-Path $script:repoRoot "config\kaantweaks.json" }
+        }
+        [IO.File]::ReadAllText($path, [Text.Encoding]::UTF8) | ConvertFrom-Json
     }
 
     # WPF windows need an STA thread; pwsh runs Pester on an MTA one. The build runs in its own
@@ -45,7 +54,15 @@ BeforeAll {
                     $name = $node.GetAttribute("Name")
                     $sync[$name] = $form.FindName($name)
                 }
-                $readConfig = { param($n) [IO.File]::ReadAllText((Join-Path $RepoRoot "config\$n.json"), [Text.Encoding]::UTF8) | ConvertFrom-Json }
+                $readConfig = {
+                    param($n)
+                    $cfgPath = Join-Path $RepoRoot "config\$n.json"
+                    if (-not (Test-Path -LiteralPath $cfgPath)) {
+                        if ($n -eq 'crysisconfig') { $cfgPath = Join-Path $RepoRoot "config\kaanconfig.json" }
+                        elseif ($n -eq 'crysistweaks') { $cfgPath = Join-Path $RepoRoot "config\kaantweaks.json" }
+                    }
+                    [IO.File]::ReadAllText($cfgPath, [Text.Encoding]::UTF8) | ConvertFrom-Json
+                }
                 $sync.configs = @{
                     crysistweaks = & $readConfig "crysistweaks"
                     crysisconfig = & $readConfig "crysisconfig"
@@ -58,6 +75,8 @@ BeforeAll {
 
                 . (Join-Path $RepoRoot "functions\public\Invoke-WPFUIThread.ps1")
                 . (Join-Path $RepoRoot "functions\private\Get-WinUtilEntryToolTip.ps1")
+                . (Join-Path $RepoRoot "functions\private\Get-KaanCrysisEntryState.ps1")
+                . (Join-Path $RepoRoot "functions\private\Initialize-WPFCrysisTab.ps1")
                 . (Join-Path $RepoRoot "functions\public\Invoke-WPFUIElements.ps1")
                 # The real select-all, with the preset call it ends in captured instead of run
                 . (Join-Path $RepoRoot "functions\public\Invoke-WPFButton.ps1")
@@ -374,6 +393,8 @@ Describe "Crysis tabs drawn by the standard renderer" {
 Describe "Crysis read-only state helpers" {
     BeforeAll {
         . (Join-Path $script:repoRoot "functions\private\Get-WinUtilEntryToolTip.ps1")
+        . (Join-Path $script:repoRoot "functions\private\Get-KaanCrysisEntryState.ps1")
+        . (Join-Path $script:repoRoot "functions\private\Initialize-WPFCrysisTab.ps1")
         . $script:rendererPath
     }
 

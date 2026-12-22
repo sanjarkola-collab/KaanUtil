@@ -256,7 +256,7 @@ Describe "Invoke-WPFCrysisSelectAll" -Skip:([System.Threading.Thread]::CurrentTh
     }
 
     It "never selects two members of one ExclusiveGroup from the shipped CrysisConfig" {
-        $shipped = Get-Content -LiteralPath (Join-Path $script:repoRoot "config\crysisconfig.json") -Raw -Encoding UTF8 | ConvertFrom-Json
+        $shipped = Get-Content -LiteralPath (Join-Path $script:repoRoot "config\kaanconfig.json") -Raw -Encoding UTF8 | ConvertFrom-Json
         $script:sync = [Hashtable]::Synchronized(@{ configs = @{ crysisconfig = $shipped } })
         $checkboxes = @($shipped.PSObject.Properties | Where-Object { -not $_.Name.StartsWith("_") -and [string]$_.Value.Type -eq "Checkbox" })
         foreach ($property in $checkboxes) { $script:sync[$property.Name] = [System.Windows.Controls.CheckBox]::new() }

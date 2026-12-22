@@ -13,6 +13,7 @@ const BOM = '﻿';
 const SCRIPT = Buffer.from(BOM + '# compiled KaanUtil\r\nWrite-Host "Merhaba"\r\n', 'utf8');
 const SCRIPT_HASH = createHash('sha256').update(SCRIPT).digest('hex').toUpperCase();
 const ZIP = Buffer.from('PK\x03\x04fake-kaanutil-release-zip', 'binary');
+const OFFLINE_ZIP = Buffer.from('PK\x03\x04fake-kaanutil-offline-assets-zip', 'binary');
 const RUN_PS1 = BOM + '#Requires -Version 5.1\r\nparam([string]$Ref)\r\n"run.ps1 body"\r\n';
 
 let calls = [];
@@ -28,6 +29,7 @@ function resetScenario(overrides = {}) {
     contentsStatus: 200,
     runPs1: RUN_PS1,
     includeZip: true,
+    includeOfflineZip: true,
     ...overrides,
   };
   cacheStore.clear();
@@ -74,6 +76,9 @@ globalThis.fetch = async (input, init = {}) => {
       if (scenario.includeZip) {
         assets.push({ name: 'KaanUtil_Release.zip', url: 'https://api.github.com/repos/sanjarkola-collab/KaanUtil/releases/assets/3' });
       }
+      if (scenario.includeOfflineZip) {
+        assets.push({ name: 'KaanUtil_Offline_Assets.zip', url: 'https://api.github.com/repos/sanjarkola-collab/KaanUtil/releases/assets/4' });
+      }
       return Response.json({
         tag_name: tag,
         assets,
@@ -90,6 +95,7 @@ globalThis.fetch = async (input, init = {}) => {
     if (parsed.searchParams.get('id') === '1') return new Response(scenario.script, { status: 200 });
     if (parsed.searchParams.get('id') === '2') return new Response(scenario.checksums, { status: 200 });
     if (parsed.searchParams.get('id') === '3') return new Response(ZIP, { status: 200 });
+    if (parsed.searchParams.get('id') === '4') return new Response(OFFLINE_ZIP, { status: 200 });
   }
   return new Response('unexpected host', { status: 599 });
 };
@@ -305,6 +311,20 @@ test('returns 404 for /KaanUtil_Release.zip on legacy releases while /KaanUtil.p
   const zipRes = await call('/KaanUtil_Release.zip');
   const scriptRes = await call('/KaanUtil.ps1');
   return [zipRes.response.status === 404, scriptRes.response.status === 200, !leaked(zipRes)];
+});
+
+test('streams /KaanUtil_Offline_Assets.zip byte for byte and supports /tag/<tag>', async () => {
+  resetScenario();
+  const r = await call('/KaanUtil_Offline_Assets.zip');
+  const tagged = await call('/tag/v1.2.3/KaanUtil_Offline_Assets.zip');
+  return [
+    r.response.status === 200,
+    Buffer.compare(r.bytes, OFFLINE_ZIP) === 0,
+    r.response.headers.get('Content-Type') === 'application/zip',
+    r.response.headers.get('Content-Disposition') === 'attachment; filename="KaanUtil_Offline_Assets.zip"',
+    tagged.response.status === 200 && tagged.response.headers.get('X-KaanUtil-Version') === 'v1.2.3',
+    !leaked(r),
+  ];
 });
 
 for (const { name, fn } of cases) {

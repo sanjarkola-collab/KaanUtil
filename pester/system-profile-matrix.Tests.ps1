@@ -254,7 +254,14 @@ Describe "Invoke-KaanSmartOptimizer Hardware Matrix Integration" {
 Describe "DriverManager OEM, Qualcomm & LocalAppData State Verification" {
     It "uses LocalAppData\KaanUtil\DriverManager for Logs/Reports/State and removes Get-WmiObject" {
         $dmPath = Join-Path $script:repoRoot 'tools\DriverManager.ps1'
-        $dmRaw = Get-Content -LiteralPath $dmPath -Raw -Encoding UTF8
+        $dmModDir = Join-Path $script:repoRoot 'tools\drivermanager'
+        $dmParts = @(Get-Content -LiteralPath $dmPath -Raw -Encoding UTF8)
+        if (Test-Path -LiteralPath $dmModDir -PathType Container) {
+            foreach ($mf in (Get-ChildItem -LiteralPath $dmModDir -Filter '*.ps1' -File | Sort-Object Name)) {
+                $dmParts += Get-Content -LiteralPath $mf.FullName -Raw -Encoding UTF8
+            }
+        }
+        $dmRaw = $dmParts -join "`n"
 
         $dmRaw | Should -Match "KaanUtil\\DriverManager"
         $dmRaw | Should -Not -Match '\bGet-WmiObject\b'

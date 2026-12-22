@@ -8,12 +8,19 @@
 BeforeAll {
     $script:repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
     $toolPath = Join-Path $script:repoRoot "tools\DriverManager.ps1"
-    $tokens = $null; $errors = $null
-    $ast = [System.Management.Automation.Language.Parser]::ParseFile($toolPath, [ref]$tokens, [ref]$errors)
+    $dmFiles = @($toolPath)
+    $dmModDir = Join-Path $script:repoRoot "tools\drivermanager"
+    if (Test-Path -LiteralPath $dmModDir -PathType Container) {
+        $dmFiles += @(Get-ChildItem -LiteralPath $dmModDir -Filter '*.ps1' -File | Sort-Object Name | ForEach-Object { $_.FullName })
+    }
     $wanted = @('Invoke-DMDriverStoreCleanup', 'New-DMMap', 'Limit-DMText')
-    foreach ($definition in $ast.EndBlock.Statements | Where-Object {
-            $_ -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $wanted -contains $_.Name }) {
-        . ([scriptblock]::Create($definition.Extent.Text))
+    foreach ($filePath in $dmFiles) {
+        $tokens = $null; $errors = $null
+        $ast = [System.Management.Automation.Language.Parser]::ParseFile($filePath, [ref]$tokens, [ref]$errors)
+        foreach ($definition in $ast.EndBlock.Statements | Where-Object {
+                $_ -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $wanted -contains $_.Name }) {
+            . ([scriptblock]::Create($definition.Extent.Text))
+        }
     }
 
     function Write-DMOut { param($Text, $Kind) $script:out.Add([string]$Text) }

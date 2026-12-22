@@ -163,6 +163,20 @@ Describe "Invoke-WPFUpdatesdisable" {
 
         { Invoke-WPFUpdatesdisable } | Should -Throw '*WaaSMedicSvc*'
     }
+
+    It "warns instead of claiming success when SoftwareDistribution removal fails" {
+        Mock Write-Warning { }
+        Mock Remove-Item { Write-Error 'File locked in SoftwareDistribution' }
+
+        Invoke-WPFUpdatesdisable
+
+        Should -Invoke -CommandName Write-WinUtilLog -Times 1 -Exactly -ParameterFilter {
+            $Level -eq 'WARN' -and $Message -like '*SoftwareDistribution*'
+        }
+        Should -Not -Invoke -CommandName Write-WinUtilLog -ParameterFilter {
+            $Message -eq 'Cleared SoftwareDistribution folder.'
+        }
+    }
 }
 
 Describe "Invoke-WPFUpdatesdefault" {

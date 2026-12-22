@@ -70,7 +70,7 @@ BeforeAll {
     function script:Get-WinUtilGeneratedControlNames {
         $names = New-Object System.Collections.Generic.List[string]
         # The Crysis tabs are generated from their JSON by Invoke-WPFUIElements like the others
-        foreach ($configName in @("appnavigation", "tweaks", "feature", "appx", "crysistweaks", "crysisconfig")) {
+        foreach ($configName in @("appnavigation", "tweaks", "feature", "appx", "kaantweaks", "kaanconfig")) {
             $config = Get-WinUtilConfigObject -Name $configName
             foreach ($entry in $config.PSObject.Properties.Name) {
                 $names.Add($entry)

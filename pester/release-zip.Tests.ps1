@@ -1,5 +1,5 @@
 ﻿#===========================================================================
-# Tests - Reproducible KaanUtil_Release.zip Packager & Checksum Policy
+# Tests - Reproducible KaanUtil Release ZIPs (Slim Release, OfflineAssets, SourceDev)
 #===========================================================================
 
 BeforeAll {
@@ -28,28 +28,33 @@ Describe "KaanUtil_Release.zip packaging contract" {
         }
 
         $script:testZipPath = Join-Path $TestDrive "KaanUtil_Release_Test.zip"
-        $script:packResult = & $script:zipScript -SkipBuild -OutputPath $script:testZipPath | Select-Object -Last 1
+        $script:packResult = & $script:zipScript -PackageMode Release -SkipBuild -OutputPath $script:testZipPath | Select-Object -Last 1
+
+        $script:offlineZipPath = Join-Path $TestDrive "KaanUtil_Offline_Assets_Test.zip"
+        $script:offlineResult = & $script:zipScript -PackageMode OfflineAssets -SkipBuild -OutputPath $script:offlineZipPath | Select-Object -Last 1
+
+        $script:sourceZipPath = Join-Path $TestDrive "KaanUtil_Source_Dev_Test.zip"
+        $script:sourceResult = & $script:zipScript -PackageMode SourceDev -SkipBuild -OutputPath $script:sourceZipPath | Select-Object -Last 1
     }
 
-    It "creates a verified archive under the KaanUtil/ root with matching KaanUtil.ps1 SHA-256" {
+    It "creates a slim verified Release ZIP (< 2 MB) with runtime-only files and matching KaanUtil.ps1 SHA-256" {
         $script:packResult | Should -Not -BeNullOrEmpty
         $script:packResult.Verified | Should -BeTrue
+        $script:packResult.ZipSizeBytes | Should -BeLessOrEqual 2097152
         Test-Path -LiteralPath $script:testZipPath -PathType Leaf | Should -BeTrue
 
         Add-Type -AssemblyName System.IO.Compression.FileSystem
         $zip = [IO.Compression.ZipFile]::OpenRead($script:testZipPath)
         try {
             $names = @($zip.Entries | ForEach-Object { $_.FullName })
-            $names.Count | Should -BeGreaterThan 400
             @($names | Where-Object { -not $_.StartsWith('KaanUtil/', [StringComparison]::Ordinal) -or $_.Contains('\') }) | Should -BeNullOrEmpty
 
             foreach ($required in @(
                 'KaanUtil/Start-KaanUtil.ps1',
-                'KaanUtil/Compile.ps1',
                 'KaanUtil/KaanUtil-Baslat.cmd',
                 'KaanUtil/run.ps1',
-                'KaanUtil/Test-KaanIntegrity.ps1',
-                'KaanUtil/config/appx_allowlist.json',
+                'KaanUtil/README.md',
+                'KaanUtil/LICENSE',
                 'KaanUtil/assets/offline/manifest.json',
                 'KaanUtil/Drivers/GPU/.gitkeep',
                 'KaanUtil/output/KaanUtil.ps1',
@@ -57,6 +62,12 @@ Describe "KaanUtil_Release.zip packaging contract" {
             )) {
                 $names | Should -Contain $required
             }
+
+            foreach ($excludedDev in @('KaanUtil/Compile.ps1', 'KaanUtil/Test-KaanIntegrity.ps1')) {
+                $names | Should -Not -Contain $excludedDev
+            }
+            @($names | Where-Object { $_ -match '(?i)^KaanUtil/(config|functions|scripts|xaml|tools)/' }) | Should -BeNullOrEmpty
+            @($names | Where-Object { $_ -match '(?i)^KaanUtil/assets/offline/(?!manifest\.json$).+' }) | Should -BeNullOrEmpty
 
             $csEntry = $zip.GetEntry('KaanUtil/output/release-checksums.txt')
             $sr = New-Object System.IO.StreamReader($csEntry.Open(), [Text.Encoding]::UTF8)
@@ -82,20 +93,38 @@ Describe "KaanUtil_Release.zip packaging contract" {
         }
     }
 
-    It "excludes dev/test folders, retired files, and redistributable=false offline assets" {
+    It "packages redistributable offline assets separately in OfflineAssets ZIP and excludes non-redistributable assets" {
+        $script:offlineResult.Verified | Should -BeTrue
         $manifest = [IO.File]::ReadAllText($script:manifestPath, [Text.Encoding]::UTF8) | ConvertFrom-Json
-        $forbiddenOffline = @($manifest.assets | Where-Object { -not $_.redistributable } | ForEach-Object { [string]$_.file })
+        $redistAssets = @($manifest.assets | Where-Object { [bool]$_.redistributable } | ForEach-Object { [string]$_.file })
+        $forbiddenOffline = @($manifest.assets | Where-Object { -not [bool]$_.redistributable } | ForEach-Object { [string]$_.file })
 
         Add-Type -AssemblyName System.IO.Compression.FileSystem
-        $zip = [IO.Compression.ZipFile]::OpenRead($script:testZipPath)
+        $zip = [IO.Compression.ZipFile]::OpenRead($script:offlineZipPath)
         try {
             $names = @($zip.Entries | ForEach-Object { $_.FullName })
-            @($names | Where-Object { $_ -match '(?i)^KaanUtil/(\.git|\.github|\.vscode|pester|lint)(/|$)' }) | Should -BeNullOrEmpty
-            @($names | Where-Object { $_ -match '(?i)\.(log|tmp|bak|orig|rej)$' }) | Should -BeNullOrEmpty
-            @($names | Where-Object { $_ -match '(?i)(CrysisDaye\.ps1|Invoke-KaanCrysisEngineTweak\.ps1)$' }) | Should -BeNullOrEmpty
+            $names | Should -Contain 'KaanUtil/assets/offline/manifest.json'
+            foreach ($ra in $redistAssets) {
+                $names | Should -Contain "KaanUtil/assets/offline/$ra"
+            }
             foreach ($nr in $forbiddenOffline) {
                 @($names | Where-Object { $_.EndsWith("/$nr", [StringComparison]::OrdinalIgnoreCase) }) | Should -BeNullOrEmpty
             }
+        } finally {
+            $zip.Dispose()
+        }
+    }
+
+    It "packages developer/build sources separately in SourceDev ZIP" {
+        $script:sourceResult.Verified | Should -BeTrue
+        Add-Type -AssemblyName System.IO.Compression.FileSystem
+        $zip = [IO.Compression.ZipFile]::OpenRead($script:sourceZipPath)
+        try {
+            $names = @($zip.Entries | ForEach-Object { $_.FullName })
+            $names | Should -Contain 'KaanUtil/Compile.ps1'
+            $names | Should -Contain 'KaanUtil/Test-KaanIntegrity.ps1'
+            $names | Should -Contain 'KaanUtil/tools/Test-KaanProfileSync.ps1'
+            @($names | Where-Object { $_ -match '(?i)^KaanUtil/(\.git|\.github|\.vscode|pester|lint)(/|$)' }) | Should -BeNullOrEmpty
         } finally {
             $zip.Dispose()
         }

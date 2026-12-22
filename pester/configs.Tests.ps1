@@ -28,7 +28,12 @@ BeforeAll {
 function script:Get-WinUtilConfigObject {
     param([string]$Name)
 
-    Get-Content -Path (Join-Path $script:configRoot "$Name.json") -Raw | ConvertFrom-Json
+    $path = Join-Path $script:configRoot "$Name.json"
+    if (-not (Test-Path -LiteralPath $path)) {
+        if ($Name -eq 'crysisconfig') { $path = Join-Path $script:configRoot "kaanconfig.json" }
+        elseif ($Name -eq 'crysistweaks') { $path = Join-Path $script:configRoot "kaantweaks.json" }
+    }
+    Get-Content -LiteralPath $path -Raw -Encoding UTF8 | ConvertFrom-Json
 }
 
 function script:Test-WinUtilHasProperty {

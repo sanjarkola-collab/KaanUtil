@@ -179,8 +179,8 @@
     "Order": "2"
   },
   "WPFPanelDISM": {
-    "Content": "Sistem Bozulma Taraması (SFC + DISM) - Çalıştır",
-    "Description": "chkdsk /scan, sfc /scannow ve DISM /RestoreHealth calistirir. DISM onarim kaynagi olarak Windows Update'i (Internet) kullanir.",
+    "Content": "Sistem Bozulma Taraması (DISM + SFC) - Çalıştır",
+    "Description": "chkdsk /scan, DISM /RestoreHealth ve sfc /scannow calistirir (once bilesen deposunu onarir, sonra sistem dosyalarini dogrular). DISM onarim kaynagi olarak Windows Update'i (Internet) kullanir.",
     "category": "02__Sistem Onarımları ve Hızlı Düzeltmeler",
     "panel": "1",
     "Type": "Button",

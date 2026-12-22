@@ -791,7 +791,7 @@ $integrityResult = @(& {
         # handler names are no selections either: a preset naming one fails when it is applied.
         # OrdinalIgnoreCase like the resolver; the default @{} comparer follows the Turkish culture.
         $knownConfigKeys = New-Object 'System.Collections.Generic.Dictionary[string,string]' ([StringComparer]::OrdinalIgnoreCase)
-        $selectionCatalogs = @('tweaks', 'feature', 'appx', 'crysisconfig', 'crysistweaks', 'applications')
+        $selectionCatalogs = @('tweaks', 'feature', 'appx', 'kaanconfig', 'kaantweaks', 'crysisconfig', 'crysistweaks', 'applications')
         foreach ($document in $parsedJson.Values) {
             $baseName = $document.File.BaseName
             if (-not [string]::Equals($document.File.DirectoryName, $configRoot, [StringComparison]::OrdinalIgnoreCase) -or

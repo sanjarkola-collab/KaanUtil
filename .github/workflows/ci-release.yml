@@ -29,6 +29,27 @@ jobs:
       - name: Checkout Repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      - name: Checkout arsenik-cli for profile parity check (optional)
+        continue-on-error: true
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: sanjarkola-collab/arsenik-cli
+          path: _arsenik-cli
+          token: ${{ secrets.ARSENIK_REPO_TOKEN || github.token }}
+
+      - name: Audit KaanProfile hygiene and arsenik-cli parity
+        shell: pwsh
+        run: |
+          if (Test-Path -LiteralPath '_arsenik-cli\subsystems' -PathType Container) {
+            $res = & .\tools\Test-KaanProfileSync.ps1 -ArsenikPath '_arsenik-cli' -FailOnDrift | Select-Object -Last 1
+          } else {
+            Write-Host "::warning::arsenik-cli checkout unavailable; running local KaanProfile hygiene check only."
+            $res = & .\tools\Test-KaanProfileSync.ps1 | Select-Object -Last 1
+          }
+          if (-not $res.Passed) {
+            throw "KaanProfile sync audit failed: $($res.Errors -join '; ')"
+          }
+
       - name: Run Kaan Repository AST & XAML Integrity Scanner
         shell: pwsh
         run: |
@@ -66,13 +87,19 @@ jobs:
           $size = (Get-Item "output\KaanUtil.ps1").Length
           Write-Host "KaanUtil.ps1 successfully compiled: $([Math]::Round($size / 1MB, 2)) MB" -ForegroundColor Green
 
-      - name: Build Portable Release ZIP
+      - name: Build Portable Release & Offline Assets ZIPs
         shell: pwsh
         run: |
-          Write-Host "Building verified KaanUtil_Release.zip..." -ForegroundColor Cyan
-          .\tools\New-KaanReleaseZip.ps1 -SkipBuild -OutputPath 'output\KaanUtil_Release.zip'
+          Write-Host "Building verified KaanUtil_Release.zip (< 2 MB)..." -ForegroundColor Cyan
+          .\tools\New-KaanReleaseZip.ps1 -PackageMode Release -SkipBuild -OutputPath 'output\KaanUtil_Release.zip'
           if (-not (Test-Path -LiteralPath 'output\KaanUtil_Release.zip')) {
             Write-Error "Release ZIP was not produced!"
+            exit 1
+          }
+          Write-Host "Building verified KaanUtil_Offline_Assets.zip..." -ForegroundColor Cyan
+          .\tools\New-KaanReleaseZip.ps1 -PackageMode OfflineAssets -SkipBuild -OutputPath 'output\KaanUtil_Offline_Assets.zip'
+          if (-not (Test-Path -LiteralPath 'output\KaanUtil_Offline_Assets.zip')) {
+            Write-Error "Offline Assets ZIP was not produced!"
             exit 1
           }
 
@@ -85,6 +112,7 @@ jobs:
             output/KaanUtil.ps1
             output/release-checksums.txt
             output/KaanUtil_Release.zip
+            output/KaanUtil_Offline_Assets.zip
           if-no-files-found: error
 
   publish-release:
@@ -114,6 +142,7 @@ jobs:
             output/KaanUtil.ps1
             output/release-checksums.txt
             output/KaanUtil_Release.zip
+            output/KaanUtil_Offline_Assets.zip
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3.0.6
@@ -122,6 +151,7 @@ jobs:
             output/KaanUtil.ps1
             output/release-checksums.txt
             output/KaanUtil_Release.zip
+            output/KaanUtil_Offline_Assets.zip
           fail_on_unmatched_files: true
           generate_release_notes: true
           draft: false

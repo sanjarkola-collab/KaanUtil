@@ -821,9 +821,16 @@ Describe 'F5 Tier 1 - Universal OS, Edition and OEM Hardware Detection' -Tag 'E2
 
     It 'verifies tools/DriverManager.ps1 covers required OEM vendors plus Qualcomm GPU and writes state under %LocalAppData%\KaanUtil\DriverManager' -Tag 'E2E', 'Tier1', 'F5' {
         $dmSource = Join-Path $script:repoRoot 'tools\DriverManager.ps1'
+        $dmModDir = Join-Path $script:repoRoot 'tools\drivermanager'
         Test-Path -LiteralPath $dmSource -PathType Leaf | Should -BeTrue
 
-        $dmText = [System.IO.File]::ReadAllText($dmSource, $script:utf8NoBom)
+        $dmTextParts = @([System.IO.File]::ReadAllText($dmSource, $script:utf8NoBom))
+        if (Test-Path -LiteralPath $dmModDir -PathType Container) {
+            foreach ($mf in (Get-ChildItem -LiteralPath $dmModDir -Filter '*.ps1' -File | Sort-Object Name)) {
+                $dmTextParts += [System.IO.File]::ReadAllText($mf.FullName, $script:utf8NoBom)
+            }
+        }
+        $dmText = $dmTextParts -join "`n"
         foreach ($vendor in @('Monster', 'Casper', 'Excalibur', 'Samsung', 'Huawei', 'Razer', 'Framework', 'Biostar', 'Dynabook', 'Qualcomm')) {
             ([regex]::IsMatch($dmText, [regex]::Escape($vendor), [System.Text.RegularExpressions.RegexOptions]::IgnoreCase)) | Should -BeTrue -Because "DriverManager.ps1 must support vendor $vendor"
         }
@@ -834,6 +841,9 @@ Describe 'F5 Tier 1 - Universal OS, Edition and OEM Hardware Detection' -Tag 'E2
         New-Item -ItemType Directory -Path $dmCopyRoot -Force | Out-Null
         $dmCopyPath = Join-Path $dmCopyRoot 'DriverManager.ps1'
         Copy-Item -LiteralPath $dmSource -Destination $dmCopyPath -Force
+        if (Test-Path -LiteralPath $dmModDir -PathType Container) {
+            Copy-Item -LiteralPath $dmModDir -Destination (Join-Path $dmCopyRoot 'drivermanager') -Recurse -Force
+        }
 
         $engine = if ($script:pwshExe) { $script:pwshExe } else { $script:windowsPowerShell }
         $res = Invoke-KaanProcess-E2E -FileName $engine `
