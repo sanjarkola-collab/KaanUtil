@@ -119,12 +119,13 @@ jobs:
       - name: Zero-placebo gate
         shell: pwsh
         run: |
-          # Every toggle declared in crysistweaks.json must produce a real system effect.
+          # Every toggle declared in kaantweaks.json must produce a real system effect.
           # A toggle is backed EITHER by a hand-written switch branch in
           # Invoke-KaanCrysisTweak.ps1, OR declaratively by a registry / service /
           # ScheduledTask / appx block that Invoke-KaanDeclarativeTweak applies through
           # the switch's default branch. Both are real; only a toggle with neither is placebo.
-          $cfg = Get-Content .\config\crysistweaks.json -Raw -Encoding UTF8 | ConvertFrom-Json
+          $cfgPath = if (Test-Path -LiteralPath '.\config\kaantweaks.json') { '.\config\kaantweaks.json' } else { '.\config\crysistweaks.json' }
+          $cfg = Get-Content $cfgPath -Raw -Encoding UTF8 | ConvertFrom-Json
           $src = Get-Content .\functions\public\Invoke-KaanCrysisTweak.ps1 -Raw -Encoding UTF8
           $declarativeFields = @('registry', 'service', 'ScheduledTask', 'appx')
           $missing = @()
