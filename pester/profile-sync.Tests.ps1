@@ -100,4 +100,33 @@ Write-Output ("RUNTIME_OK:" + [bool]`$gfRes)
         $LASTEXITCODE | Should -Be 0 -Because $out
         $out | Should -Match 'RUNTIME_OK:True'
     }
+
+    It 'recovers cleanly when ArsenikTheme is set without ArsenikGlyphs or vice-versa (partial-state guard)' {
+        $profilePath = Join-Path $script:repoRoot 'assets\KaanProfile.ps1'
+        $probeScript = @"
+`$ErrorActionPreference = 'Stop'
+. '$($profilePath.Replace("'", "''"))'
+Set-StrictMode -Version Latest
+Initialize-ArsenikTheme
+# Case 1: Theme present, Glyphs missing
+`$global:ArsenikGlyphs = `$null
+Write-ArsenikBanner -Title 'PartialTest1' | Out-Null
+if (-not `$global:ArsenikGlyphs -or -not `$global:ArsenikGlyphs['H']) { throw 'Glyphs not initialized when Theme was pre-populated' }
+# Case 2: Glyphs present, Theme missing
+`$global:ArsenikTheme = `$null
+`$bar = Format-ArsenikBar -Percent 50
+if ([string]::IsNullOrEmpty(`$bar) -or -not `$global:ArsenikTheme -or -not `$global:ArsenikTheme['Reset']) { throw 'Theme not initialized when Glyphs was pre-populated' }
+# Case 3: Empty dictionaries
+`$global:ArsenikTheme = @{}
+`$global:ArsenikGlyphs = @{}
+Initialize-ArsenikTheme
+if (`$global:ArsenikTheme.Count -eq 0 -or `$global:ArsenikGlyphs.Count -eq 0) { throw 'Empty dictionaries were not re-initialized' }
+Write-Output 'PARTIAL_STATE_OK:True'
+"@
+        $enc = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($probeScript))
+        $exe = if (Get-Command pwsh -ErrorAction SilentlyContinue) { (Get-Command pwsh).Source } else { (Get-Command powershell).Source }
+        $out = & $exe -NoLogo -NoProfile -NonInteractive -EncodedCommand $enc 2>&1 | Out-String
+        $LASTEXITCODE | Should -Be 0 -Because $out
+        $out | Should -Match 'PARTIAL_STATE_OK:True'
+    }
 }

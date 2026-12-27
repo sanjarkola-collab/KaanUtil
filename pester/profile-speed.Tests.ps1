@@ -7,8 +7,8 @@
 BeforeAll {
     $script:repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
     $script:profileAst = [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $script:repoRoot 'assets\KaanProfile.ps1'), [ref]$null, [ref]$null)
-    foreach ($name in 'Write-KaanProfileTrace', 'Get-KaanProfilePercentile', 'Get-KaanProfileBufferbloatGrade', 'Invoke-KaanProfileCloudflareSpeed',
-        'ConvertTo-KaanProfileWaveformResult', 'Write-KaanProfileBufferbloatReport') {
+    foreach ($name in 'Write-KaanProfileTrace', 'Initialize-ArsenikTheme', 'Get-ArsenikColor', 'Write-ArsenikBanner', 'Write-ArsenikSection', 'Write-ArsenikSectionEnd', 'Write-ArsenikKV', 'Format-ArsenikBadge', 'Format-ArsenikSparkline', 'Get-KaanProfilePercentile', 'Get-KaanProfileBufferbloatGrade', 'Initialize-ArsenikFastBench', 'New-ArsenikHttpClient', 'Invoke-KaanProfileCloudflareSpeed',
+        'ConvertTo-KaanProfileWaveformResult', 'Write-KaanProfileBufferbloatReport', 'Get-ArsenikSpeedHistoryPath', 'Format-ArsenikHistoryTimestamp', 'Show-ArsenikSpeedHistory', 'ConvertTo-ArsenikDnsWireQuery', 'ConvertFrom-ArsenikDnsWireResponse', 'Get-KaanProfileShellFolder', 'Get-KaanProfileRoot') {
         $definition = $script:profileAst.Find({ param($node) $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq "global:$name" }, $true)
         if (-not $definition) { throw "KaanProfile.ps1 does not define global:$name" }
         . ([scriptblock]::Create($definition.Extent.Text))
@@ -195,5 +195,98 @@ Describe "Invoke-KaanProfileCloudflareSpeed against a rate-limiting server" {
             [System.Threading.Thread]::CurrentThread.CurrentCulture = $savedCulture
             Stop-FakeSpeedServer $server
         }
+    }
+}
+
+Describe "Initialize-ArsenikFastBench, Speed History, and RFC 1035 Wire DoH" {
+    It "compiles ArsenikFastBenchV2 cleanly on the current PowerShell edition and guards invalid parameters" {
+        Initialize-ArsenikFastBench | Should -BeTrue
+        [ArsenikFastBenchV2]::MeasureMbps($null, @('https://example.invalid'), 4, 0, 100, $false) | Should -Be 0.0
+        $client = New-ArsenikHttpClient -TimeoutSec 2
+        try {
+            [ArsenikFastBenchV2]::MeasureMbps($client, @('https://example.invalid'), 0, 0, 100, $false) | Should -Be 0.0
+            [ArsenikFastBenchV2]::MeasureMbps($client, @('https://example.invalid'), 2, 0, 0, $false) | Should -Be 0.0
+        } finally {
+            if ($client) { $client.Dispose() }
+        }
+    }
+
+    It "stores speed history under LOCALAPPDATA\KaanUtil\data (never the git repo), supports override, and formats ISO-8601 under tr-TR" {
+        $savedCulture = [System.Threading.Thread]::CurrentThread.CurrentCulture
+        $savedOverride = [Environment]::GetEnvironmentVariable('ARSENIK_SPEED_HISTORY_PATH', 'Process')
+        $tmpHist = Join-Path $TestDrive ("speed_hist_{0}.jsonl" -f [guid]::NewGuid().ToString('N'))
+        try {
+            [System.Threading.Thread]::CurrentThread.CurrentCulture = [System.Globalization.CultureInfo]::GetCultureInfo('tr-TR')
+            [Environment]::SetEnvironmentVariable('ARSENIK_SPEED_HISTORY_PATH', $null, 'Process')
+            $defaultPath = Get-ArsenikSpeedHistoryPath
+            $defaultPath | Should -Not -Match ([regex]::Escape($script:repoRoot))
+            $defaultPath | Should -Match 'KaanUtil\\data\\speed_history\.jsonl$'
+
+            [Environment]::SetEnvironmentVariable('ARSENIK_SPEED_HISTORY_PATH', $tmpHist, 'Process')
+            Get-ArsenikSpeedHistoryPath | Should -Be $tmpHist
+            $jsonLine = '{"Timestamp":"2026-12-27T14:05:00.1234567+03:00","Mode":"Quick","DownloadMbps":912.4,"UploadMbps":48.2,"PingMs":8.3,"Grade":"A"}'
+            [IO.File]::WriteAllText($tmpHist, $jsonLine + [Environment]::NewLine, [Text.UTF8Encoding]::new($false))
+            $parsed = $jsonLine | ConvertFrom-Json
+            Format-ArsenikHistoryTimestamp -Timestamp $parsed.Timestamp | Should -Match '^2026-12-27 \d{2}:\d{2}$'
+            Format-ArsenikHistoryTimestamp -Timestamp ([DateTime]::new(2026, 4, 5, 9, 7, 0, [DateTimeKind]::Local)) | Should -Be '2026-04-05 09:07'
+            Format-ArsenikHistoryTimestamp -Timestamp $null | Should -Be '--'
+
+            $script:histHostLines = [System.Collections.Generic.List[string]]::new()
+            Mock Write-Host { $script:histHostLines.Add([string]$Object) }
+            Show-ArsenikSpeedHistory -Last 5
+            ($script:histHostLines -join "`n") | Should -Match '2026-12-27'
+        } finally {
+            [System.Threading.Thread]::CurrentThread.CurrentCulture = $savedCulture
+            [Environment]::SetEnvironmentVariable('ARSENIK_SPEED_HISTORY_PATH', $savedOverride, 'Process')
+        }
+    }
+
+    It "builds RFC 1035 wire queries and parses CNAME+A answers while rejecting NXDOMAIN and truncated packets" {
+        $q = ConvertTo-ArsenikDnsWireQuery -Domain 'google.com' -QueryType 1
+        $q.Length | Should -Be 28
+        $q[2] | Should -Be 0x01
+        $q[12] | Should -Be 6
+
+        $ms = [IO.MemoryStream]::new()
+        try {
+            $ms.Write([byte[]]@(0x00,0x00, 0x81,0x80, 0x00,0x01, 0x00,0x02, 0x00,0x00, 0x00,0x00), 0, 12)
+            $ms.Write($q, 12, $q.Length - 12)
+            $ms.Write([byte[]]@(0xC0,0x0C, 0x00,0x05, 0x00,0x01, 0x00,0x00,0x00,0x3C, 0x00,0x02, 0xC0,0x0C), 0, 14)
+            $ms.Write([byte[]]@(0xC0,0x0C, 0x00,0x01, 0x00,0x01, 0x00,0x00,0x00,0x3C, 0x00,0x04, 93,184,216,34), 0, 16)
+            ConvertFrom-ArsenikDnsWireResponse -Bytes $ms.ToArray() | Should -Be '93.184.216.34'
+        } finally {
+            $ms.Dispose()
+        }
+
+        ConvertFrom-ArsenikDnsWireResponse -Bytes ([byte[]]@(0x00,0x00, 0x81,0x83, 0x00,0x01, 0x00,0x01, 0x00,0x00, 0x00,0x00)) | Should -BeNullOrEmpty
+        ConvertFrom-ArsenikDnsWireResponse -Bytes ([byte[]]@(0x00,0x01,0x02)) | Should -BeNullOrEmpty
+        { ConvertTo-ArsenikDnsWireQuery -Domain 'invalid domain.com' } | Should -Throw
+    }
+
+    It "balances Write-ArsenikSection and Write-ArsenikSectionEnd under hiz-capraz -Quick without orphan KV lines" {
+        $profilePath = Join-Path $script:repoRoot 'assets\KaanProfile.ps1'
+        $tmpHist = Join-Path $TestDrive ("kaan_q_hist_{0}.jsonl" -f [guid]::NewGuid().ToString('N'))
+        [IO.File]::WriteAllText($tmpHist, '{"Timestamp":"2026-12-27T12:00:00+03:00","Mode":"Quick","DownloadMbps":500.0,"UploadMbps":50.0,"PingMs":10.0,"Grade":"A"}' + [Environment]::NewLine, [Text.UTF8Encoding]::new($false))
+        $probeScript = @"
+`$ErrorActionPreference = 'Stop'
+. '$($profilePath.Replace("'", "''"))'
+[Environment]::SetEnvironmentVariable('ARSENIK_SPEED_HISTORY_PATH', '$($tmpHist.Replace("'", "''"))', 'Process')
+`$script:secDepth = 0
+`$script:kvOutside = 0
+`$script:negDepth = 0
+function global:Write-ArsenikSection { `$null = `$args; `$script:secDepth++ }
+function global:Write-ArsenikSectionEnd { `$script:secDepth--; if (`$script:secDepth -lt 0) { `$script:negDepth++ } }
+function global:Write-ArsenikKV { `$null = `$args; if (`$script:secDepth -le 0) { `$script:kvOutside++ } }
+function global:Get-ArsenikNetworkContext { `$null = `$args; [pscustomobject]@{ ExternalIp='1.2.3.4'; City='Istanbul'; Region='TR'; Country='TR'; ASN='AS1'; ISP='MockISP'; AdapterName='Eth0'; Medium='Ethernet'; LinkSpeed='1 Gbps'; LinkMbps=1000; LocalIp='192.168.1.2'; LocalIpCidr='192.168.1.2/24'; Gateway='192.168.1.1'; SystemDns='1.1.1.1'; EgressDns='1.1.1.1'; EgressDnsPtr=''; DnsProvider='Cloudflare'; DnsProtocol='DOH'; ColoIata='IST'; ColoCity='Istanbul'; ColoCountry='TR'; MtuBytes=1500 } }
+function global:Invoke-KaanProfileCloudflareSpeed { `$null = `$args; [pscustomobject]@{ Status='Success'; Engine='MockCF'; Colo='IST'; PingMs=9.5; JitterMs=0.8; PingSamples=10; DownloadMbps=600.0; UploadMbps=55.0; LoadedDownloadPingMs=12.0; LoadedUploadPingMs=14.0; DownloadDeltaMs=2.5; UploadDeltaMs=4.5; Grade='A+'; RateLimited=`$false } }
+function global:Invoke-ArsenikPingZeroEngine { `$null = `$args; [pscustomobject]@{ Status='Success'; BestAvgMs=12.0; BestP95Ms=14.0; BestHub='Riot TR'; JitterMs=1.2; GamingGrade='Kusursuz'; Targets=@() } }
+`$null = hiz-capraz -Quick -CooldownSec 0
+Write-Output ("QSEC_OK:{0}|D={1}|K={2}|N={3}" -f (`$script:secDepth -eq 0 -and `$script:kvOutside -eq 0 -and `$script:negDepth -eq 0), `$script:secDepth, `$script:kvOutside, `$script:negDepth)
+"@
+        $enc = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($probeScript))
+        $exe = (Get-Process -Id $PID).Path
+        $out = & $exe -NoLogo -NoProfile -NonInteractive -EncodedCommand $enc 2>&1 | Out-String
+        $LASTEXITCODE | Should -Be 0 -Because $out
+        $out | Should -Match 'QSEC_OK:True\|D=0\|K=0\|N=0'
     }
 }

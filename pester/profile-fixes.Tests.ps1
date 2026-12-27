@@ -180,9 +180,11 @@ Describe "Other profile fixes, by their code" {
         $tracerate | Should -Match "sysconfig\.get_path\('scripts'\)"
     }
 
-    It "the fallback speed test measures the download on Cloudflare when Ookla serves nothing" {
-        $function = @($script:profileAst.FindAll({ param($node) $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Extent.Text.Contains('random4000x4000.jpg') }, $true))[0]
-        $function.Extent.Text | Should -Match '(?s)if \(\$dlBytes -eq 0\) \{.{0,400}speed\.cloudflare\.com/__down\?bytes=25000000'
+    It "the fallback speed test skips dead random4000x4000.jpg and measures the download directly on Cloudflare" {
+        $function = $script:profileAst.Find({ param($node) $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq 'global:Invoke-ArsenikOoklaEngine' }, $true)
+        $function | Should -Not -BeNullOrEmpty
+        $function.Extent.Text | Should -Not -Match 'random4000x4000\.jpg'
+        $function.Extent.Text | Should -Match 'speed\.cloudflare\.com/__down\?bytes=25000000'
         $function.Extent.Text | Should -Match 'Engine\s+=\s+\$dlEngine'
     }
 }

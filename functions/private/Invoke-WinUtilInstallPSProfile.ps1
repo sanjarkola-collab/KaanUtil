@@ -32,9 +32,11 @@ function Set-WinUtilProfileExecutionPolicy {
     .SYNOPSIS
         Ensures persistent CurrentUser execution policy allows local profile scripts on fresh Windows installs.
     .DESCRIPTION
-        Inspects persistent scopes (MachinePolicy, UserPolicy, CurrentUser, LocalMachine).
-        Never overrides GPO policies (MachinePolicy/UserPolicy) and never downgrades AllSigned.
-        Only updates CurrentUser to RemoteSigned when the effective persistent policy is Undefined or Restricted.
+        Inspects persistent scopes (MachinePolicy, UserPolicy, CurrentUser, LocalMachine) via
+        UTF-16LE -EncodedCommand to avoid WinPS 5.1 quoting issues. Never overrides GPO policies
+        (MachinePolicy/UserPolicy) and never downgrades AllSigned or looser persistent policies.
+        Clears inherited PSExecutionPolicyPreference in the child process and handles
+        ExecutionPolicyOverride safely, then re-inspects to verify CurrentUser became RemoteSigned.
     #>
     [CmdletBinding(SupportsShouldProcess = $true)]
     param(
@@ -47,44 +49,100 @@ function Set-WinUtilProfileExecutionPolicy {
         return $false
     }
 
-    $inspectCmd = "Get-ExecutionPolicy -List | ForEach-Object { '{0}={1}' -f `$_.Scope, `$_.ExecutionPolicy }"
-    $lines = @(& $ShellExe -NoProfile -NonInteractive -Command $inspectCmd 2>$null)
-    if ($LASTEXITCODE -ne 0 -or $lines.Count -eq 0) {
-        Write-WinUtilLog -Level "WARN" -Component "Feature" -Message "$ShellLabel ExecutionPolicy okunamadi; politika degistirilmedi."
+    $requiredScopes = @('MachinePolicy', 'UserPolicy', 'CurrentUser', 'LocalMachine')
+    $encodeCommand = {
+        param([string]$ScriptText)
+        [Convert]::ToBase64String([System.Text.Encoding]::Unicode.GetBytes($ScriptText))
+    }
+
+    $inspectScript = "Get-ExecutionPolicy -List | ForEach-Object { '{0}={1}' -f `$_.Scope, `$_.ExecutionPolicy }"
+    $inspectEncoded = & $encodeCommand $inspectScript
+
+    $readPersistentScopes = {
+        $global:LASTEXITCODE = 0
+        $rawLines = @(& $ShellExe -NoLogo -NoProfile -NonInteractive -EncodedCommand $inspectEncoded 2>$null)
+        if ($LASTEXITCODE -ne 0 -or $rawLines.Count -eq 0) {
+            return $null
+        }
+
+        $dict = [System.Collections.Generic.Dictionary[string, string]]::new([System.StringComparer]::OrdinalIgnoreCase)
+        foreach ($line in $rawLines) {
+            $text = ([string]$line).Trim()
+            $eqIdx = $text.IndexOf('=')
+            if ($eqIdx -gt 0) {
+                $scopeKey = $text.Substring(0, $eqIdx).Trim()
+                $scopeVal = $text.Substring($eqIdx + 1).Trim()
+                if (-not [string]::IsNullOrWhiteSpace($scopeKey) -and -not [string]::IsNullOrWhiteSpace($scopeVal)) {
+                    $dict[$scopeKey] = $scopeVal
+                }
+            }
+        }
+
+        foreach ($reqScope in $requiredScopes) {
+            if (-not $dict.ContainsKey($reqScope)) {
+                return $null
+            }
+        }
+
+        return $dict
+    }
+
+    $scopes = & $readPersistentScopes
+    if ($null -eq $scopes) {
+        Write-WinUtilLog -Level "WARN" -Component "Feature" -Message "$ShellLabel ExecutionPolicy okunamadi (4 kalici kapsam dogrulanamadi); politika degistirilmedi."
         return $false
     }
 
-    $scopes = @{}
-    foreach ($line in $lines) {
-        $text = ([string]$line).Trim()
-        $eqIdx = $text.IndexOf('=')
-        if ($eqIdx -gt 0) {
-            $scopes[$text.Substring(0, $eqIdx).Trim()] = $text.Substring($eqIdx + 1).Trim()
-        }
+    $machinePolicy = [string]$scopes['MachinePolicy']
+    $userPolicy    = [string]$scopes['UserPolicy']
+    $currentUser   = [string]$scopes['CurrentUser']
+    $localMachine  = [string]$scopes['LocalMachine']
+
+    $isUndefined = {
+        param([string]$Value)
+        [string]::Equals($Value, 'Undefined', [System.StringComparison]::OrdinalIgnoreCase)
     }
 
-    $machinePolicy = if ($scopes.ContainsKey('MachinePolicy')) { [string]$scopes['MachinePolicy'] } else { 'Undefined' }
-    $userPolicy    = if ($scopes.ContainsKey('UserPolicy'))    { [string]$scopes['UserPolicy'] }    else { 'Undefined' }
-    $currentUser   = if ($scopes.ContainsKey('CurrentUser'))   { [string]$scopes['CurrentUser'] }   else { 'Undefined' }
-    $localMachine  = if ($scopes.ContainsKey('LocalMachine'))  { [string]$scopes['LocalMachine'] }  else { 'Undefined' }
-
-    if ($machinePolicy -ne 'Undefined' -or $userPolicy -ne 'Undefined') {
-        $gpoActive = if ($machinePolicy -ne 'Undefined') { "MachinePolicy=$machinePolicy" } else { "UserPolicy=$userPolicy" }
+    if (-not (& $isUndefined $machinePolicy) -or -not (& $isUndefined $userPolicy)) {
+        $gpoActive = if (-not (& $isUndefined $machinePolicy)) { "MachinePolicy=$machinePolicy" } else { "UserPolicy=$userPolicy" }
         Write-WinUtilLog -Level "WARN" -Component "Feature" -Message "$ShellLabel ExecutionPolicy Grup Ilkesi tarafindan yonetiliyor ($gpoActive); politika degistirilmedi."
         return $false
     }
 
-    $effectivePersistent = if ($currentUser -ne 'Undefined') { $currentUser } else { $localMachine }
-    if ($effectivePersistent -in @('Undefined', 'Restricted')) {
+    $effectivePersistent = if (-not (& $isUndefined $currentUser)) { $currentUser } else { $localMachine }
+    if ([string]::Equals($effectivePersistent, 'Undefined', [System.StringComparison]::OrdinalIgnoreCase) -or
+        [string]::Equals($effectivePersistent, 'Restricted', [System.StringComparison]::OrdinalIgnoreCase)) {
         if (-not $PSCmdlet.ShouldProcess($ShellLabel, "Set CurrentUser ExecutionPolicy from $effectivePersistent to RemoteSigned")) {
             return $false
         }
-        $null = & $ShellExe -NoProfile -NonInteractive -Command 'Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser -Force' 2>$null
-        if ($LASTEXITCODE -eq 0) {
-            Write-WinUtilLog -Component "Feature" -Message "$ShellLabel CurrentUser ExecutionPolicy '$effectivePersistent' -> 'RemoteSigned' olarak guncellendi (yeni kabukta profilin yuklenmesi icin)."
+
+        $setScript = @'
+[Environment]::SetEnvironmentVariable('PSExecutionPolicyPreference', $null, 'Process')
+try {
+    Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser -Force -ErrorAction Stop
+} catch {
+    if ($_.FullyQualifiedErrorId -notlike 'ExecutionPolicyOverride*') {
+        throw
+    }
+}
+'@
+        $setEncoded = & $encodeCommand $setScript
+        $global:LASTEXITCODE = 0
+        $null = & $ShellExe -NoLogo -NoProfile -NonInteractive -EncodedCommand $setEncoded 2>$null
+        $setExitCode = $LASTEXITCODE
+        if ($setExitCode -ne 0) {
+            Write-WinUtilLog -Level "WARN" -Component "Feature" -Message "$ShellLabel CurrentUser ExecutionPolicy RemoteSigned yapilamadi (cikis kodu: $setExitCode)."
+            return $false
+        }
+
+        $postScopes = & $readPersistentScopes
+        if ($null -ne $postScopes -and [string]::Equals([string]$postScopes['CurrentUser'], 'RemoteSigned', [System.StringComparison]::OrdinalIgnoreCase)) {
+            Write-WinUtilLog -Component "Feature" -Message "$ShellLabel CurrentUser ExecutionPolicy '$effectivePersistent' -> 'RemoteSigned' olarak guncellendi ve dogrulandi (yeni kabukta profilin yuklenmesi icin)."
             return $true
         }
-        Write-WinUtilLog -Level "WARN" -Component "Feature" -Message "$ShellLabel CurrentUser ExecutionPolicy RemoteSigned yapilamadi (cikis kodu: $LASTEXITCODE)."
+
+        $observedCurrent = if ($null -ne $postScopes) { [string]$postScopes['CurrentUser'] } else { '<okunamadi>' }
+        Write-WinUtilLog -Level "WARN" -Component "Feature" -Message "$ShellLabel CurrentUser ExecutionPolicy guncelleme sonrasi dogrulanamadi (beklenen: RemoteSigned, gozlenen: $observedCurrent)."
         return $false
     }
 

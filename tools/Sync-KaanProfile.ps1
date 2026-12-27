@@ -151,12 +151,19 @@ function global:Write-ArsenikTrace {
                 throw "arsenik-cli icinde beklenen fonksiyon bulunamadi: $name"
             }
             $txt = $fnDefs[$name]
-            if ($txt -match '\$global:ArsenikTheme') {
-                $guardLine = '    if (-not $global:ArsenikTheme) { Initialize-ArsenikTheme }'
+            if ($txt -match '\$global:Arsenik(?:Theme|Glyphs)') {
+                $guardLine = '    Initialize-ArsenikTheme'
                 $txt = [regex]::Replace($txt, '(?m)(^\s*\$t\s*=\s*\$global:ArsenikTheme\s*$)', "$guardLine`r`n`$1")
                 $txt = [regex]::Replace($txt, '(?m)(^\s*\$c\s*=\s*\$global:ArsenikTheme\s*$)', "$guardLine`r`n`$1")
                 if ($txt -notmatch 'Initialize-ArsenikTheme') {
-                    $txt = [regex]::Replace($txt, '(?m)(param\s*\([^\)]*\)\s*\r?\n)', "`$1$guardLine`r`n", 1)
+                    $fnAst = [System.Management.Automation.Language.Parser]::ParseInput($txt, [ref]$null, [ref]$null)
+                    $fnNode = $fnAst.Find({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] }, $false)
+                    if ($fnNode -and $fnNode.Body -and $fnNode.Body.ParamBlock) {
+                        $insPos = $fnNode.Body.ParamBlock.Extent.EndOffset
+                        $txt = $txt.Insert($insPos, "`r`n$guardLine")
+                    } else {
+                        $txt = [regex]::Replace($txt, '(?m)(param\s*\([^\)]*\)\s*\r?\n)', "`$1$guardLine`r`n", 1)
+                    }
                 }
             }
             if ($name -eq 'arsenik-doktor') {
@@ -180,8 +187,9 @@ function global:Write-ArsenikTrace {
 function global:Initialize-ArsenikTheme {
     [CmdletBinding()]
     param()
-    if (-not $global:ArsenikTheme) {
-        $esc = [char]0x1b
+    $esc = [char]0x1b
+    $curTheme = if (Test-Path -LiteralPath 'Variable:\global:ArsenikTheme') { Get-Variable -Name 'ArsenikTheme' -Scope Global -ValueOnly } else { $null }
+    if (-not ($curTheme -is [System.Collections.IDictionary]) -or $curTheme.Count -eq 0) {
         $global:ArsenikTheme = @{
             Reset   = "$esc[0m"
             Bold    = "$esc[1m"
@@ -207,7 +215,8 @@ function global:Initialize-ArsenikTheme {
             Track   = "$esc[38;2;65;72;104m"
         }
     }
-    if (-not $global:ArsenikGlyphs) {
+    $curGlyphs = if (Test-Path -LiteralPath 'Variable:\global:ArsenikGlyphs') { Get-Variable -Name 'ArsenikGlyphs' -Scope Global -ValueOnly } else { $null }
+    if (-not ($curGlyphs -is [System.Collections.IDictionary]) -or $curGlyphs.Count -eq 0) {
         $global:ArsenikGlyphs = @{
             TL    = [char]0x256D
             BL    = [char]0x2570

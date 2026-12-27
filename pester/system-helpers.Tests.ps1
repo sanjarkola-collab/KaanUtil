@@ -61,20 +61,30 @@ Describe "Set-WinUtilProfileExecutionPolicy" {
     BeforeEach {
         $script:fakeShell = Join-Path $TestDrive ("fake-shell-{0}.ps1" -f [guid]::NewGuid().ToString('N'))
         $script:setCalls = Join-Path $TestDrive ("set-calls-{0}.txt" -f [guid]::NewGuid().ToString('N'))
+        $script:stateFile = Join-Path $TestDrive ("state-{0}.txt" -f [guid]::NewGuid().ToString('N'))
         Mock Write-WinUtilLog { }
     }
 
-    It "updates CurrentUser to RemoteSigned when persistent scopes are Undefined or Restricted" {
+    It "updates CurrentUser to RemoteSigned via UTF-16LE -EncodedCommand and verifies the post-update state" {
+        [IO.File]::WriteAllText($script:stateFile, 'Undefined', [Text.UTF8Encoding]::new($false))
         $scriptBody = @"
-`$cmd = `$args -join ' '
-if (`$cmd -like '*Get-ExecutionPolicy*') {
+`$argLine = `$args -join ' '
+if (`$argLine -notlike '*-NoLogo*-NoProfile*-NonInteractive*-EncodedCommand*') {
+    `$global:LASTEXITCODE = 2
+    return
+}
+`$encIdx = [Array]::IndexOf(`$args, '-EncodedCommand')
+`$decoded = [Text.Encoding]::Unicode.GetString([Convert]::FromBase64String([string]`$args[`$encIdx + 1]))
+if (`$decoded -like '*Get-ExecutionPolicy*') {
+    `$cur = (Get-Content -LiteralPath '$($script:stateFile.Replace("'","''"))' -Raw).Trim()
     'MachinePolicy=Undefined'
     'UserPolicy=Undefined'
     'Process=Bypass'
-    'CurrentUser=Undefined'
+    "CurrentUser=`$cur"
     'LocalMachine=Restricted'
-} elseif (`$cmd -like '*Set-ExecutionPolicy*') {
-    Add-Content -LiteralPath '$($script:setCalls.Replace("'","''"))' -Value `$cmd
+} elseif (`$decoded -like '*Set-ExecutionPolicy*') {
+    Add-Content -LiteralPath '$($script:setCalls.Replace("'","''"))' -Value `$decoded
+    [IO.File]::WriteAllText('$($script:stateFile.Replace("'","''"))', 'RemoteSigned', [Text.UTF8Encoding]::new(`$false))
 }
 `$global:LASTEXITCODE = 0
 "@
@@ -83,7 +93,10 @@ if (`$cmd -like '*Get-ExecutionPolicy*') {
         $changed = Set-WinUtilProfileExecutionPolicy -ShellExe $script:fakeShell -ShellLabel 'TestShell'
         $changed | Should -BeTrue
         Test-Path -LiteralPath $script:setCalls | Should -BeTrue
-        (Get-Content -LiteralPath $script:setCalls -Raw) | Should -Match 'RemoteSigned -Scope CurrentUser'
+        $setText = Get-Content -LiteralPath $script:setCalls -Raw
+        $setText | Should -Match 'RemoteSigned -Scope CurrentUser'
+        $setText | Should -Match 'PSExecutionPolicyPreference'
+        $setText | Should -Match 'ExecutionPolicyOverride'
     }
 
     It "preserves MachinePolicy, UserPolicy, and AllSigned without downgrading" -ForEach @(
@@ -94,11 +107,12 @@ if (`$cmd -like '*Get-ExecutionPolicy*') {
     ) {
         $joined = ($Lines | ForEach-Object { "'$_'" }) -join "`r`n"
         $scriptBody = @"
-`$cmd = `$args -join ' '
-if (`$cmd -like '*Get-ExecutionPolicy*') {
+`$encIdx = [Array]::IndexOf(`$args, '-EncodedCommand')
+`$decoded = [Text.Encoding]::Unicode.GetString([Convert]::FromBase64String([string]`$args[`$encIdx + 1]))
+if (`$decoded -like '*Get-ExecutionPolicy*') {
 $joined
-} elseif (`$cmd -like '*Set-ExecutionPolicy*') {
-    Add-Content -LiteralPath '$($script:setCalls.Replace("'","''"))' -Value `$cmd
+} elseif (`$decoded -like '*Set-ExecutionPolicy*') {
+    Add-Content -LiteralPath '$($script:setCalls.Replace("'","''"))' -Value `$decoded
 }
 `$global:LASTEXITCODE = 0
 "@
@@ -107,6 +121,119 @@ $joined
         $changed = Set-WinUtilProfileExecutionPolicy -ShellExe $script:fakeShell -ShellLabel $CaseName
         $changed | Should -BeFalse
         Test-Path -LiteralPath $script:setCalls | Should -BeFalse
+    }
+
+    It "fails closed when any of the 4 persistent scopes is missing from inspect output" {
+        $scriptBody = @"
+`$encIdx = [Array]::IndexOf(`$args, '-EncodedCommand')
+`$decoded = [Text.Encoding]::Unicode.GetString([Convert]::FromBase64String([string]`$args[`$encIdx + 1]))
+if (`$decoded -like '*Get-ExecutionPolicy*') {
+    'MachinePolicy=Undefined'
+    'CurrentUser=Undefined'
+    'LocalMachine=Restricted'
+} elseif (`$decoded -like '*Set-ExecutionPolicy*') {
+    Add-Content -LiteralPath '$($script:setCalls.Replace("'","''"))' -Value `$decoded
+}
+`$global:LASTEXITCODE = 0
+"@
+        [IO.File]::WriteAllText($script:fakeShell, $scriptBody, [Text.UTF8Encoding]::new($true))
+
+        $changed = Set-WinUtilProfileExecutionPolicy -ShellExe $script:fakeShell -ShellLabel 'MissingScope'
+        $changed | Should -BeFalse
+        Test-Path -LiteralPath $script:setCalls | Should -BeFalse
+    }
+
+    It "returns false when post-update verification shows CurrentUser did not become RemoteSigned" {
+        $scriptBody = @"
+`$encIdx = [Array]::IndexOf(`$args, '-EncodedCommand')
+`$decoded = [Text.Encoding]::Unicode.GetString([Convert]::FromBase64String([string]`$args[`$encIdx + 1]))
+if (`$decoded -like '*Get-ExecutionPolicy*') {
+    'MachinePolicy=Undefined'
+    'UserPolicy=Undefined'
+    'CurrentUser=Restricted'
+    'LocalMachine=Restricted'
+} elseif (`$decoded -like '*Set-ExecutionPolicy*') {
+    Add-Content -LiteralPath '$($script:setCalls.Replace("'","''"))' -Value `$decoded
+}
+`$global:LASTEXITCODE = 0
+"@
+        [IO.File]::WriteAllText($script:fakeShell, $scriptBody, [Text.UTF8Encoding]::new($true))
+
+        $changed = Set-WinUtilProfileExecutionPolicy -ShellExe $script:fakeShell -ShellLabel 'UnverifiedUpdate'
+        $changed | Should -BeFalse
+        Test-Path -LiteralPath $script:setCalls | Should -BeTrue
+    }
+
+    It "matches persistent scope names case-insensitively under tr-TR culture" {
+        $savedCulture = [System.Threading.Thread]::CurrentThread.CurrentCulture
+        try {
+            [System.Threading.Thread]::CurrentThread.CurrentCulture = [System.Globalization.CultureInfo]::GetCultureInfo('tr-TR')
+            [IO.File]::WriteAllText($script:stateFile, 'undefined', [Text.UTF8Encoding]::new($false))
+            $scriptBody = @"
+`$encIdx = [Array]::IndexOf(`$args, '-EncodedCommand')
+`$decoded = [Text.Encoding]::Unicode.GetString([Convert]::FromBase64String([string]`$args[`$encIdx + 1]))
+if (`$decoded -like '*Get-ExecutionPolicy*') {
+    `$cur = (Get-Content -LiteralPath '$($script:stateFile.Replace("'","''"))' -Raw).Trim()
+    'machinepolicy=undefined'
+    'userpolicy=undefined'
+    "currentuser=`$cur"
+    'localmachine=restricted'
+} elseif (`$decoded -like '*Set-ExecutionPolicy*') {
+    [IO.File]::WriteAllText('$($script:stateFile.Replace("'","''"))', 'remotesigned', [Text.UTF8Encoding]::new(`$false))
+}
+`$global:LASTEXITCODE = 0
+"@
+            [IO.File]::WriteAllText($script:fakeShell, $scriptBody, [Text.UTF8Encoding]::new($true))
+
+            $changed = Set-WinUtilProfileExecutionPolicy -ShellExe $script:fakeShell -ShellLabel 'TurkishCulture'
+            $changed | Should -BeTrue
+        } finally {
+            [System.Threading.Thread]::CurrentThread.CurrentCulture = $savedCulture
+        }
+    }
+
+    It "clears inherited PSExecutionPolicyPreference=Bypass in real child shells without mutating the parent process" {
+        $savedPref = [Environment]::GetEnvironmentVariable('PSExecutionPolicyPreference', 'Process')
+        try {
+            [Environment]::SetEnvironmentVariable('PSExecutionPolicyPreference', 'Bypass', 'Process')
+            $shellsToTest = [System.Collections.Generic.List[string]]::new()
+            $ps51 = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+            if (Test-Path -LiteralPath $ps51 -PathType Leaf) { $shellsToTest.Add($ps51) }
+            $pwshExe = Get-WinUtilPowerShell7Path
+            if ($pwshExe -and (Test-Path -LiteralPath $pwshExe -PathType Leaf)) { $shellsToTest.Add($pwshExe) }
+            $shellsToTest.Count | Should -BeGreaterThan 0
+
+            $childProbe = @'
+$beforeProc = [string](Get-ExecutionPolicy -Scope Process)
+[Environment]::SetEnvironmentVariable('PSExecutionPolicyPreference', $null, 'Process')
+$afterProc = [string](Get-ExecutionPolicy -Scope Process)
+function Set-ExecutionPolicy {
+    $null = $args
+    $ex = [System.Management.Automation.RuntimeException]::new('Simulated override')
+    $er = [System.Management.Automation.ErrorRecord]::new($ex, 'ExecutionPolicyOverride,Microsoft.PowerShell.Commands.SetExecutionPolicyCommand', [System.Management.Automation.ErrorCategory]::SecurityError, $null)
+    throw $er
+}
+$caughtOverride = $false
+try {
+    Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser -Force -ErrorAction Stop
+} catch {
+    if ($_.FullyQualifiedErrorId -notlike 'ExecutionPolicyOverride*') {
+        throw
+    }
+    $caughtOverride = $true
+}
+Write-Output ("BEFORE={0}|AFTER={1}|OVERRIDE_HANDLED={2}" -f $beforeProc, $afterProc, $caughtOverride)
+'@
+            $encProbe = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($childProbe))
+            foreach ($sh in $shellsToTest) {
+                $out = (& $sh -NoLogo -NoProfile -NonInteractive -EncodedCommand $encProbe 2>$null | Out-String).Trim()
+                $LASTEXITCODE | Should -Be 0 -Because "Child shell $sh failed: $out"
+                $out | Should -Match 'BEFORE=Bypass\|AFTER=Undefined\|OVERRIDE_HANDLED=True'
+            }
+            [Environment]::GetEnvironmentVariable('PSExecutionPolicyPreference', 'Process') | Should -Be 'Bypass'
+        } finally {
+            [Environment]::SetEnvironmentVariable('PSExecutionPolicyPreference', $savedPref, 'Process')
+        }
     }
 }
 

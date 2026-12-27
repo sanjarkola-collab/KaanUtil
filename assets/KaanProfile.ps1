@@ -1839,12 +1839,13 @@ function global:wau {
 
 
 # --- BEGIN ARSENIK-CLI SYNC: SYSTEM ---
-# Source: arsenik-cli (local:2297d86) via tools/Sync-KaanProfile.ps1
+# Source: arsenik-cli (local:174b90d) via tools/Sync-KaanProfile.ps1
 function global:Initialize-ArsenikTheme {
     [CmdletBinding()]
     param()
-    if (-not $global:ArsenikTheme) {
-        $esc = [char]0x1b
+    $esc = [char]0x1b
+    $curTheme = if (Test-Path -LiteralPath 'Variable:\global:ArsenikTheme') { Get-Variable -Name 'ArsenikTheme' -Scope Global -ValueOnly } else { $null }
+    if (-not ($curTheme -is [System.Collections.IDictionary]) -or $curTheme.Count -eq 0) {
         $global:ArsenikTheme = @{
             Reset   = "$esc[0m"
             Bold    = "$esc[1m"
@@ -1870,7 +1871,8 @@ function global:Initialize-ArsenikTheme {
             Track   = "$esc[38;2;65;72;104m"
         }
     }
-    if (-not $global:ArsenikGlyphs) {
+    $curGlyphs = if (Test-Path -LiteralPath 'Variable:\global:ArsenikGlyphs') { Get-Variable -Name 'ArsenikGlyphs' -Scope Global -ValueOnly } else { $null }
+    if (-not ($curGlyphs -is [System.Collections.IDictionary]) -or $curGlyphs.Count -eq 0) {
         $global:ArsenikGlyphs = @{
             TL    = [char]0x256D
             BL    = [char]0x2570
@@ -1894,7 +1896,7 @@ function global:Get-ArsenikColor {
     param(
         [string]$Name = 'Text'
     )
-    if (-not $global:ArsenikTheme) { Initialize-ArsenikTheme }
+    Initialize-ArsenikTheme
     if ([string]::IsNullOrWhiteSpace($Name)) { return $global:ArsenikTheme['Text'] }
     if ($global:ArsenikTheme.ContainsKey($Name)) { return $global:ArsenikTheme[$Name] }
     return $global:ArsenikTheme['Text']
@@ -1925,7 +1927,7 @@ function global:Write-ArsenikBanner {
         [ValidateRange(40, 140)]
         [int]$Width = 64
     )
-    if (-not $global:ArsenikTheme) { Initialize-ArsenikTheme }
+    Initialize-ArsenikTheme
     $t = $global:ArsenikTheme
     $g = $global:ArsenikGlyphs
     $cAcc = Get-ArsenikColor -Name $Accent
@@ -1953,7 +1955,7 @@ function global:Write-ArsenikSection {
         [string]$Title,
         [string]$Accent = 'Blue'
     )
-    if (-not $global:ArsenikTheme) { Initialize-ArsenikTheme }
+    Initialize-ArsenikTheme
     $t = $global:ArsenikTheme
     $cAcc = Get-ArsenikColor -Name $Accent
     Write-Host ("`n  {0}{1}{2}{3}" -f $cAcc, $t.Bold, $Title, $t.Reset)
@@ -1977,7 +1979,7 @@ function global:Write-ArsenikKV {
         [string]$ValueColor = 'Text',
         [string]$Accent = 'Cyan'
     )
-    if (-not $global:ArsenikTheme) { Initialize-ArsenikTheme }
+    Initialize-ArsenikTheme
     $t = $global:ArsenikTheme
     $cVal = Get-ArsenikColor -Name $ValueColor
     $cKey = if ($PSBoundParameters.ContainsKey('Accent')) { Get-ArsenikColor -Name $Accent } else { $t.Muted }
@@ -1994,7 +1996,7 @@ function global:Format-ArsenikBar {
         [int]$Width = 18,
         [switch]$ShowPercent
     )
-    if (-not $global:ArsenikTheme) { Initialize-ArsenikTheme }
+    Initialize-ArsenikTheme
     $t = $global:ArsenikTheme
     $g = $global:ArsenikGlyphs
     $clamped = [math]::Max(0.0, [math]::Min(100.0, $Percent))
@@ -2029,7 +2031,7 @@ function global:Format-ArsenikBadge {
         [ValidateSet('OK', 'Warn', 'Err', 'Info', 'Skip', 'Sim')]
         [string]$Level = 'Info'
     )
-    if (-not $global:ArsenikTheme) { Initialize-ArsenikTheme }
+    Initialize-ArsenikTheme
     $t = $global:ArsenikTheme
     $color = switch ($Level) {
         'OK'   { $t.Green }
@@ -2082,7 +2084,7 @@ function global:arsenik-doktor {
 
     $uiPath = Join-Path $PSScriptRoot 'ui.ps1'
     if ((-not $global:ArsenikUiLoaded) -and (Test-Path -LiteralPath $uiPath)) { . $uiPath }
-    if (-not $global:ArsenikTheme) { Initialize-ArsenikTheme }
+    Initialize-ArsenikTheme
 
     $t = $global:ArsenikTheme
     $isAdmin = Test-KaanProfileElevated -Quiet
@@ -4279,7 +4281,8 @@ public static class ArsenikFastBenchV2
 
     public static double MeasureMbps(HttpClient client, string[] urls, int workers, int warmupMs, int measureMs, bool appendRange)
     {
-        if (client == null || urls == null || urls.Length == 0) return 0.0;
+        if (client == null || urls == null || urls.Length == 0 || workers <= 0 || measureMs <= 0) return 0.0;
+        if (warmupMs < 0) warmupMs = 0;
         long measuredBytes = 0;
         int measuring = 0;
         using (var cts = new CancellationTokenSource(warmupMs + measureMs + 3000))
@@ -4309,7 +4312,7 @@ public static class ArsenikFastBenchV2
                                     int n;
                                     while ((n = await st.ReadAsync(buf, 0, buf.Length, cts.Token).ConfigureAwait(false)) > 0)
                                     {
-                                        if (Volatile.Read(ref measuring) == 1)
+                                        if (Interlocked.CompareExchange(ref measuring, 0, 0) == 1)
                                             Interlocked.Add(ref measuredBytes, n);
                                     }
                                 }
@@ -4321,11 +4324,11 @@ public static class ArsenikFastBenchV2
                     }
                 });
             }
-            Thread.Sleep(warmupMs);
+            if (warmupMs > 0) Thread.Sleep(warmupMs);
             var sw = Stopwatch.StartNew();
-            Volatile.Write(ref measuring, 1);
+            Interlocked.Exchange(ref measuring, 1);
             Thread.Sleep(measureMs);
-            Volatile.Write(ref measuring, 0);
+            Interlocked.Exchange(ref measuring, 0);
             sw.Stop();
             cts.Cancel();
             _lastWaitDiagnostic = string.Empty;
@@ -4352,7 +4355,11 @@ public static class ArsenikFastBenchV2
 }
 '@
     try {
-        Add-Type -TypeDefinition $fastCs -ReferencedAssemblies System.Net.Http -ErrorAction Stop
+        if ($PSVersionTable.PSEdition -eq 'Core') {
+            Add-Type -TypeDefinition $fastCs -ErrorAction Stop
+        } else {
+            Add-Type -TypeDefinition $fastCs -ReferencedAssemblies @('System.Net.Http') -ErrorAction Stop
+        }
         return [bool]('ArsenikFastBenchV2' -as [type])
     } catch {
         Write-KaanProfileTrace -Scope 'FastBench' -Message "ArsenikFastBenchV2 derlenemedi: $($_.Exception.Message)"
@@ -4963,7 +4970,7 @@ function global:Invoke-ArsenikCooldown {
         [string]$Reason = 'Kuyruk & TCP penceresi sogutmasi'
     )
     if ($Seconds -le 0) { return }
-    if (-not $global:ArsenikTheme) { Initialize-ArsenikTheme }
+    Initialize-ArsenikTheme
     $t = $global:ArsenikTheme
     if (-not [Console]::IsOutputRedirected -and [Environment]::UserInteractive) {
         for ($s = $Seconds; $s -gt 0; $s--) {
@@ -5115,6 +5122,12 @@ function global:Get-ArsenikNetworkContext {
         $cts = [System.Threading.CancellationTokenSource]::new($TimeoutMs)
         $req = [System.Net.Http.HttpRequestMessage]::new([System.Net.Http.HttpMethod]::Get, $Url)
         try {
+            if ($null -ne $Client.PSObject.Properties['DefaultRequestVersion'] -and $null -ne $Client.DefaultRequestVersion) {
+                $req.Version = $Client.DefaultRequestVersion
+            }
+            if ($null -ne $Client.PSObject.Properties['DefaultVersionPolicy'] -and $null -ne $Client.DefaultVersionPolicy) {
+                $req.VersionPolicy = $Client.DefaultVersionPolicy
+            }
             if ($AcceptJson) { $null = $req.Headers.TryAddWithoutValidation('Accept', 'application/json') }
             if (-not [string]::IsNullOrWhiteSpace($Referer)) { $null = $req.Headers.TryAddWithoutValidation('Referer', $Referer) }
             $resp = $Client.SendAsync($req, $cts.Token).GetAwaiter().GetResult()
@@ -5281,25 +5294,14 @@ function global:Invoke-ArsenikOoklaEngine {
                     $jitt = [math]::Round(($diffs | Measure-Object -Average).Average, 1)
                 }
 
-                $dlSw = [System.Diagnostics.Stopwatch]::StartNew()
                 $dlBytes = 0
+                $dlEngine = 'Ookla sunucusu (ping) + Cloudflare (indirme)'
+                $dlSw = [System.Diagnostics.Stopwatch]::StartNew()
                 try {
-                    $dlData = $HttpClient.GetByteArrayAsync("$baseUrl/random4000x4000.jpg").GetAwaiter().GetResult()
+                    $dlData = $HttpClient.GetByteArrayAsync('https://speed.cloudflare.com/__down?bytes=25000000').GetAwaiter().GetResult()
                     $dlSw.Stop()
                     $dlBytes = $dlData.Length
                 } catch { $dlSw.Stop() }
-                # Ookla sunuculari artik random4000x4000.jpg icin HTTP 500 donuyor (olculdu); indirme
-                # 0 bayt kalirsa Cloudflare'den olculur ve motor adi bunu acikca soyler.
-                $dlEngine = 'Ookla Dogrudan Altyapi'
-                if ($dlBytes -eq 0) {
-                    $dlSw = [System.Diagnostics.Stopwatch]::StartNew()
-                    try {
-                        $dlData = $HttpClient.GetByteArrayAsync('https://speed.cloudflare.com/__down?bytes=25000000').GetAwaiter().GetResult()
-                        $dlSw.Stop()
-                        $dlBytes = $dlData.Length
-                        $dlEngine = 'Ookla sunucusu (ping) + Cloudflare (indirme)'
-                    } catch { $dlSw.Stop() }
-                }
                 $dlMbps = if ($dlSw.Elapsed.TotalSeconds -gt 0 -and $dlBytes -gt 0) {
                     [math]::Round((($dlBytes * 8) / 1000000) / $dlSw.Elapsed.TotalSeconds, 2)
                 } else { $null }
@@ -5576,7 +5578,7 @@ function global:Invoke-ArsenikPingZeroEngine {
         [switch]$Quiet
     )
 
-    if (-not $global:ArsenikGlyphs) { Initialize-ArsenikTheme }
+    Initialize-ArsenikTheme
     $latencyTargets = [System.Collections.Generic.List[object]]::new()
     foreach ($gw in @(Get-KaanProfileDefaultGateway | Select-Object -First 1)) {
         $latencyTargets.Add([pscustomobject]@{ Name = 'Ag Gecidi (yerel)'; Address = $gw; Local = $true; Category = 'Local' })
@@ -5680,14 +5682,83 @@ function global:Invoke-ArsenikPingZeroEngine {
     }
 }
 
+function global:Get-ArsenikSpeedHistoryPath {
+    [CmdletBinding()]
+    [OutputType([string])]
+    param(
+        [switch]$ForRead
+    )
+
+    if (-not [string]::IsNullOrWhiteSpace($env:ARSENIK_SPEED_HISTORY_PATH)) {
+        return $env:ARSENIK_SPEED_HISTORY_PATH.Trim()
+    }
+
+    $localAppData = $env:LOCALAPPDATA
+    if ([string]::IsNullOrWhiteSpace($localAppData)) {
+        try { $localAppData = [System.Environment]::GetFolderPath('LocalApplicationData') } catch { $null = $_ }
+    }
+    if ([string]::IsNullOrWhiteSpace($localAppData)) {
+        $localAppData = [System.IO.Path]::GetTempPath()
+    }
+    $primaryFile = Join-Path (Join-Path (Join-Path $localAppData 'KaanUtil') 'data') 'speed_history.jsonl'
+
+    if ($ForRead -and -not [System.IO.File]::Exists($primaryFile)) {
+        try {
+            $legacyRoot = Get-KaanProfileRoot
+            if (-not [string]::IsNullOrWhiteSpace($legacyRoot)) {
+                $legacyFile = Join-Path (Join-Path $legacyRoot 'data') 'speed_history.jsonl'
+                if ([System.IO.File]::Exists($legacyFile)) {
+                    return $legacyFile
+                }
+            }
+        } catch { $null = $_ }
+    }
+
+    return $primaryFile
+}
+
+function global:Format-ArsenikHistoryTimestamp {
+    [CmdletBinding()]
+    [OutputType([string])]
+    param(
+        [AllowNull()]
+        [object]$Timestamp
+    )
+    if ($null -eq $Timestamp) { return '--' }
+    if ($Timestamp -is [DateTime]) {
+        $dtVal = if ($Timestamp.Kind -eq [DateTimeKind]::Utc) { $Timestamp.ToLocalTime() } else { $Timestamp }
+        return $dtVal.ToString('yyyy-MM-dd HH:mm', [System.Globalization.CultureInfo]::InvariantCulture)
+    }
+    if ($Timestamp -is [DateTimeOffset]) {
+        return $Timestamp.ToLocalTime().ToString('yyyy-MM-dd HH:mm', [System.Globalization.CultureInfo]::InvariantCulture)
+    }
+    $rawTs = [string]$Timestamp
+    if ([string]::IsNullOrWhiteSpace($rawTs)) { return '--' }
+    $dto = [DateTimeOffset]::MinValue
+    if ([DateTimeOffset]::TryParse($rawTs, [System.Globalization.CultureInfo]::InvariantCulture, [System.Globalization.DateTimeStyles]::RoundtripKind, [ref]$dto)) {
+        return $dto.ToLocalTime().ToString('yyyy-MM-dd HH:mm', [System.Globalization.CultureInfo]::InvariantCulture)
+    }
+    $dt = [DateTime]::MinValue
+    if ([DateTime]::TryParse($rawTs, [System.Globalization.CultureInfo]::InvariantCulture, [System.Globalization.DateTimeStyles]::RoundtripKind, [ref]$dt)) {
+        $dtVal = if ($dt.Kind -eq [DateTimeKind]::Utc) { $dt.ToLocalTime() } else { $dt }
+        return $dtVal.ToString('yyyy-MM-dd HH:mm', [System.Globalization.CultureInfo]::InvariantCulture)
+    }
+    return $rawTs
+}
+
 function global:Show-ArsenikSpeedHistory {
     [CmdletBinding()]
-    param([int]$Last = 10)
+    param(
+        [int]$Last = 10,
+        [string]$HistoryPath
+    )
 
-    if (-not $global:ArsenikTheme -or -not $global:ArsenikGlyphs) { Initialize-ArsenikTheme }
-    $histRoot = Get-KaanProfileRoot
-    if ([string]::IsNullOrWhiteSpace($histRoot)) { $histRoot = Join-Path $env:LOCALAPPDATA 'KaanUtil' }
-    $histFile = Join-Path (Join-Path $histRoot 'data') 'speed_history.jsonl'
+    Initialize-ArsenikTheme
+    $histFile = if (-not [string]::IsNullOrWhiteSpace($HistoryPath)) {
+        $HistoryPath.Trim()
+    } else {
+        Get-ArsenikSpeedHistoryPath -ForRead
+    }
     if (-not [System.IO.File]::Exists($histFile)) {
         Write-Host ("  {0} Henuz kayitli hiz testi gecmisi bulunamadi ({1})." -f (Format-ArsenikBadge -Text 'BOS' -Level 'Info'), $histFile)
         return
@@ -5715,7 +5786,7 @@ function global:Show-ArsenikSpeedHistory {
     $ulVals = [System.Collections.Generic.List[double]]::new()
     $pingVals = [System.Collections.Generic.List[double]]::new()
     foreach ($r in $records) {
-        $tsStr = try { ([DateTime]::Parse($r.Timestamp)).ToString('yyyy-MM-dd HH:mm') } catch { [string]$r.Timestamp }
+        $tsStr = Format-ArsenikHistoryTimestamp -Timestamp $r.Timestamp
         $dlStr = if ($null -ne $r.DownloadMbps) { "{0,7:N1} Mbps" -f [double]$r.DownloadMbps } else { '         -- ' }
         $ulStr = if ($null -ne $r.UploadMbps) { "{0,7:N1} Mbps" -f [double]$r.UploadMbps } else { '         -- ' }
         $pStr  = if ($null -ne $r.PingMs) { "{0,5:N1} ms" -f [double]$r.PingMs } else { '     -- ' }
@@ -5794,7 +5865,7 @@ function global:hiz-capraz {
         return
     }
 
-    if (-not $global:ArsenikTheme -or -not $global:ArsenikGlyphs) { Initialize-ArsenikTheme }
+    Initialize-ArsenikTheme
     $t = $global:ArsenikTheme
 
     $runSpecific   = $OoklaOnly -or $CloudflareOnly -or $LibreSpeedOnly -or $FastOnly -or $PingOnly -or $WaveformOnly -or $Quick
@@ -5827,7 +5898,7 @@ function global:hiz-capraz {
 
     try {
         # 0. AG KIMLIGI & DNS
-        $netCtx = Get-ArsenikNetworkContext -HttpClient $httpClient
+        $netCtx = Get-ArsenikNetworkContext
         if ($netCtx) {
             Write-ArsenikSection -Title 'AG KIMLIGI & DNS' -Accent 'Blue'
             $sepDot = [char]0x00B7
@@ -5863,6 +5934,7 @@ function global:hiz-capraz {
             } elseif ($cfSpeed -and $cfSpeed.RateLimited) {
                 Write-Host "  [*] Cloudflare 429 nedeniyle Waveform IQM verisi [2/5] Ookla motorundan tamamlanacak..." -ForegroundColor Cyan
             }
+            Write-ArsenikSectionEnd
             $needCooldown = $true
         }
 
@@ -5873,7 +5945,8 @@ function global:hiz-capraz {
             }
             Write-ArsenikSection -Title '[2/5] OOKLA SPEEDTEST (Yerel ISS Kapasitesi & Ham Hiz)' -Accent 'Green'
             $ooklaResult = Invoke-ArsenikOoklaEngine -HttpClient $httpClient
-            if ($ooklaResult -and $ooklaResult.Status -eq 'Success') {
+            $ooklaOk = ($ooklaResult -and $ooklaResult.Status -eq 'Success')
+            if ($ooklaOk) {
                 Write-ArsenikKV -Key 'Test Sunucusu' -Value $ooklaResult.Server -ValueColor 'Green'
                 Write-ArsenikKV -Key 'ISS'           -Value $ooklaResult.ISP    -ValueColor 'Text'
                 Write-ArsenikKV -Key 'Gecikme'       -Value ("{0} ms (Jitter: +-{1} ms | Kayip: %{2})" -f $ooklaResult.PingMs, $ooklaResult.JitterMs, $ooklaResult.PacketLoss) -ValueColor 'Green'
@@ -5882,26 +5955,27 @@ function global:hiz-capraz {
                     Write-ArsenikKV -Key 'Yukleme'   -Value ("{0} Mbps  [{1} MB/s]" -f $ooklaResult.UploadMbps, [math]::Round($ooklaResult.UploadMbps / 8, 2)) -ValueColor 'Purple'
                 }
                 if ($ooklaResult.ResultUrl) { Write-ArsenikKV -Key 'Rapor URL' -Value $ooklaResult.ResultUrl -ValueColor 'Muted' }
-                Write-ArsenikSectionEnd
-
-                if ($runWaveform -and (-not $waveformResult -or $waveformResult.Grade -eq 'Olculemedi') -and $ooklaResult.Grade) {
-                    $wfSynth = [pscustomobject]@{
-                        PingMs               = $ooklaResult.PingMs
-                        JitterMs             = $ooklaResult.JitterMs
-                        DownloadMbps         = $ooklaResult.DownloadMbps
-                        UploadMbps           = $ooklaResult.UploadMbps
-                        LoadedDownloadPingMs = $ooklaResult.LoadedDownloadPingMs
-                        LoadedUploadPingMs   = $ooklaResult.LoadedUploadPingMs
-                        DownloadDeltaMs      = $ooklaResult.DeltaDown
-                        UploadDeltaMs        = $ooklaResult.DeltaUp
-                        Grade                = $ooklaResult.Grade
-                    }
-                    $waveformResult = ConvertTo-KaanProfileWaveformResult -Speed $wfSynth
-                    Write-ArsenikSection -Title 'WAVEFORM BUFFERBLOAT (Ookla IQM Capraz Yedek)' -Accent 'Cyan'
-                    Write-KaanProfileBufferbloatReport -Result $waveformResult
-                }
             } else {
                 Write-Host "  [*] Ookla CLI/HTTP baglantisi aktif degil; Cloudflare & Fast.com motorlarina devrediliyor..." -ForegroundColor Cyan
+            }
+            Write-ArsenikSectionEnd
+
+            if ($ooklaOk -and $runWaveform -and (-not $waveformResult -or $waveformResult.Grade -eq 'Olculemedi') -and $ooklaResult.Grade) {
+                $wfSynth = [pscustomobject]@{
+                    PingMs               = $ooklaResult.PingMs
+                    JitterMs             = $ooklaResult.JitterMs
+                    DownloadMbps         = $ooklaResult.DownloadMbps
+                    UploadMbps           = $ooklaResult.UploadMbps
+                    LoadedDownloadPingMs = $ooklaResult.LoadedDownloadPingMs
+                    LoadedUploadPingMs   = $ooklaResult.LoadedUploadPingMs
+                    DownloadDeltaMs      = $ooklaResult.DeltaDown
+                    UploadDeltaMs        = $ooklaResult.DeltaUp
+                    Grade                = $ooklaResult.Grade
+                }
+                $waveformResult = ConvertTo-KaanProfileWaveformResult -Speed $wfSynth
+                Write-ArsenikSection -Title 'WAVEFORM BUFFERBLOAT (Ookla IQM Capraz Yedek)' -Accent 'Cyan'
+                Write-KaanProfileBufferbloatReport -Result $waveformResult
+                Write-ArsenikSectionEnd
             }
             $needCooldown = $true
         }
@@ -5945,8 +6019,8 @@ function global:hiz-capraz {
                 if ($cfSpeed.RateLimited) {
                     Write-Host "  [!] Cloudflare istek sinirina takildi (HTTP 429); LibreSpeed acik kaynak yedegi kontrol ediliyor..." -ForegroundColor Yellow
                 }
-                Write-ArsenikSectionEnd
             }
+            Write-ArsenikSectionEnd
             $needCooldown = $true
         }
 
@@ -5964,10 +6038,10 @@ function global:hiz-capraz {
                 if ($libreResult.UploadMbps -gt 0) {
                     Write-ArsenikKV -Key 'Yukleme'   -Value ("{0} Mbps  [{1} MB/s]" -f $libreResult.UploadMbps, [math]::Round($libreResult.UploadMbps / 8, 2)) -ValueColor 'Purple'
                 }
-                Write-ArsenikSectionEnd
             } else {
                 Write-Host "  [*] LibreSpeed CLI kurulu degil veya yanit vermedi." -ForegroundColor DarkGray
             }
+            Write-ArsenikSectionEnd
             $needCooldown = $true
         }
 
@@ -5987,10 +6061,10 @@ function global:hiz-capraz {
                 Write-ArsenikKV -Key 'Akis Hizi'     -Value $fastDlText -ValueColor $(if ($fastResult.DownloadMbps) { 'Cyan' } else { 'Amber' })
                 $tColor = if ($null -eq $fastResult.ThrottlePct) { 'Muted' } elseif ($fastResult.ThrottlePct -ge 75) { 'Green' } elseif ($fastResult.ThrottlePct -ge 50) { 'Amber' } else { 'Red' }
                 Write-ArsenikKV -Key 'Throttling'    -Value $fastResult.ThrottlingGrade -ValueColor $tColor
-                Write-ArsenikSectionEnd
             } catch {
                 Write-Host "  [!] Fast.com testi hatasi: $($_.Exception.Message)" -ForegroundColor Yellow
             }
+            Write-ArsenikSectionEnd
             $needCooldown = $true
         }
 
@@ -6003,9 +6077,9 @@ function global:hiz-capraz {
             $pzCount = if ($Quick -and -not $runAll) { 5 } else { 10 }
             $pingResult = Invoke-ArsenikPingZeroEngine -Count $pzCount -Quiet:($Quick -and -not $runAll)
             if ($pingResult.Status -eq 'Success') {
+                $pzP95Str = if ($null -ne $pingResult.BestP95Ms) { (", P95 {0} ms" -f $pingResult.BestP95Ms) } else { '' }
+                Write-ArsenikKV -Key 'En Iyi Sunucu' -Value ("{0} - ort. {1} ms{2}, jitter +-{3} ms" -f $pingResult.BestHub, $pingResult.BestAvgMs, $pzP95Str, $pingResult.JitterMs) -ValueColor 'Green'
                 if (-not ($Quick -and -not $runAll)) {
-                    $pzP95Str = if ($null -ne $pingResult.BestP95Ms) { (", P95 {0} ms" -f $pingResult.BestP95Ms) } else { '' }
-                    Write-ArsenikKV -Key 'En Iyi Sunucu' -Value ("{0} - ort. {1} ms{2}, jitter +-{3} ms" -f $pingResult.BestHub, $pingResult.BestAvgMs, $pzP95Str, $pingResult.JitterMs) -ValueColor 'Green'
                     Write-ArsenikKV -Key 'E-Spor Durumu' -Value $pingResult.GamingGrade -ValueColor 'Cyan'
                 }
             } else {
@@ -6049,6 +6123,51 @@ function global:hiz-capraz {
         $dlMinMax = $validDlList | Measure-Object -Minimum -Maximum
         [math]::Round((([double]$dlMinMax.Maximum - [double]$dlMinMax.Minimum) / [double]$consensusDl) * 100.0, 1)
     } else { $null }
+
+    # Gecmis karsilastirmasi & JSONL kaydi
+    $prevComparisonText = $null
+    if ($runAll -or $Quick) {
+        try {
+            $histReadFile = Get-ArsenikSpeedHistoryPath -ForRead
+            $histWriteFile = Get-ArsenikSpeedHistoryPath
+            $histDir = Split-Path -Parent $histWriteFile
+            $prevEntries = [System.Collections.Generic.List[PSCustomObject]]::new()
+            if (-not [string]::IsNullOrWhiteSpace($histReadFile) -and [System.IO.File]::Exists($histReadFile)) {
+                foreach ($hl in ([System.IO.File]::ReadAllLines($histReadFile) | Select-Object -Last 10)) {
+                    try { $o = $hl | ConvertFrom-Json -ErrorAction SilentlyContinue; if ($o) { $prevEntries.Add($o) } } catch { $null = $_ }
+                }
+            }
+            $currMode = if ($Quick -and -not $runAll) { 'Quick' } else { 'Full' }
+            $sameMode = @($prevEntries | Where-Object { $_.Mode -eq $currMode })
+            $prevEntry = if ($sameMode.Count -gt 0) { $sameMode[$sameMode.Count - 1] } elseif ($prevEntries.Count -gt 0) { $prevEntries[$prevEntries.Count - 1] } else { $null }
+            $currDl   = if ($ooklaResult -and $ooklaResult.DownloadMbps) { [double]$ooklaResult.DownloadMbps } elseif ($cfResult -and $cfResult.DownloadMbps) { [double]$cfResult.DownloadMbps } elseif ($libreResult -and $libreResult.DownloadMbps) { [double]$libreResult.DownloadMbps } else { $null }
+            $currUl   = if ($ooklaResult -and $ooklaResult.UploadMbps) { [double]$ooklaResult.UploadMbps } elseif ($cfResult -and $cfResult.UploadMbps) { [double]$cfResult.UploadMbps } elseif ($libreResult -and $libreResult.UploadMbps) { [double]$libreResult.UploadMbps } else { $null }
+            $currPing = if ($ooklaResult -and $null -ne $ooklaResult.PingMs) { [double]$ooklaResult.PingMs } elseif ($cfResult -and $null -ne $cfResult.PingMs) { [double]$cfResult.PingMs } elseif ($libreResult -and $null -ne $libreResult.PingMs) { [double]$libreResult.PingMs } else { $null }
+
+            if ($prevEntry -and $null -ne $currDl -and $null -ne $prevEntry.DownloadMbps) {
+                $dDl = [math]::Round($currDl - [double]$prevEntry.DownloadMbps, 1)
+                $dSign = if ($dDl -ge 0) { '+' } else { '' }
+                $histDls = @($prevEntries | Where-Object { $null -ne $_.DownloadMbps } | ForEach-Object { [double]$_.DownloadMbps }) + @($currDl)
+                $spark = if ($histDls.Count -gt 1) { '  Trend: ' + (Format-ArsenikSparkline -Values $histDls) } else { '' }
+                $prevComparisonText = "Indirme {0}{1} Mbps{2}" -f $dSign, $dDl, $spark
+            }
+            if ($null -ne $currDl -or $null -ne $currPing) {
+                if ($histDir -and -not [System.IO.Directory]::Exists($histDir)) { $null = New-Item -Path $histDir -ItemType Directory -Force }
+                $rawGrade = if ($waveformResult -and $waveformResult.Grade -and $waveformResult.Grade -ne 'Olculemedi') { $waveformResult.Grade } elseif ($ooklaResult -and $ooklaResult.Grade) { $ooklaResult.Grade } else { $null }
+                $rec = [pscustomobject]@{
+                    Timestamp    = (Get-Date).ToString('o')
+                    Mode         = $currMode
+                    DownloadMbps = $currDl
+                    UploadMbps   = $currUl
+                    FastMbps     = if ($fastResult -and $fastResult.DownloadMbps) { [double]$fastResult.DownloadMbps } else { $null }
+                    PingMs       = $currPing
+                    Grade        = $rawGrade
+                    ISP          = if ($netCtx) { $netCtx.ISP } else { $null }
+                } | ConvertTo-Json -Compress
+                [System.IO.File]::AppendAllText($histWriteFile, ($rec + [Environment]::NewLine), [System.Text.UTF8Encoding]::new($false))
+            }
+        } catch { $null = $_ }
+    }
 
     if ($runAll) {
         Write-ArsenikBanner -Title "5'LI CAPRAZ DOGRULAMA AG KALITESI VE PERFORMANS TABLOSU" -Accent 'Cyan' -Width 88
@@ -6136,6 +6255,11 @@ function global:hiz-capraz {
         Write-ArsenikKV -Key '4K/8K Yayin Izleme' -KeyWidth 20 -Value ("{0} (Netflix OCA / CDN: {1} Mbps)" -f (Format-ArsenikBadge -Text $sRate[0] -Level $sRate[1]), $sVal) -ValueColor 'Text'
         Write-ArsenikKV -Key 'Goruntulu Toplanti' -KeyWidth 20 -Value ("{0} (Jitter: +-{1} ms, Yuk: {2})" -f (Format-ArsenikBadge -Text $mRate[0] -Level $mRate[1]), $bJit, $(if ($wfG) { $wfG } else { '--' })) -ValueColor 'Text'
         Write-ArsenikKV -Key 'Canli Yayin/Bulut'  -KeyWidth 20 -Value ("{0} (Yukleme: {1} Mbps)" -f (Format-ArsenikBadge -Text $bRate[0] -Level $bRate[1]), $uVal) -ValueColor 'Text'
+        if ($prevComparisonText) {
+            Write-ArsenikKV -Key 'Onceki Olcum' -KeyWidth 20 -Value $prevComparisonText -ValueColor 'Muted'
+        }
+        Write-ArsenikSectionEnd
+        Write-Host ''
     }
 
     if ($Quick -and -not $runAll) {
@@ -6151,53 +6275,11 @@ function global:hiz-capraz {
         if ($pingResult -and $pingResult.Status -eq 'Success') {
             Write-ArsenikKV -Key 'Oyun Ping' -Value ("{0} ms ({1}) | {2}" -f $pingResult.BestAvgMs, $pingResult.BestHub, $pingResult.GamingGrade) -ValueColor 'Green'
         }
+        if ($prevComparisonText) {
+            Write-ArsenikKV -Key 'Onceki Olcum' -Value $prevComparisonText -ValueColor 'Muted'
+        }
         Write-ArsenikSectionEnd
-    }
-
-    # Gecmis karsilastirmasi & JSONL kaydi
-    if ($runAll -or $Quick) {
-        try {
-            $histRoot = Get-KaanProfileRoot
-            if ([string]::IsNullOrWhiteSpace($histRoot)) { $histRoot = Join-Path $env:LOCALAPPDATA 'KaanUtil' }
-            $histDir = Join-Path $histRoot 'data'
-            $histFile = Join-Path $histDir 'speed_history.jsonl'
-            $prevEntries = [System.Collections.Generic.List[PSCustomObject]]::new()
-            if ([System.IO.File]::Exists($histFile)) {
-                foreach ($hl in ([System.IO.File]::ReadAllLines($histFile) | Select-Object -Last 10)) {
-                    try { $o = $hl | ConvertFrom-Json -ErrorAction SilentlyContinue; if ($o) { $prevEntries.Add($o) } } catch { $null = $_ }
-                }
-            }
-            $currMode = if ($Quick -and -not $runAll) { 'Quick' } else { 'Full' }
-            $sameMode = @($prevEntries | Where-Object { $_.Mode -eq $currMode })
-            $prevEntry = if ($sameMode.Count -gt 0) { $sameMode[$sameMode.Count - 1] } elseif ($prevEntries.Count -gt 0) { $prevEntries[$prevEntries.Count - 1] } else { $null }
-            $currDl   = if ($ooklaResult -and $ooklaResult.DownloadMbps) { [double]$ooklaResult.DownloadMbps } elseif ($cfResult -and $cfResult.DownloadMbps) { [double]$cfResult.DownloadMbps } elseif ($libreResult -and $libreResult.DownloadMbps) { [double]$libreResult.DownloadMbps } else { $null }
-            $currUl   = if ($ooklaResult -and $ooklaResult.UploadMbps) { [double]$ooklaResult.UploadMbps } elseif ($cfResult -and $cfResult.UploadMbps) { [double]$cfResult.UploadMbps } elseif ($libreResult -and $libreResult.UploadMbps) { [double]$libreResult.UploadMbps } else { $null }
-            $currPing = if ($ooklaResult -and $null -ne $ooklaResult.PingMs) { [double]$ooklaResult.PingMs } elseif ($cfResult -and $null -ne $cfResult.PingMs) { [double]$cfResult.PingMs } elseif ($libreResult -and $null -ne $libreResult.PingMs) { [double]$libreResult.PingMs } else { $null }
-
-            if ($prevEntry -and $null -ne $currDl -and $null -ne $prevEntry.DownloadMbps) {
-                $dDl = [math]::Round($currDl - [double]$prevEntry.DownloadMbps, 1)
-                $dSign = if ($dDl -ge 0) { '+' } else { '' }
-                $histDls = @($prevEntries | Where-Object { $null -ne $_.DownloadMbps } | ForEach-Object { [double]$_.DownloadMbps }) + @($currDl)
-                $spark = if ($histDls.Count -gt 1) { '  Trend: ' + (Format-ArsenikSparkline -Values $histDls) } else { '' }
-                Write-ArsenikKV -Key 'Onceki Olcum' -KeyWidth 20 -Value ("Indirme {0}{1} Mbps{2}" -f $dSign, $dDl, $spark) -ValueColor 'Muted'
-            }
-            if ($null -ne $currDl -or $null -ne $currPing) {
-                if (-not [System.IO.Directory]::Exists($histDir)) { $null = New-Item -Path $histDir -ItemType Directory -Force }
-                $rawGrade = if ($waveformResult -and $waveformResult.Grade -and $waveformResult.Grade -ne 'Olculemedi') { $waveformResult.Grade } elseif ($ooklaResult -and $ooklaResult.Grade) { $ooklaResult.Grade } else { $null }
-                $rec = [pscustomobject]@{
-                    Timestamp    = (Get-Date).ToString('o')
-                    Mode         = $currMode
-                    DownloadMbps = $currDl
-                    UploadMbps   = $currUl
-                    FastMbps     = if ($fastResult -and $fastResult.DownloadMbps) { [double]$fastResult.DownloadMbps } else { $null }
-                    PingMs       = $currPing
-                    Grade        = $rawGrade
-                    ISP          = if ($netCtx) { $netCtx.ISP } else { $null }
-                } | ConvertTo-Json -Compress
-                [System.IO.File]::AppendAllText($histFile, ($rec + [Environment]::NewLine), [System.Text.UTF8Encoding]::new($false))
-            }
-        } catch { $null = $_ }
-        if ($runAll) { Write-ArsenikSectionEnd; Write-Host '' }
+        Write-Host ''
     }
 
     $outObj = [pscustomobject]@{
@@ -6506,10 +6588,177 @@ function global:speedtest {
 
 function global:speedtest-cli { speedtest @args }
 
+function global:ConvertTo-ArsenikDnsWireQuery {
+    [CmdletBinding()]
+    [OutputType([byte[]])]
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$Domain,
+        [ValidateSet(1, 28)]
+        [int]$QueryType = 1
+    )
+
+    $clean = $Domain.Trim().TrimEnd('.')
+    if ([string]::IsNullOrWhiteSpace($clean) -or $clean.IndexOfAny([char[]]@(' ', "`t", "`r", "`n")) -ge 0) {
+        throw "Gecersiz alan adi: $Domain"
+    }
+    $ascii = [System.Globalization.IdnMapping]::new().GetAscii($clean)
+    if ([string]::IsNullOrWhiteSpace($ascii) -or $ascii.Length -gt 253) {
+        throw "Gecersiz alan adi uzunlugu: $Domain"
+    }
+    $labels = @($ascii -split '\.')
+    $ms = [System.IO.MemoryStream]::new()
+    try {
+        $ms.Write([byte[]]@(0x00, 0x00, 0x01, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00), 0, 12)
+        foreach ($lbl in $labels) {
+            if ([string]::IsNullOrEmpty($lbl)) { throw "Bos DNS etiketi: $Domain" }
+            $lblBytes = [System.Text.Encoding]::ASCII.GetBytes($lbl)
+            if ($lblBytes.Length -lt 1 -or $lblBytes.Length -gt 63) {
+                throw "Gecersiz DNS etiket uzunlugu ($($lblBytes.Length)): $lbl"
+            }
+            $ms.WriteByte([byte]$lblBytes.Length)
+            $ms.Write($lblBytes, 0, $lblBytes.Length)
+        }
+        $ms.WriteByte(0x00)
+        $ms.Write([byte[]]@([byte](($QueryType -shr 8) -band 0xFF), [byte]($QueryType -band 0xFF), 0x00, 0x01), 0, 4)
+        return (, $ms.ToArray())
+    } finally {
+        $ms.Dispose()
+    }
+}
+
+function global:ConvertFrom-ArsenikDnsWireResponse {
+    [CmdletBinding()]
+    [OutputType([string])]
+    param(
+        [AllowNull()]
+        [byte[]]$Bytes
+    )
+
+    if ($null -eq $Bytes -or $Bytes.Length -lt 12) { return $null }
+    $rcode = $Bytes[3] -band 0x0F
+    if ($rcode -ne 0) { return $null }
+
+    $qdCount = ([int]$Bytes[4] -shl 8) -bor [int]$Bytes[5]
+    $anCount = ([int]$Bytes[6] -shl 8) -bor [int]$Bytes[7]
+    if ($anCount -le 0) { return $null }
+
+    $skipName = {
+        param([byte[]]$Buf, [int]$Pos)
+        $len = $Buf.Length
+        $steps = 0
+        while ($Pos -lt $len -and $steps -lt 128) {
+            $steps++
+            $b = $Buf[$Pos]
+            if ($b -eq 0) { return ($Pos + 1) }
+            if (($b -band 0xC0) -eq 0xC0) {
+                if (($Pos + 2) -gt $len) { return -1 }
+                return ($Pos + 2)
+            }
+            if (($b -band 0xC0) -ne 0) { return -1 }
+            $Pos += 1 + $b
+            if ($Pos -gt $len) { return -1 }
+        }
+        return -1
+    }
+
+    $pos = 12
+    for ($q = 0; $q -lt $qdCount; $q++) {
+        $pos = & $skipName $Bytes $pos
+        if ($pos -lt 0 -or ($pos + 4) -gt $Bytes.Length) { return $null }
+        $pos += 4
+    }
+
+    $ipv4 = $null
+    $ipv6 = $null
+    for ($a = 0; $a -lt $anCount; $a++) {
+        $pos = & $skipName $Bytes $pos
+        if ($pos -lt 0 -or ($pos + 10) -gt $Bytes.Length) { break }
+        $rType = ([int]$Bytes[$pos] -shl 8) -bor [int]$Bytes[$pos + 1]
+        $rdLen = ([int]$Bytes[$pos + 8] -shl 8) -bor [int]$Bytes[$pos + 9]
+        $pos += 10
+        if ($rdLen -lt 0 -or ($pos + $rdLen) -gt $Bytes.Length) { break }
+        if ($rType -eq 1 -and $rdLen -eq 4 -and -not $ipv4) {
+            $addrBytes = [byte[]]::new(4)
+            [Array]::Copy($Bytes, $pos, $addrBytes, 0, 4)
+            $ipv4 = ([System.Net.IPAddress]::new($addrBytes)).IPAddressToString
+        } elseif ($rType -eq 28 -and $rdLen -eq 16 -and -not $ipv6) {
+            $addrBytes = [byte[]]::new(16)
+            [Array]::Copy($Bytes, $pos, $addrBytes, 0, 16)
+            $ipv6 = ([System.Net.IPAddress]::new($addrBytes)).IPAddressToString
+        }
+        $pos += $rdLen
+    }
+
+    if ($ipv4) { return $ipv4 }
+    return $ipv6
+}
+
+function global:Invoke-ArsenikDotQuery {
+    [CmdletBinding()]
+    [OutputType([string])]
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$ServerHost,
+        [Parameter(Mandatory = $true)]
+        [byte[]]$WireQuery,
+        [ValidateRange(500, 15000)]
+        [int]$TimeoutMs = 4000
+    )
+
+    $tcp = [System.Net.Sockets.TcpClient]::new()
+    try {
+        $connTask = $tcp.ConnectAsync($ServerHost, 853)
+        if (-not $connTask.Wait($TimeoutMs)) {
+            throw "DoT baglanti zaman asimi ($ServerHost`:853)"
+        }
+        $tcp.ReceiveTimeout = $TimeoutMs
+        $tcp.SendTimeout = $TimeoutMs
+        $ssl = [System.Net.Security.SslStream]::new($tcp.GetStream(), $false)
+        try {
+            $sslProto = [System.Security.Authentication.SslProtocols]::Tls12
+            if ([Enum]::IsDefined([System.Security.Authentication.SslProtocols], 'Tls13')) {
+                $sslProto = $sslProto -bor ([System.Security.Authentication.SslProtocols]'Tls13')
+            }
+            $ssl.AuthenticateAsClient($ServerHost, $null, $sslProto, $false)
+            $pkt = [byte[]]::new(2 + $WireQuery.Length)
+            $pkt[0] = [byte](($WireQuery.Length -shr 8) -band 0xFF)
+            $pkt[1] = [byte]($WireQuery.Length -band 0xFF)
+            [Array]::Copy($WireQuery, 0, $pkt, 2, $WireQuery.Length)
+            $ssl.Write($pkt, 0, $pkt.Length)
+            $ssl.Flush()
+
+            $hdr = [byte[]]::new(2)
+            $read = 0
+            while ($read -lt 2) {
+                $n = $ssl.Read($hdr, $read, 2 - $read)
+                if ($n -le 0) { throw "DoT yanit basligi kesildi ($ServerHost)" }
+                $read += $n
+            }
+            $respLen = ([int]$hdr[0] -shl 8) -bor [int]$hdr[1]
+            if ($respLen -lt 12 -or $respLen -gt 65535) {
+                throw "Gecersiz DoT yanit uzunlugu ($respLen)"
+            }
+            $respBuf = [byte[]]::new($respLen)
+            $read = 0
+            while ($read -lt $respLen) {
+                $n = $ssl.Read($respBuf, $read, $respLen - $read)
+                if ($n -le 0) { throw "DoT yanit govdesi kesildi ($ServerHost)" }
+                $read += $n
+            }
+            return (ConvertFrom-ArsenikDnsWireResponse -Bytes $respBuf)
+        } finally {
+            $ssl.Dispose()
+        }
+    } finally {
+        $tcp.Dispose()
+    }
+}
+
 function global:dnstest {
     <#
     .SYNOPSIS
-        Mevcut sistem DNS'i ile NextDNS (DoH), Cloudflare (DoH), Quad9 (DoH), Google (DoH) ve AdGuard sunucularini test eder.
+        Mevcut sistem DNS'i ile NextDNS (DoH), Cloudflare (DoH), Quad9 (DoH/DoT), Google (DoH) ve AdGuard (DoH) sunucularini RFC 8484 wire formatiyla test eder.
     #>
     [CmdletBinding()]
     param(
@@ -6533,43 +6782,97 @@ function global:dnstest {
     Write-Host ("   [DNSTEST] DNS & DOH COZUMLEME VE GECIKME TESTI ({0})" -f $Domain) -ForegroundColor White
     Write-Host "  ==========================================================================" -ForegroundColor Cyan
 
+    $wireQuery = $null
+    $dnsParam = $null
+    try {
+        $wireQuery = ConvertTo-ArsenikDnsWireQuery -Domain $Domain -QueryType 1
+        $dnsParam = [Convert]::ToBase64String($wireQuery).TrimEnd('=').Replace('+', '-').Replace('/', '_')
+    } catch {
+        Write-KaanProfileTrace -Scope "DnsBench" -Message "DNS wire sorgusu olusturulamadi ($Domain): $($_.Exception.Message)"
+        Write-Host ("  | Hata                   : {0}" -f $_.Exception.Message) -ForegroundColor Red
+        Write-Host "  ==========================================================================" -ForegroundColor Cyan
+        Write-Host ""
+        return
+    }
+
+    $supportsHttp2 = [bool]('System.Net.Http.SocketsHttpHandler' -as [type])
+    $nextDnsPath = if (-not [string]::IsNullOrWhiteSpace($NextDnsProfileId)) { "$($NextDnsProfileId.Trim())/dns-query" } else { 'dns-query' }
+    $nextDnsLabel = if (-not [string]::IsNullOrWhiteSpace($NextDnsProfileId)) { "NextDNS ($($NextDnsProfileId.Trim()) DoH)" } else { "NextDNS (DoH)" }
     $dohEndpoints = @(
         @{ Name = "Mevcut Sistem DNS"; Type = "System" }
-        @{ Name = "Cloudflare DoH"; Url = "https://cloudflare-dns.com/dns-query?name=$Domain&type=A" }
-        @{ Name = "Quad9 DoH"; Url = "https://dns.quad9.net:5053/dns-query?name=$Domain&type=A" }
-        @{ Name = "Google DoH"; Url = "https://dns.google/resolve?name=$Domain&type=A" }
-        @{ Name = "AdGuard DoH"; Url = "https://dns.adguard-dns.com/dns-query?name=$Domain&type=A" }
+        @{ Name = $nextDnsLabel;       Url = "https://dns.nextdns.io/$nextDnsPath"; DotHost = 'dns.nextdns.io'; RequiresHttp2 = $false }
+        @{ Name = "Cloudflare DoH";    Url = "https://cloudflare-dns.com/dns-query"; DotHost = 'cloudflare-dns.com'; RequiresHttp2 = $false }
+        @{ Name = "Google DoH";        Url = "https://dns.google/dns-query"; DotHost = 'dns.google'; RequiresHttp2 = $false }
+        @{ Name = $(if ($supportsHttp2) { "Quad9 DoH" } else { "Quad9 DoH (DoT)" }); Url = "https://dns.quad9.net/dns-query"; DotHost = 'dns.quad9.net'; RequiresHttp2 = $true }
+        @{ Name = "AdGuard DoH";       Url = "https://dns.adguard-dns.com/dns-query"; DotHost = 'dns.adguard-dns.com'; RequiresHttp2 = $false }
     )
-    if (-not [string]::IsNullOrWhiteSpace($NextDnsProfileId)) {
-        $cleanId = $NextDnsProfileId.Trim()
-        $dohEndpoints += @{ Name = "NextDNS ($cleanId DoH)"; Url = "https://dns.nextdns.io/$cleanId/dns-query?name=$Domain&type=A" }
+
+    $dohClient = $null
+    if (Get-Command -Name 'New-ArsenikHttpClient' -CommandType Function -ErrorAction SilentlyContinue) {
+        $dohClient = New-ArsenikHttpClient -TimeoutSec 4 -PreferHttp2
+    } else {
+        try { Add-Type -AssemblyName System.Net.Http -ErrorAction SilentlyContinue } catch { $null = $_ }
+        if ('System.Net.Http.HttpClient' -as [type]) {
+            try { [System.Net.ServicePointManager]::SecurityProtocol = [System.Net.ServicePointManager]::SecurityProtocol -bor [System.Net.SecurityProtocolType]::Tls12 } catch { $null = $_ }
+            $dohClient = [System.Net.Http.HttpClient]::new()
+            $dohClient.Timeout = [TimeSpan]::FromSeconds(4)
+        }
     }
 
     $fastestName = $null
     $fastestMs = 999999.0
-    foreach ($ep in $dohEndpoints) {
-        $sw = [Diagnostics.Stopwatch]::StartNew()
-        $ipStr = "Cozulemedi"
-        try {
-            if ($ep.Type -eq "System") {
-                $addrs = [System.Net.Dns]::GetHostAddresses($Domain)
-                if ($addrs -and $addrs.Count -gt 0) { $ipStr = $addrs[0].IPAddressToString }
-            } else {
-                $headers = @{ "Accept" = "application/dns-json" }
-                $res = Invoke-RestMethod -Uri $ep.Url -Headers $headers -TimeoutSec 4 -ErrorAction Stop
-                if ($res -and $res.Answer -and $res.Answer.Count -gt 0) {
-                    $answer = ($res.Answer | Where-Object { $_.type -eq 1 -or $_.type -eq 28 } | Select-Object -First 1)
-                    if ($answer) { $ipStr = $answer.data }
+    try {
+        foreach ($ep in $dohEndpoints) {
+            $sw = [Diagnostics.Stopwatch]::StartNew()
+            $ipStr = "Cozulemedi"
+            try {
+                if ($ep.Type -eq "System") {
+                    $addrs = [System.Net.Dns]::GetHostAddresses($Domain)
+                    if ($addrs -and $addrs.Count -gt 0) { $ipStr = $addrs[0].IPAddressToString }
+                } elseif ($ep.RequiresHttp2 -and -not $supportsHttp2 -and -not [string]::IsNullOrWhiteSpace($ep.DotHost)) {
+                    $dotIp = Invoke-ArsenikDotQuery -ServerHost $ep.DotHost -WireQuery $wireQuery -TimeoutMs 4000
+                    if (-not [string]::IsNullOrWhiteSpace($dotIp)) { $ipStr = $dotIp }
+                } elseif ($dohClient) {
+                    $reqUrl = "$($ep.Url)?dns=$dnsParam"
+                    $req = [System.Net.Http.HttpRequestMessage]::new([System.Net.Http.HttpMethod]::Get, $reqUrl)
+                    try {
+                        if ($null -ne $dohClient.PSObject.Properties['DefaultRequestVersion'] -and $null -ne $dohClient.DefaultRequestVersion) {
+                            $req.Version = $dohClient.DefaultRequestVersion
+                        }
+                        if ($null -ne $dohClient.PSObject.Properties['DefaultVersionPolicy'] -and $null -ne $dohClient.DefaultVersionPolicy) {
+                            $req.VersionPolicy = $dohClient.DefaultVersionPolicy
+                        }
+                        $null = $req.Headers.TryAddWithoutValidation("Accept", "application/dns-message")
+                        $resp = $dohClient.SendAsync($req).GetAwaiter().GetResult()
+                        try {
+                            if ($resp.IsSuccessStatusCode) {
+                                $respBytes = $resp.Content.ReadAsByteArrayAsync().GetAwaiter().GetResult()
+                                $wireIp = ConvertFrom-ArsenikDnsWireResponse -Bytes $respBytes
+                                if (-not [string]::IsNullOrWhiteSpace($wireIp)) { $ipStr = $wireIp }
+                            } elseif ([int]$resp.StatusCode -eq 505 -and -not [string]::IsNullOrWhiteSpace($ep.DotHost)) {
+                                $dotIp = Invoke-ArsenikDotQuery -ServerHost $ep.DotHost -WireQuery $wireQuery -TimeoutMs 4000
+                                if (-not [string]::IsNullOrWhiteSpace($dotIp)) { $ipStr = $dotIp }
+                            } else {
+                                Write-KaanProfileTrace -Scope "DnsBench" -Message "DoH HTTP $([int]$resp.StatusCode) ($($ep.Name) / $Domain)"
+                            }
+                        } finally {
+                            if ($resp) { $resp.Dispose() }
+                        }
+                    } finally {
+                        $req.Dispose()
+                    }
                 }
-            }
-        } catch { Write-KaanProfileTrace -Scope "DnsBench" -Message "Cozumleyici yanit vermedi ($Domain): $($_.Exception.Message)" }
-        $sw.Stop()
+            } catch { Write-KaanProfileTrace -Scope "DnsBench" -Message "Cozumleyici yanit vermedi ($($ep.Name) / $Domain): $($_.Exception.Message)" }
+            $sw.Stop()
 
-        $ms = [math]::Round($sw.Elapsed.TotalMilliseconds, 1)
-        $isOk = ($ipStr -ne "Cozulemedi")
-        if ($isOk -and $ms -lt $fastestMs) { $fastestMs = $ms; $fastestName = $ep.Name }
-        $color = if ($isOk) { [ConsoleColor]::Green } else { [ConsoleColor]::Red }
-        Write-Host ("  | {0,-22} : {1,-26} ({2} ms)" -f $ep.Name, $ipStr, $ms) -ForegroundColor $color
+            $ms = [math]::Round($sw.Elapsed.TotalMilliseconds, 1)
+            $isOk = ($ipStr -ne "Cozulemedi")
+            if ($isOk -and $ms -lt $fastestMs) { $fastestMs = $ms; $fastestName = $ep.Name }
+            $color = if ($isOk) { [ConsoleColor]::Green } else { [ConsoleColor]::Red }
+            Write-Host ("  | {0,-22} : {1,-26} ({2} ms)" -f $ep.Name, $ipStr, $ms) -ForegroundColor $color
+        }
+    } finally {
+        if ($dohClient) { $dohClient.Dispose() }
     }
     if ($fastestName) {
         Write-Host ("  | {0,-22} : {1} ({2} ms)" -f "En Hizli", $fastestName, $fastestMs) -ForegroundColor Cyan
@@ -7019,7 +7322,7 @@ function global:benim-ip { myip }
 
 
 # --- BEGIN ARSENIK-CLI SYNC: NETWORK ---
-# Source: arsenik-cli (local:2297d86) via tools/Sync-KaanProfile.ps1
+# Source: arsenik-cli (local:174b90d) via tools/Sync-KaanProfile.ps1
 function global:nextdns-durum {
     <#
     .SYNOPSIS
