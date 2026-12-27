@@ -1994,7 +1994,7 @@ function global:wau {
 
 
 # --- BEGIN ARSENIK-CLI SYNC: SYSTEM ---
-# Source: arsenik-cli (local:e1512ee) via tools/Sync-KaanProfile.ps1
+# Source: arsenik-cli (local:a226353) via tools/Sync-KaanProfile.ps1
 function global:Initialize-ArsenikTheme {
     [CmdletBinding()]
     param()
@@ -7194,7 +7194,8 @@ function global:dnsleaktest {
     $nextDnsInfo = $null
     try {
         $nextDnsInfo = Invoke-RestMethod -Uri 'https://test.nextdns.io' -Headers @{ 'Accept' = 'application/json' } -TimeoutSec $TimeoutSec -ErrorAction Stop
-    } catch {
+    } catch { $nextDnsInfo = $null }
+    if ($null -eq $nextDnsInfo -or $null -eq (& $getProp $nextDnsInfo 'status' $null)) {
         try {
             $resp = Invoke-WebRequest -Uri 'https://test.nextdns.io' -UseBasicParsing -TimeoutSec ([math]::Min($TimeoutSec, 4)) -ErrorAction Stop
             try { $html = if ($resp) { [string]$resp.Content } else { '' } } finally { if ($resp -is [IDisposable]) { $resp.Dispose() } }
@@ -7885,7 +7886,7 @@ function global:benim-ip { myip @args }
 
 
 # --- BEGIN ARSENIK-CLI SYNC: NETWORK ---
-# Source: arsenik-cli (local:e1512ee) via tools/Sync-KaanProfile.ps1
+# Source: arsenik-cli (local:a226353) via tools/Sync-KaanProfile.ps1
 function global:nextdns-durum {
     <#
     .SYNOPSIS

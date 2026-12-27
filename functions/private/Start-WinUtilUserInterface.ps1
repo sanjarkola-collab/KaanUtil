@@ -86,49 +86,68 @@
     }
     Register-WinUtilThemeMessageHook
 
-    if (-not $sync.preferences.themeExplicit -and (Get-Command -Name "Get-KaanUiPreference" -ErrorAction SilentlyContinue)) {
-        $validThemes = @("Auto")
-        if ($null -ne $sync.configs -and $null -ne $sync.configs.themes) {
-            $validThemes += @($sync.configs.themes.PSObject.Properties.Name | Where-Object { $_ -ne "shared" })
-        }
-        $savedUiPref = Get-KaanUiPreference -ValidThemes $validThemes
-        if ($null -ne $savedUiPref) {
-            if (-not [string]::IsNullOrWhiteSpace([string]$savedUiPref.Theme)) {
-                $sync.preferences.theme = [string]$savedUiPref.Theme
-            }
-            if ($null -ne $savedUiPref.FontScale) {
-                $sync.FontScaleFactor = [double]$savedUiPref.FontScale
-            }
-        }
+    if ($null -ne $sync.preferences -and $sync.preferences -is [System.Collections.IDictionary]) {
+        $sync.preferences["restoringUiPreferences"] = $true
     }
-
-    Measure-WinUtilStep -Scope "UI" -Name "apply theme" -ScriptBlock {
-        Invoke-WinutilThemeChange -theme $sync.preferences.theme
-    }
-
-    # No tab content is built before first paint. Invoke-WPFTab builds whichever tab it
-    # activates, and ContentRendered activates the default one.
-    $sync.InitializedTabs = @{}
-
-    #===========================================================================
-    # Store Form Objects In PowerShell
-    #===========================================================================
-
-    Measure-WinUtilStep -Scope "UI" -Name "map named controls" -ScriptBlock {
-        $xaml.SelectNodes("//*[@Name]") | ForEach-Object {
-            $foundControl = $sync["Form"].FindName($psitem.Name)
-            if ($null -ne $foundControl) {
-                $sync["$($psitem.Name)"] = $foundControl
+    try {
+        $themeExplicit = ($null -ne $sync.preferences -and $sync.preferences -is [System.Collections.IDictionary] -and $sync.preferences.Contains("themeExplicit") -and [bool]$sync.preferences["themeExplicit"])
+        if (Get-Command -Name "Get-KaanUiPreference" -ErrorAction SilentlyContinue) {
+            try {
+                $validThemes = @("Auto")
+                if ($null -ne $sync.configs -and $null -ne $sync.configs.themes) {
+                    $validThemes += @($sync.configs.themes.PSObject.Properties.Name | Where-Object { $_ -ne "shared" })
+                }
+                $savedUiPref = Get-KaanUiPreference -ValidThemes $validThemes
+                if ($null -ne $savedUiPref) {
+                    if (-not $themeExplicit -and -not [string]::IsNullOrWhiteSpace([string]$savedUiPref.Theme)) {
+                        $sync.preferences.theme = [string]$savedUiPref.Theme
+                    }
+                    if ($null -ne $savedUiPref.FontScale) {
+                        $restoredScale = [double]$savedUiPref.FontScale
+                        if (-not [double]::IsNaN($restoredScale) -and -not [double]::IsInfinity($restoredScale) -and $restoredScale -ge 0.75 -and $restoredScale -le 2.0) {
+                            $sync.FontScaleFactor = [math]::Round($restoredScale, 2)
+                        }
+                    }
+                }
+            } catch {
+                if (Get-Command -Name "Write-WinUtilLog" -ErrorAction SilentlyContinue) {
+                    Write-WinUtilLog -Level "WARN" -Component "UI" -Message "Saved UI preferences could not be restored: $($_.Exception.Message)"
+                }
             }
         }
-    }
 
-    if ($sync.ContainsKey("FontScaleFactor") -and $null -ne $sync.FontScaleFactor -and [double]$sync.FontScaleFactor -ne 1.0) {
-        if ($null -ne $sync["FontScalingSlider"]) {
-            $sync["FontScalingSlider"].Value = [double]$sync.FontScaleFactor
+        Measure-WinUtilStep -Scope "UI" -Name "apply theme" -ScriptBlock {
+            Invoke-WinutilThemeChange -theme $sync.preferences.theme
         }
-        if ($null -ne $sync["FontScalingValue"]) {
-            $sync["FontScalingValue"].Text = "$([math]::Round([double]$sync.FontScaleFactor * 100))%"
+
+        # No tab content is built before first paint. Invoke-WPFTab builds whichever tab it
+        # activates, and ContentRendered activates the default one.
+        $sync.InitializedTabs = @{}
+
+        #===========================================================================
+        # Store Form Objects In PowerShell
+        #===========================================================================
+
+        Measure-WinUtilStep -Scope "UI" -Name "map named controls" -ScriptBlock {
+            $xaml.SelectNodes("//*[@Name]") | ForEach-Object {
+                $foundControl = $sync["Form"].FindName($psitem.Name)
+                if ($null -ne $foundControl) {
+                    $sync["$($psitem.Name)"] = $foundControl
+                }
+            }
+        }
+
+        if ($sync.ContainsKey("FontScaleFactor") -and $null -ne $sync.FontScaleFactor -and [double]$sync.FontScaleFactor -ne 1.0) {
+            if ($sync.ContainsKey("FontScalingSlider") -and $null -ne $sync["FontScalingSlider"]) {
+                $sync["FontScalingSlider"].Value = [double]$sync.FontScaleFactor
+            }
+            if ($sync.ContainsKey("FontScalingValue") -and $null -ne $sync["FontScalingValue"]) {
+                $sync["FontScalingValue"].Text = "$([math]::Round([double]$sync.FontScaleFactor * 100))%"
+            }
+        }
+    } finally {
+        if ($null -ne $sync.preferences -and $sync.preferences -is [System.Collections.IDictionary]) {
+            $sync.preferences["restoringUiPreferences"] = $false
         }
     }
 
@@ -248,8 +267,17 @@
 
     # add some shortcuts for people that don't like clicking
     function Invoke-WinUtilFontScaleStep([double]$Step) {
-        $nextScale = [math]::Round([math]::Max(0.75, [math]::Min(2.0, $sync.FontScalingSlider.Value + $Step)), 2)
-        $sync.FontScalingSlider.Value = $nextScale
+        $baseScale = if ($sync.ContainsKey("FontScalingSlider") -and $null -ne $sync["FontScalingSlider"]) {
+            [double]$sync["FontScalingSlider"].Value
+        } elseif ($sync.ContainsKey("FontScaleFactor") -and $null -ne $sync["FontScaleFactor"]) {
+            [double]$sync["FontScaleFactor"]
+        } else {
+            1.0
+        }
+        $nextScale = [math]::Round([math]::Max(0.75, [math]::Min(2.0, $baseScale + $Step)), 2)
+        if ($sync.ContainsKey("FontScalingSlider") -and $null -ne $sync["FontScalingSlider"]) {
+            $sync["FontScalingSlider"].Value = $nextScale
+        }
         Invoke-WinUtilFontScaling -ScaleFactor $nextScale
         if (Get-Command -Name "Save-KaanUiPreference" -ErrorAction SilentlyContinue) {
             [void](Save-KaanUiPreference -FontScale $nextScale)
@@ -335,7 +363,9 @@
                 { $_ -in "D8", "NumPad8" } { Invoke-WPFButton "WPFTab8BT"; $keyEventArgs.Handled = $true }
                 "Q" { $this.Close(); $keyEventArgs.Handled = $true } # Close the application
                 { $_ -in "D0", "NumPad0" } {
-                    $sync.FontScalingSlider.Value = 1.0
+                    if ($sync.ContainsKey("FontScalingSlider") -and $null -ne $sync["FontScalingSlider"]) {
+                        $sync["FontScalingSlider"].Value = 1.0
+                    }
                     Invoke-WinUtilFontScaling -ScaleFactor 1.0
                     if (Get-Command -Name "Save-KaanUiPreference" -ErrorAction SilentlyContinue) {
                         [void](Save-KaanUiPreference -FontScale 1.0)

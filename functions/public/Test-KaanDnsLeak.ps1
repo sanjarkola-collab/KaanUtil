@@ -12,7 +12,7 @@
     .EXAMPLE
         Test-KaanDnsLeak
     .EXAMPLE
-        dnsleaktest -Extended
+        Test-KaanDnsLeak -Extended
     #>
     [CmdletBinding()]
     param(
@@ -150,6 +150,3 @@
         Message = "$($res.Count) adet DNS recursor sunucusu tespit edildi."
     }
 }
-
-Set-Alias -Name dnsleaktest -Value Test-KaanDnsLeak -Scope Global -ErrorAction SilentlyContinue
-Set-Alias -Name dnsleak -Value Test-KaanDnsLeak -Scope Global -ErrorAction SilentlyContinue

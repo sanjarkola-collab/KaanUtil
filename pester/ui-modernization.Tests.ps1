@@ -688,19 +688,68 @@ Describe "Live STA WPF runtime checks (960x640 layout, WindowChrome, Show-Custom
             T1 = [pscustomobject]@{ Content = "Güvenli Ayar"; RiskLevel = "Safe"; RequiresReboot = $false }
             T2 = [pscustomobject]@{ Content = "Çekirdek Ayarı"; RiskLevel = "Risky"; RequiresReboot = $true }
             T3 = [pscustomobject]@{ Content = "Orta Ayar"; RiskLevel = "Moderate"; RequiresReboot = $true }
+            T4 = [pscustomobject]@{ Content = "Dikkatli Ayar"; RiskLevel = "caution"; RequiresReboot = $false }
+            T5 = [pscustomobject]@{ Content = "Kritik Ayar"; Risk = "critical"; Tags = @("Reboot") }
         }
 
         $empty = Format-WinUtilSelectionSummary -Keys @() -ConfigSource $fakeCfg -UnitLabel "ayar"
         $empty.Text | Should -Be "0 ayar seçili"
         $empty.Count | Should -Be 0
 
-        $full = Format-WinUtilSelectionSummary -Keys @("T1", "T2", "T3") -ConfigSource $fakeCfg -UnitLabel "ayar"
-        $full.Text | Should -Match '^3 ayar seçili'
-        $full.Text | Should -Match '2 yeniden başlatma'
-        $full.Text | Should -Match '1 riskli'
+        $full = Format-WinUtilSelectionSummary -Keys @("T1", "T2", "T3", "T4", "T5") -ConfigSource $fakeCfg -UnitLabel "ayar"
+        $full.Text | Should -Match '^5 ayar seçili'
+        $full.Text | Should -Match '3 yeniden başlatma'
+        $full.Text | Should -Match '2 riskli'
+        $full.SafeCount | Should -Be 1
+        $full.ModerateCount | Should -Be 2
+        $full.RiskyCount | Should -Be 2
         $full.ToolTip | Should -Match 'Güvenli: 1'
-        $full.ToolTip | Should -Match 'Orta: 1'
-        $full.ToolTip | Should -Match 'Riskli: 1'
+        $full.ToolTip | Should -Match 'Orta: 2'
+        $full.ToolTip | Should -Match 'Riskli: 2'
         $full.ToolTip | Should -Match 'Çekirdek Ayarı'
+
+        # Verify IDictionary (hashtable) config source and entries under Set-StrictMode -Version Latest
+        & {
+            Set-StrictMode -Version Latest
+            $dictCfg = @{
+                H1 = @{ Content = "Sözlük Dikkat"; RiskLevel = "caution"; RequiresReboot = $true }
+                H2 = @{ content = "Sözlük Güvenli"; risk = "safe" }
+            }
+            $dictSummary = Format-WinUtilSelectionSummary -Keys @("H1", "H2", "") -ConfigSource $dictCfg -UnitLabel $null
+            $dictSummary.Count | Should -Be 2
+            $dictSummary.SafeCount | Should -Be 1
+            $dictSummary.ModerateCount | Should -Be 1
+            $dictSummary.RebootCount | Should -Be 1
+            $dictSummary.Text | Should -Match '^2 öğe seçili'
+            $dictSummary.ToolTip | Should -Match 'Sözlük Dikkat'
+        }
+    }
+
+    It "restores saved FontScale even when themeExplicit is set, guards startup restore, and renders Show-KaanShortcutsDialog safely" {
+        $uiText = [IO.File]::ReadAllText((Join-Path $script:repoRoot "functions\private\Start-WinUtilUserInterface.ps1"), [Text.Encoding]::UTF8)
+        $uiText | Should -Match '\$sync\.preferences\["restoringUiPreferences"\]\s*=\s*\$true'
+        $uiText | Should -Match 'if\s*\(-not\s+\$themeExplicit\s+-and'
+        $uiText | Should -Not -Match 'if\s*\(-not\s+\$sync\.preferences\.themeExplicit\s+-and\s+\(Get-Command\s+-Name\s+"Get-KaanUiPreference"'
+
+        . (Join-Path $script:repoRoot "functions\public\Show-KaanShortcutsDialog.ps1")
+        $capturedTitle = $null
+        $capturedMsg = $null
+        function global:Show-KaanCustomDialog {
+            param($Title, $Message, $Width, $Height, $EnableScroll)
+            $null = $Width, $Height, $EnableScroll
+            $script:capturedTitle = $Title
+            $script:capturedMsg = $Message
+        }
+        try {
+            $script:capturedTitle = $null
+            $script:capturedMsg = $null
+            Show-KaanShortcutsDialog
+            $script:capturedTitle | Should -Be "Klavye Kısayolları & İpuçları"
+            $script:capturedMsg | Should -Match 'Ctrl\+F veya Ctrl\+K'
+            $script:capturedMsg | Should -Match 'Ctrl\+L'
+            $script:capturedMsg | Should -Match 'F1'
+        } finally {
+            Remove-Item -Path 'function:global:Show-KaanCustomDialog' -ErrorAction SilentlyContinue
+        }
     }
 }

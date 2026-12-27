@@ -372,4 +372,51 @@ Describe "Get-KaanUiPreference and Save-KaanUiPreference" {
         Save-KaanUiPreference -Theme "Nord" | Should -BeFalse
         Test-Path -LiteralPath $script:prefFile | Should -BeFalse
     }
+
+    It "works under Set-StrictMode -Version Latest without `$sync, rejects invalid themes/scales, preserves tr-TR InvariantCulture decimals, and skips during startup restore" {
+        Remove-Variable -Name sync -Scope Global -ErrorAction SilentlyContinue
+        $script:sync = $null
+
+        $savedCulture = [System.Threading.Thread]::CurrentThread.CurrentCulture
+        try {
+            [System.Threading.Thread]::CurrentThread.CurrentCulture = [System.Globalization.CultureInfo]::GetCultureInfo('tr-TR')
+            & {
+                Set-StrictMode -Version Latest
+                Save-KaanUiPreference -Theme "emerald" -FontScale 1.25 | Should -BeTrue
+                $raw = [IO.File]::ReadAllText($script:prefFile, [Text.Encoding]::UTF8)
+                $raw | Should -Match '"theme"\s*:\s*"Emerald"'
+                $raw | Should -Match '"fontScale"\s*:\s*1\.25\b'
+                $raw | Should -Not -Match '1,25'
+
+                # Invalid theme or out-of-range fontScale must be rejected without clobbering existing file
+                Save-KaanUiPreference -Theme "BogusTheme" | Should -BeFalse
+                Save-KaanUiPreference -FontScale 4.5 | Should -BeFalse
+                Save-KaanUiPreference -FontScale ([double]::NaN) | Should -BeFalse
+
+                $loaded = Get-KaanUiPreference -Path $script:prefFile
+                $loaded.Theme | Should -BeExactly "Emerald"
+                $loaded.FontScale | Should -Be 1.25
+
+                # Rapid consecutive saves must succeed atomically and leave zero temp files
+                foreach ($sc in @(1.0, 1.1, 1.15, 1.2, 1.3)) {
+                    Save-KaanUiPreference -FontScale $sc | Should -BeTrue
+                }
+                @(Get-ChildItem -LiteralPath $script:prefRoot -Filter "*.tmp.*").Count | Should -Be 0
+                (Get-KaanUiPreference -Path $script:prefFile).FontScale | Should -Be 1.3
+
+                # Locale-comma fontScale string must be rejected
+                [IO.File]::WriteAllText($script:prefFile, '{"theme":"Nord","fontScale":"1,25"}', [Text.Encoding]::UTF8)
+                $commaRes = Get-KaanUiPreference -Path $script:prefFile
+                $commaRes.Theme | Should -BeExactly "Nord"
+                $commaRes.FontScale | Should -BeNullOrEmpty
+            }
+        } finally {
+            [System.Threading.Thread]::CurrentThread.CurrentCulture = $savedCulture
+        }
+
+        # Startup restore flag must suppress cascading writes on default path
+        $global:sync = [Hashtable]::Synchronized(@{ DryRun = $false; preferences = @{ restoringUiPreferences = $true } })
+        $script:sync = $global:sync
+        Save-KaanUiPreference -Theme "Obsidian" | Should -BeFalse
+    }
 }

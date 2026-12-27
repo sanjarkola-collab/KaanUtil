@@ -5,6 +5,7 @@
     .DESCRIPTION
         Always begins the returned Text with "<count> <unit> seçili" so layout and tests stay
         predictable, appending reboot and high-risk badges when selected items carry those traits.
+        Safely supports both PSCustomObject and IDictionary config sources/entries under StrictMode.
     #>
     [CmdletBinding()]
     param(
@@ -15,18 +16,46 @@
         [AllowNull()]
         $ConfigSource = $null,
 
+        [AllowNull()]
         [string]$UnitLabel = "öğe"
     )
+
+    $unit = if ([string]::IsNullOrWhiteSpace($UnitLabel)) { "öğe" } else { $UnitLabel.Trim() }
+
+    $getObjectValue = {
+        param($Target, [string[]]$CandidateNames)
+        if ($null -eq $Target) { return $null }
+        if ($Target -is [System.Collections.IDictionary]) {
+            foreach ($name in $CandidateNames) {
+                if ($Target.Contains($name)) { return $Target[$name] }
+            }
+            foreach ($dictKey in $Target.Keys) {
+                foreach ($name in $CandidateNames) {
+                    if ([string]::Equals([string]$dictKey, $name, [System.StringComparison]::OrdinalIgnoreCase)) {
+                        return $Target[$dictKey]
+                    }
+                }
+            }
+            return $null
+        }
+        foreach ($name in $CandidateNames) {
+            $prop = $Target.PSObject.Properties[$name]
+            if ($null -ne $prop) { return $prop.Value }
+        }
+        return $null
+    }
 
     $items = @($Keys | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
     $count = $items.Count
     if ($count -eq 0) {
         return [pscustomobject]@{
-            Count       = 0
-            RebootCount = 0
-            RiskyCount  = 0
-            Text        = "0 $UnitLabel seçili"
-            ToolTip     = "Henüz seçili $UnitLabel yok."
+            Count         = 0
+            SafeCount     = 0
+            ModerateCount = 0
+            RebootCount   = 0
+            RiskyCount    = 0
+            Text          = "0 $unit seçili"
+            ToolTip       = "Henüz seçili $unit yok."
         }
     }
 
@@ -37,37 +66,27 @@
     $titles = [System.Collections.Generic.List[string]]::new()
 
     foreach ($key in $items) {
-        $entry = $null
-        if ($null -ne $ConfigSource) {
-            if ($ConfigSource -is [System.Collections.IDictionary]) {
-                if ($ConfigSource.Contains($key)) { $entry = $ConfigSource[$key] }
-            } else {
-                $prop = $ConfigSource.PSObject.Properties[$key]
-                if ($null -ne $prop) { $entry = $prop.Value }
-            }
-        }
-
+        $entry = & $getObjectValue $ConfigSource @($key)
         if ($null -eq $entry) {
             $titles.Add($key)
             continue
         }
 
         $title = $key
-        $contentProp = $entry.PSObject.Properties["Content"]
-        if ($null -eq $contentProp) { $contentProp = $entry.PSObject.Properties["content"] }
-        if ($null -ne $contentProp -and -not [string]::IsNullOrWhiteSpace([string]$contentProp.Value)) {
-            $title = ([string]$contentProp.Value).Trim()
+        $rawContent = & $getObjectValue $entry @("Content", "content")
+        if ($null -ne $rawContent -and -not [string]::IsNullOrWhiteSpace([string]$rawContent)) {
+            $title = ([string]$rawContent).Trim()
         }
         $titles.Add($title)
 
         $needsReboot = $false
-        $rebootProp = $entry.PSObject.Properties["RequiresReboot"]
-        if ($null -ne $rebootProp -and $rebootProp.Value -eq $true) {
+        $rawReboot = & $getObjectValue $entry @("RequiresReboot", "requiresReboot")
+        if ($null -ne $rawReboot -and $rawReboot -eq $true) {
             $needsReboot = $true
         } else {
-            $tagsProp = $entry.PSObject.Properties["Tags"]
-            if ($null -ne $tagsProp -and $null -ne $tagsProp.Value) {
-                foreach ($tagVal in @($tagsProp.Value)) {
+            $rawTags = & $getObjectValue $entry @("Tags", "tags")
+            if ($null -ne $rawTags) {
+                foreach ($tagVal in @($rawTags)) {
                     if ([string]::Equals([string]$tagVal, "Reboot", [System.StringComparison]::OrdinalIgnoreCase)) {
                         $needsReboot = $true
                         break
@@ -78,28 +97,25 @@
         if ($needsReboot) { $rebootCount++ }
 
         $rawRisk = ""
-        $riskLevelProp = $entry.PSObject.Properties["RiskLevel"]
-        $riskProp = $entry.PSObject.Properties["Risk"]
-        if ($null -ne $riskLevelProp -and -not [string]::IsNullOrWhiteSpace([string]$riskLevelProp.Value)) {
-            $rawRisk = ([string]$riskLevelProp.Value).Trim().ToLowerInvariant()
-        } elseif ($null -ne $riskProp -and -not [string]::IsNullOrWhiteSpace([string]$riskProp.Value)) {
-            $rawRisk = ([string]$riskProp.Value).Trim().ToLowerInvariant()
+        $riskVal = & $getObjectValue $entry @("RiskLevel", "riskLevel", "Risk", "risk")
+        if ($null -ne $riskVal -and -not [string]::IsNullOrWhiteSpace([string]$riskVal)) {
+            $rawRisk = ([string]$riskVal).Trim().ToLowerInvariant()
         }
 
         switch ($rawRisk) {
-            { $_ -in @("risky", "advanced", "irreversible", "high") } { $riskyCount++ }
-            { $_ -in @("moderate", "medium", "orta") }                { $moderateCount++ }
-            { $_ -in @("safe", "low", "guvenli") }                     { $safeCount++ }
+            { $_ -in @("risky", "advanced", "irreversible", "high", "critical", "danger", "riskli", "yuksek", "yüksek") } { $riskyCount++ }
+            { $_ -in @("caution", "moderate", "medium", "dikkat", "orta") }                                                 { $moderateCount++ }
+            { $_ -in @("safe", "low", "guvenli", "güvenli", "dusuk", "düşük") }                                             { $safeCount++ }
         }
     }
 
     $parts = [System.Collections.Generic.List[string]]::new()
-    $parts.Add("$count $UnitLabel seçili")
+    $parts.Add("$count $unit seçili")
     if ($rebootCount -gt 0) { $parts.Add("$rebootCount yeniden başlatma") }
     if ($riskyCount -gt 0)  { $parts.Add("$riskyCount riskli") }
 
     $tipLines = [System.Collections.Generic.List[string]]::new()
-    $tipLines.Add("Seçili: $count $UnitLabel")
+    $tipLines.Add("Seçili: $count $unit")
     $riskSummary = [System.Collections.Generic.List[string]]::new()
     if ($safeCount -gt 0)     { $riskSummary.Add("Güvenli: $safeCount") }
     if ($moderateCount -gt 0) { $riskSummary.Add("Orta: $moderateCount") }
@@ -123,10 +139,12 @@
     }
 
     return [pscustomobject]@{
-        Count       = $count
-        RebootCount = $rebootCount
-        RiskyCount  = $riskyCount
-        Text        = ($parts -join " · ")
-        ToolTip     = ($tipLines -join "`n")
+        Count         = $count
+        SafeCount     = $safeCount
+        ModerateCount = $moderateCount
+        RebootCount   = $rebootCount
+        RiskyCount    = $riskyCount
+        Text          = ($parts -join " · ")
+        ToolTip       = ($tipLines -join "`n")
     }
 }

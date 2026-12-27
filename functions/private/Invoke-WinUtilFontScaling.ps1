@@ -18,7 +18,7 @@
     )
 
     # Validate if scale factor is within the range
-    if ($ScaleFactor -lt 0.75 -or $ScaleFactor -gt 2.0) {
+    if ([double]::IsNaN($ScaleFactor) -or [double]::IsInfinity($ScaleFactor) -or $ScaleFactor -lt 0.75 -or $ScaleFactor -gt 2.0) {
         Write-Warning "Scale factor must be between 0.75 and 2.0. Using 1.0 instead."
         $ScaleFactor = 1.0
     }
