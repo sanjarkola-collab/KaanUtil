@@ -20,7 +20,7 @@
 
     if ($selected.Count -eq 0) {
         if (Get-Command -Name 'Show-WinUtilMessage' -ErrorAction SilentlyContinue) {
-            Show-WinUtilMessage -Message "Onizleme icin en az bir tweak secin." -Title "KaanUtil - Onizleme" -Button "OK" -Icon "Warning" | Out-Null
+            Show-WinUtilMessage -Message "Önizleme için en az bir ayar seçin." -Title "KaanUtil - Önizleme" -Button "OK" -Icon "Warning" | Out-Null
         }
         return
     }
@@ -30,9 +30,9 @@
     } -ScriptBlock {
         param($Tweaks)
 
-        Step-WinUtilJob -Status "Sistem durumu taraniyor..." -Percent 25
+        Step-WinUtilJob -Status "Sistem durumu taranıyor..." -Percent 25
         $preview = Get-KaanTweakDiffPreview -TweakKeys $Tweaks
-        Step-WinUtilJob -Status "Onizleme hazir" -Percent 100
+        Step-WinUtilJob -Status "Önizleme hazır" -Percent 100
 
         if (Get-Command -Name 'Write-WinUtilLog' -ErrorAction SilentlyContinue) {
             Write-WinUtilLog -Component "Preview" -Message $preview.SummaryText
@@ -43,10 +43,10 @@
         if ($isLiveWindow -and (Get-Command -Name 'Show-KaanCustomDialog' -ErrorAction SilentlyContinue)) {
             Invoke-WPFUIThread -Parameters @{ Msg = $preview.SummaryText } -ScriptBlock {
                 param($Msg)
-                Show-KaanCustomDialog -Title "KaanUtil - Degisiklik Onizlemesi" -Message $Msg -Width 640 -Height 460 -EnableScroll | Out-Null
+                Show-KaanCustomDialog -Title "KaanUtil - Değişiklik Önizlemesi" -Message $Msg -Width 640 -Height 460 -EnableScroll | Out-Null
             }
         } else {
-            Show-WinUtilMessage -Message $preview.SummaryText -Title "KaanUtil - Degisiklik Onizlemesi" -Button "OK" -Icon "Information" | Out-Null
+            Show-WinUtilMessage -Message $preview.SummaryText -Title "KaanUtil - Değişiklik Önizlemesi" -Button "OK" -Icon "Information" | Out-Null
         }
     }
 }

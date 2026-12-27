@@ -1,7 +1,7 @@
 ﻿{
   "1password": {
     "choco": "1password",
-    "description": "Parolalari guvenle saklayip yoneten sifre kasasi uygulamasi.",
+    "description": "Parolaları güvenle saklayıp yöneten şifre kasası uygulaması.",
     "winget": "AgileBits.1Password",
     "content": "1Password",
     "link": "https://1password.com/",
@@ -11,7 +11,7 @@
   "7zip": {
     "kaanSelect": true,
     "choco": "7zip",
-    "description": "Yuksek sikistirma oranina sahip acik kaynakli dosya arsivleyicisi.",
+    "description": "Yüksek sıkıştırma oranına sahip açık kaynaklı dosya arşivleyicisi.",
     "winget": "7zip.7zip",
     "content": "7-Zip",
     "link": "https://www.7-zip.org/",
@@ -20,7 +20,7 @@
   },
   "adobereader": {
     "choco": "adobereader",
-    "description": "PDF belgelerini goruntulemek ve yazdirmak icin standart PDF okuyucu.",
+    "description": "PDF belgelerini görüntülemek ve yazdırmak için standart PDF okuyucu.",
     "winget": "Adobe.Acrobat.Reader.64-bit",
     "content": "Adobe Acrobat Reader",
     "link": "https://www.adobe.com/acrobat/pdf-reader.html",
@@ -29,7 +29,7 @@
   },
   "advancedip": {
     "choco": "advanced-ip-scanner",
-    "description": "Yerel agdaki cihazlari, paylasimlari ve acik portlari hizla tarayan ag tarayicisi.",
+    "description": "Yerel ağdaki cihazları, paylaşımları ve açık portları hızla tarayan ağ tarayıcısı.",
     "winget": "Famatech.AdvancedIPScanner",
     "content": "Advanced IP Scanner",
     "link": "https://www.advanced-ip-scanner.com/",
@@ -38,7 +38,7 @@
   },
   "aimp": {
     "choco": "aimp",
-    "description": "Genis bicim destegi, calma listeleri ve ozellestirilebilir arayuze sahip muzik calar.",
+    "description": "Geniş biçim desteği, çalma listeleri ve özelleştirilebilir arayüze sahip müzik çalar.",
     "winget": "AIMP.AIMP",
     "content": "AIMP (Music Player)",
     "link": "https://www.aimp.ru/",
@@ -47,7 +47,7 @@
   },
   "angryipscanner": {
     "choco": "angryip",
-    "description": "Hizli IP adres ve port tarama araci.",
+    "description": "Hızlı IP adresi ve port tarama aracı.",
     "winget": "angryziber.AngryIPScanner",
     "content": "Angry IP Scanner",
     "link": "https://angryip.org/",
@@ -56,7 +56,7 @@
   },
   "anydesk": {
     "choco": "anydesk",
-    "description": "Hizli ve guvenli uzaktan masaustu baglanti istemcisi.",
+    "description": "Hızlı ve güvenli uzaktan masaüstü bağlantı istemcisi.",
     "winget": "AnyDesk.AnyDesk",
     "content": "AnyDesk",
     "link": "https://anydesk.com/",
@@ -66,7 +66,7 @@
   "aria2": {
     "kaanSelect": true,
     "choco": "aria2",
-    "description": "Cok kaynakli ve cok protokollu hafif indirme istemcisi.",
+    "description": "Çok kaynaklı ve çok protokollü hafif indirme istemcisi.",
     "winget": "aria2.aria2",
     "content": "aria2",
     "link": "https://aria2.github.io/",
@@ -76,7 +76,7 @@
   "audacity": {
     "kaanSelect": true,
     "choco": "audacity",
-    "description": "Acik kaynakli cok kanalli ses kayit ve duzenleme yazilimi.",
+    "description": "Açık kaynaklı çok kanallı ses kayıt ve düzenleme yazılımı.",
     "winget": "Audacity.Audacity",
     "content": "Audacity",
     "link": "https://www.audacityteam.org/",
@@ -85,7 +85,7 @@
   },
   "autohotkey": {
     "choco": "autohotkey",
-    "description": "Windows tus atama, makro ve otomatiklestirme betik dili.",
+    "description": "Windows tuş atama, makro ve otomatikleştirme betik dili.",
     "winget": "AutoHotkey.AutoHotkey",
     "content": "AutoHotkey v2",
     "link": "https://www.autohotkey.com/",
@@ -94,7 +94,7 @@
   },
   "autoruns": {
     "choco": "autoruns",
-    "description": "Sysinternals: acilista ve oturum acmada calisan tum programlari listeler.",
+    "description": "Sysinternals: açılışta ve oturum açmada çalışan tüm programları listeler.",
     "winget": "Microsoft.Sysinternals.Autoruns",
     "content": "Autoruns",
     "link": "https://learn.microsoft.com/en-us/sysinternals/downloads/autoruns",
@@ -104,7 +104,7 @@
   "bat": {
     "kaanSelect": true,
     "choco": "bat",
-    "description": "Sozdizimi vurgulama ve Git entegrasyonlu cat klonu.",
+    "description": "Söz dizimi vurgulama ve Git entegrasyonlu cat klonu.",
     "winget": "sharkdp.bat",
     "content": "Bat (Renkli Cat)",
     "link": "https://github.com/sharkdp/bat",
@@ -113,7 +113,7 @@
   },
   "battlenet": {
     "choco": "na",
-    "description": "Activision Blizzard oyunlari icin resmi oyun baslatici.",
+    "description": "Activision Blizzard oyunları için resmi oyun başlatıcı.",
     "winget": "Blizzard.BattleNet",
     "content": "Battle.net",
     "link": "https://battle.net",
@@ -122,7 +122,7 @@
   },
   "betterbird": {
     "choco": "betterbird",
-    "description": "Thunderbird tabanli, ek ozellikler ve hata duzeltmeleri iceren e-posta istemcisi.",
+    "description": "Thunderbird tabanlı, ek özellikler ve hata düzeltmeleri içeren e-posta istemcisi.",
     "winget": "Betterbird.Betterbird",
     "content": "Betterbird",
     "link": "https://www.betterbird.eu/",
@@ -131,7 +131,7 @@
   },
   "bitwarden": {
     "choco": "bitwarden",
-    "description": "Acik kaynakli, guvenli ve uctan uca sifreli parola yoneticisi.",
+    "description": "Açık kaynaklı, güvenli ve uçtan uca şifreli parola yöneticisi.",
     "winget": "Bitwarden.Bitwarden",
     "content": "Bitwarden",
     "link": "https://bitwarden.com/",
@@ -140,7 +140,7 @@
   },
   "bleachbit": {
     "choco": "bleachbit",
-    "description": "Sistem temizligi, gizlilik ve iz silme yazilimi (CCleaner alternatifi).",
+    "description": "Sistem temizliği, gizlilik ve iz silme yazılımı (CCleaner alternatifi).",
     "winget": "BleachBit.BleachBit",
     "content": "BleachBit",
     "link": "https://www.bleachbit.org/",
@@ -149,7 +149,7 @@
   },
   "blender": {
     "choco": "blender",
-    "description": "Profesyonel 3D modelleme, animasyon, render ve gorsel efekt paketi.",
+    "description": "Profesyonel 3D modelleme, animasyon, render ve görsel efekt paketi.",
     "winget": "BlenderFoundation.Blender",
     "content": "Blender",
     "link": "https://www.blender.org/",
@@ -158,7 +158,7 @@
   },
   "blurautoclicker": {
     "choco": "na",
-    "description": "Gelismis ozellikli, dusuk kaynak tuketen otomatik tiklayici.",
+    "description": "Gelişmiş özellikli, düşük kaynak tüketen otomatik tıklayıcı.",
     "winget": "Blur009.BlurAutoClicker",
     "content": "BlurAutoClicker",
     "link": "https://autoclicker.blur009.com/",
@@ -168,7 +168,7 @@
   "bottom": {
     "kaanSelect": true,
     "choco": "na",
-    "description": "Gorsel sistem ve kaynak izleme konsolu.",
+    "description": "Görsel sistem ve kaynak izleme konsolu.",
     "winget": "Clement.bottom",
     "content": "Bottom (btm)",
     "link": "https://github.com/ClementTsang/bottom",
@@ -178,7 +178,7 @@
   "brave": {
     "kaanSelect": true,
     "choco": "brave",
-    "description": "Gizlilik odakli, Chromium tabanli reklam ve izleyici engelleyicili web tarayicisi.",
+    "description": "Gizlilik odaklı, Chromium tabanlı reklam ve izleyici engelleyicili web tarayıcısı.",
     "winget": "Brave.Brave",
     "content": "Brave Browser",
     "link": "https://brave.com/",
@@ -187,7 +187,7 @@
   },
   "bruno": {
     "choco": "bruno",
-    "description": "Koleksiyonlari duz metin olarak saklayan, surum kontrolune uygun API istemcisi.",
+    "description": "Koleksiyonları düz metin olarak saklayan, sürüm kontrolüne uygun API istemcisi.",
     "winget": "Bruno.Bruno",
     "content": "Bruno",
     "link": "https://www.usebruno.com/",
@@ -196,7 +196,7 @@
   },
   "bulkcrapuninstaller": {
     "choco": "bulk-crap-uninstaller",
-    "description": "Coklu ve toplu program kaldirma ile artik dosya temizleme araci.",
+    "description": "Çoklu ve toplu program kaldırma ile artık dosya temizleme aracı.",
     "winget": "Klocman.BulkCrapUninstaller",
     "content": "Bulk Crap Uninstaller",
     "link": "https://www.bcuninstaller.com/",
@@ -205,7 +205,7 @@
   },
   "bun": {
     "choco": "bun",
-    "description": "Ultra hizli hepsi bir arada JavaScript ve TypeScript calisma ortami.",
+    "description": "Ultra hızlı hepsi bir arada JavaScript ve TypeScript çalışma ortamı.",
     "winget": "Oven-sh.Bun",
     "content": "Bun (Ultra Fast JS/TS)",
     "link": "https://bun.sh/",
@@ -215,7 +215,7 @@
   "burpsuite": {
     "kaanSelect": true,
     "choco": "burp-suite-free-edition",
-    "description": "Web uygulama guvenligi test ve sizma araci.",
+    "description": "Web uygulama güvenliği test ve sızma aracı.",
     "winget": "PortSwigger.BurpSuite.Community",
     "content": "Burp Suite Community",
     "link": "https://portswigger.net/burp",
@@ -225,7 +225,7 @@
   "calibre": {
     "kaanSelect": true,
     "choco": "calibre",
-    "description": "E-kitap kutuphanesi yonetim, donusturme ve okuma yazilimi.",
+    "description": "E-kitap kütüphanesi yönetim, dönüştürme ve okuma yazılımı.",
     "winget": "calibre.calibre",
     "content": "Calibre",
     "link": "https://calibre-ebook.com/",
@@ -234,7 +234,7 @@
   },
   "capframex": {
     "choco": "na",
-    "description": "FPS, %1 low ve kare zamani (frame time) yakalama ve analiz araci.",
+    "description": "FPS, %1 low ve kare zamanı (frame time) yakalama ve analiz aracı.",
     "winget": "CXWorld.CapFrameX",
     "content": "CapFrameX",
     "link": "https://www.capframex.com/",
@@ -243,7 +243,7 @@
   },
   "cemu": {
     "choco": "cemu",
-    "description": "Wii U oyunlarini PC uzerinde calistiran deneysel emulator.",
+    "description": "Wii U oyunlarını PC üzerinde çalıştıran deneysel emülatör.",
     "winget": "Cemu.Cemu",
     "content": "Cemu",
     "link": "https://cemu.info/",
@@ -252,7 +252,7 @@
   },
   "chatgpt": {
     "choco": "na",
-    "description": "OpenAI ChatGPT resmi masaustu uygulamasi (Microsoft Store).",
+    "description": "OpenAI ChatGPT resmi masaüstü uygulaması (Microsoft Store).",
     "winget": "msstore:9NT1R1C2HH7J",
     "content": "ChatGPT Desktop",
     "link": "https://openai.com/chatgpt/download/",
@@ -261,7 +261,7 @@
   },
   "chatterino": {
     "choco": "chatterino",
-    "description": "Twitch sohbeti icin sade ve ozellestirilebilir masaustu istemcisi.",
+    "description": "Twitch sohbeti için sade ve özelleştirilebilir masaüstü istemcisi.",
     "winget": "ChatterinoTeam.Chatterino",
     "content": "Chatterino",
     "link": "https://www.chatterino.com/",
@@ -271,7 +271,7 @@
   "chrome": {
     "kaanSelect": true,
     "choco": "googlechrome",
-    "description": "Google tarafindan gelistirilen hizli, guvenli ve en populer web tarayicisi.",
+    "description": "Google tarafından geliştirilen hızlı, güvenli ve en popüler web tarayıcısı.",
     "winget": "Google.Chrome",
     "content": "Google Chrome",
     "link": "https://www.google.com/chrome/",
@@ -280,7 +280,7 @@
   },
   "chromium": {
     "choco": "chromium",
-    "description": "Chrome ve turevlerinin temelini olusturan acik kaynakli tarayici projesi.",
+    "description": "Chrome ve türevlerinin temelini oluşturan açık kaynaklı tarayıcı projesi.",
     "winget": "Hibbiki.Chromium",
     "content": "Chromium",
     "link": "https://www.chromium.org/",
@@ -289,7 +289,7 @@
   },
   "cinebenchr23": {
     "choco": "na",
-    "description": "CPU render performansini olcup sistemler arasi karsilastiran kiyaslama araci.",
+    "description": "CPU render performansını ölçüp sistemler arası karşılaştıran kıyaslama aracı.",
     "winget": "Maxon.CinebenchR23",
     "content": "Cinebench R23",
     "link": "https://www.maxon.net/en/cinebench",
@@ -299,7 +299,7 @@
   "claude": {
     "kaanSelect": true,
     "choco": "claude",
-    "description": "Anthropic Claude masaustu uygulamasi: yapay zeka destekli sohbet ve calisma.",
+    "description": "Anthropic Claude masaüstü uygulaması: yapay zeka destekli sohbet ve çalışma.",
     "winget": "Anthropic.Claude",
     "content": "Claude Desktop",
     "link": "https://claude.ai/download",
@@ -308,7 +308,7 @@
   },
   "claude-code": {
     "choco": "claude-code",
-    "description": "Anthropic ajan tabanli kodlama araci; terminal ve IDE is akislari icin.",
+    "description": "Anthropic ajan tabanlı kodlama aracı; terminal ve IDE iş akışları için.",
     "winget": "Anthropic.ClaudeCode",
     "content": "Claude Code",
     "link": "https://code.claude.com/",
@@ -318,7 +318,7 @@
   "cloudflarewarp": {
     "kaanSelect": true,
     "choco": "warp",
-    "description": "Cloudflare gizli ve hizli internet baglanti tuneli.",
+    "description": "Cloudflare gizli ve hızlı internet bağlantı tüneli.",
     "winget": "Cloudflare.Warp",
     "content": "Cloudflare WARP (1.1.1.1)",
     "link": "https://1.1.1.1/",
@@ -327,7 +327,7 @@
   },
   "cmake": {
     "choco": "cmake",
-    "description": "Capraz platform yazilim derleme, test ve paketleme arac ailesi.",
+    "description": "Çapraz platform yazılım derleme, test ve paketleme araç ailesi.",
     "winget": "Kitware.CMake",
     "content": "CMake",
     "link": "https://cmake.org/",
@@ -337,7 +337,7 @@
   "codex": {
     "kaanSelect": true,
     "choco": "codex",
-    "description": "OpenAI Codex CLI: terminalde yerel calisan kodlama ajani.",
+    "description": "OpenAI Codex CLI: terminalde yerel çalışan kodlama ajanı.",
     "winget": "OpenAI.Codex",
     "content": "Codex",
     "link": "https://developers.openai.com/codex/cli",
@@ -347,7 +347,7 @@
   "cpuz": {
     "kaanSelect": true,
     "choco": "cpu-z",
-    "description": "Islemci, anakart, RAM ve sistem donanim bilgilerini gosteren arac.",
+    "description": "İşlemci, anakart, RAM ve sistem donanım bilgilerini gösteren araç.",
     "winget": "CPUID.CPU-Z",
     "content": "CPU-Z",
     "link": "https://www.cpuid.com/softwares/cpu-z.html",
@@ -357,7 +357,7 @@
   "croc": {
     "kaanSelect": true,
     "choco": "na",
-    "description": "Bilgisayarlar arasi uctan uca sifreli dosya transfer araci.",
+    "description": "Bilgisayarlar arası uçtan uca şifreli dosya transfer aracı.",
     "winget": "schollz.croc",
     "content": "Croc (P2P Transfer)",
     "link": "https://github.com/schollz/croc",
@@ -367,7 +367,7 @@
   "crystaldiskinfo": {
     "kaanSelect": true,
     "choco": "crystaldiskinfo",
-    "description": "SSD ve HDD saglik, sicaklik ve S.M.A.R.T. durum izleme araci.",
+    "description": "SSD ve HDD sağlık, sıcaklık ve S.M.A.R.T. durum izleme aracı.",
     "winget": "CrystalDewWorld.CrystalDiskInfo",
     "content": "CrystalDiskInfo",
     "link": "https://crystalmark.info/en/software/crystaldiskinfo/",
@@ -376,7 +376,7 @@
   },
   "crystaldiskmark": {
     "choco": "crystaldiskmark",
-    "description": "SSD/HDD okuma ve yazma hiz olcum (benchmark) yazilimi.",
+    "description": "SSD/HDD okuma ve yazma hız ölçüm (benchmark) yazılımı.",
     "winget": "CrystalDewWorld.CrystalDiskMark",
     "content": "CrystalDiskMark",
     "link": "https://crystalmark.info/en/software/crystaldiskmark/",
@@ -385,7 +385,7 @@
   },
   "cursor": {
     "choco": "cursoride",
-    "description": "Gelistiriciler icin yapay zeka odakli kodlama editoru.",
+    "description": "Geliştiriciler için yapay zeka odaklı kodlama editörü.",
     "winget": "Anysphere.Cursor",
     "content": "Cursor (AI Code Editor)",
     "link": "https://www.cursor.com/",
@@ -395,7 +395,7 @@
   "dartsdk": {
     "kaanSelect": true,
     "choco": "dart-sdk",
-    "description": "Dart programlama dili SDK si - Flutter ve sunucu tarafi Dart uygulamalari icin.",
+    "description": "Dart programlama dili SDK'sı - Flutter ve sunucu tarafı Dart uygulamaları için.",
     "winget": "Google.DartSDK",
     "content": "Dart SDK",
     "link": "https://dart.dev/",
@@ -405,7 +405,7 @@
   "dbeaver": {
     "kaanSelect": true,
     "choco": "dbeaver",
-    "description": "Tum veritabanlari icin evrensel SQL ve veritabani yonetim istemcisi.",
+    "description": "Tüm veritabanları için evrensel SQL ve veritabanı yönetim istemcisi.",
     "winget": "DBeaver.DBeaver.Community",
     "content": "DBeaver Community",
     "link": "https://dbeaver.io/",
@@ -414,7 +414,7 @@
   },
   "ddu": {
     "choco": "ddu",
-    "description": "Display Driver Uninstaller: NVIDIA/AMD/Intel surucularini kalintisiz kaldirir.",
+    "description": "Display Driver Uninstaller: NVIDIA/AMD/Intel sürücülerini kalıntısız kaldırır.",
     "winget": "Wagnardsoft.DisplayDriverUninstaller",
     "content": "Display Driver Uninstaller",
     "link": "https://www.wagnardsoft.com/display-driver-uninstaller-DDU-",
@@ -424,7 +424,7 @@
   "delta": {
     "kaanSelect": true,
     "choco": "delta",
-    "description": "Git icin sozdizimi vurgulamali modern diff goruntuleyici.",
+    "description": "Git için söz dizimi vurgulamalı modern diff görüntüleyici.",
     "winget": "dandavison.delta",
     "content": "Delta (Git Diff)",
     "link": "https://github.com/dandavison/delta",
@@ -434,7 +434,7 @@
   "deno": {
     "kaanSelect": true,
     "choco": "deno",
-    "description": "Guvenli ve modern TypeScript / JavaScript calisma ortami.",
+    "description": "Güvenli ve modern TypeScript / JavaScript çalışma ortamı.",
     "winget": "DenoLand.Deno",
     "content": "Deno",
     "link": "https://deno.land/",
@@ -443,7 +443,7 @@
   },
   "deskflow": {
     "choco": "deskflow",
-    "description": "Tek klavye ve fareyi birden fazla bilgisayarda paylastiran acik kaynakli yazilim KVM.",
+    "description": "Tek klavye ve fareyi birden fazla bilgisayarda paylaştıran açık kaynaklı yazılım KVM.",
     "winget": "Deskflow.Deskflow",
     "content": "Deskflow",
     "link": "https://github.com/deskflow/deskflow",
@@ -453,7 +453,7 @@
   "devtoys": {
     "category": "Development",
     "content": "DevToys (Gelistirici Isvicre Cakisi)",
-    "description": "JSON formatlayici, JWT cozucu, RegEx test araci, Base64 ve Hash hesaplayici iceren gelistirici araci.",
+    "description": "JSON formatlayıcı, JWT çözücü, RegEx test aracı, Base64 ve Hash hesaplayıcı içeren geliştirici aracı.",
     "winget": "DevToys-app.DevToys",
     "choco": "devtoys",
     "foss": true,
@@ -462,7 +462,7 @@
   "directx": {
     "kaanSelect": true,
     "choco": "directx",
-    "description": "Eski ve modern tum oyunlar icin gerekli DirectX 9/10/11 kutuphaneleri.",
+    "description": "Eski ve modern tüm oyunlar için gerekli DirectX 9/10/11 kütüphaneleri.",
     "winget": "Microsoft.DirectX",
     "content": "DirectX End-User Runtimes",
     "link": "https://microsoft.com",
@@ -472,7 +472,7 @@
   "discord": {
     "kaanSelect": true,
     "choco": "discord",
-    "description": "Oyuncular ve topluluklar icin sesli, goruntulu ve yazili iletisim platformu.",
+    "description": "Oyuncular ve topluluklar için sesli, görüntülü ve yazılı iletişim platformu.",
     "winget": "Discord.Discord",
     "content": "Discord",
     "link": "https://discord.com/",
@@ -481,7 +481,7 @@
   },
   "dismtools": {
     "choco": "dismtools",
-    "description": "DISM aracina hizli ve ozellestirilebilir grafik arayuz saglar.",
+    "description": "DISM aracına hızlı ve özelleştirilebilir grafik arayüz sağlar.",
     "winget": "CodingWondersSoftware.DISMTools.Stable",
     "content": "DISMTools",
     "link": "https://github.com/CodingWonders/DISMTools",
@@ -490,7 +490,7 @@
   },
   "dnspy": {
     "choco": "dnspy",
-    "description": ".NET derleme, dekompilasyon ve hata ayiklama araci.",
+    "description": ".NET derleme, dekompilasyon ve hata ayıklama aracı.",
     "winget": "dnSpyEx.dnSpy",
     "content": "dnSpy",
     "link": "https://github.com/dnSpy/dnSpy",
@@ -500,7 +500,7 @@
   "dockerdesktop": {
     "kaanSelect": true,
     "choco": "docker-desktop",
-    "description": "Konteynerlestirme, mikroservis olusturma ve yonetim platformu.",
+    "description": "Konteynerleştirme, mikroservis oluşturma ve yönetim platformu.",
     "winget": "Docker.DockerDesktop",
     "content": "Docker Desktop",
     "link": "https://www.docker.com/",
@@ -519,7 +519,7 @@
   },
   "dorion": {
     "choco": "dorion",
-    "description": "Dusuk kaynak tuketen, hizli acilan alternatif Discord istemcisi (tema ve eklenti destekli).",
+    "description": "Düşük kaynak tüketen, hızlı açılan alternatif Discord istemcisi (tema ve eklenti destekli).",
     "winget": "SpikeHD.Dorion",
     "content": "Dorion",
     "link": "https://spikehd.dev/projects/dorion/",
@@ -529,7 +529,7 @@
   "dotnet10": {
     "kaanSelect": true,
     "choco": "dotnet-10.0-runtime",
-    "description": ".NET Desktop Runtime 10: .NET 10 ile gelistirilen uygulamalar icin calisma zamani.",
+    "description": ".NET Desktop Runtime 10: .NET 10 ile geliştirilen uygulamalar için çalışma zamanı.",
     "winget": "Microsoft.DotNet.DesktopRuntime.10",
     "content": ".NET Desktop Runtime 10",
     "link": "https://dotnet.microsoft.com/download/dotnet/10.0",
@@ -539,7 +539,7 @@
   "dotnet6": {
     "kaanSelect": true,
     "choco": "dotnet-6.0-runtime",
-    "description": ".NET Desktop Runtime 6: .NET 6 ile gelistirilen uygulamalar icin calisma zamani.",
+    "description": ".NET Desktop Runtime 6: .NET 6 ile geliştirilen uygulamalar için çalışma zamanı.",
     "winget": "Microsoft.DotNet.DesktopRuntime.6",
     "content": ".NET Desktop Runtime 6",
     "link": "https://dotnet.microsoft.com/download/dotnet/6.0",
@@ -549,7 +549,7 @@
   "dotnetdesktop8": {
     "kaanSelect": true,
     "choco": "dotnet-desktopruntime",
-    "description": ".NET 8 Masaustu calisma zamani motoru.",
+    "description": ".NET 8 Masaüstü çalışma zamanı motoru.",
     "winget": "Microsoft.DotNet.DesktopRuntime.8",
     "content": ".NET Desktop Runtime 8.0",
     "link": "https://dotnet.microsoft.com",
@@ -559,7 +559,7 @@
   "dotnetdesktop9": {
     "kaanSelect": true,
     "choco": "na",
-    "description": ".NET 9 Masaustu calisma zamani motoru.",
+    "description": ".NET 9 Masaüstü çalışma zamanı motoru.",
     "winget": "Microsoft.DotNet.DesktopRuntime.9",
     "content": ".NET Desktop Runtime 9.0",
     "link": "https://dotnet.microsoft.com",
@@ -568,7 +568,7 @@
   },
   "drawio": {
     "choco": "drawio",
-    "description": "Akis semasi, mimari sema ve diyagram cizim yazilimi.",
+    "description": "Akış şeması, mimari şema ve diyagram çizim yazılımı.",
     "winget": "JGraph.Draw",
     "content": "Draw.io Desktop",
     "link": "https://app.diagrams.net/",
@@ -577,7 +577,7 @@
   },
   "dropbox": {
     "choco": "dropbox",
-    "description": "Dosya esitleme ve paylasim icin bulut depolama istemcisi.",
+    "description": "Dosya eşitleme ve paylaşım için bulut depolama istemcisi.",
     "winget": "Dropbox.Dropbox",
     "content": "Dropbox",
     "link": "https://www.dropbox.com/desktop",
@@ -587,7 +587,7 @@
   "duf": {
     "kaanSelect": true,
     "choco": "duf",
-    "description": "Renkli ve tablolu disk kullanimi goruntuleyici.",
+    "description": "Renkli ve tablolu disk kullanımı görüntüleyici.",
     "winget": "muesli.duf",
     "content": "Duf (Disk Usage)",
     "link": "https://github.com/muesli/duf",
@@ -597,7 +597,7 @@
   "dust": {
     "kaanSelect": true,
     "choco": "na",
-    "description": "Dizin boyutlarini agac grafigiyle gosteren du alternatifi.",
+    "description": "Dizin boyutlarını ağaç grafiğiyle gösteren du alternatifi.",
     "winget": "bootandy.dust",
     "content": "Dust",
     "link": "https://github.com/bootandy/dust",
@@ -607,7 +607,7 @@
   "eaapp": {
     "kaanSelect": true,
     "choco": "ea-app",
-    "description": "Electronic Arts oyunlarina erisim ve oyun baslatma platformu.",
+    "description": "Electronic Arts oyunlarına erişim ve oyun başlatma platformu.",
     "winget": "ElectronicArts.EADesktop",
     "content": "EA App",
     "link": "https://www.ea.com/ea-app",
@@ -616,7 +616,7 @@
   },
   "eartrumpet": {
     "choco": "eartrumpet",
-    "description": "Uygulama basina gelismis ses seviyesi denetimi.",
+    "description": "Uygulama başına gelişmiş ses seviyesi denetimi.",
     "winget": "File-New-Project.EarTrumpet",
     "content": "EarTrumpet",
     "link": "https://eartrumpet.app/",
@@ -626,7 +626,7 @@
   "edge": {
     "kaanSelect": true,
     "choco": "microsoft-edge",
-    "description": "Chromium tabanli Microsoft Edge web tarayicisi.",
+    "description": "Chromium tabanlı Microsoft Edge web tarayıcısı.",
     "winget": "Microsoft.Edge",
     "content": "Edge",
     "link": "https://www.microsoft.com/edge",
@@ -635,7 +635,7 @@
   },
   "element": {
     "choco": "element-desktop",
-    "description": "Merkeziyetsiz ve guvenli Matrix protokol istemcisi.",
+    "description": "Merkeziyetsiz ve güvenli Matrix protokol istemcisi.",
     "winget": "Element.Element",
     "content": "Element (Matrix Client)",
     "link": "https://element.io/",
@@ -644,7 +644,7 @@
   },
   "enteauth": {
     "choco": "ente-auth",
-    "description": "Uctan uca sifreli, acik kaynakli iki faktorlu kimlik dogrulama (2FA).",
+    "description": "Uçtan uca şifreli, açık kaynaklı iki faktörlü kimlik doğrulama (2FA).",
     "winget": "ente-io.auth-desktop",
     "content": "Ente Auth (2FA)",
     "link": "https://ente.io/auth/",
@@ -654,7 +654,7 @@
   "epicgames": {
     "kaanSelect": true,
     "choco": "epicgameslauncher",
-    "description": "Epic Games oyun magaza istemcisi ve Unreal Engine baslaticisi.",
+    "description": "Epic Games oyun mağaza istemcisi ve Unreal Engine başlatıcısı.",
     "winget": "EpicGames.EpicGamesLauncher",
     "content": "Epic Games Launcher",
     "link": "https://store.epicgames.com/",
@@ -663,7 +663,7 @@
   },
   "es-de": {
     "choco": "na",
-    "description": "EmulationStation Desktop Edition: coklu emulator kutuphanesi icin oyun on yuzu.",
+    "description": "EmulationStation Desktop Edition: çoklu emülatör kütüphanesi için oyun ön yüzü.",
     "winget": "ES-DE.EmulationStation-DE",
     "content": "EmulationStation Desktop Edition",
     "link": "https://es-de.org/",
@@ -673,7 +673,7 @@
   "everything": {
     "kaanSelect": true,
     "choco": "everything",
-    "description": "Dosya ve klasorleri aninda bulan ultra hizli arama motoru.",
+    "description": "Dosya ve klasörleri anında bulan ultra hızlı arama motoru.",
     "winget": "voidtools.Everything",
     "content": "Voidtools Everything",
     "link": "https://www.voidtools.com/",
@@ -682,7 +682,7 @@
   },
   "everythingtoolbar": {
     "choco": "everythingtoolbar",
-    "description": "Gorev cubuguna Everything arama cubugunu entegre eder.",
+    "description": "Görev çubuğuna Everything arama çubuğunu entegre eder.",
     "winget": "srwi.EverythingToolbar",
     "content": "EverythingToolbar",
     "link": "https://github.com/srwi/EverythingToolbar",
@@ -691,7 +691,7 @@
   },
   "explorerpatcher": {
     "choco": "na",
-    "description": "Windows 11 gorev cubugu ve baslat menusunu klasik davranisa dondurur.",
+    "description": "Windows 11 görev çubuğu ve Başlat menüsünü klasik davranışa döndürür.",
     "winget": "valinet.ExplorerPatcher",
     "content": "ExplorerPatcher",
     "link": "https://github.com/valinet/ExplorerPatcher",
@@ -711,7 +711,7 @@
   "fastfetch": {
     "kaanSelect": true,
     "choco": "na",
-    "description": "Ultra hizli ve renkli terminal sistem ozeti goruntuleyici.",
+    "description": "Ultra hızlı ve renkli terminal sistem özeti görüntüleyici.",
     "winget": "Fastfetch-cli.Fastfetch",
     "content": "Fastfetch",
     "link": "https://github.com/fastfetch-cli/fastfetch",
@@ -721,7 +721,7 @@
   "fd": {
     "kaanSelect": true,
     "choco": "fd",
-    "description": "Sezgisel ve hizli dosya arama araci.",
+    "description": "Sezgisel ve hızlı dosya arama aracı.",
     "winget": "sharkdp.fd",
     "content": "FD (Hizli Find)",
     "link": "https://github.com/sharkdp/fd",
@@ -731,7 +731,7 @@
   "ffmpeg": {
     "kaanSelect": true,
     "choco": "ffmpeg",
-    "description": "Evrensel video/ses donusturme, sikistirma ve kodlama kutuphanesi.",
+    "description": "Evrensel video/ses dönüştürme, sıkıştırma ve kodlama kütüphanesi.",
     "winget": "Gyan.FFmpeg",
     "content": "FFmpeg",
     "link": "https://ffmpeg.org/",
@@ -740,7 +740,7 @@
   },
   "filesapp": {
     "choco": "files",
-    "description": "Sekmeli, akrilik Fluent tasarimli modern dosya gezgini.",
+    "description": "Sekmeli, akrilik Fluent tasarımlı modern dosya gezgini.",
     "winget": "FilesCommunity.Files",
     "content": "Files",
     "link": "https://files.community/",
@@ -758,7 +758,7 @@
   },
   "firefox": {
     "choco": "firefox",
-    "description": "Acik kaynakli, ozellestirilebilir ve bagimsiz gizlilik dostu web tarayicisi.",
+    "description": "Açık kaynaklı, özelleştirilebilir ve bağımsız gizlilik dostu web tarayıcısı.",
     "winget": "Mozilla.Firefox",
     "content": "Mozilla Firefox",
     "link": "https://www.mozilla.org/firefox/",
@@ -767,7 +767,7 @@
   },
   "firefoxesr": {
     "choco": "FirefoxESR",
-    "description": "Firefox ESR: uzun donem destekli, kurumsal kullanima uygun surum.",
+    "description": "Firefox ESR: uzun dönem destekli, kurumsal kullanıma uygun sürüm.",
     "winget": "Mozilla.Firefox.ESR",
     "content": "Firefox ESR",
     "link": "https://www.mozilla.org/en-US/firefox/enterprise/",
@@ -776,7 +776,7 @@
   },
   "flameshot": {
     "choco": "flameshot",
-    "description": "Acik kaynakli, guclu ve pratik ekran goruntusu alma ve cizim araci.",
+    "description": "Açık kaynaklı, güçlü ve pratik ekran görüntüsü alma ve çizim aracı.",
     "winget": "Flameshot.Flameshot",
     "content": "Flameshot",
     "link": "https://flameshot.org/",
@@ -785,7 +785,7 @@
   },
   "floorp": {
     "choco": "floorp",
-    "description": "Japonya merkezli, yuksek ozellestirilebilir hizli Firefox tabanli tarayici.",
+    "description": "Japonya merkezli, yüksek özelleştirilebilir hızlı Firefox tabanlı tarayıcı.",
     "winget": "Ablaze.Floorp",
     "content": "Floorp",
     "link": "https://floorp.app/",
@@ -794,7 +794,7 @@
   },
   "flowlauncher": {
     "choco": "flow-launcher",
-    "description": "Eklenti destekli hizli uygulama baslatici ve arama cubugu.",
+    "description": "Eklenti destekli hızlı uygulama başlatıcı ve arama çubuğu.",
     "winget": "Flow-Launcher.Flow-Launcher",
     "content": "Flow Launcher",
     "link": "https://www.flowlauncher.com/",
@@ -803,7 +803,7 @@
   },
   "flux": {
     "choco": "f.lux",
-    "description": "Ekran renk sicakligini gun icine gore ayarlayarak goz yorgunlugunu azaltir.",
+    "description": "Ekran renk sıcaklığını gün içine göre ayarlayarak göz yorgunluğunu azaltır.",
     "winget": "flux.flux",
     "content": "F.lux",
     "link": "https://justgetflux.com/",
@@ -812,7 +812,7 @@
   },
   "fnm": {
     "choco": "fnm",
-    "description": "Fast Node Manager: Node.js surumleri arasinda hizli gecis saglar.",
+    "description": "Fast Node Manager: Node.js sürümleri arasında hızlı geçiş sağlar.",
     "winget": "Schniz.fnm",
     "content": "Fast Node Manager",
     "link": "https://github.com/Schniz/fnm",
@@ -821,7 +821,7 @@
   },
   "foobar2000": {
     "choco": "foobar2000",
-    "description": "Hafif, yuksek kaliteli ve tamamen ozellestirilebilir muzik calar.",
+    "description": "Hafif, yüksek kaliteli ve tamamen özelleştirilebilir müzik çalar.",
     "winget": "PeterPawlowski.foobar2000",
     "content": "foobar2000",
     "link": "https://www.foobar2000.org/",
@@ -830,7 +830,7 @@
   },
   "foxpdfreader": {
     "choco": "foxitreader",
-    "description": "Foxit PDF Reader: serit arayuzlu ucretsiz PDF goruntuleyici.",
+    "description": "Foxit PDF Reader: şerit arayüzlü ücretsiz PDF görüntüleyici.",
     "winget": "Foxit.FoxitReader",
     "content": "Foxit PDF Reader",
     "link": "https://www.foxit.com/pdf-reader/",
@@ -840,7 +840,7 @@
   "freedownloadmanager": {
     "kaanSelect": true,
     "choco": "freedownloadmanager",
-    "description": "Hizli ve guvenli cok kanalli indirme yoneticisi.",
+    "description": "Hızlı ve güvenli çok kanallı indirme yöneticisi.",
     "winget": "SoftDeluxe.FreeDownloadManager",
     "content": "Free Download Manager (FDM)",
     "link": "https://www.freedownloadmanager.org/",
@@ -849,7 +849,7 @@
   },
   "furmark": {
     "choco": "furmark",
-    "description": "GPU stres ve kararlilik testi.",
+    "description": "GPU stres ve kararlılık testi.",
     "winget": "Geeks3D.FurMark",
     "content": "FurMark",
     "link": "https://geeks3d.com/furmark/",
@@ -859,7 +859,7 @@
   "fzf": {
     "kaanSelect": true,
     "choco": "fzf",
-    "description": "Komut satiri icin bulanik arama ve filtreleme araci.",
+    "description": "Komut satırı için bulanık arama ve filtreleme aracı.",
     "winget": "junegunn.fzf",
     "content": "FZF (Fuzzy Finder)",
     "link": "https://github.com/junegunn/fzf",
@@ -868,7 +868,7 @@
   },
   "geekuninstaller": {
     "choco": "geekuninstaller",
-    "description": "Tek dosyadan calisan cok hafif ve hizli program kaldirici.",
+    "description": "Tek dosyadan çalışan çok hafif ve hızlı program kaldırıcı.",
     "winget": "GeekUninstaller.GeekUninstaller",
     "content": "Geek Uninstaller",
     "link": "https://geekuninstaller.com/",
@@ -877,7 +877,7 @@
   },
   "geforcenow": {
     "choco": "nvidia-geforce-now",
-    "description": "NVIDIA bulut oyun servisi; oyunlari uzak sunucularda calistirir.",
+    "description": "NVIDIA bulut oyun servisi; oyunları uzak sunucularda çalıştırır.",
     "winget": "Nvidia.GeForceNow",
     "content": "GeForce NOW",
     "link": "https://www.nvidia.com/en-us/geforce-now/",
@@ -886,7 +886,7 @@
   },
   "ghidra": {
     "choco": "ghidra",
-    "description": "NSA tersine muhendislik ve dekompilasyon cercevesi.",
+    "description": "NSA tersine mühendislik ve dekompilasyon çerçevesi.",
     "winget": "NationalSecurityAgency.Ghidra",
     "content": "Ghidra",
     "link": "https://ghidra-sre.org/",
@@ -896,7 +896,7 @@
   "gimp": {
     "kaanSelect": true,
     "choco": "gimp",
-    "description": "Gelismis acik kaynakli resim ve grafik duzenleme programi (Photoshop alternatifi).",
+    "description": "Gelişmiş açık kaynaklı resim ve grafik düzenleme programı (Photoshop alternatifi).",
     "winget": "GIMP.GIMP.3",
     "content": "GIMP",
     "link": "https://www.gimp.org/",
@@ -906,7 +906,7 @@
   "git": {
     "kaanSelect": true,
     "choco": "git",
-    "description": "Dagitik surum kontrol sistemi ve kaynak kod yonetim araci.",
+    "description": "Dağıtık sürüm kontrol sistemi ve kaynak kod yönetim aracı.",
     "winget": "Git.Git",
     "content": "Git",
     "link": "https://git-scm.com/",
@@ -915,7 +915,7 @@
   },
   "gitextensions": {
     "choco": "gitextensions",
-    "description": "Depo, gecmis ve commit yonetimi sunan grafik Git istemcisi.",
+    "description": "Depo, geçmiş ve commit yönetimi sunan grafik Git istemcisi.",
     "winget": "GitExtensionsTeam.GitExtensions",
     "content": "Git Extensions",
     "link": "https://gitextensions.github.io/",
@@ -925,7 +925,7 @@
   "githubcli": {
     "kaanSelect": true,
     "choco": "gh",
-    "description": "Terminal uzerinden GitHub repo, PR ve Issue yonetim araci.",
+    "description": "Terminal üzerinden GitHub repo, PR ve Issue yönetim aracı.",
     "winget": "GitHub.cli",
     "content": "GitHub CLI (gh)",
     "link": "https://cli.github.com/",
@@ -935,7 +935,7 @@
   "githubdesktop": {
     "kaanSelect": true,
     "choco": "github-desktop",
-    "description": "Git ve GitHub icin gorsel istemci.",
+    "description": "Git ve GitHub için görsel istemci.",
     "winget": "GitHub.GitHubDesktop",
     "content": "GitHub Desktop",
     "link": "https://desktop.github.com/",
@@ -944,7 +944,7 @@
   },
   "gitkraken": {
     "choco": "gitkraken",
-    "description": "Gorsel commit grafigi ve merge araclariyla Git istemcisi.",
+    "description": "Görsel commit grafiği ve merge araçlarıyla Git istemcisi.",
     "winget": "Axosoft.GitKraken",
     "content": "GitKraken",
     "link": "https://www.gitkraken.com/",
@@ -953,7 +953,7 @@
   },
   "glazewm": {
     "choco": "glazewm",
-    "description": "i3 ve Polybar esinli, Windows icin dosemeli (tiling) pencere yoneticisi.",
+    "description": "i3 ve Polybar esinli, Windows için döşemeli (tiling) pencere yöneticisi.",
     "winget": "glzr-io.glazewm",
     "content": "GlazeWM",
     "link": "https://github.com/glzr-io/glazewm",
@@ -962,7 +962,7 @@
   },
   "goggalaxy": {
     "choco": "goggalaxy",
-    "description": "DRM-Free oyun kutuphanesi ve platform birlestirici istemci.",
+    "description": "DRM-Free oyun kütüphanesi ve platform birleştirici istemci.",
     "winget": "GOG.Galaxy",
     "content": "GOG GALAXY",
     "link": "https://www.gog.com/galaxy",
@@ -972,7 +972,7 @@
   "golang": {
     "kaanSelect": true,
     "choco": "golang",
-    "description": "Google tarafindan tasarlanan acik kaynakli programlama dili.",
+    "description": "Google tarafından tasarlanan açık kaynaklı programlama dili.",
     "winget": "GoLang.Go",
     "content": "Go (Golang)",
     "link": "https://go.dev/",
@@ -981,7 +981,7 @@
   },
   "googledrive": {
     "choco": "googledrive",
-    "description": "Google hesabina bagli cihazlar arasi dosya esitleme istemcisi.",
+    "description": "Google hesabına bağlı cihazlar arası dosya eşitleme istemcisi.",
     "winget": "Google.GoogleDrive",
     "content": "Google Drive",
     "link": "https://www.google.com/drive/",
@@ -991,7 +991,7 @@
   "gping": {
     "kaanSelect": true,
     "choco": "na",
-    "description": "Terminal icinde canli grafikli ping ve gecikme olcer.",
+    "description": "Terminal içinde canlı grafikli ping ve gecikme ölçer.",
     "winget": "orf.gping",
     "content": "Gping (Grafikli Ping)",
     "link": "https://github.com/orf/gping",
@@ -1001,7 +1001,7 @@
   "gpuz": {
     "kaanSelect": true,
     "choco": "gpu-z",
-    "description": "Ekran karti (GPU) teshis ve sensor izleme yazilimi.",
+    "description": "Ekran kartı (GPU) teşhis ve sensör izleme yazılımı.",
     "winget": "TechPowerUp.GPU-Z",
     "content": "GPU-Z",
     "link": "https://www.techpowerup.com/gpuz/",
@@ -1010,7 +1010,7 @@
   },
   "gsudo": {
     "choco": "gsudo",
-    "description": "Windows icin sudo esdegeri; komutlari yukseltilmis haklarla calistirir.",
+    "description": "Windows için sudo eşdeğeri; komutları yükseltilmiş haklarla çalıştırır.",
     "winget": "gerardog.gsudo",
     "content": "gsudo",
     "link": "https://github.com/gerardog/gsudo",
@@ -1020,7 +1020,7 @@
   "handbrake": {
     "kaanSelect": true,
     "choco": "handbrake",
-    "description": "Acik kaynakli video donusturucu ve sikistirici (H.264/H.265/AV1).",
+    "description": "Açık kaynaklı video dönüştürücü ve sıkıştırıcı (H.264/H.265/AV1).",
     "winget": "HandBrake.HandBrake",
     "content": "HandBrake",
     "link": "https://handbrake.fr/",
@@ -1029,7 +1029,7 @@
   },
   "heidisql": {
     "choco": "heidisql",
-    "description": "Hafif ve hizli MySQL, MariaDB, PostgreSQL ve SQLite istemcisi.",
+    "description": "Hafif ve hızlı MySQL, MariaDB, PostgreSQL ve SQLite istemcisi.",
     "winget": "HeidiSQL.HeidiSQL",
     "content": "HeidiSQL",
     "link": "https://www.heidisql.com/",
@@ -1038,7 +1038,7 @@
   },
   "helium": {
     "choco": "helium",
-    "description": "Gizlilik odakli, hizli ve sade web tarayicisi.",
+    "description": "Gizlilik odaklı, hızlı ve sade web tarayıcısı.",
     "winget": "ImputNet.Helium",
     "content": "Helium",
     "link": "https://helium.computer",
@@ -1047,7 +1047,7 @@
   },
   "heroiclauncher": {
     "choco": "heroic-games-launcher",
-    "description": "Epic Games Store ve GOG icin acik kaynakli alternatif oyun baslatici.",
+    "description": "Epic Games Store ve GOG için açık kaynaklı alternatif oyun başlatıcı.",
     "winget": "HeroicGamesLauncher.HeroicGamesLauncher",
     "content": "Heroic Games Launcher",
     "link": "https://heroicgameslauncher.com/",
@@ -1057,7 +1057,7 @@
   "httpie": {
     "kaanSelect": true,
     "choco": "httpie",
-    "description": "Insan dostu komut satiri HTTP istemcisi (cURL alternatifi).",
+    "description": "İnsan dostu komut satırı HTTP istemcisi (cURL alternatifi).",
     "winget": "HTTPie.HTTPie",
     "content": "HTTPie",
     "link": "https://httpie.io/",
@@ -1066,7 +1066,7 @@
   },
   "hugo": {
     "choco": "hugo-extended",
-    "description": "Statik web sitesi uretimi icin cok hizli site olusturma cercevesi.",
+    "description": "Statik web sitesi üretimi için çok hızlı site oluşturma çerçevesi.",
     "winget": "Hugo.Hugo.Extended",
     "content": "Hugo",
     "link": "https://gohugo.io",
@@ -1075,7 +1075,7 @@
   },
   "hwinfo64": {
     "choco": "hwinfo",
-    "description": "En kapsamli profesyonel donanim analiz ve sensor izleme programi.",
+    "description": "En kapsamlı profesyonel donanım analiz ve sensör izleme programı.",
     "winget": "REALiX.HWiNFO",
     "content": "HWiNFO64",
     "link": "https://www.hwinfo.com/",
@@ -1084,7 +1084,7 @@
   },
   "hwmonitor": {
     "choco": "hwmonitor",
-    "description": "Sicaklik, voltaj ve fan hizi gibi sistem sensorlerini okur.",
+    "description": "Sıcaklık, voltaj ve fan hızı gibi sistem sensörlerini okur.",
     "winget": "CPUID.HWMonitor",
     "content": "HWMonitor",
     "link": "https://www.cpuid.com/softwares/hwmonitor.html",
@@ -1094,7 +1094,7 @@
   "hyperfine": {
     "kaanSelect": true,
     "choco": "hyperfine",
-    "description": "Komut satiri benchmark ve performans karsilastirma araci.",
+    "description": "Komut satırı benchmark ve performans karşılaştırma aracı.",
     "winget": "sharkdp.hyperfine",
     "content": "Hyperfine Benchmark",
     "link": "https://github.com/sharkdp/hyperfine",
@@ -1103,7 +1103,7 @@
   },
   "imageglass": {
     "choco": "imageglass",
-    "description": "Genis bicim destegi olan sade ve hizli goruntu goruntuleyici.",
+    "description": "Geniş biçim desteği olan sade ve hızlı görüntü görüntüleyici.",
     "winget": "DuongDieuPhap.ImageGlass",
     "content": "ImageGlass (Image Viewer)",
     "link": "https://imageglass.org/",
@@ -1112,7 +1112,7 @@
   },
   "imhex": {
     "choco": "imhex",
-    "description": "Tersine muhendisler icin gelismis hex duzenleyici ve bellek inceleyici.",
+    "description": "Tersine mühendisler için gelişmiş hex düzenleyici ve bellek inceleyici.",
     "winget": "WerWolv.ImHex",
     "content": "ImHex",
     "link": "https://imhex.werwolv.net/",
@@ -1122,7 +1122,7 @@
   "inkscape": {
     "kaanSelect": true,
     "choco": "inkscape",
-    "description": "Profesyonel vektor grafik tasarim yazilimi (Illustrator alternatifi).",
+    "description": "Profesyonel vektör grafik tasarım yazılımı (Illustrator alternatifi).",
     "winget": "Inkscape.Inkscape",
     "content": "Inkscape",
     "link": "https://inkscape.org/",
@@ -1131,7 +1131,7 @@
   },
   "insomnia": {
     "choco": "insomnia-rest-api-client",
-    "description": "GraphQL ve REST API tasarimi ve test istemcisi.",
+    "description": "GraphQL ve REST API tasarımı ve test istemcisi.",
     "winget": "Kong.Insomnia",
     "content": "Insomnia REST Client",
     "link": "https://insomnia.rest/",
@@ -1141,7 +1141,7 @@
   "internetdownloadmanager": {
     "kaanSelect": true,
     "choco": "internet-download-manager",
-    "description": "Indirmeleri hizlandiran, duraklatip surduren indirme yoneticisi.",
+    "description": "İndirmeleri hızlandıran, duraklatıp sürdüren indirme yöneticisi.",
     "winget": "Tonec.InternetDownloadManager",
     "content": "Internet Download Manager",
     "link": "https://www.internetdownloadmanager.com/",
@@ -1151,7 +1151,7 @@
   "iperf3": {
     "kaanSelect": true,
     "choco": "na",
-    "description": "Ag bant genisligi ve ag gecikme test araci.",
+    "description": "Ağ bant genişliği ve ağ gecikme test aracı.",
     "winget": "ar51an.iPerf3",
     "content": "iPerf3",
     "link": "https://iperf.fr/",
@@ -1160,7 +1160,7 @@
   },
   "irfanview": {
     "choco": "irfanview",
-    "description": "Hafif ve hizli goruntu goruntuleyici ve temel duzenleyici.",
+    "description": "Hafif ve hızlı görüntü görüntüleyici ve temel düzenleyici.",
     "winget": "IrfanSkiljan.IrfanView",
     "content": "IrfanView",
     "link": "https://irfanview.com/",
@@ -1169,7 +1169,7 @@
   },
   "itch": {
     "choco": "itch",
-    "description": "Bagimsiz oyunlar ve yaratici projeler icin dijital dagitim platformu.",
+    "description": "Bağımsız oyunlar ve yaratıcı projeler için dijital dağıtım platformu.",
     "winget": "ItchIo.Itch",
     "content": "Itch.io",
     "link": "https://itch.io/",
@@ -1178,7 +1178,7 @@
   },
   "itunes": {
     "choco": "itunes",
-    "description": "Apple medya oynatici, kutuphane ve cihaz esitleme uygulamasi.",
+    "description": "Apple medya oynatıcı, kütüphane ve cihaz eşitleme uygulaması.",
     "winget": "Apple.iTunes",
     "content": "iTunes",
     "link": "https://www.apple.com/itunes/",
@@ -1187,7 +1187,7 @@
   },
   "java21": {
     "choco": "corretto21jdk",
-    "description": "Amazon Corretto 21: ucretsiz, uretime hazir OpenJDK dagitimi.",
+    "description": "Amazon Corretto 21: ücretsiz, üretime hazır OpenJDK dağıtımı.",
     "winget": "Amazon.Corretto.21.JDK",
     "content": "Amazon Corretto 21 (LTS)",
     "link": "https://aws.amazon.com/corretto",
@@ -1196,7 +1196,7 @@
   },
   "java25": {
     "choco": "corretto25jdk",
-    "description": "Amazon Corretto 25: ucretsiz, uretime hazir OpenJDK dagitimi.",
+    "description": "Amazon Corretto 25: ücretsiz, üretime hazır OpenJDK dağıtımı.",
     "winget": "Amazon.Corretto.25.JDK",
     "content": "Amazon Corretto 25 (LTS)",
     "link": "https://aws.amazon.com/corretto",
@@ -1205,7 +1205,7 @@
   },
   "java8": {
     "choco": "corretto8jdk",
-    "description": "Amazon Corretto 8: ucretsiz, uretime hazir OpenJDK dagitimi.",
+    "description": "Amazon Corretto 8: ücretsiz, üretime hazır OpenJDK dağıtımı.",
     "winget": "Amazon.Corretto.8.JDK",
     "content": "Amazon Corretto 8 (LTS)",
     "link": "https://aws.amazon.com/corretto",
@@ -1214,7 +1214,7 @@
   },
   "jellyfinmediaplayer": {
     "choco": "jellyfin-media-player",
-    "description": "Jellyfin medya sunucusuna baglanan masaustu oynatici istemcisi.",
+    "description": "Jellyfin medya sunucusuna bağlanan masaüstü oynatıcı istemcisi.",
     "winget": "Jellyfin.JellyfinMediaPlayer",
     "content": "Jellyfin Media Player",
     "link": "https://jellyfin.org/",
@@ -1223,7 +1223,7 @@
   },
   "jellyfinserver": {
     "choco": "jellyfin",
-    "description": "Acik kaynakli medya sunucusu; kendi medyanizi duzenleyip yayinlar.",
+    "description": "Açık kaynaklı medya sunucusu; kendi medyanızı düzenleyip yayınlar.",
     "winget": "Jellyfin.Server",
     "content": "Jellyfin Server",
     "link": "https://jellyfin.org/",
@@ -1233,7 +1233,7 @@
   "jetbrainsmononerdfont": {
     "kaanSelect": true,
     "choco": "na",
-    "description": "JetBrains Mono Nerd Font - terminal ve editorlerde ikon/glif destekli programlama yazi tipi.",
+    "description": "JetBrains Mono Nerd Font - terminal ve editörlerde ikon/glif destekli programlama yazı tipi.",
     "winget": "DEVCOM.JetBrainsMonoNerdFont",
     "content": "JetBrainsMono Nerd Font",
     "link": "https://www.nerdfonts.com/",
@@ -1243,7 +1243,7 @@
   "jetbrainstoolbox": {
     "kaanSelect": true,
     "choco": "jetbrains-toolbox",
-    "description": "JetBrains IDE'lerini (IntelliJ, PyCharm, WebStorm vb.) yonetim araci.",
+    "description": "JetBrains IDE'lerini (IntelliJ, PyCharm, WebStorm vb.) yönetim aracı.",
     "winget": "JetBrains.Toolbox",
     "content": "JetBrains Toolbox",
     "link": "https://www.jetbrains.com/toolbox-app/",
@@ -1252,7 +1252,7 @@
   },
   "joplin": {
     "choco": "joplin",
-    "description": "Esitleme destekli acik kaynakli not ve yapilacaklar uygulamasi.",
+    "description": "Eşitleme destekli açık kaynaklı not ve yapılacaklar uygulaması.",
     "winget": "Joplin.Joplin",
     "content": "Joplin",
     "link": "https://joplinapp.org/",
@@ -1261,7 +1261,7 @@
   },
   "jpegview": {
     "choco": "jpegview",
-    "description": "JPEG, PNG, WEBP ve TGA icin hafif, hizli ve yapilandirilabilir goruntuleyici.",
+    "description": "JPEG, PNG, WEBP ve TGA için hafif, hızlı ve yapılandırılabilir görüntüleyici.",
     "winget": "sylikc.JPEGView",
     "content": "JPEG View",
     "link": "https://github.com/sylikc/jpegview",
@@ -1271,7 +1271,7 @@
   "jq": {
     "kaanSelect": true,
     "choco": "jq",
-    "description": "Komut satiri JSON isleme, donusturme ve filtreleme motoru.",
+    "description": "Komut satırı JSON işleme, dönüştürme ve filtreleme motoru.",
     "winget": "jqlang.jq",
     "content": "jq (JSON Parser)",
     "link": "https://jqlang.github.io/jq/",
@@ -1280,7 +1280,7 @@
   },
   "keepassxc": {
     "choco": "keepassxc",
-    "description": "Yerel, cevrimdisi ve askeri duzeyde sifreli parola kasasi.",
+    "description": "Yerel, çevrimdışı ve askeri düzeyde şifreli parola kasası.",
     "winget": "KeePassXCTeam.KeePassXC",
     "content": "KeePassXC",
     "link": "https://keepassxc.org/",
@@ -1289,7 +1289,7 @@
   },
   "klite": {
     "choco": "k-litecodecpack-standard",
-    "description": "K-Lite Codec Pack: ses ve video codec bilesenleri paketi.",
+    "description": "K-Lite Codec Pack: ses ve video codec bileşenleri paketi.",
     "winget": "CodecGuide.K-LiteCodecPack.Standard",
     "content": "K-Lite Codec Standard",
     "link": "https://www.codecguide.com/",
@@ -1298,7 +1298,7 @@
   },
   "kodi": {
     "choco": "kodi",
-    "description": "Acik kaynakli medya merkezi; video, muzik ve fotograf kutuphanesi yonetir.",
+    "description": "Açık kaynaklı medya merkezi; video, müzik ve fotoğraf kütüphanesi yönetir.",
     "winget": "XBMCFoundation.Kodi",
     "content": "Kodi Media Center",
     "link": "https://kodi.tv/",
@@ -1316,7 +1316,7 @@
   },
   "latencymon": {
     "choco": "na",
-    "description": "Gercek zamanli DPC/ISR gecikme olcumu - ses ve oyun takilmalarinin kaynagini bulur.",
+    "description": "Gerçek zamanlı DPC/ISR gecikme ölçümü - ses ve oyun takılmalarının kaynağını bulur.",
     "winget": "Resplendence.LatencyMon",
     "content": "LatencyMon",
     "link": "https://www.resplendence.com/latencymon",
@@ -1326,7 +1326,7 @@
   "lazygit": {
     "kaanSelect": true,
     "choco": "lazygit",
-    "description": "Terminal tabanli gorsel Git yonetim arayuzu (TUI).",
+    "description": "Terminal tabanlı görsel Git yönetim arayüzü (TUI).",
     "winget": "JesseDuffield.lazygit",
     "content": "LazyGit",
     "link": "https://github.com/jesseduffield/lazygit",
@@ -1336,7 +1336,7 @@
   "libreoffice": {
     "kaanSelect": true,
     "choco": "libreoffice-fresh",
-    "description": "Guclu, acik kaynakli ve ucretsiz ofis paketi (Writer, Calc, Impress).",
+    "description": "Güçlü, açık kaynaklı ve ücretsiz ofis paketi (Writer, Calc, Impress).",
     "winget": "TheDocumentFoundation.LibreOffice",
     "content": "LibreOffice",
     "link": "https://www.libreoffice.org/",
@@ -1345,7 +1345,7 @@
   },
   "librewolf": {
     "choco": "librewolf",
-    "description": "Firefox tabanli, telemetrisi tamamen kaldirilmis siki guvenlikli tarayici.",
+    "description": "Firefox tabanlı, telemetrisi tamamen kaldırılmış sıkı güvenlikli tarayıcı.",
     "winget": "LibreWolf.LibreWolf",
     "content": "LibreWolf",
     "link": "https://librewolf.net/",
@@ -1354,7 +1354,7 @@
   },
   "lightshot": {
     "choco": "lightshot",
-    "description": "Hizli ekran goruntusu alma ve duzenleme araci.",
+    "description": "Hızlı ekran görüntüsü alma ve düzenleme aracı.",
     "winget": "Skillbrains.Lightshot",
     "content": "Lightshot",
     "link": "https://app.prntscr.com/",
@@ -1365,7 +1365,7 @@
     "kaanSelect": true,
     "category": "Communications",
     "content": "LocalSend (Yerel Ag Dosya Paylasimi)",
-    "description": "Yerel Wi-Fi aginda Windows, Android, iOS ve Mac arasinda sifreli dosya transferi saglayan acik kaynakli arac.",
+    "description": "Yerel Wi-Fi ağında Windows, Android, iOS ve Mac arasında şifreli dosya transferi sağlayan açık kaynaklı araç.",
     "winget": "LocalSend.LocalSend",
     "choco": "localsend",
     "foss": true,
@@ -1373,7 +1373,7 @@
   },
   "logseq": {
     "choco": "logseq",
-    "description": "Yerel Markdown dosyalari uzerinde calisan bilgi grafigi ve not uygulamasi.",
+    "description": "Yerel Markdown dosyaları üzerinde çalışan bilgi grafiği ve not uygulaması.",
     "winget": "Logseq.Logseq",
     "content": "Logseq",
     "link": "https://logseq.com/",
@@ -1382,7 +1382,7 @@
   },
   "losslesscut": {
     "choco": "lossless-cut",
-    "description": "Videolari yeniden kodlamadan isik hizinda kesen kayipsiz video kirpici.",
+    "description": "Videoları yeniden kodlamadan ışık hızında kesen kayıpsız video kırpıcı.",
     "winget": "mifi.lossless-cut",
     "content": "LosslessCut",
     "link": "https://github.com/mifi/lossless-cut",
@@ -1391,7 +1391,7 @@
   },
   "Lua": {
     "choco": "lua",
-    "description": "Windows icin hazir kutuphanelerle gelen Lua betik dili ortami.",
+    "description": "Windows için hazır kütüphanelerle gelen Lua betik dili ortamı.",
     "winget": "rjpcomputing.luaforwindows",
     "content": "Lua",
     "link": "https://github.com/rjpcomputing/luaforwindows",
@@ -1401,7 +1401,7 @@
   "micro": {
     "kaanSelect": true,
     "choco": "micro",
-    "description": "Kullanimi kolay, sezgisel ve modern terminal metin editoru.",
+    "description": "Kullanımı kolay, sezgisel ve modern terminal metin editörü.",
     "winget": "zyedidia.micro",
     "content": "Micro Editor",
     "link": "https://micro-editor.github.io/",
@@ -1410,7 +1410,7 @@
   },
   "minitoolpartitionwizard": {
     "choco": "partitionwizard",
-    "description": "Windows'un yapamadigi gelismis bolum islemlerini yapan ucretsiz disk bolum yoneticisi.",
+    "description": "Windows'un yapamadığı gelişmiş bölüm işlemlerini yapan ücretsiz disk bölüm yöneticisi.",
     "winget": "MiniTool.PartitionWizard.Free",
     "content": "MiniTool Partition Wizard",
     "link": "https://www.partitionwizard.com/",
@@ -1419,7 +1419,7 @@
   },
   "mobaxterm": {
     "choco": "mobaxterm",
-    "description": "Sekmeli SSH, X11 sunucusu ve gomulu araclarla uzak terminal.",
+    "description": "Sekmeli SSH, X11 sunucusu ve gömülü araçlarla uzak terminal.",
     "winget": "Mobatek.MobaXterm",
     "content": "MobaXterm",
     "link": "https://mobaxterm.mobatek.net/",
@@ -1428,7 +1428,7 @@
   },
   "modrinth": {
     "choco": "modrinth-app",
-    "description": "Minecraft mod ve mod paketlerini yoneten masaustu uygulamasi.",
+    "description": "Minecraft mod ve mod paketlerini yöneten masaüstü uygulaması.",
     "winget": "Modrinth.ModrinthApp",
     "content": "Modrinth App",
     "link": "https://modrinth.com/app",
@@ -1437,7 +1437,7 @@
   },
   "moonlight": {
     "choco": "moonlight-qt",
-    "description": "PC oyunlarini herhangi bir cihaza dusuk gecikmeyle yayinlayan istemci.",
+    "description": "PC oyunlarını herhangi bir cihaza düşük gecikmeyle yayınlayan istemci.",
     "winget": "MoonlightGameStreamingProject.Moonlight",
     "content": "Moonlight Game Streaming",
     "link": "https://moonlight-stream.org/",
@@ -1446,7 +1446,7 @@
   },
   "mpc-qt": {
     "choco": "mpc-qt",
-    "description": "Media Player Classic Qute Theater: Qt tabanli hafif medya oynatici.",
+    "description": "Media Player Classic Qute Theater: Qt tabanlı hafif medya oynatıcı.",
     "winget": "mpc-qt.mpc-qt",
     "content": "mpc-qt",
     "link": "https://mpc-qt.github.io",
@@ -1455,7 +1455,7 @@
   },
   "mpchc": {
     "choco": "mpc-hc-clsid2",
-    "description": "MPC-HC: hafif, acik kaynakli video ve ses oynatici.",
+    "description": "MPC-HC: hafif, açık kaynaklı video ve ses oynatıcı.",
     "winget": "clsid2.mpc-hc",
     "content": "Media Player Classic - Home Cinema",
     "link": "https://mpc-hc.org/",
@@ -1464,7 +1464,7 @@
   },
   "mpv": {
     "choco": "mpv",
-    "description": "Ultra hafif, GPU hizlandirmali yuksek kaliteli video oynatici.",
+    "description": "Ultra hafif, GPU hızlandırmalı yüksek kaliteli video oynatıcı.",
     "winget": "shinchiro.mpv",
     "content": "mpv player",
     "link": "https://mpv.io/",
@@ -1473,7 +1473,7 @@
   },
   "msedgeredirect": {
     "choco": "msedgeredirect",
-    "description": "Haber, arama ve widget baglantilarini varsayilan tarayiciya yonlendirir.",
+    "description": "Haber, arama ve widget bağlantılarını varsayılan tarayıcıya yönlendirir.",
     "winget": "rcmaehl.MSEdgeRedirect",
     "content": "MSEdgeRedirect",
     "link": "https://github.com/rcmaehl/MSEdgeRedirect",
@@ -1483,7 +1483,7 @@
   "msiafterburner": {
     "kaanSelect": true,
     "choco": "msiafterburner",
-    "description": "Ekran karti hiz asirtma (overclock) ve oyun ici FPS/sicaklik gostergesi (RivaTuner).",
+    "description": "Ekran kartı hız aşırtma (overclock) ve oyun içi FPS/sıcaklık göstergesi (RivaTuner).",
     "winget": "Guru3D.Afterburner",
     "content": "MSI Afterburner",
     "link": "https://www.msi.com/Landing/afterburner",
@@ -1492,7 +1492,7 @@
   },
   "mullvadbrowser": {
     "choco": "na",
-    "description": "Tor Projesi ile ortak gelistirilen, parmak izi direncli gizlilik tarayicisi.",
+    "description": "Tor Projesi ile ortak geliştirilen, parmak izi dirençli gizlilik tarayıcısı.",
     "winget": "MullvadVPN.MullvadBrowser",
     "content": "Mullvad Browser",
     "link": "https://mullvad.net/browser",
@@ -1501,7 +1501,7 @@
   },
   "mullvadvpn": {
     "choco": "mullvad-app",
-    "description": "Mullvad VPN servisi icin resmi istemci uygulamasi.",
+    "description": "Mullvad VPN servisi için resmi istemci uygulaması.",
     "winget": "MullvadVPN.MullvadVPN",
     "content": "Mullvad VPN",
     "link": "https://mullvad.net/",
@@ -1511,7 +1511,7 @@
   "musehub": {
     "kaanSelect": true,
     "choco": "na",
-    "description": "MuseHub - MuseScore, Audacity ve ucretsiz enstruman kutuphaneleri icin dagitim merkezi.",
+    "description": "MuseHub - MuseScore, Audacity ve ücretsiz enstrüman kütüphaneleri için dağıtım merkezi.",
     "winget": "Muse.MuseHub",
     "content": "MuseHub",
     "link": "https://www.musehub.com/",
@@ -1520,7 +1520,7 @@
   },
   "nanazip": {
     "choco": "nanazip",
-    "description": "Windows 11 sag tik menusuyle tam entegre modern 7-Zip catali.",
+    "description": "Windows 11 sağ tık menüsüyle tam entegre modern 7-Zip çatalı.",
     "winget": "M2Team.NanaZip",
     "content": "NanaZip (Modern 7-Zip)",
     "link": "https://github.com/M2Team/NanaZip",
@@ -1529,7 +1529,7 @@
   },
   "naps2": {
     "choco": "naps2",
-    "description": "Belge tarama ve PDF olusturma islemlerini basitlestiren tarayici yazilimi.",
+    "description": "Belge tarama ve PDF oluşturma işlemlerini basitleştiren tarayıcı yazılımı.",
     "winget": "Cyanfish.NAPS2",
     "content": "NAPS2 (Scanner)",
     "link": "https://www.naps2.com/",
@@ -1538,7 +1538,7 @@
   },
   "neovim": {
     "choco": "neovim",
-    "description": "Yuksek performansli ve genisletilebilir modern Vim catali.",
+    "description": "Yüksek performanslı ve genişletilebilir modern Vim çatalı.",
     "winget": "Neovim.Neovim",
     "content": "Neovim",
     "link": "https://neovim.io/",
@@ -1547,7 +1547,7 @@
   },
   "netbird": {
     "choco": "netbird",
-    "description": "Kendi sunucunuza baglanabilen, TailScale benzeri acik kaynakli VPN agi.",
+    "description": "Kendi sunucunuza bağlanabilen, Tailscale benzeri açık kaynaklı VPN ağı.",
     "winget": "Netbird.Netbird",
     "content": "NetBird",
     "link": "https://netbird.io/",
@@ -1556,7 +1556,7 @@
   },
   "nextclouddesktop": {
     "choco": "nextcloud-client",
-    "description": "Nextcloud dosya esitleme ve paylasim icin resmi masaustu istemcisi.",
+    "description": "Nextcloud dosya eşitleme ve paylaşım için resmi masaüstü istemcisi.",
     "winget": "Nextcloud.NextcloudDesktop",
     "content": "Nextcloud Desktop",
     "link": "https://nextcloud.com/install/#install-clients",
@@ -1565,7 +1565,7 @@
   },
   "nilesoftshell": {
     "choco": "nilesoft-shell",
-    "description": "Windows sag tik baglam menusunu tamamen ozellestirin ve guclendirin.",
+    "description": "Windows sağ tık bağlam menüsünü tamamen özelleştirin ve güçlendirin.",
     "winget": "Nilesoft.Shell",
     "content": "Nilesoft Shell",
     "link": "https://nilesoft.org/",
@@ -1575,7 +1575,7 @@
   "nmap": {
     "kaanSelect": true,
     "choco": "nmap",
-    "description": "Ag guvenlik denetimi ve port tarama yazilimi.",
+    "description": "Ağ güvenlik denetimi ve port tarama yazılımı.",
     "winget": "Insecure.Nmap",
     "content": "Nmap",
     "link": "https://nmap.org/",
@@ -1585,7 +1585,7 @@
   "nodejs": {
     "kaanSelect": true,
     "choco": "nodejs",
-    "description": "Chrome V8 motoru uzerinde calisan JavaScript calisma zamani ortami.",
+    "description": "Chrome V8 motoru üzerinde çalışan JavaScript çalışma zamanı ortamı.",
     "winget": "OpenJS.NodeJS",
     "content": "NodeJS",
     "link": "https://nodejs.org/",
@@ -1594,7 +1594,7 @@
   },
   "nodejslts": {
     "choco": "nodejs-lts",
-    "description": "Node.js LTS: sunucu tarafli JavaScript icin uzun donem destekli surum.",
+    "description": "Node.js LTS: sunucu taraflı JavaScript için uzun dönem destekli sürüm.",
     "winget": "OpenJS.NodeJS.LTS",
     "content": "NodeJS LTS",
     "link": "https://nodejs.org/",
@@ -1603,7 +1603,7 @@
   },
   "nomacs": {
     "choco": "nomacs",
-    "description": "Capraz platform, acik kaynakli hafif goruntu goruntuleyici.",
+    "description": "Çapraz platform, açık kaynaklı hafif görüntü görüntüleyici.",
     "winget": "nomacs.nomacs",
     "content": "nomacs",
     "link": "https://nomacs.org/",
@@ -1613,7 +1613,7 @@
   "notepadplusplus": {
     "kaanSelect": true,
     "choco": "notepadplusplus",
-    "description": "Hafif, hizli ve cok dilli metin ve kaynak kod editoru.",
+    "description": "Hafif, hızlı ve çok dilli metin ve kaynak kod editörü.",
     "winget": "Notepad++.Notepad++",
     "content": "Notepad++",
     "link": "https://notepad-plus-plus.org/",
@@ -1623,7 +1623,7 @@
   "notion": {
     "kaanSelect": true,
     "choco": "notion",
-    "description": "Not, wiki, veritabani ve proje yonetimini tek calisma alaninda birlestiren uygulama.",
+    "description": "Not, wiki, veritabanı ve proje yönetimini tek çalışma alanında birleştiren uygulama.",
     "winget": "Notion.Notion",
     "content": "Notion",
     "link": "https://www.notion.so/",
@@ -1632,7 +1632,7 @@
   },
   "ntlite": {
     "choco": "ntlite-free",
-    "description": "Windows kurulum imajina guncelleme ve surucu entegre eden dagitim araci.",
+    "description": "Windows kurulum imajına güncelleme ve sürücü entegre eden dağıtım aracı.",
     "winget": "Nlitesoft.NTLite",
     "content": "NTLite",
     "link": "https://ntlite.com",
@@ -1641,7 +1641,7 @@
   },
   "nuget": {
     "choco": "nuget.commandline",
-    "description": ".NET icin paket yoneticisi; kutuphane paylasimi ve bagimlilik yonetimi.",
+    "description": ".NET için paket yöneticisi; kütüphane paylaşımı ve bağımlılık yönetimi.",
     "winget": "Microsoft.NuGet",
     "content": "NuGet",
     "link": "https://www.nuget.org/",
@@ -1650,7 +1650,7 @@
   },
   "nvclean": {
     "choco": "na",
-    "description": "NVCleanstall: NVIDIA surucu kurulumunu bilesen bazinda ozellestirir.",
+    "description": "NVCleanstall: NVIDIA sürücü kurulumunu bileşen bazında özelleştirir.",
     "winget": "TechPowerUp.NVCleanstall",
     "content": "NVCleanstall",
     "link": "https://www.techpowerup.com/nvcleanstall/",
@@ -1659,7 +1659,7 @@
   },
   "nvidiaapp": {
     "choco": "nvidia-app",
-    "description": "GeForce Experience'in yerini alan modern NVIDIA GPU surucu ve oyun optimizasyon merkezi.",
+    "description": "GeForce Experience'ın yerini alan modern NVIDIA GPU sürücü ve oyun optimizasyon merkezi.",
     "winget": "msstore:XP8CLZL93F5Z4P",
     "content": "NVIDIA App",
     "link": "https://www.nvidia.com/tr-tr/software/nvidia-app/",
@@ -1669,7 +1669,7 @@
   "nvidiaphysx": {
     "kaanSelect": true,
     "choco": "physx",
-    "description": "NVIDIA PhysX sistem yazilimi - oyunlarin fizik motoru icin gereken calisma zamani.",
+    "description": "NVIDIA PhysX sistem yazılımı - oyunların fizik motoru için gereken çalışma zamanı.",
     "winget": "Nvidia.PhysX",
     "content": "NVIDIA PhysX",
     "link": "https://www.nvidia.com/en-us/drivers/physx/physx-9-19-0218-driver/",
@@ -1678,7 +1678,7 @@
   },
   "obsidian": {
     "choco": "obsidian",
-    "description": "Guclu ve genisletilebilir Markdown tabanli kisisel bilgi ve not agi.",
+    "description": "Güçlü ve genişletilebilir Markdown tabanlı kişisel bilgi ve not ağı.",
     "winget": "Obsidian.Obsidian",
     "content": "Obsidian",
     "link": "https://obsidian.md/",
@@ -1688,7 +1688,7 @@
   "obsstudio": {
     "kaanSelect": true,
     "choco": "obs-studio",
-    "description": "Profesyonel canli yayin ve video ekran kayit yazilimi.",
+    "description": "Profesyonel canlı yayın ve video ekran kayıt yazılımı.",
     "winget": "OBSProject.OBSStudio",
     "content": "OBS Studio",
     "link": "https://obsproject.com/",
@@ -1697,7 +1697,7 @@
   },
   "OFGB": {
     "choco": "ofgb",
-    "description": "Windows 11 icindeki cesitli reklam ve onerileri kaldiran grafik arac.",
+    "description": "Windows 11 içindeki çeşitli reklam ve önerileri kaldıran grafik araç.",
     "winget": "xM4ddy.OFGB",
     "content": "OFGB (Oh Frick Go Back)",
     "link": "https://github.com/xM4ddy/OFGB",
@@ -1706,7 +1706,7 @@
   },
   "okular": {
     "choco": "okular",
-    "description": "Cok bicimli, gelismis ozellikli belge goruntuleyici.",
+    "description": "Çok biçimli, gelişmiş özellikli belge görüntüleyici.",
     "winget": "KDE.Okular",
     "content": "Okular",
     "link": "https://okular.kde.org/",
@@ -1716,7 +1716,7 @@
   "onedrive": {
     "kaanSelect": true,
     "choco": "onedrive",
-    "description": "Microsoft bulut depolama ve dosya esitleme istemcisi.",
+    "description": "Microsoft bulut depolama ve dosya eşitleme istemcisi.",
     "winget": "Microsoft.OneDrive",
     "content": "OneDrive",
     "link": "https://onedrive.live.com/",
@@ -1725,7 +1725,7 @@
   },
   "onlyoffice": {
     "choco": "onlyoffice",
-    "description": "Belge duzenleme ve isbirligi icin kapsamli masaustu ofis paketi.",
+    "description": "Belge düzenleme ve iş birliği için kapsamlı masaüstü ofis paketi.",
     "winget": "ONLYOFFICE.DesktopEditors",
     "content": "ONLYOFFICE Desktop",
     "link": "https://www.onlyoffice.com/desktop.aspx",
@@ -1734,7 +1734,7 @@
   },
   "OPAutoClicker": {
     "choco": "autoclicker",
-    "description": "Sabit veya imlec konumunda calisan iki modlu otomatik tiklayici.",
+    "description": "Sabit veya imleç konumunda çalışan iki modlu otomatik tıklayıcı.",
     "winget": "OPAutoClicker.OPAutoClicker",
     "content": "OPAutoClicker",
     "link": "https://www.opautoclicker.com",
@@ -1744,7 +1744,7 @@
   "openal": {
     "kaanSelect": true,
     "choco": "openal",
-    "description": "Oyunlar icin 3D uzamsal ses calisma zamani kutuphanesi.",
+    "description": "Oyunlar için 3D uzamsal ses çalışma zamanı kütüphanesi.",
     "winget": "CreativeTechnology.OpenAL",
     "content": "OpenAL 3D Audio",
     "link": "https://openal.org/",
@@ -1753,7 +1753,7 @@
   },
   "openrgb": {
     "choco": "openrgb",
-    "description": "Uretici bagimsiz RGB aydinlatma kontrol ve esitleme yazilimi.",
+    "description": "Üretici bağımsız RGB aydınlatma kontrol ve eşitleme yazılımı.",
     "winget": "OpenRGB.OpenRGB",
     "content": "OpenRGB",
     "link": "https://openrgb.org/",
@@ -1762,7 +1762,7 @@
   },
   "openvpn": {
     "choco": "openvpn-connect",
-    "description": "Resmi OpenVPN istemci yazilimi.",
+    "description": "Resmi OpenVPN istemci yazılımı.",
     "winget": "OpenVPNTechnologies.OpenVPNConnect",
     "content": "OpenVPN Connect",
     "link": "https://openvpn.net/",
@@ -1772,7 +1772,7 @@
   "operagx": {
     "kaanSelect": true,
     "choco": "opera-gx",
-    "description": "Oyuncular icin ozel CPU, RAM ve Ag sinirlayicili tarayici.",
+    "description": "Oyuncular için özel CPU, RAM ve ağ sınırlayıcılı tarayıcı.",
     "winget": "Opera.OperaGX",
     "content": "Opera GX",
     "link": "https://www.opera.com/gx",
@@ -1781,7 +1781,7 @@
   },
   "Overwolf": {
     "choco": "na",
-    "description": "Birden fazla oyunda mod ve mod paketlerini yoneten masaustu uygulamasi (Overwolf tabanli).",
+    "description": "Birden fazla oyunda mod ve mod paketlerini yöneten masaüstü uygulaması (Overwolf tabanlı).",
     "winget": "Overwolf.CurseForge",
     "content": "CurseForge",
     "link": "https://www.overwolf.com/app/overwolf-curseforge",
@@ -1790,7 +1790,7 @@
   },
   "OVirtualBox": {
     "choco": "virtualbox",
-    "description": "Oracle VirtualBox: ucretsiz ve acik kaynakli sanallastirma yazilimi.",
+    "description": "Oracle VirtualBox: ücretsiz ve açık kaynaklı sanallaştırma yazılımı.",
     "winget": "Oracle.VirtualBox",
     "content": "Oracle VirtualBox",
     "link": "https://www.virtualbox.org/",
@@ -1799,7 +1799,7 @@
   },
   "owaspzap": {
     "choco": "zap",
-    "description": "Acik kaynakli web uygulama guvenlik tarayicisi.",
+    "description": "Açık kaynaklı web uygulama güvenlik tarayıcısı.",
     "winget": "ZAP.ZAP",
     "content": "OWASP ZAP",
     "link": "https://www.zaproxy.org/",
@@ -1808,7 +1808,7 @@
   },
   "paintdotnet": {
     "choco": "paint.net",
-    "description": "Katman destekli, hafif goruntu duzenleyici.",
+    "description": "Katman destekli, hafif görüntü düzenleyici.",
     "winget": "dotPDN.PaintDotNet",
     "content": "Paint.NET",
     "link": "https://www.getpaint.net/",
@@ -1817,7 +1817,7 @@
   },
   "parsec": {
     "choco": "parsec",
-    "description": "Dusuk gecikmeli, yuksek kaliteli uzak masaustu ve oyun paylasim uygulamasi.",
+    "description": "Düşük gecikmeli, yüksek kaliteli uzak masaüstü ve oyun paylaşım uygulaması.",
     "winget": "Parsec.Parsec",
     "content": "Parsec",
     "link": "https://parsec.app/",
@@ -1827,7 +1827,7 @@
   "pawnio": {
     "kaanSelect": true,
     "choco": "na",
-    "description": "PawnIO - imzali, kum havuzlu cekirdek surucusu; HWiNFO gibi araclarin sensor okumasini guvenli yapar.",
+    "description": "PawnIO - imzalı, kum havuzlu çekirdek sürücüsü; HWiNFO gibi araçların sensör okumasını güvenli yapar.",
     "winget": "namazso.PawnIO",
     "content": "PawnIO",
     "link": "https://pawnio.eu/",
@@ -1836,7 +1836,7 @@
   },
   "pdf-xchange": {
     "choco": "pdfxchangeeditor",
-    "description": "PDF olusturma, goruntuleme, duzenleme ve aciklama ekleme yazilim paketi.",
+    "description": "PDF oluşturma, görüntüleme, düzenleme ve açıklama ekleme yazılım paketi.",
     "winget": "TrackerSoftware.PDF-XChangeEditor",
     "content": "PDF-XChange Editor",
     "link": "https://www.pdf-xchange.com/",
@@ -1846,7 +1846,7 @@
   "pdf24creator": {
     "kaanSelect": true,
     "choco": "pdf24",
-    "description": "Ucretsiz ve kullanimi kolay PDF olusturma ve donusturme araclari.",
+    "description": "Ücretsiz ve kullanımı kolay PDF oluşturma ve dönüştürme araçları.",
     "winget": "geeksoftwareGmbH.PDF24Creator",
     "content": "PDF24 Creator",
     "link": "https://tools.pdf24.org/en/creator",
@@ -1855,7 +1855,7 @@
   },
   "pdfgear": {
     "choco": "pdfgear",
-    "description": "Tam ozellikli, ucretsiz PDF yonetim ve duzenleme yazilimi.",
+    "description": "Tam özellikli, ücretsiz PDF yönetim ve düzenleme yazılımı.",
     "winget": "PDFgear.PDFgear",
     "content": "PDFgear",
     "link": "https://www.pdfgear.com/",
@@ -1864,7 +1864,7 @@
   },
   "pdfsam": {
     "choco": "pdfsam",
-    "description": "PDF dosyalarini bolme, birlestirme ve dondurme icin acik kaynakli arac.",
+    "description": "PDF dosyalarını bölme, birleştirme ve döndürme için açık kaynaklı araç.",
     "winget": "PDFsam.PDFsam",
     "content": "PDFsam Basic",
     "link": "https://pdfsam.org/",
@@ -1873,7 +1873,7 @@
   },
   "peazip": {
     "choco": "peazip",
-    "description": "200+ arsiv formatini destekleyen acik kaynakli arsivleyici.",
+    "description": "200+ arşiv formatını destekleyen açık kaynaklı arşivleyici.",
     "winget": "Giorgiotani.Peazip",
     "content": "PeaZip",
     "link": "https://peazip.github.io/",
@@ -1882,7 +1882,7 @@
   },
   "playnite": {
     "choco": "playnite",
-    "description": "Steam, Epic, GOG ve digerlerini tek kutuphanede birlestiren acik kaynakli oyun baslatici.",
+    "description": "Steam, Epic, GOG ve diğerlerini tek kütüphanede birleştiren açık kaynaklı oyun başlatıcı.",
     "winget": "Playnite.Playnite",
     "content": "Playnite",
     "link": "https://playnite.link/",
@@ -1891,7 +1891,7 @@
   },
   "plex": {
     "choco": "plexmediaserver",
-    "description": "Plex Media Server: medya kutuphanenizi duzenleyip cihazlara yayinlar.",
+    "description": "Plex Media Server: medya kütüphanenizi düzenleyip cihazlara yayınlar.",
     "winget": "Plex.PlexMediaServer",
     "content": "Plex Media Server",
     "link": "https://www.plex.tv/your-media/",
@@ -1900,7 +1900,7 @@
   },
   "plexdesktop": {
     "choco": "plex",
-    "description": "Plex Media Server icin Windows masaustu on yuzu.",
+    "description": "Plex Media Server için Windows masaüstü ön yüzü.",
     "winget": "Plex.Plex",
     "content": "Plex Desktop",
     "link": "https://www.plex.tv",
@@ -1909,7 +1909,7 @@
   },
   "pnpm": {
     "choco": "na",
-    "description": "Disk alanini verimli kullanan hizli JavaScript paket yoneticisi.",
+    "description": "Disk alanını verimli kullanan hızlı JavaScript paket yöneticisi.",
     "winget": "pnpm.pnpm",
     "content": "pnpm",
     "link": "https://pnpm.io/",
@@ -1918,7 +1918,7 @@
   },
   "podmandesktop": {
     "choco": "podman-desktop",
-    "description": "Daemonsuz konteyner yonetimi - Docker Desktop alternatifi.",
+    "description": "Daemonsuz konteyner yönetimi - Docker Desktop alternatifi.",
     "winget": "RedHat.Podman-Desktop",
     "content": "Podman Desktop",
     "link": "https://podman-desktop.io/",
@@ -1927,7 +1927,7 @@
   },
   "policyplus": {
     "choco": "na",
-    "description": "Tum Windows surumlerinde calisan gelismis Yerel Grup Ilkesi duzenleyicisi.",
+    "description": "Tüm Windows sürümlerinde çalışan gelişmiş Yerel Grup İlkesi düzenleyicisi.",
     "winget": "Fleex255.PolicyPlus",
     "content": "Policy Plus",
     "link": "https://github.com/Fleex255/PolicyPlus",
@@ -1937,7 +1937,7 @@
   "posh": {
     "kaanSelect": true,
     "choco": "oh-my-posh",
-    "description": "Oh My Posh: her kabuk icin capraz platform komut istemi tema motoru.",
+    "description": "Oh My Posh: her kabuk için çapraz platform komut istemi tema motoru.",
     "winget": "JanDeDobbeleer.OhMyPosh",
     "content": "Oh My Posh (Prompt)",
     "link": "https://ohmyposh.dev/",
@@ -1947,7 +1947,7 @@
   "postman": {
     "kaanSelect": true,
     "choco": "postman",
-    "description": "API tasarimi, testi ve gelistirme platformu.",
+    "description": "API tasarımı, testi ve geliştirme platformu.",
     "winget": "Postman.Postman",
     "content": "Postman",
     "link": "https://www.postman.com/",
@@ -1956,7 +1956,7 @@
   },
   "potplayer": {
     "choco": "potplayer",
-    "description": "Genis codec destegi ve ince ayarlariyla medya oynatici.",
+    "description": "Geniş codec desteği ve ince ayarlarıyla medya oynatıcı.",
     "winget": "Daum.PotPlayer",
     "content": "PotPlayer",
     "link": "https://potplayer.daum.net/",
@@ -1966,7 +1966,7 @@
   "powershell7": {
     "kaanSelect": true,
     "choco": "powershell-core",
-    "description": "Capraz platform modern PowerShell komut satiri ve betik motoru.",
+    "description": "Çapraz platform modern PowerShell komut satırı ve betik motoru.",
     "winget": "Microsoft.PowerShell",
     "content": "PowerShell 7 (pwsh)",
     "link": "https://github.com/powershell/powershell",
@@ -1976,7 +1976,7 @@
   "powertoys": {
     "kaanSelect": true,
     "choco": "powertoys",
-    "description": "Windows verimliligini katlayan FancyZones, Text Extractor vb. gelismis araclar seti.",
+    "description": "Windows verimliliğini katlayan FancyZones, Text Extractor vb. gelişmiş araçlar seti.",
     "winget": "Microsoft.PowerToys",
     "content": "Microsoft PowerToys",
     "link": "https://github.com/microsoft/PowerToys",
@@ -1985,7 +1985,7 @@
   },
   "prime95": {
     "choco": "prime95",
-    "description": "CPU ve RAM maksimum yuk kararlilik testi.",
+    "description": "CPU ve RAM maksimum yük kararlılık testi.",
     "winget": "Mersenne.Prime95",
     "content": "Prime95",
     "link": "https://www.mersenne.org/download/",
@@ -1994,7 +1994,7 @@
   },
   "prismlauncher": {
     "choco": "prismlauncher",
-    "description": "Coklu ornek ve mod yonetimi destekleyen acik kaynakli Minecraft baslatici.",
+    "description": "Çoklu örnek ve mod yönetimi destekleyen açık kaynaklı Minecraft başlatıcı.",
     "winget": "PrismLauncher.PrismLauncher",
     "content": "Prism Launcher",
     "link": "https://prismlauncher.org/",
@@ -2003,7 +2003,7 @@
   },
   "processexplorer": {
     "choco": "procexp",
-    "description": "Sysinternals: gelismis gorev yoneticisi ve surec/tanitici izleyici.",
+    "description": "Sysinternals: gelişmiş görev yöneticisi ve süreç/tanıtıcı izleyici.",
     "winget": "Microsoft.Sysinternals.ProcessExplorer",
     "content": "Process Explorer",
     "link": "https://learn.microsoft.com/sysinternals/downloads/process-explorer",
@@ -2012,7 +2012,7 @@
   },
   "processlasso": {
     "choco": "plasso",
-    "description": "Surec onceliklerini otomatiklestirerek sistem tepkiselligini artiran optimizasyon araci.",
+    "description": "Süreç önceliklerini otomatikleştirerek sistem tepkiselliğini artıran optimizasyon aracı.",
     "winget": "BitSum.ProcessLasso",
     "content": "Process Lasso",
     "link": "https://bitsum.com/",
@@ -2021,7 +2021,7 @@
   },
   "processmonitor": {
     "choco": "procmon",
-    "description": "Sysinternals: dosya, registry ve surec etkinligini gercek zamanli izler.",
+    "description": "Sysinternals: dosya, kayıt defteri ve süreç etkinliğini gerçek zamanlı izler.",
     "winget": "Microsoft.Sysinternals.ProcessMonitor",
     "content": "Process Monitor",
     "link": "https://docs.microsoft.com/en-us/sysinternals/downloads/procmon",
@@ -2031,7 +2031,7 @@
   "procs": {
     "kaanSelect": true,
     "choco": "procs",
-    "description": "Rust ile yazilmis modern ve renkli surec izleyici (ps alternatifi).",
+    "description": "Rust ile yazılmış modern ve renkli süreç izleyici (ps alternatifi).",
     "winget": "dalance.procs",
     "content": "procs (Modern PS)",
     "link": "https://github.com/dalance/procs",
@@ -2040,7 +2040,7 @@
   },
   "protonauth": {
     "choco": "protonauth",
-    "description": "Proton iki asamali dogrulama kodlarini guvenle esitleyip yedekler.",
+    "description": "Proton iki aşamalı doğrulama kodlarını güvenle eşitleyip yedekler.",
     "winget": "Proton.ProtonAuthenticator",
     "content": "Proton Authenticator",
     "link": "https://proton.me/authenticator",
@@ -2050,7 +2050,7 @@
   "protondrive": {
     "kaanSelect": true,
     "choco": "protondrive",
-    "description": "Uctan uca sifreli guvenli bulut depolama istemcisi.",
+    "description": "Uçtan uca şifreli güvenli bulut depolama istemcisi.",
     "winget": "Proton.ProtonDrive",
     "content": "Proton Drive",
     "link": "https://proton.me/drive",
@@ -2060,7 +2060,7 @@
   "protonmail": {
     "kaanSelect": true,
     "choco": "protonmail",
-    "description": "Uctan uca sifreli ve gizlilik odakli e-posta istemcisi.",
+    "description": "Uçtan uca şifreli ve gizlilik odaklı e-posta istemcisi.",
     "winget": "Proton.ProtonMail",
     "content": "Proton Mail Bridge / App",
     "link": "https://proton.me/mail",
@@ -2070,7 +2070,7 @@
   "protonpass": {
     "kaanSelect": true,
     "choco": "protonpass",
-    "description": "Sifreli parola ve kimlik yonetim uygulamasi.",
+    "description": "Şifreli parola ve kimlik yönetim uygulaması.",
     "winget": "Proton.ProtonPass",
     "content": "Proton Pass",
     "link": "https://proton.me/pass",
@@ -2080,7 +2080,7 @@
   "protonvpn": {
     "kaanSelect": true,
     "choco": "protonvpn",
-    "description": "Isvicre merkezli, gizlilik odakli guvenli VPN istemcisi.",
+    "description": "İsviçre merkezli, gizlilik odaklı güvenli VPN istemcisi.",
     "winget": "Proton.ProtonVPN",
     "content": "Proton VPN",
     "link": "https://protonvpn.com/",
@@ -2098,7 +2098,7 @@
   },
   "python3": {
     "choco": "python",
-    "description": "Web, veri analizi ve yapay zeka icin cok amacli programlama dili.",
+    "description": "Web, veri analizi ve yapay zeka için çok amaçlı programlama dili.",
     "winget": "Python.Python.3.14",
     "content": "Python3",
     "link": "https://www.python.org/",
@@ -2107,7 +2107,7 @@
   },
   "python312": {
     "choco": "na",
-    "description": "Populer nesne yonelimli, yuksek seviyeli programlama dili.",
+    "description": "Popüler nesne yönelimli, yüksek seviyeli programlama dili.",
     "winget": "Python.Python.3.12",
     "content": "Python 3.12",
     "link": "https://www.python.org/",
@@ -2117,7 +2117,7 @@
   "python313": {
     "kaanSelect": true,
     "choco": "python313",
-    "description": "Python 3.13 - cok sayida arac ve betigin bagimli oldugu uzun sureli kararli surum.",
+    "description": "Python 3.13 - çok sayıda araç ve betiğin bağımlı olduğu uzun süreli kararlı sürüm.",
     "winget": "Python.Python.3.13",
     "content": "Python 3.13",
     "link": "https://www.python.org/",
@@ -2127,7 +2127,7 @@
   "qbittorrent": {
     "kaanSelect": true,
     "choco": "qbittorrent",
-    "description": "Reklamsiz, hafif ve acik kaynakli BitTorrent istemcisi.",
+    "description": "Reklamsız, hafif ve açık kaynaklı BitTorrent istemcisi.",
     "winget": "qBittorrent.qBittorrent",
     "content": "qBittorrent",
     "link": "https://www.qbittorrent.org/",
@@ -2137,7 +2137,7 @@
   "abdownloadmanager": {
     "category": "Utilities",
     "content": "AB Download Manager",
-    "description": "IDM'nin modern acik kaynakli alternatifi; cok kanalli segment indirme ve tarayici entegrasyonu sunar.",
+    "description": "IDM'nin modern açık kaynaklı alternatifi; çok kanallı segment indirme ve tarayıcı entegrasyonu sunar.",
     "winget": "amir1376.ABDownloadManager",
     "choco": "ab-download-manager",
     "scoop": "",
@@ -2146,7 +2146,7 @@
   },
   "motrix": {
     "choco": "motrix",
-    "description": "Acik kaynakli, cok protokollu indirme yoneticisi (HTTP, FTP, BitTorrent, Magnet).",
+    "description": "Açık kaynaklı, çok protokollü indirme yöneticisi (HTTP, FTP, BitTorrent, Magnet).",
     "winget": "agalwood.Motrix",
     "content": "Motrix",
     "link": "https://motrix.app/",
@@ -2155,7 +2155,7 @@
   },
   "qbittorrentenhanced": {
     "choco": "na",
-    "description": "Leecher ve hileci istemcileri otomatik engelleyen gelismis qBittorrent surumu.",
+    "description": "Leecher ve hileci istemcileri otomatik engelleyen gelişmiş qBittorrent sürümü.",
     "winget": "c0re100.qBittorrent-Enhanced-Edition",
     "content": "qBittorrent Enhanced Edition",
     "link": "https://github.com/c0re100/qBittorrent-Enhanced-Edition",
@@ -2164,7 +2164,7 @@
   },
   "qownnotes": {
     "choco": "qownnotes",
-    "description": "Nextcloud/ownCloud entegrasyonlu acik kaynakli not tutma uygulamasi.",
+    "description": "Nextcloud/ownCloud entegrasyonlu açık kaynaklı not tutma uygulaması.",
     "winget": "pbek.QOwnNotes",
     "content": "QOwnNotes",
     "link": "https://www.qownnotes.org/",
@@ -2173,7 +2173,7 @@
   },
   "qtox": {
     "choco": "qtox",
-    "description": "Gizlilik ve guvenlik odakli, merkeziyetsiz acik kaynakli mesajlasma uygulamasi.",
+    "description": "Gizlilik ve güvenlik odaklı, merkeziyetsiz açık kaynaklı mesajlaşma uygulaması.",
     "winget": "Tox.qTox",
     "content": "QTox",
     "link": "https://qtox.github.io/",
@@ -2182,7 +2182,7 @@
   },
   "quicklook": {
     "choco": "quicklook",
-    "description": "Bosluk tusuyla aninda dosya onizleme.",
+    "description": "Boşluk tuşuyla anında dosya önizleme.",
     "winget": "QL-Win.QuickLook",
     "content": "QuickLook",
     "link": "https://github.com/QL-Win/QuickLook",
@@ -2191,7 +2191,7 @@
   },
   "rdcman": {
     "choco": "rdcman",
-    "description": "Sysinternals: coklu uzak masaustu baglantilarini tek yerden yonetir.",
+    "description": "Sysinternals: çoklu uzak masaüstü bağlantılarını tek yerden yönetir.",
     "winget": "Microsoft.Sysinternals.RDCMan",
     "content": "RDCMan",
     "link": "https://learn.microsoft.com/en-us/sysinternals/downloads/rdcman",
@@ -2201,7 +2201,7 @@
   "revo": {
     "kaanSelect": true,
     "choco": "revo-uninstaller",
-    "description": "Program kaldirma sonrasi artik dosya ve registry kayitlarini temizler.",
+    "description": "Program kaldırma sonrası artık dosya ve kayıt defteri kayıtlarını temizler.",
     "winget": "RevoUninstaller.RevoUninstaller",
     "content": "Revo Uninstaller",
     "link": "https://www.revouninstaller.com/",
@@ -2211,7 +2211,7 @@
   "ripgrep": {
     "kaanSelect": true,
     "choco": "ripgrep",
-    "description": "Metin icinde regex ile isik hizinda arama araci.",
+    "description": "Metin içinde regex ile ışık hızında arama aracı.",
     "winget": "BurntSushi.ripgrep.MSVC",
     "content": "Ripgrep (rg)",
     "link": "https://github.com/BurntSushi/ripgrep",
@@ -2220,7 +2220,7 @@
   },
   "roblox": {
     "choco": "na",
-    "description": "Kullanicilarin oyun olusturup oynayabildigi platform ve oyun motoru.",
+    "description": "Kullanıcıların oyun oluşturup oynayabildiği platform ve oyun motoru.",
     "winget": "Roblox.Roblox",
     "content": "Roblox",
     "link": "https://www.roblox.com/",
@@ -2230,7 +2230,7 @@
   "rtss": {
     "kaanSelect": true,
     "choco": "rivatuner-statistics-server",
-    "description": "RivaTuner Statistics Server - kare siniri, kare suresi olcumu ve oyun ici gosterge katmani.",
+    "description": "RivaTuner Statistics Server - kare sınırı, kare süresi ölçümü ve oyun içi gösterge katmanı.",
     "winget": "Guru3D.RTSS",
     "content": "RivaTuner Statistics Server",
     "link": "https://www.guru3d.com/download/rtss-rivatuner-statistics-server-download/",
@@ -2239,7 +2239,7 @@
   },
   "Ruby": {
     "choco": "ruby",
-    "description": "MSYS2 kurulumuyla birlikte gelen Ruby dili calisma ortami.",
+    "description": "MSYS2 kurulumuyla birlikte gelen Ruby dili çalışma ortamı.",
     "winget": "RubyInstallerTeam.Ruby.4.0",
     "content": "Ruby",
     "link": "https://rubyinstaller.org/",
@@ -2248,7 +2248,7 @@
   },
   "rufus": {
     "choco": "rufus",
-    "description": "Onyuklemeli USB surucu olusturma araci (Windows/Linux ISO).",
+    "description": "Önyüklemeli USB sürücü oluşturma aracı (Windows/Linux ISO).",
     "winget": "Rufus.Rufus",
     "content": "Rufus",
     "link": "https://rufus.ie/",
@@ -2257,7 +2257,7 @@
   },
   "rustdesk": {
     "choco": "rustdesk",
-    "description": "Acik kaynakli, kendi sunucunuzda barindirabileceginiz uzaktan masaustu araci.",
+    "description": "Açık kaynaklı, kendi sunucunuzda barındırabileceğiniz uzaktan masaüstü aracı.",
     "winget": "RustDesk.RustDesk",
     "content": "RustDesk (Remote Desktop)",
     "link": "https://rustdesk.com/",
@@ -2266,7 +2266,7 @@
   },
   "rustlang": {
     "choco": "rust",
-    "description": "Bellek guvenligi ve performans odakli sistem programlama dili.",
+    "description": "Bellek güvenliği ve performans odaklı sistem programlama dili.",
     "winget": "Rustlang.Rust.MSVC",
     "content": "Rust",
     "link": "https://www.rust-lang.org/",
@@ -2275,7 +2275,7 @@
   },
   "rustup": {
     "choco": "rustup.install",
-    "description": "Guvenli, hizli ve eszamanli sistem programlama dili yukleyicisi.",
+    "description": "Güvenli, hızlı ve eşzamanlı sistem programlama dili yükleyicisi.",
     "winget": "Rustlang.Rustup",
     "content": "Rust (rustup)",
     "link": "https://rustup.rs/",
@@ -2284,7 +2284,7 @@
   },
   "screentogif": {
     "choco": "screentogif",
-    "description": "Ekran, web kamerasi ve cizim tahtasini dogrudan GIF formatinda kaydeden arac.",
+    "description": "Ekran, web kamerası ve çizim tahtasını doğrudan GIF formatında kaydeden araç.",
     "winget": "NickeManarin.ScreenToGif",
     "content": "ScreenToGif",
     "link": "https://www.screentogif.com/",
@@ -2293,7 +2293,7 @@
   },
   "sdio": {
     "choco": "sdio",
-    "description": "Snappy Driver Installer Origin: genis veritabanli acik kaynakli surucu guncelleyici.",
+    "description": "Snappy Driver Installer Origin: geniş veritabanlı açık kaynaklı sürücü güncelleyici.",
     "winget": "GlennDelahoy.SnappyDriverInstallerOrigin",
     "content": "Snappy Driver Installer Origin",
     "link": "https://www.glenn.delahoy.com/snappy-driver-installer-origin/",
@@ -2302,7 +2302,7 @@
   },
   "sharex": {
     "choco": "sharex",
-    "description": "Ekran goruntusu alma, OCR, ekran kaydi ve aninda paylasma araci.",
+    "description": "Ekran görüntüsü alma, OCR, ekran kaydı ve anında paylaşma aracı.",
     "winget": "ShareX.ShareX",
     "content": "ShareX",
     "link": "https://getsharex.com/",
@@ -2311,7 +2311,7 @@
   },
   "signal": {
     "choco": "signal",
-    "description": "Uctan uca sifreli en guvenli ve gizli anlik mesajlasma uygulamasi.",
+    "description": "Uçtan uca şifreli en güvenli ve gizli anlık mesajlaşma uygulaması.",
     "winget": "OpenWhisperSystems.Signal",
     "content": "Signal Desktop",
     "link": "https://signal.org/",
@@ -2320,7 +2320,7 @@
   },
   "signalrgb": {
     "choco": "na",
-    "description": "Farkli markalardaki RGB cihazlari tek uygulamadan kontrol edip esitler.",
+    "description": "Farklı markalardaki RGB cihazları tek uygulamadan kontrol edip eşitler.",
     "winget": "WhirlwindFX.SignalRgb",
     "content": "SignalRGB",
     "link": "https://www.signalrgb.com/",
@@ -2329,7 +2329,7 @@
   },
   "simplenote": {
     "choco": "simplenote",
-    "description": "Not, liste ve fikirleri hizlica kaydetmek icin sade not uygulamasi.",
+    "description": "Not, liste ve fikirleri hızlıca kaydetmek için sade not uygulaması.",
     "winget": "Automattic.Simplenote",
     "content": "Simplenote",
     "link": "https://simplenote.com/",
@@ -2338,7 +2338,7 @@
   },
   "simplewall": {
     "choco": "simplewall",
-    "description": "Uygulama bazinda ag erisimini denetleyen acik kaynakli guvenlik duvari.",
+    "description": "Uygulama bazında ağ erişimini denetleyen açık kaynaklı güvenlik duvarı.",
     "winget": "Henry++.simplewall",
     "content": "Simplewall",
     "link": "https://github.com/henrypp/simplewall",
@@ -2347,7 +2347,7 @@
   },
   "slack": {
     "choco": "slack",
-    "description": "Ekip iletisimi ve proje isbirligi platformu.",
+    "description": "Ekip iletişimi ve proje iş birliği platformu.",
     "winget": "SlackTechnologies.Slack",
     "content": "Slack",
     "link": "https://slack.com/",
@@ -2356,7 +2356,7 @@
   },
   "sniffnet": {
     "choco": "na",
-    "description": "Modern gorsel ag trafigi izleyicisi.",
+    "description": "Modern görsel ağ trafiği izleyicisi.",
     "winget": "GyulyVGC.Sniffnet",
     "content": "Sniffnet",
     "link": "https://sniffnet.net/",
@@ -2366,7 +2366,7 @@
   "speedtestcli": {
     "kaanSelect": true,
     "choco": "speedtest",
-    "description": "Ookla resmi internet hiz ve gecikme olcum CLI araci.",
+    "description": "Ookla resmi internet hız ve gecikme ölçüm CLI aracı.",
     "winget": "Ookla.Speedtest.CLI",
     "content": "Speedtest CLI",
     "link": "https://www.speedtest.net/apps/cli",
@@ -2376,7 +2376,7 @@
   "spotify": {
     "category": "Multimedia Tools",
     "content": "Spotify",
-    "description": "Milyonlarca sarki ve podcast yayinlayan resmi dijital muzik platformu.",
+    "description": "Milyonlarca şarkı ve podcast yayınlayan resmi dijital müzik platformu.",
     "winget": "Spotify.Spotify",
     "choco": "spotify",
     "foss": false,
@@ -2385,7 +2385,7 @@
   "starship": {
     "kaanSelect": true,
     "choco": "starship",
-    "description": "Tum kabuklar icin ultra hizli, minimal ve ozellestirilebilir prompt.",
+    "description": "Tüm kabuklar için ultra hızlı, minimal ve özelleştirilebilir prompt.",
     "winget": "Starship.Starship",
     "content": "Starship Prompt",
     "link": "https://starship.rs/",
@@ -2394,7 +2394,7 @@
   },
   "startallback": {
     "choco": "StartAllBack",
-    "description": "Windows gorev cubugu, Baslat menusu ve Dosya Gezgini davranisini eski duzene dondurur.",
+    "description": "Windows görev çubuğu, Başlat menüsü ve Dosya Gezgini davranışını eski düzene döndürür.",
     "winget": "StartIsBack.StartAllBack",
     "content": "StartAllBack",
     "link": "https://www.startallback.com/",
@@ -2404,7 +2404,7 @@
   "steam": {
     "kaanSelect": true,
     "choco": "steam-client",
-    "description": "Valve dijital oyun magaza istemcisi ve topluluk platformu.",
+    "description": "Valve dijital oyun mağaza istemcisi ve topluluk platformu.",
     "winget": "Valve.Steam",
     "content": "Steam",
     "link": "https://store.steampowered.com/",
@@ -2413,7 +2413,7 @@
   },
   "sublimetext": {
     "choco": "sublimetext4",
-    "description": "Kod, isaretleme ve metin icin hizli ve gelismis metin duzenleyici.",
+    "description": "Kod, işaretleme ve metin için hızlı ve gelişmiş metin düzenleyici.",
     "winget": "SublimeHQ.SublimeText.4",
     "content": "Sublime Text",
     "link": "https://www.sublimetext.com/",
@@ -2422,7 +2422,7 @@
   },
   "sumatrapdf": {
     "choco": "sumatrapdf",
-    "description": "Inanilmaz hafif, sade ve isik hizinda calisan PDF/EPUB okuyucu.",
+    "description": "İnanılmaz hafif, sade ve ışık hızında çalışan PDF/EPUB okuyucu.",
     "winget": "SumatraPDF.SumatraPDF",
     "content": "Sumatra PDF",
     "link": "https://www.sumatrapdfreader.org/",
@@ -2431,7 +2431,7 @@
   },
   "sunshine": {
     "choco": "sunshine",
-    "description": "Moonlight icin dusuk gecikmeli acik kaynakli oyun yayin sunucusu.",
+    "description": "Moonlight için düşük gecikmeli açık kaynaklı oyun yayın sunucusu.",
     "winget": "LizardByte.Sunshine",
     "content": "Sunshine (Game Stream Server)",
     "link": "https://app.lizardbyte.dev/Sunshine/",
@@ -2440,7 +2440,7 @@
   },
   "sysinternals": {
     "choco": "sysinternals",
-    "description": "Microsoft Sysinternals ileri seviye sistem yonetim ve teshis araclari.",
+    "description": "Microsoft Sysinternals ileri seviye sistem yönetim ve teşhis araçları.",
     "winget": "Microsoft.Sysinternals.Suite",
     "content": "Sysinternals Suite",
     "link": "https://learn.microsoft.com/sysinternals/",
@@ -2450,7 +2450,7 @@
   "systeminformer": {
     "category": "Pro Tools",
     "content": "System Informer (Process Hacker 3)",
-    "description": "Windows sureclerini, DLL modullerini, bellek bloklarini ve ag baglantilarini inceleyen guclu sistem araci.",
+    "description": "Windows süreçlerini, DLL modüllerini, bellek bloklarını ve ağ bağlantılarını inceleyen güçlü sistem aracı.",
     "winget": "Winsiderss.SystemInformer",
     "choco": "systeminformer",
     "foss": true,
@@ -2458,7 +2458,7 @@
   },
   "tailscale": {
     "choco": "tailscale",
-    "description": "Cihazlarinizi tek bir guvenli WireGuard mesh aginda birlestirin.",
+    "description": "Cihazlarınızı tek bir güvenli WireGuard mesh ağında birleştirin.",
     "winget": "Tailscale.Tailscale",
     "content": "Tailscale Mesh VPN",
     "link": "https://tailscale.com/",
@@ -2467,7 +2467,7 @@
   },
   "tcpview": {
     "choco": "tcpview",
-    "description": "Sysinternals: tum TCP ve UDP baglantilarini ayrintili olarak listeler.",
+    "description": "Sysinternals: tüm TCP ve UDP bağlantılarını ayrıntılı olarak listeler.",
     "winget": "Microsoft.Sysinternals.TCPView",
     "content": "TCPView",
     "link": "https://docs.microsoft.com/en-us/sysinternals/downloads/tcpview",
@@ -2476,7 +2476,7 @@
   },
   "teams": {
     "choco": "microsoft-teams",
-    "description": "Ekip calismasi, toplanti ve video konferans platformu.",
+    "description": "Ekip çalışması, toplantı ve video konferans platformu.",
     "winget": "Microsoft.Teams",
     "content": "Microsoft Teams",
     "link": "https://www.microsoft.com/teams",
@@ -2485,7 +2485,7 @@
   },
   "teamspeak3": {
     "choco": "teamspeak",
-    "description": "Ekip ici dusuk gecikmeli sesli iletisim istemcisi (surum 3).",
+    "description": "Ekip içi düşük gecikmeli sesli iletişim istemcisi (sürüm 3).",
     "winget": "TeamSpeakSystems.TeamSpeakClient",
     "content": "TeamSpeak 3",
     "link": "https://www.teamspeak.com/",
@@ -2494,7 +2494,7 @@
   },
   "teamspeak6": {
     "choco": "na",
-    "description": "Ekip ici dusuk gecikmeli sesli iletisim istemcisi (surum 6).",
+    "description": "Ekip içi düşük gecikmeli sesli iletişim istemcisi (sürüm 6).",
     "winget": "TeamSpeakSystems.TeamSpeakClient.Beta.6",
     "content": "TeamSpeak 6",
     "link": "https://www.teamspeak.com/",
@@ -2503,7 +2503,7 @@
   },
   "teamviewer": {
     "choco": "teamviewer",
-    "description": "Uzaktan masaustu destek ve erisim istemcisi.",
+    "description": "Uzaktan masaüstü destek ve erişim istemcisi.",
     "winget": "TeamViewer.TeamViewer",
     "content": "TeamViewer",
     "link": "https://www.teamviewer.com/",
@@ -2513,7 +2513,7 @@
   "telegram": {
     "kaanSelect": true,
     "choco": "telegram",
-    "description": "Hizli, guvenli ve bulut tabanli anlik mesajlasma uygulamasi.",
+    "description": "Hızlı, güvenli ve bulut tabanlı anlık mesajlaşma uygulaması.",
     "winget": "Telegram.TelegramDesktop",
     "content": "Telegram Desktop",
     "link": "https://desktop.telegram.org/",
@@ -2522,7 +2522,7 @@
   },
   "temurin21jdk": {
     "choco": "temurin21jdk",
-    "description": "Kurumsal duzeyde acik kaynakli Java gelistirme kiti (JDK).",
+    "description": "Kurumsal düzeyde açık kaynaklı Java geliştirme kiti (JDK).",
     "winget": "EclipseAdoptium.Temurin.21.JDK",
     "content": "Eclipse Temurin JDK 21 (LTS)",
     "link": "https://adoptium.net/",
@@ -2531,7 +2531,7 @@
   },
   "tesseract": {
     "choco": "tesseract",
-    "description": "Optik karakter tanima (OCR) motoru.",
+    "description": "Optik karakter tanıma (OCR) motoru.",
     "winget": "UB-Mannheim.TesseractOCR",
     "content": "Tesseract OCR",
     "link": "https://github.com/tesseract-ocr/tesseract",
@@ -2540,7 +2540,7 @@
   },
   "thorium": {
     "choco": "na",
-    "description": "AVX2/AVX512 optimizasyonlu, dunyanin en hizli Chromium tarayicisi.",
+    "description": "AVX2/AVX512 optimizasyonlu, dünyanın en hızlı Chromium tarayıcısı.",
     "winget": "Alex313031.Thorium",
     "content": "Thorium Browser",
     "link": "https://thorium.rocks/",
@@ -2549,7 +2549,7 @@
   },
   "thunderbird": {
     "choco": "thunderbird",
-    "description": "Ucretsiz, acik kaynakli ve ozellestirilebilir e-posta ve takvim istemcisi.",
+    "description": "Ücretsiz, açık kaynaklı ve özelleştirilebilir e-posta ve takvim istemcisi.",
     "winget": "Mozilla.Thunderbird",
     "content": "Mozilla Thunderbird",
     "link": "https://www.thunderbird.net/",
@@ -2559,7 +2559,7 @@
   "ticker": {
     "kaanSelect": true,
     "choco": "na",
-    "description": "Terminal tabanli canli hisse senedi ve borsa takip araci.",
+    "description": "Terminal tabanlı canlı hisse senedi ve borsa takip aracı.",
     "winget": "achannarasappa.ticker",
     "content": "Ticker (Borsa Takip)",
     "link": "https://github.com/achannarasappa/ticker",
@@ -2568,7 +2568,7 @@
   },
   "tightvnc": {
     "choco": "TightVNC",
-    "description": "Uzaktan masaustu erisimi saglayan acik kaynakli VNC yazilimi.",
+    "description": "Uzaktan masaüstü erişimi sağlayan açık kaynaklı VNC yazılımı.",
     "winget": "GlavSoft.TightVNC",
     "content": "TightVNC",
     "link": "https://www.tightvnc.com/",
@@ -2577,7 +2577,7 @@
   },
   "torbrowser": {
     "choco": "tor-browser",
-    "description": "Tor agi uzerinden anonim ve takip edilemez gezinti saglayan gizlilik tarayicisi.",
+    "description": "Tor ağı üzerinden anonim ve takip edilemez gezinti sağlayan gizlilik tarayıcısı.",
     "winget": "TorProject.TorBrowser",
     "content": "Tor Browser",
     "link": "https://www.torproject.org/",
@@ -2586,7 +2586,7 @@
   },
   "totalcommander": {
     "choco": "TotalCommander",
-    "description": "Cift panelli, guclu ve klavye odakli dosya yoneticisi.",
+    "description": "Çift panelli, güçlü ve klavye odaklı dosya yöneticisi.",
     "winget": "Ghisler.TotalCommander",
     "content": "Total Commander",
     "link": "https://www.ghisler.com/",
@@ -2596,7 +2596,7 @@
   "treesizefree": {
     "kaanSelect": true,
     "choco": "treesizefree",
-    "description": "Sabit disk alanini hiyerarsik olarak gosteren alan analizcisi.",
+    "description": "Sabit disk alanını hiyerarşik olarak gösteren alan analizcisi.",
     "winget": "JAMSoftware.TreeSize.Free",
     "content": "TreeSize Free",
     "link": "https://www.jam-software.com/treesize_free",
@@ -2606,7 +2606,7 @@
   "trippy": {
     "kaanSelect": true,
     "choco": "na",
-    "description": "Gorsel ag yolu ve traceroute analiz istemcisi.",
+    "description": "Görsel ağ yolu ve traceroute analiz istemcisi.",
     "winget": "FujiApple.Trippy",
     "content": "Trippy (Network Path)",
     "link": "https://trippy.cli.rs/",
@@ -2616,7 +2616,7 @@
   "twinkletray": {
     "kaanSelect": true,
     "choco": "twinkle-tray",
-    "description": "Harici DDC/CI monitor parlakligini gorev cubugundan yonetin.",
+    "description": "Harici DDC/CI monitör parlaklığını görev çubuğundan yönetin.",
     "winget": "xanderfrangos.twinkletray",
     "content": "Twinkle Tray",
     "link": "https://twinkletray.com/",
@@ -2625,7 +2625,7 @@
   },
   "ubisoft": {
     "choco": "ubisoft-connect",
-    "description": "Ubisoft Connect: Ubisoft oyunlari icin dijital dagitim ve oyun servisi.",
+    "description": "Ubisoft Connect: Ubisoft oyunları için dijital dağıtım ve oyun servisi.",
     "winget": "Ubisoft.Connect",
     "content": "Ubisoft Connect",
     "link": "https://ubisoftconnect.com/",
@@ -2634,7 +2634,7 @@
   },
   "ungoogled": {
     "choco": "ungoogled-chromium",
-    "description": "Google entegrasyonlari kaldirilmis, gizlilik odakli Chromium surumu.",
+    "description": "Google entegrasyonları kaldırılmış, gizlilik odaklı Chromium sürümü.",
     "winget": "eloston.ungoogled-chromium",
     "content": "Ungoogled Chromium",
     "link": "https://github.com/Eloston/ungoogled-chromium",
@@ -2643,7 +2643,7 @@
   },
   "unity": {
     "choco": "unity-hub",
-    "description": "2D, 3D ve artirilmis gerceklik oyunlari icin oyun gelistirme platformu.",
+    "description": "2D, 3D ve artırılmış gerçeklik oyunları için oyun geliştirme platformu.",
     "winget": "Unity.UnityHub",
     "content": "Unity Game Engine",
     "link": "https://unity.com/",
@@ -2652,7 +2652,7 @@
   },
   "uv": {
     "choco": "uv",
-    "description": "Rust ile yazilmis, cok hizli Python paket ve proje yoneticisi.",
+    "description": "Rust ile yazılmış, çok hızlı Python paket ve proje yöneticisi.",
     "winget": "astral-sh.uv",
     "content": "uv",
     "link": "https://docs.astral.sh/uv/getting-started/installation/",
@@ -2661,7 +2661,7 @@
   },
   "vagrant": {
     "choco": "vagrant",
-    "description": "Bildirimsel dosyalarla yeniden uretilebilir sanal gelistirme ortamlari kurar.",
+    "description": "Bildirimsel dosyalarla yeniden üretilebilir sanal geliştirme ortamları kurar.",
     "winget": "Hashicorp.Vagrant",
     "content": "Vagrant",
     "link": "https://developer.hashicorp.com/vagrant",
@@ -2671,7 +2671,7 @@
   "vcredist2015x64": {
     "kaanSelect": true,
     "choco": "vcredist140",
-    "description": "Microsoft Visual C++ 64-bit calisma zamani kutuphaneleri.",
+    "description": "Microsoft Visual C++ 64-bit çalışma zamanı kütüphaneleri.",
     "winget": "Microsoft.VCRedist.2015+.x64",
     "content": "Visual C++ 2015-2022 (x64)",
     "link": "https://microsoft.com",
@@ -2681,7 +2681,7 @@
   "vcredist2015x86": {
     "kaanSelect": true,
     "choco": "vcredist140",
-    "description": "Microsoft Visual C++ 32-bit calisma zamani kutuphaneleri.",
+    "description": "Microsoft Visual C++ 32-bit çalışma zamanı kütüphaneleri.",
     "winget": "Microsoft.VCRedist.2015+.x86",
     "content": "Visual C++ 2015-2022 (x86)",
     "link": "https://microsoft.com",
@@ -2690,7 +2690,7 @@
   },
   "ventoy": {
     "choco": "ventoy",
-    "description": "Birden fazla ISO dosyasini tek USB'ye surukleyip baslatmanizi saglayan arac.",
+    "description": "Birden fazla ISO dosyasını tek USB'ye sürükleyip başlatmanızı sağlayan araç.",
     "winget": "Ventoy.Ventoy",
     "content": "Ventoy",
     "link": "https://www.ventoy.net/",
@@ -2699,7 +2699,7 @@
   },
   "vesktop": {
     "choco": "na",
-    "description": "Daha hizli ve hafif deneyim sunan capraz platform Discord istemcisi.",
+    "description": "Daha hızlı ve hafif deneyim sunan çapraz platform Discord istemcisi.",
     "winget": "Vencord.Vesktop",
     "content": "Vesktop",
     "link": "https://vesktop.dev",
@@ -2708,7 +2708,7 @@
   },
   "viber": {
     "choco": "viber",
-    "description": "Grup sohbeti ve goruntulu arama destekli ucretsiz mesajlasma uygulamasi.",
+    "description": "Grup sohbeti ve görüntülü arama destekli ücretsiz mesajlaşma uygulaması.",
     "winget": "Rakuten.Viber",
     "content": "Viber",
     "link": "https://www.viber.com/",
@@ -2717,7 +2717,7 @@
   },
   "visualstudio2022": {
     "choco": "visualstudio2022community",
-    "description": "Visual Studio 2022: uygulama gelistirme, hata ayiklama ve dagitim IDE'si.",
+    "description": "Visual Studio 2022: uygulama geliştirme, hata ayıklama ve dağıtım IDE'si.",
     "winget": "Microsoft.VisualStudio.2022.Community",
     "content": "Visual Studio 2022",
     "link": "https://visualstudio.microsoft.com/",
@@ -2726,7 +2726,7 @@
   },
   "visualstudio2026": {
     "choco": "visualstudio2026community",
-    "description": "Visual Studio 2026: uygulama gelistirme, hata ayiklama ve dagitim IDE'si.",
+    "description": "Visual Studio 2026: uygulama geliştirme, hata ayıklama ve dağıtım IDE'si.",
     "winget": "Microsoft.VisualStudio.Community",
     "content": "Visual Studio 2026",
     "link": "https://visualstudio.microsoft.com/",
@@ -2735,7 +2735,7 @@
   },
   "vivaldi": {
     "choco": "vivaldi",
-    "description": "Gelismis sekme yonetimi ve dahili araclari olan guclu tarayici.",
+    "description": "Gelişmiş sekme yönetimi ve dahili araçları olan güçlü tarayıcı.",
     "winget": "Vivaldi.Vivaldi",
     "content": "Vivaldi",
     "link": "https://vivaldi.com/",
@@ -2745,7 +2745,7 @@
   "vlc": {
     "kaanSelect": true,
     "choco": "vlc",
-    "description": "Hemen tum video ve ses formatlarini codec gerektirmeden oynatan medya oynatici.",
+    "description": "Hemen tüm video ve ses formatlarını codec gerektirmeden oynatan medya oynatıcı.",
     "winget": "VideoLAN.VLC",
     "content": "VLC Media Player",
     "link": "https://www.videolan.org/vlc/",
@@ -2754,7 +2754,7 @@
   },
   "vrdesktopstreamer": {
     "choco": "na",
-    "description": "Masaustu ekranini VR cihazlarina kablosuz aktaran yayin araci.",
+    "description": "Masaüstü ekranını VR cihazlarına kablosuz aktaran yayın aracı.",
     "winget": "VirtualDesktop.Streamer",
     "content": "Virtual Desktop Streamer",
     "link": "https://www.vrdesktop.net/",
@@ -2764,7 +2764,7 @@
   "vscode": {
     "kaanSelect": true,
     "choco": "vscode",
-    "description": "Microsoft tarafindan gelistirilen genis eklenti ekosistemli kod editoru.",
+    "description": "Microsoft tarafından geliştirilen geniş eklenti ekosistemli kod editörü.",
     "winget": "Microsoft.VisualStudioCode",
     "content": "Visual Studio Code",
     "link": "https://code.visualstudio.com/",
@@ -2773,7 +2773,7 @@
   },
   "vscodium": {
     "choco": "vscodium",
-    "description": "VS Code'un telemetrisiz, topluluk tarafindan derlenen ozgur surumu.",
+    "description": "VS Code'un telemetrisiz, topluluk tarafından derlenen özgür sürümü.",
     "winget": "VSCodium.VSCodium",
     "content": "VS Codium",
     "link": "https://vscodium.com/",
@@ -2782,7 +2782,7 @@
   },
   "waterfox": {
     "choco": "waterfox",
-    "description": "Firefox tabanli, gizlilik odakli ve kullanici tercihlerini koruyan tarayici.",
+    "description": "Firefox tabanlı, gizlilik odaklı ve kullanıcı tercihlerini koruyan tarayıcı.",
     "winget": "Waterfox.Waterfox",
     "content": "Waterfox",
     "link": "https://www.waterfox.net/",
@@ -2792,7 +2792,7 @@
   "whatsapp": {
     "kaanSelect": true,
     "choco": "na",
-    "description": "WhatsApp resmi masaustu mesajlasma ve arama istemcisi.",
+    "description": "WhatsApp resmi masaüstü mesajlaşma ve arama istemcisi.",
     "winget": "msstore:9NKSQGP7F2NH",
     "content": "WhatsApp Desktop",
     "link": "https://www.whatsapp.com/",
@@ -2801,7 +2801,7 @@
   },
   "windirstat": {
     "choco": "windirstat",
-    "description": "Disk alanini agac haritasiyla gorsellestiren analiz araci.",
+    "description": "Disk alanını ağaç haritasıyla görselleştiren analiz aracı.",
     "winget": "WinDirStat.WinDirStat",
     "content": "WinDirStat",
     "link": "https://windirstat.net/",
@@ -2811,7 +2811,7 @@
   "windowsterminal": {
     "kaanSelect": true,
     "choco": "microsoft-windows-terminal",
-    "description": "Sekmeli, GPU hizlandirmali modern Windows komut satiri konsolu.",
+    "description": "Sekmeli, GPU hızlandırmalı modern Windows komut satırı konsolu.",
     "winget": "Microsoft.WindowsTerminal",
     "content": "Windows Terminal",
     "link": "https://github.com/microsoft/terminal",
@@ -2820,7 +2820,7 @@
   },
   "wingetui": {
     "choco": "wingetui",
-    "description": "UniGetUI: WinGet, Chocolatey ve diger paket yoneticileri icin grafik arayuz.",
+    "description": "UniGetUI: WinGet, Chocolatey ve diğer paket yöneticileri için grafik arayüz.",
     "winget": "Devolutions.UniGetUI",
     "content": "UniGetUI",
     "link": "https://devolutions.net/unigetui/",
@@ -2830,7 +2830,7 @@
   "winrar": {
     "kaanSelect": true,
     "choco": "winrar",
-    "description": "RAR ve ZIP arsivleri icin populer sikistirma araci.",
+    "description": "RAR ve ZIP arşivleri için popüler sıkıştırma aracı.",
     "winget": "RARLab.WinRAR",
     "content": "WinRAR",
     "link": "https://www.rarlab.com/",
@@ -2849,7 +2849,7 @@
   "wireguard": {
     "kaanSelect": true,
     "choco": "wireguard",
-    "description": "Yeni nesil, yuksek performansli ve modern VPN tuneli.",
+    "description": "Yeni nesil, yüksek performanslı ve modern VPN tüneli.",
     "winget": "WireGuard.WireGuard",
     "content": "WireGuard",
     "link": "https://www.wireguard.com/",
@@ -2859,7 +2859,7 @@
   "wireshark": {
     "kaanSelect": true,
     "choco": "wireshark",
-    "description": "Ag paket analizi ve paket yakalama yazilimi.",
+    "description": "Ağ paket analizi ve paket yakalama yazılımı.",
     "winget": "WiresharkFoundation.Wireshark",
     "content": "Wireshark",
     "link": "https://www.wireshark.org/",
@@ -2868,7 +2868,7 @@
   },
   "WiseProgramUninstaller": {
     "choco": "na",
-    "description": "Inatci programlari zorla kaldirip artiklarini temizleyen kaldirma araci.",
+    "description": "İnatçı programları zorla kaldırıp artıklarını temizleyen kaldırma aracı.",
     "winget": "WiseCleaner.WiseProgramUninstaller",
     "content": "Wise Program Uninstaller (WiseCleaner)",
     "link": "https://www.wisecleaner.com/wise-program-uninstaller.html",
@@ -2878,7 +2878,7 @@
   "wiztree": {
     "kaanSelect": true,
     "choco": "wiztree",
-    "description": "MFT okuyarak diskinizi en hizli haritalayan disk analiz yazilimi.",
+    "description": "MFT okuyarak diskinizi en hızlı haritalayan disk analiz yazılımı.",
     "winget": "AntibodySoftware.WizTree",
     "content": "WizTree",
     "link": "https://diskanalyzer.com/",
@@ -2888,7 +2888,7 @@
   "wsl": {
     "kaanSelect": true,
     "choco": "wsl2",
-    "description": "Linux icin Windows Alt Sistemi - Windows uzerinde tam Linux cekirdegi calistirir.",
+    "description": "Linux için Windows Alt Sistemi - Windows üzerinde tam Linux çekirdeği çalıştırır.",
     "winget": "Microsoft.WSL",
     "content": "Windows Subsystem for Linux",
     "link": "https://learn.microsoft.com/windows/wsl/",
@@ -2897,7 +2897,7 @@
   },
   "x64dbg": {
     "choco": "x64dbg.portable",
-    "description": "Acik kaynakli x64/x32 Windows hata ayiklayici.",
+    "description": "Açık kaynaklı x64/x32 Windows hata ayıklayıcı.",
     "winget": "x64dbg.x64dbg",
     "content": "x64dbg",
     "link": "https://x64dbg.com/",
@@ -2906,7 +2906,7 @@
   },
   "xeheditor": {
     "choco": "HxD",
-    "description": "HxD: ikili dosyalari goruntuleyip duzenleyen ucretsiz hex editor.",
+    "description": "HxD: ikili dosyaları görüntüleyip düzenleyen ücretsiz hex editör.",
     "winget": "MHNexus.HxD",
     "content": "HxD Hex Editor",
     "link": "https://mh-nexus.de/en/hxd/",
@@ -2916,7 +2916,7 @@
   "xh": {
     "kaanSelect": true,
     "choco": "xh",
-    "description": "Rust ile yazilmis cok hizli ve modern HTTP istemcisi.",
+    "description": "Rust ile yazılmış çok hızlı ve modern HTTP istemcisi.",
     "winget": "ducaale.xh",
     "content": "xh (Fast HTTP Client)",
     "link": "https://github.com/ducaale/xh",
@@ -2926,7 +2926,7 @@
   "xnaredist": {
     "kaanSelect": true,
     "choco": "na",
-    "description": "XNA tabanli bagimsiz oyunlar icin gerekli calisma zamani paketi.",
+    "description": "XNA tabanlı bağımsız oyunlar için gerekli çalışma zamanı paketi.",
     "winget": "Microsoft.XNARedist",
     "content": "Microsoft XNA Framework",
     "link": "https://microsoft.com",
@@ -2935,7 +2935,7 @@
   },
   "xournal": {
     "choco": "xournalplusplus",
-    "description": "PDF uzerine el yazisiyla not alma ve aciklama ekleme uygulamasi.",
+    "description": "PDF üzerine el yazısıyla not alma ve açıklama ekleme uygulaması.",
     "winget": "Xournal++.Xournal++",
     "content": "Xournal++",
     "link": "https://xournalpp.github.io/",
@@ -2944,7 +2944,7 @@
   },
   "yarn": {
     "choco": "yarn",
-    "description": "JavaScript projeleri icin hizli ve guvenilir bagimlilik yoneticisi.",
+    "description": "JavaScript projeleri için hızlı ve güvenilir bağımlılık yöneticisi.",
     "winget": "Yarn.Yarn",
     "content": "Yarn",
     "link": "https://yarnpkg.com/",
@@ -2954,7 +2954,7 @@
   "ytdlp": {
     "kaanSelect": true,
     "choco": "yt-dlp",
-    "description": "Gelismis YouTube ve cevrimici video/ses indirme CLI araci.",
+    "description": "Gelişmiş YouTube ve çevrimiçi video/ses indirme CLI aracı.",
     "winget": "yt-dlp.yt-dlp",
     "content": "yt-dlp",
     "link": "https://github.com/yt-dlp/yt-dlp",
@@ -2963,7 +2963,7 @@
   },
   "Zed": {
     "choco": "zed",
-    "description": "Hiz ve isbirligi icin sifirdan tasarlanmis modern kod duzenleyici.",
+    "description": "Hız ve iş birliği için sıfırdan tasarlanmış modern kod düzenleyici.",
     "winget": "ZedIndustries.Zed",
     "content": "Zed",
     "link": "https://zed.dev/",
@@ -2972,7 +2972,7 @@
   },
   "ZenBrowser": {
     "choco": "zen-browser",
-    "description": "Firefox tabanli, gizlilik ve performans odakli modern tarayici.",
+    "description": "Firefox tabanlı, gizlilik ve performans odaklı modern tarayıcı.",
     "winget": "Zen-Team.Zen-Browser",
     "content": "Zen Browser",
     "link": "https://zen-browser.app/",
@@ -2981,7 +2981,7 @@
   },
   "zerotier": {
     "choco": "zerotier-one",
-    "description": "Sifir yapilandirmali sifreli mesh VPN agi.",
+    "description": "Sıfır yapılandırmalı şifreli mesh VPN ağı.",
     "winget": "ZeroTier.ZeroTierOne",
     "content": "ZeroTier One",
     "link": "https://www.zerotier.com/",
@@ -2990,7 +2990,7 @@
   },
   "zoom": {
     "choco": "zoom",
-    "description": "Cevrimici toplanti, web semineri ve goruntulu konferans uygulamasi.",
+    "description": "Çevrimiçi toplantı, web semineri ve görüntülü konferans uygulaması.",
     "winget": "Zoom.Zoom",
     "content": "Zoom",
     "link": "https://zoom.us/",
@@ -2999,7 +2999,7 @@
   },
   "zotero": {
     "choco": "zotero",
-    "description": "Arastirma kaynaklarini toplama, duzenleme ve atif olusturma araci.",
+    "description": "Araştırma kaynaklarını toplama, düzenleme ve atıf oluşturma aracı.",
     "winget": "DigitalScholar.Zotero",
     "content": "Zotero",
     "link": "https://www.zotero.org/",
@@ -3009,7 +3009,7 @@
   "zoxide": {
     "kaanSelect": true,
     "choco": "na",
-    "description": "Aliskanliklarinizi ogrenen akilli cd alternatifi.",
+    "description": "Alışkanlıklarınızı öğrenen akıllı cd alternatifi.",
     "winget": "ajeetdsouza.zoxide",
     "content": "Zoxide (z)",
     "link": "https://github.com/ajeetdsouza/zoxide",
@@ -3020,7 +3020,7 @@
     "kaanSelect": true,
     "category": "Pro Tools",
     "content": "Mem Reduct",
-    "description": "Windows calisma kumesi, bekleme listesi ve degistirilmis sayfa bellek onbellegini temizleyen hafif arac.",
+    "description": "Windows çalışma kümesi, bekleme listesi ve değiştirilmiş sayfa bellek önbelleğini temizleyen hafif araç.",
     "winget": "Henry++.MemReduct",
     "choco": "memreduct",
     "foss": true,
@@ -3080,7 +3080,7 @@
   "spotx": {
     "category": "Multimedia Tools",
     "content": "SpotX (Spotify Reklam Engelleyici)",
-    "description": "Spotify masaustu uygulamasindaki sesli ve gorsel reklamlari engelleyen acik kaynakli patch araci.",
+    "description": "Spotify masaüstü uygulamasındaki sesli ve görsel reklamları engelleyen açık kaynaklı yama aracı.",
     "winget": "",
     "choco": "na",
     "foss": true,
@@ -3094,7 +3094,7 @@
   "spotube": {
     "category": "Multimedia Tools",
     "content": "Spotube (Hafif Reklamsiz Spotify)",
-    "description": "Spotify ve YouTube API altyapisini birlestiren, hafif ve tamamen reklamsiz acik kaynakli muzik istemcisi.",
+    "description": "Spotify ve YouTube API altyapısını birleştiren, hafif ve tamamen reklamsız açık kaynaklı müzik istemcisi.",
     "winget": "KRTirtho.Spotube",
     "choco": "spotube",
     "foss": true,
@@ -3103,7 +3103,7 @@
   "spicetify": {
     "category": "Multimedia Tools",
     "content": "Spicetify CLI (Spotify Ozellestirici)",
-    "description": "Spotify istemcisini temalandirma, reklam engelleme ve eklenti yukleme komut satiri araci.",
+    "description": "Spotify istemcisini temalandırma, reklam engelleme ve eklenti yükleme komut satırı aracı.",
     "winget": "Spicetify.Spicetify",
     "choco": "spicetify-cli",
     "foss": true,
@@ -3139,7 +3139,7 @@
     "kaanSelect": true,
     "category": "Document",
     "content": "Microsoft Office (Click-to-Run)",
-    "description": "Microsoft Office masaustu surumunun resmi Click-to-Run dagitimi.",
+    "description": "Microsoft Office masaüstü sürümünün resmi Click-to-Run dağıtımı.",
     "winget": "Microsoft.Office",
     "choco": "na",
     "foss": false,
@@ -3149,7 +3149,7 @@
     "kaanSelect": true,
     "category": "Document",
     "content": "Adobe Acrobat Pro",
-    "description": "Adobe Acrobat Pro PDF olusturma, duzenleme ve imzalama paketi.",
+    "description": "Adobe Acrobat Pro PDF oluşturma, düzenleme ve imzalama paketi.",
     "winget": "Adobe.Acrobat.Pro",
     "choco": "na",
     "foss": false,
@@ -3159,7 +3159,7 @@
     "kaanSelect": true,
     "category": "Microsoft Tools",
     "content": "Microsoft App Installer (winget)",
-    "description": "winget komut satiri paket yoneticisini saglayan Microsoft App Installer bileseni.",
+    "description": "winget komut satırı paket yöneticisini sağlayan Microsoft App Installer bileşeni.",
     "winget": "Microsoft.AppInstaller",
     "choco": "na",
     "foss": false,
@@ -3169,7 +3169,7 @@
     "kaanSelect": true,
     "category": "Microsoft Tools",
     "content": "Microsoft VCLibs Desktop 14",
-    "description": "UWP/MSIX masaustu uygulamalarinin ihtiyac duydugu Visual C++ calisma zamani kutuphanesi.",
+    "description": "UWP/MSIX masaüstü uygulamalarının ihtiyaç duyduğu Visual C++ çalışma zamanı kütüphanesi.",
     "winget": "Microsoft.VCLibs.Desktop.14",
     "choco": "na",
     "foss": false,
@@ -3178,7 +3178,7 @@
   "webview2": {
     "category": "Microsoft Tools",
     "content": "Microsoft Edge WebView2 Runtime",
-    "description": "Masaustu uygulamalarinin gomulu web icerigi gostermesini saglayan Chromium calisma zamani.",
+    "description": "Masaüstü uygulamalarının gömülü web içeriği göstermesini sağlayan Chromium çalışma zamanı.",
     "winget": "Microsoft.EdgeWebView2Runtime",
     "choco": "na",
     "foss": false,
@@ -3188,7 +3188,7 @@
     "kaanSelect": true,
     "category": "Microsoft Tools",
     "content": "ASP.NET Core Runtime 8.0 (LTS)",
-    "description": "ASP.NET Core 8.0 web uygulamalari icin calisma zamani.",
+    "description": "ASP.NET Core 8.0 web uygulamaları için çalışma zamanı.",
     "winget": "Microsoft.DotNet.AspNetCore.8",
     "choco": "na",
     "foss": false,
@@ -3198,7 +3198,7 @@
     "kaanSelect": true,
     "category": "Microsoft Tools",
     "content": "ASP.NET Core Runtime 9.0",
-    "description": "ASP.NET Core 9.0 web uygulamalari icin calisma zamani.",
+    "description": "ASP.NET Core 9.0 web uygulamaları için çalışma zamanı.",
     "winget": "Microsoft.DotNet.AspNetCore.9",
     "choco": "na",
     "foss": false,
@@ -3207,7 +3207,7 @@
   "vcredist2005x64": {
     "category": "Multimedia Tools",
     "content": "Visual C++ 2005 (x64)",
-    "description": "Microsoft Visual C++ 2005 64-bit calisma zamani kutuphaneleri.",
+    "description": "Microsoft Visual C++ 2005 64-bit çalışma zamanı kütüphaneleri.",
     "winget": "Microsoft.VCRedist.2005.x64",
     "choco": "na",
     "foss": false,
@@ -3217,7 +3217,7 @@
     "kaanSelect": true,
     "category": "Multimedia Tools",
     "content": "Visual C++ 2005 (x86)",
-    "description": "Microsoft Visual C++ 2005 32-bit calisma zamani kutuphaneleri.",
+    "description": "Microsoft Visual C++ 2005 32-bit çalışma zamanı kütüphaneleri.",
     "winget": "Microsoft.VCRedist.2005.x86",
     "choco": "na",
     "foss": false,
@@ -3227,7 +3227,7 @@
     "kaanSelect": true,
     "category": "Multimedia Tools",
     "content": "Visual C++ 2008 (x64)",
-    "description": "Microsoft Visual C++ 2008 64-bit calisma zamani kutuphaneleri.",
+    "description": "Microsoft Visual C++ 2008 64-bit çalışma zamanı kütüphaneleri.",
     "winget": "Microsoft.VCRedist.2008.x64",
     "choco": "na",
     "foss": false,
@@ -3237,7 +3237,7 @@
     "kaanSelect": true,
     "category": "Multimedia Tools",
     "content": "Visual C++ 2008 (x86)",
-    "description": "Microsoft Visual C++ 2008 32-bit calisma zamani kutuphaneleri.",
+    "description": "Microsoft Visual C++ 2008 32-bit çalışma zamanı kütüphaneleri.",
     "winget": "Microsoft.VCRedist.2008.x86",
     "choco": "na",
     "foss": false,
@@ -3247,7 +3247,7 @@
     "kaanSelect": true,
     "category": "Multimedia Tools",
     "content": "Visual C++ 2010 (x64)",
-    "description": "Microsoft Visual C++ 2010 64-bit calisma zamani kutuphaneleri.",
+    "description": "Microsoft Visual C++ 2010 64-bit çalışma zamanı kütüphaneleri.",
     "winget": "Microsoft.VCRedist.2010.x64",
     "choco": "na",
     "foss": false,
@@ -3257,7 +3257,7 @@
     "kaanSelect": true,
     "category": "Multimedia Tools",
     "content": "Visual C++ 2010 (x86)",
-    "description": "Microsoft Visual C++ 2010 32-bit calisma zamani kutuphaneleri.",
+    "description": "Microsoft Visual C++ 2010 32-bit çalışma zamanı kütüphaneleri.",
     "winget": "Microsoft.VCRedist.2010.x86",
     "choco": "na",
     "foss": false,
@@ -3267,7 +3267,7 @@
     "kaanSelect": true,
     "category": "Multimedia Tools",
     "content": "Visual C++ 2012 (x64)",
-    "description": "Microsoft Visual C++ 2012 64-bit calisma zamani kutuphaneleri.",
+    "description": "Microsoft Visual C++ 2012 64-bit çalışma zamanı kütüphaneleri.",
     "winget": "Microsoft.VCRedist.2012.x64",
     "choco": "na",
     "foss": false,
@@ -3277,7 +3277,7 @@
     "kaanSelect": true,
     "category": "Multimedia Tools",
     "content": "Visual C++ 2012 (x86)",
-    "description": "Microsoft Visual C++ 2012 32-bit calisma zamani kutuphaneleri.",
+    "description": "Microsoft Visual C++ 2012 32-bit çalışma zamanı kütüphaneleri.",
     "winget": "Microsoft.VCRedist.2012.x86",
     "choco": "na",
     "foss": false,
@@ -3287,7 +3287,7 @@
     "kaanSelect": true,
     "category": "Multimedia Tools",
     "content": "Visual C++ 2013 (x64)",
-    "description": "Microsoft Visual C++ 2013 64-bit calisma zamani kutuphaneleri.",
+    "description": "Microsoft Visual C++ 2013 64-bit çalışma zamanı kütüphaneleri.",
     "winget": "Microsoft.VCRedist.2013.x64",
     "choco": "na",
     "foss": false,
@@ -3297,7 +3297,7 @@
     "kaanSelect": true,
     "category": "Multimedia Tools",
     "content": "Visual C++ 2013 (x86)",
-    "description": "Microsoft Visual C++ 2013 32-bit calisma zamani kutuphaneleri.",
+    "description": "Microsoft Visual C++ 2013 32-bit çalışma zamanı kütüphaneleri.",
     "winget": "Microsoft.VCRedist.2013.x86",
     "choco": "na",
     "foss": false,
@@ -3307,7 +3307,7 @@
     "kaanSelect": true,
     "category": "Development",
     "content": "Microsoft OpenJDK 21 (LTS)",
-    "description": "Microsoft Build of OpenJDK 21 uzun donem destekli Java gelistirme kiti.",
+    "description": "Microsoft Build of OpenJDK 21 uzun dönem destekli Java geliştirme kiti.",
     "winget": "Microsoft.OpenJDK.21",
     "choco": "na",
     "foss": false,
@@ -3316,7 +3316,7 @@
   "oraclejre": {
     "category": "Development",
     "content": "Oracle Java Runtime Environment",
-    "description": "Oracle Java calisma zamani ortami (JRE).",
+    "description": "Oracle Java çalışma zamanı ortamı (JRE).",
     "winget": "Oracle.JavaRuntimeEnvironment",
     "choco": "na",
     "foss": false,
@@ -3325,7 +3325,7 @@
   "windsurf": {
     "category": "Development",
     "content": "Windsurf AI Editor",
-    "description": "Codeium tarafindan gelistirilen yapay zeka odakli yeni nesil IDE.",
+    "description": "Codeium tarafından geliştirilen yapay zeka odaklı yeni nesil IDE.",
     "winget": "Codeium.Windsurf",
     "choco": "na",
     "scoop": "",
@@ -3335,7 +3335,7 @@
   "warp": {
     "category": "Development",
     "content": "Warp Terminal",
-    "description": "Yapay zeka asistanli, blok tabanli modern komut istemi ve terminal emulatoru.",
+    "description": "Yapay zeka asistanlı, blok tabanlı modern komut istemi ve terminal emülatörü.",
     "winget": "Warp.Warp",
     "choco": "na",
     "scoop": "",
@@ -3345,7 +3345,7 @@
   "jan": {
     "category": "Utilities",
     "content": "Jan AI",
-    "description": "Tamamen yerel, cevrimdisi calisan yapay zeka modeli calistirma arayuzu.",
+    "description": "Tamamen yerel, çevrimdışı çalışan yapay zeka modeli çalıştırma arayüzü.",
     "winget": "Jan.Jan",
     "choco": "na",
     "scoop": "",
@@ -3355,7 +3355,7 @@
   "anythingllm": {
     "category": "Utilities",
     "content": "AnythingLLM",
-    "description": "RAG ve dokuman analizi destekli hepsi bir arada yerel yapay zeka uygulamasi.",
+    "description": "RAG ve doküman analizi destekli hepsi bir arada yerel yapay zeka uygulaması.",
     "winget": "MintplexLabs.AnythingLLM",
     "choco": "na",
     "scoop": "",
@@ -3365,7 +3365,7 @@
   "wezterm": {
     "category": "Development",
     "content": "WezTerm",
-    "description": "Rust ile yazilmis GPU hizlandirmali ve Lua ile yapilandirilabilir guclu terminal.",
+    "description": "Rust ile yazılmış GPU hızlandırmalı ve Lua ile yapılandırılabilir güçlü terminal.",
     "winget": "wez.wezterm",
     "choco": "wezterm",
     "scoop": "wezterm",
@@ -3375,7 +3375,7 @@
   "alacritty": {
     "category": "Development",
     "content": "Alacritty",
-    "description": "OpenGL hizlandirmali, ultra hizli ve minimalist terminal emulatoru.",
+    "description": "OpenGL hızlandırmalı, ultra hızlı ve minimalist terminal emülatörü.",
     "winget": "Alacritty.Alacritty",
     "choco": "alacritty",
     "scoop": "alacritty",
@@ -3385,7 +3385,7 @@
   "espanso": {
     "category": "Utilities",
     "content": "Espanso",
-    "description": "Rust tabanli acik kaynakli akilli metin genisletici ve kisayol araci.",
+    "description": "Rust tabanlı açık kaynaklı akıllı metin genişletici ve kısayol aracı.",
     "winget": "Espanso.Espanso",
     "choco": "espanso",
     "scoop": "espanso",
@@ -3395,7 +3395,7 @@
   "teracopy": {
     "category": "Utilities",
     "content": "TeraCopy",
-    "description": "Dosya transferlerini hizlandiran, CRC/MD5 dogrulamali dosya kopyalama araci.",
+    "description": "Dosya transferlerini hızlandıran, CRC/MD5 doğrulamalı dosya kopyalama aracı.",
     "winget": "CodeSector.TeraCopy",
     "choco": "teracopy",
     "scoop": "",
@@ -3405,7 +3405,7 @@
   "geekbench6": {
     "category": "Utilities",
     "content": "Geekbench 6",
-    "description": "Modern islemci ve grafik karti performans olcum ve kiyaslama testi.",
+    "description": "Modern işlemci ve grafik kartı performans ölçüm ve kıyaslama testi.",
     "winget": "PrimateLabs.Geekbench.6",
     "choco": "geekbench",
     "scoop": "",
@@ -3415,7 +3415,7 @@
   "translucenttb": {
     "category": "Utilities",
     "content": "TranslucentTB",
-    "description": "Windows gorev cubuguna akici seffaflik ve renk efektleri ekleyen hafif arac.",
+    "description": "Windows görev çubuğuna akıcı şeffaflık ve renk efektleri ekleyen hafif araç.",
     "winget": "CharlesMilette.TranslucentTB",
     "choco": "translucenttb",
     "scoop": "",
@@ -3425,7 +3425,7 @@
   "modernflyouts": {
     "category": "Utilities",
     "content": "ModernFlyouts",
-    "description": "Windows ses, parlaklik ve kilit bildirimlerini modern Fluent UI ile degistiren arac.",
+    "description": "Windows ses, parlaklık ve kilit bildirimlerini modern Fluent UI ile değiştiren araç.",
     "winget": "ModernFlyouts.ModernFlyouts",
     "choco": "modernflyouts",
     "scoop": "",
@@ -3435,7 +3435,7 @@
   "ghelper": {
     "category": "Utilities",
     "content": "G-Helper",
-    "description": "Asus dizustu bilgisayarlar icin hafif ve sissiz kontrol paneli (Armoury Crate alternatifi).",
+    "description": "Asus dizüstü bilgisayarlar için hafif ve şişkinliksiz kontrol paneli (Armoury Crate alternatifi).",
     "winget": "Seerge.g-helper",
     "choco": "na",
     "scoop": "",
@@ -3445,7 +3445,7 @@
   "fancontrol": {
     "category": "Utilities",
     "content": "Fan Control",
-    "description": "Tum kasa, islemci ve ekran karti fan egrilerini tek merkezden yoneten donanim araci.",
+    "description": "Tüm kasa, işlemci ve ekran kartı fan eğrilerini tek merkezden yöneten donanım aracı.",
     "winget": "Rem0o.FanControl",
     "choco": "fancontrol",
     "scoop": "",
@@ -3455,7 +3455,7 @@
   "autodarkmode": {
     "category": "Utilities",
     "content": "Auto Dark Mode",
-    "description": "Gunduz/gece saatine gore Windows acik ve koyu temasini otomatik degistiren arac.",
+    "description": "Gündüz/gece saatine göre Windows açık ve koyu temasını otomatik değiştiren araç.",
     "winget": "Armin2208.Windows-Auto-Night-Mode",
     "choco": "auto-dark-mode",
     "scoop": "",
@@ -3465,7 +3465,7 @@
   "duckduckgo": {
     "category": "Browsers",
     "content": "DuckDuckGo Browser",
-    "description": "Takip engelleme ve gizlilik odakli hafif masaustu web tarayicisi.",
+    "description": "Takip engelleme ve gizlilik odaklı hafif masaüstü web tarayıcısı.",
     "winget": "DuckDuckGo.DesktopBrowser",
     "choco": "na",
     "scoop": "",
@@ -3475,7 +3475,7 @@
   "bravebeta": {
     "category": "Browsers",
     "content": "Brave Browser (Beta)",
-    "description": "Brave tarayicisinin en yeni ozelliklerini iceren onizleme surumu.",
+    "description": "Brave tarayıcısının en yeni özelliklerini içeren önizleme sürümü.",
     "winget": "Brave.Brave.Beta",
     "choco": "brave-beta",
     "scoop": "",
@@ -3485,7 +3485,7 @@
   "retroarch": {
     "category": "Games",
     "content": "RetroArch",
-    "description": "Tum klasik oyun sistemlerini tek arayuzde toplayan moduler emulasyon motoru.",
+    "description": "Tüm klasik oyun sistemlerini tek arayüzde toplayan modüler emülasyon motoru.",
     "winget": "Libretro.RetroArch",
     "choco": "retroarch",
     "scoop": "retroarch",
@@ -3495,7 +3495,7 @@
   "scoopinstaller": {
     "category": "Development",
     "content": "Scoop Paket Yoneticisi Kurulumu",
-    "description": "Windows icin kullanici alanina calisan paket yoneticisi Scoop'u otomatik kuran resmi betik.",
+    "description": "Windows için kullanıcı alanında çalışan paket yöneticisi Scoop'u otomatik kuran resmi betik.",
     "winget": "",
     "choco": "na",
     "scoop": "",
@@ -3511,7 +3511,7 @@
   "act": {
     "category": "Development",
     "content": "act (GitHub Actions Local)",
-    "description": "GitHub Actions CI/CD is akislarini yerel Docker uzerinde calistirma ve test etme araci.",
+    "description": "GitHub Actions CI/CD iş akışlarını yerel Docker üzerinde çalıştırma ve test etme aracı.",
     "winget": "nektos.act",
     "choco": "na",
     "scoop": "",
@@ -3521,7 +3521,7 @@
   "helix": {
     "category": "Development",
     "content": "Helix Editor",
-    "description": "Rust ile yazilmis modern, modal, Tree-sitter ve LSP destekli terminal metin editoru.",
+    "description": "Rust ile yazılmış modern, modal, Tree-sitter ve LSP destekli terminal metin editörü.",
     "winget": "Helix.Helix",
     "choco": "na",
     "scoop": "",
@@ -3531,7 +3531,7 @@
   "lazydocker": {
     "category": "Development",
     "content": "LazyDocker",
-    "description": "Docker konteynerleri ve docker-compose yonetimi icin terminal tabanli zengin TUI arayuzu.",
+    "description": "Docker konteynerleri ve docker-compose yönetimi için terminal tabanlı zengin TUI arayüzü.",
     "winget": "jesseduffield.lazydocker",
     "choco": "na",
     "scoop": "",
@@ -3541,7 +3541,7 @@
   "mitmproxy": {
     "category": "Pro Tools",
     "content": "mitmproxy",
-    "description": "Guvenlik arastirmasi ve SSL/TLS ag trafigi analizi icin gelismis interaktif vekil sunucu.",
+    "description": "Güvenlik araştırması ve SSL/TLS ağ trafiği analizi için gelişmiş etkileşimli vekil sunucu.",
     "winget": "mitmproxy.mitmproxy",
     "choco": "na",
     "scoop": "",
@@ -3551,7 +3551,7 @@
   "ruff": {
     "category": "Development",
     "content": "Ruff (Astral)",
-    "description": "Rust ile gelistirilen son derece hizli Python linter ve kod bicimlendirici.",
+    "description": "Rust ile geliştirilen son derece hızlı Python linter ve kod biçimlendirici.",
     "winget": "Astral-sh.ruff",
     "choco": "na",
     "scoop": "",
@@ -3561,7 +3561,7 @@
   "trivy": {
     "category": "Pro Tools",
     "content": "Trivy (Aqua Security)",
-    "description": "Konteynerler, dosya sistemleri, Git depolari ve SBOM icin kapsamli guvenlik acigi tarayicisi.",
+    "description": "Konteynerler, dosya sistemleri, Git depoları ve SBOM için kapsamlı güvenlik açığı tarayıcısı.",
     "winget": "aquasecurity.trivy",
     "choco": "na",
     "scoop": "",
@@ -3571,7 +3571,7 @@
   "cryptomator": {
     "category": "Utilities",
     "content": "Cryptomator",
-    "description": "Bulut dosyalari icin istemci tarafli acik kaynakli sifreleme kasasi.",
+    "description": "Bulut dosyaları için istemci taraflı açık kaynaklı şifreleme kasası.",
     "winget": "Cryptomator.Cryptomator",
     "choco": "cryptomator",
     "scoop": "",
@@ -3581,7 +3581,7 @@
   "upscayl": {
     "category": "Utilities",
     "content": "Upscayl (AI Upscaler)",
-    "description": "Yapay zeka modelleriyle gorselleri kalite kaybetmeden buyuten acik kaynakli AI goruntu yukseltici.",
+    "description": "Yapay zeka modelleriyle görselleri kalite kaybetmeden büyüten açık kaynaklı AI görüntü yükseltici.",
     "winget": "Upscayl.Upscayl",
     "choco": "upscayl",
     "scoop": "",
@@ -3591,7 +3591,7 @@
   "anki": {
     "category": "Document",
     "content": "Anki",
-    "description": "Aralikli tekrar yontemiyle ogrenmeyi kolaylastiran guclu acik kaynakli calisma karti uygulamasi.",
+    "description": "Aralıklı tekrar yöntemiyle öğrenmeyi kolaylaştıran güçlü açık kaynaklı çalışma kartı uygulaması.",
     "winget": "Anki.Anki",
     "choco": "anki",
     "scoop": "",
@@ -3601,7 +3601,7 @@
   "xnviewmp": {
     "category": "Multimedia Tools",
     "content": "XnView MP",
-    "description": "500'den fazla resim bicimini destekleyen gelismis gorsel goruntuleyici ve toplu donusturucu.",
+    "description": "500'den fazla resim biçimini destekleyen gelişmiş görsel görüntüleyici ve toplu dönüştürücü.",
     "winget": "XnSoft.XnViewMP",
     "choco": "xnviewmp",
     "scoop": "",
@@ -3611,7 +3611,7 @@
   "gcloudsdk": {
     "kaanSelect": true,
     "choco": "gcloudsdk",
-    "description": "Google Cloud SDK - gcloud, gsutil ve bq komut satiri araclari.",
+    "description": "Google Cloud SDK - gcloud, gsutil ve bq komut satırı araçları.",
     "winget": "Google.CloudSDK",
     "content": "Google Cloud SDK",
     "link": "https://cloud.google.com/sdk",
@@ -3621,7 +3621,7 @@
   "gdu": {
     "category": "Utilities",
     "content": "gdu (Disk Usage Analyzer)",
-    "description": "Go ile yazilmis son derece hizli terminal konsol disk alani analizoru.",
+    "description": "Go ile yazılmış son derece hızlı terminal konsol disk alanı analizörü.",
     "winget": "dundee.gdu",
     "choco": "gdu",
     "scoop": "",
@@ -3631,7 +3631,7 @@
   "kdenlive": {
     "category": "Multimedia Tools",
     "content": "Kdenlive",
-    "description": "Cok kanalli ve profesyonel ozelliklere sahip acik kaynakli video duzenleme yazilimi.",
+    "description": "Çok kanallı ve profesyonel özelliklere sahip açık kaynaklı video düzenleme yazılımı.",
     "winget": "KDE.Kdenlive",
     "choco": "kdenlive",
     "scoop": "",
@@ -3641,7 +3641,7 @@
   "opencode": {
     "category": "Development",
     "content": "OpenCode",
-    "description": "Terminal tabanli acik kaynakli yapay zeka kodlama asistani; yerel ve bulut modelleri destekler.",
+    "description": "Terminal tabanlı açık kaynaklı yapay zeka kodlama asistanı; yerel ve bulut modelleri destekler.",
     "winget": "Anomaly.OpenCode",
     "choco": "opencode",
     "foss": true,
@@ -3650,7 +3650,7 @@
   "syncthing": {
     "category": "Selfhosted Tools",
     "content": "Syncthing (CLI / Web UI)",
-    "description": "Cihazlar arasi merkezi sunucu olmadan sifreli ve acik kaynakli dosya esitleme araci.",
+    "description": "Cihazlar arası merkezi sunucu olmadan şifreli ve açık kaynaklı dosya eşitleme aracı.",
     "winget": "Syncthing.Syncthing",
     "choco": "syncthing",
     "foss": true,
@@ -3659,7 +3659,7 @@
   "synctrayzor": {
     "category": "Selfhosted Tools",
     "content": "SyncTrayzor",
-    "description": "Syncthing icin Windows sistem tepsisi ve masaustu yonetim arayuzu.",
+    "description": "Syncthing için Windows sistem tepsisi ve masaüstü yönetim arayüzü.",
     "winget": "GermanCoding.SyncTrayzor",
     "choco": "synctrayzor",
     "foss": true,
@@ -3668,7 +3668,7 @@
   "fileconverter": {
     "category": "Multimedia Tools",
     "content": "File Converter",
-    "description": "Windows sag tik menusu uzerinden ses, video, gorsel ve belge donusumu yapan acik kaynakli arac.",
+    "description": "Windows sağ tık menüsü üzerinden ses, video, görsel ve belge dönüşümü yapan açık kaynaklı araç.",
     "winget": "AdrienAllard.FileConverter",
     "choco": "file-converter",
     "foss": true,
@@ -3677,7 +3677,7 @@
   "pstools": {
     "category": "Microsoft Tools",
     "content": "PsTools (Sysinternals)",
-    "description": "Yerel ve uzak Windows sistemlerini yonetmek icin Microsoft Sysinternals komut satiri arac paketi.",
+    "description": "Yerel ve uzak Windows sistemlerini yönetmek için Microsoft Sysinternals komut satırı araç paketi.",
     "winget": "Microsoft.Sysinternals.PsTools",
     "choco": "pstools",
     "foss": false,
@@ -3686,7 +3686,7 @@
   "nextdns": {
     "category": "Utilities",
     "content": "NextDNS (Windows Istemcisi)",
-    "description": "NextDNS resmi Windows uygulamasi; sistem genelinde sifreli DNS, cihaz tanimlama ve profil yonetimi saglar.",
+    "description": "NextDNS resmi Windows uygulaması; sistem genelinde şifreli DNS, cihaz tanımlama ve profil yönetimi sağlar.",
     "winget": "NextDNS.NextDNS",
     "choco": "na",
     "foss": false,
@@ -3695,7 +3695,7 @@
   "nextdnscli": {
     "category": "Utilities",
     "content": "NextDNS CLI",
-    "description": "NextDNS resmi acik kaynakli komut satiri istemcisi ve yerel DoH/DoT proxy servisi (github.com/nextdns/nextdns); cihaz raporlama, onbellek ve profil yonetimi sunar.",
+    "description": "NextDNS resmi açık kaynaklı komut satırı istemcisi ve yerel DoH/DoT proxy servisi (github.com/nextdns/nextdns); cihaz raporlama, önbellek ve profil yönetimi sunar.",
     "winget": "NextDNS.NextDNS.CLI",
     "choco": "na",
     "foss": true,
@@ -3704,7 +3704,7 @@
   "yogadns": {
     "category": "Utilities",
     "content": "YogaDNS",
-    "description": "Windows icin gelismis DNS istemcisi; NextDNS DoH/DoT/DoQ yonlendirme ve kural tabanli cozumleme sunar.",
+    "description": "Windows için gelişmiş DNS istemcisi; NextDNS DoH/DoT/DoQ yönlendirme ve kural tabanlı çözümleme sunar.",
     "winget": "Initex.YogaDNS",
     "choco": "na",
     "foss": false,
@@ -3713,7 +3713,7 @@
   "btop4win": {
     "category": "Pro Tools",
     "content": "btop4win",
-    "description": "Terminal tabanli modern CPU, bellek, disk, ag ve surec kaynak monitoru.",
+    "description": "Terminal tabanlı modern CPU, bellek, disk, ağ ve süreç kaynak monitörü.",
     "winget": "aristocratos.btop4win",
     "choco": "na",
     "scoop": "btop",
@@ -3723,7 +3723,7 @@
   "wintoys": {
     "category": "Utilities",
     "content": "Wintoys",
-    "description": "Windows 10/11 sistem sagligi, servis, baslangic ve performans ince ayar araci (Microsoft Store).",
+    "description": "Windows 10/11 sistem sağlığı, servis, başlangıç ve performans ince ayar aracı (Microsoft Store).",
     "winget": "msstore:9P8LTPGCBZXD",
     "choco": "na",
     "scoop": "",
@@ -3733,7 +3733,7 @@
   "figma": {
     "category": "Multimedia Tools",
     "content": "Figma",
-    "description": "Arayuz tasarimi, prototipleme ve ekip calismasi icin masaustu tasarim uygulamasi.",
+    "description": "Arayüz tasarımı, prototipleme ve ekip çalışması için masaüstü tasarım uygulaması.",
     "winget": "Figma.Figma",
     "choco": "figma",
     "scoop": "",

@@ -9,8 +9,17 @@
     [CmdletBinding()]
     param(
         [int]$MaxLines = 160,
+        [ValidateSet('All', 'Warn', 'Error')]
+        [string]$Level = 'All',
+        [string]$Filter = '',
         [switch]$PassThru
     )
+
+    $sanitizeMarkup = {
+        param([string]$Text)
+        if ([string]::IsNullOrEmpty($Text)) { return '' }
+        return [regex]::Replace($Text, '(?i)<(?=(?:a\s+href=|/?b>))', [string][char]0x2039)
+    }
 
     $syncRef = if (Test-Path 'variable:sync') { $sync } elseif (Test-Path 'variable:global:sync') { $global:sync } else { $null }
     $isDict = ($null -ne $syncRef -and $syncRef -is [System.Collections.IDictionary])
@@ -70,7 +79,7 @@
                 $lines = @($rawText -split "\r?\n" | Where-Object { -not [string]::IsNullOrEmpty($_) })
             }
         } catch {
-            $lines = @("Gunluk dosyasi okunamadi ($logPath): $($_.Exception.Message)")
+            $lines = @("Günlük dosyası okunamadı ($logPath): $($_.Exception.Message)")
         }
     }
 
@@ -78,31 +87,50 @@
     $warnCount = @($lines | Where-Object { $_ -match '\[WARN\]' }).Count
     $errorLineCount = @($lines | Where-Object { $_ -match '\[ERROR\]' }).Count
     $effectiveErrorCount = [Math]::Max($loggedErrors.Count, $errorLineCount)
-    $tailLines = if ($lines.Count -gt $MaxLines) {
-        @($lines | Select-Object -Last $MaxLines)
+
+    $filteredLines = @($lines)
+    if ($Level -eq 'Warn') {
+        $filteredLines = @($filteredLines | Where-Object { $_ -match '\[WARN\]|\[ERROR\]' })
+    } elseif ($Level -eq 'Error') {
+        $filteredLines = @($filteredLines | Where-Object { $_ -match '\[ERROR\]' })
+    }
+    if (-not [string]::IsNullOrEmpty($Filter)) {
+        $filteredLines = @($filteredLines | Where-Object { $_.IndexOf($Filter, [System.StringComparison]::OrdinalIgnoreCase) -ge 0 })
+    }
+
+    $tailLines = if ($filteredLines.Count -gt $MaxLines) {
+        @($filteredLines | Select-Object -Last $MaxLines)
     } else {
-        @($lines)
+        @($filteredLines)
     }
 
     $pathDisplay = if ([string]::IsNullOrWhiteSpace([string]$logPath)) { "Henüz oturum günlüğü oluşturulmadı." } else { [string]$logPath }
     $sb = [System.Text.StringBuilder]::new()
     [void]$sb.AppendLine("<b>Oturum Özeti</b>")
-    [void]$sb.AppendLine("• Günlük Dosyası: $pathDisplay")
+    [void]$sb.AppendLine("• Günlük Dosyası: $(& $sanitizeMarkup $pathDisplay)")
     [void]$sb.AppendLine("• Toplam Satır: $($lines.Count) | Uyarı: $warnCount | Hata: $effectiveErrorCount")
+    if ($Level -ne 'All' -or -not [string]::IsNullOrEmpty($Filter)) {
+        $filterInfo = if (-not [string]::IsNullOrEmpty($Filter)) { " | Arama: $(& $sanitizeMarkup $Filter)" } else { '' }
+        [void]$sb.AppendLine("• Filtre: $Level$filterInfo (Eşleşen: $($filteredLines.Count))")
+    }
     if ($loggedErrors.Count -gt 0) {
         [void]$sb.AppendLine("")
         [void]$sb.AppendLine("<b>Son Oturum Hataları</b>")
         foreach ($errItem in ($loggedErrors | Select-Object -Last 10)) {
-            [void]$sb.AppendLine("• $errItem")
+            [void]$sb.AppendLine("• $(& $sanitizeMarkup ([string]$errItem))")
         }
     }
     [void]$sb.AppendLine("")
     [void]$sb.AppendLine("<b>Son $($tailLines.Count) Günlük Satırı</b>")
     if ($tailLines.Count -eq 0) {
-        [void]$sb.AppendLine("Henüz kaydedilmiş günlük satırı yok.")
+        if ($Level -ne 'All' -or -not [string]::IsNullOrEmpty($Filter)) {
+            [void]$sb.AppendLine("Filtreyle eşleşen günlük satırı bulunamadı.")
+        } else {
+            [void]$sb.AppendLine("Henüz kaydedilmiş günlük satırı yok.")
+        }
     } else {
         foreach ($l in $tailLines) {
-            [void]$sb.AppendLine($l)
+            [void]$sb.AppendLine((& $sanitizeMarkup ([string]$l)))
         }
     }
     $reportText = $sb.ToString().TrimEnd()

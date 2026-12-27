@@ -135,4 +135,30 @@ Write-Output 'PARTIAL_STATE_OK:True'
         $LASTEXITCODE | Should -Be 0 -Because $out
         $out | Should -Match 'PARTIAL_STATE_OK:True'
     }
+
+    It 'executes arsenik-doktor -Json, sistem-saglik -Json, and nextdns-durum -Json cleanly under Set-StrictMode -Version Latest' {
+        $profilePath = Join-Path $script:repoRoot 'assets\KaanProfile.ps1'
+        $probeScript = @"
+`$ErrorActionPreference = 'Stop'
+. '$($profilePath.Replace("'", "''"))'
+Set-StrictMode -Version Latest
+function global:Invoke-RestMethod {
+    param(`$Uri, `$Headers, `$TimeoutSec)
+    `$null = `$Uri, `$Headers, `$TimeoutSec
+    throw 'offline probe'
+}
+`$doc = arsenik-doktor -Json | ConvertFrom-Json
+if (-not `$doc.PSVersion -or `$doc.Tools.Count -le 0) { throw 'arsenik-doktor -Json incomplete' }
+`$health = sistem-saglik -Json | ConvertFrom-Json
+if (-not `$health.Build) { throw 'sistem-saglik -Json incomplete' }
+`$nd = nextdns-durum -Json -TimeoutSec 1 | ConvertFrom-Json
+if (`$nd.Status -ne 'unreachable') { throw ('nextdns-durum unexpected status: ' + `$nd.Status) }
+Write-Output 'SYNCED_JSON_STRICT_OK:True'
+"@
+        $enc = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($probeScript))
+        $exe = if (Get-Command pwsh -ErrorAction SilentlyContinue) { (Get-Command pwsh).Source } else { (Get-Command powershell).Source }
+        $out = & $exe -NoLogo -NoProfile -NonInteractive -EncodedCommand $enc 2>&1 | Out-String
+        $LASTEXITCODE | Should -Be 0 -Because $out
+        $out | Should -Match 'SYNCED_JSON_STRICT_OK:True'
+    }
 }

@@ -964,4 +964,90 @@ Describe "Live STA WPF runtime checks (960x640 layout, WindowChrome, Show-Custom
             Remove-Item -Path 'function:global:Show-KaanCustomDialog' -ErrorAction SilentlyContinue
         }
     }
+
+    It "Show-KaanSessionLogDialog filters by -Level/-Filter and neutralizes injected dialog markup" {
+        . (Join-Path $script:repoRoot "functions\public\Show-KaanSessionLogDialog.ps1")
+        $tmpLog = Join-Path $TestDrive "session-filter-test.log"
+        @(
+            "[2026-12-27 10:00:00] [INFO] Normal baslangic satiri"
+            "[2026-12-27 10:00:01] [WARN] Disk alani azaliyor"
+            "[2026-12-27 10:00:02] [ERROR] Winget timeout <a href=`"https://evil.example`">tikla</a> <b>bold</b>"
+            "[2026-12-27 10:00:03] [ERROR] Ag baglantisi kesildi"
+        ) | Set-Content -LiteralPath $tmpLog -Encoding UTF8
+
+        $prevSync = if (Test-Path 'variable:global:sync') { $global:sync } else { $null }
+        try {
+            $global:sync = @{
+                logPath      = $tmpLog
+                LoggedErrors = @("Ozel <a href=`"javascript:alert(1)`">hata</a>")
+            }
+            $errRes = Show-KaanSessionLogDialog -Level Error -Filter 'Winget' -PassThru
+            $errRes.TotalLines | Should -Be 4
+            $errRes.WarningCount | Should -Be 1
+            $errRes.ErrorCount | Should -Be 2
+            $errRes.SummaryText | Should -Match 'Winget timeout'
+            $errRes.SummaryText | Should -Not -Match 'Disk alani azaliyor'
+            $errRes.SummaryText | Should -Not -Match 'Ag baglantisi kesildi'
+            $errRes.SummaryText | Should -Not -Match '<a\s+href='
+            $errRes.SummaryText | Should -Not -Match '<b>bold</b>'
+            $errRes.SummaryText | Should -Match 'Filtre: Error \| Arama: Winget \(Eşleşen: 1\)'
+
+            $warnRes = Show-KaanSessionLogDialog -Level Warn -PassThru
+            $warnRes.SummaryText | Should -Match 'Disk alani azaliyor'
+            $warnRes.SummaryText | Should -Match 'Ag baglantisi kesildi'
+            $warnRes.SummaryText | Should -Not -Match 'Normal baslangic satiri'
+        } finally {
+            if ($null -eq $prevSync) {
+                Remove-Variable -Name sync -Scope Global -ErrorAction SilentlyContinue
+            } else {
+                $global:sync = $prevSync
+            }
+        }
+    }
+
+    It "Show-KaanCustomDialog validates URI schemes safely and wires ModifierKeys::None Escape + Ctrl+C" {
+        $dialogPath = Join-Path $script:repoRoot "functions\private\Show-CustomDialog.ps1"
+        $dialogSrc = Get-Content -LiteralPath $dialogPath -Raw -Encoding UTF8
+        $dialogSrc | Should -Match '\[System\.Uri\]::TryCreate'
+        $dialogSrc | Should -Match "Scheme -in @\('http', 'https'\)"
+        $dialogSrc | Should -Match '\[Windows\.Input\.ModifierKeys\]::None -and \$keyArgs\.Key -eq \[Windows\.Input\.Key\]::Escape'
+        $dialogSrc | Should -Match '\[Windows\.Input\.ModifierKeys\]::Control -and \$keyArgs\.Key -eq \[Windows\.Input\.Key\]::C'
+        $dialogSrc | Should -Not -Match "New-Object System\.Uri\(\$match\.Groups\[1\]\.Value\)"
+
+        # Verify actual STA WPF markup parsing handles malformed and javascript URIs without throwing
+        $staResult = Invoke-UiModernizationSta -ScriptBlock {
+            Add-Type -AssemblyName PresentationFramework
+            $tb = New-Object Windows.Controls.TextBlock
+            $regex = [regex]::new('<a href="([^"]+)">([^<]+)</a>|<b>(.*?)</b>', [System.Text.RegularExpressions.RegexOptions]::Singleline)
+            $msg = 'Ok: <a href="https://example.com">link</a> | Bad: <a href="not a valid uri">bad</a> | JS: <a href="javascript:alert(1)">js</a> | <b>kalin</b>'
+            $lastPos = 0
+            $hyperlinkCount = 0
+            foreach ($match in $regex.Matches($msg)) {
+                $before = $msg.Substring($lastPos, $match.Index - $lastPos)
+                if ($before.Length -gt 0) { $tb.Inlines.Add((New-Object Windows.Documents.Run($before))) }
+                if ($match.Groups[3].Success) {
+                    $b = New-Object Windows.Documents.Bold
+                    $b.Inlines.Add((New-Object Windows.Documents.Run($match.Groups[3].Value)))
+                    $tb.Inlines.Add($b)
+                } else {
+                    $parsedUri = $null
+                    $uriOk = [System.Uri]::TryCreate($match.Groups[1].Value, [System.UriKind]::Absolute, [ref]$parsedUri) -and
+                             ($null -ne $parsedUri) -and ($parsedUri.Scheme -in @('http', 'https'))
+                    if ($uriOk) {
+                        $hl = New-Object Windows.Documents.Hyperlink
+                        $hl.NavigateUri = $parsedUri
+                        $hl.Inlines.Add($match.Groups[2].Value)
+                        $tb.Inlines.Add($hl)
+                        $hyperlinkCount++
+                    } else {
+                        $tb.Inlines.Add((New-Object Windows.Documents.Run($match.Groups[2].Value)))
+                    }
+                }
+                $lastPos = $match.Index + $match.Length
+            }
+            if ($lastPos -lt $msg.Length) { $tb.Inlines.Add((New-Object Windows.Documents.Run($msg.Substring($lastPos)))) }
+            return $hyperlinkCount
+        }
+        $staResult | Should -Be 1
+    }
 }

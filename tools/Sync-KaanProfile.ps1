@@ -167,7 +167,7 @@ function global:Write-ArsenikTrace {
                 }
             }
             if ($name -eq 'arsenik-doktor') {
-                $txt = $txt.Replace('$global:ArsenikProfileTrace', '$global:KaanProfileTrace')
+                $txt = $txt.Replace('ArsenikProfileTrace', 'KaanProfileTrace')
             }
             # Ensure no bare personal/forbidden tokens leaked in (split to avoid literal self-match)
             $forbiddenPattern = 'freellm|\bytd\b|\bytmp3\b|' + '23' + 'eaec|\.gemini|\.claude'

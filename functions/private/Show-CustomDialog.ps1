@@ -315,37 +315,44 @@
             $bold.Inlines.Add((New-Object Windows.Documents.Run($match.Groups[3].Value)))
             $messageTextBlock.Inlines.Add($bold)
         } else {
-            # Create and add the hyperlink
-            $hyperlink = New-Object Windows.Documents.Hyperlink
-            $hyperlink.NavigateUri = New-Object System.Uri($match.Groups[1].Value)
-            $hyperlink.Inlines.Add($match.Groups[2].Value)
-            $hyperlink.TextDecorations = [Windows.TextDecorations]::None  # Remove underline
-            $hyperlink.Foreground = $LinkForegroundColor
+            # Validate URI before constructing System.Uri so malformed markup never crashes the UI
+            $parsedUri = $null
+            $uriOk = [System.Uri]::TryCreate($match.Groups[1].Value, [System.UriKind]::Absolute, [ref]$parsedUri) -and
+                     ($null -ne $parsedUri) -and ($parsedUri.Scheme -in @('http', 'https'))
+            if ($uriOk) {
+                $hyperlink = New-Object Windows.Documents.Hyperlink
+                $hyperlink.NavigateUri = $parsedUri
+                $hyperlink.Inlines.Add($match.Groups[2].Value)
+                $hyperlink.TextDecorations = [Windows.TextDecorations]::None  # Remove underline
+                $hyperlink.Foreground = $LinkForegroundColor
 
-            $hyperlink.Add_Click({
-                param($eventSender, $routedEvent)
-                $null = $routedEvent
-                $uri = $eventSender.NavigateUri
-                if ($null -ne $uri -and $uri.Scheme -in @('http', 'https')) {
-                    try { Start-Process $uri.AbsoluteUri } catch { $null = $_ }
-                }
-            })
-            $hyperlink.Add_MouseEnter({
-                param($eventSender, $routedEvent)
-                $null = $routedEvent
-                $eventSender.Foreground = $linkHoverBrush
-                $eventSender.FontSize = ($FontSize + ($FontSize / 4))
-                $eventSender.FontWeight = "SemiBold"
-            })
-            $hyperlink.Add_MouseLeave({
-                param($eventSender, $routedEvent)
-                $null = $routedEvent
-                $eventSender.Foreground = $LinkForegroundColor
-                $eventSender.FontSize = $FontSize
-                $eventSender.FontWeight = "Normal"
-            })
+                $hyperlink.Add_Click({
+                    param($eventSender, $routedEvent)
+                    $null = $routedEvent
+                    $uri = $eventSender.NavigateUri
+                    if ($null -ne $uri -and $uri.Scheme -in @('http', 'https')) {
+                        try { Start-Process $uri.AbsoluteUri } catch { $null = $_ }
+                    }
+                })
+                $hyperlink.Add_MouseEnter({
+                    param($eventSender, $routedEvent)
+                    $null = $routedEvent
+                    $eventSender.Foreground = $linkHoverBrush
+                    $eventSender.FontSize = ($FontSize + ($FontSize / 4))
+                    $eventSender.FontWeight = "SemiBold"
+                })
+                $hyperlink.Add_MouseLeave({
+                    param($eventSender, $routedEvent)
+                    $null = $routedEvent
+                    $eventSender.Foreground = $LinkForegroundColor
+                    $eventSender.FontSize = $FontSize
+                    $eventSender.FontWeight = "Normal"
+                })
 
-            $messageTextBlock.Inlines.Add($hyperlink)
+                $messageTextBlock.Inlines.Add($hyperlink)
+            } else {
+                $messageTextBlock.Inlines.Add((New-Object Windows.Documents.Run($match.Groups[2].Value)))
+            }
         }
 
         # Update the last position
@@ -435,6 +442,9 @@
         return $btn
     }
 
+    $plainMessageText = ([regex]::Replace($Message, '<a\s+href="[^"]+">([^<]*)</a>|</?b>', '$1')).Trim()
+    $copyButton = $null
+
     # Add OK button
     $okButton = New-KaanDialogButton -Content "Tamam" -MinWidth 96 -Margin (New-Object Windows.Thickness(0, 6, 0, 12))
     $okButton.Add_Click({
@@ -447,7 +457,6 @@
         $footerPanel.VerticalAlignment = [Windows.VerticalAlignment]::Bottom
 
         $copyButton = New-KaanDialogButton -Content "Panoya Kopyala" -MinWidth 128 -Margin (New-Object Windows.Thickness(0, 6, 10, 12))
-        $plainMessageText = ([regex]::Replace($Message, '<a\s+href="[^"]+">([^<]*)</a>|</?b>', '$1')).Trim()
         if ($copyButton.Tag -is [hashtable]) {
             $copyButton.Tag['PlainText'] = $plainMessageText
         } else {
@@ -474,10 +483,26 @@
         [Windows.Controls.Grid]::SetRow($okButton, 2)  # Set the row to the third row (0-based index)
     }
 
-    # Handle Escape key press to close the dialog
+    # Handle Escape (no modifiers) to close and Ctrl+C to copy plain message text
     $dialog.Add_KeyDown({
-        if ($_.Key -eq 'Escape') {
+        param($keySender, $keyArgs)
+        $null = $keySender
+        $mods = [Windows.Input.Keyboard]::Modifiers
+        if ($mods -eq [Windows.Input.ModifierKeys]::None -and $keyArgs.Key -eq [Windows.Input.Key]::Escape) {
+            $keyArgs.Handled = $true
             $dialog.Close()
+        } elseif ($mods -eq [Windows.Input.ModifierKeys]::Control -and $keyArgs.Key -eq [Windows.Input.Key]::C) {
+            try {
+                Set-Clipboard -Value $plainMessageText -ErrorAction Stop
+                if ($null -ne $copyButton) {
+                    $copyButton.Content = ([string][char]0x2713) + " Kopyalandı"
+                }
+            } catch {
+                if ($null -ne $copyButton) {
+                    $copyButton.Content = "Kopyalanamadı"
+                }
+            }
+            $keyArgs.Handled = $true
         }
     })
 
