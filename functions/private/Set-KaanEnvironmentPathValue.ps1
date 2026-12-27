@@ -22,6 +22,8 @@
 
         [Microsoft.Win32.RegistryValueKind]$ValueKind = [Microsoft.Win32.RegistryValueKind]::ExpandString,
 
+        [string]$SubKeyPath,
+
         [switch]$SkipBroadcast
     )
 
@@ -40,7 +42,9 @@
     } else {
         [Microsoft.Win32.Registry]::LocalMachine
     }
-    $subPath = if ($Scope -eq 'User') {
+    $subPath = if (-not [string]::IsNullOrWhiteSpace($SubKeyPath)) {
+        $SubKeyPath
+    } elseif ($Scope -eq 'User') {
         'Environment'
     } else {
         'SYSTEM\CurrentControlSet\Control\Session Manager\Environment'

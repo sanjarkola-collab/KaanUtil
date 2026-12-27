@@ -43,5 +43,11 @@
                 Add-SelectedAppsMenuItem -name $appEntry.Content -key $_
             }
         }
+    } elseif ($listName -eq "selectedTweaks" -and $sync.ContainsKey("WPFTweaksSelectedCount") -and $null -ne $sync["WPFTweaksSelectedCount"]) {
+        $sync["WPFTweaksSelectedCount"].Text = "$($sync.selectedTweaks.Count) ayar seçili"
+    } elseif ($listName -eq "selectedAppx" -and $sync.ContainsKey("WPFAppxSelectedCount") -and $null -ne $sync["WPFAppxSelectedCount"]) {
+        $sync["WPFAppxSelectedCount"].Text = "$($sync.selectedAppx.Count) paket seçili"
+    } elseif ($listName -eq "selectedFeatures" -and $sync.ContainsKey("WPFFeaturesSelectedCount") -and $null -ne $sync["WPFFeaturesSelectedCount"]) {
+        $sync["WPFFeaturesSelectedCount"].Text = "$($sync.selectedFeatures.Count) özellik seçili"
     }
 }

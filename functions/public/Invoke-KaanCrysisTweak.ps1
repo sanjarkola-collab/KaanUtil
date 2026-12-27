@@ -270,6 +270,9 @@ function Invoke-KaanCrysisTweak {
         "WPFTweaksAppAiFeatures" {
             if (-not (Set-KaanAppAiFeatureState -Undo:$Undo -DryRun:$isDryRun)) { return $false }
         }
+        "WPFTweaksDeepAiDisable" {
+            if (-not (Set-KaanDeepAiFeatureState -Undo:$Undo -DryRun:$isDryRun)) { return $false }
+        }
         "WPFTweaksRecallAiDisable" {
             if ($Undo) {
                 if (-not (Undo-KaanRecallShield -DryRun:$isDryRun)) { return $false }

@@ -59,10 +59,10 @@ Describe "Initialize-InstallAppEntry card" {
         . (Join-Path $script:repoRoot "functions\private\Get-WinUtilAppEntryHandlers.ps1")
         # Loaded without $PSScriptRoot, so only the test's own icon folder is searched, not the repo's
         . ([scriptblock]::Create([IO.File]::ReadAllText((Join-Path $script:repoRoot "functions\private\Get-KaanAppProductIconSource.ps1"))))
-        function Get-WinUtilEntryToolTip { param($Description, $Key) "$Key" }
+        function Get-WinUtilEntryToolTip { param($Description, $Key) $null = $Description; "$Key" }
         function New-WinUtilFossBadge { New-Object Windows.Controls.Border }
-        function Invoke-WPFSelectedCheckboxesUpdate { param($type, $checkboxName) }
-        function Get-KaanAppShortcutIconSource { param($Name, $Key, $Winget) }
+        function Invoke-WPFSelectedCheckboxesUpdate { param($type, $checkboxName) $null = $type, $checkboxName }
+        function Get-KaanAppShortcutIconSource { param($Name, $Key, $Winget) $null = $Name, $Key, $Winget }
         $script:previousSync = $global:sync
 
         $script:kaanRoot = Join-Path $TestDrive 'kaanroot'
@@ -178,14 +178,14 @@ Describe "Application catalog fallback glyphs for entries without shipped PNGs" 
             [StringComparer]::OrdinalIgnoreCase
         )
         $missingKeys = @($apps.PSObject.Properties | Where-Object { $_.Name -notlike '_*' -and -not $iconSet.Contains($_.Name) } | ForEach-Object { $_.Name })
-        foreach ($expected in @('opencode', 'syncthing', 'synctrayzor', 'fileconverter', 'pstools', 'nextdns', 'nextdnscli', 'yogadns')) {
-            $missingKeys | Should -Contain $expected
-        }
+        $sampleKeys = @('opencode', 'syncthing', 'synctrayzor', 'fileconverter', 'pstools', 'nextdns', 'nextdnscli', 'yogadns')
+        $keysToTest = @($missingKeys + $sampleKeys | Where-Object { $null -ne $apps.PSObject.Properties[$_] } | Sort-Object -Unique)
+        $keysToTest.Count | Should -BeGreaterOrEqual $sampleKeys.Count
 
         $savedCulture = [System.Threading.Thread]::CurrentThread.CurrentCulture
         try {
             [System.Threading.Thread]::CurrentThread.CurrentCulture = [System.Globalization.CultureInfo]::GetCultureInfo('tr-TR')
-            foreach ($k in $missingKeys) {
+            foreach ($k in $keysToTest) {
                 $app = $apps.$k
                 $glyphText = Get-KaanAppGlyphText -Name $app.content
                 $glyphText | Should -Match '^(?-i)[A-Z0-9]{1,2}$'

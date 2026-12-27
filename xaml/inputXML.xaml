@@ -17,10 +17,6 @@
     </WindowChrome.WindowChrome>
     <!-- ===== SECTION: Window Resources & Themes ===== -->
     <Window.Resources>
-        <SolidColorBrush x:Key="ButtonKaanConfigBackgroundColor" Color="#132D36"/>
-        <SolidColorBrush x:Key="ButtonKaanConfigForegroundColor" Color="#3BC9DB"/>
-        <SolidColorBrush x:Key="ButtonKaanTweaksBackgroundColor" Color="#123228"/>
-        <SolidColorBrush x:Key="ButtonKaanTweaksForegroundColor" Color="#38D9A9"/>
         <!-- Navigation pane: full width with labels, or a narrow icon rail on small windows.
              Start-WinUtilUserInterface switches both from the window width; themes do not touch them. -->
         <sys:Double x:Key="NavPaneWidth">228</sys:Double>
@@ -135,7 +131,7 @@
                 <ControlTemplate TargetType="{x:Type MenuItem}">
                     <Border Name="RowBorder" Background="{TemplateBinding Background}" CornerRadius="{DynamicResource SmallCornerRadius}" Margin="0,1,0,1"
                             Padding="{TemplateBinding Padding}" SnapsToDevicePixels="True">
-                        <ContentPresenter ContentSource="Header" RecognizesAccessKey="True" VerticalAlignment="Center"/>
+                        <ContentPresenter ContentSource="Header" RecognizesAccessKey="True" HorizontalAlignment="Stretch" VerticalAlignment="Center"/>
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsHighlighted" Value="True">
@@ -313,6 +309,8 @@
         <Setter Property="FontSize" Value="{DynamicResource ButtonFontSize}" />
         <Setter Property="TextElement.FontFamily" Value="{DynamicResource ButtonFontFamily}"/>
         <Setter Property="Background" Value="{DynamicResource MainBackgroundColor}" />
+        <Setter Property="HorizontalContentAlignment" Value="Center"/>
+        <Setter Property="Padding" Value="0"/>
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
@@ -326,7 +324,7 @@
                         <Border Name="PressOverlay" IsHitTestVisible="False" Opacity="0"
                                 Background="{DynamicResource ButtonBackgroundPressedColor}"
                                 CornerRadius="{DynamicResource ButtonCornerRadius}"/>
-                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center" Margin="{TemplateBinding Padding}"/>
                     </Grid>
                     <ControlTemplate.Triggers>
                         <MultiTrigger>
@@ -764,6 +762,8 @@
             <Setter Property="Width" Value="{DynamicResource ButtonWidth}"/>
             <Setter Property="FontSize" Value="{DynamicResource ButtonFontSize}"/>
             <Setter Property="FontFamily" Value="{DynamicResource FontFamily}"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
@@ -777,11 +777,11 @@
                             <Border Name="PressOverlay" IsHitTestVisible="False" Opacity="0"
                                     Background="{DynamicResource ButtonBackgroundPressedColor}"
                                     CornerRadius="{DynamicResource ButtonCornerRadius}"/>
-                            <Border IsHitTestVisible="False"
+                            <Border Name="BorderFrame" IsHitTestVisible="False"
                                     BorderBrush="{TemplateBinding BorderBrush}"
                                     BorderThickness="{DynamicResource ButtonBorderThickness}"
                                     CornerRadius="{DynamicResource ButtonCornerRadius}"/>
-                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" Margin="10,2,10,2"/>
+                            <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center" Margin="12,2,12,2"/>
                         </Grid>
                         <ControlTemplate.Triggers>
                             <MultiTrigger>
@@ -789,6 +789,7 @@
                                     <Condition Property="IsMouseOver" Value="True"/>
                                     <Condition Property="IsEnabled" Value="True"/>
                                 </MultiTrigger.Conditions>
+                                <Setter TargetName="BorderFrame" Property="BorderBrush" Value="{DynamicResource CardHoverBorderColor}"/>
                                 <MultiTrigger.EnterActions>
                                     <BeginStoryboard>
                                         <Storyboard>
@@ -879,9 +880,9 @@
                                 </Ellipse>
 
                                 <!-- Content Presenter -->
-                                <ContentPresenter HorizontalAlignment="Center"
+                                <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
                                                 VerticalAlignment="Center"
-                                                Margin="12,2,20,2"/>
+                                                Margin="12,2,24,2"/>
                             </Grid>
                         </Grid>
 
@@ -1008,14 +1009,19 @@
         <Style TargetType="CheckBox">
             <Setter Property="Foreground" Value="{DynamicResource MainForegroundColor}"/>
             <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Margin" Value="{DynamicResource CheckBoxMargin}"/>
             <Setter Property="FontSize" Value="{DynamicResource FontSize}" />
             <Setter Property="FontFamily" Value="{DynamicResource FontFamily}"/>
             <Setter Property="TextElement.FontFamily" Value="{DynamicResource FontFamily}"/>
+            <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="CheckBox">
-                        <Grid Name="Root" Background="{TemplateBinding Background}" Margin="{DynamicResource CheckBoxMargin}" SnapsToDevicePixels="True">
-                            <BulletDecorator Background="Transparent">
+                        <Grid Name="Root" Background="{TemplateBinding Background}" SnapsToDevicePixels="True">
+                            <Border Name="RowHoverBg" IsHitTestVisible="False" Opacity="0" Margin="-3,-2,-4,-2"
+                                    Background="{DynamicResource CardHoverColor}"
+                                    CornerRadius="{DynamicResource SmallCornerRadius}"/>
+                            <BulletDecorator Background="Transparent" Margin="0,1,0,1">
                                 <BulletDecorator.Bullet>
                                     <Grid Width="{DynamicResource CheckBoxBulletDecoratorSize}" Height="{DynamicResource CheckBoxBulletDecoratorSize}">
                                         <Border Name="Border"
@@ -1039,7 +1045,7 @@
                                                   HorizontalAlignment="Center"
                                                   VerticalAlignment="Center"
                                                   Stroke="{DynamicResource AccentForegroundColor}"
-                                                  StrokeThickness="1.6"
+                                                  StrokeThickness="1.7"
                                                   StrokeStartLineCap="Round"
                                                   StrokeEndLineCap="Round"
                                                   StrokeLineJoin="Round"
@@ -1048,10 +1054,16 @@
                                         </Border>
                                     </Grid>
                                 </BulletDecorator.Bullet>
-                                <ContentPresenter Margin="4,0,0,0"
+                                <ContentPresenter Margin="8,0,0,0"
                                                   HorizontalAlignment="Left"
                                                   VerticalAlignment="Center"
-                                                  RecognizesAccessKey="True"/>
+                                                  RecognizesAccessKey="True">
+                                    <ContentPresenter.Resources>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="TextWrapping" Value="Wrap"/>
+                                        </Style>
+                                    </ContentPresenter.Resources>
+                                </ContentPresenter>
                             </BulletDecorator>
                         </Grid>
                         <ControlTemplate.Triggers>
@@ -1064,6 +1076,7 @@
                                     <BeginStoryboard>
                                         <Storyboard>
                                             <DoubleAnimation Storyboard.TargetName="HoverOverlay" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.12"/>
+                                            <DoubleAnimation Storyboard.TargetName="RowHoverBg" Storyboard.TargetProperty="Opacity" To="0.85" Duration="0:0:0.12"/>
                                         </Storyboard>
                                     </BeginStoryboard>
                                 </MultiTrigger.EnterActions>
@@ -1071,6 +1084,7 @@
                                     <BeginStoryboard>
                                         <Storyboard>
                                             <DoubleAnimation Storyboard.TargetName="HoverOverlay" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.12"/>
+                                            <DoubleAnimation Storyboard.TargetName="RowHoverBg" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.12"/>
                                         </Storyboard>
                                     </BeginStoryboard>
                                 </MultiTrigger.ExitActions>
@@ -1104,19 +1118,20 @@
         </Style>
         <Style TargetType="RadioButton">
             <Setter Property="Foreground" Value="{DynamicResource MainForegroundColor}"/>
-            <Setter Property="Background" Value="{DynamicResource MainBackgroundColor}"/>
+            <Setter Property="Background" Value="Transparent"/>
             <Setter Property="FontSize" Value="{DynamicResource FontSize}" />
             <Setter Property="FontFamily" Value="{DynamicResource FontFamily}"/>
+            <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="RadioButton">
-                        <StackPanel Orientation="Horizontal" Margin="{DynamicResource CheckBoxMargin}">
+                        <StackPanel Orientation="Horizontal" Background="Transparent" Margin="{DynamicResource CheckBoxMargin}">
                             <Viewbox Width="{DynamicResource CheckBoxBulletDecoratorSize}" Height="{DynamicResource CheckBoxBulletDecoratorSize}">
                                 <Grid Width="14" Height="14">
                                     <Ellipse Name="OuterCircle"
                                             Stroke="{DynamicResource ToggleButtonOffColor}"
-                                            Fill="{DynamicResource ButtonBackgroundColor}"
-                                            StrokeThickness="1"
+                                            Fill="{DynamicResource ComboBoxBackgroundColor}"
+                                            StrokeThickness="1.2"
                                             Width="14"
                                             Height="14"
                                             SnapsToDevicePixels="True"/>
@@ -1129,16 +1144,17 @@
                                             VerticalAlignment="Center"/>
                                 </Grid>
                             </Viewbox>
-                            <ContentPresenter Margin="4,0,0,0"
+                            <ContentPresenter Margin="8,0,0,0"
                                             VerticalAlignment="Center"
                                             RecognizesAccessKey="True"/>
                         </StackPanel>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsChecked" Value="True">
                                 <Setter TargetName="InnerCircle" Property="Visibility" Value="Visible"/>
+                                <Setter TargetName="OuterCircle" Property="Stroke" Value="{DynamicResource ToggleButtonOnColor}"/>
                             </Trigger>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="OuterCircle" Property="Stroke" Value="{DynamicResource ToggleButtonOnColor}"/>
+                                <Setter TargetName="OuterCircle" Property="Stroke" Value="{DynamicResource AccentHoverColor}"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -1334,14 +1350,14 @@
         </Style>
 
 
-        <!-- Panel outline: a hairline border and rounded corners, flat (no drop shadow) -->
+        <!-- Panel card surface: elevated CardBackgroundColor on the softer MainBackgroundColor canvas -->
         <Style x:Key="BorderStyle" TargetType="Border">
-            <Setter Property="Background" Value="{DynamicResource MainBackgroundColor}"/>
+            <Setter Property="Background" Value="{DynamicResource CardBackgroundColor}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource CardBorderColor}"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="CornerRadius" Value="{DynamicResource CardCornerRadius}"/>
-            <Setter Property="Padding" Value="5"/>
-            <Setter Property="Margin" Value="5"/>
+            <Setter Property="Padding" Value="14,10,14,12"/>
+            <Setter Property="Margin" Value="6"/>
         </Style>
 
         <!-- Text input: rounded, a hairline border that firms up on hover, and an accent underline
@@ -1602,12 +1618,85 @@
                 </Setter.Value>
             </Setter>
         </Style>
+        <!-- Sleek Fluent Expander: replaces WPF's harsh white circular toggle with a themed chevron -->
+        <Style TargetType="Expander">
+            <Setter Property="Foreground" Value="{DynamicResource MutedForegroundColor}"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Expander">
+                        <StackPanel Background="Transparent">
+                            <ToggleButton Name="HeaderSite"
+                                          IsChecked="{Binding IsExpanded, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}"
+                                          Foreground="{DynamicResource MutedForegroundColor}"
+                                          Background="Transparent"
+                                          BorderThickness="0"
+                                          HorizontalAlignment="Left"
+                                          Cursor="Hand"
+                                          FocusVisualStyle="{StaticResource KaanFocusVisual}">
+                                <ToggleButton.Template>
+                                    <ControlTemplate TargetType="ToggleButton">
+                                        <Border Name="HdrBorder" Background="Transparent" CornerRadius="{DynamicResource SmallCornerRadius}" Padding="4,1,6,1">
+                                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                <TextBlock Name="Chevron" Text="&#xE76C;" FontFamily="{DynamicResource IconFontFamily}"
+                                                           FontSize="9" VerticalAlignment="Center" Margin="0,1,5,0"
+                                                           Foreground="{TemplateBinding Foreground}"
+                                                           RenderTransformOrigin="0.5,0.5">
+                                                    <TextBlock.RenderTransform>
+                                                        <RotateTransform Angle="0"/>
+                                                    </TextBlock.RenderTransform>
+                                                </TextBlock>
+                                                <ContentPresenter Name="HeaderLabel" ContentSource="Content" VerticalAlignment="Center"
+                                                                  TextElement.Foreground="{TemplateBinding Foreground}">
+                                                    <ContentPresenter.Resources>
+                                                        <Style TargetType="TextBlock">
+                                                            <Setter Property="Foreground" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ToggleButton}}"/>
+                                                            <Setter Property="FontSize" Value="{DynamicResource BadgeFontSize}"/>
+                                                        </Style>
+                                                    </ContentPresenter.Resources>
+                                                </ContentPresenter>
+                                            </StackPanel>
+                                        </Border>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter TargetName="HdrBorder" Property="Background" Value="{DynamicResource CardHoverColor}"/>
+                                                <Setter Property="Foreground" Value="{DynamicResource AccentNeonColor}"/>
+                                            </Trigger>
+                                            <Trigger Property="IsChecked" Value="True">
+                                                <Setter Property="Foreground" Value="{DynamicResource AccentNeonColor}"/>
+                                                <Setter TargetName="Chevron" Property="RenderTransform">
+                                                    <Setter.Value>
+                                                        <RotateTransform Angle="90"/>
+                                                    </Setter.Value>
+                                                </Setter>
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </ToggleButton.Template>
+                                <ContentPresenter ContentSource="Header" RecognizesAccessKey="True"/>
+                            </ToggleButton>
+                            <ContentPresenter Name="ExpandSite" Visibility="Collapsed" Margin="0,2,0,2"/>
+                        </StackPanel>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsExpanded" Value="True">
+                                <Setter TargetName="ExpandSite" Property="Visibility" Value="Visible"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.5"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <!-- Category filter chips. A toggle rather than a button, so the active filter is visible
              on the chip itself instead of only in the results below. -->
         <Style x:Key="FilterChipToggleStyle" TargetType="ToggleButton">
             <Setter Property="FocusVisualStyle" Value="{StaticResource KaanFocusVisual}"/>
-            <Setter Property="Margin" Value="2"/>
-            <Setter Property="Padding" Value="12,4,12,4"/>
+            <Setter Property="Margin" Value="1.5,2,1.5,2"/>
+            <Setter Property="Padding" Value="7,4,7,4"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="FontSize" Value="{DynamicResource ButtonFontSize}"/>
             <Setter Property="FontFamily" Value="{DynamicResource ButtonFontFamily}"/>
@@ -1708,7 +1797,7 @@
                             <Border Name="PressOverlay" IsHitTestVisible="False" Opacity="0"
                                     Background="{DynamicResource AccentPressedColor}"
                                     CornerRadius="{DynamicResource ButtonCornerRadius}"/>
-                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" Margin="10,2,10,2"/>
+                            <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center" Margin="12,2,12,2"/>
                         </Grid>
                         <ControlTemplate.Triggers>
                             <MultiTrigger>
@@ -1786,14 +1875,14 @@
                 </StackPanel>
                 <TextBlock Text="KaanUtil" FontWeight="SemiBold" FontSize="15.5" VerticalAlignment="Center" Background="Transparent"
                            Foreground="{DynamicResource MainForegroundColor}" FontFamily="{DynamicResource DisplayFontFamily}"/>
-                <Border Background="{DynamicResource ChipActiveColor}" BorderBrush="{DynamicResource AccentNeonColor}" BorderThickness="1" CornerRadius="{DynamicResource SmallCornerRadius}" Padding="6,1,6,1" Margin="8,1,0,0" VerticalAlignment="Center">
-                    <TextBlock Text="v2" FontSize="10" FontWeight="SemiBold" Background="Transparent" Foreground="{DynamicResource AccentNeonColor}"/>
+                <Border Background="{DynamicResource ChipActiveColor}" BorderBrush="{DynamicResource AccentNeonColor}" BorderThickness="1" CornerRadius="{DynamicResource SmallCornerRadius}" Padding="6,1.5,6,1.5" Margin="8,1,0,0" VerticalAlignment="Center">
+                    <TextBlock Text="PRO" FontSize="10" FontWeight="Bold" Background="Transparent" Foreground="{DynamicResource AccentNeonColor}"/>
                 </Border>
             </StackPanel>
 
             <!-- Search: icon, hint text and clear button sit over the box. Invoke-WPFTab hides the box and
                  its icon on tabs without search; the hint follows the box's visibility. -->
-            <Grid Grid.Column="1" MaxWidth="560" MinWidth="140" HorizontalAlignment="Stretch" VerticalAlignment="Center" Margin="0,0,14,0">
+            <Grid Grid.Column="1" MaxWidth="580" MinWidth="140" HorizontalAlignment="Stretch" VerticalAlignment="Center" Margin="0,0,14,0">
                 <TextBox
                     Height="{DynamicResource SearchBarHeight}"
                     FontSize="{DynamicResource SearchBarTextBoxFontSize}"
@@ -1803,8 +1892,8 @@
                     Name="SearchBar"
                     Foreground="{DynamicResource MainForegroundColor}" Background="{DynamicResource CardBackgroundColor}"
                     BorderBrush="{DynamicResource CardBorderColor}"
-                    Padding="32,0,30,0"
-                    ToolTip="Uygulama veya ayar aramak için yazın (Ctrl+F). Filtreyi sıfırlamak için Esc."
+                    Padding="34,0,32,0"
+                    ToolTip="Uygulama, ayar veya özellik aramak için yazın (Ctrl+F). Filtreyi sıfırlamak için Esc."
                     AutomationProperties.Name="Arama">
                 </TextBox>
                 <TextBlock
@@ -1815,9 +1904,9 @@
                     Foreground="{DynamicResource MutedForegroundColor}"
                     FontSize="{DynamicResource IconFontSize}"
                     IsHitTestVisible="False" Background="Transparent"
-                    Margin="11,0,0,0"/>
-                <TextBlock Text="Uygulama veya ayar ara…   Ctrl+F" IsHitTestVisible="False" Background="Transparent"
-                           VerticalAlignment="Center" HorizontalAlignment="Left" Margin="35,0,30,0" TextTrimming="CharacterEllipsis"
+                    Margin="12,0,0,0"/>
+                <TextBlock Text="Uygulama, ayar veya özellik ara…   Ctrl+F" IsHitTestVisible="False" Background="Transparent"
+                           VerticalAlignment="Center" HorizontalAlignment="Left" Margin="37,0,32,0" TextTrimming="CharacterEllipsis"
                            FontSize="{DynamicResource SearchBarTextBoxFontSize}" Foreground="{DynamicResource MutedForegroundColor}">
                     <TextBlock.Style>
                         <Style TargetType="TextBlock">
@@ -1826,7 +1915,7 @@
                                 <MultiDataTrigger>
                                     <MultiDataTrigger.Conditions>
                                         <Condition Binding="{Binding Text, ElementName=SearchBar}" Value=""/>
-                                        <Condition Binding="{Binding IsVisible, ElementName=SearchBar}" Value="True"/>
+                                        <Condition Binding="{Binding Visibility, ElementName=SearchBar}" Value="Visible"/>
                                     </MultiDataTrigger.Conditions>
                                     <Setter Property="Visibility" Value="Visible"/>
                                 </MultiDataTrigger>
@@ -1871,21 +1960,174 @@
                     IsOpen="False" AllowsTransparency="True" PopupAnimation="Fade"
                     PlacementTarget="{Binding ElementName=ThemeButton}" Placement="Bottom"
                     HorizontalAlignment="Right" VerticalAlignment="Top">
-                    <Border Style="{StaticResource FlyoutBorderStyle}">
-                        <StackPanel Background="Transparent" HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
-                            <MenuItem FontSize="{DynamicResource ButtonFontSize}" Header="Otomatik" Name="AutoThemeMenuItem" Foreground="{DynamicResource MainForegroundColor}">
+                    <Border Style="{StaticResource FlyoutBorderStyle}" Padding="8,8,8,8">
+                        <StackPanel Background="Transparent" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" MinWidth="235">
+                            <StackPanel Margin="8,2,8,6">
+                                <TextBlock Text="Arayüz Teması" FontSize="13.5" FontWeight="SemiBold"
+                                           FontFamily="{DynamicResource DisplayFontFamily}" Foreground="{DynamicResource MainForegroundColor}"/>
+                                <TextBlock Name="ThemeCurrentLabel" Text="Aktif: Koyu (Klasik)" FontSize="11"
+                                           Foreground="{DynamicResource MutedForegroundColor}" Margin="0,1,0,0"/>
+                            </StackPanel>
+                            <Border Height="1" Background="{DynamicResource CardBorderColor}" Margin="4,0,4,5"/>
+                            <MenuItem FontSize="{DynamicResource ButtonFontSize}" Name="AutoThemeMenuItem" Foreground="{DynamicResource MainForegroundColor}">
+                                <MenuItem.Header>
+                                    <DockPanel MinWidth="215" LastChildFill="True">
+                                        <TextBlock Name="AutoThemeCheck" DockPanel.Dock="Right" Margin="12,0,0,0" Text="&#xE73E;" FontFamily="{DynamicResource IconFontFamily}" FontSize="12"
+                                                   Foreground="{DynamicResource AccentNeonColor}" VerticalAlignment="Center" Visibility="Hidden"/>
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <Border Width="22" Height="14" CornerRadius="4" BorderThickness="1" BorderBrush="{DynamicResource CardBorderColor}" Margin="0,0,10,0" ClipToBounds="True">
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="*"/>
+                                                        <ColumnDefinition Width="*"/>
+                                                    </Grid.ColumnDefinitions>
+                                                    <Rectangle Grid.Column="0" Fill="#151921"/>
+                                                    <Rectangle Grid.Column="1" Fill="#F4F7FB"/>
+                                                </Grid>
+                                            </Border>
+                                            <TextBlock Text="Otomatik (Windows)" VerticalAlignment="Center" Foreground="{DynamicResource MainForegroundColor}"/>
+                                        </StackPanel>
+                                    </DockPanel>
+                                </MenuItem.Header>
                                 <MenuItem.ToolTip>
-                                    <ToolTip Content="Windows Temasını Takip Et"/>
+                                    <ToolTip Content="Windows açık/koyu sistem temasını canlı takip eder."/>
                                 </MenuItem.ToolTip>
                             </MenuItem>
-                            <MenuItem FontSize="{DynamicResource ButtonFontSize}" Header="Koyu" Name="DarkThemeMenuItem" Foreground="{DynamicResource MainForegroundColor}">
+                            <MenuItem FontSize="{DynamicResource ButtonFontSize}" Name="DarkThemeMenuItem" Foreground="{DynamicResource MainForegroundColor}">
+                                <MenuItem.Header>
+                                    <DockPanel MinWidth="215" LastChildFill="True">
+                                        <TextBlock Name="DarkThemeCheck" DockPanel.Dock="Right" Margin="12,0,0,0" Text="&#xE73E;" FontFamily="{DynamicResource IconFontFamily}" FontSize="12"
+                                                   Foreground="{DynamicResource AccentNeonColor}" VerticalAlignment="Center" Visibility="Visible"/>
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <Border Width="22" Height="14" CornerRadius="4" Background="#151921" BorderThickness="1" BorderBrush="#2D3748" Margin="0,0,10,0">
+                                                <Ellipse Width="6" Height="6" Fill="#22B8CF" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,3,0"/>
+                                            </Border>
+                                            <TextBlock Text="Koyu (Klasik)" VerticalAlignment="Center" Foreground="{DynamicResource MainForegroundColor}"/>
+                                        </StackPanel>
+                                    </DockPanel>
+                                </MenuItem.Header>
                                 <MenuItem.ToolTip>
-                                    <ToolTip Content="Koyu Temayı Kullan"/>
+                                    <ToolTip Content="KaanUtil koyu arduvaz &amp; camgöbeği teması."/>
                                 </MenuItem.ToolTip>
                             </MenuItem>
-                            <MenuItem FontSize="{DynamicResource ButtonFontSize}" Header="Açık" Name="LightThemeMenuItem" Foreground="{DynamicResource MainForegroundColor}">
+                            <MenuItem FontSize="{DynamicResource ButtonFontSize}" Name="MidnightThemeMenuItem" Foreground="{DynamicResource MainForegroundColor}">
+                                <MenuItem.Header>
+                                    <DockPanel MinWidth="215" LastChildFill="True">
+                                        <TextBlock Name="MidnightThemeCheck" DockPanel.Dock="Right" Margin="12,0,0,0" Text="&#xE73E;" FontFamily="{DynamicResource IconFontFamily}" FontSize="12"
+                                                   Foreground="{DynamicResource AccentNeonColor}" VerticalAlignment="Center" Visibility="Hidden"/>
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <Border Width="22" Height="14" CornerRadius="4" Background="#111626" BorderThickness="1" BorderBrush="#2E3C5E" Margin="0,0,10,0">
+                                                <Ellipse Width="6" Height="6" Fill="#60A5FA" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,3,0"/>
+                                            </Border>
+                                            <TextBlock Text="Gece Yarısı (Midnight)" VerticalAlignment="Center" Foreground="{DynamicResource MainForegroundColor}"/>
+                                        </StackPanel>
+                                    </DockPanel>
+                                </MenuItem.Header>
                                 <MenuItem.ToolTip>
-                                    <ToolTip Content="Açık Temayı Kullan"/>
+                                    <ToolTip Content="Derin lacivert yüzeyler ve parlak gök mavisi vurgular."/>
+                                </MenuItem.ToolTip>
+                            </MenuItem>
+                            <MenuItem FontSize="{DynamicResource ButtonFontSize}" Name="CatppuccinThemeMenuItem" Foreground="{DynamicResource MainForegroundColor}">
+                                <MenuItem.Header>
+                                    <DockPanel MinWidth="215" LastChildFill="True">
+                                        <TextBlock Name="CatppuccinThemeCheck" DockPanel.Dock="Right" Margin="12,0,0,0" Text="&#xE73E;" FontFamily="{DynamicResource IconFontFamily}" FontSize="12"
+                                                   Foreground="{DynamicResource AccentNeonColor}" VerticalAlignment="Center" Visibility="Hidden"/>
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <Border Width="22" Height="14" CornerRadius="4" Background="#1E1E2E" BorderThickness="1" BorderBrush="#3E3F59" Margin="0,0,10,0">
+                                                <Ellipse Width="6" Height="6" Fill="#CBA6F7" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,3,0"/>
+                                            </Border>
+                                            <TextBlock Text="Catppuccin Mocha" VerticalAlignment="Center" Foreground="{DynamicResource MainForegroundColor}"/>
+                                        </StackPanel>
+                                    </DockPanel>
+                                </MenuItem.Header>
+                                <MenuItem.ToolTip>
+                                    <ToolTip Content="Göz yormayan sıcak pastel Mocha &amp; lavanta paleti."/>
+                                </MenuItem.ToolTip>
+                            </MenuItem>
+                            <MenuItem FontSize="{DynamicResource ButtonFontSize}" Name="NordThemeMenuItem" Foreground="{DynamicResource MainForegroundColor}">
+                                <MenuItem.Header>
+                                    <DockPanel MinWidth="215" LastChildFill="True">
+                                        <TextBlock Name="NordThemeCheck" DockPanel.Dock="Right" Margin="12,0,0,0" Text="&#xE73E;" FontFamily="{DynamicResource IconFontFamily}" FontSize="12"
+                                                   Foreground="{DynamicResource AccentNeonColor}" VerticalAlignment="Center" Visibility="Hidden"/>
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <Border Width="22" Height="14" CornerRadius="4" Background="#242933" BorderThickness="1" BorderBrush="#434C5E" Margin="0,0,10,0">
+                                                <Ellipse Width="6" Height="6" Fill="#88C0D0" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,3,0"/>
+                                            </Border>
+                                            <TextBlock Text="Nord (Kuzey)" VerticalAlignment="Center" Foreground="{DynamicResource MainForegroundColor}"/>
+                                        </StackPanel>
+                                    </DockPanel>
+                                </MenuItem.Header>
+                                <MenuItem.ToolTip>
+                                    <ToolTip Content="Kuzey buzul tonları ve dengeli kontrast."/>
+                                </MenuItem.ToolTip>
+                            </MenuItem>
+                            <MenuItem FontSize="{DynamicResource ButtonFontSize}" Name="EmeraldThemeMenuItem" Foreground="{DynamicResource MainForegroundColor}">
+                                <MenuItem.Header>
+                                    <DockPanel MinWidth="215" LastChildFill="True">
+                                        <TextBlock Name="EmeraldThemeCheck" DockPanel.Dock="Right" Margin="12,0,0,0" Text="&#xE73E;" FontFamily="{DynamicResource IconFontFamily}" FontSize="12"
+                                                   Foreground="{DynamicResource AccentNeonColor}" VerticalAlignment="Center" Visibility="Hidden"/>
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <Border Width="22" Height="14" CornerRadius="4" Background="#0E1513" BorderThickness="1" BorderBrush="#253A32" Margin="0,0,10,0">
+                                                <Ellipse Width="6" Height="6" Fill="#10B981" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,3,0"/>
+                                            </Border>
+                                            <TextBlock Text="Zümrüt (Siber Ops)" VerticalAlignment="Center" Foreground="{DynamicResource MainForegroundColor}"/>
+                                        </StackPanel>
+                                    </DockPanel>
+                                </MenuItem.Header>
+                                <MenuItem.ToolTip>
+                                    <ToolTip Content="Koyu karbon-çam zeminde keskin zümrüt vurgular."/>
+                                </MenuItem.ToolTip>
+                            </MenuItem>
+                            <MenuItem FontSize="{DynamicResource ButtonFontSize}" Name="ObsidianThemeMenuItem" Foreground="{DynamicResource MainForegroundColor}">
+                                <MenuItem.Header>
+                                    <DockPanel MinWidth="215" LastChildFill="True">
+                                        <TextBlock Name="ObsidianThemeCheck" DockPanel.Dock="Right" Margin="12,0,0,0" Text="&#xE73E;" FontFamily="{DynamicResource IconFontFamily}" FontSize="12"
+                                                   Foreground="{DynamicResource AccentNeonColor}" VerticalAlignment="Center" Visibility="Hidden"/>
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <Border Width="22" Height="14" CornerRadius="4" Background="#090B0E" BorderThickness="1" BorderBrush="#242C38" Margin="0,0,10,0">
+                                                <Ellipse Width="6" Height="6" Fill="#38BDF8" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,3,0"/>
+                                            </Border>
+                                            <TextBlock Text="Obsidyen (OLED)" VerticalAlignment="Center" Foreground="{DynamicResource MainForegroundColor}"/>
+                                        </StackPanel>
+                                    </DockPanel>
+                                </MenuItem.Header>
+                                <MenuItem.ToolTip>
+                                    <ToolTip Content="OLED ekranlar için ultra derin siyah ve yüksek kontrast."/>
+                                </MenuItem.ToolTip>
+                            </MenuItem>
+                            <Border Height="1" Background="{DynamicResource CardBorderColor}" Margin="4,4,4,4"/>
+                            <MenuItem FontSize="{DynamicResource ButtonFontSize}" Name="LightThemeMenuItem" Foreground="{DynamicResource MainForegroundColor}">
+                                <MenuItem.Header>
+                                    <DockPanel MinWidth="215" LastChildFill="True">
+                                        <TextBlock Name="LightThemeCheck" DockPanel.Dock="Right" Margin="12,0,0,0" Text="&#xE73E;" FontFamily="{DynamicResource IconFontFamily}" FontSize="12"
+                                                   Foreground="{DynamicResource AccentNeonColor}" VerticalAlignment="Center" Visibility="Hidden"/>
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <Border Width="22" Height="14" CornerRadius="4" Background="#F4F7FB" BorderThickness="1" BorderBrush="#CBD5E1" Margin="0,0,10,0">
+                                                <Ellipse Width="6" Height="6" Fill="#0B7285" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,3,0"/>
+                                            </Border>
+                                            <TextBlock Text="Açık (Fluent Light)" VerticalAlignment="Center" Foreground="{DynamicResource MainForegroundColor}"/>
+                                        </StackPanel>
+                                    </DockPanel>
+                                </MenuItem.Header>
+                                <MenuItem.ToolTip>
+                                    <ToolTip Content="Aydınlık, ferah Windows 11 açık teması."/>
+                                </MenuItem.ToolTip>
+                            </MenuItem>
+                            <MenuItem FontSize="{DynamicResource ButtonFontSize}" Name="SepiaThemeMenuItem" Foreground="{DynamicResource MainForegroundColor}">
+                                <MenuItem.Header>
+                                    <DockPanel MinWidth="215" LastChildFill="True">
+                                        <TextBlock Name="SepiaThemeCheck" DockPanel.Dock="Right" Margin="12,0,0,0" Text="&#xE73E;" FontFamily="{DynamicResource IconFontFamily}" FontSize="12"
+                                                   Foreground="{DynamicResource AccentNeonColor}" VerticalAlignment="Center" Visibility="Hidden"/>
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <Border Width="22" Height="14" CornerRadius="4" Background="#F7F3EB" BorderThickness="1" BorderBrush="#D6CEC0" Margin="0,0,10,0">
+                                                <Ellipse Width="6" Height="6" Fill="#0F766E" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,3,0"/>
+                                            </Border>
+                                            <TextBlock Text="Sıcak Kağıt (Göz Dostu)" VerticalAlignment="Center" Foreground="{DynamicResource MainForegroundColor}"/>
+                                        </StackPanel>
+                                    </DockPanel>
+                                </MenuItem.Header>
+                                <MenuItem.ToolTip>
+                                    <ToolTip Content="Parlamasız sıcak krem zemin ve yumuşak okuma kontrastı."/>
                                 </MenuItem.ToolTip>
                             </MenuItem>
                         </StackPanel>
@@ -1949,17 +2191,18 @@
                                        Foreground="{DynamicResource MainForegroundColor}"
                                        HorizontalAlignment="Center"
                                        Margin="10,0,10,5"/>
-                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="10,0,10,10">
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="10,4,10,10">
                                 <Button Name="FontScalingResetButton"
                                         Content="Sıfırla"
-                                        Style="{StaticResource HoverButtonStyle}"
-                                        Width="60" Height="25"
-                                        Margin="5,0,5,0"/>
+                                        Width="Auto" MinWidth="78" Height="{DynamicResource ButtonHeight}"
+                                        Padding="12,0"
+                                        Margin="4,0,4,0"/>
                                 <Button Name="FontScalingApplyButton"
                                         Content="Uygula"
-                                        Style="{StaticResource HoverButtonStyle}"
-                                        Width="60" Height="25"
-                                        Margin="5,0,5,0"/>
+                                        Style="{StaticResource KaanPrimaryButtonStyle}"
+                                        Width="Auto" MinWidth="78" Height="{DynamicResource ButtonHeight}"
+                                        Padding="12,0"
+                                        Margin="4,0,4,0"/>
                             </StackPanel>
                         </StackPanel>
                     </Border>
@@ -2086,15 +2329,16 @@
             <DockPanel Grid.Column="0" Width="{DynamicResource NavPaneWidth}" Background="Transparent" LastChildFill="True">
                 <TextBlock DockPanel.Dock="Bottom" Name="WPFNavFooterText" Style="{StaticResource StatusBarTextStyle}"
                            Visibility="{DynamicResource NavLabelVisibility}" TextWrapping="Wrap" Margin="16,4,12,10"
-                           Text="Alt + harf ile hızlı sekme geçişi"/>
+                           Text="Ctrl+F Ara · Alt+Harf Sekme"/>
                 <Button DockPanel.Dock="Bottom" Name="WPFNavAppxShortcut" Style="{StaticResource HoverButtonStyle}"
-                        Margin="8,4,8,4" Padding="10,7,10,7" HorizontalContentAlignment="Left"
+                        Background="Transparent" MinHeight="{DynamicResource NavItemHeight}"
+                        Margin="8,2,8,4" Padding="13,0,10,0" HorizontalContentAlignment="Left"
                         ToolTip="Microsoft Store ve yerleşik AppX paketlerini yönet"
                         AutomationProperties.Name="Mağaza / AppX Temizleyici">
                     <StackPanel Orientation="Horizontal" Background="Transparent" VerticalAlignment="Center">
-                        <TextBlock Text="&#xE74D;" FontFamily="{DynamicResource IconFontFamily}" FontSize="14" Width="20" TextAlignment="Center"
+                        <TextBlock Text="&#xE74D;" FontFamily="{DynamicResource IconFontFamily}" FontSize="{DynamicResource NavIconFontSize}" Width="20" TextAlignment="Center"
                                    Foreground="{DynamicResource MutedForegroundColor}" VerticalAlignment="Center"/>
-                        <TextBlock Text="AppX Temizleyici" FontSize="12.5" Visibility="{DynamicResource NavLabelVisibility}" Margin="10,0,0,0"
+                        <TextBlock Text="AppX Temizleyici" FontSize="{DynamicResource TabButtonFontSize}" Visibility="{DynamicResource NavLabelVisibility}" Margin="12,0,0,0"
                                    Foreground="{DynamicResource MainForegroundColor}" VerticalAlignment="Center"/>
                     </StackPanel>
                 </Button>
@@ -2168,31 +2412,34 @@
                     </Grid.RowDefinitions>
 
                     <!-- Category filters. Click one to filter, ctrl click to combine several. -->
-                    <WrapPanel Grid.Row="0" Orientation="Horizontal" Margin="5,5,5,5" Name="WPFSearchChips">
-                        <TextBlock Text="&#xE71C;"
-                                   FontFamily="{DynamicResource IconFontFamily}"
-                                   FontSize="{DynamicResource IconFontSize}"
-                                   Foreground="{DynamicResource LabelboxForegroundColor}"
-                                   Background="Transparent"
-                                   VerticalAlignment="Center"
-                                   Margin="10,0,10,0"
-                                   ToolTip="Kategoriye göre filtrele. Birden fazla seçmek için Ctrl ile tıklayın."/>
-                        <ToggleButton Name="WPFSearchChipAll"             Content="Tümü"               Style="{StaticResource FilterChipToggleStyle}" IsChecked="True"/>
-                        <ToggleButton Name="WPFSearchChipBrowsers"        Content="Tarayıcılar"          Style="{StaticResource FilterChipToggleStyle}"/>
-                        <ToggleButton Name="WPFSearchChipCommunications"  Content="İletişim"    Style="{StaticResource FilterChipToggleStyle}"/>
-                        <ToggleButton Name="WPFSearchChipDevelopment"     Content="Geliştirici"       Style="{StaticResource FilterChipToggleStyle}"/>
-                        <ToggleButton Name="WPFSearchChipDocument"        Content="Belge &amp; Ofis"          Style="{StaticResource FilterChipToggleStyle}"/>
-                        <ToggleButton Name="WPFSearchChipGames"           Content="Oyun &amp; Araçlar"             Style="{StaticResource FilterChipToggleStyle}"/>
-                        <ToggleButton Name="WPFSearchChipMicrosoftTools"  Content="Microsoft Araçları"   Style="{StaticResource FilterChipToggleStyle}"/>
-                        <ToggleButton Name="WPFSearchChipMultimediaTools" Content="Multimedya"  Style="{StaticResource FilterChipToggleStyle}"/>
-                        <ToggleButton Name="WPFSearchChipProTools"        Content="İleri Düzey &amp; Pro"         Style="{StaticResource FilterChipToggleStyle}"/>
-                        <ToggleButton Name="WPFSearchChipSelfhostedTools" Content="Sunucu &amp; Ağ"  Style="{StaticResource FilterChipToggleStyle}"/>
-                        <ToggleButton Name="WPFSearchChipUtilities"       Content="Sistem &amp; Araçlar"         Style="{StaticResource FilterChipToggleStyle}"/>
-                    </WrapPanel>
+                    <Border Grid.Row="0" Background="{DynamicResource CardBackgroundColor}" BorderBrush="{DynamicResource CardBorderColor}" BorderThickness="1"
+                            CornerRadius="{DynamicResource CardCornerRadius}" Margin="12,8,12,2" Padding="6,5,6,5">
+                        <WrapPanel Orientation="Horizontal" Name="WPFSearchChips" VerticalAlignment="Center">
+                            <TextBlock Text="&#xE71C;"
+                                       FontFamily="{DynamicResource IconFontFamily}"
+                                       FontSize="{DynamicResource IconFontSize}"
+                                       Foreground="{DynamicResource AccentNeonColor}"
+                                       Background="Transparent"
+                                       VerticalAlignment="Center"
+                                       Margin="4,0,6,0"
+                                       ToolTip="Kategoriye göre filtrele. Birden fazla seçmek için Ctrl ile tıklayın."/>
+                            <ToggleButton Name="WPFSearchChipAll"             Content="Tümü"               Style="{StaticResource FilterChipToggleStyle}" IsChecked="True"/>
+                            <ToggleButton Name="WPFSearchChipBrowsers"        Content="Tarayıcılar"          Style="{StaticResource FilterChipToggleStyle}"/>
+                            <ToggleButton Name="WPFSearchChipCommunications"  Content="İletişim"    Style="{StaticResource FilterChipToggleStyle}"/>
+                            <ToggleButton Name="WPFSearchChipDevelopment"     Content="Geliştirici"       Style="{StaticResource FilterChipToggleStyle}"/>
+                            <ToggleButton Name="WPFSearchChipDocument"        Content="Belge &amp; Ofis"          Style="{StaticResource FilterChipToggleStyle}"/>
+                            <ToggleButton Name="WPFSearchChipGames"           Content="Oyun &amp; Araçlar"             Style="{StaticResource FilterChipToggleStyle}"/>
+                            <ToggleButton Name="WPFSearchChipMicrosoftTools"  Content="Microsoft Araçları"   Style="{StaticResource FilterChipToggleStyle}"/>
+                            <ToggleButton Name="WPFSearchChipMultimediaTools" Content="Multimedya"  Style="{StaticResource FilterChipToggleStyle}"/>
+                            <ToggleButton Name="WPFSearchChipProTools"        Content="İleri Düzey &amp; Pro"         Style="{StaticResource FilterChipToggleStyle}"/>
+                            <ToggleButton Name="WPFSearchChipSelfhostedTools" Content="Sunucu &amp; Ağ"  Style="{StaticResource FilterChipToggleStyle}"/>
+                            <ToggleButton Name="WPFSearchChipUtilities"       Content="Sistem &amp; Araçlar"         Style="{StaticResource FilterChipToggleStyle}"/>
+                        </WrapPanel>
+                    </Border>
 
                     <Grid Grid.Row="1" Margin="{DynamicResource TabContentMargin}">
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" MinWidth="215" MaxWidth="252" />
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
 
@@ -2224,34 +2471,22 @@
                             <Border Grid.Row="0" Grid.Column="0" Grid.ColumnSpan="2" Style="{StaticResource BorderStyle}"
                                     Background="{DynamicResource CardBackgroundColor}" Padding="16,12,16,12">
                                 <StackPanel Orientation="Vertical">
-                                    <TextBlock Text="Optimizasyon" FontSize="20" FontWeight="SemiBold" Background="Transparent"
-                                               FontFamily="{DynamicResource DisplayFontFamily}" Foreground="{DynamicResource MainForegroundColor}"/>
-                                    <TextBlock Margin="0,2,0,10" TextWrapping="Wrap" Background="Transparent" Foreground="{DynamicResource MutedForegroundColor}"
-                                               Text="Windows ince ayarları. Bir öneri profiliyle başlayın; bir ayarın ne yaptığını görmek için imleci üzerinde tutun. Seçmek sistemi değiştirmez, 'Tweakleri Uygula' değiştirir."/>
-                                    <WrapPanel Orientation="Horizontal" HorizontalAlignment="Left">
-                                        <TextBlock Text="Hızlı seçim" VerticalAlignment="Center" Margin="0,0,10,0" FontWeight="SemiBold" Background="Transparent"
-                                                   Foreground="{DynamicResource MainForegroundColor}"/>
-                                        <Button Name="WPFstandard" Content="Standart" Margin="2" Width="Auto" MinWidth="96" Height="{DynamicResource ButtonHeight}"
-                                                ToolTip="Çoğu kullanıcı için önerilen ayarları seçer; sistemi değiştirmez."/>
-                                        <Button Name="WPFminimal" Content="Minimal" Margin="2" Width="Auto" MinWidth="96" Height="{DynamicResource ButtonHeight}"
-                                                ToolTip="Yalnız en güvenli, en az etkili ayarları seçer; sistemi değiştirmez."/>
-                                        <Button Name="WPFAdvanced" Content="Gelişmiş" Margin="2" Width="Auto" MinWidth="96" Height="{DynamicResource ButtonHeight}"
-                                                ToolTip="Deneyimli kullanıcılar için kapsamlı seçim; sistemi değiştirmez. Uygulamadan önce listeyi gözden geçirin."/>
-                                        <Button Name="WPFClearTweaksSelection" Content="Temizle" Margin="2" Width="Auto" MinWidth="96" Height="{DynamicResource ButtonHeight}"
-                                                ToolTip="Bu sekmedeki seçimi kaldırır; sistemi değiştirmez."/>
-                                        <Border Width="1" Height="18" Margin="8,0,8,0" VerticalAlignment="Center" Background="{DynamicResource CardBorderColor}"/>
-                                        <Button Name="WPFGetInstalledTweaks" Content="Uygulanmış Olanları İşaretle" Margin="2" Width="Auto" MinWidth="96" Height="{DynamicResource ButtonHeight}"
-                                                ToolTip="Sistemde şu an etkin olan ayarları okur ve işaretler (salt okunur)."/>
+                                    <StackPanel Margin="0,0,0,8">
+                                        <TextBlock Text="Optimizasyon" FontSize="20" FontWeight="SemiBold" Background="Transparent"
+                                                   FontFamily="{DynamicResource DisplayFontFamily}" Foreground="{DynamicResource MainForegroundColor}"/>
+                                        <TextBlock Margin="0,2,0,0" TextWrapping="Wrap" Background="Transparent" Foreground="{DynamicResource MutedForegroundColor}"
+                                                   Text="Windows ince ayarları. Bir öneri profiliyle başlayın; seçmek sistemi değiştirmez, 'Tweakleri Uygula' uygular."/>
+                                    </StackPanel>
+                                    <WrapPanel Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="0,0,0,6">
                                         <Button Name="WPFSmartOptimize" Content="Akıllı Analiz &amp; Önerilenler" Style="{StaticResource KaanPrimaryButtonStyle}"
-                                                Margin="4,2,2,2" Width="Auto" MinWidth="165" Height="{DynamicResource ButtonHeight}"
+                                                Margin="0,2,6,2" Width="Auto" MinWidth="172" Height="{DynamicResource ButtonHeight}"
                                                 ToolTip="İşlemci, GPU, disk ve Windows yapınızı analiz ederek sisteminize en uygun güvenli ayarları seçer."/>
-                                        <Button Name="WPFAppxRemoval" Content="Mağaza Uygulamalarını Kaldır  &#x2192;" Margin="2" Width="Auto" MinWidth="96" Height="{DynamicResource ButtonHeight}"
+                                        <Button Name="WPFAppxRemoval" Content="Mağaza Uygulamalarını Kaldır  &#x2192;" Margin="0,2,8,2" Width="Auto" MinWidth="110" Height="{DynamicResource ButtonHeight}"
                                                 ToolTip="Önceden yüklü Microsoft Store uygulamalarını seçip kaldırabileceğiniz AppX sayfasını açar."/>
-                                    </WrapPanel>
-                                    <WrapPanel Orientation="Horizontal" HorizontalAlignment="Left" Margin="0,8,0,0">
-                                        <TextBlock Text="Görünüm filtresi" VerticalAlignment="Center" Margin="0,0,10,0" FontWeight="SemiBold" Background="Transparent"
-                                                   Foreground="{DynamicResource MainForegroundColor}"/>
-                                        <ComboBox Name="WPFRiskFilter" MinWidth="150" Width="Auto" Height="{DynamicResource ButtonHeight}" Margin="2,2,8,2" SelectedIndex="0"
+                                        <Border Width="1" Height="18" Margin="4,0,10,0" VerticalAlignment="Center" Background="{DynamicResource CardBorderColor}"/>
+                                        <TextBlock Text="Filtre" VerticalAlignment="Center" Margin="0,0,8,0" FontSize="12" FontWeight="SemiBold" Background="Transparent"
+                                                   Foreground="{DynamicResource MutedForegroundColor}"/>
+                                        <ComboBox Name="WPFRiskFilter" MinWidth="138" Width="Auto" Height="{DynamicResource ButtonHeight}" Margin="2,2,6,2" SelectedIndex="0"
                                                   ToolTip="Ayarları risk seviyesine göre filtreler." AutomationProperties.Name="Risk Filtresi">
                                             <ComboBoxItem Content="Tüm Riskler"/>
                                             <ComboBoxItem Content="Güvenli"/>
@@ -2261,14 +2496,30 @@
                                         <ToggleButton Name="WPFHideAppliedToggle" Content="Uygulanmışları Gizle" Style="{StaticResource FilterChipToggleStyle}" Margin="2"
                                                       ToolTip="Sistemde zaten uygulanmış olan ayarları listeden gizler." AutomationProperties.Name="Uygulanmışları Gizle"/>
                                     </WrapPanel>
+                                    <WrapPanel Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center">
+                                        <TextBlock Text="Profiller" VerticalAlignment="Center" Margin="0,0,8,0" FontSize="12" FontWeight="SemiBold" Background="Transparent"
+                                                   Foreground="{DynamicResource MutedForegroundColor}"/>
+                                        <Button Name="WPFstandard" Content="Standart" Margin="2" Width="Auto" MinWidth="82" Height="{DynamicResource ButtonHeight}"
+                                                ToolTip="Çoğu kullanıcı için önerilen ayarları seçer; sistemi değiştirmez."/>
+                                        <Button Name="WPFminimal" Content="Minimal" Margin="2" Width="Auto" MinWidth="76" Height="{DynamicResource ButtonHeight}"
+                                                ToolTip="Yalnız en güvenli, en az etkili ayarları seçer; sistemi değiştirmez."/>
+                                        <Button Name="WPFAdvanced" Content="Gelişmiş" Margin="2" Width="Auto" MinWidth="82" Height="{DynamicResource ButtonHeight}"
+                                                ToolTip="Deneyimli kullanıcılar için kapsamlı seçim; sistemi değiştirmez. Uygulamadan önce listeyi gözden geçirin."/>
+                                        <Button Name="WPFClearTweaksSelection" Content="Temizle" Margin="2" Width="Auto" MinWidth="76" Height="{DynamicResource ButtonHeight}"
+                                                ToolTip="Bu sekmedeki seçimi kaldırır; sistemi değiştirmez."/>
+                                        <Button Name="WPFGetInstalledTweaks" Content="Uygulanmışları İşaretle" Margin="2" Width="Auto" MinWidth="110" Height="{DynamicResource ButtonHeight}"
+                                                ToolTip="Sistemde şu an etkin olan ayarları okur ve işaretler (salt okunur)."/>
+                                    </WrapPanel>
                                 </StackPanel>
                             </Border>
 
                             <Grid Name="tweakspanel" Grid.Row="1">
                                 <!-- Generated from config/tweaks.json by Invoke-WPFUIElements -->
                             </Grid>
+                            <TextBlock Grid.Row="1" Name="WPFTweaksEmpty" Visibility="Collapsed" IsHitTestVisible="False" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,36,0,36"
+                                       Text="Arama veya filtrenizle eşleşen ayar yok." Background="Transparent" Foreground="{DynamicResource MutedForegroundColor}"/>
 
-                            <Border Grid.ColumnSpan="2" Grid.Row="2" Grid.Column="0" Style="{StaticResource InfoBarBorderStyle}" Margin="5,6,5,5"
+                            <Border Grid.ColumnSpan="2" Grid.Row="2" Grid.Column="0" Style="{StaticResource InfoBarBorderStyle}" Margin="6,6,6,5"
                                     Background="{DynamicResource InfoBarWarningBackgroundColor}" BorderBrush="{DynamicResource InfoBarWarningBorderColor}">
                                 <DockPanel>
                                     <TextBlock DockPanel.Dock="Left" Text="&#xE7BA;" FontFamily="{DynamicResource IconFontFamily}" FontSize="16" Margin="0,1,10,0"
@@ -2289,9 +2540,14 @@
                                 <RowDefinition Height="Auto"/>
                                 <RowDefinition Height="Auto"/>
                             </Grid.RowDefinitions>
-                            <TextBlock Grid.Row="0" VerticalAlignment="Center" TextWrapping="Wrap" Background="Transparent" Foreground="{DynamicResource MutedForegroundColor}"
-                                       FontSize="{DynamicResource BadgeFontSize}"
-                                       Text="Onay kutularını işaretleyip uygulayın; anahtar (aç/kapa) ayarları tıklandığı anda uygulanır."/>
+                            <DockPanel Grid.Row="0" LastChildFill="True" VerticalAlignment="Center">
+                                <TextBlock Name="WPFTweaksSelectedCount" DockPanel.Dock="Left" Text="0 ayar seçili" FontWeight="SemiBold"
+                                           VerticalAlignment="Center" Background="Transparent" Foreground="{DynamicResource AccentNeonColor}"/>
+                                <TextBlock Margin="12,0,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Background="Transparent" Foreground="{DynamicResource MutedForegroundColor}"
+                                           FontSize="{DynamicResource BadgeFontSize}"
+                                           ToolTip="Onay kutularını işaretleyip uygulayın; anahtar (aç/kapa) ayarları tıklandığı anda uygulanır."
+                                           Text="Onay kutularını işaretleyip uygulayın; anahtar (aç/kapa) ayarları tıklandığı anda uygulanır."/>
+                            </DockPanel>
                             <WrapPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,6,0,0">
                                 <Button Name="WPFRestoreTweakBackup" Content="Yedeği Geri Yükle" Margin="4,2,4,2" Padding="12,0" Width="Auto" MinWidth="120" Height="{DynamicResource ButtonHeight}"
                                         ToolTip="Tweakleri uygulamadan hemen önce otomatik alınan son kayıt defteri/servis yedeğini doğrulayıp geri yükler."/>
@@ -2315,15 +2571,28 @@
                             <RowDefinition Height="*"/>
                         </Grid.RowDefinitions>
                         <Border Grid.Row="0" Style="{StaticResource BorderStyle}" Background="{DynamicResource CardBackgroundColor}" Padding="16,12,16,12" Margin="6,6,6,8">
-                            <StackPanel Orientation="Vertical">
-                                <TextBlock Text="Yapılandırma &amp; Sistem Onarımı" FontSize="20" FontWeight="SemiBold" Background="Transparent"
-                                           FontFamily="{DynamicResource DisplayFontFamily}" Foreground="{DynamicResource MainForegroundColor}"/>
-                                <TextBlock Margin="0,3,0,0" TextWrapping="Wrap" Background="Transparent" Foreground="{DynamicResource MutedForegroundColor}"
-                                           Text="İsteğe bağlı Windows özelliklerini kurun, ağ/önbellek/SFC/DISM onarımlarını çalıştırın ve klasik denetim araçlarına tek tıkla erişin."/>
-                            </StackPanel>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0" Orientation="Vertical" Margin="0,0,14,0">
+                                    <TextBlock Text="Yapılandırma &amp; Sistem Onarımı" FontSize="20" FontWeight="SemiBold" Background="Transparent"
+                                               FontFamily="{DynamicResource DisplayFontFamily}" Foreground="{DynamicResource MainForegroundColor}"/>
+                                    <TextBlock Margin="0,3,0,0" TextWrapping="Wrap" Background="Transparent" Foreground="{DynamicResource MutedForegroundColor}"
+                                               Text="İsteğe bağlı Windows özelliklerini kurun, ağ/önbellek/SFC/DISM onarımlarını çalıştırın ve klasik denetim araçlarına tek tıkla erişin."/>
+                                </StackPanel>
+                                <Border Grid.Column="1" VerticalAlignment="Center" Background="{DynamicResource ChipActiveColor}" BorderBrush="{DynamicResource AccentNeonColor}"
+                                        BorderThickness="1" CornerRadius="{DynamicResource BadgeCornerRadius}" Padding="10,4,10,4">
+                                    <TextBlock Name="WPFFeaturesSelectedCount" Text="0 özellik seçili" FontSize="12" FontWeight="SemiBold"
+                                               Foreground="{DynamicResource AccentNeonColor}" Background="Transparent"/>
+                                </Border>
+                            </Grid>
                         </Border>
                         <Grid Name="featurespanel" Grid.Row="1" Background="Transparent">
                         </Grid>
+                        <TextBlock Grid.Row="1" Name="WPFConfigEmpty" Visibility="Collapsed" IsHitTestVisible="False" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,36,0,36"
+                                   Text="Aramanızla eşleşen yapılandırma öğesi yok." Background="Transparent" Foreground="{DynamicResource MutedForegroundColor}"/>
                     </Grid>
                 </ScrollViewer>
             </TabItem>
@@ -2366,11 +2635,15 @@
                                                 CornerRadius="5" Padding="8,2" HorizontalAlignment="Left" Margin="0,0,0,8">
                                             <TextBlock Text="TAVSİYE EDİLEN" FontSize="10" FontWeight="SemiBold" Foreground="{DynamicResource AccentNeonColor}"/>
                                         </Border>
-                                        <TextBlock Text="Önerilen"
-                                                   FontSize="18"
-                                                   FontWeight="SemiBold"
-                                                   FontFamily="{DynamicResource DisplayFontFamily}"
-                                                   Foreground="{DynamicResource MainForegroundColor}"/>
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <TextBlock Text="&#xEA18;" FontFamily="{DynamicResource IconFontFamily}" FontSize="17" Margin="0,0,8,0"
+                                                       VerticalAlignment="Center" Foreground="{DynamicResource AccentNeonColor}"/>
+                                            <TextBlock Text="Önerilen"
+                                                       FontSize="18"
+                                                       FontWeight="SemiBold"
+                                                       FontFamily="{DynamicResource DisplayFontFamily}"
+                                                       Foreground="{DynamicResource MainForegroundColor}"/>
+                                        </StackPanel>
                                         <TextBlock Text="Dengeli güvenlik ve kararlılık"
                                                    Margin="0,3,0,0"
                                                    FontSize="12.5"
@@ -2407,11 +2680,15 @@
                                         <Border Background="{DynamicResource ChipInactiveColor}" CornerRadius="5" Padding="8,2" HorizontalAlignment="Left" Margin="0,0,0,8">
                                             <TextBlock Text="STANDART" FontSize="10" FontWeight="SemiBold" Foreground="{DynamicResource MutedForegroundColor}"/>
                                         </Border>
-                                        <TextBlock Text="Windows Varsayılanı"
-                                                   FontSize="18"
-                                                   FontWeight="SemiBold"
-                                                   FontFamily="{DynamicResource DisplayFontFamily}"
-                                                   Foreground="{DynamicResource MainForegroundColor}"/>
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <TextBlock Text="&#xE777;" FontFamily="{DynamicResource IconFontFamily}" FontSize="17" Margin="0,0,8,0"
+                                                       VerticalAlignment="Center" Foreground="{DynamicResource MutedForegroundColor}"/>
+                                            <TextBlock Text="Windows Varsayılanı"
+                                                       FontSize="18"
+                                                       FontWeight="SemiBold"
+                                                       FontFamily="{DynamicResource DisplayFontFamily}"
+                                                       Foreground="{DynamicResource MainForegroundColor}"/>
+                                        </StackPanel>
                                         <TextBlock Text="Denetimi Windows'a geri devret"
                                                    Margin="0,3,0,0"
                                                    FontSize="12.5"
@@ -2447,11 +2724,15 @@
                                                 BorderThickness="1" CornerRadius="5" Padding="8,2" HorizontalAlignment="Left" Margin="0,0,0,8">
                                             <TextBlock Text="İLERİ DÜZEY / RİSKLİ" FontSize="10" FontWeight="SemiBold" Foreground="{DynamicResource DangerGlowColor}"/>
                                         </Border>
-                                        <TextBlock Text="Güncellemeleri Kapat"
-                                                   FontSize="18"
-                                                   FontWeight="SemiBold"
-                                                   FontFamily="{DynamicResource DisplayFontFamily}"
-                                                   Foreground="{DynamicResource DangerGlowColor}"/>
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <TextBlock Text="&#xE7BA;" FontFamily="{DynamicResource IconFontFamily}" FontSize="17" Margin="0,0,8,0"
+                                                       VerticalAlignment="Center" Foreground="{DynamicResource DangerGlowColor}"/>
+                                            <TextBlock Text="Güncellemeleri Kapat"
+                                                       FontSize="18"
+                                                       FontWeight="SemiBold"
+                                                       FontFamily="{DynamicResource DisplayFontFamily}"
+                                                       Foreground="{DynamicResource DangerGlowColor}"/>
+                                        </StackPanel>
                                         <TextBlock Text="Yalnızca İleri Düzey Kullanım"
                                                    Margin="0,3,0,0"
                                                    FontSize="12.5"
@@ -2496,17 +2777,27 @@
                     <!-- Steps 1-4 -->
                     <ScrollViewer Grid.Row="0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,0,4,0">
                     <StackPanel>
+                            <Border Style="{StaticResource BorderStyle}" Background="{DynamicResource CardBackgroundColor}" Padding="16,12,16,12" Margin="5,4,5,8">
+                                <StackPanel>
+                                    <TextBlock Text="Windows 11 ISO &amp; USB Oluşturucu" FontSize="20" FontWeight="SemiBold" Background="Transparent"
+                                               FontFamily="{DynamicResource DisplayFontFamily}" Foreground="{DynamicResource MainForegroundColor}"/>
+                                    <TextBlock Margin="0,2,0,0" TextWrapping="Wrap" Background="Transparent" Foreground="{DynamicResource MutedForegroundColor}"
+                                               Text="Resmi Microsoft Windows 11 ISO imajını doğrulayın, isteğe bağlı sürücü entegrasyonu ve katılımsız kurulum ayarlarıyla özelleştirin."/>
+                                </StackPanel>
+                            </Border>
 
                             <!-- ─── STEP 1 : Select Windows 11 ISO ─────────────── -->
-                            <Grid Name="WPFWin11ISOSelectSection" Margin="5" HorizontalAlignment="Stretch" MinWidth="{DynamicResource ButtonWidth}">
+                            <Grid Name="WPFWin11ISOSelectSection" Margin="0" HorizontalAlignment="Stretch" MinWidth="{DynamicResource ButtonWidth}">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*"/>
                                     <ColumnDefinition Width="*"/>
                                 </Grid.ColumnDefinitions>
 
                                 <!-- Left: File Selector -->
-                                <StackPanel Grid.Column="0" Margin="5,5,15,5">
-                                    <TextBlock FontSize="{DynamicResource FontSize}" FontWeight="Bold"
+                                <Border Grid.Column="0" Style="{StaticResource BorderStyle}" Margin="5" Padding="15">
+                                <StackPanel>
+                                    <TextBlock FontSize="{DynamicResource HeaderFontSize}" FontWeight="SemiBold"
+                                               FontFamily="{DynamicResource DisplayFontFamily}"
                                                Foreground="{DynamicResource MainForegroundColor}" Margin="0,0,0,8">
                                         Adım 1 - Windows 11 ISO Dosyasını Seçin
                                     </TextBlock>
@@ -2515,9 +2806,9 @@
                                         Yerel olarak indirdiğiniz Windows 11 ISO dosyasını seçin. Yalnızca Microsoft'tan
                                         indirilen resmi ISO dosyaları desteklenir.
                                     </TextBlock>
-                                    <TextBlock FontSize="{DynamicResource FontSize}" Foreground="{DynamicResource MainForegroundColor}"
+                                    <TextBlock FontSize="{DynamicResource FontSize}" Foreground="{DynamicResource MutedForegroundColor}"
                                                TextWrapping="Wrap" Margin="0,0,0,12" FontStyle="Italic">
-                                        <Run FontWeight="Bold">NOT:</Run> Bu özellik yalnızca Sıfır ve Temiz Windows kurulumları içindir.
+                                        <Run FontWeight="Bold" Foreground="{DynamicResource MainForegroundColor}">NOT:</Run> Bu özellik yalnızca Sıfır ve Temiz Windows kurulumları içindir.
                                     </TextBlock>
                                     <Grid>
                                         <Grid.ColumnDefinitions>
@@ -2528,15 +2819,16 @@
                                                  Name="WPFWin11ISOPath"
                                                  IsReadOnly="True"
                                                  VerticalAlignment="Center"
-                                                 Padding="6,4"
+                                                 Padding="8,5"
                                                  Margin="0,0,6,0"
                                                  Text="ISO seçilmedi..."
                                                  Foreground="{DynamicResource MainForegroundColor}"
-                                                 Background="{DynamicResource MainBackgroundColor}"/>
+                                                 Background="{DynamicResource ComboBoxBackgroundColor}"/>
                                         <Button Grid.Column="1"
                                                 Name="WPFWin11ISOBrowseButton"
+                                                Style="{StaticResource KaanPrimaryButtonStyle}"
                                                 Content="Gözat"
-                                                Width="Auto" Padding="12,0"
+                                                Width="Auto" MinWidth="82" Padding="14,0"
                                                 Height="{DynamicResource ButtonHeight}"/>
                                     </Grid>
                                     <TextBlock Name="WPFWin11ISOFileInfo"
@@ -2546,6 +2838,7 @@
                                                TextWrapping="Wrap"
                                                Visibility="Collapsed"/>
                                 </StackPanel>
+                                </Border>
 
                                 <!-- Right: Download guidance -->
                                 <Border Grid.Column="1"
@@ -2814,28 +3107,33 @@
                                 <RowDefinition Height="Auto"/>
                             </Grid.RowDefinitions>
 
-                            <Border Grid.Row="0" Grid.Column="0" Style="{StaticResource BorderStyle}" Background="{DynamicResource CardBackgroundColor}" Padding="16,12,16,12" Margin="5,5,5,8">
+                            <Border Grid.Row="0" Grid.Column="0" Style="{StaticResource BorderStyle}" Background="{DynamicResource CardBackgroundColor}" Padding="16,12,16,12" Margin="6,6,6,8">
                                 <StackPanel Orientation="Vertical">
-                                    <TextBlock Text="Mağaza &amp; Yerleşik AppX Temizleyici" FontSize="20" FontWeight="SemiBold" Background="Transparent"
-                                               FontFamily="{DynamicResource DisplayFontFamily}" Foreground="{DynamicResource MainForegroundColor}"/>
-                                    <TextBlock Margin="0,2,0,10" TextWrapping="Wrap" Background="Transparent" Foreground="{DynamicResource MutedForegroundColor}"
-                                               Text="Microsoft Store ve yerleşik Windows uygulamalarını mevcut ve gelecekteki kullanıcı profilleri için güvenle kaldırın veya geri yükleyin."/>
-                                    <WrapPanel Orientation="Horizontal" HorizontalAlignment="Left">
-                                        <Button Name="WPFDefaultAppxSelection" Content="Varsayılan" Margin="2" Width="Auto" MinWidth="110" Height="{DynamicResource ButtonHeight}"/>
-                                        <Button Name="WPFSelectSafeAppx" Content="Güvenli Bloatware Seç" Margin="2" Width="Auto" MinWidth="160" Height="{DynamicResource ButtonHeight}"
+                                    <StackPanel Margin="0,0,0,10">
+                                        <TextBlock Text="Mağaza &amp; Yerleşik AppX Temizleyici" FontSize="20" FontWeight="SemiBold" Background="Transparent"
+                                                   FontFamily="{DynamicResource DisplayFontFamily}" Foreground="{DynamicResource MainForegroundColor}"/>
+                                        <TextBlock Margin="0,2,0,0" TextWrapping="Wrap" Background="Transparent" Foreground="{DynamicResource MutedForegroundColor}"
+                                                   Text="Microsoft Store ve yerleşik Windows uygulamalarını mevcut ve gelecekteki kullanıcı profilleri için güvenle kaldırın veya geri yükleyin."/>
+                                    </StackPanel>
+                                    <WrapPanel Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center">
+                                        <Button Name="WPFSelectSafeAppx" Content="Güvenli Bloatware Seç" Margin="0,2,6,2" Width="Auto" MinWidth="168" Height="{DynamicResource ButtonHeight}"
                                                 Style="{StaticResource KaanPrimaryButtonStyle}"
                                                 ToolTip="İzin listesindeki korunan paketlere (Store, Hesap Makinesi, Kamera, Fotoğraflar, Not Defteri, Xbox Kimlik vb.) dokunmadan yalnızca güvenli bloatware paketlerini seçer."/>
-                                        <Button Name="WPFGetInstalledAppx" Content="Yüklü Olanları Getir" Margin="2" Width="Auto" MinWidth="150" Height="{DynamicResource ButtonHeight}"/>
-                                        <Button Name="WPFSelectAllAppx" Content="Tümünü Seç" Margin="2" Width="Auto" MinWidth="110" Height="{DynamicResource ButtonHeight}"/>
-                                        <Button Name="WPFClearAppxSelection" Content="Seçimi Temizle" Margin="2" Width="Auto" MinWidth="120" Height="{DynamicResource ButtonHeight}"/>
+                                        <Border Width="1" Height="18" Margin="4,0,8,0" VerticalAlignment="Center" Background="{DynamicResource CardBorderColor}"/>
+                                        <Button Name="WPFDefaultAppxSelection" Content="Varsayılan" Margin="2" Width="Auto" MinWidth="104" Height="{DynamicResource ButtonHeight}"/>
+                                        <Button Name="WPFGetInstalledAppx" Content="Yüklü Olanları Getir" Margin="2" Width="Auto" MinWidth="144" Height="{DynamicResource ButtonHeight}"/>
+                                        <Button Name="WPFSelectAllAppx" Content="Tümünü Seç" Margin="2" Width="Auto" MinWidth="104" Height="{DynamicResource ButtonHeight}"/>
+                                        <Button Name="WPFClearAppxSelection" Content="Seçimi Temizle" Margin="2" Width="Auto" MinWidth="116" Height="{DynamicResource ButtonHeight}"/>
                                     </WrapPanel>
                                 </StackPanel>
                             </Border>
 
                             <Grid Name="appxpanel" Grid.Row="1">
                             </Grid>
+                            <TextBlock Grid.Row="1" Name="WPFAppxEmpty" Visibility="Collapsed" IsHitTestVisible="False" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,36,0,36"
+                                       Text="Aramanızla eşleşen AppX paketi yok." Background="Transparent" Foreground="{DynamicResource MutedForegroundColor}"/>
 
-                            <Border Grid.Row="2" Style="{StaticResource InfoBarBorderStyle}" Margin="5,10,5,5"
+                            <Border Grid.Row="2" Style="{StaticResource InfoBarBorderStyle}" Margin="6,10,6,5"
                                     Background="{DynamicResource CardBackgroundColor}" BorderBrush="{DynamicResource CardBorderColor}">
                                 <DockPanel>
                                     <TextBlock DockPanel.Dock="Left" Text="&#xE946;" FontFamily="{DynamicResource IconFontFamily}" FontSize="16" Margin="0,1,10,0"
@@ -2856,9 +3154,14 @@
                                 <RowDefinition Height="Auto"/>
                                 <RowDefinition Height="Auto"/>
                             </Grid.RowDefinitions>
-                            <TextBlock Grid.Row="0" VerticalAlignment="Center" TextWrapping="Wrap" Background="Transparent" Foreground="{DynamicResource MutedForegroundColor}"
-                                       FontSize="{DynamicResource BadgeFontSize}"
-                                       Text="Kaldırılan uygulamalar gerekirse Microsoft Store üzerinden yeniden kurulabilir."/>
+                            <DockPanel Grid.Row="0" LastChildFill="True" VerticalAlignment="Center">
+                                <TextBlock Name="WPFAppxSelectedCount" DockPanel.Dock="Left" Text="0 paket seçili" FontWeight="SemiBold"
+                                           VerticalAlignment="Center" Background="Transparent" Foreground="{DynamicResource AccentNeonColor}"/>
+                                <TextBlock Margin="12,0,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Background="Transparent" Foreground="{DynamicResource MutedForegroundColor}"
+                                           FontSize="{DynamicResource BadgeFontSize}"
+                                           ToolTip="Kaldırılan uygulamalar gerekirse Microsoft Store üzerinden yeniden kurulabilir."
+                                           Text="Kaldırılan uygulamalar gerekirse Microsoft Store üzerinden yeniden kurulabilir."/>
+                            </DockPanel>
                             <WrapPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,6,0,0">
                                 <Button Name="WPFBackToTweaks" Content="&#x2190; Optimizasyona Dön" Margin="4,2" Padding="12,0" Width="Auto" MinWidth="148" Height="{DynamicResource ButtonHeight}"/>
                                 <Button Name="WPFInstallSelectedAppx" Content="Seçilenleri Yükle" Margin="4,2" Padding="12,0" Width="Auto" MinWidth="136" Height="{DynamicResource ButtonHeight}"/>

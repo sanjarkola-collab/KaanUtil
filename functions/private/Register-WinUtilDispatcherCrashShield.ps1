@@ -20,6 +20,7 @@
 
     $Dispatcher.add_UnhandledException({
         param($eventSender, $failure)
+        $null = $eventSender
         Invoke-WinUtilDispatcherCrashShield -Failure $failure
     })
 }

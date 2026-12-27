@@ -27,26 +27,39 @@
     if ([string]::IsNullOrWhiteSpace($profilePath)) {
         throw "Could not determine the PowerShell 7 profile path."
     }
-    $profilePath = $profilePath.Trim()
-    $backupPath = "$profilePath.bak"
+    $profilePath = ([string]$profilePath).Trim()
 
-    if (Test-Path $backupPath) {
-        Move-Item -Path $backupPath -Destination $profilePath -Force
-        Write-WinUtilLog -Component "Feature" -Message "Restored the profile that was in place before: $profilePath"
-        return
+    $targetProfiles = @($profilePath)
+    $ps5Path = Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'WindowsPowerShell\Microsoft.PowerShell_profile.ps1'
+    if ($targetProfiles -notcontains $ps5Path) {
+        $targetProfiles += $ps5Path
     }
 
-    if (Test-Path -LiteralPath $profilePath -PathType Leaf) {
-        # KaanProfile.ps1 sets this guard on its first executable line.
-        $isKaanProfile = [IO.File]::ReadAllText($profilePath).Contains('$global:KaanProfileLoaded')
-        if (-not $isKaanProfile) {
-            Write-WinUtilLog -Level "WARN" -Component "Feature" -Message "PowerShell 7 profili KaanUtil profili degil ve yedek yok; dokunulmadi: $profilePath"
-            return $false
+    $handledAny = $false
+    foreach ($target in $targetProfiles) {
+        $backupPath = "$target.bak"
+        if (Test-Path -LiteralPath $backupPath -PathType Leaf) {
+            Move-Item -LiteralPath $backupPath -Destination $target -Force
+            Write-WinUtilLog -Component "Feature" -Message "Restored the profile that was in place before: $target"
+            $handledAny = $true
+            continue
         }
-        Remove-Item -LiteralPath $profilePath -Force
-        Write-WinUtilLog -Component "Feature" -Message "KaanUtil PowerShell profili kaldirildi: $profilePath"
-        return
+
+        if (Test-Path -LiteralPath $target -PathType Leaf) {
+            # KaanProfile.ps1 sets this guard on its first executable line.
+            $isKaanProfile = [IO.File]::ReadAllText($target).Contains('$global:KaanProfileLoaded')
+            if (-not $isKaanProfile) {
+                Write-WinUtilLog -Level "WARN" -Component "Feature" -Message "PowerShell profili KaanUtil profili degil ve yedek yok; dokunulmadi: $target"
+                continue
+            }
+            Remove-Item -LiteralPath $target -Force
+            Write-WinUtilLog -Component "Feature" -Message "KaanUtil PowerShell profili kaldirildi: $target"
+            $handledAny = $true
+        }
     }
 
-    Write-WinUtilLog -Level "WARN" -Component "Feature" -Message "No PowerShell 7 profile found at $profilePath, nothing to remove."
+    if (-not $handledAny) {
+        Write-WinUtilLog -Level "WARN" -Component "Feature" -Message "No KaanUtil PowerShell profile found at $($targetProfiles -join ', '), nothing to remove."
+        return $false
+    }
 }

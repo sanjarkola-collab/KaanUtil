@@ -80,8 +80,8 @@ BeforeAll {
                 . (Join-Path $RepoRoot "functions\public\Invoke-WPFUIElements.ps1")
                 # The real select-all, with the preset call it ends in captured instead of run
                 . (Join-Path $RepoRoot "functions\public\Invoke-WPFButton.ps1")
-                function Write-WinUtilLog { param($Message, $Level, $Component) }
-                function Invoke-WPFPresets { param($preset, $imported, $checkboxfilterpattern) $script:PresetKeys = @($preset) }
+                function Write-WinUtilLog { param($Message, $Level, $Component) $null = $Message, $Level, $Component }
+                function Invoke-WPFPresets { param($preset, $imported, $checkboxfilterpattern) $null = $imported, $checkboxfilterpattern; $script:PresetKeys = @($preset) }
                 function Invoke-WPFSelectedCheckboxesUpdate {
                     param($type, $checkboxName)
                     $listName = if ($sync.configs.crysistweaks.PSObject.Properties[$checkboxName]) { "selectedCrysisTweaks" } else { "selectedCrysisConfigs" }
@@ -276,7 +276,9 @@ Describe "Crysis tabs in inputXML.xaml" {
         ) | Sort-Object -Unique
         $keys.Count | Should -BeGreaterThan 10
 
-        foreach ($theme in "Light", "Dark") {
+        $themeNames = @($themes.PSObject.Properties.Name | Where-Object { $_ -ne "shared" } | Sort-Object)
+        $themeNames.Count | Should -BeGreaterOrEqual 2
+        foreach ($theme in $themeNames) {
             $missing = @($keys | Where-Object { $null -eq $themes.$theme.$_ -and $null -eq $themes.shared.$_ })
             $missing | Should -BeNullOrEmpty -Because "the $theme theme has to define every token"
         }
@@ -284,7 +286,23 @@ Describe "Crysis tabs in inputXML.xaml" {
 
     It "offers only themes the theme switch can apply" {
         $themes = Get-KaanTestConfig -Name "themes"
-        @($themes.PSObject.Properties.Name | Sort-Object) | Should -Be @("Dark", "Light", "shared")
+        $uiScript = Get-Content -LiteralPath (Join-Path $script:repoRoot "functions\private\Start-WinUtilUserInterface.ps1") -Raw -Encoding UTF8
+        $themeNames = @($themes.PSObject.Properties.Name | Where-Object { $_ -ne "shared" } | Sort-Object)
+        $themeNames | Should -Contain "Dark"
+        $themeNames | Should -Contain "Light"
+
+        $popupMenuItems = @($script:xaml.SelectNodes('//*[local-name()="Popup"][@Name="ThemePopup"]//*[local-name()="MenuItem"][@Name]') | ForEach-Object { $_.GetAttribute("Name") })
+        $popupMenuItems | Should -Contain "AutoThemeMenuItem"
+        foreach ($themeName in $themeNames) {
+            $menuName = "${themeName}ThemeMenuItem"
+            $popupMenuItems | Should -Contain $menuName -Because "every theme in themes.json must have a ThemePopup menu item"
+            $uiScript | Should -Match ([regex]::Escape($menuName)) -Because "$menuName must be wired in Start-WinUtilUserInterface.ps1"
+        }
+        foreach ($menuItem in $popupMenuItems) {
+            if ($menuItem -eq "AutoThemeMenuItem") { continue }
+            $expectedTheme = $menuItem -replace 'ThemeMenuItem$', ''
+            $themeNames | Should -Contain $expectedTheme -Because "$menuItem must correspond to a real theme in themes.json"
+        }
     }
 }
 

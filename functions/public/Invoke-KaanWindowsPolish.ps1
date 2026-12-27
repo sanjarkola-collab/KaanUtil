@@ -452,17 +452,11 @@ function Set-KaanCopilotState {
     if (-not $isDryRun -and -not $PSCmdlet.ShouldProcess("WindowsCopilot", $(if ($Undo) { "Geri al" } else { "Uygula" }))) {
         return $false
     }
-    $values = @(
-        @{ Path = "HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsCopilot"; Name = "TurnOffWindowsCopilot"; Type = "DWord"; Value = 1 },
-        @{ Path = "HKCU:\SOFTWARE\Policies\Microsoft\Windows\WindowsCopilot"; Name = "TurnOffWindowsCopilot"; Type = "DWord"; Value = 1 },
-        @{ Path = "HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\Advanced"; Name = "ShowCopilotButton"; Type = "DWord"; Value = 0 },
-        @{ Path = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced"; Name = "CopilotPWAPin"; Type = "DWord"; Value = 0 },
-        @{ Path = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced"; Name = "TaskbarCompanion"; Type = "DWord"; Value = 0 },
-        @{ Path = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced"; Name = "ShowCopilotNudges"; Type = "DWord"; Value = 0 },
-        @{ Path = "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Shell Extensions\Blocked"; Name = "{CB3B0003-8088-4EDE-8769-8B354AB2FF8C}"; Type = "String"; Value = "" },
-        @{ Path = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\ContextMenu\Preferences\extensions\Microsoft.MicrosoftOfficeHub_8wekyb3d8bbwe"; Name = "Enabled"; Type = "DWord"; Value = 0 },
-        @{ Path = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\ContextMenu\DefaultState\extensions\Microsoft.MicrosoftOfficeHub_8wekyb3d8bbwe"; Name = "Enabled"; Type = "DWord"; Value = 0 }
-    )
+    if (-not (Get-Command -Name 'Get-KaanAiPolicyCatalog' -ErrorAction SilentlyContinue)) {
+        $catPath = if ($PSScriptRoot) { Join-Path (Split-Path -Parent $PSScriptRoot) 'private\Get-KaanAiPolicyCatalog.ps1' } else { $null }
+        if ($catPath -and (Test-Path -LiteralPath $catPath -PathType Leaf)) { . $catPath }
+    }
+    $values = @(Get-KaanAiPolicyCatalog -Section 'Copilot')
 
     if ($Undo) {
         # Without a backup the Windows default is the value being absent; writing 0 kept the
@@ -532,37 +526,11 @@ function Set-KaanAppAiFeatureState {
     if (-not $isDryRun -and -not $PSCmdlet.ShouldProcess("AppAiFeatures", $(if ($Undo) { "Geri al" } else { "Uygula" }))) {
         return $false
     }
-    $paint = "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\Paint"
-    $edge  = "HKLM:\SOFTWARE\Policies\Microsoft\Edge"
-    $officeCommon  = "HKLM:\SOFTWARE\Policies\Microsoft\office\16.0\common"
-    $officeWriting = "HKCU:\Software\Policies\Microsoft\office\16.0\writingassistant"
-    $values = @(
-        @{ Path = $paint; Name = "DisableCocreator";       Type = "DWord"; Value = 1 },
-        @{ Path = $paint; Name = "DisableGenerativeFill";  Type = "DWord"; Value = 1 },
-        @{ Path = $paint; Name = "DisableImageCreator";    Type = "DWord"; Value = 1 },
-        @{ Path = $paint; Name = "DisableGenerativeErase"; Type = "DWord"; Value = 1 },
-        @{ Path = $paint; Name = "DisableRemoveBackground";Type = "DWord"; Value = 1 },
-        @{ Path = "HKLM:\SOFTWARE\Policies\WindowsNotepad"; Name = "DisableAIFeatures"; Type = "DWord"; Value = 1 },
-        @{ Path = $edge; Name = "CopilotPageContext";            Type = "DWord"; Value = 0 },
-        @{ Path = $edge; Name = "CopilotCDPPageContext";         Type = "DWord"; Value = 0 },
-        @{ Path = $edge; Name = "EdgeEntraCopilotPageContext";   Type = "DWord"; Value = 0 },
-        @{ Path = $edge; Name = "HubsSidebarEnabled";            Type = "DWord"; Value = 0 },
-        @{ Path = $edge; Name = "EdgeHistoryAISearchEnabled";    Type = "DWord"; Value = 0 },
-        @{ Path = $edge; Name = "ComposeInlineEnabled";          Type = "DWord"; Value = 0 },
-        @{ Path = $edge; Name = "NewTabPageBingChatEnabled";     Type = "DWord"; Value = 0 },
-        @{ Path = $edge; Name = "GenAILocalFoundationalModelSettings"; Type = "DWord"; Value = 1 },
-        @{ Path = $edge; Name = "Microsoft365CopilotChatIconEnabled"; Type = "DWord"; Value = 0 },
-        @{ Path = $edge; Name = "BuiltInAIAPIsEnabled";               Type = "DWord"; Value = 0 },
-        @{ Path = $edge; Name = "AIGenThemesEnabled";                 Type = "DWord"; Value = 0 },
-        @{ Path = $edge; Name = "ShareBrowsingHistoryWithCopilotSearchAllowed"; Type = "DWord"; Value = 0 },
-        @{ Path = $officeCommon; Name = "copilotdevicecodetabpreinstall";  Type = "DWord"; Value = 0 },
-        @{ Path = $officeCommon; Name = "copilotdevicefileuploadenabled";  Type = "DWord"; Value = 0 },
-        @{ Path = $officeCommon; Name = "copilotdevicereadenabled";        Type = "DWord"; Value = 0 },
-        @{ Path = $officeCommon; Name = "copilotdevicesearchenabled";      Type = "DWord"; Value = 0 },
-        @{ Path = $officeCommon; Name = "copilotdevicewriteenabled";       Type = "DWord"; Value = 0 },
-        @{ Path = $officeWriting; Name = "writingassistantadminchoice";               Type = "DWord"; Value = 0 },
-        @{ Path = $officeWriting; Name = "writingassistantinstallandstartupadminchoice"; Type = "DWord"; Value = 0 }
-    )
+    if (-not (Get-Command -Name 'Get-KaanAiPolicyCatalog' -ErrorAction SilentlyContinue)) {
+        $catPath = if ($PSScriptRoot) { Join-Path (Split-Path -Parent $PSScriptRoot) 'private\Get-KaanAiPolicyCatalog.ps1' } else { $null }
+        if ($catPath -and (Test-Path -LiteralPath $catPath -PathType Leaf)) { . $catPath }
+    }
+    $values = @(Get-KaanAiPolicyCatalog -Section 'AppAi')
     if ($Undo) {
         # Policy values: the Windows default is no policy at all. Writing 0 kept seven of the Edge
         # features switched off, since 0 is also the tweak's value for them.
@@ -570,6 +538,100 @@ function Set-KaanAppAiFeatureState {
             -Defaults ($values | ForEach-Object { @{ Path = $_.Path; Name = $_.Name; Type = $_.Type; Value = '__ABSENT__' } })
     }
     return Set-KaanPolicyBundle -BundleName "AppAiFeatures" -Component "AiDebloat" -Values $values -DryRun:$DryRun
+}
+
+
+# =============================================================================
+#  5B. 2026 DEEP DE-AI (Gaming Copilot, Settings AI, Photos/Snipping, Input, Voice, AI Tasks)
+# =============================================================================
+function Set-KaanDeepAiFeatureState {
+    <#
+    .SYNOPSIS
+        2026 Deep De-AI ilkelerini (Gaming Copilot, Settings Search AI, Photos/Snipping AI,
+        Input Insights, AI Voice/Studio Effects) ve AI zamanlanmis gorevlerini geri alinabilir
+        sekilde kapatir. (Kaynak: MIT zoicware/RemoveWindowsAI)
+    #>
+    [CmdletBinding(SupportsShouldProcess = $true)]
+    param([switch]$Undo, [switch]$DryRun)
+
+    $isDryRun = $DryRun -or ($null -ne $sync -and $sync.DryRun -eq $true)
+    if (-not $isDryRun -and -not $PSCmdlet.ShouldProcess("DeepAiFeatures", $(if ($Undo) { "Geri al" } else { "Uygula" }))) {
+        return $false
+    }
+    if (-not (Get-Command -Name 'Get-KaanAiPolicyCatalog' -ErrorAction SilentlyContinue)) {
+        $catPath = if ($PSScriptRoot) { Join-Path (Split-Path -Parent $PSScriptRoot) 'private\Get-KaanAiPolicyCatalog.ps1' } else { $null }
+        if ($catPath -and (Test-Path -LiteralPath $catPath -PathType Leaf)) { . $catPath }
+    }
+    $values = @(Get-KaanAiPolicyCatalog -Section 'DeepAi')
+    $aiTaskPaths = @(Get-KaanAiScheduledTaskPaths)
+
+    if ($Undo) {
+        $regOk = Restore-KaanPolicyBundle -BundleName "DeepAiFeatures" -Component "AiDebloat" -DryRun:$DryRun `
+            -Defaults ($values | ForEach-Object { @{ Path = $_.Path; Name = $_.Name; Type = $_.Type; Value = '__ABSENT__' } })
+        if (-not $isDryRun -and (Get-Command -Name 'Get-KaanTrustedBackupFile' -ErrorAction SilentlyContinue)) {
+            $taskBak = Get-KaanTrustedBackupFile -Filter 'DeepAiTasks_*.json' -Component 'AiDebloat'
+            if ($taskBak) {
+                try {
+                    $savedTasks = @(Get-Content -LiteralPath $taskBak.FullName -Raw -Encoding UTF8 | ConvertFrom-Json)
+                    foreach ($st in $savedTasks) {
+                        if ($st -and [string]$st.State -ne 'Disabled') {
+                            Get-ScheduledTask -TaskPath ([string]$st.TaskPath) -TaskName ([string]$st.TaskName) -ErrorAction SilentlyContinue |
+                                Enable-ScheduledTask -ErrorAction SilentlyContinue | Out-Null
+                        }
+                    }
+                    if (Get-Command -Name 'Set-KaanBackupFileRestored' -ErrorAction SilentlyContinue) {
+                        $null = Set-KaanBackupFileRestored -Path $taskBak.FullName -Component 'AiDebloat'
+                    }
+                } catch {
+                    Write-KaanUiLog -Level "WARN" -Component "AiDebloat" -Message "AI zamanlanmis gorev yedegi geri yuklenemedi: $($_.Exception.Message)"
+                }
+            }
+        }
+        return $regOk
+    }
+
+    $applied = Set-KaanPolicyBundle -BundleName "DeepAiFeatures" -Component "AiDebloat" -Values $values -DryRun:$DryRun
+    if ($applied -and -not $isDryRun) {
+        try {
+            $foundTasks = New-Object System.Collections.Generic.List[object]
+            foreach ($tp in $aiTaskPaths) {
+                if ($tp.EndsWith('\*')) {
+                    $dirPath = $tp.Substring(0, $tp.Length - 1)
+                    foreach ($t in @(Get-ScheduledTask -TaskPath $dirPath -ErrorAction SilentlyContinue)) {
+                        $foundTasks.Add($t)
+                    }
+                } else {
+                    $splitIdx = $tp.LastIndexOf('\')
+                    if ($splitIdx -ge 0) {
+                        $dirPath = $tp.Substring(0, $splitIdx + 1)
+                        $tName = $tp.Substring($splitIdx + 1)
+                        foreach ($t in @(Get-ScheduledTask -TaskPath $dirPath -TaskName $tName -ErrorAction SilentlyContinue)) {
+                            $foundTasks.Add($t)
+                        }
+                    }
+                }
+            }
+            if ($foundTasks.Count -gt 0) {
+                $existingTaskBak = if (Get-Command -Name 'Get-KaanTrustedBackupFile' -ErrorAction SilentlyContinue) {
+                    Get-KaanTrustedBackupFile -Filter 'DeepAiTasks_*.json' -Component 'AiDebloat'
+                } else { $null }
+                if ($null -eq $existingTaskBak -and (Get-Command -Name 'Save-KaanTrustedBackupFile' -ErrorAction SilentlyContinue)) {
+                    $snap = @($foundTasks | ForEach-Object { [pscustomobject]@{ TaskPath = [string]$_.TaskPath; TaskName = [string]$_.TaskName; State = [string]$_.State } })
+                    $bakName = 'DeepAiTasks_{0}.json' -f (Get-Date -Format 'yyyyMMdd_HHmmss')
+                    $null = Save-KaanTrustedBackupFile -Name $bakName -Content (ConvertTo-Json -InputObject $snap -Depth 4) -Component 'AiDebloat'
+                }
+                foreach ($t in $foundTasks) {
+                    if ([string]$t.State -ne 'Disabled') {
+                        Disable-ScheduledTask -InputObject $t -ErrorAction SilentlyContinue | Out-Null
+                    }
+                }
+                Write-KaanUiLog -Level "INFO" -Component "AiDebloat" -Message "Deep De-AI: $($foundTasks.Count) AI zamanlanmis gorevi yedeklenerek devre disi birakildi."
+            }
+        } catch {
+            Write-KaanUiLog -Level "WARN" -Component "AiDebloat" -Message "AI zamanlanmis gorev taramasi kismen atlandi: $($_.Exception.Message)"
+        }
+    }
+    return $applied
 }
 
 

@@ -202,6 +202,40 @@ BeforeAll {
                 }
 
                 $commands = @($body.FindAll({ param($node) $node -is [System.Management.Automation.Language.CommandAst] }, $true))
+
+                # Also follow Get-KaanAiPolicyCatalog -Section '<Name>' calls so shared catalog handlers
+                # stay under the same single-owner registry audit as inline value tables.
+                $catalogPath = Join-Path $script:repoRoot "functions\private\Get-KaanAiPolicyCatalog.ps1"
+                if (Test-Path -LiteralPath $catalogPath) {
+                    if (-not (Get-Command -Name 'Get-KaanAiPolicyCatalog' -ErrorAction SilentlyContinue)) {
+                        . $catalogPath
+                    }
+                    foreach ($catCall in @($commands | Where-Object { $_.GetCommandName() -eq 'Get-KaanAiPolicyCatalog' })) {
+                        $catElems = @($catCall.CommandElements)
+                        $sectionName = $null
+                        for ($ci = 1; $ci -lt $catElems.Count; $ci++) {
+                            if ($catElems[$ci] -is [System.Management.Automation.Language.CommandParameterAst] -and
+                                $catElems[$ci].ParameterName -eq 'Section' -and ($ci + 1) -lt $catElems.Count -and
+                                $catElems[$ci + 1] -is [System.Management.Automation.Language.StringConstantExpressionAst]) {
+                                $sectionName = $catElems[$ci + 1].Value
+                                break
+                            }
+                        }
+                        if (-not [string]::IsNullOrWhiteSpace($sectionName)) {
+                            foreach ($catEntry in @(Get-KaanAiPolicyCatalog -Section $sectionName)) {
+                                if ($catEntry -and $catEntry.Path -and $catEntry.Name) {
+                                    $registryWrites.Add([pscustomobject]@{
+                                            Owner          = $owner
+                                            Via            = "$commandName->Get-KaanAiPolicyCatalog($sectionName)"
+                                            Target         = ConvertTo-KaanRegistryTarget -Path $catEntry.Path -Name $catEntry.Name
+                                            ExclusiveGroup = $clauseGroup
+                                        })
+                                }
+                            }
+                        }
+                    }
+                }
+
                 if (@($commands | Where-Object { $_.GetCommandName() -eq 'Remove-AppxPackage' }).Count -eq 0) { continue }
                 foreach ($query in @($commands | Where-Object { $_.GetCommandName() -eq 'Get-AppxPackage' })) {
                     $elements = @($query.CommandElements)
@@ -516,9 +550,10 @@ Describe "Tweak ID resolution and DryRun" {
         . (Join-Path $script:repoRoot "functions\public\Undo-KaanRecallShield.ps1")
 
         $script:logLines = [System.Collections.Generic.List[string]]::new()
-        function Write-KaanUiLog { param($Level, $Component, $Message) $script:logLines.Add("[$Level] $Message") }
+        function Write-KaanUiLog { param($Level, $Component, $Message) $null = $Component; $script:logLines.Add("[$Level] $Message") }
         function Set-KaanPolicyBundle {
             param($BundleName, $Values, $Component, [switch]$DryRun)
+            $null = $BundleName
             if ($DryRun) {
                 foreach ($v in @($Values)) { Write-KaanUiLog -Level "INFO" -Component $Component -Message "[DryRun] $($v.Path)\$($v.Name) -> $($v.Value)" }
             }
@@ -526,18 +561,18 @@ Describe "Tweak ID resolution and DryRun" {
         }
 
         # Anything that could change the machine; the DryRun tests assert none is reached.
-        function Invoke-KaanGuardedRegistryWrite { param($Path, $Name, $Owner, [scriptblock]$Write) throw "registry write reached in DryRun" }
-        function Remove-WinUtilAPPX { param($Name) throw "AppX removal reached in DryRun" }
-        function Remove-WinUtilProvisionedAPPX { param($PackageList) throw "AppX removal reached in DryRun" }
-        function Get-AppxPackage { [CmdletBinding()] param($Name, [switch]$AllUsers) throw "AppX query reached in DryRun" }
-        function Set-WinUtilRegistryComboState { param($Registry, $State) throw "combobox write reached in DryRun" }
-        function Invoke-KaanFeatureInstall { param($FeatureKey, [switch]$Uninstall, [switch]$DryRun) if (-not $DryRun) { throw "feature install reached without DryRun" } return $true }
-        function Invoke-KaanRestorePoint { param($Description, [switch]$DryRun) throw "restore point reached in DryRun" }
+        function Invoke-KaanGuardedRegistryWrite { param($Path, $Name, $Owner, [scriptblock]$Write) $null = $Path, $Name, $Owner, $Write; throw "registry write reached in DryRun" }
+        function Remove-WinUtilAPPX { param($Name) $null = $Name; throw "AppX removal reached in DryRun" }
+        function Remove-WinUtilProvisionedAPPX { param($PackageList) $null = $PackageList; throw "AppX removal reached in DryRun" }
+        function Get-AppxPackage { [CmdletBinding()] param($Name, [switch]$AllUsers) $null = $Name, $AllUsers; throw "AppX query reached in DryRun" }
+        function Set-WinUtilRegistryComboState { param($Registry, $State) $null = $Registry, $State; throw "combobox write reached in DryRun" }
+        function Invoke-KaanFeatureInstall { param($FeatureKey, [switch]$Uninstall, [switch]$DryRun) $null = $FeatureKey, $Uninstall; if (-not $DryRun) { throw "feature install reached without DryRun" } return $true }
+        function Invoke-KaanRestorePoint { param($Description, [switch]$DryRun) $null = $Description, $DryRun; throw "restore point reached in DryRun" }
         # Handlers in Invoke-KaanWindowsPolish.ps1; the tests that reach them mock them.
-        function Set-KaanClickToDoState { param([switch]$Undo, [switch]$DryRun) throw "handler reached" }
-        function Set-KaanCopilotState { param([switch]$Undo, [switch]$DryRun) throw "handler reached" }
-        function Set-KaanAppAiFeatureState { param([switch]$Undo, [switch]$DryRun) throw "handler reached" }
-        function Set-KaanWindowsAdsState { param([switch]$Undo, [switch]$DryRun) throw "handler reached" }
+        function Set-KaanClickToDoState { param([switch]$Undo, [switch]$DryRun) $null = $Undo, $DryRun; throw "handler reached" }
+        function Set-KaanCopilotState { param([switch]$Undo, [switch]$DryRun) $null = $Undo, $DryRun; throw "handler reached" }
+        function Set-KaanAppAiFeatureState { param([switch]$Undo, [switch]$DryRun) $null = $Undo, $DryRun; throw "handler reached" }
+        function Set-KaanWindowsAdsState { param([switch]$Undo, [switch]$DryRun) $null = $Undo, $DryRun; throw "handler reached" }
 
         $script:testSync = [hashtable]::Synchronized(@{})
         $script:testSync.configs = [pscustomobject]@{
@@ -818,11 +853,11 @@ Describe "Tweak steps outside DryRun" {
         . (Join-Path $script:repoRoot "functions\private\Invoke-KaanTweakScript.ps1")
 
         $script:logLines = [System.Collections.Generic.List[string]]::new()
-        function Write-KaanUiLog { param($Level, $Component, $Message) $script:logLines.Add("[$Level] $Message") }
-        function Remove-WinUtilAPPX { param($Name) }
-        function Remove-WinUtilProvisionedAPPX { param($PackageList) }
-        function Get-AppxPackage { [CmdletBinding()] param($Name, [switch]$AllUsers) }
-        function Invoke-KaanRestorePoint { param($Description, [switch]$DryRun) }
+        function Write-KaanUiLog { param($Level, $Component, $Message) $null = $Component; $script:logLines.Add("[$Level] $Message") }
+        function Remove-WinUtilAPPX { param($Name) $null = $Name }
+        function Remove-WinUtilProvisionedAPPX { param($PackageList) $null = $PackageList }
+        function Get-AppxPackage { [CmdletBinding()] param($Name, [switch]$AllUsers) $null = $Name, $AllUsers }
+        function Invoke-KaanRestorePoint { param($Description, [switch]$DryRun) $null = $Description, $DryRun }
 
         $global:sync = [hashtable]::Synchronized(@{
                 DryRun  = $false

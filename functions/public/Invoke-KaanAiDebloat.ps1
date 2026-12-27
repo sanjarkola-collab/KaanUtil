@@ -1,23 +1,22 @@
 ﻿function Invoke-KaanAiDebloat {
     <#
     .SYNOPSIS
-        Windows 11 Recall, Copilot, Paint/Notepad/Edge AI özelliklerini ve OFGB reklamlarını kapatır.
+        Windows 11 Recall, Copilot, Paint/Notepad/Edge/Office/Chrome AI, 2026 Deep De-AI
+        ozelliklerini ve OFGB reklamlarini tek merkezi katalogdan kapatir.
     .DESCRIPTION
-        Tum yazmalar TEK bir ilke demeti ("AiDebloat") uzerinden yapilir:
-        Set-KaanPolicyBundle her degerin onceki durumunu degisiklikten ONCE
-        yedekler ve deger o sirada yoksa '__ABSENT__' isaretler. Boylece
-        Undo-KaanAiDebloat gercek orijinal duruma donebilir.
-
-        Onceki surum her degeri dogrudan Set-KaanRegistry ile yaziyordu;
-        Set-KaanRegistry hicbir yedek almadigi icin geri alma tarafi elle
-        yazilmis kismi bir listeye mahkumdu ve yazilan ~30 degerin cogu
-        geri alinamiyordu.
+        Tum yazmalar TEK bir ilke demeti ("AiDebloat") uzerinden yapilir ve politika
+        tanimlari Get-KaanAiPolicyCatalog (Invoke-KaanWindowsPolish ile ortak kaynak)
+        uzerinden okunur. Set-KaanPolicyBundle her degerin onceki durumunu yedekler
+        ve deger yoksa '__ABSENT__' isaretler; Undo-KaanAiDebloat eksiksiz geri doner.
     .PARAMETER DisableRecall
         Windows AI / Recall anlik goruntu ve veri analizi ilkelerini kapatir.
     .PARAMETER DisableCopilot
-        Windows Copilot servisini ve gorev cubugu dugmesini kapatir.
+        Windows Copilot servisini, sag tik baglamlarini ve gorev cubugu dugmesini kapatir.
     .PARAMETER DisableAppAi
-        Paint, Notepad ve Edge icindeki uretken AI ozelliklerini kapatir.
+        Paint, Notepad, Edge, Office Copilot, WritingAssistant ve Chrome AI ilkelerini kapatir.
+    .PARAMETER DisableDeepAi
+        2026 Deep De-AI: Gaming Copilot, Settings Search AI, Photos/Snipping AI,
+        Input Insights ve AI Voice/Studio Effects ilkelerini kapatir.
     .PARAMETER DisableOfgbAds
         Kilit ekrani, baslat menusu ve ayarlardaki oneri/reklam yuzeylerini kapatir.
     .PARAMETER ValuesOnly
@@ -31,116 +30,68 @@
         [switch]$DisableRecall,
         [switch]$DisableCopilot,
         [switch]$DisableAppAi,
+        [switch]$DisableDeepAi,
         [switch]$DisableOfgbAds,
         [switch]$ValuesOnly,
         [switch]$DryRun
     )
 
-    $doDisableRecall = if ($PSBoundParameters.ContainsKey('DisableRecall')) { [bool]$DisableRecall } else { $true }
+    if (-not (Get-Command -Name 'Get-KaanAiPolicyCatalog' -ErrorAction SilentlyContinue)) {
+        $catPath = if ($PSScriptRoot) { Join-Path (Split-Path -Parent $PSScriptRoot) 'private\Get-KaanAiPolicyCatalog.ps1' } else { $null }
+        if ($catPath -and (Test-Path -LiteralPath $catPath -PathType Leaf)) { . $catPath }
+    }
+
+    $doDisableRecall  = if ($PSBoundParameters.ContainsKey('DisableRecall'))  { [bool]$DisableRecall }  else { $true }
     $doDisableCopilot = if ($PSBoundParameters.ContainsKey('DisableCopilot')) { [bool]$DisableCopilot } else { $true }
-    $doDisableAppAi = if ($PSBoundParameters.ContainsKey('DisableAppAi')) { [bool]$DisableAppAi } else { $true }
+    $doDisableAppAi   = if ($PSBoundParameters.ContainsKey('DisableAppAi'))   { [bool]$DisableAppAi }   else { $true }
+    $doDisableDeepAi  = if ($PSBoundParameters.ContainsKey('DisableDeepAi'))  { [bool]$DisableDeepAi }  else { $true }
     $doDisableOfgbAds = if ($PSBoundParameters.ContainsKey('DisableOfgbAds')) { [bool]$DisableOfgbAds } else { $true }
 
     $isDryRun = $DryRun -or ($null -ne $sync -and $sync.DryRun -eq $true)
     if (-not $ValuesOnly) {
-        Write-KaanUiLog -Level "INFO" -Component "Debloat" -Message "Windows 11 AI, Recall, Copilot ve Reklam temizliği başlatılıyor..."
+        Write-KaanUiLog -Level "INFO" -Component "Debloat" -Message "Windows 11 birlesik 2026 AI, Recall, Copilot, Deep De-AI ve Reklam temizligi baslatiliyor..."
     }
 
     $values = New-Object System.Collections.Generic.List[object]
+    $seenKeys = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
     $sections = New-Object System.Collections.Generic.List[string]
 
-    # 1. Windows AI & Recall (Snapshot kaydı ve veri analizi engeli)
-    if ($doDisableRecall) {
-        foreach ($p in @(
-                "HKCU:\Software\Policies\Microsoft\Windows\WindowsAI",
-                "HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsAI")) {
-            $values.Add(@{ Path = $p; Name = "DisableAIDataAnalysis"; Type = "DWord"; Value = 1 })
-            $values.Add(@{ Path = $p; Name = "DisableClickToDo";      Type = "DWord"; Value = 1 })
+    $appendSection = {
+        param([string]$SecName, [string]$Label)
+        foreach ($entry in @(Get-KaanAiPolicyCatalog -Section $SecName)) {
+            $dedupKey = ("{0}|{1}" -f ([string]$entry.Path).TrimEnd('\'), [string]$entry.Name)
+            if ($seenKeys.Add($dedupKey)) {
+                $values.Add($entry)
+            }
         }
-        $values.Add(@{ Path = "HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsAI"; Name = "AllowRecallEnablement";  Type = "DWord"; Value = 0 })
-        $values.Add(@{ Path = "HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsAI"; Name = "TurnOffSavingSnapshots"; Type = "DWord"; Value = 1 })
-        $values.Add(@{ Path = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced"; Name = "RecallPin"; Type = "DWord"; Value = 0 })
-        $sections.Add("Windows AI Recall ve Click-to-Do")
+        $sections.Add($Label)
     }
 
-    # 2. Windows Copilot
-    if ($doDisableCopilot) {
-        $values.Add(@{ Path = "HKCU:\Software\Policies\Microsoft\Windows\WindowsCopilot"; Name = "TurnOffWindowsCopilot"; Type = "DWord"; Value = 1 })
-        $values.Add(@{ Path = "HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsCopilot"; Name = "TurnOffWindowsCopilot"; Type = "DWord"; Value = 1 })
-        $values.Add(@{ Path = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced"; Name = "ShowCopilotButton"; Type = "DWord"; Value = 0 })
-        $values.Add(@{ Path = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced"; Name = "CopilotPWAPin"; Type = "DWord"; Value = 0 })
-        $values.Add(@{ Path = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced"; Name = "TaskbarCompanion"; Type = "DWord"; Value = 0 })
-        $values.Add(@{ Path = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced"; Name = "ShowCopilotNudges"; Type = "DWord"; Value = 0 })
-        $values.Add(@{ Path = "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Shell Extensions\Blocked"; Name = "{CB3B0003-8088-4EDE-8769-8B354AB2FF8C}"; Type = "String"; Value = "" })
-        $sections.Add("Windows Copilot")
+    if ($doDisableRecall)  { & $appendSection 'Recall'          'Windows AI Recall ve Click-to-Do' }
+    if ($doDisableCopilot) { & $appendSection 'Copilot'         'Windows Copilot' }
+    if ($doDisableAppAi)   {
+        & $appendSection 'AppAi'    'Paint, Notepad, Edge ve Office AI'
+        & $appendSection 'ChromeAi' 'Google Chrome AI'
     }
-
-    # 3. Paint, Notepad ve Edge AI Özellikleri
-    if ($doDisableAppAi) {
-        $paintPath = "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\Paint"
-        foreach ($name in @("DisableCocreator", "DisableGenerativeFill", "DisableImageCreator", "DisableGenerativeErase", "DisableRemoveBackground")) {
-            $values.Add(@{ Path = $paintPath; Name = $name; Type = "DWord"; Value = 1 })
-        }
-        $values.Add(@{ Path = "HKLM:\SOFTWARE\Policies\WindowsNotepad"; Name = "DisableAIFeatures"; Type = "DWord"; Value = 1 })
-
-        $edgePath = "HKLM:\SOFTWARE\Policies\Microsoft\Edge"
-        $values.Add(@{ Path = $edgePath; Name = "CopilotCDPPageContext";               Type = "DWord"; Value = 0 })
-        $values.Add(@{ Path = $edgePath; Name = "CopilotPageContext";                  Type = "DWord"; Value = 0 })
-        $values.Add(@{ Path = $edgePath; Name = "EdgeEntraCopilotPageContext";         Type = "DWord"; Value = 0 })
-        $values.Add(@{ Path = $edgePath; Name = "HubsSidebarEnabled";                  Type = "DWord"; Value = 0 })
-        $values.Add(@{ Path = $edgePath; Name = "Microsoft365CopilotChatIconEnabled";  Type = "DWord"; Value = 0 })
-        $values.Add(@{ Path = $edgePath; Name = "EdgeHistoryAISearchEnabled";          Type = "DWord"; Value = 0 })
-        $values.Add(@{ Path = $edgePath; Name = "ComposeInlineEnabled";                Type = "DWord"; Value = 0 })
-        $values.Add(@{ Path = $edgePath; Name = "GenAILocalFoundationalModelSettings"; Type = "DWord"; Value = 1 })
-        $values.Add(@{ Path = $edgePath; Name = "NewTabPageBingChatEnabled";           Type = "DWord"; Value = 0 })
-        $values.Add(@{ Path = $edgePath; Name = "BuiltInAIAPIsEnabled";                Type = "DWord"; Value = 0 })
-        $values.Add(@{ Path = $edgePath; Name = "AIGenThemesEnabled";                  Type = "DWord"; Value = 0 })
-        $values.Add(@{ Path = $edgePath; Name = "ShareBrowsingHistoryWithCopilotSearchAllowed"; Type = "DWord"; Value = 0 })
-        $sections.Add("Paint, Notepad ve Edge AI")
-    }
-
-    # 4. OFGB Windows 11 Reklam ve Öneri Temizliği
-    if ($doDisableOfgbAds) {
-        $adv = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced"
-        $values.Add(@{ Path = $adv; Name = "ShowSyncProviderNotifications"; Type = "DWord"; Value = 0 })
-        $values.Add(@{ Path = $adv; Name = "Start_IrisRecommendations";     Type = "DWord"; Value = 0 })
-
-        $cdm = "HKCU:\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager"
-        foreach ($k in @(
-                "RotatingLockScreenOverlayEnabled",
-                "SubscribedContent-338387Enabled",
-                "SubscribedContent-338393Enabled",
-                "SubscribedContent-353694Enabled",
-                "SubscribedContent-353696Enabled",
-                "SubscribedContent-338389Enabled",
-                "SubscribedContent-310093Enabled")) {
-            $values.Add(@{ Path = $cdm; Name = $k; Type = "DWord"; Value = 0 })
-        }
-
-        $values.Add(@{ Path = "HKCU:\Software\Microsoft\Windows\CurrentVersion\UserProfileEngagement"; Name = "ScoobeSystemSettingEnabled"; Type = "DWord"; Value = 0 })
-        $values.Add(@{ Path = "HKCU:\Software\Microsoft\Windows\CurrentVersion\AdvertisingInfo";       Name = "Enabled";                     Type = "DWord"; Value = 0 })
-        $values.Add(@{ Path = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Privacy";               Name = "TailoredExperiencesWithDiagnosticDataEnabled"; Type = "DWord"; Value = 0 })
-        $values.Add(@{ Path = "HKCU:\Software\Policies\Microsoft\Windows\Explorer";                    Name = "DisableSearchBoxSuggestions"; Type = "DWord"; Value = 1 })
-        $values.Add(@{ Path = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Search";                Name = "BingSearchEnabled";           Type = "DWord"; Value = 0 })
-        $sections.Add("Kilit ekranı, ayarlar ve başlat menüsü reklamları")
-    }
+    if ($doDisableDeepAi)  { & $appendSection 'DeepAiExtended'  '2026 Deep De-AI (Gaming/Settings/Photos/Snipping/Input/Voice)' }
+    if ($doDisableOfgbAds) { & $appendSection 'OfgbAdsExtended' 'Kilit ekrani, ayarlar ve baslat menusu reklamlari' }
 
     if ($ValuesOnly) { return $values.ToArray() }
 
     if ($values.Count -eq 0) {
-        Write-KaanUiLog -Level "WARN" -Component "Debloat" -Message "Hiçbir AI/reklam bölümü seçilmedi; değişiklik yapılmadı."
+        Write-KaanUiLog -Level "WARN" -Component "Debloat" -Message "Hicbir AI/reklam bolumu secilmedi; degisiklik yapilmadi."
         return $false
     }
 
     $result = Set-KaanPolicyBundle -BundleName "AiDebloat" -Values $values.ToArray() -Component "Debloat" -DryRun:$isDryRun
     if ($result -is [bool] -and -not $result) {
-        Write-KaanUiLog -Level "ERROR" -Component "Debloat" -Message "AI ve reklam ayarları uygulanamadı; hiçbir değişiklik kalıcı olmayabilir."
+        Write-KaanUiLog -Level "ERROR" -Component "Debloat" -Message "AI ve reklam ayarlari uygulanamadi; hicbir degisiklik kalici olmayabilir."
         return $false
     }
 
     foreach ($section in $sections) {
-        Write-KaanUiLog -Level "SUCCESS" -Component "Debloat" -Message "$section devre dışı bırakıldı."
+        Write-KaanUiLog -Level "SUCCESS" -Component "Debloat" -Message "$section devre disi birakildi."
     }
-    Write-KaanUiLog -Level "SUCCESS" -Component "Debloat" -Message "Windows 11 AI & Gizlilik optimizasyonu başarıyla tamamlandı! ($($values.Count) ayar)"
+    Write-KaanUiLog -Level "SUCCESS" -Component "Debloat" -Message "Windows 11 AI & Gizlilik optimizasyonu basariyla tamamlandi! ($($values.Count) ayar)"
     return $true
 }

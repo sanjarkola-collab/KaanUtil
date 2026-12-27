@@ -17,20 +17,20 @@ BeforeAll {
     . (Join-Path $script:repoRoot "functions\private\Register-WinUtilDispatcherCrashShield.ps1")
 
     function Test-WinUtilUIAlive { $false }
-    function Write-WinUtilLog { param($Message, $Level, $Component, [switch]$Detail) }
-    function Write-WinUtilErrorRecord { param($ErrorRecord, $Component, $Context, [switch]$DetailOnly) }
-    function Initialize-WPFUI { param($targetGridName) }
+    function Write-WinUtilLog { param($Message, $Level, $Component, [switch]$Detail) $null = $Message, $Level, $Component, $Detail }
+    function Write-WinUtilErrorRecord { param($ErrorRecord, $Component, $Context, [switch]$DetailOnly) $null = $ErrorRecord, $Component, $Context, $DetailOnly }
+    function Initialize-WPFUI { param($targetGridName) $null = $targetGridName }
     function Initialize-WinUtilInstallTabControls { }
-    function Reset-WPFCheckBoxes { param([bool]$doToggles) }
-    function Invoke-WPFUIElements { param($configVariable, [string]$targetGridName, [int]$columncount, [switch]$Yield, [switch]$SortByOrder) }
-    function Find-TweaksByNameOrDescription { param([string]$SearchString) }
-    function Find-AppsByNameOrDescription { param([string]$SearchString, $Categories) }
-    function Update-KaanCrysisStatusBadges { param([string]$TabName) }
-    function Update-KaanDriverStatusPanel { param([switch]$Force) }
-    function Update-KaanSecurityHudPanel { param([switch]$Force) }
-    function Get-WinUtilVariables { param($Type) $script:tabNames | ForEach-Object { "WPFTab$($script:tabNames.IndexOf($_) + 1)BT" } }
+    function Reset-WPFCheckBoxes { param([bool]$doToggles) $null = $doToggles }
+    function Invoke-WPFUIElements { param($configVariable, [string]$targetGridName, [int]$columncount, [switch]$Yield, [switch]$SortByOrder) $null = $configVariable, $targetGridName, $columncount, $Yield, $SortByOrder }
+    function Find-TweaksByNameOrDescription { param([string]$SearchString) $null = $SearchString }
+    function Find-AppsByNameOrDescription { param([string]$SearchString, $Categories) $null = $SearchString, $Categories }
+    function Update-KaanCrysisStatusBadges { param([string]$TabName) $null = $TabName }
+    function Update-KaanDriverStatusPanel { param([switch]$Force) $null = $Force }
+    function Update-KaanSecurityHudPanel { param([switch]$Force) $null = $Force }
+    function Get-WinUtilVariables { param($Type) $null = $Type; $script:tabNames | ForEach-Object { "WPFTab$($script:tabNames.IndexOf($_) + 1)BT" } }
 
-    $script:tabNames = [System.Collections.Generic.List[string]]@('Install', 'Tweaks', 'Config', 'KaanConfig', 'KaanTweaks', 'AppX')
+    $script:tabNames = [System.Collections.Generic.List[string]]@('Install', 'Tweaks', 'Config', 'Updates', 'Win11ISO', 'AppX', 'KaanConfig', 'KaanTweaks')
     $script:gridOf = @{
         tweakspanel = 'Tweaks'; featurespanel = 'Config'; appxpanel = 'AppX'
         kaanconfigpanel = 'KaanConfig'; kaantweakspanel = 'KaanTweaks'
@@ -210,11 +210,14 @@ Describe "Tab build states" {
 
     It "keeps the search bar step safe without a search bar parent or clear button" {
         $script:sync.currentTab = 'Install'
-        $script:sync.InitializedTabs = @{ Install = $true; Config = $true }
-        $script:sync.TabBuildState = @{ Install = 'Ready'; Config = 'Ready' }
+        $script:sync.InitializedTabs = @{ Install = $true; Config = $true; Updates = $true }
+        $script:sync.TabBuildState = @{ Install = 'Ready'; Config = 'Ready'; Updates = 'Ready' }
         $script:sync.SearchBarClearButton = $null
 
         { Invoke-TabClick -Tab 'Config' } | Should -Not -Throw
+        $script:sync.SearchBar.Visibility | Should -Be 'Visible'
+
+        { Invoke-TabClick -Tab 'Updates' } | Should -Not -Throw
         $script:sync.SearchBar.Visibility | Should -Be 'Collapsed'
 
         $script:sync.SearchBar = $null
@@ -308,6 +311,7 @@ Describe "Dispatcher crash shield" {
         $dispatcher = [System.Windows.Threading.Dispatcher]::CurrentDispatcher
         $handler = [System.Windows.Threading.DispatcherUnhandledExceptionEventHandler]{
             param($eventSender, $failure)
+            $null = $eventSender
             Invoke-WinUtilDispatcherCrashShield -Failure $failure
         }
         $dispatcher.add_UnhandledException($handler)

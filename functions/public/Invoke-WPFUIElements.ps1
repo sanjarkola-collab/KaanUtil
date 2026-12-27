@@ -46,6 +46,7 @@
     $HoverTextBlockStyle = $window.FindResource("HoverTextBlockStyle")
     $ColorfulToggleSwitchStyle = $window.FindResource("ColorfulToggleSwitchStyle")
     $ToggleButtonStyle = $window.FindResource("ToggleButtonStyle")
+    $primaryButtonStyle = $window.TryFindResource("KaanPrimaryButtonStyle")
 
     if (!$borderstyle -or !$HoverTextBlockStyle -or !$ColorfulToggleSwitchStyle) {
         throw "Failed to retrieve Styles using 'FindResource' from main window element."
@@ -275,10 +276,11 @@
             $label.Focusable = $true
             $label.IsTabStop = $true
             $label.FontWeight = 'SemiBold'
-            $label.Padding = New-Object Windows.Thickness(4, 10, 4, 5)
-            $label.Margin = New-Object Windows.Thickness(0, 6, 0, 6)
-            $label.BorderThickness = New-Object Windows.Thickness(0, 0, 0, 1)
-            $label.SetResourceReference([Windows.Controls.Control]::BorderBrushProperty, "CardBorderColor")
+            $label.Padding = New-Object Windows.Thickness(8, 8, 4, 6)
+            $label.Margin = New-Object Windows.Thickness(0, 8, 0, 8)
+            $label.BorderThickness = New-Object Windows.Thickness(3, 0, 0, 1)
+            $label.SetResourceReference([Windows.Controls.Control]::BorderBrushProperty, "AccentNeonColor")
+            $label.SetResourceReference([Windows.Controls.Control]::ForegroundProperty, "MainForegroundColor")
             [System.Windows.Automation.AutomationProperties]::SetName($label, $categoryCleanName)
             $label.SetResourceReference([Windows.Controls.Control]::FontSizeProperty, "HeaderFontSize")
             $label.SetResourceReference([Windows.Controls.Control]::FontFamilyProperty, "HeaderFontFamily")
@@ -322,8 +324,11 @@
                     [Windows.Threading.Dispatcher]::PushFrame($frame)
                 }
 
-                # Create the UI elements based on the entry type
+                # Create the UI elements based on the entry type (reset per-row locals so previous
+                # entries can never leak containers into subsequent rows of another type)
                 $toggleLabel = $null
+                $horizontalStackPanel = $null
+                $dockPanel = $null
                 switch ($entryInfo.Type) {
                     "Toggle" {
                         $dockPanel = New-Object Windows.Controls.DockPanel
@@ -386,7 +391,10 @@
                         $toggleButton.Name = $entryInfo.Name
                         $toggleButton.Content = $entryInfo.Content[1]
                         $toggleButton.ToolTip = Get-WinUtilEntryToolTip -Description $entryInfo.Description -Key $entryInfo.Name
-                        $toggleButton.HorizontalAlignment = "Left"
+                        $toggleButton.HorizontalAlignment = "Stretch"
+                        $toggleButton.Width = [double]::NaN
+                        $toggleButton.MinWidth = 180
+                        $toggleButton.HorizontalContentAlignment = "Left"
                         $toggleButton.Style = $ToggleButtonStyle
                         [System.Windows.Automation.AutomationProperties]::SetName($toggleButton, $entryInfo.Content[0])
 
@@ -439,7 +447,9 @@
                         $comboBox = New-Object Windows.Controls.ComboBox
                         $comboBox.Name = $entryInfo.Name
                         $comboBox.SetResourceReference([Windows.Controls.Control]::HeightProperty, "ButtonHeight")
-                        $comboBox.SetResourceReference([Windows.Controls.Control]::WidthProperty, "ButtonWidth")
+                        $comboBox.Width = [double]::NaN
+                        $comboBox.MinWidth = 150
+                        $comboBox.MaxWidth = 230
                         $comboBox.HorizontalAlignment = "Left"
                         $comboBox.VerticalAlignment = "Center"
                         $comboBox.SetResourceReference([Windows.Controls.Control]::MarginProperty, "ButtonMargin")
@@ -548,7 +558,12 @@
 
                             $textBlock.Add_MouseUp({
                                 [System.Object]$Sender = $args[0]
-                                Start-Process $Sender.ToolTip -ErrorAction Stop
+                                try {
+                                    $uri = [System.Uri]([string]$Sender.ToolTip)
+                                    if ($uri.Scheme -in @('http', 'https')) {
+                                        Start-Process $Sender.ToolTip -ErrorAction Stop
+                                    }
+                                } catch { $null = $_ }
                             })
 
                             $horizontalStackPanel.Children.Add($textBlock) | Out-Null
@@ -560,15 +575,32 @@
                         $button = New-Object Windows.Controls.Button
                         $button.Name = $entryInfo.Name
                         $button.Content = $entryInfo.Content
-                        $button.HorizontalAlignment = "Left"
+                        $button.Cursor = [System.Windows.Input.Cursors]::Hand
                         $button.SetResourceReference([Windows.Controls.Control]::MarginProperty, "ButtonMargin")
                         $button.SetResourceReference([Windows.Controls.Control]::FontSizeProperty, "ButtonFontSize")
                         if (-not [string]::IsNullOrWhiteSpace([string]$entryInfo.Description)) {
                             $button.ToolTip = $entryInfo.Description
                         }
+                        if ($null -ne $primaryButtonStyle -and $entryInfo.Name -in @("WPFInstall", "WPFFeatureInstall")) {
+                            $button.Style = $primaryButtonStyle
+                        }
                         if ($entryInfo.ButtonWidth) {
                             $baseWidth = [int]$entryInfo.ButtonWidth
-                            $button.Width = [math]::Max($baseWidth, 350)
+                            $button.HorizontalAlignment = "Stretch"
+                            $button.Width = [double]::NaN
+                            $button.MinWidth = [math]::Min($baseWidth, 220)
+                            $button.HorizontalContentAlignment = if ($entryInfo.Name -in @("WPFInstall", "WPFFeatureInstall")) { "Center" } else { "Left" }
+                            $button.Padding = New-Object Windows.Thickness(12, 0, 12, 0)
+                        } elseif ($targetGridName -eq "appscategory") {
+                            $button.HorizontalAlignment = "Stretch"
+                            $button.Width = [double]::NaN
+                            $button.MinWidth = 186
+                        } else {
+                            $button.HorizontalAlignment = "Stretch"
+                            $button.Width = [double]::NaN
+                            $button.MinWidth = 180
+                            $button.HorizontalContentAlignment = if ($entryInfo.Name -in @("WPFInstall", "WPFFeatureInstall")) { "Center" } else { "Left" }
+                            $button.Padding = New-Object Windows.Thickness(12, 0, 12, 0)
                         }
                         [System.Windows.Automation.AutomationProperties]::SetName($button, $entryInfo.Content)
                         $stackPanelContainer.Children.Add($button) | Out-Null
@@ -638,7 +670,7 @@
                         $textRun = New-Object Windows.Documents.Run
                         $textRun.Text = " $($entryInfo.Content)"
                         $textRun.SetResourceReference([Windows.Controls.Control]::FontSizeProperty, "FontSize")
-                        $textRun.Foreground = [Windows.Media.SolidColorBrush]::new([Windows.Media.Color]::FromRgb(19, 143, 83))
+                        $textRun.SetResourceReference([Windows.Documents.TextElement]::ForegroundProperty, "SuccessGlowColor")
 
                         $textBlock.Inlines.Add($bulletBadge)
                         $textBlock.Inlines.Add($textRun)
@@ -678,7 +710,12 @@
 
                             $textBlock.Add_MouseUp({
                                 [System.Object]$Sender = $args[0]
-                                Start-Process $Sender.ToolTip -ErrorAction Stop
+                                try {
+                                    $uri = [System.Uri]([string]$Sender.ToolTip)
+                                    if ($uri.Scheme -in @('http', 'https')) {
+                                        Start-Process $Sender.ToolTip -ErrorAction Stop
+                                    }
+                                } catch { $null = $_ }
                             })
 
                             $updateLinkMargin = {
@@ -764,7 +801,7 @@
                     $sync['DeferredCompatEntries'][$entryInfo.Name] = @{
                         Entry          = $entryInfo
                         TargetGridName = $targetGridName
-                        Row            = $horizontalStackPanel
+                        Row            = if ($entryInfo.Type -eq "Toggle") { $dockPanel } else { $horizontalStackPanel }
                         ToggleLabel    = $toggleLabel
                     }
                 }
@@ -797,21 +834,32 @@
                 }
 
                 # Attach compact inline badges and optional TechnicalTarget Expander to checkbox/toggle rows
-                if ($horizontalStackPanel -and $entryInfo.Type -notin @("Combobox", "Button", "RadioButton", "Note")) {
+                if ($horizontalStackPanel -and $entryInfo.Type -notin @("Toggle", "Combobox", "Button", "RadioButton", "Note")) {
+                    $hasTechExpander = (-not [string]::IsNullOrWhiteSpace([string]$entryInfo.TechnicalTarget) -and $targetGridName -eq "tweakspanel")
+                    if ($hasTechExpander) {
+                        $horizontalStackPanel.Orientation = "Vertical"
+                        $horizontalStackPanel.Margin = New-Object Windows.Thickness(0, 1, 0, 3)
+                    }
                     $horizontalStackPanel.Tag = @{
                         Key                = $entryInfo.Name
                         RiskLevel          = $normRisk
                         CurrentState       = $curState
                         IsConditionBlocked = $isConditionBlocked
                     }
+                    $badgeMargin = if ($hasTechExpander) { New-Object Windows.Thickness(26, 0, 0, 2) } else { New-Object Windows.Thickness(8, 0, 0, 0) }
                     if ($isConditionBlocked) {
                         $lockBadge = New-Object Windows.Controls.TextBlock
-                        $lockBadge.Text = ([string][char]0xE72E) + " Uyumsuz"
                         $lockBadge.Background = [Windows.Media.Brushes]::Transparent
-                        $lockBadge.Margin = New-Object Windows.Thickness(8, 0, 0, 0)
+                        $lockBadge.Margin = $badgeMargin
                         $lockBadge.VerticalAlignment = "Center"
                         $lockBadge.SetResourceReference([Windows.Controls.Control]::FontSizeProperty, "BadgeFontSize")
                         $lockBadge.SetResourceReference([Windows.Controls.Control]::ForegroundProperty, "WarningGlowColor")
+                        $lockIconRun = New-Object Windows.Documents.Run ([string][char]0xE72E)
+                        $lockIconRun.SetResourceReference([Windows.Documents.TextElement]::FontFamilyProperty, "IconFontFamily")
+                        $lockTextRun = New-Object Windows.Documents.Run " Uyumsuz"
+                        $lockTextRun.SetResourceReference([Windows.Documents.TextElement]::FontFamilyProperty, "FontFamily")
+                        [void]$lockBadge.Inlines.Add($lockIconRun)
+                        [void]$lockBadge.Inlines.Add($lockTextRun)
                         if (-not [string]::IsNullOrWhiteSpace($compatReason)) {
                             $lockBadge.ToolTip = $compatReason
                         }
@@ -820,27 +868,25 @@
                         $appliedBadge = New-Object Windows.Controls.TextBlock
                         $appliedBadge.Text = ([string][char]0x2713) + " Uygulandı"
                         $appliedBadge.Background = [Windows.Media.Brushes]::Transparent
-                        $appliedBadge.Margin = New-Object Windows.Thickness(8, 0, 0, 0)
+                        $appliedBadge.Margin = $badgeMargin
                         $appliedBadge.VerticalAlignment = "Center"
                         $appliedBadge.SetResourceReference([Windows.Controls.Control]::FontSizeProperty, "BadgeFontSize")
                         $appliedBadge.SetResourceReference([Windows.Controls.Control]::ForegroundProperty, "SuccessGlowColor")
                         $horizontalStackPanel.Children.Add($appliedBadge) | Out-Null
                     }
-                    if (-not [string]::IsNullOrWhiteSpace([string]$entryInfo.TechnicalTarget) -and $targetGridName -eq "tweakspanel") {
-                        $horizontalStackPanel.Margin = New-Object Windows.Thickness(0, 2, 0, 2)
+                    if ($hasTechExpander) {
                         $techExpander = New-Object Windows.Controls.Expander
                         $techExpander.Header = "Teknik Detay"
                         $techExpander.ExpandDirection = [Windows.Controls.ExpandDirection]::Down
                         $techExpander.IsExpanded = $false
-                        $techExpander.Margin = New-Object Windows.Thickness(8, 0, 0, 0)
-                        $techExpander.VerticalAlignment = "Center"
+                        $techExpander.Margin = New-Object Windows.Thickness(26, 0, 4, 2)
+                        $techExpander.HorizontalAlignment = "Stretch"
                         $techExpander.SetResourceReference([Windows.Controls.Control]::FontSizeProperty, "BadgeFontSize")
                         $techExpander.SetResourceReference([Windows.Controls.Control]::ForegroundProperty, "MutedForegroundColor")
                         $techText = New-Object Windows.Controls.TextBlock
                         $techText.Text = [string]$entryInfo.TechnicalTarget
                         $techText.TextWrapping = "Wrap"
-                        $techText.MaxWidth = 360
-                        $techText.Margin = New-Object Windows.Thickness(4, 4, 4, 2)
+                        $techText.Margin = New-Object Windows.Thickness(18, 3, 4, 4)
                         $techText.Background = [Windows.Media.Brushes]::Transparent
                         $techText.SetResourceReference([Windows.Controls.Control]::FontSizeProperty, "BadgeFontSize")
                         $techText.SetResourceReference([Windows.Controls.Control]::ForegroundProperty, "MutedForegroundColor")
@@ -937,20 +983,25 @@
                                                     $lTip = if ($item.ToggleLabel.ToolTip) { [string]$item.ToggleLabel.ToolTip + "`n`n" } else { "" }
                                                     $item.ToggleLabel.ToolTip = $lTip + "[Uyumsuz] " + $reason
                                                 }
-                                                if ($null -ne $item.Row -and $item.Entry.Type -notin @("Combobox", "Button", "RadioButton", "Note")) {
+                                                if ($null -ne $item.Row -and $item.Entry.Type -notin @("Toggle", "Combobox", "Button", "RadioButton", "Note")) {
                                                     $lockBadge = New-Object Windows.Controls.TextBlock
-                                                    $lockBadge.Text = ([string][char]0xE72E) + " Uyumsuz"
                                                     $lockBadge.Background = [Windows.Media.Brushes]::Transparent
-                                                    $lockBadge.Margin = New-Object Windows.Thickness(8, 0, 0, 0)
+                                                    $lockBadge.Margin = if ($item.Row -is [Windows.Controls.StackPanel] -and $item.Row.Orientation -eq [Windows.Controls.Orientation]::Vertical) { New-Object Windows.Thickness(26, 0, 0, 2) } else { New-Object Windows.Thickness(8, 0, 0, 0) }
                                                     $lockBadge.VerticalAlignment = "Center"
                                                     $lockBadge.SetResourceReference([Windows.Controls.Control]::FontSizeProperty, "BadgeFontSize")
                                                     $lockBadge.SetResourceReference([Windows.Controls.Control]::ForegroundProperty, "WarningGlowColor")
+                                                    $lockIconRun = New-Object Windows.Documents.Run ([string][char]0xE72E)
+                                                    $lockIconRun.SetResourceReference([Windows.Documents.TextElement]::FontFamilyProperty, "IconFontFamily")
+                                                    $lockTextRun = New-Object Windows.Documents.Run " Uyumsuz"
+                                                    $lockTextRun.SetResourceReference([Windows.Documents.TextElement]::FontFamilyProperty, "FontFamily")
+                                                    [void]$lockBadge.Inlines.Add($lockIconRun)
+                                                    [void]$lockBadge.Inlines.Add($lockTextRun)
                                                     if (-not [string]::IsNullOrWhiteSpace($reason)) { $lockBadge.ToolTip = $reason }
                                                     $item.Row.Children.Add($lockBadge) | Out-Null
-                                                    if ($item.Row.Tag -is [System.Collections.IDictionary]) {
-                                                        $item.Row.Tag['CurrentState'] = 'Blocked'
-                                                        $item.Row.Tag['IsConditionBlocked'] = $true
-                                                    }
+                                                }
+                                                if ($null -ne $item.Row -and $item.Row.Tag -is [System.Collections.IDictionary]) {
+                                                    $item.Row.Tag['CurrentState'] = 'Blocked'
+                                                    $item.Row.Tag['IsConditionBlocked'] = $true
                                                 }
                                             }
                                         } catch {
@@ -978,7 +1029,8 @@
     # after that event start visible, so reapply the live filter once this tab is complete.
     $filterPanel = switch ($sync.currentTab) {
         "Tweaks" { "tweakspanel" }
-        "AppX" { "appxpanel" }
+        "AppX"   { "appxpanel" }
+        "Config" { "featurespanel" }
     }
     if ($filterPanel -eq $targetGridName -and $null -ne $sync.SearchBar) {
         Find-TweaksByNameOrDescription -SearchString $sync.SearchBar.Text

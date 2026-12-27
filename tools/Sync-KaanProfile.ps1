@@ -20,6 +20,12 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
+try {
+    [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+} catch {
+    $null = $_
+}
+
 $repoRoot = Split-Path -Parent $PSScriptRoot
 if ([string]::IsNullOrWhiteSpace($OutputPath)) {
     $OutputPath = Join-Path $repoRoot 'assets\KaanProfile.ps1'
@@ -174,29 +180,44 @@ function global:Write-ArsenikTrace {
 function global:Initialize-ArsenikTheme {
     [CmdletBinding()]
     param()
-    if ($global:ArsenikTheme) { return }
-    $esc = [char]0x1b
-    $global:ArsenikTheme = @{
-        Reset   = "$esc[0m"
-        Bold    = "$esc[1m"
-        Dim     = "$esc[2m"
-        Cyan    = "$esc[38;2;125;207;255m"
-        Blue    = "$esc[38;2;122;162;247m"
-        Purple  = "$esc[38;2;187;154;247m"
-        Green   = "$esc[38;2;158;206;106m"
-        Amber   = "$esc[38;2;224;175;104m"
-        Yellow  = "$esc[38;2;224;175;104m"
-        Red     = "$esc[38;2;247;118;142m"
-        Text    = "$esc[38;2;192;202;245m"
-        Muted   = "$esc[38;2;108;118;153m"
-        Border  = "$esc[38;2;65;72;104m"
-        Surface = "$esc[48;2;26;27;38m"
-        Ok      = "$esc[38;2;158;206;106m"
-        Warn    = "$esc[38;2;224;175;104m"
-        Err     = "$esc[38;2;247;118;142m"
-        Bad     = "$esc[38;2;247;118;142m"
-        Accent  = "$esc[38;2;125;207;255m"
-        Track   = "$esc[38;2;65;72;104m"
+    if (-not $global:ArsenikTheme) {
+        $esc = [char]0x1b
+        $global:ArsenikTheme = @{
+            Reset   = "$esc[0m"
+            Bold    = "$esc[1m"
+            Dim     = "$esc[2m"
+            Cyan    = "$esc[38;2;125;207;255m"
+            Blue    = "$esc[38;2;122;162;247m"
+            Purple  = "$esc[38;2;187;154;247m"
+            Green   = "$esc[38;2;158;206;106m"
+            Amber   = "$esc[38;2;224;175;104m"
+            Orange  = "$esc[38;2;255;158;100m"
+            Yellow  = "$esc[38;2;224;175;104m"
+            Red     = "$esc[38;2;247;118;142m"
+            Text    = "$esc[38;2;192;202;245m"
+            White   = "$esc[38;2;230;235;255m"
+            Muted   = "$esc[38;2;108;118;153m"
+            Border  = "$esc[38;2;65;72;104m"
+            Surface = "$esc[48;2;26;27;38m"
+            Ok      = "$esc[38;2;158;206;106m"
+            Warn    = "$esc[38;2;224;175;104m"
+            Err     = "$esc[38;2;247;118;142m"
+            Bad     = "$esc[38;2;247;118;142m"
+            Accent  = "$esc[38;2;125;207;255m"
+            Track   = "$esc[38;2;65;72;104m"
+        }
+    }
+    if (-not $global:ArsenikGlyphs) {
+        $global:ArsenikGlyphs = @{
+            TL    = [char]0x256D
+            BL    = [char]0x2570
+            H     = [char]0x2500
+            V     = [char]0x2502
+            Dot   = [char]0x2022
+            Fill  = [char]0x2588
+            Empty = [char]0x2591
+            Arrow = [char]0x2192
+        }
     }
 }
 

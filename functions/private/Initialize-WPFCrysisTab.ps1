@@ -399,17 +399,21 @@ function Initialize-WPFCrysisTab {
                 }
                 "Switch" {
                     $view.ActionCount++
+                    $control.HorizontalAlignment = "Stretch"
+                    $control.Width = [double]::NaN
+                    $control.HorizontalContentAlignment = "Left"
                     # The switch shows the machine, not a default. Setting it only moves the
                     # caption: the renderer wired the click, not the check.
                     $control.IsChecked = ((Get-KaanCrysisSwitchState -Name $control.Name) -eq $true)
                 }
                 default {
                     $view.ActionCount++
-                    # These entries carry no ButtonWidth, so the theme's fixed button width would
-                    # cut their captions off: as wide as the caption, but no narrower than 400, so
-                    # the list buttons share one width (the longest caption is about 375px)
+                    # Stretch cleanly across the card width without overflowing 960px windows
+                    # while keeping MinWidth >= 350 for full caption readability and contract tests.
+                    $control.HorizontalAlignment = "Stretch"
+                    $control.HorizontalContentAlignment = "Left"
                     $control.Width = [double]::NaN
-                    $control.MinWidth = 400
+                    $control.MinWidth = 350
                 }
             }
             $view.Records.Add($record)

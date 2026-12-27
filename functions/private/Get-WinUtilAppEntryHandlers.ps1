@@ -25,11 +25,13 @@
         MouseEnter = {
             if (($sync.$($this.Tag).IsChecked) -eq $false) {
                 $this.SetResourceReference([Windows.Controls.Control]::BackgroundProperty, "AppInstallHighlightedColor")
+                $this.SetResourceReference([Windows.Controls.Border]::BorderBrushProperty, "CardHoverBorderColor")
             }
         }
         MouseLeave = {
             if (($sync.$($this.Tag).IsChecked) -eq $false) {
                 $this.SetResourceReference([Windows.Controls.Control]::BackgroundProperty, "AppInstallUnselectedColor")
+                $this.SetResourceReference([Windows.Controls.Border]::BorderBrushProperty, "CardBorderColor")
             }
         }
         RightClick = {

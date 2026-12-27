@@ -143,6 +143,7 @@ namespace System.Windows
 
     function Get-WinUtilToggleStatus {
         param($ToggleName, [switch]$BypassCache)
+        $null = $ToggleName, $BypassCache
         return $false
     }
 
@@ -155,6 +156,7 @@ namespace System.Windows
     function script:New-WinUtilFakeThemeForm {
         $themeButton = [pscustomobject]@{
             Content = $null
+            ToolTip = $null
         }
 
         $form = [pscustomobject]@{
@@ -237,14 +239,54 @@ Describe "Invoke-WinutilThemeChange" {
         $script:sync.Form.Resources.ContainsKey("MainBackgroundColor") | Should -BeTrue
         $script:sync.Form.ThemeButton.Content | Should -Be ([string][char]0xF08C)
     }
+
+    It "applies every custom theme palette, sets the palette icon, and falls back to Auto for unknown themes" {
+        New-WinUtilPreferenceSync
+        foreach ($customTheme in @("Midnight", "Catppuccin", "Nord", "Emerald", "Obsidian", "Sepia")) {
+            Invoke-WinutilThemeChange -theme $customTheme
+            $script:sync.preferences.theme | Should -Be $customTheme
+            $script:sync.Form.Resources.ContainsKey("MainBackgroundColor") | Should -BeTrue
+            $script:sync.Form.Resources.ContainsKey("ShellBackgroundColor") | Should -BeTrue
+            $script:sync.Form.ThemeButton.Content | Should -Be ([string][char]0xE790)
+        }
+
+        # Case-insensitive resolution works even under tr-TR culture (including LIGHT/DARK/AUTO)
+        $savedCulture = [System.Threading.Thread]::CurrentThread.CurrentCulture
+        try {
+            [System.Threading.Thread]::CurrentThread.CurrentCulture = [System.Globalization.CultureInfo]::GetCultureInfo('tr-TR')
+            Invoke-WinutilThemeChange -theme "midnight"
+            $script:sync.preferences.theme | Should -Be "Midnight"
+            Invoke-WinutilThemeChange -theme "LIGHT"
+            $script:sync.preferences.theme | Should -BeExactly "Light"
+            $script:sync.Form.ThemeButton.Content | Should -Be ([string][char]0xE706)
+            $script:sync.Form.ThemeButton.ToolTip | Should -Match 'Açık'
+        } finally {
+            [System.Threading.Thread]::CurrentThread.CurrentCulture = $savedCulture
+        }
+
+        # Unknown theme falls back gracefully to Auto
+        Mock Get-WinUtilToggleStatus { return $true }
+        Invoke-WinutilThemeChange -theme "NoSuchTheme" -WarningAction SilentlyContinue
+        $script:sync.preferences.theme | Should -Be "Auto"
+        $script:sync.Form.ThemeButton.Content | Should -Be ([string][char]0xF08C)
+    }
 }
 
 Describe "Theme configuration" {
-    It "contains resources with value shapes consumed by theme application" {
+    It "contains resources with value shapes consumed by theme application and key parity across all themes" {
         $themes = Get-Content -Path (Join-Path $script:repoRoot "config\themes.json") -Raw | ConvertFrom-Json
         $invalidEntries = [System.Collections.Generic.List[string]]::new()
+        $allSections = @($themes.PSObject.Properties.Name)
+        $darkKeys = @($themes.Dark.PSObject.Properties.Name | Sort-Object)
 
-        foreach ($themeName in @("shared", "Light", "Dark")) {
+        foreach ($themeName in $allSections) {
+            if ($themeName -ne "shared") {
+                $keys = @($themes.$themeName.PSObject.Properties.Name | Sort-Object)
+                $diff = Compare-Object $darkKeys $keys
+                if ($diff) {
+                    $invalidEntries.Add("$themeName key parity mismatch vs Dark: $($diff.InputObject -join ', ')")
+                }
+            }
             foreach ($property in $themes.$themeName.PSObject.Properties) {
                 if ($property.Name -like "*Color" -and [string]$property.Value -notmatch '^(#[0-9A-Fa-f]{6}|Transparent)$') {
                     $invalidEntries.Add("$themeName.$($property.Name) should be a hex color or Transparent")

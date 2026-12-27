@@ -33,6 +33,7 @@ KaanUtil_Master_Full_Backup.zip
 output/winutil.ps1
 output/KaanUtil.ps1
 output/release-checksums.txt
+output/release-zip-checksums.txt
 Logs/
 Reports/
 *.log

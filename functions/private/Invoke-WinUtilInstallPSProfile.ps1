@@ -7,13 +7,89 @@
         }
     }
 
-    foreach ($candidate in @(
-            "$env:ProgramFiles\PowerShell\7\pwsh.exe",
-            "$env:LOCALAPPDATA\Microsoft\WindowsApps\pwsh.exe")) {
+    $candidates = [System.Collections.Generic.List[string]]::new()
+    $seen = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
+    foreach ($rootDir in @($env:ProgramW6432, $env:ProgramFiles)) {
+        if (-not [string]::IsNullOrWhiteSpace($rootDir)) {
+            $p = Join-Path $rootDir 'PowerShell\7\pwsh.exe'
+            if ($seen.Add($p)) { $candidates.Add($p) }
+        }
+    }
+    if (-not [string]::IsNullOrWhiteSpace($env:LOCALAPPDATA)) {
+        $storePwsh = Join-Path $env:LOCALAPPDATA 'Microsoft\WindowsApps\pwsh.exe'
+        if ($seen.Add($storePwsh)) { $candidates.Add($storePwsh) }
+    }
+
+    foreach ($candidate in $candidates) {
         if (Test-Path -LiteralPath $candidate) { return $candidate }
     }
 
     return $null
+}
+
+function Set-WinUtilProfileExecutionPolicy {
+    <#
+    .SYNOPSIS
+        Ensures persistent CurrentUser execution policy allows local profile scripts on fresh Windows installs.
+    .DESCRIPTION
+        Inspects persistent scopes (MachinePolicy, UserPolicy, CurrentUser, LocalMachine).
+        Never overrides GPO policies (MachinePolicy/UserPolicy) and never downgrades AllSigned.
+        Only updates CurrentUser to RemoteSigned when the effective persistent policy is Undefined or Restricted.
+    #>
+    [CmdletBinding(SupportsShouldProcess = $true)]
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$ShellExe,
+        [string]$ShellLabel = 'PowerShell'
+    )
+
+    if ([string]::IsNullOrWhiteSpace($ShellExe) -or -not (Test-Path -LiteralPath $ShellExe -PathType Leaf)) {
+        return $false
+    }
+
+    $inspectCmd = "Get-ExecutionPolicy -List | ForEach-Object { '{0}={1}' -f `$_.Scope, `$_.ExecutionPolicy }"
+    $lines = @(& $ShellExe -NoProfile -NonInteractive -Command $inspectCmd 2>$null)
+    if ($LASTEXITCODE -ne 0 -or $lines.Count -eq 0) {
+        Write-WinUtilLog -Level "WARN" -Component "Feature" -Message "$ShellLabel ExecutionPolicy okunamadi; politika degistirilmedi."
+        return $false
+    }
+
+    $scopes = @{}
+    foreach ($line in $lines) {
+        $text = ([string]$line).Trim()
+        $eqIdx = $text.IndexOf('=')
+        if ($eqIdx -gt 0) {
+            $scopes[$text.Substring(0, $eqIdx).Trim()] = $text.Substring($eqIdx + 1).Trim()
+        }
+    }
+
+    $machinePolicy = if ($scopes.ContainsKey('MachinePolicy')) { [string]$scopes['MachinePolicy'] } else { 'Undefined' }
+    $userPolicy    = if ($scopes.ContainsKey('UserPolicy'))    { [string]$scopes['UserPolicy'] }    else { 'Undefined' }
+    $currentUser   = if ($scopes.ContainsKey('CurrentUser'))   { [string]$scopes['CurrentUser'] }   else { 'Undefined' }
+    $localMachine  = if ($scopes.ContainsKey('LocalMachine'))  { [string]$scopes['LocalMachine'] }  else { 'Undefined' }
+
+    if ($machinePolicy -ne 'Undefined' -or $userPolicy -ne 'Undefined') {
+        $gpoActive = if ($machinePolicy -ne 'Undefined') { "MachinePolicy=$machinePolicy" } else { "UserPolicy=$userPolicy" }
+        Write-WinUtilLog -Level "WARN" -Component "Feature" -Message "$ShellLabel ExecutionPolicy Grup Ilkesi tarafindan yonetiliyor ($gpoActive); politika degistirilmedi."
+        return $false
+    }
+
+    $effectivePersistent = if ($currentUser -ne 'Undefined') { $currentUser } else { $localMachine }
+    if ($effectivePersistent -in @('Undefined', 'Restricted')) {
+        if (-not $PSCmdlet.ShouldProcess($ShellLabel, "Set CurrentUser ExecutionPolicy from $effectivePersistent to RemoteSigned")) {
+            return $false
+        }
+        $null = & $ShellExe -NoProfile -NonInteractive -Command 'Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser -Force' 2>$null
+        if ($LASTEXITCODE -eq 0) {
+            Write-WinUtilLog -Component "Feature" -Message "$ShellLabel CurrentUser ExecutionPolicy '$effectivePersistent' -> 'RemoteSigned' olarak guncellendi (yeni kabukta profilin yuklenmesi icin)."
+            return $true
+        }
+        Write-WinUtilLog -Level "WARN" -Component "Feature" -Message "$ShellLabel CurrentUser ExecutionPolicy RemoteSigned yapilamadi (cikis kodu: $LASTEXITCODE)."
+        return $false
+    }
+
+    Write-WinUtilLog -Component "Feature" -Message "$ShellLabel kalici ExecutionPolicy korundu ($effectivePersistent)."
+    return $false
 }
 
 function Invoke-WinUtilInstallPSProfile {
@@ -118,6 +194,22 @@ function Invoke-WinUtilInstallPSProfile {
         }
     } finally {
         $sha256.Dispose()
+    }
+
+    # Ensure persistent CurrentUser ExecutionPolicy allows local profiles to load on fresh Windows installs
+    # without overriding Group Policy (MachinePolicy/UserPolicy) or weakening AllSigned.
+    try {
+        $null = Set-WinUtilProfileExecutionPolicy -ShellExe $pwshPath -ShellLabel 'PowerShell 7'
+    } catch {
+        Write-WinUtilLog -Level "WARN" -Component "Feature" -Message "PowerShell 7 ExecutionPolicy denetimi atlandi: $($_.Exception.Message)"
+    }
+    $ps5Exe = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+    if (Test-Path -LiteralPath $ps5Exe -PathType Leaf) {
+        try {
+            $null = Set-WinUtilProfileExecutionPolicy -ShellExe $ps5Exe -ShellLabel 'Windows PowerShell 5.1'
+        } catch {
+            Write-WinUtilLog -Level "WARN" -Component "Feature" -Message "Windows PowerShell 5.1 ExecutionPolicy denetimi atlandi: $($_.Exception.Message)"
+        }
     }
 
     Write-WinUtilLog -Component "Feature" -Message "KaanUtil PowerShell profili kuruldu: $($targetProfiles -join ', '). Kullanmak icin yeni bir PowerShell penceresi acin."

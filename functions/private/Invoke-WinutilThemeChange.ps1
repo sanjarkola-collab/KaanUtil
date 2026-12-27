@@ -132,36 +132,55 @@
     $sync.preferences.theme = $theme
     Set-WinutilTheme -currentTheme "shared"
 
-    switch ($sync.preferences.theme) {
-        "Auto" {
-            # Bypass the toggle cache: it holds the state read at startup, and Auto has to follow
-            # Windows when it changes later (WM_SETTINGCHANGE, the Dark Mode switch)
-            $systemUsesDarkMode = Get-WinUtilToggleStatus WPFToggleDarkMode -BypassCache
-            if ($systemUsesDarkMode) {
-                $theme = "Dark"
-            }
-            else{
-                $theme = "Light"
-            }
+    $themeLabels = [System.Collections.Generic.Dictionary[string, string]]::new([System.StringComparer]::OrdinalIgnoreCase)
+    $themeLabels["Auto"]       = "Otomatik (Windows)"
+    $themeLabels["Dark"]       = "Koyu (Klasik)"
+    $themeLabels["Light"]      = "Açık (Fluent)"
+    $themeLabels["Midnight"]   = "Gece Yarısı"
+    $themeLabels["Catppuccin"] = "Catppuccin Mocha"
+    $themeLabels["Nord"]       = "Nord"
+    $themeLabels["Emerald"]    = "Zümrüt"
+    $themeLabels["Obsidian"]   = "Obsidyen (OLED)"
+    $themeLabels["Sepia"]      = "Sıcak Kağıt"
 
-            Set-WinutilTheme -currentTheme $theme
-            $themeButtonIcon = [char]0xF08C
-        }
-        "Dark" {
-            Set-WinutilTheme -currentTheme $sync.preferences.theme
-            $themeButtonIcon = [char]0xE708
-           }
-        "Light" {
-            Set-WinutilTheme -currentTheme $sync.preferences.theme
-            $themeButtonIcon = [char]0xE706
-        }
-        default {
-            # config/themes.json has Light and Dark only; an unknown name (an old preference, a
-            # typo) follows Windows instead of applying half a theme and a blank button
-            Write-Warning "Unknown theme '$($sync.preferences.theme)', following the Windows theme instead."
+    $availableThemes = @()
+    if ($null -ne $sync.configs -and $null -ne $sync.configs.themes) {
+        $availableThemes = @($sync.configs.themes.PSObject.Properties.Name | Where-Object { $_ -ne "shared" })
+    }
+
+    $resolvedTheme = $null
+    $requestedTheme = if ([string]::IsNullOrWhiteSpace($theme)) { "Auto" } else { $theme.Trim() }
+    if ([string]::Equals($requestedTheme, "Auto", [System.StringComparison]::OrdinalIgnoreCase)) {
+        $sync.preferences.theme = "Auto"
+        # Bypass the toggle cache: it holds the state read at startup, and Auto has to follow
+        # Windows when it changes later (WM_SETTINGCHANGE, the Dark Mode switch)
+        $systemUsesDarkMode = Get-WinUtilToggleStatus WPFToggleDarkMode -BypassCache
+        $resolvedTheme = if ($systemUsesDarkMode) { "Dark" } else { "Light" }
+        Set-WinutilTheme -currentTheme $resolvedTheme
+        $themeButtonIcon = [char]0xF08C
+    } elseif ([string]::Equals($requestedTheme, "Dark", [System.StringComparison]::OrdinalIgnoreCase)) {
+        $sync.preferences.theme = "Dark"
+        $resolvedTheme = "Dark"
+        Set-WinutilTheme -currentTheme $resolvedTheme
+        $themeButtonIcon = [char]0xE708
+    } elseif ([string]::Equals($requestedTheme, "Light", [System.StringComparison]::OrdinalIgnoreCase)) {
+        $sync.preferences.theme = "Light"
+        $resolvedTheme = "Light"
+        Set-WinutilTheme -currentTheme $resolvedTheme
+        $themeButtonIcon = [char]0xE706
+    } else {
+        $matchedTheme = $availableThemes | Where-Object { [string]::Equals($_, $requestedTheme, [StringComparison]::OrdinalIgnoreCase) } | Select-Object -First 1
+        if ($matchedTheme) {
+            $sync.preferences.theme = $matchedTheme
+            $resolvedTheme = $matchedTheme
+            Set-WinutilTheme -currentTheme $resolvedTheme
+            $themeButtonIcon = [char]0xE790
+        } else {
+            # Unknown theme name (an old preference or typo): follow Windows instead of applying half a theme
+            Write-Warning "Unknown theme '$requestedTheme', following the Windows theme instead."
             $sync.preferences.theme = "Auto"
-            $theme = if (Get-WinUtilToggleStatus WPFToggleDarkMode -BypassCache) { "Dark" } else { "Light" }
-            Set-WinutilTheme -currentTheme $theme
+            $resolvedTheme = if (Get-WinUtilToggleStatus WPFToggleDarkMode -BypassCache) { "Dark" } else { "Light" }
+            Set-WinutilTheme -currentTheme $resolvedTheme
             $themeButtonIcon = [char]0xF08C
         }
     }
@@ -176,15 +195,51 @@
         if (-not (Test-WinUtilUIAlive)) { return }
     }
 
-    # Update the theme selector button with the appropriate icon
+    # Update the theme selector button with the appropriate icon and live tooltip
+    $activeThemeKey = [string]$sync.preferences.theme
+    $activeThemeLabel = if ($themeLabels.ContainsKey($activeThemeKey)) { $themeLabels[$activeThemeKey] } else { $activeThemeKey }
     $ThemeButton = $sync.Form.FindName("ThemeButton")
     if ($null -ne $ThemeButton) {
         $ThemeButton.Content = [string]$themeButtonIcon
+        if ($null -ne $ThemeButton.PSObject.Properties['ToolTip']) {
+            $ThemeButton.ToolTip = "Tema Değiştir · Aktif: $activeThemeLabel"
+        }
     }
 
-    # Repaint the native frame for the new theme. Only once the window has compiled its DWM
-    # declaration after the first paint: the theme applied at startup must not pay for that.
+    $themeCurrentLabel = $sync.Form.FindName("ThemeCurrentLabel")
+    if ($null -ne $themeCurrentLabel -and $null -ne $themeCurrentLabel.PSObject.Properties['Text']) {
+        $themeCurrentLabel.Text = "Aktif: $activeThemeLabel"
+    }
+
+    # Highlight the active theme checkmark inside ThemePopup if present
+    foreach ($checkEntry in @(
+        @{ Key = "Auto";       Check = "AutoThemeCheck" }
+        @{ Key = "Dark";       Check = "DarkThemeCheck" }
+        @{ Key = "Light";      Check = "LightThemeCheck" }
+        @{ Key = "Midnight";   Check = "MidnightThemeCheck" }
+        @{ Key = "Catppuccin"; Check = "CatppuccinThemeCheck" }
+        @{ Key = "Nord";       Check = "NordThemeCheck" }
+        @{ Key = "Emerald";    Check = "EmeraldThemeCheck" }
+        @{ Key = "Obsidian";   Check = "ObsidianThemeCheck" }
+        @{ Key = "Sepia";      Check = "SepiaThemeCheck" }
+    )) {
+        $checkCtrl = $sync.Form.FindName($checkEntry.Check)
+        if ($null -ne $checkCtrl -and $null -ne $checkCtrl.PSObject.Properties['Visibility']) {
+            $isActive = [string]::Equals($activeThemeKey, $checkEntry.Key, [StringComparison]::OrdinalIgnoreCase)
+            $checkCtrl.Visibility = if ($isActive) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Hidden }
+        }
+    }
+
+    # Repaint the native frame for the new theme based on actual background luminance so all dark
+    # themes (Dark, Midnight, Catppuccin, Nord, Emerald, Obsidian) get immersive dark chrome.
     if (('KaanUtil.WinUtilDwmNative' -as [type]) -and (Get-Command -Name 'Set-WinUtilWindowChrome' -ErrorAction SilentlyContinue)) {
-        Set-WinUtilWindowChrome -Dark:($theme -eq "Dark")
+        $isDarkTheme = $resolvedTheme -notin @("Light", "Sepia")
+        $mainBg = if ($null -ne $sync.Form.Resources) { $sync.Form.Resources["MainBackgroundColor"] } else { $null }
+        if ($mainBg -is [System.Windows.Media.SolidColorBrush]) {
+            $c = $mainBg.Color
+            $luma = (0.299 * [double]$c.R) + (0.587 * [double]$c.G) + (0.114 * [double]$c.B)
+            $isDarkTheme = ($luma -lt 128.0)
+        }
+        Set-WinUtilWindowChrome -Dark:$isDarkTheme
     }
 }

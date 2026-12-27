@@ -697,4 +697,90 @@ Describe "Find-TweaksByNameOrDescription" {
         $tweakCategory.Border.Visibility | Should -Be ([Windows.Visibility]::Visible)
         $tweakItem.Visibility | Should -Be ([Windows.Visibility]::Visible)
     }
+
+    It "shows only the matching section label inside a multi-category column" {
+        $sec1Label = [Windows.Controls.Label]::new()
+        $sec1Label.Content = "Temel Ayarlar"
+        $sec1Item = New-WinUtilTweakCheckboxItem -Content "Telemetri Kapat" -ToolTip "Gizlilik"
+        $sec2Label = [Windows.Controls.Label]::new()
+        $sec2Label.Content = "Gelismis Ayarlar"
+        $sec2Item = New-WinUtilTweakCheckboxItem -Content "OneDrive Kaldir" -ToolTip "Depolama"
+
+        $multiStack = [Windows.Controls.StackPanel]::new()
+        foreach ($el in @($sec1Label, $sec1Item, $sec2Label, $sec2Item)) {
+            $null = $multiStack.Children.Add($el)
+        }
+        $dock = [Windows.Controls.DockPanel]::new()
+        $null = $dock.Children.Add($multiStack)
+        $border = [Windows.Controls.Border]::new()
+        $border.Child = $dock
+        $panel = [Windows.Controls.StackPanel]::new()
+        $null = $panel.Children.Add($border)
+        New-WinUtilTweakSearchContext -TweaksPanel $panel
+
+        # Match only section 1 -> section 1 label visible, section 2 label MUST stay collapsed
+        Find-TweaksByNameOrDescription -SearchString "Telemetri"
+        $border.Visibility | Should -Be ([Windows.Visibility]::Visible)
+        $sec1Label.Visibility | Should -Be ([Windows.Visibility]::Visible)
+        $sec1Item.Visibility | Should -Be ([Windows.Visibility]::Visible)
+        $sec2Label.Visibility | Should -Be ([Windows.Visibility]::Collapsed)
+        $sec2Item.Visibility | Should -Be ([Windows.Visibility]::Collapsed)
+
+        # Match only section 2 -> section 1 label collapsed, section 2 label visible
+        Find-TweaksByNameOrDescription -SearchString "OneDrive"
+        $border.Visibility | Should -Be ([Windows.Visibility]::Visible)
+        $sec1Label.Visibility | Should -Be ([Windows.Visibility]::Collapsed)
+        $sec1Item.Visibility | Should -Be ([Windows.Visibility]::Collapsed)
+        $sec2Label.Visibility | Should -Be ([Windows.Visibility]::Visible)
+        $sec2Item.Visibility | Should -Be ([Windows.Visibility]::Visible)
+    }
+
+    It "matches ComboBox item labels during search" {
+        $comboRow = [Windows.Controls.StackPanel]::new()
+        $comboLabel = [Windows.Controls.Label]::new()
+        $comboLabel.Content = "DNS"
+        $null = $comboRow.Children.Add($comboLabel)
+        $cb = [System.Windows.Controls.ComboBox]::new()
+        $cbItem = [System.Windows.Controls.ComboBoxItem]::new()
+        $cbItem.Content = "Cloudflare"
+        [void]$cb.Items.Add($cbItem)
+        $null = $comboRow.Children.Add($cb)
+        $comboRow.Visibility = [Windows.Visibility]::Visible
+        $dnsCategory = New-WinUtilTweakCategory -Label "+ DNS" -Items @($comboRow)
+        $panel = New-WinUtilTweakPanel -Categories @($dnsCategory)
+        New-WinUtilTweakSearchContext -TweaksPanel $panel
+
+        Find-TweaksByNameOrDescription -SearchString "Cloudflare"
+        $comboRow.Visibility | Should -Be ([Windows.Visibility]::Visible)
+        $dnsCategory.Border.Visibility | Should -Be ([Windows.Visibility]::Visible)
+    }
+
+    It "hides non-matching Note TextBlock items during search and restores them on clear" {
+        # Ensure WPF TextBlock is loaded before constructing a real TextBlock
+        $realTbType = 'System.Windows.Controls.TextBlock' -as [type]
+        if ($null -eq $realTbType) {
+            Add-Type -AssemblyName PresentationFramework -ErrorAction SilentlyContinue
+            $realTbType = 'System.Windows.Controls.TextBlock' -as [type]
+        }
+        if ($null -ne $realTbType) {
+            $tb = New-Object System.Windows.Controls.TextBlock
+            $tb.Text = "FOSS bilgi notu"
+            $tb.Visibility = [Windows.Visibility]::Visible
+            $cbItem = New-WinUtilTweakCheckboxItem -Content "Telemetri Kapat" -ToolTip "Gizlilik"
+            $cat = New-WinUtilTweakCategory -Label "+ Test" -Items @($cbItem, $tb)
+            $panel = New-WinUtilTweakPanel -Categories @($cat)
+            New-WinUtilTweakSearchContext -TweaksPanel $panel
+
+            Find-TweaksByNameOrDescription -SearchString "Telemetri"
+            $cbItem.Visibility | Should -Be ([Windows.Visibility]::Visible)
+            $tb.Visibility | Should -Be ([Windows.Visibility]::Collapsed)
+
+            Find-TweaksByNameOrDescription -SearchString "FOSS"
+            $cbItem.Visibility | Should -Be ([Windows.Visibility]::Collapsed)
+            $tb.Visibility | Should -Be ([Windows.Visibility]::Visible)
+
+            Find-TweaksByNameOrDescription -SearchString ""
+            $tb.Visibility | Should -Be ([Windows.Visibility]::Visible)
+        }
+    }
 }

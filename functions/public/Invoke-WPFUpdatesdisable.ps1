@@ -32,12 +32,12 @@
 
     Write-Host "Configuring registry settings..." -ForegroundColor Yellow
     Write-WinUtilLog -Component "Updates" -Message "Configuring Windows Update registry policy values for disable mode."
-    New-Item -Path "HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\AU" -Force
+    $null = New-Item -Path "HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\AU" -Force
 
     Set-ItemProperty -Path "HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\AU" -Name "NoAutoUpdate" -Type DWord -Value 1
     Set-ItemProperty -Path "HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\AU" -Name "AUOptions" -Type DWord -Value 1
 
-    New-Item -Path "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\DeliveryOptimization\Config" -Force
+    $null = New-Item -Path "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\DeliveryOptimization\Config" -Force
     Set-ItemProperty -Path "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\DeliveryOptimization\Config" -Name "DODownloadMode" -Type DWord -Value 0
 
     # Set-KaanWindowsUpdateService reports failure and also handles WaaSMedicSvc, which refuses
@@ -49,12 +49,15 @@
         if (-not (Set-KaanWindowsUpdateService -Name $serviceName -StartupType Disabled -Stop)) { $serviceFailures.Add($serviceName) }
     }
 
-    $sdPath = Join-Path $env:SystemRoot "SoftwareDistribution\*"
+    $sdRoot = Join-Path $env:SystemRoot "SoftwareDistribution"
+    $sdPath = Join-Path $sdRoot "*"
     $sdRemoveErrors = $null
     Remove-Item -Path $sdPath -Recurse -Force -ErrorAction SilentlyContinue -ErrorVariable sdRemoveErrors
-    if (@($sdRemoveErrors).Count -gt 0) {
+    $listErrors = $null
+    $remainingSd = @(Get-ChildItem -Path $sdRoot -Force -ErrorAction SilentlyContinue -ErrorVariable listErrors)
+    if (@($sdRemoveErrors).Count -gt 0 -or @($listErrors).Count -gt 0 -or $remainingSd.Count -gt 0) {
         Write-Warning "Some files in SoftwareDistribution could not be removed."
-        Write-WinUtilLog -Level "WARN" -Component "Updates" -Message "SoftwareDistribution klasoru kismen temizlenemedi ($($sdRemoveErrors.Count) hata)."
+        Write-WinUtilLog -Level "WARN" -Component "Updates" -Message "SoftwareDistribution klasoru kismen temizlenemedi (silme=$(@($sdRemoveErrors).Count), tarama=$(@($listErrors).Count), kalan=$($remainingSd.Count))."
     } else {
         Write-Host "Cleared SoftwareDistribution folder."
         Write-WinUtilLog -Component "Updates" -Message "Cleared SoftwareDistribution folder."

@@ -90,6 +90,22 @@ Describe "Theme WCAG AA contrast and Mica resources" {
             [string]$t.MicaShellBackgroundColor | Should -Match '^#[0-9A-Fa-f]{6,8}$'
         }
     }
+
+    It "ensures every theme in themes.json meets WCAG AA contrast for text, muted text, toggles, scrollbars, and accent CTA" {
+        $allThemes = @($script:themes.PSObject.Properties.Name | Where-Object { $_ -ne "shared" })
+        $allThemes.Count | Should -BeGreaterOrEqual 8
+        foreach ($themeName in $allThemes) {
+            $t = $script:themes.$themeName
+            (Get-ContrastRatio -ColorA $t.MainForegroundColor -ColorB $t.MainBackgroundColor) | Should -BeGreaterOrEqual 7.0 -Because "$themeName MainForegroundColor on MainBackgroundColor"
+            (Get-ContrastRatio -ColorA $t.MainForegroundColor -ColorB $t.CardBackgroundColor) | Should -BeGreaterOrEqual 7.0 -Because "$themeName MainForegroundColor on CardBackgroundColor"
+            (Get-ContrastRatio -ColorA $t.MutedForegroundColor -ColorB $t.CardBackgroundColor) | Should -BeGreaterOrEqual 4.5 -Because "$themeName MutedForegroundColor on CardBackgroundColor"
+            (Get-ContrastRatio -ColorA $t.ToggleButtonOffColor -ColorB $t.CardBackgroundColor) | Should -BeGreaterOrEqual 4.5 -Because "$themeName ToggleButtonOffColor on CardBackgroundColor"
+            (Get-ContrastRatio -ColorA $t.ToggleButtonOffColor -ColorB $t.ComboBoxBackgroundColor) | Should -BeGreaterOrEqual 4.5 -Because "$themeName ToggleButtonOffColor on ComboBoxBackgroundColor"
+            (Get-ContrastRatio -ColorA $t.ScrollBarBackgroundColor -ColorB $t.CardBackgroundColor) | Should -BeGreaterOrEqual 3.0 -Because "$themeName ScrollBarBackgroundColor on CardBackgroundColor"
+            (Get-ContrastRatio -ColorA $t.ScrollBarHoverColor -ColorB $t.CardBackgroundColor) | Should -BeGreaterOrEqual 3.0 -Because "$themeName ScrollBarHoverColor on CardBackgroundColor"
+            (Get-ContrastRatio -ColorA $t.AccentForegroundColor -ColorB $t.AccentNeonColor) | Should -BeGreaterOrEqual 4.5 -Because "$themeName AccentForegroundColor on AccentNeonColor"
+        }
+    }
 }
 
 Describe "XAML and script IconFontFamily and responsive layout contracts" {
@@ -179,7 +195,7 @@ Describe "Live STA WPF runtime checks (960x640 layout, WindowChrome, Show-Custom
             $hwnd = $helper.EnsureHandle()
 
             $global:sync = [hashtable]::Synchronized(@{ Form = $form })
-            function global:Write-WinUtilLog { param($Level, $Component, $Message) }
+            function global:Write-WinUtilLog { param($Level, $Component, $Message) $null = $Level, $Component, $Message }
             . (Join-Path $RepoRoot "functions\private\Set-WinUtilWindowChrome.ps1")
 
             Set-WinUtilWindowChrome -Dark
@@ -255,6 +271,7 @@ Describe "Live STA WPF runtime checks (960x640 layout, WindowChrome, Show-Custom
             $global:sync = [hashtable]::Synchronized(@{ Form = $owner })
             function global:Invoke-WinUtilAssets {
                 param($Type, $Size)
+                $null = $Type
                 $r = [Windows.Shapes.Rectangle]::new()
                 $r.Width = $Size; $r.Height = $Size
                 return $r
@@ -438,5 +455,207 @@ Describe "Live STA WPF runtime checks (960x640 layout, WindowChrome, Show-Custom
             $readyEvent.Dispose()
             $state['AsyncDone'].Dispose()
         }
+    }
+
+    It "switches across all 8 themes in STA WPF with dynamic Mica shell color and renders IconFontFamily lock badges" {
+        $snap = Invoke-UiModernizationSta -ScriptBlock {
+            param($RepoRoot)
+            $ErrorActionPreference = "Stop"
+            Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase
+
+            $themesJson = [IO.File]::ReadAllText((Join-Path $RepoRoot "config\themes.json"), [Text.Encoding]::UTF8) | ConvertFrom-Json
+            $xamlText = [IO.File]::ReadAllText((Join-Path $RepoRoot "xaml\inputXML.xaml"), [Text.Encoding]::UTF8)
+            [xml]$xml = $xamlText
+            $form = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader $xml))
+            $helper = [System.Windows.Interop.WindowInteropHelper]::new($form)
+            $null = $helper.EnsureHandle()
+
+            $global:sync = [hashtable]::Synchronized(@{
+                Form        = $form
+                preferences = @{ theme = "Dark" }
+                configs     = @{ themes = $themesJson }
+                Buttons     = [System.Collections.Generic.List[PSObject]]::new()
+            })
+            function global:Write-WinUtilLog { param($Level, $Component, $Message) $null = $Level, $Component, $Message }
+            function global:Test-WinUtilUIAlive { $true }
+            function global:Get-WinUtilToggleStatus { param($ToggleName, [switch]$BypassCache) $null = $ToggleName, $BypassCache; $true }
+            function global:Get-WinUtilEntryToolTip { param($Description, $Key) "$Description`n$Key" }
+            function global:Get-KaanCrysisTabLayout { param($TargetGridName) $null = $TargetGridName; $null }
+            function global:Test-KaanTweakOsCompatibility {
+                param($TweakEntry, $TweakKey, $SystemProfile)
+                $null = $TweakEntry, $TweakKey, $SystemProfile
+                return [pscustomobject]@{ Compatible = $false; IsConditionBlocked = $true; Reason = "Build mismatch" }
+            }
+
+            . (Join-Path $RepoRoot "functions\private\Set-WinUtilWindowChrome.ps1")
+            . (Join-Path $RepoRoot "functions\private\Invoke-WinutilThemeChange.ps1")
+            . (Join-Path $RepoRoot "functions\public\Invoke-WPFUIElements.ps1")
+
+            $themeResults = @{}
+            foreach ($tn in @("Dark", "Light", "Midnight", "Catppuccin", "Nord", "Emerald", "Obsidian", "Sepia")) {
+                Invoke-WinutilThemeChange -theme $tn
+                $isDark = ($tn -notin @("Light", "Sepia"))
+                Set-WinUtilWindowChrome -Dark:$isDark
+                $shellBrush = $form.Resources["ShellBackgroundColor"]
+                $micaBrush = $form.Resources["MicaShellBackgroundColor"]
+                $rgbMatch = ($shellBrush.Color.R -eq $micaBrush.Color.R -and $shellBrush.Color.G -eq $micaBrush.Color.G -and $shellBrush.Color.B -eq $micaBrush.Color.B)
+                $themeResults[$tn] = $rgbMatch
+            }
+
+            # Verify lock badge uses two Run inlines (IconFontFamily + FontFamily) and WPFInstall gets primary CTA style
+            $fakeCfg = [pscustomobject]@{
+                WPFInstall = [pscustomobject]@{ Content = "Kur"; Category = "01__Eylemler"; Type = "Button"; Order = "1"; Description = "Kur" }
+                WPFBlockedTweak = [pscustomobject]@{ Content = "Future Tweak"; category = "Test"; panel = "1"; MinBuild = 999999; Description = "Future" }
+            }
+            Invoke-WPFUIElements -configVariable $fakeCfg -targetGridName "tweakspanel" -columncount 1 -SortByOrder
+
+            $installBtn = $global:sync["WPFInstall"]
+            $primaryStyle = $form.TryFindResource("KaanPrimaryButtonStyle")
+            $blockedCb = $global:sync["WPFBlockedTweak"]
+            $rowPanel = $blockedCb.Parent
+            $lockTb = @($rowPanel.Children | Where-Object { $_ -is [System.Windows.Controls.TextBlock] -and $_.Inlines.Count -eq 2 })[0]
+            $lockInlines = if ($null -ne $lockTb) { @($lockTb.Inlines) } else { @() }
+            $lockInlineCount = $lockInlines.Count
+            $lockIconFont = if ($lockInlineCount -ge 1) { [string]$lockInlines[0].FontFamily.Source } else { "" }
+            $lockText = if ($lockInlineCount -ge 2) { ([string]$lockInlines[1].Text).Trim() } else { "" }
+
+            $hasCounters = ($null -ne $form.FindName("WPFTweaksSelectedCount")) -and
+                           ($null -ne $form.FindName("WPFAppxSelectedCount")) -and
+                           ($null -ne $form.FindName("WPFFeaturesSelectedCount"))
+
+            try { $form.Close() } catch { Write-Verbose "Close skipped" }
+            Remove-Variable -Name sync -Scope Global -ErrorAction SilentlyContinue
+
+            return [pscustomobject]@{
+                AllThemesMicaMatch = (-not ($themeResults.Values -contains $false))
+                ThemeCount         = $themeResults.Count
+                InstallHasPrimary  = [object]::ReferenceEquals($installBtn.Style, $primaryStyle)
+                LockInlineCount    = $lockInlineCount
+                LockIconFont       = $lockIconFont
+                LockText           = $lockText
+                HasCounters        = $hasCounters
+            }
+        }
+
+        $snap.ThemeCount | Should -Be 8
+        $snap.AllThemesMicaMatch | Should -BeTrue
+        $snap.InstallHasPrimary | Should -BeTrue
+        $snap.LockInlineCount | Should -Be 2
+        $snap.LockIconFont | Should -Match 'Segoe Fluent Icons|Segoe MDL2 Assets'
+        $snap.LockText | Should -Be "Uyumsuz"
+        $snap.HasCounters | Should -BeTrue
+    }
+
+    It "isolates Checkbox and Toggle rows in tweaks Panel 2 and prevents high-DPI popup clipping" {
+        $snap = Invoke-UiModernizationSta -ScriptBlock {
+            param($RepoRoot)
+            $ErrorActionPreference = "Stop"
+            Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase
+
+            $themesJson = [IO.File]::ReadAllText((Join-Path $RepoRoot "config\themes.json"), [Text.Encoding]::UTF8) | ConvertFrom-Json
+            $tweaksJson = [IO.File]::ReadAllText((Join-Path $RepoRoot "config\tweaks.json"), [Text.Encoding]::UTF8) | ConvertFrom-Json
+            $xamlText = [IO.File]::ReadAllText((Join-Path $RepoRoot "xaml\inputXML.xaml"), [Text.Encoding]::UTF8)
+            [xml]$xml = $xamlText
+            $form = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader $xml))
+
+            $global:sync = [hashtable]::Synchronized(@{
+                Form        = $form
+                preferences = @{ theme = "Dark" }
+                configs     = @{ themes = $themesJson; tweaks = $tweaksJson }
+                Buttons     = [System.Collections.Generic.List[PSObject]]::new()
+            })
+            $xml.SelectNodes("//*[@Name]") | ForEach-Object {
+                $c = $form.FindName($_.Name)
+                if ($null -ne $c) { $global:sync[$_.Name] = $c }
+            }
+            function global:Write-WinUtilLog { param($Level, $Component, $Message) $null = $Level, $Component, $Message }
+            function global:Test-WinUtilUIAlive { $true }
+            function global:Get-WinUtilToggleStatus { param($ToggleName, [switch]$BypassCache) $null = $ToggleName, $BypassCache; $false }
+            function global:Get-WinUtilEntryToolTip { param($Description, $Key) "$Description`n$Key" }
+            function global:Get-KaanCrysisTabLayout { param($TargetGridName) $null = $TargetGridName; $null }
+            function global:Test-KaanTweakOsCompatibility { param($TweakEntry, $TweakKey, $SystemProfile) $null = $TweakEntry, $TweakKey, $SystemProfile; [pscustomobject]@{ Compatible = $true; IsConditionBlocked = $false; Reason = "" } }
+            function global:Get-KaanTweakCurrentState { param($TweakEntry, $TweakKey, $SystemProfile, [switch]$SkipSlowCim) $null = $TweakEntry, $TweakKey, $SystemProfile, $SkipSlowCim; "NotApplied" }
+
+            . (Join-Path $RepoRoot "functions\private\Invoke-WinutilThemeChange.ps1")
+            . (Join-Path $RepoRoot "functions\private\Invoke-WinUtilFontScaling.ps1")
+            . (Join-Path $RepoRoot "functions\public\Invoke-WPFUIElements.ps1")
+
+            Invoke-WinutilThemeChange -theme "Dark"
+            Invoke-WPFUIElements -configVariable $tweaksJson -targetGridName "tweakspanel" -columncount 2
+
+            $launchCb = $global:sync["WPFTweaksExplorerLaunchToThisPC"]
+            $launchRow = $launchCb.Parent
+            $launchExpanders = @($launchRow.Children | Where-Object { $_ -is [System.Windows.Controls.Expander] }).Count
+
+            # Verify every Toggle DockPanel in Panel 2 owns its own Tag matching its Toggle name
+            $toggleRowsMissingTag = 0
+            foreach ($prop in $tweaksJson.PSObject.Properties) {
+                if ($prop.Value.Type -eq "Toggle" -and [string]$prop.Value.panel -eq "2") {
+                    $tg = $global:sync[$prop.Name]
+                    $dp = if ($null -ne $tg) { $tg.Parent } else { $null }
+                    if ($null -eq $dp -or -not ($dp.Tag -is [System.Collections.IDictionary]) -or $dp.Tag["Key"] -ne $prop.Name) {
+                        $toggleRowsMissingTag++
+                    }
+                }
+            }
+
+            # Verify WPFNavAppxShortcut has transparent background and Window defines custom Expander style
+            $navAppx = $form.FindName("WPFNavAppxShortcut")
+            $navAppxTransparent = ($navAppx.Background -eq [System.Windows.Media.Brushes]::Transparent)
+            $hasExpanderStyle = ($null -ne $form.TryFindResource([System.Windows.Controls.Expander]))
+
+            # Scale to 175% and verify ThemePopup and FontScalingPopup buttons never clip
+            Invoke-WinUtilFontScaling -ScaleFactor 1.75
+            $tpChild = $global:sync["ThemePopup"].Child
+            $global:sync["ThemePopup"].Child = $null
+            $tpHost = New-Object System.Windows.Controls.Grid
+            $tpHost.Resources = $form.Resources
+            $tpHost.Children.Add($tpChild) | Out-Null
+            $tpHost.Measure([System.Windows.Size]::new([double]::PositiveInfinity, [double]::PositiveInfinity))
+            $tpHost.Arrange([System.Windows.Rect]::new(0, 0, $tpHost.DesiredSize.Width, $tpHost.DesiredSize.Height))
+            $tpHost.UpdateLayout()
+
+            $clippedThemeItems = 0
+            foreach ($miName in @('AutoThemeMenuItem','DarkThemeMenuItem','MidnightThemeMenuItem','CatppuccinThemeMenuItem','NordThemeMenuItem','EmeraldThemeMenuItem','ObsidianThemeMenuItem','LightThemeMenuItem','SepiaThemeMenuItem')) {
+                $dp = $global:sync[$miName].Header
+                $sp = @($dp.Children | Where-Object { $_ -is [System.Windows.Controls.StackPanel] })[0]
+                $chk = @($dp.Children | Where-Object { $_ -is [System.Windows.Controls.TextBlock] })[0]
+                if (($sp.DesiredSize.Width + $chk.DesiredSize.Width) -gt ($dp.ActualWidth + 1.0)) {
+                    $clippedThemeItems++
+                }
+            }
+
+            $fsChild = $global:sync["FontScalingPopup"].Child
+            $global:sync["FontScalingPopup"].Child = $null
+            $fsHost = New-Object System.Windows.Controls.Grid
+            $fsHost.Resources = $form.Resources
+            $fsHost.Children.Add($fsChild) | Out-Null
+            $fsHost.Measure([System.Windows.Size]::new([double]::PositiveInfinity, [double]::PositiveInfinity))
+            $fsHost.Arrange([System.Windows.Rect]::new(0, 0, $fsHost.DesiredSize.Width, $fsHost.DesiredSize.Height))
+            $fsHost.UpdateLayout()
+
+            $applyBtn = $global:sync["FontScalingApplyButton"]
+            $resetBtn = $global:sync["FontScalingResetButton"]
+            $fontPopupFits = ($applyBtn.ActualHeight -ge 45 -and $applyBtn.ActualWidth -ge 80 -and $resetBtn.ActualHeight -ge 45)
+
+            try { $form.Close() } catch { Write-Verbose "Close skipped" }
+            Remove-Variable -Name sync -Scope Global -ErrorAction SilentlyContinue
+
+            return [pscustomobject]@{
+                LaunchExpanders      = $launchExpanders
+                ToggleRowsMissingTag = $toggleRowsMissingTag
+                NavAppxTransparent   = $navAppxTransparent
+                HasExpanderStyle     = $hasExpanderStyle
+                ClippedThemeItems    = $clippedThemeItems
+                FontPopupFits        = $fontPopupFits
+            }
+        }
+
+        $snap.LaunchExpanders | Should -Be 1
+        $snap.ToggleRowsMissingTag | Should -Be 0
+        $snap.NavAppxTransparent | Should -BeTrue
+        $snap.HasExpanderStyle | Should -BeTrue
+        $snap.ClippedThemeItems | Should -Be 0
+        $snap.FontPopupFits | Should -BeTrue
     }
 }

@@ -202,10 +202,10 @@
     "WPFAppxMicrosoft_Copilot":  {
                                      "Protected":  false,
                                      "SafeToRemove":  true,
-                                     "Category":  "Bing \u0026 Web Hizmetleri",
+                                     "Category":  "Yapay Zeka \u0026 Copilot",
                                      "Content":  "Copilot",
                                      "Description":  "Bağlamsal yanıtlar, metin oluşturma desteği ve akıllı web araması için Microsoft yapay zekâ yardımcısını başlatır.",
-                                     "Panel":  "1",
+                                     "Panel":  "0",
                                      "PackageId":  "Microsoft.Copilot",
                                      "StoreId":  "9NHT9RB2F4HD"
                                  },
@@ -346,5 +346,635 @@
                                        "Panel":  "0",
                                        "PackageId":  "Microsoft.ZuneVideo",
                                        "StoreId":  "9WZDNCRFJ3P2"
-                                   }
+                                   },
+    "WPFAppxMicrosoft_Windows_AIHub":  {
+                                           "Protected":  false,
+                                           "SafeToRemove":  true,
+                                           "Category":  "Yapay Zeka \u0026 Copilot",
+                                           "Content":  "Windows AI Hub",
+                                           "Description":  "Windows 11 yapay zekâ özellik merkezi ve AI önerileri bileşenini kaldırır.",
+                                           "Panel":  "0",
+                                           "PackageId":  "Microsoft.Windows.AIHub"
+                                       },
+    "WPFAppxMicrosoft_549981C3F5F10":  {
+                                           "Protected":  false,
+                                           "SafeToRemove":  true,
+                                           "Category":  "Yapay Zeka \u0026 Copilot",
+                                           "Content":  "Cortana (Eski Asistan)",
+                                           "Description":  "Emekliye ayrılmış eski Microsoft Cortana sesli asistan paketini kaldırır.",
+                                           "Panel":  "0",
+                                           "PackageId":  "Microsoft.549981C3F5F10"
+                                       },
+    "WPFAppxMicrosoft_PCManager":  {
+                                       "Protected":  false,
+                                       "SafeToRemove":  true,
+                                       "Category":  "Microsoft Uygulamaları",
+                                       "Content":  "Microsoft PC Manager",
+                                       "Description":  "Microsoft PC Manager sistem temizleme ve reklam bildirim paketini kaldırır.",
+                                       "Panel":  "0",
+                                       "PackageId":  "Microsoft.PCManager"
+                                   },
+    "WPFAppxMicrosoft_MicrosoftPCManager":  {
+                                                "Protected":  false,
+                                                "SafeToRemove":  true,
+                                                "Category":  "Microsoft Uygulamaları",
+                                                "Content":  "Microsoft PC Manager (Store)",
+                                                "Description":  "Microsoft Store dağıtımlı PC Manager yardımcı uygulamasını kaldırır.",
+                                                "Panel":  "0",
+                                                "PackageId":  "Microsoft.MicrosoftPCManager"
+                                            },
+    "WPFAppxMicrosoft_WindowsMaps":  {
+                                         "Protected":  false,
+                                         "SafeToRemove":  true,
+                                         "Category":  "Microsoft Uygulamaları",
+                                         "Content":  "Windows Haritalar",
+                                         "Description":  "Çevrimdışı harita ve konum servisleri içeren Windows Haritalar uygulamasını kaldırır.",
+                                         "Panel":  "0",
+                                         "PackageId":  "Microsoft.WindowsMaps"
+                                     },
+    "WPFAppxMicrosoftCorporationII_MicrosoftFamily":  {
+                                                          "Protected":  false,
+                                                          "SafeToRemove":  true,
+                                                          "Category":  "Microsoft Uygulamaları",
+                                                          "Content":  "Microsoft Family Safety",
+                                                          "Description":  "Ebeveyn denetimi ve aile güvenliği takip uygulamasını kaldırır.",
+                                                          "Panel":  "0",
+                                                          "PackageId":  "MicrosoftCorporationII.MicrosoftFamily"
+                                                      },
+    "WPFAppxMicrosoftTeams":  {
+                                  "Protected":  false,
+                                  "SafeToRemove":  true,
+                                  "Category":  "Microsoft Uygulamaları",
+                                  "Content":  "Microsoft Teams (Klasik / Chat)",
+                                  "Description":  "Windows 11 ile gelen eski tüketici Microsoft Teams sohbet paketini kaldırır.",
+                                  "Panel":  "0",
+                                  "PackageId":  "MicrosoftTeams"
+                              },
+    "WPFAppxMicrosoft_SkypeApp":  {
+                                      "Protected":  false,
+                                      "SafeToRemove":  true,
+                                      "Category":  "Microsoft Uygulamaları",
+                                      "Content":  "Skype",
+                                      "Description":  "Ön yüklü gelen Skype görüntülü görüşme ve mesajlaşma uygulamasını kaldırır.",
+                                      "Panel":  "0",
+                                      "PackageId":  "Microsoft.SkypeApp"
+                                  },
+    "WPFAppxMicrosoft_Messaging":  {
+                                       "Protected":  false,
+                                       "SafeToRemove":  true,
+                                       "Category":  "Microsoft Uygulamaları",
+                                       "Content":  "Microsoft Mesajlaşma",
+                                       "Description":  "Eski SMS ve operatör mesajlaşma uygulamasını kaldırır.",
+                                       "Panel":  "0",
+                                       "PackageId":  "Microsoft.Messaging"
+                                   },
+    "WPFAppxMicrosoft_People":  {
+                                    "Protected":  false,
+                                    "SafeToRemove":  true,
+                                    "Category":  "Microsoft Uygulamaları",
+                                    "Content":  "Microsoft Kişiler (People)",
+                                    "Description":  "Eski adres defteri ve kişi kartı entegrasyon uygulamasını kaldırır.",
+                                    "Panel":  "0",
+                                    "PackageId":  "Microsoft.People"
+                                },
+    "WPFAppxMicrosoft_WindowsCommunicationsApps":  {
+                                                       "Protected":  false,
+                                                       "SafeToRemove":  true,
+                                                       "Category":  "Microsoft Uygulamaları",
+                                                       "Content":  "Posta ve Takvim (Klasik)",
+                                                       "Description":  "Eski Windows Posta ve Takvim uygulamasını kaldırır.",
+                                                       "Panel":  "0",
+                                                       "PackageId":  "Microsoft.WindowsCommunicationsApps"
+                                                   },
+    "WPFAppxMicrosoft_Wallet":  {
+                                    "Protected":  false,
+                                    "SafeToRemove":  true,
+                                    "Category":  "Microsoft Uygulamaları",
+                                    "Content":  "Microsoft Cüzdan (Wallet)",
+                                    "Description":  "Kullanımdan kaldırılmış eski Microsoft Pay / Cüzdan paketini kaldırır.",
+                                    "Panel":  "0",
+                                    "PackageId":  "Microsoft.Wallet"
+                                },
+    "WPFAppxMicrosoft_OneConnect":  {
+                                        "Protected":  false,
+                                        "SafeToRemove":  true,
+                                        "Category":  "Microsoft Uygulamaları",
+                                        "Content":  "Mobil Planlar (OneConnect)",
+                                        "Description":  "Hücresel veri operatör planları satın alma uygulamasını kaldırır.",
+                                        "Panel":  "0",
+                                        "PackageId":  "Microsoft.OneConnect"
+                                    },
+    "WPFAppxMicrosoft_MixedReality_Portal":  {
+                                                 "Protected":  false,
+                                                 "SafeToRemove":  true,
+                                                 "Category":  "Microsoft Uygulamaları",
+                                                 "Content":  "Karma Gerçeklik Portalı",
+                                                 "Description":  "VR/MR başlık kullanmayan sistemlerde gereksiz Mixed Reality portalını kaldırır.",
+                                                 "Panel":  "0",
+                                                 "PackageId":  "Microsoft.MixedReality.Portal"
+                                             },
+    "WPFAppxMicrosoft_3DBuilder":  {
+                                       "Protected":  false,
+                                       "SafeToRemove":  true,
+                                       "Category":  "Araçlar \u0026 Üretkenlik",
+                                       "Content":  "3D Builder",
+                                       "Description":  "Eski 3B modelleme ve yazdırma uygulamasını kaldırır.",
+                                       "Panel":  "0",
+                                       "PackageId":  "Microsoft.3DBuilder"
+                                   },
+    "WPFAppxMicrosoft_Microsoft3DViewer":  {
+                                               "Protected":  false,
+                                               "SafeToRemove":  true,
+                                               "Category":  "Araçlar \u0026 Üretkenlik",
+                                               "Content":  "3D Görüntüleyici",
+                                               "Description":  "3B nesne görüntüleme uygulamasını kaldırır.",
+                                               "Panel":  "0",
+                                               "PackageId":  "Microsoft.Microsoft3DViewer"
+                                           },
+    "WPFAppxMicrosoft_Print3D":  {
+                                     "Protected":  false,
+                                     "SafeToRemove":  true,
+                                     "Category":  "Araçlar \u0026 Üretkenlik",
+                                     "Content":  "Print 3D",
+                                     "Description":  "3B yazıcı hazırlama uygulamasını kaldırır.",
+                                     "Panel":  "0",
+                                     "PackageId":  "Microsoft.Print3D"
+                                 },
+    "WPFAppxMicrosoft_MicrosoftJournal":  {
+                                              "Protected":  false,
+                                              "SafeToRemove":  true,
+                                              "Category":  "Araçlar \u0026 Üretkenlik",
+                                              "Content":  "Microsoft Journal",
+                                              "Description":  "Dijital kalem not alma uygulamasını kaldırır.",
+                                              "Panel":  "0",
+                                              "PackageId":  "Microsoft.MicrosoftJournal"
+                                          },
+    "WPFAppxMicrosoft_Office_OneNote":  {
+                                            "Protected":  false,
+                                            "SafeToRemove":  true,
+                                            "Category":  "Araçlar \u0026 Üretkenlik",
+                                            "Content":  "OneNote for Windows 10 (UWP)",
+                                            "Description":  "Eski UWP OneNote uygulamasını kaldırır (masaüstü Office OneNote etkilenmez).",
+                                            "Panel":  "0",
+                                            "PackageId":  "Microsoft.Office.OneNote"
+                                        },
+    "WPFAppxMicrosoft_Office_Sway":  {
+                                         "Protected":  false,
+                                         "SafeToRemove":  true,
+                                         "Category":  "Araçlar \u0026 Üretkenlik",
+                                         "Content":  "Microsoft Sway",
+                                         "Description":  "Çevrimiçi sunum ve bülten oluşturma kısayol uygulamasını kaldırır.",
+                                         "Panel":  "0",
+                                         "PackageId":  "Microsoft.Office.Sway"
+                                     },
+    "WPFAppxMicrosoft_Whiteboard":  {
+                                        "Protected":  false,
+                                        "SafeToRemove":  true,
+                                        "Category":  "Araçlar \u0026 Üretkenlik",
+                                        "Content":  "Microsoft Whiteboard",
+                                        "Description":  "Bulut tabanlı ortak beyaz tahta uygulamasını kaldırır.",
+                                        "Panel":  "0",
+                                        "PackageId":  "Microsoft.Whiteboard"
+                                    },
+    "WPFAppxMicrosoft_MicrosoftPowerBIForWindows":  {
+                                                        "Protected":  false,
+                                                        "SafeToRemove":  true,
+                                                        "Category":  "Araçlar \u0026 Üretkenlik",
+                                                        "Content":  "Power BI Desktop (Store)",
+                                                        "Description":  "Ön yüklü Microsoft Power BI iş zekâsı paketini kaldırır.",
+                                                        "Panel":  "0",
+                                                        "PackageId":  "Microsoft.MicrosoftPowerBIForWindows"
+                                                    },
+    "WPFAppxMicrosoft_NetworkSpeedTest":  {
+                                              "Protected":  false,
+                                              "SafeToRemove":  true,
+                                              "Category":  "Araçlar \u0026 Üretkenlik",
+                                              "Content":  "Microsoft Ağ Hız Testi",
+                                              "Description":  "Eski Microsoft ağ hız ölçüm uygulamasını kaldırır.",
+                                              "Panel":  "0",
+                                              "PackageId":  "Microsoft.NetworkSpeedTest"
+                                          },
+    "WPFAppxMicrosoft_XboxApp":  {
+                                     "Protected":  false,
+                                     "SafeToRemove":  true,
+                                     "Category":  "Xbox \u0026 Oyun",
+                                     "Content":  "Xbox Konsol Yardımcısı (Eski)",
+                                     "Description":  "Yeni Xbox uygulamasıyla değiştirilen eski Xbox Console Companion paketini kaldırır.",
+                                     "Panel":  "1",
+                                     "PackageId":  "Microsoft.XboxApp"
+                                 },
+    "WPFAppxMicrosoft_BingFinance":  {
+                                         "Protected":  false,
+                                         "SafeToRemove":  true,
+                                         "Category":  "Bing \u0026 Web Hizmetleri",
+                                         "Content":  "Bing Finans (Money)",
+                                         "Description":  "MSN Finans ve borsa akışı uygulamasını kaldırır.",
+                                         "Panel":  "1",
+                                         "PackageId":  "Microsoft.BingFinance"
+                                     },
+    "WPFAppxMicrosoft_BingFoodAndDrink":  {
+                                              "Protected":  false,
+                                              "SafeToRemove":  true,
+                                              "Category":  "Bing \u0026 Web Hizmetleri",
+                                              "Content":  "Bing Yemek ve İçecek",
+                                              "Description":  "Eski MSN Yemek tarifleri uygulamasını kaldırır.",
+                                              "Panel":  "1",
+                                              "PackageId":  "Microsoft.BingFoodAndDrink"
+                                          },
+    "WPFAppxMicrosoft_BingHealthAndFitness":  {
+                                                  "Protected":  false,
+                                                  "SafeToRemove":  true,
+                                                  "Category":  "Bing \u0026 Web Hizmetleri",
+                                                  "Content":  "Bing Sağlık ve Fitness",
+                                                  "Description":  "Eski MSN Sağlık ve egzersiz uygulamasını kaldırır.",
+                                                  "Panel":  "1",
+                                                  "PackageId":  "Microsoft.BingHealthAndFitness"
+                                              },
+    "WPFAppxMicrosoft_BingSports":  {
+                                        "Protected":  false,
+                                        "SafeToRemove":  true,
+                                        "Category":  "Bing \u0026 Web Hizmetleri",
+                                        "Content":  "Bing Spor",
+                                        "Description":  "MSN Spor haberleri ve canlı skor uygulamasını kaldırır.",
+                                        "Panel":  "1",
+                                        "PackageId":  "Microsoft.BingSports"
+                                    },
+    "WPFAppxMicrosoft_BingTranslator":  {
+                                            "Protected":  false,
+                                            "SafeToRemove":  true,
+                                            "Category":  "Bing \u0026 Web Hizmetleri",
+                                            "Content":  "Bing Çevirmen",
+                                            "Description":  "Microsoft Translator UWP paketini kaldırır.",
+                                            "Panel":  "1",
+                                            "PackageId":  "Microsoft.BingTranslator"
+                                        },
+    "WPFAppxMicrosoft_BingTravel":  {
+                                        "Protected":  false,
+                                        "SafeToRemove":  true,
+                                        "Category":  "Bing \u0026 Web Hizmetleri",
+                                        "Content":  "Bing Seyahat",
+                                        "Description":  "Eski MSN Seyahat rehberi uygulamasını kaldırır.",
+                                        "Panel":  "1",
+                                        "PackageId":  "Microsoft.BingTravel"
+                                    },
+    "WPFAppxACGMediaPlayer":  {
+                                  "Protected":  false,
+                                  "SafeToRemove":  true,
+                                  "Category":  "Sponsorlu \u0026 OEM Uygulamaları",
+                                  "Content":  "ACG Media Player",
+                                  "Description":  "Sponsorlu/OEM ön yüklü ACG medya oynatıcısını kaldırır.",
+                                  "Panel":  "1",
+                                  "PackageId":  "ACGMediaPlayer"
+                              },
+    "WPFAppxActiproSoftwareLLC":  {
+                                      "Protected":  false,
+                                      "SafeToRemove":  true,
+                                      "Category":  "Sponsorlu \u0026 OEM Uygulamaları",
+                                      "Content":  "Actipro Code Writer",
+                                      "Description":  "Ön yüklü Actipro Code Writer paketini kaldırır.",
+                                      "Panel":  "1",
+                                      "PackageId":  "ActiproSoftwareLLC"
+                                  },
+    "WPFAppxAdobeSystemsIncorporated_AdobePhotoshopExpress":  {
+                                                                  "Protected":  false,
+                                                                  "SafeToRemove":  true,
+                                                                  "Category":  "Sponsorlu \u0026 OEM Uygulamaları",
+                                                                  "Content":  "Adobe Photoshop Express",
+                                                                  "Description":  "OEM sponsorlu Adobe Photoshop Express paketini kaldırır.",
+                                                                  "Panel":  "1",
+                                                                  "PackageId":  "AdobeSystemsIncorporated.AdobePhotoshopExpress"
+                                                              },
+    "WPFAppxAmazon_com_Amazon":  {
+                                     "Protected":  false,
+                                     "SafeToRemove":  true,
+                                     "Category":  "Sponsorlu \u0026 OEM Uygulamaları",
+                                     "Content":  "Amazon Alışveriş",
+                                     "Description":  "Sponsorlu Amazon mağazası kısayol paketini kaldırır.",
+                                     "Panel":  "1",
+                                     "PackageId":  "Amazon.com.Amazon"
+                                 },
+    "WPFAppxAmazonVideo_PrimeVideo":  {
+                                          "Protected":  false,
+                                          "SafeToRemove":  true,
+                                          "Category":  "Sponsorlu \u0026 OEM Uygulamaları",
+                                          "Content":  "Amazon Prime Video",
+                                          "Description":  "Ön yüklü Amazon Prime Video uygulamasını kaldırır.",
+                                          "Panel":  "1",
+                                          "PackageId":  "AmazonVideo.PrimeVideo"
+                                      },
+    "WPFAppxAsphalt8Airborne":  {
+                                    "Protected":  false,
+                                    "SafeToRemove":  true,
+                                    "Category":  "Sponsorlu \u0026 OEM Uygulamaları",
+                                    "Content":  "Asphalt 8: Airborne",
+                                    "Description":  "Sponsorlu ön yüklü Asphalt 8 oyununu kaldırır.",
+                                    "Panel":  "1",
+                                    "PackageId":  "Asphalt8Airborne"
+                                },
+    "WPFAppxAutodeskSketchBook":  {
+                                      "Protected":  false,
+                                      "SafeToRemove":  true,
+                                      "Category":  "Sponsorlu \u0026 OEM Uygulamaları",
+                                      "Content":  "Autodesk SketchBook",
+                                      "Description":  "OEM ön yüklü Autodesk SketchBook çizim paketini kaldırır.",
+                                      "Panel":  "1",
+                                      "PackageId":  "AutodeskSketchBook"
+                                  },
+    "WPFAppxCaesarsSlotsFreeCasino":  {
+                                          "Protected":  false,
+                                          "SafeToRemove":  true,
+                                          "Category":  "Sponsorlu \u0026 OEM Uygulamaları",
+                                          "Content":  "Caesars Slots Casino",
+                                          "Description":  "Sponsorlu ön yüklü Caesars Slots oyununu kaldırır.",
+                                          "Panel":  "1",
+                                          "PackageId":  "CaesarsSlotsFreeCasino"
+                                      },
+    "WPFAppxCOOKINGFEVER":  {
+                                "Protected":  false,
+                                "SafeToRemove":  true,
+                                "Category":  "Sponsorlu \u0026 OEM Uygulamaları",
+                                "Content":  "Cooking Fever",
+                                "Description":  "Sponsorlu ön yüklü Cooking Fever oyununu kaldırır.",
+                                "Panel":  "1",
+                                "PackageId":  "COOKINGFEVER"
+                            },
+    "WPFAppxCyberLinkMediaSuiteEssentials":  {
+                                                 "Protected":  false,
+                                                 "SafeToRemove":  true,
+                                                 "Category":  "Sponsorlu \u0026 OEM Uygulamaları",
+                                                 "Content":  "CyberLink Media Suite",
+                                                 "Description":  "OEM ön yüklü CyberLink medya paketini kaldırır.",
+                                                 "Panel":  "1",
+                                                 "PackageId":  "CyberLinkMediaSuiteEssentials"
+                                             },
+    "WPFAppxDisneyMagicKingdoms":  {
+                                       "Protected":  false,
+                                       "SafeToRemove":  true,
+                                       "Category":  "Sponsorlu \u0026 OEM Uygulamaları",
+                                       "Content":  "Disney Magic Kingdoms",
+                                       "Description":  "Sponsorlu ön yüklü Disney Magic Kingdoms oyununu kaldırır.",
+                                       "Panel":  "1",
+                                       "PackageId":  "DisneyMagicKingdoms"
+                                   },
+    "WPFAppxDisney_37853FC22B2CE":  {
+                                        "Protected":  false,
+                                        "SafeToRemove":  true,
+                                        "Category":  "Sponsorlu \u0026 OEM Uygulamaları",
+                                        "Content":  "Disney+",
+                                        "Description":  "Sponsorlu ön yüklü Disney+ video uygulamasını kaldırır.",
+                                        "Panel":  "1",
+                                        "PackageId":  "Disney.37853FC22B2CE"
+                                    },
+    "WPFAppxDrawboardPDF":  {
+                                "Protected":  false,
+                                "SafeToRemove":  true,
+                                "Category":  "Sponsorlu \u0026 OEM Uygulamaları",
+                                "Content":  "Drawboard PDF (Deneme)",
+                                "Description":  "OEM ön yüklü Drawboard PDF deneme paketini kaldırır.",
+                                "Panel":  "1",
+                                "PackageId":  "DrawboardPDF"
+                            },
+    "WPFAppxDuolingo_LearnLanguagesforFree":  {
+                                                  "Protected":  false,
+                                                  "SafeToRemove":  true,
+                                                  "Category":  "Sponsorlu \u0026 OEM Uygulamaları",
+                                                  "Content":  "Duolingo",
+                                                  "Description":  "Sponsorlu ön yüklü Duolingo dil uygulamasını kaldırır.",
+                                                  "Panel":  "1",
+                                                  "PackageId":  "Duolingo-LearnLanguagesforFree"
+                                              },
+    "WPFAppxFACEBOOK_FACEBOOK":  {
+                                     "Protected":  false,
+                                     "SafeToRemove":  true,
+                                     "Category":  "Sponsorlu \u0026 OEM Uygulamaları",
+                                     "Content":  "Facebook",
+                                     "Description":  "Sponsorlu ön yüklü Facebook uygulamasını kaldırır.",
+                                     "Panel":  "1",
+                                     "PackageId":  "FACEBOOK.FACEBOOK"
+                                 },
+    "WPFAppxFacebook_Instagram":  {
+                                      "Protected":  false,
+                                      "SafeToRemove":  true,
+                                      "Category":  "Sponsorlu \u0026 OEM Uygulamaları",
+                                      "Content":  "Instagram",
+                                      "Description":  "Sponsorlu ön yüklü Instagram uygulamasını kaldırır.",
+                                      "Panel":  "1",
+                                      "PackageId":  "Facebook.Instagram"
+                                  },
+    "WPFAppxFarmVille2CountryEscape":  {
+                                           "Protected":  false,
+                                           "SafeToRemove":  true,
+                                           "Category":  "Sponsorlu \u0026 OEM Uygulamaları",
+                                           "Content":  "FarmVille 2",
+                                           "Description":  "Sponsorlu ön yüklü FarmVille 2 oyununu kaldırır.",
+                                           "Panel":  "1",
+                                           "PackageId":  "FarmVille2CountryEscape"
+                                       },
+    "WPFAppxFlipboard":  {
+                             "Protected":  false,
+                             "SafeToRemove":  true,
+                             "Category":  "Sponsorlu \u0026 OEM Uygulamaları",
+                             "Content":  "Flipboard",
+                             "Description":  "Sponsorlu ön yüklü Flipboard haber uygulamasını kaldırır.",
+                             "Panel":  "1",
+                             "PackageId":  "Flipboard"
+                         },
+    "WPFAppxHiddenCity":  {
+                              "Protected":  false,
+                              "SafeToRemove":  true,
+                              "Category":  "Sponsorlu \u0026 OEM Uygulamaları",
+                              "Content":  "Hidden City",
+                              "Description":  "Sponsorlu ön yüklü Hidden City oyununu kaldırır.",
+                              "Panel":  "1",
+                              "PackageId":  "HiddenCity"
+                          },
+    "WPFAppxHULULLC_HULUPLUS":  {
+                                    "Protected":  false,
+                                    "SafeToRemove":  true,
+                                    "Category":  "Sponsorlu \u0026 OEM Uygulamaları",
+                                    "Content":  "Hulu",
+                                    "Description":  "Sponsorlu ön yüklü Hulu video uygulamasını kaldırır.",
+                                    "Panel":  "1",
+                                    "PackageId":  "HULULLC.HULUPLUS"
+                                },
+    "WPFAppxiHeartRadio":  {
+                               "Protected":  false,
+                               "SafeToRemove":  true,
+                               "Category":  "Sponsorlu \u0026 OEM Uygulamaları",
+                               "Content":  "iHeartRadio",
+                               "Description":  "Sponsorlu ön yüklü iHeartRadio uygulamasını kaldırır.",
+                               "Panel":  "1",
+                               "PackageId":  "iHeartRadio"
+                           },
+    "WPFAppxking_com_BubbleWitch3Saga":  {
+                                             "Protected":  false,
+                                             "SafeToRemove":  true,
+                                             "Category":  "Sponsorlu \u0026 OEM Uygulamaları",
+                                             "Content":  "Bubble Witch 3 Saga",
+                                             "Description":  "Sponsorlu ön yüklü King Bubble Witch 3 oyununu kaldırır.",
+                                             "Panel":  "1",
+                                             "PackageId":  "king.com.BubbleWitch3Saga"
+                                         },
+    "WPFAppxking_com_CandyCrushSaga":  {
+                                           "Protected":  false,
+                                           "SafeToRemove":  true,
+                                           "Category":  "Sponsorlu \u0026 OEM Uygulamaları",
+                                           "Content":  "Candy Crush Saga",
+                                           "Description":  "Sponsorlu ön yüklü King Candy Crush Saga oyununu kaldırır.",
+                                           "Panel":  "1",
+                                           "PackageId":  "king.com.CandyCrushSaga"
+                                       },
+    "WPFAppxking_com_CandyCrushSodaSaga":  {
+                                               "Protected":  false,
+                                               "SafeToRemove":  true,
+                                               "Category":  "Sponsorlu \u0026 OEM Uygulamaları",
+                                               "Content":  "Candy Crush Soda Saga",
+                                               "Description":  "Sponsorlu ön yüklü King Candy Crush Soda Saga oyununu kaldırır.",
+                                               "Panel":  "1",
+                                               "PackageId":  "king.com.CandyCrushSodaSaga"
+                                           },
+    "WPFAppxLinkedInforWindows":  {
+                                      "Protected":  false,
+                                      "SafeToRemove":  true,
+                                      "Category":  "Sponsorlu \u0026 OEM Uygulamaları",
+                                      "Content":  "LinkedIn for Windows",
+                                      "Description":  "Sponsorlu ön yüklü LinkedIn uygulamasını kaldırır.",
+                                      "Panel":  "1",
+                                      "PackageId":  "LinkedInforWindows"
+                                  },
+    "WPFAppxMarchofEmpires":  {
+                                  "Protected":  false,
+                                  "SafeToRemove":  true,
+                                  "Category":  "Sponsorlu \u0026 OEM Uygulamaları",
+                                  "Content":  "March of Empires",
+                                  "Description":  "Sponsorlu ön yüklü March of Empires oyununu kaldırır.",
+                                  "Panel":  "1",
+                                  "PackageId":  "MarchofEmpires"
+                              },
+    "WPFAppx4DF9E0F8_Netflix":  {
+                                    "Protected":  false,
+                                    "SafeToRemove":  true,
+                                    "Category":  "Sponsorlu \u0026 OEM Uygulamaları",
+                                    "Content":  "Netflix",
+                                    "Description":  "Sponsorlu ön yüklü Netflix uygulamasını kaldırır.",
+                                    "Panel":  "1",
+                                    "PackageId":  "4DF9E0F8.Netflix"
+                                },
+    "WPFAppxNYTCrossword":  {
+                                "Protected":  false,
+                                "SafeToRemove":  true,
+                                "Category":  "Sponsorlu \u0026 OEM Uygulamaları",
+                                "Content":  "NYT Crossword",
+                                "Description":  "Sponsorlu ön yüklü New York Times bulmaca uygulamasını kaldırır.",
+                                "Panel":  "1",
+                                "PackageId":  "NYTCrossword"
+                            },
+    "WPFAppxOneCalendar":  {
+                               "Protected":  false,
+                               "SafeToRemove":  true,
+                               "Category":  "Sponsorlu \u0026 OEM Uygulamaları",
+                               "Content":  "OneCalendar",
+                               "Description":  "Sponsorlu ön yüklü OneCalendar uygulamasını kaldırır.",
+                               "Panel":  "1",
+                               "PackageId":  "OneCalendar"
+                           },
+    "WPFAppxPandoraMediaInc":  {
+                                   "Protected":  false,
+                                   "SafeToRemove":  true,
+                                   "Category":  "Sponsorlu \u0026 OEM Uygulamaları",
+                                   "Content":  "Pandora Music",
+                                   "Description":  "Sponsorlu ön yüklü Pandora müzik uygulamasını kaldırır.",
+                                   "Panel":  "1",
+                                   "PackageId":  "PandoraMediaInc"
+                               },
+    "WPFAppxPhototasticCollage":  {
+                                      "Protected":  false,
+                                      "SafeToRemove":  true,
+                                      "Category":  "Sponsorlu \u0026 OEM Uygulamaları",
+                                      "Content":  "Phototastic Collage",
+                                      "Description":  "Sponsorlu ön yüklü Phototastic kolaj uygulamasını kaldırır.",
+                                      "Panel":  "1",
+                                      "PackageId":  "PhototasticCollage"
+                                  },
+    "WPFAppxPicsArt_PhotoStudio":  {
+                                       "Protected":  false,
+                                       "SafeToRemove":  true,
+                                       "Category":  "Sponsorlu \u0026 OEM Uygulamaları",
+                                       "Content":  "PicsArt Photo Studio",
+                                       "Description":  "Sponsorlu ön yüklü PicsArt fotoğraf düzenleyici paketini kaldırır.",
+                                       "Panel":  "1",
+                                       "PackageId":  "PicsArt-PhotoStudio"
+                                   },
+    "WPFAppxPolarrPhotoEditorAcademicEdition":  {
+                                                    "Protected":  false,
+                                                    "SafeToRemove":  true,
+                                                    "Category":  "Sponsorlu \u0026 OEM Uygulamaları",
+                                                    "Content":  "Polarr Photo Editor",
+                                                    "Description":  "Sponsorlu ön yüklü Polarr fotoğraf düzenleyicisini kaldırır.",
+                                                    "Panel":  "1",
+                                                    "PackageId":  "PolarrPhotoEditorAcademicEdition"
+                                                },
+    "WPFAppxflaregamesGmbH_RoyalRevolt":  {
+                                              "Protected":  false,
+                                              "SafeToRemove":  true,
+                                              "Category":  "Sponsorlu \u0026 OEM Uygulamaları",
+                                              "Content":  "Royal Revolt 2",
+                                              "Description":  "Sponsorlu ön yüklü Royal Revolt 2 oyununu kaldırır.",
+                                              "Panel":  "1",
+                                              "PackageId":  "flaregamesGmbH.RoyalRevolt"
+                                          },
+    "WPFAppxSidia_LiveWallpaper":  {
+                                       "Protected":  false,
+                                       "SafeToRemove":  true,
+                                       "Category":  "Sponsorlu \u0026 OEM Uygulamaları",
+                                       "Content":  "Sidia Live Wallpaper",
+                                       "Description":  "OEM ön yüklü canlı duvar kâğıdı paketini kaldırır.",
+                                       "Panel":  "1",
+                                       "PackageId":  "Sidia.LiveWallpaper"
+                                   },
+    "WPFAppxSlingTV":  {
+                           "Protected":  false,
+                           "SafeToRemove":  true,
+                           "Category":  "Sponsorlu \u0026 OEM Uygulamaları",
+                           "Content":  "Sling TV",
+                           "Description":  "Sponsorlu ön yüklü Sling TV uygulamasını kaldırır.",
+                           "Panel":  "1",
+                           "PackageId":  "SlingTV"
+                       },
+    "WPFAppxSpotifyAB_SpotifyMusic":  {
+                                          "Protected":  false,
+                                          "SafeToRemove":  true,
+                                          "Category":  "Sponsorlu \u0026 OEM Uygulamaları",
+                                          "Content":  "Spotify (OEM Ön Yüklü)",
+                                          "Description":  "OEM ön yüklü Spotify Store paketini kaldırır.",
+                                          "Panel":  "1",
+                                          "PackageId":  "SpotifyAB.SpotifyMusic"
+                                      },
+    "WPFAppxBytedancePte_Ltd_TikTok":  {
+                                           "Protected":  false,
+                                           "SafeToRemove":  true,
+                                           "Category":  "Sponsorlu \u0026 OEM Uygulamaları",
+                                           "Content":  "TikTok",
+                                           "Description":  "Sponsorlu ön yüklü TikTok uygulamasını kaldırır.",
+                                           "Panel":  "1",
+                                           "PackageId":  "BytedancePte.Ltd.TikTok"
+                                       },
+    "WPFAppxTuneInRadio":  {
+                               "Protected":  false,
+                               "SafeToRemove":  true,
+                               "Category":  "Sponsorlu \u0026 OEM Uygulamaları",
+                               "Content":  "TuneIn Radio",
+                               "Description":  "Sponsorlu ön yüklü TuneIn radyo uygulamasını kaldırır.",
+                               "Panel":  "1",
+                               "PackageId":  "TuneInRadio"
+                           },
+    "WPFAppxWinZipUniversal":  {
+                                   "Protected":  false,
+                                   "SafeToRemove":  true,
+                                   "Category":  "Sponsorlu \u0026 OEM Uygulamaları",
+                                   "Content":  "WinZip Universal (Deneme)",
+                                   "Description":  "OEM ön yüklü WinZip deneme paketini kaldırır.",
+                                   "Panel":  "1",
+                                   "PackageId":  "WinZipUniversal"
+                               }
 }

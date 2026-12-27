@@ -67,7 +67,9 @@
         $result = Restore-KaanTweakBackup -BackupPath $BackupPath
         Step-WinUtilJob -Status "Geri yukleme tamamlandi" -Percent 100
 
-        Write-WinUtilLog -Component "Backup" -Message "Restore: Registry=$($result.RestoredRegistry), Services=$($result.RestoredServices), Errors=$(@($result.Errors).Count)"
+        $restoredTasks = if ($null -ne $result.PSObject.Properties['RestoredTasks']) { [int]$result.RestoredTasks } else { 0 }
+        $restoredOther = if ($null -ne $result.PSObject.Properties['RestoredOther']) { [int]$result.RestoredOther } else { 0 }
+        Write-WinUtilLog -Component "Backup" -Message "Restore: Registry=$($result.RestoredRegistry), Services=$($result.RestoredServices), Tasks=$restoredTasks, Other=$restoredOther, Errors=$(@($result.Errors).Count)"
         foreach ($restoreError in @($result.Errors)) {
             Write-WinUtilLog -Level "ERROR" -Component "Backup" -Message $restoreError
         }

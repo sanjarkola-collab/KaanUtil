@@ -241,7 +241,7 @@ try {
                     $bundleText = [regex]::Replace(
                         $bundleText,
                         '(?s)if\s*\(Test-Path\s+-LiteralPath\s+\$dmModulesDir\s+-PathType\s+Container\)\s*\{.*?# KAAN_DM_MODULES_END\s*\}\s*else\s*\{[^}]*\}',
-                        { param($m) $dmMerged.ToString().TrimEnd() }
+                        { param($m) $null = $m; $dmMerged.ToString().TrimEnd() }
                     )
                     if ($bundleText -cmatch 'KAAN_DM_MODULES_BEGIN') {
                         throw "DriverManager.ps1 modul inline birlestirme basarisiz (KAAN_DM_MODULES_BEGIN kaldi)."
@@ -367,6 +367,20 @@ try {
             "# Version: $buildVersion" + $newline + $newline +
             "$outputHash  KaanUtil.ps1" + $newline
         [IO.File]::WriteAllText([IO.Path]::Combine($outputDirectory, "release-checksums.txt"), $checksumText, $readEncoding)
+
+        $zipManifestLines = New-Object System.Collections.Generic.List[string]
+        $zipManifestLines.Add("# KaanUtil Release Archive Integrity Hashes (SHA-256)")
+        $zipManifestLines.Add("# Version: $buildVersion")
+        $zipManifestLines.Add("")
+        $zipManifestLines.Add("$outputHash  KaanUtil.ps1")
+        foreach ($zipName in @("KaanUtil_Release.zip", "KaanUtil_Offline_Assets.zip")) {
+            $zipFull = [IO.Path]::Combine($outputDirectory, $zipName)
+            if ([IO.File]::Exists($zipFull)) {
+                $zh = (Get-FileHash -LiteralPath $zipFull -Algorithm SHA256).Hash.ToUpperInvariant()
+                $zipManifestLines.Add("$zh  $zipName")
+            }
+        }
+        [IO.File]::WriteAllText([IO.Path]::Combine($outputDirectory, "release-zip-checksums.txt"), (($zipManifestLines -join $newline) + $newline), $readEncoding)
     }
 } catch {
     Write-Host "[Compile] HATA: $($_.Exception.Message)" -ForegroundColor Red

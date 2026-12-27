@@ -32,6 +32,9 @@
     Measure-WinUtilStep -Scope "Tab" -Name "$ClickedTab select" -ScriptBlock {
         $filter = Get-WinUtilVariables -Type ToggleButton | Where-Object {$psitem -like "WPFTab*BT"}
         $sync.WPFTabNav.Items[$tabNumber].IsSelected = $true
+        if ($sync.ContainsKey("FontScaleFactor") -and $sync.FontScaleFactor -ne 1.0 -and $sync.WPFTabNav.Items[$tabNumber] -is [System.Windows.FrameworkElement]) {
+            try { $sync.WPFTabNav.Items[$tabNumber].InvalidateMeasure() } catch { $null = $_ }
+        }
         ($sync.GetEnumerator()).where{$psitem.Key -in $filter} | ForEach-Object {
             if ($activeNavButton -ne $PSItem.name) {
                 $sync[$PSItem.Name].IsChecked = $false
@@ -84,7 +87,7 @@
     }
 
     Measure-WinUtilStep -Scope "Tab" -Name "$ClickedTab search bar" -ScriptBlock {
-        # Show global search bar in Install, Tweaks, AppX, KaanConfig, and KaanTweaks tabs
+        # Show global search bar in Install, Tweaks, Config, AppX, KaanConfig, and KaanTweaks tabs
         if ($null -eq $sync.SearchBar) {
             return
         }
@@ -93,7 +96,8 @@
         if ($null -ne $searchParent -and $null -ne $searchParent.PSObject.Properties['Children']) {
             $searchIcon = @($searchParent.Children | Where-Object { $_ -is [System.Windows.Controls.TextBlock] -and $_.Text -eq [char]0xE721 })[0]
         }
-        if ($tabNumber -in @(0, 1, 5, 6, 7)) {
+        $searchableTabs = @("Install", "Tweaks", "Config", "AppX", "KaanConfig", "KaanTweaks", "CrysisConfig", "CrysisTweaks")
+        if ($sync.currentTab -in $searchableTabs) {
             $sync.SearchBar.Visibility = "Visible"
             if ($searchIcon) { $searchIcon.Visibility = "Visible" }
             if ($sync.SearchBar.Text -ne "" -and $null -ne $sync.SearchBarClearButton) {
@@ -160,7 +164,7 @@ function Invoke-WinUtilTabActivation {
         if ($TabName -eq "Install") {
             $selectedCategories = if ($sync.SelectedAppCategories) { $sync.SelectedAppCategories.ToArray() } else { @() }
             Find-AppsByNameOrDescription -SearchString $searchText -Categories $selectedCategories
-        } elseif ($TabName -eq "Tweaks" -or $TabName -eq "AppX") {
+        } elseif ($TabName -in @("Tweaks", "AppX", "Config")) {
             Find-TweaksByNameOrDescription -SearchString $searchText
         } elseif ($isAdvancedTab -and (Get-Command -Name 'Invoke-KaanCrysisSearch' -ErrorAction SilentlyContinue)) {
             Invoke-KaanCrysisSearch -TabName $TabName

@@ -401,7 +401,12 @@
         # Rounded native frame & Mica backdrop; compiles its DWM declaration once, so after the first paint
         $sync["Form"].Dispatcher.BeginInvoke([System.Windows.Threading.DispatcherPriority]::Background, [action]{
             $mainBg = $sync.Form.Resources["MainBackgroundColor"]
-            $isDark = ($null -ne $mainBg -and $null -ne $mainBg.PSObject.Properties['Color'] -and $mainBg.Color.R -lt 128)
+            $isDark = $true
+            if ($mainBg -is [System.Windows.Media.SolidColorBrush]) {
+                $c = $mainBg.Color
+                $luma = (0.299 * [double]$c.R) + (0.587 * [double]$c.G) + (0.114 * [double]$c.B)
+                $isDark = ($luma -lt 128.0)
+            }
             Set-WinUtilWindowChrome -Dark:$isDark
         }) | Out-Null
         # The unopened tabs are built once the window has had 1.5 s to itself: started with the
@@ -432,6 +437,9 @@
                 Find-TweaksByNameOrDescription -SearchString $sync.SearchBar.Text
             }
             "AppX" {
+                Find-TweaksByNameOrDescription -SearchString $sync.SearchBar.Text
+            }
+            "Config" {
                 Find-TweaksByNameOrDescription -SearchString $sync.SearchBar.Text
             }
             { $_ -in @("KaanConfig", "KaanTweaks", "CrysisConfig", "CrysisTweaks") } {
@@ -552,10 +560,17 @@
             Invoke-WPFPopup -PopupActionTable @{ "Settings" = "Hide"; "Theme" = "Toggle"; "FontScaling" = "Hide" }
         })
         foreach ($themeChoice in @(
-            @{ Control = "AutoThemeMenuItem";  Theme = "Auto" }
-            @{ Control = "DarkThemeMenuItem";  Theme = "Dark" }
-            @{ Control = "LightThemeMenuItem"; Theme = "Light" }
+            @{ Control = "AutoThemeMenuItem";       Theme = "Auto" }
+            @{ Control = "DarkThemeMenuItem";       Theme = "Dark" }
+            @{ Control = "LightThemeMenuItem";      Theme = "Light" }
+            @{ Control = "MidnightThemeMenuItem";   Theme = "Midnight" }
+            @{ Control = "CatppuccinThemeMenuItem"; Theme = "Catppuccin" }
+            @{ Control = "NordThemeMenuItem";       Theme = "Nord" }
+            @{ Control = "EmeraldThemeMenuItem";    Theme = "Emerald" }
+            @{ Control = "ObsidianThemeMenuItem";   Theme = "Obsidian" }
+            @{ Control = "SepiaThemeMenuItem";      Theme = "Sepia" }
         )) {
+            if ($null -eq $sync[$themeChoice.Control]) { continue }
             $selectedTheme = $themeChoice.Theme
             $sync[$themeChoice.Control].Add_Click({
                 Invoke-WPFPopup -Action "Hide" -Popups @("Theme")

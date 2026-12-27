@@ -358,6 +358,24 @@ if ($PackageMode -eq 'Release' -and -not $IncludeNonRedistributable -and $zipInf
 
 $zipSha256 = (Get-FileHash -LiteralPath $OutputPath -Algorithm SHA256).Hash.ToUpperInvariant()
 
+# Write/refresh release-zip-checksums.txt in output directory covering KaanUtil.ps1 + Release/Offline ZIPs
+$outDir = Join-Path $root 'output'
+if (Test-Path -LiteralPath $outDir -PathType Container) {
+    $zipCheckLines = New-Object System.Collections.Generic.List[string]
+    $zipCheckLines.Add('# KaanUtil Release Archive Integrity Hashes (SHA-256)')
+    $zipCheckLines.Add(('# GeneratedUtc: ' + [DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ', [Globalization.CultureInfo]::InvariantCulture)))
+    $zipCheckLines.Add('')
+    foreach ($artifactName in @('KaanUtil.ps1', 'KaanUtil_Release.zip', 'KaanUtil_Offline_Assets.zip')) {
+        $artifactPath = Join-Path $outDir $artifactName
+        if (Test-Path -LiteralPath $artifactPath -PathType Leaf) {
+            $artifactHash = (Get-FileHash -LiteralPath $artifactPath -Algorithm SHA256).Hash.ToUpperInvariant()
+            $zipCheckLines.Add("$artifactHash  $artifactName")
+        }
+    }
+    $zipCheckPath = Join-Path $outDir 'release-zip-checksums.txt'
+    [IO.File]::WriteAllText($zipCheckPath, (($zipCheckLines -join "`r`n") + "`r`n"), [Text.UTF8Encoding]::new($false))
+}
+
 Write-Host "[ZIP] Dogrulandi ($PackageMode): $OutputPath" -ForegroundColor Green
 Write-Host ("      Boyut: {0:N0} bayt ({1:N2} MB) | Dosya: {2} | ZIP SHA-256: {3}" -f $zipInfo.Length, ($zipInfo.Length / 1MB), $entriesToPack.Count, $zipSha256) -ForegroundColor Cyan
 

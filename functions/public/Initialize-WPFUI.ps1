@@ -7,7 +7,7 @@
 
     switch ($TargetGridName) {
         "appscategory"{
-            Invoke-WPFUIElements -configVariable $sync.configs.appnavigation -targetGridName "appscategory" -columncount 1
+            Invoke-WPFUIElements -configVariable $sync.configs.appnavigation -targetGridName "appscategory" -columncount 1 -SortByOrder
 
             function New-KaanPopupCardBorder {
                 param(
@@ -105,7 +105,16 @@
                     switch ($this.Tag) {
                         "Install"   { Invoke-WPFInstall -PackagesToInstall $appObject }
                         "Uninstall" { Invoke-WPFUnInstall -PackagesToUninstall $appObject }
-                        "Info"      { if (-not [string]::IsNullOrWhiteSpace($appObject.link)) { Start-Process $appObject.link } }
+                        "Info"      {
+                            if (-not [string]::IsNullOrWhiteSpace($appObject.link)) {
+                                try {
+                                    $uri = [System.Uri]$appObject.link
+                                    if ($uri.Scheme -in @('http', 'https')) {
+                                        Start-Process $uri.AbsoluteUri
+                                    }
+                                } catch { $null = $_ }
+                            }
+                        }
                     }
                 })
             }

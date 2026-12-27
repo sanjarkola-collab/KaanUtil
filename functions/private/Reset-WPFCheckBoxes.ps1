@@ -230,6 +230,21 @@
         }
     }
 
+    if ($syncRef -is [System.Collections.IDictionary]) {
+        $twCountCtrl = $syncRef['WPFTweaksSelectedCount']
+        if ($null -ne $twCountCtrl -and $null -ne $twCountCtrl.PSObject.Properties['Text']) {
+            $twCountCtrl.Text = "$(@($syncRef['selectedTweaks']).Count) ayar seçili"
+        }
+        $axCountCtrl = $syncRef['WPFAppxSelectedCount']
+        if ($null -ne $axCountCtrl -and $null -ne $axCountCtrl.PSObject.Properties['Text']) {
+            $axCountCtrl.Text = "$(@($syncRef['selectedAppx']).Count) paket seçili"
+        }
+        $ftCountCtrl = $syncRef['WPFFeaturesSelectedCount']
+        if ($null -ne $ftCountCtrl -and $null -ne $ftCountCtrl.PSObject.Properties['Text']) {
+            $ftCountCtrl.Text = "$(@($syncRef['selectedFeatures']).Count) özellik seçili"
+        }
+    }
+
     if (Get-Command Update-KaanCrysisSelectionCount -ErrorAction SilentlyContinue) {
         Update-KaanCrysisSelectionCount -TabName "KaanConfig"
         Update-KaanCrysisSelectionCount -TabName "KaanTweaks"

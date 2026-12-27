@@ -31,12 +31,82 @@ Describe "Get-WinUtilPowerShell7Path" {
         Get-WinUtilPowerShell7Path | Should -Be $expectedPath
     }
 
+    It "checks ProgramW6432 so a 32-bit host on 64-bit Windows still finds 64-bit PowerShell 7" {
+        $savedW64 = $env:ProgramW6432
+        $savedPf = $env:ProgramFiles
+        try {
+            $env:ProgramW6432 = "C:\Program Files"
+            $env:ProgramFiles = "C:\Program Files (x86)"
+            $expectedPath = "C:\Program Files\PowerShell\7\pwsh.exe"
+            Mock Get-Command { $null } -ParameterFilter { $Name -eq "pwsh" }
+            Mock Test-Path { $LiteralPath -eq $expectedPath }
+
+            Get-WinUtilPowerShell7Path | Should -Be $expectedPath
+        } finally {
+            $env:ProgramW6432 = $savedW64
+            $env:ProgramFiles = $savedPf
+        }
+    }
+
     It "is also used by profile removal so a stale process PATH is supported" {
         $source = Get-Content (Join-Path $script:repoRoot "functions\private\Invoke-WinUtilUninstallPSProfile.ps1") -Raw
 
         $source | Should -Match '\$pwshPath = Get-WinUtilPowerShell7Path'
         $source | Should -Match '& \$pwshPath -NoProfile'
         $source | Should -Not -Match 'Get-Command pwsh'
+    }
+}
+
+Describe "Set-WinUtilProfileExecutionPolicy" {
+    BeforeEach {
+        $script:fakeShell = Join-Path $TestDrive ("fake-shell-{0}.ps1" -f [guid]::NewGuid().ToString('N'))
+        $script:setCalls = Join-Path $TestDrive ("set-calls-{0}.txt" -f [guid]::NewGuid().ToString('N'))
+        Mock Write-WinUtilLog { }
+    }
+
+    It "updates CurrentUser to RemoteSigned when persistent scopes are Undefined or Restricted" {
+        $scriptBody = @"
+`$cmd = `$args -join ' '
+if (`$cmd -like '*Get-ExecutionPolicy*') {
+    'MachinePolicy=Undefined'
+    'UserPolicy=Undefined'
+    'Process=Bypass'
+    'CurrentUser=Undefined'
+    'LocalMachine=Restricted'
+} elseif (`$cmd -like '*Set-ExecutionPolicy*') {
+    Add-Content -LiteralPath '$($script:setCalls.Replace("'","''"))' -Value `$cmd
+}
+`$global:LASTEXITCODE = 0
+"@
+        [IO.File]::WriteAllText($script:fakeShell, $scriptBody, [Text.UTF8Encoding]::new($true))
+
+        $changed = Set-WinUtilProfileExecutionPolicy -ShellExe $script:fakeShell -ShellLabel 'TestShell'
+        $changed | Should -BeTrue
+        Test-Path -LiteralPath $script:setCalls | Should -BeTrue
+        (Get-Content -LiteralPath $script:setCalls -Raw) | Should -Match 'RemoteSigned -Scope CurrentUser'
+    }
+
+    It "preserves MachinePolicy, UserPolicy, and AllSigned without downgrading" -ForEach @(
+        @{ CaseName = 'MachinePolicy'; Lines = @('MachinePolicy=Restricted','UserPolicy=Undefined','CurrentUser=Undefined','LocalMachine=Undefined') }
+        @{ CaseName = 'UserPolicy';    Lines = @('MachinePolicy=Undefined','UserPolicy=AllSigned','CurrentUser=Undefined','LocalMachine=Undefined') }
+        @{ CaseName = 'AllSigned';     Lines = @('MachinePolicy=Undefined','UserPolicy=Undefined','CurrentUser=AllSigned','LocalMachine=Undefined') }
+        @{ CaseName = 'RemoteSigned';  Lines = @('MachinePolicy=Undefined','UserPolicy=Undefined','CurrentUser=Undefined','LocalMachine=RemoteSigned') }
+    ) {
+        $joined = ($Lines | ForEach-Object { "'$_'" }) -join "`r`n"
+        $scriptBody = @"
+`$cmd = `$args -join ' '
+if (`$cmd -like '*Get-ExecutionPolicy*') {
+$joined
+} elseif (`$cmd -like '*Set-ExecutionPolicy*') {
+    Add-Content -LiteralPath '$($script:setCalls.Replace("'","''"))' -Value `$cmd
+}
+`$global:LASTEXITCODE = 0
+"@
+        [IO.File]::WriteAllText($script:fakeShell, $scriptBody, [Text.UTF8Encoding]::new($true))
+
+        $changed = Set-WinUtilProfileExecutionPolicy -ShellExe $script:fakeShell -ShellLabel $CaseName
+        $changed | Should -BeFalse
+        Test-Path -LiteralPath $script:setCalls | Should -BeFalse
     }
 }
 

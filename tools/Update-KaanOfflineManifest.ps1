@@ -77,7 +77,9 @@ try {
                 }
             }
             'HardeningKitty.zip' {
-                Invoke-WebRequest -Uri 'https://github.com/scipag/HardeningKitty/archive/refs/heads/master.zip' -OutFile $workFile -UseBasicParsing -TimeoutSec 60 -ErrorAction Stop
+                # Pinned immutable commit SHA (v0.9.4+ audited master snapshot, avoids mutable refs/heads/master.zip)
+                $hkCommit = 'da0976073caad006c48b2478588c2f7fa572ab46'
+                Invoke-WebRequest -Uri "https://github.com/scipag/HardeningKitty/archive/$hkCommit.zip" -OutFile $workFile -UseBasicParsing -TimeoutSec 60 -ErrorAction Stop
             }
             'sysmon-modular-sysmonconfig.xml' {
                 Invoke-WebRequest -Uri 'https://github.com/olafhartong/sysmon-modular/releases/latest/download/sysmonconfig.xml' -OutFile $workFile -UseBasicParsing -TimeoutSec 60 -ErrorAction Stop
@@ -85,11 +87,12 @@ try {
                     $sumsResp = Invoke-WebRequest -Uri 'https://github.com/olafhartong/sysmon-modular/releases/latest/download/SHA256SUMS' -UseBasicParsing -TimeoutSec 30 -ErrorAction Stop
                     $sumsTxt = if ($sumsResp.Content -is [byte[]]) { [Text.Encoding]::UTF8.GetString($sumsResp.Content) } else { [string]$sumsResp.Content }
                     $m = [regex]::Match($sumsTxt, '(?m)^\s*([0-9A-Fa-f]{64})\s+\*?sysmonconfig\.xml\s*$', [System.Text.RegularExpressions.RegexOptions]::CultureInvariant)
-                    if ($m.Success) {
-                        $dlHash = (Get-FileHash -LiteralPath $workFile -Algorithm SHA256).Hash.ToUpperInvariant()
-                        if ($dlHash -cne $m.Groups[1].Value.ToUpperInvariant()) {
-                            throw "sysmonconfig.xml SHA256SUMS dogrulamasi basarisiz!"
-                        }
+                    if (-not $m.Success) {
+                        throw "sysmon-modular SHA256SUMS icinde sysmonconfig.xml kaydi bulunamadi (fail-closed)!"
+                    }
+                    $dlHash = (Get-FileHash -LiteralPath $workFile -Algorithm SHA256).Hash.ToUpperInvariant()
+                    if ($dlHash -cne $m.Groups[1].Value.ToUpperInvariant()) {
+                        throw "sysmonconfig.xml SHA256SUMS dogrulamasi basarisiz!"
                     }
                 } catch {
                     Write-Warning "sysmon-modular SHA256SUMS kontrolu atlanamadi: $($_.Exception.Message)"

@@ -475,6 +475,30 @@
                                    "Order":  "4",
                                    "Category":  "03__Gizlilik, AI \u0026 Arayüz"
                                },
+    "WPFTweaksDeepAiDisable":  {
+                                   "Content":  "2026 Derin De-AI (Gaming Copilot, Ayarlar AI, Fotoğraflar/Ekran Alıntısı & Ses)",
+                                   "Description":  "Oyun Çubuğu Gaming Copilot, Windows Ayarları AI arama ajanı (DisableSettingsAgent), Fotoğraflar ve Ekran Alıntısı Aracı yapay zekâ eylemleri, Ses Netliği / Stüdyo Efektleri ve AI zamanlanmış görevlerini geri alınabilir biçimde devre dışı bırakır.",
+                                   "Icon":  "🧠",
+                                   "Chip":  "debloat",
+                                   "Tags":  [
+                                                "AI",
+                                                "Privacy",
+                                                "Debloat",
+                                                "Reversible"
+                                            ],
+                                   "Risk":  "safe",
+                                   "RiskLevel":  "Safe",
+                                   "RequiresReboot":  false,
+                                   "ImpactLabel":  "2026 Derin AI Gizlilik Sertleştirme",
+                                   "TechnicalTarget":  "Policies\\WindowsAI + Photos + SnippingTool + GameBar + AI Tasks",
+                                   "Source":  "MIT zoicware/RemoveWindowsAI (Set-KaanDeepAiFeatureState)",
+                                   "Panel":  "0",
+                                   "function":  "Invoke-KaanCrysisTweak",
+                                   "Type":  "Checkbox",
+                                   "Order":  "18",
+                                   "Category":  "03__Gizlilik, AI \u0026 Arayüz",
+                                   "MinBuild":  22621
+                               },
     "WPFTweaksOfgbAds":  {
                              "Content":  "Win11 reklam ve öneri temizliği (OFGB tam seti)",
                              "Description":  "OFGB reklam ve öneri değerlerini temizler: Başlat menüsü Iris önerileri, kilit ekranı ipuçları, Ayarlar önerilen içerik, OneDrive senkronizasyon reklamları, SCOOBE \u0027cihaz kurulumunu tamamla\u0027, arama kutusu önerileri, web arama politikası ve Edge arama widget\u0027i. Reklam kimliği \u0027Windows Telemetri\u0027, Bing anahtarı \u0027Başlat Menüsü Bing Arama\u0027 ayarı tarafından tek elden yönetilir.",

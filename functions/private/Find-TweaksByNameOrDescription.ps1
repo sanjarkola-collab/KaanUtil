@@ -87,8 +87,22 @@
 
     $currentTab = if ($null -ne $Sync -and ($Sync -is [System.Collections.IDictionary])) { $Sync['currentTab'] } else { $null }
     $panelName = "tweakspanel"
+    $emptyName = "WPFTweaksEmpty"
     if ($null -ne $currentTab -and $currentTab -eq "AppX") {
         $panelName = "appxpanel"
+        $emptyName = "WPFAppxEmpty"
+    } elseif ($null -ne $currentTab -and $currentTab -eq "Config") {
+        $panelName = "featurespanel"
+        $emptyName = "WPFConfigEmpty"
+    }
+
+    $emptyControl = $null
+    try {
+        if (-not [string]::IsNullOrEmpty($emptyName)) {
+            $emptyControl = $form.FindName($emptyName)
+        }
+    } catch {
+        $emptyControl = $null
     }
 
     $tweaksPanel = $null
@@ -193,6 +207,9 @@
                     }
                 }
             }
+            if ($null -ne $emptyControl) {
+                $emptyControl.Visibility = [Windows.Visibility]::Collapsed
+            }
         }
         catch {
             # Silent catch - UI element may be disposed
@@ -242,6 +259,25 @@
             return $true
         }
 
+        $totalMatches = 0
+
+        $finalizeSectionLabel = {
+            param($SectionLabel, [bool]$SectionMatched)
+            if ($null -eq $SectionLabel) { return }
+            if ($SectionMatched) {
+                $SectionLabel.Visibility = [Windows.Visibility]::Visible
+                $labelContent = $SectionLabel.Content
+                if ($null -ne $labelContent) {
+                    $labelStr = [string]$labelContent
+                    if ($labelStr.StartsWith("+ ")) {
+                        $SectionLabel.Content = "- " + $labelStr.Substring(2)
+                    }
+                }
+            } else {
+                $SectionLabel.Visibility = [Windows.Visibility]::Collapsed
+            }
+        }
+
         # Iterate through all categories with compiled loop
         foreach ($categoryBorder in $tweaksPanel.Children) {
             $categoryHasMatch = $false
@@ -265,7 +301,8 @@
                     }
 
                     if ($null -ne $container) {
-                        $categoryLabel = $null
+                        $currentSectionLabel = $null
+                        $currentSectionHasMatch = $false
 
                         $targetPanel = if ($container.PSObject.Properties['Content'] -and $null -ne $container.Content) { $container.Content } else { $container }
                         $items = $null
@@ -282,12 +319,14 @@
                             }
 
                             # ------------------------------------------------------------
-                            # Check if this is a category label (usually first Label)
+                            # Check if this is a category label (multi-category columns have several)
                             # ------------------------------------------------------------
 
                             if ($item -is [Windows.Controls.Label] -or $item.GetType().Name -eq "Label") {
-                                $categoryLabel = $item
-                                # Initially hide category label; show it only if matches found
+                                & $finalizeSectionLabel $currentSectionLabel $currentSectionHasMatch
+                                $currentSectionLabel = $item
+                                $currentSectionHasMatch = $false
+                                # Initially hide category label; show it only if this section has matches
                                 $item.Visibility = [Windows.Visibility]::Collapsed
                             }
 
@@ -349,6 +388,8 @@
                                 if ($itemMatches) {
                                     $item.Visibility = [Windows.Visibility]::Visible
                                     $categoryHasMatch = $true
+                                    $currentSectionHasMatch = $true
+                                    $totalMatches++
                                 }
                                 else {
                                     $item.Visibility = [Windows.Visibility]::Collapsed
@@ -398,13 +439,24 @@
                                 }
                                 else {
                                     # A combo box row (Label + ComboBox) or a radio group has no CheckBox;
-                                    # without this every such row was hidden while any text was typed
+                                    # also search ComboBox item labels so queries like "Cloudflare" match DNS.
                                     foreach ($child in $item.Children) {
-                                        if ($child.GetType().Name -in @('Label', 'RadioButton', 'Button', 'ToggleButton')) {
+                                        $childType = $child.GetType().Name
+                                        if ($childType -in @('Label', 'RadioButton', 'Button', 'ToggleButton')) {
                                             if (& $textMatchesSearch $child.Content $child.ToolTip) {
                                                 $itemMatches = $true
                                                 break
                                             }
+                                        } elseif ($childType -eq 'ComboBox' -and $null -ne $child.PSObject.Properties['Items']) {
+                                            foreach ($cbItem in @($child.Items)) {
+                                                $cbContent = if ($null -ne $cbItem -and $null -ne $cbItem.PSObject.Properties['Content']) { $cbItem.Content } else { $cbItem }
+                                                $cbTip = if ($null -ne $cbItem -and $null -ne $cbItem.PSObject.Properties['ToolTip']) { $cbItem.ToolTip } else { $null }
+                                                if (& $textMatchesSearch $cbContent $cbTip) {
+                                                    $itemMatches = $true
+                                                    break
+                                                }
+                                            }
+                                            if ($itemMatches) { break }
                                         }
                                     }
                                 }
@@ -417,6 +469,8 @@
                                 if ($itemMatches) {
                                     $item.Visibility = [Windows.Visibility]::Visible
                                     $categoryHasMatch = $true
+                                    $currentSectionHasMatch = $true
+                                    $totalMatches++
                                 }
                                 else {
                                     $item.Visibility = [Windows.Visibility]::Collapsed
@@ -431,6 +485,29 @@
                                 if ((& $textMatchesSearch $item.Content $item.ToolTip) -and (& $rowPassesFilters $item)) {
                                     $item.Visibility = [Windows.Visibility]::Visible
                                     $categoryHasMatch = $true
+                                    $currentSectionHasMatch = $true
+                                    $totalMatches++
+                                }
+                                else {
+                                    $item.Visibility = [Windows.Visibility]::Collapsed
+                                }
+                            }
+
+                            # ------------------------------------------------------------
+                            # A Note (TextBlock) placed directly in the category
+                            # ------------------------------------------------------------
+
+                            elseif ($item.GetType().Name -eq 'TextBlock') {
+                                $tbText = if ($null -ne $item.PSObject.Properties['Text'] -and -not [string]::IsNullOrEmpty([string]$item.Text)) {
+                                    [string]$item.Text
+                                } elseif ($null -ne $item.PSObject.Properties['Inlines']) {
+                                    (@($item.Inlines | ForEach-Object { if ($null -ne $_.PSObject.Properties['Text']) { $_.Text } }) -join ' ')
+                                } else { "" }
+                                if ((-not $hasRisk) -and (-not $effectiveHideApplied) -and (& $textMatchesSearch $tbText $item.ToolTip)) {
+                                    $item.Visibility = [Windows.Visibility]::Visible
+                                    $categoryHasMatch = $true
+                                    $currentSectionHasMatch = $true
+                                    $totalMatches++
                                 }
                                 else {
                                     $item.Visibility = [Windows.Visibility]::Collapsed
@@ -438,28 +515,8 @@
                             }
                         }
 
-                        # ------------------------------------------------------------
-                        # Update category label visibility and expanded/collapsed state
-                        # ------------------------------------------------------------
-
-                        if ($categoryHasMatch) {
-                            # Show category label
-                            if ($null -ne $categoryLabel) {
-                                $categoryLabel.Visibility = [Windows.Visibility]::Visible
-
-                                # Update category label to expanded state (change "+" to "-")
-                                $labelContent = $categoryLabel.Content
-                                if ($null -ne $labelContent) {
-                                    $labelStr = [string]$labelContent
-
-                                    # Safe string replacement without -replace regex
-                                    if ($labelStr.StartsWith("+ ")) {
-                                        $expandedLabel = "- " + $labelStr.Substring(2)
-                                        $categoryLabel.Content = $expandedLabel
-                                    }
-                                }
-                            }
-                        }
+                        # Finalize the last category section label in this column
+                        & $finalizeSectionLabel $currentSectionLabel $currentSectionHasMatch
                     }
                 }
 
@@ -474,6 +531,10 @@
                     $categoryBorder.Visibility = [Windows.Visibility]::Collapsed
                 }
             }
+        }
+
+        if ($null -ne $emptyControl) {
+            $emptyControl.Visibility = if ($totalMatches -eq 0) { [Windows.Visibility]::Visible } else { [Windows.Visibility]::Collapsed }
         }
     }
     catch [System.OperationCanceledException] {

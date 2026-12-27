@@ -47,10 +47,12 @@
         "ButtonHeight",
         "TabButtonWidth",
         "TabButtonHeight",
+        "NavItemHeight",
         "IconButtonSize",
         "AppEntryWidth",
         "SearchBarWidth",
         "SearchBarHeight",
+        "TitleBarHeight",
         "CustomDialogWidth",
         "CustomDialogHeight",
         "CustomDialogLogoSize",
@@ -82,5 +84,13 @@
     if ($sync.FontScalingValue) {
         $percentage = [math]::Round($ScaleFactor * 100)
         $sync.FontScalingValue.Text = "$percentage%"
+    }
+
+    # Force a clean re-measure so nested WrapPanels and active tab headers never retain stale bounds
+    if ($null -ne $sync.Form -and $sync.Form -is [System.Windows.FrameworkElement]) {
+        try {
+            $sync.Form.InvalidateMeasure()
+            $sync.Form.UpdateLayout()
+        } catch { $null = $_ }
     }
 }

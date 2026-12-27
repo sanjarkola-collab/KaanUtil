@@ -68,13 +68,14 @@
     }
     $selectedAppRemoveButton.Content = [string]([char]0xE711)
     $selectedAppRemoveButton.HorizontalAlignment = "Center"
+    $selectedAppRemoveButton.Background = [Windows.Media.Brushes]::Transparent
     $selectedAppRemoveButton.Tag = $key
-    $selectedAppRemoveButton.ToolTip = "Remove the App from Selection"
+    $selectedAppRemoveButton.ToolTip = "Uygulamayı seçimden kaldır"
     $selectedAppRemoveButton.SetResourceReference([Windows.Controls.Control]::ForegroundProperty, "MainForegroundColor")
     $selectedAppRemoveButton.SetResourceReference([Windows.Controls.Control]::StyleProperty, "HoverButtonStyle")
 
     # Highlight the Remove icon on Hover
-    $selectedAppRemoveButton.Add_MouseEnter({ $this.Foreground = "Red" })
+    $selectedAppRemoveButton.Add_MouseEnter({ $this.SetResourceReference([Windows.Controls.Control]::ForegroundProperty, "DangerGlowColor") })
     $selectedAppRemoveButton.Add_MouseLeave({ $this.SetResourceReference([Windows.Controls.Control]::ForegroundProperty, "MainForegroundColor") })
     $selectedAppRemoveButton.Add_Click({
             $sync.($this.Tag).isChecked = $false # On click of the remove button, we only have to uncheck the corresponding checkbox. This will kick off all necessary changes to update the UI

@@ -1,7 +1,7 @@
 ﻿{
   "WPFFeaturesdotnet": {
     "Content": ".NET Framework (Sürüm 2, 3, 4) - Etkinleştir",
-    "Description": "Eski masaustu uygulamalarinin calismasi icin gereken .NET 3.5 ve 4.x calisma zamanlarini Windows ozelligi olarak acar. .NET 3.5 (NetFx3) yuku Windows Update'ten indirilir: Internet gerekli.",
+    "Description": "Eski masaüstü uygulamalarının çalışması için gereken .NET 3.5 ve 4.x çalışma zamanlarını Windows özelliği olarak açar. .NET 3.5 (NetFx3) yükü Windows Update'ten indirilir: İnternet gerekli.",
     "category": "01__Windows Özellikleri",
     "panel": "1",
     "feature": [
@@ -26,7 +26,7 @@
   },
   "WPFFeatureshyperv": {
     "Content": "Hyper-V Sanallaştırma - Etkinleştir",
-    "Description": "Microsoft'un donanim sanallastirma platformunu acar; sanal makine olusturup yonetmenizi saglar. Yeniden baslatma gerektirir.",
+    "Description": "Microsoft'un donanım sanallaştırma platformunu açar; sanal makine oluşturup yönetmenizi sağlar. Yeniden başlatma gerektirir.",
     "category": "01__Windows Özellikleri",
     "panel": "1",
     "feature": [
@@ -39,7 +39,7 @@
   },
   "WPFFeatureslegacymedia": {
     "Content": "Eski Medya Bileşenleri (WMP, DirectPlay) - Etkinleştir",
-    "Description": "Windows Media Player ve DirectPlay gibi eski oyun ve medya yazilimlarinin ihtiyac duydugu bilesenleri kurar.",
+    "Description": "Windows Media Player ve DirectPlay gibi eski oyun ve medya yazılımlarının ihtiyaç duyduğu bileşenleri kurar.",
     "category": "01__Windows Özellikleri",
     "panel": "1",
     "feature": [
@@ -56,7 +56,7 @@
   },
   "WPFFeaturewsl": {
     "Content": "Linux Alt Sistemi (WSL) - Etkinleştir",
-    "Description": "Windows uzerinde sanal makine olmadan yerel Linux dagitimlari calistirmanizi saglayan alt sistemi acar.",
+    "Description": "Windows üzerinde sanal makine olmadan yerel Linux dağıtımları çalıştırmanızı sağlayan alt sistemi açar.",
     "category": "01__Windows Özellikleri",
     "panel": "1",
     "feature": [
@@ -71,7 +71,7 @@
   },
   "WPFFeaturenfs": {
     "Content": "Ağ Dosya Sistemi (NFS) İstemcisi - Etkinleştir",
-    "Description": "Unix/Linux sunucularindaki NFS paylasimlarini Windows surucusu olarak baglamanizi saglar.",
+    "Description": "Unix/Linux sunucularındaki NFS paylaşımlarını Windows sürücüsü olarak bağlamanızı sağlar.",
     "category": "01__Windows Özellikleri",
     "panel": "1",
     "feature": [
@@ -107,7 +107,7 @@
   },
   "WPFFeatureEnableLegacyRecovery": {
     "Content": "Eski F8 Önyükleme Kurtarma Menüsü - Etkinleştir",
-    "Description": "Acilista F8 tusuyla Guvenli Mod menusune erisimi geri getirir. Sistem acilmadiginda tanı icin kullanislidir.",
+    "Description": "Açılışta F8 tuşuyla Güvenli Mod menüsüne erişimi geri getirir. Sistem açılmadığında tanı için kullanışlıdır.",
     "category": "01__Windows Özellikleri",
     "panel": "1",
     "feature": [],
@@ -121,7 +121,7 @@
   },
   "WPFFeatureDisableLegacyRecovery": {
     "Content": "Eski F8 Önyükleme Kurtarma Menüsü - Devre Dışı Bırak",
-    "Description": "F8 onyukleme menusunu kapatir ve Windows varsayilan hizli acilis davranisina doner.",
+    "Description": "F8 önyükleme menüsünü kapatır ve Windows varsayılan hızlı açılış davranışına döner.",
     "category": "01__Windows Özellikleri",
     "panel": "1",
     "feature": [],
@@ -150,7 +150,7 @@
   },
   "WPFFeatureInstall": {
     "Content": "Seçili Windows Özelliklerini Kur",
-    "Description": "Yukaridan isaretlediginiz istege bagli Windows ozelliklerini (Hyper-V, WSL, Sandbox, .NET vb.) kurar ve ilgili yapilandirma betiklerini uygular.",
+    "Description": "Yukarıdan işaretlediğiniz isteğe bağlı Windows özelliklerini (Hyper-V, WSL, Sandbox, .NET vb.) kurar ve ilgili yapılandırma betiklerini uygular.",
     "category": "01__Windows Özellikleri",
     "panel": "1",
     "Type": "Button",
@@ -160,7 +160,7 @@
   },
   "WPFFixesUpdate": {
     "Content": "Windows Update Bileşenlerini Sıfırla",
-    "Description": "Guncelleme servislerini durdurup yeniden baslatir, indirme onbellegini yeniden adlandirir, BITS/Windows Update DLL'lerini yeniden kaydeder, Windows Update ilke degerlerini (surucu, erteleme, otomatik yeniden baslatma) siler ve Winsock / WinHTTP / IP yiginini sifirlar. Diger ilkelere, yerel grup ilkesine ve guvenlik ilkesine dokunmaz. Yeniden baslatma gerektirir.",
+    "Description": "Güncelleme servislerini durdurup yeniden başlatır, indirme önbelleğini yeniden adlandırır, BITS/Windows Update DLL'lerini yeniden kaydeder, Windows Update ilke değerlerini (sürücü, erteleme, otomatik yeniden başlatma) siler ve Winsock / WinHTTP / IP yığınını sıfırlar. Diğer ilkelere, yerel grup ilkesine ve güvenlik ilkesine dokunmaz. Yeniden başlatma gerektirir.",
     "category": "02__Sistem Onarımları ve Hızlı Düzeltmeler",
     "panel": "1",
     "Type": "Button",
@@ -170,7 +170,7 @@
   },
   "WPFFixesNetwork": {
     "Content": "Ağ Yığınını Sıfırla (Winsock / TCP-IP)",
-    "Description": "Winsock katalogunu, TCP/IP yiginini ve DNS istemci onbellegini sifirlayarak baglanti ve DNS cozumleme sorunlarini giderir.",
+    "Description": "Winsock kataloğunu, TCP/IP yığınını ve DNS istemci önbelleğini sıfırlayarak bağlantı ve DNS çözümleme sorunlarını giderir.",
     "category": "02__Sistem Onarımları ve Hızlı Düzeltmeler",
     "panel": "1",
     "Type": "Button",
@@ -180,7 +180,7 @@
   },
   "WPFPanelDISM": {
     "Content": "Sistem Bozulma Taraması (DISM + SFC) - Çalıştır",
-    "Description": "chkdsk /scan, DISM /RestoreHealth ve sfc /scannow calistirir (once bilesen deposunu onarir, sonra sistem dosyalarini dogrular). DISM onarim kaynagi olarak Windows Update'i (Internet) kullanir.",
+    "Description": "chkdsk /scan, DISM /RestoreHealth ve sfc /scannow çalıştırır (önce bileşen deposunu onarır, sonra sistem dosyalarını doğrular). DISM onarım kaynağı olarak Windows Update'i (İnternet) kullanır.",
     "category": "02__Sistem Onarımları ve Hızlı Düzeltmeler",
     "panel": "1",
     "Type": "Button",
@@ -190,7 +190,7 @@
   },
   "WPFFixesWinget": {
     "Content": "WinGet Paket Yöneticisi - Yeniden Kur",
-    "Description": "Internet gerekli. WinGet'i (App Installer) Microsoft kaynaklarindan yeniden indirip kurar.",
+    "Description": "İnternet gerekli. WinGet'i (App Installer) Microsoft kaynaklarından yeniden indirip kurar.",
     "category": "02__Sistem Onarımları ve Hızlı Düzeltmeler",
     "panel": "1",
     "Type": "Button",
@@ -200,7 +200,7 @@
   },
   "WPFFixesIconCache": {
     "Content": "Simge ve Önbellek Onarımı (Icon + D3D)",
-    "Description": "Bozulan masaustu/gorev cubugu simgelerini, kucuk resim (thumbnail) veritabanini ve DirectX golgelendirici (D3DSCache) onbellegini temizleyip Gezgin'i yeniler.",
+    "Description": "Bozulan masaüstü/görev çubuğu simgelerini, küçük resim (thumbnail) veritabanını ve DirectX gölgelendirici (D3DSCache) önbelleğini temizleyip Gezgin'i yeniler.",
     "category": "02__Sistem Onarımları ve Hızlı Düzeltmeler",
     "panel": "1",
     "Type": "Button",
@@ -210,7 +210,7 @@
   },
   "WPFPanelComputer": {
     "Content": "Bilgisayar Yönetimi",
-    "Description": "Disk Yonetimi, Aygıt Yoneticisi, Olay Goruntuleyicisi ve Zamanlanmis Gorevleri iceren Bilgisayar Yonetimi (compmgmt.msc) konsolunu acar.",
+    "Description": "Disk Yönetimi, Aygıt Yöneticisi, Olay Görüntüleyicisi ve Zamanlanmış Görevleri içeren Bilgisayar Yönetimi (compmgmt.msc) konsolunu açar.",
     "category": "03__Klasik Windows Denetim Masası",
     "panel": "2",
     "Type": "Button",
@@ -222,7 +222,7 @@
   },
   "WPFPanelControl": {
     "Content": "Denetim Masası",
-    "Description": "Klasik Windows Denetim Masasi penceresini acar.",
+    "Description": "Klasik Windows Denetim Masası penceresini açar.",
     "category": "03__Klasik Windows Denetim Masası",
     "panel": "2",
     "Type": "Button",
@@ -234,7 +234,7 @@
   },
   "WPFPanelMouse": {
     "Content": "Fare Özellikleri",
-    "Description": "Isaretci hizi, tekerlek ve tus ayarlarini iceren klasik Fare Ozellikleri (main.cpl) penceresini acar.",
+    "Description": "İşaretçi hızı, tekerlek ve tuş ayarlarını içeren klasik Fare Özellikleri (main.cpl) penceresini açar.",
     "category": "03__Klasik Windows Denetim Masası",
     "panel": "2",
     "Type": "Button",
@@ -246,7 +246,7 @@
   },
   "WPFPanelNetwork": {
     "Content": "Ağ Bağlantıları",
-    "Description": "Fiziksel ve sanal ag bagdastiricilarini, DNS ve IPv4/IPv6 ozelliklerini yoneten Ag Baglantilari (ncpa.cpl) penceresini acar.",
+    "Description": "Fiziksel ve sanal ağ bağdaştırıcılarını, DNS ve IPv4/IPv6 özelliklerini yöneten Ağ Bağlantıları (ncpa.cpl) penceresini açar.",
     "category": "03__Klasik Windows Denetim Masası",
     "panel": "2",
     "Type": "Button",
@@ -258,7 +258,7 @@
   },
   "WPFPanelPower": {
     "Content": "Güç Seçenekleri",
-    "Description": "Guc planlari ve gelismis guc ayarlarini iceren klasik Guc Secenekleri (powercfg.cpl) penceresini acar.",
+    "Description": "Güç planları ve gelişmiş güç ayarlarını içeren klasik Güç Seçenekleri (powercfg.cpl) penceresini açar.",
     "category": "03__Klasik Windows Denetim Masası",
     "panel": "2",
     "Type": "Button",
@@ -270,7 +270,7 @@
   },
   "WPFPanelPrinter": {
     "Content": "Yazıcılar ve Tarayıcılar",
-    "Description": "Klasik Aygıtlar ve Yazıcılar penceresini acar.",
+    "Description": "Klasik Aygıtlar ve Yazıcılar penceresini açar.",
     "category": "03__Klasik Windows Denetim Masası",
     "panel": "2",
     "Type": "Button",
@@ -282,7 +282,7 @@
   },
   "WPFPanelPrograms": {
     "Content": "Programlar ve Özellikler",
-    "Description": "Yuklu masaustu programlarini kaldirma ve Windows ozelliklerini ac/kapa (appwiz.cpl) penceresini acar.",
+    "Description": "Yüklü masaüstü programlarını kaldırma ve Windows özelliklerini aç/kapa (appwiz.cpl) penceresini açar.",
     "category": "03__Klasik Windows Denetim Masası",
     "panel": "2",
     "Type": "Button",
@@ -294,7 +294,7 @@
   },
   "WPFPanelRegion": {
     "Content": "Bölge ve Dil",
-    "Description": "Tarih, saat, para birimi ve sistem yerel ayarlarini iceren klasik Bolge (intl.cpl) penceresini acar.",
+    "Description": "Tarih, saat, para birimi ve sistem yerel ayarlarını içeren klasik Bölge (intl.cpl) penceresini açar.",
     "category": "03__Klasik Windows Denetim Masası",
     "panel": "2",
     "Type": "Button",
@@ -306,7 +306,7 @@
   },
   "WPFPanelSecurity": {
     "Content": "Güvenlik ve Bakım",
-    "Description": "Klasik Guvenlik ve Bakım (wscui.cpl) durum penceresini acar.",
+    "Description": "Klasik Güvenlik ve Bakım (wscui.cpl) durum penceresini açar.",
     "category": "03__Klasik Windows Denetim Masası",
     "panel": "2",
     "Type": "Button",
@@ -318,7 +318,7 @@
   },
   "WPFPanelSound": {
     "Content": "Ses Ayarları",
-    "Description": "Kayittan yurutme ve kayit aygitlarini, ornekleme hizini ve uzamsal sesi yoneten klasik Ses (mmsys.cpl) penceresini acar.",
+    "Description": "Kayıttan yürütme ve kayıt aygıtlarını, örnekleme hızını ve uzamsal sesi yöneten klasik Ses (mmsys.cpl) penceresini açar.",
     "category": "03__Klasik Windows Denetim Masası",
     "panel": "2",
     "Type": "Button",
@@ -330,7 +330,7 @@
   },
   "WPFPanelSystem": {
     "Content": "Sistem Özellikleri",
-    "Description": "Bilgisayar adi, ortam degiskenleri, sanal bellek ve sistem korumasi (sysdm.cpl) penceresini acar.",
+    "Description": "Bilgisayar adı, ortam değişkenleri, sanal bellek ve sistem koruması (sysdm.cpl) penceresini açar.",
     "category": "03__Klasik Windows Denetim Masası",
     "panel": "2",
     "Type": "Button",
@@ -342,7 +342,7 @@
   },
   "WPFPanelTimedate": {
     "Content": "Saat ve Tarih",
-    "Description": "Saat dilimi ve internet saati esitleme ayarlarini iceren klasik Tarih ve Saat (timedate.cpl) penceresini acar.",
+    "Description": "Saat dilimi ve internet saati eşitleme ayarlarını içeren klasik Tarih ve Saat (timedate.cpl) penceresini açar.",
     "category": "03__Klasik Windows Denetim Masası",
     "panel": "2",
     "Type": "Button",
@@ -354,7 +354,7 @@
   },
   "WPFPanelFirewall": {
     "Content": "Windows Defender Güvenlik Duvarı",
-    "Description": "Klasik Windows Defender Guvenlik Duvari (firewall.cpl) yonetim ekranini acar.",
+    "Description": "Klasik Windows Defender Güvenlik Duvarı (firewall.cpl) yönetim ekranını açar.",
     "category": "03__Klasik Windows Denetim Masası",
     "panel": "2",
     "Type": "Button",
@@ -366,7 +366,7 @@
   },
   "WPFPanelRestore": {
     "Content": "Sistem Geri Yükleme",
-    "Description": "Mevcut VSS geri yukleme noktalarini listeleyen Sistem Geri Yukleme (rstrui.exe) sihirbazini acar.",
+    "Description": "Mevcut VSS geri yükleme noktalarını listeleyen Sistem Geri Yükleme (rstrui.exe) sihirbazını açar.",
     "category": "03__Klasik Windows Denetim Masası",
     "panel": "2",
     "Type": "Button",
@@ -388,7 +388,7 @@
   },
   "WPFWinUtilUninstallPSProfile": {
     "Content": "PowerShell Profili - Kaldır",
-    "Description": "Kurulum sirasinda alinan profil yedegini geri yukler.",
+    "Description": "Kurulum sırasında alınan profil yedeğini geri yükler.",
     "category": "04__PowerShell Profili",
     "panel": "2",
     "Type": "Button",
@@ -398,7 +398,7 @@
   },
   "WPFWinUtilSSHServer": {
     "Content": "OpenSSH Sunucusu - Etkinleştir",
-    "Description": "OpenSSH.Server yetenegi kurulu degilse Windows Update'ten indirilir (Internet gerekli). sshd ve ssh-agent servislerini acar ve TCP 22 icin guvenlik duvari kurali ekler.",
+    "Description": "OpenSSH.Server yeteneği kurulu değilse Windows Update'ten indirilir (İnternet gerekli). sshd ve ssh-agent servislerini açar ve TCP 22 için güvenlik duvarı kuralı ekler.",
     "category": "05__Uzak Erişim ve Güvenli SSH",
     "panel": "2",
     "Type": "Button",

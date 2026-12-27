@@ -74,8 +74,14 @@ public static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref i
                 $windowChrome.GlassFrameThickness = [System.Windows.Thickness]::new(-1)
             }
             if ($null -ne $form.Resources) {
-                $micaColorHex = if ($Dark) { "#B80F1217" } else { "#B8EDF1F7" }
-                $micaBrush = [System.Windows.Media.SolidColorBrush]::new(([System.Windows.Media.Color]$micaColorHex))
+                $shellBrush = $form.Resources["ShellBackgroundColor"]
+                $micaColor = if ($shellBrush -is [System.Windows.Media.SolidColorBrush]) {
+                    [System.Windows.Media.Color]::FromArgb(0xB8, $shellBrush.Color.R, $shellBrush.Color.G, $shellBrush.Color.B)
+                } else {
+                    $micaColorHex = if ($Dark) { "#B80F1217" } else { "#B8EDF1F7" }
+                    [System.Windows.Media.Color]$micaColorHex
+                }
+                $micaBrush = [System.Windows.Media.SolidColorBrush]::new($micaColor)
                 if ($micaBrush.CanFreeze) { $micaBrush.Freeze() }
                 $form.Resources["MicaShellBackgroundColor"] = $micaBrush
             }

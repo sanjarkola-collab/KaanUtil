@@ -111,6 +111,7 @@ jobs:
           path: |
             output/KaanUtil.ps1
             output/release-checksums.txt
+            output/release-zip-checksums.txt
             output/KaanUtil_Release.zip
             output/KaanUtil_Offline_Assets.zip
           if-no-files-found: error
@@ -141,6 +142,7 @@ jobs:
           subject-path: |
             output/KaanUtil.ps1
             output/release-checksums.txt
+            output/release-zip-checksums.txt
             output/KaanUtil_Release.zip
             output/KaanUtil_Offline_Assets.zip
 
@@ -150,6 +152,7 @@ jobs:
           files: |
             output/KaanUtil.ps1
             output/release-checksums.txt
+            output/release-zip-checksums.txt
             output/KaanUtil_Release.zip
             output/KaanUtil_Offline_Assets.zip
           fail_on_unmatched_files: true
