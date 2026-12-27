@@ -499,8 +499,16 @@ function Update-KaanCrysisSelectionCount {
     if ($null -eq $label) { return }
 
     $list = $sync[$layout.ListName]
-    $selectedCount = if ($null -ne $list) { @($list).Count } else { 0 }
-    $label.Text = "$selectedCount öğe seçili"
+    $keys = if ($null -ne $list) { @($list) } else { @() }
+    if (Get-Command -Name "Format-WinUtilSelectionSummary" -ErrorAction SilentlyContinue) {
+        $cfgKey = if ($layout.Tab -eq "KaanConfig") { "crysisconfig" } else { "crysistweaks" }
+        $cfgSrc = if ($null -ne $sync.configs -and $sync.configs.ContainsKey($cfgKey)) { $sync.configs[$cfgKey] } else { $null }
+        $summary = Format-WinUtilSelectionSummary -Keys $keys -ConfigSource $cfgSrc -UnitLabel "öğe"
+        $label.Text = $summary.Text
+        if ($null -ne $label.PSObject.Properties["ToolTip"]) { $label.ToolTip = $summary.ToolTip }
+    } else {
+        $label.Text = "$($keys.Count) öğe seçili"
+    }
 }
 
 function Invoke-KaanCrysisSearch {

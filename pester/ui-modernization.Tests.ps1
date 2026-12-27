@@ -658,4 +658,49 @@ Describe "Live STA WPF runtime checks (960x640 layout, WindowChrome, Show-Custom
         $snap.ClippedThemeItems | Should -Be 0
         $snap.FontPopupFits | Should -BeTrue
     }
+
+    It "wires ShortcutsMenuItem, F1/Ctrl+L during ActiveJob, Ctrl+F/K SelectAll, Alt+A/D, and Ctrl+1..8" {
+        $uiText = [IO.File]::ReadAllText((Join-Path $script:repoRoot "functions\private\Start-WinUtilUserInterface.ps1"), [Text.Encoding]::UTF8)
+        $xamlText = [IO.File]::ReadAllText((Join-Path $script:repoRoot "xaml\inputXML.xaml"), [Text.Encoding]::UTF8)
+
+        $xamlText | Should -Match 'Name="ShortcutsMenuItem"'
+        $uiText | Should -Match '\$sync\["ShortcutsMenuItem"\]\.Add_Click'
+        $uiText | Should -Match 'Show-KaanShortcutsDialog'
+        $uiText | Should -Match '\$sync\.SearchBar\.SelectAll\(\)'
+        $uiText | Should -Match '"F",\s*"K"'
+        $uiText | Should -Match '"A",\s*"D"'
+        $uiText | Should -Match '"D1",\s*"NumPad1"'
+        $uiText | Should -Match '"D8",\s*"NumPad8"'
+
+        # F1 and Ctrl+L must appear BEFORE the ActiveJob early return
+        $f1Idx = $uiText.IndexOf('$keyEventArgs.Key -eq "F1"', [StringComparison]::Ordinal)
+        $ctrlLIdx = $uiText.IndexOf('$keyEventArgs.Key -eq "L"', [StringComparison]::Ordinal)
+        $activeJobIdx = $uiText.IndexOf('if ($sync.ActiveJob)', [StringComparison]::Ordinal)
+        $f1Idx | Should -BeGreaterThan 0
+        $ctrlLIdx | Should -BeGreaterThan 0
+        $activeJobIdx | Should -BeGreaterThan $f1Idx
+        $activeJobIdx | Should -BeGreaterThan $ctrlLIdx
+    }
+
+    It "formats live selection summaries with reboot and risk badges plus detailed hover tooltip" {
+        . (Join-Path $script:repoRoot "functions\private\Format-WinUtilSelectionSummary.ps1")
+        $fakeCfg = [pscustomobject]@{
+            T1 = [pscustomobject]@{ Content = "Güvenli Ayar"; RiskLevel = "Safe"; RequiresReboot = $false }
+            T2 = [pscustomobject]@{ Content = "Çekirdek Ayarı"; RiskLevel = "Risky"; RequiresReboot = $true }
+            T3 = [pscustomobject]@{ Content = "Orta Ayar"; RiskLevel = "Moderate"; RequiresReboot = $true }
+        }
+
+        $empty = Format-WinUtilSelectionSummary -Keys @() -ConfigSource $fakeCfg -UnitLabel "ayar"
+        $empty.Text | Should -Be "0 ayar seçili"
+        $empty.Count | Should -Be 0
+
+        $full = Format-WinUtilSelectionSummary -Keys @("T1", "T2", "T3") -ConfigSource $fakeCfg -UnitLabel "ayar"
+        $full.Text | Should -Match '^3 ayar seçili'
+        $full.Text | Should -Match '2 yeniden başlatma'
+        $full.Text | Should -Match '1 riskli'
+        $full.ToolTip | Should -Match 'Güvenli: 1'
+        $full.ToolTip | Should -Match 'Orta: 1'
+        $full.ToolTip | Should -Match 'Riskli: 1'
+        $full.ToolTip | Should -Match 'Çekirdek Ayarı'
+    }
 }

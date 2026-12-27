@@ -2248,6 +2248,11 @@
                                     <ToolTip Content="Bu oturumun canlı günlüğünü, uyarıları ve hataları görüntüler (Ctrl+L)."/>
                                 </MenuItem.ToolTip>
                             </MenuItem>
+                            <MenuItem FontSize="{DynamicResource ButtonFontSize}" Header="Klavye Kısayolları &amp; İpuçları (F1)" Name="ShortcutsMenuItem" Foreground="{DynamicResource MainForegroundColor}">
+                                <MenuItem.ToolTip>
+                                    <ToolTip Content="Tüm klavye kısayollarını ve kullanım ipuçlarını gösterir (F1)."/>
+                                </MenuItem.ToolTip>
+                            </MenuItem>
                             <Separator/>
                             <MenuItem FontSize="{DynamicResource ButtonFontSize}" Header="Hakkında" Name="AboutMenuItem" Foreground="{DynamicResource MainForegroundColor}"/>
                             <MenuItem FontSize="{DynamicResource ButtonFontSize}" Header="Dokümantasyon" Name="DocumentationMenuItem" Foreground="{DynamicResource MainForegroundColor}"/>
@@ -2329,7 +2334,7 @@
             <DockPanel Grid.Column="0" Width="{DynamicResource NavPaneWidth}" Background="Transparent" LastChildFill="True">
                 <TextBlock DockPanel.Dock="Bottom" Name="WPFNavFooterText" Style="{StaticResource StatusBarTextStyle}"
                            Visibility="{DynamicResource NavLabelVisibility}" TextWrapping="Wrap" Margin="16,4,12,10"
-                           Text="Ctrl+F Ara · Alt+Harf Sekme"/>
+                           Text="Ctrl+F/K Ara · Ctrl+1-8 · F1 Yardım"/>
                 <Button DockPanel.Dock="Bottom" Name="WPFNavAppxShortcut" Style="{StaticResource HoverButtonStyle}"
                         Background="Transparent" MinHeight="{DynamicResource NavItemHeight}"
                         Margin="8,2,8,4" Padding="13,0,10,0" HorizontalContentAlignment="Left"
@@ -2358,7 +2363,7 @@
                             FontSize="{DynamicResource TabButtonFontSize}" ToolTip="Windows 10 / 11 ISO ve USB oluşturucu (Alt+W)" AutomationProperties.Name="Windows ISO"/>
                         <TextBlock Text="İLERİ DÜZEY" Style="{StaticResource NavSectionHeaderStyle}"/>
                         <ToggleButton Style="{StaticResource TabToggleButton}" Name="WPFTab7BT" Tag="&#xEA18;" Content="Ağ &amp; Güvenlik"
-                            FontSize="{DynamicResource TabButtonFontSize}" ToolTip="Ağ, şifreli DNS ve güvenlik araçları (Alt+D)" AutomationProperties.Name="Ağ ve Güvenlik"/>
+                            FontSize="{DynamicResource TabButtonFontSize}" ToolTip="Ağ, şifreli DNS ve güvenlik araçları (Alt+A)" AutomationProperties.Name="Ağ ve Güvenlik"/>
                         <ToggleButton Style="{StaticResource TabToggleButton}" Name="WPFTab8BT" Tag="&#xE945;" Content="İleri Optimizasyon"
                             FontSize="{DynamicResource TabButtonFontSize}" ToolTip="İleri seviye sistem ve çekirdek ince ayarları (Alt+C)" AutomationProperties.Name="İleri Optimizasyon"/>
                     </StackPanel>
@@ -2500,11 +2505,11 @@
                                         <TextBlock Text="Profiller" VerticalAlignment="Center" Margin="0,0,8,0" FontSize="12" FontWeight="SemiBold" Background="Transparent"
                                                    Foreground="{DynamicResource MutedForegroundColor}"/>
                                         <Button Name="WPFstandard" Content="Standart" Margin="2" Width="Auto" MinWidth="82" Height="{DynamicResource ButtonHeight}"
-                                                ToolTip="Çoğu kullanıcı için önerilen ayarları seçer; sistemi değiştirmez."/>
+                                                ToolTip="Günlük kullanıcılar için önerilen güvenli paket (toplam 16 öğe: 12 Optimizasyon, 3 İleri Optimizasyon, 1 Ağ &amp; Güvenlik); yalnızca seçim yapar."/>
                                         <Button Name="WPFminimal" Content="Minimal" Margin="2" Width="Auto" MinWidth="76" Height="{DynamicResource ButtonHeight}"
-                                                ToolTip="Yalnız en güvenli, en az etkili ayarları seçer; sistemi değiştirmez."/>
+                                                ToolTip="En hafif ve en düşük riskli temel gizlilik paketi (toplam 6 öğe: 4 Optimizasyon, 1 İleri Optimizasyon, 1 Ağ &amp; Güvenlik); yalnızca seçim yapar."/>
                                         <Button Name="WPFAdvanced" Content="Gelişmiş" Margin="2" Width="Auto" MinWidth="82" Height="{DynamicResource ButtonHeight}"
-                                                ToolTip="Deneyimli kullanıcılar için kapsamlı seçim; sistemi değiştirmez. Uygulamadan önce listeyi gözden geçirin."/>
+                                                ToolTip="Deneyimli kullanıcılar için kapsamlı performans, De-AI ve güvenlik paketi (toplam 34 öğe: 12 Optimizasyon, 17 İleri Optimizasyon, 4 Ağ &amp; Güvenlik, 1 AppX)."/>
                                         <Button Name="WPFClearTweaksSelection" Content="Temizle" Margin="2" Width="Auto" MinWidth="76" Height="{DynamicResource ButtonHeight}"
                                                 ToolTip="Bu sekmedeki seçimi kaldırır; sistemi değiştirmez."/>
                                         <Button Name="WPFGetInstalledTweaks" Content="Uygulanmışları İşaretle" Margin="2" Width="Auto" MinWidth="110" Height="{DynamicResource ButtonHeight}"
@@ -3120,7 +3125,8 @@
                                                 Style="{StaticResource KaanPrimaryButtonStyle}"
                                                 ToolTip="İzin listesindeki korunan paketlere (Store, Hesap Makinesi, Kamera, Fotoğraflar, Not Defteri, Xbox Kimlik vb.) dokunmadan yalnızca güvenli bloatware paketlerini seçer."/>
                                         <Border Width="1" Height="18" Margin="4,0,8,0" VerticalAlignment="Center" Background="{DynamicResource CardBorderColor}"/>
-                                        <Button Name="WPFDefaultAppxSelection" Content="Varsayılan" Margin="2" Width="Auto" MinWidth="104" Height="{DynamicResource ButtonHeight}"/>
+                                        <Button Name="WPFDefaultAppxSelection" Content="Varsayılan" Margin="2" Width="Auto" MinWidth="104" Height="{DynamicResource ButtonHeight}"
+                                                ToolTip="Önerilen 8 gereksiz Microsoft Store uygulamasını seçer (Feedback Hub, Get Help, Solitaire, Power Automate, To Do, Bing News, Office Hub, Clipchamp)."/>
                                         <Button Name="WPFGetInstalledAppx" Content="Yüklü Olanları Getir" Margin="2" Width="Auto" MinWidth="144" Height="{DynamicResource ButtonHeight}"/>
                                         <Button Name="WPFSelectAllAppx" Content="Tümünü Seç" Margin="2" Width="Auto" MinWidth="104" Height="{DynamicResource ButtonHeight}"/>
                                         <Button Name="WPFClearAppxSelection" Content="Seçimi Temizle" Margin="2" Width="Auto" MinWidth="116" Height="{DynamicResource ButtonHeight}"/>
@@ -3343,9 +3349,9 @@
                                            Background="Transparent" Foreground="{DynamicResource MutedForegroundColor}"/>
                             </DockPanel>
                             <WrapPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,6,0,0">
-                                <Button Name="WPFKaanConfigPresetStandard" Content="Standart" Width="Auto" MinWidth="76" Padding="10,0" Margin="3,2" ToolTip="preset.json'daki Standart listesinin bu sekmedeki öğelerini seçer; sistemi değiştirmez."/>
-                                <Button Name="WPFKaanConfigPresetMinimal" Content="Minimal" Width="Auto" MinWidth="72" Padding="10,0" Margin="3,2" ToolTip="preset.json'daki Minimal listesinin bu sekmedeki öğelerini seçer; sistemi değiştirmez."/>
-                                <Button Name="WPFKaanConfigPresetAdvanced" Content="Gelişmiş" Width="Auto" MinWidth="76" Padding="10,0" Margin="3,2" ToolTip="preset.json'daki Gelişmiş listesinin bu sekmedeki öğelerini seçer; sistemi değiştirmez."/>
+                                <Button Name="WPFKaanConfigPresetStandard" Content="Standart" Width="Auto" MinWidth="76" Padding="10,0" Margin="3,2" ToolTip="Standart profilin bu sekmedeki 1 temel öğesini (Şifreli Genel DoH) seçer; sistemi değiştirmez."/>
+                                <Button Name="WPFKaanConfigPresetMinimal" Content="Minimal" Width="Auto" MinWidth="72" Padding="10,0" Margin="3,2" ToolTip="Minimal profilin bu sekmedeki 1 temel öğesini (Şifreli Genel DoH) seçer; sistemi değiştirmez."/>
+                                <Button Name="WPFKaanConfigPresetAdvanced" Content="Gelişmiş" Width="Auto" MinWidth="76" Padding="10,0" Margin="3,2" ToolTip="Gelişmiş profilin bu sekmedeki 4 güvenlik/ağ öğesini (Sıkı DoH, Sysmon, Canary, Otomatik DPI) seçer; sistemi değiştirmez."/>
                                 <Button Name="WPFKaanConfigSelectAll" Content="Tümünü Seç" Width="Auto" MinWidth="88" Padding="10,0" Margin="3,2" ToolTip="Bu sekmedeki, birbirini dışlamayan tüm yapılandırma öğelerini seçer (DPI profilleri, DNS ve Sysmon gibi 'birini seç' grupları hariç); sistemi değiştirmez."/>
                                 <Button Name="WPFKaanConfigClear" Content="Temizle" Width="Auto" MinWidth="72" Padding="10,0" Margin="3,2" ToolTip="Bu sekmedeki seçimi kaldırır; sistemi değiştirmez."/>
                                 <Border Width="1" Height="18" Margin="6,0,6,0" VerticalAlignment="Center" Background="{DynamicResource CardBorderColor}"/>
@@ -3417,9 +3423,9 @@
                                            Background="Transparent" Foreground="{DynamicResource MutedForegroundColor}"/>
                             </DockPanel>
                             <WrapPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,6,0,0">
-                                <Button Name="WPFKaanTweaksPresetStandard" Content="Standart" Width="Auto" MinWidth="76" Padding="10,0" Margin="3,2" ToolTip="preset.json'daki Standart listesinin bu sekmedeki öğelerini seçer; sistemi değiştirmez."/>
-                                <Button Name="WPFKaanTweaksPresetMinimal" Content="Minimal" Width="Auto" MinWidth="72" Padding="10,0" Margin="3,2" ToolTip="preset.json'daki Minimal listesinin bu sekmedeki öğelerini seçer; sistemi değiştirmez."/>
-                                <Button Name="WPFKaanTweaksPresetAdvanced" Content="Gelişmiş" Width="Auto" MinWidth="76" Padding="10,0" Margin="3,2" ToolTip="preset.json'daki Gelişmiş listesinin bu sekmedeki öğelerini seçer; sistemi değiştirmez."/>
+                                <Button Name="WPFKaanTweaksPresetStandard" Content="Standart" Width="Auto" MinWidth="76" Padding="10,0" Margin="3,2" ToolTip="Standart profilin bu sekmedeki 3 önerilen öğesini (ASR Tier 1, Defender Dışlama Temizliği, NIC Güç Tasarrufu) seçer."/>
+                                <Button Name="WPFKaanTweaksPresetMinimal" Content="Minimal" Width="Auto" MinWidth="72" Padding="10,0" Margin="3,2" ToolTip="Minimal profilin bu sekmedeki 1 güvenli öğesini (Defender PUA Koruması) seçer."/>
+                                <Button Name="WPFKaanTweaksPresetAdvanced" Content="Gelişmiş" Width="Auto" MinWidth="76" Padding="10,0" Margin="3,2" ToolTip="Gelişmiş profilin bu sekmedeki 17 ileri performans, De-AI ve güvenlik sertleştirme öğesini seçer."/>
                                 <Button Name="WPFKaanTweaksSelectAll" Content="Tümünü Seç" Width="Auto" MinWidth="88" Padding="10,0" Margin="3,2" ToolTip="Bu sekmedeki tüm ince ayar öğelerini seçer; sistemi değiştirmez."/>
                                 <Button Name="WPFKaanTweaksClear" Content="Temizle" Width="Auto" MinWidth="72" Padding="10,0" Margin="3,2" ToolTip="Bu sekmedeki seçimi kaldırır; sistemi değiştirmez."/>
                                 <Border Width="1" Height="18" Margin="6,0,6,0" VerticalAlignment="Center" Background="{DynamicResource CardBorderColor}"/>

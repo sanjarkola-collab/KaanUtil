@@ -1165,7 +1165,7 @@ function global:ramtemizle {
 
     $readFreeGb = {
         $os = Get-CimInstance Win32_OperatingSystem -ErrorAction SilentlyContinue
-        if ($os) { [math]::Round($os.FreePhysicalMemory / 1MB, 2) } else { $null }
+        if ($null -ne $os -and $null -ne $os.PSObject.Properties['FreePhysicalMemory'] -and $os.FreePhysicalMemory) { [math]::Round([double]$os.FreePhysicalMemory / 1MB, 2) } else { $null }
     }
     Write-Host ""
     $freeBefore = & $readFreeGb
@@ -1241,7 +1241,7 @@ public static class KaanProfileMemoryList {
     if ($PassThru) { return ($status -eq 0) }
 }
 
-function global:ram       { ramtemizle }
+function global:ram       { ramtemizle @args }
 
 function global:Get-KaanProfileActivePowerScheme {
     <#
@@ -1282,7 +1282,7 @@ function global:gameboost {
             return
         }
         $saved = ([string](Get-Content -LiteralPath $statePath -Raw -ErrorAction SilentlyContinue)).Trim()
-        if ($saved -notmatch '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$') {
+        if (-not [regex]::IsMatch($saved, '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$', 'IgnoreCase, CultureInvariant')) {
             Write-Host "  [HATA] Kayitli guc plani okunamadi: $statePath" -ForegroundColor Red
             return
         }
@@ -1419,17 +1419,32 @@ function global:temizle {
     }
 
     $esik = (Get-Date).AddHours(-[Math]::Abs($MinAgeHours))
-    $silinen = 0; $korunan = 0
+    $silinen = 0; $korunan = 0; [long]$freedBytes = 0
 
-    foreach ($kok in @($env:TEMP, "$env:SystemRoot\Temp", (Join-Path $env:LOCALAPPDATA 'CrashDumps'))) {
+    foreach ($kok in @($env:TEMP, "$env:SystemRoot\Temp", $(if ($env:LOCALAPPDATA) { Join-Path $env:LOCALAPPDATA 'CrashDumps' }))) {
         if (-not $kok -or -not (Test-Path -LiteralPath $kok)) { continue }
         foreach ($item in @(Get-ChildItem -LiteralPath $kok -Force -ErrorAction SilentlyContinue)) {
+            if ($null -eq $item) { continue }
             # En YENI damga: dizinlerde LastWriteTime yanilticidir.
             $damga = if ($item.CreationTime -gt $item.LastWriteTime) { $item.CreationTime } else { $item.LastWriteTime }
             if ($damga -gt $esik) { $korunan++; continue }
             if (Test-KaanTrustedPath -Path $item.FullName -Roots $trustedRoots) { $korunan++; continue }
+            [long]$itemBytes = 0
+            try {
+                if ($item.PSIsContainer) {
+                    $sumObj = Get-ChildItem -LiteralPath $item.FullName -Recurse -File -Force -ErrorAction SilentlyContinue | Measure-Object -Property Length -Sum
+                    if ($null -ne $sumObj -and $null -ne $sumObj.PSObject.Properties['Sum'] -and $null -ne $sumObj.Sum) { $itemBytes = [long]$sumObj.Sum }
+                } elseif ($null -ne $item.PSObject.Properties['Length'] -and $null -ne $item.Length) {
+                    $itemBytes = [long]$item.Length
+                }
+            } catch { $itemBytes = 0 }
             Remove-Item -LiteralPath $item.FullName -Recurse -Force -ErrorAction SilentlyContinue
-            if (-not (Test-Path -LiteralPath $item.FullName)) { $silinen++ } else { $korunan++ }
+            if (-not (Test-Path -LiteralPath $item.FullName)) {
+                $silinen++
+                $freedBytes += $itemBytes
+            } else {
+                $korunan++
+            }
         }
     }
 
@@ -1439,7 +1454,12 @@ function global:temizle {
         Write-Host "  [!] Prefetch temizlendi - ilk acilislar bir sureligine YAVASLAYACAK." -ForegroundColor DarkYellow
     }
 
-    Write-Host ("  [OK] {0} oge silindi, {1} oge korundu ({2} saatten yeni, kullanimda veya guvenilir arac dizini)." -f $silinen, $korunan, [Math]::Abs($MinAgeHours)) -ForegroundColor Green
+    $freedLabel = if (Get-Command -Name 'Format-KaanProfileSize' -CommandType Function -ErrorAction SilentlyContinue) {
+        Format-KaanProfileSize -Bytes $freedBytes
+    } else {
+        ("{0:N1} MB" -f ($freedBytes / 1MB))
+    }
+    Write-Host ("  [OK] {0} oge silindi ({1} kazanildi), {2} oge korundu ({3} saatten yeni, kullanimda veya guvenilir arac dizini)." -f $silinen, $freedLabel, $korunan, [Math]::Abs($MinAgeHours)) -ForegroundColor Green
     try {
         Clear-DnsClientCache -ErrorAction Stop
         Write-Host "  [OK] DNS onbellegi temizlendi." -ForegroundColor Green
@@ -1459,37 +1479,103 @@ function global:temizle {
     Write-Host ""
 }
 
-# DURUM: Canli Donanim, RAM %, Disk ve Uptime HUD Tablosu
+# DURUM: Canli Donanim, CPU, GPU, RAM %, Disk, IPv4 ve Uptime HUD Tablosu
 function global:durum {
     <#
     .SYNOPSIS
-        Canli donanim, RAM %, disk ve uptime HUD tablosu.
+        Canli donanim, CPU, GPU, RAM %, disk, IPv4 ve uptime HUD tablosu.
     #>
     [CmdletBinding()]
     param()
-    $os = Get-CimInstance Win32_OperatingSystem -ErrorAction SilentlyContinue
-    $totRam = if ($os) { [math]::Round($os.TotalVisibleMemorySize / 1MB, 1) } else { 0 }
-    $freeRam = if ($os) { [math]::Round($os.FreePhysicalMemory / 1MB, 1) } else { 0 }
-    $usedRam = [math]::Round($totRam - $freeRam, 1)
-    $ramPct = if ($totRam -gt 0) { [math]::Round(($usedRam / $totRam) * 100) } else { 0 }
-    $up = if ($os -and $os.LastBootUpTime) { (Get-Date) - $os.LastBootUpTime } else { [timespan]::Zero }
+    $os  = Get-CimInstance Win32_OperatingSystem -Property Caption, BuildNumber, TotalVisibleMemorySize, FreePhysicalMemory, LastBootUpTime -ErrorAction SilentlyContinue
+    $cpu = Get-CimInstance Win32_Processor -Property Name, LoadPercentage -ErrorAction SilentlyContinue | Select-Object -First 1
+    $gpus = @(Get-CimInstance Win32_VideoController -Property Name -ErrorAction SilentlyContinue | Where-Object { $null -ne $_ -and $null -ne $_.PSObject.Properties['Name'] -and -not [string]::IsNullOrWhiteSpace([string]$_.Name) })
+    $physGpus = @($gpus | Where-Object { -not [regex]::IsMatch([string]$_.Name, 'Microsoft Basic|Remote Desktop|Parsec|Hyper-V|Virtual', 'IgnoreCase, CultureInvariant') })
+    $gpuNames = if ($physGpus.Count -gt 0) { @($physGpus | ForEach-Object { ([string]$_.Name).Trim() }) } else { @($gpus | ForEach-Object { ([string]$_.Name).Trim() }) }
+    $gpuDisplay = ($gpuNames | Select-Object -Unique) -join ' + '
 
-    Write-Host ""
-    Write-Host "  ==========================================================================" -ForegroundColor Cyan
-    Write-Host "   [SISTEM DURUMU] DONANIM VE KAYNAK OZETI" -ForegroundColor White
-    Write-Host "  ==========================================================================" -ForegroundColor Cyan
-    Write-Host ("  | Isletim Sistemi : {0} (Build {1})" -f $os.Caption, $os.BuildNumber) -ForegroundColor White
-    Write-Host ("  | Calisma Suresi  : {0} gun, {1} saat, {2} dk" -f $up.Days, $up.Hours, $up.Minutes) -ForegroundColor White
-    Write-Host ("  | Bellek (RAM)    : {0} GB / {1} GB (%{2} Dolu, {3} GB Bos)" -f $usedRam, $totRam, $ramPct, $freeRam) -ForegroundColor Cyan
-    Get-CimInstance Win32_LogicalDisk -Filter "DriveType=3" -ErrorAction SilentlyContinue | ForEach-Object {
-        if ($_.Size -and $_.Size -gt 0) {
-            $t = [math]::Round($_.Size / 1GB, 1); $f = [math]::Round($_.FreeSpace / 1GB, 1); $u = [math]::Round($t - $f, 1)
-            $pct = if ($t -gt 0) { [math]::Round(($u/$t)*100) } else { 0 }
-            Write-Host ("  | Surucu [{0}]     : {1} GB / {2} GB (%{3} Dolu, {4} GB Bos)" -f $_.DeviceID, $u, $t, $pct, $f) -ForegroundColor Gray
-        }
+    $osCaption = if ($null -ne $os -and $null -ne $os.PSObject.Properties['Caption'] -and $os.Caption) { [string]$os.Caption } else { 'Windows' }
+    $osBuild   = if ($null -ne $os -and $null -ne $os.PSObject.Properties['BuildNumber'] -and $os.BuildNumber) { [string]$os.BuildNumber } else { [string][Environment]::OSVersion.Version.Build }
+    $totRam    = if ($null -ne $os -and $null -ne $os.PSObject.Properties['TotalVisibleMemorySize'] -and $os.TotalVisibleMemorySize) { [math]::Round([double]$os.TotalVisibleMemorySize / 1MB, 1) } else { 0.0 }
+    $freeRam   = if ($null -ne $os -and $null -ne $os.PSObject.Properties['FreePhysicalMemory'] -and $os.FreePhysicalMemory) { [math]::Round([double]$os.FreePhysicalMemory / 1MB, 1) } else { 0.0 }
+    $usedRam   = [math]::Round([math]::Max(0.0, $totRam - $freeRam), 1)
+    $ramPct    = if ($totRam -gt 0) { [math]::Round(($usedRam / $totRam) * 100) } else { 0 }
+    $up        = if ($null -ne $os -and $null -ne $os.PSObject.Properties['LastBootUpTime'] -and $os.LastBootUpTime) { (Get-Date) - $os.LastBootUpTime } else { [timespan]::Zero }
+
+    $localIp = '--'
+    try {
+        $ipObj = Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue |
+            Where-Object { $null -ne $_ -and $_.IPAddress -ne '127.0.0.1' -and $_.PrefixOrigin -ne 'WellKnown' } |
+            Select-Object -First 1
+        if ($null -ne $ipObj -and $null -ne $ipObj.PSObject.Properties['IPAddress']) { $localIp = [string]$ipObj.IPAddress }
+    } catch { $null = $_ }
+
+    $useUi = [bool](Get-Command -Name 'Write-ArsenikSection' -CommandType Function -ErrorAction SilentlyContinue)
+    if ($useUi -and (Get-Command -Name 'Initialize-ArsenikTheme' -CommandType Function -ErrorAction SilentlyContinue)) {
+        Initialize-ArsenikTheme
     }
-    Write-Host "  ==========================================================================" -ForegroundColor Cyan
-    Write-Host ""
+
+    if ($useUi) {
+        Write-ArsenikBanner -Title 'SISTEM DURUMU | Donanim, Kaynak & Ag HUD' -Subtitle ("{0} (Build {1})" -f $osCaption, $osBuild) -Accent 'Cyan'
+        Write-ArsenikSection -Title 'GENEL & ISLEMCI' -Accent 'Blue'
+        Write-ArsenikKV -Key 'Calisma Suresi' -Value ("{0} gun, {1} saat, {2} dk" -f $up.Days, $up.Hours, $up.Minutes) -ValueColor 'White'
+        if ($null -ne $cpu) {
+            $cpuLoadRaw = if ($null -ne $cpu.PSObject.Properties['LoadPercentage']) { $cpu.LoadPercentage } else { $null }
+            $cpuLoad = if ($null -ne $cpuLoadRaw) { [double]$cpuLoadRaw } else { 0.0 }
+            $cpuName = if ($null -ne $cpu.PSObject.Properties['Name']) { ([string]$cpu.Name) -replace '\s+', ' ' } else { 'Bilinmiyor' }
+            $cpuBar  = Format-ArsenikBar -Percent $cpuLoad -Width 14 -ShowPercent
+            Write-ArsenikKV -Key 'Islemci (CPU)' -Value (Format-ArsenikTruncate -Text $cpuName -MaxLength 48) -ValueColor 'Cyan'
+            Write-ArsenikKV -Key 'CPU Yuku'      -Value $cpuBar -ValueColor 'Text'
+        }
+        if (-not [string]::IsNullOrWhiteSpace($gpuDisplay)) {
+            Write-ArsenikKV -Key 'Ekran Karti'   -Value (Format-ArsenikTruncate -Text $gpuDisplay -MaxLength 48) -ValueColor 'Purple'
+        }
+        Write-ArsenikKV -Key 'Yerel IPv4'    -Value $localIp -ValueColor 'Green'
+        Write-ArsenikSectionEnd
+
+        Write-ArsenikSection -Title 'BELLEK & DEPOLAMA' -Accent 'Cyan'
+        $ramBar = Format-ArsenikBar -Percent $ramPct -Width 12 -ShowPercent
+        Write-ArsenikKV -Key 'Bellek (RAM)' -Value ("{0} ({1}/{2} GB, {3} GB bos)" -f $ramBar, $usedRam, $totRam, $freeRam) -ValueColor 'Text'
+        foreach ($disk in @(Get-CimInstance Win32_LogicalDisk -Filter 'DriveType=3' -Property DeviceID, Size, FreeSpace -ErrorAction SilentlyContinue)) {
+            if ($null -eq $disk -or $null -eq $disk.PSObject.Properties['Size'] -or -not $disk.Size -or [double]$disk.Size -le 0) { continue }
+            $t = [math]::Round([double]$disk.Size / 1GB, 1)
+            $freeRaw = if ($null -ne $disk.PSObject.Properties['FreeSpace'] -and $null -ne $disk.FreeSpace) { [double]$disk.FreeSpace } else { 0.0 }
+            $f = [math]::Round($freeRaw / 1GB, 1)
+            $u = [math]::Round([math]::Max(0.0, $t - $f), 1)
+            $pct = if ($t -gt 0) { [math]::Round(($u / $t) * 100) } else { 0 }
+            $dBar = Format-ArsenikBar -Percent $pct -Width 12 -ShowPercent
+            Write-ArsenikKV -Key ("Surucu [{0}]" -f $disk.DeviceID) -Value ("{0} ({1}/{2} GB, {3} GB bos)" -f $dBar, $u, $t, $f) -ValueColor 'Text'
+        }
+        Write-ArsenikSectionEnd
+        Write-Host ''
+        return
+    }
+
+    Write-Host ''
+    Write-Host '  ==========================================================================' -ForegroundColor Cyan
+    Write-Host '   [SISTEM DURUMU] DONANIM VE KAYNAK OZETI' -ForegroundColor White
+    Write-Host '  ==========================================================================' -ForegroundColor Cyan
+    Write-Host ("  | Isletim Sistemi : {0} (Build {1})" -f $osCaption, $osBuild) -ForegroundColor White
+    Write-Host ("  | Calisma Suresi  : {0} gun, {1} saat, {2} dk" -f $up.Days, $up.Hours, $up.Minutes) -ForegroundColor White
+    if ($null -ne $cpu -and $null -ne $cpu.PSObject.Properties['Name']) {
+        Write-Host ("  | Islemci (CPU)   : {0}" -f (([string]$cpu.Name) -replace '\s+', ' ')) -ForegroundColor Cyan
+    }
+    if (-not [string]::IsNullOrWhiteSpace($gpuDisplay)) {
+        Write-Host ("  | Ekran Karti     : {0}" -f $gpuDisplay) -ForegroundColor Magenta
+    }
+    Write-Host ("  | Yerel IPv4      : {0}" -f $localIp) -ForegroundColor Green
+    Write-Host ("  | Bellek (RAM)    : {0} GB / {1} GB (%{2} Dolu, {3} GB Bos)" -f $usedRam, $totRam, $ramPct, $freeRam) -ForegroundColor Cyan
+    foreach ($disk in @(Get-CimInstance Win32_LogicalDisk -Filter 'DriveType=3' -ErrorAction SilentlyContinue)) {
+        if ($null -eq $disk -or $null -eq $disk.PSObject.Properties['Size'] -or -not $disk.Size -or [double]$disk.Size -le 0) { continue }
+        $t = [math]::Round([double]$disk.Size / 1GB, 1)
+        $freeRaw = if ($null -ne $disk.PSObject.Properties['FreeSpace'] -and $null -ne $disk.FreeSpace) { [double]$disk.FreeSpace } else { 0.0 }
+        $f = [math]::Round($freeRaw / 1GB, 1)
+        $u = [math]::Round([math]::Max(0.0, $t - $f), 1)
+        $pct = if ($t -gt 0) { [math]::Round(($u / $t) * 100) } else { 0 }
+        Write-Host ("  | Surucu [{0}]     : {1} GB / {2} GB (%{3} Dolu, {4} GB Bos)" -f $disk.DeviceID, $u, $t, $pct, $f) -ForegroundColor Gray
+    }
+    Write-Host '  ==========================================================================' -ForegroundColor Cyan
+    Write-Host ''
 }
 
 function global:uptime {
@@ -1517,28 +1603,53 @@ function global:uptime {
 
     $boot = $null
     try {
-        $boot = (Get-CimInstance -ClassName Win32_OperatingSystem -ErrorAction Stop).LastBootUpTime
-    } catch { Write-KaanProfileTrace -Scope "uptime" -Message "Acilis zamani okunamadi: $($_.Exception.Message)" }
+        $osBoot = Get-CimInstance -ClassName Win32_OperatingSystem -ErrorAction Stop
+        if ($null -ne $osBoot -and $null -ne $osBoot.PSObject.Properties['LastBootUpTime']) {
+            $boot = $osBoot.LastBootUpTime
+        }
+    } catch { Write-KaanProfileTrace -Scope 'uptime' -Message "Acilis zamani okunamadi: $($_.Exception.Message)" }
 
-    $shellProcess = Get-Process -Id $PID
+    $shellProcess = Get-Process -Id $PID -ErrorAction SilentlyContinue
+    $shellStart = if ($null -ne $shellProcess -and $null -ne $shellProcess.PSObject.Properties['StartTime']) { $shellProcess.StartTime } else { $now }
     $logon = $null
     try {
         $logon = Get-Process -Name explorer -ErrorAction SilentlyContinue |
-            Where-Object { $_.SessionId -eq $shellProcess.SessionId -and $_.StartTime } |
+            Where-Object { $null -ne $shellProcess -and $_.SessionId -eq $shellProcess.SessionId -and $null -ne $_.PSObject.Properties['StartTime'] -and $_.StartTime } |
             Sort-Object StartTime | Select-Object -First 1 -ExpandProperty StartTime
-    } catch { Write-KaanProfileTrace -Scope "uptime" -Message "Oturum baslangici okunamadi: $($_.Exception.Message)" }
+    } catch { Write-KaanProfileTrace -Scope 'uptime' -Message "Oturum baslangici okunamadi: $($_.Exception.Message)" }
 
-    Write-Host ""
+    $useUi = [bool](Get-Command -Name 'Write-ArsenikSection' -CommandType Function -ErrorAction SilentlyContinue)
+    if ($useUi -and (Get-Command -Name 'Initialize-ArsenikTheme' -CommandType Function -ErrorAction SilentlyContinue)) {
+        Initialize-ArsenikTheme
+    }
+
+    if ($useUi) {
+        Write-ArsenikSection -Title 'UPTIME' -Accent 'Cyan'
+        if ($boot) {
+            Write-ArsenikKV -Key 'Sistem acik'     -Value ("{0}  (acilis {1:yyyy-MM-dd HH:mm})" -f (& $formatSpan ($now - $boot)), $boot) -ValueColor 'Cyan'
+        } else {
+            Write-ArsenikKV -Key 'Sistem acik'     -Value 'okunamadi (ayrinti: kaantrace)' -ValueColor 'Amber'
+        }
+        if ($logon) {
+            Write-ArsenikKV -Key 'Windows oturumu' -Value ("{0}  (giris {1:yyyy-MM-dd HH:mm})" -f (& $formatSpan ($now - $logon)), $logon) -ValueColor 'Cyan'
+        }
+        Write-ArsenikKV -Key 'Bu terminal'         -Value ("{0}  (baslangic {1:HH:mm})" -f (& $formatSpan ($now - $shellStart)), $shellStart) -ValueColor 'Green'
+        Write-ArsenikSectionEnd
+        Write-Host ''
+        return
+    }
+
+    Write-Host ''
     if ($boot) {
         Write-Host ("  Sistem acik      : {0}   (acilis {1:yyyy-MM-dd HH:mm})" -f (& $formatSpan ($now - $boot)), $boot) -ForegroundColor Cyan
     } else {
-        Write-Host "  Sistem acik      : okunamadi (ayrinti: kaantrace)" -ForegroundColor Yellow
+        Write-Host '  Sistem acik      : okunamadi (ayrinti: kaantrace)' -ForegroundColor Yellow
     }
     if ($logon) {
         Write-Host ("  Windows oturumu  : {0}   (giris {1:yyyy-MM-dd HH:mm})" -f (& $formatSpan ($now - $logon)), $logon) -ForegroundColor Cyan
     }
-    Write-Host ("  Bu terminal      : {0}   (baslangic {1:HH:mm})" -f (& $formatSpan ($now - $shellProcess.StartTime)), $shellProcess.StartTime) -ForegroundColor Cyan
-    Write-Host ""
+    Write-Host ("  Bu terminal      : {0}   (baslangic {1:HH:mm})" -f (& $formatSpan ($now - $shellStart)), $shellStart) -ForegroundColor Cyan
+    Write-Host ''
 }
 
 # ==============================================================================
@@ -1548,64 +1659,78 @@ function global:uptime {
 function global:stealer-tara {
     <#
     .SYNOPSIS
-        Discord token grabber, supheli autorun, startup droplari ve hosts zehirlenmelerini tarar.
+        Discord token grabber, supheli autorun, startup droplari ve hosts zehirlenmelerini tarar (-Json destekli).
     #>
     [CmdletBinding()]
-    param()
-    Write-Host ""
-    Write-Host "  ==========================================================================" -ForegroundColor Red
-    Write-Host "   [STEALER SENTRY] GUVENLIK, DISCORD/TOKEN & ZARARLI YAZILIM TARAMASI" -ForegroundColor White
-    Write-Host "  ==========================================================================" -ForegroundColor Red
+    param(
+        [switch]$Json
+    )
 
-    $threatCount = 0
+    $findings = [System.Collections.Generic.List[object]]::new()
+
+    if (-not $Json) {
+        Write-Host ''
+        Write-Host '  ==========================================================================' -ForegroundColor Red
+        Write-Host '   [STEALER SENTRY] GUVENLIK, DISCORD/TOKEN & ZARARLI YAZILIM TARAMASI' -ForegroundColor White
+        Write-Host '  ==========================================================================' -ForegroundColor Red
+    }
 
     # 1. Discord Desktop Core Webhook / Grabber Enjeksiyonu
-    $discordCore = @(
-        "$env:APPDATA\discord\*\modules\discord_desktop_core\index.js",
-        "$env:APPDATA\discordcanary\*\modules\discord_desktop_core\index.js",
-        "$env:APPDATA\discordptb\*\modules\discord_desktop_core\index.js",
-        "$env:LOCALAPPDATA\Discord\app-*\modules\discord_desktop_core*\index.js"
-    )
+    $discordCore = @()
+    if (-not [string]::IsNullOrWhiteSpace($env:APPDATA)) {
+        $discordCore += @(
+            "$env:APPDATA\discord\*\modules\discord_desktop_core\index.js",
+            "$env:APPDATA\discordcanary\*\modules\discord_desktop_core\index.js",
+            "$env:APPDATA\discordptb\*\modules\discord_desktop_core\index.js"
+        )
+    }
+    if (-not [string]::IsNullOrWhiteSpace($env:LOCALAPPDATA)) {
+        $discordCore += "$env:LOCALAPPDATA\Discord\app-*\modules\discord_desktop_core*\index.js"
+    }
     foreach ($pat in $discordCore) {
-        $files = Get-ChildItem -Path $pat -File -ErrorAction SilentlyContinue
-        foreach ($f in @($files)) {
+        foreach ($f in @(Get-ChildItem -Path $pat -File -ErrorAction SilentlyContinue)) {
+            if ($null -eq $f) { continue }
             $code = Get-Content -LiteralPath $f.FullName -Raw -ErrorAction SilentlyContinue
             # CultureInvariant: tr-TR kabugunda -match 'PASTEBIN.COM' yazimini kaciriyordu
-            if ([regex]::IsMatch([string]$code, "webhook|api/webhooks|grabber|pastebin\.com|ngrok", 'IgnoreCase, CultureInvariant')) {
-                Write-Host ("  [!] KRITIK: Discord modulunde token grabber izi bulundu: {0}" -f $f.FullName) -ForegroundColor Red
-                $threatCount++
+            if ([regex]::IsMatch([string]$code, 'webhook|api/webhooks|grabber|pastebin\.com|ngrok', 'IgnoreCase, CultureInvariant')) {
+                $findings.Add([pscustomobject]@{ Severity = 'CRITICAL'; Category = 'DiscordCore'; Target = $f.FullName; Detail = 'Discord modulunde token grabber izi' })
+                if (-not $Json) {
+                    Write-Host ("  [!] KRITIK: Discord modulunde token grabber izi bulundu: {0}" -f $f.FullName) -ForegroundColor Red
+                }
             }
         }
     }
 
     # 2. Supheli Baslangic Kayitlari (Run / RunOnce)
-    foreach ($hive in @("HKCU:\Software\Microsoft\Windows\CurrentVersion\Run", "HKLM:\Software\Microsoft\Windows\CurrentVersion\Run")) {
-        if (Test-Path $hive) {
-            $props = (Get-ItemProperty -LiteralPath $hive -ErrorAction SilentlyContinue).PSObject.Properties
-            foreach ($p in $props) {
-                if ($p.Name -notmatch "^PS" -and [string]$p.Value) {
-                    $val = [string]$p.Value
-                    # CultureInvariant: tr-TR'de 'WSCRIPT.EXE' -match 'wscript' False doner (I/ı).
-                    if ([regex]::IsMatch($val, "temp\\|AppData\\Local\\Temp|powershell.*-enc|wscript|cscript|mshta", 'IgnoreCase, CultureInvariant')) {
-                        Write-Host ("  [!] SUPHELI AUTORUN: {0} -> {1}" -f $p.Name, $val) -ForegroundColor Yellow
-                        $threatCount++
-                    }
+    foreach ($hive in @('HKCU:\Software\Microsoft\Windows\CurrentVersion\Run', 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Run')) {
+        if (-not (Test-Path $hive)) { continue }
+        $regObj = Get-ItemProperty -LiteralPath $hive -ErrorAction SilentlyContinue
+        if ($null -eq $regObj) { continue }
+        foreach ($p in @($regObj.PSObject.Properties)) {
+            if ($null -eq $p -or $p.Name -match '^PS') { continue }
+            $val = [string]$p.Value
+            if ([string]::IsNullOrWhiteSpace($val)) { continue }
+            # CultureInvariant: tr-TR'de 'WSCRIPT.EXE' -match 'wscript' False doner (I/ı).
+            if ([regex]::IsMatch($val, 'temp\\|AppData\\Local\\Temp|powershell.*-enc|wscript|cscript|mshta', 'IgnoreCase, CultureInvariant')) {
+                $findings.Add([pscustomobject]@{ Severity = 'WARN'; Category = 'Autorun'; Target = "$hive\$($p.Name)"; Detail = $val })
+                if (-not $Json) {
+                    Write-Host ("  [!] SUPHELI AUTORUN: {0} -> {1}" -f $p.Name, $val) -ForegroundColor Yellow
                 }
             }
         }
     }
 
     # 3. Startup Klasoru Betik ve Gizli Droplari
-    $startupDirs = @(
-        "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Startup",
-        "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\Startup"
-    )
+    $startupDirs = @()
+    if (-not [string]::IsNullOrWhiteSpace($env:APPDATA))     { $startupDirs += "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Startup" }
+    if (-not [string]::IsNullOrWhiteSpace($env:ProgramData)) { $startupDirs += "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\Startup" }
     foreach ($sDir in $startupDirs) {
-        if (Test-Path $sDir) {
-            $drops = Get-ChildItem -LiteralPath $sDir -Filter "*.*" -ErrorAction SilentlyContinue | Where-Object { $_.Extension -in @(".vbs", ".bat", ".ps1", ".cmd", ".scr", ".hta") }
-            foreach ($d in $drops) {
+        if (-not (Test-Path $sDir)) { continue }
+        $drops = @(Get-ChildItem -LiteralPath $sDir -File -ErrorAction SilentlyContinue | Where-Object { $_.Extension -in @('.vbs', '.bat', '.ps1', '.cmd', '.scr', '.hta') })
+        foreach ($d in $drops) {
+            $findings.Add([pscustomobject]@{ Severity = 'WARN'; Category = 'StartupDrop'; Target = $d.FullName; Detail = $d.Extension })
+            if (-not $Json) {
                 Write-Host ("  [!] SUPHELI BASLANGIC BETIGI: {0}" -f $d.FullName) -ForegroundColor Yellow
-                $threatCount++
             }
         }
     }
@@ -1613,67 +1738,97 @@ function global:stealer-tara {
     # 4. Hosts Dosyasi Oyun / Guvenlik / Kripto Yonlendirmeleri
     $hosts = "$env:SystemRoot\System32\drivers\etc\hosts"
     if (Test-Path $hosts) {
-        $targets = @("discord\.com", "steampowered\.com", "steamcommunity\.com", "roblox\.com", "riotgames\.com", "epicgames\.com", "github\.com", "binance", "coinbase")
+        $targets = @('discord\.com', 'steampowered\.com', 'steamcommunity\.com', 'roblox\.com', 'riotgames\.com', 'epicgames\.com', 'github\.com', 'binance', 'coinbase')
         foreach ($l in @(Get-Content -Path $hosts -ErrorAction SilentlyContinue)) {
+            $lineStr = [string]$l
             foreach ($t in $targets) {
-                # CultureInvariant: tr-TR kabukta '0.0.0.0 DISCORD.COM' -match 'discord\.com' False doner
-                # ve buyuk harfle yazilmis sahte yonlendirme gozden kacardi.
-                if ($l -match "^\s*[0-9]" -and [regex]::IsMatch($l, $t, 'IgnoreCase, CultureInvariant')) {
-                    Write-Host ("  [!] KRITIK: Hosts dosyasinda sahte yonlendirme: {0}" -f $l.Trim()) -ForegroundColor Red
-                    $threatCount++
+                if ($lineStr -match '^\s*[0-9]' -and [regex]::IsMatch($lineStr, $t, 'IgnoreCase, CultureInvariant')) {
+                    $findings.Add([pscustomobject]@{ Severity = 'CRITICAL'; Category = 'HostsPoison'; Target = $hosts; Detail = $lineStr.Trim() })
+                    if (-not $Json) {
+                        Write-Host ("  [!] KRITIK: Hosts dosyasinda sahte yonlendirme: {0}" -f $lineStr.Trim()) -ForegroundColor Red
+                    }
                 }
             }
         }
     }
 
-    if ($threatCount -eq 0) {
-        Write-Host "  [OK] Sistem temiz! Bilinen Discord grabber, supheli autorun ve hosts saptirmasi bulunamadi." -ForegroundColor Green
-    } else {
-        Write-Host ("  [UYARI] Toplam {0} supheli veya zararli girdi tespit edildi!" -f $threatCount) -ForegroundColor Red
+    if ($Json) {
+        return ([ordered]@{
+            Clean        = ($findings.Count -eq 0)
+            ThreatCount  = $findings.Count
+            Findings     = @($findings)
+        } | ConvertTo-Json -Depth 4)
     }
-    Write-Host "  ==========================================================================" -ForegroundColor Red
-    Write-Host ""
+
+    if ($findings.Count -eq 0) {
+        Write-Host '  [OK] Sistem temiz! Bilinen Discord grabber, supheli autorun ve hosts saptirmasi bulunamadi.' -ForegroundColor Green
+    } else {
+        Write-Host ("  [UYARI] Toplam {0} supheli veya zararli girdi tespit edildi!" -f $findings.Count) -ForegroundColor Red
+    }
+    Write-Host '  ==========================================================================' -ForegroundColor Red
+    Write-Host ''
 }
 
-function global:stealercheck { stealer-tara }
+function global:stealercheck { stealer-tara @args }
 
-function global:antistealer  { stealer-tara }
+function global:antistealer  { stealer-tara @args }
 
 function global:betik-incele {
     <#
     .SYNOPSIS
-        Calistirmadan once betik (.ps1, .bat, .cmd) icerigini stealer ve zararli kalip analizinden gecirir.
+        Calistirmadan once betik (.ps1, .bat, .cmd) icerigini stealer ve zararli kalip analizinden gecirir (-Json destekli).
     #>
     [CmdletBinding()]
-    param([Parameter(Mandatory = $true, Position = 0)][string]$Path)
+    param(
+        [Parameter(Mandatory = $true, Position = 0)]
+        [string]$Path,
+
+        [switch]$Json
+    )
 
     if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) {
+        if ($Json) {
+            return ([ordered]@{ Found = $false; Path = $Path; Clean = $false; ThreatCount = 0; Threats = @() } | ConvertTo-Json -Depth 4)
+        }
         Write-Host "  [!] Dosya bulunamadi: $Path" -ForegroundColor Red
         return
     }
 
-    $content = Get-Content -LiteralPath $Path -Raw -ErrorAction SilentlyContinue
+    $content = [string](Get-Content -LiteralPath $Path -Raw -ErrorAction SilentlyContinue)
     $threats = [System.Collections.Generic.List[string]]::new()
     # CultureInvariant: bu profil kullanicinin tr-TR kabugunda calisir; -match orada 'DISCORD.COM',
     # 'API.TELEGRAM.ORG', '[CONVERT]::FROMBASE64STRING' veya 'ATOMIC' yazimini kaciriyordu (I/ı).
-    if ([regex]::IsMatch([string]$content, "discord\.com/api/webhooks/[0-9]+/", 'IgnoreCase, CultureInvariant')) { $threats.Add("KRITIK: Discord Webhook sizdirma kanali bulundu!") }
-    if ([regex]::IsMatch([string]$content, "api\.telegram\.org/bot[0-9]+:", 'IgnoreCase, CultureInvariant')) { $threats.Add("KRITIK: Telegram Bot API sizdirma tokeni bulundu!") }
-    if ([regex]::IsMatch([string]$content, "\[System\.Convert\]::FromBase64String|\[Convert\]::FromBase64String", 'IgnoreCase, CultureInvariant')) { $threats.Add("UYARI: Karartilmis (Base64) kod cozucu bulundu.") }
-    if ([regex]::IsMatch([string]$content, "Invoke-Expression|\bIEX\b|iex\s*\(", 'IgnoreCase, CultureInvariant')) { $threats.Add("UYARI: Dinamik calistirici (IEX / Invoke-Expression) bulundu.") }
-    if ([regex]::IsMatch([string]$content, "amsiInitFailed|AmsiScanBuffer", 'IgnoreCase, CultureInvariant')) { $threats.Add("KRITIK: AMSI guvenlik atlatma/baypas kodu bulundu!") }
-    if ([regex]::IsMatch([string]$content, "Exodus|Atomic|Metamask|Electrum", 'IgnoreCase, CultureInvariant')) { $threats.Add("UYARI: Kripto cuzdan dizinlerine erisim deseni tespit edildi.") }
+    if ([regex]::IsMatch($content, 'discord\.com/api/webhooks/[0-9]+/', 'IgnoreCase, CultureInvariant')) { $threats.Add('KRITIK: Discord Webhook sizdirma kanali bulundu!') }
+    if ([regex]::IsMatch($content, 'api\.telegram\.org/bot[0-9]+:', 'IgnoreCase, CultureInvariant')) { $threats.Add('KRITIK: Telegram Bot API sizdirma tokeni bulundu!') }
+    if ([regex]::IsMatch($content, '\[System\.Convert\]::FromBase64String|\[Convert\]::FromBase64String', 'IgnoreCase, CultureInvariant')) { $threats.Add('UYARI: Karartilmis (Base64) kod cozucu bulundu.') }
+    if ([regex]::IsMatch($content, 'Invoke-Expression|\bIEX\b|iex\s*\(', 'IgnoreCase, CultureInvariant')) { $threats.Add('UYARI: Dinamik calistirici (IEX / Invoke-Expression) bulundu.') }
+    if ([regex]::IsMatch($content, 'amsiInitFailed|AmsiScanBuffer', 'IgnoreCase, CultureInvariant')) { $threats.Add('KRITIK: AMSI guvenlik atlatma/baypas kodu bulundu!') }
+    if ([regex]::IsMatch($content, 'Exodus|Atomic|Metamask|Electrum', 'IgnoreCase, CultureInvariant')) { $threats.Add('UYARI: Kripto cuzdan dizinlerine erisim deseni tespit edildi.') }
+    if ([regex]::IsMatch($content, 'certutil(?:\.exe)?[^\r\n]*-urlcache|mshta(?:\.exe)?\s+https?://', 'IgnoreCase, CultureInvariant')) { $threats.Add('KRITIK: LOLBAS uzaktan yukleyici (certutil/mshta) deseni bulundu!') }
+    if ([regex]::IsMatch($content, 'powershell(?:\.exe)?[^\r\n]*(?:-w(?:indowstyle)?\s+hidden|-enc(?:odedcommand)?)', 'IgnoreCase, CultureInvariant')) { $threats.Add('UYARI: Gizli veya sifrelenmis PowerShell baslatma komutu tespit edildi.') }
 
-    Write-Host ""
-    Write-Host "  ==========================================================================" -ForegroundColor Cyan
-    Write-Host ("   [BETIK ANALIZI] {0}" -f [IO.Path]::GetFileName($Path)) -ForegroundColor White
-    Write-Host "  ==========================================================================" -ForegroundColor Cyan
-    if ($threats.Count -eq 0) {
-        Write-Host "  [TEMIZ] Belirgin stealer veya zararli kod deseni bulunamadi." -ForegroundColor Green
-    } else {
-        foreach ($t in $threats) { Write-Host ("  [!] " + $t) -ForegroundColor Red }
+    if ($Json) {
+        return ([ordered]@{
+            Found       = $true
+            File        = [IO.Path]::GetFileName($Path)
+            Path        = $Path
+            Clean       = ($threats.Count -eq 0)
+            ThreatCount = $threats.Count
+            Threats     = @($threats)
+        } | ConvertTo-Json -Depth 4)
     }
-    Write-Host "  ==========================================================================" -ForegroundColor Cyan
-    Write-Host ""
+
+    Write-Host ''
+    Write-Host '  ==========================================================================' -ForegroundColor Cyan
+    Write-Host ("   [BETIK ANALIZI] {0}" -f [IO.Path]::GetFileName($Path)) -ForegroundColor White
+    Write-Host '  ==========================================================================' -ForegroundColor Cyan
+    if ($threats.Count -eq 0) {
+        Write-Host '  [TEMIZ] Belirgin stealer veya zararli kod deseni bulunamadi.' -ForegroundColor Green
+    } else {
+        foreach ($t in $threats) { Write-Host ('  [!] ' + $t) -ForegroundColor Red }
+    }
+    Write-Host '  ==========================================================================' -ForegroundColor Cyan
+    Write-Host ''
 }
 
 function global:safe-run     { betik-incele @args }
@@ -1839,7 +1994,7 @@ function global:wau {
 
 
 # --- BEGIN ARSENIK-CLI SYNC: SYSTEM ---
-# Source: arsenik-cli (local:0943795) via tools/Sync-KaanProfile.ps1
+# Source: arsenik-cli (local:e1512ee) via tools/Sync-KaanProfile.ps1
 function global:Initialize-ArsenikTheme {
     [CmdletBinding()]
     param()
@@ -2965,8 +3120,9 @@ public static class ArsenikDeElevateTokenLauncher {
     } finally {
         if ($proc) { $proc.Dispose() }
         foreach ($tf in @($cmdFile, $outFile, $errFile, $doneTmp, $doneFile)) {
-            if ([System.IO.File]::Exists($tf)) {
+            for ($rmTry = 0; $rmTry -lt 6 -and [System.IO.File]::Exists($tf); $rmTry++) {
                 Remove-Item -LiteralPath $tf -Force -ErrorAction SilentlyContinue
+                if ([System.IO.File]::Exists($tf)) { Start-Sleep -Milliseconds 40 }
             }
         }
     }
@@ -3844,16 +4000,18 @@ function global:sistem-saglik {
 
     $cv = $null
     try { $cv = Get-ItemProperty -LiteralPath 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion' -ErrorAction SilentlyContinue } catch { $null = $_ }
-    $buildStr = if ($cv) { "$($cv.CurrentBuildNumber).$($cv.UBR)" } else { [string][Environment]::OSVersion.Version.Build }
-    $dispVer = if ($cv -and $cv.DisplayVersion) { [string]$cv.DisplayVersion } else { '-' }
+    $cvBuild = if ($null -ne $cv -and $null -ne $cv.PSObject.Properties['CurrentBuildNumber']) { [string]$cv.CurrentBuildNumber } else { [string][Environment]::OSVersion.Version.Build }
+    $cvUbr = if ($null -ne $cv -and $null -ne $cv.PSObject.Properties['UBR'] -and $null -ne $cv.UBR) { [string]$cv.UBR } else { '' }
+    $buildStr = if (-not [string]::IsNullOrWhiteSpace($cvUbr)) { "$cvBuild.$cvUbr" } else { $cvBuild }
+    $dispVer = if ($null -ne $cv -and $null -ne $cv.PSObject.Properties['DisplayVersion'] -and $cv.DisplayVersion) { [string]$cv.DisplayVersion } else { '-' }
     $pendingReboot = (Test-Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\RebootPending') -or
                      (Test-Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\WindowsUpdate\Auto Update\RebootRequired')
 
     $firmwareType = if ($env:firmware_type) { [string]$env:firmware_type } else { 'Bilinmiyor' }
     $bootPartStyle = 'Bilinmiyor'
     try {
-        $bootDisk = Get-Disk -ErrorAction SilentlyContinue | Where-Object { $_.IsBoot -eq $true } | Select-Object -First 1
-        if ($bootDisk -and $bootDisk.PartitionStyle) { $bootPartStyle = [string]$bootDisk.PartitionStyle }
+        $bootDisk = Get-Disk -ErrorAction SilentlyContinue | Where-Object { $null -ne $_ -and $null -ne $_.PSObject.Properties['IsBoot'] -and $_.IsBoot -eq $true } | Select-Object -First 1
+        if ($null -ne $bootDisk -and $null -ne $bootDisk.PSObject.Properties['PartitionStyle'] -and $bootDisk.PartitionStyle) { $bootPartStyle = [string]$bootDisk.PartitionStyle }
     } catch { $null = $_ }
 
     $secureBoot = 'N/A'
@@ -3861,12 +4019,14 @@ function global:sistem-saglik {
     $tpmText = 'N/A'
     try {
         $tpm = Get-Tpm -ErrorAction SilentlyContinue
-        if ($tpm) { $tpmText = "Present=$($tpm.TpmPresent) Ready=$($tpm.TpmReady)" }
+        if ($null -ne $tpm -and $null -ne $tpm.PSObject.Properties['TpmPresent'] -and $null -ne $tpm.PSObject.Properties['TpmReady']) {
+            $tpmText = "Present=$($tpm.TpmPresent) Ready=$($tpm.TpmReady)"
+        }
     } catch { $null = $_ }
     $vtx = 'N/A'
     try {
         $cpu = Get-CimInstance -ClassName Win32_Processor -ErrorAction SilentlyContinue | Select-Object -First 1
-        if ($cpu) { $vtx = [string]$cpu.VirtualizationFirmwareEnabled }
+        if ($null -ne $cpu -and $null -ne $cpu.PSObject.Properties['VirtualizationFirmwareEnabled']) { $vtx = [string]$cpu.VirtualizationFirmwareEnabled }
     } catch { $null = $_ }
 
     $wslInstalled = $false
@@ -3879,12 +4039,13 @@ function global:sistem-saglik {
 
     $brokenWmicTasks = @()
     try {
-        $tasks = @(Get-ScheduledTask -ErrorAction SilentlyContinue | Where-Object { $_.State -ne 'Disabled' })
+        $tasks = @(Get-ScheduledTask -ErrorAction SilentlyContinue | Where-Object { $null -ne $_ -and $_.State -ne 'Disabled' })
         foreach ($tk in $tasks) {
             foreach ($act in @($tk.Actions)) {
-                $exec = if ($act.Execute) { [string]$act.Execute } else { '' }
-                $arg = if ($act.Arguments) { [string]$act.Arguments } else { '' }
-                if ($exec -match '(?i)(^|\\)wmic(\.exe)?$|CheckStatus\.bat$' -or $arg -match '(?i)CheckStatus\.bat') {
+                if ($null -eq $act) { continue }
+                $exec = if ($null -ne $act.PSObject.Properties['Execute'] -and $act.Execute) { [string]$act.Execute } else { '' }
+                $arg = if ($null -ne $act.PSObject.Properties['Arguments'] -and $act.Arguments) { [string]$act.Arguments } else { '' }
+                if ([regex]::IsMatch($exec, '(^|\\)wmic(\.exe)?$|CheckStatus\.bat$', 'IgnoreCase, CultureInvariant') -or [regex]::IsMatch($arg, 'CheckStatus\.bat', 'IgnoreCase, CultureInvariant')) {
                     $brokenWmicTasks += ($tk.TaskPath + $tk.TaskName)
                     break
                 }
@@ -3893,9 +4054,13 @@ function global:sistem-saglik {
     } catch { $null = $_ }
 
     $badPnp = @()
-    try { $badPnp = @(Get-PnpDevice -ErrorAction SilentlyContinue | Where-Object { $_.Status -ne 'OK' -and $_.Status -ne 'Unknown' }) } catch { $null = $_ }
+    try { $badPnp = @(Get-PnpDevice -ErrorAction SilentlyContinue | Where-Object { $null -ne $_ -and $_.Status -ne 'OK' -and $_.Status -ne 'Unknown' }) } catch { $null = $_ }
     $stoppedAuto = @()
-    try { $stoppedAuto = @(Get-CimInstance -ClassName Win32_Service -ErrorAction SilentlyContinue | Where-Object { $_.StartMode -eq 'Auto' -and $_.State -ne 'Running' -and $_.DelayedAutoStart -ne $true }) } catch { $null = $_ }
+    try {
+        $stoppedAuto = @(Get-CimInstance -ClassName Win32_Service -ErrorAction SilentlyContinue | Where-Object {
+            $null -ne $_ -and $_.StartMode -eq 'Auto' -and $_.State -ne 'Running' -and -not ($null -ne $_.PSObject.Properties['DelayedAutoStart'] -and $_.DelayedAutoStart -eq $true)
+        })
+    } catch { $null = $_ }
 
     $trimText = 'Bilinmiyor'
     try {
@@ -6965,192 +7130,276 @@ function global:dns-test { dnstest @args }
 function global:dnsleaktest {
     <#
     .SYNOPSIS
-        DNS recursor sızıntılarını, NextDNS DoH şifreleme durumunu ve aktif çözümleyicileri test eder.
+        DNS recursor sizintilarini, NextDNS DoH sifreleme durumunu ve aktif cozumleyicileri test eder (-Json destekli).
     #>
     [CmdletBinding()]
-    param()
+    param(
+        [switch]$Json,
+        [ValidateRange(1, 30)]
+        [int]$TimeoutSec = 4
+    )
 
-    Write-Host ""
-    Write-Host "  ==========================================================================" -ForegroundColor Cyan
-    Write-Host "   [DNSLEAK] DNS SIZINTI VE RECURSOR DENETIMI" -ForegroundColor White
-    Write-Host "  ==========================================================================" -ForegroundColor Cyan
-
-    # 1. Yerel Ag Bagdastiricisi DNS Yapilandirmasi
-    Write-Host "  * Ag bagdastiricisi DNS ayarlari inceleniyor..." -ForegroundColor DarkGray
-    try {
-        Get-DnsClientServerAddress -ErrorAction SilentlyContinue | Where-Object { $_.ServerAddresses.Count -gt 0 -and $_.InterfaceAlias -notmatch "Loopback|Default Switch" } | ForEach-Object {
-            $alias = $_.InterfaceAlias
-            $addrs = ($_.ServerAddresses | Where-Object { $_ -notmatch "^fec0:" -and $_ -notmatch "^fe80:" }) -join ", "
-            if ($addrs) {
-                Write-Host ("  | {0,-18} : {1}" -f $alias, $addrs) -ForegroundColor Gray
-            }
+    $getProp = {
+        param($Obj, [string]$Name, $Default = $null)
+        if ($null -eq $Obj) { return $Default }
+        if ($Obj -is [System.Collections.IDictionary]) {
+            if ($Obj.Contains($Name)) { return $Obj[$Name] }
+            return $Default
         }
-    } catch { Write-Verbose ("Ag bagdastiricisi DNS adresleri alinamadi: " + $_.Exception.Message) }
-
-    # 2. NextDNS Dogrudan Teshis & DoH Denetimi
-    Write-Host "`n  * NextDNS DoH / Sifreli DNS durumu teshis ediliyor..." -ForegroundColor DarkGray
-    $nextDnsInfo = $null
-    try {
-        $nextDnsInfo = Invoke-RestMethod -Uri "https://test.nextdns.io" -Headers @{ "Accept" = "application/json" } -TimeoutSec 4 -ErrorAction Stop
-    } catch {
-        try {
-            $resp = Invoke-WebRequest -Uri "https://test.nextdns.io" -UseBasicParsing -TimeoutSec 3 -ErrorAction Stop; try { $html = if ($resp) { $resp.Content } else { "" } } finally { if ($resp -is [IDisposable]) { $resp.Dispose() } }
-            $nextDnsMatch = [regex]::Match($html, 'https://([a-z0-9]+\.test\.nextdns\.io)/', [System.Text.RegularExpressions.RegexOptions]::IgnoreCase -bor [System.Text.RegularExpressions.RegexOptions]::CultureInvariant)
-            if ($nextDnsMatch.Success) {
-                $nextDnsInfo = Invoke-RestMethod -Uri $nextDnsMatch.Value -Headers @{ "Accept" = "application/json" } -TimeoutSec 3 -ErrorAction Stop
-            }
-        } catch { Write-Verbose ("NextDNS yedek teshis sorgusu basarisiz: " + $_.Exception.Message) }
+        $p = $Obj.PSObject.Properties[$Name]
+        if ($null -ne $p) { return $p.Value }
+        return $Default
     }
 
-    if ($nextDnsInfo -and $nextDnsInfo.status -eq "ok") {
-        $protoColor = if ($nextDnsInfo.protocol -in @("DOH", "DOT", "DOQ")) { [ConsoleColor]::Green } else { [ConsoleColor]::Yellow }
-        Write-Host ("  | NextDNS Durumu   : AKTIF ({0})" -f $nextDnsInfo.server) -ForegroundColor Green
-        Write-Host ("  | Sifreli Protokol : {0}" -f $nextDnsInfo.protocol) -ForegroundColor $protoColor
-        if ($nextDnsInfo.profile) {
-            Write-Host ("  | Profil Kimligi   : {0}" -f $nextDnsInfo.profile) -ForegroundColor Cyan
+    $tryAddIp = {
+        param([System.Collections.Generic.HashSet[string]]$Set, [string]$Candidate)
+        if ([string]::IsNullOrWhiteSpace($Candidate)) { return }
+        $trimmed = $Candidate.Trim().Trim('"')
+        $parsedIp = $null
+        if ([System.Net.IPAddress]::TryParse($trimmed, [ref]$parsedIp)) {
+            $null = $Set.Add($parsedIp.IPAddressToString)
         }
-    } else {
-        Write-Host "  | NextDNS Durumu   : Dogrudan bagli degil veya standart DNS aktif." -ForegroundColor Yellow
+    }
+
+    if (-not $Json) {
+        Write-Host ''
+        Write-Host '  ==========================================================================' -ForegroundColor Cyan
+        Write-Host '   [DNSLEAK] DNS SIZINTI VE RECURSOR DENETIMI' -ForegroundColor White
+        Write-Host '  ==========================================================================' -ForegroundColor Cyan
+        Write-Host '  * Ag bagdastiricisi DNS ayarlari inceleniyor...' -ForegroundColor DarkGray
+    }
+
+    # 1. Yerel Ag Bagdastiricisi DNS Yapilandirmasi
+    $adapterDns = [System.Collections.Generic.List[object]]::new()
+    try {
+        foreach ($nicDns in @(Get-DnsClientServerAddress -ErrorAction SilentlyContinue)) {
+            if ($null -eq $nicDns) { continue }
+            $alias = [string](& $getProp $nicDns 'InterfaceAlias' '')
+            if ([string]::IsNullOrWhiteSpace($alias) -or [regex]::IsMatch($alias, 'Loopback|Default Switch', 'IgnoreCase, CultureInvariant')) { continue }
+            $rawServers = @(& $getProp $nicDns 'ServerAddresses' @())
+            $filteredServers = @($rawServers | Where-Object { $_ -and ([string]$_ -notmatch '^fec0:') -and ([string]$_ -notmatch '^fe80:') })
+            if ($filteredServers.Count -gt 0) {
+                $adapterDns.Add([pscustomobject]@{ Interface = $alias; Servers = $filteredServers })
+                if (-not $Json) {
+                    Write-Host ("  | {0,-18} : {1}" -f $alias, ($filteredServers -join ', ')) -ForegroundColor Gray
+                }
+            }
+        }
+    } catch { Write-Verbose ('Ag bagdastiricisi DNS adresleri alinamadi: ' + $_.Exception.Message) }
+
+    # 2. NextDNS Dogrudan Teshis & DoH Denetimi
+    if (-not $Json) {
+        Write-Host "`n  * NextDNS DoH / Sifreli DNS durumu teshis ediliyor..." -ForegroundColor DarkGray
+    }
+    $nextDnsInfo = $null
+    try {
+        $nextDnsInfo = Invoke-RestMethod -Uri 'https://test.nextdns.io' -Headers @{ 'Accept' = 'application/json' } -TimeoutSec $TimeoutSec -ErrorAction Stop
+    } catch {
+        try {
+            $resp = Invoke-WebRequest -Uri 'https://test.nextdns.io' -UseBasicParsing -TimeoutSec ([math]::Min($TimeoutSec, 4)) -ErrorAction Stop
+            try { $html = if ($resp) { [string]$resp.Content } else { '' } } finally { if ($resp -is [IDisposable]) { $resp.Dispose() } }
+            $nextDnsMatch = [regex]::Match($html, 'https://([a-z0-9]+\.test\.nextdns\.io)/', [System.Text.RegularExpressions.RegexOptions]::IgnoreCase -bor [System.Text.RegularExpressions.RegexOptions]::CultureInvariant)
+            if ($nextDnsMatch.Success) {
+                $nextDnsInfo = Invoke-RestMethod -Uri $nextDnsMatch.Value -Headers @{ 'Accept' = 'application/json' } -TimeoutSec ([math]::Min($TimeoutSec, 4)) -ErrorAction Stop
+            }
+        } catch { Write-Verbose ('NextDNS yedek teshis sorgusu basarisiz: ' + $_.Exception.Message) }
+    }
+
+    $ndStatus   = [string](& $getProp $nextDnsInfo 'status' '')
+    $ndServer   = [string](& $getProp $nextDnsInfo 'server' '')
+    $ndProtocol = [string](& $getProp $nextDnsInfo 'protocol' '')
+    $ndProfile  = [string](& $getProp $nextDnsInfo 'profile' '')
+    $nextDnsActive = ([string]::Equals($ndStatus, 'ok', [StringComparison]::OrdinalIgnoreCase))
+
+    if (-not $Json) {
+        if ($nextDnsActive) {
+            $protoColor = if ($ndProtocol -in @('DOH', 'DOT', 'DOQ')) { [ConsoleColor]::Green } else { [ConsoleColor]::Yellow }
+            Write-Host ("  | NextDNS Durumu   : AKTIF ({0})" -f $(if ($ndServer) { $ndServer } else { '--' })) -ForegroundColor Green
+            Write-Host ("  | Sifreli Protokol : {0}" -f $(if ($ndProtocol) { $ndProtocol } else { '--' })) -ForegroundColor $protoColor
+            if (-not [string]::IsNullOrWhiteSpace($ndProfile)) {
+                Write-Host ("  | Profil Kimligi   : {0}" -f $ndProfile) -ForegroundColor Cyan
+            }
+        } else {
+            Write-Host '  | NextDNS Durumu   : Dogrudan bagli degil veya standart DNS aktif.' -ForegroundColor Yellow
+        }
+        Write-Host "`n  * Canli DNS recursor sunucu sizinti sondalari calistiriliyor..." -ForegroundColor DarkGray
     }
 
     # 3. Canli Recursor Sizinti Sondalari (Akamai & Google Global Anycast Probes)
-    Write-Host "`n  * Canli DNS recursor sunucu sizinti sondalari calistiriliyor..." -ForegroundColor DarkGray
-    $uniqueIps = [System.Collections.Generic.HashSet[string]]::new()
+    $uniqueIps = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
 
-    # Sonda 1: Google Authoritative Resolver Probe (edns0-client-subnet / ecs satirlari haric tutulur; aksi halde istemcinin kendi WAN IP'si recursor sanilir)
+    # Sonda 1: Google Authoritative Resolver Probe (IPv4 & IPv6)
     try {
-        $probeGoogle = Resolve-DnsName -Name "o-o.myaddr.l.google.com" -Type TXT -ErrorAction Stop | Select-Object -ExpandProperty Strings
-        foreach ($s in $probeGoogle) {
-            if ($s -match "client-subnet" -or $s -match "ecs") { continue }
-            if ($s -match "^([0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3})$") {
-                $uniqueIps.Add($Matches[1]) | Out-Null
+        foreach ($rec in @(Resolve-DnsName -Name 'o-o.myaddr.l.google.com' -Type TXT -ErrorAction Stop)) {
+            foreach ($s in @(& $getProp $rec 'Strings' @())) {
+                $strVal = [string]$s
+                if ([regex]::IsMatch($strVal, 'client-subnet|ecs', 'IgnoreCase, CultureInvariant')) { continue }
+                & $tryAddIp $uniqueIps $strVal
             }
         }
-    } catch { Write-Verbose ("Google DNS sizinti sondasi basarisiz: " + $_.Exception.Message) }
+    } catch { Write-Verbose ('Google DNS sizinti sondasi basarisiz: ' + $_.Exception.Message) }
 
-    # Sonda 2: Akamai Authoritative Resolver Probe
+    # Sonda 2: Akamai Authoritative Resolver Probe (IPv4 & IPv6)
     try {
-        $probeAkamai = Resolve-DnsName -Name "whoami.ds.akahelp.net" -Type TXT -ErrorAction Stop | Select-Object -ExpandProperty Strings
-        for ($i = 0; $i -lt $probeAkamai.Count; $i++) {
-            if ($probeAkamai[$i] -eq "ns" -and ($i + 1) -lt $probeAkamai.Count) {
-                $nsIp = $probeAkamai[$i + 1]
-                if ($nsIp -match "^[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}$") {
-                    $uniqueIps.Add($nsIp) | Out-Null
-                }
+        $akamaiStrings = [System.Collections.Generic.List[string]]::new()
+        foreach ($rec in @(Resolve-DnsName -Name 'whoami.ds.akahelp.net' -Type TXT -ErrorAction Stop)) {
+            foreach ($s in @(& $getProp $rec 'Strings' @())) { $akamaiStrings.Add([string]$s) }
+        }
+        for ($i = 0; $i -lt $akamaiStrings.Count; $i++) {
+            if ([string]::Equals($akamaiStrings[$i], 'ns', [StringComparison]::OrdinalIgnoreCase) -and ($i + 1) -lt $akamaiStrings.Count) {
+                & $tryAddIp $uniqueIps $akamaiStrings[$i + 1]
             }
         }
-    } catch { Write-Verbose ("Akamai DNS sizinti sondasi basarisiz: " + $_.Exception.Message) }
+    } catch { Write-Verbose ('Akamai DNS sizinti sondasi basarisiz: ' + $_.Exception.Message) }
 
-    # Sonda 3: Hizli dnsleaktest.com (2 sn sessiz deneme)
+    # Sonda 3: Hizli dnsleaktest.com + bash.ws yedegi
     try {
-        $testId = [System.Guid]::NewGuid().ToString("N")
+        $testId = [System.Guid]::NewGuid().ToString('N')
         $body = @{ identifiers = @($testId) } | ConvertTo-Json -Compress -Depth 4
-        $init = Invoke-RestMethod -Uri "https://www.dnsleaktest.com/api/v1/identifiers" -Method Post -Body $body -ContentType "application/json" -TimeoutSec 2 -ErrorAction Stop
+        $init = Invoke-RestMethod -Uri 'https://www.dnsleaktest.com/api/v1/identifiers' -Method Post -Body $body -ContentType 'application/json' -TimeoutSec ([math]::Min($TimeoutSec, 3)) -ErrorAction Stop
         if ($init) {
-            $null = [System.Net.Dns]::GetHostAddresses("$testId.test.dnsleaktest.com")
+            try { $null = [System.Net.Dns]::GetHostAddresses("$testId.test.dnsleaktest.com") } catch { $null = $_ }
             $qBody = @{ queries = @($testId) } | ConvertTo-Json -Compress -Depth 4
-            $leakRes = Invoke-RestMethod -Uri "https://www.dnsleaktest.com/api/v1/servers-for-result" -Method Post -Body $qBody -ContentType "application/json" -TimeoutSec 3 -ErrorAction Stop
-            if ($leakRes) {
-                foreach ($srv in $leakRes) {
-                    if ($srv.ip_address) { $uniqueIps.Add([string]$srv.ip_address) | Out-Null }
-                }
+            $leakRes = Invoke-RestMethod -Uri 'https://www.dnsleaktest.com/api/v1/servers-for-result' -Method Post -Body $qBody -ContentType 'application/json' -TimeoutSec $TimeoutSec -ErrorAction Stop
+            foreach ($srv in @($leakRes)) {
+                & $tryAddIp $uniqueIps ([string](& $getProp $srv 'ip_address' ''))
             }
         }
     } catch {
-        # Failover Sonda 3B: bash.ws DNS Leak API (macvk/dnsleaktest)
         try {
-            $bashId = (Invoke-RestMethod -Uri "https://bash.ws/id" -TimeoutSec 4).Trim()
-            if ($bashId) {
-                1..6 | ForEach-Object { try { $null = [System.Net.Dns]::GetHostAddresses("$($_).$bashId.bash.ws") } catch { Write-Verbose ("bash.ws DNS sondasi cozumlenemedi: " + $_.Exception.Message) } }
+            $bashRaw = Invoke-RestMethod -Uri 'https://bash.ws/id' -TimeoutSec $TimeoutSec -ErrorAction Stop
+            $bashId = if ($null -ne $bashRaw) { ([string]$bashRaw).Trim() } else { '' }
+            if (-not [string]::IsNullOrWhiteSpace($bashId)) {
+                1..6 | ForEach-Object { try { $null = [System.Net.Dns]::GetHostAddresses("$($_).$bashId.bash.ws") } catch { Write-Verbose ('bash.ws DNS sondasi cozumlenemedi: ' + $_.Exception.Message) } }
                 Start-Sleep -Milliseconds 300
-                $bashData = Invoke-RestMethod -Uri "https://bash.ws/dnsleak/test/${bashId}?json" -TimeoutSec 5
-                foreach ($item in $bashData) {
-                    if ($item.type -eq 'dns' -and $item.ip) { $uniqueIps.Add([string]$item.ip) | Out-Null }
+                $bashData = Invoke-RestMethod -Uri "https://bash.ws/dnsleak/test/${bashId}?json" -TimeoutSec ([math]::Max($TimeoutSec, 5)) -ErrorAction Stop
+                foreach ($item in @($bashData)) {
+                    $iType = [string](& $getProp $item 'type' '')
+                    $iIp   = [string](& $getProp $item 'ip' '')
+                    if ([string]::Equals($iType, 'dns', [StringComparison]::OrdinalIgnoreCase)) {
+                        & $tryAddIp $uniqueIps $iIp
+                    }
                 }
             }
-        } catch { Write-Verbose ("bash.ws DNS sizinti testi basarisiz: " + $_.Exception.Message) }
+        } catch { Write-Verbose ('bash.ws DNS sizinti testi basarisiz: ' + $_.Exception.Message) }
     }
 
     if ($uniqueIps.Count -eq 0) {
-        Write-Host "  [UYARI] Recursor sunucu sorgulanamadi; internet baglantinizi denetleyin." -ForegroundColor Yellow
-        Write-Host "  ==========================================================================" -ForegroundColor Cyan
-        Write-Host ""
+        if ($Json) {
+            return ([ordered]@{
+                AdapterDns       = @($adapterDns)
+                NextDns          = [ordered]@{ Active = $nextDnsActive; Server = $ndServer; Protocol = $ndProtocol; Profile = $ndProfile }
+                Recursors        = @()
+                LeakDetected     = $false
+                KnownPublicCount = 0
+                TotalRecursors   = 0
+                Verdict          = 'UNREACHABLE'
+            } | ConvertTo-Json -Depth 5)
+        }
+        Write-Host '  [UYARI] Recursor sunucu sorgulanamadi; internet baglantinizi denetleyin.' -ForegroundColor Yellow
+        Write-Host '  ==========================================================================' -ForegroundColor Cyan
+        Write-Host ''
         return
     }
 
-    Write-Host ""
-    Write-Host ("  {0,-18} {1,-30} {2}" -f "RECURSOR IP", "HOSTNAME (PTR)", "SAGLAYICI / DURUM") -ForegroundColor Gray
-    Write-Host "  --------------------------------------------------------------------------" -ForegroundColor DarkGray
+    if (-not $Json) {
+        Write-Host ''
+        Write-Host ("  {0,-24} {1,-30} {2}" -f 'RECURSOR IP', 'HOSTNAME (PTR)', 'SAGLAYICI / DURUM') -ForegroundColor Gray
+        Write-Host '  --------------------------------------------------------------------------' -ForegroundColor DarkGray
+    }
 
     $leakDetected = $false
     $knownSecureCount = 0
+    $recursorRows = [System.Collections.Generic.List[object]]::new()
 
     foreach ($ip in $uniqueIps) {
-        $ptr = try { [System.Net.Dns]::GetHostEntry($ip).HostName } catch { "PTR Kaydi Yok" }
-        $provider = "Bilinmeyen Cozumleyici"
+        $ptr = try { [System.Net.Dns]::GetHostEntry($ip).HostName } catch { 'PTR Kaydi Yok' }
+        $provider = 'Bilinmeyen Cozumleyici'
         $statusColor = [ConsoleColor]::White
+        $classification = 'Unknown'
 
-        # DIKKAT: buraya "$nextDnsInfo.status -eq 'ok'" gibi IP'DEN BAGIMSIZ bir kosul
-        # EKLEME. Oyle bir kosul listedeki HER cozumleyiciyi -- gercek bir ISS
-        # recursor'unu bile -- NextDNS sayar. Olculdu: NextDNS aktifken
-        # dns.ttnet.com.tr ve ns1.superonline.net dahil 3/3 girdi "NextDNS" olarak
-        # siniflandi, knownSecureCount=3/3, leakDetected=False ve ekrana
-        # "[GUVENLI / SIZINTI YOK]" yazildi -- yani GERCEK bir sizinti gizlendi.
         # Siniflandirma YALNIZCA bu girdinin kendi IP'sine / PTR'sine bakmalidir.
-        if ($ptr -like "*nextdns*" -or $ip -in @("45.90.28.0", "45.90.30.0", "45.11.106.155")) {
-            $provider = "NextDNS Anycast Resolver"
+        if ($ptr -like '*nextdns*' -or $ip -in @('45.90.28.0', '45.90.30.0', '45.11.106.155') -or $ip.StartsWith('2a07:a8c0:', [StringComparison]::OrdinalIgnoreCase) -or $ip.StartsWith('2a07:a8c1:', [StringComparison]::OrdinalIgnoreCase)) {
+            $provider = 'NextDNS Anycast Resolver'
             $statusColor = [ConsoleColor]::Green
+            $classification = 'PublicTrusted'
             $knownSecureCount++
-        } elseif ($ptr -like "*cloudflare*" -or $ptr -like "*one.one*" -or $ip -in @("1.1.1.1", "1.0.0.1")) {
-            $provider = "Cloudflare DNS Resolver"
+        } elseif ($ptr -like '*cloudflare*' -or $ptr -like '*one.one*' -or $ip -in @('1.1.1.1', '1.0.0.1') -or $ip.StartsWith('2606:4700:', [StringComparison]::OrdinalIgnoreCase)) {
+            $provider = 'Cloudflare DNS Resolver'
             $statusColor = [ConsoleColor]::Green
+            $classification = 'PublicTrusted'
             $knownSecureCount++
-        } elseif ($ptr -like "*google*" -or $ip -in @("8.8.8.8", "8.8.4.4")) {
-            $provider = "Google Public DNS"
+        } elseif ($ptr -like '*google*' -or $ip -in @('8.8.8.8', '8.8.4.4') -or $ip.StartsWith('2001:4860:4860:', [StringComparison]::OrdinalIgnoreCase)) {
+            $provider = 'Google Public DNS'
             $statusColor = [ConsoleColor]::Cyan
+            $classification = 'PublicTrusted'
             $knownSecureCount++
-        } elseif ($ptr -like "*quad9*" -or $ip -in @("9.9.9.9", "149.112.112.112")) {
-            $provider = "Quad9 Secure DNS"
+        } elseif ($ptr -like '*quad9*' -or $ip -in @('9.9.9.9', '149.112.112.112') -or $ip.StartsWith('2620:fe:', [StringComparison]::OrdinalIgnoreCase)) {
+            $provider = 'Quad9 Secure DNS'
             $statusColor = [ConsoleColor]::Green
+            $classification = 'PublicTrusted'
             $knownSecureCount++
-        } elseif ([regex]::IsMatch([string]$ptr, "ttnet|turktelekom|superonline|vodafone|turknet|sol\.net|kablonet", 'IgnoreCase, CultureInvariant')) {
-            $provider = "YEREL ISS COZUMLEYICISI (SIZINTI)"
+        } elseif ([regex]::IsMatch([string]$ptr, 'ttnet|turktelekom|superonline|vodafone|turknet|sol\.net|kablonet', 'IgnoreCase, CultureInvariant')) {
+            $provider = 'YEREL ISS COZUMLEYICISI (SIZINTI)'
             $statusColor = [ConsoleColor]::Red
+            $classification = 'IspLeak'
             $leakDetected = $true
         } else {
             try {
-                $ipMeta = Invoke-RestMethod -Uri "https://ipinfo.io/$ip/json" -TimeoutSec 3 -ErrorAction Stop
-                if ($ipMeta -and $ipMeta.org) {
-                    $locTag = if ($ipMeta.city) { " ($($ipMeta.city), $($ipMeta.country))" } else { '' }
-                    $provider = "{0}{1}" -f $ipMeta.org, $locTag
+                $ipMeta = Invoke-RestMethod -Uri "https://ipinfo.io/$ip/json" -TimeoutSec ([math]::Min($TimeoutSec, 3)) -ErrorAction Stop
+                $metaOrg = [string](& $getProp $ipMeta 'org' '')
+                $metaCity = [string](& $getProp $ipMeta 'city' '')
+                $metaCountry = [string](& $getProp $ipMeta 'country' '')
+                if (-not [string]::IsNullOrWhiteSpace($metaOrg)) {
+                    $locTag = if (-not [string]::IsNullOrWhiteSpace($metaCity)) { " ($metaCity, $metaCountry)" } else { '' }
+                    $provider = "{0}{1}" -f $metaOrg, $locTag
                     $statusColor = [ConsoleColor]::Cyan
                 }
             } catch { $null = $_ }
         }
 
-        Write-Host ("  {0,-18} {1,-30} {2}" -f $ip, $ptr, $provider) -ForegroundColor $statusColor
+        $recursorRows.Add([pscustomobject]@{
+            IP             = $ip
+            PTR            = $ptr
+            Provider       = $provider
+            Classification = $classification
+        })
+        if (-not $Json) {
+            Write-Host ("  {0,-24} {1,-30} {2}" -f $ip, $ptr, $provider) -ForegroundColor $statusColor
+        }
     }
 
-    Write-Host "  --------------------------------------------------------------------------" -ForegroundColor DarkGray
+    $verdict = if ($leakDetected) { 'ISP_LEAK' } elseif ($knownSecureCount -eq $uniqueIps.Count) { 'NO_ISP_LEAK' } else { 'MIXED_OR_UNKNOWN' }
+
+    if ($Json) {
+        return ([ordered]@{
+            AdapterDns       = @($adapterDns)
+            NextDns          = [ordered]@{ Active = $nextDnsActive; Server = $ndServer; Protocol = $ndProtocol; Profile = $ndProfile }
+            Recursors        = @($recursorRows)
+            LeakDetected     = [bool]$leakDetected
+            KnownPublicCount = $knownSecureCount
+            TotalRecursors   = $uniqueIps.Count
+            Verdict          = $verdict
+        } | ConvertTo-Json -Depth 5)
+    }
+
+    Write-Host '  --------------------------------------------------------------------------' -ForegroundColor DarkGray
 
     if ($leakDetected) {
-        Write-Host "  [KRITIK SIZINTI] Yerel ISS recursor sunuculari tespit edildi! DNS sorgulariniz servis saglayiciniz tarafindan izlenebilir." -ForegroundColor Red
+        Write-Host '  [KRITIK SIZINTI] Yerel ISS recursor sunuculari tespit edildi! DNS sorgulariniz servis saglayiciniz tarafindan izlenebilir.' -ForegroundColor Red
     } elseif ($knownSecureCount -eq $uniqueIps.Count) {
-        # "sifreli" DEME: bu sonda sifrelemeyi HIC olcmez, yalnizca recursor'un KIM
-        # oldugunu tespit eder. Sifreleme bilgisi sadece NextDNS teshisi yanit
-        # verdiyse (protocol alani) bilinir; onun disinda iddia edilemez.
         Write-Host ("  [ISS SIZINTISI YOK] Tespit edilen {0} recursor'un tamami taninan genel cozumleyici; yerel ISS sunucusu gorulmedi." -f $uniqueIps.Count) -ForegroundColor Green
-        if ($nextDnsInfo -and $nextDnsInfo.protocol) {
-            Write-Host ("  [BILGI] NextDNS teshisine gore aktif protokol: {0} (yalnizca bu bacak icin olculdu)." -f $nextDnsInfo.protocol) -ForegroundColor DarkGray
+        if ($nextDnsActive -and -not [string]::IsNullOrWhiteSpace($ndProtocol)) {
+            Write-Host ("  [BILGI] NextDNS teshisine gore aktif protokol: {0} (yalnizca bu bacak icin olculdu)." -f $ndProtocol) -ForegroundColor DarkGray
         } else {
-            Write-Host "  [BILGI] Sifreleme durumu bu sondayla OLCULMEDI." -ForegroundColor DarkGray
+            Write-Host '  [BILGI] Sifreleme durumu bu sondayla OLCULMEDI.' -ForegroundColor DarkGray
         }
     } else {
         Write-Host ("  [BILGI] {0} adet recursor sunucu tespit edildi." -f $uniqueIps.Count) -ForegroundColor Yellow
     }
 
-    Write-Host "  ==========================================================================" -ForegroundColor Cyan
-    Write-Host ""
+    Write-Host '  ==========================================================================' -ForegroundColor Cyan
+    Write-Host ''
 }
 
 function global:dnsleak { dnsleaktest @args }
@@ -7222,44 +7471,101 @@ function global:oyunping { pingzero @args }
 function global:portlar {
     <#
     .SYNOPSIS
-        Acik dinleme portlarini ve surecleri listeler. Opsiyonel -Filter ile port veya surec adini filtreler.
+        Acik dinleme portlarini ve surecleri listeler. -Filter, -PublicOnly ve -Json destekler.
     #>
     [CmdletBinding()]
     param(
         [Parameter(Position = 0)]
-        [string]$Filter = ''
-    )
-    Write-Host ""
-    Write-Host "  ==========================================================================" -ForegroundColor Yellow
-    Write-Host "   [PORTLAR] ACIK AG DINLEME PORTLARI & SUREC TABLOSU" -ForegroundColor White
-    Write-Host "  ==========================================================================" -ForegroundColor Yellow
+        [string]$Filter = '',
 
-    $procMap = @{}
-    Get-Process -ErrorAction SilentlyContinue | ForEach-Object { $procMap[$_.Id] = $_.ProcessName }
+        [switch]$PublicOnly,
+
+        [switch]$Json
+    )
+
+    $procNameMap = @{}
+    $procPathMap = @{}
+    foreach ($proc in @(Get-Process -ErrorAction SilentlyContinue)) {
+        if ($null -eq $proc) { continue }
+        $pidKey = [int]$proc.Id
+        $procNameMap[$pidKey] = [string]$proc.ProcessName
+        $procPath = ''
+        if ($null -ne $proc.PSObject.Properties['Path']) {
+            try { $procPath = [string]$proc.Path } catch { $procPath = '' }
+        }
+        if (-not [string]::IsNullOrWhiteSpace($procPath)) {
+            $procPathMap[$pidKey] = $procPath
+        }
+    }
 
     $listeners = [System.Collections.Generic.List[object]]::new()
     if (Get-Command Get-NetTCPConnection -ErrorAction SilentlyContinue) {
-        Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue | ForEach-Object {
-            $pName = if ($procMap.ContainsKey([int]$_.OwningProcess)) { $procMap[[int]$_.OwningProcess] } else { "Bilinmiyor" }
-            $scope = if ($_.LocalAddress -in @("127.0.0.1", "::1")) { "Yerel (Localhost)" } else { "TUM AG (Disa Acik)" }
-            $listeners.Add([pscustomobject]@{ Proto = "TCP"; Port = [int]$_.LocalPort; Address = $_.LocalAddress; PID = $_.OwningProcess; Process = $pName; Scope = $scope })
+        foreach ($conn in @(Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue)) {
+            if ($null -eq $conn) { continue }
+            $owningPid = [int]$conn.OwningProcess
+            $localAddr = [string]$conn.LocalAddress
+            $pName = if ($procNameMap.ContainsKey($owningPid)) { $procNameMap[$owningPid] } else { 'Bilinmiyor' }
+            $pPath = if ($procPathMap.ContainsKey($owningPid)) { $procPathMap[$owningPid] } else { '' }
+            $isLocal = ($localAddr -in @('127.0.0.1', '::1'))
+            $scope = if ($isLocal) { 'Yerel (Localhost)' } else { 'TUM AG (Disa Acik)' }
+            $listeners.Add([pscustomobject]@{
+                Proto    = 'TCP'
+                Port     = [int]$conn.LocalPort
+                Address  = $localAddr
+                PID      = $owningPid
+                Process  = $pName
+                Path     = $pPath
+                IsPublic = (-not $isLocal)
+                Scope    = $scope
+            })
         }
     }
-    $sorted = @($listeners | Sort-Object Port)
+
+    $sorted = @($listeners | Sort-Object Port, Address, PID)
+    if ($PublicOnly) {
+        $sorted = @($sorted | Where-Object { $_.IsPublic })
+    }
     if (-not [string]::IsNullOrWhiteSpace($Filter)) {
         $f = $Filter.Trim().ToLowerInvariant()
-        $sorted = @($sorted | Where-Object { ("$($_.Port)" -like "*$f*") -or ($_.Process.ToLowerInvariant() -like "*$f*") })
+        $sorted = @($sorted | Where-Object {
+            ("$($_.Port)" -like "*$f*") -or
+            ($_.Process.ToLowerInvariant() -like "*$f*") -or
+            ($_.Address.ToLowerInvariant() -like "*$f*")
+        })
     }
-    Write-Host ("  {0,-5} {1,-7} {2,-18} {3,-8} {4,-22} {5}" -f "PROTO", "PORT", "YEREL ADRES", "PID", "ISLEM", "KAPSAM") -ForegroundColor Gray
-    Write-Host "  --------------------------------------------------------------------------" -ForegroundColor DarkGray
+
+    if ($Json) {
+        return ([ordered]@{
+            Count      = $sorted.Count
+            Filter     = $Filter
+            PublicOnly = [bool]$PublicOnly
+            Listeners  = @($sorted)
+        } | ConvertTo-Json -Depth 4)
+    }
+
+    Write-Host ''
+    Write-Host '  ==========================================================================' -ForegroundColor Yellow
+    Write-Host '   [PORTLAR] ACIK AG DINLEME PORTLARI & SUREC TABLOSU' -ForegroundColor White
+    Write-Host '  ==========================================================================' -ForegroundColor Yellow
+    if ($sorted.Count -eq 0) {
+        Write-Host '  Eslesen dinleyen TCP portu bulunamadi.' -ForegroundColor DarkGray
+        Write-Host '  ==========================================================================' -ForegroundColor Yellow
+        Write-Host ''
+        return
+    }
+    Write-Host ("  {0,-5} {1,-7} {2,-20} {3,-8} {4,-22} {5}" -f 'PROTO', 'PORT', 'YEREL ADRES', 'PID', 'ISLEM', 'KAPSAM') -ForegroundColor Gray
+    Write-Host '  --------------------------------------------------------------------------' -ForegroundColor DarkGray
     foreach ($item in $sorted) {
-        $color = if ($item.Scope -like "*TUM AG*") { [ConsoleColor]::Yellow } else { [ConsoleColor]::Green }
-        Write-Host ("  {0,-5} {1,-7} {2,-18} {3,-8} {4,-22} {5}" -f $item.Proto, $item.Port, $item.Address, $item.PID, $item.Process, $item.Scope) -ForegroundColor $color
+        $color = if ($item.IsPublic) { [ConsoleColor]::Yellow } else { [ConsoleColor]::Green }
+        $addrDisp = if ($item.Address.Length -gt 20) { $item.Address.Substring(0, 17) + '...' } else { $item.Address }
+        $procDisp = if ($item.Process.Length -gt 22) { $item.Process.Substring(0, 19) + '...' } else { $item.Process }
+        Write-Host ("  {0,-5} {1,-7} {2,-20} {3,-8} {4,-22} {5}" -f $item.Proto, $item.Port, $addrDisp, $item.PID, $procDisp, $item.Scope) -ForegroundColor $color
     }
-    Write-Host "  --------------------------------------------------------------------------" -ForegroundColor DarkGray
-    Write-Host ("  Toplam Dinleyici: {0}  (Kapat: killport <port>)" -f $sorted.Count) -ForegroundColor Cyan
-    Write-Host "  ==========================================================================" -ForegroundColor Yellow
-    Write-Host ""
+    $pubCount = @($sorted | Where-Object { $_.IsPublic }).Count
+    Write-Host '  --------------------------------------------------------------------------' -ForegroundColor DarkGray
+    Write-Host ("  Toplam Dinleyici: {0} (Disa Acik: {1})  |  Kapat: killport <port>" -f $sorted.Count, $pubCount) -ForegroundColor Cyan
+    Write-Host '  ==========================================================================' -ForegroundColor Yellow
+    Write-Host ''
 }
 
 function global:suphe        { portlar @args }
@@ -7270,7 +7576,7 @@ function global:acik-portlar { portlar @args }
 
 # Port ve Ag Araclar (findport / killport / flushdns / myip)
 function global:killport {
-    [CmdletBinding()]
+    [CmdletBinding(SupportsShouldProcess = $true)]
     param(
         # Tab: yalniz BU oturumun sureclerinin dinledigi portlar. killport sahibini sormadan zorla
         # sonlandirir; 135 (RpcSs), lsass ya da wininit portlarini onermek bir Enter ile sistemi
@@ -7284,13 +7590,25 @@ function global:killport {
         Write-Host "  Port $Port uzerinde dinleyen aktif surec bulunamadi." -ForegroundColor Green
         return
     }
-    $conns | ForEach-Object {
-        $procId = [int]$_.OwningProcess
-        if ($procId -gt 4) {
-            Stop-Process -Id $procId -Force -ErrorAction SilentlyContinue
-            Write-Host ("  [OK] Port {0} kullanan PID {1} sonlandirildi." -f $Port, $procId) -ForegroundColor Green
-        } else {
-            Write-Warning "Sistem cekirdek islemi (PID <= 4) korunuyor, sonlandirilamaz."
+    $handledPids = [System.Collections.Generic.HashSet[int]]::new()
+    foreach ($conn in $conns) {
+        if ($null -eq $conn) { continue }
+        $procId = [int]$conn.OwningProcess
+        if (-not $handledPids.Add($procId)) { continue }
+        if ($procId -le 4) {
+            Write-Warning 'Sistem cekirdek islemi (PID <= 4) korunuyor, sonlandirilamaz.'
+            continue
+        }
+        $procObj = Get-Process -Id $procId -ErrorAction SilentlyContinue
+        $procName = if ($null -ne $procObj) { [string]$procObj.ProcessName } else { 'Bilinmiyor' }
+        if (-not $PSCmdlet.ShouldProcess("PID $procId ($procName) / Port $Port", 'Stop-Process')) {
+            continue
+        }
+        try {
+            Stop-Process -Id $procId -Force -ErrorAction Stop
+            Write-Host ("  [OK] Port {0} kullanan PID {1} ({2}) sonlandirildi." -f $Port, $procId, $procName) -ForegroundColor Green
+        } catch {
+            Write-Warning ("Port {0} kullanan PID {1} ({2}) sonlandirilamadi: {3}" -f $Port, $procId, $procName, $_.Exception.Message)
         }
     }
 }
@@ -7302,19 +7620,59 @@ function global:findport {
         [Parameter(Mandatory = $true, Position = 0, ValueFromPipeline = $true, ValueFromPipelineByPropertyName = $true)]
         [Alias('LocalPort')]
         [ArgumentCompleter({ param($commandName, $parameterName, $wordToComplete) $null = $commandName, $parameterName; Get-KaanProfileListeningPort -WordToComplete $wordToComplete })]
-        [int]$Port
+        [int]$Port,
+
+        [switch]$Json
     )
     begin {
         # Get-NetTCPConnection | findport ayni portu IPv4 ve IPv6 icin ayri ayri getirir; her port bir kez sorgulanir
         $seenPorts = New-Object 'System.Collections.Generic.HashSet[int]'
+        $jsonRows = [System.Collections.Generic.List[object]]::new()
     }
     process {
         if (-not $seenPorts.Add($Port)) { return }
         $conns = @(Get-NetTCPConnection -LocalPort $Port -ErrorAction SilentlyContinue)
-        if ($conns.Count -eq 0) { Write-Host "  Port $Port uzerinde dinleyen surec yok." -ForegroundColor Green; return }
+        if ($conns.Count -eq 0) {
+            if (-not $Json) { Write-Host "  Port $Port uzerinde dinleyen surec yok." -ForegroundColor Green }
+            return
+        }
+        $seenEntries = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
         foreach ($c in $conns) {
-            $p = Get-Process -Id $c.OwningProcess -ErrorAction SilentlyContinue
-            Write-Host ("  Port {0} -> PID: {1} ({2})" -f $Port, $c.OwningProcess, $(if ($p) { $p.ProcessName } else { 'Bilinmiyor' })) -ForegroundColor Cyan
+            if ($null -eq $c) { continue }
+            $owningPid = [int]$c.OwningProcess
+            $localAddr = if ($null -ne $c.PSObject.Properties['LocalAddress']) { [string]$c.LocalAddress } else { '' }
+            $stateText = if ($null -ne $c.PSObject.Properties['State']) { [string]$c.State } else { '' }
+            $dedupKey = "$owningPid|$localAddr|$stateText"
+            if (-not $seenEntries.Add($dedupKey)) { continue }
+            $p = Get-Process -Id $owningPid -ErrorAction SilentlyContinue
+            $pName = if ($null -ne $p) { [string]$p.ProcessName } else { 'Bilinmiyor' }
+            $pPath = ''
+            if ($null -ne $p -and $null -ne $p.PSObject.Properties['Path']) {
+                try { $pPath = [string]$p.Path } catch { $pPath = '' }
+            }
+            if ($Json) {
+                $jsonRows.Add([pscustomobject]@{
+                    Port         = $Port
+                    PID          = $owningPid
+                    Process      = $pName
+                    Path         = $pPath
+                    LocalAddress = $localAddr
+                    State        = $stateText
+                })
+            } else {
+                $addrTag = if (-not [string]::IsNullOrWhiteSpace($localAddr)) { " [$localAddr]" } else { '' }
+                $stateTag = if (-not [string]::IsNullOrWhiteSpace($stateText)) { " ($stateText)" } else { '' }
+                $pathTag = if (-not [string]::IsNullOrWhiteSpace($pPath)) { " -> $pPath" } else { '' }
+                Write-Host ("  Port {0}{1} -> PID: {2} ({3}){4}{5}" -f $Port, $addrTag, $owningPid, $pName, $stateTag, $pathTag) -ForegroundColor Cyan
+            }
+        }
+    }
+    end {
+        if ($Json) {
+            return ([ordered]@{
+                Count   = $jsonRows.Count
+                Matches = @($jsonRows)
+            } | ConvertTo-Json -Depth 4)
         }
     }
 }
@@ -7367,40 +7725,167 @@ function global:flushdns {
 function global:dns-temizle { flushdns }
 
 function global:myip {
+    <#
+    .SYNOPSIS
+        Yerel IPv4/IPv6, varsayilan ag gecidi ve dis IP/ASN/ISP/lokasyon kimligini gosterir (-Json destekli).
+    #>
     [CmdletBinding()]
-    param()
+    param(
+        [switch]$Json,
+        [ValidateRange(1, 30)]
+        [int]$TimeoutSec = 4
+    )
+
+    $getProp = {
+        param($Obj, [string]$Name, $Default = '')
+        if ($null -eq $Obj) { return $Default }
+        if ($Obj -is [System.Collections.IDictionary]) {
+            if ($Obj.Contains($Name) -and $null -ne $Obj[$Name]) { return $Obj[$Name] }
+            return $Default
+        }
+        $p = $Obj.PSObject.Properties[$Name]
+        if ($null -ne $p -and $null -ne $p.Value) { return $p.Value }
+        return $Default
+    }
+
     # Yerel adresler: kullanimdaki (Preferred) IPv4'ler, geri dongu ve APIPA (169.254) haric.
     # Varsayilan rotanin gectigi bagdastirici isaretlenir: internete cikan odur.
     $defaultIndexes = @(Get-NetRoute -DestinationPrefix '0.0.0.0/0' -ErrorAction SilentlyContinue | ForEach-Object { [int]$_.InterfaceIndex })
     $localAddresses = @(Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue | Where-Object {
-            [string]$_.AddressState -eq 'Preferred' -and $_.IPAddress -notlike '127.*' -and $_.IPAddress -notlike '169.254.*'
-        } | Sort-Object { $defaultIndexes -notcontains [int]$_.InterfaceIndex }, InterfaceAlias)
-    if ($localAddresses.Count -eq 0) {
-        Write-Host "  | Yerel IP      : etkin IPv4 adresi yok" -ForegroundColor Yellow
-    }
-    foreach ($address in $localAddresses) {
-        $mark = if ($defaultIndexes -contains [int]$address.InterfaceIndex) { '  (varsayilan)' } else { '' }
-        Write-Host ("  | Yerel IP      : {0}/{1}  {2}{3}" -f $address.IPAddress, $address.PrefixLength, $address.InterfaceAlias, $mark) -ForegroundColor Cyan
-    }
+        $null -ne $_ -and [string]$_.AddressState -eq 'Preferred' -and [string]$_.IPAddress -notlike '127.*' -and [string]$_.IPAddress -notlike '169.254.*'
+    } | Sort-Object { $defaultIndexes -notcontains [int]$_.InterfaceIndex }, InterfaceAlias)
+
+    $localIpv6List = @()
+    try {
+        $localIpv6List = @(Get-NetIPAddress -AddressFamily IPv6 -ErrorAction SilentlyContinue | Where-Object {
+            if ($null -eq $_ -or [string]$_.AddressState -ne 'Preferred') { return $false }
+            $addrText = [string]$_.IPAddress
+            $parsedAddr = $null
+            if (-not [System.Net.IPAddress]::TryParse($addrText, [ref]$parsedAddr)) { return $false }
+            if ($parsedAddr.AddressFamily -ne [System.Net.Sockets.AddressFamily]::InterNetworkV6) { return $false }
+            return ($addrText -ne '::1' -and $addrText -notlike 'fe80:*' -and $addrText -notlike 'fc*' -and $addrText -notlike 'fd*')
+        } | ForEach-Object { "$($_.IPAddress)/$($_.PrefixLength)" } | Select-Object -Unique)
+    } catch { $localIpv6List = @() }
+
+    $gateways = @()
+    try {
+        if (Get-Command -Name 'Get-KaanProfileDefaultGateway' -CommandType Function -ErrorAction SilentlyContinue) {
+            $gateways = @(Get-KaanProfileDefaultGateway)
+        }
+    } catch { $gateways = @() }
+
+    $extIp = ''
+    $extIpv6 = ''
+    $city = ''
+    $region = ''
+    $country = ''
+    $org = ''
 
     try {
-        $ip = Invoke-RestMethod -Uri "https://ipinfo.io/json" -UseBasicParsing -TimeoutSec 4 -ErrorAction Stop
-        Write-Host ("  | Dis IP (WAN) : {0} ({1}, {2})" -f $ip.ip, $ip.city, $ip.org) -ForegroundColor Green
+        $ipInfo = Invoke-RestMethod -Uri 'https://ipinfo.io/json' -UseBasicParsing -TimeoutSec $TimeoutSec -ErrorAction Stop
+        $extIp   = [string](& $getProp $ipInfo 'ip' '')
+        $city    = [string](& $getProp $ipInfo 'city' '')
+        $region  = [string](& $getProp $ipInfo 'region' '')
+        $country = [string](& $getProp $ipInfo 'country' '')
+        $org     = [string](& $getProp $ipInfo 'org' '')
     } catch {
         try {
-            $ip2 = (Invoke-RestMethod -Uri "https://api.ipify.org?format=json" -UseBasicParsing -TimeoutSec 3 -ErrorAction Stop).ip
-            Write-Host ("  | Dis IP (WAN) : {0}" -f $ip2) -ForegroundColor Green
-        } catch {
-            Write-Warning "Dis IP bilgisi alinamadi."
+            $ipFallback = Invoke-RestMethod -Uri 'https://api.ipify.org?format=json' -UseBasicParsing -TimeoutSec ([math]::Min($TimeoutSec, 3)) -ErrorAction Stop
+            $extIp = [string](& $getProp $ipFallback 'ip' '')
+        } catch { $extIp = '' }
+    }
+
+    # Harici IPv6 tespiti (yalnizca gercek IPv6 donerse kaydedilir; IPv4 mock veya IPv4-only aglarda bos kalir)
+    try {
+        $v6Resp = Invoke-RestMethod -Uri 'https://api6.ipify.org?format=json' -UseBasicParsing -TimeoutSec ([math]::Min($TimeoutSec, 2)) -ErrorAction Stop
+        $v6Cand = [string](& $getProp $v6Resp 'ip' '')
+        $parsedV6 = $null
+        if (-not [string]::IsNullOrWhiteSpace($v6Cand) -and [System.Net.IPAddress]::TryParse($v6Cand.Trim(), [ref]$parsedV6) -and $parsedV6.AddressFamily -eq [System.Net.Sockets.AddressFamily]::InterNetworkV6) {
+            $extIpv6 = $parsedV6.IPAddressToString
         }
+    } catch { $extIpv6 = '' }
+
+    $localRows = @(foreach ($address in $localAddresses) {
+        [pscustomobject]@{
+            IPAddress      = [string]$address.IPAddress
+            PrefixLength   = [int]$address.PrefixLength
+            InterfaceAlias = [string]$address.InterfaceAlias
+            IsDefault      = ($defaultIndexes -contains [int]$address.InterfaceIndex)
+        }
+    })
+
+    if ($Json) {
+        return ([ordered]@{
+            ExternalIp   = $extIp
+            ExternalIpv6 = $extIpv6
+            City         = $city
+            Region       = $region
+            Country      = $country
+            Org          = $org
+            Gateways     = @($gateways)
+            LocalIpv4    = @($localRows)
+            LocalIpv6    = @($localIpv6List)
+        } | ConvertTo-Json -Depth 4)
+    }
+
+    $useUi = [bool](Get-Command -Name 'Write-ArsenikSection' -CommandType Function -ErrorAction SilentlyContinue)
+    if ($useUi -and (Get-Command -Name 'Initialize-ArsenikTheme' -CommandType Function -ErrorAction SilentlyContinue)) {
+        Initialize-ArsenikTheme
+    }
+
+    if ($useUi) {
+        $locParts = @($city, $region, $country | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
+        $wanDisp = if (-not [string]::IsNullOrWhiteSpace($extIp)) {
+            if (-not [string]::IsNullOrWhiteSpace($extIpv6)) { "$extIp | IPv6: $extIpv6" } else { $extIp }
+        } else { '-- (alinamadi)' }
+        Write-ArsenikSection -Title 'AG & IP KIMLIGI' -Accent 'Cyan'
+        Write-ArsenikKV -Key 'Dis IP (WAN)' -Value $wanDisp -ValueColor $(if ($extIp) { 'Green' } else { 'Amber' })
+        if ($locParts.Count -gt 0) { Write-ArsenikKV -Key 'Lokasyon' -Value ($locParts -join ', ') -ValueColor 'Text' }
+        if (-not [string]::IsNullOrWhiteSpace($org)) { Write-ArsenikKV -Key 'ISS / ASN' -Value $org -ValueColor 'Text' }
+        if ($localRows.Count -eq 0) {
+            Write-ArsenikKV -Key 'Yerel IPv4' -Value 'etkin IPv4 adresi yok' -ValueColor 'Amber'
+        } else {
+            foreach ($row in $localRows) {
+                $mark = if ($row.IsDefault) { '  (varsayilan)' } else { '' }
+                Write-ArsenikKV -Key 'Yerel IPv4' -Value ("{0}/{1}  {2}{3}" -f $row.IPAddress, $row.PrefixLength, $row.InterfaceAlias, $mark) -ValueColor 'Cyan'
+            }
+        }
+        if ($localIpv6List.Count -gt 0) {
+            Write-ArsenikKV -Key 'Yerel IPv6' -Value ($localIpv6List -join ', ') -ValueColor 'Cyan'
+        }
+        if ($gateways.Count -gt 0) {
+            Write-ArsenikKV -Key 'Ag Gecidi' -Value ($gateways -join ', ') -ValueColor 'Muted'
+        }
+        Write-ArsenikSectionEnd
+        Write-Host ''
+        return
+    }
+
+    if ($localRows.Count -eq 0) {
+        Write-Host '  | Yerel IP      : etkin IPv4 adresi yok' -ForegroundColor Yellow
+    }
+    foreach ($row in $localRows) {
+        $mark = if ($row.IsDefault) { '  (varsayilan)' } else { '' }
+        Write-Host ("  | Yerel IP      : {0}/{1}  {2}{3}" -f $row.IPAddress, $row.PrefixLength, $row.InterfaceAlias, $mark) -ForegroundColor Cyan
+    }
+    if ($localIpv6List.Count -gt 0) {
+        Write-Host ("  | Yerel IPv6    : {0}" -f ($localIpv6List -join ', ')) -ForegroundColor Cyan
+    }
+    if (-not [string]::IsNullOrWhiteSpace($extIp)) {
+        $meta = @($city, $org | Where-Object { -not [string]::IsNullOrWhiteSpace($_) }) -join ', '
+        $wanLine = if (-not [string]::IsNullOrWhiteSpace($meta)) { "{0} ({1})" -f $extIp, $meta } else { $extIp }
+        if (-not [string]::IsNullOrWhiteSpace($extIpv6)) { $wanLine += " | IPv6: $extIpv6" }
+        Write-Host ("  | Dis IP (WAN) : {0}" -f $wanLine) -ForegroundColor Green
+    } else {
+        Write-Warning 'Dis IP bilgisi alinamadi.'
     }
 }
 
-function global:benim-ip { myip }
+function global:benim-ip { myip @args }
 
 
 # --- BEGIN ARSENIK-CLI SYNC: NETWORK ---
-# Source: arsenik-cli (local:0943795) via tools/Sync-KaanProfile.ps1
+# Source: arsenik-cli (local:e1512ee) via tools/Sync-KaanProfile.ps1
 function global:nextdns-durum {
     <#
     .SYNOPSIS
@@ -7423,7 +7908,26 @@ function global:nextdns-durum {
         $ndInfo = Invoke-RestMethod -Uri 'https://test.nextdns.io/' -Headers @{ Accept = 'application/json' } -TimeoutSec $TimeoutSec -ErrorAction Stop
     } catch { $null = $_ }
 
-    $isOk = ($null -ne $ndInfo -and $ndInfo.status -eq 'ok')
+    $getNdProp = {
+        param($Obj, [string]$Name, $Default = $null)
+        if ($null -eq $Obj) { return $Default }
+        if ($Obj -is [System.Collections.IDictionary]) {
+            if ($Obj.Contains($Name)) { return $Obj[$Name] }
+            return $Default
+        }
+        $p = $Obj.PSObject.Properties[$Name]
+        if ($null -ne $p) { return $p.Value }
+        return $Default
+    }
+
+    $ndStatus = [string](& $getNdProp $ndInfo 'status' '')
+    $isOk = ([string]::Equals($ndStatus, 'ok', [StringComparison]::OrdinalIgnoreCase))
+    $ndProto = if ($isOk) { [string](& $getNdProp $ndInfo 'protocol' '') } else { $null }
+    $ndServer = if ($isOk) { [string](& $getNdProp $ndInfo 'server' '') } else { $null }
+    $ndAnycastRaw = if ($isOk) { & $getNdProp $ndInfo 'anycast' $null } else { $null }
+    $ndAnycast = if ($null -ne $ndAnycastRaw) { [bool]$ndAnycastRaw } else { $null }
+    $ndClientName = if ($isOk) { [string](& $getNdProp $ndInfo 'clientName' '') } else { '' }
+    $ndDeviceName = if ($isOk) { [string](& $getNdProp $ndInfo 'deviceName' '') } else { '' }
     $cliCmd = Get-Command -Name 'nextdns' -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
     $cliStatus = 'Kurulu degil'
     if ($cliCmd) {
@@ -7446,7 +7950,7 @@ function global:nextdns-durum {
         $vaultPresent = $true
         try {
             $meta = [IO.File]::ReadAllText($vaultPath, [Text.Encoding]::UTF8) | ConvertFrom-Json
-            $apiKeySaved = ($null -ne $meta.PSObject.Properties['ApiKeyProtected'] -and -not [string]::IsNullOrWhiteSpace([string]$meta.ApiKeyProtected))
+            $apiKeySaved = ($null -ne $meta -and $null -ne $meta.PSObject.Properties['ApiKeyProtected'] -and -not [string]::IsNullOrWhiteSpace([string]$meta.ApiKeyProtected))
             $vaultReadable = $true
         } catch { $null = $_ }
     }
@@ -7454,11 +7958,11 @@ function global:nextdns-durum {
     if ($Json) {
         $ndObj = [ordered]@{
             Status          = if ($isOk) { 'ok' } else { 'unreachable' }
-            Protocol        = if ($isOk) { [string]$ndInfo.protocol } else { $null }
-            Server          = if ($isOk) { [string]$ndInfo.server } else { $null }
-            Anycast         = if ($isOk) { [bool]$ndInfo.anycast } else { $null }
-            ClientName      = if ($isOk -and $ndInfo.clientName) { [string]$ndInfo.clientName } else { $null }
-            DeviceName      = if ($isOk -and $ndInfo.deviceName) { [string]$ndInfo.deviceName } else { $null }
+            Protocol        = if ($isOk -and -not [string]::IsNullOrWhiteSpace($ndProto)) { $ndProto } else { $null }
+            Server          = if ($isOk -and -not [string]::IsNullOrWhiteSpace($ndServer)) { $ndServer } else { $null }
+            Anycast         = $ndAnycast
+            ClientName      = if ($isOk -and -not [string]::IsNullOrWhiteSpace($ndClientName)) { $ndClientName } else { $null }
+            DeviceName      = if ($isOk -and -not [string]::IsNullOrWhiteSpace($ndDeviceName)) { $ndDeviceName } else { $null }
             CliStatus       = $cliStatus
             WindowsDohCount = $dohList.Count
             VaultPresent    = $vaultPresent
@@ -7471,12 +7975,12 @@ function global:nextdns-durum {
 
     Write-ArsenikSection -Title 'CANLI BAGLANTI (test.nextdns.io)' -Accent 'Blue'
     if ($isOk) {
-        $protoOk = ($ndInfo.protocol -in @('DOH', 'DOT', 'DOQ'))
+        $protoOk = ($ndProto -in @('DOH', 'DOT', 'DOQ'))
         Write-ArsenikKV -Key 'Durum'      -Value 'AKTIF (ok)' -ValueColor 'Green'
-        Write-ArsenikKV -Key 'Protokol'   -Value ([string]$ndInfo.protocol) -ValueColor $(if ($protoOk) { 'Green' } else { 'Amber' })
-        Write-ArsenikKV -Key 'Sunucu/PoP' -Value ("{0} (Anycast: {1})" -f $ndInfo.server, $ndInfo.anycast) -ValueColor 'Cyan'
-        if ($ndInfo.clientName) { Write-ArsenikKV -Key 'Istemci' -Value ([string]$ndInfo.clientName) -ValueColor 'Text' }
-        if ($ndInfo.deviceName) { Write-ArsenikKV -Key 'Cihaz'   -Value ([string]$ndInfo.deviceName) -ValueColor 'Text' }
+        Write-ArsenikKV -Key 'Protokol'   -Value $(if ($ndProto) { $ndProto } else { '--' }) -ValueColor $(if ($protoOk) { 'Green' } else { 'Amber' })
+        Write-ArsenikKV -Key 'Sunucu/PoP' -Value ("{0} (Anycast: {1})" -f $ndServer, $ndAnycast) -ValueColor 'Cyan'
+        if (-not [string]::IsNullOrWhiteSpace($ndClientName)) { Write-ArsenikKV -Key 'Istemci' -Value $ndClientName -ValueColor 'Text' }
+        if (-not [string]::IsNullOrWhiteSpace($ndDeviceName)) { Write-ArsenikKV -Key 'Cihaz'   -Value $ndDeviceName -ValueColor 'Text' }
     } else {
         Write-ArsenikKV -Key 'Durum' -Value 'ERISILEMEDI veya NextDNS aktif degil' -ValueColor 'Amber'
     }
@@ -8229,9 +8733,10 @@ function global:yardim {
         Write-Host "   * driverguncelle / drivermgr : " -NoNewline -ForegroundColor Yellow; Write-Host "Eksik surucu tarama ve onarim (-Install ile kurar)" -ForegroundColor Gray
 
         Write-Host "`n  [AG, HIZ & GIZLILIK]" -ForegroundColor DarkCyan
-        Write-Host "   * speedtest / hiz-capraz     : " -NoNewline -ForegroundColor Yellow; Write-Host "Ookla CLI ve 5 motorlu capraz ag/bufferbloat testi" -ForegroundColor Gray
-        Write-Host "   * pingzero / myip / dnsleak  : " -NoNewline -ForegroundColor Yellow; Write-Host "Oyun pingi (CS2/Valo), yerel + dis IP ve DNS sizinti testi" -ForegroundColor Gray
-        Write-Host "   * flushdns / ports           : " -NoNewline -ForegroundColor Yellow; Write-Host "DNS onbellegini temizle, dinleyen portlar ve sahip islemler" -ForegroundColor Gray
+        Write-Host "   * speedtest / hiz-capraz     : " -NoNewline -ForegroundColor Yellow; Write-Host "Ookla/librespeed CLI ve 5 motorlu capraz test (-Quick|-History|-ExportPath)" -ForegroundColor Gray
+        Write-Host "   * pingzero / myip / dnsleak  : " -NoNewline -ForegroundColor Yellow; Write-Host "Oyun pingi, IPv4/IPv6 + ASN kimligi (-Json) ve DNS sizinti (-Json)" -ForegroundColor Gray
+        Write-Host "   * flushdns / ports / killport: " -NoNewline -ForegroundColor Yellow; Write-Host "DNS temizle, dinleyen portlar (-PublicOnly|-Json), killport -WhatIf" -ForegroundColor Gray
+        Write-Host "   * nextdns-durum / dnstest    : " -NoNewline -ForegroundColor Yellow; Write-Host "NextDNS DoH/DoT pano (-Json) ve 5 saglayicili RFC 8484 DoH testi" -ForegroundColor Gray
 
         Write-Host "`n  [PERFORMANS & OYUN]" -ForegroundColor DarkCyan
         Write-Host "   * gameboost / oyun           : " -NoNewline -ForegroundColor Yellow; Write-Host "Yuksek Performans plani, Standby RAM, DNS (geri al: oyunmodu-kapat)" -ForegroundColor Gray
@@ -8324,17 +8829,18 @@ function global:yardim {
         Write-Host "   * dpi-durdur      : " -NoNewline -ForegroundColor Yellow; Write-Host "GoodbyeDPI ve WinDivert surucusunu guvenli sekilde durdurur" -ForegroundColor Gray
         Write-Host "   * vpn-guard-baslat: " -NoNewline -ForegroundColor Yellow; Write-Host "VPN tuneli acildiginda GoodbyeDPI'yi bekleten nobetci servisi kurar" -ForegroundColor Gray
         Write-Host "   * vpn-guard-kapat : " -NoNewline -ForegroundColor Yellow; Write-Host "VPN Guard gorevini ve izleyici servisini kaldirir" -ForegroundColor Gray
-        Write-Host "   * dnsleak         : " -NoNewline -ForegroundColor Yellow; Write-Host "DNS sizinti denetimi ve recursor sunucu tespiti" -ForegroundColor Gray
+        Write-Host "   * dnsleak         : " -NoNewline -ForegroundColor Yellow; Write-Host "DNS sizinti denetimi, IPv4/IPv6 recursor tespiti (-Json, -TimeoutSec)" -ForegroundColor Gray
+        Write-Host "   * dnstest         : " -NoNewline -ForegroundColor Yellow; Write-Host "5 saglayicili RFC 8484 wire DoH + Quad9 DoT gecikme testi" -ForegroundColor Gray
         Write-Host "   * nextdns-durum   : " -NoNewline -ForegroundColor Yellow; Write-Host "Canli NextDNS DoH/DoT, CLI ve kasa durumu (-Json)" -ForegroundColor Gray
-        Write-Host "   * myip / benim-ip : " -NoNewline -ForegroundColor Yellow; Write-Host "Yerel bagdastirici IP'leri ile dis IP, sehir ve ISS bilgisi" -ForegroundColor Gray
+        Write-Host "   * myip / benim-ip : " -NoNewline -ForegroundColor Yellow; Write-Host "Yerel IPv4/IPv6, ag gecidi ile dis IP, ASN/ISS ve lokasyon (-Json)" -ForegroundColor Gray
         Write-Host "   * flushdns        : " -NoNewline -ForegroundColor Yellow; Write-Host "DNS onbellegini temizler (dns-temizle)" -ForegroundColor Gray
-        Write-Host "   * ports           : " -NoNewline -ForegroundColor Yellow; Write-Host "Dinleyen TCP portlari, adresleri ve sahip islemler (acik-portlar, portlar)" -ForegroundColor Gray
+        Write-Host "   * ports           : " -NoNewline -ForegroundColor Yellow; Write-Host "Dinleyen TCP portlari (-PublicOnly, -Json | killport -WhatIf | findport -Json)" -ForegroundColor Gray
     }
 
     # [6] SIBER GUVENLIK & KORUMA
     if ($showAll -or ($kat -in @('guvenlik', 'koruma', 'security', 'sec'))) {
         Write-Host "`n  [SIBER GUVENLIK & KORUMA]" -ForegroundColor DarkCyan
-        Write-Host "   * stealer-tara    : " -NoNewline -ForegroundColor Yellow; Write-Host "Discord token grabber, supheli autorun ve zararli avcisi" -ForegroundColor Gray
+        Write-Host "   * stealer-tara    : " -NoNewline -ForegroundColor Yellow; Write-Host "Discord token grabber, supheli autorun ve hosts denetimi (-Json)" -ForegroundColor Gray
         Write-Host "   * stealer-tara-v2 : " -NoNewline -ForegroundColor Yellow; Write-Host "Gelismis infostealer avcisi (tarayici eklentileri, DLL sideload, gorevler)" -ForegroundColor Gray
         Write-Host "   * ransom-koru     : " -NoNewline -ForegroundColor Yellow; Write-Host "Fidye yazilimi (Ransomware) dosya uzantisi ve vssadmin kalkanini acar" -ForegroundColor Gray
         Write-Host "   * ransom-geri-al  : " -NoNewline -ForegroundColor Yellow; Write-Host "Ransomware CFA ve Defender koruma ayarlarini geri alir" -ForegroundColor Gray
@@ -8348,7 +8854,7 @@ function global:yardim {
         Write-Host "   * recall-geri-al  : " -NoNewline -ForegroundColor Yellow; Write-Host "Recall ve AI ekran analizi ayarlarini orijinal durumuna dondurur" -ForegroundColor Gray
         Write-Host "   * sysmon-durum    : " -NoNewline -ForegroundColor Yellow; Write-Host "Microsoft Sysmon gelismis tehdit izleme servis durumu" -ForegroundColor Gray
         Write-Host "   * telemetri-kapat : " -NoNewline -ForegroundColor Yellow; Write-Host "Windows OS telemetrisi, DiagTrack ve reklam kimligini kapatir" -ForegroundColor Gray
-        Write-Host "   * betik-incele <f>: " -NoNewline -ForegroundColor Yellow; Write-Host "Calistirmadan once betikleri (.ps1, .bat) guvenlik analizinden gecirir" -ForegroundColor Gray
+        Write-Host "   * betik-incele <f>: " -NoNewline -ForegroundColor Yellow; Write-Host "Calistirmadan once betikleri (.ps1, .bat) statik guvenlik analizinden gecirir (-Json)" -ForegroundColor Gray
         Write-Host "   * portlar         : " -NoNewline -ForegroundColor Yellow; Write-Host "Acik dinleme portlari ve islemleri (Sonlandir: killport <port>)" -ForegroundColor Gray
         Write-Host "   * token-koru      : " -NoNewline -ForegroundColor Yellow; Write-Host "Discord/Telegram/Session oturum klasoru izinlerini daraltir, okumalari denetler" -ForegroundColor Gray
         Write-Host "   * token-geri-al   : " -NoNewline -ForegroundColor Yellow; Write-Host "Oturum klasoru izinlerini ve denetim ayarini yedekten geri yukler" -ForegroundColor Gray

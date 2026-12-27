@@ -86,6 +86,22 @@
     }
     Register-WinUtilThemeMessageHook
 
+    if (-not $sync.preferences.themeExplicit -and (Get-Command -Name "Get-KaanUiPreference" -ErrorAction SilentlyContinue)) {
+        $validThemes = @("Auto")
+        if ($null -ne $sync.configs -and $null -ne $sync.configs.themes) {
+            $validThemes += @($sync.configs.themes.PSObject.Properties.Name | Where-Object { $_ -ne "shared" })
+        }
+        $savedUiPref = Get-KaanUiPreference -ValidThemes $validThemes
+        if ($null -ne $savedUiPref) {
+            if (-not [string]::IsNullOrWhiteSpace([string]$savedUiPref.Theme)) {
+                $sync.preferences.theme = [string]$savedUiPref.Theme
+            }
+            if ($null -ne $savedUiPref.FontScale) {
+                $sync.FontScaleFactor = [double]$savedUiPref.FontScale
+            }
+        }
+    }
+
     Measure-WinUtilStep -Scope "UI" -Name "apply theme" -ScriptBlock {
         Invoke-WinutilThemeChange -theme $sync.preferences.theme
     }
@@ -104,6 +120,15 @@
             if ($null -ne $foundControl) {
                 $sync["$($psitem.Name)"] = $foundControl
             }
+        }
+    }
+
+    if ($sync.ContainsKey("FontScaleFactor") -and $null -ne $sync.FontScaleFactor -and [double]$sync.FontScaleFactor -ne 1.0) {
+        if ($null -ne $sync["FontScalingSlider"]) {
+            $sync["FontScalingSlider"].Value = [double]$sync.FontScaleFactor
+        }
+        if ($null -ne $sync["FontScalingValue"]) {
+            $sync["FontScalingValue"].Text = "$([math]::Round([double]$sync.FontScaleFactor * 100))%"
         }
     }
 
@@ -222,67 +247,106 @@
     })
 
     # add some shortcuts for people that don't like clicking
-    function Invoke-WinUtilFontScaleStep([double]$Step) { $sync.FontScalingSlider.Value = [math]::Max(0.75, [math]::Min(2.0, $sync.FontScalingSlider.Value + $Step)); Invoke-WinUtilFontScaling -ScaleFactor $sync.FontScalingSlider.Value }
+    function Invoke-WinUtilFontScaleStep([double]$Step) {
+        $nextScale = [math]::Round([math]::Max(0.75, [math]::Min(2.0, $sync.FontScalingSlider.Value + $Step)), 2)
+        $sync.FontScalingSlider.Value = $nextScale
+        Invoke-WinUtilFontScaling -ScaleFactor $nextScale
+        if (Get-Command -Name "Save-KaanUiPreference" -ErrorAction SilentlyContinue) {
+            [void](Save-KaanUiPreference -FontScale $nextScale)
+        }
+    }
 
     $commonKeyEvents = {
+        $keyEventArgs = $_
+
+        # Diagnostics, help, and open-popup dismissal remain responsive even while a background job runs
+        if ($keyEventArgs.KeyboardDevice.Modifiers -eq "None" -and $keyEventArgs.Key -eq "F1") {
+            if (Get-Command -Name "Show-KaanShortcutsDialog" -ErrorAction SilentlyContinue) {
+                Show-KaanShortcutsDialog
+            }
+            $keyEventArgs.Handled = $true
+            return
+        }
+        if ($keyEventArgs.KeyboardDevice.Modifiers -eq "Ctrl" -and $keyEventArgs.Key -eq "L") {
+            if (Get-Command -Name "Show-KaanSessionLogDialog" -ErrorAction SilentlyContinue) {
+                Show-KaanSessionLogDialog
+            }
+            $keyEventArgs.Handled = $true
+            return
+        }
+
+        if ($keyEventArgs.Key -eq "Escape") {
+            $anyPopupOpen = ($null -ne $sync.SettingsPopup -and $sync.SettingsPopup.IsOpen) -or
+                            ($null -ne $sync.ThemePopup -and $sync.ThemePopup.IsOpen) -or
+                            ($null -ne $sync.FontScalingPopup -and $sync.FontScalingPopup.IsOpen)
+            if ($anyPopupOpen) {
+                Invoke-WPFPopup -Action "Hide" -Popups @("Settings", "Theme", "FontScaling")
+                $keyEventArgs.Handled = $true
+                return
+            }
+        }
+
         if ($sync.ActiveJob) {
             return
         }
 
-        # Handle key presses of single keys
-        switch ($_.Key) {
-            "Escape" {
-                $anyPopupOpen = ($null -ne $sync.SettingsPopup -and $sync.SettingsPopup.IsOpen) -or
-                                ($null -ne $sync.ThemePopup -and $sync.ThemePopup.IsOpen) -or
-                                ($null -ne $sync.FontScalingPopup -and $sync.FontScalingPopup.IsOpen)
-                if ($anyPopupOpen) {
-                    Invoke-WPFPopup -Action "Hide" -Popups @("Settings", "Theme", "FontScaling")
-                    $_.Handled = $true
-                } elseif ($null -ne $sync.SearchBar -and -not [string]::IsNullOrEmpty($sync.SearchBar.Text)) {
-                    $sync.SearchBar.Text = ""
-                    $_.Handled = $true
-                }
-            }
+        # Clear search text on Escape when no popup is open
+        if ($keyEventArgs.Key -eq "Escape" -and $null -ne $sync.SearchBar -and -not [string]::IsNullOrEmpty($sync.SearchBar.Text)) {
+            $sync.SearchBar.Text = ""
+            $keyEventArgs.Handled = $true
+            return
         }
+
         # Handle Alt key combinations for navigation. The letter is the first one of the Turkish
         # label each tab's tooltip names (Uygulamalar, Optimizasyon, Yapilandirma, Guncellemeler,
-        # Windows ISO, Ag & Guvenlik, Ileri Optimizasyon); I, T and K stay as aliases.
+        # Windows ISO, Ag & Guvenlik, Ileri Optimizasyon); I, T, D and K stay as aliases.
         # Handled also suppresses the Windows warning sound.
-        if ($_.KeyboardDevice.Modifiers -eq "Alt") {
-            $keyEventArgs = $_
-            switch ($_.SystemKey) {
+        if ($keyEventArgs.KeyboardDevice.Modifiers -eq "Alt") {
+            switch ($keyEventArgs.SystemKey) {
                 { $_ -in "U", "I" } { Invoke-WPFButton "WPFTab1BT"; $keyEventArgs.Handled = $true } # Uygulamalar (Install)
                 { $_ -in "O", "T" } { Invoke-WPFButton "WPFTab2BT"; $keyEventArgs.Handled = $true } # Optimizasyon (Tweaks)
                 "Y" { Invoke-WPFButton "WPFTab3BT"; $keyEventArgs.Handled = $true } # Yapilandirma (Config)
                 "G" { Invoke-WPFButton "WPFTab4BT"; $keyEventArgs.Handled = $true } # Guncellemeler (Updates)
                 "W" { Invoke-WPFButton "WPFTab5BT"; $keyEventArgs.Handled = $true } # Windows ISO
-                "D" { Invoke-WPFButton "WPFTab7BT"; $keyEventArgs.Handled = $true } # Ag & Guvenlik (KaanConfig)
+                { $_ -in "A", "D" } { Invoke-WPFButton "WPFTab7BT"; $keyEventArgs.Handled = $true } # Ag & Guvenlik (KaanConfig)
                 { $_ -in "C", "K" } { Invoke-WPFButton "WPFTab8BT"; $keyEventArgs.Handled = $true } # Ileri Optimizasyon (KaanTweaks)
             }
         }
         # Handle Ctrl key combinations for specific actions
-        if ($_.KeyboardDevice.Modifiers -eq "Ctrl") {
-            $keyEventArgs = $_
-            switch ($_.Key) {
-                "F" { $sync.SearchBar.Focus() } # Focus on the search bar
-                "L" {
-                    if (Get-Command -Name 'Show-KaanSessionLogDialog' -ErrorAction SilentlyContinue) {
-                        Show-KaanSessionLogDialog
+        if ($keyEventArgs.KeyboardDevice.Modifiers -eq "Ctrl") {
+            switch ($keyEventArgs.Key) {
+                { $_ -in "F", "K" } {
+                    if ($null -ne $sync.SearchBar -and $sync.SearchBar.Visibility -eq [System.Windows.Visibility]::Visible) {
+                        [void]$sync.SearchBar.Focus()
+                        $sync.SearchBar.SelectAll()
                     }
                     $keyEventArgs.Handled = $true
                 }
-                "Q" { $this.Close() } # Close the application
+                { $_ -in "D1", "NumPad1" } {
+                    if ($null -eq $sync.WPFTab1BT -or $sync.WPFTab1BT.IsEnabled) { Invoke-WPFButton "WPFTab1BT" }
+                    $keyEventArgs.Handled = $true
+                }
+                { $_ -in "D2", "NumPad2" } { Invoke-WPFButton "WPFTab2BT"; $keyEventArgs.Handled = $true }
+                { $_ -in "D3", "NumPad3" } { Invoke-WPFButton "WPFTab3BT"; $keyEventArgs.Handled = $true }
+                { $_ -in "D4", "NumPad4" } { Invoke-WPFButton "WPFTab4BT"; $keyEventArgs.Handled = $true }
+                { $_ -in "D5", "NumPad5" } { Invoke-WPFButton "WPFTab5BT"; $keyEventArgs.Handled = $true }
+                { $_ -in "D6", "NumPad6" } { Invoke-WPFTab "WPFTab6BT"; $keyEventArgs.Handled = $true }
+                { $_ -in "D7", "NumPad7" } { Invoke-WPFButton "WPFTab7BT"; $keyEventArgs.Handled = $true }
+                { $_ -in "D8", "NumPad8" } { Invoke-WPFButton "WPFTab8BT"; $keyEventArgs.Handled = $true }
+                "Q" { $this.Close(); $keyEventArgs.Handled = $true } # Close the application
                 { $_ -in "D0", "NumPad0" } {
                     $sync.FontScalingSlider.Value = 1.0
                     Invoke-WinUtilFontScaling -ScaleFactor 1.0
+                    if (Get-Command -Name "Save-KaanUiPreference" -ErrorAction SilentlyContinue) {
+                        [void](Save-KaanUiPreference -FontScale 1.0)
+                    }
                     $keyEventArgs.Handled = $true
                 }
             }
         }
         $ctrlShiftModifiers = [Windows.Input.ModifierKeys]::Control -bor [Windows.Input.ModifierKeys]::Shift
-        if ($_.KeyboardDevice.Modifiers -eq "Ctrl" -or $_.KeyboardDevice.Modifiers -eq $ctrlShiftModifiers) {
-            $keyEventArgs = $_
-            switch ($_.Key) {
+        if ($keyEventArgs.KeyboardDevice.Modifiers -eq "Ctrl" -or $keyEventArgs.KeyboardDevice.Modifiers -eq $ctrlShiftModifiers) {
+            switch ($keyEventArgs.Key) {
                 { $_ -in "OemPlus", "Add" } { Invoke-WinUtilFontScaleStep 0.05; $keyEventArgs.Handled = $true }
                 { $_ -in "OemMinus", "Subtract" } { Invoke-WinUtilFontScaleStep -0.05; $keyEventArgs.Handled = $true }
             }
@@ -575,6 +639,9 @@
             $sync[$themeChoice.Control].Add_Click({
                 Invoke-WPFPopup -Action "Hide" -Popups @("Theme")
                 Invoke-WinutilThemeChange -theme $selectedTheme
+                if (Get-Command -Name "Save-KaanUiPreference" -ErrorAction SilentlyContinue) {
+                    [void](Save-KaanUiPreference -Theme $selectedTheme)
+                }
             }.GetNewClosure())
         }
 
@@ -598,6 +665,14 @@
                 Invoke-WPFPopup -Action "Hide" -Popups @("Settings")
                 if (Get-Command -Name 'Show-KaanSessionLogDialog' -ErrorAction SilentlyContinue) {
                     Show-KaanSessionLogDialog
+                }
+            })
+        }
+        if ($null -ne $sync["ShortcutsMenuItem"]) {
+            $sync["ShortcutsMenuItem"].Add_Click({
+                Invoke-WPFPopup -Action "Hide" -Popups @("Settings")
+                if (Get-Command -Name 'Show-KaanShortcutsDialog' -ErrorAction SilentlyContinue) {
+                    Show-KaanShortcutsDialog
                 }
             })
         }
@@ -656,9 +731,16 @@ Windows 10 / 11 Gelişmiş Optimizasyon & Güvenlik Paketi
             $sync.FontScalingSlider.Value = 1.0
             $sync.FontScalingValue.Text = "100%"
             Invoke-WinUtilFontScaling -ScaleFactor 1.0
+            if (Get-Command -Name "Save-KaanUiPreference" -ErrorAction SilentlyContinue) {
+                [void](Save-KaanUiPreference -FontScale 1.0)
+            }
         })
         $sync["FontScalingApplyButton"].Add_Click({
-            Invoke-WinUtilFontScaling -ScaleFactor $sync.FontScalingSlider.Value
+            $chosenScale = [math]::Round([double]$sync.FontScalingSlider.Value, 2)
+            Invoke-WinUtilFontScaling -ScaleFactor $chosenScale
+            if (Get-Command -Name "Save-KaanUiPreference" -ErrorAction SilentlyContinue) {
+                [void](Save-KaanUiPreference -FontScale $chosenScale)
+            }
             Invoke-WPFPopup -Action "Hide" -Popups @("FontScaling")
         })
     }

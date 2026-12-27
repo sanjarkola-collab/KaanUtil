@@ -37,7 +37,11 @@ $sync.configs.appx.PSObject.Properties | ForEach-Object {
     $sync.configs.appxHashtable[$_.Name] = $_.Value
 }
 # Dark is the default theme. A theme already set in $sync.preferences (Auto, Dark or Light) is kept.
-if (-not $sync.preferences.theme) { $sync.preferences.theme = "Dark" }
+if ($sync.preferences.theme) {
+    $sync.preferences.themeExplicit = $true
+} else {
+    $sync.preferences.theme = "Dark"
+}
 $sync.preferences.packagemanager = "Winget"
 
 function Test-KaanInternetConnection {

@@ -3709,5 +3709,35 @@
     "choco": "na",
     "foss": false,
     "link": "https://yogadns.com/"
+  },
+  "btop4win": {
+    "category": "Pro Tools",
+    "content": "btop4win",
+    "description": "Terminal tabanli modern CPU, bellek, disk, ag ve surec kaynak monitoru.",
+    "winget": "aristocratos.btop4win",
+    "choco": "na",
+    "scoop": "btop",
+    "foss": true,
+    "link": "https://github.com/aristocratos/btop4win"
+  },
+  "wintoys": {
+    "category": "Utilities",
+    "content": "Wintoys",
+    "description": "Windows 10/11 sistem sagligi, servis, baslangic ve performans ince ayar araci (Microsoft Store).",
+    "winget": "msstore:9P8LTPGCBZXD",
+    "choco": "na",
+    "scoop": "",
+    "foss": false,
+    "link": "https://bogdan-patraucean.github.io/about/wintoys"
+  },
+  "figma": {
+    "category": "Multimedia Tools",
+    "content": "Figma",
+    "description": "Arayuz tasarimi, prototipleme ve ekip calismasi icin masaustu tasarim uygulamasi.",
+    "winget": "Figma.Figma",
+    "choco": "figma",
+    "scoop": "",
+    "foss": false,
+    "link": "https://www.figma.com/"
   }
 }

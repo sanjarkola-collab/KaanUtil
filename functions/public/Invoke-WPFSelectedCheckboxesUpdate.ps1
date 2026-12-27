@@ -44,10 +44,28 @@
             }
         }
     } elseif ($listName -eq "selectedTweaks" -and $sync.ContainsKey("WPFTweaksSelectedCount") -and $null -ne $sync["WPFTweaksSelectedCount"]) {
-        $sync["WPFTweaksSelectedCount"].Text = "$($sync.selectedTweaks.Count) ayar seçili"
+        if (Get-Command -Name "Format-WinUtilSelectionSummary" -ErrorAction SilentlyContinue) {
+            $summary = Format-WinUtilSelectionSummary -Keys @($sync.selectedTweaks) -ConfigSource $sync.configs.tweaks -UnitLabel "ayar"
+            $sync["WPFTweaksSelectedCount"].Text = $summary.Text
+            if ($null -ne $sync["WPFTweaksSelectedCount"].PSObject.Properties["ToolTip"]) { $sync["WPFTweaksSelectedCount"].ToolTip = $summary.ToolTip }
+        } else {
+            $sync["WPFTweaksSelectedCount"].Text = "$($sync.selectedTweaks.Count) ayar seçili"
+        }
     } elseif ($listName -eq "selectedAppx" -and $sync.ContainsKey("WPFAppxSelectedCount") -and $null -ne $sync["WPFAppxSelectedCount"]) {
-        $sync["WPFAppxSelectedCount"].Text = "$($sync.selectedAppx.Count) paket seçili"
+        if (Get-Command -Name "Format-WinUtilSelectionSummary" -ErrorAction SilentlyContinue) {
+            $summary = Format-WinUtilSelectionSummary -Keys @($sync.selectedAppx) -ConfigSource $sync.configs.appx -UnitLabel "paket"
+            $sync["WPFAppxSelectedCount"].Text = $summary.Text
+            if ($null -ne $sync["WPFAppxSelectedCount"].PSObject.Properties["ToolTip"]) { $sync["WPFAppxSelectedCount"].ToolTip = $summary.ToolTip }
+        } else {
+            $sync["WPFAppxSelectedCount"].Text = "$($sync.selectedAppx.Count) paket seçili"
+        }
     } elseif ($listName -eq "selectedFeatures" -and $sync.ContainsKey("WPFFeaturesSelectedCount") -and $null -ne $sync["WPFFeaturesSelectedCount"]) {
-        $sync["WPFFeaturesSelectedCount"].Text = "$($sync.selectedFeatures.Count) özellik seçili"
+        if (Get-Command -Name "Format-WinUtilSelectionSummary" -ErrorAction SilentlyContinue) {
+            $summary = Format-WinUtilSelectionSummary -Keys @($sync.selectedFeatures) -ConfigSource $sync.configs.feature -UnitLabel "özellik"
+            $sync["WPFFeaturesSelectedCount"].Text = $summary.Text
+            if ($null -ne $sync["WPFFeaturesSelectedCount"].PSObject.Properties["ToolTip"]) { $sync["WPFFeaturesSelectedCount"].ToolTip = $summary.ToolTip }
+        } else {
+            $sync["WPFFeaturesSelectedCount"].Text = "$($sync.selectedFeatures.Count) özellik seçili"
+        }
     }
 }

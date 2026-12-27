@@ -231,17 +231,25 @@
     }
 
     if ($syncRef -is [System.Collections.IDictionary]) {
-        $twCountCtrl = $syncRef['WPFTweaksSelectedCount']
-        if ($null -ne $twCountCtrl -and $null -ne $twCountCtrl.PSObject.Properties['Text']) {
-            $twCountCtrl.Text = "$(@($syncRef['selectedTweaks']).Count) ayar seçili"
-        }
-        $axCountCtrl = $syncRef['WPFAppxSelectedCount']
-        if ($null -ne $axCountCtrl -and $null -ne $axCountCtrl.PSObject.Properties['Text']) {
-            $axCountCtrl.Text = "$(@($syncRef['selectedAppx']).Count) paket seçili"
-        }
-        $ftCountCtrl = $syncRef['WPFFeaturesSelectedCount']
-        if ($null -ne $ftCountCtrl -and $null -ne $ftCountCtrl.PSObject.Properties['Text']) {
-            $ftCountCtrl.Text = "$(@($syncRef['selectedFeatures']).Count) özellik seçili"
+        $hasSummaryFn = [bool](Get-Command -Name "Format-WinUtilSelectionSummary" -ErrorAction SilentlyContinue)
+        $cfgMap = if ($syncRef.Contains('configs')) { $syncRef['configs'] } else { $null }
+        $counterSpecs = @(
+            @{ Ctrl = 'WPFTweaksSelectedCount';   List = 'selectedTweaks';   CfgKey = 'tweaks';  Unit = 'ayar' }
+            @{ Ctrl = 'WPFAppxSelectedCount';     List = 'selectedAppx';     CfgKey = 'appx';    Unit = 'paket' }
+            @{ Ctrl = 'WPFFeaturesSelectedCount'; List = 'selectedFeatures'; CfgKey = 'feature'; Unit = 'özellik' }
+        )
+        foreach ($spec in $counterSpecs) {
+            $countCtrl = $syncRef[$spec.Ctrl]
+            if ($null -eq $countCtrl -or $null -eq $countCtrl.PSObject.Properties['Text']) { continue }
+            $keys = @($syncRef[$spec.List])
+            if ($hasSummaryFn) {
+                $cfgSrc = if ($null -ne $cfgMap -and $cfgMap -is [System.Collections.IDictionary]) { $cfgMap[$spec.CfgKey] } elseif ($null -ne $cfgMap -and $null -ne $cfgMap.PSObject.Properties[$spec.CfgKey]) { $cfgMap.PSObject.Properties[$spec.CfgKey].Value } else { $null }
+                $summary = Format-WinUtilSelectionSummary -Keys $keys -ConfigSource $cfgSrc -UnitLabel $spec.Unit
+                $countCtrl.Text = $summary.Text
+                if ($null -ne $countCtrl.PSObject.Properties['ToolTip']) { $countCtrl.ToolTip = $summary.ToolTip }
+            } else {
+                $countCtrl.Text = "$($keys.Count) $($spec.Unit) seçili"
+            }
         }
     }
 

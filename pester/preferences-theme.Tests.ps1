@@ -308,3 +308,68 @@ Describe "Theme configuration" {
         }
     }
 }
+
+Describe "Get-KaanUiPreference and Save-KaanUiPreference" {
+    BeforeAll {
+        . (Join-Path $script:repoRoot "functions\private\Get-KaanUiPreference.ps1")
+    }
+
+    BeforeEach {
+        $script:prefRoot = Join-Path ([IO.Path]::GetTempPath()) "KaanUiPref_$([guid]::NewGuid())"
+        $null = New-Item -Path $script:prefRoot -ItemType Directory -Force
+        $script:prefFile = Join-Path $script:prefRoot "ui-preferences.json"
+        $script:prevUiPrefEnv = $env:KAANUTIL_UI_PREFS_PATH
+        $env:KAANUTIL_UI_PREFS_PATH = $script:prefFile
+        $global:winutildir = $script:prefRoot
+        $script:sync = [Hashtable]::Synchronized(@{ DryRun = $false })
+        $global:sync = $script:sync
+    }
+
+    AfterEach {
+        if ($null -eq $script:prevUiPrefEnv) {
+            Remove-Item Env:KAANUTIL_UI_PREFS_PATH -ErrorAction SilentlyContinue
+        } else {
+            $env:KAANUTIL_UI_PREFS_PATH = $script:prevUiPrefEnv
+        }
+        if ($script:prefRoot -and (Test-Path -LiteralPath $script:prefRoot)) {
+            Remove-Item -LiteralPath $script:prefRoot -Recurse -Force -ErrorAction SilentlyContinue
+        }
+        $script:sync = $null
+        Remove-Variable -Name sync -Scope Global -ErrorAction SilentlyContinue
+        Remove-Variable -Name winutildir -Scope Global -ErrorAction SilentlyContinue
+    }
+
+    It "persists custom theme and font scale separately via merge without creating preferences.ini" {
+        Save-KaanUiPreference -Theme "Catppuccin" | Should -BeTrue
+        Save-KaanUiPreference -FontScale 1.25 | Should -BeTrue
+
+        Test-Path -LiteralPath (Join-Path $script:prefRoot "preferences.ini") | Should -BeFalse
+        Test-Path -LiteralPath $script:prefFile | Should -BeTrue
+
+        $loaded = Get-KaanUiPreference -Path $script:prefFile
+        $loaded.Theme | Should -BeExactly "Catppuccin"
+        $loaded.FontScale | Should -Be 1.25
+    }
+
+    It "returns nulls gracefully for missing, corrupt, unknown theme, or out-of-range fontScale" {
+        $missing = Get-KaanUiPreference -Path (Join-Path $script:prefRoot "does-not-exist.json")
+        $missing.Theme | Should -BeNullOrEmpty
+        $missing.FontScale | Should -BeNullOrEmpty
+
+        [IO.File]::WriteAllText($script:prefFile, "{ not valid json", [Text.Encoding]::UTF8)
+        $corrupt = Get-KaanUiPreference -Path $script:prefFile
+        $corrupt.Theme | Should -BeNullOrEmpty
+        $corrupt.FontScale | Should -BeNullOrEmpty
+
+        [IO.File]::WriteAllText($script:prefFile, '{"theme":"NoSuchTheme","fontScale":9.99}', [Text.Encoding]::UTF8)
+        $badVals = Get-KaanUiPreference -Path $script:prefFile
+        $badVals.Theme | Should -BeNullOrEmpty
+        $badVals.FontScale | Should -BeNullOrEmpty
+    }
+
+    It "skips persisting during DryRun when using default path" {
+        $global:sync.DryRun = $true
+        Save-KaanUiPreference -Theme "Nord" | Should -BeFalse
+        Test-Path -LiteralPath $script:prefFile | Should -BeFalse
+    }
+}
