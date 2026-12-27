@@ -20,7 +20,8 @@ BeforeAll {
     function Set-NetAdapterAdvancedProperty {
         [CmdletBinding(SupportsShouldProcess)]
         [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidOverwritingBuiltInCmdlets', '', Justification = 'Test shim is intentionally mocked by Pester.')]
-        param($InputObject, $Name, $RegistryKeyword, $RegistryValue, [switch]$NoRestart) $null = $InputObject, $Name, $RegistryKeyword, $RegistryValue, $NoRestart
+        param($InputObject, $Name, $RegistryKeyword, $RegistryValue, [switch]$NoRestart)
+        if ($PSCmdlet.ShouldProcess('mock', 'Set')) { $null = $InputObject, $Name, $RegistryKeyword, $RegistryValue, $NoRestart }
     }
 
     $script:previousSync = (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue)

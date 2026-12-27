@@ -17,13 +17,15 @@ BeforeAll {
     function Set-NetAdapterPowerManagement {
         [CmdletBinding(SupportsShouldProcess)]
         [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidOverwritingBuiltInCmdlets', '', Justification = 'Test shim is intentionally mocked by Pester.')]
-        param($InputObject, $SelectiveSuspend, $DeviceSleepOnDisconnect, [switch]$NoRestart) $null = $InputObject, $SelectiveSuspend, $DeviceSleepOnDisconnect, $NoRestart
+        param($InputObject, $SelectiveSuspend, $DeviceSleepOnDisconnect, [switch]$NoRestart)
+        if ($PSCmdlet.ShouldProcess('mock', 'Set')) { $null = $InputObject, $SelectiveSuspend, $DeviceSleepOnDisconnect, $NoRestart }
     }
     function Get-NetAdapterAdvancedProperty { [CmdletBinding()] [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidOverwritingBuiltInCmdlets', '', Justification = 'Test shim is intentionally mocked by Pester.')] param($Name, [switch]$AllProperties) $null = $Name, $AllProperties  }
     function Set-NetAdapterAdvancedProperty {
         [CmdletBinding(SupportsShouldProcess)]
         [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidOverwritingBuiltInCmdlets', '', Justification = 'Test shim is intentionally mocked by Pester.')]
-        param($InputObject, $Name, $RegistryKeyword, $RegistryValue, [switch]$NoRestart) $null = $InputObject, $Name, $RegistryKeyword, $RegistryValue, $NoRestart
+        param($InputObject, $Name, $RegistryKeyword, $RegistryValue, [switch]$NoRestart)
+        if ($PSCmdlet.ShouldProcess('mock', 'Set')) { $null = $InputObject, $Name, $RegistryKeyword, $RegistryValue, $NoRestart }
     }
     $script:previousSync = (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue)
 }

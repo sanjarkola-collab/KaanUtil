@@ -42,7 +42,8 @@ BeforeAll {
     }
     function Remove-DnsClientDohServerAddress {
         [CmdletBinding(SupportsShouldProcess = $true)]
-        param($ServerAddress) $null = $ServerAddress
+        param($ServerAddress)
+        if ($PSCmdlet.ShouldProcess([string]$ServerAddress, 'Remove')) { $null = $ServerAddress }
     }
     function Clear-DnsClientCache { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidOverwritingBuiltInCmdlets', '', Justification = 'Test shim is intentionally mocked by Pester.')] param() }
 
