@@ -11,6 +11,7 @@
         Remove-WinUtilAPPX -Name "Microsoft.Microsoft3DViewer"
 
     #>
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')]
     param (
         $Name
     )

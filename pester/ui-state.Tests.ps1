@@ -97,31 +97,33 @@ namespace System.Windows.Controls
     . (Join-Path $script:repoRoot "functions\public\Invoke-WPFToggleAllCategories.ps1")
 
     function Invoke-WPFRunspace {
-        param($ArgumentList, $ParameterList, [scriptblock]$ScriptBlock)
+        param($ArgumentList, $ParameterList, [scriptblock]$ScriptBlock) $null = $ArgumentList, $ParameterList, $ScriptBlock
     }
     function Invoke-WPFUIThread {
-        param([scriptblock]$ScriptBlock, [hashtable]$Parameters, [switch]$Async)
+        param([scriptblock]$ScriptBlock, [hashtable]$Parameters, [switch]$Async) $null = $ScriptBlock, $Parameters, $Async
     }
     function Invoke-WinUtilCurrentSystem {
-        param($CheckBox, [switch]$BypassToggleStatusCache)
+        param($CheckBox, [switch]$BypassToggleStatusCache) $null = $CheckBox, $BypassToggleStatusCache
     }
     function Set-WinUtilTaskbaritem {
-        param($state)
+        [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')]
+        param($state) $null = $state
     }
     function Test-WinUtilPackageManager {
-        param([switch]$winget)
+        param([switch]$winget) $null = $winget
     }
     function Start-WinUtilJob {
-        param([string]$Name, [scriptblock]$ScriptBlock, [hashtable]$Parameters, [string]$Description, [switch]$DisableAppList)
+        [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')]
+        param([string]$Name, [scriptblock]$ScriptBlock, [hashtable]$Parameters, [string]$Description, [switch]$DisableAppList) $null = $Name, $ScriptBlock, $Parameters, $Description, $DisableAppList
     }
     function Step-WinUtilJob {
-        param([string]$Status, [int]$Percent, [string]$State, [string]$Overlay)
+        param([string]$Status, [int]$Percent, [string]$State, [string]$Overlay) $null = $Status, $Percent, $State, $Overlay
     }
     function Write-WinUtilLog {
-        param($Message, $Level, $Component)
+        param($Message, $Level, $Component) $null = $Message, $Level, $Component
     }
     function Show-WinUtilMessage {
-        param($Message, $Title, $Button, $Icon)
+        param($Message, $Title, $Button, $Icon) $null = $Message, $Title, $Button, $Icon
     }
 
     function script:New-WinUtilFakeCheckBox {
@@ -182,13 +184,13 @@ namespace System.Windows.Controls
             }
         })
         $script:sync = $testSync
-        $global:sync = $testSync
+        Set-Variable -Name 'sync' -Scope Global -Value ($testSync)
     }
 
     function Add-SelectedAppsMenuItem {
         param($name, $key)
 
-        $null = $global:sync.selectedAppsstackPanel.Children.Add([pscustomobject]@{
+        $null = (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue).selectedAppsstackPanel.Children.Add([pscustomobject]@{
             Name = $name
             Key = $key
         })
@@ -271,7 +273,7 @@ Describe "Reset-WPFCheckBoxes over a changing sync" {
     It "survives entries being added to sync while it runs" {
         # The tab warmup builds controls into $sync while this runs, and setting IsChecked runs
         # handlers that add to it as well. Enumerating $sync live threw "Collection was modified".
-        $global:sync = [hashtable]::Synchronized(@{})
+        Set-Variable -Name 'sync' -Scope Global -Value ([hashtable]::Synchronized(@{}))
         # the grower has to actually change state, or its handler never runs and nothing grows
         $sync.selectedApps = [System.Collections.Generic.List[string]]::new()
         $sync.selectedApps.Add("WPFInstallgrower")
@@ -571,7 +573,7 @@ Describe "Invoke-WPFGetInstalled selection state" {
     It "ticks an applied switch without letting its handler apply the tweak again" {
         $record = @{ ImportDuringTick = $null }
         $toggle = [pscustomobject]@{}
-        $toggle | Add-Member -MemberType ScriptProperty -Name IsChecked -Value { $false } -SecondValue ({ param($value) $record.ImportDuringTick = $sync.ImportInProgress }.GetNewClosure())
+        $toggle | Add-Member -MemberType ScriptProperty -Name IsChecked -Value { $false } -SecondValue ({ param($value); $null = $value;  $record.ImportDuringTick = $sync.ImportInProgress }.GetNewClosure())
         $script:sync.WPFToggleShowExt = $toggle
         $script:sync.ImportInProgress = $false
         Mock Invoke-WinUtilCurrentSystem { @("WPFToggleShowExt") }

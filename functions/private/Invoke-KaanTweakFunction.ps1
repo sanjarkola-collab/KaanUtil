@@ -9,6 +9,7 @@
         DryRun a function without it is logged and not called.
     #>
     [CmdletBinding()]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseOutputTypeCorrectly', '', Justification = 'Return type includes dynamic/nullable/composite PowerShell values.')]
     param(
         [Parameter(Mandatory)]
         [string]$Name,

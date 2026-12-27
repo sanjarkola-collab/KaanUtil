@@ -75,13 +75,14 @@
             # ItemsControl now holds the ScrollViewer, so that width would include the scroll bar.
 
             # Add category label to container
-            $toggleButton = New-Object Windows.Controls.Label
-            $toggleButton.Content = "- $displayTitle"
+            $chevronExpanded = [string][char]0x25BE
+            $toggleButton = [Windows.Controls.Label]::new()
+            $toggleButton.Content = "$chevronExpanded $displayTitle  ($($appsByCategory[$category].Count))"
             $toggleButton.Tag = $Category
             $toggleButton.FontWeight = 'SemiBold'
-            $toggleButton.Padding = New-Object Windows.Thickness(6, 10, 6, 6)
-            $toggleButton.Margin = New-Object Windows.Thickness(0, 6, 0, 4)
-            $toggleButton.BorderThickness = New-Object Windows.Thickness(0, 0, 0, 1)
+            $toggleButton.Padding = [Windows.Thickness]::new(6, 10, 6, 6)
+            $toggleButton.Margin = [Windows.Thickness]::new(0, 6, 0, 4)
+            $toggleButton.BorderThickness = [Windows.Thickness]::new(0, 0, 0, 1)
             $toggleButton.SetResourceReference([Windows.Controls.Control]::BorderBrushProperty, "CardBorderColor")
             $toggleButton.SetResourceReference([Windows.Controls.Control]::FontSizeProperty, "HeaderFontSize")
             $toggleButton.SetResourceReference([Windows.Controls.Control]::FontFamilyProperty, "HeaderFontFamily")
@@ -101,7 +102,7 @@
                     $wrapPanel = $categoryContainer.Children[1]
 
                     # An explicit click wins over anything filtering expanded automatically
-                    $catKey = if ($categoryToggle.Tag) { [string]$categoryToggle.Tag } else { ($categoryToggle.Content -replace '^[+-] ', '') }
+                    $catKey = if ($categoryToggle.Tag) { [string]$categoryToggle.Tag } else { ($categoryToggle.Content -replace '^[+\-\u25BE\u25B8] ', '') }
                     if ($sync.AppCategoryAutoExpanded) {
                         $sync.AppCategoryAutoExpanded.Remove($catKey)
                     }
@@ -109,12 +110,10 @@
                     # Toggle visibility
                     if ($wrapPanel.Visibility -eq [Windows.Visibility]::Visible) {
                         $wrapPanel.Visibility = [Windows.Visibility]::Collapsed
-                        # Change - to +
-                        $categoryToggle.Content = $categoryToggle.Content -replace "^- ", "+ "
+                        $categoryToggle.Content = $categoryToggle.Content -replace '^[-\u25BE] ', "$([char]0x25B8) "
                     } else {
                         $wrapPanel.Visibility = [Windows.Visibility]::Visible
-                        # Change + to -
-                        $categoryToggle.Content = $categoryToggle.Content -replace "^\+ ", "- "
+                        $categoryToggle.Content = $categoryToggle.Content -replace '^[+\u25B8] ', "$([char]0x25BE) "
                     }
                 }
             })

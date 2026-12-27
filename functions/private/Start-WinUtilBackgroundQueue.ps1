@@ -31,6 +31,7 @@
         .PARAMETER DeferWhile
             Extra reason to hold off, tested each round. Lets a more urgent queue go first.
     #>
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')]
     param(
         [Parameter(Mandatory)]
         [string]$Name,

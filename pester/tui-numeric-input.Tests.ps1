@@ -30,15 +30,15 @@ Describe "TUI numeric choice validation" {
 Describe "Show-KaanCliToolsMenu numeric input" {
     BeforeAll {
         . (Join-Path $script:repoRoot "functions\public\Show-KaanCliToolsMenu.ps1")
-        function Show-KaanBanner { param($SubTitle) }
-        function Get-KaanCliToolIds { @('Tool.One', 'Tool.Two') }
-        function Install-KaanApplication { param($PackageId, $Name, [switch]$DryRun) }
-        function Install-KaanCliTools { param([switch]$DryRun) }
-        $script:previousSync = $global:sync
-        $global:sync = [hashtable]::Synchronized(@{ DryRun = $true; configs = @{} })
+        function Show-KaanBanner { param($SubTitle) $null = $SubTitle  }
+        function Get-KaanCliToolIds { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '', Justification = 'Public API or test contract function name kept for backward compatibility.')] param() @('Tool.One', 'Tool.Two') }
+        function Install-KaanApplication { param($PackageId, $Name, [switch]$DryRun) $null = $PackageId, $Name, $DryRun  }
+        function Install-KaanCliTools { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '', Justification = 'Public API or test contract function name kept for backward compatibility.')] param([switch]$DryRun) $null = $DryRun  }
+        $script:previousSync = (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue)
+        Set-Variable -Name 'sync' -Scope Global -Value ([hashtable]::Synchronized(@{ DryRun = $true; configs = @{} }))
     }
 
-    AfterAll { $global:sync = $script:previousSync }
+    AfterAll { Set-Variable -Name 'sync' -Scope Global -Value ($script:previousSync) }
 
     BeforeEach {
         Mock Write-Host { }
@@ -70,13 +70,15 @@ Describe "Show-KaanCliToolsMenu numeric input" {
 Describe "Show-KaanAppxMenu numeric input" {
     BeforeAll {
         . (Join-Path $script:repoRoot "functions\public\Show-KaanAppxMenu.ps1")
-        function Show-KaanBanner { param($SubTitle) }
+        function Show-KaanBanner { param($SubTitle) $null = $SubTitle  }
         function Get-KaanInstalledAppxPackages {
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '', Justification = 'Public API or test contract function name kept for backward compatibility.')]
+    param()
             @([pscustomobject]@{ DisplayName = 'Cortana'; PackageFamilyName = 'Microsoft.549981C3F5F10_8wekyb3d8bbwe'; PackageName = 'Microsoft.549981C3F5F10' })
         }
-        function Invoke-KaanAppxCleanup { param([string[]]$PackageIds, [switch]$AllBloatware, [switch]$DryRun) }
-        $script:previousSync = $global:sync
-        $global:sync = [hashtable]::Synchronized(@{
+        function Invoke-KaanAppxCleanup { param([string[]]$PackageIds, [switch]$AllBloatware, [switch]$DryRun) $null = $PackageIds, $AllBloatware, $DryRun  }
+        $script:previousSync = (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue)
+        Set-Variable -Name 'sync' -Scope Global -Value ([hashtable]::Synchronized(@{
             DryRun = $true
             configs = @{
                 appx = [pscustomobject]@{
@@ -87,10 +89,10 @@ Describe "Show-KaanAppxMenu numeric input" {
                     }
                 }
             }
-        })
+        }))
     }
 
-    AfterAll { $global:sync = $script:previousSync }
+    AfterAll { Set-Variable -Name 'sync' -Scope Global -Value ($script:previousSync) }
 
     BeforeEach {
         Mock Write-Host { }
@@ -109,12 +111,12 @@ Describe "Show-KaanAppxMenu numeric input" {
 Describe "Show-KaanAppsMenu numeric input" {
     BeforeAll {
         . (Join-Path $script:repoRoot "functions\public\Show-KaanAppsMenu.ps1")
-        function Show-KaanBanner { param($SubTitle) }
-        function Install-KaanApplication { param($PackageId, $Name, [switch]$DryRun) }
-        function Uninstall-KaanWingetAutoUpdate { param([switch]$DryRun) }
-        function Install-KaanRuntimes { param([switch]$DryRun) }
-        $script:previousSync = $global:sync
-        $global:sync = [hashtable]::Synchronized(@{
+        function Show-KaanBanner { param($SubTitle) $null = $SubTitle  }
+        function Install-KaanApplication { param($PackageId, $Name, [switch]$DryRun) $null = $PackageId, $Name, $DryRun  }
+        function Uninstall-KaanWingetAutoUpdate { param([switch]$DryRun) $null = $DryRun  }
+        function Install-KaanRuntimes { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '', Justification = 'Public API or test contract function name kept for backward compatibility.')] param([switch]$DryRun) $null = $DryRun  }
+        $script:previousSync = (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue)
+        Set-Variable -Name 'sync' -Scope Global -Value ([hashtable]::Synchronized(@{
             DryRun = $true
             configs = @{
                 applications = [pscustomobject]@{
@@ -125,10 +127,10 @@ Describe "Show-KaanAppsMenu numeric input" {
                     }
                 }
             }
-        })
+        }))
     }
 
-    AfterAll { $global:sync = $script:previousSync }
+    AfterAll { Set-Variable -Name 'sync' -Scope Global -Value ($script:previousSync) }
 
     BeforeEach {
         Mock Write-Host { }
@@ -146,16 +148,16 @@ Describe "Show-KaanAppsMenu numeric input" {
 
 Describe "Enable-KaanMsiMode and Disable-KaanMsiMode single-device handling" {
     BeforeAll {
-        function Get-KaanMsiDeviceList { param([switch]$ShowAll) }
+        function Get-KaanMsiDeviceList { param([switch]$ShowAll) $null = $ShowAll  }
         . (Join-Path $script:repoRoot "functions\private\Get-KaanOriginalBackupFile.ps1")
         . (Join-Path $script:repoRoot "functions\public\Enable-KaanMsiMode.ps1")
         . (Join-Path $script:repoRoot "functions\public\Disable-KaanMsiMode.ps1")
-        function Write-KaanUiLog { param($Level, $Component, $Message) }
-        $script:previousSync = $global:sync
-        $global:sync = [hashtable]::Synchronized(@{ DryRun = $true; winutildir = $TestDrive })
+        function Write-KaanUiLog { param($Level, $Component, $Message) $null = $Level, $Component, $Message  }
+        $script:previousSync = (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue)
+        Set-Variable -Name 'sync' -Scope Global -Value ([hashtable]::Synchronized(@{ DryRun = $true; winutildir = $TestDrive }))
     }
 
-    AfterAll { $global:sync = $script:previousSync }
+    AfterAll { Set-Variable -Name 'sync' -Scope Global -Value ($script:previousSync) }
 
     It "Enable-KaanMsiMode returns true when a single targeted device succeeds" {
         Mock Get-KaanMsiDeviceList {

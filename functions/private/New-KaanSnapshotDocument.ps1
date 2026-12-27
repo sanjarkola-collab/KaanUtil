@@ -27,6 +27,7 @@
     .OUTPUTS
         [pscustomobject] Sha256, Payload (the document) and Text (what to write to the file).
     #>
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')]
     param(
         [Parameter(Mandatory)][System.Collections.IDictionary]$State,
         [Parameter(Mandatory)][string]$Format,

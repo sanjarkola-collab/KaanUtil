@@ -6,7 +6,7 @@
 BeforeAll {
     $script:repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
     . (Join-Path $script:repoRoot "functions\public\Invoke-KaanPortThreatScanner.ps1")
-    function Write-KaanUiLog { param($Message, $Level, $Component) }
+    function Write-KaanUiLog { param($Message, $Level, $Component) $null = $Message, $Level, $Component  }
     foreach ($name in 'Get-NetTCPConnection', 'Get-NetUDPEndpoint') {
         if (-not (Get-Command -Name $name -ErrorAction SilentlyContinue)) { Set-Item -Path "function:script:$name" -Value { } }
     }

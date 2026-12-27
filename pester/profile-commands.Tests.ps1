@@ -8,7 +8,7 @@
 BeforeAll {
     $script:repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
     $script:profileNames = 'Write-KaanProfileTrace', 'Get-KaanProfileShellFolder', 'Get-KaanProfileRoot', 'Import-KaanProfileFunction', 'Test-KaanProfileElevated', 'snapshot', 'dpi-durum', 'dpi-baslat', 'telemetri-kapat', 'browser-geri-al', 'canary-koru', 'canary-geri-al', 'vpn-guard-baslat', 'vpn-guard-kapat', 'recall-koru', 'recall-geri-al', 'msi-ayarla', 'msi-geri-al', 'gecikme-optimize', 'gecikme-geri-al', 'ransom-geri-al', 'lolbas-koru', 'lolbas-geri-al', 'yukselt', 'token-koru', 'token-geri-al', 'mmcss-ayar', 'mmcss-sifirla', 'driverguncelle'
-    $global:KaanProfileTrace = [System.Collections.Generic.List[string]]::new()
+    Set-Variable -Name 'KaanProfileTrace' -Scope Global -Value ([System.Collections.Generic.List[string]]::new())
 
     $ast = [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $script:repoRoot 'assets\KaanProfile.ps1'), [ref]$null, [ref]$null)
     foreach ($name in $script:profileNames) {
@@ -71,7 +71,7 @@ Describe "Import-KaanProfileFunction" {
         $env:KAANUTIL_HOME = $script:repoRoot
         Mock New-Object -ParameterFilter { $TypeName -eq 'Security.Principal.WindowsPrincipal' } {
             $principal = [pscustomobject]@{}
-            $principal | Add-Member -MemberType ScriptMethod -Name IsInRole -Value { param($Role) $false }
+            $principal | Add-Member -MemberType ScriptMethod -Name IsInRole -Value { param($Role); $null = $Role;  $false }
             $principal
         }
         Mock Write-Host { }
@@ -104,7 +104,7 @@ Describe "Import-KaanProfileFunction" {
     It "refuses dpi-baslat and telemetri-kapat in unelevated shell" {
         Mock New-Object -ParameterFilter { $TypeName -eq 'Security.Principal.WindowsPrincipal' } {
             $principal = [pscustomobject]@{}
-            $principal | Add-Member -MemberType ScriptMethod -Name IsInRole -Value { param($Role) $false }
+            $principal | Add-Member -MemberType ScriptMethod -Name IsInRole -Value { param($Role); $null = $Role;  $false }
             $principal
         }
         Mock Write-Host { }
@@ -226,14 +226,14 @@ $global:KaanDriverStubCall = @{ Keys = @($PSBoundParameters.Keys | Sort-Object);
     It "forwards the switches and the path it was given" {
         driverguncelle -Install -Offline -DriversPath 'X:\Surucu'
 
-        $global:KaanDriverStubCall.Keys | Should -Be @('DriversPath', 'Install', 'Offline')
-        $global:KaanDriverStubCall.DriversPath | Should -Be 'X:\Surucu'
+        (Get-Variable -Name 'KaanDriverStubCall' -Scope Global -ValueOnly -ErrorAction SilentlyContinue).Keys | Should -Be @('DriversPath', 'Install', 'Offline')
+        (Get-Variable -Name 'KaanDriverStubCall' -Scope Global -ValueOnly -ErrorAction SilentlyContinue).DriversPath | Should -Be 'X:\Surucu'
     }
 
     It "treats the retired -ListOnly as plan-only and never forwards it" {
         driverguncelle -ListOnly -Install -Advanced
 
-        $global:KaanDriverStubCall.Keys | Should -Be @('Advanced')
+        (Get-Variable -Name 'KaanDriverStubCall' -Scope Global -ValueOnly -ErrorAction SilentlyContinue).Keys | Should -Be @('Advanced')
     }
 
     It "says what is missing instead of failing when the script cannot be found" {
@@ -241,7 +241,7 @@ $global:KaanDriverStubCall = @{ Keys = @($PSBoundParameters.Keys | Sort-Object);
 
         { driverguncelle -Install } | Should -Not -Throw
 
-        $global:KaanDriverStubCall | Should -BeNullOrEmpty
+        (Get-Variable -Name 'KaanDriverStubCall' -Scope Global -ValueOnly -ErrorAction SilentlyContinue) | Should -BeNullOrEmpty
         Should -Invoke Write-Host -ParameterFilter { $Object -like '*scripts\driverguncelle.ps1 bulunamadi*' } -Times 1 -Exactly
     }
 }
@@ -343,8 +343,8 @@ Describe "KaanProfile terminal commands" {
         }
 
         # PSReadLine is not loaded in a test host; these stand in for its two commands
-        function global:Set-PSReadLineOption { param($EditMode, $BellStyle, $PredictionSource, $PredictionViewStyle) }
-        function global:Set-PSReadLineKeyHandler { param($Key, $Chord, $Function) }
+        function global:Set-PSReadLineOption { param($EditMode, $BellStyle, $PredictionSource, $PredictionViewStyle) $null = $EditMode, $BellStyle, $PredictionSource, $PredictionViewStyle  }
+        function global:Set-PSReadLineKeyHandler { param($Key, $Chord, $Function) $null = $Key, $Chord, $Function  }
     }
 
     AfterAll {
@@ -514,7 +514,7 @@ Describe "KaanProfile terminal commands" {
             Mock Write-Host { $script:printed.Add([string]$Object) }
             Mock Get-CimInstance { [pscustomobject]@{ LastBootUpTime = (Get-Date).AddDays(-2).AddHours(-3).AddMinutes(-1) } }
 
-            uptime
+            & (Get-Command -Name 'uptime' -CommandType Function)
 
             ($script:printed -join "`n") | Should -Match 'Sistem acik\s+: 2 gun 03 sa'
             ($script:printed -join "`n") | Should -Match 'Bu terminal'
@@ -605,21 +605,21 @@ Describe "KaanProfile terminal commands" {
             $currentHost = Join-Path $TestDrive 'Microsoft.PowerShell_profile.ps1'
             Set-Content -LiteralPath $allHosts -Value '$global:KaanReloadOrder += @("allhosts")'
             Set-Content -LiteralPath $currentHost -Value '$global:KaanReloadOrder += @("currenthost"); $global:KaanProfileLoaded = $true'
-            $PROFILE = [pscustomobject]@{
+            Set-Variable -Name PROFILE -Value ([pscustomobject]@{
                 AllUsersAllHosts       = Join-Path $TestDrive 'missing-allusers.ps1'
                 AllUsersCurrentHost    = $null
                 CurrentUserAllHosts    = $allHosts
                 CurrentUserCurrentHost = $currentHost
-            }
-            $null = $PROFILE
-            $global:KaanReloadOrder = @()
+            })
+            $null = Get-Variable -Name PROFILE -ValueOnly
+            Set-Variable -Name 'KaanReloadOrder' -Scope Global -Value (@())
             Mock Write-Host { }
 
             try {
                 reload-profile
 
-                $global:KaanReloadOrder | Should -Be @('allhosts', 'currenthost')
-                $global:KaanProfileLoaded | Should -BeTrue
+                (Get-Variable -Name 'KaanReloadOrder' -Scope Global -ValueOnly -ErrorAction SilentlyContinue) | Should -Be @('allhosts', 'currenthost')
+                (Get-Variable -Name 'KaanProfileLoaded' -Scope Global -ValueOnly -ErrorAction SilentlyContinue) | Should -BeTrue
                 Should -Invoke Write-Host -Times 1 -Exactly -ParameterFilter { "$Object".Contains('[OK]') -and "$Object".Contains('2 dosya') }
             } finally {
                 Remove-Variable -Name KaanReloadOrder, KaanProfileLoaded -Scope Global -ErrorAction SilentlyContinue
@@ -631,8 +631,8 @@ Describe "KaanProfile terminal commands" {
             $current = Join-Path $TestDrive 'kaan-profile.ps1'
             Set-Content -LiteralPath $broken -Value 'throw "broken profile"'
             Set-Content -LiteralPath $current -Value '$global:KaanProfileLoaded = $true'
-            $PROFILE = [pscustomobject]@{ AllUsersAllHosts = $null; AllUsersCurrentHost = $null; CurrentUserAllHosts = $broken; CurrentUserCurrentHost = $current }
-            $null = $PROFILE
+            Set-Variable -Name PROFILE -Value ([pscustomobject]@{ AllUsersAllHosts = $null; AllUsersCurrentHost = $null; CurrentUserAllHosts = $broken; CurrentUserCurrentHost = $current })
+            $null = Get-Variable -Name PROFILE -ValueOnly
             Mock Write-Warning { }
             Mock Write-Host { }
 
@@ -640,7 +640,7 @@ Describe "KaanProfile terminal commands" {
                 reload-profile
 
                 Should -Invoke Write-Warning -Times 1 -Exactly -ParameterFilter { "$Message".Contains('broken profile') }
-                $global:KaanProfileLoaded | Should -BeTrue
+                (Get-Variable -Name 'KaanProfileLoaded' -Scope Global -ValueOnly -ErrorAction SilentlyContinue) | Should -BeTrue
             } finally {
                 Remove-Variable -Name KaanProfileLoaded -Scope Global -ErrorAction SilentlyContinue
             }
@@ -649,15 +649,15 @@ Describe "KaanProfile terminal commands" {
         It "says so when none of the profile files loads this profile" {
             $other = Join-Path $TestDrive 'other-profile.ps1'
             Set-Content -LiteralPath $other -Value '$null = 1'
-            $PROFILE = [pscustomobject]@{ AllUsersAllHosts = $null; AllUsersCurrentHost = $null; CurrentUserAllHosts = $null; CurrentUserCurrentHost = $other }
-            $null = $PROFILE
+            Set-Variable -Name PROFILE -Value ([pscustomobject]@{ AllUsersAllHosts = $null; AllUsersCurrentHost = $null; CurrentUserAllHosts = $null; CurrentUserCurrentHost = $other })
+            $null = Get-Variable -Name PROFILE -ValueOnly
             Mock Write-Host { }
 
             try {
                 reload-profile
 
                 Should -Invoke Write-Host -Times 1 -Exactly -ParameterFilter { "$Object".Contains('hicbiri KaanProfile') }
-                $global:KaanProfileLoaded | Should -BeTrue
+                (Get-Variable -Name 'KaanProfileLoaded' -Scope Global -ValueOnly -ErrorAction SilentlyContinue) | Should -BeTrue
             } finally {
                 Remove-Variable -Name KaanProfileLoaded -Scope Global -ErrorAction SilentlyContinue
             }

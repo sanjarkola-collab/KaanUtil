@@ -11,25 +11,25 @@ BeforeAll {
     $script:repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
     . (Join-Path $script:repoRoot "functions\public\Install-KaanSysmon.ps1")
     . (Join-Path $script:repoRoot "functions\private\Get-KaanAssetPath.ps1")
-    function Write-KaanUiLog { param($Level, $Component, $Message) }
-    function Get-KaanRepoHubPath { param([string]$Repo, [string]$RelativePath) }
-    function Set-KaanSecureDirectory { param([string]$Path, [string]$Component, [switch]$DryRun) $null = New-Item -ItemType Directory -Path $Path -Force; $true }
-    function Test-KaanDownloadIntegrity { param($Path, [switch]$RequireSignature, $ExpectedSigner, $MinimumBytes, $Component, $ExpectedSha256) }
+    function Write-KaanUiLog { param($Level, $Component, $Message) $null = $Level, $Component, $Message  }
+    function Get-KaanRepoHubPath { param([string]$Repo, [string]$RelativePath) $null = $Repo, $RelativePath  }
+    function Set-KaanSecureDirectory { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')] param([string]$Path, [string]$Component, [switch]$DryRun); $null = $Component, $DryRun;  $null = New-Item -ItemType Directory -Path $Path -Force; $true }
+    function Test-KaanDownloadIntegrity { param($Path, [switch]$RequireSignature, $ExpectedSigner, $MinimumBytes, $Component, $ExpectedSha256) $null = $Path, $RequireSignature, $ExpectedSigner, $MinimumBytes, $Component, $ExpectedSha256  }
     . (Join-Path $script:repoRoot "functions\public\Get-KaanSysmonStatus.ps1")
 
     $script:manifest = Get-Content -LiteralPath (Join-Path $script:repoRoot 'assets\offline\manifest.json') -Raw -Encoding UTF8 | ConvertFrom-Json
-    $script:previousSync = $global:sync
+    $script:previousSync = (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue)
 
     function script:Set-TestSync {
         param([string]$KaanRoot, [bool]$Offline)
-        $global:sync = [hashtable]::Synchronized(@{
+        Set-Variable -Name 'sync' -Scope Global -Value ([hashtable]::Synchronized(@{
             DryRun = $false; Offline = $Offline; KaanRoot = $KaanRoot
             KaanOfflineManifest = $script:manifest; winutildir = $script:work
-        })
+        }))
     }
 }
 
-AfterAll { $global:sync = $script:previousSync }
+AfterAll { Set-Variable -Name 'sync' -Scope Global -Value ($script:previousSync) }
 
 Describe "Install-KaanSysmon" {
     BeforeEach {

@@ -27,76 +27,90 @@ BeforeAll {
     . (Join-Path $script:repoRoot "functions\private\Invoke-WinUtilISOScript.ps1")
 
     function New-KaanResult {
+        [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')]
         param([bool]$Success, [bool]$Changed, [string]$Message)
         [pscustomobject]@{ Success = $Success; Changed = $Changed; Message = $Message }
     }
     function Get-KaanTrustedWingetPath { $null }
-    function Get-KaanAssetPath { param($RelativePath, [switch]$Verify) $null }
-    function Set-KaanSecureDirectory { param($Path, $Component) $true }
+    function Get-KaanAssetPath { param($RelativePath, [switch]$Verify); $null = $RelativePath, $Verify;  $null }
+    function Set-KaanSecureDirectory { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')] param($Path, $Component); $null = $Path, $Component;  $true }
     function Get-KaanSecureStagingDirectory {
-        param($Name, [switch]$Unique, $Component)
+        param($Name, [switch]$Unique, $Component); $null = $Name, $Unique, $Component;
         $dir = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
         $null = New-Item -Path $dir -ItemType Directory -Force
         $dir
     }
-    function Test-KaanAppxProtected { param($PackageIdOrKey) $false }
-    function Remove-WinUtilProvisionedAPPX { param($PackageList) }
+    function Test-KaanAppxProtected { param($PackageIdOrKey); $null = $PackageIdOrKey;  $false }
+    function Remove-WinUtilProvisionedAPPX { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')] param($PackageList) $null = $PackageList  }
     function Invoke-WinUtilWindowsPowerShell {
-        param([scriptblock]$ScriptBlock, [object[]]$ArgumentList)
+        param([scriptblock]$ScriptBlock, [object[]]$ArgumentList); $null = $ScriptBlock, $ArgumentList;
         [pscustomobject]@{ Success = $true; Output = @() }
     }
 
     function Get-AppxPackage {
-        param($Name, [switch]$AllUsers, $ErrorAction)
+        [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidOverwritingBuiltInCmdlets', '', Justification = 'Test shim is intentionally mocked by Pester.')]
+        param($Name, [switch]$AllUsers, $ErrorAction) $null = $Name, $AllUsers, $ErrorAction
     }
     function Remove-AppxPackage {
+        [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidOverwritingBuiltInCmdlets', '', Justification = 'Test shim is intentionally mocked by Pester.')]
+        [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')]
         param([Parameter(ValueFromPipeline = $true)]$InputObject, $Package, [switch]$AllUsers, $ErrorAction)
-        process { }
+        process { $null = $InputObject, $Package, $AllUsers, $ErrorAction;  }
     }
     function Get-AppxProvisionedPackage {
-        param([switch]$Online, $ErrorAction)
+        [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidOverwritingBuiltInCmdlets', '', Justification = 'Test shim is intentionally mocked by Pester.')]
+        param([switch]$Online, $ErrorAction) $null = $Online, $ErrorAction
     }
     function Remove-AppxProvisionedPackage {
+        [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidOverwritingBuiltInCmdlets', '', Justification = 'Test shim is intentionally mocked by Pester.')]
+        [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')]
         param([Parameter(ValueFromPipeline = $true)]$InputObject, [switch]$Online, $PackageName, $ErrorAction)
-        process { }
+        process { $null = $InputObject, $Online, $PackageName, $ErrorAction;  }
     }
     function Add-AppxPackage {
-        param($Path, $Register, [switch]$DisableDevelopmentMode, $ErrorAction)
+        [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidOverwritingBuiltInCmdlets', '', Justification = 'Test shim is intentionally mocked by Pester.')]
+        param($Path, $Register, [switch]$DisableDevelopmentMode, $ErrorAction) $null = $Path, $Register, $DisableDevelopmentMode, $ErrorAction
     }
     function Install-PackageProvider {
         [CmdletBinding(SupportsShouldProcess = $true)]
-        param($Name, $MinimumVersion, [switch]$Force)
+        [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidOverwritingBuiltInCmdlets', '', Justification = 'Test shim is intentionally mocked by Pester.')]
+        param($Name, $MinimumVersion, [switch]$Force) $null = $Name, $MinimumVersion, $Force
     }
     function Install-Module {
         [CmdletBinding(SupportsShouldProcess = $true)]
-        param($Name, $Scope, [switch]$Force, [switch]$AllowClobber)
+        [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidOverwritingBuiltInCmdlets', '', Justification = 'Test shim is intentionally mocked by Pester.')]
+        param($Name, $Scope, [switch]$Force, [switch]$AllowClobber) $null = $Name, $Scope, $Force, $AllowClobber
     }
     function Repair-WinGetPackageManager {
-        param([switch]$AllUsers, $ErrorAction)
+        param([switch]$AllUsers, $ErrorAction) $null = $AllUsers, $ErrorAction
     }
-    function Get-NetAdapter { }
+    function Get-NetAdapter { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidOverwritingBuiltInCmdlets', '', Justification = 'Test shim is intentionally mocked by Pester.')] param() }
     function Get-NetAdapterBinding {
-        param($Name, $ComponentID, $ErrorAction)
+        [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidOverwritingBuiltInCmdlets', '', Justification = 'Test shim is intentionally mocked by Pester.')]
+        param($Name, $ComponentID, $ErrorAction) $null = $Name, $ComponentID, $ErrorAction
     }
     function Set-DnsClientServerAddress {
-        param($InterfaceIndex, $ServerAddresses, [switch]$ResetServerAddresses, $ErrorAction)
+        [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidOverwritingBuiltInCmdlets', '', Justification = 'Test shim is intentionally mocked by Pester.')]
+        [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')]
+        param($InterfaceIndex, $ServerAddresses, [switch]$ResetServerAddresses, $ErrorAction) $null = $InterfaceIndex, $ServerAddresses, $ResetServerAddresses, $ErrorAction
     }
     function Add-DnsClientDohServerAddress {
-        param($ServerAddress, $DohTemplate, $AllowFallbackToUdp, $AutoUpgrade, $ErrorAction)
+        param($ServerAddress, $DohTemplate, $AllowFallbackToUdp, $AutoUpgrade, $ErrorAction) $null = $ServerAddress, $DohTemplate, $AllowFallbackToUdp, $AutoUpgrade, $ErrorAction
     }
     function Set-DnsClientDohServerAddress {
-        param($ServerAddress, $DohTemplate, $AllowFallbackToUdp, $AutoUpgrade, $ErrorAction)
+        [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')]
+        param($ServerAddress, $DohTemplate, $AllowFallbackToUdp, $AutoUpgrade, $ErrorAction) $null = $ServerAddress, $DohTemplate, $AllowFallbackToUdp, $AutoUpgrade, $ErrorAction
     }
     function Get-DnsClientDohServerAddress {
-        param($ServerAddress, $ErrorAction)
+        param($ServerAddress, $ErrorAction) $null = $ServerAddress, $ErrorAction
     }
     function Remove-DnsClientDohServerAddress {
         [CmdletBinding(SupportsShouldProcess = $true)]
-        param($ServerAddress)
+        param($ServerAddress) $null = $ServerAddress
     }
-    function Clear-DnsClientCache { }
+    function Clear-DnsClientCache { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidOverwritingBuiltInCmdlets', '', Justification = 'Test shim is intentionally mocked by Pester.')] param() }
     function netsh {
-        param([Parameter(ValueFromRemainingArguments = $true)][string[]]$Arguments)
+        param([Parameter(ValueFromRemainingArguments = $true)][string[]]$Arguments) $null = $Arguments
     }
 }
 
@@ -167,12 +181,12 @@ Describe "Import-KaanAppxCompatModule" {
 
 Describe "Invoke-KaanRestorePoint CIM SystemRestore fallback" {
     BeforeEach {
-        $script:savedSync = $global:sync
-        $global:sync = [hashtable]::Synchronized(@{ DryRun = $false })
+        $script:savedSync = (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue)
+        Set-Variable -Name 'sync' -Scope Global -Value ([hashtable]::Synchronized(@{ DryRun = $false }))
         Mock Write-KaanUiLog { }
     }
     AfterEach {
-        $global:sync = $script:savedSync
+        Set-Variable -Name 'sync' -Scope Global -Value ($script:savedSync)
     }
 
     It "uses Invoke-CimMethod root\default:SystemRestore when Enable-ComputerRestore and Checkpoint-Computer are absent" {
@@ -209,17 +223,17 @@ Describe "Invoke-KaanRestorePoint CIM SystemRestore fallback" {
 
 Describe "Install-WinUtilWinget & Test-WinUtilPackageManager" {
     BeforeEach {
-        $script:savedSync = $global:sync
+        $script:savedSync = (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue)
         $script:savedSecurityProtocol = [System.Net.ServicePointManager]::SecurityProtocol
         Mock Write-WinUtilLog { }
     }
     AfterEach {
-        $global:sync = $script:savedSync
+        Set-Variable -Name 'sync' -Scope Global -Value ($script:savedSync)
         [System.Net.ServicePointManager]::SecurityProtocol = $script:savedSecurityProtocol
     }
 
     It "throws in offline mode when winget is missing without calling network/PSGallery" {
-        $global:sync = [hashtable]::Synchronized(@{ Offline = $true })
+        Set-Variable -Name 'sync' -Scope Global -Value ([hashtable]::Synchronized(@{ Offline = $true }))
         Mock Test-WinUtilPackageManager { 'not-installed' }
         Mock Install-PackageProvider { }
         Mock Invoke-WebRequest { }
@@ -230,11 +244,11 @@ Describe "Install-WinUtilWinget & Test-WinUtilPackageManager" {
     }
 
     It "falls back to aka.ms/getwinget + Add-AppxPackage when PSGallery fails" {
-        $global:sync = [hashtable]::Synchronized(@{ Offline = $false })
+        Set-Variable -Name 'sync' -Scope Global -Value ([hashtable]::Synchronized(@{ Offline = $false }))
         Mock Test-WinUtilPackageManager { 'not-installed' }
         Mock Install-PackageProvider { throw 'PSGallery unreachable' }
         Mock Invoke-WebRequest {
-            param($Uri, $OutFile)
+            param($Uri, $OutFile); $null = $Uri;
             [System.IO.File]::WriteAllText($OutFile, 'mock-bundle')
         }
         Mock Add-AppxPackage { }
@@ -255,12 +269,12 @@ Describe "Install-WinUtilWinget & Test-WinUtilPackageManager" {
 
 Describe "Install-KaanGoodbyeDpi ARM64 guard and DpiProfile alias" {
     BeforeEach {
-        $script:savedSync = $global:sync
-        $global:sync = [hashtable]::Synchronized(@{ DryRun = $false })
+        $script:savedSync = (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue)
+        Set-Variable -Name 'sync' -Scope Global -Value ([hashtable]::Synchronized(@{ DryRun = $false }))
         Mock Write-KaanUiLog { }
     }
     AfterEach {
-        $global:sync = $script:savedSync
+        Set-Variable -Name 'sync' -Scope Global -Value ($script:savedSync)
     }
 
     It "blocks ARM64 systems cleanly in Get-KaanGoodbyeDpiBinary and Install-KaanGoodbyeDpi" {
@@ -293,8 +307,8 @@ Describe "Install-KaanGoodbyeDpi ARM64 guard and DpiProfile alias" {
 
 Describe "Set-WinUtilDNS IPv6-disabled adapter guard" {
     BeforeEach {
-        $script:savedSync = $global:sync
-        $global:sync = [hashtable]::Synchronized(@{
+        $script:savedSync = (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue)
+        Set-Variable -Name 'sync' -Scope Global -Value ([hashtable]::Synchronized(@{
             configs = @{
                 dns = @{
                     Cloudflare = [pscustomobject]@{
@@ -306,7 +320,7 @@ Describe "Set-WinUtilDNS IPv6-disabled adapter guard" {
                     }
                 }
             }
-        })
+        }))
 
         Mock Get-NetAdapter {
             [pscustomobject]@{ Name = 'Ethernet'; Status = 'Up'; ifIndex = 7; InterfaceGuid = '{1234}' }
@@ -326,7 +340,7 @@ Describe "Set-WinUtilDNS IPv6-disabled adapter guard" {
         Mock Clear-DnsClientCache { }
     }
     AfterEach {
-        $global:sync = $script:savedSync
+        Set-Variable -Name 'sync' -Scope Global -Value ($script:savedSync)
     }
 
     It "skips IPv6 DNS & DoH when ms_tcpip6 binding is disabled while applying IPv4 cleanly" {
@@ -369,11 +383,11 @@ Describe "Set-WinUtilDNS IPv6-disabled adapter guard" {
 
 Describe "Disable-KaanCpuParking N100-N305 & AMD X3D guards" {
     BeforeEach {
-        $script:savedSync = $global:sync
-        $global:sync = [hashtable]::Synchronized(@{ winutildir = (Join-Path $TestDrive 'winutil') })
+        $script:savedSync = (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue)
+        Set-Variable -Name 'sync' -Scope Global -Value ([hashtable]::Synchronized(@{ winutildir = (Join-Path $TestDrive 'winutil') }))
         $script:invocations = [System.Collections.Generic.List[hashtable]]::new()
         Mock Invoke-KaanNativeTool {
-            param($FilePath, $Arguments, $Component, $What, $DryRun)
+            param($FilePath, $Arguments, $Component, $What, $DryRun); $null = $FilePath, $Component, $DryRun;
             $script:invocations.Add(@{ Arguments = $Arguments; What = $What })
             if ($Arguments -contains '/getactivescheme') {
                 return [pscustomobject]@{ Success = $true; ExitCode = 0; Output = 'Power Scheme GUID: 8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c  (High performance)' }
@@ -385,7 +399,7 @@ Describe "Disable-KaanCpuParking N100-N305 & AMD X3D guards" {
         Mock Write-KaanUiLog { }
     }
     AfterEach {
-        $global:sync = $script:savedSync
+        Set-Variable -Name 'sync' -Scope Global -Value ($script:savedSync)
     }
 
     It "skips HeteroPolicy, SchedPolicy, and ShortSchedPolicy for Intel N100/N305 non-HT E-core CPUs" {

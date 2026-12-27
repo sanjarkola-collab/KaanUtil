@@ -8,10 +8,10 @@ BeforeAll {
     $script:repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
     . (Join-Path $script:repoRoot "functions\public\Invoke-KaanWindowsPolish.ps1")
     . (Join-Path $script:repoRoot "functions\private\Get-KaanAssetPath.ps1")
-    function Write-KaanUiLog { param($Level, $Component, $Message) }
-    function Get-KaanRepoHubPath { param([string]$Repo, [string]$RelativePath) }
-    function ipconfig { param($args) }
-    $script:previousSync = $global:sync
+    function Write-KaanUiLog { param($Level, $Component, $Message) $null = $Level, $Component, $Message  }
+    function Get-KaanRepoHubPath { param([string]$Repo, [string]$RelativePath) $null = $Repo, $RelativePath  }
+    function ipconfig { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidAssignmentToAutomaticVariable', '', Justification = 'Mock mirrors target function parameter name (-Profile).')] param($CmdArgs) $null = $CmdArgs }
+    $script:previousSync = (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue)
 
     # The tests redirect SystemRoot, and Windows PowerShell 5.1 loads ConvertFrom-Json's and the zip
     # assemblies from the GAC through a path built from it. The compiled script hands the manifest
@@ -20,7 +20,7 @@ BeforeAll {
     Add-Type -AssemblyName System.IO.Compression.FileSystem
 }
 
-AfterAll { $global:sync = $script:previousSync }
+AfterAll { Set-Variable -Name 'sync' -Scope Global -Value ($script:previousSync) }
 
 Describe "Install-KaanHostsShield list source" {
     BeforeEach {
@@ -44,7 +44,7 @@ Describe "Install-KaanHostsShield list source" {
     AfterEach { $env:SystemRoot = $script:previousSystemRoot }
 
     It "writes the chosen variant from the bundled archive offline, without the network" {
-        $global:sync = [hashtable]::Synchronized(@{ DryRun = $false; Offline = $true; KaanRoot = $script:repoRoot; KaanOfflineManifest = $script:manifest })
+        Set-Variable -Name 'sync' -Scope Global -Value ([hashtable]::Synchronized(@{ DryRun = $false; Offline = $true; KaanRoot = $script:repoRoot; KaanOfflineManifest = $script:manifest }))
 
         Install-KaanHostsShield -Variant 'Gambling' | Should -BeTrue
 
@@ -56,7 +56,7 @@ Describe "Install-KaanHostsShield list source" {
     }
 
     It "falls back to the bundled archive when the download fails" {
-        $global:sync = [hashtable]::Synchronized(@{ DryRun = $false; KaanRoot = $script:repoRoot; KaanOfflineManifest = $script:manifest })
+        Set-Variable -Name 'sync' -Scope Global -Value ([hashtable]::Synchronized(@{ DryRun = $false; KaanRoot = $script:repoRoot; KaanOfflineManifest = $script:manifest }))
 
         Install-KaanHostsShield -Variant 'Base' | Should -BeTrue
 
@@ -65,7 +65,7 @@ Describe "Install-KaanHostsShield list source" {
     }
 
     It "asks the repo hub for the chosen variant, not always the base list" {
-        $global:sync = [hashtable]::Synchronized(@{ DryRun = $false; KaanRoot = $script:emptyRoot; KaanOfflineManifest = $script:manifest })
+        Set-Variable -Name 'sync' -Scope Global -Value ([hashtable]::Synchronized(@{ DryRun = $false; KaanRoot = $script:emptyRoot; KaanOfflineManifest = $script:manifest }))
 
         Install-KaanHostsShield -Variant 'Gambling' -WarningAction SilentlyContinue | Should -BeFalse
 

@@ -9,22 +9,22 @@ BeforeAll {
     . (Join-Path $script:repoRoot "functions\private\Test-WinUtilOfflineBlocked.ps1")
     . (Join-Path $script:repoRoot "functions\public\Invoke-WPFInstall.ps1")
     . (Join-Path $script:repoRoot "functions\private\Get-KaanIspProfile.ps1")
-    function Write-WinUtilLog { param($Message, $Level, $Component) }
-    function Write-KaanUiLog { param($Level, $Component, $Message) }
-    function Show-WinUtilMessage { param($Message, $Title, $Button, $Icon) 'OK' }
+    function Write-WinUtilLog { param($Message, $Level, $Component) $null = $Message, $Level, $Component  }
+    function Write-KaanUiLog { param($Level, $Component, $Message) $null = $Level, $Component, $Message  }
+    function Show-WinUtilMessage { param($Message, $Title, $Button, $Icon); $null = $Message, $Title, $Button, $Icon;  'OK' }
     function Test-WinUtilUIAlive { $true }
-    function Test-KaanInternetConnection { param($TimeoutMilliseconds) $false }
-    function Test-KaanDryRunBlocked { param($Action, $Detail) $false }
-    function Get-WinUtilPackageLogSummary { param($Packages, $Preference) @() }
-    function Start-WinUtilJob { param($Name, $Description, [switch]$DisableAppList, $Parameters, $ScriptBlock) }
-    $script:previousSync = $global:sync
+    function Test-KaanInternetConnection { param($TimeoutMilliseconds); $null = $TimeoutMilliseconds;  $false }
+    function Test-KaanDryRunBlocked { param($Action, $Detail); $null = $Action, $Detail;  $false }
+    function Get-WinUtilPackageLogSummary { param($Packages, $Preference); $null = $Packages, $Preference;  @() }
+    function Start-WinUtilJob { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')] param($Name, $Description, [switch]$DisableAppList, $Parameters, $ScriptBlock) $null = $Name, $Description, $DisableAppList, $Parameters, $ScriptBlock  }
+    $script:previousSync = (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue)
 }
 
-AfterAll { $global:sync = $script:previousSync }
+AfterAll { Set-Variable -Name 'sync' -Scope Global -Value ($script:previousSync) }
 
 Describe "Test-WinUtilOfflineBlocked" {
     BeforeEach {
-        $global:sync = [hashtable]::Synchronized(@{ Offline = $false; OfflineSource = $null })
+        Set-Variable -Name 'sync' -Scope Global -Value ([hashtable]::Synchronized(@{ Offline = $false; OfflineSource = $null }))
         Mock Show-WinUtilMessage { 'OK' }
         Mock Test-KaanInternetConnection { $false }
     }
@@ -89,7 +89,7 @@ Describe "Test-WinUtilOfflineBlocked" {
 
 Describe "Install and upgrade offline" {
     BeforeEach {
-        $global:sync = [hashtable]::Synchronized(@{ Offline = $true; OfflineSource = 'Parameter'; preferences = @{ packagemanager = 'Winget' } })
+        Set-Variable -Name 'sync' -Scope Global -Value ([hashtable]::Synchronized(@{ Offline = $true; OfflineSource = 'Parameter'; preferences = @{ packagemanager = 'Winget' } }))
         Mock Start-WinUtilJob { }
         Mock Show-WinUtilMessage { 'OK' }
     }
@@ -124,7 +124,7 @@ Describe "Install and upgrade offline" {
 
 Describe "Get-KaanIspProfile offline (O4)" {
     BeforeEach {
-        $global:sync = [hashtable]::Synchronized(@{ Offline = $true })
+        Set-Variable -Name 'sync' -Scope Global -Value ([hashtable]::Synchronized(@{ Offline = $true }))
         Mock Test-NetConnection { [pscustomobject]@{ TraceRoute = @() } }
         Mock Invoke-RestMethod { throw 'no network' }
     }

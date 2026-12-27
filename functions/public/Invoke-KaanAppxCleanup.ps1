@@ -61,10 +61,10 @@
 
         try {
             Write-Host " -> Kaldiriliyor: $pkg" -ForegroundColor White
-            
+
             # 1. Mevcut kullanıcılar için kaldır
             Get-AppxPackage -Name "*$pkg*" -AllUsers -ErrorAction SilentlyContinue | Remove-AppxPackage -AllUsers -ErrorAction SilentlyContinue
-            
+
             # 2. Yeni kullanıcılar için provisioned paketini sil
             if ($PSVersionTable.PSEdition -eq 'Core' -and
                 $null -eq (Get-Command -Name 'Get-AppxProvisionedPackage' -CommandType Function -ErrorAction SilentlyContinue) -and
@@ -73,7 +73,7 @@
             } else {
                 Get-AppxProvisionedPackage -Online -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -like "*$pkg*" } | Remove-AppxProvisionedPackage -Online -ErrorAction SilentlyContinue
             }
-            
+
             Write-Host "    [OK] Basariyla kaldirildi: $pkg" -ForegroundColor Green
         } catch {
             Write-Host "    [UYARI] Kaldirilamadi: $pkg - $($_.Exception.Message)" -ForegroundColor DarkYellow

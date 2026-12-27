@@ -7,21 +7,21 @@ BeforeAll {
     $script:repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
     . (Join-Path $script:repoRoot "functions\public\Invoke-KaanRepoHubTool.ps1")
     . (Join-Path $script:repoRoot "functions\private\Get-KaanAssetPath.ps1")
-    function Write-KaanUiLog { param($Level, $Component, $Message) }
-    function Get-KaanRepoHubPath { param([string]$Repo, [string]$RelativePath) }
+    function Write-KaanUiLog { param($Level, $Component, $Message) $null = $Level, $Component, $Message  }
+    function Get-KaanRepoHubPath { param([string]$Repo, [string]$RelativePath) $null = $Repo, $RelativePath  }
     function Get-KaanSecurityDashboard { }
 
     $script:manifest = Get-Content -LiteralPath (Join-Path $script:repoRoot 'assets\offline\manifest.json') -Raw -Encoding UTF8 | ConvertFrom-Json
     $script:hardeningZip = Join-Path $script:repoRoot 'assets\offline\HardeningKitty.zip'
-    $script:previousSync = $global:sync
+    $script:previousSync = (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue)
 
     function script:Set-TestSync {
         param([string]$Root, [bool]$Offline = $false)
-        $global:sync = [hashtable]::Synchronized(@{ DryRun = $false; Offline = $Offline; KaanRoot = $Root; KaanOfflineManifest = $script:manifest; winutildir = $Root })
+        Set-Variable -Name 'sync' -Scope Global -Value ([hashtable]::Synchronized(@{ DryRun = $false; Offline = $Offline; KaanRoot = $Root; KaanOfflineManifest = $script:manifest; winutildir = $Root }))
     }
 }
 
-AfterAll { $global:sync = $script:previousSync }
+AfterAll { Set-Variable -Name 'sync' -Scope Global -Value ($script:previousSync) }
 
 Describe "Get-KaanRepoHubToolPath" {
     BeforeEach { Mock Get-KaanRepoHubPath { $null } }
@@ -79,7 +79,7 @@ Describe "Get-KaanRepoHubToolPath" {
 
 Describe "Import-KaanInMemoryModule" {
     It "downloads and runs nothing when no SHA-256 is pinned" {
-        function Test-KaanUpstreamUrl { param($Url) $true }
+        function Test-KaanUpstreamUrl { param($Url); $null = $Url;  $true }
         Mock New-Object { throw 'a download was attempted' } -ParameterFilter { $TypeName -eq 'System.Net.WebClient' }
         Mock New-Module { throw 'code was run' }
 
@@ -110,13 +110,13 @@ Describe "Invoke-KaanHardeningAudit finding list" {
         Mock Get-KaanRepoHubPath { $null }
         Mock Get-KaanSecurityDashboard { [pscustomobject]@{ Score = 0 } }
         $script:reportPath = Join-Path $TestDrive ([guid]::NewGuid().ToString('N') + '.csv')
-        $global:KaanHkList = $null
-        $global:KaanHkListHeader = $null
+        Set-Variable -Name 'KaanHkList' -Scope Global -Value ($null)
+        Set-Variable -Name 'KaanHkListHeader' -Scope Global -Value ($null)
         Mock Import-KaanBundledModule {
             function global:Invoke-HardeningKitty {
-                param($Mode, $FileFindingList, [switch]$Report, $ReportFile, [switch]$SkipMachineInformation)
-                $global:KaanHkList = $FileFindingList
-                $global:KaanHkListHeader = Get-Content -LiteralPath $FileFindingList -TotalCount 1
+                param($Mode, $FileFindingList, [switch]$Report, $ReportFile, [switch]$SkipMachineInformation); $null = $Mode, $Report, $SkipMachineInformation;
+                Set-Variable -Name 'KaanHkList' -Scope Global -Value ($FileFindingList)
+                Set-Variable -Name 'KaanHkListHeader' -Scope Global -Value (Get-Content -LiteralPath $FileFindingList -TotalCount 1)
                 Set-Content -LiteralPath $ReportFile -Value 'ID,Severity'
             }
             $true
@@ -136,9 +136,9 @@ Describe "Invoke-KaanHardeningAudit finding list" {
         Invoke-KaanHardeningAudit -Baseline $Baseline -ReportPath $script:reportPath | Should -BeTrue
 
         Should -Invoke Get-KaanSecurityDashboard -Times 0 -Exactly
-        $global:KaanHkList | Should -Not -BeNullOrEmpty
-        [IO.Path]::GetFileName($global:KaanHkList) | Should -Not -Be "hk_finding_$Baseline.csv"
-        $global:KaanHkListHeader | Should -Match 'ID'
-        Test-Path -LiteralPath $global:KaanHkList | Should -BeFalse
+        (Get-Variable -Name 'KaanHkList' -Scope Global -ValueOnly -ErrorAction SilentlyContinue) | Should -Not -BeNullOrEmpty
+        [IO.Path]::GetFileName((Get-Variable -Name 'KaanHkList' -Scope Global -ValueOnly -ErrorAction SilentlyContinue)) | Should -Not -Be "hk_finding_$Baseline.csv"
+        (Get-Variable -Name 'KaanHkListHeader' -Scope Global -ValueOnly -ErrorAction SilentlyContinue) | Should -Match 'ID'
+        Test-Path -LiteralPath (Get-Variable -Name 'KaanHkList' -Scope Global -ValueOnly -ErrorAction SilentlyContinue) | Should -BeFalse
     }
 }

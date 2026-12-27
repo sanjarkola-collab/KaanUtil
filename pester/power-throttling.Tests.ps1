@@ -40,41 +40,15 @@ Describe "Power Throttling Engine Suite" -Tag "PowerThrottling" {
 }
 
     Context "Power Throttling Engine - Configuration Schema Integrity" -Tag "Config", "Schema" {
-    It "config/tweaks.json deduplicates WPFTweaksDisablePowerThrottling into WPFTweaksPowerThrottling via legacy alias" {
+    It "omits WPFTweaksDisablePowerThrottling and WPFTweaksPowerThrottling from active configs to preserve Win11 Thread Director EcoQoS" {
         $tweaks = $script:configs["tweaks"]
         $tweaks | Should -Not -BeNullOrEmpty
         $tweaks.PSObject.Properties["WPFTweaksDisablePowerThrottling"] | Should -BeNullOrEmpty
+        $tweaks.PSObject.Properties["WPFTweaksPowerThrottling"] | Should -BeNullOrEmpty
 
-        $prevSync = Get-Variable -Name sync -Scope Global -ValueOnly -ErrorAction SilentlyContinue
-        try {
-            $global:sync = [hashtable]::Synchronized(@{ configs = $script:configs })
-            $resolved = Resolve-KaanTweakId -TweakId "WPFTweaksDisablePowerThrottling"
-            $resolved.Key | Should -Be "WPFTweaksPowerThrottling"
-            $resolved.ConfigName | Should -Be "crysistweaks"
-        } finally {
-            if ($null -eq $prevSync) {
-                Remove-Variable -Name sync -Scope Global -ErrorAction SilentlyContinue
-            } else {
-                $global:sync = $prevSync
-            }
-        }
-    }
-
-    It "config/crysistweaks.json contains valid WPFTweaksPowerThrottling definition" {
         $crysis = $script:configs["crysistweaks"]
         $crysis | Should -Not -BeNullOrEmpty
-        $entry = $crysis.WPFTweaksPowerThrottling
-        $entry | Should -Not -BeNullOrEmpty
-
-        $entry.Content | Should -Not -BeNullOrEmpty
-        $entry.Description | Should -Not -BeNullOrEmpty
-        $entry.function | Should -Be "Invoke-KaanCrysisTweak"
-        $entry.Type | Should -Be "Checkbox"
-        $entry.ExclusiveGroup | Should -Be "PowerThrottling"
-        $entry.Risk | Should -Be "safe"
-        $entry.Tags | Should -Contain "Kernel"
-        $entry.Tags | Should -Contain "Latency"
-        $entry.Tags | Should -Contain "Reversible"
+        $crysis.PSObject.Properties["WPFTweaksPowerThrottling"] | Should -BeNullOrEmpty
     }
 
     It "config/preset.json omits WPFTweaksPowerThrottling from Standard and Advanced presets to preserve Win11 Thread Director EcoQoS" {
@@ -109,15 +83,15 @@ Describe "Power Throttling Engine Suite" -Tag "PowerThrottling" {
             return $script:mockRegResult
         }
 
-        $script:savedSync = $global:sync
-        $global:sync = [hashtable]::Synchronized(@{
+        $script:savedSync = (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue)
+        Set-Variable -Name 'sync' -Scope Global -Value ([hashtable]::Synchronized(@{
             DryRun  = $false
             configs = $script:configs
-        })
+        }))
     }
 
     AfterEach {
-        $global:sync = $script:savedSync
+        Set-Variable -Name 'sync' -Scope Global -Value ($script:savedSync)
     }
 
     It "Invoke-KaanPowerThrottling sets PowerThrottlingOff=1 in Kernel and GPO paths" {
@@ -154,7 +128,7 @@ Describe "Power Throttling Engine Suite" -Tag "PowerThrottling" {
     }
 
     It "Invoke-KaanPowerThrottling respects sync.DryRun = True when switch is not explicitly passed" {
-        $global:sync.DryRun = $true
+        (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue).DryRun = $true
         $result = Invoke-KaanPowerThrottling
         $result | Should -BeTrue
 
@@ -210,49 +184,21 @@ Describe "Power Throttling Engine Suite" -Tag "PowerThrottling" {
 
     Context "Power Throttling Engine - Alias Resolution via Resolve-KaanTweakId" -Tag "Resolution" {
     BeforeAll {
-        $script:savedSync = $global:sync
-        $global:sync = [hashtable]::Synchronized(@{
+        $script:savedSync = (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue)
+        Set-Variable -Name 'sync' -Scope Global -Value ([hashtable]::Synchronized(@{
             configs = $script:configs
             DryRun  = $false
-        })
+        }))
     }
 
     AfterAll {
-        $global:sync = $script:savedSync
+        Set-Variable -Name 'sync' -Scope Global -Value ($script:savedSync)
     }
 
-    It "Resolves alias 'PowerThrottling' to WPFTweaksPowerThrottling in crysistweaks" {
-        $resolved = Resolve-KaanTweakId -TweakId "PowerThrottling"
-        $resolved | Should -Not -BeNullOrEmpty
-        @($resolved).Count | Should -Be 1
-        $resolved[0].Key | Should -Be "WPFTweaksPowerThrottling"
-        $resolved[0].ConfigName | Should -Be "crysistweaks"
-    }
-
-    It "Resolves alias 'DisablePowerThrottling' to WPFTweaksPowerThrottling in crysistweaks" {
-        $resolved = Resolve-KaanTweakId -TweakId "DisablePowerThrottling"
-        $resolved | Should -Not -BeNullOrEmpty
-        @($resolved).Count | Should -Be 1
-        $resolved[0].Key | Should -Be "WPFTweaksPowerThrottling"
-        $resolved[0].ConfigName | Should -Be "crysistweaks"
-    }
-
-    It "Resolves canonical key 'WPFTweaksPowerThrottling' directly" {
-        $resolved = Resolve-KaanTweakId -TweakId "WPFTweaksPowerThrottling"
-        $resolved | Should -Not -BeNullOrEmpty
-        @($resolved).Count | Should -Be 1
-        $resolved[0].Key | Should -Be "WPFTweaksPowerThrottling"
-        $resolved[0].ConfigName | Should -Be "crysistweaks"
-    }
-
-    It "Resolves aliases with case insensitivity (ordinal ignore case)" {
-        $resolvedUpper = Resolve-KaanTweakId -TweakId "POWERTHROTTLING"
-        $resolvedUpper | Should -Not -BeNullOrEmpty
-        $resolvedUpper[0].Key | Should -Be "WPFTweaksPowerThrottling"
-
-        $resolvedLower = Resolve-KaanTweakId -TweakId "disablepowerthrottling"
-        $resolvedLower | Should -Not -BeNullOrEmpty
-        $resolvedLower[0].Key | Should -Be "WPFTweaksPowerThrottling"
+    It "Does not resolve pruned PowerThrottling aliases to any active UI tweak" {
+        Resolve-KaanTweakId -TweakId "PowerThrottling" | Should -BeNullOrEmpty
+        Resolve-KaanTweakId -TweakId "DisablePowerThrottling" | Should -BeNullOrEmpty
+        Resolve-KaanTweakId -TweakId "WPFTweaksPowerThrottling" | Should -BeNullOrEmpty
     }
 
     It "Returns nothing when TweakId is empty, null or whitespace" {
@@ -264,84 +210,6 @@ Describe "Power Throttling Engine Suite" -Tag "PowerThrottling" {
 
         $resWs = Resolve-KaanTweakId -TweakId "   "
         $resWs | Should -BeNullOrEmpty
-    }
-}
-
-    Context "Power Throttling Engine - Invoke-KaanCrysisTweak Dispatch & Undo" -Tag "Dispatch" {
-    BeforeEach {
-        $script:applyCalled = $false
-        $script:applyDryRun = $false
-        $script:applyReturn = $true
-
-        $script:undoCalled  = $false
-        $script:undoDryRun  = $false
-        $script:undoReturn  = $true
-
-        Mock Invoke-KaanPowerThrottling {
-            param([switch]$DryRun)
-            $script:applyCalled = $true
-            $script:applyDryRun = [bool]$DryRun
-            return $script:applyReturn
-        }
-
-        Mock Restore-KaanPowerThrottling {
-            param([switch]$DryRun)
-            $script:undoCalled = $true
-            $script:undoDryRun = [bool]$DryRun
-            return $script:undoReturn
-        }
-
-        $script:savedSync = $global:sync
-        $global:sync = [hashtable]::Synchronized(@{
-            configs = $script:configs
-            DryRun  = $false
-        })
-    }
-
-    AfterEach {
-        $global:sync = $script:savedSync
-    }
-
-    It "Invoke-KaanCrysisTweak executes Invoke-KaanPowerThrottling when applying WPFTweaksPowerThrottling" {
-        $res = Invoke-KaanCrysisTweak -TweakKey "WPFTweaksPowerThrottling" -DryRun:$false
-        $res | Should -BeTrue
-        $script:applyCalled | Should -BeTrue
-        $script:applyDryRun | Should -BeFalse
-        $script:undoCalled | Should -BeFalse
-    }
-
-    It "Invoke-KaanCrysisTweak with -Undo executes Restore-KaanPowerThrottling" {
-        $res = Invoke-KaanCrysisTweak -TweakKey "WPFTweaksPowerThrottling" -Undo -DryRun:$false
-        $res | Should -BeTrue
-        $script:undoCalled | Should -BeTrue
-        $script:undoDryRun | Should -BeFalse
-        $script:applyCalled | Should -BeFalse
-    }
-
-    It "Invoke-KaanCrysisTweak forwards -DryRun flag to Invoke-KaanPowerThrottling" {
-        $res = Invoke-KaanCrysisTweak -TweakKey "WPFTweaksPowerThrottling" -DryRun
-        $res | Should -BeTrue
-        $script:applyCalled | Should -BeTrue
-        $script:applyDryRun | Should -BeTrue
-    }
-
-    It "Invoke-KaanCrysisTweak forwards -DryRun flag to Restore-KaanPowerThrottling on -Undo" {
-        $res = Invoke-KaanCrysisTweak -TweakKey "WPFTweaksPowerThrottling" -Undo -DryRun
-        $res | Should -BeTrue
-        $script:undoCalled | Should -BeTrue
-        $script:undoDryRun | Should -BeTrue
-    }
-
-    It "Invoke-KaanCrysisTweak returns False when Invoke-KaanPowerThrottling fails" {
-        $script:applyReturn = $false
-        $res = Invoke-KaanCrysisTweak -TweakKey "WPFTweaksPowerThrottling" -DryRun:$false
-        $res | Should -BeFalse
-    }
-
-    It "Invoke-KaanCrysisTweak returns False when Restore-KaanPowerThrottling fails on -Undo" {
-        $script:undoReturn = $false
-        $res = Invoke-KaanCrysisTweak -TweakKey "WPFTweaksPowerThrottling" -Undo -DryRun:$false
-        $res | Should -BeFalse
     }
 }
 }

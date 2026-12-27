@@ -4,6 +4,7 @@
         Winget paketlerini her gün arka planda sessizce güncelleyen otomatik zamanlanmış görevi (WAU) kurar.
     #>
     [CmdletBinding()]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseOutputTypeCorrectly', '', Justification = 'Return type includes dynamic/nullable/composite PowerShell values.')]
     param([switch]$DryRun)
 
     $isDryRun = $DryRun -or ($null -ne $sync -and $sync.DryRun -eq $true)

@@ -12,21 +12,22 @@ BeforeAll {
     . (Join-Path $script:repoRoot "functions\public\Invoke-KaanCrysisTweak.ps1")
     . (Join-Path $script:repoRoot "functions\public\Invoke-KaanWindowsPolish.ps1")
     . (Join-Path $script:repoRoot "functions\private\Get-KaanOriginalBackupFile.ps1")
-    function Write-KaanUiLog { param($Level, $Component, $Message) }
+    function Write-KaanUiLog { param($Level, $Component, $Message) $null = $Level, $Component, $Message  }
     function Get-KaanLegacyBackupRoot { $null }
-    function Test-KaanTrustedStateFile { param($Path) $true }
-    function Set-KaanSecureDirectory { param($Path, $Component, [switch]$DryRun) $null = New-Item -ItemType Directory -Path $Path -Force; $true }
+    function Test-KaanTrustedStateFile { param($Path); $null = $Path;  $true }
+    function Set-KaanSecureDirectory { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')] param($Path, $Component, [switch]$DryRun); $null = $Component, $DryRun;  $null = New-Item -ItemType Directory -Path $Path -Force; $true }
     function Set-KaanRegistry {
-        param($Path, $Name, $Type, $Value, [switch]$DryRun)
+        [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')]
+        param($Path, $Name, $Type, $Value, [switch]$DryRun); $null = $Type, $DryRun;
         $script:registry["$Path\$Name"] = $Value
         $script:writes++
         return $true
     }
 
     # DISM cmdlets are not loaded by default in pwsh
-    function Get-WindowsOptionalFeature { param([switch]$Online, $FeatureName, $ErrorAction) }
-    function Disable-WindowsOptionalFeature { param($FeatureName, [switch]$Online, [switch]$NoRestart) }
-    function Enable-WindowsOptionalFeature { param($FeatureName, [switch]$Online, [switch]$NoRestart) }
+    function Get-WindowsOptionalFeature { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidOverwritingBuiltInCmdlets', '', Justification = 'Test shim is intentionally mocked by Pester.')] param([switch]$Online, $FeatureName, $ErrorAction) $null = $Online, $FeatureName, $ErrorAction  }
+    function Disable-WindowsOptionalFeature { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidOverwritingBuiltInCmdlets', '', Justification = 'Test shim is intentionally mocked by Pester.')] param($FeatureName, [switch]$Online, [switch]$NoRestart) $null = $FeatureName, $Online, $NoRestart  }
+    function Enable-WindowsOptionalFeature { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidOverwritingBuiltInCmdlets', '', Justification = 'Test shim is intentionally mocked by Pester.')] param($FeatureName, [switch]$Online, [switch]$NoRestart) $null = $FeatureName, $Online, $NoRestart  }
 
     $script:ai = "Policies\Microsoft\Windows\WindowsAI"
     $script:copilot = "Policies\Microsoft\Windows\WindowsCopilot"
@@ -234,24 +235,28 @@ Describe "Recall Shield" {
         Should -Invoke Set-Service -Times 0 -Exactly
     }
 
-    It "routes WPFTweaksRecallAiDisable through Invoke-KaanCrysisTweak for apply and undo" {
+    It "maps legacy WPFTweaksRecallAiDisable to WPFTweaksDeepAiDisable and routes apply/undo to Set-KaanDeepAiFeatureState" {
+        . (Join-Path $script:repoRoot "functions\private\Get-KaanLegacyKeyMap.ps1")
+        $legacyMap = Get-KaanLegacyKeyMap
+        $legacyMap.ContainsKey('WPFTweaksRecallAiDisable') | Should -BeTrue
+        $legacyMap['WPFTweaksRecallAiDisable'].Keys | Should -Be @('WPFTweaksDeepAiDisable')
+
         $script:invokedApply = $false
         $script:invokedUndo = $false
 
-        Mock Invoke-KaanRecallShield {
-            $script:invokedApply = $true
-            return $true
-        }
-        Mock Undo-KaanRecallShield {
-            $script:invokedUndo = $true
+        function Set-KaanDeepAiFeatureState {
+            [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Test stub.')]
+            param([switch]$Undo, [switch]$DryRun)
+            $null = $DryRun
+            if ($Undo) { $script:invokedUndo = $true } else { $script:invokedApply = $true }
             return $true
         }
 
-        Invoke-KaanCrysisTweak -TweakKey "WPFTweaksRecallAiDisable" | Should -BeTrue
+        Invoke-KaanCrysisTweak -TweakKey "WPFTweaksDeepAiDisable" | Should -BeTrue
         $script:invokedApply | Should -BeTrue
         $script:invokedUndo | Should -BeFalse
 
-        Invoke-KaanCrysisTweak -TweakKey "WPFTweaksRecallAiDisable" -Undo | Should -BeTrue
+        Invoke-KaanCrysisTweak -TweakKey "WPFTweaksDeepAiDisable" -Undo | Should -BeTrue
         $script:invokedUndo | Should -BeTrue
     }
 }

@@ -13,7 +13,7 @@ BeforeAll {
 
 Describe "Test-WinUtilDeferBackgroundWork" {
     BeforeEach {
-        $global:sync = [hashtable]::Synchronized(@{})
+        Set-Variable -Name 'sync' -Scope Global -Value ([hashtable]::Synchronized(@{}))
         $sync.currentTab = "Install"
         $sync.LastInputAt = [datetime]::MinValue
     }
@@ -59,14 +59,14 @@ Describe "Test-WinUtilDeferBackgroundWork" {
 Describe "Invoke-WinUtilWhenIdle" {
     BeforeEach {
         Add-Type -AssemblyName WindowsBase
-        $global:sync = [hashtable]::Synchronized(@{})
-        $global:sync.Form = [pscustomobject]@{ Dispatcher = [System.Windows.Threading.Dispatcher]::CurrentDispatcher }
+        Set-Variable -Name 'sync' -Scope Global -Value ([hashtable]::Synchronized(@{}))
+        (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue).Form = [pscustomobject]@{ Dispatcher = [System.Windows.Threading.Dispatcher]::CurrentDispatcher }
     }
 
     It "actually runs the callback" {
         # a retry that never fires abandons whatever was deferred, and nothing reports it
-        $global:ranCount = 0
-        Invoke-WinUtilWhenIdle -Callback { $global:ranCount++ } -DelayMilliseconds 20
+        Set-Variable -Name 'ranCount' -Scope Global -Value (0)
+        Invoke-WinUtilWhenIdle -Callback { Set-Variable -Name 'ranCount' -Scope Global -Value ([int](Get-Variable -Name 'ranCount' -Scope Global -ValueOnly -ErrorAction SilentlyContinue) + 1) } -DelayMilliseconds 20
 
         $frame = New-Object System.Windows.Threading.DispatcherFrame
         $guard = New-Object System.Windows.Threading.DispatcherTimer
@@ -75,7 +75,7 @@ Describe "Invoke-WinUtilWhenIdle" {
         $guard.Add_Tick({
             param($eventSender)
             $t = [System.Windows.Threading.DispatcherTimer]$eventSender
-            if ($global:ranCount -gt 0 -or $t.Tag.Clock.Elapsed.TotalSeconds -gt 3) {
+            if ((Get-Variable -Name 'ranCount' -Scope Global -ValueOnly -ErrorAction SilentlyContinue) -gt 0 -or $t.Tag.Clock.Elapsed.TotalSeconds -gt 3) {
                 $t.Stop()
                 $t.Tag.Frame.Continue = $false
             }
@@ -83,12 +83,12 @@ Describe "Invoke-WinUtilWhenIdle" {
         $guard.Start()
         [System.Windows.Threading.Dispatcher]::PushFrame($frame)
 
-        $global:ranCount | Should -Be 1
+        (Get-Variable -Name 'ranCount' -Scope Global -ValueOnly -ErrorAction SilentlyContinue) | Should -Be 1
     }
 
     It "runs the callback exactly once, not on every tick" {
-        $global:ranCount = 0
-        Invoke-WinUtilWhenIdle -Callback { $global:ranCount++ } -DelayMilliseconds 20
+        Set-Variable -Name 'ranCount' -Scope Global -Value (0)
+        Invoke-WinUtilWhenIdle -Callback { Set-Variable -Name 'ranCount' -Scope Global -Value ([int](Get-Variable -Name 'ranCount' -Scope Global -ValueOnly -ErrorAction SilentlyContinue) + 1) } -DelayMilliseconds 20
 
         $frame = New-Object System.Windows.Threading.DispatcherFrame
         $stop = New-Object System.Windows.Threading.DispatcherTimer
@@ -103,11 +103,11 @@ Describe "Invoke-WinUtilWhenIdle" {
         $stop.Start()
         [System.Windows.Threading.Dispatcher]::PushFrame($frame)
 
-        $global:ranCount | Should -Be 1
+        (Get-Variable -Name 'ranCount' -Scope Global -ValueOnly -ErrorAction SilentlyContinue) | Should -Be 1
     }
 
     It "does nothing when the window has gone" {
-        $global:sync.Form = $null
+        (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue).Form = $null
 
         { Invoke-WinUtilWhenIdle -Callback { throw "should not run" } } | Should -Not -Throw
     }

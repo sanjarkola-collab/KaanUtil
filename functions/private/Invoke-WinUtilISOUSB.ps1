@@ -1,4 +1,6 @@
 ﻿function Invoke-WinUtilISORefreshUSBDrives {
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '', Justification = 'Public API or test contract function name kept for backward compatibility.')]
+    param()
     $combo    = $sync["WPFWin11ISOUSBDriveComboBox"]
     # A USB-attached disk that holds the running system or the boot partition is never offered
     $removable = @(Get-Disk | Where-Object { $_.BusType -eq "USB" -and -not $_.IsSystem -and -not $_.IsBoot } | Sort-Object Number)
@@ -316,6 +318,7 @@ function Invoke-WinUtilISOUSB {
         [pscustomobject] or void depending on the action executed.
     #>
     [CmdletBinding()]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseOutputTypeCorrectly', '', Justification = 'Return type includes dynamic/nullable/composite PowerShell values.')]
     param(
         [Parameter(Position = 0)]
         [ValidateSet('Refresh', 'Write', 'Validate', 'GetDrives', 'Status')]

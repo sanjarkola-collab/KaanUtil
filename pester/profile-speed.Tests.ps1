@@ -13,7 +13,7 @@ BeforeAll {
         if (-not $definition) { throw "KaanProfile.ps1 does not define global:$name" }
         . ([scriptblock]::Create($definition.Extent.Text))
     }
-    $global:KaanProfileTrace = [System.Collections.Generic.List[string]]::new()
+    Set-Variable -Name 'KaanProfileTrace' -Scope Global -Value ([System.Collections.Generic.List[string]]::new())
 
     # A local stand-in for speed.cloudflare.com on its own runspace. Mode 'all429' refuses everything;
     # 'latency-only' answers empty latency requests and refuses every transfer with 429.
@@ -141,7 +141,7 @@ Describe "Waveform result and report" {
 Describe "Invoke-KaanProfileCloudflareSpeed against a rate-limiting server" {
     BeforeEach {
         Mock Write-Host { }
-        $global:KaanProfileTrace.Clear()
+        (Get-Variable -Name 'KaanProfileTrace' -Scope Global -ValueOnly -ErrorAction SilentlyContinue).Clear()
     }
 
     It "stops at the first refusal and says it was rate limited" {

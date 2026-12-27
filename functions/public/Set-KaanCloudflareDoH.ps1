@@ -4,6 +4,8 @@
         Cloudflare (1.1.1.1) DoH (DNS-over-HTTPS) ve IPv4/IPv6 yapilandirmasini Windows uzerinde kurar.
     #>
     [CmdletBinding()]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseOutputTypeCorrectly', '', Justification = 'Return type includes dynamic/nullable/composite PowerShell values.')]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')]
     param(
         [bool]$AllowFallbackToUdp = $true,
         [switch]$SaveState,

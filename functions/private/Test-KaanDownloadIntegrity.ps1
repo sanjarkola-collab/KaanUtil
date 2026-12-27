@@ -34,6 +34,7 @@
         [bool] Tum istenen kontroller gectiyse $true.
     #>
     [CmdletBinding()]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseOutputTypeCorrectly', '', Justification = 'Return type includes dynamic/nullable/composite PowerShell values.')]
     param(
         [Parameter(Mandatory = $true)][string]$Path,
         [string]$ExpectedSha256,

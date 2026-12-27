@@ -7,7 +7,7 @@
 BeforeAll {
     $script:repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
     . (Join-Path $script:repoRoot "functions\private\Invoke-KaanElevatedProcess.ps1")
-    function Write-KaanUiLog { param($Level, $Component, $Message) }
+    function Write-KaanUiLog { param($Level, $Component, $Message) $null = $Level, $Component, $Message  }
 
     function script:Get-TestPing {
         @(Get-CimInstance -ClassName Win32_Process -Filter "Name = 'PING.EXE'" -ErrorAction SilentlyContinue |
@@ -17,7 +17,7 @@ BeforeAll {
 
 Describe "Invoke-KaanElevatedProcess timeout" {
     BeforeEach {
-        $global:sync = [hashtable]::Synchronized(@{ DryRun = $false })
+        Set-Variable -Name 'sync' -Scope Global -Value ([hashtable]::Synchronized(@{ DryRun = $false }))
         # A loopback address and wait value of its own, so only this test's ping matches
         $script:pingTarget = "-n 90 -w {0} 127.0.0.{1}" -f (Get-Random -Minimum 1001 -Maximum 1999), (Get-Random -Minimum 2 -Maximum 250)
     }

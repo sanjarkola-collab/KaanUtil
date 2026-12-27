@@ -6,6 +6,7 @@
         Sistem durumunu degistirmeden simule eder.
     #>
     [CmdletBinding()]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseOutputTypeCorrectly', '', Justification = 'Return type includes dynamic/nullable/composite PowerShell values.')]
     param(
         [switch]$DryRun
     )

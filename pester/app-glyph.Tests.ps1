@@ -60,10 +60,10 @@ Describe "Initialize-InstallAppEntry card" {
         # Loaded without $PSScriptRoot, so only the test's own icon folder is searched, not the repo's
         . ([scriptblock]::Create([IO.File]::ReadAllText((Join-Path $script:repoRoot "functions\private\Get-KaanAppProductIconSource.ps1"))))
         function Get-WinUtilEntryToolTip { param($Description, $Key) $null = $Description; "$Key" }
-        function New-WinUtilFossBadge { New-Object Windows.Controls.Border }
+        function New-WinUtilFossBadge { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')] param() New-Object Windows.Controls.Border }
         function Invoke-WPFSelectedCheckboxesUpdate { param($type, $checkboxName) $null = $type, $checkboxName }
         function Get-KaanAppShortcutIconSource { param($Name, $Key, $Winget) $null = $Name, $Key, $Winget }
-        $script:previousSync = $global:sync
+        $script:previousSync = (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue)
 
         $script:kaanRoot = Join-Path $TestDrive 'kaanroot'
         $iconFolder = Join-Path $script:kaanRoot 'assets\icons'
@@ -91,10 +91,10 @@ Describe "Initialize-InstallAppEntry card" {
         }
     }
 
-    AfterAll { $global:sync = $script:previousSync }
+    AfterAll { Set-Variable -Name 'sync' -Scope Global -Value ($script:previousSync) }
 
     BeforeEach {
-        $global:sync = [hashtable]::Synchronized(@{
+        Set-Variable -Name 'sync' -Scope Global -Value ([hashtable]::Synchronized(@{
             Form = [pscustomobject]@{ Resources = @{} }
             KaanRoot = $script:kaanRoot
             selectedApps = [System.Collections.Generic.List[string]]::new()
@@ -102,7 +102,7 @@ Describe "Initialize-InstallAppEntry card" {
                     'WPFInstallkaantesticon' = [pscustomobject]@{ content = 'Kaan Logo App'; description = 'Has a shipped logo'; link = 'https://example.com/'; foss = $false }
                     'WPFInstallkaantestapp'  = [pscustomobject]@{ content = 'Kaan Test App'; description = 'No shipped logo'; link = 'https://example.org/'; foss = $true }
                 } }
-        })
+        }))
         # Fresh lookup state; the working folder holds no assets\icons of its own
         $script:KaanAppProductIconCache = $null
         $script:KaanAppIconDirs = $null

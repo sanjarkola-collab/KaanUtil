@@ -7,7 +7,7 @@
     [OutputType([string])]
     param()
 
-    $syncRef = if (Test-Path 'variable:sync') { $sync } elseif (Test-Path 'variable:global:sync') { $global:sync } else { $null }
+    $syncRef = if (Test-Path 'variable:sync') { $sync } elseif (Test-Path 'variable:global:sync') { (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue) } else { $null }
     $base = if ($null -ne $syncRef -and ($syncRef -is [System.Collections.IDictionary]) -and -not [string]::IsNullOrWhiteSpace([string]$syncRef['winutildir'])) {
         [string]$syncRef['winutildir']
     } elseif (-not [string]::IsNullOrWhiteSpace($env:LOCALAPPDATA)) {
@@ -119,7 +119,7 @@ function Set-KaanNextDnsConfig {
         [switch]$DryRun
     )
 
-    $syncRef = if (Test-Path 'variable:sync') { $sync } elseif (Test-Path 'variable:global:sync') { $global:sync } else { $null }
+    $syncRef = if (Test-Path 'variable:sync') { $sync } elseif (Test-Path 'variable:global:sync') { (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue) } else { $null }
     $isDryRun = [bool]$DryRun -or ($null -ne $syncRef -and ($syncRef -is [System.Collections.IDictionary]) -and $syncRef['DryRun'] -eq $true)
 
     $trimmedProfile = if ($null -ne $ProfileId) { $ProfileId.Trim() } else { '' }
@@ -254,7 +254,7 @@ function Show-KaanNextDnsConfigDialog {
         [switch]$DryRun
     )
 
-    $syncRef = if (Test-Path 'variable:sync') { $sync } elseif (Test-Path 'variable:global:sync') { $global:sync } else { $null }
+    $syncRef = if (Test-Path 'variable:sync') { $sync } elseif (Test-Path 'variable:global:sync') { (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue) } else { $null }
     $isDryRun = [bool]$DryRun -or ($null -ne $syncRef -and ($syncRef -is [System.Collections.IDictionary]) -and $syncRef['DryRun'] -eq $true)
     if ($isDryRun) {
         if (Get-Command -Name 'Write-KaanUiLog' -ErrorAction SilentlyContinue) {
@@ -281,8 +281,21 @@ function Show-KaanNextDnsConfigDialog {
             } else {
                 $win.WindowStartupLocation = [System.Windows.WindowStartupLocation]::CenterScreen
             }
-            $win.Background = [System.Windows.Media.SolidColorBrush]([System.Windows.Media.ColorConverter]::ConvertFromString("#1E1E2E"))
-            $win.Foreground = [System.Windows.Media.Brushes]::White
+            $pickBrush = {
+                param([string]$Key, [string]$FallbackHex)
+                if ($null -ne $sync -and $null -ne $sync.Form -and $null -ne $sync.Form.Resources) {
+                    $res = $sync.Form.Resources[$Key]
+                    if ($res -is [System.Windows.Media.Brush]) { return $res }
+                }
+                $b = [System.Windows.Media.SolidColorBrush]::new([System.Windows.Media.ColorConverter]::ConvertFromString($FallbackHex))
+                if ($b.CanFreeze) { $b.Freeze() }
+                return $b
+            }
+            $win.Background = & $pickBrush 'MainBackgroundColor' '#151921'
+            $win.Foreground = & $pickBrush 'MainForegroundColor' '#EDF2F7'
+            $inputBg = & $pickBrush 'ComboBoxBackgroundColor' '#232B3A'
+            $inputFg = & $pickBrush 'MainForegroundColor' '#EDF2F7'
+            $inputBorder = & $pickBrush 'CardBorderColor' '#2D3748'
 
             $panel = New-Object System.Windows.Controls.StackPanel
             $panel.Margin = New-Object System.Windows.Thickness(18)
@@ -305,9 +318,9 @@ function Show-KaanNextDnsConfigDialog {
             $profileBox.Height = 30
             $profileBox.Padding = New-Object System.Windows.Thickness(8, 4, 8, 4)
             $profileBox.Text = $curProfileId
-            $profileBox.Background = [System.Windows.Media.SolidColorBrush]([System.Windows.Media.ColorConverter]::ConvertFromString("#2B2B3C"))
-            $profileBox.Foreground = [System.Windows.Media.Brushes]::White
-            $profileBox.BorderBrush = [System.Windows.Media.SolidColorBrush]([System.Windows.Media.ColorConverter]::ConvertFromString("#4E536A"))
+            $profileBox.Background = $inputBg
+            $profileBox.Foreground = $inputFg
+            $profileBox.BorderBrush = $inputBorder
             $panel.Children.Add($profileBox) | Out-Null
 
             $panel.Children.Add((& $makeLabel "Cihaz Adi (istege bagli, ornek: $env:COMPUTERNAME):")) | Out-Null
@@ -315,9 +328,9 @@ function Show-KaanNextDnsConfigDialog {
             $deviceBox.Height = 30
             $deviceBox.Padding = New-Object System.Windows.Thickness(8, 4, 8, 4)
             $deviceBox.Text = $curDeviceName
-            $deviceBox.Background = [System.Windows.Media.SolidColorBrush]([System.Windows.Media.ColorConverter]::ConvertFromString("#2B2B3C"))
-            $deviceBox.Foreground = [System.Windows.Media.Brushes]::White
-            $deviceBox.BorderBrush = [System.Windows.Media.SolidColorBrush]([System.Windows.Media.ColorConverter]::ConvertFromString("#4E536A"))
+            $deviceBox.Background = $inputBg
+            $deviceBox.Foreground = $inputFg
+            $deviceBox.BorderBrush = $inputBorder
             $panel.Children.Add($deviceBox) | Out-Null
 
             $apiHint = if ($curHasApiKey) {
@@ -329,9 +342,9 @@ function Show-KaanNextDnsConfigDialog {
             $apiBox = New-Object System.Windows.Controls.PasswordBox
             $apiBox.Height = 30
             $apiBox.Padding = New-Object System.Windows.Thickness(8, 4, 8, 4)
-            $apiBox.Background = [System.Windows.Media.SolidColorBrush]([System.Windows.Media.ColorConverter]::ConvertFromString("#2B2B3C"))
-            $apiBox.Foreground = [System.Windows.Media.Brushes]::White
-            $apiBox.BorderBrush = [System.Windows.Media.SolidColorBrush]([System.Windows.Media.ColorConverter]::ConvertFromString("#4E536A"))
+            $apiBox.Background = $inputBg
+            $apiBox.Foreground = $inputFg
+            $apiBox.BorderBrush = $inputBorder
             $panel.Children.Add($apiBox) | Out-Null
 
             $btnRow = New-Object System.Windows.Controls.StackPanel
@@ -536,7 +549,7 @@ function Test-KaanNextDnsConnection {
         [switch]$DryRun
     )
 
-    $syncRef = if (Test-Path 'variable:sync') { $sync } elseif (Test-Path 'variable:global:sync') { $global:sync } else { $null }
+    $syncRef = if (Test-Path 'variable:sync') { $sync } elseif (Test-Path 'variable:global:sync') { (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue) } else { $null }
     $isDryRun = [bool]$DryRun -or ($null -ne $syncRef -and ($syncRef -is [System.Collections.IDictionary]) -and $syncRef['DryRun'] -eq $true)
     if ($isDryRun) {
         if (Get-Command -Name 'Write-KaanUiLog' -ErrorAction SilentlyContinue) {
@@ -683,7 +696,7 @@ function Get-KaanNextDnsProfileSummary {
         [switch]$DryRun
     )
 
-    $syncRef = if (Test-Path 'variable:sync') { $sync } elseif (Test-Path 'variable:global:sync') { $global:sync } else { $null }
+    $syncRef = if (Test-Path 'variable:sync') { $sync } elseif (Test-Path 'variable:global:sync') { (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue) } else { $null }
     $isDryRun = [bool]$DryRun -or ($null -ne $syncRef -and ($syncRef -is [System.Collections.IDictionary]) -and $syncRef['DryRun'] -eq $true)
 
     if ([string]::IsNullOrWhiteSpace($ProfileId)) {
@@ -841,7 +854,7 @@ function Set-KaanNextDnsListEntry {
         return $false
     }
 
-    $syncRef = if (Test-Path 'variable:sync') { $sync } elseif (Test-Path 'variable:global:sync') { $global:sync } else { $null }
+    $syncRef = if (Test-Path 'variable:sync') { $sync } elseif (Test-Path 'variable:global:sync') { (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue) } else { $null }
     $isDryRun = [bool]$DryRun -or ($null -ne $syncRef -and ($syncRef -is [System.Collections.IDictionary]) -and $syncRef['DryRun'] -eq $true)
     $listPath = $List.ToLowerInvariant()
 
@@ -871,6 +884,7 @@ function Get-KaanNextDnsEndpoints {
         NextDNS profil kimligi ve cihaz adina gore resmi DoH, DoT/DoQ, IPv4 DoH ve IPv6 uc noktalarini hesaplar.
     #>
     [CmdletBinding()]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '', Justification = 'Public API or test contract function name kept for backward compatibility.')]
     param(
         [string]$ProfileId,
         [string]$DeviceName,
@@ -941,12 +955,14 @@ function Get-KaanNextDnsProfiles {
         NextDNS API uzerinden hesap profillerini listeler (salt okunur).
     #>
     [CmdletBinding()]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseOutputTypeCorrectly', '', Justification = 'Return type includes dynamic/nullable/composite PowerShell values.')]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '', Justification = 'Public API or test contract function name kept for backward compatibility.')]
     param(
         [string]$ApiKey,
         [switch]$DryRun
     )
 
-    $syncRef = if (Test-Path 'variable:sync') { $sync } elseif (Test-Path 'variable:global:sync') { $global:sync } else { $null }
+    $syncRef = if (Test-Path 'variable:sync') { $sync } elseif (Test-Path 'variable:global:sync') { (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue) } else { $null }
     $isDryRun = [bool]$DryRun -or ($null -ne $syncRef -and ($syncRef -is [System.Collections.IDictionary]) -and $syncRef['DryRun'] -eq $true)
     if ($isDryRun) {
         if (Get-Command -Name 'Write-KaanUiLog' -ErrorAction SilentlyContinue) {
@@ -980,22 +996,29 @@ function Set-KaanNextDnsCliConfig {
         [switch]$DryRun
     )
 
-    $syncRef = if (Test-Path 'variable:sync') { $sync } elseif (Test-Path 'variable:global:sync') { $global:sync } else { $null }
+    $syncRef = if (Test-Path 'variable:sync') { $sync } elseif (Test-Path 'variable:global:sync') { (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue) } else { $null }
     $isDryRun = [bool]$DryRun -or ($null -ne $syncRef -and ($syncRef -is [System.Collections.IDictionary]) -and $syncRef['DryRun'] -eq $true)
 
-    $cliCmd = Get-Command -Name 'nextdns' -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
-    $cliPath = if ($null -ne $cliCmd) { $cliCmd.Source } else { $null }
-    if ([string]::IsNullOrWhiteSpace($cliPath)) {
-        foreach ($candidate in @(
+    $findNextDnsCli = {
+        $foundCmd = Get-Command -Name 'nextdns' -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+        if ($null -ne $foundCmd -and -not [string]::IsNullOrWhiteSpace($foundCmd.Source)) {
+            return $foundCmd.Source
+        }
+        $candidates = @(
             (Join-Path $env:ProgramFiles 'NextDNS\nextdns.exe'),
             (Join-Path $env:LOCALAPPDATA 'Microsoft\WinGet\Links\nextdns.exe')
-        )) {
+        )
+        if (-not [string]::IsNullOrWhiteSpace($env:ProgramData)) {
+            $candidates += (Join-Path $env:ProgramData 'chocolatey\bin\nextdns.exe')
+        }
+        foreach ($candidate in $candidates) {
             if (-not [string]::IsNullOrWhiteSpace($candidate) -and (Test-Path -LiteralPath $candidate -PathType Leaf)) {
-                $cliPath = $candidate
-                break
+                return $candidate
             }
         }
+        return $null
     }
+    $cliPath = & $findNextDnsCli
 
     if ($StatusOnly) {
         if ($isDryRun) {
@@ -1046,6 +1069,14 @@ function Set-KaanNextDnsCliConfig {
     if ([string]::IsNullOrWhiteSpace($ProfileId)) {
         $ProfileId = (Get-KaanNextDnsConfig).ProfileId
     }
+    $isUnattended = ($null -ne $syncRef -and ($syncRef -is [System.Collections.IDictionary]) -and $syncRef['Unattended'] -eq $true)
+    $hasGuiForm = ($null -ne $syncRef -and ($syncRef -is [System.Collections.IDictionary]) -and $null -ne $syncRef['Form'])
+    if ([string]::IsNullOrWhiteSpace($ProfileId) -and -not $isDryRun -and -not $isUnattended -and ($hasGuiForm -or ([Environment]::UserInteractive -and -not [Console]::IsInputRedirected))) {
+        if (Get-Command -Name 'Show-KaanNextDnsConfigDialog' -ErrorAction SilentlyContinue) {
+            $null = Show-KaanNextDnsConfigDialog -DryRun:$isDryRun
+            $ProfileId = (Get-KaanNextDnsConfig).ProfileId
+        }
+    }
     $cleanProfile = if ($null -ne $ProfileId) { $ProfileId.Trim() } else { '' }
     if ([string]::IsNullOrWhiteSpace($cleanProfile) -or $cleanProfile -cnotmatch '^[A-Za-z0-9_-]{1,64}$') {
         if (Get-Command -Name 'Write-KaanUiLog' -ErrorAction SilentlyContinue) {
@@ -1080,6 +1111,24 @@ function Set-KaanNextDnsCliConfig {
         return $false
     }
 
+    $isOffline = ($null -ne $syncRef -and ($syncRef -is [System.Collections.IDictionary]) -and $syncRef['Offline'] -eq $true)
+    if ([string]::IsNullOrWhiteSpace($cliPath) -and -not $isOffline) {
+        $wingetCmd = Get-Command -Name 'winget' -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+        if ($null -ne $wingetCmd) {
+            if (Get-Command -Name 'Write-KaanUiLog' -ErrorAction SilentlyContinue) {
+                Write-KaanUiLog -Level "INFO" -Component "NextDNS" -Message "NextDNS CLI bulunamadi; WinGet ile otomatik kuruluyor (NextDNS.NextDNS.CLI)..."
+            }
+            try {
+                $null = & $wingetCmd.Source install --id NextDNS.NextDNS.CLI -e --silent --accept-source-agreements --accept-package-agreements 2>&1
+                $cliPath = & $findNextDnsCli
+            } catch {
+                if (Get-Command -Name 'Write-KaanUiLog' -ErrorAction SilentlyContinue) {
+                    Write-KaanUiLog -Level "WARN" -Component "NextDNS" -Message "WinGet ile NextDNS CLI kurulumu basarisiz: $($_.Exception.Message)"
+                }
+            }
+        }
+    }
+
     if ([string]::IsNullOrWhiteSpace($cliPath)) {
         if (Get-Command -Name 'Write-KaanUiLog' -ErrorAction SilentlyContinue) {
             Write-KaanUiLog -Level "WARN" -Component "NextDNS" -Message "NextDNS CLI (nextdns.exe) bulunamadi. Lutfen Uygulamalar sekmesinden 'NextDNS CLI' (NextDNS.NextDNS.CLI) kurun."
@@ -1089,6 +1138,12 @@ function Set-KaanNextDnsCliConfig {
 
     $null = & $cliPath @($cliArgs.ToArray()) 2>&1
     $cliExit = $LASTEXITCODE
+    if ($cliExit -eq 0) {
+        $statusText = (& $cliPath status 2>&1 | Out-String).Trim()
+        if ($statusText -notmatch '(?i)running') {
+            $null = & $cliPath activate 2>&1
+        }
+    }
     if (Get-Command -Name 'Write-KaanUiLog' -ErrorAction SilentlyContinue) {
         if ($cliExit -eq 0) {
             Write-KaanUiLog -Level "SUCCESS" -Component "NextDNS" -Message "NextDNS CLI '$cleanProfile' profili ile yapilandirildi ve etkinlestirildi."

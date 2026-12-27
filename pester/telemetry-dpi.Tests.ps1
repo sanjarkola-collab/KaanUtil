@@ -6,19 +6,19 @@
 BeforeAll {
     $script:repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
     . (Join-Path $script:repoRoot "functions\public\Update-KaanLiveTelemetry.ps1")
-    function Write-KaanUiLog { param($Level, $Component, $Message) }
-    function Invoke-WPFUIThread { param([switch]$Async, [hashtable]$Parameters, [scriptblock]$ScriptBlock) }
-    $script:previousSync = $global:sync
+    function Write-KaanUiLog { param($Level, $Component, $Message) $null = $Level, $Component, $Message  }
+    function Invoke-WPFUIThread { param([switch]$Async, [hashtable]$Parameters, [scriptblock]$ScriptBlock) $null = $Async, $Parameters, $ScriptBlock  }
+    $script:previousSync = (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue)
 }
 
-AfterAll { $global:sync = $script:previousSync }
+AfterAll { Set-Variable -Name 'sync' -Scope Global -Value ($script:previousSync) }
 
 Describe "GoodbyeDPI profile in the telemetry" {
     BeforeEach {
         $script:installDir = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
         $null = New-Item -ItemType Directory -Path $script:installDir
         $service = [pscustomobject]@{ name = 'GoodbyeDPI_KaanSuite'; installDir = $script:installDir }
-        $global:sync = [hashtable]::Synchronized(@{ configs = @{ goodbyedpi = [pscustomobject]@{ Service = $service } } })
+        Set-Variable -Name 'sync' -Scope Global -Value ([hashtable]::Synchronized(@{ configs = @{ goodbyedpi = [pscustomobject]@{ Service = $service } } }))
         Mock Get-Service { [pscustomobject]@{ Name = 'GoodbyeDPI_KaanSuite'; Status = 'Running' } } -ParameterFilter { $Name -eq 'GoodbyeDPI_KaanSuite' }
         Mock Measure-KaanPingTarget { $null }
         Mock Get-NetRoute { throw 'no route in tests' }

@@ -8,6 +8,7 @@
         Tls13 (when available in System.Net.SecurityProtocolType) without dropping existing flags.
     #>
     [CmdletBinding()]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')]
     param()
 
     try {

@@ -8,12 +8,12 @@ BeforeAll {
     . (Join-Path $script:repoRoot "functions\private\Invoke-WinUtilISOUSB.ps1")
     . (Join-Path $script:repoRoot "functions\private\Test-KaanDryRunBlocked.ps1")
 
-    function Write-WinUtilISOLog { param([Parameter(Position = 0)]$Message, $Level) }
-    function Write-WinUtilLog { param($Message, $Level, $Component) }
-    function Show-WinUtilMessage { param($Message, $Title, $Button, $Icon) }
-    function Start-WinUtilJob { param([string]$Name, [string]$Description, [hashtable]$Parameters, [scriptblock]$ScriptBlock) }
-    function Step-WinUtilJob { param([string]$Status, [int]$Percent, [string]$State) }
-    function Invoke-WPFUIThread { param([scriptblock]$ScriptBlock, [hashtable]$Parameters, [switch]$Async) }
+    function Write-WinUtilISOLog { param([Parameter(Position = 0)]$Message, $Level) $null = $Message, $Level  }
+    function Write-WinUtilLog { param($Message, $Level, $Component) $null = $Message, $Level, $Component  }
+    function Show-WinUtilMessage { param($Message, $Title, $Button, $Icon) $null = $Message, $Title, $Button, $Icon  }
+    function Start-WinUtilJob { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')] param([string]$Name, [string]$Description, [hashtable]$Parameters, [scriptblock]$ScriptBlock) $null = $Name, $Description, $Parameters, $ScriptBlock  }
+    function Step-WinUtilJob { param([string]$Status, [int]$Percent, [string]$State) $null = $Status, $Percent, $State  }
+    function Invoke-WPFUIThread { param([scriptblock]$ScriptBlock, [hashtable]$Parameters, [switch]$Async) $null = $ScriptBlock, $Parameters, $Async  }
     # Found before diskpart.exe on PATH
     function diskpart { $script:diskpartRuns++ }
 

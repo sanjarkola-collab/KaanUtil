@@ -23,6 +23,7 @@
         Invoke-WPFUIElements -configVariable $sync.configs.applications -targetGridName "install" -columncount 5
     #>
 
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '', Justification = 'Public API or test contract function name kept for backward compatibility.')]
     param(
         [Parameter(Mandatory, Position = 0)]
         [PSCustomObject]$configVariable,
@@ -134,6 +135,161 @@
         # Store application data in an array under the category
         $organizedData[$entryObject.Panel][$entryObject.Category] += $entryObject
 
+    }
+
+    # Compact horizontal 2-row Fluent toolbar for the Install tab (replaces vertical double-sidebar)
+    if ($targetGridName -eq "appscategory") {
+        $toolbarBorder = [Windows.Controls.Border]::new()
+        $toolbarBorder.Style = $borderstyle
+        $toolbarBorder.Margin = [Windows.Thickness]::new(0)
+        $toolbarBorder.Padding = [Windows.Thickness]::new(10, 6, 10, 6)
+        $toolbarBorder.HorizontalAlignment = [Windows.HorizontalAlignment]::Stretch
+
+        $toolbarStack = [Windows.Controls.StackPanel]::new()
+        $toolbarStack.Orientation = [Windows.Controls.Orientation]::Vertical
+
+        $row1 = [Windows.Controls.WrapPanel]::new()
+        $row1.Orientation = [Windows.Controls.Orientation]::Horizontal
+        $row1.VerticalAlignment = [Windows.VerticalAlignment]::Center
+
+        $row2 = [Windows.Controls.WrapPanel]::new()
+        $row2.Orientation = [Windows.Controls.Orientation]::Horizontal
+        $row2.VerticalAlignment = [Windows.VerticalAlignment]::Center
+        $row2.Margin = [Windows.Thickness]::new(0, 5, 0, 0)
+
+        $newDivider = {
+            $sep = [Windows.Controls.Border]::new()
+            $sep.Width = 1
+            $sep.Height = 20
+            $sep.Margin = [Windows.Thickness]::new(6, 0, 8, 0)
+            $sep.VerticalAlignment = [Windows.VerticalAlignment]::Center
+            $sep.SetResourceReference([Windows.Controls.Border]::BackgroundProperty, "CardBorderColor")
+            return $sep
+        }
+
+        $toolbarClickHandler = {
+            [System.Object]$Sender = $args[0]
+            Invoke-WPFButton $Sender.name
+        }
+
+        $addToolbarControl = {
+            param($PanelTarget, $Entry, [switch]$CompactHeight)
+            switch ($Entry.Type) {
+                "Button" {
+                    $btn = [Windows.Controls.Button]::new()
+                    $btn.Name = $Entry.Name
+                    $btn.Content = $Entry.Content
+                    $btn.Cursor = [System.Windows.Input.Cursors]::Hand
+                    $btn.Width = [double]::NaN
+                    $btn.MinWidth = 0
+                    $btn.Padding = [Windows.Thickness]::new(9, 0, 9, 0)
+                    $btn.Margin = [Windows.Thickness]::new(2, 2, 3, 2)
+                    if ($CompactHeight) {
+                        $btn.Height = 28
+                        $btn.FontSize = 12
+                    } else {
+                        $btn.SetResourceReference([Windows.Controls.Control]::HeightProperty, "ButtonHeight")
+                        $btn.FontSize = 12.5
+                    }
+                    $btn.HorizontalContentAlignment = [Windows.HorizontalAlignment]::Center
+                    if (-not [string]::IsNullOrWhiteSpace([string]$Entry.Description)) {
+                        $btn.ToolTip = $Entry.Description
+                    }
+                    if ($null -ne $primaryButtonStyle -and $Entry.Name -eq "WPFInstall") {
+                        $btn.Style = $primaryButtonStyle
+                    }
+                    [System.Windows.Automation.AutomationProperties]::SetName($btn, $Entry.Content)
+                    $null = $PanelTarget.Children.Add($btn)
+                    $sync[$Entry.Name] = $btn
+                    if ($null -eq $sync.Buttons) {
+                        $sync.Buttons = [System.Collections.Generic.List[PSObject]]::new()
+                    }
+                    if ($sync.Buttons -notcontains $btn.Name) {
+                        $btn.Add_Click($toolbarClickHandler)
+                        [void]$sync.Buttons.Add($btn.Name)
+                    }
+                }
+                "RadioButton" {
+                    $rb = [Windows.Controls.RadioButton]::new()
+                    $rb.Name = $Entry.Name
+                    $rb.GroupName = $Entry.GroupName
+                    $rb.Content = $Entry.Content
+                    $rb.VerticalAlignment = [Windows.VerticalAlignment]::Center
+                    $rb.Margin = [Windows.Thickness]::new(4, 2, 8, 2)
+                    $rb.SetResourceReference([Windows.Controls.Control]::FontSizeProperty, "ButtonFontSize")
+                    $rb.ToolTip = $Entry.Description
+                    $rb.UseLayoutRounding = $true
+                    [System.Windows.Automation.AutomationProperties]::SetName($rb, $Entry.Content)
+                    if ($Entry.Checked -eq $true) { $rb.IsChecked = $true }
+                    $null = $PanelTarget.Children.Add($rb)
+                    $sync[$Entry.Name] = $rb
+                }
+                "Note" {
+                    $badge = New-WinUtilFossBadge -Size 16 -Round
+                    $badge.VerticalAlignment = [Windows.VerticalAlignment]::Center
+                    $badge.Margin = [Windows.Thickness]::new(4, 0, 2, 0)
+                    $badge.ToolTip = "$($Entry.Content) — $($Entry.Description)"
+                    [System.Windows.Automation.AutomationProperties]::SetName($badge, $Entry.Content)
+                    $null = $PanelTarget.Children.Add($badge)
+                }
+            }
+        }
+
+        $allCategories = @($organizedData.Values | ForEach-Object { $_.Keys } | Sort-Object -Unique)
+        $hasBundles = $false
+        $firstGroup = $true
+        foreach ($catKey in $allCategories) {
+            $catItems = @()
+            foreach ($pk in ($organizedData.Keys | Sort-Object)) {
+                if ($organizedData[$pk].ContainsKey($catKey)) {
+                    $catItems += $organizedData[$pk][$catKey]
+                }
+            }
+            $catClean = $catKey -replace ".*__", ""
+            $catMetaLabel = [Windows.Controls.Label]::new()
+            $catMetaLabel.Content = $catClean
+            $sync[$catKey] = $catMetaLabel
+
+            $sortedItems = @($catItems | Sort-Object @{Expression = {
+                switch ($_.Type) { 'Button' { 0 } 'RadioButton' { 1 } 'Note' { 2 } default { 3 } }
+            }}, @{Expression = {
+                $ord = 0
+                if (-not [int]::TryParse([string]$_.Order, [System.Globalization.NumberStyles]::Integer, [System.Globalization.CultureInfo]::InvariantCulture, [ref]$ord)) { $ord = 9999 }
+                $ord
+            }}, Content)
+
+            if ($catKey -like "02__*" -or $catClean -like "*Paketler*") {
+                $hasBundles = $true
+                $bLabel = [Windows.Controls.TextBlock]::new()
+                $bLabel.Text = "Hazır Paketler:"
+                $bLabel.VerticalAlignment = [Windows.VerticalAlignment]::Center
+                $bLabel.Margin = [Windows.Thickness]::new(2, 0, 8, 0)
+                $bLabel.FontWeight = [Windows.FontWeights]::SemiBold
+                $bLabel.SetResourceReference([Windows.Controls.Control]::FontSizeProperty, "BadgeFontSize")
+                $bLabel.SetResourceReference([Windows.Controls.Control]::ForegroundProperty, "MutedForegroundColor")
+                $null = $row2.Children.Add($bLabel)
+                foreach ($it in $sortedItems) { & $addToolbarControl $row2 $it -CompactHeight }
+            } else {
+                if (-not $firstGroup) { $null = $row1.Children.Add((& $newDivider)) }
+                $firstGroup = $false
+                $hasRadio = @($sortedItems | Where-Object { $_.Type -eq 'RadioButton' }).Count -gt 0
+                if ($hasRadio) {
+                    $radioGroupPanel = [Windows.Controls.StackPanel]::new()
+                    $radioGroupPanel.Orientation = [Windows.Controls.Orientation]::Horizontal
+                    $radioGroupPanel.VerticalAlignment = [Windows.VerticalAlignment]::Center
+                    foreach ($it in $sortedItems) { & $addToolbarControl $radioGroupPanel $it }
+                    $null = $row1.Children.Add($radioGroupPanel)
+                } else {
+                    foreach ($it in $sortedItems) { & $addToolbarControl $row1 $it }
+                }
+            }
+        }
+
+        $null = $toolbarStack.Children.Add($row1)
+        if ($hasBundles) { $null = $toolbarStack.Children.Add($row2) }
+        $toolbarBorder.Child = $toolbarStack
+        $null = $targetGrid.Children.Add($toolbarBorder)
+        return
     }
 
     # Resolve system profile once per panel render ONLY if cached, tweakspanel, or any entry has hardware/OS conditions

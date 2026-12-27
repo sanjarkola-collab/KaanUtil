@@ -28,6 +28,8 @@ BeforeAll {
     }
 
     function script:Get-WinUtilTopLevelFunctionNames {
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '', Justification = 'Public API or test contract function name kept for backward compatibility.')]
+    param()
         Get-ChildItem -Path $script:functionRoot -Filter *.ps1 -Recurse | ForEach-Object {
             $tokens = $null
             $syntaxErrors = $null
@@ -43,6 +45,8 @@ BeforeAll {
     }
 
     function script:Get-WinUtilXamlNamedControls {
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '', Justification = 'Public API or test contract function name kept for backward compatibility.')]
+    param()
         $nodes = $script:xaml.SelectNodes("//*[@Name or @x:Name]", $script:xamlNamespace)
         foreach ($node in $nodes) {
             $controlName = $node.GetAttribute("Name")
@@ -58,6 +62,8 @@ BeforeAll {
     }
 
     function script:Get-WinUtilXamlRuntimeNamedControls {
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '', Justification = 'Public API or test contract function name kept for backward compatibility.')]
+    param()
         $nodes = $script:xaml.SelectNodes("//*[@Name]")
         foreach ($node in $nodes) {
             [pscustomobject]@{
@@ -68,6 +74,8 @@ BeforeAll {
     }
 
     function script:Get-WinUtilGeneratedControlNames {
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '', Justification = 'Public API or test contract function name kept for backward compatibility.')]
+    param()
         $names = New-Object System.Collections.Generic.List[string]
         # The Crysis tabs are generated from their JSON by Invoke-WPFUIElements like the others
         foreach ($configName in @("appnavigation", "tweaks", "feature", "appx", "kaantweaks", "kaanconfig")) {
@@ -87,6 +95,8 @@ BeforeAll {
     }
 
     function script:Get-WinUtilButtonSwitchNames {
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '', Justification = 'Public API or test contract function name kept for backward compatibility.')]
+    param()
         $buttonSource = Get-Content -Path $script:buttonScriptPath -Raw
         [regex]::Matches($buttonSource, '"(WPF[A-Za-z0-9_]+)"\s*\{') |
             ForEach-Object { $_.Groups[1].Value } |
@@ -116,7 +126,7 @@ Describe "Interface startup failures" {
     BeforeAll {
         function Measure-WinUtilStep { param($Scope, $Name, $ScriptBlock) $null = $Scope, $Name; & $ScriptBlock }
         function Write-WinUtilLog { param($Level, $Component, $Message) $null = $Level, $Component, $Message }
-        function Set-WinUtilToolTipDuration { }
+        function Set-WinUtilToolTipDuration { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')] param() }
     }
 
     BeforeEach {
@@ -511,6 +521,7 @@ Describe "XAML and sync wiring" {
             "ToggleStatusPrefetchWaits",
             "InstallAppRenderQueue",
             "InstallAppEntriesRendered",
+            "PreloadedAppIcons",
             "FontScaleFactor",
             "Win11ISOImageInfo",
             "Win11ISODriveLetter",

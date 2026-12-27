@@ -11,7 +11,8 @@ BeforeAll {
     . (Join-Path $script:repoRoot "functions\private\Test-KaanDryRunBlocked.ps1")
 
     function Set-WinUtilRegistry {
-        param($Name, $Path, $Type, $Value)
+        [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')]
+        param($Name, $Path, $Type, $Value) $null = $Name, $Path, $Type, $Value
     }
 }
 
@@ -35,7 +36,7 @@ Describe "Get-WinUtilRegistryComboState" {
         @{ Exception = [System.Management.Automation.PSArgumentException]::new("Property is missing") }
         @{ Exception = [System.Management.Automation.ItemNotFoundException]::new("Path is missing") }
     ) {
-        param($Exception)
+        param($Exception); $null = $Exception;
         Mock Get-ItemProperty { throw $Exception }
 
         Get-WinUtilRegistryComboState -Registry $script:states | Should -Be "Enabled"
@@ -45,7 +46,7 @@ Describe "Get-WinUtilRegistryComboState" {
         @{ OverlayTestMode = $null; DisableOverlays = $null }
         @{ OverlayTestMode = 0; DisableOverlays = 0 }
     ) {
-        param($OverlayTestMode, $DisableOverlays)
+        param($OverlayTestMode, $DisableOverlays); $null = $OverlayTestMode, $DisableOverlays;
         Mock Get-ItemProperty {
             if ($Name -eq "OverlayTestMode") {
                 return [pscustomobject]@{ OverlayTestMode = $OverlayTestMode }
@@ -60,7 +61,7 @@ Describe "Get-WinUtilRegistryComboState" {
         @{ OverlayTestMode = 5; DisableOverlays = $null; Expected = "Disabled (Compatibility)" }
         @{ OverlayTestMode = 5; DisableOverlays = 1; Expected = "Fully Disabled" }
     ) {
-        param($OverlayTestMode, $DisableOverlays, $Expected)
+        param($OverlayTestMode, $DisableOverlays, $Expected); $null = $OverlayTestMode, $DisableOverlays;
         Mock Get-ItemProperty {
             if ($Name -eq "OverlayTestMode") {
                 return [pscustomobject]@{ OverlayTestMode = $OverlayTestMode }
@@ -87,7 +88,7 @@ Describe "Set-WinUtilRegistryComboState" {
     BeforeEach {
         $script:registryValues = @{ OverlayTestMode = 0; DisableOverlays = 0 }
         Mock Get-ItemProperty {
-            param($Path, $Name)
+            param($Path, $Name); $null = $Path;
             $registryName = [string]$Name
             if ($script:registryValues.ContainsKey($registryName)) {
                 $result = [pscustomobject]@{}
@@ -97,7 +98,7 @@ Describe "Set-WinUtilRegistryComboState" {
             [pscustomobject]@{}
         }
         Mock Set-WinUtilRegistry {
-            param($Name, $Path, $Type, $Value)
+            param($Name, $Path, $Type, $Value); $null = $Path, $Type;
             if ($Value -eq "<RemoveEntry>") {
                 $script:registryValues.Remove($Name)
             } else {
@@ -121,7 +122,7 @@ Describe "Set-WinUtilRegistryComboState" {
 
     It "restores previous values when verification fails" {
         Mock Set-WinUtilRegistry {
-            param($Name, $Path, $Type, $Value)
+            param($Name, $Path, $Type, $Value); $null = $Path, $Type;
             if ($Name -eq "DisableOverlays" -and $Value -eq 1) {
                 return
             }
@@ -140,7 +141,7 @@ Describe "Set-WinUtilRegistryComboState" {
     It "restores absence when a state cannot be applied" {
         $script:registryValues.Clear()
         Mock Set-WinUtilRegistry {
-            param($Name, $Path, $Type, $Value)
+            param($Name, $Path, $Type, $Value); $null = $Path, $Type;
             if ($Name -eq "DisableOverlays" -and $Value -eq 1) {
                 return
             }
@@ -158,7 +159,7 @@ Describe "Set-WinUtilRegistryComboState" {
 
     It "reports when the previous values cannot be restored" {
         Mock Set-WinUtilRegistry {
-            param($Name, $Path, $Type, $Value)
+            param($Name, $Path, $Type, $Value); $null = $Path, $Type;
             if (($Name -eq "DisableOverlays" -and $Value -eq 1) -or ($Name -eq "OverlayTestMode" -and $Value -eq 0)) {
                 return
             }

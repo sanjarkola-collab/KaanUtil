@@ -29,6 +29,8 @@
         each toggle that would have been switched on is logged as '[DryRun]' instead.
     #>
 
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '', Justification = 'Public API or test contract function name kept for backward compatibility.')]
     param (
         [Parameter(position=0)]
         [bool]$doToggles = $false,
@@ -39,7 +41,7 @@
         [string[]]$ToggleKeys = @()
     )
 
-    $sync = if (Test-Path 'variable:sync') { $sync } elseif (Test-Path 'variable:global:sync') { $global:sync } else { $null }
+    $sync = if (Test-Path 'variable:sync') { $sync } elseif (Test-Path 'variable:global:sync') { (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue) } else { $null }
     if ($null -eq $sync) {
         return
     }

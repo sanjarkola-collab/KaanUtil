@@ -74,6 +74,7 @@ function Invoke-KaanZapretDpi {
         Simulates the operation without modifying service or system state.
     #>
     [CmdletBinding()]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseOutputTypeCorrectly', '', Justification = 'Return type includes dynamic/nullable/composite PowerShell values.')]
     param(
         [Alias('Profile')]
         [ValidateSet('General', 'Superonline', 'Vodafone', 'TurkTelekom', 'Aggressive', 'Auto-Fallback', 'Stop')]

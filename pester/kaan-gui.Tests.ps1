@@ -81,7 +81,7 @@ BeforeAll {
                 # The real select-all, with the preset call it ends in captured instead of run
                 . (Join-Path $RepoRoot "functions\public\Invoke-WPFButton.ps1")
                 function Write-WinUtilLog { param($Message, $Level, $Component) $null = $Message, $Level, $Component }
-                function Invoke-WPFPresets { param($preset, $imported, $checkboxfilterpattern) $null = $imported, $checkboxfilterpattern; $script:PresetKeys = @($preset) }
+                function Invoke-WPFPresets { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '', Justification = 'Public API or test contract function name kept for backward compatibility.')] param($preset, $imported, $checkboxfilterpattern) $null = $imported, $checkboxfilterpattern; $script:PresetKeys = @($preset) }
                 function Invoke-WPFSelectedCheckboxesUpdate {
                     param($type, $checkboxName)
                     $listName = if ($sync.configs.crysistweaks.PSObject.Properties[$checkboxName]) { "selectedCrysisTweaks" } else { "selectedCrysisConfigs" }
@@ -344,7 +344,7 @@ Describe "Crysis tabs drawn by the standard renderer" {
         # One border per Panel value in the config (0 and 1), no expanders or cards
         $script:build.ConfigColumns | Should -Be 2
         $script:build.ConfigLabels | Should -Be @("Label")
-        $script:build.ConfigSections | Should -Be 7
+        $script:build.ConfigSections | Should -Be 4
     }
 
     It "keeps the config's Order inside a category, checkboxes before buttons" {

@@ -8,11 +8,11 @@ BeforeAll {
     . (Join-Path $script:repoRoot "functions\public\Invoke-KaanSmartOptimizer.ps1")
     . (Join-Path $script:repoRoot "functions\private\Test-KaanTweakOsCompatibility.ps1")
 
-    function Write-KaanUiLog { param($Level, $Component, $Message) }
-    function Write-WinUtilLog { param($Message, $Level, $Component) }
-    function Invoke-KaanCrysisTweak { param($TweakKey, [switch]$Undo, [switch]$DryRun) $true }
+    function Write-KaanUiLog { param($Level, $Component, $Message) $null = $Level, $Component, $Message  }
+    function Write-WinUtilLog { param($Message, $Level, $Component) $null = $Message, $Level, $Component  }
+    function Invoke-KaanCrysisTweak { param($TweakKey, [switch]$Undo, [switch]$DryRun); $null = $TweakKey, $Undo, $DryRun;  $true }
     function Get-KaanCachedCimInstance {
-        param([string]$ClassName, [string]$Namespace = 'root\cimv2', [string]$Filter = '', [switch]$Refresh)
+        param([string]$ClassName, [string]$Namespace = 'root\cimv2', [string]$Filter = '', [switch]$Refresh); $null = $Filter, $Refresh;
         return @(Get-CimInstance -ClassName $ClassName -Namespace $Namespace -ErrorAction SilentlyContinue)
     }
 }
@@ -37,7 +37,7 @@ Describe "Get-KaanSystemProfile Hardware & OS Matrix" {
 
     It "detects AMD Ryzen 9 7950X3D Dual-CCD + amd3dvcache + dynamic GPU ClassPath + QWord VRAM" {
         Mock Get-CimInstance {
-            param($ClassName, $Namespace)
+            param($ClassName, $Namespace); $null = $Namespace;
             switch ($ClassName) {
                 'Win32_ComputerSystem' { return @([pscustomobject]@{ Manufacturer = 'ASUS'; PartOfDomain = $false; TotalPhysicalMemory = 64GB }) }
                 'Win32_Processor' { return @([pscustomobject]@{ Name = 'AMD Ryzen 9 7950X3D 16-Core Processor'; Manufacturer = 'AuthenticAMD'; NumberOfCores = 16; NumberOfLogicalProcessors = 32 }) }
@@ -61,7 +61,7 @@ Describe "Get-KaanSystemProfile Hardware & OS Matrix" {
             return @()
         }
         Mock Get-ItemProperty {
-            param($LiteralPath, $Name)
+            param($LiteralPath, $Name); $null = $Name;
             if ($LiteralPath -eq 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion') {
                 return [pscustomobject]@{ CurrentBuildNumber = '26100'; UBR = 2605; DisplayVersion = '24H2'; EditionID = 'Professional'; ProductName = 'Windows 11 Pro' }
             }
@@ -228,7 +228,7 @@ Describe "Invoke-KaanSmartOptimizer Hardware Matrix Integration" {
         $res.RecommendedTweaks | Should -Not -Contain 'WPFTweaksLsaProtection'
         $res.RecommendedTweaks | Should -Not -Contain 'WPFTweaksDisableCpuParking'
         $res.RecommendedTweaks | Should -Not -Contain 'WPFTweaksPowerThrottling'
-        $res.RecommendedTweaks | Should -Contain 'WPFTweaksRecallAiDisable'
+        $res.RecommendedTweaks | Should -Contain 'WPFTweaksDeepAiDisable'
     }
 
     It "skips CpuParking and PowerThrottling on Intel Non-HT Hybrid N100" {

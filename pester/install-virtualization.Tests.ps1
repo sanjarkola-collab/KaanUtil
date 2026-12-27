@@ -33,8 +33,8 @@ BeforeAll {
 
                 $grid = [System.Windows.Controls.Grid]::new()
                 $form = [pscustomobject]@{ Grid = $grid }
-                $form | Add-Member -MemberType ScriptMethod -Name FindName -Value { param($name) $this.Grid }
-                $global:sync = [hashtable]::Synchronized(@{ Form = $form })
+                $form | Add-Member -MemberType ScriptMethod -Name FindName -Value { param($name); $null = $name;  $this.Grid }
+                Set-Variable -Name 'sync' -Scope Global -Value ([hashtable]::Synchronized(@{ Form = $form }))
 
                 $apps = @{}
                 $names = if ($null -ne $CustomNames -and $CustomNames.Count -gt 0) {
@@ -153,7 +153,7 @@ Describe "Install app list virtualization" {
         $wrappedPanel = [System.Windows.Controls.StackPanel]::new()
         $record = [pscustomobject]@{ Category = "Test"; Panel = $wrappedPanel }
         $itemsControl = [pscustomobject]@{ Items = @($record, $rawPanel) }
-        $global:sync = [hashtable]::Synchronized(@{ ItemsControl = $itemsControl })
+        Set-Variable -Name 'sync' -Scope Global -Value ([hashtable]::Synchronized(@{ ItemsControl = $itemsControl }))
 
         try {
             $result = @(Get-WinUtilInstallCategoryPanel)

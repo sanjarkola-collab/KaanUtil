@@ -9,11 +9,12 @@ BeforeAll {
     . (Join-Path $script:repoRoot "functions\public\Invoke-KaanWindowsPolish.ps1")
     . (Join-Path $script:repoRoot "functions\private\Get-KaanOriginalBackupFile.ps1")
     . (Join-Path $script:repoRoot "functions\private\Remove-KaanRegistryValueLiteral.ps1")
-    function Write-KaanUiLog { param($Level, $Component, $Message) }
-    function Test-KaanTrustedStateFile { param($Path) $true }
-    function Set-KaanSecureDirectory { param($Path, $Component, [switch]$DryRun) $null = New-Item -ItemType Directory -Path $Path -Force; $true }
+    function Write-KaanUiLog { param($Level, $Component, $Message) $null = $Level, $Component, $Message  }
+    function Test-KaanTrustedStateFile { param($Path); $null = $Path;  $true }
+    function Set-KaanSecureDirectory { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')] param($Path, $Component, [switch]$DryRun); $null = $Component, $DryRun;  $null = New-Item -ItemType Directory -Path $Path -Force; $true }
     function Set-KaanRegistry {
-        param($Path, $Name, $Type, $Value, [switch]$DryRun)
+        [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')]
+        param($Path, $Name, $Type, $Value, [switch]$DryRun); $null = $DryRun;
         $script:registry["$Path\$Name"] = $Value
         $script:writes.Add([pscustomobject]@{ Path = $Path; Name = $Name; Type = $Type; Value = $Value })
         return $true

@@ -75,7 +75,7 @@ Describe "CPU Core Parking & Heterogeneous Architecture Engine" -Tag "CpuParking
     BeforeEach {
         $script:invocations = [System.Collections.Generic.List[hashtable]]::new()
         Mock Invoke-KaanNativeTool {
-            param($FilePath, $Arguments, $Component, $What, $DryRun)
+            param($FilePath, $Arguments, $Component, $What, $DryRun); $null = $Component;
             $script:invocations.Add(@{
                 FilePath  = $FilePath
                 Arguments = $Arguments
@@ -101,7 +101,7 @@ Describe "CPU Core Parking & Heterogeneous Architecture Engine" -Tag "CpuParking
         $res | Should -BeTrue
 
         $acCalls = $script:invocations | Where-Object { $_.Arguments -contains '/setacvalueindex' }
-        
+
         # Check HeteroPolicy (7f2f5cfa-f10c-4823-b5e1-e93ae85f46b5) = 2
         $hetero = $acCalls | Where-Object { $_.Arguments -contains '7f2f5cfa-f10c-4823-b5e1-e93ae85f46b5' }
         $hetero | Should -Not -BeNullOrEmpty
@@ -165,7 +165,7 @@ Describe "CPU Core Parking & Heterogeneous Architecture Engine" -Tag "CpuParking
     BeforeEach {
         $script:invocations = [System.Collections.Generic.List[hashtable]]::new()
         Mock Invoke-KaanNativeTool {
-            param($FilePath, $Arguments, $Component, $What, $DryRun)
+            param($FilePath, $Arguments, $Component, $What, $DryRun); $null = $Component;
             $script:invocations.Add(@{
                 FilePath  = $FilePath
                 Arguments = $Arguments
@@ -253,7 +253,7 @@ Describe "CPU Core Parking & Heterogeneous Architecture Engine" -Tag "CpuParking
     BeforeEach {
         $script:invocations = [System.Collections.Generic.List[hashtable]]::new()
         Mock Invoke-KaanNativeTool {
-            param($FilePath, $Arguments, $Component, $What, $DryRun)
+            param($FilePath, $Arguments, $Component, $What, $DryRun); $null = $Component;
             $script:invocations.Add(@{
                 FilePath  = $FilePath
                 Arguments = $Arguments
@@ -298,7 +298,7 @@ Describe "CPU Core Parking & Heterogeneous Architecture Engine" -Tag "CpuParking
         $res | Should -BeTrue
 
         $acCalls = $script:invocations | Where-Object { $_.Arguments -contains '/setacvalueindex' }
-        
+
         $perfepp0 = $acCalls | Where-Object { $_.Arguments -contains '36687f9e-e3a5-4dbf-b1dc-15eb381c6863' }
         $perfepp0 | Should -Not -BeNullOrEmpty
         $perfepp0.Arguments[-1] | Should -Be '0'
@@ -314,12 +314,12 @@ Describe "CPU Core Parking & Heterogeneous Architecture Engine" -Tag "CpuParking
         $script:tempDir = Join-Path $TestDrive "BackupTest"
         New-Item -ItemType Directory -Path $script:tempDir -Force | Out-Null
         $script:testSync = [hashtable]::Synchronized(@{ winutildir = $script:tempDir })
-        $script:savedSync = $global:sync
-        $global:sync = $script:testSync
+        $script:savedSync = (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue)
+        Set-Variable -Name 'sync' -Scope Global -Value ($script:testSync)
 
         $script:invocations = [System.Collections.Generic.List[hashtable]]::new()
         Mock Invoke-KaanNativeTool {
-            param($FilePath, $Arguments, $Component, $What, $DryRun)
+            param($FilePath, $Arguments, $Component, $What, $DryRun); $null = $Component;
             $script:invocations.Add(@{
                 FilePath  = $FilePath
                 Arguments = $Arguments
@@ -340,7 +340,7 @@ Describe "CPU Core Parking & Heterogeneous Architecture Engine" -Tag "CpuParking
     }
 
     AfterEach {
-        $global:sync = $script:savedSync
+        Set-Variable -Name 'sync' -Scope Global -Value ($script:savedSync)
     }
 
     It "Exports scheme backup when no existing .pow backup file exists" {
@@ -373,14 +373,14 @@ Describe "CPU Core Parking & Heterogeneous Architecture Engine" -Tag "CpuParking
         $script:tempDir = Join-Path $TestDrive "RestoreTest"
         New-Item -ItemType Directory -Path $script:tempDir -Force | Out-Null
         $script:testSync = [hashtable]::Synchronized(@{ winutildir = $script:tempDir })
-        $script:savedSync = $global:sync
-        $global:sync = $script:testSync
+        $script:savedSync = (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue)
+        Set-Variable -Name 'sync' -Scope Global -Value ($script:testSync)
 
         $script:invocations = [System.Collections.Generic.List[hashtable]]::new()
     }
 
     AfterEach {
-        $global:sync = $script:savedSync
+        Set-Variable -Name 'sync' -Scope Global -Value ($script:savedSync)
     }
 
     It "Imports backup file and immediately invokes powercfg -setactive <GUID>" {
@@ -392,7 +392,7 @@ Describe "CPU Core Parking & Heterogeneous Architecture Engine" -Tag "CpuParking
         $targetGuid = "11111111-2222-3333-4444-555555555555"
 
         Mock Invoke-KaanNativeTool {
-            param($FilePath, $Arguments, $Component, $What, $DryRun)
+            param($FilePath, $Arguments, $Component, $What, $DryRun); $null = $Component;
             $script:invocations.Add(@{
                 FilePath  = $FilePath
                 Arguments = $Arguments
@@ -425,7 +425,7 @@ Describe "CPU Core Parking & Heterogeneous Architecture Engine" -Tag "CpuParking
 
     It "Falls back to Windows defaults when no backup exists, resetting CPINCREASETIME=3, CPDECREASETIME=10, HETEROPOLICY=0, SCHEDPOLICY=0, SHORTSCHEDPOLICY=0" {
         Mock Invoke-KaanNativeTool {
-            param($FilePath, $Arguments, $Component, $What, $DryRun)
+            param($FilePath, $Arguments, $Component, $What, $DryRun); $null = $Component;
             $script:invocations.Add(@{
                 FilePath  = $FilePath
                 Arguments = $Arguments
@@ -479,7 +479,7 @@ Describe "CPU Core Parking & Heterogeneous Architecture Engine" -Tag "CpuParking
         Set-Content -LiteralPath $corruptPow -Value "CORRUPTED_POW"
 
         Mock Invoke-KaanNativeTool {
-            param($FilePath, $Arguments, $Component, $What, $DryRun)
+            param($FilePath, $Arguments, $Component, $What, $DryRun); $null = $Component;
             $script:invocations.Add(@{
                 FilePath  = $FilePath
                 Arguments = $Arguments
@@ -516,7 +516,7 @@ Describe "CPU Core Parking & Heterogeneous Architecture Engine" -Tag "CpuParking
     BeforeEach {
         $script:invocations = [System.Collections.Generic.List[hashtable]]::new()
         Mock Invoke-KaanNativeTool {
-            param($FilePath, $Arguments, $Component, $What, $DryRun)
+            param($FilePath, $Arguments, $Component, $What, $DryRun); $null = $Component;
             $script:invocations.Add(@{
                 FilePath  = $FilePath
                 Arguments = $Arguments
@@ -571,12 +571,12 @@ Describe "CPU Core Parking & Heterogeneous Architecture Engine" -Tag "CpuParking
         $script:tempDir = Join-Path $TestDrive "DryRunTest"
         New-Item -ItemType Directory -Path $script:tempDir -Force | Out-Null
         $script:testSync = [hashtable]::Synchronized(@{ winutildir = $script:tempDir })
-        $script:savedSync = $global:sync
-        $global:sync = $script:testSync
+        $script:savedSync = (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue)
+        Set-Variable -Name 'sync' -Scope Global -Value ($script:testSync)
     }
 
     AfterEach {
-        $global:sync = $script:savedSync
+        Set-Variable -Name 'sync' -Scope Global -Value ($script:savedSync)
     }
 
     It "Disable-KaanCpuParking -DryRun executes without mutating registry or invoking native powercfg" {
@@ -617,12 +617,12 @@ Describe "CPU Core Parking & Heterogeneous Architecture Engine" -Tag "CpuParking
             return $true
         }
 
-        $script:savedSync = $global:sync
-        $global:sync = [hashtable]::Synchronized(@{ DryRun = $false })
+        $script:savedSync = (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue)
+        Set-Variable -Name 'sync' -Scope Global -Value ([hashtable]::Synchronized(@{ DryRun = $false }))
     }
 
     AfterEach {
-        $global:sync = $script:savedSync
+        Set-Variable -Name 'sync' -Scope Global -Value ($script:savedSync)
     }
 
     It "Invoke-KaanCrysisTweak dispatches WPFTweaksDisableCpuParking to Disable-KaanCpuParking" {

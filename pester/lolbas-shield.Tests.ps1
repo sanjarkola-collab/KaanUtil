@@ -10,12 +10,13 @@ BeforeAll {
     . (Join-Path $script:repoRoot "functions\private\Get-KaanOriginalBackupFile.ps1")
     . (Join-Path $script:repoRoot "functions\private\Remove-KaanRegistryValueLiteral.ps1")
 
-    function Write-KaanUiLog { param($Level, $Component, $Message) }
+    function Write-KaanUiLog { param($Level, $Component, $Message) $null = $Level, $Component, $Message  }
     function Get-KaanLegacyBackupRoot { $null }
-    function Test-KaanTrustedStateFile { param($Path) $true }
-    function Set-KaanSecureDirectory { param($Path, $Component, [switch]$DryRun) $null = New-Item -ItemType Directory -Path $Path -Force; $true }
+    function Test-KaanTrustedStateFile { param($Path); $null = $Path;  $true }
+    function Set-KaanSecureDirectory { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')] param($Path, $Component, [switch]$DryRun); $null = $Component, $DryRun;  $null = New-Item -ItemType Directory -Path $Path -Force; $true }
     function Set-KaanRegistry {
-        param($Path, $Name, $Type, $Value, [switch]$DryRun)
+        [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')]
+        param($Path, $Name, $Type, $Value, [switch]$DryRun); $null = $DryRun;
         $script:writtenProperties.Add([pscustomobject]@{
             Path  = $Path
             Name  = $Name
@@ -125,7 +126,7 @@ Describe "Undo-KaanLolbasShield" {
             if ($script:registry.ContainsKey($key)) { [pscustomobject]@{ $valueName = $script:registry[$key] } }
         } -ParameterFilter { $LiteralPath -like 'HK*' }
         Mock Remove-ItemProperty {
-            param($LiteralPath, $Name, [switch]$Force, $ErrorAction)
+            param($LiteralPath, $Name, [switch]$Force, $ErrorAction); $null = $Force, $ErrorAction;
             $script:removedProperties.Add([pscustomobject]@{
                 Path = @($LiteralPath)[0]
                 Name = @($Name)[0]

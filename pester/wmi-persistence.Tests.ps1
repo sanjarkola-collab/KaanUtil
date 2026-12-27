@@ -10,7 +10,7 @@ BeforeAll {
     . (Join-Path $script:repoRoot "functions\private\Get-KaanWmiPersistence.ps1")
     . (Join-Path $script:repoRoot "functions\public\Invoke-KaanPersistenceScan.ps1")
     . (Join-Path $script:repoRoot "functions\public\Invoke-KaanStealerSentryV2.ps1")
-    function Write-KaanUiLog { param($Level, $Component, $Message) }
+    function Write-KaanUiLog { param($Level, $Component, $Message) $null = $Level, $Component, $Message  }
 
     # The SCM trio as Windows ships it. Binding references read as CIM text: 'Class (Name = "x")'
     $script:scmFilter = [pscustomobject]@{ Name = 'SCM Event Log Filter'; Query = 'select * from MSFT_SCMEventLogEvent' }
@@ -18,6 +18,7 @@ BeforeAll {
     $script:scmBinding = [pscustomobject]@{ Filter = '__EventFilter (Name = "SCM Event Log Filter")'; Consumer = 'NTEventLogEventConsumer (Name = "SCM Event Log Consumer")' }
 
     function script:Set-WmiStandIns {
+        [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '', Justification = 'Public API or test contract function name kept for backward compatibility.')]
         param([object[]]$Filters = @(), [hashtable]$Consumers = @{}, [object[]]$Bindings = @())
         $script:standIn = @{ '__EventFilter' = $Filters; '__FilterToConsumerBinding' = $Bindings }
         foreach ($class in 'CommandLineEventConsumer', 'ActiveScriptEventConsumer', 'NTEventLogEventConsumer', 'LogFileEventConsumer', 'SMTPEventConsumer') {

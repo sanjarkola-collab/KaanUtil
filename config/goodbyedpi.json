@@ -60,6 +60,13 @@
         }
     },
     "DnsBackends": {
+        "NextDNS": {
+            "name": "NextDNS (45.90.28.0 - NextDNS Anycast)",
+            "ipv4": "45.90.28.0",
+            "ipv6": "2a07:a8c0::",
+            "port": 53,
+            "default": false
+        },
         "Quad9": {
             "name": "Quad9 (9.9.9.9 / 2620:fe::fe - DoH/DPI korumali)",
             "ipv4": "9.9.9.9",

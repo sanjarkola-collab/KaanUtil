@@ -63,6 +63,7 @@ function Invoke-DMWUSearchWithTimeout {
                     $timedOutHandle.AsyncWaitHandle,
                     [System.Threading.WaitOrTimerCallback]{
                         param($state, $timedOut)
+                        $null = $timedOut
                         try { $state.Ps.EndInvoke($state.Handle) } catch { $null = $_ }
                         try { $state.Ps.Dispose() } catch { $null = $_ }
                     },
@@ -93,6 +94,7 @@ function Invoke-DMWUSearchWithTimeout {
 
 function Search-DMWindowsUpdateDrivers {
     # 8-9. adımlar: IUpdateSearcher "IsInstalled=0 and Type='Driver'" (salt okunur arama).
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '', Justification = 'Internal DriverManager API contract.')]
     param([switch]$Refresh)
     if ((-not $Refresh) -and $script:Cache.ContainsKey('WUSearch')) { return $script:Cache['WUSearch'] }
     $res = [pscustomobject]@{ Performed = $false; Success = $false; Reason = ''; Count = 0; Updates = @() }
@@ -202,6 +204,7 @@ function Search-DMWindowsUpdateDrivers {
 }
 
 function New-DMOpResult {
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Pure in-memory result object builder.')]
     param([bool]$Success, [bool]$RebootRequired = $false, [bool]$NoChange = $false, [bool]$Blocked = $false, [string]$Code = '', [string]$Message = '')
     return [pscustomobject]@{ Success = $Success; RebootRequired = $RebootRequired; NoChange = $NoChange; Blocked = $Blocked; Code = $Code; Message = $Message }
 }
@@ -267,6 +270,7 @@ function Install-DMWindowsUpdateItem {
 #region Offline sürücü deposu (INF ayrıştırma, eşleştirme, imza)
 
 function Remove-DMInfComment {
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Pure string parser helper.')]
     param([string]$Line)
     $semi = $Line.IndexOf(';')
     if ($semi -lt 0) { return $Line }
@@ -281,6 +285,7 @@ function Remove-DMInfComment {
 }
 
 function Read-DMInfSections {
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '', Justification = 'Internal DriverManager API contract.')]
     param([string]$Path)
     $text = [System.IO.File]::ReadAllText($Path)
     $sections = New-DMMap
@@ -488,6 +493,7 @@ function Test-DMPackageSignature {
 }
 
 function Find-DMOfflineMatches {
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '', Justification = 'Internal DriverManager API contract.')]
     param([object[]]$Devices)
     $repo = Get-DMOfflineRepository
     $pk = @($repo.Packages)

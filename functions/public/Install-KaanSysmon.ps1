@@ -11,6 +11,7 @@
         icin dogrulanir.
     #>
     [CmdletBinding()]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseOutputTypeCorrectly', '', Justification = 'Return type includes dynamic/nullable/composite PowerShell values.')]
     param(
         [string]$ConfigPath,
         # CrysisConfig'deki "Sysmon (sysmon-modular / MITRE ATT&CK)" ve

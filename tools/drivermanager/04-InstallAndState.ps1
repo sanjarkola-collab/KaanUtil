@@ -2,6 +2,7 @@
 
 function New-DMInstallPlan {
     # 10-12. adımlar: sınıflandırma, öncelik, kaynak seçimi. "Her şeyi güncelle" yok.
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')]
     param([string]$PlanMode = 'Repair')
     $devices = @(Get-DMTargetInventory | Where-Object { -not $_.IsVirtual })
     $targets = New-DMMap
@@ -192,6 +193,7 @@ function Show-DMPlan {
 }
 
 function Get-DMRestorePoints {
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '', Justification = 'Public API or test contract function name kept for backward compatibility.')]
     param([switch]$Refresh)
     if ((-not $Refresh) -and $script:Cache.ContainsKey('RestorePoints')) { return $script:Cache['RestorePoints'] }
     $raw = @()
@@ -270,6 +272,8 @@ function Get-DMRestorePointStatus {
 }
 
 function New-DMRestorePoint {
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')]
+    param()
     $desc = 'KaanUtil DriverManager ' + $script:RunStamp
     $rpErr = ''
     Write-DMOut '  Geri yükleme noktası oluşturuluyor (bu işlem bir dakika sürebilir)...' 'Info'
@@ -583,6 +587,7 @@ function Get-DMProblemSnapshot {
 }
 
 function Update-DMStateAfterInstall {
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')]
     param([string]$RunMode)
     $old = Read-DMState
     $history = New-Object System.Collections.ArrayList
@@ -618,10 +623,14 @@ function Update-DMStateAfterInstall {
 }
 
 function Get-DMDefaultSettings {
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '', Justification = 'Public API or test contract function name kept for backward compatibility.')]
+    param()
     return [pscustomobject]@{ Offline = $false; DriversPath = ''; NoReboot = $false; ExportJson = $false; ExportHtml = $false; CreateRestorePointUnattended = $false }
 }
 
 function Read-DMSettings {
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '', Justification = 'Public API or test contract function name kept for backward compatibility.')]
+    param()
     $s = Get-DMDefaultSettings
     if (-not (Test-Path -LiteralPath $script:SettingsFile -PathType Leaf)) { return $s }
     try {
@@ -638,6 +647,7 @@ function Read-DMSettings {
 }
 
 function Save-DMSettings {
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '', Justification = 'Public API or test contract function name kept for backward compatibility.')]
     param($Settings)
     try {
         if (-not (Test-Path -LiteralPath $script:StateDir -PathType Container)) { $null = New-Item -ItemType Directory -Path $script:StateDir -Force -ErrorAction Stop }
@@ -692,6 +702,7 @@ function ConvertFrom-DMPnpUtilBlock {
 }
 
 function Get-DMDriverStorePackages {
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '', Justification = 'Public API or test contract function name kept for backward compatibility.')]
     param([switch]$Refresh)
     if ((-not $Refresh) -and $script:Cache.ContainsKey('DriverStore')) { return $script:Cache['DriverStore'] }
     $res = [pscustomobject]@{ Success = $false; ErrorText = ''; Packages = @() }

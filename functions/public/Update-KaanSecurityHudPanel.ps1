@@ -35,6 +35,7 @@ function ConvertTo-KaanSecurityHudState {
         Invoke-WPFUIThread -Parameters ile tasinabilir ve pester'da makine olmadan sinanir.
     #>
     [CmdletBinding()]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseOutputTypeCorrectly', '', Justification = 'Return type includes dynamic/nullable/composite PowerShell values.')]
     param([Parameter(Mandatory = $true)]$Snapshot)
 
     $badge = {
@@ -106,6 +107,7 @@ function Update-KaanSecurityHudUi {
         parcacigina gider; kontrollere yalniz orada dokunulur. Pencere yoksa islem yapmaz.
     #>
     [CmdletBinding()]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')]
     param([Parameter(Mandatory = $true)][hashtable]$State)
 
     Invoke-WPFUIThread -Async -Parameters @{
@@ -114,7 +116,7 @@ function Update-KaanSecurityHudUi {
     } -ScriptBlock {
         param($Badges, $SummaryText)
 
-        $syncRef = if (Test-Path 'variable:sync') { $sync } elseif (Test-Path 'variable:global:sync') { $global:sync } else { $null }
+        $syncRef = if (Test-Path 'variable:sync') { $sync } elseif (Test-Path 'variable:global:sync') { (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue) } else { $null }
         $form = if ($null -ne $syncRef -and ($syncRef -is [System.Collections.IDictionary])) { $syncRef['Form'] } elseif ($null -ne $syncRef -and $null -ne $syncRef.PSObject.Properties['Form']) { $syncRef.Form } else { $null }
 
         $brush = {
@@ -160,9 +162,10 @@ function Update-KaanSecurityHudPanel {
         Panel bir dakikadan kisa sure once dolduruldu olsa bile yeniler.
     #>
     [CmdletBinding()]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')]
     param([switch]$Force)
 
-    $syncRef = if (Test-Path 'variable:sync') { $sync } elseif (Test-Path 'variable:global:sync') { $global:sync } else { $null }
+    $syncRef = if (Test-Path 'variable:sync') { $sync } elseif (Test-Path 'variable:global:sync') { (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue) } else { $null }
     if ($null -eq $syncRef) { return }
     $isDict = $syncRef -is [System.Collections.IDictionary]
     $form = if ($isDict) { $syncRef['Form'] } elseif ($null -ne $syncRef.PSObject.Properties['Form']) { $syncRef.Form } else { $null }
@@ -177,7 +180,7 @@ function Update-KaanSecurityHudPanel {
     $hudSummary = if ($isDict) { $syncRef['WPFSecurityHudSummary'] } elseif ($null -ne $syncRef.PSObject.Properties['WPFSecurityHudSummary']) { $syncRef.WPFSecurityHudSummary } else { $null }
     if ($null -ne $hudSummary) {
         Invoke-WPFUIThread -Async -ScriptBlock {
-            $s = if (Test-Path 'variable:sync') { $sync } elseif (Test-Path 'variable:global:sync') { $global:sync } else { $null }
+            $s = if (Test-Path 'variable:sync') { $sync } elseif (Test-Path 'variable:global:sync') { (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue) } else { $null }
             $summary = if ($null -ne $s -and ($s -is [System.Collections.IDictionary])) { $s['WPFSecurityHudSummary'] } elseif ($null -ne $s -and $null -ne $s.PSObject.Properties['WPFSecurityHudSummary']) { $s.WPFSecurityHudSummary } else { $null }
             if ($null -ne $summary) { $summary.Text = 'Kalkanlar okunuyor...' }
         }
@@ -185,12 +188,12 @@ function Update-KaanSecurityHudPanel {
     try {
         $handle = Invoke-WPFRunspace -ScriptBlock {
             try {
-                $s = if (Test-Path 'variable:sync') { $sync } elseif (Test-Path 'variable:global:sync') { $global:sync } else { $null }
+                $s = if (Test-Path 'variable:sync') { $sync } elseif (Test-Path 'variable:global:sync') { (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue) } else { $null }
                 $state = ConvertTo-KaanSecurityHudState -Snapshot (Get-KaanSecurityHudSnapshot)
                 if ($null -ne $s -and ($s -is [System.Collections.IDictionary])) { $s['KaanSecurityHudAt'] = Get-Date } elseif ($null -ne $s) { $s.KaanSecurityHudAt = Get-Date }
                 Update-KaanSecurityHudUi -State $state | Out-Null
             } finally {
-                $s = if (Test-Path 'variable:sync') { $sync } elseif (Test-Path 'variable:global:sync') { $global:sync } else { $null }
+                $s = if (Test-Path 'variable:sync') { $sync } elseif (Test-Path 'variable:global:sync') { (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue) } else { $null }
                 if ($null -ne $s -and ($s -is [System.Collections.IDictionary])) { $s['KaanSecurityHudBusy'] = $false } elseif ($null -ne $s) { $s.KaanSecurityHudBusy = $false }
             }
         }

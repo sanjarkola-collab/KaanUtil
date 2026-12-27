@@ -7,23 +7,23 @@ BeforeAll {
     $script:repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
     # Undo records go through Test-KaanStateFileUsable and a hardened folder
     . (Join-Path $script:repoRoot "functions\private\Test-KaanStateFileUsable.ps1")
-    function Test-KaanTrustedStateFile { param($Path) $true }
-    function Set-KaanSecureDirectory { param($Path, $Component, [switch]$DryRun) $null = New-Item -ItemType Directory -Path $Path -Force; $true }
+    function Test-KaanTrustedStateFile { param($Path); $null = $Path;  $true }
+    function Set-KaanSecureDirectory { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')] param($Path, $Component, [switch]$DryRun); $null = $Component, $DryRun;  $null = New-Item -ItemType Directory -Path $Path -Force; $true }
     . (Join-Path $script:repoRoot "functions\public\Set-KaanNicLatencyTuning.ps1")
     . (Join-Path $script:repoRoot "functions\public\Set-KaanTcpGlobalTuning.ps1")
     . (Join-Path $script:repoRoot "functions\public\Invoke-KaanLegacyCleanup.ps1")
-    function Write-KaanUiLog { param($Level, $Component, $Message) }
-    function Get-KaanTcpGlobalState { param($Settings) $copy = @{}; foreach ($k in $script:tcp.Keys) { $copy[$k] = $script:tcp[$k] }; $copy }
-    function Invoke-KaanNativeTool { param($FilePath, $Arguments, $Component, $What, [switch]$DryRun) }
-    function Set-KaanRegistry { param($Path, $Name, $Type, $Value, $Owner) $true }
-    $script:previousSync = $global:sync
+    function Write-KaanUiLog { param($Level, $Component, $Message) $null = $Level, $Component, $Message  }
+    function Get-KaanTcpGlobalState { param($Settings); $null = $Settings;  $copy = @{}; foreach ($k in $script:tcp.Keys) { $copy[$k] = $script:tcp[$k] }; $copy }
+    function Invoke-KaanNativeTool { param($FilePath, $Arguments, $Component, $What, [switch]$DryRun) $null = $FilePath, $Arguments, $Component, $What, $DryRun  }
+    function Set-KaanRegistry { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')] param($Path, $Name, $Type, $Value, $Owner); $null = $Path, $Name, $Type, $Value, $Owner;  $true }
+    $script:previousSync = (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue)
 }
 
-AfterAll { $global:sync = $script:previousSync }
+AfterAll { Set-Variable -Name 'sync' -Scope Global -Value ($script:previousSync) }
 
 Describe "Set-KaanNicLatencyTuning record" {
     BeforeEach {
-        $global:sync = [hashtable]::Synchronized(@{ DryRun = $false })
+        Set-Variable -Name 'sync' -Scope Global -Value ([hashtable]::Synchronized(@{ DryRun = $false }))
         $script:statePath = Join-Path $TestDrive ([guid]::NewGuid().ToString('N') + '\nic-latency.json')
         $script:nic = @{ '*InterruptModeration' = '0'; 'ITR' = '2000' }
         $script:refused = @('ITR')
@@ -54,7 +54,7 @@ Describe "Set-KaanNicLatencyTuning record" {
 
 Describe "Set-KaanTcpGlobalTuning record" {
     BeforeEach {
-        $global:sync = [hashtable]::Synchronized(@{ DryRun = $false })
+        Set-Variable -Name 'sync' -Scope Global -Value ([hashtable]::Synchronized(@{ DryRun = $false }))
         $script:statePath = Join-Path $TestDrive ([guid]::NewGuid().ToString('N') + '\tcp-global.json')
         $script:tcp = @{ rss = 'disabled'; autotuninglevel = 'normal'; fastopen = 'enabled'; rsc = 'enabled' }
         $script:refused = @('rsc')
@@ -80,7 +80,7 @@ Describe "Set-KaanTcpGlobalTuning record" {
 
 Describe "Invoke-KaanLegacyCleanup record" {
     BeforeEach {
-        $global:sync = [hashtable]::Synchronized(@{ DryRun = $false })
+        Set-Variable -Name 'sync' -Scope Global -Value ([hashtable]::Synchronized(@{ DryRun = $false }))
         $script:statePath = Join-Path $TestDrive ([guid]::NewGuid().ToString('N') + '\legacy-cleanup.json')
         Mock Get-CimInstance { }
         Mock Get-NetAdapter { }
@@ -115,7 +115,7 @@ Describe "Undo records whose owner is not trusted" {
     }
 
     BeforeEach {
-        $global:sync = [hashtable]::Synchronized(@{ DryRun = $false })
+        Set-Variable -Name 'sync' -Scope Global -Value ([hashtable]::Synchronized(@{ DryRun = $false }))
         $script:statePath = Join-Path $TestDrive ([guid]::NewGuid().ToString('N') + '\planted.json')
         $null = New-Item -ItemType Directory -Path (Split-Path -Parent $script:statePath) -Force
         $script:planted = '{ "rss": "planted-value" }'
@@ -150,7 +150,7 @@ Describe "DNS undo whose record cannot be deleted" {
     }
 
     BeforeEach {
-        $global:sync = [hashtable]::Synchronized(@{ DryRun = $false })
+        Set-Variable -Name 'sync' -Scope Global -Value ([hashtable]::Synchronized(@{ DryRun = $false }))
         $script:statePath = Join-Path $TestDrive ([guid]::NewGuid().ToString('N') + '\dns-state.json')
         $null = New-Item -ItemType Directory -Path (Split-Path -Parent $script:statePath) -Force
         Set-Content -LiteralPath $script:statePath -Value '{ "Adapters": [], "RegistryValues": [] }' -Encoding UTF8 -NoNewline

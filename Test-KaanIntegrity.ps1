@@ -132,7 +132,8 @@ $integrityResult = @(& {
         }
     }
 
-    function Test-KaanJsonObjectKeys {
+    function Test-KaanJsonObjectKey {
+        [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '', Justification = 'Public API or test contract function name kept for backward compatibility.')]
         param(
             [Parameter(Mandatory = $true)]
             [string]$Path,
@@ -263,7 +264,8 @@ $integrityResult = @(& {
         }
     }
 
-    function Find-KaanConfigFunctionReferences {
+    function Find-KaanConfigFunctionReference {
+        [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '', Justification = 'Public API or test contract function name kept for backward compatibility.')]
         param(
             $Node,
             [string]$JsonPath,
@@ -283,7 +285,7 @@ $integrityResult = @(& {
                     "$ObjectPath.$dictionaryKey"
                 }
 
-                Find-KaanConfigFunctionReferences -Node $Node[$dictionaryKey] -JsonPath $JsonPath -ObjectPath $childPath
+                Find-KaanConfigFunctionReference -Node $Node[$dictionaryKey] -JsonPath $JsonPath -ObjectPath $childPath
             }
             return
         }
@@ -337,7 +339,7 @@ $integrityResult = @(& {
                     }
                 }
 
-                Find-KaanConfigFunctionReferences -Node $property.Value -JsonPath $JsonPath -ObjectPath $propertyPath
+                Find-KaanConfigFunctionReference -Node $property.Value -JsonPath $JsonPath -ObjectPath $propertyPath
             }
             return
         }
@@ -345,7 +347,7 @@ $integrityResult = @(& {
         if ($Node -is [Collections.IEnumerable]) {
             $itemIndex = 0
             foreach ($item in $Node) {
-                Find-KaanConfigFunctionReferences -Node $item -JsonPath $JsonPath -ObjectPath "$ObjectPath[$itemIndex]"
+                Find-KaanConfigFunctionReference -Node $item -JsonPath $JsonPath -ObjectPath "$ObjectPath[$itemIndex]"
                 $itemIndex++
             }
         }
@@ -397,7 +399,8 @@ $integrityResult = @(& {
         return Get-KaanXmlNodePath -Node $Node.OwnerDocument.DocumentElement
     }
 
-    function Test-KaanXamlNames {
+    function Test-KaanXamlName {
+        [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '', Justification = 'Public API or test contract function name kept for backward compatibility.')]
         param(
             [Parameter(Mandatory = $true)]
             [string]$Path,
@@ -683,7 +686,7 @@ $integrityResult = @(& {
 
                 # Keys first: a case-only duplicate makes ConvertFrom-Json throw, and the
                 # lexer names the exact key and line
-                Test-KaanJsonObjectKeys -Path $file.FullName -Text $rawJson
+                Test-KaanJsonObjectKey -Path $file.FullName -Text $rawJson
                 $jsonObject = ConvertFrom-Json -InputObject $rawJson -ErrorAction Stop
                 $trimmedJson = $rawJson.TrimStart()
                 if ($trimmedJson.StartsWith('{')) {
@@ -734,7 +737,7 @@ $integrityResult = @(& {
             $jsonCheckPaths.Add($manifestPath)
             try {
                 $manifestJson = [IO.File]::ReadAllText($manifestPath, [Text.Encoding]::UTF8)
-                Test-KaanJsonObjectKeys -Path $manifestPath -Text $manifestJson
+                Test-KaanJsonObjectKey -Path $manifestPath -Text $manifestJson
                 $manifestObject = ConvertFrom-Json -InputObject $manifestJson -ErrorAction Stop
                 if ($null -eq $manifestObject -or $null -eq $manifestObject.PSObject.Properties['assets']) {
                     Add-KaanIntegrityIssue -Type 'ManifestInvalid' -Message "The offline manifest has no 'assets' list." -Path $manifestPath
@@ -903,7 +906,7 @@ $integrityResult = @(& {
 
         Write-Host '[4/7] Validating config function references against repository AST...' -ForegroundColor Cyan
         foreach ($document in $parsedJson.Values) {
-            Find-KaanConfigFunctionReferences `
+            Find-KaanConfigFunctionReference `
                 -Node $document.Object `
                 -JsonPath $document.File.FullName `
                 -ObjectPath ''
@@ -932,7 +935,7 @@ $integrityResult = @(& {
                 $xml.PreserveWhitespace = $true
                 $xml.XmlResolver = $null
                 $xml.Load($reader)
-                Test-KaanXamlNames -Path $file.FullName -Xml $xml
+                Test-KaanXamlName -Path $file.FullName -Xml $xml
             }
             catch {
                 $line = $null

@@ -9,12 +9,12 @@ BeforeAll {
     . (Join-Path $script:repoRoot "functions\private\Get-KaanCanaryDecoyPlan.ps1")
     . (Join-Path $script:repoRoot "functions\private\ConvertTo-KaanRoundtripUtcText.ps1")
     . (Join-Path $script:repoRoot "functions\public\Invoke-KaanCanarySentry.ps1")
-    function Write-KaanUiLog { param($Level, $Component, $Message) }
-    function Invoke-KaanNativeTool { param($FilePath, $Arguments, $Component, $What, [switch]$DryRun) }
-    function Test-KaanTrustedStateFile { param($Path) $true }
-    function Set-KaanSecureDirectory { param($Path, $Component, [switch]$DryRun) $null = New-Item -ItemType Directory -Path $Path -Force; $true }
+    function Write-KaanUiLog { param($Level, $Component, $Message) $null = $Level, $Component, $Message  }
+    function Invoke-KaanNativeTool { param($FilePath, $Arguments, $Component, $What, [switch]$DryRun) $null = $FilePath, $Arguments, $Component, $What, $DryRun  }
+    function Test-KaanTrustedStateFile { param($Path); $null = $Path;  $true }
+    function Set-KaanSecureDirectory { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')] param($Path, $Component, [switch]$DryRun); $null = $Component, $DryRun;  $null = New-Item -ItemType Directory -Path $Path -Force; $true }
     # Token Protector's backup; none unless a test provides one
-    function Get-KaanTrustedBackupFile { param($Filter, $Component) $null }
+    function Get-KaanTrustedBackupFile { param($Filter, $Component); $null = $Filter, $Component;  $null }
 
     # A manifest entry as Invoke-KaanCanarySentry -DeployDecoys writes it, for a file that exists
     function script:New-TestManifestEntry {

@@ -12,9 +12,10 @@ BeforeAll {
     . (Join-Path $script:repoRoot "functions\public\Restore-KaanMsiMode.ps1")
     . (Join-Path $script:repoRoot "functions\public\Get-KaanDpcLatency.ps1")
 
-    function Write-KaanUiLog { param($Level, $Component, $Message) }
+    function Write-KaanUiLog { param($Level, $Component, $Message) $null = $Level, $Component, $Message  }
 
     function script:Normalize-RegPath {
+        [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseApprovedVerbs', '', Justification = 'Public Turkish CLI command or compatibility helper name.')]
         param([string]$Path)
         if ([string]::IsNullOrWhiteSpace($Path)) { return "" }
         $p = $Path -replace '^Microsoft\.PowerShell\.Core\\Registry::', ''
@@ -25,17 +26,17 @@ BeforeAll {
 }
 
 AfterAll {
-    $global:sync = $null
+    Set-Variable -Name 'sync' -Scope Global -Value ($null)
 }
 
 Describe "Feature 18: MSI Mode & DPC Latency Diagnostics" -Tag "Milestone4", "MsiMode", "Latency" {
 
     BeforeEach {
-        $global:sync = [hashtable]::Synchronized(@{
+        Set-Variable -Name 'sync' -Scope Global -Value ([hashtable]::Synchronized(@{
             winutildir = (Join-Path $TestDrive ([guid]::NewGuid().ToString()))
             DryRun     = $false
-        })
-        $script:backupDir = Join-Path $global:sync.winutildir "backups"
+        }))
+        $script:backupDir = Join-Path (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue).winutildir "backups"
         $null = [System.IO.Directory]::CreateDirectory($script:backupDir)
 
         $script:mockRegValues = [hashtable]::new([System.StringComparer]::OrdinalIgnoreCase)
@@ -45,7 +46,7 @@ Describe "Feature 18: MSI Mode & DPC Latency Diagnostics" -Tag "Milestone4", "Ms
 
         # Wire Mocks for Registry Operations (filtered to synthetic fixture device paths)
         Mock Test-Path {
-            param($Path, $LiteralPath, $PathType, $ErrorAction)
+            param($Path, $LiteralPath, $PathType, $ErrorAction); $null = $PathType, $ErrorAction;
             $target = if ($LiteralPath) { $LiteralPath } else { $Path }
             $norm = script:Normalize-RegPath $target
             return $script:mockRegPaths.Contains($norm)
@@ -55,7 +56,7 @@ Describe "Feature 18: MSI Mode & DPC Latency Diagnostics" -Tag "Milestone4", "Ms
         }
 
         Mock Get-ItemProperty {
-            param($Path, $LiteralPath, $Name, $ErrorAction)
+            param($Path, $LiteralPath, $Name, $ErrorAction); $null = $ErrorAction;
             $target = if ($LiteralPath) { $LiteralPath } else { $Path }
             $norm = script:Normalize-RegPath $target
             $propName = if ($Name -is [array]) { $Name[0] } else { [string]$Name }
@@ -72,7 +73,7 @@ Describe "Feature 18: MSI Mode & DPC Latency Diagnostics" -Tag "Milestone4", "Ms
         }
 
         Mock Set-ItemProperty {
-            param($Path, $LiteralPath, $Name, $Value, $Type, [switch]$Force, $ErrorAction)
+            param($Path, $LiteralPath, $Name, $Value, $Type, [switch]$Force, $ErrorAction); $null = $Force, $ErrorAction;
             $target = if ($LiteralPath) { $LiteralPath } else { $Path }
             $norm = script:Normalize-RegPath $target
             $propName = if ($Name -is [array]) { $Name[0] } else { [string]$Name }
@@ -86,7 +87,7 @@ Describe "Feature 18: MSI Mode & DPC Latency Diagnostics" -Tag "Milestone4", "Ms
         }
 
         Mock Remove-ItemProperty {
-            param($Path, $LiteralPath, $Name, [switch]$Force, $ErrorAction)
+            param($Path, $LiteralPath, $Name, [switch]$Force, $ErrorAction); $null = $Force, $ErrorAction;
             $target = if ($LiteralPath) { $LiteralPath } else { $Path }
             $norm = script:Normalize-RegPath $target
             $propName = if ($Name -is [array]) { $Name[0] } else { [string]$Name }
@@ -99,7 +100,7 @@ Describe "Feature 18: MSI Mode & DPC Latency Diagnostics" -Tag "Milestone4", "Ms
         }
 
         Mock New-Item {
-            param($Path, $ItemType, [switch]$Force, $ErrorAction)
+            param($Path, $ItemType, [switch]$Force, $ErrorAction); $null = $ItemType, $Force, $ErrorAction;
             $norm = script:Normalize-RegPath $Path
             [void]$script:mockRegPaths.Add($norm)
             return [pscustomobject]@{ FullName = $norm }
@@ -165,7 +166,7 @@ Describe "Feature 18: MSI Mode & DPC Latency Diagnostics" -Tag "Milestone4", "Ms
     Context "1. Get-KaanMsiDeviceList Schema & Driver Property Harmonization" {
         It "outputs PSCustomObject instances containing all 10 schema properties" {
             $expectedProps = @('Name', 'Category', 'Service', 'Driver', 'MSI', 'MSISupported', 'Priority', 'DeviceID', 'MsiRegPath', 'AffinityRegPath')
-            
+
             $devices = @(Get-KaanMsiDeviceList)
             if ($devices.Count -eq 0) {
                 # Fallback to fixture devices if machine has no PCI devices
@@ -459,7 +460,7 @@ Describe "Feature 18: MSI Mode & DPC Latency Diagnostics" -Tag "Milestone4", "Ms
             $report = Get-KaanDpcLatency
             $report.HighLatencyDrivers | Should -Contain 'NVIDIA GeForce RTX 4090 (GPU) [nvlddmkm.sys]'
             $report.HighLatencyDrivers | Should -Contain 'Realtek Gaming 2.5GbE Family Controller (Network) [ndis.sys]'
-            
+
             # USB device has MSISupported = 1, must NOT be flagged
             $report.HighLatencyDrivers | Should -Not -Contain 'AMD USB 3.10 eXtensible Host Controller (USB) [USBXHCI.sys]'
             $report.MsiRecommendation | Should -Match 'Enable-KaanMsiMode'

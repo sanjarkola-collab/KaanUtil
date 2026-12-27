@@ -13,12 +13,12 @@ BeforeAll {
     . (Join-Path $script:repoRoot "functions\public\Invoke-WPFFeatureInstall.ps1")
     . (Join-Path $script:repoRoot "functions\private\Test-KaanDryRunBlocked.ps1")
 
-    function Write-WinUtilLog { param($Level, $Component, $Message) }
-    function Write-KaanUiLog { param($Level, $Component, $Message) }
-    function Start-WinUtilJob { param($Name, $Description, $Parameters, $ScriptBlock) }
-    function Step-WinUtilJob { param($Status, $Percent) }
-    function Measure-WinUtilStep { param($Scope, $Name, $ScriptBlock) }
-    function Show-WinUtilMessage { param($Message, $Title, $Button, $Icon) }
+    function Write-WinUtilLog { param($Level, $Component, $Message) $null = $Level, $Component, $Message  }
+    function Write-KaanUiLog { param($Level, $Component, $Message) $null = $Level, $Component, $Message  }
+    function Start-WinUtilJob { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')] param($Name, $Description, $Parameters, $ScriptBlock) $null = $Name, $Description, $Parameters, $ScriptBlock  }
+    function Step-WinUtilJob { param($Status, $Percent) $null = $Status, $Percent  }
+    function Measure-WinUtilStep { param($Scope, $Name, $ScriptBlock) $null = $Scope, $Name, $ScriptBlock  }
+    function Show-WinUtilMessage { param($Message, $Title, $Button, $Icon) $null = $Message, $Title, $Button, $Icon  }
 }
 
 Describe "E2E Feature Undo Reversibility & Configuration Contracts" {
@@ -125,7 +125,7 @@ Describe "E2E Feature Undo Reversibility & Configuration Contracts" {
                 $script:enabledFeatures.Add($FeatureName)
             }
 
-            $global:sync = @{
+            Set-Variable -Name 'sync' -Scope Global -Value (@{
                 configs = @{
                     feature = @{
                         WPFFeatureshyperv = [pscustomobject]@{
@@ -133,7 +133,7 @@ Describe "E2E Feature Undo Reversibility & Configuration Contracts" {
                         }
                     }
                 }
-            }
+            })
 
             # Invoke with Undo
             Invoke-WinUtilFeatureInstall -CheckBox 'WPFFeatureshyperv' -Undo
@@ -148,7 +148,7 @@ Describe "E2E Feature Undo Reversibility & Configuration Contracts" {
                 $script:executedScript = $ScriptBlock.ToString()
             }
 
-            $global:sync = @{
+            Set-Variable -Name 'sync' -Scope Global -Value (@{
                 configs = @{
                     feature = @{
                         WPFFeatureTest = [pscustomobject]@{
@@ -157,7 +157,7 @@ Describe "E2E Feature Undo Reversibility & Configuration Contracts" {
                         }
                     }
                 }
-            }
+            })
 
             Invoke-WinUtilFeatureInstall -CheckBox 'WPFFeatureTest' -Undo
 
@@ -205,12 +205,12 @@ Describe "E2E Feature Undo Reversibility & Configuration Contracts" {
             $script:installedFeatures = [System.Collections.Generic.List[string]]::new()
 
             Mock Start-WinUtilJob {
-                param($Name, $Description, $Parameters, $ScriptBlock)
+                param($Name, $Description, $Parameters, $ScriptBlock); $null = $Name, $Description;
                 & $ScriptBlock $Parameters.Features $Parameters.Undo
             }
             Mock Step-WinUtilJob { }
             Mock Measure-WinUtilStep {
-                param($Scope, $Name, $ScriptBlock)
+                param($Scope, $Name, $ScriptBlock); $null = $Scope, $Name;
                 & $ScriptBlock
             }
             Mock Invoke-WinUtilFeatureInstall {
@@ -219,10 +219,10 @@ Describe "E2E Feature Undo Reversibility & Configuration Contracts" {
                 $script:installedFeatures.Add($CheckBox)
             }
 
-            $global:sync = @{
+            Set-Variable -Name 'sync' -Scope Global -Value (@{
                 selectedFeatures = @('WPFFeaturesdotnet')
                 DryRun = $false
-            }
+            })
 
             Invoke-WPFFeatureInstall -Undo
 

@@ -13,6 +13,7 @@
         Clear-KaanTempFiles ve Test-KaanActionFailed.
     #>
     [CmdletBinding()]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseOutputTypeCorrectly', '', Justification = 'Return type includes dynamic/nullable/composite PowerShell values.')]
     param(
         [Parameter(Mandatory = $false, Position = 0)]
         [AllowNull()]

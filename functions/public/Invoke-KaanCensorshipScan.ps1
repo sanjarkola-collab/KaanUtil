@@ -66,7 +66,7 @@ function Test-KaanTlsReach {
         try {
             $tcpClient.ReceiveTimeout = $TimeoutMilliseconds
             $tcpClient.SendTimeout = $TimeoutMilliseconds
-            $acceptAllCert = [System.Net.Security.RemoteCertificateValidationCallback] { param($s, $cert, $chain, $err) return $true }
+            $acceptAllCert = [System.Net.Security.RemoteCertificateValidationCallback] { param($s, $cert, $chain, $err) $null = $s, $cert, $chain, $err; return $true }
             $sslStream = New-Object System.Net.Security.SslStream($tcpClient.GetStream(), $false, $acceptAllCert)
             $sslProtocols = [System.Security.Authentication.SslProtocols]::Tls12
             if ([enum]::GetNames([System.Security.Authentication.SslProtocols]) -contains 'Tls13') {

@@ -12,10 +12,10 @@ BeforeAll {
     $script:applyScript = [scriptblock]::Create((@($tweaks.WPFTweaksWindowsAI.InvokeScript) -join "`n"))
     $script:previousLocalAppData = $env:LocalAppData
 
-    function Get-AppxPackage { param($Name) }
-    function Remove-AppxPackage { param($Package) }
-    function Get-WindowsOptionalFeature { param([switch]$Online, $FeatureName, $ErrorAction) }
-    function Disable-WindowsOptionalFeature { param($FeatureName, [switch]$Online, [switch]$NoRestart) }
+    function Get-AppxPackage { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidOverwritingBuiltInCmdlets', '', Justification = 'Test shim is intentionally mocked by Pester.')] param($Name) $null = $Name  }
+    function Remove-AppxPackage { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidOverwritingBuiltInCmdlets', '', Justification = 'Test shim is intentionally mocked by Pester.')] [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')] param($Package) $null = $Package  }
+    function Get-WindowsOptionalFeature { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidOverwritingBuiltInCmdlets', '', Justification = 'Test shim is intentionally mocked by Pester.')] param([switch]$Online, $FeatureName, $ErrorAction) $null = $Online, $FeatureName, $ErrorAction  }
+    function Disable-WindowsOptionalFeature { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidOverwritingBuiltInCmdlets', '', Justification = 'Test shim is intentionally mocked by Pester.')] param($FeatureName, [switch]$Online, [switch]$NoRestart) $null = $FeatureName, $Online, $NoRestart  }
 }
 
 AfterAll { $env:LocalAppData = $script:previousLocalAppData }

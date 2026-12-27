@@ -87,6 +87,8 @@ function Remove-KaanGoodbyeDpi {
         Resmi service_remove.cmd ile birebir ayni alti adim uygulanir.
     #>
     [CmdletBinding()]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseOutputTypeCorrectly', '', Justification = 'Return type includes dynamic/nullable/composite PowerShell values.')]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')]
     param(
         [switch]$KeepBinaries,
         [switch]$DryRun

@@ -20,6 +20,7 @@
         Yeniden kayitta calisan eski izleyici durdurulur ki yeni govde devreye girsin.
     #>
     [CmdletBinding()]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseOutputTypeCorrectly', '', Justification = 'Return type includes dynamic/nullable/composite PowerShell values.')]
     param(
         [switch]$Undo,
         [switch]$DryRun
@@ -190,6 +191,7 @@ function Unregister-KaanVpnGuard {
         Guard tarafindan duraklatilmis servis varsa geri baslatir.
     #>
     [CmdletBinding()]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseOutputTypeCorrectly', '', Justification = 'Return type includes dynamic/nullable/composite PowerShell values.')]
     param(
         [switch]$DryRun
     )

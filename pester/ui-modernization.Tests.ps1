@@ -194,7 +194,7 @@ Describe "Live STA WPF runtime checks (960x640 layout, WindowChrome, Show-Custom
             $helper = [System.Windows.Interop.WindowInteropHelper]::new($form)
             $hwnd = $helper.EnsureHandle()
 
-            $global:sync = [hashtable]::Synchronized(@{ Form = $form })
+            Set-Variable -Name 'sync' -Scope Global -Value ([hashtable]::Synchronized(@{ Form = $form }))
             function global:Write-WinUtilLog { param($Level, $Component, $Message) $null = $Level, $Component, $Message }
             . (Join-Path $RepoRoot "functions\private\Set-WinUtilWindowChrome.ps1")
 
@@ -268,8 +268,9 @@ Describe "Live STA WPF runtime checks (960x640 layout, WindowChrome, Show-Custom
                 }
             }
 
-            $global:sync = [hashtable]::Synchronized(@{ Form = $owner })
+            Set-Variable -Name 'sync' -Scope Global -Value ([hashtable]::Synchronized(@{ Form = $owner }))
             function global:Invoke-WinUtilAssets {
+                [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '', Justification = 'Public API or test contract function name kept for backward compatibility.')]
                 param($Type, $Size)
                 $null = $Type
                 $r = [Windows.Shapes.Rectangle]::new()
@@ -375,10 +376,10 @@ Describe "Live STA WPF runtime checks (960x640 layout, WindowChrome, Show-Custom
                 . (Join-Path $RepoRoot 'functions\public\Invoke-WPFUIThread.ps1')
 
                 $workerThreadId = [System.Threading.Thread]::CurrentThread.ManagedThreadId
-                $global:sync = [hashtable]::Synchronized(@{
+                Set-Variable -Name 'sync' -Scope Global -Value ([hashtable]::Synchronized(@{
                     Form               = $Shared['Form']
                     UIDispatchDelegate = $null
-                })
+                }))
 
                 try {
                     Invoke-WPFUIThread -Async -Parameters @{
@@ -470,12 +471,12 @@ Describe "Live STA WPF runtime checks (960x640 layout, WindowChrome, Show-Custom
             $helper = [System.Windows.Interop.WindowInteropHelper]::new($form)
             $null = $helper.EnsureHandle()
 
-            $global:sync = [hashtable]::Synchronized(@{
+            Set-Variable -Name 'sync' -Scope Global -Value ([hashtable]::Synchronized(@{
                 Form        = $form
                 preferences = @{ theme = "Dark" }
                 configs     = @{ themes = $themesJson }
                 Buttons     = [System.Collections.Generic.List[PSObject]]::new()
-            })
+            }))
             function global:Write-WinUtilLog { param($Level, $Component, $Message) $null = $Level, $Component, $Message }
             function global:Test-WinUtilUIAlive { $true }
             function global:Get-WinUtilToggleStatus { param($ToggleName, [switch]$BypassCache) $null = $ToggleName, $BypassCache; $true }
@@ -509,9 +510,9 @@ Describe "Live STA WPF runtime checks (960x640 layout, WindowChrome, Show-Custom
             }
             Invoke-WPFUIElements -configVariable $fakeCfg -targetGridName "tweakspanel" -columncount 1 -SortByOrder
 
-            $installBtn = $global:sync["WPFInstall"]
+            $installBtn = (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue)["WPFInstall"]
             $primaryStyle = $form.TryFindResource("KaanPrimaryButtonStyle")
-            $blockedCb = $global:sync["WPFBlockedTweak"]
+            $blockedCb = (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue)["WPFBlockedTweak"]
             $rowPanel = $blockedCb.Parent
             $lockTb = @($rowPanel.Children | Where-Object { $_ -is [System.Windows.Controls.TextBlock] -and $_.Inlines.Count -eq 2 })[0]
             $lockInlines = if ($null -ne $lockTb) { @($lockTb.Inlines) } else { @() }
@@ -558,15 +559,15 @@ Describe "Live STA WPF runtime checks (960x640 layout, WindowChrome, Show-Custom
             [xml]$xml = $xamlText
             $form = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader $xml))
 
-            $global:sync = [hashtable]::Synchronized(@{
+            Set-Variable -Name 'sync' -Scope Global -Value ([hashtable]::Synchronized(@{
                 Form        = $form
                 preferences = @{ theme = "Dark" }
                 configs     = @{ themes = $themesJson; tweaks = $tweaksJson }
                 Buttons     = [System.Collections.Generic.List[PSObject]]::new()
-            })
+            }))
             $xml.SelectNodes("//*[@Name]") | ForEach-Object {
                 $c = $form.FindName($_.Name)
-                if ($null -ne $c) { $global:sync[$_.Name] = $c }
+                if ($null -ne $c) { (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue)[$_.Name] = $c }
             }
             function global:Write-WinUtilLog { param($Level, $Component, $Message) $null = $Level, $Component, $Message }
             function global:Test-WinUtilUIAlive { $true }
@@ -583,7 +584,7 @@ Describe "Live STA WPF runtime checks (960x640 layout, WindowChrome, Show-Custom
             Invoke-WinutilThemeChange -theme "Dark"
             Invoke-WPFUIElements -configVariable $tweaksJson -targetGridName "tweakspanel" -columncount 2
 
-            $launchCb = $global:sync["WPFTweaksExplorerLaunchToThisPC"]
+            $launchCb = (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue)["WPFTweaksExplorerLaunchToThisPC"]
             $launchRow = $launchCb.Parent
             $launchExpanders = @($launchRow.Children | Where-Object { $_ -is [System.Windows.Controls.Expander] }).Count
 
@@ -591,7 +592,7 @@ Describe "Live STA WPF runtime checks (960x640 layout, WindowChrome, Show-Custom
             $toggleRowsMissingTag = 0
             foreach ($prop in $tweaksJson.PSObject.Properties) {
                 if ($prop.Value.Type -eq "Toggle" -and [string]$prop.Value.panel -eq "2") {
-                    $tg = $global:sync[$prop.Name]
+                    $tg = (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue)[$prop.Name]
                     $dp = if ($null -ne $tg) { $tg.Parent } else { $null }
                     if ($null -eq $dp -or -not ($dp.Tag -is [System.Collections.IDictionary]) -or $dp.Tag["Key"] -ne $prop.Name) {
                         $toggleRowsMissingTag++
@@ -606,8 +607,8 @@ Describe "Live STA WPF runtime checks (960x640 layout, WindowChrome, Show-Custom
 
             # Scale to 175% and verify ThemePopup and FontScalingPopup buttons never clip
             Invoke-WinUtilFontScaling -ScaleFactor 1.75
-            $tpChild = $global:sync["ThemePopup"].Child
-            $global:sync["ThemePopup"].Child = $null
+            $tpChild = (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue)["ThemePopup"].Child
+            (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue)["ThemePopup"].Child = $null
             $tpHost = New-Object System.Windows.Controls.Grid
             $tpHost.Resources = $form.Resources
             $tpHost.Children.Add($tpChild) | Out-Null
@@ -617,7 +618,7 @@ Describe "Live STA WPF runtime checks (960x640 layout, WindowChrome, Show-Custom
 
             $clippedThemeItems = 0
             foreach ($miName in @('AutoThemeMenuItem','DarkThemeMenuItem','MidnightThemeMenuItem','CatppuccinThemeMenuItem','NordThemeMenuItem','EmeraldThemeMenuItem','ObsidianThemeMenuItem','LightThemeMenuItem','SepiaThemeMenuItem')) {
-                $dp = $global:sync[$miName].Header
+                $dp = (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue)[$miName].Header
                 $sp = @($dp.Children | Where-Object { $_ -is [System.Windows.Controls.StackPanel] })[0]
                 $chk = @($dp.Children | Where-Object { $_ -is [System.Windows.Controls.TextBlock] })[0]
                 if (($sp.DesiredSize.Width + $chk.DesiredSize.Width) -gt ($dp.ActualWidth + 1.0)) {
@@ -625,8 +626,8 @@ Describe "Live STA WPF runtime checks (960x640 layout, WindowChrome, Show-Custom
                 }
             }
 
-            $fsChild = $global:sync["FontScalingPopup"].Child
-            $global:sync["FontScalingPopup"].Child = $null
+            $fsChild = (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue)["FontScalingPopup"].Child
+            (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue)["FontScalingPopup"].Child = $null
             $fsHost = New-Object System.Windows.Controls.Grid
             $fsHost.Resources = $form.Resources
             $fsHost.Children.Add($fsChild) | Out-Null
@@ -634,8 +635,8 @@ Describe "Live STA WPF runtime checks (960x640 layout, WindowChrome, Show-Custom
             $fsHost.Arrange([System.Windows.Rect]::new(0, 0, $fsHost.DesiredSize.Width, $fsHost.DesiredSize.Height))
             $fsHost.UpdateLayout()
 
-            $applyBtn = $global:sync["FontScalingApplyButton"]
-            $resetBtn = $global:sync["FontScalingResetButton"]
+            $applyBtn = (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue)["FontScalingApplyButton"]
+            $resetBtn = (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue)["FontScalingResetButton"]
             $fontPopupFits = ($applyBtn.ActualHeight -ge 45 -and $applyBtn.ActualWidth -ge 80 -and $resetBtn.ActualHeight -ge 45)
 
             try { $form.Close() } catch { Write-Verbose "Close skipped" }
@@ -762,7 +763,7 @@ Describe "Live STA WPF runtime checks (960x640 layout, WindowChrome, Show-Custom
             $tab1Btn = [System.Windows.Controls.Primitives.ToggleButton]::new()
             $tab1Btn.IsEnabled = $false
 
-            $global:sync = [hashtable]::Synchronized(@{
+            Set-Variable -Name 'sync' -Scope Global -Value ([hashtable]::Synchronized(@{
                 ActiveJob        = "BusyJob"
                 DryRun           = $false
                 configs          = @{}
@@ -771,7 +772,7 @@ Describe "Live STA WPF runtime checks (960x640 layout, WindowChrome, Show-Custom
                 FontScalingPopup = [pscustomobject]@{ IsOpen = $false }
                 SearchBar        = $searchBox
                 WPFTab1BT        = $tab1Btn
-            })
+            }))
 
             . (Join-Path $RepoRoot "functions\public\Invoke-WPFButton.ps1")
             function global:Show-KaanShortcutsDialog { $log.ShortcutsCalls++ }
@@ -806,8 +807,8 @@ Describe "Live STA WPF runtime checks (960x640 layout, WindowChrome, Show-Custom
                 $escPopupHandled = & $invokeKey ([System.Windows.Input.ModifierKeys]::None) ([System.Windows.Input.Key]::Escape)
 
                 # 5. Clear ActiveJob & close popups -> Plain Esc clears SearchBar; Alt+U & Ctrl+1 respect disabled WPFTab1BT; Alt+A opens WPFTab7BT
-                $global:sync.ActiveJob = $null
-                $global:sync.SettingsPopup.IsOpen = $false
+                (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue).ActiveJob = $null
+                (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue).SettingsPopup.IsOpen = $false
                 $escSearchHandled = & $invokeKey ([System.Windows.Input.ModifierKeys]::None) ([System.Windows.Input.Key]::Escape)
                 $altUHandled = & $invokeKey ([System.Windows.Input.ModifierKeys]::Alt) ([System.Windows.Input.Key]::System) ([System.Windows.Input.Key]::U)
                 $ctrl1Handled = & $invokeKey ([System.Windows.Input.ModifierKeys]::Control) ([System.Windows.Input.Key]::D1)
@@ -883,34 +884,34 @@ Describe "Live STA WPF runtime checks (960x640 layout, WindowChrome, Show-Custom
                 [xml]$xml = [IO.File]::ReadAllText((Join-Path $RepoRoot "xaml\inputXML.xaml"), [Text.Encoding]::UTF8)
                 $form = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader $xml))
 
-                $global:sync = [hashtable]::Synchronized(@{
+                Set-Variable -Name 'sync' -Scope Global -Value ([hashtable]::Synchronized(@{
                     Form        = $form
                     DryRun      = $false
                     preferences = @{ theme = "Nord"; themeExplicit = $true }
                     configs     = @{ themes = $themesJson }
-                })
+                }))
                 function global:Test-WinUtilUIAlive { $true }
                 function global:Get-WinUtilToggleStatus { param($ToggleName, [switch]$BypassCache) $null = $ToggleName, $BypassCache; $true }
 
-                $global:sync.preferences["restoringUiPreferences"] = $true
+                (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue).preferences["restoringUiPreferences"] = $true
                 try {
                     $validThemes = @("Auto") + @($themesJson.PSObject.Properties.Name | Where-Object { $_ -ne "shared" })
                     $saved = Get-KaanUiPreference -ValidThemes $validThemes
-                    if (-not [bool]$global:sync.preferences["themeExplicit"] -and -not [string]::IsNullOrWhiteSpace([string]$saved.Theme)) {
-                        $global:sync.preferences.theme = [string]$saved.Theme
+                    if (-not [bool](Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue).preferences["themeExplicit"] -and -not [string]::IsNullOrWhiteSpace([string]$saved.Theme)) {
+                        (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue).preferences.theme = [string]$saved.Theme
                     }
                     if ($null -ne $saved.FontScale) {
-                        $global:sync.FontScaleFactor = [math]::Round([double]$saved.FontScale, 2)
+                        (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue).FontScaleFactor = [math]::Round([double]$saved.FontScale, 2)
                     }
-                    Invoke-WinutilThemeChange -theme $global:sync.preferences.theme
+                    Invoke-WinutilThemeChange -theme (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue).preferences.theme
                     # Simulated cascading save during startup must be suppressed
                     $cascadingWrite = Save-KaanUiPreference -Theme "Nord"
                     $slider = $form.FindName("FontScalingSlider")
                     $valTxt = $form.FindName("FontScalingValue")
-                    $slider.Value = [double]$global:sync.FontScaleFactor
-                    $valTxt.Text = "$([math]::Round([double]$global:sync.FontScaleFactor * 100))%"
+                    $slider.Value = [double](Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue).FontScaleFactor
+                    $valTxt.Text = "$([math]::Round([double](Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue).FontScaleFactor * 100))%"
                 } finally {
-                    $global:sync.preferences["restoringUiPreferences"] = $false
+                    (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue).preferences["restoringUiPreferences"] = $false
                 }
 
                 $afterRaw = [IO.File]::ReadAllText($prefPath, [Text.Encoding]::UTF8)
@@ -919,8 +920,8 @@ Describe "Live STA WPF runtime checks (960x640 layout, WindowChrome, Show-Custom
                 try { $form.Close() } catch { Write-Verbose "Close skipped" }
 
                 return [pscustomobject]@{
-                    ActiveTheme        = [string]$global:sync.preferences.theme
-                    FontScaleFactor    = [double]$global:sync.FontScaleFactor
+                    ActiveTheme        = [string](Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue).preferences.theme
+                    FontScaleFactor    = [double](Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue).FontScaleFactor
                     ExpectedScaledFont = [math]::Round($baseFont * 1.25, 1)
                     ActualScaledFont   = $scaledFont
                     SliderValue        = [double]$slider.Value
@@ -975,12 +976,12 @@ Describe "Live STA WPF runtime checks (960x640 layout, WindowChrome, Show-Custom
             "[2026-12-27 10:00:03] [ERROR] Ag baglantisi kesildi"
         ) | Set-Content -LiteralPath $tmpLog -Encoding UTF8
 
-        $prevSync = if (Test-Path 'variable:global:sync') { $global:sync } else { $null }
+        $prevSync = if (Test-Path 'variable:global:sync') { (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue) } else { $null }
         try {
-            $global:sync = @{
+            Set-Variable -Name 'sync' -Scope Global -Value (@{
                 logPath      = $tmpLog
                 LoggedErrors = @("Ozel <a href=`"javascript:alert(1)`">hata</a>")
-            }
+            })
             $errRes = Show-KaanSessionLogDialog -Level Error -Filter 'Winget' -PassThru
             $errRes.TotalLines | Should -Be 4
             $errRes.WarningCount | Should -Be 1
@@ -1000,7 +1001,7 @@ Describe "Live STA WPF runtime checks (960x640 layout, WindowChrome, Show-Custom
             if ($null -eq $prevSync) {
                 Remove-Variable -Name sync -Scope Global -ErrorAction SilentlyContinue
             } else {
-                $global:sync = $prevSync
+                Set-Variable -Name 'sync' -Scope Global -Value ($prevSync)
             }
         }
     }

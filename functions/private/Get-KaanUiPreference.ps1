@@ -94,6 +94,7 @@ function Save-KaanUiPreference {
         startup preference restoration unless an explicit -Path is supplied.
     #>
     [CmdletBinding()]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseOutputTypeCorrectly', '', Justification = 'Return type includes dynamic/nullable/composite PowerShell values.')]
     param(
         [string]$Theme,
         [double]$FontScale = 0.0,

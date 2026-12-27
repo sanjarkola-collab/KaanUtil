@@ -31,6 +31,8 @@
         [pscustomobject] Action, RuleName, Ports, Profiles, Success
     #>
     [CmdletBinding()]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '', Justification = 'Public API or test contract function name kept for backward compatibility.')]
     param(
         [ValidateNotNullOrEmpty()]
         [int[]]$Ports = @(3000, 5000, 8000, 8080, 8081, 1433, 3306, 5432, 6379, 11434, 1234, 4000, 6333),

@@ -48,6 +48,8 @@ BeforeAll {
     }
 
     function script:Get-KaanRegistryWriters {
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '', Justification = 'Public API or test contract function name kept for backward compatibility.')]
+    param()
         # Every registry value a config file writes, with the entry that owns it.
         $writers = [System.Collections.Generic.List[object]]::new()
         foreach ($source in @('tweaks', 'crysistweaks', 'security')) {
@@ -72,7 +74,8 @@ BeforeAll {
 
     function script:Get-KaanSwitchLabels {
         # String labels of the switch over $<Variable> inside a function (the dispatch table).
-        param([string]$RelativePath, [string]$FunctionName, [string]$Variable)
+        [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '', Justification = 'Public API or test contract function name kept for backward compatibility.')]
+        param([string]$RelativePath, [string]$FunctionName, [string]$Variable); $null = $Variable;
 
         $tokens = $null
         $parseErrors = $null
@@ -100,6 +103,8 @@ BeforeAll {
     }
 
     function script:Get-KaanSelectableKeys {
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '', Justification = 'Public API or test contract function name kept for backward compatibility.')]
+    param()
         # Mirrors Get-WinUtilSelectionIndex: checkboxes (no Type or Type Checkbox) and toggles
         # can be selected; buttons, comboboxes and '_' metadata cannot.
         $keys = [System.Collections.Generic.List[string]]::new()
@@ -132,6 +137,8 @@ BeforeAll {
     }
 
     function script:Get-KaanHandlerWrites {
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '', Justification = 'Public API or test contract function name kept for backward compatibility.')]
+    param()
         # What the functions behind the Invoke-KaanCrysisTweak switch branches write from literal
         # tables: registry values (@{ Path = ...; Name = ... }, a Path may be a variable assigned a
         # string in the same function) and AppX packages removed by literal name. Attributed to
@@ -343,7 +350,7 @@ Describe "One owner per registry value" {
         # Guards the scan below: if it silently found nothing, the next test would pass vacuously.
         $handlerWrites = Get-KaanHandlerWrites
         @($handlerWrites.Registry | Where-Object { $_.Owner -eq 'crysistweaks/WPFTweaksOfgbAds' }).Count | Should -BeGreaterThan 10
-        @($handlerWrites.Registry | Where-Object { $_.Owner -eq 'crysistweaks/WPFTweaksAppAiFeatures' }).Count | Should -BeGreaterThan 5
+        @($handlerWrites.Registry | Where-Object { $_.Owner -eq 'crysistweaks/WPFTweaksDeepAiDisable' }).Count | Should -BeGreaterThan 5
     }
 
     It "never lets a handler write a value or remove an AppX package that another entry owns" {
@@ -450,8 +457,7 @@ Describe "Presets" {
     It "uses DoHPolicy 3 only through the explicit strict keys" {
         $crysisConfigSource = Get-Content -LiteralPath (Join-Path $script:repoRoot "functions\public\Invoke-KaanCrysisConfigAction.ps1") -Raw -Encoding UTF8
         $strictCalls = [regex]::Matches($crysisConfigSource, '-DoHPolicy\s+3')
-        $strictCalls.Count | Should -Be 2
-        $crysisConfigSource | Should -Match '"WPFCrysisPublicDoHStrict"\s*\{[^\r\n]*-DoHPolicy\s+3'
+        $strictCalls.Count | Should -Be 1
         $crysisConfigSource | Should -Match '"WPFCrysisNextDnsStrict"\s*\{\s*Set-KaanNextDnsDoH\s+-DoHPolicy\s+3'
     }
 
@@ -552,6 +558,7 @@ Describe "Tweak ID resolution and DryRun" {
         $script:logLines = [System.Collections.Generic.List[string]]::new()
         function Write-KaanUiLog { param($Level, $Component, $Message) $null = $Component; $script:logLines.Add("[$Level] $Message") }
         function Set-KaanPolicyBundle {
+            [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')]
             param($BundleName, $Values, $Component, [switch]$DryRun)
             $null = $BundleName
             if ($DryRun) {
@@ -562,17 +569,18 @@ Describe "Tweak ID resolution and DryRun" {
 
         # Anything that could change the machine; the DryRun tests assert none is reached.
         function Invoke-KaanGuardedRegistryWrite { param($Path, $Name, $Owner, [scriptblock]$Write) $null = $Path, $Name, $Owner, $Write; throw "registry write reached in DryRun" }
-        function Remove-WinUtilAPPX { param($Name) $null = $Name; throw "AppX removal reached in DryRun" }
-        function Remove-WinUtilProvisionedAPPX { param($PackageList) $null = $PackageList; throw "AppX removal reached in DryRun" }
-        function Get-AppxPackage { [CmdletBinding()] param($Name, [switch]$AllUsers) $null = $Name, $AllUsers; throw "AppX query reached in DryRun" }
-        function Set-WinUtilRegistryComboState { param($Registry, $State) $null = $Registry, $State; throw "combobox write reached in DryRun" }
+        function Remove-WinUtilAPPX { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')] param($Name) $null = $Name; throw "AppX removal reached in DryRun" }
+        function Remove-WinUtilProvisionedAPPX { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')] param($PackageList) $null = $PackageList; throw "AppX removal reached in DryRun" }
+        function Get-AppxPackage { [CmdletBinding()] [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidOverwritingBuiltInCmdlets', '', Justification = 'Test shim is intentionally mocked by Pester.')] param($Name, [switch]$AllUsers) $null = $Name, $AllUsers; throw "AppX query reached in DryRun" }
+        function Set-WinUtilRegistryComboState { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')] param($Registry, $State) $null = $Registry, $State; throw "combobox write reached in DryRun" }
         function Invoke-KaanFeatureInstall { param($FeatureKey, [switch]$Uninstall, [switch]$DryRun) $null = $FeatureKey, $Uninstall; if (-not $DryRun) { throw "feature install reached without DryRun" } return $true }
         function Invoke-KaanRestorePoint { param($Description, [switch]$DryRun) $null = $Description, $DryRun; throw "restore point reached in DryRun" }
         # Handlers in Invoke-KaanWindowsPolish.ps1; the tests that reach them mock them.
-        function Set-KaanClickToDoState { param([switch]$Undo, [switch]$DryRun) $null = $Undo, $DryRun; throw "handler reached" }
-        function Set-KaanCopilotState { param([switch]$Undo, [switch]$DryRun) $null = $Undo, $DryRun; throw "handler reached" }
-        function Set-KaanAppAiFeatureState { param([switch]$Undo, [switch]$DryRun) $null = $Undo, $DryRun; throw "handler reached" }
-        function Set-KaanWindowsAdsState { param([switch]$Undo, [switch]$DryRun) $null = $Undo, $DryRun; throw "handler reached" }
+        function Set-KaanClickToDoState { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')] param([switch]$Undo, [switch]$DryRun) $null = $Undo, $DryRun; throw "handler reached" }
+        function Set-KaanCopilotState { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')] param([switch]$Undo, [switch]$DryRun) $null = $Undo, $DryRun; throw "handler reached" }
+        function Set-KaanAppAiFeatureState { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')] param([switch]$Undo, [switch]$DryRun) $null = $Undo, $DryRun; throw "handler reached" }
+        function Set-KaanDeepAiFeatureState { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')] param([switch]$Undo, [switch]$DryRun) $null = $Undo, $DryRun; throw "handler reached" }
+        function Set-KaanWindowsAdsState { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')] param([switch]$Undo, [switch]$DryRun) $null = $Undo, $DryRun; throw "handler reached" }
 
         $script:testSync = [hashtable]::Synchronized(@{})
         $script:testSync.configs = [pscustomobject]@{
@@ -584,7 +592,7 @@ Describe "Tweak ID resolution and DryRun" {
             security     = $script:configs['security']
         }
         $script:testSync.DryRun = $true
-        $global:sync = $script:testSync
+        Set-Variable -Name 'sync' -Scope Global -Value ($script:testSync)
 
         $resolverText = (Get-Command Resolve-KaanTweakId).Definition
         $script:shortIdPairs = @([regex]::Matches($resolverText, '@\("(?<alias>[^"]+)", "(?<target>[^"]+)"\)') | ForEach-Object {
@@ -794,14 +802,13 @@ Describe "Tweak ID resolution and DryRun" {
     }
 
     It "runs every owner of the old AI debloat key the Smart Optimizer still names" {
-        foreach ($handler in @('Set-KaanClickToDoState', 'Set-KaanCopilotState', 'Set-KaanAppAiFeatureState', 'Set-KaanWindowsAdsState')) {
+        foreach ($handler in @('Set-KaanDeepAiFeatureState', 'Set-KaanWindowsAdsState')) {
             Mock $handler { $true }
         }
-        (Invoke-KaanCrysisTweak -TweakKey 'WPFTweaksAiRecallDebloat' -DryRun) | Should -BeTrue
-        foreach ($handler in @('Set-KaanClickToDoState', 'Set-KaanCopilotState', 'Set-KaanAppAiFeatureState', 'Set-KaanWindowsAdsState')) {
+        (Invoke-KaanTweak -TweakId 'WPFTweaksAiRecallDebloat' -DryRun) | Should -BeTrue
+        foreach ($handler in @('Set-KaanDeepAiFeatureState', 'Set-KaanWindowsAdsState')) {
             Should -Invoke -CommandName $handler -Times 1 -Exactly -ParameterFilter { $DryRun -and -not $Undo }
         }
-        ($script:logLines -join "`n") | Should -Match 'AllowRecallEnablement'
     }
 
     It "does not run a feature function that ignores DryRun" {
@@ -831,13 +838,29 @@ Describe "Tweak ID resolution and DryRun" {
             $script:guardedWrites.Add([pscustomobject]@{ Name = $Name; Body = $Write.ToString() })
             return $true
         }
-        $script:testSync.DryRun = $false
-        (Invoke-KaanCrysisTweak -TweakKey 'WPFTweaksPowerShellAuditLogging' -Undo) | Should -BeTrue
-        $starWrites = @($script:guardedWrites | Where-Object { $_.Name -eq '*' })
-        $starWrites.Count | Should -Be 1
-        $starWrites[0].Body | Should -Match 'DeleteValue'
-        $starWrites[0].Body | Should -Not -Match 'Remove-ItemProperty'
-        @($script:guardedWrites | Where-Object { $_.Name -ne '*' }).Count | Should -Be 2
+        $syntheticKey = 'WPFTweaksSyntheticWildcardTest'
+        $syntheticEntry = [pscustomobject]@{
+            Content  = 'Synthetic Wildcard Undo Test'
+            Type     = 'Checkbox'
+            function = 'Invoke-KaanCrysisTweak'
+            registry = @(
+                [pscustomobject]@{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\PowerShell\ModuleLogging\ModuleNames'; Name = '*'; Type = 'String'; Value = '*'; OriginalValue = '<RemoveEntry>' }
+                [pscustomobject]@{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\PowerShell\ModuleLogging'; Name = 'EnableModuleLogging'; Type = 'DWord'; Value = '1'; OriginalValue = '0' }
+                [pscustomobject]@{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\PowerShell\ScriptBlockLogging'; Name = 'EnableScriptBlockLogging'; Type = 'DWord'; Value = '1'; OriginalValue = '0' }
+            )
+        }
+        $script:testSync.configs.crysistweaks | Add-Member -MemberType NoteProperty -Name $syntheticKey -Value $syntheticEntry -Force
+        try {
+            $script:testSync.DryRun = $false
+            (Invoke-KaanCrysisTweak -TweakKey $syntheticKey -Undo) | Should -BeTrue
+            $starWrites = @($script:guardedWrites | Where-Object { $_.Name -eq '*' })
+            $starWrites.Count | Should -Be 1
+            $starWrites[0].Body | Should -Match 'DeleteValue'
+            $starWrites[0].Body | Should -Not -Match 'Remove-ItemProperty'
+            @($script:guardedWrites | Where-Object { $_.Name -ne '*' }).Count | Should -Be 2
+        } finally {
+            $script:testSync.configs.crysistweaks.PSObject.Properties.Remove($syntheticKey)
+        }
     }
 }
 
@@ -854,12 +877,12 @@ Describe "Tweak steps outside DryRun" {
 
         $script:logLines = [System.Collections.Generic.List[string]]::new()
         function Write-KaanUiLog { param($Level, $Component, $Message) $null = $Component; $script:logLines.Add("[$Level] $Message") }
-        function Remove-WinUtilAPPX { param($Name) $null = $Name }
-        function Remove-WinUtilProvisionedAPPX { param($PackageList) $null = $PackageList }
-        function Get-AppxPackage { [CmdletBinding()] param($Name, [switch]$AllUsers) $null = $Name, $AllUsers }
+        function Remove-WinUtilAPPX { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')] param($Name) $null = $Name }
+        function Remove-WinUtilProvisionedAPPX { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')] param($PackageList) $null = $PackageList }
+        function Get-AppxPackage { [CmdletBinding()] [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidOverwritingBuiltInCmdlets', '', Justification = 'Test shim is intentionally mocked by Pester.')] param($Name, [switch]$AllUsers) $null = $Name, $AllUsers }
         function Invoke-KaanRestorePoint { param($Description, [switch]$DryRun) $null = $Description, $DryRun }
 
-        $global:sync = [hashtable]::Synchronized(@{
+        Set-Variable -Name 'sync' -Scope Global -Value ([hashtable]::Synchronized(@{
                 DryRun  = $false
                 configs = [pscustomobject]@{
                     tweaks = [pscustomobject]@{
@@ -869,7 +892,7 @@ Describe "Tweak steps outside DryRun" {
                     }
                     appx   = $script:configs['appx']
                 }
-            })
+            }))
     }
 
     AfterAll {

@@ -54,7 +54,8 @@
     # A CrysisConfig button or switch, or a button elsewhere that runs one of its actions. The
     # action has one owner, the CrysisConfig entry.
     $crysisActionKey = switch ($Button) {
-        "WPFDriverRepairNow" { "WPFRunDriverRepair" }
+        "WPFDriverRepairNow"       { "WPFRunDriverRepair" }
+        "WPFKaanRefreshTelemetry"  { "WPFKaanRefreshTelemetry" }
         default { if ($isCrysisWork) { $Button } }
     }
 
@@ -892,6 +893,7 @@ function Start-KaanCrysisApplyJob {
     .PARAMETER Undo
         Passed to every handler as -Undo.
     #>
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')]
     param(
         [Parameter(Mandatory)]
         [ValidateSet("Tweaks", "Configs")]
@@ -965,7 +967,7 @@ function Start-KaanCrysisApplyJob {
                 if ($Kind -eq "Tweaks") { $arguments.TweakKey = $key } else { $arguments.ActionKey = $key }
                 if ($hasToggleState) { $arguments.ToggleState = [bool]$ToggleStates[$key] }
 
-                $errorsBefore = [int]$global:WinUtilJobErrorCount
+                $errorsBefore = [int](Get-Variable -Name 'WinUtilJobErrorCount' -Scope Global -ValueOnly -ErrorAction SilentlyContinue)
                 $succeeded = $true
                 try {
                     $output = @(& $handler @arguments)
@@ -973,7 +975,7 @@ function Start-KaanCrysisApplyJob {
                     if (Test-KaanActionFailed $output) {
                         $succeeded = $false
                         # A handler that logged its own ERROR has already been counted
-                        $alreadyCounted = [int]$global:WinUtilJobErrorCount -gt $errorsBefore
+                        $alreadyCounted = [int](Get-Variable -Name 'WinUtilJobErrorCount' -Scope Global -ValueOnly -ErrorAction SilentlyContinue) -gt $errorsBefore
                         Write-WinUtilLog -Level "ERROR" -Detail:$alreadyCounted -Component $JobTitle -Message "$key basarisiz oldu."
                     }
                 } catch {

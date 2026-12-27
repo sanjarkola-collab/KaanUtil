@@ -13,7 +13,7 @@ function Invoke-KaanPortThreatScanner {
     )
 
     Write-KaanUiLog "Derin Ag Tehdit ve Port Taramasi (supheint) baslatiliyor..." -Level "INFO" -Component "Security"
-    
+
     $bilinenTehditPortlari = @{
         1337  = "Elite / DarkComet RAT Backdoor"
         31337 = "Back Orifice Trojan"

@@ -16,6 +16,7 @@
         .PARAMETER Milliseconds
             How long a tooltip may stay open.
     #>
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')]
     param(
         [ValidateRange(1000, 86400000)]
         [int]$Milliseconds = 3600000

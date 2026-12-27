@@ -7,16 +7,16 @@ BeforeAll {
     $script:repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
     . (Join-Path $script:repoRoot "functions\private\Invoke-KaanTweakScript.ps1")
     . (Join-Path $script:repoRoot "functions\private\Invoke-WinUtilScript.ps1")
-    function Write-KaanUiLog { param($Level, $Component, $Message) }
-    function Write-WinUtilLog { param($Message, $Level, $Component) }
-    $script:previousSync = $global:sync
+    function Write-KaanUiLog { param($Level, $Component, $Message) $null = $Level, $Component, $Message  }
+    function Write-WinUtilLog { param($Message, $Level, $Component) $null = $Message, $Level, $Component  }
+    $script:previousSync = (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue)
 }
 
-AfterAll { $global:sync = $script:previousSync }
+AfterAll { Set-Variable -Name 'sync' -Scope Global -Value ($script:previousSync) }
 
 Describe "Invoke-KaanTweakScript exit codes" {
     BeforeEach {
-        $global:sync = [hashtable]::Synchronized(@{ DryRun = $false })
+        Set-Variable -Name 'sync' -Scope Global -Value ([hashtable]::Synchronized(@{ DryRun = $false }))
         Mock Write-KaanUiLog { }
     }
 

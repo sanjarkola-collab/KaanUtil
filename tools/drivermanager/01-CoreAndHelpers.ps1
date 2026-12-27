@@ -26,8 +26,8 @@ $script:WUSearchPs = $null
 $script:Opt = @{}
 
 # Tüm kimlik/metin haritaları kültürden bağımsız (Türkçe 'I' tuzağına karşı) OrdinalIgnoreCase kullanır.
-$script:Cache = New-Object System.Collections.Hashtable ([System.StringComparer]::OrdinalIgnoreCase)
-$script:WUComMap = New-Object System.Collections.Hashtable ([System.StringComparer]::OrdinalIgnoreCase)
+$script:Cache = [System.Collections.Generic.Dictionary[string, object]]::new([System.StringComparer]::OrdinalIgnoreCase)
+$script:WUComMap = [System.Collections.Generic.Dictionary[string, object]]::new([System.StringComparer]::OrdinalIgnoreCase)
 $script:Results = New-Object System.Collections.ArrayList
 $script:Stats = @{ Installed = 0; Updated = 0; Skipped = 0; Failed = 0; PendingVerify = 0; RebootRequired = $false }
 $script:LastPlan = @()
@@ -35,7 +35,7 @@ $script:LastPlan = @()
 $script:ModeNames = @('Scan', 'Repair', 'Install', 'Update', 'Verify', 'Report', 'DryRun', 'Unattended', 'Menu')
 $script:Categories = @('Chipset', 'CPU', 'GPU', 'Network', 'Wi-Fi', 'Bluetooth', 'Audio', 'Storage', 'SATA', 'NVMe', 'USB', 'PCI', 'PCIe', 'SMBus', 'Intel MEI', 'Serial IO', 'Card Reader', 'Camera', 'Printer', 'HID', 'Monitor', 'System', 'Unknown')
 
-$script:CategoryPriority = New-Object System.Collections.Hashtable ([System.StringComparer]::OrdinalIgnoreCase)
+$script:CategoryPriority = [System.Collections.Generic.Dictionary[string, object]]::new([System.StringComparer]::OrdinalIgnoreCase)
 foreach ($pair in @(
         @('Chipset', 1), @('CPU', 1), @('SMBus', 2), @('Intel MEI', 2), @('Serial IO', 2), @('PCI', 2), @('PCIe', 2), @('Unknown', 2),
         @('Storage', 3), @('SATA', 3), @('NVMe', 3), @('Network', 4), @('Wi-Fi', 4), @('USB', 5), @('System', 5), @('GPU', 6),
@@ -44,7 +44,7 @@ foreach ($pair in @(
 }
 
 # PCI-SIG / USB-IF üretici kimlikleri (VEN_ / VID_)
-$script:VendorIds = New-Object System.Collections.Hashtable ([System.StringComparer]::OrdinalIgnoreCase)
+$script:VendorIds = [System.Collections.Generic.Dictionary[string, object]]::new([System.StringComparer]::OrdinalIgnoreCase)
 foreach ($pair in @(
         @('8086', 'Intel'), @('8087', 'Intel'), @('10DE', 'NVIDIA'), @('1002', 'AMD'), @('1022', 'AMD'), @('10EC', 'Realtek'), @('0BDA', 'Realtek'),
         @('1B21', 'ASMedia'), @('14C3', 'MediaTek'), @('0E8D', 'MediaTek'), @('17CB', 'Qualcomm'), @('5143', 'Qualcomm'), @('168C', 'Qualcomm Atheros'), @('0CF3', 'Qualcomm Atheros'),
@@ -57,7 +57,7 @@ foreach ($pair in @(
 }
 
 # Yalnızca resmi üretici sayfaları (bağlantı olarak gösterilir, otomatik indirme yapılmaz)
-$script:GpuVendorUrls = New-Object System.Collections.Hashtable ([System.StringComparer]::OrdinalIgnoreCase)
+$script:GpuVendorUrls = [System.Collections.Generic.Dictionary[string, object]]::new([System.StringComparer]::OrdinalIgnoreCase)
 $script:GpuVendorUrls['NVIDIA'] = 'https://www.nvidia.com/Download/index.aspx'
 $script:GpuVendorUrls['AMD'] = 'https://www.amd.com/support'
 $script:GpuVendorUrls['Intel'] = 'https://www.intel.com/content/www/us/en/support/detect.html'
@@ -121,13 +121,16 @@ function Test-DMEqual {
 }
 
 function Test-DMContains {
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '', Justification = 'Public API or test contract function name kept for backward compatibility.')]
     param([AllowNull()][string]$Text, [AllowNull()][string]$Value)
     if ([string]::IsNullOrEmpty($Text) -or [string]::IsNullOrEmpty($Value)) { return $false }
     return ($Text.IndexOf($Value, [System.StringComparison]::OrdinalIgnoreCase) -ge 0)
 }
 
 function New-DMMap {
-    return (New-Object System.Collections.Hashtable ([System.StringComparer]::OrdinalIgnoreCase))
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')]
+    param()
+    return [System.Collections.Generic.Dictionary[string, object]]::new([System.StringComparer]::OrdinalIgnoreCase)
 }
 
 function ConvertTo-DMUpper {
@@ -396,6 +399,7 @@ function Test-DMAdmin {
 }
 
 function Get-DMElevationArguments {
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '', Justification = 'Public API or test contract function name kept for backward compatibility.')]
     param([hashtable]$BoundParameters, [string]$ResolvedMode)
     $list = New-Object System.Collections.Generic.List[string]
     $list.Add('-NoProfile')

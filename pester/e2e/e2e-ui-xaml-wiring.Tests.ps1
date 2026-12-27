@@ -157,14 +157,14 @@ BeforeAll {
 Describe 'F4 Tier 1 — UI Control Wiring, Navigation & Turkish Localization' -Tag @('E2E', 'Tier1', 'F4') {
 
     BeforeEach {
-        $script:savedSync = $global:sync
+        $script:savedSync = (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue)
         $script:savedCulture = [System.Threading.Thread]::CurrentThread.CurrentCulture
         $script:savedUICulture = [System.Threading.Thread]::CurrentThread.CurrentUICulture
         $script:savedSearchCache = $script:WinUtilSearchKeyCache
     }
 
     AfterEach {
-        $global:sync = $script:savedSync
+        Set-Variable -Name 'sync' -Scope Global -Value ($script:savedSync)
         [System.Threading.Thread]::CurrentThread.CurrentCulture = $script:savedCulture
         [System.Threading.Thread]::CurrentThread.CurrentUICulture = $script:savedUICulture
         $script:WinUtilSearchKeyCache = $script:savedSearchCache
@@ -252,13 +252,13 @@ Describe 'F4 Tier 1 — UI Control Wiring, Navigation & Turkish Localization' -T
         . $script:buttonScriptPath
         $script:routedTabs = New-Object System.Collections.Generic.List[string]
         $script:dryRunToggled = $false
-        $global:sync = [Hashtable]::Synchronized(@{
+        Set-Variable -Name 'sync' -Scope Global -Value ([Hashtable]::Synchronized(@{
             ActiveJob       = $null
             DryRun          = $false
             configs         = @{ feature = $featureCfg; crysisconfig = $crysisCfg }
             preferences     = @{ packagemanager = 'winget' }
             WPFToggleDryRun = [pscustomobject]@{ IsChecked = $true }
-        })
+        }))
         Mock Step-WinUtilJob { }
         Mock Test-KaanDryRunBlocked { return $false }
         Mock Write-WinUtilLog { }
@@ -266,7 +266,7 @@ Describe 'F4 Tier 1 — UI Control Wiring, Navigation & Turkish Localization' -T
         Mock Invoke-WPFTab { param($ClickedTab) $script:routedTabs.Add($ClickedTab) }
 
         Invoke-WPFButton 'WPFToggleDryRun'
-        $global:sync.DryRun | Should -BeTrue
+        (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue).DryRun | Should -BeTrue
         $script:dryRunToggled | Should -BeTrue
 
         Invoke-WPFButton 'WPFAppxRemoval'
@@ -304,11 +304,11 @@ Describe 'F4 Tier 1 — UI Control Wiring, Navigation & Turkish Localization' -T
             if ($name -eq 'ThemeButton') { return $mockThemeButton }
             return $null
         }
-        $global:sync = [Hashtable]::Synchronized(@{
+        Set-Variable -Name 'sync' -Scope Global -Value ([Hashtable]::Synchronized(@{
             Form        = $mockForm
             configs     = @{ themes = $themes }
             preferences = @{ theme = 'Auto' }
-        })
+        }))
 
         Mock Get-WinUtilToggleStatus { return $false }
         Mock Set-WinUtilWindowChrome { }
@@ -374,8 +374,8 @@ Describe 'F4 Tier 1 — UI Control Wiring, Navigation & Turkish Localization' -T
             $null = $FilePath
             $script:openedDoc = $ArgumentList
         }
-        $global:sync = [Hashtable]::Synchronized(@{ KaanRoot = $script:repoRoot })
-        $resolvedReadme = if ($global:sync.KaanRoot) { Join-Path $global:sync.KaanRoot 'README.md' } else { $null }
+        Set-Variable -Name 'sync' -Scope Global -Value ([Hashtable]::Synchronized(@{ KaanRoot = $script:repoRoot }))
+        $resolvedReadme = if ((Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue).KaanRoot) { Join-Path (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue).KaanRoot 'README.md' } else { $null }
         Test-Path -LiteralPath $resolvedReadme -PathType Leaf | Should -BeTrue
         Start-Process 'notepad.exe' -ArgumentList @($resolvedReadme)
         $script:openedDoc | Should -Contain $script:readmePath
@@ -409,7 +409,7 @@ Describe 'F4 Tier 1 — UI Control Wiring, Navigation & Turkish Localization' -T
                 $n = $node.GetAttribute('Name')
                 $syncTable[$n] = $form.FindName($n)
             }
-            $global:sync = $syncTable
+            Set-Variable -Name 'sync' -Scope Global -Value ($syncTable)
 
             . (Join-Path $RepoRoot 'functions\private\Get-WinUtilVariables.ps1')
             . (Join-Path $RepoRoot 'functions\private\Measure-WinUtilStep.ps1')
@@ -420,13 +420,13 @@ Describe 'F4 Tier 1 — UI Control Wiring, Navigation & Turkish Localization' -T
             . (Join-Path $RepoRoot 'functions\public\Invoke-WPFTab.ps1')
 
             Invoke-WPFTab -ClickedTab 'WPFTab6BT'
-            $afterAppxTab = [string]$global:sync.currentTab
-            $parentCheckedOnAppx = [bool]$global:sync.WPFTab2BT.IsChecked
-            $searchVisibleOnAppx = [string]$global:sync.SearchBar.Visibility
+            $afterAppxTab = [string](Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue).currentTab
+            $parentCheckedOnAppx = [bool](Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue).WPFTab2BT.IsChecked
+            $searchVisibleOnAppx = [string](Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue).SearchBar.Visibility
 
             Invoke-WPFTab -ClickedTab 'WPFTab2BT'
-            $afterBackTab = [string]$global:sync.currentTab
-            $tweaksCheckedOnBack = [bool]$global:sync.WPFTab2BT.IsChecked
+            $afterBackTab = [string](Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue).currentTab
+            $tweaksCheckedOnBack = [bool](Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue).WPFTab2BT.IsChecked
 
             [pscustomobject]@{
                 AfterAppxTab        = $afterAppxTab
@@ -531,14 +531,14 @@ Describe 'F4 Tier 1 — UI Control Wiring, Navigation & Turkish Localization' -T
 Describe 'F4 Tier 2 — Responsive Layout, XAML Hygiene, Glyphs, Metadata & Search Edge Cases' -Tag @('E2E', 'Tier2', 'F4') {
 
     BeforeEach {
-        $script:savedSync = $global:sync
+        $script:savedSync = (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue)
         $script:savedCulture = [System.Threading.Thread]::CurrentThread.CurrentCulture
         $script:savedUICulture = [System.Threading.Thread]::CurrentThread.CurrentUICulture
         $script:savedSearchCache = $script:WinUtilSearchKeyCache
     }
 
     AfterEach {
-        $global:sync = $script:savedSync
+        Set-Variable -Name 'sync' -Scope Global -Value ($script:savedSync)
         [System.Threading.Thread]::CurrentThread.CurrentCulture = $script:savedCulture
         [System.Threading.Thread]::CurrentThread.CurrentUICulture = $script:savedUICulture
         $script:WinUtilSearchKeyCache = $script:savedSearchCache
@@ -700,7 +700,7 @@ Describe 'F4 Tier 2 — Responsive Layout, XAML Hygiene, Glyphs, Metadata & Sear
         }
 
         # 2. Null $sync safety in Find-TweaksByNameOrDescription
-        $global:sync = $null
+        Set-Variable -Name 'sync' -Scope Global -Value ($null)
         { Find-TweaksByNameOrDescription -SearchString 'test' } | Should -Not -Throw
 
         # 3. STA WPF control-tree search edge cases (empty reset, Turkish I/i match, literal meta-char match)
@@ -746,10 +746,10 @@ Describe 'F4 Tier 2 — Responsive Layout, XAML Hygiene, Glyphs, Metadata & Sear
                 if ($n -eq 'tweakspanel') { return $tweakPanel }
                 return $null
             }
-            $global:sync = [Hashtable]::Synchronized(@{
+            Set-Variable -Name 'sync' -Scope Global -Value ([Hashtable]::Synchronized(@{
                 Form       = $mockForm
                 currentTab = 'Tweaks'
-            })
+            }))
 
             Find-TweaksByNameOrDescription -SearchString ([string][char]0x0131 + [string][char]0x015F + [string][char]0x0131 + 'k')
             $turkishMatch = ($row1.Visibility -eq [Windows.Visibility]::Visible) -and ($row2.Visibility -eq [Windows.Visibility]::Collapsed)

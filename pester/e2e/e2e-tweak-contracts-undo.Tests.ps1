@@ -6,7 +6,7 @@
 
 BeforeAll {
     $script:repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
-    $script:previousSync = $global:sync
+    $script:previousSync = (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue)
 
     $functionFiles = @(
         'functions\private\Write-KaanUiLog.ps1',
@@ -198,7 +198,7 @@ BeforeAll {
 }
 
 AfterAll {
-    $global:sync = $script:previousSync
+    Set-Variable -Name 'sync' -Scope Global -Value ($script:previousSync)
 }
 
 Describe 'E2E F6 & F7: Compatibility Gate, Catalog Contracts, Scan-First Probe & Atomic LIFO Revert' {
@@ -222,7 +222,7 @@ Describe 'E2E F6 & F7: Compatibility Gate, Catalog Contracts, Scan-First Probe &
         $env:TMP = $script:tempRoot
 
         $loadedConfigs = Import-KaanE2ECatalog
-        $global:sync = [hashtable]::Synchronized(@{
+        Set-Variable -Name 'sync' -Scope Global -Value ([hashtable]::Synchronized(@{
             DryRun            = $false
             Offline           = $true
             winutildir        = (Join-Path $script:localAppDataRoot 'winutil')
@@ -231,7 +231,7 @@ Describe 'E2E F6 & F7: Compatibility Gate, Catalog Contracts, Scan-First Probe &
             KaanCimCache      = @{}
             LoggedErrors      = 0
             UIUnhandledErrors = 0
-        })
+        }))
         $script:KaanCimCache = @{}
 
         if (Get-Command -Name 'Write-KaanUiLog' -ErrorAction SilentlyContinue) {
@@ -254,7 +254,7 @@ Describe 'E2E F6 & F7: Compatibility Gate, Catalog Contracts, Scan-First Probe &
                 Remove-Item -LiteralPath $regRoot -Recurse -Force -ErrorAction SilentlyContinue
             }
         }
-        $global:sync = $script:previousSync
+        Set-Variable -Name 'sync' -Scope Global -Value ($script:previousSync)
         $script:KaanCimCache = @{}
     }
 
@@ -312,7 +312,7 @@ Describe 'E2E F6 & F7: Compatibility Gate, Catalog Contracts, Scan-First Probe &
             # Runtime gate enforcement: declarative tweak blocked by MinBuild must not mutate throwaway HKCU
             $regRoot = New-KaanE2ERegistryRoot
             $blockedKey = 'E2EBlockedDecl'
-            $global:sync.configs.crysistweaks | Add-Member -MemberType NoteProperty -Name $blockedKey -Value ([PSCustomObject]@{
+            (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue).configs.crysistweaks | Add-Member -MemberType NoteProperty -Name $blockedKey -Value ([PSCustomObject]@{
                 Content  = 'E2E Blocked Build Tweak'
                 MinBuild = 99999
                 registry = @([PSCustomObject]@{
@@ -324,7 +324,7 @@ Describe 'E2E F6 & F7: Compatibility Gate, Catalog Contracts, Scan-First Probe &
                 })
             }) -Force
 
-            $declCompat = Test-KaanTweakOsCompatibility -TweakEntry $global:sync.configs.crysistweaks.$blockedKey -TweakKey $blockedKey
+            $declCompat = Test-KaanTweakOsCompatibility -TweakEntry (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue).configs.crysistweaks.$blockedKey -TweakKey $blockedKey
             $declCompat.IsCompatible | Should -BeFalse
             $declCompat.IsConditionBlocked | Should -BeTrue
 
@@ -335,7 +335,7 @@ Describe 'E2E F6 & F7: Compatibility Gate, Catalog Contracts, Scan-First Probe &
         }
 
         It 'Catalog bug fixes: Activity, HiddenFiles, WSAIFabricSvc, MpoState, Telemetry edition-gating, StandbyFix, S3Sleep, Services, DayiBatch honesty, and unused parameter wiring' -Tag 'E2E', 'Tier1', 'F6' {
-            $tweaks = $global:sync.configs.tweaks
+            $tweaks = (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue).configs.tweaks
 
             # 1. WPFTweaksActivity -> EnableActivityFeed = 0
             $activityFeed = @($tweaks.WPFTweaksActivity.registry | Where-Object { $_.Name -eq 'EnableActivityFeed' })
@@ -433,7 +433,7 @@ Describe 'E2E F6 & F7: Compatibility Gate, Catalog Contracts, Scan-First Probe &
             )
 
             foreach ($cfgName in @('tweaks', 'crysistweaks', 'crysisconfig')) {
-                $cfg = $global:sync.configs.$cfgName
+                $cfg = (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue).configs.$cfgName
                 $propNames = @($cfg.PSObject.Properties.Name)
                 foreach ($badKey in $blacklistedKeys) {
                     $propNames | Should -Not -Contain $badKey -Because "$badKey is harmful/myth and must be removed from $cfgName.json"
@@ -464,8 +464,8 @@ Describe 'E2E F6 & F7: Compatibility Gate, Catalog Contracts, Scan-First Probe &
             }
 
             # Hibernate: no blind powercfg -h off on laptops
-            if ($global:sync.configs.tweaks.PSObject.Properties['WPFTweaksHiber']) {
-                $hiber = $global:sync.configs.tweaks.WPFTweaksHiber
+            if ((Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue).configs.tweaks.PSObject.Properties['WPFTweaksHiber']) {
+                $hiber = (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue).configs.tweaks.WPFTweaksHiber
                 $hiberJson = $hiber | ConvertTo-Json -Depth 10
                 if ($hiberJson -match 'powercfg(?:\.exe)?\s+[/-]h(?:ibernate)?\s+off') {
                     @($hiber.RequiredChassis) | Should -Contain 'Desktop' -Because 'Blind powercfg -h off must be restricted to Desktop chassis via RequiredChassis'
@@ -473,7 +473,7 @@ Describe 'E2E F6 & F7: Compatibility Gate, Catalog Contracts, Scan-First Probe &
             }
 
             # Ultimate Performance activation gated against Laptop (Desktop only) and Dual-CCD X3D
-            $ultProps = @($global:sync.configs.crysistweaks.PSObject.Properties + $global:sync.configs.tweaks.PSObject.Properties | Where-Object {
+            $ultProps = @((Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue).configs.crysistweaks.PSObject.Properties + (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue).configs.tweaks.PSObject.Properties | Where-Object {
                 $_.Name -eq 'WPFAddUltPerf' -or (
                     ($_.Name -notmatch 'Remove|Disable') -and
                     ($_.Name -match 'Ultimate|UltPerf' -or ($_.Value.Content -match 'Nihai Performans|Ultimate Performance')) -and
@@ -488,8 +488,8 @@ Describe 'E2E F6 & F7: Compatibility Gate, Catalog Contracts, Scan-First Probe &
         }
 
         It 'Catalog deduplication, 3-profile preset simplification, crysistweaks build metadata, and AppX allowlist enforcement' -Tag 'E2E', 'Tier1', 'F6' {
-            $tweaksNames = @($global:sync.configs.tweaks.PSObject.Properties.Name)
-            $crysisNames = @($global:sync.configs.crysistweaks.PSObject.Properties.Name)
+            $tweaksNames = @((Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue).configs.tweaks.PSObject.Properties.Name)
+            $crysisNames = @((Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue).configs.crysistweaks.PSObject.Properties.Name)
             $combined = @($tweaksNames + $crysisNames)
 
             # Deduplication checks
@@ -498,7 +498,7 @@ Describe 'E2E F6 & F7: Compatibility Gate, Catalog Contracts, Scan-First Probe &
             (($combined -contains 'WPFTweaksDisableRecallPolicy') -and ($combined -contains 'WPFTweaksRecallAiDisable')) | Should -BeFalse -Because 'Recall duplicate entries must be consolidated'
 
             # preset.json simplified to 3 clean tweak profiles + no WPFTweaksRemoveEdge in KaanUtil
-            $preset = $global:sync.configs.preset
+            $preset = (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue).configs.preset
             $tweakPresetKeys = @($preset.PSObject.Properties.Name | Where-Object {
                 $_ -notlike 'Appx*' -and $_ -notlike 'KaanDeveloper' -and $_ -notlike 'KaanGamer' -and $_ -notlike 'KaanSecurity' -and $_ -notlike 'KaanOffice' -and (-not $_.StartsWith('_'))
             })
@@ -508,13 +508,13 @@ Describe 'E2E F6 & F7: Compatibility Gate, Catalog Contracts, Scan-First Probe &
             }
 
             # crysistweaks build metadata
-            $hasBuildMetadata = @($global:sync.configs.crysistweaks.PSObject.Properties | Where-Object {
+            $hasBuildMetadata = @((Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue).configs.crysistweaks.PSObject.Properties | Where-Object {
                 (-not $_.Name.StartsWith('_')) -and ($null -ne $_.Value.PSObject.Properties['MinBuild'] -or $null -ne $_.Value.PSObject.Properties['MaxBuild'])
             })
             $hasBuildMetadata.Count | Should -BeGreaterThan 0 -Because 'crysistweaks.json must carry MinBuild/MaxBuild metadata on OS-gated tweaks'
 
             # appx_allowlist includes Microsoft.XboxGamingOverlay & Invoke-KaanTweak enforces Test-KaanAppxProtected
-            @($global:sync.configs.appx_allowlist.ProtectedPackages) | Should -Contain 'Microsoft.XboxGamingOverlay'
+            @((Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue).configs.appx_allowlist.ProtectedPackages) | Should -Contain 'Microsoft.XboxGamingOverlay'
             Test-KaanAppxProtected -PackageIdOrKey 'Microsoft.XboxGamingOverlay' | Should -BeTrue
             $invokeTweakText = [System.IO.File]::ReadAllText((Join-Path $script:repoRoot 'functions\public\Invoke-KaanTweak.ps1'), [System.Text.Encoding]::UTF8)
             $invokeTweakText | Should -Match 'Test-KaanAppxProtected'
@@ -549,7 +549,7 @@ Describe 'E2E F6 & F7: Compatibility Gate, Catalog Contracts, Scan-First Probe &
         It 'Tweak Metadata Schema completeness across tweaks.json, crysistweaks.json, and crysisconfig.json' -Tag 'E2E', 'Tier1', 'F6' {
             $missingList = [System.Collections.Generic.List[string]]::new()
             foreach ($cfgName in @('tweaks', 'crysistweaks', 'crysisconfig')) {
-                $cfg = $global:sync.configs.$cfgName
+                $cfg = (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue).configs.$cfgName
                 foreach ($prop in $cfg.PSObject.Properties) {
                     if ($prop.Name.StartsWith('_', [System.StringComparison]::Ordinal)) { continue }
                     $entry = $prop.Value
@@ -672,8 +672,8 @@ Describe 'E2E F6 & F7: Compatibility Gate, Catalog Contracts, Scan-First Probe &
             Mock Get-AppxPackage { @() }
 
             $targetKey = 'WPFAppxMicrosoft_XboxGamingOverlay'
-            if (-not $global:sync.configs.appx.PSObject.Properties[$targetKey]) {
-                $global:sync.configs.appx | Add-Member -MemberType NoteProperty -Name $targetKey -Value ([PSCustomObject]@{
+            if (-not (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue).configs.appx.PSObject.Properties[$targetKey]) {
+                (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue).configs.appx | Add-Member -MemberType NoteProperty -Name $targetKey -Value ([PSCustomObject]@{
                     Content      = 'Xbox Game Bar'
                     PackageId    = 'Microsoft.XboxGamingOverlay'
                     SafeToRemove = $false
@@ -726,7 +726,7 @@ Describe 'E2E F6 & F7: Compatibility Gate, Catalog Contracts, Scan-First Probe &
                     OriginalValue = '0'
                 })
             }
-            $global:sync.configs.tweaks | Add-Member -MemberType NoteProperty -Name $tweakKey -Value $entry -Force
+            (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue).configs.tweaks | Add-Member -MemberType NoteProperty -Name $tweakKey -Value $entry -Force
 
             $sysProfile = New-KaanE2ESystemProfile
             (Get-KaanTweakCurrentState -TweakEntry $entry -TweakKey $tweakKey -SystemProfile $sysProfile) | Should -Be 'NotApplied'
@@ -740,17 +740,17 @@ Describe 'E2E F6 & F7: Compatibility Gate, Catalog Contracts, Scan-First Probe &
             Set-ItemProperty -LiteralPath $regRoot -Name 'AppliedKey' -Type DWord -Value 1 -Force
             Set-ItemProperty -LiteralPath $regRoot -Name 'PendingKey' -Type DWord -Value 0 -Force
 
-            $global:sync.configs.tweaks | Add-Member -MemberType NoteProperty -Name 'E2EDiffApplied' -Value ([PSCustomObject]@{
+            (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue).configs.tweaks | Add-Member -MemberType NoteProperty -Name 'E2EDiffApplied' -Value ([PSCustomObject]@{
                 Content  = 'E2E Applied'
                 Risk     = 'safe'
                 registry = @([PSCustomObject]@{ Path = $regRoot; Name = 'AppliedKey'; Type = 'DWord'; Value = '1'; OriginalValue = '0' })
             }) -Force
-            $global:sync.configs.tweaks | Add-Member -MemberType NoteProperty -Name 'E2EDiffPending' -Value ([PSCustomObject]@{
+            (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue).configs.tweaks | Add-Member -MemberType NoteProperty -Name 'E2EDiffPending' -Value ([PSCustomObject]@{
                 Content  = 'E2E Pending'
                 Risk     = 'caution'
                 registry = @([PSCustomObject]@{ Path = $regRoot; Name = 'PendingKey'; Type = 'DWord'; Value = '1'; OriginalValue = '0' })
             }) -Force
-            $global:sync.configs.tweaks | Add-Member -MemberType NoteProperty -Name 'E2EDiffFuture' -Value ([PSCustomObject]@{
+            (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue).configs.tweaks | Add-Member -MemberType NoteProperty -Name 'E2EDiffFuture' -Value ([PSCustomObject]@{
                 Content  = 'E2E Future OS'
                 Risk     = 'safe'
                 MinBuild = 99999
@@ -773,7 +773,7 @@ Describe 'E2E F6 & F7: Compatibility Gate, Catalog Contracts, Scan-First Probe &
             Set-ItemProperty -LiteralPath $regRoot -Name 'ExistingDw' -Type DWord -Value 42 -Force
             Set-ItemProperty -LiteralPath $regRoot -Name 'ExistingStr' -Type String -Value 'before' -Force
 
-            $global:sync.configs.tweaks | Add-Member -MemberType NoteProperty -Name 'E2EBackupLedger' -Value ([PSCustomObject]@{
+            (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue).configs.tweaks | Add-Member -MemberType NoteProperty -Name 'E2EBackupLedger' -Value ([PSCustomObject]@{
                 Content  = 'E2E Backup Ledger'
                 registry = @(
                     [PSCustomObject]@{ Path = $regRoot; Name = 'ExistingDw';  Type = 'DWord';  Value = 99 },
@@ -823,7 +823,7 @@ Describe 'E2E F6 & F7: Compatibility Gate, Catalog Contracts, Scan-First Probe &
             Set-ItemProperty -LiteralPath $regRoot -Name 'StrKey' -Type String -Value 'origText' -Force
             Set-ItemProperty -LiteralPath $regRoot -Name 'QwKey'  -Type QWord  -Value ([int64]5000000000) -Force
 
-            $global:sync.configs.tweaks | Add-Member -MemberType NoteProperty -Name 'E2ERestoreTypes' -Value ([PSCustomObject]@{
+            (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue).configs.tweaks | Add-Member -MemberType NoteProperty -Name 'E2ERestoreTypes' -Value ([PSCustomObject]@{
                 Content  = 'E2E Restore Types'
                 registry = @(
                     [PSCustomObject]@{ Path = $regRoot; Name = 'DwKey';     Type = 'DWord';  Value = 99 },
@@ -875,7 +875,7 @@ Describe 'E2E F6 & F7: Compatibility Gate, Catalog Contracts, Scan-First Probe &
             $regRoot = New-KaanE2ERegistryRoot
             Set-ItemProperty -LiteralPath $regRoot -Name 'RootTest' -Type DWord -Value 1 -Force
 
-            $global:sync.configs.tweaks | Add-Member -MemberType NoteProperty -Name 'E2ERootCheck' -Value ([PSCustomObject]@{
+            (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue).configs.tweaks | Add-Member -MemberType NoteProperty -Name 'E2ERootCheck' -Value ([PSCustomObject]@{
                 Content  = 'E2E Root Check'
                 registry = @([PSCustomObject]@{ Path = $regRoot; Name = 'RootTest'; Type = 'DWord'; Value = 2 })
             }) -Force
@@ -892,7 +892,7 @@ Describe 'E2E F6 & F7: Compatibility Gate, Catalog Contracts, Scan-First Probe &
             # Verify $sync.winutildir override is honored identically by Save-KaanTweakBackup and Invoke-WPFRestoreTweakBackup
             $customWinUtilDir = Join-Path $script:workRoot 'CustomWinUtilRoot'
             $expectedCustomRoot = Join-Path $customWinUtilDir 'backups'
-            $global:sync.winutildir = $customWinUtilDir
+            (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue).winutildir = $customWinUtilDir
             (Get-KaanUnifiedBackupRoot) | Should -Be $expectedCustomRoot
 
             $bkCustom = Save-KaanTweakBackup -TweakKeys @('E2ERootCheck')
@@ -955,7 +955,7 @@ Describe 'E2E F6 & F7: Compatibility Gate, Catalog Contracts, Scan-First Probe &
             $regRoot = New-KaanE2ERegistryRoot
             Set-ItemProperty -LiteralPath $regRoot -Name 'DryVal' -Type DWord -Value 15 -Force
 
-            $global:sync.configs.tweaks | Add-Member -MemberType NoteProperty -Name 'E2EDryBackup' -Value ([PSCustomObject]@{
+            (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue).configs.tweaks | Add-Member -MemberType NoteProperty -Name 'E2EDryBackup' -Value ([PSCustomObject]@{
                 Content  = 'E2E Dry Backup'
                 registry = @([PSCustomObject]@{ Path = $regRoot; Name = 'DryVal'; Type = 'DWord'; Value = 99 })
             }) -Force
@@ -981,7 +981,7 @@ Describe 'E2E F6 & F7: Compatibility Gate, Catalog Contracts, Scan-First Probe &
             $regRoot = New-KaanE2ERegistryRoot
             Set-ItemProperty -LiteralPath $regRoot -Name 'TamperVal' -Type DWord -Value 10 -Force
 
-            $global:sync.configs.tweaks | Add-Member -MemberType NoteProperty -Name 'E2ETamper' -Value ([PSCustomObject]@{
+            (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue).configs.tweaks | Add-Member -MemberType NoteProperty -Name 'E2ETamper' -Value ([PSCustomObject]@{
                 Content  = 'E2E Tamper'
                 registry = @([PSCustomObject]@{ Path = $regRoot; Name = 'TamperVal'; Type = 'DWord'; Value = 77 })
             }) -Force
@@ -1007,7 +1007,7 @@ Describe 'E2E F6 & F7: Compatibility Gate, Catalog Contracts, Scan-First Probe &
             $regRoot = New-KaanE2ERegistryRoot
             Set-ItemProperty -LiteralPath $regRoot -Name 'OverlapVal' -Type DWord -Value 999 -Force
 
-            $global:sync.configs.tweaks | Add-Member -MemberType NoteProperty -Name 'E2ELifo' -Value ([PSCustomObject]@{
+            (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue).configs.tweaks | Add-Member -MemberType NoteProperty -Name 'E2ELifo' -Value ([PSCustomObject]@{
                 Content  = 'E2E LIFO'
                 registry = @([PSCustomObject]@{ Path = $regRoot; Name = 'OverlapVal'; Type = 'DWord'; Value = 500 })
             }) -Force

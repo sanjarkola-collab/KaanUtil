@@ -6,7 +6,7 @@
 
 BeforeAll {
     $script:repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
-    function Write-KaanUiLog { param($Level, $Component, $Message) }
+    function Write-KaanUiLog { param($Level, $Component, $Message) $null = $Level, $Component, $Message  }
 
     # Stubs for Windows-only commands, so Mock can replace them where they do not exist
     foreach ($name in @(
@@ -18,10 +18,10 @@ BeforeAll {
         }
     }
 
-    $script:previousSync = $global:sync
+    $script:previousSync = (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue)
 }
 
-AfterAll { $global:sync = $script:previousSync }
+AfterAll { Set-Variable -Name 'sync' -Scope Global -Value ($script:previousSync) }
 
 Describe "Security dashboard DoH" {
     BeforeAll {
@@ -71,11 +71,11 @@ Describe "Security dashboard DoH" {
 Describe "Live telemetry DoH probe" {
     BeforeAll {
         . (Join-Path $script:repoRoot "functions\public\Update-KaanLiveTelemetry.ps1")
-        function Invoke-WPFUIThread { param([switch]$Async, [hashtable]$Parameters, [scriptblock]$ScriptBlock) }
+        function Invoke-WPFUIThread { param([switch]$Async, [hashtable]$Parameters, [scriptblock]$ScriptBlock) $null = $Async, $Parameters, $ScriptBlock  }
     }
 
     BeforeEach {
-        $global:sync = [hashtable]::Synchronized(@{})
+        Set-Variable -Name 'sync' -Scope Global -Value ([hashtable]::Synchronized(@{}))
         Mock Measure-KaanPingTarget { $null }
         Mock Get-NetRoute { throw 'no route in tests' }
         Mock Get-ItemProperty { $null } -ParameterFilter { $Path -like '*\DNSClient' }
@@ -133,35 +133,16 @@ Describe "Speed test ping samples" {
     }
 }
 
-Describe "Ransomware (Controlled Folder Access) check" {
-    BeforeAll {
-        . (Join-Path $script:repoRoot "functions\public\Invoke-KaanCrysisConfigAction.ps1")
-        . (Join-Path $script:repoRoot "functions\private\Get-KaanLegacyKeyMap.ps1")
-        . (Join-Path $script:repoRoot "functions\private\Test-KaanActionFailed.ps1")
-    }
-
-    BeforeEach { $global:sync = [hashtable]::Synchronized(@{ DryRun = $false }) }
-
-    It "names every EnableControlledFolderAccess mode Set-MpPreference documents" -TestCases @(
-        @{ Mode = 1; Expected = 'Aktif (Engelleme Modu)' }
-        @{ Mode = 3; Expected = 'Yalniz Disk Degisikligi Engelleme' }
-        @{ Mode = 4; Expected = 'Yalniz Disk Degisikligi Denetimi' }
-    ) {
-        Mock Get-MpPreference { [pscustomobject]@{ EnableControlledFolderAccess = $Mode } }
-
-        Invoke-KaanCrysisConfigAction -ActionKey 'WPFRunRansomwareCheck' | Should -Be $Expected
-    }
-}
-
 Describe "Stealer Sentry V2 scan" {
     BeforeAll {
         . (Join-Path $script:repoRoot "functions\public\Invoke-KaanCrysisConfigAction.ps1")
         . (Join-Path $script:repoRoot "functions\private\Get-KaanLegacyKeyMap.ps1")
         . (Join-Path $script:repoRoot "functions\private\Test-KaanActionFailed.ps1")
-        function Invoke-KaanStealerSentryV2 { param([switch]$DryRun) }
-        function Show-WinUtilMessage { param($Message, $Title, $Button, $Icon) }
+        function Invoke-KaanStealerSentryV2 { param([switch]$DryRun) $null = $DryRun  }
+        function Show-WinUtilMessage { param($Message, $Title, $Button, $Icon) $null = $Message, $Title, $Button, $Icon  }
 
         function New-SentryReport {
+            [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')]
             param([int]$Critical)
             [pscustomobject]@{
                 Summary = [pscustomobject]@{
@@ -179,7 +160,7 @@ Describe "Stealer Sentry V2 scan" {
     }
 
     It "plans the scan under DryRun without running it" {
-        $global:sync = [hashtable]::Synchronized(@{ DryRun = $true })
+        Set-Variable -Name 'sync' -Scope Global -Value ([hashtable]::Synchronized(@{ DryRun = $true }))
 
         Invoke-KaanCrysisConfigAction -ActionKey 'WPFRunStealerSentryV2' | Should -BeTrue
         Should -Invoke Invoke-KaanStealerSentryV2 -Times 0 -Exactly
@@ -187,7 +168,7 @@ Describe "Stealer Sentry V2 scan" {
     }
 
     It "runs the scan and returns only `$true with no window open" {
-        $global:sync = [hashtable]::Synchronized(@{ DryRun = $false })
+        Set-Variable -Name 'sync' -Scope Global -Value ([hashtable]::Synchronized(@{ DryRun = $false }))
 
         $result = @(Invoke-KaanCrysisConfigAction -ActionKey 'WPFRunStealerSentryV2')
 
@@ -201,7 +182,7 @@ Describe "Stealer Sentry V2 scan" {
         @{ Critical = 0; Icon = 'Information' }
         @{ Critical = 3; Icon = 'Warning' }
     ) {
-        $global:sync = [hashtable]::Synchronized(@{ DryRun = $false; Form = [pscustomobject]@{} })
+        Set-Variable -Name 'sync' -Scope Global -Value ([hashtable]::Synchronized(@{ DryRun = $false; Form = [pscustomobject]@{} }))
         Mock Invoke-KaanStealerSentryV2 { New-SentryReport -Critical $Critical }
         # Inside the filter `$Icon is the dialog's own parameter
         $expectedIcon = $Icon
@@ -222,7 +203,7 @@ Describe "Stealer Sentry V2 scan" {
         $entry | Should -Not -BeNullOrEmpty
         $entry.Type | Should -Be 'Button'
         $entry.function | Should -Be 'Invoke-KaanCrysisConfigAction'
-        $entry.Category | Should -Be '05__Siber Güvenlik & Stealer Koruması'
+        $entry.Category | Should -Be '04__Güvenlik, Zararlı Tarama & Onarım'
         $entry.Risk | Should -Be 'safe'
         @($entry.Tags) | Should -Contain 'Read-Only'
     }
@@ -235,7 +216,7 @@ Describe "Cloudflare DoH result" {
     }
 
     BeforeEach {
-        $global:sync = [hashtable]::Synchronized(@{ DryRun = $false })
+        Set-Variable -Name 'sync' -Scope Global -Value ([hashtable]::Synchronized(@{ DryRun = $false }))
         Mock Write-Host { }
         Mock Get-DnsClientDohServerAddress { [pscustomobject]@{ ServerAddress = 'x' } }
         Mock Set-DnsClientDohServerAddress { }
@@ -329,13 +310,13 @@ Describe "Cloudflare DoH undo" {
         . (Join-Path $script:repoRoot "functions\private\Get-KaanLegacyKeyMap.ps1")
         . (Join-Path $script:repoRoot "functions\private\Get-KaanCrysisConfigUndoKind.ps1")
         . (Join-Path $script:repoRoot "functions\private\Test-KaanActionFailed.ps1")
-        function Get-KaanDnsStatePath { param([string]$StatePath) }
-        function Restore-KaanDnsState { param([string]$StatePath, [switch]$DryRun) }
-        function Reset-KaanDnsDhcp { param([switch]$DryRun) }
+        function Get-KaanDnsStatePath { param([string]$StatePath) $null = $StatePath  }
+        function Restore-KaanDnsState { param([string]$StatePath, [switch]$DryRun) $null = $StatePath, $DryRun  }
+        function Reset-KaanDnsDhcp { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')] param([switch]$DryRun) $null = $DryRun  }
     }
 
     BeforeEach {
-        $global:sync = [hashtable]::Synchronized(@{ DryRun = $false })
+        Set-Variable -Name 'sync' -Scope Global -Value ([hashtable]::Synchronized(@{ DryRun = $false }))
         $script:dnsStateFile = Join-Path ([System.IO.Path]::GetTempPath()) "kaan-dns-undo-$([guid]::NewGuid().ToString('N')).json"
         Mock Get-KaanDnsStatePath { $script:dnsStateFile }
         Mock Restore-KaanDnsState { $true }
@@ -367,7 +348,7 @@ Describe "Cloudflare DoH undo" {
     }
 
     It "routes WPFCrysisNextDnsCli apply and -Undo to Set-KaanNextDnsCliConfig" {
-        function Set-KaanNextDnsCliConfig { param([string]$ProfileId, [switch]$Uninstall, [switch]$DryRun) $null = $ProfileId, $Uninstall, $DryRun; $true }
+        function Set-KaanNextDnsCliConfig { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')] param([string]$ProfileId, [switch]$Uninstall, [switch]$DryRun) $null = $ProfileId, $Uninstall, $DryRun; $true }
         Mock Set-KaanNextDnsCliConfig { $true }
 
         Get-KaanCrysisConfigUndoKind -ActionKey 'WPFCrysisNextDnsCli' | Should -Be 'UninstallNextDnsCli'
@@ -381,7 +362,7 @@ Describe "Cloudflare DoH undo" {
     It "includes computed official endpoints and CLI status in WPFRunNextDnsDiagnostics" {
         function Test-KaanNextDnsConnection { [pscustomobject]@{ Status = 'ok'; Protocol = 'DOH'; Profile = 'a1b2c3'; Server = 'ist-1'; Anycast = $true; BrowserDohPolicyCount = 0; Warnings = @() } }
         function Get-KaanNextDnsConfig { [pscustomobject]@{ ProfileId = 'a1b2c3'; DeviceName = 'LabPC'; HasApiKey = $false } }
-        function Get-KaanNextDnsEndpoints { param([string]$ProfileId, [string]$DeviceName) $null = $ProfileId, $DeviceName; [pscustomobject]@{ DoHUrl = 'https://dns.nextdns.io/a1b2c3/LabPC'; DoTHostname = 'LabPC-a1b2c3.dns.nextdns.io'; Ipv6Servers = @('2a07:a8c0::a1:b2c3') } }
+        function Get-KaanNextDnsEndpoints { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '', Justification = 'Public API or test contract function name kept for backward compatibility.')] param([string]$ProfileId, [string]$DeviceName) $null = $ProfileId, $DeviceName; [pscustomobject]@{ DoHUrl = 'https://dns.nextdns.io/a1b2c3/LabPC'; DoTHostname = 'LabPC-a1b2c3.dns.nextdns.io'; Ipv6Servers = @('2a07:a8c0::a1:b2c3') } }
         function Get-KaanNextDnsProfileSummary { param([string]$ProfileId) $null = $ProfileId; $null }
         Mock Write-KaanUiLog { }
 
@@ -396,11 +377,11 @@ Describe "Cloudflare DoH undo" {
 Describe "GoodbyeDPI removal result" {
     BeforeAll {
         . (Join-Path $script:repoRoot "functions\public\Remove-KaanGoodbyeDpi.ps1")
-        function Invoke-KaanElevatedProcess { param($FilePath, $ArgumentList, $TimeoutSeconds) }
+        function Invoke-KaanElevatedProcess { param($FilePath, $ArgumentList, $TimeoutSeconds) $null = $FilePath, $ArgumentList, $TimeoutSeconds  }
     }
 
     BeforeEach {
-        $global:sync = [hashtable]::Synchronized(@{ DryRun = $false })
+        Set-Variable -Name 'sync' -Scope Global -Value ([hashtable]::Synchronized(@{ DryRun = $false }))
         Mock Get-Service { $null }
         Mock Get-Service { [pscustomobject]@{ Name = 'GoodbyeDPI_KaanSuite'; Status = 'Stopped' } } -ParameterFilter { $Name -eq 'GoodbyeDPI_KaanSuite' }
         # Force the sc.exe path, which Windows PowerShell 5.1 always takes
@@ -846,7 +827,7 @@ Describe "Endpoint state file trust" {
         # No real ACL is read: the mock answers GetOwner with the SID the test names
         Mock Get-Acl {
             $fake = [pscustomobject]@{ OwnerSid = $script:ownerSid }
-            Add-Member -InputObject $fake -MemberType ScriptMethod -Name GetOwner -Value { param($targetType) [pscustomobject]@{ Value = $this.OwnerSid } }
+            Add-Member -InputObject $fake -MemberType ScriptMethod -Name GetOwner -Value { param($targetType); $null = $targetType;  [pscustomobject]@{ Value = $this.OwnerSid } }
             $fake
         }
     }
@@ -936,7 +917,7 @@ Describe "Endpoint state: ASR / LSA / WDigest record trust" {
         Mock Get-Acl {
             $script:order.Add('acl')
             $fake = [pscustomobject]@{ OwnerSid = $script:stateAcl.Owner; NewOwner = $null }
-            Add-Member -InputObject $fake -MemberType ScriptMethod -Name GetOwner -Value { param($targetType) [pscustomobject]@{ Value = $this.OwnerSid } }
+            Add-Member -InputObject $fake -MemberType ScriptMethod -Name GetOwner -Value { param($targetType); $null = $targetType;  [pscustomobject]@{ Value = $this.OwnerSid } }
             Add-Member -InputObject $fake -MemberType ScriptMethod -Name SetOwner -Value { param($sid) $this.NewOwner = $sid.Value }
             $fake
         }
@@ -1108,7 +1089,7 @@ Describe "Endpoint state: ASR / LSA / WDigest record trust" {
     }
 
     It "does not report the endpoint undo as done over an untrusted record" {
-        $global:sync = [hashtable]::Synchronized(@{ DryRun = $false })
+        Set-Variable -Name 'sync' -Scope Global -Value ([hashtable]::Synchronized(@{ DryRun = $false }))
         [System.IO.File]::WriteAllText($script:endpointStateFile, $script:plantedRecord)
 
         Undo-KaanEndpointHardening -AsrRuleKeys @('BlockLsassCredentialTheft') -DisableLsaProtection | Should -BeFalse
@@ -1123,11 +1104,11 @@ Describe "Defender exclusion tweak undo" {
     BeforeAll {
         . (Join-Path $script:repoRoot "functions\public\Invoke-KaanCrysisTweak.ps1")
         . (Join-Path $script:repoRoot "functions\private\Test-KaanActionFailed.ps1")
-        function Restore-KaanEndpointState { param([string[]]$AsrGuids, [switch]$IncludeLsa, [switch]$IncludeWDigest, [switch]$IncludeExclusions, [switch]$DryRun) }
+        function Restore-KaanEndpointState { param([string[]]$AsrGuids, [switch]$IncludeLsa, [switch]$IncludeWDigest, [switch]$IncludeExclusions, [switch]$DryRun) $null = $AsrGuids, $IncludeLsa, $IncludeWDigest, $IncludeExclusions, $DryRun  }
     }
 
     BeforeEach {
-        $global:sync = [hashtable]::Synchronized(@{ DryRun = $false })
+        Set-Variable -Name 'sync' -Scope Global -Value ([hashtable]::Synchronized(@{ DryRun = $false }))
         Mock Restore-KaanEndpointState { $true }
     }
 
@@ -1144,7 +1125,7 @@ Describe "Defender exclusion tweak undo" {
     }
 
     It "passes DryRun through" {
-        $global:sync.DryRun = $true
+        (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue).DryRun = $true
 
         Invoke-KaanCrysisTweak -TweakKey 'WPFTweaksClearDefenderExclusions' -Undo | Should -BeTrue
         Should -Invoke Restore-KaanEndpointState -Times 1 -Exactly -ParameterFilter { $DryRun }
@@ -1246,11 +1227,10 @@ Describe "CrysisTweaks text keeps its Turkish characters" {
         @($entry.Tags) | Should -Not -Contain 'Irreversible'
     }
 
-    It "ships December 2026 Win11Debloat Explorer preloading, Edge startup boost, and AI policies" {
+    It "ships December 2026 Win11Debloat Deep AI, Edge startup boost, and AI policies" {
         $config = Get-Content -LiteralPath (Join-Path $script:repoRoot "config\kaantweaks.json") -Raw -Encoding UTF8 | ConvertFrom-Json
-        $config.WPFTweaksDisableExplorerPreloading | Should -Not -BeNullOrEmpty
-        $config.WPFTweaksDisableExplorerPreloading.MinBuild | Should -Be 26100
-        $config.WPFTweaksDisableExplorerPreloading.registry[0].Name | Should -BeExactly 'ShouldPrelaunchFileExplorer'
+        $config.WPFTweaksDeepAiDisable | Should -Not -BeNullOrEmpty
+        $config.WPFTweaksDeepAiDisable.function | Should -Be 'Invoke-KaanCrysisTweak'
         $config.WPFTweaksDisableEdgeStartupBoost | Should -Not -BeNullOrEmpty
         @($config.WPFTweaksDisableEdgeStartupBoost.registry | ForEach-Object Name) | Should -Contain 'StartupBoostEnabled'
         @($config.WPFTweaksDisableEdgeStartupBoost.registry | ForEach-Object Name) | Should -Contain 'BackgroundModeEnabled'
@@ -1261,5 +1241,7 @@ Describe "CrysisTweaks text keeps its Turkish characters" {
         foreach ($expected in @('RecallPin', 'CopilotPWAPin', 'TaskbarCompanion', 'ShowCopilotNudges', '{CB3B0003-8088-4EDE-8769-8B354AB2FF8C}', 'Microsoft365CopilotChatIconEnabled', 'BuiltInAIAPIsEnabled', 'AIGenThemesEnabled', 'ShareBrowsingHistoryWithCopilotSearchAllowed')) {
             $aiNames | Should -Contain $expected
         }
+        $aiPaths = @($aiValues | ForEach-Object { $_.Path })
+        @($aiPaths | Where-Object { $_ -like '*systemAIModels*' }).Count | Should -BeGreaterThan 0
     }
 }

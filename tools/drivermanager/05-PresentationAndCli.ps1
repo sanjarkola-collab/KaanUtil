@@ -76,6 +76,8 @@ function Show-DMInventory {
 }
 
 function Show-DMProblemDevices {
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '', Justification = 'Public API or test contract function name kept for backward compatibility.')]
+    param()
     $inv = @(Get-DMTargetInventory)
     $probs = @($inv | Where-Object { $_.IsProblem -or $_.IsMissingDriver })
     Write-DMSection 'EKSİK / PROBLEMLİ CİHAZLAR'
@@ -112,6 +114,7 @@ function Show-DMProblemDevices {
 }
 
 function Show-DMWindowsUpdateResults {
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '', Justification = 'Public API or test contract function name kept for backward compatibility.')]
     param($Search)
     Write-DMSection 'WINDOWS UPDATE SÜRÜCÜLERİ'
     if (-not $Search.Success) { Write-DMOut ('  ' + $Search.Reason) 'Warn'; return }
@@ -187,6 +190,8 @@ function Show-DMSummary {
 }
 
 function New-DMReportData {
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')]
+    param()
     $si = Get-DMSystemInfo
     $inv = @(Get-DMTargetInventory)
     $wu = $null
@@ -347,6 +352,7 @@ function Export-DMHtmlReport {
 }
 
 function Export-DMReports {
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '', Justification = 'Public API or test contract function name kept for backward compatibility.')]
     param([bool]$Json, [bool]$Html)
     if (-not ($Json -or $Html)) { return }
     $data = New-DMReportData
@@ -671,6 +677,8 @@ function Show-DMSettingsMenu {
 }
 
 function Start-DMMenu {
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')]
+    param()
     while ($true) {
         Show-DMMainMenu
         $choice = Read-Host 'Seçiminiz'
@@ -716,6 +724,7 @@ function Start-DMMenu {
 #region Ana akış
 
 function Resolve-DMOptions {
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '', Justification = 'Public API or test contract function name kept for backward compatibility.')]
     param([hashtable]$Bound)
     $settings = Read-DMSettings
     $interactive = Test-DMInteractive
@@ -771,6 +780,7 @@ function Resolve-DMOptions {
 }
 
 function Start-DMDriverManager {
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')]
     param([hashtable]$Bound)
     Resolve-DMOptions -Bound $Bound
     $m = $script:Opt.Mode

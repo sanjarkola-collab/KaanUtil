@@ -8,21 +8,23 @@ BeforeAll {
     $script:repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
     # Undo records go through Test-KaanStateFileUsable and a hardened folder
     . (Join-Path $script:repoRoot "functions\private\Test-KaanStateFileUsable.ps1")
-    function Test-KaanTrustedStateFile { param($Path) $true }
-    function Set-KaanSecureDirectory { param($Path, $Component, [switch]$DryRun) $null = New-Item -ItemType Directory -Path $Path -Force; $true }
+    function Test-KaanTrustedStateFile { param($Path); $null = $Path;  $true }
+    function Set-KaanSecureDirectory { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')] param($Path, $Component, [switch]$DryRun); $null = $Component, $DryRun;  $null = New-Item -ItemType Directory -Path $Path -Force; $true }
     . (Join-Path $script:repoRoot "functions\public\Invoke-KaanRansomwareShield.ps1")
     . (Join-Path $script:repoRoot "functions\public\Undo-KaanRansomwareShield.ps1")
     . (Join-Path $script:repoRoot "functions\public\Invoke-KaanLolbasShield.ps1")
     . (Join-Path $script:repoRoot "functions\public\Undo-KaanLolbasShield.ps1")
-    function Write-KaanUiLog { param($Level, $Component, $Message) }
-    function Get-KaanTrustedToolRoots { param([switch]$IncludeUserData) }
-    function Get-MpPreference { [CmdletBinding()] param() }
+    function Write-KaanUiLog { param($Level, $Component, $Message) $null = $Level, $Component, $Message  }
+    function Get-KaanTrustedToolRoots { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '', Justification = 'Public API or test contract function name kept for backward compatibility.')] param([switch]$IncludeUserData) $null = $IncludeUserData  }
+    function Get-MpPreference { [CmdletBinding()] [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidOverwritingBuiltInCmdlets', '', Justification = 'Test shim is intentionally mocked by Pester.')] param() }
     function Set-MpPreference {
         [CmdletBinding()]
-        param($EnableControlledFolderAccess, $EnableNetworkProtection, $CloudBlockLevel, $CloudExtendedTimeout, $SubmitSamplesConsent)
+        [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidOverwritingBuiltInCmdlets', '', Justification = 'Test shim is intentionally mocked by Pester.')]
+        [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')]
+        param($EnableControlledFolderAccess, $EnableNetworkProtection, $CloudBlockLevel, $CloudExtendedTimeout, $SubmitSamplesConsent) $null = $EnableControlledFolderAccess, $EnableNetworkProtection, $CloudBlockLevel, $CloudExtendedTimeout, $SubmitSamplesConsent
     }
-    function Add-MpPreference { [CmdletBinding()] param([string[]]$ControlledFolderAccessAllowedApplications) }
-    function Remove-MpPreference { [CmdletBinding()] param([string[]]$ControlledFolderAccessAllowedApplications) }
+    function Add-MpPreference { [CmdletBinding()] [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidOverwritingBuiltInCmdlets', '', Justification = 'Test shim is intentionally mocked by Pester.')] param([string[]]$ControlledFolderAccessAllowedApplications) $null = $ControlledFolderAccessAllowedApplications  }
+    function Remove-MpPreference { [CmdletBinding()] [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidOverwritingBuiltInCmdlets', '', Justification = 'Test shim is intentionally mocked by Pester.')] [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')] param([string[]]$ControlledFolderAccessAllowedApplications) $null = $ControlledFolderAccessAllowedApplications  }
 }
 
 Describe "Invoke-KaanRansomwareShield and Undo-KaanRansomwareShield" {

@@ -11,14 +11,14 @@ BeforeAll {
     . (Join-Path $script:repoRoot "functions\public\Invoke-WPFButton.ps1")
     . (Join-Path $script:repoRoot "functions\private\Test-KaanDryRunBlocked.ps1")
 
-    function Step-WinUtilJob { param([string]$Status, [int]$Percent, [string]$State, [string]$Overlay, [switch]$Hide) }
-    function Write-WinUtilLog { param($Message, $Level, $Component) }
-    function Write-WinUtilErrorRecord { param($ErrorRecord, $Component, $Context) }
-    function Show-WinUtilMessage { param($Message, $Title, $Button, $Icon) }
-    function Start-WinUtilJob { param([string]$Name, [scriptblock]$ScriptBlock, [hashtable]$Parameters) }
+    function Step-WinUtilJob { param([string]$Status, [int]$Percent, [string]$State, [string]$Overlay, [switch]$Hide) $null = $Status, $Percent, $State, $Overlay, $Hide  }
+    function Write-WinUtilLog { param($Message, $Level, $Component) $null = $Message, $Level, $Component  }
+    function Write-WinUtilErrorRecord { param($ErrorRecord, $Component, $Context) $null = $ErrorRecord, $Component, $Context  }
+    function Show-WinUtilMessage { param($Message, $Title, $Button, $Icon) $null = $Message, $Title, $Button, $Icon  }
+    function Start-WinUtilJob { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')] param([string]$Name, [scriptblock]$ScriptBlock, [hashtable]$Parameters) $null = $Name, $ScriptBlock, $Parameters  }
     function Invoke-WPFSystemRepair { }
     function Get-KaanBackupRoot { 'C:\KaanTestBackups' }
-    function Set-KaanSecureDirectory { param($Path, $Component, [switch]$DryRun) $true }
+    function Set-KaanSecureDirectory { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')] param($Path, $Component, [switch]$DryRun); $null = $Path, $Component, $DryRun;  $true }
     # Found before reg.exe on PATH; records the export and answers with the exit code the test sets
     function reg.exe {
         $script:calls.Add("reg export $($args[1])")

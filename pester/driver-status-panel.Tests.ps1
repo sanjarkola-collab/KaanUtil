@@ -7,9 +7,9 @@ BeforeAll {
     $script:repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
     . (Join-Path $script:repoRoot "functions\public\Update-KaanDriverStatusPanel.ps1")
 
-    function Invoke-WPFUIThread { param([scriptblock]$ScriptBlock, [hashtable]$Parameters = @{}, [switch]$Async, [switch]$PassThru) }
-    function Invoke-WPFRunspace { param($ScriptBlock, $ArgumentList, $ParameterList) }
-    function Write-KaanUiLog { param($Level, $Component, $Message) }
+    function Invoke-WPFUIThread { param([scriptblock]$ScriptBlock, [hashtable]$Parameters = @{}, [switch]$Async, [switch]$PassThru) $null = $ScriptBlock, $Parameters, $Async, $PassThru  }
+    function Invoke-WPFRunspace { param($ScriptBlock, $ArgumentList, $ParameterList) $null = $ScriptBlock, $ArgumentList, $ParameterList  }
+    function Write-KaanUiLog { param($Level, $Component, $Message) $null = $Level, $Component, $Message  }
 
     function script:New-KaanTestDevice {
         param([string]$Name, [int]$Problem, [string]$Class = 'System')

@@ -16,24 +16,24 @@ BeforeAll {
     . (Join-Path $script:repoRoot "functions\public\Restore-KaanTimerResolutionBcd.ps1")
 
     # Stubs for everything the undo chain calls; each test mocks what it inspects
-    function Write-KaanUiLog { param($Level, $Component, $Message) }
-    function Show-KaanBanner { param($SubTitle) }
-    function Restore-KaanCpuParking { param($BackupPath, [switch]$DryRun) $true }
-    function Unregister-KaanVpnGuard { param([switch]$DryRun) $true }
-    function Remove-KaanGoodbyeDpi { param([switch]$KeepBinaries, [switch]$DryRun) $true }
-    function Undo-KaanTweak { param($TweakId, [switch]$DryRun) $true }
-    function Undo-KaanAiDebloat { param([switch]$DryRun) $true }
-    function Undo-KaanEndpointHardening { param([string[]]$AsrRuleKeys, [switch]$DisableLsaProtection, [switch]$DryRun) $true }
-    function Set-KaanHostsShield { param($Variant, [switch]$Undo, [switch]$DryRun) $true }
-    function Restore-KaanDnsState { param($StatePath, [switch]$DryRun) $true }
-    function Restore-KaanTimerResolutionBcd { param([switch]$DryRun) $true }
-    function Set-KaanTcpGlobalTuning { param([switch]$Undo, [switch]$DryRun, $StatePath) $true }
-    function Set-KaanNicLatencyTuning { param([switch]$Undo, [switch]$DryRun, $StatePath) $true }
-    function Undo-KaanGamingLatency { param([switch]$DryRun) $true }
-    function Optimize-KaanNetworkLatency { param([switch]$Undo, [switch]$DryRun) $true }
-    function Invoke-KaanCanarySentry { param([switch]$DeployDecoys, [switch]$Decommission, [switch]$Status, [switch]$DryRun) $true }
-    function Set-KaanSecureDirectory { param($Path, $Component, [switch]$DryRun) $true }
-    function Test-KaanTrustedStateFile { param($Path) $true }
+    function Write-KaanUiLog { param($Level, $Component, $Message) $null = $Level, $Component, $Message  }
+    function Show-KaanBanner { param($SubTitle) $null = $SubTitle  }
+    function Restore-KaanCpuParking { param($BackupPath, [switch]$DryRun); $null = $BackupPath, $DryRun;  $true }
+    function Unregister-KaanVpnGuard { param([switch]$DryRun); $null = $DryRun;  $true }
+    function Remove-KaanGoodbyeDpi { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')] param([switch]$KeepBinaries, [switch]$DryRun); $null = $KeepBinaries, $DryRun;  $true }
+    function Undo-KaanTweak { param($TweakId, [switch]$DryRun); $null = $TweakId, $DryRun;  $true }
+    function Undo-KaanAiDebloat { param([switch]$DryRun); $null = $DryRun;  $true }
+    function Undo-KaanEndpointHardening { param([string[]]$AsrRuleKeys, [switch]$DisableLsaProtection, [switch]$DryRun); $null = $AsrRuleKeys, $DisableLsaProtection, $DryRun;  $true }
+    function Set-KaanHostsShield { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')] param($Variant, [switch]$Undo, [switch]$DryRun); $null = $Variant, $Undo, $DryRun;  $true }
+    function Restore-KaanDnsState { param($StatePath, [switch]$DryRun); $null = $StatePath, $DryRun;  $true }
+    function Restore-KaanTimerResolutionBcd { param([switch]$DryRun); $null = $DryRun;  $true }
+    function Set-KaanTcpGlobalTuning { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')] param([switch]$Undo, [switch]$DryRun, $StatePath); $null = $Undo, $DryRun, $StatePath;  $true }
+    function Set-KaanNicLatencyTuning { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')] param([switch]$Undo, [switch]$DryRun, $StatePath); $null = $Undo, $DryRun, $StatePath;  $true }
+    function Undo-KaanGamingLatency { param([switch]$DryRun); $null = $DryRun;  $true }
+    function Optimize-KaanNetworkLatency { param([switch]$Undo, [switch]$DryRun); $null = $Undo, $DryRun;  $true }
+    function Invoke-KaanCanarySentry { param([switch]$DeployDecoys, [switch]$Decommission, [switch]$Status, [switch]$DryRun); $null = $DeployDecoys, $Decommission, $Status, $DryRun;  $true }
+    function Set-KaanSecureDirectory { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')] param($Path, $Component, [switch]$DryRun); $null = $Path, $Component, $DryRun;  $true }
+    function Test-KaanTrustedStateFile { param($Path); $null = $Path;  $true }
 
     # Fake powercfg: answers from $script:Power and records every call
     $script:balancedGuid = '381b4222-f694-41f0-9685-ff5bb260df2e'

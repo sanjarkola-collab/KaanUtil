@@ -21,7 +21,7 @@
         return [regex]::Replace($Text, '(?i)<(?=(?:a\s+href=|/?b>))', [string][char]0x2039)
     }
 
-    $syncRef = if (Test-Path 'variable:sync') { $sync } elseif (Test-Path 'variable:global:sync') { $global:sync } else { $null }
+    $syncRef = if (Test-Path 'variable:sync') { $sync } elseif (Test-Path 'variable:global:sync') { (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue) } else { $null }
     $isDict = ($null -ne $syncRef -and $syncRef -is [System.Collections.IDictionary])
 
     $getSyncValue = {

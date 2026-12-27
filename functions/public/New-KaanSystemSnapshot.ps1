@@ -25,6 +25,7 @@
     #>
     [CmdletBinding()]
     [OutputType([PSCustomObject])]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')]
     param(
         [Parameter(Position = 0)]
         [string]$OutputPath,

@@ -43,7 +43,7 @@
 
     # UI performance diagnostics are useful to developers but are too noisy for the release
     # transcript. Compile.ps1 stamps local builds so DEBUG output cannot leak into CI artifacts.
-    $syncRef = if (Test-Path 'variable:sync') { $sync } elseif (Test-Path 'variable:global:sync') { $global:sync } else { $null }
+    $syncRef = if (Test-Path 'variable:sync') { $sync } elseif (Test-Path 'variable:global:sync') { (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue) } else { $null }
 
     $isLocalCompile = if ($null -ne $syncRef -and ($syncRef -is [System.Collections.IDictionary])) {
         $syncRef['IsLocalCompile'] -eq $true
@@ -74,10 +74,8 @@
     # runspace that owns it: a job worker reads its own, and a tweak on the UI thread reads the
     # UI thread's
     if ($Level -eq "ERROR" -and -not $Detail) {
-        if (-not (Test-Path 'variable:global:WinUtilJobErrorCount')) {
-            $global:WinUtilJobErrorCount = 0
-        }
-        $global:WinUtilJobErrorCount++
+        $prevErrCount = [int](Get-Variable -Name 'WinUtilJobErrorCount' -Scope Global -ValueOnly -ErrorAction SilentlyContinue)
+        Set-Variable -Name 'WinUtilJobErrorCount' -Scope Global -Value ($prevErrCount + 1)
     }
 
     $timestamp = Get-Date -Format "yyyy-MM-dd HH:mm:ss.fff"

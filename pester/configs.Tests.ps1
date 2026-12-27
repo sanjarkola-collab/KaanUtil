@@ -78,6 +78,7 @@ function script:Test-WinUtilHasNonEmptyProperty {
 }
 
 function script:Get-WinUtilMissingRequiredFields {
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '', Justification = 'Public API or test contract function name kept for backward compatibility.')]
     param(
         [Parameter(Mandatory)]
         [string]$EntryName,
@@ -97,6 +98,8 @@ function script:Get-WinUtilMissingRequiredFields {
 }
 
 function script:Get-WinUtilTopLevelFunctionNames {
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '', Justification = 'Public API or test contract function name kept for backward compatibility.')]
+    param()
     Get-ChildItem -Path $script:functionRoot -Filter *.ps1 -Recurse | ForEach-Object {
         $tokens = $null
         $syntaxErrors = $null
@@ -112,6 +115,8 @@ function script:Get-WinUtilTopLevelFunctionNames {
 }
 
 function script:Get-WinUtilButtonSwitchNames {
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '', Justification = 'Public API or test contract function name kept for backward compatibility.')]
+    param()
     $buttonSource = Get-Content -Path $script:buttonScriptPath -Raw
     [regex]::Matches($buttonSource, '"(WPF[A-Za-z0-9_]+)"\s*\{') |
         ForEach-Object { $_.Groups[1].Value } |

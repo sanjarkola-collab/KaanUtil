@@ -115,6 +115,7 @@ function Stop-WinUtilActiveWork {
         .PARAMETER TimeoutSeconds
             How long to wait before giving up on it.
     #>
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')]
     param(
         [int]$TimeoutSeconds = 15,
 

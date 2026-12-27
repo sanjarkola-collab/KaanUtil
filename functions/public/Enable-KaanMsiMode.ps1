@@ -6,6 +6,7 @@
         Kayıt defteri yedeği alarak PCI aygıtlarının Interrupt Management özelliklerini MSI moduna geçirir.
     #>
     [CmdletBinding()]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseOutputTypeCorrectly', '', Justification = 'Return type includes dynamic/nullable/composite PowerShell values.')]
     param(
         [string[]]$Categories = @('GPU', 'Network'),
         [string[]]$DeviceIds,

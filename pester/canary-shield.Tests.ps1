@@ -8,16 +8,18 @@ BeforeAll {
     . (Join-Path $script:repoRoot "functions\public\Invoke-KaanCanaryShield.ps1")
     . (Join-Path $script:repoRoot "functions\public\Undo-KaanCanaryShield.ps1")
 
-    function Write-KaanUiLog { param($Level, $Component, $Message) }
-    function Invoke-KaanCanarySentry { param([switch]$DeployDecoys, [switch]$Decommission, [switch]$Status, [switch]$DryRun) $true }
-    function Get-NetFirewallRule { param($Name) }
+    function Write-KaanUiLog { param($Level, $Component, $Message) $null = $Level, $Component, $Message  }
+    function Invoke-KaanCanarySentry { param([switch]$DeployDecoys, [switch]$Decommission, [switch]$Status, [switch]$DryRun); $null = $DeployDecoys, $Decommission, $Status, $DryRun;  $true }
+    function Get-NetFirewallRule { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidOverwritingBuiltInCmdlets', '', Justification = 'Test shim is intentionally mocked by Pester.')] param($Name) $null = $Name  }
     function New-NetFirewallRule {
+        [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidOverwritingBuiltInCmdlets', '', Justification = 'Test shim is intentionally mocked by Pester.')]
+        [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')]
         param(
             $Name, $DisplayName, $Description, $Direction, $Action, $Enabled, $RemoteAddress,
             [Parameter(ValueFromRemainingArguments = $true)]$rest
-        )
+        ) $null = $Name, $DisplayName, $Description, $Direction, $Action, $Enabled, $RemoteAddress, $rest
     }
-    function Remove-NetFirewallRule { param($Name) }
+    function Remove-NetFirewallRule { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidOverwritingBuiltInCmdlets', '', Justification = 'Test shim is intentionally mocked by Pester.')] [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')] param($Name) $null = $Name  }
 }
 
 Describe "Canary Shield and Honeytoken Decoy Plan" {

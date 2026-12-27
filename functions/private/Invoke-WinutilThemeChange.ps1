@@ -31,6 +31,7 @@
         .PARAMETER currentTheme
             The name of the theme to be applied. Common values are "Light", "Dark", or "shared".
         #>
+        [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')]
         param (
             [string]$currentTheme
         )
@@ -54,6 +55,7 @@
             .PARAMETER Type
                 The type of the resource, such as "ColorBrush", "CornerRadius", "GridLength", or "FontFamily".
             #>
+            [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')]
             param($Name, $Value, $Type)
             try {
                 # Set the resource property based on its type

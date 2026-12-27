@@ -13,8 +13,8 @@ BeforeAll {
     . (Join-Path $script:functionRoot "private\Update-WinUtilSelections.ps1")
     . (Join-Path $script:functionRoot "public\Invoke-WPFImpex.ps1")
 
-    function Write-WinUtilLog { param($Level, $Component, $Message, [switch]$Detail) }
-    function Show-WinUtilMessage { param($Message, $Title, $Button, $Icon) return "OK" }
+    function Write-WinUtilLog { param($Level, $Component, $Message, [switch]$Detail) $null = $Level, $Component, $Message, $Detail  }
+    function Show-WinUtilMessage { param($Message, $Title, $Button, $Icon); $null = $Message, $Title, $Button, $Icon;  return "OK" }
 }
 
 Describe "WPF XAML Virtualization (inputXML.xaml)" {
@@ -65,7 +65,7 @@ Describe "Headless CLI Parameters and Aliases" {
 
 Describe "Configuration Impex Headless Pipeline" {
     BeforeEach {
-        $global:sync = [hashtable]::Synchronized(@{
+        Set-Variable -Name 'sync' -Scope Global -Value ([hashtable]::Synchronized(@{
             selectedTweaks        = [System.Collections.Generic.List[string]]::new()
             selectedApps          = [System.Collections.Generic.List[string]]::new()
             selectedToggles       = [System.Collections.Generic.List[string]]::new()
@@ -82,7 +82,7 @@ Describe "Configuration Impex Headless Pipeline" {
                 crysistweaks          = [pscustomobject]@{ "WPFCrysisNextDnsDoH" = @{} }
                 crysisconfig          = [pscustomobject]@{}
             }
-        })
+        }))
     }
 
     It "exports selected configurations to a valid JSON array" {

@@ -11,10 +11,11 @@ BeforeAll {
         . (Join-Path $script:repoRoot "functions\public\Invoke-WPFRunspace.ps1")
     function Write-WinUtilLog { }
     function Start-WinUtilJob {
-        param([string]$Name, [scriptblock]$ScriptBlock, [hashtable]$Parameters, [string]$Description, [switch]$DisableAppList)
+        [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')]
+        param([string]$Name, [scriptblock]$ScriptBlock, [hashtable]$Parameters, [string]$Description, [switch]$DisableAppList) $null = $Name, $ScriptBlock, $Parameters, $Description, $DisableAppList
     }
     function Show-WinUtilMessage {
-        param($Message, $Title, $Button, $Icon)
+        param($Message, $Title, $Button, $Icon) $null = $Message, $Title, $Button, $Icon
     }
     . (Join-Path $script:repoRoot "functions\public\Invoke-WPFFeatureInstall.ps1")
     . (Join-Path $script:repoRoot "functions\public\Invoke-WPFAppxRemoval.ps1")
@@ -80,7 +81,7 @@ Describe "Invoke-WPFRunspace behavior" {
         $poolInitializationEntered = [System.Threading.ManualResetEventSlim]::new($false)
         $caller = [powershell]::Create()
         [void]$caller.AddScript({
-            param($SharedSync, $RepoRoot, $PoolLock, $LockRequested, $PoolInitializationEntered)
+            param($SharedSync, $RepoRoot, $PoolLock, $LockRequested, $PoolInitializationEntered); $null = $PoolLock, $LockRequested, $PoolInitializationEntered;
 
             $script:sync = $SharedSync
             function Write-WinUtilLog { }

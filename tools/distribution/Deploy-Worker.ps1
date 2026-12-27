@@ -126,6 +126,8 @@ function Invoke-KaanWrangler {
 }
 
 function New-KaanAccessKey {
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')]
+    param()
     <#
     .SYNOPSIS
         URL'de kullanilabilen 43 karakterlik rastgele anahtar (256 bit, base64url).

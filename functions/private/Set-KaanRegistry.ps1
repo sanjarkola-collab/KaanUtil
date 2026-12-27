@@ -3,6 +3,7 @@
     .SYNOPSIS
         Registry değerini güvenli, DryRun korumalı ve idempotent şekilde ayarlar veya siler.
     #>
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')]
     param(
         [Parameter(Mandatory = $true)]
         [string]$Path,

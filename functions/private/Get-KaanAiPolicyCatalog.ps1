@@ -116,6 +116,8 @@
         # 4. AI Voice Clarity / Windows Studio Effects
         $values.Add(@{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsAI';     Name = 'DisableVoiceClarity';   Type = 'DWord'; Value = 1 })
         $values.Add(@{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsAI';     Name = 'DisableStudioEffects';  Type = 'DWord'; Value = 1 })
+        # 5. System AI Models Capability Access (24H2/25H2 — MIT zoicware/RemoveWindowsAI)
+        $values.Add(@{ Path = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\systemAIModels'; Name = 'Value'; Type = 'String'; Value = 'Deny' })
 
         if ($Section -in @('DeepAiExtended', 'All')) {
             # Extended batch-only keys (owned individually by WPFTweaksDisableSearchDynamicContent & WPFTweaksTelemetry in UI)
@@ -168,6 +170,8 @@ function Get-KaanAiScheduledTaskPaths {
     #>
     [CmdletBinding()]
     [OutputType([string[]])]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseOutputTypeCorrectly', '', Justification = 'Return type includes dynamic/nullable/composite PowerShell values.')]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '', Justification = 'Public API or test contract function name kept for backward compatibility.')]
     param()
 
     return @(

@@ -22,15 +22,15 @@ BeforeAll {
     . (Join-Path $script:functionRoot "public\Invoke-WPFImpex.ps1")
 
     # Stubs so the mocks below have something to replace; the real ones live in other files
-    function Write-WinUtilLog { param($Level, $Component, $Message, [switch]$Detail) }
-    function Write-WinUtilTimingSummary { param($Scope, $TotalMilliseconds) }
-    function Clear-WinUtilActiveJob { param([string]$Token) $sync.ActiveJobToken = $null; $sync.ActiveJob = $null; return $true }
+    function Write-WinUtilLog { param($Level, $Component, $Message, [switch]$Detail) $null = $Level, $Component, $Message, $Detail  }
+    function Write-WinUtilTimingSummary { param($Scope, $TotalMilliseconds) $null = $Scope, $TotalMilliseconds  }
+    function Clear-WinUtilActiveJob { param([string]$Token); $null = $Token;  $sync.ActiveJobToken = $null; $sync.ActiveJob = $null; return $true }
     # A timed out step stops its worker before the next one starts, so the run needs both of these
-    function Stop-WinUtilActiveWork { param([switch]$NoWait) }
+    function Stop-WinUtilActiveWork { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')] param([switch]$NoWait) $null = $NoWait  }
     function Test-WinUtilActiveWorkRunning { return $false }
-    function Write-WinUtilErrorRecord { param($ErrorRecord, $Component, $Context) }
+    function Write-WinUtilErrorRecord { param($ErrorRecord, $Component, $Context) $null = $ErrorRecord, $Component, $Context  }
     function Invoke-WPFtweaksbutton { }
-    function Invoke-WPFToggleSelections { }
+    function Invoke-WPFToggleSelections { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '', Justification = 'Public API or test contract function name kept for backward compatibility.')] param() }
     function Invoke-WPFFeatureInstall { }
     function Invoke-WPFInstall { }
     function Invoke-WPFAppxRemoval { }
@@ -230,7 +230,7 @@ exit 23
 
 Describe "Headless config import" {
     BeforeEach {
-        $global:sync = [hashtable]::Synchronized(@{})
+        Set-Variable -Name 'sync' -Scope Global -Value ([hashtable]::Synchronized(@{}))
     }
 
     It "throws when a requested config cannot be loaded" {
@@ -246,7 +246,7 @@ Describe "Invoke-WinUtilAutoRun" {
     }
 
     BeforeEach {
-        $global:sync = [hashtable]::Synchronized(@{})
+        Set-Variable -Name 'sync' -Scope Global -Value ([hashtable]::Synchronized(@{}))
         $sync.selectedTweaks = [System.Collections.Generic.List[string]]::new()
         $sync.selectedToggles = [System.Collections.Generic.List[string]]::new()
         $sync.selectedApps = [System.Collections.Generic.List[string]]::new()
@@ -360,7 +360,7 @@ Describe "Write-WinUtilAutoRunSummary" {
     }
 
     BeforeEach {
-        $global:sync = @{ logPath = "C:\temp\winutil.log" }
+        Set-Variable -Name 'sync' -Scope Global -Value (@{ logPath = "C:\temp\winutil.log" })
         Mock Write-Host { }
     }
 
@@ -406,7 +406,7 @@ Describe "Write-WinUtilAutoRunSummary" {
 
 Describe "Update-WinUtilSelections" {
     BeforeEach {
-        $global:sync = [hashtable]::Synchronized(@{})
+        Set-Variable -Name 'sync' -Scope Global -Value ([hashtable]::Synchronized(@{}))
         foreach ($list in @("selectedApps","selectedTweaks","selectedToggles","selectedFeatures","selectedAppx","selectedCrysisTweaks","selectedCrysisConfigs")) {
             $sync.$list = [System.Collections.Generic.List[string]]::new()
         }

@@ -4,6 +4,7 @@
         Winget otomatik güncelleme zamanlanmış görevini (WAU) sistemden kaldırır.
     #>
     [CmdletBinding()]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseOutputTypeCorrectly', '', Justification = 'Return type includes dynamic/nullable/composite PowerShell values.')]
     param([switch]$DryRun)
 
     $isDryRun = $DryRun -or ($null -ne $sync -and $sync.DryRun -eq $true)

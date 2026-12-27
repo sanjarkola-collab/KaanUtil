@@ -17,6 +17,7 @@
         [string] 1-2 karakterlik buyuk harf monogram. Ad bosSA "?" doner.
     #>
     [CmdletBinding()]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseOutputTypeCorrectly', '', Justification = 'Return type includes dynamic/nullable/composite PowerShell values.')]
     param(
         [AllowNull()]
         [AllowEmptyString()]
@@ -65,6 +66,7 @@ function Get-KaanAppGlyphPalette {
         [string[]] #RRGGBB bicimli renkler.
     #>
     [CmdletBinding()]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseOutputTypeCorrectly', '', Justification = 'Return type includes dynamic/nullable/composite PowerShell values.')]
     param()
     return @(
         '#0E7490',  # teal
@@ -154,6 +156,7 @@ function New-KaanAppGlyph {
         [Windows.Controls.Border] Kart icine dogrudan eklenebilir gorsel oge.
     #>
     [CmdletBinding()]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')]
     param(
         [AllowNull()][AllowEmptyString()][string]$Name,
         [AllowNull()][AllowEmptyString()][string]$Key

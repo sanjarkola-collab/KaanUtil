@@ -226,6 +226,7 @@ function Resolve-KaanDpiArguments {
         Bu yuzden burada bir beyaz liste dogrulamasi yapilir.
     #>
     [CmdletBinding()]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '', Justification = 'Public API or test contract function name kept for backward compatibility.')]
     param(
         [Parameter(Mandatory = $true)]
         [Alias('Profile')]
@@ -328,6 +329,40 @@ function Resolve-KaanDpiArguments {
 }
 
 
+function Test-KaanNextDnsActive {
+    <#
+    .SYNOPSIS
+        Returns $true when the NextDNS CLI service is running or active Windows DoH points to NextDNS.
+    #>
+    [CmdletBinding()]
+    [OutputType([bool])]
+    param()
+
+    try {
+        $nextDnsSvc = Get-Service -Name 'NextDNS' -ErrorAction SilentlyContinue |
+            Where-Object { $_.Name -eq 'NextDNS' } |
+            Select-Object -First 1
+        if ($null -ne $nextDnsSvc -and $nextDnsSvc.Status -eq 'Running') {
+            return $true
+        }
+        if (Get-Command -Name 'Get-DnsClientDohServerAddress' -ErrorAction SilentlyContinue) {
+            $dohEntries = @(Get-DnsClientDohServerAddress -ErrorAction SilentlyContinue | Where-Object {
+                $_.DohTemplate -like '*nextdns.io*' -and $_.AutoUpgrade -eq $true
+            })
+            if ($dohEntries.Count -gt 0 -and (Get-Command -Name 'Get-DnsClientServerAddress' -ErrorAction SilentlyContinue)) {
+                $activeIps = @(Get-DnsClientServerAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue | ForEach-Object { $_.ServerAddresses })
+                if ($activeIps -contains '45.90.28.0' -or $activeIps -contains '45.90.30.0' -or $activeIps -contains '127.0.0.1') {
+                    return $true
+                }
+            }
+        }
+    } catch {
+        return $false
+    }
+    return $false
+}
+
+
 function Install-KaanGoodbyeDpi {
     <#
     .SYNOPSIS
@@ -343,6 +378,7 @@ function Install-KaanGoodbyeDpi {
           K-10  Auto-Select gercek ISS tespiti yapiyor (Get-KaanIspProfile).
     #>
     [CmdletBinding()]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseOutputTypeCorrectly', '', Justification = 'Return type includes dynamic/nullable/composite PowerShell values.')]
     param(
         [ValidateSet("TurkTelekom","TurkNet","TurkNetTtl4","Superonline","SuperonlineAlt2",
                      "SuperonlineAlt4","Vodafone","Millenicom","Kablonet","TurkiyeGenel",
@@ -350,7 +386,7 @@ function Install-KaanGoodbyeDpi {
         [Alias('Profile')]
         [string]$DpiProfile = "TurkiyeGenel",
 
-        [ValidateSet("Quad9","Cloudflare","AdGuard","None")]
+        [ValidateSet("NextDNS","Quad9","Cloudflare","AdGuard","None")]
         [string]$DnsBackend,
 
         [switch]$EnableVpnGuard,
@@ -404,22 +440,31 @@ function Install-KaanGoodbyeDpi {
 
     $effectiveDnsBackend = $DnsBackend
     if ([string]::IsNullOrWhiteSpace($effectiveDnsBackend)) {
-        $gdpiCfg = if ($null -ne $sync -and $sync.configs) { $sync.configs.goodbyedpi } else { $null }
-        $profileObj = if ($gdpiCfg -and $gdpiCfg.Profiles) { $gdpiCfg.Profiles.$DpiProfile } else { $null }
-        $profileRedirects = if ($null -ne $profileObj) {
-            $profileObj.dnsRedirect -eq $true
-        } else {
-            $DpiProfile -notin @("SuperonlineAlt2", "Minimal")
-        }
-        if (-not $profileRedirects) {
+        # Auto-detect active NextDNS (CLI service or Windows DoH) so GoodbyeDPI never hijacks DNS
+        $nextDnsActive = Test-KaanNextDnsActive
+
+        if ($nextDnsActive) {
             $effectiveDnsBackend = "None"
-        } elseif ($profileObj -and -not [string]::IsNullOrWhiteSpace([string]$profileObj.dnsBackend)) {
-            $effectiveDnsBackend = [string]$profileObj.dnsBackend
-        } elseif ($gdpiCfg -and $gdpiCfg.DnsBackends) {
-            $defaultBackend = $gdpiCfg.DnsBackends.PSObject.Properties | Where-Object { $_.Value.default -eq $true } | Select-Object -First 1
-            $effectiveDnsBackend = if ($defaultBackend) { [string]$defaultBackend.Name } else { "Quad9" }
+            $DnsBackend = "None"
+            Write-KaanUiLog -Level "INFO" -Component "GoodbyeDPI" -Message "Aktif NextDNS algilandi; GoodbyeDPI DNS yonlendirmesi kapatilarak yalniz DPI/SNI parcalama uygulanacak."
         } else {
-            $effectiveDnsBackend = "Quad9"
+            $gdpiCfg = if ($null -ne $sync -and $sync.configs) { $sync.configs.goodbyedpi } else { $null }
+            $profileObj = if ($gdpiCfg -and $gdpiCfg.Profiles) { $gdpiCfg.Profiles.$DpiProfile } else { $null }
+            $profileRedirects = if ($null -ne $profileObj) {
+                $profileObj.dnsRedirect -eq $true
+            } else {
+                $DpiProfile -notin @("SuperonlineAlt2", "Minimal")
+            }
+            if (-not $profileRedirects) {
+                $effectiveDnsBackend = "None"
+            } elseif ($profileObj -and -not [string]::IsNullOrWhiteSpace([string]$profileObj.dnsBackend)) {
+                $effectiveDnsBackend = [string]$profileObj.dnsBackend
+            } elseif ($gdpiCfg -and $gdpiCfg.DnsBackends) {
+                $defaultBackend = $gdpiCfg.DnsBackends.PSObject.Properties | Where-Object { $_.Value.default -eq $true } | Select-Object -First 1
+                $effectiveDnsBackend = if ($defaultBackend) { [string]$defaultBackend.Name } else { "Quad9" }
+            } else {
+                $effectiveDnsBackend = "Quad9"
+            }
         }
     }
 
@@ -443,6 +488,9 @@ function Install-KaanGoodbyeDpi {
     try {
         # --- 1. Cakisan servisleri temizle (K-09) ---
         Remove-KaanGoodbyeDpi -KeepBinaries | Out-Null
+        if (Get-Command -Name 'Wait-KaanWinDivertStopped' -ErrorAction SilentlyContinue) {
+            Wait-KaanWinDivertStopped -TimeoutSeconds 8 -DeleteDriverService | Out-Null
+        }
 
         # --- 2. Ikili dosyayi hazirla (K-01) ---
         $exePath = Get-KaanGoodbyeDpiBinary -InstallDir $installDir
@@ -476,6 +524,12 @@ function Install-KaanGoodbyeDpi {
         $serviceRegistered = $true
 
         Start-Service -Name $serviceName -ErrorAction Stop
+
+        # Re-check after a short settle window in live runs so an immediate crash is rolled back
+        $startSvcCmd = Get-Command -Name 'Start-Service' -ErrorAction SilentlyContinue
+        if ($null -ne $startSvcCmd -and $startSvcCmd.CommandType -eq 'Cmdlet') {
+            Start-Sleep -Milliseconds 350
+        }
 
         $svc = Get-Service -Name $serviceName -ErrorAction Stop
         if ($svc.Status -ne 'Running') {

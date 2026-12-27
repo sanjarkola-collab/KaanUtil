@@ -7,13 +7,13 @@ BeforeAll {
     $script:repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
     . (Join-Path $script:repoRoot "functions\public\Update-KaanSecurityHudPanel.ps1")
 
-    function Invoke-WPFUIThread { param([scriptblock]$ScriptBlock, [hashtable]$Parameters = @{}, [switch]$Async, [switch]$PassThru) }
-    function Invoke-WPFRunspace { param($ScriptBlock, $ArgumentList, $ParameterList) }
-    function Write-KaanUiLog { param($Level, $Component, $Message) }
+    function Invoke-WPFUIThread { param([scriptblock]$ScriptBlock, [hashtable]$Parameters = @{}, [switch]$Async, [switch]$PassThru) $null = $ScriptBlock, $Parameters, $Async, $PassThru  }
+    function Invoke-WPFRunspace { param($ScriptBlock, $ArgumentList, $ParameterList) $null = $ScriptBlock, $ArgumentList, $ParameterList  }
+    function Write-KaanUiLog { param($Level, $Component, $Message) $null = $Level, $Component, $Message  }
     function Get-KaanSysmonStatus { }
-    function Get-KaanAsrStatus { param($MaxEvents) }
-    function Invoke-KaanCanarySentry { param([switch]$Status) }
-    function Invoke-KaanDiscordTokenProtector { param([switch]$Status) }
+    function Get-KaanAsrStatus { param($MaxEvents) $null = $MaxEvents  }
+    function Invoke-KaanCanarySentry { param([switch]$Status) $null = $Status  }
+    function Invoke-KaanDiscordTokenProtector { param([switch]$Status) $null = $Status  }
 
     function script:New-KaanTestSnapshot {
         param($Sysmon, $Asr, $Canary, $Token)

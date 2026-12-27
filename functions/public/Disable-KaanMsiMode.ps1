@@ -4,6 +4,7 @@
         GPU, Ağ Kartı veya seçilen PCI aygıtlarında MSI modunu devre dışı bırakır (0 yazar).
     #>
     [CmdletBinding()]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseOutputTypeCorrectly', '', Justification = 'Return type includes dynamic/nullable/composite PowerShell values.')]
     param(
         [string[]]$Categories = @('GPU', 'Network'),
         [string[]]$DeviceIds,

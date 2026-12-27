@@ -32,6 +32,7 @@
                 Step-WinUtilJob -Status "Installing" -Percent 10
             }
     #>
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')]
     param(
         [Parameter(Mandatory)]
         [string]$Name,
@@ -55,7 +56,7 @@
     # A nested job runs inline: the outer already owns the slot and the reporting, so claiming
     # again would refuse it and skip its work. Feature installs arrive twice, from feature.json
     # and from Invoke-WPFFeatureInstall.
-    if ((Test-Path 'variable:global:WinUtilIsJobWorker') -and $global:WinUtilIsJobWorker) {
+    if ((Test-Path 'variable:global:WinUtilIsJobWorker') -and (Get-Variable -Name 'WinUtilIsJobWorker' -Scope Global -ValueOnly -ErrorAction SilentlyContinue)) {
         & $ScriptBlock @Parameters
         return $null
     }
@@ -124,6 +125,7 @@
             ("TimingStartIndex", $timingStartIndex)
         ) -ScriptBlock {
         param($JobName, $JobLabel, $JobBody, $JobParameters, $JobRestoresAppList, $JobToken, $TimingStartIndex)
+        $null = $JobRestoresAppList, $JobToken
 
         # Windows PowerShell 5.1 gives every pipeline on a $Host pool the host's culture, so the
         # pin from start.ps1 never reaches a job: under tr-TR 'X.SUPERONLINE.NET' -match
@@ -134,9 +136,9 @@
 
         # Marks this runspace as the one doing the work, so the errors it logs count against this
         # job and not against whoever asked for it
-        $global:WinUtilIsJobWorker = $true
-        $global:WinUtilJobErrorCount = 0
-        $global:WinUtilJobWarningCount = 0
+        Set-Variable -Name 'WinUtilIsJobWorker' -Scope Global -Value ($true)
+        Set-Variable -Name 'WinUtilJobErrorCount' -Scope Global -Value (0)
+        Set-Variable -Name 'WinUtilJobWarningCount' -Scope Global -Value (0)
 
         $jobClock = [System.Diagnostics.Stopwatch]::StartNew()
         $slotState = @{ Released = $false }
@@ -146,13 +148,13 @@
 
             $jobResult = [pscustomobject]@{
                 Token = $JobToken
-                Errors = $global:WinUtilJobErrorCount
-                Warnings = $global:WinUtilJobWarningCount
+                Errors = (Get-Variable -Name 'WinUtilJobErrorCount' -Scope Global -ValueOnly -ErrorAction SilentlyContinue)
+                Warnings = (Get-Variable -Name 'WinUtilJobWarningCount' -Scope Global -ValueOnly -ErrorAction SilentlyContinue)
             }
 
-            $global:WinUtilIsJobWorker = $false
-            $global:WinUtilJobErrorCount = 0
-            $global:WinUtilJobWarningCount = 0
+            Set-Variable -Name 'WinUtilIsJobWorker' -Scope Global -Value ($false)
+            Set-Variable -Name 'WinUtilJobErrorCount' -Scope Global -Value (0)
+            Set-Variable -Name 'WinUtilJobWarningCount' -Scope Global -Value (0)
 
             $stillOwns = $false
             [System.Threading.Monitor]::Enter($sync.SyncRoot)
@@ -194,7 +196,7 @@
             # Merging them into the output stream is what gets them to the log.
             & $body @JobParameters 2>&1 3>&1 | ForEach-Object {
                 if ($_ -is [System.Management.Automation.WarningRecord]) {
-                    $global:WinUtilJobWarningCount++
+                    Set-Variable -Name 'WinUtilJobWarningCount' -Scope Global -Value ([int](Get-Variable -Name 'WinUtilJobWarningCount' -Scope Global -ValueOnly -ErrorAction SilentlyContinue) + 1)
                     Write-WinUtilLog -Level "WARN" -Component $JobName -Message $_.Message
                 } elseif ($_ -is [System.Management.Automation.ErrorRecord]) {
                     Write-WinUtilErrorRecord -ErrorRecord $_ -Component $JobName -Context "Non-terminating error"
@@ -206,8 +208,8 @@
             # A step can fail without throwing, for example a registry write refused by policy.
             # The counter belongs to this worker runspace, so unrelated UI errors cannot change
             # this job's result while it is running.
-            $newErrors = $global:WinUtilJobErrorCount
-            $newWarnings = $global:WinUtilJobWarningCount
+            $newErrors = (Get-Variable -Name 'WinUtilJobErrorCount' -Scope Global -ValueOnly -ErrorAction SilentlyContinue)
+            $newWarnings = (Get-Variable -Name 'WinUtilJobWarningCount' -Scope Global -ValueOnly -ErrorAction SilentlyContinue)
             & $releaseSlotOnce
             Write-WinUtilTimingSummary -Scope $JobName -TotalMilliseconds $jobClock.ElapsedMilliseconds -StartIndex $TimingStartIndex
 

@@ -4,12 +4,13 @@
         Önerilen KaanUtil paketinin kayıtlı ve desteklenen bölümlerini geri alır.
     #>
     [CmdletBinding()]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseOutputTypeCorrectly', '', Justification = 'Return type includes dynamic/nullable/composite PowerShell values.')]
     param(
         [switch]$DryRun
     )
 
     $syncRef = if (Test-Path 'variable:sync') { $sync }
-               elseif (Test-Path 'variable:global:sync') { $global:sync }
+               elseif (Test-Path 'variable:global:sync') { (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue) }
                else { $null }
 
     $syncDryRun = if ($null -ne $syncRef -and ($syncRef -is [System.Collections.IDictionary])) { $syncRef['DryRun'] } else { $null }

@@ -1,4 +1,6 @@
 ﻿function Start-WinUtilUserInterface {
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')]
+    param()
     <#
         .SYNOPSIS
             Builds the WinUtil window, wires its event handlers and runs it to completion
@@ -431,19 +433,52 @@
         Invoke-WPFPopup -Action "Hide" -Popups @("Settings", "Theme", "FontScaling")
     })
 
-    $sync["Form"].Add_ContentRendered({
-        # WPF native primary work-area / screen dimensions in DIPs (High-DPI safe, avoids loading WinForms on UI startup)
-        $screenWidth = [double][System.Windows.SystemParameters]::PrimaryScreenWidth
-        $screenHeight = [double][System.Windows.SystemParameters]::PrimaryScreenHeight
-        if ($screenWidth -gt 0 -and $screenHeight -gt 0) {
-            $sync.Form.MinWidth = [Math]::Min([double]$sync.Form.MinWidth, $screenWidth)
+    $sync["Form"].Add_StateChanged({
+        if ($null -eq $sync["WPFMainGrid"]) { return }
+        if ($sync["Form"].WindowState -eq [System.Windows.WindowState]::Maximized) {
+            $borderThickness = [System.Windows.SystemParameters]::WindowResizeBorderThickness
+            $sync["WPFMainGrid"].Margin = [System.Windows.Thickness]::new(
+                $borderThickness.Left + 4,
+                $borderThickness.Top + 4,
+                $borderThickness.Right + 4,
+                $borderThickness.Bottom + 4
+            )
+        } else {
+            $sync["WPFMainGrid"].Margin = [System.Windows.Thickness]::new(0)
+        }
+    })
 
-            # Compare with the primary monitor size
-            if ($sync.Form.ActualWidth -gt $screenWidth -or $sync.Form.ActualHeight -gt $screenHeight) {
-                $sync.Form.Left = 0
-                $sync.Form.Top = 0
-                $sync.Form.Width = $screenWidth
-                $sync.Form.Height = $screenHeight
+    $sync["Form"].Add_ContentRendered({
+        # WPF native primary work-area dimensions in DIPs (excludes Windows taskbar, High-DPI safe)
+        $workArea = [System.Windows.SystemParameters]::WorkArea
+        if ($workArea.Width -gt 0 -and $workArea.Height -gt 0) {
+            $sync.Form.MinWidth = [Math]::Min([double]$sync.Form.MinWidth, $workArea.Width)
+            $sync.Form.MinHeight = [Math]::Min([double]$sync.Form.MinHeight, $workArea.Height)
+
+            if ($sync.Form.WindowState -eq [System.Windows.WindowState]::Maximized) {
+                if ($null -ne $sync["WPFMainGrid"]) {
+                    $borderThickness = [System.Windows.SystemParameters]::WindowResizeBorderThickness
+                    $sync["WPFMainGrid"].Margin = [System.Windows.Thickness]::new(
+                        $borderThickness.Left + 4,
+                        $borderThickness.Top + 4,
+                        $borderThickness.Right + 4,
+                        $borderThickness.Bottom + 4
+                    )
+                }
+            } else {
+                if ($sync.Form.ActualWidth -gt $workArea.Width -or $sync.Form.Width -gt $workArea.Width) {
+                    $sync.Form.Width = $workArea.Width
+                    $sync.Form.Left = $workArea.Left
+                }
+                if ($sync.Form.ActualHeight -gt $workArea.Height -or $sync.Form.Height -gt $workArea.Height) {
+                    $sync.Form.Height = $workArea.Height
+                    $sync.Form.Top = $workArea.Top
+                }
+                if ($sync.Form.Left -lt $workArea.Left) { $sync.Form.Left = $workArea.Left }
+                if ($sync.Form.Top -lt $workArea.Top) { $sync.Form.Top = $workArea.Top }
+                if (($sync.Form.Top + $sync.Form.ActualHeight) -gt $workArea.Bottom) {
+                    $sync.Form.Top = [Math]::Max($workArea.Top, $workArea.Bottom - $sync.Form.ActualHeight)
+                }
             }
         }
 
@@ -640,7 +675,7 @@
         $isCompact = $sync.Form.Resources["NavLabelVisibility"] -eq [System.Windows.Visibility]::Collapsed
         if ($compact -ne $isCompact) {
             $sync.Form.Resources["NavLabelVisibility"] = if ($compact) { [System.Windows.Visibility]::Collapsed } else { [System.Windows.Visibility]::Visible }
-            $sync.Form.Resources["NavPaneWidth"] = if ($compact) { [double]60 } else { [double]228 }
+            $sync.Form.Resources["NavPaneWidth"] = if ($compact) { [double]60 } else { [double]212 }
         }
     })
 
@@ -658,6 +693,8 @@
     })
 
     function Register-WinUtilHeaderPopups {
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '', Justification = 'Public API or test contract function name kept for backward compatibility.')]
+    param()
         $sync["ThemeButton"].Add_Click({
             Invoke-WPFPopup -PopupActionTable @{ "Settings" = "Hide"; "Theme" = "Toggle"; "FontScaling" = "Hide" }
         })

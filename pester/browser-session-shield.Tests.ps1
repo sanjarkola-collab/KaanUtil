@@ -6,12 +6,12 @@ BeforeAll {
     $script:repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
     . (Join-Path $script:repoRoot "functions\public\Invoke-KaanBrowserSessionShield.ps1")
     . (Join-Path $script:repoRoot "functions\public\Undo-KaanBrowserSessionShield.ps1")
-    function Write-KaanUiLog { param($Level, $Component, $Message) }
-    function Set-KaanPolicyBundle { param($BundleName, $Values, $Component, [switch]$DryRun) $true }
-    function Restore-KaanPolicyBundle { param($BundleName, $Defaults, $Component, [switch]$DryRun) $true }
+    function Write-KaanUiLog { param($Level, $Component, $Message) $null = $Level, $Component, $Message  }
+    function Set-KaanPolicyBundle { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')] param($BundleName, $Values, $Component, [switch]$DryRun); $null = $BundleName, $Values, $Component, $DryRun;  $true }
+    function Restore-KaanPolicyBundle { param($BundleName, $Defaults, $Component, [switch]$DryRun); $null = $BundleName, $Defaults, $Component, $DryRun;  $true }
     . (Join-Path $script:repoRoot "functions\private\Save-KaanBrowserShortcutArguments.ps1")
-    function Set-KaanSecureDirectory { param($Path, $Component, [switch]$DryRun) $true }
-    function Test-KaanTrustedStateFile { param($Path) $true }
+    function Set-KaanSecureDirectory { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')] param($Path, $Component, [switch]$DryRun); $null = $Path, $Component, $DryRun;  $true }
+    function Test-KaanTrustedStateFile { param($Path); $null = $Path;  $true }
     # The record never goes to the real ProgramData from a test
     $script:shortcutState = Join-Path ([IO.Path]::GetTempPath()) ("kaan-test-{0}.json" -f [guid]::NewGuid().ToString('N'))
     function Get-KaanBrowserShortcutStatePath { $script:shortcutState }
@@ -95,7 +95,7 @@ Describe "Invoke-KaanBrowserSessionShield shortcut audit" {
         $script:shortcut = [pscustomobject]@{ TargetPath = 'C:\Program Files\Google\Chrome\Application\chrome.exe'; Arguments = ''; Saved = 0 }
         $script:shortcut | Add-Member -MemberType ScriptMethod -Name Save -Value { $this.Saved++ }
         $script:fakeShell = [pscustomobject]@{}
-        $script:fakeShell | Add-Member -MemberType ScriptMethod -Name CreateShortcut -Value { param($Path) $script:shortcut }
+        $script:fakeShell | Add-Member -MemberType ScriptMethod -Name CreateShortcut -Value { param($Path); $null = $Path;  $script:shortcut }
         Mock New-Object { $script:fakeShell } -ParameterFilter { $ComObject -eq 'WScript.Shell' }
         Mock Test-Path { $false } -ParameterFilter { $LiteralPath -like '*User Data*' }
         Mock Get-ChildItem { [pscustomobject]@{ FullName = 'C:\Users\u\Desktop\Chrome.lnk'; Name = 'Chrome.lnk' } } -ParameterFilter { $Filter -eq '*.lnk' }
@@ -103,7 +103,7 @@ Describe "Invoke-KaanBrowserSessionShield shortcut audit" {
         Mock Write-KaanUiLog { }
         $script:shortcutState = Join-Path $TestDrive ("browser-shortcuts-{0}.json" -f [guid]::NewGuid().ToString('N'))
         Mock Test-Path { $true } -ParameterFilter { $LiteralPath -like '*.lnk' }
-        $global:sync = [hashtable]::Synchronized(@{ DryRun = $false })
+        Set-Variable -Name 'sync' -Scope Global -Value ([hashtable]::Synchronized(@{ DryRun = $false }))
     }
 
     AfterEach { Remove-Variable -Name sync -Scope Global -ErrorAction SilentlyContinue }

@@ -196,6 +196,7 @@ function Test-DMPendingReboot {
 #region PnP cihaz envanteri ve sınıflandırma
 
 function Get-DMRawDevices {
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '', Justification = 'Public API or test contract function name kept for backward compatibility.')]
     param([switch]$Refresh)
     if ((-not $Refresh) -and $script:Cache.ContainsKey('RawDevices')) { return $script:Cache['RawDevices'] }
     $list = @()
@@ -240,6 +241,7 @@ function Get-DMSignedDriverMap {
 }
 
 function Get-DMDeviceIdLists {
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '', Justification = 'Public API or test contract function name kept for backward compatibility.')]
     param($RawDevice, [string]$InstanceId)
     $hw = New-Object System.Collections.Generic.List[string]
     $cp = New-Object System.Collections.Generic.List[string]

@@ -36,6 +36,7 @@
         Description to display on the taskbar item preview
         Set-WinUtilTaskbarItem -description "This is a description"
     #>
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')]
     param (
         [string]$state,
         [double]$value,

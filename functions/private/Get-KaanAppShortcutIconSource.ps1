@@ -11,6 +11,7 @@
         Extracted icons are cached in $sync to avoid rescanning.
     #>
     [CmdletBinding()]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseOutputTypeCorrectly', '', Justification = 'Return type includes dynamic/nullable/composite PowerShell values.')]
     param(
         [AllowNull()][AllowEmptyString()][string]$Name,
         [AllowNull()][AllowEmptyString()][string]$Key,
@@ -145,7 +146,7 @@
 
         $script:KaanAppShortcutIconIndex = $index
         if ($null -ne (Get-Variable -Name sync -Scope Global -ErrorAction SilentlyContinue).Value) {
-            try { $global:sync[$cacheKey] = $index } catch { Write-Verbose ("AppIcon onbellek yazilamadi: " + $_.Exception.Message) }
+            try { (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue)[$cacheKey] = $index } catch { Write-Verbose ("AppIcon onbellek yazilamadi: " + $_.Exception.Message) }
         }
     }
 

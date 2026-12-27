@@ -46,7 +46,7 @@
             $item = $options[$k]
             $statusMark = if ($item.Enabled) { "[X]" } else { "[ ]" }
             $statusColor = if ($item.Enabled) { "Green" } else { "DarkGray" }
-            
+
             Write-Host "  " -NoNewline
             Write-Host $statusMark -NoNewline -ForegroundColor $statusColor
             Write-Host " [$k] $($item.Name)" -ForegroundColor $(if ($item.Enabled) { "White" } else { "Gray" })
@@ -66,7 +66,7 @@
 
         if ($inputVal -imatch "^(U|uygula|apply)$") {
             Write-Host "`n  Secilen moduller toplu olarak uygulaniyor..." -ForegroundColor Cyan
-            
+
             # SONUC IZLENIR. Onceki surumde asagidaki "basariyla tamamlandi"
             # satiri KOSULSUZ yaziliyordu: dokuz modulun dokuzu da basarisiz
             # donse bile kullanici yesil basari mesaji goruyordu.

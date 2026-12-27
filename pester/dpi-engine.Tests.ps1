@@ -8,22 +8,22 @@ BeforeAll {
     . (Join-Path $script:repoRoot "functions\private\Get-KaanIspProfile.ps1")
     . (Join-Path $script:repoRoot "functions\public\Install-KaanGoodbyeDpi.ps1")
     . (Join-Path $script:repoRoot "functions\private\Get-KaanAssetPath.ps1")
-    function Write-KaanUiLog { param($Level, $Component, $Message) }
-    function Set-KaanSecureDirectory { param([string]$Path, [string]$Component) }
+    function Write-KaanUiLog { param($Level, $Component, $Message) $null = $Level, $Component, $Message  }
+    function Set-KaanSecureDirectory { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')] param([string]$Path, [string]$Component) $null = $Path, $Component  }
     # The hardened staging folder, inside the test drive
     function Get-KaanSecureStagingDirectory {
-        param($Name, [switch]$Unique, $Component)
+        param($Name, [switch]$Unique, $Component); $null = $Name, $Unique, $Component;
         $folder = Join-Path $TestDrive ("staging\" + [guid]::NewGuid().ToString('N'))
         New-Item -ItemType Directory -Path $folder -Force | Out-Null
         $folder
     }
 
     $script:shippedConfig = Get-Content -LiteralPath (Join-Path $script:repoRoot "config\goodbyedpi.json") -Raw -Encoding UTF8 | ConvertFrom-Json
-    $script:previousSync = $global:sync
+    $script:previousSync = (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue)
 
     function script:Set-TestDpiConfig {
         param($Config)
-        $global:sync = [hashtable]::Synchronized(@{ configs = @{ goodbyedpi = $Config }; DryRun = $false })
+        Set-Variable -Name 'sync' -Scope Global -Value ([hashtable]::Synchronized(@{ configs = @{ goodbyedpi = $Config }; DryRun = $false }))
     }
 
     # A config holding one profile, for argument strings the shipped file does not contain
@@ -36,7 +36,7 @@ BeforeAll {
     }
 }
 
-AfterAll { $global:sync = $script:previousSync }
+AfterAll { Set-Variable -Name 'sync' -Scope Global -Value ($script:previousSync) }
 
 Describe "Get-KaanIspProfile" {
     BeforeEach {
@@ -103,7 +103,7 @@ Describe "Resolve-KaanDpiArguments" {
         # The built-in table is used only when $sync.configs.goodbyedpi is missing; it must not
         # silently start a different profile than the one the user picked
         foreach ($property in $script:shippedConfig.Profiles.PSObject.Properties) {
-            $global:sync = $null
+            Set-Variable -Name 'sync' -Scope Global -Value ($null)
             $fallback = Resolve-KaanDpiArguments -Profile $property.Name -DnsBackend 'None'
             $fallback | Should -Be ([string]$property.Value.args) -Because "profile '$($property.Name)' must match config/goodbyedpi.json"
 
@@ -138,7 +138,7 @@ Describe "Get-KaanGoodbyeDpiBinary package source" {
     }
 
     It "installs from the bundled, manifest-verified copy without the network" {
-        $global:sync = [hashtable]::Synchronized(@{ configs = @{ goodbyedpi = $script:shippedConfig }; DryRun = $false; KaanRoot = $script:repoRoot })
+        Set-Variable -Name 'sync' -Scope Global -Value ([hashtable]::Synchronized(@{ configs = @{ goodbyedpi = $script:shippedConfig }; DryRun = $false; KaanRoot = $script:repoRoot }))
 
         $exe = Get-KaanGoodbyeDpiBinary -InstallDir $script:installDir
 
@@ -149,14 +149,14 @@ Describe "Get-KaanGoodbyeDpiBinary package source" {
     }
 
     It "does not try the network in offline mode when there is no local copy" {
-        $global:sync = [hashtable]::Synchronized(@{ configs = @{ goodbyedpi = $script:shippedConfig }; DryRun = $false; KaanRoot = $script:emptyRoot; Offline = $true })
+        Set-Variable -Name 'sync' -Scope Global -Value ([hashtable]::Synchronized(@{ configs = @{ goodbyedpi = $script:shippedConfig }; DryRun = $false; KaanRoot = $script:emptyRoot; Offline = $true }))
 
         Get-KaanGoodbyeDpiBinary -InstallDir $script:installDir -WarningAction SilentlyContinue | Should -BeNullOrEmpty
         Should -Invoke Invoke-WebRequest -Times 0 -Exactly
     }
 
     It "falls back to the release download when there is no local copy" {
-        $global:sync = [hashtable]::Synchronized(@{ configs = @{ goodbyedpi = $script:shippedConfig }; DryRun = $false; KaanRoot = $script:emptyRoot })
+        Set-Variable -Name 'sync' -Scope Global -Value ([hashtable]::Synchronized(@{ configs = @{ goodbyedpi = $script:shippedConfig }; DryRun = $false; KaanRoot = $script:emptyRoot }))
 
         Get-KaanGoodbyeDpiBinary -InstallDir $script:installDir -WarningAction SilentlyContinue | Should -BeNullOrEmpty
         Should -Invoke Invoke-WebRequest -Times 1 -Exactly -ParameterFilter { $Uri -eq $script:shippedConfig.Service.release.url }
@@ -174,7 +174,7 @@ Describe "Get-KaanGoodbyeDpiBinary with a binary already installed" {
             $arch = if ([Environment]::Is64BitOperatingSystem) { 'x86_64' } else { 'x86' }
             [System.IO.Compression.ZipFileExtensions]::ExtractToFile($zip.GetEntry("$arch/goodbyedpi.exe"), (Join-Path $script:installDir 'goodbyedpi.exe'))
         } finally { $zip.Dispose() }
-        $global:sync = [hashtable]::Synchronized(@{ configs = @{ goodbyedpi = $script:shippedConfig }; DryRun = $false; KaanRoot = $script:repoRoot })
+        Set-Variable -Name 'sync' -Scope Global -Value ([hashtable]::Synchronized(@{ configs = @{ goodbyedpi = $script:shippedConfig }; DryRun = $false; KaanRoot = $script:repoRoot }))
         Mock Invoke-WebRequest { throw 'no network in tests' }
     }
 
@@ -207,13 +207,13 @@ Describe "Get-KaanGoodbyeDpiBinary with a binary already installed" {
 Describe "Invoke-KaanZapretDpi -Stop" {
     BeforeAll {
         . (Join-Path $script:repoRoot "functions\public\Invoke-KaanZapretDpi.ps1")
-        function Unregister-KaanVpnGuard { param([switch]$DryRun) }
-        function Remove-KaanGoodbyeDpi { param([switch]$KeepBinaries, [switch]$DryRun) }
-        function Remove-KaanZapretDpi { param([switch]$KeepBinaries, [switch]$DryRun) }
+        function Unregister-KaanVpnGuard { param([switch]$DryRun) $null = $DryRun  }
+        function Remove-KaanGoodbyeDpi { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')] param([switch]$KeepBinaries, [switch]$DryRun) $null = $KeepBinaries, $DryRun  }
+        function Remove-KaanZapretDpi { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')] param([switch]$KeepBinaries, [switch]$DryRun) $null = $KeepBinaries, $DryRun  }
     }
 
     BeforeEach {
-        $global:sync = [hashtable]::Synchronized(@{ DryRun = $false })
+        Set-Variable -Name 'sync' -Scope Global -Value ([hashtable]::Synchronized(@{ DryRun = $false }))
         Mock Unregister-KaanVpnGuard { $true }
         Mock Remove-KaanGoodbyeDpi { $true }
         Mock Remove-KaanZapretDpi { $true }
@@ -252,15 +252,16 @@ Describe "Install-KaanGoodbyeDpi blacklist mode" {
             $config = $script:shippedConfig | ConvertTo-Json -Depth 8 | ConvertFrom-Json
             $config.Service.installDir = $script:installDir
             $config.Blacklist.domains = @($Domains)
-            $global:sync = [hashtable]::Synchronized(@{ configs = @{ goodbyedpi = $config }; DryRun = $false })
+            Set-Variable -Name 'sync' -Scope Global -Value ([hashtable]::Synchronized(@{ configs = @{ goodbyedpi = $config }; DryRun = $false }))
         }
-        function Remove-KaanGoodbyeDpi { param([switch]$KeepBinaries, [switch]$DryRun) }
-        function Register-KaanVpnGuard { param([switch]$DryRun) }
+        function Remove-KaanGoodbyeDpi { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')] param([switch]$KeepBinaries, [switch]$DryRun) $null = $KeepBinaries, $DryRun  }
+        function Register-KaanVpnGuard { param([switch]$DryRun) $null = $DryRun  }
         Mock Remove-KaanGoodbyeDpi { $true }
         Mock Get-KaanGoodbyeDpiBinary { $script:exe }
         Mock New-Service { }
         Mock Start-Service { }
         Mock Get-Service { [pscustomobject]@{ Name = 'GoodbyeDPI_KaanSuite'; Status = 'Running' } }
+        Mock Test-KaanNextDnsActive { $false }
     }
 
     It "registers no service when the domain list is empty" {
@@ -289,14 +290,15 @@ Describe "Install-KaanGoodbyeDpi failed start" {
         $script:exe = Join-Path $script:installDir 'goodbyedpi.exe'
         $config = $script:shippedConfig | ConvertTo-Json -Depth 8 | ConvertFrom-Json
         $config.Service.installDir = $script:installDir
-        $global:sync = [hashtable]::Synchronized(@{ configs = @{ goodbyedpi = $config }; DryRun = $false })
-        function Remove-KaanGoodbyeDpi { param([switch]$KeepBinaries, [switch]$DryRun) }
-        function Register-KaanVpnGuard { param([switch]$DryRun) }
+        Set-Variable -Name 'sync' -Scope Global -Value ([hashtable]::Synchronized(@{ configs = @{ goodbyedpi = $config }; DryRun = $false }))
+        function Remove-KaanGoodbyeDpi { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')] param([switch]$KeepBinaries, [switch]$DryRun) $null = $KeepBinaries, $DryRun  }
+        function Register-KaanVpnGuard { param([switch]$DryRun) $null = $DryRun  }
         Mock Remove-KaanGoodbyeDpi { $true }
         Mock Get-KaanGoodbyeDpiBinary { $script:exe }
         Mock New-Service { }
         Mock Start-Service { }
         Mock Get-Service { [pscustomobject]@{ Name = 'GoodbyeDPI_KaanSuite'; Status = 'Running' } }
+        Mock Test-KaanNextDnsActive { $false }
     }
 
     It "removes the registered service again when Start-Service throws" {
@@ -342,6 +344,18 @@ Describe "Install-KaanGoodbyeDpi failed start" {
         Test-Path -LiteralPath $statePath | Should -BeTrue
         $state = Get-Content -LiteralPath $statePath -Raw -Encoding UTF8 | ConvertFrom-Json
         $state.DnsBackend | Should -Be 'Quad9'
+    }
+
+    It "sets DnsBackend to None and omits --dns-addr when NextDNS is active" {
+        Mock Test-KaanNextDnsActive { $true }
+
+        Install-KaanGoodbyeDpi -Profile 'TurkiyeGenel' | Should -BeTrue
+
+        $statePath = Join-Path $script:installDir 'kaan-dpi-state.json'
+        Test-Path -LiteralPath $statePath | Should -BeTrue
+        $state = Get-Content -LiteralPath $statePath -Raw -Encoding UTF8 | ConvertFrom-Json
+        $state.DnsBackend | Should -Be 'None'
+        $state.Arguments | Should -Not -Match '--dns-addr'
     }
 
     It "registers and removes nothing in DryRun" {

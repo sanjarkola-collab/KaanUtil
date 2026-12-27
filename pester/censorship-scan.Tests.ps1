@@ -7,7 +7,7 @@
 BeforeAll {
     $script:repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
     . (Join-Path $script:repoRoot "functions\public\Invoke-KaanCensorshipScan.ps1")
-    function Write-KaanUiLog { param($Message, $Level, $Component) }
+    function Write-KaanUiLog { param($Message, $Level, $Component) $null = $Message, $Level, $Component  }
 
     $script:warningPage = '203.0.113.10'
     $script:realAddress = '198.51.100.20'
@@ -79,14 +79,14 @@ Describe "WPFRunCensorshipLayerScan card" {
         . (Join-Path $script:repoRoot "functions\public\Invoke-KaanCrysisConfigAction.ps1")
         . (Join-Path $script:repoRoot "functions\private\Get-KaanLegacyKeyMap.ps1")
         . (Join-Path $script:repoRoot "functions\private\Test-KaanActionFailed.ps1")
-        function Show-WinUtilMessage { param($Message, $Title, $Button, $Icon) }
-        $script:previousSync = $global:sync
+        function Show-WinUtilMessage { param($Message, $Title, $Button, $Icon) $null = $Message, $Title, $Button, $Icon  }
+        $script:previousSync = (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue)
     }
 
-    AfterAll { $global:sync = $script:previousSync }
+    AfterAll { Set-Variable -Name 'sync' -Scope Global -Value ($script:previousSync) }
 
     BeforeEach {
-        $global:sync = [hashtable]::Synchronized(@{ DryRun = $false; Form = [pscustomobject]@{} })
+        Set-Variable -Name 'sync' -Scope Global -Value ([hashtable]::Synchronized(@{ DryRun = $false; Form = [pscustomobject]@{} }))
         Mock Show-WinUtilMessage { }
         Mock Invoke-KaanCensorshipScan {
             [pscustomobject]@{ Domain = 'discord.com'; TlsOk = $false; Layer = 'TLS-SNI (DPI Sansuru)'; Recommendation = 'GoodbyeDPI veya Zapret ile SNI parcalama tam cozum saglar.' }

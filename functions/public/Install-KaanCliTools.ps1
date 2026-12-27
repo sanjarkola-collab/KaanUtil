@@ -4,6 +4,7 @@
         Terminal geliştiricileri ve sistem yöneticileri için gerekli modern CLI/TUI araçlarını toplu kurar.
     #>
     [CmdletBinding()]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '', Justification = 'Public API or test contract function name kept for backward compatibility.')]
     param(
         [switch]$DryRun
     )

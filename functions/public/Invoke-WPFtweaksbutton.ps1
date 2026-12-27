@@ -6,7 +6,7 @@
 
   #>
 
-  $syncRef = if (Test-Path 'variable:sync') { $sync } elseif (Test-Path 'variable:global:sync') { $global:sync } else { $null }
+  $syncRef = if (Test-Path 'variable:sync') { $sync } elseif (Test-Path 'variable:global:sync') { (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue) } else { $null }
 
   $rawTweaks = if ($null -eq $syncRef) {
     $null
@@ -175,12 +175,12 @@
         }
       }
 
-      $errorsBeforeStep = [int]$global:WinUtilJobErrorCount
+      $errorsBeforeStep = [int](Get-Variable -Name 'WinUtilJobErrorCount' -Scope Global -ValueOnly -ErrorAction SilentlyContinue)
       try {
         Measure-WinUtilStep -Scope "Tweaks" -Name $tweak -ScriptBlock {
           Invoke-WinUtilTweaks $tweak
         }
-        if ([int]$global:WinUtilJobErrorCount -gt $errorsBeforeStep) {
+        if ([int](Get-Variable -Name 'WinUtilJobErrorCount' -Scope Global -ValueOnly -ErrorAction SilentlyContinue) -gt $errorsBeforeStep) {
           $failedCount++
           $runReport.Add([pscustomobject]@{ Key = $tweak; Status = 'Failed'; Reason = 'Runtime error recorded' })
         } else {

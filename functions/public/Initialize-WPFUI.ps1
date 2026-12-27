@@ -10,6 +10,7 @@
             Invoke-WPFUIElements -configVariable $sync.configs.appnavigation -targetGridName "appscategory" -columncount 1 -SortByOrder
 
             function New-KaanPopupCardBorder {
+                [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')]
                 param(
                     [double]$Padding = 4,
                     [double]$Width = 0,

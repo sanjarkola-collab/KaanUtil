@@ -43,16 +43,16 @@ Describe "Turkish (tr-TR) regex range safety" {
     }
 
     It "matches WinGet and Scoop packages containing uppercase 'I' under tr-TR" {
-        $prevSync = $global:sync
+        $prevSync = (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue)
         try {
-            $global:sync = @{
+            Set-Variable -Name 'sync' -Scope Global -Value (@{
                 configs = @{
                     applicationsHashtable = @{
                         WPFInstallIntelTool = [pscustomobject]@{ winget = "Intel.GraphicsDriver"; choco = "na"; scoop = "ImageMagick" }
                         WPFInstallWinDirStat = [pscustomobject]@{ winget = "WinDirStat.WinDirStat"; choco = "na"; scoop = "na" }
                     }
                 }
-            }
+            })
             Mock winget {
                 @(
                     "Name                 Id                    Version Available Source",
@@ -66,7 +66,7 @@ Describe "Turkish (tr-TR) regex range safety" {
             $foundWinget | Should -Contain "WPFInstallIntelTool"
             $foundWinget | Should -Contain "WPFInstallWinDirStat"
         } finally {
-            $global:sync = $prevSync
+            Set-Variable -Name 'sync' -Scope Global -Value ($prevSync)
         }
     }
 

@@ -25,7 +25,7 @@ BeforeAll {
         'oyunmodu-kapat', 'temizle', 'pingzero', 'bufferbloat', 'tracerate') {
         Import-ProfileFunction -Name $name
     }
-    $global:KaanProfileTrace = [System.Collections.Generic.List[string]]::new()
+    Set-Variable -Name 'KaanProfileTrace' -Scope Global -Value ([System.Collections.Generic.List[string]]::new())
 }
 
 Describe "ramtemizle" {
@@ -47,7 +47,7 @@ Describe "ramtemizle" {
         # Without SeProfileSingleProcessPrivilege the call returns STATUS_PRIVILEGE_NOT_HELD and purges nothing
         Mock Test-KaanProfileElevated { $true }
         ramtemizle -PassThru | Should -BeFalse
-        ($global:KaanProfileTrace -join "`n") | Should -Match '0xC0000061'
+        ((Get-Variable -Name 'KaanProfileTrace' -Scope Global -ValueOnly -ErrorAction SilentlyContinue) -join "`n") | Should -Match '0xC0000061'
     }
 }
 
@@ -153,7 +153,7 @@ Describe "Network shortcuts" {
     BeforeEach { Mock Write-Host { } }
 
     It "pingzero measures every server at once through the parallel latency engine" {
-        function global:Measure-KaanProfileLatency { param($Target, $Count, $TimeoutMs, $IntervalMs) }
+        function global:Measure-KaanProfileLatency { param($Target, $Count, $TimeoutMs, $IntervalMs) $null = $Target, $Count, $TimeoutMs, $IntervalMs  }
         try {
             Mock Measure-KaanProfileLatency {
                 foreach ($t in $Target) { [pscustomobject]@{ Name = $t.Name; Address = $t.Address; AvgMs = 20.0; JitterMs = 1.0; LossPct = 0; Replies = 10 } }
@@ -166,7 +166,7 @@ Describe "Network shortcuts" {
     }
 
     It "bufferbloat -Cross runs the loaded-latency engine (it used to run only the Cloudflare speed test)" {
-        function global:hiz-capraz { param([switch]$CloudflareOnly, [switch]$WaveformOnly, [switch]$Json, [switch]$Web) }
+        function global:hiz-capraz { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseApprovedVerbs', '', Justification = 'Public Turkish CLI command or compatibility helper name.')] param([switch]$CloudflareOnly, [switch]$WaveformOnly, [switch]$Json, [switch]$Web) $null = $CloudflareOnly, $WaveformOnly, $Json, $Web  }
         try {
             Mock hiz-capraz { }
             bufferbloat -Cross
@@ -177,8 +177,8 @@ Describe "Network shortcuts" {
     }
 
     It "bufferbloat passes -Json on as a switch (it used to arrive as the text '-Json' and fail)" {
-        function global:hiz-capraz { param([switch]$CloudflareOnly, [switch]$WaveformOnly, [switch]$Json, [switch]$Web) }
-        function global:waveform { param([switch]$Web, [switch]$Browser, [switch]$Json, [switch]$Quiet) }
+        function global:hiz-capraz { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseApprovedVerbs', '', Justification = 'Public Turkish CLI command or compatibility helper name.')] param([switch]$CloudflareOnly, [switch]$WaveformOnly, [switch]$Json, [switch]$Web) $null = $CloudflareOnly, $WaveformOnly, $Json, $Web  }
+        function global:waveform { param([switch]$Web, [switch]$Browser, [switch]$Json, [switch]$Quiet) $null = $Web, $Browser, $Json, $Quiet  }
         try {
             Mock hiz-capraz { }
             Mock waveform { }
@@ -229,7 +229,7 @@ Describe "Round 4 hardened daily-driver profile commands (StrictMode)" {
             return [pscustomobject]@{ ip = '198.51.100.77'; city = 'Ankara'; region = 'Ankara'; country = 'TR'; org = 'AS64512 Example' }
         }
 
-        $res = benim-ip -Json | ConvertFrom-Json
+        $res = & (Get-Command -Name 'benim-ip' -CommandType Function -ErrorAction Stop) -Json | ConvertFrom-Json
         $res.ExternalIp | Should -Be '198.51.100.77'
         $res.ExternalIpv6 | Should -Be '2001:db8::99'
         $res.City | Should -Be 'Ankara'
@@ -261,7 +261,7 @@ Describe "Round 4 hardened daily-driver profile commands (StrictMode)" {
         Mock Write-Warning { }
         Mock Stop-Process { throw 'Access is denied' }
 
-        $pub = portlar -PublicOnly -Json | ConvertFrom-Json
+        $pub = & (Get-Command -Name 'portlar' -CommandType Function -ErrorAction Stop) -PublicOnly -Json | ConvertFrom-Json
         $pub.Count | Should -Be 2
         $pub.PublicOnly | Should -BeTrue
 

@@ -6,7 +6,7 @@
 BeforeAll {
     $script:repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
     . (Join-Path $script:repoRoot "functions\private\Invoke-WinUtilISO.ps1")
-    function Write-WinUtilLog { param($Message, $Level, $Component) }
+    function Write-WinUtilLog { param($Message, $Level, $Component) $null = $Message, $Level, $Component  }
 }
 
 Describe "Dismount-WinUtilTrackedISO" {

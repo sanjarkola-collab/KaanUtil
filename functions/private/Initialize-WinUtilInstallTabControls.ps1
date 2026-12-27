@@ -1,4 +1,6 @@
 ﻿function Initialize-WinUtilInstallTabControls {
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '', Justification = 'Public API or test contract function name kept for backward compatibility.')]
+    param()
     <#
         .SYNOPSIS
             Wires the Install tab controls that are generated from config rather than declared

@@ -10,6 +10,7 @@
         [int] veya $null
     #>
     [CmdletBinding()]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseOutputTypeCorrectly', '', Justification = 'Return type includes dynamic/nullable/composite PowerShell values.')]
     param(
         [string]$Component = "Audit"
     )
@@ -37,6 +38,7 @@ function Set-KaanFileSystemAuditSetting {
     #>
     [CmdletBinding()]
     [OutputType([bool])]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')]
     param(
         [Parameter(Mandatory = $true)]
         [ValidateRange(0, 3)]

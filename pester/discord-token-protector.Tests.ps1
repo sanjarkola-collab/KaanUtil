@@ -10,14 +10,14 @@ BeforeAll {
     . (Join-Path $script:repoRoot "functions\public\Undo-KaanDiscordTokenProtector.ps1")
     . (Join-Path $script:repoRoot "functions\private\Get-KaanOriginalBackupFile.ps1")
 
-    function Write-KaanUiLog { param($Level, $Component, $Message) }
+    function Write-KaanUiLog { param($Level, $Component, $Message) $null = $Level, $Component, $Message  }
     function Get-KaanBackupRoot { Join-Path $TestDrive 'backups' }
     # Never the machine's %LocalAppData%\winutil\backups
     function Get-KaanLegacyBackupRoot { $null }
-    function Test-KaanTrustedStateFile { param($Path) $true }
-    function Set-KaanSecureDirectory { param($Path, $Component, [switch]$DryRun) $null = New-Item -ItemType Directory -Path $Path -Force; $true }
-    function Get-KaanFileSystemAuditSetting { param($Component) 0 }
-    function Set-KaanFileSystemAuditSetting { param($Value, $Component, [switch]$DryRun) $true }
+    function Test-KaanTrustedStateFile { param($Path); $null = $Path;  $true }
+    function Set-KaanSecureDirectory { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')] param($Path, $Component, [switch]$DryRun); $null = $Component, $DryRun;  $null = New-Item -ItemType Directory -Path $Path -Force; $true }
+    function Get-KaanFileSystemAuditSetting { param($Component); $null = $Component;  0 }
+    function Set-KaanFileSystemAuditSetting { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')] param($Value, $Component, [switch]$DryRun); $null = $Value, $Component, $DryRun;  $true }
     function Get-KaanCanaryDecoyPlan { [pscustomobject]@{ AuditBackupFile = (Join-Path $TestDrive 'canary\audit_filesystem_original.json') } }
 
     $script:userSid = [System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value
@@ -320,15 +320,9 @@ Describe "Invoke-KaanDiscordTokenProtector -Status" {
 }
 
 Describe "WPFTweaksDiscordTokenProtector config" {
-    It "is a reversible SecureCore checkbox handled by Invoke-KaanCrysisTweak" {
+    It "is pruned from config/kaantweaks.json while standalone functions remain testable" {
         $entry = (Get-Content -LiteralPath (Join-Path $script:repoRoot "config\kaantweaks.json") -Raw -Encoding UTF8 | ConvertFrom-Json).WPFTweaksDiscordTokenProtector
-        $entry | Should -Not -BeNullOrEmpty
-        $entry.function | Should -Be 'Invoke-KaanCrysisTweak'
-        $entry.Type | Should -Be 'Checkbox'
-        $entry.Category | Should -Be ([regex]::Unescape('05__SecureCore: Sald\u0131r\u0131 Y\u00fczeyi Sertle\u015ftirme'))
-        $entry.Tags | Should -Contain 'Reversible'
-        # The card must not promise what NTFS cannot do against same-user malware
-        $entry.Description | Should -Match 'ENGELLEMEZ'
+        $entry | Should -BeNullOrEmpty
     }
 }
 

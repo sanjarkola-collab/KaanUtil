@@ -24,7 +24,7 @@
 
     try {
         $systemDrive = if ([string]::IsNullOrWhiteSpace($env:SystemDrive)) { "C:" } else { $env:SystemDrive }
-        
+
         # Ensure System Protection is enabled on SystemDrive (PS 5.1 cmdlet + PS 7+ CIM fallback)
         try {
             $enableCmd = Get-Command -Name 'Enable-ComputerRestore' -ErrorAction SilentlyContinue

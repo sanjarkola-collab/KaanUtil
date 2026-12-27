@@ -33,25 +33,25 @@ BeforeAll {
 
     # Stubs so the mocks below have something to replace; the real ones live in other files
     # As in a headless run: there is no window, so a post to the interface thread does nothing
-    function Invoke-WPFUIThread { param([scriptblock]$ScriptBlock, [hashtable]$Parameters, [switch]$Async, [switch]$PassThru) }
-    function Write-WinUtilLog { param($Message, $Level, $Component, [switch]$Detail) }
-    function Write-WinUtilErrorRecord { param($ErrorRecord, $Component, $Context, [switch]$DetailOnly) }
-    function Write-WinUtilTimingSummary { param($Scope, $TotalMilliseconds) }
-    function Show-WinUtilMessage { param($Message, $Title, $Button, $Icon) }
-    function Add-SelectedAppsMenuItem { param($name, $key) }
-    function Initialize-WinUtilTabContent { param([string]$TabName, [switch]$Yield) }
-    function Start-WinUtilJob { param([string]$Name, [scriptblock]$ScriptBlock, [hashtable]$Parameters, [string]$Description, [switch]$DisableAppList) }
-    function Step-WinUtilJob { param([string]$Status, [int]$Percent, [string]$State, [string]$Overlay, [switch]$Hide) }
-    function Stop-WinUtilActiveWork { param([switch]$NoWait) }
+    function Invoke-WPFUIThread { param([scriptblock]$ScriptBlock, [hashtable]$Parameters, [switch]$Async, [switch]$PassThru) $null = $ScriptBlock, $Parameters, $Async, $PassThru  }
+    function Write-WinUtilLog { param($Message, $Level, $Component, [switch]$Detail) $null = $Message, $Level, $Component, $Detail  }
+    function Write-WinUtilErrorRecord { param($ErrorRecord, $Component, $Context, [switch]$DetailOnly) $null = $ErrorRecord, $Component, $Context, $DetailOnly  }
+    function Write-WinUtilTimingSummary { param($Scope, $TotalMilliseconds) $null = $Scope, $TotalMilliseconds  }
+    function Show-WinUtilMessage { param($Message, $Title, $Button, $Icon) $null = $Message, $Title, $Button, $Icon  }
+    function Add-SelectedAppsMenuItem { param($name, $key) $null = $name, $key  }
+    function Initialize-WinUtilTabContent { param([string]$TabName, [switch]$Yield) $null = $TabName, $Yield  }
+    function Start-WinUtilJob { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')] param([string]$Name, [scriptblock]$ScriptBlock, [hashtable]$Parameters, [string]$Description, [switch]$DisableAppList) $null = $Name, $ScriptBlock, $Parameters, $Description, $DisableAppList  }
+    function Step-WinUtilJob { param([string]$Status, [int]$Percent, [string]$State, [string]$Overlay, [switch]$Hide) $null = $Status, $Percent, $State, $Overlay, $Hide  }
+    function Stop-WinUtilActiveWork { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')] param([switch]$NoWait) $null = $NoWait  }
     function Test-WinUtilActiveWorkRunning { return $false }
-    function Clear-WinUtilActiveJob { param([string]$Token) return $true }
+    function Clear-WinUtilActiveJob { param([string]$Token); $null = $Token;  return $true }
     function Invoke-WPFtweaksbutton { }
-    function Invoke-WPFToggleSelections { }
+    function Invoke-WPFToggleSelections { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '', Justification = 'Public API or test contract function name kept for backward compatibility.')] param() }
     function Invoke-WPFFeatureInstall { }
     function Invoke-WPFInstall { }
     function Invoke-WPFAppxRemoval { }
-    function Invoke-KaanCrysisTweak { param([string]$TweakKey, [switch]$Undo, [switch]$DryRun) }
-    function Invoke-KaanCrysisConfigAction { param([string]$ActionKey, $ToggleState, [switch]$Undo, [switch]$DryRun) }
+    function Invoke-KaanCrysisTweak { param([string]$TweakKey, [switch]$Undo, [switch]$DryRun) $null = $TweakKey, $Undo, $DryRun  }
+    function Invoke-KaanCrysisConfigAction { param([string]$ActionKey, $ToggleState, [switch]$Undo, [switch]$DryRun) $null = $ActionKey, $ToggleState, $Undo, $DryRun  }
 
     function script:Read-KaanEngineConfig {
         param([string]$Name)
@@ -90,7 +90,7 @@ BeforeAll {
             $testSync[$listName] = [System.Collections.Generic.List[string]]::new()
         }
         $script:sync = $testSync
-        $global:sync = $testSync
+        Set-Variable -Name 'sync' -Scope Global -Value ($testSync)
         $testSync
     }
 
@@ -551,13 +551,14 @@ Describe "Reset-WPFCheckBoxes and toggles" {
         $script:crysisTweakKey = (Get-KaanFirstSelectable -ConfigName 'crysistweaks').Key
 
         function script:New-KaanTrackedCheckBox {
+            [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidAssignmentToAutomaticVariable', '', Justification = 'Mock mirrors target function parameter name (-Profile).')]
             param([string]$Name, [bool]$IsChecked)
             # Tag rather than Name: WPF refuses some catalog keys as element names
             $checkBox = [System.Windows.Controls.CheckBox]::new()
             $checkBox.Tag = $Name
             $checkBox.IsChecked = $IsChecked
-            $checkBox.Add_Checked({ param($sender) $script:events.Add("on:$($sender.Tag)") })
-            $checkBox.Add_Unchecked({ param($sender) $script:events.Add("off:$($sender.Tag)") })
+            $checkBox.Add_Checked({ param($evtSender) $script:events.Add("on:$($evtSender.Tag)") })
+            $checkBox.Add_Unchecked({ param($evtSender) $script:events.Add("off:$($evtSender.Tag)") })
             $sync[$Name] = $checkBox
             $checkBox
         }
@@ -624,7 +625,7 @@ Describe "Reset-WPFCheckBoxes and toggles" {
         Mock Write-WinUtilLog { }
         Mock Show-WinUtilMessage { }
         $toggle = New-KaanTrackedCheckBox -Name $script:toggleKey -IsChecked $false
-        $toggle.Add_Checked({ param($sender) $script:applied.Add([string]$sender.Tag) })
+        $toggle.Add_Checked({ param($evtSender) $script:applied.Add([string]$evtSender.Tag) })
         $importPath = Join-Path $TestDrive "dryrun-toggle.json"
         ConvertTo-Json -InputObject @($script:toggleKey) | Set-Content -LiteralPath $importPath
 

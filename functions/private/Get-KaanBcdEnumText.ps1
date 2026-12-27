@@ -78,6 +78,7 @@ function Save-KaanTimerBcdUndoState {
         [bool] Kayit yazildiysa (ya da zaten tamsa) $true.
     #>
     [CmdletBinding()]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseOutputTypeCorrectly', '', Justification = 'Return type includes dynamic/nullable/composite PowerShell values.')]
     param(
         [Parameter(Mandatory = $true)][string]$BackupDirectory,
         [AllowEmptyCollection()][object[]]$Items = @(),

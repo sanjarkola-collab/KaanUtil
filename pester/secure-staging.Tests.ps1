@@ -7,8 +7,8 @@
 BeforeAll {
     $script:repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
     . (Join-Path $script:repoRoot "functions\private\Get-KaanSecureStagingDirectory.ps1")
-    function Set-KaanSecureDirectory { param($Path, $Component, [switch]$DryRun) $true }
-    function Write-KaanUiLog { param($Level, $Component, $Message) }
+    function Set-KaanSecureDirectory { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')] param($Path, $Component, [switch]$DryRun); $null = $Path, $Component, $DryRun;  $true }
+    function Write-KaanUiLog { param($Level, $Component, $Message) $null = $Level, $Component, $Message  }
     $script:previousProgramData = $env:ProgramData
 }
 
@@ -57,7 +57,7 @@ Describe "Get-KaanSecureStagingDirectory" {
 Describe "Clear-KaanPackageCache" {
     BeforeAll {
         . (Join-Path $script:repoRoot "functions\private\Invoke-KaanPackageCache.ps1")
-        function Write-WinUtilLog { param($Message, $Level, $Component) }
+        function Write-WinUtilLog { param($Message, $Level, $Component) $null = $Message, $Level, $Component  }
         $script:previousLocalAppData = $env:LOCALAPPDATA
     }
 

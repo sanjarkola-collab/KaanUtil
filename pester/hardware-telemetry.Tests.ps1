@@ -5,12 +5,12 @@
 BeforeAll {
     $script:repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
     . (Join-Path $script:repoRoot "functions\public\Disable-KaanOsTelemetry.ps1")
-    function Write-KaanUiLog { param($Level, $Component, $Message) }
-    $script:previousSync = $global:sync
+    function Write-KaanUiLog { param($Level, $Component, $Message) $null = $Level, $Component, $Message  }
+    $script:previousSync = (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue)
 }
 
 AfterAll {
-    $global:sync = $script:previousSync
+    Set-Variable -Name 'sync' -Scope Global -Value ($script:previousSync)
 }
 
 Describe "Disable-KaanOsTelemetry" {
@@ -18,7 +18,8 @@ Describe "Disable-KaanOsTelemetry" {
         $script:mockInvoked = $false
         $script:mockUndo = $null
         function Invoke-WinUtilTweaks {
-            param($CheckBox, $undo, $KeepServiceStartup)
+            [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '', Justification = 'Public API or test contract function name kept for backward compatibility.')]
+            param($CheckBox, $undo, $KeepServiceStartup); $null = $CheckBox, $KeepServiceStartup;
             $script:mockInvoked = $true
             $script:mockUndo = $undo
         }

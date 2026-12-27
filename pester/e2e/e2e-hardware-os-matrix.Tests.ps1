@@ -86,10 +86,10 @@ BeforeAll {
         $script:KaanCimCache = $null
         $script:KaanSystemProfile = $null
         $script:KaanSystemProfileCache = $null
-        if ($null -ne $global:sync -and ($global:sync -is [System.Collections.IDictionary])) {
+        if ($null -ne (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue) -and ((Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue) -is [System.Collections.IDictionary])) {
             foreach ($cacheKey in @('KaanCimCache', 'KaanSystemProfile', 'KaanSystemProfileCache', 'SystemProfile')) {
-                if ($global:sync.Contains($cacheKey)) {
-                    $global:sync.Remove($cacheKey)
+                if ((Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue).Contains($cacheKey)) {
+                    (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue).Remove($cacheKey)
                 }
             }
         }
@@ -532,14 +532,14 @@ BeforeAll {
     # Shadow CDXML / WinPS-only cmdlets in test scope so Pester 5.8.0 Mock works cleanly on PS 5.1 & PS 7+
     # without triggering WinPSCompat proxy module creation in $TestDrive during PS 7+ runs.
     if ($PSVersionTable.PSEdition -eq 'Core') {
-        function Enable-ComputerRestore { param($Drive) $null = $Drive }
-        function Checkpoint-Computer { param($Description, $RestorePointType) $null = $Description; $null = $RestorePointType }
+        function Enable-ComputerRestore { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidOverwritingBuiltInCmdlets', '', Justification = 'Test shim is intentionally mocked by Pester.')] param($Drive) $null = $Drive }
+        function Checkpoint-Computer { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidOverwritingBuiltInCmdlets', '', Justification = 'Test shim is intentionally mocked by Pester.')] param($Description, $RestorePointType) $null = $Description; $null = $RestorePointType }
     }
-    function Get-PhysicalDisk { return @() }
-    function Get-NetAdapter { return @() }
-    function Get-NetAdapterBinding { param($Name, $ComponentID) $null = $Name; $null = $ComponentID; return @() }
-    function Get-NetIPInterface { param($InterfaceIndex, $AddressFamily) $null = $InterfaceIndex; $null = $AddressFamily; return @() }
-    function Set-DnsClientServerAddress { [CmdletBinding(SupportsShouldProcess = $true)] param($InterfaceIndex, $ServerAddresses, [switch]$ResetServerAddresses) $null = $InterfaceIndex, $ServerAddresses, $ResetServerAddresses, $PSCmdlet.ShouldProcess("$InterfaceIndex", 'Set-DnsClientServerAddress') }
+    function Get-PhysicalDisk { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidOverwritingBuiltInCmdlets', '', Justification = 'Test shim is intentionally mocked by Pester.')] param() return @() }
+    function Get-NetAdapter { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidOverwritingBuiltInCmdlets', '', Justification = 'Test shim is intentionally mocked by Pester.')] param() return @() }
+    function Get-NetAdapterBinding { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidOverwritingBuiltInCmdlets', '', Justification = 'Test shim is intentionally mocked by Pester.')] param($Name, $ComponentID) $null = $Name; $null = $ComponentID; return @() }
+    function Get-NetIPInterface { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidOverwritingBuiltInCmdlets', '', Justification = 'Test shim is intentionally mocked by Pester.')] param($InterfaceIndex, $AddressFamily) $null = $InterfaceIndex; $null = $AddressFamily; return @() }
+    function Set-DnsClientServerAddress { [CmdletBinding(SupportsShouldProcess = $true)] [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidOverwritingBuiltInCmdlets', '', Justification = 'Test shim is intentionally mocked by Pester.')] param($InterfaceIndex, $ServerAddresses, [switch]$ResetServerAddresses) $null = $InterfaceIndex, $ServerAddresses, $ResetServerAddresses, $PSCmdlet.ShouldProcess("$InterfaceIndex", 'Set-DnsClientServerAddress') }
     function Add-DnsClientDohServerAddress { param($ServerAddress, $DohTemplate, $AllowFallbackToUdp, $AutoUpgrade) $null = $ServerAddress; $null = $DohTemplate; $null = $AllowFallbackToUdp; $null = $AutoUpgrade }
     function Set-DnsClientDohServerAddress { [CmdletBinding(SupportsShouldProcess = $true)] param($ServerAddress, $DohTemplate, $AllowFallbackToUdp, $AutoUpgrade) $null = $ServerAddress, $DohTemplate, $AllowFallbackToUdp, $AutoUpgrade, $PSCmdlet.ShouldProcess("$ServerAddress", 'Set-DnsClientDohServerAddress') }
     function Get-DnsClientDohServerAddress { param($ServerAddress) $null = $ServerAddress; return $null }
@@ -548,14 +548,14 @@ BeforeAll {
         param($ServerAddress)
         $null = $ServerAddress, $PSCmdlet.ShouldProcess("$ServerAddress", 'Remove-DnsClientDohServerAddress')
     }
-    function Clear-DnsClientCache { }
+    function Clear-DnsClientCache { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidOverwritingBuiltInCmdlets', '', Justification = 'Test shim is intentionally mocked by Pester.')] param() }
     function powercfg { param([Parameter(ValueFromRemainingArguments = $true)]$Arguments) $null = $Arguments; return @() }
 }
 
 Describe 'E2E - Hardware, OS Matrix and Cross-Engine Compatibility' -Tag 'E2E' {
 
 BeforeEach {
-    $script:savedSync = $global:sync
+    $script:savedSync = (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue)
     $script:savedCulture = [System.Threading.Thread]::CurrentThread.CurrentCulture
     $script:savedUiCulture = [System.Threading.Thread]::CurrentThread.CurrentUICulture
     $script:savedLocalAppData = $env:LOCALAPPDATA
@@ -571,13 +571,13 @@ BeforeEach {
 
     $env:LOCALAPPDATA = $script:testLocalAppData
 
-    $global:sync = [System.Collections.Hashtable]::Synchronized(@{
+    Set-Variable -Name 'sync' -Scope Global -Value ([System.Collections.Hashtable]::Synchronized(@{
         KaanRoot   = $script:repoRoot
         winutildir = (Join-Path $script:testLocalAppData 'winutil')
         DryRun     = $false
         Offline    = $false
         configs    = @{}
-    })
+    }))
     Clear-KaanSystemCache-E2E
 
     if (Get-Command -Name 'Write-KaanUiLog' -ErrorAction SilentlyContinue) {
@@ -598,7 +598,7 @@ AfterEach {
     $env:TMP = $script:savedTmp
     $env:PROCESSOR_ARCHITECTURE = $script:savedArch
     $env:PROCESSOR_ARCHITEW6432 = $script:savedArchW6432
-    $global:sync = $script:savedSync
+    Set-Variable -Name 'sync' -Scope Global -Value ($script:savedSync)
 }
 
 #===========================================================================
@@ -1293,7 +1293,7 @@ exit 0
     It 'guards Set-WinUtilDNS when IPv6 binding is disabled on an active adapter so IPv4 DNS succeeds cleanly' -Tag 'E2E', 'Tier2', 'F8' {
         (Get-Command -Name 'Set-WinUtilDNS' -ErrorAction SilentlyContinue) | Should -Not -BeNullOrEmpty
 
-        $global:sync.configs = @{
+        (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue).configs = @{
             dns = @{
                 Cloudflare = [pscustomobject]@{
                     Primary     = '1.1.1.1'

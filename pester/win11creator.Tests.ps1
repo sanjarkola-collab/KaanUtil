@@ -92,6 +92,7 @@ Describe "Win11 Creator setup media" {
         }
 
         function New-WinUtilDriverExportHarness {
+            [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')]
             param (
                 [Parameter(Mandatory)][AllowEmptyCollection()][object[]]$Fixtures,
                 [string]$FailedDriverPath,
@@ -1051,7 +1052,7 @@ Describe "Win11 Creator setup media" {
                 }
             }
             $script:restoreServices = $blocks[0].ScriptBlock.GetScriptBlock()
-            function reg.exe { param([Parameter(ValueFromRemainingArguments)][string[]]$Arguments) }
+            function reg.exe { param([Parameter(ValueFromRemainingArguments)][string[]]$Arguments) $null = $Arguments  }
         }
 
         BeforeEach {

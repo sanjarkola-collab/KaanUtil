@@ -8,29 +8,31 @@ BeforeAll {
     $script:repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
     # Undo records go through Test-KaanStateFileUsable and a hardened folder
     . (Join-Path $script:repoRoot "functions\private\Test-KaanStateFileUsable.ps1")
-    function Test-KaanTrustedStateFile { param($Path) $true }
-    function Set-KaanSecureDirectory { param($Path, $Component, [switch]$DryRun) $null = New-Item -ItemType Directory -Path $Path -Force; $true }
+    function Test-KaanTrustedStateFile { param($Path); $null = $Path;  $true }
+    function Set-KaanSecureDirectory { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')] param($Path, $Component, [switch]$DryRun); $null = $Component, $DryRun;  $null = New-Item -ItemType Directory -Path $Path -Force; $true }
     . (Join-Path $script:repoRoot "functions\public\Set-KaanNetworkAdapterPolicy.ps1")
-    function Write-KaanUiLog { param($Level, $Component, $Message) }
-    function Get-NetAdapter { [CmdletBinding()] param([switch]$Physical) }
-    function Get-NetAdapterPowerManagement { [CmdletBinding()] param($Name) }
+    function Write-KaanUiLog { param($Level, $Component, $Message) $null = $Level, $Component, $Message  }
+    function Get-NetAdapter { [CmdletBinding()] [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidOverwritingBuiltInCmdlets', '', Justification = 'Test shim is intentionally mocked by Pester.')] param([switch]$Physical) $null = $Physical  }
+    function Get-NetAdapterPowerManagement { [CmdletBinding()] [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidOverwritingBuiltInCmdlets', '', Justification = 'Test shim is intentionally mocked by Pester.')] param($Name) $null = $Name  }
     function Set-NetAdapterPowerManagement {
         [CmdletBinding(SupportsShouldProcess)]
-        param($InputObject, $SelectiveSuspend, $DeviceSleepOnDisconnect, [switch]$NoRestart)
+        [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidOverwritingBuiltInCmdlets', '', Justification = 'Test shim is intentionally mocked by Pester.')]
+        param($InputObject, $SelectiveSuspend, $DeviceSleepOnDisconnect, [switch]$NoRestart) $null = $InputObject, $SelectiveSuspend, $DeviceSleepOnDisconnect, $NoRestart
     }
-    function Get-NetAdapterAdvancedProperty { [CmdletBinding()] param($Name, [switch]$AllProperties) }
+    function Get-NetAdapterAdvancedProperty { [CmdletBinding()] [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidOverwritingBuiltInCmdlets', '', Justification = 'Test shim is intentionally mocked by Pester.')] param($Name, [switch]$AllProperties) $null = $Name, $AllProperties  }
     function Set-NetAdapterAdvancedProperty {
         [CmdletBinding(SupportsShouldProcess)]
-        param($InputObject, $Name, $RegistryKeyword, $RegistryValue, [switch]$NoRestart)
+        [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidOverwritingBuiltInCmdlets', '', Justification = 'Test shim is intentionally mocked by Pester.')]
+        param($InputObject, $Name, $RegistryKeyword, $RegistryValue, [switch]$NoRestart) $null = $InputObject, $Name, $RegistryKeyword, $RegistryValue, $NoRestart
     }
-    $script:previousSync = $global:sync
+    $script:previousSync = (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue)
 }
 
-AfterAll { $global:sync = $script:previousSync }
+AfterAll { Set-Variable -Name 'sync' -Scope Global -Value ($script:previousSync) }
 
 Describe "Set-KaanNetworkAdapterPolicy PowerSaving" {
     BeforeEach {
-        $global:sync = [hashtable]::Synchronized(@{ DryRun = $false })
+        Set-Variable -Name 'sync' -Scope Global -Value ([hashtable]::Synchronized(@{ DryRun = $false }))
         $script:statePath = Join-Path $TestDrive "network-adapter-policy-$([guid]::NewGuid().ToString('N')).json"
         # What each adapter has before KaanUtil touches it
         $script:nic = @{

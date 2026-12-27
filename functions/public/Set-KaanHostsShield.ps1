@@ -6,6 +6,7 @@
         KaanUtil Hosts Shield yoneticisi.
     #>
     [CmdletBinding()]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')]
     param(
         [ValidateSet("Base", "FakeNews", "Gambling", "Porn", "Social", "Full")]
         [string]$Variant = "Base",

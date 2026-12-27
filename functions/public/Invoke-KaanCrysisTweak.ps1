@@ -10,6 +10,7 @@
     #>
     [CmdletBinding()]
     [OutputType([string[]])]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '', Justification = 'Public API or test contract function name kept for backward compatibility.')]
     param(
         [Parameter(Mandatory)]
         [ValidateSet(1, 2)]
@@ -122,16 +123,6 @@ function Invoke-KaanCrysisTweak {
             else { $hardeningResult = Invoke-KaanEndpointHardening -AsrRuleKeys $tierKeys -DryRun:$isDryRun }
             if (Test-KaanActionFailed $hardeningResult) { return $false }
         }
-        "WPFTweaksAsrTier2" {
-            $tierKeys = @(Get-KaanAsrTierRuleKeys -Tier 2)
-            if ($tierKeys.Count -eq 0) { return $false }
-            # Kart "ONCE Audit modunda uygulanir" der: yanlis pozitif riski yuksek kurallar (PsExec/WMI,
-            # kopyalanmis sistem araclari, USB) olay gunlugu incelenmeden Block'a alinmaz. Varsayilan
-            # -AsrActionMode Block oldugu icin bu kurallar dogrudan engelleme modunda uygulaniyordu.
-            if ($Undo) { $hardeningResult = Undo-KaanEndpointHardening -AsrRuleKeys $tierKeys -DryRun:$isDryRun }
-            else { $hardeningResult = Invoke-KaanEndpointHardening -AsrRuleKeys $tierKeys -AsrActionMode "Audit" -DryRun:$isDryRun }
-            if (Test-KaanActionFailed $hardeningResult) { return $false }
-        }
         "WPFTweaksClearDefenderExclusions" {
             if ($Undo) {
                 $restoreResult = Restore-KaanEndpointState -IncludeExclusions -DryRun:$isDryRun
@@ -172,11 +163,6 @@ function Invoke-KaanCrysisTweak {
             if ($Undo) { $cpuResult = Restore-KaanCpuParking -DryRun:$isDryRun }
             else { $cpuResult = Disable-KaanCpuParking -DryRun:$isDryRun }
             if (Test-KaanActionFailed $cpuResult) { return $false }
-        }
-        "WPFTweaksPowerThrottling" {
-            if ($Undo) { $throttleResult = Restore-KaanPowerThrottling -DryRun:$isDryRun }
-            else { $throttleResult = Invoke-KaanPowerThrottling -DryRun:$isDryRun }
-            if (Test-KaanActionFailed $throttleResult) { return $false }
         }
         "WPFTweaksOptimizeTimerBcd" {
             if ($Undo) { $timerResult = Restore-KaanTimerResolutionBcd -DryRun:$isDryRun }
@@ -235,50 +221,13 @@ function Invoke-KaanCrysisTweak {
             }
             if (Test-KaanActionFailed $networkResult) { return $false }
         }
-        "WPFTweaksWin32PrioritySeparation" {
-            if (-not (Set-KaanForegroundPriority -Undo:$Undo -DryRun:$isDryRun)) { return $false }
-        }
-        "WPFTweaksMmcssResponsiveness" {
-            if (-not (Set-KaanMmcssResponsiveness -Undo:$Undo -DryRun:$isDryRun)) { return $false }
-        }
         "WPFTweaksMmcssGameTuning" {
             if ($Undo) { $mmcssResult = Restore-KaanMmcssTuning -DryRun:$isDryRun }
             else { $mmcssResult = Set-KaanMmcssTuning -DryRun:$isDryRun }
             if (Test-KaanActionFailed $mmcssResult) { return $false }
         }
-        "WPFTweaksDiscordTokenProtector" {
-            if ($Undo) { $tokenResult = Undo-KaanDiscordTokenProtector -DryRun:$isDryRun }
-            else {
-                $targets = @(if (Get-Command Get-KaanTokenProtectorTarget -ErrorAction SilentlyContinue) {
-                    Get-KaanTokenProtectorTarget | Where-Object { Test-Path -LiteralPath $_.Folder -PathType Container }
-                })
-                if ($targets.Count -eq 0) {
-                    Write-KaanUiLog -Level "INFO" -Component "TokenProtector" -Message "Discord, Telegram Desktop veya Session oturum klasoru bulunamadi; ayar atlandi."
-                    $tokenResult = $true
-                } else {
-                    $tokenResult = Invoke-KaanDiscordTokenProtector -DryRun:$isDryRun
-                }
-            }
-            if (Test-KaanActionFailed $tokenResult) { return $false }
-        }
-        "WPFTweaksCopilotRemove" {
-            if (-not (Set-KaanCopilotState -Undo:$Undo -DryRun:$isDryRun)) { return $false }
-        }
-        "WPFTweaksClickToDo" {
-            if (-not (Set-KaanClickToDoState -Undo:$Undo -DryRun:$isDryRun)) { return $false }
-        }
-        "WPFTweaksAppAiFeatures" {
-            if (-not (Set-KaanAppAiFeatureState -Undo:$Undo -DryRun:$isDryRun)) { return $false }
-        }
         "WPFTweaksDeepAiDisable" {
             if (-not (Set-KaanDeepAiFeatureState -Undo:$Undo -DryRun:$isDryRun)) { return $false }
-        }
-        "WPFTweaksRecallAiDisable" {
-            if ($Undo) {
-                if (-not (Undo-KaanRecallShield -DryRun:$isDryRun)) { return $false }
-            } else {
-                if (-not (Invoke-KaanRecallShield -DryRun:$isDryRun)) { return $false }
-            }
         }
         "WPFTweaksOfgbAds" {
             if (-not (Set-KaanWindowsAdsState -Undo:$Undo -DryRun:$isDryRun)) { return $false }

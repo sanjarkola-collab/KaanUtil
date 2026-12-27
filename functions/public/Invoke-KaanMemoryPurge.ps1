@@ -17,6 +17,7 @@
         Korumali/sistem sureclerini de dener; erisim reddedilenler yine sayilir.
     #>
     [CmdletBinding()]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseOutputTypeCorrectly', '', Justification = 'Return type includes dynamic/nullable/composite PowerShell values.')]
     param(
         [switch]$DryRun,
         [switch]$Force

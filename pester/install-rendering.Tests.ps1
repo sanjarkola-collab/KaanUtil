@@ -24,31 +24,31 @@ Describe "Install app rendering startup contract" {
         $errorCountBefore = $global:Error.Count
 
         try {
-            $global:sync = [Hashtable]::Synchronized(@{})
-            $global:sync.currentTab = "Install"
-            $global:sync.SearchBar = [pscustomobject]@{ Text = "" }
-            $global:sync.Form = [pscustomobject]@{ Dispatcher = [System.Windows.Threading.Dispatcher]::CurrentDispatcher }
-            $global:sync.InstallAppRenderQueue = [System.Collections.Queue]::new()
+            Set-Variable -Name 'sync' -Scope Global -Value ([Hashtable]::Synchronized(@{}))
+            (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue).currentTab = "Install"
+            (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue).SearchBar = [pscustomobject]@{ Text = "" }
+            (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue).Form = [pscustomobject]@{ Dispatcher = [System.Windows.Threading.Dispatcher]::CurrentDispatcher }
+            (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue).InstallAppRenderQueue = [System.Collections.Queue]::new()
 
             $renderedApps = [System.Collections.Generic.List[string]]::new()
 
             function global:Initialize-InstallAppEntry {
-                param($TargetElement, $AppKey)
+                param($TargetElement, $AppKey); $null = $TargetElement;
                 $renderedApps.Add($AppKey)
                 return "entry:$AppKey"
             }
 
 
-            function global:Test-WinUtilDeferBackgroundWork { param($RequiresTab) $false }
-            function global:Invoke-WinUtilWhenIdle { param($Callback, $DelayMilliseconds) }
+            function global:Test-WinUtilDeferBackgroundWork { param($RequiresTab); $null = $RequiresTab;  $false }
+            function global:Invoke-WinUtilWhenIdle { param($Callback, $DelayMilliseconds) $null = $Callback, $DelayMilliseconds  }
 
             function global:Find-AppsByNameOrDescription {
-                param($SearchString, $Category)
+                param($SearchString, $Category); $null = $SearchString, $Category;
                 throw "Search should not run for an empty search box in this test."
             }
 
-            $global:sync.InstallAppRenderQueue.Enqueue([pscustomobject]@{ TargetElement = [pscustomobject]@{}; AppKeys = @("AppA", "AppB") })
-            $global:sync.InstallAppRenderQueue.Enqueue([pscustomobject]@{ TargetElement = [pscustomobject]@{}; AppKeys = @("AppC") })
+            (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue).InstallAppRenderQueue.Enqueue([pscustomobject]@{ TargetElement = [pscustomobject]@{}; AppKeys = @("AppA", "AppB") })
+            (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue).InstallAppRenderQueue.Enqueue([pscustomobject]@{ TargetElement = [pscustomobject]@{}; AppKeys = @("AppC") })
 
             $frame = New-Object System.Windows.Threading.DispatcherFrame
             $timeout = [System.Diagnostics.Stopwatch]::StartNew()
@@ -60,7 +60,7 @@ Describe "Install app rendering startup contract" {
                 param($eventSender)
                 $timer = [System.Windows.Threading.DispatcherTimer]$eventSender
 
-                if ($global:sync.InstallAppEntriesRendered -or $timeout.Elapsed.TotalSeconds -gt 5) {
+                if ((Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue).InstallAppEntriesRendered -or $timeout.Elapsed.TotalSeconds -gt 5) {
                     $timer.Stop()
                     $frame.Continue = $false
                 }
@@ -69,8 +69,8 @@ Describe "Install app rendering startup contract" {
 
             [System.Windows.Threading.Dispatcher]::PushFrame($frame)
 
-            $global:sync.InstallAppEntriesRendered | Should -BeTrue
-            $global:sync.InstallAppRenderQueue.Count | Should -Be 0
+            (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue).InstallAppEntriesRendered | Should -BeTrue
+            (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue).InstallAppRenderQueue.Count | Should -Be 0
             @($renderedApps) | Should -Be @("AppA", "AppB", "AppC")
             $global:Error.Count | Should -Be $errorCountBefore
             (Get-Content (Join-Path $script:repoRoot "functions\private\Start-WinUtilInstallAppRendering.ps1") -Raw) |

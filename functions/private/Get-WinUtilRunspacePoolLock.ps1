@@ -4,7 +4,7 @@
             Returns the lock that serializes worker-pool startup and shutdown
     #>
 
-    $syncRef = if (Test-Path 'variable:sync') { $sync } elseif (Test-Path 'variable:global:sync') { $global:sync } else { $null }
+    $syncRef = if (Test-Path 'variable:sync') { $sync } elseif (Test-Path 'variable:global:sync') { (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue) } else { $null }
     if ($null -eq $syncRef) {
         return [object]::new()
     }

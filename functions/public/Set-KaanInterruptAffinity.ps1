@@ -7,6 +7,7 @@
         to display current DevicePolicy and AssignmentSetOverride processor bitmasks.
     #>
     [CmdletBinding()]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseOutputTypeCorrectly', '', Justification = 'Return type includes dynamic/nullable/composite PowerShell values.')]
     param()
 
     $results = New-Object System.Collections.Generic.List[psobject]
@@ -80,6 +81,8 @@ function Set-KaanInterruptAffinity {
         Simulates registry modifications without altering device parameters.
     #>
     [CmdletBinding()]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseOutputTypeCorrectly', '', Justification = 'Return type includes dynamic/nullable/composite PowerShell values.')]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')]
     param(
         [int]$TargetCoreNIC = 2,
         [int]$TargetCoreGPU = 4,

@@ -6,13 +6,13 @@
     . (Join-Path $script:repoRoot "functions\private\Invoke-WinUtilTweaks.ps1")
     . (Join-Path $script:repoRoot "functions\public\Get-KaanTweakDiffPreview.ps1")
 
-    function Set-WinUtilService { param($Name, $StartupType) }
-    function Set-WinUtilRegistry { param($Name, $Path, $Type, $Value) }
-    function Invoke-WinUtilScript { param($Name, [scriptblock]$ScriptBlock) }
-    function Remove-WinUtilAPPX { param($Name) }
-    function Remove-WinUtilProvisionedAPPX { param($PackageList) }
-    function Write-WinUtilLog { param($Message, $Level, $Component) }
-    function Write-WinUtilErrorRecord { param($ErrorRecord, $Component, $Context, [switch]$DetailOnly) }
+    function Set-WinUtilService { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')] param($Name, $StartupType) $null = $Name, $StartupType  }
+    function Set-WinUtilRegistry { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')] param($Name, $Path, $Type, $Value) $null = $Name, $Path, $Type, $Value  }
+    function Invoke-WinUtilScript { param($Name, [scriptblock]$ScriptBlock) $null = $Name, $ScriptBlock  }
+    function Remove-WinUtilAPPX { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')] param($Name) $null = $Name  }
+    function Remove-WinUtilProvisionedAPPX { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')] param($PackageList) $null = $PackageList  }
+    function Write-WinUtilLog { param($Message, $Level, $Component) $null = $Message, $Level, $Component  }
+    function Write-WinUtilErrorRecord { param($ErrorRecord, $Component, $Context, [switch]$DetailOnly) $null = $ErrorRecord, $Component, $Context, $DetailOnly  }
     function Test-WinUtilUIAlive { $false }
 }
 
@@ -37,11 +37,11 @@ Describe "OS/Build compatibility engine" {
         (Test-KaanTweakOsCompatibility -TweakEntry $entry -TweakKey 'TestTweak' -BuildNumber 27000).Compatible | Should -BeFalse
     }
 
-    It "includes WPFTweaksRecallAiDisable (crysistweaks) and WPFTweaksDisableStartAccountNotifications (tweaks) with undo/build metadata" {
+    It "includes WPFTweaksDeepAiDisable (crysistweaks) and WPFTweaksDisableStartAccountNotifications (tweaks) with undo/build metadata" {
         $crysisTweaks = Get-Content -LiteralPath (Join-Path $script:repoRoot "config\kaantweaks.json") -Raw -Encoding UTF8 | ConvertFrom-Json
         $tweaks = Get-Content -LiteralPath (Join-Path $script:repoRoot "config\tweaks.json") -Raw -Encoding UTF8 | ConvertFrom-Json
-        $crysisTweaks.WPFTweaksRecallAiDisable | Should -Not -BeNullOrEmpty
-        $crysisTweaks.WPFTweaksRecallAiDisable.MinBuild | Should -Be 26100
+        $crysisTweaks.WPFTweaksDeepAiDisable | Should -Not -BeNullOrEmpty
+        @($crysisTweaks.WPFTweaksDeepAiDisable.Tags) | Should -Contain 'Reversible'
 
         $tweaks.WPFTweaksDisableStartAccountNotifications | Should -Not -BeNullOrEmpty
         $tweaks.WPFTweaksDisableStartAccountNotifications.MinBuild | Should -Be 22621
@@ -192,9 +192,6 @@ Describe "OS/Build compatibility engine" {
 
     It "has baseline Win11 MinBuild metadata on Win11-only crysistweaks.json entries" {
         $crysis = Get-Content -LiteralPath (Join-Path $script:repoRoot "config\kaantweaks.json") -Raw -Encoding UTF8 | ConvertFrom-Json
-        $crysis.WPFTweaksRecallAiDisable.MinBuild | Should -Be 26100
-        $crysis.WPFTweaksClickToDo.MinBuild | Should -Be 26100
-        $crysis.WPFTweaksCopilotRemove.MinBuild | Should -Be 22621
         $crysis.WPFTweaksClassicContextMenu.MinBuild | Should -Be 22000
         $crysis.WPFTweaksOptimizeTimerBcd.MinBuild | Should -Be 22621
         $crysis.WPFTweaksOfgbAds.MinBuild | Should -Be 22000

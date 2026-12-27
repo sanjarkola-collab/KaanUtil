@@ -8,14 +8,15 @@ BeforeAll {
     function Test-WinUtilUIAlive { $null -ne $sync.Form -and $null -ne $sync.Form.Dispatcher }
 
     function Write-WinUtilLog {
-        param($Message, $Level, $Component)
+        param($Message, $Level, $Component) $null = $Message, $Level, $Component
     }
     function Invoke-WPFUIElements {
-        param($configVariable, [string]$targetGridName, [int]$columncount, [switch]$Yield, [switch]$SortByOrder)
+        [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '', Justification = 'Public API or test contract function name kept for backward compatibility.')]
+        param($configVariable, [string]$targetGridName, [int]$columncount, [switch]$Yield, [switch]$SortByOrder) $null = $configVariable, $targetGridName, $columncount, $Yield, $SortByOrder
     }
     function Invoke-WinUtilISOCheckExistingWork { }
-    function Initialize-WinUtilInstallTabControls { }
-    function Reset-WPFCheckBoxes { param([bool]$doToggles) }
+    function Initialize-WinUtilInstallTabControls { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '', Justification = 'Public API or test contract function name kept for backward compatibility.')] param() }
+    function Reset-WPFCheckBoxes { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')] [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '', Justification = 'Public API or test contract function name kept for backward compatibility.')] param([bool]$doToggles) $null = $doToggles  }
 
     . (Join-Path $script:repoRoot "functions\public\Initialize-WPFUI.ps1")
     . (Join-Path $script:repoRoot "functions\private\Initialize-WinUtilTabContent.ps1")
@@ -128,7 +129,7 @@ Describe "Initialize-WinUtilTabContent" {
         Add-Type -AssemblyName WindowsBase
         $dispatcher = [pscustomobject]@{}
         $dispatcher | Add-Member -MemberType ScriptMethod -Name BeginInvoke -Value {
-            param($priority, $action)
+            param($priority, $action); $null = $priority;
             $action.Invoke()
         }
         $script:sync.Form = [pscustomobject]@{ Dispatcher = $dispatcher }

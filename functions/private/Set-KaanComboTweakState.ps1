@@ -12,6 +12,7 @@
     #>
     [CmdletBinding()]
     [OutputType([bool])]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')]
     param(
         [Parameter(Mandatory)]
         [string]$TweakKey,

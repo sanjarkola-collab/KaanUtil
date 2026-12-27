@@ -11,6 +11,7 @@
         Set-WinUtilDNS -DNSProvider "google"
 
     #>
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')]
     param($DNSProvider)
 
     if($DNSProvider -eq "Default") {
@@ -22,6 +23,24 @@
     # directly; without this it rewrote every adapter's DNS with the DryRun switch on
     if (Test-KaanDryRunBlocked -Action "DNS: $DNSProvider" -Detail "etkin baglantilarin DNS'i $DNSProvider yapilacak") {
         return $true
+    }
+
+    if ($DNSProvider -in @("NextDNS_DoH", "NextDNS")) {
+        if (Get-Command -Name 'Set-KaanNextDnsDoH' -ErrorAction SilentlyContinue) {
+            $nextRes = Set-KaanNextDnsDoH -Provider "NextDNS" -DoHPolicy 2 -AllowFallbackToUdp $true -SaveState
+            return [bool]($nextRes -eq $true)
+        }
+        Write-WinUtilLog -Level "ERROR" -Component "DNS" -Message "Set-KaanNextDnsDoH fonksiyonu bulunamadi."
+        return $false
+    }
+
+    if ($DNSProvider -eq "NextDNS_CLI") {
+        if (Get-Command -Name 'Set-KaanNextDnsCliConfig' -ErrorAction SilentlyContinue) {
+            $cliRes = Set-KaanNextDnsCliConfig
+            return [bool]($cliRes -eq $true)
+        }
+        Write-WinUtilLog -Level "ERROR" -Component "DNS" -Message "Set-KaanNextDnsCliConfig fonksiyonu bulunamadi."
+        return $false
     }
 
     try {

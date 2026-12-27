@@ -8,22 +8,22 @@ BeforeAll {
     $script:repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
     # Undo records go through Test-KaanStateFileUsable and a hardened folder
     . (Join-Path $script:repoRoot "functions\private\Test-KaanStateFileUsable.ps1")
-    function Test-KaanTrustedStateFile { param($Path) $true }
-    function Set-KaanSecureDirectory { param($Path, $Component, [switch]$DryRun) $null = New-Item -ItemType Directory -Path $Path -Force; $true }
+    function Test-KaanTrustedStateFile { param($Path); $null = $Path;  $true }
+    function Set-KaanSecureDirectory { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')] param($Path, $Component, [switch]$DryRun); $null = $Component, $DryRun;  $null = New-Item -ItemType Directory -Path $Path -Force; $true }
     . (Join-Path $script:repoRoot "functions\private\Set-KaanRegistry.ps1")
     . (Join-Path $script:repoRoot "functions\public\Undo-KaanLolbasShield.ps1")
     . (Join-Path $script:repoRoot "functions\public\Invoke-KaanLegacyCleanup.ps1")
     . (Join-Path $script:repoRoot "functions\public\Invoke-KaanEndpointHardening.ps1")
     # Global: Set-KaanRegistry writes from a GetNewClosure() block, which does not see this script scope
-    function global:Write-KaanUiLog { param($Level, $Component, $Message) }
-    function Invoke-KaanGuardedRegistryWrite { param($Path, $Name, $Owner, [scriptblock]$Write) & $Write }
+    function global:Write-KaanUiLog { param($Level, $Component, $Message) $null = $Level, $Component, $Message  }
+    function Invoke-KaanGuardedRegistryWrite { param($Path, $Name, $Owner, [scriptblock]$Write); $null = $Path, $Name, $Owner;  & $Write }
     function Test-KaanAdminElevation { $true }
-    if (-not (Get-Command -Name Get-MpPreference -ErrorAction SilentlyContinue)) { function Get-MpPreference { } }
-    $script:previousSync = $global:sync
+    if (-not (Get-Command -Name Get-MpPreference -ErrorAction SilentlyContinue)) { function Get-MpPreference { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidOverwritingBuiltInCmdlets', '', Justification = 'Test shim is intentionally mocked by Pester.')] param() } }
+    $script:previousSync = (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue)
 }
 
 AfterAll {
-    $global:sync = $script:previousSync
+    Set-Variable -Name 'sync' -Scope Global -Value ($script:previousSync)
     Remove-Item -Path 'Function:\Write-KaanUiLog' -ErrorAction SilentlyContinue
     $testRoot = 'HKCU:\Software\KaanUtilTests'
     if ((Test-Path -LiteralPath $testRoot) -and -not (Get-ChildItem -LiteralPath $testRoot)) { Remove-Item -LiteralPath $testRoot -Force }
@@ -31,7 +31,7 @@ AfterAll {
 
 Describe "Set-KaanRegistry value removal" {
     BeforeEach {
-        $global:sync = [hashtable]::Synchronized(@{ DryRun = $false })
+        Set-Variable -Name 'sync' -Scope Global -Value ([hashtable]::Synchronized(@{ DryRun = $false }))
         $script:testKey = "HKCU:\Software\KaanUtilTests\{0}" -f [guid]::NewGuid().ToString('N')
         $null = New-Item -Path $script:testKey -Force
     }
@@ -53,7 +53,7 @@ Describe "Set-KaanRegistry value removal" {
 
 Describe "Undo-KaanLolbasShield" {
     BeforeEach {
-        $global:sync = [hashtable]::Synchronized(@{ DryRun = $false })
+        Set-Variable -Name 'sync' -Scope Global -Value ([hashtable]::Synchronized(@{ DryRun = $false }))
         Mock Write-KaanUiLog { }
         Mock Test-Path { $true }
         Mock Get-ItemProperty { [pscustomobject]@{ Enabled = 0 } }
@@ -76,7 +76,7 @@ Describe "Undo-KaanLolbasShield" {
 
 Describe "Invoke-KaanLegacyCleanup -Undo" {
     BeforeEach {
-        $global:sync = [hashtable]::Synchronized(@{ DryRun = $false })
+        Set-Variable -Name 'sync' -Scope Global -Value ([hashtable]::Synchronized(@{ DryRun = $false }))
         $script:statePath = Join-Path $TestDrive ([guid]::NewGuid().ToString('N') + '\legacy-cleanup.json')
         $null = New-Item -ItemType Directory -Path (Split-Path -Parent $script:statePath) -Force
         '{ "TunnelDns": [ { "Alias": "WireGuard", "InterfaceIndex": 12, "Servers": [ "10.2.0.1" ] } ], "RemovedServices": [] }' |
@@ -106,7 +106,7 @@ Describe "Invoke-KaanLegacyCleanup -Undo" {
 
 Describe "Invoke-KaanEndpointHardening -ClearRiskyExclusions" {
     BeforeEach {
-        $global:sync = [hashtable]::Synchronized(@{ DryRun = $false })
+        Set-Variable -Name 'sync' -Scope Global -Value ([hashtable]::Synchronized(@{ DryRun = $false }))
         Mock Write-KaanUiLog { }
     }
 

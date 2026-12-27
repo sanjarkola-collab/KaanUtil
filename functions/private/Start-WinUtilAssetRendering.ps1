@@ -1,4 +1,6 @@
 ﻿function Start-WinUtilAssetRendering {
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')]
+    param()
     <#
         .SYNOPSIS
             Renders the taskbar overlay bitmaps on a thread of their own

@@ -328,9 +328,12 @@ Describe 'F1 Tier 1 - Repo Hygiene and Personal Residue Purge' -Tag 'E2E', 'Tier
         $dnsRaw = [System.IO.File]::ReadAllText($dnsPath, $script:utf8NoBom)
         ([regex]::IsMatch($dnsRaw, '23eaec|45\.90\.28\.234', [System.Text.RegularExpressions.RegexOptions]::IgnoreCase)) | Should -BeFalse
         $dnsObj = $dnsRaw | ConvertFrom-Json
-        foreach ($provider in @('Cloudflare', 'Quad9', 'AdGuard', 'Google')) {
-            $null -ne $dnsObj.PSObject.Properties[$provider] | Should -BeTrue -Because "$provider must exist in dns.json"
-        }
+        @($dnsObj.PSObject.Properties.Name) | Should -Be @('NextDNS')
+        $dnsObj.NextDNS.Primary | Should -Be '45.90.28.0'
+        $dnsObj.NextDNS.Secondary | Should -Be '45.90.30.0'
+        $dnsObj.NextDNS.Primary6 | Should -Be '2a07:a8c0::'
+        $dnsObj.NextDNS.Secondary6 | Should -Be '2a07:a8c1::'
+        $dnsObj.NextDNS.RequiresProfileId | Should -BeTrue
 
         $gdpiPath = Join-Path $script:repoRoot 'config\goodbyedpi.json'
         $gdpiRaw = [System.IO.File]::ReadAllText($gdpiPath, $script:utf8NoBom)
@@ -340,7 +343,7 @@ Describe 'F1 Tier 1 - Repo Hygiene and Personal Residue Purge' -Tag 'E2E', 'Tier
         $backendNames | Should -Contain 'Quad9'
         $backendNames | Should -Contain 'Cloudflare'
         $backendNames | Should -Contain 'AdGuard'
-        @($backendNames | Where-Object { [string]::Equals($_, 'NextDNS', [StringComparison]::OrdinalIgnoreCase) }).Count | Should -Be 0
+        $backendNames | Should -Contain 'NextDNS'
 
         $nextDnsProfiles = @(
             $gdpiObj.Profiles.PSObject.Properties | Where-Object {

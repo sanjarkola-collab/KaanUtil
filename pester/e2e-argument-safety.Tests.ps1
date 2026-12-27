@@ -10,17 +10,17 @@ BeforeAll {
     . (Join-Path $script:repoRoot "functions\public\Install-KaanSysmon.ps1")
     . (Join-Path $script:repoRoot "functions\private\Test-KaanDryRunBlocked.ps1")
 
-    function Write-WinUtilLog { param($Level, $Component, $Message) }
-    function Write-KaanUiLog { param($Level, $Component, $Message) }
-    function Step-WinUtilJob { param($Status, $Percent, $State, $Overlay, [switch]$Hide) }
-    function Show-WinUtilMessage { param($Message, $Title, $Button, $Icon) }
-    function Show-CustomDialog { param($Title, $Message) }
-    function Set-KaanSecureDirectory { param($Path, $Component, [switch]$DryRun) $true }
+    function Write-WinUtilLog { param($Level, $Component, $Message) $null = $Level, $Component, $Message  }
+    function Write-KaanUiLog { param($Level, $Component, $Message) $null = $Level, $Component, $Message  }
+    function Step-WinUtilJob { param($Status, $Percent, $State, $Overlay, [switch]$Hide) $null = $Status, $Percent, $State, $Overlay, $Hide  }
+    function Show-WinUtilMessage { param($Message, $Title, $Button, $Icon) $null = $Message, $Title, $Button, $Icon  }
+    function Show-CustomDialog { param($Title, $Message) $null = $Title, $Message  }
+    function Set-KaanSecureDirectory { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')] param($Path, $Component, [switch]$DryRun); $null = $Path, $Component, $DryRun;  $true }
     function Get-KaanSysmonStatus { [pscustomobject]@{ Installed = $false } }
-    function Get-KaanSysmonConfigPaths { [pscustomobject]@{ Target = 'C:\Test\sysmon-config.xml' } }
-    function Get-KaanAssetPath { param($Asset) 'C:\Test\Sysmon.zip' }
+    function Get-KaanSysmonConfigPaths { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '', Justification = 'Public API or test contract function name kept for backward compatibility.')] param() [pscustomobject]@{ Target = 'C:\Test\sysmon-config.xml' } }
+    function Get-KaanAssetPath { param($Asset); $null = $Asset;  'C:\Test\Sysmon.zip' }
     function Get-KaanBackupRoot { 'C:\KaanBackups' }
-    function Test-KaanDownloadIntegrity { param($Path, $ExpectedSha256) $true }
+    function Test-KaanDownloadIntegrity { param($Path, $ExpectedSha256); $null = $Path, $ExpectedSha256;  $true }
     function Invoke-WPFSystemRepair { }
 }
 
@@ -140,7 +140,7 @@ Describe "E2E Command Execution & Typed Argument Array Safety" {
             [System.IO.File]::WriteAllText($fakeConfig, "<xml/>", [System.Text.Encoding]::ASCII)
 
             Mock Get-ChildItem { [pscustomobject]@{ FullName = $fakeSysmon } }
-            
+
             Install-KaanSysmon -RuleSet 'SwiftOnSecurity'
 
             # Assert argument array is structured

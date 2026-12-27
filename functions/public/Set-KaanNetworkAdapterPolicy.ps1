@@ -4,6 +4,7 @@
         NIC guc tasarrufu veya RSS ayarini adaptor bazinda, geri alinabilir sekilde uygular.
     #>
     [CmdletBinding()]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')]
     param(
         [Parameter(Mandatory)]
         [ValidateSet("PowerSaving", "LowLatencyRss")]

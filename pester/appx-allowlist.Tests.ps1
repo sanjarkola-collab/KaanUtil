@@ -8,15 +8,15 @@
     . (Join-Path $script:repoRoot "functions\private\Test-KaanDryRunBlocked.ps1")
     . (Join-Path $script:repoRoot "functions\public\Invoke-WPFButton.ps1")
 
-    function Write-WinUtilLog { param($Message, $Level, $Component) }
-    function Write-WinUtilErrorRecord { param($ErrorRecord, $Component, $Context) }
-    function Start-WinUtilJob { param([string]$Name, [scriptblock]$ScriptBlock, [hashtable]$Parameters, [string]$Description) }
-    function Step-WinUtilJob { param([string]$Status, [int]$Percent, [switch]$Hide) }
-    function Show-WinUtilMessage { param($Message, $Title, $Button, $Icon) }
-    function Get-AppxPackage { param($Name, [switch]$AllUsers) }
-    function Remove-AppxPackage { param([Parameter(ValueFromPipeline)]$InputObject, [switch]$AllUsers) process {} }
-    function Get-AppxProvisionedPackage { param([switch]$Online) }
-    function Remove-AppxProvisionedPackage { param([Parameter(ValueFromPipeline)]$InputObject, [switch]$Online) process {} }
+    function Write-WinUtilLog { param($Message, $Level, $Component) $null = $Message, $Level, $Component  }
+    function Write-WinUtilErrorRecord { param($ErrorRecord, $Component, $Context) $null = $ErrorRecord, $Component, $Context  }
+    function Start-WinUtilJob { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')] param([string]$Name, [scriptblock]$ScriptBlock, [hashtable]$Parameters, [string]$Description) $null = $Name, $ScriptBlock, $Parameters, $Description  }
+    function Step-WinUtilJob { param([string]$Status, [int]$Percent, [switch]$Hide) $null = $Status, $Percent, $Hide  }
+    function Show-WinUtilMessage { param($Message, $Title, $Button, $Icon) $null = $Message, $Title, $Button, $Icon  }
+    function Get-AppxPackage { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidOverwritingBuiltInCmdlets', '', Justification = 'Test shim is intentionally mocked by Pester.')] param($Name, [switch]$AllUsers) $null = $Name, $AllUsers  }
+    function Remove-AppxPackage { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidOverwritingBuiltInCmdlets', '', Justification = 'Test shim is intentionally mocked by Pester.')] [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')] param([Parameter(ValueFromPipeline)]$InputObject, [switch]$AllUsers) process { $null = $InputObject, $AllUsers; } }
+    function Get-AppxProvisionedPackage { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidOverwritingBuiltInCmdlets', '', Justification = 'Test shim is intentionally mocked by Pester.')] param([switch]$Online) $null = $Online  }
+    function Remove-AppxProvisionedPackage { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidOverwritingBuiltInCmdlets', '', Justification = 'Test shim is intentionally mocked by Pester.')] [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')] param([Parameter(ValueFromPipeline)]$InputObject, [switch]$Online) process { $null = $InputObject, $Online; } }
 }
 
 Describe "AppX Allowlist & v2 Import" {

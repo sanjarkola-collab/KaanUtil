@@ -7,23 +7,23 @@ BeforeAll {
     $script:repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
     . (Join-Path $script:repoRoot "functions\public\Optimize-KaanNetworkLatency.ps1")
     . (Join-Path $script:repoRoot "functions\private\Get-KaanOriginalBackupFile.ps1")
-    function Write-KaanUiLog { param($Level, $Component, $Message) }
-    function Restore-KaanPolicyBundle { param($BundleName, $Values, $Component, [switch]$DryRun) $true }
-    function Restore-KaanMmcssTuning { param([switch]$DryRun) $true }
+    function Write-KaanUiLog { param($Level, $Component, $Message) $null = $Level, $Component, $Message  }
+    function Restore-KaanPolicyBundle { param($BundleName, $Values, $Component, [switch]$DryRun); $null = $BundleName, $Values, $Component, $DryRun;  $true }
+    function Restore-KaanMmcssTuning { param([switch]$DryRun); $null = $DryRun;  $true }
     function Get-KaanBackupRoot { $script:backupRoot }
     function Get-KaanLegacyBackupRoot { $null }
-    function Test-KaanTrustedStateFile { param($Path) $true }
+    function Test-KaanTrustedStateFile { param($Path); $null = $Path;  $true }
     if (-not (Get-Command -Name Set-NetAdapterRss -ErrorAction SilentlyContinue)) {
-        function Set-NetAdapterRss { param($Name, $Enabled, [switch]$NoRestart, $BaseProcessorNumber) }
+        function Set-NetAdapterRss { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidOverwritingBuiltInCmdlets', '', Justification = 'Test shim is intentionally mocked by Pester.')] [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')] param($Name, $Enabled, [switch]$NoRestart, $BaseProcessorNumber) $null = $Name, $Enabled, $NoRestart, $BaseProcessorNumber  }
     }
-    $script:previousSync = $global:sync
+    $script:previousSync = (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue)
 }
 
-AfterAll { $global:sync = $script:previousSync }
+AfterAll { Set-Variable -Name 'sync' -Scope Global -Value ($script:previousSync) }
 
 Describe "Optimize-KaanNetworkLatency -Undo, RSS" {
     BeforeEach {
-        $global:sync = [hashtable]::Synchronized(@{ DryRun = $false })
+        Set-Variable -Name 'sync' -Scope Global -Value ([hashtable]::Synchronized(@{ DryRun = $false }))
         $script:backupRoot = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
         $null = New-Item -ItemType Directory -Path $script:backupRoot
         $script:rssFile = Join-Path $script:backupRoot 'NetworkRss_20260101_000000.json'

@@ -11,8 +11,8 @@ BeforeAll {
     . (Join-Path $script:repoRoot "functions\private\Test-KaanDryRunBlocked.ps1")
 
     # Stubs for telemetry and logging
-    function Write-KaanUiLog { param($Level, $Component, $Message) }
-    function Write-WinUtilLog { param($Level, $Component, $Message) }
+    function Write-KaanUiLog { param($Level, $Component, $Message) $null = $Level, $Component, $Message  }
+    function Write-WinUtilLog { param($Level, $Component, $Message) $null = $Level, $Component, $Message  }
 }
 
 Describe "E2E Culture Safety - Turkish Culture Invariance" {

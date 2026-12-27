@@ -23,6 +23,7 @@
         $os = Get-KaanCachedCimInstance -ClassName 'Win32_OperatingSystem' -Refresh
     #>
     [CmdletBinding()]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseOutputTypeCorrectly', '', Justification = 'Return type includes dynamic/nullable/composite PowerShell values.')]
     param(
         [Parameter(Mandatory = $true, Position = 0)]
         [AllowEmptyString()]

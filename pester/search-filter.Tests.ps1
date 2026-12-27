@@ -236,7 +236,7 @@ namespace KaanSearchFakes
                 }
             }
         })
-        $global:sync = $script:sync
+        Set-Variable -Name 'sync' -Scope Global -Value ($script:sync)
     }
 
     function script:New-WinUtilFakeSearchForm {
@@ -345,10 +345,12 @@ namespace KaanSearchFakes
             currentTab = $CurrentTab
             Form = New-WinUtilFakeSearchForm -TweaksPanel $TweaksPanel -AppxPanel $AppxPanel
         })
-        $global:sync = $script:sync
+        Set-Variable -Name 'sync' -Scope Global -Value ($script:sync)
     }
 
     function script:Remove-WinUtilSearchGlobals {
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '', Justification = 'Public API or test contract function name kept for backward compatibility.')]
+    param()
         Remove-Variable -Name sync -Scope Global -ErrorAction SilentlyContinue
     }
 }
@@ -391,7 +393,7 @@ Describe "Find-AppsByNameOrDescription" {
         Find-AppsByNameOrDescription -SearchString "private"
 
         $browserCategory.Visibility | Should -Be ([Windows.Visibility]::Visible)
-        $browserCategory.Children[0].Content | Should -Be "- Browsers"
+        $browserCategory.Children[0].Content | Should -Be "$([char]0x25BE) Browsers"
         $browserCategory.Children[1].Visibility | Should -Be ([Windows.Visibility]::Visible)
         $browserItem.Visibility | Should -Be ([Windows.Visibility]::Visible)
         $mediaItem.Visibility | Should -Be ([Windows.Visibility]::Collapsed)
@@ -482,7 +484,7 @@ Describe "Find-AppsByNameOrDescription" {
 
         Find-AppsByNameOrDescription -Categories @("Microsoft Tools")
 
-        $category.Children[0].Content | Should -Be "- Tools"
+        $category.Children[0].Content | Should -Be "$([char]0x25BE) Tools"
         $category.Children[1].Visibility | Should -Be ([Windows.Visibility]::Visible)
     }
 
@@ -492,11 +494,11 @@ Describe "Find-AppsByNameOrDescription" {
         New-WinUtilAppSearchContext -Categories @($category)
 
         Find-AppsByNameOrDescription -Categories @("Microsoft Tools")
-        $category.Children[0].Content | Should -Be "- Tools"
+        $category.Children[0].Content | Should -Be "$([char]0x25BE) Tools"
 
         Find-AppsByNameOrDescription -SearchString ""
 
-        $category.Children[0].Content | Should -Be "+ Tools"
+        $category.Children[0].Content | Should -Be "$([char]0x25B8) Tools"
         $category.Children[1].Visibility | Should -Be ([Windows.Visibility]::Collapsed)
     }
 
@@ -524,7 +526,7 @@ Describe "Find-AppsByNameOrDescription" {
         # "private" matches only the browser; a full pass would hide the media category
         Find-AppsByNameOrDescription -SearchString "private" -OnlyCategory "Browsers"
 
-        $browserCategory.Children[0].Content | Should -Be "- Browsers"
+        $browserCategory.Children[0].Content | Should -Be "$([char]0x25BE) Browsers"
         $browserItem.Visibility | Should -Be ([Windows.Visibility]::Visible)
         $mediaCategory.Visibility | Should -Be ([Windows.Visibility]::Visible)
         $mediaItem.Visibility | Should -Be ([Windows.Visibility]::Visible)

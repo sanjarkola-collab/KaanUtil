@@ -5,17 +5,17 @@
 
 BeforeAll {
     $script:repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
-    function Write-KaanUiLog { param($Level, $Component, $Message) }
+    function Write-KaanUiLog { param($Level, $Component, $Message) $null = $Level, $Component, $Message  }
 
     . (Join-Path $script:repoRoot "functions\private\Get-KaanCachedCimInstance.ps1")
 
     # Rebuilt from its text like the interface and job runspaces do, so $PSScriptRoot is empty
     $source = Get-Content -LiteralPath (Join-Path $script:repoRoot "functions\public\New-KaanSystemSnapshot.ps1") -Raw
     . ([scriptblock]::Create($source))
-    $script:previousSync = $global:sync
+    $script:previousSync = (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue)
 }
 
-AfterAll { $global:sync = $script:previousSync }
+AfterAll { Set-Variable -Name 'sync' -Scope Global -Value ($script:previousSync) }
 
 Describe "New-KaanSystemSnapshot version" {
     BeforeEach {
@@ -27,7 +27,7 @@ Describe "New-KaanSystemSnapshot version" {
     }
 
     It "takes the compiled version from `$sync.version" {
-        $global:sync = [hashtable]::Synchronized(@{ DryRun = $true; version = '26.10.01' })
+        Set-Variable -Name 'sync' -Scope Global -Value ([hashtable]::Synchronized(@{ DryRun = $true; version = '26.10.01' }))
 
         $result = New-KaanSystemSnapshot -OutputPath $script:outPath
 
@@ -36,13 +36,13 @@ Describe "New-KaanSystemSnapshot version" {
     }
 
     It "reports unknown for the uncompiled placeholder" {
-        $global:sync = [hashtable]::Synchronized(@{ DryRun = $true; version = '#{replaceme}' })
+        Set-Variable -Name 'sync' -Scope Global -Value ([hashtable]::Synchronized(@{ DryRun = $true; version = '#{replaceme}' }))
 
         (New-KaanSystemSnapshot -OutputPath $script:outPath).Snapshot.KaanUtilVersion | Should -Be 'unknown'
     }
 
     It "creates no snapshot directory in DryRun" {
-        $global:sync = [hashtable]::Synchronized(@{ DryRun = $false })
+        Set-Variable -Name 'sync' -Scope Global -Value ([hashtable]::Synchronized(@{ DryRun = $false }))
         $savedProgramData = $env:ProgramData
         $env:ProgramData = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
         try {
@@ -61,7 +61,7 @@ Describe "New-KaanSystemSnapshot version" {
 # creates (absent by default) could never be removed by a restore.
 Describe "New-KaanSystemSnapshot absent values" {
     BeforeEach {
-        $global:sync = [hashtable]::Synchronized(@{ DryRun = $true; version = '26.10.01' })
+        Set-Variable -Name 'sync' -Scope Global -Value ([hashtable]::Synchronized(@{ DryRun = $true; version = '26.10.01' }))
         $script:interfaceRoot = 'HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters\Interfaces'
         Mock Get-NetAdapter { }
         Mock Get-NetQosPolicy { }
@@ -145,7 +145,7 @@ Describe "Restore-KaanSystemSnapshotV2 absent values and QoS" {
     }
 
     BeforeEach {
-        $global:sync = [hashtable]::Synchronized(@{ DryRun = $false })
+        Set-Variable -Name 'sync' -Scope Global -Value ([hashtable]::Synchronized(@{ DryRun = $false }))
         $script:snapshotPath = Join-Path $TestDrive "Snapshot_$([guid]::NewGuid().ToString('N')).json"
         $script:guid = '{11111111-2222-3333-4444-555555555555}'
         $script:profilePath = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile'

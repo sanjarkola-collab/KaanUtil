@@ -26,6 +26,7 @@ function Test-KaanWingetDownloadSupport {
         eski winget'lerde sessizce bozulmaz.
     #>
     [CmdletBinding()]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseOutputTypeCorrectly', '', Justification = 'Return type includes dynamic/nullable/composite PowerShell values.')]
     param([Parameter(Mandatory = $true)][string]$WingetPath)
 
     try {
@@ -66,6 +67,7 @@ function Test-KaanWingetLocalManifestEnabled {
         [bool]
     #>
     [CmdletBinding()]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseOutputTypeCorrectly', '', Justification = 'Return type includes dynamic/nullable/composite PowerShell values.')]
     param([Parameter(Mandatory = $true)][string]$WingetPath)
 
     try {

@@ -151,10 +151,10 @@ function global:Write-ArsenikTrace {
                 throw "arsenik-cli icinde beklenen fonksiyon bulunamadi: $name"
             }
             $txt = $fnDefs[$name]
-            if ($txt -match '\$global:Arsenik(?:Theme|Glyphs)') {
+            if ($txt -match '\$global:Arsenik(?:Theme|Glyphs)|Get-Variable\s+-Name\s+''Arsenik(?:Theme|Glyphs)''') {
                 $guardLine = '    Initialize-ArsenikTheme'
-                $txt = [regex]::Replace($txt, '(?m)(^\s*\$t\s*=\s*\$global:ArsenikTheme\s*$)', "$guardLine`r`n`$1")
-                $txt = [regex]::Replace($txt, '(?m)(^\s*\$c\s*=\s*\$global:ArsenikTheme\s*$)', "$guardLine`r`n`$1")
+                $txt = [regex]::Replace($txt, '(?m)(^\s*\$t\s*=\s*(?:\$global:ArsenikTheme|Get-Variable\s+-Name\s+''ArsenikTheme''[^\r\n]+)\s*$)', "$guardLine`r`n`$1")
+                $txt = [regex]::Replace($txt, '(?m)(^\s*\$c\s*=\s*(?:\$global:ArsenikTheme|Get-Variable\s+-Name\s+''ArsenikTheme''[^\r\n]+)\s*$)', "$guardLine`r`n`$1")
                 if ($txt -notmatch 'Initialize-ArsenikTheme') {
                     $fnAst = [System.Management.Automation.Language.Parser]::ParseInput($txt, [ref]$null, [ref]$null)
                     $fnNode = $fnAst.Find({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] }, $false)

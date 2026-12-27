@@ -141,7 +141,7 @@ BeforeAll {
             [Environment]::SetEnvironmentVariable($variable, (Join-Path $script:sweepRoot $variable))
         }
     }
-    $global:sync = [hashtable]::Synchronized(@{
+    Set-Variable -Name 'sync' -Scope Global -Value ([hashtable]::Synchronized(@{
         configs = $configs
         DryRun = $true
         DisableFileLogging = $true
@@ -157,7 +157,7 @@ BeforeAll {
         selectedCrysisTweaks = [System.Collections.Generic.List[string]]::new()
         selectedCrysisConfigs = [System.Collections.Generic.List[string]]::new()
         LoggedErrors = [System.Collections.ArrayList]::Synchronized([System.Collections.ArrayList]::new())
-    })
+    }))
 
     $script:mutations = [System.Collections.Generic.List[string]]::new()
     $tempRoots = @([IO.Path]::GetTempPath(), $script:sweepRoot) | ForEach-Object { [IO.Path]::GetFullPath($_).TrimEnd('\', '/') }
@@ -173,13 +173,13 @@ BeforeAll {
 
     # Logging and prompts: quiet, and every prompt says yes so the path past it is exercised.
     # Defined after the dot-sourcing above, in the same scope, so these replace the real ones.
-    function Write-KaanUiLog { param($Message, $Level, $Component) }
-    function Write-WinUtilLog { param($Message, $Level, $Component, [switch]$Detail) }
-    function Show-WinUtilMessage { param($Message, $Title, $Button, $Icon) "Yes" }
-    function Show-KaanDialog { param($Message, $Title, $Icon) }
-    function Show-CustomDialog { param($Message, $Title, $EnableScroll) }
-    function Step-WinUtilJob { param($Status, $Percent, $State, $Overlay, [switch]$Hide) }
-    function Invoke-WPFUIThread { param($ScriptBlock, $Parameters, [switch]$Async) }
+    function Write-KaanUiLog { param($Message, $Level, $Component) $null = $Message, $Level, $Component  }
+    function Write-WinUtilLog { param($Message, $Level, $Component, [switch]$Detail) $null = $Message, $Level, $Component, $Detail  }
+    function Show-WinUtilMessage { param($Message, $Title, $Button, $Icon); $null = $Message, $Title, $Button, $Icon;  "Yes" }
+    function Show-KaanDialog { param($Message, $Title, $Icon) $null = $Message, $Title, $Icon  }
+    function Show-CustomDialog { param($Message, $Title, $EnableScroll) $null = $Message, $Title, $EnableScroll  }
+    function Step-WinUtilJob { param($Status, $Percent, $State, $Overlay, [switch]$Hide) $null = $Status, $Percent, $State, $Overlay, $Hide  }
+    function Invoke-WPFUIThread { param($ScriptBlock, $Parameters, [switch]$Async) $null = $ScriptBlock, $Parameters, $Async  }
 }
 
 AfterAll {
@@ -192,7 +192,7 @@ AfterAll {
 Describe "Every window action in DryRun" {
     BeforeEach {
         $script:mutations.Clear()
-        $global:sync.DryRun = $true
+        (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue).DryRun = $true
 
         foreach ($name in $script:mutatingCommands) {
             Mock -CommandName $name -MockWith ([scriptblock]::Create("`$script:mutations.Add('$name')"))
@@ -232,7 +232,7 @@ if (-not (& `$script:isScratchPath ([string]`$target))) { `$script:mutations.Add
     }
 
     It "refuses the combo box state '<State>' of <Key> in DryRun" -ForEach $script:comboCases {
-        $entry = $global:sync.configs.tweaks.$Key
+        $entry = (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue).configs.tweaks.$Key
         { Set-WinUtilRegistryComboState -Registry $entry.registry -State $State } | Should -Throw "*DryRun*"
         $script:mutations | Should -BeNullOrEmpty -Because "DryRun must not change the machine ($Key)"
     }

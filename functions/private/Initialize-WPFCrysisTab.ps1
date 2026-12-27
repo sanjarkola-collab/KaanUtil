@@ -27,6 +27,7 @@ function Get-KaanCrysisEntryLabels {
     .OUTPUTS
         The label texts, in display order.
     #>
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '', Justification = 'Public API or test contract function name kept for backward compatibility.')]
     param($Info)
 
     $risk = ([string]$Info.Risk).Trim().ToLowerInvariant()
@@ -134,6 +135,7 @@ function Set-KaanCrysisStatusText {
     .SYNOPSIS
         Shows an entry's live 'Uygulandı' text for the state Get-KaanCrysisEntryState read.
     #>
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')]
     param(
         [hashtable]$Record,
         $State
@@ -377,8 +379,9 @@ function Initialize-WPFCrysisTab {
                         Update-KaanCrysisSelectionCount -TabName ([string]$source.Tag)
                     })
 
-                    # Only an entry that is described by registry or service fields can be judged
-                    $isDeclarative = $null -ne $info.PSObject.Properties['registry'] -or $null -ne $info.PSObject.Properties['service']
+                    # Only an entry described by registry/service fields or a live DPI profile can be judged
+                    $dpiKeys = @('WPFAutoSelectDpi', 'WPFDpiTurkiyeGenel', 'WPFDpiTurkTelekom', 'WPFDpiTurkNet', 'WPFDpiSuperonline', 'WPFDpiBlacklistOnly', 'WPFDpiAggressive')
+                    $isDeclarative = $null -ne $info.PSObject.Properties['registry'] -or $null -ne $info.PSObject.Properties['service'] -or ($dpiKeys -contains $control.Name)
                     if ($isDeclarative) {
                         $statusText = [System.Windows.Controls.TextBlock]::new()
                         # The window's implicit TextBlock style paints the label background
@@ -466,6 +469,7 @@ function Update-KaanCrysisSummary {
     .SYNOPSIS
         Writes the entry counts under an advanced tab's title.
     #>
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')]
     param([string]$TabName)
 
     if ($null -eq $sync.KaanCrysisViews) { return }
@@ -491,6 +495,7 @@ function Update-KaanCrysisSelectionCount {
     .SYNOPSIS
         Shows how many entries of an advanced tab are selected, in its action bar.
     #>
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')]
     param([string]$TabName)
 
     $layout = Get-KaanCrysisTabLayout -TabName $TabName
@@ -632,6 +637,8 @@ function Update-KaanCrysisStatusBadges {
         A switch is left alone while a job runs; the job may be the one changing it, and it
         puts the switch back itself if the change does not happen.
     #>
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '', Justification = 'Public API or test contract function name kept for backward compatibility.')]
     param([string]$TabName)
 
     if ($null -eq $sync.KaanCrysisViews) { return }

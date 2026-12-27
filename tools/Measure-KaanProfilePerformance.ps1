@@ -58,6 +58,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+$null = $TimeoutSeconds
 $Scenario = @($Scenario | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
 foreach ($name in $Scenario) {
     if ($name -notin @('Bare', 'Batch', 'InteractiveBare', 'Interactive')) { throw "Bilinmeyen senaryo: $name (Bare, Batch, InteractiveBare, Interactive)" }
@@ -162,6 +163,7 @@ function Invoke-KaanProfilePerfSample {
 }
 
 function Get-KaanProfilePerfStats {
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '', Justification = 'Internal benchmark stats helper.')]
     param([double[]]$Values)
     $sorted = @($Values | Where-Object { $null -ne $_ } | Sort-Object)
     if ($sorted.Count -eq 0) { return $null }

@@ -1,4 +1,6 @@
 ﻿function New-WinUtilSessionState {
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')]
+    param()
     <#
         .SYNOPSIS
             Builds the InitialSessionState every WinUtil runspace is created from
@@ -29,7 +31,7 @@
 
     foreach ($variable in $variables) {
         $initialSessionState.Variables.Add(
-            (New-Object System.Management.Automation.Runspaces.SessionStateVariableEntry -ArgumentList $variable.Name, $variable.Value, $null)
+            [System.Management.Automation.Runspaces.SessionStateVariableEntry]::new([string]$variable.Name, $variable.Value, $null)
         )
     }
 
@@ -46,7 +48,7 @@
         }
 
         $initialSessionState.Commands.Add(
-            (New-Object System.Management.Automation.Runspaces.SessionStateFunctionEntry -ArgumentList $function.Name, $function.Definition)
+            [System.Management.Automation.Runspaces.SessionStateFunctionEntry]::new($function.Name, $function.Definition)
         )
     }
 
@@ -64,7 +66,7 @@
 
         try {
             $initialSessionState.Commands.Add(
-                (New-Object System.Management.Automation.Runspaces.SessionStateAliasEntry -ArgumentList $alias.Name, $alias.Definition)
+                [System.Management.Automation.Runspaces.SessionStateAliasEntry]::new($alias.Name, $alias.Definition)
             )
         } catch {
             Write-Verbose ("SessionState alias '{0}' atlandi: {1}" -f $alias.Name, $_.Exception.Message)

@@ -4,6 +4,8 @@
         Tüm oyunlar ve uygulamalar için gerekli Visual C++ 2015-2022, DirectX, .NET ve OpenAL çalışma zamanlarını tek tıkla kurar.
     #>
     [CmdletBinding()]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseOutputTypeCorrectly', '', Justification = 'Return type includes dynamic/nullable/composite PowerShell values.')]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '', Justification = 'Public API or test contract function name kept for backward compatibility.')]
     param(
         [switch]$DryRun
     )

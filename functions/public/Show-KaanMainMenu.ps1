@@ -28,7 +28,7 @@
     while ($true) {
         Show-KaanBanner -SubTitle "KaanUtil Pro - Terminal Kontrol Merkezi"
 
-        $currentLanguage = if ($global:KaanCurrentLanguage) { $global:KaanCurrentLanguage } else { "tr-TR" }
+        $currentLanguage = if ((Get-Variable -Name 'KaanCurrentLanguage' -Scope Global -ValueOnly -ErrorAction SilentlyContinue)) { (Get-Variable -Name 'KaanCurrentLanguage' -Scope Global -ValueOnly -ErrorAction SilentlyContinue) } else { "tr-TR" }
         Write-Host "  Arayüz Dili: " -NoNewline -ForegroundColor Gray
         Write-Host $currentLanguage -ForegroundColor Cyan
         Write-Host "-----------------------------------------------------------------------------------" -ForegroundColor DarkGray

@@ -47,6 +47,7 @@
     $results = [System.Collections.Generic.List[object]]::new()
 
     function New-KaanHealthResult {
+        [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')]
         param(
             [Parameter(Mandatory)][string]$Name,
             [Parameter(Mandatory)][ValidateSet('PASS', 'FAIL', 'WARN', 'SKIP')][string]$Status,

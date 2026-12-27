@@ -8,8 +8,8 @@ BeforeAll {
     . (Join-Path $script:repoRoot "functions\private\ConvertTo-KaanProcessArgumentString.ps1")
     . (Join-Path $script:repoRoot "functions\private\Invoke-KaanWingetLocked.ps1")
 
-    function Write-WinUtilLog { param($Message, $Level, $Component) }
-    function Write-KaanUiLog { param($Message, $Level, $Component) }
+    function Write-WinUtilLog { param($Message, $Level, $Component) $null = $Message, $Level, $Component  }
+    function Write-KaanUiLog { param($Message, $Level, $Component) $null = $Message, $Level, $Component  }
 
     $script:bs = [string][char]92
     $script:testRoot = Join-Path ([IO.Path]::GetTempPath()) ("KaanArgTest_" + [Guid]::NewGuid().ToString("N"))

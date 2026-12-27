@@ -12,13 +12,13 @@ BeforeAll {
     . (Join-Path $script:repoRoot "functions\private\Invoke-WinUtilInstallPSProfile.ps1")
 
     function winget {
-        param([Parameter(ValueFromRemainingArguments = $true)]$Arguments)
+        param([Parameter(ValueFromRemainingArguments = $true)]$Arguments) $null = $Arguments
     }
     function choco {
-        param([Parameter(ValueFromRemainingArguments = $true)]$Arguments)
+        param([Parameter(ValueFromRemainingArguments = $true)]$Arguments) $null = $Arguments
     }
     # The CLI path is what these tests cover; the module path is verified against real winget
-    function Step-WinUtilJob { param([string]$Status, [int]$Percent, [string]$State, [string]$Overlay, [switch]$Hide) }
+    function Step-WinUtilJob { param([string]$Status, [int]$Percent, [string]$State, [string]$Overlay, [switch]$Hide) $null = $Status, $Percent, $State, $Overlay, $Hide  }
     function Write-WinUtilLog { }
 }
 
@@ -343,11 +343,11 @@ Describe "Set-WinUtilRegistry" {
         # Values present under the test key; removing one takes it out
         $script:presentValues = @{}
         Mock Remove-ItemProperty {
-            param([string]$Path, [string]$Name)
+            param([string]$Path, [string]$Name); $null = $Path;
             $script:presentValues.Remove($Name)
         }
         Mock Get-ItemProperty {
-            param([string]$Path, [string]$Name)
+            param([string]$Path, [string]$Name); $null = $Path;
             if ($Name -eq "Enabled") {
                 return [pscustomobject]@{ Enabled = 1 }
             }

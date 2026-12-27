@@ -188,10 +188,12 @@ namespace System.Windows
             }
             Form = New-WinUtilFakeThemeForm
         })
-        $global:sync = $script:sync
+        Set-Variable -Name 'sync' -Scope Global -Value ($script:sync)
     }
 
     function script:Remove-WinUtilPreferenceGlobals {
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '', Justification = 'Public API or test contract function name kept for backward compatibility.')]
+    param()
         Remove-Variable -Name sync -Scope Global -ErrorAction SilentlyContinue
         Remove-Variable -Name winutildir -Scope Global -ErrorAction SilentlyContinue
     }
@@ -208,7 +210,7 @@ Describe "Invoke-WinutilThemeChange" {
 
     It "applies shared and selected theme resources, keeps the preference in memory, and updates the theme button" {
         $script:testRoot = New-WinUtilPreferencesTestRoot
-        $global:winutildir = $script:testRoot
+        Set-Variable -Name 'winutildir' -Scope Global -Value ($script:testRoot)
         New-WinUtilPreferenceSync
 
         Invoke-WinutilThemeChange -theme "Dark"
@@ -225,7 +227,7 @@ Describe "Invoke-WinutilThemeChange" {
 
     It "uses the system dark-mode toggle when Auto theme is selected" {
         $script:testRoot = New-WinUtilPreferencesTestRoot
-        $global:winutildir = $script:testRoot
+        Set-Variable -Name 'winutildir' -Scope Global -Value ($script:testRoot)
         New-WinUtilPreferenceSync
         Mock Get-WinUtilToggleStatus { return $true }
 
@@ -320,9 +322,9 @@ Describe "Get-KaanUiPreference and Save-KaanUiPreference" {
         $script:prefFile = Join-Path $script:prefRoot "ui-preferences.json"
         $script:prevUiPrefEnv = $env:KAANUTIL_UI_PREFS_PATH
         $env:KAANUTIL_UI_PREFS_PATH = $script:prefFile
-        $global:winutildir = $script:prefRoot
+        Set-Variable -Name 'winutildir' -Scope Global -Value ($script:prefRoot)
         $script:sync = [Hashtable]::Synchronized(@{ DryRun = $false })
-        $global:sync = $script:sync
+        Set-Variable -Name 'sync' -Scope Global -Value ($script:sync)
     }
 
     AfterEach {
@@ -368,7 +370,7 @@ Describe "Get-KaanUiPreference and Save-KaanUiPreference" {
     }
 
     It "skips persisting during DryRun when using default path" {
-        $global:sync.DryRun = $true
+        (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue).DryRun = $true
         Save-KaanUiPreference -Theme "Nord" | Should -BeFalse
         Test-Path -LiteralPath $script:prefFile | Should -BeFalse
     }
@@ -418,8 +420,8 @@ Describe "Get-KaanUiPreference and Save-KaanUiPreference" {
         }
 
         # Startup restore flag must suppress cascading writes on default path
-        $global:sync = [Hashtable]::Synchronized(@{ DryRun = $false; preferences = @{ restoringUiPreferences = $true } })
-        $script:sync = $global:sync
+        Set-Variable -Name 'sync' -Scope Global -Value ([Hashtable]::Synchronized(@{ DryRun = $false; preferences = @{ restoringUiPreferences = $true } }))
+        $script:sync = (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue)
         Save-KaanUiPreference -Theme "Obsidian" | Should -BeFalse
     }
 

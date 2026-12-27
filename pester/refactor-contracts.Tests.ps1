@@ -17,15 +17,15 @@ BeforeAll {
     . (Join-Path $script:functionRoot "public\Uninstall-KaanSysmon.ps1")
     . (Join-Path $script:functionRoot "public\Invoke-KaanBrowserSessionShield.ps1")
 
-    function Write-WinUtilLog { param($Level, $Component, $Message, [switch]$Detail) }
-    function Write-KaanUiLog { param($Level, $Component, $Message) }
-    function Step-WinUtilJob { param($Status, $Percent, $State, [switch]$Hide) }
-    function Start-WinUtilJob { param($Name, $Description, $Parameters, $ScriptBlock) }
-    function Show-WinUtilMessage { param($Message, $Title, $Button, $Icon) return "OK" }
-    function Invoke-WPFPresets { param($preset, [string]$checkboxfilterpattern, [switch]$imported) }
+    function Write-WinUtilLog { param($Level, $Component, $Message, [switch]$Detail) $null = $Level, $Component, $Message, $Detail  }
+    function Write-KaanUiLog { param($Level, $Component, $Message) $null = $Level, $Component, $Message  }
+    function Step-WinUtilJob { param($Status, $Percent, $State, [switch]$Hide) $null = $Status, $Percent, $State, $Hide  }
+    function Start-WinUtilJob { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')] param($Name, $Description, $Parameters, $ScriptBlock) $null = $Name, $Description, $Parameters, $ScriptBlock  }
+    function Show-WinUtilMessage { param($Message, $Title, $Button, $Icon); $null = $Message, $Title, $Button, $Icon;  return "OK" }
+    function Invoke-WPFPresets { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '', Justification = 'Public API or test contract function name kept for backward compatibility.')] param($preset, [string]$checkboxfilterpattern, [switch]$imported) $null = $preset, $checkboxfilterpattern, $imported  }
     function Invoke-WPFtweaksbutton { }
     function Invoke-WPFundoall { }
-    function Get-PhysicalDisk { @() }
+    function Get-PhysicalDisk { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidOverwritingBuiltInCmdlets', '', Justification = 'Test shim is intentionally mocked by Pester.')] param() @() }
 }
 
 Describe "Invoke-WPFButton OrdinalIgnoreCase & DryRun Parity" {
@@ -33,7 +33,7 @@ Describe "Invoke-WPFButton OrdinalIgnoreCase & DryRun Parity" {
         $script:dryRunCalls = [System.Collections.Generic.List[string]]::new()
         $tweakList = [System.Collections.Generic.List[string]]::new()
         $tweakList.Add('WPFTweaksTelemetry')
-        $global:sync = [hashtable]::Synchronized(@{
+        Set-Variable -Name 'sync' -Scope Global -Value ([hashtable]::Synchronized(@{
             ActiveJob      = $null
             DryRun         = $true
             selectedApps   = [System.Collections.Generic.List[string]]::new()
@@ -41,7 +41,7 @@ Describe "Invoke-WPFButton OrdinalIgnoreCase & DryRun Parity" {
             selectedAppx   = [System.Collections.Generic.List[string]]::new()
             preferences    = @{ packagemanager = 'Winget' }
             configs        = @{ feature = [pscustomobject]@{}; crysisconfig = [pscustomobject]@{} }
-        })
+        }))
         Mock Test-KaanDryRunBlocked {
             param($Action, $Detail)
             $script:dryRunCalls.Add("$Action|$Detail")
@@ -79,7 +79,7 @@ Describe "Invoke-WPFButton OrdinalIgnoreCase & DryRun Parity" {
 Describe "Resolve-KaanRegistryTarget Split-UAC Behavior" {
     It "does not redirect HKCU when interactive SID equals current process SID" {
         $currentSid = [System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value
-        $global:sync = [hashtable]::Synchronized(@{ KaanInteractiveUserSid = $currentSid })
+        Set-Variable -Name 'sync' -Scope Global -Value ([hashtable]::Synchronized(@{ KaanInteractiveUserSid = $currentSid }))
         $res = Resolve-KaanRegistryTarget -Path 'HKCU:\Software\KaanUtilTest'
 
         $res.IsRedirected | Should -BeFalse
@@ -96,7 +96,7 @@ Describe "Resolve-KaanRegistryTarget Split-UAC Behavior" {
 
 Describe "SmartOptimizer, SystemDoctor & HealthCheck Offline/DryRun" {
     It "skips GoodbyeDPI in SmartOptimizer when global Offline is true" {
-        $global:sync = [hashtable]::Synchronized(@{ Offline = $true; DryRun = $true })
+        Set-Variable -Name 'sync' -Scope Global -Value ([hashtable]::Synchronized(@{ Offline = $true; DryRun = $true }))
         Mock Get-KaanCachedCimInstance {
             param($ClassName)
             if ($ClassName -eq 'Win32_Processor') {
@@ -109,14 +109,21 @@ Describe "SmartOptimizer, SystemDoctor & HealthCheck Offline/DryRun" {
         }
         Mock Get-CimInstance { @() }
 
-        $res = Invoke-KaanSmartOptimizer -DryRun
-        $res.RecommendedTweaks | Should -Not -Contain 'WPFTweaksGoodbyeDpi'
-        $res.RecommendedTweaks | Should -Not -Contain 'WPFTweaksNextDnsStrict'
-        $res.RecommendedTweaks | Should -Contain 'WPFCrysisPublicDoH'
+        $prevNextDnsId = $env:KAANUTIL_NEXTDNS_PROFILE_ID
+        try {
+            $env:KAANUTIL_NEXTDNS_PROFILE_ID = 'abc123'
+            $res = Invoke-KaanSmartOptimizer -DryRun
+            $res.RecommendedTweaks | Should -Not -Contain 'WPFTweaksGoodbyeDpi'
+            $res.RecommendedTweaks | Should -Not -Contain 'WPFTweaksNextDnsStrict'
+            $res.RecommendedTweaks | Should -Contain 'WPFCrysisNextDnsDoH'
+        } finally {
+            if ($null -eq $prevNextDnsId) { Remove-Item Env:\KAANUTIL_NEXTDNS_PROFILE_ID -ErrorAction SilentlyContinue }
+            else { $env:KAANUTIL_NEXTDNS_PROFILE_ID = $prevNextDnsId }
+        }
     }
 
     It "never calls Clear-DnsClientCache in SystemDoctor -DryRun" {
-        $global:sync = [hashtable]::Synchronized(@{ Offline = $true; DryRun = $true })
+        Set-Variable -Name 'sync' -Scope Global -Value ([hashtable]::Synchronized(@{ Offline = $true; DryRun = $true }))
         Mock Clear-DnsClientCache { throw 'Clear-DnsClientCache must not run in DryRun' }
         Mock Get-NetIPConfiguration { @() }
         Mock Get-Service { @() }
@@ -126,7 +133,7 @@ Describe "SmartOptimizer, SystemDoctor & HealthCheck Offline/DryRun" {
     }
 
     It "skips online DoH HTTP probe in Test-KaanHealthCheck when sync.Offline is true" {
-        $global:sync = [hashtable]::Synchronized(@{ Offline = $true })
+        Set-Variable -Name 'sync' -Scope Global -Value ([hashtable]::Synchronized(@{ Offline = $true }))
         Mock Invoke-WebRequest { throw 'Network call must not run when Offline=true' }
         Mock Get-Service { $null }
         Mock Get-NetAdapter { @() }

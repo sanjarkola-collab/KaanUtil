@@ -299,7 +299,7 @@ if ($kaanRunMode -ne "Gui" -and $kaanRunMode -ne "Terminal") {
                                 $headlessCode = & $kaanExitCodeFromResult @(Invoke-KaanMemoryPurge -DryRun:$kaanDryRun)
                             }
                             "UpdateDNS" {
-                                $headlessCode = & $kaanExitCodeFromResult @(Set-KaanNextDnsDoH -Provider "Cloudflare" -DoHPolicy 2 -SaveState -DryRun:$kaanDryRun)
+                                $headlessCode = & $kaanExitCodeFromResult @(Set-KaanNextDnsDoH -Provider "NextDNS" -DoHPolicy 2 -SaveState -DryRun:$kaanDryRun)
                             }
                             "DPIBypass" {
                                 $headlessCode = & $kaanExitCodeFromResult @(Install-KaanGoodbyeDpi -DryRun:$kaanDryRun)
@@ -463,14 +463,26 @@ $uiShell.Runspace = $sync.UIRunspace
     Start-WinUtilUserInterface
 })
 
+# Start parallel 32x32 app icon decode concurrently with XAML parse & window creation
+if (Get-Command -Name 'Start-KaanAppIconPreload' -ErrorAction SilentlyContinue) {
+    Start-KaanAppIconPreload
+}
+
 Write-WinUtilLog -Component "UI" -Message "Starting the interface thread."
 $uiHandle = $uiShell.BeginInvoke()
 
 # Decoupled Startup Connectivity Probe:
-# When not launched with explicit -Offline, execute network probe on a background runspace
-# concurrently with window initialization. Eliminates 3000ms startup freeze on offline/degraded networks.
+# Uses a slim InitialSessionState (only $sync + 3 helpers) instead of cloning all 600+ functions.
 if (-not $sync.Offline) {
-    $probeRunspace = [runspacefactory]::CreateRunspace((New-WinUtilSessionState))
+    $probeState = [System.Management.Automation.Runspaces.InitialSessionState]::CreateDefault()
+    $probeState.Variables.Add([System.Management.Automation.Runspaces.SessionStateVariableEntry]::new("sync", $sync, $null))
+    foreach ($fnName in @('Test-KaanInternetConnection', 'Write-WinUtilLog', 'Invoke-WPFUIThread')) {
+        $fnInfo = Get-Item -LiteralPath "Function:\$fnName" -ErrorAction SilentlyContinue
+        if ($null -ne $fnInfo) {
+            $probeState.Commands.Add([System.Management.Automation.Runspaces.SessionStateFunctionEntry]::new($fnInfo.Name, $fnInfo.Definition))
+        }
+    }
+    $probeRunspace = [runspacefactory]::CreateRunspace($probeState)
     $probeRunspace.ApartmentState = "MTA"
     $probeRunspace.ThreadOptions = "ReuseThread"
     $probeRunspace.Open()

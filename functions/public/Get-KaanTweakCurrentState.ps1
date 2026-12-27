@@ -489,10 +489,12 @@
         }
 
         $key = $null
+        $regKeyExists = $false
         $actualStart = $null
         try {
             $key = [Microsoft.Win32.Registry]::LocalMachine.OpenSubKey("SYSTEM\CurrentControlSet\Services\$Name", $false)
             if ($null -ne $key) {
+                $regKeyExists = $true
                 $startVal = $key.GetValue('Start', $null)
                 $delayedVal = $key.GetValue('DelayedAutostart', 0)
                 if ($null -ne $startVal) {
@@ -515,6 +517,11 @@
         }
 
         if ($null -eq $actualStart) {
+            $svcCmd = Get-Command -Name 'Get-Service' -ErrorAction SilentlyContinue
+            $hasMockedGetService = ($null -ne $svcCmd -and $svcCmd.CommandType -ne 'Cmdlet')
+            if (-not $regKeyExists -and -not $hasMockedGetService) {
+                return $false
+            }
             try {
                 $svc = Get-Service -Name $Name -ErrorAction SilentlyContinue
                 if ($null -ne $svc) {

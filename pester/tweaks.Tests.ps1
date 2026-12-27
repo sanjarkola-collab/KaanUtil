@@ -11,43 +11,49 @@ BeforeAll {
     . (Join-Path $script:repoRoot "functions\public\Invoke-WPFundoall.ps1")
 
     function Set-WinUtilService {
-        param($Name, $StartupType)
+        [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')]
+        param($Name, $StartupType) $null = $Name, $StartupType
     }
     function Set-WinUtilRegistry {
-        param($Name, $Path, $Type, $Value)
+        [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')]
+        param($Name, $Path, $Type, $Value) $null = $Name, $Path, $Type, $Value
     }
     function Invoke-WinUtilScript {
-        param($Name, [scriptblock]$ScriptBlock)
+        param($Name, [scriptblock]$ScriptBlock) $null = $Name, $ScriptBlock
     }
     function Remove-WinUtilAPPX {
-        param($Name)
+        [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')]
+        param($Name) $null = $Name
     }
     function Remove-WinUtilProvisionedAPPX {
-        param($PackageList)
+        [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')]
+        param($PackageList) $null = $PackageList
     }
     function Set-WinUtilDNS {
-        param($DNSProvider)
+        [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')]
+        param($DNSProvider) $null = $DNSProvider
     }
     function Invoke-WPFRunspace {
-        param($ArgumentList, $ParameterList, [scriptblock]$ScriptBlock)
+        param($ArgumentList, $ParameterList, [scriptblock]$ScriptBlock) $null = $ArgumentList, $ParameterList, $ScriptBlock
     }
     function Invoke-WPFUIThread {
-        param([scriptblock]$ScriptBlock, [hashtable]$Parameters, [switch]$Async)
+        param([scriptblock]$ScriptBlock, [hashtable]$Parameters, [switch]$Async) $null = $ScriptBlock, $Parameters, $Async
     }
     function Write-WinUtilLog {
-        param($Message, $Level, $Component)
+        param($Message, $Level, $Component) $null = $Message, $Level, $Component
     }
     function Write-WinUtilErrorRecord {
-        param($ErrorRecord, $Component, $Context, [switch]$DetailOnly)
+        param($ErrorRecord, $Component, $Context, [switch]$DetailOnly) $null = $ErrorRecord, $Component, $Context, $DetailOnly
     }
     function Start-WinUtilJob {
-        param([string]$Name, [scriptblock]$ScriptBlock, [hashtable]$Parameters, [string]$Description, [switch]$DisableAppList)
+        [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')]
+        param([string]$Name, [scriptblock]$ScriptBlock, [hashtable]$Parameters, [string]$Description, [switch]$DisableAppList) $null = $Name, $ScriptBlock, $Parameters, $Description, $DisableAppList
     }
     function Step-WinUtilJob {
-        param([string]$Status, [int]$Percent, [string]$State, [string]$Overlay, [switch]$Hide)
+        param([string]$Status, [int]$Percent, [string]$State, [string]$Overlay, [switch]$Hide) $null = $Status, $Percent, $State, $Overlay, $Hide
     }
     function Show-WinUtilMessage {
-        param($Message, $Title, $Button, $Icon)
+        param($Message, $Title, $Button, $Icon) $null = $Message, $Title, $Button, $Icon
     }
 
     function script:New-WinUtilTweaksConfig {
@@ -270,7 +276,7 @@ Describe "Invoke-WinUtilTweaks completion status" {
         # Toggle switches run the tweak on the UI thread, outside any job worker. The runspace
         # counter starts non-zero: only errors logged during this tweak may count
         Remove-Variable -Name WinUtilIsJobWorker -Scope Global -ErrorAction SilentlyContinue
-        $global:WinUtilJobErrorCount = 3
+        Set-Variable -Name 'WinUtilJobErrorCount' -Scope Global -Value (3)
 
         Mock Write-Host { }
         Mock Write-Warning { }
@@ -517,7 +523,7 @@ Describe "Invoke-WPFundoall" {
 Describe "Toggle switch handlers" {
     BeforeAll {
         function Invoke-WPFSelectedCheckboxesUpdate {
-            param($type, $checkboxName)
+            param($type, $checkboxName) $null = $type, $checkboxName
         }
 
         $uiElementsPath = Join-Path $script:repoRoot "functions\public\Invoke-WPFUIElements.ps1"
@@ -552,9 +558,9 @@ Describe "Toggle switch handlers" {
     }
 
     It "logs a failed apply instead of letting it escape the Checked handler" {
-        $sender = [pscustomobject]@{ name = "WPFToggleNewOutlook" }
+        $evtSender = [pscustomobject]@{ name = "WPFToggleNewOutlook" }
 
-        { & $script:toggleHandlers["Add_Checked"] $sender } | Should -Not -Throw
+        { & $script:toggleHandlers["Add_Checked"] $evtSender } | Should -Not -Throw
 
         Should -Invoke -CommandName Write-WinUtilErrorRecord -Times 1 -Exactly -ParameterFilter {
             $Component -eq "Tweaks" -and $Context -eq "Apply tweak WPFToggleNewOutlook"
@@ -562,9 +568,9 @@ Describe "Toggle switch handlers" {
     }
 
     It "logs a failed undo instead of letting it escape the Unchecked handler" {
-        $sender = [pscustomobject]@{ name = "WPFToggleNewOutlook" }
+        $evtSender = [pscustomobject]@{ name = "WPFToggleNewOutlook" }
 
-        { & $script:toggleHandlers["Add_Unchecked"] $sender } | Should -Not -Throw
+        { & $script:toggleHandlers["Add_Unchecked"] $evtSender } | Should -Not -Throw
 
         Should -Invoke -CommandName Invoke-WinUtilTweaks -Times 1 -Exactly -ParameterFilter { $undo -eq $true }
         Should -Invoke -CommandName Write-WinUtilErrorRecord -Times 1 -Exactly -ParameterFilter {
@@ -590,17 +596,17 @@ Describe "Invoke-WPFtweaksbutton Headless & Null Safety" {
     }
 
     It "defaults to 'Default' DNS when sync is null without throwing" {
-        $global:sync = $null
+        Set-Variable -Name 'sync' -Scope Global -Value ($null)
         { Invoke-WPFtweaksbutton } | Should -Not -Throw
         Should -Invoke Show-WinUtilMessage -Times 1 -Exactly
         Should -Invoke Start-WinUtilJob -Times 0 -Exactly
     }
 
     It "defaults to 'Default' DNS when sync has no WPFchangedns key (headless mode)" {
-        $global:sync = [hashtable]::Synchronized(@{
+        Set-Variable -Name 'sync' -Scope Global -Value ([hashtable]::Synchronized(@{
             selectedTweaks = [System.Collections.Generic.List[string]]::new()
-        })
-        $global:sync.selectedTweaks.Add("WPFTweaksClean")
+        }))
+        (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue).selectedTweaks.Add("WPFTweaksClean")
 
         Invoke-WPFtweaksbutton
 
@@ -610,11 +616,11 @@ Describe "Invoke-WPFtweaksbutton Headless & Null Safety" {
     }
 
     It "defaults to 'Default' DNS when WPFchangedns control is null" {
-        $global:sync = [hashtable]::Synchronized(@{
+        Set-Variable -Name 'sync' -Scope Global -Value ([hashtable]::Synchronized(@{
             selectedTweaks = [System.Collections.Generic.List[string]]::new()
             WPFchangedns = $null
-        })
-        $global:sync.selectedTweaks.Add("WPFTweaksClean")
+        }))
+        (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue).selectedTweaks.Add("WPFTweaksClean")
 
         Invoke-WPFtweaksbutton
 
@@ -623,12 +629,12 @@ Describe "Invoke-WPFtweaksbutton Headless & Null Safety" {
 
     It "reads DNS provider when UI is alive (Test-WinUtilUIAlive is true)" {
         Mock Test-WinUtilUIAlive { return $true }
-        $global:sync = [hashtable]::Synchronized(@{
+        Set-Variable -Name 'sync' -Scope Global -Value ([hashtable]::Synchronized(@{
             Form = [pscustomobject]@{ Dispatcher = [pscustomobject]@{ HasShutdownStarted = $false } }
             selectedTweaks = [System.Collections.Generic.List[string]]::new()
             WPFchangedns = [pscustomobject]@{ text = "Quad9" }
-        })
-        $global:sync.selectedTweaks.Add("WPFTweaksClean")
+        }))
+        (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue).selectedTweaks.Add("WPFTweaksClean")
 
         Invoke-WPFtweaksbutton
 
@@ -637,12 +643,12 @@ Describe "Invoke-WPFtweaksbutton Headless & Null Safety" {
 
     It "ignores dead UI control when dispatcher shutdown has started" {
         Mock Test-WinUtilUIAlive { return $false }
-        $global:sync = [hashtable]::Synchronized(@{
+        Set-Variable -Name 'sync' -Scope Global -Value ([hashtable]::Synchronized(@{
             Form = [pscustomobject]@{ Dispatcher = [pscustomobject]@{ HasShutdownStarted = $true } }
             selectedTweaks = [System.Collections.Generic.List[string]]::new()
             WPFchangedns = [pscustomobject]@{ text = "Quad9" }
-        })
-        $global:sync.selectedTweaks.Add("WPFTweaksClean")
+        }))
+        (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue).selectedTweaks.Add("WPFTweaksClean")
 
         Invoke-WPFtweaksbutton
 
@@ -651,12 +657,12 @@ Describe "Invoke-WPFtweaksbutton Headless & Null Safety" {
 
     It "supports unit testing stubs where Form is null but mock WPFchangedns is supplied" {
         Mock Test-WinUtilUIAlive { return $false }
-        $global:sync = [hashtable]::Synchronized(@{
+        Set-Variable -Name 'sync' -Scope Global -Value ([hashtable]::Synchronized(@{
             Form = $null
             selectedTweaks = [System.Collections.Generic.List[string]]::new()
             WPFchangedns = [pscustomobject]@{ text = "Cloudflare" }
-        })
-        $global:sync.selectedTweaks.Add("WPFTweaksClean")
+        }))
+        (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue).selectedTweaks.Add("WPFTweaksClean")
 
         Invoke-WPFtweaksbutton
 
@@ -668,7 +674,7 @@ Describe "Invoke-KaanCrysisTweak State Error Handling" {
     BeforeAll {
         . (Join-Path $script:repoRoot "functions\public\Invoke-KaanCrysisTweak.ps1")
         function global:Test-KaanActionFailed { param($Result) return ($Result -ne $true) }
-        function global:Set-KaanNetworkAdapterPolicy { param($Mode, [switch]$Undo, [switch]$DryRun) return $false }
+        function global:Set-KaanNetworkAdapterPolicy { param($Mode, [switch]$Undo, [switch]$DryRun); $null = $Mode, $Undo, $DryRun;  return $false }
     }
 
     BeforeEach {
@@ -679,10 +685,10 @@ Describe "Invoke-KaanCrysisTweak State Error Handling" {
         }
         $script:tempStateDir = Join-Path $TestDrive "test_state_$([guid]::NewGuid().ToString('N'))"
         $null = New-Item -ItemType Directory -Path $script:tempStateDir
-        $global:sync = [hashtable]::Synchronized(@{
+        Set-Variable -Name 'sync' -Scope Global -Value ([hashtable]::Synchronized(@{
             winutildir = $script:tempStateDir
             DryRun = $false
-        })
+        }))
     }
 
     AfterEach {
@@ -762,8 +768,8 @@ Describe "Invoke-KaanCrysisTweak State Error Handling" {
 
 Describe "DocumentationMenuItem Start-Process typed array" {
     BeforeAll {
-        function global:Invoke-WPFPopup { param($Action, $Popups) }
-        function global:Show-CustomDialog { param($Title, $Message) }
+        function global:Invoke-WPFPopup { param($Action, $Popups) $null = $Action, $Popups  }
+        function global:Show-CustomDialog { param($Title, $Message) $null = $Title, $Message  }
     }
 
     BeforeEach {

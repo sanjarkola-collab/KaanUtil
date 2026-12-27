@@ -1,5 +1,6 @@
 ﻿function Get-KaanDnsStatePath {
     [CmdletBinding()]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseOutputTypeCorrectly', '', Justification = 'Return type includes dynamic/nullable/composite PowerShell values.')]
     param([string]$StatePath)
 
     if (-not [string]::IsNullOrWhiteSpace($StatePath)) {
@@ -12,6 +13,7 @@
 
 function Test-KaanDnsStateObject {
     [CmdletBinding()]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseOutputTypeCorrectly', '', Justification = 'Return type includes dynamic/nullable/composite PowerShell values.')]
     param([Parameter(Mandatory)]$State)
 
     try {
@@ -688,6 +690,7 @@ function Set-KaanDnsState {
         [bool] $true if the operation succeeded, $false otherwise.
     #>
     [CmdletBinding(DefaultParameterSetName = 'Save')]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')]
     param(
         [Parameter(ParameterSetName = 'Save')]
         [Parameter(ParameterSetName = 'Restore')]

@@ -143,6 +143,7 @@ function Write-KaanEndpointState {
 
 function Save-KaanEndpointState {
     [CmdletBinding()]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseOutputTypeCorrectly', '', Justification = 'Return type includes dynamic/nullable/composite PowerShell values.')]
     param(
         [string[]]$AsrGuids = @(),
         [switch]$IncludeLsa,
@@ -248,6 +249,7 @@ function Save-KaanEndpointState {
 
 function Restore-KaanEndpointState {
     [CmdletBinding()]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseOutputTypeCorrectly', '', Justification = 'Return type includes dynamic/nullable/composite PowerShell values.')]
     param(
         [string[]]$AsrGuids = @(),
         [switch]$IncludeLsa,
@@ -427,6 +429,7 @@ function Set-KaanEndpointState {
         [bool] or [hashtable] depending on action.
     #>
     [CmdletBinding()]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')]
     param(
         [ValidateSet('Save', 'Restore', 'Read', 'Path')]
         [string]$Action,

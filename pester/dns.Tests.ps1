@@ -5,42 +5,46 @@
 BeforeAll {
     $script:repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 
-    function Get-NetAdapter { }
+    function Get-NetAdapter { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidOverwritingBuiltInCmdlets', '', Justification = 'Test shim is intentionally mocked by Pester.')] param() }
     function Get-NetAdapterBinding {
-        param($Name, $ComponentID, $ErrorAction)
+        [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidOverwritingBuiltInCmdlets', '', Justification = 'Test shim is intentionally mocked by Pester.')]
+        param($Name, $ComponentID, $ErrorAction) $null = $Name, $ComponentID, $ErrorAction
     }
     function Set-DnsClientServerAddress {
+        [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidOverwritingBuiltInCmdlets', '', Justification = 'Test shim is intentionally mocked by Pester.')]
+        [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')]
         param(
             $InterfaceIndex,
             $ServerAddresses,
             [switch]$ResetServerAddresses,
             $ErrorAction
-        )
+        ) $null = $InterfaceIndex, $ServerAddresses, $ResetServerAddresses, $ErrorAction
     }
     function netsh {
         param(
             [Parameter(ValueFromRemainingArguments = $true)]
             [string[]]$Arguments
-        )
+        ) $null = $Arguments
     }
     function Write-WinUtilLog {
-        param($Message, $Level, $Component)
+        param($Message, $Level, $Component) $null = $Message, $Level, $Component
     }
 
     function Add-DnsClientDohServerAddress {
-        param($ServerAddress, $DohTemplate, $AllowFallbackToUdp, $AutoUpgrade, $ErrorAction)
+        param($ServerAddress, $DohTemplate, $AllowFallbackToUdp, $AutoUpgrade, $ErrorAction) $null = $ServerAddress, $DohTemplate, $AllowFallbackToUdp, $AutoUpgrade, $ErrorAction
     }
     function Set-DnsClientDohServerAddress {
-        param($ServerAddress, $DohTemplate, $AllowFallbackToUdp, $AutoUpgrade, $ErrorAction)
+        [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')]
+        param($ServerAddress, $DohTemplate, $AllowFallbackToUdp, $AutoUpgrade, $ErrorAction) $null = $ServerAddress, $DohTemplate, $AllowFallbackToUdp, $AutoUpgrade, $ErrorAction
     }
     function Get-DnsClientDohServerAddress {
-        param($ServerAddress, $ErrorAction)
+        param($ServerAddress, $ErrorAction) $null = $ServerAddress, $ErrorAction
     }
     function Remove-DnsClientDohServerAddress {
         [CmdletBinding(SupportsShouldProcess = $true)]
-        param($ServerAddress)
+        param($ServerAddress) $null = $ServerAddress
     }
-    function Clear-DnsClientCache { }
+    function Clear-DnsClientCache { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidOverwritingBuiltInCmdlets', '', Justification = 'Test shim is intentionally mocked by Pester.')] param() }
 
     . (Join-Path $script:repoRoot "functions\private\Set-WinUtilDNS.ps1")
     # Set-WinUtilDNS refuses in DryRun through it
@@ -254,7 +258,7 @@ Describe "Set-WinUtilDNS" {
         Mock Get-DnsClientDohServerAddress {
             [pscustomobject]@{ ServerAddress = $ServerAddress }
         }
-        
+
         Set-WinUtilDNS -DNSProvider "DHCP"
 
         Should -Invoke -CommandName Set-DnsClientServerAddress -Times 1 -Exactly -ParameterFilter {

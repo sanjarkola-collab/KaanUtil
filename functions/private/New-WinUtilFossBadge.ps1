@@ -10,31 +10,58 @@
         .PARAMETER Round
             Use a full circle instead of the corner triangle, for the legend rather than an app entry
     #>
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')]
     param(
         [double]$Size = 24,
         [switch]$Round
     )
 
-    $artwork = New-Object Windows.Controls.Grid
+    if ($null -eq $script:FossGreenBrush) {
+        $green = [Windows.Media.SolidColorBrush]::new([Windows.Media.Color]::FromRgb(19, 143, 83))
+        if ($green.CanFreeze) { $green.Freeze() }
+        $script:FossGreenBrush = $green
+
+        $white = [Windows.Media.SolidColorBrush]::new([Windows.Media.Color]::FromRgb(247, 247, 247))
+        if ($white.CanFreeze) { $white.Freeze() }
+        $script:FossWhiteBrush = $white
+
+        $cornerGeo = [Windows.Media.Geometry]::Parse("M 0,0 L 17,0 A 5,5 0 0 1 22,5 L 22,22 Z")
+        if ($cornerGeo.CanFreeze) { $cornerGeo.Freeze() }
+        $script:FossCornerGeo = $cornerGeo
+
+        $cornerHole = [Windows.Media.Geometry]::Parse("M 13.61,9.225 A 3.4,3.4 0 1 1 17.51,9.225")
+        if ($cornerHole.CanFreeze) { $cornerHole.Freeze() }
+        $script:FossCornerKeyholeGeo = $cornerHole
+
+        $roundGeo = [Windows.Media.EllipseGeometry]::new([Windows.Point]::new(11, 11), 11, 11)
+        if ($roundGeo.CanFreeze) { $roundGeo.Freeze() }
+        $script:FossRoundGeo = $roundGeo
+
+        $roundHole = [Windows.Media.Geometry]::Parse("M 7.673,15.751 A 5.8,5.8 0 1 1 14.327,15.751")
+        if ($roundHole.CanFreeze) { $roundHole.Freeze() }
+        $script:FossRoundKeyholeGeo = $roundHole
+    }
+
+    $artwork = [Windows.Controls.Grid]::new()
     $artwork.Width = 22
     $artwork.Height = 22
 
-    $backdrop = New-Object Windows.Shapes.Path
-    $backdrop.Fill = [Windows.Media.SolidColorBrush]::new([Windows.Media.Color]::FromRgb(19, 143, 83))
-    $keyhole = New-Object Windows.Shapes.Path
-    $keyhole.Stroke = [Windows.Media.SolidColorBrush]::new([Windows.Media.Color]::FromRgb(247, 247, 247))
+    $backdrop = [Windows.Shapes.Path]::new()
+    $backdrop.Fill = $script:FossGreenBrush
+    $keyhole = [Windows.Shapes.Path]::new()
+    $keyhole.Stroke = $script:FossWhiteBrush
 
     if ($Round) {
-        $backdrop.Data = [Windows.Media.EllipseGeometry]::new([Windows.Point]::new(11, 11), 11, 11)
+        $backdrop.Data = $script:FossRoundGeo
         # Keyhole centred in the circle, which has room for a larger ring than the triangle does
-        $keyhole.Data = [Windows.Media.Geometry]::Parse("M 7.673,15.751 A 5.8,5.8 0 1 1 14.327,15.751")
+        $keyhole.Data = $script:FossRoundKeyholeGeo
         $keyhole.StrokeThickness = 3.4
     } else {
         # Triangle filling the top right corner, its outer corner rounded to match AppEntryBorderStyle
-        $backdrop.Data = [Windows.Media.Geometry]::Parse("M 0,0 L 17,0 A 5,5 0 0 1 22,5 L 22,22 Z")
+        $backdrop.Data = $script:FossCornerGeo
         # Keyhole centred on the triangle's incentre (15.56, 6.44) so it keeps the same
         # 1.8 clearance from all three edges
-        $keyhole.Data = [Windows.Media.Geometry]::Parse("M 13.61,9.225 A 3.4,3.4 0 1 1 17.51,9.225")
+        $keyhole.Data = $script:FossCornerKeyholeGeo
         $keyhole.StrokeThickness = 2.4
     }
 
@@ -43,7 +70,7 @@
     [void]$artwork.Children.Add($backdrop)
     [void]$artwork.Children.Add($keyhole)
 
-    $badge = New-Object Windows.Controls.Viewbox
+    $badge = [Windows.Controls.Viewbox]::new()
     $badge.Width = $Size
     $badge.Height = $Size
     $badge.Child = $artwork

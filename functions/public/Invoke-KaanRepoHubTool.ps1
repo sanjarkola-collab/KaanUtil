@@ -12,6 +12,7 @@
         ya da ozeti tutmuyorsa yerel klon, onbellek ve GitHub kopyasi calistirilmaz, yerlesik motor kullanilir.
     #>
     [CmdletBinding()]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseOutputTypeCorrectly', '', Justification = 'Return type includes dynamic/nullable/composite PowerShell values.')]
     param()
 
     return @(
@@ -74,6 +75,7 @@ function Import-KaanInMemoryModule {
         Bir PowerShell modulunu diske hicbir dosya kaydetmeden dogrudan bellek (RAM) uzerinden yukler.
     #>
     [CmdletBinding()]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseOutputTypeCorrectly', '', Justification = 'Return type includes dynamic/nullable/composite PowerShell values.')]
     param(
         [Parameter(Mandatory)][string]$RawUrl,
         [Parameter(Mandatory)][string]$ModuleName,
@@ -151,6 +153,7 @@ function Read-KaanBundledEntry {
         hata firlatir; bos bir modul ya da liste sessizce kullanilmaz.
     #>
     [CmdletBinding()]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseOutputTypeCorrectly', '', Justification = 'Return type includes dynamic/nullable/composite PowerShell values.')]
     param(
         [Parameter(Mandatory)][string]$ArchivePath,
         [Parameter(Mandatory)][string]$EntryPath,
@@ -182,6 +185,7 @@ function Import-KaanBundledModule {
         kod calisir. Diske cikarilmadigi icin yazilabilir bir dizine birakilan dosya yuklenemez.
     #>
     [CmdletBinding()]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseOutputTypeCorrectly', '', Justification = 'Return type includes dynamic/nullable/composite PowerShell values.')]
     param(
         [Parameter(Mandatory)][string]$ArchivePath,
         [Parameter(Mandatory)][string]$EntryPath,
@@ -206,6 +210,7 @@ function Get-KaanRepoHubToolPath {
         Katalogdaki bir aracin yolunu cozer veya bellek ici calisma durumunu kontrol eder.
     #>
     [CmdletBinding()]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseOutputTypeCorrectly', '', Justification = 'Return type includes dynamic/nullable/composite PowerShell values.')]
     param(
         [Parameter(Mandatory)][string]$Tool,
         [switch]$SkipOnlineDownload
@@ -321,6 +326,7 @@ function Invoke-KaanPersistenceSniper {
         PersistenceSniper ile salt okunur kalicilik taramasini RAM bellek uzerinden (diske indirmeden) calistirir.
     #>
     [CmdletBinding()]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseOutputTypeCorrectly', '', Justification = 'Return type includes dynamic/nullable/composite PowerShell values.')]
     param(
         [string]$ReportPath,
         [switch]$DryRun
@@ -382,6 +388,7 @@ function Invoke-KaanHardeningAudit {
         HardeningKitty ile sistemi diske dosya indirmeden RAM bellegi uzerinden SALT OKUNUR denetler.
     #>
     [CmdletBinding()]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseOutputTypeCorrectly', '', Justification = 'Return type includes dynamic/nullable/composite PowerShell values.')]
     param(
         [ValidateSet("0x6d69636b", "CIS", "BSI")]
         [string]$Baseline = "0x6d69636b",

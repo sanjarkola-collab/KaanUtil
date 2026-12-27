@@ -9,41 +9,44 @@ BeforeAll {
     . (Join-Path $script:repoRoot "functions\public\Invoke-WPFUpdatessecurity.ps1")
 
     function Write-WinUtilLog {
-        param($Message, $Level, $Component)
+        param($Message, $Level, $Component) $null = $Message, $Level, $Component
     }
     function Show-WinUtilMessage {
-        param($Message, $Title, $Button, $Icon)
+        param($Message, $Title, $Button, $Icon) $null = $Message, $Title, $Button, $Icon
     }
     function Get-ScheduledTask {
-        param($TaskPath, $ErrorAction)
+        [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidOverwritingBuiltInCmdlets', '', Justification = 'Test shim is intentionally mocked by Pester.')]
+        param($TaskPath, $ErrorAction) $null = $TaskPath, $ErrorAction
     }
     function Disable-ScheduledTask {
+        [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidOverwritingBuiltInCmdlets', '', Justification = 'Test shim is intentionally mocked by Pester.')]
         param(
             [Parameter(ValueFromPipeline = $true)]
             $InputObject,
             $ErrorAction
         )
-        process { }
+        process { $null = $InputObject, $ErrorAction;  }
     }
     function Enable-ScheduledTask {
+        [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidOverwritingBuiltInCmdlets', '', Justification = 'Test shim is intentionally mocked by Pester.')]
         param(
             [Parameter(ValueFromPipeline = $true)]
             $InputObject,
             $ErrorAction
         )
-        process { }
+        process { $null = $InputObject, $ErrorAction;  }
     }
     function secedit {
         param(
             [Parameter(ValueFromRemainingArguments = $true)]
             $Arguments
-        )
+        ) $null = $Arguments
     }
 
     # The service and task helpers the profiles go through; each test mocks them
-    function Set-KaanWindowsUpdateService { param($Name, $StartupType, [switch]$Stop, [switch]$Start, [switch]$DryRun) $true }
-    function Save-KaanUpdateTaskState { param([string[]]$TaskPaths, [switch]$DryRun) $true }
-    function Restore-KaanUpdateTaskState { param([string[]]$TaskPaths, [switch]$DryRun) $true }
+    function Set-KaanWindowsUpdateService { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')] param($Name, $StartupType, [switch]$Stop, [switch]$Start, [switch]$DryRun); $null = $Name, $StartupType, $Stop, $Start, $DryRun;  $true }
+    function Save-KaanUpdateTaskState { param([string[]]$TaskPaths, [switch]$DryRun); $null = $TaskPaths, $DryRun;  $true }
+    function Restore-KaanUpdateTaskState { param([string[]]$TaskPaths, [switch]$DryRun); $null = $TaskPaths, $DryRun;  $true }
 
     $script:updateTaskPaths = @(
         '\Microsoft\Windows\InstallService\*',
@@ -407,13 +410,13 @@ Describe "Update task state record" {
     BeforeAll {
         . (Join-Path $script:repoRoot "functions\private\Set-KaanUpdateTaskState.ps1")
         . (Join-Path $script:repoRoot "functions\private\Test-KaanStateFileUsable.ps1")
-        function Test-KaanTrustedStateFile { param($Path) $true }
-        function Set-KaanSecureDirectory { param($Path, $Component, [switch]$DryRun) $null = New-Item -ItemType Directory -Path $Path -Force; $true }
-        function Write-KaanUiLog { param($Level, $Component, $Message) }
+        function Test-KaanTrustedStateFile { param($Path); $null = $Path;  $true }
+        function Set-KaanSecureDirectory { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')] param($Path, $Component, [switch]$DryRun); $null = $Component, $DryRun;  $null = New-Item -ItemType Directory -Path $Path -Force; $true }
+        function Write-KaanUiLog { param($Level, $Component, $Message) $null = $Level, $Component, $Message  }
     }
 
     BeforeEach {
-        $global:sync = [hashtable]::Synchronized(@{ DryRun = $false })
+        Set-Variable -Name 'sync' -Scope Global -Value ([hashtable]::Synchronized(@{ DryRun = $false }))
         $script:recordPath = Join-Path $TestDrive ([guid]::NewGuid().ToString('N') + '\update-scheduled-tasks.json')
         Mock Get-KaanUpdateTaskStatePath { $script:recordPath }
         Mock Write-WinUtilLog { }

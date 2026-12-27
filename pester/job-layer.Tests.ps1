@@ -11,19 +11,19 @@ BeforeAll {
     . (Join-Path $script:repoRoot "functions\public\Invoke-WPFUIThread.ps1")
 
     function Invoke-WPFRunspace {
-        param($ArgumentList, $ParameterList, [scriptblock]$ScriptBlock)
+        param($ArgumentList, $ParameterList, [scriptblock]$ScriptBlock) $null = $ArgumentList, $ParameterList, $ScriptBlock
     }
     function Write-WinUtilJobBanner {
-        param([string]$Message, [string]$Level)
+        param([string]$Message, [string]$Level) $null = $Message, $Level
     }
     function Write-WinUtilLog {
-        param($Message, $Level, $Component, [switch]$Detail)
+        param($Message, $Level, $Component, [switch]$Detail) $null = $Message, $Level, $Component, $Detail
     }
     function Step-WinUtilJob {
-        param([string]$Status, [int]$Percent, [string]$State, [string]$Overlay, [switch]$Hide)
+        param([string]$Status, [int]$Percent, [string]$State, [string]$Overlay, [switch]$Hide) $null = $Status, $Percent, $State, $Overlay, $Hide
     }
     function Show-WinUtilMessage {
-        param($Message, $Title, $Button, $Icon)
+        param($Message, $Title, $Button, $Icon) $null = $Message, $Title, $Button, $Icon
     }
 
     function script:Get-WinUtilJobRunspaceBody {
@@ -336,7 +336,7 @@ Describe "Start-WinUtilJob" {
             [System.Threading.Thread]::CurrentThread.CurrentCulture = $savedCulture
         }
 
-        $global:KaanTestJobMatch | Should -BeTrue
+        (Get-Variable -Name 'KaanTestJobMatch' -Scope Global -ValueOnly -ErrorAction SilentlyContinue) | Should -BeTrue
         Remove-Variable -Name KaanTestJobMatch -Scope Global -ErrorAction SilentlyContinue
     }
 

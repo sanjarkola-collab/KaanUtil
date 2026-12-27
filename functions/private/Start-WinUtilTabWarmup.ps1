@@ -1,4 +1,6 @@
 ﻿function Start-WinUtilTabWarmup {
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')]
+    param()
     <#
         .SYNOPSIS
             Builds the tabs the user has not opened yet, while the interface is idle
@@ -40,7 +42,8 @@
     # the time its next step looks, so it never waits on itself.
     Start-WinUtilBackgroundQueue -Name "TabWarmup" -Queue $pending -DeferWhile {
         ($null -ne $sync.TabBuildState -and @($sync.TabBuildState.Values) -contains 'Building') -or
-        ($sync.ToggleStatusPrefetchStarted -eq $true -and $null -eq $sync.ToggleStatusPrefetch)
+        ($sync.ToggleStatusPrefetchStarted -eq $true -and $null -eq $sync.ToggleStatusPrefetch) -or
+        (-not ($sync.InstallAppEntriesRendered -eq $true) -and $sync.currentTab -eq 'Install')
     } -Step {
         param($Tab)
 

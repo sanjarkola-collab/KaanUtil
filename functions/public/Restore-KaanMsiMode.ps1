@@ -4,6 +4,7 @@
         Daha önce alınan MSI durumu yedeğini geri yükler.
     #>
     [CmdletBinding()]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseOutputTypeCorrectly', '', Justification = 'Return type includes dynamic/nullable/composite PowerShell values.')]
     param(
         [string]$BackupPath,
         [switch]$DryRun

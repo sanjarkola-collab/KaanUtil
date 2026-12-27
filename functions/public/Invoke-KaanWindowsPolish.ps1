@@ -77,6 +77,7 @@ function Set-KaanPolicyBundle {
         @{ Path=...; Name=...; Type=...; Value=... } nesnelerinden olusan dizi.
     #>
     [CmdletBinding(SupportsShouldProcess = $true)]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseOutputTypeCorrectly', '', Justification = 'Return type includes dynamic/nullable/composite PowerShell values.')]
     param(
         [Parameter(Mandatory = $true)][string]$BundleName,
         [Parameter(Mandatory = $true)][object[]]$Values,
@@ -190,6 +191,7 @@ function Restore-KaanPolicyBundle {
         ifade) tasiyan bir oge, adaptor/aygit basina degisen anahtarlari tanimlar.
     #>
     [CmdletBinding()]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseOutputTypeCorrectly', '', Justification = 'Return type includes dynamic/nullable/composite PowerShell values.')]
     param(
         [Parameter(Mandatory = $true)][string]$BundleName,
         [object[]]$Values,
@@ -367,6 +369,7 @@ function Get-KaanBackupRoot {
         okumalar Get-KaanTrustedBackupFile'dan gecer. Eski yedekler: Get-KaanLegacyBackupRoot.
     #>
     [CmdletBinding()]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseOutputTypeCorrectly', '', Justification = 'Return type includes dynamic/nullable/composite PowerShell values.')]
     param()
     return "$env:ProgramData\KaanToolbox\backups"
 }
@@ -386,6 +389,7 @@ function Set-KaanForegroundPriority {
         Yeniden baslatma GEREKMEZ, aninda uygulanir.
     #>
     [CmdletBinding(SupportsShouldProcess = $true)]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseOutputTypeCorrectly', '', Justification = 'Return type includes dynamic/nullable/composite PowerShell values.')]
     param([switch]$Undo, [switch]$DryRun)
 
     $isDryRun = $DryRun -or ($null -ne $sync -and $sync.DryRun -eq $true)
@@ -417,6 +421,7 @@ function Set-KaanMmcssResponsiveness {
         - bu yuzden kullanilmiyor.
     #>
     [CmdletBinding(SupportsShouldProcess = $true)]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseOutputTypeCorrectly', '', Justification = 'Return type includes dynamic/nullable/composite PowerShell values.')]
     param([switch]$Undo, [switch]$DryRun)
 
     $isDryRun = $DryRun -or ($null -ne $sync -and $sync.DryRun -eq $true)
@@ -446,6 +451,7 @@ function Set-KaanCopilotState {
         Microsoft.Copilot Appx paketi AppX sekmesi (config/appx.json) tarafindan tek elden yonetilir.
     #>
     [CmdletBinding(SupportsShouldProcess = $true)]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseOutputTypeCorrectly', '', Justification = 'Return type includes dynamic/nullable/composite PowerShell values.')]
     param([switch]$Undo, [switch]$DryRun)
 
     $isDryRun = $DryRun -or ($null -ne $sync -and $sync.DryRun -eq $true)
@@ -486,6 +492,7 @@ function Set-KaanClickToDoState {
         Kaynak: Win11Debloat Disable_Click_to_Do.reg
     #>
     [CmdletBinding(SupportsShouldProcess = $true)]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseOutputTypeCorrectly', '', Justification = 'Return type includes dynamic/nullable/composite PowerShell values.')]
     param([switch]$Undo, [switch]$DryRun)
 
     $isDryRun = $DryRun -or ($null -ne $sync -and $sync.DryRun -eq $true)
@@ -520,6 +527,7 @@ function Set-KaanAppAiFeatureState {
         Kaynak: Win11Debloat Disable_Paint/Notepad/Edge_AI_Features.reg
     #>
     [CmdletBinding(SupportsShouldProcess = $true)]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseOutputTypeCorrectly', '', Justification = 'Return type includes dynamic/nullable/composite PowerShell values.')]
     param([switch]$Undo, [switch]$DryRun)
 
     $isDryRun = $DryRun -or ($null -ne $sync -and $sync.DryRun -eq $true)
@@ -552,6 +560,7 @@ function Set-KaanDeepAiFeatureState {
         sekilde kapatir. (Kaynak: MIT zoicware/RemoveWindowsAI)
     #>
     [CmdletBinding(SupportsShouldProcess = $true)]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseOutputTypeCorrectly', '', Justification = 'Return type includes dynamic/nullable/composite PowerShell values.')]
     param([switch]$Undo, [switch]$DryRun)
 
     $isDryRun = $DryRun -or ($null -ne $sync -and $sync.DryRun -eq $true)
@@ -648,6 +657,7 @@ function Set-KaanWindowsAdsState {
         Kaynak: OFGB MainWindow.xaml.cs (13 kullanici + 1 yonetici degeri)
     #>
     [CmdletBinding(SupportsShouldProcess = $true)]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseOutputTypeCorrectly', '', Justification = 'Return type includes dynamic/nullable/composite PowerShell values.')]
     param([switch]$Undo, [switch]$DryRun)
 
     $isDryRun = $DryRun -or ($null -ne $sync -and $sync.DryRun -eq $true)
@@ -704,6 +714,7 @@ function Install-KaanHostsShield {
         depo hub'indaki StevenBlack/hosts klonu kullanilir.
     #>
     [CmdletBinding()]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseOutputTypeCorrectly', '', Justification = 'Return type includes dynamic/nullable/composite PowerShell values.')]
     param(
         [ValidateSet("Base", "FakeNews", "Gambling", "Porn", "Social", "Full")]
         [string]$Variant = "Base",
@@ -859,6 +870,7 @@ function Invoke-KaanWindowsPolish {
         Windows arayuz, gecikme ve politika iyilestirmelerini topluca calistirir.
     #>
     [CmdletBinding()]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseOutputTypeCorrectly', '', Justification = 'Return type includes dynamic/nullable/composite PowerShell values.')]
     param([switch]$DryRun)
 
     # Set-KaanWindowsAdsState'in parametreleri YALNIZCA -Undo ve -DryRun'dir.

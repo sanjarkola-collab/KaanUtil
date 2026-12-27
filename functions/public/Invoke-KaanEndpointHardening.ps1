@@ -6,6 +6,7 @@
         HardeningKitty, Harden-Windows-Security ve DoD STIG pratiklerine dayalı olarak kurumsal güvenlik matrisini uygular.
     #>
     [CmdletBinding()]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseOutputTypeCorrectly', '', Justification = 'Return type includes dynamic/nullable/composite PowerShell values.')]
     param(
         [string[]]$AsrRuleKeys = @(
             "BlockVulnerableSignedDrivers",

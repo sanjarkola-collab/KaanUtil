@@ -26,27 +26,25 @@
         Write-Host $dpiStatus -ForegroundColor $dpiColor
         Write-Host "-----------------------------------------------------------------------------------" -ForegroundColor DarkGray
 
-        Write-Host "  [1] NextDNS DoH Etkinleştir (Profil ID ile - DoHPolicy=2 / Fallback AÇIK)" -ForegroundColor White
-        Write-Host "  [2] NextDNS DoH Sıkı Mod (Profil ID ile - DoHPolicy=3 / Fallback KAPALI)" -ForegroundColor White
-        Write-Host "  [3] Cloudflare DNS (1.1.1.1 DoH) Etkinleştir" -ForegroundColor White
-        Write-Host "  [4] Quad9 Güvenli DNS (9.9.9.9 DoH) Etkinleştir" -ForegroundColor White
+        Write-Host "  [1] NextDNS DoH Etkinleştir (Normal Kurulum - DoHPolicy=2 / Fallback AÇIK)" -ForegroundColor White
+        Write-Host "  [2] NextDNS DoH Sıkı Mod (Policy 3 / Tarayıcı İlkeleri / Fallback KAPALI)" -ForegroundColor White
+        Write-Host "  [3] NextDNS CLI Kur / Yapılandır / Durum (nextdns.exe)" -ForegroundColor White
+        Write-Host "  [4] NextDNS Profil & API Kasası / Uç Noktaları (DoH / DoT / IPv6)" -ForegroundColor White
         Write-Host "  [5] Özel NextDNS Profil ID'si ile DoH Kur" -ForegroundColor White
         Write-Host "  [6] GoodbyeDPI Servisi Kur & Başlat (Dengeli / ISS Profilleri)" -ForegroundColor White
         Write-Host "  [7] GoodbyeDPI Otomatik ISS Testi (Auto-Select)" -ForegroundColor White
         Write-Host "  [8] GoodbyeDPI Servisini Durdur ve Sistemden Sil (VPN Guard dahil)" -ForegroundColor Yellow
         Write-Host "  [9] DNS Ayarlarını Sıfırla (DHCP / Otomatik DNS'e Dön)" -ForegroundColor Yellow
         Write-Host "-----------------------------------------------------------------------------------" -ForegroundColor DarkGray
-        Write-Host "  TANI VE ALTERNATIF MOTOR:" -ForegroundColor Yellow
+        Write-Host "  TANI VE ALTERNATİF MOTOR:" -ForegroundColor Yellow
         Write-Host " [10] DNS Sızıntı Testi (dnsleaktest.com - hangi çözümleyici görüyor?)" -ForegroundColor White
         Write-Host " [11] Sansür Tanısı (katman katman: DNS / IP / TLS-SNI)" -ForegroundColor White
-        Write-Host " [12] GoodbyeDPI Gelismis Profil Sec" -ForegroundColor White
+        Write-Host " [12] GoodbyeDPI Gelişmiş Profil Seç" -ForegroundColor White
         Write-Host " [13] DPI Motorunu Durdur (GoodbyeDPI + VPN Guard + eski ZapretDPI servisi)" -ForegroundColor Yellow
-        Write-Host " [14] NextDNS Profil & API Kasasi / Uc Noktalari (DoH / DoT / IPv6)" -ForegroundColor White
-        Write-Host " [15] NextDNS CLI Kur / Yapilandir / Durum (nextdns.exe)" -ForegroundColor White
         Write-Host "  [0] Ana Menüye Dön" -ForegroundColor Red
         Write-Host "-----------------------------------------------------------------------------------" -ForegroundColor DarkGray
 
-        $choice = Read-Host "  Lütfen bir işlem seçiniz [0-15]"
+        $choice = Read-Host "  Lütfen bir işlem seçiniz [0-13]"
         # $null (not ""): stdin is closed and no answer will come; leave instead of looping on it
         if ($null -eq $choice) { return }
 
@@ -93,11 +91,33 @@
                 Read-Host "`n  Devam etmek için ENTER'a basın..."
             }
             "3" {
-                Set-KaanCloudflareDoH -AllowFallbackToUdp $true -SaveState -DryRun:$sync.DryRun | Out-Null
+                Write-Host "`n  NextDNS CLI (nextdns.exe) İşlemleri:" -ForegroundColor Cyan
+                Write-Host "  [1] Kur / Yapılandır & Etkinleştir (-report-client-info -cache-size 10MB)" -ForegroundColor White
+                Write-Host "  [2] Durum Sorgula (nextdns status)" -ForegroundColor White
+                Write-Host "  [3] Devre Dışı Bırak ve Kaldır" -ForegroundColor Yellow
+                Write-Host "  [0] İptal" -ForegroundColor Red
+                $cliChoice = Read-Host "  Seçim [0-3]"
+                switch ($cliChoice) {
+                    "1" { [void](Set-KaanNextDnsCliConfig -DryRun:$sync.DryRun) }
+                    "2" { [void](Set-KaanNextDnsCliConfig -StatusOnly -DryRun:$sync.DryRun) }
+                    "3" { [void](Set-KaanNextDnsCliConfig -Uninstall -DryRun:$sync.DryRun) }
+                }
                 Read-Host "`n  Devam etmek için ENTER'a basın..."
             }
             "4" {
-                Set-KaanNextDnsDoH -Provider "Quad9" -DoHPolicy 2 -AllowFallbackToUdp $true -StrictNoLeak:$false -SaveState -DryRun:$sync.DryRun | Out-Null
+                $saved = Show-KaanNextDnsConfigDialog
+                if ($saved -and (Get-Command -Name 'Get-KaanNextDnsEndpoints' -ErrorAction SilentlyContinue)) {
+                    $ep = Get-KaanNextDnsEndpoints
+                    if ($null -ne $ep) {
+                        Write-Host "`n  NextDNS Uç Noktaları ($($ep.ProfileId)):" -ForegroundColor Cyan
+                        Write-Host "    DoH  : $($ep.DoHUrl)" -ForegroundColor Green
+                        Write-Host "    DoT  : $($ep.DoTHostname)" -ForegroundColor Green
+                        Write-Host ("    IPv4 : " + ($ep.Ipv4DoH -join ', ')) -ForegroundColor Gray
+                        if ($ep.Ipv6Servers.Count -gt 0) {
+                            Write-Host ("    IPv6 : " + ($ep.Ipv6Servers -join ', ')) -ForegroundColor Gray
+                        }
+                    }
+                }
                 Read-Host "`n  Devam etmek için ENTER'a basın..."
             }
             "5" {
@@ -261,36 +281,6 @@
                     Write-Host "`n  DPI motoru durduruldu." -ForegroundColor Green
                 } else {
                     Write-Host "`n  [TAMAMLANMADI] DPI motoru tam kaldırılamadı; ayrıntı günlükte." -ForegroundColor Yellow
-                }
-                Read-Host "`n  Devam etmek için ENTER'a basın..."
-            }
-            "14" {
-                $saved = Show-KaanNextDnsConfigDialog
-                if ($saved -and (Get-Command -Name 'Get-KaanNextDnsEndpoints' -ErrorAction SilentlyContinue)) {
-                    $ep = Get-KaanNextDnsEndpoints
-                    if ($null -ne $ep) {
-                        Write-Host "`n  NextDNS Uc Noktalari ($($ep.ProfileId)):" -ForegroundColor Cyan
-                        Write-Host "    DoH  : $($ep.DoHUrl)" -ForegroundColor Green
-                        Write-Host "    DoT  : $($ep.DoTHostname)" -ForegroundColor Green
-                        Write-Host ("    IPv4 : " + ($ep.Ipv4DoH -join ', ')) -ForegroundColor Gray
-                        if ($ep.Ipv6Servers.Count -gt 0) {
-                            Write-Host ("    IPv6 : " + ($ep.Ipv6Servers -join ', ')) -ForegroundColor Gray
-                        }
-                    }
-                }
-                Read-Host "`n  Devam etmek için ENTER'a basın..."
-            }
-            "15" {
-                Write-Host "`n  NextDNS CLI (nextdns.exe) Islemleri:" -ForegroundColor Cyan
-                Write-Host "  [1] Yapilandir & Etkinlestir (-report-client-info -cache-size 10MB)" -ForegroundColor White
-                Write-Host "  [2] Durum Sorgula (nextdns status)" -ForegroundColor White
-                Write-Host "  [3] Devre Disi Birak ve Kaldir" -ForegroundColor Yellow
-                Write-Host "  [0] Iptal" -ForegroundColor Red
-                $cliChoice = Read-Host "  Secim [0-3]"
-                switch ($cliChoice) {
-                    "1" { [void](Set-KaanNextDnsCliConfig -DryRun:$sync.DryRun) }
-                    "2" { [void](Set-KaanNextDnsCliConfig -StatusOnly -DryRun:$sync.DryRun) }
-                    "3" { [void](Set-KaanNextDnsCliConfig -Uninstall -DryRun:$sync.DryRun) }
                 }
                 Read-Host "`n  Devam etmek için ENTER'a basın..."
             }

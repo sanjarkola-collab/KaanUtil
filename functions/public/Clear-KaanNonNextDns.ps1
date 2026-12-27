@@ -7,6 +7,8 @@
         NextDNS harici tum adresleri siler; yalnizca NextDNS sunucularini birakir.
     #>
     [CmdletBinding()]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseOutputTypeCorrectly', '', Justification = 'Return type includes dynamic/nullable/composite PowerShell values.')]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '', Justification = 'Public API or test contract function name kept for backward compatibility.')]
     param(
         [AllowEmptyString()][string]$ProfileId = $env:KAANUTIL_NEXTDNS_PROFILE_ID,
         [switch]$DryRun

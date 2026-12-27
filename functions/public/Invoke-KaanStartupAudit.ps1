@@ -167,7 +167,7 @@
     }
 
     if (-not $NoDialog) {
-        $syncRef = if (Test-Path 'variable:sync') { $sync } elseif (Test-Path 'variable:global:sync') { $global:sync } else { $null }
+        $syncRef = if (Test-Path 'variable:sync') { $sync } elseif (Test-Path 'variable:global:sync') { (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue) } else { $null }
         $form = if ($null -ne $syncRef -and ($syncRef -is [System.Collections.IDictionary])) { $syncRef['Form'] } elseif ($null -ne $syncRef -and $null -ne $syncRef.PSObject.Properties['Form']) { $syncRef.Form } else { $null }
         if ($null -ne $form -and $form -is [System.Windows.Window] -and $form.IsVisible) {
             if (Get-Command -Name 'Invoke-WPFUIThread' -ErrorAction SilentlyContinue) {

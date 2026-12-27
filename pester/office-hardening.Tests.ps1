@@ -7,15 +7,16 @@ BeforeAll {
     $script:repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
     # Undo records go through Test-KaanStateFileUsable and a hardened folder
     . (Join-Path $script:repoRoot "functions\private\Test-KaanStateFileUsable.ps1")
-    function Test-KaanTrustedStateFile { param($Path) $true }
-    function Set-KaanSecureDirectory { param($Path, $Component, [switch]$DryRun) $null = New-Item -ItemType Directory -Path $Path -Force; $true }
+    function Test-KaanTrustedStateFile { param($Path); $null = $Path;  $true }
+    function Set-KaanSecureDirectory { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')] param($Path, $Component, [switch]$DryRun); $null = $Component, $DryRun;  $null = New-Item -ItemType Directory -Path $Path -Force; $true }
     . (Join-Path $script:repoRoot "functions\public\Invoke-KaanOfficeHardening.ps1")
 
-    function Write-KaanUiLog { param($Level, $Component, $Message) }
-    function Invoke-KaanEndpointHardening { param([string[]]$AsrRuleKeys, [switch]$DryRun) $true }
-    function Undo-KaanEndpointHardening { param([string[]]$AsrRuleKeys, [switch]$DisableLsaProtection, [switch]$DryRun) $true }
+    function Write-KaanUiLog { param($Level, $Component, $Message) $null = $Level, $Component, $Message  }
+    function Invoke-KaanEndpointHardening { param([string[]]$AsrRuleKeys, [switch]$DryRun); $null = $AsrRuleKeys, $DryRun;  $true }
+    function Undo-KaanEndpointHardening { param([string[]]$AsrRuleKeys, [switch]$DisableLsaProtection, [switch]$DryRun); $null = $AsrRuleKeys, $DisableLsaProtection, $DryRun;  $true }
     function Set-KaanRegistry {
-        param($Path, $Name, $Type, $Value, $Owner)
+        [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')]
+        param($Path, $Name, $Type, $Value, $Owner); $null = $Type, $Owner;
         $key = "$Path|$Name"
         if ($Value -eq '<RemoveEntry>') {
             if ($script:failRemovals) { return $false }
@@ -32,7 +33,7 @@ Describe "Invoke-KaanOfficeHardening" {
         $script:registry = @{}
         $script:failRemovals = $false
         $script:statePath = Join-Path $TestDrive ("state\office-{0}.json" -f [guid]::NewGuid().ToString('N'))
-        $global:sync = [hashtable]::Synchronized(@{ DryRun = $false })
+        Set-Variable -Name 'sync' -Scope Global -Value ([hashtable]::Synchronized(@{ DryRun = $false }))
         Mock Get-ItemProperty {
             $valueName = [string]@($Name)[0]
             $key = "$LiteralPath|$valueName"

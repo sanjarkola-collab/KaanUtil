@@ -122,13 +122,13 @@
                     $categoryLabel.Visibility = [Windows.Visibility]::Visible
 
                     # A category that filtering expanded goes back to how the user left it
-                    $categoryName = if ($categoryLabel.Tag) { [string]$categoryLabel.Tag } else { ($categoryLabel.Content -replace '^[+-] ', '') }
+                    $categoryName = if ($categoryLabel.Tag) { [string]$categoryLabel.Tag } else { ($categoryLabel.Content -replace '^[+\-\u25BE\u25B8] ', '') }
                     if ($sync.AppCategoryAutoExpanded.ContainsKey($categoryName)) {
-                        $categoryLabel.Content = $categoryLabel.Content -replace "^- ", "+ "
+                        $categoryLabel.Content = $categoryLabel.Content -replace '^[-\u25BE] ', "$([char]0x25B8) "
                         $sync.AppCategoryAutoExpanded.Remove($categoryName)
                     }
 
-                    if ($categoryLabel.Content -like "+*") {
+                    if ($categoryLabel.Content -match '^[+\u25B8]') {
                         $wrapPanel.Visibility = [Windows.Visibility]::Collapsed
                     }
                     else {
@@ -209,9 +209,9 @@
                     $catPanel.Visibility = [Windows.Visibility]::Visible
                     # Expand it, otherwise the matches stay hidden behind a collapsed header.
                     # Remember that it was collapsed so clearing the filter can put it back.
-                    if ($categoryLabel.Content -like "+*") {
-                        $categoryLabel.Content = $categoryLabel.Content -replace "^\+ ", "- "
-                        $categoryName = if ($categoryLabel.Tag) { [string]$categoryLabel.Tag } else { ($categoryLabel.Content -replace '^[+-] ', '') }
+                    if ($categoryLabel.Content -match '^[+\u25B8]') {
+                        $categoryLabel.Content = $categoryLabel.Content -replace '^[+\u25B8] ', "$([char]0x25BE) "
+                        $categoryName = if ($categoryLabel.Tag) { [string]$categoryLabel.Tag } else { ($categoryLabel.Content -replace '^[+\-\u25BE\u25B8] ', '') }
                         $sync.AppCategoryAutoExpanded[$categoryName] = $true
                     }
                 }

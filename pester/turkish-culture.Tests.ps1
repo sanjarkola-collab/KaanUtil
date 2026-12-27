@@ -10,7 +10,7 @@
 BeforeAll {
     $script:repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 
-    function Write-KaanUiLog { param($Level, $Component, $Message) }
+    function Write-KaanUiLog { param($Level, $Component, $Message) $null = $Level, $Component, $Message  }
 
     # Nested and profile functions are not reachable by dot-sourcing their file, so their
     # source text is lifted out of the AST and defined here - the code under test, verbatim.
@@ -66,6 +66,7 @@ Describe "Turkish culture (tr-TR) case-insensitive matching" {
             $null = $Logger
 
             function New-KaanTrTestInf {
+                [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')]
                 param ([string]$Name, [string[]]$Lines)
                 $path = Join-Path $TestDrive $Name
                 [System.IO.File]::WriteAllText($path, ($Lines -join "`r`n"), [System.Text.Encoding]::ASCII)
@@ -100,8 +101,8 @@ Describe "Turkish culture (tr-TR) case-insensitive matching" {
             # Shadows winmgmt.exe; functions resolve before applications. The two CDXML
             # cmdlets are shadowed too: Pester cannot build a mock proxy for them on 5.1.
             function winmgmt { $script:winmgmtOutput }
-            function Clear-DnsClientCache { [CmdletBinding()] param() }
-            function Get-PhysicalDisk { [CmdletBinding()] param() }
+            function Clear-DnsClientCache { [CmdletBinding()] [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidOverwritingBuiltInCmdlets', '', Justification = 'Test shim is intentionally mocked by Pester.')] param() }
+            function Get-PhysicalDisk { [CmdletBinding()] [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidOverwritingBuiltInCmdlets', '', Justification = 'Test shim is intentionally mocked by Pester.')] param() }
         }
 
         BeforeEach {
@@ -200,7 +201,7 @@ Describe "Turkish culture (tr-TR) case-insensitive matching" {
         BeforeAll {
             . (Join-Path $script:repoRoot "functions\public\Invoke-KaanStealerSentryV2.ps1")
             # V2'nin WMI katmani; root\subscription bu testlerin konusu degil, bos doner
-            function Get-KaanWmiPersistence { param([switch]$IncludeInfo) }
+            function Get-KaanWmiPersistence { param([switch]$IncludeInfo) $null = $IncludeInfo  }
         }
 
         BeforeEach {
@@ -322,9 +323,10 @@ Describe "Turkish culture (tr-TR) case-insensitive matching" {
         BeforeAll {
             . (Join-Path $script:repoRoot "functions\public\Invoke-KaanStealerSentryV2.ps1")
             # V2'nin WMI katmani; root\subscription bu testlerin konusu degil, bos doner
-            function Get-KaanWmiPersistence { param([switch]$IncludeInfo) }
+            function Get-KaanWmiPersistence { param([switch]$IncludeInfo) $null = $IncludeInfo  }
 
             function New-KaanTrTestTask {
+                [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')]
                 param ([string]$Name, [string]$Execute, [string]$Arguments = '')
                 [pscustomobject]@{
                     TaskName  = $Name
@@ -380,8 +382,8 @@ Describe "Turkish culture (tr-TR) case-insensitive matching" {
             # The cleanup decides with Test-KaanRiskyExclusionPath and records what it removes first
             . (Join-Path $script:repoRoot "functions\private\Set-KaanEndpointState.ps1")
             # Shadow the Defender cmdlets so the test never touches the real preferences.
-            function Get-MpPreference { [CmdletBinding()] param() }
-            function Remove-MpPreference { [CmdletBinding()] param([string[]]$ExclusionPath) }
+            function Get-MpPreference { [CmdletBinding()] [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidOverwritingBuiltInCmdlets', '', Justification = 'Test shim is intentionally mocked by Pester.')] param() }
+            function Remove-MpPreference { [CmdletBinding()] [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidOverwritingBuiltInCmdlets', '', Justification = 'Test shim is intentionally mocked by Pester.')] [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')] param([string[]]$ExclusionPath) $null = $ExclusionPath  }
         }
 
         It "removes a whole-drive I:\ exclusion" {

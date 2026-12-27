@@ -10,6 +10,7 @@
     .PARAMETER LogDirectory
         Overrides the log directory (normally $sync.winutildir\logs). Mainly for testing.
     #>
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '', Justification = 'Public API or test contract function name kept for backward compatibility.')]
     param(
         [int]$Days = 7,
         [string]$LogDirectory

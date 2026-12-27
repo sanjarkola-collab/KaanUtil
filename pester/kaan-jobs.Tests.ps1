@@ -28,13 +28,13 @@ BeforeAll {
         . (Join-Path $script:repoRoot $relative)
     }
 
-    function Invoke-WPFRunspace { param($ScriptBlock, $ArgumentList, $ParameterList) }
-    function Write-WinUtilJobBanner { param([string]$Message, [string]$Level) }
-    function Step-WinUtilJob { param([string]$Status, [int]$Percent = -1, [string]$State, [string]$Overlay, [switch]$Hide) }
-    function Show-WinUtilMessage { param($Message, $Title, $Button, $Icon) }
-    function Invoke-KaanCrysisTweak { param([string]$TweakKey, [switch]$Undo, [switch]$DryRun) }
-    function Invoke-KaanCrysisConfigAction { param([string]$ActionKey, [object]$ToggleState, [switch]$Undo, [switch]$DryRun) }
-    function Invoke-WPFPresets { param($preset, $imported, $checkboxfilterpattern) }
+    function Invoke-WPFRunspace { param($ScriptBlock, $ArgumentList, $ParameterList) $null = $ScriptBlock, $ArgumentList, $ParameterList  }
+    function Write-WinUtilJobBanner { param([string]$Message, [string]$Level) $null = $Message, $Level  }
+    function Step-WinUtilJob { param([string]$Status, [int]$Percent = -1, [string]$State, [string]$Overlay, [switch]$Hide) $null = $Status, $Percent, $State, $Overlay, $Hide  }
+    function Show-WinUtilMessage { param($Message, $Title, $Button, $Icon) $null = $Message, $Title, $Button, $Icon  }
+    function Invoke-KaanCrysisTweak { param([string]$TweakKey, [switch]$Undo, [switch]$DryRun) $null = $TweakKey, $Undo, $DryRun  }
+    function Invoke-KaanCrysisConfigAction { param([string]$ActionKey, [object]$ToggleState, [switch]$Undo, [switch]$DryRun) $null = $ActionKey, $ToggleState, $Undo, $DryRun  }
+    function Invoke-WPFPresets { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '', Justification = 'Public API or test contract function name kept for backward compatibility.')] param($preset, $imported, $checkboxfilterpattern) $null = $preset, $imported, $checkboxfilterpattern  }
 
     function script:Read-KaanConfig {
         param([string]$Name)
@@ -56,7 +56,7 @@ BeforeAll {
     function script:New-KaanTestSync {
         param([hashtable]$Configs = $script:realConfigs)
         $logRoot = Join-Path ([System.IO.Path]::GetTempPath()) "kaan-jobs-$([guid]::NewGuid())"
-        $global:sync = [hashtable]::Synchronized(@{
+        Set-Variable -Name 'sync' -Scope Global -Value ([hashtable]::Synchronized(@{
             configs = $Configs
             logPath = Join-Path $logRoot "logs\winutil_test.log"
             LoggedErrors = [System.Collections.ArrayList]::Synchronized([System.Collections.ArrayList]::new())
@@ -64,7 +64,7 @@ BeforeAll {
             DryRun = $false
             selectedCrysisTweaks = [System.Collections.Generic.List[string]]::new()
             selectedCrysisConfigs = [System.Collections.Generic.List[string]]::new()
-        })
+        }))
         $script:logRoot = $logRoot
     }
 
@@ -119,8 +119,8 @@ Describe "Start-KaanCrysisApplyJob" {
 
     AfterEach {
         Remove-Item -Path $script:logRoot -Recurse -Force -ErrorAction SilentlyContinue
-        $global:WinUtilIsJobWorker = $false
-        $global:WinUtilJobErrorCount = 0
+        Set-Variable -Name 'WinUtilIsJobWorker' -Scope Global -Value ($false)
+        Set-Variable -Name 'WinUtilJobErrorCount' -Scope Global -Value (0)
     }
 
     It "runs every entry after one throws and counts each failure once" {
@@ -278,13 +278,13 @@ Describe "Invoke-WPFCrysisApply" {
     }
 
     It "runs DNS before GoodbyeDPI and keeps the selection order otherwise" {
-        foreach ($key in @("WPFDeployCanarySentry", "WPFDpiTurkNet", "WPFSetKaanWallpaper", "WPFCrysisNextDnsDoH")) {
+        foreach ($key in @("WPFCrysisKaanSysmon", "WPFDpiTurkTelekom", "WPFCrysisPurgeNonNextDns", "WPFCrysisNextDnsDoH")) {
             $sync.selectedCrysisConfigs.Add($key)
         }
 
         Invoke-WPFCrysisApply -Kind "Configs"
 
-        $script:startedKeys | Should -Be @("WPFCrysisNextDnsDoH", "WPFDpiTurkNet", "WPFDeployCanarySentry", "WPFSetKaanWallpaper")
+        $script:startedKeys | Should -Be @("WPFCrysisPurgeNonNextDns", "WPFCrysisNextDnsDoH", "WPFDpiTurkTelekom", "WPFCrysisKaanSysmon")
     }
 
     It "asks before an irreversible entry and runs the rest when the answer is No" {

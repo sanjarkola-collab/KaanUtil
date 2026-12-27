@@ -17,6 +17,8 @@
         Simulates language change without modifying UI thread controls.
     #>
     [CmdletBinding()]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseOutputTypeCorrectly', '', Justification = 'Return type includes dynamic/nullable/composite PowerShell values.')]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')]
     param(
         [ValidateSet('tr-TR', 'en-US')]
         [string]$Language = 'tr-TR',
@@ -59,7 +61,7 @@
         return $true
     }
 
-    $global:KaanCurrentLanguage = $Language
+    Set-Variable -Name 'KaanCurrentLanguage' -Scope Global -Value ($Language)
     if ($null -ne $sync) {
         $sync.Language = $Language
         $sync.Locale = $localeData

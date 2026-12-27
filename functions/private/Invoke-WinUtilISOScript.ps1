@@ -42,6 +42,7 @@
     )
 
     function Add-WinUtilISOStagedDrivers {
+        [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '', Justification = 'Public API or test contract function name kept for backward compatibility.')]
         param (
             [Parameter(Mandatory)][string]$ContentRoot,
             [Parameter(Mandatory)][string]$InstallImagePath,
@@ -142,6 +143,7 @@
         }
 
         function Select-WinUtilISOStagedDriverPackages {
+            [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '', Justification = 'Public API or test contract function name kept for backward compatibility.')]
             param (
                 [Parameter(Mandatory)][AllowEmptyCollection()][object[]]$DriverFolderGroups,
                 [scriptblock]$Logger
@@ -251,6 +253,7 @@
         }
 
         function Get-WinUtilISOWimMetadata {
+            [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '', Justification = 'Public API or test contract function name kept for backward compatibility.')]
             param ([Parameter(Mandatory)][string]$ImagePath, [Parameter(Mandatory)][int]$Index)
 
             $metadata = @{}
@@ -264,6 +267,7 @@
         }
 
         function Assert-WinUtilISOWimMetadata {
+            [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '', Justification = 'Public API or test contract function name kept for backward compatibility.')]
             param (
                 [Parameter(Mandatory)][hashtable]$Before,
                 [hashtable]$After
@@ -489,6 +493,7 @@ Retail
     }
 
     function Add-WinUtilISOSetupCustomizations {
+        [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '', Justification = 'Public API or test contract function name kept for backward compatibility.')]
         param (
             [Parameter(Mandatory)][string]$XmlContent,
             [Parameter(Mandatory)][int]$InstallImageIndex,

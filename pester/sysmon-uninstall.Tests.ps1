@@ -7,21 +7,21 @@
 BeforeAll {
     $script:repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
     . (Join-Path $script:repoRoot "functions\public\Uninstall-KaanSysmon.ps1")
-    function Write-KaanUiLog { param($Level, $Component, $Message) }
+    function Write-KaanUiLog { param($Level, $Component, $Message) $null = $Level, $Component, $Message  }
     function Get-KaanSysmonStatus { [pscustomobject]@{ Installed = $true } }
-    function Invoke-KaanNativeTool { param($FilePath, $Arguments, $Component, $What, [switch]$DryRun) }
+    function Invoke-KaanNativeTool { param($FilePath, $Arguments, $Component, $What, [switch]$DryRun) $null = $FilePath, $Arguments, $Component, $What, $DryRun  }
     function sc.exe { $script:pathScCalls++ }
-    $script:previousSync = $global:sync
+    $script:previousSync = (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue)
 }
 
 AfterAll {
-    $global:sync = $script:previousSync
+    Set-Variable -Name 'sync' -Scope Global -Value ($script:previousSync)
     Remove-Item -LiteralPath 'function:sc.exe' -ErrorAction SilentlyContinue
 }
 
 Describe "Uninstall-KaanSysmon fallback" {
     BeforeEach {
-        $global:sync = [hashtable]::Synchronized(@{ DryRun = $false; winutildir = (Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))) })
+        Set-Variable -Name 'sync' -Scope Global -Value ([hashtable]::Synchronized(@{ DryRun = $false; winutildir = (Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))) }))
         $script:pathScCalls = 0
         Mock Write-KaanUiLog { }
         Mock Get-Command { } -ParameterFilter { @($Name) -contains 'Sysmon64.exe' }

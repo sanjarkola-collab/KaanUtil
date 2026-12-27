@@ -1,4 +1,6 @@
 ﻿function Get-WinUtilAppEntryHandlers {
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '', Justification = 'Public API or test contract function name kept for backward compatibility.')]
+    param()
     <#
         .SYNOPSIS
             The event handlers shared by every app entry on the Install tab
@@ -45,14 +47,15 @@
         Checked = {
             Invoke-WPFSelectedCheckboxesUpdate -type "Add" -checkboxName $this.Tag
             $borderElement = $this.Parent.Parent
-            $borderElement.SetResourceReference([Windows.Controls.Control]::BackgroundProperty, "AppInstallSelectedColor")
-            $borderElement.SetResourceReference([Windows.Controls.Control]::BorderBrushProperty, "CardSelectedBorderColor")
+            $borderElement.SetResourceReference([Windows.Controls.Border]::BackgroundProperty, "AppInstallSelectedColor")
+            $borderElement.SetResourceReference([Windows.Controls.Border]::BorderBrushProperty, "CardSelectedBorderColor")
         }
         Unchecked = {
             Invoke-WPFSelectedCheckboxesUpdate -type "Remove" -checkboxName $this.Tag
             $borderElement = $this.Parent.Parent
-            $borderElement.SetResourceReference([Windows.Controls.Control]::BackgroundProperty, "AppInstallUnselectedColor")
-            $borderElement.SetResourceReference([Windows.Controls.Control]::BorderBrushProperty, "CardBorderColor")
+            # Clear local values so pure XAML AppEntryBorderStyle default & IsMouseOver triggers resume cleanly
+            $borderElement.ClearValue([Windows.Controls.Border]::BackgroundProperty)
+            $borderElement.ClearValue([Windows.Controls.Border]::BorderBrushProperty)
         }
     }
 

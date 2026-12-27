@@ -78,7 +78,7 @@
                 $value = [string]$prop.Value
                 $risk = if ((Test-KaanTrustedPath -Value $value)) { 'info' } else { 'review' }
                 if ($risk -eq 'info' -and -not $IncludeLowSignal) { continue }
-                Add-KaanFinding 'Run Key (T1547.001)' $path $prop.Name $value $risk
+                        Add-KaanFinding -Technique 'Run Key (T1547.001)' -Location $path -Name $prop.Name -Value $value -Risk $risk
             }
         } catch {
             Write-KaanUiLog -Level "DEBUG" -Component "Persistence" -Message "Okunamadi ($path): $($_.Exception.Message)"
@@ -108,9 +108,9 @@
                 $target = ([string]$dbg).Trim().Trim('"')
                 $isBlocker = @($ifeoBlockers | Where-Object { [string]::Equals($_, $target, [StringComparison]::OrdinalIgnoreCase) }).Count -gt 0
                 if ($isBlocker) {
-                    Add-KaanFinding 'IFEO Engelleme (T1546.012)' $_.PSPath $_.PSChildName "$dbg (programin calismasi engellenmis)" 'review'
+                    Add-KaanFinding -Technique 'IFEO Engelleme (T1546.012)' -Location $_.PSPath -Name $_.PSChildName -Value "$dbg (programin calismasi engellenmis)" -Risk 'review'
                 } else {
-                    Add-KaanFinding 'IFEO Debugger (T1546.012)' $_.PSPath $_.PSChildName $dbg 'high'
+                    Add-KaanFinding -Technique 'IFEO Debugger (T1546.012)' -Location $_.PSPath -Name $_.PSChildName -Value $dbg -Risk 'high'
                 }
             }
         } catch {
@@ -126,7 +126,7 @@
         try {
             $props = Get-ItemProperty -LiteralPath $appInit -ErrorAction SilentlyContinue
             if ($props -and -not [string]::IsNullOrWhiteSpace([string]$props.AppInit_DLLs)) {
-                Add-KaanFinding 'AppInit_DLLs (T1546.010)' $appInit 'AppInit_DLLs' ([string]$props.AppInit_DLLs) 'high'
+                Add-KaanFinding -Technique 'AppInit_DLLs (T1546.010)' -Location $appInit -Name 'AppInit_DLLs' -Value ([string]$props.AppInit_DLLs) -Risk 'high'
             }
         } catch {
             Write-KaanUiLog -Level "DEBUG" -Component "Persistence" -Message "AppInit okunamadi: $($_.Exception.Message)"
@@ -144,10 +144,10 @@
         $userinitValue = ([string]$wl.Userinit).Trim().TrimEnd(',').Trim()
         $expectedUserinit = Join-Path $env:SystemRoot 'system32\userinit.exe'
         if ($wl.Userinit -and -not $userinitValue.Equals($expectedUserinit, [System.StringComparison]::OrdinalIgnoreCase)) {
-            Add-KaanFinding 'Winlogon Userinit (T1547.004)' 'HKLM:\...\Winlogon' 'Userinit' ([string]$wl.Userinit) 'high'
+            Add-KaanFinding -Technique 'Winlogon Userinit (T1547.004)' -Location 'HKLM:\...\Winlogon' -Name 'Userinit' -Value ([string]$wl.Userinit) -Risk 'high'
         }
         if ($wl.Shell -and $wl.Shell -notmatch '^explorer\.exe\s*$') {
-            Add-KaanFinding 'Winlogon Shell (T1547.004)' 'HKLM:\...\Winlogon' 'Shell' ([string]$wl.Shell) 'high'
+            Add-KaanFinding -Technique 'Winlogon Shell (T1547.004)' -Location 'HKLM:\...\Winlogon' -Name 'Shell' -Value ([string]$wl.Shell) -Risk 'high'
         }
     } catch {
         Write-KaanUiLog -Level "DEBUG" -Component "Persistence" -Message "Winlogon okunamadi: $($_.Exception.Message)"
@@ -159,7 +159,7 @@
         $boot = @($sm.BootExecute) -join ' | '
         # Varsayilan deger yalnizca autocheck autochk * icerir.
         if ($boot -and $boot -notmatch '^autocheck autochk \*\s*$') {
-            Add-KaanFinding 'BootExecute' 'HKLM:\...\Session Manager' 'BootExecute' $boot 'high'
+            Add-KaanFinding -Technique 'BootExecute' -Location 'HKLM:\...\Session Manager' -Name 'BootExecute' -Value $boot -Risk 'high'
         }
     } catch {
         Write-KaanUiLog -Level "DEBUG" -Component "Persistence" -Message "Session Manager okunamadi: $($_.Exception.Message)"
@@ -170,7 +170,7 @@
             $props = Get-ItemProperty -LiteralPath $acd -ErrorAction Stop
             foreach ($prop in $props.PSObject.Properties) {
                 if ($prop.Name -like 'PS*') { continue }
-                Add-KaanFinding 'AppCertDlls (T1546.009)' $acd $prop.Name ([string]$prop.Value) 'high'
+                Add-KaanFinding -Technique 'AppCertDlls (T1546.009)' -Location $acd -Name $prop.Name -Value ([string]$prop.Value) -Risk 'high'
             }
         }
     } catch {
@@ -187,7 +187,7 @@
                 $value = [string]$prop.Value
                 $risk = if ([regex]::IsMatch($value, '^[a-z0-9]+\.dll$', [System.Text.RegularExpressions.RegexOptions]::IgnoreCase -bor [System.Text.RegularExpressions.RegexOptions]::CultureInvariant)) { 'info' } else { 'review' }
                 if ($risk -eq 'info' -and -not $IncludeLowSignal) { continue }
-                Add-KaanFinding 'Netsh Helper DLL (T1546.007)' $netsh $prop.Name $value $risk
+                Add-KaanFinding -Technique 'Netsh Helper DLL (T1546.007)' -Location $netsh -Name $prop.Name -Value $value -Risk $risk
             }
         }
     } catch {
@@ -203,7 +203,7 @@
         $risk = if ($wmi.RiskLevel -eq 'Info') { 'info' } else { 'high' }
         $name = if ($wmi.Kind -eq 'Binding') { "$($wmi.Filter) -> $($wmi.Consumer)" } else { [string]$wmi.Consumer }
         $detail = @($wmi.Query, $wmi.Action | Where-Object { -not [string]::IsNullOrWhiteSpace([string]$_) }) -join ' | '
-        Add-KaanFinding "WMI $($wmi.ConsumerClass) (T1546.003)" 'root\subscription' $name $detail $risk
+        Add-KaanFinding -Technique "WMI $($wmi.ConsumerClass) (T1546.003)" -Location 'root\subscription' -Name $name -Value $detail -Risk $risk
     }
 
     # ---------- 8. Baslangic klasorleri ----------
@@ -215,7 +215,7 @@
             if ([string]::IsNullOrWhiteSpace($startup) -or -not (Test-Path -LiteralPath $startup)) { continue }
             Get-ChildItem -LiteralPath $startup -File -ErrorAction Stop |
                 Where-Object { $_.Name -ne 'desktop.ini' } |
-                ForEach-Object { Add-KaanFinding 'Startup Klasoru (T1547.001)' $startup $_.Name $_.FullName 'review' }
+                ForEach-Object { Add-KaanFinding -Technique 'Startup Klasoru (T1547.001)' -Location $startup -Name $_.Name -Value $_.FullName -Risk 'review' }
         } catch {
             Write-KaanUiLog -Level "DEBUG" -Component "Persistence" -Message "Startup klasoru okunamadi: $($_.Exception.Message)"
         }
@@ -226,7 +226,7 @@
         try {
             if ($profilePath -and (Test-Path -LiteralPath $profilePath)) {
                 $size = (Get-Item -LiteralPath $profilePath).Length
-                Add-KaanFinding 'PowerShell Profili' (Split-Path $profilePath -Parent) (Split-Path $profilePath -Leaf) "$size bayt" 'review'
+                Add-KaanFinding -Technique 'PowerShell Profili' -Location (Split-Path $profilePath -Parent) -Name (Split-Path $profilePath -Leaf) -Value "$size bayt" -Risk 'review'
             }
         } catch {
             Write-KaanUiLog -Level "DEBUG" -Component "Persistence" -Message "Profil okunamadi: $($_.Exception.Message)"
@@ -255,7 +255,7 @@
                         }) -join '; '
                         $risk = if (Test-KaanTrustedPath -Value $actionText) { 'info' } else { 'review' }
                         if ($risk -eq 'info' -and -not $IncludeLowSignal) { continue }
-                        Add-KaanFinding 'Zamanlanmis Gorev (Logon)' $task.TaskPath $task.TaskName $actionText $risk
+                        Add-KaanFinding -Technique 'Zamanlanmis Gorev (Logon)' -Location $task.TaskPath -Name $task.TaskName -Value $actionText -Risk $risk
                     }
                 } catch {
                     continue

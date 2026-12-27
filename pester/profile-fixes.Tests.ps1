@@ -19,15 +19,15 @@ BeforeAll {
 
     $script:lifted = 'gs', 'ga', 'gcommit', 'gp', 'gl', 'gd', 'gb', 'gco', 'sudo', 'Get-KaanProfileNativeSudo', 'dpi-baslat', 'grep', 'Write-KaanProfileTrace'
     foreach ($name in $script:lifted) { . ([scriptblock]::Create((Get-ProfileFunctionText -Name $name))) }
-    $global:KaanProfileTrace = [System.Collections.Generic.List[string]]::new()
+    Set-Variable -Name 'KaanProfileTrace' -Scope Global -Value ([System.Collections.Generic.List[string]]::new())
 
     # Stand-ins: a function named git is found before git.exe
     $script:gitCalls = [System.Collections.Generic.List[string]]::new()
     function global:git { $script:gitCalls.Add(($args | ForEach-Object { "<$_>" }) -join ' ') }
     function global:admin { $script:adminCalls++ }
-    function global:Test-KaanProfileElevated { param([string]$Command, [object[]]$Arguments) $true }
-    function global:Import-KaanProfileFunction { param([string]$Name) $true }
-    function global:Install-KaanGoodbyeDpi { param([string]$Profile, [switch]$DryRun) $script:installed = @{ Profile = $Profile; DryRun = [bool]$DryRun } }
+    function global:Test-KaanProfileElevated { param([string]$Command, [object[]]$Arguments); $null = $Command, $Arguments;  $true }
+    function global:Import-KaanProfileFunction { param([string]$Name); $null = $Name;  $true }
+    function global:Install-KaanGoodbyeDpi { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidAssignmentToAutomaticVariable', '', Justification = 'Mock mirrors target function parameter name (-Profile).')] param([string]$Profile, [switch]$DryRun) $script:installed = @{ Profile = $Profile; DryRun = [bool]$DryRun } }
 }
 
 AfterAll {

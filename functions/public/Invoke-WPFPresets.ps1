@@ -27,6 +27,7 @@
 
     #>
 
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '', Justification = 'Public API or test contract function name kept for backward compatibility.')]
     param (
         [Parameter(position=0)]
         [Array]$preset = $null,

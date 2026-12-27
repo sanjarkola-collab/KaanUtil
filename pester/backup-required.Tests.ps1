@@ -12,23 +12,23 @@ BeforeAll {
     . (Join-Path $script:repoRoot "functions\public\Set-KaanTimerResolutionBcd.ps1")
     . (Join-Path $script:repoRoot "functions\private\Get-KaanBcdEnumText.ps1")
     . (Join-Path $script:repoRoot "functions\private\Get-KaanOriginalBackupFile.ps1")
-    function Write-KaanUiLog { param($Level, $Component, $Message) }
+    function Write-KaanUiLog { param($Level, $Component, $Message) $null = $Level, $Component, $Message  }
     function Get-KaanLegacyBackupRoot { $null }
-    function Test-KaanTrustedStateFile { param($Path) $true }
-    function Set-KaanSecureDirectory { param($Path, $Component, [switch]$DryRun) $true }
-    function Set-KaanRegistry { param($Path, $Name, $Type, $Value, [switch]$DryRun) $true }
-    function Get-KaanOriginalBackupFile { param($BackupDirectory, $Filter) }
-    $script:previousSync = $global:sync
+    function Test-KaanTrustedStateFile { param($Path); $null = $Path;  $true }
+    function Set-KaanSecureDirectory { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')] param($Path, $Component, [switch]$DryRun); $null = $Path, $Component, $DryRun;  $true }
+    function Set-KaanRegistry { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')] param($Path, $Name, $Type, $Value, [switch]$DryRun); $null = $Path, $Name, $Type, $Value, $DryRun;  $true }
+    function Get-KaanOriginalBackupFile { param($BackupDirectory, $Filter) $null = $BackupDirectory, $Filter  }
+    $script:previousSync = (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue)
 }
 
-AfterAll { $global:sync = $script:previousSync }
+AfterAll { Set-Variable -Name 'sync' -Scope Global -Value ($script:previousSync) }
 
 Describe "Backups that cannot be written" {
     BeforeEach {
         $script:work = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
         $null = New-Item -ItemType Directory -Path $script:work
         $null = New-Item -ItemType File -Path (Join-Path $script:work 'backups')
-        $global:sync = [hashtable]::Synchronized(@{ DryRun = $false; winutildir = $script:work })
+        Set-Variable -Name 'sync' -Scope Global -Value ([hashtable]::Synchronized(@{ DryRun = $false; winutildir = $script:work }))
         Mock Write-KaanUiLog { }
         Mock Set-KaanRegistry { $true }
     }
@@ -46,8 +46,8 @@ Describe "Backups that cannot be written" {
     It "Set-KaanTimerResolutionBcd runs no bcdedit change without its backup" {
         function Test-KaanTimerResolutionSupported { $false }
         Mock Get-KaanBcdEnumText { [pscustomobject]@{ Success = $true; Text = "useplatformclock        Yes"; ExitCode = 0 } }
-        function Save-KaanTimerBcdUndoState { param($BackupDirectory, $Items, $Timestamp) $true }
-        function Invoke-KaanNativeTool { param($FilePath, $Arguments, $Component, $What, [switch]$DryRun) [pscustomobject]@{ Success = $true; ExitCode = 0 } }
+        function Save-KaanTimerBcdUndoState { param($BackupDirectory, $Items, $Timestamp); $null = $BackupDirectory, $Items, $Timestamp;  $true }
+        function Invoke-KaanNativeTool { param($FilePath, $Arguments, $Component, $What, [switch]$DryRun); $null = $FilePath, $Arguments, $Component, $What, $DryRun;  [pscustomobject]@{ Success = $true; ExitCode = 0 } }
         Mock Invoke-KaanNativeTool { [pscustomobject]@{ Success = $true; ExitCode = 0 } }
 
         Set-KaanTimerResolutionBcd -OptimizeBcd | Should -BeFalse

@@ -124,10 +124,11 @@ function Get-KaanDeclaredTweakConflicts {
         harf duyarsiz ve kulturden bagimsizdir.
     #>
     [CmdletBinding()]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '', Justification = 'Public API or test contract function name kept for backward compatibility.')]
     param()
 
     $ignoreCase = [System.StringComparer]::OrdinalIgnoreCase
-    $map = [System.Collections.Hashtable]::new($ignoreCase)
+    $map = [System.Collections.Generic.Dictionary[string, object]]::new($ignoreCase)
     if ($null -eq $sync -or $null -eq $sync.configs) {
         return $map
     }
@@ -138,7 +139,7 @@ function Get-KaanDeclaredTweakConflicts {
             $from = [string]$pair[0]
             $to = [string]$pair[1]
             if (-not $map.ContainsKey($from)) {
-                $map[$from] = [System.Collections.Hashtable]::new($ignoreCase)
+                $map[$from] = [System.Collections.Generic.Dictionary[string, object]]::new($ignoreCase)
             }
             # Registry is the stronger finding and is never turned back into Declared
             if ($Kind -eq 'Registry' -or -not $map[$from].ContainsKey($to)) {
@@ -150,7 +151,7 @@ function Get-KaanDeclaredTweakConflicts {
     $configNames = @('tweaks', 'crysistweaks', 'crysisconfig')
 
     # Path|Name -> every entry writing it, with the value it writes and its ExclusiveGroup
-    $targets = [System.Collections.Hashtable]::new($ignoreCase)
+    $targets = [System.Collections.Generic.Dictionary[string, object]]::new($ignoreCase)
     foreach ($configName in $configNames) {
         $config = $sync.configs.$configName
         if ($null -eq $config) { continue }
@@ -236,6 +237,7 @@ function Resolve-KaanSelectionConflicts {
         [string[]] Plana giren anahtarlar, secim sirasinda.
     #>
     [CmdletBinding()]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '', Justification = 'Public API or test contract function name kept for backward compatibility.')]
     param(
         [Parameter(Mandatory = $true)][AllowEmptyCollection()][AllowNull()][string[]]$SelectedKeys,
         [string]$Component = "ConflictGuard"
@@ -312,8 +314,8 @@ function Get-KaanSelectionPlan {
     )
 
     $ignoreCase = [System.StringComparer]::OrdinalIgnoreCase
-    $entryOf = [System.Collections.Hashtable]::new($ignoreCase)
-    $labels = [System.Collections.Hashtable]::new($ignoreCase)
+    $entryOf = [System.Collections.Generic.Dictionary[string, object]]::new($ignoreCase)
+    $labels = [System.Collections.Generic.Dictionary[string, object]]::new($ignoreCase)
     $seen = [System.Collections.Generic.HashSet[string]]::new($ignoreCase)
     $unique = New-Object System.Collections.Generic.List[string]
     $unknown = New-Object System.Collections.Generic.List[string]
@@ -353,7 +355,7 @@ function Get-KaanSelectionPlan {
     }
 
     # Two entries of one ExclusiveGroup undo each other, whichever order they run in
-    $groupMembers = [System.Collections.Hashtable]::new($ignoreCase)
+    $groupMembers = [System.Collections.Generic.Dictionary[string, object]]::new($ignoreCase)
     $groupOrder = New-Object System.Collections.Generic.List[string]
     foreach ($key in $unique) {
         $found = $entryOf[$key]
@@ -456,6 +458,7 @@ function Set-KaanRegistryGuard {
         Result of the guarded scriptblock, conflict-resolved string array, plan object, or boolean.
     #>
     [CmdletBinding(DefaultParameterSetName = 'Init')]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')]
     param(
         [Parameter(ParameterSetName = 'GuardedWrite', Mandatory = $true)]
         [string]$Path,

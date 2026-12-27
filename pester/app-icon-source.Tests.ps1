@@ -14,13 +14,13 @@ BeforeAll {
     . ([scriptblock]::Create($source))
 
     $script:pngBytes = [Convert]::FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==")
-    $script:previousSync = $global:sync
+    $script:previousSync = (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue)
     $script:previousLocalAppData = $env:LOCALAPPDATA
     $script:previousLocation = (Get-Location).Path
 }
 
 AfterAll {
-    $global:sync = $script:previousSync
+    Set-Variable -Name 'sync' -Scope Global -Value ($script:previousSync)
     $env:LOCALAPPDATA = $script:previousLocalAppData
     Set-Location -LiteralPath $script:previousLocation
 }
@@ -34,7 +34,7 @@ Describe "App product icon lookup" {
         $env:LOCALAPPDATA = Join-Path $script:work "localappdata"
         # Not the repository: only $sync.KaanRoot can lead to the icons
         Set-Location -LiteralPath $script:elsewhere
-        $global:sync = [hashtable]::Synchronized(@{ KaanRoot = $script:fakeRoot })
+        Set-Variable -Name 'sync' -Scope Global -Value ([hashtable]::Synchronized(@{ KaanRoot = $script:fakeRoot }))
     }
 
     It "copies assets\icons from `$sync.KaanRoot into the icon cache" {

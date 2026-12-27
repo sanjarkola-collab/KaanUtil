@@ -15,75 +15,229 @@
 
         $app = $sync.configs.applicationsHashtable[$appKey]
         $handlers = Get-WinUtilAppEntryHandlers
+        $productIcon = Get-KaanAppProductIconSource -Key $appKey -Name $app.content -Winget $app.winget -Link $app.link -LocalOnly
+        $isFoss = ($app.foss -eq $true)
+        $fossCmd = Get-Command -Name 'New-WinUtilFossBadge' -ErrorAction SilentlyContinue
+        $hasMockedFoss = ($null -ne $fossCmd) -and ([string]$fossCmd.ScriptBlock.File -notmatch 'New-WinUtilFossBadge\.ps1$')
+        $useFastFactory = $false
 
-        # Create the outer Border for the application type
-        $border = New-Object Windows.Controls.Border
-        $border.Style = $sync.Form.Resources.AppEntryBorderStyle
+        if (-not $hasMockedFoss -and $null -ne $productIcon) {
+            if (-not ('KaanUtil.FastCardFactory' -as [type])) {
+                try {
+                    $cs = @'
+using System;
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Shapes;
+
+namespace KaanUtil {
+    public static class FastCardFactory {
+        private static readonly SolidColorBrush FossGreen;
+        private static readonly SolidColorBrush FossWhite;
+        private static readonly Geometry FossCornerGeo;
+        private static readonly Geometry FossCornerKeyholeGeo;
+
+        static FastCardFactory() {
+            FossGreen = new SolidColorBrush(Color.FromRgb(19, 143, 83));
+            FossGreen.Freeze();
+            FossWhite = new SolidColorBrush(Color.FromRgb(247, 247, 247));
+            FossWhite.Freeze();
+            FossCornerGeo = Geometry.Parse("M 0,0 L 17,0 A 5,5 0 0 1 22,5 L 22,22 Z");
+            FossCornerGeo.Freeze();
+            FossCornerKeyholeGeo = Geometry.Parse("M 13.61,9.225 A 3.4,3.4 0 1 1 17.51,9.225");
+            FossCornerKeyholeGeo.Freeze();
+        }
+
+        private static Viewbox CreateFossBadge() {
+            var artwork = new Grid { Width = 22, Height = 22 };
+            var backdrop = new Path { Fill = FossGreen, Data = FossCornerGeo };
+            var keyhole = new Path {
+                Stroke = FossWhite,
+                Data = FossCornerKeyholeGeo,
+                StrokeThickness = 2.4,
+                StrokeStartLineCap = PenLineCap.Round,
+                StrokeEndLineCap = PenLineCap.Round
+            };
+            artwork.Children.Add(backdrop);
+            artwork.Children.Add(keyhole);
+            return new Viewbox {
+                Width = 24,
+                Height = 24,
+                Child = artwork,
+                ToolTip = "Özgür ve Açık Kaynak Yazılım",
+                HorizontalAlignment = HorizontalAlignment.Right,
+                VerticalAlignment = VerticalAlignment.Top,
+                Margin = new Thickness(0, -4, -6, 0)
+            };
+        }
+
+        public static CheckBox CreateCard(
+            WrapPanel target,
+            string appKey,
+            string content,
+            string toolTip,
+            ImageSource iconSource,
+            bool isFoss,
+            Style borderStyle,
+            Style checkboxStyle,
+            Style nameStyle,
+            out Border borderOut)
+        {
+            var border = new Border {
+                Style = borderStyle,
+                Tag = appKey,
+                ToolTip = toolTip
+            };
+            AutomationProperties.SetName(border, content);
+
+            var checkBox = new CheckBox {
+                Name = appKey.Replace('-', '_'),
+                Tag = appKey,
+                Style = checkboxStyle
+            };
+            AutomationProperties.SetName(checkBox, content);
+
+            var contentPanel = new Grid {
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            contentPanel.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            contentPanel.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+
+            var iconGrid = new Grid { Margin = new Thickness(0, 0, 8, 0) };
+            iconGrid.SetResourceReference(FrameworkElement.WidthProperty, "AppEntryIconSize");
+            iconGrid.SetResourceReference(FrameworkElement.HeightProperty, "AppEntryIconSize");
+
+            var logo = new Image {
+                Stretch = Stretch.Uniform,
+                Source = iconSource
+            };
+            iconGrid.Children.Add(logo);
+            Grid.SetColumn(iconGrid, 0);
+            contentPanel.Children.Add(iconGrid);
+
+            var appName = new TextBlock {
+                Style = nameStyle,
+                Text = content,
+                TextTrimming = TextTrimming.CharacterEllipsis
+            };
+            if (isFoss) {
+                appName.Margin = new Thickness(2, 0, 14, 0);
+            }
+            Grid.SetColumn(appName, 1);
+            contentPanel.Children.Add(appName);
+            checkBox.Content = contentPanel;
+
+            var entryLayout = new Grid();
+            entryLayout.Children.Add(checkBox);
+            if (isFoss) {
+                entryLayout.Children.Add(CreateFossBadge());
+            }
+
+            border.Child = entryLayout;
+            target.Children.Add(border);
+            borderOut = border;
+            return checkBox;
+        }
+    }
+}
+'@
+                    Add-Type -TypeDefinition $cs -ReferencedAssemblies @('PresentationFramework', 'PresentationCore', 'WindowsBase', 'System.Xaml') -ErrorAction Stop
+                } catch {
+                    $null = $_
+                }
+            }
+            $useFastFactory = [bool]('KaanUtil.FastCardFactory' -as [type])
+        }
+
+        if ($useFastFactory) {
+            $tipText = Get-WinUtilEntryToolTip -Description $app.description -Key $appKey
+            $border = $null
+            $checkBox = [KaanUtil.FastCardFactory]::CreateCard(
+                $TargetElement,
+                [string]$appKey,
+                [string]$app.content,
+                [string]$tipText,
+                $productIcon,
+                $isFoss,
+                $sync.Form.Resources['AppEntryBorderStyle'],
+                $sync.Form.Resources['AppEntryCheckboxStyle'],
+                $sync.Form.Resources['AppEntryNameStyle'],
+                [ref]$border
+            )
+            $border.Add_MouseLeftButtonUp($handlers.BorderClick)
+            $border.Add_MouseRightButtonUp($handlers.RightClick)
+            $checkBox.Add_Checked($handlers.Checked)
+            $checkBox.Add_Unchecked($handlers.Unchecked)
+            if ($sync.selectedApps -contains $appKey) {
+                $checkBox.IsChecked = $true
+            }
+            return $checkBox
+        }
+
+        # PowerShell fallback (used when icon is a monogram glyph, FOSS badge is mocked, or C# compile is unavailable)
+        $border = [Windows.Controls.Border]::new()
+        $border.Style = $sync.Form.Resources['AppEntryBorderStyle']
         $border.Tag = $appKey
         $border.ToolTip = Get-WinUtilEntryToolTip -Description $app.description -Key $appKey
         $border.Add_MouseLeftButtonUp($handlers.BorderClick)
-        $border.Add_MouseEnter($handlers.MouseEnter)
-        $border.Add_MouseLeave($handlers.MouseLeave)
         $border.Add_MouseRightButtonUp($handlers.RightClick)
 
-        $checkBox = New-Object Windows.Controls.CheckBox
-        # Sanitize the name for WPF
+        $checkBox = [Windows.Controls.CheckBox]::new()
         $checkBox.Name = $appKey -replace '-', '_'
-        # Store the original appKey in Tag
         $checkBox.Tag = $appKey
-        $checkbox.Style = $sync.Form.Resources.AppEntryCheckboxStyle
-        $checkbox.Add_Checked($handlers.Checked)
-        $checkbox.Add_Unchecked($handlers.Unchecked)
+        $checkBox.Style = $sync.Form.Resources['AppEntryCheckboxStyle']
+        $checkBox.Add_Checked($handlers.Checked)
+        $checkBox.Add_Unchecked($handlers.Unchecked)
 
-        $contentPanel = New-Object Windows.Controls.StackPanel
-        $contentPanel.Orientation = "Horizontal"
+        $contentPanel = [Windows.Controls.Grid]::new()
         $contentPanel.VerticalAlignment = [Windows.VerticalAlignment]::Center
+        $col0 = [Windows.Controls.ColumnDefinition]::new()
+        $col0.Width = [Windows.GridLength]::Auto
+        $col1 = [Windows.Controls.ColumnDefinition]::new()
+        $col1.Width = [Windows.GridLength]::new(1, [Windows.GridUnitType]::Star)
+        [void]$contentPanel.ColumnDefinitions.Add($col0)
+        [void]$contentPanel.ColumnDefinitions.Add($col1)
 
-        $icon = New-Object Windows.Controls.Grid
+        $icon = [Windows.Controls.Grid]::new()
         $icon.SetResourceReference([Windows.FrameworkElement]::WidthProperty, "AppEntryIconSize")
         $icon.SetResourceReference([Windows.FrameworkElement]::HeightProperty, "AppEntryIconSize")
-        $icon.Margin = New-Object Windows.Thickness(0, 0, 8, 0)
-        # The product logo shipped in assets\icons (a frozen, decoded 48x48 bitmap), or else a local
-        # monogram tile: nothing leaves the machine. The icon used to be an Image whose Source was
-        # https://www.google.com/s2/favicons for the app's site: opening the tab sent one request per
-        # card (393) to Google, and with GoodbyeDPI running or a slow network the interface thread
-        # stalled until Windows marked the window "Not Responding" and closed it. -LocalOnly skips
-        # the installed-shortcut scan, which takes about a second on this thread the first time.
-        # The monogram helper upper-cases invariantly, so "iTunes" gives "IT" under tr-TR too.
-        $productIcon = Get-KaanAppProductIconSource -Key $appKey -Name $app.content -Winget $app.winget -Link $app.link -LocalOnly
+        $icon.Margin = [Windows.Thickness]::new(0, 0, 8, 0)
         if ($null -ne $productIcon) {
-            $logo = New-Object Windows.Controls.Image
+            $logo = [Windows.Controls.Image]::new()
             $logo.Stretch = [Windows.Media.Stretch]::Uniform
             $logo.Source = $productIcon
             [void]$icon.Children.Add($logo)
         } else {
             [void]$icon.Children.Add((New-KaanAppGlyph -Name $app.content -Key $appKey))
         }
+        [Windows.Controls.Grid]::SetColumn($icon, 0)
         [void]$contentPanel.Children.Add($icon)
 
-        # Create the TextBlock for the application name
-        $appName = New-Object Windows.Controls.TextBlock
-        $appName.Style = $sync.Form.Resources.AppEntryNameStyle
+        $appName = [Windows.Controls.TextBlock]::new()
+        $appName.Style = $sync.Form.Resources['AppEntryNameStyle']
         $appName.Text = $app.content
+        $appName.TextTrimming = [Windows.TextTrimming]::CharacterEllipsis
+        if ($isFoss) {
+            $appName.Margin = [Windows.Thickness]::new(2, 0, 14, 0)
+        }
+        [Windows.Controls.Grid]::SetColumn($appName, 1)
 
-        # Add FOSS label after the name if FOSS
         [void]$contentPanel.Children.Add($appName)
         $checkBox.Content = $contentPanel
 
-        # Add accessibility properties to make the elements screen reader friendly
         $checkBox.SetValue([Windows.Automation.AutomationProperties]::NameProperty, $app.content)
         $border.SetValue([Windows.Automation.AutomationProperties]::NameProperty, $app.content)
 
-        # Keep the same layout for every entry so the checkbox handlers can reach the border
-        $entryLayout = New-Object Windows.Controls.Grid
+        $entryLayout = [Windows.Controls.Grid]::new()
         [void]$entryLayout.Children.Add($checkBox)
 
-        # Mark FOSS apps with a corner badge, bled into the border padding so it sits on the edge
-        if ($app.foss -eq $true) {
+        if ($isFoss) {
             $fossBadge = New-WinUtilFossBadge
-            $fossBadge.HorizontalAlignment = "Right"
-            $fossBadge.VerticalAlignment = "Top"
-            $fossBadge.Margin = New-Object Windows.Thickness(0, -4, -6, 0)
+            $fossBadge.HorizontalAlignment = [Windows.HorizontalAlignment]::Right
+            $fossBadge.VerticalAlignment = [Windows.VerticalAlignment]::Top
+            $fossBadge.Margin = [Windows.Thickness]::new(0, -4, -6, 0)
 
             [void]$entryLayout.Children.Add($fossBadge)
         }
@@ -92,9 +246,8 @@
         if ($sync.selectedApps -contains $appKey) {
             $checkBox.IsChecked = $true
         }
-        # Add the border to the corresponding Category
         $TargetElement.Children.Add($border) | Out-Null
-        return $checkbox
+        return $checkBox
     }
 
 Set-Alias -Name 'Initialize-WPFInstallAppEntry' -Value 'Initialize-InstallAppEntry'

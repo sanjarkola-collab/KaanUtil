@@ -7,6 +7,7 @@
         kullanilabilecegi gibi, ilk yedek yoksa olusturulur.
     #>
     [CmdletBinding()]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseOutputTypeCorrectly', '', Justification = 'Return type includes dynamic/nullable/composite PowerShell values.')]
     param(
         [Parameter(Mandatory = $true)]
         [string]$Path,
@@ -63,7 +64,7 @@
             $backupFile = Join-Path $backupRoot ("RegistryDword_{0}_{1}_{2}.reg" -f $safeName, $pathHash, $timestamp)
 
             $regPath = $Path -replace '^HKLM:\\?', 'HKEY_LOCAL_MACHINE\' -replace '^HKCU:\\?', 'HKEY_CURRENT_USER\' -replace '\\+$', ''
-            
+
             $currentVal = $null
             if (Test-Path -LiteralPath $Path) {
                 $prop = Get-ItemProperty -Path $Path -Name $Name -ErrorAction SilentlyContinue
@@ -94,7 +95,7 @@
         }
 
         Set-ItemProperty -Path $Path -Name $Name -Type DWord -Value $Value -Force -ErrorAction Stop | Out-Null
-        
+
         $msg = if ($ApplyMessage) { $ApplyMessage } else { "$Path\$Name = $Value" }
         if (-not [string]::IsNullOrWhiteSpace($RestoreMessage)) {
             Write-KaanUiLog -Level "DEBUG" -Component $Component -Message "Geri yukleme bilgisi: $RestoreMessage"

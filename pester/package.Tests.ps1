@@ -12,10 +12,10 @@ BeforeAll {
 
     function Invoke-WPFUIThread { }
     function Write-WinUtilJobBanner {
-        param([string]$Message, [string]$Level)
+        param([string]$Message, [string]$Level) $null = $Message, $Level
     }
     # The CLI path is what these tests cover; the module path is verified against real winget
-    function Step-WinUtilJob { param([string]$Status, [int]$Percent, [string]$State, [string]$Overlay, [switch]$Hide) }
+    function Step-WinUtilJob { param([string]$Status, [int]$Percent, [string]$State, [string]$Overlay, [switch]$Hide) $null = $Status, $Percent, $State, $Overlay, $Hide  }
     function Write-WinUtilLog { }
 }
 

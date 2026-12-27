@@ -28,7 +28,7 @@
     #>
     [CmdletBinding()]
     param(
-        [string[]]$Targets = @('discord.com', 'store.steampowered.com'),
+        [string[]]$Targets = @('discord.com', 'pastebin.com'),
         [int]$TimeoutSeconds = 15,
         [string]$PreferredIsp = $null,
         [switch]$ApplyBest,
@@ -255,8 +255,28 @@
     $priorSvc = Get-Service -Name $serviceName -ErrorAction SilentlyContinue
     $priorWasRunning = ($null -ne $priorSvc -and $priorSvc.Status -eq 'Running')
 
+    # Detect active NextDNS so benchmark tests pure TLS-SNI fragmentation without hijacking DNS
+    $benchDnsBackend = $null
+    try {
+        $nextDnsSvc = Get-Service -Name 'NextDNS' -ErrorAction SilentlyContinue
+        if ($null -ne $nextDnsSvc -and $nextDnsSvc.Status -eq 'Running') {
+            $benchDnsBackend = 'None'
+        } elseif (Get-Command -Name 'Get-DnsClientDohServerAddress' -ErrorAction SilentlyContinue) {
+            $activeNextDoh = @(Get-DnsClientDohServerAddress -ErrorAction SilentlyContinue | Where-Object {
+                $_.DohTemplate -like '*nextdns.io*' -and $_.AutoUpgrade -eq $true
+            })
+            if ($activeNextDoh.Count -gt 0) {
+                $benchDnsBackend = 'None'
+            }
+        }
+    } catch {
+        $benchDnsBackend = $null
+    }
+
     $hasWaitHelper = $null -ne (Get-Command -Name 'Wait-KaanWinDivertStopped' -ErrorAction SilentlyContinue)
     $budgetMs = [math]::Max($TimeoutSeconds, 1) * 1000
+    $targetCount = $resolvedTargets.Count
+    $primaryTargetDomain = [string]$resolvedTargets[0].Domain
 
     try {
         if ($priorWasRunning) {
@@ -270,16 +290,17 @@
         foreach ($strat in $strategies) {
             if ($stopwatch.ElapsedMilliseconds -ge $budgetMs) {
                 $results.Add([pscustomobject]@{
-                    Name        = $strat.Name
-                    Profile     = $strat.Profile
-                    Engine      = $strat.Engine
-                    SplitParam  = $strat.SplitParam
-                    Args        = $strat.Args
-                    Description = $strat.Description
-                    Success     = $false
-                    Simulated   = $false
-                    LatencyMs   = $null
-                    Score       = 0
+                    Name         = $strat.Name
+                    Profile      = $strat.Profile
+                    Engine       = $strat.Engine
+                    SplitParam   = $strat.SplitParam
+                    Args         = $strat.Args
+                    Description  = $strat.Description
+                    Success      = $false
+                    SuccessCount = 0
+                    Simulated    = $false
+                    LatencyMs    = $null
+                    Score        = 0
                 })
                 continue
             }
@@ -291,7 +312,11 @@
             }
 
             $runArgs = if (Get-Command -Name 'Resolve-KaanDpiArguments' -ErrorAction SilentlyContinue) {
-                Resolve-KaanDpiArguments -Profile $strat.Profile
+                if ($benchDnsBackend) {
+                    Resolve-KaanDpiArguments -Profile $strat.Profile -DnsBackend $benchDnsBackend
+                } else {
+                    Resolve-KaanDpiArguments -Profile $strat.Profile
+                }
             } else {
                 $strat.Args
             }
@@ -299,18 +324,23 @@
 
             $proc = $null
             $stratSuccessCount = 0
+            $primaryPassed = $false
             $stratTotalLatency = 0
 
             try {
                 $proc = Start-Process -FilePath $exePath -ArgumentList $runArgs -PassThru -WindowStyle Hidden -ErrorAction Stop
-                Start-Sleep -Milliseconds 150
+                $attachWaited = 0
+                while ($attachWaited -lt 450 -and $null -ne $proc -and -not $proc.HasExited) {
+                    Start-Sleep -Milliseconds 90
+                    $attachWaited += 90
+                }
 
                 if ($null -eq $proc -or $proc.HasExited) {
                     Write-KaanUiLog -Level "WARN" -Component "AutoDpiBenchmark" -Message "Strateji '$($strat.Name)' baslatilamadi veya hemen kapandi."
                 } else {
                     foreach ($rt in $resolvedTargets) {
                         $remainingMs = [math]::Max($budgetMs - [int]$stopwatch.ElapsedMilliseconds, 500)
-                        $perProbeMs = [math]::Min([math]::Max([int]($remainingMs / [math]::Max($resolvedTargets.Count, 1)), 500), 3000)
+                        $perProbeMs = [math]::Min([math]::Max([int]($remainingMs / [math]::Max($targetCount, 1)), 500), 3000)
 
                         $probeSw = [System.Diagnostics.Stopwatch]::StartNew()
                         $reach = Test-KaanTlsReach -Address $rt.Ip -ServerName $rt.Domain -TimeoutMilliseconds $perProbeMs
@@ -319,6 +349,9 @@
                         if ($null -ne $reach -and $reach.TcpOk -eq $true -and $reach.TlsOk -eq $true) {
                             $stratSuccessCount++
                             $stratTotalLatency += [int]$probeSw.ElapsedMilliseconds
+                            if ([string]::Equals([string]$rt.Domain, $primaryTargetDomain, [System.StringComparison]::OrdinalIgnoreCase)) {
+                                $primaryPassed = $true
+                            }
                         }
                     }
                 }
@@ -339,21 +372,23 @@
                 }
             }
 
-            $success = ($stratSuccessCount -gt 0)
+            # Require all resolved targets or at minimum the primary blocked target to pass TLS-SNI
+            $success = ($stratSuccessCount -eq $targetCount) -or ($primaryPassed -and $stratSuccessCount -gt 0)
             $avgLatency = if ($success) { [math]::Round($stratTotalLatency / $stratSuccessCount) } else { $null }
             $score = if ($success) { [math]::Round(1000.0 / [math]::Max($avgLatency, 1), 2) } else { 0 }
 
             $results.Add([pscustomobject]@{
-                Name        = $strat.Name
-                Profile     = $strat.Profile
-                Engine      = $strat.Engine
-                SplitParam  = $strat.SplitParam
-                Args        = $runArgs
-                Description = $strat.Description
-                Success     = $success
-                Simulated   = $false
-                LatencyMs   = $avgLatency
-                Score       = $score
+                Name         = $strat.Name
+                Profile      = $strat.Profile
+                Engine       = $strat.Engine
+                SplitParam   = $strat.SplitParam
+                Args         = $runArgs
+                Description  = $strat.Description
+                Success      = $success
+                SuccessCount = $stratSuccessCount
+                Simulated    = $false
+                LatencyMs    = $avgLatency
+                Score        = $score
             })
         }
     } finally {
@@ -389,7 +424,7 @@
         }
     }
 
-    $winner = $successful | Sort-Object -Property @{ Expression = { $_.Score }; Descending = $true }, @{ Expression = { $_.LatencyMs }; Descending = $false } | Select-Object -First 1
+    $winner = $successful | Sort-Object -Property @{ Expression = { [int]$_.SuccessCount }; Descending = $true }, @{ Expression = { $_.Score }; Descending = $true }, @{ Expression = { $_.LatencyMs }; Descending = $false } | Select-Object -First 1
     Write-KaanUiLog -Level "SUCCESS" -Component "AutoDpiBenchmark" -Message ("Auto-DPI Benchmark tamamlandi ({0}ms). Kazanan: {1} (Profil: '{2}', Split: {3}, Gecikme: {4}ms)" -f $durationMs, $winner.Name, $winner.Profile, $winner.SplitParam, $winner.LatencyMs)
 
     if ($ApplyBest) {

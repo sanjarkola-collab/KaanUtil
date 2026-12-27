@@ -9,23 +9,23 @@ BeforeAll {
     $script:repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
     . (Join-Path $script:repoRoot "functions\private\Start-WinUtilBackgroundQueue.ps1")
     . (Join-Path $script:repoRoot "functions\private\Test-WinUtilDeferBackgroundWork.ps1")
-    function Write-WinUtilErrorRecord { param($ErrorRecord, $Component, $Context) }
-    $script:previousSync = $global:sync
+    function Write-WinUtilErrorRecord { param($ErrorRecord, $Component, $Context) $null = $ErrorRecord, $Component, $Context  }
+    $script:previousSync = (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue)
 }
 
-AfterAll { $global:sync = $script:previousSync }
+AfterAll { Set-Variable -Name 'sync' -Scope Global -Value ($script:previousSync) }
 
 Describe "Background queue on a hidden tab" {
     BeforeEach {
         $script:ran = [System.Collections.Generic.List[object]]::new()
         $queue = [System.Collections.Queue]::new()
         foreach ($item in 1..3) { $queue.Enqueue($item) }
-        $global:sync = [hashtable]::Synchronized(@{
+        Set-Variable -Name 'sync' -Scope Global -Value ([hashtable]::Synchronized(@{
             currentTab = 'Tweaks'
             BackgroundQueues = [hashtable]::Synchronized(@{
                     InstallAppRender = @{ Queue = $queue; Step = { param($Item) $script:ran.Add($Item) }; OnComplete = $null; RequiresTab = 'Install'; DeferWhile = $null }
                 })
-        })
+        }))
         Mock Invoke-WinUtilWhenIdle { }
         Mock Request-WinUtilBackgroundQueueStep { }
     }

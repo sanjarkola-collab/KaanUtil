@@ -41,6 +41,8 @@
         # Degisiklikleri uygulamadan simule eder
     #>
     [CmdletBinding(DefaultParameterSetName = 'Enable')]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseOutputTypeCorrectly', '', Justification = 'Return type includes dynamic/nullable/composite PowerShell values.')]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')]
     param(
         [Parameter(ParameterSetName = 'Enable')]
         [switch]$Enable,

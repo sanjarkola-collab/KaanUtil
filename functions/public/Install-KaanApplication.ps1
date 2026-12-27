@@ -4,6 +4,7 @@
         Winget paket yöneticisini kullanarak belirtilen uygulamayı sessizce kurar.
     #>
     [CmdletBinding()]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseOutputTypeCorrectly', '', Justification = 'Return type includes dynamic/nullable/composite PowerShell values.')]
     param(
         [Parameter(Mandatory = $true)]
         [string]$PackageId,

@@ -20,6 +20,7 @@
         Set-WinUtilRegistry -Name "PublishUserActivities" -Path "HKLM:\SOFTWARE\Policies\Microsoft\Windows\System" -Type "DWord" -Value "0"
 
     #>
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')]
     param (
         $Name,
         $Path,
@@ -82,7 +83,7 @@
                 }
             }
             Set-ItemProperty -Path $Path -Name $Name -Type $Type -Value $writeValue -Force -ErrorAction Stop | Out-Null
-            
+
             # T006: Registry verification
             $verify = Get-ItemProperty -Path $Path -Name $Name -ErrorAction SilentlyContinue
             $verified = $false
@@ -169,7 +170,7 @@
             Write-Host "Remove $Path\$Name"
             Write-WinUtilLog -Component "Registry" -Message "Removing $Path\$Name"
             Remove-ItemProperty -Path $Path -Name $Name -Force -ErrorAction Stop | Out-Null
-            
+
             # T006: Registry verification
             $verify = Get-ItemProperty -Path $Path -Name $Name -ErrorAction SilentlyContinue
             if ($null -ne $verify -and $null -ne $verify.$Name) {

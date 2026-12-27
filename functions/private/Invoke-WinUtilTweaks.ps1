@@ -15,6 +15,7 @@
         or to keep the startup of said service, if it was changed by the user, or another program, from its default value.
     #>
 
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '', Justification = 'Public API or test contract function name kept for backward compatibility.')]
     param(
         $CheckBox,
         $undo = $false,
@@ -25,7 +26,7 @@
     Write-WinUtilLog -Component "Tweaks" -Message "$action tweak: $CheckBox"
     # The counter lives in this runspace, so an error a concurrent job logs from its own
     # runspace cannot be charged to a toggle flipped on the UI thread
-    $errorsBefore = [int]$global:WinUtilJobErrorCount
+    $errorsBefore = [int](Get-Variable -Name 'WinUtilJobErrorCount' -Scope Global -ValueOnly -ErrorAction SilentlyContinue)
 
     # Every tweak path meets here: the Tweaks button, Undo all, toggle switches and selected
     # toggles. None of them honoured DryRun before.
@@ -310,7 +311,7 @@
     }
     # Ported from upstream WinUtil commit d0d39d64 (#5090): a failed step used to be followed by
     # "tweak completed"
-    $errorCount = [int]$global:WinUtilJobErrorCount - $errorsBefore
+    $errorCount = [int](Get-Variable -Name 'WinUtilJobErrorCount' -Scope Global -ValueOnly -ErrorAction SilentlyContinue) - $errorsBefore
     if ($errorCount -gt 0) {
         Write-WinUtilLog -Level "WARN" -Component "Tweaks" -Message "$action tweak finished with $errorCount error(s): $CheckBox"
     } else {

@@ -41,35 +41,40 @@ BeforeAll {
     $script:appxInstallScriptBlock = $installCommandAssignment.Right.Expression.ScriptBlock.GetScriptBlock()
 
     function Write-WinUtilLog {
-        param($Message, $Level, $Component)
+        param($Message, $Level, $Component) $null = $Message, $Level, $Component
     }
     function Start-WinUtilJob {
-        param([string]$Name, [scriptblock]$ScriptBlock, [hashtable]$Parameters, [string]$Description, [switch]$DisableAppList)
+        [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')]
+        param([string]$Name, [scriptblock]$ScriptBlock, [hashtable]$Parameters, [string]$Description, [switch]$DisableAppList) $null = $Name, $ScriptBlock, $Parameters, $Description, $DisableAppList
     }
     function Step-WinUtilJob {
-        param([string]$Status, [int]$Percent, [string]$State, [string]$Overlay)
+        param([string]$Status, [int]$Percent, [string]$State, [string]$Overlay) $null = $Status, $Percent, $State, $Overlay
     }
     function Show-WinUtilMessage {
-        param($Message, $Title, $Button, $Icon)
+        param($Message, $Title, $Button, $Icon) $null = $Message, $Title, $Button, $Icon
     }
     function Invoke-WPFRunspace {
-        param($ArgumentList, $ParameterList, [scriptblock]$ScriptBlock)
+        param($ArgumentList, $ParameterList, [scriptblock]$ScriptBlock) $null = $ArgumentList, $ParameterList, $ScriptBlock
     }
     function Invoke-WPFUIThread {
-        param([scriptblock]$ScriptBlock, [hashtable]$Parameters, [switch]$Async)
+        param([scriptblock]$ScriptBlock, [hashtable]$Parameters, [switch]$Async) $null = $ScriptBlock, $Parameters, $Async
     }
     function powershell.exe { }
     function Get-AppxPackage {
-        param($Name, [switch]$AllUsers, $ErrorAction)
+        [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidOverwritingBuiltInCmdlets', '', Justification = 'Test shim is intentionally mocked by Pester.')]
+        param($Name, [switch]$AllUsers, $ErrorAction) $null = $Name, $AllUsers, $ErrorAction
     }
     function Add-AppxPackage {
-        param($Register, [switch]$DisableDevelopmentMode, $ErrorAction)
+        [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidOverwritingBuiltInCmdlets', '', Justification = 'Test shim is intentionally mocked by Pester.')]
+        param($Register, [switch]$DisableDevelopmentMode, $ErrorAction) $null = $Register, $DisableDevelopmentMode, $ErrorAction
     }
     function Install-WinUtilWinget { }
     function Install-WinUtilProgramWinget {
-        param($Action, $Programs)
+        param($Action, $Programs) $null = $Action, $Programs
     }
     function Remove-AppxPackage {
+        [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidOverwritingBuiltInCmdlets', '', Justification = 'Test shim is intentionally mocked by Pester.')]
+        [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')]
         param(
             [Parameter(ValueFromPipeline = $true)]
             $InputObject,
@@ -77,15 +82,19 @@ BeforeAll {
             [switch]$AllUsers,
             $ErrorAction
         )
-        process { }
+        process { $null = $InputObject, $Package, $AllUsers, $ErrorAction;  }
     }
     function Remove-WinUtilProvisionedAPPX {
-        param($PackageList)
+        [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')]
+        param($PackageList) $null = $PackageList
     }
     function Get-AppxProvisionedPackage {
-        param([switch]$Online, $ErrorAction)
+        [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidOverwritingBuiltInCmdlets', '', Justification = 'Test shim is intentionally mocked by Pester.')]
+        param([switch]$Online, $ErrorAction) $null = $Online, $ErrorAction
     }
     function Remove-AppxProvisionedPackage {
+        [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidOverwritingBuiltInCmdlets', '', Justification = 'Test shim is intentionally mocked by Pester.')]
+        [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')]
         param(
             [Parameter(ValueFromPipeline = $true)]
             $InputObject,
@@ -93,11 +102,11 @@ BeforeAll {
             $PackageName,
             $ErrorAction
         )
-        process { }
+        process { $null = $InputObject, $Online, $PackageName, $ErrorAction;  }
     }
     function Get-Package {
         [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidOverwritingBuiltInCmdlets', '', Justification='Test shim is intentionally mocked by Pester.')]
-        param($Name, $ErrorAction)
+        param($Name, $ErrorAction) $null = $Name, $ErrorAction
     }
     function Uninstall-Package {
         [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidOverwritingBuiltInCmdlets', '', Justification='Test shim is intentionally mocked by Pester.')]
@@ -106,7 +115,7 @@ BeforeAll {
             $InputObject,
             [switch]$Force
         )
-        process { }
+        process { $null = $InputObject, $Force;  }
     }
 }
 

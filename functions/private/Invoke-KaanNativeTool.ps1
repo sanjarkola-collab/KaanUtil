@@ -75,6 +75,7 @@ function Test-KaanIsMobileChassis {
         [bool] - okunamazsa GUVENLI tarafta kalir ve $true doner.
     #>
     [CmdletBinding()]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseOutputTypeCorrectly', '', Justification = 'Return type includes dynamic/nullable/composite PowerShell values.')]
     param()
 
     $mobileChassis = @(8, 9, 10, 11, 12, 14, 30, 31, 32)
@@ -102,6 +103,7 @@ function Test-KaanTimerResolutionSupported {
         Yani Win10'da bu anahtari yazmak plasebodur ve uygulanmaz.
     #>
     [CmdletBinding()]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseOutputTypeCorrectly', '', Justification = 'Return type includes dynamic/nullable/composite PowerShell values.')]
     param()
 
     try {

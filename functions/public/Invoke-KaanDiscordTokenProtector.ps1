@@ -9,6 +9,7 @@
         ve ayni dizindeki tdata klasorunu hedeflere ekler.
     #>
     [CmdletBinding()]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseOutputTypeCorrectly', '', Justification = 'Return type includes dynamic/nullable/composite PowerShell values.')]
     param()
 
     $appData = [Environment]::GetFolderPath([Environment+SpecialFolder]::ApplicationData)
@@ -85,6 +86,7 @@ function Set-KaanTokenProtectorSecurity {
         Bir klasore guvenlik tanimlayicisi yazar; yalniz nesnede degistirilmis bolumler yazilir.
     #>
     [CmdletBinding()]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')]
     param(
         [Parameter(Mandatory = $true)]
         [string]$Folder,
@@ -137,6 +139,7 @@ function Invoke-KaanDiscordTokenProtector {
         Invoke-KaanDiscordTokenProtector -Status
     #>
     [CmdletBinding()]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseOutputTypeCorrectly', '', Justification = 'Return type includes dynamic/nullable/composite PowerShell values.')]
     param(
         [switch]$Status,
         [switch]$Undo,

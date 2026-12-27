@@ -85,6 +85,7 @@ function Test-KaanCensorshipPath {
         arizasi da ayni sonucu uretebilir.
     #>
     [CmdletBinding()]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseOutputTypeCorrectly', '', Justification = 'Return type includes dynamic/nullable/composite PowerShell values.')]
     param(
         [string[]]$Domains = @("github.com", "microsoft.com", "roblox.com"),
         [ValidateRange(2, 30)]
@@ -168,6 +169,7 @@ function Invoke-KaanCrysisConfigAction {
         CrysisConfig dugmelerini dogru parametrelerle tek merkezden yonlendirir.
     #>
     [CmdletBinding()]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseOutputTypeCorrectly', '', Justification = 'Return type includes dynamic/nullable/composite PowerShell values.')]
     param(
         [Parameter(Mandatory = $false)]
         [AllowNull()]
@@ -185,7 +187,7 @@ function Invoke-KaanCrysisConfigAction {
     )
 
     $syncRef = if (Test-Path 'variable:sync') { $sync }
-               elseif (Test-Path 'variable:global:sync') { $global:sync }
+               elseif (Test-Path 'variable:global:sync') { (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue) }
                else { $null }
     $syncDryRun = if ($null -ne $syncRef -and ($syncRef -is [System.Collections.IDictionary])) { $syncRef['DryRun'] } else { $null }
     $isDryRun = [bool]$DryRun -or ($syncDryRun -eq $true)
@@ -219,6 +221,53 @@ function Invoke-KaanCrysisConfigAction {
             }
         }
         return $rpResult
+    }
+
+    # Static XAML HUD button (not a crysisconfig card). Handle before the dispatch switch so
+    # the live refresh stays wired without adding a non-crysisconfig label to switch ($ActionKey).
+    if (-not $Undo -and $ActionKey -eq "WPFKaanRefreshTelemetry") {
+        Write-KaanUiLog -Level "INFO" -Component "CrysisConfig" -Message "Islem baslatildi: $ActionKey"
+        $telemetryOk = Update-KaanLiveTelemetry -Synchronous
+
+        $snap = if ($null -ne $syncRef -and ($syncRef -is [System.Collections.IDictionary])) { $syncRef['KaanLastSnapshot'] } elseif ($null -ne $syncRef) { $syncRef.KaanLastSnapshot } else { $null }
+        if ($hasForm -and $null -ne $snap) {
+            $fmt = {
+                param($value, $unit)
+                if ($null -eq $value) { "olculemedi" } else { "$value$unit" }
+            }
+            $lines = @(
+                ("Guvenlik Skoru : {0} / {1}" -f (& $fmt $snap.Score ''), (& $fmt $snap.ScoreMax '')),
+                "",
+                ("Secure Boot    : {0}" -f (& $fmt $snap.SecureBoot '')),
+                ("TPM 2.0        : {0}" -f (& $fmt $snap.Tpm '')),
+                ("VBS / HVCI     : {0} / {1}" -f (& $fmt $snap.Vbs ''), (& $fmt $snap.Hvci '')),
+                ("LSA PPL        : {0}" -f (& $fmt $snap.LsaPpl '')),
+                ("ASR engelleme  : {0}" -f (& $fmt $snap.AsrBlocked '')),
+                "",
+                ("Ping Cloudflare: {0}" -f (& $fmt $snap.PingCloudflare ' ms')),
+                ("Ping NextDNS   : {0}" -f (& $fmt $snap.PingNextDns ' ms')),
+                ("Ping Ag Gecidi : {0}" -f (& $fmt $snap.PingGateway ' ms')),
+                ("Jitter         : {0}" -f (& $fmt $snap.Jitter ' ms')),
+                "",
+                ("DoH yapilandirildi : {0}" -f (& $fmt $snap.DohConfigured '')),
+                ("DPI servisi        : {0}{1}" -f (& $fmt $snap.DpiService ''), $(if ($snap.DpiProfile) { " ($($snap.DpiProfile))" } else { "" })),
+                ("MSI aygit sayisi   : {0}" -f (& $fmt $snap.MsiDevices ''))
+            )
+            if (@($snap.Errors).Count -gt 0) {
+                $lines += ""
+                $lines += "Olculemeyenler: $((@($snap.Errors) | Select-Object -First 5) -join '; ')"
+            }
+            if (-not $isDryRun) {
+                Show-WinUtilMessage -Message ($lines -join "`r`n") -Title "KaanUtil Canli Telemetri" -Button "OK" -Icon "Information"
+            }
+        }
+
+        if (Test-KaanActionFailed $telemetryOk) {
+            Write-KaanUiLog -Level "WARN" -Component "CrysisConfig" -Message "CrysisConfig islemi basarisiz veya uyarili sonuc bildirdi: $ActionKey"
+        } else {
+            Write-KaanUiLog -Level "SUCCESS" -Component "CrysisConfig" -Message "Islem tamamlandi: $ActionKey"
+        }
+        return $telemetryOk
     }
 
     # -Undo runs only the undo Get-KaanCrysisConfigUndoKind names; every other branch below
@@ -256,10 +305,6 @@ function Invoke-KaanCrysisConfigAction {
     Write-KaanUiLog -Level "INFO" -Component "CrysisConfig" -Message "Islem baslatildi: $ActionKey"
 
     $result = switch ($ActionKey) {
-        "WPFCrysisPublicDoH" { Set-KaanNextDnsDoH -Provider "Cloudflare" -DoHPolicy 2 -AllowFallbackToUdp $true -StrictNoLeak:$false -SaveState -DryRun:$isDryRun }
-        "WPFCrysisQuad9DoH" { Set-KaanNextDnsDoH -Provider "Quad9" -DoHPolicy 2 -AllowFallbackToUdp $true -StrictNoLeak:$false -SaveState -DryRun:$isDryRun }
-        "WPFCrysisAdGuardDoH" { Set-KaanNextDnsDoH -Provider "AdGuard" -DoHPolicy 2 -AllowFallbackToUdp $true -StrictNoLeak:$false -SaveState -DryRun:$isDryRun }
-        "WPFCrysisPublicDoHStrict" { Set-KaanNextDnsDoH -Provider "Cloudflare" -DoHPolicy 3 -AllowFallbackToUdp $false -StrictNoLeak -DryRun:$isDryRun }
         "WPFCrysisNextDnsDoH" { Set-KaanNextDnsDoH -Provider "NextDNS" -DoHPolicy 2 -AllowFallbackToUdp $true -StrictNoLeak:$false -SaveState -DryRun:$isDryRun }
         # DoHPolicy=3 yalniz acik siki anahtarlarda; -StrictNoLeak onceki DNS durumunu da kaydeder.
         "WPFCrysisNextDnsStrict" { Set-KaanNextDnsDoH -DoHPolicy 3 -Provider "NextDNS" -AllowFallbackToUdp $false -StrictNoLeak -DryRun:$isDryRun }
@@ -360,7 +405,6 @@ function Invoke-KaanCrysisConfigAction {
             }
         }
         "WPFResetDnsDhcp" { Reset-KaanDnsDhcp -DryRun:$isDryRun }
-        "WPFRunDnsBenchmark" { Invoke-KaanDnsBenchmark -DryRun:$isDryRun }
         "WPFRunSpeedTest" { Measure-KaanNetworkQuality -DryRun:$isDryRun }
         "WPFRunCensorshipLayerScan" {
             if ($isDryRun) {
@@ -383,32 +427,24 @@ function Invoke-KaanCrysisConfigAction {
             Write-KaanUiLog -Level "SUCCESS" -Component "Security" -Message ("Güvenlik Skoru: {0}/100 [SecureBoot={1}, TPM={2}, VBS={3}, HVCI={4}, LSA={5}, ASR={6}]" -f $dash.SecurityScore, $dash.SecureBoot, $dash.TpmReady, $dash.VbsRunning, $dash.HvciRunning, $dash.LsaProtection, $dash.AsrRulesActiveCount)
             $dash
         }
-        "WPFRunSecurityAudit" {
-            if ($isDryRun) { Write-KaanUiLog -Level "INFO" -Component "Diagnostics" -Message "[DryRun] Guvenlik raporu olusturulacak."; $true }
-            else { Export-KaanDiagnosticsReport }
-        }
-        "WPFRunMsiScan" {
-            $msiList = @(Get-KaanMsiDeviceList -ShowAll:$false)
-            Write-KaanUiLog -Level "INFO" -Component "MSI" -Message "$($msiList.Count) adet MSI destekli PCI aygıtı bulundu."
-            foreach ($m in $msiList) {
-                Write-KaanUiLog -Level "INFO" -Component "MSI" -Message ("[{0}] {1} -> MSI: {2}, Öncelik: {3}" -f $m.Category, $m.Name, $m.MSI, $m.Priority)
-            }
-            $msiList
-        }
-        "WPFRunCpuParkingAudit" {
-            $cp = Get-KaanCpuParkingStatus
-            Write-KaanUiLog -Level "INFO" -Component "Power" -Message ("CPU Parking: {0}, Max Perf EPP: {1}, MinCores={2}, PerfEpp={3}, Hibrit={4}" -f $cp.ParkingDisabled, $cp.MaxPerformanceEpp, $cp.CpMinCores, $cp.PerfEpp, $cp.IsHybridCpu)
-            $cp
-        }
         "WPFRunFirewallScan" { Invoke-KaanPortThreatScanner -All }
         "WPFAutoSelectDpi" { Install-KaanGoodbyeDpi -Profile "Auto-Select" -EnableVpnGuard -DryRun:$isDryRun }
         "WPFDpiTurkTelekom"       { Install-KaanGoodbyeDpi -Profile "TurkTelekom" -EnableVpnGuard -DryRun:$isDryRun }
-        "WPFDpiTurkNet"           { Install-KaanGoodbyeDpi -Profile "TurkNet"     -EnableVpnGuard -DryRun:$isDryRun }
         "WPFDpiSuperonline"       { Install-KaanGoodbyeDpi -Profile "Superonline" -EnableVpnGuard -DryRun:$isDryRun }
         "WPFDpiTurkiyeGenel"      { Install-KaanGoodbyeDpi -Profile "TurkiyeGenel" -EnableVpnGuard -DryRun:$isDryRun }
         "WPFDpiBlacklistOnly"     { Install-KaanGoodbyeDpi -Profile "TurkiyeGenel" -UseBlacklist -EnableVpnGuard -DryRun:$isDryRun }
         "WPFDpiAggressive"        { Install-KaanGoodbyeDpi -Profile "Aggressive"  -EnableVpnGuard -DryRun:$isDryRun }
-        "WPFDpiStop"              { Unregister-KaanVpnGuard -DryRun:$isDryRun | Out-Null; Remove-KaanGoodbyeDpi -DryRun:$isDryRun }
+        "WPFDpiStop"              {
+            Unregister-KaanVpnGuard -DryRun:$isDryRun | Out-Null
+            $gdpRemoved = Remove-KaanGoodbyeDpi -DryRun:$isDryRun
+            $zapRemoved = if (Get-Command -Name 'Remove-KaanZapretDpi' -ErrorAction SilentlyContinue) { Remove-KaanZapretDpi -KeepBinaries -DryRun:$isDryRun } else { $true }
+            if ($hasForm -and -not $isDryRun -and (Get-Command -Name 'Update-KaanCrysisStatusBadges' -ErrorAction SilentlyContinue) -and (Get-Command -Name 'Invoke-WPFUIThread' -ErrorAction SilentlyContinue)) {
+                Invoke-WPFUIThread -Async -ScriptBlock {
+                    Update-KaanCrysisStatusBadges -TabName "KaanConfig"
+                }
+            }
+            ($gdpRemoved -eq $true -and $zapRemoved -eq $true)
+        }
         "WPFKaanVpnGuardToggle" {
             $wantEnabled = if ($null -ne $ToggleState) {
                 [bool]$ToggleState
@@ -423,78 +459,13 @@ function Invoke-KaanCrysisConfigAction {
             if ($wantEnabled) { Register-KaanVpnGuard -DryRun:$isDryRun }
             else { Unregister-KaanVpnGuard -DryRun:$isDryRun }
         }
-        "WPFKaanRefreshTelemetry" {
-            $telemetryOk = Update-KaanLiveTelemetry -Synchronous
-
-            # Update-KaanLiveTelemetry skoru ve ozeti CrysisConfig basligina yazar; tiklanan
-            # yenilemede ayrintili dokum ayrica bir mesaj kutusunda gosterilir.
-            $snap = if ($null -ne $syncRef -and ($syncRef -is [System.Collections.IDictionary])) { $syncRef['KaanLastSnapshot'] } elseif ($null -ne $syncRef) { $syncRef.KaanLastSnapshot } else { $null }
-            if ($hasForm -and $null -ne $snap) {
-                $fmt = {
-                    param($value, $unit)
-                    if ($null -eq $value) { "olculemedi" } else { "$value$unit" }
-                }
-                $lines = @(
-                    ("Guvenlik Skoru : {0} / {1}" -f (& $fmt $snap.Score ''), (& $fmt $snap.ScoreMax '')),
-                    "",
-                    ("Secure Boot    : {0}" -f (& $fmt $snap.SecureBoot '')),
-                    ("TPM 2.0        : {0}" -f (& $fmt $snap.Tpm '')),
-                    ("VBS / HVCI     : {0} / {1}" -f (& $fmt $snap.Vbs ''), (& $fmt $snap.Hvci '')),
-                    ("LSA PPL        : {0}" -f (& $fmt $snap.LsaPpl '')),
-                    ("ASR engelleme  : {0}" -f (& $fmt $snap.AsrBlocked '')),
-                    "",
-                    ("Ping Cloudflare: {0}" -f (& $fmt $snap.PingCloudflare ' ms')),
-                    ("Ping NextDNS   : {0}" -f (& $fmt $snap.PingNextDns ' ms')),
-                    ("Ping Ag Gecidi : {0}" -f (& $fmt $snap.PingGateway ' ms')),
-                    ("Jitter         : {0}" -f (& $fmt $snap.Jitter ' ms')),
-                    "",
-                    ("DoH yapilandirildi : {0}" -f (& $fmt $snap.DohConfigured '')),
-                    ("DPI servisi        : {0}{1}" -f (& $fmt $snap.DpiService ''), $(if ($snap.DpiProfile) { " ($($snap.DpiProfile))" } else { "" })),
-                    ("MSI aygit sayisi   : {0}" -f (& $fmt $snap.MsiDevices ''))
-                )
-                if (@($snap.Errors).Count -gt 0) {
-                    $lines += ""
-                    $lines += "Olculemeyenler: $((@($snap.Errors) | Select-Object -First 5) -join '; ')"
-                }
-                if (-not $isDryRun) {
-                    Show-WinUtilMessage -Message ($lines -join "`r`n") -Title "KaanUtil Canli Telemetri" -Button "OK" -Icon "Information"
-                }
-            }
-
-            $telemetryOk
-        }
         "WPFRunPersistenceScan"   { Invoke-KaanPersistenceScan -DryRun:$isDryRun }
-        "WPFCrysisOfficeProPlus" {
-            $officeResult = Install-KaanOfficeC2R -DryRun:$isDryRun
-            if ($officeResult -eq $true -and -not $isDryRun) { Get-KaanOfficeStatus | Out-Null }
-            $officeResult
-        }
-        "WPFRunDevPortAudit" {
-            $audit = Get-KaanDeveloperPortListenerAudit -DryRun:$isDryRun
-            if ($hasForm -and -not $isDryRun -and $audit) {
-                Show-WinUtilMessage -Message "Gelistirici dinleme port denetimi tamamlandi: $($audit.FindingCount) eslesen dinleyici bulundu (Ag baglantili: $($audit.NetworkBoundCount))." -Title "DevPort Audit" -Button "OK" -Icon "Information"
-            }
-            $audit
-        }
-        "WPFRunTrimAudit" {
-            $audit = Get-KaanTrimPolicyAudit -DryRun:$isDryRun
-            if ($hasForm -and -not $isDryRun -and $audit) {
-                $summary = ($audit.Policies | ForEach-Object { "$($_.FileSystem): $($_.Interpretation)" }) -join "`r`n"
-                Show-WinUtilMessage -Message "SSD TRIM Politikasi Denetim Sonuclari:`r`n$summary" -Title "SSD TRIM Audit" -Button "OK" -Icon "Information"
-            }
-            $audit
-        }
         "WPFUninstallSysmon" {
             Uninstall-KaanSysmon -DryRun:$isDryRun
         }
         "WPFCrysisKaanSysmon" {
             Install-KaanSysmon -RuleSet "SwiftOnSecurity" -DryRun:$isDryRun
         }
-        "WPFCrysisSysmonModular" {
-            Install-KaanSysmon -RuleSet "Modular" -DryRun:$isDryRun
-        }
-        "WPFRepoPersistenceSniper" { Invoke-KaanPersistenceSniper -DryRun:$isDryRun }
-        "WPFRepoHardeningKitty"    { Invoke-KaanHardeningAudit -DryRun:$isDryRun }
         "WPFRunDriverManager" {
             $driverManagerPath = Resolve-KaanBundledScript -Name 'DriverManager.ps1'
             if ([string]::IsNullOrWhiteSpace($driverManagerPath) -or -not (Test-Path -LiteralPath $driverManagerPath -PathType Leaf)) {
@@ -517,59 +488,6 @@ function Invoke-KaanCrysisConfigAction {
                     Write-KaanUiLog -Level "ERROR" -Component "DriverManager" -Message "Surucu Yoneticisi baslatilamadi: $($_.Exception.Message)"
                     $false
                 }
-            }
-        }
-        "WPFRunDriverRepair" {
-            # driverguncelle ag testini, onceki/sonraki cihaz raporunu ve DriverManager'i birlikte
-            # yurutur; KaanUtil klasoru yoksa (yalniz derlenmis betik) DriverManager dogrudan acilir.
-            $kaanRoot = if ($null -ne $syncRef -and ($syncRef -is [System.Collections.IDictionary]) -and -not [string]::IsNullOrWhiteSpace([string]$syncRef['KaanRoot'])) { [string]$syncRef['KaanRoot'] } elseif ($null -ne $syncRef -and $null -ne $syncRef.PSObject.Properties['KaanRoot'] -and -not [string]::IsNullOrWhiteSpace([string]$syncRef.KaanRoot)) { [string]$syncRef.KaanRoot } else { $null }
-            $repairScript = if ($kaanRoot) { Join-Path $kaanRoot 'scripts\driverguncelle.ps1' } else { $null }
-            $repairHost = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
-            if ($repairScript -and (Test-Path -LiteralPath $repairScript -PathType Leaf)) {
-                # DryRun: betik -DryRun ile acilir ve yalniz plani gosterir
-                $repairArgs = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-NoExit', '-File', ('"{0}"' -f $repairScript))
-                $repairArgs += $(if ($isDryRun) { '-DryRun' } else { '-Install' })
-                # KaanUtil -Offline: driverguncelle must not test or use the network either
-                $isOffline = if ($null -ne $syncRef -and ($syncRef -is [System.Collections.IDictionary])) { $syncRef['Offline'] -eq $true } elseif ($null -ne $syncRef -and $null -ne $syncRef.PSObject.Properties['Offline']) { $syncRef.Offline -eq $true } else { $false }
-                if ($isOffline) { $repairArgs += '-Offline' }
-                $repairLabel = "driverguncelle$(if ($isDryRun) { ' (plan)' } else { ' -Install' })"
-            } else {
-                $repairManager = Resolve-KaanBundledScript -Name 'DriverManager.ps1'
-                $repairArgs = $null
-                if (-not [string]::IsNullOrWhiteSpace($repairManager)) {
-                    $repairArgs = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-NoExit', '-File', ('"{0}"' -f $repairManager), '-Mode', $(if ($isDryRun) { 'DryRun' } else { 'Repair' }))
-                    $repairLabel = "DriverManager -Mode $(if ($isDryRun) { 'DryRun' } else { 'Repair' })"
-                }
-            }
-            if ($null -eq $repairArgs) {
-                Write-KaanUiLog -Level "ERROR" -Component "DriverManager" -Message "Ne scripts\driverguncelle.ps1 ne DriverManager.ps1 bulunabildi; surucu onarimi baslatilamadi."
-                $false
-            } else {
-                try {
-                    # Kurulum yonetici ister; KaanUtil zaten yuksek haklarla calisir ve alt pencere onlari devralir
-                    Start-Process -FilePath $repairHost -ArgumentList $repairArgs -ErrorAction Stop | Out-Null
-                    Write-KaanUiLog -Level "INFO" -Component "DriverManager" -Message "Surucu onarimi yeni pencerede acildi: $repairLabel"
-                    $true
-                } catch {
-                    Write-KaanUiLog -Level "ERROR" -Component "DriverManager" -Message "Surucu onarimi baslatilamadi: $($_.Exception.Message)"
-                    $false
-                }
-            }
-        }
-        "WPFSetKaanWallpaper"      { Set-KaanWallpaper -DryRun:$isDryRun }
-        "WPFResetKaanWallpaper"    { Reset-KaanWallpaper -DryRun:$isDryRun }
-        "WPFRunStealerHunter" {
-            if ($isDryRun) {
-                Write-KaanUiLog -Level "INFO" -Component "StealerHunter" -Message "[DryRun] Stealer ve bellek tehdit avcisi calistirilacak."
-                $true
-            } else {
-                $scanResult = Invoke-KaanStealerHunter -DeepScan
-                if ($scanResult -and $scanResult.Count -gt 0) {
-                    Write-KaanUiLog -Level "WARN" -Component "StealerHunter" -Message "$($scanResult.Count) potansiyel stealer izi tespit edildi!"
-                } else {
-                    Write-KaanUiLog -Level "SUCCESS" -Component "StealerHunter" -Message "Sistem temiz: Calisan aktif InfoStealer sureci bulunamadi."
-                }
-                $true
             }
         }
         "WPFRunStealerSentryV2" {
@@ -595,12 +513,6 @@ function Invoke-KaanCrysisConfigAction {
                 $true
             }
         }
-        "WPFDeployCanarySentry" {
-            Invoke-KaanCanarySentry -DeployDecoys -DryRun:$isDryRun
-        }
-        "WPFRemoveCanarySentry" {
-            Invoke-KaanCanarySentry -Decommission -DryRun:$isDryRun
-        }
         "WPFRunDnsLeakTest" {
             $leakRes = Test-KaanDnsLeak -DryRun:$isDryRun
             $isSuccess = ($null -ne $leakRes -and $leakRes.Success -eq $true)
@@ -616,21 +528,6 @@ function Invoke-KaanCrysisConfigAction {
             }
             $leakRes
         }
-        "WPFRunRansomwareCheck" {
-            $pref = Get-MpPreference -ErrorAction SilentlyContinue
-            $cfaVal = if ($null -ne $pref -and $null -ne $pref.PSObject.Properties['EnableControlledFolderAccess']) { $pref.EnableControlledFolderAccess } else { $null }
-            $cfa = switch ($cfaVal) {
-                0 { 'Devre Disi' }
-                1 { 'Aktif (Engelleme Modu)' }
-                2 { 'Denetim Kipi (Audit Mode)' }
-                # Set-MpPreference BlockDiskModificationOnly / AuditDiskModificationOnly
-                3 { 'Yalniz Disk Degisikligi Engelleme' }
-                4 { 'Yalniz Disk Degisikligi Denetimi' }
-                default { 'Defender Bilgisi Alinamadi' }
-            }
-            Write-KaanUiLog -Level "INFO" -Component "Ransomware" -Message "Windows Defender Fidye Korumasi (Controlled Folder Access): $cfa"
-            $cfa
-        }
         "WPFRunSystemDoctor" {
             $docResult = Invoke-KaanSystemDoctor -RepairAll -DryRun:$isDryRun
             if ($hasForm -and -not $isDryRun) {
@@ -642,37 +539,6 @@ function Invoke-KaanCrysisConfigAction {
                 Show-WinUtilMessage -Message "Sistem Doktoru Taramasi Tamamlandi!`r`n`r`n$repairMsg" -Title "KaanUtil Sistem Doktoru" -Button "OK" -Icon "Information"
             }
             $docResult
-        }
-        "WPFRunOrphanAudit" {
-            $auditResult = Invoke-KaanOrphanAudit -DryRun:$isDryRun
-            if ($hasForm -and -not $isDryRun -and $null -ne $auditResult) {
-                $detailLines = [System.Collections.Generic.List[string]]::new()
-                foreach ($dp in @($auditResult.DeadPathEntries | Select-Object -First 3)) {
-                    $detailLines.Add("  * [Olu PATH/$($dp.Scope)] $($dp.Raw)")
-                }
-                foreach ($bs in @($auditResult.BrokenShortcuts | Select-Object -First 2)) {
-                    $detailLines.Add("  * [Kirik .lnk] $([IO.Path]::GetFileName($bs.ShortcutPath)) -> $($bs.TargetPath)")
-                }
-                foreach ($gs in @($auditResult.GhostServices | Select-Object -First 2)) {
-                    $detailLines.Add("  * [Hayalet Servis] $($gs.ServiceName) -> $($gs.ImagePath)")
-                }
-                $sampleBlock = if ($detailLines.Count -gt 0) {
-                    "`r`n`r`nOrnek Bulgular:`r`n" + ($detailLines -join "`r`n")
-                } else {
-                    ""
-                }
-                $summaryText = "Artik & Hayalet Kalinti Denetimi (Salt Okunur):`r`n`r`n" +
-                               "- Olu / Eksik PATH Girdisi  : $($auditResult.DeadPathEntries.Count)`r`n" +
-                               "- Yinelenen PATH Girdisi    : $($auditResult.DuplicatePathEntries.Count)`r`n" +
-                               "- Kirik Kisayol (.lnk)      : $($auditResult.BrokenShortcuts.Count)`r`n" +
-                               "- Yetim Uninstall Kaydi     : $($auditResult.OrphanUninstallEntries.Count)`r`n" +
-                               "- Hayalet Servis (ImagePath): $($auditResult.GhostServices.Count)`r`n" +
-                               "- CrashDump / WER Dokumleri : $($auditResult.StaleDumpFileCount) dosya ($($auditResult.StaleDumpSizeMB) MB)`r`n`r`n" +
-                               "Toplam Bulgu: $($auditResult.TotalFindings) (Salt okunur; hicbir oge silinmedi)." + $sampleBlock
-                $icon = if ($auditResult.TotalFindings -gt 0) { "Warning" } else { "Information" }
-                Show-WinUtilMessage -Message $summaryText -Title "KaanUtil Artik Kalinti Denetimi" -Button "OK" -Icon $icon | Out-Null
-            }
-            $auditResult
         }
         default {
             Write-KaanUiLog -Level "WARN" -Component "CrysisConfig" -Message "Bilinmeyen CrysisConfig islemi: $ActionKey"

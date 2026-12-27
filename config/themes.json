@@ -1,8 +1,8 @@
 ﻿{
   "shared": {
-    "AppEntryWidth": "244",
-    "AppEntryFontSize": "13.2",
-    "AppEntryIconSize": "28",
+    "AppEntryWidth": "226",
+    "AppEntryFontSize": "13",
+    "AppEntryIconSize": "26",
     "AppEntryMargin": "4",
     "AppEntryBorderThickness": "1",
     "CustomDialogFontSize": "12",
@@ -31,7 +31,7 @@
     "ButtonFontSize": "13",
     "ButtonFontFamily": "Segoe UI Variable Text, Segoe UI",
     "ButtonWidth": "204",
-    "ButtonHeight": "33",
+    "ButtonHeight": "32",
     "ConfigTabButtonFontSize": "13.5",
     "ConfigUpdateButtonFontSize": "13.5",
     "SearchBarWidth": "260",
@@ -50,7 +50,7 @@
     "NavItemHeight": "40",
     "NavIconFontSize": "16",
     "TitleBarHeight": "56",
-    "StatusBarHeight": "30"
+    "StatusBarHeight": "32"
   },
   "Light": {
     "AppInstallUnselectedColor": "#FFFFFF",

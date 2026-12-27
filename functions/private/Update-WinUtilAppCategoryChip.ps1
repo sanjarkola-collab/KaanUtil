@@ -1,4 +1,6 @@
 ﻿function Update-WinUtilAppCategoryChip {
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')]
+    param()
     <#
         .SYNOPSIS
             Pushes the current category selection onto the Install tab filter chips

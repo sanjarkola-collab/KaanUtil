@@ -12,15 +12,15 @@ BeforeAll {
     . (Join-Path $script:repoRoot "functions\public\Invoke-KaanCrysisTweak.ps1")
     . (Join-Path $script:repoRoot "functions\private\Test-KaanActionFailed.ps1")
 
-    function Write-KaanUiLog { param($Level, $Component, $Message) }
-    function Set-KaanPolicyBundle { param($BundleName, $Values, $Component, [switch]$DryRun) $true }
-    function Restore-KaanPolicyBundle { param($BundleName, $Values, $Defaults, $Component, [switch]$DryRun) $true }
-    function Set-KaanRegistry { param($Path, $Name, $Type, $Value, $Owner, [switch]$DryRun) $true }
+    function Write-KaanUiLog { param($Level, $Component, $Message) $null = $Level, $Component, $Message  }
+    function Set-KaanPolicyBundle { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')] param($BundleName, $Values, $Component, [switch]$DryRun); $null = $BundleName, $Values, $Component, $DryRun;  $true }
+    function Restore-KaanPolicyBundle { param($BundleName, $Values, $Defaults, $Component, [switch]$DryRun); $null = $BundleName, $Values, $Defaults, $Component, $DryRun;  $true }
+    function Set-KaanRegistry { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')] param($Path, $Name, $Type, $Value, $Owner, [switch]$DryRun); $null = $Path, $Name, $Type, $Value, $Owner, $DryRun;  $true }
     function Get-KaanBackupRoot { $TestDrive }
-    function Get-KaanTrustedBackupFile { param($Filter, $Component) $null }
-    function Set-KaanBackupFileRestored { param($Path, $Component) $true }
-    function Set-KaanTcpGlobalTuning { param([switch]$Undo, [switch]$DryRun) $true }
-    function Set-KaanNicLatencyTuning { param([switch]$Undo, [switch]$DryRun) $true }
+    function Get-KaanTrustedBackupFile { param($Filter, $Component); $null = $Filter, $Component;  $null }
+    function Set-KaanBackupFileRestored { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')] param($Path, $Component); $null = $Path, $Component;  $true }
+    function Set-KaanTcpGlobalTuning { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')] param([switch]$Undo, [switch]$DryRun); $null = $Undo, $DryRun;  $true }
+    function Set-KaanNicLatencyTuning { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')] param([switch]$Undo, [switch]$DryRun); $null = $Undo, $DryRun;  $true }
 
     $script:gamesPath = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile\Tasks\Games'
 }

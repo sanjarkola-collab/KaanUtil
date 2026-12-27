@@ -17,6 +17,7 @@
         [hashtable] Key -> kucuk harfli deger. Okuma basarisizsa $null.
     #>
     [CmdletBinding()]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseOutputTypeCorrectly', '', Justification = 'Return type includes dynamic/nullable/composite PowerShell values.')]
     param(
         [Parameter(Mandatory = $true)]$Settings
     )

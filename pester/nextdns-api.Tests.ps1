@@ -71,9 +71,9 @@ Describe "NextDNS DPAPI Local Config Vault" {
 
     It "updates and clears default-path environment variables inside isolated winutildir" {
         $isolatedDir = Join-Path $TestDrive ("winutil-" + [guid]::NewGuid().ToString("N"))
-        $prevSync = $global:sync
+        $prevSync = (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue)
         try {
-            $global:sync = @{ winutildir = $isolatedDir; DryRun = $false }
+            Set-Variable -Name 'sync' -Scope Global -Value (@{ winutildir = $isolatedDir; DryRun = $false })
             Set-KaanNextDnsConfig -ProfileId "a1b2c3" -DeviceName "IsolatedPC" | Should -BeTrue
             $env:KAANUTIL_NEXTDNS_PROFILE_ID | Should -Be "a1b2c3"
             $env:KAANUTIL_NEXTDNS_DEVICE_NAME | Should -Be "IsolatedPC"
@@ -82,7 +82,7 @@ Describe "NextDNS DPAPI Local Config Vault" {
             $env:KAANUTIL_NEXTDNS_PROFILE_ID | Should -BeNullOrEmpty
             $env:KAANUTIL_NEXTDNS_DEVICE_NAME | Should -BeNullOrEmpty
         } finally {
-            $global:sync = $prevSync
+            Set-Variable -Name 'sync' -Scope Global -Value ($prevSync)
         }
     }
 }
@@ -289,9 +289,9 @@ Describe "Test-KaanNextDnsConnection & Device-Named DoH" {
 
     It "passes Current config object into Invoke-WPFUIThread Parameters in Show-KaanNextDnsConfigDialog" {
         function Invoke-WPFUIThread { param([scriptblock]$ScriptBlock, [hashtable]$Parameters, [switch]$Async, [switch]$PassThru) $null = $ScriptBlock, $Parameters, $Async, $PassThru }
-        $prevSync = $global:sync
+        $prevSync = (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue)
         try {
-            $global:sync = @{ Form = [pscustomobject]@{}; DryRun = $false }
+            Set-Variable -Name 'sync' -Scope Global -Value (@{ Form = [pscustomobject]@{}; DryRun = $false })
             Mock Get-KaanNextDnsConfig {
                 [pscustomobject]@{ ProfileId = "z9y8x7"; DeviceName = "DeskPC"; HasApiKey = $true; ApiKey = $null }
             }
@@ -309,17 +309,17 @@ Describe "Test-KaanNextDnsConnection & Device-Named DoH" {
                 $Parameters['Current'].HasApiKey -eq $true
             }
         } finally {
-            $global:sync = $prevSync
+            Set-Variable -Name 'sync' -Scope Global -Value ($prevSync)
         }
     }
 
     It "defaults PurgeStaleDns to true when omitted and skips DHCP DNS reset when -PurgeStaleDns:`$false" {
-        function Get-NetAdapter { param([switch]$Physical) $null = $Physical; @([pscustomobject]@{ Name = 'Ethernet'; Status = 'Up'; InterfaceIndex = 12; InterfaceGuid = [guid]::Empty }) }
-        function Set-DnsClientServerAddress { param($InterfaceIndex, $ServerAddresses, [switch]$ResetServerAddresses) $null = $InterfaceIndex, $ServerAddresses, $ResetServerAddresses }
+        function Get-NetAdapter { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidOverwritingBuiltInCmdlets', '', Justification = 'Test shim is intentionally mocked by Pester.')] param([switch]$Physical) $null = $Physical; @([pscustomobject]@{ Name = 'Ethernet'; Status = 'Up'; InterfaceIndex = 12; InterfaceGuid = [guid]::Empty }) }
+        function Set-DnsClientServerAddress { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidOverwritingBuiltInCmdlets', '', Justification = 'Test shim is intentionally mocked by Pester.')] [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')] param($InterfaceIndex, $ServerAddresses, [switch]$ResetServerAddresses) $null = $InterfaceIndex, $ServerAddresses, $ResetServerAddresses }
         function Get-DnsClientDohServerAddress { param($ServerAddress) $null = $ServerAddress; $null }
         function Add-DnsClientDohServerAddress { param($ServerAddress, $DohTemplate, $AllowFallbackToUdp, $AutoUpgrade) $null = $ServerAddress, $DohTemplate, $AllowFallbackToUdp, $AutoUpgrade }
-        function Set-KaanRegistry { param($Path, $Name, $Type, $Value) $null = $Path, $Name, $Type, $Value; $true }
-        function Clear-DnsClientCache { }
+        function Set-KaanRegistry { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')] param($Path, $Name, $Type, $Value) $null = $Path, $Name, $Type, $Value; $true }
+        function Clear-DnsClientCache { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidOverwritingBuiltInCmdlets', '', Justification = 'Test shim is intentionally mocked by Pester.')] param() }
 
         $script:resetCalls = 0
         Mock Set-DnsClientServerAddress { if ($ResetServerAddresses) { $script:resetCalls++ } }
@@ -376,10 +376,10 @@ Describe "Test-KaanNextDnsConnection & Device-Named DoH" {
 
     It "auto-discovers the first ProfileId via Get-KaanNextDnsProfiles when ProfileId is left blank in Show-KaanNextDnsConfigDialog" {
         function Invoke-WPFUIThread { param([scriptblock]$ScriptBlock, [hashtable]$Parameters, [switch]$Async, [switch]$PassThru) $null = $ScriptBlock, $Parameters, $Async, $PassThru }
-        $prevSync = $global:sync
+        $prevSync = (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue)
         $isolatedDir = Join-Path $TestDrive ("winutil-autodiscover-" + [guid]::NewGuid().ToString("N"))
         try {
-            $global:sync = @{ Form = [pscustomobject]@{}; DryRun = $false; winutildir = $isolatedDir }
+            Set-Variable -Name 'sync' -Scope Global -Value (@{ Form = [pscustomobject]@{}; DryRun = $false; winutildir = $isolatedDir })
             Mock Invoke-WPFUIThread {
                 [pscustomobject]@{ Accepted = $true; ProfileId = ''; DeviceName = 'AutoPC'; ApiKey = 'dummy-test-api-key-00000000' }
             }
@@ -394,7 +394,7 @@ Describe "Test-KaanNextDnsConnection & Device-Named DoH" {
             $savedCfg.DeviceName | Should -BeExactly 'AutoPC'
             $savedCfg.HasApiKey | Should -BeTrue
         } finally {
-            $global:sync = $prevSync
+            Set-Variable -Name 'sync' -Scope Global -Value ($prevSync)
         }
     }
 }

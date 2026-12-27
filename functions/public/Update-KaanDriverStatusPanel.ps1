@@ -69,6 +69,7 @@ function Update-KaanDriverStatusUi {
         without a window.
     #>
     [CmdletBinding()]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')]
     param([Parameter(Mandatory = $true)]$Snapshot)
 
     $hintOf = {
@@ -127,7 +128,7 @@ function Update-KaanDriverStatusUi {
     } -ScriptBlock {
         param($Online, $NetworkText, $SummaryText, $MoreText, $TimeText, $Chips, $HasProblems)
 
-        $syncRef = if (Test-Path 'variable:sync') { $sync } elseif (Test-Path 'variable:global:sync') { $global:sync } else { $null }
+        $syncRef = if (Test-Path 'variable:sync') { $sync } elseif (Test-Path 'variable:global:sync') { (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue) } else { $null }
         $form = if ($null -ne $syncRef -and ($syncRef -is [System.Collections.IDictionary])) { $syncRef['Form'] } elseif ($null -ne $syncRef -and $null -ne $syncRef.PSObject.Properties['Form']) { $syncRef.Form } else { $null }
 
         $brush = {
@@ -208,9 +209,10 @@ function Update-KaanDriverStatusPanel {
         Refresh even if the panel was filled less than a minute ago.
     #>
     [CmdletBinding()]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')]
     param([switch]$Force)
 
-    $syncRef = if (Test-Path 'variable:sync') { $sync } elseif (Test-Path 'variable:global:sync') { $global:sync } else { $null }
+    $syncRef = if (Test-Path 'variable:sync') { $sync } elseif (Test-Path 'variable:global:sync') { (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue) } else { $null }
     if ($null -eq $syncRef) { return }
     $isDict = $syncRef -is [System.Collections.IDictionary]
     $form = if ($isDict) { $syncRef['Form'] } elseif ($null -ne $syncRef.PSObject.Properties['Form']) { $syncRef.Form } else { $null }
@@ -225,7 +227,7 @@ function Update-KaanDriverStatusPanel {
     $driverSummary = if ($isDict) { $syncRef['WPFDriverSummary'] } elseif ($null -ne $syncRef.PSObject.Properties['WPFDriverSummary']) { $syncRef.WPFDriverSummary } else { $null }
     if ($null -ne $driverSummary) {
         Invoke-WPFUIThread -Async -ScriptBlock {
-            $s = if (Test-Path 'variable:sync') { $sync } elseif (Test-Path 'variable:global:sync') { $global:sync } else { $null }
+            $s = if (Test-Path 'variable:sync') { $sync } elseif (Test-Path 'variable:global:sync') { (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue) } else { $null }
             $summary = if ($null -ne $s -and ($s -is [System.Collections.IDictionary])) { $s['WPFDriverSummary'] } elseif ($null -ne $s -and $null -ne $s.PSObject.Properties['WPFDriverSummary']) { $s.WPFDriverSummary } else { $null }
             if ($null -ne $summary) { $summary.Text = 'Aygıtlar taranıyor...' }
         }
@@ -233,13 +235,13 @@ function Update-KaanDriverStatusPanel {
     try {
         $handle = Invoke-WPFRunspace -ScriptBlock {
             try {
-                $s = if (Test-Path 'variable:sync') { $sync } elseif (Test-Path 'variable:global:sync') { $global:sync } else { $null }
+                $s = if (Test-Path 'variable:sync') { $sync } elseif (Test-Path 'variable:global:sync') { (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue) } else { $null }
                 $isOffline = if ($null -ne $s -and ($s -is [System.Collections.IDictionary])) { $s['Offline'] -eq $true } elseif ($null -ne $s -and $null -ne $s.PSObject.Properties['Offline']) { $s.Offline -eq $true } else { $false }
                 $snapshot = Get-KaanDriverStatusSnapshot -ForcedOffline:$isOffline
                 if ($null -ne $s -and ($s -is [System.Collections.IDictionary])) { $s['KaanDriverStatusAt'] = Get-Date } elseif ($null -ne $s) { $s.KaanDriverStatusAt = Get-Date }
                 Update-KaanDriverStatusUi -Snapshot $snapshot | Out-Null
             } finally {
-                $s = if (Test-Path 'variable:sync') { $sync } elseif (Test-Path 'variable:global:sync') { $global:sync } else { $null }
+                $s = if (Test-Path 'variable:sync') { $sync } elseif (Test-Path 'variable:global:sync') { (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue) } else { $null }
                 if ($null -ne $s -and ($s -is [System.Collections.IDictionary])) { $s['KaanDriverStatusBusy'] = $false } elseif ($null -ne $s) { $s.KaanDriverStatusBusy = $false }
             }
         }

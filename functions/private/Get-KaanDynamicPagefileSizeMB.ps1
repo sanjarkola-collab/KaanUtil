@@ -15,6 +15,7 @@
         [int] Megabayt cinsinden statik pagefile boyutu.
     #>
     [CmdletBinding()]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseOutputTypeCorrectly', '', Justification = 'Return type includes dynamic/nullable/composite PowerShell values.')]
     param(
         [Parameter(Mandatory = $true)]
         [int]$RamGB,

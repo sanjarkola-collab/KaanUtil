@@ -7,9 +7,9 @@ BeforeAll {
     $script:repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
     . (Join-Path $script:repoRoot "functions\public\Invoke-WPFUltimatePerformance.ps1")
 
-    function Step-WinUtilJob { param([string]$Status, [int]$Percent, [string]$State) }
-    function Write-WinUtilLog { param($Message, $Level, $Component) }
-    function Set-KaanUltimatePowerPlan { param([switch]$Undo, [string]$StatePath, [switch]$DryRun) $true }
+    function Step-WinUtilJob { param([string]$Status, [int]$Percent, [string]$State) $null = $Status, $Percent, $State  }
+    function Write-WinUtilLog { param($Message, $Level, $Component) $null = $Message, $Level, $Component  }
+    function Set-KaanUltimatePowerPlan { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')] param([switch]$Undo, [string]$StatePath, [switch]$DryRun); $null = $Undo, $StatePath, $DryRun;  $true }
     function powercfg { $script:powercfgCalls.Add(($args -join ' ')) }
 }
 

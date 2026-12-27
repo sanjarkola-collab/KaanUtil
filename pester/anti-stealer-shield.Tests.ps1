@@ -7,11 +7,11 @@ BeforeAll {
     . (Join-Path $script:repoRoot "functions\public\Invoke-KaanAntiStealerShield.ps1")
     . (Join-Path $script:repoRoot "functions\public\Undo-KaanAntiStealerShield.ps1")
 
-    function Write-KaanUiLog { param($Level, $Component, $Message) }
-    function Set-KaanPolicyBundle { param($BundleName, $Values, $Component, [switch]$DryRun) $true }
-    function Restore-KaanPolicyBundle { param($BundleName, $Values, $Defaults, $Component, [switch]$DryRun) $true }
-    function Invoke-KaanEndpointHardening { param([switch]$EnableLsaProtection, [switch]$ClearRiskyExclusions, [string]$AsrActionMode, [switch]$AllAsrRules, [switch]$DryRun) $true }
-    function Undo-KaanEndpointHardening { param([string[]]$AsrRuleKeys, [switch]$DisableLsaProtection, [switch]$IncludeExclusions, [switch]$DryRun) $true }
+    function Write-KaanUiLog { param($Level, $Component, $Message) $null = $Level, $Component, $Message  }
+    function Set-KaanPolicyBundle { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')] param($BundleName, $Values, $Component, [switch]$DryRun); $null = $BundleName, $Values, $Component, $DryRun;  $true }
+    function Restore-KaanPolicyBundle { param($BundleName, $Values, $Defaults, $Component, [switch]$DryRun); $null = $BundleName, $Values, $Defaults, $Component, $DryRun;  $true }
+    function Invoke-KaanEndpointHardening { param([switch]$EnableLsaProtection, [switch]$ClearRiskyExclusions, [string]$AsrActionMode, [switch]$AllAsrRules, [switch]$DryRun); $null = $EnableLsaProtection, $ClearRiskyExclusions, $AsrActionMode, $AllAsrRules, $DryRun;  $true }
+    function Undo-KaanEndpointHardening { param([string[]]$AsrRuleKeys, [switch]$DisableLsaProtection, [switch]$IncludeExclusions, [switch]$DryRun); $null = $AsrRuleKeys, $DisableLsaProtection, $IncludeExclusions, $DryRun;  $true }
 }
 
 Describe "Invoke-KaanAntiStealerShield" {
@@ -118,7 +118,7 @@ Describe "Undo-KaanAntiStealerShield" {
         }
 
         Mock Undo-KaanEndpointHardening {
-            param([string[]]$AsrRuleKeys, [switch]$DisableLsaProtection, [switch]$IncludeExclusions, [switch]$DryRun)
+            param([string[]]$AsrRuleKeys, [switch]$DisableLsaProtection, [switch]$IncludeExclusions, [switch]$DryRun); $null = $AsrRuleKeys;
             $script:undoHardeningCalls.Add([pscustomobject]@{
                 DisableLsaProtection = [bool]$DisableLsaProtection
                 IncludeExclusions    = [bool]$IncludeExclusions
@@ -184,11 +184,11 @@ Describe "Endpoint Hardening ASR softening, PrintNightmare & Get-KaanAsrStatus" 
         . (Join-Path $script:repoRoot "functions\public\Undo-KaanEndpointHardening.ps1")
         . (Join-Path $script:repoRoot "functions\public\Get-KaanAsrStatus.ps1")
         function Test-KaanAdminElevation { $true }
-        function Save-KaanEndpointState { param($AsrGuids, [switch]$IncludeLsa, [switch]$IncludeWDigest, $ExclusionPaths) $true }
-        function Restore-KaanEndpointState { param($AsrGuids, [switch]$IncludeLsa, [switch]$IncludeWDigest, [switch]$IncludeExclusions, [switch]$DryRun) $true }
-        function Set-KaanRegistry { param($Path, $Name, $Type, $Value, [switch]$DryRun) $true }
-        function Add-MpPreference { param($AttackSurfaceReductionRules_Ids, $AttackSurfaceReductionRules_Actions) }
-        function Get-MpPreference { }
+        function Save-KaanEndpointState { param($AsrGuids, [switch]$IncludeLsa, [switch]$IncludeWDigest, $ExclusionPaths); $null = $AsrGuids, $IncludeLsa, $IncludeWDigest, $ExclusionPaths;  $true }
+        function Restore-KaanEndpointState { param($AsrGuids, [switch]$IncludeLsa, [switch]$IncludeWDigest, [switch]$IncludeExclusions, [switch]$DryRun); $null = $AsrGuids, $IncludeLsa, $IncludeWDigest, $IncludeExclusions, $DryRun;  $true }
+        function Set-KaanRegistry { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')] param($Path, $Name, $Type, $Value, [switch]$DryRun); $null = $Path, $Name, $Type, $Value, $DryRun;  $true }
+        function Add-MpPreference { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidOverwritingBuiltInCmdlets', '', Justification = 'Test shim is intentionally mocked by Pester.')] param($AttackSurfaceReductionRules_Ids, $AttackSurfaceReductionRules_Actions) $null = $AttackSurfaceReductionRules_Ids, $AttackSurfaceReductionRules_Actions  }
+        function Get-MpPreference { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidOverwritingBuiltInCmdlets', '', Justification = 'Test shim is intentionally mocked by Pester.')] param() }
     }
 
     BeforeEach {

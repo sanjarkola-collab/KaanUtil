@@ -11,7 +11,7 @@ BeforeAll {
     $script:repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
     . (Join-Path $script:repoRoot "functions\private\Set-KaanSecureDirectory.ps1")
     . (Join-Path $script:repoRoot "functions\private\Test-KaanAdminElevation.ps1")
-    function Write-KaanUiLog { param($Level, $Component, $Message) }
+    function Write-KaanUiLog { param($Level, $Component, $Message) $null = $Level, $Component, $Message  }
 
     $script:adminsSid = 'S-1-5-32-544'
     $script:userSid = 'S-1-5-21-1000000000-2000000000-3000000000-1001'

@@ -23,12 +23,13 @@ BeforeAll {
         }
     }
 
-    function Write-DMOut { param($Text, $Kind) $script:out.Add([string]$Text) }
-    function Write-DMLog { param($Level, $Action, $Driver, $Version, $Source, $Result, $ErrorText, [switch]$Quiet) $script:log.Add([string]$Result) }
-    function Read-DMTypedConfirm { param($Prompt) $true }
+    function Write-DMOut { param($Text, $Kind); $null = $Kind;  $script:out.Add([string]$Text) }
+    function Write-DMLog { param($Level, $Action, $Driver, $Version, $Source, $Result, $ErrorText, [switch]$Quiet); $null = $Level, $Action, $Driver, $Version, $Source, $ErrorText, $Quiet;  $script:log.Add([string]$Result) }
+    function Read-DMTypedConfirm { param($Prompt); $null = $Prompt;  $true }
     function Get-DMPnpUtilPath { 'Invoke-FakePnpUtil' }
     function Get-DMDriverStorePackages {
-        param([switch]$Refresh)
+        [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '', Justification = 'Public API or test contract function name kept for backward compatibility.')]
+        param([switch]$Refresh); $null = $Refresh;
         [pscustomobject]@{ Success = $true; Packages = @($script:store | ForEach-Object { [pscustomobject]@{ PublishedName = $_ } }) }
     }
     function Invoke-FakePnpUtil {

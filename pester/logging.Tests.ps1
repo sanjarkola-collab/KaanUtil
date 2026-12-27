@@ -136,15 +136,15 @@ Describe "Write-WinUtilLog" {
             winutildir = $script:testRoot
             LoggedErrors = [System.Collections.ArrayList]::Synchronized([System.Collections.ArrayList]::new())
         })
-        $global:WinUtilIsJobWorker = $true
-        $global:WinUtilJobErrorCount = 0
+        Set-Variable -Name 'WinUtilIsJobWorker' -Scope Global -Value ($true)
+        Set-Variable -Name 'WinUtilJobErrorCount' -Scope Global -Value (0)
 
         Write-WinUtilLog -Level "ERROR" -Component "Test" -Message "job error"
         Write-WinUtilLog -Level "ERROR" -Detail -Component "Test" -Message "error detail"
-        $global:WinUtilIsJobWorker = $false
+        Set-Variable -Name 'WinUtilIsJobWorker' -Scope Global -Value ($false)
         Write-WinUtilLog -Level "ERROR" -Component "UI" -Message "toggle error"
 
-        $global:WinUtilJobErrorCount | Should -Be 2
+        (Get-Variable -Name 'WinUtilJobErrorCount' -Scope Global -ValueOnly -ErrorAction SilentlyContinue) | Should -Be 2
         $script:sync.LoggedErrors.Count | Should -Be 2
     }
 
@@ -262,13 +262,13 @@ Describe "Write-KaanUiLog" {
             LoggedErrors = [System.Collections.ArrayList]::Synchronized([System.Collections.ArrayList]::new())
         })
         Mock Write-Host { }
-        $global:WinUtilIsJobWorker = $true
-        $global:WinUtilJobErrorCount = 0
+        Set-Variable -Name 'WinUtilIsJobWorker' -Scope Global -Value ($true)
+        Set-Variable -Name 'WinUtilJobErrorCount' -Scope Global -Value (0)
 
         Write-KaanUiLog -Level "ERROR" -Component "Kaan" -Message "registry write refused"
         Write-KaanUiLog -Level "WARN" -Component "Kaan" -Message "not an error"
 
-        $global:WinUtilJobErrorCount | Should -Be 1
+        (Get-Variable -Name 'WinUtilJobErrorCount' -Scope Global -ValueOnly -ErrorAction SilentlyContinue) | Should -Be 1
         $script:sync.LoggedErrors.Count | Should -Be 1
     }
 }

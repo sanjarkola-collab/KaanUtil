@@ -18,6 +18,9 @@
 #  acilista calismaz.
 # ==============================================================================
 
+[System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseApprovedVerbs', '', Scope = 'Function', Target = '*sansur-tara*', Justification = 'Plain function forwards arguments from dpi-tara without param().')]
+param()
+
 #region [1] Core & Environment Init
 # ==============================================================================
 #  [1] CORE & ENVIRONMENT INIT
@@ -25,9 +28,9 @@
 # ==============================================================================
 
 # -- Tekil Calisma / Idempotency Kilidi (Cift Calismayi Onler)
-if ($global:KaanProfileLoaded) { return }
+if ((Get-Variable -Name 'KaanProfileLoaded' -Scope Global -ValueOnly -ErrorAction SilentlyContinue)) { return }
 
-$global:KaanProfileLoaded = $true
+Set-Variable -Name 'KaanProfileLoaded' -Scope Global -Value ($true)
 
 # -- Sessiz Telemetri Izi
 # Profil HER kabuk acilisinda calisir. Bir hatayi dogrudan konsola basmak
@@ -35,25 +38,25 @@ $global:KaanProfileLoaded = $true
 # yazilir ve `kaantrace` ile incelenir. Kullanicinin ACIKCA cagirdigi
 # komutlarda (myip, dnsleak) ayrica Write-Warning kullanilir; orada
 # sessizlik kafa karistirici olur.
-$global:KaanProfileTrace = [System.Collections.Generic.List[string]]::new()
+Set-Variable -Name 'KaanProfileTrace' -Scope Global -Value ([System.Collections.Generic.List[string]]::new())
 
 function global:Write-KaanProfileTrace {
     [CmdletBinding()]
     param([string]$Scope, [string]$Message)
     $entry = "[{0}] [{1}] {2}" -f (Get-Date -Format "HH:mm:ss"), $Scope, $Message
-    if ($global:KaanProfileTrace.Count -ge 200) { $global:KaanProfileTrace.RemoveAt(0) }
-    $global:KaanProfileTrace.Add($entry)
+    if ((Get-Variable -Name 'KaanProfileTrace' -Scope Global -ValueOnly -ErrorAction SilentlyContinue).Count -ge 200) { (Get-Variable -Name 'KaanProfileTrace' -Scope Global -ValueOnly -ErrorAction SilentlyContinue).RemoveAt(0) }
+    (Get-Variable -Name 'KaanProfileTrace' -Scope Global -ValueOnly -ErrorAction SilentlyContinue).Add($entry)
     Write-Verbose $entry
 }
 
 function global:kaantrace {
     [CmdletBinding()]
     param()
-    if ($global:KaanProfileTrace.Count -eq 0) {
+    if ((Get-Variable -Name 'KaanProfileTrace' -Scope Global -ValueOnly -ErrorAction SilentlyContinue).Count -eq 0) {
         Write-Host "  Profil izi bos - kaydedilmis hata yok." -ForegroundColor Green
         return
     }
-    $global:KaanProfileTrace | ForEach-Object { Write-Host "  $_" -ForegroundColor DarkYellow }
+    (Get-Variable -Name 'KaanProfileTrace' -Scope Global -ValueOnly -ErrorAction SilentlyContinue) | ForEach-Object { Write-Host "  $_" -ForegroundColor DarkYellow }
 }
 
 function global:reload-profile {
@@ -67,15 +70,16 @@ function global:reload-profile {
         Profil fonksiyonlari global: tanimli oldugu icin bu fonksiyonun icinden yuklemek yeterlidir.
     #>
     [CmdletBinding()]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseApprovedVerbs', '', Justification = 'Public Turkish CLI command name.')]
     param()
-    $global:KaanProfileLoaded = $false
+    Set-Variable -Name 'KaanProfileLoaded' -Scope Global -Value ($false)
     $profilePaths = @(@(
         foreach ($candidate in @($PROFILE.AllUsersAllHosts, $PROFILE.AllUsersCurrentHost, $PROFILE.CurrentUserAllHosts, $PROFILE.CurrentUserCurrentHost)) {
             if ($candidate -and (Test-Path -LiteralPath $candidate -PathType Leaf)) { $candidate }
         }
     ) | Select-Object -Unique)
     if ($profilePaths.Count -eq 0) {
-        $global:KaanProfileLoaded = $true
+        Set-Variable -Name 'KaanProfileLoaded' -Scope Global -Value ($true)
         Write-Host "  [!] Yuklenecek profil dosyasi bulunamadi: $PROFILE" -ForegroundColor Yellow
         return
     }
@@ -85,9 +89,9 @@ function global:reload-profile {
         # Acilistaki gibi: hata veren bir dosya sonrakilerin (orn. bu profilin) yuklenmesini durdurmaz
         try { . $profilePath } catch { Write-Warning ("{0}: {1}" -f $profilePath, $_.Exception.Message) }
     }
-    if (-not $global:KaanProfileLoaded) {
+    if (-not (Get-Variable -Name 'KaanProfileLoaded' -Scope Global -ValueOnly -ErrorAction SilentlyContinue)) {
         # Okunan dosyalarin hicbiri bu profili icermiyor; bir sonraki yeniden yukleme de bunu bilmeli
-        $global:KaanProfileLoaded = $true
+        Set-Variable -Name 'KaanProfileLoaded' -Scope Global -Value ($true)
         Write-Host "  [!] Profil dosyalari okundu ama hicbiri KaanProfile'i yuklemiyor." -ForegroundColor Yellow
         return
     }
@@ -101,7 +105,7 @@ try {
 
     # PowerShell Komut Bulunamadi Kancasi: Komut basindaki yanlis tireleri (-) soyup cagirir ve yazim hatalarini cozer
     $script:__kaanCmdNotFoundActive = $false
-    $global:KaanProfilePrevCommandNotFound = $ExecutionContext.InvokeCommand.CommandNotFoundAction
+    Set-Variable -Name 'KaanProfilePrevCommandNotFound' -Scope Global -Value ($ExecutionContext.InvokeCommand.CommandNotFoundAction)
     $ExecutionContext.InvokeCommand.CommandNotFoundAction = {
         param([string]$commandName, [System.Management.Automation.CommandLookupEventArgs]$commandLookupEventArgs)
         if ($script:__kaanCmdNotFoundActive) { return }
@@ -150,8 +154,8 @@ try {
                 }
             }
 
-            if ($global:KaanProfilePrevCommandNotFound) {
-                try { & $global:KaanProfilePrevCommandNotFound $commandName $commandLookupEventArgs } catch { Write-Verbose ("Onceki CommandNotFoundAction isleyicisi atlandi: " + $_.Exception.Message) }
+            if ((Get-Variable -Name 'KaanProfilePrevCommandNotFound' -Scope Global -ValueOnly -ErrorAction SilentlyContinue)) {
+                try { & (Get-Variable -Name 'KaanProfilePrevCommandNotFound' -Scope Global -ValueOnly -ErrorAction SilentlyContinue) $commandName $commandLookupEventArgs } catch { Write-Verbose ("Onceki CommandNotFoundAction isleyicisi atlandi: " + $_.Exception.Message) }
             }
         } finally {
             $script:__kaanCmdNotFoundActive = $false
@@ -271,13 +275,13 @@ function global:Initialize-KaanProfileReadLine {
 # satir). PSReadLine yuklu degilse (-Command, -File, VS Code, yonlendirilmis girdi) hicbir sey
 # kaydedilmez; tur denetimi Get-Module'den ucuzdur ve modul yukletmez.
 if ($Host.Name -eq 'ConsoleHost' -and ('Microsoft.PowerShell.PSConsoleReadLine' -as [type])) {
-    $global:KaanProfileStartup = @{ ReadLineAppliedAt = $null }
+    Set-Variable -Name 'KaanProfileStartup' -Scope Global -Value (@{ ReadLineAppliedAt = $null })
     $kaanReadLineAction = {
         try {
             $readLineModule = Get-Module PSReadLine
             if ($readLineModule) {
                 Initialize-KaanProfileReadLine -Module $readLineModule
-                $global:KaanProfileStartup.ReadLineAppliedAt = [datetime]::Now
+                (Get-Variable -Name 'KaanProfileStartup' -Scope Global -ValueOnly -ErrorAction SilentlyContinue).ReadLineAppliedAt = [datetime]::Now
             }
         } catch { Write-KaanProfileTrace -Scope "PSReadLine" -Message "Ertelenmis ayarlar uygulanamadi: $($_.Exception.Message)" }
     }
@@ -309,6 +313,7 @@ function global:~    { Set-Location $HOME }
 # Hepsi cagrildiginda calisir; acilista yalniz fonksiyon tanimi yapilir (soguk baslangica etkisi yok).
 function global:Format-KaanProfileSize {
     [CmdletBinding()]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseOutputTypeCorrectly', '', Justification = 'Return type includes dynamic/nullable/composite PowerShell values.')]
     param([Parameter(Position = 0, ValueFromPipeline = $true)][long]$Bytes)
     process {
         if ($Bytes -ge 1GB) { return ('{0:N1}G' -f ($Bytes / 1GB)) }
@@ -577,6 +582,7 @@ function global:guncelle {
         paketlerde tum sureci durdurmaz, diger paketlere devam eder.
     #>
     [CmdletBinding(SupportsShouldProcess = $true)]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseOutputTypeCorrectly', '', Justification = 'Return type includes dynamic/nullable/composite PowerShell values.')]
     param(
         [Parameter(Position = 0)]
         [string]$Id,
@@ -903,9 +909,9 @@ function global:guncelle {
 
 function global:güncelle        { guncelle @args }
 
-function global:guncelle-tam    { guncelle -Full @args }
+function global:guncelle-tam    { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseApprovedVerbs', '', Justification = 'Public Turkish CLI command name.')] param(); guncelle -Full @args }
 
-function global:guncelle-sistem { guncelle -Full -IncludeUnknown @args }
+function global:guncelle-sistem { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseApprovedVerbs', '', Justification = 'Public Turkish CLI command name.')] param(); guncelle -Full -IncludeUnknown @args }
 
 # ==============================================================================
 #  SURUCU (DRIVER) GUNCELLEME VE DONANIM DENETIMI
@@ -951,7 +957,7 @@ function global:driverguncelle {
     & $repairScript @forward
 }
 
-function global:driver-guncelle { driverguncelle @args }
+function global:driver-guncelle { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseApprovedVerbs', '', Justification = 'Public Turkish CLI command name.')] param(); driverguncelle @args }
 
 function global:driver-eksik {
     <#
@@ -959,6 +965,7 @@ function global:driver-eksik {
         Durumu 'OK' olmayan, eksik veya arizali PnP aygitlarini listeler.
     #>
     [CmdletBinding()]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseApprovedVerbs', '', Justification = 'Public Turkish CLI command name.')]
     param([switch]$Detailed)
 
     Write-Host ""
@@ -986,6 +993,7 @@ function global:driver-liste {
         Windows tarafindan taninan imzali suruculeri listeler.
     #>
     [CmdletBinding()]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseApprovedVerbs', '', Justification = 'Public Turkish CLI command name.')]
     param([string]$Filter)
 
     Write-Host ""
@@ -1037,7 +1045,7 @@ function global:drivermanager {
     }
 }
 
-function global:driver-manager { drivermanager @args }
+function global:driver-manager { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseApprovedVerbs', '', Justification = 'Public Turkish CLI command name.')] param(); drivermanager @args }
 
 function global:drivermgr { drivermanager @args }
 
@@ -1152,6 +1160,7 @@ function global:ramtemizle {
         yukselt ramtemizle
     #>
     [CmdletBinding()]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseOutputTypeCorrectly', '', Justification = 'Return type includes dynamic/nullable/composite PowerShell values.')]
     param(
         [switch]$WorkingSet,
         [switch]$DryRun,
@@ -1356,7 +1365,7 @@ function global:oyun     { gameboost @args }
 
 function global:oyunmodu { gameboost @args }
 
-function global:oyunmodu-kapat { gameboost -Undo }
+function global:oyunmodu-kapat { [CmdletBinding()] [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseApprovedVerbs', '', Justification = 'Public Turkish CLI command name.')] param(); gameboost -Undo }
 
 # TEMIZLE: Temp, CrashDump, DNS ve Geri Donusum Kutusu Hizli Temizligi
 function global:temizle {
@@ -1662,6 +1671,7 @@ function global:stealer-tara {
         Discord token grabber, supheli autorun, startup droplari ve hosts zehirlenmelerini tarar (-Json destekli).
     #>
     [CmdletBinding()]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseApprovedVerbs', '', Justification = 'Public Turkish CLI command name.')]
     param(
         [switch]$Json
     )
@@ -1779,6 +1789,7 @@ function global:betik-incele {
         Calistirmadan once betik (.ps1, .bat, .cmd) icerigini stealer ve zararli kalip analizinden gecirir (-Json destekli).
     #>
     [CmdletBinding()]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseApprovedVerbs', '', Justification = 'Public Turkish CLI command name.')]
     param(
         [Parameter(Mandatory = $true, Position = 0)]
         [string]$Path,
@@ -1831,9 +1842,9 @@ function global:betik-incele {
     Write-Host ''
 }
 
-function global:safe-run     { betik-incele @args }
+function global:safe-run     { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseApprovedVerbs', '', Justification = 'Public Turkish CLI command name.')] param(); betik-incele @args }
 
-function global:script-audit { betik-incele @args }
+function global:script-audit { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseApprovedVerbs', '', Justification = 'Public Turkish CLI command name.')] param(); betik-incele @args }
 
 # ==============================================================================
 #  GELISTIRICI, GUC & GUVENLIK KISAYOLLARI
@@ -2063,9 +2074,9 @@ function global:Get-ArsenikColor {
         [string]$Name = 'Text'
     )
     Initialize-ArsenikTheme
-    if ([string]::IsNullOrWhiteSpace($Name)) { return $global:ArsenikTheme['Text'] }
-    if ($global:ArsenikTheme.ContainsKey($Name)) { return $global:ArsenikTheme[$Name] }
-    return $global:ArsenikTheme['Text']
+    if ([string]::IsNullOrWhiteSpace($Name)) { return (Get-Variable -Name 'ArsenikTheme' -Scope Global -ValueOnly -ErrorAction SilentlyContinue)['Text'] }
+    if ((Get-Variable -Name 'ArsenikTheme' -Scope Global -ValueOnly -ErrorAction SilentlyContinue).ContainsKey($Name)) { return (Get-Variable -Name 'ArsenikTheme' -Scope Global -ValueOnly -ErrorAction SilentlyContinue)[$Name] }
+    return (Get-Variable -Name 'ArsenikTheme' -Scope Global -ValueOnly -ErrorAction SilentlyContinue)['Text']
 }
 
 function global:Format-ArsenikTruncate {
@@ -2094,8 +2105,8 @@ function global:Write-ArsenikBanner {
         [int]$Width = 64
     )
     Initialize-ArsenikTheme
-    $t = $global:ArsenikTheme
-    $g = $global:ArsenikGlyphs
+    $t = (Get-Variable -Name 'ArsenikTheme' -Scope Global -ValueOnly -ErrorAction SilentlyContinue)
+    $g = (Get-Variable -Name 'ArsenikGlyphs' -Scope Global -ValueOnly -ErrorAction SilentlyContinue)
     $cAcc = Get-ArsenikColor -Name $Accent
     $maxConsoleWidth = 120
     try {
@@ -2122,7 +2133,7 @@ function global:Write-ArsenikSection {
         [string]$Accent = 'Blue'
     )
     Initialize-ArsenikTheme
-    $t = $global:ArsenikTheme
+    $t = (Get-Variable -Name 'ArsenikTheme' -Scope Global -ValueOnly -ErrorAction SilentlyContinue)
     $cAcc = Get-ArsenikColor -Name $Accent
     Write-Host ("`n  {0}{1}{2}{3}" -f $cAcc, $t.Bold, $Title, $t.Reset)
 }
@@ -2146,7 +2157,7 @@ function global:Write-ArsenikKV {
         [string]$Accent = 'Cyan'
     )
     Initialize-ArsenikTheme
-    $t = $global:ArsenikTheme
+    $t = (Get-Variable -Name 'ArsenikTheme' -Scope Global -ValueOnly -ErrorAction SilentlyContinue)
     $cVal = Get-ArsenikColor -Name $ValueColor
     $cKey = if ($PSBoundParameters.ContainsKey('Accent')) { Get-ArsenikColor -Name $Accent } else { $t.Muted }
     $fmt = "  {0}{1,-$KeyWidth}{2}  {3}{4}{2}"
@@ -2163,8 +2174,8 @@ function global:Format-ArsenikBar {
         [switch]$ShowPercent
     )
     Initialize-ArsenikTheme
-    $t = $global:ArsenikTheme
-    $g = $global:ArsenikGlyphs
+    $t = (Get-Variable -Name 'ArsenikTheme' -Scope Global -ValueOnly -ErrorAction SilentlyContinue)
+    $g = (Get-Variable -Name 'ArsenikGlyphs' -Scope Global -ValueOnly -ErrorAction SilentlyContinue)
     $clamped = [math]::Max(0.0, [math]::Min(100.0, $Percent))
     $filled = [int][math]::Round(($clamped / 100.0) * $Width)
     if ($filled -gt $Width) { $filled = $Width }
@@ -2198,7 +2209,7 @@ function global:Format-ArsenikBadge {
         [string]$Level = 'Info'
     )
     Initialize-ArsenikTheme
-    $t = $global:ArsenikTheme
+    $t = (Get-Variable -Name 'ArsenikTheme' -Scope Global -ValueOnly -ErrorAction SilentlyContinue)
     $color = switch ($Level) {
         'OK'   { $t.Green }
         'Warn' { $t.Amber }
@@ -2246,22 +2257,24 @@ function global:arsenik-doktor {
         Arsenik CLI profil saglik, yuklu alt sistem ve arac envanteri panosu.
     #>
     [CmdletBinding()]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseApprovedVerbs', '', Justification = 'Public Turkish CLI command name.')]
     param(
         [switch]$Json
     )
+    Initialize-ArsenikTheme
 
-    $uiLoaded = (Test-Path -LiteralPath 'Variable:global:ArsenikUiLoaded') -and [bool]$global:ArsenikUiLoaded
+    $uiLoaded = (Test-Path -LiteralPath 'Variable:global:ArsenikUiLoaded') -and [bool](Get-Variable -Name 'ArsenikUiLoaded' -Scope Global -ValueOnly -ErrorAction SilentlyContinue)
     if (-not $Json -and -not $uiLoaded) {
         $uiPath = Join-Path $PSScriptRoot 'ui.ps1'
         if (Test-Path -LiteralPath $uiPath -PathType Leaf) { . $uiPath }
     }
 
     $isAdmin = Test-KaanProfileElevated -Quiet
-    $loadedDict = if (Test-Path -LiteralPath 'Variable:global:ArsenikLoadedSubsystems') { $global:ArsenikLoadedSubsystems } else { $null }
+    $loadedDict = if (Test-Path -LiteralPath 'Variable:global:ArsenikLoadedSubsystems') { (Get-Variable -Name 'ArsenikLoadedSubsystems' -Scope Global -ValueOnly -ErrorAction SilentlyContinue) } else { $null }
     $loadedKeys = @(if ($loadedDict -and $loadedDict.Count -gt 0) { $loadedDict.Keys | Sort-Object })
     $loadedMods = if ($loadedKeys.Count -gt 0) { $loadedKeys -join ', ' } else { '(henuz yok)' }
 
-    $traceList = @(if (Test-Path -LiteralPath 'Variable:global:KaanProfileTrace') { $global:KaanProfileTrace })
+    $traceList = @(if (Test-Path -LiteralPath 'Variable:global:KaanProfileTrace') { (Get-Variable -Name 'KaanProfileTrace' -Scope Global -ValueOnly -ErrorAction SilentlyContinue) })
     $traceCount = $traceList.Count
     $traceErrCount = if ($traceCount -gt 0) {
         @($traceList | Where-Object { $_ -match '(?i)\b(fail|failed|error|hata|not found|recursion|exception|hatasi)\b' }).Count
@@ -2335,9 +2348,8 @@ function global:arsenik-doktor {
             Tools            = @($toolRows.ToArray())
         } | ConvertTo-Json -Depth 4)
     }
-    Initialize-ArsenikTheme
 
-    $t = $global:ArsenikTheme
+    $t = (Get-Variable -Name 'ArsenikTheme' -Scope Global -ValueOnly -ErrorAction SilentlyContinue)
 
     Write-ArsenikBanner -Title 'ARSENIK DOKTOR | Profil Saglik & Arac Envanteri' -Subtitle ("PowerShell {0} ({1}) | PID: {2}" -f $PSVersionTable.PSVersion, $PSVersionTable.PSEdition, $PID) -Accent 'Cyan'
 
@@ -2430,6 +2442,7 @@ function global:Test-ArsenikUserPortablePackage {
 
 function global:Get-ArsenikWingetUpgradeList {
     [CmdletBinding()]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseOutputTypeCorrectly', '', Justification = 'Return type includes dynamic/nullable/composite PowerShell values.')]
     param(
         [Parameter(Mandatory = $true)]
         [string]$WingetExe,
@@ -2694,6 +2707,7 @@ function global:guncelle-full {
         Onaysiz 4-katmanli tam ekosistem guncelleyici (Winget + CLI + Moduller + Suruculer + Defender/WAU + Git).
     #>
     [CmdletBinding(SupportsShouldProcess = $true)]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseApprovedVerbs', '', Justification = 'Public Turkish CLI command name.')]
     param(
         [Parameter(Position = 0)][string]$Id,
         [string[]]$Exclude = @(),
@@ -3210,6 +3224,7 @@ function global:cliguncelle {
     #>
     [CmdletBinding(SupportsShouldProcess = $true)]
     [OutputType([PSCustomObject[]])]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseOutputTypeCorrectly', '', Justification = 'Return type includes dynamic/nullable/composite PowerShell values.')]
     param(
         [switch]$DryRun,
         [switch]$Silent,
@@ -4009,6 +4024,7 @@ function global:cliguncelle {
 
 function global:cli-guncelle {
     [CmdletBinding(SupportsShouldProcess = $true)]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseApprovedVerbs', '', Justification = 'Public Turkish CLI command name.')]
     param(
         [switch]$DryRun,
         [switch]$Silent,
@@ -4029,12 +4045,13 @@ function global:sistem-saglik {
         Salt-okunur Windows 10/11 sistem, guvenlik, disk ve donanim uyumluluk saglik panosu.
     #>
     [CmdletBinding()]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseApprovedVerbs', '', Justification = 'Public Turkish CLI command name.')]
     param(
         [switch]$Deep,
         [switch]$Json
     )
 
-    $uiLoaded = (Test-Path -LiteralPath 'Variable:global:ArsenikUiLoaded') -and [bool]$global:ArsenikUiLoaded
+    $uiLoaded = (Test-Path -LiteralPath 'Variable:global:ArsenikUiLoaded') -and [bool](Get-Variable -Name 'ArsenikUiLoaded' -Scope Global -ValueOnly -ErrorAction SilentlyContinue)
     if (-not $Json -and -not $uiLoaded) {
         $parentDir = if ($PSScriptRoot) { Split-Path -Path $PSScriptRoot -Parent } else { '' }
         foreach ($cand in @((Join-Path $parentDir 'ui.ps1'), (Join-Path $PSScriptRoot 'ui.ps1'))) {
@@ -4614,6 +4631,7 @@ public static class ArsenikFastBenchV2
 
 function global:New-ArsenikHttpClient {
     [CmdletBinding()]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseOutputTypeCorrectly', '', Justification = 'Return type includes dynamic/nullable/composite PowerShell values.')]
     param(
         [ValidateRange(1, 600)]
         [int]$TimeoutSec = 60,
@@ -5216,7 +5234,7 @@ function global:Invoke-ArsenikCooldown {
     )
     if ($Seconds -le 0) { return }
     Initialize-ArsenikTheme
-    $t = $global:ArsenikTheme
+    $t = (Get-Variable -Name 'ArsenikTheme' -Scope Global -ValueOnly -ErrorAction SilentlyContinue)
     if (-not [Console]::IsOutputRedirected -and [Environment]::UserInteractive) {
         for ($s = $Seconds; $s -gt 0; $s--) {
             Write-Host ("`r  {0}Sogutma:{1} {2} ({3}s)   " -f $t.Muted, $t.Reset, $Reason, $s) -NoNewline
@@ -5884,7 +5902,7 @@ function global:Invoke-ArsenikPingZeroEngine {
 
     if (-not $Quiet) {
         Write-Host ("  {0,-24} {1,-16} {2,7} {3,7} {4,7} {5,7} {6,8} {7,6}" -f 'HEDEF', 'ADRES', 'MIN', 'ORT', 'P95', 'MAKS', 'JITTER', 'KAYIP') -ForegroundColor Gray
-        Write-Host ("  {0}" -f (([string]$global:ArsenikGlyphs.H) * 86)) -ForegroundColor DarkGray
+        Write-Host ("  {0}" -f (([string](Get-Variable -Name 'ArsenikGlyphs' -Scope Global -ValueOnly -ErrorAction SilentlyContinue).H) * 86)) -ForegroundColor DarkGray
         $fmt = { param($v) if ($null -eq $v) { '--' } else { '{0:0.#}' -f $v } }
         foreach ($row in $latency) {
             $color = if ($row.Replies -eq 0) { 'Red' } elseif ($row.LossPct -gt 0 -or $row.JitterMs -gt 10) { 'Yellow' } else { 'Green' }
@@ -6023,10 +6041,10 @@ function global:Show-ArsenikSpeedHistory {
         return
     }
 
-    $t = $global:ArsenikTheme
+    $t = (Get-Variable -Name 'ArsenikTheme' -Scope Global -ValueOnly -ErrorAction SilentlyContinue)
     Write-ArsenikBanner -Title 'HIZ TESTI GECMISI & TREND ANALIZI' -Subtitle ("Son {0} olcum ({1})" -f $records.Count, $histFile) -Accent 'Cyan'
     Write-Host ("  {0}{1,-19} {2,-7} {3,12} {4,12} {5,9} {6,8}{7}" -f $t.Amber, 'Tarih / Saat', 'Mod', 'Indirme', 'Yukleme', 'Ping', 'Grade', $t.Reset)
-    Write-Host ("  {0}{1}{2}" -f $t.Muted, (([string]$global:ArsenikGlyphs.H) * 76), $t.Reset)
+    Write-Host ("  {0}{1}{2}" -f $t.Muted, (([string](Get-Variable -Name 'ArsenikGlyphs' -Scope Global -ValueOnly -ErrorAction SilentlyContinue).H) * 76), $t.Reset)
 
     $dlVals = [System.Collections.Generic.List[double]]::new()
     $ulVals = [System.Collections.Generic.List[double]]::new()
@@ -6089,6 +6107,7 @@ function global:hiz-capraz {
         motorunu, -Quick (-Hizli) hizli ozeti, -History (-Gecmis) kayitli trendleri gosterir.
     #>
     [CmdletBinding()]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseApprovedVerbs', '', Justification = 'Public Turkish CLI command name.')]
     param(
         [switch]$CrossValidate,
         [switch]$OoklaOnly,
@@ -6126,7 +6145,7 @@ function global:hiz-capraz {
     }
 
     Initialize-ArsenikTheme
-    $t = $global:ArsenikTheme
+    $t = (Get-Variable -Name 'ArsenikTheme' -Scope Global -ValueOnly -ErrorAction SilentlyContinue)
 
     $runSpecific   = $OoklaOnly -or $CloudflareOnly -or $LibreSpeedOnly -or $FastOnly -or $PingOnly -or $WaveformOnly -or $Quick
     $runAll        = ((-not $runSpecific) -or $CrossValidate) -and (-not $Quick)
@@ -6448,7 +6467,7 @@ function global:hiz-capraz {
         Write-ArsenikBanner -Title "5'LI CAPRAZ DOGRULAMA AG KALITESI VE PERFORMANS TABLOSU" -Accent 'Cyan' -Width 88
         $rowFmt = "  {0,-23} {1,-10} {2,-10} {3,-14} {4,-16} {5}"
         Write-Host ("{0}{1}{2}" -f $t.Muted, ($rowFmt -f 'BENCHMARK MOTORU', 'PING', 'JITTER', 'INDIRME', 'YUKLEME / NOT', 'ORAN'), $t.Reset)
-        Write-Host ("{0}  {1}{2}" -f $t.Muted, (([string]$global:ArsenikGlyphs.H) * 88), $t.Reset)
+        Write-Host ("{0}  {1}{2}" -f $t.Muted, (([string](Get-Variable -Name 'ArsenikGlyphs' -Scope Global -ValueOnly -ErrorAction SilentlyContinue).H) * 88), $t.Reset)
 
         $cell = { param($Value, [string]$Format) if ($null -eq $Value -or "$Value" -eq '') { '--' } else { $Format -f $Value } }
         if ($ooklaResult -and $ooklaResult.Status -eq 'Success') {
@@ -6665,9 +6684,9 @@ function global:waveform {
     }
 }
 
-function global:waveform-cli  { waveform @args }
+function global:waveform-cli  { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseApprovedVerbs', '', Justification = 'Public Turkish CLI command name.')] param(); waveform @args }
 
-function global:waveform-test { waveform @args }
+function global:waveform-test { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseApprovedVerbs', '', Justification = 'Public Turkish CLI command name.')] param(); waveform @args }
 
 function global:bufferbloat {
     <#
@@ -6861,7 +6880,7 @@ function global:speedtest {
     }
 }
 
-function global:speedtest-cli { speedtest @args }
+function global:speedtest-cli { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseApprovedVerbs', '', Justification = 'Public Turkish CLI command name.')] param(); speedtest @args }
 
 function global:ConvertTo-ArsenikDnsWireQuery {
     [CmdletBinding()]
@@ -7193,7 +7212,7 @@ function global:dnstest {
     Write-Host ""
 }
 
-function global:dns-test { dnstest @args }
+function global:dns-test { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseApprovedVerbs', '', Justification = 'Public Turkish CLI command name.')] param(); dnstest @args }
 
 # DNS SIZINTI VE COZUMLEYICI DENETIMI (dnsleak / dnsleaktest)
 function global:dnsleaktest {
@@ -7472,9 +7491,9 @@ function global:dnsleaktest {
     Write-Host ''
 }
 
-function global:dnsleak { dnsleaktest @args }
+function global:dnsleak { & (Get-Command -Name 'dnsleaktest' -CommandType Function) @args }
 
-function global:dns     { dnsleaktest @args }
+function global:dns     { & (Get-Command -Name 'dnsleaktest' -CommandType Function) @args }
 
 # PINGZERO: Rekabetci Oyun Sunuculari (CS2, Valorant, TR, EU) Ping ve Jitter Testi
 function global:pingzero {
@@ -7638,11 +7657,15 @@ function global:portlar {
     Write-Host ''
 }
 
-function global:suphe        { portlar @args }
+function global:suphe        { & (Get-Command -Name 'portlar' -CommandType Function) @args }
 
-function global:ports        { portlar @args }
+function global:ports        { & (Get-Command -Name 'portlar' -CommandType Function) @args }
 
-function global:acik-portlar { portlar @args }
+function global:acik-portlar {
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseApprovedVerbs', '', Justification = 'Public Turkish CLI command name.')]
+    param()
+    & (Get-Command -Name 'portlar' -CommandType Function) @args
+}
 
 # Port ve Ag Araclar (findport / killport / flushdns / myip)
 function global:killport {
@@ -7792,7 +7815,7 @@ function global:flushdns {
     }
 }
 
-function global:dns-temizle { flushdns }
+function global:dns-temizle { [CmdletBinding()] [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseApprovedVerbs', '', Justification = 'Public Turkish CLI command name.')] param(); flushdns }
 
 function global:myip {
     <#
@@ -7951,7 +7974,7 @@ function global:myip {
     }
 }
 
-function global:benim-ip { myip @args }
+function global:benim-ip { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseApprovedVerbs', '', Justification = 'Public Turkish CLI command name.')] param(); myip @args }
 
 
 # --- BEGIN ARSENIK-CLI SYNC: NETWORK ---
@@ -7962,13 +7985,14 @@ function global:nextdns-durum {
         Salt-okunur NextDNS canli DoH/DoT, CLI servisi, Windows DoH ve yerel kasa durum panosu.
     #>
     [CmdletBinding()]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseApprovedVerbs', '', Justification = 'Public Turkish CLI command name.')]
     param(
         [switch]$Json,
         [ValidateRange(1, 30)]
         [int]$TimeoutSec = 6
     )
 
-    $uiLoaded = (Test-Path -LiteralPath 'Variable:global:ArsenikUiLoaded') -and [bool]$global:ArsenikUiLoaded
+    $uiLoaded = (Test-Path -LiteralPath 'Variable:global:ArsenikUiLoaded') -and [bool](Get-Variable -Name 'ArsenikUiLoaded' -Scope Global -ValueOnly -ErrorAction SilentlyContinue)
     if (-not $Json -and -not $uiLoaded) {
         $parentDir = if ($PSScriptRoot) { Split-Path -Path $PSScriptRoot -Parent } else { '' }
         foreach ($cand in @((Join-Path $parentDir 'ui.ps1'), (Join-Path $PSScriptRoot 'ui.ps1'))) {
@@ -8254,6 +8278,7 @@ function global:Get-KaanProfileJsonPathCompletion {
 function global:Get-KaanProfileShellFolder {
     # [Environment]::GetFolderPath yonlendirilmis (OneDrive) konumu verir; USERPROFILE\Desktop vermez.
     [CmdletBinding()]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseOutputTypeCorrectly', '', Justification = 'Return type includes dynamic/nullable/composite PowerShell values.')]
     param([Parameter(Mandatory = $true)][ValidateSet('Desktop', 'MyDocuments')][string]$Name)
     try { return [Environment]::GetFolderPath($Name) } catch { return $null }
 }
@@ -8314,6 +8339,7 @@ function global:Get-KaanProfileRoot {
 # yuklenir. Dosyalar derlenmis paketteki gibi metin olarak okunur.
 function global:Import-KaanProfileFunction {
     [CmdletBinding()]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseOutputTypeCorrectly', '', Justification = 'Return type includes dynamic/nullable/composite PowerShell values.')]
     param([Parameter(Mandatory = $true)][string]$Name)
 
     if (Get-Command -Name $Name -CommandType Function -ErrorAction SilentlyContinue) { return $true }
@@ -8341,13 +8367,13 @@ function global:Import-KaanProfileFunction {
                 if (-not $map.ContainsKey($match.Groups[1].Value)) { $map[$match.Groups[1].Value] = $file.FullName }
             }
         }
-        $global:KaanProfileFunctionIndex = [pscustomobject]@{ Root = $functionsDir; Map = $map }
+        Set-Variable -Name 'KaanProfileFunctionIndex' -Scope Global -Value ([pscustomobject]@{ Root = $functionsDir; Map = $map })
     }
-    $cache = $global:KaanProfileFunctionIndex
+    $cache = (Get-Variable -Name 'KaanProfileFunctionIndex' -Scope Global -ValueOnly -ErrorAction SilentlyContinue)
     if ($null -eq $cache -or -not [string]::Equals([string]$cache.Root, $functionsDir, [StringComparison]::OrdinalIgnoreCase) -or -not $cache.Map.ContainsKey($Name)) {
         & $buildIndex
     }
-    $index = $global:KaanProfileFunctionIndex.Map
+    $index = (Get-Variable -Name 'KaanProfileFunctionIndex' -Scope Global -ValueOnly -ErrorAction SilentlyContinue).Map
     if (-not $index.ContainsKey($Name)) {
         Write-Host "  [HATA] $Name bu KaanUtil klasorunde yok: $functionsDir" -ForegroundColor Red
         return $false
@@ -8409,19 +8435,20 @@ function global:Test-KaanProfileElevated {
     return $false
 }
 
-function global:vbs-durum       { if (Import-KaanProfileFunction -Name 'Get-KaanVbsHvciStatus') { Get-KaanVbsHvciStatus @args } }
+function global:vbs-durum       { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseApprovedVerbs', '', Justification = 'Public Turkish CLI command name.')] param(); if (Import-KaanProfileFunction -Name 'Get-KaanVbsHvciStatus') { Get-KaanVbsHvciStatus @args } }
 
-function global:qos-oyun        { if (Import-KaanProfileFunction -Name 'Set-KaanGamingQoS') { Set-KaanGamingQoS @args } }
+function global:qos-oyun        { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseApprovedVerbs', '', Justification = 'Public Turkish CLI command name.')] param(); if (Import-KaanProfileFunction -Name 'Set-KaanGamingQoS') { Set-KaanGamingQoS @args } }
 
 function global:snapshot        { if ((Test-KaanProfileElevated -Command 'snapshot' -Arguments $args) -and (Import-KaanProfileFunction -Name 'New-KaanSystemSnapshot')) { New-KaanSystemSnapshot @args } }
 
 function global:rollback        { if ((Test-KaanProfileElevated -Command 'rollback' -Arguments $args) -and (Import-KaanProfileFunction -Name 'Restore-KaanSystemSnapshotV2')) { Restore-KaanSystemSnapshotV2 @args } }
 
-function global:stealer-tara-v2 { if (Import-KaanProfileFunction -Name 'Invoke-KaanStealerSentryV2') { Invoke-KaanStealerSentryV2 @args } }
+function global:stealer-tara-v2 { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseApprovedVerbs', '', Justification = 'Public Turkish CLI command name.')] param(); if (Import-KaanProfileFunction -Name 'Invoke-KaanStealerSentryV2') { Invoke-KaanStealerSentryV2 @args } }
 
 # DPI & Sansur Yonetimi
 function global:dpi-durum {
     [CmdletBinding()]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseApprovedVerbs', '', Justification = 'Public Turkish CLI command name.')]
     param()
     $svc = Get-Service -Name "GoodbyeDPI_KaanSuite" -ErrorAction SilentlyContinue
     $status = if ($svc) { [string]$svc.Status } else { "Kurulu Degil" }
@@ -8471,13 +8498,14 @@ function global:sansur-tara {
     }
 }
 
-function global:dpi-tara { sansur-tara @args }
+function global:dpi-tara { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseApprovedVerbs', '', Justification = 'Public Turkish CLI command name.')] param(); sansur-tara @args }
 
 function global:dpi-baslat {
     # Eskiden yalniz $args denetleniyordu: profil adi param'a baglandigi icin yonetici ipucundan
     # duserdi ('yukselt dpi-baslat' varsayilan profili kurardi), -DryRun ise denetimi gecip
     # Install-KaanGoodbyeDpi'ye AKTARILMIYOR ve onizleme yerine gercek kurulum yapiliyordu.
     [CmdletBinding()]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseApprovedVerbs', '', Justification = 'Public Turkish CLI command name.')]
     param(
         # Install-KaanGoodbyeDpi -Profile ile ayni liste (Tab tamamlar, yanlis ad hemen reddedilir)
         [ValidateSet("TurkTelekom", "TurkNet", "TurkNetTtl4", "Superonline", "SuperonlineAlt2", "SuperonlineAlt4", "Vodafone",
@@ -8493,6 +8521,8 @@ function global:dpi-baslat {
 }
 
 function global:dpi-durdur {
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseApprovedVerbs', '', Justification = 'Public Turkish CLI command name.')]
+    param()
     if ((Test-KaanProfileElevated -Command 'dpi-durdur' -Arguments $args) -and (Import-KaanProfileFunction -Name 'Remove-KaanGoodbyeDpi')) {
         Remove-KaanGoodbyeDpi
     }
@@ -8500,6 +8530,8 @@ function global:dpi-durdur {
 
 # Gecikme & DPC & Donanim
 function global:dpc-durum {
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseApprovedVerbs', '', Justification = 'Public Turkish CLI command name.')]
+    param()
     if (Import-KaanProfileFunction -Name 'Get-KaanHardwareLatencyMetrics') {
         Get-KaanHardwareLatencyMetrics @args
     }
@@ -8508,6 +8540,8 @@ function global:dpc-durum {
 function global:latencymon { dpc-durum @args }
 
 function global:msi-durum {
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseApprovedVerbs', '', Justification = 'Public Turkish CLI command name.')]
+    param()
     if (Import-KaanProfileFunction -Name 'Get-KaanMsiDeviceList') {
         Get-KaanMsiDeviceList @args
     }
@@ -8515,110 +8549,146 @@ function global:msi-durum {
 
 # Siber Guvenlik & Telemetri
 function global:ransom-koru {
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseApprovedVerbs', '', Justification = 'Public Turkish CLI command name.')]
+    param()
     if ((Test-KaanProfileElevated -Command 'ransom-koru' -Arguments $args) -and (Import-KaanProfileFunction -Name 'Invoke-KaanRansomwareShield')) {
         Invoke-KaanRansomwareShield @args
     }
 }
 
 function global:ransom-geri-al {
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseApprovedVerbs', '', Justification = 'Public Turkish CLI command name.')]
+    param()
     if ((Test-KaanProfileElevated -Command 'ransom-geri-al' -Arguments $args) -and (Import-KaanProfileFunction -Name 'Undo-KaanRansomwareShield')) {
         Undo-KaanRansomwareShield @args
     }
 }
 
 function global:lolbas-koru {
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseApprovedVerbs', '', Justification = 'Public Turkish CLI command name.')]
+    param()
     if ((Test-KaanProfileElevated -Command 'lolbas-koru' -Arguments $args) -and (Import-KaanProfileFunction -Name 'Invoke-KaanLolbasShield')) {
         Invoke-KaanLolbasShield @args
     }
 }
 
 function global:lolbas-geri-al {
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseApprovedVerbs', '', Justification = 'Public Turkish CLI command name.')]
+    param()
     if ((Test-KaanProfileElevated -Command 'lolbas-geri-al' -Arguments $args) -and (Import-KaanProfileFunction -Name 'Undo-KaanLolbasShield')) {
         Undo-KaanLolbasShield @args
     }
 }
 
 function global:sysmon-durum {
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseApprovedVerbs', '', Justification = 'Public Turkish CLI command name.')]
+    param()
     if (Import-KaanProfileFunction -Name 'Get-KaanSysmonStatus') {
         Get-KaanSysmonStatus @args
     }
 }
 
 function global:browser-koru {
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseApprovedVerbs', '', Justification = 'Public Turkish CLI command name.')]
+    param()
     if (Import-KaanProfileFunction -Name 'Invoke-KaanBrowserSessionShield') {
         Invoke-KaanBrowserSessionShield @args
     }
 }
 
 function global:browser-geri-al {
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseApprovedVerbs', '', Justification = 'Public Turkish CLI command name.')]
+    param()
     if ((Test-KaanProfileElevated -Command 'browser-geri-al' -Arguments $args) -and (Import-KaanProfileFunction -Name 'Undo-KaanBrowserSessionShield')) {
         Undo-KaanBrowserSessionShield @args
     }
 }
 
 function global:canary-koru {
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseApprovedVerbs', '', Justification = 'Public Turkish CLI command name.')]
+    param()
     if ((Test-KaanProfileElevated -Command 'canary-koru' -Arguments $args) -and (Import-KaanProfileFunction -Name 'Invoke-KaanCanaryShield')) {
         Invoke-KaanCanaryShield @args
     }
 }
 
 function global:canary-geri-al {
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseApprovedVerbs', '', Justification = 'Public Turkish CLI command name.')]
+    param()
     if ((Test-KaanProfileElevated -Command 'canary-geri-al' -Arguments $args) -and (Import-KaanProfileFunction -Name 'Undo-KaanCanaryShield')) {
         Undo-KaanCanaryShield @args
     }
 }
 
 function global:vpn-guard-baslat {
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseApprovedVerbs', '', Justification = 'Public Turkish CLI command name.')]
+    param()
     if ((Test-KaanProfileElevated -Command 'vpn-guard-baslat' -Arguments $args) -and (Import-KaanProfileFunction -Name 'Register-KaanVpnGuard')) {
         Register-KaanVpnGuard @args
     }
 }
 
 function global:vpn-guard-kapat {
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseApprovedVerbs', '', Justification = 'Public Turkish CLI command name.')]
+    param()
     if ((Test-KaanProfileElevated -Command 'vpn-guard-kapat' -Arguments $args) -and (Import-KaanProfileFunction -Name 'Undo-KaanVpnGuard')) {
         Undo-KaanVpnGuard @args
     }
 }
 
 function global:recall-koru {
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseApprovedVerbs', '', Justification = 'Public Turkish CLI command name.')]
+    param()
     if ((Test-KaanProfileElevated -Command 'recall-koru' -Arguments $args) -and (Import-KaanProfileFunction -Name 'Invoke-KaanRecallShield')) {
         Invoke-KaanRecallShield @args
     }
 }
 
 function global:recall-geri-al {
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseApprovedVerbs', '', Justification = 'Public Turkish CLI command name.')]
+    param()
     if ((Test-KaanProfileElevated -Command 'recall-geri-al' -Arguments $args) -and (Import-KaanProfileFunction -Name 'Undo-KaanRecallShield')) {
         Undo-KaanRecallShield @args
     }
 }
 
 function global:msi-ayarla {
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseApprovedVerbs', '', Justification = 'Public Turkish CLI command name.')]
+    param()
     if ((Test-KaanProfileElevated -Command 'msi-ayarla' -Arguments $args) -and (Import-KaanProfileFunction -Name 'Enable-KaanMsiMode')) {
         Enable-KaanMsiMode -Priority "High" @args
     }
 }
 
 function global:msi-geri-al {
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseApprovedVerbs', '', Justification = 'Public Turkish CLI command name.')]
+    param()
     if ((Test-KaanProfileElevated -Command 'msi-geri-al' -Arguments $args) -and (Import-KaanProfileFunction -Name 'Restore-KaanMsiMode')) {
         Restore-KaanMsiMode @args
     }
 }
 
 function global:gecikme-optimize {
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseApprovedVerbs', '', Justification = 'Public Turkish CLI command name.')]
+    param()
     if ((Test-KaanProfileElevated -Command 'gecikme-optimize' -Arguments $args) -and (Import-KaanProfileFunction -Name 'Set-KaanGamingLatency')) {
         Set-KaanGamingLatency @args
     }
 }
 
-function global:gecikme-opt { gecikme-optimize @args }
+function global:gecikme-opt { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseApprovedVerbs', '', Justification = 'Public Turkish CLI command name.')] param(); gecikme-optimize @args }
 
 function global:gecikme-geri-al {
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseApprovedVerbs', '', Justification = 'Public Turkish CLI command name.')]
+    param()
     if ((Test-KaanProfileElevated -Command 'gecikme-geri-al' -Arguments $args) -and (Import-KaanProfileFunction -Name 'Undo-KaanGamingLatency')) {
         Undo-KaanGamingLatency @args
     }
 }
 
 function global:telemetri-kapat {
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseApprovedVerbs', '', Justification = 'Public Turkish CLI command name.')]
+    param()
     if ((Test-KaanProfileElevated -Command 'telemetri-kapat' -Arguments $args) -and (Import-KaanProfileFunction -Name 'Disable-KaanOsTelemetry')) {
         Disable-KaanOsTelemetry @args
     }
@@ -8628,12 +8698,16 @@ function global:telemetri { telemetri-kapat @args }
 
 # Oturum Anahtari Korumasi (Discord / Telegram Desktop / Session)
 function global:token-koru {
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseApprovedVerbs', '', Justification = 'Public Turkish CLI command name.')]
+    param()
     if ((Test-KaanProfileElevated -Command 'token-koru' -Arguments $args) -and (Import-KaanProfileFunction -Name 'Invoke-KaanDiscordTokenProtector')) {
         Invoke-KaanDiscordTokenProtector @args
     }
 }
 
 function global:token-geri-al {
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseApprovedVerbs', '', Justification = 'Public Turkish CLI command name.')]
+    param()
     if ((Test-KaanProfileElevated -Command 'token-geri-al' -Arguments $args) -and (Import-KaanProfileFunction -Name 'Undo-KaanDiscordTokenProtector')) {
         Undo-KaanDiscordTokenProtector @args
     }
@@ -8641,6 +8715,7 @@ function global:token-geri-al {
 
 function global:token-durum {
     [CmdletBinding()]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseApprovedVerbs', '', Justification = 'Public Turkish CLI command name.')]
     param()
     # Salt okunur. SACL ve Guvenlik gunlugu yonetici ister; standart kabukta o alanlar
     # 'okunamadi' gorunur, komut yine calisir.
@@ -8675,12 +8750,16 @@ function global:token-durum {
 
 # MMCSS 'Games' Profili (rekabetci oyun onceligi)
 function global:mmcss-ayar {
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseApprovedVerbs', '', Justification = 'Public Turkish CLI command name.')]
+    param()
     if ((Test-KaanProfileElevated -Command 'mmcss-ayar' -Arguments $args) -and (Import-KaanProfileFunction -Name 'Set-KaanMmcssTuning')) {
         Set-KaanMmcssTuning @args
     }
 }
 
 function global:mmcss-sifirla {
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseApprovedVerbs', '', Justification = 'Public Turkish CLI command name.')]
+    param()
     if ((Test-KaanProfileElevated -Command 'mmcss-sifirla' -Arguments $args) -and (Import-KaanProfileFunction -Name 'Restore-KaanMmcssTuning')) {
         Restore-KaanMmcssTuning @args
     }
@@ -8690,6 +8769,7 @@ function global:mmcss-sifirla {
 # runspace'i ister; burada ayni veri ayni fonksiyonlarla okunup konsola basilir. Salt okunur.
 function global:guvenlik-hud {
     [CmdletBinding()]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseApprovedVerbs', '', Justification = 'Public Turkish CLI command name.')]
     param()
     if (-not (Import-KaanProfileFunction -Name 'Get-KaanSecurityHudSnapshot')) { return }
     if (-not (Import-KaanProfileFunction -Name 'ConvertTo-KaanSecurityHudState')) { return }

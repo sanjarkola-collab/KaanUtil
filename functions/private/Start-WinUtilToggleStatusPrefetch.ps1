@@ -27,6 +27,7 @@
             Wait until no tab is being built (the start-up call). Without it the worker starts now.
     #>
     [CmdletBinding()]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')]
     param(
         [switch]$AfterTabBuilds
     )

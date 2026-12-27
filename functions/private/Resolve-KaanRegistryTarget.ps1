@@ -37,8 +37,8 @@
         $syncDict = if ($hasSyncDict) { [System.Collections.IDictionary]$sync } else { $null }
         if ($null -ne $syncDict -and $syncDict.Contains('KaanInteractiveUserSid') -and -not [string]::IsNullOrWhiteSpace([string]$syncDict['KaanInteractiveUserSid'])) {
             $interactiveSid = [string]$syncDict['KaanInteractiveUserSid']
-        } elseif ($global:KaanInteractiveUserSid) {
-            $interactiveSid = [string]$global:KaanInteractiveUserSid
+        } elseif ((Get-Variable -Name 'KaanInteractiveUserSid' -Scope Global -ValueOnly -ErrorAction SilentlyContinue)) {
+            $interactiveSid = [string](Get-Variable -Name 'KaanInteractiveUserSid' -Scope Global -ValueOnly -ErrorAction SilentlyContinue)
             if ($null -ne $syncDict) { $syncDict['KaanInteractiveUserSid'] = $interactiveSid }
         } else {
             try {
@@ -47,7 +47,7 @@
                     $owner = Invoke-CimMethod -InputObject $explorerProc -MethodName GetOwnerSid -ErrorAction SilentlyContinue
                     if ($owner -and $owner.Sid) {
                         $interactiveSid = [string]$owner.Sid
-                        $global:KaanInteractiveUserSid = $interactiveSid
+                        Set-Variable -Name 'KaanInteractiveUserSid' -Scope Global -Value ($interactiveSid)
                         if ($null -ne $syncDict) { $syncDict['KaanInteractiveUserSid'] = $interactiveSid }
                     }
                 }

@@ -11,23 +11,23 @@ BeforeAll {
     . (Join-Path $script:repoRoot "functions\public\Invoke-WPFUIThread.ps1")
     . (Join-Path $script:repoRoot "functions\private\Test-KaanDryRunBlocked.ps1")
 
-    function Write-WinUtilLog { param($Level, $Component, $Message) }
-    function Write-KaanUiLog { param($Level, $Component, $Message) }
-    function Show-WinUtilMessage { param($Message, $Title, $Button, $Icon) }
-    function Start-WinUtilJob { param($Name, $Description, $Parameters, $ScriptBlock) }
+    function Write-WinUtilLog { param($Level, $Component, $Message) $null = $Level, $Component, $Message  }
+    function Write-KaanUiLog { param($Level, $Component, $Message) $null = $Level, $Component, $Message  }
+    function Show-WinUtilMessage { param($Message, $Title, $Button, $Icon) $null = $Message, $Title, $Button, $Icon  }
+    function Start-WinUtilJob { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')] param($Name, $Description, $Parameters, $ScriptBlock) $null = $Name, $Description, $Parameters, $ScriptBlock  }
     function Test-KaanActionFailed { param($Result) return $Result -eq $false }
-    function Set-KaanNetworkAdapterPolicy { param($Mode, [switch]$Undo, [switch]$DryRun) return $false }
+    function Set-KaanNetworkAdapterPolicy { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')] param($Mode, [switch]$Undo, [switch]$DryRun); $null = $Mode, $Undo, $DryRun;  return $false }
 }
 
 Describe "E2E Headless Execution & Error Handling Safety" {
 
     Describe "Feature 4: Headless UI Null Dereference Protection" {
         BeforeEach {
-            $script:savedSync = $global:sync
+            $script:savedSync = (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue)
         }
 
         AfterEach {
-            $global:sync = $script:savedSync
+            Set-Variable -Name 'sync' -Scope Global -Value ($script:savedSync)
         }
 
         It "guards against direct .text dereference in Invoke-WPFtweaksbutton AST" {
@@ -44,9 +44,9 @@ Describe "E2E Headless Execution & Error Handling Safety" {
         }
 
         It "executes safely without error when `$sync has no WPFchangedns control (headless mode)" {
-            $global:sync = @{
+            Set-Variable -Name 'sync' -Scope Global -Value (@{
                 selectedTweaks = @('WPFTweaksDisableTelemetry')
-            }
+            })
 
             { Invoke-WPFtweaksbutton } | Should -Not -Throw
         }
@@ -56,9 +56,9 @@ Describe "E2E Headless Execution & Error Handling Safety" {
             Mock Start-WinUtilJob {
                 $script:capturedJobParams = $Parameters
             }
-            $global:sync = @{
+            Set-Variable -Name 'sync' -Scope Global -Value (@{
                 selectedTweaks = @('WPFTweaksDisableTelemetry')
-            }
+            })
 
             Invoke-WPFtweaksbutton
 
@@ -72,13 +72,13 @@ Describe "E2E Headless Execution & Error Handling Safety" {
                 $script:capturedJobParams = $Parameters
             }
             $mockDnsControl = [pscustomobject]@{ text = 'Cloudflare' }
-            $global:sync = @{
+            Set-Variable -Name 'sync' -Scope Global -Value (@{
                 selectedTweaks = @('WPFTweaksDisableTelemetry')
                 WPFchangedns   = $mockDnsControl
                 Form           = [pscustomobject]@{
                     Dispatcher = [pscustomobject]@{ HasShutdownStarted = $false }
                 }
-            }
+            })
 
             Invoke-WPFtweaksbutton
 
@@ -90,9 +90,9 @@ Describe "E2E Headless Execution & Error Handling Safety" {
             Mock Show-WinUtilMessage {
                 $script:messageShown = $true
             }
-            $global:sync = @{
+            Set-Variable -Name 'sync' -Scope Global -Value (@{
                 selectedTweaks = @()
-            }
+            })
 
             Invoke-WPFtweaksbutton
 
@@ -102,11 +102,11 @@ Describe "E2E Headless Execution & Error Handling Safety" {
 
     Describe "Feature 5: State Reading Error Handling Hardening" {
         BeforeEach {
-            $script:savedSync = $global:sync
+            $script:savedSync = (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue)
         }
 
         AfterEach {
-            $global:sync = $script:savedSync
+            Set-Variable -Name 'sync' -Scope Global -Value ($script:savedSync)
         }
 
         It "contains zero empty catch blocks in Invoke-KaanCrysisTweak AST" {
@@ -143,10 +143,10 @@ Describe "E2E Headless Execution & Error Handling Safety" {
             # Corrupted malformed JSON payload
             [System.IO.File]::WriteAllText($fakeStateFile, "{ invalid json corrupt content !!!", [System.Text.Encoding]::UTF8)
 
-            $global:sync = @{
+            Set-Variable -Name 'sync' -Scope Global -Value (@{
                 winutildir = (Join-Path $TestDrive "corrupt_state_root")
-            }
-            $stateDir = Join-Path $global:sync.winutildir "state"
+            })
+            $stateDir = Join-Path (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue).winutildir "state"
             $null = New-Item -ItemType Directory -Path $stateDir -Force
             [System.IO.File]::WriteAllText((Join-Path $stateDir "network-adapter-policy.json"), "{ invalid json corrupt content !!!", [System.Text.Encoding]::UTF8)
 
@@ -163,9 +163,9 @@ Describe "E2E Headless Execution & Error Handling Safety" {
             $validJson = '{"PowerSaving":[{"Adapter":"Ethernet","Value":1}]}'
             [System.IO.File]::WriteAllText((Join-Path $fakeStateDir "network-adapter-policy.json"), $validJson, [System.Text.Encoding]::UTF8)
 
-            $global:sync = @{
+            Set-Variable -Name 'sync' -Scope Global -Value (@{
                 winutildir = (Join-Path $TestDrive "valid_state_root")
-            }
+            })
 
             { Invoke-KaanCrysisTweak -TweakKey 'WPFTweaksDisableNicPowerSaving' -Undo } | Should -Not -Throw
         }

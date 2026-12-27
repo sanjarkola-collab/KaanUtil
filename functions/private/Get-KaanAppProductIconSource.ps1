@@ -94,6 +94,7 @@ function Get-KaanAppProductIconSource {
         cizildigi icin boyle cagirir: o tarama ilk cagrida yaklasik 1 sn surer.
     #>
     [CmdletBinding()]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseOutputTypeCorrectly', '', Justification = 'Return type includes dynamic/nullable/composite PowerShell values.')]
     param(
         [Parameter(Mandatory = $true)]
         [string]$Key,
@@ -104,6 +105,9 @@ function Get-KaanAppProductIconSource {
     )
 
     if ($null -eq $script:KaanAppProductIconCache) {
+        if (-not ('System.Windows.Media.Imaging.BitmapImage' -as [type])) {
+            Add-Type -AssemblyName PresentationCore, WindowsBase -ErrorAction SilentlyContinue
+        }
         $script:KaanAppProductIconCache = @{}
         # PNG'lerin arandigi klasorler bir kez bulunur; her kartta yalniz dosya varligina bakilir.
         # $script:KaanRoot hic atanmiyordu; kok dizin $sync.KaanRoot'tur.
@@ -134,6 +138,20 @@ function Get-KaanAppProductIconSource {
         return $script:KaanAppProductIconCache[$cleanKey]
     }
 
+    # 0. Arka planda paralel cozulen (Start-KaanAppIconPreload) frozen BitmapImage sozlugu
+    if ($null -ne $sync -and ($sync -is [System.Collections.IDictionary]) -and $null -ne $sync['PreloadedAppIcons']) {
+        $preloadedMap = $sync['PreloadedAppIcons']
+        $preloaded = $null
+        if ($preloadedMap.TryGetValue($cleanKey, [ref]$preloaded) -and $null -ne $preloaded) {
+            $script:KaanAppProductIconCache[$cleanKey] = $preloaded
+            return $preloaded
+        }
+        if ($preloadedMap.TryGetValue($Key, [ref]$preloaded) -and $null -ne $preloaded) {
+            $script:KaanAppProductIconCache[$cleanKey] = $preloaded
+            return $preloaded
+        }
+    }
+
     # 1. Paketle gelen klasorde ya da yerel disk onbelleginde resmi logoyu ara
     $iconPath = $null
     foreach ($dir in @($script:KaanAppIconDirs)) {
@@ -146,14 +164,13 @@ function Get-KaanAppProductIconSource {
 
     if ($null -ne $iconPath) {
         try {
-            Add-Type -AssemblyName PresentationCore, WindowsBase -ErrorAction SilentlyContinue
-            $bitmap = New-Object System.Windows.Media.Imaging.BitmapImage
+            $bitmap = [System.Windows.Media.Imaging.BitmapImage]::new()
             $bitmap.BeginInit()
             $bitmap.UriSource = [System.Uri]::new($iconPath, [System.UriKind]::Absolute)
             $bitmap.CacheOption = [System.Windows.Media.Imaging.BitmapCacheOption]::OnLoad
             $bitmap.CreateOptions = [System.Windows.Media.Imaging.BitmapCreateOptions]::IgnoreImageCache
-            $bitmap.DecodePixelWidth = 48
-            $bitmap.DecodePixelHeight = 48
+            $bitmap.DecodePixelWidth = 32
+            $bitmap.DecodePixelHeight = 32
             $bitmap.EndInit()
             if ($bitmap.CanFreeze) { $bitmap.Freeze() }
             $script:KaanAppProductIconCache[$cleanKey] = $bitmap
@@ -183,4 +200,92 @@ function Get-KaanAppProductIconSource {
     }
     $script:KaanAppProductIconCache[$cleanKey] = $null
     return $null
+}
+
+function Start-KaanAppIconPreload {
+    <#
+    .SYNOPSIS
+        Tum uygulama PNG simgelerini arka planda paralel olarak 32x32 frozen BitmapImage olarak cozer.
+    .DESCRIPTION
+        Arayuz is parcacigi XAML'i yuklerken en fazla 4 is parcacigiyla paralel decode yapar ve
+        $sync.PreloadedAppIcons sozlugune yazar. UI acildiginda ikon cozumu ~0 ms surer.
+    #>
+    [CmdletBinding()]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')]
+    param(
+        [string]$IconsDirectory
+    )
+
+    try {
+        if ($null -eq $sync -or -not ($sync -is [System.Collections.IDictionary])) { return }
+        if ($null -ne $sync['PreloadedAppIcons']) { return }
+
+        $targetDir = $IconsDirectory
+        if ([string]::IsNullOrWhiteSpace($targetDir)) {
+            $candidates = @(
+                $(if (-not [string]::IsNullOrWhiteSpace([string]$sync['KaanRoot'])) { Join-Path ([string]$sync['KaanRoot']) 'assets\icons' })
+                $(if (-not [string]::IsNullOrWhiteSpace($PSScriptRoot)) { Join-Path $PSScriptRoot '..\..\assets\icons' })
+                (Join-Path $env:LOCALAPPDATA 'KaanToolbox\cache\icons')
+            )
+            foreach ($cand in $candidates) {
+                if (-not [string]::IsNullOrWhiteSpace($cand) -and [System.IO.Directory]::Exists($cand)) {
+                    $targetDir = $cand
+                    break
+                }
+            }
+        }
+        if ([string]::IsNullOrWhiteSpace($targetDir) -or -not [System.IO.Directory]::Exists($targetDir)) {
+            return
+        }
+
+        if (-not ('System.Windows.Media.Imaging.BitmapImage' -as [type])) {
+            Add-Type -AssemblyName PresentationCore, WindowsBase -ErrorAction SilentlyContinue
+        }
+
+        $dict = [System.Collections.Concurrent.ConcurrentDictionary[string, object]]::new([System.StringComparer]::OrdinalIgnoreCase)
+        $sync['PreloadedAppIcons'] = $dict
+
+        if (-not ('KaanUtil.AppIconPreloader' -as [type])) {
+            $cs = @'
+using System;
+using System.Collections.Concurrent;
+using System.IO;
+using System.Threading.Tasks;
+using System.Windows.Media.Imaging;
+
+namespace KaanUtil {
+    public static class AppIconPreloader {
+        public static void PreloadAsync(string directory, ConcurrentDictionary<string, object> cache) {
+            if (string.IsNullOrEmpty(directory) || !Directory.Exists(directory) || cache == null) return;
+            Task.Run((Action)(() => {
+                try {
+                    var files = Directory.GetFiles(directory, "*.png");
+                    var opts = new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, Math.Min(4, Environment.ProcessorCount)) };
+                    Parallel.ForEach(files, opts, (Action<string>)(file => {
+                        try {
+                            var key = Path.GetFileNameWithoutExtension(file);
+                            var bmp = new BitmapImage();
+                            bmp.BeginInit();
+                            bmp.UriSource = new Uri(file, UriKind.Absolute);
+                            bmp.CacheOption = BitmapCacheOption.OnLoad;
+                            bmp.CreateOptions = BitmapCreateOptions.IgnoreImageCache;
+                            bmp.DecodePixelWidth = 32;
+                            bmp.DecodePixelHeight = 32;
+                            bmp.EndInit();
+                            if (bmp.CanFreeze) bmp.Freeze();
+                            cache[key] = bmp;
+                        } catch { }
+                    }));
+                } catch { }
+            }));
+        }
+    }
+}
+'@
+            Add-Type -TypeDefinition $cs -ReferencedAssemblies @('PresentationCore', 'WindowsBase', 'System.Xaml') -ErrorAction Stop
+        }
+        [KaanUtil.AppIconPreloader]::PreloadAsync($targetDir, $dict)
+    } catch {
+        Write-KaanUiLog -Level DEBUG -Component "AppIcon" -Message "Icon preload fallback: $($_.Exception.Message)"
+    }
 }

@@ -8,14 +8,14 @@ BeforeAll {
     if ($script:originalSyncVariable) {
         $script:originalSyncValue = $script:originalSyncVariable.Value
     }
-    $global:sync = [Hashtable]::Synchronized(@{})
+    Set-Variable -Name 'sync' -Scope Global -Value ([Hashtable]::Synchronized(@{}))
 
     # Setup some test variables
-    $global:sync["WPFTestString"] = "I am a string"
-    $global:sync["WPFTestObj1"] = [PSCustomObject]@{ Name = "Test1" }
-    $global:sync["WPFTestObj2"] = [PSCustomObject]@{ Name = "Test2" }
-    $global:sync["WPFTestButton"] = [System.Version]::new("1.0.0.0")
-    $global:sync["OtherVar"] = "Not a WPF variable"
+    (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue)["WPFTestString"] = "I am a string"
+    (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue)["WPFTestObj1"] = [PSCustomObject]@{ Name = "Test1" }
+    (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue)["WPFTestObj2"] = [PSCustomObject]@{ Name = "Test2" }
+    (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue)["WPFTestButton"] = [System.Version]::new("1.0.0.0")
+    (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue)["OtherVar"] = "Not a WPF variable"
 
     . (Join-Path $script:repoRoot "functions\private\Get-WinUtilVariables.ps1")
 }

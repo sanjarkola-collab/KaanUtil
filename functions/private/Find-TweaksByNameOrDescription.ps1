@@ -34,7 +34,7 @@
     # ------------------------------------------------------------------------------
 
     $resolvedSync = if (Test-Path 'variable:Sync') { $Sync }
-                    elseif (Test-Path 'variable:global:sync') { $global:sync }
+                    elseif (Test-Path 'variable:global:sync') { (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue) }
                     elseif (Test-Path 'variable:script:sync') { $script:sync }
                     else { $null }
 

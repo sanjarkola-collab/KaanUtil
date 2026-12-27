@@ -20,15 +20,15 @@ BeforeAll {
     function Write-WinUtilLog { param($Message, $Level, $Component, [switch]$Detail) $null = $Message, $Level, $Component, $Detail }
     function Write-WinUtilErrorRecord { param($ErrorRecord, $Component, $Context, [switch]$DetailOnly) $null = $ErrorRecord, $Component, $Context, $DetailOnly }
     function Initialize-WPFUI { param($targetGridName) $null = $targetGridName }
-    function Initialize-WinUtilInstallTabControls { }
-    function Reset-WPFCheckBoxes { param([bool]$doToggles) $null = $doToggles }
-    function Invoke-WPFUIElements { param($configVariable, [string]$targetGridName, [int]$columncount, [switch]$Yield, [switch]$SortByOrder) $null = $configVariable, $targetGridName, $columncount, $Yield, $SortByOrder }
+    function Initialize-WinUtilInstallTabControls { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '', Justification = 'Public API or test contract function name kept for backward compatibility.')] param() }
+    function Reset-WPFCheckBoxes { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')] [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '', Justification = 'Public API or test contract function name kept for backward compatibility.')] param([bool]$doToggles) $null = $doToggles }
+    function Invoke-WPFUIElements { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '', Justification = 'Public API or test contract function name kept for backward compatibility.')] param($configVariable, [string]$targetGridName, [int]$columncount, [switch]$Yield, [switch]$SortByOrder) $null = $configVariable, $targetGridName, $columncount, $Yield, $SortByOrder }
     function Find-TweaksByNameOrDescription { param([string]$SearchString) $null = $SearchString }
     function Find-AppsByNameOrDescription { param([string]$SearchString, $Categories) $null = $SearchString, $Categories }
-    function Update-KaanCrysisStatusBadges { param([string]$TabName) $null = $TabName }
-    function Update-KaanDriverStatusPanel { param([switch]$Force) $null = $Force }
-    function Update-KaanSecurityHudPanel { param([switch]$Force) $null = $Force }
-    function Get-WinUtilVariables { param($Type) $null = $Type; $script:tabNames | ForEach-Object { "WPFTab$($script:tabNames.IndexOf($_) + 1)BT" } }
+    function Update-KaanCrysisStatusBadges { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')] [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '', Justification = 'Public API or test contract function name kept for backward compatibility.')] param([string]$TabName) $null = $TabName }
+    function Update-KaanDriverStatusPanel { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')] param([switch]$Force) $null = $Force }
+    function Update-KaanSecurityHudPanel { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')] param([switch]$Force) $null = $Force }
+    function Get-WinUtilVariables { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '', Justification = 'Public API or test contract function name kept for backward compatibility.')] param($Type) $null = $Type; $script:tabNames | ForEach-Object { "WPFTab$($script:tabNames.IndexOf($_) + 1)BT" } }
 
     $script:tabNames = [System.Collections.Generic.List[string]]@('Install', 'Tweaks', 'Config', 'Updates', 'Win11ISO', 'AppX', 'KaanConfig', 'KaanTweaks')
     $script:gridOf = @{
@@ -38,6 +38,8 @@ BeforeAll {
     }
 
     function New-TabTestSync {
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')]
+    param()
         $s = [hashtable]::Synchronized(@{
             configs = @{ tweaks = 1; feature = 1; appx = 1; crysisconfig = 1; crysistweaks = 1 }
             SearchBar = [pscustomobject]@{ Text = 'dns'; Visibility = 'Visible'; Parent = $null }

@@ -10,12 +10,12 @@ BeforeAll {
     . (Join-Path $script:repoRoot "functions\public\Set-KaanNextDnsDoH.ps1")
     . (Join-Path $script:repoRoot "functions\public\Invoke-KaanAutoDpiBenchmark.ps1")
 
-    function Write-KaanUiLog { param($Level, $Component, $Message) }
-    function Install-KaanGoodbyeDpi { param($Profile, [switch]$DryRun) $true }
+    function Write-KaanUiLog { param($Level, $Component, $Message) $null = $Level, $Component, $Message  }
+    function Install-KaanGoodbyeDpi { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidAssignmentToAutomaticVariable', '', Justification = 'Mock mirrors target function parameter name (-Profile).')] param($Profile, [switch]$DryRun); $null = $Profile, $DryRun;  $true }
     function Test-KaanAdminElevation { $true }
     function Get-KaanGoodbyeDpiBinary { 'C:\Mock\goodbyedpi.exe' }
-    function Wait-KaanWinDivertStopped { param([int]$TimeoutSeconds = 8, [switch]$DeleteDriverService) $true }
-    function Resolve-KaanDpiArguments { param([string]$Profile, [string]$DnsBackend) '-5 -q' }
+    function Wait-KaanWinDivertStopped { param([int]$TimeoutSeconds = 8, [switch]$DeleteDriverService); $null = $TimeoutSeconds, $DeleteDriverService;  $true }
+    function Resolve-KaanDpiArguments { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidAssignmentToAutomaticVariable', '', Justification = 'Mock mirrors target function parameter name (-Profile).')] [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '', Justification = 'Public API or test contract function name kept for backward compatibility.')] param([string]$Profile, [string]$DnsBackend); $null = $Profile, $DnsBackend;  '-5 -q' }
 }
 
 Describe "NextDNS DoH Configuration (Set-KaanNextDnsDoH)" {
@@ -33,8 +33,8 @@ Describe "NextDNS DoH Configuration (Set-KaanNextDnsDoH)" {
         Set-KaanNextDnsDoH -Provider NextDNS -ProfileId 'test-profile_nonhex' -DryRun | Should -BeTrue
     }
 
-    It "defaults Provider to Cloudflare and supports AdGuard in DryRun" {
-        Set-KaanNextDnsDoH -DryRun | Should -BeTrue
+    It "defaults Provider to NextDNS with ProfileId and supports legacy AdGuard in DryRun" {
+        Set-KaanNextDnsDoH -ProfileId 'a1b2c3' -DryRun | Should -BeTrue
         Set-KaanNextDnsDoH -Provider AdGuard -DryRun | Should -BeTrue
     }
 
@@ -181,13 +181,15 @@ Describe "Auto-DPI Benchmark (Invoke-KaanAutoDpiBenchmark)" {
 }
 
 Describe "GoodbyeDPI & Public DNS Config Schemas" {
-    It "verifies config/dns.json exposes standard public DNS providers without hardcoded NextDNS" {
+    It "verifies config/dns.json exposes NextDNS-only configuration with IPv4, IPv6, and DoH template" {
         $dnsConfig = Get-Content -LiteralPath (Join-Path $script:repoRoot "config\dns.json") -Raw -Encoding UTF8 | ConvertFrom-Json
-        $dnsConfig.PSObject.Properties.Name | Should -Not -Contain 'NextDNS'
-        $dnsConfig.Cloudflare.Primary | Should -Be '1.1.1.1'
-        $dnsConfig.Quad9.Primary | Should -Be '9.9.9.9'
-        $dnsConfig.AdGuard.Primary | Should -Be '94.140.14.14'
-        $dnsConfig.Google.Primary | Should -Be '8.8.8.8'
+        @($dnsConfig.PSObject.Properties.Name) | Should -Be @('NextDNS')
+        $dnsConfig.NextDNS.Primary | Should -Be '45.90.28.0'
+        $dnsConfig.NextDNS.Secondary | Should -Be '45.90.30.0'
+        $dnsConfig.NextDNS.Primary6 | Should -Be '2a07:a8c0::'
+        $dnsConfig.NextDNS.Secondary6 | Should -Be '2a07:a8c1::'
+        $dnsConfig.NextDNS.DohTemplate | Should -Be 'https://dns.nextdns.io'
+        $dnsConfig.NextDNS.RequiresProfileId | Should -BeTrue
     }
 
     It "verifies config/goodbyedpi.json has valid meta schema and valid options" {

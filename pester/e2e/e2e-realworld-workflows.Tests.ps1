@@ -615,7 +615,7 @@ $errList = @($errors)
 Describe 'E2E Real-World Workflows and Pairwise Pipelines' -Tag 'E2E' {
 
     BeforeEach {
-        $script:savedSync = $global:sync
+        $script:savedSync = (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue)
         $script:savedLocalAppData = $env:LOCALAPPDATA
         $script:savedTemp = $env:TEMP
         $script:savedTmp = $env:TMP
@@ -636,7 +636,7 @@ Describe 'E2E Real-World Workflows and Pairwise Pipelines' -Tag 'E2E' {
         $script:WinUtilLogPath = $null
         $script:throwawayRegPaths = New-Object 'System.Collections.Generic.List[string]'
 
-        $global:sync = [System.Collections.Hashtable]::Synchronized(@{
+        Set-Variable -Name 'sync' -Scope Global -Value ([System.Collections.Hashtable]::Synchronized(@{
             configs        = (New-KaanConfigHashtable-E2E)
             KaanRoot       = $script:repoRoot
             winutildir     = (Join-Path $script:runLocalAppData 'winutil')
@@ -645,7 +645,7 @@ Describe 'E2E Real-World Workflows and Pairwise Pipelines' -Tag 'E2E' {
             Offline        = $false
             IsLocalCompile = $true
             LoggedErrors   = [System.Collections.ArrayList]::Synchronized((New-Object System.Collections.ArrayList))
-        })
+        }))
     }
 
     AfterEach {
@@ -657,7 +657,7 @@ Describe 'E2E Real-World Workflows and Pairwise Pipelines' -Tag 'E2E' {
         $env:LOCALAPPDATA = $script:savedLocalAppData
         $env:TEMP = $script:savedTemp
         $env:TMP = $script:savedTmp
-        $global:sync = $script:savedSync
+        Set-Variable -Name 'sync' -Scope Global -Value ($script:savedSync)
         $script:KaanCimCache = $null
         $script:KaanSystemProfileCache = $null
         $script:WinUtilLogPath = $null
@@ -790,9 +790,9 @@ Describe 'E2E Real-World Workflows and Pairwise Pipelines' -Tag 'E2E' {
                 [PSCustomObject]@{ Path = $regRoot; Name = 'BlockedValue'; Value = '1'; Type = 'DWord'; OriginalValue = '<RemoveEntry>' }
             )
         }
-        $global:sync.configs.tweaks | Add-Member -MemberType NoteProperty -Name 'E2E_Pipe2_A' -Value $tweakA -Force
-        $global:sync.configs.tweaks | Add-Member -MemberType NoteProperty -Name 'E2E_Pipe2_B' -Value $tweakB -Force
-        $global:sync.configs.tweaks | Add-Member -MemberType NoteProperty -Name 'E2E_Pipe2_Blocked' -Value $tweakBlocked -Force
+        (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue).configs.tweaks | Add-Member -MemberType NoteProperty -Name 'E2E_Pipe2_A' -Value $tweakA -Force
+        (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue).configs.tweaks | Add-Member -MemberType NoteProperty -Name 'E2E_Pipe2_B' -Value $tweakB -Force
+        (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue).configs.tweaks | Add-Member -MemberType NoteProperty -Name 'E2E_Pipe2_Blocked' -Value $tweakBlocked -Force
 
         # 1. Scan-First before apply -> NotApplied for allowed, Blocked for build-gated
         (Get-KaanTweakCurrentState -TweakEntry $tweakA) | Should -Be 'NotApplied'
@@ -856,8 +856,8 @@ Describe 'E2E Real-World Workflows and Pairwise Pipelines' -Tag 'E2E' {
             @{ Input = 'disabletelemetry'; ExpectedKey = 'WPFTweaksTelemetry' },
             @{ Input = 'DISABLETELEMETRY'; ExpectedKey = 'WPFTweaksTelemetry' },
             @{ Input = 'wpftweakstelemetry'; ExpectedKey = 'WPFTweaksTelemetry' },
-            @{ Input = 'installsysmon'; ExpectedKey = 'WPFCrysisSysmonModular' },
-            @{ Input = 'INSTALLSYSMON'; ExpectedKey = 'WPFCrysisSysmonModular' },
+            @{ Input = 'installsysmon'; ExpectedKey = 'WPFCrysisKaanSysmon' },
+            @{ Input = 'INSTALLSYSMON'; ExpectedKey = 'WPFCrysisKaanSysmon' },
             @{ Input = 'WPFTweaksDisableMpo'; ExpectedKey = 'WPFMultiplaneOverlay' }
         )
 
@@ -911,7 +911,7 @@ $pipe3Out = [pscustomobject]@{
             Test-Path -LiteralPath $pipe3OutPath -PathType Leaf | Should -BeTrue
             $parsed = ([System.IO.File]::ReadAllText($pipe3OutPath, $script:utf8NoBom)) | ConvertFrom-Json
             $parsed.R1Key | Should -Be 'WPFTweaksTelemetry'
-            $parsed.R2Key | Should -Be 'WPFCrysisSysmonModular'
+            $parsed.R2Key | Should -Be 'WPFCrysisKaanSysmon'
             [int]$parsed.DiffTotal | Should -Be 1
         }
     }
@@ -1061,7 +1061,7 @@ $summary = [pscustomobject]@{
                 [PSCustomObject]@{ Path = $regRoot; Name = 'StartTrackProgs'; Value = '0'; Type = 'DWord'; OriginalValue = '<RemoveEntry>' }
             )
         }
-        $global:sync.configs.tweaks | Add-Member -MemberType NoteProperty -Name 'E2E_Scen1_SafeOnboarding' -Value $safeOnboardingTweak -Force
+        (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue).configs.tweaks | Add-Member -MemberType NoteProperty -Name 'E2E_Scen1_SafeOnboarding' -Value $safeOnboardingTweak -Force
 
         # Diff Preview + SmartOptimizer -DryRun
         $diff = Get-KaanTweakDiffPreview -TweakKeys @('E2E_Scen1_SafeOnboarding') -BuildNumber 26100
@@ -1129,7 +1129,7 @@ $summary = [pscustomobject]@{
         $sysProfile.GPUs[0].DisplayClassKeyPath | Should -Match '\\0002$'
 
         # 1. Xbox Game Bar allowlist preservation (critical for Dual-CCD X3D core parking)
-        $allowlist = $global:sync.configs.appx_allowlist
+        $allowlist = (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue).configs.appx_allowlist
         @($allowlist.ProtectedPackages) | Should -Contain 'Microsoft.XboxGamingOverlay' -Because 'M2/M3 must add Microsoft.XboxGamingOverlay to appx_allowlist.json for AMD X3D'
         (Test-KaanAppxProtected -PackageIdOrKey 'Microsoft.XboxGamingOverlay') | Should -BeTrue
 
@@ -1144,7 +1144,7 @@ $summary = [pscustomobject]@{
         $ramCompat.IsCompatible | Should -BeFalse
         $ramCompat.IsConditionBlocked | Should -BeTrue
 
-        $servicesTweakJson = $global:sync.configs.tweaks.WPFTweaksServices | ConvertTo-Json -Depth 6
+        $servicesTweakJson = (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue).configs.tweaks.WPFTweaksServices | ConvertTo-Json -Depth 6
         $servicesTweakJson | Should -Not -Match 'SvcHostSplitThresholdInKB' -Because 'M3 must remove SvcHostSplitThresholdInKB from WPFTweaksServices'
         $servicesTweakJson | Should -Not -Match 'SharedAccess' -Because 'M3 must remove SharedAccess from WPFTweaksServices'
 
@@ -1171,7 +1171,7 @@ $summary = [pscustomobject]@{
             )
         }
         Set-ItemProperty -LiteralPath $regRoot -Name 'Win32PrioritySeparation' -Value 2 -Type DWord -Force
-        $global:sync.configs.tweaks | Add-Member -MemberType NoteProperty -Name 'E2E_Scen2_X3D' -Value $x3dMirrorTweak -Force
+        (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue).configs.tweaks | Add-Member -MemberType NoteProperty -Name 'E2E_Scen2_X3D' -Value $x3dMirrorTweak -Force
 
         $backupDir = Join-Path $TestDrive 'scen2_backups'
         $bkp = Save-KaanTweakBackup -TweakKeys @('E2E_Scen2_X3D') -BackupDir $backupDir
@@ -1216,7 +1216,7 @@ $summary = [pscustomobject]@{
             return @()
         }
         $script:KaanSystemProfileCache = $null
-        $global:sync['KaanSystemProfileCache'] = $null
+        (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue)['KaanSystemProfileCache'] = $null
         $preflight = Test-KaanPreflightCheck -BuildNumber 26100
         $preflight.HasWarnings | Should -BeTrue
         (@($preflight.Warnings) -join ' ') | Should -Match 'Domain|GPO|Etki Alan' -Because 'M2 must surface domain/GPO warning when PartOfDomain=$true'
@@ -1239,7 +1239,7 @@ $summary = [pscustomobject]@{
 
         # AppX allowlist protection enforced inside Invoke-KaanTweak
         $protectedAppxEntry = [PSCustomObject]@{ Content = 'Microsoft Store'; PackageId = 'Microsoft.WindowsStore'; Protected = $true }
-        $global:sync.configs.appx | Add-Member -MemberType NoteProperty -Name 'WPFAppxProtectedStoreE2E' -Value $protectedAppxEntry -Force
+        (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue).configs.appx | Add-Member -MemberType NoteProperty -Name 'WPFAppxProtectedStoreE2E' -Value $protectedAppxEntry -Force
         (Test-KaanAppxProtected -PackageIdOrKey 'Microsoft.WindowsStore') | Should -BeTrue
         $appxInvokeResult = Invoke-KaanTweak -TweakId 'WPFAppxProtectedStoreE2E'
         $appxInvokeResult | Should -BeFalse -Because 'M2 must wire Test-KaanAppxProtected into Invoke-KaanTweak to block removing protected AppX packages'
@@ -1251,7 +1251,7 @@ $summary = [pscustomobject]@{
         $dryBkp = Save-KaanTweakBackup -TweakKeys @('WPFTweaksTelemetry') -BackupDir (Join-Path $TestDrive 'scen3_bkp') -DryRun
         $dryBkp.Success | Should -BeTrue
         $dryBkp.DryRun | Should -BeTrue
-        $global:sync.LoggedErrors.Count | Should -Be 0
+        (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue).LoggedErrors.Count | Should -Be 0
     }
 
     It 'Scenario 4 (Fresh-PC Offline + Dry-Run Live WPF Launch Flow): Isolated compiled KaanUtil.ps1 launches in PS 5.1 (STA) and PS 7+ with -Offline -DryRun, verifies banners, Tweaks Ready, WPFTab1BT disabled, 0 UIUnhandledErrors, and clean ForceClose exit' -Tag 'E2E', 'Tier4', 'F2', 'F3', 'F4' {

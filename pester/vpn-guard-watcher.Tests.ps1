@@ -10,8 +10,8 @@ BeforeAll {
     $script:repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
     $script:guardPath = Join-Path $script:repoRoot "functions\public\Register-KaanVpnGuard.ps1"
     . $script:guardPath
-    function Write-KaanUiLog { param($Level, $Component, $Message) }
-    function Set-KaanSecureDirectory { param([string]$Path, [string]$Component, [switch]$DryRun) }
+    function Write-KaanUiLog { param($Level, $Component, $Message) $null = $Level, $Component, $Message  }
+    function Set-KaanSecureDirectory { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')] param([string]$Path, [string]$Component, [switch]$DryRun) $null = $Path, $Component, $DryRun  }
 
     $guardAst = [System.Management.Automation.Language.Parser]::ParseFile($script:guardPath, [ref]$null, [ref]$null)
     $watcher = $guardAst.Find({ param($n)
@@ -25,7 +25,7 @@ BeforeAll {
     Set-Item -Path "function:script:Invoke-GuardTick" -Value $tick.Body.GetScriptBlock()
 
     function script:Test-VpnActive { $script:vpnUp }
-    function script:Write-GuardLog { param([string]$Message) }
+    function script:Write-GuardLog { param([string]$Message) $null = $Message  }
     function script:Set-ServiceState { param([string]$Status) $script:serviceObject = [pscustomobject]@{ Name = $script:svc; Status = $Status } }
 }
 

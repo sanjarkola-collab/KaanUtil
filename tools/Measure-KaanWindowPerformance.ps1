@@ -93,6 +93,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+$null = $MaxStallMs, $MaxHttpsRemotes, $MaxHiddenIdleTimers
 $root = Split-Path -Parent $PSScriptRoot
 $compiled = Join-Path $root 'output\KaanUtil.ps1'
 

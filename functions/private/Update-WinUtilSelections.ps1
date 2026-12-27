@@ -18,7 +18,7 @@
         entries.
     #>
 
-    $syncRef = if (Test-Path 'variable:sync') { $sync } elseif (Test-Path 'variable:global:sync') { $global:sync } else { $null }
+    $syncRef = if (Test-Path 'variable:sync') { $sync } elseif (Test-Path 'variable:global:sync') { (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue) } else { $null }
     $configs = if ($null -ne $syncRef -and ($syncRef -is [System.Collections.IDictionary])) {
         $syncRef['configs']
     } elseif ($null -ne $syncRef -and $null -ne $syncRef.PSObject.Properties['configs']) {
@@ -213,6 +213,8 @@ function Update-WinUtilSelections {
         live on the machine, and an import can switch one on but never off. -ReplaceLists
         replaces only the named lists and adds to the rest.
     #>
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '', Justification = 'Public API or test contract function name kept for backward compatibility.')]
     param(
         [Parameter(Mandatory, Position = 0)]
         [AllowEmptyCollection()]
@@ -227,7 +229,7 @@ function Update-WinUtilSelections {
         [switch]$SkipUnknown
     )
 
-    $sync = if (Test-Path 'variable:sync') { $sync } elseif (Test-Path 'variable:global:sync') { $global:sync } else { $null }
+    $sync = if (Test-Path 'variable:sync') { $sync } elseif (Test-Path 'variable:global:sync') { (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue) } else { $null }
     if ($null -eq $sync) { return }
 
     $listNames = @('selectedApps', 'selectedTweaks', 'selectedToggles', 'selectedFeatures', 'selectedAppx', 'selectedCrysisTweaks', 'selectedCrysisConfigs')

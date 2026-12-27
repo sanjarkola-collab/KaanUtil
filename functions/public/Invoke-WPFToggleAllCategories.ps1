@@ -11,6 +11,7 @@
             and expands or collapses their WrapPanels while updating the toggle button labels
     #>
 
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '', Justification = 'Public API or test contract function name kept for backward compatibility.')]
     param(
         [Parameter(Mandatory=$true)]
         [ValidateSet("Expand", "Collapse")]
@@ -24,8 +25,8 @@
         }
 
         $targetVisibility = if ($Action -eq "Expand") { [Windows.Visibility]::Visible } else { [Windows.Visibility]::Collapsed }
-        $targetPrefix = if ($Action -eq "Expand") { "-" } else { "+" }
-        $sourcePrefix = if ($Action -eq "Expand") { "+" } else { "-" }
+        $targetPrefix = if ($Action -eq "Expand") { [string][char]0x25BE } else { [string][char]0x25B8 }
+        $sourcePattern = if ($Action -eq "Expand") { '^[+\u25B8] ' } else { '^[-\u25BE] ' }
 
         # Iterate through all categories of the ItemsControl
         $categoryPanels = if (Get-Command -Name 'Get-WinUtilInstallCategoryPanel' -ErrorAction SilentlyContinue) {
@@ -47,9 +48,8 @@
 
                 # Update the label to show the correct state
                 $categoryLabel = $categoryContainer.Children[0]
-                if ($categoryLabel.Content -like "$sourcePrefix*") {
-                    $escapedSourcePrefix = [regex]::Escape($sourcePrefix)
-                    $categoryLabel.Content = $categoryLabel.Content -replace "^$escapedSourcePrefix ", "$targetPrefix "
+                if ([string]$categoryLabel.Content -match $sourcePattern) {
+                    $categoryLabel.Content = ([string]$categoryLabel.Content) -replace $sourcePattern, "$targetPrefix "
                 }
             }
         }

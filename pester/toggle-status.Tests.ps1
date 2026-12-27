@@ -166,8 +166,8 @@ Describe "Toggle states read ahead on a worker" {
     }
 
     It "waits while a tab is being built and asks again shortly, without starting the worker" {
-        function Invoke-WPFRunspace { param($ScriptBlock, $ArgumentList, $ParameterList) }
-        function Invoke-WinUtilWhenIdle { param([scriptblock]$Callback, $Argument, [int]$DelayMilliseconds) }
+        function Invoke-WPFRunspace { param($ScriptBlock, $ArgumentList, $ParameterList) $null = $ScriptBlock, $ArgumentList, $ParameterList  }
+        function Invoke-WinUtilWhenIdle { param([scriptblock]$Callback, $Argument, [int]$DelayMilliseconds) $null = $Callback, $Argument, $DelayMilliseconds  }
         Mock Invoke-WPFRunspace { }
         Mock Invoke-WinUtilWhenIdle { }
         $sync.TabBuildState = @{ Install = 'Building' }
@@ -180,8 +180,8 @@ Describe "Toggle states read ahead on a worker" {
     }
 
     It "stops asking after 40 waits instead of polling for as long as a build lasts" {
-        function Invoke-WPFRunspace { param($ScriptBlock, $ArgumentList, $ParameterList) }
-        function Invoke-WinUtilWhenIdle { param([scriptblock]$Callback, $Argument, [int]$DelayMilliseconds) }
+        function Invoke-WPFRunspace { param($ScriptBlock, $ArgumentList, $ParameterList) $null = $ScriptBlock, $ArgumentList, $ParameterList  }
+        function Invoke-WinUtilWhenIdle { param([scriptblock]$Callback, $Argument, [int]$DelayMilliseconds) $null = $Callback, $Argument, $DelayMilliseconds  }
         Mock Invoke-WPFRunspace { }
         Mock Invoke-WinUtilWhenIdle { }
         $sync.TabBuildState = @{ Install = 'Building' }
@@ -194,7 +194,7 @@ Describe "Toggle states read ahead on a worker" {
     }
 
     It "starts once no tab is building, only once, and not at all when the Tweaks tab exists" {
-        function Invoke-WPFRunspace { param($ScriptBlock, $ArgumentList, $ParameterList) }
+        function Invoke-WPFRunspace { param($ScriptBlock, $ArgumentList, $ParameterList) $null = $ScriptBlock, $ArgumentList, $ParameterList  }
         Mock Invoke-WPFRunspace { }
         $sync.TabBuildState = @{ Install = 'Ready' }
 
@@ -210,7 +210,7 @@ Describe "Toggle states read ahead on a worker" {
 
     It "hands only the toggles to the worker, which publishes states read past the cache" {
         $script:captured = $null
-        function Invoke-WPFRunspace { param($ScriptBlock, $ArgumentList, $ParameterList) }
+        function Invoke-WPFRunspace { param($ScriptBlock, $ArgumentList, $ParameterList) $null = $ScriptBlock, $ArgumentList, $ParameterList  }
         Mock Invoke-WPFRunspace { $script:captured = @{ ScriptBlock = $ScriptBlock; ParameterList = $ParameterList } }
         Start-WinUtilToggleStatusPrefetch
 

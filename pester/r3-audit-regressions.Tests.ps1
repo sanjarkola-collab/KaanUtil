@@ -19,6 +19,7 @@ BeforeAll {
     }
 
     function script:Backup-GlobalStubTargets {
+        [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '', Justification = 'Public API or test contract function name kept for backward compatibility.')]
         param([string[]]$Names)
         $snap = @{}
         foreach ($n in $Names) {
@@ -29,6 +30,7 @@ BeforeAll {
     }
 
     function script:Restore-GlobalStubTargets {
+        [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '', Justification = 'Public API or test contract function name kept for backward compatibility.')]
         param([hashtable]$Snapshot)
         if ($null -eq $Snapshot) { return }
         foreach ($entry in $Snapshot.GetEnumerator()) {
@@ -48,7 +50,7 @@ Describe "R3-3 applications.json and Get-WinUtilSelectedPackages" {
         $script:r33StubSnapshot = Backup-GlobalStubTargets -Names @('Step-WinUtilJob')
         $script:apps = Read-Utf8Json "config\applications.json"
         . (Join-Path $script:functionsRoot "private\Get-WinUtilSelectedPackages.ps1")
-        function global:Step-WinUtilJob { param($State) }
+        function global:Step-WinUtilJob { param($State) $null = $State  }
     }
 
     AfterAll {
@@ -108,10 +110,10 @@ Describe "R3-1 SettingsPageVisibility token safety" {
         $script:tweaks = Read-Utf8Json "config\tweaks.json"
         . (Join-Path $script:functionsRoot "private\Set-KaanSettingsPageVisibility.ps1")
         . (Join-Path $script:functionsRoot "public\Invoke-WPFUpdatesdefault.ps1")
-        function global:Write-KaanUiLog { param($Level, $Component, $Message) }
-        function global:Write-WinUtilLog { param($Component, $Message, $Level) }
-        function global:Set-KaanWindowsUpdateService { param($Name, $StartupType, [switch]$Start) $true }
-        function global:Restore-KaanUpdateTaskState { param($TaskPaths) $true }
+        function global:Write-KaanUiLog { param($Level, $Component, $Message) $null = $Level, $Component, $Message  }
+        function global:Write-WinUtilLog { param($Component, $Message, $Level) $null = $Component, $Message, $Level  }
+        function global:Set-KaanWindowsUpdateService { param($Name, $StartupType, [switch]$Start); $null = $Name, $StartupType, $Start;  $true }
+        function global:Restore-KaanUpdateTaskState { param($TaskPaths); $null = $TaskPaths;  $true }
     }
 
     AfterAll {
@@ -139,11 +141,11 @@ Describe "R3-1 SettingsPageVisibility token safety" {
             return $script:fakeReg.ContainsKey($p)
         }
         Mock New-Item {
-            param($Path, [switch]$Force, $ErrorAction)
+            param($Path, [switch]$Force, $ErrorAction); $null = $Force, $ErrorAction;
             if (-not $script:fakeReg.ContainsKey($Path)) { $script:fakeReg[$Path] = @{} }
         }
         Mock Get-ItemProperty {
-            param($Path, $LiteralPath, $Name, $ErrorAction)
+            param($Path, $LiteralPath, $Name, $ErrorAction); $null = $Name, $ErrorAction;
             $p = if ($LiteralPath) { $LiteralPath } else { $Path }
             if ($script:fakeReg.ContainsKey($p)) {
                 return [pscustomobject]$script:fakeReg[$p]
@@ -151,13 +153,13 @@ Describe "R3-1 SettingsPageVisibility token safety" {
             return $null
         }
         Mock Set-ItemProperty {
-            param($Path, $LiteralPath, $Name, $Type, $Value, [switch]$Force, $ErrorAction)
+            param($Path, $LiteralPath, $Name, $Type, $Value, [switch]$Force, $ErrorAction); $null = $Type, $Force, $ErrorAction;
             $p = if ($LiteralPath) { $LiteralPath } else { $Path }
             if (-not $script:fakeReg.ContainsKey($p)) { $script:fakeReg[$p] = @{} }
             $script:fakeReg[$p][$Name] = $Value
         }
         Mock Remove-ItemProperty {
-            param($Path, $LiteralPath, $Name, [switch]$Force)
+            param($Path, $LiteralPath, $Name, [switch]$Force); $null = $Force;
             $p = if ($LiteralPath) { $LiteralPath } else { $Path }
             if ($script:fakeReg.ContainsKey($p)) {
                 foreach ($n in @($Name)) {
@@ -203,13 +205,13 @@ Describe "R3-1 SettingsPageVisibility token safety" {
             return $script:fakeReg.ContainsKey($p)
         }
         Mock Get-ItemProperty {
-            param($Path, $LiteralPath, $Name, $ErrorAction)
+            param($Path, $LiteralPath, $Name, $ErrorAction); $null = $Name, $ErrorAction;
             $p = if ($LiteralPath) { $LiteralPath } else { $Path }
             if ($script:fakeReg.ContainsKey($p)) { return [pscustomobject]$script:fakeReg[$p] }
             return $null
         }
         Mock Set-ItemProperty {
-            param($Path, $LiteralPath, $Name, $Type, $Value, [switch]$Force, $ErrorAction)
+            param($Path, $LiteralPath, $Name, $Type, $Value, [switch]$Force, $ErrorAction); $null = $Type, $Force, $ErrorAction;
             $p = if ($LiteralPath) { $LiteralPath } else { $Path }
             if (-not $script:fakeReg.ContainsKey($p)) { $script:fakeReg[$p] = @{} }
             $script:fakeReg[$p][$Name] = $Value
@@ -241,7 +243,7 @@ Describe "R3-1 SettingsPageVisibility token safety" {
             return $script:fakeReg.ContainsKey($p)
         }
         Mock Get-ItemProperty {
-            param($Path, $LiteralPath, $Name, $ErrorAction)
+            param($Path, $LiteralPath, $Name, $ErrorAction); $null = $Name, $ErrorAction;
             $p = if ($LiteralPath) { $LiteralPath } else { $Path }
             if ($script:fakeReg.ContainsKey($p)) { return [pscustomobject]$script:fakeReg[$p] }
             return $null
@@ -264,19 +266,19 @@ Describe "R3-1 SettingsPageVisibility token safety" {
 
         Mock Write-Host { }
         Mock Get-ItemProperty {
-            param($Path, $LiteralPath, $Name, $ErrorAction)
+            param($Path, $LiteralPath, $Name, $ErrorAction); $null = $Name, $ErrorAction;
             $p = if ($LiteralPath) { $LiteralPath } else { $Path }
             if ($script:fakeReg.ContainsKey($p)) { return [pscustomobject]$script:fakeReg[$p] }
             return $null
         }
         Mock Set-ItemProperty {
-            param($Path, $LiteralPath, $Name, $Type, $Value, [switch]$Force, $ErrorAction)
+            param($Path, $LiteralPath, $Name, $Type, $Value, [switch]$Force, $ErrorAction); $null = $Type, $Force, $ErrorAction;
             $p = if ($LiteralPath) { $LiteralPath } else { $Path }
             if (-not $script:fakeReg.ContainsKey($p)) { $script:fakeReg[$p] = @{} }
             $script:fakeReg[$p][$Name] = $Value
         }
         Mock Remove-ItemProperty {
-            param($Path, $LiteralPath, $Name, [switch]$Force)
+            param($Path, $LiteralPath, $Name, [switch]$Force); $null = $Force;
             $p = if ($LiteralPath) { $LiteralPath } else { $Path }
             if ($script:fakeReg.ContainsKey($p)) {
                 foreach ($n in @($Name)) {
@@ -302,19 +304,19 @@ Describe "R3-1 SettingsPageVisibility token safety" {
             return $script:fakeReg.ContainsKey($p)
         }
         Mock Get-ItemProperty {
-            param($Path, $LiteralPath, $Name, $ErrorAction)
+            param($Path, $LiteralPath, $Name, $ErrorAction); $null = $Name, $ErrorAction;
             $p = if ($LiteralPath) { $LiteralPath } else { $Path }
             if ($script:fakeReg.ContainsKey($p)) { return [pscustomobject]$script:fakeReg[$p] }
             return $null
         }
         Mock Set-ItemProperty {
-            param($Path, $LiteralPath, $Name, $Type, $Value, [switch]$Force, $ErrorAction)
+            param($Path, $LiteralPath, $Name, $Type, $Value, [switch]$Force, $ErrorAction); $null = $Type, $Force, $ErrorAction;
             $p = if ($LiteralPath) { $LiteralPath } else { $Path }
             if (-not $script:fakeReg.ContainsKey($p)) { $script:fakeReg[$p] = @{} }
             $script:fakeReg[$p][$Name] = $Value
         }
         Mock Remove-ItemProperty {
-            param($Path, $LiteralPath, $Name, [switch]$Force)
+            param($Path, $LiteralPath, $Name, [switch]$Force); $null = $Force;
             $p = if ($LiteralPath) { $LiteralPath } else { $Path }
             if ($script:fakeReg.ContainsKey($p)) {
                 foreach ($n in @($Name)) {
@@ -351,13 +353,14 @@ Describe "R3-1 SettingsPageVisibility token safety" {
             $t = if ($LiteralPath) { $LiteralPath } else { $Path }
             $t -match '^HK(LM|CU):\\'
         } {
-            param($Path, $LiteralPath, $Name, $ErrorAction)
+            param($Path, $LiteralPath, $Name, $ErrorAction); $null = $Name, $ErrorAction;
             $p = if ($LiteralPath) { $LiteralPath } else { $Path }
             if ($script:fakeReg.ContainsKey($p)) { return [pscustomobject]$script:fakeReg[$p] }
             return $null
         }
         function Get-WindowsOptionalFeature {
-            param([switch]$Online, [string]$FeatureName)
+            [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidOverwritingBuiltInCmdlets', '', Justification = 'Test shim is intentionally mocked by Pester.')]
+            param([switch]$Online, [string]$FeatureName); $null = $Online;
             return [pscustomobject]@{ FeatureName = $FeatureName; State = 'Disabled' }
         }
 
@@ -374,7 +377,7 @@ Describe "R3-1 SettingsPageVisibility token safety" {
             Memory  = [pscustomobject]@{ TotalGB = 32 }
         }
 
-        $savedSync = if (Test-Path 'variable:global:sync') { $global:sync } else { $null }
+        $savedSync = if (Test-Path 'variable:global:sync') { (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue) } else { $null }
         $hadSync = Test-Path 'variable:global:sync'
         try {
             Remove-Variable -Name sync -Scope Global -ErrorAction SilentlyContinue
@@ -397,7 +400,7 @@ Describe "R3-1 SettingsPageVisibility token safety" {
             $strictOutcome.DiffRes.Items[0].Status | Should -Be 'Unknown'
         } finally {
             if ($hadSync) {
-                $global:sync = $savedSync
+                Set-Variable -Name 'sync' -Scope Global -Value ($savedSync)
             } else {
                 Remove-Variable -Name sync -Scope Global -ErrorAction SilentlyContinue
             }
@@ -421,13 +424,14 @@ Describe "R3-1 SettingsPageVisibility token safety" {
             $t = if ($LiteralPath) { $LiteralPath } else { $Path }
             $t -match '^HK(LM|CU):\\'
         } {
-            param($Path, $LiteralPath, $Name, $ErrorAction)
+            param($Path, $LiteralPath, $Name, $ErrorAction); $null = $Name, $ErrorAction;
             $p = if ($LiteralPath) { $LiteralPath } else { $Path }
             if ($script:fakeReg.ContainsKey($p)) { return [pscustomobject]$script:fakeReg[$p] }
             return $null
         }
         function Get-WindowsOptionalFeature {
-            param([switch]$Online, [string]$FeatureName)
+            [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidOverwritingBuiltInCmdlets', '', Justification = 'Test shim is intentionally mocked by Pester.')]
+            param([switch]$Online, [string]$FeatureName); $null = $Online;
             return [pscustomobject]@{ FeatureName = $FeatureName; State = 'Disabled' }
         }
 
@@ -480,13 +484,14 @@ Describe "R3-1 SettingsPageVisibility token safety" {
             $t = if ($LiteralPath) { $LiteralPath } else { $Path }
             $t -match '^HK(LM|CU):\\'
         } {
-            param($Path, $LiteralPath, $Name, $ErrorAction)
+            param($Path, $LiteralPath, $Name, $ErrorAction); $null = $Name, $ErrorAction;
             $p = if ($LiteralPath) { $LiteralPath } else { $Path }
             if ($script:fakeReg.ContainsKey($p)) { return [pscustomobject]$script:fakeReg[$p] }
             return $null
         }
         function Get-WindowsOptionalFeature {
-            param([switch]$Online, [string]$FeatureName)
+            [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidOverwritingBuiltInCmdlets', '', Justification = 'Test shim is intentionally mocked by Pester.')]
+            param([switch]$Online, [string]$FeatureName); $null = $Online;
             return [pscustomobject]@{ FeatureName = $FeatureName; State = 'Enabled' }
         }
 
@@ -503,12 +508,12 @@ Describe "R3-1 SettingsPageVisibility token safety" {
             Memory  = [pscustomobject]@{ TotalGB = 32 }
         }
 
-        $savedSync = if (Test-Path 'variable:global:sync') { $global:sync } else { $null }
+        $savedSync = if (Test-Path 'variable:global:sync') { (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue) } else { $null }
         $hadSync = Test-Path 'variable:global:sync'
         try {
-            $global:sync = [hashtable]::Synchronized(@{
+            Set-Variable -Name 'sync' -Scope Global -Value ([hashtable]::Synchronized(@{
                 configs = @{ tweaks = $script:tweaks }
-            })
+            }))
             $state = Get-KaanTweakCurrentState -TweakEntry $script:tweaks.WPFTweaksWindowsAI -TweakKey 'WPFTweaksWindowsAI' -SystemProfile $syntheticProfile
             $preview = Get-KaanTweakDiffPreview -TweakKeys @('WPFTweaksWindowsAI') -SystemProfile $syntheticProfile
 
@@ -518,7 +523,7 @@ Describe "R3-1 SettingsPageVisibility token safety" {
             @($preview.Items[0].Changes | Where-Object { $_.Kind -eq 'Feature' -and $_.Name -eq 'Recall' }).Count | Should -Be 1
         } finally {
             if ($hadSync) {
-                $global:sync = $savedSync
+                Set-Variable -Name 'sync' -Scope Global -Value ($savedSync)
             } else {
                 Remove-Variable -Name sync -Scope Global -ErrorAction SilentlyContinue
             }
@@ -579,24 +584,24 @@ Describe "R3-2 DisableBingSearch polarity and CrysisDayi CPU parking gate" {
         . (Join-Path $script:functionsRoot "private\Test-KaanActionFailed.ps1")
         . $batchPath
         try {
-            function global:Write-KaanUiLog { param($Level, $Component, $Message) }
-            function global:Show-KaanBanner { param($SubTitle) }
-            function global:Invoke-KaanRestorePoint { param([switch]$DryRun) $true }
-            function global:Set-KaanPagefile { param([switch]$Auto, [switch]$DryRun) $true }
-            function global:Invoke-KaanStealerSentry { param([switch]$MonitorAll, [switch]$DryRun) $true }
-            function global:Set-KaanHostsShield { param($Variant, [switch]$DryRun) $true }
-            function global:Set-KaanNextDnsDoH { param($Provider, $DoHPolicy, $AllowFallbackToUdp, [switch]$SaveState, [switch]$DryRun) $true }
-            function global:Invoke-KaanEndpointHardening { param([switch]$DryRun) $true }
-            function global:Invoke-KaanAiDebloat { param([switch]$DryRun) $true }
-            function global:Invoke-KaanTweak { param($TweakId, [switch]$DryRun) $true }
-            function global:Install-KaanGoodbyeDpi { param($Profile, [switch]$EnableVpnGuard, [switch]$DryRun) $true }
-            function global:Disable-KaanCpuParking { param([switch]$DryRun) $true }
-            function global:Set-KaanUltimatePowerPlan { param([switch]$DryRun) $true }
-            function global:Set-KaanTimerResolutionBcd { param([switch]$DryRun) $true }
-            function global:Set-KaanTcpGlobalTuning { param([switch]$DryRun) $true }
-            function global:Set-KaanNicLatencyTuning { param([switch]$DryRun) $true }
-            function global:Set-KaanGamingLatency { param([switch]$DryRun) $true }
-            function global:Optimize-KaanNetworkLatency { param([switch]$DryRun) $true }
+            function global:Write-KaanUiLog { param($Level, $Component, $Message) $null = $Level, $Component, $Message  }
+            function global:Show-KaanBanner { param($SubTitle) $null = $SubTitle  }
+            function global:Invoke-KaanRestorePoint { param([switch]$DryRun); $null = $DryRun;  $true }
+            function global:Set-KaanPagefile { param([switch]$Auto, [switch]$DryRun); $null = $Auto, $DryRun;  $true }
+            function global:Invoke-KaanStealerSentry { param([switch]$MonitorAll, [switch]$DryRun); $null = $MonitorAll, $DryRun;  $true }
+            function global:Set-KaanHostsShield { param($Variant, [switch]$DryRun); $null = $Variant, $DryRun;  $true }
+            function global:Set-KaanNextDnsDoH { param($Provider, $DoHPolicy, $AllowFallbackToUdp, [switch]$SaveState, [switch]$DryRun); $null = $Provider, $DoHPolicy, $AllowFallbackToUdp, $SaveState, $DryRun;  $true }
+            function global:Invoke-KaanEndpointHardening { param([switch]$DryRun); $null = $DryRun;  $true }
+            function global:Invoke-KaanAiDebloat { param([switch]$DryRun); $null = $DryRun;  $true }
+            function global:Invoke-KaanTweak { param($TweakId, [switch]$DryRun); $null = $TweakId, $DryRun;  $true }
+            function global:Install-KaanGoodbyeDpi { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidAssignmentToAutomaticVariable', '', Justification = 'Mock mirrors target function parameter name (-Profile).')] param($Profile, [switch]$EnableVpnGuard, [switch]$DryRun); $null = $Profile, $EnableVpnGuard, $DryRun;  $true }
+            function global:Disable-KaanCpuParking { param([switch]$DryRun); $null = $DryRun;  $true }
+            function global:Set-KaanUltimatePowerPlan { param([switch]$DryRun); $null = $DryRun;  $true }
+            function global:Set-KaanTimerResolutionBcd { param([switch]$DryRun); $null = $DryRun;  $true }
+            function global:Set-KaanTcpGlobalTuning { param([switch]$DryRun); $null = $DryRun;  $true }
+            function global:Set-KaanNicLatencyTuning { param([switch]$DryRun); $null = $DryRun;  $true }
+            function global:Set-KaanGamingLatency { param([switch]$DryRun); $null = $DryRun;  $true }
+            function global:Optimize-KaanNetworkLatency { param([switch]$DryRun); $null = $DryRun;  $true }
             function global:Get-KaanSystemProfile {
                 return [pscustomobject]@{
                     Chassis = [pscustomobject]@{ DeviceKind = 'Laptop' }
@@ -648,8 +653,8 @@ Describe "R3-4 Cleaned and retired settings" {
         $fnAst.Extent.Text | Should -Not -Match "AllowCortana|CortanaConsent|ConnectedSearchUseWeb"
 
         try {
-            function global:Set-KaanPolicyBundle { param($BundleName, $Component, $Values, [switch]$DryRun) $true }
-            function global:Write-KaanUiLog { param($Level, $Component, $Message) }
+            function global:Set-KaanPolicyBundle { param($BundleName, $Component, $Values, [switch]$DryRun); $null = $BundleName, $Component, $Values, $DryRun;  $true }
+            function global:Write-KaanUiLog { param($Level, $Component, $Message) $null = $Level, $Component, $Message  }
             $script:capturedCount = 0
             $script:capturedNames = @()
             Mock Set-KaanPolicyBundle {

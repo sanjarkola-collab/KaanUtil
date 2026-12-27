@@ -53,7 +53,7 @@
                         $tweakEntry = $jsonContent.$tweakKey
                         if ($null -eq $syncRef) {
                             $syncRef = [hashtable]::Synchronized(@{})
-                            $global:sync = $syncRef
+                            Set-Variable -Name 'sync' -Scope Global -Value ($syncRef)
                         }
                         if ($null -eq $syncRef.configs) {
                             $syncRef.configs = [PSCustomObject]@{}

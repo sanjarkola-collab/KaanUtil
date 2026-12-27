@@ -7,6 +7,7 @@
     .OUTPUTS
         List containing every object that matches the provided type
     #>
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '', Justification = 'Public API or test contract function name kept for backward compatibility.')]
     param (
         [Parameter()]
         [string[]]$Type

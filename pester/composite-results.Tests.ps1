@@ -10,26 +10,26 @@ BeforeAll {
     . (Join-Path $script:repoRoot "functions\public\Optimize-KaanNetworkLatency.ps1")
     . (Join-Path $script:repoRoot "functions\public\Set-KaanGamingLatency.ps1")
 
-    function Write-KaanUiLog { param($Level, $Component, $Message) }
-    function Set-KaanNicLatencyTuning { param([switch]$Undo, [switch]$DryRun, $StatePath) $true }
-    function Set-KaanTcpGlobalTuning { param([switch]$Undo, [switch]$DryRun, $StatePath) $true }
-    function Set-KaanTcpCongestionProvider { param([switch]$Undo, [switch]$DryRun) $true }
-    function Set-KaanTimerResolutionBcd { param([switch]$DryRun) $true }
-    function Set-KaanNextDnsDoH { param($Provider, $ProfileId, $DoHPolicy, $AllowFallbackToUdp, [switch]$SaveState, [switch]$DryRun) $true }
-    function Set-KaanHostsShield { param($Variant, [switch]$Undo, [switch]$DryRun) $true }
-    function Invoke-KaanEndpointHardening { param([switch]$DryRun) $true }
-    function Invoke-KaanAiDebloat { param([switch]$DryRun) $true }
-    function Invoke-KaanTweak { param($TweakId, [switch]$DryRun) $true }
-    function Install-KaanGoodbyeDpi { param($Profile, [switch]$EnableVpnGuard, [switch]$DryRun) $true }
-    function Disable-KaanCpuParking { param([switch]$DryRun) $true }
-    function Set-KaanUltimatePowerPlan { param([switch]$Undo, [switch]$DryRun) $true }
-    function Set-KaanPolicyBundle { param($BundleName, $Values, $Component, [switch]$DryRun) $true }
-    function Set-KaanMmcssTuning { param([switch]$Undo, [switch]$DryRun) $true }
+    function Write-KaanUiLog { param($Level, $Component, $Message) $null = $Level, $Component, $Message  }
+    function Set-KaanNicLatencyTuning { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')] param([switch]$Undo, [switch]$DryRun, $StatePath); $null = $Undo, $DryRun, $StatePath;  $true }
+    function Set-KaanTcpGlobalTuning { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')] param([switch]$Undo, [switch]$DryRun, $StatePath); $null = $Undo, $DryRun, $StatePath;  $true }
+    function Set-KaanTcpCongestionProvider { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')] param([switch]$Undo, [switch]$DryRun); $null = $Undo, $DryRun;  $true }
+    function Set-KaanTimerResolutionBcd { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')] param([switch]$DryRun); $null = $DryRun;  $true }
+    function Set-KaanNextDnsDoH { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')] param($Provider, $ProfileId, $DoHPolicy, $AllowFallbackToUdp, [switch]$SaveState, [switch]$DryRun); $null = $Provider, $ProfileId, $DoHPolicy, $AllowFallbackToUdp, $SaveState, $DryRun;  $true }
+    function Set-KaanHostsShield { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')] param($Variant, [switch]$Undo, [switch]$DryRun); $null = $Variant, $Undo, $DryRun;  $true }
+    function Invoke-KaanEndpointHardening { param([switch]$DryRun); $null = $DryRun;  $true }
+    function Invoke-KaanAiDebloat { param([switch]$DryRun); $null = $DryRun;  $true }
+    function Invoke-KaanTweak { param($TweakId, [switch]$DryRun); $null = $TweakId, $DryRun;  $true }
+    function Install-KaanGoodbyeDpi { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidAssignmentToAutomaticVariable', '', Justification = 'Mock mirrors target function parameter name (-Profile).')] param($Profile, [switch]$EnableVpnGuard, [switch]$DryRun); $null = $Profile, $EnableVpnGuard, $DryRun;  $true }
+    function Disable-KaanCpuParking { param([switch]$DryRun); $null = $DryRun;  $true }
+    function Set-KaanUltimatePowerPlan { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')] param([switch]$Undo, [switch]$DryRun); $null = $Undo, $DryRun;  $true }
+    function Set-KaanPolicyBundle { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')] param($BundleName, $Values, $Component, [switch]$DryRun); $null = $BundleName, $Values, $Component, $DryRun;  $true }
+    function Set-KaanMmcssTuning { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')] param([switch]$Undo, [switch]$DryRun); $null = $Undo, $DryRun;  $true }
 }
 
 Describe "Invoke-KaanCrysisDayiBatch" {
     BeforeEach {
-        $global:sync = [hashtable]::Synchronized(@{ DryRun = $false })
+        Set-Variable -Name 'sync' -Scope Global -Value ([hashtable]::Synchronized(@{ DryRun = $false }))
         Mock Write-Host { }
         Mock Write-KaanUiLog { }
     }
@@ -54,11 +54,11 @@ Describe "Invoke-KaanCrysisDayiBatch" {
 
 Describe "Optimize-KaanNetworkLatency" {
     BeforeEach {
-        $global:sync = [hashtable]::Synchronized(@{ DryRun = $false })
+        Set-Variable -Name 'sync' -Scope Global -Value ([hashtable]::Synchronized(@{ DryRun = $false }))
         Mock Get-NetAdapter { }
         Mock New-Object {
             $ping = [pscustomobject]@{}
-            $ping | Add-Member -MemberType ScriptMethod -Name Send -Value { param($HostName, $Timeout) [pscustomobject]@{ Status = 'Success'; RoundtripTime = 12 } }
+            $ping | Add-Member -MemberType ScriptMethod -Name Send -Value { param($HostName, $Timeout); $null = $HostName, $Timeout;  [pscustomobject]@{ Status = 'Success'; RoundtripTime = 12 } }
             $ping
         } -ParameterFilter { $TypeName -like '*Ping' }
     }
@@ -84,7 +84,7 @@ Describe "Optimize-KaanNetworkLatency" {
 }
 
 Describe "Set-KaanGamingLatency" {
-    BeforeEach { $global:sync = [hashtable]::Synchronized(@{ DryRun = $false }) }
+    BeforeEach { Set-Variable -Name 'sync' -Scope Global -Value ([hashtable]::Synchronized(@{ DryRun = $false })) }
     AfterEach { Remove-Variable -Name sync -Scope Global -ErrorAction SilentlyContinue }
 
     It "fails when its TCP or NIC sub-step fails" -TestCases @(

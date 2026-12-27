@@ -6,15 +6,18 @@ BeforeAll {
     $script:repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 
     function Get-WindowsCapability {
-        param($Name, [switch]$Online)
+        [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidOverwritingBuiltInCmdlets', '', Justification = 'Test shim is intentionally mocked by Pester.')]
+        param($Name, [switch]$Online); $null = $Name, $Online;
         [pscustomobject]@{ State = "Installed" }
     }
     function Add-WindowsCapability {
-        param($Name, [switch]$Online)
+        [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidOverwritingBuiltInCmdlets', '', Justification = 'Test shim is intentionally mocked by Pester.')]
+        param($Name, [switch]$Online) $null = $Name, $Online
     }
     function Get-NetFirewallRule {
         [CmdletBinding()]
-        param($Name)
+        [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidOverwritingBuiltInCmdlets', '', Justification = 'Test shim is intentionally mocked by Pester.')]
+        param($Name); $null = $Name;
         if ($script:firewallRuleMissing) {
             Write-Error -Message "No matching firewall rule was found." -Category ObjectNotFound
             return
@@ -22,19 +25,29 @@ BeforeAll {
         [pscustomobject]@{ Enabled = $true }
     }
     function New-NetFirewallRule {
-        param($Name, $DisplayName, $Enabled, $Direction, $Protocol, $Action, $LocalPort)
+        [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidOverwritingBuiltInCmdlets', '', Justification = 'Test shim is intentionally mocked by Pester.')]
+        [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')]
+        param($Name, $DisplayName, $Enabled, $Direction, $Protocol, $Action, $LocalPort) $null = $Name, $DisplayName, $Enabled, $Direction, $Protocol, $Action, $LocalPort
     }
     function Set-NetFirewallRule {
-        param($Name, $Enabled)
+        [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidOverwritingBuiltInCmdlets', '', Justification = 'Test shim is intentionally mocked by Pester.')]
+        [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')]
+        param($Name, $Enabled) $null = $Name, $Enabled
     }
     function Set-Service {
-        param($Name, $StartupType)
+        [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidOverwritingBuiltInCmdlets', '', Justification = 'Test shim is intentionally mocked by Pester.')]
+        [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')]
+        param($Name, $StartupType) $null = $Name, $StartupType
     }
     function Start-Service {
-        param($Name)
+        [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidOverwritingBuiltInCmdlets', '', Justification = 'Test shim is intentionally mocked by Pester.')]
+        [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')]
+        param($Name) $null = $Name
     }
     function Restart-Service {
-        param($Name, [switch]$Force)
+        [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidOverwritingBuiltInCmdlets', '', Justification = 'Test shim is intentionally mocked by Pester.')]
+        [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')]
+        param($Name, [switch]$Force) $null = $Name, $Force
     }
 
     . (Join-Path $script:repoRoot "functions\private\Invoke-WinUtilSSHServer.ps1")

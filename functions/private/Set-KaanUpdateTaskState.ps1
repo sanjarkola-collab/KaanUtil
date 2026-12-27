@@ -23,6 +23,7 @@ function Save-KaanUpdateTaskState {
         [bool]
     #>
     [CmdletBinding()]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseOutputTypeCorrectly', '', Justification = 'Return type includes dynamic/nullable/composite PowerShell values.')]
     param(
         [Parameter(Mandatory = $true)]
         [string[]]$TaskPaths,
@@ -95,6 +96,7 @@ function Restore-KaanUpdateTaskState {
         [bool]
     #>
     [CmdletBinding()]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseOutputTypeCorrectly', '', Justification = 'Return type includes dynamic/nullable/composite PowerShell values.')]
     param(
         [Parameter(Mandatory = $true)]
         [string[]]$TaskPaths,
@@ -188,6 +190,7 @@ function Set-KaanUpdateTaskState {
         [bool] $true if the operation succeeded, $false otherwise.
     #>
     [CmdletBinding()]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')]
     param(
         [Parameter(Position = 0)]
         [string[]]$TaskPaths = @(

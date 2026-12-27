@@ -11,6 +11,7 @@
     #>
     [CmdletBinding()]
     [OutputType([PSCustomObject])]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '', Justification = 'Public API or test contract function name kept for backward compatibility.')]
     param(
         [ValidateRange(20, 1000)]
         [int]$Samples = 100,

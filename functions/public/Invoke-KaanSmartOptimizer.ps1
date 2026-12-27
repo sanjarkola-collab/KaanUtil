@@ -206,15 +206,14 @@
 
     # Kural A: Genel Temel Guvenlik & Yanit Suresi
     $analysis.RecommendedTweaks.Add("WPFTweaksAsrTier1")
-    $analysis.RecommendedTweaks.Add("WPFTweaksWin32PrioritySeparation")
-    $analysis.RecommendedTweaks.Add("WPFTweaksMmcssResponsiveness")
+    $analysis.RecommendedTweaks.Add("WPFTweaksMmcssGameTuning")
     $analysis.OptimizationReasons.Add("ASR Tier 1: Kimlik hirsizligi ve fidye yazilimi kurallari etkin.")
     if ($analysis.PartOfDomain) {
         $analysis.OptimizationReasons.Add("Etki Alani (Domain) algilandi: Kurumsal GPO ilkeleriyle cakismamasi icin LSA RunAsPPL manuel onayda birakildi.")
     } else {
         $analysis.OptimizationReasons.Add("LSA PPL (WPFTweaksLsaProtection): Uyumsuz 3. parti AV/EDR surucusu olmadigindan emin olundugunda ayri uygulanabilir.")
     }
-    $analysis.OptimizationReasons.Add("Win32PrioritySeparation (0x26): Oyun ve on plan tepkiselligi artisi.")
+    $analysis.OptimizationReasons.Add("MMCSS Games Profili: Oyun ve on plan tepkiselligi artisi.")
 
     # Kural B: GPU Topolojisi
     if ($analysis.GpuVendors -contains "NVIDIA" -or $analysis.GpuVendors -contains "AMD") {
@@ -228,27 +227,25 @@
     $analysis.OptimizationReasons.Add("MSI Mode: GPU ve ag denetleyicisi kesme gecikmelerini optimize eder.")
 
     # Kural D: CPU Cekirdek Parki & Guc Profili
-    if ($analysis.IsNonHtHybrid) {
-        $analysis.OptimizationReasons.Add("HT'siz Intel Hibrit/E-Core CPU (or. N100-N305 / non-HT Core Ultra) algilandi: Termal ve cekirdek zamanlama dengesi icin CpuParking/PowerThrottling atlandi.")
+        if ($analysis.IsNonHtHybrid) {
+        $analysis.OptimizationReasons.Add("HT'siz Intel Hibrit/E-Core CPU (or. N100-N305 / non-HT Core Ultra) algilandi: Termal ve cekirdek zamanlama dengesi icin CpuParking atlandi.")
     } elseif ($analysis.IsHybridCpu) {
-        $analysis.OptimizationReasons.Add("Hibrit CPU (P/E cekirdek) algilandi: Thread Director ve ECOQoS zamanlamasini korumak icin WPFTweaksPowerThrottling ve WPFTweaksDisableCpuParking atlandi.")
+        $analysis.OptimizationReasons.Add("Hibrit CPU (P/E cekirdek) algilandi: Thread Director ve ECOQoS zamanlamasini korumak icin WPFTweaksDisableCpuParking atlandi.")
     } elseif ($analysis.IsAmdVcache) {
         if ($analysis.IsAmdX3dDualCcd) {
             $vcacheNote = if ($analysis.HasAmd3dVCacheDriver) { "amd3dvcache surucusu aktif" } else { "amd3dvcache yonga seti surucusu onerilir" }
-            $analysis.OptimizationReasons.Add("Cift CCD AMD 3D V-Cache ($($analysis.CpuCores) cekirdek) algilandi ($vcacheNote): CCD park etmeyi korumak icin Balanced guc plani ve Xbox Game Bar korunuyor; CpuParking/PowerThrottling atlandi.")
+            $analysis.OptimizationReasons.Add("Cift CCD AMD 3D V-Cache ($($analysis.CpuCores) cekirdek) algilandi ($vcacheNote): CCD park etmeyi korumak icin Balanced guc plani ve Xbox Game Bar korunuyor; CpuParking atlandi.")
         } elseif (-not $analysis.IsLaptop) {
             $analysis.RecommendedTweaks.Add("WPFTweaksDisableCpuParking")
-            $analysis.RecommendedTweaks.Add("WPFTweaksPowerThrottling")
             $analysis.OptimizationReasons.Add("Tek CCD AMD 3D V-Cache (X3D) algilandi: CCD0 V-Cache yerlesimi ve cekirdek zamanlama dengesi korunuyor.")
         } else {
             $analysis.OptimizationReasons.Add("Mobil AMD 3D V-Cache algilandi: Pil sagligi ve sicaklik korumasi icin guc profili zorlanmadi.")
         }
     } elseif (-not $analysis.IsLaptop) {
         $analysis.RecommendedTweaks.Add("WPFTweaksDisableCpuParking")
-        $analysis.RecommendedTweaks.Add("WPFTweaksPowerThrottling")
-        $analysis.OptimizationReasons.Add("Masaustu CPU: Core unparking + PERFEPP 0 ve PowerThrottlingOff ile tam cekirdek hazirligi.")
+        $analysis.OptimizationReasons.Add("Masaustu CPU: Core unparking + PERFEPP 0 ile tam cekirdek hazirligi.")
     } else {
-        $analysis.OptimizationReasons.Add("Dizustu Algilandi: Pil sagligi ve sicaklik korumasi icin CpuParking/PowerThrottling zorlanmadi.")
+        $analysis.OptimizationReasons.Add("Dizustu Algilandi: Pil sagligi ve sicaklik korumasi icin CpuParking zorlanmadi.")
     }
 
     # Kural D2: Depolama Topolojisi
@@ -264,28 +261,28 @@
     if ($analysis.IsWin11) {
         if ($analysis.OSBuild -ge 22621) {
             $analysis.RecommendedTweaks.Add("WPFTweaksOptimizeTimerBcd")
-            $analysis.RecommendedTweaks.Add("WPFTweaksCopilotRemove")
-            $analysis.OptimizationReasons.Add("Windows 11 22H2+ BCD: GlobalTimerResolutionRequests=1 ve Copilot temizligi.")
+            $analysis.OptimizationReasons.Add("Windows 11 22H2+ BCD: GlobalTimerResolutionRequests=1.")
         }
+        $analysis.RecommendedTweaks.Add("WPFTweaksDeepAiDisable")
         $analysis.RecommendedTweaks.Add("WPFTweaksOfgbAds")
         $analysis.RecommendedTweaks.Add("WPFTweaksClassicContextMenu")
-        $analysis.OptimizationReasons.Add("Win11 Debloat: Reklam, gereksiz telemetri ve klasik sag tik iyilestirmesi.")
-
-        if ($analysis.IsWin11_24H2) {
-            $analysis.RecommendedTweaks.Add("WPFTweaksRecallAiDisable")
-            $analysis.RecommendedTweaks.Add("WPFTweaksClickToDo")
-            $analysis.OptimizationReasons.Add("Windows 11 24H2+: Recall ve Click-to-Do arka plan NPU telemetrisi kaldirildi.")
-        }
+        $analysis.OptimizationReasons.Add("Win11 Derin Debloat: Copilot, Recall, Click to Do, reklam temizligi ve klasik sag tik iyilestirmesi.")
     }
 
-    # Kural F: Ag & Sifreli DNS
+    # Kural F: Ag & Sifreli NextDNS
     $analysis.RecommendedTweaks.Add("WPFTweaksEnableLowLatencyNic")
-    $analysis.RecommendedTweaks.Add("WPFCrysisPublicDoH")
+    $hasNextDnsProfile = -not [string]::IsNullOrWhiteSpace($env:KAANUTIL_NEXTDNS_PROFILE_ID)
+    if (-not $hasNextDnsProfile -and (Get-Command -Name 'Get-KaanNextDnsConfig' -ErrorAction SilentlyContinue)) {
+        try { $hasNextDnsProfile = -not [string]::IsNullOrWhiteSpace([string](Get-KaanNextDnsConfig).ProfileId) } catch { $hasNextDnsProfile = $false }
+    }
+    if ($hasNextDnsProfile) {
+        $analysis.RecommendedTweaks.Add("WPFCrysisNextDnsDoH")
+    }
     if (-not $isOffline) {
         $analysis.RecommendedTweaks.Add("WPFTweaksGoodbyeDpi")
-        $analysis.OptimizationReasons.Add("Ag ve Sansur Kalkani: RSS CPU 2, Cloudflare DoH ve otomatik Turkiye ISS DPI motoru.")
+        $analysis.OptimizationReasons.Add("Ag ve Sansur Kalkani: RSS CPU 2, $(if ($hasNextDnsProfile) { 'NextDNS DoH' } else { 'NextDNS Profil Ayari onerilir' }) ve otomatik Turkiye ISS DPI motoru.")
     } else {
-        $analysis.OptimizationReasons.Add("Cevrimdisi kip: GoodbyeDPI atlandi; RSS CPU 2 ve Cloudflare DoH yerelde onerildi.")
+        $analysis.OptimizationReasons.Add("Cevrimdisi kip: GoodbyeDPI atlandi; RSS CPU 2 $(if ($hasNextDnsProfile) { 've NextDNS DoH' } else { '(NextDNS profil tanimlanabilir)' }) yerelde onerildi.")
     }
 
     # Sonuclari Goster

@@ -12,11 +12,11 @@ BeforeAll {
     . (Join-Path $script:repoRoot "functions\private\Step-WinUtilJob.ps1")
 
     function Test-WinUtilUIAlive { return $true }
-    function Write-WinUtilConsoleProgress { param([string]$Status, [int]$Percent) }
-    function Write-WinUtilLog { param($Message, $Level, $Component) }
-    function Set-WinUtilTaskbaritem { param($state, $overlay, $value) }
+    function Write-WinUtilConsoleProgress { param([string]$Status, [int]$Percent) $null = $Status, $Percent  }
+    function Write-WinUtilLog { param($Message, $Level, $Component) $null = $Message, $Level, $Component  }
+    function Set-WinUtilTaskbaritem { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')] param($state, $overlay, $value) $null = $state, $overlay, $value  }
     function Invoke-WPFUIThread {
-        param([scriptblock]$ScriptBlock, [hashtable]$Parameters, [switch]$Async, [switch]$PassThru)
+        param([scriptblock]$ScriptBlock, [hashtable]$Parameters, [switch]$Async, [switch]$PassThru); $null = $Async, $PassThru;
         & $ScriptBlock @Parameters
     }
 
@@ -27,12 +27,12 @@ BeforeAll {
         $bar.Resources.Add("ProgressBarErrorColor", [System.Windows.Media.Brushes]::Red)
         $bar.Resources.Add("ProgressBarWarningColor", [System.Windows.Media.Brushes]::Orange)
 
-        $global:sync = [hashtable]::Synchronized(@{
+        Set-Variable -Name 'sync' -Scope Global -Value ([hashtable]::Synchronized(@{
             WPFTweaksProgressBar   = (New-Object System.Windows.Controls.Border)
             WPFTweaksProgressLabel = (New-Object System.Windows.Controls.TextBlock)
             WPFTweaksProgressValue = $bar
             Form = [pscustomobject]@{ TaskbarItemInfo = [pscustomobject]@{ ProgressValue = 0 } }
-        })
+        }))
         return $bar
     }
 }

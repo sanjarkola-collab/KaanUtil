@@ -7,7 +7,7 @@
 BeforeAll {
     $script:repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
     . (Join-Path $script:repoRoot "functions\private\Get-KaanAssetPath.ps1")
-    function Write-KaanUiLog { param($Message, $Level, $Component) }
+    function Write-KaanUiLog { param($Message, $Level, $Component) $null = $Message, $Level, $Component  }
 
     # The interface and job runspaces rebuild each function from its text, so $PSScriptRoot is
     # empty inside it; load it the same way
@@ -17,15 +17,15 @@ BeforeAll {
     if (-not ("KaanWallpaperNative" -as [type])) {
         Add-Type -TypeDefinition 'public class KaanWallpaperNative { public static string LastPath; public static bool Apply(string path) { LastPath = path; return true; } }'
     }
-    $script:previousSync = $global:sync
+    $script:previousSync = (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue)
 }
 
-AfterAll { $global:sync = $script:previousSync }
+AfterAll { Set-Variable -Name 'sync' -Scope Global -Value ($script:previousSync) }
 
 Describe "Set-KaanWallpaper" {
     BeforeEach {
         $script:work = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
-        $global:sync = [hashtable]::Synchronized(@{ DryRun = $false; KaanRoot = $script:repoRoot; winutildir = $script:work })
+        Set-Variable -Name 'sync' -Scope Global -Value ([hashtable]::Synchronized(@{ DryRun = $false; KaanRoot = $script:repoRoot; winutildir = $script:work }))
         Mock Set-ItemProperty { } -ParameterFilter { $Path -eq 'HKCU:\Control Panel\Desktop' }
         [KaanWallpaperNative]::LastPath = $null
     }
@@ -56,7 +56,7 @@ Describe "Set-KaanWallpaper" {
 Describe "Set-KaanWallpaper and Reset-KaanWallpaper original state" {
     BeforeEach {
         $script:work = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
-        $global:sync = [hashtable]::Synchronized(@{ DryRun = $false; KaanRoot = $script:repoRoot; winutildir = $script:work })
+        Set-Variable -Name 'sync' -Scope Global -Value ([hashtable]::Synchronized(@{ DryRun = $false; KaanRoot = $script:repoRoot; winutildir = $script:work }))
         $script:stateFile = Join-Path $script:work 'backups\Wallpaper_original.json'
         $script:previousImage = Join-Path $script:work 'previous.jpg'
         $null = New-Item -ItemType Directory -Path (Join-Path $script:work 'backups') -Force

@@ -8,8 +8,8 @@ BeforeAll {
     . (Join-Path $script:repoRoot "functions\private\ConvertTo-KaanProcessArgumentString.ps1")
     . (Join-Path $script:repoRoot "functions\private\Invoke-KaanPackageCache.ps1")
 
-    function Write-WinUtilLog { param($Message, $Level, $Component) }
-    function Step-WinUtilJob { param([string]$Status, [int]$Percent, [string]$State, [string]$Overlay, [switch]$Hide) }
+    function Write-WinUtilLog { param($Message, $Level, $Component) $null = $Message, $Level, $Component  }
+    function Step-WinUtilJob { param([string]$Status, [int]$Percent, [string]$State, [string]$Overlay, [switch]$Hide) $null = $Status, $Percent, $State, $Overlay, $Hide  }
     function Get-KaanTrustedWingetPath { }
 
     $script:testRoot = Join-Path ([IO.Path]::GetTempPath()) ("KaanCacheTest_" + [Guid]::NewGuid().ToString("N"))

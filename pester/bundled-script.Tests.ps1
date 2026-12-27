@@ -4,19 +4,19 @@
 BeforeAll {
     $script:repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
     . (Join-Path $script:repoRoot "functions\private\Resolve-KaanBundledScript.ps1")
-    function Write-KaanUiLog { param($Level, $Component, $Message) }
-    function Get-KaanSecureStagingDirectory { param($Name, $Component) }
-    $script:previousSync = $global:sync
+    function Write-KaanUiLog { param($Level, $Component, $Message) $null = $Level, $Component, $Message  }
+    function Get-KaanSecureStagingDirectory { param($Name, $Component) $null = $Name, $Component  }
+    $script:previousSync = (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue)
 }
 
-AfterAll { $global:sync = $script:previousSync }
+AfterAll { Set-Variable -Name 'sync' -Scope Global -Value ($script:previousSync) }
 
 Describe "Resolve-KaanBundledScript extraction" {
     BeforeEach {
         $script:binDir = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
         $null = New-Item -ItemType Directory -Path $script:binDir -Force
         $payload = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes("Write-Output 'driver manager'"))
-        $global:sync = [hashtable]::Synchronized(@{ DryRun = $false; KaanEmbeddedScripts = @{ 'DriverManager.ps1' = $payload } })
+        Set-Variable -Name 'sync' -Scope Global -Value ([hashtable]::Synchronized(@{ DryRun = $false; KaanEmbeddedScripts = @{ 'DriverManager.ps1' = $payload } }))
         Mock Get-KaanSecureStagingDirectory { $script:binDir }
         Mock Write-KaanUiLog { }
     }

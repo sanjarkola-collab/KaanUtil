@@ -8,7 +8,7 @@ BeforeAll {
     . (Join-Path $script:repoRoot "functions\public\Invoke-KaanStealerHunter.ps1")
     . (Join-Path $script:repoRoot "functions\private\Get-KaanCanaryDecoyPlan.ps1")
     . (Join-Path $script:repoRoot "functions\private\ConvertTo-KaanRoundtripUtcText.ps1")
-    function Write-KaanUiLog { param($Level, $Component, $Message) }
+    function Write-KaanUiLog { param($Level, $Component, $Message) $null = $Level, $Component, $Message  }
 
     $script:appData = [Environment]::GetFolderPath('ApplicationData')
     $script:localAppData = [Environment]::GetFolderPath('LocalApplicationData')

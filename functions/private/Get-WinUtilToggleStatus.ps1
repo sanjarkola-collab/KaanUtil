@@ -77,16 +77,52 @@
         return $toggleResult
     }
 
-    if (-not (Get-PSDrive -Name HKU -ErrorAction SilentlyContinue)) {
+    $tpCmd = Get-Command -Name 'Test-Path' -ErrorAction SilentlyContinue
+    $gipCmd = Get-Command -Name 'Get-ItemProperty' -ErrorAction SilentlyContinue
+    $useDirectReg = ($null -ne $tpCmd -and $tpCmd.CommandType -eq 'Cmdlet') -and
+                    ($null -ne $gipCmd -and $gipCmd.CommandType -eq 'Cmdlet')
+
+    if (-not $useDirectReg -and -not (Get-PSDrive -Name HKU -ErrorAction SilentlyContinue)) {
         New-PSDrive -PSProvider Registry -Name HKU -Root HKEY_USERS -ErrorAction $readErrorAction | Out-Null
     }
 
     foreach ($regentry in $ToggleSwitchReg) {
-
-        if (Test-Path $regentry.Path -ErrorAction $readErrorAction) {
-            $regstate = (Get-ItemProperty -Path $regentry.Path -ErrorAction $readErrorAction).$($regentry.Name)
+        $regstate = $null
+        if ($useDirectReg) {
+            $rawPath = [string]$regentry.Path
+            $hive = $null
+            $subPath = $null
+            if ($rawPath.StartsWith('HKLM:\', [System.StringComparison]::OrdinalIgnoreCase)) {
+                $hive = [Microsoft.Win32.Registry]::LocalMachine
+                $subPath = $rawPath.Substring(6)
+            } elseif ($rawPath.StartsWith('HKCU:\', [System.StringComparison]::OrdinalIgnoreCase)) {
+                $hive = [Microsoft.Win32.Registry]::CurrentUser
+                $subPath = $rawPath.Substring(6)
+            } elseif ($rawPath.StartsWith('HKU:\', [System.StringComparison]::OrdinalIgnoreCase)) {
+                $hive = [Microsoft.Win32.Registry]::Users
+                $subPath = $rawPath.Substring(5)
+            } elseif ($rawPath.StartsWith('HKCR:\', [System.StringComparison]::OrdinalIgnoreCase)) {
+                $hive = [Microsoft.Win32.Registry]::ClassesRoot
+                $subPath = $rawPath.Substring(6)
+            }
+            if ($null -ne $hive) {
+                $regKey = $null
+                try {
+                    $regKey = $hive.OpenSubKey($subPath, $false)
+                    if ($null -ne $regKey) {
+                        $regstate = $regKey.GetValue([string]$regentry.Name, $null)
+                    }
+                } catch {
+                    if ($StopOnReadError) { throw }
+                    $regstate = $null
+                } finally {
+                    if ($null -ne $regKey) { $regKey.Close() }
+                }
+            }
         } else {
-            $regstate = $null
+            if (Test-Path $regentry.Path -ErrorAction $readErrorAction) {
+                $regstate = (Get-ItemProperty -Path $regentry.Path -ErrorAction $readErrorAction).$($regentry.Name)
+            }
         }
 
         if ($null -eq $regstate) {

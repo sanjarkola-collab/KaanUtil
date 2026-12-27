@@ -7,12 +7,12 @@
     . (Join-Path $script:repoRoot "functions\private\Save-KaanTweakBackup.ps1")
     . (Join-Path $script:repoRoot "functions\public\Invoke-WPFtweaksbutton.ps1")
 
-    function Write-WinUtilLog { param($Message, $Level, $Component) }
-    function Show-WinUtilMessage { param($Message, $Title, $Button, $Icon) }
-    function Start-WinUtilJob { param([string]$Name, [scriptblock]$ScriptBlock, [hashtable]$Parameters, [string]$Description) }
-    function Step-WinUtilJob { param([string]$Status, [int]$Percent, [string]$State, [string]$Overlay) }
-    function Invoke-WinUtilTweaks { param($CheckBox, $undo) }
-    function Set-WinUtilDNS { param($DNSProvider) $true }
+    function Write-WinUtilLog { param($Message, $Level, $Component) $null = $Message, $Level, $Component  }
+    function Show-WinUtilMessage { param($Message, $Title, $Button, $Icon) $null = $Message, $Title, $Button, $Icon  }
+    function Start-WinUtilJob { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')] param([string]$Name, [scriptblock]$ScriptBlock, [hashtable]$Parameters, [string]$Description) $null = $Name, $ScriptBlock, $Parameters, $Description  }
+    function Step-WinUtilJob { param([string]$Status, [int]$Percent, [string]$State, [string]$Overlay) $null = $Status, $Percent, $State, $Overlay  }
+    function Invoke-WinUtilTweaks { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '', Justification = 'Public API or test contract function name kept for backward compatibility.')] param($CheckBox, $undo) $null = $CheckBox, $undo  }
+    function Set-WinUtilDNS { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')] param($DNSProvider); $null = $DNSProvider;  $true }
     function Test-WinUtilUIAlive { $false }
 }
 

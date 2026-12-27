@@ -8,16 +8,17 @@ BeforeAll {
     . (Join-Path $script:repoRoot "functions\private\Test-KaanDryRunBlocked.ps1")
 
     function Start-WinUtilJob {
-        param([string]$Name, [scriptblock]$ScriptBlock, [hashtable]$Parameters)
+        [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')]
+        param([string]$Name, [scriptblock]$ScriptBlock, [hashtable]$Parameters) $null = $Name, $ScriptBlock, $Parameters
     }
     function Step-WinUtilJob {
-        param([string]$Status, [int]$Percent, [string]$State, [string]$Overlay, [switch]$Hide)
+        param([string]$Status, [int]$Percent, [string]$State, [string]$Overlay, [switch]$Hide) $null = $Status, $Percent, $State, $Overlay, $Hide
     }
     function Write-WinUtilLog {
-        param($Message, $Level, $Component)
+        param($Message, $Level, $Component) $null = $Message, $Level, $Component
     }
     function Write-WinUtilErrorRecord {
-        param($ErrorRecord, $Component, $Context)
+        param($ErrorRecord, $Component, $Context) $null = $ErrorRecord, $Component, $Context
     }
     function Invoke-WPFFeatureInstall { }
     function Invoke-WinUtilInstallPSProfile { }
@@ -93,13 +94,14 @@ Describe "Work button preflight" {
 Describe "Switch-driven buttons" {
     BeforeAll {
         function Invoke-WPFPresets {
+            [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '', Justification = 'Public API or test contract function name kept for backward compatibility.')]
             param(
                 [Parameter(Position = 0)][Array]$preset = $null,
                 [Parameter(Position = 1)][bool]$imported = $false,
                 [Parameter(Position = 2)][string]$checkboxfilterpattern = "**"
-            )
+            ) $null = $preset, $imported, $checkboxfilterpattern
         }
-        function Invoke-WPFTab { param([string]$ClickedTab) }
+        function Invoke-WPFTab { param([string]$ClickedTab) $null = $ClickedTab  }
         function Invoke-WPFInstall { }
     }
 
@@ -125,7 +127,7 @@ Describe "Switch-driven buttons" {
         @{ Button = "WPFBundleSecurity"; Preset = "KaanSecurity" }
         @{ Button = "WPFBundleOffice"; Preset = "KaanOffice" }
     ) {
-        param($Button, $Preset)
+        param($Button, $Preset); $null = $Preset;
 
         Invoke-WPFButton -Button $Button
 
@@ -152,7 +154,7 @@ Describe "Switch-driven buttons" {
         @{ Button = "WPFCrysisTweaksPresetMinimal"; ExpectedKind = "Tweaks"; ExpectedPreset = "Minimal" }
         @{ Button = "WPFCrysisTweaksPresetAdvanced"; ExpectedKind = "Tweaks"; ExpectedPreset = "Advanced" }
     ) {
-        param($Button, $ExpectedKind, $ExpectedPreset)
+        param($Button, $ExpectedKind, $ExpectedPreset); $null = $ExpectedKind, $ExpectedPreset;
         Mock Invoke-WPFCrysisPreset { }
 
         Invoke-WPFButton -Button $Button
@@ -164,7 +166,7 @@ Describe "Switch-driven buttons" {
         @{ Button = "WPFCrysisConfigSelectAll"; ExpectedKind = "Configs" }
         @{ Button = "WPFCrysisTweaksSelectAll"; ExpectedKind = "Tweaks" }
     ) {
-        param($Button, $ExpectedKind)
+        param($Button, $ExpectedKind); $null = $ExpectedKind;
         Mock Invoke-WPFCrysisSelectAll { }
 
         Invoke-WPFButton -Button $Button
@@ -214,7 +216,7 @@ Describe "Invoke-WPFCrysisSelectAll" -Skip:([System.Threading.Thread]::CurrentTh
     # ExclusiveGroup, so the next 'Secilenleri Uygula' was always refused by Get-KaanSelectionPlan
     BeforeAll {
         Add-Type -AssemblyName PresentationFramework
-        function Invoke-WPFPresets { param($preset, $imported, $checkboxfilterpattern) }
+        function Invoke-WPFPresets { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '', Justification = 'Public API or test contract function name kept for backward compatibility.')] param($preset, $imported, $checkboxfilterpattern) $null = $preset, $imported, $checkboxfilterpattern  }
     }
 
     BeforeEach {

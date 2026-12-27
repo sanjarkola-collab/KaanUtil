@@ -8,8 +8,9 @@
         alma icin tek seferlik olarak kaydeder.
     #>
     [CmdletBinding(SupportsShouldProcess = $true)]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseOutputTypeCorrectly', '', Justification = 'Return type includes dynamic/nullable/composite PowerShell values.')]
     param(
-        [ValidateSet("NextDNS", "Cloudflare", "Quad9", "AdGuard")][string]$Provider = "Cloudflare",
+        [ValidateSet("NextDNS", "Cloudflare", "Quad9", "AdGuard")][string]$Provider = "NextDNS",
         [AllowEmptyString()][ValidatePattern('(?-i)^(?:|[A-Za-z0-9_-]{1,64})$')][string]$ProfileId = $env:KAANUTIL_NEXTDNS_PROFILE_ID,
         [AllowEmptyString()][string]$DeviceName = $env:KAANUTIL_NEXTDNS_DEVICE_NAME,
         [ValidateSet(2, 3)][int]$DoHPolicy = 2,
@@ -61,8 +62,18 @@
                     } else {
                         $win.WindowStartupLocation = [System.Windows.WindowStartupLocation]::CenterScreen
                     }
-                    $win.Background = [System.Windows.Media.SolidColorBrush]([System.Windows.Media.ColorConverter]::ConvertFromString("#1E1E2E"))
-                    $win.Foreground = [System.Windows.Media.Brushes]::White
+                    $pickBrush = {
+                        param([string]$Key, [string]$FallbackHex)
+                        if ($null -ne $sync -and $null -ne $sync.Form -and $null -ne $sync.Form.Resources) {
+                            $res = $sync.Form.Resources[$Key]
+                            if ($res -is [System.Windows.Media.Brush]) { return $res }
+                        }
+                        $b = [System.Windows.Media.SolidColorBrush]::new([System.Windows.Media.ColorConverter]::ConvertFromString($FallbackHex))
+                        if ($b.CanFreeze) { $b.Freeze() }
+                        return $b
+                    }
+                    $win.Background = & $pickBrush 'MainBackgroundColor' '#151921'
+                    $win.Foreground = & $pickBrush 'MainForegroundColor' '#EDF2F7'
 
                     $panel = New-Object System.Windows.Controls.StackPanel
                     $panel.Margin = New-Object System.Windows.Thickness(18)
@@ -75,9 +86,9 @@
                     $box = New-Object System.Windows.Controls.TextBox
                     $box.Height = 32
                     $box.Padding = New-Object System.Windows.Thickness(8, 4, 8, 4)
-                    $box.Background = [System.Windows.Media.SolidColorBrush]([System.Windows.Media.ColorConverter]::ConvertFromString("#2B2B3C"))
-                    $box.Foreground = [System.Windows.Media.Brushes]::White
-                    $box.BorderBrush = [System.Windows.Media.SolidColorBrush]([System.Windows.Media.ColorConverter]::ConvertFromString("#4E536A"))
+                    $box.Background = & $pickBrush 'ComboBoxBackgroundColor' '#232B3A'
+                    $box.Foreground = & $pickBrush 'MainForegroundColor' '#EDF2F7'
+                    $box.BorderBrush = & $pickBrush 'CardBorderColor' '#2D3748'
                     $panel.Children.Add($box) | Out-Null
 
                     $btnRow = New-Object System.Windows.Controls.StackPanel

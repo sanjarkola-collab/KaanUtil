@@ -389,7 +389,7 @@ Describe "Get-KaanAssetPath" {
     }
 
     BeforeEach {
-        $global:sync = [hashtable]::Synchronized(@{ KaanRoot = $script:assetRoot })
+        Set-Variable -Name 'sync' -Scope Global -Value ([hashtable]::Synchronized(@{ KaanRoot = $script:assetRoot }))
     }
 
     AfterAll {
@@ -428,7 +428,7 @@ Describe "Resolve-KaanBundledScript" {
         . (Join-Path $script:repoRoot "functions\private\Resolve-KaanBundledScript.ps1")
         # The hardened ProgramData folder, inside the test drive
         function Get-KaanSecureStagingDirectory {
-            param($Name, $Component)
+            param($Name, $Component); $null = $Component;
             $folder = Join-Path $TestDrive "programdata\KaanToolbox\$Name"
             New-Item -ItemType Directory -Path $folder -Force | Out-Null
             $folder
@@ -443,10 +443,10 @@ Describe "Resolve-KaanBundledScript" {
     }
 
     BeforeEach {
-        $global:sync = [hashtable]::Synchronized(@{
+        Set-Variable -Name 'sync' -Scope Global -Value ([hashtable]::Synchronized(@{
             KaanRoot = $script:bundleRoot
             KaanEmbeddedScripts = @{ "KaanProfile.ps1" = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($script:embeddedText)) }
-        })
+        }))
         # Keep every decoded copy inside the test drive
         $env:LOCALAPPDATA = Join-Path $TestDrive "localappdata"
         $testTemp = Join-Path $TestDrive "temp"

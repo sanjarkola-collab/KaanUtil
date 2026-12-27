@@ -24,6 +24,7 @@
         Restore-KaanCpuParking).
     #>
     [CmdletBinding()]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseOutputTypeCorrectly', '', Justification = 'Return type includes dynamic/nullable/composite PowerShell values.')]
     param(
         [switch]$ApplyToBattery,
         [switch]$DryRun,
@@ -156,7 +157,7 @@
         $settings.Add(@{ Name = 'CPMINCORES  (min cekirdek %, sinif 0)'; Guid = '0cc5b647-c1df-4637-891a-dec35c318583'; Value = 100 })
         $settings.Add(@{ Name = 'CPMINCORES1 (min cekirdek %, sinif 1)'; Guid = '0cc5b647-c1df-4637-891a-dec35c318584'; Value = 100 })
     }
-    
+
     $settings.Add(@{ Name = 'CPMAXCORES  (maks cekirdek %, sinif 0)'; Guid = 'ea062031-0e34-4ff1-9b6d-eb1059334028'; Value = 100 })
     $settings.Add(@{ Name = 'CPMAXCORES1 (maks cekirdek %, sinif 1)'; Guid = 'ea062031-0e34-4ff1-9b6d-eb1059334029'; Value = 100 })
     $settings.Add(@{ Name = 'PERFEPP     (enerji/performans, sinif 0)'; Guid = '36687f9e-e3a5-4dbf-b1dc-15eb381c6863'; Value = 0 })

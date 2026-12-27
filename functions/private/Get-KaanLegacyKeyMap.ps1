@@ -26,6 +26,7 @@
     #>
     [CmdletBinding()]
     [OutputType([System.Collections.Generic.Dictionary[string, object]])]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseOutputTypeCorrectly', '', Justification = 'Return type includes dynamic/nullable/composite PowerShell values.')]
     param()
 
     $map = [System.Collections.Generic.Dictionary[string, object]]::new([System.StringComparer]::OrdinalIgnoreCase)
@@ -41,22 +42,36 @@
     # crysisconfig keys that started with WPFInstall and were read as apps (C7)
     & $add "WPFInstallNextDnsDoH" @("WPFCrysisNextDnsDoH")
     & $add "WPFInstallNextDnsStrict" @("WPFCrysisNextDnsStrict")
-    & $add "WPFInstallCloudflareDoH" @("WPFCrysisPublicDoH")
-    & $add "WPFCrysisCloudflareDoH" @("WPFCrysisPublicDoH")
-    & $add "WPFInstallOfficeProPlus" @("WPFCrysisOfficeProPlus")
+    & $add "WPFInstallCloudflareDoH" @("WPFCrysisNextDnsDoH")
+    & $add "WPFCrysisCloudflareDoH" @("WPFCrysisNextDnsDoH")
+    & $add "WPFCrysisPublicDoH" @("WPFCrysisNextDnsDoH")
+    & $add "WPFCrysisQuad9DoH" @("WPFCrysisNextDnsDoH")
+    & $add "WPFCrysisAdGuardDoH" @("WPFCrysisNextDnsDoH")
+    & $add "WPFCrysisPublicDoHStrict" @("WPFCrysisNextDnsStrict")
     & $add "WPFInstallKaanSysmon" @("WPFCrysisKaanSysmon")
-    & $add "WPFInstallSysmonModular" @("WPFCrysisSysmonModular")
+    & $add "WPFInstallSysmonModular" @("WPFCrysisKaanSysmon")
 
     # Entries merged into the entry that owns the same setting
     & $add "WPFTweaksKillTelemetry" @("WPFTweaksTelemetry")
     & $add "WPFTweaksDisableConsumerFeatures" @("WPFTweaksConsumerFeatures")
     & $add "WPFTweaksEnableGameMode" @("WPFToggleGameMode")
-    & $add "WPFTweaksInstallSysmon" @("WPFCrysisSysmonModular")
-    & $add "WPFTweaksCanaryDecoys" @("WPFDeployCanarySentry")
+    & $add "WPFTweaksInstallSysmon" @("WPFCrysisKaanSysmon")
     & $add "WPFTweaksRightClickMenu" @("WPFTweaksClassicContextMenu")
     & $add "WPFTweaksDisableLockscreen" @("WPFToggleDisableLockscreen")
-    & $add "WPFTweaksDisablePowerThrottling" @("WPFTweaksPowerThrottling")
-    & $add "WPFTweaksDisableRecallPolicy" @("WPFTweaksRecallAiDisable")
+    & $add "WPFTweaksDisableRecallPolicy" @("WPFTweaksDeepAiDisable")
+    & $add "WPFTweaksCopilotRemove" @("WPFTweaksDeepAiDisable")
+    & $add "WPFTweaksClickToDo" @("WPFTweaksDeepAiDisable")
+    & $add "WPFTweaksAppAiFeatures" @("WPFTweaksDeepAiDisable")
+    & $add "WPFTweaksRecallAiDisable" @("WPFTweaksDeepAiDisable")
+    & $add "WPFTweaksHideM365CopilotSetup" @("WPFTweaksDeepAiDisable")
+    & $add "WPFTweaksDisableSettings365Ads" @("WPFTweaksOfgbAds")
+    & $add "WPFTweaksDisableSpotlightAds" @("WPFTweaksOfgbAds")
+    & $add "WPFTweaksDisableSearchDynamicContent" @("WPFTweaksOfgbAds")
+    & $add "WPFTweaksDisablePhoneLinkStart" @("WPFTweaksOfgbAds")
+    & $add "WPFTweaksHideStartUserInfo" @("WPFTweaksOfgbAds")
+    & $add "WPFTweaksAsrTier2" @("WPFTweaksAsrTier1")
+    & $add "WPFTweaksSysmonModular" @("WPFCrysisKaanSysmon")
+    & $add "WPFCrysisSysmonModular" @("WPFCrysisKaanSysmon")
 
     # AppX removal belongs to appx.json; the old debloat entry removed these five packages
     & $add "WPFTweaksRemoveStoreBloat" @(
@@ -82,34 +97,30 @@
     & $add "WPFTweaksNextDnsDoH" @("WPFCrysisNextDnsDoH")
     & $add "WPFTweaksNextDnsStrict" @("WPFCrysisNextDnsStrict")
     & $add "WPFTweaksGoodbyeDpi" @("WPFAutoSelectDpi")
-    & $add "WPFTweaksDevPortsPreserve" @("WPFRunDevPortAudit")
-    & $add "WPFTweaksDevPortsProtect" @("WPFRunDevPortAudit")
-    & $add "WPFTweaksTrimAudit" @("WPFRunTrimAudit")
-    & $add "WPFTweaksTrimOptimization" @("WPFRunTrimAudit")
     & $add "WPFTweaksWmiAudit" @("WPFRunPersistenceScan")
     & $add "WPFTweaksVbsHvciAudit" @("WPFRunSecurityDashboard")
     # The Secure Boot / TPM / VBS / HVCI audit was a subset of the security dashboard
     & $add "WPFRunVbsAudit" @("WPFRunSecurityDashboard")
     # Invoke-KaanAiDebloat covered Recall, Click to Do, Copilot, the Paint/Notepad/Edge AI
-    # features and the OFGB set; each now has its own entry.
+    # features and the OFGB set; unified into DeepAiDisable + OfgbAds.
     & $add "WPFTweaksAiRecallDebloat" @(
-        "WPFTweaksRecallAiDisable",
-        "WPFTweaksClickToDo",
-        "WPFTweaksCopilotRemove",
-        "WPFTweaksAppAiFeatures",
+        "WPFTweaksDeepAiDisable",
         "WPFTweaksOfgbAds"
     )
-    & $add "WPFTweaksDisableRecall" @("WPFTweaksRecallAiDisable")
+    & $add "WPFTweaksDisableRecall" @("WPFTweaksDeepAiDisable")
 
     # Consolidated / retired Ag & Guvenlik cards
     & $add "WPFDpiVodafone" @("WPFDpiTurkiyeGenel")
     & $add "WPFDpiKablonet" @("WPFDpiTurkiyeGenel")
     & $add "WPFDpiMillenicom" @("WPFDpiTurkTelekom")
-    & $add "WPFDpiTurkNetTtl4" @("WPFDpiTurkNet")
+    & $add "WPFDpiTurkNet" @("WPFDpiTurkTelekom")
+    & $add "WPFDpiTurkNetTtl4" @("WPFDpiTurkTelekom")
     & $add "WPFDpiSuperonlineAlt4" @("WPFDpiSuperonline")
     & $add "WPFCrysisNextDnsLinkIp" @("WPFCrysisNextDnsDoH")
     & $add "WPFRunCensorshipScan" @("WPFRunCensorshipLayerScan")
     & $add "WPFRunBrowserShield" @("WPFRunStealerSentryV2")
+    & $add "WPFRunStealerHunter" @("WPFRunStealerSentryV2")
+    & $add "WPFRunSecurityAudit" @("WPFRunSecurityDashboard")
     & $add "WPFCreateRestorePoint" @("WPFTweaksRestorePoint")
 
     return , $map

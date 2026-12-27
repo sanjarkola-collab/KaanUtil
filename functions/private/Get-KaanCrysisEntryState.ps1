@@ -225,6 +225,45 @@ function Get-KaanCrysisHandWrittenKey {
     return , $keys
 }
 
+function Get-KaanActiveDpiProfile {
+    <#
+    .SYNOPSIS
+        Returns the active GoodbyeDPI profile name when GoodbyeDPI_KaanSuite is Running, or $null. READ-ONLY.
+    #>
+    [CmdletBinding()]
+    param()
+
+    $svcName = "GoodbyeDPI_KaanSuite"
+    $installDir = "$env:ProgramData\KaanToolbox\GoodbyeDPI"
+    if ($null -ne $sync -and $null -ne $sync.configs -and $null -ne $sync.configs.goodbyedpi -and $null -ne $sync.configs.goodbyedpi.Service) {
+        if (-not [string]::IsNullOrWhiteSpace([string]$sync.configs.goodbyedpi.Service.name)) {
+            $svcName = [string]$sync.configs.goodbyedpi.Service.name
+        }
+        if (-not [string]::IsNullOrWhiteSpace([string]$sync.configs.goodbyedpi.Service.installDir)) {
+            $installDir = [string]$sync.configs.goodbyedpi.Service.installDir
+        }
+    }
+
+    try {
+        $svc = Get-Service -Name $svcName -ErrorAction SilentlyContinue
+        if ($null -eq $svc -or [string]$svc.Status -ne 'Running') {
+            return $null
+        }
+        $statePath = Join-Path $installDir 'kaan-dpi-state.json'
+        if (-not (Test-Path -LiteralPath $statePath -PathType Leaf)) {
+            return $null
+        }
+        $raw = [IO.File]::ReadAllText($statePath, [Text.Encoding]::UTF8)
+        if ([string]::IsNullOrWhiteSpace($raw)) { return $null }
+        $stateObj = $raw | ConvertFrom-Json -ErrorAction Stop
+        $prof = if ($null -ne $stateObj -and $null -ne $stateObj.PSObject.Properties['Profile']) { [string]$stateObj.Profile } else { '' }
+        if ([string]::IsNullOrWhiteSpace($prof)) { return $null }
+        return $prof.Trim()
+    } catch {
+        return $null
+    }
+}
+
 function Get-KaanCrysisEntryState {
     <#
     .SYNOPSIS
@@ -242,6 +281,26 @@ function Get-KaanCrysisEntryState {
     if ($null -eq $Info) {
         return $null
     }
+
+    # Live DPI profile badge lookup
+    $dpiProfileMap = @{
+        'WPFDpiTurkiyeGenel'  = 'TurkiyeGenel'
+        'WPFDpiTurkTelekom'   = 'TurkTelekom'
+        'WPFDpiTurkNet'       = 'TurkNet'
+        'WPFDpiSuperonline'   = 'Superonline'
+        'WPFDpiAggressive'    = 'Aggressive'
+        'WPFDpiBlacklistOnly' = 'TurkiyeGenel'
+    }
+    if (-not [string]::IsNullOrEmpty($Key) -and ($dpiProfileMap.ContainsKey($Key) -or $Key -eq 'WPFAutoSelectDpi')) {
+        $activeProf = Get-KaanActiveDpiProfile
+        if ([string]::IsNullOrWhiteSpace($activeProf)) { return "NotApplied" }
+        if ($Key -eq 'WPFAutoSelectDpi') { return "Applied" }
+        if ([string]::Equals($activeProf, $dpiProfileMap[$Key], [System.StringComparison]::OrdinalIgnoreCase)) {
+            return "Applied"
+        }
+        return "NotApplied"
+    }
+
     if (-not [string]::IsNullOrEmpty($Key) -and (Get-KaanCrysisHandWrittenKey).Contains($Key)) {
         return $null
     }

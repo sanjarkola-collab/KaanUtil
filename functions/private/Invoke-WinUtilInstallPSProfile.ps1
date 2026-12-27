@@ -39,6 +39,7 @@ function Set-WinUtilProfileExecutionPolicy {
         ExecutionPolicyOverride safely, then re-inspects to verify CurrentUser became RemoteSigned.
     #>
     [CmdletBinding(SupportsShouldProcess = $true)]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseOutputTypeCorrectly', '', Justification = 'Return type includes dynamic/nullable/composite PowerShell values.')]
     param(
         [Parameter(Mandatory = $true)]
         [string]$ShellExe,
@@ -172,6 +173,7 @@ function Invoke-WinUtilInstallPSProfile {
         timestamp instead of being overwritten.
     #>
     [CmdletBinding()]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseOutputTypeCorrectly', '', Justification = 'Return type includes dynamic/nullable/composite PowerShell values.')]
     param (
         [switch]$DryRun
     )

@@ -56,7 +56,7 @@
     <div class="container">
         <h1>🛡️ Kaan Windows Toolbox & Security Suite — Sistem Tanı Raporu</h1>
         <p>Rapor Tarihi: $(Get-Date -Format "dd.MM.yyyy HH:mm:ss") | Bilgisayar: $env:COMPUTERNAME | Kullanıcı: $env:USERNAME</p>
-        
+
         <div>
             <span>Güvenlik Skoru: </span>
             <span class="badge $(if ($score -ge 75) { 'badge-high' } else { 'badge-med' })">$score / 100</span>

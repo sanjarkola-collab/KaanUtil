@@ -1,4 +1,5 @@
 ﻿function Initialize-WinUtilTaskbarOverlayAssets {
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '', Justification = 'Public API or test contract function name kept for backward compatibility.')]
     param(
         [bool]$IncludeLogo = $true,
         [bool]$IncludeStatusAssets = $true

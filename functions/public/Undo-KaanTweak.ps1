@@ -13,6 +13,7 @@
         Test-KaanActionFailed.
     #>
     [CmdletBinding()]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseOutputTypeCorrectly', '', Justification = 'Return type includes dynamic/nullable/composite PowerShell values.')]
     param(
         [Parameter(Mandatory = $true, Position = 0)]
         [string]$TweakId,
@@ -61,20 +62,13 @@
     if ($resolved.ConfigName -eq "crysisconfig") {
         # CrysisConfig eylemlerinin cogu kendi geri alma girdisine sahiptir (ayni ExclusiveGroup).
         $undoActions = [System.Collections.Generic.Dictionary[string, string]]::new([System.StringComparer]::OrdinalIgnoreCase)
-        $undoActions["WPFCrysisPublicDoH"] = "RestoreDnsState"
-        $undoActions["WPFCrysisQuad9DoH"] = "RestoreDnsState"
-        $undoActions["WPFCrysisAdGuardDoH"] = "RestoreDnsState"
-        $undoActions["WPFCrysisPublicDoHStrict"] = "RestoreDnsState"
         $undoActions["WPFCrysisNextDnsDoH"] = "RestoreDnsState"
         $undoActions["WPFCrysisNextDnsStrict"] = "RestoreDnsState"
+        $undoActions["WPFCrysisNextDnsCli"] = "SelfUndo"
         # WPFCrysisPurgeNonNextDns's undo is Get-KaanCrysisConfigUndoKind's call: the saved DNS state, else the DHCP reset
         $undoActions["WPFCrysisPurgeNonNextDns"] = "SelfUndo"
-        $undoActions["WPFCrysisCloudflareDoH"] = "RestoreDnsState"
-        $undoActions["WPFDeployCanarySentry"] = "WPFRemoveCanarySentry"
-        $undoActions["WPFSetKaanWallpaper"] = "WPFResetKaanWallpaper"
         $undoActions["WPFCrysisKaanSysmon"] = "WPFUninstallSysmon"
-        $undoActions["WPFCrysisSysmonModular"] = "WPFUninstallSysmon"
-        foreach ($dpiKey in @("WPFAutoSelectDpi", "WPFDpiTurkTelekom", "WPFDpiTurkNet", "WPFDpiSuperonline", "WPFDpiVodafone", "WPFDpiMillenicom", "WPFDpiKablonet", "WPFDpiTurkiyeGenel", "WPFDpiTurkNetTtl4", "WPFDpiSuperonlineAlt4", "WPFDpiAggressive", "WPFDpiBlacklistOnly")) {
+        foreach ($dpiKey in @("WPFAutoSelectDpi", "WPFDpiTurkTelekom", "WPFDpiSuperonline", "WPFDpiTurkiyeGenel", "WPFDpiAggressive", "WPFDpiBlacklistOnly")) {
             $undoActions[$dpiKey] = "WPFDpiStop"
         }
 

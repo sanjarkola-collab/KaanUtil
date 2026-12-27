@@ -12,6 +12,7 @@
         7. CPU Core Unparking & Donanım Uyumlu Güç Planı
     #>
     [CmdletBinding()]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseOutputTypeCorrectly', '', Justification = 'Return type includes dynamic/nullable/composite PowerShell values.')]
     param(
         [switch]$DryRun
     )
@@ -54,10 +55,20 @@
         Set-KaanTimerResolutionBcd -DryRun:$isDryRun
     }
 
-    # 2. Cloudflare DoH ve Bagdastirici Guvenligi
-    Write-Host "`n[2/7] Cloudflare DoH (1.1.1.1) ve Guvenli DNS Uygulaniyor..." -ForegroundColor Yellow
-    & $runStep "Cloudflare DoH" "Cloudflare DoH aktif." {
-        Set-KaanNextDnsDoH -Provider "Cloudflare" -DoHPolicy 2 -AllowFallbackToUdp $true -SaveState -DryRun:$isDryRun
+    # 2. NextDNS DoH ve Bagdastirici Guvenligi
+    Write-Host "`n[2/7] NextDNS DoH ve Guvenli DNS Uygulaniyor..." -ForegroundColor Yellow
+    & $runStep "NextDNS DoH" "NextDNS DoH aktif." {
+        $nextProfile = $env:KAANUTIL_NEXTDNS_PROFILE_ID
+        if ([string]::IsNullOrWhiteSpace($nextProfile) -and (Get-Command -Name 'Get-KaanNextDnsConfig' -ErrorAction SilentlyContinue)) {
+            $nextProfile = (Get-KaanNextDnsConfig).ProfileId
+        }
+        $isUnattended = ($null -ne $sync -and $sync.Unattended -eq $true)
+        if (-not $isDryRun -and $isUnattended -and [string]::IsNullOrWhiteSpace($nextProfile)) {
+            Write-KaanUiLog -Level "INFO" -Component "CrysisDayi" -Message "NextDNS Profil ID tanimli olmadigindan katilimsiz kipte DNS adimi atlandi."
+            $true
+        } else {
+            Set-KaanNextDnsDoH -Provider "NextDNS" -DoHPolicy 2 -AllowFallbackToUdp $true -SaveState -DryRun:$isDryRun
+        }
     }
 
     # 3. StevenBlack 100k+ Hosts Reklam & Telemetri Kalkani

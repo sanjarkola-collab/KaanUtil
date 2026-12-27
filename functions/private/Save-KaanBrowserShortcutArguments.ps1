@@ -18,6 +18,7 @@ function Save-KaanBrowserShortcutArguments {
     .OUTPUTS
         [bool] $true when the original is on record (now or from an earlier run).
     #>
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '', Justification = 'Public API or test contract function name kept for backward compatibility.')]
     param(
         [Parameter(Mandatory)][string]$LinkPath,
         [Parameter(Mandatory)][AllowEmptyString()][string]$Arguments,
@@ -54,6 +55,7 @@ function Restore-KaanBrowserShortcutArguments {
     .OUTPUTS
         [bool] $true when every recorded shortcut is back (or there was nothing to restore).
     #>
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '', Justification = 'Public API or test contract function name kept for backward compatibility.')]
     param(
         [switch]$DryRun,
         [string]$StatePath = (Get-KaanBrowserShortcutStatePath)

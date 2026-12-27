@@ -11,49 +11,51 @@ BeforeAll {
     . (Join-Path $script:repoRoot "functions\public\Invoke-WPFUnInstall.ps1")
     . (Join-Path $script:repoRoot "functions\private\Test-KaanDryRunBlocked.ps1")
     # Online for these tests; the offline refusal has its own tests (offline-guard.Tests.ps1)
-    function Test-WinUtilOfflineBlocked { param($Action, [switch]$Quiet) $false }
+    function Test-WinUtilOfflineBlocked { param($Action, [switch]$Quiet); $null = $Action, $Quiet;  $false }
 
     function Show-WinUtilMessage {
-        param($Message, $Title, $Button, $Icon)
+        param($Message, $Title, $Button, $Icon) $null = $Message, $Title, $Button, $Icon
     }
     function Start-WinUtilJob {
+        [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')]
         param(
             [string]$Name,
             [scriptblock]$ScriptBlock,
             [hashtable]$Parameters,
             [string]$Description,
             [switch]$DisableAppList
-        )
+        ) $null = $Name, $ScriptBlock, $Parameters, $Description, $DisableAppList
     }
     function Step-WinUtilJob {
-        param([string]$Status, [int]$Percent, [string]$State, [string]$Overlay)
+        param([string]$Status, [int]$Percent, [string]$State, [string]$Overlay) $null = $Status, $Percent, $State, $Overlay
     }
     function Invoke-WPFRunspace {
-        param($ArgumentList, $ParameterList, [scriptblock]$ScriptBlock)
+        param($ArgumentList, $ParameterList, [scriptblock]$ScriptBlock) $null = $ArgumentList, $ParameterList, $ScriptBlock
     }
     function Get-WinUtilSelectedPackages {
-        param($PackageList, [string]$Preference)
+        [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '', Justification = 'Public API or test contract function name kept for backward compatibility.')]
+        param($PackageList, [string]$Preference) $null = $PackageList, $Preference
     }
     function Install-WinUtilWinget { }
     function Install-WinUtilChoco { }
     function Install-WinUtilProgramWinget {
-        param($Action, $Programs)
+        param($Action, $Programs) $null = $Action, $Programs
     }
     function Install-WinUtilProgramChoco {
-        param($Action, $Programs)
+        param($Action, $Programs) $null = $Action, $Programs
     }
     function Install-KaanUpstreamTool {
-        param($PackageId, $Entry, [switch]$DryRun)
+        param($PackageId, $Entry, [switch]$DryRun); $null = $PackageId, $Entry, $DryRun;
         $true
     }
     function Complete-WinUtilPackageRun {
-        param([string]$Action, [object[]]$Results)
+        param([string]$Action, [object[]]$Results) $null = $Action, $Results
     }
     function Invoke-WPFUIThread {
-        param([scriptblock]$ScriptBlock, [hashtable]$Parameters, [switch]$Async)
+        param([scriptblock]$ScriptBlock, [hashtable]$Parameters, [switch]$Async) $null = $ScriptBlock, $Parameters, $Async
     }
     function Write-WinUtilLog {
-        param($Message, $Level, $Component)
+        param($Message, $Level, $Component) $null = $Message, $Level, $Component
     }
 
     function script:New-WinUtilPackage {

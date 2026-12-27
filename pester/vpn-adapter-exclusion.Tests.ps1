@@ -8,7 +8,7 @@
 BeforeAll {
     $script:repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
     . (Join-Path $script:repoRoot "functions\public\Set-KaanNicLatencyTuning.ps1")
-    function Write-KaanUiLog { param($Level, $Component, $Message) }
+    function Write-KaanUiLog { param($Level, $Component, $Message) $null = $Level, $Component, $Message  }
 
     # Define a function that lives inside other script text (a nested helper, or the
     # watcher Register-KaanVpnGuard writes out) at this script's scope

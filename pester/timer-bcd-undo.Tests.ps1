@@ -9,9 +9,9 @@ BeforeAll {
     . (Join-Path $script:repoRoot "functions\private\Get-KaanBcdEnumText.ps1")
     . (Join-Path $script:repoRoot "functions\public\Set-KaanTimerResolutionBcd.ps1")
     . (Join-Path $script:repoRoot "functions\public\Restore-KaanTimerResolutionBcd.ps1")
-    function Write-KaanUiLog { param($Level, $Component, $Message) }
-    function Set-KaanRegistry { param($Path, $Name, $Type, $Value, [switch]$DryRun) }
-    function Invoke-KaanNativeTool { param($FilePath, $Arguments, $Component, $What, [switch]$DryRun) }
+    function Write-KaanUiLog { param($Level, $Component, $Message) $null = $Level, $Component, $Message  }
+    function Set-KaanRegistry { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')] param($Path, $Name, $Type, $Value, [switch]$DryRun) $null = $Path, $Name, $Type, $Value, $DryRun  }
+    function Invoke-KaanNativeTool { param($FilePath, $Arguments, $Component, $What, [switch]$DryRun) $null = $FilePath, $Arguments, $Component, $What, $DryRun  }
     function Test-KaanTimerResolutionSupported { $true }
     function Test-KaanIsMobileChassis { $false }
 }

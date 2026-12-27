@@ -11,15 +11,15 @@ BeforeAll {
 
     . (Join-Path $script:functionRoot "private\Invoke-WinUtilCloseRequest.ps1")
 
-    function Write-WinUtilLog { param($Level, $Component, $Message, [switch]$Detail) }
-    function Step-WinUtilJob { param($Status, $Percent, $State, $Overlay, [switch]$Hide) }
-    function Show-WinUtilMessage { param($Message, $Title, $Button, $Icon) }
+    function Write-WinUtilLog { param($Level, $Component, $Message, [switch]$Detail) $null = $Level, $Component, $Message, $Detail  }
+    function Step-WinUtilJob { param($Status, $Percent, $State, $Overlay, [switch]$Hide) $null = $Status, $Percent, $State, $Overlay, $Hide  }
+    function Show-WinUtilMessage { param($Message, $Title, $Button, $Icon) $null = $Message, $Title, $Button, $Icon  }
     function Complete-WinUtilConsoleProgress { }
 }
 
 Describe "Tracking what is running" {
     BeforeEach {
-        $global:sync = [hashtable]::Synchronized(@{})
+        Set-Variable -Name 'sync' -Scope Global -Value ([hashtable]::Synchronized(@{}))
     }
 
     It "reports nothing to stop before anything has run" {
@@ -97,11 +97,11 @@ Describe "Tracking what is running" {
     It "gives up rather than holding the window open for ever" {
         # a worker inside a command that never returns cannot be stopped, and must not stop the
         # window closing either
-        $global:sync.ActiveShells = [System.Collections.ArrayList]::Synchronized([System.Collections.ArrayList]::new())
+        (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue).ActiveShells = [System.Collections.ArrayList]::Synchronized([System.Collections.ArrayList]::new())
         $stubborn = [pscustomobject]@{
             InvocationStateInfo = [pscustomobject]@{ State = [System.Management.Automation.PSInvocationState]::Running }
         }
-        $stubborn | Add-Member -MemberType ScriptMethod -Name BeginStop -Value { param($a, $b) $null }
+        $stubborn | Add-Member -MemberType ScriptMethod -Name BeginStop -Value { param($a, $b); $null = $a, $b;  $null }
         $null = $sync.ActiveShells.Add($stubborn)
 
         $clock = [Diagnostics.Stopwatch]::StartNew()
@@ -115,7 +115,7 @@ Describe "Tracking what is running" {
 
 Describe "The close question" {
     BeforeEach {
-        $global:sync = [hashtable]::Synchronized(@{})
+        Set-Variable -Name 'sync' -Scope Global -Value ([hashtable]::Synchronized(@{}))
         $sync.ActiveJob = "Install"
         Mock Write-WinUtilLog { }
         Mock Step-WinUtilJob { }
@@ -173,7 +173,7 @@ Describe "The close question" {
 
 Describe "Waiting for work that outlived the window" {
     BeforeEach {
-        $global:sync = [hashtable]::Synchronized(@{})
+        Set-Variable -Name 'sync' -Scope Global -Value ([hashtable]::Synchronized(@{}))
         Mock Write-WinUtilLog { }
         Mock Write-Host { }
     }
@@ -203,7 +203,7 @@ Describe "Waiting for work that outlived the window" {
         $timer = New-Object System.Timers.Timer
         $timer.Interval = 700
         $timer.AutoReset = $false
-        Register-ObjectEvent -InputObject $timer -EventName Elapsed -Action { $global:sync.ActiveJob = $null } | Out-Null
+        Register-ObjectEvent -InputObject $timer -EventName Elapsed -Action { (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue).ActiveJob = $null } | Out-Null
         $timer.Start()
 
         $clock = [Diagnostics.Stopwatch]::StartNew()

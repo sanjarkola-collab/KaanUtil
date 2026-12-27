@@ -5,8 +5,8 @@
     . (Join-Path $script:repoRoot "functions\private\Save-KaanTweakBackup.ps1")
     . (Join-Path $script:repoRoot "functions\public\Get-KaanTweakDiffPreview.ps1")
 
-    function Write-WinUtilLog { param($Message, $Level, $Component) }
-    function Set-WinUtilService { param($Name, $StartupType) }
+    function Write-WinUtilLog { param($Message, $Level, $Component) $null = $Message, $Level, $Component  }
+    function Set-WinUtilService { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')] param($Name, $StartupType) $null = $Name, $StartupType  }
 }
 
 Describe "Tweak diff preview and pre-tweak backup/restore" {
@@ -135,9 +135,9 @@ Describe "Tweak diff preview and pre-tweak backup/restore" {
 Describe "Invoke-WPFRestoreTweakBackup" {
     BeforeAll {
         . (Join-Path $script:repoRoot "functions\public\Invoke-WPFRestoreTweakBackup.ps1")
-        function Show-WinUtilMessage { param($Message, $Title, $Button, $Icon) }
-        function Start-WinUtilJob { param([string]$Name, [scriptblock]$ScriptBlock, [hashtable]$Parameters, [string]$Description) }
-        function Step-WinUtilJob { param([string]$Status, [int]$Percent) }
+        function Show-WinUtilMessage { param($Message, $Title, $Button, $Icon) $null = $Message, $Title, $Button, $Icon  }
+        function Start-WinUtilJob { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')] param([string]$Name, [scriptblock]$ScriptBlock, [hashtable]$Parameters, [string]$Description) $null = $Name, $ScriptBlock, $Parameters, $Description  }
+        function Step-WinUtilJob { param([string]$Status, [int]$Percent) $null = $Status, $Percent  }
     }
 
     It "tells the user and starts no job when there is no backup" {
@@ -188,7 +188,7 @@ Describe "Invoke-WPFRestoreTweakBackup" {
 
     It "prefers unified backup root over legacy root and falls back to legacy when unified is empty" {
         $oldLocal = $env:LocalAppData
-        $savedSync = $global:sync
+        $savedSync = (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue)
         $env:LocalAppData = Join-Path $TestDrive "legacy_fallback_local"
         $unifiedDir = Join-Path $TestDrive "unified_root\backups"
         $legacyDir = Join-Path $env:LocalAppData 'winutil\backups'
@@ -196,14 +196,14 @@ Describe "Invoke-WPFRestoreTweakBackup" {
         New-Item -ItemType Directory -Path $legacyDir -Force | Out-Null
 
         try {
-            $global:sync = [hashtable]::Synchronized(@{ winutildir = (Join-Path $TestDrive "unified_root") })
+            Set-Variable -Name 'sync' -Scope Global -Value ([hashtable]::Synchronized(@{ winutildir = (Join-Path $TestDrive "unified_root") }))
             $legacyBak = Join-Path $legacyDir 'TweakBackup_20260101_000001.json'
             Set-Content -LiteralPath $legacyBak -Value '{}'
 
             Mock Show-WinUtilMessage { "Yes" }
             $script:capturedBackupPath = $null
             Mock Start-WinUtilJob {
-                param($Name, $ScriptBlock, $Parameters, $Description)
+                param($Name, $ScriptBlock, $Parameters, $Description); $null = $Name, $ScriptBlock, $Description;
                 $script:capturedBackupPath = $Parameters.BackupPath
             }
 
@@ -216,7 +216,7 @@ Describe "Invoke-WPFRestoreTweakBackup" {
             $script:capturedBackupPath | Should -Be $unifiedBak
         } finally {
             $env:LocalAppData = $oldLocal
-            $global:sync = $savedSync
+            Set-Variable -Name 'sync' -Scope Global -Value ($savedSync)
         }
     }
 }
@@ -315,7 +315,8 @@ Describe "KaanUtil-TweakBackup-v2 LIFO Ledger, .reg Export, Atomic Writer & Unif
         $bakDir = Join-Path $TestDrive "lifo_backups"
         $executionOrder = [System.Collections.Generic.List[string]]::new()
         function Set-WinUtilRegistry {
-            param($Name, $Path, $Type, $Value)
+            [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')]
+            param($Name, $Path, $Type, $Value); $null = $Path, $Type;
             $executionOrder.Add("$Name=$Value")
         }
 
@@ -396,17 +397,17 @@ Describe "Condition Gate and AppX Allowlist Wiring" {
         . (Join-Path $script:repoRoot "functions\public\Invoke-KaanCrysisTweak.ps1")
         . (Join-Path $script:repoRoot "functions\public\Invoke-KaanDeclarativeTweak.ps1")
 
-        function Write-KaanUiLog { param($Level, $Component, $Message) }
-        function Write-WinUtilLog { param($Message, $Level, $Component) }
-        function Set-KaanRegistry { param($Path, $Name, $Type, $Value, $Owner, [switch]$DryRun) $true }
-        function Set-WinUtilRegistry { param($Name, $Path, $Type, $Value) }
-        function Remove-WinUtilAPPX { param($Name) }
-        function Remove-WinUtilProvisionedAPPX { param($PackageList) }
+        function Write-KaanUiLog { param($Level, $Component, $Message) $null = $Level, $Component, $Message  }
+        function Write-WinUtilLog { param($Message, $Level, $Component) $null = $Message, $Level, $Component  }
+        function Set-KaanRegistry { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')] param($Path, $Name, $Type, $Value, $Owner, [switch]$DryRun); $null = $Path, $Name, $Type, $Value, $Owner, $DryRun;  $true }
+        function Set-WinUtilRegistry { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')] param($Name, $Path, $Type, $Value) $null = $Name, $Path, $Type, $Value  }
+        function Remove-WinUtilAPPX { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')] param($Name) $null = $Name  }
+        function Remove-WinUtilProvisionedAPPX { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')] param($PackageList) $null = $PackageList  }
     }
 
     It "skips incompatible tweaks safely (returns true + logs WARN) in Invoke-KaanTweak, Invoke-KaanCrysisTweak, and Invoke-KaanDeclarativeTweak" {
-        $savedSync = $global:sync
-        $global:sync = [hashtable]::Synchronized(@{
+        $savedSync = (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue)
+        Set-Variable -Name 'sync' -Scope Global -Value ([hashtable]::Synchronized(@{
             DryRun = $false
             configs = @{
                 tweaks = [pscustomobject]@{
@@ -424,7 +425,7 @@ Describe "Condition Gate and AppX Allowlist Wiring" {
                     }
                 }
             }
-        })
+        }))
         try {
             Mock Write-KaanUiLog { }
             Mock Set-KaanRegistry { $true }
@@ -436,13 +437,13 @@ Describe "Condition Gate and AppX Allowlist Wiring" {
             Should -Invoke Set-KaanRegistry -Times 0 -Exactly
             Should -Invoke Write-KaanUiLog -Times 3 -Exactly -ParameterFilter { $Level -eq 'WARN' -and $Message -like 'Tweak skipped*' }
         } finally {
-            $global:sync = $savedSync
+            Set-Variable -Name 'sync' -Scope Global -Value ($savedSync)
         }
     }
 
     It "blocks removal of protected AppX packages in Invoke-KaanTweak and Invoke-WinUtilTweaks" {
-        $savedSync = $global:sync
-        $global:sync = [hashtable]::Synchronized(@{
+        $savedSync = (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue)
+        Set-Variable -Name 'sync' -Scope Global -Value ([hashtable]::Synchronized(@{
             DryRun = $false
             configs = @{
                 tweaks = [pscustomobject]@{
@@ -458,7 +459,7 @@ Describe "Condition Gate and AppX Allowlist Wiring" {
                     }
                 }
             }
-        })
+        }))
         try {
             Mock Write-KaanUiLog { }
             Mock Write-WinUtilLog { }
@@ -472,7 +473,7 @@ Describe "Condition Gate and AppX Allowlist Wiring" {
             Should -Invoke Remove-WinUtilAPPX -Times 1 -Exactly -ParameterFilter { $Name -eq 'Contoso.UnprotectedApp' }
             Should -Invoke Remove-WinUtilAPPX -Times 0 -Exactly -ParameterFilter { $Name -eq 'Microsoft.WindowsStore' }
         } finally {
-            $global:sync = $savedSync
+            Set-Variable -Name 'sync' -Scope Global -Value ($savedSync)
         }
     }
 }

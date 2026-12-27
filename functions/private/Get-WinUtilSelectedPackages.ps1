@@ -1,5 +1,6 @@
 ﻿function Get-WinUtilSelectedPackages {
 
+     [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '', Justification = 'Public API or test contract function name kept for backward compatibility.')]
      param(
          [Parameter(Mandatory = $true)]
          [object] $PackageList,

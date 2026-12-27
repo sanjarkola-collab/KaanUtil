@@ -12,6 +12,7 @@
     .PARAMETER Undo
         Restores the previously backed up registry values (or each entry's OriginalValue if no backup exists).
     #>
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')]
     param(
         [Parameter(Mandatory)]
         $Registry,

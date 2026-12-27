@@ -14,7 +14,7 @@ BeforeAll {
     $script:topFunctions = @($script:profileAst.EndBlock.Statements | Where-Object { $_ -is [System.Management.Automation.Language.FunctionDefinitionAst] })
 
     function Get-ProfileFunctionAst {
-        param([string]$Name)
+        param([string]$Name); $null = $Name;
         $script:profileAst.Find({ param($node) $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq "global:$Name" }, $true)
     }
 
@@ -237,7 +237,7 @@ Describe "KaanProfile Tab completion" {
         $copy = foreach ($name in 'yukselt', 'mmcss-ayar', 'mmcss-sifirla') { (Get-ProfileFunctionAst -Name $name).Extent.Text }
         [IO.File]::WriteAllText($file, ($copy -join "`r`n`r`n"), [Text.UTF8Encoding]::new($true))
         . $file
-        function global:mmcss-baska { }
+        function global:mmcss-baska { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseApprovedVerbs', '', Justification = 'Public Turkish CLI command or compatibility helper name.')] param() }
         try {
             $completions = Get-CompletionText -InputScript 'yukselt mmcss-'
             $completions | Should -Contain 'mmcss-ayar'

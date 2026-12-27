@@ -4,6 +4,7 @@
         Masaustune Bu Bilgisayar, Ag Bagdastiricilari, Denetim Masasi, Aygit Yoneticisi ve Programlari Yonet kisayollarini ekler.
     #>
     [CmdletBinding()]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '', Justification = 'Public API or test contract function name kept for backward compatibility.')]
     param()
 
     Write-KaanUiLog "Masaustu hizli erisim araclari olusturuluyor..." -Level "INFO" -Component "UI"

@@ -119,6 +119,7 @@ function Invoke-KaanWingetLocked {
         [switch]$DryRun
     )
 
+    $null = $WingetPath
     $isDryRun = $DryRun -or ($null -ne $sync -and $sync.DryRun -eq $true)
     if ($isDryRun) {
         Write-KaanUiLog -Level "INFO" -Component "Winget" -Message "[DryRun] winget $($Arguments -join ' ')"

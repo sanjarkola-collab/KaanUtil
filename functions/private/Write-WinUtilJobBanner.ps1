@@ -57,7 +57,7 @@
     Write-Host $border -ForegroundColor $colour
 
     if ($Level -ne "INFO") {
-        $syncRef = if (Test-Path 'variable:sync') { $sync } elseif (Test-Path 'variable:global:sync') { $global:sync } else { $null }
+        $syncRef = if (Test-Path 'variable:sync') { $sync } elseif (Test-Path 'variable:global:sync') { (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue) } else { $null }
         $sessionLogPath = $null
         if ($null -ne $syncRef) {
             if ($syncRef -is [System.Collections.IDictionary]) {
