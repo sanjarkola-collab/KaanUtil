@@ -9,7 +9,8 @@
     [CmdletBinding()]
     param(
         [string]$Path,
-        [string[]]$ValidThemes = @("Auto", "Dark", "Light", "Midnight", "Catppuccin", "Nord", "Emerald", "Obsidian", "Sepia")
+        [string[]]$ValidThemes = @("Auto", "Dark", "Light", "Midnight", "Catppuccin", "Nord", "Emerald", "Obsidian", "Sepia"),
+        [switch]$ThrowOnIoError
     )
 
     if ([string]::IsNullOrWhiteSpace($Path)) {
@@ -31,13 +32,13 @@
 
     try {
         $raw = $null
-        for ($attempt = 1; $attempt -le 3; $attempt++) {
+        for ($attempt = 1; $attempt -le 5; $attempt++) {
             try {
                 $raw = [System.IO.File]::ReadAllText($Path, [System.Text.Encoding]::UTF8)
                 break
-            } catch [System.IO.IOException] {
-                if ($attempt -ge 3) { throw }
-                Start-Sleep -Milliseconds (15 * $attempt)
+            } catch [System.IO.IOException], [System.UnauthorizedAccessException] {
+                if ($attempt -ge 5) { throw }
+                Start-Sleep -Milliseconds (25 * $attempt)
             }
         }
         if ([string]::IsNullOrWhiteSpace($raw)) { return $result }
@@ -72,6 +73,9 @@
                 $result.FontScale = [math]::Round($scaleVal, 2)
             }
         }
+    } catch [System.IO.IOException], [System.UnauthorizedAccessException] {
+        Write-Verbose "KaanUtil UI preferences could not be read from '$Path': $($_.Exception.Message)"
+        if ($ThrowOnIoError) { throw }
     } catch {
         Write-Verbose "KaanUtil UI preferences could not be read from '$Path': $($_.Exception.Message)"
     }
@@ -119,9 +123,20 @@ function Save-KaanUiPreference {
         }
     }
 
+    $hasThemeArg = $PSBoundParameters.ContainsKey("Theme")
+    $hasScaleArg = $PSBoundParameters.ContainsKey("FontScale")
+    if (-not $hasThemeArg -and -not $hasScaleArg) {
+        Write-Verbose "KaanUtil UI preference save skipped because neither -Theme nor -FontScale was provided."
+        return $false
+    }
+
     $allowedThemes = @($ValidThemes | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
     $validatedTheme = $null
-    if ($PSBoundParameters.ContainsKey("Theme") -and -not [string]::IsNullOrWhiteSpace($Theme)) {
+    if ($hasThemeArg) {
+        if ([string]::IsNullOrWhiteSpace($Theme)) {
+            Write-Verbose "KaanUtil UI preference rejected empty theme."
+            return $false
+        }
         $candidateTheme = $Theme.Trim()
         $matchedTheme = $allowedThemes | Where-Object { [string]::Equals($_, $candidateTheme, [System.StringComparison]::OrdinalIgnoreCase) } | Select-Object -First 1
         if ($null -eq $matchedTheme) {
@@ -133,7 +148,7 @@ function Save-KaanUiPreference {
 
     $hasValidScale = $false
     $validatedScale = 1.0
-    if ($PSBoundParameters.ContainsKey("FontScale")) {
+    if ($hasScaleArg) {
         if ([double]::IsNaN($FontScale) -or [double]::IsInfinity($FontScale) -or $FontScale -lt 0.75 -or $FontScale -gt 2.0) {
             Write-Verbose "KaanUtil UI preference rejected out-of-range fontScale '$FontScale'."
             return $false
@@ -143,7 +158,7 @@ function Save-KaanUiPreference {
     }
 
     try {
-        $existing = Get-KaanUiPreference -Path $Path -ValidThemes $allowedThemes
+        $existing = Get-KaanUiPreference -Path $Path -ValidThemes $allowedThemes -ThrowOnIoError
         $nextTheme = if ($null -ne $validatedTheme) { $validatedTheme } elseif (-not [string]::IsNullOrWhiteSpace([string]$existing.Theme)) { [string]$existing.Theme } else { "Dark" }
         $nextScale = if ($hasValidScale) {
             $validatedScale

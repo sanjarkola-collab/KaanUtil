@@ -32,7 +32,7 @@
     Measure-WinUtilStep -Scope "Tab" -Name "$ClickedTab select" -ScriptBlock {
         $filter = Get-WinUtilVariables -Type ToggleButton | Where-Object {$psitem -like "WPFTab*BT"}
         $sync.WPFTabNav.Items[$tabNumber].IsSelected = $true
-        if ($sync.ContainsKey("FontScaleFactor") -and $sync.FontScaleFactor -ne 1.0 -and $sync.WPFTabNav.Items[$tabNumber] -is [System.Windows.FrameworkElement]) {
+        if ($sync.ContainsKey("FontScaleFactor") -and $null -ne $sync.FontScaleFactor -and [double]$sync.FontScaleFactor -ne 1.0 -and $sync.WPFTabNav.Items[$tabNumber] -is [System.Windows.FrameworkElement]) {
             try { $sync.WPFTabNav.Items[$tabNumber].InvalidateMeasure() } catch { $null = $_ }
         }
         ($sync.GetEnumerator()).where{$psitem.Key -in $filter} | ForEach-Object {

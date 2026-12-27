@@ -86,11 +86,14 @@
     }
     Register-WinUtilThemeMessageHook
 
-    if ($null -ne $sync.preferences -and $sync.preferences -is [System.Collections.IDictionary]) {
-        $sync.preferences["restoringUiPreferences"] = $true
+    if ($null -eq $sync.preferences -or -not ($sync.preferences -is [System.Collections.IDictionary])) {
+        $sync.preferences = @{ theme = "Dark" }
+    } elseif (-not $sync.preferences.Contains("theme") -or [string]::IsNullOrWhiteSpace([string]$sync.preferences["theme"])) {
+        $sync.preferences["theme"] = "Dark"
     }
+    $sync.preferences["restoringUiPreferences"] = $true
     try {
-        $themeExplicit = ($null -ne $sync.preferences -and $sync.preferences -is [System.Collections.IDictionary] -and $sync.preferences.Contains("themeExplicit") -and [bool]$sync.preferences["themeExplicit"])
+        $themeExplicit = ($sync.preferences.Contains("themeExplicit") -and [bool]$sync.preferences["themeExplicit"])
         if (Get-Command -Name "Get-KaanUiPreference" -ErrorAction SilentlyContinue) {
             try {
                 $validThemes = @("Auto")
@@ -275,6 +278,10 @@
             1.0
         }
         $nextScale = [math]::Round([math]::Max(0.75, [math]::Min(2.0, $baseScale + $Step)), 2)
+        $currentApplied = if ($sync.ContainsKey("FontScaleFactor") -and $null -ne $sync["FontScaleFactor"]) { [math]::Round([double]$sync["FontScaleFactor"], 2) } else { 1.0 }
+        if ($nextScale -eq [math]::Round($baseScale, 2) -and $nextScale -eq $currentApplied) {
+            return
+        }
         if ($sync.ContainsKey("FontScalingSlider") -and $null -ne $sync["FontScalingSlider"]) {
             $sync["FontScalingSlider"].Value = $nextScale
         }
@@ -286,16 +293,17 @@
 
     $commonKeyEvents = {
         $keyEventArgs = $_
+        $modifiers = $keyEventArgs.KeyboardDevice.Modifiers
 
         # Diagnostics, help, and open-popup dismissal remain responsive even while a background job runs
-        if ($keyEventArgs.KeyboardDevice.Modifiers -eq "None" -and $keyEventArgs.Key -eq "F1") {
+        if ($modifiers -eq [Windows.Input.ModifierKeys]::None -and $keyEventArgs.Key -eq "F1") {
             if (Get-Command -Name "Show-KaanShortcutsDialog" -ErrorAction SilentlyContinue) {
                 Show-KaanShortcutsDialog
             }
             $keyEventArgs.Handled = $true
             return
         }
-        if ($keyEventArgs.KeyboardDevice.Modifiers -eq "Ctrl" -and $keyEventArgs.Key -eq "L") {
+        if ($modifiers -eq [Windows.Input.ModifierKeys]::Control -and $keyEventArgs.Key -eq "L") {
             if (Get-Command -Name "Show-KaanSessionLogDialog" -ErrorAction SilentlyContinue) {
                 Show-KaanSessionLogDialog
             }
@@ -303,7 +311,7 @@
             return
         }
 
-        if ($keyEventArgs.Key -eq "Escape") {
+        if ($modifiers -eq [Windows.Input.ModifierKeys]::None -and $keyEventArgs.Key -eq "Escape") {
             $anyPopupOpen = ($null -ne $sync.SettingsPopup -and $sync.SettingsPopup.IsOpen) -or
                             ($null -ne $sync.ThemePopup -and $sync.ThemePopup.IsOpen) -or
                             ($null -ne $sync.FontScalingPopup -and $sync.FontScalingPopup.IsOpen)
@@ -319,7 +327,7 @@
         }
 
         # Clear search text on Escape when no popup is open
-        if ($keyEventArgs.Key -eq "Escape" -and $null -ne $sync.SearchBar -and -not [string]::IsNullOrEmpty($sync.SearchBar.Text)) {
+        if ($modifiers -eq [Windows.Input.ModifierKeys]::None -and $keyEventArgs.Key -eq "Escape" -and $null -ne $sync.SearchBar -and -not [string]::IsNullOrEmpty($sync.SearchBar.Text)) {
             $sync.SearchBar.Text = ""
             $keyEventArgs.Handled = $true
             return
@@ -329,7 +337,7 @@
         # label each tab's tooltip names (Uygulamalar, Optimizasyon, Yapilandirma, Guncellemeler,
         # Windows ISO, Ag & Guvenlik, Ileri Optimizasyon); I, T, D and K stay as aliases.
         # Handled also suppresses the Windows warning sound.
-        if ($keyEventArgs.KeyboardDevice.Modifiers -eq "Alt") {
+        if ($modifiers -eq [Windows.Input.ModifierKeys]::Alt) {
             switch ($keyEventArgs.SystemKey) {
                 { $_ -in "U", "I" } { Invoke-WPFButton "WPFTab1BT"; $keyEventArgs.Handled = $true } # Uygulamalar (Install)
                 { $_ -in "O", "T" } { Invoke-WPFButton "WPFTab2BT"; $keyEventArgs.Handled = $true } # Optimizasyon (Tweaks)
@@ -341,7 +349,7 @@
             }
         }
         # Handle Ctrl key combinations for specific actions
-        if ($keyEventArgs.KeyboardDevice.Modifiers -eq "Ctrl") {
+        if ($modifiers -eq [Windows.Input.ModifierKeys]::Control) {
             switch ($keyEventArgs.Key) {
                 { $_ -in "F", "K" } {
                     if ($null -ne $sync.SearchBar -and $sync.SearchBar.Visibility -eq [System.Windows.Visibility]::Visible) {
@@ -375,7 +383,7 @@
             }
         }
         $ctrlShiftModifiers = [Windows.Input.ModifierKeys]::Control -bor [Windows.Input.ModifierKeys]::Shift
-        if ($keyEventArgs.KeyboardDevice.Modifiers -eq "Ctrl" -or $keyEventArgs.KeyboardDevice.Modifiers -eq $ctrlShiftModifiers) {
+        if ($modifiers -eq [Windows.Input.ModifierKeys]::Control -or $modifiers -eq $ctrlShiftModifiers) {
             switch ($keyEventArgs.Key) {
                 { $_ -in "OemPlus", "Add" } { Invoke-WinUtilFontScaleStep 0.05; $keyEventArgs.Handled = $true }
                 { $_ -in "OemMinus", "Subtract" } { Invoke-WinUtilFontScaleStep -0.05; $keyEventArgs.Handled = $true }
@@ -384,7 +392,7 @@
     }
     $sync["Form"].Add_PreViewKeyDown($commonKeyEvents)
     $sync["Form"].Add_PreviewMouseWheel({
-        if ([Windows.Input.Keyboard]::Modifiers -eq "Ctrl") { Invoke-WinUtilFontScaleStep $(if ($_.Delta -gt 0) { 0.05 } else { -0.05 }); $_.Handled = $true }
+        if ([Windows.Input.Keyboard]::Modifiers -eq [Windows.Input.ModifierKeys]::Control) { Invoke-WinUtilFontScaleStep $(if ($_.Delta -gt 0) { 0.05 } else { -0.05 }); $_.Handled = $true }
     })
 
     $sync["Form"].Add_MouseLeftButtonDown({

@@ -186,8 +186,8 @@
     }
 
     # Reapply font scaling if it was previously set (theme change resets shared resources)
-    if ($sync.ContainsKey("FontScaleFactor") -and $sync.FontScaleFactor -ne 1.0) {
-        Invoke-WinUtilFontScaling -ScaleFactor $sync.FontScaleFactor
+    if ($sync.ContainsKey("FontScaleFactor") -and $null -ne $sync.FontScaleFactor -and [double]$sync.FontScaleFactor -ne 1.0) {
+        Invoke-WinUtilFontScaling -ScaleFactor ([double]$sync.FontScaleFactor)
     }
 
     if ($null -eq $sync -or $null -eq $sync.Form) { return }

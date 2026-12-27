@@ -264,6 +264,9 @@ function Invoke-WPFButtonAction {
     # Tab headers are the only family matched by shape rather than by name
     if ($Button.StartsWith("WPFTab", [System.StringComparison]::OrdinalIgnoreCase) -and
         $Button.EndsWith("BT", [System.StringComparison]::OrdinalIgnoreCase)) {
+        if ($sync.ContainsKey($Button) -and $null -ne $sync[$Button] -and $null -ne $sync[$Button].PSObject.Properties["IsEnabled"] -and $sync[$Button].IsEnabled -eq $false) {
+            return
+        }
         Invoke-WPFTab $Button
         return
     }

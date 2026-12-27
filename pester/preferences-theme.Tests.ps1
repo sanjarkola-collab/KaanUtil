@@ -388,8 +388,11 @@ Describe "Get-KaanUiPreference and Save-KaanUiPreference" {
                 $raw | Should -Match '"fontScale"\s*:\s*1\.25\b'
                 $raw | Should -Not -Match '1,25'
 
-                # Invalid theme or out-of-range fontScale must be rejected without clobbering existing file
+                # Invalid theme, empty/whitespace theme, no-op save, or out-of-range fontScale must be rejected without clobbering existing file
                 Save-KaanUiPreference -Theme "BogusTheme" | Should -BeFalse
+                Save-KaanUiPreference -Theme "" | Should -BeFalse
+                Save-KaanUiPreference -Theme "   " | Should -BeFalse
+                Save-KaanUiPreference -Path $script:prefFile | Should -BeFalse
                 Save-KaanUiPreference -FontScale 4.5 | Should -BeFalse
                 Save-KaanUiPreference -FontScale ([double]::NaN) | Should -BeFalse
 
@@ -418,5 +421,51 @@ Describe "Get-KaanUiPreference and Save-KaanUiPreference" {
         $global:sync = [Hashtable]::Synchronized(@{ DryRun = $false; preferences = @{ restoringUiPreferences = $true } })
         $script:sync = $global:sync
         Save-KaanUiPreference -Theme "Obsidian" | Should -BeFalse
+    }
+
+    It "recovers from a transient FileShare.None lock without clobbering saved theme, and aborts without clobbering on persistent lock" {
+        Save-KaanUiPreference -Theme "Catppuccin" -FontScale 1.0 -Path $script:prefFile | Should -BeTrue
+
+        # 1) Transient 90ms exclusive lock (e.g. AV scanner): must retry, succeed, and keep Theme="Catppuccin"
+        $rs1 = [runspacefactory]::CreateRunspace()
+        $rs1.Open()
+        $ps1 = [powershell]::Create()
+        $ps1.Runspace = $rs1
+        $ready1 = [System.Threading.ManualResetEventSlim]::new($false)
+        try {
+            [void]$ps1.AddScript({
+                param($FilePath, $Ready)
+                $fs = [System.IO.File]::Open($FilePath, [System.IO.FileMode]::Open, [System.IO.FileAccess]::ReadWrite, [System.IO.FileShare]::None)
+                $Ready.Set()
+                try { Start-Sleep -Milliseconds 90 } finally { $fs.Dispose() }
+            }).AddArgument($script:prefFile).AddArgument($ready1)
+            $h1 = $ps1.BeginInvoke()
+            $ready1.Wait(5000) | Should -BeTrue
+
+            $saveTransient = Save-KaanUiPreference -FontScale 1.25 -Path $script:prefFile
+            $null = $ps1.EndInvoke($h1)
+        } finally {
+            $ps1.Dispose(); $rs1.Close(); $rs1.Dispose(); $ready1.Dispose()
+        }
+
+        $saveTransient | Should -BeTrue
+        $afterTransient = Get-KaanUiPreference -Path $script:prefFile
+        $afterTransient.Theme | Should -BeExactly "Catppuccin"
+        $afterTransient.FontScale | Should -Be 1.25
+        @(Get-ChildItem -LiteralPath $script:prefRoot -Filter "*.tmp.*").Count | Should -Be 0
+
+        # 2) Persistent lock held throughout the entire save call: must return $false and NEVER clobber Theme="Catppuccin" with "Dark"
+        $holdLock = [System.IO.File]::Open($script:prefFile, [System.IO.FileMode]::Open, [System.IO.FileAccess]::ReadWrite, [System.IO.FileShare]::None)
+        try {
+            $saveLocked = Save-KaanUiPreference -FontScale 1.5 -Path $script:prefFile
+        } finally {
+            $holdLock.Dispose()
+        }
+
+        $saveLocked | Should -BeFalse
+        $afterLocked = Get-KaanUiPreference -Path $script:prefFile
+        $afterLocked.Theme | Should -BeExactly "Catppuccin"
+        $afterLocked.FontScale | Should -Be 1.25
+        @(Get-ChildItem -LiteralPath $script:prefRoot -Filter "*.tmp.*").Count | Should -Be 0
     }
 }

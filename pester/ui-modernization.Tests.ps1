@@ -708,21 +708,148 @@ Describe "Live STA WPF runtime checks (960x640 layout, WindowChrome, Show-Custom
         $full.ToolTip | Should -Match 'Riskli: 2'
         $full.ToolTip | Should -Match 'Çekirdek Ayarı'
 
-        # Verify IDictionary (hashtable) config source and entries under Set-StrictMode -Version Latest
+        # Verify IDictionary (hashtable) config source, entries, and Turkish uppercase 'İ' risk levels under Set-StrictMode -Version Latest
         & {
             Set-StrictMode -Version Latest
             $dictCfg = @{
-                H1 = @{ Content = "Sözlük Dikkat"; RiskLevel = "caution"; RequiresReboot = $true }
-                H2 = @{ content = "Sözlük Güvenli"; risk = "safe" }
+                H1 = @{ Content = "Sözlük Dikkat"; RiskLevel = "DİKKAT"; RequiresReboot = $true }
+                H2 = @{ content = "Sözlük Güvenli"; risk = "GÜVENLİ" }
+                H3 = @{ Content = "Sözlük Riskli"; RiskLevel = "RİSKLİ" }
             }
-            $dictSummary = Format-WinUtilSelectionSummary -Keys @("H1", "H2", "") -ConfigSource $dictCfg -UnitLabel $null
-            $dictSummary.Count | Should -Be 2
+            $dictSummary = Format-WinUtilSelectionSummary -Keys @("H1", "H2", "H3", "") -ConfigSource $dictCfg -UnitLabel $null
+            $dictSummary.Count | Should -Be 3
             $dictSummary.SafeCount | Should -Be 1
             $dictSummary.ModerateCount | Should -Be 1
+            $dictSummary.RiskyCount | Should -Be 1
             $dictSummary.RebootCount | Should -Be 1
-            $dictSummary.Text | Should -Match '^2 öğe seçili'
+            $dictSummary.Text | Should -Match '^3 öğe seçili'
             $dictSummary.ToolTip | Should -Match 'Sözlük Dikkat'
         }
+    }
+
+    It "executes the real Start-WinUtilUserInterface keyboard handler with WPF ModifierKeys/Key enums (F1, Ctrl+L, Esc vs Ctrl+Esc, Alt+U offline guard)" {
+        $snap = Invoke-UiModernizationSta -ScriptBlock {
+            param($RepoRoot)
+            $ErrorActionPreference = "Stop"
+            Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase
+
+            $uiPath = Join-Path $RepoRoot "functions\private\Start-WinUtilUserInterface.ps1"
+            $tokens = $null
+            $parseErrors = $null
+            $ast = [System.Management.Automation.Language.Parser]::ParseFile($uiPath, [ref]$tokens, [ref]$parseErrors)
+            if ($parseErrors.Count -gt 0) { throw "Parse error in Start-WinUtilUserInterface.ps1" }
+
+            $assignAst = $ast.Find({
+                param($n)
+                $n -is [System.Management.Automation.Language.AssignmentStatementAst] -and
+                $n.Left.Extent.Text -eq '$commonKeyEvents' -and
+                $n.Right -is [System.Management.Automation.Language.CommandExpressionAst] -and
+                $n.Right.Expression -is [System.Management.Automation.Language.ScriptBlockExpressionAst]
+            }, $true)
+            if ($null -eq $assignAst) { throw '$commonKeyEvents scriptblock not found in Start-WinUtilUserInterface.ps1' }
+            $handlerSb = [scriptblock]::Create($assignAst.Right.Expression.ScriptBlock.Extent.Text.Trim('{', '}'))
+
+            $log = [hashtable]::Synchronized(@{
+                ShortcutsCalls = 0
+                SessionLogCalls = 0
+                PopupHideCalls = 0
+                Buttons = [System.Collections.Generic.List[string]]::new()
+            })
+
+            $searchBox = [System.Windows.Controls.TextBox]::new()
+            $searchBox.Text = "hello"
+            $searchBox.Visibility = [System.Windows.Visibility]::Visible
+            $tab1Btn = [System.Windows.Controls.Primitives.ToggleButton]::new()
+            $tab1Btn.IsEnabled = $false
+
+            $global:sync = [hashtable]::Synchronized(@{
+                ActiveJob        = "BusyJob"
+                DryRun           = $false
+                configs          = @{}
+                SettingsPopup    = [pscustomobject]@{ IsOpen = $true }
+                ThemePopup       = [pscustomobject]@{ IsOpen = $false }
+                FontScalingPopup = [pscustomobject]@{ IsOpen = $false }
+                SearchBar        = $searchBox
+                WPFTab1BT        = $tab1Btn
+            })
+
+            . (Join-Path $RepoRoot "functions\public\Invoke-WPFButton.ps1")
+            function global:Show-KaanShortcutsDialog { $log.ShortcutsCalls++ }
+            function global:Show-KaanSessionLogDialog { $log.SessionLogCalls++ }
+            function global:Invoke-WPFPopup { param($Action, $Popups) $null = $Action, $Popups; $log.PopupHideCalls++ }
+            function global:Step-WinUtilJob { param([switch]$Hide) $null = $Hide }
+            function global:Invoke-WPFTab { param($ClickedTab) [void]$log.Buttons.Add([string]$ClickedTab) }
+
+            $invokeKey = {
+                param([System.Windows.Input.ModifierKeys]$Mod, [System.Windows.Input.Key]$Key, [System.Windows.Input.Key]$SysKey = [System.Windows.Input.Key]::None)
+                $evt = [pscustomobject]@{
+                    KeyboardDevice = [pscustomobject]@{ Modifiers = $Mod }
+                    Key            = $Key
+                    SystemKey      = $SysKey
+                    Handled        = $false
+                }
+                $evt | ForEach-Object -Process $handlerSb
+                return $evt.Handled
+            }
+
+            try {
+                # 1. F1 with real [ModifierKeys]::None MUST fire even while ActiveJob is running
+                $f1Handled = & $invokeKey ([System.Windows.Input.ModifierKeys]::None) ([System.Windows.Input.Key]::F1)
+
+                # 2. Ctrl+L MUST fire even while ActiveJob is running
+                $ctrlLHandled = & $invokeKey ([System.Windows.Input.ModifierKeys]::Control) ([System.Windows.Input.Key]::L)
+
+                # 3. Ctrl+Esc MUST NOT close popup or swallow Start Menu shortcut
+                $ctrlEscHandled = & $invokeKey ([System.Windows.Input.ModifierKeys]::Control) ([System.Windows.Input.Key]::Escape)
+
+                # 4. Plain Esc MUST close open popup even during ActiveJob
+                $escPopupHandled = & $invokeKey ([System.Windows.Input.ModifierKeys]::None) ([System.Windows.Input.Key]::Escape)
+
+                # 5. Clear ActiveJob & close popups -> Plain Esc clears SearchBar; Alt+U & Ctrl+1 respect disabled WPFTab1BT; Alt+A opens WPFTab7BT
+                $global:sync.ActiveJob = $null
+                $global:sync.SettingsPopup.IsOpen = $false
+                $escSearchHandled = & $invokeKey ([System.Windows.Input.ModifierKeys]::None) ([System.Windows.Input.Key]::Escape)
+                $altUHandled = & $invokeKey ([System.Windows.Input.ModifierKeys]::Alt) ([System.Windows.Input.Key]::System) ([System.Windows.Input.Key]::U)
+                $ctrl1Handled = & $invokeKey ([System.Windows.Input.ModifierKeys]::Control) ([System.Windows.Input.Key]::D1)
+                $altAHandled = & $invokeKey ([System.Windows.Input.ModifierKeys]::Alt) ([System.Windows.Input.Key]::System) ([System.Windows.Input.Key]::A)
+
+                return [pscustomobject]@{
+                    F1Handled         = $f1Handled
+                    ShortcutsCalls    = $log.ShortcutsCalls
+                    CtrlLHandled      = $ctrlLHandled
+                    SessionLogCalls   = $log.SessionLogCalls
+                    CtrlEscHandled    = $ctrlEscHandled
+                    EscPopupHandled   = $escPopupHandled
+                    PopupHideCalls    = $log.PopupHideCalls
+                    EscSearchHandled  = $escSearchHandled
+                    SearchAfterEsc    = [string]$searchBox.Text
+                    AltUHandled       = $altUHandled
+                    Ctrl1Handled      = $ctrl1Handled
+                    AltAHandled       = $altAHandled
+                    Buttons           = @($log.Buttons)
+                }
+            } finally {
+                Remove-Variable -Name sync -Scope Global -ErrorAction SilentlyContinue
+                foreach ($fn in @('Show-KaanShortcutsDialog', 'Show-KaanSessionLogDialog', 'Invoke-WPFPopup', 'Step-WinUtilJob', 'Invoke-WPFTab')) {
+                    Remove-Item -Path "function:global:$fn" -ErrorAction SilentlyContinue
+                }
+            }
+        }
+
+        $snap.F1Handled | Should -BeTrue
+        $snap.ShortcutsCalls | Should -Be 1
+        $snap.CtrlLHandled | Should -BeTrue
+        $snap.SessionLogCalls | Should -Be 1
+        $snap.CtrlEscHandled | Should -BeFalse
+        $snap.EscPopupHandled | Should -BeTrue
+        $snap.PopupHideCalls | Should -Be 1
+        $snap.EscSearchHandled | Should -BeTrue
+        $snap.SearchAfterEsc | Should -Be ""
+        $snap.AltUHandled | Should -BeTrue
+        $snap.Ctrl1Handled | Should -BeTrue
+        $snap.AltAHandled | Should -BeTrue
+        $snap.Buttons | Should -Not -Contain "WPFTab1BT"
+        $snap.Buttons | Should -Contain "WPFTab7BT"
     }
 
     It "restores saved FontScale even when themeExplicit is set, guards startup restore, and renders Show-KaanShortcutsDialog safely" {
@@ -730,6 +857,91 @@ Describe "Live STA WPF runtime checks (960x640 layout, WindowChrome, Show-Custom
         $uiText | Should -Match '\$sync\.preferences\["restoringUiPreferences"\]\s*=\s*\$true'
         $uiText | Should -Match 'if\s*\(-not\s+\$themeExplicit\s+-and'
         $uiText | Should -Not -Match 'if\s*\(-not\s+\$sync\.preferences\.themeExplicit\s+-and\s+\(Get-Command\s+-Name\s+"Get-KaanUiPreference"'
+        $uiText | Should -Not -Match 'Modifiers\s*-eq\s*"None"'
+
+        # Runtime STA WPF verification of startup themeExplicit + FontScale restoration without overwriting ui-preferences.json
+        $prefSnap = Invoke-UiModernizationSta -ScriptBlock {
+            param($RepoRoot)
+            $ErrorActionPreference = "Stop"
+            Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase
+
+            $tmpDir = Join-Path ([IO.Path]::GetTempPath()) "KaanStartupPref_$([guid]::NewGuid().ToString('N'))"
+            $null = New-Item -ItemType Directory -Path $tmpDir -Force
+            $prefPath = Join-Path $tmpDir "ui-preferences.json"
+            $prevEnv = $env:KAANUTIL_UI_PREFS_PATH
+            $env:KAANUTIL_UI_PREFS_PATH = $prefPath
+
+            try {
+                . (Join-Path $RepoRoot "functions\private\Get-KaanUiPreference.ps1")
+                . (Join-Path $RepoRoot "functions\private\Invoke-WinUtilFontScaling.ps1")
+                . (Join-Path $RepoRoot "functions\private\Invoke-WinutilThemeChange.ps1")
+
+                [void](Save-KaanUiPreference -Theme "Catppuccin" -FontScale 1.25 -Path $prefPath)
+                $beforeRaw = [IO.File]::ReadAllText($prefPath, [Text.Encoding]::UTF8)
+
+                $themesJson = [IO.File]::ReadAllText((Join-Path $RepoRoot "config\themes.json"), [Text.Encoding]::UTF8) | ConvertFrom-Json
+                [xml]$xml = [IO.File]::ReadAllText((Join-Path $RepoRoot "xaml\inputXML.xaml"), [Text.Encoding]::UTF8)
+                $form = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader $xml))
+
+                $global:sync = [hashtable]::Synchronized(@{
+                    Form        = $form
+                    DryRun      = $false
+                    preferences = @{ theme = "Nord"; themeExplicit = $true }
+                    configs     = @{ themes = $themesJson }
+                })
+                function global:Test-WinUtilUIAlive { $true }
+                function global:Get-WinUtilToggleStatus { param($ToggleName, [switch]$BypassCache) $null = $ToggleName, $BypassCache; $true }
+
+                $global:sync.preferences["restoringUiPreferences"] = $true
+                try {
+                    $validThemes = @("Auto") + @($themesJson.PSObject.Properties.Name | Where-Object { $_ -ne "shared" })
+                    $saved = Get-KaanUiPreference -ValidThemes $validThemes
+                    if (-not [bool]$global:sync.preferences["themeExplicit"] -and -not [string]::IsNullOrWhiteSpace([string]$saved.Theme)) {
+                        $global:sync.preferences.theme = [string]$saved.Theme
+                    }
+                    if ($null -ne $saved.FontScale) {
+                        $global:sync.FontScaleFactor = [math]::Round([double]$saved.FontScale, 2)
+                    }
+                    Invoke-WinutilThemeChange -theme $global:sync.preferences.theme
+                    # Simulated cascading save during startup must be suppressed
+                    $cascadingWrite = Save-KaanUiPreference -Theme "Nord"
+                    $slider = $form.FindName("FontScalingSlider")
+                    $valTxt = $form.FindName("FontScalingValue")
+                    $slider.Value = [double]$global:sync.FontScaleFactor
+                    $valTxt.Text = "$([math]::Round([double]$global:sync.FontScaleFactor * 100))%"
+                } finally {
+                    $global:sync.preferences["restoringUiPreferences"] = $false
+                }
+
+                $afterRaw = [IO.File]::ReadAllText($prefPath, [Text.Encoding]::UTF8)
+                $baseFont = [double]$themesJson.shared.FontSize
+                $scaledFont = [double]$form.Resources["FontSize"]
+                try { $form.Close() } catch { Write-Verbose "Close skipped" }
+
+                return [pscustomobject]@{
+                    ActiveTheme        = [string]$global:sync.preferences.theme
+                    FontScaleFactor    = [double]$global:sync.FontScaleFactor
+                    ExpectedScaledFont = [math]::Round($baseFont * 1.25, 1)
+                    ActualScaledFont   = $scaledFont
+                    SliderValue        = [double]$slider.Value
+                    ValueText          = [string]$valTxt.Text
+                    CascadingWrite     = $cascadingWrite
+                    FileUnchanged      = ($beforeRaw -eq $afterRaw)
+                }
+            } finally {
+                if ($null -eq $prevEnv) { Remove-Item Env:KAANUTIL_UI_PREFS_PATH -ErrorAction SilentlyContinue } else { $env:KAANUTIL_UI_PREFS_PATH = $prevEnv }
+                Remove-Item -LiteralPath $tmpDir -Recurse -Force -ErrorAction SilentlyContinue
+                Remove-Variable -Name sync -Scope Global -ErrorAction SilentlyContinue
+            }
+        }
+
+        $prefSnap.ActiveTheme | Should -BeExactly "Nord"
+        $prefSnap.FontScaleFactor | Should -Be 1.25
+        $prefSnap.ActualScaledFont | Should -Be $prefSnap.ExpectedScaledFont
+        $prefSnap.SliderValue | Should -Be 1.25
+        $prefSnap.ValueText | Should -Be "125%"
+        $prefSnap.CascadingWrite | Should -BeFalse
+        $prefSnap.FileUnchanged | Should -BeTrue
 
         . (Join-Path $script:repoRoot "functions\public\Show-KaanShortcutsDialog.ps1")
         $capturedTitle = $null

@@ -502,7 +502,13 @@ function Update-KaanCrysisSelectionCount {
     $keys = if ($null -ne $list) { @($list) } else { @() }
     if (Get-Command -Name "Format-WinUtilSelectionSummary" -ErrorAction SilentlyContinue) {
         $cfgKey = if ($layout.Tab -eq "KaanConfig") { "crysisconfig" } else { "crysistweaks" }
-        $cfgSrc = if ($null -ne $sync.configs -and $sync.configs.ContainsKey($cfgKey)) { $sync.configs[$cfgKey] } else { $null }
+        $cfgSrc = if ($null -ne $sync.configs -and ($sync.configs -is [System.Collections.IDictionary])) {
+            if ($sync.configs.Contains($cfgKey)) { $sync.configs[$cfgKey] } else { $null }
+        } elseif ($null -ne $sync.configs -and $null -ne $sync.configs.PSObject.Properties[$cfgKey]) {
+            $sync.configs.PSObject.Properties[$cfgKey].Value
+        } else {
+            $null
+        }
         $summary = Format-WinUtilSelectionSummary -Keys $keys -ConfigSource $cfgSrc -UnitLabel "öğe"
         $label.Text = $summary.Text
         if ($null -ne $label.PSObject.Properties["ToolTip"]) { $label.ToolTip = $summary.ToolTip }

@@ -99,7 +99,7 @@
         $rawRisk = ""
         $riskVal = & $getObjectValue $entry @("RiskLevel", "riskLevel", "Risk", "risk")
         if ($null -ne $riskVal -and -not [string]::IsNullOrWhiteSpace([string]$riskVal)) {
-            $rawRisk = ([string]$riskVal).Trim().ToLowerInvariant()
+            $rawRisk = ([string]$riskVal).Trim().Replace([char]0x0130, 'i').ToLowerInvariant()
         }
 
         switch ($rawRisk) {
