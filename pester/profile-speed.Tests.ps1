@@ -260,7 +260,63 @@ Describe "Initialize-ArsenikFastBench, Speed History, and RFC 1035 Wire DoH" {
 
         ConvertFrom-ArsenikDnsWireResponse -Bytes ([byte[]]@(0x00,0x00, 0x81,0x83, 0x00,0x01, 0x00,0x01, 0x00,0x00, 0x00,0x00)) | Should -BeNullOrEmpty
         ConvertFrom-ArsenikDnsWireResponse -Bytes ([byte[]]@(0x00,0x01,0x02)) | Should -BeNullOrEmpty
+        # Reject DNS query packets (QR=0) and non-IN classes
+        $msQr0 = [IO.MemoryStream]::new()
+        try {
+            $msQr0.Write([byte[]]@(0x00,0x00, 0x01,0x00, 0x00,0x01, 0x00,0x01, 0x00,0x00, 0x00,0x00), 0, 12)
+            $msQr0.Write($q, 12, $q.Length - 12)
+            $msQr0.Write([byte[]]@(0xC0,0x0C, 0x00,0x01, 0x00,0x01, 0x00,0x00,0x00,0x3C, 0x00,0x04, 93,184,216,34), 0, 16)
+            ConvertFrom-ArsenikDnsWireResponse -Bytes $msQr0.ToArray() | Should -BeNullOrEmpty
+        } finally {
+            $msQr0.Dispose()
+        }
+        $msCh = [IO.MemoryStream]::new()
+        try {
+            $msCh.Write([byte[]]@(0x00,0x00, 0x81,0x80, 0x00,0x01, 0x00,0x01, 0x00,0x00, 0x00,0x00), 0, 12)
+            $msCh.Write($q, 12, $q.Length - 12)
+            $msCh.Write([byte[]]@(0xC0,0x0C, 0x00,0x01, 0x00,0x03, 0x00,0x00,0x00,0x3C, 0x00,0x04, 93,184,216,34), 0, 16)
+            ConvertFrom-ArsenikDnsWireResponse -Bytes $msCh.ToArray() | Should -BeNullOrEmpty
+        } finally {
+            $msCh.Dispose()
+        }
+        # Decode AAAA (Type 28) response cleanly
+        $q6 = ConvertTo-ArsenikDnsWireQuery -Domain 'ipv6.google.com' -QueryType 28
+        $ms6 = [IO.MemoryStream]::new()
+        try {
+            $ms6.Write([byte[]]@(0x00,0x00, 0x81,0x80, 0x00,0x01, 0x00,0x01, 0x00,0x00, 0x00,0x00), 0, 12)
+            $ms6.Write($q6, 12, $q6.Length - 12)
+            $ms6.Write([byte[]]@(0xC0,0x0C, 0x00,0x1C, 0x00,0x01, 0x00,0x00,0x00,0x3C, 0x00,0x10, 0x20,0x01,0x48,0x60,0x48,0x60,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x88,0x88), 0, 28)
+            ConvertFrom-ArsenikDnsWireResponse -Bytes $ms6.ToArray() | Should -Be '2001:4860:4860::8888'
+        } finally {
+            $ms6.Dispose()
+        }
         { ConvertTo-ArsenikDnsWireQuery -Domain 'invalid domain.com' } | Should -Throw
+    }
+
+    It "handles sparse JSONL records and trailing blank lines under StrictMode in Show-ArsenikSpeedHistory and hiz-capraz -Quick" {
+        $profilePath = Join-Path $script:repoRoot 'assets\KaanProfile.ps1'
+        $tmpHist = Join-Path $TestDrive ("kaan_sparse_hist_{0}.jsonl" -f [guid]::NewGuid().ToString('N'))
+        [IO.File]::WriteAllText($tmpHist, '{"Timestamp":"2026-12-27T10:00:00Z","DownloadMbps":400.0}' + "`r`n`r`n`r`n", [Text.UTF8Encoding]::new($false))
+        $probeScript = @"
+`$ErrorActionPreference = 'Stop'
+. '$($profilePath.Replace("'", "''"))'
+Set-StrictMode -Version Latest
+[Environment]::SetEnvironmentVariable('ARSENIK_SPEED_HISTORY_PATH', '$($tmpHist.Replace("'", "''"))', 'Process')
+`$showOut = (Show-ArsenikSpeedHistory -HistoryPath '$($tmpHist.Replace("'", "''"))' -Last 5 6>&1 | Out-String)
+`$badLastThrew = `$false
+try { Show-ArsenikSpeedHistory -HistoryPath '$($tmpHist.Replace("'", "''"))' -Last 0 } catch { `$badLastThrew = `$true }
+function global:Get-ArsenikNetworkContext { `$null = `$args; `$null }
+function global:Invoke-KaanProfileCloudflareSpeed { `$null = `$args; [pscustomobject]@{ Status='Success'; Engine='MockCF'; Colo='IST'; PingMs=9.5; JitterMs=0.8; PingSamples=10; DownloadMbps=600.0; UploadMbps=55.0; LoadedDownloadPingMs=12.0; LoadedUploadPingMs=14.0; DownloadDeltaMs=2.5; UploadDeltaMs=4.5; Grade='A+'; RateLimited=`$false } }
+function global:Invoke-ArsenikPingZeroEngine { `$null = `$args; [pscustomobject]@{ Status='Success'; BestAvgMs=12.0; BestP95Ms=14.0; BestHub='Riot TR'; JitterMs=1.2; GamingGrade='Kusursuz'; Targets=@() } }
+`$null = hiz-capraz -Quick -CooldownSec 0
+`$nonEmpty = @([IO.File]::ReadAllLines('$($tmpHist.Replace("'", "''"))') | Where-Object { -not [string]::IsNullOrWhiteSpace(`$_) })
+Write-Output ("SPARSE_OK:{0}|Show={1}|BadLast={2}|Lines={3}" -f ((`$showOut -match '2026-12-27') -and `$badLastThrew -and `$nonEmpty.Count -eq 2), (`$showOut -match '2026-12-27'), `$badLastThrew, `$nonEmpty.Count)
+"@
+        $enc = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($probeScript))
+        $exe = (Get-Process -Id $PID).Path
+        $out = & $exe -NoLogo -NoProfile -NonInteractive -EncodedCommand $enc 2>&1 | Out-String
+        $LASTEXITCODE | Should -Be 0 -Because $out
+        $out | Should -Match 'SPARSE_OK:True\|Show=True\|BadLast=True\|Lines=2'
     }
 
     It "balances Write-ArsenikSection and Write-ArsenikSectionEnd under hiz-capraz -Quick without orphan KV lines" {

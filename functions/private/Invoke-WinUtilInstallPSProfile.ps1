@@ -49,6 +49,10 @@ function Set-WinUtilProfileExecutionPolicy {
         return $false
     }
 
+    # Prevent PS 7.4+ native-command error preference from turning child shell non-zero exit codes
+    # into terminating NativeCommandExitException before our $LASTEXITCODE checks run.
+    $PSNativeCommandUseErrorActionPreference = $false
+
     $requiredScopes = @('MachinePolicy', 'UserPolicy', 'CurrentUser', 'LocalMachine')
     $encodeCommand = {
         param([string]$ScriptText)
@@ -202,7 +206,7 @@ function Invoke-WinUtilInstallPSProfile {
     Step-WinUtilJob -Status "Installing the KaanUtil profile" -State "Indeterminate"
 
     # Same resolution as Invoke-WinUtilUninstallPSProfile, so install and removal agree on the file.
-    $profilePath = (& $pwshPath -NoProfile -NonInteractive -Command '$PROFILE' | Select-Object -First 1)
+    $profilePath = (& $pwshPath -NoLogo -NoProfile -NonInteractive -Command '$PROFILE' | Select-Object -First 1)
     if ([string]::IsNullOrWhiteSpace($profilePath)) {
         throw "Could not determine the PowerShell 7 profile path."
     }

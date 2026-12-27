@@ -235,6 +235,27 @@ Write-Output ("BEFORE={0}|AFTER={1}|OVERRIDE_HANDLED={2}" -f $beforeProc, $after
             [Environment]::SetEnvironmentVariable('PSExecutionPolicyPreference', $savedPref, 'Process')
         }
     }
+
+    It "returns false cleanly without NativeCommandExitException when child shell exits non-zero under EAP=Stop" {
+        $failCmd = Join-Path $TestDrive 'failing-shell.cmd'
+        [IO.File]::WriteAllText($failCmd, "@exit /b 1`r`n", [Text.Encoding]::ASCII)
+        $savedEap = $ErrorActionPreference
+        $hadNativeVar = Test-Path -LiteralPath 'Variable:\PSNativeCommandUseErrorActionPreference'
+        $savedNative = if ($hadNativeVar) { $PSNativeCommandUseErrorActionPreference } else { $null }
+        try {
+            $ErrorActionPreference = 'Stop'
+            $PSNativeCommandUseErrorActionPreference = $true
+            $changed = Set-WinUtilProfileExecutionPolicy -ShellExe $failCmd -ShellLabel 'FailingChild'
+            $changed | Should -BeFalse
+        } finally {
+            $ErrorActionPreference = $savedEap
+            if ($hadNativeVar) {
+                $PSNativeCommandUseErrorActionPreference = $savedNative
+            } else {
+                Remove-Variable -Name PSNativeCommandUseErrorActionPreference -ErrorAction SilentlyContinue
+            }
+        }
+    }
 }
 
 Describe "Invoke-WinUtilCurrentSystem installed apps" {

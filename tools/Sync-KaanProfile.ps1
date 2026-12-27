@@ -188,45 +188,56 @@ function global:Initialize-ArsenikTheme {
     [CmdletBinding()]
     param()
     $esc = [char]0x1b
+    $defaultTheme = @{
+        Reset   = "$esc[0m"
+        Bold    = "$esc[1m"
+        Dim     = "$esc[2m"
+        Cyan    = "$esc[38;2;125;207;255m"
+        Blue    = "$esc[38;2;122;162;247m"
+        Purple  = "$esc[38;2;187;154;247m"
+        Green   = "$esc[38;2;158;206;106m"
+        Amber   = "$esc[38;2;224;175;104m"
+        Orange  = "$esc[38;2;255;158;100m"
+        Yellow  = "$esc[38;2;224;175;104m"
+        Red     = "$esc[38;2;247;118;142m"
+        Text    = "$esc[38;2;192;202;245m"
+        White   = "$esc[38;2;230;235;255m"
+        Muted   = "$esc[38;2;108;118;153m"
+        Border  = "$esc[38;2;65;72;104m"
+        Surface = "$esc[48;2;26;27;38m"
+        Ok      = "$esc[38;2;158;206;106m"
+        Warn    = "$esc[38;2;224;175;104m"
+        Err     = "$esc[38;2;247;118;142m"
+        Bad     = "$esc[38;2;247;118;142m"
+        Accent  = "$esc[38;2;125;207;255m"
+        Track   = "$esc[38;2;65;72;104m"
+    }
     $curTheme = if (Test-Path -LiteralPath 'Variable:\global:ArsenikTheme') { Get-Variable -Name 'ArsenikTheme' -Scope Global -ValueOnly } else { $null }
-    if (-not ($curTheme -is [System.Collections.IDictionary]) -or $curTheme.Count -eq 0) {
-        $global:ArsenikTheme = @{
-            Reset   = "$esc[0m"
-            Bold    = "$esc[1m"
-            Dim     = "$esc[2m"
-            Cyan    = "$esc[38;2;125;207;255m"
-            Blue    = "$esc[38;2;122;162;247m"
-            Purple  = "$esc[38;2;187;154;247m"
-            Green   = "$esc[38;2;158;206;106m"
-            Amber   = "$esc[38;2;224;175;104m"
-            Orange  = "$esc[38;2;255;158;100m"
-            Yellow  = "$esc[38;2;224;175;104m"
-            Red     = "$esc[38;2;247;118;142m"
-            Text    = "$esc[38;2;192;202;245m"
-            White   = "$esc[38;2;230;235;255m"
-            Muted   = "$esc[38;2;108;118;153m"
-            Border  = "$esc[38;2;65;72;104m"
-            Surface = "$esc[48;2;26;27;38m"
-            Ok      = "$esc[38;2;158;206;106m"
-            Warn    = "$esc[38;2;224;175;104m"
-            Err     = "$esc[38;2;247;118;142m"
-            Bad     = "$esc[38;2;247;118;142m"
-            Accent  = "$esc[38;2;125;207;255m"
-            Track   = "$esc[38;2;65;72;104m"
-        }
+    if (-not ($curTheme -is [System.Collections.IDictionary])) {
+        $curTheme = @{}
+        Set-Variable -Name 'ArsenikTheme' -Scope Global -Value $curTheme
+    }
+    foreach ($k in $defaultTheme.Keys) {
+        if (-not $curTheme.Contains($k)) { $curTheme[$k] = $defaultTheme[$k] }
+    }
+
+    $defaultGlyphs = @{
+        TL    = [char]0x256D
+        BL    = [char]0x2570
+        H     = [char]0x2500
+        V     = [char]0x2502
+        Dot   = [char]0x2022
+        Fill  = [char]0x2588
+        Empty = [char]0x2591
+        Arrow = [char]0x2192
     }
     $curGlyphs = if (Test-Path -LiteralPath 'Variable:\global:ArsenikGlyphs') { Get-Variable -Name 'ArsenikGlyphs' -Scope Global -ValueOnly } else { $null }
-    if (-not ($curGlyphs -is [System.Collections.IDictionary]) -or $curGlyphs.Count -eq 0) {
-        $global:ArsenikGlyphs = @{
-            TL    = [char]0x256D
-            BL    = [char]0x2570
-            H     = [char]0x2500
-            V     = [char]0x2502
-            Dot   = [char]0x2022
-            Fill  = [char]0x2588
-            Empty = [char]0x2591
-            Arrow = [char]0x2192
-        }
+    if (-not ($curGlyphs -is [System.Collections.IDictionary])) {
+        $curGlyphs = @{}
+        Set-Variable -Name 'ArsenikGlyphs' -Scope Global -Value $curGlyphs
+    }
+    foreach ($k in $defaultGlyphs.Keys) {
+        if (-not $curGlyphs.Contains($k)) { $curGlyphs[$k] = $defaultGlyphs[$k] }
     }
 }
 

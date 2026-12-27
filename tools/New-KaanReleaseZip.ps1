@@ -47,7 +47,7 @@ if ([string]::IsNullOrWhiteSpace($OutputPath)) {
     }
     $OutputPath = Join-Path (Join-Path $root 'output') $defaultFileName
 }
-$OutputPath = [IO.Path]::GetFullPath($OutputPath)
+$OutputPath = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutputPath)
 
 function Get-KaanStreamSha256 {
     param([Parameter(Mandatory = $true)][System.IO.Stream]$Stream)

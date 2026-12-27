@@ -121,6 +121,12 @@ if ([string]::IsNullOrEmpty(`$bar) -or -not `$global:ArsenikTheme -or -not `$glo
 `$global:ArsenikGlyphs = @{}
 Initialize-ArsenikTheme
 if (`$global:ArsenikTheme.Count -eq 0 -or `$global:ArsenikGlyphs.Count -eq 0) { throw 'Empty dictionaries were not re-initialized' }
+# Case 4: Partially populated dictionaries (missing required keys like H/Cyan)
+`$global:ArsenikTheme = @{ Reset = '' }
+`$global:ArsenikGlyphs = @{ TL = '+' }
+Initialize-ArsenikTheme
+Write-ArsenikBanner -Title 'PartialDictTest' | Out-Null
+if (-not `$global:ArsenikTheme.ContainsKey('Cyan') -or -not `$global:ArsenikGlyphs.ContainsKey('H') -or `$global:ArsenikGlyphs['TL'] -ne '+') { throw 'Partially populated dictionaries were not backfilled' }
 Write-Output 'PARTIAL_STATE_OK:True'
 "@
         $enc = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($probeScript))
