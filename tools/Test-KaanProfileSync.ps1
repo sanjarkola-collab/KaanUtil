@@ -1,9 +1,10 @@
 ﻿<#
 .SYNOPSIS
-    Validates KaanUtil embedded assets\KaanProfile.ps1 hygiene and optionally audits parity with an external arsenik-cli repo.
+    Validates KaanUtil embedded assets\KaanProfile.ps1 hygiene and AST parity with an external arsenik-cli repo.
 .DESCRIPTION
-    Checks UTF-8 BOM, CRLF line endings, PowerShell AST parse errors, tr-TR culture regex/case safety,
-    secret hygiene, and shared command parity when an external arsenik-cli directory is provided or present.
+    Checks UTF-8 BOM, CRLF line endings, PowerShell AST parse errors, duplicate top-level functions,
+    #region count (>= 8), load-time statement budget (<= 8), tr-TR culture regex/case safety,
+    secret hygiene, and full 5-block sync parity when an external arsenik-cli directory is provided.
 #>
 [CmdletBinding()]
 param(
@@ -23,16 +24,24 @@ if ([string]::IsNullOrWhiteSpace($EmbeddedProfilePath)) {
 
 $coreCommands = @(
     'yardim', 'guncelle', 'guncelle-full', 'cliguncelle', 'sistem-saglik', 'nextdns-durum',
-    'hiz-capraz', 'bufferbloat', 'pingzero', 'dnsleak', 'myip', 'arsenik-doktor',
-    'Invoke-ArsenikDeElevatedCliProcess'
+    'hiz-capraz', 'bufferbloat', 'pingzero', 'dnsleak', 'dnsleaktest', 'dnstest', 'flushdns',
+    'myip', 'ports', 'killport', 'findport', 'dpi', 'dpi-durum', 'sansur-tara', 'dpi-baslat', 'dpi-durdur',
+    'durum', 'uptime', 'temizle', 'donanim-guncelle', 'driver-liste',
+    'arsenik-doktor', 'arsenik-eklenti', 'Test-ArsenikLocalPlugin',
+    'Ensure-ArsenikFastBench', 'Get-ArsenikWaveformOfficialGrade', 'Get-ArsenikNetworkContext',
+    'Get-KaanUtilRoot', 'Invoke-ArsenikDeElevatedCliProcess'
 )
 
 $errors = [System.Collections.Generic.List[string]]::new()
 $hasBom = $false
 $hasBareLf = $false
 $astErrorCount = 0
+$regionCount = 0
+$loadTimeStatements = 0
+$duplicateFunctions = [System.Collections.Generic.List[string]]::new()
 $trOffenders = [System.Collections.Generic.List[string]]::new()
 $secretHits = [System.Collections.Generic.List[string]]::new()
+$blockSyncOk = $true
 
 if (-not (Test-Path -LiteralPath $EmbeddedProfilePath -PathType Leaf)) {
     $errors.Add("Embedded profile not found: $EmbeddedProfilePath")
@@ -48,16 +57,41 @@ if (-not (Test-Path -LiteralPath $EmbeddedProfilePath -PathType Leaf)) {
     if ($content.Length -gt 0 -and $content[0] -eq [char]0xFEFF) {
         $content = $content.Substring(1)
     }
-    $hasBareLf = ($content -match '(?<!\r)\n')
+    $hasBareLf = [regex]::IsMatch($content, '(?<!\r)\n')
     if ($hasBareLf) {
         $errors.Add('Embedded profile contains bare LF line endings (CRLF required).')
     }
 
+    $defaultEmbeddedPath = Join-Path $repoRoot 'assets\KaanProfile.ps1'
+    $isDefaultProfile = (Test-Path -LiteralPath $defaultEmbeddedPath -PathType Leaf) -and
+        [string]::Equals((Resolve-Path -LiteralPath $EmbeddedProfilePath).Path, (Resolve-Path -LiteralPath $defaultEmbeddedPath).Path, [StringComparison]::OrdinalIgnoreCase)
+    $regionCount = [regex]::Matches($content, '(?m)^\s*#region\s+').Count
+    if (($isDefaultProfile -or $regionCount -gt 0) -and $regionCount -lt 8) {
+        $errors.Add("Embedded profile has fewer than 8 #region blocks ($regionCount).")
+    }
+
     $parseErrors = $null
-    $null = [System.Management.Automation.Language.Parser]::ParseFile($EmbeddedProfilePath, [ref]$null, [ref]$parseErrors)
+    $ast = [System.Management.Automation.Language.Parser]::ParseFile($EmbeddedProfilePath, [ref]$null, [ref]$parseErrors)
     if ($parseErrors -and $parseErrors.Count -gt 0) {
         $astErrorCount = $parseErrors.Count
         $errors.Add("Embedded profile AST parse error(s): $astErrorCount ($($parseErrors[0].Message))")
+    } elseif ($null -ne $ast) {
+        $loadTimeStatements = @($ast.EndBlock.Statements | Where-Object { $_ -isnot [System.Management.Automation.Language.FunctionDefinitionAst] }).Count
+        if ($loadTimeStatements -gt 8) {
+            $errors.Add("Embedded profile exceeds load-time statement budget: $loadTimeStatements > 8.")
+        }
+        $seen = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+        foreach ($stmt in $ast.EndBlock.Statements) {
+            if ($stmt -is [System.Management.Automation.Language.FunctionDefinitionAst]) {
+                $norm = $stmt.Name -replace '^global:', ''
+                if (-not $seen.Add($norm)) {
+                    $duplicateFunctions.Add($norm)
+                }
+            }
+        }
+        if ($duplicateFunctions.Count -gt 0) {
+            $errors.Add("Duplicate top-level function(s) in embedded profile: $(($duplicateFunctions | Sort-Object -Unique) -join ', ')")
+        }
     }
 
     $rxMatch = [regex]'-(?:not)?match\s+[''"][^''"]*\[[^\]]*(?:A-Z|a-z)[^\]]*\][^''"]*[''"]'
@@ -132,22 +166,38 @@ if (-not [string]::IsNullOrWhiteSpace($ArsenikPath) -and (Test-Path -LiteralPath
     if ($FailOnDrift -and $missingInEmbedded.Count -gt 0) {
         $errors.Add("Parity drift: missing in embedded profile: $($missingInEmbedded -join ', ')")
     }
+
+    if ($FailOnDrift) {
+        $syncScript = Join-Path $PSScriptRoot 'Sync-KaanProfile.ps1'
+        if (Test-Path -LiteralPath $syncScript -PathType Leaf) {
+            $hostExe = Join-Path $PSHOME $(if ($PSVersionTable.PSEdition -eq 'Core') { 'pwsh.exe' } else { 'powershell.exe' })
+            $syncOut = @(& $hostExe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $syncScript -ArsenikPath $ArsenikPath -OutputPath $EmbeddedProfilePath -Check 2>&1)
+            if ($LASTEXITCODE -ne 0) {
+                $blockSyncOk = $false
+                $errors.Add("AST sync block drift detected: $(($syncOut -join ' ').Trim())")
+            }
+        }
+    }
 }
 
 $result = [PSCustomObject]@{
-    Passed            = ($errors.Count -eq 0)
-    EmbeddedPath      = $EmbeddedProfilePath
-    HasBom            = $hasBom
-    HasBareLf         = $hasBareLf
-    AstErrorCount     = $astErrorCount
-    TrRegexOffenders  = $trOffenders.Count
-    SecretHits        = $secretHits.Count
-    ExternalChecked   = $externalChecked
-    ExternalPath      = if ($externalChecked) { $ArsenikPath } else { $null }
-    SyncedCommands    = @($syncedCommands)
-    MissingInEmbedded = @($missingInEmbedded)
-    MissingInExternal = @($missingInExternal)
-    Errors            = @($errors)
+    Passed                 = ($errors.Count -eq 0)
+    EmbeddedPath           = $EmbeddedProfilePath
+    HasBom                 = $hasBom
+    HasBareLf              = $hasBareLf
+    AstErrorCount          = $astErrorCount
+    RegionCount            = $regionCount
+    LoadTimeStatements     = $loadTimeStatements
+    DuplicateFunctionCount = $duplicateFunctions.Count
+    TrRegexOffenders       = $trOffenders.Count
+    SecretHits             = $secretHits.Count
+    ExternalChecked        = $externalChecked
+    ExternalPath           = if ($externalChecked) { $ArsenikPath } else { $null }
+    BlockSyncOk            = $blockSyncOk
+    SyncedCommands         = @($syncedCommands)
+    MissingInEmbedded      = @($missingInEmbedded)
+    MissingInExternal      = @($missingInExternal)
+    Errors                 = @($errors)
 }
 
 if ($Json) {
@@ -155,9 +205,9 @@ if ($Json) {
 }
 
 if (-not $Quiet) {
-    Write-Host ("KaanProfile Sync Audit: Passed={0} BOM={1} BareLF={2} AST={3} tr-TR={4} Secrets={5}" -f $result.Passed, $result.HasBom, $result.HasBareLf, $result.AstErrorCount, $result.TrRegexOffenders, $result.SecretHits)
+    Write-Host ("KaanProfile Sync Audit: Passed={0} BOM={1} BareLF={2} AST={3} Regions={4} LoadStmts={5} DupFns={6} tr-TR={7} Secrets={8}" -f $result.Passed, $result.HasBom, $result.HasBareLf, $result.AstErrorCount, $result.RegionCount, $result.LoadTimeStatements, $result.DuplicateFunctionCount, $result.TrRegexOffenders, $result.SecretHits)
     if ($result.ExternalChecked) {
-        Write-Host ("  Parity vs arsenik-cli: Synced={0} MissingInEmbedded={1} MissingInExternal={2}" -f $result.SyncedCommands.Count, $result.MissingInEmbedded.Count, $result.MissingInExternal.Count)
+        Write-Host ("  Parity vs arsenik-cli: Synced={0} MissingInEmbedded={1} MissingInExternal={2} BlockSyncOk={3}" -f $result.SyncedCommands.Count, $result.MissingInEmbedded.Count, $result.MissingInExternal.Count, $result.BlockSyncOk)
         if ($result.MissingInEmbedded.Count -gt 0) {
             Write-Host ("  Missing in embedded: {0}" -f ($result.MissingInEmbedded -join ', '))
         }

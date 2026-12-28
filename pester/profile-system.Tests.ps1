@@ -21,8 +21,9 @@ BeforeAll {
         if (-not $definition) { throw "KaanProfile.ps1 does not define global:$Name" }
         . ([scriptblock]::Create($definition.Extent.Text))
     }
-    foreach ($name in 'Write-KaanProfileTrace', 'Test-KaanProfileElevated', 'ramtemizle', 'Get-KaanProfileActivePowerScheme', 'gameboost',
-        'oyunmodu-kapat', 'temizle', 'pingzero', 'bufferbloat', 'tracerate') {
+    foreach ($name in 'Write-KaanProfileTrace', 'Initialize-ArsenikTheme', 'Get-ArsenikColor', 'Format-ArsenikTruncate', 'Write-ArsenikBanner', 'Write-ArsenikKV',
+        'Test-KaanProfileElevated', 'ramtemizle', 'Get-KaanProfileActivePowerScheme', 'gameboost',
+        'oyunmodu-kapat', 'temizle', 'Get-KaanProfilePercentile', 'Get-KaanProfileDefaultGateway', 'Invoke-ArsenikPingZeroEngine', 'pingzero', 'bufferbloat', 'tracerate') {
         Import-ProfileFunction -Name $name
     }
     Set-Variable -Name 'KaanProfileTrace' -Scope Global -Value ([System.Collections.Generic.List[string]]::new())
@@ -159,7 +160,7 @@ Describe "Network shortcuts" {
                 foreach ($t in $Target) { [pscustomobject]@{ Name = $t.Name; Address = $t.Address; AvgMs = 20.0; JitterMs = 1.0; LossPct = 0; Replies = 10 } }
             }
             pingzero
-            Should -Invoke Measure-KaanProfileLatency -Times 1 -Exactly -ParameterFilter { @($Target).Count -eq 6 -and $Count -eq 10 }
+            Should -Invoke Measure-KaanProfileLatency -Times 1 -Exactly -ParameterFilter { @($Target).Count -ge 6 -and $Count -eq 10 }
         } finally {
             Remove-Item -Path 'function:global:Measure-KaanProfileLatency' -ErrorAction SilentlyContinue
         }

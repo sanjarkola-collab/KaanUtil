@@ -877,5 +877,157 @@
                                                                      }
                                                                  ],
                                                     "Order":  "24"
-                                                }
+                                                },
+    "WPFTweaksDisableExplorerPreload":  {
+                                            "Content":  "Dosya Gezgini Arka Plan Önyüklemesini Kapat (25H2+)",
+                                            "Description":  "Windows 11 25H2 ile gelen Dosya Gezgini arka plan önyüklemesini (ShouldPrelaunchFileExplorer=0) devre dışı bırakır; boşta RAM ve açılış yükünü azaltır. Geri alınabilir.",
+                                            "Icon":  "⚡",
+                                            "Chip":  "debloat",
+                                            "Tags":  [
+                                                         "Performance",
+                                                         "Debloat",
+                                                         "24H2",
+                                                         "Reversible"
+                                                     ],
+                                            "Risk":  "safe",
+                                            "RiskLevel":  "Safe",
+                                            "RequiresReboot":  false,
+                                            "ImpactLabel":  "RAM \u0026 Gezgin Açılış Optimizasyonu",
+                                            "TechnicalTarget":  "HKCU\\...\\Explorer\\Advanced (ShouldPrelaunchFileExplorer=0)",
+                                            "Source":  "MIT Raphire/Win11Debloat Disable_Explorer_Preloading.reg",
+                                            "Panel":  "0",
+                                            "function":  "Invoke-KaanCrysisTweak",
+                                            "Type":  "Checkbox",
+                                            "Category":  "03__Derin AI, Reklam \u0026 Arayüz",
+                                            "MinBuild":  26100,
+                                            "registry":  [
+                                                             {
+                                                                 "Path":  "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+                                                                 "Name":  "ShouldPrelaunchFileExplorer",
+                                                                 "Type":  "DWord",
+                                                                 "Value":  0,
+                                                                 "OriginalValue":  "\u003cRemoveEntry\u003e"
+                                                             }
+                                                         ],
+                                            "Order":  "25"
+                                        },
+    "WPFTweaksDisableStartWebView2AndPhoneLink":  {
+                                                       "Content":  "Başlat Menüsü WebView2 \u0026 Telefon Bağlantısı Panelini Kapat",
+                                                       "Description":  "Başlat menüsündeki WebView2 bileşen yükünü ve Telefon Bağlantısı (Phone Link / YourPhone) yan panelini kapatır. Geri alınabilir.",
+                                                       "Icon":  "🧹",
+                                                       "Chip":  "debloat",
+                                                       "Tags":  [
+                                                                    "Debloat",
+                                                                    "Privacy",
+                                                                    "UI",
+                                                                    "Reversible"
+                                                                ],
+                                                       "Risk":  "safe",
+                                                       "RiskLevel":  "Safe",
+                                                       "RequiresReboot":  false,
+                                                       "ImpactLabel":  "Başlat Menüsü Sadeleştirme \u0026 Gizlilik",
+                                                       "TechnicalTarget":  "FeatureManagement\\Overrides\\8\\1694661260 + Start\\Companions\\Microsoft.YourPhone",
+                                                       "Source":  "MIT Raphire/Win11Debloat Disable_Start_WebView2.reg \u0026 Disable_Phone_Link_In_Start.reg",
+                                                       "Panel":  "0",
+                                                       "function":  "Invoke-KaanCrysisTweak",
+                                                       "Type":  "Checkbox",
+                                                       "Category":  "03__Derin AI, Reklam \u0026 Arayüz",
+                                                       "MinBuild":  22621,
+                                                       "registry":  [
+                                                                        {
+                                                                            "Path":  "HKLM:\\SYSTEM\\CurrentControlSet\\Control\\FeatureManagement\\Overrides\\8\\1694661260",
+                                                                            "Name":  "EnabledState",
+                                                                            "Type":  "DWord",
+                                                                            "Value":  1,
+                                                                            "OriginalValue":  "\u003cRemoveEntry\u003e"
+                                                                        },
+                                                                        {
+                                                                            "Path":  "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Start\\Companions\\Microsoft.YourPhone_8wekyb3d8bbwe",
+                                                                            "Name":  "IsEnabled",
+                                                                            "Type":  "DWord",
+                                                                            "Value":  0,
+                                                                            "OriginalValue":  "\u003cRemoveEntry\u003e"
+                                                                        }
+                                                                    ],
+                                                       "Order":  "26"
+                                                   },
+    "WPFTweaksDisableStartupDelayAndCoInstallers":  {
+                                                         "Content":  "Açılış Gecikmesini \u0026 Aygıt Co-Installer Ek Yazılımlarını Kapat",
+                                                         "Description":  "Windows oturum açılışındaki yapay başlangıç beklemesini (Startupdelayinmsec=0, WaitForIdleState=0) kaldırır ve sürücü kurulumlarında üretici co-installer paketlerinin çalışmasını (DisableCoInstallers=1) engeller. Geri alınabilir.",
+                                                         "Icon":  "🚀",
+                                                         "Chip":  "latency",
+                                                         "Tags":  [
+                                                                      "Latency",
+                                                                      "Debloat",
+                                                                      "System",
+                                                                      "Reversible"
+                                                                  ],
+                                                         "Risk":  "safe",
+                                                         "RiskLevel":  "Safe",
+                                                         "RequiresReboot":  false,
+                                                         "ImpactLabel":  "Hızlı Oturum Açılışı \u0026 Temiz Sürücü Kurulumu",
+                                                         "TechnicalTarget":  "Explorer\\Serialize + Device Installer (DisableCoInstallers)",
+                                                         "Source":  "MIT Raphire/Win11Debloat Disable_Startup_Delay.reg \u0026 Disable_Device_Auto_App_Download.reg",
+                                                         "Panel":  "0",
+                                                         "function":  "Invoke-KaanCrysisTweak",
+                                                         "Type":  "Checkbox",
+                                                         "Category":  "01__Donanım \u0026 Oyun Gecikmesi",
+                                                         "registry":  [
+                                                                          {
+                                                                              "Path":  "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Serialize",
+                                                                              "Name":  "Startupdelayinmsec",
+                                                                              "Type":  "DWord",
+                                                                              "Value":  0,
+                                                                              "OriginalValue":  "\u003cRemoveEntry\u003e"
+                                                                          },
+                                                                          {
+                                                                              "Path":  "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Serialize",
+                                                                              "Name":  "WaitForIdleState",
+                                                                              "Type":  "DWord",
+                                                                              "Value":  0,
+                                                                              "OriginalValue":  "\u003cRemoveEntry\u003e"
+                                                                          },
+                                                                          {
+                                                                              "Path":  "HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Device Installer",
+                                                                              "Name":  "DisableCoInstallers",
+                                                                              "Type":  "DWord",
+                                                                              "Value":  1,
+                                                                              "OriginalValue":  "\u003cRemoveEntry\u003e"
+                                                                          }
+                                                                      ],
+                                                         "Order":  "27"
+                                                     },
+    "WPFTweaksDisableUpdateAsap":  {
+                                       "Content":  "Erken Güncelleme Dağıtımını Kapat (IsContinuousInnovationOptedIn)",
+                                       "Description":  "Windows Update ayarındaki \u0027En son güncellemeleri hazır olur olmaz al\u0027 seçeneğini (IsContinuousInnovationOptedIn=0) kapatarak kararlılık odaklı dağıtım sağlar. Geri alınabilir.",
+                                       "Icon":  "🛡",
+                                       "Chip":  "debloat",
+                                       "Tags":  [
+                                                    "Privacy",
+                                                    "System",
+                                                    "24H2",
+                                                    "Reversible"
+                                                ],
+                                       "Risk":  "safe",
+                                       "RiskLevel":  "Safe",
+                                       "RequiresReboot":  false,
+                                       "ImpactLabel":  "Kararlı Windows Update Dağıtımı",
+                                       "TechnicalTarget":  "HKLM\\SOFTWARE\\Microsoft\\WindowsUpdate\\UX\\Settings (IsContinuousInnovationOptedIn=0)",
+                                       "Source":  "MIT Raphire/Win11Debloat Disable_Update_ASAP.reg",
+                                       "Panel":  "0",
+                                       "function":  "Invoke-KaanCrysisTweak",
+                                       "Type":  "Checkbox",
+                                       "Category":  "03__Derin AI, Reklam \u0026 Arayüz",
+                                       "MinBuild":  22621,
+                                       "registry":  [
+                                                        {
+                                                            "Path":  "HKLM:\\SOFTWARE\\Microsoft\\WindowsUpdate\\UX\\Settings",
+                                                            "Name":  "IsContinuousInnovationOptedIn",
+                                                            "Type":  "DWord",
+                                                            "Value":  0,
+                                                            "OriginalValue":  1
+                                                        }
+                                                    ],
+                                       "Order":  "28"
+                                   }
 }

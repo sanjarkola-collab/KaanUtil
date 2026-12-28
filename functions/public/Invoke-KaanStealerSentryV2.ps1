@@ -94,10 +94,10 @@
     # =========================================================================
     Write-KaanUiLog -Level "INFO" -Component "StealerSentryV2" -Message "[1/5] Tarayici eklentileri taranıyor (Chrome, Edge, Brave)..."
 
-    $browserExtPaths = @{
-        'Chrome' = Join-Path $env:LOCALAPPDATA 'Google\Chrome\User Data\Default\Extensions'
-        'Edge'   = Join-Path $env:LOCALAPPDATA 'Microsoft\Edge\User Data\Default\Extensions'
-        'Brave'  = Join-Path $env:LOCALAPPDATA 'BraveSoftware\Brave-Browser\User Data\Default\Extensions'
+    $browserUserDataPaths = [ordered]@{
+        'Chrome' = Join-Path $env:LOCALAPPDATA 'Google\Chrome\User Data'
+        'Edge'   = Join-Path $env:LOCALAPPDATA 'Microsoft\Edge\User Data'
+        'Brave'  = Join-Path $env:LOCALAPPDATA 'BraveSoftware\Brave-Browser\User Data'
     }
 
     # Hassas URL kaliplari: bankacilik, kripto borsalari, cuzdan siteleri
@@ -111,21 +111,37 @@
         '*halkbank*', '*vakifbank*', '*enpara*', '*papara*'
     )
 
-    foreach ($browserName in $browserExtPaths.Keys) {
-        $extRoot = $browserExtPaths[$browserName]
-        if (-not (Test-Path -LiteralPath $extRoot)) {
-            Write-Verbose "$browserName eklenti dizini bulunamadi: $extRoot"
+    foreach ($browserName in $browserUserDataPaths.Keys) {
+        $userDataRoot = $browserUserDataPaths[$browserName]
+        if (-not (Test-Path -LiteralPath $userDataRoot -PathType Container)) {
+            Write-Verbose "$browserName kullanici veri dizini bulunamadi: $userDataRoot"
             continue
         }
 
-        $extDirs = @(Get-ChildItem -LiteralPath $extRoot -Directory -ErrorAction SilentlyContinue)
-        foreach ($extDir in $extDirs) {
-            # Her eklenti ID klasoru altinda surum klasorleri var; en son surumu al
-            $versionDirs = @(Get-ChildItem -LiteralPath $extDir.FullName -Directory -ErrorAction SilentlyContinue |
-                Sort-Object Name -Descending)
-            if (-not $versionDirs -or $versionDirs.Count -eq 0) { continue }
+        $profileDirs = @(Get-ChildItem -LiteralPath $userDataRoot -Directory -ErrorAction SilentlyContinue |
+            Where-Object { [string]::Equals($_.Name, 'Default', [StringComparison]::OrdinalIgnoreCase) -or [regex]::IsMatch($_.Name, '^Profile \d+$', [Text.RegularExpressions.RegexOptions]::IgnoreCase -bor [Text.RegularExpressions.RegexOptions]::CultureInvariant) } |
+            Sort-Object Name)
+        if ($profileDirs.Count -eq 0) { continue }
 
-            $latestVersionDir = $versionDirs[0]
+        foreach ($profileDir in $profileDirs) {
+            $extRoot = Join-Path $profileDir.FullName 'Extensions'
+            if (-not (Test-Path -LiteralPath $extRoot -PathType Container)) { continue }
+
+            $extDirs = @(Get-ChildItem -LiteralPath $extRoot -Directory -ErrorAction SilentlyContinue)
+            foreach ($extDir in $extDirs) {
+                # Her eklenti ID klasoru altinda surum klasorleri var; sayisal [version] siralamasiyla en son surumu al
+                $versionDirs = @(Get-ChildItem -LiteralPath $extDir.FullName -Directory -ErrorAction SilentlyContinue |
+                    Sort-Object -Descending -Property @(
+                        @{ Expression = {
+                            $vText = ($_.Name -replace '_.*$', '').Trim()
+                            $parsed = $null
+                            if ([version]::TryParse($vText, [ref]$parsed)) { $parsed } else { [version]'0.0.0.0' }
+                        } },
+                        @{ Expression = { $_.Name } }
+                    ))
+                if (-not $versionDirs -or $versionDirs.Count -eq 0) { continue }
+
+                $latestVersionDir = $versionDirs[0]
             $manifestPath = Join-Path $latestVersionDir.FullName 'manifest.json'
             if (-not (Test-Path -LiteralPath $manifestPath)) { continue }
 
@@ -213,8 +229,9 @@
                     RiskLevel   = $riskLevel
                 }
                 $report.SuspiciousExtensions.Add($finding)
-                Write-KaanSentryFinding -Category "Eklenti/$browserName" -Message "$extName (ID: $extId) -> $($risks -join ' | ')" -Risk $riskLevel
+                Write-KaanSentryFinding -Category "Eklenti/$browserName/$($profileDir.Name)" -Message "$extName (ID: $extId) -> $($risks -join ' | ')" -Risk $riskLevel
             }
+        }
         }
     }
 

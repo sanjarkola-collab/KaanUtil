@@ -7,7 +7,7 @@
 BeforeAll {
     $script:repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
     $script:profileAst = [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $script:repoRoot 'assets\KaanProfile.ps1'), [ref]$null, [ref]$null)
-    foreach ($name in 'Write-KaanProfileTrace', 'Initialize-ArsenikTheme', 'Get-ArsenikColor', 'Write-ArsenikBanner', 'Write-ArsenikSection', 'Write-ArsenikSectionEnd', 'Write-ArsenikKV', 'Format-ArsenikBadge', 'Format-ArsenikSparkline', 'Get-KaanProfilePercentile', 'Get-KaanProfileBufferbloatGrade', 'Initialize-ArsenikFastBench', 'New-ArsenikHttpClient', 'Invoke-KaanProfileCloudflareSpeed',
+    foreach ($name in 'Write-KaanProfileTrace', 'Initialize-ArsenikTheme', 'Get-ArsenikColor', 'Write-ArsenikBanner', 'Write-ArsenikSection', 'Write-ArsenikSectionEnd', 'Write-ArsenikKV', 'Format-ArsenikBadge', 'Format-ArsenikSparkline', 'Get-KaanProfilePercentile', 'Get-KaanProfileDefaultGateway', 'Get-KaanProfileBufferbloatGrade', 'Get-ArsenikWaveformOfficialGrade', 'Ensure-ArsenikFastBench', 'Initialize-ArsenikFastBench', 'New-ArsenikHttpClient', 'Invoke-KaanProfileCloudflareSpeed',
         'ConvertTo-KaanProfileWaveformResult', 'Write-KaanProfileBufferbloatReport', 'Get-ArsenikSpeedHistoryPath', 'Format-ArsenikHistoryTimestamp', 'Show-ArsenikSpeedHistory', 'ConvertTo-ArsenikDnsWireQuery', 'ConvertFrom-ArsenikDnsWireResponse', 'Get-KaanProfileShellFolder', 'Get-KaanProfileRoot') {
         $definition = $script:profileAst.Find({ param($node) $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq "global:$name" }, $true)
         if (-not $definition) { throw "KaanProfile.ps1 does not define global:$name" }
@@ -85,11 +85,23 @@ BeforeAll {
     }
 }
 
-Describe "Get-KaanProfileBufferbloatGrade" {
-    It "grades a <Delta> ms rise as <Grade>" -TestCases @(
+Describe "Get-KaanProfileBufferbloatGrade & Get-ArsenikWaveformOfficialGrade" {
+    It "grades official Waveform thresholds for a <Delta> ms rise as <Grade>" -TestCases @(
         @{ Delta = 0; Grade = 'A+' }, @{ Delta = 4.9; Grade = 'A+' }, @{ Delta = 5; Grade = 'A' }, @{ Delta = 29.9; Grade = 'A' },
         @{ Delta = 30; Grade = 'B' }, @{ Delta = 59.9; Grade = 'B' }, @{ Delta = 60; Grade = 'C' }, @{ Delta = 150; Grade = 'C' },
         @{ Delta = 200; Grade = 'D' }, @{ Delta = 399; Grade = 'D' }, @{ Delta = 400; Grade = 'F' }
+    ) {
+        Get-ArsenikWaveformOfficialGrade -DeltaDownMs $Delta -DeltaUpMs 0 | Should -Be $Grade
+    }
+
+    It "returns `$null from Get-ArsenikWaveformOfficialGrade when unmeasured" {
+        Get-ArsenikWaveformOfficialGrade -DeltaDownMs $null -DeltaUpMs $null | Should -BeNullOrEmpty
+    }
+
+    It "grades strict thresholds in Get-KaanProfileBufferbloatGrade for a <Delta> ms rise as <Grade>" -TestCases @(
+        @{ Delta = 0; Grade = 'A+' }, @{ Delta = 5; Grade = 'A+' }, @{ Delta = 5.1; Grade = 'A' }, @{ Delta = 15; Grade = 'A' },
+        @{ Delta = 15.1; Grade = 'B' }, @{ Delta = 30; Grade = 'B' }, @{ Delta = 30.1; Grade = 'C' }, @{ Delta = 60; Grade = 'C' },
+        @{ Delta = 60.1; Grade = 'D' }, @{ Delta = 100; Grade = 'D' }, @{ Delta = 100.1; Grade = 'F' }, @{ Delta = 400; Grade = 'F' }
     ) {
         Get-KaanProfileBufferbloatGrade -DeltaMs $Delta | Should -Be $Grade
     }
@@ -131,10 +143,10 @@ Describe "Waveform result and report" {
 
     It "colours a 13,5 ms rise green in tr-TR (the text used to be parsed back as 135)" {
         $script:lines = [System.Collections.Generic.List[object]]::new()
-        Mock Write-Host { $script:lines.Add([pscustomobject]@{ Text = [string]$Object; Color = [string]$ForegroundColor }) }
+        Mock Write-ArsenikKV { $script:lines.Add([pscustomobject]@{ Key = [string]$Key; Text = [string]$Value; Color = [string]$ValueColor }) }
         Write-KaanProfileBufferbloatReport -Result (ConvertTo-KaanProfileWaveformResult -Speed $script:speed)
-        ($script:lines | Where-Object { $_.Text -like '*Indirmede*' }).Color | Should -Be 'Green'
-        ($script:lines | Where-Object { $_.Text -like '*Yuklemede*' }).Color | Should -Be 'DarkGray'
+        ($script:lines | Where-Object { $_.Key -like '*Indirmede*' }).Color | Should -Be 'Green'
+        ($script:lines | Where-Object { $_.Key -like '*Yuklemede*' }).Color | Should -Be 'Muted'
     }
 }
 

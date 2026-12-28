@@ -83,7 +83,25 @@
     }
 
     try {
-        $decoded = [Convert]::FromBase64String($encoded)
+        if ($encoded.StartsWith('GZIP:', [StringComparison]::Ordinal)) {
+            $gzRaw = [Convert]::FromBase64String($encoded.Substring(5))
+            $msIn = New-Object System.IO.MemoryStream(,$gzRaw)
+            $msOut = New-Object System.IO.MemoryStream
+            try {
+                $gzReader = New-Object System.IO.Compression.GZipStream($msIn, [System.IO.Compression.CompressionMode]::Decompress)
+                try {
+                    $gzReader.CopyTo($msOut)
+                } finally {
+                    $gzReader.Dispose()
+                }
+                $decoded = $msOut.ToArray()
+            } finally {
+                $msOut.Dispose()
+                $msIn.Dispose()
+            }
+        } else {
+            $decoded = [Convert]::FromBase64String($encoded)
+        }
     } catch {
         & $writeBundleLog "WARN" "$canonicalName gomulu kopyasi cozulemedi: $($_.Exception.Message)"
         return $null

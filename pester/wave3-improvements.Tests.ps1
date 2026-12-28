@@ -19,9 +19,9 @@ BeforeAll {
 }
 
 Describe 'Wave 3 - OfgbAds & Microsoft Store Search Suggestions (Win11Debloat #994)' {
-    It 'includes IsStoreSuggestionsEnabled = 0 in Get-KaanAiPolicyCatalog OfgbAds section' {
+    It 'includes IsStoreSuggestionsEnabled = 0 and DisableConsumerAccountStateContent = 1 in Get-KaanAiPolicyCatalog OfgbAds section' {
         $entries = @(Get-KaanAiPolicyCatalog -Section 'OfgbAds')
-        $entries.Count | Should -Be 15
+        $entries.Count | Should -Be 16
         $hit = @($entries | Where-Object {
             $_.Path -eq 'HKCU:\Software\Microsoft\Windows\CurrentVersion\SearchSettings' -and
             $_.Name -eq 'IsStoreSuggestionsEnabled' -and
@@ -29,6 +29,13 @@ Describe 'Wave 3 - OfgbAds & Microsoft Store Search Suggestions (Win11Debloat #9
             $_.Value -eq 0
         })
         $hit.Count | Should -Be 1
+        $hitConsumer = @($entries | Where-Object {
+            $_.Path -eq 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\CloudContent' -and
+            $_.Name -eq 'DisableConsumerAccountStateContent' -and
+            $_.Type -eq 'DWord' -and
+            $_.Value -eq 1
+        })
+        $hitConsumer.Count | Should -Be 1
     }
 }
 

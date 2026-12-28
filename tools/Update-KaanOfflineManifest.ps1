@@ -79,7 +79,34 @@ try {
             'HardeningKitty.zip' {
                 # Pinned immutable commit SHA (v0.9.4+ audited master snapshot, avoids mutable refs/heads/master.zip)
                 $hkCommit = 'da0976073caad006c48b2478588c2f7fa572ab46'
-                Invoke-WebRequest -Uri "https://github.com/scipag/HardeningKitty/archive/$hkCommit.zip" -OutFile $workFile -UseBasicParsing -TimeoutSec 60 -ErrorAction Stop
+                $rawHkZip = Join-Path $tmpDir 'hk_raw.zip'
+                Invoke-WebRequest -Uri "https://github.com/scipag/HardeningKitty/archive/$hkCommit.zip" -OutFile $rawHkZip -UseBasicParsing -TimeoutSec 60 -ErrorAction Stop
+                if (Test-Path -LiteralPath $workFile) { Remove-Item -LiteralPath $workFile -Force }
+                $srcPrefix = "HardeningKitty-$hkCommit/"
+                $dstPrefix = 'HardeningKitty-master/'
+                $srcZip = [System.IO.Compression.ZipFile]::OpenRead($rawHkZip)
+                $dstZip = [System.IO.Compression.ZipFile]::Open($workFile, [System.IO.Compression.ZipArchiveMode]::Create)
+                try {
+                    foreach ($srcEntry in $srcZip.Entries) {
+                        $normName = $srcEntry.FullName.Replace('\', '/')
+                        if ($normName.StartsWith($srcPrefix, [StringComparison]::OrdinalIgnoreCase)) {
+                            $normName = $dstPrefix + $normName.Substring($srcPrefix.Length)
+                        }
+                        if ($normName.EndsWith('/', [StringComparison]::Ordinal)) { continue }
+                        $dstEntry = $dstZip.CreateEntry($normName, [System.IO.Compression.CompressionLevel]::Optimal)
+                        $inStream = $srcEntry.Open()
+                        $outStream = $dstEntry.Open()
+                        try {
+                            $inStream.CopyTo($outStream)
+                        } finally {
+                            $outStream.Dispose()
+                            $inStream.Dispose()
+                        }
+                    }
+                } finally {
+                    $dstZip.Dispose()
+                    $srcZip.Dispose()
+                }
             }
             'sysmon-modular-sysmonconfig.xml' {
                 Invoke-WebRequest -Uri 'https://github.com/olafhartong/sysmon-modular/releases/latest/download/sysmonconfig.xml' -OutFile $workFile -UseBasicParsing -TimeoutSec 60 -ErrorAction Stop

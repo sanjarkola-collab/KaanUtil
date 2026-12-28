@@ -111,10 +111,13 @@ Describe "KaanProfile advanced functions" {
     }
 
     It "leaves the commands that others forward arguments to as plain functions" {
-        # pongspeedtest forwards to pingzero and dpi-tara to sansur-tara; as advanced functions
-        # with param() they would refuse what is forwarded
-        foreach ($name in 'pingzero', 'sansur-tara') {
+        foreach ($name in 'dpi-tara', 'portlar', 'benim-ip', 'sudo') {
             (Get-ProfileFunctionAst -Name $name).Body.ParamBlock | Should -BeNullOrEmpty -Because $name
+        }
+        foreach ($name in 'pingzero', 'sansur-tara') {
+            $astFn = Get-ProfileFunctionAst -Name $name
+            $astFn.Body.ParamBlock.Attributes.TypeName.Name | Should -Contain 'CmdletBinding' -Because $name
+            @($astFn.Body.ParamBlock.Parameters | Where-Object { $_.Name.VariablePath.UserPath -eq 'Json' }).Count | Should -Be 1 -Because "$name must expose -Json"
         }
     }
 
@@ -132,9 +135,13 @@ Describe "KaanProfile advanced functions" {
     }
 
     It "refuses an argument a no-argument command never used, instead of ignoring it" {
+        $iptal = Get-ProfileFunctionAst -Name 'iptalkapat'
+        $iptal.Body.ParamBlock.Attributes.TypeName.Name | Should -Contain 'CmdletBinding'
+        $iptal.Body.ParamBlock.Parameters.Count | Should -Be 0
+
         $durum = Get-ProfileFunctionAst -Name 'durum'
         $durum.Body.ParamBlock.Attributes.TypeName.Name | Should -Contain 'CmdletBinding'
-        $durum.Body.ParamBlock.Parameters.Count | Should -Be 0
+        @($durum.Body.ParamBlock.Parameters | Where-Object { $_.Name.VariablePath.UserPath -eq 'Json' }).Count | Should -Be 1
     }
 }
 

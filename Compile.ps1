@@ -256,6 +256,7 @@ try {
         if (@($bundleErrors).Count -gt 0) {
             throw "$($bundle.Path) ayristirilamiyor: $(@($bundleErrors)[0].Message)"
         }
+        # Plain Base64 (deterministic across WinPS 5.1 .NET Framework & PS 7+ .NET Core; Resolve-KaanBundledScript still supports GZIP:)
         $bundleBlocks.Add("`$sync.KaanEmbeddedScripts['$($bundle.Name)'] = '" + [Convert]::ToBase64String($bundleBytes) + "'")
     }
 

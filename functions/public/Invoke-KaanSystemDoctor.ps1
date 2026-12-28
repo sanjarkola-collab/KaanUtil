@@ -27,6 +27,8 @@
         NetworkStackHealthy   = $true
         WindowsUpdateHealthy  = $true
         DiskHealth            = "Normal"
+        RebootRequired        = $false
+        SfcDeferred           = $false
         RepairsPerformed      = New-Object System.Collections.Generic.List[string]
         IssuesFound           = New-Object System.Collections.Generic.List[string]
     }
@@ -46,8 +48,20 @@
 
             if ($RepairAll -and -not $isDryRun) {
                 Write-KaanUiLog -Level "INFO" -Component "SystemDoctor" -Message "WMI omurgasi onariliyor (winmgmt /salvagerepository)..."
-                winmgmt /salvagerepository | Out-Null
-                $report.RepairsPerformed.Add("WMI repository basariyla onarildi.")
+                $global:LASTEXITCODE = 0
+                $null = winmgmt /salvagerepository
+                $salvageExit = $LASTEXITCODE
+                $wmiVerifyAfter = winmgmt /verifyrepository
+                $verifyOk = ($salvageExit -eq 0) -and [regex]::IsMatch(($wmiVerifyAfter -join "`n"), '\bconsistent|tutarl[\u0131i]', 'IgnoreCase, CultureInvariant')
+                if ($verifyOk) {
+                    $report.WmiRepositoryHealthy = $true
+                    $report.RepairsPerformed.Add("WMI repository basariyla onarildi.")
+                    Write-KaanUiLog -Level "SUCCESS" -Component "SystemDoctor" -Message "WMI omurgasi onarildi ve yeniden dogrulandi."
+                } else {
+                    $report.WmiRepositoryHealthy = $false
+                    $report.IssuesFound.Add("WMI repository onarimi basarisiz oldu veya dogrulama tutarsiz kaldi (Cikis: $salvageExit).")
+                    Write-KaanUiLog -Level "ERROR" -Component "SystemDoctor" -Message "WMI omurgasi onarilamadi (Cikis: $salvageExit): $wmiVerifyAfter"
+                }
             }
         }
     } catch {
@@ -70,8 +84,10 @@
                     Write-KaanUiLog -Level "SUCCESS" -Component "SystemDoctor" -Message "DISM Component Store basariyla onarildi."
                     $report.RepairsPerformed.Add("DISM Component Store RestoreHealth tamamlandi.")
                 } elseif ($dismProc.ExitCode -eq 3010) {
-                    Write-KaanUiLog -Level "WARN" -Component "SystemDoctor" -Message "DISM onarimi tamamlandi; degisikliklerin etkinlesmesi icin yeniden baslatma gerekiyor (Cikis: 3010)."
-                    $report.RepairsPerformed.Add("DISM Component Store RestoreHealth tamamlandi (yeniden baslatma gerekli).")
+                    $report.RebootRequired = $true
+                    $report.SfcDeferred = $true
+                    Write-KaanUiLog -Level "WARN" -Component "SystemDoctor" -Message "DISM onarimi tamamlandi; yeniden baslatma bekleniyor (Cikis: 3010). Bekleyen CBS islemleri nedeniyle SFC taramasi yeniden baslatma sonrasina ertelendi."
+                    $report.RepairsPerformed.Add("DISM Component Store RestoreHealth tamamlandi (yeniden baslatma gerekli; SFC ertelendi).")
                 } else {
                     $report.ComponentStoreHealthy = $false
                     $report.IssuesFound.Add("DISM Component Store RestoreHealth basarisiz oldu (Cikis: $($dismProc.ExitCode)).")
@@ -79,15 +95,19 @@
                 }
             }
 
-            Write-KaanUiLog -Level "INFO" -Component "SystemDoctor" -Message "SFC sistem dosyalari onariliyor (sfc /scannow)..."
-            $sfcProc = Start-Process -FilePath "sfc.exe" -ArgumentList @('/scannow') -Wait -PassThru -NoNewWindow
-            if ($sfcProc.ExitCode -eq 0) {
-                Write-KaanUiLog -Level "SUCCESS" -Component "SystemDoctor" -Message "SFC dosya dogrulamasi tamamlandi; bozuk sistem dosyalari onarildi."
-                $report.RepairsPerformed.Add("SFC /scannow dosya onarimi tamamlandi.")
+            if ($report.SfcDeferred) {
+                Write-KaanUiLog -Level "INFO" -Component "SystemDoctor" -Message "SFC /scannow, bilgisayar yeniden baslatildiktan sonra calistirilmak uzere atlandi."
             } else {
-                $report.ComponentStoreHealthy = $false
-                $report.IssuesFound.Add("SFC /scannow tamamlanamadi veya onarilamayan dosyalar buldu (Cikis: $($sfcProc.ExitCode)).")
-                Write-KaanUiLog -Level "WARN" -Component "SystemDoctor" -Message "SFC cikis kodu: $($sfcProc.ExitCode)"
+                Write-KaanUiLog -Level "INFO" -Component "SystemDoctor" -Message "SFC sistem dosyalari onariliyor (sfc /scannow)..."
+                $sfcProc = Start-Process -FilePath "sfc.exe" -ArgumentList @('/scannow') -Wait -PassThru -NoNewWindow
+                if ($sfcProc.ExitCode -eq 0) {
+                    Write-KaanUiLog -Level "SUCCESS" -Component "SystemDoctor" -Message "SFC dosya dogrulamasi tamamlandi; bozuk sistem dosyalari onarildi."
+                    $report.RepairsPerformed.Add("SFC /scannow dosya onarimi tamamlandi.")
+                } else {
+                    $report.ComponentStoreHealthy = $false
+                    $report.IssuesFound.Add("SFC /scannow tamamlanamadi veya onarilamayan dosyalar buldu (Cikis: $($sfcProc.ExitCode)).")
+                    Write-KaanUiLog -Level "WARN" -Component "SystemDoctor" -Message "SFC cikis kodu: $($sfcProc.ExitCode)"
+                }
             }
         } else {
             $checkProc = Start-Process -FilePath "dism.exe" -ArgumentList @('/Online', '/Cleanup-Image', '/CheckHealth', '/Quiet') -Wait -PassThru -NoNewWindow

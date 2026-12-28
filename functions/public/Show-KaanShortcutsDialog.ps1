@@ -23,6 +23,7 @@
 • Esc : Açık açılır menüyü kapat veya aramayı temizle
 • Ctrl + / Ctrl - / Ctrl + Tekerlek : Yazı tipini büyüt / küçült
 • Ctrl+0 : Yazı boyutu ölçeğini %100'e sıfırla
+• Ctrl+Shift+T : Temalar arasında sırayla geçiş yap (otomatik kaydedilir)
 
 <b>Oturum ve Araçlar</b>
 • Ctrl+L : Canlı oturum günlüğünü aç (işlem sürerken de çalışır)

@@ -11,7 +11,7 @@ BeforeAll {
     $script:repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
     $script:profilePath = Join-Path $script:repoRoot 'assets\KaanProfile.ps1'
     $script:profileAst = [System.Management.Automation.Language.Parser]::ParseFile($script:profilePath, [ref]$null, [ref]$null)
-    $script:liftedNames = 'Measure-KaanProfileLatency', 'Get-KaanProfileDefaultGateway'
+    $script:liftedNames = 'Measure-KaanProfileLatency', 'Get-KaanProfileDefaultGateway', 'Get-KaanProfilePercentile'
     foreach ($name in $script:liftedNames) {
         $definition = $script:profileAst.Find({ param($node) $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq "global:$name" }, $true)
         if (-not $definition) { throw "KaanProfile.ps1 does not define global:$name" }

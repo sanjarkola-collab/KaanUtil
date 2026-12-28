@@ -385,6 +385,20 @@
             }
         }
         $ctrlShiftModifiers = [Windows.Input.ModifierKeys]::Control -bor [Windows.Input.ModifierKeys]::Shift
+        if ($modifiers -eq $ctrlShiftModifiers -and $keyEventArgs.Key -eq "T") {
+            $cycleOrder = @("Auto", "Dark", "Light", "Midnight", "Catppuccin", "Nord", "Emerald", "Obsidian", "Sepia")
+            $curTheme = if ($null -ne $sync.preferences -and -not [string]::IsNullOrWhiteSpace([string]$sync.preferences.theme)) { [string]$sync.preferences.theme } else { "Auto" }
+            $curIdx = -1
+            for ($ti = 0; $ti -lt $cycleOrder.Count; $ti++) {
+                if ([string]::Equals($cycleOrder[$ti], $curTheme, [StringComparison]::OrdinalIgnoreCase)) { $curIdx = $ti; break }
+            }
+            $nextTheme = $cycleOrder[($curIdx + 1) % $cycleOrder.Count]
+            Invoke-WinutilThemeChange -theme $nextTheme
+            if (Get-Command -Name "Save-KaanUiPreference" -ErrorAction SilentlyContinue) {
+                [void](Save-KaanUiPreference -Theme $nextTheme)
+            }
+            $keyEventArgs.Handled = $true
+        }
         if ($modifiers -eq [Windows.Input.ModifierKeys]::Control -or $modifiers -eq $ctrlShiftModifiers) {
             switch ($keyEventArgs.Key) {
                 { $_ -in "OemPlus", "Add" } { Invoke-WinUtilFontScaleStep 0.05; $keyEventArgs.Handled = $true }
@@ -448,39 +462,64 @@
         }
     })
 
-    $sync["Form"].Add_ContentRendered({
-        # WPF native primary work-area dimensions in DIPs (excludes Windows taskbar, High-DPI safe)
+    $clampWindowToWorkArea = {
+        if ($null -eq $sync -or $null -eq $sync.Form) { return }
         $workArea = [System.Windows.SystemParameters]::WorkArea
-        if ($workArea.Width -gt 0 -and $workArea.Height -gt 0) {
-            $sync.Form.MinWidth = [Math]::Min([double]$sync.Form.MinWidth, $workArea.Width)
-            $sync.Form.MinHeight = [Math]::Min([double]$sync.Form.MinHeight, $workArea.Height)
+        if ($workArea.Width -le 0 -or $workArea.Height -le 0) { return }
+        $sync.Form.MinWidth = [Math]::Min([double]$sync.Form.MinWidth, $workArea.Width)
+        $sync.Form.MinHeight = [Math]::Min([double]$sync.Form.MinHeight, $workArea.Height)
 
-            if ($sync.Form.WindowState -eq [System.Windows.WindowState]::Maximized) {
-                if ($null -ne $sync["WPFMainGrid"]) {
-                    $borderThickness = [System.Windows.SystemParameters]::WindowResizeBorderThickness
-                    $sync["WPFMainGrid"].Margin = [System.Windows.Thickness]::new(
-                        $borderThickness.Left + 4,
-                        $borderThickness.Top + 4,
-                        $borderThickness.Right + 4,
-                        $borderThickness.Bottom + 4
-                    )
-                }
-            } else {
-                if ($sync.Form.ActualWidth -gt $workArea.Width -or $sync.Form.Width -gt $workArea.Width) {
-                    $sync.Form.Width = $workArea.Width
-                    $sync.Form.Left = $workArea.Left
-                }
-                if ($sync.Form.ActualHeight -gt $workArea.Height -or $sync.Form.Height -gt $workArea.Height) {
-                    $sync.Form.Height = $workArea.Height
-                    $sync.Form.Top = $workArea.Top
-                }
-                if ($sync.Form.Left -lt $workArea.Left) { $sync.Form.Left = $workArea.Left }
-                if ($sync.Form.Top -lt $workArea.Top) { $sync.Form.Top = $workArea.Top }
-                if (($sync.Form.Top + $sync.Form.ActualHeight) -gt $workArea.Bottom) {
-                    $sync.Form.Top = [Math]::Max($workArea.Top, $workArea.Bottom - $sync.Form.ActualHeight)
-                }
+        if ($sync.Form.WindowState -eq [System.Windows.WindowState]::Maximized) {
+            if ($null -ne $sync["WPFMainGrid"]) {
+                $borderThickness = [System.Windows.SystemParameters]::WindowResizeBorderThickness
+                $sync["WPFMainGrid"].Margin = [System.Windows.Thickness]::new(
+                    $borderThickness.Left + 4,
+                    $borderThickness.Top + 4,
+                    $borderThickness.Right + 4,
+                    $borderThickness.Bottom + 4
+                )
+            }
+        } else {
+            if ($sync.Form.ActualWidth -gt $workArea.Width -or $sync.Form.Width -gt $workArea.Width) {
+                $sync.Form.Width = $workArea.Width
+                $sync.Form.Left = $workArea.Left
+            }
+            if ($sync.Form.ActualHeight -gt $workArea.Height -or $sync.Form.Height -gt $workArea.Height) {
+                $sync.Form.Height = $workArea.Height
+                $sync.Form.Top = $workArea.Top
+            }
+            if ($sync.Form.Left -lt $workArea.Left) { $sync.Form.Left = $workArea.Left }
+            if ($sync.Form.Top -lt $workArea.Top) { $sync.Form.Top = $workArea.Top }
+            if (($sync.Form.Top + $sync.Form.ActualHeight) -gt $workArea.Bottom) {
+                $sync.Form.Top = [Math]::Max($workArea.Top, $workArea.Bottom - $sync.Form.ActualHeight)
+            }
+            if (($sync.Form.Left + $sync.Form.ActualWidth) -gt $workArea.Right) {
+                $sync.Form.Left = [Math]::Max($workArea.Left, $workArea.Right - $sync.Form.ActualWidth)
             }
         }
+    }
+
+    $displayChangedHandler = [System.EventHandler]{
+        param($dispSender, $dispArgs)
+        $null = $dispSender, $dispArgs
+        if ($null -ne $sync -and $null -ne $sync.Form -and $sync.Form.Dispatcher) {
+            $null = $sync.Form.Dispatcher.BeginInvoke([System.Windows.Threading.DispatcherPriority]::Background, [Action]{
+                try { & $clampWindowToWorkArea } catch { Write-Verbose $_.Exception.Message }
+            })
+        }
+    }
+    try {
+        [Microsoft.Win32.SystemEvents]::add_DisplaySettingsChanged($displayChangedHandler)
+        $sync["Form"].Add_Closed({
+            try { [Microsoft.Win32.SystemEvents]::remove_DisplaySettingsChanged($displayChangedHandler) } catch { Write-Verbose $_.Exception.Message }
+        })
+    } catch {
+        Write-Verbose "DisplaySettingsChanged hook unavailable: $($_.Exception.Message)"
+    }
+
+    $sync["Form"].Add_ContentRendered({
+        # WPF native primary work-area dimensions in DIPs (excludes Windows taskbar, High-DPI safe)
+        & $clampWindowToWorkArea
 
         if ($PARAM_OFFLINE) {
             # Show offline banner

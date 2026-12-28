@@ -124,8 +124,9 @@
                     })
                     continue
                 }
-                # Skip entries containing unexpanded %VAR% tokens or UNC paths to prevent false positives
+                # Skip entries containing unexpanded %VAR% tokens, UNC paths, or disconnected/unmounted drives
                 if ($expanded.Contains('%') -or $expanded.StartsWith('\\', [StringComparison]::Ordinal)) { continue }
+                if ((& $isDriveRooted $expanded) -and -not [System.IO.Directory]::Exists($expanded.Substring(0, 3))) { continue }
                 if (-not (Test-Path -LiteralPath $expanded -PathType Container)) {
                     $deadPaths.Add([pscustomobject]@{
                         Scope    = $scopeName
@@ -174,7 +175,7 @@
                     $removedInScope++
                     continue
                 }
-                if ($exp.Contains('%') -or $exp.StartsWith('\\', [StringComparison]::Ordinal) -or (Test-Path -LiteralPath $exp -PathType Container)) {
+                if ($exp.Contains('%') -or $exp.StartsWith('\\', [StringComparison]::Ordinal) -or ((& $isDriveRooted $exp) -and -not [System.IO.Directory]::Exists($exp.Substring(0, 3))) -or (Test-Path -LiteralPath $exp -PathType Container)) {
                     $keep.Add($t)
                 } else {
                     $removedInScope++
@@ -260,6 +261,30 @@
                     }
                 }
                 if ($cleanedPathCount -gt 0) {
+                    try {
+                        if (-not ('KaanUtil.OrphanEnvBroadcast' -as [type])) {
+                            $broadcastCs = @'
+using System;
+using System.Runtime.InteropServices;
+namespace KaanUtil {
+    public static class OrphanEnvBroadcast {
+        [DllImport("user32.dll", SetLastError = true, CharSet = CharSet.Auto)]
+        private static extern IntPtr SendMessageTimeout(
+            IntPtr hWnd, uint Msg, UIntPtr wParam, string lParam,
+            uint fuFlags, uint uTimeout, out UIntPtr lpdwResult);
+        public static void NotifyEnvironmentChanged() {
+            UIntPtr result;
+            SendMessageTimeout(new IntPtr(0xffff), 0x001A, UIntPtr.Zero, "Environment", 0x0002, 2000, out result);
+        }
+    }
+}
+'@
+                            Add-Type -TypeDefinition $broadcastCs -ErrorAction Stop
+                        }
+                        [KaanUtil.OrphanEnvBroadcast]::NotifyEnvironmentChanged()
+                    } catch {
+                        Write-KaanUiLog -Level "DEBUG" -Component "OrphanAudit" -Message "WM_SETTINGCHANGE yayini atlandi: $($_.Exception.Message)"
+                    }
                     Write-KaanUiLog -Level "SUCCESS" -Component "OrphanAudit" -Message "PATH temizlendi ($cleanedPathCount girdi kaldirildi, REG_EXPAND_SZ korundu). Yedek: $backupPath"
                 } else {
                     Write-KaanUiLog -Level "WARN" -Component "OrphanAudit" -Message "PATH temizligi uygulanamadi (0 girdi kaldirildi). Yedek korundu: $backupPath"
@@ -295,6 +320,7 @@
                     }
                     $expandedTarget = [Environment]::ExpandEnvironmentVariables($target)
                     if ($expandedTarget.Contains('%') -or -not (& $isDriveRooted $expandedTarget)) { continue }
+                    if (-not [System.IO.Directory]::Exists($expandedTarget.Substring(0, 3))) { continue }
                     if (-not (Test-Path -LiteralPath $expandedTarget)) {
                         $brokenShortcuts.Add([pscustomobject]@{
                             ShortcutPath = $lnk.FullName
@@ -338,6 +364,7 @@
                 if ($installLoc.StartsWith('\\', [StringComparison]::Ordinal) -or $installLoc.Length -lt 4) { continue }
                 $expLoc = [Environment]::ExpandEnvironmentVariables($installLoc)
                 if ($expLoc.Contains('%') -or -not (& $isDriveRooted $expLoc)) { continue }
+                if (-not [System.IO.Directory]::Exists($expLoc.Substring(0, 3))) { continue }
                 if (-not (Test-Path -LiteralPath $expLoc)) {
                     $orphanUninstall.Add([pscustomobject]@{
                         DisplayName     = $displayName

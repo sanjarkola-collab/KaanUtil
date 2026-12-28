@@ -153,6 +153,8 @@
         $values.Add(@{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\Windows Search'; Name = 'DisableWebSearch'; Type = 'DWord'; Value = 1 })
         # Win11Debloat #994: Microsoft Store arama onerilerini kapat
         $values.Add(@{ Path = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\SearchSettings'; Name = 'IsStoreSuggestionsEnabled'; Type = 'DWord'; Value = 0 })
+        # Win11Debloat Disable_Settings_365_Ads.reg: Ayarlar Ana Sayfa Microsoft 365 banner reklamlarini kapat
+        $values.Add(@{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\CloudContent'; Name = 'DisableConsumerAccountStateContent'; Type = 'DWord'; Value = 1 })
 
         if ($Section -in @('OfgbAdsExtended', 'All')) {
             $values.Add(@{ Path = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\AdvertisingInfo'; Name = 'Enabled'; Type = 'DWord'; Value = 0 })

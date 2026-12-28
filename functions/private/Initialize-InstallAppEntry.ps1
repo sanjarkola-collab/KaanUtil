@@ -88,7 +88,9 @@ namespace KaanUtil {
             var border = new Border {
                 Style = borderStyle,
                 Tag = appKey,
-                ToolTip = toolTip
+                ToolTip = toolTip,
+                UseLayoutRounding = true,
+                SnapsToDevicePixels = true
             };
             AutomationProperties.SetName(border, content);
 
@@ -111,8 +113,10 @@ namespace KaanUtil {
 
             var logo = new Image {
                 Stretch = Stretch.Uniform,
-                Source = iconSource
+                Source = iconSource,
+                SnapsToDevicePixels = true
             };
+            RenderOptions.SetBitmapScalingMode(logo, BitmapScalingMode.HighQuality);
             iconGrid.Children.Add(logo);
             Grid.SetColumn(iconGrid, 0);
             contentPanel.Children.Add(iconGrid);
@@ -180,6 +184,8 @@ namespace KaanUtil {
         $border = [Windows.Controls.Border]::new()
         $border.Style = $sync.Form.Resources['AppEntryBorderStyle']
         $border.Tag = $appKey
+        $border.UseLayoutRounding = $true
+        $border.SnapsToDevicePixels = $true
         $border.ToolTip = Get-WinUtilEntryToolTip -Description $app.description -Key $appKey
         $border.Add_MouseLeftButtonUp($handlers.BorderClick)
         $border.Add_MouseRightButtonUp($handlers.RightClick)
@@ -207,6 +213,8 @@ namespace KaanUtil {
         if ($null -ne $productIcon) {
             $logo = [Windows.Controls.Image]::new()
             $logo.Stretch = [Windows.Media.Stretch]::Uniform
+            $logo.SnapsToDevicePixels = $true
+            [Windows.Media.RenderOptions]::SetBitmapScalingMode($logo, [Windows.Media.BitmapScalingMode]::HighQuality)
             $logo.Source = $productIcon
             [void]$icon.Children.Add($logo)
         } else {

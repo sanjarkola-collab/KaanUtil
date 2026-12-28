@@ -256,13 +256,19 @@ Describe 'Get-KaanDpcLatency combined high-DPC and MSI status' {
 Describe '2026 Win11Debloat & Chrome AI declarative tweaks in config/kaantweaks.json' {
     BeforeAll {
         $script:ktJson = Get-Content -LiteralPath (Join-Path $script:repoRoot 'config\kaantweaks.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+        $script:twJson = Get-Content -LiteralPath (Join-Path $script:repoRoot 'config\tweaks.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+        . (Join-Path $script:repoRoot 'functions\private\Get-KaanAiPolicyCatalog.ps1')
     }
 
     It 'defines <Key> with reversible registry entries and Invoke-KaanCrysisTweak wiring' -TestCases @(
         @{ Key = 'WPFTweaksChromeAiFeatures'; MinReg = 16 },
         @{ Key = 'WPFTweaksDisableEdgeStartupBoost'; MinReg = 2 },
         @{ Key = 'WPFTweaksHagsLowLatency'; MinReg = 1 },
-        @{ Key = 'WPFTweaksPreventBitLockerAutoEncryption'; MinReg = 1 }
+        @{ Key = 'WPFTweaksPreventBitLockerAutoEncryption'; MinReg = 1 },
+        @{ Key = 'WPFTweaksDisableExplorerPreload'; MinReg = 1 },
+        @{ Key = 'WPFTweaksDisableStartWebView2AndPhoneLink'; MinReg = 2 },
+        @{ Key = 'WPFTweaksDisableStartupDelayAndCoInstallers'; MinReg = 3 },
+        @{ Key = 'WPFTweaksDisableUpdateAsap'; MinReg = 1 }
     ) {
         param([string]$Key, [int]$MinReg)
         $entry = $script:ktJson.$Key
@@ -273,6 +279,38 @@ Describe '2026 Win11Debloat & Chrome AI declarative tweaks in config/kaantweaks.
         foreach ($reg in @($entry.registry)) {
             $reg.PSObject.Properties['OriginalValue'] | Should -Not -BeNullOrEmpty
             ([string]$reg.Value) | Should -Not -Be ([string]$reg.OriginalValue)
+        }
+    }
+
+    It 'includes DisableConsumerAccountStateContent in Get-KaanAiPolicyCatalog OfgbAds section' {
+        $ofgb = @(Get-KaanAiPolicyCatalog -Section 'OfgbAds')
+        $hit = @($ofgb | Where-Object { $_.Name -eq 'DisableConsumerAccountStateContent' -and [int]$_.Value -eq 1 })
+        $hit.Count | Should -Be 1
+    }
+
+    It 'includes 2026 Edge ad/bloat keys in WPFTweaksEdgeDebloat' {
+        $edgeReg = @($script:twJson.WPFTweaksEdgeDebloat.registry)
+        @($edgeReg | Where-Object { $_.Name -eq 'ShowAcrobatSubscriptionButton' -and [string]$_.Value -eq '0' }).Count | Should -Be 1
+        @($edgeReg | Where-Object { $_.Name -eq 'SpotlightExperiencesAndRecommendationsEnabled' -and [string]$_.Value -eq '0' }).Count | Should -Be 1
+    }
+
+    It 'does not flag unmounted drive letters as dead PATH entries' {
+        $unmountedDrive = 'Q:\NonExistentKaanFolder_999'
+        if (-not [System.IO.Directory]::Exists('Q:\')) {
+            Mock Get-KaanEnvironmentPathValue {
+                param($Scope)
+                if ($Scope -eq 'User') {
+                    return [pscustomobject]@{
+                        Value     = $unmountedDrive
+                        ValueKind = [Microsoft.Win32.RegistryValueKind]::ExpandString
+                    }
+                }
+                return $null
+            }
+            Mock Get-ChildItem { @() }
+            Mock Get-ItemProperty { $null }
+            $res = Invoke-KaanOrphanAudit
+            @($res.DeadPathEntries | Where-Object { $_.Expanded -eq $unmountedDrive }).Count | Should -Be 0
         }
     }
 }

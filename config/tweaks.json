@@ -385,6 +385,20 @@
                 "Value": "0",
                 "Type": "DWord",
                 "OriginalValue": "<RemoveEntry>"
+            },
+            {
+                "Path": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Edge",
+                "Name": "ShowAcrobatSubscriptionButton",
+                "Value": "0",
+                "Type": "DWord",
+                "OriginalValue": "<RemoveEntry>"
+            },
+            {
+                "Path": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Edge",
+                "Name": "SpotlightExperiencesAndRecommendationsEnabled",
+                "Value": "0",
+                "Type": "DWord",
+                "OriginalValue": "<RemoveEntry>"
             }
         ]
     },

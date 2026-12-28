@@ -102,11 +102,32 @@
                     $colorCacheKey = "Color|$rawValue"
                     $colorVal = $null
                     if (-not $cache.TryGetValue($colorCacheKey, [ref]$colorVal)) {
-                        $hexColor = ([string]$rawValue).TrimStart("#")
-                        $r = [Convert]::ToInt32($hexColor.Substring(0, 2), 16)
-                        $g = [Convert]::ToInt32($hexColor.Substring(2, 2), 16)
-                        $b = [Convert]::ToInt32($hexColor.Substring(4, 2), 16)
-                        $colorVal = [Windows.Media.Color]::FromRgb($r, $g, $b)
+                        $rawColorText = ([string]$rawValue).Trim()
+                        try {
+                            $parsedColor = [Windows.Media.ColorConverter]::ConvertFromString($rawColorText)
+                            if ($parsedColor -is [Windows.Media.Color]) {
+                                $colorVal = $parsedColor
+                            }
+                        } catch {
+                            $hexColor = $rawColorText.TrimStart("#")
+                            if ($hexColor.Length -eq 8) {
+                                $a = [Convert]::ToInt32($hexColor.Substring(0, 2), 16)
+                                $r = [Convert]::ToInt32($hexColor.Substring(2, 2), 16)
+                                $g = [Convert]::ToInt32($hexColor.Substring(4, 2), 16)
+                                $b = [Convert]::ToInt32($hexColor.Substring(6, 2), 16)
+                                $colorVal = [Windows.Media.Color]::FromArgb($a, $r, $g, $b)
+                            } elseif ($hexColor.Length -eq 6) {
+                                $r = [Convert]::ToInt32($hexColor.Substring(0, 2), 16)
+                                $g = [Convert]::ToInt32($hexColor.Substring(2, 2), 16)
+                                $b = [Convert]::ToInt32($hexColor.Substring(4, 2), 16)
+                                $colorVal = [Windows.Media.Color]::FromRgb($r, $g, $b)
+                            } else {
+                                throw
+                            }
+                        }
+                        if ($null -eq $colorVal) {
+                            throw "Unsupported color value: $rawColorText"
+                        }
                         $cache[$colorCacheKey] = $colorVal
                     }
                     if (-not $res.Contains($companionName) -or -not [object]::Equals($res[$companionName], $colorVal)) {
@@ -230,6 +251,9 @@
             $luma = (0.299 * [double]$c.R) + (0.587 * [double]$c.G) + (0.114 * [double]$c.B)
             $isDarkTheme = ($luma -lt 128.0)
         }
-        Set-WinUtilWindowChrome -Dark:$isDarkTheme
+        if ($null -eq $script:WinUtilLastDwmDark -or [bool]$script:WinUtilLastDwmDark -ne [bool]$isDarkTheme) {
+            $script:WinUtilLastDwmDark = [bool]$isDarkTheme
+            Set-WinUtilWindowChrome -Dark:$isDarkTheme
+        }
     }
 }

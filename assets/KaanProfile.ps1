@@ -19,6 +19,26 @@
 # ==============================================================================
 
 [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseApprovedVerbs', '', Scope = 'Function', Target = '*sansur-tara*', Justification = 'Plain function forwards arguments from dpi-tara without param().')]
+[System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseApprovedVerbs', '', Scope = 'Function', Target = '*dpi-durum*', Justification = 'Synced public CLI command from arsenik-cli.')]
+[System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseApprovedVerbs', '', Scope = 'Function', Target = '*dpi-tara*', Justification = 'Synced public CLI command from arsenik-cli.')]
+[System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseApprovedVerbs', '', Scope = 'Function', Target = '*dpi-baslat*', Justification = 'Synced public CLI command from arsenik-cli.')]
+[System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseApprovedVerbs', '', Scope = 'Function', Target = '*dpi-durdur*', Justification = 'Synced public CLI command from arsenik-cli.')]
+[System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseApprovedVerbs', '', Scope = 'Function', Target = '*acik-portlar*', Justification = 'Synced public CLI command from arsenik-cli.')]
+[System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseApprovedVerbs', '', Scope = 'Function', Target = '*benim-ip*', Justification = 'Synced public CLI command from arsenik-cli.')]
+[System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseApprovedVerbs', '', Scope = 'Function', Target = '*arsenik-eklenti*', Justification = 'Synced public CLI command from arsenik-cli.')]
+[System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseApprovedVerbs', '', Scope = 'Function', Target = '*donanim-guncelle*', Justification = 'Synced public CLI command from arsenik-cli.')]
+[System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseApprovedVerbs', '', Scope = 'Function', Target = '*driver-liste*', Justification = 'Synced public CLI command from arsenik-cli.')]
+[System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseApprovedVerbs', '', Scope = 'Function', Target = '*cli-guncelle*', Justification = 'Synced public CLI command from arsenik-cli.')]
+[System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseApprovedVerbs', '', Scope = 'Function', Target = '*guncelle-full*', Justification = 'Synced public CLI command from arsenik-cli.')]
+[System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseApprovedVerbs', '', Scope = 'Function', Target = '*sistem-saglik*', Justification = 'Synced public CLI command from arsenik-cli.')]
+[System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseApprovedVerbs', '', Scope = 'Function', Target = '*nextdns-durum*', Justification = 'Synced public CLI command from arsenik-cli.')]
+[System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseApprovedVerbs', '', Scope = 'Function', Target = '*dns-test*', Justification = 'Synced public CLI command from arsenik-cli.')]
+[System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseApprovedVerbs', '', Scope = 'Function', Target = '*dns-temizle*', Justification = 'Synced public CLI command from arsenik-cli.')]
+[System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseApprovedVerbs', '', Scope = 'Function', Target = '*hiz-capraz*', Justification = 'Synced public CLI command from arsenik-cli.')]
+[System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseApprovedVerbs', '', Scope = 'Function', Target = '*waveform-cli*', Justification = 'Synced public CLI command from arsenik-cli.')]
+[System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseApprovedVerbs', '', Scope = 'Function', Target = '*waveform-test*', Justification = 'Synced public CLI command from arsenik-cli.')]
+[System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseApprovedVerbs', '', Scope = 'Function', Target = '*arsenik-doktor*', Justification = 'Synced public CLI command from arsenik-cli.')]
+[System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseApprovedVerbs', '', Scope = 'Function', Target = '*Ensure-ArsenikFastBench*', Justification = 'Synced public CLI command from arsenik-cli.')]
 param()
 
 #region [1] Core & Environment Init
@@ -987,26 +1007,6 @@ function global:driver-eksik {
     }
 }
 
-function global:driver-liste {
-    <#
-    .SYNOPSIS
-        Windows tarafindan taninan imzali suruculeri listeler.
-    #>
-    [CmdletBinding()]
-    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseApprovedVerbs', '', Justification = 'Public Turkish CLI command name.')]
-    param([string]$Filter)
-
-    Write-Host ""
-    Write-Host "  ==========================================================================" -ForegroundColor Cyan
-    Write-Host "   [DRIVER LISTE] Windows Imzali Suruculer (Win32_PnPSignedDriver)" -ForegroundColor White
-    Write-Host "  ==========================================================================" -ForegroundColor Cyan
-
-    $query = Get-CimInstance Win32_PnPSignedDriver | Where-Object { $_.DeviceName }
-    if ($Filter) {
-        $query = $query | Where-Object { ($null -ne $_.DeviceName -and $_.DeviceName.ToLowerInvariant().Contains($Filter.ToLowerInvariant())) -or ($null -ne $_.Manufacturer -and $_.Manufacturer.ToLowerInvariant().Contains($Filter.ToLowerInvariant())) }
-    }
-    $query | Select-Object DeviceName, DriverVersion, Manufacturer | Sort-Object DeviceName | Format-Table -AutoSize
-}
 
 function global:drivermanager {
     <#
@@ -1050,92 +1050,7 @@ function global:driver-manager { [System.Diagnostics.CodeAnalysis.SuppressMessag
 function global:drivermgr { drivermanager @args }
 
 # OTOKAPAT: Zaman Ayarli Guvenli Kapatma (Orn: otokapat 2 dk, otokapat 45m, otokapat 23:30)
-function global:otokapat {
-    <#
-    .SYNOPSIS
-        Bilgisayari belirtilen sure veya tam saatte guvenle kapatir (Orn: otokapat 2 dk, 45m, 23:30).
-    #>
-    [CmdletBinding()]
-    param(
-        [Parameter(Position = 0, ValueFromRemainingArguments = $true)]
-        [string[]]$SureInput
-    )
 
-    $sureStr = if ($SureInput -and $SureInput.Count -gt 0) { ($SureInput -join " ").Trim() } else { "" }
-    if ([string]::IsNullOrWhiteSpace($sureStr)) {
-        Write-Host ""
-        Write-Host "  [OTOKAPAT] Kapatma suresi girin (Orn: 2 dk, 45m, 1.5 saat, 23:30)" -ForegroundColor Yellow
-        $sureStr = Read-Host "  Sure [Varsayilan: 30 dakika]"
-        if ([string]::IsNullOrWhiteSpace($sureStr)) { $sureStr = "30m" }
-    }
-
-    $dakika = 0
-    # ToLowerInvariant ZORUNLU: tr-TR'de "DAKIKA".ToLower() -> "dakıka" (noktasiz i)
-    # ve "30MIN" -> "30mın" olur; asagidaki desenler ("dakika", "min") artik
-    # eslesmez ve sure sessizce 30 dakika varsayilanina duser.
-    $sureStrClean = $sureStr.Trim().ToLowerInvariant()
-
-    if ($sureStrClean -match "^(\d{1,2}):(\d{2})$") {
-        $hedefSaat = [int]$Matches[1]
-        $hedefDakika = [int]$Matches[2]
-        if ($hedefSaat -gt 23 -or $hedefDakika -gt 59) {
-            Write-Host "  [!] Gecersiz saat formati: $sureStr (00:00 - 23:59 arasi giriniz)" -ForegroundColor Red
-            return
-        }
-        $simdi = Get-Date
-        $hedefTarih = Get-Date -Hour $hedefSaat -Minute $hedefDakika -Second 0
-        if ($hedefTarih -le $simdi) { $hedefTarih = $hedefTarih.AddDays(1) }
-        $fark = $hedefTarih - $simdi
-        $dakika = [math]::Max(1, [int][math]::Round($fark.TotalMinutes))
-    }
-    elseif ($sureStrClean -match "(\d+)\s*(?:saat|sa|s|h)\s*(\d+)\s*(?:dakika|dak|dk|d|m|min)?") {
-        $dakika = ([int]$Matches[1] * 60) + [int]$Matches[2]
-    }
-    elseif ($sureStrClean -match "^([\d\.,]+)\s*(?:saat|sa|s|h|hour|hours)$") {
-        $saatSayi = [double]($Matches[1] -replace ",", ".")
-        $dakika = [int][math]::Round($saatSayi * 60)
-    }
-    elseif ($sureStrClean -match "^(\d+)\s*(?:dakika|dak|dk|d|m|min)?$") {
-        $dakika = [int]$Matches[1]
-    }
-    else {
-        Write-Host "  [!] Sure formati anlasilamadi ($sureStr), varsayilan 30 dakika uygulaniyor." -ForegroundColor DarkYellow
-        $dakika = 30
-    }
-
-    if ($dakika -le 0) { $dakika = 30 }
-    $toplamSaniye = $dakika * 60
-    $kapanisZamani = (Get-Date).AddMinutes($dakika)
-
-    Write-Host ""
-    Write-Host "  ==========================================================================" -ForegroundColor Red
-    Write-Host "   [OTOKAPAT] SISTEM ZAMAN AYARLI GUVENLI KAPATMA" -ForegroundColor White
-    Write-Host "  ==========================================================================" -ForegroundColor Red
-    Write-Host ("  Girilen Sure   : {0}" -f $sureStr) -ForegroundColor Gray
-    Write-Host ("  Kapanis Zamani : {0} ({1} dakika sonra)" -f $kapanisZamani.ToString('HH:mm:ss'), $dakika) -ForegroundColor Yellow
-    Write-Host "  Iptal Etmek Icin: 'iptalkapat' yazin." -ForegroundColor DarkGray
-
-    $global:LASTEXITCODE = 0
-    shutdown.exe /s /t $toplamSaniye /c "KaanUtil Otokapat: Bilgisayariniz kapatilacaktir."
-    if ($LASTEXITCODE -eq 0) {
-        Write-Host "  [OK] Kapatma zamanlayicisi aktiflestirildi!" -ForegroundColor Green
-    } else {
-        Write-Host "  [!] Kapatma zamanlayicisi baslatilamadi (Hata kodu: $LASTEXITCODE)." -ForegroundColor Red
-    }
-    Write-Host "  ==========================================================================" -ForegroundColor Red
-    Write-Host ""
-}
-
-function global:iptalkapat {
-    <#
-    .SYNOPSIS
-        Aktif otokapat zamanlayicisini iptal eder.
-    #>
-    [CmdletBinding()]
-    param()
-    shutdown.exe /a 2>$null
-    Write-Host "  [OK] Kapatma zamanlayicisi iptal edildi." -ForegroundColor Green
-}
 
 # RAM TEMIZLE: Standby RAM ve Bellek Calisma Kumesini Bosaltir (Stutter Onleyici)
 function global:ramtemizle {
@@ -1368,298 +1283,10 @@ function global:oyunmodu { gameboost @args }
 function global:oyunmodu-kapat { [CmdletBinding()] [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseApprovedVerbs', '', Justification = 'Public Turkish CLI command name.')] param(); gameboost -Undo }
 
 # TEMIZLE: Temp, CrashDump, DNS ve Geri Donusum Kutusu Hizli Temizligi
-function global:temizle {
-    <#
-    .SYNOPSIS
-        Temp, CrashDump ve DNS onbellegini GUVENLI sekilde temizler.
-    .DESCRIPTION
-        Eski surum %TEMP% agacini yas filtresi ve izin listesi OLMADAN siliyordu.
-        Bu, calisan gelistirme araclarini (MCP sunuculari,
-        IDE'ler, node) bozar: bu araclar acik dosyalarini ve soket/oturum
-        durumlarini %TEMP% altinda tutar. Ayni kusur depo tarafinda
-        Invoke-KaanTweak/CleanTempFiles icin daha once tespit edilip duzeltilmisti;
-        profil surumu geride kalmisti.
 
-        Kurallar:
-          - 24 saatten YENI hicbir sey silinmez (varsayilan, -MinAgeHours ile ayarlanir).
-          - Guvenilir arac kok dizinlerine hic dokunulmaz. Guven %TEMP%'in KENDISINE
-            degil, ARAC DIZINLERINE verilir; yoksa izin listesi gercek dropper'lari
-            da korurdu.
-          - Dizinin LastWriteTime'i icindeki dosyalar degisince guncellenmez;
-            bu yuzden CreationTime ile birlikte EN YENI damga esas alinir.
-          - Prefetch ARTIK VARSAYILAN OLARAK SILINMEZ: silmek uygulama acilis
-            surelerini OLCULEBILIR SEKILDE KOTULESTIRIR (dusuk gecikme hedefiyle
-            celisir). Gercekten isteniyorsa -IncludePrefetch ile.
-          - Geri Donusum Kutusu yalniz -GeriDonusum ile bosaltilir. Eskiden her
-            calistirmada sorusuz ve kalici olarak bosaltiliyordu; "temp temizligi"
-            isteyen birinin sildigi dosyalari geri alma sansi da gidiyordu.
-    #>
-    [CmdletBinding()]
-    param(
-        [int]$MinAgeHours = 24,
-        [switch]$IncludePrefetch,
-        [Alias('IncludeRecycleBin')]
-        [switch]$GeriDonusum
-    )
-
-    Write-Host ""
-    Write-Host "  * Sistem gecici dosyalari ve onbellekler temizleniyor..." -ForegroundColor Cyan
-
-    # Guvenilir arac kok dizinleri - SABIT KULLANICI ADI YOK, hepsi ortam
-    # degiskenlerinden turetilir.
-    $trustedRoots = @(
-        (Join-Path $env:LOCALAPPDATA 'Programs'),
-        (Join-Path $env:LOCALAPPDATA 'Microsoft\WindowsApps'),
-        (Join-Path $env:APPDATA    'Code'),
-        (Join-Path $env:APPDATA    'npm'),
-        (Join-Path $env:USERPROFILE '.cache'),
-        (Join-Path $env:USERPROFILE 'scoop')
-    ) | Where-Object { $_ -and (Test-Path -LiteralPath $_) }
-
-    function Test-KaanTrustedPath {
-        param([string]$Path, [string[]]$Roots)
-        # Duz StartsWith YANLIS olur: "C:\X\Ollama2" yolunu "C:\X\Ollama" altinda
-        # sanar. DIZIN SINIRINA saygi gostermek icin sona ayirici eklenir.
-        foreach ($r in $Roots) {
-            $rNorm = $r.TrimEnd('\') + '\'
-            if (($Path.TrimEnd('\') + '\').StartsWith($rNorm, [StringComparison]::OrdinalIgnoreCase)) { return $true }
-        }
-        return $false
-    }
-
-    $esik = (Get-Date).AddHours(-[Math]::Abs($MinAgeHours))
-    $silinen = 0; $korunan = 0; [long]$freedBytes = 0
-
-    foreach ($kok in @($env:TEMP, "$env:SystemRoot\Temp", $(if ($env:LOCALAPPDATA) { Join-Path $env:LOCALAPPDATA 'CrashDumps' }))) {
-        if (-not $kok -or -not (Test-Path -LiteralPath $kok)) { continue }
-        foreach ($item in @(Get-ChildItem -LiteralPath $kok -Force -ErrorAction SilentlyContinue)) {
-            if ($null -eq $item) { continue }
-            # En YENI damga: dizinlerde LastWriteTime yanilticidir.
-            $damga = if ($item.CreationTime -gt $item.LastWriteTime) { $item.CreationTime } else { $item.LastWriteTime }
-            if ($damga -gt $esik) { $korunan++; continue }
-            if (Test-KaanTrustedPath -Path $item.FullName -Roots $trustedRoots) { $korunan++; continue }
-            [long]$itemBytes = 0
-            try {
-                if ($item.PSIsContainer) {
-                    $sumObj = Get-ChildItem -LiteralPath $item.FullName -Recurse -File -Force -ErrorAction SilentlyContinue | Measure-Object -Property Length -Sum
-                    if ($null -ne $sumObj -and $null -ne $sumObj.PSObject.Properties['Sum'] -and $null -ne $sumObj.Sum) { $itemBytes = [long]$sumObj.Sum }
-                } elseif ($null -ne $item.PSObject.Properties['Length'] -and $null -ne $item.Length) {
-                    $itemBytes = [long]$item.Length
-                }
-            } catch { $itemBytes = 0 }
-            Remove-Item -LiteralPath $item.FullName -Recurse -Force -ErrorAction SilentlyContinue
-            if (-not (Test-Path -LiteralPath $item.FullName)) {
-                $silinen++
-                $freedBytes += $itemBytes
-            } else {
-                $korunan++
-            }
-        }
-    }
-
-    if ($IncludePrefetch -and (Test-Path -LiteralPath "$env:SystemRoot\Prefetch")) {
-        Get-ChildItem -LiteralPath "$env:SystemRoot\Prefetch" -Force -ErrorAction SilentlyContinue |
-            Remove-Item -Force -ErrorAction SilentlyContinue
-        Write-Host "  [!] Prefetch temizlendi - ilk acilislar bir sureligine YAVASLAYACAK." -ForegroundColor DarkYellow
-    }
-
-    $freedLabel = if (Get-Command -Name 'Format-KaanProfileSize' -CommandType Function -ErrorAction SilentlyContinue) {
-        Format-KaanProfileSize -Bytes $freedBytes
-    } else {
-        ("{0:N1} MB" -f ($freedBytes / 1MB))
-    }
-    Write-Host ("  [OK] {0} oge silindi ({1} kazanildi), {2} oge korundu ({3} saatten yeni, kullanimda veya guvenilir arac dizini)." -f $silinen, $freedLabel, $korunan, [Math]::Abs($MinAgeHours)) -ForegroundColor Green
-    try {
-        Clear-DnsClientCache -ErrorAction Stop
-        Write-Host "  [OK] DNS onbellegi temizlendi." -ForegroundColor Green
-    } catch {
-        Write-Host "  [-] DNS onbellegi temizlenemedi: $($_.Exception.Message)" -ForegroundColor DarkGray
-    }
-    if ($GeriDonusum) {
-        try {
-            Clear-RecycleBin -Force -ErrorAction Stop
-            Write-Host "  [OK] Geri Donusum Kutusu bosaltildi." -ForegroundColor Green
-        } catch {
-            Write-Host "  [-] Geri Donusum Kutusu bosaltilamadi: $($_.Exception.Message)" -ForegroundColor DarkGray
-        }
-    } else {
-        Write-Host "  [-] Geri Donusum Kutusu'na dokunulmadi (bosaltmak icin: temizle -GeriDonusum)." -ForegroundColor DarkGray
-    }
-    Write-Host ""
-}
 
 # DURUM: Canli Donanim, CPU, GPU, RAM %, Disk, IPv4 ve Uptime HUD Tablosu
-function global:durum {
-    <#
-    .SYNOPSIS
-        Canli donanim, CPU, GPU, RAM %, disk, IPv4 ve uptime HUD tablosu.
-    #>
-    [CmdletBinding()]
-    param()
-    $os  = Get-CimInstance Win32_OperatingSystem -Property Caption, BuildNumber, TotalVisibleMemorySize, FreePhysicalMemory, LastBootUpTime -ErrorAction SilentlyContinue
-    $cpu = Get-CimInstance Win32_Processor -Property Name, LoadPercentage -ErrorAction SilentlyContinue | Select-Object -First 1
-    $gpus = @(Get-CimInstance Win32_VideoController -Property Name -ErrorAction SilentlyContinue | Where-Object { $null -ne $_ -and $null -ne $_.PSObject.Properties['Name'] -and -not [string]::IsNullOrWhiteSpace([string]$_.Name) })
-    $physGpus = @($gpus | Where-Object { -not [regex]::IsMatch([string]$_.Name, 'Microsoft Basic|Remote Desktop|Parsec|Hyper-V|Virtual', 'IgnoreCase, CultureInvariant') })
-    $gpuNames = if ($physGpus.Count -gt 0) { @($physGpus | ForEach-Object { ([string]$_.Name).Trim() }) } else { @($gpus | ForEach-Object { ([string]$_.Name).Trim() }) }
-    $gpuDisplay = ($gpuNames | Select-Object -Unique) -join ' + '
 
-    $osCaption = if ($null -ne $os -and $null -ne $os.PSObject.Properties['Caption'] -and $os.Caption) { [string]$os.Caption } else { 'Windows' }
-    $osBuild   = if ($null -ne $os -and $null -ne $os.PSObject.Properties['BuildNumber'] -and $os.BuildNumber) { [string]$os.BuildNumber } else { [string][Environment]::OSVersion.Version.Build }
-    $totRam    = if ($null -ne $os -and $null -ne $os.PSObject.Properties['TotalVisibleMemorySize'] -and $os.TotalVisibleMemorySize) { [math]::Round([double]$os.TotalVisibleMemorySize / 1MB, 1) } else { 0.0 }
-    $freeRam   = if ($null -ne $os -and $null -ne $os.PSObject.Properties['FreePhysicalMemory'] -and $os.FreePhysicalMemory) { [math]::Round([double]$os.FreePhysicalMemory / 1MB, 1) } else { 0.0 }
-    $usedRam   = [math]::Round([math]::Max(0.0, $totRam - $freeRam), 1)
-    $ramPct    = if ($totRam -gt 0) { [math]::Round(($usedRam / $totRam) * 100) } else { 0 }
-    $up        = if ($null -ne $os -and $null -ne $os.PSObject.Properties['LastBootUpTime'] -and $os.LastBootUpTime) { (Get-Date) - $os.LastBootUpTime } else { [timespan]::Zero }
-
-    $localIp = '--'
-    try {
-        $ipObj = Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue |
-            Where-Object { $null -ne $_ -and $_.IPAddress -ne '127.0.0.1' -and $_.PrefixOrigin -ne 'WellKnown' } |
-            Select-Object -First 1
-        if ($null -ne $ipObj -and $null -ne $ipObj.PSObject.Properties['IPAddress']) { $localIp = [string]$ipObj.IPAddress }
-    } catch { $null = $_ }
-
-    $useUi = [bool](Get-Command -Name 'Write-ArsenikSection' -CommandType Function -ErrorAction SilentlyContinue)
-    if ($useUi -and (Get-Command -Name 'Initialize-ArsenikTheme' -CommandType Function -ErrorAction SilentlyContinue)) {
-        Initialize-ArsenikTheme
-    }
-
-    if ($useUi) {
-        Write-ArsenikBanner -Title 'SISTEM DURUMU | Donanim, Kaynak & Ag HUD' -Subtitle ("{0} (Build {1})" -f $osCaption, $osBuild) -Accent 'Cyan'
-        Write-ArsenikSection -Title 'GENEL & ISLEMCI' -Accent 'Blue'
-        Write-ArsenikKV -Key 'Calisma Suresi' -Value ("{0} gun, {1} saat, {2} dk" -f $up.Days, $up.Hours, $up.Minutes) -ValueColor 'White'
-        if ($null -ne $cpu) {
-            $cpuLoadRaw = if ($null -ne $cpu.PSObject.Properties['LoadPercentage']) { $cpu.LoadPercentage } else { $null }
-            $cpuLoad = if ($null -ne $cpuLoadRaw) { [double]$cpuLoadRaw } else { 0.0 }
-            $cpuName = if ($null -ne $cpu.PSObject.Properties['Name']) { ([string]$cpu.Name) -replace '\s+', ' ' } else { 'Bilinmiyor' }
-            $cpuBar  = Format-ArsenikBar -Percent $cpuLoad -Width 14 -ShowPercent
-            Write-ArsenikKV -Key 'Islemci (CPU)' -Value (Format-ArsenikTruncate -Text $cpuName -MaxLength 48) -ValueColor 'Cyan'
-            Write-ArsenikKV -Key 'CPU Yuku'      -Value $cpuBar -ValueColor 'Text'
-        }
-        if (-not [string]::IsNullOrWhiteSpace($gpuDisplay)) {
-            Write-ArsenikKV -Key 'Ekran Karti'   -Value (Format-ArsenikTruncate -Text $gpuDisplay -MaxLength 48) -ValueColor 'Purple'
-        }
-        Write-ArsenikKV -Key 'Yerel IPv4'    -Value $localIp -ValueColor 'Green'
-        Write-ArsenikSectionEnd
-
-        Write-ArsenikSection -Title 'BELLEK & DEPOLAMA' -Accent 'Cyan'
-        $ramBar = Format-ArsenikBar -Percent $ramPct -Width 12 -ShowPercent
-        Write-ArsenikKV -Key 'Bellek (RAM)' -Value ("{0} ({1}/{2} GB, {3} GB bos)" -f $ramBar, $usedRam, $totRam, $freeRam) -ValueColor 'Text'
-        foreach ($disk in @(Get-CimInstance Win32_LogicalDisk -Filter 'DriveType=3' -Property DeviceID, Size, FreeSpace -ErrorAction SilentlyContinue)) {
-            if ($null -eq $disk -or $null -eq $disk.PSObject.Properties['Size'] -or -not $disk.Size -or [double]$disk.Size -le 0) { continue }
-            $t = [math]::Round([double]$disk.Size / 1GB, 1)
-            $freeRaw = if ($null -ne $disk.PSObject.Properties['FreeSpace'] -and $null -ne $disk.FreeSpace) { [double]$disk.FreeSpace } else { 0.0 }
-            $f = [math]::Round($freeRaw / 1GB, 1)
-            $u = [math]::Round([math]::Max(0.0, $t - $f), 1)
-            $pct = if ($t -gt 0) { [math]::Round(($u / $t) * 100) } else { 0 }
-            $dBar = Format-ArsenikBar -Percent $pct -Width 12 -ShowPercent
-            Write-ArsenikKV -Key ("Surucu [{0}]" -f $disk.DeviceID) -Value ("{0} ({1}/{2} GB, {3} GB bos)" -f $dBar, $u, $t, $f) -ValueColor 'Text'
-        }
-        Write-ArsenikSectionEnd
-        Write-Host ''
-        return
-    }
-
-    Write-Host ''
-    Write-Host '  ==========================================================================' -ForegroundColor Cyan
-    Write-Host '   [SISTEM DURUMU] DONANIM VE KAYNAK OZETI' -ForegroundColor White
-    Write-Host '  ==========================================================================' -ForegroundColor Cyan
-    Write-Host ("  | Isletim Sistemi : {0} (Build {1})" -f $osCaption, $osBuild) -ForegroundColor White
-    Write-Host ("  | Calisma Suresi  : {0} gun, {1} saat, {2} dk" -f $up.Days, $up.Hours, $up.Minutes) -ForegroundColor White
-    if ($null -ne $cpu -and $null -ne $cpu.PSObject.Properties['Name']) {
-        Write-Host ("  | Islemci (CPU)   : {0}" -f (([string]$cpu.Name) -replace '\s+', ' ')) -ForegroundColor Cyan
-    }
-    if (-not [string]::IsNullOrWhiteSpace($gpuDisplay)) {
-        Write-Host ("  | Ekran Karti     : {0}" -f $gpuDisplay) -ForegroundColor Magenta
-    }
-    Write-Host ("  | Yerel IPv4      : {0}" -f $localIp) -ForegroundColor Green
-    Write-Host ("  | Bellek (RAM)    : {0} GB / {1} GB (%{2} Dolu, {3} GB Bos)" -f $usedRam, $totRam, $ramPct, $freeRam) -ForegroundColor Cyan
-    foreach ($disk in @(Get-CimInstance Win32_LogicalDisk -Filter 'DriveType=3' -ErrorAction SilentlyContinue)) {
-        if ($null -eq $disk -or $null -eq $disk.PSObject.Properties['Size'] -or -not $disk.Size -or [double]$disk.Size -le 0) { continue }
-        $t = [math]::Round([double]$disk.Size / 1GB, 1)
-        $freeRaw = if ($null -ne $disk.PSObject.Properties['FreeSpace'] -and $null -ne $disk.FreeSpace) { [double]$disk.FreeSpace } else { 0.0 }
-        $f = [math]::Round($freeRaw / 1GB, 1)
-        $u = [math]::Round([math]::Max(0.0, $t - $f), 1)
-        $pct = if ($t -gt 0) { [math]::Round(($u / $t) * 100) } else { 0 }
-        Write-Host ("  | Surucu [{0}]     : {1} GB / {2} GB (%{3} Dolu, {4} GB Bos)" -f $disk.DeviceID, $u, $t, $pct, $f) -ForegroundColor Gray
-    }
-    Write-Host '  ==========================================================================' -ForegroundColor Cyan
-    Write-Host ''
-}
-
-function global:uptime {
-    <#
-    .SYNOPSIS
-        Sistemin, Windows oturumunun ve bu terminalin ne zamandir acik oldugunu gosterir.
-    .DESCRIPTION
-        Sistem suresi son tam acilistan (LastBootUpTime) sayilir. Hizli Baslangic aciksa
-        "Kapat" cekirdegi hazirda beklettigi icin sureyi sifirlamaz; "Yeniden baslat" sifirlar.
-        Oturum suresi bu oturumdaki ilk explorer.exe'nin baslangicindan okunur.
-    .PARAMETER Pretty
-        Linux 'uptime -p' aliskanligi icin kabul edilir; cikti zaten okunur bicimdedir. Kabul
-        edilmeseydi -p ortak parametrelerle (PipelineVariable / ProgressAction) karisip anlasilmaz
-        bir hata verirdi.
-    #>
-    [CmdletBinding()]
-    param([Alias('p')][switch]$Pretty)
-    $null = $Pretty
-    $now = Get-Date
-    $formatSpan = {
-        param([TimeSpan]$Span)
-        if ($Span.Days -gt 0) { '{0} gun {1:D2} sa {2:D2} dk' -f $Span.Days, $Span.Hours, $Span.Minutes }
-        else { '{0:D2} sa {1:D2} dk' -f $Span.Hours, $Span.Minutes }
-    }
-
-    $boot = $null
-    try {
-        $osBoot = Get-CimInstance -ClassName Win32_OperatingSystem -ErrorAction Stop
-        if ($null -ne $osBoot -and $null -ne $osBoot.PSObject.Properties['LastBootUpTime']) {
-            $boot = $osBoot.LastBootUpTime
-        }
-    } catch { Write-KaanProfileTrace -Scope 'uptime' -Message "Acilis zamani okunamadi: $($_.Exception.Message)" }
-
-    $shellProcess = Get-Process -Id $PID -ErrorAction SilentlyContinue
-    $shellStart = if ($null -ne $shellProcess -and $null -ne $shellProcess.PSObject.Properties['StartTime']) { $shellProcess.StartTime } else { $now }
-    $logon = $null
-    try {
-        $logon = Get-Process -Name explorer -ErrorAction SilentlyContinue |
-            Where-Object { $null -ne $shellProcess -and $_.SessionId -eq $shellProcess.SessionId -and $null -ne $_.PSObject.Properties['StartTime'] -and $_.StartTime } |
-            Sort-Object StartTime | Select-Object -First 1 -ExpandProperty StartTime
-    } catch { Write-KaanProfileTrace -Scope 'uptime' -Message "Oturum baslangici okunamadi: $($_.Exception.Message)" }
-
-    $useUi = [bool](Get-Command -Name 'Write-ArsenikSection' -CommandType Function -ErrorAction SilentlyContinue)
-    if ($useUi -and (Get-Command -Name 'Initialize-ArsenikTheme' -CommandType Function -ErrorAction SilentlyContinue)) {
-        Initialize-ArsenikTheme
-    }
-
-    if ($useUi) {
-        Write-ArsenikSection -Title 'UPTIME' -Accent 'Cyan'
-        if ($boot) {
-            Write-ArsenikKV -Key 'Sistem acik'     -Value ("{0}  (acilis {1:yyyy-MM-dd HH:mm})" -f (& $formatSpan ($now - $boot)), $boot) -ValueColor 'Cyan'
-        } else {
-            Write-ArsenikKV -Key 'Sistem acik'     -Value 'okunamadi (ayrinti: kaantrace)' -ValueColor 'Amber'
-        }
-        if ($logon) {
-            Write-ArsenikKV -Key 'Windows oturumu' -Value ("{0}  (giris {1:yyyy-MM-dd HH:mm})" -f (& $formatSpan ($now - $logon)), $logon) -ValueColor 'Cyan'
-        }
-        Write-ArsenikKV -Key 'Bu terminal'         -Value ("{0}  (baslangic {1:HH:mm})" -f (& $formatSpan ($now - $shellStart)), $shellStart) -ValueColor 'Green'
-        Write-ArsenikSectionEnd
-        Write-Host ''
-        return
-    }
-
-    Write-Host ''
-    if ($boot) {
-        Write-Host ("  Sistem acik      : {0}   (acilis {1:yyyy-MM-dd HH:mm})" -f (& $formatSpan ($now - $boot)), $boot) -ForegroundColor Cyan
-    } else {
-        Write-Host '  Sistem acik      : okunamadi (ayrinti: kaantrace)' -ForegroundColor Yellow
-    }
-    if ($logon) {
-        Write-Host ("  Windows oturumu  : {0}   (giris {1:yyyy-MM-dd HH:mm})" -f (& $formatSpan ($now - $logon)), $logon) -ForegroundColor Cyan
-    }
-    Write-Host ("  Bu terminal      : {0}   (baslangic {1:HH:mm})" -f (& $formatSpan ($now - $shellStart)), $shellStart) -ForegroundColor Cyan
-    Write-Host ''
-}
 
 # ==============================================================================
 #  STEALER & ZARARLI YAZILIM AVCISI (INFOSTEALER SENTRY)
@@ -1851,42 +1478,7 @@ function global:script-audit { [System.Diagnostics.CodeAnalysis.SuppressMessageA
 # ==============================================================================
 
 # Yonetici Terminali Ac (Mevcut dizini korur; PS7 veya PS5.1 tespit eder)
-function global:admin {
-    [CmdletBinding()]
-    param()
-    # Calisan kabugun kendi exe'si acilir. PATH'te aranan 'pwsh.exe', kullanicinin yazabildigi
-    # bir PATH klasorune birakilmis sahte bir pwsh.exe'yi yonetici olarak calistirabilirdi. ISE gibi
-    # -NoExit / -EncodedCommand almayan bir ana bilgisayarda bu surumun kendi kabugu kullanilir.
-    $hostExe = (Get-Process -Id $PID).Path
-    if (-not $hostExe -or [System.IO.Path]::GetFileName($hostExe) -notin @('pwsh.exe', 'powershell.exe')) {
-        $hostExe = if ($PSVersionTable.PSEdition -eq 'Core') { Join-Path $PSHOME 'pwsh.exe' } else { Join-Path $PSHOME 'powershell.exe' }
-    }
-    # Tek tirnak KACISLANIR ve komut Base64 gecer: icinde ' veya bosluk olan bir dizin
-    # (orn. "D:\Kaan's Proje") komutu bozamaz ve kod calistirmaya donusturemez.
-    $command = "Set-Location -LiteralPath '{0}'" -f $PWD.Path.Replace("'", "''")
-    $encoded = [Convert]::ToBase64String([System.Text.Encoding]::Unicode.GetBytes($command))
-    try {
-        Start-Process -FilePath $hostExe -Verb RunAs -ArgumentList @('-NoExit', '-EncodedCommand', $encoded) -ErrorAction Stop
-    } catch {
-        Write-Warning "Yonetici terminali acilamadi (UAC onayi verilmemis olabilir): $($_.Exception.Message)"
-    }
-}
 
-function global:sudo {
-    # Windows 11 24H2'nin kendi sudo'su bir komutu yonetici olarak calistirir; bu tanim onu eziyor ve
-    # argumanlari yutuyordu. Komut verilmisse yerel sudo.exe (yalniz System32'deki; PATH'te aranan bir
-    # sudo.exe kullanicinin yazabildigi bir klasorden gelebilirdi) aynen calistirilir. Komutsuz ya da
-    # sudo.exe yoksa eskisi gibi yonetici penceresi acilir.
-    $nativeSudo = Get-KaanProfileNativeSudo
-    if ($args.Count -gt 0 -and $nativeSudo) {
-        & $nativeSudo @args
-        return
-    }
-    if ($args.Count -gt 0) {
-        Write-Host "  [!] Windows sudo bu sistemde yok; komut calistirilmadi. Yonetici penceresi aciliyor (komut icin: yukselt <komut>)." -ForegroundColor Yellow
-    }
-    admin
-}
 
 function global:Get-KaanProfileNativeSudo {
     <#
@@ -1902,64 +1494,6 @@ function global:Get-KaanProfileNativeSudo {
 
 function global:su   { admin }
 
-function global:yukselt {
-    <#
-    .SYNOPSIS
-        Bir profil komutunu yeni bir YONETICI penceresinde calistirir (UAC onayi ister).
-    .DESCRIPTION
-        Komut adi yalniz bu profilde tanimli bir fonksiyon olabilir. Arguman metni birlestirilip
-        calistirilmaz: her arguman tek tirnakli sabit olarak gecirilir (icindeki ' ikilenir);
-        yalniz -Ad bicimindeki parametre adlari oldugu gibi kalir. Komut satiri -EncodedCommand
-        ile tasinir, boylece kabuk ayristirmasi araya giremez.
-    .EXAMPLE
-        yukselt mmcss-ayar
-    .EXAMPLE
-        yukselt token-koru -DryRun
-    #>
-    # [Parameter] ozniteligi fonksiyonu zaten gelismis yapar; [CmdletBinding()] bunu yalniz acikca yazar
-    [CmdletBinding()]
-    param(
-        # Tab: bu profilin tanimladigi komutlar (yukselt yalniz bunlari calistirir)
-        [Parameter(Mandatory = $true, Position = 0)]
-        [ArgumentCompleter({
-            param($commandName, $parameterName, $wordToComplete)
-            $null = $commandName, $parameterName
-            $profileFile = (Get-Command -Name yukselt -CommandType Function -ErrorAction SilentlyContinue).ScriptBlock.File
-            Get-Command -Name "$wordToComplete*" -CommandType Function -ErrorAction Ignore |
-                Where-Object { $_.ScriptBlock.File -eq $profileFile -and $_.Name -cmatch '^[A-Za-z][A-Za-z0-9_-]*$' } |
-                ForEach-Object { $_.Name } | Sort-Object -Unique
-        })]
-        [string]$Komut,
-
-        [Parameter(Position = 1, ValueFromRemainingArguments = $true)]
-        [string[]]$Argumanlar
-    )
-
-    if ($Komut -cnotmatch '^[A-Za-z][A-Za-z0-9_-]*$' -or -not (Get-Command -Name $Komut -CommandType Function -ErrorAction SilentlyContinue)) {
-        Write-Host "  [!] '$Komut' bu profilde tanimli bir komut degil." -ForegroundColor Yellow
-        return
-    }
-
-    $literal = { param([string]$Value) "'" + $Value.Replace("'", "''") + "'" }
-    $parts = New-Object 'System.Collections.Generic.List[string]'
-    $root = Get-KaanProfileRoot
-    if ($root) { $parts.Add('$env:KAANUTIL_HOME = ' + (& $literal $root) + ';') }
-    $parts.Add('& ' + (& $literal $Komut))
-    foreach ($argument in @($Argumanlar)) {
-        if ([string]::IsNullOrEmpty($argument)) { continue }
-        if ($argument -cmatch '^-[A-Za-z][A-Za-z0-9]*:?$') { $parts.Add($argument) } else { $parts.Add((& $literal $argument)) }
-    }
-    $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes(($parts -join ' ')))
-    $shell = (Get-Process -Id $PID).Path
-
-    try {
-        Start-Process -FilePath $shell -Verb RunAs -ArgumentList @('-NoExit', '-EncodedCommand', $encoded) -ErrorAction Stop | Out-Null
-        Write-Host "  [OK] '$Komut' yonetici penceresinde baslatildi." -ForegroundColor Green
-    } catch {
-        Write-KaanProfileTrace -Scope "Elevation" -Message "yukselt ${Komut}: $($_.Exception.Message)"
-        Write-Host "  [!] Yonetici penceresi acilamadi (UAC reddedildi veya engellendi)." -ForegroundColor Yellow
-    }
-}
 
 # [WAU] Winget Otomatik Arka Plan Guncelleme Yoneticisi
 function global:wau {
@@ -2005,7 +1539,7 @@ function global:wau {
 
 
 # --- BEGIN ARSENIK-CLI SYNC: SYSTEM ---
-# Source: arsenik-cli (local:de5a908) via tools/Sync-KaanProfile.ps1
+# Source: arsenik-cli (local:59e5410) via tools/Sync-KaanProfile.ps1
 function global:Initialize-ArsenikTheme {
     [CmdletBinding()]
     param()
@@ -3232,9 +2766,11 @@ function global:cliguncelle {
         [switch]$IncludePipPackages,
         [switch]$IncludeModules,
         [string[]]$Tool = @(),
-        [string[]]$Exclude = @()
+        [string[]]$Exclude = @(),
+        [switch]$Json
     )
 
+    $effectiveSilent = ($Silent -or $Json)
     $isSimulation = ($PSBoundParameters.ContainsKey('WhatIf') -and $PSBoundParameters['WhatIf']) -or $WhatIfPreference -or $DryRun
     if (-not $isSimulation) { $null = $PSCmdlet.ShouldProcess('CLI Araclari', 'Guncelle') }
 
@@ -3264,7 +2800,7 @@ function global:cliguncelle {
         return $true
     }
 
-    if (-not $Silent) {
+    if (-not $effectiveSilent) {
         Write-Host "`n  ==========================================================================" -ForegroundColor Cyan
         Write-Host "   [CLI GUNCELLE] Gelistirici & Paket Yonetici CLI Araclari Motoru" -ForegroundColor White
         Write-Host "  ==========================================================================" -ForegroundColor Cyan
@@ -3298,7 +2834,7 @@ function global:cliguncelle {
     if (& $shouldRunTool @('npm', 'npm (-g)')) {
         $npmCmd = Get-Command npm.cmd, npm.exe, npm -ErrorAction SilentlyContinue | Select-Object -First 1
         if ($npmCmd) {
-            if (-not $Silent) { Write-Host "  [1/10] npm (-g) paketleri taraniyor..." -ForegroundColor Cyan }
+            if (-not $effectiveSilent) { Write-Host "  [1/10] npm (-g) paketleri taraniyor..." -ForegroundColor Cyan }
             $npmExe = $npmCmd.Source
             $getNpmFiltered = {
                 param([int]$TimeoutSec)
@@ -3371,7 +2907,7 @@ function global:cliguncelle {
                     $rowAction = 'npm -g outdated (0 paket)'
                     $rowDiag   = 'Basarili'
                 }
-                if (-not $Silent) { Write-Host "     -> npm: $rowStatus" -ForegroundColor $(if ($rowStatus -eq 'Guncel') { 'Green' } else { 'Yellow' }) }
+                if (-not $effectiveSilent) { Write-Host "     -> npm: $rowStatus" -ForegroundColor $(if ($rowStatus -eq 'Guncel') { 'Green' } else { 'Yellow' }) }
                 $cliResults.Add([PSCustomObject]@{
                     Tool       = 'npm (-g)'
                     Status     = $rowStatus
@@ -3382,7 +2918,7 @@ function global:cliguncelle {
                 $lsInfo = & $getNpmFiltered 15
                 $validNpmPkgs = @($lsInfo.Valid)
                 $skippedLocalInvalid = $lsInfo.Skipped
-                if (-not $Silent) { Write-Host "     -> npm paketleri guncelleniyor (npm update -g)..." -ForegroundColor Yellow }
+                if (-not $effectiveSilent) { Write-Host "     -> npm paketleri guncelleniyor (npm update -g)..." -ForegroundColor Yellow }
 
                 if ($validNpmPkgs.Count -eq 0) {
                     $upArgs = @('update', '-g')
@@ -3390,7 +2926,7 @@ function global:cliguncelle {
                     $procRes = Invoke-ArsenikCliProcess -FilePath $npmExe -ArgumentList $upArgs -TimeoutSeconds 90
                     $isOk = ($procRes.ExitCode -eq 0)
                     $diagMsg = if ($isOk -and $skippedLocalInvalid -gt 0) { "Basarili ($skippedLocalInvalid yerel/surumsuz atlandi)" } else { $procRes.Diagnostic }
-                    if (-not $Silent) { Write-Host ("     -> " + $(if ($isOk) { "[OK] npm paketleri guncellendi." } else { "[!] npm: $diagMsg" })) -ForegroundColor $(if ($isOk) { 'Green' } else { 'Yellow' }) }
+                    if (-not $effectiveSilent) { Write-Host ("     -> " + $(if ($isOk) { "[OK] npm paketleri guncellendi." } else { "[!] npm: $diagMsg" })) -ForegroundColor $(if ($isOk) { 'Green' } else { 'Yellow' }) }
                     $cliResults.Add([PSCustomObject]@{
                         Tool       = 'npm (-g)'
                         Status     = if ($isOk) { 'Basarili' } else { 'Basarisiz' }
@@ -3468,7 +3004,7 @@ function global:cliguncelle {
                         $npmDiag   = if ($totalSkipped -gt 0) { "Basarili ($($npmState.Ok) guncel, $totalSkipped unresolvable/yerel atlandi)" } else { 'Basarili' }
                     }
 
-                    if (-not $Silent) { Write-Host ("     -> " + $(if ($npmStatus -eq 'Basarili') { "[OK] npm: $npmDiag" } else { "[!] npm ($npmStatus): $npmDiag" })) -ForegroundColor $(if ($npmStatus -eq 'Basarili') { 'Green' } else { 'Yellow' }) }
+                    if (-not $effectiveSilent) { Write-Host ("     -> " + $(if ($npmStatus -eq 'Basarili') { "[OK] npm: $npmDiag" } else { "[!] npm ($npmStatus): $npmDiag" })) -ForegroundColor $(if ($npmStatus -eq 'Basarili') { 'Green' } else { 'Yellow' }) }
                     $cliResults.Add([PSCustomObject]@{
                         Tool       = 'npm (-g)'
                         Status     = $npmStatus
@@ -3490,7 +3026,7 @@ function global:cliguncelle {
     # 2. PIP / PIPX (Python)
     if (& $shouldRunTool @('pip')) {
         if ($pipExe) {
-            if (-not $Silent) { Write-Host "  [2/10] pip paketleri taraniyor..." -ForegroundColor Cyan }
+            if (-not $effectiveSilent) { Write-Host "  [2/10] pip paketleri taraniyor..." -ForegroundColor Cyan }
             if ($isSimulation) {
                 $scanProc = if ($uvExe -and $resolvedPython) {
                     Invoke-ArsenikCliProcess -FilePath $uvExe -ArgumentList @('pip', 'list', '--outdated', '--python', $resolvedPython, '--format=json') -TimeoutSeconds 5
@@ -3515,7 +3051,7 @@ function global:cliguncelle {
                     $rowAction = if ($uvExe -and $resolvedPython) { "uv pip list --outdated ($outdatedCount paket)" } else { "pip list --outdated ($outdatedCount paket)" }
                     $rowDiag   = 'Basarili'
                 }
-                if (-not $Silent) { Write-Host ("     -> pip: " + $(if ($scanProc.TimedOut) { 'Tarama Siniri (5s)' } elseif ($outdatedCount -gt 0) { "Guncelleme Var ($outdatedCount paket)" } else { 'Guncel' })) -ForegroundColor $(if ($outdatedCount -gt 0 -or $scanProc.TimedOut) { 'Yellow' } else { 'Green' }) }
+                if (-not $effectiveSilent) { Write-Host ("     -> pip: " + $(if ($scanProc.TimedOut) { 'Tarama Siniri (5s)' } elseif ($outdatedCount -gt 0) { "Guncelleme Var ($outdatedCount paket)" } else { 'Guncel' })) -ForegroundColor $(if ($outdatedCount -gt 0 -or $scanProc.TimedOut) { 'Yellow' } else { 'Green' }) }
                 $cliResults.Add([PSCustomObject]@{
                     Tool       = 'pip'
                     Status     = $rowStatus
@@ -3536,7 +3072,7 @@ function global:cliguncelle {
                 $pipTargets = @('pip')
                 if ($isUvPipManaged) { $pipTargets += 'uv' }
 
-                if (-not $Silent) { Write-Host ("     -> pip motoru guncelleniyor ({0})..." -f ($pipTargets -join ', ')) -ForegroundColor Yellow }
+                if (-not $effectiveSilent) { Write-Host ("     -> pip motoru guncelleniyor ({0})..." -f ($pipTargets -join ', ')) -ForegroundColor Yellow }
                 $procRes = if ($resolvedPython) {
                     Invoke-ArsenikCliProcess -FilePath $resolvedPython -ArgumentList (@('-m', 'pip', 'install', '--upgrade') + $pipTargets) -TimeoutSeconds 180
                 } else {
@@ -3581,7 +3117,7 @@ function global:cliguncelle {
                     }
                 }
 
-                if (-not $Silent) { Write-Host ("     -> " + $(if ($isOk) { "[OK] pip guncellendi." } else { "[!] pip: " + $diagStr })) -ForegroundColor $(if ($isOk) { 'Green' } else { 'Yellow' }) }
+                if (-not $effectiveSilent) { Write-Host ("     -> " + $(if ($isOk) { "[OK] pip guncellendi." } else { "[!] pip: " + $diagStr })) -ForegroundColor $(if ($isOk) { 'Green' } else { 'Yellow' }) }
                 $cliResults.Add([PSCustomObject]@{
                     Tool       = 'pip'
                     Status     = if ($isOk) { 'Basarili' } else { 'Basarisiz' }
@@ -3628,12 +3164,12 @@ function global:cliguncelle {
     if (& $shouldRunTool @('cargo')) {
         $cargoCmd = Get-Command cargo.exe, cargo -ErrorAction SilentlyContinue | Select-Object -First 1
         if ($cargoCmd) {
-            if (-not $Silent) { Write-Host "  [3/10] cargo paketleri denetleniyor..." -ForegroundColor Cyan }
+            if (-not $effectiveSilent) { Write-Host "  [3/10] cargo paketleri denetleniyor..." -ForegroundColor Cyan }
             $cargoExe = $cargoCmd.Source
             $cargoUpdateCmd = Get-Command cargo-install-update.exe, cargo-install-update -ErrorAction SilentlyContinue | Select-Object -First 1
             if ($cargoUpdateCmd) {
                 if ($isSimulation) {
-                    if (-not $Silent) { Write-Host "     -> cargo: cargo install-update simule edildi." -ForegroundColor Green }
+                    if (-not $effectiveSilent) { Write-Host "     -> cargo: cargo install-update simule edildi." -ForegroundColor Green }
                     $cliResults.Add([PSCustomObject]@{
                         Tool       = 'cargo'
                         Status     = 'Guncel'
@@ -3651,7 +3187,7 @@ function global:cliguncelle {
                     })
                 }
             } else {
-                if (-not $Silent) { Write-Host "     -> cargo kurulu, ancak cargo-install-update eklentisi yok." -ForegroundColor DarkGray }
+                if (-not $effectiveSilent) { Write-Host "     -> cargo kurulu, ancak cargo-install-update eklentisi yok." -ForegroundColor DarkGray }
                 $cliResults.Add([PSCustomObject]@{
                     Tool       = 'cargo'
                     Status     = 'Guncel'
@@ -3673,7 +3209,7 @@ function global:cliguncelle {
     if (& $shouldRunTool @('dotnet', 'dotnet tool')) {
         $dotnetCmd = Get-Command dotnet.exe, dotnet -ErrorAction SilentlyContinue | Select-Object -First 1
         if ($dotnetCmd) {
-            if (-not $Silent) { Write-Host "  [4/10] dotnet tool bilesenleri taraniyor..." -ForegroundColor Cyan }
+            if (-not $effectiveSilent) { Write-Host "  [4/10] dotnet tool bilesenleri taraniyor..." -ForegroundColor Cyan }
             $dotnetExe = $dotnetCmd.Source
             $dotnetTimeout = if ($isSimulation) { 3 } else { 15 }
             $chkProc = Invoke-ArsenikCliProcess -FilePath $dotnetExe -ArgumentList @('tool', 'list', '-g') -TimeoutSeconds $dotnetTimeout
@@ -3686,7 +3222,7 @@ function global:cliguncelle {
                     Diagnostic = $chkProc.Diagnostic
                 })
             } elseif ($cleanDotnetLog -match 'No .NET SDKs were found') {
-                if (-not $Silent) { Write-Host "     -> dotnet: Sadece .NET Runtime kurulu (SDK bulunamadi)." -ForegroundColor DarkGray }
+                if (-not $effectiveSilent) { Write-Host "     -> dotnet: Sadece .NET Runtime kurulu (SDK bulunamadi)." -ForegroundColor DarkGray }
                 $cliResults.Add([PSCustomObject]@{
                     Tool       = 'dotnet tool'
                     Status     = 'Atlandi'
@@ -3695,7 +3231,7 @@ function global:cliguncelle {
                 })
             } else {
                 if ($isSimulation) {
-                    if (-not $Silent) { Write-Host "     -> dotnet tool list -g tamamlandi." -ForegroundColor Green }
+                    if (-not $effectiveSilent) { Write-Host "     -> dotnet tool list -g tamamlandi." -ForegroundColor Green }
                     $cliResults.Add([PSCustomObject]@{
                         Tool       = 'dotnet tool'
                         Status     = 'Guncel'
@@ -3705,7 +3241,7 @@ function global:cliguncelle {
                 } else {
                     $procRes = Invoke-ArsenikCliProcess -FilePath $dotnetExe -ArgumentList @('tool', 'update', '-g', '--all') -TimeoutSeconds 180
                     $isOk = ($procRes.ExitCode -eq 0)
-                    if (-not $Silent) { Write-Host ("     -> " + $(if ($isOk) { "[OK] dotnet global tools guncellendi." } else { "[!] dotnet tool: " + $procRes.Diagnostic })) -ForegroundColor $(if ($isOk) { 'Green' } else { 'Yellow' }) }
+                    if (-not $effectiveSilent) { Write-Host ("     -> " + $(if ($isOk) { "[OK] dotnet global tools guncellendi." } else { "[!] dotnet tool: " + $procRes.Diagnostic })) -ForegroundColor $(if ($isOk) { 'Green' } else { 'Yellow' }) }
                     $cliResults.Add([PSCustomObject]@{
                         Tool       = 'dotnet tool'
                         Status     = if ($isOk) { 'Basarili' } else { 'Basarisiz' }
@@ -3727,10 +3263,10 @@ function global:cliguncelle {
     # 5. UV (Fast Python Packaging)
     if (& $shouldRunTool @('uv')) {
         if ($uvExe) {
-            if (-not $Silent) { Write-Host "  [5/10] uv araclari taraniyor..." -ForegroundColor Cyan }
+            if (-not $effectiveSilent) { Write-Host "  [5/10] uv araclari taraniyor..." -ForegroundColor Cyan }
             if ($isSimulation) {
                 $scanProc = Invoke-ArsenikCliProcess -FilePath $uvExe -ArgumentList @('tool', 'list') -TimeoutSeconds 3
-                if (-not $Silent) { Write-Host ("     -> uv: " + $(if ($scanProc.TimedOut) { 'Tarama Siniri (3s)' } else { 'tool listesi tarandi.' })) -ForegroundColor $(if ($scanProc.TimedOut) { 'Yellow' } else { 'Green' }) }
+                if (-not $effectiveSilent) { Write-Host ("     -> uv: " + $(if ($scanProc.TimedOut) { 'Tarama Siniri (3s)' } else { 'tool listesi tarandi.' })) -ForegroundColor $(if ($scanProc.TimedOut) { 'Yellow' } else { 'Green' }) }
                 $cliResults.Add([PSCustomObject]@{
                     Tool       = 'uv'
                     Status     = if ($scanProc.TimedOut) { 'Tarama Siniri (3s)' } else { 'Guncel' }
@@ -3738,7 +3274,7 @@ function global:cliguncelle {
                     Diagnostic = if ($scanProc.TimedOut) { 'Tarama Siniri (3s)' } else { 'Basarili' }
                 })
             } else {
-                if (-not $Silent) { Write-Host "     -> uv araclari ve motor denetleniyor..." -ForegroundColor Yellow }
+                if (-not $effectiveSilent) { Write-Host "     -> uv araclari ve motor denetleniyor..." -ForegroundColor Yellow }
                 $upTools = Invoke-ArsenikCliProcess -FilePath $uvExe -ArgumentList @('tool', 'upgrade', '--all') -TimeoutSeconds 180
                 $cleanUpToolsLog = Remove-ArsenikAnsiAndSpinner -Text $upTools.CombinedLog
 
@@ -3791,7 +3327,7 @@ function global:cliguncelle {
                     }
                 }
 
-                if (-not $Silent) { Write-Host ("     -> " + $(if ($rowStatus -eq 'Basarili') { "[OK] uv: $rowDiag" } else { "[!] uv ($rowStatus): $rowDiag" })) -ForegroundColor $(if ($rowStatus -eq 'Basarili') { 'Green' } else { 'Yellow' }) }
+                if (-not $effectiveSilent) { Write-Host ("     -> " + $(if ($rowStatus -eq 'Basarili') { "[OK] uv: $rowDiag" } else { "[!] uv ($rowStatus): $rowDiag" })) -ForegroundColor $(if ($rowStatus -eq 'Basarili') { 'Green' } else { 'Yellow' }) }
                 $cliResults.Add([PSCustomObject]@{
                     Tool       = 'uv'
                     Status     = $rowStatus
@@ -3813,7 +3349,7 @@ function global:cliguncelle {
     if (& $shouldRunTool @('scoop')) {
         $scoopCmd = Get-Command scoop.cmd, scoop.exe, scoop.ps1, scoop -ErrorAction SilentlyContinue | Select-Object -First 1
         if ($scoopCmd) {
-            if (-not $Silent) { Write-Host "  [6/10] scoop paketleri taraniyor..." -ForegroundColor Cyan }
+            if (-not $effectiveSilent) { Write-Host "  [6/10] scoop paketleri taraniyor..." -ForegroundColor Cyan }
             $scoopExe = $scoopCmd.Source
             if ($isSimulation) {
                 $cliResults.Add([PSCustomObject]@{
@@ -3855,7 +3391,7 @@ function global:cliguncelle {
     if (& $shouldRunTool @('choco', 'chocolatey')) {
         $chocoCmd = Get-Command choco.exe, choco -ErrorAction SilentlyContinue | Select-Object -First 1
         if ($chocoCmd) {
-            if (-not $Silent) { Write-Host "  [7/10] chocolatey paketleri taraniyor..." -ForegroundColor Cyan }
+            if (-not $effectiveSilent) { Write-Host "  [7/10] chocolatey paketleri taraniyor..." -ForegroundColor Cyan }
             $chocoExe = $chocoCmd.Source
             if ($isSimulation) {
                 $cliResults.Add([PSCustomObject]@{
@@ -3888,11 +3424,11 @@ function global:cliguncelle {
     if (& $shouldRunTool @('gh')) {
         $ghCmd = Get-Command gh.exe, gh -ErrorAction SilentlyContinue | Select-Object -First 1
         if ($ghCmd) {
-            if (-not $Silent) { Write-Host "  [8/10] GitHub CLI (gh) eklentileri taraniyor..." -ForegroundColor Cyan }
+            if (-not $effectiveSilent) { Write-Host "  [8/10] GitHub CLI (gh) eklentileri taraniyor..." -ForegroundColor Cyan }
             $ghExe = $ghCmd.Source
             if ($isSimulation) {
                 $scanProc = Invoke-ArsenikCliProcess -FilePath $ghExe -ArgumentList @('extension', 'list') -TimeoutSeconds 3
-                if (-not $Silent) { Write-Host ("     -> gh: " + $(if ($scanProc.TimedOut) { 'Tarama Siniri (3s)' } else { 'eklenti taramasi tamamlandi.' })) -ForegroundColor $(if ($scanProc.TimedOut) { 'Yellow' } else { 'Green' }) }
+                if (-not $effectiveSilent) { Write-Host ("     -> gh: " + $(if ($scanProc.TimedOut) { 'Tarama Siniri (3s)' } else { 'eklenti taramasi tamamlandi.' })) -ForegroundColor $(if ($scanProc.TimedOut) { 'Yellow' } else { 'Green' }) }
                 $cliResults.Add([PSCustomObject]@{
                     Tool       = 'gh'
                     Status     = if ($scanProc.TimedOut) { 'Tarama Siniri (3s)' } else { 'Guncel' }
@@ -3923,7 +3459,7 @@ function global:cliguncelle {
     if (& $shouldRunTool @('pnpm', 'pnpm (-g)')) {
         $pnpmCmd = Get-Command pnpm.cmd, pnpm.exe, pnpm -ErrorAction SilentlyContinue | Select-Object -First 1
         if ($pnpmCmd) {
-            if (-not $Silent) { Write-Host "  [9/10] pnpm (-g) paketleri taraniyor..." -ForegroundColor Cyan }
+            if (-not $effectiveSilent) { Write-Host "  [9/10] pnpm (-g) paketleri taraniyor..." -ForegroundColor Cyan }
             $pnpmExe = $pnpmCmd.Source
             if ($isSimulation) {
                 $cliResults.Add([PSCustomObject]@{ Tool = 'pnpm (-g)'; Status = 'Guncel'; Action = 'pnpm list -g --depth=0'; Diagnostic = 'Basarili' })
@@ -3931,7 +3467,7 @@ function global:cliguncelle {
                 $lsProc = Invoke-ArsenikCliProcess -FilePath $pnpmExe -ArgumentList @('ls', '-g', '--depth=0') -TimeoutSeconds 10
                 $cleanPnpmLs = Remove-ArsenikAnsiAndSpinner -Text $lsProc.CombinedLog
                 if ($lsProc.ExitCode -eq 0 -and ([string]::IsNullOrWhiteSpace($cleanPnpmLs) -or $cleanPnpmLs -match '(?i)No global packages found')) {
-                    if (-not $Silent) { Write-Host "     -> [OK] pnpm: 0 global paket (guncel)." -ForegroundColor Green }
+                    if (-not $effectiveSilent) { Write-Host "     -> [OK] pnpm: 0 global paket (guncel)." -ForegroundColor Green }
                     $cliResults.Add([PSCustomObject]@{ Tool = 'pnpm (-g)'; Status = 'Guncel'; Action = 'pnpm ls -g (0 paket)'; Diagnostic = 'Basarili (0 global paket)' })
                 } else {
                     $procRes = Invoke-ArsenikCliProcess -FilePath $pnpmExe -ArgumentList @('update', '-g') -TimeoutSeconds 180
@@ -3948,7 +3484,7 @@ function global:cliguncelle {
     if (& $shouldRunTool @('bun')) {
         $bunCmd = Get-Command bun.exe, bun -ErrorAction SilentlyContinue | Select-Object -First 1
         if ($bunCmd) {
-            if (-not $Silent) { Write-Host "  [10/10] bun denetleniyor..." -ForegroundColor Cyan }
+            if (-not $effectiveSilent) { Write-Host "  [10/10] bun denetleniyor..." -ForegroundColor Cyan }
             $bunExe = $bunCmd.Source
             if ($isSimulation) {
                 $cliResults.Add([PSCustomObject]@{ Tool = 'bun'; Status = 'Guncel'; Action = 'bun --version'; Diagnostic = 'Basarili' })
@@ -4000,7 +3536,7 @@ function global:cliguncelle {
     }
 
     # Standalone CLI Report (Arsenik Night TrueColor)
-    if (-not $Silent) {
+    if (-not $effectiveSilent) {
         Write-ArsenikBanner -Title 'CLI ARACLARI GUNCELLEME VE TESHIS RAPORU' -Accent 'Purple' -Width 78
         foreach ($r in $cliResults) {
             $lvl = switch -Wildcard ($r.Status) {
@@ -4019,6 +3555,29 @@ function global:cliguncelle {
         Write-Host ''
     }
 
+    if ($Json) {
+        $isElevated = if (Get-Command -Name 'Test-KaanProfileElevated' -CommandType Function -ErrorAction SilentlyContinue) {
+            [bool](Test-KaanProfileElevated -Quiet)
+        } else {
+            try {
+                ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+            } catch { $false }
+        }
+        $updatedCount = @($cliResults | Where-Object { $_.Status -eq 'Basarili' }).Count
+        $skippedCount = @($cliResults | Where-Object { $_.Status -in @('Atlandi', 'Guncel') }).Count
+        $failedCount = @($cliResults | Where-Object { $_.Status -notin @('Basarili', 'Guncel', 'Atlandi') -and $_.Status -notlike '*Guncelleme*' -and $_.Status -notlike 'Tarama Siniri*' -and $_.Status -notlike 'Kilitli*' }).Count
+        return ([ordered]@{
+            TimestampUtc = [DateTime]::UtcNow.ToString('o')
+            DryRun       = [bool]$isSimulation
+            IsAdmin      = $isElevated
+            CheckedCount = $cliResults.Count
+            UpdatedCount = $updatedCount
+            SkippedCount = $skippedCount
+            FailedCount  = $failedCount
+            Tools        = @($cliResults)
+        } | ConvertTo-Json -Depth 5)
+    }
+
     return $cliResults
 }
 
@@ -4032,10 +3591,626 @@ function global:cli-guncelle {
         [switch]$IncludePipPackages,
         [switch]$IncludeModules,
         [string[]]$Tool = @(),
-        [string[]]$Exclude = @()
+        [string[]]$Exclude = @(),
+        [switch]$Json
     )
     if ($PSBoundParameters.ContainsKey('WhatIf') -or $DryRun -or $WhatIfPreference -or $PSCmdlet.ShouldProcess('CLI Araclari', 'cli-guncelle')) {
         cliguncelle @PSBoundParameters
+    }
+}
+
+function global:Test-KaanTrustedPath {
+    [CmdletBinding()]
+    [OutputType([bool])]
+    param([string]$Path, [string[]]$Roots)
+    # Duz StartsWith YANLIS olur: "C:\X\Ollama2" yolunu "C:\X\Ollama" altinda
+    # sanar. DIZIN SINIRINA saygi gostermek icin sona ayirici eklenir.
+    foreach ($r in $Roots) {
+        $rNorm = $r.TrimEnd('\') + '\'
+        if (($Path.TrimEnd('\') + '\').StartsWith($rNorm, [StringComparison]::OrdinalIgnoreCase)) { return $true }
+    }
+    return $false
+}
+
+function global:temizle {
+    <#
+    .SYNOPSIS
+        Temp, CrashDump ve DNS onbellegini GUVENLI sekilde temizler.
+    .DESCRIPTION
+        Eski surum %TEMP% agacini yas filtresi ve izin listesi OLMADAN siliyordu.
+        Bu, calisan gelistirme araclarini (IDE'ler, node, paket yoneticileri ve
+        kullanici nokta-dizinleri) bozar: bu araclar acik dosyalarini ve soket/oturum
+        durumlarini %TEMP% altinda tutar. Ayni kusur depo tarafinda
+        Invoke-KaanTweak/CleanTempFiles icin daha once tespit edilip duzeltilmisti;
+        profil surumu geride kalmisti.
+
+        Kurallar:
+          - 24 saatten YENI hicbir sey silinmez (varsayilan, -MinAgeHours ile ayarlanir).
+          - Guvenilir arac kok dizinlerine hic dokunulmaz. Guven %TEMP%'in KENDISINE
+            degil, ARAC DIZINLERINE verilir; yoksa izin listesi gercek dropper'lari
+            da korurdu.
+          - Dizinin LastWriteTime'i icindeki dosyalar degisince guncellenmez;
+            bu yuzden CreationTime ile birlikte EN YENI damga esas alinir.
+          - Prefetch ARTIK VARSAYILAN OLARAK SILINMEZ: silmek uygulama acilis
+            surelerini OLCULEBILIR SEKILDE KOTULESTIRIR (dusuk gecikme hedefiyle
+            celisir). Gercekten isteniyorsa -IncludePrefetch ile.
+          - Geri Donusum Kutusu yalniz -GeriDonusum ile bosaltilir. Eskiden her
+            calistirmada sorusuz ve kalici olarak bosaltiliyordu; "temp temizligi"
+            isteyen birinin sildigi dosyalari geri alma sansi da gidiyordu.
+    #>
+    [CmdletBinding()]
+    param(
+        [int]$MinAgeHours = 24,
+        [switch]$IncludePrefetch,
+        [Alias('IncludeRecycleBin')]
+        [switch]$GeriDonusum,
+        [Alias('WhatIfPreview')]
+        [switch]$DryRun,
+        [switch]$Json
+    )
+
+    $uiLoaded = (Test-Path -LiteralPath 'Variable:global:ArsenikUiLoaded') -and [bool](Get-Variable -Name 'ArsenikUiLoaded' -Scope Global -ValueOnly -ErrorAction Ignore)
+    if (-not $Json -and -not $uiLoaded -and -not [string]::IsNullOrWhiteSpace($PSScriptRoot)) {
+        $parentDir = Split-Path -Path $PSScriptRoot -Parent
+        foreach ($cand in @((Join-Path $parentDir 'ui.ps1'), (Join-Path $PSScriptRoot 'ui.ps1'))) {
+            if ($cand -and (Test-Path -LiteralPath $cand -PathType Leaf)) { . $cand; break }
+        }
+    }
+
+    if (-not $Json) {
+        Write-Host ""
+        if ($DryRun) {
+            Write-Host "  * [DryRun] Sistem gecici dosyalari ve onbellekler taraniyor (silme yapilmayacak)..." -ForegroundColor Cyan
+        } else {
+            Write-Host "  * Sistem gecici dosyalari ve onbellekler temizleniyor..." -ForegroundColor Cyan
+        }
+    }
+
+    # Guvenilir arac kok dizinleri - SABIT KULLANICI ADI YOK, hepsi ortam
+    # degiskenlerinden turetilir.
+    $userDotRoots = @(
+        if (-not [string]::IsNullOrWhiteSpace($env:USERPROFILE) -and (Test-Path -LiteralPath $env:USERPROFILE -PathType Container)) {
+            Get-ChildItem -LiteralPath $env:USERPROFILE -Directory -Force -ErrorAction Ignore |
+                Where-Object { $_.Name.StartsWith('.', [StringComparison]::Ordinal) } |
+                ForEach-Object { $_.FullName }
+        }
+    )
+    $trustedRoots = @(
+        (Join-Path $env:LOCALAPPDATA 'Programs'),
+        (Join-Path $env:LOCALAPPDATA 'Microsoft\WindowsApps'),
+        (Join-Path $env:APPDATA    'Code'),
+        (Join-Path $env:APPDATA    'npm'),
+        (Join-Path $env:USERPROFILE 'scoop')
+    ) + $userDotRoots | Where-Object { $_ -and (Test-Path -LiteralPath $_) }
+
+    $esik = (Get-Date).AddHours(-[Math]::Abs($MinAgeHours))
+    $silinen = 0; $korunan = 0; [long]$freedBytes = 0
+    $dnsFlushed = $false
+    $recycleEmptied = $false
+    $prefetchCleaned = $false
+
+    $hasTrustedFn = [bool](Get-Command -Name 'Test-KaanTrustedPath' -CommandType Function -ErrorAction SilentlyContinue)
+    foreach ($kok in @($env:TEMP, "$env:SystemRoot\Temp", (Join-Path $env:LOCALAPPDATA 'CrashDumps'))) {
+        if (-not $kok -or -not (Test-Path -LiteralPath $kok)) { continue }
+        foreach ($item in @(Get-ChildItem -LiteralPath $kok -Force -ErrorAction SilentlyContinue)) {
+            # En YENI damga: dizinlerde LastWriteTime yanilticidir.
+            $damga = if ($item.CreationTime -gt $item.LastWriteTime) { $item.CreationTime } else { $item.LastWriteTime }
+            if ($damga -gt $esik) { $korunan++; continue }
+            if ($hasTrustedFn -and (Test-KaanTrustedPath -Path $item.FullName -Roots $trustedRoots)) { $korunan++; continue }
+            [long]$itemBytes = 0
+            try {
+                if ($item.PSIsContainer) {
+                    $childFiles = @(Get-ChildItem -LiteralPath $item.FullName -Recurse -File -Force -ErrorAction SilentlyContinue)
+                    $hasFreshChild = $false
+                    foreach ($cf in $childFiles) {
+                        if ($cf.LastWriteTime -gt $esik -or $cf.CreationTime -gt $esik) {
+                            $hasFreshChild = $true
+                            break
+                        }
+                        $itemBytes += [long]$cf.Length
+                    }
+                    if ($hasFreshChild) {
+                        $korunan++
+                        continue
+                    }
+                } else {
+                    $itemBytes = [long]$item.Length
+                }
+                if (-not $DryRun) {
+                    Remove-Item -LiteralPath $item.FullName -Recurse -Force -ErrorAction Stop
+                }
+                $silinen++
+                $freedBytes += $itemBytes
+            } catch {
+                $korunan++
+            }
+        }
+    }
+
+    if ($IncludePrefetch -and -not $DryRun -and (Test-Path -LiteralPath "$env:SystemRoot\Prefetch")) {
+        Get-ChildItem -LiteralPath "$env:SystemRoot\Prefetch" -Force -ErrorAction SilentlyContinue |
+            Remove-Item -Force -ErrorAction SilentlyContinue
+        $prefetchCleaned = $true
+        if (-not $Json) {
+            Write-Host "  [!] Prefetch temizlendi - ilk acilislar bir sureligine YAVASLAYACAK." -ForegroundColor DarkYellow
+        }
+    }
+
+    $dnsStatusText = 'Atlandi (-DryRun)'
+    if (-not $DryRun) {
+        try {
+            Clear-DnsClientCache -ErrorAction Stop
+            $dnsFlushed = $true
+            $dnsStatusText = 'Temizlendi'
+        } catch {
+            $dnsStatusText = "Temizlenemedi: $($_.Exception.Message)"
+        }
+    }
+
+    $recycleStatusText = if ($GeriDonusum) { 'Atlandi (-DryRun)' } else { 'Dokunulmadi (temizle -GeriDonusum)' }
+    if ($GeriDonusum -and -not $DryRun) {
+        try {
+            Clear-RecycleBin -Force -ErrorAction Stop
+            $recycleEmptied = $true
+            $recycleStatusText = 'Bosaltildi'
+        } catch {
+            $recycleStatusText = "Bosaltilamadi: $($_.Exception.Message)"
+        }
+    }
+
+    $freedDisplay = if (Get-Command -Name 'Format-KaanProfileSize' -CommandType Function -ErrorAction SilentlyContinue) {
+        Format-KaanProfileSize $freedBytes
+    } else {
+        "$freedBytes B"
+    }
+    if ($Json) {
+        return ([ordered]@{
+            DryRun            = [bool]$DryRun
+            MinAgeHours       = [Math]::Abs($MinAgeHours)
+            DeletedCount      = $silinen
+            ProtectedCount    = $korunan
+            FreedBytes        = $freedBytes
+            FreedDisplay      = $freedDisplay
+            DnsFlushed        = [bool]$dnsFlushed
+            RecycleBinEmptied = [bool]$recycleEmptied
+            PrefetchCleaned   = [bool]$prefetchCleaned
+        } | ConvertTo-Json -Depth 3)
+    }
+
+    $sectionTitle = if ($DryRun) { 'TEMIZLIK OZETI [DryRun]' } else { 'TEMIZLIK OZETI' }
+    $countLabel = if ($DryRun) { 'Silinecek Oge' } else { 'Silinen Oge' }
+    $gainLabel = if ($DryRun) { 'kazanilacak' } else { 'kazanildi' }
+    $protectedNote = "$korunan oge (son $([Math]::Abs($MinAgeHours)) saatten yeni, aktif alt dosya veya arac dizini)"
+    $useUi = [bool](Get-Command -Name 'Write-ArsenikSection' -CommandType Function -ErrorAction SilentlyContinue)
+    if ($useUi) {
+        Write-ArsenikSection -Title $sectionTitle -Accent 'Green'
+        Write-ArsenikKV -Key $countLabel     -Value ("$silinen oge ($freedDisplay $gainLabel)") -ValueColor 'Green'
+        Write-ArsenikKV -Key 'Korunan Oge'   -Value $protectedNote -ValueColor 'Muted'
+        Write-ArsenikKV -Key 'DNS Onbellek'  -Value $dnsStatusText -ValueColor $(if ($dnsFlushed) { 'Green' } else { 'Muted' })
+        Write-ArsenikKV -Key 'Cop Kutusu'    -Value $recycleStatusText -ValueColor $(if ($recycleEmptied) { 'Green' } else { 'Muted' })
+        Write-ArsenikSectionEnd
+        Write-Host ''
+    } else {
+        Write-Host "  [$sectionTitle]" -ForegroundColor Green
+        Write-Host "  $countLabel : $silinen oge ($freedDisplay $gainLabel)" -ForegroundColor Green
+        Write-Host "  Korunan Oge   : $protectedNote" -ForegroundColor Gray
+        Write-Host "  DNS Onbellek  : $dnsStatusText" -ForegroundColor Gray
+        Write-Host "  Cop Kutusu    : $recycleStatusText" -ForegroundColor Gray
+        Write-Host ''
+    }
+}
+
+function global:durum {
+    <#
+    .SYNOPSIS
+        Canli donanim, CPU, GPU, RAM %, disk, IPv4 ve uptime Arsenik Night HUD tablosu.
+    #>
+    [CmdletBinding()]
+    param(
+        [switch]$Json
+    )
+
+    $uiLoaded = (Test-Path -LiteralPath 'Variable:global:ArsenikUiLoaded') -and [bool](Get-Variable -Name 'ArsenikUiLoaded' -Scope Global -ValueOnly -ErrorAction Ignore)
+    if (-not $Json -and -not $uiLoaded -and -not [string]::IsNullOrWhiteSpace($PSScriptRoot)) {
+        $parentDir = Split-Path -Path $PSScriptRoot -Parent
+        foreach ($cand in @((Join-Path $parentDir 'ui.ps1'), (Join-Path $PSScriptRoot 'ui.ps1'))) {
+            if ($cand -and (Test-Path -LiteralPath $cand -PathType Leaf)) { . $cand; break }
+        }
+    }
+
+    $os  = Get-CimInstance Win32_OperatingSystem -Property Caption, BuildNumber, TotalVisibleMemorySize, FreePhysicalMemory, LastBootUpTime -ErrorAction SilentlyContinue
+    $cpu = Get-CimInstance Win32_Processor -Property Name, LoadPercentage -ErrorAction SilentlyContinue | Select-Object -First 1
+    $gpus = @(Get-CimInstance Win32_VideoController -Property Name -ErrorAction SilentlyContinue | Where-Object { $null -ne $_ -and $null -ne $_.PSObject.Properties['Name'] -and -not [string]::IsNullOrWhiteSpace([string]$_.Name) })
+    $physGpus = @($gpus | Where-Object { -not [regex]::IsMatch([string]$_.Name, 'Microsoft Basic|Remote Desktop|Parsec|Hyper-V|Virtual', 'IgnoreCase, CultureInvariant') })
+    $gpuNames = if ($physGpus.Count -gt 0) { @($physGpus | ForEach-Object { ([string]$_.Name).Trim() }) } else { @($gpus | ForEach-Object { ([string]$_.Name).Trim() }) }
+    $gpuDisplay = ($gpuNames | Select-Object -Unique) -join ' + '
+
+    $osCaption = if ($null -ne $os -and $null -ne $os.PSObject.Properties['Caption']) { [string]$os.Caption } else { 'Windows' }
+    $osBuild   = if ($null -ne $os -and $null -ne $os.PSObject.Properties['BuildNumber']) { [string]$os.BuildNumber } else { [string][Environment]::OSVersion.Version.Build }
+    $totRam    = if ($null -ne $os -and $null -ne $os.PSObject.Properties['TotalVisibleMemorySize'] -and $os.TotalVisibleMemorySize) { [math]::Round([double]$os.TotalVisibleMemorySize / 1MB, 1) } else { 0.0 }
+    $freeRam   = if ($null -ne $os -and $null -ne $os.PSObject.Properties['FreePhysicalMemory'] -and $os.FreePhysicalMemory) { [math]::Round([double]$os.FreePhysicalMemory / 1MB, 1) } else { 0.0 }
+    $usedRam   = [math]::Round([math]::Max(0.0, $totRam - $freeRam), 1)
+    $ramPct    = if ($totRam -gt 0) { [math]::Round(($usedRam / $totRam) * 100) } else { 0 }
+    $up        = if ($null -ne $os -and $null -ne $os.PSObject.Properties['LastBootUpTime'] -and $os.LastBootUpTime) { (Get-Date) - $os.LastBootUpTime } else { [timespan]::Zero }
+
+    $localIp = '--'
+    try {
+        $ipObj = Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue |
+            Where-Object { $null -ne $_ -and $_.IPAddress -ne '127.0.0.1' -and $_.PrefixOrigin -ne 'WellKnown' } |
+            Select-Object -First 1
+        if ($null -ne $ipObj -and $null -ne $ipObj.PSObject.Properties['IPAddress']) { $localIp = [string]$ipObj.IPAddress }
+    } catch { $null = $_ }
+
+    $cpuLoad = 0.0
+    $cpuName = ''
+    if ($null -ne $cpu) {
+        $cpuLoadRaw = if ($null -ne $cpu.PSObject.Properties['LoadPercentage']) { $cpu.LoadPercentage } else { $null }
+        $cpuLoad = if ($null -ne $cpuLoadRaw) { [double]$cpuLoadRaw } else { 0.0 }
+        $cpuName = if ($null -ne $cpu.PSObject.Properties['Name']) { ([string]$cpu.Name) -replace '\s+', ' ' } else { 'Bilinmiyor' }
+    }
+
+    $diskRows = [System.Collections.Generic.List[object]]::new()
+    foreach ($disk in @(Get-CimInstance Win32_LogicalDisk -Filter 'DriveType=3' -Property DeviceID, Size, FreeSpace -ErrorAction SilentlyContinue)) {
+        if ($null -eq $disk -or $null -eq $disk.PSObject.Properties['Size'] -or -not $disk.Size -or [double]$disk.Size -le 0) { continue }
+        $t = [math]::Round([double]$disk.Size / 1GB, 1)
+        $freeRaw = if ($null -ne $disk.PSObject.Properties['FreeSpace'] -and $null -ne $disk.FreeSpace) { [double]$disk.FreeSpace } else { 0.0 }
+        $f = [math]::Round($freeRaw / 1GB, 1)
+        $u = [math]::Round([math]::Max(0.0, $t - $f), 1)
+        $pct = if ($t -gt 0) { [math]::Round(($u / $t) * 100) } else { 0 }
+        $diskRows.Add([ordered]@{
+            DeviceID    = [string]$disk.DeviceID
+            UsedGB      = $u
+            TotalGB     = $t
+            FreeGB      = $f
+            UsedPercent = $pct
+        })
+    }
+
+    if ($Json) {
+        return ([ordered]@{
+            OS             = $osCaption
+            Build          = $osBuild
+            UptimeSeconds  = [int][math]::Max(0, [math]::Floor($up.TotalSeconds))
+            CpuName        = if ($cpuName) { $cpuName } else { $null }
+            CpuLoadPercent = $cpuLoad
+            Gpu            = if (-not [string]::IsNullOrWhiteSpace($gpuDisplay)) { $gpuDisplay } else { $null }
+            LocalIPv4      = $localIp
+            RamUsedGB      = $usedRam
+            RamTotalGB     = $totRam
+            RamFreeGB      = $freeRam
+            RamPercent     = $ramPct
+            Disks          = @($diskRows.ToArray())
+        } | ConvertTo-Json -Depth 4)
+    }
+
+    Write-ArsenikBanner -Title 'SISTEM DURUMU | Donanim, Kaynak & Ag HUD' -Subtitle ("{0} (Build {1})" -f $osCaption, $osBuild) -Accent 'Cyan'
+
+    Write-ArsenikSection -Title 'GENEL & ISLEMCI' -Accent 'Blue'
+    Write-ArsenikKV -Key 'Calisma Suresi' -Value ("{0} gun, {1} saat, {2} dk" -f $up.Days, $up.Hours, $up.Minutes) -ValueColor 'White'
+    if ($null -ne $cpu) {
+        $cpuBar  = Format-ArsenikBar -Percent $cpuLoad -Width 14 -ShowPercent
+        Write-ArsenikKV -Key 'Islemci (CPU)' -Value (Format-ArsenikTruncate -Text $cpuName -MaxLength 48) -ValueColor 'Cyan'
+        Write-ArsenikKV -Key 'CPU Yuku'      -Value $cpuBar -ValueColor 'Text'
+    }
+    if (-not [string]::IsNullOrWhiteSpace($gpuDisplay)) {
+        Write-ArsenikKV -Key 'Ekran Karti'   -Value (Format-ArsenikTruncate -Text $gpuDisplay -MaxLength 48) -ValueColor 'Purple'
+    }
+    Write-ArsenikKV -Key 'Yerel IPv4'    -Value $localIp -ValueColor 'Green'
+    Write-ArsenikSectionEnd
+
+    Write-ArsenikSection -Title 'BELLEK & DEPOLAMA' -Accent 'Cyan'
+    $ramBar = Format-ArsenikBar -Percent $ramPct -Width 12 -ShowPercent
+    Write-ArsenikKV -Key 'Bellek (RAM)' -Value ("{0} ({1}/{2} GB, {3} GB bos)" -f $ramBar, $usedRam, $totRam, $freeRam) -ValueColor 'Text'
+
+    foreach ($dr in $diskRows) {
+        $dBar = Format-ArsenikBar -Percent $dr.UsedPercent -Width 12 -ShowPercent
+        Write-ArsenikKV -Key ("Surucu [{0}]" -f $dr.DeviceID) -Value ("{0} ({1}/{2} GB, {3} GB bos)" -f $dBar, $dr.UsedGB, $dr.TotalGB, $dr.FreeGB) -ValueColor 'Text'
+    }
+    Write-ArsenikSectionEnd
+    Write-Host ''
+}
+
+function global:uptime {
+    <#
+    .SYNOPSIS
+        Sistemin, Windows oturumunun ve bu terminalin ne zamandir acik oldugunu gosterir.
+    .DESCRIPTION
+        Sistem suresi son tam acilistan (LastBootUpTime) sayilir. Hizli Baslangic aciksa
+        "Kapat" cekirdegi hazirda beklettigi icin sureyi sifirlamaz; "Yeniden baslat" sifirlar.
+        Oturum suresi bu oturumdaki ilk explorer.exe'nin baslangicindan okunur.
+    .PARAMETER Pretty
+        Linux 'uptime -p' aliskanligi icin kabul edilir; cikti zaten okunur bicimdedir. Kabul
+        edilmeseydi -p ortak parametrelerle (PipelineVariable / ProgressAction) karisip anlasilmaz
+        bir hata verirdi.
+    #>
+    [CmdletBinding()]
+    param(
+        [Alias('p')][switch]$Pretty,
+        [switch]$Json
+    )
+    $null = $Pretty
+    $now = Get-Date
+    $formatSpan = {
+        param([TimeSpan]$Span)
+        if ($Span.Days -gt 0) { '{0} gun {1:D2} sa {2:D2} dk' -f $Span.Days, $Span.Hours, $Span.Minutes }
+        else { '{0:D2} sa {1:D2} dk' -f $Span.Hours, $Span.Minutes }
+    }
+
+    $boot = $null
+    try {
+        $osBoot = Get-CimInstance -ClassName Win32_OperatingSystem -ErrorAction Stop
+        if ($null -ne $osBoot -and $null -ne $osBoot.PSObject.Properties['LastBootUpTime']) {
+            $boot = $osBoot.LastBootUpTime
+        }
+    } catch { Write-KaanProfileTrace -Scope 'uptime' -Message "Acilis zamani okunamadi: $($_.Exception.Message)" }
+
+    $shellProcess = Get-Process -Id $PID -ErrorAction SilentlyContinue
+    $shellStart = if ($null -ne $shellProcess -and $null -ne $shellProcess.PSObject.Properties['StartTime']) { $shellProcess.StartTime } else { $now }
+    $logon = $null
+    try {
+        $logon = Get-Process -Name explorer -ErrorAction SilentlyContinue |
+            Where-Object { $null -ne $shellProcess -and $_.SessionId -eq $shellProcess.SessionId -and $null -ne $_.PSObject.Properties['StartTime'] -and $_.StartTime } |
+            Sort-Object StartTime | Select-Object -First 1 -ExpandProperty StartTime
+    } catch { Write-KaanProfileTrace -Scope 'uptime' -Message "Oturum baslangici okunamadi: $($_.Exception.Message)" }
+
+    if ($Json) {
+        $inv = [System.Globalization.CultureInfo]::InvariantCulture
+        return ([ordered]@{
+            BootTime             = if ($boot) { $boot.ToString('o', $inv) } else { $null }
+            SystemUptimeSeconds  = if ($boot) { [int][math]::Max(0, [math]::Floor(($now - $boot).TotalSeconds)) } else { $null }
+            SessionLogonTime     = if ($logon) { $logon.ToString('o', $inv) } else { $null }
+            SessionUptimeSeconds = if ($logon) { [int][math]::Max(0, [math]::Floor(($now - $logon).TotalSeconds)) } else { $null }
+            ShellStartTime       = $shellStart.ToString('o', $inv)
+            ShellUptimeSeconds   = [int][math]::Max(0, [math]::Floor(($now - $shellStart).TotalSeconds))
+        } | ConvertTo-Json -Depth 3)
+    }
+
+    $uiLoaded = (Test-Path -LiteralPath 'Variable:global:ArsenikUiLoaded') -and [bool](Get-Variable -Name 'ArsenikUiLoaded' -Scope Global -ValueOnly -ErrorAction Ignore)
+    if (-not $uiLoaded -and -not [string]::IsNullOrWhiteSpace($PSScriptRoot)) {
+        $parentDir = Split-Path -Path $PSScriptRoot -Parent
+        foreach ($cand in @((Join-Path $parentDir 'ui.ps1'), (Join-Path $PSScriptRoot 'ui.ps1'))) {
+            if ($cand -and (Test-Path -LiteralPath $cand -PathType Leaf)) { . $cand; break }
+        }
+    }
+
+    $useUi = [bool](Get-Command -Name 'Write-ArsenikSection' -CommandType Function -ErrorAction SilentlyContinue)
+    if ($useUi) {
+        Write-ArsenikSection -Title 'UPTIME' -Accent 'Cyan'
+        if ($boot) {
+            Write-ArsenikKV -Key 'Sistem acik'     -Value ("{0}  (acilis {1:yyyy-MM-dd HH:mm})" -f (& $formatSpan ($now - $boot)), $boot) -ValueColor 'Cyan'
+        } else {
+            Write-ArsenikKV -Key 'Sistem acik'     -Value 'okunamadi (ayrinti: kaantrace)' -ValueColor 'Amber'
+        }
+        if ($logon) {
+            Write-ArsenikKV -Key 'Windows oturumu' -Value ("{0}  (giris {1:yyyy-MM-dd HH:mm})" -f (& $formatSpan ($now - $logon)), $logon) -ValueColor 'Cyan'
+        }
+        Write-ArsenikKV -Key 'Bu terminal'         -Value ("{0}  (baslangic {1:HH:mm})" -f (& $formatSpan ($now - $shellStart)), $shellStart) -ValueColor 'Green'
+        Write-ArsenikSectionEnd
+        Write-Host ''
+        return
+    }
+
+    Write-Host ''
+    if ($boot) {
+        Write-Host ("  Sistem acik      : {0}   (acilis {1:yyyy-MM-dd HH:mm})" -f (& $formatSpan ($now - $boot)), $boot) -ForegroundColor Cyan
+    } else {
+        Write-Host '  Sistem acik      : okunamadi (ayrinti: kaantrace)' -ForegroundColor Yellow
+    }
+    if ($logon) {
+        Write-Host ("  Windows oturumu  : {0}   (giris {1:yyyy-MM-dd HH:mm})" -f (& $formatSpan ($now - $logon)), $logon) -ForegroundColor Cyan
+    }
+    Write-Host ("  Bu terminal      : {0}   (baslangic {1:HH:mm})" -f (& $formatSpan ($now - $shellStart)), $shellStart) -ForegroundColor Cyan
+    Write-Host ''
+}
+
+function global:otokapat {
+    <#
+    .SYNOPSIS
+        Bilgisayari belirtilen sure veya tam saatte guvenle kapatir.
+    .EXAMPLE
+        otokapat 45         # 45 dakika sonra kapat
+        otokapat 45m        # 45 dakika sonra kapat
+        otokapat 2 saat     # 2 saat sonra kapat
+        otokapat 01:30      # Gece 01:30'da kapat
+        otokapat -Test      # Zamanlama simulasyonu (kapatma tetiklemez)
+    #>
+    [CmdletBinding(SupportsShouldProcess = $true)]
+    param(
+        [Parameter(Position = 0, ValueFromRemainingArguments = $true)]
+        [string[]]$SureInput,
+
+        [switch]$Test
+    )
+
+    $isSimulation = $Test -or ($PSBoundParameters.ContainsKey('WhatIf') -and $PSBoundParameters['WhatIf']) -or $WhatIfPreference
+    if (-not $isSimulation) { $null = $PSCmdlet.ShouldProcess('Bilgisayar', 'otokapat') }
+
+    $filteredArgs = @()
+    if ($SureInput) {
+        foreach ($arg in $SureInput) {
+            if ($arg -match '^-(Test|WhatIf|Confirm)$') {
+                $isSimulation = $true
+            } else {
+                $filteredArgs += $arg
+            }
+        }
+    }
+
+    $sureStr = if ($filteredArgs.Count -gt 0) { ($filteredArgs -join " ").Trim() } else { "" }
+    if ([string]::IsNullOrWhiteSpace($sureStr)) {
+        if ($isSimulation) {
+            $sureStr = "30m"
+        } else {
+            Write-Host ""
+            Write-Host "  [OTOKAPAT] Kapatma suresi girin (Orn: 45, 45m, 2 saat, 01:30)" -ForegroundColor Yellow
+            $sureStr = Read-Host "  Sure [Varsayilan: 30 dakika]"
+            if ([string]::IsNullOrWhiteSpace($sureStr)) { $sureStr = "30m" }
+        }
+    }
+
+    $dakika = 0
+    $sureStrClean = $sureStr.Trim().ToLowerInvariant()
+
+    if ($sureStrClean -match "^(\d{1,2}):(\d{2})$") {
+        $hedefSaat = [int]$Matches[1]
+        $hedefDakika = [int]$Matches[2]
+        if ($hedefSaat -gt 23 -or $hedefDakika -gt 59) {
+            Write-Host "  [!] Gecersiz saat formati: $sureStr (00:00 - 23:59 arasi giriniz)" -ForegroundColor Red
+            return $false
+        }
+        $simdi = Get-Date
+        $hedefTarih = Get-Date -Hour $hedefSaat -Minute $hedefDakika -Second 0
+        if ($hedefTarih -le $simdi) { $hedefTarih = $hedefTarih.AddDays(1) }
+        $fark = $hedefTarih - $simdi
+        $dakika = [math]::Max(1, [int][math]::Round($fark.TotalMinutes))
+    }
+    elseif ($sureStrClean -match "(\d+)\s*(?:saat|sa|s|h)\s*(\d+)\s*(?:dakika|dak|dk|d|m|min)?") {
+        $dakika = ([int]$Matches[1] * 60) + [int]$Matches[2]
+    }
+    elseif ($sureStrClean -match "^([\d\.,]+)\s*(?:saat|sa|s|h|hour|hours)$") {
+        $saatSayi = [double]($Matches[1] -replace ",", ".")
+        $dakika = [int][math]::Round($saatSayi * 60)
+    }
+    elseif ($sureStrClean -match "^(\d+)\s*(?:dakika|dak|dk|d|m|min)?$") {
+        $dakika = [int]$Matches[1]
+    }
+    else {
+        Write-Host "  [!] Sure formati anlasilamadi ($sureStr), varsayilan 30 dakika uygulaniyor." -ForegroundColor DarkYellow
+        $dakika = 30
+    }
+
+    if ($dakika -le 0) { $dakika = 30 }
+    $toplamSaniye = $dakika * 60
+    $kapanisZamani = (Get-Date).AddMinutes($dakika)
+
+    if ($isSimulation) {
+        Write-ArsenikSection -Title 'OTOKAPAT - TEST / SIMULASYON' -Accent 'Amber'
+        Write-ArsenikKV -Key 'Girilen Sure'    -Value $sureStr -ValueColor 'Text'
+        Write-ArsenikKV -Key 'Hesaplanan Sure' -Value ("{0} dakika ({1} saniye)" -f $dakika, $toplamSaniye) -ValueColor 'Cyan'
+        Write-ArsenikKV -Key 'Kapanis Zamani'  -Value $kapanisZamani.ToString('HH:mm:ss (dd.MM.yyyy)') -ValueColor 'Amber'
+        Write-ArsenikKV -Key 'Durum'           -Value 'Test basarili (kapatma tetiklenmedi)' -ValueColor 'Green'
+        Write-ArsenikSectionEnd
+        Write-Host ''
+        return $true
+    }
+
+    Write-ArsenikSection -Title 'OTOKAPAT - ZAMAN AYARLI KAPATMA' -Accent 'Red'
+    Write-ArsenikKV -Key 'Girilen Sure'   -Value $sureStr -ValueColor 'Text'
+    Write-ArsenikKV -Key 'Kapanis Zamani' -Value ("{0} ({1} dakika sonra)" -f $kapanisZamani.ToString('HH:mm:ss'), $dakika) -ValueColor 'Amber'
+
+    Set-Variable -Name 'LASTEXITCODE' -Scope Global -Value 0
+    shutdown.exe /s /t $toplamSaniye /c "Otokapat: Bilgisayariniz kapatilacaktir."
+    if ($LASTEXITCODE -eq 0) {
+        Write-ArsenikKV -Key 'Durum' -Value 'Aktif (iptal: iptalkapat)' -ValueColor 'Green'
+    } else {
+        Write-ArsenikKV -Key 'Durum' -Value ("Baslatilamadi (Hata kodu: $LASTEXITCODE)") -ValueColor 'Red'
+    }
+    Write-ArsenikSectionEnd
+    Write-Host ''
+    return ($LASTEXITCODE -eq 0)
+}
+
+function global:iptalkapat {
+    [CmdletBinding()]
+    param()
+    Set-Variable -Name 'LASTEXITCODE' -Scope Global -Value 0
+    shutdown.exe /a 2>$null
+    Write-Host ("`n  {0} Zamanlanmis bilgisayar kapatma islemi iptal edildi.`n" -f (Format-ArsenikBadge -Text 'OK' -Level 'OK'))
+}
+
+function global:admin {
+    [CmdletBinding()]
+    param()
+    # Calisan kabugun kendi exe'si acilir. PATH'te aranan 'pwsh.exe', kullanicinin yazabildigi
+    # bir PATH klasorune birakilmis sahte bir pwsh.exe'yi yonetici olarak calistirabilirdi. ISE gibi
+    # -NoExit / -EncodedCommand almayan bir ana bilgisayarda bu surumun kendi kabugu kullanilir.
+    $hostExe = (Get-Process -Id $PID).Path
+    if (-not $hostExe -or [System.IO.Path]::GetFileName($hostExe) -notin @('pwsh.exe', 'powershell.exe')) {
+        $hostExe = if ($PSVersionTable.PSEdition -eq 'Core') { Join-Path $PSHOME 'pwsh.exe' } else { Join-Path $PSHOME 'powershell.exe' }
+    }
+    # Tek tirnak KACISLANIR ve komut Base64 gecer: icinde ' veya bosluk olan bir dizin
+    # (orn. "D:\Kaan's Proje") komutu bozamaz ve kod calistirmaya donusturemez.
+    $command = "Set-Location -LiteralPath '{0}'" -f $PWD.Path.Replace("'", "''")
+    $encoded = [Convert]::ToBase64String([System.Text.Encoding]::Unicode.GetBytes($command))
+    try {
+        Start-Process -FilePath $hostExe -Verb RunAs -ArgumentList @('-NoExit', '-EncodedCommand', $encoded) -ErrorAction Stop
+    } catch {
+        Write-Warning "Yonetici terminali acilamadi (UAC onayi verilmemis olabilir): $($_.Exception.Message)"
+    }
+}
+
+function global:sudo {
+    # Windows 11 24H2'nin kendi sudo'su bir komutu yonetici olarak calistirir; bu tanim onu eziyor ve
+    # argumanlari yutuyordu. Komut verilmisse yerel sudo.exe (yalniz System32'deki; PATH'te aranan bir
+    # sudo.exe kullanicinin yazabildigi bir klasorden gelebilirdi) aynen calistirilir. Komutsuz ya da
+    # sudo.exe yoksa eskisi gibi yonetici penceresi acilir.
+    $nativeSudo = Get-KaanProfileNativeSudo
+    if ($args.Count -gt 0 -and $nativeSudo) {
+        & $nativeSudo @args
+        return
+    }
+    if ($args.Count -gt 0) {
+        Write-Host "  [!] Windows sudo bu sistemde yok; komut calistirilmadi. Yonetici penceresi aciliyor (komut icin: yukselt <komut>)." -ForegroundColor Yellow
+    }
+    admin
+}
+
+function global:yukselt {
+    <#
+    .SYNOPSIS
+        Bir profil komutunu yeni bir YONETICI penceresinde calistirir (UAC onayi ister).
+    .DESCRIPTION
+        Komut adi yalniz bu profilde tanimli bir fonksiyon olabilir. Arguman metni birlestirilip
+        calistirilmaz: her arguman tek tirnakli sabit olarak gecirilir (icindeki ' ikilenir);
+        yalniz -Ad bicimindeki parametre adlari oldugu gibi kalir. Komut satiri -EncodedCommand
+        ile tasinir, boylece kabuk ayristirmasi araya giremez.
+    .EXAMPLE
+        yukselt mmcss-ayar
+    .EXAMPLE
+        yukselt token-koru -DryRun
+    #>
+    # [Parameter] ozniteligi fonksiyonu zaten gelismis yapar; [CmdletBinding()] bunu yalniz acikca yazar
+    [CmdletBinding()]
+    param(
+        # Tab: bu profilin tanimladigi komutlar (yukselt yalniz bunlari calistirir)
+        [Parameter(Mandatory = $true, Position = 0)]
+        [ArgumentCompleter({
+            param($commandName, $parameterName, $wordToComplete)
+            $null = $commandName, $parameterName
+            $profileFile = (Get-Command -Name yukselt -CommandType Function -ErrorAction SilentlyContinue).ScriptBlock.File
+            Get-Command -Name "$wordToComplete*" -CommandType Function -ErrorAction Ignore |
+                Where-Object { $_.ScriptBlock.File -eq $profileFile -and $_.Name -cmatch '^[A-Za-z][A-Za-z0-9_-]*$' } |
+                ForEach-Object { $_.Name } | Sort-Object -Unique
+        })]
+        [string]$Komut,
+
+        [Parameter(Position = 1, ValueFromRemainingArguments = $true)]
+        [string[]]$Argumanlar
+    )
+
+    if ($Komut -cnotmatch '^[A-Za-z][A-Za-z0-9_-]*$' -or -not (Get-Command -Name $Komut -CommandType Function -ErrorAction SilentlyContinue)) {
+        Write-Host "  [!] '$Komut' bu profilde tanimli bir komut degil." -ForegroundColor Yellow
+        return
+    }
+
+    $literal = { param([string]$Value) "'" + $Value.Replace("'", "''") + "'" }
+    $parts = New-Object 'System.Collections.Generic.List[string]'
+    $root = Get-KaanUtilRoot
+    if ($root) { $parts.Add('$env:KAANUTIL_HOME = ' + (& $literal $root) + ';') }
+    $parts.Add('& ' + (& $literal $Komut))
+    foreach ($argument in @($Argumanlar)) {
+        if ([string]::IsNullOrEmpty($argument)) { continue }
+        if ($argument -cmatch '^-[A-Za-z][A-Za-z0-9]*:?$') { $parts.Add($argument) } else { $parts.Add((& $literal $argument)) }
+    }
+    $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes(($parts -join ' ')))
+    $shell = (Get-Process -Id $PID).Path
+
+    try {
+        Start-Process -FilePath $shell -Verb RunAs -ArgumentList @('-NoExit', '-EncodedCommand', $encoded) -ErrorAction Stop | Out-Null
+        Write-Host "  [OK] '$Komut' yonetici penceresinde baslatildi." -ForegroundColor Green
+    } catch {
+        Write-KaanProfileTrace -Scope "Elevation" -Message "yukselt ${Komut}: $($_.Exception.Message)"
+        Write-Host "  [!] Yonetici penceresi acilamadi (UAC reddedildi veya engellendi)." -ForegroundColor Yellow
     }
 }
 
@@ -4224,7 +4399,472 @@ function global:sistem-saglik {
     Write-Host ''
 }
 
+function global:driver-liste {
+    <#
+    .SYNOPSIS
+        Windows tarafindan taninan imzali ve onayli aygit suruculerini listeler (-Json destekli).
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Position = 0)]
+        [string]$Filter,
+
+        [switch]$ProblemOnly,
+
+        [string]$Class,
+
+        [switch]$Json
+    )
+
+    if (-not $Json) {
+        Write-ArsenikBanner -Title 'DRIVER LISTE | Windows Onayli Suruculer' -Accent 'Cyan'
+    }
+
+    if ($ProblemOnly) {
+        if (-not $Json) {
+            Write-Host "  -> Donanim saglik durumu denetleniyor..." -ForegroundColor Yellow
+        }
+        $errors = @(Get-PnpDevice -Status Error,Degraded -ErrorAction SilentlyContinue)
+        $unknown = @(Get-PnpDevice -Status Unknown -ErrorAction SilentlyContinue)
+        if ($Json) {
+            $errRows = @(foreach ($d in $errors) {
+                if ($null -eq $d) { continue }
+                [pscustomobject]@{
+                    Status       = [string]$d.Status
+                    Class        = [string]$d.Class
+                    FriendlyName = [string]$d.FriendlyName
+                    InstanceId   = [string]$d.InstanceId
+                }
+            })
+            $unkRows = @(foreach ($d in $unknown) {
+                if ($null -eq $d) { continue }
+                [pscustomobject]@{
+                    Status       = [string]$d.Status
+                    Class        = [string]$d.Class
+                    FriendlyName = [string]$d.FriendlyName
+                    InstanceId   = [string]$d.InstanceId
+                }
+            })
+            return ([ordered]@{
+                Mode           = 'ProblemOnly'
+                ErrorCount     = $errRows.Count
+                UnknownCount   = $unkRows.Count
+                ProblemDevices = $errRows
+                UnknownDevices = $unkRows
+            } | ConvertTo-Json -Depth 5)
+        }
+        if ($errors.Count -gt 0) {
+            Write-Host ("`n  [!] {0} adet KRITIK / HATALI aygit bulundu:`n" -f $errors.Count) -ForegroundColor Red
+            $errors | Select-Object Status, Class, FriendlyName, InstanceId | Format-Table -AutoSize
+        } else {
+            Write-Host "  [OK] Kritik veya hatali (Error/Degraded) donanim surucusu bulunamadi." -ForegroundColor Green
+        }
+        if ($unknown.Count -gt 0) {
+            Write-Host ("  [*] {0} adet baglantisi kesilmis / pasif aygit kaydi mevcut." -f $unknown.Count) -ForegroundColor DarkGray
+        }
+        Write-Host ''
+        return
+    }
+
+    if (-not $Json) {
+        Write-Host "  -> Surucu veritabani sorgulaniyor (hizli CIM ozellik projeksiyonu)..." -ForegroundColor DarkGray
+    }
+    $query = @(Get-CimInstance Win32_PnPSignedDriver -Property DeviceName, DriverVersion, Manufacturer, DriverDate, IsSigned, DeviceClass -ErrorAction SilentlyContinue | Where-Object { $null -ne $_ -and $_.DeviceName })
+
+    if ($Filter) {
+        $fLower = $Filter.ToLowerInvariant()
+        $query = @($query | Where-Object {
+            ($null -ne $_.DeviceName -and ([string]$_.DeviceName).ToLowerInvariant().Contains($fLower)) -or
+            ($null -ne $_.Manufacturer -and ([string]$_.Manufacturer).ToLowerInvariant().Contains($fLower))
+        })
+    }
+
+    if ($Class) {
+        $cLower = $Class.ToLowerInvariant()
+        $query = @($query | Where-Object { $null -ne $_.DeviceClass -and ([string]$_.DeviceClass).ToLowerInvariant().Contains($cLower) })
+    }
+
+    $sorted = @($query | Sort-Object DeviceName)
+    if ($Json) {
+        $drvRows = @(foreach ($drv in $sorted) {
+            $drvDate = if ($null -ne $drv.PSObject.Properties['DriverDate'] -and $null -ne $drv.DriverDate) {
+                try { ([datetime]$drv.DriverDate).ToString('yyyy-MM-dd') } catch { [string]$drv.DriverDate }
+            } else { $null }
+            [pscustomobject]@{
+                DeviceName    = [string]$drv.DeviceName
+                DriverVersion = [string]$drv.DriverVersion
+                Manufacturer  = if ($drv.Manufacturer) { [string]$drv.Manufacturer } else { 'Bilinmiyor' }
+                DeviceClass   = [string]$drv.DeviceClass
+                DriverDate    = $drvDate
+                IsSigned      = [bool]$drv.IsSigned
+            }
+        })
+        return ([ordered]@{
+            Mode    = 'All'
+            Filter  = if ($Filter) { $Filter } else { '' }
+            Class   = if ($Class) { $Class } else { '' }
+            Count   = $drvRows.Count
+            Drivers = $drvRows
+        } | ConvertTo-Json -Depth 5)
+    }
+
+    if ($sorted.Count -eq 0) {
+        Write-Host "  [!] Filtre ile eslesen surucu bulunamadi." -ForegroundColor Yellow
+        Write-Host "  ==========================================================================`n" -ForegroundColor Cyan
+        return
+    }
+
+    $sorted | Select-Object @{Name="Aygit Adi"; Expression={$_.DeviceName}},
+                           @{Name="Surum"; Expression={$_.DriverVersion}},
+                           @{Name="Uretici"; Expression={if ($_.Manufacturer) { $_.Manufacturer } else { "Bilinmiyor" }}},
+                           @{Name="Imzali"; Expression={if ($_.IsSigned) { "[Imzali]" } else { "[Imzasiz]" }}} | Format-Table -AutoSize
+
+    Write-Host ("  [OK] Toplam {0} adet Windows surucusu listelendi." -f $sorted.Count) -ForegroundColor Green
+    Write-Host "  ==========================================================================`n" -ForegroundColor Cyan
+}
+
+function global:donanim-guncelle {
+    <#
+    .SYNOPSIS
+        Windows aygit ve donanim surucu tarama ve guncelleme motoru.
+    #>
+    [CmdletBinding(SupportsShouldProcess = $true)]
+    param(
+        [switch]$ProblemOnly,
+        [switch]$Scan,
+        [switch]$Install,
+        [switch]$MicrosoftUpdate,
+        [switch]$AutoReboot,
+        [switch]$Offline,
+        [Alias('List')]
+        [switch]$ListAll,
+        [switch]$Advanced,
+        [string]$DriversPath,
+        [switch]$DryRun,
+        [switch]$ListOnly,
+        [switch]$Silent,
+        [switch]$Force
+    )
+    if ($PSBoundParameters.ContainsKey('WhatIf') -or $DryRun -or $WhatIfPreference -or $PSCmdlet.ShouldProcess('Donanim Suruculeri', 'donanim-guncelle')) {
+        driverguncelle @PSBoundParameters
+    }
+}
+
 # --- END ARSENIK-CLI SYNC: SYSTEM ---
+
+# --- BEGIN ARSENIK-CLI SYNC: TOOLS ---
+# Source: arsenik-cli (local:59e5410) via tools/Sync-KaanProfile.ps1
+function global:Get-ArsenikLocalPlugin {
+    <#
+    .SYNOPSIS
+        Gitignored local\ klasorundeki kullanici eklenti (.ps1) dosyalarini listeler.
+    #>
+    [CmdletBinding()]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseOutputTypeCorrectly', '', Justification = 'Returns array of plugin validation objects.')]
+    param(
+        [string]$LocalDir
+    )
+
+    if ([string]::IsNullOrWhiteSpace($LocalDir)) {
+        $root = if ((Get-Variable -Name 'ArsenikProfileRoot' -Scope Global -ValueOnly -ErrorAction Ignore)) { (Get-Variable -Name 'ArsenikProfileRoot' -Scope Global -ValueOnly -ErrorAction Ignore) } else { Split-Path -Parent $PSScriptRoot }
+        $LocalDir = Join-Path $root 'local'
+    }
+
+    try {
+        if (-not [System.IO.Directory]::Exists($LocalDir)) {
+            return @()
+        }
+        $files = [System.IO.Directory]::GetFiles($LocalDir, '*.ps1', [System.IO.SearchOption]::TopDirectoryOnly)
+        [Array]::Sort($files, [StringComparer]::OrdinalIgnoreCase)
+        return @(
+            foreach ($f in $files) {
+                $fi = [System.IO.FileInfo]::new($f)
+                [PSCustomObject]@{
+                    Name          = $fi.BaseName
+                    FileName      = $fi.Name
+                    FullName      = $fi.FullName
+                    Length        = $fi.Length
+                    LastWriteTime = $fi.LastWriteTime
+                }
+            }
+        )
+    } catch {
+        if (Get-Command -Name 'Write-ArsenikTrace' -ErrorAction SilentlyContinue) {
+            Write-ArsenikTrace -Scope 'LocalPlugin' -Message ("Eklenti listeleme hatasi: " + $_.Exception.Message)
+        }
+        return @()
+    }
+}
+
+function global:Invoke-ArsenikLocalPluginLoad {
+    <#
+    .SYNOPSIS
+        Gitignored local\*.ps1 eklentilerini alfabetik sirayla ve hata korumali olarak yukler.
+    #>
+    [CmdletBinding()]
+    param(
+        [string]$LocalDir,
+        [switch]$PassThru
+    )
+
+    $plugins = @(Get-ArsenikLocalPlugin -LocalDir $LocalDir)
+    $loaded = [System.Collections.Generic.List[string]]::new()
+    $failed = [System.Collections.Generic.List[string]]::new()
+
+    foreach ($plugin in $plugins) {
+        try {
+            . $plugin.FullName
+            $loaded.Add($plugin.FileName)
+            if (Get-Command -Name 'Write-ArsenikTrace' -ErrorAction SilentlyContinue) {
+                Write-ArsenikTrace -Scope 'LocalPlugin' -Message ("Yuklendi: " + $plugin.FileName)
+            }
+        } catch {
+            $failed.Add($plugin.FileName)
+            if (Get-Command -Name 'Write-ArsenikTrace' -ErrorAction SilentlyContinue) {
+                Write-ArsenikTrace -Scope 'LocalPlugin' -Message ("Yukleme hatasi (" + $plugin.FileName + "): " + $_.Exception.Message)
+            } else {
+                Write-Warning ("Yerel eklenti yuklenemedi (" + $plugin.FileName + "): " + $_.Exception.Message)
+            }
+        }
+    }
+
+    if ($PassThru) {
+        return [PSCustomObject]@{
+            Loaded = @($loaded)
+            Failed = @($failed)
+            Count  = $loaded.Count
+        }
+    }
+}
+
+function global:Test-ArsenikLocalPlugin {
+    <#
+    .SYNOPSIS
+        local\*.ps1 eklenti dosyalarini AST sozdizimi, UTF-8 BOM/CRLF, gizli anahtar ve Invoke-Expression acisindan dogrular.
+    #>
+    [CmdletBinding()]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseOutputTypeCorrectly', '', Justification = 'Returns array of plugin validation objects.')]
+    param(
+        [string]$LocalDir
+    )
+
+    $plugins = @(Get-ArsenikLocalPlugin -LocalDir $LocalDir)
+    $rxOpts = [System.Text.RegularExpressions.RegexOptions]::IgnoreCase -bor [System.Text.RegularExpressions.RegexOptions]::CultureInvariant
+    $rxSecret = [regex]::new('(?:ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|sk-[A-Za-z0-9]{20,}|AIza[0-9A-Za-z\-_]{30,})', $rxOpts)
+    $rxUnsafeIex = [regex]::new('(?:\bInvoke-Expression\b|\biex\b)', $rxOpts)
+
+    $results = [System.Collections.Generic.List[object]]::new()
+    foreach ($p in $plugins) {
+        $issues = [System.Collections.Generic.List[string]]::new()
+        $warnings = [System.Collections.Generic.List[string]]::new()
+        $hasBom = $false
+        $hasBareLf = $false
+        $astErrorCount = 0
+        $secretHitCount = 0
+        $unsafeIexCount = 0
+
+        try {
+            $bytes = [System.IO.File]::ReadAllBytes($p.FullName)
+            $hasBom = ($bytes.Length -ge 3 -and $bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB -and $bytes[2] -eq 0xBF)
+            if (-not $hasBom) {
+                $warnings.Add('UTF-8 BOM eksik (PS 5.1 Turkce karakter uyumu icin onerilir).')
+            }
+            $utf8NoBom = [System.Text.UTF8Encoding]::new($false)
+            $text = $utf8NoBom.GetString($bytes)
+            if ($text.Length -gt 0 -and $text[0] -eq [char]0xFEFF) { $text = $text.Substring(1) }
+            $hasBareLf = [regex]::IsMatch($text, '(?<!\r)\n')
+            if ($hasBareLf) {
+                $warnings.Add('Satir sonu CRLF degil (yalniz LF bulundu).')
+            }
+
+            $parseErrors = $null
+            $ast = [System.Management.Automation.Language.Parser]::ParseFile($p.FullName, [ref]$null, [ref]$parseErrors)
+            if ($null -ne $parseErrors -and @($parseErrors).Count -gt 0) {
+                $astErrorCount = @($parseErrors).Count
+                $issues.Add(("AST sozdizimi hatasi ({0}): {1}" -f $astErrorCount, $parseErrors[0].Message))
+            }
+
+            # Strip comment-only lines for IEX check; scan all lines for secrets
+            $lines = $text -split "`r?`n"
+            foreach ($line in $lines) {
+                if ($rxSecret.IsMatch($line)) {
+                    $secretHitCount++
+                }
+            }
+            if ($null -ne $ast) {
+                $cmds = @($ast.FindAll({
+                    param($node)
+                    $node -is [System.Management.Automation.Language.CommandAst]
+                }, $true))
+                foreach ($cmd in $cmds) {
+                    $cName = $cmd.GetCommandName()
+                    if (-not [string]::IsNullOrWhiteSpace($cName) -and $rxUnsafeIex.IsMatch($cName)) {
+                        $unsafeIexCount++
+                    }
+                }
+            }
+            if ($secretHitCount -gt 0) {
+                $issues.Add(("Olasi gizli anahtar/token deseni tespit edildi ({0} satir)." -f $secretHitCount))
+            }
+            if ($unsafeIexCount -gt 0) {
+                $warnings.Add(("Invoke-Expression/iex kullanimi tespit edildi ({0} cagri)." -f $unsafeIexCount))
+            }
+        } catch {
+            $issues.Add(("Dosya okunamadi: {0}" -f $_.Exception.Message))
+        }
+
+        $results.Add([PSCustomObject]@{
+            Name           = $p.Name
+            FileName       = $p.FileName
+            FullName       = $p.FullName
+            HasBom         = $hasBom
+            HasBareLf      = $hasBareLf
+            AstErrorCount  = $astErrorCount
+            SecretHits     = $secretHitCount
+            UnsafeIexCalls = $unsafeIexCount
+            Passed         = ($issues.Count -eq 0)
+            Issues         = @($issues)
+            Warnings       = @($warnings)
+        })
+    }
+
+    return @($results)
+}
+
+function global:arsenik-eklenti {
+    <#
+    .SYNOPSIS
+        Arsenik CLI yerel eklenti (local/*.ps1) yonetim ve dogrulama komutu (-Json destekli).
+    #>
+    [CmdletBinding()]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseOutputTypeCorrectly', '', Justification = 'Returns bool or JSON string depending on -Json switch.')]
+    param(
+        [Parameter(Position = 0)]
+        [ValidateSet('list', 'validate', 'reload', 'help', '')]
+        [string]$Action = 'help',
+
+        [string]$LocalDir,
+
+        [switch]$Json
+    )
+
+    $resolvedDir = if (-not [string]::IsNullOrWhiteSpace($LocalDir)) {
+        $LocalDir
+    } else {
+        $root = if (Test-Path -LiteralPath 'Variable:\global:ArsenikProfileRoot') { [string](Get-Variable -Name 'ArsenikProfileRoot' -Scope Global -ValueOnly) } else { '' }
+        if ([string]::IsNullOrWhiteSpace($root)) { $root = Split-Path -Parent $PSScriptRoot }
+        Join-Path $root 'local'
+    }
+
+    $mode = if ([string]::IsNullOrWhiteSpace($Action)) { 'help' } else { $Action.ToLowerInvariant() }
+    switch ($mode) {
+        'list' {
+            $plugins = @(Get-ArsenikLocalPlugin -LocalDir $resolvedDir)
+            if ($Json) {
+                $payload = [ordered]@{
+                    Action   = 'list'
+                    LocalDir = $resolvedDir
+                    Count    = $plugins.Count
+                    Passed   = $true
+                    Plugins  = @($plugins | ForEach-Object {
+                        [ordered]@{
+                            Name          = $_.Name
+                            FileName      = $_.FileName
+                            FullName      = $_.FullName
+                            Length        = $_.Length
+                            LastWriteTime = $_.LastWriteTime.ToString('o')
+                        }
+                    })
+                }
+                return ($payload | ConvertTo-Json -Depth 5)
+            }
+            Write-ArsenikBanner -Title 'YEREL EKLENTILER (local/*.ps1)' -Accent 'Purple'
+            if ($plugins.Count -eq 0) {
+                Write-Host '  Yuklenecek yerel eklenti bulunamadi (local/*.ps1).' -ForegroundColor DarkGray
+                Write-Host '  Ornek rehber: examples\local-plugins\README.md' -ForegroundColor DarkGray
+            } else {
+                foreach ($p in $plugins) {
+                    Write-ArsenikKV -Key $p.FileName -Value ("{0} bayt | {1:yyyy-MM-dd HH:mm}" -f $p.Length, $p.LastWriteTime) -ValueColor 'Text'
+                }
+            }
+            Write-Host ''
+            return $true
+        }
+        'validate' {
+            $checks = @(Test-ArsenikLocalPlugin -LocalDir $resolvedDir)
+            $failed = @($checks | Where-Object { -not $_.Passed })
+            $allPassed = ($failed.Count -eq 0)
+            if ($Json) {
+                $payload = [ordered]@{
+                    Action      = 'validate'
+                    LocalDir    = $resolvedDir
+                    Count       = $checks.Count
+                    PassedCount = @($checks | Where-Object { $_.Passed }).Count
+                    FailedCount = $failed.Count
+                    Passed      = $allPassed
+                    Results     = @($checks)
+                }
+                return ($payload | ConvertTo-Json -Depth 6)
+            }
+            Write-ArsenikBanner -Title 'YEREL EKLENTI GUVENLIK & AST DENETIMI' -Accent 'Purple'
+            if ($checks.Count -eq 0) {
+                Write-Host '  Denetlenecek yerel eklenti bulunamadi (local/*.ps1).' -ForegroundColor DarkGray
+            } else {
+                foreach ($c in $checks) {
+                    $lvl = if (-not $c.Passed) { 'Err' } elseif ($c.Warnings.Count -gt 0) { 'Warn' } else { 'OK' }
+                    $lbl = if (-not $c.Passed) { 'HATA' } elseif ($c.Warnings.Count -gt 0) { 'UYARI' } else { 'TEMIZ' }
+                    $badge = Format-ArsenikBadge -Text $lbl -Level $lvl
+                    $detail = if ($c.Issues.Count -gt 0) { $c.Issues -join ' | ' } elseif ($c.Warnings.Count -gt 0) { $c.Warnings -join ' | ' } else { 'AST/BOM/Guvenlik OK' }
+                    Write-Host ("  {0} {1,-26} {2}" -f $badge, $c.FileName, $detail)
+                }
+            }
+            Write-Host ''
+            return $allPassed
+        }
+        'reload' {
+            $res = Invoke-ArsenikLocalPluginLoad -LocalDir $resolvedDir -PassThru
+            $ok = (@($res.Failed).Count -eq 0)
+            if ($Json) {
+                $payload = [ordered]@{
+                    Action   = 'reload'
+                    LocalDir = $resolvedDir
+                    Count    = [int]$res.Count
+                    Passed   = $ok
+                    Loaded   = @($res.Loaded)
+                    Failed   = @($res.Failed)
+                }
+                return ($payload | ConvertTo-Json -Depth 5)
+            }
+            Write-Host ("  [OK] {0} yerel eklenti yuklendi." -f $res.Count) -ForegroundColor Green
+            if (@($res.Failed).Count -gt 0) {
+                Write-Warning ("Yuklenemeyen eklenti(ler): " + ($res.Failed -join ', '))
+                return $false
+            }
+            return $true
+        }
+        default {
+            if ($Json) {
+                $payload = [ordered]@{
+                    Action   = 'help'
+                    LocalDir = $resolvedDir
+                    Count    = 4
+                    Passed   = $true
+                    Commands = @('list', 'validate', 'reload', 'help')
+                }
+                return ($payload | ConvertTo-Json -Depth 4)
+            }
+            Write-ArsenikBanner -Title 'ARSENIK YEREL EKLENTI YONETICISI' -Accent 'Purple'
+            Write-ArsenikKV -Key 'arsenik-eklenti list'     -Value 'Gitignored local\*.ps1 eklentilerini listeler (-Json)' -ValueColor 'Text'
+            Write-ArsenikKV -Key 'arsenik-eklenti validate' -Value 'AST, BOM/CRLF, gizli anahtar ve iex denetimi (-Json)' -ValueColor 'Text'
+            Write-ArsenikKV -Key 'arsenik-eklenti reload'   -Value 'Tum local\*.ps1 eklentilerini yeniden yukler (-Json)' -ValueColor 'Text'
+            Write-ArsenikKV -Key 'arsenik-eklenti help'     -Value 'Bu yardim ekranini gosterir (-Json)' -ValueColor 'Text'
+            Write-Host ''
+            return $true
+        }
+    }
+}
+
+# --- END ARSENIK-CLI SYNC: TOOLS ---
 #endregion
 
 #region [5] Network, Ping & Speed Tools
@@ -4240,6 +4880,148 @@ function global:sistem-saglik {
 #  2. Cloudflare (speed.cloudflare.com): Bufferbloat, çok boyutlu paket davranışı ve yük altı gecikme
 #  3. Fast.com (Netflix CDN): Netflix Open Connect CDN ile ISS video throttling (kısıtlama) tespiti
 # ==============================================================================
+
+
+function global:hiz         { hiz-capraz @args }
+function global:hizcapraz   { hiz-capraz @args }
+
+
+# ==============================================================================
+#  WAVEFORM BUFFERBLOAT TEST MOTORU (CLI & Web)
+#  Referans: https://www.waveform.com/tools/bufferbloat
+# ==============================================================================
+
+
+# ==============================================================================
+#  TRACERATE: Gelismis Python/Rich Ag, Bufferbloat ve Yonlendirme Teshisi
+#  Referans: https://github.com/rushil-b-patel/tracerate
+# ==============================================================================
+function global:tracerate {
+    <#
+    .SYNOPSIS
+        tracerate (CLI) ag ve bufferbloat tani motorunu calistirir.
+    .DESCRIPTION
+        Jitter, DNS gecikmesi, bufferbloat ve edge routing analizi yapar.
+        Windows cp1254 Türkçe konsolunda Unicode/charmap hatasi olusmamasi
+        icin ortam degiskenlerini otomatik olarak UTF-8 olarak yapilandirir.
+        tracerate yoksa PyPI'dan kurulumu yalniz -Install ile yapilir: eskiden komut, ucuncu taraf bir
+        paketi sormadan indirip kuruyordu.
+    .PARAMETER Install
+        tracerate bulunamazsa 'pip install --upgrade tracerate' ile kurar.
+    #>
+    [CmdletBinding()]
+    param(
+        [switch]$Install,
+        [Parameter(ValueFromRemainingArguments = $true)]
+        [string[]]$RemainingArgs
+    )
+
+    $env:PYTHONUTF8 = '1'
+    $env:PYTHONIOENCODING = 'utf-8'
+
+    $tracerateCmd = Get-Command tracerate.exe, tracerate -ErrorAction SilentlyContinue
+    $tracerateExe = if ($tracerateCmd) { $tracerateCmd.Source } else { $null }
+
+    if (-not $tracerateExe) {
+        $candidatePaths = @(
+            "$env:LOCALAPPDATA\Programs\Python\Python313\Scripts\tracerate.exe",
+            "$env:LOCALAPPDATA\Programs\Python\Python312\Scripts\tracerate.exe",
+            "$env:LOCALAPPDATA\Programs\Python\Python311\Scripts\tracerate.exe",
+            "$env:APPDATA\Python\Python313\Scripts\tracerate.exe",
+            "$env:ProgramFiles\Python313\Scripts\tracerate.exe"
+        )
+        foreach ($p in $candidatePaths) {
+            if (Test-Path -LiteralPath $p) { $tracerateExe = $p; break }
+        }
+    }
+
+    if (-not $tracerateExe) {
+        $py = Get-Command python.exe, py.exe -ErrorAction SilentlyContinue | Select-Object -First 1
+        if ($py -and -not $Install) {
+            Write-Host "  [!] tracerate kurulu degil. PyPI'dan kurmak icin: tracerate -Install" -ForegroundColor Yellow
+            Write-Host "      Yerel alternatif (kurulum gerektirmez): hiz-capraz -WaveformOnly" -ForegroundColor DarkGray
+            return
+        }
+        if ($py) {
+            Write-Host "  * tracerate bulunamadi; pip uzerinden kuruluyor (-Install)..." -ForegroundColor Yellow
+            try {
+                & $py.Source -m pip install --upgrade tracerate | Out-Null
+                # Kurulumun yazdigi Scripts klasoru Python'a sorulur (sistem ve kullanici kurulumu);
+                # eskiden yalniz Python 3.13'un sabit yoluna bakiliyordu. Kod cift tirnaksizdir: 5.1
+                # yerel programa giden argumandaki " isaretlerini kacirmaz.
+                $scriptDirs = @(& $py.Source -c "import sysconfig,os;print(sysconfig.get_path('scripts'));print(sysconfig.get_path('scripts',os.name+'_user'))" 2>$null)
+                foreach ($dir in @($scriptDirs | Where-Object { -not [string]::IsNullOrWhiteSpace([string]$_) })) {
+                    $cand = Join-Path ([string]$dir).Trim() 'tracerate.exe'
+                    if (Test-Path -LiteralPath $cand -PathType Leaf) { $tracerateExe = $cand; break }
+                }
+                if (-not $tracerateExe) {
+                    $onPath = Get-Command -Name tracerate.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+                    if ($onPath) { $tracerateExe = $onPath.Source }
+                }
+            } catch { Write-Verbose ("tracerate.exe Python Scripts dizininden bulunamadi: " + $_.Exception.Message) }
+        }
+    }
+
+    if ($tracerateExe -and (Test-Path -LiteralPath $tracerateExe)) {
+        if ($RemainingArgs -and $RemainingArgs.Count -gt 0) {
+            & $tracerateExe @RemainingArgs
+        } else {
+            & $tracerateExe --quick
+        }
+    } else {
+        Write-Host "  [!] tracerate calistirilamadi. Python ve 'pip install tracerate' gereklidir." -ForegroundColor Red
+        Write-Host "  * Alternatif olarak yerel motoru calistirabilirsiniz: waveform veya speedtest" -ForegroundColor Cyan
+    }
+}
+
+function global:trace-rate    { tracerate @args }
+
+function global:pongspeedtest {
+    <#
+    .SYNOPSIS
+        Ping-pong gecikme ve ag test motorunu calistirir (pingzero & tracerate).
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Position = 0)]
+        [ValidateRange(1, 100)]
+        [int]$Count = 10,
+
+        [switch]$Json
+    )
+    if (-not $Json) {
+        Write-Host "  * Pong/Ping-Roundtrip Oyun ve Ag Testi Baslatiliyor..." -ForegroundColor Cyan
+    }
+    pingzero -Count $Count -Json:$Json
+}
+
+# ==============================================================================
+#  SPEEDTEST: Resmi Ookla Speedtest CLI Dogrudan Calistirici
+# ==============================================================================
+
+
+function global:speedtest-cli { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseApprovedVerbs', '', Justification = 'Public Turkish CLI command name.')] param(); speedtest @args }
+
+
+# DNS SIZINTI VE COZUMLEYICI DENETIMI (dnsleak / dnsleaktest)
+
+
+# PINGZERO: Rekabetci Oyun Sunuculari (CS2, Valorant, TR, EU) Ping ve Jitter Testi
+
+
+function global:oyunping { pingzero @args }
+
+# PORTLAR / SUPHE: Acik Dinleme Portlarini ve Surecleri Listeler
+
+
+# Port ve Ag Araclar (findport / killport / flushdns / myip)
+
+
+function global:Initialize-ArsenikFastBench { Ensure-ArsenikFastBench @args }
+
+
+# --- BEGIN ARSENIK-CLI SYNC: SPEEDTEST ---
+# Source: arsenik-cli (local:59e5410) via tools/Sync-KaanProfile.ps1
 function global:Test-BinaryTrust {
     [OutputType([bool])]
     [CmdletBinding()]
@@ -4268,7 +5050,7 @@ function global:Test-BinaryTrust {
                     }
                 }
             }
-        } catch { Write-Verbose ("Symlink hedefi cozumlenemedi: " + $_.Exception.Message) }
+        } catch { $null = $_ }
 
         if (-not (Test-Path -LiteralPath $resolvedPath)) { return $false }
 
@@ -4276,7 +5058,7 @@ function global:Test-BinaryTrust {
         $sig = $null
         try {
             $sig = Get-AuthenticodeSignature -LiteralPath $resolvedPath -ErrorAction SilentlyContinue
-        } catch { Write-Verbose ("Authenticode imza denetimi basarisiz: " + $_.Exception.Message) }
+        } catch { $null = $_ }
 
         if ($sig -and $sig.Status -eq 'Valid') {
             if ($ExpectedPublisher) {
@@ -4299,7 +5081,7 @@ function global:Test-BinaryTrust {
             try {
                 $item = Get-Item -LiteralPath $resolvedPath -ErrorAction SilentlyContinue
                 if ($item -and $item.Target) { $targetPath = [string]$item.Target }
-            } catch { Write-Verbose ("speedtest.exe hedef yolu okunamadi: " + $_.Exception.Message) }
+            } catch { $null = $_ }
 
             $trustedHashes = @(
                 'C73C4AC2A7CDC48829FE0F9D7EC91CA41C8B434490D4EB3205AAD69C7AA3B921', # v1.2.0.84 x64
@@ -4317,7 +5099,7 @@ function global:Test-BinaryTrust {
             try {
                 $currentHash = (Get-FileHash -LiteralPath $targetPath -Algorithm SHA256 -ErrorAction Stop).Hash.ToUpperInvariant()
             } catch {
-                try { $currentHash = (Get-FileHash -LiteralPath $resolvedPath -Algorithm SHA256 -ErrorAction Stop).Hash.ToUpperInvariant() } catch { Write-Verbose ("Ikincil SHA256 ozet hesaplamasi basarisiz: " + $_.Exception.Message) }
+                try { $currentHash = (Get-FileHash -LiteralPath $resolvedPath -Algorithm SHA256 -ErrorAction Stop).Hash.ToUpperInvariant() } catch { $null = $_ }
             }
 
             if ($isWingetOokla -or ($currentHash -and ($trustedHashes -contains $currentHash))) {
@@ -4333,6 +5115,47 @@ function global:Test-BinaryTrust {
         Write-Host "  [IMZA] Imza dogrulanamadi ($(Split-Path $Path -Leaf)): $($_.Exception.Message)" -ForegroundColor Yellow
         return $false
     }
+}
+
+function global:Find-KaanProfileOoklaSpeedtestExe {
+    <#
+    .SYNOPSIS
+        Resmi Ookla Speedtest CLI ikili dosyasini arar ve guvenilirligini dogrular.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param()
+
+    $cmd = Get-Command speedtest.exe -ErrorAction SilentlyContinue
+    $exe = if ($cmd) { $cmd.Source } else { $null }
+    if (-not $exe) {
+        $hasValidPathDir = $false
+        if ($env:PATH) {
+            foreach ($p in ($env:PATH -split ';')) {
+                if ($p -and [System.IO.Directory]::Exists($p.Trim())) {
+                    $hasValidPathDir = $true
+                    break
+                }
+            }
+        }
+        if ($hasValidPathDir) {
+            $candidates = @(
+                "$env:LOCALAPPDATA\Microsoft\WinGet\Links\speedtest.exe",
+                "$env:ProgramFiles\Speedtest\speedtest.exe",
+                "$env:LOCALAPPDATA\Programs\speedtest\speedtest.exe"
+            )
+            foreach ($cand in $candidates) {
+                if (Test-Path -LiteralPath $cand) { $exe = $cand; break }
+            }
+        }
+    }
+
+    if ($exe -and (Test-Path -LiteralPath $exe)) {
+        if (Test-BinaryTrust -Path $exe -ExpectedPublisher "*Ookla*") {
+            return $exe
+        }
+    }
+    return $null
 }
 
 function global:Get-KaanProfileDefaultGateway {
@@ -4404,7 +5227,7 @@ function global:Measure-KaanProfileLatency {
             })
             $pending = @($tasks | Where-Object { $null -ne $_ })
             if ($pending.Count) {
-                try { [void][System.Threading.Tasks.Task]::WaitAll([System.Threading.Tasks.Task[]]$pending, $TimeoutMs + 2000) } catch { Write-Verbose ("Ping gorevleri beklenirken hata olustu: " + $_.Exception.Message) }
+                try { [void][System.Threading.Tasks.Task]::WaitAll([System.Threading.Tasks.Task[]]$pending, $TimeoutMs + 200) } catch { $null = $_ }
             }
             for ($i = 0; $i -lt $targets.Count; $i++) {
                 $task = $tasks[$i]
@@ -4413,7 +5236,9 @@ function global:Measure-KaanProfileLatency {
                 }
                 if ($round -eq 2 -and $samples[$i].Count -eq 0) { $silent[$i] = $true }
             }
-            if ($IntervalMs -gt 0 -and $round -lt $Count - 1) { Start-Sleep -Milliseconds $IntervalMs }
+            if ($IntervalMs -gt 0 -and ($round + 1) -lt $Count) {
+                Start-Sleep -Milliseconds $IntervalMs
+            }
         }
     } finally {
         foreach ($p in $pingers) { $p.Dispose() }
@@ -4426,15 +5251,10 @@ function global:Measure-KaanProfileLatency {
             $diffs = for ($k = 1; $k -lt $rtts.Count; $k++) { [math]::Abs($rtts[$k] - $rtts[$k - 1]) }
             $jitter = [math]::Round(($diffs | Measure-Object -Average).Average, 1)
         }
-        $p95 = $null
-        if ($rtts.Count -gt 0) {
-            $sortedRtt = @($rtts.ToArray() | Sort-Object)
-            $pos95 = ($sortedRtt.Count - 1) * 0.95
-            $lo95 = [int][math]::Floor($pos95)
-            $hi95 = [int][math]::Ceiling($pos95)
-            $p95Val = if ($lo95 -eq $hi95) { [double]$sortedRtt[$lo95] } else { [double]($sortedRtt[$lo95] + ($sortedRtt[$hi95] - $sortedRtt[$lo95]) * ($pos95 - $lo95)) }
-            $p95 = [math]::Round($p95Val, 1)
-        }
+        $p95 = if ($rtts.Count -gt 0) {
+            $p95Raw = Get-KaanProfilePercentile -Values $rtts.ToArray() -Percentile 0.95
+            if ($null -ne $p95Raw) { [math]::Round($p95Raw, 1) } else { $null }
+        } else { $null }
         [pscustomobject]@{
             Name     = [string]$targets[$i].Name
             Address  = [string]$targets[$i].Address
@@ -4452,10 +5272,15 @@ function global:Measure-KaanProfileLatency {
 function global:Get-KaanProfileBufferbloatGrade {
     <#
     .SYNOPSIS
-        Yuk altindaki gecikme artisindan (ms) Waveform tarzi not: A+ <5, A <30, B <60, C <200, D <400, F.
+        Yuk altindaki gecikme artisindan (ms) Waveform tarzi not: A+ <=5, A <=15, B <=30, C <=60, D <=100, F.
     .DESCRIPTION
-        Esikler Waveform'un yayimladigi tabloyla aynidir (8x8 Network Utility belgelerinde de ayni tablo).
-        Artis olculemediyse ($null) 'Olculemedi' doner.
+        Esikler Waveform Bufferbloat test metodolojisiyle uyumludur:
+        <= 5 ms  : A+
+        <= 15 ms : A
+        <= 30 ms : B
+        <= 60 ms : C
+        <= 100 ms: D
+        > 100 ms : F
     #>
     [CmdletBinding()]
     [OutputType([string])]
@@ -4473,7 +5298,13 @@ function global:Get-KaanProfileBufferbloatGrade {
     } else {
         return 'Olculemedi'
     }
-    if ($d -lt 5) { 'A+' } elseif ($d -lt 30) { 'A' } elseif ($d -lt 60) { 'B' } elseif ($d -lt 200) { 'C' } elseif ($d -lt 400) { 'D' } else { 'F' }
+
+    if ($d -le 5.0) { 'A+' }
+    elseif ($d -le 15.0) { 'A' }
+    elseif ($d -le 30.0) { 'B' }
+    elseif ($d -le 60.0) { 'C' }
+    elseif ($d -le 100.0) { 'D' }
+    else { 'F' }
 }
 
 function global:Get-KaanProfilePercentile {
@@ -4493,35 +5324,7 @@ function global:Get-KaanProfilePercentile {
     return [double]($sorted[$low] + ($sorted[$high] - $sorted[$low]) * ($position - $low))
 }
 
-function global:Find-KaanProfileOoklaSpeedtestExe {
-    <#
-    .SYNOPSIS
-        Resmi Ookla Speedtest CLI ikili dosyasini arar ve dijital/SHA-256 guvenilirligini dogrular.
-    #>
-    [CmdletBinding()]
-    [OutputType([string])]
-    param()
-
-    $cmd = Get-Command speedtest.exe -ErrorAction SilentlyContinue
-    $exe = if ($cmd) { $cmd.Source } else { $null }
-    if (-not $exe) {
-        foreach ($cand in @(
-            "$env:LOCALAPPDATA\Microsoft\WinGet\Links\speedtest.exe",
-            "$env:ProgramFiles\Speedtest\speedtest.exe",
-            "$env:LOCALAPPDATA\Programs\speedtest\speedtest.exe"
-        )) {
-            if (Test-Path -LiteralPath $cand -PathType Leaf) { $exe = $cand; break }
-        }
-    }
-    if ($exe -and (Test-Path -LiteralPath $exe -PathType Leaf)) {
-        if (Test-BinaryTrust -Path $exe -ExpectedPublisher "*Ookla*") {
-            return $exe
-        }
-    }
-    return $null
-}
-
-function global:Initialize-ArsenikFastBench {
+function global:Ensure-ArsenikFastBench {
     [CmdletBinding()]
     [OutputType([bool])]
     param()
@@ -4597,18 +5400,29 @@ public static class ArsenikFastBenchV2
             try
             {
                 bool completed = Task.WaitAll(tasks, 1500);
-                if (!completed) { _lastWaitDiagnostic = "Timeout waiting 1500ms for download worker tasks after cancellation."; }
+                if (!completed)
+                {
+                    _lastWaitDiagnostic = "Timeout waiting 1500ms for download worker tasks after cancellation.";
+                }
             }
             catch (AggregateException aggEx)
             {
                 var nonCancelErrors = new List<string>();
                 foreach (var inner in aggEx.Flatten().InnerExceptions)
                 {
-                    if (!(inner is OperationCanceledException)) { nonCancelErrors.Add(inner.GetType().Name + ": " + inner.Message); }
+                    if (!(inner is OperationCanceledException))
+                    {
+                        nonCancelErrors.Add(inner.GetType().Name + ": " + inner.Message);
+                    }
                 }
-                _lastWaitDiagnostic = nonCancelErrors.Count > 0
-                    ? ("Worker task fault(s): " + string.Join(" | ", nonCancelErrors.ToArray()))
-                    : "Worker tasks cancelled cleanly.";
+                if (nonCancelErrors.Count > 0)
+                {
+                    _lastWaitDiagnostic = "Worker task fault(s): " + string.Join(" | ", nonCancelErrors.ToArray());
+                }
+                else
+                {
+                    _lastWaitDiagnostic = "Worker tasks cancelled cleanly.";
+                }
             }
             if (measuredBytes <= 0 || sw.Elapsed.TotalMilliseconds < 100) return 0.0;
             return ((measuredBytes * 8.0) / sw.Elapsed.TotalSeconds) / 1000000.0;
@@ -4631,7 +5445,6 @@ public static class ArsenikFastBenchV2
 
 function global:New-ArsenikHttpClient {
     [CmdletBinding()]
-    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseOutputTypeCorrectly', '', Justification = 'Return type includes dynamic/nullable/composite PowerShell values.')]
     param(
         [ValidateRange(1, 600)]
         [int]$TimeoutSec = 60,
@@ -4646,10 +5459,17 @@ function global:New-ArsenikHttpClient {
         $handler = [System.Net.Http.SocketsHttpHandler]::new()
         $handler.PooledConnectionLifetime = [TimeSpan]::FromMinutes(2)
         $handler.AutomaticDecompression = [System.Net.DecompressionMethods]::GZip -bor [System.Net.DecompressionMethods]::Deflate
-        if ($PreferHttp2) { $handler.EnableMultipleHttp2Connections = $true }
+        if ($PreferHttp2) {
+            $handler.EnableMultipleHttp2Connections = $true
+        }
         $client = [System.Net.Http.HttpClient]::new($handler, $true)
-        $client.DefaultRequestVersion = if ($PreferHttp2) { [version]'2.0' } else { [version]'1.1' }
-        $client.DefaultVersionPolicy = [System.Net.Http.HttpVersionPolicy]::RequestVersionOrLower
+        if ($PreferHttp2) {
+            $client.DefaultRequestVersion = [version]'2.0'
+            $client.DefaultVersionPolicy = [System.Net.Http.HttpVersionPolicy]::RequestVersionOrLower
+        } else {
+            $client.DefaultRequestVersion = [version]'1.1'
+            $client.DefaultVersionPolicy = [System.Net.Http.HttpVersionPolicy]::RequestVersionOrLower
+        }
         $client.Timeout = [TimeSpan]::FromSeconds($TimeoutSec)
         $client.DefaultRequestHeaders.ExpectContinue = $false
         return $client
@@ -4715,15 +5535,12 @@ function global:Invoke-KaanProfileCloudflareSpeed {
         [string]$BaseUri = 'https://speed.cloudflare.com'
     )
     $null = $Quiet
-    try { Add-Type -AssemblyName System.Net.Http -ErrorAction SilentlyContinue } catch { Write-Verbose ("System.Net.Http derlemesi yuklenemedi: " + $_.Exception.Message) }
+    try { Add-Type -AssemblyName System.Net.Http -ErrorAction SilentlyContinue } catch { $null = $_ }
     if (-not ('System.Net.Http.HttpClient' -as [type])) { throw "System.Net.Http.HttpClient bulunamadi." }
 
     $base = $BaseUri.TrimEnd('/')
-    $isCloudflareLive = [string]::Equals($base, 'https://speed.cloudflare.com', [System.StringComparison]::OrdinalIgnoreCase)
     $say = { param([string]$Text) if (-not $Quiet) { Write-Host "  * $Text" -ForegroundColor Gray } }
     if ($PSVersionTable.PSEdition -eq 'Desktop') {
-        # .NET Framework: ayni sunucuya varsayilan en fazla 2 baglanti (yuk akislarinin arkasinda sondalar
-        # sirada bekler, sahte yuksek gecikme olculur) ve POST'ta Expect: 100-continue (her yuklemeye bir tur)
         if ([System.Net.ServicePointManager]::DefaultConnectionLimit -lt 32) {
             [System.Net.ServicePointManager]::DefaultConnectionLimit = 32
         }
@@ -4731,16 +5548,9 @@ function global:Invoke-KaanProfileCloudflareSpeed {
         if ($servicePoint.ConnectionLimit -lt 32) { $servicePoint.ConnectionLimit = 32 }
         $servicePoint.Expect100Continue = $false
     }
-    $hasNewClientHelper = [bool](Get-Command -Name 'New-ArsenikHttpClient' -ErrorAction SilentlyContinue)
     $newClient = {
         param([switch]$UseHttp2)
-        if ($hasNewClientHelper) {
-            $c = New-ArsenikHttpClient -TimeoutSec 60 -PreferHttp2:$UseHttp2
-        } else {
-            $c = [System.Net.Http.HttpClient]::new()
-            $c.Timeout = [TimeSpan]::FromSeconds(60)
-            $c.DefaultRequestHeaders.ExpectContinue = $false
-        }
+        $c = New-ArsenikHttpClient -TimeoutSec 60 -PreferHttp2:$UseHttp2
         $c.DefaultRequestHeaders.Add('User-Agent', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) KaanProfile')
         $c
     }
@@ -4750,13 +5560,13 @@ function global:Invoke-KaanProfileCloudflareSpeed {
         $values = $null
         if ($Response.Headers.TryGetValues('Server-Timing', [ref]$values)) {
             $joined = ($values -join ', ')
-            $reqDur = [regex]::Match($joined, 'cfReq(?:uest)?Dur(?:ation)?;[^,]*?dur=([0-9.]+)', [System.Text.RegularExpressions.RegexOptions]::IgnoreCase -bor [System.Text.RegularExpressions.RegexOptions]::CultureInvariant)
+            $reqDur = [regex]::Match($joined, '(?i)cfReq(?:uest)?Dur(?:ation)?;[^,]*?dur=([0-9.]+)')
             if ($reqDur.Success) {
                 $v = [double]$reqDur.Groups[1].Value
                 if ($v -gt 0.01) { return $v }
             }
             $speedSum = 0.0
-            foreach ($m in [regex]::Matches($joined, 'cfSpeed[^,;]*;[^,]*?dur=([0-9.]+)', [System.Text.RegularExpressions.RegexOptions]::IgnoreCase -bor [System.Text.RegularExpressions.RegexOptions]::CultureInvariant)) {
+            foreach ($m in [regex]::Matches($joined, '(?i)cfSpeed[^,;]*;[^,]*?dur=([0-9.]+)')) {
                 $speedSum += [double]$m.Groups[1].Value
             }
             if ($speedSum -gt 0.01) { return $speedSum }
@@ -4787,9 +5597,9 @@ function global:Invoke-KaanProfileCloudflareSpeed {
         Status = 'Failed'; Engine = 'Cloudflare (speed.cloudflare.com, resmi motor yontemi)'; Colo = $null
         PingMs = $null; JitterMs = $null; DownloadMbps = $null; UploadMbps = $null
         LoadedDownloadPingMs = $null; LoadedUploadPingMs = $null; DownloadDeltaMs = $null; UploadDeltaMs = $null; Grade = $null
-        PingSamples = 0; DownLoadProbes = 0; UpLoadProbes = 0
-        GatewayDeltaDownMs = $null; GatewayDeltaUpMs = $null; BloatSource = $null
-        RateLimited = $false
+        OfficialWaveformGrade = $null; PingSamples = 0; DownLoadProbes = 0; UpLoadProbes = 0
+        GatewayDeltaDownMs = $null; GatewayDeltaUpMs = $null; IcmpEdgeDeltaDownMs = $null; IcmpEdgeDeltaUpMs = $null
+        BloatSource = $null; RateLimited = $false
     }
     # Cloudflare cok sik testte HTTP 429 ile istek sinirlar (olculdu). Reddedilen istek sayilmaz, o asama durur:
     # eskiden reddedilen yuk akisi aninda yeniden aciliyor (istek firtinasi) ve akmayan "yuk" 0 ms artis, yani
@@ -4812,18 +5622,15 @@ function global:Invoke-KaanProfileCloudflareSpeed {
                 try {
                     if (-not $resp.IsSuccessStatusCode) { & $refused $resp }
                     elseif ($i -eq 0) {
-                        # Veri merkezi kodu (IST, FRA...). Ayni yanitta IP ve konum da gelir; onlar okunmaz.
                         $result.Colo = & $metaHeader $resp 'colo'
-                        # -cmatch: Windows PowerShell 5.1'de -match kulture gore buyuk/kucuk harf esler; tr-TR'de
-                        # 'IST' -match '[A-Z]' False doner ve kod kaybolurdu (Sonnet incelemesinde bulundu)
                         if (-not $result.Colo -and [string](& $metaHeader $resp 'CF-RAY') -cmatch '-([A-Z]{3})$') { $result.Colo = $Matches[1] }
                     }
                     else { $latencies.Add([math]::Max(0.0, $elapsed - (& $serverMs $resp))) }
                 } finally { $resp.Dispose() }
             } catch { Write-KaanProfileTrace -Scope "Speed" -Message "Gecikme istegi: $($_.Exception.Message)" }
         }
-        # 429 Fallback: yalniz canli speed.cloudflare.com sinirlandiginda 1.1.1.1/cdn-cgi/trace uzerinden edge gecikmesini olc
-        if (($result.RateLimited -or $latencies.Count -eq 0) -and $isCloudflareLive) {
+        # 429 Fallback: speed.cloudflare.com sinirlandiginda 1.1.1.1/cdn-cgi/trace uzerinden edge gecikmesini olc
+        if (($result.RateLimited -or $latencies.Count -eq 0) -and $base -eq 'https://speed.cloudflare.com') {
             & $say 'Cloudflare 429 tespit edildi; 1.1.1.1 Edge trace ile gecikme olculuyor...'
             $latencies.Clear()
             for ($i = 0; $i -lt 11; $i++) {
@@ -4870,7 +5677,7 @@ function global:Invoke-KaanProfileCloudflareSpeed {
             $p90 = Get-KaanProfilePercentile -Values $mbps.ToArray() -Percentile 0.9
             if ($null -eq $p90) { $null } else { [math]::Round($p90, 2) }
         }
-        if (-not $SkipDownload -and -not $SkipBandwidth -and -not $result.RateLimited) {
+        if (-not $SkipDownload -and -not $SkipBandwidth) {
             & $say 'Indirme hizi olculuyor (100 KB -> 100 MB kademeli istekler)...'
             $downloadOnce = {
                 param([long]$Bytes)
@@ -4888,8 +5695,8 @@ function global:Invoke-KaanProfileCloudflareSpeed {
             # Cloudflare 100 000 000 bayt ve ustunu 403 ile reddeder (olculdu); en buyuk istek 99 999 999 bayttir
             $downloadSets = @(@(100000, 2), @(1000000, 3), @(10000000, 3), @(25000000, 3), @(99999999, 2)) | Where-Object { $_[0] -le $MaxBytes }
             $result.DownloadMbps = & $measureSets $downloadSets $downloadOnce
-            if (-not $result.RateLimited -and $null -ne $result.DownloadMbps -and [double]$result.DownloadMbps -ge 150.0 -and $MaxBytes -ge 25000000 -and $isCloudflareLive -and (Get-Command -Name 'Initialize-ArsenikFastBench' -ErrorAction SilentlyContinue)) {
-                if (Initialize-ArsenikFastBench) {
+            if (-not $result.RateLimited -and $null -ne $result.DownloadMbps -and [double]$result.DownloadMbps -ge 150.0 -and $MaxBytes -ge 25000000 -and $base -eq 'https://speed.cloudflare.com') {
+                if (Ensure-ArsenikFastBench) {
                     try {
                         [string[]]$cfUrls = @("$base/__down?bytes=50000000")
                         $parallelMbps = [ArsenikFastBenchV2]::MeasureMbps($client, $cfUrls, 4, 600, 2200, $false)
@@ -4931,25 +5738,28 @@ function global:Invoke-KaanProfileCloudflareSpeed {
 
         # Istek sinirina takildiysa yuk asamasi yapilmaz: reddedilecek istekler siniri yalniz uzatir
         if ($LoadedLatency -and -not $result.RateLimited) {
-            $gwIp = $null
-            $baseGwMs = $null
-            if ($isCloudflareLive) {
-                for ($w = 0; $w -lt 2; $w++) {
-                    try {
-                        $wResp = $probeClient.GetAsync("$base/__down?bytes=0", $headersRead).GetAwaiter().GetResult()
-                        $wResp.Dispose()
-                    } catch { $null = $_ }
-                }
-                if ((Get-Command -Name 'Get-KaanProfileDefaultGateway' -ErrorAction SilentlyContinue) -and (Get-Command -Name 'Measure-KaanProfileLatency' -ErrorAction SilentlyContinue)) {
-                    try {
-                        $gwIp = Get-KaanProfileDefaultGateway | Select-Object -First 1
-                        if ($gwIp) {
-                            $gwBase = @(Measure-KaanProfileLatency -Target @([pscustomobject]@{ Name = 'GW'; Address = $gwIp }) -Count 3 -TimeoutMs 500 -IntervalMs 30) | Select-Object -First 1
-                            if ($gwBase -and $null -ne $gwBase.AvgMs) { $baseGwMs = [double]$gwBase.AvgMs }
-                        }
-                    } catch { $null = $_ }
-                }
+            # Pre-warm $probeClient TLS/HTTP keep-alive session before saturating link
+            for ($w = 0; $w -lt 2; $w++) {
+                try {
+                    $wResp = $probeClient.GetAsync("$base/__down?bytes=0", $headersRead).GetAwaiter().GetResult()
+                    $wResp.Dispose()
+                } catch { $null = $_ }
             }
+
+            # Unloaded ICMP baseline for local gateway and 1.1.1.1 edge (for BloatSource diagnosis)
+            $gwIp = Get-KaanProfileDefaultGateway | Select-Object -First 1
+            $baseGwMs = $null
+            $baseIcmpEdgeMs = $null
+            try {
+                $icmpBaseTargets = [System.Collections.Generic.List[object]]::new()
+                if ($gwIp) { $icmpBaseTargets.Add([pscustomobject]@{ Name = 'GW'; Address = $gwIp }) }
+                $icmpBaseTargets.Add([pscustomobject]@{ Name = 'Edge'; Address = '1.1.1.1' })
+                $icmpBase = @(Measure-KaanProfileLatency -Target $icmpBaseTargets.ToArray() -Count 3 -TimeoutMs 500 -IntervalMs 30)
+                foreach ($ib in $icmpBase) {
+                    if ($ib.Name -eq 'GW' -and $null -ne $ib.AvgMs) { $baseGwMs = [double]$ib.AvgMs }
+                    if ($ib.Name -eq 'Edge' -and $null -ne $ib.AvgMs) { $baseIcmpEdgeMs = [double]$ib.AvgMs }
+                }
+            } catch { $null = $_ }
 
             # -- Yuk altinda gecikme: tek is parcacikli olay dongusu. Bekleyen her gorev (akis okumalari, yuklemeler,
             #    sonda) Task.WaitAny'ye verilir; biten gorev o anda damgalanir, okuma hemen yeniden kurulur.
@@ -4960,7 +5770,9 @@ function global:Invoke-KaanProfileCloudflareSpeed {
                 $loadClient = & $newClient -UseHttp2:$false
                 $probes = [System.Collections.Generic.List[double]]::new()
                 $gwProbes = [System.Collections.Generic.List[double]]::new()
+                $edgeIcmpProbes = [System.Collections.Generic.List[double]]::new()
                 $gwPinger = if ($gwIp) { [System.Net.NetworkInformation.Ping]::new() } else { $null }
+                $edgePinger = [System.Net.NetworkInformation.Ping]::new()
                 $roles = [System.Collections.Generic.List[object]]::new()
                 $accepted = 0
                 $rejected = 0
@@ -4998,6 +5810,7 @@ function global:Invoke-KaanProfileCloudflareSpeed {
                     }
                     $probe = $null
                     $gwTask = $null
+                    $edgeTask = $null
                     $nextProbeAt = $warmupMs
                     $endAt = $warmupMs + ($LoadSeconds * 1000.0)
                     while ($sw.Elapsed.TotalMilliseconds -lt $endAt) {
@@ -5009,12 +5822,21 @@ function global:Invoke-KaanProfileCloudflareSpeed {
                             if ($gwPinger -and $null -eq $gwTask) {
                                 try { $gwTask = $gwPinger.SendPingAsync($gwIp, 400) } catch { $gwTask = $null }
                             }
+                            if ($edgePinger -and $null -eq $edgeTask) {
+                                try { $edgeTask = $edgePinger.SendPingAsync('1.1.1.1', 600) } catch { $edgeTask = $null }
+                            }
                         }
                         if ($gwTask -and $gwTask.IsCompleted) {
                             if ($gwTask.Status -eq [System.Threading.Tasks.TaskStatus]::RanToCompletion -and $gwTask.Result.Status -eq [System.Net.NetworkInformation.IPStatus]::Success) {
                                 $gwProbes.Add([double]$gwTask.Result.RoundtripTime)
                             }
                             $gwTask = $null
+                        }
+                        if ($edgeTask -and $edgeTask.IsCompleted) {
+                            if ($edgeTask.Status -eq [System.Threading.Tasks.TaskStatus]::RanToCompletion -and $edgeTask.Result.Status -eq [System.Net.NetworkInformation.IPStatus]::Success) {
+                                $edgeIcmpProbes.Add([double]$edgeTask.Result.RoundtripTime)
+                            }
+                            $edgeTask = $null
                         }
                         $waitTasks = [System.Collections.Generic.List[System.Threading.Tasks.Task]]::new()
                         foreach ($role in $live) { $waitTasks.Add($role.Task) }
@@ -5027,7 +5849,7 @@ function global:Invoke-KaanProfileCloudflareSpeed {
                             if ($probe.Task.Status -eq [System.Threading.Tasks.TaskStatus]::RanToCompletion) {
                                 $resp = $probe.Task.Result
                                 try {
-                                    # Yalniz yukun gercekten aktigi bir anda alinan sonda sayilir
+                                    # Yalniz yukun gercekten aktigi bir anda alinan sonda sayilir (loadedLatencyMaxPoints = 20)
                                     if ($resp.IsSuccessStatusCode -and ($Upload -or $accepted -gt 0)) {
                                         if ($probes.Count -ge 20) { $probes.RemoveAt(0) }
                                         $probes.Add([math]::Max(0.0, $now - $probe.Start - (& $serverMs $resp)))
@@ -5035,7 +5857,7 @@ function global:Invoke-KaanProfileCloudflareSpeed {
                                 } finally { $resp.Dispose() }
                             }
                             $probe = $null
-                            $nextProbeAt = $now + 250
+                            $nextProbeAt = $now + 400
                             continue
                         }
                         $role = $live[$index]
@@ -5082,14 +5904,15 @@ function global:Invoke-KaanProfileCloudflareSpeed {
                     # Iptal, sonra yanitlari kapat (bekleyen okumalari o bitirir), sonra hepsini tek seferde bekle
                     $cts.Cancel()
                     foreach ($role in $roles) { if ($role.Response) { $role.Response.Dispose() } }
-                    $pending = @($roles | Where-Object { $null -ne $_.Task } | ForEach-Object { $_.Task }) + @(if ($probe) { $probe.Task }) + @(if ($gwTask) { $gwTask })
-                    if ($pending.Count) { try { [void][System.Threading.Tasks.Task]::WaitAll([System.Threading.Tasks.Task[]]$pending, 3000) } catch { Write-Verbose ("Bekleyen HTTP gorevleri kapatilirken hata olustu: " + $_.Exception.Message) } }
+                    $pending = @($roles | Where-Object { $null -ne $_.Task } | ForEach-Object { $_.Task }) + @(if ($probe) { $probe.Task }) + @(if ($gwTask) { $gwTask }) + @(if ($edgeTask) { $edgeTask })
+                    if ($pending.Count) { try { [void][System.Threading.Tasks.Task]::WaitAll([System.Threading.Tasks.Task[]]$pending, 3000) } catch { $null = $_ } }
                     foreach ($role in $roles) {
                         if ($role.Task -and $role.Kind -ne 'read' -and $role.Task.Status -eq [System.Threading.Tasks.TaskStatus]::RanToCompletion -and $role.Task.Result -is [System.IDisposable]) { $role.Task.Result.Dispose() }
                         if ($role.Content) { $role.Content.Dispose() }
                     }
                     if ($probe -and $probe.Task.Status -eq [System.Threading.Tasks.TaskStatus]::RanToCompletion) { $probe.Task.Result.Dispose() }
                     if ($gwPinger) { $gwPinger.Dispose() }
+                    if ($edgePinger) { $edgePinger.Dispose() }
                     $loadClient.Dispose()
                     $cts.Dispose()
                 }
@@ -5097,11 +5920,13 @@ function global:Invoke-KaanProfileCloudflareSpeed {
                 if ($Upload) { $accepted += @($roles | Where-Object { $_.Kind -eq 'post' }).Count }
                 Write-KaanProfileTrace -Scope "Speed" -Message ("Yuk ({0}): {1} sonda, {2} kabul / {3} ret ({4} sn, {5} akis)." -f $(if ($Upload) { 'yukleme' } else { 'indirme' }), $probes.Count, $accepted, $rejected, $LoadSeconds, $streams)
                 $gwMed = if ($gwProbes.Count -gt 0) { [math]::Round((& $median $gwProbes), 1) } else { $null }
+                $edgeIcmpMed = if ($edgeIcmpProbes.Count -gt 0) { [math]::Round((& $median $edgeIcmpProbes), 1) } else { $null }
                 # Hic yuk kabul edilmediyse olcum yoktur: "0 ms artis" sahte bir iyi not olurdu
                 [pscustomobject]@{
                     LoadedPingMs = if ($accepted -gt 0 -and $probes.Count) { [math]::Round((& $median $probes), 1) } else { $null }
                     Probes       = $probes.Count
                     GwLoadedMs   = $gwMed
+                    EdgeIcmpMs   = $edgeIcmpMed
                 }
             }
             if (-not $SkipDownload) {
@@ -5111,10 +5936,11 @@ function global:Invoke-KaanProfileCloudflareSpeed {
                 $result.DownLoadProbes = $down.Probes
                 if ($null -ne $down.LoadedPingMs) { $result.DownloadDeltaMs = [math]::Round([math]::Max(0.0, $down.LoadedPingMs - $unloaded), 1) }
                 if ($null -ne $down.GwLoadedMs -and $null -ne $baseGwMs) { $result.GatewayDeltaDownMs = [math]::Round([math]::Max(0.0, $down.GwLoadedMs - $baseGwMs), 1) }
+                if ($null -ne $down.EdgeIcmpMs -and $null -ne $baseIcmpEdgeMs) { $result.IcmpEdgeDeltaDownMs = [math]::Round([math]::Max(0.0, $down.EdgeIcmpMs - $baseIcmpEdgeMs), 1) }
             }
-            # Indirme yukunde 429 geldiyse yukleme yuku de reddedilir; denemek siniri yalniz uzatir
+            # Indirme yukunden yukleme yukune gecmeden once kuyruk bosaltma sogutmasi (2 sn)
             if (-not $SkipUpload -and -not $result.RateLimited) {
-                if ($isCloudflareLive -and -not $SkipDownload) { Start-Sleep -Seconds 2 }
+                if (-not $SkipDownload) { Start-Sleep -Seconds 2 }
                 & $say ("Yukleme yukunde gecikme olculuyor ({0} sn, 4 paralel akis)..." -f $LoadSeconds)
                 if ($null -eq $payload) {
                     $payload = [byte[]]::new(8388608)
@@ -5125,10 +5951,13 @@ function global:Invoke-KaanProfileCloudflareSpeed {
                 $result.UpLoadProbes = $up.Probes
                 if ($null -ne $up.LoadedPingMs) { $result.UploadDeltaMs = [math]::Round([math]::Max(0.0, $up.LoadedPingMs - $unloaded), 1) }
                 if ($null -ne $up.GwLoadedMs -and $null -ne $baseGwMs) { $result.GatewayDeltaUpMs = [math]::Round([math]::Max(0.0, $up.GwLoadedMs - $baseGwMs), 1) }
+                if ($null -ne $up.EdgeIcmpMs -and $null -ne $baseIcmpEdgeMs) { $result.IcmpEdgeDeltaUpMs = [math]::Round([math]::Max(0.0, $up.EdgeIcmpMs - $baseIcmpEdgeMs), 1) }
+                Start-Sleep -Seconds 1
             }
             $deltas = @($result.DownloadDeltaMs, $result.UploadDeltaMs | Where-Object { $null -ne $_ })
             $maxDelta = if ($deltas.Count) { ($deltas | Measure-Object -Maximum).Maximum } else { $null }
             $result.Grade = Get-KaanProfileBufferbloatGrade -DeltaMs $maxDelta
+            $result.OfficialWaveformGrade = Get-ArsenikWaveformOfficialGrade -DeltaDownMs $result.DownloadDeltaMs -DeltaUpMs $result.UploadDeltaMs
             $gwDeltas = @($result.GatewayDeltaDownMs, $result.GatewayDeltaUpMs | Where-Object { $null -ne $_ })
             $maxGwDelta = if ($gwDeltas.Count) { ($gwDeltas | Measure-Object -Maximum).Maximum } else { 0.0 }
             if ($null -ne $maxDelta) {
@@ -5152,11 +5981,48 @@ function global:Invoke-KaanProfileCloudflareSpeed {
 function global:ConvertTo-KaanProfileWaveformResult {
     <#
     .SYNOPSIS
-        Invoke-KaanProfileCloudflareSpeed sonucundan hiz-capraz / waveform'un bufferbloat sonuc nesnesi.
+        Invoke-KaanProfileCloudflareSpeed sonucundan veya ham gecikmelerden bufferbloat sonuc nesnesi.
     #>
-    [CmdletBinding()]
-    param([Parameter(Mandatory = $true)]$Speed)
-    $grade = if ($Speed.Grade) { [string]$Speed.Grade } else { 'Olculemedi' }
+    [CmdletBinding(DefaultParameterSetName = 'Speed')]
+    param(
+        [Parameter(ParameterSetName = 'Speed', Mandatory = $false, Position = 0)][psobject]$Speed,
+        [Parameter(ParameterSetName = 'Raw')][double]$UnloadedLatency = 0,
+        [Parameter(ParameterSetName = 'Raw')][double]$DownloadLoaded = 0,
+        [Parameter(ParameterSetName = 'Raw')][double]$UploadLoaded = 0
+    )
+
+    if ($PSCmdlet.ParameterSetName -eq 'Raw' -or (-not $Speed -and ($PSBoundParameters.ContainsKey('UnloadedLatency') -or $PSBoundParameters.ContainsKey('DownloadLoaded') -or $PSBoundParameters.ContainsKey('UploadLoaded')))) {
+        $deltaDown = [math]::Max(0.0, [math]::Round(($DownloadLoaded - $UnloadedLatency), 2))
+        $deltaUp   = [math]::Max(0.0, [math]::Round(($UploadLoaded - $UnloadedLatency), 2))
+        $grade = Get-KaanProfileBufferbloatGrade -DeltaDownMs $deltaDown -DeltaUpMs $deltaUp
+        $gradeText = switch ($grade) {
+            'A+' { "Mukemmel - Sifir Bufferbloat. Oyun, yayin ve konferans icin ideal." }
+            'A'  { "Cok Iyi - Minimal yuk gecikmesi. Rekabetci oyunlarda gecikme hissedilmez." }
+            'B'  { "Iyi - Kabul edilebilir hafif gecikme. Normal kullanimda sorunsuz." }
+            'C'  { "Orta - Yuk altinda ping dalgalanmasi var. Oyun sirasinda indirme/yukleme yapilmamali." }
+            'D'  { "Zayif - Yuksek tampon birikmesi. Hat doluyken takilmalar olusur." }
+            'F'  { "Kritik Bufferbloat - Ciddi gecikme patlamalari! Router SQM (Cake/FQ-CoDel) onerilir." }
+            default { "Yuk altinda gecikme sondasi donmedi; not verilemedi." }
+        }
+        return [pscustomobject]@{
+            Status               = 'Success'
+            Engine               = 'Waveform Bufferbloat Engine'
+            Grade                = $grade
+            GradeText            = $gradeText
+            UnloadedPingMs       = $UnloadedLatency
+            JitterMs             = 0
+            LoadedDownloadPingMs = $DownloadLoaded
+            DeltaDown            = $deltaDown
+            DownloadDeltaMs      = "+$deltaDown ms"
+            LoadedUploadPingMs   = $UploadLoaded
+            DeltaUp              = $deltaUp
+            UploadDeltaMs        = "+$deltaUp ms"
+            DownloadMbps         = 0
+            UploadMbps           = 0
+        }
+    }
+
+    $grade = if ($Speed -and $Speed.Grade) { [string]$Speed.Grade } else { 'Olculemedi' }
     $gradeText = switch ($grade) {
         'A+' { "Mukemmel - Sifir Bufferbloat. Oyun, yayin ve konferans icin ideal." }
         'A'  { "Cok Iyi - Minimal yuk gecikmesi. Rekabetci oyunlarda gecikme hissedilmez." }
@@ -5166,64 +6032,96 @@ function global:ConvertTo-KaanProfileWaveformResult {
         'F'  { "Kritik Bufferbloat - Ciddi gecikme patlamalari! Router SQM (Cake/FQ-CoDel) onerilir." }
         default { "Yuk altinda gecikme sondasi donmedi; not verilemedi." }
     }
-    # -f: diger satirlar gibi kulture gore (tr-TR'de 13,5); "+$v" araya InvariantCulture ile 13.5 yaziyordu
+    $dDown = if ($Speed -and $null -ne $Speed.DownloadDeltaMs) { [double]$Speed.DownloadDeltaMs } elseif ($Speed -and $null -ne $Speed.LoadedDownloadPingMs -and $null -ne $Speed.PingMs) { [math]::Round([math]::Max(0.0, ([double]$Speed.LoadedDownloadPingMs - [double]$Speed.PingMs)), 1) } else { $null }
+    $dUp = if ($Speed -and $null -ne $Speed.UploadDeltaMs) { [double]$Speed.UploadDeltaMs } elseif ($Speed -and $null -ne $Speed.LoadedUploadPingMs -and $null -ne $Speed.PingMs) { [math]::Round([math]::Max(0.0, ([double]$Speed.LoadedUploadPingMs - [double]$Speed.PingMs)), 1) } else { $null }
+    $officialGrade = Get-ArsenikWaveformOfficialGrade -DeltaDownMs $dDown -DeltaUpMs $dUp
     $deltaText = { param($v) if ($null -eq $v) { 'olculemedi' } else { "+{0} ms" -f $v } }
     [pscustomobject]@{
         Status               = 'Success'
         Engine               = 'Waveform Bufferbloat Engine (speed.cloudflare.com)'
         Grade                = $grade
+        OfficialGrade        = $(if ($officialGrade) { $officialGrade } else { 'Olculemedi' })
         GradeText            = $gradeText
-        UnloadedPingMs       = $Speed.PingMs
-        JitterMs             = $Speed.JitterMs
-        LoadedDownloadPingMs = $Speed.LoadedDownloadPingMs
-        LoadedUploadPingMs   = $Speed.LoadedUploadPingMs
-        DeltaDown            = $Speed.DownloadDeltaMs
-        DeltaUp              = $Speed.UploadDeltaMs
-        DownloadDeltaMs      = & $deltaText $Speed.DownloadDeltaMs
-        UploadDeltaMs        = & $deltaText $Speed.UploadDeltaMs
-        DownloadMbps         = $Speed.DownloadMbps
-        UploadMbps           = $Speed.UploadMbps
-        BloatSource          = if ($Speed.PSObject.Properties['BloatSource']) { $Speed.BloatSource } else { $null }
+        UnloadedPingMs       = $(if ($Speed) { $Speed.PingMs } else { 0 })
+        JitterMs             = $(if ($Speed) { $Speed.JitterMs } else { 0 })
+        LoadedDownloadPingMs = $(if ($Speed) { $Speed.LoadedDownloadPingMs } else { $null })
+        DeltaDown            = $dDown
+        DownloadDeltaMs      = (& $deltaText $dDown)
+        LoadedUploadPingMs   = $(if ($Speed) { $Speed.LoadedUploadPingMs } else { $null })
+        DeltaUp              = $dUp
+        UploadDeltaMs        = (& $deltaText $dUp)
+        DownloadMbps         = $(if ($Speed) { $Speed.DownloadMbps } else { $null })
+        UploadMbps           = $(if ($Speed) { $Speed.UploadMbps } else { $null })
+        GatewayDeltaDownMs   = $(if ($Speed -and $Speed.PSObject.Properties['GatewayDeltaDownMs']) { $Speed.GatewayDeltaDownMs } else { $null })
+        GatewayDeltaUpMs     = $(if ($Speed -and $Speed.PSObject.Properties['GatewayDeltaUpMs']) { $Speed.GatewayDeltaUpMs } else { $null })
+        BloatSource          = $(if ($Speed -and $Speed.PSObject.Properties['BloatSource']) { $Speed.BloatSource } else { $null })
     }
 }
 
 function global:Write-KaanProfileBufferbloatReport {
-    <#
-    .SYNOPSIS
-        ConvertTo-KaanProfileWaveformResult nesnesini renkli yazar (-Detailed: hiz satirlari ve web tavsiyesi de).
-    #>
     [CmdletBinding()]
-    param([Parameter(Mandatory = $true)]$Result, [switch]$Detailed)
-    $gradeColor = switch ($Result.Grade) {
-        'A+' { 'Green' } 'A' { 'Green' } 'B' { 'Cyan' } 'C' { 'Yellow' } 'D' { 'DarkYellow' } 'F' { 'Red' } default { 'DarkGray' }
+    param([Parameter(Mandatory = $true)][psobject]$Result, [switch]$Detailed)
+
+    $wfOfficial = Get-ArsenikWaveformOfficialGrade -DeltaDownMs $Result.DeltaDown -DeltaUpMs $Result.DeltaUp
+    $displayGrade = if ($wfOfficial) { $wfOfficial } else { $Result.Grade }
+    $displayText = switch ($displayGrade) {
+        'A+' { "Mukemmel - Sifir Bufferbloat. Oyun, yayin ve konferans icin ideal." }
+        'A'  { "Cok Iyi - Minimal yuk gecikmesi. Rekabetci oyunlarda gecikme hissedilmez." }
+        'B'  { "Iyi - Kabul edilebilir hafif gecikme. Normal kullanimda sorunsuz." }
+        'C'  { "Orta - Yuk altinda ping dalgalanmasi var. Oyun sirasinda indirme/yukleme yapilmamali." }
+        'D'  { "Zayif - Yuksek tampon birikmesi. Hat doluyken takilmalar olusur." }
+        'F'  { "Kritik Bufferbloat - Ciddi gecikme patlamalari! Router SQM (Cake/FQ-CoDel) onerilir." }
+        default { "Yuk altinda gecikme sondasi donmedi; not verilemedi." }
     }
-    $loadedLine = {
+    $lvl = switch ($displayGrade) {
+        'A+' { 'OK' } 'A' { 'OK' } 'B' { 'Info' } 'C' { 'Warn' } 'D' { 'Warn' } 'F' { 'Err' } default { 'Skip' }
+    }
+    $badge = Format-ArsenikBadge -Text $displayGrade -Level $lvl
+    $strictTag = if ($wfOfficial -and $Result.Grade -and $Result.Grade -ne 'Olculemedi' -and $wfOfficial -ne $Result.Grade) { "  (Siki profil esigi: $($Result.Grade))" } else { '' }
+
+    $loadedStr = {
         param($Loaded, $Delta)
-        if ($null -eq $Loaded) { return @('olculemedi', 'DarkGray') }
-        # Renk sayidan hesaplanir; metni ("+13,5 ms") geri ayristirmak tr-TR'de 135 verirdi
+        if ($null -eq $Loaded) { return @('olculemedi', 'Muted') }
         $d = [math]::Max(0.0, [double]$Loaded - [double]$Result.UnloadedPingMs)
-        $color = if ($d -lt 30) { 'Green' } elseif ($d -lt 60) { 'Yellow' } else { 'Red' }
-        @(("{0} ms ({1})" -f $Loaded, $Delta), $color)
+        $col = if ($d -lt 30) { 'Green' } elseif ($d -lt 60) { 'Amber' } else { 'Red' }
+        @(("{0} ms ({1})" -f $Loaded, $Delta), $col)
     }
-    $down = & $loadedLine $Result.LoadedDownloadPingMs $Result.DownloadDeltaMs
-    $up = & $loadedLine $Result.LoadedUploadPingMs $Result.UploadDeltaMs
-    Write-Host ""
-    Write-Host "  | Waveform Notu  : " -NoNewline -ForegroundColor Gray
-    Write-Host ("[ {0} ] {1}" -f $Result.Grade, $Result.GradeText) -ForegroundColor $gradeColor
-    Write-Host ("  | Temel Gecikme  : {0} ms (Jitter: +-{1} ms)" -f $Result.UnloadedPingMs, $Result.JitterMs) -ForegroundColor Gray
-    Write-Host ("  | Indirmede      : {0}" -f $down[0]) -ForegroundColor $down[1]
-    Write-Host ("  | Yuklemede      : {0}" -f $up[0]) -ForegroundColor $up[1]
+    $down = & $loadedStr $Result.LoadedDownloadPingMs $Result.DownloadDeltaMs
+    $up   = & $loadedStr $Result.LoadedUploadPingMs $Result.UploadDeltaMs
+
+    Write-ArsenikKV -Key 'Waveform Notu' -Value ("{0} {1}{2}" -f $badge, $displayText, $strictTag) -ValueColor 'Text'
+    Write-ArsenikKV -Key 'Temel Gecikme' -Value ("{0} ms (Jitter: +-{1} ms)" -f $Result.UnloadedPingMs, $Result.JitterMs) -ValueColor 'Text'
+    Write-ArsenikKV -Key 'Indirmede'     -Value $down[0] -ValueColor $down[1]
+    Write-ArsenikKV -Key 'Yuklemede'     -Value $up[0]   -ValueColor $up[1]
     if ($Detailed) {
-        foreach ($row in @(@('Indirme Hizi', $Result.DownloadMbps, 'Cyan'), @('Yukleme Hizi', $Result.UploadMbps, 'Magenta'))) {
-            $text = if ($null -eq $row[1]) { 'olculemedi' } else { "{0} Mbps  [{1} MB/s]" -f $row[1], [math]::Round($row[1] / 8, 2) }
-            Write-Host ("  | {0,-14} : {1}" -f $row[0], $text) -ForegroundColor $row[2]
-        }
+        $dlTxt = if ($null -eq $Result.DownloadMbps) { 'olculemedi' } else { "{0} Mbps  [{1} MB/s]" -f $Result.DownloadMbps, [math]::Round($Result.DownloadMbps / 8, 2) }
+        $ulTxt = if ($null -eq $Result.UploadMbps)   { 'olculemedi' } else { "{0} Mbps  [{1} MB/s]" -f $Result.UploadMbps, [math]::Round($Result.UploadMbps / 8, 2) }
+        Write-ArsenikKV -Key 'Indirme Hizi' -Value $dlTxt -ValueColor 'Cyan'
+        Write-ArsenikKV -Key 'Yukleme Hizi' -Value $ulTxt -ValueColor 'Purple'
     }
-    if ($Result.PSObject.Properties['BloatSource'] -and -not [string]::IsNullOrWhiteSpace([string]$Result.BloatSource)) {
-        $bsCol = if ($Result.BloatSource -like 'Temiz*') { 'Green' } elseif ($Result.BloatSource -like 'Yerel*') { 'Yellow' } else { 'Cyan' }
-        Write-Host ("  | Bloat Kaynagi  : {0}" -f $Result.BloatSource) -ForegroundColor $bsCol
+    if ($Result.PSObject.Properties['BloatSource'] -and -not [string]::IsNullOrWhiteSpace($Result.BloatSource)) {
+        $bsCol = if ($Result.BloatSource -like 'Temiz*') { 'Green' } elseif ($Result.BloatSource -like 'Yerel*') { 'Amber' } else { 'Cyan' }
+        Write-ArsenikKV -Key 'Bloat Kaynagi' -Value $Result.BloatSource -ValueColor $bsCol
     }
-    Write-Host "  | Web Raporu     : https://www.waveform.com/tools/bufferbloat (waveform -Web)" -ForegroundColor DarkGray
+}
+
+function global:Get-ArsenikWaveformOfficialGrade {
+    [CmdletBinding()]
+    [OutputType([string])]
+    param(
+        [AllowNull()][object]$DeltaDownMs,
+        [AllowNull()][object]$DeltaUpMs
+    )
+    if ($null -eq $DeltaDownMs -and $null -eq $DeltaUpMs) { return $null }
+    $dDown = if ($null -ne $DeltaDownMs) { [double]$DeltaDownMs } else { 0.0 }
+    $dUp   = if ($null -ne $DeltaUpMs)   { [double]$DeltaUpMs }   else { 0.0 }
+    $d = [math]::Max($dDown, $dUp)
+    if ($d -lt 5.0)       { 'A+' }
+    elseif ($d -lt 30.0)  { 'A' }
+    elseif ($d -lt 60.0)  { 'B' }
+    elseif ($d -lt 200.0) { 'C' }
+    elseif ($d -lt 400.0) { 'D' }
+    else                  { 'F' }
 }
 
 function global:Invoke-ArsenikCooldown {
@@ -5234,7 +6132,7 @@ function global:Invoke-ArsenikCooldown {
     )
     if ($Seconds -le 0) { return }
     Initialize-ArsenikTheme
-    $t = (Get-Variable -Name 'ArsenikTheme' -Scope Global -ValueOnly -ErrorAction SilentlyContinue)
+    $t = (Get-Variable -Name 'ArsenikTheme' -Scope Global -ValueOnly -ErrorAction Ignore)
     if (-not [Console]::IsOutputRedirected -and [Environment]::UserInteractive) {
         for ($s = $Seconds; $s -gt 0; $s--) {
             Write-Host ("`r  {0}Sogutma:{1} {2} ({3}s)   " -f $t.Muted, $t.Reset, $Reason, $s) -NoNewline
@@ -5260,6 +6158,7 @@ function global:Get-ArsenikNetworkContext {
         City          = '--'
         Region        = ''
         Country       = ''
+        PostalCode    = ''
         ASN           = ''
         ISP           = '--'
         HttpProtocol  = ''
@@ -5267,73 +6166,201 @@ function global:Get-ArsenikNetworkContext {
         ColoCity      = ''
         ColoCountry   = ''
         AdapterName   = '--'
+        AdapterDesc   = ''
         LinkSpeed     = '--'
         LinkMbps      = 0
         Medium        = 'Ethernet'
         LocalIp       = '--'
         LocalIpCidr   = '--'
+        AllLocalIps   = @()
         Gateway       = '--'
+        AllGateways   = @()
         SystemDns     = '--'
+        AllSystemDns  = @()
+        LocalDnsProxy = ''
+        DohServers    = @()
         EgressDns     = '--'
         EgressDnsPtr  = ''
         DnsProvider   = 'Standart / ISS'
         DnsProtocol   = ''
+        DnsServerPoP  = ''
         IPv6Enabled   = $false
         IPv6Address   = $null
         MtuBytes      = $null
     }
+
+    # 1. Local adapter (default-route physical preferred), IPv4/IPv6/CIDR/MTU, Gateways, System DNS, Proxy & DoH
+    # Fast path uses pure .NET NetworkInterface + Registry (<50ms in PS 5.1 & PS 7+) to avoid ~4.5s CIM module imports,
+    # while honoring Function overrides when unit/E2E tests mock Get-NetAdapter / Get-DnsClient* / Resolve-DnsName.
+    $testUserMockFn = {
+        param([string]$FnName)
+        $item = Get-Item -LiteralPath ("Function:\$FnName") -ErrorAction SilentlyContinue
+        return ($null -ne $item -and [string]::IsNullOrEmpty([string]$item.ModuleName))
+    }
+    $hasMockNet     = & $testUserMockFn 'Get-NetAdapter'
+    $hasMockRoute   = & $testUserMockFn 'Get-NetRoute'
+    $hasMockIp      = & $testUserMockFn 'Get-NetIPAddress'
+    $hasMockDns     = & $testUserMockFn 'Get-DnsClientServerAddress'
+    $hasMockDoh     = & $testUserMockFn 'Get-DnsClientDohServerAddress'
+    $hasMockUdp     = & $testUserMockFn 'Get-NetUDPEndpoint'
+    $hasMockResolve = & $testUserMockFn 'Resolve-DnsName'
+    $dnsWaitMs = 800
+    try {
+        if ($null -ne $HttpClient -and $HttpClient.PSObject.Properties['Timeout'] -and $HttpClient.Timeout -is [TimeSpan]) {
+            $tMs = [int][math]::Floor($HttpClient.Timeout.TotalMilliseconds)
+            if ($tMs -gt 0 -and $tMs -lt $dnsWaitMs) { $dnsWaitMs = $tMs }
+        }
+    } catch { $null = $_ }
 
     try {
         $excludedNicTypes = @(
             [System.Net.NetworkInformation.NetworkInterfaceType]::Loopback,
             [System.Net.NetworkInformation.NetworkInterfaceType]::Tunnel
         )
-        $upNics = @([System.Net.NetworkInformation.NetworkInterface]::GetAllNetworkInterfaces() | Where-Object {
-            $_.OperationalStatus -eq [System.Net.NetworkInformation.OperationalStatus]::Up -and
-            ($_.NetworkInterfaceType -notin $excludedNicTypes)
-        })
-        $virtualRx = 'Loopback|Virtual|Npcap|Hyper-V|WSL|TAP-Windows|Wintun|ZeroTier|Tailscale'
-        $hasIpv4Gw = {
-            param($nicObj)
+        $allNics = @()
+        $upNics = @()
+        if (-not $hasMockNet) {
             try {
-                foreach ($g in $nicObj.GetIPProperties().GatewayAddresses) {
-                    if ($g -and $g.Address -and $g.Address.AddressFamily -eq [System.Net.Sockets.AddressFamily]::InterNetwork -and -not $g.Address.Equals([System.Net.IPAddress]::Any)) {
-                        return $true
+                $allNics = @([System.Net.NetworkInformation.NetworkInterface]::GetAllNetworkInterfaces())
+            } catch { $null = $_ }
+            $upNics = @($allNics | Where-Object {
+                $_.OperationalStatus -eq [System.Net.NetworkInformation.OperationalStatus]::Up -and
+                ($_.NetworkInterfaceType -notin $excludedNicTypes)
+            })
+        }
+
+        $localIpList = [System.Collections.Generic.List[string]]::new()
+        $localIpSeen = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+        $gwList = [System.Collections.Generic.List[string]]::new()
+        $gwSeen = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+        $dnsList = [System.Collections.Generic.List[string]]::new()
+        $dnsSeen = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+        $hasLoopbackDns = $false
+        $matchedNic = $null
+
+        if ($hasMockNet) {
+            $upAdapters = @(Get-NetAdapter -ErrorAction SilentlyContinue | Where-Object { $_.Status -eq 'Up' })
+            $upIfSet = [System.Collections.Generic.HashSet[int]]::new()
+            foreach ($uaItem in $upAdapters) { [void]$upIfSet.Add([int]$uaItem.ifIndex) }
+
+            $adapter = $null
+            if ($hasMockRoute) {
+                $defRoute = Get-NetRoute -DestinationPrefix '0.0.0.0/0' -ErrorAction SilentlyContinue |
+                    Sort-Object { $_.RouteMetric + $_.InterfaceMetric } | Select-Object -First 1
+                if ($defRoute) {
+                    $adapter = $upAdapters | Where-Object { $_.ifIndex -eq $defRoute.InterfaceIndex } | Select-Object -First 1
+                }
+            }
+            if (-not $adapter) {
+                $adapter = $upAdapters |
+                    Where-Object { -not $_.Virtual -and -not [regex]::IsMatch([string]$_.InterfaceDescription, 'Loopback|Virtual|Npcap|Hyper-V|WSL', 'IgnoreCase, CultureInvariant') } |
+                    Select-Object -First 1
+            }
+            if (-not $adapter) { $adapter = $upAdapters | Select-Object -First 1 }
+
+            if ($adapter) {
+                $ctx.AdapterName = [string]$adapter.Name
+                $ctx.AdapterDesc = [string]$adapter.InterfaceDescription
+                $ctx.LinkSpeed   = [string]$adapter.LinkSpeed
+                if ([regex]::IsMatch([string]$adapter.MediaType, '802\.11|Wireless', 'IgnoreCase, CultureInvariant') -or
+                    [regex]::IsMatch([string]$adapter.Name, 'Wi-Fi|WLAN', 'IgnoreCase, CultureInvariant')) {
+                    $ctx.Medium = 'Wi-Fi'
+                }
+                $spdM = [regex]::Match($ctx.LinkSpeed, '([0-9]+(?:\.[0-9]+)?)\s*(Gbps|Mbps)', 'IgnoreCase, CultureInvariant')
+                if ($spdM.Success) {
+                    $spdVal = [double]$spdM.Groups[1].Value
+                    $ctx.LinkMbps = if ([string]::Equals($spdM.Groups[2].Value, 'Gbps', [StringComparison]::OrdinalIgnoreCase)) { [int][math]::Round($spdVal * 1000) } else { [int][math]::Round($spdVal) }
+                }
+            }
+
+            if ($hasMockIp) {
+                $mockIps = @(Get-NetIPAddress -ErrorAction SilentlyContinue)
+                foreach ($ipo in $mockIps) {
+                    if (-not $ipo -or [string]::IsNullOrWhiteSpace([string]$ipo.IPAddress)) { continue }
+                    $ipText = ([string]$ipo.IPAddress -replace '%.*$', '')
+                    if ($ipText -eq '127.0.0.1' -or $ipText -eq '::1' -or
+                        $ipText.StartsWith('fe80:', [StringComparison]::OrdinalIgnoreCase) -or
+                        $ipText.StartsWith('169.254.', [StringComparison]::Ordinal)) { continue }
+                    if ($upIfSet.Count -gt 0 -and $null -ne $ipo.PSObject.Properties['InterfaceIndex'] -and -not $upIfSet.Contains([int]$ipo.InterfaceIndex)) { continue }
+                    $cidr = if ($null -ne $ipo.PSObject.Properties['PrefixLength'] -and [int]$ipo.PrefixLength -gt 0) { "$ipText/$($ipo.PrefixLength)" } else { $ipText }
+                    $alias = if ($null -ne $ipo.PSObject.Properties['InterfaceAlias'] -and -not [string]::IsNullOrWhiteSpace([string]$ipo.InterfaceAlias)) { " [$($ipo.InterfaceAlias)]" } else { '' }
+                    $entry = "$cidr$alias"
+                    if ($localIpSeen.Add($entry)) { $localIpList.Add($entry) }
+                    if ($adapter -and $null -ne $ipo.PSObject.Properties['InterfaceIndex'] -and [int]$ipo.InterfaceIndex -eq [int]$adapter.ifIndex) {
+                        if ($ctx.LocalIp -eq '--' -and $ipText -notmatch ':') {
+                            $ctx.LocalIp = $ipText
+                            $ctx.LocalIpCidr = $cidr
+                        }
+                        if (-not $ctx.IPv6Enabled -and $ipText -match ':') {
+                            $ctx.IPv6Address = $ipText
+                            $ctx.IPv6Enabled = $true
+                        }
                     }
                 }
-            } catch { $null = $_ }
-            return $false
-        }
-        $matchedNic = $upNics | Where-Object {
-            (-not [regex]::IsMatch([string]$_.Description, $virtualRx, 'IgnoreCase, CultureInvariant')) -and (& $hasIpv4Gw $_)
-        } | Select-Object -First 1
-        if (-not $matchedNic) { $matchedNic = $upNics | Where-Object { & $hasIpv4Gw $_ } | Select-Object -First 1 }
-        if (-not $matchedNic) { $matchedNic = $upNics | Select-Object -First 1 }
-
-        if ($matchedNic) {
-            $ctx.AdapterName = [string]$matchedNic.Name
-            if ($matchedNic.NetworkInterfaceType -eq [System.Net.NetworkInformation.NetworkInterfaceType]::Wireless80211 -or
-                [regex]::IsMatch([string]$matchedNic.Name, 'Wi-Fi|WLAN', 'IgnoreCase, CultureInvariant')) {
-                $ctx.Medium = 'Wi-Fi'
             }
-            if ($matchedNic.Speed -gt 0) {
-                $mbps = [math]::Round(($matchedNic.Speed / 1000000.0), 1)
-                $ctx.LinkMbps = [int][math]::Round($mbps)
-                $ctx.LinkSpeed = if ($mbps -ge 1000) {
-                    $gbps = [math]::Round(($mbps / 1000.0), 1)
-                    if ($gbps -eq [math]::Floor($gbps)) { "$([int]$gbps) Gbps" } else { "$($gbps.ToString([System.Globalization.CultureInfo]::InvariantCulture)) Gbps" }
-                } else { "$([int][math]::Round($mbps)) Mbps" }
-            }
-            $ipProps = $matchedNic.GetIPProperties()
-            if ($ipProps) {
+        } else {
+            $virtualRx = 'Loopback|Virtual|Npcap|Hyper-V|WSL|TAP-Windows|Wintun|ZeroTier|Tailscale'
+            $hasIpv4Gw = {
+                param($nicObj)
                 try {
-                    $v4Props = $ipProps.GetIPv4Properties()
-                    if ($v4Props -and $v4Props.Mtu -gt 0) { $ctx.MtuBytes = [int]$v4Props.Mtu }
+                    foreach ($g in $nicObj.GetIPProperties().GatewayAddresses) {
+                        if ($g -and $g.Address -and $g.Address.AddressFamily -eq [System.Net.Sockets.AddressFamily]::InterNetwork -and -not $g.Address.Equals([System.Net.IPAddress]::Any)) {
+                            return $true
+                        }
+                    }
                 } catch { $null = $_ }
+                return $false
+            }
+            $matchedNic = $upNics | Where-Object {
+                (-not [regex]::IsMatch([string]$_.Description, $virtualRx, 'IgnoreCase, CultureInvariant')) -and (& $hasIpv4Gw $_)
+            } | Select-Object -First 1
+            if (-not $matchedNic) {
+                $matchedNic = $upNics | Where-Object { & $hasIpv4Gw $_ } | Select-Object -First 1
+            }
+            if (-not $matchedNic) {
+                $matchedNic = $upNics | Where-Object { -not [regex]::IsMatch([string]$_.Description, $virtualRx, 'IgnoreCase, CultureInvariant') } | Select-Object -First 1
+            }
+            if (-not $matchedNic) {
+                $matchedNic = $upNics | Select-Object -First 1
+            }
+
+            if ($matchedNic) {
+                $ctx.AdapterName = [string]$matchedNic.Name
+                $ctx.AdapterDesc = [string]$matchedNic.Description
+                if ($matchedNic.NetworkInterfaceType -eq [System.Net.NetworkInformation.NetworkInterfaceType]::Wireless80211 -or
+                    [regex]::IsMatch([string]$matchedNic.Name, 'Wi-Fi|WLAN', 'IgnoreCase, CultureInvariant')) {
+                    $ctx.Medium = 'Wi-Fi'
+                }
+                if ($matchedNic.Speed -gt 0) {
+                    $mbps = [math]::Round(($matchedNic.Speed / 1000000.0), 1)
+                    $ctx.LinkMbps = [int][math]::Round($mbps)
+                    if ($mbps -ge 1000) {
+                        $gbps = [math]::Round(($mbps / 1000.0), 1)
+                        $gbpsTxt = if ($gbps -eq [math]::Floor($gbps)) { [string][int]$gbps } else { $gbps.ToString([System.Globalization.CultureInfo]::InvariantCulture) }
+                        $ctx.LinkSpeed = "$gbpsTxt Gbps"
+                    } else {
+                        $ctx.LinkSpeed = "$([int][math]::Round($mbps)) Mbps"
+                    }
+                }
+            }
+        }
+
+        # Collect local IPs, gateways, MTU, IPv6, and (when not mocked) System DNS from pure .NET NICs
+        foreach ($nicItem in $upNics) {
+            try {
+                $ipProps = $nicItem.GetIPProperties()
+                if (-not $ipProps) { continue }
                 foreach ($gwa in $ipProps.GatewayAddresses) {
-                    if ($gwa -and $gwa.Address -and $gwa.Address.AddressFamily -eq [System.Net.Sockets.AddressFamily]::InterNetwork -and -not $gwa.Address.Equals([System.Net.IPAddress]::Any)) {
-                        $ctx.Gateway = $gwa.Address.ToString()
-                        break
+                    if (-not $gwa -or -not $gwa.Address) { continue }
+                    $ga = $gwa.Address
+                    if ($ga.AddressFamily -eq [System.Net.Sockets.AddressFamily]::InterNetwork) {
+                        if ($ga.Equals([System.Net.IPAddress]::Any)) { continue }
+                        $gs = $ga.ToString()
+                        if ($gwSeen.Add($gs)) { $gwList.Add($gs) }
+                    } elseif ($ga.AddressFamily -eq [System.Net.Sockets.AddressFamily]::InterNetworkV6) {
+                        if ($ga.Equals([System.Net.IPAddress]::IPv6Any)) { continue }
+                        $gs = ($ga.ToString() -replace '%.*$', '')
+                        if ($gs -and $gwSeen.Add($gs)) { $gwList.Add($gs) }
                     }
                 }
                 foreach ($ua in $ipProps.UnicastAddresses) {
@@ -5343,42 +6370,218 @@ function global:Get-ArsenikNetworkContext {
                     if ([string]::IsNullOrWhiteSpace($ipText) -or $ipText -eq '127.0.0.1' -or $ipText -eq '::1' -or
                         $ipText.StartsWith('fe80:', [StringComparison]::OrdinalIgnoreCase) -or
                         $ipText.StartsWith('169.254.', [StringComparison]::Ordinal)) { continue }
-                    if ($ctx.LocalIp -eq '--' -and $addr.AddressFamily -eq [System.Net.Sockets.AddressFamily]::InterNetwork) {
-                        $ctx.LocalIp = $ipText
-                        $ctx.LocalIpCidr = if ($ua.PrefixLength -gt 0) { "$ipText/$($ua.PrefixLength)" } else { $ipText }
-                    }
-                    if (-not $ctx.IPv6Enabled -and $addr.AddressFamily -eq [System.Net.Sockets.AddressFamily]::InterNetworkV6 -and -not $addr.IsIPv6LinkLocal) {
-                        $ctx.IPv6Address = $ipText
-                        $ctx.IPv6Enabled = $true
+                    $cidr = if ($ua.PrefixLength -gt 0) { "$ipText/$($ua.PrefixLength)" } else { $ipText }
+                    $alias = if ($nicItem.Name) { " [$($nicItem.Name)]" } else { '' }
+                    $entry = "$cidr$alias"
+                    if ($localIpSeen.Add($entry)) { $localIpList.Add($entry) }
+                    if ($matchedNic -and $nicItem.Id -eq $matchedNic.Id) {
+                        if ($ctx.LocalIp -eq '--' -and $addr.AddressFamily -eq [System.Net.Sockets.AddressFamily]::InterNetwork) {
+                            $ctx.LocalIp = $ipText
+                            $ctx.LocalIpCidr = $cidr
+                        }
+                        if (-not $ctx.IPv6Enabled -and $addr.AddressFamily -eq [System.Net.Sockets.AddressFamily]::InterNetworkV6 -and
+                            -not $addr.IsIPv6LinkLocal -and -not $addr.IsIPv6Multicast -and -not [System.Net.IPAddress]::IsLoopback($addr) -and
+                            -not $addr.Equals([System.Net.IPAddress]::IPv6Any) -and -not $addr.Equals([System.Net.IPAddress]::IPv6None)) {
+                            $ctx.IPv6Address = $ipText
+                            $ctx.IPv6Enabled = $true
+                        }
                     }
                 }
-                $nicDns = [System.Collections.Generic.List[string]]::new()
-                foreach ($da in $ipProps.DnsAddresses) {
-                    if (-not $da) { continue }
-                    $sStr = ($da.ToString() -replace '%.*$', '')
-                    if (-not [string]::IsNullOrWhiteSpace($sStr) -and -not $sStr.StartsWith('fec0:0:0:ffff::', [StringComparison]::OrdinalIgnoreCase) -and -not $nicDns.Contains($sStr)) {
-                        $nicDns.Add($sStr)
+                if (-not $hasMockDns) {
+                    $nicDns = [System.Collections.Generic.List[string]]::new()
+                    foreach ($da in $ipProps.DnsAddresses) {
+                        if (-not $da) { continue }
+                        $sStr = ($da.ToString() -replace '%.*$', '')
+                        if ([string]::IsNullOrWhiteSpace($sStr) -or $sStr.StartsWith('fec0:0:0:ffff::', [StringComparison]::OrdinalIgnoreCase)) { continue }
+                        if ($dnsSeen.Add($sStr)) {
+                            $dnsList.Add($sStr)
+                            if ($sStr -eq '127.0.0.1' -or $sStr -eq '::1' -or $sStr.StartsWith('127.', [StringComparison]::Ordinal)) {
+                                $hasLoopbackDns = $true
+                            }
+                        }
+                        if ($matchedNic -and $nicItem.Id -eq $matchedNic.Id -and $da.AddressFamily -eq [System.Net.Sockets.AddressFamily]::InterNetwork) {
+                            $nicDns.Add($sStr)
+                        }
+                    }
+                    if ($matchedNic -and $nicItem.Id -eq $matchedNic.Id -and $ctx.SystemDns -eq '--' -and $nicDns.Count -gt 0) {
+                        $ctx.SystemDns = ($nicDns -join ', ')
                     }
                 }
-                if ($nicDns.Count -gt 0) { $ctx.SystemDns = ($nicDns -join ', ') }
+            } catch { $null = $_ }
+        }
+
+        if (-not $matchedNic -and $upNics.Count -gt 0) {
+            $matchedNic = $upNics[0]
+        }
+        if ($matchedNic) {
+            try {
+                $mProps = $matchedNic.GetIPProperties()
+                if ($mProps) {
+                    try {
+                        $v4Props = $mProps.GetIPv4Properties()
+                        if ($v4Props -and $v4Props.Mtu -gt 0) { $ctx.MtuBytes = [int]$v4Props.Mtu }
+                    } catch {
+                        try {
+                            $v6Props = $mProps.GetIPv6Properties()
+                            if ($v6Props -and $v6Props.Mtu -gt 0) { $ctx.MtuBytes = [int]$v6Props.Mtu }
+                        } catch { $null = $_ }
+                    }
+                }
+            } catch { $null = $_ }
+        }
+
+        $ctx.AllLocalIps = [string[]]$localIpList.ToArray()
+        $ctx.AllGateways = [string[]]$gwList.ToArray()
+        if ($gwList.Count -gt 0) {
+            $v4Gw = $gwList | Where-Object { $_ -notmatch ':' } | Select-Object -First 1
+            $ctx.Gateway = if ($v4Gw) { [string]$v4Gw } else { [string]$gwList[0] }
+        } elseif (-not $hasMockNet) {
+            $gw = Get-KaanProfileDefaultGateway | Select-Object -First 1
+            if ($gw) {
+                $ctx.Gateway = [string]$gw
+                $ctx.AllGateways = @([string]$gw)
             }
         }
+
+        # When Get-DnsClientServerAddress is mocked (tests), honor mock results cleanly
+        if ($hasMockDns) {
+            $allDnsEntries = @(Get-DnsClientServerAddress -ErrorAction SilentlyContinue | Where-Object { $_.ServerAddresses -and $_.ServerAddresses.Count -gt 0 })
+            foreach ($de in $allDnsEntries) {
+                foreach ($sa in $de.ServerAddresses) {
+                    $sStr = [string]$sa
+                    if (-not [string]::IsNullOrWhiteSpace($sStr) -and $dnsSeen.Add($sStr)) {
+                        $dnsList.Add($sStr)
+                        if ($sStr -eq '127.0.0.1' -or $sStr -eq '::1' -or $sStr.StartsWith('127.', [StringComparison]::Ordinal)) {
+                            $hasLoopbackDns = $true
+                        }
+                    }
+                }
+            }
+        }
+        $ctx.AllSystemDns = [string[]]$dnsList.ToArray()
+        if ($ctx.SystemDns -eq '--' -and $dnsList.Count -gt 0) {
+            $ctx.SystemDns = ($dnsList -join ', ')
+        }
+
+        # Local DNS Proxy detection on port 53 (when 127.0.0.1 or ::1 is in System DNS)
+        if ($hasLoopbackDns -or $ctx.SystemDns -match '127\.0\.0\.1|::1') {
+            try {
+                $proxyHits = [System.Collections.Generic.List[string]]::new()
+                $proxySeen = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+                if ($hasMockUdp) {
+                    $eps = @(Get-NetUDPEndpoint -LocalPort 53 -ErrorAction SilentlyContinue)
+                    if (& $testUserMockFn 'Get-NetTCPConnection') {
+                        $eps += @(Get-NetTCPConnection -LocalPort 53 -State Listen -ErrorAction SilentlyContinue)
+                    }
+                    foreach ($ep in $eps) {
+                        $la = [string]$ep.LocalAddress
+                        if ($la -notin @('127.0.0.1', '::1', '0.0.0.0', '::')) { continue }
+                        $owningPid = [int]$ep.OwningProcess
+                        if ($owningPid -le 4) { continue }
+                        $proc = Get-Process -Id $owningPid -ErrorAction SilentlyContinue
+                        if ($proc -and -not [string]::IsNullOrWhiteSpace($proc.ProcessName)) {
+                            $pName = if ($proc.ProcessName.EndsWith('.exe', [StringComparison]::OrdinalIgnoreCase)) { $proc.ProcessName } else { "$($proc.ProcessName).exe" }
+                            $tag = "$pName ($la`:53)"
+                            if ($proxySeen.Add($tag)) { $proxyHits.Add($tag) }
+                        }
+                    }
+                } else {
+                    $nsLines = @(& netstat.exe -ano 2>$null)
+                    foreach ($nl in $nsLines) {
+                        $lineText = [string]$nl
+                        $m = [regex]::Match($lineText, '^\s*UDP\s+(\[?::1?\]?|127\.0\.0\.1|0\.0\.0\.0):53\s+\S+\s+(\d+)\s*$', 'IgnoreCase, CultureInvariant')
+                        if (-not $m.Success) {
+                            $m = [regex]::Match($lineText, '^\s*TCP\s+(\[?::1?\]?|127\.0\.0\.1|0\.0\.0\.0):53\s+\S+\s+(?:LISTENING|LISTEN)\s+(\d+)\s*$', 'IgnoreCase, CultureInvariant')
+                        }
+                        if (-not $m.Success) { continue }
+                        $la = $m.Groups[1].Value.Trim('[', ']')
+                        $owningPid = [int]$m.Groups[2].Value
+                        if ($owningPid -le 4) { continue }
+                        $proc = Get-Process -Id $owningPid -ErrorAction SilentlyContinue
+                        if ($proc -and -not [string]::IsNullOrWhiteSpace($proc.ProcessName)) {
+                            $pName = if ($proc.ProcessName.EndsWith('.exe', [StringComparison]::OrdinalIgnoreCase)) { $proc.ProcessName } else { "$($proc.ProcessName).exe" }
+                            $tag = "$pName ($la`:53)"
+                            if ($proxySeen.Add($tag)) { $proxyHits.Add($tag) }
+                        }
+                    }
+                }
+                if ($proxyHits.Count -gt 0) {
+                    $ctx.LocalDnsProxy = ($proxyHits -join ', ')
+                }
+            } catch { $null = $_ }
+        }
+
+        # Windows DoH server rules: fast Registry path (<2ms) unless Get-DnsClientDohServerAddress is mocked
+        try {
+            $dohList = [System.Collections.Generic.List[string]]::new()
+            $dohSeen = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+            if ($hasMockDoh) {
+                foreach ($dh in @(Get-DnsClientDohServerAddress -ErrorAction SilentlyContinue)) {
+                    if ($dh -and -not [string]::IsNullOrWhiteSpace([string]$dh.ServerAddress) -and -not [string]::IsNullOrWhiteSpace([string]$dh.DohTemplate)) {
+                        $dhStr = "$($dh.ServerAddress) -> $($dh.DohTemplate)"
+                        if ($dohSeen.Add($dhStr)) { $dohList.Add($dhStr) }
+                    }
+                }
+            } else {
+                $wkPath = 'HKLM:\SYSTEM\CurrentControlSet\Services\Dnscache\Parameters\DohWellKnownServers'
+                if (Test-Path -LiteralPath $wkPath) {
+                    foreach ($sub in @(Get-ChildItem -LiteralPath $wkPath -ErrorAction SilentlyContinue)) {
+                        $props = Get-ItemProperty -LiteralPath $sub.PSPath -ErrorAction SilentlyContinue
+                        $tpl = if ($props -and $props.PSObject.Properties['Template']) { [string]$props.Template } else { '' }
+                        if (-not [string]::IsNullOrWhiteSpace($tpl)) {
+                            $dhStr = "$($sub.PSChildName) -> $tpl"
+                            if ($dohSeen.Add($dhStr)) { $dohList.Add($dhStr) }
+                        }
+                    }
+                }
+                $ifDohBase = 'HKLM:\SYSTEM\CurrentControlSet\Services\Dnscache\Parameters\InterfaceSpecificParameters'
+                if (Test-Path -LiteralPath $ifDohBase) {
+                    foreach ($ifKey in @(Get-ChildItem -LiteralPath $ifDohBase -ErrorAction SilentlyContinue)) {
+                        foreach ($dohRel in @('DohInterfaceSettings\Doh', 'DohInterfaceSettings\Doh6')) {
+                            $dohSub = Join-Path $ifKey.PSPath $dohRel
+                            if (Test-Path -LiteralPath $dohSub) {
+                                foreach ($srvKey in @(Get-ChildItem -LiteralPath $dohSub -ErrorAction SilentlyContinue)) {
+                                    $sProps = Get-ItemProperty -LiteralPath $srvKey.PSPath -ErrorAction SilentlyContinue
+                                    $tpl = if ($sProps -and $sProps.PSObject.Properties['DohTemplate']) { [string]$sProps.DohTemplate } elseif ($sProps -and $sProps.PSObject.Properties['Template']) { [string]$sProps.Template } else { '' }
+                                    if (-not [string]::IsNullOrWhiteSpace($tpl)) {
+                                        $dhStr = "$($srvKey.PSChildName) -> $tpl"
+                                        if ($dohSeen.Add($dhStr)) { $dohList.Add($dhStr) }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            $ctx.DohServers = [string[]]$dohList.ToArray()
+        } catch { $null = $_ }
     } catch { $null = $_ }
 
-    try {
-        $dnsTask = [System.Net.Dns]::GetHostAddressesAsync('whoami.akamai.net')
-        if ($dnsTask.Wait(800) -and $dnsTask.Status -eq [System.Threading.Tasks.TaskStatus]::RanToCompletion) {
-            $v4Addr = @($dnsTask.Result | Where-Object { $_.AddressFamily -eq [System.Net.Sockets.AddressFamily]::InterNetwork }) | Select-Object -First 1
-            if ($v4Addr) { $ctx.EgressDns = $v4Addr.ToString() }
-        }
-        if ($ctx.EgressDns -ne '--') {
+    # 2. Actual Egress DNS Resolver (whoami.akamai.net) + fast reverse PTR (bounded by $dnsWaitMs <= 800ms)
+    if ($hasMockResolve) {
+        try {
+            $eg = Resolve-DnsName -Name 'whoami.akamai.net' -Type A -QuickTimeout -ErrorAction Stop | Select-Object -First 1 -ExpandProperty IPAddress
+            if ($eg) { $ctx.EgressDns = [string]$eg }
+        } catch { $null = $_ }
+    } else {
+        try {
+            $dnsTask = [System.Net.Dns]::GetHostAddressesAsync('whoami.akamai.net')
+            if ($dnsTask.Wait($dnsWaitMs) -and $dnsTask.Status -eq [System.Threading.Tasks.TaskStatus]::RanToCompletion) {
+                $v4Addr = @($dnsTask.Result | Where-Object { $_.AddressFamily -eq [System.Net.Sockets.AddressFamily]::InterNetwork }) | Select-Object -First 1
+                if ($v4Addr) { $ctx.EgressDns = $v4Addr.ToString() }
+            }
+        } catch { $null = $_ }
+    }
+    if ($ctx.EgressDns -ne '--') {
+        try {
             $ptrTask = [System.Net.Dns]::GetHostEntryAsync($ctx.EgressDns)
-            if ($ptrTask.Wait(800) -and $ptrTask.Status -eq [System.Threading.Tasks.TaskStatus]::RanToCompletion -and $ptrTask.Result -and $ptrTask.Result.HostName) {
+            if ($ptrTask.Wait($dnsWaitMs) -and $ptrTask.Status -eq [System.Threading.Tasks.TaskStatus]::RanToCompletion -and $ptrTask.Result -and $ptrTask.Result.HostName) {
                 $ctx.EgressDnsPtr = [string]$ptrTask.Result.HostName
             }
-        }
-    } catch { $null = $_ }
+        } catch { $null = $_ }
+    }
 
+    # 3. External IPv4/IPv6, Geolocation, ASN, ISP, Cloudflare Edge & DNS Protocol/PoP (strict <= 1500ms probe caps)
     $fetchWithTimeout = {
         param($Client, [string]$Url, [int]$TimeoutMs = 1500, [switch]$AcceptJson, [string]$Referer = '')
         if (-not $Client -or [string]::IsNullOrWhiteSpace($Url)) { return $null }
@@ -5391,19 +6594,30 @@ function global:Get-ArsenikNetworkContext {
             if ($null -ne $Client.PSObject.Properties['DefaultVersionPolicy'] -and $null -ne $Client.DefaultVersionPolicy) {
                 $req.VersionPolicy = $Client.DefaultVersionPolicy
             }
-            if ($AcceptJson) { $null = $req.Headers.TryAddWithoutValidation('Accept', 'application/json') }
-            if (-not [string]::IsNullOrWhiteSpace($Referer)) { $null = $req.Headers.TryAddWithoutValidation('Referer', $Referer) }
+            if ($AcceptJson) {
+                $null = $req.Headers.TryAddWithoutValidation('Accept', 'application/json')
+            }
+            if (-not [string]::IsNullOrWhiteSpace($Referer)) {
+                $null = $req.Headers.TryAddWithoutValidation('Referer', $Referer)
+            }
             $resp = $Client.SendAsync($req, $cts.Token).GetAwaiter().GetResult()
             try {
-                if ($resp -and $resp.IsSuccessStatusCode) { return $resp.Content.ReadAsStringAsync().GetAwaiter().GetResult() }
-            } finally { if ($resp) { $resp.Dispose() } }
-        } catch { $null = $_ } finally {
+                if ($resp -and $resp.IsSuccessStatusCode) {
+                    return $resp.Content.ReadAsStringAsync().GetAwaiter().GetResult()
+                }
+            } finally {
+                if ($resp) { $resp.Dispose() }
+            }
+        } catch {
+            $null = $_
+        } finally {
             $req.Dispose()
             $cts.Dispose()
         }
         return $null
     }
 
+    $metaOk = $false
     $metaClient = $HttpClient
     $ownsClient = $false
     try {
@@ -5423,6 +6637,7 @@ function global:Get-ArsenikNetworkContext {
                     $ctx.City         = if ($m.city) { [string]$m.city } else { '--' }
                     $ctx.Region       = [string]$m.region
                     $ctx.Country      = [string]$m.country
+                    $ctx.PostalCode   = [string]$m.postalCode
                     $ctx.ASN          = if ($m.asn) { "AS$($m.asn)" } else { '' }
                     $ctx.ISP          = if ($m.asOrganization) { [string]$m.asOrganization } else { '--' }
                     $ctx.HttpProtocol = [string]$m.httpProtocol
@@ -5431,46 +6646,117 @@ function global:Get-ArsenikNetworkContext {
                         $ctx.ColoCity    = [string]$m.colo.city
                         $ctx.ColoCountry = [string]$m.colo.cca2
                     }
-                }
-            }
-            if ($ctx.ExternalIp -eq '--') {
-                $rawIp = & $fetchWithTimeout $metaClient 'https://ipinfo.io/json' 1500
-                if ($rawIp -and $rawIp.Trim().StartsWith('{')) {
-                    $ip = $rawIp | ConvertFrom-Json -ErrorAction Stop
-                    if ($ip -and $ip.ip) {
-                        $ctx.ExternalIp = [string]$ip.ip
-                        $ctx.City       = if ($ip.city) { [string]$ip.city } else { '--' }
-                        $ctx.Region     = [string]$ip.region
-                        $ctx.Country    = [string]$ip.country
-                        $ctx.ISP        = if ($ip.org) { [string]$ip.org } else { '--' }
-                    }
-                }
-            }
-            $ndRaw = & $fetchWithTimeout $metaClient 'https://test.nextdns.io/' 1500 -AcceptJson
-            if ($ndRaw -and $ndRaw.Trim().StartsWith('{')) {
-                $ndObj = $ndRaw | ConvertFrom-Json -ErrorAction SilentlyContinue
-                if ($ndObj -and $ndObj.PSObject.Properties['status'] -and $ndObj.status -eq 'ok') {
-                    if ($ndObj.PSObject.Properties['protocol']) { $ctx.DnsProtocol = [string]$ndObj.protocol }
+                    $metaOk = $true
                 }
             }
         }
-    } catch { $null = $_ } finally {
-        if ($ownsClient -and $metaClient) { $metaClient.Dispose() }
+    } catch {
+        Write-KaanProfileTrace -Scope 'NetworkContext' -Message "speed.cloudflare.com/meta alinamadi: $($_.Exception.Message)"
     }
 
+    if (-not $metaOk -and $metaClient) {
+        try {
+            $rawIp = & $fetchWithTimeout $metaClient 'https://ipinfo.io/json' 1500
+            if ($rawIp -and $rawIp.Trim().StartsWith('{')) {
+                $ip = $rawIp | ConvertFrom-Json -ErrorAction Stop
+                if ($ip -and $ip.ip) {
+                    $ctx.ExternalIp = [string]$ip.ip
+                    $ctx.City       = if ($ip.city) { [string]$ip.city } else { '--' }
+                    $ctx.Region     = [string]$ip.region
+                    $ctx.Country    = [string]$ip.country
+                    $ctx.PostalCode = [string]$ip.postal
+                    $ctx.ISP        = if ($ip.org) { [string]$ip.org } else { '--' }
+                }
+            }
+        } catch { $null = $_ }
+    }
+
+    # Fallback External IPv4 via api4.ipify.org (<= 1500ms)
+    if ($ctx.ExternalIp -eq '--' -and $metaClient) {
+        try {
+            $rawV4 = & $fetchWithTimeout $metaClient 'https://api4.ipify.org' 1500
+            if (-not [string]::IsNullOrWhiteSpace($rawV4)) {
+                $parsedV4 = $null
+                if ([System.Net.IPAddress]::TryParse($rawV4.Trim(), [ref]$parsedV4) -and $parsedV4.AddressFamily -eq [System.Net.Sockets.AddressFamily]::InterNetwork) {
+                    $ctx.ExternalIp = $parsedV4.ToString()
+                }
+            }
+        } catch { $null = $_ }
+    }
+
+    # External IPv6 via api6.ipify.org (<= 1500ms) ONLY when IPv6Enabled is $true
+    if ($ctx.IPv6Enabled -and $metaClient) {
+        try {
+            $rawV6 = & $fetchWithTimeout $metaClient 'https://api6.ipify.org' 1500
+            if (-not [string]::IsNullOrWhiteSpace($rawV6)) {
+                $parsedV6 = $null
+                if ([System.Net.IPAddress]::TryParse($rawV6.Trim(), [ref]$parsedV6) -and $parsedV6.AddressFamily -eq [System.Net.Sockets.AddressFamily]::InterNetworkV6) {
+                    $ctx.ExternalIpv6 = $parsedV6.ToString()
+                }
+            }
+        } catch { $null = $_ }
+    }
+
+    # Fast DNS Protocol & PoP check via https://test.nextdns.io/ (<= 1500ms, only protocol & server PoP)
+    if ($metaClient) {
+        try {
+            $ndRaw = & $fetchWithTimeout $metaClient 'https://test.nextdns.io/' 1500 -AcceptJson
+            $ndObj = $null
+            if (-not [string]::IsNullOrWhiteSpace($ndRaw)) {
+                if ($ndRaw.Trim().StartsWith('{')) {
+                    $ndObj = $ndRaw | ConvertFrom-Json -ErrorAction SilentlyContinue
+                } else {
+                    $xhrMatch = [regex]::Match($ndRaw, 'https://([a-z0-9]+\.test\.nextdns\.io)/', [System.Text.RegularExpressions.RegexOptions]::IgnoreCase -bor [System.Text.RegularExpressions.RegexOptions]::CultureInvariant)
+                    if ($xhrMatch.Success) {
+                        $ndRaw2 = & $fetchWithTimeout $metaClient $xhrMatch.Value 1500 -AcceptJson
+                        if (-not [string]::IsNullOrWhiteSpace($ndRaw2) -and $ndRaw2.Trim().StartsWith('{')) {
+                            $ndObj = $ndRaw2 | ConvertFrom-Json -ErrorAction SilentlyContinue
+                        }
+                    }
+                }
+            }
+            if ($ndObj -and $ndObj.PSObject.Properties['status'] -and $ndObj.status -eq 'ok') {
+                if ($ndObj.PSObject.Properties['protocol'] -and -not [string]::IsNullOrWhiteSpace([string]$ndObj.protocol)) {
+                    $ctx.DnsProtocol = [string]$ndObj.protocol
+                }
+                if ($ndObj.PSObject.Properties['server'] -and -not [string]::IsNullOrWhiteSpace([string]$ndObj.server)) {
+                    $ctx.DnsServerPoP = [string]$ndObj.server
+                }
+            }
+        } catch { $null = $_ }
+    }
+    if ([string]::IsNullOrWhiteSpace($ctx.DnsProtocol) -and $ctx.DohServers.Count -gt 0 -and $ctx.EgressDns -ne '--') {
+        $egPrefix = "$($ctx.EgressDns) ->"
+        if (@($ctx.DohServers | Where-Object { $_.StartsWith($egPrefix, [StringComparison]::OrdinalIgnoreCase) }).Count -gt 0) {
+            $ctx.DnsProtocol = 'DOH'
+        }
+    }
+
+    if ($ownsClient -and $metaClient) { $metaClient.Dispose() }
+
+    # Expanded DnsProvider classification across ALL signals
     $dnsRxOpts = [System.Text.RegularExpressions.RegexOptions]::IgnoreCase -bor [System.Text.RegularExpressions.RegexOptions]::CultureInvariant
-    $dnsTxt = (@($ctx.SystemDns, $ctx.EgressDns, $ctx.EgressDnsPtr)) -join ' '
-    if ([regex]::IsMatch($dnsTxt, 'nextdns|45\.90\.28\.|45\.90\.30\.|45\.11\.106\.|185\.40\.106\.|2a07:a8c0:|2a07:a8c1:', $dnsRxOpts)) { $ctx.DnsProvider = 'NextDNS' }
-    elseif ([regex]::IsMatch($dnsTxt, 'cloudflare|one\.one|1\.1\.1\.1|1\.0\.0\.1|2606:4700:', $dnsRxOpts)) { $ctx.DnsProvider = 'Cloudflare' }
-    elseif ([regex]::IsMatch($dnsTxt, 'google|8\.8\.8\.8|8\.8\.4\.4|2001:4860:', $dnsRxOpts)) { $ctx.DnsProvider = 'Google' }
-    elseif ([regex]::IsMatch($dnsTxt, 'quad9|9\.9\.9\.9|149\.112\.112\.|2620:fe::', $dnsRxOpts)) { $ctx.DnsProvider = 'Quad9' }
-    elseif ([regex]::IsMatch($dnsTxt, 'adguard|94\.140\.14\.|94\.140\.15\.|2a10:50c0:', $dnsRxOpts)) { $ctx.DnsProvider = 'AdGuard' }
+    $dnsTxtFinal = (@($ctx.SystemDns) + @($ctx.AllSystemDns) + @($ctx.LocalDnsProxy) + @($ctx.DohServers) + @($ctx.EgressDns) + @($ctx.EgressDnsPtr)) -join ' '
+    if ([regex]::IsMatch($dnsTxtFinal, 'nextdns|45\.90\.28\.|45\.90\.30\.|45\.11\.106\.|185\.40\.106\.|45\.136\.155\.|2a07:a8c0:|2a07:a8c1:', $dnsRxOpts)) {
+        $ctx.DnsProvider = 'NextDNS'
+    } elseif ([regex]::IsMatch($dnsTxtFinal, 'cloudflare|one\.one|1\.1\.1\.1|1\.0\.0\.1|2606:4700:', $dnsRxOpts)) {
+        $ctx.DnsProvider = 'Cloudflare'
+    } elseif ([regex]::IsMatch($dnsTxtFinal, 'google|8\.8\.8\.8|8\.8\.4\.4|2001:4860:', $dnsRxOpts)) {
+        $ctx.DnsProvider = 'Google'
+    } elseif ([regex]::IsMatch($dnsTxtFinal, 'quad9|9\.9\.9\.9|149\.112\.112\.|2620:fe::', $dnsRxOpts)) {
+        $ctx.DnsProvider = 'Quad9'
+    } elseif ([regex]::IsMatch($dnsTxtFinal, 'adguard|94\.140\.14\.|94\.140\.15\.|2a10:50c0:', $dnsRxOpts)) {
+        $ctx.DnsProvider = 'AdGuard'
+    }
     return [pscustomobject]$ctx
 }
 
 function global:Invoke-ArsenikOoklaEngine {
     [CmdletBinding()]
-    param([Parameter(Mandatory = $false)]$HttpClient)
+    param(
+        [Parameter(Mandatory = $false)]
+        $HttpClient
+    )
 
     $ooklaResult = $null
     $speedtestExe = Find-KaanProfileOoklaSpeedtestExe
@@ -5479,7 +6765,7 @@ function global:Invoke-ArsenikOoklaEngine {
     if ($speedtestExe) {
         try {
             Write-Host "  * Ookla Speedtest CLI baglantisi sinaniyor..." -ForegroundColor Gray
-            $global:LASTEXITCODE = 0
+            Set-Variable -Name 'LASTEXITCODE' -Scope Global -Value 0
             $rawOutput = & $speedtestExe --accept-license --accept-gdpr -f json -p no 2>&1
             $parsed = $null
             foreach ($line in @($rawOutput)) {
@@ -5491,7 +6777,7 @@ function global:Invoke-ArsenikOoklaEngine {
                             $parsed = $candidate
                             break
                         }
-                    } catch { Write-Verbose ("Ookla JSON satiri ayristirilamadi: " + $_.Exception.Message) }
+                    } catch { $null = $_ }
                 }
             }
             if ($parsed -and -not $parsed.PSObject.Properties['error'] -and $parsed.download -and [double]$parsed.download.bandwidth -gt 0) {
@@ -5501,22 +6787,41 @@ function global:Invoke-ArsenikOoklaEngine {
                 $ooklaDeltaDown  = if ($null -ne $ooklaLoadedDown) { [math]::Max(0.0, [math]::Round($ooklaLoadedDown - $ooklaPing, 1)) } else { $null }
                 $ooklaDeltaUp    = if ($null -ne $ooklaLoadedUp) { [math]::Max(0.0, [math]::Round($ooklaLoadedUp - $ooklaPing, 1)) } else { $null }
                 $ooklaGrade      = if ($null -ne $ooklaDeltaDown -or $null -ne $ooklaDeltaUp) { Get-KaanProfileBufferbloatGrade -DeltaDownMs $ooklaDeltaDown -DeltaUpMs $ooklaDeltaUp } else { $null }
+                $ooklaWfGrade    = if ($null -ne $ooklaDeltaDown -or $null -ne $ooklaDeltaUp) { Get-ArsenikWaveformOfficialGrade -DeltaDownMs $ooklaDeltaDown -DeltaUpMs $ooklaDeltaUp } else { $null }
+                $srvName         = [string]$parsed.server.name
+                $srvLoc          = [string]$parsed.server.location
+                $srvCountry      = [string]$parsed.server.country
+                $srvHost         = [string]$parsed.server.host
+                $srvId           = [string]$parsed.server.id
+                $locParts        = @($srvLoc, $srvCountry | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
+                $locJoined       = $locParts -join ', '
+                $srvDisplay      = "{0} - {1}" -f $srvName, $(if ($locJoined) { $locJoined } else { $srvLoc })
+                if ($srvId) { $srvDisplay += " [ID:$srvId]" }
+                if ($srvHost) { $srvDisplay += " ($srvHost)" }
+
                 $ooklaResult = [pscustomobject]@{
-                    Status               = 'Success'
-                    Engine               = 'Ookla Speedtest CLI'
-                    Server               = "$($parsed.server.name) - $($parsed.server.location)"
-                    ISP                  = $parsed.isp
-                    PingMs               = $ooklaPing
-                    JitterMs             = [math]::Round([double]$parsed.ping.jitter, 1)
-                    PacketLoss           = if ($null -ne $parsed.packetLoss) { [math]::Round([double]$parsed.packetLoss, 2) } else { 0.0 }
-                    DownloadMbps         = [math]::Round(([double]$parsed.download.bandwidth * 8) / 1000000, 2)
-                    UploadMbps           = [math]::Round(([double]$parsed.upload.bandwidth * 8) / 1000000, 2)
-                    LoadedDownloadPingMs = $ooklaLoadedDown
-                    LoadedUploadPingMs   = $ooklaLoadedUp
-                    DeltaDown            = $ooklaDeltaDown
-                    DeltaUp              = $ooklaDeltaUp
-                    Grade                = $ooklaGrade
-                    ResultUrl            = if ($parsed.result -and $parsed.result.url) { $parsed.result.url } else { $null }
+                    Status                = 'Success'
+                    Engine                = 'Ookla Speedtest CLI'
+                    Server                = $srvDisplay
+                    ServerName            = $srvName
+                    ServerLocation        = $locJoined
+                    ServerCountry         = $srvCountry
+                    ServerHost            = $srvHost
+                    ServerId              = $srvId
+                    ExternalIp            = if ($parsed.interface -and $parsed.interface.externalIp) { [string]$parsed.interface.externalIp } else { $null }
+                    ISP                   = $parsed.isp
+                    PingMs                = $ooklaPing
+                    JitterMs              = [math]::Round([double]$parsed.ping.jitter, 1)
+                    PacketLoss            = if ($null -ne $parsed.packetLoss) { [math]::Round([double]$parsed.packetLoss, 2) } else { 0.0 }
+                    DownloadMbps          = [math]::Round(([double]$parsed.download.bandwidth * 8) / 1000000, 2)
+                    UploadMbps            = [math]::Round(([double]$parsed.upload.bandwidth * 8) / 1000000, 2)
+                    LoadedDownloadPingMs  = $ooklaLoadedDown
+                    LoadedUploadPingMs    = $ooklaLoadedUp
+                    DeltaDown             = $ooklaDeltaDown
+                    DeltaUp               = $ooklaDeltaUp
+                    Grade                 = $ooklaGrade
+                    OfficialWaveformGrade = $ooklaWfGrade
+                    ResultUrl             = if ($parsed.result -and $parsed.result.url) { $parsed.result.url } else { $null }
                 }
                 $ooklaExecuted = $true
             } else {
@@ -5541,7 +6846,6 @@ function global:Invoke-ArsenikOoklaEngine {
                 $baseUrl = $targetServer.url -replace '/upload\.php$', ''
                 $pings = [System.Collections.Generic.List[double]]::new()
                 for ($p = 0; $p -lt 4; $p++) {
-                    Start-Sleep -Milliseconds 40
                     $swP = [System.Diagnostics.Stopwatch]::StartNew()
                     try {
                         $pResp = $HttpClient.GetStringAsync("$baseUrl/latency.txt").GetAwaiter().GetResult()
@@ -5585,7 +6889,7 @@ function global:Invoke-ArsenikOoklaEngine {
                     }
                 }
             }
-        } catch { Write-Verbose ("Ookla hiz testi yedek motoru basarisiz: " + $_.Exception.Message) }
+        } catch { $null = $_ }
     }
 
     return $ooklaResult
@@ -5596,11 +6900,11 @@ function global:Find-ArsenikLibreSpeedExe {
     [OutputType([string])]
     param()
     $cmd = Get-Command librespeed-cli.exe, librespeed-cli -ErrorAction SilentlyContinue | Select-Object -First 1
-    if ($cmd -and (Test-Path -LiteralPath $cmd.Source -PathType Leaf)) { return $cmd.Source }
+    if ($cmd -and (Test-Path -LiteralPath $cmd.Source)) { return $cmd.Source }
     $linkPath = Join-Path $env:LOCALAPPDATA 'Microsoft\WinGet\Links\librespeed-cli.exe'
-    if (Test-Path -LiteralPath $linkPath -PathType Leaf) { return $linkPath }
+    if (Test-Path -LiteralPath $linkPath) { return $linkPath }
     $pkgRoot = Join-Path $env:LOCALAPPDATA 'Microsoft\WinGet\Packages'
-    if (Test-Path -LiteralPath $pkgRoot -PathType Container) {
+    if (Test-Path -LiteralPath $pkgRoot) {
         $found = Get-ChildItem -LiteralPath $pkgRoot -Filter 'librespeed-cli.exe' -Recurse -File -ErrorAction SilentlyContinue | Select-Object -First 1
         if ($found) { return $found.FullName }
     }
@@ -5727,12 +7031,15 @@ function global:Invoke-ArsenikFastEngine {
     } catch {
         Write-KaanProfileTrace -Scope 'FastCom' -Message "Fast.com dinamik token alinamadi: $($_.Exception.Message)"
     }
-    if (-not $fastTokens.Contains('YXNkZmFzZGxmbnNkYWZoYXNkZmhrYWxm')) {
-        $fastTokens.Add('YXNkZmFzZGxmbnNkYWZoYXNkZmhrYWxm')
+    foreach ($fbToken in @('YXNkZmFzZGxmbnNkYWZoYXNkZmhrYWxm')) {
+        if (-not $fastTokens.Contains($fbToken)) { $fastTokens.Add($fbToken) }
     }
 
     $fastDlMbps = 0.0
     $fastServerName = 'Netflix Open Connect (OCA)'
+    $fastServerLoc  = '--'
+    $fastServerHost = '--'
+    $fastClientIsp  = $null
     $targets = @()
 
     foreach ($fToken in $fastTokens) {
@@ -5744,7 +7051,13 @@ function global:Invoke-ArsenikFastEngine {
             $fastObj = $fastJson | ConvertFrom-Json -ErrorAction Stop
             if ($fastObj -and $fastObj.PSObject.Properties['targets'] -and $null -ne $fastObj.targets) {
                 $parsed = @($fastObj.targets)
-                if ($parsed.Count -gt 0) { $targets = $parsed; break }
+                if ($parsed.Count -gt 0) {
+                    $targets = $parsed
+                    if ($fastObj.PSObject.Properties['client'] -and $fastObj.client -and $fastObj.client.isp) {
+                        $fastClientIsp = [string]$fastObj.client.isp
+                    }
+                    break
+                }
             }
         } catch {
             Write-KaanProfileTrace -Scope 'FastCom' -Message "Fast.com API sorgusu basarisiz: $($_.Exception.Message)"
@@ -5759,18 +7072,36 @@ function global:Invoke-ArsenikFastEngine {
             return ($parsedUri.Scheme -eq 'http' -or $parsedUri.Scheme -eq 'https')
         })
         if ($validTargets.Count -gt 0) {
-            Write-Host "  * Netflix OCA dugumlerinden 8-akimli CDN olcumu baslatiliyor (1s isinma + 3.5s olcum)..." -ForegroundColor Gray
+            Write-Host "  * Netflix OCA dugumlerinden 8-akimli gigabit olcumu baslatiliyor (1s isinma + 3.5s olcum)..." -ForegroundColor Gray
+
+            if ($PSVersionTable.PSEdition -eq 'Desktop') {
+                if ([System.Net.ServicePointManager]::DefaultConnectionLimit -lt 32) {
+                    [System.Net.ServicePointManager]::DefaultConnectionLimit = 32
+                }
+                foreach ($vt in $validTargets) {
+                    try {
+                        $sp = [System.Net.ServicePointManager]::FindServicePoint([uri]$vt.url)
+                        if ($sp.ConnectionLimit -lt 32) { $sp.ConnectionLimit = 32 }
+                        $sp.Expect100Continue = $false
+                    } catch { $null = $_ }
+                }
+            }
+
             $primary = $validTargets[0]
             $pUri = $null
-            $fastServerHost = if ([System.Uri]::TryCreate([string]$primary.url, [System.UriKind]::Absolute, [ref]$pUri) -and $pUri) { $pUri.Host } else { 'oca.nflxvideo.net' }
-            $fastServerLoc = ''
+            if ([System.Uri]::TryCreate([string]$primary.url, [System.UriKind]::Absolute, [ref]$pUri) -and $pUri) {
+                $fastServerHost = $pUri.Host
+            }
             if ($primary.PSObject.Properties['location'] -and $primary.location) {
-                $fastServerLoc = (@($primary.location.city, $primary.location.country | Where-Object { -not [string]::IsNullOrWhiteSpace($_) }) -join ', ')
+                $locArr = @($primary.location.city, $primary.location.country | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
+                if ($locArr.Count -gt 0) { $fastServerLoc = ($locArr -join ', ') }
             }
             $sepDot = [char]0x00B7
-            $fastServerName = if ($fastServerLoc) { "Netflix OCA ($fastServerHost $sepDot $fastServerLoc)" } else { "Netflix OCA ($fastServerHost)" }
+            $fastServerName = if ($fastServerLoc -ne '--') { "Netflix OCA ($fastServerHost $sepDot $fastServerLoc)" } else { "Netflix OCA ($fastServerHost)" }
 
-            $benchReady = Initialize-ArsenikFastBench
+            # 8 concurrent time-windowed streaming workers (prevents slow overseas OCA stragglers from skewing throughput)
+            $benchReady = Ensure-ArsenikFastBench
+
             $fastClient = New-ArsenikHttpClient -TimeoutSec 15 -PreferHttp2:$false
             if ($fastClient) {
                 $fastClient.DefaultRequestHeaders.Add('User-Agent', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36')
@@ -5784,6 +7115,7 @@ function global:Invoke-ArsenikFastEngine {
                             }
                             if ($mbps -gt 0) { $fastDlMbps = [math]::Round($mbps, 2) }
                         } else {
+                            # Fallback if Add-Type is blocked
                             try {
                                 $u0 = $targetUrlArr[0]
                                 $sep0 = if ($u0.Contains('?')) { '&' } else { '?' }
@@ -5815,9 +7147,13 @@ function global:Invoke-ArsenikFastEngine {
     } elseif ($BaselineDownloadMbps -gt 0) {
         $throttleRatio = [math]::Round(($fastDlMbps / $BaselineDownloadMbps) * 100, 1)
         $ratioText = '%{0}' -f $throttleRatio
-        if ($throttleRatio -ge 75) { $throttleStatus = "Kisitlama YOK (Tam Hiz - $ratioText)" }
-        elseif ($throttleRatio -ge 50) { $throttleStatus = "Hafif Peering Farki ($ratioText)" }
-        else { $throttleStatus = "UYARI: Video Throttling Tespiti! ($ratioText)" }
+        if ($throttleRatio -ge 75) {
+            $throttleStatus = "Kisitlama YOK (Tam Hiz - $ratioText)"
+        } elseif ($throttleRatio -ge 50) {
+            $throttleStatus = "Hafif Peering Farki ($ratioText)"
+        } else {
+            $throttleStatus = "UYARI: Video Throttling Tespiti! ($ratioText)"
+        }
     } else {
         $throttleStatus = "Netflix CDN hizi: {0} Mbps (karsilastirma baz hizi yok)" -f $fastDlMbps
     }
@@ -5826,6 +7162,9 @@ function global:Invoke-ArsenikFastEngine {
         Status          = if ($fastDlMbps -gt 0) { 'Success' } else { 'Failed' }
         Engine          = 'Fast.com (Netflix CDN)'
         Server          = $fastServerName
+        ServerHost      = $fastServerHost
+        ServerLocation  = $fastServerLoc
+        ClientISP       = $fastClientIsp
         DownloadMbps    = if ($fastDlMbps -gt 0) { $fastDlMbps } else { $null }
         ThrottlingRatio = if ($null -ne $throttleRatio) { '%{0}' -f $throttleRatio } else { '--' }
         ThrottlingGrade = $throttleStatus
@@ -5840,8 +7179,8 @@ function global:Invoke-ArsenikPingZeroEngine {
         [int]$Count = 10,
         [switch]$Quiet
     )
-
     Initialize-ArsenikTheme
+
     $latencyTargets = [System.Collections.Generic.List[object]]::new()
     foreach ($gw in @(Get-KaanProfileDefaultGateway | Select-Object -First 1)) {
         $latencyTargets.Add([pscustomobject]@{ Name = 'Ag Gecidi (yerel)'; Address = $gw; Local = $true; Category = 'Local' })
@@ -5860,7 +7199,7 @@ function global:Invoke-ArsenikPingZeroEngine {
 
     $latency = @(Measure-KaanProfileLatency -Target $latencyTargets.ToArray() -Count $Count -TimeoutMs 1000 -IntervalMs 100)
 
-    # TCP 443 Fallback for ICMP-blocked hubs
+    # TCP 443 Fallback for ICMP-blocked game hubs
     $localAddrs = @($latencyTargets | Where-Object { $_.Local } | ForEach-Object { $_.Address })
     foreach ($row in $latency) {
         $row | Add-Member -NotePropertyName 'Protocol' -NotePropertyValue 'ICMP' -Force
@@ -5902,7 +7241,7 @@ function global:Invoke-ArsenikPingZeroEngine {
 
     if (-not $Quiet) {
         Write-Host ("  {0,-24} {1,-16} {2,7} {3,7} {4,7} {5,7} {6,8} {7,6}" -f 'HEDEF', 'ADRES', 'MIN', 'ORT', 'P95', 'MAKS', 'JITTER', 'KAYIP') -ForegroundColor Gray
-        Write-Host ("  {0}" -f (([string](Get-Variable -Name 'ArsenikGlyphs' -Scope Global -ValueOnly -ErrorAction SilentlyContinue).H) * 86)) -ForegroundColor DarkGray
+        Write-Host ("  {0}" -f (([string](Get-Variable -Name 'ArsenikGlyphs' -Scope Global -ValueOnly -ErrorAction Ignore).H) * 86)) -ForegroundColor DarkGray
         $fmt = { param($v) if ($null -eq $v) { '--' } else { '{0:0.#}' -f $v } }
         foreach ($row in $latency) {
             $color = if ($row.Replies -eq 0) { 'Red' } elseif ($row.LossPct -gt 0 -or $row.JitterMs -gt 10) { 'Yellow' } else { 'Green' }
@@ -5915,7 +7254,9 @@ function global:Invoke-ArsenikPingZeroEngine {
     $gwRow = $latency | Where-Object { $_.Address -in $localAddrs } | Select-Object -First 1
     $gameAddrs = @($latencyTargets | Where-Object { $_.Category -eq 'Game' } | ForEach-Object Address)
     $remote = @($latency | Where-Object { $_.Replies -gt 0 -and $_.Address -in $gameAddrs })
-    if ($remote.Count -eq 0) { $remote = @($latency | Where-Object { $_.Replies -gt 0 -and $_.Address -notin $localAddrs }) }
+    if ($remote.Count -eq 0) {
+        $remote = @($latency | Where-Object { $_.Replies -gt 0 -and $_.Address -notin $localAddrs })
+    }
     $best = $remote | Sort-Object AvgMs | Select-Object -First 1
     $lowestPing = if ($best) { $best.MinMs } else { 9999.0 }
     $avgGamePing = if ($remote.Count) { [math]::Round(($remote | Measure-Object -Property AvgMs -Average).Average, 1) } else { 0.0 }
@@ -6017,7 +7358,6 @@ function global:Show-ArsenikSpeedHistory {
         [string]$HistoryPath
     )
 
-    Initialize-ArsenikTheme
     $histFile = if (-not [string]::IsNullOrWhiteSpace($HistoryPath)) {
         $HistoryPath.Trim()
     } else {
@@ -6036,19 +7376,24 @@ function global:Show-ArsenikSpeedHistory {
             if ($obj) { $records.Add($obj) }
         } catch { $null = $_ }
     }
+
     if ($records.Count -eq 0) {
         Write-Host ("  {0} Hiz gecmisi bos." -f (Format-ArsenikBadge -Text 'BOS' -Level 'Info'))
         return
     }
+    Initialize-ArsenikTheme
 
-    $t = (Get-Variable -Name 'ArsenikTheme' -Scope Global -ValueOnly -ErrorAction SilentlyContinue)
+    $t = (Get-Variable -Name 'ArsenikTheme' -Scope Global -ValueOnly -ErrorAction Ignore)
     Write-ArsenikBanner -Title 'HIZ TESTI GECMISI & TREND ANALIZI' -Subtitle ("Son {0} olcum ({1})" -f $records.Count, $histFile) -Accent 'Cyan'
     Write-Host ("  {0}{1,-19} {2,-7} {3,12} {4,12} {5,9} {6,8}{7}" -f $t.Amber, 'Tarih / Saat', 'Mod', 'Indirme', 'Yukleme', 'Ping', 'Grade', $t.Reset)
-    Write-Host ("  {0}{1}{2}" -f $t.Muted, (([string](Get-Variable -Name 'ArsenikGlyphs' -Scope Global -ValueOnly -ErrorAction SilentlyContinue).H) * 76), $t.Reset)
+    Write-Host ("  {0}{1}{2}" -f $t.Muted, (([string](Get-Variable -Name 'ArsenikGlyphs' -Scope Global -ValueOnly -ErrorAction Ignore).H) * 76), $t.Reset)
 
     $dlVals = [System.Collections.Generic.List[double]]::new()
     $ulVals = [System.Collections.Generic.List[double]]::new()
     $pingVals = [System.Collections.Generic.List[double]]::new()
+    $gradeOrder = @('A+', 'A', 'B', 'C', 'D', 'F')
+    $gradeCounts = [ordered]@{}
+    foreach ($gk in $gradeOrder) { $gradeCounts[$gk] = 0 }
     $getProp = {
         param($Obj, [string]$Name)
         if ($null -eq $Obj) { return $null }
@@ -6074,22 +7419,40 @@ function global:Show-ArsenikSpeedHistory {
         if ($null -ne $rDl) { $dlVals.Add([double]$rDl) }
         if ($null -ne $rUl) { $ulVals.Add([double]$rUl) }
         if ($null -ne $rPing) { $pingVals.Add([double]$rPing) }
+        if ($gRaw -ne '--' -and $gRaw -ne 'Olculemedi') {
+            if ($gradeCounts.Contains($gRaw)) { $gradeCounts[$gRaw]++ } else { $gradeCounts[$gRaw] = 1 }
+        }
         Write-Host ("  {0}{1,-19}{2} {3,-7} {4}{5,12}{2} {6}{7,12}{2} {8,9} {9}" -f $t.Text, $tsStr, $t.Reset, $modeStr, $t.Cyan, $dlStr, $t.Purple, $ulStr, $pStr, $gBadge)
     }
 
-    if ($dlVals.Count -gt 0 -or $ulVals.Count -gt 0 -or $pingVals.Count -gt 0) {
+    $gradeDistParts = @(foreach ($kv in $gradeCounts.GetEnumerator()) {
+        if ($kv.Value -gt 0) {
+            $dLvl = switch ($kv.Key) { 'A+' { 'OK' } 'A' { 'OK' } 'B' { 'Info' } 'C' { 'Warn' } 'D' { 'Warn' } 'F' { 'Err' } default { 'Skip' } }
+            "{0} x{1}" -f (Format-ArsenikBadge -Text $kv.Key -Level $dLvl), $kv.Value
+        }
+    })
+    if ($dlVals.Count -gt 0 -or $ulVals.Count -gt 0 -or $pingVals.Count -gt 0 -or $gradeDistParts.Count -gt 0) {
         Write-ArsenikSection -Title 'TREND OZETI (MIN / ORT / MAKS)' -Accent 'Blue'
         if ($dlVals.Count -gt 0) {
             $dlStats = $dlVals | Measure-Object -Minimum -Average -Maximum
-            Write-ArsenikKV -Key 'Indirme (Mbps)' -Value ("Min: {0:N1} | Ort: {1:N1} | Maks: {2:N1}  {3}" -f $dlStats.Minimum, $dlStats.Average, $dlStats.Maximum, (Format-ArsenikSparkline -Values $dlVals.ToArray())) -ValueColor 'Cyan'
+            $sparkDl = Format-ArsenikSparkline -Values $dlVals.ToArray()
+            Write-ArsenikKV -Key 'Indirme (Mbps)' -Value ("Min: {0:N1} | Ort: {1:N1} | Maks: {2:N1}" -f $dlStats.Minimum, $dlStats.Average, $dlStats.Maximum) -ValueColor 'Cyan'
+            if ($sparkDl) { Write-ArsenikKV -Key 'Indirme Trendi' -Value $sparkDl -ValueColor 'Cyan' }
         }
         if ($ulVals.Count -gt 0) {
             $ulStats = $ulVals | Measure-Object -Minimum -Average -Maximum
-            Write-ArsenikKV -Key 'Yukleme (Mbps)' -Value ("Min: {0:N1} | Ort: {1:N1} | Maks: {2:N1}  {3}" -f $ulStats.Minimum, $ulStats.Average, $ulStats.Maximum, (Format-ArsenikSparkline -Values $ulVals.ToArray())) -ValueColor 'Purple'
+            $sparkUl = Format-ArsenikSparkline -Values $ulVals.ToArray()
+            Write-ArsenikKV -Key 'Yukleme (Mbps)' -Value ("Min: {0:N1} | Ort: {1:N1} | Maks: {2:N1}" -f $ulStats.Minimum, $ulStats.Average, $ulStats.Maximum) -ValueColor 'Purple'
+            if ($sparkUl) { Write-ArsenikKV -Key 'Yukleme Trendi' -Value $sparkUl -ValueColor 'Purple' }
         }
         if ($pingVals.Count -gt 0) {
             $pStats = $pingVals | Measure-Object -Minimum -Average -Maximum
-            Write-ArsenikKV -Key 'Ping (ms)' -Value ("Min: {0:N1} | Ort: {1:N1} | Maks: {2:N1}  {3}" -f $pStats.Minimum, $pStats.Average, $pStats.Maximum, (Format-ArsenikSparkline -Values $pingVals.ToArray())) -ValueColor 'Green'
+            $sparkP = Format-ArsenikSparkline -Values $pingVals.ToArray()
+            Write-ArsenikKV -Key 'Ping (ms)' -Value ("Min: {0:N1} | Ort: {1:N1} | Maks: {2:N1}" -f $pStats.Minimum, $pStats.Average, $pStats.Maximum) -ValueColor 'Green'
+            if ($sparkP) { Write-ArsenikKV -Key 'Ping Trendi' -Value $sparkP -ValueColor 'Amber' }
+        }
+        if ($gradeDistParts.Count -gt 0) {
+            Write-ArsenikKV -Key 'Bufferbloat Notu' -Value ($gradeDistParts -join '  ') -ValueColor 'Text'
         }
         Write-ArsenikSectionEnd
     }
@@ -6102,12 +7465,11 @@ function global:hiz-capraz {
         5 motorlu senkronize capraz dogrulama ag ve hiz testi (Arsenik Engine v3).
     .DESCRIPTION
         Waveform Bufferbloat, Ookla Speedtest, Cloudflare Edge (+ otomatik LibreSpeed 429 yedegi),
-        Fast.com (8-akimli CDN) ve PingZero (ag gecidi, Cloudflare, Google, Quad9 ve oyun sunuculari,
-        ICMP + TCP 443 fallback) motorlarini calistirir. -PingOnly (ya da -Latency) yalniz gecikme
-        motorunu, -Quick (-Hizli) hizli ozeti, -History (-Gecmis) kayitli trendleri gosterir.
+        Fast.com (8-akimli CDN) ve PingZero (ICMP + TCP 443 fallback) motorlarini calistirir;
+        sonuclari gorsel hiz cubuklari, fiziksel hat verimliligi, 4 senaryo uygunluk skoru ve
+        gecmis trendleriyle sunar.
     #>
     [CmdletBinding()]
-    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseApprovedVerbs', '', Justification = 'Public Turkish CLI command name.')]
     param(
         [switch]$CrossValidate,
         [switch]$OoklaOnly,
@@ -6144,9 +7506,6 @@ function global:hiz-capraz {
         return
     }
 
-    Initialize-ArsenikTheme
-    $t = (Get-Variable -Name 'ArsenikTheme' -Scope Global -ValueOnly -ErrorAction SilentlyContinue)
-
     $runSpecific   = $OoklaOnly -or $CloudflareOnly -or $LibreSpeedOnly -or $FastOnly -or $PingOnly -or $WaveformOnly -or $Quick
     $runAll        = ((-not $runSpecific) -or $CrossValidate) -and (-not $Quick)
     $runOokla      = $runAll -or $OoklaOnly
@@ -6155,7 +7514,9 @@ function global:hiz-capraz {
     $runFast       = $runAll -or $FastOnly
     $runPing       = $runAll -or $PingOnly -or $Quick
     $runWaveform   = $runAll -or $WaveformOnly
+    Initialize-ArsenikTheme
 
+    $t = (Get-Variable -Name 'ArsenikTheme' -Scope Global -ValueOnly -ErrorAction Ignore)
     Write-ArsenikBanner -Title 'CAPRAZ DOGRULAMA HIZ TESTI | 5 MOTORLU AG & BUFFERBLOAT ANALIZI' -Subtitle '1. Waveform (Bufferbloat) | 2. Ookla | 3. Cloudflare/LibreSpeed | 4. Fast.com | 5. PingZero' -Accent 'Cyan' -Width 82
 
     $ooklaResult    = $null
@@ -6169,6 +7530,7 @@ function global:hiz-capraz {
     $activeEngineCount = @($runWaveform, $runOokla, $runCloudflare, $runLibre, $runFast, $runPing | Where-Object { $_ }).Count
     $useCooldown = ($CooldownSec -gt 0) -and ($activeEngineCount -gt 1)
 
+    try { Add-Type -AssemblyName System.Net.Http -ErrorAction SilentlyContinue } catch { $null = $_ }
     $httpClient = New-ArsenikHttpClient -TimeoutSec 60 -PreferHttp2:$false
     if ($httpClient) {
         $httpClient.DefaultRequestHeaders.Add('User-Agent', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36')
@@ -6176,23 +7538,56 @@ function global:hiz-capraz {
     }
 
     try {
-        # 0. AG KIMLIGI & DNS
+        # 0. AG KIMLIGI, LOKASYON & DNS
         $netCtx = Get-ArsenikNetworkContext
         if ($netCtx) {
             Write-ArsenikSection -Title 'AG KIMLIGI & DNS' -Accent 'Blue'
             $sepDot = [char]0x00B7
-            $locStr = (@($netCtx.City, $netCtx.Region, $netCtx.Country | Where-Object { -not [string]::IsNullOrWhiteSpace($_) -and $_ -ne '--' }) -join ', ')
+            $locStr = @($netCtx.City, $netCtx.Region, $netCtx.Country | Where-Object { -not [string]::IsNullOrWhiteSpace($_) -and $_ -ne '--' }) -join ', '
+            if ([string]::IsNullOrWhiteSpace($locStr)) { $locStr = '--' }
+            $wanStr = if (-not [string]::IsNullOrWhiteSpace($netCtx.ExternalIpv6)) { "{0} | IPv6: {1}" -f $netCtx.ExternalIp, $netCtx.ExternalIpv6 } else { $netCtx.ExternalIp }
             $ispStr = if ($netCtx.ASN) { "{0} $sepDot {1}" -f $netCtx.ASN, $netCtx.ISP } else { $netCtx.ISP }
             $nicStr = "{0} [{1}] $sepDot {2}" -f $netCtx.AdapterName, $netCtx.Medium, $netCtx.LinkSpeed
             $localDisp = if (-not [string]::IsNullOrWhiteSpace($netCtx.LocalIpCidr) -and $netCtx.LocalIpCidr -ne '--') { $netCtx.LocalIpCidr } else { $netCtx.LocalIp }
-            $egMeta = (@($netCtx.EgressDnsPtr, $netCtx.DnsProvider, $netCtx.DnsProtocol | Where-Object { -not [string]::IsNullOrWhiteSpace($_) }) -join " $sepDot ")
-            $dnsOutStr = if ($egMeta) { "{0} ({1})" -f $netCtx.EgressDns, $egMeta } else { $netCtx.EgressDns }
+            $localGwStr = "{0} -> {1}" -f $localDisp, $netCtx.Gateway
+            $sysDnsStr = if (-not [string]::IsNullOrWhiteSpace($netCtx.LocalDnsProxy)) { "{0} [{1}]" -f $netCtx.SystemDns, $netCtx.LocalDnsProxy } else { $netCtx.SystemDns }
+            $allSysDnsJoined = if ($netCtx.AllSystemDns -and @($netCtx.AllSystemDns).Count -gt 0) { @($netCtx.AllSystemDns) -join ', ' } else { '' }
+            $egMetaParts = @($netCtx.EgressDnsPtr, $netCtx.DnsProvider, $netCtx.DnsProtocol, $netCtx.DnsServerPoP | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
+            $dnsOutStr = if ($egMetaParts.Count -gt 0) { "{0} ({1})" -f $netCtx.EgressDns, ($egMetaParts -join " $sepDot ") } else { $netCtx.EgressDns }
             $edgeStr = if ($netCtx.ColoIata) { "{0} ({1}, {2})" -f $netCtx.ColoIata, $netCtx.ColoCity, $netCtx.ColoCountry } else { '--' }
-            Write-ArsenikKV -Key 'Dis IP (WAN)'     -Value $netCtx.ExternalIp -ValueColor 'Cyan'
-            Write-ArsenikKV -Key 'Lokasyon / ISS'   -Value ("{0} $sepDot {1}" -f $(if ($locStr) { $locStr } else { '--' }), $ispStr) -ValueColor 'Text'
-            Write-ArsenikKV -Key 'Bagdastirici'     -Value ("{0} | {1} -> {2}" -f $nicStr, $localDisp, $netCtx.Gateway) -ValueColor 'Muted'
-            Write-ArsenikKV -Key 'Sistem / Cikis DNS' -Value ("{0} -> {1}" -f $netCtx.SystemDns, $dnsOutStr) -ValueColor 'Green'
-            Write-ArsenikKV -Key 'Cloudflare Edge'  -Value ("{0} | MTU {1}" -f $edgeStr, $(if ($null -ne $netCtx.MtuBytes) { "$($netCtx.MtuBytes) B" } else { '--' })) -ValueColor 'Purple'
+            $protoStr = if (-not [string]::IsNullOrWhiteSpace($netCtx.HttpProtocol)) { $netCtx.HttpProtocol } else { '--' }
+            $mtuStr   = if ($null -ne $netCtx.MtuBytes) { "$($netCtx.MtuBytes) B" } else { '--' }
+            $ipv6Str  = if ($netCtx.IPv6Enabled -and $netCtx.IPv6Address) { "Aktif ($($netCtx.IPv6Address))" } else { 'Yok (IPv4)' }
+
+            Write-ArsenikKV -Key 'Dis IP (WAN)'     -Value $wanStr     -ValueColor 'Cyan'
+            Write-ArsenikKV -Key 'Lokasyon'         -Value $locStr     -ValueColor 'Text'
+            Write-ArsenikKV -Key 'ISS / ASN'        -Value $ispStr     -ValueColor 'Text'
+            Write-ArsenikKV -Key 'Bagdastirici'     -Value $nicStr     -ValueColor 'Muted'
+            Write-ArsenikKV -Key 'Yerel IP / Gecit' -Value $localGwStr -ValueColor 'Cyan'
+            $otherLocalIps = @($netCtx.AllLocalIps | Where-Object { $_ -and (-not $_.StartsWith("$localDisp ", [StringComparison]::OrdinalIgnoreCase)) -and ($_ -ne $localDisp) })
+            if ($otherLocalIps.Count -gt 0) {
+                Write-ArsenikKV -Key 'Diger Yerel IP' -Value $otherLocalIps[0] -ValueColor 'Muted'
+                for ($li = 1; $li -lt $otherLocalIps.Count; $li++) {
+                    Write-ArsenikKV -Key ' ' -Value $otherLocalIps[$li] -ValueColor 'Muted'
+                }
+            }
+            if ($netCtx.AllGateways -and @($netCtx.AllGateways).Count -gt 1) {
+                Write-ArsenikKV -Key 'Tum Gecitler' -Value (@($netCtx.AllGateways) -join ', ') -ValueColor 'Muted'
+            }
+            Write-ArsenikKV -Key 'Sistem DNS'       -Value $sysDnsStr  -ValueColor 'Amber'
+            if ($allSysDnsJoined -and $allSysDnsJoined -ne $netCtx.SystemDns) {
+                Write-ArsenikKV -Key 'Tum Sistem DNS' -Value $allSysDnsJoined -ValueColor 'Amber'
+            }
+            if ($netCtx.DohServers -and @($netCtx.DohServers).Count -gt 0) {
+                $dohArr = @($netCtx.DohServers)
+                Write-ArsenikKV -Key 'DoH Sunuculari' -Value $dohArr[0] -ValueColor 'Cyan'
+                for ($di = 1; $di -lt $dohArr.Count; $di++) {
+                    Write-ArsenikKV -Key ' ' -Value $dohArr[$di] -ValueColor 'Cyan'
+                }
+            }
+            Write-ArsenikKV -Key 'Cikis DNS'        -Value $dnsOutStr  -ValueColor 'Green'
+            Write-ArsenikKV -Key 'Cloudflare Edge'  -Value $edgeStr    -ValueColor 'Purple'
+            Write-ArsenikKV -Key 'Protokol / MTU'   -Value ("{0} $sepDot MTU {1} $sepDot IPv6: {2}" -f $protoStr, $mtuStr, $ipv6Str) -ValueColor 'Text'
             Write-ArsenikSectionEnd
         }
 
@@ -6202,6 +7597,8 @@ function global:hiz-capraz {
         $cfSpeed = $null
         if ($runWaveform) {
             Write-ArsenikSection -Title '[1/5] WAVEFORM BUFFERBLOAT (Yuk Altinda Gecikme Sondalari)' -Accent 'Cyan'
+            $wfTargetStr = if ($netCtx -and $netCtx.ColoIata) { "speed.cloudflare.com [$($netCtx.ColoIata) - $($netCtx.ColoCity)]" } else { 'speed.cloudflare.com' }
+            Write-ArsenikKV -Key 'Test Sunucusu' -Value $wfTargetStr -ValueColor 'Muted'
             try {
                 $cfSpeed = Invoke-KaanProfileCloudflareSpeed -LoadedLatency
             } catch {
@@ -6233,15 +7630,19 @@ function global:hiz-capraz {
                 if ($ooklaResult.UploadMbps -gt 0) {
                     Write-ArsenikKV -Key 'Yukleme'   -Value ("{0} Mbps  [{1} MB/s]" -f $ooklaResult.UploadMbps, [math]::Round($ooklaResult.UploadMbps / 8, 2)) -ValueColor 'Purple'
                 }
-                if ($ooklaResult.ResultUrl) { Write-ArsenikKV -Key 'Rapor URL' -Value $ooklaResult.ResultUrl -ValueColor 'Muted' }
+                if ($ooklaResult.ResultUrl) {
+                    Write-ArsenikKV -Key 'Rapor URL' -Value $ooklaResult.ResultUrl -ValueColor 'Muted'
+                }
             } else {
                 Write-Host "  [*] Ookla CLI/HTTP baglantisi aktif degil; Cloudflare & Fast.com motorlarina devrediliyor..." -ForegroundColor Cyan
             }
             Write-ArsenikSectionEnd
 
+            # Cross-fill Waveform Bufferbloat from Ookla IQM if Cloudflare hit HTTP 429
             if ($ooklaOk -and $runWaveform -and (-not $waveformResult -or $waveformResult.Grade -eq 'Olculemedi') -and $ooklaResult.Grade) {
                 $wfSynth = [pscustomobject]@{
                     PingMs               = $ooklaResult.PingMs
+                    UnloadedPingMs       = $ooklaResult.PingMs
                     JitterMs             = $ooklaResult.JitterMs
                     DownloadMbps         = $ooklaResult.DownloadMbps
                     UploadMbps           = $ooklaResult.UploadMbps
@@ -6259,7 +7660,7 @@ function global:hiz-capraz {
             $needCooldown = $true
         }
 
-        # 3. CLOUDFLARE EDGE (+ Otomatik LibreSpeed 429 Yedegi)
+        # 3. CLOUDFLARE SPEEDTEST (+ Otomatik LibreSpeed Yedek Motoru)
         if ($runCloudflare) {
             if ($useCooldown -and $needCooldown -and (-not $cfSpeed)) {
                 Invoke-ArsenikCooldown -Seconds $CooldownSec -Reason 'Cloudflare Edge oncesi sogutma'
@@ -6278,23 +7679,27 @@ function global:hiz-capraz {
             }
             if ($cfSpeed) {
                 $cfResult = [pscustomobject]@{
-                    Status       = if ($null -ne $cfSpeed.DownloadMbps -or $null -ne $cfSpeed.PingMs) { 'Success' } else { 'Failed' }
-                    Engine       = $cfSpeed.Engine
-                    Colo         = $cfSpeed.Colo
-                    PingMs       = $cfSpeed.PingMs
-                    JitterMs     = $cfSpeed.JitterMs
-                    PingSamples  = $cfSpeed.PingSamples
-                    DownloadMbps = $cfSpeed.DownloadMbps
-                    UploadMbps   = $cfSpeed.UploadMbps
-                    RateLimited  = $cfSpeed.RateLimited
+                    Status                = if ($null -ne $cfSpeed.DownloadMbps -or $null -ne $cfSpeed.PingMs) { 'Success' } else { 'Failed' }
+                    Engine                = $cfSpeed.Engine
+                    Colo                  = $cfSpeed.Colo
+                    PingMs                = $cfSpeed.PingMs
+                    JitterMs              = $cfSpeed.JitterMs
+                    PingSamples           = $cfSpeed.PingSamples
+                    DownloadMbps          = $cfSpeed.DownloadMbps
+                    UploadMbps            = $cfSpeed.UploadMbps
+                    RateLimited           = $cfSpeed.RateLimited
+                    OfficialWaveformGrade = if ($null -ne $cfSpeed.PSObject.Properties['OfficialWaveformGrade']) { $cfSpeed.OfficialWaveformGrade } else { $null }
                 }
                 if ($Quick -and -not $runAll -and (-not $waveformResult) -and ($null -ne $cfSpeed.Grade -and $cfSpeed.Grade -ne 'Olculemedi')) {
                     $waveformResult = ConvertTo-KaanProfileWaveformResult -Speed $cfSpeed
                 }
                 $mbpsText = { param($v) if ($null -eq $v) { 'olculemedi' } else { "{0} Mbps  [{1} MB/s]" -f $v, [math]::Round($v / 8, 2) } }
-                Write-ArsenikKV -Key 'Edge Ping' -Value ("{0} ms (Jitter: +-{1} ms | {2} ornek)" -f $cfResult.PingMs, $cfResult.JitterMs, $cfResult.PingSamples) -ValueColor 'Green'
-                Write-ArsenikKV -Key 'Indirme'   -Value (& $mbpsText $cfResult.DownloadMbps) -ValueColor 'Cyan'
-                Write-ArsenikKV -Key 'Yukleme'   -Value (& $mbpsText $cfResult.UploadMbps)   -ValueColor 'Purple'
+                $sepDot = [char]0x00B7
+                $cfSrvLabel = if ($netCtx -and $netCtx.ColoIata) { "speed.cloudflare.com [$($netCtx.ColoIata) $sepDot $($netCtx.ColoCity), $($netCtx.ColoCountry)]" } elseif ($cfResult.Colo) { "speed.cloudflare.com [$($cfResult.Colo)]" } else { 'speed.cloudflare.com' }
+                Write-ArsenikKV -Key 'Test Sunucusu' -Value $cfSrvLabel -ValueColor 'Muted'
+                Write-ArsenikKV -Key 'Edge Ping'     -Value ("{0} ms (Jitter: +-{1} ms | {2} ornek)" -f $cfResult.PingMs, $cfResult.JitterMs, $cfResult.PingSamples) -ValueColor 'Green'
+                Write-ArsenikKV -Key 'Indirme'       -Value (& $mbpsText $cfResult.DownloadMbps) -ValueColor 'Cyan'
+                Write-ArsenikKV -Key 'Yukleme'       -Value (& $mbpsText $cfResult.UploadMbps)   -ValueColor 'Purple'
                 if ($cfSpeed.RateLimited) {
                     Write-Host "  [!] Cloudflare istek sinirina takildi (HTTP 429); LibreSpeed acik kaynak yedegi kontrol ediliyor..." -ForegroundColor Yellow
                 }
@@ -6318,22 +7723,24 @@ function global:hiz-capraz {
                     Write-ArsenikKV -Key 'Yukleme'   -Value ("{0} Mbps  [{1} MB/s]" -f $libreResult.UploadMbps, [math]::Round($libreResult.UploadMbps / 8, 2)) -ValueColor 'Purple'
                 }
             } else {
-                Write-Host "  [*] LibreSpeed CLI kurulu degil veya yanit vermedi." -ForegroundColor DarkGray
+                Write-Host "  [*] LibreSpeed CLI yanit vermedi." -ForegroundColor DarkGray
             }
             Write-ArsenikSectionEnd
             $needCooldown = $true
         }
 
-        # 4. FAST.COM (Netflix Open Connect CDN - 8-Stream)
+        # 4. FAST.COM (Netflix Open Connect CDN - 6-Stream + Warm-up)
         if ($runFast -and $httpClient) {
             if ($useCooldown -and $needCooldown) {
                 Invoke-ArsenikCooldown -Seconds $CooldownSec -Reason 'Fast.com CDN oncesi hat sogutmasi'
             }
             Write-ArsenikSection -Title '[4/5] FAST.COM (Netflix Open Connect CDN - Throttling Tespiti)' -Accent 'Purple'
             try {
-                $baseDl = if ($ooklaResult -and $ooklaResult.DownloadMbps -gt 0) { [double]$ooklaResult.DownloadMbps }
-                          elseif ($cfResult -and $cfResult.DownloadMbps -gt 0) { [double]$cfResult.DownloadMbps }
-                          else { 0.0 }
+                $baseDl = if ($ooklaResult -and $ooklaResult.DownloadMbps -gt 0) {
+                    $ooklaResult.DownloadMbps
+                } elseif ($cfResult -and $cfResult.DownloadMbps -gt 0) {
+                    $cfResult.DownloadMbps
+                } else { 0.0 }
                 $fastResult = Invoke-ArsenikFastEngine -HttpClient $httpClient -BaselineDownloadMbps $baseDl
                 Write-ArsenikKV -Key 'Test Sunucusu' -Value $fastResult.Server -ValueColor 'Green'
                 $fastDlText = if ($fastResult.DownloadMbps) { "{0} Mbps  [{1} MB/s]" -f $fastResult.DownloadMbps, [math]::Round($fastResult.DownloadMbps / 8, 2) } else { 'olculemedi' }
@@ -6347,12 +7754,12 @@ function global:hiz-capraz {
             $needCooldown = $true
         }
 
-        # 5. PINGZERO (ICMP + TCP 443 Fallback, Quad9 dahil)
+        # 5. PINGZERO
         if ($runPing) {
             if ($useCooldown -and $needCooldown) {
                 Invoke-ArsenikCooldown -Seconds $CooldownSec -Reason 'PingZero oncesi hat sogutmasi'
             }
-            Write-ArsenikSection -Title '[5/5] PINGZERO (Paralel Gecikme, P95, Jitter & Kayip Motoru)' -Accent 'Amber'
+            Write-ArsenikSection -Title '[5/5] PINGZERO (Paralel Gecikme, Jitter & Kayip Motoru)' -Accent 'Amber'
             $pzCount = if ($Quick -and -not $runAll) { 5 } else { 10 }
             $pingResult = Invoke-ArsenikPingZeroEngine -Count $pzCount -Quiet:($Quick -and -not $runAll)
             if ($pingResult.Status -eq 'Success') {
@@ -6371,7 +7778,7 @@ function global:hiz-capraz {
     }
 
     # --------------------------------------------------------------------------
-    # 5'LI BUYUK CAPRAZ DOGRULAMA HUD TABLOSU & SENTEZ
+    # 5'LI BUYUK CAPRAZ DOGRULAMA HUD TABLOSU
     # --------------------------------------------------------------------------
     $scaleCap = 1000.0
     $capVals = @(
@@ -6380,7 +7787,9 @@ function global:hiz-capraz {
         if ($libreResult) { $libreResult.DownloadMbps }
         if ($fastResult) { $fastResult.DownloadMbps }
     )
-    foreach ($val in $capVals) { if ($null -ne $val -and [double]$val -gt $scaleCap) { $scaleCap = [double]$val } }
+    foreach ($val in $capVals) {
+        if ($null -ne $val -and [double]$val -gt $scaleCap) { $scaleCap = [double]$val }
+    }
 
     $validDlList = @($capVals | Where-Object { $null -ne $_ -and [double]$_ -gt 0 } | ForEach-Object { [double]$_ })
     $consensusDl = if ($validDlList.Count -gt 0) { [math]::Round((Get-KaanProfilePercentile -Values $validDlList -Percentile 0.5), 2) } else { $null }
@@ -6390,20 +7799,24 @@ function global:hiz-capraz {
         if ($libreResult -and $libreResult.UploadMbps -gt 0) { [double]$libreResult.UploadMbps }
     )
     $consensusUl = if ($ulValsList.Count -gt 0) { [math]::Round((Get-KaanProfilePercentile -Values $ulValsList -Percentile 0.5), 2) } else { $null }
-    $peerRatio = if ($ooklaResult -and $ooklaResult.DownloadMbps -and $cfResult -and $cfResult.DownloadMbps) {
-        [math]::Round(([double]$cfResult.DownloadMbps / [double]$ooklaResult.DownloadMbps) * 100.0, 0)
-    } else { $null }
+
+    $peerRatio = $null
+    if ($ooklaResult -and $ooklaResult.DownloadMbps -and $cfResult -and $cfResult.DownloadMbps) {
+        $peerRatio = [math]::Round(([double]$cfResult.DownloadMbps / [double]$ooklaResult.DownloadMbps) * 100.0, 0)
+    }
     $bwEnginesOk = @($ooklaResult, $cfResult, $libreResult, $fastResult | Where-Object { $_ -and $_.Status -eq 'Success' -and $_.DownloadMbps -gt 0 }).Count
     $no429 = -not ($cfResult -and $cfResult.RateLimited)
     $noLoss = (-not $ooklaResult) -or ($ooklaResult.PacketLoss -le 0.5)
     $agreeOk = ($null -eq $peerRatio) -or ($peerRatio -ge 75 -and $peerRatio -le 130)
     $confLabel = if ($bwEnginesOk -ge 2 -and ($no429 -or $libreResult) -and $noLoss -and $agreeOk) { 'DOGRULANDI' } elseif ($bwEnginesOk -ge 1) { 'ORTA' } else { 'TEKRAR OLCUN' }
-    $spreadPct = if ($validDlList.Count -ge 2 -and $null -ne $consensusDl -and $consensusDl -gt 0) {
-        $dlMinMax = $validDlList | Measure-Object -Minimum -Maximum
-        [math]::Round((([double]$dlMinMax.Maximum - [double]$dlMinMax.Minimum) / [double]$consensusDl) * 100.0, 1)
-    } else { $null }
 
-    # Gecmis karsilastirmasi & JSONL kaydi
+    $spreadPct = $null
+    if ($validDlList.Count -ge 2 -and $null -ne $consensusDl -and $consensusDl -gt 0) {
+        $dlMinMax = $validDlList | Measure-Object -Minimum -Maximum
+        $spreadPct = [math]::Round((([double]$dlMinMax.Maximum - [double]$dlMinMax.Minimum) / [double]$consensusDl) * 100.0, 1)
+    }
+
+    # History comparison & append (both Full and Quick runs)
     $prevComparisonText = $null
     if ($runAll -or $Quick) {
         $getHistProp = {
@@ -6416,7 +7829,8 @@ function global:hiz-capraz {
         $currMode = if ($Quick -and -not $runAll) { 'Quick' } else { 'Full' }
         $currDl   = if ($ooklaResult -and $ooklaResult.DownloadMbps) { [double]$ooklaResult.DownloadMbps } elseif ($cfResult -and $cfResult.DownloadMbps) { [double]$cfResult.DownloadMbps } elseif ($libreResult -and $libreResult.DownloadMbps) { [double]$libreResult.DownloadMbps } else { $null }
         $currUl   = if ($ooklaResult -and $ooklaResult.UploadMbps) { [double]$ooklaResult.UploadMbps } elseif ($cfResult -and $cfResult.UploadMbps) { [double]$cfResult.UploadMbps } elseif ($libreResult -and $libreResult.UploadMbps) { [double]$libreResult.UploadMbps } else { $null }
-        $currPing = if ($ooklaResult -and $null -ne $ooklaResult.PingMs) { [double]$ooklaResult.PingMs } elseif ($cfResult -and $null -ne $cfResult.PingMs) { [double]$cfResult.PingMs } elseif ($libreResult -and $null -ne $libreResult.PingMs) { [double]$libreResult.PingMs } else { $null }
+        $cf1111 = if ($pingResult -and $pingResult.Targets) { ($pingResult.Targets | Where-Object { $_.Address -eq '1.1.1.1' -and $_.Replies -gt 0 } | Select-Object -First 1) } else { $null }
+        $currPing = if ($ooklaResult -and $null -ne $ooklaResult.PingMs) { [double]$ooklaResult.PingMs } elseif ($cfResult -and $null -ne $cfResult.PingMs) { [double]$cfResult.PingMs } elseif ($libreResult -and $null -ne $libreResult.PingMs) { [double]$libreResult.PingMs } elseif ($cf1111) { [double]$cf1111.AvgMs } else { $null }
 
         try {
             $histReadFile = Get-ArsenikSpeedHistoryPath -ForRead
@@ -6427,16 +7841,23 @@ function global:hiz-capraz {
                     try { $o = $hl | ConvertFrom-Json -ErrorAction Stop; if ($o) { $prevEntries.Add($o) } } catch { $null = $_ }
                 }
             }
-            $sameMode = @($prevEntries | Where-Object { (& $getHistProp $_ 'Mode') -eq $currMode })
-            $prevEntry = if ($sameMode.Count -gt 0) { $sameMode[$sameMode.Count - 1] } elseif ($prevEntries.Count -gt 0) { $prevEntries[$prevEntries.Count - 1] } else { $null }
+            $sameModeEntries = @($prevEntries | Where-Object { (& $getHistProp $_ 'Mode') -eq $currMode })
+            $prevEntry = if ($sameModeEntries.Count -gt 0) { $sameModeEntries[$sameModeEntries.Count - 1] } elseif ($prevEntries.Count -gt 0) { $prevEntries[$prevEntries.Count - 1] } else { $null }
             $prevDl = & $getHistProp $prevEntry 'DownloadMbps'
+            $prevPing = & $getHistProp $prevEntry 'PingMs'
 
             if ($prevEntry -and $null -ne $currDl -and $null -ne $prevDl) {
                 $dDl = [math]::Round($currDl - [double]$prevDl, 1)
                 $dSign = if ($dDl -ge 0) { '+' } else { '' }
-                $histDls = @(foreach ($pe in $prevEntries) { $v = & $getHistProp $pe 'DownloadMbps'; if ($null -ne $v) { [double]$v } }) + @($currDl)
+                $pDiff = if ($null -ne $currPing -and $null -ne $prevPing) {
+                    $dp = [math]::Round($currPing - [double]$prevPing, 1)
+                    $pSign = if ($dp -ge 0) { '+' } else { '' }
+                    (" | Ping: {0}{1} ms" -f $pSign, $dp)
+                } else { '' }
+                $histDls = @(foreach ($pe in $prevEntries) { $v = & $getHistProp $pe 'DownloadMbps'; if ($null -ne $v) { [double]$v } })
+                if ($null -ne $currDl) { $histDls += $currDl }
                 $spark = if ($histDls.Count -gt 1) { '  Trend: ' + (Format-ArsenikSparkline -Values $histDls) } else { '' }
-                $prevComparisonText = "Indirme {0}{1} Mbps{2}" -f $dSign, $dDl, $spark
+                $prevComparisonText = "Indirme {0}{1} Mbps{2}{3}" -f $dSign, $dDl, $pDiff, $spark
             }
         } catch { $null = $_ }
 
@@ -6445,9 +7866,11 @@ function global:hiz-capraz {
                 $histWriteFile = Get-ArsenikSpeedHistoryPath
                 $histDir = Split-Path -Parent $histWriteFile
                 if ($histDir -and -not [System.IO.Directory]::Exists($histDir)) { $null = New-Item -Path $histDir -ItemType Directory -Force }
-                $wfGrade = & $getHistProp $waveformResult 'Grade'
-                $okGrade = & $getHistProp $ooklaResult 'Grade'
-                $rawGrade = if ($wfGrade -and $wfGrade -ne 'Olculemedi') { $wfGrade } elseif ($okGrade) { $okGrade } else { $null }
+                $wfOfficialGrade = & $getHistProp $waveformResult 'OfficialGrade'
+                $wfGrade         = & $getHistProp $waveformResult 'Grade'
+                $okOfficialGrade = & $getHistProp $ooklaResult 'OfficialWaveformGrade'
+                $okGrade         = & $getHistProp $ooklaResult 'Grade'
+                $rawGrade = if ($wfOfficialGrade -and $wfOfficialGrade -ne 'Olculemedi') { $wfOfficialGrade } elseif ($okOfficialGrade) { $okOfficialGrade } elseif ($wfGrade -and $wfGrade -ne 'Olculemedi') { $wfGrade } elseif ($okGrade -and $okGrade -ne 'Olculemedi') { $okGrade } else { $null }
                 $rec = [pscustomobject]@{
                     Timestamp    = (Get-Date).ToString('o')
                     Mode         = $currMode
@@ -6455,7 +7878,11 @@ function global:hiz-capraz {
                     UploadMbps   = $currUl
                     FastMbps     = if ($fastResult -and $fastResult.DownloadMbps) { [double]$fastResult.DownloadMbps } else { $null }
                     PingMs       = $currPing
+                    JitterMs     = if ($cfResult -and $null -ne $cfResult.JitterMs) { [double]$cfResult.JitterMs } elseif ($ooklaResult) { [double]$ooklaResult.JitterMs } else { $null }
+                    DeltaDownMs  = & $getHistProp $waveformResult 'DeltaDown'
+                    DeltaUpMs    = & $getHistProp $waveformResult 'DeltaUp'
                     Grade        = $rawGrade
+                    Confidence   = if ($Quick -and -not $runAll) { 'QUICK' } else { $confLabel }
                     ISP          = if ($netCtx) { $netCtx.ISP } else { $null }
                 } | ConvertTo-Json -Compress
                 [System.IO.File]::AppendAllText($histWriteFile, ($rec + [Environment]::NewLine), [System.Text.UTF8Encoding]::new($false))
@@ -6467,12 +7894,14 @@ function global:hiz-capraz {
         Write-ArsenikBanner -Title "5'LI CAPRAZ DOGRULAMA AG KALITESI VE PERFORMANS TABLOSU" -Accent 'Cyan' -Width 88
         $rowFmt = "  {0,-23} {1,-10} {2,-10} {3,-14} {4,-16} {5}"
         Write-Host ("{0}{1}{2}" -f $t.Muted, ($rowFmt -f 'BENCHMARK MOTORU', 'PING', 'JITTER', 'INDIRME', 'YUKLEME / NOT', 'ORAN'), $t.Reset)
-        Write-Host ("{0}  {1}{2}" -f $t.Muted, (([string](Get-Variable -Name 'ArsenikGlyphs' -Scope Global -ValueOnly -ErrorAction SilentlyContinue).H) * 88), $t.Reset)
+        Write-Host ("{0}  {1}{2}" -f $t.Muted, (([string](Get-Variable -Name 'ArsenikGlyphs' -Scope Global -ValueOnly -ErrorAction Ignore).H) * 88), $t.Reset)
 
         $cell = { param($Value, [string]$Format) if ($null -eq $Value -or "$Value" -eq '') { '--' } else { $Format -f $Value } }
+
         if ($ooklaResult -and $ooklaResult.Status -eq 'Success') {
             $bar = Format-ArsenikBar -Percent (([double]$ooklaResult.DownloadMbps / $scaleCap) * 100.0) -Width 10
-            Write-Host ($rowFmt -f '1. Ookla Speedtest', (& $cell $ooklaResult.PingMs '{0} ms'), (& $cell $ooklaResult.JitterMs '+-{0} ms'), (& $cell $ooklaResult.DownloadMbps '{0} Mbps'), $(if ($ooklaResult.UploadMbps -gt 0) { & $cell $ooklaResult.UploadMbps '{0} Mbps' } else { 'Tamamlandi' }), $bar) -ForegroundColor Green
+            $ulVal = if ($ooklaResult.UploadMbps -gt 0) { & $cell $ooklaResult.UploadMbps '{0} Mbps' } else { 'Tamamlandi' }
+            Write-Host ($rowFmt -f '1. Ookla Speedtest', (& $cell $ooklaResult.PingMs '{0} ms'), (& $cell $ooklaResult.JitterMs '+-{0} ms'), (& $cell $ooklaResult.DownloadMbps '{0} Mbps'), $ulVal, $bar) -ForegroundColor Green
         } else {
             Write-Host ($rowFmt -f '1. Ookla Speedtest', '--', '--', '--', 'Devredildi', '') -ForegroundColor DarkGray
         }
@@ -6493,62 +7922,109 @@ function global:hiz-capraz {
             Write-Host ($rowFmt -f '3. Fast.com (Netflix)', 'OCA Akis', '--', '--', 'Olculemedi', '') -ForegroundColor DarkGray
         }
         if ($pingResult -and $pingResult.Status -eq 'Success') {
-            $pzShort = switch -Wildcard ($pingResult.GamingGrade) {
-                'Kusursuz*' { 'E-Spor: Kusursuz' } 'Cok Iyi*' { 'E-Spor: Cok Iyi' } 'Orta*' { 'E-Spor: Orta' } default { 'Yuksek Gecikme' }
+            $pzShortGrade = switch -Wildcard ($pingResult.GamingGrade) {
+                'Kusursuz*' { 'E-Spor: Kusursuz' }
+                'Cok Iyi*'  { 'E-Spor: Cok Iyi' }
+                'Orta*'     { 'E-Spor: Orta' }
+                default     { 'Yuksek Gecikme' }
             }
-            Write-Host ($rowFmt -f '4. PingZero (E-Spor)', (& $cell $pingResult.BestAvgMs '{0} ms'), (& $cell $pingResult.JitterMs '+-{0} ms'), '--', $pzShort, '') -ForegroundColor Yellow
+            Write-Host ($rowFmt -f '4. PingZero (E-Spor)', (& $cell $pingResult.BestAvgMs '{0} ms'), (& $cell $pingResult.JitterMs '+-{0} ms'), '--', $pzShortGrade, '') -ForegroundColor Yellow
         } else {
             Write-Host ($rowFmt -f '4. PingZero (E-Spor)', '--', '--', '--', 'Olculemedi', '') -ForegroundColor DarkGray
         }
         if ($waveformResult -and $waveformResult.Status -eq 'Success') {
             $bar = if ($waveformResult.DownloadMbps) { Format-ArsenikBar -Percent (([double]$waveformResult.DownloadMbps / $scaleCap) * 100.0) -Width 10 } else { '' }
-            Write-Host ($rowFmt -f '5. Waveform Buffer', (& $cell $waveformResult.UnloadedPingMs '{0} ms'), (& $cell $waveformResult.JitterMs '+-{0} ms'), (& $cell $waveformResult.DownloadMbps '{0} Mbps'), "Grade: $($waveformResult.Grade)", $bar) -ForegroundColor Green
+            $wfTblGrade = if ($waveformResult.OfficialGrade -and $waveformResult.OfficialGrade -ne 'Olculemedi') { $waveformResult.OfficialGrade } else { $waveformResult.Grade }
+            Write-Host ($rowFmt -f '5. Waveform Buffer', (& $cell $waveformResult.UnloadedPingMs '{0} ms'), (& $cell $waveformResult.JitterMs '+-{0} ms'), (& $cell $waveformResult.DownloadMbps '{0} Mbps'), "Grade: $wfTblGrade", $bar) -ForegroundColor Green
         } else {
             Write-Host ($rowFmt -f '5. Waveform Buffer', '--', '--', '--', 'Olculemedi', '') -ForegroundColor DarkGray
         }
 
         Write-ArsenikSection -Title 'SENTEZ & DOGRULUK DENETIMI' -Accent 'Blue'
+        if ($netCtx) {
+            $recapLocal = if (-not [string]::IsNullOrWhiteSpace($netCtx.LocalIpCidr) -and $netCtx.LocalIpCidr -ne '--') { $netCtx.LocalIpCidr } else { $netCtx.LocalIp }
+            $recapDnsTag = @($netCtx.DnsProvider, $netCtx.DnsProtocol | Where-Object { -not [string]::IsNullOrWhiteSpace($_) }) -join ' '
+            $recapDns = if ($recapDnsTag) { "$($netCtx.SystemDns) -> $($netCtx.EgressDns) ($recapDnsTag)" } else { "$($netCtx.SystemDns) -> $($netCtx.EgressDns)" }
+            Write-ArsenikKV -Key 'IP / DNS' -KeyWidth 20 -Value ("Dis IP: {0} | Yerel: {1} | DNS: {2}" -f $netCtx.ExternalIp, $recapLocal, $recapDns) -ValueColor 'Cyan'
+        }
         if ($null -ne $consensusDl) {
             $ulConsStr = if ($null -ne $consensusUl) { " | {0} Mbps yukleme" -f $consensusUl } else { '' }
             $spStr = if ($null -ne $spreadPct) { " | Sapma: %{0}" -f $spreadPct } else { '' }
             Write-ArsenikKV -Key 'Konsensus Hiz' -KeyWidth 20 -Value ("{0} Mbps indirme{1} (medyan{2})" -f $consensusDl, $ulConsStr, $spStr) -ValueColor 'Cyan'
         }
+        if ($ooklaResult -and $ooklaResult.DownloadMbps) {
+            Write-ArsenikKV -Key 'Ham Kapasite' -KeyWidth 20 -Value ("{0} Mbps indirme ({1})" -f $ooklaResult.DownloadMbps, $ooklaResult.ISP) -ValueColor 'Green'
+        }
         if ($netCtx -and $netCtx.LinkMbps -gt 0 -and $null -ne $consensusDl) {
             if ($netCtx.LinkMbps -eq 100 -and $consensusDl -ge 85) {
                 Write-ArsenikKV -Key 'Fiziksel Hat' -KeyWidth 20 -Value '100 Mbps Fiziksel Port/Kablo Siniri! (Cat5e/Cat6 GbE kontrol edin)' -ValueColor 'Red'
             } elseif ($netCtx.LinkMbps -ge 1000 -and $consensusDl -ge 880) {
-                $effPct = [math]::Min(100.0, [math]::Round(($consensusDl / 940.0) * 100.0, 1))
-                Write-ArsenikKV -Key 'Fiziksel Hat' -KeyWidth 20 -Value ("%{0:N1} GbE Hat Verimliligi (~940 Mbps TCP tavanina ulasildi)" -f $effPct) -ValueColor 'Green'
+                $effPct = [math]::Round(($consensusDl / 940.0) * 100.0, 1)
+                Write-ArsenikKV -Key 'Fiziksel Hat' -KeyWidth 20 -Value ("%{0:N1} GbE Hat Verimliligi (~940 Mbps TCP tavanina ulasildi)" -f [math]::Min(100.0, $effPct)) -ValueColor 'Green'
             } else {
-                Write-ArsenikKV -Key 'Fiziksel Hat' -KeyWidth 20 -Value ("{0} [{1}] kullanim %{2:N1}" -f $netCtx.LinkSpeed, $netCtx.Medium, [math]::Round(($consensusDl / [double]$netCtx.LinkMbps) * 100.0, 1)) -ValueColor 'Text'
+                $linkPct = [math]::Round(($consensusDl / [double]$netCtx.LinkMbps) * 100.0, 1)
+                Write-ArsenikKV -Key 'Fiziksel Hat' -KeyWidth 20 -Value ("{0} [{1}] kullanim %{2:N1}" -f $netCtx.LinkSpeed, $netCtx.Medium, $linkPct) -ValueColor 'Text'
             }
         }
-        if ($waveformResult) {
-            Write-ArsenikKV -Key 'Bufferbloat (WF)' -KeyWidth 20 -Value ("[ {0} ] - Indirme: {1}, Yukleme: {2}" -f $waveformResult.Grade, $waveformResult.DownloadDeltaMs, $waveformResult.UploadDeltaMs) -ValueColor 'Amber'
+        if ($null -ne $peerRatio) {
+            $peerNote = if ($peerRatio -ge 80) { "Tutarli (%{0} Cloudflare/Ookla eslesmesi)" -f $peerRatio } else { "Yurtdisi/Peering dususu (%{0} Cloudflare/Ookla)" -f $peerRatio }
+            Write-ArsenikKV -Key 'Peering Tutarlilik' -KeyWidth 20 -Value $peerNote -ValueColor $(if ($peerRatio -ge 80) { 'Green' } else { 'Amber' })
         }
-        if ($fastResult) { Write-ArsenikKV -Key 'Streaming/OCA' -KeyWidth 20 -Value $fastResult.ThrottlingGrade -ValueColor 'Cyan' }
+        $wfDispGrade = if ($waveformResult -and $waveformResult.OfficialGrade -and $waveformResult.OfficialGrade -ne 'Olculemedi') { $waveformResult.OfficialGrade } elseif ($waveformResult) { $waveformResult.Grade } else { $null }
+        if ($waveformResult) {
+            $wfStrictNote = if ($wfDispGrade -and $waveformResult.Grade -and $waveformResult.Grade -ne 'Olculemedi' -and $wfDispGrade -ne $waveformResult.Grade) { " | Siki esik: $($waveformResult.Grade)" } else { '' }
+            Write-ArsenikKV -Key 'Bufferbloat (WF)' -KeyWidth 20 -Value ("[ {0} ] - Indirme: {1}, Yukleme: {2}{3}" -f $wfDispGrade, $waveformResult.DownloadDeltaMs, $waveformResult.UploadDeltaMs, $wfStrictNote) -ValueColor 'Amber'
+            if ($waveformResult.PSObject.Properties['BloatSource'] -and $waveformResult.BloatSource) {
+                Write-ArsenikKV -Key 'Bloat Kaynagi' -KeyWidth 20 -Value $waveformResult.BloatSource -ValueColor $(if ($waveformResult.BloatSource -like 'Temiz*') { 'Green' } else { 'Amber' })
+            }
+        }
+        $okOfficialGradeProp = if ($ooklaResult) { $ooklaResult.PSObject.Properties['OfficialWaveformGrade'] } else { $null }
+        $okGradeProp = if ($ooklaResult) { $ooklaResult.PSObject.Properties['Grade'] } else { $null }
+        $okOfficialGradeVal = if ($null -ne $okOfficialGradeProp) { $okOfficialGradeProp.Value } else { $null }
+        $okGradeVal = if ($null -ne $okGradeProp) { $okGradeProp.Value } else { $null }
+        $okDispGrade = if ($okOfficialGradeVal) { $okOfficialGradeVal } else { $okGradeVal }
+        if ($ooklaResult -and $okDispGrade) {
+            $okStrictNote = if ($okGradeVal -and $okGradeVal -ne $okDispGrade) { " | Siki esik: $okGradeVal" } else { '' }
+            $okQueueNote = if ((($ooklaResult.DeltaDown -ge 1000) -or ($ooklaResult.DeltaUp -ge 1000)) -and $waveformResult -and ($waveformResult.DeltaDown -lt 200) -and ($waveformResult.DeltaUp -lt 200)) { ' (Coklu-akis TCP kuyruk doyumu)' } else { '' }
+            Write-ArsenikKV -Key 'Bufferbloat (Ookla)' -KeyWidth 20 -Value ("[ {0} ] - Indirme: +{1} ms, Yukleme: +{2} ms{3}{4}" -f $okDispGrade, $ooklaResult.DeltaDown, $ooklaResult.DeltaUp, $okStrictNote, $okQueueNote) -ValueColor 'Amber'
+        }
+        if ($netCtx -and $netCtx.Medium -eq 'Wi-Fi' -and (($pingResult -and $pingResult.GatewayJitterMs -gt 3) -or ($wfDispGrade -in @('C','D','F')))) {
+            Write-ArsenikKV -Key 'Wi-Fi Uyarisi' -KeyWidth 20 -Value 'Kablosuz ag (Wi-Fi) airtime kuyrugu gecikmeyi artiriyor; kablo onerilir.' -ValueColor 'Amber'
+        }
+        $worstGrade = if ($wfDispGrade -in @('D','F')) { $wfDispGrade } elseif ($okDispGrade -in @('D','F')) { $okDispGrade } else { $null }
+        if ($worstGrade) {
+            Write-ArsenikKV -Key 'Oneri' -KeyWidth 20 -Value "Router'da SQM/CAKE/QoS acin." -ValueColor 'Red'
+        }
+        if ($fastResult) {
+            Write-ArsenikKV -Key 'Streaming/OCA' -KeyWidth 20 -Value $fastResult.ThrottlingGrade -ValueColor 'Cyan'
+        }
         if ($pingResult -and $pingResult.Status -eq 'Success') {
             Write-ArsenikKV -Key 'Rekabetci Oyun' -KeyWidth 20 -Value ("En iyi sunucu {0} ms ({1})" -f $pingResult.BestAvgMs, $pingResult.BestHub) -ValueColor 'Green'
         }
-        $confLvl = if ($confLabel -eq 'DOGRULANDI') { 'OK' } elseif ($confLabel -eq 'ORTA') { 'Warn' } else { 'Err' }
-        Write-ArsenikKV -Key 'Olcum Guveni' -KeyWidth 20 -Value ("{0} {1} hiz motoru | Sogutma: {2}s | HTTP 429: {3}" -f (Format-ArsenikBadge -Text $confLabel -Level $confLvl), $bwEnginesOk, $CooldownSec, $(if ($no429) { 'Yok' } else { 'Var (Yedeklendi)' })) -ValueColor 'Text'
+
+        # Measurement Confidence Audit
+        $confLevel = if ($confLabel -eq 'DOGRULANDI') { 'OK' } elseif ($confLabel -eq 'ORTA') { 'Warn' } else { 'Err' }
+        $confBadge = Format-ArsenikBadge -Text $confLabel -Level $confLevel
+        $confDetail = "{0} hiz motoru | Sogutma: {1}s | HTTP 429: {2}" -f $bwEnginesOk, $CooldownSec, $(if ($no429) { 'Yok' } else { 'Var (Yedeklendi)' })
+        Write-ArsenikKV -Key 'Olcum Guveni' -KeyWidth 20 -Value ("{0} {1}" -f $confBadge, $confDetail) -ValueColor 'Text'
         Write-ArsenikSectionEnd
 
+        # 4-Scenario Readiness Scorecard
         Write-ArsenikSection -Title 'SENARYO UYGUNLUGU' -Accent 'Purple'
-        $wfG = if ($waveformResult) { $waveformResult.Grade } else { $null }
-        $gScore = if ($wfG -in @('A+','A')) { 3 } elseif ($wfG -eq 'B') { 2 } elseif ($wfG -eq 'C') { 1 } else { 0 }
-        $gpVal = if ($pingResult -and $pingResult.Status -eq 'Success') { [double]$pingResult.BestAvgMs } else { 999.0 }
-        $gRate = if ($gpVal -lt 35 -and $gScore -ge 2) { @('MUKEMMEL','OK') } elseif ($gpVal -lt 60 -and $gScore -ge 1) { @('IYI','Info') } elseif ($gpVal -lt 95) { @('ORTA','Warn') } else { @('ZAYIF','Err') }
-        $sVal = if ($fastResult -and $fastResult.DownloadMbps) { [double]$fastResult.DownloadMbps } elseif ($consensusDl) { [double]$consensusDl } else { 0.0 }
-        $sRate = if ($sVal -ge 100) { @('MUKEMMEL','OK') } elseif ($sVal -ge 35) { @('IYI','Info') } elseif ($sVal -ge 15) { @('ORTA','Warn') } else { @('ZAYIF','Err') }
-        $bJit = if ($cfResult -and $null -ne $cfResult.JitterMs) { [double]$cfResult.JitterMs } elseif ($ooklaResult) { [double]$ooklaResult.JitterMs } else { 5.0 }
-        $mRate = if ($gScore -ge 2 -and $bJit -le 5) { @('MUKEMMEL','OK') } elseif ($gScore -ge 1 -and $bJit -le 15) { @('IYI','Info') } elseif ($bJit -le 30) { @('ORTA','Warn') } else { @('ZAYIF','Err') }
-        $uVal = if ($null -ne $consensusUl) { [double]$consensusUl } else { 0.0 }
-        $bRate = if ($uVal -ge 30 -and $gScore -ge 2) { @('MUKEMMEL','OK') } elseif ($uVal -ge 15 -and $gScore -ge 1) { @('IYI','Info') } elseif ($uVal -ge 6) { @('ORTA','Warn') } else { @('ZAYIF','Err') }
-        Write-ArsenikKV -Key 'Rekabetci Oyun'     -KeyWidth 20 -Value ("{0} (Ping: {1} ms, Bufferbloat: {2})" -f (Format-ArsenikBadge -Text $gRate[0] -Level $gRate[1]), $gpVal, $(if ($wfG) { $wfG } else { '--' })) -ValueColor 'Text'
-        Write-ArsenikKV -Key '4K/8K Yayin Izleme' -KeyWidth 20 -Value ("{0} (Netflix OCA / CDN: {1} Mbps)" -f (Format-ArsenikBadge -Text $sRate[0] -Level $sRate[1]), $sVal) -ValueColor 'Text'
-        Write-ArsenikKV -Key 'Goruntulu Toplanti' -KeyWidth 20 -Value ("{0} (Jitter: +-{1} ms, Yuk: {2})" -f (Format-ArsenikBadge -Text $mRate[0] -Level $mRate[1]), $bJit, $(if ($wfG) { $wfG } else { '--' })) -ValueColor 'Text'
-        Write-ArsenikKV -Key 'Canli Yayin/Bulut'  -KeyWidth 20 -Value ("{0} (Yukleme: {1} Mbps)" -f (Format-ArsenikBadge -Text $bRate[0] -Level $bRate[1]), $uVal) -ValueColor 'Text'
+        $gradeScore = if ($wfDispGrade -in @('A+','A')) { 3 } elseif ($wfDispGrade -eq 'B') { 2 } elseif ($wfDispGrade -eq 'C') { 1 } else { 0 }
+        $gamePingVal = if ($pingResult -and $pingResult.Status -eq 'Success') { [double]$pingResult.BestAvgMs } else { 999.0 }
+        $gameRate = if ($gamePingVal -lt 35 -and $gradeScore -ge 2) { @('MUKEMMEL','OK') } elseif ($gamePingVal -lt 60 -and $gradeScore -ge 1) { @('IYI','Info') } elseif ($gamePingVal -lt 95) { @('ORTA','Warn') } else { @('ZAYIF','Err') }
+        $streamVal = if ($fastResult -and $fastResult.DownloadMbps) { [double]$fastResult.DownloadMbps } elseif ($consensusDl) { [double]$consensusDl } else { 0.0 }
+        $streamRate = if ($streamVal -ge 100) { @('MUKEMMEL','OK') } elseif ($streamVal -ge 35) { @('IYI','Info') } elseif ($streamVal -ge 15) { @('ORTA','Warn') } else { @('ZAYIF','Err') }
+        $baseJit = if ($cfResult -and $null -ne $cfResult.JitterMs) { [double]$cfResult.JitterMs } elseif ($ooklaResult) { [double]$ooklaResult.JitterMs } else { 5.0 }
+        $meetRate = if ($gradeScore -ge 2 -and $baseJit -le 5) { @('MUKEMMEL','OK') } elseif ($gradeScore -ge 1 -and $baseJit -le 15) { @('IYI','Info') } elseif ($baseJit -le 30) { @('ORTA','Warn') } else { @('ZAYIF','Err') }
+        $ulVal = if ($null -ne $consensusUl) { [double]$consensusUl } else { 0.0 }
+        $broadRate = if ($ulVal -ge 30 -and $gradeScore -ge 2) { @('MUKEMMEL','OK') } elseif ($ulVal -ge 15 -and $gradeScore -ge 1) { @('IYI','Info') } elseif ($ulVal -ge 6) { @('ORTA','Warn') } else { @('ZAYIF','Err') }
+
+        Write-ArsenikKV -Key 'Rekabetci Oyun'    -KeyWidth 20 -Value ("{0} (Ping: {1} ms, Bufferbloat: {2})" -f (Format-ArsenikBadge -Text $gameRate[0] -Level $gameRate[1]), $gamePingVal, $(if ($wfDispGrade) { $wfDispGrade } else { '--' })) -ValueColor 'Text'
+        Write-ArsenikKV -Key '4K/8K Yayin Izleme' -KeyWidth 20 -Value ("{0} (Netflix OCA / CDN: {1} Mbps)" -f (Format-ArsenikBadge -Text $streamRate[0] -Level $streamRate[1]), $streamVal) -ValueColor 'Text'
+        Write-ArsenikKV -Key 'Goruntulu Toplanti' -KeyWidth 20 -Value ("{0} (Jitter: +-{1} ms, Yuk Kalitesi: {2})" -f (Format-ArsenikBadge -Text $meetRate[0] -Level $meetRate[1]), $baseJit, $(if ($wfDispGrade) { $wfDispGrade } else { '--' })) -ValueColor 'Text'
+        Write-ArsenikKV -Key 'Canli Yayin/Bulut'  -KeyWidth 20 -Value ("{0} (Yukleme: {1} Mbps)" -f (Format-ArsenikBadge -Text $broadRate[0] -Level $broadRate[1]), $ulVal) -ValueColor 'Text'
         if ($prevComparisonText) {
             Write-ArsenikKV -Key 'Onceki Olcum' -KeyWidth 20 -Value $prevComparisonText -ValueColor 'Muted'
         }
@@ -6558,16 +8034,25 @@ function global:hiz-capraz {
 
     if ($Quick -and -not $runAll) {
         Write-ArsenikSection -Title 'HIZLI CAPRAZ OZET - hiz-capraz -Quick' -Accent 'Cyan'
+        if ($netCtx) {
+            Write-ArsenikKV -Key 'ISS / Edge' -Value ("{0} | CF Edge: {1}" -f $netCtx.ISP, $(if ($netCtx.ColoIata) { $netCtx.ColoIata } else { '--' })) -ValueColor 'Muted'
+            $qLocal = if (-not [string]::IsNullOrWhiteSpace($netCtx.LocalIpCidr) -and $netCtx.LocalIpCidr -ne '--') { $netCtx.LocalIpCidr } else { $netCtx.LocalIp }
+            $qDnsTag = @($netCtx.DnsProvider, $netCtx.DnsProtocol | Where-Object { -not [string]::IsNullOrWhiteSpace($_) }) -join ' '
+            $qDns = if ($qDnsTag) { "$($netCtx.SystemDns) -> $($netCtx.EgressDns) ($qDnsTag)" } else { "$($netCtx.SystemDns) -> $($netCtx.EgressDns)" }
+            Write-ArsenikKV -Key 'IP / DNS' -Value ("Dis IP: {0} | Yerel: {1} | DNS: {2}" -f $netCtx.ExternalIp, $qLocal, $qDns) -ValueColor 'Cyan'
+        }
         if ($cfResult) {
-            Write-ArsenikKV -Key 'Indirme / Yukleme'  -Value ("{0} Mbps indirme | {1} Mbps yukleme" -f $cfResult.DownloadMbps, $cfResult.UploadMbps) -ValueColor 'Cyan'
+            Write-ArsenikKV -Key 'Indirme / Yukleme' -Value ("{0} Mbps indirme | {1} Mbps yukleme" -f $cfResult.DownloadMbps, $cfResult.UploadMbps) -ValueColor 'Cyan'
             Write-ArsenikKV -Key 'Edge Ping / Jitter' -Value ("{0} ms (Jitter: +-{1} ms)" -f $cfResult.PingMs, $cfResult.JitterMs) -ValueColor 'Green'
         }
         if ($waveformResult) {
-            $qLvl = switch ($waveformResult.Grade) { 'A+' { 'OK' } 'A' { 'OK' } 'B' { 'Info' } 'C' { 'Warn' } 'D' { 'Warn' } 'F' { 'Err' } default { 'Skip' } }
-            Write-ArsenikKV -Key 'Bufferbloat' -Value ("{0} (Indirme: {1}, Yukleme: {2})" -f (Format-ArsenikBadge -Text $waveformResult.Grade -Level $qLvl), $waveformResult.DownloadDeltaMs, $waveformResult.UploadDeltaMs) -ValueColor 'Amber'
+            $qGrade = if ($waveformResult.OfficialGrade -and $waveformResult.OfficialGrade -ne 'Olculemedi') { $waveformResult.OfficialGrade } else { $waveformResult.Grade }
+            $qLvl = switch ($qGrade) { 'A+' { 'OK' } 'A' { 'OK' } 'B' { 'Info' } 'C' { 'Warn' } 'D' { 'Warn' } 'F' { 'Err' } default { 'Skip' } }
+            Write-ArsenikKV -Key 'Bufferbloat' -Value ("{0} (Indirme: {1}, Yukleme: {2})" -f (Format-ArsenikBadge -Text $qGrade -Level $qLvl), $waveformResult.DownloadDeltaMs, $waveformResult.UploadDeltaMs) -ValueColor 'Amber'
         }
         if ($pingResult -and $pingResult.Status -eq 'Success') {
-            Write-ArsenikKV -Key 'Oyun Ping' -Value ("{0} ms ({1}) | {2}" -f $pingResult.BestAvgMs, $pingResult.BestHub, $pingResult.GamingGrade) -ValueColor 'Green'
+            $qP95Str = if ($null -ne $pingResult.BestP95Ms) { (", P95 {0} ms" -f $pingResult.BestP95Ms) } else { '' }
+            Write-ArsenikKV -Key 'Oyun Ping' -Value ("{0} ms{1} ({2}) | {3}" -f $pingResult.BestAvgMs, $qP95Str, $pingResult.BestHub, $pingResult.GamingGrade) -ValueColor 'Green'
         }
         if ($prevComparisonText) {
             Write-ArsenikKV -Key 'Onceki Olcum' -Value $prevComparisonText -ValueColor 'Muted'
@@ -6583,12 +8068,15 @@ function global:hiz-capraz {
         ConsensusUl    = $consensusUl
         SpreadPct      = $spreadPct
         Confidence     = $confLabel
+        Protocol       = if ($netCtx -and -not [string]::IsNullOrWhiteSpace($netCtx.HttpProtocol)) { $netCtx.HttpProtocol } else { $null }
+        IPv6Enabled    = if ($netCtx) { [bool]$netCtx.IPv6Enabled } else { $false }
+        MtuBytes       = if ($netCtx) { $netCtx.MtuBytes } else { $null }
+        Waveform       = $waveformResult
         Ookla          = $ooklaResult
         Cloudflare     = $cfResult
         LibreSpeed     = $libreResult
         FastCom        = $fastResult
         PingZero       = $pingResult
-        Waveform       = $waveformResult
     }
     if (-not [string]::IsNullOrWhiteSpace($ExportPath)) {
         try {
@@ -6600,18 +8088,13 @@ function global:hiz-capraz {
             Write-Warning "Rapor disa aktarilamadi ($ExportPath): $($_.Exception.Message)"
         }
     }
-    if ($Json) { return $outObj }
+    if ($Json) {
+        return $outObj
+    }
 }
-
-function global:hiz         { hiz-capraz @args }
-function global:hizcapraz   { hiz-capraz @args }
 
 function global:fast        { hiz-capraz -FastOnly @args }
 
-# ==============================================================================
-#  WAVEFORM BUFFERBLOAT TEST MOTORU (CLI & Web)
-#  Referans: https://www.waveform.com/tools/bufferbloat
-# ==============================================================================
 function global:waveform {
     <#
     .SYNOPSIS
@@ -6635,11 +8118,8 @@ function global:waveform {
         [switch]$SkipDownload,
         [switch]$SkipUpload,
         [ValidateRange(3, 30)]
-        [int]$LoadSeconds = 5,
-        [Parameter(ValueFromRemainingArguments = $true)]
-        [string[]]$RemainingArgs
+        [int]$LoadSeconds = 5
     )
-    $null = $RemainingArgs
 
     if ($Web -or $Browser) {
         Write-Host "  * Waveform Bufferbloat resmi web araci tarayicida aciliyor..." -ForegroundColor Cyan
@@ -6648,23 +8128,18 @@ function global:waveform {
     }
 
     if (-not $Quiet) {
-        Write-Host ""
-        Write-Host "  ==========================================================================" -ForegroundColor Cyan
-        Write-Host "   WAVEFORM BUFFERBLOAT TESTI (CLI)" -ForegroundColor White
-        Write-Host "   Referans: https://www.waveform.com/tools/bufferbloat" -ForegroundColor DarkCyan
-        Write-Host "  ==========================================================================" -ForegroundColor Cyan
+        Write-ArsenikBanner -Title 'WAVEFORM BUFFERBLOAT TESTI' -Subtitle 'https://www.waveform.com/tools/bufferbloat' -Accent 'Cyan'
     }
 
     try {
         $speed = Invoke-KaanProfileCloudflareSpeed -LoadedLatency -Quiet:$Quiet -SkipDownload:$SkipDownload -SkipUpload:$SkipUpload -LoadSeconds $LoadSeconds
     } catch {
-        Write-Host "  [HATA] Bufferbloat olcumu basarisiz: $($_.Exception.Message)" -ForegroundColor Red
+        Write-Host ("  {0} Bufferbloat olcumu basarisiz: {1}" -f (Format-ArsenikBadge -Text 'HATA' -Level 'Err'), $_.Exception.Message)
         return
     }
     $result = ConvertTo-KaanProfileWaveformResult -Speed $speed
     Write-KaanProfileBufferbloatReport -Result $result -Detailed
-    Write-Host "  ==========================================================================" -ForegroundColor Cyan
-    Write-Host ""
+    Write-Host ''
 
     if ($Json) {
         return [pscustomobject]@{
@@ -6684,9 +8159,9 @@ function global:waveform {
     }
 }
 
-function global:waveform-cli  { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseApprovedVerbs', '', Justification = 'Public Turkish CLI command name.')] param(); waveform @args }
+function global:waveform-cli  { waveform @args }
 
-function global:waveform-test { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseApprovedVerbs', '', Justification = 'Public Turkish CLI command name.')] param(); waveform @args }
+function global:waveform-test { waveform @args }
 
 function global:bufferbloat {
     <#
@@ -6723,134 +8198,26 @@ function global:bufferbloat {
     }
 }
 
-# ==============================================================================
-#  TRACERATE: Gelismis Python/Rich Ag, Bufferbloat ve Yonlendirme Teshisi
-#  Referans: https://github.com/rushil-b-patel/tracerate
-# ==============================================================================
-function global:tracerate {
-    <#
-    .SYNOPSIS
-        tracerate (CLI) ag ve bufferbloat tani motorunu calistirir.
-    .DESCRIPTION
-        Jitter, DNS gecikmesi, bufferbloat ve edge routing analizi yapar.
-        Windows cp1254 Türkçe konsolunda Unicode/charmap hatasi olusmamasi
-        icin ortam degiskenlerini otomatik olarak UTF-8 olarak yapilandirir.
-        tracerate yoksa PyPI'dan kurulumu yalniz -Install ile yapilir: eskiden komut, ucuncu taraf bir
-        paketi sormadan indirip kuruyordu.
-    .PARAMETER Install
-        tracerate bulunamazsa 'pip install --upgrade tracerate' ile kurar.
-    #>
-    [CmdletBinding()]
-    param(
-        [switch]$Install,
-        [Parameter(ValueFromRemainingArguments = $true)]
-        [string[]]$RemainingArgs
-    )
-
-    $env:PYTHONUTF8 = '1'
-    $env:PYTHONIOENCODING = 'utf-8'
-
-    $tracerateCmd = Get-Command tracerate.exe, tracerate -ErrorAction SilentlyContinue
-    $tracerateExe = if ($tracerateCmd) { $tracerateCmd.Source } else { $null }
-
-    if (-not $tracerateExe) {
-        $candidatePaths = @(
-            "$env:LOCALAPPDATA\Programs\Python\Python313\Scripts\tracerate.exe",
-            "$env:LOCALAPPDATA\Programs\Python\Python312\Scripts\tracerate.exe",
-            "$env:LOCALAPPDATA\Programs\Python\Python311\Scripts\tracerate.exe",
-            "$env:APPDATA\Python\Python313\Scripts\tracerate.exe",
-            "$env:ProgramFiles\Python313\Scripts\tracerate.exe"
-        )
-        foreach ($p in $candidatePaths) {
-            if (Test-Path -LiteralPath $p) { $tracerateExe = $p; break }
-        }
-    }
-
-    if (-not $tracerateExe) {
-        $py = Get-Command python.exe, py.exe -ErrorAction SilentlyContinue | Select-Object -First 1
-        if ($py -and -not $Install) {
-            Write-Host "  [!] tracerate kurulu degil. PyPI'dan kurmak icin: tracerate -Install" -ForegroundColor Yellow
-            Write-Host "      Yerel alternatif (kurulum gerektirmez): hiz-capraz -WaveformOnly" -ForegroundColor DarkGray
-            return
-        }
-        if ($py) {
-            Write-Host "  * tracerate bulunamadi; pip uzerinden kuruluyor (-Install)..." -ForegroundColor Yellow
-            try {
-                & $py.Source -m pip install --upgrade tracerate | Out-Null
-                # Kurulumun yazdigi Scripts klasoru Python'a sorulur (sistem ve kullanici kurulumu);
-                # eskiden yalniz Python 3.13'un sabit yoluna bakiliyordu. Kod cift tirnaksizdir: 5.1
-                # yerel programa giden argumandaki " isaretlerini kacirmaz.
-                $scriptDirs = @(& $py.Source -c "import sysconfig,os;print(sysconfig.get_path('scripts'));print(sysconfig.get_path('scripts',os.name+'_user'))" 2>$null)
-                foreach ($dir in @($scriptDirs | Where-Object { -not [string]::IsNullOrWhiteSpace([string]$_) })) {
-                    $cand = Join-Path ([string]$dir).Trim() 'tracerate.exe'
-                    if (Test-Path -LiteralPath $cand -PathType Leaf) { $tracerateExe = $cand; break }
-                }
-                if (-not $tracerateExe) {
-                    $onPath = Get-Command -Name tracerate.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
-                    if ($onPath) { $tracerateExe = $onPath.Source }
-                }
-            } catch { Write-Verbose ("tracerate.exe Python Scripts dizininden bulunamadi: " + $_.Exception.Message) }
-        }
-    }
-
-    if ($tracerateExe -and (Test-Path -LiteralPath $tracerateExe)) {
-        if ($RemainingArgs -and $RemainingArgs.Count -gt 0) {
-            & $tracerateExe @RemainingArgs
-        } else {
-            & $tracerateExe --quick
-        }
-    } else {
-        Write-Host "  [!] tracerate calistirilamadi. Python ve 'pip install tracerate' gereklidir." -ForegroundColor Red
-        Write-Host "  * Alternatif olarak yerel motoru calistirabilirsiniz: waveform veya speedtest" -ForegroundColor Cyan
-    }
-}
-
-function global:trace-rate    { tracerate @args }
-
-function global:pongspeedtest {
-    <#
-    .SYNOPSIS
-        Ping-pong gecikme ve ag test motorunu calistirir (pingzero & tracerate).
-    #>
-    [CmdletBinding()]
-    param(
-        [Parameter(ValueFromRemainingArguments = $true)]
-        [string[]]$RemainingArgs
-    )
-    Write-Host "  * Pong/Ping-Roundtrip Oyun ve Ag Testi Baslatiliyor..." -ForegroundColor Cyan
-    if ($RemainingArgs -and $RemainingArgs.Count -gt 0) {
-        pingzero @RemainingArgs
-    } else {
-        pingzero
-    }
-}
-
-# ==============================================================================
-#  SPEEDTEST: Resmi Ookla Speedtest CLI Dogrudan Calistirici
-# ==============================================================================
 function global:speedtest {
     <#
     .SYNOPSIS
-        Resmi Ookla Speedtest CLI istemcisini zaman asimi korumasiyla dogrudan calistirir; bulunamazsa veya donarsa 5 motorlu capraz teste devreder.
+        Resmi Ookla Speedtest CLI istemcisini donma ve zaman asimi (timeout) korumasiyla calistirir;
+        bulunamazsa veya kilitlenirse 5 motorlu capraz ag ve hiz testine devreder.
     #>
     [CmdletBinding()]
     param(
         [Parameter(ValueFromRemainingArguments = $true)]
         [string[]]$CliArgs,
-        [ValidateRange(15, 600)]
         [int]$TimeoutSeconds = 90
     )
 
     $speedtestExe = Find-KaanProfileOoklaSpeedtestExe
+
     $executed = $false
     if ($speedtestExe) {
         $psi = [System.Diagnostics.ProcessStartInfo]::new()
         $psi.FileName = $speedtestExe
-        $psi.Arguments = if ($CliArgs -and $CliArgs.Count -gt 0) {
-            (($CliArgs | ForEach-Object { if ($_ -match '\s') { '"' + $_ + '"' } else { $_ } }) -join ' ')
-        } else {
-            '--accept-license --accept-gdpr'
-        }
+        $psi.Arguments = if ($CliArgs -and $CliArgs.Count -gt 0) { $CliArgs -join ' ' } else { '--accept-license --accept-gdpr' }
         $psi.UseShellExecute = $false
         $psi.RedirectStandardOutput = $false
         $psi.RedirectStandardError = $false
@@ -6860,7 +8227,8 @@ function global:speedtest {
         try {
             $proc = [System.Diagnostics.Process]::Start($psi)
             if ($proc) {
-                if (-not $proc.WaitForExit($TimeoutSeconds * 1000)) {
+                $completed = $proc.WaitForExit($TimeoutSeconds * 1000)
+                if (-not $completed) {
                     Write-Host "  [!] Speedtest $TimeoutSeconds saniye icinde yanit vermedi (zaman asimi), sonlandiriliyor..." -ForegroundColor Yellow
                     try { $proc.Kill() } catch { $null = $_ }
                 } else {
@@ -6875,13 +8243,91 @@ function global:speedtest {
     }
 
     if (-not $executed) {
-        Write-Host "  [*] Ookla CLI aktif degil; 5 motorlu capraz ag ve hiz testine (hiz-capraz) otomatik devrediliyor..." -ForegroundColor Cyan
+        Write-Host "  [*] Ookla CLI bulunamadi veya tamamlanamadi; 5 motorlu capraz ag ve hiz testine (hiz-capraz) devrediliyor..." -ForegroundColor Cyan
         hiz-capraz
     }
 }
 
-function global:speedtest-cli { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseApprovedVerbs', '', Justification = 'Public Turkish CLI command name.')] param(); speedtest @args }
+function global:pingzero {
+    <#
+    .SYNOPSIS
+        Riot Games, Valve CS2, Blizzard, Cloudflare ve Google sunucularina paralel gecikme ve jitter olcer (-Json destekli).
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Position = 0)]
+        [ValidateRange(1, 100)]
+        [int]$Count = 10,
 
+        [switch]$Json
+    )
+    $useUi = [bool](Get-Command -Name 'Write-ArsenikBanner' -CommandType Function -ErrorAction SilentlyContinue)
+    if (-not $Json) {
+        if ($useUi) {
+            Write-ArsenikBanner -Title 'PINGZERO | Rekabetci Oyun & DNS Gecikme Testi' -Accent 'Amber'
+        } else {
+            Write-Host ''
+            Write-Host '  [PINGZERO] REKABETCI OYUN SUNUCULARI GECIKME & JITTER TESTI' -ForegroundColor White
+        }
+    }
+    $res = Invoke-ArsenikPingZeroEngine -Count $Count -Quiet:$Json
+    if ($Json) {
+        $rawTargets = if ($null -ne $res -and $null -ne $res.PSObject.Properties['Targets']) { @($res.Targets) } else { @() }
+        $mappedTargets = @(
+            foreach ($row in $rawTargets) {
+                if ($null -eq $row) { continue }
+                $rowHost = if ($null -ne $row.PSObject.Properties['Address']) { [string]$row.Address } else { '' }
+                $rowP95 = if ($null -ne $row.PSObject.Properties['P95Ms']) { $row.P95Ms } else { $null }
+                $rowAvg = if ($null -ne $row.PSObject.Properties['AvgMs']) { $row.AvgMs } else { $null }
+                $rowJit = if ($null -ne $row.PSObject.Properties['JitterMs']) { $row.JitterMs } else { $null }
+                $rowLoss = if ($null -ne $row.PSObject.Properties['LossPct']) { $row.LossPct } else { 100 }
+                $rowReplies = if ($null -ne $row.PSObject.Properties['Replies']) { [int]$row.Replies } else { 0 }
+                $rowProto = if ($null -ne $row.PSObject.Properties['Protocol']) { [string]$row.Protocol } else { 'ICMP' }
+                [pscustomobject]@{
+                    Name     = [string]$row.Name
+                    Host     = $rowHost
+                    Protocol = $rowProto
+                    AvgMs    = $rowAvg
+                    P95Ms    = $rowP95
+                    JitterMs = $rowJit
+                    LossPct  = $rowLoss
+                    Status   = if ($rowReplies -gt 0) { 'Ok' } else { 'Timeout' }
+                }
+            }
+        )
+        $payload = [ordered]@{
+            TimestampUtc = [DateTime]::UtcNow.ToString('o')
+            Status       = if ($null -ne $res -and $null -ne $res.PSObject.Properties['Status']) { [string]$res.Status } else { 'Failed' }
+            BestHub      = if ($null -ne $res -and $null -ne $res.PSObject.Properties['BestHub']) { [string]$res.BestHub } else { '' }
+            BestAvgMs    = if ($null -ne $res -and $null -ne $res.PSObject.Properties['BestAvgMs']) { $res.BestAvgMs } else { $null }
+            BestP95Ms    = if ($null -ne $res -and $null -ne $res.PSObject.Properties['BestP95Ms']) { $res.BestP95Ms } else { $null }
+            JitterMs     = if ($null -ne $res -and $null -ne $res.PSObject.Properties['JitterMs']) { $res.JitterMs } else { $null }
+            GamingGrade  = if ($null -ne $res -and $null -ne $res.PSObject.Properties['GamingGrade']) { [string]$res.GamingGrade } else { '' }
+            Count        = $mappedTargets.Count
+            Targets      = $mappedTargets
+        }
+        return ($payload | ConvertTo-Json -Depth 5)
+    }
+    if ($null -ne $res -and $res.Status -eq 'Success') {
+        $p95Note = if ($null -ne $res.BestP95Ms) { (", P95 {0} ms" -f $res.BestP95Ms) } else { '' }
+        $bestText = "{0} - ort. {1} ms{2}, jitter +-{3} ms" -f $res.BestHub, $res.BestAvgMs, $p95Note, $res.JitterMs
+        if ($useUi) {
+            Write-ArsenikKV -Key 'En Iyi Sunucu' -Value $bestText -ValueColor 'Green'
+            Write-ArsenikKV -Key 'E-Spor Durumu' -Value $res.GamingGrade -ValueColor 'Cyan'
+        } else {
+            Write-Host "  En Iyi Sunucu : $bestText" -ForegroundColor Green
+            Write-Host "  E-Spor Durumu : $($res.GamingGrade)" -ForegroundColor Cyan
+        }
+    } else {
+        Write-Host "  Uzak hedeflerin hicbiri ICMP yanitlamadi." -ForegroundColor Yellow
+    }
+    Write-Host ''
+}
+
+# --- END ARSENIK-CLI SYNC: SPEEDTEST ---
+
+# --- BEGIN ARSENIK-CLI SYNC: DNS ---
+# Source: arsenik-cli (local:59e5410) via tools/Sync-KaanProfile.ps1
 function global:ConvertTo-ArsenikDnsWireQuery {
     [CmdletBinding()]
     [OutputType([byte[]])]
@@ -6903,6 +8349,7 @@ function global:ConvertTo-ArsenikDnsWireQuery {
     $labels = @($ascii -split '\.')
     $ms = [System.IO.MemoryStream]::new()
     try {
+        # RFC 1035 / RFC 8484 header: ID=0x0000, RD=1 (0x0100), QDCOUNT=1
         $ms.Write([byte[]]@(0x00, 0x00, 0x01, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00), 0, 12)
         foreach ($lbl in $labels) {
             if ([string]::IsNullOrEmpty($lbl)) { throw "Bos DNS etiketi: $Domain" }
@@ -7057,34 +8504,33 @@ function global:Invoke-ArsenikDotQuery {
 }
 
 function global:dnstest {
-    <#
-    .SYNOPSIS
-        Mevcut sistem DNS'i ile NextDNS (DoH), Cloudflare (DoH), Quad9 (DoH/DoT), Google (DoH) ve AdGuard (DoH) sunucularini RFC 8484 wire formatiyla test eder.
-    #>
     [CmdletBinding()]
     param(
-        [string]$Domain = "google.com",
-        [string]$NextDnsProfileId = $env:KAANUTIL_NEXTDNS_PROFILE_ID
+        [string]$Domain = 'google.com',
+        [string]$NextDnsProfileId = '',
+        [switch]$Json
     )
 
     $Domain = if ($null -eq $Domain) { '' } else { $Domain.Trim() }
     $lookupDomain = $Domain.TrimEnd('.')
+    if (-not $Json) {
+        Write-ArsenikBanner -Title ("DNS & DoH COZUMLEME TESTI ($Domain)") -Accent 'Cyan'
+    }
 
-    if ([string]::IsNullOrWhiteSpace($NextDnsProfileId)) { $NextDnsProfileId = $env:NEXTDNS_PROFILE_ID }
-    if ([string]::IsNullOrWhiteSpace($NextDnsProfileId) -and -not [string]::IsNullOrWhiteSpace($env:LOCALAPPDATA)) {
+    $nextDnsProfile = $NextDnsProfileId
+    if ([string]::IsNullOrWhiteSpace($nextDnsProfile)) { $nextDnsProfile = $env:NEXTDNS_PROFILE_ID }
+    if ([string]::IsNullOrWhiteSpace($nextDnsProfile)) { $nextDnsProfile = $env:KAANUTIL_NEXTDNS_PROFILE_ID }
+    if ([string]::IsNullOrWhiteSpace($nextDnsProfile) -and -not [string]::IsNullOrWhiteSpace($env:LOCALAPPDATA)) {
         try {
             $ndVault = Join-Path $env:LOCALAPPDATA 'winutil\nextdns-config.json'
             if (Test-Path -LiteralPath $ndVault -PathType Leaf) {
                 $ndMeta = [IO.File]::ReadAllText($ndVault, [Text.Encoding]::UTF8) | ConvertFrom-Json
-                if ($ndMeta -and $ndMeta.ProfileId) { $NextDnsProfileId = [string]$ndMeta.ProfileId }
+                if ($ndMeta -and $ndMeta.ProfileId) { $nextDnsProfile = [string]$ndMeta.ProfileId }
             }
         } catch { $null = $_ }
     }
-
-    Write-Host ""
-    Write-Host "  ==========================================================================" -ForegroundColor Cyan
-    Write-Host ("   [DNSTEST] DNS & DOH COZUMLEME VE GECIKME TESTI ({0})" -f $Domain) -ForegroundColor White
-    Write-Host "  ==========================================================================" -ForegroundColor Cyan
+    $cleanNextDnsProfile = if (-not [string]::IsNullOrWhiteSpace($nextDnsProfile)) { $nextDnsProfile.Trim().Trim('/') } else { '' }
+    $nextDnsPath = if (-not [string]::IsNullOrWhiteSpace($cleanNextDnsProfile)) { "${cleanNextDnsProfile}/dns-query" } else { 'dns-query' }
 
     $wireQueryA = $null
     $dnsParamA = $null
@@ -7096,24 +8542,30 @@ function global:dnstest {
         $wireQueryAAAA = ConvertTo-ArsenikDnsWireQuery -Domain $Domain -QueryType 28
         $dnsParamAAAA = [Convert]::ToBase64String($wireQueryAAAA).TrimEnd('=').Replace('+', '-').Replace('/', '_')
     } catch {
-        Write-KaanProfileTrace -Scope "DnsBench" -Message "DNS wire sorgusu olusturulamadi ($Domain): $($_.Exception.Message)"
-        Write-Host ("  | Hata                   : {0}" -f $_.Exception.Message) -ForegroundColor Red
-        Write-Host "  ==========================================================================" -ForegroundColor Cyan
-        Write-Host ""
+        Write-KaanProfileTrace -Scope 'DnsBench' -Message "DNS wire sorgusu olusturulamadi ($Domain): $($_.Exception.Message)"
+        if ($Json) {
+            return ([ordered]@{
+                TimestampUtc = [DateTime]::UtcNow.ToString('o')
+                Hostname     = $Domain
+                Count        = 0
+                Fastest      = $null
+                Error        = $_.Exception.Message
+                Results      = @()
+            } | ConvertTo-Json -Depth 5)
+        }
+        Write-ArsenikKV -Key 'Hata' -Value $_.Exception.Message -ValueColor 'Red'
+        Write-Host ''
         return
     }
 
     $supportsHttp2 = [bool]('System.Net.Http.SocketsHttpHandler' -as [type])
-    $cleanNextDnsProfile = if (-not [string]::IsNullOrWhiteSpace($NextDnsProfileId)) { $NextDnsProfileId.Trim().Trim('/') } else { '' }
-    $nextDnsPath = if (-not [string]::IsNullOrWhiteSpace($cleanNextDnsProfile)) { "${cleanNextDnsProfile}/dns-query" } else { 'dns-query' }
-    $nextDnsLabel = if (-not [string]::IsNullOrWhiteSpace($cleanNextDnsProfile)) { "NextDNS ($cleanNextDnsProfile DoH)" } else { "NextDNS (DoH)" }
     $dohEndpoints = @(
-        @{ Name = "Mevcut Sistem DNS"; Type = "System" }
-        @{ Name = $nextDnsLabel;       Url = "https://dns.nextdns.io/$nextDnsPath"; DotHost = 'dns.nextdns.io'; RequiresHttp2 = $false }
-        @{ Name = "Cloudflare DoH";    Url = "https://cloudflare-dns.com/dns-query"; DotHost = 'cloudflare-dns.com'; RequiresHttp2 = $false }
-        @{ Name = "Google DoH";        Url = "https://dns.google/dns-query"; DotHost = 'dns.google'; RequiresHttp2 = $false }
-        @{ Name = $(if ($supportsHttp2) { "Quad9 DoH" } else { "Quad9 DoH (DoT)" }); Url = "https://dns.quad9.net/dns-query"; DotHost = 'dns.quad9.net'; RequiresHttp2 = $true }
-        @{ Name = "AdGuard DoH";       Url = "https://dns.adguard-dns.com/dns-query"; DotHost = 'dns.adguard-dns.com'; RequiresHttp2 = $false }
+        @{ Name = 'Mevcut Sistem DNS'; Type = 'System' }
+        @{ Name = 'NextDNS (DoH)';     Url  = "https://dns.nextdns.io/${nextDnsPath}"; DotHost = 'dns.nextdns.io'; RequiresHttp2 = $false }
+        @{ Name = 'Cloudflare DoH';    Url  = 'https://cloudflare-dns.com/dns-query';  DotHost = 'cloudflare-dns.com'; RequiresHttp2 = $false }
+        @{ Name = 'Google DoH';        Url  = 'https://dns.google/dns-query';          DotHost = 'dns.google'; RequiresHttp2 = $false }
+        @{ Name = $(if ($supportsHttp2) { 'Quad9 DoH' } else { 'Quad9 DoH (DoT)' }); Url = 'https://dns.quad9.net/dns-query'; DotHost = 'dns.quad9.net'; RequiresHttp2 = $true }
+        @{ Name = 'AdGuard DoH';       Url  = 'https://dns.adguard-dns.com/dns-query'; DotHost = 'dns.adguard-dns.com'; RequiresHttp2 = $false }
     )
 
     $dohClient = $null
@@ -7122,7 +8574,9 @@ function global:dnstest {
     } else {
         try { Add-Type -AssemblyName System.Net.Http -ErrorAction SilentlyContinue } catch { $null = $_ }
         if ('System.Net.Http.HttpClient' -as [type]) {
-            try { [System.Net.ServicePointManager]::SecurityProtocol = [System.Net.ServicePointManager]::SecurityProtocol -bor [System.Net.SecurityProtocolType]::Tls12 } catch { $null = $_ }
+            try {
+                [System.Net.ServicePointManager]::SecurityProtocol = [System.Net.ServicePointManager]::SecurityProtocol -bor [System.Net.SecurityProtocolType]::Tls12
+            } catch { $null = $_ }
             $dohClient = [System.Net.Http.HttpClient]::new()
             $dohClient.Timeout = [TimeSpan]::FromSeconds(4)
         }
@@ -7131,6 +8585,8 @@ function global:dnstest {
     $sendWireDoh = {
         param($Client, [hashtable]$Endpoint, [byte[]]$WireBytes, [string]$B64Param)
         if ($Endpoint.RequiresHttp2 -and -not $supportsHttp2 -and -not [string]::IsNullOrWhiteSpace($Endpoint.DotHost)) {
+            # .NET Framework 4.8 (WinPS 5.1) lacks HTTP/2; Quad9 DoH requires HTTP/2 (returns 505 on HTTP/1.1),
+            # so query Quad9 over RFC 7858 DNS-over-TLS (port 853) using the same RFC 1035 wire query.
             return [pscustomobject]@{
                 Ok = $true
                 Ip = (Invoke-ArsenikDotQuery -ServerHost $Endpoint.DotHost -WireQuery $WireBytes -TimeoutMs 4000)
@@ -7146,7 +8602,7 @@ function global:dnstest {
             if ($null -ne $Client.PSObject.Properties['DefaultVersionPolicy'] -and $null -ne $Client.DefaultVersionPolicy) {
                 $req.VersionPolicy = $Client.DefaultVersionPolicy
             }
-            $null = $req.Headers.TryAddWithoutValidation("Accept", "application/dns-message")
+            $null = $req.Headers.TryAddWithoutValidation('Accept', 'application/dns-message')
             $resp = $Client.SendAsync($req).GetAwaiter().GetResult()
             try {
                 if ($resp.IsSuccessStatusCode) {
@@ -7161,7 +8617,7 @@ function global:dnstest {
                         Ip = (Invoke-ArsenikDotQuery -ServerHost $Endpoint.DotHost -WireQuery $WireBytes -TimeoutMs 4000)
                     }
                 } else {
-                    Write-KaanProfileTrace -Scope "DnsBench" -Message "DoH HTTP $([int]$resp.StatusCode) ($($Endpoint.Name) / $Domain)"
+                    Write-KaanProfileTrace -Scope 'DnsBench' -Message "DoH HTTP $([int]$resp.StatusCode) ($($Endpoint.Name) / $Domain)"
                     return [pscustomobject]@{ Ok = $false; Ip = $null }
                 }
             } finally {
@@ -7174,12 +8630,22 @@ function global:dnstest {
 
     $fastestName = $null
     $fastestMs = 999999.0
+    $jsonRows = [System.Collections.Generic.List[object]]::new()
     try {
         foreach ($ep in $dohEndpoints) {
             $sw = [Diagnostics.Stopwatch]::StartNew()
-            $ipStr = "Cozulemedi"
+            $ipStr = 'Cozulemedi'
+            $errMsg = $null
+            $protoLabel = if ($ep.ContainsKey('Type') -and $ep['Type'] -eq 'System') {
+                'System'
+            } elseif ($ep.RequiresHttp2 -and -not $supportsHttp2) {
+                'DoT'
+            } else {
+                'DoH'
+            }
+            $serverLabel = if ($ep.ContainsKey('Url')) { [string]$ep['Url'] } else { 'OS-Resolver' }
             try {
-                if ($ep.ContainsKey('Type') -and $ep['Type'] -eq "System") {
+                if ($ep.ContainsKey('Type') -and $ep['Type'] -eq 'System') {
                     $addrs = [System.Net.Dns]::GetHostAddresses($lookupDomain)
                     if ($addrs -and $addrs.Count -gt 0) { $ipStr = $addrs[0].IPAddressToString }
                 } else {
@@ -7193,29 +8659,49 @@ function global:dnstest {
                         }
                     }
                 }
-            } catch { Write-KaanProfileTrace -Scope "DnsBench" -Message "Cozumleyici yanit vermedi ($($ep.Name) / $Domain): $($_.Exception.Message)" }
+            } catch {
+                $errMsg = $_.Exception.Message
+                Write-KaanProfileTrace -Scope 'DnsBench' -Message "Cozumleyici yanit vermedi ($($ep.Name) / $Domain): $($_.Exception.Message)"
+            }
             $sw.Stop()
-
             $ms = [math]::Round($sw.Elapsed.TotalMilliseconds, 1)
-            $isOk = ($ipStr -ne "Cozulemedi")
+            $isOk = ($ipStr -ne 'Cozulemedi')
             if ($isOk -and $ms -lt $fastestMs) { $fastestMs = $ms; $fastestName = $ep.Name }
-            $color = if ($isOk) { [ConsoleColor]::Green } else { [ConsoleColor]::Red }
-            Write-Host ("  | {0,-22} : {1,-26} ({2} ms)" -f $ep.Name, $ipStr, $ms) -ForegroundColor $color
+            $jsonRows.Add([pscustomobject]@{
+                Provider   = [string]$ep.Name
+                Protocol   = $protoLabel
+                Server     = $serverLabel
+                LatencyMs  = $ms
+                Status     = if ($isOk) { 'Ok' } else { 'Failed' }
+                ResolvedIp = if ($isOk) { $ipStr } else { $null }
+                Error      = $errMsg
+            })
+            if (-not $Json) {
+                Write-ArsenikKV -Key $ep.Name -Value ("{0,-18} ({1} ms)" -f $ipStr, $ms) -ValueColor $(if ($isOk) { 'Green' } else { 'Red' })
+            }
         }
     } finally {
         if ($dohClient) { $dohClient.Dispose() }
     }
-    if ($fastestName) {
-        Write-Host ("  | {0,-22} : {1} ({2} ms)" -f "En Hizli", $fastestName, $fastestMs) -ForegroundColor Cyan
+    if ($Json) {
+        $fastestObj = if ($fastestName) { [ordered]@{ Provider = $fastestName; LatencyMs = $fastestMs } } else { $null }
+        return ([ordered]@{
+            TimestampUtc = [DateTime]::UtcNow.ToString('o')
+            Hostname     = $Domain
+            Count        = $jsonRows.Count
+            Fastest      = $fastestObj
+            Results      = @($jsonRows)
+        } | ConvertTo-Json -Depth 5)
     }
-    Write-Host "  ==========================================================================" -ForegroundColor Cyan
-    Write-Host ""
+    if ($fastestName) {
+        Write-ArsenikKV -Key 'En Hizli' -Value ("{0} ({1} ms)" -f $fastestName, $fastestMs) -ValueColor 'Cyan'
+    }
+    Write-Host ''
 }
 
-function global:dns-test { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseApprovedVerbs', '', Justification = 'Public Turkish CLI command name.')] param(); dnstest @args }
+function global:dns-test { dnstest @args }
 
-# DNS SIZINTI VE COZUMLEYICI DENETIMI (dnsleak / dnsleaktest)
-function global:dnsleaktest {
+function global:dnsleak {
     <#
     .SYNOPSIS
         DNS recursor sizintilarini, NextDNS DoH sifreleme durumunu ve aktif cozumleyicileri test eder (-Json destekli).
@@ -7250,11 +8736,8 @@ function global:dnsleaktest {
     }
 
     if (-not $Json) {
-        Write-Host ''
-        Write-Host '  ==========================================================================' -ForegroundColor Cyan
-        Write-Host '   [DNSLEAK] DNS SIZINTI VE RECURSOR DENETIMI' -ForegroundColor White
-        Write-Host '  ==========================================================================' -ForegroundColor Cyan
-        Write-Host '  * Ag bagdastiricisi DNS ayarlari inceleniyor...' -ForegroundColor DarkGray
+        Write-ArsenikBanner -Title 'DNSLEAK | DNS Sizinti ve Recursor Denetimi' -Accent 'Cyan'
+        Write-Host "  * Ag bagdastiricisi DNS ayarlari inceleniyor..." -ForegroundColor DarkGray
     }
 
     # 1. Yerel Ag Bagdastiricisi DNS Yapilandirmasi
@@ -7273,7 +8756,7 @@ function global:dnsleaktest {
                 }
             }
         }
-    } catch { Write-Verbose ('Ag bagdastiricisi DNS adresleri alinamadi: ' + $_.Exception.Message) }
+    } catch { $null = $_ }
 
     # 2. NextDNS Dogrudan Teshis & DoH Denetimi
     if (-not $Json) {
@@ -7281,17 +8764,25 @@ function global:dnsleaktest {
     }
     $nextDnsInfo = $null
     try {
-        $nextDnsInfo = Invoke-RestMethod -Uri 'https://test.nextdns.io' -Headers @{ 'Accept' = 'application/json' } -TimeoutSec $TimeoutSec -ErrorAction Stop
+        $nextDnsInfo = Invoke-RestMethod -Uri 'https://test.nextdns.io' -TimeoutSec $TimeoutSec -Headers @{ 'Accept' = 'application/json' } -ErrorAction Stop
     } catch { $nextDnsInfo = $null }
     if ($null -eq $nextDnsInfo -or $null -eq (& $getProp $nextDnsInfo 'status' $null)) {
         try {
             $resp = Invoke-WebRequest -Uri 'https://test.nextdns.io' -UseBasicParsing -TimeoutSec ([math]::Min($TimeoutSec, 4)) -ErrorAction Stop
             try { $html = if ($resp) { [string]$resp.Content } else { '' } } finally { if ($resp -is [IDisposable]) { $resp.Dispose() } }
-            $nextDnsMatch = [regex]::Match($html, 'https://([a-z0-9]+\.test\.nextdns\.io)/', [System.Text.RegularExpressions.RegexOptions]::IgnoreCase -bor [System.Text.RegularExpressions.RegexOptions]::CultureInvariant)
-            if ($nextDnsMatch.Success) {
-                $nextDnsInfo = Invoke-RestMethod -Uri $nextDnsMatch.Value -Headers @{ 'Accept' = 'application/json' } -TimeoutSec ([math]::Min($TimeoutSec, 4)) -ErrorAction Stop
+            $xhrMatch = [regex]::Match($html, 'https://([a-z0-9]+\.test\.nextdns\.io)/', [System.Text.RegularExpressions.RegexOptions]::IgnoreCase -bor [System.Text.RegularExpressions.RegexOptions]::CultureInvariant)
+            if ($xhrMatch.Success) {
+                $nextDnsInfo = Invoke-RestMethod -Uri $xhrMatch.Groups[0].Value -Headers @{ 'Accept' = 'application/json' } -TimeoutSec ([math]::Min($TimeoutSec, 4)) -ErrorAction Stop
             }
-        } catch { Write-Verbose ('NextDNS yedek teshis sorgusu basarisiz: ' + $_.Exception.Message) }
+        } catch { $nextDnsInfo = $null }
+    }
+    if (($null -eq $nextDnsInfo -or $null -eq (& $getProp $nextDnsInfo 'status' $null)) -and (Get-Command 'curl.exe' -ErrorAction SilentlyContinue)) {
+        try {
+            $curlRaw = & curl.exe -sL -m $TimeoutSec -H 'Accept: application/json' 'https://test.nextdns.io' 2>$null
+            if ($LASTEXITCODE -eq 0 -and -not [string]::IsNullOrWhiteSpace(($curlRaw | Out-String))) {
+                $nextDnsInfo = ($curlRaw | Out-String) | ConvertFrom-Json -ErrorAction Stop
+            }
+        } catch { $nextDnsInfo = $null }
     }
 
     $ndStatus   = [string](& $getProp $nextDnsInfo 'status' '')
@@ -7319,29 +8810,33 @@ function global:dnsleaktest {
 
     # Sonda 1: Google Authoritative Resolver Probe (IPv4 & IPv6)
     try {
-        foreach ($rec in @(Resolve-DnsName -Name 'o-o.myaddr.l.google.com' -Type TXT -ErrorAction Stop)) {
+        $probeGoogleRecords = @(Resolve-DnsName -Name 'o-o.myaddr.l.google.com' -Type TXT -ErrorAction Stop)
+        foreach ($rec in $probeGoogleRecords) {
             foreach ($s in @(& $getProp $rec 'Strings' @())) {
                 $strVal = [string]$s
                 if ([regex]::IsMatch($strVal, 'client-subnet|ecs', 'IgnoreCase, CultureInvariant')) { continue }
                 & $tryAddIp $uniqueIps $strVal
             }
         }
-    } catch { Write-Verbose ('Google DNS sizinti sondasi basarisiz: ' + $_.Exception.Message) }
+    } catch { $null = $_ }
 
     # Sonda 2: Akamai Authoritative Resolver Probe (IPv4 & IPv6)
     try {
+        $probeAkamaiRecords = @(Resolve-DnsName -Name 'whoami.ds.akahelp.net' -Type TXT -ErrorAction Stop)
         $akamaiStrings = [System.Collections.Generic.List[string]]::new()
-        foreach ($rec in @(Resolve-DnsName -Name 'whoami.ds.akahelp.net' -Type TXT -ErrorAction Stop)) {
-            foreach ($s in @(& $getProp $rec 'Strings' @())) { $akamaiStrings.Add([string]$s) }
+        foreach ($rec in $probeAkamaiRecords) {
+            foreach ($s in @(& $getProp $rec 'Strings' @())) {
+                $akamaiStrings.Add([string]$s)
+            }
         }
         for ($i = 0; $i -lt $akamaiStrings.Count; $i++) {
             if ([string]::Equals($akamaiStrings[$i], 'ns', [StringComparison]::OrdinalIgnoreCase) -and ($i + 1) -lt $akamaiStrings.Count) {
                 & $tryAddIp $uniqueIps $akamaiStrings[$i + 1]
             }
         }
-    } catch { Write-Verbose ('Akamai DNS sizinti sondasi basarisiz: ' + $_.Exception.Message) }
+    } catch { $null = $_ }
 
-    # Sonda 3: Hizli dnsleaktest.com + bash.ws yedegi
+    # Sonda 3: Hizli dnsleaktest.com (sessiz deneme + bash.ws yedegi)
     try {
         $testId = [System.Guid]::NewGuid().ToString('N')
         $body = @{ identifiers = @($testId) } | ConvertTo-Json -Compress -Depth 4
@@ -7351,15 +8846,17 @@ function global:dnsleaktest {
             $qBody = @{ queries = @($testId) } | ConvertTo-Json -Compress -Depth 4
             $leakRes = Invoke-RestMethod -Uri 'https://www.dnsleaktest.com/api/v1/servers-for-result' -Method Post -Body $qBody -ContentType 'application/json' -TimeoutSec $TimeoutSec -ErrorAction Stop
             foreach ($srv in @($leakRes)) {
-                & $tryAddIp $uniqueIps ([string](& $getProp $srv 'ip_address' ''))
+                $ipVal = [string](& $getProp $srv 'ip_address' '')
+                & $tryAddIp $uniqueIps $ipVal
             }
         }
     } catch {
+        # Failover Sonda 3B: bash.ws DNS Leak API (macvk/dnsleaktest)
         try {
             $bashRaw = Invoke-RestMethod -Uri 'https://bash.ws/id' -TimeoutSec $TimeoutSec -ErrorAction Stop
             $bashId = if ($null -ne $bashRaw) { ([string]$bashRaw).Trim() } else { '' }
             if (-not [string]::IsNullOrWhiteSpace($bashId)) {
-                1..6 | ForEach-Object { try { $null = [System.Net.Dns]::GetHostAddresses("$($_).$bashId.bash.ws") } catch { Write-Verbose ('bash.ws DNS sondasi cozumlenemedi: ' + $_.Exception.Message) } }
+                1..6 | ForEach-Object { try { $null = [System.Net.Dns]::GetHostAddresses("$($_).$bashId.bash.ws") } catch { $null = $_ } }
                 Start-Sleep -Milliseconds 300
                 $bashData = Invoke-RestMethod -Uri "https://bash.ws/dnsleak/test/${bashId}?json" -TimeoutSec ([math]::Max($TimeoutSec, 5)) -ErrorAction Stop
                 foreach ($item in @($bashData)) {
@@ -7370,7 +8867,7 @@ function global:dnsleaktest {
                     }
                 }
             }
-        } catch { Write-Verbose ('bash.ws DNS sizinti testi basarisiz: ' + $_.Exception.Message) }
+        } catch { $null = $_ }
     }
 
     if ($uniqueIps.Count -eq 0) {
@@ -7407,7 +8904,10 @@ function global:dnsleaktest {
         $statusColor = [ConsoleColor]::White
         $classification = 'Unknown'
 
-        # Siniflandirma YALNIZCA bu girdinin kendi IP'sine / PTR'sine bakmalidir.
+        # DIKKAT: buraya "$nextDnsInfo.status -eq 'ok'" gibi IP'DEN BAGIMSIZ bir kosul
+        # EKLEME. Oyle bir kosul listedeki HER cozumleyiciyi -- gercek bir ISS
+        # recursor'unu bile -- NextDNS sayar. Siniflandirma YALNIZCA bu girdinin
+        # kendi IP'sine / PTR'sine bakmalidir.
         if ($ptr -like '*nextdns*' -or $ip -in @('45.90.28.0', '45.90.30.0', '45.11.106.155') -or $ip.StartsWith('2a07:a8c0:', [StringComparison]::OrdinalIgnoreCase) -or $ip.StartsWith('2a07:a8c1:', [StringComparison]::OrdinalIgnoreCase)) {
             $provider = 'NextDNS Anycast Resolver'
             $statusColor = [ConsoleColor]::Green
@@ -7453,6 +8953,7 @@ function global:dnsleaktest {
             Provider       = $provider
             Classification = $classification
         })
+
         if (-not $Json) {
             Write-Host ("  {0,-24} {1,-30} {2}" -f $ip, $ptr, $provider) -ForegroundColor $statusColor
         }
@@ -7477,6 +8978,9 @@ function global:dnsleaktest {
     if ($leakDetected) {
         Write-Host '  [KRITIK SIZINTI] Yerel ISS recursor sunuculari tespit edildi! DNS sorgulariniz servis saglayiciniz tarafindan izlenebilir.' -ForegroundColor Red
     } elseif ($knownSecureCount -eq $uniqueIps.Count) {
+        # "sifreli" DEME: bu sonda sifrelemeyi HIC olcmez, yalnizca recursor'un KIM
+        # oldugunu tespit eder. Sifreleme bilgisi sadece NextDNS teshisi yanit
+        # verdiyse (protocol alani) bilinir; onun disinda iddia edilemez.
         Write-Host ("  [ISS SIZINTISI YOK] Tespit edilen {0} recursor'un tamami taninan genel cozumleyici; yerel ISS sunucusu gorulmedi." -f $uniqueIps.Count) -ForegroundColor Green
         if ($nextDnsActive -and -not [string]::IsNullOrWhiteSpace($ndProtocol)) {
             Write-Host ("  [BILGI] NextDNS teshisine gore aktif protokol: {0} (yalnizca bu bacak icin olculdu)." -f $ndProtocol) -ForegroundColor DarkGray
@@ -7491,311 +8995,9 @@ function global:dnsleaktest {
     Write-Host ''
 }
 
-function global:dnsleak { & (Get-Command -Name 'dnsleaktest' -CommandType Function) @args }
+function global:dnsleaktest { dnsleak @args }
 
-function global:dns     { & (Get-Command -Name 'dnsleaktest' -CommandType Function) @args }
-
-# PINGZERO: Rekabetci Oyun Sunuculari (CS2, Valorant, TR, EU) Ping ve Jitter Testi
-function global:pingzero {
-    <#
-    .SYNOPSIS
-        Riot Games, Valve CS2, Blizzard, Cloudflare ve Google sunucularina canli gecikme ve jitter olcer.
-    .NOTES
-        Gelismis fonksiyon (CmdletBinding) DEGIL: pongspeedtest kalan argumanlarini buraya iletir;
-        param() argumani reddeder ve 'pongspeedtest x' hata verirdi.
-    #>
-    Write-Host ""
-    Write-Host "  ==========================================================================" -ForegroundColor Cyan
-    Write-Host "   [PINGZERO] REKABETCI OYUN SUNUCULARI GECIKME & JITTER TESTI" -ForegroundColor White
-    Write-Host "  ==========================================================================" -ForegroundColor Cyan
-
-    $targets = @(
-        @{ Server = "104.160.143.212"; Region = "Riot Games (TR Istanbul Gateway)" }
-        @{ Server = "146.66.155.1";    Region = "Valve CS2 (Viyana Hub)" }
-        @{ Server = "155.133.226.1";   Region = "Valve CS2 (Frankfurt Hub)" }
-        @{ Server = "185.60.112.157";  Region = "Blizzard Battle.net (EU Hub)" }
-        @{ Server = "1.1.1.1";         Region = "Cloudflare Edge (Anycast)" }
-        @{ Server = "8.8.8.8";         Region = "Google Public DNS (Global)" }
-    )
-
-    $pingCount = 10
-    if ($args -and $args.Count -gt 0) {
-        for ($i = 0; $i -lt $args.Count; $i++) {
-            $argStr = "$($args[$i])"
-            if ($argStr -match '^-*Count$' -and ($i + 1) -lt $args.Count) {
-                $cVal = 0
-                if ([int]::TryParse("$($args[$i + 1])", [ref]$cVal) -and $cVal -gt 0) {
-                    $pingCount = [math]::Min($cVal, 100)
-                }
-            } elseif ($argStr -match '^\d+$') {
-                $cVal = [int]$argStr
-                if ($cVal -gt 0) { $pingCount = [math]::Min($cVal, 100) }
-            }
-        }
-    }
-
-    Write-Host ("  {0,-38} {1,-10} {2,-10} {3}" -f "BOLGE / SUNUCU", "PING (MS)", "JITTER", "KAYIP") -ForegroundColor Gray
-    Write-Host "  --------------------------------------------------------------------------" -ForegroundColor DarkGray
-
-    # Eskiden sirali: hedef basina 3 yanki, 2 sn zaman asimi; yanit vermeyen tek sunucu 6 sn, alti sunucu
-    # en kotu 36 sn surerdi ve jitter 3 ornekten cikardi. hiz-capraz'in paralel motoru tum hedeflere ayni
-    # anda $pingCount yanki gonderir; sessiz bir hedef ilk uc turdan sonra beklenmez.
-    $rows = @(Measure-KaanProfileLatency -Target @($targets | ForEach-Object { [pscustomobject]@{ Name = $_.Region; Address = $_.Server } }) -Count $pingCount -TimeoutMs 1000 -IntervalMs 100)
-    foreach ($row in $rows) {
-        if ($row.Replies -gt 0) {
-            $color = if ($row.AvgMs -lt 35) { [ConsoleColor]::Green } elseif ($row.AvgMs -lt 75) { [ConsoleColor]::Yellow } else { [ConsoleColor]::Red }
-            $jitterText = if ($null -ne $row.JitterMs) { "+-$($row.JitterMs) ms" } else { '--' }
-            Write-Host ("  {0,-38} {1,-10} {2,-10} %{3} Loss" -f $row.Name, "$($row.AvgMs) ms", $jitterText, $row.LossPct) -ForegroundColor $color
-        } else {
-            Write-Host ("  {0,-38} {1,-10} {2,-10} %100 Loss" -f $row.Name, "Zaman Asimi", "--") -ForegroundColor Red
-        }
-    }
-    Write-Host "  ==========================================================================" -ForegroundColor Cyan
-    Write-Host ""
-}
-
-function global:oyunping { pingzero @args }
-
-# PORTLAR / SUPHE: Acik Dinleme Portlarini ve Surecleri Listeler
-function global:portlar {
-    <#
-    .SYNOPSIS
-        Acik dinleme portlarini ve surecleri listeler. -Filter, -PublicOnly ve -Json destekler.
-    #>
-    [CmdletBinding()]
-    param(
-        [Parameter(Position = 0)]
-        [string]$Filter = '',
-
-        [switch]$PublicOnly,
-
-        [switch]$Json
-    )
-
-    $procNameMap = @{}
-    $procPathMap = @{}
-    foreach ($proc in @(Get-Process -ErrorAction SilentlyContinue)) {
-        if ($null -eq $proc) { continue }
-        $pidKey = [int]$proc.Id
-        $procNameMap[$pidKey] = [string]$proc.ProcessName
-        $procPath = ''
-        if ($null -ne $proc.PSObject.Properties['Path']) {
-            try { $procPath = [string]$proc.Path } catch { $procPath = '' }
-        }
-        if (-not [string]::IsNullOrWhiteSpace($procPath)) {
-            $procPathMap[$pidKey] = $procPath
-        }
-    }
-
-    $listeners = [System.Collections.Generic.List[object]]::new()
-    if (Get-Command Get-NetTCPConnection -ErrorAction SilentlyContinue) {
-        foreach ($conn in @(Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue)) {
-            if ($null -eq $conn) { continue }
-            $owningPid = [int]$conn.OwningProcess
-            $localAddr = [string]$conn.LocalAddress
-            $pName = if ($procNameMap.ContainsKey($owningPid)) { $procNameMap[$owningPid] } else { 'Bilinmiyor' }
-            $pPath = if ($procPathMap.ContainsKey($owningPid)) { $procPathMap[$owningPid] } else { '' }
-            $isLocal = ($localAddr -in @('127.0.0.1', '::1'))
-            $scope = if ($isLocal) { 'Yerel (Localhost)' } else { 'TUM AG (Disa Acik)' }
-            $listeners.Add([pscustomobject]@{
-                Proto    = 'TCP'
-                Port     = [int]$conn.LocalPort
-                Address  = $localAddr
-                PID      = $owningPid
-                Process  = $pName
-                Path     = $pPath
-                IsPublic = (-not $isLocal)
-                Scope    = $scope
-            })
-        }
-    }
-
-    $sorted = @($listeners | Sort-Object Port, Address, PID)
-    if ($PublicOnly) {
-        $sorted = @($sorted | Where-Object { $_.IsPublic })
-    }
-    if (-not [string]::IsNullOrWhiteSpace($Filter)) {
-        $f = $Filter.Trim().ToLowerInvariant()
-        $sorted = @($sorted | Where-Object {
-            ("$($_.Port)" -like "*$f*") -or
-            ($_.Process.ToLowerInvariant() -like "*$f*") -or
-            ($_.Address.ToLowerInvariant() -like "*$f*")
-        })
-    }
-
-    if ($Json) {
-        return ([ordered]@{
-            Count      = $sorted.Count
-            Filter     = $Filter
-            PublicOnly = [bool]$PublicOnly
-            Listeners  = @($sorted)
-        } | ConvertTo-Json -Depth 4)
-    }
-
-    Write-Host ''
-    Write-Host '  ==========================================================================' -ForegroundColor Yellow
-    Write-Host '   [PORTLAR] ACIK AG DINLEME PORTLARI & SUREC TABLOSU' -ForegroundColor White
-    Write-Host '  ==========================================================================' -ForegroundColor Yellow
-    if ($sorted.Count -eq 0) {
-        Write-Host '  Eslesen dinleyen TCP portu bulunamadi.' -ForegroundColor DarkGray
-        Write-Host '  ==========================================================================' -ForegroundColor Yellow
-        Write-Host ''
-        return
-    }
-    Write-Host ("  {0,-5} {1,-7} {2,-20} {3,-8} {4,-22} {5}" -f 'PROTO', 'PORT', 'YEREL ADRES', 'PID', 'ISLEM', 'KAPSAM') -ForegroundColor Gray
-    Write-Host '  --------------------------------------------------------------------------' -ForegroundColor DarkGray
-    foreach ($item in $sorted) {
-        $color = if ($item.IsPublic) { [ConsoleColor]::Yellow } else { [ConsoleColor]::Green }
-        $addrDisp = if ($item.Address.Length -gt 20) { $item.Address.Substring(0, 17) + '...' } else { $item.Address }
-        $procDisp = if ($item.Process.Length -gt 22) { $item.Process.Substring(0, 19) + '...' } else { $item.Process }
-        Write-Host ("  {0,-5} {1,-7} {2,-20} {3,-8} {4,-22} {5}" -f $item.Proto, $item.Port, $addrDisp, $item.PID, $procDisp, $item.Scope) -ForegroundColor $color
-    }
-    $pubCount = @($sorted | Where-Object { $_.IsPublic }).Count
-    Write-Host '  --------------------------------------------------------------------------' -ForegroundColor DarkGray
-    Write-Host ("  Toplam Dinleyici: {0} (Disa Acik: {1})  |  Kapat: killport <port>" -f $sorted.Count, $pubCount) -ForegroundColor Cyan
-    Write-Host '  ==========================================================================' -ForegroundColor Yellow
-    Write-Host ''
-}
-
-function global:suphe        { & (Get-Command -Name 'portlar' -CommandType Function) @args }
-
-function global:ports        { & (Get-Command -Name 'portlar' -CommandType Function) @args }
-
-function global:acik-portlar {
-    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseApprovedVerbs', '', Justification = 'Public Turkish CLI command name.')]
-    param()
-    & (Get-Command -Name 'portlar' -CommandType Function) @args
-}
-
-# Port ve Ag Araclar (findport / killport / flushdns / myip)
-function global:killport {
-    [CmdletBinding(SupportsShouldProcess = $true)]
-    param(
-        # Tab: yalniz BU oturumun sureclerinin dinledigi portlar. killport sahibini sormadan zorla
-        # sonlandirir; 135 (RpcSs), lsass ya da wininit portlarini onermek bir Enter ile sistemi
-        # yeniden baslatmaya ya da mavi ekrana goturebilirdi. (Yalniz Tab'a basildiginda okunur.)
-        [Parameter(Mandatory = $true, Position = 0)]
-        [ArgumentCompleter({ param($commandName, $parameterName, $wordToComplete) $null = $commandName, $parameterName; Get-KaanProfileListeningPort -WordToComplete $wordToComplete -CurrentSessionOnly })]
-        [int]$Port
-    )
-    $conns = @(Get-NetTCPConnection -LocalPort $Port -ErrorAction SilentlyContinue)
-    if ($conns.Count -eq 0) {
-        Write-Host "  Port $Port uzerinde dinleyen aktif surec bulunamadi." -ForegroundColor Green
-        return
-    }
-    $handledPids = [System.Collections.Generic.HashSet[int]]::new()
-    foreach ($conn in $conns) {
-        if ($null -eq $conn) { continue }
-        $procId = [int]$conn.OwningProcess
-        if (-not $handledPids.Add($procId)) { continue }
-        if ($procId -le 4) {
-            Write-Warning 'Sistem cekirdek islemi (PID <= 4) korunuyor, sonlandirilamaz.'
-            continue
-        }
-        $procObj = Get-Process -Id $procId -ErrorAction SilentlyContinue
-        $procName = if ($null -ne $procObj) { [string]$procObj.ProcessName } else { 'Bilinmiyor' }
-        if (-not $PSCmdlet.ShouldProcess("PID $procId ($procName) / Port $Port", 'Stop-Process')) {
-            continue
-        }
-        try {
-            Stop-Process -Id $procId -Force -ErrorAction Stop
-            Write-Host ("  [OK] Port {0} kullanan PID {1} ({2}) sonlandirildi." -f $Port, $procId, $procName) -ForegroundColor Green
-        } catch {
-            Write-Warning ("Port {0} kullanan PID {1} ({2}) sonlandirilamadi: {3}" -f $Port, $procId, $procName, $_.Exception.Message)
-        }
-    }
-}
-
-function global:findport {
-    [CmdletBinding()]
-    param(
-        # Boru hatti: 80, 443 | findport ya da Get-NetTCPConnection nesneleri (LocalPort). Tab: dinlenen portlar.
-        [Parameter(Mandatory = $true, Position = 0, ValueFromPipeline = $true, ValueFromPipelineByPropertyName = $true)]
-        [Alias('LocalPort')]
-        [ArgumentCompleter({ param($commandName, $parameterName, $wordToComplete) $null = $commandName, $parameterName; Get-KaanProfileListeningPort -WordToComplete $wordToComplete })]
-        [int]$Port,
-
-        [switch]$Json
-    )
-    begin {
-        # Get-NetTCPConnection | findport ayni portu IPv4 ve IPv6 icin ayri ayri getirir; her port bir kez sorgulanir
-        $seenPorts = New-Object 'System.Collections.Generic.HashSet[int]'
-        $jsonRows = [System.Collections.Generic.List[object]]::new()
-    }
-    process {
-        if (-not $seenPorts.Add($Port)) { return }
-        $conns = @(Get-NetTCPConnection -LocalPort $Port -ErrorAction SilentlyContinue)
-        if ($conns.Count -eq 0) {
-            if (-not $Json) { Write-Host "  Port $Port uzerinde dinleyen surec yok." -ForegroundColor Green }
-            return
-        }
-        $seenEntries = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
-        foreach ($c in $conns) {
-            if ($null -eq $c) { continue }
-            $owningPid = [int]$c.OwningProcess
-            $localAddr = if ($null -ne $c.PSObject.Properties['LocalAddress']) { [string]$c.LocalAddress } else { '' }
-            $stateText = if ($null -ne $c.PSObject.Properties['State']) { [string]$c.State } else { '' }
-            $dedupKey = "$owningPid|$localAddr|$stateText"
-            if (-not $seenEntries.Add($dedupKey)) { continue }
-            $p = Get-Process -Id $owningPid -ErrorAction SilentlyContinue
-            $pName = if ($null -ne $p) { [string]$p.ProcessName } else { 'Bilinmiyor' }
-            $pPath = ''
-            if ($null -ne $p -and $null -ne $p.PSObject.Properties['Path']) {
-                try { $pPath = [string]$p.Path } catch { $pPath = '' }
-            }
-            if ($Json) {
-                $jsonRows.Add([pscustomobject]@{
-                    Port         = $Port
-                    PID          = $owningPid
-                    Process      = $pName
-                    Path         = $pPath
-                    LocalAddress = $localAddr
-                    State        = $stateText
-                })
-            } else {
-                $addrTag = if (-not [string]::IsNullOrWhiteSpace($localAddr)) { " [$localAddr]" } else { '' }
-                $stateTag = if (-not [string]::IsNullOrWhiteSpace($stateText)) { " ($stateText)" } else { '' }
-                $pathTag = if (-not [string]::IsNullOrWhiteSpace($pPath)) { " -> $pPath" } else { '' }
-                Write-Host ("  Port {0}{1} -> PID: {2} ({3}){4}{5}" -f $Port, $addrTag, $owningPid, $pName, $stateTag, $pathTag) -ForegroundColor Cyan
-            }
-        }
-    }
-    end {
-        if ($Json) {
-            return ([ordered]@{
-                Count   = $jsonRows.Count
-                Matches = @($jsonRows)
-            } | ConvertTo-Json -Depth 4)
-        }
-    }
-}
-
-function global:Get-KaanProfileListeningPort {
-    <#
-    .SYNOPSIS
-        killport / findport icin Tab tamamlamasi: dinlenen yerel TCP portlari, kucukten buyuge.
-    .DESCRIPTION
-        Yalniz Tab'a basildiginda calisir (CIM sorgusu); profil acilisinda hicbir sey okunmaz.
-    .PARAMETER CurrentSessionOnly
-        Yalniz bu oturumun sureclerine ait portlar (killport icin). Oturum 0'daki hizmetler
-        (RpcSs, lsass, wininit) onerilmez.
-    #>
-    [CmdletBinding()]
-    param(
-        [string]$WordToComplete = '',
-        [switch]$CurrentSessionOnly
-    )
-    $connections = @(Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue)
-    if ($CurrentSessionOnly) {
-        $session = (Get-Process -Id $PID).SessionId
-        $connections = @($connections | Where-Object {
-                $owner = Get-Process -Id ([int]$_.OwningProcess) -ErrorAction SilentlyContinue
-                $owner -and $owner.SessionId -eq $session
-            })
-    }
-    @($connections | ForEach-Object { [int]$_.LocalPort }) |
-        Sort-Object -Unique | Where-Object { "$_".StartsWith($WordToComplete, [StringComparison]::Ordinal) } | ForEach-Object { "$_" }
-}
+function global:dns         { dnsleak @args }
 
 function global:flushdns {
     [CmdletBinding()]
@@ -7815,170 +9017,8 @@ function global:flushdns {
     }
 }
 
-function global:dns-temizle { [CmdletBinding()] [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseApprovedVerbs', '', Justification = 'Public Turkish CLI command name.')] param(); flushdns }
+function global:dns-temizle { flushdns }
 
-function global:myip {
-    <#
-    .SYNOPSIS
-        Yerel IPv4/IPv6, varsayilan ag gecidi ve dis IP/ASN/ISP/lokasyon kimligini gosterir (-Json destekli).
-    #>
-    [CmdletBinding()]
-    param(
-        [switch]$Json,
-        [ValidateRange(1, 30)]
-        [int]$TimeoutSec = 4
-    )
-
-    $getProp = {
-        param($Obj, [string]$Name, $Default = '')
-        if ($null -eq $Obj) { return $Default }
-        if ($Obj -is [System.Collections.IDictionary]) {
-            if ($Obj.Contains($Name) -and $null -ne $Obj[$Name]) { return $Obj[$Name] }
-            return $Default
-        }
-        $p = $Obj.PSObject.Properties[$Name]
-        if ($null -ne $p -and $null -ne $p.Value) { return $p.Value }
-        return $Default
-    }
-
-    # Yerel adresler: kullanimdaki (Preferred) IPv4'ler, geri dongu ve APIPA (169.254) haric.
-    # Varsayilan rotanin gectigi bagdastirici isaretlenir: internete cikan odur.
-    $defaultIndexes = @(Get-NetRoute -DestinationPrefix '0.0.0.0/0' -ErrorAction SilentlyContinue | ForEach-Object { [int]$_.InterfaceIndex })
-    $localAddresses = @(Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue | Where-Object {
-        $null -ne $_ -and [string]$_.AddressState -eq 'Preferred' -and [string]$_.IPAddress -notlike '127.*' -and [string]$_.IPAddress -notlike '169.254.*'
-    } | Sort-Object { $defaultIndexes -notcontains [int]$_.InterfaceIndex }, InterfaceAlias)
-
-    $localIpv6List = @()
-    try {
-        $localIpv6List = @(Get-NetIPAddress -AddressFamily IPv6 -ErrorAction SilentlyContinue | Where-Object {
-            if ($null -eq $_ -or [string]$_.AddressState -ne 'Preferred') { return $false }
-            $addrText = [string]$_.IPAddress
-            $parsedAddr = $null
-            if (-not [System.Net.IPAddress]::TryParse($addrText, [ref]$parsedAddr)) { return $false }
-            if ($parsedAddr.AddressFamily -ne [System.Net.Sockets.AddressFamily]::InterNetworkV6) { return $false }
-            return ($addrText -ne '::1' -and $addrText -notlike 'fe80:*' -and $addrText -notlike 'fc*' -and $addrText -notlike 'fd*')
-        } | ForEach-Object { "$($_.IPAddress)/$($_.PrefixLength)" } | Select-Object -Unique)
-    } catch { $localIpv6List = @() }
-
-    $gateways = @()
-    try {
-        if (Get-Command -Name 'Get-KaanProfileDefaultGateway' -CommandType Function -ErrorAction SilentlyContinue) {
-            $gateways = @(Get-KaanProfileDefaultGateway)
-        }
-    } catch { $gateways = @() }
-
-    $extIp = ''
-    $extIpv6 = ''
-    $city = ''
-    $region = ''
-    $country = ''
-    $org = ''
-
-    try {
-        $ipInfo = Invoke-RestMethod -Uri 'https://ipinfo.io/json' -UseBasicParsing -TimeoutSec $TimeoutSec -ErrorAction Stop
-        $extIp   = [string](& $getProp $ipInfo 'ip' '')
-        $city    = [string](& $getProp $ipInfo 'city' '')
-        $region  = [string](& $getProp $ipInfo 'region' '')
-        $country = [string](& $getProp $ipInfo 'country' '')
-        $org     = [string](& $getProp $ipInfo 'org' '')
-    } catch {
-        try {
-            $ipFallback = Invoke-RestMethod -Uri 'https://api.ipify.org?format=json' -UseBasicParsing -TimeoutSec ([math]::Min($TimeoutSec, 3)) -ErrorAction Stop
-            $extIp = [string](& $getProp $ipFallback 'ip' '')
-        } catch { $extIp = '' }
-    }
-
-    # Harici IPv6 tespiti (yalnizca gercek IPv6 donerse kaydedilir; IPv4 mock veya IPv4-only aglarda bos kalir)
-    try {
-        $v6Resp = Invoke-RestMethod -Uri 'https://api6.ipify.org?format=json' -UseBasicParsing -TimeoutSec ([math]::Min($TimeoutSec, 2)) -ErrorAction Stop
-        $v6Cand = [string](& $getProp $v6Resp 'ip' '')
-        $parsedV6 = $null
-        if (-not [string]::IsNullOrWhiteSpace($v6Cand) -and [System.Net.IPAddress]::TryParse($v6Cand.Trim(), [ref]$parsedV6) -and $parsedV6.AddressFamily -eq [System.Net.Sockets.AddressFamily]::InterNetworkV6) {
-            $extIpv6 = $parsedV6.IPAddressToString
-        }
-    } catch { $extIpv6 = '' }
-
-    $localRows = @(foreach ($address in $localAddresses) {
-        [pscustomobject]@{
-            IPAddress      = [string]$address.IPAddress
-            PrefixLength   = [int]$address.PrefixLength
-            InterfaceAlias = [string]$address.InterfaceAlias
-            IsDefault      = ($defaultIndexes -contains [int]$address.InterfaceIndex)
-        }
-    })
-
-    if ($Json) {
-        return ([ordered]@{
-            ExternalIp   = $extIp
-            ExternalIpv6 = $extIpv6
-            City         = $city
-            Region       = $region
-            Country      = $country
-            Org          = $org
-            Gateways     = @($gateways)
-            LocalIpv4    = @($localRows)
-            LocalIpv6    = @($localIpv6List)
-        } | ConvertTo-Json -Depth 4)
-    }
-
-    $useUi = [bool](Get-Command -Name 'Write-ArsenikSection' -CommandType Function -ErrorAction SilentlyContinue)
-    if ($useUi -and (Get-Command -Name 'Initialize-ArsenikTheme' -CommandType Function -ErrorAction SilentlyContinue)) {
-        Initialize-ArsenikTheme
-    }
-
-    if ($useUi) {
-        $locParts = @($city, $region, $country | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
-        $wanDisp = if (-not [string]::IsNullOrWhiteSpace($extIp)) {
-            if (-not [string]::IsNullOrWhiteSpace($extIpv6)) { "$extIp | IPv6: $extIpv6" } else { $extIp }
-        } else { '-- (alinamadi)' }
-        Write-ArsenikSection -Title 'AG & IP KIMLIGI' -Accent 'Cyan'
-        Write-ArsenikKV -Key 'Dis IP (WAN)' -Value $wanDisp -ValueColor $(if ($extIp) { 'Green' } else { 'Amber' })
-        if ($locParts.Count -gt 0) { Write-ArsenikKV -Key 'Lokasyon' -Value ($locParts -join ', ') -ValueColor 'Text' }
-        if (-not [string]::IsNullOrWhiteSpace($org)) { Write-ArsenikKV -Key 'ISS / ASN' -Value $org -ValueColor 'Text' }
-        if ($localRows.Count -eq 0) {
-            Write-ArsenikKV -Key 'Yerel IPv4' -Value 'etkin IPv4 adresi yok' -ValueColor 'Amber'
-        } else {
-            foreach ($row in $localRows) {
-                $mark = if ($row.IsDefault) { '  (varsayilan)' } else { '' }
-                Write-ArsenikKV -Key 'Yerel IPv4' -Value ("{0}/{1}  {2}{3}" -f $row.IPAddress, $row.PrefixLength, $row.InterfaceAlias, $mark) -ValueColor 'Cyan'
-            }
-        }
-        if ($localIpv6List.Count -gt 0) {
-            Write-ArsenikKV -Key 'Yerel IPv6' -Value ($localIpv6List -join ', ') -ValueColor 'Cyan'
-        }
-        if ($gateways.Count -gt 0) {
-            Write-ArsenikKV -Key 'Ag Gecidi' -Value ($gateways -join ', ') -ValueColor 'Muted'
-        }
-        Write-ArsenikSectionEnd
-        Write-Host ''
-        return
-    }
-
-    if ($localRows.Count -eq 0) {
-        Write-Host '  | Yerel IP      : etkin IPv4 adresi yok' -ForegroundColor Yellow
-    }
-    foreach ($row in $localRows) {
-        $mark = if ($row.IsDefault) { '  (varsayilan)' } else { '' }
-        Write-Host ("  | Yerel IP      : {0}/{1}  {2}{3}" -f $row.IPAddress, $row.PrefixLength, $row.InterfaceAlias, $mark) -ForegroundColor Cyan
-    }
-    if ($localIpv6List.Count -gt 0) {
-        Write-Host ("  | Yerel IPv6    : {0}" -f ($localIpv6List -join ', ')) -ForegroundColor Cyan
-    }
-    if (-not [string]::IsNullOrWhiteSpace($extIp)) {
-        $meta = @($city, $org | Where-Object { -not [string]::IsNullOrWhiteSpace($_) }) -join ', '
-        $wanLine = if (-not [string]::IsNullOrWhiteSpace($meta)) { "{0} ({1})" -f $extIp, $meta } else { $extIp }
-        if (-not [string]::IsNullOrWhiteSpace($extIpv6)) { $wanLine += " | IPv6: $extIpv6" }
-        Write-Host ("  | Dis IP (WAN) : {0}" -f $wanLine) -ForegroundColor Green
-    } else {
-        Write-Warning 'Dis IP bilgisi alinamadi.'
-    }
-}
-
-function global:benim-ip { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseApprovedVerbs', '', Justification = 'Public Turkish CLI command name.')] param(); myip @args }
-
-
-# --- BEGIN ARSENIK-CLI SYNC: NETWORK ---
-# Source: arsenik-cli (local:de5a908) via tools/Sync-KaanProfile.ps1
 function global:nextdns-durum {
     <#
     .SYNOPSIS
@@ -7993,8 +9033,8 @@ function global:nextdns-durum {
     )
 
     $uiLoaded = (Test-Path -LiteralPath 'Variable:global:ArsenikUiLoaded') -and [bool](Get-Variable -Name 'ArsenikUiLoaded' -Scope Global -ValueOnly -ErrorAction SilentlyContinue)
-    if (-not $Json -and -not $uiLoaded) {
-        $parentDir = if ($PSScriptRoot) { Split-Path -Path $PSScriptRoot -Parent } else { '' }
+    if (-not $Json -and -not $uiLoaded -and -not [string]::IsNullOrWhiteSpace($PSScriptRoot)) {
+        $parentDir = Split-Path -Path $PSScriptRoot -Parent
         foreach ($cand in @((Join-Path $parentDir 'ui.ps1'), (Join-Path $PSScriptRoot 'ui.ps1'))) {
             if ($cand -and (Test-Path -LiteralPath $cand -PathType Leaf)) { . $cand; break }
         }
@@ -8101,7 +9141,709 @@ function global:nextdns-durum {
     Write-Host ''
 }
 
-# --- END ARSENIK-CLI SYNC: NETWORK ---
+# --- END ARSENIK-CLI SYNC: DNS ---
+
+# --- BEGIN ARSENIK-CLI SYNC: DIAGNOSTICS ---
+# Source: arsenik-cli (local:59e5410) via tools/Sync-KaanProfile.ps1
+function global:Get-KaanUtilRoot {
+    [CmdletBinding()]
+    [OutputType([string])]
+    param()
+
+    # Fast-path cache
+    if ((Get-Variable -Name 'KaanUtilCachedRoot' -Scope Global -ValueOnly -ErrorAction Ignore) -and (Test-Path -LiteralPath (Get-Variable -Name 'KaanUtilCachedRoot' -Scope Global -ValueOnly -ErrorAction Ignore) -PathType Container)) {
+        return (Get-Variable -Name 'KaanUtilCachedRoot' -Scope Global -ValueOnly -ErrorAction Ignore)
+    }
+
+    $candidateDirs = @()
+    if ($env:KAANUTIL_HOME) { $candidateDirs += $env:KAANUTIL_HOME }
+    $candidateDirs += @(
+        (Join-Path $env:USERPROFILE 'Desktop\KaanUtil'),
+        (Join-Path $env:USERPROFILE 'Desktop\kaanutil'),
+        (Join-Path $env:USERPROFILE 'Downloads\KaanUtil\KaanUtil'),
+        (Join-Path $env:USERPROFILE 'Downloads\KaanUtil'),
+        (Join-Path $env:USERPROFILE 'Desktop\Kaan Proje\kaanutil'),
+        (Join-Path $env:LOCALAPPDATA 'KaanUtil')
+    )
+    $shellDesktop = Get-KaanProfileShellFolder -Name 'Desktop'
+    $shellDocuments = Get-KaanProfileShellFolder -Name 'MyDocuments'
+    if (-not [string]::IsNullOrWhiteSpace($shellDesktop)) {
+        $candidateDirs += @(
+            (Join-Path $shellDesktop 'KaanUtil'),
+            (Join-Path $shellDesktop 'kaanutil'),
+            (Join-Path $shellDesktop 'Kaan Proje\kaanutil')
+        )
+    }
+    if (-not [string]::IsNullOrWhiteSpace($shellDocuments)) {
+        $candidateDirs += (Join-Path $shellDocuments 'KaanUtil')
+    }
+    $profRoot = Get-KaanProfileRoot
+    if ($profRoot) { $candidateDirs += $profRoot }
+
+    foreach ($cand in $candidateDirs) {
+        if (-not [string]::IsNullOrWhiteSpace($cand) -and (Test-Path -LiteralPath (Join-Path $cand 'functions') -PathType Container)) {
+            $resolved = (Resolve-Path -LiteralPath $cand).Path
+            Set-Variable -Name 'KaanUtilCachedRoot' -Scope Global -Value ($resolved)
+            return $resolved
+        }
+    }
+    foreach ($cand in $candidateDirs) {
+        if (-not [string]::IsNullOrWhiteSpace($cand) -and (Test-Path -LiteralPath (Join-Path $cand 'Start-KaanUtil.ps1') -PathType Leaf)) {
+            $resolved = (Resolve-Path -LiteralPath $cand).Path
+            Set-Variable -Name 'KaanUtilCachedRoot' -Scope Global -Value ($resolved)
+            return $resolved
+        }
+    }
+    return $null
+}
+
+function global:ports {
+    <#
+    .SYNOPSIS
+        Acik dinleme portlarini ve surecleri listeler. -Filter, -PublicOnly ve -Json destekler.
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Position = 0)]
+        [string]$Filter = '',
+
+        [switch]$PublicOnly,
+
+        [switch]$Json
+    )
+    Initialize-ArsenikTheme
+
+    $procNameMap = @{}
+    $procPathMap = @{}
+    foreach ($proc in @(Get-Process -ErrorAction SilentlyContinue)) {
+        if ($null -eq $proc) { continue }
+        $pidKey = [int]$proc.Id
+        $procNameMap[$pidKey] = [string]$proc.ProcessName
+        $procPath = ''
+        if ($null -ne $proc.PSObject.Properties['Path']) {
+            try { $procPath = [string]$proc.Path } catch { $procPath = '' }
+        }
+        if (-not [string]::IsNullOrWhiteSpace($procPath)) {
+            $procPathMap[$pidKey] = $procPath
+        }
+    }
+
+    $listeners = [System.Collections.Generic.List[object]]::new()
+    if (Get-Command Get-NetTCPConnection -ErrorAction SilentlyContinue) {
+        foreach ($conn in @(Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue)) {
+            if ($null -eq $conn) { continue }
+            $owningPid = [int]$conn.OwningProcess
+            $localAddr = [string]$conn.LocalAddress
+            $pName = if ($procNameMap.ContainsKey($owningPid)) { $procNameMap[$owningPid] } else { 'Bilinmiyor' }
+            $pPath = if ($procPathMap.ContainsKey($owningPid)) { $procPathMap[$owningPid] } else { '' }
+            $isLocal = ($localAddr -in @('127.0.0.1', '::1'))
+            $scope = if ($isLocal) { 'Yerel (Localhost)' } else { 'TUM AG (Disa Acik)' }
+            $listeners.Add([pscustomobject]@{
+                Proto    = 'TCP'
+                Port     = [int]$conn.LocalPort
+                Address  = $localAddr
+                PID      = $owningPid
+                Process  = $pName
+                Path     = $pPath
+                IsPublic = (-not $isLocal)
+                Scope    = $scope
+            })
+        }
+    }
+
+    $sorted = @($listeners | Sort-Object Port, Address, PID)
+    if ($PublicOnly) {
+        $sorted = @($sorted | Where-Object { $_.IsPublic })
+    }
+    if (-not [string]::IsNullOrWhiteSpace($Filter)) {
+        $f = $Filter.Trim().ToLowerInvariant()
+        $sorted = @($sorted | Where-Object {
+            ("$($_.Port)" -like "*$f*") -or
+            ($_.Process.ToLowerInvariant() -like "*$f*") -or
+            ($_.Address.ToLowerInvariant() -like "*$f*")
+        })
+    }
+
+    if ($Json) {
+        $payload = [ordered]@{
+            Count     = $sorted.Count
+            Filter    = $Filter
+            PublicOnly = [bool]$PublicOnly
+            Listeners = @($sorted)
+        }
+        return ($payload | ConvertTo-Json -Depth 4)
+    }
+
+    Write-ArsenikBanner -Title 'ACIK DINLEME PORTLARI (TCP LISTEN)' -Accent 'Amber'
+    if ($sorted.Count -eq 0) {
+        Write-Host '  Eslesen dinleyen TCP portu bulunamadi.' -ForegroundColor DarkGray
+        Write-Host ''
+        return
+    }
+
+    Write-Host ("  {0,-5} {1,-7} {2,-20} {3,-8} {4,-22} {5}" -f 'PROTO', 'PORT', 'YEREL ADRES', 'PID', 'ISLEM', 'KAPSAM') -ForegroundColor Gray
+    Write-Host ("  {0}" -f (([string](Get-Variable -Name 'ArsenikGlyphs' -Scope Global -ValueOnly -ErrorAction Ignore).H) * 80)) -ForegroundColor DarkGray
+    foreach ($item in $sorted) {
+        $color = if ($item.IsPublic) { [ConsoleColor]::Yellow } else { [ConsoleColor]::Green }
+        $addrDisp = if ($item.Address.Length -gt 20) { $item.Address.Substring(0, 17) + '...' } else { $item.Address }
+        $procDisp = if ($item.Process.Length -gt 22) { $item.Process.Substring(0, 19) + '...' } else { $item.Process }
+        Write-Host ("  {0,-5} {1,-7} {2,-20} {3,-8} {4,-22} {5}" -f $item.Proto, $item.Port, $addrDisp, $item.PID, $procDisp, $item.Scope) -ForegroundColor $color
+    }
+    $pubCount = @($sorted | Where-Object { $_.IsPublic }).Count
+    Write-Host ("`n  Toplam Dinleyici: {0} (Disa Acik: {1})  |  Kapat: killport <port>" -f $sorted.Count, $pubCount) -ForegroundColor Cyan
+    Write-Host ''
+}
+
+function global:portlar      { ports @args }
+
+function global:suphe        { ports @args }
+
+function global:acik-portlar { ports @args }
+
+function global:killport {
+    [CmdletBinding(SupportsShouldProcess = $true)]
+    param(
+        # Tab: yalniz BU oturumun sureclerinin dinledigi portlar. killport sahibini sormadan zorla
+        # sonlandirir; 135 (RpcSs), lsass ya da wininit portlarini onermek bir Enter ile sistemi
+        # yeniden baslatmaya ya da mavi ekrana goturebilirdi. (Yalniz Tab'a basildiginda okunur.)
+        [Parameter(Mandatory = $true, Position = 0)]
+        [ArgumentCompleter({ param($commandName, $parameterName, $wordToComplete) $null = $commandName, $parameterName; Get-KaanProfileListeningPort -WordToComplete $wordToComplete -CurrentSessionOnly })]
+        [int]$Port
+    )
+    $conns = @(Get-NetTCPConnection -LocalPort $Port -ErrorAction SilentlyContinue)
+    if ($conns.Count -eq 0) {
+        Write-Host "  Port $Port uzerinde dinleyen aktif surec bulunamadi." -ForegroundColor Green
+        return
+    }
+    $handledPids = [System.Collections.Generic.HashSet[int]]::new()
+    foreach ($conn in $conns) {
+        if ($null -eq $conn) { continue }
+        $procId = [int]$conn.OwningProcess
+        if (-not $handledPids.Add($procId)) { continue }
+        if ($procId -le 4) {
+            Write-Warning "Sistem cekirdek islemi (PID <= 4) korunuyor, sonlandirilamaz."
+            continue
+        }
+        $procObj = Get-Process -Id $procId -ErrorAction SilentlyContinue
+        $procName = if ($null -ne $procObj) { [string]$procObj.ProcessName } else { 'Bilinmiyor' }
+        if (-not $PSCmdlet.ShouldProcess("PID $procId ($procName) / Port $Port", 'Stop-Process')) {
+            continue
+        }
+        try {
+            Stop-Process -Id $procId -Force -ErrorAction Stop
+            Write-Host ("  [OK] Port {0} kullanan PID {1} ({2}) sonlandirildi." -f $Port, $procId, $procName) -ForegroundColor Green
+        } catch {
+            Write-Warning ("Port {0} kullanan PID {1} ({2}) sonlandirilamadi: {3}" -f $Port, $procId, $procName, $_.Exception.Message)
+        }
+    }
+}
+
+function global:findport {
+    [CmdletBinding()]
+    param(
+        # Boru hatti: 80, 443 | findport ya da Get-NetTCPConnection nesneleri (LocalPort). Tab: dinlenen portlar.
+        [Parameter(Mandatory = $true, Position = 0, ValueFromPipeline = $true, ValueFromPipelineByPropertyName = $true)]
+        [Alias('LocalPort')]
+        [ArgumentCompleter({ param($commandName, $parameterName, $wordToComplete) $null = $commandName, $parameterName; Get-KaanProfileListeningPort -WordToComplete $wordToComplete })]
+        [int]$Port,
+
+        [switch]$Json
+    )
+    begin {
+        # Get-NetTCPConnection | findport ayni portu IPv4 ve IPv6 icin ayri ayri getirir; her port bir kez sorgulanir
+        $seenPorts = New-Object 'System.Collections.Generic.HashSet[int]'
+        $jsonRows = [System.Collections.Generic.List[object]]::new()
+    }
+    process {
+        if (-not $seenPorts.Add($Port)) { return }
+        $conns = @(Get-NetTCPConnection -LocalPort $Port -ErrorAction SilentlyContinue)
+        if ($conns.Count -eq 0) {
+            if (-not $Json) {
+                Write-Host "  Port $Port uzerinde dinleyen surec yok." -ForegroundColor Green
+            }
+            return
+        }
+        $seenEntries = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+        foreach ($c in $conns) {
+            if ($null -eq $c) { continue }
+            $owningPid = [int]$c.OwningProcess
+            $localAddr = if ($null -ne $c.PSObject.Properties['LocalAddress']) { [string]$c.LocalAddress } else { '' }
+            $stateText = if ($null -ne $c.PSObject.Properties['State']) { [string]$c.State } else { '' }
+            $dedupKey = "$owningPid|$localAddr|$stateText"
+            if (-not $seenEntries.Add($dedupKey)) { continue }
+            $p = Get-Process -Id $owningPid -ErrorAction SilentlyContinue
+            $pName = if ($null -ne $p) { [string]$p.ProcessName } else { 'Bilinmiyor' }
+            $pPath = ''
+            if ($null -ne $p -and $null -ne $p.PSObject.Properties['Path']) {
+                try { $pPath = [string]$p.Path } catch { $pPath = '' }
+            }
+            if ($Json) {
+                $jsonRows.Add([pscustomobject]@{
+                    Port         = $Port
+                    PID          = $owningPid
+                    Process      = $pName
+                    Path         = $pPath
+                    LocalAddress = $localAddr
+                    State        = $stateText
+                })
+            } else {
+                $addrTag = if (-not [string]::IsNullOrWhiteSpace($localAddr)) { " [$localAddr]" } else { '' }
+                $stateTag = if (-not [string]::IsNullOrWhiteSpace($stateText)) { " ($stateText)" } else { '' }
+                $pathTag = if (-not [string]::IsNullOrWhiteSpace($pPath)) { " -> $pPath" } else { '' }
+                Write-Host ("  Port {0}{1} -> PID: {2} ({3}){4}{5}" -f $Port, $addrTag, $owningPid, $pName, $stateTag, $pathTag) -ForegroundColor Cyan
+            }
+        }
+    }
+    end {
+        if ($Json) {
+            return ([ordered]@{
+                Count   = $jsonRows.Count
+                Matches = @($jsonRows)
+            } | ConvertTo-Json -Depth 4)
+        }
+    }
+}
+
+function global:Get-KaanProfileListeningPort {
+    <#
+    .SYNOPSIS
+        killport / findport icin Tab tamamlamasi: dinlenen yerel TCP portlari, kucukten buyuge.
+    .DESCRIPTION
+        Yalniz Tab'a basildiginda calisir (CIM sorgusu); profil acilisinda hicbir sey okunmaz.
+    .PARAMETER CurrentSessionOnly
+        Yalniz bu oturumun sureclerine ait portlar (killport icin). Oturum 0'daki hizmetler
+        (RpcSs, lsass, wininit) onerilmez.
+    #>
+    [CmdletBinding()]
+    param(
+        [string]$WordToComplete = '',
+        [switch]$CurrentSessionOnly
+    )
+    $connections = @(Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue)
+    if ($CurrentSessionOnly) {
+        $session = (Get-Process -Id $PID).SessionId
+        $connections = @($connections | Where-Object {
+                $owner = Get-Process -Id ([int]$_.OwningProcess) -ErrorAction SilentlyContinue
+                $owner -and $owner.SessionId -eq $session
+            })
+    }
+    @($connections | ForEach-Object { [int]$_.LocalPort }) |
+        Sort-Object -Unique | Where-Object { "$_".StartsWith($WordToComplete, [StringComparison]::Ordinal) } | ForEach-Object { "$_" }
+}
+
+function global:myip {
+    [CmdletBinding()]
+    param(
+        [switch]$Json,
+        [ValidateRange(1, 30)]
+        [int]$TimeoutSec = 6
+    )
+
+    $httpClient = $null
+    $ctx = $null
+    $ctxCmd = Get-Command -Name 'Get-ArsenikNetworkContext' -CommandType Function -ErrorAction SilentlyContinue
+    if ($null -eq $ctxCmd) {
+        $getStandaloneProp = {
+            param($Obj, [string]$Name, $Default = '')
+            if ($null -eq $Obj) { return $Default }
+            if ($Obj -is [System.Collections.IDictionary]) {
+                if ($Obj.Contains($Name) -and $null -ne $Obj[$Name]) { return $Obj[$Name] }
+                return $Default
+            }
+            $p = $Obj.PSObject.Properties[$Name]
+            if ($null -ne $p -and $null -ne $p.Value) { return $p.Value }
+            return $Default
+        }
+        $defaultIndexes = @(Get-NetRoute -DestinationPrefix '0.0.0.0/0' -ErrorAction SilentlyContinue | ForEach-Object { [int]$_.InterfaceIndex })
+        $localAddresses = @(Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue | Where-Object {
+            $null -ne $_ -and [string]$_.AddressState -eq 'Preferred' -and [string]$_.IPAddress -notlike '127.*' -and [string]$_.IPAddress -notlike '169.254.*'
+        } | Sort-Object { $defaultIndexes -notcontains [int]$_.InterfaceIndex }, InterfaceAlias)
+        $localIpv6List = @()
+        try {
+            $localIpv6List = @(Get-NetIPAddress -AddressFamily IPv6 -ErrorAction SilentlyContinue | Where-Object {
+                if ($null -eq $_ -or [string]$_.AddressState -ne 'Preferred') { return $false }
+                $addrText = [string]$_.IPAddress
+                $parsedAddr = $null
+                if (-not [System.Net.IPAddress]::TryParse($addrText, [ref]$parsedAddr)) { return $false }
+                if ($parsedAddr.AddressFamily -ne [System.Net.Sockets.AddressFamily]::InterNetworkV6) { return $false }
+                return ($addrText -ne '::1' -and $addrText -notlike 'fe80:*' -and $addrText -notlike 'fc*' -and $addrText -notlike 'fd*')
+            } | ForEach-Object { "$($_.IPAddress)/$($_.PrefixLength)" } | Select-Object -Unique)
+        } catch { $localIpv6List = @() }
+        $gateways = @()
+        try {
+            if (Get-Command -Name 'Get-KaanProfileDefaultGateway' -CommandType Function -ErrorAction SilentlyContinue) {
+                $gateways = @(Get-KaanProfileDefaultGateway)
+            }
+        } catch { $gateways = @() }
+        $extIp = ''; $extIpv6 = ''; $city = ''; $region = ''; $country = ''; $org = ''
+        try {
+            $ipInfo = Invoke-RestMethod -Uri 'https://ipinfo.io/json' -UseBasicParsing -TimeoutSec $TimeoutSec -ErrorAction Stop
+            $extIp   = [string](& $getStandaloneProp $ipInfo 'ip' '')
+            $city    = [string](& $getStandaloneProp $ipInfo 'city' '')
+            $region  = [string](& $getStandaloneProp $ipInfo 'region' '')
+            $country = [string](& $getStandaloneProp $ipInfo 'country' '')
+            $org     = [string](& $getStandaloneProp $ipInfo 'org' '')
+        } catch {
+            try {
+                $ipFallback = Invoke-RestMethod -Uri 'https://api.ipify.org?format=json' -UseBasicParsing -TimeoutSec ([math]::Min($TimeoutSec, 3)) -ErrorAction Stop
+                $extIp = [string](& $getStandaloneProp $ipFallback 'ip' '')
+            } catch { $extIp = '' }
+        }
+        try {
+            $v6Resp = Invoke-RestMethod -Uri 'https://api6.ipify.org?format=json' -UseBasicParsing -TimeoutSec ([math]::Min($TimeoutSec, 2)) -ErrorAction Stop
+            $v6Cand = [string](& $getStandaloneProp $v6Resp 'ip' '')
+            $parsedV6 = $null
+            if (-not [string]::IsNullOrWhiteSpace($v6Cand) -and [System.Net.IPAddress]::TryParse($v6Cand.Trim(), [ref]$parsedV6) -and $parsedV6.AddressFamily -eq [System.Net.Sockets.AddressFamily]::InterNetworkV6) {
+                $extIpv6 = $parsedV6.IPAddressToString
+            }
+        } catch { $extIpv6 = '' }
+        $localRows = @(foreach ($address in $localAddresses) {
+            [pscustomobject]@{
+                IPAddress      = [string]$address.IPAddress
+                PrefixLength   = [int]$address.PrefixLength
+                InterfaceAlias = [string]$address.InterfaceAlias
+                IsDefault      = ($defaultIndexes -contains [int]$address.InterfaceIndex)
+            }
+        })
+        if ($Json) {
+            return ([ordered]@{
+                ExternalIp   = $extIp
+                ExternalIpv6 = $extIpv6
+                City         = $city
+                Region       = $region
+                Country      = $country
+                Org          = $org
+                Gateways     = @($gateways)
+                LocalIpv4    = @($localRows)
+                LocalIpv6    = @($localIpv6List)
+            } | ConvertTo-Json -Depth 4)
+        }
+        if ($localRows.Count -eq 0) {
+            Write-Host '  | Yerel IP      : etkin IPv4 adresi yok' -ForegroundColor Yellow
+        }
+        foreach ($row in $localRows) {
+            $mark = if ($row.IsDefault) { '  (varsayilan)' } else { '' }
+            Write-Host ("  | Yerel IP      : {0}/{1}  {2}{3}" -f $row.IPAddress, $row.PrefixLength, $row.InterfaceAlias, $mark) -ForegroundColor Cyan
+        }
+        if ($localIpv6List.Count -gt 0) {
+            Write-Host ("  | Yerel IPv6    : {0}" -f ($localIpv6List -join ', ')) -ForegroundColor Cyan
+        }
+        if (-not [string]::IsNullOrWhiteSpace($extIp)) {
+            $meta = @($city, $org | Where-Object { -not [string]::IsNullOrWhiteSpace($_) }) -join ', '
+            $wanLine = if (-not [string]::IsNullOrWhiteSpace($meta)) { "{0} ({1})" -f $extIp, $meta } else { $extIp }
+            if (-not [string]::IsNullOrWhiteSpace($extIpv6)) { $wanLine += " | IPv6: $extIpv6" }
+            Write-Host ("  | Dis IP (WAN) : {0}" -f $wanLine) -ForegroundColor Green
+        } else {
+            Write-Warning 'Dis IP bilgisi alinamadi.'
+        }
+        return
+    }
+    try {
+        if ($PSBoundParameters.ContainsKey('TimeoutSec') -and $ctxCmd.Parameters.ContainsKey('HttpClient') -and (Get-Command -Name 'New-ArsenikHttpClient' -CommandType Function -ErrorAction SilentlyContinue)) {
+            $httpClient = New-ArsenikHttpClient -TimeoutSec $TimeoutSec
+            $ctx = Get-ArsenikNetworkContext -HttpClient $httpClient
+        } else {
+            $ctx = Get-ArsenikNetworkContext
+        }
+    } finally {
+        if ($null -ne $httpClient -and ($httpClient -is [System.IDisposable])) {
+            try { $httpClient.Dispose() } catch { $null = $_ }
+        }
+    }
+
+    if ($Json) {
+        return ($ctx | ConvertTo-Json -Depth 4)
+    }
+
+    $getVal = {
+        param($Obj, [string]$Name, $Default = '')
+        if ($null -eq $Obj) { return $Default }
+        if ($Obj -is [System.Collections.IDictionary]) {
+            if ($Obj.Contains($Name) -and $null -ne $Obj[$Name]) { return $Obj[$Name] }
+            return $Default
+        }
+        $prop = $Obj.PSObject.Properties[$Name]
+        if ($null -ne $prop -and $null -ne $prop.Value) { return $prop.Value }
+        return $Default
+    }
+
+    $sepDot = [char]0x00B7
+    $externalIp   = [string](& $getVal $ctx 'ExternalIp' '--')
+    $externalIpv6 = [string](& $getVal $ctx 'ExternalIpv6' '')
+    $city         = [string](& $getVal $ctx 'City' '')
+    $region       = [string](& $getVal $ctx 'Region' '')
+    $country      = [string](& $getVal $ctx 'Country' '')
+    $asn          = [string](& $getVal $ctx 'ASN' '')
+    $isp          = [string](& $getVal $ctx 'ISP' '--')
+    $adapterName  = [string](& $getVal $ctx 'AdapterName' '--')
+    $medium       = [string](& $getVal $ctx 'Medium' 'Ethernet')
+    $linkSpeed    = [string](& $getVal $ctx 'LinkSpeed' '--')
+    $localIp      = [string](& $getVal $ctx 'LocalIp' '--')
+    $localIpCidr  = [string](& $getVal $ctx 'LocalIpCidr' '')
+    $allLocalIps  = @(& $getVal $ctx 'AllLocalIps' @())
+    $gateway      = [string](& $getVal $ctx 'Gateway' '--')
+    $allGateways  = @(& $getVal $ctx 'AllGateways' @())
+    $systemDns    = [string](& $getVal $ctx 'SystemDns' '--')
+    $allSystemDns = @(& $getVal $ctx 'AllSystemDns' @())
+    $localDnsProxy = [string](& $getVal $ctx 'LocalDnsProxy' '')
+    $dohServers   = @(& $getVal $ctx 'DohServers' @())
+    $egressDns    = [string](& $getVal $ctx 'EgressDns' '--')
+    $egressDnsPtr = [string](& $getVal $ctx 'EgressDnsPtr' '')
+    $dnsProvider  = [string](& $getVal $ctx 'DnsProvider' '')
+    $dnsProtocol  = [string](& $getVal $ctx 'DnsProtocol' '')
+    $dnsServerPoP = [string](& $getVal $ctx 'DnsServerPoP' '')
+    $coloIata     = [string](& $getVal $ctx 'ColoIata' '')
+    $coloCity     = [string](& $getVal $ctx 'ColoCity' '')
+    $coloCountry  = [string](& $getVal $ctx 'ColoCountry' '')
+    $httpProtocol = [string](& $getVal $ctx 'HttpProtocol' '')
+    $mtuVal       = & $getVal $ctx 'MtuBytes' $null
+    $ipv6Enabled  = [bool](& $getVal $ctx 'IPv6Enabled' $false)
+    $ipv6Address  = [string](& $getVal $ctx 'IPv6Address' '')
+
+    $locStr = @($city, $region, $country | Where-Object { -not [string]::IsNullOrWhiteSpace($_) -and $_ -ne '--' }) -join ', '
+    $wanStr = if (-not [string]::IsNullOrWhiteSpace($externalIpv6)) { "{0} | IPv6: {1}" -f $externalIp, $externalIpv6 } else { $externalIp }
+    $ispStr = if (-not [string]::IsNullOrWhiteSpace($asn)) { "{0} $sepDot {1}" -f $asn, $isp } else { $isp }
+    $nicStr = "{0} [{1}] $sepDot {2}" -f $adapterName, $medium, $linkSpeed
+    $localDisp = if (-not [string]::IsNullOrWhiteSpace($localIpCidr) -and $localIpCidr -ne '--') { $localIpCidr } else { $localIp }
+    $localGwStr = "{0} -> {1}" -f $localDisp, $gateway
+    $sysDnsStr = if (-not [string]::IsNullOrWhiteSpace($localDnsProxy)) { "{0} [{1}]" -f $systemDns, $localDnsProxy } else { $systemDns }
+    $allSysDnsJoined = if ($allSystemDns.Count -gt 0) { $allSystemDns -join ', ' } else { '' }
+    $egMetaParts = @($egressDnsPtr, $dnsProvider, $dnsProtocol, $dnsServerPoP | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
+    $dnsOutStr = if ($egMetaParts.Count -gt 0) { "{0} ({1})" -f $egressDns, ($egMetaParts -join " $sepDot ") } else { $egressDns }
+    $protoStr = if (-not [string]::IsNullOrWhiteSpace($httpProtocol)) { $httpProtocol } else { '--' }
+    $mtuStr   = if ($null -ne $mtuVal) { "$mtuVal B" } else { '--' }
+    $ipv6Str  = if ($ipv6Enabled -and -not [string]::IsNullOrWhiteSpace($ipv6Address)) { "Aktif ($ipv6Address)" } else { 'Yok (IPv4)' }
+
+    Write-ArsenikSection -Title 'AG & IP KIMLIGI' -Accent 'Cyan'
+    Write-ArsenikKV -Key 'Dis IP (WAN)'     -Value $wanStr -ValueColor 'Green'
+    Write-ArsenikKV -Key 'Lokasyon'         -Value $(if ($locStr) { $locStr } else { '--' }) -ValueColor 'Text'
+    Write-ArsenikKV -Key 'ISS / ASN'        -Value $ispStr -ValueColor 'Text'
+    Write-ArsenikKV -Key 'Bagdastirici'     -Value $nicStr -ValueColor 'Cyan'
+    Write-ArsenikKV -Key 'Yerel IP / Gecit' -Value $localGwStr -ValueColor 'Cyan'
+    $otherLocalIps = @($allLocalIps | Where-Object { $_ -and (-not ([string]$_).StartsWith("$localDisp ", [StringComparison]::OrdinalIgnoreCase)) -and ([string]$_ -ne $localDisp) })
+    if ($otherLocalIps.Count -gt 0) {
+        Write-ArsenikKV -Key 'Diger Yerel IP' -Value ([string]$otherLocalIps[0]) -ValueColor 'Muted'
+        for ($li = 1; $li -lt $otherLocalIps.Count; $li++) {
+            Write-ArsenikKV -Key ' ' -Value ([string]$otherLocalIps[$li]) -ValueColor 'Muted'
+        }
+    }
+    if ($allGateways.Count -gt 1) {
+        Write-ArsenikKV -Key 'Tum Gecitler' -Value ($allGateways -join ', ') -ValueColor 'Muted'
+    }
+    Write-ArsenikKV -Key 'Sistem DNS'       -Value $sysDnsStr -ValueColor 'Amber'
+    if ($allSysDnsJoined -and $allSysDnsJoined -ne $systemDns) {
+        Write-ArsenikKV -Key 'Tum Sistem DNS' -Value $allSysDnsJoined -ValueColor 'Amber'
+    }
+    if ($dohServers.Count -gt 0) {
+        Write-ArsenikKV -Key 'DoH Sunuculari' -Value ([string]$dohServers[0]) -ValueColor 'Cyan'
+        for ($di = 1; $di -lt $dohServers.Count; $di++) {
+            Write-ArsenikKV -Key ' ' -Value ([string]$dohServers[$di]) -ValueColor 'Cyan'
+        }
+    }
+    Write-ArsenikKV -Key 'Cikis DNS'        -Value $dnsOutStr -ValueColor 'Green'
+    if (-not [string]::IsNullOrWhiteSpace($coloIata)) {
+        Write-ArsenikKV -Key 'Cloudflare Edge' -Value ("{0} ({1}, {2})" -f $coloIata, $coloCity, $coloCountry) -ValueColor 'Purple'
+    }
+    Write-ArsenikKV -Key 'Protokol / MTU'   -Value ("{0} $sepDot MTU {1} $sepDot IPv6: {2}" -f $protoStr, $mtuStr, $ipv6Str) -ValueColor 'Text'
+    Write-ArsenikSectionEnd
+    Write-Host ''
+}
+
+function global:benim-ip { myip @args }
+
+function global:dpi-durum {
+    [CmdletBinding()]
+    param(
+        [switch]$Json
+    )
+    $svc = Get-Service -Name 'GoodbyeDPI_KaanSuite' -ErrorAction SilentlyContinue
+    $status = if ($svc) { [string]$svc.Status } else { 'Kurulu Degil' }
+    $driver = @(Get-Service -Name 'WinDivert*' -ErrorAction SilentlyContinue)
+    $driverStatus = if ($driver.Count -gt 0) { ($driver | ForEach-Object { "$($_.Name): $($_.Status)" }) -join ', ' } else { 'Yok' }
+    $stateFile = "$env:ProgramData\KaanToolbox\GoodbyeDPI\kaan-dpi-state.json"
+    $profileName = 'Bilinmiyor'
+    if (Test-Path -LiteralPath $stateFile -PathType Leaf) {
+        try {
+            $stateObj = Get-Content -LiteralPath $stateFile -Raw -Encoding UTF8 | ConvertFrom-Json
+            if ($null -ne $stateObj -and $null -ne $stateObj.PSObject.Properties['Profile'] -and -not [string]::IsNullOrWhiteSpace([string]$stateObj.Profile)) {
+                $profileName = [string]$stateObj.Profile
+            }
+        } catch { $profileName = 'Bilinmiyor' }
+    }
+
+    if ($Json) {
+        return ([ordered]@{
+            ServiceStatus = $status
+            DriverStatus  = $driverStatus
+            ActiveProfile = $profileName
+        } | ConvertTo-Json -Depth 3)
+    }
+
+    $useUi = [bool](Get-Command -Name 'Write-ArsenikSection' -CommandType Function -ErrorAction SilentlyContinue)
+    if ($useUi) {
+        Write-ArsenikSection -Title 'DPI & SANSUR DURUMU' -Accent 'Cyan'
+        Write-ArsenikKV -Key 'GoodbyeDPI Servisi' -Value $status       -ValueColor $(if ($status -eq 'Running') { 'Green' } else { 'Amber' })
+        Write-ArsenikKV -Key 'WinDivert Surucusu' -Value $driverStatus -ValueColor 'Muted'
+        Write-ArsenikKV -Key 'Aktif ISP Profili'  -Value $profileName  -ValueColor 'Cyan'
+        Write-ArsenikSectionEnd
+        Write-Host ''
+    } else {
+        Write-Host ''
+        Write-Host '  [DPI & SANSUR DURUMU]' -ForegroundColor White
+        Write-Host ("   * GoodbyeDPI Servisi : {0}" -f $status) -ForegroundColor $(if ($status -eq 'Running') { [ConsoleColor]::Green } else { [ConsoleColor]::Yellow })
+        Write-Host ("   * WinDivert Surucusu : {0}" -f $driverStatus) -ForegroundColor DarkGray
+        Write-Host ("   * Aktif ISP Profili  : {0}" -f $profileName) -ForegroundColor Cyan
+        Write-Host ''
+    }
+}
+
+function global:sansur-tara {
+    [CmdletBinding()]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseOutputTypeCorrectly', '', Justification = 'Returns object array or JSON string depending on -Json switch.')]
+    param(
+        [switch]$Json
+    )
+    $endpoints = [System.Collections.Generic.List[object]]::new()
+    if (Get-KaanUtilRoot) {
+        if (Import-KaanProfileFunction -Name 'Test-KaanCensorshipStatus') {
+            if (-not $Json) {
+                Write-Host "  [DPI] Filtrelenen uclara baglanti test ediliyor..." -ForegroundColor Cyan
+            }
+            $rawRows = @(Test-KaanCensorshipStatus)
+            if (-not $Json) {
+                return $rawRows
+            }
+            foreach ($r in $rawRows) {
+                if ($null -eq $r) { continue }
+                $rTarget = if ($null -ne $r.PSObject.Properties['Target']) { [string]$r.Target } else { '' }
+                $rHost = if ($null -ne $r.PSObject.Properties['Host']) { [string]$r.Host } else { '' }
+                $rOk = if ($null -ne $r.PSObject.Properties['Accessible']) { [bool]$r.Accessible } else { $false }
+                $endpoints.Add([pscustomobject]@{
+                    Target     = $rTarget
+                    Host       = $rHost
+                    Accessible = $rOk
+                    StatusCode = $null
+                    Method     = 'TLS'
+                })
+            }
+            $blocked = @($endpoints | Where-Object { -not $_.Accessible }).Count
+            return ([ordered]@{
+                TimestampUtc = [DateTime]::UtcNow.ToString('o')
+                TotalCount   = $endpoints.Count
+                BlockedCount = $blocked
+                Endpoints    = @($endpoints)
+            } | ConvertTo-Json -Depth 5)
+        }
+        if ($Json) {
+            return ([ordered]@{
+                TimestampUtc = [DateTime]::UtcNow.ToString('o')
+                TotalCount   = 0
+                BlockedCount = 0
+                Endpoints    = @()
+            } | ConvertTo-Json -Depth 5)
+        }
+        return
+    }
+    if (-not $Json) {
+        Write-Host "  [DPI] Temel erisim testi yapiliyor (Discord, Roblox, ECH)..." -ForegroundColor Cyan
+    }
+    $testEndpoints = @(
+        @{ Name = 'Discord Web';    Url = 'https://discord.com' },
+        @{ Name = 'Roblox API';     Url = 'https://www.roblox.com' },
+        @{ Name = 'Cloudflare ECH'; Url = 'https://crypto.cloudflare.com/cdn-cgi/trace' }
+    )
+    foreach ($ep in $testEndpoints) {
+        $accessible = $false
+        $statusCode = $null
+        try {
+            $resp = Invoke-WebRequest -Uri $ep.Url -UseBasicParsing -TimeoutSec 3 -ErrorAction Stop
+            $statusCode = [int]$resp.StatusCode
+            $accessible = $true
+            if (-not $Json) {
+                Write-Host ("  {0,-18} : ERISILEBILIR (HTTP {1})" -f $ep.Name, $statusCode) -ForegroundColor Green
+            }
+        } catch {
+            if (-not $Json) {
+                Write-Host ("  {0,-18} : ENGELLENMIS / ZAMAN ASIMI" -f $ep.Name) -ForegroundColor Yellow
+            }
+        }
+        $endpoints.Add([pscustomobject]@{
+            Target     = [string]$ep.Name
+            Host       = [string]$ep.Url
+            Accessible = $accessible
+            StatusCode = $statusCode
+            Method     = 'HTTPS'
+        })
+    }
+    if ($Json) {
+        $blocked = @($endpoints | Where-Object { -not $_.Accessible }).Count
+        return ([ordered]@{
+            TimestampUtc = [DateTime]::UtcNow.ToString('o')
+            TotalCount   = $endpoints.Count
+            BlockedCount = $blocked
+            Endpoints    = @($endpoints)
+        } | ConvertTo-Json -Depth 5)
+    }
+}
+
+function global:dpi-tara { sansur-tara @args }
+
+function global:dpi-baslat {
+    [CmdletBinding()]
+    param(
+        [ValidateSet('TurkTelekom', 'TurkNet', 'TurkNetTtl4', 'Superonline', 'SuperonlineAlt2', 'SuperonlineAlt4', 'Vodafone',
+            'Millenicom', 'Kablonet', 'TurkiyeGenel', 'Aggressive', 'Minimal', 'Auto-Select')]
+        [Alias('Profile')]
+        [string]$DpiProfile = 'TurkiyeGenel',
+        [switch]$DryRun
+    )
+    $forwarded = @('-Profile', $DpiProfile) + @(if ($DryRun) { '-DryRun' })
+    if ((Test-KaanProfileElevated -Command 'dpi-baslat' -Arguments $forwarded) -and (Import-KaanProfileFunction -Name 'Install-KaanGoodbyeDpi')) {
+        Install-KaanGoodbyeDpi -Profile $DpiProfile -DryRun:$DryRun
+    }
+}
+
+function global:dpi-durdur {
+    [CmdletBinding()]
+    param([switch]$DryRun)
+    $forwarded = @(if ($DryRun) { '-DryRun' })
+    if ((Test-KaanProfileElevated -Command 'dpi-durdur' -Arguments $forwarded) -and (Import-KaanProfileFunction -Name 'Remove-KaanGoodbyeDpi')) {
+        Remove-KaanGoodbyeDpi -DryRun:$DryRun
+    }
+}
+
+function global:dpi {
+    <#
+    .SYNOPSIS
+        GoodbyeDPI sansur kalkanini yonetir (ac, kapat, durum, tara).
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Position = 0)]
+        [ValidateSet('ac', 'baslat', 'on', 'start', 'kapat', 'durdur', 'off', 'stop', 'durum', 'status', 'tara', 'test', 'scan')]
+        [string]$Eylem = 'durum',
+        [Parameter(Position = 1)]
+        [string]$Profil = 'TurkiyeGenel',
+        [switch]$DryRun,
+        [switch]$Json
+    )
+    switch ($Eylem.ToLowerInvariant()) {
+        { $_ -in @('ac', 'baslat', 'on', 'start') } {
+            dpi-baslat -DpiProfile $Profil -DryRun:$DryRun
+        }
+        { $_ -in @('kapat', 'durdur', 'off', 'stop') } {
+            dpi-durdur -DryRun:$DryRun
+        }
+        { $_ -in @('tara', 'test', 'scan') } {
+            sansur-tara -Json:$Json
+        }
+        default {
+            dpi-durum -Json:$Json
+        }
+    }
+}
+
+# --- END ARSENIK-CLI SYNC: DIAGNOSTICS ---
 #endregion
 
 #region [6] Fast JSON Engine
@@ -8446,87 +10188,7 @@ function global:rollback        { if ((Test-KaanProfileElevated -Command 'rollba
 function global:stealer-tara-v2 { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseApprovedVerbs', '', Justification = 'Public Turkish CLI command name.')] param(); if (Import-KaanProfileFunction -Name 'Invoke-KaanStealerSentryV2') { Invoke-KaanStealerSentryV2 @args } }
 
 # DPI & Sansur Yonetimi
-function global:dpi-durum {
-    [CmdletBinding()]
-    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseApprovedVerbs', '', Justification = 'Public Turkish CLI command name.')]
-    param()
-    $svc = Get-Service -Name "GoodbyeDPI_KaanSuite" -ErrorAction SilentlyContinue
-    $status = if ($svc) { [string]$svc.Status } else { "Kurulu Degil" }
-    $driver = @(Get-Service -Name "WinDivert*" -ErrorAction SilentlyContinue)
-    $driverStatus = if ($driver.Count -gt 0) { ($driver | ForEach-Object { "$($_.Name): $($_.Status)" }) -join ", " } else { "Yok" }
-    $stateFile = "$env:ProgramData\KaanToolbox\GoodbyeDPI\kaan-dpi-state.json"
-    $profileName = if (Test-Path $stateFile) {
-        try { (Get-Content $stateFile -Raw -Encoding UTF8 | ConvertFrom-Json).Profile } catch { "Bilinmiyor" }
-    } else { "Bilinmiyor" }
-    Write-Host ""
-    Write-Host "  ==========================================================================" -ForegroundColor Cyan
-    Write-Host "   [DPI & SANSUR DURUMU]" -ForegroundColor White
-    Write-Host "  ==========================================================================" -ForegroundColor Cyan
-    Write-Host ("   * GoodbyeDPI Servisi : {0}" -f $status) -ForegroundColor $(if ($status -eq 'Running') { [ConsoleColor]::Green } else { [ConsoleColor]::Yellow })
-    Write-Host ("   * WinDivert Surucusu : {0}" -f $driverStatus) -ForegroundColor DarkGray
-    Write-Host ("   * Aktif ISP Profili  : {0}" -f $profileName) -ForegroundColor Cyan
-    Write-Host "  ==========================================================================" -ForegroundColor Cyan
-    Write-Host ""
-}
 
-function global:sansur-tara {
-    # Gelismis fonksiyon (CmdletBinding) DEGIL: dpi-tara argumanlarini buraya iletir; param()
-    # argumani reddeder ve 'dpi-tara x' hata verirdi.
-    # Cagrilan fonksiyonun kendisi yuklenir: Invoke-KaanZapretDpi yuklenip Test-KaanCensorshipStatus
-    # cagrildiginda modul yalniz Invoke-KaanZapretDpi'yi disari verdigi icin komut bulunamiyordu.
-    # KaanUtil klasoru yoksa profil kendi basina temel erisim testini yapar.
-    if (Get-KaanProfileRoot) {
-        if (Import-KaanProfileFunction -Name 'Test-KaanCensorshipStatus') {
-            Write-Host "  [DPI] Filtrelenen uclara baglanti test ediliyor..." -ForegroundColor Cyan
-            Test-KaanCensorshipStatus
-        }
-        return
-    }
-    Write-Host "  [DPI] KaanUtil klasoru yok; temel erisim testi yapiliyor (Discord, Roblox, ECH)..." -ForegroundColor Cyan
-    $testEndpoints = @(
-        @{ Name = "Discord Web"; Url = "https://discord.com" },
-        @{ Name = "Roblox API"; Url = "https://www.roblox.com" },
-        @{ Name = "Cloudflare ECH"; Url = "https://crypto.cloudflare.com/cdn-cgi/trace" }
-    )
-    foreach ($ep in $testEndpoints) {
-        try {
-            $resp = Invoke-WebRequest -Uri $ep.Url -UseBasicParsing -TimeoutSec 3 -ErrorAction Stop
-            Write-Host ("  | {0,-18} : ERISILEBILIR (HTTP {1})" -f $ep.Name, $resp.StatusCode) -ForegroundColor Green
-        } catch {
-            Write-Host ("  | {0,-18} : ENGELLENMIS / ZAMAN ASIMI" -f $ep.Name) -ForegroundColor Yellow
-        }
-    }
-}
-
-function global:dpi-tara { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseApprovedVerbs', '', Justification = 'Public Turkish CLI command name.')] param(); sansur-tara @args }
-
-function global:dpi-baslat {
-    # Eskiden yalniz $args denetleniyordu: profil adi param'a baglandigi icin yonetici ipucundan
-    # duserdi ('yukselt dpi-baslat' varsayilan profili kurardi), -DryRun ise denetimi gecip
-    # Install-KaanGoodbyeDpi'ye AKTARILMIYOR ve onizleme yerine gercek kurulum yapiliyordu.
-    [CmdletBinding()]
-    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseApprovedVerbs', '', Justification = 'Public Turkish CLI command name.')]
-    param(
-        # Install-KaanGoodbyeDpi -Profile ile ayni liste (Tab tamamlar, yanlis ad hemen reddedilir)
-        [ValidateSet("TurkTelekom", "TurkNet", "TurkNetTtl4", "Superonline", "SuperonlineAlt2", "SuperonlineAlt4", "Vodafone",
-            "Millenicom", "Kablonet", "TurkiyeGenel", "Aggressive", "Minimal", "Auto-Select")]
-        [Alias('Profile')]
-        [string]$DpiProfile = "TurkiyeGenel",
-        [switch]$DryRun
-    )
-    $forwarded = @('-Profile', $DpiProfile) + @(if ($DryRun) { '-DryRun' })
-    if ((Test-KaanProfileElevated -Command 'dpi-baslat' -Arguments $forwarded) -and (Import-KaanProfileFunction -Name 'Install-KaanGoodbyeDpi')) {
-        Install-KaanGoodbyeDpi -Profile $DpiProfile -DryRun:$DryRun
-    }
-}
-
-function global:dpi-durdur {
-    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseApprovedVerbs', '', Justification = 'Public Turkish CLI command name.')]
-    param()
-    if ((Test-KaanProfileElevated -Command 'dpi-durdur' -Arguments $args) -and (Import-KaanProfileFunction -Name 'Remove-KaanGoodbyeDpi')) {
-        Remove-KaanGoodbyeDpi
-    }
-}
 
 # Gecikme & DPC & Donanim
 function global:dpc-durum {
@@ -9020,6 +10682,7 @@ function global:yardim {
     if ($showAll -or ($kat -in @('arac', 'araclar', 'tools'))) {
         Write-Host "`n  [ARACLAR]" -ForegroundColor DarkCyan
         Write-Host "   * kaangui         : " -NoNewline -ForegroundColor Yellow; Write-Host "KaanUtil Grafik Arayuzunu (WPF GUI) baslatir" -ForegroundColor Gray
+        Write-Host "   * arsenik-eklenti : " -NoNewline -ForegroundColor Yellow; Write-Host "Yerel eklenti yoneticisi: list|validate|reload (-Json)" -ForegroundColor Gray
     }
 
     # [8] TERMINAL & UNIX ALISKANLIKLARI

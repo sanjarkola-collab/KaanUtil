@@ -1,12 +1,17 @@
 ﻿<#
 .SYNOPSIS
-    Synchronizes prioritized arsenik-cli commands and UI helpers into assets\KaanProfile.ps1.
+    Synchronizes all shared arsenik-cli subsystems into assets\KaanProfile.ps1 via AST extraction.
 .DESCRIPTION
     Reads arsenik-cli either from a local checkout (-ArsenikPath) or from a SHA-256 verified
     GitHub Release artifact (-ArsenikRepo + -ArsenikVersion). Uses the PowerShell AST to
-    extract only the target functions into a marked sync block inside Region [4] / [5] while
-    preserving all 8 regions, load-time statement budget (<= 8), tr-TR culture safety, and
-    KaanUtil-specific commands.
+    extract 5 deterministic sync blocks into Region [4] and Region [5]:
+      - SYSTEM      (Region [4]: ui.ps1, arsenik-doktor, winget.ps1 shared, cli-update.ps1, health.ps1 shared)
+      - TOOLS       (Region [4]: tools.ps1 - local plugin manager & validator)
+      - SPEEDTEST   (Region [5]: network\speedtest.ps1 - all 31 functions)
+      - DNS         (Region [5]: network\dns.ps1 - all 11 functions)
+      - DIAGNOSTICS (Region [5]: network\diagnostics.ps1 - all 15 functions + core.ps1 Get-KaanUtilRoot)
+    Preserves all >= 8 #region blocks, <= 8 load-time statements, 0 duplicate top-level
+    function definitions, tr-TR culture safety, UTF-8 BOM + CRLF, and KaanUtil-only commands.
 #>
 [CmdletBinding()]
 param(
@@ -90,20 +95,26 @@ try {
         $sourceLabel = "${ArsenikRepo}@${ArsenikVersion}"
     }
 
-    # Build AST function dictionary from arsenik-cli subsystems (recursive)
+    # Build AST function dictionary from arsenik-cli subsystems (recursive, ordered deterministically)
     $fnDefs = [System.Collections.Generic.Dictionary[string,string]]::new([StringComparer]::OrdinalIgnoreCase)
+    $subFileFns = [System.Collections.Generic.Dictionary[string,string[]]]::new([StringComparer]::OrdinalIgnoreCase)
     $subDir = Join-Path $srcRoot 'subsystems'
     $subFiles = @(Get-ChildItem -LiteralPath $subDir -Filter '*.ps1' -Recurse -File | Sort-Object FullName)
     foreach ($sf in $subFiles) {
+        $relKey = $sf.FullName.Substring($subDir.Length).TrimStart('\', '/').Replace('\', '/').ToLowerInvariant()
         $ast = [System.Management.Automation.Language.Parser]::ParseFile($sf.FullName, [ref]$null, [ref]$null)
+        $namesInFile = [System.Collections.Generic.List[string]]::new()
         foreach ($stmt in $ast.EndBlock.Statements) {
             if ($stmt -is [System.Management.Automation.Language.FunctionDefinitionAst]) {
                 $cleanName = $stmt.Name -replace '^global:', ''
                 $fnDefs[$cleanName] = $stmt.Extent.Text
+                $namesInFile.Add($cleanName)
             }
         }
+        $subFileFns[$relKey] = $namesInFile.ToArray()
     }
 
+    # Declarative sync block definitions
     $systemSyncNames = @(
         'Write-ArsenikTrace',
         'Get-ArsenikColor',
@@ -126,13 +137,30 @@ try {
         'Invoke-ArsenikDeElevatedCliProcess',
         'cliguncelle',
         'cli-guncelle',
-        'sistem-saglik'
+        'Test-KaanTrustedPath',
+        'temizle',
+        'durum',
+        'uptime',
+        'otokapat',
+        'iptalkapat',
+        'admin',
+        'sudo',
+        'yukselt',
+        'sistem-saglik',
+        'driver-liste',
+        'donanim-guncelle'
     )
-    $networkSyncNames = @(
-        'nextdns-durum'
-    )
+    $toolsSyncNames = @(if ($subFileFns.ContainsKey('tools.ps1')) { $subFileFns['tools.ps1'] } else { @('Get-ArsenikLocalPlugin', 'Test-ArsenikLocalPlugin', 'Invoke-ArsenikLocalPluginLoad', 'arsenik-eklenti') })
+    $speedtestSyncNames = @(if ($subFileFns.ContainsKey('network/speedtest.ps1')) { $subFileFns['network/speedtest.ps1'] } else { @() })
+    $dnsSyncNames = @(if ($subFileFns.ContainsKey('network/dns.ps1')) { $subFileFns['network/dns.ps1'] } else { @() })
+    $diagnosticsSyncNames = @('Get-KaanUtilRoot') + @(if ($subFileFns.ContainsKey('network/diagnostics.ps1')) { $subFileFns['network/diagnostics.ps1'] } else { @() })
 
-    # Helper to extract & sanitize a function body (zero load-time side effects, tr-TR safe, CmdletBinding kept)
+    if ($speedtestSyncNames.Count -lt 25) { throw "speedtest.ps1 beklenen fonksiyon sayisina ulasamadi: $($speedtestSyncNames.Count)" }
+    if ($dnsSyncNames.Count -lt 10) { throw "dns.ps1 beklenen fonksiyon sayisina ulasamadi: $($dnsSyncNames.Count)" }
+    if ($diagnosticsSyncNames.Count -lt 15) { throw "diagnostics.ps1 beklenen fonksiyon sayisina ulasamadi: $($diagnosticsSyncNames.Count)" }
+
+    $forbiddenPattern = ('anti' + 'gravity') + '|' + ('chris' + 'titus') + '|' + ('free' + 'llm') + '|\b' + 'yt' + 'd\b|\b' + 'yt' + 'mp3\b|' + '23' + 'eaec|\.' + 'gem' + 'ini|\.' + 'cla' + 'ude'
+
     $buildBlock = {
         param([string[]]$Names)
         $sb = [System.Text.StringBuilder]::new()
@@ -151,7 +179,9 @@ function global:Write-ArsenikTrace {
                 throw "arsenik-cli icinde beklenen fonksiyon bulunamadi: $name"
             }
             $txt = $fnDefs[$name]
-            if ($txt -match '\$global:Arsenik(?:Theme|Glyphs)|Get-Variable\s+-Name\s+''Arsenik(?:Theme|Glyphs)''') {
+
+            # Ensure lazy theme initialization for any function referencing ArsenikTheme/Glyphs
+            if ([regex]::IsMatch($txt, '\$global:Arsenik(?:Theme|Glyphs)|Get-Variable\s+-Name\s+''Arsenik(?:Theme|Glyphs)''', [System.Text.RegularExpressions.RegexOptions]::CultureInvariant)) {
                 $guardLine = '    Initialize-ArsenikTheme'
                 $txt = [regex]::Replace($txt, '(?m)(^\s*\$t\s*=\s*(?:\$global:ArsenikTheme|Get-Variable\s+-Name\s+''ArsenikTheme''[^\r\n]+)\s*$)', "$guardLine`r`n`$1")
                 $txt = [regex]::Replace($txt, '(?m)(^\s*\$c\s*=\s*(?:\$global:ArsenikTheme|Get-Variable\s+-Name\s+''ArsenikTheme''[^\r\n]+)\s*$)', "$guardLine`r`n`$1")
@@ -162,21 +192,33 @@ function global:Write-ArsenikTrace {
                         $insPos = $fnNode.Body.ParamBlock.Extent.EndOffset
                         $txt = $txt.Insert($insPos, "`r`n$guardLine")
                     } else {
-                        $txt = [regex]::Replace($txt, '(?m)(param\s*\([^\)]*\)\s*\r?\n)', "`$1$guardLine`r`n", 1)
+                        $txt = [regex]::Replace($txt, '(?m)(function\s+[^{\r\n]+\{\s*)', "`$1`r`n$guardLine`r`n", 1)
                     }
                 }
             }
+
             if ($name -eq 'arsenik-doktor') {
                 $txt = $txt.Replace('ArsenikProfileTrace', 'KaanProfileTrace')
             }
-            # Ensure no bare personal/forbidden tokens leaked in (split to avoid literal self-match)
-            $forbiddenPattern = 'freellm|\bytd\b|\bytmp3\b|' + '23' + 'eaec|\.gemini|\.claude'
+
+            # Sanitize global variable reads to Get-Variable (-ErrorAction Ignore avoids $Error pollution) to satisfy PSAvoidGlobalVars cleanly
+            $txt = [regex]::Replace($txt, '\$global:ArsenikTheme\b', "(Get-Variable -Name 'ArsenikTheme' -Scope Global -ValueOnly -ErrorAction Ignore)")
+            $txt = [regex]::Replace($txt, '\$global:ArsenikGlyphs\b', "(Get-Variable -Name 'ArsenikGlyphs' -Scope Global -ValueOnly -ErrorAction Ignore)")
+            $txt = [regex]::Replace($txt, '\$global:ArsenikProfileRoot\b', "(Get-Variable -Name 'ArsenikProfileRoot' -Scope Global -ValueOnly -ErrorAction Ignore)")
+            $txt = [regex]::Replace($txt, '\$global:ArsenikUiLoaded\b', "(Get-Variable -Name 'ArsenikUiLoaded' -Scope Global -ValueOnly -ErrorAction Ignore)")
+            $txt = [regex]::Replace($txt, '\$global:KaanUtilCachedRoot\s*=\s*([^\r\n;]+)', "Set-Variable -Name 'KaanUtilCachedRoot' -Scope Global -Value (`$1)")
+            $txt = [regex]::Replace($txt, '\$global:KaanUtilCachedRoot\b', "(Get-Variable -Name 'KaanUtilCachedRoot' -Scope Global -ValueOnly -ErrorAction Ignore)")
+            $txt = [regex]::Replace($txt, '\$global:LASTEXITCODE\s*=\s*0', "Set-Variable -Name 'LASTEXITCODE' -Scope Global -Value 0")
+            $txt = [regex]::Replace($txt, '\$global:LASTEXITCODE\b', "(Get-Variable -Name 'LASTEXITCODE' -Scope Global -ValueOnly -ErrorAction Ignore)")
+            # Normalize bare tr-TR-sensitive case calls and trailing spaces (CRLF-aware)
+            $txt = $txt.Replace('.ToLower()', '.ToLowerInvariant()').Replace('.ToUpper()', '.ToUpperInvariant()')
+            $txt = [regex]::Replace($txt, '[ \t]+(?=\r?\n|\z)', '')
+
+            # Security hygiene check: forbid personal/local paths or aliases
             if ([regex]::IsMatch($txt, $forbiddenPattern, [System.Text.RegularExpressions.RegexOptions]::IgnoreCase -bor [System.Text.RegularExpressions.RegexOptions]::CultureInvariant)) {
                 throw "GUVENLIK: $name icinde yasakli kisisel/yerel referans tespit edildi!"
             }
-            # Convert bare .ToLower()/.ToUpper() if any to culture-invariant form
-            $txt = $txt.Replace('.ToLower()', '.ToLowerInvariant()').Replace('.ToUpper()', '.ToUpperInvariant()')
-            # Avoid overwriting global:guncelle - guncelle-full delegates cleanly
+
             [void]$sb.AppendLine($txt)
             [void]$sb.AppendLine('')
         }
@@ -243,19 +285,38 @@ function global:Initialize-ArsenikTheme {
 
 '@
 
-    $sysMarkerStart = '# --- BEGIN ARSENIK-CLI SYNC: SYSTEM ---'
-    $sysMarkerEnd   = '# --- END ARSENIK-CLI SYNC: SYSTEM ---'
-    $netMarkerStart = '# --- BEGIN ARSENIK-CLI SYNC: NETWORK ---'
-    $netMarkerEnd   = '# --- END ARSENIK-CLI SYNC: NETWORK ---'
-
-    $sysBlock = "$sysMarkerStart`r`n# Source: arsenik-cli ($sourceLabel) via tools/Sync-KaanProfile.ps1`r`n" +
-                $themeHelper +
-                (& $buildBlock $systemSyncNames) +
-                "$sysMarkerEnd"
-
-    $netBlock = "$netMarkerStart`r`n# Source: arsenik-cli ($sourceLabel) via tools/Sync-KaanProfile.ps1`r`n" +
-                (& $buildBlock $networkSyncNames) +
-                "$netMarkerEnd"
+    $blocks = [ordered]@{
+        SYSTEM = [pscustomobject]@{
+            Start   = '# --- BEGIN ARSENIK-CLI SYNC: SYSTEM ---'
+            End     = '# --- END ARSENIK-CLI SYNC: SYSTEM ---'
+            Content = $themeHelper + (& $buildBlock $systemSyncNames)
+            Anchor  = "`r`n#endregion`r`n`r`n#region [5] Network, Ping & Speed Tools"
+        }
+        TOOLS = [pscustomobject]@{
+            Start   = '# --- BEGIN ARSENIK-CLI SYNC: TOOLS ---'
+            End     = '# --- END ARSENIK-CLI SYNC: TOOLS ---'
+            Content = (& $buildBlock $toolsSyncNames)
+            Anchor  = "`r`n#endregion`r`n`r`n#region [5] Network, Ping & Speed Tools"
+        }
+        SPEEDTEST = [pscustomobject]@{
+            Start   = '# --- BEGIN ARSENIK-CLI SYNC: SPEEDTEST ---'
+            End     = '# --- END ARSENIK-CLI SYNC: SPEEDTEST ---'
+            Content = (& $buildBlock $speedtestSyncNames)
+            Anchor  = "`r`n#endregion`r`n`r`n#region [6] Fast JSON Engine"
+        }
+        DNS = [pscustomobject]@{
+            Start   = '# --- BEGIN ARSENIK-CLI SYNC: DNS ---'
+            End     = '# --- END ARSENIK-CLI SYNC: DNS ---'
+            Content = (& $buildBlock $dnsSyncNames)
+            Anchor  = "`r`n#endregion`r`n`r`n#region [6] Fast JSON Engine"
+        }
+        DIAGNOSTICS = [pscustomobject]@{
+            Start   = '# --- BEGIN ARSENIK-CLI SYNC: DIAGNOSTICS ---'
+            End     = '# --- END ARSENIK-CLI SYNC: DIAGNOSTICS ---'
+            Content = (& $buildBlock $diagnosticsSyncNames)
+            Anchor  = "`r`n#endregion`r`n`r`n#region [6] Fast JSON Engine"
+        }
+    }
 
     $utf8NoBom = [Text.UTF8Encoding]::new($false)
     $existing = [IO.File]::ReadAllText($OutputPath, $utf8NoBom)
@@ -263,63 +324,78 @@ function global:Initialize-ArsenikTheme {
     $existing = [regex]::Replace($existing, "`r?`n", "`r`n")
 
     $updated = $existing
-    if ($updated.Contains($sysMarkerStart) -and $updated.Contains($sysMarkerEnd)) {
-        $sysRx = [regex]::Escape($sysMarkerStart) + '[\s\S]*?' + [regex]::Escape($sysMarkerEnd)
-        $updated = [regex]::Replace($updated, $sysRx, { param($m) $null = $m; $sysBlock })
-    } else {
-        $r4End = $updated.IndexOf("`r`n#endregion`r`n`r`n#region [5] Network, Ping & Speed Tools", [StringComparison]::Ordinal)
-        if ($r4End -lt 0) { throw "Region [4] sonu bulunamadi: $OutputPath" }
-        $updated = $updated.Insert($r4End, "`r`n`r`n$sysBlock")
-    }
-
-    if ($updated.Contains($netMarkerStart) -and $updated.Contains($netMarkerEnd)) {
-        $netRx = [regex]::Escape($netMarkerStart) + '[\s\S]*?' + [regex]::Escape($netMarkerEnd)
-        $updated = [regex]::Replace($updated, $netRx, { param($m) $null = $m; $netBlock })
-    } else {
-        $r5End = $updated.IndexOf("`r`n#endregion`r`n`r`n#region [6] Fast JSON Engine", [StringComparison]::Ordinal)
-        if ($r5End -lt 0) { throw "Region [5] sonu bulunamadi: $OutputPath" }
-        $updated = $updated.Insert($r5End, "`r`n`r`n$netBlock")
-    }
-
-    # Ensure Region [8] yardim mentions the synced commands once
-    if ($updated -notmatch 'guncelle-full\s*:') {
-        $anchor = 'Write-Host "   * guncelle        : "'
-        $idx = $updated.IndexOf($anchor, [StringComparison]::Ordinal)
-        if ($idx -ge 0) {
-            $eol = $updated.IndexOf("`r`n", $idx, [StringComparison]::Ordinal)
-            if ($eol -gt 0) {
-                $helpLines = @(
-                    '        Write-Host "   * guncelle-full   : " -NoNewline -ForegroundColor Yellow; Write-Host "Onaysiz tam guncelleme (Winget + CLI + Surucu + Git)" -ForegroundColor Gray',
-                    '        Write-Host "   * cliguncelle     : " -NoNewline -ForegroundColor Yellow; Write-Host "CLI araclarini gunceller (npm, pip, uv, gh, bun, scoop)" -ForegroundColor Gray',
-                    '        Write-Host "   * sistem-saglik   : " -NoNewline -ForegroundColor Yellow; Write-Host "Disk, TPM, SecureBoot, VT-x, Win11 uyumluluk (-Deep|-Json)" -ForegroundColor Gray',
-                    '        Write-Host "   * arsenik-doktor  : " -NoNewline -ForegroundColor Yellow; Write-Host "Profil sagligi ve CLI arac envanteri" -ForegroundColor Gray'
-                ) -join "`r`n"
-                $updated = $updated.Insert($eol, "`r`n$helpLines")
-            }
+    foreach ($bk in $blocks.Keys) {
+        $b = $blocks[$bk]
+        $rendered = "$($b.Start)`r`n# Source: arsenik-cli ($sourceLabel) via tools/Sync-KaanProfile.ps1`r`n$($b.Content)$($b.End)"
+        if ($updated.Contains($b.Start) -and $updated.Contains($b.End)) {
+            $rx = [regex]::Escape($b.Start) + '[\s\S]*?' + [regex]::Escape($b.End)
+            $updated = [regex]::Replace($updated, $rx, { param($m) $null = $m; $rendered })
+        } else {
+            $anchorIdx = $updated.IndexOf($b.Anchor, [StringComparison]::Ordinal)
+            if ($anchorIdx -lt 0) { throw "Hedef bolge isareti bulunamadi ($bk): $OutputPath" }
+            $updated = $updated.Insert($anchorIdx, "`r`n`r`n$rendered")
         }
     }
-    if ($updated -notmatch 'nextdns-durum\s*:') {
-        $anchor2 = 'Write-Host "   * dnsleak         : "'
-        $idx2 = $updated.IndexOf($anchor2, [StringComparison]::Ordinal)
-        if ($idx2 -ge 0) {
-            $eol2 = $updated.IndexOf("`r`n", $idx2, [StringComparison]::Ordinal)
-            if ($eol2 -gt 0) {
-                $helpLine2 = '        Write-Host "   * nextdns-durum   : " -NoNewline -ForegroundColor Yellow; Write-Host "Canli NextDNS DoH/DoT, CLI ve kasa durumu (-Json)" -ForegroundColor Gray'
-                $updated = $updated.Insert($eol2, "`r`n$helpLine2")
+
+    # Ensure script ParamBlock suppresses PSUseApprovedVerbs for synced hyphenated Turkish commands without adding EndBlock statements
+    $unapprovedTargets = @('Ensure-ArsenikFastBench', 'sansur-tara', 'dpi-durum', 'dpi-tara', 'dpi-baslat', 'dpi-durdur', 'acik-portlar', 'benim-ip', 'arsenik-eklenti', 'donanim-guncelle', 'driver-liste', 'cli-guncelle', 'guncelle-full', 'sistem-saglik', 'nextdns-durum', 'dns-test', 'dns-temizle', 'hiz-capraz', 'waveform-cli', 'waveform-test', 'arsenik-doktor')
+    $paramIdx = $updated.IndexOf("`r`nparam()", [StringComparison]::Ordinal)
+    if ($paramIdx -ge 0) {
+        $suppressLines = [System.Collections.Generic.List[string]]::new()
+        foreach ($ut in $unapprovedTargets) {
+            $needle = "Target = '*$ut*'"
+            if (-not $updated.Contains($needle)) {
+                $suppressLines.Add("[System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseApprovedVerbs', '', Scope = 'Function', Target = '*$ut*', Justification = 'Synced public CLI command from arsenik-cli.')]")
+            }
+        }
+        if ($suppressLines.Count -gt 0) {
+            $updated = $updated.Insert($paramIdx, "`r`n" + ($suppressLines -join "`r`n"))
+        }
+    }
+
+    # Ensure Region [8] yardim lists key synced commands
+    if ($updated -notmatch 'arsenik-eklenti\s*:') {
+        $anchorTools = 'Write-Host "   * kaangui         : "'
+        $idxTools = $updated.IndexOf($anchorTools, [StringComparison]::Ordinal)
+        if ($idxTools -ge 0) {
+            $eolTools = $updated.IndexOf("`r`n", $idxTools, [StringComparison]::Ordinal)
+            if ($eolTools -gt 0) {
+                $lineTools = '        Write-Host "   * arsenik-eklenti : " -NoNewline -ForegroundColor Yellow; Write-Host "Yerel eklenti yoneticisi: list|validate|reload (-Json)" -ForegroundColor Gray'
+                $updated = $updated.Insert($eolTools, "`r`n$lineTools")
             }
         }
     }
 
-    # Normalize CRLF & validate AST before writing/comparing
+    # Normalize CRLF & validate AST, region count, load-time statement budget, and zero duplicate top-level functions
     $updated = [regex]::Replace($updated, "`r?`n", "`r`n")
+    $regionCount = [regex]::Matches($updated, '(?m)^\s*#region\s+').Count
+    if ($regionCount -lt 8) {
+        throw "KaanProfile.ps1 #region limiti ihlal edildi: $regionCount < 8"
+    }
+
     $parseErrs = $null
     $parsedAst = [System.Management.Automation.Language.Parser]::ParseInput($updated, [ref]$null, [ref]$parseErrs)
     if (@($parseErrs).Count -gt 0) {
         throw "Uretilen KaanProfile.ps1 AST hatasi: $($parseErrs[0].Message) (satir $($parseErrs[0].Extent.StartLineNumber))"
     }
+
     $loadTimeCount = @($parsedAst.EndBlock.Statements | Where-Object { $_ -isnot [System.Management.Automation.Language.FunctionDefinitionAst] }).Count
     if ($loadTimeCount -gt 8) {
         throw "KaanProfile.ps1 load-time statement limiti asildi: $loadTimeCount > 8"
+    }
+
+    $seenFns = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+    $dupFns = [System.Collections.Generic.List[string]]::new()
+    foreach ($stmt in $parsedAst.EndBlock.Statements) {
+        if ($stmt -is [System.Management.Automation.Language.FunctionDefinitionAst]) {
+            $normFn = $stmt.Name -replace '^global:', ''
+            if (-not $seenFns.Add($normFn)) {
+                $dupFns.Add($normFn)
+            }
+        }
+    }
+    if ($dupFns.Count -gt 0) {
+        throw ("KaanProfile.ps1 yinelenen ust-duzey fonksiyon(lar) tespit edildi: " + (($dupFns | Sort-Object -Unique) -join ', '))
     }
 
     if ($Check) {
@@ -327,12 +403,12 @@ function global:Initialize-ArsenikTheme {
             Write-Host "[DRIFT] assets\KaanProfile.ps1 arsenik-cli ($sourceLabel) ile senkron degil." -ForegroundColor Red
             exit 1
         }
-        Write-Host "[OK] assets\KaanProfile.ps1 arsenik-cli ($sourceLabel) ile senkron." -ForegroundColor Green
+        Write-Host "[OK] assets\KaanProfile.ps1 arsenik-cli ($sourceLabel) ile senkron (5 blok, $($seenFns.Count) fonksiyon, regions=$regionCount, loadTimeStmts=$loadTimeCount)." -ForegroundColor Green
         exit 0
     }
 
     [IO.File]::WriteAllText($OutputPath, $updated, [Text.UTF8Encoding]::new($true))
-    Write-Host "[OK] assets\KaanProfile.ps1 senkronize edildi (source=$sourceLabel, loadTimeStmts=$loadTimeCount)." -ForegroundColor Green
+    Write-Host "[OK] assets\KaanProfile.ps1 senkronize edildi (source=$sourceLabel, blocks=5, functions=$($seenFns.Count), regions=$regionCount, loadTimeStmts=$loadTimeCount)." -ForegroundColor Green
     exit 0
 } finally {
     if ($tempDir -and (Test-Path -LiteralPath $tempDir)) {
