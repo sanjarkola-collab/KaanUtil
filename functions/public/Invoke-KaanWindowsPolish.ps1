@@ -571,6 +571,10 @@ function Set-KaanDeepAiFeatureState {
         $catPath = if ($PSScriptRoot) { Join-Path (Split-Path -Parent $PSScriptRoot) 'private\Get-KaanAiPolicyCatalog.ps1' } else { $null }
         if ($catPath -and (Test-Path -LiteralPath $catPath -PathType Leaf)) { . $catPath }
     }
+    if (-not (Get-Command -Name 'Set-KaanStoreAiHubState' -ErrorAction SilentlyContinue)) {
+        $hubPath = if ($PSScriptRoot) { Join-Path (Split-Path -Parent $PSScriptRoot) 'private\Set-KaanStoreAiHubState.ps1' } else { $null }
+        if ($hubPath -and (Test-Path -LiteralPath $hubPath -PathType Leaf)) { . $hubPath }
+    }
     $values = @(Get-KaanAiPolicyCatalog -Section 'DeepAi')
     $aiTaskPaths = @(Get-KaanAiScheduledTaskPaths)
 
@@ -594,6 +598,13 @@ function Set-KaanDeepAiFeatureState {
                 } catch {
                     Write-KaanUiLog -Level "WARN" -Component "AiDebloat" -Message "AI zamanlanmis gorev yedegi geri yuklenemedi: $($_.Exception.Message)"
                 }
+            }
+        }
+        if (Get-Command -Name 'Set-KaanStoreAiHubState' -ErrorAction SilentlyContinue) {
+            try {
+                $null = Set-KaanStoreAiHubState -Undo -DryRun:$DryRun
+            } catch {
+                Write-KaanUiLog -Level "WARN" -Component "AiDebloat" -Message "Microsoft Store AI Hub geri yuklenemedi: $($_.Exception.Message)"
             }
         }
         return $regOk
@@ -640,6 +651,13 @@ function Set-KaanDeepAiFeatureState {
             Write-KaanUiLog -Level "WARN" -Component "AiDebloat" -Message "AI zamanlanmis gorev taramasi kismen atlandi: $($_.Exception.Message)"
         }
     }
+    if ($applied -and (Get-Command -Name 'Set-KaanStoreAiHubState' -ErrorAction SilentlyContinue)) {
+        try {
+            $null = Set-KaanStoreAiHubState -DryRun:$DryRun
+        } catch {
+            Write-KaanUiLog -Level "WARN" -Component "AiDebloat" -Message "Microsoft Store AI Hub yamasi atlandi: $($_.Exception.Message)"
+        }
+    }
     return $applied
 }
 
@@ -650,11 +668,11 @@ function Set-KaanDeepAiFeatureState {
 function Set-KaanWindowsAdsState {
     <#
     .SYNOPSIS
-        OFGB'nin temizledigi 14 reklam/oneri degerinin tamamini uygular.
+        OFGB'nin temizledigi 14 reklam/oneri degerini ve Microsoft Store arama onerilerini (15 toplam) uygular.
     .NOTES
         DIKKAT - DisableSearchBoxSuggestions TERS MANTIKLIDIR: 1 = kapali.
         Diger tum degerlerde 0 = kapali.
-        Kaynak: OFGB MainWindow.xaml.cs (13 kullanici + 1 yonetici degeri)
+        Kaynak: OFGB MainWindow.xaml.cs (13 kullanici + 1 yonetici degeri) + Win11Debloat #994
     #>
     [CmdletBinding(SupportsShouldProcess = $true)]
     [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseOutputTypeCorrectly', '', Justification = 'Return type includes dynamic/nullable/composite PowerShell values.')]
@@ -680,7 +698,8 @@ function Set-KaanWindowsAdsState {
         @{ Path = "HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Notifications\Settings\Windows.ActionCenter.SmartOptOut"; Name = "Enabled"; Type = "DWord"; Value = 0 },
         @{ Path = "HKCU:\SOFTWARE\Policies\Microsoft\Windows\Explorer"; Name = "DisableSearchBoxSuggestions"; Type = "DWord"; Value = 1 },
         @{ Path = "HKCU:\SOFTWARE\Policies\Microsoft\Edge"; Name = "WebWidgetAllowed"; Type = "DWord"; Value = 0 },
-        @{ Path = "HKLM:\SOFTWARE\Policies\Microsoft\Windows\Windows Search"; Name = "DisableWebSearch"; Type = "DWord"; Value = 1 }
+        @{ Path = "HKLM:\SOFTWARE\Policies\Microsoft\Windows\Windows Search"; Name = "DisableWebSearch"; Type = "DWord"; Value = 1 },
+        @{ Path = "HKCU:\Software\Microsoft\Windows\CurrentVersion\SearchSettings"; Name = "IsStoreSuggestionsEnabled"; Type = "DWord"; Value = 0 }
     )
     if ($Undo) {
         # Without a backup the Windows default is the value being absent; writing 1 forced

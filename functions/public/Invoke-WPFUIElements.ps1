@@ -129,11 +129,11 @@
         }
 
         if (-not $organizedData[$entryObject.Panel].ContainsKey($entryObject.Category)) {
-            $organizedData[$entryObject.Panel][$entryObject.Category] = @()
+            $organizedData[$entryObject.Panel][$entryObject.Category] = [System.Collections.Generic.List[object]]::new()
         }
 
-        # Store application data in an array under the category
-        $organizedData[$entryObject.Panel][$entryObject.Category] += $entryObject
+        # Store application data in a List under the category (avoids O(n^2) array copies)
+        [void]$organizedData[$entryObject.Panel][$entryObject.Category].Add($entryObject)
 
     }
 
@@ -314,9 +314,9 @@
     $usedFastProfileFallback = $false
     $uiSysProfile = if ($needsSysProfile -and $hasCachedProfile) {
         $sync['KaanSystemProfileCache']
-    } elseif ($needsSysProfile -and $Yield) {
-        # Yielding UI build must never block on cold WMI/CIM + powercfg; use a fast registry-only snapshot
-        # and re-evaluate hardware/power-conditional entries asynchronously once the worker warms the cache.
+    } elseif ($needsSysProfile) {
+        # Always use a fast registry-only snapshot when KaanSystemProfileCache is cold so opening
+        # Tweaks/KaanTweaks never blocks on WMI/CIM + powercfg; async warmup re-evaluates hardware rules.
         $usedFastProfileFallback = $true
         $fbBuild = 0
         $fbEditionId = ''
@@ -371,6 +371,30 @@
         $sync['ToggleStatusPrefetch']['__TweakCurrentStates']
     } else { $null }
 
+    # Hoist invariant layout structs and lazy Expander callback outside the loops
+    $catPadding = [Windows.Thickness]::new(8, 8, 4, 6)
+    $catMargin = [Windows.Thickness]::new(0, 8, 0, 8)
+    $catBorderThickness = [Windows.Thickness]::new(3, 0, 0, 1)
+    $rowMarginVert = [Windows.Thickness]::new(0, 1, 0, 3)
+    $badgeMarginVert = [Windows.Thickness]::new(26, 0, 0, 2)
+    $badgeMarginHoriz = [Windows.Thickness]::new(8, 0, 0, 0)
+    $techExpanderMargin = [Windows.Thickness]::new(26, 0, 4, 2)
+    $btnPadding = [Windows.Thickness]::new(12, 0, 12, 0)
+    $onTechExpanderExpanded = {
+        [System.Object]$Sender = $args[0]
+        if ($null -eq $Sender -or $null -ne $Sender.Content) { return }
+        $rawTarget = [string]$Sender.Tag
+        if ([string]::IsNullOrWhiteSpace($rawTarget)) { return }
+        $techText = [Windows.Controls.TextBlock]::new()
+        $techText.Text = $rawTarget
+        $techText.TextWrapping = [Windows.TextWrapping]::Wrap
+        $techText.Margin = [Windows.Thickness]::new(18, 3, 4, 4)
+        $techText.Background = [Windows.Media.Brushes]::Transparent
+        $techText.SetResourceReference([Windows.Controls.Control]::FontSizeProperty, "BadgeFontSize")
+        $techText.SetResourceReference([Windows.Controls.Control]::ForegroundProperty, "MutedForegroundColor")
+        $Sender.Content = $techText
+    }
+
     # Initialize panel count
     $panelcount = 0
 
@@ -378,18 +402,18 @@
     $yieldClock = [System.Diagnostics.Stopwatch]::StartNew()
     foreach ($panelKey in ($organizedData.Keys | Sort-Object)) {
         # Create a Border for each column
-        $border = New-Object Windows.Controls.Border
+        $border = [Windows.Controls.Border]::new()
         $border.VerticalAlignment = "Stretch"
         [System.Windows.Controls.Grid]::SetColumn($border, $panelcount)
         $border.style = $borderstyle
         $targetGrid.Children.Add($border) | Out-Null
 
         # Use a DockPanel to contain the content
-        $dockPanelContainer = New-Object Windows.Controls.DockPanel
+        $dockPanelContainer = [Windows.Controls.DockPanel]::new()
         $border.Child = $dockPanelContainer
 
         # Create a StackPanel for application content controls
-        $stackPanelContainer = New-Object Windows.Controls.StackPanel
+        $stackPanelContainer = [Windows.Controls.StackPanel]::new()
         $stackPanelContainer.HorizontalAlignment = 'Stretch'
         $stackPanelContainer.VerticalAlignment = 'Stretch'
 
@@ -426,15 +450,15 @@
         # Now proceed with adding category labels and entries to $stackPanelContainer
         foreach ($category in ($organizedData[$panelKey].Keys | Sort-Object)) {
 
-            $label = New-Object Windows.Controls.Label
+            $label = [Windows.Controls.Label]::new()
             $categoryCleanName = $category -replace ".*__", ""
             $label.Content = $categoryCleanName
             $label.Focusable = $true
             $label.IsTabStop = $true
             $label.FontWeight = 'SemiBold'
-            $label.Padding = New-Object Windows.Thickness(8, 8, 4, 6)
-            $label.Margin = New-Object Windows.Thickness(0, 8, 0, 8)
-            $label.BorderThickness = New-Object Windows.Thickness(3, 0, 0, 1)
+            $label.Padding = $catPadding
+            $label.Margin = $catMargin
+            $label.BorderThickness = $catBorderThickness
             $label.SetResourceReference([Windows.Controls.Control]::BorderBrushProperty, "AccentNeonColor")
             $label.SetResourceReference([Windows.Controls.Control]::ForegroundProperty, "MainForegroundColor")
             [System.Windows.Automation.AutomationProperties]::SetName($label, $categoryCleanName)
@@ -487,9 +511,9 @@
                 $dockPanel = $null
                 switch ($entryInfo.Type) {
                     "Toggle" {
-                        $dockPanel = New-Object Windows.Controls.DockPanel
+                        $dockPanel = [Windows.Controls.DockPanel]::new()
                         [System.Windows.Automation.AutomationProperties]::SetName($dockPanel, $entryInfo.Content)
-                        $checkBox = New-Object Windows.Controls.CheckBox
+                        $checkBox = [Windows.Controls.CheckBox]::new()
                         $checkBox.Name = $entryInfo.Name
                         $checkBox.HorizontalAlignment = "Right"
                         $checkBox.UseLayoutRounding = $true
@@ -497,7 +521,7 @@
                         $dockPanel.Children.Add($checkBox) | Out-Null
                         $checkBox.Style = $ColorfulToggleSwitchStyle
 
-                        $label = New-Object Windows.Controls.Label
+                        $label = [Windows.Controls.Label]::new()
                         $label.Content = $entryInfo.Content
                         $label.ToolTip = $entryInfo.Description
                         $label.HorizontalAlignment = "Left"
@@ -746,7 +770,7 @@
                             $button.Width = [double]::NaN
                             $button.MinWidth = [math]::Min($baseWidth, 220)
                             $button.HorizontalContentAlignment = if ($entryInfo.Name -in @("WPFInstall", "WPFFeatureInstall")) { "Center" } else { "Left" }
-                            $button.Padding = New-Object Windows.Thickness(12, 0, 12, 0)
+                            $button.Padding = $btnPadding
                         } elseif ($targetGridName -eq "appscategory") {
                             $button.HorizontalAlignment = "Stretch"
                             $button.Width = [double]::NaN
@@ -756,7 +780,7 @@
                             $button.Width = [double]::NaN
                             $button.MinWidth = 180
                             $button.HorizontalContentAlignment = if ($entryInfo.Name -in @("WPFInstall", "WPFFeatureInstall")) { "Center" } else { "Left" }
-                            $button.Padding = New-Object Windows.Thickness(12, 0, 12, 0)
+                            $button.Padding = $btnPadding
                         }
                         [System.Windows.Automation.AutomationProperties]::SetName($button, $entryInfo.Content)
                         $stackPanelContainer.Children.Add($button) | Out-Null
@@ -835,11 +859,11 @@
                     }
 
                     default {
-                        $horizontalStackPanel = New-Object Windows.Controls.StackPanel
+                        $horizontalStackPanel = [Windows.Controls.StackPanel]::new()
                         $horizontalStackPanel.Orientation = "Horizontal"
                         [System.Windows.Automation.AutomationProperties]::SetName($horizontalStackPanel, $entryInfo.Content)
 
-                        $checkBox = New-Object Windows.Controls.CheckBox
+                        $checkBox = [Windows.Controls.CheckBox]::new()
                         $checkBox.Name = $entryInfo.Name
                         $checkBox.Content = $entryInfo.Content
                         $checkBox.SetResourceReference([Windows.Controls.Control]::FontSizeProperty, "FontSize")
@@ -994,7 +1018,7 @@
                     $hasTechExpander = (-not [string]::IsNullOrWhiteSpace([string]$entryInfo.TechnicalTarget) -and $targetGridName -eq "tweakspanel")
                     if ($hasTechExpander) {
                         $horizontalStackPanel.Orientation = "Vertical"
-                        $horizontalStackPanel.Margin = New-Object Windows.Thickness(0, 1, 0, 3)
+                        $horizontalStackPanel.Margin = $rowMarginVert
                     }
                     $horizontalStackPanel.Tag = @{
                         Key                = $entryInfo.Name
@@ -1002,17 +1026,17 @@
                         CurrentState       = $curState
                         IsConditionBlocked = $isConditionBlocked
                     }
-                    $badgeMargin = if ($hasTechExpander) { New-Object Windows.Thickness(26, 0, 0, 2) } else { New-Object Windows.Thickness(8, 0, 0, 0) }
+                    $badgeMargin = if ($hasTechExpander) { $badgeMarginVert } else { $badgeMarginHoriz }
                     if ($isConditionBlocked) {
-                        $lockBadge = New-Object Windows.Controls.TextBlock
+                        $lockBadge = [Windows.Controls.TextBlock]::new()
                         $lockBadge.Background = [Windows.Media.Brushes]::Transparent
                         $lockBadge.Margin = $badgeMargin
                         $lockBadge.VerticalAlignment = "Center"
                         $lockBadge.SetResourceReference([Windows.Controls.Control]::FontSizeProperty, "BadgeFontSize")
                         $lockBadge.SetResourceReference([Windows.Controls.Control]::ForegroundProperty, "WarningGlowColor")
-                        $lockIconRun = New-Object Windows.Documents.Run ([string][char]0xE72E)
+                        $lockIconRun = [Windows.Documents.Run]::new([string][char]0xE72E)
                         $lockIconRun.SetResourceReference([Windows.Documents.TextElement]::FontFamilyProperty, "IconFontFamily")
-                        $lockTextRun = New-Object Windows.Documents.Run " Uyumsuz"
+                        $lockTextRun = [Windows.Documents.Run]::new(" Uyumsuz")
                         $lockTextRun.SetResourceReference([Windows.Documents.TextElement]::FontFamilyProperty, "FontFamily")
                         [void]$lockBadge.Inlines.Add($lockIconRun)
                         [void]$lockBadge.Inlines.Add($lockTextRun)
@@ -1021,7 +1045,7 @@
                         }
                         $horizontalStackPanel.Children.Add($lockBadge) | Out-Null
                     } elseif ($targetGridName -eq "tweakspanel" -and $curState -eq "Applied") {
-                        $appliedBadge = New-Object Windows.Controls.TextBlock
+                        $appliedBadge = [Windows.Controls.TextBlock]::new()
                         $appliedBadge.Text = ([string][char]0x2713) + " Uygulandı"
                         $appliedBadge.Background = [Windows.Media.Brushes]::Transparent
                         $appliedBadge.Margin = $badgeMargin
@@ -1031,22 +1055,16 @@
                         $horizontalStackPanel.Children.Add($appliedBadge) | Out-Null
                     }
                     if ($hasTechExpander) {
-                        $techExpander = New-Object Windows.Controls.Expander
+                        $techExpander = [Windows.Controls.Expander]::new()
                         $techExpander.Header = "Teknik Detay"
                         $techExpander.ExpandDirection = [Windows.Controls.ExpandDirection]::Down
                         $techExpander.IsExpanded = $false
-                        $techExpander.Margin = New-Object Windows.Thickness(26, 0, 4, 2)
+                        $techExpander.Margin = $techExpanderMargin
                         $techExpander.HorizontalAlignment = "Stretch"
                         $techExpander.SetResourceReference([Windows.Controls.Control]::FontSizeProperty, "BadgeFontSize")
                         $techExpander.SetResourceReference([Windows.Controls.Control]::ForegroundProperty, "MutedForegroundColor")
-                        $techText = New-Object Windows.Controls.TextBlock
-                        $techText.Text = [string]$entryInfo.TechnicalTarget
-                        $techText.TextWrapping = "Wrap"
-                        $techText.Margin = New-Object Windows.Thickness(18, 3, 4, 4)
-                        $techText.Background = [Windows.Media.Brushes]::Transparent
-                        $techText.SetResourceReference([Windows.Controls.Control]::FontSizeProperty, "BadgeFontSize")
-                        $techText.SetResourceReference([Windows.Controls.Control]::ForegroundProperty, "MutedForegroundColor")
-                        $techExpander.Content = $techText
+                        $techExpander.Tag = [string]$entryInfo.TechnicalTarget
+                        $techExpander.Add_Expanded($onTechExpanderExpanded)
                         $horizontalStackPanel.Children.Add($techExpander) | Out-Null
                     }
                 } elseif ($dockPanel -and $entryInfo.Type -eq "Toggle") {

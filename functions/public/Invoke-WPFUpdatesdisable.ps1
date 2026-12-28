@@ -76,6 +76,7 @@
 
     Write-Host "Note: You must restart your system in order for all changes to take effect." -ForegroundColor Yellow
     Write-WinUtilLog -Component "Updates" -Message "Windows Update disable workflow completed. Restart required."
+    if (Get-Command -Name 'Update-KaanUpdatesStatusBadge' -ErrorAction SilentlyContinue) { Update-KaanUpdatesStatusBadge }
 }
 
 function Confirm-WPFUpdatesdisable {

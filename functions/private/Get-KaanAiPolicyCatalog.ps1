@@ -11,7 +11,7 @@
         AI Voice/Studio Effects) tek yerden yonetilir ve %100 geri alinabilir.
     .PARAMETER Section
         Dondurulecek politika bolumu: Recall, Copilot, ClickToDo, AppAi, ChromeAi, DeepAi,
-        DeepAiExtended, OfgbAds (tam 14 OFGB anahtari), OfgbAdsExtended, All.
+        DeepAiExtended, OfgbAds (tam 15 OFGB/Store anahtari), OfgbAdsExtended, All.
     .OUTPUTS
         [hashtable[]]
     #>
@@ -151,6 +151,8 @@
         $values.Add(@{ Path = 'HKCU:\SOFTWARE\Policies\Microsoft\Windows\Explorer'; Name = 'DisableSearchBoxSuggestions'; Type = 'DWord'; Value = 1 })
         $values.Add(@{ Path = 'HKCU:\SOFTWARE\Policies\Microsoft\Edge'; Name = 'WebWidgetAllowed'; Type = 'DWord'; Value = 0 })
         $values.Add(@{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\Windows Search'; Name = 'DisableWebSearch'; Type = 'DWord'; Value = 1 })
+        # Win11Debloat #994: Microsoft Store arama onerilerini kapat
+        $values.Add(@{ Path = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\SearchSettings'; Name = 'IsStoreSuggestionsEnabled'; Type = 'DWord'; Value = 0 })
 
         if ($Section -in @('OfgbAdsExtended', 'All')) {
             $values.Add(@{ Path = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\AdvertisingInfo'; Name = 'Enabled'; Type = 'DWord'; Value = 0 })

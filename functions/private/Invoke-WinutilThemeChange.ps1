@@ -18,15 +18,18 @@
         [string]$theme = "Auto"
     )
 
+    if ($null -eq $script:WinUtilThemeValueCache) {
+        $script:WinUtilThemeValueCache = [System.Collections.Generic.Dictionary[string, object]]::new([System.StringComparer]::Ordinal)
+    }
+
     function Set-WinutilTheme {
         <#
         .SYNOPSIS
             Applies the specified theme to the application's user interface.
 
         .DESCRIPTION
-            This internal function applies the given theme by setting the relevant properties
-            like colors, font families, corner radii, etc., in the UI. It uses the
-            'Set-ThemeResourceProperty' helper function to modify the application's resources.
+            Applies theme resources using cached immutable/frozen WPF objects and skips
+            rewriting unchanged entries to avoid redundant DynamicResource invalidations.
 
         .PARAMETER currentTheme
             The name of the theme to be applied. Common values are "Light", "Dark", or "shared".
@@ -36,97 +39,82 @@
             [string]$currentTheme
         )
 
-        function Set-WinUtilThemeResourceProperty {
-            <#
-            .SYNOPSIS
-                Sets a specific UI property in the application's resources.
+        $res = $sync.Form.Resources
+        if ($null -eq $res) { return }
+        $cache = $script:WinUtilThemeValueCache
+        $themeObj = $sync.configs.themes.$currentTheme
+        if ($null -eq $themeObj) { return }
 
-            .DESCRIPTION
-                This helper function sets a property (e.g., color, margin, corner radius) in the
-                application's resources, based on the provided type and value. It includes
-                error handling to manage potential issues while setting a property.
+        foreach ($themeProperty in $themeObj.PSObject.Properties) {
+            $propName = $themeProperty.Name
+            $rawValue = $themeProperty.Value
+            $needsColorCompanion = $false
 
-            .PARAMETER Name
-                The name of the resource property to modify (e.g., "MainBackgroundColor", "ButtonBackgroundMouseoverColor").
+            if ($propName -like "*color*") {
+                $propType = "ColorBrush"
+                $needsColorCompanion = ($propName -in @("BorderColor", "ButtonBackgroundMouseoverColor"))
+            } elseif ($propName -like "*Radius*") {
+                $propType = "CornerRadius"
+            } elseif ($propName -like "*RowHeight*") {
+                $propType = "GridLength"
+            } elseif (($propName -like "*Thickness*") -or ($propName -like "*margin")) {
+                $propType = "Thickness"
+            } elseif ($propName -like "*FontFamily*") {
+                $propType = "FontFamily"
+            } else {
+                $propType = "Double"
+            }
 
-            .PARAMETER Value
-                The value to assign to the resource property (e.g., "#FFFFFF" for a color).
-
-            .PARAMETER Type
-                The type of the resource, such as "ColorBrush", "CornerRadius", "GridLength", or "FontFamily".
-            #>
-            [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')]
-            param($Name, $Value, $Type)
             try {
-                # Set the resource property based on its type
-                $sync.Form.Resources[$Name] = switch ($Type) {
-                    "ColorBrush" {
-                        # Frozen: a theme brush is never modified, only replaced, and a frozen
-                        # brush is shared by every control that uses it without change tracking
-                        $brush = [Windows.Media.SolidColorBrush]::new($Value)
-                        if ($brush.CanFreeze) { $brush.Freeze() }
-                        $brush
-                    }
-                    "Color" {
-                        # Convert hex string to RGB values
-                        $hexColor = $Value.TrimStart("#")
-                        $r = [Convert]::ToInt32($hexColor.Substring(0,2), 16)
-                        $g = [Convert]::ToInt32($hexColor.Substring(2,2), 16)
-                        $b = [Convert]::ToInt32($hexColor.Substring(4,2), 16)
-                        [Windows.Media.Color]::FromRgb($r, $g, $b)
-                    }
-                    "CornerRadius" { [System.Windows.CornerRadius]::new($Value) }
-                    "GridLength" { [System.Windows.GridLength]::new($Value) }
-                    "Thickness" {
-                        # Parse the Thickness value (supports 1, 2, or 4 inputs)
-                        $values = $Value -split ","
-                        switch ($values.Count) {
-                            1 { [System.Windows.Thickness]::new([double]$values[0]) }
-                            2 { [System.Windows.Thickness]::new([double]$values[0], [double]$values[1]) }
-                            4 { [System.Windows.Thickness]::new([double]$values[0], [double]$values[1], [double]$values[2], [double]$values[3]) }
+                $cacheKey = "$propType|$rawValue"
+                $converted = $null
+                if (-not $cache.TryGetValue($cacheKey, [ref]$converted)) {
+                    $converted = switch ($propType) {
+                        "ColorBrush" {
+                            # Frozen: shared across controls with zero change-tracking overhead
+                            $brush = [Windows.Media.SolidColorBrush]::new($rawValue)
+                            if ($brush.CanFreeze) { $brush.Freeze() }
+                            $brush
                         }
+                        "CornerRadius" { [System.Windows.CornerRadius]::new($rawValue) }
+                        "GridLength"   { [System.Windows.GridLength]::new($rawValue) }
+                        "Thickness" {
+                            $values = $rawValue -split ","
+                            switch ($values.Count) {
+                                1 { [System.Windows.Thickness]::new([double]$values[0]) }
+                                2 { [System.Windows.Thickness]::new([double]$values[0], [double]$values[1]) }
+                                4 { [System.Windows.Thickness]::new([double]$values[0], [double]$values[1], [double]$values[2], [double]$values[3]) }
+                            }
+                        }
+                        "FontFamily" { [Windows.Media.FontFamily]::new($rawValue) }
+                        "Double"     { [double]$rawValue }
+                        default      { $rawValue }
                     }
-                    "FontFamily" { [Windows.Media.FontFamily]::new($Value) }
-                    "Double" { [double]$Value }
-                    default { $Value }
+                    $cache[$cacheKey] = $converted
                 }
-            }
-            catch {
-                # Log a warning if there's an issue setting the property
-                Write-Warning "Failed to set property $($Name): $_"
-            }
-        }
 
-        # Retrieve all theme properties from the theme configuration
-        $themeProperties = $sync.configs.themes.$currentTheme.PSObject.Properties
-        foreach ($themeProperty in $themeProperties) {
-            # Apply properties that deal with colors
-            if ($themeProperty.Name -like "*color*") {
-                Set-WinUtilThemeResourceProperty -Name $themeProperty.Name -Value $themeProperty.Value -Type "ColorBrush"
-                # For certain color properties, also set complementary values (e.g., BorderColor -> CBorderColor) This is required because e.g DropShadowEffect requires a <Color> and not a <SolidColorBrush> object
-                if ($themeProperty.Name -in @("BorderColor", "ButtonBackgroundMouseoverColor")) {
-                    Set-WinUtilThemeResourceProperty -Name "C$($themeProperty.Name)" -Value $themeProperty.Value -Type "Color"
+                if (-not $res.Contains($propName) -or -not [object]::Equals($res[$propName], $converted)) {
+                    $res[$propName] = $converted
                 }
-            }
-            # Apply corner radius properties
-            elseif ($themeProperty.Name -like "*Radius*") {
-                Set-WinUtilThemeResourceProperty -Name $themeProperty.Name -Value $themeProperty.Value -Type "CornerRadius"
-            }
-            # Apply row height properties
-            elseif ($themeProperty.Name -like "*RowHeight*") {
-                Set-WinUtilThemeResourceProperty -Name $themeProperty.Name -Value $themeProperty.Value -Type "GridLength"
-            }
-            # Apply thickness or margin properties
-            elseif (($themeProperty.Name -like "*Thickness*") -or ($themeProperty.Name -like "*margin")) {
-                Set-WinUtilThemeResourceProperty -Name $themeProperty.Name -Value $themeProperty.Value -Type "Thickness"
-            }
-            # Apply font family properties
-            elseif ($themeProperty.Name -like "*FontFamily*") {
-                Set-WinUtilThemeResourceProperty -Name $themeProperty.Name -Value $themeProperty.Value -Type "FontFamily"
-            }
-            # Apply any other properties as doubles (numerical values)
-            else {
-                Set-WinUtilThemeResourceProperty -Name $themeProperty.Name -Value $themeProperty.Value -Type "Double"
+
+                if ($needsColorCompanion) {
+                    $companionName = "C$propName"
+                    $colorCacheKey = "Color|$rawValue"
+                    $colorVal = $null
+                    if (-not $cache.TryGetValue($colorCacheKey, [ref]$colorVal)) {
+                        $hexColor = ([string]$rawValue).TrimStart("#")
+                        $r = [Convert]::ToInt32($hexColor.Substring(0, 2), 16)
+                        $g = [Convert]::ToInt32($hexColor.Substring(2, 2), 16)
+                        $b = [Convert]::ToInt32($hexColor.Substring(4, 2), 16)
+                        $colorVal = [Windows.Media.Color]::FromRgb($r, $g, $b)
+                        $cache[$colorCacheKey] = $colorVal
+                    }
+                    if (-not $res.Contains($companionName) -or -not [object]::Equals($res[$companionName], $colorVal)) {
+                        $res[$companionName] = $colorVal
+                    }
+                }
+            } catch {
+                Write-Warning "Failed to set property $($propName): $_"
             }
         }
     }

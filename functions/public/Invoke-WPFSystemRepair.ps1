@@ -30,6 +30,7 @@
             SuccessCodes = @{
                 3010 = "a restart is needed for the repair to take effect"
             }
+            RestartCode = 3010
         },
         @{
             Label = "Scanning protected system files"
@@ -52,6 +53,17 @@
                 # Start-WinUtilJob records WarningRecord output in both the session log and the
                 # job result, so accepted nonzero outcomes cannot finish with a green checkmark.
                 Write-Warning "$($step.Label) finished: $($step.SuccessCodes[$exitCode])."
+                if ($null -ne $step.RestartCode -and $exitCode -eq $step.RestartCode) {
+                    Write-WinUtilLog -Level "WARN" -Component "SystemRepair" -Message "DISM exited with 3010 (restart required); deferring sfc /scannow until after reboot."
+                    if (Get-Command -Name 'Show-WinUtilMessage' -ErrorAction SilentlyContinue) {
+                        Show-WinUtilMessage `
+                            -Title "Yeniden Başlatma Gerekli" `
+                            -Message "DISM Windows bileşen deposunu onardı ancak değişikliklerin etkinleşmesi için yeniden başlatma gerekiyor. Lütfen bilgisayarı yeniden başlattıktan sonra yönetici olarak 'sfc /scannow' komutunu çalıştırın." `
+                            -Button "OK" `
+                            -Icon "Information" | Out-Null
+                    }
+                    return
+                }
             } else {
                 throw "$($step.Label) failed with exit code $exitCode."
             }

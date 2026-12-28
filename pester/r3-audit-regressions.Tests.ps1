@@ -642,7 +642,7 @@ Describe "R3-4 Cleaned and retired settings" {
         @($script:tweaks.WPFTweaksDisplay.registry | Where-Object { $_.Name -eq "TaskbarMn" }) | Should -BeNullOrEmpty
     }
 
-    It "removes obsolete Cortana/Search keys from Set-KaanWindowsAdsState and leaves exactly 14 active keys" {
+    It "removes obsolete Cortana/Search keys from Set-KaanWindowsAdsState and leaves exactly 15 active keys" {
         $polishPath = Join-Path $script:functionsRoot "public\Invoke-KaanWindowsPolish.ps1"
         $r34StubSnapshot = Backup-GlobalStubTargets -Names @('Set-KaanPolicyBundle', 'Write-KaanUiLog')
         . $polishPath
@@ -664,7 +664,8 @@ Describe "R3-4 Cleaned and retired settings" {
             }
 
             Set-KaanWindowsAdsState -DryRun | Should -BeTrue
-            $script:capturedCount | Should -Be 14
+            $script:capturedCount | Should -Be 15
+            $script:capturedNames | Should -Contain "IsStoreSuggestionsEnabled"
             $script:capturedNames | Should -Not -Contain "AllowCortana"
             $script:capturedNames | Should -Not -Contain "CortanaConsent"
             $script:capturedNames | Should -Not -Contain "ConnectedSearchUseWeb"

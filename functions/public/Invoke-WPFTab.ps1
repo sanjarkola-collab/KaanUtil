@@ -159,6 +159,10 @@ function Invoke-WinUtilTabActivation {
         }
     }
 
+    if ($TabName -eq "Updates" -and (Get-Command -Name 'Update-KaanUpdatesStatusBadge' -ErrorAction SilentlyContinue)) {
+        Update-KaanUpdatesStatusBadge
+    }
+
     Measure-WinUtilStep -Scope "Tab" -Name "$TabName filter reset" -ScriptBlock {
         $searchText = if ($null -ne $sync.SearchBar) { $sync.SearchBar.Text } else { "" }
         if ($TabName -eq "Install") {

@@ -15,6 +15,10 @@ BeforeAll {
         param($Message, $Level, $Component)
         $null = $Message, $Level, $Component
     }
+    function Show-WinUtilMessage {
+        param($Message, $Title, $Button, $Icon)
+        $null = $Message, $Title, $Button, $Icon
+    }
 }
 
 Describe "Invoke-WPFSystemRepair chkdsk exit codes" {
@@ -22,6 +26,7 @@ Describe "Invoke-WPFSystemRepair chkdsk exit codes" {
         Mock Write-WinUtilLog { }
         Mock Write-Warning { }
         Mock Step-WinUtilJob { }
+        Mock Show-WinUtilMessage { }
     }
 
     It "runs CHKDSK, DISM, then SFC in order when each succeeds" {
@@ -83,6 +88,7 @@ Describe "Invoke-WPFSystemRepair per step codes" {
         Mock Write-WinUtilLog { }
         Mock Write-Warning { }
         Mock Step-WinUtilJob { }
+        Mock Show-WinUtilMessage { }
     }
 
     It "accepts 3010 from DISM as a repaired image awaiting a restart" {
@@ -91,9 +97,22 @@ Describe "Invoke-WPFSystemRepair per step codes" {
         }
 
         { Invoke-WPFSystemRepair } | Should -Not -Throw
+        Should -Invoke -CommandName Start-Process -Times 2 -Exactly
         Should -Invoke -CommandName Write-Warning -ParameterFilter {
             $Message -like "*a restart is needed*"
         }
+        Should -Invoke -CommandName Show-WinUtilMessage -Times 1 -Exactly -ParameterFilter {
+            $Title -eq "Yeniden Başlatma Gerekli"
+        }
+    }
+
+    It "does not run SFC when DISM fails" {
+        Mock Start-Process {
+            [pscustomobject]@{ ExitCode = $(if (($ArgumentList -join " ") -match "dism") { 87 } else { 0 }) }
+        }
+
+        { Invoke-WPFSystemRepair } | Should -Throw "*Repairing the Windows image failed with exit code 87*"
+        Should -Invoke -CommandName Start-Process -Times 2 -Exactly
     }
 
     It "fails on 3010 from chkdsk, where it does not mean a pending restart" {

@@ -83,4 +83,5 @@
         throw "Onerilen ayarlar uygulandi ama Windows Update erisilebilirligi eksik geri yuklendi: $($availabilityFailures -join ', ')."
     }
     Write-WinUtilLog -Component "Updates" -Message "Recommended Windows Update settings workflow completed."
+    if (Get-Command -Name 'Update-KaanUpdatesStatusBadge' -ErrorAction SilentlyContinue) { Update-KaanUpdatesStatusBadge }
 }
