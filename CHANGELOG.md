@@ -2,7 +2,34 @@
 
 Tüm önemli değişiklikler bu dosyada belgelenir.
 
-## [v26.12.29] - 2026-12-29 (Yayın Onayı Bekliyor)
+## [v26.12.30] - 2026-12-30
+
+### Eklenenler
+- **6 Bloklu AST `arsenik-cli` Senkronizasyonu (`v1.3.0` / `a8c64ad`)**:
+  - `tools/Sync-KaanProfile.ps1` ve `tools/Test-KaanProfileSync.ps1` 6 deterministik bloğa (`CORE`, `SYSTEM`, `TOOLS`, `SPEEDTEST`, `DNS`, `DIAGNOSTICS`; toplam **216** fonksiyon, **8** `#region`, **8** load-time statement, **0** yineleme) genişletildi.
+  - `CORE` bloğu eklendi: `Format-KaanProfileSize`, `which`, `touch`, `grep`, `venv`, `gs`..`gundo`, `view`, `mkcd`, `tree`, `fz`, `ep`, zero-process Git rozetleri (`Get-ArsenikGitBranch`: `|MERGING`/`|REBASING`/`|CHERRY`) ve OSC 9;9 CWD `prompt`.
+  - `SYSTEM` bloğu genişletildi: `guncelle`, `guncelle-tam`, `guncelle-sistem`, `wau`, `Get-KaanProfileNativeSudo`, `su` (KaanUtil `driverguncelle` sarmalayıcısı korundu).
+  - `assets/KaanProfile.ps1` Region [2] `Initialize-KaanProfileReadLine`: `PSReadLine` `-AddToHistoryHandler` sır-sızıntı koruması, `-HistoryNoDuplicates`, `Alt+Left/RightArrow`, `Ctrl+Backspace` ve `F2` (`2.2+`).
+  - Modüler `speedtest` (`Get-ArsenikSpeedComparison`, `Export-ArsenikSpeedReport`, `-CompareLast`, Markdown/CSV dışa aktarma) ve `otokapat -Test -Json` eşitlendi.
+- **2026+ Windows AI / Gizlilik / Güvenlik & Sistem Doktoru**:
+  - MIT **Raphire/Win11Debloat** `#1004`: `Get-KaanAiPolicyCatalog.ps1` içine `CopilotCoworkToolActionsEnabled`, `RemixAvailability`, `BlueprintGWAAvailability` (`0`).
+  - MIT **Raphire/Win11Debloat** `#1000/#1001/#1002` & **HotCakeX/Harden-Windows-Security**: `config/kaantweaks.json` Order 34 (`AddressBarTrendingSuggestEnabled`, `ShowPDFDefaultRecommendationsEnabled`) ve Orders 37–39 (`WPFTweaksDisableOfficeCopilot`, `WPFTweaksDisableCloudSearch`, `WPFTweaksHardenLlmnrMulticast`); tümü tek-sahip ve LIFO geri alınabilir.
+  - MIT **farag2/Sophia-Script-for-Windows** ilhamlı `Invoke-KaanSystemDoctor.ps1`: salt okunur `FirmwareMode` (`UEFI`/`Legacy`/`Unknown`), `SecureBootEnabled` ve `CryptSvc`/`UsoSvc` kontrolü.
+- **Katalog, Yerelleştirme & Çevrimdışı Varlıklar**:
+  - `config/applications.json`: **150** yeni doğrulanmış bare Scoop ID (`ScoopInstaller/Main` & `Extras`, toplam **161/395** aktif).
+  - `config/locales/{tr-TR,en-US}.json`: 6 anahtardan 11 simetrik bölüme (`dialogs`, `warnings`, `status`, `filters`, `shortcuts`) genişletildi + `pester/locales-parity.Tests.ps1`.
+  - `assets/offline/manifest.json`: `stevenblack-hosts.zip` (`4,708,529` B) ve `HardeningKitty.zip` (`1,282,048` B, sabit commit `da097607`) güncellendi.
+- **CI/CD & Çapraz-Repo Drift Otomasyonu**:
+  - `.github/workflows/unittests.yaml`: `arsenik-cli` checkout'undan `continue-on-error` kaldırıldı; `test-winps51` Windows PowerShell 5.1 sözleşme testi işi eklendi.
+  - `.github/workflows/ci-release.yml`: `arsenik-cli` checkout'undan `continue-on-error` kaldırıldı.
+  - `.github/workflows/sync-arsenik-profile.yml`: haftalık + `workflow_dispatch` otomatik drift tespit ve doğrulamalı PR akışı eklendi.
+- **Test Genişletmeleri**: `pester/locales-parity.Tests.ps1`, `pester/nextdns-helpers.Tests.ps1`, `pester/monolith-helpers.Tests.ps1` eklendi; `pester/modernization-2026.Tests.ps1` ve `pester/profile-*.Tests.ps1` güncellendi.
+
+### Değiştirilenler (Refactor & Paket Bütçesi)
+- **`Compile.ps1` + `Resolve-KaanBundledScript.ps1`**: `RAW:` birebir here-string gömme + AST güvenli yorum sıkıştırma (yalnızca `functions\**\*.ps1`, `config\*.json` bayt-özdeş) ve **184** kayıpsız PNG ikon optimizasyonu ile `output/KaanUtil_Release.zip` **1,856.3 KB (`1.81 MB`) -> 1,505.5 KB (`1.47 MB`)** (`-350.8 KB` / `-18.9%`) seviyesine indirildi.
+- **5 Monolit Dosya Bölme**: `Invoke-WPFUIElements.ps1` -> `Build-KaanUiElementHelpers.ps1`; `Invoke-KaanNextDnsApi.ps1` -> `Get-KaanNextDnsConfig.ps1` + `Show-KaanNextDnsConfigDialog.ps1`; `Invoke-WPFButton.ps1` -> `Invoke-KaanButtonHelpers.ps1`; `Save-KaanTweakBackup.ps1` -> `ConvertTo-KaanRegExportContent.ps1` + `KaanRevertTransaction.ps1`; `Invoke-KaanWindowsPolish.ps1` -> `Invoke-KaanPolicyLedger.ps1`.
+
+## [v26.12.29] - 2026-12-29
 
 ### Eklenenler
 - **Yeni Geri Alınabilir Gizlilik & Sertleştirme Tweak'leri** (`config/kaantweaks.json`, Orders 29–36):

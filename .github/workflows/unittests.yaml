@@ -72,9 +72,8 @@ jobs:
     - name: Checkout code
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-    - name: Checkout arsenik-cli for profile parity check (optional)
+    - name: Checkout arsenik-cli for profile parity check
       id: checkout-arsenik
-      continue-on-error: true
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
         repository: sanjarkola-collab/arsenik-cli
@@ -84,12 +83,10 @@ jobs:
     - name: Audit KaanProfile hygiene and arsenik-cli parity
       shell: pwsh
       run: |
-        if (Test-Path -LiteralPath '_arsenik-cli\subsystems' -PathType Container) {
-          $res = & .\tools\Test-KaanProfileSync.ps1 -ArsenikPath '_arsenik-cli' -FailOnDrift | Select-Object -Last 1
-        } else {
-          Write-Host "::warning::arsenik-cli checkout unavailable; running local KaanProfile hygiene check only."
-          $res = & .\tools\Test-KaanProfileSync.ps1 | Select-Object -Last 1
+        if (-not (Test-Path -LiteralPath '_arsenik-cli\subsystems' -PathType Container)) {
+          throw "arsenik-cli checkout missing (_arsenik-cli\subsystems not found)."
         }
+        $res = & .\tools\Test-KaanProfileSync.ps1 -ArsenikPath '_arsenik-cli' -FailOnDrift | Select-Object -Last 1
         if (-not $res.Passed) {
           throw "KaanProfile sync audit failed: $($res.Errors -join '; ')"
         }
@@ -109,6 +106,51 @@ jobs:
         Invoke-Pester -Path 'pester/*.Tests.ps1' -Output Detailed -CI
 
       shell: pwsh
+      env:
+        TEMP: ${{ runner.temp }}
+  test-winps51:
+    name: Contract Tests (Windows PowerShell 5.1)
+    runs-on: windows-latest
+    timeout-minutes: 30
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+    - name: Install Pester 5.8.0 (WinPS 5.1)
+      shell: powershell
+      run: |
+        [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+        Set-ExecutionPolicy -ExecutionPolicy Bypass -Scope Process
+        Set-PSRepository -Name PSGallery -InstallationPolicy Trusted
+        if (-not (Get-PackageProvider -Name NuGet -ListAvailable -ErrorAction SilentlyContinue)) {
+          Install-PackageProvider -Name NuGet -MinimumVersion 2.8.5.201 -Force | Out-Null
+        }
+        Install-Module -Name Pester -RequiredVersion 5.8.0 -Force -SkipPublisherCheck -AllowClobber
+        Import-Module Pester -RequiredVersion 5.8.0 -Force
+        Get-Module Pester | Select-Object Name, Version, Path
+
+    - name: Run critical contract Pester suite (WinPS 5.1)
+      shell: powershell
+      run: |
+        Set-ExecutionPolicy -ExecutionPolicy Bypass -Scope Process
+        Import-Module Pester -RequiredVersion 5.8.0 -Force
+        $paths = @(
+          'pester/kaan-build.Tests.ps1',
+          'pester/sanity.Tests.ps1',
+          'pester/launcher.Tests.ps1',
+          'pester/bundled-script.Tests.ps1',
+          'pester/profile-structure.Tests.ps1',
+          'pester/profile-sync.Tests.ps1',
+          'pester/profile-startup.Tests.ps1',
+          'pester/profile-commands.Tests.ps1',
+          'pester/profile-system.Tests.ps1',
+          'pester/locales-parity.Tests.ps1',
+          'pester/modernization-2026.Tests.ps1',
+          'pester/nextdns-helpers.Tests.ps1',
+          'pester/monolith-helpers.Tests.ps1'
+        )
+        Invoke-Pester -Path $paths -Output Detailed -CI
       env:
         TEMP: ${{ runner.temp }}
   e2e:

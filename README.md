@@ -23,8 +23,8 @@ Tüm değişiklikler **tek-sahip kayıt defteri sözleşmesi (single-owner regis
 | **Şifreli DNS (NextDNS) & Ağ** | Sadeleştirilmiş **NextDNS-odaklı DNS yönetimi** (NextDNS CLI otomatik WinGet kurulumu + NextDNS Normal/Strict Windows DoH + güvenli DHCP sıfırlama), yerel DPAPI kasalı NextDNS Profil/API yönetimi, canlı DNS sızıntı/hız testi; düzeltilmiş ISS tabanlı **GoodbyeDPI** profilleri, otomatik DPI benchmark (`discord.com` + `pastebin.com`), NextDNS çakışma algılama, tek tık `WPFDpiStop` ve canlı `✓ Uygulandı` rozeti |
 | **Sistem Bakım & Kalıntı Denetimi** | **Artık & Hayalet Kalıntı Denetimi** (ölü/yinelenen `PATH`, kırık `.lnk` kısayollar, yetim Uninstall kayıtları, hayalet servisler, CrashDump/WER boyutu — salt okunur), **Sistem Doktoru** (`chkdsk` → `DISM /RestoreHealth` → `sfc /scannow` + WMI + Windows Update), PS7 uyumluluk vekilini koruyan güvenli geçici dosya temizliği |
 | **Modüler Sürücü Yöneticisi** | `tools\DriverManager.ps1` + 5 modüllü `tools\drivermanager\` mimarisi ve `scripts\driverguncelle.ps1` ile çevrimiçi/çevrimdışı sürücü envanteri, eksik sürücü onarımı ve eski DriverStore temizliği |
-| **Uygulama & AppX Yönetimi** | 395+ uygulama kataloğu (`WinGet` / `Chocolatey` / `Scoop`; `UniGetUI`, `Bulk Crap Uninstaller`, `btop4win`, `Wintoys`, `Figma` dahil), geliştirici/oyuncu/güvenlik/ofis paket ön ayarları ve korumalı izin listeli (`appx_allowlist.json`) güvenli AppX temizliği |
-| **Gömülü Arsenik CLI Profili** | `assets\KaanProfile.ps1` üzerinden [`arsenik-cli`](https://github.com/sanjarkola-collab/arsenik-cli) ile senkronize konsol yardımcıları: **Arsenik Engine v3 `hiz-capraz`** (`-Quick`/`-History`/`-ExportPath`, Cloudflare + Ookla + 8-akışlı Fast.com + 429 yedekli `librespeed`, Quad9/TCP-443 yedekli `pingzero`), StrictMode & `-Json` destekli `myip` (IPv4/IPv6 + ASN/ISS), `dnsleak`/`dnstest` (RFC 8484 DoH + IPv6 recursor), `ports` (`-PublicOnly`/`-Json`) / `killport` (`-WhatIf` + PID tekilleştirme) / `findport`, `betik-incele`/`stealer-tara`, `guncelle-full`, `cliguncelle`, `sistem-saglik`, `nextdns-durum`, `arsenik-doktor`; PS7 (`ProgramW6432`) & PS 5.1 kurulum/kaldırma ve GPO korumalı `CurrentUser RemoteSigned` yürütme ilkesi |
+| **Uygulama & AppX Yönetimi** | 395 uygulama kataloğu (`WinGet`: 393 / `Chocolatey`: 318 / `Scoop`: **161** doğrulanmış ID; `UniGetUI`, `Bulk Crap Uninstaller`, `btop4win`, `Wintoys`, `Figma` dahil), geliştirici/oyuncu/güvenlik/ofis paket ön ayarları, 11 bölümlü simetrik `tr-TR`/`en-US` yerelleştirme sözleşmesi ve korumalı izin listeli (`appx_allowlist.json`) güvenli AppX temizliği |
+| **Gömülü Arsenik CLI Profili** | `assets\KaanProfile.ps1` (6 bloklu AST senkron: `CORE`, `SYSTEM`, `TOOLS`, `SPEEDTEST`, `DNS`, `DIAGNOSTICS`; 216 fonksiyon) üzerinden [`arsenik-cli`](https://github.com/sanjarkola-collab/arsenik-cli) ile senkronize konsol yardımcıları: modüler **Speedtest (`speedtest\{core,engines,history,profiles}.ps1`)** ve **`hiz-capraz`** (`-Quick`/`-History`/`-CompareLast`/`-ExportPath *.md|*.csv|*.json`), `otokapat -Test -Json`, zero-process Git rozetleri (`Get-ArsenikGitBranch`) + OSC 9;9 CWD prompt, `PSReadLine` sır-sızıntı (`-AddToHistoryHandler`) koruması, `mkcd`/`tree`/`view`/`fz`/`ep`, `guncelle`/`guncelle-tam`/`guncelle-sistem`/`guncelle-full`/`wau`, `cliguncelle`, `sistem-saglik`, `nextdns-durum`, `arsenik-doktor`, `zd`, `dosya-hash` |
 
 ---
 
@@ -121,7 +121,7 @@ Depo kök dizininden veya açılmış `KaanUtil_Release.zip` klasöründen başl
 - **Fail-Closed SHA-256 Doğrulama:** `run.ps1`, GitHub Releases üzerinden `KaanUtil.ps1` ve `release-checksums.txt` varlıklarını indirir; SHA-256 uyuşmazlığında veya liste eksikliğinde çalıştırmayı koşulsuz durdurur.
 - **Sıfır Düz Metin Sır (Zero Plaintext Secrets):** NextDNS Profil ID ve API anahtarları yalnızca yerel makinede Windows DPAPI ile şifrelenir; depo dosyalarına asla düz metin anahtar yazılmaz.
 - **Kültür Bağımsız Güvenlik (`tr-TR` Safe):** Türkçe Windows'ta `I`/`ı` ve `İ`/`i` vaka eşleşme hatalarını önlemek için `OrdinalIgnoreCase`, `CultureInvariant` ve `ToLowerInvariant()` zorunlu kılınır ve CI tarafından test edilir.
-- **İnce Taşınabilir Paketler:** Kullanıcı paketi `KaanUtil_Release.zip` **< 2 MB** bütçesinde tutulur; yeniden dağıtılabilir çevrimdışı varlıklar ayrı `KaanUtil_Offline_Assets.zip` arşivinde paketlenir.
+- **İnce Taşınabilir Paketler:** Kullanıcı paketi `KaanUtil_Release.zip` **1,47 MB** (`1.541.669` bayt / `< 2 MB` sert bütçe; `RAW:` gömme + AST yorum sıkıştırma + kayıpsız PNG optimizasyonu, WinPS 5.1 == PS 7+ bayt-özdeş `KaanUtil.ps1` SHA-256) olarak üretilir; yeniden dağıtılabilir çevrimdışı varlıklar ayrı `KaanUtil_Offline_Assets.zip` arşivinde paketlenir.
 - **Private Depo / Cloudflare Worker:** `tools\distribution\Deploy-Worker.ps1` ile kurulan Worker `/health`, `/release-checksums.txt`, `/KaanUtil.ps1`, `/KaanUtil_Release.zip` ve `/KaanUtil_Offline_Assets.zip` uçlarını sunar.
 
 ---
@@ -147,10 +147,8 @@ Invoke-ScriptAnalyzer -Path . -Settings .\lint\PSScriptAnalyser.ps1 -Recurse
 .\tools\Test-KaanProfileSync.ps1
 .\tools\Sync-KaanProfile.ps1 -ArsenikPath <arsenik-cli-dizini> -Check
 
-# Tek dosyalık sürüm derleme (output\KaanUtil.ps1 + output\release-checksums.txt)
+# Çift-motor doğrulama (WinPS 5.1 == PS 7+ bayt-özdeş derleme) ve paketler
 .\Compile.ps1 -Release
-
-# Doğrulanmış taşınabilir paketler (KaanUtil_Release.zip < 2 MB + KaanUtil_Offline_Assets.zip)
 .\tools\New-KaanRelease.ps1
 
 # Pester 5.8.0 birim ve E2E test paketleri
