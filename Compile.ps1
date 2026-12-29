@@ -121,6 +121,58 @@ function ConvertTo-KaanHereString {
     return "@'" + $newline + $Text + $newline + "'@"
 }
 
+function ConvertTo-KaanRawBundleLiteral {
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$Text
+    )
+
+    # Deterministic, bijective escape so bundled scripts containing line-start '@ can live as
+    # plain single-quoted here-strings (compressing ~3x better than Base64 in Release ZIP).
+    $normalized = [regex]::Replace($Text, "`r?`n", $newline)
+    $escaped = $normalized.Replace('<<KAAN_HS_AT>>', '<<KAAN_HS_AT_ESC>>')
+    $escaped = [regex]::Replace($escaped, "(?m)^([ \t]*)'@", "`$1'<<KAAN_HS_AT>>")
+    return "'RAW:' + @'" + $newline + $escaped + $newline + "'@"
+}
+
+function Optimize-KaanCompiledFunctionSource {
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$Text
+    )
+
+    # Token-safe comment compaction: removes pure comment tokens (keeping #region, #endregion,
+    # #requires, # Kaan, # --- markers) identically across WinPS 5.1 and PS 7+.
+    $tokens = $null
+    $parseErrors = $null
+    $null = [System.Management.Automation.Language.Parser]::ParseInput($Text, [ref]$tokens, [ref]$parseErrors)
+    if (@($parseErrors).Count -gt 0 -or $null -eq $tokens) {
+        return $Text
+    }
+
+    $sb = New-Object System.Text.StringBuilder($Text.Length)
+    $pos = 0
+    foreach ($tok in $tokens) {
+        if ($tok.Kind -eq [System.Management.Automation.Language.TokenKind]::Comment) {
+            $ct = $tok.Text
+            if ($ct -match '^(?i)#(region|endregion|requires| Kaan| ---)') { continue }
+            $start = $tok.Extent.StartOffset
+            $end = $tok.Extent.EndOffset
+            if ($start -ge $pos) {
+                [void]$sb.Append($Text, $pos, $start - $pos)
+                $pos = $end
+            }
+        }
+    }
+    if ($pos -lt $Text.Length) {
+        [void]$sb.Append($Text, $pos, $Text.Length - $pos)
+    }
+
+    $cleaned = [regex]::Replace($sb.ToString(), '(?m)[ \t]+(?=\r?\n|$)', '')
+    $cleaned = [regex]::Replace($cleaned, '(\r?\n){3,}', "$newline$newline")
+    return $cleaned
+}
+
 function Assert-KaanJsonText {
     param(
         [Parameter(Mandatory = $true)]
@@ -159,7 +211,8 @@ try {
     }
     $functionTexts = New-Object System.Collections.Generic.List[string]
     foreach ($functionPath in $functionPaths) {
-        $functionTexts.Add((Read-KaanCompileInput -RelativePath (Get-KaanRelativePath $functionPath)))
+        $rawFnText = Read-KaanCompileInput -RelativePath (Get-KaanRelativePath $functionPath)
+        $functionTexts.Add((Optimize-KaanCompiledFunctionSource -Text $rawFnText))
     }
 
     # --- 4. config -------------------------------------------------------------------------
@@ -256,8 +309,9 @@ try {
         if (@($bundleErrors).Count -gt 0) {
             throw "$($bundle.Path) ayristirilamiyor: $(@($bundleErrors)[0].Message)"
         }
-        # Plain Base64 (deterministic across WinPS 5.1 .NET Framework & PS 7+ .NET Core; Resolve-KaanBundledScript still supports GZIP:)
-        $bundleBlocks.Add("`$sync.KaanEmbeddedScripts['$($bundle.Name)'] = '" + [Convert]::ToBase64String($bundleBytes) + "'")
+        # Deterministic RAW: here-string embedding (Resolve-KaanBundledScript still supports GZIP: and legacy plain Base64)
+        $bundleLiteral = ConvertTo-KaanRawBundleLiteral -Text $bundleText
+        $bundleBlocks.Add("`$sync.KaanEmbeddedScripts['$($bundle.Name)'] = $bundleLiteral")
     }
 
     # --- 8-9. XAML and autounattend --------------------------------------------------------

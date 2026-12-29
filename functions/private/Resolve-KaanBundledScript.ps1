@@ -83,7 +83,12 @@
     }
 
     try {
-        if ($encoded.StartsWith('GZIP:', [StringComparison]::Ordinal)) {
+        if ($encoded.StartsWith('RAW:', [StringComparison]::Ordinal)) {
+            $rawBody = $encoded.Substring(4)
+            $rawBody = $rawBody.Replace("'<<KAAN_HS_AT>>", "'@")
+            $rawBody = $rawBody.Replace('<<KAAN_HS_AT_ESC>>', '<<KAAN_HS_AT>>')
+            $decoded = [Text.UTF8Encoding]::new($false).GetBytes($rawBody)
+        } elseif ($encoded.StartsWith('GZIP:', [StringComparison]::Ordinal)) {
             $gzRaw = [Convert]::FromBase64String($encoded.Substring(5))
             $msIn = New-Object System.IO.MemoryStream(,$gzRaw)
             $msOut = New-Object System.IO.MemoryStream
