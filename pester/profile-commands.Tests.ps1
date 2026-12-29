@@ -343,8 +343,20 @@ Describe "KaanProfile terminal commands" {
         }
 
         # PSReadLine is not loaded in a test host; these stand in for its two commands
-        function global:Set-PSReadLineOption { param($EditMode, $BellStyle, $PredictionSource, $PredictionViewStyle) $null = $EditMode, $BellStyle, $PredictionSource, $PredictionViewStyle  }
-        function global:Set-PSReadLineKeyHandler { param($Key, $Chord, $Function) $null = $Key, $Chord, $Function  }
+        function global:Set-PSReadLineOption {
+            param(
+                $EditMode,
+                $BellStyle,
+                $PredictionSource,
+                $PredictionViewStyle,
+                $HistoryNoDuplicates,
+                $HistorySearchCursorMovesToEnd,
+                $MaximumHistoryCount,
+                $AddToHistoryHandler
+            )
+            $null = $EditMode, $BellStyle, $PredictionSource, $PredictionViewStyle, $HistoryNoDuplicates, $HistorySearchCursorMovesToEnd, $MaximumHistoryCount, $AddToHistoryHandler
+        }
+        function global:Set-PSReadLineKeyHandler { param($Key, $Chord, $Function) $null = $Key, $Chord, $Function }
     }
 
     AfterAll {
@@ -372,12 +384,17 @@ Describe "KaanProfile terminal commands" {
         It "still applies the editing mode and key bindings on PSReadLine 2.0, which has no predictions" {
             Initialize-KaanProfileReadLine -Module ([pscustomobject]@{ Version = [version]'2.0.0' })
 
-            Should -Invoke Set-PSReadLineOption -Times 1 -Exactly
+            Should -Invoke Set-PSReadLineOption -Times 1 -Exactly -ParameterFilter { $EditMode -eq 'Windows' -and $BellStyle -eq 'None' -and $HistoryNoDuplicates -eq $true -and $MaximumHistoryCount -eq 10000 }
+            Should -Invoke Set-PSReadLineOption -Times 1 -Exactly -ParameterFilter { $null -ne $AddToHistoryHandler }
             Should -Invoke Set-PSReadLineOption -Times 0 -Exactly -ParameterFilter { $null -ne $PredictionSource }
             Should -Invoke Set-PSReadLineKeyHandler -Times 1 -Exactly -ParameterFilter { $Chord -eq 'Ctrl+Spacebar' -and $Function -eq 'MenuComplete' }
             Should -Invoke Set-PSReadLineKeyHandler -Times 1 -Exactly -ParameterFilter { $Key -eq 'UpArrow' -and $Function -eq 'HistorySearchBackward' }
             Should -Invoke Set-PSReadLineKeyHandler -Times 1 -Exactly -ParameterFilter { $Key -eq 'DownArrow' -and $Function -eq 'HistorySearchForward' }
             Should -Invoke Set-PSReadLineKeyHandler -Times 1 -Exactly -ParameterFilter { $Key -eq 'Tab' -and $Function -eq 'MenuComplete' }
+            Should -Invoke Set-PSReadLineKeyHandler -Times 1 -Exactly -ParameterFilter { $Chord -eq 'Alt+LeftArrow' -and $Function -eq 'BackwardWord' }
+            Should -Invoke Set-PSReadLineKeyHandler -Times 1 -Exactly -ParameterFilter { $Chord -eq 'Alt+RightArrow' -and $Function -eq 'NextWord' }
+            Should -Invoke Set-PSReadLineKeyHandler -Times 1 -Exactly -ParameterFilter { $Chord -eq 'Ctrl+Backspace' -and $Function -eq 'BackwardKillWord' }
+            Should -Invoke Set-PSReadLineKeyHandler -Times 0 -Exactly -ParameterFilter { $Key -eq 'F2' }
         }
 
         It "turns on inline predictions, with plugins only where PowerShell and PSReadLine support them" {
@@ -388,12 +405,30 @@ Describe "KaanProfile terminal commands" {
             Should -Invoke Set-PSReadLineOption -Times 1 -Exactly -ParameterFilter { $PredictionSource -eq $expected -and $PredictionViewStyle -eq 'InlineView' }
         }
 
-        It "keeps the key bindings when the prediction setting is refused" {
+        It "keeps the key bindings when the prediction setting is refused and enables F2 on 2.2+" {
             Mock Set-PSReadLineOption { throw "not supported" } -ParameterFilter { $null -ne $PredictionSource }
 
             { Initialize-KaanProfileReadLine -Module ([pscustomobject]@{ Version = [version]'2.2.6' }) } | Should -Not -Throw
 
-            Should -Invoke Set-PSReadLineKeyHandler -Times 5 -Exactly
+            Should -Invoke Set-PSReadLineKeyHandler -Times 9 -Exactly
+            Should -Invoke Set-PSReadLineKeyHandler -Times 1 -Exactly -ParameterFilter { $Key -eq 'F2' -and $Function -eq 'SwitchPredictionView' }
+        }
+
+        It "blocks secrets and blank lines in -AddToHistoryHandler while allowing normal commands" {
+            $script:capturedHandler = $null
+            Mock Set-PSReadLineOption {
+                param($AddToHistoryHandler)
+                if ($null -ne $AddToHistoryHandler) { $script:capturedHandler = $AddToHistoryHandler }
+            } -ParameterFilter { $null -ne $AddToHistoryHandler }
+
+            Initialize-KaanProfileReadLine -Module ([pscustomobject]@{ Version = [version]'2.2.6' })
+
+            $script:capturedHandler | Should -Not -BeNullOrEmpty
+            (& $script:capturedHandler 'git status -sb') | Should -BeTrue
+            (& $script:capturedHandler '   ') | Should -BeFalse
+            (& $script:capturedHandler '$t = "ghp_1234567890123456789012345"') | Should -BeFalse
+            (& $script:capturedHandler 'password=supersecret') | Should -BeFalse
+            (& $script:capturedHandler 'ConvertTo-SecureString "abc" -AsPlainText') | Should -BeFalse
         }
     }
 

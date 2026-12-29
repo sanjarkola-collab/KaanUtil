@@ -197,7 +197,7 @@ Describe "KaanProfile pipeline input" {
     }
 
     It "Format-KaanProfileSize takes sizes from the pipeline" {
-        @(512, 2048, 3MB | Format-KaanProfileSize) | Should -Be @('512B', ('{0:N1}K' -f 2), ('{0:N1}M' -f 3))
+        @(512, 2048, 3MB | Format-KaanProfileSize) | Should -Be @('512B', '2.0K', '3.0M')
     }
 }
 

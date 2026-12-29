@@ -4,7 +4,7 @@
 .DESCRIPTION
     Checks UTF-8 BOM, CRLF line endings, PowerShell AST parse errors, duplicate top-level functions,
     #region count (>= 8), load-time statement budget (<= 8), tr-TR culture regex/case safety,
-    secret hygiene, and full 5-block sync parity when an external arsenik-cli directory is provided.
+    secret hygiene, and full 6-block sync parity when an external arsenik-cli directory is provided.
 #>
 [CmdletBinding()]
 param(
@@ -23,10 +23,14 @@ if ([string]::IsNullOrWhiteSpace($EmbeddedProfilePath)) {
 }
 
 $coreCommands = @(
-    'yardim', 'guncelle', 'guncelle-full', 'cliguncelle', 'sistem-saglik', 'nextdns-durum',
+    'yardim', 'guncelle', 'guncelle-tam', 'guncelle-sistem', 'guncelle-full', 'wau',
+    'cliguncelle', 'sistem-saglik', 'nextdns-durum',
     'hiz-capraz', 'hiz-profil', 'bufferbloat', 'pingzero', 'dnsleak', 'dnsleaktest', 'dnstest', 'flushdns',
     'myip', 'ports', 'killport', 'findport', 'dpi', 'dpi-durum', 'sansur-tara', 'dpi-baslat', 'dpi-durdur',
     'durum', 'uptime', 'temizle', 'donanim-guncelle', 'driver-liste',
+    'Get-KaanProfileNativeSudo', 'su',
+    'mkcd', 'tree', 'view', 'fz', 'ep', 'Get-ArsenikGitBranch', 'prompt',
+    'Get-ArsenikSpeedComparison', 'Export-ArsenikSpeedReport',
     'arsenik-doktor', 'arsenik-eklenti', 'Test-ArsenikLocalPlugin',
     'profil-bench', 'env-bul', 'git-ozet', 'zd', 'dosya-hash',
     'Ensure-ArsenikFastBench', 'Get-ArsenikWaveformOfficialGrade', 'Get-ArsenikNetworkContext',

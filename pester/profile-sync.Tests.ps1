@@ -64,7 +64,7 @@ Describe 'Test-KaanProfileSync' {
         $profilePath = Join-Path $script:repoRoot 'assets\KaanProfile.ps1'
         $ast = [System.Management.Automation.Language.Parser]::ParseFile($profilePath, [ref]$null, [ref]$null)
         $fnNames = @($ast.EndBlock.Statements | Where-Object { $_ -is [System.Management.Automation.Language.FunctionDefinitionAst] } | ForEach-Object { $_.Name -replace '^global:', '' })
-        foreach ($cmd in @('guncelle-full', 'cliguncelle', 'sistem-saglik', 'nextdns-durum', 'arsenik-doktor', 'Invoke-ArsenikDeElevatedCliProcess')) {
+        foreach ($cmd in @('guncelle', 'guncelle-tam', 'guncelle-sistem', 'guncelle-full', 'wau', 'cliguncelle', 'sistem-saglik', 'nextdns-durum', 'arsenik-doktor', 'Invoke-ArsenikDeElevatedCliProcess', 'mkcd', 'tree', 'view', 'fz', 'ep', 'Get-ArsenikGitBranch', 'prompt', 'Get-ArsenikSpeedComparison', 'Export-ArsenikSpeedReport')) {
             $fnNames | Should -Contain $cmd -Because "KaanProfile.ps1 must stay synced with $cmd"
         }
     }
@@ -80,25 +80,33 @@ if (`$elev -isnot [bool]) { throw 'Test-KaanProfileElevated -Quiet did not retur
 function global:Get-Command {
     param([string[]]`$Name, [string]`$CommandType, [string]`$ErrorAction)
     if (`$Name -contains 'winget.exe') {
-        return [pscustomobject]@{ Source = 'Invoke-FakeWingetForProfileTest'; Name = 'winget.exe' }
+        return [pscustomobject]@{ Source = 'winget.exe'; Name = 'winget.exe' }
     }
     return (Microsoft.PowerShell.Core\Get-Command @PSBoundParameters)
 }
-function global:Invoke-FakeWingetForProfileTest {
-    'Name Id Version Available Source'
-    '---------------------------------'
-    '0 upgrades available.'
+function global:Invoke-ArsenikCliProcess {
+    param([string]`$FilePath, [string[]]`$ArgumentList, [int]`$TimeoutSeconds = 180)
+    `$null = `$FilePath, `$ArgumentList, `$TimeoutSeconds
+    return [pscustomobject]@{
+        ExitCode    = 0
+        TimedOut    = `$false
+        Output      = "Name Id Version Available Source`n---------------------------------`n0 upgrades available."
+        Error       = ''
+        CombinedLog = ''
+        Diagnostic  = 'Basarili'
+    }
 }
 arsenik-doktor | Out-Null
 if (-not `$global:ArsenikTheme) { throw 'arsenik-doktor did not initialize ArsenikTheme' }
-`$gfRes = guncelle-full -DryRun -SkipGitSync -SkipModules
-Write-Output ("RUNTIME_OK:" + [bool]`$gfRes)
+`$gfRes = guncelle-full -DryRun -SkipGitSync -SkipModules -PassThru
+Write-Output ("RUNTIME_OK:" + [bool](`$null -ne `$gfRes -and `$gfRes.Success))
 "@
         $enc = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($probeScript))
         $exe = if (Get-Command pwsh -ErrorAction SilentlyContinue) { (Get-Command pwsh).Source } else { (Get-Command powershell).Source }
         $out = & $exe -NoLogo -NoProfile -NonInteractive -EncodedCommand $enc 2>&1 | Out-String
         $LASTEXITCODE | Should -Be 0 -Because $out
         $out | Should -Match 'RUNTIME_OK:True'
+        $out | Should -Not -Match '\[Tier 3: Driver\].*\[Basarisiz\]'
     }
 
     It 'recovers cleanly when ArsenikTheme is set without ArsenikGlyphs or vice-versa (partial-state guard)' {

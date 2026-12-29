@@ -171,7 +171,7 @@ Describe "grep streaming" {
 Describe "Other profile fixes, by their code" {
     It "reads winget's output to the end instead of spinning while it closes" {
         $script:profileText | Should -Not -Match 'while \(-not \$proc\.HasExited\)'
-        $script:profileText | Should -Match 'while \(\$null -ne \(\$line = \$proc\.StandardOutput\.ReadLine\(\)\)\)'
+        $script:profileText | Should -Match 'StandardOutput\.ReadToEndAsync\(\)|StandardOutput\.ReadLine\(\)'
     }
 
     It "tracerate asks Python where pip put the script instead of one fixed Python 3.13 path" {

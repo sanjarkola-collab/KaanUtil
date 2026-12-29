@@ -235,32 +235,50 @@ Describe "Turkish culture (tr-TR) case-insensitive matching" {
     Describe "KaanProfile commands under tr-TR" {
         BeforeAll {
             $profilePath = Join-Path $script:repoRoot "assets\KaanProfile.ps1"
-            foreach ($name in 'global:guncelle', 'global:betik-incele', 'global:stealer-tara') {
-                . ([scriptblock]::Create((Get-KaanTrTestFunctionText -Path $profilePath -Name $name)))
+            $script:trProfileFns = @(
+                'Initialize-ArsenikTheme', 'Get-ArsenikColor', 'Format-ArsenikTruncate',
+                'Write-ArsenikBanner', 'Write-ArsenikSection', 'Write-ArsenikSectionEnd',
+                'Write-ArsenikKV', 'Format-ArsenikBadge', 'Remove-ArsenikAnsiAndSpinner',
+                'Format-ArsenikCliArgument', 'Test-ArsenikUserPortablePackage',
+                'Get-ArsenikWingetUpgradeList', 'Test-KaanProfileElevated', 'guncelle', 'betik-incele', 'stealer-tara'
+            )
+            foreach ($name in $script:trProfileFns) {
+                . ([scriptblock]::Create((Get-KaanTrTestFunctionText -Path $profilePath -Name "global:$name")))
             }
 
-            function Invoke-KaanTrFakeWinget {
-                'Name                Id                       Version  Available  Source'
-                '---------------------------------------------------------------------------'
-                'IrfanView (64-bit)  IrfanSkiljan.IrfanView   4.66     4.67       winget'
-                '1 upgrades available.'
+            function global:Invoke-ArsenikCliProcess {
+                param([string]$FilePath, [string[]]$ArgumentList, [int]$TimeoutSeconds = 180)
+                $null = $FilePath, $ArgumentList, $TimeoutSeconds
+                return [pscustomobject]@{
+                    ExitCode    = 0
+                    TimedOut    = $false
+                    Output      = @(
+                        'Name                Id                       Version  Available  Source',
+                        '---------------------------------------------------------------------------',
+                        'IrfanView (64-bit)  IrfanSkiljan.IrfanView   4.66     4.67       winget',
+                        '1 upgrades available.'
+                    ) -join "`r`n"
+                    Error       = ''
+                    CombinedLog = ''
+                    Diagnostic  = 'Basarili'
+                }
             }
         }
 
         AfterAll {
-            foreach ($name in 'guncelle', 'betik-incele', 'stealer-tara') {
+            foreach ($name in ($script:trProfileFns + @('Invoke-ArsenikCliProcess'))) {
                 Remove-Item -LiteralPath "function:global:$name" -ErrorAction SilentlyContinue
             }
         }
 
         It "guncelle finds IrfanSkiljan.IrfanView when asked for 'irfanview'" {
             Mock Get-Command -ParameterFilter { $Name -contains 'winget.exe' } {
-                [pscustomobject]@{ Source = 'Invoke-KaanTrFakeWinget'; Name = 'winget.exe' }
+                [pscustomobject]@{ Source = 'winget.exe'; Name = 'winget.exe' }
             }
 
             $output = guncelle irfanview -DryRun 6>&1 | Out-String
 
-            $output | Should -Match ([regex]::Escape('[IrfanSkiljan.IrfanView]'))
+            $output | Should -Match ([regex]::Escape('IrfanSkiljan.IrfanView'))
             $output | Should -Not -Match 'eslesen guncellenebilir paket bulunamadi'
         }
 
