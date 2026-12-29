@@ -7,6 +7,7 @@ BeforeAll {
     $script:trPath = Join-Path $script:repoRoot 'config\locales\tr-TR.json'
     $script:enPath = Join-Path $script:repoRoot 'config\locales\en-US.json'
     . (Join-Path $script:repoRoot 'functions\public\Set-KaanLanguage.ps1')
+    . (Join-Path $script:repoRoot 'functions\private\Get-KaanLocalizedString.ps1')
 
     function Write-KaanUiLog {
         param($Level, $Component, $Message)
@@ -84,6 +85,33 @@ Describe 'Set-KaanLanguage contract' {
             Set-KaanLanguage -Language 'tr-TR' -DryRun | Should -BeTrue
             Set-KaanLanguage -Language 'en-US' -DryRun | Should -BeTrue
             { Set-KaanLanguage -Language 'xx-XX' -DryRun } | Should -Throw
+        } finally {
+            if ($null -ne $origSync) {
+                Set-Variable -Name 'sync' -Scope Global -Value $origSync
+            } else {
+                Remove-Variable -Name 'sync' -Scope Global -ErrorAction Ignore
+            }
+        }
+    }
+}
+
+Describe 'Get-KaanLocalizedString helper' {
+    It 'resolves nested keys in tr-TR and en-US, formats {0}, and falls back safely' {
+        $trObj = [System.IO.File]::ReadAllText($script:trPath, [System.Text.Encoding]::UTF8) | ConvertFrom-Json
+        $enObj = [System.IO.File]::ReadAllText($script:enPath, [System.Text.Encoding]::UTF8) | ConvertFrom-Json
+
+        Get-KaanLocalizedString -Key 'labels.StatusReady' -Locale $trObj | Should -Be 'Hazır.'
+        Get-KaanLocalizedString -Key 'labels.StatusError' -FormatArgs @('E_TEST') -Locale $trObj | Should -Be 'Hata oluştu: E_TEST'
+        Get-KaanLocalizedString -Key 'labels.StatusReady' -Locale $enObj | Should -Be $enObj.labels.StatusReady
+        Get-KaanLocalizedString -Key 'labels.NoSuchKey' -Default 'Fallback' -Locale $trObj | Should -Be 'Fallback'
+        Get-KaanLocalizedString -Key 'labels.NoSuchKey' -Locale $trObj | Should -Be 'labels.NoSuchKey'
+
+        $origSync = Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction Ignore
+        try {
+            Remove-Variable -Name 'sync' -Scope Global -ErrorAction Ignore
+            Get-KaanLocalizedString -Key 'labels.StatusReady' -Default 'SafeDefault' | Should -Be 'SafeDefault'
+            Set-Variable -Name 'sync' -Scope Global -Value @{ Locale = $trObj }
+            Get-KaanLocalizedString -Key 'tabs.Install' | Should -Be 'Uygulamalar'
         } finally {
             if ($null -ne $origSync) {
                 Set-Variable -Name 'sync' -Scope Global -Value $origSync

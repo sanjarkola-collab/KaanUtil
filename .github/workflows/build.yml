@@ -45,13 +45,30 @@ jobs:
           }
           Write-Host "::notice::Integrity PASS - $($result.Counts.SourcePowerShellFiles) PS1, $($result.Counts.JsonFiles) JSON, $($result.Counts.XamlFiles) XAML"
 
-      - name: Compile single-file output
+      - name: Compile single-file output (deterministic PS 5.1 == PS 7+ SHA-256)
         shell: pwsh
         run: |
-          & .\Compile.ps1
+          & powershell.exe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File .\Compile.ps1 -Release
+          if ($LASTEXITCODE -ne 0) { throw "WinPS 5.1 Compile.ps1 -Release failed." }
+          $sha51 = (Get-FileHash -LiteralPath .\output\KaanUtil.ps1 -Algorithm SHA256).Hash.ToUpperInvariant()
+          & .\Compile.ps1 -Release
           if (-not (Test-Path .\output\KaanUtil.ps1)) { throw "Compile produced no output." }
+          $sha7 = (Get-FileHash -LiteralPath .\output\KaanUtil.ps1 -Algorithm SHA256).Hash.ToUpperInvariant()
+          if ($sha51 -cne $sha7) {
+            throw "Deterministic build mismatch! WinPS 5.1 SHA-256=$sha51 vs PS 7+ SHA-256=$sha7"
+          }
           $size = (Get-Item .\output\KaanUtil.ps1).Length
-          Write-Host "::notice::Compiled $size bytes"
+          Write-Host "::notice::Deterministic compile PASS ($size bytes, SHA-256=$sha7)"
+
+      - name: Verify slim Release ZIP budget (< 2 MB)
+        shell: pwsh
+        run: |
+          & .\tools\New-KaanReleaseZip.ps1 -PackageMode Release -SkipBuild -OutputPath 'output\KaanUtil_Release.zip'
+          $zipSize = (Get-Item -LiteralPath 'output\KaanUtil_Release.zip').Length
+          if ($zipSize -ge 2097152) {
+            throw "KaanUtil_Release.zip exceeded 2 MB budget: $zipSize bytes"
+          }
+          Write-Host "::notice::KaanUtil_Release.zip budget PASS ($zipSize bytes / 2,097,152 max)"
 
       - name: AST parse of compiled output
         shell: pwsh

@@ -134,6 +134,7 @@ jobs:
       shell: powershell
       run: |
         Set-ExecutionPolicy -ExecutionPolicy Bypass -Scope Process
+        $ErrorActionPreference = 'Continue'
         Import-Module Pester -RequiredVersion 5.8.0 -Force
         $paths = @(
           'pester/kaan-build.Tests.ps1',
@@ -148,9 +149,13 @@ jobs:
           'pester/locales-parity.Tests.ps1',
           'pester/modernization-2026.Tests.ps1',
           'pester/nextdns-helpers.Tests.ps1',
-          'pester/monolith-helpers.Tests.ps1'
+          'pester/monolith-helpers.Tests.ps1',
+          'pester/public-audits-and-guards.Tests.ps1'
         )
-        Invoke-Pester -Path $paths -Output Detailed -CI
+        $res = Invoke-Pester -Path $paths -Output Detailed -CI -PassThru
+        if ($null -eq $res -or $res.FailedCount -gt 0) {
+          exit 1
+        }
       env:
         TEMP: ${{ runner.temp }}
   e2e:

@@ -121,7 +121,7 @@ Depo kök dizininden veya açılmış `KaanUtil_Release.zip` klasöründen başl
 - **Fail-Closed SHA-256 Doğrulama:** `run.ps1`, GitHub Releases üzerinden `KaanUtil.ps1` ve `release-checksums.txt` varlıklarını indirir; SHA-256 uyuşmazlığında veya liste eksikliğinde çalıştırmayı koşulsuz durdurur.
 - **Sıfır Düz Metin Sır (Zero Plaintext Secrets):** NextDNS Profil ID ve API anahtarları yalnızca yerel makinede Windows DPAPI ile şifrelenir; depo dosyalarına asla düz metin anahtar yazılmaz.
 - **Kültür Bağımsız Güvenlik (`tr-TR` Safe):** Türkçe Windows'ta `I`/`ı` ve `İ`/`i` vaka eşleşme hatalarını önlemek için `OrdinalIgnoreCase`, `CultureInvariant` ve `ToLowerInvariant()` zorunlu kılınır ve CI tarafından test edilir.
-- **İnce Taşınabilir Paketler:** Kullanıcı paketi `KaanUtil_Release.zip` **1,47 MB** (`1.541.669` bayt / `< 2 MB` sert bütçe; `RAW:` gömme + AST yorum sıkıştırma + kayıpsız PNG optimizasyonu, WinPS 5.1 == PS 7+ bayt-özdeş `KaanUtil.ps1` SHA-256) olarak üretilir; yeniden dağıtılabilir çevrimdışı varlıklar ayrı `KaanUtil_Offline_Assets.zip` arşivinde paketlenir.
+- **İnce Taşınabilir Paketler:** Kullanıcı paketi `KaanUtil_Release.zip` **1,47 MB** (`1.542.135` bayt / `< 2 MB` sert bütçe; `RAW:` gömme + AST yorum sıkıştırma + kayıpsız PNG optimizasyonu, WinPS 5.1 == PS 7+ bayt-özdeş `KaanUtil.ps1` SHA-256) olarak üretilir; yeniden dağıtılabilir çevrimdışı varlıklar ayrı `KaanUtil_Offline_Assets.zip` arşivinde paketlenir.
 - **Private Depo / Cloudflare Worker:** `tools\distribution\Deploy-Worker.ps1` ile kurulan Worker `/health`, `/release-checksums.txt`, `/KaanUtil.ps1`, `/KaanUtil_Release.zip` ve `/KaanUtil_Offline_Assets.zip` uçlarını sunar.
 
 ---

@@ -176,8 +176,17 @@ if (-not [string]::IsNullOrWhiteSpace($ArsenikPath) -and (Test-Path -LiteralPath
         $syncScript = Join-Path $PSScriptRoot 'Sync-KaanProfile.ps1'
         if (Test-Path -LiteralPath $syncScript -PathType Leaf) {
             $hostExe = Join-Path $PSHOME $(if ($PSVersionTable.PSEdition -eq 'Core') { 'pwsh.exe' } else { 'powershell.exe' })
-            $syncOut = @(& $hostExe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $syncScript -ArsenikPath $ArsenikPath -OutputPath $EmbeddedProfilePath -Check 2>&1)
-            if ($LASTEXITCODE -ne 0) {
+            $prevEap = $ErrorActionPreference
+            $syncOut = @()
+            $syncExit = 1
+            try {
+                $ErrorActionPreference = 'Continue'
+                $syncOut = @(& $hostExe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $syncScript -ArsenikPath $ArsenikPath -OutputPath $EmbeddedProfilePath -Check 2>&1)
+                $syncExit = $LASTEXITCODE
+            } finally {
+                $ErrorActionPreference = $prevEap
+            }
+            if ($syncExit -ne 0) {
                 $blockSyncOk = $false
                 $errors.Add("AST sync block drift detected: $(($syncOut -join ' ').Trim())")
             }

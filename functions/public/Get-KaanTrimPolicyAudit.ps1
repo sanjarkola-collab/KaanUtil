@@ -26,16 +26,22 @@
 
     $fsutilPath = Join-Path ([Environment]::SystemDirectory) "fsutil.exe"
     if (Test-Path -LiteralPath $fsutilPath -PathType Leaf) {
+        $prevEap = $ErrorActionPreference
         try {
+            $ErrorActionPreference = 'Continue'
             $rawOutput = @(& $fsutilPath behavior query DisableDeleteNotify 2>&1 | ForEach-Object { [string]$_ })
+            $trimRx = [regex]::new('\b(NTFS|ReFS)\s+DisableDeleteNotify\s*=\s*([0-9]+)', [System.Text.RegularExpressions.RegexOptions]::IgnoreCase -bor [System.Text.RegularExpressions.RegexOptions]::CultureInvariant)
             foreach ($line in $rawOutput) {
-                if ($line -match '(?i)\b(NTFS|ReFS)\s+DisableDeleteNotify\s*=\s*([0-9]+)') {
-                    $fileSystem = if ($matches[1] -ieq "NTFS") { "NTFS" } else { "ReFS" }
-                    $policyValues[$fileSystem] = [int]$matches[2]
+                $m = $trimRx.Match($line)
+                if ($m.Success) {
+                    $fileSystem = if ($m.Groups[1].Value.Equals('NTFS', [StringComparison]::OrdinalIgnoreCase)) { 'NTFS' } else { 'ReFS' }
+                    $policyValues[$fileSystem] = [int]$m.Groups[2].Value
                 }
             }
         } catch {
             $errors.Add("fsutil TRIM sorgusu tamamlanamadi: $($_.Exception.Message)")
+        } finally {
+            $ErrorActionPreference = $prevEap
         }
     } else {
         $errors.Add("fsutil.exe kullanilabilir degil.")

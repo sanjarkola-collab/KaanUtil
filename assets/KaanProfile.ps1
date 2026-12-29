@@ -402,7 +402,7 @@ function global:la { ll -All @args }
 # yalniz 'hata' mesajiyla commit ediyordu; ga, gp, gl, gd, gb argumanlari yok sayiyordu.
 
 # --- BEGIN ARSENIK-CLI SYNC: CORE ---
-# Source: arsenik-cli (local:a8c64ad) via tools/Sync-KaanProfile.ps1
+# Source: arsenik-cli (local:cba48a3) via tools/Sync-KaanProfile.ps1
 function global:Format-KaanProfileSize {
     <#
     .SYNOPSIS
@@ -1435,7 +1435,7 @@ function global:script-audit { [System.Diagnostics.CodeAnalysis.SuppressMessageA
 
 # [WAU] Winget Otomatik Arka Plan Guncelleme Yoneticisi
 # --- BEGIN ARSENIK-CLI SYNC: SYSTEM ---
-# Source: arsenik-cli (local:a8c64ad) via tools/Sync-KaanProfile.ps1
+# Source: arsenik-cli (local:cba48a3) via tools/Sync-KaanProfile.ps1
 function global:Initialize-ArsenikTheme {
     [CmdletBinding()]
     param()
@@ -5653,7 +5653,7 @@ function global:wau {
 # --- END ARSENIK-CLI SYNC: SYSTEM ---
 
 # --- BEGIN ARSENIK-CLI SYNC: TOOLS ---
-# Source: arsenik-cli (local:a8c64ad) via tools/Sync-KaanProfile.ps1
+# Source: arsenik-cli (local:cba48a3) via tools/Sync-KaanProfile.ps1
 function global:Get-ArsenikLocalPlugin {
     <#
     .SYNOPSIS
@@ -6111,7 +6111,7 @@ function global:oyunping { pingzero @args }
 function global:Initialize-ArsenikFastBench { Ensure-ArsenikFastBench @args }
 
 # --- BEGIN ARSENIK-CLI SYNC: SPEEDTEST ---
-# Source: arsenik-cli (local:a8c64ad) via tools/Sync-KaanProfile.ps1
+# Source: arsenik-cli (local:cba48a3) via tools/Sync-KaanProfile.ps1
 function global:Test-BinaryTrust {
     [OutputType([bool])]
     [CmdletBinding()]
@@ -10142,7 +10142,7 @@ function global:pingzero {
 # --- END ARSENIK-CLI SYNC: SPEEDTEST ---
 
 # --- BEGIN ARSENIK-CLI SYNC: DNS ---
-# Source: arsenik-cli (local:a8c64ad) via tools/Sync-KaanProfile.ps1
+# Source: arsenik-cli (local:cba48a3) via tools/Sync-KaanProfile.ps1
 function global:ConvertTo-ArsenikDnsWireQuery {
     [CmdletBinding()]
     [OutputType([byte[]])]
@@ -10959,7 +10959,7 @@ function global:nextdns-durum {
 # --- END ARSENIK-CLI SYNC: DNS ---
 
 # --- BEGIN ARSENIK-CLI SYNC: DIAGNOSTICS ---
-# Source: arsenik-cli (local:a8c64ad) via tools/Sync-KaanProfile.ps1
+# Source: arsenik-cli (local:cba48a3) via tools/Sync-KaanProfile.ps1
 function global:Get-KaanUtilRoot {
     [CmdletBinding()]
     [OutputType([string])]
