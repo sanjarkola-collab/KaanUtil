@@ -210,7 +210,7 @@ Describe "Network shortcuts" {
 
 Describe "Round 4 hardened daily-driver profile commands (StrictMode)" {
     BeforeAll {
-        foreach ($fnName in 'myip', 'benim-ip', 'dnsleaktest', 'dnsleak', 'portlar', 'killport', 'findport', 'betik-incele', 'stealer-tara') {
+        foreach ($fnName in 'myip', 'benim-ip', 'dnsleaktest', 'dnsleak', 'ports', 'portlar', 'killport', 'findport', 'betik-incele', 'stealer-tara') {
             Import-ProfileFunction -Name $fnName
         }
     }

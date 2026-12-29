@@ -7,7 +7,7 @@
 
 BeforeAll {
     $script:repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
-    $script:profileNames = 'Write-KaanProfileTrace', 'Get-KaanProfileShellFolder', 'Get-KaanProfileRoot', 'Import-KaanProfileFunction', 'Test-KaanProfileElevated', 'snapshot', 'dpi-durum', 'dpi-baslat', 'telemetri-kapat', 'browser-geri-al', 'canary-koru', 'canary-geri-al', 'vpn-guard-baslat', 'vpn-guard-kapat', 'recall-koru', 'recall-geri-al', 'msi-ayarla', 'msi-geri-al', 'gecikme-optimize', 'gecikme-geri-al', 'ransom-geri-al', 'lolbas-koru', 'lolbas-geri-al', 'yukselt', 'token-koru', 'token-geri-al', 'mmcss-ayar', 'mmcss-sifirla', 'driverguncelle'
+    $script:profileNames = 'Write-KaanProfileTrace', 'Get-KaanProfileShellFolder', 'Get-KaanProfileRoot', 'Get-KaanUtilRoot', 'Import-KaanProfileFunction', 'Test-KaanProfileElevated', 'snapshot', 'dpi-durum', 'dpi-baslat', 'telemetri-kapat', 'browser-geri-al', 'canary-koru', 'canary-geri-al', 'vpn-guard-baslat', 'vpn-guard-kapat', 'recall-koru', 'recall-geri-al', 'msi-ayarla', 'msi-geri-al', 'gecikme-optimize', 'gecikme-geri-al', 'ransom-geri-al', 'lolbas-koru', 'lolbas-geri-al', 'yukselt', 'token-koru', 'token-geri-al', 'mmcss-ayar', 'mmcss-sifirla', 'driverguncelle'
     Set-Variable -Name 'KaanProfileTrace' -Scope Global -Value ([System.Collections.Generic.List[string]]::new())
 
     $ast = [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $script:repoRoot 'assets\KaanProfile.ps1'), [ref]$null, [ref]$null)

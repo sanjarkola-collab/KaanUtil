@@ -32,6 +32,7 @@
             $values.Add(@{ Path = $p; Name = 'DisableClickToDo';      Type = 'DWord'; Value = 1 })
         }
         $values.Add(@{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsAI'; Name = 'AllowRecallEnablement';  Type = 'DWord'; Value = 0 })
+        $values.Add(@{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsAI'; Name = 'AllowRecallExport';      Type = 'DWord'; Value = 0 })
         $values.Add(@{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsAI'; Name = 'TurnOffSavingSnapshots'; Type = 'DWord'; Value = 1 })
         $values.Add(@{ Path = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'; Name = 'RecallPin'; Type = 'DWord'; Value = 0 })
     }
@@ -76,6 +77,11 @@
         $values.Add(@{ Path = $edge; Name = 'BuiltInAIAPIsEnabled';                        Type = 'DWord'; Value = 0 })
         $values.Add(@{ Path = $edge; Name = 'AIGenThemesEnabled';                          Type = 'DWord'; Value = 0 })
         $values.Add(@{ Path = $edge; Name = 'ShareBrowsingHistoryWithCopilotSearchAllowed'; Type = 'DWord'; Value = 0 })
+        # MIT zoicware/RemoveWindowsAI (2026-12-28): Edge Copilot Mode / NTP / M365 auto-open / Address bar AI
+        $values.Add(@{ Path = $edge; Name = 'AllowBrowsingWithCopilot';                    Type = 'DWord'; Value = 0 })
+        $values.Add(@{ Path = $edge; Name = 'CopilotNewTabPageEnabled';                    Type = 'DWord'; Value = 0 })
+        $values.Add(@{ Path = $edge; Name = 'M365LinksAutoOpenCopilotEnabled';             Type = 'DWord'; Value = 0 })
+        $values.Add(@{ Path = $edge; Name = 'CopilotAddressBarSuggestionsEnabled';         Type = 'DWord'; Value = 0 })
 
         $officeCommon  = 'HKLM:\SOFTWARE\Policies\Microsoft\office\16.0\common'
         $officeWriting = 'HKCU:\Software\Policies\Microsoft\office\16.0\writingassistant'
@@ -84,6 +90,7 @@
         $values.Add(@{ Path = $officeCommon;  Name = 'copilotdevicereadenabled';                    Type = 'DWord'; Value = 0 })
         $values.Add(@{ Path = $officeCommon;  Name = 'copilotdevicesearchenabled';                  Type = 'DWord'; Value = 0 })
         $values.Add(@{ Path = $officeCommon;  Name = 'copilotdevicewriteenabled';                   Type = 'DWord'; Value = 0 })
+        $values.Add(@{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\office\16.0\common\ai\training\general'; Name = 'disabletraining'; Type = 'DWord'; Value = 1 })
         $values.Add(@{ Path = $officeWriting; Name = 'writingassistantadminchoice';                 Type = 'DWord'; Value = 0 })
         $values.Add(@{ Path = $officeWriting; Name = 'writingassistantinstallandstartupadminchoice'; Type = 'DWord'; Value = 0 })
     }
@@ -118,6 +125,18 @@
         $values.Add(@{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsAI';     Name = 'DisableStudioEffects';  Type = 'DWord'; Value = 1 })
         # 5. System AI Models Capability Access (24H2/25H2 — MIT zoicware/RemoveWindowsAI)
         $values.Add(@{ Path = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\systemAIModels'; Name = 'Value'; Type = 'String'; Value = 'Deny' })
+        # 6. 2026 Agentic OS Connectors/Workspaces, AppPrivacy AI, Copilot Hardware Key & M365/Voice/Insights (MIT zoicware/RemoveWindowsAI 2026-12-28)
+        $values.Add(@{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsAI';     Name = 'DisableAgentConnectors';       Type = 'DWord';  Value = 1 })
+        $values.Add(@{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsAI';     Name = 'DisableAgentWorkspaces';       Type = 'DWord';  Value = 1 })
+        $values.Add(@{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsAI';     Name = 'DisableRemoteAgentConnectors'; Type = 'DWord';  Value = 1 })
+        $values.Add(@{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\AppPrivacy';    Name = 'LetAppsAccessSystemAIModels';  Type = 'DWord';  Value = 2 })
+        $values.Add(@{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\AppPrivacy';    Name = 'LetAppsAccessForegroundText';  Type = 'DWord';  Value = 2 })
+        $values.Add(@{ Path = 'HKCU:\Software\Policies\Microsoft\Windows\CopilotKey';    Name = 'SetCopilotHardwareKey';        Type = 'String'; Value = ' ' })
+        $values.Add(@{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\CloudContent';  Name = 'DisableCopilotPinScreen';      Type = 'DWord';  Value = 1 })
+        $values.Add(@{ Path = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\M365Copilot'; Name = 'AutoStartDelayEnabled';    Type = 'DWord';  Value = 0 })
+        $values.Add(@{ Path = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\M365Copilot'; Name = 'IsCompanionWindowAvailable'; Type = 'DWord'; Value = 0 })
+        $values.Add(@{ Path = 'HKCU:\Software\Microsoft\Speech_OneCore\Settings\VoiceActivation\UserPreferenceForAllApps'; Name = 'AgentActivationEnabled'; Type = 'DWord'; Value = 0 })
+        $values.Add(@{ Path = 'HKCU:\Software\Microsoft\input\Settings';                 Name = 'InsightsEnabled';              Type = 'DWord';  Value = 0 })
 
         if ($Section -in @('DeepAiExtended', 'All')) {
             # Extended batch-only keys (owned individually by WPFTweaksDisableSearchDynamicContent & WPFTweaksTelemetry in UI)

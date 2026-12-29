@@ -28,6 +28,8 @@
         WindowsUpdateHealthy  = $true
         DiskHealth            = "Normal"
         RebootRequired        = $false
+        RebootReasons         = New-Object System.Collections.Generic.List[string]
+        UwfProtected          = $false
         SfcDeferred           = $false
         RepairsPerformed      = New-Object System.Collections.Generic.List[string]
         IssuesFound           = New-Object System.Collections.Generic.List[string]
@@ -86,6 +88,7 @@
                 } elseif ($dismProc.ExitCode -eq 3010) {
                     $report.RebootRequired = $true
                     $report.SfcDeferred = $true
+                    $report.RebootReasons.Add("DISM /RestoreHealth (3010)")
                     Write-KaanUiLog -Level "WARN" -Component "SystemDoctor" -Message "DISM onarimi tamamlandi; yeniden baslatma bekleniyor (Cikis: 3010). Bekleyen CBS islemleri nedeniyle SFC taramasi yeniden baslatma sonrasina ertelendi."
                     $report.RepairsPerformed.Add("DISM Component Store RestoreHealth tamamlandi (yeniden baslatma gerekli; SFC ertelendi).")
                 } else {
@@ -222,6 +225,32 @@
             Write-KaanUiLog -Level "INFO" -Component "SystemDoctor" -Message ("Disk: {0} ({1} GB, {2}) -> Saglik: {3}, Calisma: {4}" -f $d.FriendlyName, [math]::Round($d.Size / 1GB, 1), $d.MediaType, $status, $opStatus)
         }
     } catch { Write-KaanUiLog -Level "WARN" -Component "SystemDoctor" -Message "Fiziksel disk SMART durumu okunamadi: $($_.Exception.Message)" }
+
+    # 6. Bekleyen Yeniden Baslatma & Birlesik Yazma Filtresi (UWF) Salt Okunur Denetimi
+    try {
+        if (Test-Path -LiteralPath 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\RebootPending') {
+            $report.RebootRequired = $true
+            $report.RebootReasons.Add('Component Based Servicing (CBS)')
+        }
+        if (Test-Path -LiteralPath 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\WindowsUpdate\Auto Update\RebootRequired') {
+            $report.RebootRequired = $true
+            $report.RebootReasons.Add('Windows Update')
+        }
+        $smProps = Get-ItemProperty -LiteralPath 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager' -Name 'PendingFileRenameOperations' -ErrorAction SilentlyContinue
+        if ($null -ne $smProps -and $null -ne $smProps.PSObject.Properties['PendingFileRenameOperations'] -and @($smProps.PendingFileRenameOperations | Where-Object { -not [string]::IsNullOrWhiteSpace([string]$_) }).Count -gt 0) {
+            $report.RebootRequired = $true
+            $report.RebootReasons.Add('PendingFileRenameOperations')
+        }
+        $uwfProps = Get-ItemProperty -LiteralPath 'HKLM:\SYSTEM\CurrentControlSet\Services\uwfvol' -Name 'Start' -ErrorAction SilentlyContinue
+        if ($null -ne $uwfProps -and $null -ne $uwfProps.PSObject.Properties['Start'] -and ([int]$uwfProps.Start -in @(0, 1))) {
+            $report.UwfProtected = $true
+            $report.IssuesFound.Add("Unified Write Filter (UWF) aktif; yeniden baslatma sonrasi disk degisiklikleri silinebilir.")
+            Write-KaanUiLog -Level "WARN" -Component "SystemDoctor" -Message "UWF (uwfvol) aktif tespit edildi: sistem surucusu degisiklikleri yeniden baslatmada sifirlanabilir."
+        }
+        if ($report.RebootReasons.Count -gt 0) {
+            Write-KaanUiLog -Level "WARN" -Component "SystemDoctor" -Message ("Bekleyen yeniden baslatma nedenleri: " + ($report.RebootReasons -join ', '))
+        }
+    } catch { Write-KaanUiLog -Level "WARN" -Component "SystemDoctor" -Message "Bekleyen yeniden baslatma/UWF denetimi okunamadi: $($_.Exception.Message)" }
 
     Write-KaanUiLog -Level "SUCCESS" -Component "SystemDoctor" -Message ("Sistem Doktoru Taramasi Tamamlandi. Tespit Edilen Sorun: {0}, Yapilan Onarim: {1}" -f $report.IssuesFound.Count, $report.RepairsPerformed.Count)
     return $report

@@ -248,3 +248,126 @@ Describe 'Sync-KaanProfile and Test-KaanProfileSync contracts' {
         }
     }
 }
+
+Describe '2026 Deep De-AI (RemoveWindowsAI MIT) & AtlasOS v0.6.2 Clean-Room Tweaks' {
+    It 'includes the 17 new 2026 RemoveWindowsAI policy keys in Get-KaanAiPolicyCatalog' {
+        . (Join-Path $script:repoRoot 'functions\private\Get-KaanAiPolicyCatalog.ps1')
+        $all = @(Get-KaanAiPolicyCatalog -Section 'All')
+        $expectedNames = @(
+            'AllowRecallExport', 'DisableAgentConnectors', 'DisableAgentWorkspaces', 'DisableRemoteAgentConnectors',
+            'LetAppsAccessSystemAIModels', 'LetAppsAccessForegroundText', 'SetCopilotHardwareKey',
+            'DisableCopilotPinScreen', 'AutoStartDelayEnabled', 'IsCompanionWindowAvailable',
+            'AgentActivationEnabled', 'InsightsEnabled', 'AllowBrowsingWithCopilot',
+            'CopilotNewTabPageEnabled', 'M365LinksAutoOpenCopilotEnabled',
+            'CopilotAddressBarSuggestionsEnabled', 'disabletraining'
+        )
+        foreach ($name in $expectedNames) {
+            @($all | Where-Object { $_.Name -eq $name }).Count | Should -BeGreaterOrEqual 1 -Because "catalog must include $name"
+        }
+    }
+
+    It 'defines the 4 reversible AtlasOS v0.6.2 clean-room tweaks in config\kaantweaks.json' {
+        $kt = Get-Content -LiteralPath (Join-Path $script:repoRoot 'config\kaantweaks.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+        foreach ($key in @(
+            'WPFTweaksAtlasFaultTolerantHeap',
+            'WPFTweaksAtlasTimerCoalescing',
+            'WPFTweaksAtlasDisableSleepStudyAndAppArchiving',
+            'WPFTweaksAtlasHardenRemoteAssistance'
+        )) {
+            $entry = $kt.$key
+            $entry | Should -Not -BeNullOrEmpty -Because "$key must exist"
+            $entry.function | Should -Be 'Invoke-KaanCrysisTweak'
+            @($entry.registry).Count | Should -BeGreaterOrEqual 1
+            foreach ($reg in @($entry.registry)) {
+                $reg.Path | Should -Not -BeNullOrEmpty
+                $reg.Name | Should -Not -BeNullOrEmpty
+                $null -ne $reg.PSObject.Properties['OriginalValue'] | Should -BeTrue
+            }
+        }
+    }
+
+    It 'exports synced Speedtest v3.5 and profile helpers from KaanProfile.ps1 and redacts secrets in env-bul' {
+        $profilePath = Join-Path $script:repoRoot 'assets\KaanProfile.ps1'
+        $ast = [System.Management.Automation.Language.Parser]::ParseFile($profilePath, [ref]$null, [ref]$null)
+        foreach ($fn in @('hiz-profil', 'profil-bench', 'env-bul', 'git-ozet', 'Show-ArsenikSpeedHistory')) {
+            $def = $ast.Find({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq "global:$fn" }, $true)
+            $def | Should -Not -BeNullOrEmpty -Because "global:$fn must be synced in KaanProfile.ps1"
+            if ($fn -eq 'env-bul') {
+                . ([scriptblock]::Create($def.Extent.Text))
+            }
+        }
+        $env:KAAN_TEST_SECRET_TOKEN = 'super_secret_987'
+        try {
+            $ev = env-bul 'KAAN_TEST_SECRET_TOKEN' -Json | ConvertFrom-Json
+            $ev.EnvCount | Should -Be 1
+            $ev.Variables[0].Redacted | Should -BeTrue
+            $ev.Variables[0].Value | Should -Be '<REDACTED>'
+        } finally {
+            Remove-Item -LiteralPath 'env:KAAN_TEST_SECRET_TOKEN' -ErrorAction SilentlyContinue
+            Remove-Item -LiteralPath 'function:global:env-bul' -ErrorAction SilentlyContinue
+        }
+    }
+}
+
+Describe 'Round 3 CrapFixer/Sophia Tweaks, SystemDoctor RebootReasons/UWF & Synced Speedtest v3.6' {
+    It 'defines the 4 reversible MIT-inspired hardening and privacy tweaks (Orders 33-36)' {
+        $kt = Get-Content -LiteralPath (Join-Path $script:repoRoot 'config\kaantweaks.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+        foreach ($key in @(
+            'WPFTweaksCrapFixerAutoRunHardening',
+            'WPFTweaksCrapFixerEdgeHardening',
+            'WPFTweaksCrapFixerSpeechAndNarratorPrivacy',
+            'WPFTweaksWin11StartMorePinsLayout'
+        )) {
+            $entry = $kt.$key
+            $entry | Should -Not -BeNullOrEmpty -Because "$key must exist"
+            $entry.function | Should -Be 'Invoke-KaanCrysisTweak'
+            foreach ($reg in @($entry.registry)) {
+                $null -ne $reg.PSObject.Properties['OriginalValue'] | Should -BeTrue
+                [string]$reg.Value | Should -Not -Be ([string]$reg.OriginalValue)
+            }
+        }
+    }
+
+    It 'exposes RebootReasons list and UwfProtected boolean from Invoke-KaanSystemDoctor -DryRun' {
+        function winmgmt {
+            param([Parameter(ValueFromRemainingArguments = $true)]$Rest)
+            $null = $Rest
+            Set-Variable -Name 'LASTEXITCODE' -Scope Global -Value 0
+            return 'WMI repository is consistent'
+        }
+        Mock Get-Service { [pscustomobject]@{ Status = 'Running'; StartType = 'Automatic' } }
+        function Get-PhysicalDisk {
+            [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidOverwritingBuiltInCmdlets', '', Justification = 'Pester 5.8 Mock fails on Storage CDXML PhysicalDiskUsage type in WinPS 5.1.')]
+            param()
+            @()
+        }
+        $rep = Invoke-KaanSystemDoctor -DryRun
+        $null -ne $rep.PSObject.Properties['RebootReasons'] | Should -BeTrue
+        $null -ne $rep.PSObject.Properties['UwfProtected'] | Should -BeTrue
+        $rep.UwfProtected | Should -BeOfType [bool]
+    }
+
+    It 'exports Speedtest v3.6 profile catalog/verdict, zd and dosya-hash from KaanProfile.ps1' {
+        $profilePath = Join-Path $script:repoRoot 'assets\KaanProfile.ps1'
+        $ast = [System.Management.Automation.Language.Parser]::ParseFile($profilePath, [ref]$null, [ref]$null)
+        foreach ($fn in @('Get-ArsenikSpeedProfileCatalog', 'Get-ArsenikSpeedProfileVerdict', 'zd', 'dosya-hash')) {
+            $def = $ast.Find({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq "global:$fn" }, $true)
+            $def | Should -Not -BeNullOrEmpty -Because "global:$fn must be synced in KaanProfile.ps1"
+            if ($fn -in @('Get-ArsenikSpeedProfileCatalog', 'dosya-hash')) {
+                . ([scriptblock]::Create($def.Extent.Text))
+            }
+        }
+        try {
+            $cat = @(Get-ArsenikSpeedProfileCatalog)
+            $cat.Count | Should -Be 6
+            $tmpFile = Join-Path $TestDrive 'hash_sample.txt'
+            [IO.File]::WriteAllText($tmpFile, 'kaanutil-v26', [Text.UTF8Encoding]::new($false))
+            $expected = (Get-FileHash -LiteralPath $tmpFile -Algorithm SHA256).Hash
+            $dh = dosya-hash -Path $tmpFile -Algorithm SHA256 -Expected $expected -Json | ConvertFrom-Json
+            $dh.Matched | Should -BeTrue
+        } finally {
+            Remove-Item -LiteralPath 'function:global:Get-ArsenikSpeedProfileCatalog' -ErrorAction SilentlyContinue
+            Remove-Item -LiteralPath 'function:global:dosya-hash' -ErrorAction SilentlyContinue
+        }
+    }
+}

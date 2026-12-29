@@ -24,10 +24,11 @@ if ([string]::IsNullOrWhiteSpace($EmbeddedProfilePath)) {
 
 $coreCommands = @(
     'yardim', 'guncelle', 'guncelle-full', 'cliguncelle', 'sistem-saglik', 'nextdns-durum',
-    'hiz-capraz', 'bufferbloat', 'pingzero', 'dnsleak', 'dnsleaktest', 'dnstest', 'flushdns',
+    'hiz-capraz', 'hiz-profil', 'bufferbloat', 'pingzero', 'dnsleak', 'dnsleaktest', 'dnstest', 'flushdns',
     'myip', 'ports', 'killport', 'findport', 'dpi', 'dpi-durum', 'sansur-tara', 'dpi-baslat', 'dpi-durdur',
     'durum', 'uptime', 'temizle', 'donanim-guncelle', 'driver-liste',
     'arsenik-doktor', 'arsenik-eklenti', 'Test-ArsenikLocalPlugin',
+    'profil-bench', 'env-bul', 'git-ozet', 'zd', 'dosya-hash',
     'Ensure-ArsenikFastBench', 'Get-ArsenikWaveformOfficialGrade', 'Get-ArsenikNetworkContext',
     'Get-KaanUtilRoot', 'Invoke-ArsenikDeElevatedCliProcess'
 )

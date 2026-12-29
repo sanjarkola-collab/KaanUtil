@@ -127,6 +127,11 @@ try {
         'Format-ArsenikBadge',
         'Format-ArsenikSparkline',
         'arsenik-doktor',
+        'profil-bench',
+        'env-bul',
+        'git-ozet',
+        'zd',
+        'dosya-hash',
         'Remove-ArsenikAnsiAndSpinner',
         'Format-ArsenikCliArgument',
         'Test-ArsenikUserPortablePackage',
@@ -338,7 +343,7 @@ function global:Initialize-ArsenikTheme {
     }
 
     # Ensure script ParamBlock suppresses PSUseApprovedVerbs for synced hyphenated Turkish commands without adding EndBlock statements
-    $unapprovedTargets = @('Ensure-ArsenikFastBench', 'sansur-tara', 'dpi-durum', 'dpi-tara', 'dpi-baslat', 'dpi-durdur', 'acik-portlar', 'benim-ip', 'arsenik-eklenti', 'donanim-guncelle', 'driver-liste', 'cli-guncelle', 'guncelle-full', 'sistem-saglik', 'nextdns-durum', 'dns-test', 'dns-temizle', 'hiz-capraz', 'waveform-cli', 'waveform-test', 'arsenik-doktor')
+    $unapprovedTargets = @('Ensure-ArsenikFastBench', 'sansur-tara', 'dpi-durum', 'dpi-tara', 'dpi-baslat', 'dpi-durdur', 'acik-portlar', 'benim-ip', 'arsenik-eklenti', 'donanim-guncelle', 'driver-liste', 'cli-guncelle', 'guncelle-full', 'sistem-saglik', 'nextdns-durum', 'dns-test', 'dns-temizle', 'hiz-capraz', 'hiz-profil', 'profil-bench', 'env-bul', 'git-ozet', 'zd', 'dosya-hash', 'waveform-cli', 'waveform-test', 'arsenik-doktor')
     $paramIdx = $updated.IndexOf("`r`nparam()", [StringComparison]::Ordinal)
     if ($paramIdx -ge 0) {
         $suppressLines = [System.Collections.Generic.List[string]]::new()
