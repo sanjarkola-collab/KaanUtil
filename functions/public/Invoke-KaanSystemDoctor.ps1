@@ -30,6 +30,8 @@
         RebootRequired        = $false
         RebootReasons         = New-Object System.Collections.Generic.List[string]
         UwfProtected          = $false
+        FirmwareMode          = "Unknown"
+        SecureBootEnabled     = $null
         SfcDeferred           = $false
         RepairsPerformed      = New-Object System.Collections.Generic.List[string]
         IssuesFound           = New-Object System.Collections.Generic.List[string]
@@ -183,6 +185,14 @@
             $report.WindowsUpdateHealthy = $false
             $report.IssuesFound.Add("BITS (arka plan aktarim) servisi devre disi; Windows Update indiremez.")
         }
+        # Sophia-Script-for-Windows inspired read-only checks for CryptSvc & UsoSvc
+        foreach ($extraWuSvc in @('CryptSvc', 'UsoSvc')) {
+            $svcObj = Get-Service -Name $extraWuSvc -ErrorAction SilentlyContinue
+            if ($null -ne $svcObj -and $svcObj.StartType -eq "Disabled") {
+                $report.WindowsUpdateHealthy = $false
+                $report.IssuesFound.Add("$extraWuSvc servisi devre disi; Windows Update imzalama/orkestrasyon islemleri etkilenebilir.")
+            }
+        }
 
         if ($RepairAll -and -not $isDryRun) {
             Stop-Service -Name wuauserv, bits -Force -ErrorAction SilentlyContinue
@@ -249,6 +259,21 @@
         }
         if ($report.RebootReasons.Count -gt 0) {
             Write-KaanUiLog -Level "WARN" -Component "SystemDoctor" -Message ("Bekleyen yeniden baslatma nedenleri: " + ($report.RebootReasons -join ', '))
+        }
+        # Read-only Firmware Mode (UEFI/Legacy) & SecureBoot status (MIT farag2/Sophia-Script-for-Windows)
+        $sbProps = Get-ItemProperty -LiteralPath 'HKLM:\SYSTEM\CurrentControlSet\Control\SecureBoot\State' -Name 'UEFISecureBootEnabled' -ErrorAction SilentlyContinue
+        if ($null -ne $sbProps -and $null -ne $sbProps.PSObject.Properties['UEFISecureBootEnabled']) {
+            $report.FirmwareMode = 'UEFI'
+            $report.SecureBootEnabled = ([int]$sbProps.UEFISecureBootEnabled -eq 1)
+        } else {
+            $fwProps = Get-ItemProperty -LiteralPath 'HKLM:\SYSTEM\CurrentControlSet\Control' -Name 'PEFirmwareType' -ErrorAction SilentlyContinue
+            if ($null -ne $fwProps -and $null -ne $fwProps.PSObject.Properties['PEFirmwareType']) {
+                $report.FirmwareMode = switch ([int]$fwProps.PEFirmwareType) {
+                    2       { 'UEFI' }
+                    1       { 'Legacy' }
+                    default { 'Unknown' }
+                }
+            }
         }
     } catch { Write-KaanUiLog -Level "WARN" -Component "SystemDoctor" -Message "Bekleyen yeniden baslatma/UWF denetimi okunamadi: $($_.Exception.Message)" }
 

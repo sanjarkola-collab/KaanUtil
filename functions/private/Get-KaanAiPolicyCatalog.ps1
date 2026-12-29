@@ -82,6 +82,10 @@
         $values.Add(@{ Path = $edge; Name = 'CopilotNewTabPageEnabled';                    Type = 'DWord'; Value = 0 })
         $values.Add(@{ Path = $edge; Name = 'M365LinksAutoOpenCopilotEnabled';             Type = 'DWord'; Value = 0 })
         $values.Add(@{ Path = $edge; Name = 'CopilotAddressBarSuggestionsEnabled';         Type = 'DWord'; Value = 0 })
+        # MIT Raphire/Win11Debloat #1004 (2026-12-29): Edge Copilot Cowork / Remix / Blueprint GWA AI
+        $values.Add(@{ Path = $edge; Name = 'CopilotCoworkToolActionsEnabled';             Type = 'DWord'; Value = 0 })
+        $values.Add(@{ Path = $edge; Name = 'RemixAvailability';                           Type = 'DWord'; Value = 0 })
+        $values.Add(@{ Path = $edge; Name = 'BlueprintGWAAvailability';                    Type = 'DWord'; Value = 0 })
 
         $officeCommon  = 'HKLM:\SOFTWARE\Policies\Microsoft\office\16.0\common'
         $officeWriting = 'HKCU:\Software\Policies\Microsoft\office\16.0\writingassistant'

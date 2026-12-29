@@ -84,5 +84,58 @@
       "browsers": "Önerilen Hızlı Tarayıcılar (Brave, Chrome, Opera GX)",
       "tools": "Geliştirici ve Sistem Güç Araçları"
     }
+  },
+  "dialogs": {
+    "ApplyTitle": "Ayarları Uygula",
+    "ApplyMessage": "Seçili {0} ayar uygulanacak. Öncesinde otomatik durum yedeği alınır. Devam edilsin mi?",
+    "UndoTitle": "Ayarları Geri Al",
+    "UndoMessage": "Seçili {0} ayar kayıtlı ilk yedeğe göre geri alınacak. Devam edilsin mi?",
+    "RestoreBackupTitle": "Yedeği Geri Yükle",
+    "RestoreBackupMessage": "Son doğrulanan durum yedeği geri yüklenecek. Devam edilsin mi?",
+    "UpdatesDisableTitle": "Windows Update Kapatılsın mı?",
+    "UpdatesDisableMessage": "Güncelleme servisleri ve görevleri durdurulur; güvenlik yamaları varsayılanlar geri yüklenene kadar alınmaz.",
+    "ResetNetworkTitle": "Ağ Yığınını Sıfırla",
+    "ResetNetworkMessage": "Winsock, TCP/IP ve DNS önbelleği sıfırlanır; yeniden başlatma gerekebilir.",
+    "SystemDoctorTitle": "Sistem Doktoru Onarımı",
+    "SystemDoctorMessage": "WMI, DISM, SFC ve güncelleme önbelleği denetlenip güvenle onarılacak.",
+    "ExitBusyTitle": "Aktif İşlem Sürüyor",
+    "ExitBusyMessage": "Arka plan işlemi henüz tamamlanmadı. Yine de kapatmak istiyor musunuz?"
+  },
+  "warnings": {
+    "AdminRequired": "Bu işlem için Yönetici (Administrator) yetkisi gereklidir.",
+    "OfflineModeActive": "Çevrimdışı kip aktif; ağ gerektiren kaynaklar atlandı.",
+    "DryRunPreviewOnly": "Ön izleme (-DryRun) kipi aktif; sistemde hiçbir değişiklik yapılmadı.",
+    "RebootRequired": "Değişikliklerin tamamlanması için bilgisayarı yeniden başlatın.",
+    "UwfProtected": "Birleşik Yazma Filtresi (UWF) aktif; değişiklikler yeniden başlatmada kaybolabilir.",
+    "BackupWriteFailed": "Yedek dosyası yazılamadığı için işlem güvenlik amacıyla iptal edildi.",
+    "PartialCleanup": "Bazı kilitli dosyalar temizlenemedi; yeniden başlatma sonrası tekrar deneyin."
+  },
+  "status": {
+    "ScanRunning": "Canlı sistem taraması yürütülüyor...",
+    "ScanComplete": "Tarama tamamlandı ({0} öğe).",
+    "BackupSaved": "Durum yedeği kaydedildi: {0}",
+    "UndoComplete": "Geri alma işlemi tamamlandı.",
+    "SyncOk": "Profil senkronizasyonu doğrulandı (0 sapma).",
+    "SyncDrift": "Profil senkronizasyonunda sapma tespit edildi.",
+    "ThemeChanged": "Tema değiştirildi: {0}",
+    "LanguageChanged": "Arayüz dili değiştirildi: {0}"
+  },
+  "filters": {
+    "RiskAll": "Tümü",
+    "RiskSafe": "Güvenli",
+    "RiskModerate": "Orta",
+    "RiskAdvanced": "Gelişmiş",
+    "HideApplied": "Uygulanmışları Gizle",
+    "ShowOnlySelected": "Yalnızca Seçilenler",
+    "CategoryAll": "Tüm Kategoriler",
+    "SearchNoResults": "Aramanızla eşleşen sonuç bulunamadı."
+  },
+  "shortcuts": {
+    "HelpF1": "F1 — Kısayol ve kullanım rehberi",
+    "SearchCtrlF": "Ctrl+F / Ctrl+K — Genel arama çubuğu",
+    "ThemeToggleCtrlShiftT": "Ctrl+Shift+T — Tema değiştir",
+    "RefreshF5": "F5 — Canlı durumu yenile",
+    "DryRunToggle": "Ön izleme (-DryRun) kipini aç/kapat",
+    "ClearSelection": "Esc — Aramayı veya seçimi temizle"
   }
 }

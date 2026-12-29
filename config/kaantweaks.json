@@ -1267,6 +1267,20 @@
                                                                  "Type":  "DWord",
                                                                  "Value":  0,
                                                                  "OriginalValue":  "\u003cRemoveEntry\u003e"
+                                                             },
+                                                             {
+                                                                 "Path":  "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Edge",
+                                                                 "Name":  "AddressBarTrendingSuggestEnabled",
+                                                                 "Type":  "DWord",
+                                                                 "Value":  0,
+                                                                 "OriginalValue":  "\u003cRemoveEntry\u003e"
+                                                             },
+                                                             {
+                                                                 "Path":  "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Edge",
+                                                                 "Name":  "ShowPDFDefaultRecommendationsEnabled",
+                                                                 "Type":  "DWord",
+                                                                 "Value":  0,
+                                                                 "OriginalValue":  "\u003cRemoveEntry\u003e"
                                                              }
                                                          ],
                                             "Order":  "34"
@@ -1347,5 +1361,136 @@
                                                                }
                                                            ],
                                               "Order":  "36"
-                                          }
+                                          },
+    "WPFTweaksDisableOfficeCopilot":  {
+                                         "Content":  "Word, Excel, PowerPoint ve OneNote Copilot Özelliğini Kapat",
+                                         "Description":  "Microsoft Office uygulamalarında (Word, Excel, PowerPoint, OneNote) yerleşik Copilot asistanını kullanıcı düzeyinde devre dışı bırakır; Outlook etkilenmez. Geri alınabilir.",
+                                         "Icon":  "🧹",
+                                         "Chip":  "privacy",
+                                         "Tags":  [
+                                                      "AI",
+                                                      "Office",
+                                                      "Privacy",
+                                                      "Reversible"
+                                                  ],
+                                         "Risk":  "safe",
+                                         "RiskLevel":  "Safe",
+                                         "RequiresReboot":  false,
+                                         "ImpactLabel":  "Office AI Gizliliği",
+                                         "TechnicalTarget":  "HKCU\\Software\\Microsoft\\Office\\16.0\\{Word,Excel,PowerPoint,OneNote}\\Options",
+                                         "Source":  "MIT Raphire/Win11Debloat #1002",
+                                         "Panel":  "0",
+                                         "function":  "Invoke-KaanCrysisTweak",
+                                         "Type":  "Checkbox",
+                                         "Category":  "03__Derin AI, Reklam \u0026 Arayüz",
+                                         "registry":  [
+                                                          {
+                                                              "Path":  "HKCU:\\Software\\Microsoft\\Office\\16.0\\Word\\Options",
+                                                              "Name":  "EnableCopilot",
+                                                              "Type":  "DWord",
+                                                              "Value":  0,
+                                                              "OriginalValue":  "\u003cRemoveEntry\u003e"
+                                                          },
+                                                          {
+                                                              "Path":  "HKCU:\\Software\\Microsoft\\Office\\16.0\\Excel\\Options",
+                                                              "Name":  "EnableCopilot",
+                                                              "Type":  "DWord",
+                                                              "Value":  0,
+                                                              "OriginalValue":  "\u003cRemoveEntry\u003e"
+                                                          },
+                                                          {
+                                                              "Path":  "HKCU:\\Software\\Microsoft\\Office\\16.0\\PowerPoint\\Options",
+                                                              "Name":  "Enable Copilot in Settings",
+                                                              "Type":  "DWord",
+                                                              "Value":  0,
+                                                              "OriginalValue":  "\u003cRemoveEntry\u003e"
+                                                          },
+                                                          {
+                                                              "Path":  "HKCU:\\Software\\Microsoft\\Office\\16.0\\OneNote\\Options\\Copilot",
+                                                              "Name":  "CopilotEnabled",
+                                                              "Type":  "DWord",
+                                                              "Value":  0,
+                                                              "OriginalValue":  "\u003cRemoveEntry\u003e"
+                                                          },
+                                                          {
+                                                              "Path":  "HKCU:\\Software\\Microsoft\\Office\\16.0\\OneNote\\Options\\Copilot",
+                                                              "Name":  "CopilotNotebooksEnabled",
+                                                              "Type":  "DWord",
+                                                              "Value":  0,
+                                                              "OriginalValue":  "\u003cRemoveEntry\u003e"
+                                                          },
+                                                          {
+                                                              "Path":  "HKCU:\\Software\\Microsoft\\Office\\16.0\\OneNote\\Options\\Copilot",
+                                                              "Name":  "CopilotSkittleEnabled",
+                                                              "Type":  "DWord",
+                                                              "Value":  0,
+                                                              "OriginalValue":  "\u003cRemoveEntry\u003e"
+                                                          }
+                                                      ],
+                                         "Order":  "37"
+                                     },
+    "WPFTweaksDisableCloudSearch":  {
+                                        "Content":  "Windows Aramasında Bulut İçeriği (OneDrive / SharePoint) Sonuçlarını Kapat",
+                                        "Description":  "Windows Arama sonuçlarında Microsoft hesabına bağlı bulut kaynaklarını (OneDrive/SharePoint) sorgulamayı kapatır; dosya eşitlemesi etkilenmez. Geri alınabilir.",
+                                        "Icon":  "🔒",
+                                        "Chip":  "privacy",
+                                        "Tags":  [
+                                                     "Search",
+                                                     "Privacy",
+                                                     "Cloud",
+                                                     "Reversible"
+                                                 ],
+                                        "Risk":  "safe",
+                                        "RiskLevel":  "Safe",
+                                        "RequiresReboot":  false,
+                                        "ImpactLabel":  "Arama Gizliliği",
+                                        "TechnicalTarget":  "HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows\\Windows Search (AllowCloudSearch=0)",
+                                        "Source":  "MIT Raphire/Win11Debloat #1001",
+                                        "Panel":  "0",
+                                        "function":  "Invoke-KaanCrysisTweak",
+                                        "Type":  "Checkbox",
+                                        "Category":  "03__Derin AI, Reklam \u0026 Arayüz",
+                                        "registry":  [
+                                                         {
+                                                             "Path":  "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\Windows Search",
+                                                             "Name":  "AllowCloudSearch",
+                                                             "Type":  "DWord",
+                                                             "Value":  0,
+                                                             "OriginalValue":  "\u003cRemoveEntry\u003e"
+                                                         }
+                                                     ],
+                                        "Order":  "38"
+                                    },
+    "WPFTweaksHardenLlmnrMulticast":  {
+                                          "Content":  "LLMNR Çoklu Yayın Ad Çözümleme (Multicast Spoofing) Saldırı Yüzeyini Kapat",
+                                          "Description":  "Yerel ağda LLMNR kimlik bilgisi zehirleme saldırılarına açık olan DNS çoklu yayın çözümlemesini (EnableMulticast=0) grup ilkesiyle kapatır. Geliştirici araçlarını etkilemez; geri alınabilir.",
+                                          "Icon":  "🛡",
+                                          "Chip":  "hardening",
+                                          "Tags":  [
+                                                       "Security",
+                                                       "Hardening",
+                                                       "Network",
+                                                       "Reversible"
+                                                   ],
+                                          "Risk":  "safe",
+                                          "RiskLevel":  "Safe",
+                                          "RequiresReboot":  false,
+                                          "ImpactLabel":  "Ağ Güvenliği Sertleştirme",
+                                          "TechnicalTarget":  "HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows NT\\DNSClient (EnableMulticast=0)",
+                                          "Source":  "MIT HotCakeX/Harden-Windows-Security & CIS Benchmark",
+                                          "Panel":  "1",
+                                          "function":  "Invoke-KaanCrysisTweak",
+                                          "Type":  "Checkbox",
+                                          "Category":  "05__Saldırı Yüzeyi Sertleştirme",
+                                          "registry":  [
+                                                           {
+                                                               "Path":  "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows NT\\DNSClient",
+                                                               "Name":  "EnableMulticast",
+                                                               "Type":  "DWord",
+                                                               "Value":  0,
+                                                               "OriginalValue":  "\u003cRemoveEntry\u003e"
+                                                           }
+                                                       ],
+                                          "Order":  "39"
+                                      }
 }

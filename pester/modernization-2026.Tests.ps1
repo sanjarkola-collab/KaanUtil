@@ -222,10 +222,10 @@ Describe 'Invoke-WinutilThemeChange #AARRGGBB color companion support' {
 }
 
 Describe 'Sync-KaanProfile and Test-KaanProfileSync contracts' {
-    It 'tracks all 5 AST sync blocks, zero duplicate functions, and detects simulated drift' {
+    It 'tracks all 6 AST sync blocks, zero duplicate functions, and detects simulated drift' {
         $profilePath = Join-Path $script:repoRoot 'assets\KaanProfile.ps1'
         $text = [IO.File]::ReadAllText($profilePath, [Text.Encoding]::UTF8)
-        foreach ($blk in @('SYSTEM', 'TOOLS', 'SPEEDTEST', 'DNS', 'DIAGNOSTICS')) {
+        foreach ($blk in @('CORE', 'SYSTEM', 'TOOLS', 'SPEEDTEST', 'DNS', 'DIAGNOSTICS')) {
             $text | Should -Match ("# --- BEGIN ARSENIK-CLI SYNC: $blk ---")
             $text | Should -Match ("# --- END ARSENIK-CLI SYNC: $blk ---")
         }
@@ -368,6 +368,139 @@ Describe 'Round 3 CrapFixer/Sophia Tweaks, SystemDoctor RebootReasons/UWF & Sync
         } finally {
             Remove-Item -LiteralPath 'function:global:Get-ArsenikSpeedProfileCatalog' -ErrorAction SilentlyContinue
             Remove-Item -LiteralPath 'function:global:dosya-hash' -ErrorAction SilentlyContinue
+        }
+    }
+}
+
+Describe 'Phase 1 & 3 2026 Final Contracts (RAW:, Edge AI, Orders 37-39, Doctor Firmware, Synced CORE)' {
+    It 'round-trips RAW: bundled scripts containing line-start here-string terminators, sentinel text, and Turkish chars' {
+        $script:stagingOverride = Join-Path $TestDrive 'bin_raw'
+        $null = New-Item -ItemType Directory -Path $script:stagingOverride -Force
+        $sample = "# KaanUtil RAW test`r`n`$x = @'`r`nsatir1 <<KAAN_HS_AT>>`r`n'@`r`n  '@`r`nWrite-Output 'şğıöüçİĞÜŞÖÇ'`r`n"
+        $escaped = $sample.Replace('<<KAAN_HS_AT>>', '<<KAAN_HS_AT_ESC>>')
+        $escaped = [regex]::Replace($escaped, "(?m)^([ \t]*)'@", "`$1'<<KAAN_HS_AT>>")
+        $rawLiteral = 'RAW:' + $escaped
+        $emptyRoot = Join-Path $TestDrive 'empty_raw_root'
+        $null = New-Item -ItemType Directory -Path $emptyRoot -Force
+        $origSync = Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction Ignore
+        try {
+            Set-Variable -Name 'sync' -Scope Global -Value @{
+                KaanRoot            = $emptyRoot
+                DryRun              = $false
+                KaanEmbeddedScripts = @{ 'KaanProfile.ps1' = $rawLiteral }
+            }
+            $outPath = Resolve-KaanBundledScript -Name 'KaanProfile.ps1' -Root $emptyRoot
+            $outPath | Should -Not -BeNullOrEmpty
+            $decoded = [IO.File]::ReadAllText($outPath, [Text.Encoding]::UTF8)
+            if ($decoded.Length -gt 0 -and $decoded[0] -eq [char]0xFEFF) { $decoded = $decoded.Substring(1) }
+            $decoded | Should -Be $sample
+        } finally {
+            if ($null -ne $origSync) { Set-Variable -Name 'sync' -Scope Global -Value $origSync }
+            else { Remove-Variable -Name 'sync' -Scope Global -ErrorAction Ignore }
+        }
+    }
+
+    It 'includes the 3 Win11Debloat #1004 Edge AI policy keys in Get-KaanAiPolicyCatalog' {
+        . (Join-Path $script:repoRoot 'functions\private\Get-KaanAiPolicyCatalog.ps1')
+        $all = @(Get-KaanAiPolicyCatalog -Section 'All')
+        foreach ($name in @('CopilotCoworkToolActionsEnabled', 'RemixAvailability', 'BlueprintGWAAvailability')) {
+            @($all | Where-Object { $_.Name -eq $name -and $_.Value -eq 0 }).Count | Should -BeGreaterOrEqual 1 -Because "catalog must disable $name"
+        }
+    }
+
+    It 'defines Orders 37-39 and extended Order 34 with single-owner uniqueness across tweaks.json and kaantweaks.json' {
+        $kt = Get-Content -LiteralPath (Join-Path $script:repoRoot 'config\kaantweaks.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+        $tw = Get-Content -LiteralPath (Join-Path $script:repoRoot 'config\tweaks.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+
+        $edgeRegNames = @($kt.WPFTweaksCrapFixerEdgeHardening.registry | ForEach-Object { $_.Name })
+        $edgeRegNames | Should -Contain 'AddressBarTrendingSuggestEnabled'
+        $edgeRegNames | Should -Contain 'ShowPDFDefaultRecommendationsEnabled'
+
+        foreach ($key in @('WPFTweaksDisableOfficeCopilot', 'WPFTweaksDisableCloudSearch', 'WPFTweaksHardenLlmnrMulticast')) {
+            $entry = $kt.$key
+            $entry | Should -Not -BeNullOrEmpty -Because "$key must exist"
+            $entry.function | Should -Be 'Invoke-KaanCrysisTweak'
+            foreach ($reg in @($entry.registry)) {
+                $reg.Path | Should -Not -BeNullOrEmpty
+                $reg.Name | Should -Not -BeNullOrEmpty
+                $null -ne $reg.PSObject.Properties['OriginalValue'] | Should -BeTrue
+            }
+        }
+
+        $seen = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+        $dups = [System.Collections.Generic.List[string]]::new()
+        foreach ($cfg in @($tw, $kt)) {
+            foreach ($prop in $cfg.PSObject.Properties) {
+                if ($prop.Name.StartsWith('_', [StringComparison]::Ordinal)) { continue }
+                foreach ($reg in @($prop.Value.registry)) {
+                    if ($null -eq $reg -or [string]::IsNullOrWhiteSpace([string]$reg.Path) -or [string]::IsNullOrWhiteSpace([string]$reg.Name)) { continue }
+                    $k = (([string]$reg.Path).TrimEnd('\') + '|' + [string]$reg.Name).ToUpperInvariant()
+                    if (-not $seen.Add($k)) { $dups.Add("$($prop.Name):$k") }
+                }
+            }
+        }
+        $dups.Count | Should -Be 0 -Because ($dups -join '; ')
+    }
+
+    It 'evaluates Orders 37-39 cleanly via Get-KaanTweakCurrentState and Get-KaanTweakDiffPreview (read-only)' {
+        . (Join-Path $script:repoRoot 'functions\public\Get-KaanTweakCurrentState.ps1')
+        . (Join-Path $script:repoRoot 'functions\public\Get-KaanTweakDiffPreview.ps1')
+        $kt = Get-Content -LiteralPath (Join-Path $script:repoRoot 'config\kaantweaks.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+        $origSync = Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction Ignore
+        try {
+            Set-Variable -Name 'sync' -Scope Global -Value @{ configs = @{ tweaks = $kt } }
+            foreach ($k in @('WPFTweaksDisableOfficeCopilot', 'WPFTweaksDisableCloudSearch', 'WPFTweaksHardenLlmnrMulticast')) {
+                $st = Get-KaanTweakCurrentState -TweakEntry $kt.$k -TweakKey $k -SkipSlowCim
+                @('Applied', 'NotApplied', 'Blocked', 'Unknown') | Should -Contain $st
+            }
+            $prev = Get-KaanTweakDiffPreview -TweakKeys @('WPFTweaksDisableOfficeCopilot', 'WPFTweaksDisableCloudSearch', 'WPFTweaksHardenLlmnrMulticast')
+            @($prev.Items).Count | Should -Be 3
+        } finally {
+            if ($null -ne $origSync) { Set-Variable -Name 'sync' -Scope Global -Value $origSync }
+            else { Remove-Variable -Name 'sync' -Scope Global -ErrorAction Ignore }
+        }
+    }
+
+    It 'exposes FirmwareMode and SecureBootEnabled in Invoke-KaanSystemDoctor -DryRun' {
+        function winmgmt {
+            param([Parameter(ValueFromRemainingArguments = $true)]$Rest)
+            $null = $Rest
+            Set-Variable -Name 'LASTEXITCODE' -Scope Global -Value 0
+            return 'WMI repository is consistent'
+        }
+        Mock Get-Service { [pscustomobject]@{ Status = 'Running'; StartType = 'Automatic' } }
+        function Get-PhysicalDisk {
+            [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidOverwritingBuiltInCmdlets', '', Justification = 'Pester 5.8 Mock fails on Storage CDXML PhysicalDiskUsage type in WinPS 5.1.')]
+            param()
+            @()
+        }
+        $rep = Invoke-KaanSystemDoctor -DryRun
+        $null -ne $rep.PSObject.Properties['FirmwareMode'] | Should -BeTrue
+        $null -ne $rep.PSObject.Properties['SecureBootEnabled'] | Should -BeTrue
+        @('UEFI', 'Legacy', 'Unknown') | Should -Contain $rep.FirmwareMode
+    }
+
+    It 'executes synced Get-ArsenikGitBranch and prompt with OSC 9;9 under StrictMode Latest' {
+        $profilePath = Join-Path $script:repoRoot 'assets\KaanProfile.ps1'
+        $ast = [System.Management.Automation.Language.Parser]::ParseFile($profilePath, [ref]$null, [ref]$null)
+        foreach ($fn in @('Get-ArsenikGitBranch', 'prompt', 'mkcd', 'tree', 'view', 'fz', 'ep', 'guncelle', 'wau', 'Get-ArsenikSpeedComparison', 'Export-ArsenikSpeedReport')) {
+            $def = $ast.Find({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq "global:$fn" }, $true)
+            $def | Should -Not -BeNullOrEmpty -Because "global:$fn must be synced in KaanProfile.ps1"
+        }
+        $gbDef = $ast.Find({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'global:Get-ArsenikGitBranch' }, $true)
+        $prDef = $ast.Find({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'global:prompt' }, $true)
+        . ([scriptblock]::Create($gbDef.Extent.Text))
+        . ([scriptblock]::Create($prDef.Extent.Text))
+        $origWt = $env:WT_SESSION
+        try {
+            $env:WT_SESSION = 'test-wt-session'
+            Set-StrictMode -Version Latest
+            $out = prompt
+            $out | Should -Not -BeNullOrEmpty
+        } finally {
+            if ($null -ne $origWt) { $env:WT_SESSION = $origWt } else { Remove-Item Env:\WT_SESSION -ErrorAction SilentlyContinue }
+            Remove-Item -LiteralPath 'function:global:Get-ArsenikGitBranch' -ErrorAction SilentlyContinue
+            Remove-Item -LiteralPath 'function:global:prompt' -ErrorAction SilentlyContinue
         }
     }
 }

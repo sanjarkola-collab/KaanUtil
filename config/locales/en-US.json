@@ -84,5 +84,58 @@
       "browsers": "Recommended Fast Browsers (Brave, Chrome, Opera GX)",
       "tools": "Developer and System Power Tools"
     }
+  },
+  "dialogs": {
+    "ApplyTitle": "Apply Settings",
+    "ApplyMessage": "Applying {0} selected setting(s). An automatic state backup is saved first. Continue?",
+    "UndoTitle": "Undo Settings",
+    "UndoMessage": "Reverting {0} selected setting(s) to their original backup. Continue?",
+    "RestoreBackupTitle": "Restore Backup",
+    "RestoreBackupMessage": "Restoring the latest verified state backup. Continue?",
+    "UpdatesDisableTitle": "Disable Windows Update?",
+    "UpdatesDisableMessage": "Update services and tasks will be stopped; security updates pause until defaults are restored.",
+    "ResetNetworkTitle": "Reset Network Stack",
+    "ResetNetworkMessage": "Winsock, TCP/IP, and DNS cache will be reset; a restart may be required.",
+    "SystemDoctorTitle": "System Doctor Repair",
+    "SystemDoctorMessage": "WMI, DISM, SFC, and update cache will be checked and repaired safely.",
+    "ExitBusyTitle": "Operation In Progress",
+    "ExitBusyMessage": "A background operation is still running. Do you want to close anyway?"
+  },
+  "warnings": {
+    "AdminRequired": "Administrator privileges are required for this action.",
+    "OfflineModeActive": "Offline mode is active; network-dependent sources were skipped.",
+    "DryRunPreviewOnly": "Preview (-DryRun) mode is active; no system changes were made.",
+    "RebootRequired": "Restart your computer to finish applying changes.",
+    "UwfProtected": "Unified Write Filter (UWF) is active; changes may be lost on reboot.",
+    "BackupWriteFailed": "Action aborted for safety because the backup file could not be written.",
+    "PartialCleanup": "Some locked files could not be removed; retry after restarting."
+  },
+  "status": {
+    "ScanRunning": "Running live system scan...",
+    "ScanComplete": "Scan complete ({0} items).",
+    "BackupSaved": "State backup saved: {0}",
+    "UndoComplete": "Undo completed successfully.",
+    "SyncOk": "Profile sync verified (0 drift).",
+    "SyncDrift": "Profile sync drift detected.",
+    "ThemeChanged": "Theme changed: {0}",
+    "LanguageChanged": "UI language changed: {0}"
+  },
+  "filters": {
+    "RiskAll": "All",
+    "RiskSafe": "Safe",
+    "RiskModerate": "Moderate",
+    "RiskAdvanced": "Advanced",
+    "HideApplied": "Hide Applied",
+    "ShowOnlySelected": "Selected Only",
+    "CategoryAll": "All Categories",
+    "SearchNoResults": "No matching results found."
+  },
+  "shortcuts": {
+    "HelpF1": "F1 — Shortcuts and usage guide",
+    "SearchCtrlF": "Ctrl+F / Ctrl+K — Global search bar",
+    "ThemeToggleCtrlShiftT": "Ctrl+Shift+T — Switch theme",
+    "RefreshF5": "F5 — Refresh live status",
+    "DryRunToggle": "Toggle preview (-DryRun) mode",
+    "ClearSelection": "Esc — Clear search or selection"
   }
 }
