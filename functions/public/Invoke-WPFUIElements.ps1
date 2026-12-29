@@ -70,72 +70,15 @@
         $targetGrid.ColumnDefinitions.Add($colDef) | Out-Null
     }
 
-    # Convert PSCustomObject to Hashtable. A key starting with '_' is metadata (for example a
-    # config's _meta block), not an entry: drawn, it became an empty checkbox named "_meta".
-    $configHashtable = @{}
-    foreach ($configProperty in $configVariable.PSObject.Properties) {
-        if ($configProperty.Name.StartsWith('_', [System.StringComparison]::Ordinal)) {
-            continue
-        }
-        $configHashtable[$configProperty.Name] = $configProperty.Value
+    # Convert PSCustomObject to Hashtable (skipping '_' metadata keys) and organize by panel/category.
+    if (-not (Get-Command -Name 'ConvertTo-KaanUiOrganizedData' -CommandType Function -ErrorAction SilentlyContinue) -and $PSScriptRoot) {
+        $uiHelperPath = Join-Path (Split-Path -Parent $PSScriptRoot) 'private\Build-KaanUiElementHelpers.ps1'
+        if (Test-Path -LiteralPath $uiHelperPath -PathType Leaf) { . $uiHelperPath }
     }
-
+    $orgResult = ConvertTo-KaanUiOrganizedData -ConfigObject $configVariable
+    $configHashtable = $orgResult.ConfigHashtable
+    $organizedData = $orgResult.OrganizedData
     $radioButtonGroups = @{}
-
-    $organizedData = @{}
-    # Iterate through JSON data and organize by panel and category
-    foreach ($entry in $configHashtable.Keys) {
-        $entryInfo = $configHashtable[$entry]
-
-        # Create an object for the application
-        $entryObject = [PSCustomObject]@{
-            Name              = $entry
-            Category          = if ($entryInfo.Category) { $entryInfo.Category } elseif ($entryInfo.category) { $entryInfo.category } else { "General" }
-            Content           = $entryInfo.Content
-            Panel             = if ($entryInfo.Panel) { [string]$entryInfo.Panel } elseif ($entryInfo.panel) { [string]$entryInfo.panel } else { "0" }
-            Link              = if ($entryInfo.link) { $entryInfo.link } else { $entryInfo.Link }
-            Description       = if ($entryInfo.description) { $entryInfo.description } else { $entryInfo.Description }
-            Type              = if ($entryInfo.type) { $entryInfo.type } else { $entryInfo.Type }
-            ComboItems        = $entryInfo.ComboItems
-            ComboDescriptions = $entryInfo.ComboDescriptions
-            Registry          = $entryInfo.registry
-            Service           = $entryInfo.service
-            Checked           = $entryInfo.Checked
-            Order             = $entryInfo.Order
-            ButtonWidth       = $entryInfo.ButtonWidth
-            GroupName         = $entryInfo.GroupName  # Added for RadioButton groupings
-            MinBuild          = $entryInfo.MinBuild
-            MaxBuild          = $entryInfo.MaxBuild
-            SupportedEditions = $entryInfo.SupportedEditions
-            ExcludedEditions  = $entryInfo.ExcludedEditions
-            RequiredChassis   = $entryInfo.RequiredChassis
-            RequiredCpuVendors = $entryInfo.RequiredCpuVendors
-            RequiredGpuVendors = $entryInfo.RequiredGpuVendors
-            ExcludedCpuTraits = $entryInfo.ExcludedCpuTraits
-            MaxRamGB          = $entryInfo.MaxRamGB
-            RequiresS3        = $entryInfo.RequiresS3
-            RequiresS0        = $entryInfo.RequiresS0
-            Risk              = $entryInfo.Risk
-            RiskLevel         = if ($entryInfo.RiskLevel) { $entryInfo.RiskLevel } else { $entryInfo.Risk }
-            RequiresReboot    = $entryInfo.RequiresReboot
-            ImpactLabel       = $entryInfo.ImpactLabel
-            TechnicalTarget   = $entryInfo.TechnicalTarget
-            Reversible        = $entryInfo.Reversible
-            Protected         = $entryInfo.Protected
-        }
-
-        if (-not $organizedData.ContainsKey($entryObject.Panel)) {
-            $organizedData[$entryObject.Panel] = @{}
-        }
-
-        if (-not $organizedData[$entryObject.Panel].ContainsKey($entryObject.Category)) {
-            $organizedData[$entryObject.Panel][$entryObject.Category] = [System.Collections.Generic.List[object]]::new()
-        }
-
-        # Store application data in a List under the category (avoids O(n^2) array copies)
-        [void]$organizedData[$entryObject.Panel][$entryObject.Category].Add($entryObject)
-
-    }
 
     # Compact horizontal 2-row Fluent toolbar for the Install tab (replaces vertical double-sidebar)
     if ($targetGridName -eq "appscategory") {
@@ -472,18 +415,9 @@
             # the config's Order when asked to, and then alphabetically by Content
             $useSortByOrder = [bool]$SortByOrder
             $entries = $organizedData[$panelKey][$category] | Sort-Object @{Expression = {
-                switch ($_.Type) {
-                    'Button' { 1 }
-                    'Combobox' { 2 }
-                    'Note' { 3 }
-                    default { 0 }
-                }
+                (Get-KaanUiEntrySortTuple -Entry $_ -SortByOrder:$useSortByOrder).TypeRank
             }}, @{Expression = {
-                $entryOrder = 0
-                if ($useSortByOrder -and -not [int]::TryParse([string]$_.Order, [System.Globalization.NumberStyles]::Integer, [System.Globalization.CultureInfo]::InvariantCulture, [ref]$entryOrder)) {
-                    $entryOrder = 9999
-                }
-                $entryOrder
+                (Get-KaanUiEntrySortTuple -Entry $_ -SortByOrder:$useSortByOrder).Order
             }}, Content
             foreach ($entryInfo in $entries) {
 

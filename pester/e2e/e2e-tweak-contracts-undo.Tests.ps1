@@ -915,7 +915,7 @@ Describe 'E2E F6 & F7: Compatibility Gate, Catalog Contracts, Scan-First Probe &
             [int](Get-ItemProperty -LiteralPath $regRoot -Name 'RootTest').RootTest | Should -Be 1
 
             $unifiedConsumers = @(
-                'functions\private\Save-KaanTweakBackup.ps1',
+                'functions\private\ConvertTo-KaanRegExportContent.ps1',
                 'functions\public\Invoke-WPFRestoreTweakBackup.ps1',
                 'functions\private\Invoke-WinUtilTweaks.ps1',
                 'functions\public\Invoke-KaanCrysisTweak.ps1'

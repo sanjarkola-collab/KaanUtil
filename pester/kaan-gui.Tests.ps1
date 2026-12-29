@@ -15,6 +15,7 @@ BeforeAll {
     $script:rendererPath = Join-Path $script:repoRoot "functions\public\Invoke-WPFUIElements.ps1"
     $script:rendererText = @(
         [IO.File]::ReadAllText($script:rendererPath, [Text.Encoding]::UTF8),
+        [IO.File]::ReadAllText((Join-Path $script:repoRoot "functions\private\Build-KaanUiElementHelpers.ps1"), [Text.Encoding]::UTF8),
         [IO.File]::ReadAllText((Join-Path $script:repoRoot "functions\private\Get-KaanCrysisEntryState.ps1"), [Text.Encoding]::UTF8),
         [IO.File]::ReadAllText((Join-Path $script:repoRoot "functions\private\Initialize-WPFCrysisTab.ps1"), [Text.Encoding]::UTF8)
     ) -join "`r`n"

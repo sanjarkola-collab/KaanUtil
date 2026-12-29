@@ -1,383 +1,8 @@
-﻿function ConvertTo-KaanPolicyKey {
-    <#
-    .SYNOPSIS
-        One key for a registry value however its path is spelled (HKLM:\, Registry::, PSPath).
-    #>
-    param([string]$Path, [string]$Name)
-
-    $p = [string]$Path -replace '^Microsoft\.PowerShell\.Core\\Registry::', '' -replace '^Registry::', ''
-    $p = $p -replace '^HKEY_LOCAL_MACHINE\\', 'HKLM:\' -replace '^HKEY_CURRENT_USER\\', 'HKCU:\'
-    return ("{0}|{1}" -f $p.TrimEnd('\'), $Name).ToUpperInvariant()
+﻿if ($PSScriptRoot -and [string]::Equals((Split-Path -Leaf $PSScriptRoot), 'public', [System.StringComparison]::OrdinalIgnoreCase)) {
+    $plPath = Join-Path (Split-Path -Parent $PSScriptRoot) 'private\Invoke-KaanPolicyLedger.ps1'
+    if (Test-Path -LiteralPath $plPath -PathType Leaf) { . $plPath }
 }
 
-function Get-KaanPolicyLedger {
-    <#
-    .SYNOPSIS
-        Every value another live policy bundle backup records: key -> Bundle, Previous.
-    .DESCRIPTION
-        Several bundles write the same values: TurnOffWindowsCopilot (Copilot, RecallShield,
-        AiDebloat), DisableClickToDo, SystemResponsiveness and Win32PrioritySeparation (the MMCSS
-        and priority bundles). Each backup is first-wins for its own bundle only, so the second
-        bundle applied recorded the first one's tweak as its original, and undoing them in the
-        order they were applied wrote the tweak back. The oldest record of a value is its original.
-
-        Only trusted backups in the hardened root count; a retired one (.restored) does not. Age is
-        the timestamp in the file name: a backup rewritten later (a value appended, an original
-        handed over) keeps its place.
-    .OUTPUTS
-        [hashtable] keyed by ConvertTo-KaanPolicyKey: Bundle, Previous, Stamp, File
-    #>
-    param(
-        [Parameter(Mandatory)][string]$ExcludeBundle,
-        [string]$Component = "Policy"
-    )
-
-    $ledger = @{}
-    try {
-        $root = Get-KaanBackupRoot
-        if ([string]::IsNullOrWhiteSpace($root) -or -not (Test-Path -LiteralPath $root -PathType Container)) { return $ledger }
-        if ([bool]((Get-Item -LiteralPath $root -Force -ErrorAction Stop).Attributes -band [System.IO.FileAttributes]::ReparsePoint)) { return $ledger }
-
-        $files = foreach ($file in @(Get-ChildItem -LiteralPath $root -Filter 'Policy_*.json' -File -ErrorAction SilentlyContinue)) {
-            $match = [regex]::Match($file.Name, '^Policy_(?<name>.+)_(?<stamp>\d{8}_\d{6})\.json$')
-            if (-not $match.Success -or [string]::Equals($match.Groups['name'].Value, $ExcludeBundle, [StringComparison]::OrdinalIgnoreCase)) { continue }
-            [pscustomobject]@{ File = $file; Bundle = $match.Groups['name'].Value; Stamp = $match.Groups['stamp'].Value }
-        }
-        foreach ($candidate in @($files | Sort-Object Stamp, { $_.File.LastWriteTimeUtc })) {
-            if (-not (Test-KaanTrustedStateFile -Path $candidate.File.FullName)) { continue }
-            try {
-                $parsed = Get-Content -LiteralPath $candidate.File.FullName -Raw -Encoding UTF8 | ConvertFrom-Json -ErrorAction Stop
-            } catch {
-                continue
-            }
-            foreach ($entry in @($parsed)) {
-                if ($null -eq $entry -or [string]::IsNullOrWhiteSpace([string]$entry.Name)) { continue }
-                $key = ConvertTo-KaanPolicyKey -Path $entry.Path -Name $entry.Name
-                if (-not $ledger.ContainsKey($key)) {
-                    $ledger[$key] = [pscustomobject]@{ Bundle = $candidate.Bundle; Previous = $entry.Previous; Stamp = $candidate.Stamp; File = $candidate.File }
-                }
-            }
-        }
-    } catch {
-        Write-KaanUiLog -Level "WARN" -Component $Component -Message "Diger demetlerin yedekleri okunamadi; ortak degerler bu demetin kendi kaydiyla islenecek: $($_.Exception.Message)"
-    }
-    return $ledger
-}
-
-function Set-KaanPolicyBundle {
-    <#
-    .SYNOPSIS
-        Bir kayit defteri degeri demetini, ONCEKI DURUMU YEDEKLEYEREK uygular.
-    .DESCRIPTION
-        %100 Durumsal Geri Alma icin ortak altyapi. Her demet
-        C:\ProgramData\KaanToolbox\backups\Policy_<Ad>_<zaman>.json altina
-        ONCEKI degerleriyle yazilir; deger hic yoksa '__ABSENT__' isaretlenir,
-        boylece geri alma sifira degil GERCEK ORIJINAL duruma doner.
-    .PARAMETER Values
-        @{ Path=...; Name=...; Type=...; Value=... } nesnelerinden olusan dizi.
-    #>
-    [CmdletBinding(SupportsShouldProcess = $true)]
-    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseOutputTypeCorrectly', '', Justification = 'Return type includes dynamic/nullable/composite PowerShell values.')]
-    param(
-        [Parameter(Mandatory = $true)][string]$BundleName,
-        [Parameter(Mandatory = $true)][object[]]$Values,
-        [string]$Component = "Policy",
-        [switch]$DryRun
-    )
-
-    $isDryRun = $DryRun -or ($null -ne $sync -and $sync.DryRun -eq $true)
-    if (-not $isDryRun -and -not $PSCmdlet.ShouldProcess($BundleName, "Kayit defteri politika demetini uygula")) {
-        return $false
-    }
-    $snapshot  = New-Object System.Collections.Generic.List[object]
-    # Values another live bundle already backed up: their true original is in that backup
-    $ledger = if ($isDryRun) { @{} } else { Get-KaanPolicyLedger -ExcludeBundle $BundleName -Component $Component }
-
-    foreach ($item in $Values) {
-        $existing = '__ABSENT__'
-        try {
-            if (Test-Path -LiteralPath $item.Path) {
-                $prop = Get-ItemProperty -LiteralPath $item.Path -Name $item.Name -ErrorAction SilentlyContinue
-                if ($null -ne $prop -and $null -ne $prop.$($item.Name)) { $existing = $prop.$($item.Name) }
-            }
-        } catch {
-            Write-KaanUiLog -Level "DEBUG" -Component $Component -Message "Onceki deger okunamadi ($($item.Path)\$($item.Name)): $($_.Exception.Message)"
-        }
-        # The value read now may be another bundle's tweak (TurnOffWindowsCopilot after Copilot,
-        # SystemResponsiveness after the gaming MMCSS bundle); recorded as the original, undo would
-        # write the tweak back
-        $owner = $ledger[(ConvertTo-KaanPolicyKey -Path $item.Path -Name $item.Name)]
-        if ($null -ne $owner) {
-            $existing = $owner.Previous
-            Write-KaanUiLog -Level "INFO" -Component $Component -Message "$($item.Path)\$($item.Name): gercek orijinal '$($owner.Bundle)' demetinin yedeginden alindi."
-        }
-        $snapshot.Add([pscustomobject]@{
-            Path = $item.Path; Name = $item.Name; Type = $item.Type; Previous = $existing
-        })
-    }
-
-    if ($isDryRun) {
-        Write-KaanUiLog -Level "INFO" -Component $Component -Message "[DryRun] $BundleName -> $($Values.Count) kayit defteri degeri yazilacak, onceki durum yedeklenecek."
-        foreach ($item in $Values) {
-            Write-KaanUiLog -Level "INFO" -Component $Component -Message ("[DryRun]   {0}\{1} = {2}" -f $item.Path, $item.Name, $item.Value)
-        }
-        return $true
-    }
-
-    try {
-        # KRITIK: Ayni demet IKINCI kez uygulanirsa, o anda okunan
-        # "onceki" degerler ARTIK BIZIM YAZDIGIMIZ degerlerdir. Yeni bir yedek
-        # yazmak, gercek Windows orijinalini iceren ilk yedegin uzerine daha
-        # yeni bir dosya koyar; Restore en yeniyi sectigi icin geri alma
-        # DEGISTIRILMIS degeri yukler ve sessizce NO-OP'a doner.
-        # Bu yuzden: ilk yedek KAZANIR, sonraki uygulamalar yedegi tazelemez.
-        # Yedek yonetici haklariyla geri yuklenir: yalniz sertlestirilmis kokte yazilir ve
-        # sahibi guvenilir olani okunur (Get-KaanTrustedBackupFile / Save-KaanTrustedBackupFile).
-        $existingBackup = Get-KaanTrustedBackupFile -Filter ("Policy_{0}_*.json" -f $BundleName) -Component $Component
-
-        if ($existingBackup) {
-            # Kayitli degerlere dokunulmaz; ama bu uygulamada ilk kez yazilan bir deger (orn. yeni
-            # bir adaptorun arayuz GUID'i) yedege eklenir, yoksa yazilir ama hic geri alinmazdi.
-            $parsed = Get-Content -LiteralPath $existingBackup.FullName -Raw -Encoding UTF8 | ConvertFrom-Json -ErrorAction Stop
-            $saved = @($parsed | Where-Object { $null -ne $_ })
-            $savedKeys = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
-            foreach ($entry in $saved) { [void]$savedKeys.Add(("{0}|{1}" -f $entry.Path, $entry.Name)) }
-            $missing = @($snapshot | Where-Object { -not $savedKeys.Contains(("{0}|{1}" -f $_.Path, $_.Name)) })
-            if ($missing.Count -gt 0) {
-                $backupPath = Save-KaanTrustedBackupFile -Name $existingBackup.Name -Content (ConvertTo-Json -InputObject @($saved + $missing) -Depth 4) -Replaces $existingBackup -Component $Component
-                Write-KaanUiLog -Level "INFO" -Component $Component -Message "Orijinal durum yedegi korunuyor; ilk kez yazilan $($missing.Count) deger eklendi: $backupPath"
-            } else {
-                Write-KaanUiLog -Level "INFO" -Component $Component -Message "Orijinal durum yedegi korunuyor: $($existingBackup.Name)"
-            }
-        } else {
-            $backupName = "Policy_{0}_{1}.json" -f $BundleName, (Get-Date -Format 'yyyyMMdd_HHmmss')
-            $backupPath = Save-KaanTrustedBackupFile -Name $backupName -Content (ConvertTo-Json -InputObject $snapshot.ToArray() -Depth 4) -Component $Component
-            Write-KaanUiLog -Level "INFO" -Component $Component -Message "Onceki durum yedeklendi: $backupPath"
-        }
-    } catch {
-        Write-KaanUiLog -Level "ERROR" -Component $Component -Message "Yedek alinamadi, degisiklik IPTAL edildi: $($_.Exception.Message)"
-        return $false
-    }
-
-    $failed = 0
-    foreach ($item in $Values) {
-        $result = Set-KaanRegistry -Path $item.Path -Name $item.Name -Type $item.Type -Value $item.Value -DryRun:$false
-        if (-not $result) { $failed++ }
-    }
-
-    if ($failed -gt 0) {
-        Write-KaanUiLog -Level "ERROR" -Component $Component -Message ("{0}: {1} deger yazilamadi ({2} denendi)." -f $BundleName, $failed, $Values.Count)
-        return $false
-    }
-    Write-KaanUiLog -Level "SUCCESS" -Component $Component -Message "$BundleName uygulandi ($($Values.Count) deger)."
-    return $true
-}
-
-
-function Restore-KaanPolicyBundle {
-    <#
-    .SYNOPSIS
-        Set-KaanPolicyBundle ile alinan en son yedegi geri yukler.
-    .DESCRIPTION
-        Deger degisiklikten once YOKSA ('__ABSENT__') tamamen SILINIR - sifira
-        cekilmez. Yedek bulunamazsa saglanan varsayilanlara doner.
-
-        Yedek yonetici haklariyla geri yazilir. Yalniz demetin kendi tanimindaki (-Values ve
-        -Defaults) Path|Name ciftleri, tanimdaki Type ile geri yuklenir; tanimda olmayan kayit
-        atlanir. Tanim verilmezse yalniz sertlestirilmis kokteki yedek kullanilir: eski
-        %LocalAppData% konumundaki dosyanin icerigini standart kullanici degistirebilir.
-    .PARAMETER Values
-        Demetin deger listesi (Set-KaanPolicyBundle'a verilen). Path yerine PathPattern (duzenli
-        ifade) tasiyan bir oge, adaptor/aygit basina degisen anahtarlari tanimlar.
-    #>
-    [CmdletBinding()]
-    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseOutputTypeCorrectly', '', Justification = 'Return type includes dynamic/nullable/composite PowerShell values.')]
-    param(
-        [Parameter(Mandatory = $true)][string]$BundleName,
-        [object[]]$Values,
-        [object[]]$Defaults,
-        [string]$Component = "Policy",
-        [switch]$DryRun
-    )
-
-    $isDryRun = $DryRun -or ($null -ne $sync -and $sync.DryRun -eq $true)
-
-    # EN ESKI yedek = gercek orijinal. Uygulama tarafi "ilk yedek kazanir"
-    # kuralini uyguladigi icin normalde tek dosya olur; ancak bir geri yukleme
-    # sonrasi yeni bir uygulama yapilirsa IKI dosya bulunur ve '-Descending'
-    # o durumda BIZIM YAZDIGIMIZ durumu geri yukleyip sessizce NO-OP olurdu.
-    # Sahibi guvenilmeyen (standart kullanicinin biraktigi) dosya secilmez.
-    $backup = Get-KaanTrustedBackupFile -Filter ("Policy_{0}_*.json" -f $BundleName) -Component $Component
-
-    if ($isDryRun) {
-        $src = if ($backup) { $backup.Name } else { "varsayilan degerler" }
-        Write-KaanUiLog -Level "INFO" -Component $Component -Message "[DryRun] $BundleName geri alinacak (kaynak: $src)."
-        return $true
-    }
-
-    $entries = @()
-    if ($backup) {
-        try {
-            # Windows PowerShell 5.1'de ConvertFrom-Json bir JSON dizisini TEK nesne
-            # olarak yayar; @(... | ConvertFrom-Json) tek elemanli bir dizi olur ve
-            # birden cok degerli her demetin geri alinmasi basarisiz olurdu.
-            # Once degiskene atamak diziyi 5.1 ve 7'de ayni sekilde acar.
-            $parsed = Get-Content -LiteralPath $backup.FullName -Raw -Encoding UTF8 | ConvertFrom-Json
-            $entries = @($parsed)
-            Write-KaanUiLog -Level "INFO" -Component $Component -Message "Yedekten geri yukleniyor: $($backup.Name)"
-        } catch {
-            Write-KaanUiLog -Level "WARN" -Component $Component -Message "Yedek okunamadi ($($_.Exception.Message)); varsayilanlara donulecek."
-        }
-
-        $definition = @(@($Values) + @($Defaults) | Where-Object { $null -ne $_ })
-        if ($definition.Count -gt 0) {
-            # 'Registry::HKEY_LOCAL_MACHINE\...' (PSPath) ile 'HKLM:\...' ayni anahtardir
-            $normalize = {
-                param([string]$Path)
-                $p = [string]$Path -replace '^Microsoft\.PowerShell\.Core\\Registry::', '' -replace '^Registry::', ''
-                $p = $p -replace '^HKEY_LOCAL_MACHINE\\', 'HKLM:\' -replace '^HKEY_CURRENT_USER\\', 'HKCU:\'
-                $p.TrimEnd('\')
-            }
-            $kept = New-Object System.Collections.Generic.List[object]
-            foreach ($entry in $entries) {
-                $entryPath = & $normalize ([string]$entry.Path)
-                $match = $null
-                foreach ($allowed in $definition) {
-                    if (-not [string]::Equals([string]$allowed.Name, [string]$entry.Name, [StringComparison]::OrdinalIgnoreCase)) { continue }
-                    $pattern = if ($allowed -is [hashtable]) { $allowed['PathPattern'] } elseif ($allowed.PSObject.Properties['PathPattern']) { $allowed.PathPattern } else { $null }
-                    $isMatch = if (-not [string]::IsNullOrWhiteSpace([string]$pattern)) {
-                        [regex]::IsMatch($entryPath, [string]$pattern, 'IgnoreCase, CultureInvariant')
-                    } else {
-                        [string]::Equals($entryPath, (& $normalize ([string]$allowed.Path)), [StringComparison]::OrdinalIgnoreCase)
-                    }
-                    if ($isMatch) { $match = $allowed; break }
-                }
-                if ($null -eq $match) {
-                    Write-KaanUiLog -Level "WARN" -Component $Component -Message "Demet taniminda olmayan yedek kaydi atlandi: $($entry.Path)\$($entry.Name)"
-                    continue
-                }
-                $kept.Add([pscustomobject]@{ Path = [string]$entry.Path; Name = [string]$entry.Name; Type = [string]$match.Type; Previous = $entry.Previous })
-            }
-            $entries = $kept.ToArray()
-        } elseif ($entries.Count -gt 0) {
-            $hardenedRoot = [System.IO.Path]::GetFullPath((Get-KaanBackupRoot)).TrimEnd('\')
-            if (-not [string]::Equals($backup.DirectoryName.TrimEnd('\'), $hardenedRoot, [StringComparison]::OrdinalIgnoreCase)) {
-                Write-KaanUiLog -Level "ERROR" -Component $Component -Message "$BundleName icin demet tanimi yok ve yedek standart kullanicinin yazabildigi eski konumda ($($backup.FullName)); guvenlik icin geri yuklenmedi, hicbir sey degistirilmedi."
-                return $false
-            }
-        }
-    }
-    if ($entries.Count -eq 0) {
-        if (-not $Defaults) {
-            Write-KaanUiLog -Level "ERROR" -Component $Component -Message "$BundleName icin ne yedek ne varsayilan var; geri alma yapilamadi."
-            return $false
-        }
-        $entries = $Defaults | ForEach-Object { [pscustomobject]@{ Path = $_.Path; Name = $_.Name; Type = $_.Type; Previous = $_.Value } }
-        Write-KaanUiLog -Level "INFO" -Component $Component -Message "Yedek yok; Windows varsayilanlarina donuluyor."
-    }
-
-    # A value another applied bundle still writes stays as it is: restoring it here undid that
-    # bundle (Copilot undo switching RecallShield's TurnOffWindowsCopilot back off). That bundle's
-    # backup carries the original on; when ours is the older record it gets our original, since a
-    # backup taken before the ledger recorded our tweak as its original.
-    $ledger = Get-KaanPolicyLedger -ExcludeBundle $BundleName -Component $Component
-    $ownStamp = if ($backup) { [regex]::Match($backup.Name, '_(\d{8}_\d{6})\.json$').Groups[1].Value } else { '' }
-    $handover = @{}
-    $failed = 0
-    foreach ($entry in $entries) {
-        $owner = $ledger[(ConvertTo-KaanPolicyKey -Path $entry.Path -Name $entry.Name)]
-        if ($null -ne $owner) {
-            if ($ownStamp -and [string]::CompareOrdinal($ownStamp, $owner.Stamp) -lt 0) {
-                if (-not $handover.ContainsKey($owner.File.FullName)) { $handover[$owner.File.FullName] = @{ File = $owner.File; Values = @{} } }
-                $handover[$owner.File.FullName].Values[(ConvertTo-KaanPolicyKey -Path $entry.Path -Name $entry.Name)] = $entry.Previous
-            }
-            Write-KaanUiLog -Level "INFO" -Component $Component -Message "$($entry.Path)\$($entry.Name): '$($owner.Bundle)' hala uygulanmis; deger onun geri alinmasina birakildi."
-            continue
-        }
-        try {
-            if ([string]$entry.Previous -eq '__ABSENT__') {
-                # Deger degisiklikten once YOKTU -> sifirlamak degil SILMEK dogru. Yalniz varsa silinir,
-                # ve silinemezse basarisiz sayilir: SilentlyContinue ile yedek '.restored' olup
-                # deger yerinde kaliyordu.
-                if ([System.Management.Automation.WildcardPattern]::ContainsWildcardCharacters([string]$entry.Name)) {
-                    # '*' gibi bir ad Get-/Remove-ItemProperty icin jokerdir: anahtardaki TUM degerleri
-                    # silerdi (ModuleLogging\ModuleNames). Yalniz bu deger, adi aynen alinarak silinir.
-                    Remove-KaanRegistryValueLiteral -Path $entry.Path -Name $entry.Name
-                    continue
-                }
-                $present = (Test-Path -LiteralPath $entry.Path) -and
-                    $null -ne (Get-ItemProperty -LiteralPath $entry.Path -Name $entry.Name -ErrorAction SilentlyContinue)
-                if ($present) {
-                    Remove-ItemProperty -LiteralPath $entry.Path -Name $entry.Name -Force -ErrorAction Stop
-                }
-            } else {
-                $result = Set-KaanRegistry -Path $entry.Path -Name $entry.Name -Type $entry.Type -Value $entry.Previous -DryRun:$false
-                if (-not $result) { $failed++ }
-            }
-        } catch {
-            $failed++
-            Write-KaanUiLog -Level "ERROR" -Component $Component -Message "Geri alinamadi ($($entry.Path)\$($entry.Name)): $($_.Exception.Message)"
-        }
-    }
-
-    # Handed over before our backup is retired: if the write fails, ours keeps the original
-    foreach ($target in $handover.Values) {
-        try {
-            $parsedTarget = Get-Content -LiteralPath $target.File.FullName -Raw -Encoding UTF8 | ConvertFrom-Json -ErrorAction Stop
-            $targetEntries = @($parsedTarget | Where-Object { $null -ne $_ })
-            foreach ($targetEntry in $targetEntries) {
-                $targetKey = ConvertTo-KaanPolicyKey -Path $targetEntry.Path -Name $targetEntry.Name
-                if ($target.Values.ContainsKey($targetKey)) { $targetEntry.Previous = $target.Values[$targetKey] }
-            }
-            [void](Save-KaanTrustedBackupFile -Name $target.File.Name -Content (ConvertTo-Json -InputObject $targetEntries -Depth 4) -Component $Component)
-            Write-KaanUiLog -Level "INFO" -Component $Component -Message "$($target.Values.Count) degerin orijinali $($target.File.Name) yedegine devredildi."
-        } catch {
-            $failed++
-            Write-KaanUiLog -Level "ERROR" -Component $Component -Message "Orijinal deger $($target.File.Name) yedegine devredilemedi: $($_.Exception.Message)"
-        }
-    }
-
-    if ($failed -gt 0) {
-        Write-KaanUiLog -Level "ERROR" -Component $Component -Message "$BundleName geri alinirken $failed deger basarisiz."
-        return $false
-    }
-
-    # Yedek TUKETILDI. Emekliye ayrilmazsa Set-KaanPolicyBundle "zaten yedek var"
-    # diyerek bir daha asla taze orijinal durum yakalayamaz; ayni demet yeniden
-    # uygulanip geri alindiginda bu bayat yedek yuklenirdi.
-    if ($backup) {
-        try {
-            Rename-Item -LiteralPath $backup.FullName -NewName ($backup.Name + ".restored") -Force -ErrorAction Stop
-        } catch {
-            Write-KaanUiLog -Level "WARN" -Component $Component -Message "Kullanilan yedek emekliye ayrilamadi ($($backup.Name)): $($_.Exception.Message)"
-        }
-    }
-
-    Write-KaanUiLog -Level "SUCCESS" -Component $Component -Message "$BundleName geri alindi ($($entries.Count) deger)."
-    return $true
-}
-
-
-function Get-KaanBackupRoot {
-    <#
-    .SYNOPSIS
-        Yedek dizinini dondurur (C:\ProgramData\KaanToolbox\backups).
-    .DESCRIPTION
-        Bu yedekler yonetici haklariyla geri yuklenir (kayit defteri yolu ve degeri, SDDL, RSS),
-        bu yuzden standart kullanicinin yazabildigi %LocalAppData%\winutil altinda tutulmaz.
-        Yazmadan once Set-KaanSecureDirectory ile sertlestirilir (Save-KaanTrustedBackupFile);
-        okumalar Get-KaanTrustedBackupFile'dan gecer. Eski yedekler: Get-KaanLegacyBackupRoot.
-    #>
-    [CmdletBinding()]
-    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseOutputTypeCorrectly', '', Justification = 'Return type includes dynamic/nullable/composite PowerShell values.')]
-    param()
-    return "$env:ProgramData\KaanToolbox\backups"
-}
-
-
-# =============================================================================
-#  1. ON PLAN SUREC ONCELIGI  (Win32PrioritySeparation)
-# =============================================================================
 function Set-KaanForegroundPriority {
     <#
     .SYNOPSIS
@@ -406,10 +31,6 @@ function Set-KaanForegroundPriority {
         -Values @(@{ Path = $path; Name = "Win32PrioritySeparation"; Type = "DWord"; Value = 38 })
 }
 
-
-# =============================================================================
-#  2. MMCSS SISTEM YANIT VERME  (SystemResponsiveness)
-# =============================================================================
 function Set-KaanMmcssResponsiveness {
     <#
     .SYNOPSIS
@@ -437,10 +58,6 @@ function Set-KaanMmcssResponsiveness {
         -Values @(@{ Path = $path; Name = "SystemResponsiveness"; Type = "DWord"; Value = 10 })
 }
 
-
-# =============================================================================
-#  3. WINDOWS COPILOT
-# =============================================================================
 function Set-KaanCopilotState {
     <#
     .SYNOPSIS
@@ -480,10 +97,6 @@ function Set-KaanCopilotState {
     return $applied
 }
 
-
-# =============================================================================
-#  4. CLICK TO DO
-# =============================================================================
 function Set-KaanClickToDoState {
     <#
     .SYNOPSIS
@@ -511,10 +124,6 @@ function Set-KaanClickToDoState {
     return Set-KaanPolicyBundle -BundleName "ClickToDo" -Component "AiDebloat" -Values $values -DryRun:$DryRun
 }
 
-
-# =============================================================================
-#  5. UYGULAMA ICI AI AJANLARI  (Paint / Notepad / Edge)
-# =============================================================================
 function Set-KaanAppAiFeatureState {
     <#
     .SYNOPSIS
@@ -548,10 +157,6 @@ function Set-KaanAppAiFeatureState {
     return Set-KaanPolicyBundle -BundleName "AppAiFeatures" -Component "AiDebloat" -Values $values -DryRun:$DryRun
 }
 
-
-# =============================================================================
-#  5B. 2026 DEEP DE-AI (Gaming Copilot, Settings AI, Photos/Snipping, Input, Voice, AI Tasks)
-# =============================================================================
 function Set-KaanDeepAiFeatureState {
     <#
     .SYNOPSIS
@@ -661,10 +266,6 @@ function Set-KaanDeepAiFeatureState {
     return $applied
 }
 
-
-# =============================================================================
-#  6. WINDOWS 11 REKLAM VE ONERI TEMIZLIGI  (OFGB tam seti)
-# =============================================================================
 function Set-KaanWindowsAdsState {
     <#
     .SYNOPSIS
@@ -714,10 +315,6 @@ function Set-KaanWindowsAdsState {
     return $result
 }
 
-
-# =============================================================================
-#  7. HOSTS KALKANI  (StevenBlack)
-# =============================================================================
 function Install-KaanHostsShield {
     <#
     .SYNOPSIS
