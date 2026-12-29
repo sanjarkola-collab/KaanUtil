@@ -12,12 +12,12 @@
                    },
                    {
                        "file":  "stevenblack-hosts.zip",
-                       "sha256":  "B227490586D5FB5430E1A1BD91FEADDB79F6440FE7359198C01985A0095CD0B5",
-                       "size":  4726819,
+                       "sha256":  "7C94B742D9AB25776430DEB1C5E80739820BBB937FA65C39C9249CCC515960C5",
+                       "size":  4708529,
                        "source":  "https://raw.githubusercontent.com/StevenBlack/hosts/master/ hosts and alternates (repackaged as Variant/hosts: Base, FakeNews, Gambling, Porn, Social, Full)",
                        "license":  "MIT",
                        "redistributable":  true,
-                       "retrieved":  "2026-12-28"
+                       "retrieved":  "2026-12-29"
                    },
                    {
                        "file":  "sysmon-modular-sysmonconfig.xml",
@@ -39,12 +39,12 @@
                    },
                    {
                        "file":  "HardeningKitty.zip",
-                       "sha256":  "A45BE616F75AEE1384CEFDA802C785969D052B11FAED44F0CC9734D097F5BF07",
+                       "sha256":  "C206870A3405A8E364D9AF0D85C64275C0BC737229F1DA6C355674C7E66749F4",
                        "size":  1282048,
                        "source":  "https://github.com/scipag/HardeningKitty/archive/refs/heads/master.zip",
                        "license":  "MIT",
                        "redistributable":  true,
-                       "retrieved":  "2026-12-28"
+                       "retrieved":  "2026-12-29"
                    },
                    {
                        "file":  "Sysmon.zip",
