@@ -168,4 +168,40 @@ Describe 'Get-KaanAtlasInstallationStatus' {
         $st = Get-KaanAtlasInstallationStatus -WindowsDirectory $fakeWin
         $st.IsInstalled | Should -BeFalse
     }
+
+    It 'does not emit vTespit Edildi when AtlasDesktop exists without a version registry value' {
+        $fakeWin = Join-Path $TestDrive 'WinAtlasNoReg'
+        $null = New-Item -ItemType Directory -Path (Join-Path $fakeWin 'AtlasDesktop') -Force
+
+        $st = Get-KaanAtlasInstallationStatus -WindowsDirectory $fakeWin
+        $st.IsInstalled | Should -BeTrue
+        $st.BadgeText | Should -Not -Match 'vTespit Edildi'
+    }
+}
+
+Describe 'AtlasOS deep-audit regressions' {
+    BeforeEach { Reset-AtlasTestSync }
+
+    It 'completes full 4-submodule Apply and Undo in -DryRun with zero failures' {
+        Mock Set-KaanPolicyBundle { return $true }
+        Mock Restore-KaanPolicyBundle { return $true }
+        Mock Invoke-KaanNativeTool { return [pscustomobject]@{ Success = $true; ExitCode = 0; Output = '' } }
+
+        $applyRes = Invoke-KaanAtlasProfile -DryRun
+        $applyRes.Success | Should -BeTrue
+        $applyRes.FailedSubmodules | Should -BeNullOrEmpty
+        $applyRes.AppliedSubmodules.Count | Should -Be 4
+
+        $undoRes = Invoke-KaanAtlasProfile -Undo -DryRun
+        $undoRes.Success | Should -BeTrue
+        $undoRes.FailedSubmodules | Should -BeNullOrEmpty
+        $undoRes.AppliedSubmodules.Count | Should -Be 4
+    }
+
+    It 'treats Win32_Battery BatteryStatus=6 (Charging) as plugged in' {
+        Mock Get-CimInstance { return [pscustomobject]@{ BatteryStatus = 6 } }
+        $res = Test-KaanAtlasPrerequisites -OsBuild 26200 -IsMobile $true -ThirdPartyAv @()
+        $res.PluggedIn | Should -BeTrue
+        $res.Passed | Should -BeTrue
+    }
 }

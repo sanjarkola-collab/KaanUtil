@@ -74,7 +74,7 @@
                     [bool](Get-Command -Name 'Complete-KaanRevertTransaction' -ErrorAction SilentlyContinue)
     $hasActiveTx = ($null -ne $sync -and ($sync -is [System.Collections.IDictionary]) -and $null -ne $sync['KaanActiveRevertTx']) -or ($null -ne $script:KaanActiveRevertTx)
     $localTx = $null
-    if (-not $isDryRun -and $hasTxHelpers -and -not $hasActiveTx -and @('crysistweaks', 'tweaks') -contains $resolved.ConfigName) {
+    if (-not $isDryRun -and $hasTxHelpers -and -not $hasActiveTx -and (@('crysistweaks', 'tweaks') -contains $resolved.ConfigName -or ($resolved.ConfigName -eq 'crysisconfig' -and [string]$tweak.function -eq 'Invoke-KaanCrysisTweak'))) {
         try { $localTx = Start-KaanRevertTransaction -Name $resolvedTweakKey } catch { $localTx = $null }
     }
 
@@ -94,6 +94,19 @@
             }
         }
         "crysisconfig" {
+            if ([string]$tweak.function -eq "Invoke-KaanCrysisTweak") {
+                try {
+                    $customHandled = Invoke-KaanCrysisTweak -TweakKey $resolvedTweakKey -DryRun:$isDryRun
+                    if ($customHandled -ne $true) {
+                        Write-KaanUiLog -Level "ERROR" -Component "Tweaks" -Message "CrysisConfig tweak basarisiz sonuc bildirdi: $resolvedTweakKey"
+                        return $false
+                    }
+                    return $true
+                } catch {
+                    Write-KaanUiLog -Level "ERROR" -Component "Tweaks" -Message "CrysisConfig tweak calistirilamadi ($resolvedTweakKey): $($_.Exception.Message)"
+                    return $false
+                }
+            }
             try {
                 $actionResult = Invoke-KaanCrysisConfigAction -ActionKey $resolvedTweakKey -DryRun:$isDryRun
                 return (-not (Test-KaanActionFailed $actionResult))

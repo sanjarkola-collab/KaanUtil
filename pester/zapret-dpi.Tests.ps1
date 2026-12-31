@@ -79,6 +79,14 @@ Describe 'Zapret winws.exe real engine' {
         (Invoke-KaanZapretDpi -Stop -DryRun) | Should -BeTrue
         Should -Invoke Remove-KaanZapretDpi -Times 1 -Exactly
     }
+
+    It 'accepts SuperonlineAlt1 and SuperonlineAlt2 aliases and maps them to Superonline arguments' {
+        $superArgs = Resolve-KaanZapretArguments -DpiProfile 'Superonline'
+        foreach ($alias in @('SuperonlineAlt1', 'SuperonlineAlt2')) {
+            (Resolve-KaanZapretArguments -DpiProfile $alias) | Should -Be $superArgs
+            (Invoke-KaanZapretDpi -DpiProfile $alias -DryRun) | Should -BeTrue
+        }
+    }
 }
 
 Describe 'GoodbyeDPI-Turkey official profiles only' {

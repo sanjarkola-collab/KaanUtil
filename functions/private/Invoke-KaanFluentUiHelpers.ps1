@@ -170,7 +170,7 @@ function Invoke-KaanFluentUiButton {
         'WPFSettingsExportConfig' { Invoke-WPFImpex -type 'export'; return $true }
         'WPFSettingsImportConfig' { Invoke-WPFImpex -type 'import'; return $true }
         'WPFSettingsOpenLog' {
-            if (Get-Command -Name 'Show-KaanSessionLog' -ErrorAction SilentlyContinue) { Show-KaanSessionLog }
+            if (Get-Command -Name 'Show-KaanSessionLogDialog' -ErrorAction SilentlyContinue) { Show-KaanSessionLogDialog }
             return $true
         }
 

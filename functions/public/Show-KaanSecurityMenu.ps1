@@ -127,7 +127,7 @@
                 Read-Host "`n  Devam etmek için ENTER'a basın..."
             }
             "11" {
-                Undo-KaanOfficeHardening -IncludeAsr -DryRun:$sync.DryRun
+                Invoke-KaanOfficeHardening -IncludeAsr -Undo -DryRun:$sync.DryRun
                 Read-Host "`n  Devam etmek için ENTER'a basın..."
             }
         }

@@ -143,19 +143,51 @@ function Invoke-KaanAtlasProfile {
                 $regDefs = @($sub.registry | ForEach-Object { @{ Path = [string]$_.Path; Name = [string]$_.Name; Type = [string]$_.Type; Value = '__ABSENT__' } })
                 if (-not (Restore-KaanPolicyBundle -BundleName "Atlas_$subId" -Defaults $regDefs -Component 'AtlasProfile' -DryRun:$isDryRun)) { $subOk = $false }
             }
-            if ($subId -eq 'AtlasLatencyHardware' -and $sub.desktopOnlyRegistry) {
-                $dtDefs = @($sub.desktopOnlyRegistry | ForEach-Object { @{ Path = [string]$_.Path; Name = [string]$_.Name; Type = [string]$_.Type; Value = '__ABSENT__' } })
-                $null = Restore-KaanPolicyBundle -BundleName 'AtlasPowerThrottling' -Defaults $dtDefs -Component 'AtlasProfile' -DryRun:$isDryRun
+            if ($subId -eq 'AtlasPowerTimer') {
+                if ($isDryRun) {
+                    Write-KaanUiLog -Level 'INFO' -Component 'AtlasProfile' -Message '[DryRun] Atlas SleepStudy tanilama gunlukleri yeniden etkinlestirilecek.'
+                } else {
+                    $wevtutil = Join-Path $env:SystemRoot 'System32\wevtutil.exe'
+                    foreach ($logName in @($sub.sleepStudyLogs)) {
+                        $null = Invoke-KaanNativeTool -FilePath $wevtutil -Arguments @('set-log', $logName, '/e:true') -Component 'AtlasProfile' -What "wevtutil $logName ac"
+                    }
+                }
+            }
+            if ($subId -eq 'AtlasLatencyHardware') {
+                if ($sub.desktopOnlyRegistry) {
+                    $dtDefs = @($sub.desktopOnlyRegistry | ForEach-Object { @{ Path = [string]$_.Path; Name = [string]$_.Name; Type = [string]$_.Type; Value = '__ABSENT__' } })
+                    $null = Restore-KaanPolicyBundle -BundleName 'AtlasPowerThrottling' -Defaults $dtDefs -Component 'AtlasProfile' -DryRun:$isDryRun
+                }
+                if ($sub.usbSelectiveSuspend -and (-not $isMobile -or $ApplyToBattery)) {
+                    if ($isDryRun) {
+                        Write-KaanUiLog -Level 'INFO' -Component 'AtlasProfile' -Message '[DryRun] USB secici askiya alma AC varsayilanina (1) dondurulecek.'
+                    } else {
+                        $powercfg = Join-Path $env:SystemRoot 'System32\powercfg.exe'
+                        $null = Invoke-KaanNativeTool -FilePath $powercfg -Arguments @('/setacvalueindex', 'SCHEME_CURRENT', $sub.usbSelectiveSuspend.subgroup, $sub.usbSelectiveSuspend.setting, '1') -Component 'AtlasProfile' -What 'USB secici askiya alma AC ac'
+                        $null = Invoke-KaanNativeTool -FilePath $powercfg -Arguments @('/setactive', 'SCHEME_CURRENT') -Component 'AtlasProfile' -What 'Aktif guc planini yenile'
+                    }
+                }
             }
             if ($subId -eq 'AtlasPrivacyTelemetry' -and $sub.securityUpdatesOnlyRegistry) {
                 $wuDefs = @($sub.securityUpdatesOnlyRegistry | ForEach-Object { @{ Path = [string]$_.Path; Name = [string]$_.Name; Type = [string]$_.Type; Value = '__ABSENT__' } })
                 $null = Restore-KaanPolicyBundle -BundleName 'AtlasSecurityUpdatesOnly' -Defaults $wuDefs -Component 'AtlasProfile' -DryRun:$isDryRun
             }
+            if ($subId -eq 'AtlasUsability') {
+                $kbDefs = @(
+                    @{ Path = 'HKCU:\Keyboard Layout\Toggle'; Name = 'Language Hotkey'; Type = 'String'; Value = '1' },
+                    @{ Path = 'HKCU:\Keyboard Layout\Toggle'; Name = 'Layout Hotkey';   Type = 'String'; Value = '2' }
+                )
+                if (-not (Restore-KaanPolicyBundle -BundleName 'AtlasKeyboardMode' -Defaults $kbDefs -Component 'AtlasProfile' -DryRun:$isDryRun)) { $subOk = $false }
+            }
             $delegatedRev = @($sub.delegatedTweakKeys | Where-Object { $_ })
             [Array]::Reverse($delegatedRev)
             foreach ($tk in $delegatedRev) {
-                if (Test-Path -LiteralPath "variable:sync") {
+                if ($tk -eq 'WPFTweaksWin32PrioritySeparation') {
+                    if (-not (Set-KaanWin32PrioritySeparation -Undo -DryRun:$isDryRun)) { $subOk = $false }
+                } elseif (Test-Path -LiteralPath "variable:sync") {
                     if ($sync -and $sync.configs -and $sync.configs.crysistweaks -and $sync.configs.crysistweaks.PSObject.Properties[$tk]) {
+                        if (-not (Invoke-KaanCrysisTweak -TweakKey $tk -Undo -DryRun:$isDryRun)) { $subOk = $false }
+                    } elseif ($sync -and $sync.configs -and $sync.configs.crysisconfig -and $sync.configs.crysisconfig.PSObject.Properties[$tk] -and [string]$sync.configs.crysisconfig.$tk.function -eq 'Invoke-KaanCrysisTweak') {
                         if (-not (Invoke-KaanCrysisTweak -TweakKey $tk -Undo -DryRun:$isDryRun)) { $subOk = $false }
                     } elseif (Get-Command -Name 'Undo-KaanTweak' -ErrorAction SilentlyContinue) {
                         if (-not (Undo-KaanTweak -TweakId $tk -DryRun:$isDryRun)) { $subOk = $false }
@@ -232,11 +264,22 @@ function Invoke-KaanAtlasProfile {
                 }
             }
             if ($isDryRun) {
-                Write-KaanUiLog -Level 'INFO' -Component 'AtlasProfile' -Message '[DryRun] Atlas SleepStudy tanilama gunlukleri devre disi birakilacak.'
+                Write-KaanUiLog -Level 'INFO' -Component 'AtlasProfile' -Message "[DryRun] Atlas SleepStudy tanilama gunlukleri ve $(@($sub.sleepStudyTasks).Count) gorevi devre disi birakilacak."
             } else {
                 $wevtutil = Join-Path $env:SystemRoot 'System32\wevtutil.exe'
                 foreach ($logName in @($sub.sleepStudyLogs)) {
                     $null = Invoke-KaanNativeTool -FilePath $wevtutil -Arguments @('set-log', $logName, '/e:false') -Component 'AtlasProfile' -What "wevtutil $logName kapat"
+                }
+                foreach ($taskFull in @($sub.sleepStudyTasks)) {
+                    $splitIdx = $taskFull.LastIndexOf('\')
+                    if ($splitIdx -le 0) { continue }
+                    $tPath = $taskFull.Substring(0, $splitIdx + 1)
+                    $tName = $taskFull.Substring($splitIdx + 1)
+                    $existing = Get-ScheduledTask -TaskPath $tPath -TaskName $tName -ErrorAction SilentlyContinue
+                    if ($null -ne $existing) {
+                        $taskBackups.Add([pscustomobject]@{ TaskPath = $tPath; TaskName = $tName; State = [string]$existing.State })
+                        Disable-ScheduledTask -TaskPath $tPath -TaskName $tName -ErrorAction SilentlyContinue | Out-Null
+                    }
                 }
             }
         } elseif ($subId -eq 'AtlasLatencyHardware') {

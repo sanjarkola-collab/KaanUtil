@@ -951,3 +951,86 @@ Describe "Tweak steps outside DryRun" {
         Should -Invoke -CommandName Remove-WinUtilProvisionedAPPX -Times 2 -Exactly
     }
 }
+
+Describe "Deep-audit routing and call-graph regressions" {
+    BeforeAll {
+        $script:regSyncPrev = Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue
+        . (Join-Path $script:repoRoot "functions\public\Invoke-KaanTweak.ps1")
+        . (Join-Path $script:repoRoot "functions\public\Undo-KaanTweak.ps1")
+        . (Join-Path $script:repoRoot "functions\public\Invoke-KaanCrysisTweak.ps1")
+        . (Join-Path $script:repoRoot "functions\public\Invoke-KaanDeclarativeTweak.ps1")
+        . (Join-Path $script:repoRoot "functions\public\Get-KaanTweakDiffPreview.ps1")
+        . (Join-Path $script:repoRoot "functions\private\Resolve-KaanTweakId.ps1")
+        . (Join-Path $script:repoRoot "functions\private\Get-KaanLegacyKeyMap.ps1")
+        . (Join-Path $script:repoRoot "functions\private\Test-KaanActionFailed.ps1")
+        . (Join-Path $script:repoRoot "functions\private\Set-KaanRegistry.ps1")
+        . (Join-Path $script:repoRoot "functions\private\Set-KaanService.ps1")
+        function Write-KaanUiLog { param($Level, $Component, $Message) $null = $Level, $Component, $Message }
+        function Invoke-KaanEndpointHardening { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Test stub.')] param($AsrRuleKeys, [switch]$DryRun) $null = $AsrRuleKeys, $DryRun; return $true }
+        function Undo-KaanEndpointHardening { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Test stub.')] param($AsrRuleKeys, [switch]$DryRun) $null = $AsrRuleKeys, $DryRun; return $true }
+        function Restore-KaanEndpointState { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Test stub.')] param([switch]$IncludeLsa, [switch]$IncludeExclusions, [switch]$DryRun) $null = $IncludeLsa, $IncludeExclusions, $DryRun; return $true }
+        function Set-KaanNetworkAdapterPolicy { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Test stub.')] param($Mode, [switch]$Undo, [switch]$DryRun) $null = $Mode, $Undo, $DryRun; return $true }
+        Set-Variable -Name 'sync' -Scope Global -Value ([hashtable]::Synchronized(@{
+            DryRun  = $true
+            configs = [pscustomobject]@{
+                tweaks       = $script:configs['tweaks']
+                crysistweaks = $script:configs['crysistweaks']
+                crysisconfig = $script:configs['crysisconfig']
+                appx         = $script:configs['appx']
+                security     = $script:configs['security']
+            }
+        }))
+    }
+
+    AfterAll {
+        Set-Variable -Name 'sync' -Scope Global -Value $script:regSyncPrev
+    }
+
+    It "routes all 13 config/kaanconfig.json entries cleanly on Apply and Undo in -DryRun" {
+        $kc = $script:configs['crysisconfig']
+        $failures = @()
+        foreach ($p in $kc.PSObject.Properties) {
+            if ($p.Name.StartsWith('_', [StringComparison]::Ordinal)) { continue }
+            $applyOk = Invoke-KaanTweak -TweakId $p.Name -DryRun
+            $undoOk = Undo-KaanTweak -TweakId $p.Name -DryRun
+            if ($applyOk -ne $true -or $undoOk -ne $true) {
+                $failures += "$($p.Name) (Apply=$applyOk, Undo=$undoOk)"
+            }
+        }
+        $failures | Should -BeNullOrEmpty
+    }
+
+    It "resolves crysisconfig and crysistweaks entries in Get-KaanTweakDiffPreview" {
+        $preview = Get-KaanTweakDiffPreview -TweakKeys @('WPFTweaksDefenderPuaProtection', 'WPFTweaksWin32PrioritySeparation', 'WPFNoSuchKey_999')
+        ($preview.Items | Where-Object { $_.Key -eq 'WPFTweaksDefenderPuaProtection' }).Status | Should -Not -Be 'Unknown'
+        ($preview.Items | Where-Object { $_.Key -eq 'WPFTweaksWin32PrioritySeparation' }).Status | Should -Not -Be 'Unknown'
+        ($preview.Items | Where-Object { $_.Key -eq 'WPFNoSuchKey_999' }).Status | Should -Be 'Unknown'
+    }
+
+    It "has zero dangling *-Kaan*, *-WinUtil*, or *-WPF* function calls across functions/ and scripts/" {
+        $defined = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+        $srcFiles = @(Get-ChildItem -Path @(
+            (Join-Path $script:repoRoot 'functions'),
+            (Join-Path $script:repoRoot 'scripts'),
+            (Join-Path $script:repoRoot 'tools')
+        ) -Filter '*.ps1' -Recurse -File)
+        foreach ($f in $srcFiles) {
+            $ast = [Management.Automation.Language.Parser]::ParseFile($f.FullName, [ref]$null, [ref]$null)
+            foreach ($fn in $ast.FindAll({ param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] }, $true)) {
+                [void]$defined.Add(($fn.Name -replace '^(global|script|local|private):', ''))
+            }
+        }
+        $dangling = @()
+        foreach ($f in $srcFiles) {
+            $ast = [Management.Automation.Language.Parser]::ParseFile($f.FullName, [ref]$null, [ref]$null)
+            $rel = $f.FullName.Substring($script:repoRoot.Length + 1)
+            foreach ($cmd in $ast.FindAll({ param($n) $n -is [Management.Automation.Language.CommandAst] }, $true)) {
+                $cn = $cmd.GetCommandName()
+                if ($cn -and $cn -match '^[A-Za-z]+-(Kaan|WinUtil|WPF)[A-Za-z0-9]+$' -and -not $defined.Contains($cn)) {
+                    $dangling += "${rel}:$($cmd.Extent.StartLineNumber) -> $cn"
+                }
+            }
+        }
+        $dangling | Should -BeNullOrEmpty
+    }
+}

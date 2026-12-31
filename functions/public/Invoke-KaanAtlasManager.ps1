@@ -40,7 +40,11 @@
         Version           = $version
         AtlasDesktopPath  = $atlasDesktop
         ConflictingTweaks = $conflictingKeys
-        BadgeText         = if ($isInstalled) { "AtlasOS Kurulu (v$version)" } else { "AtlasOS Kurulu Degil" }
+        BadgeText         = if ($isInstalled) {
+            if ($version -and $version -ne 'Tespit Edildi') { "AtlasOS Kurulu (v$version)" } else { "AtlasOS Kurulu" }
+        } else {
+            "AtlasOS Kurulu Degil"
+        }
     }
 }
 
@@ -85,7 +89,7 @@ function Test-KaanAtlasPrerequisites {
     } else {
         try {
             $bat = Get-CimInstance -ClassName 'Win32_Battery' -ErrorAction Stop | Select-Object -First 1
-            if ($null -eq $bat) { $true } else { [int]$bat.BatteryStatus -eq 2 }
+            if ($null -eq $bat) { $true } else { [int]$bat.BatteryStatus -in @(2, 6, 7, 8, 9) }
         } catch {
             $false
         }

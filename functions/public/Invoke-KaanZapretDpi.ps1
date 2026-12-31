@@ -223,12 +223,14 @@ function Resolve-KaanZapretArguments {
     )
 
     $canonicalProfile = switch ($DpiProfile) {
-        'General'     { 'TurkiyeGenel' }
-        'Vodafone'    { 'TurkiyeGenel' }
-        'TurkNet'     { 'TurkiyeGenel' }
-        'Kablonet'    { 'TurkiyeGenel' }
-        'Millenicom'  { 'TurkTelekom' }
-        default       { $DpiProfile }
+        'General'         { 'TurkiyeGenel' }
+        'Vodafone'        { 'TurkiyeGenel' }
+        'TurkNet'         { 'TurkiyeGenel' }
+        'Kablonet'        { 'TurkiyeGenel' }
+        'Millenicom'      { 'TurkTelekom' }
+        'SuperonlineAlt1' { 'Superonline' }
+        'SuperonlineAlt2' { 'Superonline' }
+        default           { $DpiProfile }
     }
 
     $cfg = if ($null -ne $sync -and $null -ne $sync.configs) { $sync.configs.zapret } else { $null }
@@ -283,7 +285,7 @@ function Invoke-KaanZapretDpi {
     [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseOutputTypeCorrectly', '', Justification = 'Return type includes dynamic/nullable/composite PowerShell values.')]
     param(
         [Alias('Profile')]
-        [ValidateSet('TurkiyeGenel', 'TurkTelekom', 'Superonline', 'Aggressive', 'Auto-Select', 'Auto-Fallback', 'General', 'Vodafone', 'Stop')]
+        [ValidateSet('TurkiyeGenel', 'TurkTelekom', 'Superonline', 'SuperonlineAlt1', 'SuperonlineAlt2', 'Aggressive', 'Auto-Select', 'Auto-Fallback', 'General', 'Vodafone', 'Stop')]
         [string]$DpiProfile = 'TurkiyeGenel',
         [switch]$UseHostlist,
         [switch]$EnableVpnGuard,
@@ -328,6 +330,8 @@ function Invoke-KaanZapretDpi {
             default           { 'TurkiyeGenel' }
         }
         Write-KaanUiLog -Level "INFO" -Component "ZapretDPI" -Message "Otomatik ISS eslemesi: $effectiveProfile"
+    } elseif ($effectiveProfile -in @('SuperonlineAlt1', 'SuperonlineAlt2')) {
+        $effectiveProfile = 'Superonline'
     } elseif ($effectiveProfile -in @('General', 'Vodafone')) {
         $effectiveProfile = 'TurkiyeGenel'
     }

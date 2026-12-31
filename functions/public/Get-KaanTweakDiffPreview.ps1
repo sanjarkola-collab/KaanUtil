@@ -31,6 +31,8 @@
     $syncState = if (Test-Path -LiteralPath 'variable:sync' -ErrorAction SilentlyContinue) { $sync } else { $null }
     $syncConfigs = & $getProp $syncState 'configs'
     $tweaksConfig = & $getProp $syncConfigs 'tweaks'
+    $crysistweaksConfig = & $getProp $syncConfigs 'crysistweaks'
+    $crysisconfigConfig = & $getProp $syncConfigs 'crysisconfig'
 
     $items = [System.Collections.Generic.List[object]]::new()
     $willApplyCount = 0
@@ -42,6 +44,8 @@
     foreach ($key in @($TweakKeys)) {
         if ([string]::IsNullOrWhiteSpace($key)) { continue }
         $entry = & $getProp $tweaksConfig $key
+        if ($null -eq $entry) { $entry = & $getProp $crysistweaksConfig $key }
+        if ($null -eq $entry) { $entry = & $getProp $crysisconfigConfig $key }
 
         if ($null -eq $entry) {
             $items.Add([pscustomobject]@{

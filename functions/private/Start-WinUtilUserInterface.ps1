@@ -469,6 +469,13 @@
         })
     }
     if ($sync.ContainsKey("WPFSettingsThemeCombo") -and $null -ne $sync["WPFSettingsThemeCombo"]) {
+        $activeTheme = if ($sync.preferences -and $sync.preferences.theme) { [string]$sync.preferences.theme } else { 'Dark' }
+        foreach ($ti in $sync["WPFSettingsThemeCombo"].Items) {
+            if ([string]::Equals([string]$ti.Tag, $activeTheme, [StringComparison]::OrdinalIgnoreCase)) {
+                $sync["WPFSettingsThemeCombo"].SelectedItem = $ti
+                break
+            }
+        }
         $sync["WPFSettingsThemeCombo"].Add_SelectionChanged({
             $item = $sync["WPFSettingsThemeCombo"].SelectedItem
             if ($null -ne $item -and -not [string]::IsNullOrWhiteSpace([string]$item.Tag)) {
@@ -480,10 +487,21 @@
         })
     }
     if ($sync.ContainsKey("WPFSettingsLanguageCombo") -and $null -ne $sync["WPFSettingsLanguageCombo"]) {
+        $activeLang = if ($sync.Language) { [string]$sync.Language } elseif ($sync.preferences -and $sync.preferences.locale) { [string]$sync.preferences.locale } else { 'tr-TR' }
+        foreach ($li in $sync["WPFSettingsLanguageCombo"].Items) {
+            if ([string]::Equals([string]$li.Tag, $activeLang, [StringComparison]::OrdinalIgnoreCase)) {
+                $sync["WPFSettingsLanguageCombo"].SelectedItem = $li
+                break
+            }
+        }
         $sync["WPFSettingsLanguageCombo"].Add_SelectionChanged({
             $item = $sync["WPFSettingsLanguageCombo"].SelectedItem
             if ($null -ne $item -and -not [string]::IsNullOrWhiteSpace([string]$item.Tag)) {
-                $sync.preferences.locale = [string]$item.Tag
+                $langTag = [string]$item.Tag
+                $sync.preferences.locale = $langTag
+                if (Get-Command -Name 'Set-KaanLanguage' -ErrorAction SilentlyContinue) {
+                    $null = Set-KaanLanguage -Language $langTag
+                }
             }
         })
     }

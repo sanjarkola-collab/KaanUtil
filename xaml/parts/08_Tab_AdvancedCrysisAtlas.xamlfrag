@@ -172,6 +172,7 @@
                                         <ComboBoxItem Content="Nord" Tag="Nord"/>
                                         <ComboBoxItem Content="Catppuccin" Tag="Catppuccin"/>
                                         <ComboBoxItem Content="Emerald" Tag="Emerald"/>
+                                        <ComboBoxItem Content="Sepia" Tag="Sepia"/>
                                     </ComboBox>
                                     <TextBlock Text="Dil:" VerticalAlignment="Center" Margin="0,0,8,0" Foreground="{DynamicResource MainForegroundColor}"/>
                                     <ComboBox Name="WPFSettingsLanguageCombo" Width="160" Height="32" SelectedIndex="0">
