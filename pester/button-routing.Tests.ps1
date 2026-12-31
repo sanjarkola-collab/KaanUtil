@@ -182,12 +182,6 @@ Describe "Switch-driven buttons" {
         }
     }
 
-    It "routes WPFCrysisTweaksInstallProfile to Invoke-WinUtilInstallPSProfile" {
-        Mock Invoke-WinUtilInstallPSProfile { }
-        Invoke-WPFButtonAction -Button "WPFCrysisTweaksInstallProfile"
-        Should -Invoke Invoke-WinUtilInstallPSProfile -Times 1 -Exactly
-    }
-
     It "no longer carries the removed upstream and orphaned buttons" {
         $source = Get-Content -Path (Join-Path $script:repoRoot "functions\public\Invoke-WPFButton.ps1") -Raw
         foreach ($removed in @("WPFOOSUbutton", "Invoke-WPFOOSU", "WPFBundleLicensed", "WPFApplyLicensesNow", "-Label")) {

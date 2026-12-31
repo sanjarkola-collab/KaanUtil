@@ -120,8 +120,8 @@ Describe "R3-1 SettingsPageVisibility token safety" {
         Restore-GlobalStubTargets -Snapshot $script:r31StubSnapshot
     }
 
-    It "removes raw SettingsPageVisibility registry blocks and show: tokens from WPFToggleHideSettingsHome and WPFTweaksWindowsAI" {
-        foreach ($key in @("WPFToggleHideSettingsHome", "WPFTweaksWindowsAI")) {
+    It "removes raw SettingsPageVisibility registry blocks and show: tokens from WPFToggleHideSettingsHome" {
+        foreach ($key in @("WPFToggleHideSettingsHome")) {
             $entry = $script:tweaks.$key
             $regEntries = @($entry.registry | Where-Object { $_.Name -eq "SettingsPageVisibility" })
             $regEntries | Should -BeNullOrEmpty
@@ -407,7 +407,7 @@ Describe "R3-1 SettingsPageVisibility token safety" {
         }
     }
 
-    It "resolves WPFToggleHideSettingsHome and WPFTweaksWindowsAI via Get-KaanTweakCurrentState -TweakEntry without -TweakKey" {
+    It "resolves WPFToggleHideSettingsHome via Get-KaanTweakCurrentState -TweakEntry without -TweakKey" {
         . (Join-Path $script:functionsRoot "private\Test-KaanTweakOsCompatibility.ps1")
         . (Join-Path $script:functionsRoot "public\Get-KaanTweakCurrentState.ps1")
 
@@ -449,28 +449,23 @@ Describe "R3-1 SettingsPageVisibility token safety" {
         }
 
         $homeDefault = Get-KaanTweakCurrentState -TweakEntry $script:tweaks.WPFToggleHideSettingsHome -SystemProfile $syntheticProfile
-        $aiDefault = Get-KaanTweakCurrentState -TweakEntry $script:tweaks.WPFTweaksWindowsAI -SystemProfile $syntheticProfile
         $homeDefault | Should -Be 'Applied'
-        $aiDefault | Should -Be 'NotApplied'
 
         $hklm = "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\Explorer"
         $script:fakeReg[$hklm] = @{ SettingsPageVisibility = "hide:home;aicomponents" }
 
         $homeHidden = Get-KaanTweakCurrentState -TweakEntry $script:tweaks.WPFToggleHideSettingsHome -SystemProfile $syntheticProfile
-        $aiHidden = Get-KaanTweakCurrentState -TweakEntry $script:tweaks.WPFTweaksWindowsAI -SystemProfile $syntheticProfile
         $homeHidden | Should -Be 'NotApplied'
-        $aiHidden | Should -Not -Be 'Unknown'
-        $aiHidden | Should -BeIn @('Applied', 'NotApplied')
     }
 
-    It "agrees between Get-KaanTweakDiffPreview and Get-KaanTweakCurrentState for WPFTweaksWindowsAI when SettingsPageVisibility is hide:aicomponents and Recall is Enabled" {
+    It "agrees between Get-KaanTweakDiffPreview and Get-KaanTweakCurrentState for WPFToggleHideSettingsHome when SettingsPageVisibility is hide:home" {
         . (Join-Path $script:functionsRoot "private\Test-KaanTweakOsCompatibility.ps1")
         . (Join-Path $script:functionsRoot "public\Get-KaanTweakCurrentState.ps1")
         . (Join-Path $script:functionsRoot "public\Get-KaanTweakDiffPreview.ps1")
 
         $hklm = "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\Explorer"
         $script:fakeReg = @{
-            $hklm = @{ SettingsPageVisibility = "hide:aicomponents" }
+            $hklm = @{ SettingsPageVisibility = "hide:home" }
         }
         Mock Test-Path -ParameterFilter {
             $t = if ($LiteralPath) { $LiteralPath } else { $Path }
@@ -488,11 +483,6 @@ Describe "R3-1 SettingsPageVisibility token safety" {
             $p = if ($LiteralPath) { $LiteralPath } else { $Path }
             if ($script:fakeReg.ContainsKey($p)) { return [pscustomobject]$script:fakeReg[$p] }
             return $null
-        }
-        function Get-WindowsOptionalFeature {
-            [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidOverwritingBuiltInCmdlets', '', Justification = 'Test shim is intentionally mocked by Pester.')]
-            param([switch]$Online, [string]$FeatureName); $null = $Online;
-            return [pscustomobject]@{ FeatureName = $FeatureName; State = 'Enabled' }
         }
 
         $syntheticProfile = [pscustomobject]@{
@@ -514,13 +504,12 @@ Describe "R3-1 SettingsPageVisibility token safety" {
             Set-Variable -Name 'sync' -Scope Global -Value ([hashtable]::Synchronized(@{
                 configs = @{ tweaks = $script:tweaks }
             }))
-            $state = Get-KaanTweakCurrentState -TweakEntry $script:tweaks.WPFTweaksWindowsAI -TweakKey 'WPFTweaksWindowsAI' -SystemProfile $syntheticProfile
-            $preview = Get-KaanTweakDiffPreview -TweakKeys @('WPFTweaksWindowsAI') -SystemProfile $syntheticProfile
+            $state = Get-KaanTweakCurrentState -TweakEntry $script:tweaks.WPFToggleHideSettingsHome -TweakKey 'WPFToggleHideSettingsHome' -SystemProfile $syntheticProfile
+            $preview = Get-KaanTweakDiffPreview -TweakKeys @('WPFToggleHideSettingsHome') -SystemProfile $syntheticProfile
 
             $state | Should -Be 'NotApplied'
             $preview.Items.Count | Should -Be 1
             $preview.Items[0].Status | Should -Be 'WillApply'
-            @($preview.Items[0].Changes | Where-Object { $_.Kind -eq 'Feature' -and $_.Name -eq 'Recall' }).Count | Should -Be 1
         } finally {
             if ($hadSync) {
                 Set-Variable -Name 'sync' -Scope Global -Value ($savedSync)
@@ -565,8 +554,6 @@ Describe "R3-2 DisableBingSearch polarity and CrysisDayi CPU parking gate" {
             'Show-KaanBanner',
             'Invoke-KaanRestorePoint',
             'Set-KaanPagefile',
-            'Invoke-KaanStealerSentry',
-            'Set-KaanHostsShield',
             'Set-KaanNextDnsDoH',
             'Invoke-KaanEndpointHardening',
             'Invoke-KaanAiDebloat',
@@ -588,8 +575,6 @@ Describe "R3-2 DisableBingSearch polarity and CrysisDayi CPU parking gate" {
             function global:Show-KaanBanner { param($SubTitle) $null = $SubTitle  }
             function global:Invoke-KaanRestorePoint { param([switch]$DryRun); $null = $DryRun;  $true }
             function global:Set-KaanPagefile { param([switch]$Auto, [switch]$DryRun); $null = $Auto, $DryRun;  $true }
-            function global:Invoke-KaanStealerSentry { param([switch]$MonitorAll, [switch]$DryRun); $null = $MonitorAll, $DryRun;  $true }
-            function global:Set-KaanHostsShield { param($Variant, [switch]$DryRun); $null = $Variant, $DryRun;  $true }
             function global:Set-KaanNextDnsDoH { param($Provider, $DoHPolicy, $AllowFallbackToUdp, [switch]$SaveState, [switch]$DryRun); $null = $Provider, $DoHPolicy, $AllowFallbackToUdp, $SaveState, $DryRun;  $true }
             function global:Invoke-KaanEndpointHardening { param([switch]$DryRun); $null = $DryRun;  $true }
             function global:Invoke-KaanAiDebloat { param([switch]$DryRun); $null = $DryRun;  $true }

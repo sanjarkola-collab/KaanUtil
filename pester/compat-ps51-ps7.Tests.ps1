@@ -300,7 +300,7 @@ Describe "Install-KaanGoodbyeDpi ARM64 guard and DpiProfile alias" {
         $savedProfileVar = $PROFILE
         $a = Resolve-KaanDpiArguments -Profile 'TurkiyeGenel' -DnsBackend 'None'
         $b = Resolve-KaanDpiArguments -DpiProfile 'TurkiyeGenel' -DnsBackend 'None'
-        $a | Should -Be '-5 -q'
+        $a | Should -Be '-5 --set-ttl 5'
         $b | Should -Be $a
         $PROFILE | Should -Be $savedProfileVar
     }

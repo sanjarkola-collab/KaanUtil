@@ -41,9 +41,14 @@ function Save-KaanTweakBackup {
     } else {
         $null
     }
+    $kaanConfig = if ($null -ne $sync -and $null -ne $sync.configs -and $null -ne $sync.configs.crysisconfig) {
+        $sync.configs.crysisconfig
+    } else {
+        $null
+    }
 
     $explicitSteps = @($Steps | Where-Object { $null -ne $_ })
-    if ($null -eq $tweaksConfig -and $null -eq $crysisConfig -and $explicitSteps.Count -eq 0) {
+    if ($null -eq $tweaksConfig -and $null -eq $crysisConfig -and $null -eq $kaanConfig -and $explicitSteps.Count -eq 0) {
         return [PSCustomObject]@{
             Success       = $false
             Path          = $null
@@ -69,6 +74,10 @@ function Save-KaanTweakBackup {
         if ($null -eq $entry -and $null -ne $crysisConfig) {
             $crysisProp = $crysisConfig.PSObject.Properties[$key]
             if ($null -ne $crysisProp) { $entry = $crysisProp.Value }
+        }
+        if ($null -eq $entry -and $null -ne $kaanConfig) {
+            $kaanProp = $kaanConfig.PSObject.Properties[$key]
+            if ($null -ne $kaanProp) { $entry = $kaanProp.Value }
         }
         if ($null -eq $entry) { continue }
 

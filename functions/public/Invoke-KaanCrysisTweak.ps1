@@ -232,8 +232,22 @@ function Invoke-KaanCrysisTweak {
         "WPFTweaksOfgbAds" {
             if (-not (Set-KaanWindowsAdsState -Undo:$Undo -DryRun:$isDryRun)) { return $false }
         }
-        "WPFTweaksStevenBlackHosts" {
-            if (-not (Install-KaanHostsShield -Variant "Base" -Undo:$Undo -DryRun:$isDryRun)) { return $false }
+        "WPFTweaksWin32PrioritySeparation" {
+            if ($Undo) {
+                if (-not (Set-KaanWin32PrioritySeparation -Undo -DryRun:$isDryRun)) { return $false }
+            } else {
+                if (-not (Set-KaanWin32PrioritySeparation -Mode 'BalancedGaming' -DryRun:$isDryRun)) { return $false }
+            }
+        }
+        "WPFTweaksIrqAffinity" {
+            if (-not (Set-KaanIrqAffinity -Undo:$Undo -DryRun:$isDryRun)) { return $false }
+        }
+        "WPFMultiplaneOverlay" {
+            if ($Undo) {
+                if (-not (Set-KaanMpoState -Undo -DryRun:$isDryRun)) { return $false }
+            } else {
+                if (-not (Set-KaanMpoState -DisableMpo -DryRun:$isDryRun)) { return $false }
+            }
         }
         "WPFTweaksClassicContextMenu" {
             if ($Undo) {

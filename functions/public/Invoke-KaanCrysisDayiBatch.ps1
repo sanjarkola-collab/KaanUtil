@@ -71,34 +71,27 @@
         }
     }
 
-    # 3. StevenBlack 100k+ Hosts Reklam & Telemetri Kalkani
-    Write-Host "`n[3/7] StevenBlack 100.000+ Hosts Kalkani Kuruluyor..." -ForegroundColor Yellow
-    & $runStep "Hosts kalkani" "Hosts kalkani etkinlestirildi." {
-        Set-KaanHostsShield -Variant "Base" -DryRun:$isDryRun
-    }
-
-    # 4. Defender ASR Kurallari (9 Varsayilan Kural)
-    Write-Host "`n[4/7] 9 Temel Defender ASR Kurali Sertlestirmesi..." -ForegroundColor Yellow
+    Write-Host "`n[3/6] Defender ASR Kurallari (9 Varsayilan Kural)..." -ForegroundColor Yellow
     & $runStep "ASR sertlestirmesi" "9 temel Defender ASR kurali aktif." {
         Invoke-KaanEndpointHardening -DryRun:$isDryRun
     }
 
-    # 5. Telemetri Kapatma & Windows AI Recall Debloat
-    Write-Host "`n[5/7] Telemetri Kapatma & Windows AI Recall Debloat..." -ForegroundColor Yellow
+    # 4. Telemetri Kapatma & Windows AI Recall Debloat
+    Write-Host "`n[4/6] Telemetri Kapatma & Windows AI Recall Debloat..." -ForegroundColor Yellow
     & $runStep "Telemetri ve AI debloat" "Telemetri ve AI debloat tamamlandi." {
         Invoke-KaanAiDebloat -DryRun:$isDryRun
         Invoke-KaanTweak -TweakId "DisableTelemetry" -DryRun:$isDryRun
         Invoke-KaanTweak -TweakId "DisableWin11Ads" -DryRun:$isDryRun
     }
 
-    # 6. GoodbyeDPI & VPN Guard
-    Write-Host "`n[6/7] GoodbyeDPI Servisi & VPN Guard Entegrasyonu..." -ForegroundColor Yellow
+    # 5. GoodbyeDPI & VPN Guard
+    Write-Host "`n[5/6] GoodbyeDPI Servisi & VPN Guard Entegrasyonu..." -ForegroundColor Yellow
     & $runStep "GoodbyeDPI ve VPN Guard" "GoodbyeDPI ve VPN Guard aktif." {
         Install-KaanGoodbyeDpi -Profile "Auto-Select" -EnableVpnGuard -DryRun:$isDryRun
     }
 
-    # 7. Donanim Guc Plani ve CPU Parking (Laptop & Cift-CCD X3D & Hibrit Korumali)
-    Write-Host "`n[7/7] CPU Core Unparking & Donanim Uyumlu Guc Plani..." -ForegroundColor Yellow
+    # 6. Donanim Guc Plani ve CPU Parking (Laptop & Cift-CCD X3D & Hibrit Korumali)
+    Write-Host "`n[6/6] CPU Core Unparking & Donanim Uyumlu Guc Plani..." -ForegroundColor Yellow
     & $runStep "CPU parking ve guc plani" "CPU Unparking ve Guc Plani adimlari tamamlandi." {
         $sysProf = $null
         if (Get-Command -Name 'Get-KaanSystemProfile' -ErrorAction SilentlyContinue) {

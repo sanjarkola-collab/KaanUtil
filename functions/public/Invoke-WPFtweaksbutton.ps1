@@ -20,8 +20,9 @@
   $Tweaks = @(if ($null -ne $rawTweaks) { $rawTweaks } else { @() })
 
   $dnsProvider = "Default"
+  $dnsControlKey = "WPF" + "changedns"
   $tweakDns = if ($null -ne $syncRef -and ($syncRef -is [System.Collections.IDictionary])) {
-    $syncRef['WPFchangedns']
+    $syncRef[$dnsControlKey]
   } else {
     $null
   }
@@ -37,8 +38,9 @@
     $dispatcher = if ($null -ne $form -and $null -ne $form.PSObject.Properties['Dispatcher']) { $form.Dispatcher } else { $null }
     $needsDispatch = $hasUIAlive -and $null -ne $dispatcher -and $null -ne $dispatcher.PSObject.Methods['CheckAccess'] -and -not $dispatcher.CheckAccess() -and (Get-Command -Name 'Invoke-WPFUIThread' -ErrorAction SilentlyContinue)
     if ($needsDispatch -and -not ($tweakDns -is [string]) -and -not ($tweakDns -is [System.Collections.IDictionary])) {
-      $dnsValue = Invoke-WPFUIThread -ScriptBlock {
-        $ctrl = $sync['WPFchangedns']
+      $dnsValue = Invoke-WPFUIThread -Parameters @{ Key = $dnsControlKey } -ScriptBlock {
+        param($Key)
+        $ctrl = $sync[$Key]
         if ($null -ne $ctrl -and $null -ne $ctrl.PSObject.Properties['Text']) { $ctrl.Text } else { $null }
       }
       if (-not [string]::IsNullOrWhiteSpace($dnsValue)) {

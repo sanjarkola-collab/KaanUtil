@@ -14,8 +14,6 @@ BeforeAll {
     . (Join-Path $script:functionRoot "public\Invoke-KaanSmartOptimizer.ps1")
     . (Join-Path $script:functionRoot "public\Invoke-KaanSystemDoctor.ps1")
     . (Join-Path $script:functionRoot "public\Test-KaanHealthCheck.ps1")
-    . (Join-Path $script:functionRoot "public\Uninstall-KaanSysmon.ps1")
-    . (Join-Path $script:functionRoot "public\Invoke-KaanBrowserSessionShield.ps1")
 
     function Write-WinUtilLog { param($Level, $Component, $Message, [switch]$Detail) $null = $Level, $Component, $Message, $Detail  }
     function Write-KaanUiLog { param($Level, $Component, $Message) $null = $Level, $Component, $Message  }
@@ -89,8 +87,10 @@ Describe "Resolve-KaanRegistryTarget Split-UAC Behavior" {
     It "preserves OriginalValue on WPFTweaksIPv6Mode and WPFMultiplaneOverlay" {
         $tweaks = Get-Content -LiteralPath (Join-Path $script:repoRoot 'config\tweaks.json') -Raw -Encoding UTF8 | ConvertFrom-Json
         $tweaks.WPFTweaksIPv6Mode.registry[0].OriginalValue | Should -Be '<RemoveEntry>'
-        $tweaks.WPFMultiplaneOverlay.registry[0].OriginalValue | Should -Be '<RemoveEntry>'
-        $tweaks.WPFMultiplaneOverlay.registry[1].OriginalValue | Should -Be '<RemoveEntry>'
+        $kaantweaks = Get-Content -LiteralPath (Join-Path $script:repoRoot 'config\kaantweaks.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+        $kaantweaks.WPFMultiplaneOverlay.Reversible | Should -BeTrue
+        $kaantweaks.WPFMultiplaneOverlay.TechnicalTarget | Should -Match 'DisableOverlays=1'
+        $kaantweaks.WPFMultiplaneOverlay.TechnicalTarget | Should -Match 'OverlayTestMode=5'
     }
 }
 
@@ -115,7 +115,8 @@ Describe "SmartOptimizer, SystemDoctor & HealthCheck Offline/DryRun" {
             $res = Invoke-KaanSmartOptimizer -DryRun
             $res.RecommendedTweaks | Should -Not -Contain 'WPFTweaksGoodbyeDpi'
             $res.RecommendedTweaks | Should -Not -Contain 'WPFTweaksNextDnsStrict'
-            $res.RecommendedTweaks | Should -Contain 'WPFCrysisNextDnsDoH'
+            $res.RecommendedTweaks | Should -Not -Contain 'WPFCrysisNextDnsDoH'
+            $res.RecommendedTweaks | Should -Contain 'WPFTweaksEnableLowLatencyNic'
         } finally {
             if ($null -eq $prevNextDnsId) { Remove-Item Env:\KAANUTIL_NEXTDNS_PROFILE_ID -ErrorAction SilentlyContinue }
             else { $env:KAANUTIL_NEXTDNS_PROFILE_ID = $prevNextDnsId }
@@ -141,19 +142,5 @@ Describe "SmartOptimizer, SystemDoctor & HealthCheck Offline/DryRun" {
         $hc = Test-KaanHealthCheck
         $hc | Should -Not -BeNullOrEmpty
         Should -Invoke Invoke-WebRequest -Times 0 -Exactly
-    }
-}
-
-Describe "Sysmon Uninstall & BrowserSessionShield Security" {
-    It "checks Authenticode signature before executing Sysmon uninstall" {
-        $src = Get-Content -LiteralPath (Join-Path $script:repoRoot 'functions\public\Uninstall-KaanSysmon.ps1') -Raw -Encoding UTF8
-        $src | Should -Match 'Get-AuthenticodeSignature'
-        $src | Should -Match '-accepteula'
-    }
-
-    It "strips --user-data-dir and quoted --load-extension in BrowserSessionShield" {
-        $src = Get-Content -LiteralPath (Join-Path $script:repoRoot 'functions\public\Invoke-KaanBrowserSessionShield.ps1') -Raw -Encoding UTF8
-        $src | Should -Match '--user-data-dir='
-        $src | Should -Match '--load-extension='
     }
 }

@@ -15,7 +15,7 @@
       4. config\*.json as raw text           -> $sync.configs.<name>
       5. config\locales\*.json as raw text   -> $sync.configs.locales.<name>
       6. assets\offline\manifest.json        -> $sync.KaanOfflineManifest
-      7. tools\DriverManager.ps1 and assets\KaanProfile.ps1 as base64
+      7. tools\DriverManager.ps1 as RAW here-string
                                              -> $sync.KaanEmbeddedScripts[<file name>]
       8. xaml\inputXML.xaml                  -> $inputXML
       9. tools\autounattend.xml              -> $WinUtilAutounattendXml
@@ -269,8 +269,7 @@ try {
     # --- 7. helper scripts -----------------------------------------------------------------
     $bundleBlocks = New-Object System.Collections.Generic.List[string]
     foreach ($bundle in @(
-            @{ Name = "DriverManager.ps1"; Path = "tools\DriverManager.ps1" },
-            @{ Name = "KaanProfile.ps1"; Path = "assets\KaanProfile.ps1" })) {
+            @{ Name = "DriverManager.ps1"; Path = "tools\DriverManager.ps1" })) {
         $bundlePath = [IO.Path]::Combine($compileRoot, $bundle.Path)
         if (-not [IO.File]::Exists($bundlePath)) {
             Write-Warning "[Compile] $($bundle.Path) yok; derlenmis paket onu kaynak agaci olmadan acamaz."
@@ -315,6 +314,14 @@ try {
     }
 
     # --- 8-9. XAML and autounattend --------------------------------------------------------
+    $xamlBuilderPath = [IO.Path]::Combine($compileRoot, "tools\Build-KaanXaml.ps1")
+    $xamlPartsDir = [IO.Path]::Combine($compileRoot, "xaml\parts")
+    if ([IO.File]::Exists($xamlBuilderPath) -and [IO.Directory]::Exists($xamlPartsDir)) {
+        & $xamlBuilderPath | Out-Null
+        if ($LASTEXITCODE -ne 0) {
+            throw "xaml\parts derleme basarisiz (Build-KaanXaml.ps1)."
+        }
+    }
     $xamlText = Read-KaanCompileInput -RelativePath "xaml\inputXML.xaml"
     $autounattendText = Read-KaanCompileInput -RelativePath "tools\autounattend.xml" -Optional
 
@@ -323,14 +330,14 @@ try {
     $stampHasher = [System.Security.Cryptography.SHA256]::Create()
     $stampSource = New-Object System.Text.StringBuilder
     try {
-        foreach ($rel in @('Compile.ps1', 'scripts\start.ps1', 'scripts\main.ps1', 'xaml\inputXML.xaml', 'assets\offline\manifest.json', 'tools\DriverManager.ps1', 'assets\KaanProfile.ps1', 'tools\autounattend.xml')) {
+        foreach ($rel in @('Compile.ps1', 'scripts\start.ps1', 'scripts\main.ps1', 'xaml\inputXML.xaml', 'assets\offline\manifest.json', 'tools\DriverManager.ps1', 'tools\autounattend.xml')) {
             $full = [IO.Path]::Combine($compileRoot, $rel)
             if ([IO.File]::Exists($full)) {
                 $fi = [IO.FileInfo]::new($full)
                 [void]$stampSource.Append($rel).Append('|').Append($fi.Length).Append('|').Append($fi.LastWriteTimeUtc.Ticks).Append("`n")
             }
         }
-        foreach ($p in @($functionPaths + $configPaths + $localePaths + (Get-KaanCompileFileList -RelativeDirectory "tools\drivermanager" -Extension ".ps1"))) {
+        foreach ($p in @($functionPaths + $configPaths + $localePaths + (Get-KaanCompileFileList -RelativeDirectory "tools\drivermanager" -Extension ".ps1") + (Get-KaanCompileFileList -RelativeDirectory "xaml\parts" -Extension ".xamlfrag"))) {
             $fi = [IO.FileInfo]::new($p)
             [void]$stampSource.Append((Get-KaanRelativePath $p)).Append('|').Append($fi.Length).Append('|').Append($fi.LastWriteTimeUtc.Ticks).Append("`n")
         }

@@ -32,6 +32,10 @@ function Invoke-WPFButton {
         Step-WinUtilJob -Hide
     }
 
+    if ((Get-Command -Name 'Invoke-KaanFluentUiButton' -ErrorAction SilentlyContinue) -and (Invoke-KaanFluentUiButton -Button $Button)) {
+        return
+    }
+
     # Switch-driven buttons that change the system. Anything in feature.json counts too. The
     # WPFPanel* entries are the exception only when they hand off to a Windows applet, which is
     # what a missing function means; the two that carry one change the system themselves and
@@ -43,7 +47,7 @@ function Invoke-WPFButton {
         [string[]]@(
             "WPFInstallUpgrade", "WPFAddUltPerf", "WPFRemoveUltPerf",
             "WPFUpdatesdefault", "WPFUpdatesdisable", "WPFUpdatessecurity",
-            "WPFGetInstalledAppx", "WPFClearPackageCache", "WPFKaanTweaksInstallProfile", "WPFCrysisTweaksInstallProfile"
+            "WPFGetInstalledAppx", "WPFClearPackageCache"
         ),
         [System.StringComparer]::OrdinalIgnoreCase
     )
@@ -57,11 +61,16 @@ function Invoke-WPFButton {
     $isCrysisWork = $null -ne $crysisEntry -and ($crysisEntry.Type -eq "Button" -or $crysisEntry.Type -eq "ToggleButton")
 
     # A CrysisConfig button or switch, or a button elsewhere that runs one of its actions. The
-    # action has one owner, the CrysisConfig entry.
+    # action has one owner, the CrysisConfig entry. Static DPI/DNS card buttons in WPFTab7 also
+    # route through Invoke-WPFCrysisButton so their jobs/DryRun/logging stay uniform.
+    $staticCrysisActionButtons = @(
+        "WPFRunCensorshipLayerScan", "WPFDpiStop", "WPFConfigureNextDnsApi",
+        "WPFRunSpeedTest", "WPFRunDnsLeakTest", "WPFDriverRepairNow", "WPFKaanRefreshTelemetry"
+    )
     $crysisActionKey = switch ($Button) {
-        "WPFDriverRepairNow"       { "WPFRunDriverRepair" }
-        "WPFKaanRefreshTelemetry"  { "WPFKaanRefreshTelemetry" }
-        default { if ($isCrysisWork) { $Button } }
+        "WPFDriverRepairNow"        { "WPFRunDriverRepair" }
+        "WPFKaanRefreshTelemetry"   { "WPFKaanRefreshTelemetry" }
+        default { if ($isCrysisWork -or ($Button -in $staticCrysisActionButtons)) { $Button } }
     }
 
     if ($crysisActionKey) {
@@ -293,7 +302,6 @@ function Invoke-WPFButtonAction {
         "WPFCrysisTweaksPresetMinimal"   = "WPFKaanTweaksPresetMinimal"
         "WPFCrysisTweaksPresetAdvanced"  = "WPFKaanTweaksPresetAdvanced"
         "WPFCrysisTweaksSelectAll"       = "WPFKaanTweaksSelectAll"
-        "WPFCrysisTweaksInstallProfile"  = "WPFKaanTweaksInstallProfile"
     }
     if ($legacyButtonMap.ContainsKey($Button)) {
         $Button = $legacyButtonMap[$Button]
@@ -335,10 +343,8 @@ function Invoke-WPFButtonAction {
         "WPFKaanTweaksSelectAll" {Invoke-WPFCrysisSelectAll -Kind "Tweaks"}
         "WPFKaanTweaksApplySelected" {Invoke-WPFCrysisApply -Kind "Tweaks"}
         "WPFKaanTweaksUndoSelected" {Invoke-WPFCrysisApply -Kind "Tweaks" -Undo}
-        "WPFKaanTweaksInstallProfile" {Invoke-WinUtilInstallPSProfile}
         "WPFToggleDryRun" {Switch-KaanDryRun}
         "WPFDriverStatusRefresh" {Update-KaanDriverStatusPanel -Force}
-        "WPFSecurityHudRefresh" {Update-KaanSecurityHudPanel -Force}
         "WPFInstall" {Invoke-WPFInstall}
         "WPFUninstall" {Invoke-WPFUnInstall}
         "WPFInstallUpgrade" {Invoke-WPFInstallUpgrade}
@@ -557,6 +563,7 @@ function Invoke-WPFButtonAction {
         # Closing may be declined, or leave a job running that outlives the window, so the
         # goodbye belongs at the point the process actually ends rather than here
         "WPFCloseButton" {$sync.Form.Close()}
+        "WPFTab9BT" { Invoke-WPFTab "WPFTab9BT" }
         "WPFMinimizeButton" {[Windows.SystemCommands]::MinimizeWindow($sync.Form)}
         "WPFMaximizeButton" {
             if ($sync.Form.WindowState -eq [Windows.WindowState]::Normal) {

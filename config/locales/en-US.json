@@ -4,11 +4,12 @@
   "tabs": {
     "Install": "Applications",
     "Tweaks": "Optimization",
-    "KaanTweaks": "Advanced Optimization",
-    "KaanConfig": "Network & Security",
-    "Config": "Configuration",
+    "KaanTweaks": "Advanced Settings",
+    "KaanConfig": "Network, DPI & Security",
+    "Config": "Maintenance & Tools",
     "Updates": "Updates",
     "Win11ISO": "Windows ISO Builder",
+    "Settings": "Settings",
     "Security": "Security & Hardening",
     "Gaming": "Gaming & Latency",
     "Repair": "System Health & Repair"
@@ -74,9 +75,9 @@
     "security": {
       "title": "Security & Hardening",
       "asr": "Defender Attack Surface Reduction (ASR) Rules",
-      "lsa": "LSA RunAsPPL Memory Protection",
-      "canary": "Canary Decoy Traps (Ransomware/Stealer Detection)",
-      "lolbas": "LOLBAS Process Firewall Block Shield"
+      "lsa": "LSA RunAsPPL Memory Protection (Optional)",
+      "smb": "Disable SMBv1 & LLMNR",
+      "autorun": "Disable AutoRun / AutoPlay"
     },
     "winget": {
       "title": "Silent Package Manager (WinGet)",

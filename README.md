@@ -16,15 +16,13 @@ Tüm değişiklikler **tek-sahip kayıt defteri sözleşmesi (single-owner regis
 
 | Alan | Kapsam |
 | --- | --- |
-| **Modern Fluent Arayüz & Temalar** | **8 seçilebilir tema + Auto** (`Light`, `Dark`, `Midnight`, `Catppuccin`, `Nord`, `Emerald`, `Obsidian`, `Sepia`), otomatik tema/yazı ölçeği kalıcılığı, **tam genişlik uygulama kataloğu + yatay hızlı eylem çubuğu**, `▾`/`▸` sayaçlı kategori başlıkları, `WindowChrome` ekranı kaplama / `WorkArea` taşma koruması, **C# `FastCardFactory` + paralel 32x32 ikon ön yükleme**, %150–%175 High-DPI responsive yerleşim ve tam klavye kısayolları (`Ctrl+1..8`, `Ctrl+F/K`, `Ctrl+L`, `Alt+Harf`, `F1`) |
-| **Sistem, Gecikme & Çekirdek** | MSI Mode (GPU/NIC), CPU Core Parking & Power Throttling, MMCSS oyun/tepkisellik profili, `GlobalTimerResolutionRequests`, `Win32PrioritySeparation`, Başlangıç Uygulama Gecikmesi kapatma (`Serialize`), DPC/ISR gecikme teşhisi |
-| **Gizlilik, AI & 2026 Debloat** | Windows AI / Recall / Click to Do / Copilot politikaları (`AllowCopilotRuntime`, `BingChat\IsUserEligible`, **`systemAIModels` CapabilityAccess Deny**), Paint / Notepad / Edge / Office / **Google Chrome Gemini & GenAI** kurumsal ilkeleri, OFGB reklam temizliği, M365 Copilot kurulum & bildirim temizliği, Başlat Arama WebView2 kapatma, Başlat kullanıcı bilgisi gizleme, Windows 11 klasik sağ tık menüsü |
-| **SecureCore & Siber Güvenlik** | LSA RunAsPPL, Defender ASR Tier 1 (Block) & Tier 2 (Audit-first), Cloud/Network/PUA koruması, WSH/Office Makro/SMBv1 sertleştirme, Sysmon Modular, Stealer Sentry V2, Canary Sentry honeypot, HardeningKitty & PersistenceSniper (salt okunur) |
-| **Şifreli DNS (NextDNS) & Ağ** | Sadeleştirilmiş **NextDNS-odaklı DNS yönetimi** (NextDNS CLI otomatik WinGet kurulumu + NextDNS Normal/Strict Windows DoH + güvenli DHCP sıfırlama), yerel DPAPI kasalı NextDNS Profil/API yönetimi, canlı DNS sızıntı/hız testi; düzeltilmiş ISS tabanlı **GoodbyeDPI** profilleri, otomatik DPI benchmark (`discord.com` + `pastebin.com`), NextDNS çakışma algılama, tek tık `WPFDpiStop` ve canlı `✓ Uygulandı` rozeti |
-| **Sistem Bakım & Kalıntı Denetimi** | **Artık & Hayalet Kalıntı Denetimi** (ölü/yinelenen `PATH`, kırık `.lnk` kısayollar, yetim Uninstall kayıtları, hayalet servisler, CrashDump/WER boyutu — salt okunur), **Sistem Doktoru** (`chkdsk` → `DISM /RestoreHealth` → `sfc /scannow` + WMI + Windows Update), PS7 uyumluluk vekilini koruyan güvenli geçici dosya temizliği |
-| **Modüler Sürücü Yöneticisi** | `tools\DriverManager.ps1` + 5 modüllü `tools\drivermanager\` mimarisi ve `scripts\driverguncelle.ps1` ile çevrimiçi/çevrimdışı sürücü envanteri, eksik sürücü onarımı ve eski DriverStore temizliği |
-| **Uygulama & AppX Yönetimi** | 395 uygulama kataloğu (`WinGet`: 393 / `Chocolatey`: 318 / `Scoop`: **161** doğrulanmış ID; `UniGetUI`, `Bulk Crap Uninstaller`, `btop4win`, `Wintoys`, `Figma` dahil), geliştirici/oyuncu/güvenlik/ofis paket ön ayarları, 11 bölümlü simetrik `tr-TR`/`en-US` yerelleştirme sözleşmesi ve korumalı izin listeli (`appx_allowlist.json`) güvenli AppX temizliği |
-| **Gömülü Arsenik CLI Profili** | `assets\KaanProfile.ps1` (6 bloklu AST senkron: `CORE`, `SYSTEM`, `TOOLS`, `SPEEDTEST`, `DNS`, `DIAGNOSTICS`; 216 fonksiyon) üzerinden [`arsenik-cli`](https://github.com/sanjarkola-collab/arsenik-cli) ile senkronize konsol yardımcıları: modüler **Speedtest (`speedtest\{core,engines,history,profiles}.ps1`)** ve **`hiz-capraz`** (`-Quick`/`-History`/`-CompareLast`/`-ExportPath *.md|*.csv|*.json`), `otokapat -Test -Json`, zero-process Git rozetleri (`Get-ArsenikGitBranch`) + OSC 9;9 CWD prompt, `PSReadLine` sır-sızıntı (`-AddToHistoryHandler`) koruması, `mkcd`/`tree`/`view`/`fz`/`ep`, `guncelle`/`guncelle-tam`/`guncelle-sistem`/`guncelle-full`/`wau`, `cliguncelle`, `sistem-saglik`, `nextdns-durum`, `arsenik-doktor`, `zd`, `dosya-hash` |
+| **Modern Fluent Arayüz & Temalar** | **6 sekmeli WinUI 3 / Fluent sol navigasyon** (`Uygulamalar`, `Optimizasyon`, `İleri Ayarlar`, `Ağ, DPI & Güvenlik`, `Bakım & Araçlar`, `Ayarlar`), modüler `xaml\parts\*.xamlfrag` → `tools\Build-KaanXaml.ps1` derlemesi, `WindowStyle="None"` + `WindowChrome` hayalet düğme düzeltmesi, **8 seçilebilir tema + Auto** (`Light`, `Dark`, `Midnight`, `Catppuccin`, `Nord`, `Emerald`, `Obsidian`, `Sepia`), tek satır Uygulamalar araç çubuğu ve sanallaştırılmış liste |
+| **Sistem, Gecikme & İleri Ayarlar** | Tekilleştirilmiş `İleri Ayarlar` (`config\kaantweaks.json`): `Win32PrioritySeparation` seçici (`0x02`/`0x26`/`0x2A`), MSI Mode (GPU/NIC), `GlobalTimerResolutionRequests` (Win11 22H2+), MPO (24H2+ `DisableOverlays=1`), MMCSS `Games`, GameDVR, FTH, Timer Coalescing, akıllı dizüstü korumalı CPU Core Parking & Power Throttling, IRQ Affinity ve salt okunur DPC/ISR gecikme teşhisi |
+| **İki Katmanlı AtlasOS v0.6.2+** | **Katman A (Geri Alınabilir Profil):** `AtlasPowerTimer`, `AtlasLatencyHardware`, `AtlasPrivacyTelemetry`, `AtlasUsability` alt modülleri (Defender `defender-enable` ve CPU Mitigations `mitigations-default` varsayılan açık; VBS kapatma yalnızca açık onaylı). **Katman B (Resmi Atlas Manager):** Derleme (`26200`/`26300`), adaptör (`plugged-in`), 3. parti AV ön kontrolleri, SHA-256 doğrulamalı indirme ve `%windir%\AtlasDesktop` algılama |
+| **Gizlilik, AI & Win11 24H2/25H2/26H2 Temizliği** | Birleştirilmiş Windows Recall / Copilot / Click to Do / Paint / Notepad / Edge / Office / **Google Chrome Gemini & GenAI** ilkeleri, OFGB reklam/öneri temizliği, Başlat Arama WebView2 ve kullanıcı bilgisi gizleme, Windows 11 klasik sağ tık menüsü |
+| **Ağ, DPI & Temel Sertleştirme** | Gerçek **Zapret (`winws.exe`)** ve resmi **GoodbyeDPI-Turkey** Türkiye ISS profilleri (`TurkiyeGenel`, Türk Telekom, Superonline, Agresif) + Hostlist/Blacklist + `VPN Guard` + Katman Teşhisi; **5 sağlayıcılı şifreli DNS (DoH)**: `DHCP`, `Cloudflare`, `Quad9`, `AdGuard`, `NextDNS` (DPAPI); yerelleştirmeden bağımsız native `Get/Set-NetTCPSetting` & `Get/Set-NetOffloadGlobalSetting` ağ ayarı; Defender PUA/Ağ Koruması, ASR Tier 1, SMBv1/LLMNR/AutoRun/Remote Assistance sertleştirmesi (`config\kaanconfig.json`) |
+| **Bakım, Sistem Doktoru & Sürücüler** | `Bakım & Araçlar` sekmesinde taşınmış **Sürücü Yöneticisi** (`tools\DriverManager.ps1` + 5 modüllü `tools\drivermanager\`), **Sistem Doktoru** (`chkdsk` → `DISM /RestoreHealth` → `sfc /scannow` + WMI + Windows Update), Windows Özellikleri, Güncellemeler, Windows ISO ve korumalı izin listeli (`appx_allowlist.json`) güvenli AppX temizliği |
+| **Uygulama Kataloğu** | 395 uygulama kataloğu (`WinGet`: 393 / `Chocolatey`: 318 / `Scoop`: **161** doğrulanmış ID), geliştirici/oyuncu/güvenlik/ofis paket ön ayarları ve 11 bölümlü simetrik `tr-TR`/`en-US` yerelleştirme sözleşmesi |
 
 ---
 
@@ -102,9 +100,9 @@ Depo kök dizininden veya açılmış `KaanUtil_Release.zip` klasöründen başl
 
 | Ön Ayar | Kapsam |
 | --- | --- |
-| `Standard` | Çoğu kullanıcı için dengeli sistem, gizlilik, şifreli DNS ve bakım ayarları |
-| `Minimal` | Temel gizlilik, telemetri ve PUA koruması içeren en sade profil |
-| `Advanced` | Güvenlik sertleştirme (SecureCore), düşük gecikme ve AI/OneDrive temizliği dahil ileri düzey profil |
+| `Standard` | 14 ayar: çoğu kullanıcı için dengeli sistem, gizlilik ve temel güvenlik profili (12 Optimizasyon + 2 Ağ/DPI/Güvenlik) |
+| `Minimal` | 5 ayar: temel gizlilik, telemetri ve PUA koruması içeren en sade profil (4 Optimizasyon + 1 Ağ/DPI/Güvenlik) |
+| `Advanced` | 26 ayar: düşük gecikme, AI/OneDrive temizliği ve güvenli sertleştirme içeren ileri profil (12 Optimizasyon + 8 İleri Ayar + 5 Ağ/DPI/Güvenlik + 1 AppX) |
 | `AppxDefault` | Sık kullanılan gereksiz yerleşik AppX paketlerinin güvenli temizliği |
 | `AppxAdvanced` | Genişletilmiş yerleşik AppX paketi temizlik listesi |
 | `KaanDeveloper` | Geliştirici araçları (VS Code, Git, Docker Desktop, Node.js, Python 3.13, Bun, Windows Terminal, DBeaver, Postman vb.) |
@@ -121,7 +119,7 @@ Depo kök dizininden veya açılmış `KaanUtil_Release.zip` klasöründen başl
 - **Fail-Closed SHA-256 Doğrulama:** `run.ps1`, GitHub Releases üzerinden `KaanUtil.ps1` ve `release-checksums.txt` varlıklarını indirir; SHA-256 uyuşmazlığında veya liste eksikliğinde çalıştırmayı koşulsuz durdurur.
 - **Sıfır Düz Metin Sır (Zero Plaintext Secrets):** NextDNS Profil ID ve API anahtarları yalnızca yerel makinede Windows DPAPI ile şifrelenir; depo dosyalarına asla düz metin anahtar yazılmaz.
 - **Kültür Bağımsız Güvenlik (`tr-TR` Safe):** Türkçe Windows'ta `I`/`ı` ve `İ`/`i` vaka eşleşme hatalarını önlemek için `OrdinalIgnoreCase`, `CultureInvariant` ve `ToLowerInvariant()` zorunlu kılınır ve CI tarafından test edilir.
-- **İnce Taşınabilir Paketler:** Kullanıcı paketi `KaanUtil_Release.zip` **1,47 MB** (`1.542.135` bayt / `< 2 MB` sert bütçe; `RAW:` gömme + AST yorum sıkıştırma + kayıpsız PNG optimizasyonu, WinPS 5.1 == PS 7+ bayt-özdeş `KaanUtil.ps1` SHA-256) olarak üretilir; yeniden dağıtılabilir çevrimdışı varlıklar ayrı `KaanUtil_Offline_Assets.zip` arşivinde paketlenir.
+- **İnce Taşınabilir Paketler:** Kullanıcı paketi `KaanUtil_Release.zip` **< 2 MB** bütçesinde (`RAW:` gömme + AST yorum sıkıştırma + kayıpsız PNG optimizasyonu, WinPS 5.1 == PS 7+ bayt-özdeş `KaanUtil.ps1` SHA-256) üretilir; yeniden dağıtılabilir çevrimdışı varlıklar ayrı `KaanUtil_Offline_Assets.zip` arşivinde paketlenir.
 - **Private Depo / Cloudflare Worker:** `tools\distribution\Deploy-Worker.ps1` ile kurulan Worker `/health`, `/release-checksums.txt`, `/KaanUtil.ps1`, `/KaanUtil_Release.zip` ve `/KaanUtil_Offline_Assets.zip` uçlarını sunar.
 
 ---
@@ -143,9 +141,8 @@ Depo kök dizininden veya açılmış `KaanUtil_Release.zip` klasöründen başl
 # Statik kod analizi (PSScriptAnalyzer 1.25.0)
 Invoke-ScriptAnalyzer -Path . -Settings .\lint\PSScriptAnalyser.ps1 -Recurse
 
-# Gömülü KaanProfile.ps1 hijyen ve arsenik-cli parite denetimi
-.\tools\Test-KaanProfileSync.ps1
-.\tools\Sync-KaanProfile.ps1 -ArsenikPath <arsenik-cli-dizini> -Check
+# Modüler XAML parçalarını birleştir ve doğrula
+.\tools\Build-KaanXaml.ps1
 
 # Çift-motor doğrulama (WinPS 5.1 == PS 7+ bayt-özdeş derleme) ve paketler
 .\Compile.ps1 -Release

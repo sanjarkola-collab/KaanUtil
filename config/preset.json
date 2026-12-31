@@ -1,7 +1,6 @@
 ﻿{
     "Standard":  [
                      "WPFTweaksAsrTier1",
-                     "WPFTweaksClearDefenderExclusions",
                      "WPFTweaksDisableNicPowerSaving",
                      "WPFTweaksActivity",
                      "WPFTweaksConsumerFeatures",
@@ -24,12 +23,9 @@
                     "WPFTweaksTelemetry"
                 ],
     "Advanced":  [
-                     "WPFTweaksLsaProtection",
                      "WPFTweaksAsrTier1",
                      "WPFTweaksDefenderNetworkProtection",
                      "WPFTweaksDefenderPuaProtection",
-                     "WPFTweaksClearDefenderExclusions",
-                     "WPFCrysisKaanSysmon",
                      "WPFTweaksDisableNicPowerSaving",
                      "WPFTweaksEnableLowLatencyNic",
                      "WPFTweaksEnableMsiMode",
@@ -39,7 +35,6 @@
                      "WPFTweaksMmcssGameTuning",
                      "WPFTweaksDeepAiDisable",
                      "WPFTweaksOfgbAds",
-                     "WPFAutoSelectDpi",
                      "WPFTweaksRestorePoint",
                      "WPFTweaksActivity",
                      "WPFTweaksConsumerFeatures",

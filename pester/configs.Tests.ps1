@@ -438,6 +438,7 @@ Describe "UI-rendered config entries" {
         $invalidEntries = New-Object System.Collections.Generic.List[string]
 
         foreach ($entry in $dns.PSObject.Properties) {
+            if ($entry.Name -eq 'DHCP') { continue }
             foreach ($missingField in (Get-WinUtilMissingRequiredFields -EntryName $entry.Name -Entry $entry.Value -RequiredFields $requiredFields)) {
                 $invalidEntries.Add($missingField)
             }
@@ -460,14 +461,16 @@ Describe "UI-rendered config entries" {
         }
     }
 
-    It "exposes every configured DNS provider in the DNS combobox" {
+    It "exposes every configured DNS provider in WPFDnsProviderCombo" {
         $dns = Get-WinUtilConfigObject -Name "dns"
-        $tweaks = Get-WinUtilConfigObject -Name "tweaks"
-        $comboItems = @($tweaks.WPFchangedns.ComboItems -split " ")
+        $xaml = [xml](Get-Content -LiteralPath $script:xamlPath -Raw -Encoding UTF8)
+        $combo = $xaml.SelectSingleNode('//*[local-name()="ComboBox"][@Name="WPFDnsProviderCombo"]')
+        $combo | Should -Not -BeNullOrEmpty
+        $comboItems = @($combo.SelectNodes('./*[local-name()="ComboBoxItem"]') | ForEach-Object { $_.GetAttribute('Tag') })
         $missingProviders = @($dns.PSObject.Properties.Name | Where-Object { $comboItems -notcontains $_ })
 
         if ($missingProviders.Count -gt 0) {
-            throw "WPFchangedns missing providers: $($missingProviders -join ', ')"
+            throw "WPFDnsProviderCombo missing providers: $($missingProviders -join ', ')"
         }
     }
 

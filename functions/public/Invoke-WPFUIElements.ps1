@@ -180,6 +180,7 @@
 
         $allCategories = @($organizedData.Values | ForEach-Object { $_.Keys } | Sort-Object -Unique)
         $hasBundles = $false
+        $bundleItems = New-Object System.Collections.Generic.List[object]
         $firstGroup = $true
         foreach ($catKey in $allCategories) {
             $catItems = @()
@@ -203,15 +204,7 @@
 
             if ($catKey -like "02__*" -or $catClean -like "*Paketler*") {
                 $hasBundles = $true
-                $bLabel = [Windows.Controls.TextBlock]::new()
-                $bLabel.Text = "Hazır Paketler:"
-                $bLabel.VerticalAlignment = [Windows.VerticalAlignment]::Center
-                $bLabel.Margin = [Windows.Thickness]::new(2, 0, 8, 0)
-                $bLabel.FontWeight = [Windows.FontWeights]::SemiBold
-                $bLabel.SetResourceReference([Windows.Controls.Control]::FontSizeProperty, "BadgeFontSize")
-                $bLabel.SetResourceReference([Windows.Controls.Control]::ForegroundProperty, "MutedForegroundColor")
-                $null = $row2.Children.Add($bLabel)
-                foreach ($it in $sortedItems) { & $addToolbarControl $row2 $it -CompactHeight }
+                foreach ($it in $sortedItems) { [void]$bundleItems.Add($it) }
             } else {
                 if (-not $firstGroup) { $null = $row1.Children.Add((& $newDivider)) }
                 $firstGroup = $false
@@ -228,8 +221,45 @@
             }
         }
 
+        if ($hasBundles -and $bundleItems.Count -gt 0) {
+            $null = $row1.Children.Add((& $newDivider))
+            $bundleToggle = [Windows.Controls.Primitives.ToggleButton]::new()
+            $bundleToggle.Name = "WPFBundlesDropdownToggle"
+            $bundleToggle.Content = "Hazır Paketler ▾"
+            $bundleToggle.Height = 30
+            $bundleToggle.Padding = [Windows.Thickness]::new(10, 0, 10, 0)
+            $bundleToggle.Margin = [Windows.Thickness]::new(2, 2, 2, 2)
+            $bundleToggle.Cursor = [System.Windows.Input.Cursors]::Hand
+            $chipStyle = $window.TryFindResource("FilterChipToggleStyle")
+            if ($null -ne $chipStyle) { $bundleToggle.Style = $chipStyle }
+            $sync["WPFBundlesDropdownToggle"] = $bundleToggle
+            $null = $row1.Children.Add($bundleToggle)
+
+            $bundlePopup = [Windows.Controls.Primitives.Popup]::new()
+            $bundlePopup.PlacementTarget = $bundleToggle
+            $bundlePopup.Placement = [Windows.Controls.Primitives.PlacementMode]::Bottom
+            $bundlePopup.StaysOpen = $false
+            $bundlePopup.AllowsTransparency = $true
+            $popupBorder = [Windows.Controls.Border]::new()
+            $popupBorder.SetResourceReference([Windows.Controls.Border]::BackgroundProperty, "CardBackgroundColor")
+            $popupBorder.SetResourceReference([Windows.Controls.Border]::BorderBrushProperty, "CardBorderColor")
+            $popupBorder.BorderThickness = [Windows.Thickness]::new(1)
+            $popupBorder.SetResourceReference([Windows.Controls.Border]::CornerRadiusProperty, "CardCornerRadius")
+            $popupBorder.Padding = [Windows.Thickness]::new(6)
+            $popupStack = [Windows.Controls.StackPanel]::new()
+            $popupStack.Orientation = [Windows.Controls.Orientation]::Vertical
+            foreach ($it in $bundleItems) { & $addToolbarControl $popupStack $it -CompactHeight }
+            $popupBorder.Child = $popupStack
+            $bundlePopup.Child = $popupBorder
+            $sync["WPFBundlesDropdownPopup"] = $bundlePopup
+            $bundleToggle.Add_Checked({ if ($sync.WPFBundlesDropdownPopup) { $sync.WPFBundlesDropdownPopup.IsOpen = $true } })
+            $bundleToggle.Add_Unchecked({ if ($sync.WPFBundlesDropdownPopup) { $sync.WPFBundlesDropdownPopup.IsOpen = $false } })
+            $bundlePopup.Add_Closed({ if ($sync.WPFBundlesDropdownToggle) { $sync.WPFBundlesDropdownToggle.IsChecked = $false } })
+            $null = $row1.Children.Add($bundlePopup)
+        }
+
         $null = $toolbarStack.Children.Add($row1)
-        if ($hasBundles) { $null = $toolbarStack.Children.Add($row2) }
+        $null = $row2
         $toolbarBorder.Child = $toolbarStack
         $null = $targetGrid.Children.Add($toolbarBorder)
         return

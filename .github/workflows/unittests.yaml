@@ -72,25 +72,6 @@ jobs:
     - name: Checkout code
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-    - name: Checkout arsenik-cli for profile parity check
-      id: checkout-arsenik
-      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      with:
-        repository: sanjarkola-collab/arsenik-cli
-        path: _arsenik-cli
-        token: ${{ secrets.ARSENIK_REPO_TOKEN || github.token }}
-
-    - name: Audit KaanProfile hygiene and arsenik-cli parity
-      shell: pwsh
-      run: |
-        if (-not (Test-Path -LiteralPath '_arsenik-cli\subsystems' -PathType Container)) {
-          throw "arsenik-cli checkout missing (_arsenik-cli\subsystems not found)."
-        }
-        $res = & .\tools\Test-KaanProfileSync.ps1 -ArsenikPath '_arsenik-cli' -FailOnDrift | Select-Object -Last 1
-        if (-not $res.Passed) {
-          throw "KaanProfile sync audit failed: $($res.Errors -join '; ')"
-        }
-
     - name: Install Pester
       run: |
         Set-ExecutionPolicy -ExecutionPolicy Bypass -Scope Process
@@ -141,11 +122,10 @@ jobs:
           'pester/sanity.Tests.ps1',
           'pester/launcher.Tests.ps1',
           'pester/bundled-script.Tests.ps1',
-          'pester/profile-structure.Tests.ps1',
-          'pester/profile-sync.Tests.ps1',
-          'pester/profile-startup.Tests.ps1',
-          'pester/profile-commands.Tests.ps1',
-          'pester/profile-system.Tests.ps1',
+          'pester/atlas-integration.Tests.ps1',
+          'pester/zapret-dpi.Tests.ps1',
+          'pester/dpi-engine.Tests.ps1',
+          'pester/xaml.Tests.ps1',
           'pester/locales-parity.Tests.ps1',
           'pester/modernization-2026.Tests.ps1',
           'pester/nextdns-helpers.Tests.ps1',

@@ -26,14 +26,14 @@ BeforeAll {
 }
 
 Describe "Set-KaanMmcssTuning" {
-    It "writes the four Games task values through a backed-up bundle" {
+    It "writes the five Games task values (including SystemResponsiveness=10) through a backed-up bundle" {
         Mock Set-KaanPolicyBundle { $true }
 
         Set-KaanMmcssTuning | Should -BeTrue
 
         Should -Invoke Set-KaanPolicyBundle -Times 1 -Exactly -ParameterFilter {
-            $BundleName -eq 'MmcssGameTuning' -and @($Values).Count -eq 4 -and
-            @($Values | Where-Object { $_.Path -ne $script:gamesPath }).Count -eq 0 -and
+            $BundleName -eq 'MmcssGameTuning' -and @($Values).Count -eq 5 -and
+            (@($Values | Where-Object { $_.Name -eq 'SystemResponsiveness' })[0].Value -eq 10) -and
             (@($Values | Where-Object { $_.Name -eq 'Priority' })[0].Value -eq 6) -and
             (@($Values | Where-Object { $_.Name -eq 'Scheduling Category' })[0].Value -eq 'High') -and
             (@($Values | Where-Object { $_.Name -eq 'SFIO Priority' })[0].Value -eq 'High') -and
@@ -41,12 +41,14 @@ Describe "Set-KaanMmcssTuning" {
         }
     }
 
-    It "leaves SystemResponsiveness to its own entry" {
+    It "sets SystemResponsiveness=10 per AtlasOS/Microsoft Gaming spec" {
         Mock Set-KaanPolicyBundle { $true }
 
         Set-KaanMmcssTuning | Out-Null
 
-        Should -Invoke Set-KaanPolicyBundle -Times 0 -Exactly -ParameterFilter { @($Values | Where-Object { $_.Name -eq 'SystemResponsiveness' }).Count -gt 0 }
+        Should -Invoke Set-KaanPolicyBundle -Times 1 -Exactly -ParameterFilter {
+            (@($Values | Where-Object { $_.Name -eq 'SystemResponsiveness' })[0].Value -eq 10)
+        }
     }
 
     It "passes DryRun on and reports a failed bundle" {
@@ -96,7 +98,7 @@ Describe "Restore-KaanMmcssTuning" {
 
         Restore-KaanMmcssTuning -DryRun | Should -BeTrue
 
-        Should -Invoke Set-KaanRegistry -Times 4 -Exactly -ParameterFilter { $DryRun }
+        Should -Invoke Set-KaanRegistry -Times 5 -Exactly -ParameterFilter { $DryRun }
         Should -Invoke Set-KaanBackupFileRestored -Times 0 -Exactly
     }
 }

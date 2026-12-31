@@ -37,16 +37,13 @@ Describe "OS/Build compatibility engine" {
         (Test-KaanTweakOsCompatibility -TweakEntry $entry -TweakKey 'TestTweak' -BuildNumber 27000).Compatible | Should -BeFalse
     }
 
-    It "includes WPFTweaksDeepAiDisable (crysistweaks) and WPFTweaksDisableStartAccountNotifications (tweaks) with undo/build metadata" {
+    It "includes WPFTweaksDeepAiDisable (crysistweaks) and WPFTweaksOfgbAds (crysistweaks) with undo/build metadata" {
         $crysisTweaks = Get-Content -LiteralPath (Join-Path $script:repoRoot "config\kaantweaks.json") -Raw -Encoding UTF8 | ConvertFrom-Json
-        $tweaks = Get-Content -LiteralPath (Join-Path $script:repoRoot "config\tweaks.json") -Raw -Encoding UTF8 | ConvertFrom-Json
         $crysisTweaks.WPFTweaksDeepAiDisable | Should -Not -BeNullOrEmpty
         @($crysisTweaks.WPFTweaksDeepAiDisable.Tags) | Should -Contain 'Reversible'
 
-        $tweaks.WPFTweaksDisableStartAccountNotifications | Should -Not -BeNullOrEmpty
-        $tweaks.WPFTweaksDisableStartAccountNotifications.MinBuild | Should -Be 22621
-        $tweaks.WPFTweaksDisableStartAccountNotifications.Reversible | Should -BeTrue
-        $tweaks.WPFTweaksDisableStartAccountNotifications.registry[0].OriginalValue | Should -Be '1'
+        $crysisTweaks.WPFTweaksOfgbAds | Should -Not -BeNullOrEmpty
+        @($crysisTweaks.WPFTweaksOfgbAds.Tags) | Should -Contain 'Reversible'
     }
 
     It "skips incompatible tweaks in Invoke-WinUtilTweaks without modifying registry" {

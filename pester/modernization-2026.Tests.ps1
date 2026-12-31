@@ -6,8 +6,6 @@
 BeforeAll {
     $script:repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
     . (Join-Path $script:repoRoot 'functions\public\Invoke-KaanSystemDoctor.ps1')
-    . (Join-Path $script:repoRoot 'functions\private\Get-KaanWmiPersistence.ps1')
-    . (Join-Path $script:repoRoot 'functions\public\Invoke-KaanStealerSentryV2.ps1')
     . (Join-Path $script:repoRoot 'functions\private\Resolve-KaanBundledScript.ps1')
     . (Join-Path $script:repoRoot 'functions\private\Invoke-WinutilThemeChange.ps1')
 
@@ -98,33 +96,6 @@ Describe 'Invoke-KaanSystemDoctor DISM 3010 & WMI verification' {
     }
 }
 
-Describe 'Invoke-KaanStealerSentryV2 multi-profile & numeric version sorting' {
-    It 'scans Profile 1 alongside Default and selects extension version 10.0.0 over 9.0.0' {
-        $fakeLocalAppData = Join-Path $TestDrive 'LocalAppData'
-        $extV9 = Join-Path $fakeLocalAppData 'Google\Chrome\User Data\Profile 1\Extensions\abcdefabcdefabcdefabcdefabcdefab\9.0.0_0'
-        $extV10 = Join-Path $fakeLocalAppData 'Google\Chrome\User Data\Profile 1\Extensions\abcdefabcdefabcdefabcdefabcdefab\10.0.0_0'
-        $null = New-Item -ItemType Directory -Path $extV9 -Force
-        $null = New-Item -ItemType Directory -Path $extV10 -Force
-
-        $manifestV9 = @{ name = 'CleanV9'; version = '9.0.0'; permissions = @() } | ConvertTo-Json -Depth 4
-        $manifestV10 = @{ name = 'RiskyV10'; version = '10.0.0'; host_permissions = @('<all_urls>') } | ConvertTo-Json -Depth 4
-        [IO.File]::WriteAllText((Join-Path $extV9 'manifest.json'), $manifestV9, [Text.UTF8Encoding]::new($false))
-        [IO.File]::WriteAllText((Join-Path $extV10 'manifest.json'), $manifestV10, [Text.UTF8Encoding]::new($false))
-
-        $origLocal = $env:LOCALAPPDATA
-        $env:LOCALAPPDATA = $fakeLocalAppData
-        try {
-            Mock Get-KaanWmiPersistence { @() }
-            $res = Invoke-KaanStealerSentryV2 -DryRun
-            $hit = @($res.SuspiciousExtensions | Where-Object { $_.Name -eq 'RiskyV10' })
-            $hit.Count | Should -Be 1
-            $hit[0].RiskLevel | Should -Be 'Critical'
-        } finally {
-            $env:LOCALAPPDATA = $origLocal
-        }
-    }
-}
-
 Describe 'Resolve-KaanBundledScript GZIP and legacy plain Base64 decoding' {
     It 'decodes both GZIP:<base64> and plain <base64> embedded scripts with UTF-8 BOM' {
         Add-Type -AssemblyName System.IO.Compression -ErrorAction SilentlyContinue
@@ -152,21 +123,23 @@ Describe 'Resolve-KaanBundledScript GZIP and legacy plain Base64 decoding' {
                 DryRun              = $false
                 KaanEmbeddedScripts = @{
                     'DriverManager.ps1' = $gzB64
-                    'KaanProfile.ps1'   = $plainB64
                 }
             }
 
             $pGz = Resolve-KaanBundledScript -Name 'DriverManager.ps1' -Root $emptyRoot
-            $pPlain = Resolve-KaanBundledScript -Name 'KaanProfile.ps1' -Root $emptyRoot
             $pGz | Should -Not -BeNullOrEmpty
-            $pPlain | Should -Not -BeNullOrEmpty
 
             $bytesGz = [IO.File]::ReadAllBytes($pGz)
-            $bytesPlain = [IO.File]::ReadAllBytes($pPlain)
             ($bytesGz[0] -eq 0xEF -and $bytesGz[1] -eq 0xBB -and $bytesGz[2] -eq 0xBF) | Should -BeTrue
+            [IO.File]::ReadAllText($pGz, [Text.Encoding]::UTF8) | Should -Match 'Merhaba Turkce'
+
+            Remove-Item -LiteralPath $pGz -Force -ErrorAction SilentlyContinue
+            $sync.KaanEmbeddedScripts = @{ 'DriverManager.ps1' = $plainB64 }
+            $pPlain = Resolve-KaanBundledScript -Name 'DriverManager.ps1' -Root $emptyRoot
+            $pPlain | Should -Not -BeNullOrEmpty
+            $bytesPlain = [IO.File]::ReadAllBytes($pPlain)
             ($bytesPlain[0] -eq 0xEF -and $bytesPlain[1] -eq 0xBB -and $bytesPlain[2] -eq 0xBF) | Should -BeTrue
             $bytesGz.Length | Should -Be $bytesPlain.Length
-            [IO.File]::ReadAllText($pGz, [Text.Encoding]::UTF8) | Should -Match 'Merhaba Turkce'
         } finally {
             if ($null -ne $origSync) {
                 Set-Variable -Name 'sync' -Scope Global -Value $origSync
@@ -221,34 +194,6 @@ Describe 'Invoke-WinutilThemeChange #AARRGGBB color companion support' {
     }
 }
 
-Describe 'Sync-KaanProfile and Test-KaanProfileSync contracts' {
-    It 'tracks all 6 AST sync blocks, zero duplicate functions, and detects simulated drift' {
-        $profilePath = Join-Path $script:repoRoot 'assets\KaanProfile.ps1'
-        $text = [IO.File]::ReadAllText($profilePath, [Text.Encoding]::UTF8)
-        foreach ($blk in @('CORE', 'SYSTEM', 'TOOLS', 'SPEEDTEST', 'DNS', 'DIAGNOSTICS')) {
-            $text | Should -Match ("# --- BEGIN ARSENIK-CLI SYNC: $blk ---")
-            $text | Should -Match ("# --- END ARSENIK-CLI SYNC: $blk ---")
-        }
-
-        $audit = & (Join-Path $script:repoRoot 'tools\Test-KaanProfileSync.ps1') -EmbeddedProfilePath $profilePath -Quiet | Select-Object -Last 1
-        $audit.Passed | Should -BeTrue
-        $audit.DuplicateFunctionCount | Should -Be 0
-        $audit.RegionCount | Should -BeGreaterOrEqual 8
-        $audit.LoadTimeStatements | Should -BeLessOrEqual 8
-
-        # Simulated drift in temp copy with a mock arsenik-cli dir is detected cleanly
-        $arsPath = 'C:\Users\sence\Desktop\arsenik-cli'
-        if (Test-Path -LiteralPath (Join-Path $arsPath 'subsystems') -PathType Container) {
-            $driftedCopy = Join-Path $TestDrive 'KaanProfile_drifted.ps1'
-            $driftedText = $text.Replace('# --- BEGIN ARSENIK-CLI SYNC: DIAGNOSTICS ---' + "`r`n" + '# Source: arsenik-cli (', '# --- BEGIN ARSENIK-CLI SYNC: DIAGNOSTICS ---' + "`r`n" + '# Source: drifted-test (')
-            [IO.File]::WriteAllText($driftedCopy, $driftedText, [Text.UTF8Encoding]::new($true))
-            $driftAudit = & (Join-Path $script:repoRoot 'tools\Test-KaanProfileSync.ps1') -EmbeddedProfilePath $driftedCopy -ArsenikPath $arsPath -FailOnDrift -Quiet | Select-Object -Last 1
-            $driftAudit.Passed | Should -BeFalse
-            $driftAudit.BlockSyncOk | Should -BeFalse
-        }
-    }
-}
-
 Describe '2026 Deep De-AI (RemoveWindowsAI MIT) & AtlasOS v0.6.2 Clean-Room Tweaks' {
     It 'includes the 17 new 2026 RemoveWindowsAI policy keys in Get-KaanAiPolicyCatalog' {
         . (Join-Path $script:repoRoot 'functions\private\Get-KaanAiPolicyCatalog.ps1')
@@ -266,15 +211,16 @@ Describe '2026 Deep De-AI (RemoveWindowsAI MIT) & AtlasOS v0.6.2 Clean-Room Twea
         }
     }
 
-    It 'defines the 4 reversible AtlasOS v0.6.2 clean-room tweaks in config\kaantweaks.json' {
+    It 'defines the 4 reversible AtlasOS v0.6.2 clean-room tweaks across kaantweaks.json and kaanconfig.json' {
         $kt = Get-Content -LiteralPath (Join-Path $script:repoRoot 'config\kaantweaks.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+        $kc = Get-Content -LiteralPath (Join-Path $script:repoRoot 'config\kaanconfig.json') -Raw -Encoding UTF8 | ConvertFrom-Json
         foreach ($key in @(
             'WPFTweaksAtlasFaultTolerantHeap',
             'WPFTweaksAtlasTimerCoalescing',
             'WPFTweaksAtlasDisableSleepStudyAndAppArchiving',
             'WPFTweaksAtlasHardenRemoteAssistance'
         )) {
-            $entry = $kt.$key
+            $entry = if ($kt.PSObject.Properties[$key]) { $kt.$key } else { $kc.$key }
             $entry | Should -Not -BeNullOrEmpty -Because "$key must exist"
             $entry.function | Should -Be 'Invoke-KaanCrysisTweak'
             @($entry.registry).Count | Should -BeGreaterOrEqual 1
@@ -285,40 +231,18 @@ Describe '2026 Deep De-AI (RemoveWindowsAI MIT) & AtlasOS v0.6.2 Clean-Room Twea
             }
         }
     }
-
-    It 'exports synced Speedtest v3.5 and profile helpers from KaanProfile.ps1 and redacts secrets in env-bul' {
-        $profilePath = Join-Path $script:repoRoot 'assets\KaanProfile.ps1'
-        $ast = [System.Management.Automation.Language.Parser]::ParseFile($profilePath, [ref]$null, [ref]$null)
-        foreach ($fn in @('hiz-profil', 'profil-bench', 'env-bul', 'git-ozet', 'Show-ArsenikSpeedHistory')) {
-            $def = $ast.Find({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq "global:$fn" }, $true)
-            $def | Should -Not -BeNullOrEmpty -Because "global:$fn must be synced in KaanProfile.ps1"
-            if ($fn -eq 'env-bul') {
-                . ([scriptblock]::Create($def.Extent.Text))
-            }
-        }
-        $env:KAAN_TEST_SECRET_TOKEN = 'super_secret_987'
-        try {
-            $ev = env-bul 'KAAN_TEST_SECRET_TOKEN' -Json | ConvertFrom-Json
-            $ev.EnvCount | Should -Be 1
-            $ev.Variables[0].Redacted | Should -BeTrue
-            $ev.Variables[0].Value | Should -Be '<REDACTED>'
-        } finally {
-            Remove-Item -LiteralPath 'env:KAAN_TEST_SECRET_TOKEN' -ErrorAction SilentlyContinue
-            Remove-Item -LiteralPath 'function:global:env-bul' -ErrorAction SilentlyContinue
-        }
-    }
 }
 
-Describe 'Round 3 CrapFixer/Sophia Tweaks, SystemDoctor RebootReasons/UWF & Synced Speedtest v3.6' {
-    It 'defines the 4 reversible MIT-inspired hardening and privacy tweaks (Orders 33-36)' {
+Describe 'Round 3 CrapFixer/Sophia Tweaks and SystemDoctor RebootReasons/UWF' {
+    It 'defines the surviving MIT-inspired hardening and privacy tweaks across kaantweaks.json and kaanconfig.json' {
         $kt = Get-Content -LiteralPath (Join-Path $script:repoRoot 'config\kaantweaks.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+        $kc = Get-Content -LiteralPath (Join-Path $script:repoRoot 'config\kaanconfig.json') -Raw -Encoding UTF8 | ConvertFrom-Json
         foreach ($key in @(
             'WPFTweaksCrapFixerAutoRunHardening',
-            'WPFTweaksCrapFixerEdgeHardening',
             'WPFTweaksCrapFixerSpeechAndNarratorPrivacy',
             'WPFTweaksWin11StartMorePinsLayout'
         )) {
-            $entry = $kt.$key
+            $entry = if ($kt.PSObject.Properties[$key]) { $kt.$key } else { $kc.$key }
             $entry | Should -Not -BeNullOrEmpty -Because "$key must exist"
             $entry.function | Should -Be 'Invoke-KaanCrysisTweak'
             foreach ($reg in @($entry.registry)) {
@@ -346,33 +270,9 @@ Describe 'Round 3 CrapFixer/Sophia Tweaks, SystemDoctor RebootReasons/UWF & Sync
         $null -ne $rep.PSObject.Properties['UwfProtected'] | Should -BeTrue
         $rep.UwfProtected | Should -BeOfType [bool]
     }
-
-    It 'exports Speedtest v3.6 profile catalog/verdict, zd and dosya-hash from KaanProfile.ps1' {
-        $profilePath = Join-Path $script:repoRoot 'assets\KaanProfile.ps1'
-        $ast = [System.Management.Automation.Language.Parser]::ParseFile($profilePath, [ref]$null, [ref]$null)
-        foreach ($fn in @('Get-ArsenikSpeedProfileCatalog', 'Get-ArsenikSpeedProfileVerdict', 'zd', 'dosya-hash')) {
-            $def = $ast.Find({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq "global:$fn" }, $true)
-            $def | Should -Not -BeNullOrEmpty -Because "global:$fn must be synced in KaanProfile.ps1"
-            if ($fn -in @('Get-ArsenikSpeedProfileCatalog', 'dosya-hash')) {
-                . ([scriptblock]::Create($def.Extent.Text))
-            }
-        }
-        try {
-            $cat = @(Get-ArsenikSpeedProfileCatalog)
-            $cat.Count | Should -Be 6
-            $tmpFile = Join-Path $TestDrive 'hash_sample.txt'
-            [IO.File]::WriteAllText($tmpFile, 'kaanutil-v26', [Text.UTF8Encoding]::new($false))
-            $expected = (Get-FileHash -LiteralPath $tmpFile -Algorithm SHA256).Hash
-            $dh = dosya-hash -Path $tmpFile -Algorithm SHA256 -Expected $expected -Json | ConvertFrom-Json
-            $dh.Matched | Should -BeTrue
-        } finally {
-            Remove-Item -LiteralPath 'function:global:Get-ArsenikSpeedProfileCatalog' -ErrorAction SilentlyContinue
-            Remove-Item -LiteralPath 'function:global:dosya-hash' -ErrorAction SilentlyContinue
-        }
-    }
 }
 
-Describe 'Phase 1 & 3 2026 Final Contracts (RAW:, Edge AI, Orders 37-39, Doctor Firmware, Synced CORE)' {
+Describe 'Phase 1 & 3 2026 Final Contracts (RAW:, Edge AI, LLMNR, Doctor Firmware)' {
     It 'round-trips RAW: bundled scripts containing line-start here-string terminators, sentinel text, and Turkish chars' {
         $script:stagingOverride = Join-Path $TestDrive 'bin_raw'
         $null = New-Item -ItemType Directory -Path $script:stagingOverride -Force
@@ -387,9 +287,9 @@ Describe 'Phase 1 & 3 2026 Final Contracts (RAW:, Edge AI, Orders 37-39, Doctor 
             Set-Variable -Name 'sync' -Scope Global -Value @{
                 KaanRoot            = $emptyRoot
                 DryRun              = $false
-                KaanEmbeddedScripts = @{ 'KaanProfile.ps1' = $rawLiteral }
+                KaanEmbeddedScripts = @{ 'DriverManager.ps1' = $rawLiteral }
             }
-            $outPath = Resolve-KaanBundledScript -Name 'KaanProfile.ps1' -Root $emptyRoot
+            $outPath = Resolve-KaanBundledScript -Name 'DriverManager.ps1' -Root $emptyRoot
             $outPath | Should -Not -BeNullOrEmpty
             $decoded = [IO.File]::ReadAllText($outPath, [Text.Encoding]::UTF8)
             if ($decoded.Length -gt 0 -and $decoded[0] -eq [char]0xFEFF) { $decoded = $decoded.Substring(1) }
@@ -408,28 +308,16 @@ Describe 'Phase 1 & 3 2026 Final Contracts (RAW:, Edge AI, Orders 37-39, Doctor 
         }
     }
 
-    It 'defines Orders 37-39 and extended Order 34 with single-owner uniqueness across tweaks.json and kaantweaks.json' {
+    It 'enforces single-owner uniqueness across tweaks.json, kaantweaks.json, and kaanconfig.json' {
         $kt = Get-Content -LiteralPath (Join-Path $script:repoRoot 'config\kaantweaks.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+        $kc = Get-Content -LiteralPath (Join-Path $script:repoRoot 'config\kaanconfig.json') -Raw -Encoding UTF8 | ConvertFrom-Json
         $tw = Get-Content -LiteralPath (Join-Path $script:repoRoot 'config\tweaks.json') -Raw -Encoding UTF8 | ConvertFrom-Json
 
-        $edgeRegNames = @($kt.WPFTweaksCrapFixerEdgeHardening.registry | ForEach-Object { $_.Name })
-        $edgeRegNames | Should -Contain 'AddressBarTrendingSuggestEnabled'
-        $edgeRegNames | Should -Contain 'ShowPDFDefaultRecommendationsEnabled'
-
-        foreach ($key in @('WPFTweaksDisableOfficeCopilot', 'WPFTweaksDisableCloudSearch', 'WPFTweaksHardenLlmnrMulticast')) {
-            $entry = $kt.$key
-            $entry | Should -Not -BeNullOrEmpty -Because "$key must exist"
-            $entry.function | Should -Be 'Invoke-KaanCrysisTweak'
-            foreach ($reg in @($entry.registry)) {
-                $reg.Path | Should -Not -BeNullOrEmpty
-                $reg.Name | Should -Not -BeNullOrEmpty
-                $null -ne $reg.PSObject.Properties['OriginalValue'] | Should -BeTrue
-            }
-        }
+        $kc.WPFTweaksHardenLlmnrMulticast | Should -Not -BeNullOrEmpty
 
         $seen = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
         $dups = [System.Collections.Generic.List[string]]::new()
-        foreach ($cfg in @($tw, $kt)) {
+        foreach ($cfg in @($tw, $kt, $kc)) {
             foreach ($prop in $cfg.PSObject.Properties) {
                 if ($prop.Name.StartsWith('_', [StringComparison]::Ordinal)) { continue }
                 foreach ($reg in @($prop.Value.registry)) {
@@ -442,19 +330,18 @@ Describe 'Phase 1 & 3 2026 Final Contracts (RAW:, Edge AI, Orders 37-39, Doctor 
         $dups.Count | Should -Be 0 -Because ($dups -join '; ')
     }
 
-    It 'evaluates Orders 37-39 cleanly via Get-KaanTweakCurrentState and Get-KaanTweakDiffPreview (read-only)' {
+    It 'evaluates LLMNR hardening cleanly via Get-KaanTweakCurrentState and Get-KaanTweakDiffPreview (read-only)' {
         . (Join-Path $script:repoRoot 'functions\public\Get-KaanTweakCurrentState.ps1')
         . (Join-Path $script:repoRoot 'functions\public\Get-KaanTweakDiffPreview.ps1')
-        $kt = Get-Content -LiteralPath (Join-Path $script:repoRoot 'config\kaantweaks.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+        $kc = Get-Content -LiteralPath (Join-Path $script:repoRoot 'config\kaanconfig.json') -Raw -Encoding UTF8 | ConvertFrom-Json
         $origSync = Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction Ignore
         try {
-            Set-Variable -Name 'sync' -Scope Global -Value @{ configs = @{ tweaks = $kt } }
-            foreach ($k in @('WPFTweaksDisableOfficeCopilot', 'WPFTweaksDisableCloudSearch', 'WPFTweaksHardenLlmnrMulticast')) {
-                $st = Get-KaanTweakCurrentState -TweakEntry $kt.$k -TweakKey $k -SkipSlowCim
-                @('Applied', 'NotApplied', 'Blocked', 'Unknown') | Should -Contain $st
-            }
-            $prev = Get-KaanTweakDiffPreview -TweakKeys @('WPFTweaksDisableOfficeCopilot', 'WPFTweaksDisableCloudSearch', 'WPFTweaksHardenLlmnrMulticast')
-            @($prev.Items).Count | Should -Be 3
+            Set-Variable -Name 'sync' -Scope Global -Value @{ configs = @{ tweaks = $kc } }
+            $k = 'WPFTweaksHardenLlmnrMulticast'
+            $st = Get-KaanTweakCurrentState -TweakEntry $kc.$k -TweakKey $k -SkipSlowCim
+            @('Applied', 'NotApplied', 'Blocked', 'Unknown') | Should -Contain $st
+            $prev = Get-KaanTweakDiffPreview -TweakKeys @($k)
+            @($prev.Items).Count | Should -Be 1
         } finally {
             if ($null -ne $origSync) { Set-Variable -Name 'sync' -Scope Global -Value $origSync }
             else { Remove-Variable -Name 'sync' -Scope Global -ErrorAction Ignore }
@@ -478,29 +365,5 @@ Describe 'Phase 1 & 3 2026 Final Contracts (RAW:, Edge AI, Orders 37-39, Doctor 
         $null -ne $rep.PSObject.Properties['FirmwareMode'] | Should -BeTrue
         $null -ne $rep.PSObject.Properties['SecureBootEnabled'] | Should -BeTrue
         @('UEFI', 'Legacy', 'Unknown') | Should -Contain $rep.FirmwareMode
-    }
-
-    It 'executes synced Get-ArsenikGitBranch and prompt with OSC 9;9 under StrictMode Latest' {
-        $profilePath = Join-Path $script:repoRoot 'assets\KaanProfile.ps1'
-        $ast = [System.Management.Automation.Language.Parser]::ParseFile($profilePath, [ref]$null, [ref]$null)
-        foreach ($fn in @('Get-ArsenikGitBranch', 'prompt', 'mkcd', 'tree', 'view', 'fz', 'ep', 'guncelle', 'wau', 'Get-ArsenikSpeedComparison', 'Export-ArsenikSpeedReport')) {
-            $def = $ast.Find({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq "global:$fn" }, $true)
-            $def | Should -Not -BeNullOrEmpty -Because "global:$fn must be synced in KaanProfile.ps1"
-        }
-        $gbDef = $ast.Find({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'global:Get-ArsenikGitBranch' }, $true)
-        $prDef = $ast.Find({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'global:prompt' }, $true)
-        . ([scriptblock]::Create($gbDef.Extent.Text))
-        . ([scriptblock]::Create($prDef.Extent.Text))
-        $origWt = $env:WT_SESSION
-        try {
-            $env:WT_SESSION = 'test-wt-session'
-            Set-StrictMode -Version Latest
-            $out = prompt
-            $out | Should -Not -BeNullOrEmpty
-        } finally {
-            if ($null -ne $origWt) { $env:WT_SESSION = $origWt } else { Remove-Item Env:\WT_SESSION -ErrorAction SilentlyContinue }
-            Remove-Item -LiteralPath 'function:global:Get-ArsenikGitBranch' -ErrorAction SilentlyContinue
-            Remove-Item -LiteralPath 'function:global:prompt' -ErrorAction SilentlyContinue
-        }
     }
 }

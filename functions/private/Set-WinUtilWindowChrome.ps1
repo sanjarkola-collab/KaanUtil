@@ -88,7 +88,8 @@ public static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref i
             }
         } else {
             if ($null -ne $windowChrome) {
-                $windowChrome.GlassFrameThickness = [System.Windows.Thickness]::new(0)
+                $windowChrome.GlassFrameThickness = [System.Windows.Thickness]::new(1)
+                $windowChrome.NonClientFrameEdges = [System.Windows.Shell.NonClientFrameEdges]::None
             }
             if ($null -ne $form.Resources) {
                 $opaqueBrush = $form.Resources["ShellBackgroundColor"]

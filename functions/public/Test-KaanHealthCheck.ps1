@@ -230,7 +230,7 @@
         -Status $(if ($devRule) { 'PASS' } else { 'WARN' }) `
         -Summary $(if ($devRule) { 'Gelistirici portlari icin izin kurali tanimli.' } else { 'Gelistirici portlari icin izin kurali YOK; yerel sunucular engellenebilir.' }) `
         -Evidence "kural: $devRuleName" `
-        -Remedy 'Set-KaanDevFirewallRules calistirin.'))
+        -Remedy 'Windows Defender Guvenlik Duvari kurallarini kontrol edin.'))
 
     # =========================================================================
     $passCount = @($results | Where-Object { $_.Status -eq 'PASS' }).Count

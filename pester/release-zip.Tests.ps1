@@ -123,7 +123,7 @@ Describe "KaanUtil_Release.zip packaging contract" {
             $names = @($zip.Entries | ForEach-Object { $_.FullName })
             $names | Should -Contain 'KaanUtil/Compile.ps1'
             $names | Should -Contain 'KaanUtil/Test-KaanIntegrity.ps1'
-            $names | Should -Contain 'KaanUtil/tools/Test-KaanProfileSync.ps1'
+            $names | Should -Contain 'KaanUtil/tools/Build-KaanXaml.ps1'
             @($names | Where-Object { $_ -match '(?i)^KaanUtil/(\.git|\.github|\.vscode|pester|lint)(/|$)' }) | Should -BeNullOrEmpty
         } finally {
             $zip.Dispose()

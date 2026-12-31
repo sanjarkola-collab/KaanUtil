@@ -19,7 +19,7 @@
         Show-KaanBanner -SubTitle "Tani, Onarim ve Bakim Merkezi"
 
         Write-Host "  TANI VE RAPOR (salt okunur):" -ForegroundColor Cyan
-        Write-Host "  [1] Canlı Çekirdek HUD (Timer çözünürlüğü, DPC yükü, güvenlik skoru)" -ForegroundColor White
+        Write-Host "  [1] DPC / ISR ve Donanım Gecikme Özeti (Salt Okunur)" -ForegroundColor White
         Write-Host "  [2] Ağ Hız ve Gecikme Testi (Cloudflare - ping, jitter, indirme)" -ForegroundColor White
         Write-Host "  [3] Akıllı Donanım Analizi (CPU/GPU/dizüstü tespiti + öneri reçetesi)" -ForegroundColor White
         Write-Host "  [4] Sistem Durum Anlık Görüntüsü Al (tweak öncesi/sonrası karşılaştırma için)" -ForegroundColor White
@@ -31,14 +31,11 @@
         Write-Host "  [5] Sistem Doktoru (Winsock/TCP-IP, Windows Update önbelleği, SMART teşhisi)" -ForegroundColor White
         Write-Host "  [6] RAM ve Çalışma Seti Temizliği (stutter önleyici)" -ForegroundColor White
         Write-Host "  [7] Depolama Sağlığı (SSD/NVMe TRIM + DirectStorage BypassIO durumu)" -ForegroundColor White
-        Write-Host " [12] ntdll Çekirdek Zamanlayıcısını 0.500ms Kilitle (Geçici Süreç Modu)" -ForegroundColor White
-        Write-Host " [16] ntdll Zamanlayıcı Kilidini GERİ AL ([12] - varsayılan çözünürlüğe dön)" -ForegroundColor Yellow
         Write-Host " [14] İstenmeyen Masaüstü Kısayollarını Temizle (Snapshot Karşılaştırmalı)" -ForegroundColor White
         Write-Host "-----------------------------------------------------------------------------------" -ForegroundColor DarkGray
         Write-Host "  AĞ / DNS TEŞHİS VE ONARIM:" -ForegroundColor Yellow
         Write-Host "  [9] Canlı Sağlık Denetimi (DoH/VPN uyumu, DPI çakışması, tünel DNS, loopback)" -ForegroundColor White
         Write-Host " [10] Eski Kalıntıları Temizle (DoHPolicy=3 → 2, yetim WinDivert, tünel DNS kilidi)" -ForegroundColor White
-        Write-Host " [11] Geliştirici Portları için Güvenlik Duvarı İzni (3000/5000/8000/8080/8081/1433/3306)" -ForegroundColor White
         Write-Host "  [D] DryRun Simülasyon Modu: " -NoNewline -ForegroundColor White
         Write-Host $(if ($sync.DryRun) { "[ACIK - Degisiklik Yapilmaz]" } else { "[KAPALI - Gercek Yazma]" }) -ForegroundColor $(if ($sync.DryRun) { "Yellow" } else { "Green" })
         Write-Host "  [0] Ana Menüye Dön" -ForegroundColor Red
@@ -52,15 +49,9 @@
             "0" { return }
 
             "1" {
-                $hud = Invoke-KaanLiveKernelHud
-                if ($hud) {
-                    Write-Host ""
-                    Write-Host ("   Timer çözünürlüğü : {0} ms  ({1})" -f $hud.TimerResolutionMs, $hud.TimerStatus) -ForegroundColor Gray
-                    Write-Host ("   DPC yükü          : %{0}" -f $hud.DpcLoadPercent) -ForegroundColor Gray
-                    Write-Host ("   Kesme (interrupt) : %{0}" -f $hud.InterruptPercent) -ForegroundColor Gray
-                    Write-Host ("   Güvenlik skoru    : {0}/100" -f $hud.SecurityScore) -ForegroundColor Gray
-                    Write-Host ("   GoodbyeDPI servisi: {0}" -f $(if ($hud.DpiServiceActive) { "CALISIYOR" } else { "kapali" })) -ForegroundColor Gray
-                    Write-Host ("   VPN Guard görevi  : {0}" -f $(if ($hud.VpnGuardActive) { "KURULU" } else { "yok" })) -ForegroundColor Gray
+                $dpc = Get-KaanDpcLatency
+                if ($dpc) {
+                    $dpc | Format-List | Out-Host
                 }
                 Read-Host "`n  Devam etmek için ENTER'a basın..."
             }
@@ -187,44 +178,6 @@
                 } else {
                     Write-Host "  Islem iptal edildi." -ForegroundColor Cyan
                 }
-                Read-Host "`n  Devam etmek için ENTER'a basın..."
-            }
-
-            "11" {
-                Write-Host "`n  Kurallar VARSAYILAN olarak yalnizca Ozel ve Etki Alani aglarinda gecerlidir." -ForegroundColor Cyan
-                Write-Host "  Genel (Public) aglarda gelistirme portlarini acmak, yerel sunucunuzu" -ForegroundColor Yellow
-                Write-Host "  ayni agdaki HERKESE sunar." -ForegroundColor Yellow
-                $pub = Read-Host "  Genel ag profili de dahil edilsin mi? (E/H - onerilen: H)"
-                $fw = Set-KaanDevFirewallRules -IncludePublic:($pub -match '^(E|e|Y|y)$') -DryRun:$sync.DryRun
-                Write-Host ("`n  Sonuc: {0} (portlar: {1} / profil: {2})" -f $(if ($fw.Success) { 'BASARILI' } else { 'BASARISIZ' }), ($fw.Ports -join ', '), $fw.Profiles) `
-                    -ForegroundColor $(if ($fw.Success) { 'Green' } else { 'Red' })
-                Read-Host "`n  Devam etmek için ENTER'a basın..."
-            }
-
-            "12" {
-                # PARAMETRE ADI: '-Resolution' DIYE BIR PARAMETRE YOK.
-                # Set-KaanTimerResolutionNt'in param blogu:
-                #   [double]$DesiredResolutionMs (varsayilan 0.5)
-                #   [bool]$SetResolution, [switch]$DryRun
-                # 'Resolution' bunlarin hicbirinin ON EKI olmadigi icin kismi ad
-                # esleme de devreye giremez. Fonksiyon [CmdletBinding()] tasidigi
-                # icin fazladan arguman $args'a DUSMEZ, dogrudan istisna olur.
-                # Olcum (gercek fonksiyon dot-source edilip cagrildi):
-                #   ParameterBindingException:
-                #   "A parameter cannot be found that matches parameter name 'Resolution'."
-                # Yani [12] maddesi HER SECILDIGINDE kiriliyordu.
-                # 5000 degeri 100-nanosaniye birimiydi; fonksiyon MILISANIYE
-                # bekler ve donusumu kendisi yapar (0.5 ms = 5000 birim), bu da
-                # satir 33'teki "0.500ms" etiketiyle birebir ortusur.
-                Set-KaanTimerResolutionNt -DesiredResolutionMs 0.5 -DryRun:$sync.DryRun | Out-Null
-                Read-Host "`n  Devam etmek için ENTER'a basın..."
-            }
-
-            "16" {
-                # [12]'nin geri alinmasi hicbir menuden cagrilamiyordu. Kilit bu surece aittir ve
-                # KaanUtil kapaninca kendiliginden duser; bu secenek onu oturum acikken birakir.
-                $timerUndo = Restore-KaanTimerResolutionNt -DryRun:$sync.DryRun
-                Write-Host ("`n  {0}" -f $timerUndo.Message) -ForegroundColor $(if (Test-KaanActionFailed $timerUndo) { 'Red' } else { 'Green' })
                 Read-Host "`n  Devam etmek için ENTER'a basın..."
             }
 

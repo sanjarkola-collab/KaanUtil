@@ -1,7 +1,7 @@
 ﻿function Remove-KaanZapretDpi {
     <#
     .SYNOPSIS
-        Zapret Windows Hizmetini durdurur ve kaydini siler.
+        Zapret Windows hizmetlerini (ZapretDPI_KaanSuite ve eski ZapretDPI) durdurur ve siler.
     .PARAMETER KeepBinaries
         Servis silindikten sonra ikili dosyalari diskte tutar.
     .PARAMETER DryRun
@@ -16,36 +16,37 @@
     )
 
     $isDryRun = $DryRun -or ($null -ne $sync -and $sync.DryRun -eq $true)
-    $serviceName = "ZapretDPI"
-    $installDir = "$env:ProgramData\KaanToolbox\Zapret"
+    $zapCfg = if ($null -ne $sync -and $null -ne $sync.configs -and $null -ne $sync.configs.zapret) { $sync.configs.zapret.Service } else { $null }
+    $primarySvc = if ($zapCfg -and $zapCfg.name) { [string]$zapCfg.name } else { "ZapretDPI_KaanSuite" }
+    $installDir = if ($zapCfg -and $zapCfg.installDir) { [string]$zapCfg.installDir } else { "$env:ProgramData\KaanToolbox\Zapret" }
+    $serviceNames = @($primarySvc, "ZapretDPI") | Select-Object -Unique
 
     Write-KaanUiLog -Level "INFO" -Component "ZapretDPI" -Message "Zapret DPI servisi durduruluyor ve kaldiriliyor (DryRun=$isDryRun)..."
 
     if ($isDryRun) {
-        Write-KaanUiLog -Level "INFO" -Component "ZapretDPI" -Message "[DryRun] $serviceName servisi durdurulup silinecek."
+        Write-KaanUiLog -Level "INFO" -Component "ZapretDPI" -Message "[DryRun] $($serviceNames -join ', ') servisleri durdurulup silinecek."
         return $true
     }
 
-    try {
-        Stop-Service -Name $serviceName -Force -ErrorAction SilentlyContinue
-    } catch {
-        Write-Verbose "$serviceName durdurulamadi: $($_.Exception.Message)"
-    }
-
-    # Calisan yetim winws surecleri
-    Get-Process -Name "winws" -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
-
     $scExe = Join-Path $env:SystemRoot "System32\sc.exe"
-    $scSonuc = Invoke-KaanNativeTool -FilePath $scExe `
-                                     -Arguments @('delete', $serviceName) `
-                                     -Component "ZapretDPI" `
-                                     -What "Zapret servisini kaldirma ($serviceName)"
-
-    if ($scSonuc.Success -or $scSonuc.ExitCode -eq 1060) {
-        Write-KaanUiLog -Level "SUCCESS" -Component "ZapretDPI" -Message "Zapret servisi basariyla kaldirildi."
-    } else {
-        Write-KaanUiLog -Level "WARN" -Component "ZapretDPI" -Message ("Zapret servisi silinirken sc.exe kodu: {0}" -f $scSonuc.ExitCode)
+    $allOk = $true
+    foreach ($svcName in $serviceNames) {
+        try {
+            Stop-Service -Name $svcName -Force -ErrorAction SilentlyContinue
+        } catch {
+            Write-Verbose "$svcName durdurulamadi: $($_.Exception.Message)"
+        }
+        $scSonuc = Invoke-KaanNativeTool -FilePath $scExe `
+                                         -Arguments @('delete', $svcName) `
+                                         -Component "ZapretDPI" `
+                                         -What "Zapret servisini kaldirma ($svcName)"
+        if (-not ($scSonuc.Success -or $scSonuc.ExitCode -eq 1060)) {
+            $allOk = $false
+            Write-KaanUiLog -Level "WARN" -Component "ZapretDPI" -Message ("$svcName silinirken sc.exe kodu: {0}" -f $scSonuc.ExitCode)
+        }
     }
+
+    Get-Process -Name "winws" -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
 
     if (-not $KeepBinaries -and (Test-Path -LiteralPath $installDir)) {
         try {
@@ -56,5 +57,8 @@
         }
     }
 
-    return $true
+    if ($allOk) {
+        Write-KaanUiLog -Level "SUCCESS" -Component "ZapretDPI" -Message "Zapret servisleri kaldirildi."
+    }
+    return $allOk
 }

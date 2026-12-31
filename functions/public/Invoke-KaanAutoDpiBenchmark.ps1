@@ -49,47 +49,47 @@
 
     $ispName = [string]$detectedIsp.Isp
 
-    # 2. Define Candidate Strategies (all backed by real GoodbyeDPI profiles)
+    # 2. Define Candidate Strategies (official cagritaskn/GoodbyeDPI-Turkey verified profiles only)
     $strategies = @(
         [pscustomobject]@{
-            Name        = "FakeSNI"
+            Name        = "TurkiyeGenelTTL5"
+            Profile     = "TurkiyeGenel"
+            Engine      = "GoodbyeDPI"
+            SplitParam  = "set-ttl-5"
+            Args        = "-5 --set-ttl 5"
+            Description = "Resmi Turkiye Genel (-5 --set-ttl 5 + Quad9:9953)"
+            TargetIsps  = @("TurkNet", "Vodafone", "Kablonet")
+            BaseLatency = 16
+        },
+        [pscustomobject]@{
+            Name        = "TurkTelekomTTL3"
             Profile     = "TurkTelekom"
             Engine      = "GoodbyeDPI"
-            SplitParam  = "fake-sni"
-            Args        = "-5 -q --frag-by-sni"
-            Description = "SNI Dynamic Fragmentation / Fake SNI"
-            TargetIsps  = @("Turk Telekom", "TTNET", "TT", "TurkNet")
+            SplitParam  = "set-ttl-3"
+            Args        = "-3 --set-ttl 3"
+            Description = "Resmi Turk Telekom (-3 --set-ttl 3 + Quad9:9953, E-Devlet uyumlu)"
+            TargetIsps  = @("Turk Telekom", "TTNET", "TT", "Millenicom")
             BaseLatency = 14
         },
         [pscustomobject]@{
-            Name        = "Split2"
-            Profile     = "Superonline"
+            Name        = "SuperonlineNoTtl"
+            Profile     = "SuperonlineAlt1"
             Engine      = "GoodbyeDPI"
-            SplitParam  = "split2"
-            Args        = "-p -r -s -f 2 -k 2 -n -e 2 -q --auto-ttl --min-ttl 4 --fake-gen 5"
-            Description = "Multi-hop TCP Splitting (split2) & Fake Gen"
+            SplitParam  = "no-ttl"
+            Args        = "-5"
+            Description = "Resmi Superonline Alternatif 1 (TTL'siz -5 + Quad9:9953)"
             TargetIsps  = @("Superonline", "Turkcell")
-            BaseLatency = 19
+            BaseLatency = 18
         },
         [pscustomobject]@{
-            Name        = "WindowSizeHop"
-            Profile     = "TurkNetTtl4"
+            Name        = "AggressiveMode9"
+            Profile     = "Aggressive"
             Engine      = "GoodbyeDPI"
-            SplitParam  = "wsize"
-            Args        = "-f 2 -e 2 -q --set-ttl 4 --reverse-frag --max-payload"
-            Description = "Fixed TTL Hop Window Boundary (wsize / ttl4)"
-            TargetIsps  = @("TurkNet", "Millenicom")
-            BaseLatency = 24
-        },
-        [pscustomobject]@{
-            Name        = "StandardReverseFrag"
-            Profile     = "TurkiyeGenel"
-            Engine      = "GoodbyeDPI"
-            SplitParam  = "reverse-frag"
-            Args        = "-5 -q"
-            Description = "Standard Mode 5 Reverse Frag"
+            SplitParam  = "mode-9"
+            Args        = "-9"
+            Description = "Resmi Agresif (-9 + Quad9:9953, QUIC kapali)"
             TargetIsps  = @()
-            BaseLatency = 28
+            BaseLatency = 26
         }
     )
 

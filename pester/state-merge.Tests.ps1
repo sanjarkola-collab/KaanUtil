@@ -14,7 +14,18 @@ BeforeAll {
     . (Join-Path $script:repoRoot "functions\public\Invoke-KaanLegacyCleanup.ps1")
     function Write-KaanUiLog { param($Level, $Component, $Message) $null = $Level, $Component, $Message  }
     function Get-KaanTcpGlobalState { param($Settings); $null = $Settings;  $copy = @{}; foreach ($k in $script:tcp.Keys) { $copy[$k] = $script:tcp[$k] }; $copy }
-    function Invoke-KaanNativeTool { param($FilePath, $Arguments, $Component, $What, [switch]$DryRun) $null = $FilePath, $Arguments, $Component, $What, $DryRun  }
+    function Set-NetOffloadGlobalSetting {
+        [CmdletBinding(SupportsShouldProcess)]
+        [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidOverwritingBuiltInCmdlets', '', Justification = 'Test shim is intentionally mocked by Pester.')]
+        param($ReceiveSideScaling, $ReceiveSegmentCoalescing)
+        if ($PSCmdlet.ShouldProcess('offload', 'Set')) { $null = $ReceiveSideScaling, $ReceiveSegmentCoalescing }
+    }
+    function Set-NetTCPSetting {
+        [CmdletBinding(SupportsShouldProcess)]
+        [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidOverwritingBuiltInCmdlets', '', Justification = 'Test shim is intentionally mocked by Pester.')]
+        param($SettingName, $AutoTuningLevelLocal, $EcnCapability)
+        if ($PSCmdlet.ShouldProcess('tcp', 'Set')) { $null = $SettingName, $AutoTuningLevelLocal, $EcnCapability }
+    }
     function Set-KaanRegistry { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')] param($Path, $Name, $Type, $Value, $Owner); $null = $Path, $Name, $Type, $Value, $Owner;  $true }
     $script:previousSync = (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue)
 }
@@ -56,14 +67,23 @@ Describe "Set-KaanTcpGlobalTuning record" {
     BeforeEach {
         Set-Variable -Name 'sync' -Scope Global -Value ([hashtable]::Synchronized(@{ DryRun = $false }))
         $script:statePath = Join-Path $TestDrive ([guid]::NewGuid().ToString('N') + '\tcp-global.json')
-        $script:tcp = @{ rss = 'disabled'; autotuninglevel = 'normal'; fastopen = 'enabled'; rsc = 'enabled' }
+        $script:tcp = @{ rss = 'disabled'; autotuninglevel = 'normal'; ecncapability = 'disabled'; rsc = 'enabled' }
         $script:refused = @('rsc')
-        Mock Invoke-KaanNativeTool {
-            $setting = [string]@($Arguments)[-1]
-            $key, $value = $setting -split '=', 2
-            if ($script:refused -contains $key) { return [pscustomobject]@{ Success = $false } }
-            $script:tcp[$key] = $value
-            [pscustomobject]@{ Success = $true }
+        Mock Set-NetOffloadGlobalSetting {
+            param($ReceiveSideScaling, $ReceiveSegmentCoalescing)
+            if ($null -ne $ReceiveSideScaling) {
+                if ($script:refused -contains 'rss') { throw 'refused' }
+                $script:tcp['rss'] = ([string]$ReceiveSideScaling).ToLowerInvariant()
+            }
+            if ($null -ne $ReceiveSegmentCoalescing) {
+                if ($script:refused -contains 'rsc') { throw 'refused' }
+                $script:tcp['rsc'] = ([string]$ReceiveSegmentCoalescing).ToLowerInvariant()
+            }
+        }
+        Mock Set-NetTCPSetting {
+            param($AutoTuningLevelLocal, $EcnCapability)
+            if ($null -ne $AutoTuningLevelLocal) { $script:tcp['autotuninglevel'] = ([string]$AutoTuningLevelLocal).ToLowerInvariant() }
+            if ($null -ne $EcnCapability) { $script:tcp['ecncapability'] = ([string]$EcnCapability).ToLowerInvariant() }
         }
     }
 
@@ -120,22 +140,25 @@ Describe "Undo records whose owner is not trusted" {
         $null = New-Item -ItemType Directory -Path (Split-Path -Parent $script:statePath) -Force
         $script:planted = '{ "rss": "planted-value" }'
         Set-Content -LiteralPath $script:statePath -Value $script:planted -Encoding UTF8 -NoNewline
-        $script:tcp = @{ rss = 'disabled'; autotuninglevel = 'normal'; fastopen = 'enabled'; rsc = 'enabled' }
+        $script:tcp = @{ rss = 'disabled'; autotuninglevel = 'normal'; ecncapability = 'disabled'; rsc = 'enabled' }
         Mock Test-KaanTrustedStateFile { $false }
-        Mock Invoke-KaanNativeTool { [pscustomobject]@{ Success = $true } }
+        Mock Set-NetOffloadGlobalSetting { }
+        Mock Set-NetTCPSetting { }
     }
 
     It "neither merges nor overwrites it, and changes nothing" {
         Set-KaanTcpGlobalTuning -StatePath $script:statePath | Should -BeFalse
 
         Get-Content -LiteralPath $script:statePath -Raw | Should -Be $script:planted
-        Should -Invoke Invoke-KaanNativeTool -Times 0 -Exactly
+        Should -Invoke Set-NetOffloadGlobalSetting -Times 0 -Exactly
+        Should -Invoke Set-NetTCPSetting -Times 0 -Exactly
     }
 
     It "does not replay it on undo" {
         Set-KaanTcpGlobalTuning -Undo -StatePath $script:statePath | Should -BeFalse
 
-        Should -Invoke Invoke-KaanNativeTool -Times 0 -Exactly
+        Should -Invoke Set-NetOffloadGlobalSetting -Times 0 -Exactly
+        Should -Invoke Set-NetTCPSetting -Times 0 -Exactly
         Test-Path -LiteralPath $script:statePath | Should -BeTrue
     }
 

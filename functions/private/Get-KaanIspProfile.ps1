@@ -25,12 +25,12 @@
 
     # Hop adi deseni -> (ISS adi, profil) esleme. Sira onemli: once ozel, sonra genel.
     $signatures = @(
-        @{ Pattern = 'superonline|turkcell|tellcom';       Isp = 'Turkcell Superonline'; Profile = 'Superonline' },
-        @{ Pattern = 'turk\.net|turknet';                  Isp = 'TurkNet';              Profile = 'TurkNet' },
-        @{ Pattern = 'vodafone';                           Isp = 'Vodafone Net';         Profile = 'Vodafone' },
-        @{ Pattern = 'millenicom';                         Isp = 'Millenicom';           Profile = 'Millenicom' },
-        @{ Pattern = 'turksat|kablonet|kablo';             Isp = 'Kablonet / Turksat';   Profile = 'Kablonet' },
-        @{ Pattern = 'ttnet|turktelekom|turk-telekom|ttn'; Isp = 'Turk Telekom / TTNET'; Profile = 'TurkTelekom' }
+        @{ Pattern = 'superonline|turkcell|tellcom';       Isp = 'Turkcell Superonline'; Profile = 'SuperonlineAlt1' },
+        @{ Pattern = 'millenicom';                         Isp = 'Millenicom';           Profile = 'TurkTelekom' },
+        @{ Pattern = 'ttnet|turktelekom|turk-telekom|ttn'; Isp = 'Turk Telekom / TTNET'; Profile = 'TurkTelekom' },
+        @{ Pattern = 'turk\.net|turknet';                  Isp = 'TurkNet';              Profile = 'TurkiyeGenel' },
+        @{ Pattern = 'vodafone';                           Isp = 'Vodafone Net';         Profile = 'TurkiyeGenel' },
+        @{ Pattern = 'turksat|kablonet|kablo';             Isp = 'Kablonet / Turksat';   Profile = 'TurkiyeGenel' }
     )
 
     $result = [pscustomobject]@{

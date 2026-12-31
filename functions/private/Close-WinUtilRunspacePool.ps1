@@ -27,15 +27,6 @@
         # Set before stopping, so nothing that is winding down queues fresh work behind us
         if (-not $Recycle) {
             $sync.ShuttingDown = $true
-            if ($sync.ContainsKey("KaanTimerState") -and $null -ne $sync["KaanTimerState"] -and $sync["KaanTimerState"].Active) {
-                if (Get-Command -Name "Restore-KaanTimerResolutionNt" -ErrorAction SilentlyContinue) {
-                    try {
-                        Restore-KaanTimerResolutionNt | Out-Null
-                    } catch {
-                        Write-WinUtilLog -Level "WARN" -Component "UI" -Message "Could not restore NT timer resolution: $($_.Exception.Message)"
-                    }
-                }
-            }
         }
 
         if (-not $sync.ContainsKey("runspace") -or $null -eq $sync.runspace) {

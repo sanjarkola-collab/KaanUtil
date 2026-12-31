@@ -237,10 +237,29 @@ Describe "Invoke-WPFCrysisApply" {
         foreach ($property in $script:realConfigs.crysistweaks.PSObject.Properties) {
             Add-Member -InputObject $tweaksCopy -NotePropertyName $property.Name -NotePropertyValue $property.Value
         }
+        $cfgCopy = [pscustomobject]@{}
+        foreach ($property in $script:realConfigs.crysisconfig.PSObject.Properties) {
+            Add-Member -InputObject $cfgCopy -NotePropertyName $property.Name -NotePropertyValue $property.Value
+        }
         $copyConfigs = @{}
         foreach ($configName in $script:realConfigs.Keys) { $copyConfigs[$configName] = $script:realConfigs[$configName] }
         $copyConfigs["crysistweaks"] = $tweaksCopy
+        $copyConfigs["crysisconfig"] = $cfgCopy
         New-KaanTestSync -Configs $copyConfigs
+        foreach ($synth in @(
+            @{ Name = 'WPFCrysisNextDnsDoH'; Group = 'DNS Yapilandirmasi'; Type = 'Checkbox'; Tags = @('DNS') },
+            @{ Name = 'WPFCrysisNextDnsStrict'; Group = 'DNS Yapilandirmasi'; Type = 'Checkbox'; Tags = @('DNS') },
+            @{ Name = 'WPFCrysisPurgeNonNextDns'; Group = $null; Type = 'Checkbox'; Tags = @('DNS') },
+            @{ Name = 'WPFDpiTurkTelekom'; Group = 'DPI'; Type = 'Checkbox'; Tags = @('DPI') }
+        )) {
+            $props = [ordered]@{
+                Content = $synth.Name; Description = 'Synthetic test entry.'; Icon = 'T'; Chip = 'network'
+                Tags = $synth.Tags; Risk = 'safe'; Source = 'pester/kaan-jobs.Tests.ps1'
+                Panel = '0'; function = 'Invoke-KaanCrysisConfigAction'; Type = $synth.Type; Order = '90'; Category = '99__Test'
+            }
+            if ($synth.Group) { $props['ExclusiveGroup'] = $synth.Group }
+            Add-Member -InputObject $sync.configs.crysisconfig -NotePropertyName $synth.Name -NotePropertyValue ([pscustomobject]$props)
+        }
         Add-Member -InputObject $sync.configs.crysistweaks -NotePropertyName "WPFTweaksTestIrreversible" -NotePropertyValue ([pscustomobject]@{
             Content     = "Test"
             Description = "Synthetic irreversible entry for the confirmation flow."
@@ -278,34 +297,34 @@ Describe "Invoke-WPFCrysisApply" {
     }
 
     It "runs DNS before GoodbyeDPI and keeps the selection order otherwise" {
-        foreach ($key in @("WPFCrysisKaanSysmon", "WPFDpiTurkTelekom", "WPFCrysisPurgeNonNextDns", "WPFCrysisNextDnsDoH")) {
+        foreach ($key in @("WPFTweaksHardenSmbAndGuest", "WPFDpiTurkTelekom", "WPFCrysisPurgeNonNextDns", "WPFCrysisNextDnsDoH")) {
             $sync.selectedCrysisConfigs.Add($key)
         }
 
         Invoke-WPFCrysisApply -Kind "Configs"
 
-        $script:startedKeys | Should -Be @("WPFCrysisPurgeNonNextDns", "WPFCrysisNextDnsDoH", "WPFDpiTurkTelekom", "WPFCrysisKaanSysmon")
+        $script:startedKeys | Should -Be @("WPFCrysisPurgeNonNextDns", "WPFCrysisNextDnsDoH", "WPFDpiTurkTelekom", "WPFTweaksHardenSmbAndGuest")
     }
 
     It "asks before an irreversible entry and runs the rest when the answer is No" {
         Mock Show-WinUtilMessage { "No" }
-        $sync.selectedCrysisTweaks.Add("WPFTweaksLsaProtection")
+        $sync.selectedCrysisTweaks.Add("WPFTweaksDisableCpuParking")
         $sync.selectedCrysisTweaks.Add("WPFTweaksTestIrreversible")
 
         Invoke-WPFCrysisApply -Kind "Tweaks"
 
         Should -Invoke Show-WinUtilMessage -Times 1 -Exactly -ParameterFilter { $Button -eq "YesNoCancel" }
-        $script:startedKeys | Should -Be @("WPFTweaksLsaProtection")
+        $script:startedKeys | Should -Be @("WPFTweaksDisableCpuParking")
     }
 
     It "runs an irreversible entry only after Yes" {
         Mock Show-WinUtilMessage { [System.Windows.MessageBoxResult]::Yes }
         $sync.selectedCrysisTweaks.Add("WPFTweaksTestIrreversible")
-        $sync.selectedCrysisTweaks.Add("WPFTweaksLsaProtection")
+        $sync.selectedCrysisTweaks.Add("WPFTweaksDisableCpuParking")
 
         Invoke-WPFCrysisApply -Kind "Tweaks"
 
-        $script:startedKeys | Should -Be @("WPFTweaksTestIrreversible", "WPFTweaksLsaProtection")
+        $script:startedKeys | Should -Be @("WPFTweaksTestIrreversible", "WPFTweaksDisableCpuParking")
     }
 
     It "starts nothing when the irreversible prompt is cancelled" {
@@ -337,7 +356,20 @@ Describe "Invoke-WPFCrysisApply" {
 
 Describe "Crysis buttons and switches" {
     BeforeEach {
-        New-KaanTestSync
+        $cfgCopy = [pscustomobject]@{}
+        foreach ($property in $script:realConfigs.crysisconfig.PSObject.Properties) {
+            Add-Member -InputObject $cfgCopy -NotePropertyName $property.Name -NotePropertyValue $property.Value
+        }
+        $copyConfigs = @{}
+        foreach ($configName in $script:realConfigs.Keys) { $copyConfigs[$configName] = $script:realConfigs[$configName] }
+        $copyConfigs["crysisconfig"] = $cfgCopy
+        New-KaanTestSync -Configs $copyConfigs
+        Add-Member -InputObject $sync.configs.crysisconfig -NotePropertyName "WPFKaanVpnGuardToggle" -NotePropertyValue ([pscustomobject]@{
+            Content = @("VPN Guard: AKT$([char]0x0130)F", "VPN Guard: PAS$([char]0x0130)F"); Type = "ToggleButton"; function = "Invoke-KaanCrysisConfigAction"
+        })
+        Add-Member -InputObject $sync.configs.crysisconfig -NotePropertyName "WPFRunDriverManager" -NotePropertyValue ([pscustomobject]@{
+            Content = "Driver Manager"; Type = "Button"; function = "Invoke-KaanCrysisConfigAction"
+        })
         Mock Write-Host { }
         Mock Show-WinUtilMessage { "OK" }
         Mock Step-WinUtilJob { }

@@ -19,7 +19,7 @@
 
       -SourceDev:     output\KaanUtil_Source_Dev.zip.
                       Contains developer source, build/integrity scripts, configs, functions,
-                      scripts, xaml, tools (excluding runtime/secret dirs), and KaanProfile.ps1.
+                      scripts, xaml, and tools (excluding runtime/secret dirs).
 #>
 [CmdletBinding(SupportsShouldProcess = $true)]
 param(
@@ -251,7 +251,7 @@ if ($PackageMode -eq 'Release') {
             }
         }
     }
-    foreach ($singleRel in @('assets\KaanProfile.ps1', 'assets\offline\manifest.json')) {
+    foreach ($singleRel in @('assets\offline\manifest.json')) {
         $fp = Join-Path $root $singleRel
         if (Test-Path -LiteralPath $fp -PathType Leaf) {
             & $addEntry $fp $singleRel

@@ -238,6 +238,16 @@ function Resolve-KaanDpiArguments {
     if ($null -ne $sync -and $sync.configs) { $cfg = $sync.configs.goodbyedpi }
 
     # --- Profil argumanlari ---
+    $DpiProfile = switch ($DpiProfile) {
+        'Superonline'     { 'SuperonlineAlt1' }
+        'SuperonlineAlt4' { 'SuperonlineAlt1' }
+        'TurkNet'         { 'TurkiyeGenel' }
+        'TurkNetTtl4'     { 'TurkiyeGenel' }
+        'Vodafone'        { 'TurkiyeGenel' }
+        'Kablonet'        { 'TurkiyeGenel' }
+        'Millenicom'      { 'TurkTelekom' }
+        default           { $DpiProfile }
+    }
     $baseArgs = $null
     $useDnsRedirect = $false
     if ($cfg -and $cfg.Profiles -and $cfg.Profiles.$DpiProfile) {
@@ -245,24 +255,15 @@ function Resolve-KaanDpiArguments {
         $useDnsRedirect = ($cfg.Profiles.$DpiProfile.dnsRedirect -eq $true)
     }
     if ([string]::IsNullOrWhiteSpace($baseArgs)) {
-        # Yapilandirma yuklenemediyse gomulu varsayilanlar. config/goodbyedpi.json Profiles ile
-        # BIREBIR ayni olmalidir (pester/dpi-engine.Tests.ps1 denetler): eski kopya TurkTelekom'a
-        # '-3 --set-ttl 3', Superonline'a -q ve --fake-gen'siz arguman veriyordu; yapilandirma
-        # okunamadiginda kullanici fark etmeden baska bir profille calisiyordu.
+        # Yapilandirma yuklenemediyse gomulu varsayilanlar (config/goodbyedpi.json Profiles ile BIREBIR ayni).
         switch ($DpiProfile) {
-            "TurkTelekom"     { $baseArgs = "-5 -q --frag-by-sni"; $useDnsRedirect = $true }
-            "TurkNet"         { $baseArgs = "-5 -q --frag-by-sni"; $useDnsRedirect = $true }
-            "TurkNetTtl4"     { $baseArgs = "-f 2 -e 2 -q --set-ttl 4 --reverse-frag --max-payload"; $useDnsRedirect = $true }
-            "Superonline"     { $baseArgs = "-p -r -s -f 2 -k 2 -n -e 2 -q --auto-ttl --min-ttl 4 --fake-gen 5"; $useDnsRedirect = $true }
+            "TurkiyeGenel"    { $baseArgs = "-5 --set-ttl 5"; $useDnsRedirect = $true }
+            "TurkTelekom"     { $baseArgs = "-3 --set-ttl 3"; $useDnsRedirect = $true }
+            "SuperonlineAlt1" { $baseArgs = "-5"; $useDnsRedirect = $true }
             "SuperonlineAlt2" { $baseArgs = "-5"; $useDnsRedirect = $false }
-            "SuperonlineAlt4" { $baseArgs = "-5"; $useDnsRedirect = $true }
-            "Vodafone"        { $baseArgs = "-5 -q"; $useDnsRedirect = $true }
-            "Millenicom"      { $baseArgs = "-5 -q --frag-by-sni"; $useDnsRedirect = $true }
-            "Kablonet"        { $baseArgs = "-5 -q"; $useDnsRedirect = $true }
-            "TurkiyeGenel"    { $baseArgs = "-5 -q"; $useDnsRedirect = $true }
             "Aggressive"      { $baseArgs = "-9"; $useDnsRedirect = $true }
             "Minimal"         { $baseArgs = "-4"; $useDnsRedirect = $false }
-            default           { $baseArgs = "-5 -q"; $useDnsRedirect = $true }
+            default           { $baseArgs = "-5 --set-ttl 5"; $useDnsRedirect = $true }
         }
     }
 
@@ -363,6 +364,54 @@ function Test-KaanNextDnsActive {
 }
 
 
+function Test-KaanEncryptedDnsActive {
+    <#
+    .SYNOPSIS
+        Returns $true when any encrypted DNS service (NextDNS CLI, dnscrypt-proxy) or
+        active IPv4/IPv6 Windows DoH server / EnableAutoDoh policy is configured.
+    #>
+    [CmdletBinding()]
+    [OutputType([bool])]
+    param()
+
+    if (Test-KaanNextDnsActive) {
+        return $true
+    }
+    try {
+        foreach ($svcName in @('dnscrypt-proxy')) {
+            $svc = Get-Service -Name $svcName -ErrorAction SilentlyContinue | Select-Object -First 1
+            if ($null -ne $svc -and $svc.Status -eq 'Running') {
+                return $true
+            }
+        }
+        $autoDoh = (Get-ItemProperty -LiteralPath 'HKLM:\SYSTEM\CurrentControlSet\Services\Dnscache\Parameters' -Name 'EnableAutoDoh' -ErrorAction SilentlyContinue).EnableAutoDoh
+        if ($null -ne $autoDoh -and ([int]$autoDoh -in @(2, 3))) {
+            return $true
+        }
+        $dohPolicy = (Get-ItemProperty -LiteralPath 'HKLM:\SOFTWARE\Policies\Microsoft\Windows NT\DNSClient' -Name 'DoHPolicy' -ErrorAction SilentlyContinue).DoHPolicy
+        if ($null -ne $dohPolicy -and ([int]$dohPolicy -in @(2, 3))) {
+            return $true
+        }
+        if ((Get-Command -Name 'Get-DnsClientDohServerAddress' -ErrorAction SilentlyContinue) -and
+            (Get-Command -Name 'Get-DnsClientServerAddress' -ErrorAction SilentlyContinue)) {
+            $dohServers = @(Get-DnsClientDohServerAddress -ErrorAction SilentlyContinue | Where-Object {
+                $_.AutoUpgrade -eq $true -or $_.AllowFallbackToUdp -eq $false
+            } | ForEach-Object { [string]$_.ServerAddress })
+            if ($dohServers.Count -gt 0) {
+                $activeV4 = @(Get-DnsClientServerAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue | ForEach-Object { $_.ServerAddresses })
+                $activeV6 = @(Get-DnsClientServerAddress -AddressFamily IPv6 -ErrorAction SilentlyContinue | ForEach-Object { $_.ServerAddresses })
+                $activeAll = @($activeV4 + $activeV6)
+                foreach ($srv in $dohServers) {
+                    if ($activeAll -contains $srv) { return $true }
+                }
+            }
+        }
+    } catch {
+        return $false
+    }
+    return $false
+}
+
 function Install-KaanGoodbyeDpi {
     <#
     .SYNOPSIS
@@ -380,9 +429,10 @@ function Install-KaanGoodbyeDpi {
     [CmdletBinding()]
     [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseOutputTypeCorrectly', '', Justification = 'Return type includes dynamic/nullable/composite PowerShell values.')]
     param(
-        [ValidateSet("TurkTelekom","TurkNet","TurkNetTtl4","Superonline","SuperonlineAlt2",
-                     "SuperonlineAlt4","Vodafone","Millenicom","Kablonet","TurkiyeGenel",
-                     "Aggressive","Minimal","Auto-Select")]
+        [ValidateSet("TurkiyeGenel","TurkTelekom","SuperonlineAlt1","SuperonlineAlt2",
+                     "Aggressive","Minimal","Auto-Select",
+                     "TurkNet","TurkNetTtl4","Superonline","SuperonlineAlt4",
+                     "Vodafone","Millenicom","Kablonet")]
         [Alias('Profile')]
         [string]$DpiProfile = "TurkiyeGenel",
 
@@ -438,15 +488,26 @@ function Install-KaanGoodbyeDpi {
         }
     }
 
+    $DpiProfile = switch ($DpiProfile) {
+        'Superonline'     { 'SuperonlineAlt1' }
+        'SuperonlineAlt4' { 'SuperonlineAlt1' }
+        'TurkNet'         { 'TurkiyeGenel' }
+        'TurkNetTtl4'     { 'TurkiyeGenel' }
+        'Vodafone'        { 'TurkiyeGenel' }
+        'Kablonet'        { 'TurkiyeGenel' }
+        'Millenicom'      { 'TurkTelekom' }
+        default           { $DpiProfile }
+    }
+
     $effectiveDnsBackend = $DnsBackend
     if ([string]::IsNullOrWhiteSpace($effectiveDnsBackend)) {
-        # Auto-detect active NextDNS (CLI service or Windows DoH) so GoodbyeDPI never hijacks DNS
-        $nextDnsActive = Test-KaanNextDnsActive
+        # Auto-detect active encrypted DNS (NextDNS CLI, dnscrypt-proxy, IPv4/IPv6 Windows DoH)
+        $encryptedDnsActive = Test-KaanEncryptedDnsActive
 
-        if ($nextDnsActive) {
+        if ($encryptedDnsActive) {
             $effectiveDnsBackend = "None"
             $DnsBackend = "None"
-            Write-KaanUiLog -Level "INFO" -Component "GoodbyeDPI" -Message "Aktif NextDNS algilandi; GoodbyeDPI DNS yonlendirmesi kapatilarak yalniz DPI/SNI parcalama uygulanacak."
+            Write-KaanUiLog -Level "INFO" -Component "GoodbyeDPI" -Message "Aktif sifreli DNS / NextDNS algilandi; GoodbyeDPI DNS yonlendirmesi kapatilarak yalniz DPI/SNI parcalama uygulanacak."
         } else {
             $gdpiCfg = if ($null -ne $sync -and $sync.configs) { $sync.configs.goodbyedpi } else { $null }
             $profileObj = if ($gdpiCfg -and $gdpiCfg.Profiles) { $gdpiCfg.Profiles.$DpiProfile } else { $null }
@@ -486,7 +547,10 @@ function Install-KaanGoodbyeDpi {
 
     $serviceRegistered = $false
     try {
-        # --- 1. Cakisan servisleri temizle (K-09) ---
+        # --- 1. Cakisan servisleri temizle (K-09 + Zapret tek motor kurali) ---
+        if (Get-Command -Name 'Remove-KaanZapretDpi' -ErrorAction SilentlyContinue) {
+            Remove-KaanZapretDpi -KeepBinaries | Out-Null
+        }
         Remove-KaanGoodbyeDpi -KeepBinaries | Out-Null
         if (Get-Command -Name 'Wait-KaanWinDivertStopped' -ErrorAction SilentlyContinue) {
             Wait-KaanWinDivertStopped -TimeoutSeconds 8 -DeleteDriverService | Out-Null

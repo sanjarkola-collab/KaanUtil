@@ -20,7 +20,6 @@
         [switch]$DryRun
     )
 
-    $isOffline = ($null -ne $sync -and $sync.Offline -eq $true)
     Write-KaanUiLog -Level "INFO" -Component "SmartOptimizer" -Message "Donanim ve isletim sistemi analizi baslatiliyor..."
 
     $sysProfile = $null
@@ -269,21 +268,9 @@
         $analysis.OptimizationReasons.Add("Win11 Derin Debloat: Copilot, Recall, Click to Do, reklam temizligi ve klasik sag tik iyilestirmesi.")
     }
 
-    # Kural F: Ag & Sifreli NextDNS
+    # Kural F: Ag & Sifreli DNS / DPI
     $analysis.RecommendedTweaks.Add("WPFTweaksEnableLowLatencyNic")
-    $hasNextDnsProfile = -not [string]::IsNullOrWhiteSpace($env:KAANUTIL_NEXTDNS_PROFILE_ID)
-    if (-not $hasNextDnsProfile -and (Get-Command -Name 'Get-KaanNextDnsConfig' -ErrorAction SilentlyContinue)) {
-        try { $hasNextDnsProfile = -not [string]::IsNullOrWhiteSpace([string](Get-KaanNextDnsConfig).ProfileId) } catch { $hasNextDnsProfile = $false }
-    }
-    if ($hasNextDnsProfile) {
-        $analysis.RecommendedTweaks.Add("WPFCrysisNextDnsDoH")
-    }
-    if (-not $isOffline) {
-        $analysis.RecommendedTweaks.Add("WPFTweaksGoodbyeDpi")
-        $analysis.OptimizationReasons.Add("Ag ve Sansur Kalkani: RSS CPU 2, $(if ($hasNextDnsProfile) { 'NextDNS DoH' } else { 'NextDNS Profil Ayari onerilir' }) ve otomatik Turkiye ISS DPI motoru.")
-    } else {
-        $analysis.OptimizationReasons.Add("Cevrimdisi kip: GoodbyeDPI atlandi; RSS CPU 2 $(if ($hasNextDnsProfile) { 've NextDNS DoH' } else { '(NextDNS profil tanimlanabilir)' }) yerelde onerildi.")
-    }
+    $analysis.OptimizationReasons.Add("Ag ve Sansur Kalkani: RSS etkinlestirme onerildi; Zapret/GoodbyeDPI ve coklu DoH DNS (Cloudflare/Quad9/AdGuard/NextDNS) Ag, DPI & Guvenlik sekmesinden yapilandirilabilir.")
 
     # Sonuclari Goster
     Write-KaanUiLog -Level "SUCCESS" -Component "SmartOptimizer" -Message "=== AKILLI OPTIMIZASYON RECETESI ($($analysis.RecommendedTweaks.Count) Tweak Onerildi) ==="

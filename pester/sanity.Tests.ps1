@@ -120,7 +120,7 @@ Describe "Compiled KaanUtil sanity" {
             Copy-Item -LiteralPath (Join-Path $script:repoRoot $folder) -Destination $script:buildRoot -Recurse -Force
         }
         Copy-Item -LiteralPath (Join-Path $script:repoRoot "Compile.ps1") -Destination $script:buildRoot -Force
-        foreach ($optionalInput in @("tools\autounattend.xml", "tools\DriverManager.ps1", "assets\KaanProfile.ps1", "assets\offline\manifest.json")) {
+        foreach ($optionalInput in @("tools\autounattend.xml", "tools\DriverManager.ps1", "assets\offline\manifest.json")) {
             $optionalSource = Join-Path $script:repoRoot $optionalInput
             if (Test-Path -LiteralPath $optionalSource -PathType Leaf) {
                 $optionalTarget = Join-Path $script:buildRoot $optionalInput
@@ -176,7 +176,7 @@ Describe "Compiled KaanUtil sanity" {
         if (Test-Path -LiteralPath (Join-Path $script:repoRoot "config\locales")) {
             $requiredSnippets += '$sync.configs.locales = New-Object -TypeName psobject'
         }
-        foreach ($bundle in @(@("tools\DriverManager.ps1", "DriverManager.ps1"), @("assets\KaanProfile.ps1", "KaanProfile.ps1"))) {
+        foreach ($bundle in @(@("tools\DriverManager.ps1", "DriverManager.ps1"))) {
             if (Test-Path -LiteralPath (Join-Path $script:repoRoot $bundle[0])) {
                 $requiredSnippets += ('$sync.KaanEmbeddedScripts[''' + $bundle[1] + '''] = ''')
             }

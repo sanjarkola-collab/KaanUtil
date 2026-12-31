@@ -8,34 +8,6 @@ BeforeAll {
 }
 
 Describe "Large file structural contracts" {
-    It "keeps assets/KaanProfile.ps1 UTF-8 BOM + CRLF, 0 AST errors in PS 5.1/7+, >= 8 regions, and core commands" {
-        $path = Join-Path $script:repoRoot 'assets\KaanProfile.ps1'
-        $bytes = [IO.File]::ReadAllBytes($path)
-        ($bytes.Length -ge 3 -and $bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB -and $bytes[2] -eq 0xBF) | Should -BeTrue
-        $text = [IO.File]::ReadAllText($path, [Text.Encoding]::UTF8)
-        [regex]::IsMatch($text, '(?<!\r)\n|\r(?!\n)') | Should -BeFalse
-
-        $regions = [regex]::Matches($text, '(?m)^\s*#region\s+')
-        $regions.Count | Should -BeGreaterOrEqual 8
-
-        $tokens = $null; $errors = $null
-        $ast = [System.Management.Automation.Language.Parser]::ParseFile($path, [ref]$tokens, [ref]$errors)
-        @($errors).Count | Should -Be 0
-
-        $fnNames = [System.Collections.Generic.HashSet[string]]::new(
-            [string[]]@($ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] }, $true) | ForEach-Object { $_.Name }),
-            [StringComparer]::OrdinalIgnoreCase
-        )
-        foreach ($expected in @('global:guncelle', 'global:dnsleaktest', 'global:hiz-capraz', 'global:dpi-baslat', 'global:dpi-durdur')) {
-            $fnNames.Contains($expected) | Should -BeTrue -Because "KaanProfile.ps1 must define $expected"
-        }
-
-        if ($script:windowsPowerShell) {
-            $out = & $script:windowsPowerShell -NoLogo -NoProfile -NonInteractive -Command "`$e = `$null; [void][System.Management.Automation.Language.Parser]::ParseFile('$($path.Replace("'", "''"))', [ref]`$null, [ref]`$e); @(`$e).Count"
-            [int]($out | Select-Object -Last 1) | Should -Be 0
-        }
-    }
-
     It "keeps tools/DriverManager.ps1 and its tools/drivermanager/*.ps1 modules UTF-8 BOM + CRLF, 0 AST errors in PS 5.1/7+, >= 15 regions, and core entrypoints" {
         $path = Join-Path $script:repoRoot 'tools\DriverManager.ps1'
         $modDir = Join-Path $script:repoRoot 'tools\drivermanager'

@@ -1,590 +1,444 @@
 ﻿{
-    "WPFAutoSelectDpi":  {
-                             "Content":  "GoodbyeDPI Profilini Gerçek ISS Tespitine Göre Seç ve Kur",
-                             "Panel":  "0",
-                             "Description":  "Traceroute/PTR ve genel IP ters DNS verisiyle gerçek ISS\u0027i tespit eder; WMI donanım açıklamasına bakmadan en uygun GoodbyeDPI profilini belirler ve servisi başlatır. ISS tespiti ağ bağlantısı gerektirir; GoodbyeDPI paketi yerel çevrimdışı kopyadan kurulur.",
-                             "Icon":  "🛰",
-                             "Chip":  "network",
-                             "Tags":  [
-                                          "DPI",
-                                          "Network",
-                                          "Reversible"
-                                      ],
-                             "Risk":  "caution",
-                             "RiskLevel":  "Moderate",
-                             "RequiresReboot":  false,
-                             "ImpactLabel":  "Ağ Trafiği (ISS DPI Aşma)",
-                             "TechnicalTarget":  "functions/private/Get-KaanIspProfile.ps1 + GoodbyeDPI Servisi",
-                             "Source":  "functions/private/Get-KaanIspProfile.ps1: traceroute/PTR ve genel IP ters DNS verisiyle gerçek ISS\u0027i belirler.",
-                             "function":  "Invoke-KaanCrysisConfigAction",
-                             "Type":  "Checkbox",
-                             "Order":  "1",
-                             "Category":  "01__DPI Sansür Aşma (GoodbyeDPI)",
-                             "ExclusiveGroup":  "GoodbyeDPI Profili"
-                         },
-    "WPFDpiTurkiyeGenel":  {
-                               "Content":  "Türkiye Genel Profili (Vodafone / Kablonet / Varsayılan)",
-                               "Panel":  "0",
-                               "Description":  "-5 -q + Quad9 DNS yönlendirmesi. GoodbyeDPI-Turkey\u0027in resmi birincil profili; Vodafone, Kablonet / Türksat ve diğer ISS hatları için resmi varsayılandır.",
-                               "Icon":  "🌐",
-                               "Chip":  "network",
-                               "Tags":  [
-                                            "DPI",
-                                            "Network",
-                                            "Reversible"
-                                        ],
-                               "Risk":  "caution",
-                               "RiskLevel":  "Moderate",
-                               "RequiresReboot":  false,
-                               "ImpactLabel":  "Ağ Trafiği (ISS DPI Aşma)",
-                               "TechnicalTarget":  "config/goodbyedpi.json + GoodbyeDPI Servisi",
-                               "Source":  "config/goodbyedpi.json -\u003e verified=\"official\" (service_install_dnsredir_turkey.cmd, Vodafone/Kablonet ve genel ISS hatları dahil resmi birincil profil).",
-                               "function":  "Invoke-KaanCrysisConfigAction",
-                               "Type":  "Checkbox",
-                               "Order":  "2",
-                               "Category":  "01__DPI Sansür Aşma (GoodbyeDPI)",
-                               "ExclusiveGroup":  "GoodbyeDPI Profili"
-                           },
-    "WPFDpiTurkTelekom":  {
-                              "Content":  "Türk Telekom / TTNET / TurkNet / Millenicom DPI Profili",
-                              "Panel":  "0",
-                              "Description":  "-5 -q --frag-by-sni (Türk Telekom, TTNET, TurkNet ve Millenicom hatları). Aktif NextDNS varsa DNS yönlendirmesi otomatik kapanır.",
-                              "Icon":  "📡",
-                              "Chip":  "network",
-                              "Tags":  [
-                                           "DPI",
-                                           "Network",
-                                           "Reversible"
-                                       ],
-                              "Risk":  "caution",
-                              "RiskLevel":  "Moderate",
-                              "RequiresReboot":  false,
-                              "ImpactLabel":  "Ağ Trafiği (ISS DPI Aşma)",
-                              "TechnicalTarget":  "config/goodbyedpi.json + GoodbyeDPI Servisi",
-                              "Source":  "config/goodbyedpi.json -\u003e Profiles.TurkTelekom (Türk Telekom / TTNET / Millenicom VDSL hatları).",
-                              "function":  "Invoke-KaanCrysisConfigAction",
-                              "Type":  "Checkbox",
-                              "Order":  "3",
-                              "Category":  "01__DPI Sansür Aşma (GoodbyeDPI)",
-                              "ExclusiveGroup":  "GoodbyeDPI Profili"
-                          },
-    "WPFDpiSuperonline":  {
-                              "Content":  "Turkcell Superonline (TTL 4 / Split SNI)",
-                              "Panel":  "0",
-                              "Description":  "-p -r -s -f 2 -k 2 -n -e 2 -q --auto-ttl --min-ttl 4 --fake-gen 5 + Quad9 DNS yönlendirmesi.",
-                              "Icon":  "📡",
-                              "Chip":  "network",
-                              "Tags":  [
-                                           "DPI",
-                                           "Network",
-                                           "Reversible"
-                                       ],
-                              "Risk":  "caution",
-                              "RiskLevel":  "Moderate",
-                              "RequiresReboot":  false,
-                              "ImpactLabel":  "Ağ Trafiği (ISS DPI Aşma)",
-                              "TechnicalTarget":  "config/goodbyedpi.json + GoodbyeDPI Servisi",
-                              "Source":  "config/goodbyedpi.json -\u003e verified=\"corrected\": geçersiz \u0027--max-ttl 4\u0027 argümanı ayıklandı (servisi tamamen durduruyordu) ve ölü \u0027-e 1\u0027 kaldırıldı.",
-                              "function":  "Invoke-KaanCrysisConfigAction",
-                              "Type":  "Checkbox",
-                              "Order":  "4",
-                              "Category":  "01__DPI Sansür Aşma (GoodbyeDPI)",
-                              "ExclusiveGroup":  "GoodbyeDPI Profili"
-                          },
-    "WPFDpiBlacklistOnly":  {
-                                "Content":  "Yalnız Listelenen Siteler (Discord, Roblox, Pastebin...)",
-                                "Panel":  "0",
-                                "Description":  "Türkiye Genel profili (-5 -q + Quad9 DNS) yalnız config/goodbyedpi.json içindeki Blacklist listesindeki alan adlarına uygulanır: Discord, Roblox, Pastebin, Wattpad, Proton ve archive.org. Diğer sitelerin trafiğine hiç dokunmaz; bir profil başka siteleri yavaşlatıyor veya bozuyorsa bunu deneyin. Listede olmayan engelli siteler açılmaz.",
-                                "Icon":  "🎯",
-                                "Chip":  "network",
-                                "Tags":  [
-                                             "DPI",
-                                             "Network",
-                                             "Reversible"
-                                         ],
-                                "Risk":  "caution",
-                                "RiskLevel":  "Moderate",
-                                "RequiresReboot":  false,
-                                "ImpactLabel":  "Ağ Trafiği (Hedefli Blacklist)",
-                                "TechnicalTarget":  "Install-KaanGoodbyeDpi -Profile TurkiyeGenel -UseBlacklist",
-                                "Source":  "Install-KaanGoodbyeDpi -Profile TurkiyeGenel -UseBlacklist: --blacklist \u003ckurulum dizini\u003e\\DpiBlacklist.txt. Liste boşsa servis kurulmaz.",
-                                "function":  "Invoke-KaanCrysisConfigAction",
-                                "Type":  "Checkbox",
-                                "Order":  "5",
-                                "Category":  "01__DPI Sansür Aşma (GoodbyeDPI)",
-                                "ExclusiveGroup":  "GoodbyeDPI Profili"
-                            },
-    "WPFDpiAggressive":  {
-                             "Content":  "Agresif Mod (-9, QUIC engelli)",
-                             "Panel":  "0",
-                             "Description":  "-9 (= -f 2 -e 2 --wrong-seq --wrong-chksum --reverse-frag --max-payload -q) + Quad9 DNS yönlendirmesi. Son çare; YouTube gibi QUIC kullanan servisler TCP\u0027ye düşer.",
-                             "Icon":  "🔥",
-                             "Chip":  "network",
-                             "Tags":  [
-                                          "DPI",
-                                          "Network",
-                                          "Reversible"
-                                      ],
-                             "Risk":  "caution",
-                             "RiskLevel":  "Moderate",
-                             "RequiresReboot":  false,
-                             "ImpactLabel":  "Ağ Trafiği (Agresif DPI / QUIC)",
-                             "TechnicalTarget":  "config/goodbyedpi.json + GoodbyeDPI Servisi (-9)",
-                             "Source":  "config/goodbyedpi.json -\u003e verified=\"official\" (turkey_dnsredir_alternative5_superonline.cmd). QUIC/HTTP3 bloklanır; YouTube ve Google Meet TCP\u0027ye düşer ve yavaşlayabilir.",
-                             "function":  "Invoke-KaanCrysisConfigAction",
-                             "Type":  "Checkbox",
-                             "Order":  "6",
-                             "Category":  "01__DPI Sansür Aşma (GoodbyeDPI)",
-                             "ExclusiveGroup":  "GoodbyeDPI Profili"
-                         },
-    "WPFKaanVpnGuardToggle":  {
-                                  "Type":  "ToggleButton",
-                                  "function":  "Invoke-KaanCrysisConfigAction",
-                                  "Category":  "01__DPI Sansür Aşma (GoodbyeDPI)",
-                                  "Content":  [
-                                                  "VPN Guard: AKTİF",
-                                                  "VPN Guard: KAPALI"
-                                              ],
-                                  "Description":  "WireGuard, OpenVPN, AnyConnect veya WARP tüneli açıldığında GoodbyeDPI servisini beklemeye alır; tünel kapanınca geri başlatır. Aynı WinDivert sürücüsünü iki uygulamanın paylaşmasından doğan kopmaları önler.",
-                                  "Icon":  "🛡",
-                                  "Chip":  "network",
-                                  "Tags":  [
-                                               "DPI",
-                                               "Network",
-                                               "Reversible"
-                                           ],
-                                  "Risk":  "safe",
-                                  "RiskLevel":  "Safe",
-                                  "RequiresReboot":  false,
-                                  "ImpactLabel":  "VPN / WinDivert Çakışma Koruması",
-                                  "TechnicalTarget":  "Register-KaanVpnGuard Zamanlanmış Görevi",
-                                  "Source":  "config/goodbyedpi.json -\u003e VpnGuard. MEKANİZMA (ölçüldü): zamanlanmış görev -AtStartup ve -AtLogOn ile başlar ve SÜREKLİ çalışan bir izleyicidir (Register-KaanVpnGuard.ps1: \u0027while ($true)\u0027 + Start-Sleep); yoklama aralığı pollSeconds = 5 SANİYE\u0027dir. Görevdeki 1 dakikalık değer RepetitionInterval değil -RestartInterval (çökme sonrası yeniden başlatma politikası) içindir. Yalnız KENDİ durdurduğu servisi geri başlatır (işaret dosyası) - kullanıcının kapattığı servise dokunmaz.",
-                                  "Order":  "7",
-                                  "Panel":  "0"
-                              },
-    "WPFDpiStop":  {
-                       "Content":  "DPI Servisini Durdur ve Kaldır",
-                       "Panel":  "0",
-                       "Description":  "GoodbyeDPI servisini, VPN Guard görevini, WinDivert sürücüsünü ve eski Zapret kalıntılarını tek tıkla durdurur ve kaldırır.",
-                       "Icon":  "🛑",
-                       "Chip":  "network",
-                       "Tags":  [
-                                    "DPI",
-                                    "Network",
-                                    "Reversible"
-                                ],
-                       "Risk":  "safe",
-                       "RiskLevel":  "Safe",
-                       "RequiresReboot":  false,
-                       "ImpactLabel":  "Servis Kaldırma (Varsayılana Dönüş)",
-                       "TechnicalTarget":  "Unregister-KaanVpnGuard + Remove-KaanGoodbyeDpi",
-                       "Source":  "Dağıtım: Unregister-KaanVpnGuard + Remove-KaanGoodbyeDpi. Kayıtlı olmayan servisler (Get-Service boş) atlanır; kayıtlı olanlar Remove-Service (PS 7) ya da sc.exe delete ile silinir ve sc.exe yalnız 0 çıkış koduyla başarılı sayılır. TUI DNS menüsündeki 8 ve 13 de aynı adımları izler.",
-                       "function":  "Invoke-KaanCrysisConfigAction",
-                       "Type":  "Button",
-                       "Order":  "8",
-                       "Category":  "01__DPI Sansür Aşma (GoodbyeDPI)"
-                   },
-    "WPFRunCensorshipLayerScan":  {
-                                      "Content":  "Engelin Katmanını Teşhis Et (DNS / IP / TLS-SNI)",
-                                      "Panel":  "0",
-                                      "Description":  "Discord, Pastebin, Proton, Steam ve Kick için engelin hangi katmanda olduğunu bulur: sistem DNS yanıtını şifreli DoH (1.1.1.1) yanıtıyla karşılaştırır, TCP 443 ve TLS-SNI el sıkışmasını dener. Profil seçmeden önce DoH\u0027un mu, GoodbyeDPI\u0027nin mi, VPN\u0027in mi gerektiğini gösterir. Salt okunur; İnternet gerekli.",
-                                      "Icon":  "🔬",
-                                      "Chip":  "diag",
-                                      "Tags":  [
-                                                   "DPI",
-                                                   "DNS",
-                                                   "Network",
-                                                   "Read-Only"
-                                               ],
-                                      "Risk":  "safe",
-                                      "RiskLevel":  "Safe",
-                                      "RequiresReboot":  false,
-                                      "ImpactLabel":  "Salt Okunur Teşhis",
-                                      "TechnicalTarget":  "Invoke-KaanCensorshipScan (DNS/TCP 443/TLS-SNI)",
-                                      "Source":  "functions/public/Invoke-KaanCensorshipScan.ps1 - SALT OKUNUR; TUI DNS menüsü seçenek 11 ile aynı tarama.",
-                                      "function":  "Invoke-KaanCrysisConfigAction",
-                                      "Type":  "Button",
-                                      "Order":  "9",
-                                      "Category":  "01__DPI Sansür Aşma (GoodbyeDPI)"
-                                  },
-    "WPFCrysisNextDnsDoH":  {
-                                "Content":  "NextDNS Normal Kurulum — Windows DoH",
-                                "Panel":  "0",
-                                "Description":  "Kişisel NextDNS Profil ID ile etkin fiziksel bağdaştırıcılara Windows yerel DoH (Policy 2, UDP geri dönüş açık) uygular. Önceki DNS durumu kaydedilir ve geri alınabilir.",
-                                "Icon":  "🔐",
-                                "Chip":  "network",
-                                "Tags":  [
-                                             "DNS",
-                                             "Network",
-                                             "Privacy",
-                                             "Reversible"
-                                         ],
-                                "Risk":  "safe",
-                                "RiskLevel":  "Safe",
-                                "RequiresReboot":  false,
-                                "ImpactLabel":  "Özel Şifreli DNS (NextDNS)",
-                                "TechnicalTarget":  "NextDNS DoHPolicy=2",
-                                "Source":  "İsteğe bağlı kullanıcı NextDNS profili (KAANUTIL_NEXTDNS_PROFILE_ID veya etkileşimli giriş). DoHPolicy=2 = İzin ver + otomatik yükseltme; UDP geri dönüşü AÇIK.",
-                                "function":  "Invoke-KaanCrysisConfigAction",
-                                "Type":  "Checkbox",
-                                "ExclusiveGroup":  "DNS Yapilandirmasi",
-                                "Order":  "1",
-                                "Category":  "02__NextDNS Şifreli DNS"
-                            },
-    "WPFCrysisNextDnsStrict":  {
-                                   "Content":  "NextDNS Sıkı Mod — Policy 3 + Tarayıcı İlkeleri",
-                                   "Panel":  "0",
-                                   "Description":  "NextDNS Profil ID ile Windows DoH Policy 3 (UDP geri dönüş kapalı) ve tarayıcı DoH ilkelerini uygular; maksimum sızıntı koruması sağlar.",
-                                   "Icon":  "🔒",
-                                   "Chip":  "hardening",
-                                   "Tags":  [
-                                                "DNS",
-                                                "Network",
-                                                "Privacy",
-                                                "Reversible"
-                                            ],
-                                   "Risk":  "caution",
-                                   "RiskLevel":  "Moderate",
-                                   "RequiresReboot":  false,
-                                   "ImpactLabel":  "Sıkı NextDNS (No-Leak)",
-                                   "TechnicalTarget":  "NextDNS DoHPolicy=3 + Tarayıcı İlkeleri",
-                                   "Source":  "İsteğe bağlı kullanıcı NextDNS profili (KAANUTIL_NEXTDNS_PROFILE_ID) ile DoHPolicy=3 (Strict/No-Leak). UYARI: VPN kullanan makinelerde tünel açıldığında ad çözümleme KİLİTLENEBİLİR.",
-                                   "function":  "Invoke-KaanCrysisConfigAction",
-                                   "Type":  "Checkbox",
-                                   "ExclusiveGroup":  "DNS Yapilandirmasi",
-                                   "Order":  "2",
-                                   "Category":  "02__NextDNS Şifreli DNS"
-                               },
-    "WPFCrysisNextDnsCli":  {
-                                "Content":  "NextDNS CLI Kur \u0026 Yapılandır — Yerel Servis",
-                                "Panel":  "0",
-                                "Description":  "NextDNS CLI (nextdns.exe) aracını gerekirse WinGet ile indirip kurar ve yerel DPAPI kasasındaki Profil ID ile etkinleştirir (-report-client-info, -cache-size 10MB, -max-ttl 5s, -auto-activate).",
-                                "Icon":  "⚙",
-                                "Chip":  "network",
-                                "Tags":  [
-                                             "DNS",
-                                             "Network",
-                                             "NextDNS",
-                                             "Reversible"
-                                         ],
-                                "Risk":  "safe",
-                                "RiskLevel":  "Safe",
-                                "RequiresReboot":  false,
-                                "ImpactLabel":  "NextDNS CLI Yerel Servisi",
-                                "TechnicalTarget":  "nextdns.exe install -config \u003cID\u003e -report-client-info -cache-size 10MB -max-ttl 5s -auto-activate",
-                                "Source":  "Resmi NextDNS CLI (NextDNS.NextDNS.CLI). Kurulu nextdns.exe servisini yerel DPAPI kasasındaki Profil ID ile yapılandırır ve etkinleştirir; Geri Al ile nextdns deactivate + uninstall çalıştırır.",
-                                "function":  "Invoke-KaanCrysisConfigAction",
-                                "Type":  "Checkbox",
-                                "ExclusiveGroup":  "DNS Yapilandirmasi",
-                                "Order":  "3",
-                                "Category":  "02__NextDNS Şifreli DNS"
-                            },
-    "WPFCrysisPurgeNonNextDns":  {
-                                     "Content":  "Yabancı DNS / DoH Kayıtlarını Temizle",
-                                     "Panel":  "0",
-                                     "Description":  "Yerleşik Windows DoH şablonlarında AutoUpgrade kapatır, özel yabancı DoH kayıtlarını siler ve yalnızca NextDNS sunucularını bırakır.",
-                                     "Icon":  "🧹",
-                                     "Chip":  "network",
-                                     "Tags":  [
-                                                  "DNS",
-                                                  "Network",
-                                                  "Privacy",
-                                                  "Reversible"
-                                              ],
-                                     "Risk":  "safe",
-                                     "RiskLevel":  "Safe",
-                                     "RequiresReboot":  false,
-                                     "ImpactLabel":  "DNS / DoH Temizliği",
-                                     "TechnicalTarget":  "Set-DnsClientDohServerAddress / Remove-DnsClientDohServerAddress (NextDNS Dışı)",
-                                     "Source":  "NextDNS tekil yapılandırma: yerleşik Windows DoH şablonlarında AutoUpgrade kapatılır, özel yabancı DoH kayıtları kaldırılır.",
-                                     "function":  "Invoke-KaanCrysisConfigAction",
-                                     "Type":  "Checkbox",
-                                     "Order":  "4",
-                                     "Category":  "02__NextDNS Şifreli DNS"
-                                 },
-    "WPFResetDnsDhcp":  {
-                            "Content":  "DNS\u0027i Varsayılana (DHCP) Sıfırla",
-                            "Panel":  "0",
-                            "Description":  "Etkin fiziksel bağdaştırıcıların DNS sunucu adreslerini DHCP\u0027ye döndürür, tarayıcı DoH kurumsal ilkelerini temizler ve kayıtlı DNS durum dosyasını kaldırır.",
-                            "Icon":  "♻",
-                            "Chip":  "network",
-                            "Tags":  [
-                                         "DNS",
-                                         "Network",
-                                         "Reversible"
-                                     ],
-                            "Risk":  "safe",
-                            "RiskLevel":  "Safe",
-                            "RequiresReboot":  false,
-                            "ImpactLabel":  "Ağ Sıfırlama (DHCP)",
-                            "TechnicalTarget":  "Set-DnsClientServerAddress -ResetServerAddresses",
-                            "Source":  "Bu grubun tam durum geri alma yoludur. Yalnız fiziksel bağdaştırıcılara dokunur; Chrome/Edge/Brave/Firefox DoH ilke anahtarlarını da temizler.",
-                            "function":  "Invoke-KaanCrysisConfigAction",
-                            "Type":  "Checkbox",
-                            "ExclusiveGroup":  "DNS Yapilandirmasi",
-                            "Order":  "5",
-                            "Category":  "02__NextDNS Şifreli DNS"
-                        },
-    "WPFConfigureNextDnsApi":  {
-                                   "Content":  "NextDNS Profil \u0026 API Ayarla (Yerel DPAPI)",
-                                   "Panel":  "0",
-                                   "Description":  "Kişisel NextDNS Profil ID, isteğe bağlı Cihaz Adı ve NextDNS API anahtarınızı yalnızca bu bilgisayarda Windows DPAPI ile şifrelenmiş olarak yerel yapılandırmaya kaydeder; depo dosyalarına asla düz metin yazmaz.",
-                                   "Icon":  "🔑",
-                                   "Chip":  "network",
-                                   "Tags":  [
-                                                "Network",
-                                                "Privacy",
-                                                "NextDNS",
-                                                "Local"
-                                            ],
-                                   "Risk":  "safe",
-                                   "RiskLevel":  "Safe",
-                                   "RequiresReboot":  false,
-                                   "ImpactLabel":  "NextDNS Yerel Kasası",
-                                   "TechnicalTarget":  "%LocalAppData%\\winutil\\nextdns-config.json (DPAPI)",
-                                   "Source":  "NextDNS API (api.nextdns.io) yerel DPAPI kimlik bilgisi saklama",
-                                   "function":  "Invoke-KaanCrysisConfigAction",
-                                   "Type":  "Button",
-                                   "Order":  "6",
-                                   "Category":  "02__NextDNS Şifreli DNS"
-                               },
-    "WPFRunNextDnsDiagnostics":  {
-                                     "Content":  "NextDNS Canlı Durum \u0026 API Analitiği",
-                                     "Panel":  "0",
-                                     "Description":  "test.nextdns.io üzerinden aktif NextDNS protokolünü (DoH/DoT/UDP), IPv6/tarayıcı sızıntılarını, resmi DoH/DoT/IPv6 uç noktalarını ve NextDNS CLI durumunu denetler; API anahtarı kayıtlıysa son 24 saatlik sorgu/engelleme/protokol istatistiklerini özetler (salt okunur).",
-                                     "Icon":  "📊",
-                                     "Chip":  "diag",
-                                     "Tags":  [
-                                                  "Network",
-                                                  "NextDNS",
-                                                  "Diagnostics",
-                                                  "Read-Only"
-                                              ],
-                                     "Risk":  "safe",
-                                     "RiskLevel":  "Safe",
-                                     "RequiresReboot":  false,
-                                     "ImpactLabel":  "NextDNS Teşhis \u0026 Analitik",
-                                     "TechnicalTarget":  "test.nextdns.io + api.nextdns.io + NextDNS CLI (Salt Okunur)",
-                                     "Source":  "NextDNS canlı bağlantı testi, resmi uç noktalar, NextDNS CLI durumu, tarayıcı/IPv6 bypass denetimi ve API analitik özeti",
-                                     "function":  "Invoke-KaanCrysisConfigAction",
-                                     "Type":  "Button",
-                                     "Order":  "7",
-                                     "Category":  "02__NextDNS Şifreli DNS"
-                                 },
-    "WPFRunSpeedTest":  {
-                            "Content":  "Ping, Jitter ve Yaklaşık İndirme Hızını Ölç",
-                            "Panel":  "1",
-                            "Description":  "1.1.1.1 hedefine dört ICMP örneğiyle ping/jitter ve Cloudflare üzerinden hız ölçer. İnternet gerekli.",
-                            "Icon":  "📶",
-                            "Chip":  "diag",
-                            "Tags":  [
-                                         "Network",
-                                         "Read-Only"
-                                     ],
-                            "Risk":  "safe",
-                            "RiskLevel":  "Safe",
-                            "RequiresReboot":  false,
-                            "ImpactLabel":  "Salt Okunur Hız Ölçümü",
-                            "TechnicalTarget":  "Measure-KaanNetworkQuality (ICMP + speed.cloudflare.com)",
-                            "Source":  "Measure-KaanNetworkQuality (functions/public/Invoke-KaanCrysisConfigAction.ps1) - SALT OKUNUR. Test-Connection ile 4 ICMP örneği (kayıp yanıtlar ortalamaya katılmaz) ve Invoke-WebRequest ile speed.cloudflare.com\u0027dan 5 MB indirme; ölçülemeyen değer boş kalır, sahte sonuç üretilmez.",
-                            "function":  "Invoke-KaanCrysisConfigAction",
-                            "Type":  "Button",
-                            "Order":  "1",
-                            "Category":  "03__Ağ Teşhisi \u0026 Hız Testi"
-                        },
-    "WPFRunDnsLeakTest":  {
-                              "Content":  "DNS Sızıntı Denetimi (DNS Leak Test)",
-                              "Panel":  "1",
-                              "Description":  "Rastgele alt alan adlarını çözerek sorgularınızın ulaştığı DNS çözümleyicilerini dnsleaktest.com (yanıtsızsa bash.ws) üzerinden listeler; listede ISS\u0027inizin sunucuları görünüyorsa DNS sızıntısı vardır. İnternet gerekli.",
-                              "Icon":  "🔎",
-                              "Chip":  "diag",
-                              "Tags":  [
-                                           "DNS",
-                                           "Network",
-                                           "Privacy",
-                                           "Read-Only"
-                                       ],
-                              "Risk":  "safe",
-                              "RiskLevel":  "Safe",
-                              "RequiresReboot":  false,
-                              "ImpactLabel":  "Salt Okunur DNS Sızıntı Testi",
-                              "TechnicalTarget":  "Test-KaanDnsLeak (dnsleaktest.com / bash.ws)",
-                              "Source":  "functions/public/Test-KaanDnsLeak.ps1 - SALT OKUNUR.",
-                              "function":  "Invoke-KaanCrysisConfigAction",
-                              "Type":  "Button",
-                              "Order":  "2",
-                              "Category":  "03__Ağ Teşhisi \u0026 Hız Testi"
-                          },
-    "WPFRunFirewallScan":  {
-                               "Content":  "TCP/UDP Dinleyici ve Port Risk Göstergelerini Listele",
-                               "Panel":  "1",
-                               "Description":  "Yerel TCP/UDP dinleyicilerini bilinen port ve süreç yolu göstergeleriyle sınıflandırır.",
-                               "Icon":  "🔎",
-                               "Chip":  "diag",
-                               "Tags":  [
-                                            "Network",
-                                            "Security",
-                                            "Read-Only"
-                                        ],
-                               "Risk":  "safe",
-                               "RiskLevel":  "Safe",
-                               "RequiresReboot":  false,
-                               "ImpactLabel":  "Salt Okunur Port Envanteri",
-                               "TechnicalTarget":  "Get-NetTCPConnection / Get-NetUDPEndpoint",
-                               "Source":  "SALT OKUNUR envanter - güvenlik duvarı kuralı EKLEMEZ/SİLMEZ.",
-                               "function":  "Invoke-KaanCrysisConfigAction",
-                               "Type":  "Button",
-                               "Order":  "3",
-                               "Category":  "03__Ağ Teşhisi \u0026 Hız Testi"
-                           },
-    "WPFRunSecurityDashboard":  {
-                                    "Content":  "Kapsamlı Güvenlik Gösterge Paneli (Skor 0-100)",
-                                    "Panel":  "1",
-                                    "Description":  "Secure Boot, TPM, VBS, HVCI, Credential Guard, LSA, ASR ve DoH durumunu analiz edip puanlar.",
-                                    "Icon":  "📊",
-                                    "Chip":  "diag",
-                                    "Tags":  [
-                                                 "Security",
-                                                 "Read-Only"
-                                             ],
-                                    "Risk":  "safe",
-                                    "RiskLevel":  "Safe",
-                                    "RequiresReboot":  false,
-                                    "ImpactLabel":  "Salt Okunur Güvenlik Puanı",
-                                    "TechnicalTarget":  "Get-KaanSecurityDashboard (SecureBoot/TPM/VBS/HVCI/LSA/ASR/DoH)",
-                                    "Source":  "functions/public/Get-KaanSecurityDashboard.ps1 - SALT OKUNUR. Okunamayan bir bileşen \u0027kapali\u0027 sayılır ve puan almaz. DoH yalnız DoHPolicy 2/3 veya bağdaştırıcıda kullanılan bir DNS sunucusunun otomatik DoH kaydı varsa sayılır (Windows\u0027un yerleşik DoH kayıtları sayılmaz).",
-                                    "function":  "Invoke-KaanCrysisConfigAction",
-                                    "Type":  "Button",
-                                    "Order":  "1",
-                                    "Category":  "04__Güvenlik, Zararlı Tarama \u0026 Onarım"
-                                },
-    "WPFRunStealerSentryV2":  {
-                                  "Content":  "Stealer Sentry V2 (Eklenti, Autorun, Görev \u0026 DLL Avcısı)",
-                                  "Panel":  "1",
-                                  "Description":  "Chrome/Edge/Brave eklentilerini, obfuskeli Run kayıtlarını, geçici dizinden çalışan zamanlanmış görevleri ve DLL sideloading adaylarını derinlemesine tarar.",
-                                  "Icon":  "🛡",
-                                  "Chip":  "diag",
-                                  "Tags":  [
-                                               "Security",
-                                               "Diagnostics",
-                                               "Stealer",
-                                               "Read-Only"
-                                           ],
-                                  "Risk":  "safe",
-                                  "RiskLevel":  "Safe",
-                                  "RequiresReboot":  false,
-                                  "ImpactLabel":  "Salt Okunur Derin Tarama",
-                                  "TechnicalTarget":  "Invoke-KaanStealerSentryV2 (Tarayıcı/Run/Görev/DLL)",
-                                  "Source":  "functions/public/Invoke-KaanStealerSentryV2.ps1 - SALT OKUNUR; hiçbir şeyi silmez veya durdurmaz. Süreç sonlandırma ve Discord temizliği V1\u0027dedir (Invoke-KaanStealerSentry).",
-                                  "function":  "Invoke-KaanCrysisConfigAction",
-                                  "Type":  "Button",
-                                  "Order":  "2",
-                                  "Category":  "04__Güvenlik, Zararlı Tarama \u0026 Onarım"
-                              },
-    "WPFRunPersistenceScan":  {
-                                  "Content":  "Kalıcılık ve WMI Güvenlik Taraması",
-                                  "Panel":  "1",
-                                  "Description":  "Run anahtarları, IFEO Debugger, AppInit_DLLs, Winlogon, BootExecute, AppCertDlls, Netsh helper DLL ve WMI olay aboneliklerini salt okunur tarar.",
-                                  "Icon":  "🕵",
-                                  "Chip":  "diag",
-                                  "Tags":  [
-                                               "Security",
-                                               "Read-Only"
-                                           ],
-                                  "Risk":  "safe",
-                                  "RiskLevel":  "Safe",
-                                  "RequiresReboot":  false,
-                                  "ImpactLabel":  "Salt Okunur Kalıcılık Taraması",
-                                  "TechnicalTarget":  "Invoke-KaanPersistenceScan (Run/IFEO/WMI/AppInit)",
-                                  "Source":  "functions/public/Invoke-KaanPersistenceScan.ps1 - SALT OKUNUR; bulunan kalıcılığı SİLMEZ, yalnızca raporlar.",
-                                  "function":  "Invoke-KaanCrysisConfigAction",
-                                  "Type":  "Button",
-                                  "Order":  "3",
-                                  "Category":  "04__Güvenlik, Zararlı Tarama \u0026 Onarım"
-                              },
-    "WPFCrysisKaanSysmon":  {
-                                "Content":  "Sysmon Kur (SwiftOnSecurity Dengeli Set)",
-                                "Panel":  "1",
-                                "Description":  "Süreç oluşturma, ağ bağlantısı ve LSASS erişimlerini Event Log altına kaydeden Sysmon servisini SwiftOnSecurity kurallarıyla kurar. Sysmon64.exe ve kural seti önce KaanUtil ile gelen yerel kopyadan alınır; yoksa indirilir (İnternet gerekli). Kural seti bulunamazsa Sysmon kurulmaz.",
-                                "Icon":  "📝",
-                                "Chip":  "hardening",
-                                "Tags":  [
-                                             "Security",
-                                             "Tier 1",
-                                             "Reversible"
-                                         ],
-                                "Risk":  "caution",
-                                "RiskLevel":  "Moderate",
-                                "RequiresReboot":  false,
-                                "ImpactLabel":  "Olay Günlüğü \u0026 EDR İzleme",
-                                "TechnicalTarget":  "Sysmon64.exe (SwiftOnSecurity sysmon-config)",
-                                "Source":  "SwiftOnSecurity sysmon-config (dengeli varsayılan). Bir SERVİS kurar; kaldırma yolu WPFUninstallSysmon veya Uninstall-KaanSysmon.ps1\u0027dir.",
-                                "function":  "Invoke-KaanCrysisConfigAction",
-                                "Type":  "Checkbox",
-                                "Order":  "4",
-                                "Category":  "04__Güvenlik, Zararlı Tarama \u0026 Onarım"
-                            },
-    "WPFUninstallSysmon":  {
-                               "Content":  "Sysmon Servisini Kaldır \u0026 Temizle",
-                               "Panel":  "1",
-                               "Description":  "Yüklü Sysmon servisini durdurur, sürücüsünü kaldırır (-u) ve kayıt defteri girdilerini temizler.",
-                               "Icon":  "🗑",
-                               "Chip":  "hardening",
-                               "Tags":  [
-                                            "Security",
-                                            "Reversible"
-                                        ],
-                               "Risk":  "safe",
-                               "RiskLevel":  "Safe",
-                               "RequiresReboot":  false,
-                               "ImpactLabel":  "Sysmon Kaldırma",
-                               "TechnicalTarget":  "Uninstall-KaanSysmon (Sysmon64 -u)",
-                               "Source":  "functions/public/Uninstall-KaanSysmon.ps1 - Sysmon servisini ve sürücüsünü güvenle kaldırır.",
-                               "function":  "Invoke-KaanCrysisConfigAction",
-                               "Type":  "Button",
-                               "Order":  "5",
-                               "Category":  "04__Güvenlik, Zararlı Tarama \u0026 Onarım"
-                           },
-    "WPFRunDriverManager":  {
-                                "Content":  "Sürücü Yöneticisi (DriverManager)",
-                                "Panel":  "1",
-                                "Description":  "KaanUtil Sürücü Yöneticisi\u0027ni yeni bir PowerShell penceresinde menü kipinde açar: eksik ve sorunlu sürücüleri tarar, yalnız güvenilir kaynaklardan (Windows Update, imzalı yerel paket) onarır. Simülasyon (DryRun) açıkken araç DryRun kipinde açılır ve sisteme dokunmaz. Windows Update kaynağı İnternet gerektirir; yerel sürücü deposu çevrimdışı çalışır.",
-                                "Icon":  "🧩",
-                                "Chip":  "diag",
-                                "Tags":  [
-                                             "System",
-                                             "Repair"
-                                         ],
-                                "Risk":  "caution",
-                                "RiskLevel":  "Moderate",
-                                "RequiresReboot":  false,
-                                "ImpactLabel":  "Sürücü Yönetimi",
-                                "TechnicalTarget":  "tools/DriverManager.ps1",
-                                "Source":  "tools/DriverManager.ps1 (Resolve-KaanBundledScript ile bulunur; derlenmiş betikte gömülü kopya %LOCALAPPDATA%\\KaanUtil\\bin altına açılır).",
-                                "function":  "Invoke-KaanCrysisConfigAction",
-                                "Type":  "Button",
-                                "Order":  "6",
-                                "Category":  "04__Güvenlik, Zararlı Tarama \u0026 Onarım"
-                            },
-    "WPFRunSystemDoctor":  {
-                               "Content":  "Sistem Doktoru: DISM, SFC, WMI \u0026 Ağ Onarımı",
-                               "Panel":  "1",
-                               "Description":  "DISM RestoreHealth ve SFC /scannow çalıştırır, tutarsızsa WMI deposunu onarır (winmgmt /salvagerepository), Windows Update indirme önbelleğini (SoftwareDistribution\\Download) temizler, DNS önbelleğini boşaltır ve disk sağlığını listeler. Winsock/TCP yığınını SIFIRLAMAZ; ağ ayarlarınız korunur. DISM RestoreHealth onarım kaynağı için Windows Update\u0027e (İnternet) ihtiyaç duyabilir.",
-                               "Icon":  "🩺",
-                               "Chip":  "diag",
-                               "Tags":  [
-                                            "System",
-                                            "Repair"
-                                        ],
-                               "Risk":  "safe",
-                               "RiskLevel":  "Safe",
-                               "RequiresReboot":  false,
-                               "ImpactLabel":  "Sistem Bütünlük Onarımı",
-                               "TechnicalTarget":  "Invoke-KaanSystemDoctor (DISM/SFC/WMI)",
-                               "Source":  "Invoke-KaanSystemDoctor",
-                               "function":  "Invoke-KaanCrysisConfigAction",
-                               "Type":  "Button",
-                               "Order":  "7",
-                               "Category":  "04__Güvenlik, Zararlı Tarama \u0026 Onarım"
-                           }
+  "WPFTweaksDisableNicPowerSaving": {
+    "Content": "NIC güç tasarrufu ve Green Ethernet kapalı",
+    "Description": "EEE (Energy Efficient Ethernet), Green Ethernet, Gigalite ve selective suspend özelliklerini destekleyen adaptörlerde kapatır. Checksum offload'lara DOKUNULMAZ - onları kapatmak CPU yükünü artırır.",
+    "Icon": "🔌",
+    "Chip": "network",
+    "Tags": [
+      "Network",
+      "Reversible"
+    ],
+    "Risk": "safe",
+    "RiskLevel": "Safe",
+    "RequiresReboot": false,
+    "ImpactLabel": "Ağ Bağdaştırıcısı Kararlılığı",
+    "TechnicalTarget": "Set-NetAdapterAdvancedProperty (EEE / Green Ethernet)",
+    "Source": "GamingPCSetup Intel Network Adapter Settings",
+    "Panel": "0",
+    "function": "Invoke-KaanCrysisTweak",
+    "Type": "Checkbox",
+    "Category": "01__Ağ & Bağdaştırıcı Sertleştirmesi",
+    "Order": "1"
+  },
+  "WPFTweaksEnableLowLatencyNic": {
+    "Content": "NIC RSS (Receive Side Scaling) açık",
+    "Description": "RSS'i destekleyen etkin fiziksel adaptörlerde RSS kapalıysa açar (önceki durum kaydedilir); zaten açıksa hiçbir şey değiştirmez. Taban işlemci ve kesme moderasyonu bu ayarda DEĞİLDİR. RSS'i KAPATMAK yaygın ama ölçülmüş şekilde YANLIŞ: tüm NDIS DPC'leri CPU 0'a yığılıyor.",
+    "Icon": "📡",
+    "Chip": "network",
+    "Tags": [
+      "Network",
+      "Latency",
+      "Reversible"
+    ],
+    "Risk": "safe",
+    "RiskLevel": "Safe",
+    "RequiresReboot": false,
+    "ImpactLabel": "Ağ DPC Dağıtımı (RSS)",
+    "TechnicalTarget": "Enable-NetAdapterRss",
+    "Source": "GamingPCSetup xperf ölçümleri + PC-Tuning - MSI-X desteği ön koşul",
+    "Panel": "0",
+    "function": "Invoke-KaanCrysisTweak",
+    "Type": "Checkbox",
+    "Category": "01__Ağ & Bağdaştırıcı Sertleştirmesi",
+    "Order": "2"
+  },
+  "WPFTweaksDefenderPuaProtection": {
+    "Content": "İstenmeyen Uygulama (PUA) Engelleme",
+    "Description": "Defender'in Potansiyel Olarak İstenmeyen Uygulama korumasını engelleme kipinde açar: paketlenmiş reklam yazılımları, tarayıcı ele geçiren ve kripto madencisi içeren kurulumlar indirilirken ve çalıştırılırken engellenir. Stealer'ların sık kullandığı 'bedava araç' paketlerine karşı ek katmandır.",
+    "Icon": "🚫",
+    "Chip": "hardening",
+    "Tags": [
+      "Security",
+      "Tier 1",
+      "Reversible"
+    ],
+    "Risk": "safe",
+    "RiskLevel": "Safe",
+    "RequiresReboot": false,
+    "ImpactLabel": "Reklam/PUA Engelleme",
+    "TechnicalTarget": "HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows Defender (PUAProtection=1)",
+    "Source": "Microsoft Defender Antivirus - İstenmeyen olabilecek uygulama (PUA) koruması (PUAProtection = 1)",
+    "Panel": "1",
+    "function": "Invoke-KaanCrysisTweak",
+    "Type": "Checkbox",
+    "Category": "02__Temel Sistem & Defender Sertleştirmesi",
+    "registry": [
+      {
+        "Path": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows Defender",
+        "Name": "PUAProtection",
+        "Type": "DWord",
+        "Value": 1,
+        "_OriginalValueNote": "Grup ilkesi yolu; varsayilanda ilke YOKTUR. 1 engelle, 2 yalniz denetle. Geri alma ilkeyi kaldirir.",
+        "OriginalValue": "<RemoveEntry>"
+      }
+    ],
+    "Order": "1"
+  },
+  "WPFTweaksDefenderNetworkProtection": {
+    "Content": "Defender Ağ Koruması (zararlı alan adlarını engelle)",
+    "Description": "Microsoft Defender Ağ Korumasını engelleme kipinde açar: bilinen zararlı, kimlik avı ve komuta-kontrol (C2) alan adlarına giden bağlantılar tüm uygulamalarda sürücü katmanında kesilir. InfoStealer'ların çalınan veriyi gönderdiği sunuculara ulaşmasını engeller. Defender gerçek zamanlı koruma ve bulut koruması açık olmalıdır. Tamper Protection açıkken Get-MpPreference ile doğrulayın.",
+    "Icon": "🛡",
+    "Chip": "hardening",
+    "Tags": [
+      "Security",
+      "Tier 1",
+      "Reversible"
+    ],
+    "Risk": "safe",
+    "RiskLevel": "Safe",
+    "RequiresReboot": false,
+    "ImpactLabel": "Ağ Tehdit Koruması",
+    "TechnicalTarget": "HKLM\\...\\Windows Defender Exploit Guard\\Network Protection",
+    "Source": "Microsoft Defender for Endpoint - Ağ koruması (EnableNetworkProtection = 1)",
+    "Panel": "1",
+    "function": "Invoke-KaanCrysisTweak",
+    "Type": "Checkbox",
+    "Category": "02__Temel Sistem & Defender Sertleştirmesi",
+    "registry": [
+      {
+        "Path": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows Defender\\Windows Defender Exploit Guard\\Network Protection",
+        "Name": "EnableNetworkProtection",
+        "Type": "DWord",
+        "Value": 1,
+        "_OriginalValueNote": "Grup ilkesi yolu; varsayilanda ilke YOKTUR. 1 engelle, 2 yalniz denetle. Geri alma ilkeyi kaldirir, denetim Defender ayarina doner.",
+        "OriginalValue": "<RemoveEntry>"
+      }
+    ],
+    "Order": "2"
+  },
+  "WPFTweaksAsrTier1": {
+    "Content": "Defender ASR Tier 1 - doğrudan engelleme",
+    "Description": "LSASS kimlik hırsızlığı, BYOVD savunmasız sürücü, WMI kalıcılığı, karartılmış betik, indirilen EXE ve fidye yazılımı kurallarını Block moduna alır. Altı kural da Microsoft'un resmi GUID katalogundan.",
+    "Icon": "🛡",
+    "Chip": "hardening",
+    "Tags": [
+      "Security",
+      "Tier 1",
+      "Reversible"
+    ],
+    "Risk": "safe",
+    "RiskLevel": "Safe",
+    "RequiresReboot": false,
+    "ImpactLabel": "Saldırı Yüzeyi Engelleme",
+    "TechnicalTarget": "Microsoft Defender ASR Tier 1 (Block)",
+    "Source": "Microsoft Learn ASR başvuru belgesi (19 kural, 02.07.2026) - 19/19 GUID doğrulandı",
+    "Panel": "1",
+    "function": "Invoke-KaanCrysisTweak",
+    "Type": "Checkbox",
+    "Category": "02__Temel Sistem & Defender Sertleştirmesi",
+    "Order": "3"
+  },
+  "WPFTweaksHardenSmbAndGuest": {
+    "Content": "SMBv1 ve Güvensiz Misafir (Insecure Guest Auth) Girişini Kapat",
+    "Description": "WannaCry gibi yayılım vektörlerine karşı SMBv1 SUNUCU tarafını (LanmanServer SMB1=0) ve şifresiz misafir oturumlarını kapatır. SMBv1 istemci sürücüsüne (mrxsmb10) dokunmaz. Yeniden başlatma gerekir.",
+    "Icon": "🔒",
+    "Chip": "hardening",
+    "Tags": [
+      "Security",
+      "Tier 1",
+      "Reboot",
+      "Reversible"
+    ],
+    "Risk": "safe",
+    "RiskLevel": "Safe",
+    "RequiresReboot": true,
+    "ImpactLabel": "Ağ & SMB Güvenliği (Yeniden Başlatma)",
+    "TechnicalTarget": "LanmanWorkstation\\AllowInsecureGuestAuth + LanmanServer\\SMB1",
+    "Source": "CIS Windows Hardening 18.3",
+    "Panel": "0",
+    "function": "Invoke-KaanCrysisTweak",
+    "Type": "Checkbox",
+    "Category": "01__Ağ & Bağdaştırıcı Sertleştirmesi",
+    "registry": [
+      {
+        "Path": "HKLM:\\SYSTEM\\CurrentControlSet\\Services\\LanmanWorkstation\\Parameters",
+        "Name": "AllowInsecureGuestAuth",
+        "Type": "DWord",
+        "Value": 0,
+        "_OriginalValueNote": "Windows 10 1709+ varsayilaninda bu deger YOKTUR; guvensiz SMB misafir oturumu zaten kapalidir. Geri almada 1 yazmak MITM'e acik misafir kimlik dogrulamasini ETKINLESTIRIRDI.",
+        "OriginalValue": "<RemoveEntry>"
+      },
+      {
+        "Path": "HKLM:\\SYSTEM\\CurrentControlSet\\Services\\LanmanServer\\Parameters",
+        "Name": "SMB1",
+        "Type": "DWord",
+        "Value": 0,
+        "_OriginalValueNote": "Modern Windows'ta SMBv1 sunucusu varsayilan olarak kapalidir ve bu deger YOKTUR. Geri almada 1 yazmak EternalBlue/WannaCry'in kullandigi SMBv1'i YENIDEN ACARDI.",
+        "OriginalValue": "<RemoveEntry>"
+      }
+    ],
+    "Order": "3"
+  },
+  "WPFTweaksHardenLlmnrMulticast": {
+    "Content": "LLMNR Çoklu Yayın Ad Çözümleme (Multicast Spoofing) Saldırı Yüzeyini Kapat",
+    "Description": "Yerel ağda LLMNR kimlik bilgisi zehirleme saldırılarına açık olan DNS çoklu yayın çözümlemesini (EnableMulticast=0) grup ilkesiyle kapatır. Geliştirici araçlarını etkilemez; geri alınabilir.",
+    "Icon": "🛡",
+    "Chip": "hardening",
+    "Tags": [
+      "Security",
+      "Hardening",
+      "Network",
+      "Reversible"
+    ],
+    "Risk": "safe",
+    "RiskLevel": "Safe",
+    "RequiresReboot": false,
+    "ImpactLabel": "Ağ Güvenliği Sertleştirme",
+    "TechnicalTarget": "HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows NT\\DNSClient (EnableMulticast=0)",
+    "Source": "MIT HotCakeX/Harden-Windows-Security & CIS Benchmark",
+    "Panel": "0",
+    "function": "Invoke-KaanCrysisTweak",
+    "Type": "Checkbox",
+    "Category": "01__Ağ & Bağdaştırıcı Sertleştirmesi",
+    "registry": [
+      {
+        "Path": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows NT\\DNSClient",
+        "Name": "EnableMulticast",
+        "Type": "DWord",
+        "Value": 0,
+        "OriginalValue": "<RemoveEntry>"
+      }
+    ],
+    "Order": "4"
+  },
+  "WPFTweaksCrapFixerAutoRunHardening": {
+    "Content": "Otomatik Çalıştırma (AutoRun / AutoPlay) Saldırı Yüzeyini Kapat",
+    "Description": "USB ve çıkarılabilir medyalarda AutoRun/AutoPlay yürütülmesini grup ilkesi (NoDriveTypeAutoRun=255, NoAutorun=1) ile kapatır. Geri alınabilir.",
+    "Icon": "🛡",
+    "Chip": "hardening",
+    "Tags": [
+      "Security",
+      "Hardening",
+      "USB",
+      "Reversible"
+    ],
+    "Risk": "safe",
+    "RiskLevel": "Safe",
+    "RequiresReboot": false,
+    "ImpactLabel": "USB & Medya Sertleştirme",
+    "TechnicalTarget": "HKLM\\...\\Policies\\Explorer (NoDriveTypeAutoRun=255, NoAutorun=1)",
+    "Source": "MIT builtbybel/CrapFixer & HotCakeX/Harden-Windows-Security",
+    "Panel": "1",
+    "function": "Invoke-KaanCrysisTweak",
+    "Type": "Checkbox",
+    "Category": "02__Temel Sistem & Defender Sertleştirmesi",
+    "registry": [
+      {
+        "Path": "HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\Explorer",
+        "Name": "NoDriveTypeAutoRun",
+        "Type": "DWord",
+        "Value": 255,
+        "OriginalValue": "<RemoveEntry>"
+      },
+      {
+        "Path": "HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\Explorer",
+        "Name": "NoAutorun",
+        "Type": "DWord",
+        "Value": 1,
+        "OriginalValue": "<RemoveEntry>"
+      }
+    ],
+    "Order": "4"
+  },
+  "WPFTweaksAtlasHardenRemoteAssistance": {
+    "Content": "Uzaktan Yardım (Remote Assistance) Saldırı Yüzeyini Kapat",
+    "Description": "Windows Uzaktan Yardım davetlerini ve uzaktan tam kontrol yetkisini (fAllowToGetHelp=0, fAllowFullControl=0) kapatır. Geri alınabilir.",
+    "Icon": "🛡",
+    "Chip": "hardening",
+    "Tags": [
+      "Security",
+      "Hardening",
+      "Privacy",
+      "Reversible"
+    ],
+    "Risk": "safe",
+    "RiskLevel": "Safe",
+    "RequiresReboot": false,
+    "ImpactLabel": "Uzaktan Erişim Sertleştirme",
+    "TechnicalTarget": "HKLM\\...\\Control\\Remote Assistance (fAllowToGetHelp=0, fAllowFullControl=0)",
+    "Source": "Clean-room AtlasOS v0.6.2 / HardeningKitty",
+    "Panel": "1",
+    "function": "Invoke-KaanCrysisTweak",
+    "Type": "Checkbox",
+    "Category": "02__Temel Sistem & Defender Sertleştirmesi",
+    "registry": [
+      {
+        "Path": "HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Remote Assistance",
+        "Name": "fAllowToGetHelp",
+        "Type": "DWord",
+        "Value": 0,
+        "OriginalValue": 1
+      },
+      {
+        "Path": "HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Remote Assistance",
+        "Name": "fAllowFullControl",
+        "Type": "DWord",
+        "Value": 0,
+        "OriginalValue": 1
+      }
+    ],
+    "Order": "5"
+  },
+  "WPFTweaksPreventBitLockerAutoEncryption": {
+    "Content": "BitLocker Otomatik Sürücü Şifrelemesini Engelle",
+    "Description": "Windows 11 (özellikle 24H2) temiz kurulumunda sürücülerin kullanıcıdan habersiz otomatik şifrelenmesini (PreventDeviceEncryption=1) engeller. Geri alma: politikayı kaldırır.",
+    "Icon": "🛡",
+    "Chip": "hardening",
+    "Tags": [
+      "Storage",
+      "Security",
+      "24H2",
+      "Reversible"
+    ],
+    "Risk": "safe",
+    "RiskLevel": "Safe",
+    "RequiresReboot": false,
+    "ImpactLabel": "Otomatik Şifreleme Önleme",
+    "TechnicalTarget": "HKLM\\SYSTEM\\CurrentControlSet\\Control\\BitLocker (PreventDeviceEncryption=1)",
+    "Source": "Win11Debloat Disable_Bitlocker_Auto_Encryption.reg",
+    "Panel": "1",
+    "function": "Invoke-KaanCrysisTweak",
+    "Type": "Checkbox",
+    "Category": "02__Temel Sistem & Defender Sertleştirmesi",
+    "registry": [
+      {
+        "Path": "HKLM:\\SYSTEM\\CurrentControlSet\\Control\\BitLocker",
+        "Name": "PreventDeviceEncryption",
+        "Type": "DWord",
+        "Value": 1,
+        "OriginalValue": "<RemoveEntry>"
+      }
+    ],
+    "Order": "6"
+  },
+  "WPFTweaksBlockOfficeMacros": {
+    "Content": "İnternetteki Office Makrolarını Engelle (Mark-of-the-Web)",
+    "Description": "İnternetten indirilen Word, Excel, PowerPoint, Access ve Visio dosyalarındaki makroların (VBA) çalışmasını grup ilkesiyle engeller (Office 2016/2019/2021/365). Office kurulu değilse ilke zararsızdır.",
+    "Icon": "📑",
+    "Chip": "hardening",
+    "Tags": [
+      "Security",
+      "Tier 1",
+      "Reversible"
+    ],
+    "Risk": "safe",
+    "RiskLevel": "Safe",
+    "RequiresReboot": false,
+    "ImpactLabel": "Makro Güvenliği (Office)",
+    "TechnicalTarget": "HKCU\\...\\Policies\\Microsoft\\Office\\16.0\\*\\security (blockcontentexecutionfrominternet)",
+    "Source": "Microsoft Security Baseline / CIS Benchmarks",
+    "Panel": "1",
+    "function": "Invoke-KaanCrysisTweak",
+    "Type": "Checkbox",
+    "Category": "02__Temel Sistem & Defender Sertleştirmesi",
+    "registry": [
+      {
+        "Path": "HKCU:\\Software\\Policies\\Microsoft\\Office\\16.0\\word\\security",
+        "Name": "blockcontentexecutionfrominternet",
+        "Type": "DWord",
+        "Value": 1,
+        "OriginalValue": "<RemoveEntry>"
+      },
+      {
+        "Path": "HKCU:\\Software\\Policies\\Microsoft\\Office\\16.0\\excel\\security",
+        "Name": "blockcontentexecutionfrominternet",
+        "Type": "DWord",
+        "Value": 1,
+        "OriginalValue": "<RemoveEntry>"
+      },
+      {
+        "Path": "HKCU:\\Software\\Policies\\Microsoft\\Office\\16.0\\powerpoint\\security",
+        "Name": "blockcontentexecutionfrominternet",
+        "Type": "DWord",
+        "Value": 1,
+        "OriginalValue": "<RemoveEntry>"
+      },
+      {
+        "Path": "HKCU:\\Software\\Policies\\Microsoft\\Office\\16.0\\access\\security",
+        "Name": "blockcontentexecutionfrominternet",
+        "Type": "DWord",
+        "Value": 1,
+        "OriginalValue": "<RemoveEntry>"
+      },
+      {
+        "Path": "HKCU:\\Software\\Policies\\Microsoft\\Office\\16.0\\visio\\security",
+        "Name": "blockcontentexecutionfrominternet",
+        "Type": "DWord",
+        "Value": 1,
+        "OriginalValue": "<RemoveEntry>"
+      }
+    ],
+    "Order": "7"
+  },
+  "WPFTweaksDisableScriptHost": {
+    "Content": "Windows Script Host (WSH / VBS / JS) Engelle",
+    "Description": "VBScript ve JScript dropper enfeksiyonlarını önlemek için Windows Script Host çalışmasını SİSTEM GENELİNDE kapatır. DİKKAT: bazı meşru kurulum paketleri, MSI özel eylemleri ve kurumsal oturum açma betikleri .vbs/.js kullanır; bunlar çalışmaz hale gelir. Geri alınabilir.",
+    "Icon": "📜",
+    "Chip": "hardening",
+    "Tags": [
+      "Security",
+      "Tier 2",
+      "Reversible"
+    ],
+    "Risk": "caution",
+    "RiskLevel": "Moderate",
+    "RequiresReboot": false,
+    "ImpactLabel": "Betik Güvenliği (WSH)",
+    "TechnicalTarget": "HKLM/WOW6432Node/HKCU\\...\\Windows Script Host\\Settings (Enabled=0)",
+    "Source": "CIS Benchmark Bölüm 18.9",
+    "Panel": "1",
+    "function": "Invoke-KaanCrysisTweak",
+    "Type": "Checkbox",
+    "Category": "02__Temel Sistem & Defender Sertleştirmesi",
+    "registry": [
+      {
+        "Path": "HKLM:\\SOFTWARE\\Microsoft\\Windows Script Host\\Settings",
+        "Name": "Enabled",
+        "Type": "DWord",
+        "Value": 0,
+        "_OriginalValueNote": "Windows varsayilaninda Enabled degeri YOKTUR (WSH acik). Geri alma degeri siler.",
+        "OriginalValue": "<RemoveEntry>"
+      },
+      {
+        "_Note": "64-bit Windows'ta 32-bit wscript/cscript (SysWOW64) AYRI bir kovani okur. Yalniz 64-bit anahtar yazilirsa dropper 32-bit hostu cagirarak engeli ATLATIR; bu yuzden WOW6432Node de yazilir.",
+        "Path": "HKLM:\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows Script Host\\Settings",
+        "Name": "Enabled",
+        "Type": "DWord",
+        "Value": 0,
+        "OriginalValue": "<RemoveEntry>"
+      },
+      {
+        "_Note": "Kullanici kovani: HKCU'daki Enabled=1 makine ayarini gecersiz kilabilir.",
+        "Path": "HKCU:\\SOFTWARE\\Microsoft\\Windows Script Host\\Settings",
+        "Name": "Enabled",
+        "Type": "DWord",
+        "Value": 0,
+        "OriginalValue": "<RemoveEntry>"
+      }
+    ],
+    "Order": "8"
+  },
+  "WPFTweaksLsaProtection": {
+    "Content": "LSA Korumalı Süreç (RunAsPPL)",
+    "Description": "LSA sürecini korumalı (RunAsPPL=2, UEFI kilitsiz) çalıştırır. DİKKAT: Bazı anti-cheat sistemleri veya eski çekirdek sürücüleri uyumsuzluk yaşayabilir. Hiçbir hazır profile dahil edilmez; manuel seçin.",
+    "Icon": "🔐",
+    "Chip": "hardening",
+    "Tags": [
+      "Security",
+      "Tier 1",
+      "Reboot",
+      "Reversible"
+    ],
+    "Risk": "caution",
+    "RiskLevel": "Caution",
+    "RequiresReboot": true,
+    "ImpactLabel": "Yüksek Güvenlik / Sürücü Uyumluluğu",
+    "TechnicalTarget": "HKLM\\SYSTEM\\CurrentControlSet\\Control\\Lsa\\RunAsPPL",
+    "Source": "HardeningKitty CIS Win11 24H2 (18.9.26.2) + PrivescCheck Invoke-LsaProtectionCheck",
+    "Panel": "1",
+    "function": "Invoke-KaanCrysisTweak",
+    "Type": "Checkbox",
+    "Category": "02__Temel Sistem & Defender Sertleştirmesi",
+    "Order": "9"
+  }
 }

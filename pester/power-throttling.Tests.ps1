@@ -16,7 +16,6 @@ Describe "Power Throttling Engine Suite" -Tag "PowerThrottling" {
     . (Join-Path $script:repoRoot "functions\private\Get-KaanLegacyKeyMap.ps1")
     . (Join-Path $script:repoRoot "functions\private\Resolve-KaanTweakId.ps1")
     . (Join-Path $script:repoRoot "functions\public\Invoke-KaanPowerThrottling.ps1")
-    . (Join-Path $script:repoRoot "functions\public\Restore-KaanPowerThrottling.ps1")
     . (Join-Path $script:repoRoot "functions\public\Invoke-KaanCrysisTweak.ps1")
 
     # Load configuration files for schema and resolution tests
@@ -141,43 +140,6 @@ Describe "Power Throttling Engine Suite" -Tag "PowerThrottling" {
     It "Invoke-KaanPowerThrottling returns False if registry configuration fails" {
         $script:mockRegResult = $false
         $result = Invoke-KaanPowerThrottling -DryRun:$false
-        $result | Should -BeFalse
-    }
-
-    It "Restore-KaanPowerThrottling removes PowerThrottlingOff via <RemoveEntry> from both paths" {
-        $result = Restore-KaanPowerThrottling -DryRun:$false
-        $result | Should -BeTrue
-
-        $script:regCalls.Count | Should -Be 2
-
-        $kernel = $script:regCalls | Where-Object { $_.Path -eq $script:kernelPath }
-        $kernel | Should -Not -BeNullOrEmpty
-        $kernel.Name | Should -Be "PowerThrottlingOff"
-        $kernel.Value | Should -Be "<RemoveEntry>"
-        $kernel.Owner | Should -Be "PowerThrottling"
-        $kernel.DryRun | Should -BeFalse
-
-        $gpo = $script:regCalls | Where-Object { $_.Path -eq $script:gpoPath }
-        $gpo | Should -Not -BeNullOrEmpty
-        $gpo.Name | Should -Be "PowerThrottlingOff"
-        $gpo.Value | Should -Be "<RemoveEntry>"
-        $gpo.Owner | Should -Be "PowerThrottling"
-        $gpo.DryRun | Should -BeFalse
-    }
-
-    It "Restore-KaanPowerThrottling -DryRun passes DryRun=True without mutating registry" {
-        $result = Restore-KaanPowerThrottling -DryRun
-        $result | Should -BeTrue
-
-        $script:regCalls.Count | Should -Be 2
-        foreach ($call in $script:regCalls) {
-            $call.DryRun | Should -BeTrue
-        }
-    }
-
-    It "Restore-KaanPowerThrottling returns False if registry removal fails" {
-        $script:mockRegResult = $false
-        $result = Restore-KaanPowerThrottling -DryRun:$false
         $result | Should -BeFalse
     }
 }

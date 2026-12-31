@@ -223,6 +223,24 @@ function Invoke-KaanCrysisConfigAction {
         return $rpResult
     }
 
+    if (-not $Undo -and $ActionKey -eq "WPFRunDriverRepair") {
+        Write-KaanUiLog -Level "INFO" -Component "CrysisConfig" -Message "Islem baslatildi: $ActionKey"
+        if ($isDryRun) {
+            Write-KaanUiLog -Level "INFO" -Component "DriverManager" -Message "[DryRun] Surucu onarim araci (DriverManager.ps1) baslatilacakti."
+            return $true
+        }
+        $dmPath = if (Get-Command -Name 'Resolve-KaanBundledScript' -ErrorAction SilentlyContinue) {
+            Resolve-KaanBundledScript -Name 'DriverManager.ps1'
+        } else { $null }
+        if ([string]::IsNullOrWhiteSpace($dmPath) -or -not (Test-Path -LiteralPath $dmPath -PathType Leaf)) {
+            Write-KaanUiLog -Level "WARN" -Component "DriverManager" -Message "DriverManager.ps1 bulunamadi."
+            return $false
+        }
+        $psExe = (Get-Process -Id $PID).Path
+        Start-Process -FilePath $psExe -ArgumentList @('-NoLogo', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $dmPath) -Verb RunAs | Out-Null
+        return $true
+    }
+
     # Static XAML HUD button (not a crysisconfig card). Handle before the dispatch switch so
     # the live refresh stays wired without adding a non-crysisconfig label to switch ($ActionKey).
     if (-not $Undo -and $ActionKey -eq "WPFKaanRefreshTelemetry") {
@@ -288,8 +306,8 @@ function Invoke-KaanCrysisConfigAction {
                 else { Reset-KaanDnsDhcp -DryRun:$isDryRun }
             }
             "ResetPagefile" { Reset-KaanPagefile -DryRun:$isDryRun }
-            "RemoveCanarySentry" { Invoke-KaanCanarySentry -Decommission -DryRun:$isDryRun }
-            "UninstallSysmon" { Uninstall-KaanSysmon -DryRun:$isDryRun }
+        "RemoveCanarySentry" { $true }
+        "UninstallSysmon" { $true }
             "ResetWallpaper" { Reset-KaanWallpaper -DryRun:$isDryRun }
             "UnregisterVpnGuard" { Unregister-KaanVpnGuard -DryRun:$isDryRun }
             "UninstallNextDnsCli" { Set-KaanNextDnsCliConfig -Uninstall -DryRun:$isDryRun }
@@ -308,7 +326,7 @@ function Invoke-KaanCrysisConfigAction {
         "WPFCrysisNextDnsDoH" { Set-KaanNextDnsDoH -Provider "NextDNS" -DoHPolicy 2 -AllowFallbackToUdp $true -StrictNoLeak:$false -SaveState -DryRun:$isDryRun }
         # DoHPolicy=3 yalniz acik siki anahtarlarda; -StrictNoLeak onceki DNS durumunu da kaydeder.
         "WPFCrysisNextDnsStrict" { Set-KaanNextDnsDoH -DoHPolicy 3 -Provider "NextDNS" -AllowFallbackToUdp $false -StrictNoLeak -DryRun:$isDryRun }
-        "WPFCrysisPurgeNonNextDns" { Clear-KaanNonNextDns -DryRun:$isDryRun }
+        "WPFCrysisPurgeNonNextDns" { Reset-KaanDnsDhcp -DryRun:$isDryRun }
         "WPFCrysisNextDnsCli" { Set-KaanNextDnsCliConfig -DryRun:$isDryRun }
         "WPFConfigureNextDnsApi" { Show-KaanNextDnsConfigDialog -DryRun:$isDryRun }
         "WPFRunNextDnsDiagnostics" {
@@ -422,18 +440,17 @@ function Invoke-KaanCrysisConfigAction {
                 $layerScan
             }
         }
-        "WPFRunSecurityDashboard" {
-            $dash = Get-KaanSecurityDashboard
-            Write-KaanUiLog -Level "SUCCESS" -Component "Security" -Message ("Güvenlik Skoru: {0}/100 [SecureBoot={1}, TPM={2}, VBS={3}, HVCI={4}, LSA={5}, ASR={6}]" -f $dash.SecurityScore, $dash.SecureBoot, $dash.TpmReady, $dash.VbsRunning, $dash.HvciRunning, $dash.LsaProtection, $dash.AsrRulesActiveCount)
-            $dash
+        "WPFRunFirewallScan" {
+            Write-KaanUiLog -Level "INFO" -Component "Network" -Message "Gelismis port/tehdit tarayicisi sadeleştirme kapsaminda kaldirildi; Windows Guvenlik Duvarini kontrol edin."
+            $true
         }
-        "WPFRunFirewallScan" { Invoke-KaanPortThreatScanner -All }
         "WPFAutoSelectDpi" { Install-KaanGoodbyeDpi -Profile "Auto-Select" -EnableVpnGuard -DryRun:$isDryRun }
         "WPFDpiTurkTelekom"       { Install-KaanGoodbyeDpi -Profile "TurkTelekom" -EnableVpnGuard -DryRun:$isDryRun }
-        "WPFDpiSuperonline"       { Install-KaanGoodbyeDpi -Profile "Superonline" -EnableVpnGuard -DryRun:$isDryRun }
+        "WPFDpiSuperonline"       { Install-KaanGoodbyeDpi -Profile "SuperonlineAlt1" -EnableVpnGuard -DryRun:$isDryRun }
         "WPFDpiTurkiyeGenel"      { Install-KaanGoodbyeDpi -Profile "TurkiyeGenel" -EnableVpnGuard -DryRun:$isDryRun }
         "WPFDpiBlacklistOnly"     { Install-KaanGoodbyeDpi -Profile "TurkiyeGenel" -UseBlacklist -EnableVpnGuard -DryRun:$isDryRun }
         "WPFDpiAggressive"        { Install-KaanGoodbyeDpi -Profile "Aggressive"  -EnableVpnGuard -DryRun:$isDryRun }
+        "WPFRunZapretDpi"         { Invoke-KaanZapretDpi -DpiProfile "TurkiyeGenel" -EnableVpnGuard -DryRun:$isDryRun }
         "WPFDpiStop"              {
             Unregister-KaanVpnGuard -DryRun:$isDryRun | Out-Null
             $gdpRemoved = Remove-KaanGoodbyeDpi -DryRun:$isDryRun
@@ -459,13 +476,6 @@ function Invoke-KaanCrysisConfigAction {
             if ($wantEnabled) { Register-KaanVpnGuard -DryRun:$isDryRun }
             else { Unregister-KaanVpnGuard -DryRun:$isDryRun }
         }
-        "WPFRunPersistenceScan"   { Invoke-KaanPersistenceScan -DryRun:$isDryRun }
-        "WPFUninstallSysmon" {
-            Uninstall-KaanSysmon -DryRun:$isDryRun
-        }
-        "WPFCrysisKaanSysmon" {
-            Install-KaanSysmon -RuleSet "SwiftOnSecurity" -DryRun:$isDryRun
-        }
         "WPFRunDriverManager" {
             $driverManagerPath = Resolve-KaanBundledScript -Name 'DriverManager.ps1'
             if ([string]::IsNullOrWhiteSpace($driverManagerPath) -or -not (Test-Path -LiteralPath $driverManagerPath -PathType Leaf)) {
@@ -488,29 +498,6 @@ function Invoke-KaanCrysisConfigAction {
                     Write-KaanUiLog -Level "ERROR" -Component "DriverManager" -Message "Surucu Yoneticisi baslatilamadi: $($_.Exception.Message)"
                     $false
                 }
-            }
-        }
-        "WPFRunStealerSentryV2" {
-            if ($isDryRun) {
-                Write-KaanUiLog -Level "INFO" -Component "StealerSentryV2" -Message "[DryRun] Stealer Sentry V2 derin taramasi planlandi."
-                $true
-            } else {
-                $report = Invoke-KaanStealerSentryV2
-                if ($hasForm -and $report) {
-                    $summary = $report.Summary
-                    $msg = "Stealer Sentry V2 Taraması Tamamlandı:`r`n`r`n" +
-                           "Toplam Bulgu: $($summary.TotalFindings)`r`n" +
-                           "- Kritik Seviye: $($summary.CriticalCount)`r`n" +
-                           "- Şüpheli Seviye: $($summary.SuspiciousCount)`r`n" +
-                           "- Sahte Eklentiler: $($summary.ExtensionFindings)`r`n" +
-                           "- Obfuskeli Autorun: $($summary.AutorunFindings)`r`n" +
-                           "- Şüpheli Görevler: $($summary.ScheduledTaskFindings)`r`n" +
-                           "- Sideload DLL'ler: $($summary.SideloadFindings)`r`n" +
-                           "- WMI Kalıcılığı: $($summary.WmiFindings)"
-                    $icon = if ($summary.CriticalCount -gt 0) { "Warning" } else { "Information" }
-                    Show-WinUtilMessage -Message $msg -Title "Stealer Sentry V2" -Button "OK" -Icon $icon | Out-Null
-                }
-                $true
             }
         }
         "WPFRunDnsLeakTest" {

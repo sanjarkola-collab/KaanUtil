@@ -132,14 +132,12 @@
                 }
                 Read-Host "`n  Devam etmek için ENTER'a basın..."
             }
-            # Set-KaanGamingQoS was reachable from no menu, button or config entry. It checks for
-            # administrator rights itself, and -Remove deletes only the KaanQoS- policies it made.
             "17" {
-                Set-KaanGamingQoS -Enable -DryRun:$sync.DryRun | Out-Host
+                Set-KaanWin32PrioritySeparation -Mode 'BalancedGaming' -DryRun:$sync.DryRun | Out-Host
                 Read-Host "`n  Devam etmek için ENTER'a basın..."
             }
             "18" {
-                Set-KaanGamingQoS -Remove -DryRun:$sync.DryRun | Out-Host
+                Set-KaanWin32PrioritySeparation -Undo -DryRun:$sync.DryRun | Out-Host
                 Read-Host "`n  Devam etmek için ENTER'a basın..."
             }
         }

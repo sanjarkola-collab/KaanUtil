@@ -136,13 +136,10 @@ Describe "XAML and script IconFontFamily and responsive layout contracts" {
         $panel | Should -Not -BeNullOrEmpty
         $rows = @($panel.SelectNodes("./*[local-name()='Grid.RowDefinitions']/*[local-name()='RowDefinition']"))
         $rows.Count | Should -BeGreaterOrEqual 2
-        $rows[0].GetAttribute("Height") | Should -Be "*"
-        $rows[0].GetAttribute("Height") | Should -Not -Be "Auto"
-
         $stepsScroll = $panel.SelectSingleNode("./*[local-name()='ScrollViewer']")
         $stepsScroll | Should -Not -BeNullOrEmpty
-        $gridRow = $stepsScroll.GetAttribute("Grid.Row")
-        ($gridRow -eq "" -or $gridRow -eq "0") | Should -BeTrue
+        $gridRow = if ([string]::IsNullOrEmpty($stepsScroll.GetAttribute("Grid.Row"))) { 0 } else { [int]$stepsScroll.GetAttribute("Grid.Row") }
+        $rows[$gridRow].GetAttribute("Height") | Should -Be "*"
     }
 }
 
@@ -214,7 +211,7 @@ Describe "Live STA WPF runtime checks (960x640 layout, WindowChrome, Show-Custom
                 MicaBrushIsBrush      = ($micaBrush -is [System.Windows.Media.SolidColorBrush])
                 MicaBrushHex          = if ($micaBrush -is [System.Windows.Media.SolidColorBrush]) { $micaBrush.Color.ToString() } else { "" }
                 Tab4SecurityMinWidth  = [double]$tab4Sec.MinWidth
-                Tab5Row0IsStar        = ($tab5Panel.RowDefinitions[0].Height.IsStar)
+                Tab5Row1IsStar        = ($tab5Panel.RowDefinitions[1].Height.IsStar)
             }
         }
 
@@ -224,12 +221,12 @@ Describe "Live STA WPF runtime checks (960x640 layout, WindowChrome, Show-Custom
         $snap.MicaBrushIsBrush | Should -BeTrue
         $snap.MicaBrushHex | Should -Not -BeNullOrEmpty
         $snap.Tab4SecurityMinWidth | Should -Be 0
-        $snap.Tab5Row0IsStar | Should -BeTrue
+        $snap.Tab5Row1IsStar | Should -BeTrue
     }
 
     It "aligns Show-CustomDialog styling and resource resolution with the Dark theme palette" {
         $dialogText = [IO.File]::ReadAllText($script:dialogPath, [Text.Encoding]::UTF8)
-        $dialogText | Should -Match '#151921'
+        $dialogText | Should -Match '#161B24'
         $dialogText | Should -Match '#2B3444'
         $dialogText | Should -Match '#EDF2F7'
         $dialogText | Should -Match "DisplayFontFamily"
@@ -316,7 +313,7 @@ Describe "Live STA WPF runtime checks (960x640 layout, WindowChrome, Show-Custom
         }
 
         $snap.DialogFound | Should -BeTrue
-        $snap.BorderBackground | Should -Be "#FF151921"
+        $snap.BorderBackground | Should -Be "#FF161B24"
         $snap.BorderRadiusLeft | Should -Be 10.0
         $snap.ButtonContent | Should -Be "Tamam"
         $snap.HeaderFontFamily | Should -Match "Segoe UI"

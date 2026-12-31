@@ -24,9 +24,12 @@
 
     $tabNumber = [int]($ClickedTab -replace "WPFTab","" -replace "BT","") - 1
 
-    # A sub-page has no sidebar button of its own (AppX is opened from Optimizasyon and returns
-    # there); its parent stays lit, otherwise every nav button was unchecked while it was shown
-    $subPageParents = @{ "WPFTab6BT" = "WPFTab2BT" }
+    # A sub-page has no sidebar button of its own; its parent stays lit
+    $subPageParents = @{
+        "WPFTab4BT" = "WPFTab3BT"
+        "WPFTab5BT" = "WPFTab3BT"
+        "WPFTab6BT" = "WPFTab3BT"
+    }
     $activeNavButton = if ($subPageParents.ContainsKey($ClickedTab)) { $subPageParents[$ClickedTab] } else { $ClickedTab }
 
     Measure-WinUtilStep -Scope "Tab" -Name "$ClickedTab select" -ScriptBlock {
@@ -150,12 +153,23 @@ function Invoke-WinUtilTabActivation {
         }
     }
 
-    # The driver panel measures in the background (network test, device query); read-only
+    # Async non-blocking live status probes (zero UI-thread stalls)
+    if ($TabName -in @("Config")) {
+        if (Get-Command -Name 'Update-KaanDriverStatusPanel' -ErrorAction SilentlyContinue) {
+            Update-KaanDriverStatusPanel
+        }
+    }
     if ($TabName -in @("KaanConfig", "CrysisConfig")) {
-        Update-KaanDriverStatusPanel
-        Update-KaanSecurityHudPanel
         if ($null -eq $sync.KaanLastSnapshot -and -not ($sync.Offline -eq $true) -and (Get-Command -Name 'Update-KaanLiveTelemetry' -ErrorAction SilentlyContinue)) {
             Update-KaanLiveTelemetry
+        }
+        if (Get-Command -Name 'Update-KaanNetworkCardBadges' -ErrorAction SilentlyContinue) {
+            Update-KaanNetworkCardBadges
+        }
+    }
+    if ($TabName -in @("KaanTweaks", "CrysisTweaks")) {
+        if (Get-Command -Name 'Update-KaanAtlasStatusBadges' -ErrorAction SilentlyContinue) {
+            Update-KaanAtlasStatusBadges
         }
     }
 

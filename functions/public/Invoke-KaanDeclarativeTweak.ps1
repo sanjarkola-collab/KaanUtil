@@ -19,10 +19,12 @@
     if ($null -eq $sync -or $null -eq $sync.configs) { return $null }
 
     if ($TweakKey.StartsWith('_', [System.StringComparison]::Ordinal)) { return $null }
-    $config = $sync.configs.crysistweaks
-    if ($null -eq $config) { return $null }
-    $property = $config.PSObject.Properties[$TweakKey]
-    if ($property) { return $property.Value }
+    foreach ($cfgName in @('crysistweaks', 'crysisconfig')) {
+        $config = $sync.configs.$cfgName
+        if ($null -eq $config) { continue }
+        $property = $config.PSObject.Properties[$TweakKey]
+        if ($property) { return $property.Value }
+    }
 
     return $null
 }

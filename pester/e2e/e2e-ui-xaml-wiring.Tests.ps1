@@ -183,6 +183,18 @@ Describe 'F4 Tier 1 — UI Control Wiring, Navigation & Turkish Localization' -T
         foreach ($m in [regex]::Matches($buttonSource, '"(WPF[A-Za-z0-9_]+)"\s*\{')) {
             [void]$switchTargets.Add($m.Groups[1].Value)
         }
+        $staticArrMatch = [regex]::Match($buttonSource, '\$staticCrysisActionButtons\s*=\s*@\(([\s\S]*?)\)')
+        if ($staticArrMatch.Success) {
+            foreach ($m in [regex]::Matches($staticArrMatch.Groups[1].Value, '"(WPF[A-Za-z0-9_]+)"')) {
+                [void]$switchTargets.Add($m.Groups[1].Value)
+            }
+        }
+        $fluentPath = Join-Path $script:functionsRoot 'private\Invoke-KaanFluentUiHelpers.ps1'
+        $fluentSource = if (Test-Path -LiteralPath $fluentPath -PathType Leaf) { [System.IO.File]::ReadAllText($fluentPath, [System.Text.Encoding]::UTF8) } else { '' }
+        foreach ($m in [regex]::Matches($fluentSource, "'(WPF[A-Za-z0-9_]+)'\s*\{")) {
+            [void]$switchTargets.Add($m.Groups[1].Value)
+        }
+        $fluentPrefixPatterns = @([regex]::Matches($fluentSource, "Button\s+-cmatch\s+'\^(WPF[A-Za-z0-9_]+)'") | ForEach-Object { $_.Groups[1].Value })
 
         $featureNames = New-Object System.Collections.Generic.HashSet[string] ([System.StringComparer]::OrdinalIgnoreCase)
         $featureCfg = Get-E2EConfigJson -RelativePath 'feature.json'
@@ -199,7 +211,7 @@ Describe 'F4 Tier 1 — UI Control Wiring, Navigation & Turkish Localization' -T
         $deadButtons = New-Object System.Collections.Generic.List[string]
         foreach ($btn in $interactiveButtons) {
             $n = $btn.Name
-            $hasSwitch = $switchTargets.Contains($n) -or ($n -like 'WPFTab*BT')
+            $hasSwitch = $switchTargets.Contains($n) -or ($n -like 'WPFTab*BT') -or (@($fluentPrefixPatterns | Where-Object { $n.StartsWith($_, [System.StringComparison]::Ordinal) }).Count -gt 0)
             $hasFeature = $featureNames.Contains($n)
             $esc = [regex]::Escape($n)
             $hasExplicit = ($uiSource -imatch ('\$sync\s*(?:\[\s*["'']' + $esc + '["'']\s*\]|\.' + $esc + ')\.Add_Click')) -or
@@ -421,7 +433,7 @@ Describe 'F4 Tier 1 — UI Control Wiring, Navigation & Turkish Localization' -T
 
             Invoke-WPFTab -ClickedTab 'WPFTab6BT'
             $afterAppxTab = [string](Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue).currentTab
-            $parentCheckedOnAppx = [bool](Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue).WPFTab2BT.IsChecked
+            $parentCheckedOnAppx = [bool](Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue).WPFTab3BT.IsChecked
             $searchVisibleOnAppx = [string](Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue).SearchBar.Visibility
 
             Invoke-WPFTab -ClickedTab 'WPFTab2BT'

@@ -1,20 +1,18 @@
 ﻿function Get-KaanTcpGlobalState {
     <#
     .SYNOPSIS
-        'netsh int tcp show global' ciktisindan istenen ayarlarin mevcut degerlerini okur.
+        Turkce/Ingilizce Windows dilinden bagimsiz olarak yerel PowerShell TCP/Offload API'leriyle
+        mevcut kuresel TCP ve Offload degerlerini okur (sifir netsh metin kazima).
     .DESCRIPTION
-        Set-KaanTcpGlobalTuning icinde IC ICE tanimliydi. Ic ice fonksiyonlar
-        disaridan golgelenemedigi icin uygulama yolu (deger hedeften FARKLI iken
-        ne oluyor) yonetici hakki olmadan test edilemiyordu. Ayri fonksiyon olarak
-        hem test edilebilir hem de tek sorumluluk tasir.
-
-        Etiketler netsh TCP ciktisinda yerellestirilmez; yine de eslesmeyen ayar
-        sonuc tablosuna HIC eklenmez, boylece cagiran "okunamadi" durumunu
-        "deger su" durumundan ayirt edebilir.
+        Okunan kaynaklar:
+          - Get-NetTCPSetting -SettingName Internet -> AutoTuningLevelLocal, EcnCapability
+          - Get-NetOffloadGlobalSetting             -> ReceiveSideScaling, ReceiveSegmentCoalescing
+        Okunamayan ayar sonuc tablosuna eklenmez; boylece Set-KaanTcpGlobalTuning geri alinamayacak
+        bir degisiklik yapmaz.
     .PARAMETER Settings
-        Key/Label ciftleri iceren nesne dizisi.
+        Key ozelligi iceren ayar nesneleri dizisi.
     .OUTPUTS
-        [hashtable] Key -> kucuk harfli deger. Okuma basarisizsa $null.
+        [hashtable] Key -> kucuk harfli deger. Okuma tamamen basarisizsa $null.
     #>
     [CmdletBinding()]
     [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseOutputTypeCorrectly', '', Justification = 'Return type includes dynamic/nullable/composite PowerShell values.')]
@@ -22,29 +20,58 @@
         [Parameter(Mandatory = $true)]$Settings
     )
 
-    $netsh = Join-Path $env:SystemRoot "System32\netsh.exe"
-    if (-not (Test-Path -LiteralPath $netsh -PathType Leaf)) {
-        Write-KaanUiLog -Level "ERROR" -Component "Network" -Message "netsh.exe bulunamadi: $netsh"
+    $hasTcpCmd = $null -ne (Get-Command -Name 'Get-NetTCPSetting' -ErrorAction SilentlyContinue)
+    $hasOffloadCmd = $null -ne (Get-Command -Name 'Get-NetOffloadGlobalSetting' -ErrorAction SilentlyContinue)
+    if (-not $hasTcpCmd -and -not $hasOffloadCmd) {
+        Write-KaanUiLog -Level "WARN" -Component "Network" -Message "Get-NetTCPSetting ve Get-NetOffloadGlobalSetting modulleri bulunamadi."
         return $null
     }
 
-    $global:LASTEXITCODE = 0
-    try {
-        $raw = & $netsh int tcp show global 2>&1 | Out-String
-    } catch {
-        Write-KaanUiLog -Level "ERROR" -Component "Network" -Message "TCP kuresel durumu okunamadi: $($_.Exception.Message)"
-        return $null
+    $tcpObj = $null
+    $offloadObj = $null
+    if ($hasTcpCmd) {
+        try {
+            $tcpObj = Get-NetTCPSetting -SettingName 'Internet' -ErrorAction Stop | Select-Object -First 1
+        } catch {
+            Write-KaanUiLog -Level "DEBUG" -Component "Network" -Message "Get-NetTCPSetting okunamadi: $($_.Exception.Message)"
+        }
     }
-    if ($LASTEXITCODE -ne 0) {
-        Write-KaanUiLog -Level "ERROR" -Component "Network" -Message "netsh int tcp show global cikis kodu $LASTEXITCODE dondurdu."
+    if ($hasOffloadCmd) {
+        try {
+            $offloadObj = Get-NetOffloadGlobalSetting -ErrorAction Stop | Select-Object -First 1
+        } catch {
+            Write-KaanUiLog -Level "DEBUG" -Component "Network" -Message "Get-NetOffloadGlobalSetting okunamadi: $($_.Exception.Message)"
+        }
+    }
+
+    if ($null -eq $tcpObj -and $null -eq $offloadObj) {
         return $null
     }
 
     $current = @{}
     foreach ($s in @($Settings)) {
-        $pattern = '(?im)^\s*' + [regex]::Escape($s.Label) + '\s*:\s*(\S+)\s*$'
-        $m = [regex]::Match($raw, $pattern)
-        if ($m.Success) { $current[$s.Key] = $m.Groups[1].Value.ToLowerInvariant() }
+        switch ([string]$s.Key) {
+            'rss' {
+                if ($null -ne $offloadObj -and $null -ne $offloadObj.PSObject.Properties['ReceiveSideScaling'] -and $null -ne $offloadObj.ReceiveSideScaling) {
+                    $current['rss'] = ([string]$offloadObj.ReceiveSideScaling).ToLowerInvariant()
+                }
+            }
+            'rsc' {
+                if ($null -ne $offloadObj -and $null -ne $offloadObj.PSObject.Properties['ReceiveSegmentCoalescing'] -and $null -ne $offloadObj.ReceiveSegmentCoalescing) {
+                    $current['rsc'] = ([string]$offloadObj.ReceiveSegmentCoalescing).ToLowerInvariant()
+                }
+            }
+            'autotuninglevel' {
+                if ($null -ne $tcpObj -and $null -ne $tcpObj.PSObject.Properties['AutoTuningLevelLocal'] -and $null -ne $tcpObj.AutoTuningLevelLocal) {
+                    $current['autotuninglevel'] = ([string]$tcpObj.AutoTuningLevelLocal).ToLowerInvariant()
+                }
+            }
+            'ecncapability' {
+                if ($null -ne $tcpObj -and $null -ne $tcpObj.PSObject.Properties['EcnCapability'] -and $null -ne $tcpObj.EcnCapability) {
+                    $current['ecncapability'] = ([string]$tcpObj.EcnCapability).ToLowerInvariant()
+                }
+            }
+        }
     }
     return $current
 }

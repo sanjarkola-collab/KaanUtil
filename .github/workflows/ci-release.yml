@@ -29,24 +29,6 @@ jobs:
       - name: Checkout Repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Checkout arsenik-cli for profile parity check
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: sanjarkola-collab/arsenik-cli
-          path: _arsenik-cli
-          token: ${{ secrets.ARSENIK_REPO_TOKEN || github.token }}
-
-      - name: Audit KaanProfile hygiene and arsenik-cli parity
-        shell: pwsh
-        run: |
-          if (-not (Test-Path -LiteralPath '_arsenik-cli\subsystems' -PathType Container)) {
-            throw "arsenik-cli checkout missing (_arsenik-cli\subsystems not found)."
-          }
-          $res = & .\tools\Test-KaanProfileSync.ps1 -ArsenikPath '_arsenik-cli' -FailOnDrift | Select-Object -Last 1
-          if (-not $res.Passed) {
-            throw "KaanProfile sync audit failed: $($res.Errors -join '; ')"
-          }
-
       - name: Run Kaan Repository AST & XAML Integrity Scanner
         shell: pwsh
         run: |

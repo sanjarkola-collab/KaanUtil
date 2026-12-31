@@ -364,7 +364,7 @@ function Start-KaanCrysisApplyJob {
 
                 $arguments = @{ DryRun = [bool]$DryRun }
                 if ($Undo) { $arguments.Undo = $true }
-                if ($Kind -eq "Tweaks") { $arguments.TweakKey = $key } else { $arguments.ActionKey = $key }
+                if ($Kind -eq "Tweaks" -or $handler -eq "Invoke-KaanCrysisTweak") { $arguments.TweakKey = $key } else { $arguments.ActionKey = $key }
                 if ($hasToggleState) { $arguments.ToggleState = [bool]$ToggleStates[$key] }
 
                 $errorsBefore = [int](Get-Variable -Name 'WinUtilJobErrorCount' -Scope Global -ValueOnly -ErrorAction SilentlyContinue)

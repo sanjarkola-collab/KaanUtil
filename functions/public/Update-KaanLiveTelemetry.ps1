@@ -96,6 +96,8 @@
     }
 
     $snap.DpiService = Invoke-KaanProbe 'DpiService' {
+        $zapSvc = Get-Service -Name 'ZapretDPI_KaanSuite' -ErrorAction SilentlyContinue
+        if ($zapSvc -and $zapSvc.Status -eq 'Running') { return 'Zapret:Running' }
         $name = if ($null -ne $sync -and $sync.configs -and $sync.configs.goodbyedpi -and $sync.configs.goodbyedpi.Service) {
             [string]$sync.configs.goodbyedpi.Service.name
         } else { 'GoodbyeDPI_KaanSuite' }
@@ -348,21 +350,7 @@ function Update-KaanTelemetryUi {
     )
 
     $s = $Snapshot
-    $mark = {
-        param($value)
-        if ($null -eq $value) { return "--" }
-        if ($value) { return "OK" }
-        return "kapali"
-    }
     $fmt = { param($v) if ($null -eq $v) { "--" } else { [string]$v } }
-
-    $measured = $null -ne $s -and [int]$s.ScoreMax -gt 0
-    $scoreText = if ($measured) { [string]$s.Score } else { "--" }
-    $captionText = if ($measured) {
-        "Güvenlik skoru / 100"
-    } else {
-        "Güvenlik skoru: ölçülemedi"
-    }
 
     $isOffline = ($null -eq $s.PingGateway -and $null -eq $s.PingCloudflare -and $null -eq $s.PingNextDns)
     $networkText = if ($isOffline) {
@@ -377,28 +365,22 @@ function Update-KaanTelemetryUi {
     }
     $profileNote = if ($s.DpiProfile) { " ($($s.DpiProfile))" } else { "" }
     $dpiText = switch ([string]$s.DpiService) {
-        'Running' { "GoodbyeDPI calisiyor$profileNote" }
-        'Stopped' { "GoodbyeDPI durdu$profileNote" }
-        'YOK'     { "GoodbyeDPI kurulu degil" }
-        default   { "GoodbyeDPI: --" }
+        'Zapret:Running' { "Zapret (winws) calisiyor$profileNote" }
+        'Running'        { "GoodbyeDPI calisiyor$profileNote" }
+        'Stopped'        { "GoodbyeDPI durdu$profileNote" }
+        'YOK'            { "DPI servisi kurulu degil" }
+        default          { "DPI: --" }
     }
-    $summaryText = "Secure Boot $(& $mark $s.SecureBoot) | TPM $(& $mark $s.Tpm) | VBS $(& $mark $s.Vbs) | HVCI $(& $mark $s.Hvci) | LSA PPL $(& $mark $s.LsaPpl)" +
-        "  -  $networkText  -  $dnsText, $dpiText  -  olcum $((Get-Date).ToString('HH:mm', [System.Globalization.CultureInfo]::InvariantCulture))"
+    $summaryText = "Ag: $networkText | $dnsText | $dpiText | olcum $((Get-Date).ToString('HH:mm', [System.Globalization.CultureInfo]::InvariantCulture))"
     if ($null -ne $s.Errors -and $s.Errors.Count -gt 0) {
-        $summaryText += "  ($($s.Errors.Count) kalem olculemedi)"
+        $summaryText += " ($($s.Errors.Count) kalem olculemedi)"
     }
 
     Invoke-WPFUIThread -Async -Parameters @{
-        ScoreText = $scoreText
-        CaptionText = $captionText
         SummaryText = $summaryText
     } -ScriptBlock {
-        param($ScoreText, $CaptionText, $SummaryText)
+        param($SummaryText)
 
-        # The CrysisConfig header may be missing from a window built from another XAML; each
-        # write only happens when its control is there
-        if ($null -ne $sync["WPFKaanScoreValue"]) { $sync["WPFKaanScoreValue"].Text = $ScoreText }
-        if ($null -ne $sync["WPFKaanScoreCaption"]) { $sync["WPFKaanScoreCaption"].Text = $CaptionText }
         if ($null -ne $sync["WPFKaanTelemetrySummary"]) { $sync["WPFKaanTelemetrySummary"].Text = $SummaryText }
     }
 

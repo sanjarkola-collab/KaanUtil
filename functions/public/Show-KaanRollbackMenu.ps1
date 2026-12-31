@@ -14,7 +14,7 @@
         Write-Host "  [2] Güvenlik Sertleştirmelerini Geri Al (LSA / ASR Kurallarını Sıfırla)" -ForegroundColor White
         Write-Host "  [3] DNS Ayarlarını Sıfırla (DHCP / Otomatik DNS'e Dön)" -ForegroundColor White
         Write-Host "  [4] GoodbyeDPI Servisini ve Sürücüsünü Tamamen Kaldır" -ForegroundColor White
-        Write-Host "  [5] Canary Bal Küpü Dosyalarını Temizle" -ForegroundColor White
+        Write-Host "  [5] Zapret DPI (winws) Servisini Tamamen Kaldır" -ForegroundColor White
         Write-Host "  [6] KAANUTIL AYARLARINI GERİ AL (Desteklenen Kapsam)" -ForegroundColor Magenta
         Write-Host "  [7] KaanUtil Sistem Durum Snapshot'ını Geri Yükle (SHA-256 Doğrulamalı)" -ForegroundColor White
         Write-Host "  [8] Kapsamlı Sistem Snapshot'ı Al (Kayıt, BCD, Ağ Kartı, Servis, Güç Planı, QoS)" -ForegroundColor White
@@ -59,12 +59,12 @@
                 Read-Host "`n  Devam etmek için ENTER'a basın..."
             }
             "5" {
-                # Yalniz kayit klasorunu silmek tuzaklari uygulama klasorlerinde ve dosya sistemi
-                # denetimini acik birakiyordu; -Decommission ikisini de geri alir (DryRun'a uyar).
-                if (Invoke-KaanCanarySentry -Decommission -DryRun:$sync.DryRun) {
-                    Write-Host "`n  Canary tuzakları kaldırıldı." -ForegroundColor Green
-                } else {
-                    Write-Host "`n  Canary tuzakları tam kaldırılamadı; ayrıntı için günlüğe bakın." -ForegroundColor Yellow
+                if (Get-Command -Name 'Remove-KaanZapretDpi' -ErrorAction SilentlyContinue) {
+                    if (Remove-KaanZapretDpi -DryRun:$sync.DryRun) {
+                        Write-Host "`n  Zapret DPI servisi kaldırıldı." -ForegroundColor Green
+                    } else {
+                        Write-Host "`n  Zapret DPI servisi tam kaldırılamadı; günlüğe bakın." -ForegroundColor Yellow
+                    }
                 }
                 Read-Host "  Devam etmek için ENTER'a basın..."
             }

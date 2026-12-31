@@ -1,0 +1,112 @@
+            <TabItem Header="Tweaks" Visibility="Collapsed" Name="WPFTab2">
+                <Grid>
+                    <!-- Main content area with a ScrollViewer -->
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Grid.Row="0" Margin="{DynamicResource TabContentMargin}">
+                        <Grid Background="Transparent">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+
+                            <!-- Page header: title, what the page is for, and the quick-selection presets -->
+                            <Border Grid.Row="0" Grid.Column="0" Grid.ColumnSpan="2" Style="{StaticResource BorderStyle}"
+                                    Background="{DynamicResource CardBackgroundColor}" Padding="16,12,16,12">
+                                <StackPanel Orientation="Vertical">
+                                    <StackPanel Margin="0,0,0,8">
+                                        <TextBlock Text="Optimizasyon" FontSize="20" FontWeight="SemiBold" Background="Transparent"
+                                                   FontFamily="{DynamicResource DisplayFontFamily}" Foreground="{DynamicResource MainForegroundColor}"/>
+                                        <TextBlock Margin="0,2,0,0" TextWrapping="Wrap" Background="Transparent" Foreground="{DynamicResource MutedForegroundColor}"
+                                                   Text="Windows ince ayarları. Bir öneri profiliyle başlayın; seçmek sistemi değiştirmez, 'Tweakleri Uygula' uygular."/>
+                                    </StackPanel>
+                                    <WrapPanel Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="0,0,0,6">
+                                        <Button Name="WPFSmartOptimize" Content="Akıllı Analiz &amp; Önerilenler" Style="{StaticResource KaanPrimaryButtonStyle}"
+                                                Margin="0,2,6,2" Width="Auto" MinWidth="172" Height="{DynamicResource ButtonHeight}"
+                                                ToolTip="İşlemci, GPU, disk ve Windows yapınızı analiz ederek sisteminize en uygun güvenli ayarları seçer."/>
+                                        <Button Name="WPFAppxRemoval" Content="Mağaza Uygulamalarını Kaldır  &#x2192;" Margin="0,2,8,2" Width="Auto" MinWidth="110" Height="{DynamicResource ButtonHeight}"
+                                                ToolTip="Önceden yüklü Microsoft Store uygulamalarını seçip kaldırabileceğiniz AppX sayfasını açar."/>
+                                        <Border Width="1" Height="18" Margin="4,0,10,0" VerticalAlignment="Center" Background="{DynamicResource CardBorderColor}"/>
+                                        <TextBlock Text="Filtre" VerticalAlignment="Center" Margin="0,0,8,0" FontSize="12" FontWeight="SemiBold" Background="Transparent"
+                                                   Foreground="{DynamicResource MutedForegroundColor}"/>
+                                        <ComboBox Name="WPFRiskFilter" MinWidth="138" Width="Auto" Height="{DynamicResource ButtonHeight}" Margin="2,2,6,2" SelectedIndex="0"
+                                                  ToolTip="Ayarları risk seviyesine göre filtreler." AutomationProperties.Name="Risk Filtresi">
+                                            <ComboBoxItem Content="Tüm Riskler"/>
+                                            <ComboBoxItem Content="Güvenli"/>
+                                            <ComboBoxItem Content="Orta"/>
+                                            <ComboBoxItem Content="Riskli"/>
+                                        </ComboBox>
+                                        <ToggleButton Name="WPFHideAppliedToggle" Content="Uygulanmışları Gizle" Style="{StaticResource FilterChipToggleStyle}" Margin="2"
+                                                      ToolTip="Sistemde zaten uygulanmış olan ayarları listeden gizler." AutomationProperties.Name="Uygulanmışları Gizle"/>
+                                    </WrapPanel>
+                                    <WrapPanel Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center">
+                                        <TextBlock Text="Profiller" VerticalAlignment="Center" Margin="0,0,8,0" FontSize="12" FontWeight="SemiBold" Background="Transparent"
+                                                   Foreground="{DynamicResource MutedForegroundColor}"/>
+                                        <Button Name="WPFstandard" Content="Standart" Margin="2" Width="Auto" MinWidth="82" Height="{DynamicResource ButtonHeight}"
+                                                ToolTip="Günlük kullanıcılar için önerilen güvenli paket (toplam 14 öğe: 12 Optimizasyon, 2 Ağ, DPI &amp; Güvenlik); yalnızca seçim yapar."/>
+                                        <Button Name="WPFminimal" Content="Minimal" Margin="2" Width="Auto" MinWidth="76" Height="{DynamicResource ButtonHeight}"
+                                                ToolTip="En hafif ve en düşük riskli temel gizlilik paketi (toplam 5 öğe: 4 Optimizasyon, 1 Ağ, DPI &amp; Güvenlik); yalnızca seçim yapar."/>
+                                        <Button Name="WPFAdvanced" Content="Gelişmiş" Margin="2" Width="Auto" MinWidth="82" Height="{DynamicResource ButtonHeight}"
+                                                ToolTip="Deneyimli kullanıcılar için kapsamlı performans, De-AI ve güvenlik paketi (toplam 26 öğe: 12 Optimizasyon, 8 İleri Ayarlar, 5 Ağ, DPI &amp; Güvenlik, 1 AppX)."/>
+                                        <Button Name="WPFClearTweaksSelection" Content="Temizle" Margin="2" Width="Auto" MinWidth="76" Height="{DynamicResource ButtonHeight}"
+                                                ToolTip="Bu sekmedeki seçimi kaldırır; sistemi değiştirmez."/>
+                                        <Button Name="WPFGetInstalledTweaks" Content="Uygulanmışları İşaretle" Margin="2" Width="Auto" MinWidth="110" Height="{DynamicResource ButtonHeight}"
+                                                ToolTip="Sistemde şu an etkin olan ayarları okur ve işaretler (salt okunur)."/>
+                                    </WrapPanel>
+                                </StackPanel>
+                            </Border>
+
+                            <Grid Name="tweakspanel" Grid.Row="1">
+                                <!-- Generated from config/tweaks.json by Invoke-WPFUIElements -->
+                            </Grid>
+                            <TextBlock Grid.Row="1" Name="WPFTweaksEmpty" Visibility="Collapsed" IsHitTestVisible="False" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,36,0,36"
+                                       Text="Arama veya filtrenizle eşleşen ayar yok." Background="Transparent" Foreground="{DynamicResource MutedForegroundColor}"/>
+
+                            <Border Grid.ColumnSpan="2" Grid.Row="2" Grid.Column="0" Style="{StaticResource InfoBarBorderStyle}" Margin="6,6,6,5"
+                                    Background="{DynamicResource InfoBarWarningBackgroundColor}" BorderBrush="{DynamicResource InfoBarWarningBorderColor}">
+                                <DockPanel>
+                                    <TextBlock DockPanel.Dock="Left" Text="&#xE7BA;" FontFamily="{DynamicResource IconFontFamily}" FontSize="16" Margin="0,1,10,0"
+                                               VerticalAlignment="Top" Background="Transparent" Foreground="{DynamicResource WarningGlowColor}"/>
+                                    <TextBlock TextWrapping="Wrap" Background="Transparent" Foreground="{DynamicResource MainForegroundColor}">
+                                        <Run Text="Dikkatli olun." FontWeight="SemiBold"/>
+                                        <Run Text="Bu ayarlar sistemi derinden etkiler. Önerilen seçimler standart kullanıcılar içindir; emin olmadığınız seçenekleri işaretlemeyin. 'Seçilenleri Geri Al' seçili ayarları önceki değerlerine döndürür."/>
+                                    </TextBlock>
+                                </DockPanel>
+                            </Border>
+                        </Grid>
+                    </ScrollViewer>
+                    <!-- Action bar -->
+                    <Border Grid.Row="1" Background="{DynamicResource CardBackgroundColor}" BorderBrush="{DynamicResource CardBorderColor}" BorderThickness="1"
+                            CornerRadius="{DynamicResource CardCornerRadius}" HorizontalAlignment="Stretch" Padding="14,8,14,8" Margin="10,2,10,8">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+                            <DockPanel Grid.Row="0" LastChildFill="True" VerticalAlignment="Center">
+                                <TextBlock Name="WPFTweaksSelectedCount" DockPanel.Dock="Left" Text="0 ayar seçili" FontWeight="SemiBold"
+                                           VerticalAlignment="Center" Background="Transparent" Foreground="{DynamicResource AccentNeonColor}"/>
+                                <TextBlock Margin="12,0,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Background="Transparent" Foreground="{DynamicResource MutedForegroundColor}"
+                                           FontSize="{DynamicResource BadgeFontSize}"
+                                           ToolTip="Onay kutularını işaretleyip uygulayın; anahtar (aç/kapa) ayarları tıklandığı anda uygulanır."
+                                           Text="Onay kutularını işaretleyip uygulayın; anahtar (aç/kapa) ayarları tıklandığı anda uygulanır."/>
+                            </DockPanel>
+                            <WrapPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,6,0,0">
+                                <Button Name="WPFRestoreTweakBackup" Content="Yedeği Geri Yükle" Margin="4,2,4,2" Padding="12,0" Width="Auto" MinWidth="120" Height="{DynamicResource ButtonHeight}"
+                                        ToolTip="Tweakleri uygulamadan hemen önce otomatik alınan son kayıt defteri/servis yedeğini doğrulayıp geri yükler."/>
+                                <Button Name="WPFPreviewTweaks" Content="Önizle / Analiz Et" Margin="4,2,4,2" Padding="12,0" Width="Auto" MinWidth="120" Height="{DynamicResource ButtonHeight}"
+                                        ToolTip="Seçili ayarların sistemdeki mevcut durumunu tarar ve uygulanacak değişikliklerin önizlemesini gösterir (salt okunur)."/>
+                                <Border Width="1" Height="18" Margin="6,0,6,0" VerticalAlignment="Center" Background="{DynamicResource CardBorderColor}"/>
+                                <Button Name="WPFUndoall" Content="Seçilenleri Geri Al" Margin="4,2,4,2" Padding="12,0" Width="Auto" MinWidth="130" Height="{DynamicResource ButtonHeight}"
+                                        ToolTip="Seçili ayarları önceki değerlerine döndürür."/>
+                                <Button Name="WPFTweaksbutton" Content="Tweakleri Uygula" Margin="4,2,0,2" Padding="14,0" Width="Auto" MinWidth="135" Height="{DynamicResource ButtonHeight}"
+                                        Style="{StaticResource KaanPrimaryButtonStyle}" ToolTip="Seçili ayarları sisteme uygular."/>
+                            </WrapPanel>
+                        </Grid>
+                    </Border>
+                </Grid>
+            </TabItem>

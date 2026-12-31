@@ -4,11 +4,12 @@
   "tabs": {
     "Install": "Uygulamalar",
     "Tweaks": "Optimizasyon",
-    "KaanTweaks": "İleri Optimizasyon",
-    "KaanConfig": "Ağ & Güvenlik",
-    "Config": "Yapılandırma",
+    "KaanTweaks": "İleri Ayarlar",
+    "KaanConfig": "Ağ, DPI & Güvenlik",
+    "Config": "Bakım & Araçlar",
     "Updates": "Güncellemeler",
     "Win11ISO": "Windows ISO Oluşturucu",
+    "Settings": "Ayarlar",
     "Security": "Güvenlik & Sertleştirme",
     "Gaming": "Oyun & Gecikme",
     "Repair": "Sistem Sağlığı & Onarım"
@@ -74,9 +75,9 @@
     "security": {
       "title": "Güvenlik & Sertleştirme",
       "asr": "Defender Attack Surface Reduction (ASR) Kuralları",
-      "lsa": "LSA RunAsPPL Bellek Koruması",
-      "canary": "Canary Tuzak Dosyaları (Ransomware/Stealer Tespiti)",
-      "lolbas": "LOLBAS Güvenlik Duvarı Engelleme Kalkanı"
+      "lsa": "LSA RunAsPPL Bellek Koruması (İsteğe Bağlı)",
+      "smb": "SMBv1 & LLMNR Kapatma",
+      "autorun": "AutoRun / AutoPlay Kapatma"
     },
     "winget": {
       "title": "Sessiz Paket Yöneticisi (WinGet)",

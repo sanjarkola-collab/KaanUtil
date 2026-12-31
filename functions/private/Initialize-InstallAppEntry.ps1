@@ -34,42 +34,40 @@ using System.Windows.Shapes;
 
 namespace KaanUtil {
     public static class FastCardFactory {
-        private static readonly SolidColorBrush FossGreen;
-        private static readonly SolidColorBrush FossWhite;
-        private static readonly Geometry FossCornerGeo;
-        private static readonly Geometry FossCornerKeyholeGeo;
+        private static readonly SolidColorBrush FossPillBg;
+        private static readonly SolidColorBrush FossPillFg;
 
         static FastCardFactory() {
-            FossGreen = new SolidColorBrush(Color.FromRgb(19, 143, 83));
-            FossGreen.Freeze();
-            FossWhite = new SolidColorBrush(Color.FromRgb(247, 247, 247));
-            FossWhite.Freeze();
-            FossCornerGeo = Geometry.Parse("M 0,0 L 17,0 A 5,5 0 0 1 22,5 L 22,22 Z");
-            FossCornerGeo.Freeze();
-            FossCornerKeyholeGeo = Geometry.Parse("M 13.61,9.225 A 3.4,3.4 0 1 1 17.51,9.225");
-            FossCornerKeyholeGeo.Freeze();
+            FossPillBg = new SolidColorBrush(Color.FromArgb(38, 16, 185, 129));
+            FossPillBg.Freeze();
+            FossPillFg = new SolidColorBrush(Color.FromRgb(52, 211, 153));
+            FossPillFg.Freeze();
         }
 
-        private static Viewbox CreateFossBadge() {
-            var artwork = new Grid { Width = 22, Height = 22 };
-            var backdrop = new Path { Fill = FossGreen, Data = FossCornerGeo };
-            var keyhole = new Path {
-                Stroke = FossWhite,
-                Data = FossCornerKeyholeGeo,
-                StrokeThickness = 2.4,
-                StrokeStartLineCap = PenLineCap.Round,
-                StrokeEndLineCap = PenLineCap.Round
-            };
-            artwork.Children.Add(backdrop);
-            artwork.Children.Add(keyhole);
-            return new Viewbox {
-                Width = 24,
-                Height = 24,
-                Child = artwork,
-                ToolTip = "Özgür ve Açık Kaynak Yazılım",
-                HorizontalAlignment = HorizontalAlignment.Right,
-                VerticalAlignment = VerticalAlignment.Top,
-                Margin = new Thickness(0, -4, -6, 0)
+        private static Border CreateFossBadge() {
+            var sp = new StackPanel { Orientation = Orientation.Horizontal };
+            sp.Children.Add(new Ellipse {
+                Width = 5,
+                Height = 5,
+                Fill = FossPillFg,
+                VerticalAlignment = VerticalAlignment.Center
+            });
+            sp.Children.Add(new TextBlock {
+                Text = "OSS",
+                FontSize = 9,
+                FontWeight = FontWeights.SemiBold,
+                Foreground = FossPillFg,
+                Margin = new Thickness(3, 0, 0, 0),
+                VerticalAlignment = VerticalAlignment.Center
+            });
+            return new Border {
+                Background = FossPillBg,
+                CornerRadius = new CornerRadius(4),
+                Padding = new Thickness(4, 1, 4, 1),
+                Margin = new Thickness(6, 0, 0, 0),
+                VerticalAlignment = VerticalAlignment.Center,
+                ToolTip = "Özgür ve Açık Kaynak Yazılım (OSS)",
+                Child = sp
             };
         }
 
@@ -126,18 +124,18 @@ namespace KaanUtil {
                 Text = content,
                 TextTrimming = TextTrimming.CharacterEllipsis
             };
-            if (isFoss) {
-                appName.Margin = new Thickness(2, 0, 14, 0);
-            }
             Grid.SetColumn(appName, 1);
             contentPanel.Children.Add(appName);
+            if (isFoss) {
+                contentPanel.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                var badge = CreateFossBadge();
+                Grid.SetColumn(badge, 2);
+                contentPanel.Children.Add(badge);
+            }
             checkBox.Content = contentPanel;
 
             var entryLayout = new Grid();
             entryLayout.Children.Add(checkBox);
-            if (isFoss) {
-                entryLayout.Children.Add(CreateFossBadge());
-            }
 
             border.Child = entryLayout;
             target.Children.Add(border);

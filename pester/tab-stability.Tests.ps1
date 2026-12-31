@@ -27,7 +27,8 @@ BeforeAll {
     function Find-AppsByNameOrDescription { param([string]$SearchString, $Categories) $null = $SearchString, $Categories }
     function Update-KaanCrysisStatusBadges { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')] [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '', Justification = 'Public API or test contract function name kept for backward compatibility.')] param([string]$TabName) $null = $TabName }
     function Update-KaanDriverStatusPanel { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')] param([switch]$Force) $null = $Force }
-    function Update-KaanSecurityHudPanel { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')] param([switch]$Force) $null = $Force }
+    function Update-KaanNetworkCardBadges { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')] [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '', Justification = 'Public API or test contract function name kept for backward compatibility.')] param([switch]$Synchronous) $null = $Synchronous }
+    function Update-KaanAtlasStatusBadges { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')] [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '', Justification = 'Public API or test contract function name kept for backward compatibility.')] param([switch]$Synchronous) $null = $Synchronous }
     function Get-WinUtilVariables { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '', Justification = 'Public API or test contract function name kept for backward compatibility.')] param($Type) $null = $Type; $script:tabNames | ForEach-Object { "WPFTab$($script:tabNames.IndexOf($_) + 1)BT" } }
 
     $script:tabNames = [System.Collections.Generic.List[string]]@('Install', 'Tweaks', 'Config', 'Updates', 'Win11ISO', 'AppX', 'KaanConfig', 'KaanTweaks')
@@ -84,8 +85,9 @@ Describe "Tab build states" {
         Mock Find-TweaksByNameOrDescription { Add-TabEvent -Kind 'filter' -Tab $sync.currentTab }
         Mock Find-AppsByNameOrDescription { Add-TabEvent -Kind 'filter' -Tab $sync.currentTab }
         Mock Update-KaanCrysisStatusBadges { Add-TabEvent -Kind 'badges' -Tab $TabName }
-        Mock Update-KaanDriverStatusPanel { Add-TabEvent -Kind 'panel' -Tab 'KaanConfig' }
-        Mock Update-KaanSecurityHudPanel { Add-TabEvent -Kind 'panel' -Tab 'KaanConfig' }
+        Mock Update-KaanDriverStatusPanel { Add-TabEvent -Kind 'panel' -Tab 'Config' }
+        Mock Update-KaanNetworkCardBadges { Add-TabEvent -Kind 'panel' -Tab 'KaanConfig' }
+        Mock Update-KaanAtlasStatusBadges { Add-TabEvent -Kind 'panel' -Tab 'KaanTweaks' }
     }
 
     It "is Building during the build and Ready only once it is complete" {
@@ -161,7 +163,7 @@ Describe "Tab build states" {
         $script:sync.currentTab | Should -Be 'Config'
         $script:sync.TabActivationPending.Count | Should -Be 0
         # The user is on Config: CrysisConfig's panels are not read for a tab no longer shown
-        @($script:events | Where-Object { $_.Kind -eq 'panel' }).Count | Should -Be 0
+        @($script:events | Where-Object { $_.Kind -eq 'panel' -and $_.Tab -eq 'KaanConfig' }).Count | Should -Be 0
     }
 
     It "builds a tab clicked before the warmup in slices, so input is answered during the build" {
@@ -349,14 +351,14 @@ Describe "Sidebar state on the AppX sub-page" {
         Mock Invoke-WPFUIElements { }
     }
 
-    It "keeps Optimizasyon lit while AppX is shown" {
-        Invoke-TabClick -Tab 'Tweaks'
+    It "keeps Bakım & Araçlar (WPFTab3BT) lit while AppX is shown" {
+        Invoke-TabClick -Tab 'Config'
         Invoke-TabClick -Tab 'AppX'
 
         $script:sync.currentTab | Should -Be 'AppX'
         $script:sync.WPFTabNav.Items[5].IsSelected | Should -BeTrue
-        $script:sync.WPFTab2BT.IsChecked | Should -BeTrue
-        @(1, 3, 4, 5 | Where-Object { $script:sync["WPFTab${_}BT"].IsChecked }) | Should -BeNullOrEmpty
+        $script:sync.WPFTab3BT.IsChecked | Should -BeTrue
+        @(1, 2, 4, 5 | Where-Object { $script:sync["WPFTab${_}BT"].IsChecked }) | Should -BeNullOrEmpty
     }
 
     It "moves the light on when another tab is chosen from AppX" {
@@ -364,7 +366,7 @@ Describe "Sidebar state on the AppX sub-page" {
         Invoke-TabClick -Tab 'Install'
 
         $script:sync.WPFTab1BT.IsChecked | Should -BeTrue
-        $script:sync.WPFTab2BT.IsChecked | Should -BeFalse
+        $script:sync.WPFTab3BT.IsChecked | Should -BeFalse
     }
 
     It "is reached from the Tweaks tab button that the XAML really has" {

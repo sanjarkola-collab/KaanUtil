@@ -119,7 +119,7 @@
         @{ Name = 'LogoColor';                Key = 'LabelboxForegroundColor';      Fallback = '#EDF2F7' }
         @{ Name = 'BorderColor';              Key = 'CardBorderColor';              Fallback = '#2B3444' }
         @{ Name = 'ForegroundColor';          Key = 'MainForegroundColor';          Fallback = '#EDF2F7' }
-        @{ Name = 'BackgroundColor';          Key = 'MainBackgroundColor';          Fallback = '#151921' }
+        @{ Name = 'BackgroundColor';          Key = 'MainBackgroundColor';          Fallback = '#161B24' }
         @{ Name = 'ButtonForegroundColor';    Key = 'ButtonForegroundColor';        Fallback = '#EDF2F7' }
         @{ Name = 'ButtonBackgroundColor';    Key = 'ButtonBackgroundColor';        Fallback = '#232B38' }
         @{ Name = 'LinkForegroundColor';      Key = 'LinkForegroundColor';          Fallback = '#3BC9DB' }

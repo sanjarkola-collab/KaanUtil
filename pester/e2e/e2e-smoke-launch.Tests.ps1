@@ -62,7 +62,7 @@ BeforeAll {
         }
         Copy-Item -LiteralPath (Join-Path $script:repoRoot 'Compile.ps1') -Destination $copyRoot -Force
 
-        foreach ($optionalInput in @('tools\autounattend.xml', 'tools\DriverManager.ps1', 'assets\KaanProfile.ps1', 'assets\offline\manifest.json')) {
+        foreach ($optionalInput in @('tools\autounattend.xml', 'tools\DriverManager.ps1', 'assets\offline\manifest.json')) {
             $optionalSource = Join-Path $script:repoRoot $optionalInput
             if (Test-Path -LiteralPath $optionalSource -PathType Leaf) {
                 $optionalTarget = Join-Path $copyRoot $optionalInput
