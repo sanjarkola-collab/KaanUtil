@@ -326,9 +326,9 @@ Describe "Presets from preset.json" {
         $sync.selectedCrysisConfigs.Add('WPFCrysisPublicDoH')
         $sync.selectedCrysisTweaks.Add('WPFTweaksDisableCpuParking')
 
-        Invoke-WPFCrysisPreset -Kind "Tweaks" -Preset "Minimal"
+        Invoke-WPFCrysisPreset -Kind "Tweaks" -Preset "Advanced"
 
-        $expected = @($script:configs.preset.Minimal | Where-Object { (Resolve-WinUtilSelectionKey -Key $_).List -eq 'selectedCrysisTweaks' })
+        $expected = @($script:configs.preset.Advanced | Where-Object { (Resolve-WinUtilSelectionKey -Key $_).List -eq 'selectedCrysisTweaks' })
         $expected.Count | Should -BeGreaterThan 0
         @($sync.selectedCrysisTweaks | Sort-Object) | Should -Be @($expected | Sort-Object)
         @($sync.selectedTweaks) | Should -Be @('WPFTweaksTelemetry')
@@ -699,8 +699,8 @@ Describe "Headless run of Crysis selections" {
         $tweakRuns = @(& $planned $crysisTweaks 'CrysisTweaks')
         $configRuns = @(& $planned $crysisConfigs 'CrysisConfig')
         $tweakRuns.Count | Should -BeGreaterThan 0
-        Should -Invoke -CommandName Invoke-KaanCrysisTweak -Times $tweakRuns.Count -Exactly
-        Should -Invoke -CommandName Invoke-KaanCrysisConfigAction -Times $configRuns.Count -Exactly
+        $configRuns.Count | Should -BeGreaterThan 0
+        Should -Invoke -CommandName Invoke-KaanCrysisTweak -Times ($tweakRuns.Count + $configRuns.Count) -Exactly
         @($summary.Steps.Name) | Should -Contain "CrysisTweaks"
         @($summary.Steps.Name) | Should -Contain "CrysisConfig"
         $summary.Failed | Should -Be 0
@@ -715,11 +715,11 @@ Describe "Headless run of Crysis selections" {
         Invoke-WinUtilAutoRun | Out-Null
 
         Should -Invoke -CommandName Invoke-KaanCrysisTweak -Times 1 -Exactly -ParameterFilter { $TweakKey -eq $crysisTweak -and $DryRun }
-        Should -Invoke -CommandName Invoke-KaanCrysisConfigAction -Times 1 -Exactly -ParameterFilter { $ActionKey -eq $crysisConfig -and $DryRun }
+        Should -Invoke -CommandName Invoke-KaanCrysisTweak -Times 1 -Exactly -ParameterFilter { $TweakKey -eq $crysisConfig -and $DryRun }
     }
 
     It "counts a Crysis entry that reports failure against the run" {
-        Mock Invoke-KaanCrysisConfigAction { $false }
+        Mock Invoke-KaanCrysisTweak { $false }
         Update-WinUtilSelections -flatJson @((Get-KaanFirstSelectable -ConfigName 'crysisconfig').Key)
 
         $summary = Invoke-WinUtilAutoRun

@@ -7,7 +7,6 @@
 BeforeAll {
     $script:repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
     . (Join-Path $script:repoRoot "functions\public\Invoke-KaanNextDnsApi.ps1")
-    . (Join-Path $script:repoRoot "functions\public\Invoke-KaanPersistenceScan.ps1")
     . (Join-Path $script:repoRoot "functions\private\Invoke-WinUtilCurrentSystem.ps1")
 
     . (Join-Path $script:repoRoot "functions\public\Set-KaanNextDnsDoH.ps1")

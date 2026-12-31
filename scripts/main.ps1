@@ -313,29 +313,6 @@ if ($kaanRunMode -ne "Gui" -and $kaanRunMode -ne "Terminal") {
                             "RestorePoint" {
                                 $headlessCode = & $kaanExitCodeFromResult @(Invoke-KaanRestorePoint -DryRun:$kaanDryRun)
                             }
-                            "StealerScan" {
-                                # Read-only scan; findings are reported, not acted on
-                                $kaanFindings = @(Invoke-KaanStealerHunter | Where-Object { $null -ne $_ })
-                                Write-Host "`n[StealerScan] Bulgu sayisi: $($kaanFindings.Count)" -ForegroundColor $(if ($kaanFindings.Count -gt 0) { "Yellow" } else { "Green" })
-                                if ($kaanFindings.Count -gt 0) { $kaanFindings | Format-Table -AutoSize -Wrap | Out-Host }
-                                $headlessCode = 0
-                            }
-                            "PersistenceScan" {
-                                $kaanFindings = @(Invoke-KaanPersistenceScan -DryRun:$kaanDryRun | Where-Object { $null -ne $_ })
-                                Write-Host "`n[PersistenceScan] Bulgu sayisi: $($kaanFindings.Count)" -ForegroundColor $(if ($kaanFindings.Count -gt 0) { "Yellow" } else { "Green" })
-                                if ($kaanFindings.Count -gt 0) { $kaanFindings | Format-Table -AutoSize -Wrap | Out-Host }
-                                $headlessCode = 0
-                            }
-                            "SecurityDashboard" {
-                                $kaanDashboard = Get-KaanSecurityDashboard
-                                if ($null -eq $kaanDashboard) {
-                                    Write-Host "Guvenlik durumu okunamadi." -ForegroundColor Red
-                                    $headlessCode = 1
-                                } else {
-                                    $kaanDashboard | Format-List | Out-Host
-                                    $headlessCode = 0
-                                }
-                            }
                             "DiagReport" {
                                 $kaanReportPath = @(Export-KaanDiagnosticsReport -DryRun:$kaanDryRun | Where-Object { $_ -is [string] -and -not [string]::IsNullOrWhiteSpace($_) }) | Select-Object -Last 1
                                 if (-not $kaanReportPath) {

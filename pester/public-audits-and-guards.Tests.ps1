@@ -5,12 +5,7 @@
 BeforeAll {
     $script:repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
     $files = @(
-        'functions\public\Get-KaanDeveloperPortListenerAudit.ps1',
         'functions\public\Get-KaanTrimPolicyAudit.ps1',
-        'functions\public\Set-KaanDevFirewallRules.ps1',
-        'functions\public\Set-KaanAudioLatencyTuning.ps1',
-        'functions\public\Undo-KaanVpnGuard.ps1',
-        'functions\public\Clear-KaanNonNextDns.ps1',
         'functions\public\Export-KaanDiagnosticsReport.ps1',
         'functions\public\Invoke-KaanStateSnapshot.ps1',
         'functions\public\Restore-KaanStateSnapshot.ps1',
@@ -75,33 +70,6 @@ BeforeAll {
     $script:mockMmcssOk = $true
 }
 
-Describe 'Get-KaanDeveloperPortListenerAudit' {
-    It 'returns DryRun contract without invoking network queries' {
-        $res = Get-KaanDeveloperPortListenerAudit -DryRun
-        $res.Audit | Should -Be 'DeveloperPortListeners'
-        $res.Mode | Should -Be 'DryRun'
-        $res.Success | Should -BeTrue
-        $res.FindingCount | Should -Be 0
-    }
-
-    It 'classifies loopback vs wildcard exposure on mocked listeners' {
-        Mock Get-Process { @([pscustomobject]@{ Id = 1234; ProcessName = 'node'; Path = 'C:\node.exe' }) }
-        Mock Get-NetTCPConnection {
-            @(
-                [pscustomobject]@{ LocalAddress = '127.0.0.1'; LocalPort = 3000; OwningProcess = 1234 },
-                [pscustomobject]@{ LocalAddress = '0.0.0.0'; LocalPort = 8080; OwningProcess = 1234 },
-                [pscustomobject]@{ LocalAddress = '127.0.0.1'; LocalPort = 443; OwningProcess = 1234 }
-            )
-        }
-        Mock Get-NetUDPEndpoint { @() }
-
-        $res = Get-KaanDeveloperPortListenerAudit
-        $res.Success | Should -BeTrue
-        $res.FindingCount | Should -Be 2
-        $res.NetworkBoundCount | Should -Be 1
-    }
-}
-
 Describe 'Get-KaanTrimPolicyAudit' {
     It 'returns DryRun shape safely' {
         $res = Get-KaanTrimPolicyAudit -DryRun
@@ -127,64 +95,6 @@ Describe 'Get-KaanTrimPolicyAudit' {
     }
 }
 
-Describe 'Set-KaanDevFirewallRules' {
-    It 'defaults to Domain,Private and keeps Public excluded unless requested' {
-        $dryDef = Set-KaanDevFirewallRules -Ports @(3000, 8080, 3000) -DryRun
-        $dryDef.Profiles | Should -Be 'Domain,Private'
-        $dryDef.Ports | Should -Be @(3000, 8080)
-        $dryDef.Success | Should -BeTrue
-
-        $dryPub = Set-KaanDevFirewallRules -Ports @(3000) -IncludePublic -DryRun
-        $dryPub.Profiles | Should -Be 'Domain,Private,Public'
-
-        $dryRem = Set-KaanDevFirewallRules -Remove -DryRun
-        $dryRem.Action | Should -Be 'Remove'
-        $dryRem.Success | Should -BeTrue
-    }
-
-    It 'applies LoopbackOnly addresses when creating rules and fails closed when NetSecurity missing' {
-        $script:fwCaptured = $null
-        Mock Get-NetFirewallRule { $null }
-        Mock New-NetFirewallRule {
-            param($LocalAddress, $RemoteAddress)
-            $script:fwCaptured = @{ LocalAddress = $LocalAddress; RemoteAddress = $RemoteAddress }
-        }
-        $res = Set-KaanDevFirewallRules -Ports @(5173) -LoopbackOnly
-        $res.Success | Should -BeTrue
-        $script:fwCaptured.LocalAddress | Should -Be @('127.0.0.1', '::1')
-        $script:fwCaptured.RemoteAddress | Should -Be @('127.0.0.1', '::1')
-
-        Mock Get-Command { $null } -ParameterFilter { $Name -eq 'New-NetFirewallRule' }
-        $missing = Set-KaanDevFirewallRules -Ports @(5173)
-        $missing.Success | Should -BeFalse
-    }
-}
-
-Describe 'Set-KaanAudioLatencyTuning & Restore-KaanAudioLatencyTuning' {
-    It 'supports DryRun and reports failure when MMCSS delegate returns false on non-DryRun call' {
-        $script:mockMmcssOk = $true
-        Set-KaanAudioLatencyTuning -DryRun | Should -BeTrue
-        Restore-KaanAudioLatencyTuning -DryRun | Should -BeTrue
-
-        $script:mockMmcssOk = $false
-        Mock Test-Path { $true } -ParameterFilter { $LiteralPath -like 'HKLM:*' }
-        Mock Set-ItemProperty { } -ParameterFilter { $LiteralPath -like 'HKLM:*' }
-        Set-KaanAudioLatencyTuning | Should -BeFalse
-        Restore-KaanAudioLatencyTuning | Should -BeFalse
-        $script:mockMmcssOk = $true
-    }
-}
-
-Describe 'Undo-KaanVpnGuard & Clear-KaanNonNextDns' {
-    It 'delegates Undo-KaanVpnGuard -DryRun and runs Clear-KaanNonNextDns -DryRun safely' {
-        $vpn = Undo-KaanVpnGuard -DryRun
-        $vpn.DryRun | Should -BeTrue
-        $vpn.Success | Should -BeTrue
-
-        Clear-KaanNonNextDns -ProfileId 'abc123' -DryRun | Should -BeTrue
-    }
-}
-
 Describe 'Export-KaanDiagnosticsReport' {
     It 'returns planned HTML path without writing file in DryRun and writes valid HTML otherwise' {
         $target = Join-Path $TestDrive 'diag_report.html'
@@ -197,7 +107,9 @@ Describe 'Export-KaanDiagnosticsReport' {
         $realPath = Export-KaanDiagnosticsReport -OutputPath $target
         $realPath | Should -Be $target
         Test-Path -LiteralPath $target | Should -BeTrue
-        [IO.File]::ReadAllText($target, [Text.Encoding]::UTF8) | Should -Match '88 / 100'
+        $html = [IO.File]::ReadAllText($target, [Text.Encoding]::UTF8)
+        $html | Should -Match 'Etkin Defender ASR Kuralları'
+        $html | Should -Not -Match '88 / 100'
     }
 }
 

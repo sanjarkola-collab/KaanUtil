@@ -24,7 +24,7 @@ BeforeAll {
             Copy-Item -LiteralPath (Join-Path $script:repoRoot $folder) -Destination $copyRoot -Recurse -Force
         }
         Copy-Item -LiteralPath (Join-Path $script:repoRoot "Compile.ps1") -Destination $copyRoot -Force
-        foreach ($optionalInput in @("tools\autounattend.xml", "tools\DriverManager.ps1", "assets\KaanProfile.ps1", "assets\offline\manifest.json")) {
+        foreach ($optionalInput in @("tools\autounattend.xml", "tools\DriverManager.ps1", "assets\offline\manifest.json")) {
             $optionalSource = Join-Path $script:repoRoot $optionalInput
             if (Test-Path -LiteralPath $optionalSource -PathType Leaf) {
                 $optionalTarget = Join-Path $copyRoot $optionalInput
@@ -445,7 +445,7 @@ Describe "Resolve-KaanBundledScript" {
     BeforeEach {
         Set-Variable -Name 'sync' -Scope Global -Value ([hashtable]::Synchronized(@{
             KaanRoot = $script:bundleRoot
-            KaanEmbeddedScripts = @{ "KaanProfile.ps1" = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($script:embeddedText)) }
+            KaanEmbeddedScripts = @{ "DriverManager.ps1" = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($script:embeddedText)) }
         }))
         # Keep every decoded copy inside the test drive
         $env:LOCALAPPDATA = Join-Path $TestDrive "localappdata"
@@ -470,23 +470,25 @@ Describe "Resolve-KaanBundledScript" {
     }
 
     It "decodes the embedded copy with a UTF-8 BOM when the folder has none" {
-        $path = Resolve-KaanBundledScript -Name "KaanProfile.ps1"
+        $sync.KaanRoot = (Join-Path $TestDrive "empty-bundle")
+        $path = Resolve-KaanBundledScript -Name "DriverManager.ps1"
 
-        $path | Should -Be (Join-Path $TestDrive "programdata\KaanToolbox\bin\KaanProfile.ps1")
-        Test-Path -LiteralPath (Join-Path $env:LOCALAPPDATA "KaanUtil\bin\KaanProfile.ps1") | Should -BeFalse
+        $path | Should -Be (Join-Path $TestDrive "programdata\KaanToolbox\bin\DriverManager.ps1")
+        Test-Path -LiteralPath (Join-Path $env:LOCALAPPDATA "KaanUtil\bin\DriverManager.ps1") | Should -BeFalse
         $bytes = [IO.File]::ReadAllBytes($path)
         ($bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB -and $bytes[2] -eq 0xBF) | Should -BeTrue
         [IO.File]::ReadAllText($path, [Text.Encoding]::UTF8) | Should -Be $script:embeddedText
     }
 
     It "uses the hardened folder in DryRun too, since a DryRun still starts the helper elevated" {
+        $sync.KaanRoot = (Join-Path $TestDrive "empty-bundle")
         $env:LOCALAPPDATA = Join-Path $TestDrive "localappdata-dryrun"
         $sync.DryRun = $true
-        $path = Resolve-KaanBundledScript -Name "KaanProfile.ps1"
+        $path = Resolve-KaanBundledScript -Name "DriverManager.ps1"
 
-        $path | Should -Be (Join-Path $TestDrive "programdata\KaanToolbox\bin\KaanProfile.ps1")
-        Test-Path -LiteralPath (Join-Path $env:TEMP "KaanUtil\bin\KaanProfile.ps1") | Should -BeFalse
-        Test-Path -LiteralPath (Join-Path $env:LOCALAPPDATA "KaanUtil\bin\KaanProfile.ps1") | Should -BeFalse
+        $path | Should -Be (Join-Path $TestDrive "programdata\KaanToolbox\bin\DriverManager.ps1")
+        Test-Path -LiteralPath (Join-Path $env:TEMP "KaanUtil\bin\DriverManager.ps1") | Should -BeFalse
+        Test-Path -LiteralPath (Join-Path $env:LOCALAPPDATA "KaanUtil\bin\DriverManager.ps1") | Should -BeFalse
     }
 
     It "extracts nothing when the hardened folder cannot be prepared" {
@@ -500,7 +502,8 @@ Describe "Resolve-KaanBundledScript" {
     }
 
     It "returns null when neither copy exists" {
+        $sync.KaanRoot = (Join-Path $TestDrive "empty-bundle")
         $sync.KaanEmbeddedScripts = @{}
-        Resolve-KaanBundledScript -Name "KaanProfile.ps1" -WarningAction SilentlyContinue | Should -BeNullOrEmpty
+        Resolve-KaanBundledScript -Name "DriverManager.ps1" -WarningAction SilentlyContinue | Should -BeNullOrEmpty
     }
 }

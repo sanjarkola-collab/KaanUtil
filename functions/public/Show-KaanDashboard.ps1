@@ -9,25 +9,34 @@
     while ($true) {
         Show-KaanBanner -SubTitle "Sistem Durumu ve Canlı Tanı Panosu"
 
-    # Güvenlik ve Donanım Analizi
-    $dash = Get-KaanSecurityDashboard
-    $score = $dash.SecurityScore
-    $cpStatus = Get-KaanCpuParkingStatus
-    $msiList = @(Get-KaanMsiDeviceList -ShowAll:$false)
-    $msiEnabledCount = @($msiList | Where-Object { $_.MSI -eq 'Enabled' }).Count
+        # Canli durum (salt okunur)
+        $lsaVal = (Get-ItemProperty -LiteralPath 'HKLM:\SYSTEM\CurrentControlSet\Control\Lsa' -Name 'RunAsPPL' -ErrorAction SilentlyContinue).RunAsPPL
+        $lsaOn = ($null -ne $lsaVal -and [int]$lsaVal -ge 1)
+        $dohOn = $false
+        if (Get-Command -Name 'Test-KaanEncryptedDnsActive' -ErrorAction SilentlyContinue) {
+            $dohOn = [bool](Test-KaanEncryptedDnsActive)
+        }
+        $asrCount = 0
+        try {
+            $mp = Get-MpPreference -ErrorAction SilentlyContinue
+            if ($mp -and $mp.AttackSurfaceReductionRules_Actions) {
+                $asrCount = @($mp.AttackSurfaceReductionRules_Actions | Where-Object { [int]$_ -eq 1 }).Count
+            }
+        } catch {
+            Write-KaanUiLog -Level "DEBUG" -Component "Dashboard" -Message "ASR okunamadi: $($_.Exception.Message)"
+        }
+        $cpStatus = Get-KaanCpuParkingStatus
+        $msiList = @(Get-KaanMsiDeviceList -ShowAll:$false)
+        $msiEnabledCount = @($msiList | Where-Object { $_.MSI -eq 'Enabled' }).Count
 
-    Write-Host "  SISTEM GUVENLIK & OPTIMIZASYON PANOSU" -ForegroundColor Cyan
-    Write-Host "  GÜVENLİK PUANI: " -NoNewline -ForegroundColor Cyan
-    Write-Host "$score / 100" -ForegroundColor $(if ($score -ge 80) { "Green" } elseif ($score -ge 60) { "Yellow" } else { "Red" })
-    Write-Host "-----------------------------------------------------------------------------------" -ForegroundColor DarkGray
+        Write-Host "  SISTEM AG & OPTIMIZASYON PANOSU" -ForegroundColor Cyan
+        Write-Host "-----------------------------------------------------------------------------------" -ForegroundColor DarkGray
 
-    Write-Host "  [SİSTEM BİLGİSİ]" -ForegroundColor White
-    Write-Host "  - İşletim Sistemi     : $([System.Environment]::OSVersion.VersionString) ($env:PROCESSOR_ARCHITECTURE)" -ForegroundColor Gray
-    Write-Host "  - Secure Boot / TPM   : $(if ($dash.SecureBoot) { 'ETKİN' } else { 'KAPALI' }) / $(if ($dash.TpmReady) { 'HAZIR' } else { 'YOK/DEVRE DIŞI' })" -ForegroundColor $(if ($dash.SecureBoot -and $dash.TpmReady) { "Green" } else { "Yellow" })
-    Write-Host "  - VBS / HVCI Bellek   : $(if ($dash.VbsRunning) { 'ETKİN' } else { 'KAPALI' }) / $(if ($dash.HvciRunning) { 'ÇALIŞIYOR' } else { 'KAPALI' })" -ForegroundColor $(if ($dash.VbsRunning -and $dash.HvciRunning) { "Green" } else { "Yellow" })
-    Write-Host "  - LSA Koruması        : $(if ($dash.LsaProtection) { 'ETKİN (RunAsPPL)' } else { 'DEVRE DIŞI' })" -ForegroundColor $(if ($dash.LsaProtection) { "Green" } else { "Red" })
-    Write-Host "  - Defender ASR        : $($dash.AsrRulesActiveCount) Aktif Kural" -ForegroundColor $(if ($dash.AsrRulesActiveCount -gt 0) { "Green" } else { "Yellow" })
-    Write-Host "  - Şifreli DoH DNS     : $(if ($dash.DoHActive) { 'ETKİN (NextDNS / Cloudflare)' } else { 'YAPILANDIRILMAMIS' })" -ForegroundColor $(if ($dash.DoHActive) { "Green" } else { "Yellow" })
+        Write-Host "  [SİSTEM BİLGİSİ]" -ForegroundColor White
+        Write-Host "  - İşletim Sistemi     : $([System.Environment]::OSVersion.VersionString) ($env:PROCESSOR_ARCHITECTURE)" -ForegroundColor Gray
+        Write-Host "  - LSA Koruması        : $(if ($lsaOn) { 'ETKİN (RunAsPPL)' } else { 'DEVRE DIŞI' })" -ForegroundColor $(if ($lsaOn) { "Green" } else { "Yellow" })
+        Write-Host "  - Defender ASR        : $asrCount Aktif Kural (Blok)" -ForegroundColor $(if ($asrCount -gt 0) { "Green" } else { "Yellow" })
+        Write-Host "  - Şifreli DoH DNS     : $(if ($dohOn) { 'ETKİN' } else { 'YAPILANDIRILMAMIS' })" -ForegroundColor $(if ($dohOn) { "Green" } else { "Yellow" })
 
     Write-Host "`n  [ÇEKİRDEK & GECİKME MOTORU]" -ForegroundColor White
     Write-Host "  - CPU Core Parking    : $(if ($cpStatus.ParkingDisabled) { 'KAPALI (%100 Min Cores - Maksimum Performans)' } else { 'AÇIK (Çekirdekler Uyuyabilir)' })" -ForegroundColor $(if ($cpStatus.ParkingDisabled) { "Green" } else { "Yellow" })

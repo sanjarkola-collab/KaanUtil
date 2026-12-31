@@ -57,51 +57,6 @@ Describe "Function files" {
     }
 }
 
-Describe "Ransomware shield in a background runspace" {
-    It "writes and verifies every Defender target" {
-        $statePath = Join-Path $TestDrive "ransomware-shield-$([guid]::NewGuid().ToString('N')).json"
-
-        $result = Invoke-InFunctionsOnlyRunspace -RelativePath @(
-            "functions\public\Invoke-KaanRansomwareShield.ps1",
-            "functions\public\Undo-KaanRansomwareShield.ps1",
-            "functions\private\Test-KaanStateFileUsable.ps1"
-        ) -Parameters @{ StatePath = $statePath } -Script @'
-param($StatePath)
-$global:KaanTestStatePath = $StatePath
-$global:mp = @{ EnableControlledFolderAccess = 0; EnableNetworkProtection = 0; CloudBlockLevel = 0; CloudExtendedTimeout = 0; SubmitSamplesConsent = 0 }
-function Write-KaanUiLog { param($Level, $Component, $Message) }
-function Get-KaanTrustedToolRoots { param([switch]$IncludeUserData) }
-function Get-KaanRansomwareShieldStatePath { $global:KaanTestStatePath }
-function Test-KaanTrustedStateFile { param($Path) $true }
-function Set-KaanSecureDirectory { param($Path, $Component, [switch]$DryRun) $null = New-Item -ItemType Directory -Path $Path -Force; $true }
-function Get-MpPreference { [CmdletBinding()] param() [pscustomobject]$global:mp }
-function Set-MpPreference {
-    [CmdletBinding()]
-    param($EnableControlledFolderAccess, $EnableNetworkProtection, $CloudBlockLevel, $CloudExtendedTimeout, $SubmitSamplesConsent)
-    foreach ($name in @($PSBoundParameters.Keys)) {
-        if ($global:mp.ContainsKey($name)) { $global:mp[$name] = [int]$PSBoundParameters[$name] }
-    }
-}
-function Add-MpPreference { [CmdletBinding()] param([string[]]$ControlledFolderAccessAllowedApplications) }
-function Remove-MpPreference { [CmdletBinding()] param([string[]]$ControlledFolderAccessAllowedApplications) }
-
-$applied = Invoke-KaanRansomwareShield
-$afterApply = $global:mp.Clone()
-$undone = Undo-KaanRansomwareShield
-[pscustomobject]@{ Applied = $applied; AfterApply = $afterApply; Undone = $undone; AfterUndo = $global:mp.Clone() }
-'@
-
-        $result.Applied | Should -BeTrue
-        $result.AfterApply.EnableControlledFolderAccess | Should -Be 1
-        $result.AfterApply.EnableNetworkProtection | Should -Be 1
-        $result.AfterApply.CloudBlockLevel | Should -Be 2
-        $result.AfterApply.CloudExtendedTimeout | Should -Be 50
-        $result.AfterApply.SubmitSamplesConsent | Should -Be 1
-        $result.Undone | Should -BeTrue
-        @($result.AfterUndo.Values | Where-Object { $_ -ne 0 }) | Should -BeNullOrEmpty
-    }
-}
-
 Describe "WDigest record in a background runspace" {
     BeforeAll {
         $script:endpointFiles = @(

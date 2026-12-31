@@ -18,11 +18,22 @@
             $OutputPath = Join-Path $desktop "KaanToolbox_Report_${timestamp}.html"
         }
 
-        # 1. Güvenlik Skoru Hesaplama (Get-KaanSecurityDashboard ile birleşik 0-100)
-        $dash = Get-KaanSecurityDashboard
-        $score = if ($dash -and $null -ne $dash.SecurityScore) { $dash.SecurityScore } else { 50 }
-        $lsa = if ($dash -and $dash.LsaProtection) { 1 } else { 0 }
-        $doh = if ($dash) { $dash.DoHActive } else { $false }
+        # 1. Temel guvenlik durumu (LSA ve DoH dogrudan okunur)
+        $lsaVal = (Get-ItemProperty -LiteralPath 'HKLM:\SYSTEM\CurrentControlSet\Control\Lsa' -Name 'RunAsPPL' -ErrorAction SilentlyContinue).RunAsPPL
+        $lsa = if ($null -ne $lsaVal -and [int]$lsaVal -ge 1) { 1 } else { 0 }
+        $doh = $false
+        if (Get-Command -Name 'Test-KaanEncryptedDnsActive' -ErrorAction SilentlyContinue) {
+            $doh = [bool](Test-KaanEncryptedDnsActive)
+        }
+        $asrCount = 0
+        try {
+            $mp = Get-MpPreference -ErrorAction SilentlyContinue
+            if ($mp -and $mp.AttackSurfaceReductionRules_Actions) {
+                $asrCount = @($mp.AttackSurfaceReductionRules_Actions | Where-Object { [int]$_ -eq 1 }).Count
+            }
+        } catch {
+            Write-KaanUiLog -Level "DEBUG" -Component "Diagnostics" -Message "ASR sayisi okunamadi: $($_.Exception.Message)"
+        }
 
         # 2. Açık Portlar / Dinleyiciler
         $listeners = @()
@@ -58,8 +69,8 @@
         <p>Rapor Tarihi: $(Get-Date -Format "dd.MM.yyyy HH:mm:ss") | Bilgisayar: $env:COMPUTERNAME | Kullanıcı: $env:USERNAME</p>
 
         <div>
-            <span>Güvenlik Skoru: </span>
-            <span class="badge $(if ($score -ge 75) { 'badge-high' } else { 'badge-med' })">$score / 100</span>
+            <span>Etkin Defender ASR Kuralları: </span>
+            <span class="badge $(if ($asrCount -gt 0) { 'badge-high' } else { 'badge-med' })">$asrCount kural (Blok)</span>
         </div>
 
         <div class="card">

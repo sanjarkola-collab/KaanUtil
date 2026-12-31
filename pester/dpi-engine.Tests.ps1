@@ -51,8 +51,8 @@ Describe "Get-KaanIspProfile" {
     }
 
     It "recognises <Expected> from an upper-case hop name under tr-TR" -ForEach @(
-        @{ Hop = 'ae1.IST.SUPERONLINE.NET'; Expected = 'Superonline' }
-        @{ Hop = 'core1.MILLENICOM.COM.TR'; Expected = 'Millenicom' }
+        @{ Hop = 'ae1.IST.SUPERONLINE.NET'; Expected = 'SuperonlineAlt1' }
+        @{ Hop = 'core1.MILLENICOM.COM.TR'; Expected = 'TurkTelekom' }
         @{ Hop = 'host.TTNET.COM.TR'; Expected = 'TurkTelekom' }
     ) {
         [System.Threading.Thread]::CurrentThread.CurrentCulture.Name | Should -Be 'tr-TR'
@@ -86,16 +86,16 @@ Describe "Resolve-KaanDpiArguments" {
 
     It "appends the profile's DNS backend to a redirecting profile" {
         Resolve-KaanDpiArguments -Profile 'TurkiyeGenel' |
-            Should -Be '-5 -q --dns-addr 9.9.9.9 --dns-port 9953 --dnsv6-addr 2620:fe::fe --dnsv6-port 9953'
+            Should -Be '-5 --set-ttl 5 --dns-addr 9.9.9.9 --dns-port 9953 --dnsv6-addr 2620:fe::fe --dnsv6-port 9953'
     }
 
     It "uses an explicit DNS backend over the profile's own" {
         Resolve-KaanDpiArguments -Profile 'TurkiyeGenel' -DnsBackend 'Cloudflare' |
-            Should -Be '-5 -q --dns-addr 1.1.1.1 --dns-port 53 --dnsv6-addr 2606:4700:4700::1111 --dnsv6-port 53'
+            Should -Be '-5 --set-ttl 5 --dns-addr 1.1.1.1 --dns-port 53 --dnsv6-addr 2606:4700:4700::1111 --dnsv6-port 53'
     }
 
     It "adds no DNS redirect for backend None or a non-redirecting profile" {
-        Resolve-KaanDpiArguments -Profile 'TurkiyeGenel' -DnsBackend 'None' | Should -Be '-5 -q'
+        Resolve-KaanDpiArguments -Profile 'TurkiyeGenel' -DnsBackend 'None' | Should -Be '-5 --set-ttl 5'
         Resolve-KaanDpiArguments -Profile 'Minimal' | Should -Be '-4'
     }
 
@@ -219,16 +219,15 @@ Describe "Invoke-KaanZapretDpi -Stop" {
         Mock Remove-KaanZapretDpi { $true }
     }
 
-    It "removes the GoodbyeDPI service the apply path installed, with its VPN Guard" {
+    It "removes the ZapretDPI service and its VPN Guard" {
         Invoke-KaanZapretDpi -Stop | Should -BeTrue
 
         Should -Invoke Unregister-KaanVpnGuard -Times 1 -Exactly
-        Should -Invoke Remove-KaanGoodbyeDpi -Times 1 -Exactly -ParameterFilter { -not $KeepBinaries }
         Should -Invoke Remove-KaanZapretDpi -Times 1 -Exactly -ParameterFilter { $KeepBinaries }
     }
 
-    It "reports a failed GoodbyeDPI removal instead of success" {
-        Mock Remove-KaanGoodbyeDpi { $false }
+    It "reports a failed Zapret removal instead of success" {
+        Mock Remove-KaanZapretDpi { $false }
 
         Invoke-KaanZapretDpi -Profile 'Stop' | Should -BeFalse
     }
@@ -237,7 +236,6 @@ Describe "Invoke-KaanZapretDpi -Stop" {
         Invoke-KaanZapretDpi -Stop -DryRun | Should -BeTrue
 
         Should -Invoke Unregister-KaanVpnGuard -Times 1 -Exactly -ParameterFilter { $DryRun }
-        Should -Invoke Remove-KaanGoodbyeDpi -Times 1 -Exactly -ParameterFilter { $DryRun }
         Should -Invoke Remove-KaanZapretDpi -Times 1 -Exactly -ParameterFilter { $DryRun }
     }
 }
@@ -299,6 +297,7 @@ Describe "Install-KaanGoodbyeDpi failed start" {
         Mock Start-Service { }
         Mock Get-Service { [pscustomobject]@{ Name = 'GoodbyeDPI_KaanSuite'; Status = 'Running' } }
         Mock Test-KaanNextDnsActive { $false }
+        Mock Test-KaanEncryptedDnsActive { $false }
     }
 
     It "removes the registered service again when Start-Service throws" {
@@ -348,6 +347,7 @@ Describe "Install-KaanGoodbyeDpi failed start" {
 
     It "sets DnsBackend to None and omits --dns-addr when NextDNS is active" {
         Mock Test-KaanNextDnsActive { $true }
+        Mock Test-KaanEncryptedDnsActive { $true }
 
         Install-KaanGoodbyeDpi -Profile 'TurkiyeGenel' | Should -BeTrue
 

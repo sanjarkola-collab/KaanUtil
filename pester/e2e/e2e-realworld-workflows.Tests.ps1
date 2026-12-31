@@ -344,7 +344,7 @@ $errList = @($errors)
             Copy-Item -LiteralPath (Join-Path $script:repoRoot $folder) -Destination $copyRoot -Recurse -Force
         }
         Copy-Item -LiteralPath (Join-Path $script:repoRoot 'Compile.ps1') -Destination $copyRoot -Force
-        foreach ($optionalRel in @('tools\autounattend.xml', 'tools\DriverManager.ps1', 'assets\KaanProfile.ps1', 'assets\offline\manifest.json', 'README.md')) {
+        foreach ($optionalRel in @('tools\autounattend.xml', 'tools\DriverManager.ps1', 'assets\offline\manifest.json', 'README.md')) {
             $src = Join-Path $script:repoRoot $optionalRel
             if (Test-Path -LiteralPath $src -PathType Leaf) {
                 $dst = Join-Path $copyRoot $optionalRel
@@ -856,8 +856,7 @@ Describe 'E2E Real-World Workflows and Pairwise Pipelines' -Tag 'E2E' {
             @{ Input = 'disabletelemetry'; ExpectedKey = 'WPFTweaksTelemetry' },
             @{ Input = 'DISABLETELEMETRY'; ExpectedKey = 'WPFTweaksTelemetry' },
             @{ Input = 'wpftweakstelemetry'; ExpectedKey = 'WPFTweaksTelemetry' },
-            @{ Input = 'installsysmon'; ExpectedKey = 'WPFCrysisKaanSysmon' },
-            @{ Input = 'INSTALLSYSMON'; ExpectedKey = 'WPFCrysisKaanSysmon' },
+            @{ Input = 'WPFTWEAKSLSAPROTECTION'; ExpectedKey = 'WPFTweaksLsaProtection' },
             @{ Input = 'WPFTweaksDisableMpo'; ExpectedKey = 'WPFMultiplaneOverlay' }
         )
 
@@ -894,7 +893,7 @@ if ($cfg.ContainsKey('kaanconfig') -and -not $cfg.ContainsKey('crysisconfig')) {
 if ($cfg.ContainsKey('kaantweaks') -and -not $cfg.ContainsKey('crysistweaks')) { $cfg['crysistweaks'] = $cfg['kaantweaks'] }
 $global:sync = [System.Collections.Hashtable]::Synchronized(@{ configs = $cfg })
 $r1 = @(Resolve-KaanTweakId -TweakId 'DISABLETELEMETRY')
-$r2 = @(Resolve-KaanTweakId -TweakId 'installsysmon')
+$r2 = @(Resolve-KaanTweakId -TweakId 'WPFTWEAKSLSAPROTECTION')
 $diff = Get-KaanTweakDiffPreview -TweakKeys @($r1[0].Key)
 $pipe3Out = [pscustomobject]@{
     R1Key     = $r1[0].Key
@@ -911,7 +910,7 @@ $pipe3Out = [pscustomobject]@{
             Test-Path -LiteralPath $pipe3OutPath -PathType Leaf | Should -BeTrue
             $parsed = ([System.IO.File]::ReadAllText($pipe3OutPath, $script:utf8NoBom)) | ConvertFrom-Json
             $parsed.R1Key | Should -Be 'WPFTweaksTelemetry'
-            $parsed.R2Key | Should -Be 'WPFCrysisKaanSysmon'
+            $parsed.R2Key | Should -Be 'WPFTweaksLsaProtection'
             [int]$parsed.DiffTotal | Should -Be 1
         }
     }
@@ -1494,7 +1493,6 @@ $lintTargets = @(
     'functions',
     'tools',
     'lint',
-    'assets\KaanProfile.ps1',
     'pester\e2e'
 )
 $pssaErrors = @()
@@ -1542,7 +1540,7 @@ exit 0
         $pssaProc.ExitCode | Should -Be 0 -Because "Isolated PSScriptAnalyzer child process failed:`n$($pssaProc.Combined)"
         Test-Path -LiteralPath $pssaOutPath -PathType Leaf | Should -BeTrue
         $pssaSummary = ([System.IO.File]::ReadAllText($pssaOutPath, $script:utf8NoBom)) | ConvertFrom-Json
-        [int]$pssaSummary.CheckedTargets | Should -BeGreaterOrEqual 10
+        [int]$pssaSummary.CheckedTargets | Should -BeGreaterOrEqual 9
         [int]$pssaSummary.E2eFileCount | Should -BeGreaterOrEqual 6
         $blockingLint = if ($null -eq $pssaSummary.Blocking) { @() } else { @($pssaSummary.Blocking) }
         [int]$pssaSummary.BlockingCount | Should -Be 0 -Because (($blockingLint | ForEach-Object { "$($_.ScriptName):$($_.Line) [$($_.Severity)] $($_.RuleName): $($_.Message)" }) -join '; ')

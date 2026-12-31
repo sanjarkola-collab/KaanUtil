@@ -26,13 +26,15 @@
     )
 
     $isDryRun = $DryRun -or ($null -ne $sync -and $sync.DryRun -eq $true)
+    $sysPath   = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile'
     $gamesPath = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile\Tasks\Games'
 
     $defaults = @(
-        @{ Path = $gamesPath; Name = 'GPU Priority';        Type = 'DWord';  Value = 8 },
-        @{ Path = $gamesPath; Name = 'Priority';            Type = 'DWord';  Value = 2 },
-        @{ Path = $gamesPath; Name = 'Scheduling Category'; Type = 'String'; Value = 'Medium' },
-        @{ Path = $gamesPath; Name = 'SFIO Priority';       Type = 'String'; Value = 'Normal' }
+        @{ Path = $sysPath;   Name = 'SystemResponsiveness'; Type = 'DWord';  Value = 20 },
+        @{ Path = $gamesPath; Name = 'GPU Priority';         Type = 'DWord';  Value = 8 },
+        @{ Path = $gamesPath; Name = 'Priority';             Type = 'DWord';  Value = 2 },
+        @{ Path = $gamesPath; Name = 'Scheduling Category';  Type = 'String'; Value = 'Medium' },
+        @{ Path = $gamesPath; Name = 'SFIO Priority';        Type = 'String'; Value = 'Normal' }
     )
 
     Write-KaanUiLog -Level "INFO" -Component "MMCSS" -Message "MMCSS 'Games' gorev profili geri yukleniyor (DryRun=$isDryRun)..."

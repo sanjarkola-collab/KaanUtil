@@ -1,0 +1,45 @@
+            <TabItem Header="Install" Visibility="Collapsed" Name="WPFTab1">
+                <Grid Background="Transparent">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+
+                    <!-- Compact horizontal action & bundle toolbar (replaces cluttered vertical double-sidebar) -->
+                    <Grid Name="appscategory" Grid.Row="0" Margin="12,8,12,0" HorizontalAlignment="Stretch">
+                    </Grid>
+
+                    <!-- Category filters: single clean horizontal strip -->
+                    <Border Grid.Row="1" Background="{DynamicResource CardBackgroundColor}" BorderBrush="{DynamicResource CardBorderColor}" BorderThickness="1"
+                            CornerRadius="{DynamicResource CardCornerRadius}" Margin="12,6,12,2" Padding="6,4,6,4">
+                        <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+                            <StackPanel Orientation="Horizontal" Name="WPFSearchChips" VerticalAlignment="Center">
+                            <TextBlock Text="&#xE71C;"
+                                       FontFamily="{DynamicResource IconFontFamily}"
+                                       FontSize="{DynamicResource IconFontSize}"
+                                       Foreground="{DynamicResource AccentNeonColor}"
+                                       Background="Transparent"
+                                       VerticalAlignment="Center"
+                                       Margin="4,0,6,0"
+                                       ToolTip="Kategoriye göre filtrele. Birden fazla seçmek için Ctrl ile tıklayın."/>
+                            <ToggleButton Name="WPFSearchChipAll"             Content="Tümü"               Style="{StaticResource FilterChipToggleStyle}" IsChecked="True"/>
+                            <ToggleButton Name="WPFSearchChipBrowsers"        Content="Tarayıcılar"          Style="{StaticResource FilterChipToggleStyle}"/>
+                            <ToggleButton Name="WPFSearchChipCommunications"  Content="İletişim"    Style="{StaticResource FilterChipToggleStyle}"/>
+                            <ToggleButton Name="WPFSearchChipDevelopment"     Content="Geliştirici"       Style="{StaticResource FilterChipToggleStyle}"/>
+                            <ToggleButton Name="WPFSearchChipDocument"        Content="Belge &amp; Ofis"          Style="{StaticResource FilterChipToggleStyle}"/>
+                            <ToggleButton Name="WPFSearchChipGames"           Content="Oyun &amp; Araçlar"             Style="{StaticResource FilterChipToggleStyle}"/>
+                            <ToggleButton Name="WPFSearchChipMicrosoftTools"  Content="Microsoft Araçları"   Style="{StaticResource FilterChipToggleStyle}"/>
+                            <ToggleButton Name="WPFSearchChipMultimediaTools" Content="Multimedya"  Style="{StaticResource FilterChipToggleStyle}"/>
+                            <ToggleButton Name="WPFSearchChipProTools"        Content="İleri Düzey &amp; Pro"         Style="{StaticResource FilterChipToggleStyle}"/>
+                            <ToggleButton Name="WPFSearchChipSelfhostedTools" Content="Sunucu &amp; Ağ"  Style="{StaticResource FilterChipToggleStyle}"/>
+                            <ToggleButton Name="WPFSearchChipUtilities"       Content="Sistem &amp; Araçlar"         Style="{StaticResource FilterChipToggleStyle}"/>
+                            </StackPanel>
+                        </ScrollViewer>
+                    </Border>
+
+                    <!-- Full-width app catalog panel (4-7 columns depending on window width) -->
+                    <Grid Name="appspanel" Grid.Row="2" Margin="8,2,8,4" HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
+                    </Grid>
+                </Grid>
+            </TabItem>

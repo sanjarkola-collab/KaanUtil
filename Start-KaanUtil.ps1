@@ -263,7 +263,6 @@ if (-not $needsCompile -and $compilerPresent -and $sourceTreePresent) {
         (Join-Path $PSScriptRootResolved "config"),
         (Join-Path $PSScriptRootResolved "xaml"),
         (Join-Path $PSScriptRootResolved "assets\offline\manifest.json"),
-        (Join-Path $PSScriptRootResolved "assets\KaanProfile.ps1"),
         (Join-Path $PSScriptRootResolved "tools\DriverManager.ps1"),
         (Join-Path $PSScriptRootResolved "tools\drivermanager"),
         (Join-Path $PSScriptRootResolved "tools\autounattend.xml")
@@ -325,7 +324,7 @@ if (-not $needsCompile -and $compilerPresent -and $sourceTreePresent) {
             $stampHasher = [System.Security.Cryptography.SHA256]::Create()
             $stampSource = New-Object System.Text.StringBuilder
             try {
-                foreach ($rel in @('Compile.ps1', 'scripts\start.ps1', 'scripts\main.ps1', 'xaml\inputXML.xaml', 'assets\offline\manifest.json', 'tools\DriverManager.ps1', 'assets\KaanProfile.ps1', 'tools\autounattend.xml')) {
+                foreach ($rel in @('Compile.ps1', 'scripts\start.ps1', 'scripts\main.ps1', 'xaml\inputXML.xaml', 'assets\offline\manifest.json', 'tools\DriverManager.ps1', 'tools\autounattend.xml')) {
                     $full = [IO.Path]::Combine($PSScriptRootResolved, $rel)
                     if ([IO.File]::Exists($full)) {
                         $fi = [IO.FileInfo]::new($full)
@@ -336,7 +335,8 @@ if (-not $needsCompile -and $compilerPresent -and $sourceTreePresent) {
                     @{ Dir = $functionsRoot; Ext = '.ps1'; Rec = $true },
                     @{ Dir = $configRoot; Ext = '.json'; Rec = $false },
                     @{ Dir = (Join-Path $configRoot 'locales'); Ext = '.json'; Rec = $false },
-                    @{ Dir = (Join-Path $PSScriptRootResolved 'tools\drivermanager'); Ext = '.ps1'; Rec = $false }
+                    @{ Dir = (Join-Path $PSScriptRootResolved 'tools\drivermanager'); Ext = '.ps1'; Rec = $false },
+                    @{ Dir = (Join-Path $PSScriptRootResolved 'xaml\parts'); Ext = '.xamlfrag'; Rec = $false }
                 )) {
                     if ([IO.Directory]::Exists($dirInfo.Dir)) {
                         $files = @(Get-ChildItem -LiteralPath $dirInfo.Dir -File -Recurse:($dirInfo.Rec) -Filter "*$($dirInfo.Ext)" -ErrorAction SilentlyContinue |

@@ -1,1496 +1,722 @@
 ﻿{
-    "_meta":  {
-                  "schema":  2,
-                  "newFields":  {
-                                    "Icon":  "Ayara ait tek karakter/emoji isareti. Aciklama metninde kullanilir.",
-                                    "Chip":  "Sinif anahtari: hardening | latency | debloat | network | diag | tweak | backup",
-                                    "Tags":  "Ayarin siniflandirma etiketleri. Arama ve filtrelemede kullanilir.",
-                                    "Risk":  "safe | caution | irreversible - onay diyalogunu ve uyari rengini belirler.",
-                                    "Source":  "Ayarin geldigi referans depo ve dogrulama notu.",
-                                    "Conflicts":  "Bilgi amaclidir. Tek-sahip kurali geregi iki girdi ayni registry degerini yazmaz; pester/kaan-config.Tests.ps1 bunu denetler."
-                                },
-                  "tagVocabulary":  [
-                                        "Kernel",
-                                        "DPC Tuning",
-                                        "Latency",
-                                        "Security",
-                                        "Tier 1",
-                                        "Tier 2",
-                                        "Network",
-                                        "DNS",
-                                        "DPI",
-                                        "Debloat",
-                                        "AI",
-                                        "Privacy",
-                                        "Reversible",
-                                        "Read-Only",
-                                        "Reboot",
-                                        "Irreversible",
-                                        "Laptop Risk",
-                                        "Customization",
-                                        "UI",
-                                        "GPU",
-                                        "24H2",
-                                        "Storage",
-                                        "System",
-                                        "Repair",
-                                        "Backup"
-                                    ]
-              },
-    "WPFTweaksEnableMsiMode":  {
-                                   "Content":  "MSI Mode (Kesme Önceliği: Undefined)",
-                                   "Description":  "GPU, ağ kartı ve USB denetleyicilerini MSISupported=1 ve DevicePriority=0 (Undefined - sistem varsayılanı) yapar. Değişiklikten önce hem .reg hem .json yedeği alınır; değer hiç yoksa geri alma stanzası \u0027MSISupported\u0027=- olur. Nadiren bazı anakart/GPU kombinasyonlarında açılış sorunu yapar.",
-                                   "Icon":  "⚡",
-                                   "Chip":  "latency",
-                                   "Tags":  [
-                                                "Kernel",
-                                                "DPC Tuning",
-                                                "Reboot",
-                                                "Reversible"
-                                            ],
-                                   "Risk":  "caution",
-                                   "RiskLevel":  "Moderate",
-                                   "RequiresReboot":  true,
-                                   "ImpactLabel":  "Donanım Kesme Önceliği (Yeniden Başlatma)",
-                                   "TechnicalTarget":  "HKLM\\SYSTEM\\CurrentControlSet\\Enum\\PCI\\...\\Interrupt Management\\MessageSignaledInterruptProperties",
-                                   "Source":  "msi-mode-utility - MessageSignaledInterruptProperties yolu ve geri alma .reg deseni",
-                                   "Panel":  "0",
-                                   "function":  "Invoke-KaanCrysisTweak",
-                                   "Type":  "Checkbox",
-                                   "Category":  "01__Donanım \u0026 Oyun Gecikmesi",
-                                   "Order":  "1"
-                               },
-    "WPFTweaksHagsLowLatency":  {
-                                    "Content":  "HAGS Donanım Hızlandırmalı GPU Planlama \u0026 DWM İyileştirme",
-                                    "Description":  "Windows donanım hızlandırmalı GPU planlama (HAGS) modunu etkinleştirir ve DWM DirectX kullanıcı tercihlerini düşük gecikme için optimize eder.",
-                                    "Icon":  "🚀",
-                                    "Chip":  "latency",
-                                    "Tags":  [
-                                                 "Kernel",
-                                                 "GPU",
-                                                 "Latency",
-                                                 "Reboot",
-                                                 "Reversible"
-                                             ],
-                                    "Risk":  "safe",
-                                    "RiskLevel":  "Safe",
-                                    "RequiresReboot":  true,
-                                    "ImpactLabel":  "GPU Zamanlama \u0026 Düşük Gecikme",
-                                    "TechnicalTarget":  "HKLM\\...\\GraphicsDrivers (HwSchMode=2) + DirectXUserGlobalSettings",
-                                    "Source":  "Windows Ayarlar \u003e Ekran \u003e Grafik \u003e Donanım hızlandırmalı GPU zamanlaması (HwSchMode 1/2) ve DirectX kullanıcı tercihleri",
-                                    "Panel":  "0",
-                                    "function":  "Invoke-KaanCrysisTweak",
-                                    "Type":  "Checkbox",
-                                    "Category":  "01__Donanım \u0026 Oyun Gecikmesi",
-                                    "registry":  [
-                                                     {
-                                                         "Path":  "HKLM:\\SYSTEM\\CurrentControlSet\\Control\\GraphicsDrivers",
-                                                         "Name":  "HwSchMode",
-                                                         "Type":  "DWord",
-                                                         "Value":  2,
-                                                         "OriginalValue":  "\u003cRemoveEntry\u003e"
-                                                     }
-                                                 ],
-                                    "InvokeScript":  [
-                                                         "$dxPath = if (Get-Command Resolve-KaanRegistryTarget -ErrorAction SilentlyContinue) { (Resolve-KaanRegistryTarget -Path \u0027HKCU:\\SOFTWARE\\Microsoft\\DirectX\\UserGpuPreferences\u0027).ResolvedPath } else { \u0027HKCU:\\SOFTWARE\\Microsoft\\DirectX\\UserGpuPreferences\u0027 }; $bRoot = if (Get-Command Get-KaanUnifiedBackupRoot -ErrorAction SilentlyContinue) { Get-KaanUnifiedBackupRoot } else { Join-Path $env:LocalAppData \u0027winutil\\backups\u0027 }; $bp = Join-Path $bRoot \u0027WPFTweaksHagsLowLatency_DirectX.json\u0027; $bd = Split-Path -Parent $bp; if (-not (Test-Path -LiteralPath $bd)) { New-Item -Path $bd -ItemType Directory -Force | Out-Null }; $cur = $null; if (Test-Path -LiteralPath $dxPath) { $cur = (Get-ItemProperty -LiteralPath $dxPath -Name \u0027DirectXUserGlobalSettings\u0027 -ErrorAction SilentlyContinue).DirectXUserGlobalSettings }; if (-not (Test-Path -LiteralPath $bp)) { [pscustomobject]@{ Exists = ($null -ne $cur); Value = [string]$cur } | ConvertTo-Json | Set-Content -LiteralPath $bp -Encoding UTF8 -Force }; $tokens = [System.Collections.Specialized.OrderedDictionary]::new([System.StringComparer]::OrdinalIgnoreCase); foreach ($part in ([string]$cur -split \u0027;\u0027)) { $t = $part.Trim(); if ($t -match \u0027^([^=]+)=(.*)$\u0027) { $tokens[$Matches[1].Trim()] = $Matches[2].Trim() } }; $tokens[\u0027SwapEffectUpgradeEnable\u0027] = \u00271\u0027; $tokens[\u0027VRROptimizeEnable\u0027] = \u00271\u0027; $newVal = (($tokens.GetEnumerator() | ForEach-Object { \"$($_.Key)=$($_.Value)\" }) -join \u0027;\u0027) + \u0027;\u0027; if (-not (Test-Path -LiteralPath $dxPath)) { New-Item -Path $dxPath -Force | Out-Null }; Set-ItemProperty -LiteralPath $dxPath -Name \u0027DirectXUserGlobalSettings\u0027 -Type String -Value $newVal -Force"
-                                                     ],
-                                    "UndoScript":  [
-                                                       "$dxPath = if (Get-Command Resolve-KaanRegistryTarget -ErrorAction SilentlyContinue) { (Resolve-KaanRegistryTarget -Path \u0027HKCU:\\SOFTWARE\\Microsoft\\DirectX\\UserGpuPreferences\u0027).ResolvedPath } else { \u0027HKCU:\\SOFTWARE\\Microsoft\\DirectX\\UserGpuPreferences\u0027 }; $bRoot = if (Get-Command Get-KaanUnifiedBackupRoot -ErrorAction SilentlyContinue) { Get-KaanUnifiedBackupRoot } else { Join-Path $env:LocalAppData \u0027winutil\\backups\u0027 }; $bp = Join-Path $bRoot \u0027WPFTweaksHagsLowLatency_DirectX.json\u0027; if (-not (Test-Path -LiteralPath $bp)) { $legacyBp = Join-Path $env:LocalAppData \u0027winutil\\backups\\WPFTweaksHagsLowLatency_DirectX.json\u0027; if (Test-Path -LiteralPath $legacyBp) { $bp = $legacyBp } }; if (Test-Path -LiteralPath $bp) { $saved = Get-Content -LiteralPath $bp -Raw -Encoding UTF8 | ConvertFrom-Json; if ($saved.Exists -and -not [string]::IsNullOrEmpty([string]$saved.Value)) { if (-not (Test-Path -LiteralPath $dxPath)) { New-Item -Path $dxPath -Force | Out-Null }; Set-ItemProperty -LiteralPath $dxPath -Name \u0027DirectXUserGlobalSettings\u0027 -Type String -Value ([string]$saved.Value) -Force } elseif (Test-Path -LiteralPath $dxPath) { Remove-ItemProperty -LiteralPath $dxPath -Name \u0027DirectXUserGlobalSettings\u0027 -ErrorAction SilentlyContinue }; Remove-Item -LiteralPath $bp -Force -ErrorAction SilentlyContinue } elseif (Test-Path -LiteralPath $dxPath) { $cur = (Get-ItemProperty -LiteralPath $dxPath -Name \u0027DirectXUserGlobalSettings\u0027 -ErrorAction SilentlyContinue).DirectXUserGlobalSettings; if (-not [string]::IsNullOrWhiteSpace([string]$cur)) { $kept = @(([string]$cur -split \u0027;\u0027) | ForEach-Object { $_.Trim() } | Where-Object { $_ -and $_ -notmatch \u0027^(SwapEffectUpgradeEnable|VRROptimizeEnable)=\u0027 }); if ($kept.Count -gt 0) { Set-ItemProperty -LiteralPath $dxPath -Name \u0027DirectXUserGlobalSettings\u0027 -Type String -Value (($kept -join \u0027;\u0027) + \u0027;\u0027) -Force } else { Remove-ItemProperty -LiteralPath $dxPath -Name \u0027DirectXUserGlobalSettings\u0027 -ErrorAction SilentlyContinue } } }"
-                                                   ],
-                                    "Order":  "2"
-                                },
-    "WPFTweaksMmcssGameTuning":  {
-                                     "Content":  "MMCSS \u0027Games\u0027 profili: rekabetçi oyun önceliği",
-                                     "Description":  "MMCSS Games görevini Priority=6, Scheduling Category=High, SFIO Priority=High yapar; GPU Priority varsayılan 8\u0027de tutulur (belgede \u0027henüz kullanılmıyor\u0027). Yalnız kendini MMCSS\u0027e Games olarak kaydeden thread\u0027leri etkiler; CS2/Valorant için ölçülmemiştir. Geri alma Windows fabrika değerlerini yazar (2, Medium, Normal). SystemResponsiveness bu ayarda DEĞİLDİR.",
-                                     "Icon":  "🎯",
-                                     "Chip":  "latency",
-                                     "Tags":  [
-                                                  "Latency",
-                                                  "GPU",
-                                                  "Reversible"
-                                              ],
-                                     "Risk":  "safe",
-                                     "RiskLevel":  "Safe",
-                                     "RequiresReboot":  false,
-                                     "ImpactLabel":  "Oyun Görev Önceliği (MMCSS)",
-                                     "TechnicalTarget":  "HKLM\\...\\Multimedia\\SystemProfile\\Tasks\\Games",
-                                     "Source":  "MS Learn: Multimedia Class Scheduler Service - Tasks anahtarı değerleri ve varsayılanları",
-                                     "Panel":  "0",
-                                     "function":  "Invoke-KaanCrysisTweak",
-                                     "Type":  "Checkbox",
-                                     "Category":  "01__Donanım \u0026 Oyun Gecikmesi",
-                                     "Order":  "3"
-                                 },
-    "WPFTweaksGameDVR":  {
-                             "Content":  "Xbox Game Bar arka plan kaydını (GameDVR) kapat",
-                             "Description":  "GameDVR arka plan kaydını kapatır: GameDVR_Enabled=0, AppCaptureEnabled=0 (ikisi birlikte gerekir), ses ve imleç yakalama kapalı, AllowGameDVR ilkesi 0. Windows Oyun Modu bu ayarın parçası değildir; o \u0027Windows Oyun Modu (Game Mode)\u0027 anahtarındadır.",
-                             "Icon":  "🎮",
-                             "Chip":  "latency",
-                             "Tags":  [
-                                          "Latency",
-                                          "Reversible"
-                                      ],
-                             "Risk":  "safe",
-                             "RiskLevel":  "Safe",
-                             "RequiresReboot":  false,
-                             "ImpactLabel":  "Oyun Kayıt Yükü Azaltma",
-                             "TechnicalTarget":  "HKCU\\System\\GameConfigStore + GameDVR + HKLM\\Policies\\...\\GameDVR",
-                             "Source":  "PC-Tuning README - GameDVR_Enabled ve AppCaptureEnabled birlikte gerekir",
-                             "Panel":  "0",
-                             "function":  "Invoke-KaanCrysisTweak",
-                             "Type":  "Checkbox",
-                             "Category":  "01__Donanım \u0026 Oyun Gecikmesi",
-                             "registry":  [
-                                              {
-                                                  "Path":  "HKCU:\\System\\GameConfigStore",
-                                                  "Name":  "GameDVR_Enabled",
-                                                  "Type":  "DWord",
-                                                  "Value":  0,
-                                                  "OriginalValue":  1
-                                              },
-                                              {
-                                                  "Path":  "HKCU:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\GameDVR",
-                                                  "Name":  "AppCaptureEnabled",
-                                                  "Type":  "DWord",
-                                                  "Value":  0,
-                                                  "OriginalValue":  1
-                                              },
-                                              {
-                                                  "Path":  "HKCU:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\GameDVR",
-                                                  "Name":  "AudioCaptureEnabled",
-                                                  "Type":  "DWord",
-                                                  "Value":  0,
-                                                  "OriginalValue":  1
-                                              },
-                                              {
-                                                  "Path":  "HKCU:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\GameDVR",
-                                                  "Name":  "CursorCaptureEnabled",
-                                                  "Type":  "DWord",
-                                                  "Value":  0,
-                                                  "OriginalValue":  1
-                                              },
-                                              {
-                                                  "Path":  "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\GameDVR",
-                                                  "Name":  "AllowGameDVR",
-                                                  "Type":  "DWord",
-                                                  "Value":  0,
-                                                  "_OriginalValueNote":  "Grup ilkesi yolu; varsayilanda ilke YOKTUR. 1 yazmak GameDVR\u0027i ilkeyle zorla acik birakirdi.",
-                                                  "OriginalValue":  "\u003cRemoveEntry\u003e"
-                                              }
-                                          ],
-                             "Order":  "4"
-                         },
-    "WPFTweaksDisableCpuParking":  {
-                                       "Content":  "CPU core parking kapalı + EPP 0",
-                                       "Description":  "Gizli güç planı GUID\u0027lerini açar, CPMINCORES=%100 ve PERFEPP=0 uygular. Intel hibrit ve AMD için ikinci performans sınıfı HAM GUID ile ayarlanır (powercfg takma adları her Windows sürümünde bulunmaz). DİZÜSTÜDE pil ömrünü ve sıcaklığı belirgin şekilde artırır.",
-                                       "Icon":  "🧊",
-                                       "Chip":  "latency",
-                                       "Tags":  [
-                                                    "Kernel",
-                                                    "Latency",
-                                                    "Laptop Risk",
-                                                    "Reversible"
-                                                ],
-                                       "Risk":  "caution",
-                                       "RiskLevel":  "Moderate",
-                                       "RequiresReboot":  false,
-                                       "ImpactLabel":  "CPU Güç \u0026 Sıcaklık (Masaüstü Önerilir)",
-                                       "TechnicalTarget":  "powercfg CPMINCORES=100 PERFEPP=0",
-                                       "Source":  "cpu-parking-disabler - .pow yedeği + \u0027powercfg -import\u0027 SONRASI \u0027-setactive\u0027 zorunlu",
-                                       "Panel":  "0",
-                                       "function":  "Invoke-KaanCrysisTweak",
-                                       "Type":  "Checkbox",
-                                       "Category":  "01__Donanım \u0026 Oyun Gecikmesi",
-                                       "Order":  "5"
-                                   },
-    "WPFTweaksOptimizeTimerBcd":  {
-                                      "Content":  "Global Timer Resolution istekleri (GlobalTimerResolutionRequests)",
-                                      "Description":  "GlobalTimerResolutionRequests=1 uygular: bir sürecin istediği zamanlayıcı çözünürlüğü (ör. oyunun 0.5 ms isteği) sistem geneline uygulanır; ayarın kendisi çözünürlük istemez. DİKKAT: bu kernel değeri YALNIZ Windows 11 ve Server 2022+ üzerinde vardır; Win10\u0027da atlanır. Ayrıca BCD\u0027de useplatformclock (HPET zorlaması) tanımlıysa silinir. Önceki değerler geri alma kaydına yazılır.",
-                                      "Icon":  "⏱",
-                                      "Chip":  "latency",
-                                      "Tags":  [
-                                                   "Kernel",
-                                                   "Latency",
-                                                   "Reboot",
-                                                   "Reversible"
-                                               ],
-                                      "Risk":  "caution",
-                                      "RiskLevel":  "Moderate",
-                                      "RequiresReboot":  true,
-                                      "ImpactLabel":  "Zamanlayıcı Çözünürlüğü (Yeniden Başlatma)",
-                                      "TechnicalTarget":  "HKLM\\SYSTEM\\...\\Kernel (GlobalTimerResolutionRequests) + BCD",
-                                      "Source":  "PC-Tuning docs/research.md - IDA + kernel karşılaştırmasıyla Win10\u0027da sembolün YOK olduğu kanıtlandı",
-                                      "Panel":  "0",
-                                      "function":  "Invoke-KaanCrysisTweak",
-                                      "Type":  "Checkbox",
-                                      "Category":  "01__Donanım \u0026 Oyun Gecikmesi",
-                                      "MinBuild":  22621,
-                                      "Order":  "6"
-                                  },
-    "WPFTweaksDisableFastStartup":  {
-                                        "Content":  "Hızlı Başlatmayı Kapat (Temiz Çekirdek Açılışı \u0026 SSD Sağlığı)",
-                                        "Description":  "Windows Karma Uyku (Hiberboot) özelliğini kapatır. Her açılışta temiz çekirdek ve sürücü yüklenmesini sağlar, SSD NAND aşınmasını ve sürücü kilitlenmelerini engeller.",
-                                        "Icon":  "⚡",
-                                        "Chip":  "latency",
-                                        "Tags":  [
-                                                     "Kernel",
-                                                     "Storage",
-                                                     "Reboot",
-                                                     "Reversible"
-                                                 ],
-                                        "Risk":  "safe",
-                                        "RiskLevel":  "Safe",
-                                        "RequiresReboot":  true,
-                                        "ImpactLabel":  "Temiz Önyükleme (Hiberboot)",
-                                        "TechnicalTarget":  "HKLM\\...\\Session Manager\\Power (HiberbootEnabled=0)",
-                                        "Source":  "Win11Debloat Disable_Fast_Startup.reg",
-                                        "Panel":  "0",
-                                        "function":  "Invoke-KaanCrysisTweak",
-                                        "Type":  "Checkbox",
-                                        "Category":  "01__Donanım \u0026 Oyun Gecikmesi",
-                                        "registry":  [
-                                                         {
-                                                             "Path":  "HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Power",
-                                                             "Name":  "HiberbootEnabled",
-                                                             "Type":  "DWord",
-                                                             "Value":  0,
-                                                             "OriginalValue":  1
-                                                         }
-                                                     ],
-                                        "Order":  "7"
-                                    },
-    "WPFTweaksEnableLowLatencyNic":  {
-                                         "Content":  "NIC RSS (Receive Side Scaling) açık",
-                                         "Description":  "RSS\u0027i destekleyen etkin fiziksel adaptörlerde RSS kapalıysa açar (önceki durum kaydedilir); zaten açıksa hiçbir şey değiştirmez. Taban işlemci ve kesme moderasyonu bu ayarda DEĞİLDİR. RSS\u0027i KAPATMAK yaygın ama ölçülmüş şekilde YANLIŞ: tüm NDIS DPC\u0027leri CPU 0\u0027a yığılıyor.",
-                                         "Icon":  "📡",
-                                         "Chip":  "network",
-                                         "Tags":  [
-                                                      "Network",
-                                                      "Latency",
-                                                      "Reversible"
-                                                  ],
-                                         "Risk":  "safe",
-                                         "RiskLevel":  "Safe",
-                                         "RequiresReboot":  false,
-                                         "ImpactLabel":  "Ağ DPC Dağıtımı (RSS)",
-                                         "TechnicalTarget":  "Enable-NetAdapterRss",
-                                         "Source":  "GamingPCSetup xperf ölçümleri + PC-Tuning - MSI-X desteği ön koşul",
-                                         "Panel":  "0",
-                                         "function":  "Invoke-KaanCrysisTweak",
-                                         "Type":  "Checkbox",
-                                         "Category":  "02__Ağ Performansı \u0026 Reklam Kalkanı",
-                                         "Order":  "8"
-                                     },
-    "WPFTweaksDisableNicPowerSaving":  {
-                                           "Content":  "NIC güç tasarrufu ve Green Ethernet kapalı",
-                                           "Description":  "EEE (Energy Efficient Ethernet), Green Ethernet, Gigalite ve selective suspend özelliklerini destekleyen adaptörlerde kapatır. Checksum offload\u0027lara DOKUNULMAZ - onları kapatmak CPU yükünü artırır.",
-                                           "Icon":  "🔌",
-                                           "Chip":  "network",
-                                           "Tags":  [
-                                                        "Network",
-                                                        "Reversible"
-                                                    ],
-                                           "Risk":  "safe",
-                                           "RiskLevel":  "Safe",
-                                           "RequiresReboot":  false,
-                                           "ImpactLabel":  "Ağ Bağdaştırıcısı Kararlılığı",
-                                           "TechnicalTarget":  "Set-NetAdapterAdvancedProperty (EEE / Green Ethernet)",
-                                           "Source":  "GamingPCSetup Intel Network Adapter Settings",
-                                           "Panel":  "0",
-                                           "function":  "Invoke-KaanCrysisTweak",
-                                           "Type":  "Checkbox",
-                                           "Category":  "02__Ağ Performansı \u0026 Reklam Kalkanı",
-                                           "Order":  "9"
-                                       },
-    "WPFTweaksStevenBlackHosts":  {
-                                      "Content":  "Telemetri ve reklam sunucularını hosts ile engelle",
-                                      "Description":  "StevenBlack birleşik listesini (81.394 alan adı) yerel hosts dosyasına 0.0.0.0 olarak yazar. Mevcut hosts dosyası değiştirilmeden önce yedeklenir; KaanUtil bloğu işaretli sınırlar arasına yazılır, böylece temiz şekilde geri alınabilir.",
-                                      "Icon":  "🚫",
-                                      "Chip":  "network",
-                                      "Tags":  [
-                                                   "Network",
-                                                   "Privacy",
-                                                   "Reversible"
-                                               ],
-                                      "Risk":  "safe",
-                                      "RiskLevel":  "Safe",
-                                      "RequiresReboot":  false,
-                                      "ImpactLabel":  "Telemetri \u0026 Reklam Engelleme",
-                                      "TechnicalTarget":  "%SystemRoot%\\System32\\drivers\\etc\\hosts",
-                                      "Source":  "StevenBlack-hosts - varyant URL şeması alternates/\u003ckategori\u003e/hosts",
-                                      "Panel":  "0",
-                                      "function":  "Invoke-KaanCrysisTweak",
-                                      "Type":  "Checkbox",
-                                      "Category":  "02__Ağ Performansı \u0026 Reklam Kalkanı",
-                                      "Order":  "10"
-                                  },
-    "WPFTweaksDeepAiDisable":  {
-                                   "Content":  "Derin De-AI (Copilot, Recall, Click to Do, Paint/Notepad/Edge/Ayarlar AI)",
-                                   "Description":  "Windows 11 Copilot, Recall, Click to Do, Paint, Notepad, Edge, Gaming Copilot, Ayarlar AI, Fotoğraflar/Ekran Alıntısı ve ses AI ilkelerini tek seferde devre dışı bırakır (birleştirilmiş AI politikası).",
-                                   "Icon":  "🧠",
-                                   "Chip":  "debloat",
-                                   "Tags":  [
-                                                "AI",
-                                                "Privacy",
-                                                "Debloat",
-                                                "Reversible"
-                                            ],
-                                   "Risk":  "safe",
-                                   "RiskLevel":  "Safe",
-                                   "RequiresReboot":  false,
-                                   "ImpactLabel":  "2026 Derin AI Gizlilik Sertleştirme",
-                                   "TechnicalTarget":  "Policies\\WindowsAI + Photos + SnippingTool + GameBar + AI Tasks",
-                                   "Source":  "MIT zoicware/RemoveWindowsAI (Set-KaanDeepAiFeatureState)",
-                                   "Panel":  "0",
-                                   "function":  "Invoke-KaanCrysisTweak",
-                                   "Type":  "Checkbox",
-                                   "Category":  "03__Derin AI, Reklam \u0026 Arayüz",
-                                   "MinBuild":  22621,
-                                   "Order":  "11"
-                               },
-    "WPFTweaksChromeAiFeatures":  {
-                                      "Content":  "Google Chrome Gemini \u0026 Yerel AI Özelliklerini Kapat",
-                                      "Description":  "Resmi Google Chrome kurumsal ilkeleriyle (HKLM\\SOFTWARE\\Policies\\Google\\Chrome) Gemini, yerel GenAI temel modeli, DevTools AI, Sekme Karşılaştırma ve Yazma Yardımcısını kapatır.",
-                                      "Icon":  "🧠",
-                                      "Chip":  "debloat",
-                                      "Tags":  [
-                                                   "AI",
-                                                   "Privacy",
-                                                   "Debloat",
-                                                   "Reversible"
-                                               ],
-                                      "Risk":  "safe",
-                                      "RiskLevel":  "Safe",
-                                      "RequiresReboot":  false,
-                                      "ImpactLabel":  "Tarayıcı AI Politikaları (Chrome)",
-                                      "TechnicalTarget":  "HKLM\\SOFTWARE\\Policies\\Google\\Chrome (Gemini / GenAI ilkeleri)",
-                                      "Source":  "Win11Debloat Disable_Chrome_AI_Features.reg + Google Chrome Enterprise Policy",
-                                      "Panel":  "0",
-                                      "function":  "Invoke-KaanCrysisTweak",
-                                      "Type":  "Checkbox",
-                                      "Category":  "03__Derin AI, Reklam \u0026 Arayüz",
-                                      "registry":  [
-                                                       {
-                                                           "Path":  "HKLM:\\SOFTWARE\\Policies\\Google\\Chrome",
-                                                           "Name":  "AIModeSettings",
-                                                           "Type":  "DWord",
-                                                           "Value":  1,
-                                                           "OriginalValue":  "\u003cRemoveEntry\u003e"
-                                                       },
-                                                       {
-                                                           "Path":  "HKLM:\\SOFTWARE\\Policies\\Google\\Chrome",
-                                                           "Name":  "AutofillPredictionSettings",
-                                                           "Type":  "DWord",
-                                                           "Value":  2,
-                                                           "OriginalValue":  "\u003cRemoveEntry\u003e"
-                                                       },
-                                                       {
-                                                           "Path":  "HKLM:\\SOFTWARE\\Policies\\Google\\Chrome",
-                                                           "Name":  "ChromeSuggestionsSettings",
-                                                           "Type":  "DWord",
-                                                           "Value":  1,
-                                                           "OriginalValue":  "\u003cRemoveEntry\u003e"
-                                                       },
-                                                       {
-                                                           "Path":  "HKLM:\\SOFTWARE\\Policies\\Google\\Chrome",
-                                                           "Name":  "CreateThemesSettings",
-                                                           "Type":  "DWord",
-                                                           "Value":  2,
-                                                           "OriginalValue":  "\u003cRemoveEntry\u003e"
-                                                       },
-                                                       {
-                                                           "Path":  "HKLM:\\SOFTWARE\\Policies\\Google\\Chrome",
-                                                           "Name":  "DevToolsGenAiSettings",
-                                                           "Type":  "DWord",
-                                                           "Value":  2,
-                                                           "OriginalValue":  "\u003cRemoveEntry\u003e"
-                                                       },
-                                                       {
-                                                           "Path":  "HKLM:\\SOFTWARE\\Policies\\Google\\Chrome",
-                                                           "Name":  "FindAndFillWithGeminiSettings",
-                                                           "Type":  "DWord",
-                                                           "Value":  2,
-                                                           "OriginalValue":  "\u003cRemoveEntry\u003e"
-                                                       },
-                                                       {
-                                                           "Path":  "HKLM:\\SOFTWARE\\Policies\\Google\\Chrome",
-                                                           "Name":  "GeminiSettings",
-                                                           "Type":  "DWord",
-                                                           "Value":  1,
-                                                           "OriginalValue":  "\u003cRemoveEntry\u003e"
-                                                       },
-                                                       {
-                                                           "Path":  "HKLM:\\SOFTWARE\\Policies\\Google\\Chrome",
-                                                           "Name":  "GeminiSparkSettings",
-                                                           "Type":  "DWord",
-                                                           "Value":  1,
-                                                           "OriginalValue":  "\u003cRemoveEntry\u003e"
-                                                       },
-                                                       {
-                                                           "Path":  "HKLM:\\SOFTWARE\\Policies\\Google\\Chrome",
-                                                           "Name":  "GenAILocalFoundationalModelSettings",
-                                                           "Type":  "DWord",
-                                                           "Value":  1,
-                                                           "OriginalValue":  "\u003cRemoveEntry\u003e"
-                                                       },
-                                                       {
-                                                           "Path":  "HKLM:\\SOFTWARE\\Policies\\Google\\Chrome",
-                                                           "Name":  "HelpMeWriteSettings",
-                                                           "Type":  "DWord",
-                                                           "Value":  2,
-                                                           "OriginalValue":  "\u003cRemoveEntry\u003e"
-                                                       },
-                                                       {
-                                                           "Path":  "HKLM:\\SOFTWARE\\Policies\\Google\\Chrome",
-                                                           "Name":  "HistorySearchSettings",
-                                                           "Type":  "DWord",
-                                                           "Value":  2,
-                                                           "OriginalValue":  "\u003cRemoveEntry\u003e"
-                                                       },
-                                                       {
-                                                           "Path":  "HKLM:\\SOFTWARE\\Policies\\Google\\Chrome",
-                                                           "Name":  "SearchContentSharingSettings",
-                                                           "Type":  "DWord",
-                                                           "Value":  1,
-                                                           "OriginalValue":  "\u003cRemoveEntry\u003e"
-                                                       },
-                                                       {
-                                                           "Path":  "HKLM:\\SOFTWARE\\Policies\\Google\\Chrome",
-                                                           "Name":  "SmartTabSharingSettings",
-                                                           "Type":  "DWord",
-                                                           "Value":  1,
-                                                           "OriginalValue":  "\u003cRemoveEntry\u003e"
-                                                       },
-                                                       {
-                                                           "Path":  "HKLM:\\SOFTWARE\\Policies\\Google\\Chrome",
-                                                           "Name":  "TabCompareSettings",
-                                                           "Type":  "DWord",
-                                                           "Value":  2,
-                                                           "OriginalValue":  "\u003cRemoveEntry\u003e"
-                                                       },
-                                                       {
-                                                           "Path":  "HKLM:\\SOFTWARE\\Policies\\Google\\Chrome",
-                                                           "Name":  "ThirdPartyAiChatSettings",
-                                                           "Type":  "DWord",
-                                                           "Value":  1,
-                                                           "OriginalValue":  "\u003cRemoveEntry\u003e"
-                                                       },
-                                                       {
-                                                           "Path":  "HKLM:\\SOFTWARE\\Policies\\Google\\Chrome",
-                                                           "Name":  "VoiceTypingSettings",
-                                                           "Type":  "DWord",
-                                                           "Value":  2,
-                                                           "OriginalValue":  "\u003cRemoveEntry\u003e"
-                                                       }
-                                                   ],
-                                      "Order":  "12"
-                                  },
-    "WPFTweaksOfgbAds":  {
-                             "Content":  "Win11 reklam ve öneri temizliği (OFGB tam seti)",
-                             "Description":  "OFGB reklam ve öneri değerlerini temizler: Başlat menüsü Iris önerileri, kilit ekranı ipuçları, Ayarlar önerilen içerik, OneDrive senkronizasyon reklamları, SCOOBE \u0027cihaz kurulumunu tamamla\u0027, arama kutusu önerileri, web arama politikası ve Edge arama widget\u0027i. Reklam kimliği \u0027Windows Telemetri\u0027, Bing anahtarı \u0027Başlat Menüsü Bing Arama\u0027 ayarı tarafından tek elden yönetilir.",
-                             "Icon":  "🧽",
-                             "Chip":  "debloat",
-                             "Tags":  [
-                                          "Debloat",
-                                          "Privacy",
-                                          "Reversible"
-                                      ],
-                             "Risk":  "safe",
-                             "RiskLevel":  "Safe",
-                             "RequiresReboot":  false,
-                             "ImpactLabel":  "Reklam \u0026 Öneri Temizliği (14 Ayar)",
-                             "TechnicalTarget":  "OFGB Registry Seti (Explorer, CloudContent, AdvertisingInfo, Search)",
-                             "Source":  "OFGB MainWindow.xaml.cs - 13 kullanıcı + 1 yönetici değeri (DisableSearchBoxSuggestions TERS mantıklı: 1 = kapalı)",
-                             "Panel":  "0",
-                             "function":  "Invoke-KaanCrysisTweak",
-                             "Type":  "Checkbox",
-                             "Category":  "03__Derin AI, Reklam \u0026 Arayüz",
-                             "MinBuild":  22000,
-                             "Order":  "13"
-                         },
-    "WPFTweaksDisableEdgeStartupBoost":  {
-                                             "Content":  "Microsoft Edge Başlangıç Hızlandırması ve Arka Plan Kipini Kapat",
-                                             "Description":  "Edge tarayıcısının sistem açılışında arka planda başlatılmasını (Startup Boost) ve tüm pencereler kapatıldıktan sonra bellekte kalmasını ilkeyle devre dışı bırakır.",
-                                             "Icon":  "🌐",
-                                             "Chip":  "latency",
-                                             "Tags":  [
-                                                          "Performance",
-                                                          "Reversible"
-                                                      ],
-                                             "Risk":  "safe",
-                                             "RiskLevel":  "Safe",
-                                             "RequiresReboot":  false,
-                                             "ImpactLabel":  "Arka Plan Bellek \u0026 Açılış",
-                                             "TechnicalTarget":  "HKLM\\SOFTWARE\\Policies\\Microsoft\\Edge (StartupBoostEnabled=0, BackgroundModeEnabled=0)",
-                                             "Source":  "Win11Debloat Disable_Edge_Startup.reg (#940)",
-                                             "Panel":  "0",
-                                             "function":  "Invoke-KaanCrysisTweak",
-                                             "Type":  "Checkbox",
-                                             "Category":  "03__Derin AI, Reklam \u0026 Arayüz",
-                                             "registry":  [
-                                                              {
-                                                                  "Path":  "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Edge",
-                                                                  "Name":  "StartupBoostEnabled",
-                                                                  "Type":  "DWord",
-                                                                  "Value":  0,
-                                                                  "OriginalValue":  "\u003cRemoveEntry\u003e"
-                                                              },
-                                                              {
-                                                                  "Path":  "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Edge",
-                                                                  "Name":  "BackgroundModeEnabled",
-                                                                  "Type":  "DWord",
-                                                                  "Value":  0,
-                                                                  "OriginalValue":  "\u003cRemoveEntry\u003e"
-                                                              }
-                                                          ],
-                                             "Order":  "14"
-                                         },
-    "WPFTweaksClassicContextMenu":  {
-                                        "Content":  "Windows 11 Klasik Sağ Tık Menüsü \u0026 Yönetici PS",
-                                        "Description":  "Windows 11\u0027in \u0027Daha fazla seçenek göster\u0027 menüsünü atlayarak tam klasik sağ tık menüsünü açar ve klasör arka planına (boş alana sağ tık) UAC onaylı \u0027Yonetici PowerShell ile Buradan Ac\u0027 kısayolu ekler. Komut satırında klasör yolu yoktur; adında \u0027 geçen klasörler komut çalıştıramaz.",
-                                        "Icon":  "🖱️",
-                                        "Chip":  "tweak",
-                                        "Tags":  [
-                                                     "Customization",
-                                                     "UI",
-                                                     "Reversible"
-                                                 ],
-                                        "Risk":  "safe",
-                                        "RiskLevel":  "Safe",
-                                        "RequiresReboot":  false,
-                                        "ImpactLabel":  "Arayüz Kullanılabilirliği",
-                                        "TechnicalTarget":  "HKCU\\Software\\Classes\\CLSID\\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}",
-                                        "Source":  "KaanUtil Set-KaanContextMenuTools (CLSID InprocServer32 geçersiz kılması); Explorer yeniden başlatılınca etkinleşir.",
-                                        "Panel":  "0",
-                                        "function":  "Invoke-KaanCrysisTweak",
-                                        "Type":  "Checkbox",
-                                        "Category":  "03__Derin AI, Reklam \u0026 Arayüz",
-                                        "MinBuild":  22000,
-                                        "Order":  "15"
-                                    },
-    "WPFTweaksLsaProtection":  {
-                                   "Content":  "LSA Korumalı Süreç (RunAsPPL)",
-                                   "Description":  "LSASS sürecini korumalı süreç (PPL) olarak çalıştırır; Mimikatz tarzı bellek okumalarını engeller. Uyumsuz üçüncü parti AV/EDR sürücüleri sistemi açılmaz hale getirebilir - önce bir sistem geri yükleme noktası alınır.",
-                                   "Icon":  "🔐",
-                                   "Chip":  "hardening",
-                                   "Tags":  [
-                                                "Security",
-                                                "Tier 1",
-                                                "Reboot",
-                                                "Reversible"
-                                            ],
-                                   "Risk":  "caution",
-                                   "RiskLevel":  "Risky",
-                                   "RequiresReboot":  true,
-                                   "ImpactLabel":  "Yüksek Güvenlik / Sürücü Uyumluluğu",
-                                   "TechnicalTarget":  "HKLM\\SYSTEM\\CurrentControlSet\\Control\\Lsa\\RunAsPPL",
-                                   "Source":  "HardeningKitty CIS Win11 24H2 (18.9.26.2) + PrivescCheck Invoke-LsaProtectionCheck",
-                                   "Panel":  "1",
-                                   "function":  "Invoke-KaanCrysisTweak",
-                                   "Type":  "Checkbox",
-                                   "Category":  "04__Defender \u0026 Kimlik Koruması",
-                                   "Order":  "16"
-                               },
-    "WPFTweaksAsrTier1":  {
-                              "Content":  "Defender ASR Tier 1 - doğrudan engelleme",
-                              "Description":  "LSASS kimlik hırsızlığı, BYOVD savunmasız sürücü, WMI kalıcılığı, karartılmış betik, indirilen EXE ve fidye yazılımı kurallarını Block moduna alır. Altı kural da Microsoft\u0027un resmi GUID katalogundan.",
-                              "Icon":  "🛡",
-                              "Chip":  "hardening",
-                              "Tags":  [
-                                           "Security",
-                                           "Tier 1",
-                                           "Reversible"
-                                       ],
-                              "Risk":  "safe",
-                              "RiskLevel":  "Safe",
-                              "RequiresReboot":  false,
-                              "ImpactLabel":  "Saldırı Yüzeyi Engelleme",
-                              "TechnicalTarget":  "Microsoft Defender ASR Tier 1 (Block)",
-                              "Source":  "Microsoft Learn ASR başvuru belgesi (19 kural, 02.07.2026) - 19/19 GUID doğrulandı",
-                              "Panel":  "1",
-                              "function":  "Invoke-KaanCrysisTweak",
-                              "Type":  "Checkbox",
-                              "Category":  "04__Defender \u0026 Kimlik Koruması",
-                              "Order":  "17"
-                          },
-    "WPFTweaksDefenderNetworkProtection":  {
-                                               "Content":  "Defender Ağ Koruması (zararlı alan adlarını engelle)",
-                                               "Description":  "Microsoft Defender Ağ Korumasını engelleme kipinde açar: bilinen zararlı, kimlik avı ve komuta-kontrol (C2) alan adlarına giden bağlantılar tüm uygulamalarda sürücü katmanında kesilir. InfoStealer\u0027ların çalınan veriyi gönderdiği sunuculara ulaşmasını engeller. Defender gerçek zamanlı koruma ve bulut koruması açık olmalıdır. Tamper Protection açıkken Get-MpPreference ile doğrulayın.",
-                                               "Icon":  "🛡",
-                                               "Chip":  "hardening",
-                                               "Tags":  [
-                                                            "Security",
-                                                            "Tier 1",
-                                                            "Reversible"
-                                                        ],
-                                               "Risk":  "safe",
-                                               "RiskLevel":  "Safe",
-                                               "RequiresReboot":  false,
-                                               "ImpactLabel":  "Ağ Tehdit Koruması",
-                                               "TechnicalTarget":  "HKLM\\...\\Windows Defender Exploit Guard\\Network Protection",
-                                               "Source":  "Microsoft Defender for Endpoint - Ağ koruması (EnableNetworkProtection = 1)",
-                                               "Panel":  "1",
-                                               "function":  "Invoke-KaanCrysisTweak",
-                                               "Type":  "Checkbox",
-                                               "Category":  "04__Defender \u0026 Kimlik Koruması",
-                                               "registry":  [
-                                                                {
-                                                                    "Path":  "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows Defender\\Windows Defender Exploit Guard\\Network Protection",
-                                                                    "Name":  "EnableNetworkProtection",
-                                                                    "Type":  "DWord",
-                                                                    "Value":  1,
-                                                                    "_OriginalValueNote":  "Grup ilkesi yolu; varsayilanda ilke YOKTUR. 1 engelle, 2 yalniz denetle. Geri alma ilkeyi kaldirir, denetim Defender ayarina doner.",
-                                                                    "OriginalValue":  "\u003cRemoveEntry\u003e"
-                                                                }
-                                                            ],
-                                               "Order":  "18"
-                                           },
-    "WPFTweaksDefenderPuaProtection":  {
-                                           "Content":  "İstenmeyen Uygulama (PUA) Engelleme",
-                                           "Description":  "Defender\u0027in Potansiyel Olarak İstenmeyen Uygulama korumasını engelleme kipinde açar: paketlenmiş reklam yazılımları, tarayıcı ele geçiren ve kripto madencisi içeren kurulumlar indirilirken ve çalıştırılırken engellenir. Stealer\u0027ların sık kullandığı \u0027bedava araç\u0027 paketlerine karşı ek katmandır.",
-                                           "Icon":  "🚫",
-                                           "Chip":  "hardening",
-                                           "Tags":  [
-                                                        "Security",
-                                                        "Tier 1",
-                                                        "Reversible"
-                                                    ],
-                                           "Risk":  "safe",
-                                           "RiskLevel":  "Safe",
-                                           "RequiresReboot":  false,
-                                           "ImpactLabel":  "Reklam/PUA Engelleme",
-                                           "TechnicalTarget":  "HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows Defender (PUAProtection=1)",
-                                           "Source":  "Microsoft Defender Antivirus - İstenmeyen olabilecek uygulama (PUA) koruması (PUAProtection = 1)",
-                                           "Panel":  "1",
-                                           "function":  "Invoke-KaanCrysisTweak",
-                                           "Type":  "Checkbox",
-                                           "Category":  "04__Defender \u0026 Kimlik Koruması",
-                                           "registry":  [
-                                                            {
-                                                                "Path":  "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows Defender",
-                                                                "Name":  "PUAProtection",
-                                                                "Type":  "DWord",
-                                                                "Value":  1,
-                                                                "_OriginalValueNote":  "Grup ilkesi yolu; varsayilanda ilke YOKTUR. 1 engelle, 2 yalniz denetle. Geri alma ilkeyi kaldirir.",
-                                                                "OriginalValue":  "\u003cRemoveEntry\u003e"
-                                                            }
-                                                        ],
-                                           "Order":  "19"
-                                       },
-    "WPFTweaksClearDefenderExclusions":  {
-                                             "Content":  "Şüpheli Defender muafiyetlerini temizle",
-                                             "Description":  "Defender yol muafiyetlerinden (ExclusionPath) bir sürücünün tamamını (ör. C:\\) veya bir Temp ya da Downloads klasörünü kapsayanları kaldırır; kaldırılan her yol günlüğe yazılır. Süreç ve uzantı muafiyetlerine dokunmaz. Geri alma kaldırılan yolları kayıttan geri ekler (bu klasörler yeniden taranmaz).",
-                                             "Icon":  "🧹",
-                                             "Chip":  "hardening",
-                                             "Tags":  [
-                                                          "Security",
-                                                          "Reversible"
-                                                      ],
-                                             "Risk":  "caution",
-                                             "RiskLevel":  "Moderate",
-                                             "RequiresReboot":  false,
-                                             "ImpactLabel":  "Defender Güvenlik Temizliği",
-                                             "TechnicalTarget":  "Get-MpPreference / Remove-MpPreference (ExclusionPath)",
-                                             "Source":  "Invoke-KaanEndpointHardening -ClearRiskyExclusions: Get-MpPreference ExclusionPath + Remove-MpPreference (PrivescCheck Get-WindowsDefenderExclusion\u0027dan uyarlandı; Olay ID 5007 okunmaz)",
-                                             "Panel":  "1",
-                                             "function":  "Invoke-KaanCrysisTweak",
-                                             "Type":  "Checkbox",
-                                             "Category":  "04__Defender \u0026 Kimlik Koruması",
-                                             "Order":  "20"
-                                         },
-    "WPFTweaksHardenSmbAndGuest":  {
-                                       "Content":  "SMBv1 ve Güvensiz Misafir (Insecure Guest Auth) Girişini Kapat",
-                                       "Description":  "WannaCry gibi yayılım vektörlerine karşı SMBv1 SUNUCU tarafını (LanmanServer SMB1=0) ve şifresiz misafir oturumlarını kapatır. SMBv1 istemci sürücüsüne (mrxsmb10) dokunmaz. Yeniden başlatma gerekir.",
-                                       "Icon":  "🔒",
-                                       "Chip":  "hardening",
-                                       "Tags":  [
-                                                    "Security",
-                                                    "Tier 1",
-                                                    "Reboot",
-                                                    "Reversible"
-                                                ],
-                                       "Risk":  "safe",
-                                       "RiskLevel":  "Safe",
-                                       "RequiresReboot":  true,
-                                       "ImpactLabel":  "Ağ \u0026 SMB Güvenliği (Yeniden Başlatma)",
-                                       "TechnicalTarget":  "LanmanWorkstation\\AllowInsecureGuestAuth + LanmanServer\\SMB1",
-                                       "Source":  "CIS Windows Hardening 18.3",
-                                       "Panel":  "1",
-                                       "function":  "Invoke-KaanCrysisTweak",
-                                       "Type":  "Checkbox",
-                                       "Category":  "05__Saldırı Yüzeyi Sertleştirme",
-                                       "registry":  [
-                                                        {
-                                                            "Path":  "HKLM:\\SYSTEM\\CurrentControlSet\\Services\\LanmanWorkstation\\Parameters",
-                                                            "Name":  "AllowInsecureGuestAuth",
-                                                            "Type":  "DWord",
-                                                            "Value":  0,
-                                                            "_OriginalValueNote":  "Windows 10 1709+ varsayilaninda bu deger YOKTUR; guvensiz SMB misafir oturumu zaten kapalidir. Geri almada 1 yazmak MITM\u0027e acik misafir kimlik dogrulamasini ETKINLESTIRIRDI.",
-                                                            "OriginalValue":  "\u003cRemoveEntry\u003e"
-                                                        },
-                                                        {
-                                                            "Path":  "HKLM:\\SYSTEM\\CurrentControlSet\\Services\\LanmanServer\\Parameters",
-                                                            "Name":  "SMB1",
-                                                            "Type":  "DWord",
-                                                            "Value":  0,
-                                                            "_OriginalValueNote":  "Modern Windows\u0027ta SMBv1 sunucusu varsayilan olarak kapalidir ve bu deger YOKTUR. Geri almada 1 yazmak EternalBlue/WannaCry\u0027in kullandigi SMBv1\u0027i YENIDEN ACARDI.",
-                                                            "OriginalValue":  "\u003cRemoveEntry\u003e"
-                                                        }
-                                                    ],
-                                       "Order":  "21"
-                                   },
-    "WPFTweaksBlockOfficeMacros":  {
-                                       "Content":  "İnternetteki Office Makrolarını Engelle (Mark-of-the-Web)",
-                                       "Description":  "İnternetten indirilen Word, Excel, PowerPoint, Access ve Visio dosyalarındaki makroların (VBA) çalışmasını grup ilkesiyle engeller (Office 2016/2019/2021/365). Office kurulu değilse ilke zararsızdır.",
-                                       "Icon":  "📑",
-                                       "Chip":  "hardening",
-                                       "Tags":  [
-                                                    "Security",
-                                                    "Tier 1",
-                                                    "Reversible"
-                                                ],
-                                       "Risk":  "safe",
-                                       "RiskLevel":  "Safe",
-                                       "RequiresReboot":  false,
-                                       "ImpactLabel":  "Makro Güvenliği (Office)",
-                                       "TechnicalTarget":  "HKCU\\...\\Policies\\Microsoft\\Office\\16.0\\*\\security (blockcontentexecutionfrominternet)",
-                                       "Source":  "Microsoft Security Baseline / CIS Benchmarks",
-                                       "Panel":  "1",
-                                       "function":  "Invoke-KaanCrysisTweak",
-                                       "Type":  "Checkbox",
-                                       "Category":  "05__Saldırı Yüzeyi Sertleştirme",
-                                       "registry":  [
-                                                        {
-                                                            "Path":  "HKCU:\\Software\\Policies\\Microsoft\\Office\\16.0\\word\\security",
-                                                            "Name":  "blockcontentexecutionfrominternet",
-                                                            "Type":  "DWord",
-                                                            "Value":  1,
-                                                            "OriginalValue":  "\u003cRemoveEntry\u003e"
-                                                        },
-                                                        {
-                                                            "Path":  "HKCU:\\Software\\Policies\\Microsoft\\Office\\16.0\\excel\\security",
-                                                            "Name":  "blockcontentexecutionfrominternet",
-                                                            "Type":  "DWord",
-                                                            "Value":  1,
-                                                            "OriginalValue":  "\u003cRemoveEntry\u003e"
-                                                        },
-                                                        {
-                                                            "Path":  "HKCU:\\Software\\Policies\\Microsoft\\Office\\16.0\\powerpoint\\security",
-                                                            "Name":  "blockcontentexecutionfrominternet",
-                                                            "Type":  "DWord",
-                                                            "Value":  1,
-                                                            "OriginalValue":  "\u003cRemoveEntry\u003e"
-                                                        },
-                                                        {
-                                                            "Path":  "HKCU:\\Software\\Policies\\Microsoft\\Office\\16.0\\access\\security",
-                                                            "Name":  "blockcontentexecutionfrominternet",
-                                                            "Type":  "DWord",
-                                                            "Value":  1,
-                                                            "OriginalValue":  "\u003cRemoveEntry\u003e"
-                                                        },
-                                                        {
-                                                            "Path":  "HKCU:\\Software\\Policies\\Microsoft\\Office\\16.0\\visio\\security",
-                                                            "Name":  "blockcontentexecutionfrominternet",
-                                                            "Type":  "DWord",
-                                                            "Value":  1,
-                                                            "OriginalValue":  "\u003cRemoveEntry\u003e"
-                                                        }
-                                                    ],
-                                       "Order":  "22"
-                                   },
-    "WPFTweaksDisableScriptHost":  {
-                                       "Content":  "Windows Script Host (WSH / VBS / JS) Engelle",
-                                       "Description":  "VBScript ve JScript dropper enfeksiyonlarını önlemek için Windows Script Host çalışmasını SİSTEM GENELİNDE kapatır. DİKKAT: bazı meşru kurulum paketleri, MSI özel eylemleri ve kurumsal oturum açma betikleri .vbs/.js kullanır; bunlar çalışmaz hale gelir. Geri alınabilir.",
-                                       "Icon":  "📜",
-                                       "Chip":  "hardening",
-                                       "Tags":  [
-                                                    "Security",
-                                                    "Tier 2",
-                                                    "Reversible"
-                                                ],
-                                       "Risk":  "caution",
-                                       "RiskLevel":  "Moderate",
-                                       "RequiresReboot":  false,
-                                       "ImpactLabel":  "Betik Güvenliği (WSH)",
-                                       "TechnicalTarget":  "HKLM/WOW6432Node/HKCU\\...\\Windows Script Host\\Settings (Enabled=0)",
-                                       "Source":  "CIS Benchmark Bölüm 18.9",
-                                       "Panel":  "1",
-                                       "function":  "Invoke-KaanCrysisTweak",
-                                       "Type":  "Checkbox",
-                                       "Category":  "05__Saldırı Yüzeyi Sertleştirme",
-                                       "registry":  [
-                                                        {
-                                                            "Path":  "HKLM:\\SOFTWARE\\Microsoft\\Windows Script Host\\Settings",
-                                                            "Name":  "Enabled",
-                                                            "Type":  "DWord",
-                                                            "Value":  0,
-                                                            "_OriginalValueNote":  "Windows varsayilaninda Enabled degeri YOKTUR (WSH acik). Geri alma degeri siler.",
-                                                            "OriginalValue":  "\u003cRemoveEntry\u003e"
-                                                        },
-                                                        {
-                                                            "_Note":  "64-bit Windows\u0027ta 32-bit wscript/cscript (SysWOW64) AYRI bir kovani okur. Yalniz 64-bit anahtar yazilirsa dropper 32-bit hostu cagirarak engeli ATLATIR; bu yuzden WOW6432Node de yazilir.",
-                                                            "Path":  "HKLM:\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows Script Host\\Settings",
-                                                            "Name":  "Enabled",
-                                                            "Type":  "DWord",
-                                                            "Value":  0,
-                                                            "OriginalValue":  "\u003cRemoveEntry\u003e"
-                                                        },
-                                                        {
-                                                            "_Note":  "Kullanici kovani: HKCU\u0027daki Enabled=1 makine ayarini gecersiz kilabilir.",
-                                                            "Path":  "HKCU:\\SOFTWARE\\Microsoft\\Windows Script Host\\Settings",
-                                                            "Name":  "Enabled",
-                                                            "Type":  "DWord",
-                                                            "Value":  0,
-                                                            "OriginalValue":  "\u003cRemoveEntry\u003e"
-                                                        }
-                                                    ],
-                                       "Order":  "23"
-                                   },
-    "WPFTweaksPreventBitLockerAutoEncryption":  {
-                                                    "Content":  "BitLocker Otomatik Sürücü Şifrelemesini Engelle",
-                                                    "Description":  "Windows 11 (özellikle 24H2) temiz kurulumunda sürücülerin kullanıcıdan habersiz otomatik şifrelenmesini (PreventDeviceEncryption=1) engeller. Geri alma: politikayı kaldırır.",
-                                                    "Icon":  "🛡",
-                                                    "Chip":  "hardening",
-                                                    "Tags":  [
-                                                                 "Storage",
-                                                                 "Security",
-                                                                 "24H2",
-                                                                 "Reversible"
-                                                             ],
-                                                    "Risk":  "safe",
-                                                    "RiskLevel":  "Safe",
-                                                    "RequiresReboot":  false,
-                                                    "ImpactLabel":  "Otomatik Şifreleme Önleme",
-                                                    "TechnicalTarget":  "HKLM\\SYSTEM\\CurrentControlSet\\Control\\BitLocker (PreventDeviceEncryption=1)",
-                                                    "Source":  "Win11Debloat Disable_Bitlocker_Auto_Encryption.reg",
-                                                    "Panel":  "1",
-                                                    "function":  "Invoke-KaanCrysisTweak",
-                                                    "Type":  "Checkbox",
-                                                    "Category":  "05__Saldırı Yüzeyi Sertleştirme",
-                                                    "registry":  [
-                                                                     {
-                                                                         "Path":  "HKLM:\\SYSTEM\\CurrentControlSet\\Control\\BitLocker",
-                                                                         "Name":  "PreventDeviceEncryption",
-                                                                         "Type":  "DWord",
-                                                                         "Value":  1,
-                                                                         "OriginalValue":  "\u003cRemoveEntry\u003e"
-                                                                     }
-                                                                 ],
-                                                    "Order":  "24"
-                                                },
-    "WPFTweaksDisableExplorerPreload":  {
-                                            "Content":  "Dosya Gezgini Arka Plan Önyüklemesini Kapat (25H2+)",
-                                            "Description":  "Windows 11 25H2 ile gelen Dosya Gezgini arka plan önyüklemesini (ShouldPrelaunchFileExplorer=0) devre dışı bırakır; boşta RAM ve açılış yükünü azaltır. Geri alınabilir.",
-                                            "Icon":  "⚡",
-                                            "Chip":  "debloat",
-                                            "Tags":  [
-                                                         "Performance",
-                                                         "Debloat",
-                                                         "24H2",
-                                                         "Reversible"
-                                                     ],
-                                            "Risk":  "safe",
-                                            "RiskLevel":  "Safe",
-                                            "RequiresReboot":  false,
-                                            "ImpactLabel":  "RAM \u0026 Gezgin Açılış Optimizasyonu",
-                                            "TechnicalTarget":  "HKCU\\...\\Explorer\\Advanced (ShouldPrelaunchFileExplorer=0)",
-                                            "Source":  "MIT Raphire/Win11Debloat Disable_Explorer_Preloading.reg",
-                                            "Panel":  "0",
-                                            "function":  "Invoke-KaanCrysisTweak",
-                                            "Type":  "Checkbox",
-                                            "Category":  "03__Derin AI, Reklam \u0026 Arayüz",
-                                            "MinBuild":  26100,
-                                            "registry":  [
-                                                             {
-                                                                 "Path":  "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
-                                                                 "Name":  "ShouldPrelaunchFileExplorer",
-                                                                 "Type":  "DWord",
-                                                                 "Value":  0,
-                                                                 "OriginalValue":  "\u003cRemoveEntry\u003e"
-                                                             }
-                                                         ],
-                                            "Order":  "25"
-                                        },
-    "WPFTweaksDisableStartWebView2AndPhoneLink":  {
-                                                       "Content":  "Başlat Menüsü WebView2 \u0026 Telefon Bağlantısı Panelini Kapat",
-                                                       "Description":  "Başlat menüsündeki WebView2 bileşen yükünü ve Telefon Bağlantısı (Phone Link / YourPhone) yan panelini kapatır. Geri alınabilir.",
-                                                       "Icon":  "🧹",
-                                                       "Chip":  "debloat",
-                                                       "Tags":  [
-                                                                    "Debloat",
-                                                                    "Privacy",
-                                                                    "UI",
-                                                                    "Reversible"
-                                                                ],
-                                                       "Risk":  "safe",
-                                                       "RiskLevel":  "Safe",
-                                                       "RequiresReboot":  false,
-                                                       "ImpactLabel":  "Başlat Menüsü Sadeleştirme \u0026 Gizlilik",
-                                                       "TechnicalTarget":  "FeatureManagement\\Overrides\\8\\1694661260 + Start\\Companions\\Microsoft.YourPhone",
-                                                       "Source":  "MIT Raphire/Win11Debloat Disable_Start_WebView2.reg \u0026 Disable_Phone_Link_In_Start.reg",
-                                                       "Panel":  "0",
-                                                       "function":  "Invoke-KaanCrysisTweak",
-                                                       "Type":  "Checkbox",
-                                                       "Category":  "03__Derin AI, Reklam \u0026 Arayüz",
-                                                       "MinBuild":  22621,
-                                                       "registry":  [
-                                                                        {
-                                                                            "Path":  "HKLM:\\SYSTEM\\CurrentControlSet\\Control\\FeatureManagement\\Overrides\\8\\1694661260",
-                                                                            "Name":  "EnabledState",
-                                                                            "Type":  "DWord",
-                                                                            "Value":  1,
-                                                                            "OriginalValue":  "\u003cRemoveEntry\u003e"
-                                                                        },
-                                                                        {
-                                                                            "Path":  "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Start\\Companions\\Microsoft.YourPhone_8wekyb3d8bbwe",
-                                                                            "Name":  "IsEnabled",
-                                                                            "Type":  "DWord",
-                                                                            "Value":  0,
-                                                                            "OriginalValue":  "\u003cRemoveEntry\u003e"
-                                                                        }
-                                                                    ],
-                                                       "Order":  "26"
-                                                   },
-    "WPFTweaksDisableStartupDelayAndCoInstallers":  {
-                                                         "Content":  "Açılış Gecikmesini \u0026 Aygıt Co-Installer Ek Yazılımlarını Kapat",
-                                                         "Description":  "Windows oturum açılışındaki yapay başlangıç beklemesini (Startupdelayinmsec=0, WaitForIdleState=0) kaldırır ve sürücü kurulumlarında üretici co-installer paketlerinin çalışmasını (DisableCoInstallers=1) engeller. Geri alınabilir.",
-                                                         "Icon":  "🚀",
-                                                         "Chip":  "latency",
-                                                         "Tags":  [
-                                                                      "Latency",
-                                                                      "Debloat",
-                                                                      "System",
-                                                                      "Reversible"
-                                                                  ],
-                                                         "Risk":  "safe",
-                                                         "RiskLevel":  "Safe",
-                                                         "RequiresReboot":  false,
-                                                         "ImpactLabel":  "Hızlı Oturum Açılışı \u0026 Temiz Sürücü Kurulumu",
-                                                         "TechnicalTarget":  "Explorer\\Serialize + Device Installer (DisableCoInstallers)",
-                                                         "Source":  "MIT Raphire/Win11Debloat Disable_Startup_Delay.reg \u0026 Disable_Device_Auto_App_Download.reg",
-                                                         "Panel":  "0",
-                                                         "function":  "Invoke-KaanCrysisTweak",
-                                                         "Type":  "Checkbox",
-                                                         "Category":  "01__Donanım \u0026 Oyun Gecikmesi",
-                                                         "registry":  [
-                                                                          {
-                                                                              "Path":  "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Serialize",
-                                                                              "Name":  "Startupdelayinmsec",
-                                                                              "Type":  "DWord",
-                                                                              "Value":  0,
-                                                                              "OriginalValue":  "\u003cRemoveEntry\u003e"
-                                                                          },
-                                                                          {
-                                                                              "Path":  "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Serialize",
-                                                                              "Name":  "WaitForIdleState",
-                                                                              "Type":  "DWord",
-                                                                              "Value":  0,
-                                                                              "OriginalValue":  "\u003cRemoveEntry\u003e"
-                                                                          },
-                                                                          {
-                                                                              "Path":  "HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Device Installer",
-                                                                              "Name":  "DisableCoInstallers",
-                                                                              "Type":  "DWord",
-                                                                              "Value":  1,
-                                                                              "OriginalValue":  "\u003cRemoveEntry\u003e"
-                                                                          }
-                                                                      ],
-                                                         "Order":  "27"
-                                                     },
-    "WPFTweaksDisableUpdateAsap":  {
-                                       "Content":  "Erken Güncelleme Dağıtımını Kapat (IsContinuousInnovationOptedIn)",
-                                       "Description":  "Windows Update ayarındaki \u0027En son güncellemeleri hazır olur olmaz al\u0027 seçeneğini (IsContinuousInnovationOptedIn=0) kapatarak kararlılık odaklı dağıtım sağlar. Geri alınabilir.",
-                                       "Icon":  "🛡",
-                                       "Chip":  "debloat",
-                                       "Tags":  [
-                                                    "Privacy",
-                                                    "System",
-                                                    "24H2",
-                                                    "Reversible"
-                                                ],
-                                       "Risk":  "safe",
-                                       "RiskLevel":  "Safe",
-                                       "RequiresReboot":  false,
-                                       "ImpactLabel":  "Kararlı Windows Update Dağıtımı",
-                                       "TechnicalTarget":  "HKLM\\SOFTWARE\\Microsoft\\WindowsUpdate\\UX\\Settings (IsContinuousInnovationOptedIn=0)",
-                                       "Source":  "MIT Raphire/Win11Debloat Disable_Update_ASAP.reg",
-                                       "Panel":  "0",
-                                       "function":  "Invoke-KaanCrysisTweak",
-                                       "Type":  "Checkbox",
-                                       "Category":  "03__Derin AI, Reklam \u0026 Arayüz",
-                                       "MinBuild":  22621,
-                                       "registry":  [
-                                                        {
-                                                            "Path":  "HKLM:\\SOFTWARE\\Microsoft\\WindowsUpdate\\UX\\Settings",
-                                                            "Name":  "IsContinuousInnovationOptedIn",
-                                                            "Type":  "DWord",
-                                                            "Value":  0,
-                                                            "OriginalValue":  1
-                                                        }
-                                                    ],
-                                       "Order":  "28"
-                                   },
-    "WPFTweaksAtlasFaultTolerantHeap":  {
-                                            "Content":  "Fault Tolerant Heap (FTH) Kapat",
-                                            "Description":  "Uygulama ve oyun çökmeleri sonrası Windows'un otomatik devreye aldığı yavaşlatıcı Fault Tolerant Heap katmanını (FTH\\Enabled=0) kapatır. Geri alınabilir.",
-                                            "Icon":  "⚡",
-                                            "Chip":  "gaming",
-                                            "Tags":  [
-                                                         "Gaming",
-                                                         "Latency",
-                                                         "Performance",
-                                                         "Reversible"
-                                                     ],
-                                            "Risk":  "safe",
-                                            "RiskLevel":  "Safe",
-                                            "RequiresReboot":  true,
-                                            "ImpactLabel":  "Oyun \u0026 Bellek Gecikmesi Azaltma",
-                                            "TechnicalTarget":  "HKLM\\SOFTWARE\\Microsoft\\FTH (Enabled=0)",
-                                            "Source":  "Clean-room AtlasOS v0.6.2",
-                                            "Panel":  "0",
-                                            "function":  "Invoke-KaanCrysisTweak",
-                                            "Type":  "Checkbox",
-                                            "Category":  "01__Donanım \u0026 Oyun Gecikmesi",
-                                            "registry":  [
-                                                             {
-                                                                 "Path":  "HKLM:\\SOFTWARE\\Microsoft\\FTH",
-                                                                 "Name":  "Enabled",
-                                                                 "Type":  "DWord",
-                                                                 "Value":  0,
-                                                                 "OriginalValue":  1
-                                                             }
-                                                         ],
-                                            "Order":  "29"
-                                        },
-    "WPFTweaksAtlasTimerCoalescing":  {
-                                          "Content":  "Zamanlayıcı Birleştirmeyi (Timer Coalescing) Kapat",
-                                          "Description":  "Çekirdek zamanlayıcı birleştirmesini (CoalescingTimerInterval=0) devre dışı bırakarak oyun ve gerçek zamanlı uygulamalarda mikro-gecikmeyi azaltır. Geri alınabilir.",
-                                          "Icon":  "⏱",
-                                          "Chip":  "gaming",
-                                          "Tags":  [
-                                                       "Gaming",
-                                                       "Latency",
-                                                       "Performance",
-                                                       "Reversible"
-                                                   ],
-                                          "Risk":  "safe",
-                                          "RiskLevel":  "Safe",
-                                          "RequiresReboot":  true,
-                                          "ImpactLabel":  "Çekirdek Zamanlayıcı Duyarlılığı",
-                                          "TechnicalTarget":  "HKLM\\...\\Session Manager\\kernel (CoalescingTimerInterval=0)",
-                                          "Source":  "Clean-room AtlasOS v0.6.2",
-                                          "Panel":  "0",
-                                          "function":  "Invoke-KaanCrysisTweak",
-                                          "Type":  "Checkbox",
-                                          "Category":  "01__Donanım \u0026 Oyun Gecikmesi",
-                                          "registry":  [
-                                                           {
-                                                               "Path":  "HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\kernel",
-                                                               "Name":  "CoalescingTimerInterval",
-                                                               "Type":  "DWord",
-                                                               "Value":  0,
-                                                               "OriginalValue":  "\u003cRemoveEntry\u003e"
-                                                           }
-                                                       ],
-                                          "Order":  "30"
-                                      },
-    "WPFTweaksAtlasDisableSleepStudyAndAppArchiving":  {
-                                                           "Content":  "Sleep Study Tanılamasını \u0026 Uygulama Arşivlemeyi Kapat",
-                                                           "Description":  "Arka planda çalışan Sleep Study tanılama kaydını ve kullanılmayan Mağaza uygulamalarının otomatik arşivlenmesini kapatır. Geri alınabilir.",
-                                                           "Icon":  "🧹",
-                                                           "Chip":  "debloat",
-                                                           "Tags":  [
-                                                                        "Debloat",
-                                                                        "Privacy",
-                                                                        "Performance",
-                                                                        "Reversible"
-                                                                    ],
-                                                           "Risk":  "safe",
-                                                           "RiskLevel":  "Safe",
-                                                           "RequiresReboot":  false,
-                                                           "ImpactLabel":  "Arka Plan Tanılama \u0026 Disk Temizliği",
-                                                           "TechnicalTarget":  "Session Manager\\Power (SleepStudyDisabled=1) \u0026 Policies\\Appx (AllowAutomaticAppArchiving=0)",
-                                                           "Source":  "Clean-room AtlasOS v0.6.2",
-                                                           "Panel":  "0",
-                                                           "function":  "Invoke-KaanCrysisTweak",
-                                                           "Type":  "Checkbox",
-                                                           "Category":  "03__Derin AI, Reklam \u0026 Arayüz",
-                                                           "registry":  [
-                                                                            {
-                                                                                "Path":  "HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Power",
-                                                                                "Name":  "SleepStudyDisabled",
-                                                                                "Type":  "DWord",
-                                                                                "Value":  1,
-                                                                                "OriginalValue":  "\u003cRemoveEntry\u003e"
-                                                                            },
-                                                                            {
-                                                                                "Path":  "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\Appx",
-                                                                                "Name":  "AllowAutomaticAppArchiving",
-                                                                                "Type":  "DWord",
-                                                                                "Value":  0,
-                                                                                "OriginalValue":  "\u003cRemoveEntry\u003e"
-                                                                            }
-                                                                        ],
-                                                           "Order":  "31"
-                                                       },
-    "WPFTweaksAtlasHardenRemoteAssistance":  {
-                                                 "Content":  "Uzaktan Yardım (Remote Assistance) Saldırı Yüzeyini Kapat",
-                                                 "Description":  "Windows Uzaktan Yardım davetlerini ve uzaktan tam kontrol yetkisini (fAllowToGetHelp=0, fAllowFullControl=0) kapatır. Geri alınabilir.",
-                                                 "Icon":  "🛡",
-                                                 "Chip":  "hardening",
-                                                 "Tags":  [
-                                                              "Security",
-                                                              "Hardening",
-                                                              "Privacy",
-                                                              "Reversible"
-                                                          ],
-                                                 "Risk":  "safe",
-                                                 "RiskLevel":  "Safe",
-                                                 "RequiresReboot":  false,
-                                                 "ImpactLabel":  "Uzaktan Erişim Sertleştirme",
-                                                 "TechnicalTarget":  "HKLM\\...\\Control\\Remote Assistance (fAllowToGetHelp=0, fAllowFullControl=0)",
-                                                 "Source":  "Clean-room AtlasOS v0.6.2 / HardeningKitty",
-                                                 "Panel":  "1",
-                                                 "function":  "Invoke-KaanCrysisTweak",
-                                                 "Type":  "Checkbox",
-                                                 "Category":  "05__Saldırı Yüzeyi Sertleştirme",
-                                                 "registry":  [
-                                                                  {
-                                                                      "Path":  "HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Remote Assistance",
-                                                                      "Name":  "fAllowToGetHelp",
-                                                                      "Type":  "DWord",
-                                                                      "Value":  0,
-                                                                      "OriginalValue":  1
-                                                                  },
-                                                                  {
-                                                                      "Path":  "HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Remote Assistance",
-                                                                      "Name":  "fAllowFullControl",
-                                                                      "Type":  "DWord",
-                                                                      "Value":  0,
-                                                                      "OriginalValue":  1
-                                                                  }
-                                                              ],
-                                                 "Order":  "32"
-                                             },
-    "WPFTweaksCrapFixerAutoRunHardening":  {
-                                               "Content":  "Otomatik Çalıştırma (AutoRun / AutoPlay) Saldırı Yüzeyini Kapat",
-                                               "Description":  "USB ve çıkarılabilir medyalarda AutoRun/AutoPlay yürütülmesini grup ilkesi (NoDriveTypeAutoRun=255, NoAutorun=1) ile kapatır. Geri alınabilir.",
-                                               "Icon":  "🛡",
-                                               "Chip":  "hardening",
-                                               "Tags":  [
-                                                            "Security",
-                                                            "Hardening",
-                                                            "USB",
-                                                            "Reversible"
-                                                        ],
-                                               "Risk":  "safe",
-                                               "RiskLevel":  "Safe",
-                                               "RequiresReboot":  false,
-                                               "ImpactLabel":  "USB & Medya Sertleştirme",
-                                               "TechnicalTarget":  "HKLM\\...\\Policies\\Explorer (NoDriveTypeAutoRun=255, NoAutorun=1)",
-                                               "Source":  "MIT builtbybel/CrapFixer & HotCakeX/Harden-Windows-Security",
-                                               "Panel":  "1",
-                                               "function":  "Invoke-KaanCrysisTweak",
-                                               "Type":  "Checkbox",
-                                               "Category":  "05__Saldırı Yüzeyi Sertleştirme",
-                                               "registry":  [
-                                                                {
-                                                                    "Path":  "HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\Explorer",
-                                                                    "Name":  "NoDriveTypeAutoRun",
-                                                                    "Type":  "DWord",
-                                                                    "Value":  255,
-                                                                    "OriginalValue":  "\u003cRemoveEntry\u003e"
-                                                                },
-                                                                {
-                                                                    "Path":  "HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\Explorer",
-                                                                    "Name":  "NoAutorun",
-                                                                    "Type":  "DWord",
-                                                                    "Value":  1,
-                                                                    "OriginalValue":  "\u003cRemoveEntry\u003e"
-                                                                }
-                                                            ],
-                                               "Order":  "33"
-                                           },
-    "WPFTweaksCrapFixerEdgeHardening":  {
-                                            "Content":  "Edge Oturum İstemi, Oyun Modu ve Yeni Sekme Gereksizlerini Kapat",
-                                            "Description":  "Microsoft Edge içinde zorunlu hesap istemi, Gamer Mode, MSN varsayılan siteleri, hızlı bağlantılar ve her açılışta veri aktarma diyalogunu kapatır. Geri alınabilir.",
-                                            "Icon":  "🧹",
-                                            "Chip":  "privacy",
-                                            "Tags":  [
-                                                         "Privacy",
-                                                         "Edge",
-                                                         "Debloat",
-                                                         "Reversible"
-                                                     ],
-                                            "Risk":  "safe",
-                                            "RiskLevel":  "Safe",
-                                            "RequiresReboot":  false,
-                                            "ImpactLabel":  "Tarayıcı Sadeleştirme",
-                                            "TechnicalTarget":  "HKLM\\SOFTWARE\\Policies\\Microsoft\\Edge (BrowserSignin, GamerMode, NTP)",
-                                            "Source":  "MIT builtbybel/CrapFixer",
-                                            "Panel":  "0",
-                                            "function":  "Invoke-KaanCrysisTweak",
-                                            "Type":  "Checkbox",
-                                            "Category":  "03__Derin AI, Reklam \u0026 Arayüz",
-                                            "registry":  [
-                                                             {
-                                                                 "Path":  "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Edge",
-                                                                 "Name":  "BrowserSignin",
-                                                                 "Type":  "DWord",
-                                                                 "Value":  0,
-                                                                 "OriginalValue":  "\u003cRemoveEntry\u003e"
-                                                             },
-                                                             {
-                                                                 "Path":  "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Edge",
-                                                                 "Name":  "GamerModeEnabled",
-                                                                 "Type":  "DWord",
-                                                                 "Value":  0,
-                                                                 "OriginalValue":  "\u003cRemoveEntry\u003e"
-                                                             },
-                                                             {
-                                                                 "Path":  "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Edge",
-                                                                 "Name":  "NewTabPageHideDefaultTopSites",
-                                                                 "Type":  "DWord",
-                                                                 "Value":  1,
-                                                                 "OriginalValue":  "\u003cRemoveEntry\u003e"
-                                                             },
-                                                             {
-                                                                 "Path":  "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Edge",
-                                                                 "Name":  "NewTabPageQuickLinksEnabled",
-                                                                 "Type":  "DWord",
-                                                                 "Value":  0,
-                                                                 "OriginalValue":  "\u003cRemoveEntry\u003e"
-                                                             },
-                                                             {
-                                                                 "Path":  "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Edge",
-                                                                 "Name":  "ImportOnEachLaunch",
-                                                                 "Type":  "DWord",
-                                                                 "Value":  0,
-                                                                 "OriginalValue":  "\u003cRemoveEntry\u003e"
-                                                             },
-                                                             {
-                                                                 "Path":  "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Edge",
-                                                                 "Name":  "AddressBarTrendingSuggestEnabled",
-                                                                 "Type":  "DWord",
-                                                                 "Value":  0,
-                                                                 "OriginalValue":  "\u003cRemoveEntry\u003e"
-                                                             },
-                                                             {
-                                                                 "Path":  "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Edge",
-                                                                 "Name":  "ShowPDFDefaultRecommendationsEnabled",
-                                                                 "Type":  "DWord",
-                                                                 "Value":  0,
-                                                                 "OriginalValue":  "\u003cRemoveEntry\u003e"
-                                                             }
-                                                         ],
-                                            "Order":  "34"
-                                        },
-    "WPFTweaksCrapFixerSpeechAndNarratorPrivacy":  {
-                                                       "Content":  "Ekran Okuyucu ve Yazım Kişiselleştirme Bulut İletimini Kapat",
-                                                       "Description":  "Narrator çevrimiçi servislerini ve InputPersonalization bulut öğrenme ilkesini kapatarak yerel gizliliği güçlendirir. Geri alınabilir.",
-                                                       "Icon":  "🔒",
-                                                       "Chip":  "privacy",
-                                                       "Tags":  [
-                                                                    "Privacy",
-                                                                    "Telemetry",
-                                                                    "Reversible"
-                                                                ],
-                                                       "Risk":  "safe",
-                                                       "RiskLevel":  "Safe",
-                                                       "RequiresReboot":  false,
-                                                       "ImpactLabel":  "Gizlilik & Telemetri",
-                                                       "TechnicalTarget":  "HKCU\\...\\Narrator\\NoRoam & HKCU/HKLM\\...\\InputPersonalization",
-                                                       "Source":  "MIT builtbybel/CrapFixer",
-                                                       "Panel":  "0",
-                                                       "function":  "Invoke-KaanCrysisTweak",
-                                                       "Type":  "Checkbox",
-                                                       "Category":  "03__Derin AI, Reklam \u0026 Arayüz",
-                                                       "registry":  [
-                                                                        {
-                                                                            "Path":  "HKCU:\\Software\\Microsoft\\Narrator\\NoRoam",
-                                                                            "Name":  "OnlineServicesEnabled",
-                                                                            "Type":  "DWord",
-                                                                            "Value":  0,
-                                                                            "OriginalValue":  1
-                                                                        },
-                                                                        {
-                                                                            "Path":  "HKCU:\\SOFTWARE\\Policies\\Microsoft\\InputPersonalization",
-                                                                            "Name":  "AllowInputPersonalization",
-                                                                            "Type":  "DWord",
-                                                                            "Value":  0,
-                                                                            "OriginalValue":  "\u003cRemoveEntry\u003e"
-                                                                        },
-                                                                        {
-                                                                            "Path":  "HKLM:\\SOFTWARE\\Policies\\Microsoft\\InputPersonalization",
-                                                                            "Name":  "AllowInputPersonalization",
-                                                                            "Type":  "DWord",
-                                                                            "Value":  0,
-                                                                            "OriginalValue":  "\u003cRemoveEntry\u003e"
-                                                                        }
-                                                                    ],
-                                                       "Order":  "35"
-                                                   },
-    "WPFTweaksWin11StartMorePinsLayout":  {
-                                              "Content":  "Windows 11 Başlat Menüsünde Daha Fazla Sabit Uygulama Düzeni",
-                                              "Description":  "Başlat menüsünde önerilen alan yerine daha fazla sabitlenmiş simge (Start_Layout=1) görünümünü etkinleştirir. Geri alınabilir.",
-                                              "Icon":  "🧩",
-                                              "Chip":  "ui",
-                                              "Tags":  [
-                                                           "UI",
-                                                           "Productivity",
-                                                           "Windows11",
-                                                           "Reversible"
-                                                       ],
-                                              "Risk":  "safe",
-                                              "RiskLevel":  "Safe",
-                                              "RequiresReboot":  false,
-                                              "ImpactLabel":  "Arayüz & Üretkenlik",
-                                              "TechnicalTarget":  "HKCU\\...\\Explorer\\Advanced (Start_Layout=1)",
-                                              "Source":  "MIT builtbybel/CrapFixer & farag2/Sophia-Script-for-Windows",
-                                              "Panel":  "0",
-                                              "function":  "Invoke-KaanCrysisTweak",
-                                              "Type":  "Checkbox",
-                                              "Category":  "03__Derin AI, Reklam \u0026 Arayüz",
-                                              "registry":  [
-                                                               {
-                                                                   "Path":  "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
-                                                                   "Name":  "Start_Layout",
-                                                                   "Type":  "DWord",
-                                                                   "Value":  1,
-                                                                   "OriginalValue":  0
-                                                               }
-                                                           ],
-                                              "Order":  "36"
-                                          },
-    "WPFTweaksDisableOfficeCopilot":  {
-                                         "Content":  "Word, Excel, PowerPoint ve OneNote Copilot Özelliğini Kapat",
-                                         "Description":  "Microsoft Office uygulamalarında (Word, Excel, PowerPoint, OneNote) yerleşik Copilot asistanını kullanıcı düzeyinde devre dışı bırakır; Outlook etkilenmez. Geri alınabilir.",
-                                         "Icon":  "🧹",
-                                         "Chip":  "privacy",
-                                         "Tags":  [
-                                                      "AI",
-                                                      "Office",
-                                                      "Privacy",
-                                                      "Reversible"
-                                                  ],
-                                         "Risk":  "safe",
-                                         "RiskLevel":  "Safe",
-                                         "RequiresReboot":  false,
-                                         "ImpactLabel":  "Office AI Gizliliği",
-                                         "TechnicalTarget":  "HKCU\\Software\\Microsoft\\Office\\16.0\\{Word,Excel,PowerPoint,OneNote}\\Options",
-                                         "Source":  "MIT Raphire/Win11Debloat #1002",
-                                         "Panel":  "0",
-                                         "function":  "Invoke-KaanCrysisTweak",
-                                         "Type":  "Checkbox",
-                                         "Category":  "03__Derin AI, Reklam \u0026 Arayüz",
-                                         "registry":  [
-                                                          {
-                                                              "Path":  "HKCU:\\Software\\Microsoft\\Office\\16.0\\Word\\Options",
-                                                              "Name":  "EnableCopilot",
-                                                              "Type":  "DWord",
-                                                              "Value":  0,
-                                                              "OriginalValue":  "\u003cRemoveEntry\u003e"
-                                                          },
-                                                          {
-                                                              "Path":  "HKCU:\\Software\\Microsoft\\Office\\16.0\\Excel\\Options",
-                                                              "Name":  "EnableCopilot",
-                                                              "Type":  "DWord",
-                                                              "Value":  0,
-                                                              "OriginalValue":  "\u003cRemoveEntry\u003e"
-                                                          },
-                                                          {
-                                                              "Path":  "HKCU:\\Software\\Microsoft\\Office\\16.0\\PowerPoint\\Options",
-                                                              "Name":  "Enable Copilot in Settings",
-                                                              "Type":  "DWord",
-                                                              "Value":  0,
-                                                              "OriginalValue":  "\u003cRemoveEntry\u003e"
-                                                          },
-                                                          {
-                                                              "Path":  "HKCU:\\Software\\Microsoft\\Office\\16.0\\OneNote\\Options\\Copilot",
-                                                              "Name":  "CopilotEnabled",
-                                                              "Type":  "DWord",
-                                                              "Value":  0,
-                                                              "OriginalValue":  "\u003cRemoveEntry\u003e"
-                                                          },
-                                                          {
-                                                              "Path":  "HKCU:\\Software\\Microsoft\\Office\\16.0\\OneNote\\Options\\Copilot",
-                                                              "Name":  "CopilotNotebooksEnabled",
-                                                              "Type":  "DWord",
-                                                              "Value":  0,
-                                                              "OriginalValue":  "\u003cRemoveEntry\u003e"
-                                                          },
-                                                          {
-                                                              "Path":  "HKCU:\\Software\\Microsoft\\Office\\16.0\\OneNote\\Options\\Copilot",
-                                                              "Name":  "CopilotSkittleEnabled",
-                                                              "Type":  "DWord",
-                                                              "Value":  0,
-                                                              "OriginalValue":  "\u003cRemoveEntry\u003e"
-                                                          }
-                                                      ],
-                                         "Order":  "37"
-                                     },
-    "WPFTweaksDisableCloudSearch":  {
-                                        "Content":  "Windows Aramasında Bulut İçeriği (OneDrive / SharePoint) Sonuçlarını Kapat",
-                                        "Description":  "Windows Arama sonuçlarında Microsoft hesabına bağlı bulut kaynaklarını (OneDrive/SharePoint) sorgulamayı kapatır; dosya eşitlemesi etkilenmez. Geri alınabilir.",
-                                        "Icon":  "🔒",
-                                        "Chip":  "privacy",
-                                        "Tags":  [
-                                                     "Search",
-                                                     "Privacy",
-                                                     "Cloud",
-                                                     "Reversible"
-                                                 ],
-                                        "Risk":  "safe",
-                                        "RiskLevel":  "Safe",
-                                        "RequiresReboot":  false,
-                                        "ImpactLabel":  "Arama Gizliliği",
-                                        "TechnicalTarget":  "HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows\\Windows Search (AllowCloudSearch=0)",
-                                        "Source":  "MIT Raphire/Win11Debloat #1001",
-                                        "Panel":  "0",
-                                        "function":  "Invoke-KaanCrysisTweak",
-                                        "Type":  "Checkbox",
-                                        "Category":  "03__Derin AI, Reklam \u0026 Arayüz",
-                                        "registry":  [
-                                                         {
-                                                             "Path":  "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\Windows Search",
-                                                             "Name":  "AllowCloudSearch",
-                                                             "Type":  "DWord",
-                                                             "Value":  0,
-                                                             "OriginalValue":  "\u003cRemoveEntry\u003e"
-                                                         }
-                                                     ],
-                                        "Order":  "38"
-                                    },
-    "WPFTweaksHardenLlmnrMulticast":  {
-                                          "Content":  "LLMNR Çoklu Yayın Ad Çözümleme (Multicast Spoofing) Saldırı Yüzeyini Kapat",
-                                          "Description":  "Yerel ağda LLMNR kimlik bilgisi zehirleme saldırılarına açık olan DNS çoklu yayın çözümlemesini (EnableMulticast=0) grup ilkesiyle kapatır. Geliştirici araçlarını etkilemez; geri alınabilir.",
-                                          "Icon":  "🛡",
-                                          "Chip":  "hardening",
-                                          "Tags":  [
-                                                       "Security",
-                                                       "Hardening",
-                                                       "Network",
-                                                       "Reversible"
-                                                   ],
-                                          "Risk":  "safe",
-                                          "RiskLevel":  "Safe",
-                                          "RequiresReboot":  false,
-                                          "ImpactLabel":  "Ağ Güvenliği Sertleştirme",
-                                          "TechnicalTarget":  "HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows NT\\DNSClient (EnableMulticast=0)",
-                                          "Source":  "MIT HotCakeX/Harden-Windows-Security & CIS Benchmark",
-                                          "Panel":  "1",
-                                          "function":  "Invoke-KaanCrysisTweak",
-                                          "Type":  "Checkbox",
-                                          "Category":  "05__Saldırı Yüzeyi Sertleştirme",
-                                          "registry":  [
-                                                           {
-                                                               "Path":  "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows NT\\DNSClient",
-                                                               "Name":  "EnableMulticast",
-                                                               "Type":  "DWord",
-                                                               "Value":  0,
-                                                               "OriginalValue":  "\u003cRemoveEntry\u003e"
-                                                           }
-                                                       ],
-                                          "Order":  "39"
-                                      }
+  "_meta": {
+    "schema": 2,
+    "newFields": {
+      "Icon": "Ayara ait tek karakter/emoji isareti. Aciklama metninde kullanilir.",
+      "Chip": "Sinif anahtari: hardening | latency | debloat | network | diag | tweak | backup",
+      "Tags": "Ayarin siniflandirma etiketleri. Arama ve filtrelemede kullanilir.",
+      "Risk": "safe | caution | irreversible - onay diyalogunu ve uyari rengini belirler.",
+      "Source": "Ayarin geldigi referans depo ve dogrulama notu.",
+      "Conflicts": "Bilgi amaclidir. Tek-sahip kurali geregi iki girdi ayni registry degerini yazmaz; pester/kaan-config.Tests.ps1 bunu denetler."
+    },
+    "tagVocabulary": [
+      "Kernel",
+      "DPC Tuning",
+      "Latency",
+      "Security",
+      "Tier 1",
+      "Tier 2",
+      "Network",
+      "DNS",
+      "DPI",
+      "Debloat",
+      "AI",
+      "Privacy",
+      "Reversible",
+      "Read-Only",
+      "Reboot",
+      "Irreversible",
+      "Laptop Risk",
+      "Customization",
+      "UI",
+      "GPU",
+      "24H2",
+      "Storage",
+      "System",
+      "Repair",
+      "Backup"
+    ]
+  },
+  "WPFTweaksWin32PrioritySeparation": {
+    "Content": "Win32PrioritySeparation (Ön Plan Zamanlayıcı Önceliği)",
+    "Description": "Ön plan uygulama/oyun kuantum dağılımını 0x26 (38 - Dengeli Oyun, kısa değişken 3x) olarak ayarlar. AtlasOS ve Microsoft belgeleriyle uyumlu, tam geri alınabilir.",
+    "Type": "Checkbox",
+    "function": "Invoke-KaanCrysisTweak",
+    "Chip": "latency",
+    "Risk": "safe",
+    "RiskLevel": "Safe",
+    "RequiresReboot": false,
+    "Reversible": true,
+    "ImpactLabel": "Oyun / Ön Plan Gecikmesi",
+    "TechnicalTarget": "HKLM\\\\SYSTEM\\\\CurrentControlSet\\\\Control\\\\PriorityControl\\\\Win32PrioritySeparation=0x26",
+    "Source": "Atlas-OS/Atlas v0.6.2 (win32-priority-separation.psd1)",
+    "Tags": [
+      "Latency",
+      "Reversible"
+    ],
+    "Order": "1",
+    "Category": "01__Donanım & Oyun Gecikmesi",
+    "Panel": "0"
+  },
+  "WPFMultiplaneOverlay": {
+    "Content": "Multi-Plane Overlay (MPO) Kapatma (Win11 24H2+ Uyumlu)",
+    "Description": "Pencereli/tam ekran oyunlarda titreme, siyah ekran ve mikro takılmayı önlemek için MPO kapatır (24H2+ DisableOverlays=1 + OverlayTestMode=5).",
+    "Type": "Checkbox",
+    "function": "Invoke-KaanCrysisTweak",
+    "Chip": "latency",
+    "Risk": "safe",
+    "RiskLevel": "Safe",
+    "RequiresReboot": true,
+    "Reversible": true,
+    "ImpactLabel": "GPU Akıcılık / Titreme Önleme",
+    "TechnicalTarget": "GraphicsDrivers\\\\DisableOverlays=1 + Dwm\\\\OverlayTestMode=5",
+    "Source": "Atlas-OS / NVIDIA / AMD resmi destek",
+    "Tags": [
+      "Latency",
+      "Reboot",
+      "Reversible"
+    ],
+    "Order": "2",
+    "Category": "01__Donanım & Oyun Gecikmesi",
+    "Panel": "0"
+  },
+  "WPFTweaksEnableMsiMode": {
+    "Content": "MSI Mode (Kesme Önceliği: Undefined)",
+    "Description": "GPU, ağ kartı ve USB denetleyicilerini MSISupported=1 ve DevicePriority=0 (Undefined - sistem varsayılanı) yapar. Değişiklikten önce hem .reg hem .json yedeği alınır; değer hiç yoksa geri alma stanzası 'MSISupported'=- olur. Nadiren bazı anakart/GPU kombinasyonlarında açılış sorunu yapar.",
+    "Icon": "⚡",
+    "Chip": "latency",
+    "Tags": [
+      "Kernel",
+      "DPC Tuning",
+      "Reboot",
+      "Reversible"
+    ],
+    "Risk": "caution",
+    "RiskLevel": "Moderate",
+    "RequiresReboot": true,
+    "ImpactLabel": "Donanım Kesme Önceliği (Yeniden Başlatma)",
+    "TechnicalTarget": "HKLM\\SYSTEM\\CurrentControlSet\\Enum\\PCI\\...\\Interrupt Management\\MessageSignaledInterruptProperties",
+    "Source": "msi-mode-utility - MessageSignaledInterruptProperties yolu ve geri alma .reg deseni",
+    "Panel": "0",
+    "function": "Invoke-KaanCrysisTweak",
+    "Type": "Checkbox",
+    "Category": "01__Donanım & Oyun Gecikmesi",
+    "Order": "3"
+  },
+  "WPFTweaksHagsLowLatency": {
+    "Content": "HAGS Donanım Hızlandırmalı GPU Planlama & DWM İyileştirme",
+    "Description": "Windows donanım hızlandırmalı GPU planlama (HAGS) modunu etkinleştirir ve DWM DirectX kullanıcı tercihlerini düşük gecikme için optimize eder.",
+    "Icon": "🚀",
+    "Chip": "latency",
+    "Tags": [
+      "Kernel",
+      "GPU",
+      "Latency",
+      "Reboot",
+      "Reversible"
+    ],
+    "Risk": "safe",
+    "RiskLevel": "Safe",
+    "RequiresReboot": true,
+    "ImpactLabel": "GPU Zamanlama & Düşük Gecikme",
+    "TechnicalTarget": "HKLM\\...\\GraphicsDrivers (HwSchMode=2) + DirectXUserGlobalSettings",
+    "Source": "Windows Ayarlar > Ekran > Grafik > Donanım hızlandırmalı GPU zamanlaması (HwSchMode 1/2) ve DirectX kullanıcı tercihleri",
+    "Panel": "0",
+    "function": "Invoke-KaanCrysisTweak",
+    "Type": "Checkbox",
+    "Category": "01__Donanım & Oyun Gecikmesi",
+    "registry": [
+      {
+        "Path": "HKLM:\\SYSTEM\\CurrentControlSet\\Control\\GraphicsDrivers",
+        "Name": "HwSchMode",
+        "Type": "DWord",
+        "Value": 2,
+        "OriginalValue": "<RemoveEntry>"
+      }
+    ],
+    "InvokeScript": [
+      "$dxPath = if (Get-Command Resolve-KaanRegistryTarget -ErrorAction SilentlyContinue) { (Resolve-KaanRegistryTarget -Path 'HKCU:\\SOFTWARE\\Microsoft\\DirectX\\UserGpuPreferences').ResolvedPath } else { 'HKCU:\\SOFTWARE\\Microsoft\\DirectX\\UserGpuPreferences' }; $bRoot = if (Get-Command Get-KaanUnifiedBackupRoot -ErrorAction SilentlyContinue) { Get-KaanUnifiedBackupRoot } else { Join-Path $env:LocalAppData 'winutil\\backups' }; $bp = Join-Path $bRoot 'WPFTweaksHagsLowLatency_DirectX.json'; $bd = Split-Path -Parent $bp; if (-not (Test-Path -LiteralPath $bd)) { New-Item -Path $bd -ItemType Directory -Force | Out-Null }; $cur = $null; if (Test-Path -LiteralPath $dxPath) { $cur = (Get-ItemProperty -LiteralPath $dxPath -Name 'DirectXUserGlobalSettings' -ErrorAction SilentlyContinue).DirectXUserGlobalSettings }; if (-not (Test-Path -LiteralPath $bp)) { [pscustomobject]@{ Exists = ($null -ne $cur); Value = [string]$cur } | ConvertTo-Json | Set-Content -LiteralPath $bp -Encoding UTF8 -Force }; $tokens = [System.Collections.Specialized.OrderedDictionary]::new([System.StringComparer]::OrdinalIgnoreCase); foreach ($part in ([string]$cur -split ';')) { $t = $part.Trim(); if ($t -match '^([^=]+)=(.*)$') { $tokens[$Matches[1].Trim()] = $Matches[2].Trim() } }; $tokens['SwapEffectUpgradeEnable'] = '1'; $tokens['VRROptimizeEnable'] = '1'; $newVal = (($tokens.GetEnumerator() | ForEach-Object { \"$($_.Key)=$($_.Value)\" }) -join ';') + ';'; if (-not (Test-Path -LiteralPath $dxPath)) { New-Item -Path $dxPath -Force | Out-Null }; Set-ItemProperty -LiteralPath $dxPath -Name 'DirectXUserGlobalSettings' -Type String -Value $newVal -Force"
+    ],
+    "UndoScript": [
+      "$dxPath = if (Get-Command Resolve-KaanRegistryTarget -ErrorAction SilentlyContinue) { (Resolve-KaanRegistryTarget -Path 'HKCU:\\SOFTWARE\\Microsoft\\DirectX\\UserGpuPreferences').ResolvedPath } else { 'HKCU:\\SOFTWARE\\Microsoft\\DirectX\\UserGpuPreferences' }; $bRoot = if (Get-Command Get-KaanUnifiedBackupRoot -ErrorAction SilentlyContinue) { Get-KaanUnifiedBackupRoot } else { Join-Path $env:LocalAppData 'winutil\\backups' }; $bp = Join-Path $bRoot 'WPFTweaksHagsLowLatency_DirectX.json'; if (-not (Test-Path -LiteralPath $bp)) { $legacyBp = Join-Path $env:LocalAppData 'winutil\\backups\\WPFTweaksHagsLowLatency_DirectX.json'; if (Test-Path -LiteralPath $legacyBp) { $bp = $legacyBp } }; if (Test-Path -LiteralPath $bp) { $saved = Get-Content -LiteralPath $bp -Raw -Encoding UTF8 | ConvertFrom-Json; if ($saved.Exists -and -not [string]::IsNullOrEmpty([string]$saved.Value)) { if (-not (Test-Path -LiteralPath $dxPath)) { New-Item -Path $dxPath -Force | Out-Null }; Set-ItemProperty -LiteralPath $dxPath -Name 'DirectXUserGlobalSettings' -Type String -Value ([string]$saved.Value) -Force } elseif (Test-Path -LiteralPath $dxPath) { Remove-ItemProperty -LiteralPath $dxPath -Name 'DirectXUserGlobalSettings' -ErrorAction SilentlyContinue }; Remove-Item -LiteralPath $bp -Force -ErrorAction SilentlyContinue } elseif (Test-Path -LiteralPath $dxPath) { $cur = (Get-ItemProperty -LiteralPath $dxPath -Name 'DirectXUserGlobalSettings' -ErrorAction SilentlyContinue).DirectXUserGlobalSettings; if (-not [string]::IsNullOrWhiteSpace([string]$cur)) { $kept = @(([string]$cur -split ';') | ForEach-Object { $_.Trim() } | Where-Object { $_ -and $_ -notmatch '^(SwapEffectUpgradeEnable|VRROptimizeEnable)=' }); if ($kept.Count -gt 0) { Set-ItemProperty -LiteralPath $dxPath -Name 'DirectXUserGlobalSettings' -Type String -Value (($kept -join ';') + ';') -Force } else { Remove-ItemProperty -LiteralPath $dxPath -Name 'DirectXUserGlobalSettings' -ErrorAction SilentlyContinue } } }"
+    ],
+    "Order": "4"
+  },
+  "WPFTweaksMmcssGameTuning": {
+    "Content": "MMCSS 'Games' profili: rekabetçi oyun önceliği",
+    "Description": "MMCSS Games profilini SystemResponsiveness=10 (belgeli minimum), Priority=6, Scheduling=High, SFIO=High olarak ayarlar (AtlasOS / Microsoft).",
+    "Icon": "🎯",
+    "Chip": "latency",
+    "Tags": [
+      "Latency",
+      "GPU",
+      "Reversible"
+    ],
+    "Risk": "safe",
+    "RiskLevel": "Safe",
+    "RequiresReboot": false,
+    "ImpactLabel": "Oyun Görev Önceliği (MMCSS)",
+    "TechnicalTarget": "HKLM\\...\\Multimedia\\SystemProfile\\Tasks\\Games",
+    "Source": "MS Learn: Multimedia Class Scheduler Service - Tasks anahtarı değerleri ve varsayılanları",
+    "Panel": "0",
+    "function": "Invoke-KaanCrysisTweak",
+    "Type": "Checkbox",
+    "Category": "01__Donanım & Oyun Gecikmesi",
+    "Order": "5"
+  },
+  "WPFTweaksGameDVR": {
+    "Content": "Xbox Game Bar arka plan kaydını (GameDVR) kapat",
+    "Description": "GameDVR arka plan kaydını kapatır: GameDVR_Enabled=0, AppCaptureEnabled=0 (ikisi birlikte gerekir), ses ve imleç yakalama kapalı, AllowGameDVR ilkesi 0. Windows Oyun Modu bu ayarın parçası değildir; o 'Windows Oyun Modu (Game Mode)' anahtarındadır.",
+    "Icon": "🎮",
+    "Chip": "latency",
+    "Tags": [
+      "Latency",
+      "Reversible"
+    ],
+    "Risk": "safe",
+    "RiskLevel": "Safe",
+    "RequiresReboot": false,
+    "ImpactLabel": "Oyun Kayıt Yükü Azaltma",
+    "TechnicalTarget": "HKCU\\System\\GameConfigStore + GameDVR + HKLM\\Policies\\...\\GameDVR",
+    "Source": "PC-Tuning README - GameDVR_Enabled ve AppCaptureEnabled birlikte gerekir",
+    "Panel": "0",
+    "function": "Invoke-KaanCrysisTweak",
+    "Type": "Checkbox",
+    "Category": "01__Donanım & Oyun Gecikmesi",
+    "registry": [
+      {
+        "Path": "HKCU:\\System\\GameConfigStore",
+        "Name": "GameDVR_Enabled",
+        "Type": "DWord",
+        "Value": 0,
+        "OriginalValue": 1
+      },
+      {
+        "Path": "HKCU:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\GameDVR",
+        "Name": "AppCaptureEnabled",
+        "Type": "DWord",
+        "Value": 0,
+        "OriginalValue": 1
+      },
+      {
+        "Path": "HKCU:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\GameDVR",
+        "Name": "AudioCaptureEnabled",
+        "Type": "DWord",
+        "Value": 0,
+        "OriginalValue": 1
+      },
+      {
+        "Path": "HKCU:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\GameDVR",
+        "Name": "CursorCaptureEnabled",
+        "Type": "DWord",
+        "Value": 0,
+        "OriginalValue": 1
+      },
+      {
+        "Path": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\GameDVR",
+        "Name": "AllowGameDVR",
+        "Type": "DWord",
+        "Value": 0,
+        "_OriginalValueNote": "Grup ilkesi yolu; varsayilanda ilke YOKTUR. 1 yazmak GameDVR'i ilkeyle zorla acik birakirdi.",
+        "OriginalValue": "<RemoveEntry>"
+      }
+    ],
+    "Order": "6"
+  },
+  "WPFTweaksDisableCpuParking": {
+    "Content": "CPU core parking kapalı + EPP 0",
+    "Description": "CPU çekirdek park etme ve güç kısıtlamasını kapatır. Akıllı Dizüstü Koruması: Pilde otomatik korunur, yalnızca AC (fiş) profiline uygulanır; P-Core/E-Core & X3D topolojisini algılar.",
+    "Icon": "🧊",
+    "Chip": "latency",
+    "Tags": [
+      "Kernel",
+      "Latency",
+      "Laptop Risk",
+      "Reversible"
+    ],
+    "Risk": "caution",
+    "RiskLevel": "Moderate",
+    "RequiresReboot": false,
+    "ImpactLabel": "CPU Güç & Sıcaklık (Masaüstü Önerilir)",
+    "TechnicalTarget": "powercfg CPMINCORES=100 PERFEPP=0",
+    "Source": "cpu-parking-disabler - .pow yedeği + 'powercfg -import' SONRASI '-setactive' zorunlu",
+    "Panel": "0",
+    "function": "Invoke-KaanCrysisTweak",
+    "Type": "Checkbox",
+    "Category": "01__Donanım & Oyun Gecikmesi",
+    "Order": "7"
+  },
+  "WPFTweaksOptimizeTimerBcd": {
+    "Content": "Global Timer Resolution istekleri (GlobalTimerResolutionRequests)",
+    "Description": "GlobalTimerResolutionRequests=1 uygular: bir sürecin istediği zamanlayıcı çözünürlüğü (ör. oyunun 0.5 ms isteği) sistem geneline uygulanır; ayarın kendisi çözünürlük istemez. DİKKAT: bu kernel değeri YALNIZ Windows 11 ve Server 2022+ üzerinde vardır; Win10'da atlanır. Ayrıca BCD'de useplatformclock (HPET zorlaması) tanımlıysa silinir. Önceki değerler geri alma kaydına yazılır.",
+    "Icon": "⏱",
+    "Chip": "latency",
+    "Tags": [
+      "Kernel",
+      "Latency",
+      "Reboot",
+      "Reversible"
+    ],
+    "Risk": "caution",
+    "RiskLevel": "Moderate",
+    "RequiresReboot": true,
+    "ImpactLabel": "Zamanlayıcı Çözünürlüğü (Yeniden Başlatma)",
+    "TechnicalTarget": "HKLM\\SYSTEM\\...\\Kernel (GlobalTimerResolutionRequests) + BCD",
+    "Source": "PC-Tuning docs/research.md - IDA + kernel karşılaştırmasıyla Win10'da sembolün YOK olduğu kanıtlandı",
+    "Panel": "0",
+    "function": "Invoke-KaanCrysisTweak",
+    "Type": "Checkbox",
+    "Category": "01__Donanım & Oyun Gecikmesi",
+    "MinBuild": 22621,
+    "Order": "8"
+  },
+  "WPFTweaksDisableFastStartup": {
+    "Content": "Hızlı Başlatmayı Kapat (Temiz Çekirdek Açılışı & SSD Sağlığı)",
+    "Description": "Windows Karma Uyku (Hiberboot) özelliğini kapatır. Her açılışta temiz çekirdek ve sürücü yüklenmesini sağlar, SSD NAND aşınmasını ve sürücü kilitlenmelerini engeller.",
+    "Icon": "⚡",
+    "Chip": "latency",
+    "Tags": [
+      "Kernel",
+      "Storage",
+      "Reboot",
+      "Reversible"
+    ],
+    "Risk": "safe",
+    "RiskLevel": "Safe",
+    "RequiresReboot": true,
+    "ImpactLabel": "Temiz Önyükleme (Hiberboot)",
+    "TechnicalTarget": "HKLM\\...\\Session Manager\\Power (HiberbootEnabled=0)",
+    "Source": "Win11Debloat Disable_Fast_Startup.reg",
+    "Panel": "0",
+    "function": "Invoke-KaanCrysisTweak",
+    "Type": "Checkbox",
+    "Category": "01__Donanım & Oyun Gecikmesi",
+    "registry": [
+      {
+        "Path": "HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Power",
+        "Name": "HiberbootEnabled",
+        "Type": "DWord",
+        "Value": 0,
+        "OriginalValue": 1
+      }
+    ],
+    "Order": "9"
+  },
+  "WPFTweaksDeepAiDisable": {
+    "Content": "Derin De-AI (Copilot, Recall, Click to Do, Paint/Notepad/Edge/Ayarlar AI)",
+    "Description": "Windows Recall, Copilot, Click to Do, Paint/Notepad/Edge/Office/Chrome AI politikalarını tek noktadan ve geri alınabilir şekilde kapatır (zoicware/RemoveWindowsAI).",
+    "Icon": "🧠",
+    "Chip": "debloat",
+    "Tags": [
+      "AI",
+      "Privacy",
+      "Debloat",
+      "Reversible"
+    ],
+    "Risk": "safe",
+    "RiskLevel": "Safe",
+    "RequiresReboot": false,
+    "ImpactLabel": "2026 Derin AI Gizlilik Sertleştirme",
+    "TechnicalTarget": "Policies\\WindowsAI + Photos + SnippingTool + GameBar + AI Tasks",
+    "Source": "MIT zoicware/RemoveWindowsAI (Set-KaanDeepAiFeatureState)",
+    "Panel": "1",
+    "function": "Invoke-KaanCrysisTweak",
+    "Type": "Checkbox",
+    "Category": "02__Derin AI, Telemetri & Win11 Temizliği",
+    "MinBuild": 22621,
+    "Order": "1"
+  },
+  "WPFTweaksOfgbAds": {
+    "Content": "Win11 reklam ve öneri temizliği (OFGB tam seti)",
+    "Description": "OFGB reklam/öneri temizliği, Başlat menüsü hesap/Bing/CloudSearch önerileri ve Store önerilerini tek merkezden kapatır (OFGB + Win11Debloat).",
+    "Icon": "🧽",
+    "Chip": "debloat",
+    "Tags": [
+      "Debloat",
+      "Privacy",
+      "Reversible"
+    ],
+    "Risk": "safe",
+    "RiskLevel": "Safe",
+    "RequiresReboot": false,
+    "ImpactLabel": "Reklam & Öneri Temizliği (14 Ayar)",
+    "TechnicalTarget": "OFGB Registry Seti (Explorer, CloudContent, AdvertisingInfo, Search)",
+    "Source": "OFGB MainWindow.xaml.cs - 13 kullanıcı + 1 yönetici değeri (DisableSearchBoxSuggestions TERS mantıklı: 1 = kapalı)",
+    "Panel": "1",
+    "function": "Invoke-KaanCrysisTweak",
+    "Type": "Checkbox",
+    "Category": "02__Derin AI, Telemetri & Win11 Temizliği",
+    "MinBuild": 22000,
+    "Order": "2"
+  },
+  "WPFTweaksClassicContextMenu": {
+    "Content": "Windows 11 Klasik Sağ Tık Menüsü & Yönetici PS",
+    "Description": "Windows 11'in 'Daha fazla seçenek göster' menüsünü atlayarak tam klasik sağ tık menüsünü açar ve klasör arka planına (boş alana sağ tık) UAC onaylı 'Yonetici PowerShell ile Buradan Ac' kısayolu ekler. Komut satırında klasör yolu yoktur; adında ' geçen klasörler komut çalıştıramaz.",
+    "Icon": "🖱️",
+    "Chip": "tweak",
+    "Tags": [
+      "Customization",
+      "UI",
+      "Reversible"
+    ],
+    "Risk": "safe",
+    "RiskLevel": "Safe",
+    "RequiresReboot": false,
+    "ImpactLabel": "Arayüz Kullanılabilirliği",
+    "TechnicalTarget": "HKCU\\Software\\Classes\\CLSID\\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}",
+    "Source": "KaanUtil Set-KaanContextMenuTools (CLSID InprocServer32 geçersiz kılması); Explorer yeniden başlatılınca etkinleşir.",
+    "Panel": "1",
+    "function": "Invoke-KaanCrysisTweak",
+    "Type": "Checkbox",
+    "Category": "02__Derin AI, Telemetri & Win11 Temizliği",
+    "MinBuild": 22000,
+    "Order": "3"
+  },
+  "WPFTweaksDisableExplorerPreload": {
+    "Content": "Dosya Gezgini Arka Plan Önyüklemesini Kapat (25H2+)",
+    "Description": "Windows 11 25H2 ile gelen Dosya Gezgini arka plan önyüklemesini (ShouldPrelaunchFileExplorer=0) devre dışı bırakır; boşta RAM ve açılış yükünü azaltır. Geri alınabilir.",
+    "Icon": "⚡",
+    "Chip": "debloat",
+    "Tags": [
+      "Performance",
+      "Debloat",
+      "24H2",
+      "Reversible"
+    ],
+    "Risk": "safe",
+    "RiskLevel": "Safe",
+    "RequiresReboot": false,
+    "ImpactLabel": "RAM & Gezgin Açılış Optimizasyonu",
+    "TechnicalTarget": "HKCU\\...\\Explorer\\Advanced (ShouldPrelaunchFileExplorer=0)",
+    "Source": "MIT Raphire/Win11Debloat Disable_Explorer_Preloading.reg",
+    "Panel": "1",
+    "function": "Invoke-KaanCrysisTweak",
+    "Type": "Checkbox",
+    "Category": "02__Derin AI, Telemetri & Win11 Temizliği",
+    "MinBuild": 26100,
+    "registry": [
+      {
+        "Path": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+        "Name": "ShouldPrelaunchFileExplorer",
+        "Type": "DWord",
+        "Value": 0,
+        "OriginalValue": "<RemoveEntry>"
+      }
+    ],
+    "Order": "4"
+  },
+  "WPFTweaksDisableStartWebView2AndPhoneLink": {
+    "Content": "Başlat Menüsü WebView2 & Telefon Bağlantısı Panelini Kapat",
+    "Description": "Başlat menüsündeki Telefon Bağlantısı (Phone Link) yardımcı panelini Microsoft belgeli ilke ile kapatır (kırılgan FeatureManagement ID içermez).",
+    "Icon": "🧹",
+    "Chip": "debloat",
+    "Tags": [
+      "Debloat",
+      "Privacy",
+      "UI",
+      "Reversible"
+    ],
+    "Risk": "safe",
+    "RiskLevel": "Safe",
+    "RequiresReboot": false,
+    "ImpactLabel": "Başlat Menüsü Sadeleştirme & Gizlilik",
+    "TechnicalTarget": "Start\\\\Companions\\\\Microsoft.YourPhone_8wekyb3d8bbwe (belgeli)",
+    "Source": "MIT Raphire/Win11Debloat Disable_Start_WebView2.reg & Disable_Phone_Link_In_Start.reg",
+    "Panel": "1",
+    "function": "Invoke-KaanCrysisTweak",
+    "Type": "Checkbox",
+    "Category": "02__Derin AI, Telemetri & Win11 Temizliği",
+    "MinBuild": 22621,
+    "registry": [
+      {
+        "Path": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Start\\Companions\\Microsoft.YourPhone_8wekyb3d8bbwe",
+        "Name": "IsEnabled",
+        "Type": "DWord",
+        "Value": 0,
+        "OriginalValue": "<RemoveEntry>"
+      }
+    ],
+    "Order": "5"
+  },
+  "WPFTweaksDisableStartupDelayAndCoInstallers": {
+    "Content": "Açılış Gecikmesini & Aygıt Co-Installer Ek Yazılımlarını Kapat",
+    "Description": "Windows oturum açılışındaki yapay başlangıç beklemesini (Startupdelayinmsec=0, WaitForIdleState=0) kaldırır ve sürücü kurulumlarında üretici co-installer paketlerinin çalışmasını (DisableCoInstallers=1) engeller. Geri alınabilir.",
+    "Icon": "🚀",
+    "Chip": "latency",
+    "Tags": [
+      "Latency",
+      "Debloat",
+      "System",
+      "Reversible"
+    ],
+    "Risk": "safe",
+    "RiskLevel": "Safe",
+    "RequiresReboot": false,
+    "ImpactLabel": "Hızlı Oturum Açılışı & Temiz Sürücü Kurulumu",
+    "TechnicalTarget": "Explorer\\Serialize + Device Installer (DisableCoInstallers)",
+    "Source": "MIT Raphire/Win11Debloat Disable_Startup_Delay.reg & Disable_Device_Auto_App_Download.reg",
+    "Panel": "0",
+    "function": "Invoke-KaanCrysisTweak",
+    "Type": "Checkbox",
+    "Category": "01__Donanım & Oyun Gecikmesi",
+    "registry": [
+      {
+        "Path": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Serialize",
+        "Name": "Startupdelayinmsec",
+        "Type": "DWord",
+        "Value": 0,
+        "OriginalValue": "<RemoveEntry>"
+      },
+      {
+        "Path": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Serialize",
+        "Name": "WaitForIdleState",
+        "Type": "DWord",
+        "Value": 0,
+        "OriginalValue": "<RemoveEntry>"
+      },
+      {
+        "Path": "HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Device Installer",
+        "Name": "DisableCoInstallers",
+        "Type": "DWord",
+        "Value": 1,
+        "OriginalValue": "<RemoveEntry>"
+      }
+    ],
+    "Order": "10"
+  },
+  "WPFTweaksDisableUpdateAsap": {
+    "Content": "Erken Güncelleme Dağıtımını Kapat (IsContinuousInnovationOptedIn)",
+    "Description": "Windows Update ayarındaki 'En son güncellemeleri hazır olur olmaz al' seçeneğini (IsContinuousInnovationOptedIn=0) kapatarak kararlılık odaklı dağıtım sağlar. Geri alınabilir.",
+    "Icon": "🛡",
+    "Chip": "debloat",
+    "Tags": [
+      "Privacy",
+      "System",
+      "24H2",
+      "Reversible"
+    ],
+    "Risk": "safe",
+    "RiskLevel": "Safe",
+    "RequiresReboot": false,
+    "ImpactLabel": "Kararlı Windows Update Dağıtımı",
+    "TechnicalTarget": "HKLM\\SOFTWARE\\Microsoft\\WindowsUpdate\\UX\\Settings (IsContinuousInnovationOptedIn=0)",
+    "Source": "MIT Raphire/Win11Debloat Disable_Update_ASAP.reg",
+    "Panel": "1",
+    "function": "Invoke-KaanCrysisTweak",
+    "Type": "Checkbox",
+    "Category": "02__Derin AI, Telemetri & Win11 Temizliği",
+    "MinBuild": 22621,
+    "registry": [
+      {
+        "Path": "HKLM:\\SOFTWARE\\Microsoft\\WindowsUpdate\\UX\\Settings",
+        "Name": "IsContinuousInnovationOptedIn",
+        "Type": "DWord",
+        "Value": 0,
+        "OriginalValue": 1
+      }
+    ],
+    "Order": "6"
+  },
+  "WPFTweaksAtlasFaultTolerantHeap": {
+    "Content": "Fault Tolerant Heap (FTH) Kapat",
+    "Description": "Uygulama ve oyun çökmeleri sonrası Windows'un otomatik devreye aldığı yavaşlatıcı Fault Tolerant Heap katmanını (FTH\\Enabled=0) kapatır. Geri alınabilir.",
+    "Icon": "⚡",
+    "Chip": "gaming",
+    "Tags": [
+      "Gaming",
+      "Latency",
+      "Performance",
+      "Reversible"
+    ],
+    "Risk": "safe",
+    "RiskLevel": "Safe",
+    "RequiresReboot": true,
+    "ImpactLabel": "Oyun & Bellek Gecikmesi Azaltma",
+    "TechnicalTarget": "HKLM\\SOFTWARE\\Microsoft\\FTH (Enabled=0)",
+    "Source": "Clean-room AtlasOS v0.6.2",
+    "Panel": "0",
+    "function": "Invoke-KaanCrysisTweak",
+    "Type": "Checkbox",
+    "Category": "01__Donanım & Oyun Gecikmesi",
+    "registry": [
+      {
+        "Path": "HKLM:\\SOFTWARE\\Microsoft\\FTH",
+        "Name": "Enabled",
+        "Type": "DWord",
+        "Value": 0,
+        "OriginalValue": 1
+      }
+    ],
+    "Order": "11"
+  },
+  "WPFTweaksAtlasTimerCoalescing": {
+    "Content": "Zamanlayıcı Birleştirmeyi (Timer Coalescing) Kapat",
+    "Description": "Çekirdek zamanlayıcı birleştirmesini (CoalescingTimerInterval=0) devre dışı bırakarak oyun ve gerçek zamanlı uygulamalarda mikro-gecikmeyi azaltır. Geri alınabilir.",
+    "Icon": "⏱",
+    "Chip": "gaming",
+    "Tags": [
+      "Gaming",
+      "Latency",
+      "Performance",
+      "Reversible"
+    ],
+    "Risk": "safe",
+    "RiskLevel": "Safe",
+    "RequiresReboot": true,
+    "ImpactLabel": "Çekirdek Zamanlayıcı Duyarlılığı",
+    "TechnicalTarget": "HKLM\\...\\Session Manager\\kernel (CoalescingTimerInterval=0)",
+    "Source": "Clean-room AtlasOS v0.6.2",
+    "Panel": "0",
+    "function": "Invoke-KaanCrysisTweak",
+    "Type": "Checkbox",
+    "Category": "01__Donanım & Oyun Gecikmesi",
+    "registry": [
+      {
+        "Path": "HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\kernel",
+        "Name": "CoalescingTimerInterval",
+        "Type": "DWord",
+        "Value": 0,
+        "OriginalValue": "<RemoveEntry>"
+      }
+    ],
+    "Order": "12"
+  },
+  "WPFTweaksAtlasDisableSleepStudyAndAppArchiving": {
+    "Content": "Sleep Study Tanılamasını & Uygulama Arşivlemeyi Kapat",
+    "Description": "Arka planda çalışan Sleep Study tanılama kaydını ve kullanılmayan Mağaza uygulamalarının otomatik arşivlenmesini kapatır. Geri alınabilir.",
+    "Icon": "🧹",
+    "Chip": "debloat",
+    "Tags": [
+      "Debloat",
+      "Privacy",
+      "Performance",
+      "Reversible"
+    ],
+    "Risk": "safe",
+    "RiskLevel": "Safe",
+    "RequiresReboot": false,
+    "ImpactLabel": "Arka Plan Tanılama & Disk Temizliği",
+    "TechnicalTarget": "Session Manager\\Power (SleepStudyDisabled=1) & Policies\\Appx (AllowAutomaticAppArchiving=0)",
+    "Source": "Clean-room AtlasOS v0.6.2",
+    "Panel": "1",
+    "function": "Invoke-KaanCrysisTweak",
+    "Type": "Checkbox",
+    "Category": "02__Derin AI, Telemetri & Win11 Temizliği",
+    "registry": [
+      {
+        "Path": "HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Power",
+        "Name": "SleepStudyDisabled",
+        "Type": "DWord",
+        "Value": 1,
+        "OriginalValue": "<RemoveEntry>"
+      },
+      {
+        "Path": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\Appx",
+        "Name": "AllowAutomaticAppArchiving",
+        "Type": "DWord",
+        "Value": 0,
+        "OriginalValue": "<RemoveEntry>"
+      }
+    ],
+    "Order": "7"
+  },
+  "WPFTweaksCrapFixerSpeechAndNarratorPrivacy": {
+    "Content": "Ekran Okuyucu ve Yazım Kişiselleştirme Bulut İletimini Kapat",
+    "Description": "Narrator çevrimiçi servislerini ve InputPersonalization bulut öğrenme ilkesini kapatarak yerel gizliliği güçlendirir. Geri alınabilir.",
+    "Icon": "🔒",
+    "Chip": "privacy",
+    "Tags": [
+      "Privacy",
+      "Telemetry",
+      "Reversible"
+    ],
+    "Risk": "safe",
+    "RiskLevel": "Safe",
+    "RequiresReboot": false,
+    "ImpactLabel": "Gizlilik & Telemetri",
+    "TechnicalTarget": "HKCU\\...\\Narrator\\NoRoam & HKCU/HKLM\\...\\InputPersonalization",
+    "Source": "MIT builtbybel/CrapFixer",
+    "Panel": "1",
+    "function": "Invoke-KaanCrysisTweak",
+    "Type": "Checkbox",
+    "Category": "02__Derin AI, Telemetri & Win11 Temizliği",
+    "registry": [
+      {
+        "Path": "HKCU:\\Software\\Microsoft\\Narrator\\NoRoam",
+        "Name": "OnlineServicesEnabled",
+        "Type": "DWord",
+        "Value": 0,
+        "OriginalValue": 1
+      },
+      {
+        "Path": "HKCU:\\SOFTWARE\\Policies\\Microsoft\\InputPersonalization",
+        "Name": "AllowInputPersonalization",
+        "Type": "DWord",
+        "Value": 0,
+        "OriginalValue": "<RemoveEntry>"
+      },
+      {
+        "Path": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\InputPersonalization",
+        "Name": "AllowInputPersonalization",
+        "Type": "DWord",
+        "Value": 0,
+        "OriginalValue": "<RemoveEntry>"
+      }
+    ],
+    "Order": "8"
+  },
+  "WPFTweaksWin11StartMorePinsLayout": {
+    "Content": "Windows 11 Başlat Menüsünde Daha Fazla Sabit Uygulama Düzeni",
+    "Description": "Başlat menüsünde önerilen alan yerine daha fazla sabitlenmiş simge (Start_Layout=1) görünümünü etkinleştirir. Geri alınabilir.",
+    "Icon": "🧩",
+    "Chip": "ui",
+    "Tags": [
+      "UI",
+      "Productivity",
+      "Windows11",
+      "Reversible"
+    ],
+    "Risk": "safe",
+    "RiskLevel": "Safe",
+    "RequiresReboot": false,
+    "ImpactLabel": "Arayüz & Üretkenlik",
+    "TechnicalTarget": "HKCU\\...\\Explorer\\Advanced (Start_Layout=1)",
+    "Source": "MIT builtbybel/CrapFixer & farag2/Sophia-Script-for-Windows",
+    "Panel": "1",
+    "function": "Invoke-KaanCrysisTweak",
+    "Type": "Checkbox",
+    "Category": "02__Derin AI, Telemetri & Win11 Temizliği",
+    "registry": [
+      {
+        "Path": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+        "Name": "Start_Layout",
+        "Type": "DWord",
+        "Value": 1,
+        "OriginalValue": 0
+      }
+    ],
+    "Order": "9"
+  },
+  "WPFTweaksIrqAffinity": {
+    "Content": "GPU / NIC IRQ Kesme Benzeşimi (İsteğe Bağlı İleri Ayar)",
+    "Description": "DİKKAT: GPU ve birincil ağ kartı kesmelerini (IRQ) Çekirdek 0 dışındaki güvenli çekirdeklere sabitler. 4+ çekirdek gerekir; hiçbir hazır profile eklenmez, tam geri alınabilir.",
+    "Type": "Checkbox",
+    "function": "Invoke-KaanCrysisTweak",
+    "Chip": "latency",
+    "Risk": "caution",
+    "RiskLevel": "Caution",
+    "RequiresReboot": true,
+    "Reversible": true,
+    "ImpactLabel": "IRQ / DPC Gecikmesi (İleri)",
+    "TechnicalTarget": "PCI\\\\*\\\\Interrupt Management\\\\Affinity Policy",
+    "Source": "BoringBoredom / GamingPCSetup",
+    "Tags": [
+      "Latency",
+      "Reboot",
+      "Reversible"
+    ],
+    "Order": "13",
+    "Category": "01__Donanım & Oyun Gecikmesi",
+    "Panel": "0"
+  }
 }

@@ -1,0 +1,105 @@
+﻿{
+    "_meta": {
+        "schema": 1,
+        "engine": "bol-van/zapret winws.exe + Flowseal/zapret-discord-youtube",
+        "version": "v72.13",
+        "validation": "Tum argumanlar bol-van/zapret winws.exe secenek sozlesmesine karsi dogrulanir. TLS 1.3 fake/multisplit/multidisorder ve QUIC stratejileri Turkiye ISS omurgasi icin uyarlanmistir."
+    },
+    "Service": {
+        "name": "ZapretDPI_KaanSuite",
+        "displayName": "KaanUtil - Zapret DPI (winws)",
+        "description": "Zapret winws.exe ile DPI sansur asma servisi. KaanUtil tarafindan yonetilir.",
+        "installDir": "C:\\ProgramData\\KaanToolbox\\Zapret",
+        "conflictingServices": [
+            "ZapretDPI",
+            "winws",
+            "winws1",
+            "winws2",
+            "GoodbyeDPI_KaanSuite",
+            "GoodbyeDPI",
+            "WinDivert",
+            "WinDivert14"
+        ],
+        "release": {
+            "version": "v72.13",
+            "zipUrl": "https://github.com/bol-van/zapret/releases/download/v72.13/zapret-v72.13.zip",
+            "checksumUrl": "https://github.com/bol-van/zapret/releases/download/v72.13/sha256sum.txt",
+            "winBundleBaseUrl": "https://raw.githubusercontent.com/bol-van/zapret-win-bundle/master/zapret-winws/",
+            "exeRelativePath": "binaries\\windows-x86_64\\winws.exe",
+            "requiredFiles": [
+                "winws.exe",
+                "WinDivert.dll",
+                "WinDivert64.sys",
+                "cygwin1.dll"
+            ]
+        }
+    },
+    "Profiles": {
+        "TurkiyeGenel": {
+            "priority": 1,
+            "name": "Türkiye Genel (Önerilen — multisplit + QUIC)",
+            "isp": [
+                "*"
+            ],
+            "args": "--wf-tcp=80,443 --wf-udp=443 --filter-tcp=80 --dpi-desync=fake,multisplit --dpi-desync-autottl=2 --dpi-desync-fooling=md5sig --new --filter-tcp=443 --dpi-desync=fake,multisplit --dpi-desync-split-pos=1,midsld --dpi-desync-repeats=6 --dpi-desync-fooling=badseq,md5sig --new --filter-udp=443 --dpi-desync=fake --dpi-desync-repeats=6",
+            "verified": "official-strategy"
+        },
+        "TurkTelekom": {
+            "priority": 2,
+            "name": "Türk Telekom / TTNET (TTL=3 multidisorder)",
+            "isp": [
+                "Turk Telekom",
+                "TTNET",
+                "TT",
+                "Millenicom"
+            ],
+            "args": "--wf-tcp=80,443 --wf-udp=443 --filter-tcp=80 --dpi-desync=multisplit --dpi-desync-split-pos=method+2 --new --filter-tcp=443 --dpi-desync=fake,multidisorder --dpi-desync-split-pos=1,midsld --dpi-desync-ttl=3 --dpi-desync-fooling=badseq --new --filter-udp=443 --dpi-desync=fake --dpi-desync-repeats=6",
+            "verified": "official-strategy"
+        },
+        "Superonline": {
+            "priority": 3,
+            "name": "Superonline (TTL'siz multidisorder)",
+            "isp": [
+                "Superonline",
+                "Turkcell",
+                "Tellcom"
+            ],
+            "args": "--wf-tcp=80,443 --wf-udp=443 --filter-tcp=80 --dpi-desync=multisplit --dpi-desync-split-pos=method+2 --new --filter-tcp=443 --dpi-desync=fake,multidisorder --dpi-desync-split-pos=midsld --dpi-desync-repeats=8 --dpi-desync-fooling=badseq,md5sig --new --filter-udp=443 --dpi-desync=fake --dpi-desync-repeats=8",
+            "verified": "official-strategy"
+        },
+        "Aggressive": {
+            "priority": 4,
+            "name": "Agresif (Son Çare — fake TLS + 11 tekrar)",
+            "isp": [
+                "*"
+            ],
+            "args": "--wf-tcp=80,443 --wf-udp=443 --filter-tcp=80 --dpi-desync=fake,fakedsplit --dpi-desync-autottl=2 --dpi-desync-fooling=badseq,md5sig --new --filter-tcp=443 --dpi-desync=fake,multidisorder --dpi-desync-split-pos=1,midsld --dpi-desync-repeats=11 --dpi-desync-fooling=badseq,md5sig --dpi-desync-fake-tls-mod=rnd,dupsid,sni=www.google.com --new --filter-udp=443 --dpi-desync=fake --dpi-desync-repeats=11",
+            "verified": "official-strategy"
+        }
+    },
+    "Hostlist": {
+        "enabled": false,
+        "domains": [
+            "discord.com",
+            "discord.gg",
+            "gateway.discord.gg",
+            "discordapp.com",
+            "discordapp.net",
+            "cdn.discordapp.com",
+            "media.discordapp.net",
+            "images-ext-1.discordapp.net",
+            "discord.media",
+            "roblox.com",
+            "www.roblox.com",
+            "rbxcdn.com",
+            "setup.rbxcdn.com",
+            "api.roblox.com",
+            "apis.roblox.com",
+            "pastebin.com",
+            "archive.org",
+            "wattpad.com",
+            "proton.me",
+            "protonmail.com"
+        ]
+    }
+}

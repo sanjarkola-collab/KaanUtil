@@ -261,12 +261,9 @@ Describe '2026 Win11Debloat & Chrome AI declarative tweaks in config/kaantweaks.
     }
 
     It 'defines <Key> with reversible registry entries and Invoke-KaanCrysisTweak wiring' -TestCases @(
-        @{ Key = 'WPFTweaksChromeAiFeatures'; MinReg = 16 },
-        @{ Key = 'WPFTweaksDisableEdgeStartupBoost'; MinReg = 2 },
         @{ Key = 'WPFTweaksHagsLowLatency'; MinReg = 1 },
-        @{ Key = 'WPFTweaksPreventBitLockerAutoEncryption'; MinReg = 1 },
         @{ Key = 'WPFTweaksDisableExplorerPreload'; MinReg = 1 },
-        @{ Key = 'WPFTweaksDisableStartWebView2AndPhoneLink'; MinReg = 2 },
+        @{ Key = 'WPFTweaksDisableStartWebView2AndPhoneLink'; MinReg = 1 },
         @{ Key = 'WPFTweaksDisableStartupDelayAndCoInstallers'; MinReg = 3 },
         @{ Key = 'WPFTweaksDisableUpdateAsap'; MinReg = 1 }
     ) {

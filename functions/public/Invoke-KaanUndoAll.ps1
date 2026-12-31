@@ -48,10 +48,8 @@
     Write-Host "  2. Paketle uygulanan altı ASR kuralı ve LSA koruması (durum kaydı varsa)" -ForegroundColor White
     Write-Host "  3. GoodbyeDPI servisi" -ForegroundColor White
     Write-Host "  4. DNS, DoH ve tarayıcı ilkeleri (durum kaydı varsa)" -ForegroundColor White
-    Write-Host "  5. Canary tuzakları ve dosya sistemi denetimi" -ForegroundColor White
-    Write-Host "  6. Zamanlayıcı / BCD ayarları (KaanUtil kaydı varsa)" -ForegroundColor White
-    Write-Host "  7. StevenBlack hosts kalkanı" -ForegroundColor White
-    Write-Host "  Not: Silinmiş Defender istisnaları yalnız CrysisTweaks 'Seçilenleri Geri Al' ile kayıttan geri eklenir; geçici dosyalar geri getirilemez." -ForegroundColor Yellow
+    Write-Host "  5. Zamanlayıcı / BCD ayarları (KaanUtil kaydı varsa)" -ForegroundColor White
+    Write-Host "  Not: Silinmiş Defender istisnaları yalnız Gelişmiş Ayarlar 'Seçilenleri Geri Al' ile kayıttan geri eklenir; geçici dosyalar geri getirilemez." -ForegroundColor Yellow
     Write-Host "  ---------------------------------------------------------------------------------" -ForegroundColor DarkGray
 
     $form = if ($null -ne $syncRef -and ($syncRef -is [System.Collections.IDictionary])) { $syncRef['Form'] } else { $null }
@@ -114,31 +112,19 @@
         Restore-KaanDnsState -DryRun:$isDryRun
     })
 
-    Write-Host "`n  [5/7] Canary tuzakları kaldırılıyor, denetim ayarı geri yükleniyor..." -ForegroundColor Cyan
-    # Deleting only the record folder left the decoys in the application folders and file
-    # system auditing on; the decommission removes the decoys and restores the audit setting
-    [void](Invoke-KaanUndoStep -Label "Canary dosyaları" -Operation {
-        Invoke-KaanCanarySentry -Decommission -DryRun:$isDryRun
-    })
-
-    Write-Host "`n  [6/7] Zamanlayıcı / BCD ayarları geri yükleniyor..." -ForegroundColor Cyan
+    Write-Host "`n  [5/5] Zamanlayıcı / BCD ve Zapret ayarları geri yükleniyor..." -ForegroundColor Cyan
     [void](Invoke-KaanUndoStep -Label "Zamanlayıcı/BCD" -Operation {
-        # Without a KaanUtil record Restore-KaanTimerResolutionBcd resets the values to Windows
-        # defaults; here that would also erase BCD settings the user made by hand
         if (-not (Test-KaanTimerBcdRecord)) {
             Write-KaanUiLog -Level "INFO" -Component "UndoAll" -Message "Zamanlayıcı/BCD için KaanUtil kaydı yok; atlandı."
         } else {
             Restore-KaanTimerResolutionBcd -DryRun:$isDryRun
         }
-        if (Get-Command Restore-KaanTimerResolutionNt -ErrorAction SilentlyContinue) {
-            Restore-KaanTimerResolutionNt -DryRun:$isDryRun
-        }
     })
-
-    Write-Host "`n  [7/7] Hosts kalkanı kaldırılıyor..." -ForegroundColor Cyan
-    [void](Invoke-KaanUndoStep -Label "Hosts kalkanı" -Operation {
-        Set-KaanHostsShield -Undo -DryRun:$isDryRun
-    })
+    if (Get-Command -Name 'Remove-KaanZapretDpi' -ErrorAction SilentlyContinue) {
+        [void](Invoke-KaanUndoStep -Label "ZapretDPI" -Operation {
+            Remove-KaanZapretDpi -KeepBinaries -DryRun:$isDryRun
+        })
+    }
 
     if ($failures.Count -gt 0) {
         Write-Host "`n  Geri alma kısmen tamamlandı. Eksik adımlar: $($failures -join ', ')" -ForegroundColor Yellow

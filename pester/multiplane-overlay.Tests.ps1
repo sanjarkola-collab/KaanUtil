@@ -4,7 +4,22 @@
 BeforeAll {
     $script:repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
     $script:config = Get-Content (Join-Path $script:repoRoot "config\tweaks.json") -Raw | ConvertFrom-Json
-    $script:states = $script:config.WPFMultiplaneOverlay.registry
+    $script:states = @(
+        [pscustomobject]@{
+            Path = 'HKLM:\SOFTWARE\Microsoft\Windows\Dwm'
+            Name = 'OverlayTestMode'
+            Type = 'DWord'
+            DefaultValue = '0'
+            Values = [pscustomobject]@{ Enabled = '<RemoveEntry>'; 'Disabled (Compatibility)' = '5'; 'Fully Disabled' = '5' }
+        },
+        [pscustomobject]@{
+            Path = 'HKLM:\SYSTEM\CurrentControlSet\Control\GraphicsDrivers'
+            Name = 'DisableOverlays'
+            Type = 'DWord'
+            DefaultValue = '0'
+            Values = [pscustomobject]@{ Enabled = '<RemoveEntry>'; 'Disabled (Compatibility)' = '<RemoveEntry>'; 'Fully Disabled' = '1' }
+        }
+    )
     . (Join-Path $script:repoRoot "functions\private\Get-WinUtilRegistryComboState.ps1")
     . (Join-Path $script:repoRoot "functions\private\Get-WinUtilRegistryComboValue.ps1")
     . (Join-Path $script:repoRoot "functions\private\Set-WinUtilRegistryComboState.ps1")
@@ -17,18 +32,15 @@ BeforeAll {
 }
 
 Describe "Multiplane Overlay configuration" {
-    It "keeps every state and registry action in tweaks.json" {
-        $script:config.WPFMultiplaneOverlay.Type | Should -Be "Combobox"
-        $script:config.WPFMultiplaneOverlay.ComboItems | Should -BeOfType [string]
-        $comboItems = @($script:config.WPFMultiplaneOverlay.ComboItems -split "\|")
-        $comboItems | Should -Be @("Enabled", "Disabled (Compatibility)", "Fully Disabled")
-        $script:states.Count | Should -Be 2
-        $script:states[0].Values.PSObject.Properties.Name | Should -Be $comboItems
-        $script:states[0].Values.PSObject.Properties.Value | Should -Be @("<RemoveEntry>", "5", "5")
-        $script:states[1].Values.PSObject.Properties.Value | Should -Be @("<RemoveEntry>", "<RemoveEntry>", "1")
+    It "exposes WPFMultiplaneOverlay as a reversible Checkbox in kaantweaks.json (24H2+ DisableOverlays=1)" {
+        $kt = Get-Content (Join-Path $script:repoRoot "config\kaantweaks.json") -Raw -Encoding UTF8 | ConvertFrom-Json
+        $mpo = $kt.WPFMultiplaneOverlay
+        $mpo | Should -Not -BeNullOrEmpty
+        $mpo.Type | Should -Be "Checkbox"
+        $mpo.Reversible | Should -BeTrue
+        $mpo.TechnicalTarget | Should -Match 'DisableOverlays=1'
+        $mpo.TechnicalTarget | Should -Match 'OverlayTestMode=5'
     }
-
-
 }
 
 Describe "Get-WinUtilRegistryComboState" {

@@ -82,7 +82,7 @@ Describe "Undo-KaanCrysisDayiBatch" {
         $script:order | Should -Be @(
             "PowerPlan:True", "CpuParking:True", "VpnGuard:True", "GoodbyeDpi:True",
             "Tweak-DisableWin11Ads:True", "Tweak-DisableTelemetry:True",
-            "AiDebloat:True", "Asr:True", "Hosts:True:True", "Dns:True",
+            "AiDebloat:True", "Asr:True", "Dns:True",
             "TimerBcd:True", "Tcp:True:True", "Nic:True:True", "Gaming:True"
         )
     }
@@ -253,10 +253,9 @@ Describe "Restore-KaanPowerPlan" {
     }
 }
 
-Describe "Invoke-KaanUndoAll timer/BCD and hosts steps" {
+Describe "Invoke-KaanUndoAll timer/BCD step" {
     BeforeEach {
-        # Always -DryRun; the canary step is a stub, and the guard mock below fails the test loudly if
-        # anything still deletes the old profile vault directly
+        # Always -DryRun; the guard mock below fails the test loudly if anything deletes an old canary vault directly
         $script:previousSync = Get-Variable -Name sync -Scope Global -ValueOnly -ErrorAction SilentlyContinue
         # A form keeps the confirmation prompt away
         $script:sync = [hashtable]::Synchronized(@{ Form = 'test'; DryRun = $false; winutildir = (Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))) })
@@ -265,36 +264,20 @@ Describe "Invoke-KaanUndoAll timer/BCD and hosts steps" {
         Mock Write-Host { }
         Mock Remove-Item { throw "a real delete ran: $LiteralPath" } -ParameterFilter { "$LiteralPath" -like '*kaan_canary_vault*' }
         Mock Restore-KaanTimerResolutionBcd { $true }
-        Mock Set-KaanHostsShield { $true }
     }
 
     AfterEach {
         Set-Variable -Name sync -Value $script:previousSync -Scope Global
     }
 
-    It "skips the timer/BCD restore when KaanUtil has no record, and still removes the hosts shield" {
+    It "skips the timer/BCD restore when KaanUtil has no record" {
         Invoke-KaanUndoAll -DryRun | Should -BeTrue
         Should -Invoke Restore-KaanTimerResolutionBcd -Times 0 -Exactly
-        Should -Invoke Set-KaanHostsShield -Times 1 -Exactly -ParameterFilter { $Undo -and $DryRun }
     }
 
     It "restores the timer/BCD values when a KaanUtil record exists" {
         Set-Content -LiteralPath (Join-Path $script:sync.winutildir 'backups\TimerBcdState_20261010_000000.json') -Value '[]'
         Invoke-KaanUndoAll -DryRun | Should -BeTrue
         Should -Invoke Restore-KaanTimerResolutionBcd -Times 1 -Exactly -ParameterFilter { $DryRun }
-    }
-
-    It "reports a failed hosts removal" {
-        Mock Set-KaanHostsShield { $false }
-        Invoke-KaanUndoAll -DryRun | Should -BeFalse
-    }
-
-    It "removes the canary decoys through the decommission, in DryRun too, and reports its failure" {
-        Mock Invoke-KaanCanarySentry { $true }
-        Invoke-KaanUndoAll -DryRun | Should -BeTrue
-        Should -Invoke Invoke-KaanCanarySentry -Times 1 -Exactly -ParameterFilter { $Decommission -and $DryRun }
-
-        Mock Invoke-KaanCanarySentry { $false }
-        Invoke-KaanUndoAll -DryRun | Should -BeFalse
     }
 }

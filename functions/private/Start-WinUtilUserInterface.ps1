@@ -344,10 +344,11 @@
                 { $_ -in "U", "I" } { Invoke-WPFButton "WPFTab1BT"; $keyEventArgs.Handled = $true } # Uygulamalar (Install)
                 { $_ -in "O", "T" } { Invoke-WPFButton "WPFTab2BT"; $keyEventArgs.Handled = $true } # Optimizasyon (Tweaks)
                 "Y" { Invoke-WPFButton "WPFTab3BT"; $keyEventArgs.Handled = $true } # Yapilandirma (Config)
-                "G" { Invoke-WPFButton "WPFTab4BT"; $keyEventArgs.Handled = $true } # Guncellemeler (Updates)
-                "W" { Invoke-WPFButton "WPFTab5BT"; $keyEventArgs.Handled = $true } # Windows ISO
+                "G" { Invoke-WPFTab "WPFTab4BT"; $keyEventArgs.Handled = $true } # Guncellemeler (Updates)
+                "W" { Invoke-WPFTab "WPFTab5BT"; $keyEventArgs.Handled = $true } # Windows ISO
                 { $_ -in "A", "D" } { Invoke-WPFButton "WPFTab7BT"; $keyEventArgs.Handled = $true } # Ag & Guvenlik (KaanConfig)
                 { $_ -in "C", "K" } { Invoke-WPFButton "WPFTab8BT"; $keyEventArgs.Handled = $true } # Ileri Optimizasyon (KaanTweaks)
+                "S" { Invoke-WPFButton "WPFTab9BT"; $keyEventArgs.Handled = $true } # Ayarlar (Settings)
             }
         }
         # Handle Ctrl key combinations for specific actions
@@ -366,11 +367,12 @@
                 }
                 { $_ -in "D2", "NumPad2" } { Invoke-WPFButton "WPFTab2BT"; $keyEventArgs.Handled = $true }
                 { $_ -in "D3", "NumPad3" } { Invoke-WPFButton "WPFTab3BT"; $keyEventArgs.Handled = $true }
-                { $_ -in "D4", "NumPad4" } { Invoke-WPFButton "WPFTab4BT"; $keyEventArgs.Handled = $true }
-                { $_ -in "D5", "NumPad5" } { Invoke-WPFButton "WPFTab5BT"; $keyEventArgs.Handled = $true }
+                { $_ -in "D4", "NumPad4" } { Invoke-WPFTab "WPFTab4BT"; $keyEventArgs.Handled = $true }
+                { $_ -in "D5", "NumPad5" } { Invoke-WPFTab "WPFTab5BT"; $keyEventArgs.Handled = $true }
                 { $_ -in "D6", "NumPad6" } { Invoke-WPFTab "WPFTab6BT"; $keyEventArgs.Handled = $true }
                 { $_ -in "D7", "NumPad7" } { Invoke-WPFButton "WPFTab7BT"; $keyEventArgs.Handled = $true }
                 { $_ -in "D8", "NumPad8" } { Invoke-WPFButton "WPFTab8BT"; $keyEventArgs.Handled = $true }
+                { $_ -in "D9", "NumPad9" } { Invoke-WPFButton "WPFTab9BT"; $keyEventArgs.Handled = $true }
                 "Q" { $this.Close(); $keyEventArgs.Handled = $true } # Close the application
                 { $_ -in "D0", "NumPad0" } {
                     if ($sync.ContainsKey("FontScalingSlider") -and $null -ne $sync["FontScalingSlider"]) {
@@ -414,6 +416,77 @@
     $sync["Form"].Add_MouseLeftButtonDown({
         Invoke-WPFPopup -Action "Hide" -Popups @("Settings", "Theme", "FontScaling")
     })
+
+    if ($sync.ContainsKey("WPFAdvViewCrysis") -and $null -ne $sync["WPFAdvViewCrysis"]) {
+        $sync["WPFAdvViewCrysis"].Add_Checked({
+            if ($sync["WPFCrysisViewContainer"]) { $sync["WPFCrysisViewContainer"].Visibility = [System.Windows.Visibility]::Visible }
+            if ($sync["WPFAtlasViewContainer"]) { $sync["WPFAtlasViewContainer"].Visibility = [System.Windows.Visibility]::Collapsed }
+            if ($sync["WPFKaanTweaksActionBar"]) { $sync["WPFKaanTweaksActionBar"].Visibility = [System.Windows.Visibility]::Visible }
+        })
+    }
+    if ($sync.ContainsKey("WPFAdvViewAtlas") -and $null -ne $sync["WPFAdvViewAtlas"]) {
+        $sync["WPFAdvViewAtlas"].Add_Checked({
+            if ($sync["WPFCrysisViewContainer"]) { $sync["WPFCrysisViewContainer"].Visibility = [System.Windows.Visibility]::Collapsed }
+            if ($sync["WPFAtlasViewContainer"]) { $sync["WPFAtlasViewContainer"].Visibility = [System.Windows.Visibility]::Visible }
+            if ($sync["WPFKaanTweaksActionBar"]) { $sync["WPFKaanTweaksActionBar"].Visibility = [System.Windows.Visibility]::Collapsed }
+            if (Get-Command -Name 'Update-KaanAtlasStatusBadges' -ErrorAction SilentlyContinue) {
+                $null = Update-KaanAtlasStatusBadges
+            }
+        })
+    }
+    if ($sync.ContainsKey("WPFDpiEngineCombo") -and $null -ne $sync["WPFDpiEngineCombo"]) {
+        $sync["WPFDpiEngineCombo"].Add_SelectionChanged({
+            $engItem = $sync["WPFDpiEngineCombo"].SelectedItem
+            $engTag = if ($null -ne $engItem) { [string]$engItem.Tag } else { 'GoodbyeDPI' }
+            $profCombo = $sync["WPFDpiProfileCombo"]
+            if ($null -eq $profCombo) { return }
+            $profCombo.Items.Clear()
+            $profiles = if ($engTag -eq 'Zapret') {
+                @(
+                    @{ Label = "Türkiye Genel (Önerilen — multisplit + QUIC)"; Tag = "TurkiyeGenel" },
+                    @{ Label = "Türk Telekom / TTNET (TTL=3 multidisorder)"; Tag = "TurkTelekom" },
+                    @{ Label = "Superonline (TTL'siz multidisorder)"; Tag = "Superonline" },
+                    @{ Label = "Agresif (Son Çare — fake TLS)"; Tag = "Aggressive" },
+                    @{ Label = "Otomatik ISS Algıla"; Tag = "Auto-Select" }
+                )
+            } else {
+                @(
+                    @{ Label = "Türkiye Genel (Önerilen)"; Tag = "TurkiyeGenel" },
+                    @{ Label = "Türk Telekom / TTNET (E-Devlet Uyumlu)"; Tag = "TurkTelekom" },
+                    @{ Label = "Superonline Alternatif 1 (TTL'siz + Quad9)"; Tag = "SuperonlineAlt1" },
+                    @{ Label = "Superonline Alternatif 2 (Sade)"; Tag = "SuperonlineAlt2" },
+                    @{ Label = "Agresif (Son Çare, QUIC Kapalı)"; Tag = "Aggressive" },
+                    @{ Label = "Otomatik ISS Algıla"; Tag = "Auto-Select" }
+                )
+            }
+            foreach ($p in $profiles) {
+                $ci = [System.Windows.Controls.ComboBoxItem]::new()
+                $ci.Content = $p.Label
+                $ci.Tag = $p.Tag
+                [void]$profCombo.Items.Add($ci)
+            }
+            if ($profCombo.Items.Count -gt 0) { $profCombo.SelectedIndex = 0 }
+        })
+    }
+    if ($sync.ContainsKey("WPFSettingsThemeCombo") -and $null -ne $sync["WPFSettingsThemeCombo"]) {
+        $sync["WPFSettingsThemeCombo"].Add_SelectionChanged({
+            $item = $sync["WPFSettingsThemeCombo"].SelectedItem
+            if ($null -ne $item -and -not [string]::IsNullOrWhiteSpace([string]$item.Tag)) {
+                Invoke-WinutilThemeChange -theme ([string]$item.Tag)
+                if (Get-Command -Name 'Save-KaanUiPreference' -ErrorAction SilentlyContinue) {
+                    [void](Save-KaanUiPreference -Theme ([string]$item.Tag))
+                }
+            }
+        })
+    }
+    if ($sync.ContainsKey("WPFSettingsLanguageCombo") -and $null -ne $sync["WPFSettingsLanguageCombo"]) {
+        $sync["WPFSettingsLanguageCombo"].Add_SelectionChanged({
+            $item = $sync["WPFSettingsLanguageCombo"].SelectedItem
+            if ($null -ne $item -and -not [string]::IsNullOrWhiteSpace([string]$item.Tag)) {
+                $sync.preferences.locale = [string]$item.Tag
+            }
+        })
+    }
 
     if ($sync.ContainsKey("GridBesideNavDockPanel") -and $null -ne $sync["GridBesideNavDockPanel"]) {
         $sync["GridBesideNavDockPanel"].Add_MouseLeftButtonDown({

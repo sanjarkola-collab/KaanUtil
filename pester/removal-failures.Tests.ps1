@@ -11,7 +11,6 @@ BeforeAll {
     function Test-KaanTrustedStateFile { param($Path); $null = $Path;  $true }
     function Set-KaanSecureDirectory { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')] param($Path, $Component, [switch]$DryRun); $null = $Component, $DryRun;  $null = New-Item -ItemType Directory -Path $Path -Force; $true }
     . (Join-Path $script:repoRoot "functions\private\Set-KaanRegistry.ps1")
-    . (Join-Path $script:repoRoot "functions\public\Undo-KaanLolbasShield.ps1")
     . (Join-Path $script:repoRoot "functions\public\Invoke-KaanLegacyCleanup.ps1")
     . (Join-Path $script:repoRoot "functions\public\Invoke-KaanEndpointHardening.ps1")
     # Global: Set-KaanRegistry writes from a GetNewClosure() block, which does not see this script scope
@@ -48,29 +47,6 @@ Describe "Set-KaanRegistry value removal" {
 
     It "treats a value that is already absent as removed" {
         Set-KaanRegistry -Path $script:testKey -Name 'NeverThere' -Value '<RemoveEntry>' | Should -BeTrue
-    }
-}
-
-Describe "Undo-KaanLolbasShield" {
-    BeforeEach {
-        Set-Variable -Name 'sync' -Scope Global -Value ([hashtable]::Synchronized(@{ DryRun = $false }))
-        Mock Write-KaanUiLog { }
-        Mock Test-Path { $true }
-        Mock Get-ItemProperty { [pscustomobject]@{ Enabled = 0 } }
-    }
-
-    It "reports a value it could not remove instead of success" {
-        Mock Remove-ItemProperty { throw 'Erisim reddedildi' }
-
-        Undo-KaanLolbasShield | Should -BeFalse
-
-        Should -Invoke Write-KaanUiLog -Times 0 -Exactly -ParameterFilter { $Level -eq 'SUCCESS' }
-    }
-
-    It "succeeds when both values are removed" {
-        Mock Remove-ItemProperty { }
-
-        Undo-KaanLolbasShield | Should -BeTrue
     }
 }
 

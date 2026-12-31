@@ -21,8 +21,6 @@
         "WPFCrysisNextDnsCli" { return "UninstallNextDnsCli" }
         # WPFCrysisPurgeNonNextDns: onceki kaydedilen DNS durumuna doner; yoksa DHCP'ye doner
         { $_ -in @("WPFCrysisPurgeNonNextDns") } { return "RestoreDnsStateOrDhcp" }
-        "WPFDeployCanarySentry" { return "RemoveCanarySentry" }
-        { $_ -in @("WPFCrysisKaanSysmon", "WPFCrysisSysmonModular") } { return "UninstallSysmon" }
         "WPFSetKaanWallpaper" { return "ResetWallpaper" }
         "WPFKaanVpnGuardToggle" { return "UnregisterVpnGuard" }
     }

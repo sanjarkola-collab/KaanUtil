@@ -42,13 +42,13 @@ Describe "Invoke-KaanCrysisDayiBatch" {
     }
 
     It "reports a step whose handler returned `$false and claims no success" {
-        Mock Set-KaanHostsShield { $false }
+        Mock Invoke-KaanEndpointHardening { $false }
 
         $result = @(Invoke-KaanCrysisDayiBatch)
 
         $result | Should -Be @($false)
         Should -Invoke Write-KaanUiLog -Times 0 -Exactly -ParameterFilter { $Level -eq 'SUCCESS' -and $Component -eq 'CrysisDayi' }
-        Should -Invoke Write-KaanUiLog -ParameterFilter { $Level -eq 'WARN' -and $Message -like '*Hosts kalkani*' }
+        Should -Invoke Write-KaanUiLog -ParameterFilter { $Level -eq 'WARN' -and $Message -like '*ASR sertlestirmesi*' }
     }
 }
 

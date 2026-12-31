@@ -71,30 +71,6 @@ Describe "E2E Architectural Contracts, Lifecycle & Performance Safety" {
         }
     }
 
-    Describe "Feature 11: Stealer Hunter CIM Process De-duplication" {
-        It "queries Win32_Process at most ONCE in Invoke-KaanStealerHunter AST" {
-            $path = Join-Path $script:repoRoot "functions\public\Invoke-KaanStealerHunter.ps1"
-            $tokens = $null
-            $errors = $null
-            $ast = [System.Management.Automation.Language.Parser]::ParseFile($path, [ref]$tokens, [ref]$errors)
-            $errors.Count | Should -Be 0
-
-            $cimProcessQueries = @($ast.FindAll({
-                param($node)
-                if ($node -is [System.Management.Automation.Language.CommandAst]) {
-                    $cmdName = $node.GetCommandName()
-                    if ($cmdName -in @('Get-CimInstance', 'gcim')) {
-                        $extent = $node.Extent.Text
-                        return ($extent -match 'Win32_Process')
-                    }
-                }
-                return $false
-            }, $true))
-
-            $cimProcessQueries.Count | Should -BeLessOrEqual 1 -Because "Win32_Process should not be enumerated twice in a single scan"
-        }
-    }
-
     Describe "Feature 12: Session-Scoped CIM Hardware Memoization" {
         It "provides Get-KaanCachedCimInstance helper or shared hardware memoization" {
             $helperPath = Join-Path $script:repoRoot "functions\private\Get-KaanCachedCimInstance.ps1"

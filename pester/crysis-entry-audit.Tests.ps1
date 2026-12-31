@@ -23,51 +23,6 @@ BeforeAll {
 
 AfterAll { Set-Variable -Name 'sync' -Scope Global -Value ($script:previousSync) }
 
-Describe "Security dashboard DoH" {
-    BeforeAll {
-        . (Join-Path $script:repoRoot "functions\public\Get-KaanSecurityDashboard.ps1")
-    }
-
-    BeforeEach {
-        Mock Confirm-SecureBootUEFI { $false }
-        Mock Get-Tpm { $null }
-        Mock Get-CimInstance { $null }
-        Mock Get-MpPreference { $null }
-        Mock Get-ItemProperty { $null } -ParameterFilter { $Path -like '*\Lsa' }
-        Mock Get-ItemProperty { $null } -ParameterFilter { $Path -like '*\DNSClient' }
-        # What Windows 11 ships: well-known DoH servers registered with AutoUpgrade off
-        Mock Get-DnsClientDohServerAddress {
-            [pscustomobject]@{ ServerAddress = '1.1.1.1'; AutoUpgrade = $false }
-            [pscustomobject]@{ ServerAddress = '8.8.8.8'; AutoUpgrade = $false }
-        }
-        Mock Get-DnsClientServerAddress { [pscustomobject]@{ ServerAddresses = @('192.168.1.1') } }
-    }
-
-    It "does not count the DoH servers Windows registers out of the box" {
-        (Get-KaanSecurityDashboard).DoHActive | Should -BeFalse
-    }
-
-    It "counts a configured DNS server whose DoH registration upgrades automatically" {
-        Mock Get-DnsClientDohServerAddress {
-            [pscustomobject]@{ ServerAddress = '1.1.1.1'; AutoUpgrade = $false }
-            [pscustomobject]@{ ServerAddress = '45.90.28.0'; AutoUpgrade = $true }
-        }
-        Mock Get-DnsClientServerAddress { [pscustomobject]@{ ServerAddresses = @('45.90.28.0', '45.90.30.0') } }
-
-        (Get-KaanSecurityDashboard).DoHActive | Should -BeTrue
-    }
-
-    It "counts DoHPolicy 2 and refuses DoHPolicy 1 (prohibited)" {
-        Mock Get-ItemProperty { [pscustomobject]@{ DoHPolicy = 2 } } -ParameterFilter { $Path -like '*\DNSClient' }
-        (Get-KaanSecurityDashboard).DoHActive | Should -BeTrue
-
-        Mock Get-ItemProperty { [pscustomobject]@{ DoHPolicy = 1 } } -ParameterFilter { $Path -like '*\DNSClient' }
-        Mock Get-DnsClientDohServerAddress { [pscustomobject]@{ ServerAddress = '45.90.28.0'; AutoUpgrade = $true } }
-        Mock Get-DnsClientServerAddress { [pscustomobject]@{ ServerAddresses = @('45.90.28.0') } }
-        (Get-KaanSecurityDashboard).DoHActive | Should -BeFalse
-    }
-}
-
 Describe "Live telemetry DoH probe" {
     BeforeAll {
         . (Join-Path $script:repoRoot "functions\public\Update-KaanLiveTelemetry.ps1")
@@ -130,177 +85,6 @@ Describe "Speed test ping samples" {
         $result = Measure-KaanNetworkQuality -PingCount 3
         $result.Samples | Should -Be 2
         $result.PingMs | Should -Be 13
-    }
-}
-
-Describe "Stealer Sentry V2 scan" {
-    BeforeAll {
-        . (Join-Path $script:repoRoot "functions\public\Invoke-KaanCrysisConfigAction.ps1")
-        . (Join-Path $script:repoRoot "functions\private\Get-KaanLegacyKeyMap.ps1")
-        . (Join-Path $script:repoRoot "functions\private\Test-KaanActionFailed.ps1")
-        function Invoke-KaanStealerSentryV2 { param([switch]$DryRun) $null = $DryRun  }
-        function Show-WinUtilMessage { param($Message, $Title, $Button, $Icon) $null = $Message, $Title, $Button, $Icon  }
-
-        function New-SentryReport {
-            [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')]
-            param([int]$Critical)
-            [pscustomobject]@{
-                Summary = [pscustomobject]@{
-                    TotalFindings = $Critical + 2; CriticalCount = $Critical; SuspiciousCount = 2
-                    ExtensionFindings = 1; AutorunFindings = 1; ScheduledTaskFindings = 0; SideloadFindings = $Critical
-                }
-            }
-        }
-    }
-
-    BeforeEach {
-        Mock Invoke-KaanStealerSentryV2 { New-SentryReport -Critical 0 }
-        # The dialog returns its button; an action that leaked it would no longer return $true
-        Mock Show-WinUtilMessage { 'OK' }
-    }
-
-    It "plans the scan under DryRun without running it" {
-        Set-Variable -Name 'sync' -Scope Global -Value ([hashtable]::Synchronized(@{ DryRun = $true }))
-
-        Invoke-KaanCrysisConfigAction -ActionKey 'WPFRunStealerSentryV2' | Should -BeTrue
-        Should -Invoke Invoke-KaanStealerSentryV2 -Times 0 -Exactly
-        Should -Invoke Show-WinUtilMessage -Times 0 -Exactly
-    }
-
-    It "runs the scan and returns only `$true with no window open" {
-        Set-Variable -Name 'sync' -Scope Global -Value ([hashtable]::Synchronized(@{ DryRun = $false }))
-
-        $result = @(Invoke-KaanCrysisConfigAction -ActionKey 'WPFRunStealerSentryV2')
-
-        $result.Count | Should -Be 1
-        $result[0] | Should -BeTrue
-        Should -Invoke Invoke-KaanStealerSentryV2 -Times 1 -Exactly
-        Should -Invoke Show-WinUtilMessage -Times 0 -Exactly
-    }
-
-    It "shows the summary as <Icon> for <Critical> critical findings and returns only `$true" -TestCases @(
-        @{ Critical = 0; Icon = 'Information' }
-        @{ Critical = 3; Icon = 'Warning' }
-    ) {
-        Set-Variable -Name 'sync' -Scope Global -Value ([hashtable]::Synchronized(@{ DryRun = $false; Form = [pscustomobject]@{} }))
-        Mock Invoke-KaanStealerSentryV2 { New-SentryReport -Critical $Critical }
-        # Inside the filter `$Icon is the dialog's own parameter
-        $expectedIcon = $Icon
-
-        $result = @(Invoke-KaanCrysisConfigAction -ActionKey 'WPFRunStealerSentryV2')
-
-        $result.Count | Should -Be 1
-        $result[0] | Should -BeTrue
-        Should -Invoke Show-WinUtilMessage -Times 1 -Exactly -ParameterFilter {
-            $Icon -eq $expectedIcon -and $Message -match "Kritik Seviye: $Critical\b" -and $Message -match "Sideload DLL'ler: $Critical\b"
-        }
-    }
-
-    It "is a read-only button in the security category" {
-        $config = Get-Content -LiteralPath (Join-Path $script:repoRoot "config\kaanconfig.json") -Raw -Encoding UTF8 | ConvertFrom-Json
-        $entry = $config.WPFRunStealerSentryV2
-
-        $entry | Should -Not -BeNullOrEmpty
-        $entry.Type | Should -Be 'Button'
-        $entry.function | Should -Be 'Invoke-KaanCrysisConfigAction'
-        $entry.Category | Should -Be '04__Güvenlik, Zararlı Tarama & Onarım'
-        $entry.Risk | Should -Be 'safe'
-        @($entry.Tags) | Should -Contain 'Read-Only'
-    }
-}
-
-Describe "Cloudflare DoH result" {
-    BeforeAll {
-        . (Join-Path $script:repoRoot "functions\public\Set-KaanCloudflareDoH.ps1")
-        . (Join-Path $script:repoRoot "functions\private\Set-KaanDnsState.ps1")
-    }
-
-    BeforeEach {
-        Set-Variable -Name 'sync' -Scope Global -Value ([hashtable]::Synchronized(@{ DryRun = $false }))
-        Mock Write-Host { }
-        Mock Get-DnsClientDohServerAddress { [pscustomobject]@{ ServerAddress = 'x' } }
-        Mock Set-DnsClientDohServerAddress { }
-        Mock Add-DnsClientDohServerAddress { }
-        Mock Clear-DnsClientCache { }
-        Mock Get-NetAdapter { [pscustomobject]@{ Name = 'Ethernet'; InterfaceIndex = 7; Status = 'Up'; InterfaceDescription = 'NIC' } }
-        Mock Set-DnsClientServerAddress { }
-    }
-
-    It "reports success when every write succeeds" {
-        Set-KaanCloudflareDoH 3>$null | Should -BeTrue
-        Should -Invoke Set-DnsClientServerAddress -Times 1 -Exactly
-    }
-
-    It "reports a refused adapter write as a failure instead of success" {
-        Mock Set-DnsClientServerAddress { throw 'Access denied' }
-
-        Set-KaanCloudflareDoH 3>$null | Should -BeFalse
-    }
-
-    It "reports a refused DoH registration as a failure" {
-        Mock Set-DnsClientDohServerAddress { throw 'Access denied' }
-
-        Set-KaanCloudflareDoH 3>$null | Should -BeFalse
-    }
-
-    It "fails when no active physical adapter got the addresses" {
-        Mock Get-NetAdapter { @() }
-
-        Set-KaanCloudflareDoH 3>$null | Should -BeFalse
-        Should -Invoke Set-DnsClientServerAddress -Times 0 -Exactly
-    }
-
-    It "changes no DoH registration when no adapter is up (no half apply)" {
-        Mock Get-NetAdapter { @() }
-
-        Set-KaanCloudflareDoH 3>$null | Should -BeFalse
-        Should -Invoke Add-DnsClientDohServerAddress -Times 0 -Exactly
-        Should -Invoke Set-DnsClientDohServerAddress -Times 0 -Exactly
-        Should -Invoke Clear-DnsClientCache -Times 0 -Exactly
-    }
-
-    Context "with -SaveState" {
-        BeforeEach {
-            $script:dnsStateFile = Join-Path ([System.IO.Path]::GetTempPath()) "kaan-dns-state-$([guid]::NewGuid().ToString('N')).json"
-            Mock Get-KaanDnsStatePath { $script:dnsStateFile }
-            Mock Save-KaanDnsState { $true }
-            Mock Write-KaanUiLog { }
-        }
-
-        AfterEach {
-            Remove-Item -LiteralPath $script:dnsStateFile -Force -ErrorAction SilentlyContinue
-        }
-
-        It "records the previous DNS state once, then applies" {
-            Set-KaanCloudflareDoH -SaveState 3>$null | Should -BeTrue
-
-            Should -Invoke Save-KaanDnsState -Times 1 -Exactly -ParameterFilter {
-                $ConfigureBrowsers -eq $false -and $IncludeStrictNoLeak -eq $false -and @($DohServerAddresses).Count -eq 4
-            }
-            Should -Invoke Set-DnsClientServerAddress -Times 1 -Exactly
-        }
-
-        It "applies nothing when the previous state cannot be recorded" {
-            Mock Save-KaanDnsState { $false }
-
-            Set-KaanCloudflareDoH -SaveState 3>$null | Should -BeFalse
-            Should -Invoke Add-DnsClientDohServerAddress -Times 0 -Exactly
-            Should -Invoke Set-DnsClientDohServerAddress -Times 0 -Exactly
-            Should -Invoke Set-DnsClientServerAddress -Times 0 -Exactly
-        }
-
-        It "keeps an existing record (the state before the first change) and applies" {
-            Set-Content -LiteralPath $script:dnsStateFile -Value '{}'
-
-            Set-KaanCloudflareDoH -SaveState 3>$null | Should -BeTrue
-            Should -Invoke Save-KaanDnsState -Times 0 -Exactly
-            Should -Invoke Set-DnsClientServerAddress -Times 1 -Exactly
-        }
-
-        It "does not record anything without -SaveState" {
-            Set-KaanCloudflareDoH 3>$null | Should -BeTrue
-            Should -Invoke Save-KaanDnsState -Times 0 -Exactly
-        }
     }
 }
 
@@ -1133,15 +917,14 @@ Describe "Defender exclusion tweak undo" {
 }
 
 Describe "CrysisConfig 'Reversible' tag" {
-    It "is carried only by entries Undo can reverse, or by the undo entries themselves" {
+    It "is carried only by Checkbox tweaks handled by Invoke-KaanCrysisTweak or Undo-capable CrysisConfig entries" {
         . (Join-Path $script:repoRoot "functions\private\Get-KaanCrysisConfigUndoKind.ps1")
         $config = Get-Content -LiteralPath (Join-Path $script:repoRoot "config\kaanconfig.json") -Raw -Encoding UTF8 | ConvertFrom-Json
-        # The stop / reset / uninstall entries are the undo of another entry; a toggle is its own undo
-        $undoEntries = @('WPFDpiStop', 'WPFResetDnsDhcp', 'WPFUninstallSysmon')
+        $undoEntries = @('WPFDpiStop', 'WPFResetDnsDhcp')
 
         $wrong = @(foreach ($entry in $config.PSObject.Properties) {
             if (@($entry.Value.Tags) -notcontains 'Reversible') { continue }
-            if ([string]$entry.Value.Type -eq 'ToggleButton' -or $undoEntries -contains $entry.Name) { continue }
+            if ([string]$entry.Value.Type -in @('ToggleButton', 'Checkbox') -or $undoEntries -contains $entry.Name) { continue }
             if ($null -eq (Get-KaanCrysisConfigUndoKind -ActionKey $entry.Name)) { $entry.Name }
         })
         $wrong | Should -BeNullOrEmpty
@@ -1219,21 +1002,14 @@ Describe "CrysisTweaks text keeps its Turkish characters" {
         $hits | Should -BeNullOrEmpty
     }
 
-    It "marks the exclusion cleanup as reversible now that its undo restores the removed paths" {
+    It "ships December 2026 Win11Debloat Deep AI, deduplicated Edge startup boost in tweaks.json, and AI policies" {
         $config = Get-Content -LiteralPath (Join-Path $script:repoRoot "config\kaantweaks.json") -Raw -Encoding UTF8 | ConvertFrom-Json
-        $entry = $config.WPFTweaksClearDefenderExclusions
-        $entry.Risk | Should -Be 'caution'
-        @($entry.Tags) | Should -Contain 'Reversible'
-        @($entry.Tags) | Should -Not -Contain 'Irreversible'
-    }
-
-    It "ships December 2026 Win11Debloat Deep AI, Edge startup boost, and AI policies" {
-        $config = Get-Content -LiteralPath (Join-Path $script:repoRoot "config\kaantweaks.json") -Raw -Encoding UTF8 | ConvertFrom-Json
+        $tweaks = Get-Content -LiteralPath (Join-Path $script:repoRoot "config\tweaks.json") -Raw -Encoding UTF8 | ConvertFrom-Json
         $config.WPFTweaksDeepAiDisable | Should -Not -BeNullOrEmpty
         $config.WPFTweaksDeepAiDisable.function | Should -Be 'Invoke-KaanCrysisTweak'
-        $config.WPFTweaksDisableEdgeStartupBoost | Should -Not -BeNullOrEmpty
-        @($config.WPFTweaksDisableEdgeStartupBoost.registry | ForEach-Object Name) | Should -Contain 'StartupBoostEnabled'
-        @($config.WPFTweaksDisableEdgeStartupBoost.registry | ForEach-Object Name) | Should -Contain 'BackgroundModeEnabled'
+        $edgeOwner = @($tweaks.PSObject.Properties | Where-Object { @($_.Value.registry | ForEach-Object Name) -contains 'StartupBoostEnabled' })
+        $edgeOwner.Count | Should -Be 1
+        @($edgeOwner[0].Value.registry | ForEach-Object Name) | Should -Contain 'BackgroundModeEnabled'
 
         . (Join-Path $script:repoRoot "functions\public\Invoke-KaanAiDebloat.ps1")
         $aiValues = @(Invoke-KaanAiDebloat -ValuesOnly)

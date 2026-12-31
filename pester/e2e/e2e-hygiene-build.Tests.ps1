@@ -145,7 +145,7 @@ $errList = @($errors)
             Copy-Item -LiteralPath (Join-Path $script:repoRoot $folder) -Destination $DestinationRoot -Recurse -Force
         }
         Copy-Item -LiteralPath (Join-Path $script:repoRoot 'Compile.ps1') -Destination $DestinationRoot -Force
-        foreach ($optionalRel in @('tools\autounattend.xml', 'tools\DriverManager.ps1', 'assets\KaanProfile.ps1', 'assets\offline\manifest.json')) {
+        foreach ($optionalRel in @('tools\autounattend.xml', 'tools\DriverManager.ps1', 'assets\offline\manifest.json')) {
             $src = Join-Path $script:repoRoot $optionalRel
             if (Test-Path -LiteralPath $src -PathType Leaf) {
                 $dst = Join-Path $DestinationRoot $optionalRel
@@ -229,11 +229,6 @@ Describe 'F1 Tier 1 - Repo Hygiene and Personal Residue Purge' -Tag 'E2E', 'Tier
                 }
             }
         }
-        $profilePath = Join-Path $script:repoRoot 'assets\KaanProfile.ps1'
-        if (Test-Path -LiteralPath $profilePath -PathType Leaf) {
-            $filesToScan.Add((Get-Item -LiteralPath $profilePath))
-        }
-
         $pattern = 'Antigravity|CrysisEngine|Invoke-KaanCrysisEngineTweak|Ka\u011Fan Omega V18\.3|bulgu K-10|Kural 4'
         $offenders = @(
             foreach ($file in $filesToScan) {
@@ -264,27 +259,6 @@ Describe 'F1 Tier 1 - Repo Hygiene and Personal Residue Purge' -Tag 'E2E', 'Tier
         $readmeText | Should -Match 'Windows 11'
         ([regex]::IsMatch($readmeText, 'Uyumluluk|Ba\u015Flatma|\u00D6zellikler|Gereksinimler')) | Should -BeTrue
         ([regex]::IsMatch($readmeText, 'AGENTS\.md|SPEC\.md|23eaec|Antigravity', [System.Text.RegularExpressions.RegexOptions]::IgnoreCase)) | Should -BeFalse
-    }
-
-    It 'sanitizes assets/KaanProfile.ps1 with UTF-8 BOM, CRLF, and 0 AST errors in PS 5.1 and 7+' -Tag 'E2E', 'Tier1', 'F1' {
-        $profilePath = Join-Path $script:repoRoot 'assets\KaanProfile.ps1'
-        Test-Path -LiteralPath $profilePath -PathType Leaf | Should -BeTrue
-
-        $profileText = [System.IO.File]::ReadAllText($profilePath, $script:utf8NoBom)
-        ([regex]::IsMatch($profileText, 'freellm|\bytd\b|ytmp3|23eaec|\.gemini|\.claude', [System.Text.RegularExpressions.RegexOptions]::IgnoreCase)) | Should -BeFalse
-
-        $fmt = Test-KaanUtf8BomAndCrlf-E2E -Path $profilePath
-        $fmt.HasBom | Should -BeTrue
-        $fmt.HasCrlf | Should -BeTrue
-        $fmt.HasLoneLf | Should -BeFalse
-
-        Test-Path -LiteralPath $script:windowsPowerShell -PathType Leaf | Should -BeTrue
-        $ast5 = Get-KaanAstErrorCount-E2E -EnginePath $script:windowsPowerShell -TargetPath $profilePath
-        $ast5.Count | Should -Be 0 -Because ($ast5.Messages -join '; ')
-
-        $script:pwshExe | Should -Not -BeNullOrEmpty
-        $ast7 = Get-KaanAstErrorCount-E2E -EnginePath $script:pwshExe -TargetPath $profilePath
-        $ast7.Count | Should -Be 0 -Because ($ast7.Messages -join '; ')
     }
 
     It 'sanitizes config/applications.json, config/dns.json, and config/goodbyedpi.json to public DNS without broken or AI entries' -Tag 'E2E', 'Tier1', 'F1' {
@@ -328,7 +302,7 @@ Describe 'F1 Tier 1 - Repo Hygiene and Personal Residue Purge' -Tag 'E2E', 'Tier
         $dnsRaw = [System.IO.File]::ReadAllText($dnsPath, $script:utf8NoBom)
         ([regex]::IsMatch($dnsRaw, '23eaec|45\.90\.28\.234', [System.Text.RegularExpressions.RegexOptions]::IgnoreCase)) | Should -BeFalse
         $dnsObj = $dnsRaw | ConvertFrom-Json
-        @($dnsObj.PSObject.Properties.Name) | Should -Be @('NextDNS')
+        @($dnsObj.PSObject.Properties.Name) | Should -Be @('DHCP', 'Cloudflare', 'Quad9', 'AdGuard', 'NextDNS')
         $dnsObj.NextDNS.Primary | Should -Be '45.90.28.0'
         $dnsObj.NextDNS.Secondary | Should -Be '45.90.30.0'
         $dnsObj.NextDNS.Primary6 | Should -Be '2a07:a8c0::'
@@ -422,37 +396,6 @@ Describe 'F1 Tier 2 - Hygiene Edge Cases and Profile Safety' -Tag 'E2E', 'Tier2'
             }
         )
         $repoRefHits | Should -BeNullOrEmpty
-    }
-
-    It 'handles an unknown command via assets/KaanProfile.ps1 CommandNotFoundAction in PS 5.1 under 5 seconds without recursion hang' -Tag 'E2E', 'Tier2', 'F1' {
-        $profilePath = Join-Path $script:repoRoot 'assets\KaanProfile.ps1'
-        Test-Path -LiteralPath $script:windowsPowerShell -PathType Leaf | Should -BeTrue
-
-        $childScript = @'
-$ErrorActionPreference = 'Stop'
-. $env:KAAN_E2E_PROFILE_PATH
-$sw = [System.Diagnostics.Stopwatch]::StartNew()
-$caught = $false
-try {
-    & '__kaan_e2e_nonexistent_cmd_99999__'
-} catch [System.Management.Automation.CommandNotFoundException] {
-    $caught = $true
-}
-$sw.Stop()
-[Console]::Out.WriteLine(('CAUGHT={0};MS={1}' -f $caught, $sw.ElapsedMilliseconds))
-if (-not $caught) { exit 2 }
-if ($sw.ElapsedMilliseconds -ge 5000) { exit 3 }
-exit 0
-'@
-        $encoded = [Convert]::ToBase64String([System.Text.Encoding]::Unicode.GetBytes($childScript))
-        $res = Invoke-KaanProcess-E2E -FileName $script:windowsPowerShell `
-            -Arguments "-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand $encoded" `
-            -Environment @{ KAAN_E2E_PROFILE_PATH = $profilePath } `
-            -TimeoutMs 15000
-
-        $res.ExitCode | Should -Be 0 -Because $res.Combined
-        $res.StdOut | Should -Match 'CAUGHT=True;MS=\d+'
-        $res.ElapsedMs | Should -BeLessThan 5000
     }
 
     It 'reflects Python 3.13 and KaanUtil branding without Kagan Omega in config/appnavigation.json' -Tag 'E2E', 'Tier2', 'F1' {

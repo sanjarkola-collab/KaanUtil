@@ -1,0 +1,735 @@
+            <TabItem Header="Config" Visibility="Collapsed" Name="WPFTab3">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+
+                    <!-- Clean Tools Sub-Navigation Strip -->
+                    <Border Grid.Row="0" Margin="10,8,10,4" Padding="8,6" CornerRadius="{DynamicResource CardCornerRadius}" BorderThickness="1"
+                            Background="{DynamicResource CardBackgroundColor}" BorderBrush="{DynamicResource CardBorderColor}">
+                        <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Button Name="WPFToolsNavFeatures" Content="Sistem &amp; Onarım" Width="Auto" MinWidth="126" Height="28" Padding="10,0" Margin="0,0,6,0" Style="{StaticResource KaanPrimaryButtonStyle}"/>
+                            <Button Name="WPFToolsNavAppx" Content="AppX Temizleyici" Width="Auto" MinWidth="126" Height="28" Padding="10,0" Margin="0,0,6,0"/>
+                            <Button Name="WPFToolsNavUpdates" Content="Güncellemeler" Width="Auto" MinWidth="112" Height="28" Padding="10,0" Margin="0,0,6,0"/>
+                            <Button Name="WPFToolsNavIso" Content="Windows ISO" Width="Auto" MinWidth="106" Height="28" Padding="10,0"/>
+                        </WrapPanel>
+                    </Border>
+
+                    <!-- Relocated Driver Status Panel -->
+                    <Border Grid.Row="1" Name="WPFDriverStatusPanel" Margin="10,2,10,4" Padding="14,10" CornerRadius="{DynamicResource CardCornerRadius}" BorderThickness="1"
+                            Background="{DynamicResource CardBackgroundColor}" BorderBrush="{DynamicResource CardBorderColor}"
+                            AutomationProperties.Name="Sürücü durumu">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Row="0" Grid.Column="0" VerticalAlignment="Center" Margin="0,0,10,0">
+                                <WrapPanel Orientation="Horizontal">
+                                    <TextBlock Text="Sürücü Durumu &amp; Onarım" FontSize="14.5" FontWeight="SemiBold" VerticalAlignment="Center" Foreground="{DynamicResource MainForegroundColor}"/>
+                                    <Border Margin="10,0,0,0" Padding="8,2,10,2" CornerRadius="{DynamicResource BadgeCornerRadius}" VerticalAlignment="Center" Background="{DynamicResource ChipInactiveColor}">
+                                        <StackPanel Orientation="Horizontal">
+                                            <Ellipse Name="WPFDriverNetDot" Width="8" Height="8" Margin="0,0,6,0" VerticalAlignment="Center" Fill="{DynamicResource MutedForegroundColor}"/>
+                                            <TextBlock Name="WPFDriverNetText" Text="Hazır" FontSize="11" VerticalAlignment="Center" Foreground="{DynamicResource MainForegroundColor}"/>
+                                        </StackPanel>
+                                    </Border>
+                                </WrapPanel>
+                                <TextBlock Name="WPFDriverSummary" Margin="0,2,0,0" FontSize="11.5" TextWrapping="Wrap" Foreground="{DynamicResource MutedForegroundColor}"
+                                           Text="Aygıt sürücülerini taramak için 'Yenile' düğmesini kullanın (salt okunur)."/>
+                            </StackPanel>
+                            <Button Grid.Row="0" Grid.Column="1" Name="WPFDriverStatusRefresh" Content="Yenile" Width="Auto" MinWidth="74" Height="28" Padding="10,0" VerticalAlignment="Center"/>
+                            <DockPanel Grid.Row="1" Grid.ColumnSpan="2" Margin="0,6,0,0" LastChildFill="True">
+                                <Button DockPanel.Dock="Right" Name="WPFDriverRepairNow" Content="Eksik Sürücüleri Onar" Width="Auto" MinWidth="148" Height="28" Padding="12,0" Margin="8,2,0,2" IsEnabled="False" Style="{StaticResource KaanPrimaryButtonStyle}"/>
+                                <WrapPanel Name="WPFDriverDeviceList" Orientation="Horizontal" VerticalAlignment="Center"/>
+                            </DockPanel>
+                        </Grid>
+                    </Border>
+
+                    <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Margin="{DynamicResource TabContentMargin}">
+                    <Grid Background="Transparent">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                        </Grid.RowDefinitions>
+                        <Border Grid.Row="0" Style="{StaticResource BorderStyle}" Background="{DynamicResource CardBackgroundColor}" Padding="16,12,16,12" Margin="6,6,6,8">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0" Orientation="Vertical" Margin="0,0,14,0">
+                                    <TextBlock Text="Yapılandırma &amp; Sistem Onarımı" FontSize="20" FontWeight="SemiBold" Background="Transparent"
+                                               FontFamily="{DynamicResource DisplayFontFamily}" Foreground="{DynamicResource MainForegroundColor}"/>
+                                    <TextBlock Margin="0,3,0,0" TextWrapping="Wrap" Background="Transparent" Foreground="{DynamicResource MutedForegroundColor}"
+                                               Text="İsteğe bağlı Windows özelliklerini kurun, ağ/önbellek/SFC/DISM onarımlarını çalıştırın ve klasik denetim araçlarına tek tıkla erişin."/>
+                                </StackPanel>
+                                <Border Grid.Column="1" VerticalAlignment="Center" Background="{DynamicResource ChipActiveColor}" BorderBrush="{DynamicResource AccentNeonColor}"
+                                        BorderThickness="1" CornerRadius="{DynamicResource BadgeCornerRadius}" Padding="10,4,10,4">
+                                    <TextBlock Name="WPFFeaturesSelectedCount" Text="0 özellik seçili" FontSize="12" FontWeight="SemiBold"
+                                               Foreground="{DynamicResource AccentNeonColor}" Background="Transparent"/>
+                                </Border>
+                            </Grid>
+                        </Border>
+                        <Grid Name="featurespanel" Grid.Row="1" Background="Transparent">
+                        </Grid>
+                        <TextBlock Grid.Row="1" Name="WPFConfigEmpty" Visibility="Collapsed" IsHitTestVisible="False" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,36,0,36"
+                                   Text="Aramanızla eşleşen yapılandırma öğesi yok." Background="Transparent" Foreground="{DynamicResource MutedForegroundColor}"/>
+                    </Grid>
+                </ScrollViewer>
+                </Grid>
+            </TabItem>
+            <TabItem Header="Updates" Visibility="Collapsed" Name="WPFTab4">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+                    <Border Grid.Row="0" Margin="10,8,10,4" Padding="8,6" CornerRadius="{DynamicResource CardCornerRadius}" BorderThickness="1"
+                            Background="{DynamicResource CardBackgroundColor}" BorderBrush="{DynamicResource CardBorderColor}">
+                        <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Button Name="WPFToolsNavFeatures_Upd" Content="Sistem &amp; Onarım" Width="Auto" MinWidth="126" Height="28" Padding="10,0" Margin="0,0,6,0"/>
+                            <Button Name="WPFToolsNavAppx_Upd" Content="AppX Temizleyici" Width="Auto" MinWidth="126" Height="28" Padding="10,0" Margin="0,0,6,0"/>
+                            <Button Name="WPFToolsNavUpdates_Upd" Content="Güncellemeler" Width="Auto" MinWidth="112" Height="28" Padding="10,0" Margin="0,0,6,0" Style="{StaticResource KaanPrimaryButtonStyle}"/>
+                            <Button Name="WPFToolsNavIso_Upd" Content="Windows ISO" Width="Auto" MinWidth="106" Height="28" Padding="10,0"/>
+                        </WrapPanel>
+                    </Border>
+                    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Margin="{DynamicResource TabContentMargin}">
+                    <Grid Background="Transparent" MaxWidth="1250" HorizontalAlignment="Center">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+
+                        <Grid Grid.Row="0" Margin="10,12,10,16">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0">
+                                <TextBlock Text="Windows Güncelleme Profilleri"
+                                           FontSize="20"
+                                           FontWeight="SemiBold"
+                                           FontFamily="{DynamicResource DisplayFontFamily}"
+                                           Foreground="{DynamicResource MainForegroundColor}"/>
+                                <TextBlock Text="Windows'un güncellemeleri nasıl alacağını belirleyin. Her profil KaanUtil tarafından yönetilen güncelleme politikalarını yapılandırır."
+                                           Margin="0,4,0,0"
+                                           FontSize="13"
+                                           TextWrapping="Wrap"
+                                           Foreground="{DynamicResource MutedForegroundColor}"/>
+                            </StackPanel>
+                            <Border Name="WPFUpdatesActiveStatus"
+                                    Grid.Column="1"
+                                    VerticalAlignment="Center"
+                                    Margin="16,0,0,0"
+                                    Padding="12,6"
+                                    CornerRadius="8"
+                                    Background="{DynamicResource ChipInactiveColor}"
+                                    BorderBrush="{DynamicResource BorderColor}"
+                                    BorderThickness="1"
+                                    ToolTip="Mevcut Windows Update politika durumu">
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <TextBlock Text="&#xE895;"
+                                               FontFamily="{DynamicResource IconFontFamily}"
+                                               FontSize="13"
+                                               Margin="0,0,7,0"
+                                               VerticalAlignment="Center"
+                                               Foreground="{DynamicResource MutedForegroundColor}"/>
+                                    <TextBlock Name="WPFUpdatesActiveStatusText"
+                                               Text="Aktif Profil: Kontrol ediliyor..."
+                                               FontSize="12"
+                                               FontWeight="SemiBold"
+                                               VerticalAlignment="Center"
+                                               Foreground="{DynamicResource MainForegroundColor}"/>
+                                </StackPanel>
+                            </Border>
+                        </Grid>
+
+                        <UniformGrid Grid.Row="1" Columns="3">
+                            <Border Style="{StaticResource BorderStyle}"
+                                    BorderBrush="{DynamicResource AccentNeonColor}"
+                                    BorderThickness="2"
+                                    Padding="18"
+                                    MinHeight="310">
+                                <Grid>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="*"/>
+                                        <RowDefinition Height="Auto"/>
+                                    </Grid.RowDefinitions>
+                                    <StackPanel Grid.Row="0" Margin="0,0,0,14">
+                                        <Border Background="{DynamicResource ChipActiveColor}" BorderBrush="{DynamicResource AccentNeonColor}" BorderThickness="1"
+                                                CornerRadius="5" Padding="8,2" HorizontalAlignment="Left" Margin="0,0,0,8">
+                                            <TextBlock Text="TAVSİYE EDİLEN" FontSize="10" FontWeight="SemiBold" Foreground="{DynamicResource AccentNeonColor}"/>
+                                        </Border>
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <TextBlock Text="&#xEA18;" FontFamily="{DynamicResource IconFontFamily}" FontSize="17" Margin="0,0,8,0"
+                                                       VerticalAlignment="Center" Foreground="{DynamicResource AccentNeonColor}"/>
+                                            <TextBlock Text="Önerilen"
+                                                       FontSize="18"
+                                                       FontWeight="SemiBold"
+                                                       FontFamily="{DynamicResource DisplayFontFamily}"
+                                                       Foreground="{DynamicResource MainForegroundColor}"/>
+                                        </StackPanel>
+                                        <TextBlock Text="Dengeli güvenlik ve kararlılık"
+                                                   Margin="0,3,0,0"
+                                                   FontSize="12.5"
+                                                   Foreground="{DynamicResource MutedForegroundColor}"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Row="1">
+                                        <TextBlock Text="• Özellik güncellemelerini 365 gün erteler" TextWrapping="Wrap" Margin="0,0,0,7" Foreground="{DynamicResource MainForegroundColor}"/>
+                                        <TextBlock Text="• Kalite güncellemelerini 4 gün erteler" TextWrapping="Wrap" Margin="0,0,0,7" Foreground="{DynamicResource MainForegroundColor}"/>
+                                        <TextBlock Text="• Sürücüleri kalite güncellemelerinden hariç tutar" TextWrapping="Wrap" Margin="0,0,0,7" Foreground="{DynamicResource MainForegroundColor}"/>
+                                        <TextBlock Text="• Kullanıcı oturumu açıkken otomatik yeniden başlatmayı engeller" TextWrapping="Wrap" Margin="0,0,0,12" Foreground="{DynamicResource MainForegroundColor}"/>
+                                        <TextBlock Text="Windows Pro, Enterprise ve Education sürümlerinde desteklenir."
+                                                   FontSize="11.5"
+                                                   TextWrapping="Wrap"
+                                                   Foreground="{DynamicResource MutedForegroundColor}"/>
+                                    </StackPanel>
+                                    <Button Name="WPFUpdatessecurity" Width="Auto" MinWidth="0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                                            Grid.Row="2"
+                                            Style="{StaticResource KaanPrimaryButtonStyle}"
+                                            Content="Önerilen Ayarları Uygula"
+                                            FontSize="{DynamicResource ConfigTabButtonFontSize}"
+                                            Margin="0,16,0,0"
+                                            Padding="10,8"/>
+                                </Grid>
+                            </Border>
+
+                            <Border Style="{StaticResource BorderStyle}" Padding="18" MinHeight="310">
+                                <Grid>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="*"/>
+                                        <RowDefinition Height="Auto"/>
+                                    </Grid.RowDefinitions>
+                                    <StackPanel Grid.Row="0" Margin="0,0,0,14">
+                                        <Border Background="{DynamicResource ChipInactiveColor}" CornerRadius="5" Padding="8,2" HorizontalAlignment="Left" Margin="0,0,0,8">
+                                            <TextBlock Text="STANDART" FontSize="10" FontWeight="SemiBold" Foreground="{DynamicResource MutedForegroundColor}"/>
+                                        </Border>
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <TextBlock Text="&#xE777;" FontFamily="{DynamicResource IconFontFamily}" FontSize="17" Margin="0,0,8,0"
+                                                       VerticalAlignment="Center" Foreground="{DynamicResource MutedForegroundColor}"/>
+                                            <TextBlock Text="Windows Varsayılanı"
+                                                       FontSize="18"
+                                                       FontWeight="SemiBold"
+                                                       FontFamily="{DynamicResource DisplayFontFamily}"
+                                                       Foreground="{DynamicResource MainForegroundColor}"/>
+                                        </StackPanel>
+                                        <TextBlock Text="Denetimi Windows'a geri devret"
+                                                   Margin="0,3,0,0"
+                                                   FontSize="12.5"
+                                                   Foreground="{DynamicResource MutedForegroundColor}"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Row="1">
+                                        <TextBlock Text="• KaanUtil tarafından uygulanan güncelleme ilkelerini kaldırır" TextWrapping="Wrap" Margin="0,0,0,7" Foreground="{DynamicResource MainForegroundColor}"/>
+                                        <TextBlock Text="• Güncelleme servis başlangıç ayarlarını eski haline getirir" TextWrapping="Wrap" Margin="0,0,0,7" Foreground="{DynamicResource MainForegroundColor}"/>
+                                        <TextBlock Text="• Güncelleme zamanlanmış görevlerini yeniden etkinleştirir" TextWrapping="Wrap" Margin="0,0,0,12" Foreground="{DynamicResource MainForegroundColor}"/>
+                                        <TextBlock Text="Önerilen veya Devre Dışı Bırak profilini geri almak için kullanın."
+                                                   FontSize="11.5"
+                                                   TextWrapping="Wrap"
+                                                   Foreground="{DynamicResource MutedForegroundColor}"/>
+                                    </StackPanel>
+                                    <Button Name="WPFUpdatesdefault" Width="Auto" MinWidth="0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                                            Grid.Row="2"
+                                            Content="Varsayılanlara Sıfırla"
+                                            FontSize="{DynamicResource ConfigTabButtonFontSize}"
+                                            Margin="0,16,0,0"
+                                            Padding="10,8"/>
+                                </Grid>
+                            </Border>
+
+                            <Border Style="{StaticResource BorderStyle}" BorderBrush="{DynamicResource InfoBarDangerBorderColor}" Padding="18" MinHeight="310">
+                                <Grid>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="*"/>
+                                        <RowDefinition Height="Auto"/>
+                                    </Grid.RowDefinitions>
+                                    <StackPanel Grid.Row="0" Margin="0,0,0,14">
+                                        <Border Background="{DynamicResource InfoBarDangerBackgroundColor}" BorderBrush="{DynamicResource InfoBarDangerBorderColor}"
+                                                BorderThickness="1" CornerRadius="5" Padding="8,2" HorizontalAlignment="Left" Margin="0,0,0,8">
+                                            <TextBlock Text="İLERİ DÜZEY / RİSKLİ" FontSize="10" FontWeight="SemiBold" Foreground="{DynamicResource DangerGlowColor}"/>
+                                        </Border>
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <TextBlock Text="&#xE7BA;" FontFamily="{DynamicResource IconFontFamily}" FontSize="17" Margin="0,0,8,0"
+                                                       VerticalAlignment="Center" Foreground="{DynamicResource DangerGlowColor}"/>
+                                            <TextBlock Text="Güncellemeleri Kapat"
+                                                       FontSize="18"
+                                                       FontWeight="SemiBold"
+                                                       FontFamily="{DynamicResource DisplayFontFamily}"
+                                                       Foreground="{DynamicResource DangerGlowColor}"/>
+                                        </StackPanel>
+                                        <TextBlock Text="Yalnızca İleri Düzey Kullanım"
+                                                   Margin="0,3,0,0"
+                                                   FontSize="12.5"
+                                                   Foreground="{DynamicResource MutedForegroundColor}"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Row="1">
+                                        <TextBlock Text="• Otomatik güncelleme politikasını kapatır" TextWrapping="Wrap" Margin="0,0,0,7" Foreground="{DynamicResource MainForegroundColor}"/>
+                                        <TextBlock Text="• Güncelleme servislerini ve zamanlanmış görevlerini durdurur" TextWrapping="Wrap" Margin="0,0,0,7" Foreground="{DynamicResource MainForegroundColor}"/>
+                                        <TextBlock Text="• İndirilen geçici güncelleme dosyalarını temizler" TextWrapping="Wrap" Margin="0,0,0,12" Foreground="{DynamicResource MainForegroundColor}"/>
+                                        <TextBlock Text="Bu profil aktifken güvenlik güncellemeleri dahil hiçbir güncelleme yüklenmez."
+                                                   FontSize="11.5"
+                                                   TextWrapping="Wrap"
+                                                   Foreground="{DynamicResource DangerGlowColor}"/>
+                                    </StackPanel>
+                                    <Button Name="WPFUpdatesdisable" Width="Auto" MinWidth="0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                                            Grid.Row="2"
+                                            Content="Güncellemeleri Tamamen Kapat"
+                                            FontSize="{DynamicResource ConfigTabButtonFontSize}"
+                                            Foreground="{DynamicResource DangerGlowColor}"
+                                            Margin="0,16,0,0"
+                                            Padding="10,8"/>
+                                </Grid>
+                            </Border>
+                        </UniformGrid>
+
+                        <Border Grid.Row="2" Style="{StaticResource BorderStyle}" Margin="8,14,8,8" Padding="12">
+                            <TextBlock Text="Değişiklikler sistem genelinde geçerlidir. Profil değiştirdikten sonra Windows'u yeniden başlatın. İlkeleri kaldırmak için Varsayılanlara Sıfırla seçeneğini kullanın."
+                                       TextWrapping="Wrap"
+                                       HorizontalAlignment="Center"
+                                       Foreground="{DynamicResource MainForegroundColor}"/>
+                        </Border>
+                    </Grid>
+                </ScrollViewer>
+                </Grid>
+            </TabItem>
+            <TabItem Header="Win11ISO" Visibility="Collapsed" Name="WPFTab5">
+                <Grid Name="Win11ISOPanel" Margin="{DynamicResource TabContentMargin}" Background="Transparent">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>  <!-- Sub-nav -->
+                        <RowDefinition Height="*"/>     <!-- Steps 1-4 -->
+                        <RowDefinition Height="180"/>   <!-- Log / Status -->
+                    </Grid.RowDefinitions>
+
+                    <Border Grid.Row="0" Margin="2,2,2,6" Padding="8,6" CornerRadius="{DynamicResource CardCornerRadius}" BorderThickness="1"
+                            Background="{DynamicResource CardBackgroundColor}" BorderBrush="{DynamicResource CardBorderColor}">
+                        <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Button Name="WPFToolsNavFeatures_Iso" Content="Sistem &amp; Onarım" Width="Auto" MinWidth="126" Height="28" Padding="10,0" Margin="0,0,6,0"/>
+                            <Button Name="WPFToolsNavAppx_Iso" Content="AppX Temizleyici" Width="Auto" MinWidth="126" Height="28" Padding="10,0" Margin="0,0,6,0"/>
+                            <Button Name="WPFToolsNavUpdates_Iso" Content="Güncellemeler" Width="Auto" MinWidth="112" Height="28" Padding="10,0" Margin="0,0,6,0"/>
+                            <Button Name="WPFToolsNavIso_Iso" Content="Windows ISO" Width="Auto" MinWidth="106" Height="28" Padding="10,0" Style="{StaticResource KaanPrimaryButtonStyle}"/>
+                        </WrapPanel>
+                    </Border>
+
+                    <!-- Steps 1-4 -->
+                    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,0,4,0">
+                    <StackPanel>
+                            <Border Style="{StaticResource BorderStyle}" Background="{DynamicResource CardBackgroundColor}" Padding="16,12,16,12" Margin="5,4,5,8">
+                                <StackPanel>
+                                    <TextBlock Text="Windows 11 ISO &amp; USB Oluşturucu" FontSize="20" FontWeight="SemiBold" Background="Transparent"
+                                               FontFamily="{DynamicResource DisplayFontFamily}" Foreground="{DynamicResource MainForegroundColor}"/>
+                                    <TextBlock Margin="0,2,0,0" TextWrapping="Wrap" Background="Transparent" Foreground="{DynamicResource MutedForegroundColor}"
+                                               Text="Resmi Microsoft Windows 11 ISO imajını doğrulayın, isteğe bağlı sürücü entegrasyonu ve katılımsız kurulum ayarlarıyla özelleştirin."/>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- ─── STEP 1 : Select Windows 11 ISO ─────────────── -->
+                            <Grid Name="WPFWin11ISOSelectSection" Margin="0" HorizontalAlignment="Stretch" MinWidth="{DynamicResource ButtonWidth}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+
+                                <!-- Left: File Selector -->
+                                <Border Grid.Column="0" Style="{StaticResource BorderStyle}" Margin="5" Padding="15">
+                                <StackPanel>
+                                    <TextBlock FontSize="{DynamicResource HeaderFontSize}" FontWeight="SemiBold"
+                                               FontFamily="{DynamicResource DisplayFontFamily}"
+                                               Foreground="{DynamicResource MainForegroundColor}" Margin="0,0,0,8">
+                                        Adım 1 - Windows 11 ISO Dosyasını Seçin
+                                    </TextBlock>
+                                    <TextBlock FontSize="{DynamicResource FontSize}" Foreground="{DynamicResource MainForegroundColor}"
+                                               TextWrapping="Wrap" Margin="0,0,0,6">
+                                        Yerel olarak indirdiğiniz Windows 11 ISO dosyasını seçin. Yalnızca Microsoft'tan
+                                        indirilen resmi ISO dosyaları desteklenir.
+                                    </TextBlock>
+                                    <TextBlock FontSize="{DynamicResource FontSize}" Foreground="{DynamicResource MutedForegroundColor}"
+                                               TextWrapping="Wrap" Margin="0,0,0,12" FontStyle="Italic">
+                                        <Run FontWeight="Bold" Foreground="{DynamicResource MainForegroundColor}">NOT:</Run> Bu özellik yalnızca Sıfır ve Temiz Windows kurulumları içindir.
+                                    </TextBlock>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBox Grid.Column="0"
+                                                 Name="WPFWin11ISOPath"
+                                                 IsReadOnly="True"
+                                                 VerticalAlignment="Center"
+                                                 Padding="8,5"
+                                                 Margin="0,0,6,0"
+                                                 Text="ISO seçilmedi..."
+                                                 Foreground="{DynamicResource MainForegroundColor}"
+                                                 Background="{DynamicResource ComboBoxBackgroundColor}"/>
+                                        <Button Grid.Column="1"
+                                                Name="WPFWin11ISOBrowseButton"
+                                                Style="{StaticResource KaanPrimaryButtonStyle}"
+                                                Content="Gözat"
+                                                Width="Auto" MinWidth="82" Padding="14,0"
+                                                Height="{DynamicResource ButtonHeight}"/>
+                                    </Grid>
+                                    <TextBlock Name="WPFWin11ISOFileInfo"
+                                               FontSize="{DynamicResource FontSize}"
+                                               Foreground="{DynamicResource MainForegroundColor}"
+                                               Margin="0,8,0,0"
+                                               TextWrapping="Wrap"
+                                               Visibility="Collapsed"/>
+                                </StackPanel>
+                                </Border>
+
+                                <!-- Right: Download guidance -->
+                                <Border Grid.Column="1"
+                                        Background="{DynamicResource InfoBarWarningBackgroundColor}"
+                                        BorderBrush="{DynamicResource InfoBarWarningBorderColor}"
+                                        BorderThickness="1" CornerRadius="{DynamicResource CardCornerRadius}"
+                                        Margin="5" Padding="15">
+                                    <StackPanel>
+                                        <TextBlock FontSize="{DynamicResource FontSize}" FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource WarningGlowColor}" Margin="0,0,0,8">
+                                            Önemli: Resmi Microsoft ISO Dosyası Kullanın
+                                        </TextBlock>
+                                        <TextBlock FontSize="{DynamicResource FontSize}"
+                                                   Foreground="{DynamicResource MainForegroundColor}"
+                                                   TextWrapping="Wrap" Margin="0,0,0,8">
+                                            Windows 11 ISO dosyasını doğrudan Microsoft.com üzerinden indirin.
+                                            Üçüncü taraf, önceden modifiye edilmiş veya gayri resmi imajlar desteklenmez
+                                            ve hatalı sonuçlar doğurabilir.
+                                        </TextBlock>
+                                        <TextBlock FontSize="{DynamicResource FontSize}"
+                                                   Foreground="{DynamicResource MainForegroundColor}"
+                                                   TextWrapping="Wrap" Margin="0,0,0,6">
+                                            Microsoft indirme sayfasında şunları seçin:
+                                        </TextBlock>
+                                        <TextBlock FontSize="{DynamicResource FontSize}"
+                                                   Foreground="{DynamicResource MainForegroundColor}"
+                                                   TextWrapping="Wrap" Margin="12,0,0,12">
+                                            - Sürüm : Windows 11
+                                            <LineBreak/>- Dil : Tercih ettiğiniz dil
+                                            <LineBreak/>- Mimari : 64-bit (x64)
+                                        </TextBlock>
+                                        <Button Name="WPFWin11ISODownloadLink"
+                                                Content="Microsoft İndirme Sayfasını Aç"
+                                                HorizontalAlignment="Left"
+                                                Width="Auto" Padding="12,0"
+                                                Height="{DynamicResource ButtonHeight}"/>
+                                    </StackPanel>
+                                </Border>
+                            </Grid>
+
+                            <!-- ─── STEP 2 : Mount & Verify ISO ──────────────────── -->
+                            <Grid Name="WPFWin11ISOMountSection"
+                                  Margin="5"
+                                  Visibility="Collapsed"
+                                  HorizontalAlignment="Stretch" MinWidth="{DynamicResource ButtonWidth}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+
+                                <StackPanel Grid.Column="0" Margin="0,0,20,0" VerticalAlignment="Top">
+                                    <TextBlock FontSize="{DynamicResource FontSize}" FontWeight="Bold"
+                                               Foreground="{DynamicResource MainForegroundColor}" Margin="0,0,0,8">
+                                        Adım 2 - ISO'yu Bağla &amp; Doğrula
+                                    </TextBlock>
+                                    <TextBlock FontSize="{DynamicResource FontSize}"
+                                               Foreground="{DynamicResource MainForegroundColor}"
+                                               TextWrapping="Wrap" Margin="0,0,0,12" MaxWidth="320">
+                                        Herhangi bir değişiklik yapmadan önce ISO'yu bağlar ve geçerli bir Windows 11
+                                        install.wim içerdiğini doğrular.
+                                    </TextBlock>
+                                    <Button Name="WPFWin11ISOMountButton"
+                                            Content="ISO'yu Bağla &amp; Doğrula"
+                                            HorizontalAlignment="Left"
+                                            Width="Auto" Padding="12,0"
+                                            Height="{DynamicResource ButtonHeight}"/>
+                                    <CheckBox Name="WPFWin11ISOInjectDrivers"
+                                              Content="Mevcut sistem sürücülerini entegre et"
+                                              FontSize="{DynamicResource FontSize}"
+                                              Foreground="{DynamicResource MainForegroundColor}"
+                                              IsChecked="False"
+                                              Margin="0,8,0,0"
+                                              ToolTip="Kurulum için önyükleme-depolama sürücülerini hazırlar ve dışa aktarılan tüm sürücüleri tek bir DISM geçişinde seçilen install.wim sürümüne ekler."/>
+                                </StackPanel>
+
+                                <!-- Verification results panel -->
+                                <Border Grid.Column="1"
+                                        Name="WPFWin11ISOVerifyResultPanel"
+                                        Background="{DynamicResource MainBackgroundColor}"
+                                        BorderBrush="{DynamicResource BorderColor}"
+                                        BorderThickness="1" CornerRadius="{DynamicResource CardCornerRadius}"
+                                        Padding="12" Margin="0,0,0,0"
+                                        Visibility="Collapsed">
+                                    <StackPanel>
+                                        <TextBlock Name="WPFWin11ISOMountDriveLetter"
+                                                   FontSize="{DynamicResource FontSize}"
+                                                   Foreground="{DynamicResource MainForegroundColor}"
+                                                   Margin="0,0,0,4"/>
+                                        <TextBlock Name="WPFWin11ISOArchLabel"
+                                                   FontSize="{DynamicResource FontSize}"
+                                                   Foreground="{DynamicResource MainForegroundColor}"
+                                                   Margin="0,0,0,4"/>
+                                        <TextBlock FontSize="{DynamicResource FontSize}" FontWeight="Bold"
+                                                   Foreground="{DynamicResource MainForegroundColor}"
+                                                   Margin="0,6,0,4">
+                                            Sürüm Seçin:
+                                        </TextBlock>
+                                        <ComboBox Name="WPFWin11ISOEditionComboBox"
+                                                  FontSize="{DynamicResource FontSize}"
+                                                  Foreground="{DynamicResource MainForegroundColor}"
+                                                  Background="{DynamicResource MainBackgroundColor}"
+                                                  HorizontalAlignment="Left"
+                                                  Margin="0,0,0,0"/>
+                                    </StackPanel>
+                                </Border>
+                            </Grid>
+
+                            <!-- ─── STEP 3 : Modify install.wim ───────────────────── -->
+                            <StackPanel Name="WPFWin11ISOModifySection"
+                                        Margin="5"
+                                        Visibility="Collapsed"
+                                        HorizontalAlignment="Stretch" MinWidth="{DynamicResource ButtonWidth}">
+                                <TextBlock FontSize="{DynamicResource FontSize}" FontWeight="Bold"
+                                           Foreground="{DynamicResource MainForegroundColor}" Margin="0,0,0,8">
+                                    Adım 3 - install.wim Dosyasını Özelleştir
+                                </TextBlock>
+                                <TextBlock FontSize="{DynamicResource FontSize}"
+                                           Foreground="{DynamicResource MainForegroundColor}"
+                                           TextWrapping="Wrap" Margin="0,0,0,12">
+                                    ISO içeriği geçici bir çalışma dizinine çıkarılacak,
+                                    install.wim düzenlenecek (bileşenler temizlenecek, optimizasyonlar uygulanacak)
+                                    ve paketlenecektir. Bu işlem donanım hızınıza bağlı olarak birkaç dakika sürebilir.
+                                </TextBlock>
+                                <Button Name="WPFWin11ISOModifyButton"
+                                        Content="Windows ISO Özelleştiriciyi Başlat"
+                                        HorizontalAlignment="Left"
+                                        Width="Auto" Padding="12,0"
+                                        Height="{DynamicResource ButtonHeight}"/>
+                            </StackPanel>
+
+                            <!-- ─── STEP 4 : Output Options ───────────────────────── -->
+                            <StackPanel Name="WPFWin11ISOOutputSection"
+                                        Margin="5"
+                                        Visibility="Collapsed"
+                                        HorizontalAlignment="Stretch" MinWidth="{DynamicResource ButtonWidth}">
+                                <!-- Header row: title + Clean & Reset button -->
+                                <Grid Margin="0,0,0,12">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" FontSize="{DynamicResource FontSize}" FontWeight="Bold"
+                                               Foreground="{DynamicResource MainForegroundColor}"
+                                               VerticalAlignment="Center">
+                                        Adım 4 - Çıktı: Özelleştirilmiş imajla ne yapmak istersiniz?
+                                    </TextBlock>
+                                    <Button Grid.Column="1"
+                                            Name="WPFWin11ISOCleanResetButton"
+                                            Content="Temizle &amp; Sıfırla"
+                                            Foreground="{DynamicResource DangerGlowColor}"
+                                            Width="Auto" Padding="12,0"
+                                            Height="{DynamicResource ButtonHeight}"
+                                            ToolTip="Geçici çalışma dizinini siler ve arayüzü Adım 1'e sıfırlar"
+                                            Margin="12,0,0,0"/>
+                                </Grid>
+
+                                <!-- ── Choice prompt buttons ── -->
+                                <Grid Margin="0,0,0,12">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="16"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Button Grid.Column="0"
+                                            Name="WPFWin11ISOChooseISOButton"
+                                            Content="ISO Dosyası Olarak Kaydet"
+                                            HorizontalAlignment="Stretch"
+                                            Width="Auto" Padding="12,0"
+                                            Height="{DynamicResource ButtonHeight}"/>
+                                    <Button Grid.Column="2"
+                                            Name="WPFWin11ISOChooseUSBButton"
+                                            Content="Doğrudan USB Belleğe Yaz (Belleği Siler)"
+                                            Foreground="{DynamicResource DangerGlowColor}"
+                                            HorizontalAlignment="Stretch"
+                                            Width="Auto" Padding="12,0"
+                                            Height="{DynamicResource ButtonHeight}"/>
+                                </Grid>
+
+                                <!-- ── USB write sub-panel (revealed on USB choice) ── -->
+                                <Border Name="WPFWin11ISOOptionUSB"
+                                        Style="{StaticResource BorderStyle}"
+                                        BorderBrush="{DynamicResource InfoBarDangerBorderColor}"
+                                        Visibility="Collapsed"
+                                        Margin="0,8,0,0">
+                                    <StackPanel>
+                                        <TextBlock FontSize="{DynamicResource FontSize}"
+                                                   Foreground="{DynamicResource MainForegroundColor}"
+                                                   TextWrapping="Wrap" Margin="0,0,0,8">
+                                            <Run FontWeight="SemiBold" Foreground="{DynamicResource DangerGlowColor}">Dikkat: Seçilen USB bellekteki tüm veriler kalıcı olarak silinecektir.</Run>
+                                            <LineBreak/>
+                                            Aşağıdan bir USB bellek seçin, ardından Sil &amp; USB'ye Yaz butonuna tıklayın.
+                                        </TextBlock>
+                                        <!-- USB drive selector row -->
+                                        <Grid Margin="0,0,0,8">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <ComboBox Grid.Column="0"
+                                                      Name="WPFWin11ISOUSBDriveComboBox"
+                                                      Foreground="{DynamicResource MainForegroundColor}"
+                                                      Background="{DynamicResource MainBackgroundColor}"
+                                                      VerticalAlignment="Center"
+                                                      Margin="0,0,6,0"/>
+                                            <Button Grid.Column="1"
+                                                    Name="WPFWin11ISORefreshUSBButton"
+                                                    Content="Yenile"
+                                                    Width="Auto" Padding="8,0"
+                                                    Height="{DynamicResource ButtonHeight}"/>
+                                        </Grid>
+                                        <Button Name="WPFWin11ISOWriteUSBButton"
+                                                Content="Sil &amp; USB'ye Yaz"
+                                                Foreground="{DynamicResource DangerGlowColor}"
+                                                HorizontalAlignment="Stretch"
+                                                Width="Auto" Padding="12,0"
+                                                Height="{DynamicResource ButtonHeight}"
+                                                Margin="0,0,0,10"/>
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+
+                    </StackPanel>
+                    </ScrollViewer>
+
+                    <!-- Durum Günlüğü (fixed bottom log area so Steps scroll cleanly) -->
+                    <Grid Grid.Row="2" Margin="5">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                        </Grid.RowDefinitions>
+                        <TextBlock Grid.Row="0"
+                                   FontSize="{DynamicResource FontSize}" FontWeight="Bold"
+                                   Foreground="{DynamicResource MainForegroundColor}"
+                                   Margin="0,0,0,4">
+                            Durum Günlüğü
+                        </TextBlock>
+                        <TextBox Grid.Row="1"
+                                 Name="WPFWin11ISOStatusLog"
+                                 IsReadOnly="True"
+                                 MinHeight="120"
+                                 TextWrapping="Wrap"
+                                 VerticalScrollBarVisibility="Visible"
+                                 VerticalAlignment="Stretch"
+                                 Padding="10"
+                                 Background="{DynamicResource CardBackgroundColor}"
+                                 Foreground="{DynamicResource MainForegroundColor}"
+                                 BorderBrush="{DynamicResource CardBorderColor}"
+                                 BorderThickness="1"
+                                 Text="Hazır. Başlamak için lütfen bir Windows 11 ISO dosyası seçin."/>
+                    </Grid>
+
+                </Grid>
+            </TabItem>
+            <TabItem Header="AppX" Visibility="Collapsed" Name="WPFTab6">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <Border Grid.Row="0" Margin="10,8,10,4" Padding="8,6" CornerRadius="{DynamicResource CardCornerRadius}" BorderThickness="1"
+                            Background="{DynamicResource CardBackgroundColor}" BorderBrush="{DynamicResource CardBorderColor}">
+                        <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Button Name="WPFToolsNavFeatures_Appx" Content="Sistem &amp; Onarım" Width="Auto" MinWidth="126" Height="28" Padding="10,0" Margin="0,0,6,0"/>
+                            <Button Name="WPFToolsNavAppx_Appx" Content="AppX Temizleyici" Width="Auto" MinWidth="126" Height="28" Padding="10,0" Margin="0,0,6,0" Style="{StaticResource KaanPrimaryButtonStyle}"/>
+                            <Button Name="WPFToolsNavUpdates_Appx" Content="Güncellemeler" Width="Auto" MinWidth="112" Height="28" Padding="10,0" Margin="0,0,6,0"/>
+                            <Button Name="WPFToolsNavIso_Appx" Content="Windows ISO" Width="Auto" MinWidth="106" Height="28" Padding="10,0"/>
+                        </WrapPanel>
+                    </Border>
+
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Grid.Row="1" Margin="{DynamicResource TabContentMargin}">
+                        <Grid Background="Transparent">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+
+                            <Border Grid.Row="0" Grid.Column="0" Style="{StaticResource BorderStyle}" Background="{DynamicResource CardBackgroundColor}" Padding="16,12,16,12" Margin="6,6,6,8">
+                                <StackPanel Orientation="Vertical">
+                                    <StackPanel Margin="0,0,0,10">
+                                        <TextBlock Text="Mağaza &amp; Yerleşik AppX Temizleyici" FontSize="20" FontWeight="SemiBold" Background="Transparent"
+                                                   FontFamily="{DynamicResource DisplayFontFamily}" Foreground="{DynamicResource MainForegroundColor}"/>
+                                        <TextBlock Margin="0,2,0,0" TextWrapping="Wrap" Background="Transparent" Foreground="{DynamicResource MutedForegroundColor}"
+                                                   Text="Microsoft Store ve yerleşik Windows uygulamalarını mevcut ve gelecekteki kullanıcı profilleri için güvenle kaldırın veya geri yükleyin."/>
+                                    </StackPanel>
+                                    <WrapPanel Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center">
+                                        <Button Name="WPFSelectSafeAppx" Content="Güvenli Bloatware Seç" Margin="0,2,6,2" Width="Auto" MinWidth="168" Height="{DynamicResource ButtonHeight}"
+                                                Style="{StaticResource KaanPrimaryButtonStyle}"
+                                                ToolTip="İzin listesindeki korunan paketlere (Store, Hesap Makinesi, Kamera, Fotoğraflar, Not Defteri, Xbox Kimlik vb.) dokunmadan yalnızca güvenli bloatware paketlerini seçer."/>
+                                        <Border Width="1" Height="18" Margin="4,0,8,0" VerticalAlignment="Center" Background="{DynamicResource CardBorderColor}"/>
+                                        <Button Name="WPFDefaultAppxSelection" Content="Varsayılan" Margin="2" Width="Auto" MinWidth="104" Height="{DynamicResource ButtonHeight}"
+                                                ToolTip="Önerilen 8 gereksiz Microsoft Store uygulamasını seçer (Feedback Hub, Get Help, Solitaire, Power Automate, To Do, Bing News, Office Hub, Clipchamp)."/>
+                                        <Button Name="WPFGetInstalledAppx" Content="Yüklü Olanları Getir" Margin="2" Width="Auto" MinWidth="144" Height="{DynamicResource ButtonHeight}"/>
+                                        <Button Name="WPFSelectAllAppx" Content="Tümünü Seç" Margin="2" Width="Auto" MinWidth="104" Height="{DynamicResource ButtonHeight}"/>
+                                        <Button Name="WPFClearAppxSelection" Content="Seçimi Temizle" Margin="2" Width="Auto" MinWidth="116" Height="{DynamicResource ButtonHeight}"/>
+                                    </WrapPanel>
+                                </StackPanel>
+                            </Border>
+
+                            <Grid Name="appxpanel" Grid.Row="1">
+                            </Grid>
+                            <TextBlock Grid.Row="1" Name="WPFAppxEmpty" Visibility="Collapsed" IsHitTestVisible="False" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,36,0,36"
+                                       Text="Aramanızla eşleşen AppX paketi yok." Background="Transparent" Foreground="{DynamicResource MutedForegroundColor}"/>
+
+                            <Border Grid.Row="2" Style="{StaticResource InfoBarBorderStyle}" Margin="6,10,6,5"
+                                    Background="{DynamicResource CardBackgroundColor}" BorderBrush="{DynamicResource CardBorderColor}">
+                                <DockPanel>
+                                    <TextBlock DockPanel.Dock="Left" Text="&#xE946;" FontFamily="{DynamicResource IconFontFamily}" FontSize="16" Margin="0,1,10,0"
+                                               VerticalAlignment="Top" Background="Transparent" Foreground="{DynamicResource AccentNeonColor}"/>
+                                    <TextBlock TextWrapping="Wrap" Background="Transparent" Foreground="{DynamicResource MainForegroundColor}">
+                                        <Run Text="Not:" FontWeight="SemiBold"/>
+                                        <Run Text=" 'Seçilenleri Yükle' yerel bildirim mevcutsa kaydeder, aksi halde Microsoft Store'u kullanır. 'Seçilenleri Kaldır' paketleri mevcut ve yeni kullanıcı profillerinden temizler."/>
+                                    </TextBlock>
+                                </DockPanel>
+                            </Border>
+                        </Grid>
+                    </ScrollViewer>
+
+                    <Border Grid.Row="2" Background="{DynamicResource CardBackgroundColor}" BorderBrush="{DynamicResource CardBorderColor}" BorderThickness="1"
+                            CornerRadius="{DynamicResource CardCornerRadius}" HorizontalAlignment="Stretch" Padding="14,8,14,8" Margin="10,2,10,8">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+                            <DockPanel Grid.Row="0" LastChildFill="True" VerticalAlignment="Center">
+                                <TextBlock Name="WPFAppxSelectedCount" DockPanel.Dock="Left" Text="0 paket seçili" FontWeight="SemiBold"
+                                           VerticalAlignment="Center" Background="Transparent" Foreground="{DynamicResource AccentNeonColor}"/>
+                                <TextBlock Margin="12,0,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Background="Transparent" Foreground="{DynamicResource MutedForegroundColor}"
+                                           FontSize="{DynamicResource BadgeFontSize}"
+                                           ToolTip="Kaldırılan uygulamalar gerekirse Microsoft Store üzerinden yeniden kurulabilir."
+                                           Text="Kaldırılan uygulamalar gerekirse Microsoft Store üzerinden yeniden kurulabilir."/>
+                            </DockPanel>
+                            <WrapPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,6,0,0">
+                                <Button Name="WPFBackToTweaks" Content="&#x2190; Optimizasyona Dön" Margin="4,2" Padding="12,0" Width="Auto" MinWidth="148" Height="{DynamicResource ButtonHeight}"/>
+                                <Button Name="WPFInstallSelectedAppx" Content="Seçilenleri Yükle" Margin="4,2" Padding="12,0" Width="Auto" MinWidth="136" Height="{DynamicResource ButtonHeight}"/>
+                                <Border Width="1" Height="18" Margin="6,0,6,0" VerticalAlignment="Center" Background="{DynamicResource CardBorderColor}"/>
+                                <Button Name="WPFRemoveSelectedAppx" Content="Seçilenleri Kaldır" Foreground="{DynamicResource DangerGlowColor}" Margin="4,2,0,2" Padding="12,0" Width="Auto" MinWidth="144" Height="{DynamicResource ButtonHeight}"/>
+                            </WrapPanel>
+                        </Grid>
+                    </Border>
+                </Grid>
+            </TabItem>
+
+            <!-- KaanConfig and KaanTweaks share one layout: a header with the title and summary,
+                 the generated category columns in the middle, and a responsive action bar that
+                 stays at the bottom however far the list is scrolled. Global SearchBar filters them. -->

@@ -34,13 +34,16 @@
     )
 
     $isDryRun = $DryRun -or ($null -ne $sync -and $sync.DryRun -eq $true)
+    $sysPath   = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile'
     $gamesPath = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile\Tasks\Games'
 
+    # SystemResponsiveness = 10: Windows'un kabul ettigi en dusuk deger (AtlasOS / Microsoft belgesi).
     $values = @(
-        @{ Path = $gamesPath; Name = 'GPU Priority';        Type = 'DWord';  Value = 8 },
-        @{ Path = $gamesPath; Name = 'Priority';            Type = 'DWord';  Value = 6 },
-        @{ Path = $gamesPath; Name = 'Scheduling Category'; Type = 'String'; Value = 'High' },
-        @{ Path = $gamesPath; Name = 'SFIO Priority';       Type = 'String'; Value = 'High' }
+        @{ Path = $sysPath;   Name = 'SystemResponsiveness'; Type = 'DWord';  Value = 10 },
+        @{ Path = $gamesPath; Name = 'GPU Priority';         Type = 'DWord';  Value = 8 },
+        @{ Path = $gamesPath; Name = 'Priority';             Type = 'DWord';  Value = 6 },
+        @{ Path = $gamesPath; Name = 'Scheduling Category';  Type = 'String'; Value = 'High' },
+        @{ Path = $gamesPath; Name = 'SFIO Priority';        Type = 'String'; Value = 'High' }
     )
 
     Write-KaanUiLog -Level "INFO" -Component "MMCSS" -Message "MMCSS 'Games' gorev profili rekabetci oyun degerlerine ayarlaniyor (DryRun=$isDryRun)..."

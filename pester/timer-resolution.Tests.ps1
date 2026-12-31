@@ -6,56 +6,10 @@ BeforeAll {
     $script:repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
     . (Join-Path $script:repoRoot "functions\private\Write-KaanUiLog.ps1")
     . (Join-Path $script:repoRoot "functions\private\New-KaanResult.ps1")
-    . (Join-Path $script:repoRoot "functions\public\Set-KaanTimerResolutionNt.ps1")
-    . (Join-Path $script:repoRoot "functions\public\Restore-KaanTimerResolutionNt.ps1")
     . (Join-Path $script:repoRoot "functions\public\Get-KaanDpcLatency.ps1")
 
     function Write-KaanUiLog { param($Level, $Component, $Message) $null = $Level, $Component, $Message  }
     function Get-KaanMsiDeviceList { }
-}
-
-Describe "Set-KaanTimerResolutionNt & Restore-KaanTimerResolutionNt" {
-    It "runs Set-KaanTimerResolutionNt in DryRun without modifying the system" {
-        $result = Set-KaanTimerResolutionNt -DesiredResolutionMs 0.5 -DryRun
-        $result | Should -Not -BeNullOrEmpty
-        $result.Success | Should -BeTrue
-        $result.Changed | Should -BeFalse
-        $result.Message | Should -Match '\[DryRun\]'
-    }
-
-    It "reverts timer resolution via Restore-KaanTimerResolutionNt in DryRun" {
-        $result = Restore-KaanTimerResolutionNt -DryRun
-        $result | Should -Not -BeNullOrEmpty
-        $result.Success | Should -BeTrue
-        $result.Changed | Should -BeFalse
-    }
-
-    It "delegates -Undo switch in Set-KaanTimerResolutionNt to revert mode" {
-        $result = Set-KaanTimerResolutionNt -Undo -DryRun
-        $result | Should -Not -BeNullOrEmpty
-        $result.Success | Should -BeTrue
-        $result.Changed | Should -BeFalse
-    }
-
-    It "successfully queries and applies 0.5ms resolution in real invocation" {
-        $result = Set-KaanTimerResolutionNt -DesiredResolutionMs 0.5
-        $result | Should -Not -BeNullOrEmpty
-        $result.Success | Should -BeTrue
-        $result.Message | Should -Match '\d+(\.\d+)?\s*ms'
-
-        [uint32]$min = 0
-        [uint32]$max = 0
-        [uint32]$cur = 0
-        $null = [KaanNtTimerNative]::NtQueryTimerResolution([ref]$min, [ref]$max, [ref]$cur)
-        $expectedMs = [math]::Round([math]::Max($max, 5000) / 10000.0, 4)
-        $result.AppliedResolutionMs | Should -BeGreaterOrEqual $expectedMs
-        $result.AppliedResolutionMs | Should -BeLessOrEqual ([math]::Round($min / 10000.0, 4))
-
-        # Restore immediately
-        $restore = Restore-KaanTimerResolutionNt
-        $restore | Should -Not -BeNullOrEmpty
-        $restore.Success | Should -BeTrue
-    }
 }
 
 Describe "Get-KaanDpcLatency" {

@@ -4,9 +4,9 @@
         Returns an on-disk path for a helper script that ships with KaanUtil.
 
     .DESCRIPTION
-        Prefers the copy in the KaanUtil folder ($sync.KaanRoot): tools\DriverManager.ps1 or
-        assets\KaanProfile.ps1. When the compiled script runs without the source tree, the
-        base64 copy that Compile.ps1 embedded in $sync.KaanEmbeddedScripts is decoded to
+        Prefers the copy in the KaanUtil folder ($sync.KaanRoot): tools\DriverManager.ps1.
+        When the compiled script runs without the source tree, the embedded copy in
+        $sync.KaanEmbeddedScripts is decoded to
         %ProgramData%\KaanToolbox\bin\<Name> (hardened: only SYSTEM and Administrators write
         there), saved as UTF-8 with BOM so Windows PowerShell 5.1 reads its Turkish text
         correctly. An identical file already there is reused as is. Nothing is extracted when
@@ -18,7 +18,7 @@
         Returns $null (with a warning) when neither copy is available.
 
     .PARAMETER Name
-        DriverManager.ps1 or KaanProfile.ps1.
+        DriverManager.ps1.
 
     .PARAMETER Root
         Overrides $sync.KaanRoot. Intended for tests.
@@ -30,7 +30,7 @@
     [OutputType([string])]
     param(
         [Parameter(Mandatory = $true, Position = 0)]
-        [ValidateSet('DriverManager.ps1', 'KaanProfile.ps1')]
+        [ValidateSet('DriverManager.ps1')]
         [string]$Name,
 
         [string]$Root,
@@ -53,7 +53,6 @@
 
     $bundles = [ordered]@{
         'DriverManager.ps1' = 'tools\DriverManager.ps1'
-        'KaanProfile.ps1'   = 'assets\KaanProfile.ps1'
     }
     $canonicalName = $null
     foreach ($bundleName in $bundles.Keys) {

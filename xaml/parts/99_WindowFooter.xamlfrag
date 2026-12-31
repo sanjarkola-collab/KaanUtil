@@ -1,0 +1,121 @@
+        </TabControl>
+
+                    <!-- Job progress, visible regardless of the active tab -->
+                    <Border Name="WPFTweaksProgressBar" Grid.Row="2" Visibility="Collapsed" Margin="10,2,10,8" Padding="14,9,14,10"
+                            Background="{DynamicResource CardBackgroundColor}" BorderBrush="{DynamicResource CardBorderColor}"
+                            BorderThickness="1" CornerRadius="{DynamicResource CardCornerRadius}">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0" Orientation="Vertical">
+                                <TextBlock Name="WPFTweaksProgressLabel" Text="" Foreground="{DynamicResource MainForegroundColor}" FontSize="13" Background="Transparent"
+                                           Margin="0,0,0,6" TextTrimming="CharacterEllipsis"/>
+                                <ProgressBar Name="WPFTweaksProgressValue" Height="6" Minimum="0" Maximum="100" Value="0" Style="{StaticResource RoundedProgressBarStyle}"/>
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+                </Grid>
+            </Border>
+        </Grid>
+
+        <!-- Status bar. The state follows the taskbar progress state the job layer sets (Step-WinUtilJob):
+             None = ready, Normal/Indeterminate = running, Paused = ended with warnings, Error = failed. -->
+        <Border Grid.Row="2" Background="{DynamicResource ShellBackgroundColor}" BorderBrush="{DynamicResource CardBorderColor}" BorderThickness="0,1,0,0" Padding="16,4,16,6" MinHeight="{DynamicResource StatusBarHeight}">
+            <DockPanel VerticalAlignment="Center" LastChildFill="False">
+                <TextBlock DockPanel.Dock="Right" Name="WPFStatusVersion" Style="{StaticResource StatusBarTextStyle}" Text="KaanUtil Pro"/>
+                <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Ellipse Width="8" Height="8" VerticalAlignment="Center" Margin="0,0,7,0">
+                        <Ellipse.Style>
+                            <Style TargetType="Ellipse">
+                                <Setter Property="Fill" Value="{DynamicResource SuccessGlowColor}"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding TaskbarItemInfo.ProgressState, RelativeSource={RelativeSource AncestorType={x:Type Window}}}" Value="Normal">
+                                        <Setter Property="Fill" Value="{DynamicResource AccentNeonColor}"/>
+                                        <DataTrigger.EnterActions>
+                                            <BeginStoryboard Name="StatusPulseNormal">
+                                                <Storyboard>
+                                                    <DoubleAnimation Storyboard.TargetProperty="Opacity" From="1" To="0.3" Duration="0:0:0.8" AutoReverse="True" RepeatBehavior="Forever"/>
+                                                </Storyboard>
+                                            </BeginStoryboard>
+                                        </DataTrigger.EnterActions>
+                                        <DataTrigger.ExitActions>
+                                            <RemoveStoryboard BeginStoryboardName="StatusPulseNormal"/>
+                                        </DataTrigger.ExitActions>
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding TaskbarItemInfo.ProgressState, RelativeSource={RelativeSource AncestorType={x:Type Window}}}" Value="Indeterminate">
+                                        <Setter Property="Fill" Value="{DynamicResource AccentNeonColor}"/>
+                                        <DataTrigger.EnterActions>
+                                            <BeginStoryboard Name="StatusPulseIndeterminate">
+                                                <Storyboard>
+                                                    <DoubleAnimation Storyboard.TargetProperty="Opacity" From="1" To="0.3" Duration="0:0:0.8" AutoReverse="True" RepeatBehavior="Forever"/>
+                                                </Storyboard>
+                                            </BeginStoryboard>
+                                        </DataTrigger.EnterActions>
+                                        <DataTrigger.ExitActions>
+                                            <RemoveStoryboard BeginStoryboardName="StatusPulseIndeterminate"/>
+                                        </DataTrigger.ExitActions>
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding TaskbarItemInfo.ProgressState, RelativeSource={RelativeSource AncestorType={x:Type Window}}}" Value="Paused">
+                                        <Setter Property="Fill" Value="{DynamicResource WarningGlowColor}"/>
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding TaskbarItemInfo.ProgressState, RelativeSource={RelativeSource AncestorType={x:Type Window}}}" Value="Error">
+                                        <Setter Property="Fill" Value="{DynamicResource DangerGlowColor}"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Ellipse.Style>
+                    </Ellipse>
+                    <TextBlock Name="WPFStatusText" Cursor="Hand" ToolTip="Oturum günlüğünü ve son işlem ayrıntılarını görmek için tıklayın (Ctrl+L)">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock" BasedOn="{StaticResource StatusBarTextStyle}">
+                                <Setter Property="Text" Value="Hazır"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding TaskbarItemInfo.ProgressState, RelativeSource={RelativeSource AncestorType={x:Type Window}}}" Value="Normal">
+                                        <Setter Property="Text" Value="İşlem sürüyor…"/>
+                                        <Setter Property="Foreground" Value="{DynamicResource MainForegroundColor}"/>
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding TaskbarItemInfo.ProgressState, RelativeSource={RelativeSource AncestorType={x:Type Window}}}" Value="Indeterminate">
+                                        <Setter Property="Text" Value="İşlem sürüyor…"/>
+                                        <Setter Property="Foreground" Value="{DynamicResource MainForegroundColor}"/>
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding TaskbarItemInfo.ProgressState, RelativeSource={RelativeSource AncestorType={x:Type Window}}}" Value="Paused">
+                                        <Setter Property="Text" Value="Son işlem uyarılarla bitti; ayrıntı günlükte"/>
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding TaskbarItemInfo.ProgressState, RelativeSource={RelativeSource AncestorType={x:Type Window}}}" Value="Error">
+                                        <Setter Property="Text" Value="Son işlem başarısız; ayrıntı günlükte"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                    <Border Style="{StaticResource StatusBarSeparatorStyle}"/>
+                    <TextBlock Name="WPFStatusSystem" Style="{StaticResource StatusBarTextStyle}" Text="Windows"/>
+                    <Border Style="{StaticResource StatusBarSeparatorStyle}"/>
+                    <TextBlock Text="&#xE83D;" FontFamily="{DynamicResource IconFontFamily}" FontSize="11" Margin="0,0,5,0" VerticalAlignment="Center"
+                               Background="Transparent" Foreground="{DynamicResource MutedForegroundColor}"/>
+                    <TextBlock Name="WPFStatusPrivilege" Style="{StaticResource StatusBarTextStyle}" Text="Yönetici"/>
+                    <!-- Mirrors the DryRun switch in the title bar -->
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <StackPanel.Style>
+                            <Style TargetType="StackPanel">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsChecked, ElementName=WPFToggleDryRun}" Value="True">
+                                        <Setter Property="Visibility" Value="Visible"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </StackPanel.Style>
+                        <Border Style="{StaticResource StatusBarSeparatorStyle}"/>
+                        <Border Background="{DynamicResource InfoBarWarningBackgroundColor}" BorderBrush="{DynamicResource InfoBarWarningBorderColor}" BorderThickness="1"
+                                CornerRadius="{DynamicResource SmallCornerRadius}" Padding="6,1,6,1" VerticalAlignment="Center">
+                            <TextBlock Text="Deneme kipi" FontSize="{DynamicResource BadgeFontSize}" FontWeight="SemiBold" VerticalAlignment="Center"
+                                       Background="Transparent" Foreground="{DynamicResource WarningGlowColor}"/>
+                        </Border>
+                    </StackPanel>
+                </StackPanel>
+            </DockPanel>
+        </Border>
+    </Grid>
+</Window>

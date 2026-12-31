@@ -1,0 +1,166 @@
+            <!-- WPFTab7: Ağ, DPI & Güvenlik (Streamlined 3-Section Fluent Layout) -->
+            <TabItem Header="KaanConfig" Visibility="Collapsed" Name="WPFTab7">
+                <Grid Background="Transparent">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+
+                    <!-- Clean Header -->
+                    <Border Grid.Row="0" Margin="10,8,10,6" Padding="16,12" CornerRadius="{DynamicResource CardCornerRadius}" BorderThickness="1"
+                            Background="{DynamicResource CardBackgroundColor}" BorderBrush="{DynamicResource CardBorderColor}">
+                        <DockPanel LastChildFill="True">
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                <ComboBox Name="WPFKaanConfigRiskFilter" MinWidth="132" Height="{DynamicResource ButtonHeight}" Margin="0,0,8,0" SelectedIndex="0"
+                                          ToolTip="Sertleştirme öğelerini risk seviyesine göre filtreler." AutomationProperties.Name="Ağ ve Güvenlik Risk Filtresi">
+                                    <ComboBoxItem Content="Tüm Riskler"/>
+                                    <ComboBoxItem Content="Güvenli"/>
+                                    <ComboBoxItem Content="Orta"/>
+                                    <ComboBoxItem Content="Riskli"/>
+                                </ComboBox>
+                                <ToggleButton Name="WPFKaanConfigHideApplied" Content="Uygulanmışları Gizle" Style="{StaticResource FilterChipToggleStyle}" Margin="0"
+                                              ToolTip="Sistemde zaten uygulanmış öğeleri gizler." AutomationProperties.Name="Uygulanmışları Gizle"/>
+                            </StackPanel>
+                            <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
+                                <TextBlock Text="Ağ, DPI &amp; Güvenlik" FontSize="20" FontWeight="SemiBold" FontFamily="{DynamicResource DisplayFontFamily}" Foreground="{DynamicResource MainForegroundColor}"/>
+                                <TextBlock Name="WPFKaanConfigSummary" Margin="0,2,0,0" TextWrapping="Wrap" Foreground="{DynamicResource MutedForegroundColor}"
+                                           Text="Zapret (winws.exe) / GoodbyeDPI-Turkey, çoklu şifreli DNS (DoH) ve kanıtlı temel sertleştirme."/>
+                                <TextBlock Name="WPFKaanTelemetrySummary" Margin="0,2,0,0" FontSize="11" TextWrapping="Wrap" Foreground="{DynamicResource MutedForegroundColor}"
+                                           Text="Canlı durum sekme açıldığında arka planda okunur."/>
+                            </StackPanel>
+                        </DockPanel>
+                    </Border>
+
+                    <!-- Sections 1 & 2: DPI Bypass + Multi-Provider Encrypted DNS (DoH) -->
+                    <Grid Grid.Row="1" Margin="10,0,10,6">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+
+                        <!-- (1) DPI Sansür Aşma Card -->
+                        <Border Grid.Column="0" Name="WPFDpiControlCard" Margin="0,0,5,0" Padding="14,12" CornerRadius="{DynamicResource CardCornerRadius}" BorderThickness="1"
+                                Background="{DynamicResource CardBackgroundColor}" BorderBrush="{DynamicResource CardBorderColor}">
+                            <StackPanel>
+                                <DockPanel Margin="0,0,0,8">
+                                    <Border DockPanel.Dock="Right" Padding="8,2" CornerRadius="{DynamicResource BadgeCornerRadius}" Background="{DynamicResource ChipInactiveColor}" VerticalAlignment="Center">
+                                        <TextBlock Name="WPFDpiStatusBadge" Text="Durum: Kapalı" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource MutedForegroundColor}"/>
+                                    </Border>
+                                    <TextBlock Text="1. DPI Sansür Aşma" FontSize="14.5" FontWeight="SemiBold" Foreground="{DynamicResource MainForegroundColor}" VerticalAlignment="Center"/>
+                                </DockPanel>
+                                <Grid Margin="0,0,0,8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0" Margin="0,0,6,0">
+                                        <TextBlock Text="Motor" FontSize="11" Foreground="{DynamicResource MutedForegroundColor}" Margin="0,0,0,3"/>
+                                        <ComboBox Name="WPFDpiEngineCombo" Height="32" SelectedIndex="0" AutomationProperties.Name="DPI Motoru">
+                                            <ComboBoxItem Content="GoodbyeDPI-Turkey" Tag="GoodbyeDPI"/>
+                                            <ComboBoxItem Content="Zapret (winws.exe)" Tag="Zapret"/>
+                                        </ComboBox>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="1" Margin="6,0,0,0">
+                                        <TextBlock Text="ISS Profili" FontSize="11" Foreground="{DynamicResource MutedForegroundColor}" Margin="0,0,0,3"/>
+                                        <ComboBox Name="WPFDpiProfileCombo" Height="32" SelectedIndex="0" AutomationProperties.Name="DPI ISS Profili">
+                                            <ComboBoxItem Content="Türkiye Genel (Önerilen)" Tag="TurkiyeGenel"/>
+                                            <ComboBoxItem Content="Türk Telekom / TTNET (E-Devlet Uyumlu)" Tag="TurkTelekom"/>
+                                            <ComboBoxItem Content="Superonline Alternatif 1 (TTL'siz + Quad9)" Tag="SuperonlineAlt1"/>
+                                            <ComboBoxItem Content="Superonline Alternatif 2 (Sade)" Tag="SuperonlineAlt2"/>
+                                            <ComboBoxItem Content="Agresif (Son Çare, QUIC Kapalı)" Tag="Aggressive"/>
+                                            <ComboBoxItem Content="Otomatik ISS Algıla" Tag="Auto-Select"/>
+                                        </ComboBox>
+                                    </StackPanel>
+                                </Grid>
+                                <WrapPanel Margin="0,0,0,10" VerticalAlignment="Center">
+                                    <CheckBox Name="WPFDpiHostlistToggle" Style="{StaticResource ColorfulToggleSwitchStyle}" Content="Sadece Engelli Siteler (Hostlist)" Margin="0,0,14,4"
+                                              ToolTip="Etkinse yalnızca hedef alan adları (Discord, Roblox vb.) işlenir."/>
+                                    <CheckBox Name="WPFKaanVpnGuardToggle" Style="{StaticResource ColorfulToggleSwitchStyle}" Content="VPN Guard" Margin="0,0,0,4"
+                                              ToolTip="VPN tüneli algılandığında WinDivert çakışmasını önler."/>
+                                </WrapPanel>
+                                <WrapPanel HorizontalAlignment="Right">
+                                    <Button Name="WPFRunCensorshipLayerScan" Content="Katman Teşhisi" Width="Auto" MinWidth="104" Height="30" Padding="10,0" Margin="0,0,6,0"
+                                            ToolTip="DNS / IP / TLS-SNI engel katmanını salt-okunur test eder."/>
+                                    <Button Name="WPFDpiStop" Content="Durdur" Width="Auto" MinWidth="74" Height="30" Padding="10,0" Margin="0,0,6,0"
+                                            ToolTip="Zapret, GoodbyeDPI ve VPN Guard servislerini durdurur."/>
+                                    <Button Name="WPFDpiApplyButton" Content="Başlat / Uygula" Width="Auto" MinWidth="118" Height="30" Padding="12,0" Style="{StaticResource KaanPrimaryButtonStyle}"/>
+                                </WrapPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- (2) Şifreli DNS (DoH) Card -->
+                        <Border Grid.Column="1" Name="WPFDnsControlCard" Margin="5,0,0,0" Padding="14,12" CornerRadius="{DynamicResource CardCornerRadius}" BorderThickness="1"
+                                Background="{DynamicResource CardBackgroundColor}" BorderBrush="{DynamicResource CardBorderColor}">
+                            <StackPanel>
+                                <DockPanel Margin="0,0,0,8">
+                                    <Border DockPanel.Dock="Right" Padding="8,2" CornerRadius="{DynamicResource BadgeCornerRadius}" Background="{DynamicResource ChipInactiveColor}" VerticalAlignment="Center">
+                                        <TextBlock Name="WPFDnsStatusBadge" Text="DNS: Sistem" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource MutedForegroundColor}"/>
+                                    </Border>
+                                    <TextBlock Text="2. Şifreli DNS (DoH)" FontSize="14.5" FontWeight="SemiBold" Foreground="{DynamicResource MainForegroundColor}" VerticalAlignment="Center"/>
+                                </DockPanel>
+                                <Grid Margin="0,0,0,8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0" Margin="0,0,6,0">
+                                        <TextBlock Text="DNS Sağlayıcı" FontSize="11" Foreground="{DynamicResource MutedForegroundColor}" Margin="0,0,0,3"/>
+                                        <ComboBox Name="WPFDnsProviderCombo" Height="32" SelectedIndex="0" AutomationProperties.Name="DNS Sağlayıcı">
+                                            <ComboBoxItem Content="Sistem Varsayılanı (DHCP)" Tag="DHCP"/>
+                                            <ComboBoxItem Content="Cloudflare (1.1.1.1)" Tag="Cloudflare"/>
+                                            <ComboBoxItem Content="Quad9 (9.9.9.9)" Tag="Quad9"/>
+                                            <ComboBoxItem Content="AdGuard DNS" Tag="AdGuard"/>
+                                            <ComboBoxItem Content="NextDNS (Profil ID)" Tag="NextDNS"/>
+                                        </ComboBox>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="1" Margin="6,0,0,0">
+                                        <TextBlock Text="Çalışma Modu" FontSize="11" Foreground="{DynamicResource MutedForegroundColor}" Margin="0,0,0,3"/>
+                                        <ComboBox Name="WPFDnsModeCombo" Height="32" SelectedIndex="0" AutomationProperties.Name="DNS Modu">
+                                            <ComboBoxItem Content="Windows Yerel DoH" Tag="NativeDoH"/>
+                                            <ComboBoxItem Content="Sıkı Mod (UDP Kapalı)" Tag="StrictDoH"/>
+                                            <ComboBoxItem Content="NextDNS CLI" Tag="NextDnsCli"/>
+                                        </ComboBox>
+                                    </StackPanel>
+                                </Grid>
+                                <WrapPanel Margin="0,0,0,10" VerticalAlignment="Center">
+                                    <Button Name="WPFConfigureNextDnsApi" Content="NextDNS Profil ID (DPAPI)" Width="Auto" MinWidth="156" Height="28" Padding="10,0" Margin="0,0,6,0" FontSize="11.5"
+                                            ToolTip="NextDNS Profil ID ve isteğe bağlı API anahtarını yerel DPAPI ile saklar."/>
+                                    <Button Name="WPFRunSpeedTest" Content="Hız / Ping Testi" Width="Auto" MinWidth="104" Height="28" Padding="10,0" Margin="0,0,0,0" FontSize="11.5"
+                                            ToolTip="Ping, jitter ve indirme hızını ölçer."/>
+                                </WrapPanel>
+                                <WrapPanel HorizontalAlignment="Right">
+                                    <Button Name="WPFRunDnsLeakTest" Content="Sızıntı Testi" Width="Auto" MinWidth="88" Height="30" Padding="10,0" Margin="0,0,6,0"
+                                            ToolTip="DNS sızıntı ve DoH etkinliğini test eder."/>
+                                    <Button Name="WPFDnsResetButton" Content="DHCP'ye Sıfırla" Width="Auto" MinWidth="106" Height="30" Padding="10,0" Margin="0,0,6,0"
+                                            ToolTip="Tüm fiziksel bağdaştırıcıları DHCP DNS'e döndürür."/>
+                                    <Button Name="WPFDnsApplyButton" Content="DNS Uygula" Width="Auto" MinWidth="98" Height="30" Padding="12,0" Style="{StaticResource KaanPrimaryButtonStyle}"/>
+                                </WrapPanel>
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+
+                    <!-- (3) Kanıtlı Temel Ağ & Güvenlik Sertleştirmesi -->
+                    <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Margin="10,0,6,0" Padding="0,0,4,0">
+                        <Grid Name="kaanconfigpanel" Background="Transparent"/>
+                    </ScrollViewer>
+                    <TextBlock Grid.Row="2" Name="WPFKaanConfigEmpty" Visibility="Collapsed" IsHitTestVisible="False" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,40,0,0"
+                               Text="Aramanızla eşleşen öğe yok." Foreground="{DynamicResource MutedForegroundColor}"/>
+
+                    <!-- Compact Action Bar (NO Standart/Minimal clutter) -->
+                    <Border Grid.Row="3" Margin="10,6,10,8" Padding="14,8" CornerRadius="{DynamicResource CardCornerRadius}" BorderThickness="1"
+                            Background="{DynamicResource CardBackgroundColor}" BorderBrush="{DynamicResource CardBorderColor}">
+                        <DockPanel LastChildFill="True">
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                <Button Name="WPFKaanConfigSelectAll" Content="Tümünü Seç" Width="Auto" MinWidth="86" Height="30" Padding="10,0" Margin="0,0,6,0"/>
+                                <Button Name="WPFKaanConfigClear" Content="Temizle" Width="Auto" MinWidth="72" Height="30" Padding="10,0" Margin="0,0,10,0"/>
+                                <Button Name="WPFKaanConfigUndoSelected" Content="Geri Al" Width="Auto" MinWidth="82" Height="30" Padding="12,0" Margin="0,0,6,0"/>
+                                <Button Name="WPFKaanConfigApplySelected" Content="Seçilenleri Uygula" Width="Auto" MinWidth="130" Height="30" Padding="14,0" Style="{StaticResource KaanPrimaryButtonStyle}"/>
+                            </StackPanel>
+                            <TextBlock Name="WPFKaanConfigSelectedCount" Text="0 değişiklik seçili" FontWeight="SemiBold"
+                                       VerticalAlignment="Center" Foreground="{DynamicResource AccentNeonColor}"/>
+                        </DockPanel>
+                    </Border>
+                </Grid>
+            </TabItem>

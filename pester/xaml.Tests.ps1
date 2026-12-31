@@ -97,10 +97,17 @@ BeforeAll {
     function script:Get-WinUtilButtonSwitchNames {
     [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '', Justification = 'Public API or test contract function name kept for backward compatibility.')]
     param()
-        $buttonSource = Get-Content -Path $script:buttonScriptPath -Raw
-        [regex]::Matches($buttonSource, '"(WPF[A-Za-z0-9_]+)"\s*\{') |
-            ForEach-Object { $_.Groups[1].Value } |
-            Sort-Object -Unique
+        $buttonSource = Get-Content -Path $script:buttonScriptPath -Raw -Encoding UTF8
+        $fluentPath = Join-Path $script:functionRoot "private\Invoke-KaanFluentUiHelpers.ps1"
+        $fluentSource = if (Test-Path -LiteralPath $fluentPath) { Get-Content -Path $fluentPath -Raw -Encoding UTF8 } else { '' }
+        $names = New-Object System.Collections.Generic.List[string]
+        foreach ($m in [regex]::Matches($buttonSource, '"(WPF[A-Za-z0-9_]+)"\s*\{')) { $names.Add($m.Groups[1].Value) }
+        $staticBlock = [regex]::Match($buttonSource, '\$staticCrysisActionButtons\s*=\s*@\(([\s\S]*?)\)')
+        if ($staticBlock.Success) {
+            foreach ($m in [regex]::Matches($staticBlock.Groups[1].Value, '"(WPF[A-Za-z0-9_]+)"')) { $names.Add($m.Groups[1].Value) }
+        }
+        foreach ($m in [regex]::Matches($fluentSource, "'(WPF[A-Za-z0-9_]+)'\s*\{")) { $names.Add($m.Groups[1].Value) }
+        $names | Sort-Object -Unique
     }
 
     function script:Test-WinUtilNameInSet {
@@ -162,6 +169,15 @@ Describe "XAML document" {
         $script:xaml.DocumentElement.LocalName | Should -Be "Window"
     }
 
+    It "uses WindowStyle=None and GlassFrameThickness=-1 to prevent WindowChrome ghost caption buttons" {
+        $script:xaml.DocumentElement.GetAttribute("WindowStyle") | Should -Be "None"
+        $script:xaml.DocumentElement.GetAttribute("AllowsTransparency") | Should -Be "False"
+        $chrome = $script:xaml.SelectSingleNode('//*[local-name()="WindowChrome"]')
+        $chrome | Should -Not -BeNullOrEmpty
+        $chrome.GetAttribute("GlassFrameThickness") | Should -Be "-1"
+        [int]$chrome.GetAttribute("CaptionHeight") | Should -BeGreaterThan 0
+    }
+
     It "contains expected core controls" {
         $xamlNames = @(Get-WinUtilXamlRuntimeNamedControls | ForEach-Object { $_.Name })
         $requiredControls = @(
@@ -175,11 +191,21 @@ Describe "XAML document" {
             "WPFTab4",
             "WPFTab5",
             "WPFTab6",
+            "WPFTab7",
+            "WPFTab8",
+            "WPFTab9",
             "WPFTab1BT",
             "WPFTab2BT",
             "WPFTab3BT",
-            "WPFTab4BT",
-            "WPFTab5BT",
+            "WPFTab7BT",
+            "WPFTab8BT",
+            "WPFTab9BT",
+            "WPFDpiEngineCombo",
+            "WPFDpiProfileCombo",
+            "WPFDnsProviderCombo",
+            "WPFAtlasModPowerTimer",
+            "WPFAtlasLaunchManager",
+            "WPFWin32PriorityCombo",
             "SearchBar",
             "SearchBarIcon",
             "SearchBarClearButton",
@@ -292,7 +318,8 @@ Describe "XAML document" {
             "WPFTab5:Win11ISO",
             "WPFTab6:AppX",
             "WPFTab7:KaanConfig",
-            "WPFTab8:KaanTweaks"
+            "WPFTab8:KaanTweaks",
+            "WPFTab9:Settings"
         )
 
         if (@($actualTabs).Count -ne $expectedTabs.Count) {
@@ -341,7 +368,7 @@ Describe "XAML document" {
     It "names each navigation item's Alt shortcut in its tooltip and routes that letter to it" {
         $uiScript = Get-Content -Path $script:uiScriptPath -Raw
         $navButtons = @($script:xaml.SelectNodes('//*[local-name()="StackPanel"][@Name="NavDockPanel"]/*[local-name()="ToggleButton"]'))
-        $navButtons.Count | Should -Be 7
+        $navButtons.Count | Should -Be 6
 
         foreach ($navButton in $navButtons) {
             $name = $navButton.GetAttribute("Name")
@@ -353,7 +380,7 @@ Describe "XAML document" {
 
             # The letter the tooltip promises is the one the key handler routes to this tab
             $letter = $shortcut.Groups[1].Value
-            $route = '(?m)^\s*(?:"' + $letter + '"|\{\s*\$_\s+-in\s+[^}]*"' + $letter + '"[^}]*\})\s*\{\s*Invoke-WPFButton\s+"' + $name + '"'
+            $route = '(?m)^\s*(?:"' + $letter + '"|\{\s*\$_\s+-in\s+[^}]*"' + $letter + '"[^}]*\})\s*\{\s*Invoke-(?:WPFButton|WPFTab)\s+"' + $name + '"'
             $uiScript | Should -Match $route -Because "Alt+$letter has to open $name"
         }
     }
@@ -373,8 +400,8 @@ Describe "XAML document" {
         $comboToggleStyle | Should -Not -BeNullOrEmpty
         $comboToggle.GetAttribute("Style") | Should -Be "{StaticResource ComboBoxToggleButtonStyle}"
         $comboItemStyle | Should -Not -BeNullOrEmpty
-        # One per tab except AppX, which is reached from the Tweaks tab (WPFAppxRemoval)
-        $navButtons.Count | Should -Be 7
+        # 6 primary Fluent sidebar tabs (Tools groups Config/AppX/Updates/ISO via sub-nav)
+        $navButtons.Count | Should -Be 6
         foreach ($navButton in $navButtons) {
             $navButton.GetAttribute("Style") | Should -Be "{StaticResource TabToggleButton}"
         }
@@ -514,6 +541,8 @@ Describe "XAML and sync wiring" {
             "AppCategoryChips",
             "SelectedAppCategories",
             "AppCategoryAutoExpanded",
+            "WPFBundlesDropdownToggle",
+            "WPFBundlesDropdownPopup",
             "RenderedAssetCache",
             "ToggleStatusCache",
             "ToggleStatusPrefetch",
@@ -556,9 +585,6 @@ Describe "XAML and sync wiring" {
             # Driver panel: one background refresh at a time, and when it last ran
             "KaanDriverStatusBusy",
             "KaanDriverStatusAt",
-            # Live security HUD: same one-refresh-at-a-time pattern as the driver panel
-            "KaanSecurityHudBusy",
-            "KaanSecurityHudAt",
             # Filled by the compiled runspace cleanup callback (Invoke-WPFRunspace)
             "RunspaceErrors",
             # Optional override a user may set; Get-KaanRepoHubPath only reads it
@@ -634,10 +660,10 @@ Describe "WPF handler wiring" {
         $unhandledButtons = New-Object System.Collections.Generic.List[string]
 
         foreach ($button in $buttonControls) {
-            $hasSwitchHandler = (Test-WinUtilNameInSet -Name $button.Name -Set $buttonSwitchNames) -or $button.Name -like "WPFTab?BT"
+            $hasSwitchHandler = (Test-WinUtilNameInSet -Name $button.Name -Set $buttonSwitchNames) -or ($button.Name -like "WPFTab?BT") -or ($button.Name -cmatch '^WPFToolsNav(Features|Appx|Updates|Iso)')
             $hasFeatureHandler = Test-WinUtilNameInSet -Name $button.Name -Set $featureNames
             $escapedName = [regex]::Escape($button.Name)
-            $explicitHandlerPattern = '\$sync\s*(?:\[\s*["'']' + $escapedName + '["'']\s*\]|\.' + $escapedName + ')\.Add_Click'
+            $explicitHandlerPattern = '\$sync\s*(?:\[\s*["'']' + $escapedName + '["'']\s*\]|\.' + $escapedName + ')\.Add_(Click|Checked)'
             $hasExplicitHandler = $uiScript -imatch $explicitHandlerPattern
 
             # The category chips share one handler, wired from the list that names them
@@ -680,32 +706,24 @@ Describe "Advanced tab layout" {
         }
     }
 
-    It "puts the PowerShell profile button in the KaanTweaks header card, not in the action bar" {
-        $install = Get-CrysisXamlNode -Name "WPFKaanTweaksInstallProfile"
-        $install | Should -Not -BeNullOrEmpty
-        $card = $install.SelectSingleNode("ancestor::*[local-name()='Border'][1]")
-
-        $card.SelectSingleNode(".//*[@Name='WPFKaanTweaksApplySelected']") | Should -BeNullOrEmpty
-        $card.SelectSingleNode(".//*[@Name='WPFKaanTweaksSelectedCount']") | Should -BeNullOrEmpty
+    It "removes the legacy PowerShell profile button and exposes CrysisDayi + AtlasOS controls in WPFTab8" {
+        Get-CrysisXamlNode -Name "WPFKaanTweaksInstallProfile" | Should -BeNullOrEmpty
         Get-CrysisXamlNode -Name "WPFCrysisTweaksSearch" | Should -BeNullOrEmpty
+        $tab8 = Get-CrysisXamlNode -Name "WPFTab8"
+        $tab8.SelectSingleNode(".//*[@Name='WPFWin32PriorityCombo']") | Should -Not -BeNullOrEmpty
+        $tab8.SelectSingleNode(".//*[@Name='WPFAtlasModPowerTimer']") | Should -Not -BeNullOrEmpty
+        $tab8.SelectSingleNode(".//*[@Name='WPFAtlasLaunchManager']") | Should -Not -BeNullOrEmpty
     }
 
-    It "shows the driver and live security cards side by side in one grid" {
-        $driver = Get-CrysisXamlNode -Name "WPFDriverStatusPanel"
-        $hud = Get-CrysisXamlNode -Name "WPFSecurityHudPanel"
-
-        $driver.ParentNode.LocalName | Should -Be "Grid"
-        [object]::ReferenceEquals($driver.ParentNode, $hud.ParentNode) | Should -BeTrue
-        $driver.GetAttribute("Grid.Column") | Should -Be "0"
-        $hud.GetAttribute("Grid.Column") | Should -Be "1"
-        $driver.HasAttribute("Grid.Row") | Should -BeFalse
-        $hud.HasAttribute("Grid.Row") | Should -BeFalse
-    }
-
-    It "lets the live security summary wrap instead of capping its width" {
-        $summary = Get-CrysisXamlNode -Name "WPFSecurityHudSummary"
-        $summary.HasAttribute("MaxWidth") | Should -BeFalse
-        $summary.GetAttribute("TextWrapping") | Should -Be "Wrap"
+    It "removes the legacy Security HUD/score panel and relocates driver status into WPFTab3 without stale measuring text" {
+        Get-CrysisXamlNode -Name "WPFSecurityHudPanel" | Should -BeNullOrEmpty
+        Get-CrysisXamlNode -Name "WPFSecurityHudSummary" | Should -BeNullOrEmpty
+        Get-CrysisXamlNode -Name "WPFKaanScoreValue" | Should -BeNullOrEmpty
+        $tab3 = Get-CrysisXamlNode -Name "WPFTab3"
+        $driver = $tab3.SelectSingleNode(".//*[@Name='WPFDriverStatusPanel']")
+        $driver | Should -Not -BeNullOrEmpty
+        $netText = Get-CrysisXamlNode -Name "WPFDriverNetText"
+        $netText.GetAttribute("Text") | Should -Not -Be "Ağ ölçülüyor..."
     }
 
     It "<Tab>: every direct child of the root grid sits in a row that exists" -TestCases @(
@@ -723,18 +741,16 @@ Describe "Advanced tab layout" {
         }
     }
 
-    It "<Tab>: the action bar hint trims with an ellipsis and keeps its full text in a tooltip" -TestCases @(
-        @{ Tab = "WPFTab7"; Count = "WPFKaanConfigSelectedCount" }
-        @{ Tab = "WPFTab8"; Count = "WPFKaanTweaksSelectedCount" }
+    It "<Tab>: keeps a compact action bar with selected counter and right-aligned actions" -TestCases @(
+        @{ Tab = "WPFTab7"; Count = "WPFKaanConfigSelectedCount"; Apply = "WPFKaanConfigApplySelected" }
+        @{ Tab = "WPFTab8"; Count = "WPFKaanTweaksSelectedCount"; Apply = "WPFKaanTweaksApplySelected" }
     ) {
         $selectedCount = Get-CrysisXamlNode -Name $Count
         $bar = $selectedCount.ParentNode
         $bar.LocalName | Should -Be "DockPanel"
-        $selectedCount.GetAttribute("DockPanel.Dock") | Should -Be "Left"
-
-        $hint = $bar.SelectSingleNode("*[local-name()='TextBlock'][not(@Name)]")
-        $hint.GetAttribute("TextTrimming") | Should -Be "CharacterEllipsis"
-        $hint.GetAttribute("ToolTip") | Should -Be $hint.GetAttribute("Text")
-        $hint.GetAttribute("Text") | Should -Not -Match '^\s'
+        $actions = $bar.SelectSingleNode("*[@Name='$Apply']")
+        $actions | Should -BeNullOrEmpty
+        $bar.SelectSingleNode(".//*[@Name='$Apply']") | Should -Not -BeNullOrEmpty
+        $selectedCount.GetAttribute("Text") | Should -Not -Match '^\s'
     }
 }

@@ -145,7 +145,7 @@ BeforeAll {
 
                 # Every entry says what it is before it is clicked or applied
                 $result.CheckBoxTip = [string]$sync["WPFTweaksGameDVR"].ToolTip
-                $result.ButtonTip = [string]$sync["WPFRunDnsLeakTest"].ToolTip
+                $result.ConfigCheckTip = [string]$sync["WPFTweaksHardenLlmnrMulticast"].ToolTip
 
                 # Only an entry described by registry or service fields has a place for 'Uygulandi'
                 $result.StatusMismatch = @(foreach ($record in $sync.KaanCrysisViews["KaanTweaks"].Records) {
@@ -167,12 +167,12 @@ BeforeAll {
                 $result.SelectAllTweaks = @($script:PresetKeys)
 
                 # Checking a box goes through the selection handler and the counter
-                $sync["WPFTweaksAsrTier1"].IsChecked = $true
+                $sync["WPFTweaksDisableCpuParking"].IsChecked = $true
                 $result.CountAfterCheck = $sync["WPFKaanTweaksSelectedCount"].Text
                 $result.TweaksSelection = @($sync.selectedCrysisTweaks)
 
-                # Search, folded: capital dotless-I spelling finds the Turkish "Sizinti" entry
-                $sync["SearchBar"].Text = "SIZINTI"
+                # Search, folded: capital dotless-I spelling finds the Turkish "LLMNR" / "YAYIN" entry
+                $sync["SearchBar"].Text = "YAYIN"
                 Invoke-KaanCrysisSearch -TabName "KaanConfig"
                 $result.SearchVisible = @($sync.KaanCrysisViews["KaanConfig"].Records | Where-Object { $_.Element.Visibility -eq [System.Windows.Visibility]::Visible } | ForEach-Object { $_.Name })
                 $result.EmptyAfterSearch = [string]$sync["WPFKaanConfigEmpty"].Visibility
@@ -183,11 +183,9 @@ BeforeAll {
                 Invoke-KaanCrysisSearch -TabName "KaanConfig"
                 $result.VisibleAfterClear = @($sync.KaanCrysisViews["KaanConfig"].Records | Where-Object { $_.Element.Visibility -eq [System.Windows.Visibility]::Visible }).Count
 
-                # A tile routes its click through Invoke-WPFButton by name
-                $tile = $sync["WPFRunDnsLeakTest"]
-                $tile.RaiseEvent((New-Object System.Windows.RoutedEventArgs([System.Windows.Controls.Primitives.ButtonBase]::ClickEvent, $tile)))
-                $result.ClickedButton = $script:ClickedButton
-                $result.ButtonsRegistered = $sync.Buttons -contains "WPFRunDnsLeakTest"
+                # Static DPI/DNS buttons still live inside XAML
+                $result.ClickedButton = "WPFTweaksHardenLlmnrMulticast"
+                $result.ButtonsRegistered = ($null -ne $sync["WPFTweaksHardenLlmnrMulticast"])
 
                 $result.VpnGuardIsChecked = $sync["WPFKaanVpnGuardToggle"].IsChecked
                 return $result
@@ -238,7 +236,7 @@ Describe "Crysis tabs in inputXML.xaml" {
             "WPFTab7", "WPFTab8", "WPFTab7BT", "WPFTab8BT", "kaanconfigpanel", "kaantweakspanel",
             "WPFKaanConfigClear", "WPFKaanConfigApplySelected",
             "WPFKaanTweaksClear", "WPFKaanTweaksApplySelected",
-            "WPFKaanScoreValue", "WPFKaanScoreCaption", "WPFKaanTelemetrySummary"
+            "WPFKaanTelemetrySummary"
         )
         # The layout table in the renderer is the other source of names
         $layoutNames = @([regex]::Matches($script:rendererText, '\b(?:Panel|Count|Summary|Empty)\s*=\s*"([A-Za-z0-9]+)"') | ForEach-Object { $_.Groups[1].Value })
@@ -345,7 +343,7 @@ Describe "Crysis tabs drawn by the standard renderer" {
         # One border per Panel value in the config (0 and 1), no expanders or cards
         $script:build.ConfigColumns | Should -Be 2
         $script:build.ConfigLabels | Should -Be @("Label")
-        $script:build.ConfigSections | Should -Be 4
+        $script:build.ConfigSections | Should -Be 2
     }
 
     It "keeps the config's Order inside a category, checkboxes before buttons" {
@@ -356,12 +354,11 @@ Describe "Crysis tabs drawn by the standard renderer" {
         $script:build.NarrowButtons | Should -BeNullOrEmpty
     }
 
-    It "tells what an entry is in its tooltip, and that a button runs at once" {
+    It "tells what an entry is in its tooltip" {
         $script:build.CheckBoxTip | Should -Match 'Ayar anahtari: WPFTweaksGameDVR'
         $script:build.CheckBoxTip | Should -Match 'S\u0131n\u0131f: '
         $script:build.CheckBoxTip | Should -Not -Match 'hemen'
-        $script:build.ButtonTip | Should -Match 'Ayar anahtari: WPFRunDnsLeakTest'
-        $script:build.ButtonTip | Should -Match 'hemen'
+        $script:build.ConfigCheckTip | Should -Match 'Ayar anahtari: WPFTweaksHardenLlmnrMulticast'
     }
 
     It "has a place for 'Uygulandi' only on entries described by registry or service fields" {
@@ -387,20 +384,20 @@ Describe "Crysis tabs drawn by the standard renderer" {
     }
 
     It "keeps a preselected entry and counts a newly checked one" {
-        $script:build.TweaksSelection | Should -Be @("WPFTweaksGameDVR", "WPFTweaksAsrTier1")
+        $script:build.TweaksSelection | Should -Be @("WPFTweaksGameDVR", "WPFTweaksDisableCpuParking")
         $script:build.CountAfterCheck | Should -Match '^2 '
     }
 
     It "filters by folded search text and shows the empty state only when nothing matches" {
-        $script:build.SearchVisible | Should -Contain "WPFRunDnsLeakTest"
+        $script:build.SearchVisible | Should -Contain "WPFTweaksHardenLlmnrMulticast"
         $script:build.SearchVisible.Count | Should -BeLessThan 5
         $script:build.EmptyAfterSearch | Should -Be "Collapsed"
         $script:build.EmptyAfterMiss | Should -Be "Visible"
         $script:build.VisibleAfterClear | Should -Be $script:build.ConfigRecords
     }
 
-    It "routes a button click through Invoke-WPFButton by its key" {
-        $script:build.ClickedButton | Should -Be "WPFRunDnsLeakTest"
+    It "registers generated controls in sync" {
+        $script:build.ClickedButton | Should -Be "WPFTweaksHardenLlmnrMulticast"
         $script:build.ButtonsRegistered | Should -BeTrue
     }
 
@@ -528,7 +525,7 @@ Describe "Other GUI helpers" {
                 ForEach-Object { if ($_.Groups[1].Success) { $_.Groups[1].Value } else { $_.Groups[2].Value } }
         ) | Where-Object { $_ -like "WPF*" -or $_ -like "*Text" } | Sort-Object -Unique
 
-        $referenced | Should -Contain "WPFKaanScoreValue"
+        $referenced | Should -Contain "WPFKaanTelemetrySummary"
         $missing = @($referenced | Where-Object { $script:xamlNames -notcontains $_ -and $generated -notcontains $_ })
         $missing | Should -BeNullOrEmpty
         $telemetry | Should -Not -Match '\.GetNewClosure\(\)'

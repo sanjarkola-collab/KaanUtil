@@ -53,9 +53,7 @@ BeforeAll {
         'functions\public\Invoke-KaanCrysisTweak.ps1',
         'functions\public\Invoke-KaanDeclarativeTweak.ps1',
         'functions\public\Invoke-KaanSmartOptimizer.ps1',
-        'functions\public\Set-KaanMpoState.ps1',
-        'functions\public\Invoke-KaanPersistenceScan.ps1',
-        'functions\public\Set-KaanGamingQoS.ps1'
+        'functions\public\Set-KaanMpoState.ps1'
     )
 
     foreach ($relPath in $functionFiles) {
@@ -408,8 +406,6 @@ Describe 'E2E F6 & F7: Compatibility Gate, Catalog Contracts, Scan-First Probe &
 
             # 9. Unused parameter wiring checks
             $paramChecks = @(
-                @{ Rel = 'functions\public\Invoke-KaanPersistenceScan.ps1'; Fn = 'Invoke-KaanPersistenceScan'; Param = 'DryRun' },
-                @{ Rel = 'functions\public\Set-KaanGamingQoS.ps1';           Fn = 'Set-KaanGamingQoS';           Param = 'Enable' },
                 @{ Rel = 'functions\private\Get-KaanIspProfile.ps1';         Fn = 'Get-KaanIspProfile';          Param = 'TimeoutMs' },
                 @{ Rel = 'functions\private\Set-KaanUpdateTaskState.ps1';    Fn = 'Set-KaanUpdateTaskState';     Param = 'TaskPaths' }
             )
@@ -698,7 +694,7 @@ Describe 'E2E F6 & F7: Compatibility Gate, Catalog Contracts, Scan-First Probe &
             $resolved = @(Resolve-KaanTweakId -TweakId 'WPFTweaksDisableMpo')
             $resolved.Count | Should -Be 1
             $resolved[0].Key | Should -Be 'WPFMultiplaneOverlay'
-            $resolved[0].ConfigName | Should -Be 'tweaks'
+            $resolved[0].ConfigName | Should -Be 'crysistweaks'
 
             @(Resolve-KaanTweakId -TweakId $null).Count | Should -Be 0
             @(Resolve-KaanTweakId -TweakId '').Count | Should -Be 0

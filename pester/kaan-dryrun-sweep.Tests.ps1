@@ -243,7 +243,11 @@ if (-not (& `$script:isScratchPath ([string]`$target))) { `$script:mutations.Add
     }
 
     It "runs the CrysisConfig action <Key> without changing the machine" -ForEach $script:configActionCases {
-        $arguments = @{ ActionKey = $Key; DryRun = $true }
+        $arguments = if ($Handler -eq "Invoke-KaanCrysisTweak") {
+            @{ TweakKey = $Key; DryRun = $true }
+        } else {
+            @{ ActionKey = $Key; DryRun = $true }
+        }
         if ($IsSwitch) { $arguments.ToggleState = $true }
         { $null = & $Handler @arguments } | Should -Not -Throw
         $script:mutations | Should -BeNullOrEmpty -Because "DryRun must not change the machine ($Key)"

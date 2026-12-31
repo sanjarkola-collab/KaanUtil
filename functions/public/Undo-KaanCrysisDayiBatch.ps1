@@ -71,16 +71,13 @@
     }
     & $runStep "AI debloat" { Undo-KaanAiDebloat -DryRun:$isDryRun }
 
-    Write-Host "`n[4/7] Defender ASR kurallari onceki durumuna donduruluyor..." -ForegroundColor Yellow
+    Write-Host "`n[4/6] Defender ASR kurallari onceki durumuna donduruluyor..." -ForegroundColor Yellow
     & $runStep "Defender ASR" { Undo-KaanEndpointHardening -AsrRuleKeys $batchAsrRuleKeys -DisableLsaProtection:$false -DryRun:$isDryRun }
 
-    Write-Host "`n[5/7] Hosts kalkani kaldiriliyor..." -ForegroundColor Yellow
-    & $runStep "Hosts kalkani" { Set-KaanHostsShield -Variant "Base" -Undo -DryRun:$isDryRun }
-
-    Write-Host "`n[6/7] Kayitli DNS/DoH durumu geri yukleniyor..." -ForegroundColor Yellow
+    Write-Host "`n[5/6] Kayitli DNS/DoH durumu geri yukleniyor..." -ForegroundColor Yellow
     & $runStep "DNS ve DoH" { Restore-KaanDnsState -DryRun:$isDryRun }
 
-    Write-Host "`n[7/7] Gecikme, TCP, NIC ve zamanlayici/BCD ayarlari geri aliniyor..." -ForegroundColor Yellow
+    Write-Host "`n[6/6] Gecikme, TCP, NIC ve zamanlayici/BCD ayarlari geri aliniyor..." -ForegroundColor Yellow
     # Only with a KaanUtil record: without one the restore resets BCD to Windows defaults and would
     # erase values the user set by hand (a batch run by an older build saved none)
     & $runStep "Zamanlayici/BCD" {

@@ -1,0 +1,167 @@
+﻿{
+    "_meta": {
+        "schemaVersion": 1,
+        "reference": "Atlas-OS/Atlas v0.6.2",
+        "supportedBuilds": [
+            { "build": 26200, "release": "25H2" },
+            { "build": 26300, "release": "26H2" }
+        ],
+        "securityDefaults": {
+            "defenderDefault": "defender-enable",
+            "mitigationsDefault": "mitigations-default",
+            "vbsDisableRequiresExplicitOptIn": true,
+            "requireBackupBeforeApply": true
+        },
+        "releaseRepo": "Atlas-OS/Atlas",
+        "latestReleaseApi": "https://api.github.com/repos/Atlas-OS/Atlas/releases/latest",
+        "installDir": "C:\\ProgramData\\KaanToolbox\\AtlasOS"
+    },
+    "Submodules": {
+        "AtlasPowerTimer": {
+            "name": "Atlas Güç & Zamanlayıcı Profili",
+            "description": "Masaüstü/dizüstü otomatik tespitiyle güç planı, Sleep Study tanı günlükleri, Timer Coalescing, FTH ve Win32PrioritySeparation (0x26).",
+            "delegatedTweakKeys": [
+                "WPFTweaksAtlasTimerCoalescing",
+                "WPFTweaksAtlasFaultTolerantHeap",
+                "WPFTweaksAtlasDisableSleepStudyAndAppArchiving",
+                "WPFTweaksWin32PrioritySeparation"
+            ],
+            "sleepStudyLogs": [
+                "Microsoft-Windows-SleepStudy/Diagnostic",
+                "Microsoft-Windows-Kernel-Processor-Power/Diagnostic",
+                "Microsoft-Windows-UserModePowerService/Diagnostic"
+            ],
+            "sleepStudyTasks": [
+                "\\Microsoft\\Windows\\Power Efficiency Diagnostics\\AnalyzeSystem"
+            ],
+            "registry": [],
+            "supportsHibernationChoice": true
+        },
+        "AtlasLatencyHardware": {
+            "name": "Atlas Gecikme & Donanım Profili",
+            "description": "GPU/NIC MSI modu, NIC güç tasarrufu kapalı, GameDVR kapalı, MMCSS Games (SystemResponsiveness=10) ve Power Throttling (dizüstünde pil korumalı).",
+            "delegatedTweakKeys": [
+                "WPFTweaksEnableMsiMode",
+                "WPFTweaksDisableNicPowerSaving",
+                "WPFTweaksGameDVR",
+                "WPFTweaksMmcssGameTuning"
+            ],
+            "desktopOnlyRegistry": [
+                {
+                    "Path": "HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Power\\PowerThrottling",
+                    "Name": "PowerThrottlingOff",
+                    "Type": "DWord",
+                    "Value": 1
+                }
+            ],
+            "usbSelectiveSuspend": {
+                "subgroup": "2a737441-1930-4402-8d77-b2bebba308a3",
+                "setting": "48e6b7a6-50f5-4782-a5d4-53bb8f07e226",
+                "value": 0
+            },
+            "registry": []
+        },
+        "AtlasPrivacyTelemetry": {
+            "name": "Atlas Gizlilik, Telemetri & Arka Plan Sadeleştirme",
+            "description": "CEIP/telemetri zamanlanmış görevleri (Update/Defender görevlerine dokunmadan), Store oto-güncelleme ve isteğe bağlı 'Yalnız Güvenlik Güncellemesi' ilkesi.",
+            "delegatedTweakKeys": [
+                "WPFTweaksTelemetry",
+                "WPFTweaksConsumerFeatures",
+                "WPFTweaksDisableStartupDelayAndCoInstallers"
+            ],
+            "scheduledTasks": [
+                "\\Microsoft\\Windows\\DiskDiagnostic\\Microsoft-Windows-DiskDiagnosticDataCollector",
+                "\\Microsoft\\Windows\\Customer Experience Improvement Program\\Consolidator",
+                "\\Microsoft\\Windows\\Customer Experience Improvement Program\\UsbCeip",
+                "\\Microsoft\\Windows\\Flighting\\FeatureConfig\\UsageDataReporting",
+                "\\Microsoft\\Windows\\Autochk\\Proxy"
+            ],
+            "securityUpdatesOnlyRegistry": [
+                {
+                    "Path": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsUpdate\\AU",
+                    "Name": "AUOptions",
+                    "Type": "DWord",
+                    "Value": 2
+                },
+                {
+                    "Path": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsUpdate\\AU",
+                    "Name": "NoAutoRebootWithLoggedOnUsers",
+                    "Type": "DWord",
+                    "Value": 1
+                },
+                {
+                    "Path": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\WindowsStore",
+                    "Name": "AutoDownload",
+                    "Type": "DWord",
+                    "Value": 2
+                }
+            ],
+            "registry": []
+        },
+        "AtlasUsability": {
+            "name": "Atlas Arayüz & Kullanılabilirlik",
+            "description": "Otomatik klasör keşfi kapalı, Bu Bilgisayar açılışı, düşük disk uyarısı kapalı ve klavye dil geçiş tercihi.",
+            "delegatedTweakKeys": [
+                "WPFTweaksDisableExplorerAutoDiscovery",
+                "WPFTweaksExplorerLaunchToThisPC"
+            ],
+            "registry": [
+                {
+                    "Path": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Policies\\Explorer",
+                    "Name": "NoLowDiskSpaceChecks",
+                    "Type": "DWord",
+                    "Value": 1
+                }
+            ],
+            "keyboardModes": {
+                "shortcuts": { "LanguageHotkey": "1", "LayoutHotkey": "2" },
+                "selector":  { "LanguageHotkey": "3", "LayoutHotkey": "3" },
+                "single":    { "LanguageHotkey": "3", "LayoutHotkey": "3" }
+            }
+        }
+    },
+    "OptionalRiskyToggles": {
+        "DisableVbsCoreIsolation": {
+            "name": "VBS / Çekirdek Yalıtımı (HVCI) Kapat",
+            "enabledByDefault": false,
+            "requiresExplicitConfirm": true,
+            "riskLevel": "High",
+            "warning": "Bellek bütünlüğü ve sanallaştırma tabanlı güvenliği kapatır. Yalnız oyun gecikmesi testi için ve riski bilerek etkinleştirin.",
+            "registry": [
+                {
+                    "Path": "HKLM:\\SYSTEM\\CurrentControlSet\\Control\\DeviceGuard",
+                    "Name": "EnableVirtualizationBasedSecurity",
+                    "Type": "DWord",
+                    "Value": 0
+                },
+                {
+                    "Path": "HKLM:\\SYSTEM\\CurrentControlSet\\Control\\DeviceGuard\\Scenarios\\HypervisorEnforcedCodeIntegrity",
+                    "Name": "Enabled",
+                    "Type": "DWord",
+                    "Value": 0
+                }
+            ]
+        }
+    },
+    "OfficialChoicesSummaryTr": [
+        { "id": "defender", "label": "Microsoft Defender", "default": "Açık tutulur (Önerilen — KaanUtil asla varsayılan olarak kapatmaz)" },
+        { "id": "mitigations", "label": "CPU Güvenlik Korumaları (Spectre/Meltdown)", "default": "Windows varsayılanı korunur (Önerilen)" },
+        { "id": "auto-updates", "label": "Windows Güncellemeleri", "default": "Elle kurulum / Yalnızca güvenlik (mevcut sürümde kalınır)" },
+        { "id": "disable-power-saving", "label": "Güç Tasarrufu", "default": "Masaüstünde kapatılır; dizüstünde pil koruması önerilir" },
+        { "id": "disable-core-isolation", "label": "VBS / Çekirdek Yalıtımı", "default": "Güvenlik nedeniyle varsayılan KAPALI değildir (manuel opt-in)" },
+        { "id": "disable-hibernation", "label": "Hazırda Bekletme (Hibernation)", "default": "İsteğe bağlı (dizüstünde açık bırakılması önerilir)" },
+        { "id": "browser", "label": "Tarayıcı Seçimi", "default": "Brave / LibreWolf / Firefox / Chrome (isteğe bağlı)" }
+    ],
+    "ConflictingKaanTweakKeys": [
+        "WPFTweaksServices",
+        "WPFTweaksDisableCpuParking",
+        "WPFTweaksOptimizeTimerBcd",
+        "WPFTweaksAtlasTimerCoalescing",
+        "WPFTweaksAtlasFaultTolerantHeap",
+        "WPFTweaksWin32PrioritySeparation",
+        "WPFTweaksMmcssGameTuning",
+        "WPFTweaksDisableFastStartup",
+        "WPFTweaksHiber",
+        "WPFTweaksTelemetry"
+    ]
+}

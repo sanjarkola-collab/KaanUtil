@@ -18,9 +18,9 @@ Describe "Redesign v2 regressions" {
         $uiSource | Should -Match '\[System\.Windows\.WindowState\]::Maximized'
     }
 
-    It "configures NextDNS-only DNS schema, combobox options, and WinGet CLI auto-install" {
+    It "configures unified multi-provider DoH DNS schema and WinGet CLI auto-install" {
         $dns = Get-Content -LiteralPath (Join-Path $script:repoRoot "config\dns.json") -Raw -Encoding UTF8 | ConvertFrom-Json
-        @($dns.PSObject.Properties.Name) | Should -Be @('NextDNS')
+        @($dns.PSObject.Properties.Name) | Should -Be @('DHCP', 'Cloudflare', 'Quad9', 'AdGuard', 'NextDNS')
         $dns.NextDNS.Primary | Should -Be '45.90.28.0'
         $dns.NextDNS.Secondary | Should -Be '45.90.30.0'
         $dns.NextDNS.Primary6 | Should -Be '2a07:a8c0::'
@@ -28,8 +28,9 @@ Describe "Redesign v2 regressions" {
         $dns.NextDNS.DohTemplate | Should -Be 'https://dns.nextdns.io'
         $dns.NextDNS.RequiresProfileId | Should -BeTrue
 
-        $tweaks = Get-Content -LiteralPath (Join-Path $script:repoRoot "config\tweaks.json") -Raw -Encoding UTF8 | ConvertFrom-Json
-        @($tweaks.WPFchangedns.ComboItems -split ' ') | Should -Be @('Default', 'NextDNS', 'NextDNS_CLI', 'DHCP')
+        $xaml = [xml](Get-Content -LiteralPath (Join-Path $script:repoRoot "xaml\inputXML.xaml") -Raw -Encoding UTF8)
+        $combo = $xaml.SelectSingleNode('//*[local-name()="ComboBox"][@Name="WPFDnsProviderCombo"]')
+        @($combo.SelectNodes('./*[local-name()="ComboBoxItem"]') | ForEach-Object { $_.GetAttribute('Tag') }) | Should -Be @('DHCP', 'Cloudflare', 'Quad9', 'AdGuard', 'NextDNS')
 
         $apiSource = Get-Content -LiteralPath (Join-Path $script:repoRoot "functions\public\Invoke-KaanNextDnsApi.ps1") -Raw -Encoding UTF8
         $apiSource | Should -Match 'install\s+--id\s+NextDNS\.NextDNS\.CLI'
@@ -45,10 +46,11 @@ Describe "Redesign v2 regressions" {
         $installSource | Should -Match 'Test-KaanNextDnsActive'
     }
 
-    It "defines WPFDpiStop as a Button and reads active DPI profile via Get-KaanActiveDpiProfile" {
-        $kaanCfg = Get-Content -LiteralPath (Join-Path $script:repoRoot "config\kaanconfig.json") -Raw -Encoding UTF8 | ConvertFrom-Json
-        $kaanCfg.WPFDpiStop | Should -Not -BeNullOrEmpty
-        $kaanCfg.WPFDpiStop.Type | Should -Be 'Button'
+    It "defines WPFDpiStop as a static Button in WPFTab7 and reads active DPI profile via Get-KaanActiveDpiProfile" {
+        $xaml = [xml](Get-Content -LiteralPath (Join-Path $script:repoRoot "xaml\inputXML.xaml") -Raw -Encoding UTF8)
+        $stopBtn = $xaml.SelectSingleNode('//*[local-name()="TabItem"][@Name="WPFTab7"]//*[@Name="WPFDpiStop"]')
+        $stopBtn | Should -Not -BeNullOrEmpty
+        $stopBtn.LocalName | Should -Be 'Button'
 
         $installDir = Join-Path $TestDrive 'gdpi'
         New-Item -ItemType Directory -Path $installDir -Force | Out-Null

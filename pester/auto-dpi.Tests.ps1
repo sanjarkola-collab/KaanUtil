@@ -90,36 +90,37 @@ Describe "Auto-DPI Benchmark (Invoke-KaanAutoDpiBenchmark)" {
         Mock Get-KaanIspProfile { [pscustomobject]@{ Isp = "Superonline"; Profile = "Superonline"; Method = "Mock" } }
     }
 
-    It "benchmarks packet split parameters (fake-sni, split2, wsize) in DryRun" {
+    It "benchmarks official GoodbyeDPI-Turkey strategies (set-ttl-5, set-ttl-3, no-ttl, mode-9) in DryRun" {
         $bench = Invoke-KaanAutoDpiBenchmark -DryRun
         $bench | Should -Not -BeNullOrEmpty
         $bench.Winner | Should -Not -BeNullOrEmpty
 
         $splitParams = @($bench.TestedStrategies | ForEach-Object { $_.SplitParam })
-        $splitParams | Should -Contain 'fake-sni'
-        $splitParams | Should -Contain 'split2'
-        $splitParams | Should -Contain 'wsize'
+        $splitParams | Should -Contain 'set-ttl-5'
+        $splitParams | Should -Contain 'set-ttl-3'
+        $splitParams | Should -Contain 'no-ttl'
+        $splitParams | Should -Contain 'mode-9'
     }
 
-    It "selects Split2 strategy for Superonline ISP" {
+    It "selects SuperonlineNoTtl strategy for Superonline ISP" {
         $bench = Invoke-KaanAutoDpiBenchmark -PreferredIsp 'Superonline' -DryRun
-        $bench.Winner.Name | Should -Be 'Split2'
-        $bench.Winner.Profile | Should -Be 'Superonline'
-        $bench.Winner.SplitParam | Should -Be 'split2'
+        $bench.Winner.Name | Should -Be 'SuperonlineNoTtl'
+        $bench.Winner.Profile | Should -Be 'SuperonlineAlt1'
+        $bench.Winner.SplitParam | Should -Be 'no-ttl'
     }
 
-    It "selects FakeSNI strategy for Turk Telekom ISP" {
+    It "selects TurkTelekomTTL3 strategy for Turk Telekom ISP" {
         $bench = Invoke-KaanAutoDpiBenchmark -PreferredIsp 'Turk Telekom' -DryRun
-        $bench.Winner.Name | Should -Be 'FakeSNI'
+        $bench.Winner.Name | Should -Be 'TurkTelekomTTL3'
         $bench.Winner.Profile | Should -Be 'TurkTelekom'
-        $bench.Winner.SplitParam | Should -Be 'fake-sni'
+        $bench.Winner.SplitParam | Should -Be 'set-ttl-3'
     }
 
     It "applies the best profile via Install-KaanGoodbyeDpi when -ApplyBest is specified" {
         Mock Install-KaanGoodbyeDpi { $true }
         $null = Invoke-KaanAutoDpiBenchmark -PreferredIsp 'TurkNet' -ApplyBest -DryRun
         Should -Invoke Install-KaanGoodbyeDpi -Times 1 -Exactly -ParameterFilter {
-            $Profile -eq 'TurkTelekom' -or $Profile -eq 'TurkNet'
+            $Profile -in @('TurkiyeGenel', 'TurkTelekom', 'TurkNet')
         }
     }
 
@@ -181,9 +182,9 @@ Describe "Auto-DPI Benchmark (Invoke-KaanAutoDpiBenchmark)" {
 }
 
 Describe "GoodbyeDPI & Public DNS Config Schemas" {
-    It "verifies config/dns.json exposes NextDNS-only configuration with IPv4, IPv6, and DoH template" {
+    It "verifies config/dns.json exposes the unified multi-provider DoH configuration" {
         $dnsConfig = Get-Content -LiteralPath (Join-Path $script:repoRoot "config\dns.json") -Raw -Encoding UTF8 | ConvertFrom-Json
-        @($dnsConfig.PSObject.Properties.Name) | Should -Be @('NextDNS')
+        @($dnsConfig.PSObject.Properties.Name) | Should -Be @('DHCP', 'Cloudflare', 'Quad9', 'AdGuard', 'NextDNS')
         $dnsConfig.NextDNS.Primary | Should -Be '45.90.28.0'
         $dnsConfig.NextDNS.Secondary | Should -Be '45.90.30.0'
         $dnsConfig.NextDNS.Primary6 | Should -Be '2a07:a8c0::'
@@ -192,9 +193,9 @@ Describe "GoodbyeDPI & Public DNS Config Schemas" {
         $dnsConfig.NextDNS.RequiresProfileId | Should -BeTrue
     }
 
-    It "verifies config/goodbyedpi.json has valid meta schema and valid options" {
+    It "verifies config/goodbyedpi.json has valid meta schema 3 and valid options" {
         $gdpConfig = Get-Content -LiteralPath (Join-Path $script:repoRoot "config\goodbyedpi.json") -Raw -Encoding UTF8 | ConvertFrom-Json
-        $gdpConfig._meta.schema | Should -Be 2
+        $gdpConfig._meta.schema | Should -Be 3
         $gdpConfig._meta.validOptions | Should -Contain '-f'
         $gdpConfig._meta.validOptions | Should -Contain '-e'
         $gdpConfig._meta.validOptions | Should -Contain '--auto-ttl'

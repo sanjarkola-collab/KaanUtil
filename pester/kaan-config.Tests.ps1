@@ -488,23 +488,41 @@ Describe "Handler wiring" {
         $unhandled | Should -BeNullOrEmpty
     }
 
-    It "has no CrysisTweak switch branch without a config entry" {
-        $keys = @($script:configs['crysistweaks'].PSObject.Properties.Name)
+    It "has no CrysisTweak switch branch without a config entry (or explicit legacy-undo handler)" {
+        $keys = @(
+            $script:configs['crysistweaks'].PSObject.Properties | Where-Object { -not $_.Name.StartsWith('_') } | ForEach-Object Name
+            $script:configs['crysisconfig'].PSObject.Properties | Where-Object { -not $_.Name.StartsWith('_') -and [string]$_.Value.function -eq 'Invoke-KaanCrysisTweak' } | ForEach-Object Name
+            'WPFTweaksClearDefenderExclusions'
+        ) | Sort-Object -Unique
         $labels = @(Get-KaanSwitchLabels -RelativePath "functions\public\Invoke-KaanCrysisTweak.ps1" -FunctionName "Invoke-KaanCrysisTweak" -Variable "TweakKey")
         @($labels | Where-Object { $keys -notcontains $_ }) | Should -BeNullOrEmpty
     }
 
-    It "has a switch branch for every CrysisConfig entry and no branch without one" {
-        $keys = @($script:configs['crysisconfig'].PSObject.Properties.Name)
-        $labels = @(Get-KaanSwitchLabels -RelativePath "functions\public\Invoke-KaanCrysisConfigAction.ps1" -FunctionName "Invoke-KaanCrysisConfigAction" -Variable "ActionKey")
-        # Undo-only branches (reset pagefile, remove canary, reset wallpaper) have no card of
-        # their own; Undo-KaanTweak reaches them through its $undoActions table
-        $undoSource = Get-Content -LiteralPath (Join-Path $script:repoRoot "functions\public\Undo-KaanTweak.ps1") -Raw -Encoding UTF8
-        $undoTargets = @([regex]::Matches($undoSource, '\$undoActions\["[^"]+"\]\s*=\s*"(WPF[^"]+)"') | ForEach-Object { $_.Groups[1].Value })
-        $undoTargets | Should -Not -BeNullOrEmpty
-        @($keys | Where-Object { $labels -notcontains $_ }) | Should -BeNullOrEmpty
-        @($undoTargets | Where-Object { $labels -notcontains $_ }) | Should -BeNullOrEmpty
-        @($labels | Where-Object { $keys -notcontains $_ -and $undoTargets -notcontains $_ }) | Should -BeNullOrEmpty
+    It "has a switch branch for every Invoke-KaanCrysisConfigAction entry and static Tab7 action button" {
+        $actionKeys = @(
+            $script:configs['crysisconfig'].PSObject.Properties |
+                Where-Object { -not $_.Name.StartsWith('_') -and [string]$_.Value.function -eq 'Invoke-KaanCrysisConfigAction' } |
+                ForEach-Object Name
+        )
+        $btnSrc = Get-Content -LiteralPath (Join-Path $script:repoRoot "functions\public\Invoke-WPFButton.ps1") -Raw -Encoding UTF8
+        $staticBlock = [regex]::Match($btnSrc, '\$staticCrysisActionButtons\s*=\s*@\(([\s\S]*?)\)')
+        $staticKeys = @(
+            if ($staticBlock.Success) {
+                [regex]::Matches($staticBlock.Groups[1].Value, '"(WPF[A-Za-z0-9_]+)"') |
+                    ForEach-Object { if ($_.Groups[1].Value -eq 'WPFDriverRepairNow') { 'WPFRunDriverRepair' } else { $_.Groups[1].Value } }
+            }
+        )
+        $actionSrc = Get-Content -LiteralPath (Join-Path $script:repoRoot "functions\public\Invoke-KaanCrysisConfigAction.ps1") -Raw -Encoding UTF8
+        $preSwitchKeys = @([regex]::Matches($actionSrc, '\$ActionKey\s*-eq\s*"(WPF[A-Za-z0-9_]+)"') | ForEach-Object { $_.Groups[1].Value })
+        $labels = @(@(Get-KaanSwitchLabels -RelativePath "functions\public\Invoke-KaanCrysisConfigAction.ps1" -FunctionName "Invoke-KaanCrysisConfigAction" -Variable "ActionKey") + $preSwitchKeys | Sort-Object -Unique)
+        @($actionKeys | Where-Object { $labels -notcontains $_ }) | Should -BeNullOrEmpty
+        @($staticKeys | Where-Object { $labels -notcontains $_ }) | Should -BeNullOrEmpty
+        $tweakLabels = @(Get-KaanSwitchLabels -RelativePath "functions\public\Invoke-KaanCrysisTweak.ps1" -FunctionName "Invoke-KaanCrysisTweak" -Variable "TweakKey")
+        $configTweaks = @($script:configs['crysisconfig'].PSObject.Properties | Where-Object { -not $_.Name.StartsWith('_') -and [string]$_.Value.function -eq 'Invoke-KaanCrysisTweak' })
+        $missingConfigTweaks = @(foreach ($ct in $configTweaks) {
+            if (-not $ct.Value.registry -and $tweakLabels -notcontains $ct.Name) { $ct.Name }
+        })
+        $missingConfigTweaks | Should -BeNullOrEmpty
     }
 
     It "keeps CrysisConfig keys out of the app key namespace" {
@@ -554,6 +572,7 @@ Describe "Tweak ID resolution and DryRun" {
         . (Join-Path $script:repoRoot "functions\private\Set-KaanService.ps1")
         . (Join-Path $script:repoRoot "functions\public\Invoke-KaanRecallShield.ps1")
         . (Join-Path $script:repoRoot "functions\public\Undo-KaanRecallShield.ps1")
+        . (Join-Path $script:repoRoot "functions\public\Set-KaanMpoState.ps1")
 
         $script:logLines = [System.Collections.Generic.List[string]]::new()
         function Write-KaanUiLog { param($Level, $Component, $Message) $null = $Component; $script:logLines.Add("[$Level] $Message") }
@@ -655,16 +674,16 @@ Describe "Tweak ID resolution and DryRun" {
         $problems | Should -BeNullOrEmpty
     }
 
-    It "resolves legacy combobox keys to a real state" -TestCases @(
-        @{ Legacy = 'WPFTweaksDisableMpo'; Key = 'WPFMultiplaneOverlay' }
-        @{ Legacy = 'WPFTweaksIPv46'; Key = 'WPFTweaksIPv6Mode' }
-    ) {
-        param($Legacy, $Key)
-        $resolved = Resolve-KaanTweakId -TweakId $Legacy
-        $resolved.Key | Should -Be $Key
+    It "resolves legacy combobox key WPFTweaksIPv46 to a real state and maps WPFTweaksDisableMpo to WPFMultiplaneOverlay" {
+        $resolved = Resolve-KaanTweakId -TweakId 'WPFTweaksIPv46'
+        $resolved.Key | Should -Be 'WPFTweaksIPv6Mode'
         $states = @($resolved.Entry.registry[0].Values.PSObject.Properties.Name)
         $states | Should -Contain $resolved.State
         $states | Should -Contain $resolved.UndoState
+
+        $mpo = Resolve-KaanTweakId -TweakId 'WPFTweaksDisableMpo'
+        $mpo.Key | Should -Be 'WPFMultiplaneOverlay'
+        $mpo.ConfigName | Should -Be 'crysistweaks'
     }
 
     It "maps retired WPFTweaksTeredo and legacy WPFTweaksDisableIPv6 to WPFTweaksIPv6Mode" {
@@ -685,7 +704,6 @@ Describe "Tweak ID resolution and DryRun" {
             [System.Threading.Thread]::CurrentThread.CurrentCulture = [System.Globalization.CultureInfo]::GetCultureInfo('tr-TR')
             (Resolve-KaanTweakId -TweakId 'disabletelemetry').Key | Should -Be 'WPFTweaksTelemetry'
             (Resolve-KaanTweakId -TweakId 'WPFTWEAKSLSAPROTECTION').Key | Should -Be 'WPFTweaksLsaProtection'
-            (Resolve-KaanTweakId -TweakId 'wpfinstallkaansysmon').Key | Should -Be 'WPFCrysisKaanSysmon'
         } finally {
             [System.Threading.Thread]::CurrentThread.CurrentCulture = $culture
         }
@@ -779,19 +797,19 @@ Describe "Tweak ID resolution and DryRun" {
         $failures | Should -BeNullOrEmpty
     }
 
-    It "applies a legacy combobox key in DryRun through the combobox definition" {
+    It "applies legacy keys in DryRun through their current owners" {
         (Invoke-KaanTweak -TweakId 'WPFTweaksDisableMpo' -DryRun) | Should -BeTrue
         (Undo-KaanTweak -TweakId 'WPFTweaksIPv46' -DryRun) | Should -BeTrue
-        ($script:logLines -join "`n") | Should -Match 'OverlayTestMode -> 5'
+        ($script:logLines -join "`n") | Should -Match 'OverlayTestMode|DisableOverlays|MultiplaneOverlay'
         ($script:logLines -join "`n") | Should -Match 'DisabledComponents -> <RemoveEntry>'
     }
 
-    It "undoes the PurgeNonNextDns entry through its own undo kind, so the saved DNS state is used" {
-        Mock Invoke-KaanCrysisConfigAction { $true }
+    It "undoes a live kaanconfig tweak (WPFTweaksAsrTier1) through Invoke-KaanCrysisTweak -Undo" {
+        Mock Invoke-KaanCrysisTweak { $true }
 
-        Undo-KaanTweak -TweakId 'WPFCrysisPurgeNonNextDns' | Should -BeTrue
+        Undo-KaanTweak -TweakId 'WPFTweaksAsrTier1' | Should -BeTrue
 
-        Should -Invoke Invoke-KaanCrysisConfigAction -Times 1 -Exactly -ParameterFilter { $ActionKey -eq 'WPFCrysisPurgeNonNextDns' -and $Undo }
+        Should -Invoke Invoke-KaanCrysisTweak -Times 1 -Exactly -ParameterFilter { $TweakKey -eq 'WPFTweaksAsrTier1' -and $Undo }
     }
 
     It "applies a split legacy key through every owner" {

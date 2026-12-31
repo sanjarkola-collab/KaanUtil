@@ -177,48 +177,6 @@ Describe "Terminal entry point" {
     }
 }
 
-Describe "Security menu Stealer Sentry V2 entry" {
-    BeforeAll {
-        . (Join-Path $script:repoRoot "functions\public\Show-KaanSecurityMenu.ps1")
-        function Write-KaanUiLog { param($Level, $Component, $Message) $null = $Level, $Component, $Message  }
-        function Get-KaanSysmonStatus { [pscustomobject]@{ Running = $false; Installed = $false } }
-        function Invoke-KaanStealerSentryV2 { param([switch]$DryRun) $null = $DryRun  }
-        function Invoke-KaanStealerSentry { param([switch]$DryRun) $null = $DryRun  }
-        if (-not (Get-Command -Name Get-MpPreference -ErrorAction SilentlyContinue)) {
-            function Get-MpPreference { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidOverwritingBuiltInCmdlets', '', Justification = 'Test shim is intentionally mocked by Pester.')] param([Parameter(ValueFromRemainingArguments = $true)]$Rest) $null = $Rest  }
-        }
-        $script:previousSync = (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue)
-    }
-
-    AfterAll { Set-Variable -Name 'sync' -Scope Global -Value ($script:previousSync) }
-
-    BeforeEach {
-        Mock Write-Host { }
-        Mock Get-ItemProperty { $null }
-        Mock Get-MpPreference { $null }
-        Mock Invoke-KaanStealerSentryV2 { [pscustomobject]@{ Summary = $null } }
-        Mock Invoke-KaanStealerSentry { }
-    }
-
-    It "runs V2 on [26] with the session's DryRun (<DryRun>) and leaves V1 alone" -TestCases @(
-        @{ DryRun = $true }, @{ DryRun = $false }
-    ) {
-        Set-Variable -Name 'sync' -Scope Global -Value ([hashtable]::Synchronized(@{ DryRun = $DryRun }))
-        Set-MenuInput -Answers @('26', '', '0')
-
-        Show-KaanSecurityMenu
-
-        Should -Invoke Invoke-KaanStealerSentryV2 -Times 1 -Exactly -ParameterFilter { [bool]$DryRun -eq (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue).DryRun }
-        Should -Invoke Invoke-KaanStealerSentry -Times 0 -Exactly
-    }
-
-    It "lists [26] and asks for a choice up to 26" {
-        $menu = Get-Content -LiteralPath (Join-Path $script:repoRoot "functions\public\Show-KaanSecurityMenu.ps1") -Raw -Encoding UTF8
-        $menu | Should -Match '\[26\] Stealer Sentry V2'
-        $menu | Should -Match 'seçiniz \[0-26\]'
-    }
-}
-
 Describe "Dashboard undo for MSI mode and CPU core parking" {
     # [3] and [4] could be applied from the console with no way back from it
     BeforeAll {
@@ -284,89 +242,6 @@ Describe "Dashboard undo for MSI mode and CPU core parking" {
 
         Should -Invoke Write-Host -ParameterFilter { "$Object" -like '*simüle edildi*' } -Times 1 -Exactly
         Should -Invoke Write-Host -ParameterFilter { "$Object" -like '*geri yüklendi*' } -Times 0 -Exactly
-    }
-}
-
-Describe "Diagnostics undo for the ntdll timer lock" {
-    # [12] locks the timer at 0.5 ms for this process; its undo was reachable from nowhere
-    BeforeAll {
-        . (Join-Path $script:repoRoot "functions\public\Show-KaanDiagnosticsMenu.ps1")
-        . (Join-Path $script:repoRoot "functions\public\Restore-KaanTimerResolutionNt.ps1")
-        . (Join-Path $script:repoRoot "functions\private\Test-KaanActionFailed.ps1")
-        function Set-KaanTimerResolutionNt { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')] param([double]$DesiredResolutionMs = 0.5, [bool]$SetResolution = $true, [switch]$DryRun) $null = $DesiredResolutionMs, $SetResolution, $DryRun  }
-        function Get-KaanVbsHvciStatus { param([switch]$Quiet) $null = $Quiet  }
-        $script:previousSync = (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue)
-    }
-
-    AfterAll { Set-Variable -Name 'sync' -Scope Global -Value ($script:previousSync) }
-
-    BeforeEach {
-        Mock Write-Host { }
-        Mock Set-KaanTimerResolutionNt { [pscustomobject]@{ Success = $true; Changed = $true; Message = 'reverted' } }
-    }
-
-    It "releases the lock on [16] with the session's DryRun (<DryRun>)" -TestCases @(@{ DryRun = $true }, @{ DryRun = $false }) {
-        Set-Variable -Name 'sync' -Scope Global -Value ([hashtable]::Synchronized(@{ DryRun = $DryRun }))
-        Set-MenuInput -Answers @('16', '', '0')
-
-        Show-KaanDiagnosticsMenu
-
-        Should -Invoke Set-KaanTimerResolutionNt -Times 1 -Exactly -ParameterFilter { $SetResolution -eq $false -and [bool]$DryRun -eq (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue).DryRun }
-    }
-
-    It "shows a failed release in red" {
-        Set-Variable -Name 'sync' -Scope Global -Value ([hashtable]::Synchronized(@{ DryRun = $false }))
-        Mock Set-KaanTimerResolutionNt { [pscustomobject]@{ Success = $false; Changed = $false; Message = 'NTSTATUS 1' } }
-        Set-MenuInput -Answers @('16', '', '0')
-
-        Show-KaanDiagnosticsMenu
-
-        Should -Invoke Write-Host -Times 1 -Exactly -ParameterFilter { "$Object" -like '*NTSTATUS 1*' -and $ForegroundColor -eq 'Red' }
-    }
-
-    It "shows the read-only VBS / HVCI panel on [17]" {
-        Set-Variable -Name 'sync' -Scope Global -Value ([hashtable]::Synchronized(@{ DryRun = $false }))
-        Mock Get-KaanVbsHvciStatus { [pscustomobject]@{ VbsRunning = $false } }
-        Set-MenuInput -Answers @('17', '', '0')
-
-        Show-KaanDiagnosticsMenu
-
-        Should -Invoke Get-KaanVbsHvciStatus -Times 1 -Exactly -ParameterFilter { -not $Quiet }
-    }
-}
-
-Describe "Tweaks menu gaming QoS" {
-    # Set-KaanGamingQoS was reachable from no menu, button or config entry
-    BeforeAll {
-        . (Join-Path $script:repoRoot "functions\public\Show-KaanTweaksMenu.ps1")
-        function Set-KaanGamingQoS { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')] param([switch]$Enable, [switch]$Remove, [switch]$ListPolicies, [switch]$DryRun) $null = $Enable, $Remove, $ListPolicies, $DryRun  }
-        $script:previousSync = (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue)
-    }
-
-    AfterAll { Set-Variable -Name 'sync' -Scope Global -Value ($script:previousSync) }
-
-    BeforeEach {
-        Mock Write-Host { }
-        Mock Out-Host { }
-        Mock Set-KaanGamingQoS { }
-    }
-
-    It "runs <Mode> on [<Choice>] with the session's DryRun (<DryRun>)" -TestCases @(
-        @{ Choice = '17'; Mode = 'Enable'; DryRun = $true }
-        @{ Choice = '17'; Mode = 'Enable'; DryRun = $false }
-        @{ Choice = '18'; Mode = 'Remove'; DryRun = $true }
-        @{ Choice = '18'; Mode = 'Remove'; DryRun = $false }
-    ) {
-        Set-Variable -Name 'sync' -Scope Global -Value ([hashtable]::Synchronized(@{ DryRun = $DryRun }))
-        $script:mode = $Mode
-        Set-MenuInput -Answers @($Choice, '', '0')
-
-        Show-KaanTweaksMenu
-
-        Should -Invoke Set-KaanGamingQoS -Times 1 -Exactly -ParameterFilter {
-            [bool]$DryRun -eq (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue).DryRun -and
-            [bool]$Enable -eq ($script:mode -eq 'Enable') -and [bool]$Remove -eq ($script:mode -eq 'Remove')
-        }
     }
 }
 
@@ -484,47 +359,5 @@ Describe "Install-KaanRuntimes summary" {
         $menu = Get-Content -LiteralPath (Join-Path $script:repoRoot "functions\public\Show-KaanAppsMenu.ps1") -Raw -Encoding UTF8
         $menu | Should -Match '\[R\] Oyun Calisma Zamanlari'
         $menu | Should -Match '(?s)-imatch "\^R\$"\) \{\s+Install-KaanRuntimes -DryRun:\$sync\.DryRun'
-    }
-}
-
-Describe "Set-KaanGamingQoS -Enable parameter handling" {
-    BeforeAll {
-        . (Join-Path $script:repoRoot "functions\public\Set-KaanGamingQoS.ps1")
-        if (-not (Get-Command -Name Write-KaanUiLog -ErrorAction SilentlyContinue)) {
-            function Write-KaanUiLog { param($Level, $Component, $Message) $null = $Level, $Component, $Message  }
-        }
-        if (-not (Get-Command -Name Get-NetQosPolicy -ErrorAction SilentlyContinue)) {
-            function Get-NetQosPolicy { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidOverwritingBuiltInCmdlets', '', Justification = 'Test shim is intentionally mocked by Pester.')] param([Parameter(ValueFromRemainingArguments = $true)]$Rest); $null = $Rest;  @() }
-        }
-        if (-not (Get-Command -Name New-NetQosPolicy -ErrorAction SilentlyContinue)) {
-            function New-NetQosPolicy { [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidOverwritingBuiltInCmdlets', '', Justification = 'Test shim is intentionally mocked by Pester.')] [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')] param([Parameter(ValueFromRemainingArguments = $true)]$Rest) $null = $Rest  }
-        }
-        $script:previousSync = (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue)
-    }
-
-    AfterAll { Set-Variable -Name 'sync' -Scope Global -Value ($script:previousSync) }
-
-    BeforeEach {
-        Set-Variable -Name 'sync' -Scope Global -Value ([hashtable]::Synchronized(@{ DryRun = $false }))
-        Mock Write-Host { }
-        Mock Write-KaanUiLog { }
-        Mock Get-NetQosPolicy { @() }
-        Mock New-NetQosPolicy { }
-    }
-
-    It "does not enter Enable mode when -Enable:`$false is explicitly passed with -DryRun" {
-        $res = @(Set-KaanGamingQoS -Enable:$false -DryRun)
-        $res.Count | Should -Be 0
-        Should -Invoke New-NetQosPolicy -Times 0 -Exactly
-    }
-
-    It "enters Enable mode with -Enable -DryRun and default -DryRun" {
-        $resExplicit = @(Set-KaanGamingQoS -Enable -DryRun)
-        $resExplicit.Count | Should -Be 7
-        @($resExplicit | Where-Object { $_.Action -eq 'Create' -and $_.Status -eq 'DryRun' }).Count | Should -Be 7
-
-        $resDefault = @(Set-KaanGamingQoS -DryRun)
-        $resDefault.Count | Should -Be 7
-        @($resDefault | Where-Object { $_.Action -eq 'Create' -and $_.Status -eq 'DryRun' }).Count | Should -Be 7
     }
 }

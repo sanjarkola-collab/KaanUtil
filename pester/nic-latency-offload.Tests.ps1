@@ -12,7 +12,6 @@ BeforeAll {
 
     . (Join-Path $script:repoRoot "functions\public\Invoke-KaanNicLatencyOffload.ps1")
     . (Join-Path $script:repoRoot "functions\public\Restore-KaanNicLatencyOffload.ps1")
-    . (Join-Path $script:repoRoot "functions\public\Restore-KaanNicLatencyTuning.ps1")
 
     function Write-KaanUiLog { param($Level, $Component, $Message) $null = $Level, $Component, $Message  }
     function Get-NetAdapter { [CmdletBinding()] [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidOverwritingBuiltInCmdlets', '', Justification = 'Test shim is intentionally mocked by Pester.')] param([switch]$Physical) $null = $Physical  }

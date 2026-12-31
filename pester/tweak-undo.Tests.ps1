@@ -7,8 +7,6 @@
 BeforeAll {
     $script:repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
     $script:tweaks = Get-Content -LiteralPath (Join-Path $script:repoRoot "config\tweaks.json") -Raw -Encoding UTF8 | ConvertFrom-Json
-    $script:aiApply = [scriptblock]::Create((@($script:tweaks.WPFTweaksWindowsAI.InvokeScript) -join "`n"))
-    $script:aiUndo = [scriptblock]::Create((@($script:tweaks.WPFTweaksWindowsAI.UndoScript) -join "`n"))
 }
 
 Describe "tweaks.json entries with one-way effects" {
@@ -39,92 +37,6 @@ Describe "tweaks.json entries with one-way effects" {
     }
 }
 
-Describe "WPFTweaksWindowsAI undo" {
-    BeforeEach {
-        $script:savedLocalAppData = $env:LocalAppData
-        $env:LocalAppData = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
-        $script:stateFile = Join-Path $env:LocalAppData 'winutil\backups\WPFTweaksWindowsAI.json'
-        $script:service = [pscustomobject]@{ StartMode = 'Manual'; DelayedAutoStart = $false }
-        $script:recallState = 'Enabled'
-        $script:scCalls = [System.Collections.Generic.List[string]]::new()
-
-        Mock Write-Host { }
-        Mock Get-AppxPackage { $null }
-        Mock Get-CimInstance { $script:service }
-        Mock Get-Service { [pscustomobject]@{ Name = 'WSAIFabricSvc' } }
-        Mock Get-WindowsOptionalFeature { [pscustomobject]@{ FeatureName = 'Recall'; State = $script:recallState } }
-        Mock Set-Service { }
-        Mock Disable-WindowsOptionalFeature { }
-        Mock Enable-WindowsOptionalFeature { }
-        # sc is a read-only alias of Set-Content in Windows PowerShell, so Mock cannot stand in for sc.exe;
-        # a function of that exact name wins over the executable the script calls
-        function sc.exe { $script:scCalls.Add(($args -join ' ')); $global:LASTEXITCODE = 0 }
-    }
-
-    AfterEach {
-        $env:LocalAppData = $script:savedLocalAppData
-    }
-
-    It "records the original service start mode and Recall state before changing them" {
-        & $script:aiApply
-
-        Should -Invoke Set-Service -Times 1 -Exactly -ParameterFilter { $Name -eq 'WSAIFabricSvc' -and $StartupType -eq 'Manual' }
-        Should -Invoke Disable-WindowsOptionalFeature -Times 1 -Exactly
-        $state = Get-Content -LiteralPath $script:stateFile -Raw | ConvertFrom-Json
-        $state.ServiceStartMode | Should -Be 'Manual'
-        $state.RecallState | Should -Be 'Enabled'
-    }
-
-    It "puts the service start type and an enabled Recall back, then forgets the record" {
-        & $script:aiApply
-        & $script:aiUndo
-
-        $script:scCalls | Should -Be @('config WSAIFabricSvc start= demand')
-        Should -Invoke Enable-WindowsOptionalFeature -Times 1 -Exactly -ParameterFilter { $FeatureName -eq 'Recall' }
-        Test-Path -LiteralPath $script:stateFile | Should -BeFalse
-    }
-
-    It "restores an automatic delayed start through sc.exe" {
-        $script:service = [pscustomobject]@{ StartMode = 'Auto'; DelayedAutoStart = $true }
-
-        & $script:aiApply
-        & $script:aiUndo
-
-        $script:scCalls | Should -Be @('config WSAIFabricSvc start= delayed-auto')
-    }
-
-    It "leaves Recall alone when it was not enabled before, and the service when it was already disabled" {
-        $script:recallState = 'Disabled'
-        $script:service = [pscustomobject]@{ StartMode = 'Disabled'; DelayedAutoStart = $false }
-
-        & $script:aiApply
-        & $script:aiUndo
-
-        $script:scCalls.Count | Should -Be 0
-        Should -Invoke Enable-WindowsOptionalFeature -Times 0 -Exactly
-    }
-
-    It "does not record the already-changed state as the original when applied twice" {
-        & $script:aiApply
-        $script:service = [pscustomobject]@{ StartMode = 'Disabled'; DelayedAutoStart = $false }
-        $script:recallState = 'Disabled'
-        & $script:aiApply
-        & $script:aiUndo
-
-        $script:scCalls | Should -Be @('config WSAIFabricSvc start= demand')
-        Should -Invoke Enable-WindowsOptionalFeature -Times 1 -Exactly
-    }
-
-    It "changes nothing and does not fail when there is no recorded state" {
-        { & $script:aiUndo } | Should -Not -Throw
-
-        $script:scCalls.Count | Should -Be 0
-        Should -Invoke Enable-WindowsOptionalFeature -Times 0 -Exactly
-    }
-}
-
-# What an undo writes back has to be what Windows ships: the right startup type, the value really
-# absent, and the registry type Windows reads.
 Describe "Undo values that match stock Windows" {
     BeforeAll {
         $script:tweaksConfig = Get-Content -LiteralPath (Join-Path $script:repoRoot "config\tweaks.json") -Raw -Encoding UTF8 | ConvertFrom-Json

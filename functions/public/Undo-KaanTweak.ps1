@@ -45,7 +45,7 @@
     $tweakName = if ($tweak.Content -is [string] -and $tweak.Content) { $tweak.Content } else { $resolvedTweakKey }
     Write-KaanUiLog -Level "INFO" -Component "Tweaks" -Message "Tweak geri aliniyor: $tweakName..."
 
-    if ($resolved.ConfigName -eq "crysistweaks") {
+    if ($resolved.ConfigName -eq "crysistweaks" -or ($resolved.ConfigName -eq "crysisconfig" -and [string]$tweak.function -eq "Invoke-KaanCrysisTweak")) {
         try {
             $customHandled = Invoke-KaanCrysisTweak -TweakKey $resolvedTweakKey -Undo -DryRun:$isDryRun
             if ($customHandled -ne $true) {
@@ -62,12 +62,9 @@
     if ($resolved.ConfigName -eq "crysisconfig") {
         # CrysisConfig eylemlerinin cogu kendi geri alma girdisine sahiptir (ayni ExclusiveGroup).
         $undoActions = [System.Collections.Generic.Dictionary[string, string]]::new([System.StringComparer]::OrdinalIgnoreCase)
-        $undoActions["WPFCrysisNextDnsDoH"] = "RestoreDnsState"
-        $undoActions["WPFCrysisNextDnsStrict"] = "RestoreDnsState"
         $undoActions["WPFCrysisNextDnsCli"] = "SelfUndo"
         # WPFCrysisPurgeNonNextDns's undo is Get-KaanCrysisConfigUndoKind's call: the saved DNS state, else the DHCP reset
         $undoActions["WPFCrysisPurgeNonNextDns"] = "SelfUndo"
-        $undoActions["WPFCrysisKaanSysmon"] = "WPFUninstallSysmon"
         foreach ($dpiKey in @("WPFAutoSelectDpi", "WPFDpiTurkTelekom", "WPFDpiSuperonline", "WPFDpiTurkiyeGenel", "WPFDpiAggressive", "WPFDpiBlacklistOnly")) {
             $undoActions[$dpiKey] = "WPFDpiStop"
         }
