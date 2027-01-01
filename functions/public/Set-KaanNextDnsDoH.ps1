@@ -180,8 +180,8 @@
         # NextDNS profil kimlikleri ONALTILIKTIR. ValidatePattern '_' ve '-' de
         # kabul ettigi icin gecersiz bir kimlik gecerli olmayan bir IPv6 uretebilir;
         # o durumda IPv6'yi HIC uygulamamak, yanlis profile yonlendirmekten iyidir.
-        if ($ProfileId -cnotmatch '^[0-9a-fA-F]{1,32}$') {
-            Write-KaanUiLog -Level "WARN" -Component "DNS" -Message "ProfileId '$ProfileId' onaltilik degil; NextDNS IPv6 adresleri uretilemedi, yalnizca IPv4 + DoH uygulanacak."
+        if ($ProfileId -cnotmatch '^[0-9a-fA-F]{1,20}$') {
+            Write-KaanUiLog -Level "WARN" -Component "DNS" -Message "ProfileId '$ProfileId' gecerli onaltilik (<=20 karakter) degil; NextDNS IPv6 adresleri uretilemedi, yalnizca IPv4 + DoH uygulanacak."
             $primary6 = $null
             $secondary6 = $null
         }
@@ -227,6 +227,7 @@
         return $false
     }
 
+    $dnsMutated = $false
     try {
         $hasVpnFilter = $null -ne (Get-Command -Name 'Test-KaanVpnOrVirtualAdapter' -ErrorAction SilentlyContinue)
         $adapters = @(Get-NetAdapter -Physical -ErrorAction Stop | Where-Object { $_.Status -eq "Up" -and (-not $hasVpnFilter -or -not (Test-KaanVpnOrVirtualAdapter -Adapter $_)) })
@@ -239,6 +240,7 @@
             }
         }
 
+        $dnsMutated = $true
         if ($shouldPurgeStaleDns) {
             Write-Host " -> [DNS] Etkin fiziksel bagdastiricilar yeni adreslerden once DHCP DNS durumuna aliniyor..." -ForegroundColor DarkGray
             foreach ($adapter in $adapters) {
@@ -321,7 +323,7 @@
         }
 
         if ($applyBrowserPolicies) {
-            $browserDohMode = if ($DoHPolicy -eq 3 -and -not $AllowFallbackToUdp) { "secure" } else { "automatic" }
+            $browserDohMode = if ($StrictNoLeak -or ($DoHPolicy -eq 3 -and -not $AllowFallbackToUdp)) { "secure" } else { "automatic" }
             foreach ($entry in @(
                 @{ Path = "HKLM:\SOFTWARE\Policies\Google\Chrome"; Values = @{ DnsOverHttpsMode = $browserDohMode; DnsOverHttpsTemplates = $dohTemplate } },
                 @{ Path = "HKLM:\SOFTWARE\Policies\Microsoft\Edge"; Values = @{ DnsOverHttpsMode = $browserDohMode; DnsOverHttpsTemplates = $dohTemplate } },
@@ -375,7 +377,7 @@
         return $true
     } catch {
         Write-Error "DNS yapilandirma hatasi: $($_.Exception.Message)"
-        if (($StrictNoLeak -or $SaveState) -and (Get-Command -Name 'Restore-KaanDnsState' -ErrorAction SilentlyContinue)) {
+        if ($dnsMutated -and ($StrictNoLeak -or $SaveState) -and (Get-Command -Name 'Restore-KaanDnsState' -ErrorAction SilentlyContinue)) {
             try {
                 $null = Restore-KaanDnsState -DryRun:$false
                 Write-KaanUiLog -Level "WARN" -Component "DNS" -Message "DNS uygulamasi yarida kaldigi icin onceki durum geri yuklendi."

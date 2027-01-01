@@ -26,10 +26,12 @@
     # DryRun hicbir sey yazmadigi icin kilide girmez - bekleyen gercek bir yazmayi
     # gereksiz yere bloklamasin.
     if ($isDryRun) {
-        if ($Value -is [string] -and $Value -eq "<RemoveEntry>") {
-            Write-KaanUiLog -Level "INFO" -Component "Registry" -Message "[DryRun] Silinecek: $Path\$Name"
-        } else {
-            Write-KaanUiLog -Level "INFO" -Component "Registry" -Message "[DryRun] Yazılacak: $Path\$Name ($Type) = $Value"
+        if (Get-Command -Name 'Write-KaanUiLog' -ErrorAction SilentlyContinue) {
+            if ($Value -is [string] -and $Value -eq "<RemoveEntry>") {
+                Write-KaanUiLog -Level "INFO" -Component "Registry" -Message "[DryRun] Silinecek: $Path\$Name"
+            } else {
+                Write-KaanUiLog -Level "INFO" -Component "Registry" -Message "[DryRun] Yazılacak: $Path\$Name ($Type) = $Value"
+            }
         }
         return $true
     }

@@ -106,8 +106,34 @@ function Set-KaanPolicyBundle {
         }
         try {
             if (Test-Path -LiteralPath $readPath) {
-                $prop = Get-ItemProperty -LiteralPath $readPath -Name $item.Name -ErrorAction SilentlyContinue
-                if ($null -ne $prop -and $null -ne $prop.$($item.Name)) { $existing = $prop.$($item.Name) }
+                $rawReadOk = $false
+                if ([string]$item.Type -eq 'ExpandString') {
+                    $hiveM = [regex]::Match($readPath, '^(?:Microsoft\.PowerShell\.Core\\Registry::|Registry::)?(?:(?<hive>HKLM|HKCU|HKEY_LOCAL_MACHINE|HKEY_CURRENT_USER):?\\|HKEY_USERS\\(?<sid>[^\\]+)\\|HKU:\\(?<sid2>[^\\]+)\\)(?<subKey>.+)$', 'IgnoreCase, CultureInvariant')
+                    if ($hiveM.Success) {
+                        $baseHive = if ($hiveM.Groups['sid'].Success -or $hiveM.Groups['sid2'].Success) {
+                            [Microsoft.Win32.Registry]::Users
+                        } elseif ($hiveM.Groups['hive'].Value -match '^(HKLM|HKEY_LOCAL_MACHINE)$') {
+                            [Microsoft.Win32.Registry]::LocalMachine
+                        } else {
+                            [Microsoft.Win32.Registry]::CurrentUser
+                        }
+                        $subP = if ($hiveM.Groups['sid'].Success) { $hiveM.Groups['sid'].Value + '\' + $hiveM.Groups['subKey'].Value }
+                                elseif ($hiveM.Groups['sid2'].Success) { $hiveM.Groups['sid2'].Value + '\' + $hiveM.Groups['subKey'].Value }
+                                else { $hiveM.Groups['subKey'].Value }
+                        $rk = $baseHive.OpenSubKey($subP, $false)
+                        if ($null -ne $rk) {
+                            try {
+                                $rawVal = $rk.GetValue([string]$item.Name, $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
+                                if ($null -ne $rawVal) { $existing = $rawVal }
+                                $rawReadOk = $true
+                            } finally { $rk.Dispose() }
+                        }
+                    }
+                }
+                if (-not $rawReadOk) {
+                    $prop = Get-ItemProperty -LiteralPath $readPath -Name $item.Name -ErrorAction SilentlyContinue
+                    if ($null -ne $prop -and $null -ne $prop.PSObject.Properties[$item.Name] -and $null -ne $prop.$($item.Name)) { $existing = $prop.$($item.Name) }
+                }
             }
         } catch {
             Write-KaanUiLog -Level "DEBUG" -Component $Component -Message "Onceki deger okunamadi ($readPath\$($item.Name)): $($_.Exception.Message)"
@@ -373,10 +399,16 @@ function Restore-KaanPolicyBundle {
     # diyerek bir daha asla taze orijinal durum yakalayamaz; ayni demet yeniden
     # uygulanip geri alindiginda bu bayat yedek yuklenirdi.
     if ($backup) {
-        try {
-            Rename-Item -LiteralPath $backup.FullName -NewName ($backup.Name + ".restored") -Force -ErrorAction Stop
-        } catch {
-            Write-KaanUiLog -Level "WARN" -Component $Component -Message "Kullanilan yedek emekliye ayrilamadi ($($backup.Name)): $($_.Exception.Message)"
+        if (Get-Command -Name 'Set-KaanBackupFileRestored' -ErrorAction SilentlyContinue) {
+            $null = Set-KaanBackupFileRestored -Path $backup.FullName -Component $Component
+        } else {
+            try {
+                $retiredDest = $backup.FullName + '.restored'
+                if (Test-Path -LiteralPath $retiredDest) { Remove-Item -LiteralPath $retiredDest -Force -ErrorAction Stop }
+                Move-Item -LiteralPath $backup.FullName -Destination $retiredDest -Force -ErrorAction Stop
+            } catch {
+                Write-KaanUiLog -Level "WARN" -Component $Component -Message "Kullanilan yedek emekliye ayrilamadi ($($backup.Name)): $($_.Exception.Message)"
+            }
         }
     }
 

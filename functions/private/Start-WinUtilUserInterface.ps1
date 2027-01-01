@@ -905,7 +905,7 @@ Windows 10 / 11 Gelişmiş Optimizasyon & Güvenlik Paketi
             Invoke-WPFPopup -Action "Hide" -Popups @("Settings")
             $readmePath = if ($sync.KaanRoot) { Join-Path $sync.KaanRoot "README.md" } else { $null }
             if ($readmePath -and (Test-Path -LiteralPath $readmePath)) {
-                Start-Process "notepad.exe" -ArgumentList @($readmePath)
+                Start-Process "notepad.exe" -ArgumentList @('"{0}"' -f $readmePath)
             } else {
                 Show-KaanCustomDialog -Title "Dokümantasyon" -Message "KaanUtil Pro kılavuzu ve belgeleri proje dizininde yer almaktadır."
             }

@@ -110,28 +110,33 @@
     # no undo step at all (AppX removal, one-shot scripts) is reported as not reversible.
     $executedSteps = 0
 
-    foreach ($reg in @($tweak.registry)) {
-        if ($null -eq $reg -or $null -ne $reg.Values) { continue }
+    # LIFO teardown: UndoScript -> service -> registry
+    $undoScripts = if ($tweak.PSObject.Properties['UndoScript']) { @($tweak.UndoScript) } else { @() }
+    foreach ($scriptText in $undoScripts) {
+        if ([string]::IsNullOrWhiteSpace([string]$scriptText)) { continue }
         $executedSteps++
-        $origVal = if ($reg.PSObject.Properties['OriginalValue']) { $reg.OriginalValue } else { "<RemoveEntry>" }
-        $res = Set-KaanRegistry -Path $reg.Path -Name $reg.Name -Type $reg.Type -Value $origVal -Owner $resolvedTweakKey -DryRun:$isDryRun
-        if (-not $res) { $success = $false }
+        if (-not (Invoke-KaanTweakScript -ScriptText ([string]$scriptText) -Name $resolvedTweakKey -DryRun:$isDryRun)) { $success = $false }
     }
 
-    foreach ($svc in @($tweak.service)) {
+    $undoSvcs = if ($tweak.PSObject.Properties['service']) { @($tweak.service) } else { @() }
+    foreach ($svc in $undoSvcs) {
         if ($null -eq $svc) { continue }
         $executedSteps++
-        $origType = if ($svc.PSObject.Properties['OriginalType']) { $svc.OriginalType } else { "Automatic" }
+        $origType = if ($svc.PSObject.Properties['OriginalType'] -and -not [string]::IsNullOrWhiteSpace([string]$svc.OriginalType)) { [string]$svc.OriginalType } else { "Automatic" }
         $res = Set-KaanService -Name $svc.Name -StartupType $origType -DryRun:$isDryRun
         if (-not $res) {
             if ($null -ne (Get-Service -Name ([string]$svc.Name) -ErrorAction SilentlyContinue)) { $success = $false }
         }
     }
 
-    foreach ($scriptText in @($tweak.UndoScript)) {
-        if ([string]::IsNullOrWhiteSpace([string]$scriptText)) { continue }
+    $undoRegs = if ($tweak.PSObject.Properties['registry']) { @($tweak.registry) } else { @() }
+    foreach ($reg in $undoRegs) {
+        if ($null -eq $reg -or ($reg.PSObject.Properties['Values'] -and $null -ne $reg.Values)) { continue }
         $executedSteps++
-        if (-not (Invoke-KaanTweakScript -ScriptText ([string]$scriptText) -Name $resolvedTweakKey -DryRun:$isDryRun)) { $success = $false }
+        $origVal = if ($reg.PSObject.Properties['OriginalValue']) { $reg.OriginalValue } else { "<RemoveEntry>" }
+        $regType = if ($reg.PSObject.Properties['Type'] -and -not [string]::IsNullOrWhiteSpace([string]$reg.Type)) { [string]$reg.Type } else { 'DWord' }
+        $res = Set-KaanRegistry -Path $reg.Path -Name $reg.Name -Type $regType -Value $origVal -Owner $resolvedTweakKey -DryRun:$isDryRun
+        if (-not $res) { $success = $false }
     }
 
     if ($executedSteps -eq 0) {

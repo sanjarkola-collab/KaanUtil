@@ -714,7 +714,7 @@ Describe "Invoke-WPFAppxRemoval" {
                 $Value -eq 0
         }
         Should -Invoke -CommandName Stop-Process -Times 1 -Exactly -ParameterFilter {
-            $Name -eq "dllhost" -and
+            $Name -eq "Notepad" -and
                 $Force -eq $true -and
                 $Confirm -eq $false -and
                 $ErrorAction -eq "SilentlyContinue"

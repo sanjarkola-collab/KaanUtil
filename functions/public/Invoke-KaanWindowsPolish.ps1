@@ -184,7 +184,7 @@ function Set-KaanDeepAiFeatureState {
     $aiTaskPaths = @(Get-KaanAiScheduledTaskPaths)
 
     if ($Undo) {
-        $regOk = Restore-KaanPolicyBundle -BundleName "DeepAiFeatures" -Component "AiDebloat" -DryRun:$DryRun `
+        $regOk = Restore-KaanPolicyBundle -BundleName "DeepAiFeatures" -Component "AiDebloat" -DryRun:$isDryRun `
             -Defaults ($values | ForEach-Object { @{ Path = $_.Path; Name = $_.Name; Type = $_.Type; Value = '__ABSENT__' } })
         $taskRestoreOk = $true
         if (-not $isDryRun -and (Get-Command -Name 'Get-KaanTrustedBackupFile' -ErrorAction SilentlyContinue)) {
@@ -212,7 +212,7 @@ function Set-KaanDeepAiFeatureState {
         $hubOk = $true
         if (Get-Command -Name 'Set-KaanStoreAiHubState' -ErrorAction SilentlyContinue) {
             try {
-                $hubRes = Set-KaanStoreAiHubState -Undo -DryRun:$DryRun
+                $hubRes = Set-KaanStoreAiHubState -Undo -DryRun:$isDryRun
                 if (Get-Command -Name 'Test-KaanActionFailed' -ErrorAction SilentlyContinue) {
                     if (Test-KaanActionFailed $hubRes) { $hubOk = $false }
                 } elseif ($hubRes -is [bool] -and -not $hubRes) { $hubOk = $false }
@@ -224,7 +224,7 @@ function Set-KaanDeepAiFeatureState {
         return ([bool]$regOk -and $taskRestoreOk -and $hubOk)
     }
 
-    $applied = Set-KaanPolicyBundle -BundleName "DeepAiFeatures" -Component "AiDebloat" -Values $values -DryRun:$DryRun
+    $applied = Set-KaanPolicyBundle -BundleName "DeepAiFeatures" -Component "AiDebloat" -Values $values -DryRun:$isDryRun
     if ($applied -and -not $isDryRun) {
         try {
             $foundTasks = New-Object System.Collections.Generic.List[object]
@@ -264,12 +264,20 @@ function Set-KaanDeepAiFeatureState {
                         }
                     }
                 }
+                $taskDisabled = 0
+                $taskFailed = 0
                 foreach ($t in $foundTasks) {
                     if ([string]$t.State -ne 'Disabled') {
-                        Disable-ScheduledTask -InputObject $t -ErrorAction SilentlyContinue | Out-Null
+                        try {
+                            Disable-ScheduledTask -InputObject $t -ErrorAction Stop | Out-Null
+                            $taskDisabled++
+                        } catch {
+                            $taskFailed++
+                            Write-KaanUiLog -Level "WARN" -Component "AiDebloat" -Message "AI zamanlanmis gorev devre disi birakilamadi ($($t.TaskName)): $($_.Exception.Message)"
+                        }
                     }
                 }
-                Write-KaanUiLog -Level "INFO" -Component "AiDebloat" -Message "Deep De-AI: $($foundTasks.Count) AI zamanlanmis gorevi yedeklenerek devre disi birakildi."
+                Write-KaanUiLog -Level "INFO" -Component "AiDebloat" -Message "Deep De-AI: $taskDisabled/$($foundTasks.Count) AI zamanlanmis gorevi devre disi birakildi (hata: $taskFailed)."
             }
         } catch {
             Write-KaanUiLog -Level "WARN" -Component "AiDebloat" -Message "AI zamanlanmis gorev taramasi kismen atlandi: $($_.Exception.Message)"
@@ -277,7 +285,10 @@ function Set-KaanDeepAiFeatureState {
     }
     if ($applied -and (Get-Command -Name 'Set-KaanStoreAiHubState' -ErrorAction SilentlyContinue)) {
         try {
-            $null = Set-KaanStoreAiHubState -DryRun:$DryRun
+            $hubRes = Set-KaanStoreAiHubState -DryRun:$isDryRun
+            if ((Get-Command -Name 'Test-KaanActionFailed' -ErrorAction SilentlyContinue) -and (Test-KaanActionFailed $hubRes)) {
+                Write-KaanUiLog -Level "WARN" -Component "AiDebloat" -Message "Microsoft Store AI Hub yamasi basarisiz oldu."
+            }
         } catch {
             Write-KaanUiLog -Level "WARN" -Component "AiDebloat" -Message "Microsoft Store AI Hub yamasi atlandi: $($_.Exception.Message)"
         }
@@ -325,10 +336,10 @@ function Set-KaanWindowsAdsState {
         # Without a backup the Windows default is the value being absent; writing 1 forced
         # preferences such as BingSearchEnabled or AdvertisingInfo on a user who never had them set
         $defaults = $values | ForEach-Object { @{ Path = $_.Path; Name = $_.Name; Type = $_.Type; Value = '__ABSENT__' } }
-        return Restore-KaanPolicyBundle -BundleName "WindowsAds" -Component "Debloat" -Defaults $defaults -DryRun:$DryRun
+        return Restore-KaanPolicyBundle -BundleName "WindowsAds" -Component "Debloat" -Defaults $defaults -DryRun:$isDryRun
     }
-    $result = Set-KaanPolicyBundle -BundleName "WindowsAds" -Component "Debloat" -Values $values -DryRun:$DryRun
-    if ($result) {
+    $result = Set-KaanPolicyBundle -BundleName "WindowsAds" -Component "Debloat" -Values $values -DryRun:$isDryRun
+    if ($result -and -not $isDryRun) {
         Write-KaanUiLog -Level "INFO" -Component "Debloat" -Message "Degisikliklerin tamaminin gorunmesi icin Explorer yeniden baslatilmali veya oturum kapatilip acilmali."
     }
     return $result

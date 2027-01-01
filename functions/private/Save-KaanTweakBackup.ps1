@@ -80,7 +80,10 @@ function Save-KaanTweakBackup {
         if ([string]::IsNullOrWhiteSpace($rawKey)) { continue }
         $key = & $resolveKey $rawKey
         $entry = $null
-        if ($null -ne $tweaksConfig) { $entry = $tweaksConfig.$key }
+        if ($null -ne $tweaksConfig) {
+            $tweakProp = $tweaksConfig.PSObject.Properties[$key]
+            if ($null -ne $tweakProp) { $entry = $tweakProp.Value }
+        }
         if ($null -eq $entry -and $null -ne $crysisConfig) {
             $crysisProp = $crysisConfig.PSObject.Properties[$key]
             if ($null -ne $crysisProp) { $entry = $crysisProp.Value }
@@ -91,7 +94,8 @@ function Save-KaanTweakBackup {
         }
         if ($null -eq $entry) { continue }
 
-        foreach ($reg in @($entry.registry)) {
+        $entryRegs = if ($entry.PSObject.Properties['registry']) { @($entry.registry) } else { @() }
+        foreach ($reg in $entryRegs) {
             if ($null -eq $reg -or [string]::IsNullOrWhiteSpace([string]$reg.Path) -or [string]::IsNullOrWhiteSpace([string]$reg.Name)) {
                 continue
             }
@@ -126,7 +130,8 @@ function Save-KaanTweakBackup {
             })
         }
 
-        foreach ($svc in @($entry.service)) {
+        $entrySvcs = if ($entry.PSObject.Properties['service']) { @($entry.service) } else { @() }
+        foreach ($svc in $entrySvcs) {
             if ($null -eq $svc -or [string]::IsNullOrWhiteSpace([string]$svc.Name)) { continue }
             $svcName = [string]$svc.Name
             if (-not $seenSvc.Add($svcName)) { continue }
@@ -173,7 +178,8 @@ function Save-KaanTweakBackup {
             })
         }
 
-        foreach ($taskItem in @($entry.ScheduledTask)) {
+        $entryTasks = if ($entry.PSObject.Properties['ScheduledTask']) { @($entry.ScheduledTask) } else { @() }
+        foreach ($taskItem in $entryTasks) {
             if ($null -eq $taskItem -or [string]::IsNullOrWhiteSpace([string]$taskItem.Name)) { continue }
             $taskFull = [string]$taskItem.Name
             if (-not $seenTask.Add($taskFull)) { continue }
@@ -764,6 +770,7 @@ function Restore-KaanTweakBackup {
                 'Command' {
                     if ([string]::IsNullOrWhiteSpace([string]$step.OriginalValue)) { continue }
                     if ($isDryRun) {
+                        $errors.Add("Command $($step.Target): [DryRun] Guvenlik geregi yedek JSON icinden keyfi scriptblock calistirma devre disi birakildi.")
                         Write-WinUtilLog -Level 'WARN' -Component 'Backup' -Message "[DryRun] Command adimi guvenlik nedeniyle engellendi: $($step.Target)"
                         continue
                     }

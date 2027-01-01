@@ -40,13 +40,13 @@
 
     if (-not $cliRunning) {
         $all = @($serversV4 + $serversV6)
-        if ($all -contains '1.1.1.1' -or $all -contains '1.0.0.1' -or $all -contains '2606:4700:4700::1111') {
+        if ($all -contains '1.1.1.1' -or $all -contains '1.0.0.1' -or $all -contains '2606:4700:4700::1111' -or $all -contains '2606:4700:4700::1001') {
             $provider = 'Cloudflare'
-        } elseif ($all -contains '9.9.9.9' -or $all -contains '149.112.112.112' -or $all -contains '2620:fe::fe') {
+        } elseif ($all -contains '9.9.9.9' -or $all -contains '149.112.112.112' -or $all -contains '2620:fe::fe' -or $all -contains '2620:fe::9') {
             $provider = 'Quad9'
-        } elseif ($all -contains '94.140.14.14' -or $all -contains '94.140.15.15') {
+        } elseif ($all -contains '94.140.14.14' -or $all -contains '94.140.15.15' -or $all -contains '2a10:50c0::ad1:ff' -or $all -contains '2a10:50c0::ad2:ff') {
             $provider = 'AdGuard DNS'
-        } elseif ($all -contains '45.90.28.0' -or $all -contains '45.90.30.0') {
+        } elseif ($all -contains '45.90.28.0' -or $all -contains '45.90.30.0' -or @($all | Where-Object { $_ -match '^2a07:a8c[01]:' }).Count -gt 0) {
             $provider = 'NextDNS'
         }
     }
@@ -103,7 +103,9 @@ function Set-KaanEncryptedDns {
             $Mode = 'NativeDoH'
         } else {
             if (-not $isDryRun -and -not $PSCmdlet.ShouldProcess('NextDNS CLI', 'Yapilandir ve baslat')) { return $false }
-            return [bool](Set-KaanNextDnsCliConfig -DryRun:$isDryRun)
+            $cliParams = @{ DryRun = $isDryRun }
+            if (-not [string]::IsNullOrWhiteSpace($ProfileId)) { $cliParams['ProfileId'] = $ProfileId }
+            return [bool](Set-KaanNextDnsCliConfig @cliParams)
         }
     }
 

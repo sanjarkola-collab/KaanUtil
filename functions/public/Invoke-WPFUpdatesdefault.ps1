@@ -5,6 +5,12 @@
         Resets Windows Update settings to default
 
     #>
+    if (Get-Command -Name 'Test-KaanDryRunBlocked' -ErrorAction SilentlyContinue) {
+        if (Test-KaanDryRunBlocked -Action 'Windows Update Default' -Component 'Updates') { return }
+    } elseif ($null -ne $sync -and ($sync -is [System.Collections.IDictionary]) -and $sync['DryRun'] -eq $true) {
+        Write-WinUtilLog -Level "INFO" -Component "Updates" -Message "[DryRun] Windows Update varsayilan ayarlara dondurme atlandi."
+        return
+    }
     Write-WinUtilLog -Component "Updates" -Message "Resetting Windows Update settings to default."
 
     Write-Host "Removing Windows Update settings managed by KaanUtil..." -ForegroundColor Green

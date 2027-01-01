@@ -1,4 +1,13 @@
 ﻿function Invoke-WPFAppxInstall {
+    if (Get-Command -Name 'Test-KaanDryRunBlocked' -ErrorAction SilentlyContinue) {
+        if (Test-KaanDryRunBlocked -Action 'AppX Install') { return }
+    } elseif ($null -ne $sync -and ($sync -is [System.Collections.IDictionary]) -and $sync['DryRun'] -eq $true) {
+        Write-WinUtilLog -Level "INFO" -Component "AppX" -Message "[DryRun] AppX kurulumu atlandi."
+        return
+    }
+    if ((Get-Command -Name 'Test-WinUtilOfflineBlocked' -ErrorAction SilentlyContinue) -and (Test-WinUtilOfflineBlocked -Feature 'AppX Install')) {
+        return
+    }
     if ($null -eq $sync.selectedAppx -or $sync.selectedAppx.Count -eq 0) {
         Show-WinUtilMessage -Message "AppX paketi secilmedi." -Title "KaanUtil - AppX" -Button "OK" -Icon "Warning"
         return
@@ -15,7 +24,12 @@
         Write-WinUtilLog -Component "AppX" -Message "Starting AppX install for $totalPackages selected package(s)."
 
         for ($index = 0; $index -lt $totalPackages; $index++) {
-            $app = $Apps[$Selected[$index]]
+            $key = $Selected[$index]
+            if ($null -eq $Apps -or -not ($Apps -is [System.Collections.IDictionary]) -or -not $Apps.Contains($key) -or $null -eq $Apps[$key]) {
+                Write-WinUtilLog -Level "WARN" -Component "AppX" -Message "Tanimsiz AppX anahtari atlandi: $key"
+                continue
+            }
+            $app = $Apps[$key]
             $position = $index + 1
 
             Step-WinUtilJob -Status "Installing $($app.Content) ($position/$totalPackages)" -Percent ([int](($index / $totalPackages) * 100))

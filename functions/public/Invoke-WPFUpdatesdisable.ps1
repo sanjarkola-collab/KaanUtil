@@ -10,6 +10,13 @@
     #>
     param([switch]$Confirmed)
 
+    if (Get-Command -Name 'Test-KaanDryRunBlocked' -ErrorAction SilentlyContinue) {
+        if (Test-KaanDryRunBlocked -Action 'Windows Update Disable' -Component 'Updates') { return }
+    } elseif ($null -ne $sync -and ($sync -is [System.Collections.IDictionary]) -and $sync['DryRun'] -eq $true) {
+        Write-WinUtilLog -Level "INFO" -Component "Updates" -Message "[DryRun] Windows Update kapatma atlandi."
+        return
+    }
+
     if (-not $Confirmed -and -not (Confirm-WPFUpdatesdisable)) {
         return
     }

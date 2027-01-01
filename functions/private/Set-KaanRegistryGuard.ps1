@@ -5,6 +5,7 @@
 
     $p = $Path -replace '^Microsoft\.PowerShell\.Core\\Registry::', '' -replace '^Registry::', ''
     $p = $p -replace '^HKEY_LOCAL_MACHINE\\', 'HKLM:\' -replace '^HKEY_CURRENT_USER\\', 'HKCU:\'
+    $p = $p -replace '^HKEY_USERS\\(S-1-5-21-[^\\]+)\\', 'HKCU:\' -replace '^HKU:\\(S-1-5-21-[^\\]+)\\', 'HKCU:\'
     $p = $p -replace '^HKEY_USERS\\', 'HKU:\'
     return $p.TrimEnd('\').ToUpperInvariant()
 }
@@ -339,7 +340,7 @@ function Get-KaanSelectionPlan {
 
         $found = $null
         if ($null -ne $sync -and $null -ne $sync.configs) {
-            foreach ($sourceName in @('crysisconfig', 'crysistweaks', 'tweaks')) {
+            foreach ($sourceName in @('tweaks', 'crysistweaks', 'crysisconfig')) {
                 $config = $sync.configs.$sourceName
                 if ($null -eq $config) { continue }
                 $property = $config.PSObject.Properties[$key]

@@ -209,7 +209,8 @@
                 Write-KaanUiLog -Level "INFO" -Component "Tweaks" -Message "AllowTelemetry ($editionCategory surumu): 1 (Gerekli) uygulanacak; 0 yalniz Enterprise/Education/LTSC icindir."
             }
         }
-        $res = Set-KaanRegistry -Path $reg.Path -Name $reg.Name -Type $reg.Type -Value $targetVal -Owner $resolvedTweakKey -DryRun:$isDryRun
+        $regTypeResolved = if ($reg.PSObject.Properties['Type'] -and -not [string]::IsNullOrWhiteSpace([string]$reg.Type)) { [string]$reg.Type } else { 'DWord' }
+        $res = Set-KaanRegistry -Path $reg.Path -Name $reg.Name -Type $regTypeResolved -Value $targetVal -Owner $resolvedTweakKey -DryRun:$isDryRun
         if (-not $res) { $success = $false }
     }
 

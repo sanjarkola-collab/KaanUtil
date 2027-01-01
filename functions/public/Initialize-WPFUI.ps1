@@ -49,13 +49,15 @@
             $selectedAppsScroll.Content = $sync.selectedAppsstackPanel
 
             # Close selectedAppsPopup when mouse leaves both button and selectedAppsPopup
-            $sync.WPFselectedAppsButton.Add_MouseLeave({
-                if (-not $sync.selectedAppsPopup.IsMouseOver) {
-                    $sync.selectedAppsPopup.IsOpen = $false
-                }
-            })
+            if ($null -ne $sync.WPFselectedAppsButton) {
+                $sync.WPFselectedAppsButton.Add_MouseLeave({
+                    if ($null -ne $sync.selectedAppsPopup -and -not $sync.selectedAppsPopup.IsMouseOver) {
+                        $sync.selectedAppsPopup.IsOpen = $false
+                    }
+                })
+            }
             $selectedAppsPopup.Add_MouseLeave({
-                if (-not $sync.WPFselectedAppsButton.IsMouseOver) {
+                if ($null -eq $sync.WPFselectedAppsButton -or -not $sync.WPFselectedAppsButton.IsMouseOver) {
                     $sync.selectedAppsPopup.IsOpen = $false
                 }
             })

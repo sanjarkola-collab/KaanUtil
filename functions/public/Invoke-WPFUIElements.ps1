@@ -95,11 +95,6 @@
         $row1.Orientation = [Windows.Controls.Orientation]::Horizontal
         $row1.VerticalAlignment = [Windows.VerticalAlignment]::Center
 
-        $row2 = [Windows.Controls.WrapPanel]::new()
-        $row2.Orientation = [Windows.Controls.Orientation]::Horizontal
-        $row2.VerticalAlignment = [Windows.VerticalAlignment]::Center
-        $row2.Margin = [Windows.Thickness]::new(0, 5, 0, 0)
-
         $newDivider = {
             $sep = [Windows.Controls.Border]::new()
             $sep.Width = 1
@@ -259,7 +254,6 @@
         }
 
         $null = $toolbarStack.Children.Add($row1)
-        $null = $row2
         $toolbarBorder.Child = $toolbarStack
         $null = $targetGrid.Children.Add($toolbarBorder)
         return
@@ -658,11 +652,13 @@
 
                         # Add SelectionChanged event handler to update the text property
                         $comboBox.Add_SelectionChanged({
+                            if ($null -ne $sync -and ($sync -is [System.Collections.IDictionary]) -and $sync['ImportInProgress'] -eq $true) { return }
                             $selectedItem = $this.SelectedItem
                             if ($selectedItem) {
                                 $this.Text = $selectedItem.Content
                                 $registry = $this.Tag.Registry
                                 if ($registry -and $selectedItem.IsEnabled -and $selectedItem.Content -ne $this.Tag.State) {
+                                    $prevImportFlag = if ($null -ne $sync -and ($sync -is [System.Collections.IDictionary])) { $sync['ImportInProgress'] } else { $null }
                                     try {
                                         Set-WinUtilRegistryComboState -Registry $registry -State $selectedItem.Content
                                         $this.Tag.State = $selectedItem.Content
@@ -677,7 +673,12 @@
                                             $applyError = "Kayıt defteri durumu uygulanamadı: '$($selectedItem.Content)'."
                                         }
                                         $previousState = if ($this.Tag.State) { $this.Tag.State } else { "Özel / bilinmeyen durum - bir seçenek seçin" }
-                                        $this.SelectedItem = @($this.Items) | Where-Object Content -EQ $previousState | Select-Object -First 1
+                                        if ($null -ne $sync -and ($sync -is [System.Collections.IDictionary])) { $sync['ImportInProgress'] = $true }
+                                        try {
+                                            $this.SelectedItem = @($this.Items) | Where-Object Content -EQ $previousState | Select-Object -First 1
+                                        } finally {
+                                            if ($null -ne $sync -and ($sync -is [System.Collections.IDictionary])) { $sync['ImportInProgress'] = $prevImportFlag }
+                                        }
                                         [System.Windows.MessageBox]::Show(
                                             $applyError,
                                             "KaanUtil",

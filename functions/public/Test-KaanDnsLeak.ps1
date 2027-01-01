@@ -59,7 +59,7 @@
     # 1. Aşama: UUID tanımlayıcılarını servise bildir
     try {
         $initBody = @{ identifiers = $testIDs } | ConvertTo-Json -Compress -Depth 4
-        $null = Invoke-RestMethod -Uri "https://www.dnsleaktest.com/api/v1/identifiers" -Method Post -Body $initBody -Headers $headers -TimeoutSec 10 -ErrorAction SilentlyContinue
+        $null = Invoke-RestMethod -Uri "https://www.dnsleaktest.com/api/v1/identifiers" -Method Post -Body $initBody -Headers $headers -TimeoutSec 10 -ErrorAction Stop
     } catch { Write-KaanUiLog -Level "WARN" -Component "DnsLeak" -Message "DNS leak testi baslatilamadi: $($_.Exception.Message)" }
 
     # 2. Aşama: Her benzersiz alt alan adını çöz
@@ -85,7 +85,7 @@
     }
 
     # 4. Aşama: Failover - dnsleaktest.com bos veya hataliysa bash.ws motorunu devreye al
-    if (-not $res -or $res.Count -eq 0) {
+    if (-not $res -or @($res).Count -eq 0) {
         try {
             if (-not $Json) { Write-Host "  * dnsleaktest.com yanitsiz; bash.ws motoruna geciliyor..." -ForegroundColor DarkYellow }
             $bashRaw = Invoke-RestMethod -Uri "https://bash.ws/id" -TimeoutSec 6
@@ -96,7 +96,7 @@
                 }
                 Start-Sleep -Milliseconds 400
                 $bashData = Invoke-RestMethod -Uri "https://bash.ws/dnsleak/test/${bashId}?json" -TimeoutSec 8
-                $dnsServers = @($bashData | Where-Object { $_.type -eq 'dns' })
+                $dnsServers = @($bashData | Where-Object { $null -ne $_ -and $null -ne $_.PSObject.Properties['type'] -and $_.type -eq 'dns' })
                 $res = @($dnsServers | ForEach-Object {
                     [pscustomobject]@{
                         ip_address = $_.ip
