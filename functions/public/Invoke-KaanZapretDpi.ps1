@@ -100,8 +100,9 @@ function Get-KaanZapretBinary {
         if ($allPresent -and -not [string]::IsNullOrWhiteSpace($expectedExeHash)) {
             $actualExeHash = try { (Get-FileHash -LiteralPath $exePath -Algorithm SHA256).Hash } catch { $null }
             $sysSig = try { (Get-AuthenticodeSignature -LiteralPath $sysPath -ErrorAction SilentlyContinue).Status } catch { 'Unknown' }
-            if ([string]::Equals($actualExeHash, $expectedExeHash, [StringComparison]::OrdinalIgnoreCase) -and $sysSig -eq 'Valid') {
-                Write-KaanUiLog -Level "INFO" -Component "ZapretDPI" -Message "Mevcut winws.exe ve WinDivert64.sys dogrulandi: $exePath"
+            $dllSig = try { (Get-AuthenticodeSignature -LiteralPath $dllPath -ErrorAction SilentlyContinue).Status } catch { 'Unknown' }
+            if ([string]::Equals($actualExeHash, $expectedExeHash, [StringComparison]::OrdinalIgnoreCase) -and $sysSig -eq 'Valid' -and ($dllSig -eq 'Valid' -or $dllSig -eq 'NotSigned')) {
+                Write-KaanUiLog -Level "INFO" -Component "ZapretDPI" -Message "Mevcut winws.exe, WinDivert.dll ve WinDivert64.sys dogrulandi: $exePath"
                 return $exePath
             }
         }
@@ -303,11 +304,11 @@ function Invoke-KaanZapretDpi {
     Write-KaanUiLog -Level "INFO" -Component "ZapretDPI" -Message "Zapret winws.exe motoru islemi: $DpiProfile (DryRun=$isDryRun)..."
 
     if ($Stop -or $DpiProfile -eq 'Stop') {
-        Write-KaanUiLog -Level "INFO" -Component "ZapretDPI" -Message "Zapret DPI durduruluyor: VPN Guard ve Zapret servisi kaldiriliyor..."
+        Write-KaanUiLog -Level "INFO" -Component "ZapretDPI" -Message "Zapret DPI durduruluyor: once Zapret servisi, sonra VPN Guard kaldiriliyor..."
+        $zapRemoved = Remove-KaanZapretDpi -KeepBinaries -DryRun:$isDryRun
         if (Get-Command -Name 'Unregister-KaanVpnGuard' -ErrorAction SilentlyContinue) {
             Unregister-KaanVpnGuard -DryRun:$isDryRun | Out-Null
         }
-        $zapRemoved = Remove-KaanZapretDpi -KeepBinaries -DryRun:$isDryRun
         return ($zapRemoved -eq $true)
     }
 
@@ -409,8 +410,9 @@ function Invoke-KaanZapretDpi {
             throw "Zapret servisi kaydedildi ancak Running durumuna gecmedi (durum: $($svc.Status))."
         }
 
+        $guardEnabled = $false
         if ($EnableVpnGuard -and (Get-Command -Name 'Register-KaanVpnGuard' -ErrorAction SilentlyContinue)) {
-            $null = Register-KaanVpnGuard -ServiceName $serviceName
+            $guardEnabled = [bool](Register-KaanVpnGuard -ServiceName $serviceName)
         }
 
         $winwsHash = try { (Get-FileHash -LiteralPath $exePath -Algorithm SHA256).Hash } catch { $null }
@@ -421,7 +423,7 @@ function Invoke-KaanZapretDpi {
             Arguments   = $winwsArgs
             ServiceName = $serviceName
             Hostlist    = [bool]$UseHostlist
-            VpnGuard    = [bool]$EnableVpnGuard
+            VpnGuard    = $guardEnabled
             WinwsSha256 = $winwsHash
             InstalledAt = (Get-Date).ToString('o')
         } | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $statePath -Encoding UTF8

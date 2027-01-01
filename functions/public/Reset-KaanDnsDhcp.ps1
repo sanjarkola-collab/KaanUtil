@@ -45,58 +45,59 @@
             }
         }
 
-        $dnsPolicyPath = "HKLM:\SOFTWARE\Policies\Microsoft\Windows NT\DNSClient"
-        foreach ($policyEntry in @(
-            @{ Path = $dnsPolicyPath; Name = "DoHPolicy" },
-            @{ Path = $dnsPolicyPath; Name = "DisableSmartNameResolution" },
-            @{ Path = $dnsPolicyPath; Name = "EnableMulticast" },
-            @{ Path = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Internet Settings\Wpad"; Name = "WpadOverride" },
-            @{ Path = "HKLM:\SOFTWARE\Policies\Google\Chrome"; Name = "DnsOverHttpsMode" },
-            @{ Path = "HKLM:\SOFTWARE\Policies\Google\Chrome"; Name = "DnsOverHttpsTemplates" },
-            @{ Path = "HKLM:\SOFTWARE\Policies\Microsoft\Edge"; Name = "DnsOverHttpsMode" },
-            @{ Path = "HKLM:\SOFTWARE\Policies\Microsoft\Edge"; Name = "DnsOverHttpsTemplates" },
-            @{ Path = "HKLM:\SOFTWARE\Policies\BraveSoftware\Brave"; Name = "DnsOverHttpsMode" },
-            @{ Path = "HKLM:\SOFTWARE\Policies\BraveSoftware\Brave"; Name = "DnsOverHttpsTemplates" },
-            @{ Path = "HKLM:\SOFTWARE\Policies\Mozilla\Firefox\DNSOverHTTPS"; Name = "Enabled" },
-            @{ Path = "HKLM:\SOFTWARE\Policies\Mozilla\Firefox\DNSOverHTTPS"; Name = "ProviderURL" },
-            @{ Path = "HKLM:\SOFTWARE\Policies\Mozilla\Firefox\DNSOverHTTPS"; Name = "Locked" }
-        )) {
-            if (Test-Path -LiteralPath $policyEntry.Path) {
-                try {
-                    Remove-ItemProperty -LiteralPath $policyEntry.Path -Name $policyEntry.Name -Force -ErrorAction SilentlyContinue
-                } catch {
-                    Write-KaanUiLog -Level "DEBUG" -Component "DNS" -Message "Ilke kaydi temizlenemedi ($($policyEntry.Path)\$($policyEntry.Name)): $($_.Exception.Message)"
-                }
-            }
-        }
-
         $stateFile = if (Get-Command -Name 'Get-KaanDnsStatePath' -ErrorAction SilentlyContinue) { Get-KaanDnsStatePath } else { $null }
-        if ($stateFile -and (Test-Path -LiteralPath $stateFile -PathType Leaf) -and (Get-Command -Name 'Restore-KaanDnsState' -ErrorAction SilentlyContinue)) {
-            $restoredState = Restore-KaanDnsState -DryRun:$false
+        $hadStateFile = ($stateFile -and (Test-Path -LiteralPath $stateFile -PathType Leaf))
+        $restoredState = $false
+        if ($hadStateFile -and (Get-Command -Name 'Restore-KaanDnsState' -ErrorAction SilentlyContinue)) {
+            $restoredState = [bool](Restore-KaanDnsState -DryRun:$false)
             if (-not $restoredState) {
-                Write-Warning "Kaydedilmis onceki DNS durumu tam geri yuklenemedi; manuel DHCP ve ilke temizligi surduruluyor."
+                Write-Warning "Kaydedilmis onceki DNS durumu tam geri yuklenemedi; yedek dosyasi korunuyor."
                 $success = $false
             }
         }
 
-        if (Get-Command -Name 'Remove-DnsClientDohServerAddress' -ErrorAction SilentlyContinue -and Get-Command -Name 'Get-DnsClientDohServerAddress' -ErrorAction SilentlyContinue) {
-            $knownTemplates = @('dns.google', 'cloudflare-dns.com', 'dns.quad9.net', 'dns.adguard-dns.com', 'dns.nextdns.io')
-            foreach ($dohEntry in @(Get-DnsClientDohServerAddress -ErrorAction SilentlyContinue)) {
-                $tpl = [string]$dohEntry.DohTemplate
-                foreach ($kt in $knownTemplates) {
-                    if ($tpl.IndexOf($kt, [StringComparison]::OrdinalIgnoreCase) -ge 0) {
-                        try {
-                            Remove-DnsClientDohServerAddress -ServerAddress ([string]$dohEntry.ServerAddress) -ErrorAction Stop
-                        } catch {
-                            Write-KaanUiLog -Level "DEBUG" -Component "DNS" -Message "DoH sablonu kaldirilamadi ($($dohEntry.ServerAddress)): $($_.Exception.Message)"
-                        }
-                        break
+        if (-not $hadStateFile -or -not $restoredState) {
+            $dnsPolicyPath = "HKLM:\SOFTWARE\Policies\Microsoft\Windows NT\DNSClient"
+            foreach ($policyEntry in @(
+                @{ Path = $dnsPolicyPath; Name = "DoHPolicy" },
+                @{ Path = $dnsPolicyPath; Name = "DisableSmartNameResolution" },
+                @{ Path = $dnsPolicyPath; Name = "EnableMulticast" },
+                @{ Path = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Internet Settings\Wpad"; Name = "WpadOverride" },
+                @{ Path = "HKLM:\SOFTWARE\Policies\Google\Chrome"; Name = "DnsOverHttpsMode" },
+                @{ Path = "HKLM:\SOFTWARE\Policies\Google\Chrome"; Name = "DnsOverHttpsTemplates" },
+                @{ Path = "HKLM:\SOFTWARE\Policies\Microsoft\Edge"; Name = "DnsOverHttpsMode" },
+                @{ Path = "HKLM:\SOFTWARE\Policies\Microsoft\Edge"; Name = "DnsOverHttpsTemplates" },
+                @{ Path = "HKLM:\SOFTWARE\Policies\BraveSoftware\Brave"; Name = "DnsOverHttpsMode" },
+                @{ Path = "HKLM:\SOFTWARE\Policies\BraveSoftware\Brave"; Name = "DnsOverHttpsTemplates" },
+                @{ Path = "HKLM:\SOFTWARE\Policies\Mozilla\Firefox\DNSOverHTTPS"; Name = "Enabled" },
+                @{ Path = "HKLM:\SOFTWARE\Policies\Mozilla\Firefox\DNSOverHTTPS"; Name = "ProviderURL" },
+                @{ Path = "HKLM:\SOFTWARE\Policies\Mozilla\Firefox\DNSOverHTTPS"; Name = "Locked" }
+            )) {
+                if (Test-Path -LiteralPath $policyEntry.Path) {
+                    try {
+                        Remove-ItemProperty -LiteralPath $policyEntry.Path -Name $policyEntry.Name -Force -ErrorAction SilentlyContinue
+                    } catch {
+                        Write-KaanUiLog -Level "DEBUG" -Component "DNS" -Message "Ilke kaydi temizlenemedi ($($policyEntry.Path)\$($policyEntry.Name)): $($_.Exception.Message)"
                     }
                 }
             }
         }
 
-        if ($stateFile -and (Test-Path -LiteralPath $stateFile -PathType Leaf) -and (-not (Get-Command -Name 'Test-KaanTrustedStateFile' -ErrorAction SilentlyContinue) -or (Test-KaanTrustedStateFile -Path $stateFile))) {
+        if (-not $restoredState -and (Get-Command -Name 'Remove-DnsClientDohServerAddress' -ErrorAction SilentlyContinue) -and (Get-Command -Name 'Get-DnsClientDohServerAddress' -ErrorAction SilentlyContinue)) {
+            # Yalnizca ozel NextDNS sablonlarini kaldir; Windows 11 yerlesik Cloudflare/Google/Quad9/AdGuard sablonlarini silme
+            foreach ($dohEntry in @(Get-DnsClientDohServerAddress -ErrorAction SilentlyContinue)) {
+                $tpl = [string]$dohEntry.DohTemplate
+                if ($tpl.IndexOf('dns.nextdns.io', [StringComparison]::OrdinalIgnoreCase) -ge 0) {
+                    try {
+                        Remove-DnsClientDohServerAddress -ServerAddress ([string]$dohEntry.ServerAddress) -ErrorAction Stop
+                    } catch {
+                        Write-KaanUiLog -Level "DEBUG" -Component "DNS" -Message "DoH sablonu kaldirilamadi ($($dohEntry.ServerAddress)): $($_.Exception.Message)"
+                    }
+                }
+            }
+        }
+
+        if ($hadStateFile -and $restoredState -and (-not (Get-Command -Name 'Test-KaanTrustedStateFile' -ErrorAction SilentlyContinue) -or (Test-KaanTrustedStateFile -Path $stateFile))) {
             Remove-Item -LiteralPath $stateFile -Force -ErrorAction SilentlyContinue
         }
 

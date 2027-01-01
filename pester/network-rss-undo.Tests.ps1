@@ -48,7 +48,7 @@ Describe "Optimize-KaanNetworkLatency -Undo, RSS" {
         Optimize-KaanNetworkLatency -Undo | Should -BeTrue
 
         Should -Invoke Set-NetAdapterRss -Times 1 -Exactly -ParameterFilter { $Name -eq 'Ethernet' -and $BaseProcessorNumber -eq 0 }
-        Should -Invoke Set-NetAdapterRss -Times 1 -Exactly -ParameterFilter { $Name -eq 'Wi-Fi' -and $BaseProcessorNumber -eq 2 }
+        Should -Invoke Set-NetAdapterRss -Times 1 -Exactly -ParameterFilter { $Name -eq 'Wi-Fi' -and $Enabled -eq $false -and $null -eq $BaseProcessorNumber }
     }
 
     It "keeps the backup and reports the failure when an adapter cannot be restored" {

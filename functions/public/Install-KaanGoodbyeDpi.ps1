@@ -495,6 +495,13 @@ function Install-KaanGoodbyeDpi {
     }
 
     $effectiveDnsBackend = $DnsBackend
+    $gdpiCfgPre = if ($null -ne $sync -and $sync.configs) { $sync.configs.goodbyedpi } else { $null }
+    $profileObjPre = if ($gdpiCfgPre -and $gdpiCfgPre.Profiles) { $gdpiCfgPre.Profiles.$DpiProfile } else { $null }
+    $profileRedirectsPre = if ($null -ne $profileObjPre) { $profileObjPre.dnsRedirect -eq $true } else { $DpiProfile -notin @("SuperonlineAlt2", "Minimal") }
+    if (-not $profileRedirectsPre -and -not [string]::IsNullOrWhiteSpace($effectiveDnsBackend) -and $effectiveDnsBackend -ne 'None') {
+        $effectiveDnsBackend = 'None'
+        $DnsBackend = 'None'
+    }
     if ([string]::IsNullOrWhiteSpace($effectiveDnsBackend)) {
         # Auto-detect active encrypted DNS (NextDNS CLI, dnscrypt-proxy, IPv4/IPv6 Windows DoH)
         $encryptedDnsActive = Test-KaanEncryptedDnsActive
@@ -542,7 +549,11 @@ function Install-KaanGoodbyeDpi {
 
     $serviceRegistered = $false
     try {
-        # --- 1. Cakisan servisleri temizle (K-09 + Zapret tek motor kurali) ---
+        # --- 1. Once ikili dosyayi hazirla (indirme/SHA-256 hatasi calisan DPI servisini silmesin) ---
+        $exePath = Get-KaanGoodbyeDpiBinary -InstallDir $installDir
+        if (-not $exePath) { return $false }
+
+        # --- 2. Cakisan servisleri temizle (K-09 + Zapret tek motor kurali) ---
         if (Get-Command -Name 'Remove-KaanZapretDpi' -ErrorAction SilentlyContinue) {
             Remove-KaanZapretDpi -KeepBinaries | Out-Null
         }
@@ -550,10 +561,6 @@ function Install-KaanGoodbyeDpi {
         if (Get-Command -Name 'Wait-KaanWinDivertStopped' -ErrorAction SilentlyContinue) {
             Wait-KaanWinDivertStopped -TimeoutSeconds 8 -DeleteDriverService | Out-Null
         }
-
-        # --- 2. Ikili dosyayi hazirla (K-01) ---
-        $exePath = Get-KaanGoodbyeDpiBinary -InstallDir $installDir
-        if (-not $exePath) { return $false }
 
         # --- 3. Blacklist dosyasi (istege bagli) ---
         if ($UseBlacklist) {

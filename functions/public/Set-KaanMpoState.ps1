@@ -31,10 +31,12 @@
     }
     try {
         if (Test-Path -LiteralPath $dwmPath) {
-            $val = (Get-ItemProperty -LiteralPath $dwmPath -Name "OverlayTestMode" -ErrorAction SilentlyContinue).OverlayTestMode
+            $dwmObj = Get-ItemProperty -LiteralPath $dwmPath -Name "OverlayTestMode" -ErrorAction SilentlyContinue
+            if ($null -ne $dwmObj -and $null -ne $dwmObj.PSObject.Properties["OverlayTestMode"]) { $val = $dwmObj.OverlayTestMode }
         }
         if (Test-Path -LiteralPath $gfxPath) {
-            $disableOverlaysVal = (Get-ItemProperty -LiteralPath $gfxPath -Name "DisableOverlays" -ErrorAction SilentlyContinue).DisableOverlays
+            $gfxObj = Get-ItemProperty -LiteralPath $gfxPath -Name "DisableOverlays" -ErrorAction SilentlyContinue
+            if ($null -ne $gfxObj -and $null -ne $gfxObj.PSObject.Properties["DisableOverlays"]) { $disableOverlaysVal = $gfxObj.DisableOverlays }
         }
     } catch { Write-KaanUiLog -Level "WARN" -Component "MpoState" -Message "DWM OverlayTestMode degeri okunamadi: $($_.Exception.Message)" }
 

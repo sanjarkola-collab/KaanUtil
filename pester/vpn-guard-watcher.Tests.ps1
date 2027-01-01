@@ -36,7 +36,7 @@ Describe "VPN Guard watcher tick" {
         Remove-Item -LiteralPath $script:flag -Force -ErrorAction SilentlyContinue
         Mock Get-Service { $script:serviceObject }
         Mock Stop-Service { }
-        Mock Start-Service { }
+        Mock Start-Service { Set-ServiceState 'Running' }
     }
 
     It "pauses a service that starts after the watcher already saw the VPN" {

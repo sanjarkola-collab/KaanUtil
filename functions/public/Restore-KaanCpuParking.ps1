@@ -66,10 +66,13 @@
     # Kullanici -BackupPath ile kendi dosyasini verdiyse onu emekliye AYIRMAYIZ.
     $autoSelected = $false
     if ([string]::IsNullOrWhiteSpace($targetPow)) {
-        $originalPow = if (Test-Path -LiteralPath $backupDir) {
+        $useTrusted = ($null -ne (Get-Command -Name 'Get-KaanTrustedBackupFile' -ErrorAction SilentlyContinue)) -and ($null -ne (Get-Command -Name 'Test-KaanTrustedStateFile' -ErrorAction SilentlyContinue))
+        $originalPow = if ($useTrusted) {
+            Get-KaanTrustedBackupFile -Filter 'PowerScheme_*.pow' -Component 'Power'
+        } elseif (Test-Path -LiteralPath $backupDir) {
             Get-KaanOriginalBackupFile -BackupDirectory $backupDir -Filter 'PowerScheme_*.pow'
         } else { $null }
-        if (-not $originalPow -and (Get-Command -Name 'Get-KaanLegacyBackupRoot' -ErrorAction SilentlyContinue)) {
+        if (-not $originalPow -and -not $useTrusted -and (Get-Command -Name 'Get-KaanLegacyBackupRoot' -ErrorAction SilentlyContinue)) {
             $legacyDir = Get-KaanLegacyBackupRoot
             if (-not [string]::IsNullOrWhiteSpace($legacyDir) -and $legacyDir -ne $backupDir -and (Test-Path -LiteralPath $legacyDir)) {
                 $originalPow = Get-KaanOriginalBackupFile -BackupDirectory $legacyDir -Filter 'PowerScheme_*.pow'

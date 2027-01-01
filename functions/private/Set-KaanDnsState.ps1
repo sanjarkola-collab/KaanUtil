@@ -64,7 +64,7 @@ function Test-KaanDnsStateObject {
 
         $seenDohAddresses = @{}
         $dohRecords = @($State.DohRecords)
-        if ($dohRecords.Count -lt 1 -or $dohRecords.Count -gt 8) { return $false }
+        if ($dohRecords.Count -lt 1 -or $dohRecords.Count -gt 24) { return $false }
         foreach ($record in $dohRecords) {
             $serverAddress = [string]$record.ServerAddress
             $parsedIp = $null
@@ -289,8 +289,36 @@ function Save-KaanDnsState {
                 if (Get-Command "Get-NetTeredoConfiguration" -ErrorAction SilentlyContinue) { $mergedTunnels.Teredo = [string](Get-NetTeredoConfiguration -ErrorAction Stop).Type }
             }
 
-            if ($dohList.Count -gt 8) {
-                Write-KaanUiLog -Level "WARN" -Component "DNS" -Message "Mevcut DNS geri alma kaydi maksimum DoH kaydi sinirinda (8); yeni kayit eklenemedi."
+            $mergedAdapters = [System.Collections.Generic.List[object]]::new()
+            $seenGuids = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+            foreach ($ea in @($existingState.Adapters)) {
+                if ($null -ne $ea) {
+                    $mergedAdapters.Add($ea)
+                    if (-not [string]::IsNullOrWhiteSpace([string]$ea.InterfaceGuid)) { [void]$seenGuids.Add([string]$ea.InterfaceGuid) }
+                }
+            }
+            if ($null -ne $Adapters) {
+                foreach ($newAd in @($Adapters)) {
+                    if ($null -eq $newAd -or [string]::IsNullOrWhiteSpace([string]$newAd.InterfaceGuid)) { continue }
+                    if ($seenGuids.Add([string]$newAd.InterfaceGuid)) {
+                        $adFamilies = @()
+                        foreach ($fc in @(2, 23)) {
+                            $dnsObj = Get-DnsClientServerAddress -InterfaceIndex $newAd.InterfaceIndex -AddressFamily $fc -ErrorAction SilentlyContinue
+                            $svrs = if ($null -ne $dnsObj) { @($dnsObj.ServerAddresses | Where-Object { -not [string]::IsNullOrWhiteSpace([string]$_) } | ForEach-Object { [string]$_ }) } else { @() }
+                            $adFamilies += [pscustomobject]@{ AddressFamily = $fc; ServerAddresses = $svrs }
+                        }
+                        $mergedAdapters.Add([pscustomobject]@{ Name = [string]$newAd.Name; InterfaceGuid = [string]$newAd.InterfaceGuid; Families = $adFamilies })
+                        if ($mergedStrictNoLeak) {
+                            $nbPath = "HKLM:\SYSTEM\CurrentControlSet\Services\NetBT\Parameters\Interfaces\Tcpip_$($newAd.InterfaceGuid)"
+                            $rk = $nbPath.ToLowerInvariant() + "`nnetbiosoptions"
+                            if ($seenReg.Add($rk)) { $regList.Add((Get-KaanDnsRegistryValueState -Path $nbPath -Name "NetbiosOptions")) }
+                        }
+                    }
+                }
+            }
+
+            if ($dohList.Count -gt 24) {
+                Write-KaanUiLog -Level "WARN" -Component "DNS" -Message "Mevcut DNS geri alma kaydi maksimum DoH kaydi sinirinda (24); yeni kayit eklenemedi."
                 return $false
             }
 
@@ -301,7 +329,7 @@ function Save-KaanDnsState {
                 UserSid = [string]$existingState.UserSid
                 IncludeStrictNoLeak = $mergedStrictNoLeak
                 ConfigureBrowsers = $mergedConfigureBrowsers
-                Adapters = @($existingState.Adapters)
+                Adapters = @($mergedAdapters.ToArray())
                 DohSupported = $dohSupportedNow
                 DohRecords = @($dohList | ForEach-Object { $_ })
                 RegistryValues = @($regList | ForEach-Object { $_ })

@@ -67,7 +67,7 @@
     Write-WinUtilLog -Component "Updates" -Message "Disabling update related scheduled tasks."
 
     foreach ($Task in $Tasks) {
-        Get-ScheduledTask -TaskPath $Task -ErrorAction SilentlyContinue | Disable-ScheduledTask -ErrorAction SilentlyContinue
+        Get-ScheduledTask -TaskPath $Task -ErrorAction SilentlyContinue | Disable-ScheduledTask -ErrorAction SilentlyContinue | Out-Null
     }
 
     if ($serviceFailures.Count -gt 0) {

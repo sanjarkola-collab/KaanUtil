@@ -11,9 +11,9 @@
     )
 
     try {
-        Get-Process -Name 'goodbyedpi' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+        Get-Process -Name 'goodbyedpi', 'winws' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
     } catch {
-        Write-KaanUiLog -Level "DEBUG" -Component "GoodbyeDPI" -Message "goodbyedpi sureci sonlandirilamadi: $($_.Exception.Message)"
+        Write-KaanUiLog -Level "DEBUG" -Component "GoodbyeDPI" -Message "DPI sureci sonlandirilamadi: $($_.Exception.Message)"
     }
 
     $scExe = Join-Path $env:SystemRoot "System32\sc.exe"
@@ -115,9 +115,9 @@ function Remove-KaanGoodbyeDpi {
     $anyFailed = $false
 
     try {
-        Get-Process -Name 'goodbyedpi' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+        Get-Process -Name 'goodbyedpi', 'winws' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
     } catch {
-        Write-KaanUiLog -Level "DEBUG" -Component "GoodbyeDPI" -Message "goodbyedpi sureci sonlandirilamadi: $($_.Exception.Message)"
+        Write-KaanUiLog -Level "DEBUG" -Component "GoodbyeDPI" -Message "DPI sureci sonlandirilamadi: $($_.Exception.Message)"
     }
 
     foreach ($name in $targets) {

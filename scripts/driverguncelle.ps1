@@ -305,7 +305,10 @@ function driverguncelle {
         foreach ($name in @('Install', 'AutoReboot', 'Offline', 'ListAll', 'Advanced')) {
             if ($PSBoundParameters.ContainsKey($name) -and $PSBoundParameters[$name]) { $relaunch += "-$name" }
         }
-        if ($PSBoundParameters.ContainsKey('DriversPath')) { $relaunch += @('-DriversPath', ('"{0}"' -f $DriversPath)) }
+        if ($PSBoundParameters.ContainsKey('DriversPath')) {
+            $relaunchDrv = if ($DriversPath.EndsWith('\')) { $DriversPath + '\' } else { $DriversPath }
+            $relaunch += @('-DriversPath', ('"{0}"' -f $relaunchDrv))
+        }
         # Dosya olarak çalıştırılınca 'exit $LASTEXITCODE' bu değeri döndürür; atanmazsa önceki bir
         # komutun kodu kalır ve reddedilen UAC isteği çağırana başarı gibi görünür
         try {

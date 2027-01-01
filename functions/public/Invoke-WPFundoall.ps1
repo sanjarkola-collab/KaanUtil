@@ -6,6 +6,10 @@
 
     #>
 
+    if ((Get-Command -Name 'Test-KaanDryRunBlocked' -ErrorAction SilentlyContinue) -and (Test-KaanDryRunBlocked -Action 'Undo tweaks')) {
+        return
+    }
+
     $tweaks = $sync.selectedTweaks
 
     if ($tweaks.count -eq 0) {
