@@ -208,10 +208,23 @@
             if ($wuService -and $wuService.StartType -eq "Disabled") {
                 Set-Service -Name "wuauserv" -StartupType Manual -ErrorAction SilentlyContinue
             }
-            Start-Service -Name bits, wuauserv -ErrorAction SilentlyContinue
+            foreach ($extraWuSvc in @('CryptSvc', 'UsoSvc')) {
+                $extraBefore = Get-Service -Name $extraWuSvc -ErrorAction SilentlyContinue
+                if ($null -ne $extraBefore -and $extraBefore.StartType -eq "Disabled") {
+                    Set-Service -Name $extraWuSvc -StartupType Manual -ErrorAction SilentlyContinue
+                }
+            }
+            Start-Service -Name bits, wuauserv, CryptSvc, UsoSvc -ErrorAction SilentlyContinue
             $wuAfter = Get-Service -Name "wuauserv" -ErrorAction SilentlyContinue
             $bitsAfter = Get-Service -Name "BITS" -ErrorAction SilentlyContinue
-            $report.WindowsUpdateHealthy = ($null -ne $wuAfter -and $wuAfter.StartType -ne "Disabled" -and $null -ne $bitsAfter -and $bitsAfter.StartType -ne "Disabled")
+            $cryptAfter = Get-Service -Name "CryptSvc" -ErrorAction SilentlyContinue
+            $usoAfter = Get-Service -Name "UsoSvc" -ErrorAction SilentlyContinue
+            $report.WindowsUpdateHealthy = (
+                $null -ne $wuAfter -and $wuAfter.StartType -ne "Disabled" -and
+                $null -ne $bitsAfter -and $bitsAfter.StartType -ne "Disabled" -and
+                ($null -eq $cryptAfter -or $cryptAfter.StartType -ne "Disabled") -and
+                ($null -eq $usoAfter -or $usoAfter.StartType -ne "Disabled")
+            )
             if ($report.WindowsUpdateHealthy) {
                 Write-KaanUiLog -Level "SUCCESS" -Component "SystemDoctor" -Message "Windows Update indirme kuyrugu ve onbellegi temizlendi."
                 $report.RepairsPerformed.Add("Windows Update SoftwareDistribution onbellegi temizlendi.")

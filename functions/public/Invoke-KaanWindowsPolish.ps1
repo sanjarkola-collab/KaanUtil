@@ -357,7 +357,11 @@ function Invoke-KaanWindowsPolish {
     )
 
     # Alt adimlarin sonucu artik yutulmuyor; biri basarisizsa fonksiyon da basarisiz.
-    $basarisiz = @($sonuclar | Where-Object { $_ -is [bool] -and -not $_ }).Count
+    $basarisiz = if (Get-Command -Name 'Test-KaanActionFailed' -ErrorAction SilentlyContinue) {
+        @($sonuclar | Where-Object { Test-KaanActionFailed -Result $_ }).Count
+    } else {
+        @($sonuclar | Where-Object { $_ -eq $false -or $null -eq $_ }).Count
+    }
     if ($basarisiz -gt 0) {
         Write-KaanUiLog -Level "ERROR" -Component "Polish" -Message "Windows iyilestirme adimlarindan $basarisiz tanesi basarisiz oldu (24H2 varsayili degerler dokumante onaylandi)."
         return $false

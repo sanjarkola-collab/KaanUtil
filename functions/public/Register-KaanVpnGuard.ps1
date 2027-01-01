@@ -132,9 +132,16 @@ function Invoke-GuardTick {
     elseif (Test-Path -LiteralPath $flag) {
         if ($status -ne "Running") {
             Start-Service -Name $svc -ErrorAction SilentlyContinue
-            Write-GuardLog "VPN kapandi -> $svc yeniden baslatildi."
+            $afterSvc = Get-Service -Name $svc -ErrorAction SilentlyContinue
+            if ($null -ne $afterSvc -and [string]$afterSvc.Status -eq "Running") {
+                Write-GuardLog "VPN kapandi -> $svc yeniden baslatildi."
+                Remove-Item -LiteralPath $flag -Force -ErrorAction SilentlyContinue
+            } else {
+                Write-GuardLog "VPN kapandi ancak $svc baslatilamadi; sonraki turda yeniden denenecek."
+            }
+        } else {
+            Remove-Item -LiteralPath $flag -Force -ErrorAction SilentlyContinue
         }
-        Remove-Item -LiteralPath $flag -Force -ErrorAction SilentlyContinue
     }
 }
 
@@ -150,8 +157,10 @@ while ($true) {
         $body = $body.Replace('__PATTERNS__', $patternLiteral)
         $body = $body.Replace('__POLL__',     [string]$pollSeconds)
 
+        $prevGuardSvcFile = Join-Path $guardDir 'guarded-service.txt'
+        $prevGuardSvc = if (Test-Path -LiteralPath $prevGuardSvcFile -PathType Leaf) { ([IO.File]::ReadAllText($prevGuardSvcFile, [Text.Encoding]::UTF8)).Trim() } else { '' }
         [IO.File]::WriteAllText($guardScript, $body, (New-Object Text.UTF8Encoding($false)))
-        [IO.File]::WriteAllText((Join-Path $guardDir 'guarded-service.txt'), $ServiceName, (New-Object Text.UTF8Encoding($false)))
+        [IO.File]::WriteAllText($prevGuardSvcFile, $ServiceName, (New-Object Text.UTF8Encoding($false)))
 
         # --------- Zamanlanmis gorev ---------
         # Yalnizca -AtStartup yetersizdir: kullanici oturum acmadan once VPN
@@ -172,6 +181,19 @@ while ($true) {
         # Calisan eski izleyiciyi durdur: -MultipleInstances IgnoreNew yuzunden
         # Start-ScheduledTask yeni govdeyi baslatmaz, eski kod calismaya devam ederdi.
         Stop-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue
+        try {
+            $oldProcs = @(Get-CimInstance -ClassName 'Win32_Process' -Filter "Name = 'powershell.exe'" -ErrorAction SilentlyContinue |
+                Where-Object { [string]$_.CommandLine -and ([string]$_.CommandLine).IndexOf($guardScript, [StringComparison]::OrdinalIgnoreCase) -ge 0 })
+            foreach ($op in $oldProcs) {
+                Stop-Process -Id ([int]$op.ProcessId) -Force -ErrorAction SilentlyContinue
+            }
+        } catch {
+            Write-KaanUiLog -Level "DEBUG" -Component "VpnGuard" -Message "Eski VPN Guard sureci durdurulamadi: $($_.Exception.Message)"
+        }
+        $staleFlag = Join-Path $guardDir 'paused-by-guard.flag'
+        if (-not [string]::IsNullOrWhiteSpace($prevGuardSvc) -and -not [string]::Equals($prevGuardSvc, $ServiceName, [StringComparison]::OrdinalIgnoreCase) -and (Test-Path -LiteralPath $staleFlag)) {
+            Remove-Item -LiteralPath $staleFlag -Force -ErrorAction SilentlyContinue
+        }
 
         Register-ScheduledTask -TaskName $taskName -Action $action -Trigger $triggers `
             -Principal $principal -Settings $settings -Force -ErrorAction Stop | Out-Null
@@ -233,6 +255,19 @@ function Unregister-KaanVpnGuard {
         # Once calisan izleyiciyi durdur: gorev silinse de surec calismaya devam
         # eder ve asagida baslatilan servisi VPN acikken yeniden durdururdu.
         Stop-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue
+        try {
+            $oldProcs = @(Get-CimInstance -ClassName 'Win32_Process' -Filter "Name = 'powershell.exe'" -ErrorAction SilentlyContinue |
+                Where-Object { [string]$_.CommandLine -and ([string]$_.CommandLine).IndexOf($guardScript, [StringComparison]::OrdinalIgnoreCase) -ge 0 })
+            foreach ($op in $oldProcs) {
+                Stop-Process -Id ([int]$op.ProcessId) -Force -ErrorAction SilentlyContinue
+            }
+        } catch {
+            Write-KaanUiLog -Level "DEBUG" -Component "VpnGuard" -Message "Eski VPN Guard sureci durdurulamadi: $($_.Exception.Message)"
+        }
+        $staleFlag = Join-Path $guardDir 'paused-by-guard.flag'
+        if (-not [string]::IsNullOrWhiteSpace($prevGuardSvc) -and -not [string]::Equals($prevGuardSvc, $ServiceName, [StringComparison]::OrdinalIgnoreCase) -and (Test-Path -LiteralPath $staleFlag)) {
+            Remove-Item -LiteralPath $staleFlag -Force -ErrorAction SilentlyContinue
+        }
         Unregister-ScheduledTask -TaskName $taskName -Confirm:$false -ErrorAction SilentlyContinue
 
         try {

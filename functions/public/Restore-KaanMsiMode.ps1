@@ -67,7 +67,10 @@
 
             if ($null -eq $d.OldMsi) {
                 if (Test-Path -LiteralPath $d.MsiRegPath) {
-                    Remove-ItemProperty -LiteralPath $d.MsiRegPath -Name "MSISupported" -ErrorAction Stop
+                    $pMsi = Get-ItemProperty -LiteralPath $d.MsiRegPath -Name "MSISupported" -ErrorAction SilentlyContinue
+                    if ($null -ne $pMsi -and $null -ne $pMsi.PSObject.Properties["MSISupported"]) {
+                        Remove-ItemProperty -LiteralPath $d.MsiRegPath -Name "MSISupported" -ErrorAction Stop
+                    }
                 }
             } else {
                 if (-not (Test-Path -LiteralPath $d.MsiRegPath)) {
@@ -83,7 +86,10 @@
             if ($null -ne $d.PSObject.Properties['OldMessageLimit']) {
                 if ($null -eq $d.OldMessageLimit) {
                     if (Test-Path -LiteralPath $d.MsiRegPath) {
-                        Remove-ItemProperty -LiteralPath $d.MsiRegPath -Name "MessageNumberLimit" -ErrorAction Stop
+                        $pLim = Get-ItemProperty -LiteralPath $d.MsiRegPath -Name "MessageNumberLimit" -ErrorAction SilentlyContinue
+                        if ($null -ne $pLim -and $null -ne $pLim.PSObject.Properties["MessageNumberLimit"]) {
+                            Remove-ItemProperty -LiteralPath $d.MsiRegPath -Name "MessageNumberLimit" -ErrorAction Stop
+                        }
                     }
                 } else {
                     if (-not (Test-Path -LiteralPath $d.MsiRegPath)) {
@@ -96,7 +102,10 @@
             if ($d.AffinityRegPath) {
                 if ($null -eq $d.OldPriority) {
                     if (Test-Path -LiteralPath $d.AffinityRegPath) {
-                        Remove-ItemProperty -LiteralPath $d.AffinityRegPath -Name "DevicePriority" -ErrorAction Stop
+                        $pPri = Get-ItemProperty -LiteralPath $d.AffinityRegPath -Name "DevicePriority" -ErrorAction SilentlyContinue
+                        if ($null -ne $pPri -and $null -ne $pPri.PSObject.Properties["DevicePriority"]) {
+                            Remove-ItemProperty -LiteralPath $d.AffinityRegPath -Name "DevicePriority" -ErrorAction Stop
+                        }
                     }
                 } else {
                     if (-not (Test-Path -LiteralPath $d.AffinityRegPath)) {

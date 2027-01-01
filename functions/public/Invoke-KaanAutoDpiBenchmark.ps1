@@ -360,7 +360,7 @@
                         $reach = Test-KaanTlsReach -Address $rt.Ip -ServerName $rt.Domain -TimeoutMilliseconds $perProbeMs
                         $probeSw.Stop()
 
-                        if ($null -ne $reach -and $reach.TcpOk -eq $true -and $reach.TlsOk -eq $true) {
+                        if ($null -ne $reach -and $reach.TcpOk -eq $true -and $reach.TlsOk -eq $true -and (-not $reach.PSObject.Properties['CertValid'] -or $reach.CertValid -ne $false)) {
                             $stratSuccessCount++
                             $stratTotalLatency += [int]$probeSw.ElapsedMilliseconds
                             if ([string]::Equals([string]$rt.Domain, $primaryTargetDomain, [System.StringComparison]::OrdinalIgnoreCase)) {
@@ -450,7 +450,23 @@
 
     if ($ApplyBest) {
         Write-KaanUiLog -Level "INFO" -Component "AutoDpiBenchmark" -Message "En iyi profil ('$($winner.Profile)') sisteme uygulaniyor..."
-        Install-KaanGoodbyeDpi -Profile $winner.Profile -DryRun:$false | Out-Null
+        $applyOk = [bool](Install-KaanGoodbyeDpi -Profile $winner.Profile -DryRun:$false)
+        if (-not $applyOk) {
+            Write-KaanUiLog -Level "ERROR" -Component "AutoDpiBenchmark" -Message "Kazanan profil ('$($winner.Profile)') kurulamadi; onceki servis geri yukleniyor."
+            if ($priorWasRunning) {
+                try { Start-Service -Name $serviceName -ErrorAction SilentlyContinue } catch { Write-Verbose $_.Exception.Message }
+            } elseif ($priorZapWasRunning) {
+                try { Start-Service -Name $zapretServiceName -ErrorAction SilentlyContinue } catch { Write-Verbose $_.Exception.Message }
+            }
+            return [pscustomobject]@{
+                Success          = $false
+                Winner           = $winner
+                TestedStrategies = $results.ToArray()
+                DetectedIsp      = $detectedIsp
+                DurationMs       = $durationMs
+                Timestamp        = (Get-Date).ToString("o")
+            }
+        }
     }
 
     return [pscustomobject]@{

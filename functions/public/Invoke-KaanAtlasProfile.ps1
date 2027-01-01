@@ -93,13 +93,33 @@ function Invoke-KaanAtlasProfile {
         [switch]$DryRun
     )
 
-    $isDryRun = $DryRun -or ($null -ne $sync -and $sync.DryRun -eq $true)
+    $syncRef = if (Test-Path -LiteralPath 'variable:sync') { $sync } else { $null }
+    $isDryRun = $DryRun -or ($null -ne $syncRef -and $syncRef.DryRun -eq $true)
     $cfg = Get-KaanAtlasProfileConfig
     if ($null -eq $cfg) {
         return [pscustomobject]@{ Success = $false; Message = 'config/atlas_profile.json yuklenemedi.'; AppliedSubmodules = @(); FailedSubmodules = @($Submodules) }
     }
 
     $statePath = "$env:ProgramData\KaanToolbox\state\atlas-profile-state.json"
+    $backupDir = if (Get-Command -Name 'Get-KaanUnifiedBackupRoot' -ErrorAction SilentlyContinue) {
+        Get-KaanUnifiedBackupRoot
+    } elseif ($syncRef -and $syncRef.winutildir) {
+        Join-Path $syncRef.winutildir 'backups'
+    } elseif (-not [string]::IsNullOrWhiteSpace($env:LocalAppData)) {
+        Join-Path $env:LocalAppData 'winutil\backups'
+    } else {
+        "$env:ProgramData\KaanToolbox\backups"
+    }
+    $hasPolicyBackup = {
+        param([string]$BundleName)
+        if ((Get-Command -Name 'Get-KaanTrustedBackupFile' -ErrorAction SilentlyContinue) -and (Get-Command -Name 'Test-KaanTrustedStateFile' -ErrorAction SilentlyContinue)) {
+            return ($null -ne (Get-KaanTrustedBackupFile -Filter "Policy_${BundleName}_*.json" -Component 'AtlasProfile'))
+        }
+        if (Test-Path -LiteralPath $backupDir -PathType Container) {
+            return (@(Get-ChildItem -LiteralPath $backupDir -Filter "Policy_${BundleName}_*.json" -File -ErrorAction SilentlyContinue).Count -gt 0)
+        }
+        return $false
+    }
     $isMobile = if (Get-Command -Name 'Test-KaanIsMobileChassis' -ErrorAction SilentlyContinue) { [bool](Test-KaanIsMobileChassis) } else { $false }
 
     $applied = [System.Collections.Generic.List[string]]::new()
@@ -138,10 +158,12 @@ function Invoke-KaanAtlasProfile {
                 })
                 if ($isDryRun) {
                     Write-KaanUiLog -Level 'INFO' -Component 'AtlasProfile' -Message '[DryRun] VBS/HVCI ayarlari geri alinacak.'
-                } else {
+                } elseif (& $hasPolicyBackup 'AtlasVbsDisable') {
                     if (-not (Restore-KaanPolicyBundle -BundleName 'AtlasVbsDisable' -Defaults $vbsRegs -Component 'AtlasProfile' -DryRun:$false)) {
                         $failed.Add('AtlasVbsDisable')
                     }
+                } else {
+                    Write-KaanUiLog -Level 'INFO' -Component 'AtlasProfile' -Message 'Uygulanmamis opsiyonel demet atlandi: AtlasVbsDisable'
                 }
             }
         }
@@ -179,7 +201,11 @@ function Invoke-KaanAtlasProfile {
             if ($subId -eq 'AtlasLatencyHardware') {
                 if ($sub.desktopOnlyRegistry) {
                     $dtDefs = @($sub.desktopOnlyRegistry | ForEach-Object { @{ Path = [string]$_.Path; Name = [string]$_.Name; Type = [string]$_.Type; Value = '__ABSENT__' } })
-                    $null = Restore-KaanPolicyBundle -BundleName 'AtlasPowerThrottling' -Defaults $dtDefs -Component 'AtlasProfile' -DryRun:$isDryRun
+                    if ($isDryRun -or (& $hasPolicyBackup 'AtlasPowerThrottling')) {
+                        if (-not (Restore-KaanPolicyBundle -BundleName 'AtlasPowerThrottling' -Defaults $dtDefs -Component 'AtlasProfile' -DryRun:$isDryRun)) { $subOk = $false }
+                    } else {
+                        Write-KaanUiLog -Level 'INFO' -Component 'AtlasProfile' -Message 'Uygulanmamis opsiyonel demet atlandi: AtlasPowerThrottling'
+                    }
                 }
                 if ($sub.usbSelectiveSuspend -and (-not $isMobile -or $ApplyToBattery)) {
                     if ($isDryRun) {
@@ -196,7 +222,11 @@ function Invoke-KaanAtlasProfile {
                 foreach ($tf in @($sub.scheduledTasks)) { [void]$undoTaskTargets.Add([string]$tf) }
                 if ($sub.securityUpdatesOnlyRegistry) {
                     $wuDefs = @($sub.securityUpdatesOnlyRegistry | ForEach-Object { @{ Path = [string]$_.Path; Name = [string]$_.Name; Type = [string]$_.Type; Value = '__ABSENT__' } })
-                    $null = Restore-KaanPolicyBundle -BundleName 'AtlasSecurityUpdatesOnly' -Defaults $wuDefs -Component 'AtlasProfile' -DryRun:$isDryRun
+                    if ($isDryRun -or (& $hasPolicyBackup 'AtlasSecurityUpdatesOnly')) {
+                        if (-not (Restore-KaanPolicyBundle -BundleName 'AtlasSecurityUpdatesOnly' -Defaults $wuDefs -Component 'AtlasProfile' -DryRun:$isDryRun)) { $subOk = $false }
+                    } else {
+                        Write-KaanUiLog -Level 'INFO' -Component 'AtlasProfile' -Message 'Uygulanmamis opsiyonel demet atlandi: AtlasSecurityUpdatesOnly'
+                    }
                 }
             }
             if ($subId -eq 'AtlasUsability') {
@@ -204,21 +234,23 @@ function Invoke-KaanAtlasProfile {
                     @{ Path = 'HKCU:\Keyboard Layout\Toggle'; Name = 'Language Hotkey'; Type = 'String'; Value = '1' },
                     @{ Path = 'HKCU:\Keyboard Layout\Toggle'; Name = 'Layout Hotkey';   Type = 'String'; Value = '2' }
                 )
-                if (-not (Restore-KaanPolicyBundle -BundleName 'AtlasKeyboardMode' -Defaults $kbDefs -Component 'AtlasProfile' -DryRun:$isDryRun)) { $subOk = $false }
+                if ($isDryRun -or (& $hasPolicyBackup 'AtlasKeyboardMode')) {
+                    if (-not (Restore-KaanPolicyBundle -BundleName 'AtlasKeyboardMode' -Defaults $kbDefs -Component 'AtlasProfile' -DryRun:$isDryRun)) { $subOk = $false }
+                } else {
+                    Write-KaanUiLog -Level 'INFO' -Component 'AtlasProfile' -Message 'Uygulanmamis opsiyonel demet atlandi: AtlasKeyboardMode'
+                }
             }
             $delegatedRev = @($sub.delegatedTweakKeys | Where-Object { $_ })
             [Array]::Reverse($delegatedRev)
             foreach ($tk in $delegatedRev) {
                 if ($tk -eq 'WPFTweaksWin32PrioritySeparation') {
                     if (-not (Set-KaanWin32PrioritySeparation -Undo -DryRun:$isDryRun)) { $subOk = $false }
-                } elseif (Test-Path -LiteralPath "variable:sync") {
-                    if ($sync -and $sync.configs -and $sync.configs.crysistweaks -and $sync.configs.crysistweaks.PSObject.Properties[$tk]) {
-                        if (-not (Invoke-KaanCrysisTweak -TweakKey $tk -Undo -DryRun:$isDryRun)) { $subOk = $false }
-                    } elseif ($sync -and $sync.configs -and $sync.configs.crysisconfig -and $sync.configs.crysisconfig.PSObject.Properties[$tk] -and [string]$sync.configs.crysisconfig.$tk.function -eq 'Invoke-KaanCrysisTweak') {
-                        if (-not (Invoke-KaanCrysisTweak -TweakKey $tk -Undo -DryRun:$isDryRun)) { $subOk = $false }
-                    } elseif (Get-Command -Name 'Undo-KaanTweak' -ErrorAction SilentlyContinue) {
-                        if (-not (Undo-KaanTweak -TweakId $tk -DryRun:$isDryRun)) { $subOk = $false }
-                    }
+                } elseif ($syncRef -and $syncRef.configs -and $syncRef.configs.crysistweaks -and $syncRef.configs.crysistweaks.PSObject.Properties[$tk]) {
+                    if (-not (Invoke-KaanCrysisTweak -TweakKey $tk -Undo -DryRun:$isDryRun)) { $subOk = $false }
+                } elseif ($syncRef -and $syncRef.configs -and $syncRef.configs.crysisconfig -and $syncRef.configs.crysisconfig.PSObject.Properties[$tk] -and [string]$syncRef.configs.crysisconfig.$tk.function -eq 'Invoke-KaanCrysisTweak') {
+                    if (-not (Invoke-KaanCrysisTweak -TweakKey $tk -Undo -DryRun:$isDryRun)) { $subOk = $false }
+                } elseif (Get-Command -Name 'Undo-KaanTweak' -ErrorAction SilentlyContinue) {
+                    if (-not (Undo-KaanTweak -TweakId $tk -DryRun:$isDryRun)) { $subOk = $false }
                 }
             }
             if ($subOk) { $applied.Add($subId) } else { $failed.Add($subId) }
@@ -240,15 +272,18 @@ function Invoke-KaanAtlasProfile {
                         $remainingTasks.Add($tkRec)
                     }
                 }
-                if ($remainingTasks.Count -eq 0 -and $undoTaskTargets.Count -ge @($existingSaved.Tasks).Count) {
+                $nextSleepLogs = if ($Submodules -contains 'AtlasPowerTimer') { $null } else { $existingSaved.SleepStudyLogs }
+                $nextHibernation = if ($Submodules -contains 'AtlasPowerTimer') { $null } else { $existingSaved.HibernationWasEnabled }
+                $nextUsbAc = if ($Submodules -contains 'AtlasLatencyHardware') { $null } else { $existingSaved.UsbSelectiveSuspendAc }
+                if ($remainingTasks.Count -eq 0 -and $null -eq $nextSleepLogs -and $null -eq $nextHibernation -and $null -eq $nextUsbAc) {
                     Remove-Item -LiteralPath $statePath -Force -ErrorAction SilentlyContinue
                 } else {
                     ([pscustomobject]@{
                         SavedAt               = (Get-Date).ToString('o')
                         Tasks                 = $remainingTasks.ToArray()
-                        SleepStudyLogs        = if ($undoTaskTargets.Count -gt 0 -and $Submodules -contains 'AtlasPowerTimer') { $null } else { $existingSaved.SleepStudyLogs }
-                        HibernationWasEnabled = if ($Submodules -contains 'AtlasPowerTimer') { $null } else { $existingSaved.HibernationWasEnabled }
-                        UsbSelectiveSuspendAc = if ($Submodules -contains 'AtlasLatencyHardware') { $null } else { $existingSaved.UsbSelectiveSuspendAc }
+                        SleepStudyLogs        = $nextSleepLogs
+                        HibernationWasEnabled = $nextHibernation
+                        UsbSelectiveSuspendAc = $nextUsbAc
                     } | ConvertTo-Json -Depth 5) | Set-Content -LiteralPath $statePath -Encoding UTF8 -ErrorAction Stop
                 }
             } catch {
@@ -280,11 +315,30 @@ function Invoke-KaanAtlasProfile {
         if ($isDryRun) {
             Write-KaanUiLog -Level 'INFO' -Component 'AtlasProfile' -Message '[DryRun] Islem oncesi Sistem Geri Yukleme Noktasi ve KaanUtil Snapshot simule edildi.'
         } else {
+            $rpOk = $false
+            $snapOk = $false
             if (Get-Command -Name 'Invoke-KaanRestorePoint' -ErrorAction SilentlyContinue) {
-                $null = Invoke-KaanRestorePoint -Description 'KaanUtil_AtlasProfile_PreBackup' -DryRun:$false
+                $rpRes = Invoke-KaanRestorePoint -Description 'KaanUtil_AtlasProfile_PreBackup' -DryRun:$false
+                $rpOk = ($rpRes -eq $true) -or ($null -ne $rpRes -and $null -ne $rpRes.PSObject.Properties['Success'] -and $rpRes.Success -eq $true)
             }
             if (Get-Command -Name 'Invoke-KaanStateSnapshot' -ErrorAction SilentlyContinue) {
-                $null = Invoke-KaanStateSnapshot
+                $snapRes = Invoke-KaanStateSnapshot
+                $snapOk = ($snapRes -eq $true) -or ($null -ne $snapRes -and $null -ne $snapRes.PSObject.Properties['Success'] -and $snapRes.Success -eq $true)
+            }
+            if (-not $rpOk -and -not $snapOk) {
+                Write-KaanUiLog -Level 'ERROR' -Component 'AtlasProfile' -Message 'Islem oncesi Sistem Geri Yukleme Noktasi ve Snapshot alinamadigi icin Atlas profili uygulanmadi.'
+                return [pscustomobject]@{
+                    Success           = $false
+                    Mode              = 'Apply'
+                    DryRun            = $false
+                    DefenderPreserved = $true
+                    MitigationsKept   = $true
+                    VbsDisabled       = $false
+                    IsLaptop          = $isMobile
+                    AppliedSubmodules = @()
+                    FailedSubmodules  = @($selectedSubs.ToArray())
+                    Message           = 'Zorunlu yedekleme kapisi basarisiz oldu.'
+                }
             }
         }
     }
@@ -307,9 +361,9 @@ function Invoke-KaanAtlasProfile {
         foreach ($tk in @($sub.delegatedTweakKeys | Where-Object { $_ })) {
             if ($tk -eq 'WPFTweaksWin32PrioritySeparation') {
                 if (-not (Set-KaanWin32PrioritySeparation -Mode 'BalancedGaming' -DryRun:$isDryRun)) { $subOk = $false }
-            } elseif ($null -ne $sync -and $null -ne $sync.configs -and $null -ne $sync.configs.crysistweaks -and $sync.configs.crysistweaks.PSObject.Properties[$tk]) {
+            } elseif ($null -ne $syncRef -and $null -ne $syncRef.configs -and $null -ne $syncRef.configs.crysistweaks -and $syncRef.configs.crysistweaks.PSObject.Properties[$tk]) {
                 if (-not (Invoke-KaanCrysisTweak -TweakKey $tk -DryRun:$isDryRun)) { $subOk = $false }
-            } elseif ($null -ne $sync -and $null -ne $sync.configs -and $null -ne $sync.configs.crysisconfig -and $sync.configs.crysisconfig.PSObject.Properties[$tk] -and [string]$sync.configs.crysisconfig.$tk.function -eq 'Invoke-KaanCrysisTweak') {
+            } elseif ($null -ne $syncRef -and $null -ne $syncRef.configs -and $null -ne $syncRef.configs.crysisconfig -and $syncRef.configs.crysisconfig.PSObject.Properties[$tk] -and [string]$syncRef.configs.crysisconfig.$tk.function -eq 'Invoke-KaanCrysisTweak') {
                 if (-not (Invoke-KaanCrysisTweak -TweakKey $tk -DryRun:$isDryRun)) { $subOk = $false }
             } elseif (Get-Command -Name 'Invoke-KaanTweak' -ErrorAction SilentlyContinue) {
                 if (-not (Invoke-KaanTweak -TweakId $tk -DryRun:$isDryRun)) { $subOk = $false }
@@ -381,8 +435,9 @@ function Invoke-KaanAtlasProfile {
                     $powercfg = Join-Path $env:SystemRoot 'System32\powercfg.exe'
                     if ($null -eq $usbAcBackup) {
                         $qRes = Invoke-KaanNativeTool -FilePath $powercfg -Arguments @('/q', 'SCHEME_CURRENT', $sub.usbSelectiveSuspend.subgroup, $sub.usbSelectiveSuspend.setting) -Component 'AtlasProfile' -What 'USB secici askiya alma AC oku'
-                        if ($qRes.Success -and [string]$qRes.Output -match '0x([0-9a-fA-F]+)\s*$' ) {
-                            $usbAcBackup = [string]([Convert]::ToInt32($Matches[1], 16))
+                        $hexMatches = [regex]::Matches([string]$qRes.Output, '0x([0-9a-fA-F]{8})', [System.Text.RegularExpressions.RegexOptions]::CultureInvariant)
+                        if ($qRes.Success -and $hexMatches.Count -ge 1) {
+                            $usbAcBackup = [string]([Convert]::ToInt32($hexMatches[0].Groups[1].Value, 16))
                         }
                     }
                     $null = Invoke-KaanNativeTool -FilePath $powercfg -Arguments @('/setacvalueindex', 'SCHEME_CURRENT', $sub.usbSelectiveSuspend.subgroup, $sub.usbSelectiveSuspend.setting, '0') -Component 'AtlasProfile' -What 'USB secici askiya alma AC kapat'

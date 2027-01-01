@@ -8,6 +8,10 @@
 
   $syncRef = if (Test-Path 'variable:sync') { $sync } elseif (Test-Path 'variable:global:sync') { (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue) } else { $null }
 
+  if ((Get-Command -Name 'Test-KaanDryRunBlocked' -ErrorAction SilentlyContinue) -and (Test-KaanDryRunBlocked -Action 'Tweaks')) {
+    return
+  }
+
   $rawTweaks = if ($null -eq $syncRef) {
     $null
   } elseif ($syncRef -is [System.Collections.IDictionary]) {

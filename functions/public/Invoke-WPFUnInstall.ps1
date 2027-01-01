@@ -1,7 +1,7 @@
 ﻿function Invoke-WPFUnInstall {
     param(
         [Parameter(Mandatory=$false)]
-        [PSObject[]]$PackagesToUninstall = $($sync.selectedApps | Foreach-Object { $sync.configs.applicationsHashtable.$_ })
+        [PSObject[]]$PackagesToUninstall = @($sync.selectedApps | ForEach-Object { $sync.configs.applicationsHashtable.$_ } | Where-Object { $null -ne $_ })
     )
     <#
 

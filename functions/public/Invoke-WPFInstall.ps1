@@ -27,7 +27,8 @@
 
         $PackagesToInstall = @(if ($null -ne $appHash) {
             foreach ($appKey in $selectedApps) {
-                if ($appHash -is [System.Collections.IDictionary]) { $appHash[$appKey] } elseif ($null -ne $appHash.PSObject.Properties[$appKey]) { $appHash.$appKey }
+                $entry = if ($appHash -is [System.Collections.IDictionary]) { $appHash[$appKey] } elseif ($null -ne $appHash.PSObject.Properties[$appKey]) { $appHash.$appKey } else { $null }
+                if ($null -ne $entry) { $entry }
             }
         })
     }

@@ -112,7 +112,7 @@
                             continue
                         }
                         $rssArgs = @{ Name = $entry.Name; Enabled = [bool]$entry.Enabled; NoRestart = $true; ErrorAction = 'Stop' }
-                        if ($null -ne $entry.BaseProcessorNumber) { $rssArgs['BaseProcessorNumber'] = [int]$entry.BaseProcessorNumber }
+                        if ([bool]$entry.Enabled -and $null -ne $entry.BaseProcessorNumber) { $rssArgs['BaseProcessorNumber'] = [int]$entry.BaseProcessorNumber }
                         try {
                             Set-NetAdapterRss @rssArgs
                         } catch {

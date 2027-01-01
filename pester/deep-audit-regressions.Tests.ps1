@@ -123,4 +123,40 @@ Describe 'Deep audit P0/P1 regressions' {
         $text | Should -Not -Match 'DSCP 46 QoS'
         $text | Should -Match 'Win32PrioritySeparation: 0x26'
     }
+
+    It 'Wave 3: guards optional Atlas bundles on Undo, captures USB AC index, and preserves partial state' {
+        $text = [IO.File]::ReadAllText((Join-Path $script:repoRoot 'functions\public\Invoke-KaanAtlasProfile.ps1'), [Text.Encoding]::UTF8)
+        $text | Should -Match 'hasPolicyBackup'
+        $text | Should -Match 'hexMatches\[0\]'
+        $text | Should -Match '\$null -eq \$nextUsbAc'
+        $text | Should -Match 'Zorunlu yedekleme kapisi basarisiz oldu'
+    }
+
+    It 'Wave 3: stops winws in Wait-KaanWinDivertStopped and stops Zapret before unregistering VpnGuard' {
+        $rmText = [IO.File]::ReadAllText((Join-Path $script:repoRoot 'functions\public\Remove-KaanGoodbyeDpi.ps1'), [Text.Encoding]::UTF8)
+        $rmText | Should -Match "'goodbyedpi', 'winws'"
+        $zapText = [IO.File]::ReadAllText((Join-Path $script:repoRoot 'functions\public\Invoke-KaanZapretDpi.ps1'), [Text.Encoding]::UTF8)
+        $stopIdx = $zapText.IndexOf('if ($Stop -or $DpiProfile -eq ''Stop'')')
+        $stopBlock = $zapText.Substring($stopIdx, 400)
+        $stopBlock.IndexOf('Remove-KaanZapretDpi') | Should -BeLessThan $stopBlock.IndexOf('Unregister-KaanVpnGuard')
+    }
+
+    It 'Wave 3: restores DNS state before cleaning policies and retains state file on failed restore' {
+        $text = [IO.File]::ReadAllText((Join-Path $script:repoRoot 'functions\public\Reset-KaanDnsDhcp.ps1'), [Text.Encoding]::UTF8)
+        $text.IndexOf('Restore-KaanDnsState') | Should -BeLessThan $text.IndexOf('DoHPolicy')
+        $text | Should -Match 'if \(\$hadStateFile -and \$restoredState'
+    }
+
+    It 'Wave 3: checks property existence in Restore-KaanMsiMode and repairs CryptSvc/UsoSvc in SystemDoctor' {
+        $msiText = [IO.File]::ReadAllText((Join-Path $script:repoRoot 'functions\public\Restore-KaanMsiMode.ps1'), [Text.Encoding]::UTF8)
+        $msiText | Should -Match 'PSObject\.Properties\["MSISupported"\]'
+        $msiText | Should -Match 'PSObject\.Properties\["DevicePriority"\]'
+        $docText = [IO.File]::ReadAllText((Join-Path $script:repoRoot 'functions\public\Invoke-KaanSystemDoctor.ps1'), [Text.Encoding]::UTF8)
+        $docText | Should -Match 'Start-Service -Name bits, wuauserv, CryptSvc, UsoSvc'
+    }
+
+    It 'Wave 3: escapes trailing backslash in Get-DMElevationArguments for drive roots' {
+        $text = [IO.File]::ReadAllText((Join-Path $script:repoRoot 'tools\drivermanager\01-CoreAndHelpers.ps1'), [Text.Encoding]::UTF8)
+        $text | Should -Match ([regex]::Escape("if (`$text.EndsWith('\')) { `$text = `$text + '\' }"))
+    }
 }

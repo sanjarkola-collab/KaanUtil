@@ -326,13 +326,13 @@ Describe "Install-KaanGoodbyeDpi failed start" {
         { Install-KaanGoodbyeDpi -Profile 'TurkiyeGenel' | Should -BeFalse } | Should -Not -Throw
     }
 
-    It "does not run a rollback when nothing was registered" {
+    It "does not run a rollback or stop the existing service when binary preparation fails" {
         Mock Get-KaanGoodbyeDpiBinary { $null }
 
         Install-KaanGoodbyeDpi -Profile 'TurkiyeGenel' | Should -BeFalse
 
         Should -Invoke New-Service -Times 0 -Exactly
-        Should -Invoke Remove-KaanGoodbyeDpi -Times 1 -Exactly
+        Should -Invoke Remove-KaanGoodbyeDpi -Times 0 -Exactly
     }
 
     It "keeps the service and writes the state file on success" {

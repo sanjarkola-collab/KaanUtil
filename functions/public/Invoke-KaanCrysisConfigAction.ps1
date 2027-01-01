@@ -128,6 +128,7 @@ function Test-KaanCensorshipPath {
         # as proof that QUIC itself is reachable; it only separates "TCP works" from
         # "local/network path appears to allow a UDP/443 datagram to be sent".
         $udpOk = $false
+        $udp = $null
         try {
             $udp = New-Object System.Net.Sockets.UdpClient
             $udp.Client.SendTimeout = $TimeoutSeconds * 1000
@@ -467,6 +468,9 @@ function Invoke-KaanCrysisConfigAction {
                 Invoke-WPFUIThread -Async -ScriptBlock {
                     if (Get-Command -Name 'Update-KaanCrysisStatusBadges' -ErrorAction SilentlyContinue) {
                         Update-KaanCrysisStatusBadges -TabName "KaanConfig"
+                    }
+                    if ($sync -and $sync['WPFKaanVpnGuardToggle']) {
+                        $sync['WPFKaanVpnGuardToggle'].IsChecked = $false
                     }
                     if (Get-Command -Name 'Update-KaanNetworkCardBadges' -ErrorAction SilentlyContinue) {
                         Update-KaanNetworkCardBadges

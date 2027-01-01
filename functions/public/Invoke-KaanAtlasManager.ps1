@@ -72,7 +72,7 @@ function Test-KaanAtlasPrerequisites {
         $cv = Get-ItemProperty -LiteralPath 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion' -ErrorAction SilentlyContinue
         if ($cv -and $cv.CurrentBuildNumber) { [int]$cv.CurrentBuildNumber } else { [Environment]::OSVersion.Version.Build }
     }
-    $buildSupported = ($build -ge 26200) -and ($supportedBuilds -contains $build -or $build -gt 26300)
+    $buildSupported = ($build -ge 26200)
 
     $laptop = if ($null -ne $IsMobile) {
         [bool]$IsMobile
@@ -144,7 +144,8 @@ function Get-KaanAtlasReleaseInfo {
     [CmdletBinding()]
     param()
 
-    if ($null -ne $sync -and $sync.Offline -eq $true) {
+    $syncRef = if (Test-Path -LiteralPath 'variable:sync') { $sync } else { $null }
+    if ($null -ne $syncRef -and $syncRef.Offline -eq $true) {
         Write-KaanUiLog -Level 'WARN' -Component 'AtlasManager' -Message 'Cevrimdisi kip: AtlasOS GitHub Release sorgusu atlandi.'
         return $null
     }
@@ -202,7 +203,8 @@ function Invoke-KaanAtlasManager {
         [string[]]$ThirdPartyAv = $null
     )
 
-    $isDryRun = $DryRun -or ($null -ne $sync -and $sync.DryRun -eq $true)
+    $syncRef = if (Test-Path -LiteralPath 'variable:sync') { $sync } else { $null }
+    $isDryRun = $DryRun -or ($null -ne $syncRef -and $syncRef.DryRun -eq $true)
     $prereq = Test-KaanAtlasPrerequisites -OsBuild $OsBuild -IsMobile $IsMobile -OnAcPower $OnAcPower -ThirdPartyAv $ThirdPartyAv
     if (-not $prereq.Passed) {
         foreach ($iss in $prereq.Issues) {
@@ -237,11 +239,19 @@ function Invoke-KaanAtlasManager {
     }
 
     # Zorunlu yedekleme kapisi
+    $rpOk = $false
+    $snapOk = $false
     if (Get-Command -Name 'Invoke-KaanRestorePoint' -ErrorAction SilentlyContinue) {
-        $null = Invoke-KaanRestorePoint -Description 'KaanUtil_PreAtlasOS_Full' -DryRun:$false
+        $rpRes = Invoke-KaanRestorePoint -Description 'KaanUtil_PreAtlasOS_Full' -DryRun:$false
+        $rpOk = ($rpRes -eq $true) -or ($null -ne $rpRes -and $null -ne $rpRes.PSObject.Properties['Success'] -and $rpRes.Success -eq $true)
     }
     if (Get-Command -Name 'Invoke-KaanStateSnapshot' -ErrorAction SilentlyContinue) {
-        $null = Invoke-KaanStateSnapshot
+        $snapRes = Invoke-KaanStateSnapshot
+        $snapOk = ($snapRes -eq $true) -or ($null -ne $snapRes -and $null -ne $snapRes.PSObject.Properties['Success'] -and $snapRes.Success -eq $true)
+    }
+    if (-not $rpOk -and -not $snapOk) {
+        Write-KaanUiLog -Level 'ERROR' -Component 'AtlasManager' -Message 'Sistem Geri Yukleme Noktasi ve KaanUtil Snapshot alinamadi; resmi AtlasOS kurulumu guvenlik nedeniyle iptal edildi.'
+        return [pscustomobject]@{ Success = $false; DryRun = $false; Prerequisites = $prereq; Message = 'Zorunlu yedekleme kapisi basarisiz oldu.' }
     }
 
     if (-not (Set-KaanSecureDirectory -Path $InstallDir -Component 'AtlasManager')) {

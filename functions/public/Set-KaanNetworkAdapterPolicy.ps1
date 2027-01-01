@@ -184,7 +184,10 @@
                     if ($setParameters.Count -gt 4) { Set-NetAdapterPowerManagement @setParameters }
                 }
                 foreach ($advanced in @($record.Advanced)) {
-                    Set-NetAdapterAdvancedProperty -Name $record.Name -RegistryKeyword $advanced.RegistryKeyword -RegistryValue @($advanced.RegistryValue) -NoRestart -Confirm:$false -ErrorAction Stop
+                    $advVals = @($advanced.RegistryValue | Where-Object { $null -ne $_ })
+                    if ($advVals.Count -gt 0) {
+                        Set-NetAdapterAdvancedProperty -Name $record.Name -RegistryKeyword $advanced.RegistryKeyword -RegistryValue $advVals -NoRestart -Confirm:$false -ErrorAction Stop
+                    }
                 }
             } catch {
                 $success = $false
@@ -309,7 +312,7 @@
             }
         }
 
-        if ($appliedCount -gt 0) {
+        if ($appliedCount -gt 0 -and $failedCount -eq 0) {
             Write-KaanUiLog -Level "SUCCESS" -Component "Network" -Message "RSS politikasi tamamlandi: $appliedCount uygun adaptor basarili, $rssSkippedCount adaptor atlandi, $failedCount adaptor hatali."
             return $true
         }
@@ -351,7 +354,7 @@
                 $records.Add([pscustomobject]@{
                     Name = $adapter.Name
                     PowerManagement = if ($pm) { [pscustomobject]@{ SelectiveSuspend = $pm.SelectiveSuspend; DeviceSleepOnDisconnect = $pm.DeviceSleepOnDisconnect } } else { $null }
-                    Advanced = @($advanced | ForEach-Object { [pscustomobject]@{ RegistryKeyword = $_.RegistryKeyword; RegistryValue = @($_.RegistryValue) } })
+                    Advanced = @($advanced | ForEach-Object { [pscustomobject]@{ RegistryKeyword = $_.RegistryKeyword; RegistryValue = @($_.RegistryValue | Where-Object { $null -ne $_ }) } })
                 })
             }
         } catch {

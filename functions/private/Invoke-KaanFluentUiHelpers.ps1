@@ -166,7 +166,11 @@ function Invoke-KaanFluentUiButton {
             $mode = if ($sync.WPFWin32PriorityCombo -and $sync.WPFWin32PriorityCombo.SelectedItem) { [string]$sync.WPFWin32PriorityCombo.SelectedItem.Tag } else { 'BalancedGaming' }
             Start-WinUtilJob -Name "Win32PrioritySeparation ($mode)" -Parameters @{ Mode = $mode; IsDry = $isDryRun } -ScriptBlock {
                 param($Mode, $IsDry)
-                $null = Set-KaanWin32PrioritySeparation -Mode $Mode -DryRun:$IsDry
+                $res = Set-KaanWin32PrioritySeparation -Mode $Mode -DryRun:$IsDry
+                if ($res -eq $false -or ($null -ne $res -and $null -ne $res.PSObject.Properties['Success'] -and $res.Success -eq $false)) {
+                    Write-KaanUiLog -Level 'ERROR' -Component 'Scheduler' -Message "Win32PrioritySeparation ($Mode) uygulanamadi."
+                    throw "Win32PrioritySeparation ($Mode) uygulanamadi."
+                }
             }
             return $true
         }
@@ -187,7 +191,11 @@ function Invoke-KaanFluentUiButton {
         'WPFSettingsCreateRestorePoint' {
             Start-WinUtilJob -Name 'Sistem Geri Yükleme Noktası' -Parameters @{ IsDry = $isDryRun } -ScriptBlock {
                 param($IsDry)
-                $null = Invoke-KaanRestorePoint -Description 'KaanUtil_Manuel_Yedek' -DryRun:$IsDry
+                $res = Invoke-KaanRestorePoint -Description 'KaanUtil_Manuel_Yedek' -DryRun:$IsDry
+                if ($res -eq $false -or ($null -ne $res -and $null -ne $res.PSObject.Properties['Success'] -and $res.Success -eq $false)) {
+                    Write-KaanUiLog -Level 'ERROR' -Component 'Backup' -Message 'Sistem Geri Yükleme Noktası oluşturulamadı.'
+                    throw 'Sistem Geri Yükleme Noktası oluşturulamadı.'
+                }
             }
             return $true
         }
@@ -205,12 +213,16 @@ function Invoke-KaanFluentUiButton {
             $useGuard = ($sync.WPFKaanVpnGuardToggle -and $sync.WPFKaanVpnGuardToggle.IsChecked -eq $true)
             Start-WinUtilJob -Name "DPI ($engine - $prof)" -Parameters @{ Engine = $engine; Prof = $prof; UseList = $useList; UseGuard = $useGuard; IsDry = $isDryRun } -ScriptBlock {
                 param($Engine, $Prof, $UseList, $UseGuard, $IsDry)
-                if ($Engine -eq 'Zapret') {
-                    $null = Invoke-KaanZapretDpi -DpiProfile $Prof -UseHostlist:$UseList -EnableVpnGuard:$UseGuard -DryRun:$IsDry
+                $res = if ($Engine -eq 'Zapret') {
+                    Invoke-KaanZapretDpi -DpiProfile $Prof -UseHostlist:$UseList -EnableVpnGuard:$UseGuard -DryRun:$IsDry
                 } else {
-                    $null = Install-KaanGoodbyeDpi -DpiProfile $Prof -UseBlacklist:$UseList -EnableVpnGuard:$UseGuard -DryRun:$IsDry
+                    Install-KaanGoodbyeDpi -DpiProfile $Prof -UseBlacklist:$UseList -EnableVpnGuard:$UseGuard -DryRun:$IsDry
                 }
                 Update-KaanNetworkCardBadges
+                if ($res -eq $false -or ($null -ne $res -and $null -ne $res.PSObject.Properties['Success'] -and $res.Success -eq $false)) {
+                    Write-KaanUiLog -Level 'ERROR' -Component 'DPI' -Message "DPI ($Engine - $Prof) uygulanamadi."
+                    throw "DPI ($Engine - $Prof) uygulanamadi."
+                }
             }
             return $true
         }
@@ -220,16 +232,24 @@ function Invoke-KaanFluentUiButton {
             $mode = if ($sync.WPFDnsModeCombo -and $sync.WPFDnsModeCombo.SelectedItem) { [string]$sync.WPFDnsModeCombo.SelectedItem.Tag } else { 'NativeDoH' }
             Start-WinUtilJob -Name "DNS ($provider)" -Parameters @{ Provider = $provider; Mode = $mode; IsDry = $isDryRun } -ScriptBlock {
                 param($Provider, $Mode, $IsDry)
-                $null = Set-KaanEncryptedDns -Provider $Provider -Mode $Mode -DryRun:$IsDry
+                $res = Set-KaanEncryptedDns -Provider $Provider -Mode $Mode -DryRun:$IsDry
                 Update-KaanNetworkCardBadges
+                if ($res -eq $false -or ($null -ne $res -and $null -ne $res.PSObject.Properties['Success'] -and $res.Success -eq $false)) {
+                    Write-KaanUiLog -Level 'ERROR' -Component 'DNS' -Message "DNS ($Provider) uygulanamadi."
+                    throw "DNS ($Provider) uygulanamadi."
+                }
             }
             return $true
         }
         'WPFDnsResetButton' {
             Start-WinUtilJob -Name 'DNS DHCP Sıfırlama' -Parameters @{ IsDry = $isDryRun } -ScriptBlock {
                 param($IsDry)
-                $null = Set-KaanEncryptedDns -Provider 'DHCP' -DryRun:$IsDry
+                $res = Set-KaanEncryptedDns -Provider 'DHCP' -DryRun:$IsDry
                 Update-KaanNetworkCardBadges
+                if ($res -eq $false -or ($null -ne $res -and $null -ne $res.PSObject.Properties['Success'] -and $res.Success -eq $false)) {
+                    Write-KaanUiLog -Level 'ERROR' -Component 'DNS' -Message 'DNS DHCP sıfırlama başarısız oldu.'
+                    throw 'DNS DHCP sıfırlama başarısız oldu.'
+                }
             }
             return $true
         }
@@ -244,7 +264,14 @@ function Invoke-KaanFluentUiButton {
             if ($sync.WPFAtlasModUsability -and $sync.WPFAtlasModUsability.IsChecked -eq $true) { $subs.Add('AtlasUsability') }
             $secWu = ($sync.WPFAtlasOptSecurityUpdates -and $sync.WPFAtlasOptSecurityUpdates.IsChecked -eq $true)
             $disVbs = ($sync.WPFAtlasOptDisableVbs -and $sync.WPFAtlasOptDisableVbs.IsChecked -eq $true)
-            $null = Invoke-KaanAtlasProfile -Submodules $subs.ToArray() -SecurityUpdatesOnly:$secWu -ConfirmDisableVbs:$disVbs -DryRun
+            Start-WinUtilJob -Name 'AtlasOS Profil Önizleme (DryRun)' -Parameters @{ Subs = $subs.ToArray(); SecWu = $secWu; DisVbs = $disVbs } -ScriptBlock {
+                param($Subs, $SecWu, $DisVbs)
+                $res = Invoke-KaanAtlasProfile -Submodules $Subs -SecurityUpdatesOnly:$SecWu -ConfirmDisableVbs:$DisVbs -DryRun
+                if ($null -ne $res -and $null -ne $res.PSObject.Properties['Success'] -and $res.Success -eq $false) {
+                    Write-KaanUiLog -Level 'ERROR' -Component 'AtlasProfile' -Message 'AtlasOS önizleme başarısız oldu.'
+                    throw 'AtlasOS önizleme başarısız oldu.'
+                }
+            }
             return $true
         }
         'WPFAtlasProfileApply' {
@@ -257,17 +284,33 @@ function Invoke-KaanFluentUiButton {
             $disVbs = ($sync.WPFAtlasOptDisableVbs -and $sync.WPFAtlasOptDisableVbs.IsChecked -eq $true)
             Start-WinUtilJob -Name 'AtlasOS Güvenli Profil' -Parameters @{ Subs = $subs.ToArray(); SecWu = $secWu; DisVbs = $disVbs; IsDry = $isDryRun } -ScriptBlock {
                 param($Subs, $SecWu, $DisVbs, $IsDry)
-                $null = Invoke-KaanAtlasProfile -Submodules $Subs -SecurityUpdatesOnly:$SecWu -ConfirmDisableVbs:$DisVbs -DryRun:$IsDry
+                $res = Invoke-KaanAtlasProfile -Submodules $Subs -SecurityUpdatesOnly:$SecWu -ConfirmDisableVbs:$DisVbs -DryRun:$IsDry
                 Update-KaanAtlasStatusBadges
+                if ($null -ne $res -and $null -ne $res.PSObject.Properties['Success'] -and $res.Success -eq $false) {
+                    Write-KaanUiLog -Level 'ERROR' -Component 'AtlasProfile' -Message 'AtlasOS güvenli profil uygulanamadı.'
+                    throw 'AtlasOS güvenli profil uygulanamadı.'
+                }
             }
             return $true
         }
         'WPFAtlasProfileUndo' {
+            $subs = [System.Collections.Generic.List[string]]::new()
+            if ($sync.WPFAtlasModPowerTimer -and $sync.WPFAtlasModPowerTimer.IsChecked -eq $true) { $subs.Add('AtlasPowerTimer') }
+            if ($sync.WPFAtlasModLatency -and $sync.WPFAtlasModLatency.IsChecked -eq $true) { $subs.Add('AtlasLatencyHardware') }
+            if ($sync.WPFAtlasModPrivacy -and $sync.WPFAtlasModPrivacy.IsChecked -eq $true) { $subs.Add('AtlasPrivacyTelemetry') }
+            if ($sync.WPFAtlasModUsability -and $sync.WPFAtlasModUsability.IsChecked -eq $true) { $subs.Add('AtlasUsability') }
+            if ($subs.Count -eq 0) {
+                $subs.AddRange([string[]]@('AtlasPowerTimer', 'AtlasLatencyHardware', 'AtlasPrivacyTelemetry', 'AtlasUsability'))
+            }
             $disVbs = ($sync.WPFAtlasOptDisableVbs -and $sync.WPFAtlasOptDisableVbs.IsChecked -eq $true)
-            Start-WinUtilJob -Name 'AtlasOS Profil Geri Alma' -Parameters @{ DisVbs = $disVbs; IsDry = $isDryRun } -ScriptBlock {
-                param($DisVbs, $IsDry)
-                $null = Invoke-KaanAtlasProfile -Undo -ConfirmDisableVbs:$DisVbs -DryRun:$IsDry
+            Start-WinUtilJob -Name 'AtlasOS Profil Geri Alma' -Parameters @{ Subs = $subs.ToArray(); DisVbs = $disVbs; IsDry = $isDryRun } -ScriptBlock {
+                param($Subs, $DisVbs, $IsDry)
+                $res = Invoke-KaanAtlasProfile -Submodules $Subs -Undo -ConfirmDisableVbs:$DisVbs -DryRun:$IsDry
                 Update-KaanAtlasStatusBadges
+                if ($null -ne $res -and $null -ne $res.PSObject.Properties['Success'] -and $res.Success -eq $false) {
+                    Write-KaanUiLog -Level 'ERROR' -Component 'AtlasProfile' -Message 'AtlasOS profil geri alma başarısız oldu.'
+                    throw 'AtlasOS profil geri alma başarısız oldu.'
+                }
             }
             return $true
         }
@@ -276,7 +319,8 @@ function Invoke-KaanFluentUiButton {
                 param($IsDry)
                 $res = Invoke-KaanAtlasManager -DryRun:$IsDry
                 if ($res -and -not $res.Success) {
-                    Write-KaanUiLog -Level 'WARN' -Component 'AtlasManager' -Message $res.Message
+                    Write-KaanUiLog -Level 'ERROR' -Component 'AtlasManager' -Message $res.Message
+                    throw $res.Message
                 }
             }
             return $true
