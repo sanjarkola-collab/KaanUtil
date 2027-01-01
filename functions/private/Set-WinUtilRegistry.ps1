@@ -37,8 +37,12 @@
             if ($target -and $target.Ok -and -not [string]::IsNullOrWhiteSpace($target.ResolvedPath)) {
                 $Path = $target.ResolvedPath
             }
+        } elseif ($Path -match '^HKEY_LOCAL_MACHINE\\') {
+            $Path = $Path -replace '^HKEY_LOCAL_MACHINE\\', 'HKLM:\'
         }
 
+        $null = $Type
+        $writeBody = {
         $hasPathWildcard = [System.Management.Automation.WildcardPattern]::ContainsWildcardCharacters([string]$Path)
         $pathArg = if ($hasPathWildcard) { @{ LiteralPath = $Path } } else { @{ Path = $Path } }
 
@@ -192,6 +196,15 @@
             if ($null -ne $verify -and $null -ne $verify.PSObject.Properties[$Name]) {
                 throw "Registry value $Path\$Name still exists after removal attempt."
             }
+        }
+        }
+        if (Get-Command -Name 'Invoke-KaanGuardedRegistryWrite' -ErrorAction SilentlyContinue) {
+            $guardRes = Invoke-KaanGuardedRegistryWrite -Path $Path -Name ([string]$Name) -Owner 'WinUtil' -Write $writeBody
+            if ($guardRes -eq $false) {
+                throw "Registry write lock could not be acquired for $Path\$Name."
+            }
+        } else {
+            & $writeBody
         }
     } catch {
         $errMsg = "Unable to set $Path\$Name to $Value`: $($_.Exception.Message)"

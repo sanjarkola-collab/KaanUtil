@@ -150,7 +150,24 @@ function Optimize-KaanCompiledFunctionSource {
         return $Text
     }
 
+    $stringKinds = @(
+        [System.Management.Automation.Language.TokenKind]::StringLiteral,
+        [System.Management.Automation.Language.TokenKind]::StringExpandable,
+        [System.Management.Automation.Language.TokenKind]::HereStringLiteral,
+        [System.Management.Automation.Language.TokenKind]::HereStringExpandable
+    )
     $sb = New-Object System.Text.StringBuilder($Text.Length)
+    $codeBuf = New-Object System.Text.StringBuilder
+    $flushCode = {
+        param([bool]$AtEof)
+        if ($codeBuf.Length -gt 0) {
+            $trailPattern = if ($AtEof) { '(?m)[ \t]+(?=\r?\n|$)' } else { '(?m)[ \t]+(?=\r?\n)' }
+            $seg = [regex]::Replace($codeBuf.ToString(), $trailPattern, '')
+            $seg = [regex]::Replace($seg, '(\r?\n){3,}', "$newline$newline")
+            [void]$sb.Append($seg)
+            $codeBuf.Length = 0
+        }
+    }
     $pos = 0
     foreach ($tok in $tokens) {
         if ($tok.Kind -eq [System.Management.Automation.Language.TokenKind]::Comment) {
@@ -159,18 +176,25 @@ function Optimize-KaanCompiledFunctionSource {
             $start = $tok.Extent.StartOffset
             $end = $tok.Extent.EndOffset
             if ($start -ge $pos) {
-                [void]$sb.Append($Text, $pos, $start - $pos)
+                [void]$codeBuf.Append($Text, $pos, $start - $pos)
+                $pos = $end
+            }
+        } elseif ($stringKinds -contains $tok.Kind) {
+            $start = $tok.Extent.StartOffset
+            $end = $tok.Extent.EndOffset
+            if ($start -ge $pos) {
+                [void]$codeBuf.Append($Text, $pos, $start - $pos)
+                & $flushCode $false
+                [void]$sb.Append($Text, $start, $end - $start)
                 $pos = $end
             }
         }
     }
     if ($pos -lt $Text.Length) {
-        [void]$sb.Append($Text, $pos, $Text.Length - $pos)
+        [void]$codeBuf.Append($Text, $pos, $Text.Length - $pos)
     }
-
-    $cleaned = [regex]::Replace($sb.ToString(), '(?m)[ \t]+(?=\r?\n|$)', '')
-    $cleaned = [regex]::Replace($cleaned, '(\r?\n){3,}', "$newline$newline")
-    return $cleaned
+    & $flushCode $true
+    return $sb.ToString()
 }
 
 function Assert-KaanJsonText {

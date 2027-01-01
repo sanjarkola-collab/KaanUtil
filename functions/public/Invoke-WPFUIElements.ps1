@@ -247,9 +247,22 @@
             $popupBorder.Child = $popupStack
             $bundlePopup.Child = $popupBorder
             $sync["WPFBundlesDropdownPopup"] = $bundlePopup
-            $bundleToggle.Add_Checked({ if ($sync.WPFBundlesDropdownPopup) { $sync.WPFBundlesDropdownPopup.IsOpen = $true } })
+            $bundlePopup.Tag = [DateTime]::MinValue
+            $bundlePopup.Add_Closed({
+                if ($sync.WPFBundlesDropdownPopup) { $sync.WPFBundlesDropdownPopup.Tag = [DateTime]::UtcNow }
+                if ($sync.WPFBundlesDropdownToggle) { $sync.WPFBundlesDropdownToggle.IsChecked = $false }
+            })
+            $bundleToggle.Add_Checked({
+                if ($sync.WPFBundlesDropdownPopup) {
+                    $closedAt = if ($sync.WPFBundlesDropdownPopup.Tag -is [DateTime]) { $sync.WPFBundlesDropdownPopup.Tag } else { [DateTime]::MinValue }
+                    if (([DateTime]::UtcNow - $closedAt).TotalMilliseconds -lt 200) {
+                        $this.IsChecked = $false
+                        return
+                    }
+                    $sync.WPFBundlesDropdownPopup.IsOpen = $true
+                }
+            })
             $bundleToggle.Add_Unchecked({ if ($sync.WPFBundlesDropdownPopup) { $sync.WPFBundlesDropdownPopup.IsOpen = $false } })
-            $bundlePopup.Add_Closed({ if ($sync.WPFBundlesDropdownToggle) { $sync.WPFBundlesDropdownToggle.IsChecked = $false } })
             $null = $row1.Children.Add($bundlePopup)
         }
 

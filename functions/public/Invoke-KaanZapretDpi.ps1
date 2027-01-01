@@ -308,9 +308,9 @@ function Resolve-KaanZapretArguments {
         $baseArgs = $baseArgs -replace '--filter-udp=443\b', "--filter-udp=443 --hostlist=$quoted"
     }
 
-    $tokens = @($baseArgs -split '\s+' | Where-Object { $_ -like '--*' })
+    $tokens = @([regex]::Matches($baseArgs, '(?:[^\s"]+|"[^"]*")+') | ForEach-Object { $_.Value } | Where-Object { $_ -like '--*' })
     foreach ($tok in $tokens) {
-        $optName = ($tok -split '=')[0]
+        $optName = ($tok -split '=', 2)[0]
         $valid = ($optName -eq '--new') -or
                  ($optName -eq '--hostlist') -or
                  ($optName -like '--wf-*') -or

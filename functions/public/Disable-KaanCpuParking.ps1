@@ -73,11 +73,12 @@
         $useSysProfileCpu -or [string]::Equals([string]$sysProfile.CPU.Name, $cpuName, [System.StringComparison]::OrdinalIgnoreCase)
     ))
 
+    $rxCI = [System.Text.RegularExpressions.RegexOptions]::IgnoreCase -bor [System.Text.RegularExpressions.RegexOptions]::CultureInvariant
     $isAmdX3dDualCcd = $false
     $isIntelHybrid = $false
-    $isNonHtEcore = ($cpuName -match '\bN(?:95|97|100|150|200|250|300|305)\b') -or ($profileMatchesCpu -and $sysProfile.CPU.IsNonHtHybrid -eq $true)
+    $isNonHtEcore = ([regex]::IsMatch($cpuName, '\bN(?:95|97|100|150|200|250|300|305)\b', $rxCI)) -or ($profileMatchesCpu -and $sysProfile.CPU.IsNonHtHybrid -eq $true)
 
-    if ($cpuName -match "AMD" -and ($cpuName -match "X3D|3D") -and $coreCount -gt 8) {
+    if ([regex]::IsMatch($cpuName, 'AMD', $rxCI) -and [regex]::IsMatch($cpuName, 'X3D|3D', $rxCI) -and $coreCount -gt 8) {
         # Ryzen 9 7900X3D / 7950X3D / 9900X3D / 9950X3D: 1 CCD V-Cache + 1 CCD Frequency
         # Tum cekirdekleri koru korune acmak cross-CCD cache bouncing ve latency yaratir.
         $isAmdX3dDualCcd = $true
@@ -85,12 +86,15 @@
     } elseif ($isNonHtEcore) {
         $isIntelHybrid = $false
         Write-KaanUiLog -Level "INFO" -Component "Power" -Message "Intel E-core / HT olmayan mimari ($cpuName) algilandi: HeteroPolicy/SchedPolicy atandi olmadan yalniz temel parklama ayarlari uygulanacak."
-    } elseif ($cpuName -match "Intel" -and ($cpuName -match "i[579]-(1[234]|2[0-9])[0-9]{3}|Ultra" -or ($coreCount -gt 0 -and $logicalCount -ne ($coreCount * 2) -and $logicalCount -gt $coreCount))) {
+    } elseif ([regex]::IsMatch($cpuName, 'Intel', $rxCI) -and (
+        ($coreCount -gt 0 -and $logicalCount -gt $coreCount -and $logicalCount -ne ($coreCount * 2)) -or
+        ($coreCount -le 0 -and [regex]::IsMatch($cpuName, 'i[3579]-(1[234]|2[0-9])[0-9]{3}|Core\s+Ultra', $rxCI))
+    )) {
         $isIntelHybrid = $true
         Write-KaanUiLog -Level "INFO" -Component "Power" -Message "Intel Hibrit Mimari (P/E-Core) algilandi: On plan uygulamalari icin P-Core onceliklendirmesi (HeteroPolicy 2) yapilandiriliyor."
     }
 
-    # ---------- 2. Guc plani yedegi hazirligi (Kural 1) ----------
+    # ---------- 2. Guc plani yedegi hazirligi (Kural 1 - tek birlestirilmis yol) ----------
     $backupDir = if (Get-Command -Name 'Get-KaanUnifiedBackupRoot' -ErrorAction SilentlyContinue) {
         Get-KaanUnifiedBackupRoot
     } elseif ($sync -and $sync.winutildir) {
@@ -102,17 +106,24 @@
     }
     $timestamp = Get-Date -Format "yyyyMMdd_HHmmss"
     $backupPow = Join-Path $backupDir "PowerScheme_$timestamp.pow"
+    $useTrustedPow = ($null -ne (Get-Command -Name 'Get-KaanTrustedBackupFile' -ErrorAction SilentlyContinue)) -and ($null -ne (Get-Command -Name 'Test-KaanTrustedStateFile' -ErrorAction SilentlyContinue))
+    $existingPow = if ($useTrustedPow) {
+        Get-KaanTrustedBackupFile -Filter 'PowerScheme_*.pow' -Component 'Power'
+    } else {
+        Get-KaanOriginalBackupFile -BackupDirectory $backupDir -Filter 'PowerScheme_*.pow'
+    }
+    $powExported = $false
 
     if ($isAmdX3dDualCcd) {
         # Yedekleme X3D Balanced gecisinden ONCE yapilir ki kullanicinin gercek orijinal plani korunsun
-        $prePowBackup = Get-KaanOriginalBackupFile -BackupDirectory $backupDir -Filter 'PowerScheme_*.pow'
-        if (-not $isDryRun -and -not $prePowBackup) {
+        if (-not $isDryRun -and -not $existingPow) {
             if (-not (Test-Path -LiteralPath $backupDir)) { New-Item -Path $backupDir -ItemType Directory -Force | Out-Null }
             $preExport = Invoke-KaanNativeTool -FilePath $powercfg -Arguments @('-export', $backupPow, 'SCHEME_CURRENT') -Component "Power" -What "powercfg -export (X3D oncesi guc plani yedegi)"
             if (-not $preExport.Success) {
                 Write-KaanUiLog -Level "ERROR" -Component "Power" -Message "Guc plani yedegi ALINAMADI (X3D oncesi). Islem IPTAL edildi."
                 return $false
             }
+            $powExported = $true
         }
         $balancedGuid = '381b4222-f694-41f0-9685-ff5bb260df2e'
         $activeSchemeRes = Invoke-KaanNativeTool -FilePath $powercfg -Arguments @('/getactivescheme') -Component "Power" -What "powercfg /getactivescheme"
@@ -171,18 +182,6 @@
 
 
     $settings = New-Object System.Collections.Generic.List[hashtable]
-    # ---------- 2. Guc plani yedegi hazirligi (Kural 1) ----------
-    $backupDir = if (Get-Command -Name 'Get-KaanUnifiedBackupRoot' -ErrorAction SilentlyContinue) {
-        Get-KaanUnifiedBackupRoot
-    } elseif ($sync -and $sync.winutildir) {
-        Join-Path $sync.winutildir "backups"
-    } elseif (-not [string]::IsNullOrWhiteSpace($env:LocalAppData)) {
-        Join-Path $env:LocalAppData "winutil\backups"
-    } else {
-        "$env:ProgramData\KaanToolbox\backups"
-    }
-    $timestamp = Get-Date -Format "yyyyMMdd_HHmmss"
-    $backupPow = Join-Path $backupDir "PowerScheme_$timestamp.pow"
 
     if ($isAmdX3dDualCcd) {
         $settings.Add(@{ Name = 'CPMINCORES  (min cekirdek %, sinif 0 / CCD0 V-Cache)'; Guid = '0cc5b647-c1df-4637-891a-dec35c318583'; Value = 100 })
@@ -197,7 +196,9 @@
     $settings.Add(@{ Name = 'CPMAXCORES  (maks cekirdek %, sinif 0)'; Guid = 'ea062031-0e34-4ff1-9b6d-eb1059334028'; Value = 100 })
     $settings.Add(@{ Name = 'CPMAXCORES1 (maks cekirdek %, sinif 1)'; Guid = 'ea062031-0e34-4ff1-9b6d-eb1059334029'; Value = 100 })
     $settings.Add(@{ Name = 'PERFEPP     (enerji/performans, sinif 0)'; Guid = '36687f9e-e3a5-4dbf-b1dc-15eb381c6863'; Value = 0 })
-    $settings.Add(@{ Name = 'PERFEPP1    (enerji/performans, sinif 1)'; Guid = '36687f9e-e3a5-4dbf-b1dc-15eb381c6864'; Value = 0 })
+    if (-not $isAmdX3dDualCcd) {
+        $settings.Add(@{ Name = 'PERFEPP1    (enerji/performans, sinif 1)'; Guid = '36687f9e-e3a5-4dbf-b1dc-15eb381c6864'; Value = 0 })
+    }
 
     # Core parking gecis gecikmesini en aza indiren zamanlama ayarlari
     $settings.Add(@{ Name = 'CPINCREASETIME (cekirdek parktan cikis kontrol suresi)'; Guid = '2ddd5a84-5a71-437e-912a-db0b8c788732'; Value = 1 })
@@ -228,19 +229,14 @@
     # DONMEZ, ama SUCCESS loglanir - sessiz bir NO-OP (olculdu).
     # Set-KaanPolicyBundle (Invoke-KaanWindowsPolish.ps1) ayni sozlesmeyi kayit
     # defteri demetleri icin zaten uyguluyordu; dosya yedekleri uygulamiyordu.
-    $useTrustedPow = ($null -ne (Get-Command -Name 'Get-KaanTrustedBackupFile' -ErrorAction SilentlyContinue)) -and ($null -ne (Get-Command -Name 'Test-KaanTrustedStateFile' -ErrorAction SilentlyContinue))
-    $existingPow = if ($useTrustedPow) {
-        Get-KaanTrustedBackupFile -Filter 'PowerScheme_*.pow' -Component 'Power'
-    } else {
-        Get-KaanOriginalBackupFile -BackupDirectory $backupDir -Filter 'PowerScheme_*.pow'
-    }
-
     if ($isDryRun) {
         if ($existingPow) {
             Write-KaanUiLog -Level "INFO" -Component "Power" -Message "[DryRun] Orijinal guc plani yedegi korunacak (yenisi ALINMAZ): $($existingPow.Name)"
         } else {
             Write-KaanUiLog -Level "INFO" -Component "Power" -Message "[DryRun] Guc plani yedeklenecek: $backupPow"
         }
+    } elseif ($powExported) {
+        Write-KaanUiLog -Level "INFO" -Component "Power" -Message "Guc plani yedegi X3D gecisinden once alindi: $(Split-Path -Leaf $backupPow)"
     } elseif ($existingPow) {
         Write-KaanUiLog -Level "INFO" -Component "Power" -Message "Orijinal guc plani yedegi korunuyor (yenisi ALINMADI): $($existingPow.Name)"
     } else {

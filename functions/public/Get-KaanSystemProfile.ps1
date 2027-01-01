@@ -111,18 +111,21 @@
     $is22H2Plus = ($isWin11 -and $buildNumber -ge 22621) -or ($isWin10 -and $buildNumber -ge 19045)
     $is24H2Plus = ($buildNumber -ge 26100)
 
+    $rxCI = [System.Text.RegularExpressions.RegexOptions]::IgnoreCase -bor [System.Text.RegularExpressions.RegexOptions]::CultureInvariant
+    $rxCIM = $rxCI -bor [System.Text.RegularExpressions.RegexOptions]::Multiline
+
     $editionCategory = 'Unknown'
     $editionCheck = if (-not [string]::IsNullOrWhiteSpace($editionId)) { $editionId.Trim() } else { $productName.Trim() }
     if (-not [string]::IsNullOrWhiteSpace($editionCheck)) {
-        if ($editionCheck -match '(?i)^(EnterpriseS|EnterpriseSN|IoTEnterpriseS|IoTEnterpriseSN)|LTSC|LTSB') {
+        if ([regex]::IsMatch($editionCheck, '^(EnterpriseS|EnterpriseSN|IoTEnterpriseS|IoTEnterpriseSN)|LTSC|LTSB', $rxCI)) {
             $editionCategory = 'LTSC'
-        } elseif ($editionCheck -match '(?i)^(Core|Home)|\bHome\b') {
+        } elseif ([regex]::IsMatch($editionCheck, '^(Core|Home)|\bHome\b', $rxCI)) {
             $editionCategory = 'Home'
-        } elseif ($editionCheck -match '(?i)^(ProfessionalEducation|Education|EducationN)|\bEducation\b') {
+        } elseif ([regex]::IsMatch($editionCheck, '^(ProfessionalEducation|Education|EducationN)|\bEducation\b', $rxCI)) {
             $editionCategory = 'Education'
-        } elseif ($editionCheck -match '(?i)^(Professional|Pro)|\bPro\b') {
+        } elseif ([regex]::IsMatch($editionCheck, '^(Professional|Pro)|\bPro\b', $rxCI)) {
             $editionCategory = 'Pro'
-        } elseif ($editionCheck -match '(?i)^(Enterprise|IoTEnterprise|Server)|\bEnterprise\b') {
+        } elseif ([regex]::IsMatch($editionCheck, '^(Enterprise|IoTEnterprise|Server)|\bEnterprise\b', $rxCI)) {
             $editionCategory = 'Enterprise'
         }
     }
@@ -210,34 +213,38 @@
     }
 
     $cpuHint = "$cpuManufacturer $cpuName"
-    if ($cpuHint -match '(?i)AuthenticAMD|\bAMD\b|Ryzen|EPYC|Threadripper|Athlon') {
+    if ([regex]::IsMatch($cpuHint, 'AuthenticAMD|\bAMD\b|Ryzen|EPYC|Threadripper|Athlon', $rxCI)) {
         $cpuVendor = 'AMD'
-    } elseif ($cpuHint -match '(?i)GenuineIntel|\bIntel\b|Core\(TM\)|Pentium|Celeron|Xeon') {
+    } elseif ([regex]::IsMatch($cpuHint, 'GenuineIntel|\bIntel\b|Core\(TM\)|Pentium|Celeron|Xeon', $rxCI)) {
         $cpuVendor = 'Intel'
-    } elseif ($cpuHint -match '(?i)Qualcomm|Snapdragon|\bQCOM\b|Oryon') {
+    } elseif ([regex]::IsMatch($cpuHint, 'Qualcomm|Snapdragon|\bQCOM\b|Oryon', $rxCI)) {
         $cpuVendor = 'Qualcomm'
     } elseif (-not [string]::IsNullOrWhiteSpace($regCpuVendorId)) {
-        if ($regCpuVendorId -match '(?i)AuthenticAMD') { $cpuVendor = 'AMD' }
-        elseif ($regCpuVendorId -match '(?i)GenuineIntel') { $cpuVendor = 'Intel' }
-        elseif ($regCpuVendorId -match '(?i)QCOM|Qualcomm') { $cpuVendor = 'Qualcomm' }
+        if ([regex]::IsMatch($regCpuVendorId, 'AuthenticAMD', $rxCI)) { $cpuVendor = 'AMD' }
+        elseif ([regex]::IsMatch($regCpuVendorId, 'GenuineIntel', $rxCI)) { $cpuVendor = 'Intel' }
+        elseif ([regex]::IsMatch($regCpuVendorId, 'QCOM|Qualcomm', $rxCI)) { $cpuVendor = 'Qualcomm' }
     }
 
     $isNonHtHybrid = $false
     $isIntelHybrid = $false
     if ($cpuVendor -eq 'Intel') {
-        $isNonHtAtom = ($cpuName -match '(?i)\bN(?:95|97|100|150|200|250|300|305)\b')
-        $isNonHtCoreUltra = ($cpuName -match '(?i)Core\s+Ultra' -and $cpuCores -gt 0 -and $cpuLogical -eq $cpuCores)
+        $isNonHtAtom = [regex]::IsMatch($cpuName, '\bN(?:95|97|100|150|200|250|300|305)\b', $rxCI)
+        $isNonHtCoreUltra = ([regex]::IsMatch($cpuName, 'Core\s+Ultra', $rxCI) -and $cpuCores -gt 0 -and $cpuLogical -eq $cpuCores)
         if ($isNonHtAtom -or $isNonHtCoreUltra) {
             $isNonHtHybrid = $true
         }
         $isAsymmetricThreads = ($cpuCores -gt 0 -and $cpuLogical -gt $cpuCores -and $cpuLogical -ne ($cpuCores * 2))
-        $isModernIntelHybridName = ($cpuName -match '(?i)i[3579]-(1[2-9]|2[0-9])[0-9]{3}|Core\s+Ultra')
-        if ($isNonHtHybrid -or $isAsymmetricThreads -or $isModernIntelHybridName) {
+        $isModernIntelHybridName = [regex]::IsMatch($cpuName, 'i[3579]-(1[2-9]|2[0-9])[0-9]{3}|Core\s+Ultra', $rxCI)
+        if ($cpuCores -gt 0 -and $cpuLogical -gt 0) {
+            if ($isNonHtHybrid -or $isAsymmetricThreads) {
+                $isIntelHybrid = $true
+            }
+        } elseif ($isNonHtHybrid -or $isModernIntelHybridName) {
             $isIntelHybrid = $true
         }
     }
 
-    $isAmdX3d = ($cpuVendor -eq 'AMD' -and $cpuName -match '(?i)X3D|3D\s*V-Cache')
+    $isAmdX3d = ($cpuVendor -eq 'AMD' -and [regex]::IsMatch($cpuName, 'X3D|3D\s*V-Cache', $rxCI))
     $isAmdX3dDualCcd = ($isAmdX3d -and $cpuCores -gt 8)
 
     $hasAmd3dVCacheDriver = $false
@@ -272,7 +279,7 @@
 
     # --- 3. GPU Probe ---
     $gpuItems = [System.Collections.Generic.List[object]]::new()
-    $virtualPattern = '(?i)Microsoft Basic|Remote Desktop|VMware|VirtualBox|Citrix|Parsec|Hyper-V|RDPDD'
+    $virtualPattern = 'Microsoft Basic|Remote Desktop|VMware|VirtualBox|Citrix|Parsec|Hyper-V|RDPDD'
     $displayClassPattern = '^\{4d36e968-e325-11ce-bfc1-08002be10318\}\\\d{4}$'
     $vendorRankMap = @{ 'NVIDIA' = 4; 'AMD' = 3; 'Qualcomm' = 2; 'Intel' = 1; 'Unknown' = 0 }
 
@@ -283,14 +290,14 @@
             $gName = if ($null -ne $g.PSObject.Properties['Name'] -and $g.Name) { ([string]$g.Name).Trim() } else { '' }
             $pnpId = if ($null -ne $g.PSObject.Properties['PNPDeviceID'] -and $g.PNPDeviceID) { ([string]$g.PNPDeviceID).Trim() } else { '' }
 
-            if ((-not [string]::IsNullOrWhiteSpace($gName) -and $gName -match $virtualPattern) -or
-                (-not [string]::IsNullOrWhiteSpace($pnpId) -and $pnpId -match '^(?i)(ROOT|SWD)\\')) {
+            if ((-not [string]::IsNullOrWhiteSpace($gName) -and [regex]::IsMatch($gName, $virtualPattern, $rxCI)) -or
+                (-not [string]::IsNullOrWhiteSpace($pnpId) -and [regex]::IsMatch($pnpId, '^(ROOT|SWD)\\', $rxCI))) {
                 continue
             }
 
             $pciVendorId = ''
             $gVendor = 'Unknown'
-            $venMatch = [regex]::Match($pnpId, '(?i)VEN_([0-9A-Fa-f]{4})')
+            $venMatch = [regex]::Match($pnpId, 'VEN_([0-9A-Fa-f]{4})', $rxCI)
             if ($venMatch.Success) {
                 $pciVendorId = $venMatch.Groups[1].Value.ToUpperInvariant()
                 switch ($pciVendorId) {
@@ -300,17 +307,17 @@
                     '8086' { $gVendor = 'Intel' }
                     '5143' { $gVendor = 'Qualcomm' }
                 }
-            } elseif ($pnpId -match '(?i)QCOM|VEN_QCOM' -or $gName -match '(?i)Qualcomm|Adreno') {
+            } elseif ([regex]::IsMatch($pnpId, 'QCOM|VEN_QCOM', $rxCI) -or [regex]::IsMatch($gName, 'Qualcomm|Adreno', $rxCI)) {
                 $pciVendorId = 'QCOM'
                 $gVendor = 'Qualcomm'
             }
 
             if ($gVendor -eq 'Unknown') {
                 $compatText = "$gName $(if ($null -ne $g.PSObject.Properties['AdapterCompatibility']) { $g.AdapterCompatibility })"
-                if ($compatText -match '(?i)\bNVIDIA\b|GeForce|RTX|GTX|Quadro') { $gVendor = 'NVIDIA' }
-                elseif ($compatText -match '(?i)\bAMD\b|\bATI\b|Radeon') { $gVendor = 'AMD' }
-                elseif ($compatText -match '(?i)\bIntel\b|Arc|UHD|Iris') { $gVendor = 'Intel' }
-                elseif ($compatText -match '(?i)Qualcomm|Adreno') { $gVendor = 'Qualcomm' }
+                if ([regex]::IsMatch($compatText, '\bNVIDIA\b|GeForce|RTX|GTX|Quadro', $rxCI)) { $gVendor = 'NVIDIA' }
+                elseif ([regex]::IsMatch($compatText, '\bAMD\b|\bATI\b|Radeon', $rxCI)) { $gVendor = 'AMD' }
+                elseif ([regex]::IsMatch($compatText, '\bIntel\b|Arc|UHD|Iris', $rxCI)) { $gVendor = 'Intel' }
+                elseif ([regex]::IsMatch($compatText, 'Qualcomm|Adreno', $rxCI)) { $gVendor = 'Qualcomm' }
             }
 
             $displayClassKeyPath = $null
@@ -320,7 +327,7 @@
                     $enumProps = Get-ItemProperty -LiteralPath $enumPath -Name 'Driver' -ErrorAction SilentlyContinue
                     if ($null -ne $enumProps -and $null -ne $enumProps.PSObject.Properties['Driver']) {
                         $driverVal = ([string]$enumProps.Driver).Trim()
-                        if ($driverVal -match "(?i)$displayClassPattern") {
+                        if ([regex]::IsMatch($driverVal, $displayClassPattern, $rxCI)) {
                             $displayClassKeyPath = "HKLM:\SYSTEM\CurrentControlSet\Control\Class\$driverVal"
                         }
                     }
@@ -360,10 +367,10 @@
             $isDiscrete = switch ($gVendor) {
                 'NVIDIA' { $true }
                 'AMD' {
-                    if ($gName -match '(?i)^AMD Radeon(\(TM\))? Graphics$' -and $dedicatedVram -gt 0 -and $dedicatedVram -lt 2147483648) { $false }
+                    if ([regex]::IsMatch($gName, '^AMD Radeon(\(TM\))? Graphics$', $rxCI) -and $dedicatedVram -gt 0 -and $dedicatedVram -lt 2147483648) { $false }
                     else { $true }
                 }
-                'Intel' { ($gName -match '(?i)\bArc\b') }
+                'Intel' { [regex]::IsMatch($gName, '\bArc\b', $rxCI) }
                 'Qualcomm' { $false }
                 default { $false }
             }
@@ -411,7 +418,7 @@
     $deviceKind = 'Unknown'
     $oemVendor = 'Unknown'
     $laptopChassis = @(8, 9, 10, 11, 14, 30, 31, 32)
-    $desktopChassis = @(1, 2, 3, 4, 5, 6, 7, 12, 13, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 33, 34, 35, 36)
+    $desktopChassis = @(3, 4, 5, 6, 7, 12, 13, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 33, 34, 35, 36)
 
     try {
         $enclosure = & $queryCim -ClassName 'Win32_SystemEnclosure' | Select-Object -First 1
@@ -423,7 +430,12 @@
     }
 
     try {
-        $batteries = @(& $queryCim -ClassName 'Win32_Battery' | Where-Object { $null -ne $_ })
+        $batteries = @(& $queryCim -ClassName 'Win32_Battery' | Where-Object {
+            if ($null -eq $_) { return $false }
+            $bName = if ($null -ne $_.PSObject.Properties['Name']) { [string]$_.Name } else { '' }
+            $bDesc = if ($null -ne $_.PSObject.Properties['Description']) { [string]$_.Description } else { '' }
+            return (-not [regex]::IsMatch("$bName $bDesc", '\bUPS\b|Uninterruptible|Back-UPS|Smart-UPS', $rxCI))
+        })
         if ($batteries.Count -gt 0) {
             $hasBattery = $true
         }
@@ -431,24 +443,21 @@
         $hasBattery = $false
     }
 
-    if ($hasBattery) {
-        $deviceKind = 'Laptop'
-    } else {
-        $matchedLaptop = $false
-        $matchedDesktop = $false
-        foreach ($ct in $chassisTypes) {
-            if ($laptopChassis -contains $ct) { $matchedLaptop = $true; break }
-            if ($desktopChassis -contains $ct) { $matchedDesktop = $true }
-        }
-        if ($matchedLaptop) { $deviceKind = 'Laptop' }
-        elseif ($matchedDesktop) { $deviceKind = 'Desktop' }
+    $matchedLaptop = $false
+    $matchedDesktop = $false
+    foreach ($ct in $chassisTypes) {
+        if ($laptopChassis -contains $ct) { $matchedLaptop = $true; break }
+        if ($desktopChassis -contains $ct) { $matchedDesktop = $true }
     }
+    if ($matchedLaptop) { $deviceKind = 'Laptop' }
+    elseif ($matchedDesktop) { $deviceKind = 'Desktop' }
+    elseif ($hasBattery) { $deviceKind = 'Laptop' }
 
-    $genericOemPattern = '(?i)^(System manufacturer|To Be Filled By O\.?E\.?M\.?|Default string|Not Specified|Unknown)$'
+    $genericOemPattern = '^(System manufacturer|To Be Filled By O\.?E\.?M\.?|Default string|Not Specified|Unknown)$'
     try {
         if ($null -ne $computerSystem -and $null -ne $computerSystem.PSObject.Properties['Manufacturer']) {
             $csMfg = ([string]$computerSystem.Manufacturer).Trim()
-            if (-not [string]::IsNullOrWhiteSpace($csMfg) -and $csMfg -notmatch $genericOemPattern) {
+            if (-not [string]::IsNullOrWhiteSpace($csMfg) -and -not [regex]::IsMatch($csMfg, $genericOemPattern, $rxCI)) {
                 $oemVendor = $csMfg
             }
         }
@@ -456,7 +465,7 @@
             $baseBoard = & $queryCim -ClassName 'Win32_BaseBoard' | Select-Object -First 1
             if ($null -ne $baseBoard -and $null -ne $baseBoard.PSObject.Properties['Manufacturer']) {
                 $bbMfg = ([string]$baseBoard.Manufacturer).Trim()
-                if (-not [string]::IsNullOrWhiteSpace($bbMfg) -and $bbMfg -notmatch $genericOemPattern) {
+                if (-not [string]::IsNullOrWhiteSpace($bbMfg) -and -not [regex]::IsMatch($bbMfg, $genericOemPattern, $rxCI)) {
                     $oemVendor = $bbMfg
                 }
             }
@@ -471,10 +480,10 @@
         $powerOut = @(powercfg /a 2>$null)
         $powerText = ($powerOut -join "`n")
         if (-not [string]::IsNullOrWhiteSpace($powerText)) {
-            $availSection = ($powerText -split '(?im)^.*(?:not available|kullan.{1,2}lam.{1,2}yor|kullanilamiyor).*$')[0]
+            $availSection = ([regex]::Split($powerText, '^.*(?:not available|kullan.{1,2}lam.{1,2}yor|kullanilamiyor).*$', $rxCIM))[0]
             if (-not [string]::IsNullOrWhiteSpace($availSection)) {
-                $supportsS3 = [bool]($availSection -match '(?im)\bS3\b')
-                $supportsS0 = [bool]($availSection -match '(?im)\bS0\b|Modern\s*Standby|Low Power Idle|D.{1,2}.{1,2}k G.{1,2} Bo.{1,2}ta|Dusuk Guc Bosta')
+                $supportsS3 = [regex]::IsMatch($availSection, '\bS3\b', $rxCIM)
+                $supportsS0 = [regex]::IsMatch($availSection, '\bS0\b|Modern\s*Standby|Low Power Idle|D.{1,2}.{1,2}k G.{1,2} Bo.{1,2}ta|Dusuk Guc Bosta', $rxCIM)
             } else {
                 $supportsS3 = $false
                 $supportsS0 = $false
@@ -576,8 +585,8 @@
                 $mType = [string]$wd.MediaType
                 $sizeVal = if ($null -ne $wd.PSObject.Properties['Size'] -and $null -ne $wd.Size) { [math]::Round(([int64]$wd.Size) / 1GB, 2) } else { 0 }
 
-                $busLabel = if ($model -match '(?i)NVMe' -or $iface -match '(?i)NVMe') { 'NVMe' } else { $iface }
-                $mediaLabel = if ($busLabel -eq 'NVMe' -or $model -match '(?i)SSD') { 'SSD' } elseif ($mType -match '(?i)Fixed hard disk') { 'Unknown' } else { 'Unknown' }
+                $busLabel = if ([regex]::IsMatch($model, 'NVMe', $rxCI) -or [regex]::IsMatch($iface, 'NVMe', $rxCI)) { 'NVMe' } else { $iface }
+                $mediaLabel = if ($busLabel -eq 'NVMe' -or [regex]::IsMatch($model, 'SSD', $rxCI)) { 'SSD' } elseif ([regex]::IsMatch($mType, 'Fixed hard disk', $rxCI)) { 'Unknown' } else { 'Unknown' }
 
                 if ($busLabel -eq 'NVMe') {
                     $hasNvme = $true

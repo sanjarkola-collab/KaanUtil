@@ -44,12 +44,20 @@
             if (($PSVersionTable.PSVersion.Major -lt 7) -and ($StartupType -eq "Automatic")) {
                 $svcRegPath = "HKLM:\SYSTEM\CurrentControlSet\Services\$Name"
                 if (Test-Path -LiteralPath $svcRegPath) {
-                    Set-ItemProperty -LiteralPath $svcRegPath -Name "DelayedAutoStart" -Type DWord -Value 0 -Force -ErrorAction SilentlyContinue
+                    try {
+                        Set-ItemProperty -LiteralPath $svcRegPath -Name "DelayedAutoStart" -Type DWord -Value 0 -Force -ErrorAction Stop
+                    } catch {
+                        Write-KaanUiLog -Level "WARN" -Component "Service" -Message "DelayedAutoStart sifirlanamadi ($Name): $($_.Exception.Message)"
+                    }
                 }
             }
         }
         if ($StartupType -eq "Disabled" -and $svc.Status -eq "Running") {
-            Stop-Service -Name $Name -Force -ErrorAction SilentlyContinue
+            try {
+                Stop-Service -Name $Name -Force -ErrorAction Stop
+            } catch {
+                Write-KaanUiLog -Level "WARN" -Component "Service" -Message "Servis devre disi birakildi ancak durdurulamadi ($Name): $($_.Exception.Message)"
+            }
         }
 
         Write-KaanUiLog -Level "SUCCESS" -Component "Service" -Message "Servis yapılandırıldı: $Name -> $StartupType"

@@ -85,7 +85,21 @@
                 New-Item -Path $Path -Force -ErrorAction Stop | Out-Null
             }
 
-            Set-ItemProperty -LiteralPath $Path -Name $Name -Type $Type -Value $Value -Force -ErrorAction Stop | Out-Null
+            $writeValue = $Value
+            if ($Type -eq 'DWord' -and $null -ne $Value) {
+                $u32 = [uint32]0
+                $dwParsed = [int64]0
+                if ($Value -is [string] -and $Value.Trim().StartsWith('0x', [System.StringComparison]::OrdinalIgnoreCase)) {
+                    if ([uint32]::TryParse($Value.Trim().Substring(2), [System.Globalization.NumberStyles]::HexNumber, [System.Globalization.CultureInfo]::InvariantCulture, [ref]$u32)) {
+                        $writeValue = [System.BitConverter]::ToInt32([System.BitConverter]::GetBytes($u32), 0)
+                    }
+                } elseif (($Value -is [int64] -or $Value -is [uint32] -or $Value -is [uint64] -or $Value -is [decimal]) -and [int64]$Value -gt [int32]::MaxValue -and [int64]$Value -le [uint32]::MaxValue) {
+                    $writeValue = [System.BitConverter]::ToInt32([System.BitConverter]::GetBytes([uint32]$Value), 0)
+                } elseif ($Value -is [string] -and [int64]::TryParse($Value.Trim(), [System.Globalization.NumberStyles]::Integer, [System.Globalization.CultureInfo]::InvariantCulture, [ref]$dwParsed) -and $dwParsed -gt [int32]::MaxValue -and $dwParsed -le [uint32]::MaxValue) {
+                    $writeValue = [System.BitConverter]::ToInt32([System.BitConverter]::GetBytes([uint32]$dwParsed), 0)
+                }
+            }
+            Set-ItemProperty -LiteralPath $Path -Name $Name -Type $Type -Value $writeValue -Force -ErrorAction Stop | Out-Null
             if ($uiLogCmd) {
                 & $uiLogCmd -Level "SUCCESS" -Component "Registry" -Message "Registry ayarlandı: $Path\$Name = $Value"
             }
