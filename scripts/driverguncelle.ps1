@@ -197,21 +197,23 @@ function Invoke-KaanDriverPnpUtil {
             continue
         }
 
-        # 2. Mevcut HardwareID / CompatibleID eslesmesi
-        if ($presentHwIds.Count -gt 0) {
-            $infText = ''
-            try { $infText = [System.IO.File]::ReadAllText($inf.FullName) } catch { $infText = '' }
-            $matchesHw = $false
-            foreach ($id in $presentHwIds) {
-                if ($id.Length -ge 8 -and $infText.IndexOf($id, [System.StringComparison]::OrdinalIgnoreCase) -ge 0) {
-                    $matchesHw = $true
-                    break
-                }
+        # 2. Mevcut HardwareID / CompatibleID eslesmesi (fail-closed)
+        if ($presentHwIds.Count -eq 0) {
+            Write-Host ("  [Atlandi] {0}: donanim kimlikleri alinamadi; guvenlik geregi kurulmadi." -f $inf.Name) -ForegroundColor Yellow
+            continue
+        }
+        $infText = ''
+        try { $infText = [System.IO.File]::ReadAllText($inf.FullName) } catch { $infText = '' }
+        $matchesHw = $false
+        foreach ($id in $presentHwIds) {
+            if ($id.Length -ge 8 -and $infText.IndexOf($id, [System.StringComparison]::OrdinalIgnoreCase) -ge 0) {
+                $matchesHw = $true
+                break
             }
-            if (-not $matchesHw) {
-                Write-Host ("  [Atlandi] {0}: bu bilgisayardaki takili bir aygitla eslesmedi." -f $inf.Name) -ForegroundColor DarkGray
-                continue
-            }
+        }
+        if (-not $matchesHw) {
+            Write-Host ("  [Atlandi] {0}: bu bilgisayardaki takili bir aygitla eslesmedi." -f $inf.Name) -ForegroundColor DarkGray
+            continue
         }
 
         $verifiedInfs.Add($inf)
@@ -287,7 +289,7 @@ function driverguncelle {
     $scriptFile = $MyInvocation.MyCommand.ScriptBlock.File
     $root = Get-KaanDriverRoot -ScriptFile $scriptFile
     if ([string]::IsNullOrWhiteSpace($DriversPath)) { $DriversPath = Join-Path $root 'Drivers' }
-    $DriversPath = $DriversPath.TrimEnd('\')
+    if ($DriversPath -cnotmatch '^[A-Za-z]:\\$') { $DriversPath = $DriversPath.TrimEnd('\') }
     $driverManager = Join-Path $root 'tools\DriverManager.ps1'
     $localAppData = if (-not [string]::IsNullOrWhiteSpace($env:LOCALAPPDATA)) { $env:LOCALAPPDATA } else { [Environment]::GetFolderPath('LocalApplicationData') }
     $localStateFile = Join-Path $localAppData 'KaanUtil\DriverManager\State\DriverManager-state.json'

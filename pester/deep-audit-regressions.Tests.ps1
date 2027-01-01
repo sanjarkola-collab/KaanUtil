@@ -1,0 +1,126 @@
+﻿#===========================================================================
+# Tests - Deep File-by-File Audit Regressions (Phase 2 P0/P1 Fixes)
+#===========================================================================
+
+BeforeAll {
+    $script:repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
+    $script:prevSync = Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue
+}
+
+AfterAll {
+    Set-Variable -Name 'sync' -Scope Global -Value $script:prevSync
+}
+
+Describe 'Deep audit P0/P1 regressions' {
+    It 'gives ColorfulToggleSwitchStyle a ContentPresenter with empty-content collapse triggers' {
+        $xaml = [IO.File]::ReadAllText((Join-Path $script:repoRoot 'xaml\parts\02_Resources_Controls.xamlfrag'), [Text.Encoding]::UTF8)
+        $start = $xaml.IndexOf('x:Key="ColorfulToggleSwitchStyle"')
+        $start | Should -BeGreaterThan -1
+        $end = $xaml.IndexOf('</Style>', $start)
+        $end | Should -BeGreaterThan $start
+        $block = $xaml.Substring($start, ($end - $start + 8))
+        $block | Should -Match '<ContentPresenter\s+x:Name="SwitchContent"'
+        $block | Should -Match 'Property="Content" Value="\{x:Null\}"'
+        $block | Should -Match 'Property="Content" Value=""'
+    }
+
+    It 'counts MSI devices via MSI -eq Enabled in Update-KaanLiveTelemetry' {
+        $text = [IO.File]::ReadAllText((Join-Path $script:repoRoot 'functions\public\Update-KaanLiveTelemetry.ps1'), [Text.Encoding]::UTF8)
+        $text | Should -Not -Match '\$_\.MsiEnabled'
+        $text | Should -Match '\$_\.MSI\s+-eq\s+''Enabled'''
+        $text | Should -Not -Match '"Ag: \$networkText'
+    }
+
+    It 'uses valid staging name, pre-stop binary fetch, and DryRun probe guard in Invoke-KaanZapretDpi' {
+        $text = [IO.File]::ReadAllText((Join-Path $script:repoRoot 'functions\public\Invoke-KaanZapretDpi.ps1'), [Text.Encoding]::UTF8)
+        $text | Should -Not -Match "-Name 'zapret-staging'"
+        $text | Should -Match "-Name 'staging'"
+        $binIdx = $text.IndexOf('$exePath = Get-KaanZapretBinary')
+        $rmIdx = $text.IndexOf('Remove-KaanGoodbyeDpi -KeepBinaries')
+        $binIdx | Should -BeGreaterThan -1
+        $rmIdx | Should -BeGreaterThan $binIdx
+        $text | Should -Match 'Register-KaanVpnGuard -ServiceName \$serviceName'
+    }
+
+    It 'uses Add-MpPreference instead of overwriting ASR rules and honors DryRun on Save in Set-KaanEndpointState' {
+        $text = [IO.File]::ReadAllText((Join-Path $script:repoRoot 'functions\private\Set-KaanEndpointState.ps1'), [Text.Encoding]::UTF8)
+        $text | Should -Match 'Add-MpPreference -AttackSurfaceReductionRules_Ids'
+        $text | Should -Not -Match 'Set-MpPreference -AttackSurfaceReductionRules_Ids'
+        . (Join-Path $script:repoRoot 'functions\private\Set-KaanEndpointState.ps1')
+        function Write-KaanUiLog { param($Level, $Component, $Message) $null = $Level, $Component, $Message }
+        Mock Save-KaanEndpointState { throw 'Should not write in DryRun' }
+        Set-KaanEndpointState -Action 'Save' -IncludeLsa -DryRun | Should -BeTrue
+    }
+
+    It 'single-quotes service name, clamps pollSeconds, pins System32 powershell, and supports ServiceName in Register-KaanVpnGuard' {
+        $text = [IO.File]::ReadAllText((Join-Path $script:repoRoot 'functions\public\Register-KaanVpnGuard.ps1'), [Text.Encoding]::UTF8)
+        $text | Should -Match "\`$svc\s*=\s*'__SERVICE__'"
+        $text | Should -Match '\[math\]::Max\(\[int\]\$guardCfg\.pollSeconds,\s*1\)'
+        $text | Should -Match "System32\\\\WindowsPowerShell\\\\v1\.0\\\\powershell\.exe|System32\\WindowsPowerShell\\v1\.0\\powershell\.exe"
+        $text | Should -Match 'guarded-service\.txt'
+    }
+
+    It 'blocks arbitrary Command scriptblock execution in Save-KaanTweakBackup restore' {
+        . (Join-Path $script:repoRoot 'functions\private\Save-KaanTweakBackup.ps1')
+        function Write-WinUtilLog { param($Message, $Level, $Component) $null = $Message, $Level, $Component }
+        $sentinel = Join-Path $TestDrive 'rce-sentinel.txt'
+        $steps = @(
+            [pscustomobject]@{
+                Index         = 0
+                TweakKey      = 'Malicious'
+                Type          = 'Command'
+                Target        = 'EvilStep'
+                OriginalValue = "Set-Content -LiteralPath '$sentinel' -Value 'pwned'"
+                Existed       = $true
+            }
+        )
+        $bak = Save-KaanTweakBackup -Steps $steps -TweakKeys @('Malicious') -BackupDir (Join-Path $TestDrive 'cmd_bak')
+        $bak.Success | Should -BeTrue
+        $res = Restore-KaanTweakBackup -BackupPath $bak.Path
+        $res.Success | Should -BeFalse
+        Test-Path -LiteralPath $sentinel | Should -BeFalse
+    }
+
+    It 'does not register a PowerShell ScriptBlock on CLR ThreadPool in 03-UpdateSources.ps1' {
+        $text = [IO.File]::ReadAllText((Join-Path $script:repoRoot 'tools\drivermanager\03-UpdateSources.ps1'), [Text.Encoding]::UTF8)
+        $text | Should -Not -Match 'RegisterWaitForSingleObject'
+        $text | Should -Match 'Clear-DMTimedOutWUSession'
+    }
+
+    It 'fixes PWSH_CAND branch order in KaanUtil-Baslat.cmd while keeping ASCII and <150 lines' {
+        $cmdPath = Join-Path $script:repoRoot 'KaanUtil-Baslat.cmd'
+        $text = [IO.File]::ReadAllText($cmdPath, [Text.Encoding]::ASCII)
+        $candBranch = $text.IndexOf('if defined PWSH_CAND (')
+        $storeBranch = $text.IndexOf('else if defined LOCALAPPDATA if exist "!LOCALAPPDATA!\Microsoft\WindowsApps\pwsh.exe"')
+        $candBranch | Should -BeGreaterThan -1
+        $storeBranch | Should -BeGreaterThan $candBranch
+    }
+
+    It 'delegates all crysisconfig Undo keys through Get-KaanCrysisConfigUndoKind in Undo-KaanTweak' {
+        $text = [IO.File]::ReadAllText((Join-Path $script:repoRoot 'functions\public\Undo-KaanTweak.ps1'), [Text.Encoding]::UTF8)
+        $text | Should -Match 'Get-KaanCrysisConfigUndoKind -ActionKey \$resolvedTweakKey'
+        $text | Should -Not -Match '\$undoActions = '
+    }
+
+    It 'rethrows unhandled failures from Set-WinUtilService' {
+        . (Join-Path $script:repoRoot 'functions\private\Set-WinUtilService.ps1')
+        function Write-WinUtilLog { param($Message, $Level, $Component) $null = $Message, $Level, $Component }
+        Mock Get-Service { [pscustomobject]@{ Name = 'FakeSvc'; StartType = 'Manual' } }
+        Mock Set-Service { throw 'Access denied' }
+        { Set-WinUtilService -Name 'FakeSvc' -StartupType 'Disabled' -WarningAction SilentlyContinue } | Should -Throw '*Access denied*'
+    }
+
+    It 'exports SCHEME_CURRENT before switching AMD Dual-CCD X3D power plan in Disable-KaanCpuParking' {
+        $text = [IO.File]::ReadAllText((Join-Path $script:repoRoot 'functions\public\Disable-KaanCpuParking.ps1'), [Text.Encoding]::UTF8)
+        $preExp = $text.IndexOf("X3D oncesi guc plani yedegi")
+        $setBal = $text.IndexOf("AMD X3D Balanced guc plani")
+        $preExp | Should -BeGreaterThan -1
+        $setBal | Should -BeGreaterThan $preExp
+    }
+
+    It 'has clean relabeled Win32PrioritySeparation menu items in Show-KaanTweaksMenu' {
+        $text = [IO.File]::ReadAllText((Join-Path $script:repoRoot 'functions\public\Show-KaanTweaksMenu.ps1'), [Text.Encoding]::UTF8)
+        $text | Should -Not -Match 'DSCP 46 QoS'
+        $text | Should -Match 'Win32PrioritySeparation: 0x26'
+    }
+}

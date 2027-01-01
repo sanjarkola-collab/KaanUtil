@@ -16,7 +16,8 @@
         [switch]$DryRun
     )
 
-    if ($DryRun) {
+    $isDryRun = [bool]$DryRun -or ($null -ne (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue) -and ((Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue) -is [System.Collections.IDictionary]) -and (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue)['DryRun'] -eq $true)
+    if ($isDryRun) {
         Write-KaanUiLog -Level "INFO" -Component "NetworkTest" -Message "[DryRun] Ping, jitter ve indirme hizi olculecek."
         return [pscustomobject]@{ Mode = "DryRun"; PingMs = $null; JitterMs = $null; DownloadMbps = $null }
     }
@@ -93,7 +94,8 @@ function Test-KaanCensorshipPath {
         [switch]$DryRun
     )
 
-    if ($DryRun) {
+    $isDryRun = [bool]$DryRun -or ($null -ne (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue) -and ((Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue) -is [System.Collections.IDictionary]) -and (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue)['DryRun'] -eq $true)
+    if ($isDryRun) {
         Write-KaanUiLog -Level "INFO" -Component "CensorshipTest" -Message "[DryRun] DNS ve HTTPS erisim testi calistirilacak."
         return @()
     }
@@ -212,7 +214,7 @@ function Invoke-KaanCrysisConfigAction {
     if (-not $Undo -and $ActionKey -eq "WPFTweaksRestorePoint") {
         Write-KaanUiLog -Level "INFO" -Component "CrysisConfig" -Message "Islem baslatildi: $ActionKey"
         $rpResult = Invoke-KaanRestorePoint -Description "KaanUtil_GeriYukleme_Noktasi" -DryRun:$isDryRun
-        $isSuccess = ($null -ne $rpResult -and ($rpResult -eq $true -or $rpResult.Success -eq $true))
+        $isSuccess = ($null -ne $rpResult -and ($rpResult -eq $true -or ($null -ne $rpResult.PSObject.Properties['Success'] -and $rpResult.Success -eq $true)))
         if ($hasForm -and -not $isDryRun) {
             if ($isSuccess) {
                 Show-WinUtilMessage -Message "Sistem Geri Yukleme Noktasi basariyla olusturuldu!`r`nNokta Adi: KaanUtil_GeriYukleme_Noktasi" -Title "Sistem Geri Yukleme" -Button "OK" -Icon "Information"
@@ -237,7 +239,8 @@ function Invoke-KaanCrysisConfigAction {
             return $false
         }
         $psExe = (Get-Process -Id $PID).Path
-        Start-Process -FilePath $psExe -ArgumentList @('-NoLogo', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $dmPath) -Verb RunAs | Out-Null
+        $quotedDmPath = '"{0}"' -f $dmPath
+        Start-Process -FilePath $psExe -ArgumentList @('-NoLogo', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $quotedDmPath) -Verb RunAs | Out-Null
         return $true
     }
 
@@ -298,7 +301,12 @@ function Invoke-KaanCrysisConfigAction {
         }
         Write-KaanUiLog -Level "INFO" -Component "CrysisConfig" -Message "Geri alma baslatildi: $ActionKey ($undoKind)"
         $undoResult = switch ($undoKind) {
-            "StopDpi" { Unregister-KaanVpnGuard -DryRun:$isDryRun | Out-Null; Remove-KaanGoodbyeDpi -DryRun:$isDryRun }
+            "StopDpi" {
+                Unregister-KaanVpnGuard -DryRun:$isDryRun | Out-Null
+                $gdpOff = Remove-KaanGoodbyeDpi -DryRun:$isDryRun
+                $zapOff = if (Get-Command -Name 'Remove-KaanZapretDpi' -ErrorAction SilentlyContinue) { Remove-KaanZapretDpi -KeepBinaries -DryRun:$isDryRun } else { $true }
+                ($gdpOff -eq $true -and $zapOff -eq $true)
+            }
             "RestoreDnsState" { Restore-KaanDnsState -DryRun:$isDryRun }
             "ResetDnsDhcp" { Reset-KaanDnsDhcp -DryRun:$isDryRun }
             "RestoreDnsStateOrDhcp" {
@@ -455,9 +463,14 @@ function Invoke-KaanCrysisConfigAction {
             Unregister-KaanVpnGuard -DryRun:$isDryRun | Out-Null
             $gdpRemoved = Remove-KaanGoodbyeDpi -DryRun:$isDryRun
             $zapRemoved = if (Get-Command -Name 'Remove-KaanZapretDpi' -ErrorAction SilentlyContinue) { Remove-KaanZapretDpi -KeepBinaries -DryRun:$isDryRun } else { $true }
-            if ($hasForm -and -not $isDryRun -and (Get-Command -Name 'Update-KaanCrysisStatusBadges' -ErrorAction SilentlyContinue) -and (Get-Command -Name 'Invoke-WPFUIThread' -ErrorAction SilentlyContinue)) {
+            if ($hasForm -and -not $isDryRun -and (Get-Command -Name 'Invoke-WPFUIThread' -ErrorAction SilentlyContinue)) {
                 Invoke-WPFUIThread -Async -ScriptBlock {
-                    Update-KaanCrysisStatusBadges -TabName "KaanConfig"
+                    if (Get-Command -Name 'Update-KaanCrysisStatusBadges' -ErrorAction SilentlyContinue) {
+                        Update-KaanCrysisStatusBadges -TabName "KaanConfig"
+                    }
+                    if (Get-Command -Name 'Update-KaanNetworkCardBadges' -ErrorAction SilentlyContinue) {
+                        Update-KaanNetworkCardBadges
+                    }
                 }
             }
             ($gdpRemoved -eq $true -and $zapRemoved -eq $true)

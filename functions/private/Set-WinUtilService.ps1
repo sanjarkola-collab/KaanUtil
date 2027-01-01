@@ -74,6 +74,8 @@
             Write-Warning "Unable to set $Name due to unhandled exception."
             Write-Warning $_.Exception.Message
             Write-WinUtilLog -Level "ERROR" -Component "Service" -Message "Unable to set service $Name to $StartupType`: $($_.Exception.Message)"
+            $_.Exception.Data["WinUtilErrorReported"] = $true
+            throw
         }
     }
 

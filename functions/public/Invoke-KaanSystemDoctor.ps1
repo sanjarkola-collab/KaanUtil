@@ -140,19 +140,21 @@
         if ($ResetNetworkStack -and $isDryRun) {
             Write-KaanUiLog -Level "INFO" -Component "SystemDoctor" -Message "[DryRun] Winsock, IP yigini ve DNS onbellegi sifirlanacak."
         } elseif ($ResetNetworkStack) {
-            netsh winsock reset | Out-Null
+            $netshExe = Join-Path $env:SystemRoot 'System32\netsh.exe'
+            $arpExe = Join-Path $env:SystemRoot 'System32\arp.exe'
+            & $netshExe winsock reset | Out-Null
             $winsockExit = $LASTEXITCODE
-            netsh int ip reset | Out-Null
+            & $netshExe int ip reset | Out-Null
             $ipExit = $LASTEXITCODE
             Clear-DnsClientCache -ErrorAction SilentlyContinue
-            arp -d * 2>$null | Out-Null
             if ($winsockExit -ne 0 -or $ipExit -ne 0) {
                 $report.NetworkStackHealthy = $false
                 $report.IssuesFound.Add("Ag yigini sifirlama kismen basarisiz oldu (winsock=$winsockExit, ip=$ipExit).")
                 Write-KaanUiLog -Level "WARN" -Component "SystemDoctor" -Message "Winsock/IP sifirlama cikis kodlari: winsock=$winsockExit, ip=$ipExit."
             } else {
-                Write-KaanUiLog -Level "SUCCESS" -Component "SystemDoctor" -Message "Winsock ve TCP/IP ag yigini sifirlandi; DNS onbellegi temizlendi."
-                $report.RepairsPerformed.Add("Winsock, IP yigini ve DNS temizligi yapildi.")
+                & $arpExe -d * 2>$null | Out-Null
+                Write-KaanUiLog -Level "SUCCESS" -Component "SystemDoctor" -Message "Winsock ve TCP/IP ag yigini sifirlandi; DNS ve ARP onbellegi temizlendi."
+                $report.RepairsPerformed.Add("Winsock, IP yigini, ARP ve DNS temizligi yapildi.")
             }
         } elseif ($report.NetworkStackHealthy) {
             Write-KaanUiLog -Level "SUCCESS" -Component "SystemDoctor" -Message "Ag yigini salt okunur denetimi saglikli."
@@ -210,8 +212,13 @@
             $wuAfter = Get-Service -Name "wuauserv" -ErrorAction SilentlyContinue
             $bitsAfter = Get-Service -Name "BITS" -ErrorAction SilentlyContinue
             $report.WindowsUpdateHealthy = ($null -ne $wuAfter -and $wuAfter.StartType -ne "Disabled" -and $null -ne $bitsAfter -and $bitsAfter.StartType -ne "Disabled")
-            Write-KaanUiLog -Level "SUCCESS" -Component "SystemDoctor" -Message "Windows Update indirme kuyrugu ve onbellegi temizlendi."
-            $report.RepairsPerformed.Add("Windows Update SoftwareDistribution onbellegi temizlendi.")
+            if ($report.WindowsUpdateHealthy) {
+                Write-KaanUiLog -Level "SUCCESS" -Component "SystemDoctor" -Message "Windows Update indirme kuyrugu ve onbellegi temizlendi."
+                $report.RepairsPerformed.Add("Windows Update SoftwareDistribution onbellegi temizlendi.")
+            } else {
+                Write-KaanUiLog -Level "WARN" -Component "SystemDoctor" -Message "Windows Update/BITS onarimi sonrasi servisler hala sagliksiz."
+                $report.IssuesFound.Add("Windows Update/BITS onarim sonrasi devre disi veya eksik kaldi.")
+            }
         }
     } catch {
         $report.WindowsUpdateHealthy = $false

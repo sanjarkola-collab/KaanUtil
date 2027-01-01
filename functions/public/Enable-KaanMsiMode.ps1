@@ -155,7 +155,8 @@
                         Write-KaanUiLog -Level "INFO" -Component "MSI" -Message "Orijinal MSI durum yedegi korunuyor (yenisi YAZILMADI): $($existingMsiBackup.Name)"
                     }
                 } catch {
-                    Write-KaanUiLog -Level "WARN" -Component "MSI" -Message "Mevcut MSI yedegi guncellenemedi ($($_.Exception.Message)); korundu."
+                    Write-KaanUiLog -Level "ERROR" -Component "MSI" -Message "Mevcut MSI yedegi okunamadi/guncellenemedi ($($_.Exception.Message)); degisiklik IPTAL edildi."
+                    return $false
                 }
             } else {
                 Write-KaanUiLog -Level "WARN" -Component "MSI" -Message "Guvenilmeyen MSI yedegi yok sayildi: $($existingMsiBackup.FullName)"

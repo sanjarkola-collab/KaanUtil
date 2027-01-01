@@ -332,10 +332,11 @@
                     if ($result -is [bool] -and -not $result) { throw "Tarayici DoH politikasi yazilamadi: $($entry.Path)\$name" }
                 }
             }
+            $ffLocked = if ($StrictNoLeak) { 1 } else { 0 }
             foreach ($firefoxValue in @(
                 @{ Name = "Enabled"; Type = "DWord"; Value = 1 },
                 @{ Name = "ProviderURL"; Type = "String"; Value = $dohTemplate },
-                @{ Name = "Locked"; Type = "DWord"; Value = 1 }
+                @{ Name = "Locked"; Type = "DWord"; Value = $ffLocked }
             )) {
                 $result = Set-KaanRegistry -Path "HKLM:\SOFTWARE\Policies\Mozilla\Firefox\DNSOverHTTPS" -Name $firefoxValue.Name -Type $firefoxValue.Type -Value $firefoxValue.Value
                 if ($result -is [bool] -and -not $result) { throw "Firefox DoH politikasi yazilamadi: $($firefoxValue.Name)" }
@@ -374,6 +375,14 @@
         return $true
     } catch {
         Write-Error "DNS yapilandirma hatasi: $($_.Exception.Message)"
+        if (($StrictNoLeak -or $SaveState) -and (Get-Command -Name 'Restore-KaanDnsState' -ErrorAction SilentlyContinue)) {
+            try {
+                $null = Restore-KaanDnsState -DryRun:$false
+                Write-KaanUiLog -Level "WARN" -Component "DNS" -Message "DNS uygulamasi yarida kaldigi icin onceki durum geri yuklendi."
+            } catch {
+                Write-KaanUiLog -Level "ERROR" -Component "DNS" -Message "DNS geri alma da basarisiz oldu: $($_.Exception.Message)"
+            }
+        }
         return $false
     }
 }

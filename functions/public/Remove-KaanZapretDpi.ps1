@@ -32,7 +32,15 @@
     $allOk = $true
     foreach ($svcName in $serviceNames) {
         try {
-            Stop-Service -Name $svcName -Force -ErrorAction SilentlyContinue
+            $svcObj = Get-Service -Name $svcName -ErrorAction SilentlyContinue
+            if ($null -ne $svcObj -and $svcObj.Status -ne 'Stopped') {
+                Stop-Service -Name $svcName -Force -ErrorAction SilentlyContinue
+                try {
+                    $svcObj.WaitForStatus([System.ServiceProcess.ServiceControllerStatus]::Stopped, [TimeSpan]::FromSeconds(8))
+                } catch {
+                    Write-Verbose "$svcName stop wait: $($_.Exception.Message)"
+                }
+            }
         } catch {
             Write-Verbose "$svcName durdurulamadi: $($_.Exception.Message)"
         }
@@ -40,20 +48,24 @@
                                          -Arguments @('delete', $svcName) `
                                          -Component "ZapretDPI" `
                                          -What "Zapret servisini kaldirma ($svcName)"
-        if (-not ($scSonuc.Success -or $scSonuc.ExitCode -eq 1060)) {
+        if (-not ($scSonuc.Success -or $scSonuc.ExitCode -in @(1060, 1072))) {
             $allOk = $false
             Write-KaanUiLog -Level "WARN" -Component "ZapretDPI" -Message ("$svcName silinirken sc.exe kodu: {0}" -f $scSonuc.ExitCode)
         }
     }
 
     Get-Process -Name "winws" -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+    if (Get-Command -Name 'Wait-KaanWinDivertStopped' -ErrorAction SilentlyContinue) {
+        Wait-KaanWinDivertStopped -TimeoutSeconds 8 -DeleteDriverService | Out-Null
+    }
 
     if (-not $KeepBinaries -and (Test-Path -LiteralPath $installDir)) {
         try {
-            Remove-Item -LiteralPath $installDir -Recurse -Force -ErrorAction SilentlyContinue
+            Remove-Item -LiteralPath $installDir -Recurse -Force -ErrorAction Stop
             Write-KaanUiLog -Level "INFO" -Component "ZapretDPI" -Message "Zapret dosyalari temizlendi."
         } catch {
-            Write-KaanUiLog -Level "DEBUG" -Component "ZapretDPI" -Message "Dizin temizleme: $($_.Exception.Message)"
+            $allOk = $false
+            Write-KaanUiLog -Level "WARN" -Component "ZapretDPI" -Message "Dizin temizlenemedi ($installDir): $($_.Exception.Message)"
         }
     }
 

@@ -98,15 +98,20 @@
         return $true
     }
 
-    # DISM / Optional Feature: Recall paketini devre disi birak
-    try {
-        $recallFeature = Get-WindowsOptionalFeature -Online -FeatureName Recall -ErrorAction SilentlyContinue
-        if ($recallFeature -and [string]$recallFeature.State -notin @('Disabled', 'DisablePending')) {
-            Write-KaanUiLog -Level "INFO" -Component "RecallShield" -Message "Windows Recall istege bagli ozelligi devre disi birakiliyor..."
-            Disable-WindowsOptionalFeature -Online -FeatureName Recall -NoRestart -ErrorAction SilentlyContinue | Out-Null
+    # DISM / Optional Feature: Recall paketini devre disi birak (yalniz Win11 24H2+)
+    $osBuild = [Environment]::OSVersion.Version.Build
+    if ($osBuild -ge 26100) {
+        try {
+            $recallFeature = Get-WindowsOptionalFeature -Online -FeatureName Recall -ErrorAction SilentlyContinue
+            if ($recallFeature -and [string]$recallFeature.State -notin @('Disabled', 'DisablePending')) {
+                Write-KaanUiLog -Level "INFO" -Component "RecallShield" -Message "Windows Recall istege bagli ozelligi devre disi birakiliyor..."
+                Disable-WindowsOptionalFeature -Online -FeatureName Recall -NoRestart -ErrorAction Stop | Out-Null
+            }
+        } catch {
+            Write-KaanUiLog -Level "WARN" -Component "RecallShield" -Message "Recall istege bagli ozelligi devre disi birakilamadi: $($_.Exception.Message)"
         }
-    } catch {
-        Write-KaanUiLog -Level "WARN" -Component "RecallShield" -Message "Recall ozelligi denetlenemedi: $($_.Exception.Message)"
+    } else {
+        Write-KaanUiLog -Level "INFO" -Component "RecallShield" -Message "Build $osBuild (< 26100): DISM Recall ozelligi adimi atlandi."
     }
 
     Write-KaanUiLog -Level "SUCCESS" -Component "RecallShield" -Message "Windows Recall ve Copilot AI gizlilik kalkani basariyla uygulandi ($($values.Count) ayar)."

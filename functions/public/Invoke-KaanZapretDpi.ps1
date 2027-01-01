@@ -126,7 +126,7 @@ function Get-KaanZapretBinary {
         return $exePath
     }
 
-    $stagingDir = Get-KaanSecureStagingDirectory -Name 'zapret-staging' -Unique -Component "ZapretDPI"
+    $stagingDir = Get-KaanSecureStagingDirectory -Name 'staging' -Unique -Component "ZapretDPI"
     if ([string]::IsNullOrWhiteSpace($stagingDir)) {
         Write-KaanUiLog -Level "ERROR" -Component "ZapretDPI" -Message "Guvenli gecici dizin hazirlanamadi; Zapret kurulmadi."
         return $null
@@ -312,24 +312,33 @@ function Invoke-KaanZapretDpi {
     }
 
     if ($ProbeFirst) {
-        $probe = Test-KaanCensorshipStatus
-        foreach ($p in $probe) {
-            $statusStr = if ($p.Accessible) { "[ERISILEBILIR]" } else { "[ENGEL/DPI FILTRESI]" }
-            Write-KaanUiLog -Level $(if ($p.Accessible) { "SUCCESS" } else { "WARN" }) -Component "ZapretDPI" -Message ("Hedef: {0} ({1}) -> {2}" -f $p.Target, $p.Host, $statusStr)
+        if ($isDryRun) {
+            Write-KaanUiLog -Level "INFO" -Component "ZapretDPI" -Message "[DryRun] Sansur on yoklamasi (-ProbeFirst) atlandi."
+        } else {
+            $probe = Test-KaanCensorshipStatus
+            foreach ($p in $probe) {
+                $statusStr = if ($p.Accessible) { "[ERISILEBILIR]" } else { "[ENGEL/DPI FILTRESI]" }
+                Write-KaanUiLog -Level $(if ($p.Accessible) { "SUCCESS" } else { "WARN" }) -Component "ZapretDPI" -Message ("Hedef: {0} ({1}) -> {2}" -f $p.Target, $p.Host, $statusStr)
+            }
         }
     }
 
     $effectiveProfile = $DpiProfile
     if ($effectiveProfile -in @('Auto-Select', 'Auto-Fallback')) {
-        $detected = if (Get-Command -Name 'Get-KaanIspProfile' -ErrorAction SilentlyContinue) { Get-KaanIspProfile } else { $null }
-        $effectiveProfile = switch ([string]$detected.Profile) {
-            'SuperonlineAlt1' { 'Superonline' }
-            'SuperonlineAlt2' { 'Superonline' }
-            'Superonline'     { 'Superonline' }
-            'TurkTelekom'     { 'TurkTelekom' }
-            default           { 'TurkiyeGenel' }
+        if ($isDryRun) {
+            $effectiveProfile = 'TurkiyeGenel'
+            Write-KaanUiLog -Level "INFO" -Component "ZapretDPI" -Message "[DryRun] Otomatik ISS algilama simule edildi -> TurkiyeGenel"
+        } else {
+            $detected = if (Get-Command -Name 'Get-KaanIspProfile' -ErrorAction SilentlyContinue) { Get-KaanIspProfile } else { $null }
+            $effectiveProfile = switch ([string]$detected.Profile) {
+                'SuperonlineAlt1' { 'Superonline' }
+                'SuperonlineAlt2' { 'Superonline' }
+                'Superonline'     { 'Superonline' }
+                'TurkTelekom'     { 'TurkTelekom' }
+                default           { 'TurkiyeGenel' }
+            }
+            Write-KaanUiLog -Level "INFO" -Component "ZapretDPI" -Message "Otomatik ISS eslemesi: $effectiveProfile"
         }
-        Write-KaanUiLog -Level "INFO" -Component "ZapretDPI" -Message "Otomatik ISS eslemesi: $effectiveProfile"
     } elseif ($effectiveProfile -in @('SuperonlineAlt1', 'SuperonlineAlt2')) {
         $effectiveProfile = 'Superonline'
     } elseif ($effectiveProfile -in @('General', 'Vodafone')) {
@@ -352,6 +361,20 @@ function Invoke-KaanZapretDpi {
 
     $serviceRegistered = $false
     try {
+        $domains = @()
+        if ($UseHostlist) {
+            if ($null -ne $sync -and $null -ne $sync.configs -and $null -ne $sync.configs.zapret -and $sync.configs.zapret.Hostlist -and $sync.configs.zapret.Hostlist.domains) {
+                $domains = @($sync.configs.zapret.Hostlist.domains)
+            }
+            if ($domains.Count -eq 0) {
+                throw "Hostlist modu icin alan adi listesi bos (config/zapret.json -> Hostlist.domains)."
+            }
+        }
+
+        # Once ikili dosyayi hazirla ve dogrula; indirme/SHA-256 hatasi olursa mevcut DPI servisi calismaya devam etsin
+        $exePath = Get-KaanZapretBinary -InstallDir $installDir
+        if (-not $exePath) { return $false }
+
         # Cakisan GoodbyeDPI ve eski Zapret servislerini temizle (WinDivert tek motor kurali)
         if (Get-Command -Name 'Remove-KaanGoodbyeDpi' -ErrorAction SilentlyContinue) {
             Remove-KaanGoodbyeDpi -KeepBinaries | Out-Null
@@ -361,17 +384,7 @@ function Invoke-KaanZapretDpi {
             Wait-KaanWinDivertStopped -TimeoutSeconds 8 -DeleteDriverService | Out-Null
         }
 
-        $exePath = Get-KaanZapretBinary -InstallDir $installDir
-        if (-not $exePath) { return $false }
-
         if ($UseHostlist) {
-            $domains = @()
-            if ($null -ne $sync -and $null -ne $sync.configs -and $null -ne $sync.configs.zapret -and $sync.configs.zapret.Hostlist -and $sync.configs.zapret.Hostlist.domains) {
-                $domains = @($sync.configs.zapret.Hostlist.domains)
-            }
-            if ($domains.Count -eq 0) {
-                throw "Hostlist modu icin alan adi listesi bos (config/zapret.json -> Hostlist.domains)."
-            }
             [IO.File]::WriteAllLines($hostlistPath, [string[]]$domains, (New-Object Text.UTF8Encoding($false)))
         }
 
@@ -397,7 +410,7 @@ function Invoke-KaanZapretDpi {
         }
 
         if ($EnableVpnGuard -and (Get-Command -Name 'Register-KaanVpnGuard' -ErrorAction SilentlyContinue)) {
-            $null = Register-KaanVpnGuard
+            $null = Register-KaanVpnGuard -ServiceName $serviceName
         }
 
         $winwsHash = try { (Get-FileHash -LiteralPath $exePath -Algorithm SHA256).Hash } catch { $null }

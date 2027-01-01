@@ -251,9 +251,7 @@
             $luma = (0.299 * [double]$c.R) + (0.587 * [double]$c.G) + (0.114 * [double]$c.B)
             $isDarkTheme = ($luma -lt 128.0)
         }
-        if ($null -eq $script:WinUtilLastDwmDark -or [bool]$script:WinUtilLastDwmDark -ne [bool]$isDarkTheme) {
-            $script:WinUtilLastDwmDark = [bool]$isDarkTheme
-            Set-WinUtilWindowChrome -Dark:$isDarkTheme
-        }
+        $script:WinUtilLastDwmDark = [bool]$isDarkTheme
+        Set-WinUtilWindowChrome -Dark:$isDarkTheme
     }
 }

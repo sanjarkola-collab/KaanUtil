@@ -1240,6 +1240,7 @@
         </Style>
 
         <Style x:Key="ColorfulToggleSwitchStyle" TargetType="{x:Type CheckBox}">
+            <Setter Property="Foreground" Value="{DynamicResource MainForegroundColor}"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="{x:Type ToggleButton}">
@@ -1247,12 +1248,13 @@
 
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto"/>
-                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
                         </Grid.ColumnDefinitions>
 
                         <!-- The off outline is also the default, so a switch whose state is not known
                              yet (IsChecked null) still shows its track instead of a lone knob -->
-                        <Border Grid.Column="1" Name="Border" CornerRadius="10"
+                        <Border Grid.Column="0" Name="Border" CornerRadius="10"
+                                VerticalAlignment="Center"
                                 BorderThickness="1.5" BorderBrush="{DynamicResource ToggleButtonOffColor}"
                                 Width="40" Height="20">
                             <Ellipse Name="Ellipse" Fill="{DynamicResource ToggleButtonOffColor}" Stretch="Uniform"
@@ -1264,9 +1266,19 @@
                                 </Ellipse.RenderTransform>
                             </Ellipse>
                         </Border>
+                        <ContentPresenter x:Name="SwitchContent" Grid.Column="1" VerticalAlignment="Center"
+                                          Margin="10,0,0,0" Content="{TemplateBinding Content}"
+                                          ContentTemplate="{TemplateBinding ContentTemplate}"
+                                          RecognizesAccessKey="True"/>
                         </Grid>
 
                         <ControlTemplate.Triggers>
+                            <Trigger Property="Content" Value="{x:Null}">
+                                <Setter TargetName="SwitchContent" Property="Visibility" Value="Collapsed"/>
+                            </Trigger>
+                            <Trigger Property="Content" Value="">
+                                <Setter TargetName="SwitchContent" Property="Visibility" Value="Collapsed"/>
+                            </Trigger>
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Setter Property="Cursor" Value="Hand" />
                                 <Setter Property="Panel.ZIndex" Value="1000"/>

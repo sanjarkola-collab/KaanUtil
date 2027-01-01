@@ -98,30 +98,51 @@ function Update-KaanAtlasStatusBadges {
         return [pscustomobject]@{ BuildText = $buildText; AtlasText = $atlasText; ChassisText = $chassisText; PrereqLine = $prereqLine }
     }
 
-    $res = & $compute
-    if ($Synchronous -or -not (Get-Command -Name 'Invoke-WPFUIThread' -ErrorAction SilentlyContinue)) {
+    if ($Synchronous -or -not (Get-Command -Name 'Invoke-WPFRunspace' -ErrorAction SilentlyContinue)) {
+        $res = & $compute
         if ($null -ne $sync) {
             if ($null -ne $sync['WPFAtlasBuildBadge']) { $sync['WPFAtlasBuildBadge'].Text = $res.BuildText }
             if ($null -ne $sync['WPFAtlasInstalledBadge']) { $sync['WPFAtlasInstalledBadge'].Text = $res.AtlasText }
             if ($null -ne $sync['WPFAtlasChassisBadge']) { $sync['WPFAtlasChassisBadge'].Text = $res.ChassisText }
             if ($null -ne $sync['WPFAtlasPrereqSummary']) { $sync['WPFAtlasPrereqSummary'].Text = $res.PrereqLine }
         }
-        return $res
+        if ($Synchronous) { return $res }
+        return
     }
 
-    Invoke-WPFUIThread -Async -Parameters @{
-        BuildText   = $res.BuildText
-        AtlasText   = $res.AtlasText
-        ChassisText = $res.ChassisText
-        PrereqLine  = $res.PrereqLine
-    } -ScriptBlock {
-        param($BuildText, $AtlasText, $ChassisText, $PrereqLine)
-        if ($null -ne $sync['WPFAtlasBuildBadge']) { $sync['WPFAtlasBuildBadge'].Text = $BuildText }
-        if ($null -ne $sync['WPFAtlasInstalledBadge']) { $sync['WPFAtlasInstalledBadge'].Text = $AtlasText }
-        if ($null -ne $sync['WPFAtlasChassisBadge']) { $sync['WPFAtlasChassisBadge'].Text = $ChassisText }
-        if ($null -ne $sync['WPFAtlasPrereqSummary']) { $sync['WPFAtlasPrereqSummary'].Text = $PrereqLine }
+    try {
+        $null = Invoke-WPFRunspace -ScriptBlock {
+            $prereq = if (Get-Command -Name 'Test-KaanAtlasPrerequisites' -ErrorAction SilentlyContinue) { Test-KaanAtlasPrerequisites } else { $null }
+            $inst = if (Get-Command -Name 'Get-KaanAtlasInstallationStatus' -ErrorAction SilentlyContinue) { Get-KaanAtlasInstallationStatus } else { $null }
+            $buildText = if ($prereq) {
+                if ($prereq.BuildSupported) { "Derleme $($prereq.Build): Uyumlu (25H2/26H2)" } else { "Derleme $($prereq.Build): Uyumsuz (26200+ gerekir)" }
+            } else { "Derleme: Bilinmiyor" }
+            $atlasText = if ($inst -and $inst.IsInstalled) { $inst.BadgeText } else { "AtlasOS: Kurulu Değil" }
+            $chassisText = if ($prereq -and $prereq.IsLaptop) {
+                if ($prereq.PluggedIn) { "Sistem: Dizüstü (AC Takılı)" } else { "Sistem: Dizüstü (Pilde — Koruma Açık)" }
+            } else { "Sistem: Masaüstü" }
+            $prereqLine = if ($prereq) {
+                if ($prereq.Passed) { "Ön kontroller tamamlandı: Kuruluma hazır (Build $($prereq.Build))." }
+                else { "Eksikler: " + ($prereq.Issues -join " | ") }
+            } else { "Ön kontrol modülü yüklenemedi." }
+            if (Get-Command -Name 'Invoke-WPFUIThread' -ErrorAction SilentlyContinue) {
+                Invoke-WPFUIThread -Async -Parameters @{
+                    BuildText   = $buildText
+                    AtlasText   = $atlasText
+                    ChassisText = $chassisText
+                    PrereqLine  = $prereqLine
+                } -ScriptBlock {
+                    param($BuildText, $AtlasText, $ChassisText, $PrereqLine)
+                    if ($null -ne $sync['WPFAtlasBuildBadge']) { $sync['WPFAtlasBuildBadge'].Text = $BuildText }
+                    if ($null -ne $sync['WPFAtlasInstalledBadge']) { $sync['WPFAtlasInstalledBadge'].Text = $AtlasText }
+                    if ($null -ne $sync['WPFAtlasChassisBadge']) { $sync['WPFAtlasChassisBadge'].Text = $ChassisText }
+                    if ($null -ne $sync['WPFAtlasPrereqSummary']) { $sync['WPFAtlasPrereqSummary'].Text = $PrereqLine }
+                }
+            }
+        }
+    } catch {
+        Write-Verbose "AtlasOS badge async probe skipped: $($_.Exception.Message)"
     }
-    return $res
 }
 
 function Invoke-KaanFluentUiButton {
@@ -164,7 +185,10 @@ function Invoke-KaanFluentUiButton {
         }
 
         'WPFSettingsCreateRestorePoint' {
-            $null = Invoke-KaanRestorePoint -Description 'KaanUtil_Manuel_Yedek' -DryRun:$isDryRun
+            Start-WinUtilJob -Name 'Sistem Geri Yükleme Noktası' -Parameters @{ IsDry = $isDryRun } -ScriptBlock {
+                param($IsDry)
+                $null = Invoke-KaanRestorePoint -Description 'KaanUtil_Manuel_Yedek' -DryRun:$IsDry
+            }
             return $true
         }
         'WPFSettingsExportConfig' { Invoke-WPFImpex -type 'export'; return $true }

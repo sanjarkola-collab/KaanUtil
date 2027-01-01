@@ -70,11 +70,34 @@
             }
         }
 
-        if (Get-Command -Name 'Get-KaanDnsStatePath' -ErrorAction SilentlyContinue) {
-            $statePath = Get-KaanDnsStatePath
-            if ((Test-Path -LiteralPath $statePath -PathType Leaf) -and (-not (Get-Command -Name 'Test-KaanTrustedStateFile' -ErrorAction SilentlyContinue) -or (Test-KaanTrustedStateFile -Path $statePath))) {
-                Remove-Item -LiteralPath $statePath -Force -ErrorAction SilentlyContinue
+        $stateFile = if (Get-Command -Name 'Get-KaanDnsStatePath' -ErrorAction SilentlyContinue) { Get-KaanDnsStatePath } else { $null }
+        if ($stateFile -and (Test-Path -LiteralPath $stateFile -PathType Leaf) -and (Get-Command -Name 'Restore-KaanDnsState' -ErrorAction SilentlyContinue)) {
+            $restoredState = Restore-KaanDnsState -DryRun:$false
+            if (-not $restoredState) {
+                Write-Warning "Kaydedilmis onceki DNS durumu tam geri yuklenemedi; manuel DHCP ve ilke temizligi surduruluyor."
+                $success = $false
             }
+        }
+
+        if (Get-Command -Name 'Remove-DnsClientDohServerAddress' -ErrorAction SilentlyContinue -and Get-Command -Name 'Get-DnsClientDohServerAddress' -ErrorAction SilentlyContinue) {
+            $knownTemplates = @('dns.google', 'cloudflare-dns.com', 'dns.quad9.net', 'dns.adguard-dns.com', 'dns.nextdns.io')
+            foreach ($dohEntry in @(Get-DnsClientDohServerAddress -ErrorAction SilentlyContinue)) {
+                $tpl = [string]$dohEntry.DohTemplate
+                foreach ($kt in $knownTemplates) {
+                    if ($tpl.IndexOf($kt, [StringComparison]::OrdinalIgnoreCase) -ge 0) {
+                        try {
+                            Remove-DnsClientDohServerAddress -ServerAddress ([string]$dohEntry.ServerAddress) -ErrorAction Stop
+                        } catch {
+                            Write-KaanUiLog -Level "DEBUG" -Component "DNS" -Message "DoH sablonu kaldirilamadi ($($dohEntry.ServerAddress)): $($_.Exception.Message)"
+                        }
+                        break
+                    }
+                }
+            }
+        }
+
+        if ($stateFile -and (Test-Path -LiteralPath $stateFile -PathType Leaf) -and (-not (Get-Command -Name 'Test-KaanTrustedStateFile' -ErrorAction SilentlyContinue) -or (Test-KaanTrustedStateFile -Path $stateFile))) {
+            Remove-Item -LiteralPath $stateFile -Force -ErrorAction SilentlyContinue
         }
 
         Clear-DnsClientCache -ErrorAction SilentlyContinue

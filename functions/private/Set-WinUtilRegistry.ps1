@@ -39,8 +39,11 @@
             }
         }
 
-        if ($Value -ne "<RemoveEntry>") {
-            If (!(Test-Path -Path $Path)) {
+        $hasPathWildcard = [System.Management.Automation.WildcardPattern]::ContainsWildcardCharacters([string]$Path)
+        $pathArg = if ($hasPathWildcard) { @{ LiteralPath = $Path } } else { @{ Path = $Path } }
+
+        if ($Value -isnot [string] -or $Value -ne "<RemoveEntry>") {
+            if (!(Test-Path @pathArg)) {
                 Write-Host "$Path was not found. Creating..."
                 Write-WinUtilLog -Component "Registry" -Message "Creating registry path: $Path"
                 New-Item -Path $Path -Force -ErrorAction Stop | Out-Null
@@ -82,15 +85,21 @@
                     }
                 }
             }
-            Set-ItemProperty -Path $Path -Name $Name -Type $Type -Value $writeValue -Force -ErrorAction Stop | Out-Null
+            Set-ItemProperty @pathArg -Name $Name -Type $Type -Value $writeValue -Force -ErrorAction Stop | Out-Null
 
             # T006: Registry verification
-            $verify = Get-ItemProperty -Path $Path -Name $Name -ErrorAction SilentlyContinue
+            $verify = Get-ItemProperty @pathArg -Name $Name -ErrorAction SilentlyContinue
             $verified = $false
             if ($null -ne $verify) {
                 $verifyProp = $verify.PSObject.Properties[$Name]
                 $actualValue = if ($null -ne $verifyProp) { $verifyProp.Value } else { $verify.$Name }
-                if ($null -ne $verifyProp -and [string]$actualValue -eq [string]$Value) {
+                if ($Type -eq 'MultiString' -and $null -ne $verifyProp) {
+                    $expArr = @($Value | ForEach-Object { [string]$_ })
+                    $actArr = @($actualValue | ForEach-Object { [string]$_ })
+                    if ($expArr.Count -eq $actArr.Count -and (($expArr -join "`0") -ceq ($actArr -join "`0"))) {
+                        $verified = $true
+                    }
+                } elseif ($null -ne $verifyProp -and [string]$actualValue -eq [string]$Value) {
                     $verified = $true
                 } elseif ($Type -eq 'ExpandString') {
                     $regKey = $null
@@ -158,9 +167,16 @@
         else{
             # An absent value is already the requested state. Removing it would throw, and
             # creating its key first would leave an empty key behind.
+            if ([System.Management.Automation.WildcardPattern]::ContainsWildcardCharacters([string]$Name)) {
+                if (Get-Command -Name 'Remove-KaanRegistryValueLiteral' -ErrorAction SilentlyContinue) {
+                    Remove-KaanRegistryValueLiteral -Path $Path -Name $Name
+                    return
+                }
+                throw "Wildcard registry value '$Name' cannot be removed safely without Remove-KaanRegistryValueLiteral."
+            }
             $existing = $null
-            if (Test-Path -Path $Path) {
-                $existing = Get-ItemProperty -Path $Path -Name $Name -ErrorAction SilentlyContinue
+            if (Test-Path @pathArg) {
+                $existing = Get-ItemProperty @pathArg -Name $Name -ErrorAction SilentlyContinue
             }
             if ($null -eq $existing) {
                 Write-WinUtilLog -Component "Registry" -Message "$Path\$Name is already absent; nothing to remove"
@@ -169,11 +185,11 @@
 
             Write-Host "Remove $Path\$Name"
             Write-WinUtilLog -Component "Registry" -Message "Removing $Path\$Name"
-            Remove-ItemProperty -Path $Path -Name $Name -Force -ErrorAction Stop | Out-Null
+            Remove-ItemProperty @pathArg -Name $Name -Force -ErrorAction Stop | Out-Null
 
             # T006: Registry verification
-            $verify = Get-ItemProperty -Path $Path -Name $Name -ErrorAction SilentlyContinue
-            if ($null -ne $verify -and $null -ne $verify.$Name) {
+            $verify = Get-ItemProperty @pathArg -Name $Name -ErrorAction SilentlyContinue
+            if ($null -ne $verify -and $null -ne $verify.PSObject.Properties[$Name]) {
                 throw "Registry value $Path\$Name still exists after removal attempt."
             }
         }

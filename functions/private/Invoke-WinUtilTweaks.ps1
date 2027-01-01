@@ -155,7 +155,13 @@
                 }
 
                 if ($changeservice) {
-                    Set-WinUtilService -Name $psitem.Name -StartupType $targetStartup
+                    try {
+                        Set-WinUtilService -Name $psitem.Name -StartupType $targetStartup
+                    } catch {
+                        if (-not $_.Exception.Data["WinUtilErrorReported"]) {
+                            Write-WinUtilErrorRecord -ErrorRecord $_ -Component "Tweaks" -Context "Undo tweak $CheckBox"
+                        }
+                    }
                 }
             }
 
@@ -204,7 +210,13 @@
                     if ($hasTxHelpers) {
                         try { $null = Add-KaanRevertStep -TweakKey ([string]$CheckBox) -Type 'Service' -Name ([string]$psitem.Name) -OriginalStartType $recordedType } catch { Write-Verbose $_.Exception.Message }
                     }
-                    Set-WinUtilService -Name $psitem.Name -StartupType $psitem.$($values.Service)
+                    try {
+                        Set-WinUtilService -Name $psitem.Name -StartupType $psitem.$($values.Service)
+                    } catch {
+                        if (-not $_.Exception.Data["WinUtilErrorReported"]) {
+                            Write-WinUtilErrorRecord -ErrorRecord $_ -Component "Tweaks" -Context "Apply tweak $CheckBox"
+                        }
+                    }
                 }
             }
 

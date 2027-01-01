@@ -207,7 +207,7 @@
     $dropShadow.BlurRadius = 10
 
     # Apply drop shadow effect to the border
-    $dialog.Effect = $dropShadow
+    $border.Effect = $dropShadow
 
     $dialog.Content = $border
 
@@ -391,6 +391,7 @@
         $btn.FontFamily = $FontFamily
         $btn.FontWeight = [Windows.FontWeights]::SemiBold
         $btn.MinWidth = $MinWidth
+        $btn.Width = [double]::NaN
         $btn.Height = 32
         $btn.Padding = New-Object Windows.Thickness(14, 4, 14, 4)
         $btn.Cursor = [System.Windows.Input.Cursors]::Hand

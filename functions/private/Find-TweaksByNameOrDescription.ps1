@@ -67,9 +67,16 @@
         }
         if (-not $dispatcher.CheckAccess()) {
             try {
-                $dispatcher.Invoke([Action]{
-                    Find-TweaksByNameOrDescription -SearchString $SearchString -RiskFilter $RiskFilter -HideApplied:$HideApplied
-                })
+                if (Get-Command -Name 'Invoke-WPFUIThread' -ErrorAction SilentlyContinue) {
+                    Invoke-WPFUIThread -Parameters @{ Search = $SearchString; Risk = $RiskFilter; Hide = [bool]$HideApplied } -ScriptBlock {
+                        param($Search, $Risk, $Hide)
+                        Find-TweaksByNameOrDescription -SearchString $Search -RiskFilter $Risk -HideApplied:$Hide
+                    }
+                } else {
+                    $dispatcher.Invoke([Action]{
+                        Find-TweaksByNameOrDescription -SearchString $SearchString -RiskFilter $RiskFilter -HideApplied:$HideApplied
+                    })
+                }
             }
             catch [System.OperationCanceledException] {
                 return

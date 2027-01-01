@@ -450,8 +450,9 @@ function Invoke-DMInstallPlan {
         # Mevcut aktif oem*.inf surucusu varsa uzerine yazmadan once yedekle
         try {
             $invList = @(Get-DMInventory)
-            $targetIds = @($item.MatchedInstanceIds)
-            if ($targetIds.Count -eq 0 -and $item.InstanceId) { $targetIds = @($item.InstanceId) }
+            $targetIds = @($item.InstanceIds | Where-Object { -not [string]::IsNullOrWhiteSpace([string]$_) })
+            if ($targetIds.Count -eq 0 -and $item.PSObject.Properties['MatchedInstanceIds']) { $targetIds = @($item.MatchedInstanceIds) }
+            if ($targetIds.Count -eq 0 -and $item.PSObject.Properties['InstanceId'] -and $item.InstanceId) { $targetIds = @($item.InstanceId) }
             $oemInfs = @($invList | Where-Object { $targetIds -contains $_.InstanceId -and $_.InfName -match '^oem\d+\.inf$' } | Select-Object -ExpandProperty InfName -Unique)
             if ($oemInfs.Count -gt 0) {
                 $pnp = Get-DMPnpUtilPath

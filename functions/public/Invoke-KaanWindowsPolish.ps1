@@ -186,6 +186,7 @@ function Set-KaanDeepAiFeatureState {
     if ($Undo) {
         $regOk = Restore-KaanPolicyBundle -BundleName "DeepAiFeatures" -Component "AiDebloat" -DryRun:$DryRun `
             -Defaults ($values | ForEach-Object { @{ Path = $_.Path; Name = $_.Name; Type = $_.Type; Value = '__ABSENT__' } })
+        $taskRestoreOk = $true
         if (-not $isDryRun -and (Get-Command -Name 'Get-KaanTrustedBackupFile' -ErrorAction SilentlyContinue)) {
             $taskBak = Get-KaanTrustedBackupFile -Filter 'DeepAiTasks_*.json' -Component 'AiDebloat'
             if ($taskBak) {
@@ -193,26 +194,34 @@ function Set-KaanDeepAiFeatureState {
                     $savedTasks = @(Get-Content -LiteralPath $taskBak.FullName -Raw -Encoding UTF8 | ConvertFrom-Json)
                     foreach ($st in $savedTasks) {
                         if ($st -and [string]$st.State -ne 'Disabled') {
-                            Get-ScheduledTask -TaskPath ([string]$st.TaskPath) -TaskName ([string]$st.TaskName) -ErrorAction SilentlyContinue |
-                                Enable-ScheduledTask -ErrorAction SilentlyContinue | Out-Null
+                            $tObj = Get-ScheduledTask -TaskPath ([string]$st.TaskPath) -TaskName ([string]$st.TaskName) -ErrorAction SilentlyContinue
+                            if ($null -ne $tObj) {
+                                Enable-ScheduledTask -InputObject $tObj -ErrorAction Stop | Out-Null
+                            }
                         }
                     }
                     if (Get-Command -Name 'Set-KaanBackupFileRestored' -ErrorAction SilentlyContinue) {
                         $null = Set-KaanBackupFileRestored -Path $taskBak.FullName -Component 'AiDebloat'
                     }
                 } catch {
+                    $taskRestoreOk = $false
                     Write-KaanUiLog -Level "WARN" -Component "AiDebloat" -Message "AI zamanlanmis gorev yedegi geri yuklenemedi: $($_.Exception.Message)"
                 }
             }
         }
+        $hubOk = $true
         if (Get-Command -Name 'Set-KaanStoreAiHubState' -ErrorAction SilentlyContinue) {
             try {
-                $null = Set-KaanStoreAiHubState -Undo -DryRun:$DryRun
+                $hubRes = Set-KaanStoreAiHubState -Undo -DryRun:$DryRun
+                if (Get-Command -Name 'Test-KaanActionFailed' -ErrorAction SilentlyContinue) {
+                    if (Test-KaanActionFailed $hubRes) { $hubOk = $false }
+                } elseif ($hubRes -is [bool] -and -not $hubRes) { $hubOk = $false }
             } catch {
+                $hubOk = $false
                 Write-KaanUiLog -Level "WARN" -Component "AiDebloat" -Message "Microsoft Store AI Hub geri yuklenemedi: $($_.Exception.Message)"
             }
         }
-        return $regOk
+        return ([bool]$regOk -and $taskRestoreOk -and $hubOk)
     }
 
     $applied = Set-KaanPolicyBundle -BundleName "DeepAiFeatures" -Component "AiDebloat" -Values $values -DryRun:$DryRun
@@ -240,10 +249,20 @@ function Set-KaanDeepAiFeatureState {
                 $existingTaskBak = if (Get-Command -Name 'Get-KaanTrustedBackupFile' -ErrorAction SilentlyContinue) {
                     Get-KaanTrustedBackupFile -Filter 'DeepAiTasks_*.json' -Component 'AiDebloat'
                 } else { $null }
-                if ($null -eq $existingTaskBak -and (Get-Command -Name 'Save-KaanTrustedBackupFile' -ErrorAction SilentlyContinue)) {
+                if (Get-Command -Name 'Save-KaanTrustedBackupFile' -ErrorAction SilentlyContinue) {
                     $snap = @($foundTasks | ForEach-Object { [pscustomobject]@{ TaskPath = [string]$_.TaskPath; TaskName = [string]$_.TaskName; State = [string]$_.State } })
-                    $bakName = 'DeepAiTasks_{0}.json' -f (Get-Date -Format 'yyyyMMdd_HHmmss')
-                    $null = Save-KaanTrustedBackupFile -Name $bakName -Content (ConvertTo-Json -InputObject $snap -Depth 4) -Component 'AiDebloat'
+                    if ($null -eq $existingTaskBak) {
+                        $bakName = 'DeepAiTasks_{0}.json' -f (Get-Date -Format 'yyyyMMdd_HHmmss')
+                        $null = Save-KaanTrustedBackupFile -Name $bakName -Content (ConvertTo-Json -InputObject $snap -Depth 4) -Component 'AiDebloat'
+                    } else {
+                        $savedTasks = @(Get-Content -LiteralPath $existingTaskBak.FullName -Raw -Encoding UTF8 | ConvertFrom-Json)
+                        $seenKeys = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+                        foreach ($sv in $savedTasks) { [void]$seenKeys.Add(([string]$sv.TaskPath) + ([string]$sv.TaskName)) }
+                        $missingTasks = @($snap | Where-Object { -not $seenKeys.Contains(([string]$_.TaskPath) + ([string]$_.TaskName)) })
+                        if ($missingTasks.Count -gt 0) {
+                            $null = Save-KaanTrustedBackupFile -Name $existingTaskBak.Name -Content (ConvertTo-Json -InputObject @($savedTasks + $missingTasks) -Depth 4) -Replaces $existingTaskBak -Component 'AiDebloat'
+                        }
+                    }
                 }
                 foreach ($t in $foundTasks) {
                     if ([string]$t.State -ne 'Disabled') {

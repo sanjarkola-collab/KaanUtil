@@ -149,6 +149,12 @@ function Invoke-KaanDeclarativeTweak {
             # as a wildcard and would delete every value of the key (ModuleLogging\ModuleNames
             # holds one value named '*'). Only the value itself is removed here.
             $literalPath = [string]$item.Path
+            if ($literalPath -match '^(HKCU:|HKEY_CURRENT_USER\\)' -and (Get-Command -Name 'Resolve-KaanRegistryTarget' -ErrorAction SilentlyContinue)) {
+                $rTarget = Resolve-KaanRegistryTarget -Path $literalPath
+                if ($rTarget -and $rTarget.Ok -and -not [string]::IsNullOrWhiteSpace($rTarget.ResolvedPath)) {
+                    $literalPath = $rTarget.ResolvedPath
+                }
+            }
             $literalName = [string]$item.Name
             if ($isDryRun) {
                 Write-KaanUiLog -Level "INFO" -Component "Registry" -Message "[DryRun] Silinecek (yalniz bu deger): $literalPath\$literalName"

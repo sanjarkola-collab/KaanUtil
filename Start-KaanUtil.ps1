@@ -40,9 +40,6 @@ param(
     [switch]$MemoryPurge,
     [switch]$UpdateDNS,
     [switch]$DPIBypass,
-    [switch]$StealerScan,
-    [switch]$PersistenceScan,
-    [switch]$SecurityDashboard,
     [switch]$RestorePoint,
     [switch]$DiagReport,
 
@@ -84,9 +81,6 @@ function Show-KaanLauncherHelp {
     Write-Host '    -MemoryPurge          Bellek temizligi calistirir'
     Write-Host '    -UpdateDNS            Guvenli DNS yapilandirir'
     Write-Host '    -DPIBypass            GoodbyeDPI sansur asma araci'
-    Write-Host '    -StealerScan          Stealer taramasi (salt okunur)'
-    Write-Host '    -PersistenceScan      Kalicilik taramasi'
-    Write-Host '    -SecurityDashboard    Guvenlik ozet panosu'
     Write-Host '    -RestorePoint         Sistem geri yukleme noktasi olusturur'
     Write-Host '    -DiagReport           Tanilama raporu uretir'
     Write-Host '    -Verify               Test-KaanIntegrity.ps1 butunluk taramasi'
@@ -111,7 +105,7 @@ if ($env:KAANUTIL_FROM_CMD -eq '1') {
     }
 
     $switchMap = [System.Collections.Generic.Dictionary[string,string]]::new([StringComparer]::OrdinalIgnoreCase)
-    foreach ($sw in @('Terminal','TUI','Gui','DryRun','Offline','ApplyAll','Undo','Unattended','Silent','Help','Verify','Build','KaanSuite','CrysisDaye','CrysisDayi','QuickTweak','InstallApps','CpuParking','MemoryPurge','UpdateDNS','DPIBypass','StealerScan','PersistenceScan','SecurityDashboard','RestorePoint','DiagReport')) {
+    foreach ($sw in @('Terminal','TUI','Gui','DryRun','Offline','ApplyAll','Undo','Unattended','Silent','Help','Verify','Build','KaanSuite','CrysisDaye','CrysisDayi','QuickTweak','InstallApps','CpuParking','MemoryPurge','UpdateDNS','DPIBypass','RestorePoint','DiagReport')) {
         $switchMap["-$sw"] = $sw
     }
     $valueMap = [System.Collections.Generic.Dictionary[string,string]]::new([StringComparer]::OrdinalIgnoreCase)
@@ -171,9 +165,6 @@ foreach ($kv in $cmdBound.GetEnumerator()) {
         'MemoryPurge'       { $MemoryPurge = $true }
         'UpdateDNS'         { $UpdateDNS = $true }
         'DPIBypass'         { $DPIBypass = $true }
-        'StealerScan'       { $StealerScan = $true }
-        'PersistenceScan'   { $PersistenceScan = $true }
-        'SecurityDashboard' { $SecurityDashboard = $true }
         'RestorePoint'      { $RestorePoint = $true }
         'DiagReport'        { $DiagReport = $true }
     }
@@ -228,9 +219,6 @@ $shortcutActions = [ordered]@{
     MemoryPurge       = 'MemoryPurge'
     UpdateDNS         = 'UpdateDNS'
     DPIBypass         = 'DPIBypass'
-    StealerScan       = 'StealerScan'
-    PersistenceScan   = 'PersistenceScan'
-    SecurityDashboard = 'SecurityDashboard'
     RestorePoint      = 'RestorePoint'
     DiagReport        = 'DiagReport'
 }

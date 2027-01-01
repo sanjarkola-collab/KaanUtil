@@ -26,7 +26,8 @@
         [switch]$DryRun
     )
 
-    if ($DryRun) {
+    $isDryRun = [bool]$DryRun -or ($null -ne $sync -and ($sync -is [System.Collections.IDictionary]) -and $sync['DryRun'] -eq $true)
+    if ($isDryRun) {
         Write-KaanUiLog -Level "INFO" -Component "DnsLeak" -Message "[DryRun] DNS sizinti denetimi calistirilacak."
         return [pscustomobject]@{
             Success = $true
@@ -89,7 +90,7 @@
             if (-not $Json) { Write-Host "  * dnsleaktest.com yanitsiz; bash.ws motoruna geciliyor..." -ForegroundColor DarkYellow }
             $bashRaw = Invoke-RestMethod -Uri "https://bash.ws/id" -TimeoutSec 6
             $bashId = if ($null -ne $bashRaw) { ([string]$bashRaw).Trim() } else { "" }
-            if (-not [string]::IsNullOrWhiteSpace($bashId)) {
+            if ($bashId -cmatch '^[A-Za-z0-9_-]{1,64}$') {
                 1..$testCount | ForEach-Object {
                     try { $null = [System.Net.Dns]::GetHostAddresses("$($_).$bashId.bash.ws") } catch { Write-Verbose "Beklenen NXDOMAIN ($($_).$bashId.bash.ws): $($_.Exception.Message)" }
                 }
@@ -111,12 +112,13 @@
         }
     }
 
+    $res = @($res | Where-Object { $null -ne $_ })
     if ($Json) {
-        if ($null -eq $res) { return "[]" }
+        if ($res.Count -eq 0) { return "[]" }
         return ($res | ConvertTo-Json -Depth 5)
     }
 
-    if (-not $res -or $res.Count -eq 0) {
+    if ($res.Count -eq 0) {
         Write-Host "  [BILGI] Hicbir DNS recursor sunucusu tespit edilemedi." -ForegroundColor Yellow
         Write-Host "  ==========================================================================" -ForegroundColor Cyan
         return [pscustomobject]@{

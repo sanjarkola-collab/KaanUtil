@@ -48,7 +48,7 @@ function Test-KaanTlsReach {
         [int]$TimeoutMilliseconds = 3000
     )
 
-    $reach = [pscustomobject]@{ TcpOk = $false; TlsOk = $false }
+    $reach = [pscustomobject]@{ TcpOk = $false; TlsOk = $false; CertValid = $null; SslError = $null }
     $tcpClient = $null
     try {
         $tcpClient = New-Object System.Net.Sockets.TcpClient
@@ -66,13 +66,23 @@ function Test-KaanTlsReach {
         try {
             $tcpClient.ReceiveTimeout = $TimeoutMilliseconds
             $tcpClient.SendTimeout = $TimeoutMilliseconds
-            $acceptAllCert = [System.Net.Security.RemoteCertificateValidationCallback] { param($s, $cert, $chain, $err) $null = $s, $cert, $chain, $err; return $true }
-            $sslStream = New-Object System.Net.Security.SslStream($tcpClient.GetStream(), $false, $acceptAllCert)
+            $certErr = [System.Net.Security.SslPolicyErrors]::None
+            $recordCertCallback = [System.Net.Security.RemoteCertificateValidationCallback] {
+                param($s, $cert, $chain, $err)
+                $null = $s, $cert, $chain
+                $script:KaanLastSslErr = $err
+                return $true
+            }
+            $script:KaanLastSslErr = [System.Net.Security.SslPolicyErrors]::None
+            $sslStream = New-Object System.Net.Security.SslStream($tcpClient.GetStream(), $false, $recordCertCallback)
             $sslProtocols = [System.Security.Authentication.SslProtocols]::Tls12
             if ([enum]::GetNames([System.Security.Authentication.SslProtocols]) -contains 'Tls13') {
                 $sslProtocols = $sslProtocols -bor [System.Security.Authentication.SslProtocols]::Tls13
             }
             $sslStream.AuthenticateAsClient($ServerName, $null, $sslProtocols, $false)
+            $certErr = $script:KaanLastSslErr
+            $reach.CertValid = ($certErr -eq [System.Net.Security.SslPolicyErrors]::None)
+            $reach.SslError = [string]$certErr
             $reach.TlsOk = $true
         } catch {
             $reach.TlsOk = $false
@@ -165,11 +175,14 @@ function Invoke-KaanCensorshipScan {
         $reach = Test-KaanTlsReach -Address $testIp -ServerName $domain
         $item.TcpOk = $reach.TcpOk
         $item.TlsOk = $reach.TlsOk
+        $certInvalid = ($null -ne $reach.PSObject.Properties['CertValid'] -and $reach.CertValid -eq $false)
 
         # A public system answer DoH does not give, that fails where the DoH address succeeds
-        if ($item.SystemResolved -and -not $item.IsBogon -and -not $item.TlsOk -and
+        if ($item.SystemResolved -and -not $item.IsBogon -and (-not $item.TlsOk -or $certInvalid) -and
             $dohAddresses.Count -gt 0 -and $dohAddresses -notcontains $item.SystemIp) {
-            $item.DnsMismatch = (Test-KaanTlsReach -Address $dohAddresses[0] -ServerName $domain).TlsOk
+            $dohReach = Test-KaanTlsReach -Address $dohAddresses[0] -ServerName $domain
+            $dohCertOk = (-not ($null -ne $dohReach.PSObject.Properties['CertValid'] -and $dohReach.CertValid -eq $false))
+            $item.DnsMismatch = ($dohReach.TlsOk -and $dohCertOk)
         }
 
         # Verdict
@@ -185,6 +198,9 @@ function Invoke-KaanCensorshipScan {
         } elseif (-not $item.TlsOk) {
             $item.Layer = 'TLS-SNI (DPI Sansuru)'
             $item.Recommendation = 'GoodbyeDPI ile SNI parcalama tam cozum saglar.'
+        } elseif ($certInvalid) {
+            $item.Layer = 'TLS / Sertifika Uyusmazligi (Olasi MITM / Blok Sayfasi)'
+            $item.Recommendation = 'Sertifika dogrulanamadi; DoH/DNS ve ag yolunu kontrol edin.'
         } else {
             $item.Layer = 'TEMIZ (Engel Yok)'
             $item.Recommendation = 'Baglanti dogrudan kurulabiliyor.'

@@ -26,7 +26,7 @@
     # DryRun hicbir sey yazmadigi icin kilide girmez - bekleyen gercek bir yazmayi
     # gereksiz yere bloklamasin.
     if ($isDryRun) {
-        if ($Value -eq "<RemoveEntry>") {
+        if ($Value -is [string] -and $Value -eq "<RemoveEntry>") {
             Write-KaanUiLog -Level "INFO" -Component "Registry" -Message "[DryRun] Silinecek: $Path\$Name"
         } else {
             Write-KaanUiLog -Level "INFO" -Component "Registry" -Message "[DryRun] Yazılacak: $Path\$Name ($Type) = $Value"
@@ -54,15 +54,16 @@
                 New-PSDrive -PSProvider Registry -Name HKCR -Root HKEY_CLASSES_ROOT -ErrorAction SilentlyContinue | Out-Null
             }
 
-            if ($Value -eq "<RemoveEntry>") {
+            if ($Value -is [string] -and $Value -eq "<RemoveEntry>") {
                 # A removal that failed (protected key, access denied) was logged as done and
                 # returned $true. A value that is there is removed with Stop and must then be gone.
                 if ([System.Management.Automation.WildcardPattern]::ContainsWildcardCharacters($Name)) {
                     # '*' as a -Name is a wildcard: it would remove every value of the key
                     if ($removeLiteralCmd) {
                         & $removeLiteralCmd -Path $Path -Name $Name
+                        return $true
                     }
-                    return $true
+                    throw "Wildcard registry value '$Name' cannot be removed safely because Remove-KaanRegistryValueLiteral is unavailable."
                 }
                 $present = (Test-Path -LiteralPath $Path) -and
                     $null -ne (Get-ItemProperty -LiteralPath $Path -Name $Name -ErrorAction SilentlyContinue)

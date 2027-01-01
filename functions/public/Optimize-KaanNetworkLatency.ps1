@@ -334,7 +334,7 @@
                     $instanceId = $null
                     try { $instanceId = (Get-ItemProperty -LiteralPath $sub.PSPath -Name 'NetCfgInstanceId' -ErrorAction SilentlyContinue).NetCfgInstanceId } catch { $instanceId = $null }
                     if ([string]::IsNullOrWhiteSpace($instanceId)) { continue }
-                    if ($physicalIds.Count -gt 0 -and $instanceId -notin $physicalIds) { continue }
+                    if ($physicalIds.Count -eq 0 -or $instanceId -notin $physicalIds) { continue }
 
                     foreach ($keyword in @('*EEE', 'EnableGreenEthernet', 'PowerSaveMode')) {
                         $nicPowerValues += @{ Path = [string]$sub.PSPath; Name = $keyword; Type = 'String'; Value = '0' }
@@ -363,14 +363,21 @@
     # =========================================================================
     $testHosts = @("1.1.1.1", "8.8.8.8", "45.90.28.0")
     $pingResults = @()
-    foreach ($th in $testHosts) {
-        try {
-            $ping = New-Object System.Net.NetworkInformation.Ping
-            $reply = $ping.Send($th, 1000)
-            if ($reply.Status -eq "Success") {
-                $pingResults += $reply.RoundtripTime
+    if (-not $isDryRun) {
+        foreach ($th in $testHosts) {
+            $ping = $null
+            try {
+                $ping = New-Object System.Net.NetworkInformation.Ping
+                $reply = $ping.Send($th, 1000)
+                if ($reply.Status -eq "Success") {
+                    $pingResults += $reply.RoundtripTime
+                }
+            } catch {
+                Write-KaanUiLog -Level "WARN" -Component "Network" -Message "Ping olcumu basarisiz ($th): $($_.Exception.Message)"
+            } finally {
+                if ($ping -is [System.IDisposable]) { $ping.Dispose() }
             }
-        } catch { Write-KaanUiLog -Level "WARN" -Component "Network" -Message "Ping olcumu basarisiz ($th): $($_.Exception.Message)" }
+        }
     }
 
     $avgPing = if ($pingResults.Count -gt 0) { [Math]::Round(($pingResults | Measure-Object -Average).Average, 1) } else { 0 }

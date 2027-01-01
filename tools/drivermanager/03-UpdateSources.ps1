@@ -12,7 +12,23 @@ function Get-DMDefaultDriversPath {
     return (Join-Path $script:BaseDir 'Drivers')
 }
 
+function Clear-DMTimedOutWUSession {
+    param([switch]$Force)
+    if ($null -eq $script:WUTimedOutSessions -or $script:WUTimedOutSessions.Count -eq 0) { return }
+    $stillPending = New-Object System.Collections.Generic.List[object]
+    foreach ($entry in $script:WUTimedOutSessions) {
+        if ($Force -or $entry.Handle.IsCompleted) {
+            try { if ($entry.Handle.IsCompleted) { $null = $entry.Ps.EndInvoke($entry.Handle) } } catch { $null = $_ }
+            try { $entry.Ps.Dispose() } catch { $null = $_ }
+        } else {
+            $stillPending.Add($entry)
+        }
+    }
+    $script:WUTimedOutSessions = $stillPending
+}
+
 function Close-DMWUSession {
+    Clear-DMTimedOutWUSession
     if ($null -ne $script:WUComMap) {
         foreach ($key in @($script:WUComMap.Keys)) {
             $comObj = $script:WUComMap[$key]
@@ -54,26 +70,12 @@ function Invoke-DMWUSearchWithTimeout {
             }).AddArgument($Criteria).AddArgument($ClientName)
         $handle = $ps.BeginInvoke()
         if (-not $handle.AsyncWaitHandle.WaitOne([TimeSpan]::FromSeconds($TimeoutSec))) {
-            # Takılı COM çağrısı durdurulamayabilir; arka planda asenkron temizlik kaydet
-            $timedOutPs = $ps
-            $timedOutHandle = $handle
-            $null = $timedOutPs.BeginStop($null, $null)
-            try {
-                [void][System.Threading.ThreadPool]::RegisterWaitForSingleObject(
-                    $timedOutHandle.AsyncWaitHandle,
-                    [System.Threading.WaitOrTimerCallback]{
-                        param($state, $timedOut)
-                        $null = $timedOut
-                        try { $state.Ps.EndInvoke($state.Handle) } catch { $null = $_ }
-                        try { $state.Ps.Dispose() } catch { $null = $_ }
-                    },
-                    [pscustomobject]@{ Ps = $timedOutPs; Handle = $timedOutHandle },
-                    30000,
-                    $true
-                )
-            } catch {
-                try { $timedOutPs.Dispose() } catch { $null = $_ }
+            # Takılı COM çağrısı CLR ThreadPool'da PS ScriptBlock çalıştırmadan izleme listesinde tutulur
+            $null = $ps.BeginStop($null, $null)
+            if ($null -eq $script:WUTimedOutSessions) {
+                $script:WUTimedOutSessions = New-Object System.Collections.Generic.List[object]
             }
+            $script:WUTimedOutSessions.Add([pscustomobject]@{ Ps = $ps; Handle = $handle })
             $disposeHere = $false
             throw (New-Object System.OperationCanceledException ('Windows Update araması {0} sn içinde bitmedi (zaman aşımı).' -f $TimeoutSec))
         }

@@ -11,7 +11,7 @@
 
         Write-Host "  Mevcut Optimizasyon ve Düşük Gecikme Seçenekleri:" -ForegroundColor Cyan
         Write-Host "  [1] Tüm Önerilen Tweakleri Uygula (Reklamlar, Telemetri, AI Debloat, Sağ Tık)" -ForegroundColor White
-        Write-Host "  [2] GPU & Ağ Kartı için MSI Modunu Aç (High Priority - Düşük DPC Gecikmesi)" -ForegroundColor White
+        Write-Host "  [2] GPU & Ağ Kartı için MSI Modunu Aç (Varsayılan Öncelik - Düşük DPC Gecikmesi)" -ForegroundColor White
         Write-Host "  [3] CPU Core Parking'i Kapat (%100 Min Cores & EPP 0 - Maksimum FPS)" -ForegroundColor White
         Write-Host "  [4] Global Timer Resolution (0.5ms) & BCD Düşük Gecikme Ayarları" -ForegroundColor White
         Write-Host "  [5] Windows 11 AI Recall, Copilot, Paint/Notepad AI & Reklamları Kapat" -ForegroundColor White
@@ -29,9 +29,9 @@
         Write-Host "  [15] Masaüstü Hızlı Erişim Kısayolları (Bu Bilgisayar, Denetim Masası, Aygıt Yön.)" -ForegroundColor White
         Write-Host "  [16] MPO (Multi-Plane Overlay) Durumunu Sorgula / Kapat (ekran titremesi)" -ForegroundColor White
         Write-Host "-----------------------------------------------------------------------------------" -ForegroundColor DarkGray
-        Write-Host "  OYUN AG ONCELIGI (QoS):" -ForegroundColor Yellow
-        Write-Host "  [17] Oyunlar için DSCP 46 QoS Önceliği Oluştur (CS2, Valorant, Fortnite, Apex...)" -ForegroundColor White
-        Write-Host "  [18] Oyun QoS Önceliğini GERİ AL (yalnızca KaanQoS- politikalarını kaldır)" -ForegroundColor Yellow
+        Write-Host "  İŞLEMCİ ZAMANLAYICI (Win32PrioritySeparation):" -ForegroundColor Yellow
+        Write-Host "  [17] Win32PrioritySeparation: 0x26 Dengeli Oyun Profili Uygula" -ForegroundColor White
+        Write-Host "  [18] Win32PrioritySeparation: Varsayılan Windows Değerine Geri Al" -ForegroundColor Yellow
         Write-Host "  [0] Ana Menüye Dön" -ForegroundColor Red
         Write-Host "-----------------------------------------------------------------------------------" -ForegroundColor DarkGray
 

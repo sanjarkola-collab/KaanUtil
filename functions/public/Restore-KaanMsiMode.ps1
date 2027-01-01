@@ -67,13 +67,13 @@
 
             if ($null -eq $d.OldMsi) {
                 if (Test-Path -LiteralPath $d.MsiRegPath) {
-                    Remove-ItemProperty -Path $d.MsiRegPath -Name "MSISupported" -ErrorAction SilentlyContinue
+                    Remove-ItemProperty -LiteralPath $d.MsiRegPath -Name "MSISupported" -ErrorAction Stop
                 }
             } else {
                 if (-not (Test-Path -LiteralPath $d.MsiRegPath)) {
                     New-Item -Path $d.MsiRegPath -ItemType Directory -Force | Out-Null
                 }
-                Set-ItemProperty -Path $d.MsiRegPath -Name "MSISupported" -Value ([int]$d.OldMsi) -Type DWord -Force -ErrorAction Stop
+                Set-ItemProperty -LiteralPath $d.MsiRegPath -Name "MSISupported" -Value ([int]$d.OldMsi) -Type DWord -Force -ErrorAction Stop
             }
 
             # MessageNumberLimit geri alma. Yedek surum 1 dosyalarinda bu alan
@@ -83,26 +83,26 @@
             if ($null -ne $d.PSObject.Properties['OldMessageLimit']) {
                 if ($null -eq $d.OldMessageLimit) {
                     if (Test-Path -LiteralPath $d.MsiRegPath) {
-                        Remove-ItemProperty -Path $d.MsiRegPath -Name "MessageNumberLimit" -ErrorAction SilentlyContinue
+                        Remove-ItemProperty -LiteralPath $d.MsiRegPath -Name "MessageNumberLimit" -ErrorAction Stop
                     }
                 } else {
                     if (-not (Test-Path -LiteralPath $d.MsiRegPath)) {
                         New-Item -Path $d.MsiRegPath -ItemType Directory -Force | Out-Null
                     }
-                    Set-ItemProperty -Path $d.MsiRegPath -Name "MessageNumberLimit" -Value ([int]$d.OldMessageLimit) -Type DWord -Force -ErrorAction Stop
+                    Set-ItemProperty -LiteralPath $d.MsiRegPath -Name "MessageNumberLimit" -Value ([int]$d.OldMessageLimit) -Type DWord -Force -ErrorAction Stop
                 }
             }
 
             if ($d.AffinityRegPath) {
                 if ($null -eq $d.OldPriority) {
                     if (Test-Path -LiteralPath $d.AffinityRegPath) {
-                        Remove-ItemProperty -Path $d.AffinityRegPath -Name "DevicePriority" -ErrorAction SilentlyContinue
+                        Remove-ItemProperty -LiteralPath $d.AffinityRegPath -Name "DevicePriority" -ErrorAction Stop
                     }
                 } else {
                     if (-not (Test-Path -LiteralPath $d.AffinityRegPath)) {
                         New-Item -Path $d.AffinityRegPath -ItemType Directory -Force | Out-Null
                     }
-                    Set-ItemProperty -Path $d.AffinityRegPath -Name "DevicePriority" -Value ([int]$d.OldPriority) -Type DWord -Force -ErrorAction Stop
+                    Set-ItemProperty -LiteralPath $d.AffinityRegPath -Name "DevicePriority" -Value ([int]$d.OldPriority) -Type DWord -Force -ErrorAction Stop
                 }
             }
             Write-KaanUiLog -Level "SUCCESS" -Component "MSI" -Message "Aygıt eski durumuna döndürüldü: $($d.Name)"

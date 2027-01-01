@@ -86,7 +86,8 @@ function Set-KaanMpoState {
         [switch]$DryRun
     )
 
-    $isDryRun = $DryRun -or ($null -ne $sync -and $sync.DryRun -eq $true)
+    $syncRef = if (Test-Path 'variable:sync') { $sync } elseif (Test-Path 'variable:global:sync') { (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue) } else { $null }
+    $isDryRun = [bool]$DryRun -or ($null -ne $syncRef -and ($syncRef -is [System.Collections.IDictionary]) -and $syncRef['DryRun'] -eq $true)
     $dwmPath = "HKLM:\SOFTWARE\Microsoft\Windows\Dwm"
     $osBuild = 0
     if (Get-Command -Name 'Get-KaanSystemProfile' -ErrorAction SilentlyContinue) {

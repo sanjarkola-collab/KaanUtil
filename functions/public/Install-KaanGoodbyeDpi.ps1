@@ -351,8 +351,11 @@ function Test-KaanNextDnsActive {
                 $_.DohTemplate -like '*nextdns.io*' -and $_.AutoUpgrade -eq $true
             })
             if ($dohEntries.Count -gt 0 -and (Get-Command -Name 'Get-DnsClientServerAddress' -ErrorAction SilentlyContinue)) {
-                $activeIps = @(Get-DnsClientServerAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue | ForEach-Object { $_.ServerAddresses })
-                if ($activeIps -contains '45.90.28.0' -or $activeIps -contains '45.90.30.0' -or $activeIps -contains '127.0.0.1') {
+                $activeV4 = @(Get-DnsClientServerAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue | ForEach-Object { $_.ServerAddresses })
+                $activeV6 = @(Get-DnsClientServerAddress -AddressFamily IPv6 -ErrorAction SilentlyContinue | ForEach-Object { $_.ServerAddresses })
+                $activeIps = @($activeV4 + $activeV6)
+                if ($activeIps -contains '45.90.28.0' -or $activeIps -contains '45.90.30.0' -or $activeIps -contains '127.0.0.1' -or
+                    $activeIps -contains '2a07:a8c0::' -or $activeIps -contains '2a07:a8c1::' -or $activeIps -contains '::1') {
                     return $true
                 }
             }
@@ -383,14 +386,6 @@ function Test-KaanEncryptedDnsActive {
             if ($null -ne $svc -and $svc.Status -eq 'Running') {
                 return $true
             }
-        }
-        $autoDoh = (Get-ItemProperty -LiteralPath 'HKLM:\SYSTEM\CurrentControlSet\Services\Dnscache\Parameters' -Name 'EnableAutoDoh' -ErrorAction SilentlyContinue).EnableAutoDoh
-        if ($null -ne $autoDoh -and ([int]$autoDoh -in @(2, 3))) {
-            return $true
-        }
-        $dohPolicy = (Get-ItemProperty -LiteralPath 'HKLM:\SOFTWARE\Policies\Microsoft\Windows NT\DNSClient' -Name 'DoHPolicy' -ErrorAction SilentlyContinue).DoHPolicy
-        if ($null -ne $dohPolicy -and ([int]$dohPolicy -in @(2, 3))) {
-            return $true
         }
         if ((Get-Command -Name 'Get-DnsClientDohServerAddress' -ErrorAction SilentlyContinue) -and
             (Get-Command -Name 'Get-DnsClientServerAddress' -ErrorAction SilentlyContinue)) {
