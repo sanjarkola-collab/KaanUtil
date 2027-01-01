@@ -56,6 +56,14 @@ BeforeAll {
         param($Message, $Title, $Button, $Icon) $null = $Message, $Title, $Button, $Icon
     }
 
+    function Get-KaanUnifiedBackupRoot {
+        if ($null -ne $script:sync -and $script:sync.winutildir) { return (Join-Path $script:sync.winutildir 'backups') }
+        return (Join-Path $TestDrive 'backups')
+    }
+    function Get-KaanLegacyBackupRoot {
+        if ($null -ne $script:sync -and $script:sync.winutildir) { return (Join-Path $script:sync.winutildir 'legacy') }
+        return (Join-Path $TestDrive 'legacy')
+    }
     function script:New-WinUtilTweaksConfig {
         [pscustomobject]@{
             WPFTweaksExample = [pscustomobject]@{
@@ -102,6 +110,7 @@ BeforeAll {
 Describe "Invoke-WinUtilTweaks" {
     BeforeEach {
         $script:sync = [Hashtable]::Synchronized(@{
+            winutildir = (Join-Path $TestDrive ([guid]::NewGuid().ToString('N')))
             configs = @{
                 tweaks = New-WinUtilTweaksConfig
             }
@@ -194,7 +203,7 @@ Describe "Invoke-WinUtilTweaks" {
         { Invoke-WinUtilTweaks -CheckBox "WPFTweaksExample" } | Should -Not -Throw
 
         Should -Invoke -CommandName Write-Warning -Times 1 -Exactly -ParameterFilter { $Message -eq "Service DiagTrack was not found." }
-        Should -Invoke -CommandName Set-WinUtilService -Times 1 -Exactly
+        Should -Invoke -CommandName Set-WinUtilService -Times 0 -Exactly
         Should -Invoke -CommandName Set-WinUtilRegistry -Times 1 -Exactly
         Should -Invoke -CommandName Invoke-WinUtilScript -Times 1 -Exactly
     }

@@ -52,6 +52,7 @@ BeforeAll {
 Describe "Invoke-DMDriverStoreCleanup" {
     BeforeEach {
         $script:BaseDir = Join-Path $TestDrive ([guid]::NewGuid())
+        $script:StateDir = $script:BaseDir
         $script:RunStamp = '20260929-010203'
         $script:Opt = @{ DryRun = $false; IsAdmin = $true; Unattended = $false; Interactive = $true }
         $script:Cache = @{ DriverStoreAnalysis = 'stale' }

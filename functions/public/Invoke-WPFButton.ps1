@@ -428,7 +428,11 @@ function Invoke-WPFButtonAction {
                 $hasResolver = $null -ne (Get-Command -Name 'Resolve-KaanTweakId' -ErrorAction SilentlyContinue)
                 foreach ($rawKey in $allRawKeys) {
                     $resolved = if ($hasResolver) { Resolve-KaanTweakId -TweakId $rawKey } else { $null }
-                    $targets = if ($null -ne $resolved -and $resolved.CanonicalIds) { @($resolved.CanonicalIds) } else { @($rawKey) }
+                    $targets = if ($null -ne $resolved -and $resolved.PSObject.Properties['Key'] -and -not [string]::IsNullOrWhiteSpace([string]$resolved.Key)) {
+                        @([string]$resolved.Key)
+                    } else {
+                        @($rawKey)
+                    }
                     foreach ($targetKey in $targets) {
                         if (-not [string]::IsNullOrWhiteSpace($targetKey) -and $seenTargets.Add($targetKey)) {
                             [void]$resolvedTargets.Add($targetKey)
@@ -572,7 +576,7 @@ function Invoke-WPFButtonAction {
                 [Windows.SystemCommands]::RestoreWindow($sync.Form)
             }
         }
-        "WPFselectedAppsButton" {$sync.selectedAppsPopup.IsOpen = -not $sync.selectedAppsPopup.IsOpen}
+        "WPFselectedAppsButton" { if ($null -ne $sync.selectedAppsPopup) { $sync.selectedAppsPopup.IsOpen = -not $sync.selectedAppsPopup.IsOpen } }
     }
 }
 

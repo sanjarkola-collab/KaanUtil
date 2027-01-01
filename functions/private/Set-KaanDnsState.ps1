@@ -301,15 +301,31 @@ function Save-KaanDnsState {
                 foreach ($newAd in @($Adapters)) {
                     if ($null -eq $newAd -or [string]::IsNullOrWhiteSpace([string]$newAd.InterfaceGuid)) { continue }
                     if ($seenGuids.Add([string]$newAd.InterfaceGuid)) {
+                        $normGuid = ([guid]$newAd.InterfaceGuid).ToString("B").ToUpperInvariant()
+                        $ipv4Path = "HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters\Interfaces\$normGuid"
+                        $ipv6Path = "HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip6\Parameters\Interfaces\$normGuid"
+                        $ipv4Ns = Get-KaanDnsRegistryValueState -Path $ipv4Path -Name "NameServer"
+                        $ipv6Ns = Get-KaanDnsRegistryValueState -Path $ipv6Path -Name "NameServer"
                         $adFamilies = @()
                         foreach ($fc in @(2, 23)) {
                             $dnsObj = Get-DnsClientServerAddress -InterfaceIndex $newAd.InterfaceIndex -AddressFamily $fc -ErrorAction SilentlyContinue
-                            $svrs = if ($null -ne $dnsObj) { @($dnsObj.ServerAddresses | Where-Object { -not [string]::IsNullOrWhiteSpace([string]$_) } | ForEach-Object { [string]$_ }) } else { @() }
-                            $adFamilies += [pscustomobject]@{ AddressFamily = $fc; ServerAddresses = $svrs }
+                            $svrs = if ($null -ne $dnsObj) { @($dnsObj.ServerAddresses | Where-Object { -not [string]::IsNullOrWhiteSpace([string]$_) } | ForEach-Object { [string]$_ } | Select-Object -Unique) } else { @() }
+                            $nsState = if ($fc -eq 2) { $ipv4Ns } else { $ipv6Ns }
+                            $isManual = ($null -ne $nsState -and $nsState.Exists -and -not [string]::IsNullOrWhiteSpace([string]$nsState.Value))
+                            $adFamilies += [pscustomobject]@{
+                                AddressFamily   = $fc
+                                WasAutomatic    = -not $isManual
+                                ServerAddresses = $svrs
+                            }
                         }
-                        $mergedAdapters.Add([pscustomobject]@{ Name = [string]$newAd.Name; InterfaceGuid = [string]$newAd.InterfaceGuid; Families = $adFamilies })
+                        $mergedAdapters.Add([pscustomobject]@{
+                            InterfaceIndex  = [int]$newAd.InterfaceIndex
+                            InterfaceGuid   = $normGuid
+                            Name            = [string]$newAd.Name
+                            AddressFamilies = @($adFamilies)
+                        })
                         if ($mergedStrictNoLeak) {
-                            $nbPath = "HKLM:\SYSTEM\CurrentControlSet\Services\NetBT\Parameters\Interfaces\Tcpip_$($newAd.InterfaceGuid)"
+                            $nbPath = "HKLM:\SYSTEM\CurrentControlSet\Services\NetBT\Parameters\Interfaces\Tcpip_$normGuid"
                             $rk = $nbPath.ToLowerInvariant() + "`nnetbiosoptions"
                             if ($seenReg.Add($rk)) { $regList.Add((Get-KaanDnsRegistryValueState -Path $nbPath -Name "NetbiosOptions")) }
                         }

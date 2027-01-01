@@ -102,7 +102,9 @@
     }
 
     try {
-    if ($sync.configs.tweaks.$CheckBox.service) {
+    $tweakEntryProp = if ($null -ne $sync.configs -and $null -ne $sync.configs.tweaks) { $sync.configs.tweaks.PSObject.Properties[$CheckBox] } else { $null }
+    $tweakEntryObj = if ($null -ne $tweakEntryProp) { $tweakEntryProp.Value } else { $null }
+    if ($null -ne $tweakEntryObj -and $tweakEntryObj.PSObject.Properties['service'] -and $tweakEntryObj.service) {
         $safeCheckBox = ($CheckBox -creplace '[^A-Za-z0-9_.-]', '_')
         $serviceStateDir = if (Get-Command -Name 'Get-KaanUnifiedBackupRoot' -ErrorAction SilentlyContinue) {
             Get-KaanUnifiedBackupRoot
@@ -141,7 +143,8 @@
                 }
             }
 
-            $sync.configs.tweaks.$CheckBox.service | ForEach-Object {
+            $serviceRestoreErrors = 0
+            $tweakEntryObj.service | ForEach-Object {
                 $changeservice = $true
                 $targetStartup = $psitem.$($values.Service)
                 if ($savedServiceStates.ContainsKey([string]$psitem.Name)) {
@@ -158,6 +161,7 @@
                     try {
                         Set-WinUtilService -Name $psitem.Name -StartupType $targetStartup
                     } catch {
+                        $serviceRestoreErrors++
                         if (-not $_.Exception.Data["WinUtilErrorReported"]) {
                             Write-WinUtilErrorRecord -ErrorRecord $_ -Component "Tweaks" -Context "Undo tweak $CheckBox"
                         }
@@ -165,12 +169,12 @@
                 }
             }
 
-            if (Test-Path -LiteralPath $serviceStatePath -PathType Leaf) {
+            if ($serviceRestoreErrors -eq 0 -and (Test-Path -LiteralPath $serviceStatePath -PathType Leaf)) {
                 Remove-Item -LiteralPath $serviceStatePath -Force -ErrorAction SilentlyContinue
             }
         } else {
             $recordedServiceStates = [System.Collections.Generic.List[object]]::new()
-            $sync.configs.tweaks.$CheckBox.service | ForEach-Object {
+            $tweakEntryObj.service | ForEach-Object {
                 $changeservice = $true
                 $recordedType = $null
 
@@ -180,6 +184,7 @@
                     $service = Get-Service -Name $psitem.Name -ErrorAction SilentlyContinue
                     if ($null -eq $service) {
                         Write-Warning "Service $($psitem.Name) was not found."
+                        $changeservice = $false
                     } else {
                         $actualStartType = [string]$service.StartType
                         if (($PSVersionTable.PSVersion.Major -lt 7) -and ($actualStartType -eq "Automatic")) {

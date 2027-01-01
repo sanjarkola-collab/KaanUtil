@@ -249,6 +249,7 @@ function Limit-DMText {
     param([AllowNull()][string]$Text, [int]$Max = 50)
     if ([string]::IsNullOrEmpty($Text)) { return '' }
     if ($Text.Length -le $Max) { return $Text }
+    if ($Max -le 3) { return $Text.Substring(0, [math]::Max(0, $Max)) }
     return ($Text.Substring(0, $Max - 3) + '...')
 }
 
@@ -438,6 +439,10 @@ function Invoke-DMElevation {
     try { $exe = (Get-Process -Id $PID -ErrorAction Stop).Path } catch { $exe = $null }
     if ([string]::IsNullOrEmpty($exe) -or -not (Test-DMMatch ([System.IO.Path]::GetFileName($exe)) '^(powershell|pwsh)\.exe$')) {
         $exe = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+    }
+    if ([string]::IsNullOrWhiteSpace($script:ScriptPath)) {
+        Write-Host 'Yükseltme iptal edildi: betik yolu belirlenemedi.' -ForegroundColor Red
+        return $false
     }
     $argLine = (Get-DMElevationArguments -BoundParameters $BoundParameters -ResolvedMode $ResolvedMode) -join ' '
     try {

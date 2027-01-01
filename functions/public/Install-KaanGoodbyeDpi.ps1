@@ -323,9 +323,10 @@ function Resolve-KaanDpiArguments {
     $invalid = New-Object System.Collections.Generic.List[string]
     foreach ($token in $tokens) {
         if ($token.StartsWith('--')) {
-            if ($validLong -notcontains $token.Substring(2)) { $invalid.Add($token) }
+            $flagName = ($token.Substring(2) -split '=', 2)[0]
+            if ($validLong -cnotcontains $flagName) { $invalid.Add($token) }
         } elseif ($token.StartsWith('-') -and $token.Length -ge 2) {
-            if ($validShort -notcontains $token[1]) { $invalid.Add($token) }
+            if ($token.Length -ne 2 -or $validShort -cnotcontains $token[1]) { $invalid.Add($token) }
         }
     }
     if ($invalid.Count -gt 0) {
@@ -338,7 +339,7 @@ function Resolve-KaanDpiArguments {
         Write-KaanUiLog -Level "WARN" -Component "GoodbyeDPI" -Message "--set-ttl ile --auto-ttl birlikte verilmis; goodbyedpi bunlari karsilikli dislar ve sonuncusu kazanir. --auto-ttl kaldirildi."
         # Istege bagli deger (a1-a2-m) bir rakamla baslar; '[0-9\-]+' sonraki bayragin
         # tirelerini de yutup '--auto-ttl -q' -> 'q', '--auto-ttl --dns-addr' -> 'dns-addr' yapiyordu.
-        $baseArgs = ($baseArgs -replace '--auto-ttl(\s+\d[\d\-]*)?', '').Trim() -replace '\s{2,}', ' '
+        $baseArgs = ($baseArgs -replace '--auto-ttl(?:=\d[\d\-]*|\s+\d[\d\-]*)?', '').Trim() -replace '\s{2,}', ' '
     }
 
     return $baseArgs
@@ -370,7 +371,7 @@ function Test-KaanNextDnsActive {
                 $activeV6 = @(Get-DnsClientServerAddress -AddressFamily IPv6 -ErrorAction SilentlyContinue | ForEach-Object { $_.ServerAddresses })
                 $activeIps = @($activeV4 + $activeV6)
                 if ($activeIps -contains '45.90.28.0' -or $activeIps -contains '45.90.30.0' -or $activeIps -contains '127.0.0.1' -or
-                    $activeIps -contains '2a07:a8c0::' -or $activeIps -contains '2a07:a8c1::' -or $activeIps -contains '::1') {
+                    $activeIps -contains '::1' -or @($activeIps | Where-Object { [string]$_ -match '^2a07:a8c[01]:' }).Count -gt 0) {
                     return $true
                 }
             }

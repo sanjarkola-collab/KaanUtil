@@ -817,7 +817,7 @@ function Invoke-DMDriverStoreCleanup {
     }
     $pnp = Get-DMPnpUtilPath
     # Geri alma: her paket silinmeden önce dışa aktarılır; yedeği alınamayan paket silinmez.
-    $backupRoot = Join-Path $script:BaseDir ('DriverStoreBackup\' + $script:RunStamp)
+    $backupRoot = Join-Path $script:StateDir ('DriverStoreBackup\' + $script:RunStamp)
     $backedUp = 0
     foreach ($c in $cands) {
         try {

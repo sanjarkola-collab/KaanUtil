@@ -7,6 +7,12 @@
     #>
 
     $syncRef = if (Test-Path 'variable:sync') { $sync } elseif (Test-Path 'variable:global:sync') { (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue) } else { $null }
+    if (Get-Command -Name 'Test-KaanDryRunBlocked' -ErrorAction SilentlyContinue) {
+        if (Test-KaanDryRunBlocked -Action 'AppX Removal') { return }
+    } elseif ($null -ne $syncRef -and ($syncRef -is [System.Collections.IDictionary]) -and $syncRef['DryRun'] -eq $true) {
+        Write-WinUtilLog -Level "INFO" -Component "AppX" -Message "[DryRun] AppX kaldirma atlandi."
+        return
+    }
 
     $rawAppx = if ($null -eq $syncRef) {
         $null
@@ -80,8 +86,8 @@
             }
 
             if ($key -eq "WPFAppxMicrosoft_WindowsNotepad") {
-                Write-WinUtilLog -Component "AppX" -Message "Stopping dllhost before removing Notepad."
-                Stop-Process -Name dllhost -Force -Confirm:$false -ErrorAction SilentlyContinue
+                Write-WinUtilLog -Component "AppX" -Message "Stopping Notepad before removing Notepad package."
+                Stop-Process -Name Notepad -Force -Confirm:$false -ErrorAction SilentlyContinue
             }
 
             Write-Host "Removing $($app.Content)"

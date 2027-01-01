@@ -245,4 +245,41 @@ Describe 'Deep audit P0/P1 regressions' {
         $kUser = ConvertTo-KaanPolicyKey -Path 'HKCU:\Control Panel\Desktop' -Name 'WaitToKillAppTimeout'
         $kDefault | Should -Not -Be $kUser
     }
+
+    It 'Wave 5: enforces backup StrictMode/DryRun parity, DarkMode UI guard, Appx/Updates safety, NextDNS checks, and StateDir backup' {
+        $bakText = [IO.File]::ReadAllText((Join-Path $script:repoRoot 'functions\private\Save-KaanTweakBackup.ps1'), [Text.Encoding]::UTF8)
+        $bakText | Should -Match "PSObject\.Properties\['registry'\]"
+        $bakText | Should -Match "\[DryRun\] Guvenlik geregi"
+
+        $tweaksJson = [IO.File]::ReadAllText((Join-Path $script:repoRoot 'config\tweaks.json'), [Text.Encoding]::UTF8) | ConvertFrom-Json
+        ($tweaksJson.WPFToggleDarkMode.UndoScript -join ' ') | Should -Match 'Test-WinUtilUIAlive'
+        ($tweaksJson.WPFToggleDarkMode.UndoScript -join ' ') | Should -Match '\$null -ne \$sync\.ThemeButton'
+
+        $appxRm = [IO.File]::ReadAllText((Join-Path $script:repoRoot 'functions\public\Invoke-WPFAppxRemoval.ps1'), [Text.Encoding]::UTF8)
+        $appxRm | Should -Not -Match 'Stop-Process -Name dllhost'
+        $appxRm | Should -Match 'Test-KaanDryRunBlocked'
+
+        foreach ($uFile in @('Invoke-WPFUpdatesdefault.ps1', 'Invoke-WPFUpdatesdisable.ps1', 'Invoke-WPFUpdatessecurity.ps1')) {
+            $ut = [IO.File]::ReadAllText((Join-Path $script:repoRoot "functions\public\$uFile"), [Text.Encoding]::UTF8)
+            $ut | Should -Match 'Test-KaanDryRunBlocked'
+        }
+
+        $ndText = [IO.File]::ReadAllText((Join-Path $script:repoRoot 'functions\public\Set-KaanNextDnsDoH.ps1'), [Text.Encoding]::UTF8)
+        $ndText | Should -Match '\[0-9a-fA-F\]\{1,20\}'
+        $ndText | Should -Match '\$dnsMutated = \$true'
+
+        $gdText = [IO.File]::ReadAllText((Join-Path $script:repoRoot 'functions\public\Install-KaanGoodbyeDpi.ps1'), [Text.Encoding]::UTF8)
+        $gdText | Should -Match '\^2a07:a8c\[01\]:'
+        $gdText | Should -Match '\$token\.Length -ne 2'
+
+        $btnText = [IO.File]::ReadAllText((Join-Path $script:repoRoot 'functions\public\Invoke-WPFButton.ps1'), [Text.Encoding]::UTF8)
+        $btnText | Should -Not -Match '\$resolved\.CanonicalIds'
+
+        $dm4 = [IO.File]::ReadAllText((Join-Path $script:repoRoot 'tools\drivermanager\04-InstallAndState.ps1'), [Text.Encoding]::UTF8)
+        $dm4 | Should -Match "Join-Path \`$script:StateDir \('DriverStoreBackup"
+
+        $undoText = [IO.File]::ReadAllText((Join-Path $script:repoRoot 'functions\public\Undo-KaanTweak.ps1'), [Text.Encoding]::UTF8)
+        $undoText.IndexOf('Invoke-KaanTweakScript') | Should -BeLessThan $undoText.IndexOf('Set-KaanService')
+        $undoText.IndexOf('Set-KaanService') | Should -BeLessThan $undoText.IndexOf('Set-KaanRegistry')
+    }
 }

@@ -12,6 +12,12 @@
 
     #>
 
+    if (Get-Command -Name 'Test-KaanDryRunBlocked' -ErrorAction SilentlyContinue) {
+        if (Test-KaanDryRunBlocked -Action 'Windows Update Security' -Component 'Updates') { return }
+    } elseif ($null -ne $sync -and ($sync -is [System.Collections.IDictionary]) -and $sync['DryRun'] -eq $true) {
+        Write-WinUtilLog -Level "INFO" -Component "Updates" -Message "[DryRun] Windows Update guvenlik profili atlandi."
+        return
+    }
     Write-Host "Disabling driver offering through Windows Update..."
     Write-WinUtilLog -Component "Updates" -Message "Applying recommended Windows Update settings."
     Write-WinUtilLog -Component "Updates" -Message "Disabling driver offering through Windows Update."
