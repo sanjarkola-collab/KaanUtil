@@ -225,43 +225,89 @@ function Get-KaanCrysisHandWrittenKey {
     return , $keys
 }
 
-function Get-KaanActiveDpiProfile {
+function Get-KaanActiveDpiState {
     <#
     .SYNOPSIS
-        Returns the active GoodbyeDPI profile name when GoodbyeDPI_KaanSuite is Running, or $null. READ-ONLY.
+        Returns active DPI state object (Engine, Profile, BlacklistOnly) from GoodbyeDPI or Zapret, or $null. READ-ONLY.
     #>
     [CmdletBinding()]
     param()
 
-    $svcName = "GoodbyeDPI_KaanSuite"
-    $installDir = "$env:ProgramData\KaanToolbox\GoodbyeDPI"
-    if ($null -ne $sync -and $null -ne $sync.configs -and $null -ne $sync.configs.goodbyedpi -and $null -ne $sync.configs.goodbyedpi.Service) {
-        if (-not [string]::IsNullOrWhiteSpace([string]$sync.configs.goodbyedpi.Service.name)) {
-            $svcName = [string]$sync.configs.goodbyedpi.Service.name
+    $engines = @(
+        @{
+            Engine     = 'GoodbyeDPI'
+            SvcName    = 'GoodbyeDPI_KaanSuite'
+            InstallDir = "$env:ProgramData\KaanToolbox\GoodbyeDPI"
+            StateFile  = 'kaan-dpi-state.json'
+            CfgKey     = 'goodbyedpi'
+        },
+        @{
+            Engine     = 'Zapret'
+            SvcName    = 'ZapretDPI_KaanSuite'
+            InstallDir = "$env:ProgramData\KaanToolbox\Zapret"
+            StateFile  = 'kaan-zapret-state.json'
+            CfgKey     = 'zapret'
         }
-        if (-not [string]::IsNullOrWhiteSpace([string]$sync.configs.goodbyedpi.Service.installDir)) {
-            $installDir = [string]$sync.configs.goodbyedpi.Service.installDir
-        }
-    }
+    )
 
-    try {
-        $svc = Get-Service -Name $svcName -ErrorAction SilentlyContinue
-        if ($null -eq $svc -or [string]$svc.Status -ne 'Running') {
-            return $null
+    foreach ($eng in $engines) {
+        $svcName = $eng.SvcName
+        $installDir = $eng.InstallDir
+        if ($null -ne $sync -and $null -ne $sync.configs) {
+            $engVal = $null
+            if ($sync.configs -is [System.Collections.IDictionary]) {
+                if ($sync.configs.Contains($eng.CfgKey)) { $engVal = $sync.configs[$eng.CfgKey] }
+            } else {
+                $engProp = $sync.configs.PSObject.Properties[$eng.CfgKey]
+                if ($null -ne $engProp) { $engVal = $engProp.Value }
+            }
+            if ($null -ne $engVal -and $null -ne $engVal.PSObject.Properties['Service'] -and $null -ne $engVal.Service) {
+                $svcCfg = $engVal.Service
+                if ($null -ne $svcCfg.PSObject.Properties['name'] -and -not [string]::IsNullOrWhiteSpace([string]$svcCfg.name)) {
+                    $svcName = [string]$svcCfg.name
+                }
+                if ($null -ne $svcCfg.PSObject.Properties['installDir'] -and -not [string]::IsNullOrWhiteSpace([string]$svcCfg.installDir)) {
+                    $installDir = [string]$svcCfg.installDir
+                }
+            }
         }
-        $statePath = Join-Path $installDir 'kaan-dpi-state.json'
-        if (-not (Test-Path -LiteralPath $statePath -PathType Leaf)) {
-            return $null
+        try {
+            $svc = Get-Service -Name $svcName -ErrorAction SilentlyContinue
+            if ($null -eq $svc -or [string]$svc.Status -ne 'Running') { continue }
+            $statePath = Join-Path $installDir $eng.StateFile
+            if (-not (Test-Path -LiteralPath $statePath -PathType Leaf)) { continue }
+            $raw = [IO.File]::ReadAllText($statePath, [Text.Encoding]::UTF8)
+            if ([string]::IsNullOrWhiteSpace($raw)) { continue }
+            $stateObj = $raw | ConvertFrom-Json -ErrorAction Stop
+            $prof = if ($null -ne $stateObj -and $null -ne $stateObj.PSObject.Properties['Profile']) { [string]$stateObj.Profile } else { '' }
+            if ([string]::IsNullOrWhiteSpace($prof)) { continue }
+            $blOnly = $false
+            if ($null -ne $stateObj.PSObject.Properties['BlacklistOnly'] -and $stateObj.BlacklistOnly -eq $true) { $blOnly = $true }
+            if ($null -ne $stateObj.PSObject.Properties['Hostlist'] -and $stateObj.Hostlist -eq $true) { $blOnly = $true }
+            return [pscustomobject]@{
+                Engine        = $eng.Engine
+                Profile       = $prof.Trim()
+                BlacklistOnly = $blOnly
+            }
+        } catch {
+            continue
         }
-        $raw = [IO.File]::ReadAllText($statePath, [Text.Encoding]::UTF8)
-        if ([string]::IsNullOrWhiteSpace($raw)) { return $null }
-        $stateObj = $raw | ConvertFrom-Json -ErrorAction Stop
-        $prof = if ($null -ne $stateObj -and $null -ne $stateObj.PSObject.Properties['Profile']) { [string]$stateObj.Profile } else { '' }
-        if ([string]::IsNullOrWhiteSpace($prof)) { return $null }
-        return $prof.Trim()
-    } catch {
-        return $null
     }
+    return $null
+}
+
+function Get-KaanActiveDpiProfile {
+    <#
+    .SYNOPSIS
+        Returns the active DPI profile name (GoodbyeDPI or Zapret) when running, or $null. READ-ONLY.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param()
+
+    $st = Get-KaanActiveDpiState
+    if ($null -eq $st -or [string]::IsNullOrWhiteSpace([string]$st.Profile)) { return $null }
+    return [string]$st.Profile
 }
 
 function Get-KaanCrysisEntryState {
@@ -289,13 +335,15 @@ function Get-KaanCrysisEntryState {
         'WPFDpiTurkNet'       = 'TurkNet'
         'WPFDpiSuperonline'   = 'Superonline'
         'WPFDpiAggressive'    = 'Aggressive'
-        'WPFDpiBlacklistOnly' = 'TurkiyeGenel'
     }
-    if (-not [string]::IsNullOrEmpty($Key) -and ($dpiProfileMap.ContainsKey($Key) -or $Key -eq 'WPFAutoSelectDpi')) {
-        $activeProf = Get-KaanActiveDpiProfile
-        if ([string]::IsNullOrWhiteSpace($activeProf)) { return "NotApplied" }
+    if (-not [string]::IsNullOrEmpty($Key) -and ($dpiProfileMap.ContainsKey($Key) -or $Key -in @('WPFAutoSelectDpi', 'WPFDpiBlacklistOnly'))) {
+        $activeState = Get-KaanActiveDpiState
+        if ($null -eq $activeState -or [string]::IsNullOrWhiteSpace([string]$activeState.Profile)) { return "NotApplied" }
         if ($Key -eq 'WPFAutoSelectDpi') { return "Applied" }
-        if ([string]::Equals($activeProf, $dpiProfileMap[$Key], [System.StringComparison]::OrdinalIgnoreCase)) {
+        if ($Key -eq 'WPFDpiBlacklistOnly') {
+            return $(if ($activeState.BlacklistOnly -eq $true) { "Applied" } else { "NotApplied" })
+        }
+        if ([string]::Equals([string]$activeState.Profile, $dpiProfileMap[$Key], [System.StringComparison]::OrdinalIgnoreCase)) {
             return "Applied"
         }
         return "NotApplied"

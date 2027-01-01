@@ -282,4 +282,56 @@ Describe 'Deep audit P0/P1 regressions' {
         $undoText.IndexOf('Invoke-KaanTweakScript') | Should -BeLessThan $undoText.IndexOf('Set-KaanService')
         $undoText.IndexOf('Set-KaanService') | Should -BeLessThan $undoText.IndexOf('Set-KaanRegistry')
     }
+
+    It 'Wave 6: preserves string-literal whitespace in Compile, fixes Intel hybrid & UPS detection, X3D PERFEPP1, Zapret quoted hostlist, DPI state, and high DWord conversion' {
+        # 1. Compile.ps1 Optimize-KaanCompiledFunctionSource preserves trailing spaces and blank lines inside here-strings
+        $compileAst = [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $script:repoRoot 'Compile.ps1'), [ref]$null, [ref]$null)
+        $optFn = $compileAst.Find({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Optimize-KaanCompiledFunctionSource' }, $true)
+        $optFn | Should -Not -BeNullOrEmpty
+        $newline = "`r`n"
+        $null = $newline
+        . ([scriptblock]::Create($optFn.Extent.Text))
+        $sample = "function Test-Sample {`r`n  # remove me`r`n  `$s = @'`r`nline1   `r`n`r`n`r`nline2`r`n'@`r`n  `$x = 1   `r`n}"
+        $compacted = Optimize-KaanCompiledFunctionSource -Text $sample
+        $compacted | Should -Match 'line1   '
+        $compacted | Should -Match "`r`n`r`n`r`nline2"
+        $compacted | Should -Not -Match '# remove me'
+
+        # 2. Get-KaanSystemProfile classifies symmetric i5-12400 (6C/12T) as non-hybrid and desktop + UPS as Desktop
+        $spText = [IO.File]::ReadAllText((Join-Path $script:repoRoot 'functions\public\Get-KaanSystemProfile.ps1'), [Text.Encoding]::UTF8)
+        $spText | Should -Match 'if \(\$cpuCores -gt 0 -and \$cpuLogical -gt 0\)'
+        $spText | Should -Match 'elseif \(\$matchedDesktop\) \{ \$deviceKind = ''Desktop'' \}'
+        $spText | Should -Match 'Uninterruptible'
+
+        # 3. Disable-KaanCpuParking omits PERFEPP1 on X3D Dual-CCD and unifies backup prep
+        $cpText = [IO.File]::ReadAllText((Join-Path $script:repoRoot 'functions\public\Disable-KaanCpuParking.ps1'), [Text.Encoding]::UTF8)
+        $cpText | Should -Match 'if \(-not \$isAmdX3dDualCcd\)'
+        ([regex]::Matches($cpText, 'PowerScheme_\$timestamp\.pow')).Count | Should -Be 1
+
+        # 4. Invoke-KaanZapretDpi accepts quoted --hostlist paths containing spaces
+        . (Join-Path $script:repoRoot 'functions\public\Invoke-KaanZapretDpi.ps1')
+        $zArgs = Resolve-KaanZapretArguments -DpiProfile 'TurkiyeGenel' -HostlistPath 'C:\Program Data\Kaan Util\list --1.txt'
+        $zArgs | Should -Not -BeNullOrEmpty
+        $zArgs | Should -Match '--hostlist="C:\\Program Data\\Kaan Util\\list --1\.txt"'
+
+        # 5. Get-KaanCrysisEntryState checks both GoodbyeDPI & Zapret and BlacklistOnly/Hostlist flag
+        $csText = [IO.File]::ReadAllText((Join-Path $script:repoRoot 'functions\private\Get-KaanCrysisEntryState.ps1'), [Text.Encoding]::UTF8)
+        $csText | Should -Match 'kaan-zapret-state\.json'
+        $csText | Should -Match 'BlacklistOnly -eq \$true'
+
+        # 6. Set-WinUtilRegistry guards writes via Invoke-KaanGuardedRegistryWrite; Set-KaanRegistry converts high unsigned DWord
+        $swrText = [IO.File]::ReadAllText((Join-Path $script:repoRoot 'functions\private\Set-WinUtilRegistry.ps1'), [Text.Encoding]::UTF8)
+        $swrText | Should -Match 'Invoke-KaanGuardedRegistryWrite'
+        $skrText = [IO.File]::ReadAllText((Join-Path $script:repoRoot 'functions\private\Set-KaanRegistry.ps1'), [Text.Encoding]::UTF8)
+        $skrText | Should -Match 'BitConverter\]::ToInt32'
+
+        # 7. Invoke-WPFUIElements prevents StaysOpen=False popup reopen race
+        $uiText = [IO.File]::ReadAllText((Join-Path $script:repoRoot 'functions\public\Invoke-WPFUIElements.ps1'), [Text.Encoding]::UTF8)
+        $uiText | Should -Match '\$bundlePopup\.Tag'
+
+        # 8. Set-KaanService logs warnings instead of silently swallowing errors
+        $svcText = [IO.File]::ReadAllText((Join-Path $script:repoRoot 'functions\private\Set-KaanService.ps1'), [Text.Encoding]::UTF8)
+        $svcText | Should -Match 'DelayedAutoStart sifirlanamadi'
+        $svcText | Should -Match 'durdurulamadi'
+    }
 }
