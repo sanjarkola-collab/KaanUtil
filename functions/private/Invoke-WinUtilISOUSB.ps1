@@ -244,6 +244,8 @@ function Invoke-WinUtilISOWriteUSB {
             Step-WinUtilJob -Status "Assigning drive letters..." -Percent 30
             Start-Sleep -Seconds 2
             Update-Disk -Number $DiskNumber
+            $refreshedPart = Get-Partition -DiskNumber $DiskNumber -PartitionNumber $winpePart.PartitionNumber -ErrorAction SilentlyContinue
+            if ($null -ne $refreshedPart) { $winpePart = $refreshedPart }
 
             if (-not [string]::IsNullOrWhiteSpace([string]$winpePart.DriveLetter)) {
                 try { Remove-PartitionAccessPath -DiskNumber $DiskNumber -PartitionNumber $winpePart.PartitionNumber -AccessPath "$($winpePart.DriveLetter):" } catch { Write-WinUtilISOLog -Level "WARN" -Message "Could not remove existing partition access path: $_" }

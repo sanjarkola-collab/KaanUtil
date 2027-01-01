@@ -54,12 +54,27 @@ function Invoke-KaanCrysisTweak {
         [switch]$DryRun
     )
 
-    $isDryRun = $DryRun -or ($null -ne $sync -and $sync.DryRun -eq $true)
+    $syncRef = if (Test-Path -LiteralPath 'variable:sync' -ErrorAction SilentlyContinue) { $sync } else { $null }
+    $isDryRun = $DryRun -or ($null -ne $syncRef -and $syncRef.DryRun -eq $true)
 
-    if (-not $Undo -and $null -ne $sync -and $null -ne $sync.configs -and $null -ne $sync.configs.crysistweaks) {
-        $crysisEntryProp = $sync.configs.crysistweaks.PSObject.Properties[$TweakKey]
-        if ($null -ne $crysisEntryProp -and $null -ne $crysisEntryProp.Value -and (Get-Command -Name 'Test-KaanTweakOsCompatibility' -ErrorAction SilentlyContinue)) {
-            $compat = Test-KaanTweakOsCompatibility -TweakEntry $crysisEntryProp.Value -TweakKey $TweakKey
+    $getCfgProp = {
+        param($Obj, [string]$Name)
+        if ($null -eq $Obj) { return $null }
+        if ($Obj -is [System.Collections.IDictionary]) {
+            if ($Obj.Contains($Name)) { return $Obj[$Name] }
+            return $null
+        }
+        $p = $Obj.PSObject.Properties[$Name]
+        if ($null -ne $p) { return $p.Value }
+        return $null
+    }
+    $syncConfigs = & $getCfgProp $syncRef 'configs'
+    $crysisTweaks = & $getCfgProp $syncConfigs 'crysistweaks'
+
+    if (-not $Undo -and $null -ne $crysisTweaks) {
+        $crysisEntry = & $getCfgProp $crysisTweaks $TweakKey
+        if ($null -ne $crysisEntry -and (Get-Command -Name 'Test-KaanTweakOsCompatibility' -ErrorAction SilentlyContinue)) {
+            $compat = Test-KaanTweakOsCompatibility -TweakEntry $crysisEntry -TweakKey $TweakKey
             $isCompat = if ($null -ne $compat -and $null -ne $compat.PSObject.Properties['Compatible']) {
                 [bool]$compat.Compatible
             } elseif ($null -ne $compat -and $null -ne $compat.PSObject.Properties['IsCompatible']) {
@@ -77,7 +92,8 @@ function Invoke-KaanCrysisTweak {
     $hasTxHelpers = [bool](Get-Command -Name 'Start-KaanRevertTransaction' -ErrorAction SilentlyContinue) -and
                     [bool](Get-Command -Name 'Add-KaanRevertStep' -ErrorAction SilentlyContinue) -and
                     [bool](Get-Command -Name 'Complete-KaanRevertTransaction' -ErrorAction SilentlyContinue)
-    $hasActiveTx = ($null -ne $sync -and ($sync -is [System.Collections.IDictionary]) -and $null -ne $sync['KaanActiveRevertTx']) -or ($null -ne $script:KaanActiveRevertTx)
+    $scriptActiveTx = if (Test-Path -LiteralPath 'variable:script:KaanActiveRevertTx' -ErrorAction SilentlyContinue) { $script:KaanActiveRevertTx } else { $null }
+    $hasActiveTx = ($null -ne $syncRef -and ($syncRef -is [System.Collections.IDictionary]) -and $syncRef.Contains('KaanActiveRevertTx') -and $null -ne $syncRef['KaanActiveRevertTx']) -or ($null -ne $scriptActiveTx)
     $localTx = $null
     if (-not $Undo -and -not $isDryRun -and $hasTxHelpers -and -not $hasActiveTx) {
         try { $localTx = Start-KaanRevertTransaction -Name $TweakKey } catch { $localTx = $null }
@@ -138,8 +154,8 @@ function Invoke-KaanCrysisTweak {
                 if (Test-KaanActionFailed $msiResult) {
                     $backupDir = if (Get-Command -Name 'Get-KaanUnifiedBackupRoot' -ErrorAction SilentlyContinue) {
                         Get-KaanUnifiedBackupRoot
-                    } elseif ($sync -and $sync.winutildir) {
-                        Join-Path $sync.winutildir "backups"
+                    } elseif ($syncRef -and $syncRef.winutildir) {
+                        Join-Path $syncRef.winutildir "backups"
                     } elseif (-not [string]::IsNullOrWhiteSpace($env:LocalAppData)) {
                         Join-Path $env:LocalAppData "winutil\backups"
                     } else {
@@ -172,17 +188,36 @@ function Invoke-KaanCrysisTweak {
         "WPFTweaksDisableNicPowerSaving" {
             $networkResult = Set-KaanNetworkAdapterPolicy -Mode "PowerSaving" -Undo:$Undo -DryRun:$isDryRun
             if ($Undo -and (Test-KaanActionFailed $networkResult)) {
-                $stateFile = if ($sync -and $sync.winutildir) { Join-Path $sync.winutildir "state\network-adapter-policy.json" } else { "$env:ProgramData\KaanToolbox\state\network-adapter-policy.json" }
+                $stateCandidates = [System.Collections.Generic.List[string]]::new()
+                $isIsolatedTestDir = $false
+                if ($syncRef -and $syncRef.winutildir) {
+                    $wd = [string]$syncRef.winutildir
+                    $tempRoot = [System.IO.Path]::GetFullPath([System.IO.Path]::GetTempPath()).TrimEnd('\') + '\'
+                    $wdFull = try { [System.IO.Path]::GetFullPath($wd) } catch { $wd }
+                    $isIsolatedTestDir = ($wd -like '*TestDrive*') -or $wdFull.StartsWith($tempRoot, [System.StringComparison]::OrdinalIgnoreCase)
+                    $stateCandidates.Add((Join-Path $wd "state\network-adapter-policy.json"))
+                }
+                $pdStatePath = "$env:ProgramData\KaanToolbox\state\network-adapter-policy.json"
+                if (-not $isIsolatedTestDir -and -not $stateCandidates.Contains($pdStatePath)) {
+                    $stateCandidates.Add($pdStatePath)
+                }
                 $hasRecord = $false
                 $corruptedState = $false
-                if (Test-Path -LiteralPath $stateFile) {
+                foreach ($stateFile in $stateCandidates) {
+                    if (-not (Test-Path -LiteralPath $stateFile)) { continue }
+                    if ([string]::Equals($stateFile, $pdStatePath, [System.StringComparison]::OrdinalIgnoreCase) -and (Get-Command -Name 'Test-KaanStateFileUsable' -ErrorAction SilentlyContinue)) {
+                        if (-not (Test-KaanStateFileUsable -Path $stateFile -Component 'Network')) {
+                            $corruptedState = $true
+                            continue
+                        }
+                    }
                     try {
                         $rawState = Get-Content -LiteralPath $stateFile -Raw -Encoding UTF8 -ErrorAction Stop
                         if ([string]::IsNullOrWhiteSpace($rawState)) {
                             throw "State file is empty or whitespace"
                         }
                         $parsedState = $rawState | ConvertFrom-Json -ErrorAction Stop
-                        if ($parsedState -and @($parsedState.PowerSaving).Count -gt 0) { $hasRecord = $true }
+                        if ($parsedState -and @($parsedState.PowerSaving).Count -gt 0) { $hasRecord = $true; break }
                     } catch {
                         $corruptedState = $true
                         Write-KaanUiLog -Level "WARN" -Component "Network" -Message "PowerSaving geri alma durum dosyasi okunamadi veya bozuk ($stateFile): $($_.Exception.Message)"
@@ -198,17 +233,36 @@ function Invoke-KaanCrysisTweak {
         "WPFTweaksEnableLowLatencyNic" {
             $networkResult = Set-KaanNetworkAdapterPolicy -Mode "LowLatencyRss" -Undo:$Undo -DryRun:$isDryRun
             if ($Undo -and (Test-KaanActionFailed $networkResult)) {
-                $stateFile = if ($sync -and $sync.winutildir) { Join-Path $sync.winutildir "state\network-adapter-policy.json" } else { "$env:ProgramData\KaanToolbox\state\network-adapter-policy.json" }
+                $stateCandidates = [System.Collections.Generic.List[string]]::new()
+                $isIsolatedTestDir = $false
+                if ($syncRef -and $syncRef.winutildir) {
+                    $wd = [string]$syncRef.winutildir
+                    $tempRoot = [System.IO.Path]::GetFullPath([System.IO.Path]::GetTempPath()).TrimEnd('\') + '\'
+                    $wdFull = try { [System.IO.Path]::GetFullPath($wd) } catch { $wd }
+                    $isIsolatedTestDir = ($wd -like '*TestDrive*') -or $wdFull.StartsWith($tempRoot, [System.StringComparison]::OrdinalIgnoreCase)
+                    $stateCandidates.Add((Join-Path $wd "state\network-adapter-policy.json"))
+                }
+                $pdStatePath = "$env:ProgramData\KaanToolbox\state\network-adapter-policy.json"
+                if (-not $isIsolatedTestDir -and -not $stateCandidates.Contains($pdStatePath)) {
+                    $stateCandidates.Add($pdStatePath)
+                }
                 $hasRecord = $false
                 $corruptedState = $false
-                if (Test-Path -LiteralPath $stateFile) {
+                foreach ($stateFile in $stateCandidates) {
+                    if (-not (Test-Path -LiteralPath $stateFile)) { continue }
+                    if ([string]::Equals($stateFile, $pdStatePath, [System.StringComparison]::OrdinalIgnoreCase) -and (Get-Command -Name 'Test-KaanStateFileUsable' -ErrorAction SilentlyContinue)) {
+                        if (-not (Test-KaanStateFileUsable -Path $stateFile -Component 'Network')) {
+                            $corruptedState = $true
+                            continue
+                        }
+                    }
                     try {
                         $rawState = Get-Content -LiteralPath $stateFile -Raw -Encoding UTF8 -ErrorAction Stop
                         if ([string]::IsNullOrWhiteSpace($rawState)) {
                             throw "State file is empty or whitespace"
                         }
                         $parsedState = $rawState | ConvertFrom-Json -ErrorAction Stop
-                        if ($parsedState -and @($parsedState.LowLatencyRss).Count -gt 0) { $hasRecord = $true }
+                        if ($parsedState -and @($parsedState.LowLatencyRss).Count -gt 0) { $hasRecord = $true; break }
                     } catch {
                         $corruptedState = $true
                         Write-KaanUiLog -Level "WARN" -Component "Network" -Message "LowLatencyRss geri alma durum dosyasi okunamadi veya bozuk ($stateFile): $($_.Exception.Message)"
@@ -261,8 +315,7 @@ function Invoke-KaanCrysisTweak {
                 return (Invoke-KaanDeclarativeTweak -TweakKey $TweakKey -Undo:$Undo -DryRun:$isDryRun)
             }
 
-            $crysisTweaks = if ($null -ne $sync -and $null -ne $sync.configs) { $sync.configs.crysistweaks } else { $null }
-            $isCrysisEntry = ($null -ne $crysisTweaks -and $null -ne $crysisTweaks.PSObject.Properties[$TweakKey])
+            $isCrysisEntry = ($null -ne $crysisTweaks -and $null -ne (& $getCfgProp $crysisTweaks $TweakKey))
             if (-not $isCrysisEntry -and -not [string]::IsNullOrWhiteSpace($TweakKey)) {
                 # Eski bir kimlik (or. WPFTweaksDisableMpo) veya baska bir yapilandirmanin
                 # anahtari: takma adlari cozen genel yola devredilir. Invoke-KaanTweak bu

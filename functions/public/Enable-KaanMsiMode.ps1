@@ -22,7 +22,8 @@
         [switch]$DryRun
     )
 
-    $isDryRun = $DryRun -or ($null -ne $sync -and $sync.DryRun -eq $true)
+    $syncRef = if (Test-Path -LiteralPath 'variable:sync' -ErrorAction SilentlyContinue) { $sync } else { $null }
+    $isDryRun = $DryRun -or ($null -ne $syncRef -and $syncRef.DryRun -eq $true)
     Write-KaanUiLog -Level "INFO" -Component "MSI" -Message "MSI Modu optimizasyonu başlatılıyor..."
 
     $devices = @(Get-KaanMsiDeviceList -ShowAll:$false)
@@ -32,7 +33,7 @@
     }
 
     $targetDevices = @(if ($DeviceIds -and $DeviceIds.Count -gt 0) {
-        $devices | Where-Object { $DeviceIds -contains $_.DeviceID }
+        $devices | Where-Object { $DeviceIds -contains $_.DeviceID -or ($_.PSObject.Properties['MsiRegPath'] -and $DeviceIds -contains $_.MsiRegPath) }
     } else {
         $devices | Where-Object { $Categories -contains $_.Category }
     })
@@ -44,8 +45,8 @@
 
     $backupDir = if (Get-Command -Name 'Get-KaanUnifiedBackupRoot' -ErrorAction SilentlyContinue) {
         Get-KaanUnifiedBackupRoot
-    } elseif ($sync -and $sync.winutildir) {
-        Join-Path $sync.winutildir "backups"
+    } elseif ($syncRef -and $syncRef.winutildir) {
+        Join-Path $syncRef.winutildir "backups"
     } elseif (-not [string]::IsNullOrWhiteSpace($env:LocalAppData)) {
         Join-Path $env:LocalAppData "winutil\backups"
     } else {
@@ -70,7 +71,7 @@
             $oldMsi = (Get-ItemProperty -LiteralPath $d.MsiRegPath -Name 'MSISupported' -ErrorAction SilentlyContinue).MSISupported
         }
         $oldPriority = $null
-        if (Test-Path -LiteralPath $d.AffinityRegPath) {
+        if ($d.AffinityRegPath -and (Test-Path -LiteralPath $d.AffinityRegPath)) {
             $oldPriority = (Get-ItemProperty -LiteralPath $d.AffinityRegPath -Name 'DevicePriority' -ErrorAction SilentlyContinue).DevicePriority
         }
         $oldMessageLimit = $null
@@ -119,7 +120,7 @@
     # ILK YEDEK KAZANIR + Artimli guvenilir yedekleme.
     $canUseTrustedRoot = [bool](Get-Command -Name Get-KaanBackupRoot -ErrorAction SilentlyContinue) -and
                          [bool](Get-Command -Name Get-KaanTrustedBackupFile -ErrorAction SilentlyContinue) -and
-                         (-not ($sync -and $sync.winutildir -and $sync.winutildir -like '*TestDrive*'))
+                         (-not ($syncRef -and $syncRef.winutildir -and $syncRef.winutildir -like '*TestDrive*'))
     $existingMsiBackup = if ($canUseTrustedRoot) {
         Get-KaanTrustedBackupFile -Filter 'MsiState_*.json' -Component "MSI"
     } else {
@@ -248,7 +249,7 @@
                 Write-KaanUiLog -Level "WARN" -Component "MSI" -Message "$($d.Name): MessageNumberLimit=$MessageNumberLimit yazildi. Aygit bu kadar vektoru desteklemiyorsa yeniden baslatmada Kod 10 verebilir; sorun olursa Restore-KaanMsiMode calistirin."
             }
 
-            if ($null -ne $priorityVal) {
+            if ($null -ne $priorityVal -and -not [string]::IsNullOrWhiteSpace([string]$d.AffinityRegPath)) {
                 if (-not (Test-Path -LiteralPath $d.AffinityRegPath)) {
                     New-Item -Path $d.AffinityRegPath -ItemType Directory -Force | Out-Null
                 }

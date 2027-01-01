@@ -502,7 +502,8 @@ function Invoke-DMModeVerify {
         try { $lastRun = [datetime]::Parse([string]$state.LastRun, $script:Inv, [System.Globalization.DateTimeStyles]::RoundtripKind) } catch { $lastRun = $null }
         $null = Get-DMSystemInfo
         $boot = $script:Cache['LastBootValue']
-        if ($state.RebootRequired -and $null -ne $lastRun -and $boot -is [datetime]) {
+        $stateRebootReq = ($null -ne $state.PSObject.Properties['RebootRequired'] -and [bool]$state.RebootRequired)
+        if ($stateRebootReq -and $null -ne $lastRun -and $boot -is [datetime]) {
             if ($boot -gt $lastRun.ToLocalTime()) { Write-DMOut ('  Son çalıştırmadan sonra yeniden başlatma yapıldı (' + (Format-DMDateTime $boot) + ').') 'Good' }
             else { Write-DMOut '  Önceki kurulum yeniden başlatma bekliyor.' 'Warn' }
         }
@@ -510,10 +511,11 @@ function Invoke-DMModeVerify {
         Write-DMOut '  State dosyası yok; yalnızca güncel durum doğrulanıyor.' 'Dim'
     }
     $stillPending = New-Object System.Collections.ArrayList
-    if ($null -ne $state -and $state.PendingVerification) {
+    $statePending = if ($null -ne $state -and $null -ne $state.PSObject.Properties['PendingVerification']) { $state.PendingVerification } else { $null }
+    if ($statePending) {
         Write-DMOut ''
         Write-DMOut '  Bekleyen doğrulamalar:' 'Info'
-        foreach ($p in @($state.PendingVerification)) {
+        foreach ($p in @($statePending)) {
             $ok = $true
             $texts = New-Object System.Collections.Generic.List[string]
             foreach ($iid in @($p.InstanceIds)) {
@@ -531,10 +533,11 @@ function Invoke-DMModeVerify {
             }
         }
     }
-    if ($null -ne $state -and $state.ProblemDevices) {
+    $stateProblem = if ($null -ne $state -and $null -ne $state.PSObject.Properties['ProblemDevices']) { $state.ProblemDevices } else { $null }
+    if ($stateProblem) {
         $nowMap = New-DMMap
         foreach ($d in @(Get-DMProblemSnapshot)) { $nowMap[$d.InstanceId] = $d }
-        $resolved = @($state.ProblemDevices | Where-Object { -not $nowMap.ContainsKey([string]$_.InstanceId) })
+        $resolved = @($stateProblem | Where-Object { -not $nowMap.ContainsKey([string]$_.InstanceId) })
         if ($resolved.Count -gt 0) {
             Write-DMOut ''
             Write-DMOut ('  Önceki çalıştırmadan bu yana çözülen cihazlar: {0}' -f $resolved.Count) 'Good'
@@ -545,7 +548,7 @@ function Invoke-DMModeVerify {
     Show-DMRebootNotice
     if (-not $script:Opt.DryRun) {
         $history = @()
-        if ($null -ne $state -and $state.History) { $history = @($state.History) }
+        if ($null -ne $state -and $null -ne $state.PSObject.Properties['History'] -and $state.History) { $history = @($state.History) }
         $newState = [pscustomobject]@{
             SchemaVersion       = 1
             Tool                = $script:ToolName
@@ -652,7 +655,7 @@ function Show-DMSettingsMenu {
         switch ($c.Trim()) {
             '1' {
                 $script:Opt.Offline = -not $script:Opt.Offline; $settings.Offline = $script:Opt.Offline
-                foreach ($k in @('Internet', 'WUSearch')) { $script:Cache.Remove($k) }
+                foreach ($k in @('Internet', 'WUSearch')) { $null = $script:Cache.Remove($k) }
                 Save-DMSettings $settings
             }
             '2' {
@@ -662,7 +665,7 @@ function Show-DMSettingsMenu {
                     $resolved = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($p.Trim().Trim('"'))
                     $script:Opt.DriversPath = $resolved; $settings.DriversPath = $resolved
                 }
-                foreach ($k in @('OfflineRepo', 'OfflineMatches')) { $script:Cache.Remove($k) }
+                foreach ($k in @('OfflineRepo', 'OfflineMatches')) { $null = $script:Cache.Remove($k) }
                 Save-DMSettings $settings
             }
             '3' { $script:Opt.CreateRestorePointUnattended = -not $script:Opt.CreateRestorePointUnattended; $settings.CreateRestorePointUnattended = $script:Opt.CreateRestorePointUnattended; Save-DMSettings $settings }
@@ -850,7 +853,7 @@ function Start-DMDriverManager {
         Write-DMLog -Level Critical -Action 'Main' -Result 'Beklenmeyen hata' -ErrorText ($_.Exception.Message + ' @ ' + $_.InvocationInfo.PositionMessage)
         $script:ExitCode = 1
     } finally {
-        Close-DMWUSession
+        Close-DMWUSession -ForceCleanup
         Write-DMLog -Level Info -Action 'End' -Result ('ExitCode ' + $script:ExitCode) -Quiet
     }
     if ($Elevated -and $script:Opt.Interactive -and $m -cne 'Menu') { $null = Read-Host 'Pencereyi kapatmak için Enter' }

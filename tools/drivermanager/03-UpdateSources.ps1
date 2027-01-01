@@ -28,7 +28,8 @@ function Clear-DMTimedOutWUSession {
 }
 
 function Close-DMWUSession {
-    Clear-DMTimedOutWUSession
+    param([switch]$ForceCleanup)
+    Clear-DMTimedOutWUSession -Force:$ForceCleanup
     if ($null -ne $script:WUComMap) {
         foreach ($key in @($script:WUComMap.Keys)) {
             $comObj = $script:WUComMap[$key]
@@ -65,8 +66,14 @@ function Invoke-DMWUSearchWithTimeout {
                 $session = New-Object -ComObject 'Microsoft.Update.Session' -ErrorAction Stop
                 try { $session.ClientApplicationID = $clientName } catch { $null = $_ }
                 $searcher = $session.CreateUpdateSearcher()
-                try { $searcher.Online = $true } catch { $null = $_ }
-                [pscustomobject]@{ Session = $session; Result = $searcher.Search($criteria) }
+                try {
+                    try { $searcher.Online = $true } catch { $null = $_ }
+                    [pscustomobject]@{ Session = $session; Result = $searcher.Search($criteria) }
+                } finally {
+                    if ($null -ne $searcher -and [System.Runtime.InteropServices.Marshal]::IsComObject($searcher)) {
+                        try { [void][System.Runtime.InteropServices.Marshal]::ReleaseComObject($searcher) } catch { $null = $_ }
+                    }
+                }
             }).AddArgument($Criteria).AddArgument($ClientName)
         $handle = $ps.BeginInvoke()
         if (-not $handle.AsyncWaitHandle.WaitOne([TimeSpan]::FromSeconds($TimeoutSec))) {
@@ -120,6 +127,8 @@ function Search-DMWindowsUpdateDrivers {
     }
     Write-DMOut '  Windows Update sürücü taraması yapılıyor (birkaç dakika sürebilir)...' 'Info'
     $res.Performed = $true
+    $searchResult = $null
+    $updatesColl = $null
     try {
         $criteria = "IsInstalled=0 and Type='Driver'"
         $timeoutSec = [int]$script:Opt.UpdateTimeoutSec
@@ -130,11 +139,14 @@ function Search-DMWindowsUpdateDrivers {
         $inv = @(Get-DMInventory)
         $idx = Get-DMIdIndex -Inventory $inv
         $list = New-Object System.Collections.ArrayList
+        $updatesColl = $searchResult.Updates
         $count = 0
-        try { $count = [int]$searchResult.Updates.Count } catch { $count = 0 }
+        try { $count = [int]$updatesColl.Count } catch { $count = 0 }
         for ($i = 0; $i -lt $count; $i++) {
+            $u = $null
+            $keptUpdate = $false
             try {
-                $u = $searchResult.Updates.Item($i)
+                $u = $updatesColl.Item($i)
                 if ($u.IsHidden) { continue }
                 $updateId = [string]$u.Identity.UpdateID
                 $hwid = ConvertTo-DMUpper ([string]$u.DriverHardwareID)
@@ -171,6 +183,7 @@ function Search-DMWindowsUpdateDrivers {
                 $matchType = ''
                 if ($best.Count -gt 0) { if ($bestRank -ge 100) { $matchType = 'CompatibleId' } else { $matchType = 'HardwareId' } }
                 $script:WUComMap[$updateId] = $u
+                $keptUpdate = $true
                 [void]$list.Add([pscustomobject]@{
                         UpdateId           = $updateId
                         Title              = [string]$u.Title
@@ -190,6 +203,10 @@ function Search-DMWindowsUpdateDrivers {
                     })
             } catch {
                 Write-DMLog -Level Warning -Action 'WUSearch' -Result ('Güncelleme #{0} okunamadı' -f $i) -ErrorText $_.Exception.Message
+            } finally {
+                if (-not $keptUpdate -and $null -ne $u -and [System.Runtime.InteropServices.Marshal]::IsComObject($u)) {
+                    try { [void][System.Runtime.InteropServices.Marshal]::ReleaseComObject($u) } catch { $null = $_ }
+                }
             }
         }
         $res.Updates = $list.ToArray()
@@ -201,6 +218,13 @@ function Search-DMWindowsUpdateDrivers {
         $res.Success = $false
         $res.Reason = 'Windows Update araması başarısız: ' + (Get-DMHResultText $_.Exception) + ' ' + $_.Exception.Message
         Write-DMLog -Level Error -Action 'WUSearch' -Source 'WindowsUpdate' -Result 'Arama başarısız' -ErrorText $res.Reason
+    } finally {
+        if ($null -ne $updatesColl -and [System.Runtime.InteropServices.Marshal]::IsComObject($updatesColl)) {
+            try { [void][System.Runtime.InteropServices.Marshal]::ReleaseComObject($updatesColl) } catch { $null = $_ }
+        }
+        if ($null -ne $searchResult -and [System.Runtime.InteropServices.Marshal]::IsComObject($searchResult)) {
+            try { [void][System.Runtime.InteropServices.Marshal]::ReleaseComObject($searchResult) } catch { $null = $_ }
+        }
     }
     return $res
 }
@@ -367,9 +391,9 @@ function Read-DMInfFile {
             if ($kv.Key -and -not $ver.ContainsKey($kv.Key)) { $ver[$kv.Key] = $kv.Value }
         }
     }
-    $provider = Resolve-DMInfString ([string]$ver['Provider']) $strings
-    $class = Resolve-DMInfString ([string]$ver['Class']) $strings
-    $driverVer = Resolve-DMInfString ([string]$ver['DriverVer']) $strings
+    $provider = if ($ver.ContainsKey('Provider')) { Resolve-DMInfString ([string]$ver['Provider']) $strings } else { '' }
+    $class = if ($ver.ContainsKey('Class')) { Resolve-DMInfString ([string]$ver['Class']) $strings } else { '' }
+    $driverVer = if ($ver.ContainsKey('DriverVer')) { Resolve-DMInfString ([string]$ver['DriverVer']) $strings } else { '' }
     $dvDate = ''; $dvVersion = ''
     if ($driverVer) {
         $dvParts = $driverVer.Split(',')
@@ -379,7 +403,10 @@ function Read-DMInfFile {
     $catalog = ''
     $catKeys = New-Object System.Collections.Generic.List[string]
     $archPrefix = 'CatalogFile.NT' + $Arch + '.'
-    $buildCatKeys = @($ver.Keys | Where-Object { $_ -like ($archPrefix + '*') } | Sort-Object Length -Descending)
+    $buildCatKeys = @($ver.Keys | Where-Object {
+        $kStr = [string]$_
+        $kStr.StartsWith($archPrefix, [StringComparison]::OrdinalIgnoreCase) -and (Test-DMInfDecoration -Decoration $kStr.Substring('CatalogFile.'.Length) -Arch $Arch -Build $Build)
+    } | Sort-Object Length -Descending)
     foreach ($bk in $buildCatKeys) { $catKeys.Add([string]$bk) }
     foreach ($ck in @(('CatalogFile.NT' + $Arch), 'CatalogFile.NT', 'CatalogFile')) {
         if (-not $catKeys.Contains($ck)) { $catKeys.Add($ck) }
@@ -516,11 +543,41 @@ function Test-DMPackageSignature {
                         $infHashMatches = $true
                     } else {
                         $hasMismatch = ($null -ne $catRes.PSObject.Properties['HashMismatch'] -and $catRes.HashMismatch -and @($catRes.HashMismatch).Count -gt 0)
+                        $hasUncatalogedCode = $false
                         if (-not $hasMismatch -and $catRes.CatalogItems -and $catRes.PathItems) {
-                            $catKey = @($catRes.CatalogItems.Keys | Where-Object { [string]::Equals([System.IO.Path]::GetFileName([string]$_), [string]$Package.InfName, [StringComparison]::OrdinalIgnoreCase) }) | Select-Object -First 1
-                            $pathKey = @($catRes.PathItems.Keys | Where-Object { [string]::Equals([System.IO.Path]::GetFileName([string]$_), [string]$Package.InfName, [StringComparison]::OrdinalIgnoreCase) }) | Select-Object -First 1
-                            if ($catKey -and $pathKey -and [string]::Equals([string]$catRes.CatalogItems[$catKey], [string]$catRes.PathItems[$pathKey], [StringComparison]::OrdinalIgnoreCase)) {
-                                $infHashMatches = $true
+                            $codeExtRx = [regex]::new('\.(sys|dll|exe|drv|ocx|cpl|scr|cat|msi|ps1|bat|cmd|vbs)$', ([System.Text.RegularExpressions.RegexOptions]::IgnoreCase -bor [System.Text.RegularExpressions.RegexOptions]::CultureInvariant))
+                            $catKeySet = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
+                            foreach ($ckItem in $catRes.CatalogItems.Keys) {
+                                [void]$catKeySet.Add(([string]$ckItem).Replace('/', '\').TrimStart('\'))
+                            }
+                            foreach ($pkItem in $catRes.PathItems.Keys) {
+                                $pkNorm = ([string]$pkItem).Replace('/', '\').TrimStart('\')
+                                if (-not $catKeySet.Contains($pkNorm) -and $codeExtRx.IsMatch($pkNorm)) {
+                                    $hasUncatalogedCode = $true
+                                    break
+                                }
+                            }
+                            if (-not $hasUncatalogedCode) {
+                                $infNorm = ([string]$Package.InfName).Replace('/', '\').TrimStart('\')
+                                $catKey = @($catRes.CatalogItems.Keys | Where-Object {
+                                    $kNorm = ([string]$_).Replace('/', '\').TrimStart('\')
+                                    [string]::Equals($kNorm, $infNorm, [StringComparison]::OrdinalIgnoreCase)
+                                }) | Select-Object -First 1
+                                $pathKey = @($catRes.PathItems.Keys | Where-Object {
+                                    $kNorm = ([string]$_).Replace('/', '\').TrimStart('\')
+                                    [string]::Equals($kNorm, $infNorm, [StringComparison]::OrdinalIgnoreCase)
+                                }) | Select-Object -First 1
+                                if (-not $catKey -and -not $infNorm.Contains('\')) {
+                                    $catMatches = @($catRes.CatalogItems.Keys | Where-Object { [string]::Equals([System.IO.Path]::GetFileName([string]$_), $infNorm, [StringComparison]::OrdinalIgnoreCase) })
+                                    $pathMatches = @($catRes.PathItems.Keys | Where-Object { [string]::Equals([System.IO.Path]::GetFileName([string]$_), $infNorm, [StringComparison]::OrdinalIgnoreCase) })
+                                    if ($catMatches.Count -eq 1 -and $pathMatches.Count -eq 1) {
+                                        $catKey = $catMatches[0]
+                                        $pathKey = $pathMatches[0]
+                                    }
+                                }
+                                if ($catKey -and $pathKey -and [string]::Equals([string]$catRes.CatalogItems[$catKey], [string]$catRes.PathItems[$pathKey], [StringComparison]::OrdinalIgnoreCase)) {
+                                    $infHashMatches = $true
+                                }
                             }
                         }
                     }

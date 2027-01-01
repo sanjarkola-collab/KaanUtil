@@ -264,6 +264,10 @@ function Invoke-KaanFluentUiButton {
             if ($sync.WPFAtlasModUsability -and $sync.WPFAtlasModUsability.IsChecked -eq $true) { $subs.Add('AtlasUsability') }
             $secWu = ($sync.WPFAtlasOptSecurityUpdates -and $sync.WPFAtlasOptSecurityUpdates.IsChecked -eq $true)
             $disVbs = ($sync.WPFAtlasOptDisableVbs -and $sync.WPFAtlasOptDisableVbs.IsChecked -eq $true)
+            if ($subs.Count -eq 0 -and -not $disVbs) {
+                Write-KaanUiLog -Level 'WARN' -Component 'AtlasProfile' -Message 'Önizleme için en az bir AtlasOS alt modülü veya opsiyonel ayar seçin.'
+                return $true
+            }
             Start-WinUtilJob -Name 'AtlasOS Profil Önizleme (DryRun)' -Parameters @{ Subs = $subs.ToArray(); SecWu = $secWu; DisVbs = $disVbs } -ScriptBlock {
                 param($Subs, $SecWu, $DisVbs)
                 $res = Invoke-KaanAtlasProfile -Submodules $Subs -SecurityUpdatesOnly:$SecWu -ConfirmDisableVbs:$DisVbs -DryRun
@@ -282,6 +286,10 @@ function Invoke-KaanFluentUiButton {
             if ($sync.WPFAtlasModUsability -and $sync.WPFAtlasModUsability.IsChecked -eq $true) { $subs.Add('AtlasUsability') }
             $secWu = ($sync.WPFAtlasOptSecurityUpdates -and $sync.WPFAtlasOptSecurityUpdates.IsChecked -eq $true)
             $disVbs = ($sync.WPFAtlasOptDisableVbs -and $sync.WPFAtlasOptDisableVbs.IsChecked -eq $true)
+            if ($subs.Count -eq 0 -and -not $disVbs) {
+                Write-KaanUiLog -Level 'WARN' -Component 'AtlasProfile' -Message 'Uygulamak için en az bir AtlasOS alt modülü veya opsiyonel ayar seçin.'
+                return $true
+            }
             Start-WinUtilJob -Name 'AtlasOS Güvenli Profil' -Parameters @{ Subs = $subs.ToArray(); SecWu = $secWu; DisVbs = $disVbs; IsDry = $isDryRun } -ScriptBlock {
                 param($Subs, $SecWu, $DisVbs, $IsDry)
                 $res = Invoke-KaanAtlasProfile -Submodules $Subs -SecurityUpdatesOnly:$SecWu -ConfirmDisableVbs:$DisVbs -DryRun:$IsDry
@@ -302,10 +310,9 @@ function Invoke-KaanFluentUiButton {
             if ($subs.Count -eq 0) {
                 $subs.AddRange([string[]]@('AtlasPowerTimer', 'AtlasLatencyHardware', 'AtlasPrivacyTelemetry', 'AtlasUsability'))
             }
-            $disVbs = ($sync.WPFAtlasOptDisableVbs -and $sync.WPFAtlasOptDisableVbs.IsChecked -eq $true)
-            Start-WinUtilJob -Name 'AtlasOS Profil Geri Alma' -Parameters @{ Subs = $subs.ToArray(); DisVbs = $disVbs; IsDry = $isDryRun } -ScriptBlock {
-                param($Subs, $DisVbs, $IsDry)
-                $res = Invoke-KaanAtlasProfile -Submodules $Subs -Undo -ConfirmDisableVbs:$DisVbs -DryRun:$IsDry
+            Start-WinUtilJob -Name 'AtlasOS Profil Geri Alma' -Parameters @{ Subs = $subs.ToArray(); IsDry = $isDryRun } -ScriptBlock {
+                param($Subs, $IsDry)
+                $res = Invoke-KaanAtlasProfile -Submodules $Subs -Undo -ConfirmDisableVbs:$true -DryRun:$IsDry
                 Update-KaanAtlasStatusBadges
                 if ($null -ne $res -and $null -ne $res.PSObject.Properties['Success'] -and $res.Success -eq $false) {
                     Write-KaanUiLog -Level 'ERROR' -Component 'AtlasProfile' -Message 'AtlasOS profil geri alma başarısız oldu.'

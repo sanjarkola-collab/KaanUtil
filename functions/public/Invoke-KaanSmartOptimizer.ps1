@@ -115,7 +115,7 @@
         try {
             $cpu = Get-KaanCachedCimInstance -ClassName 'Win32_Processor' -ErrorAction SilentlyContinue | Select-Object -First 1
             if ($cpu) {
-                $analysis.CpuName = $cpu.Name.Trim()
+                $analysis.CpuName = if ($null -ne $cpu.Name) { ([string]$cpu.Name).Trim() } else { '' }
                 $analysis.CpuCores = [int]$cpu.NumberOfCores
                 $analysis.CpuLogical = [int]$cpu.NumberOfLogicalProcessors
 
@@ -173,9 +173,10 @@
             $gpus = @(Get-KaanCachedCimInstance -ClassName 'Win32_VideoController' -ErrorAction SilentlyContinue)
             $gpuVendors = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
             $vendorIds = @{ 'VEN_10DE' = 'NVIDIA'; 'VEN_1002' = 'AMD'; 'VEN_1022' = 'AMD'; 'VEN_8086' = 'Intel'; 'VEN_5143' = 'Qualcomm'; 'QCOM' = 'Qualcomm' }
-            $virtualRx = '(?i)Microsoft Basic|Remote Desktop|VMware|VirtualBox|Citrix|Parsec|Hyper-V|RDPDD'
+            $virtualRx = [regex]::new('Microsoft Basic|Remote Desktop|VMware|VirtualBox|Citrix|Parsec|Hyper-V|RDPDD', ([System.Text.RegularExpressions.RegexOptions]::IgnoreCase -bor [System.Text.RegularExpressions.RegexOptions]::CultureInvariant))
+            $rootSwdRx = [regex]::new('^(ROOT|SWD)\\', ([System.Text.RegularExpressions.RegexOptions]::IgnoreCase -bor [System.Text.RegularExpressions.RegexOptions]::CultureInvariant))
             foreach ($g in $gpus) {
-                if ([string]$g.Name -match $virtualRx -or [string]$g.PNPDeviceID -match '^(?i)(ROOT|SWD)\\') { continue }
+                if ($virtualRx.IsMatch([string]$g.Name) -or $rootSwdRx.IsMatch([string]$g.PNPDeviceID)) { continue }
                 $deviceId = [string]$g.PNPDeviceID
                 foreach ($vendorId in $vendorIds.Keys) {
                     if ($deviceId.IndexOf($vendorId, [StringComparison]::OrdinalIgnoreCase) -ge 0) { [void]$gpuVendors.Add($vendorIds[$vendorId]) }
@@ -279,7 +280,8 @@
     }
 
     if ($Undo -or $AutoApply) {
-        $dry = $DryRun -or ($null -ne $sync -and $sync.DryRun -eq $true)
+        $syncRef = if (Test-Path -LiteralPath 'variable:sync' -ErrorAction SilentlyContinue) { $sync } else { $null }
+        $dry = $DryRun -or ($null -ne $syncRef -and $syncRef.DryRun -eq $true)
         $failedList = New-Object System.Collections.Generic.List[string]
         $tweakSequence = @($analysis.RecommendedTweaks)
         if ($Undo) {

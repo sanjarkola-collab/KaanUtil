@@ -633,6 +633,9 @@
             try { Invoke-WPFTab "WPFTab2BT" -Yield } catch { Write-WinUtilErrorRecord -ErrorRecord $_ -Component "UI" -Context "Baslangic sekmesi acilamadi" }  # Switch to Tweaks tab instead
         }
         else {
+            if ($sync.Offline -eq $true -and $sync.WPFOfflineBanner) {
+                $sync.WPFOfflineBanner.Visibility = [System.Windows.Visibility]::Visible
+            }
             # Online - ensure install tab is enabled
             $sync.WPFTab1BT.IsEnabled = $true
             $sync.WPFTab1BT.Opacity = 1.0

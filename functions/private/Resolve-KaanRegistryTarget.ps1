@@ -14,7 +14,7 @@
         [string]$Path
     )
 
-    $normalized = $Path -replace '^Microsoft\.PowerShell\.Core\\Registry::', '' `
+    $normalized = $Path -replace '^(?:Microsoft\.PowerShell\.Core\\)?Registry::', '' `
                         -replace '^HKEY_LOCAL_MACHINE\\', 'HKLM:\' `
                         -replace '^HKEY_CURRENT_USER\\', 'HKCU:\' `
                         -replace '^HKEY_USERS\\', 'HKU:\' `

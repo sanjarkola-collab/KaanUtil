@@ -119,6 +119,7 @@ function Get-DMBoardSupport {
 function Test-DMTcpPort {
     param([string]$HostName, [int]$Port = 443, [int]$TimeoutMs = 3000)
     $client = $null
+    $iar = $null
     try {
         $client = New-Object System.Net.Sockets.TcpClient
         $iar = $client.BeginConnect($HostName, $Port, $null, $null)
@@ -129,6 +130,7 @@ function Test-DMTcpPort {
     } catch {
         return $false
     } finally {
+        if ($null -ne $iar -and $null -ne $iar.AsyncWaitHandle) { try { $iar.AsyncWaitHandle.Close() } catch { Write-Verbose 'WaitHandle kapatılamadı.' } }
         if ($null -ne $client) { try { $client.Close() } catch { Write-Verbose 'TcpClient kapatılamadı.' } }
     }
 }
@@ -180,10 +182,17 @@ function Test-DMPendingReboot {
         $sys = New-Object System.Collections.Generic.List[string]
         if (Test-Path -LiteralPath 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\RebootPending') { $sys.Add('ComponentBasedServicing') }
         if (Test-Path -LiteralPath 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\WindowsUpdate\Auto Update\RebootRequired') { $sys.Add('WindowsUpdate') }
+        $wuSys = $null
         try {
             $wuSys = New-Object -ComObject 'Microsoft.Update.SystemInfo' -ErrorAction Stop
             if ($wuSys.RebootRequired) { if (-not $sys.Contains('WindowsUpdate')) { $sys.Add('WindowsUpdate') } }
-        } catch { Write-Verbose 'Microsoft.Update.SystemInfo okunamadı.' }
+        } catch {
+            Write-Verbose 'Microsoft.Update.SystemInfo okunamadı.'
+        } finally {
+            if ($null -ne $wuSys -and [System.Runtime.InteropServices.Marshal]::IsComObject($wuSys)) {
+                try { [void][System.Runtime.InteropServices.Marshal]::ReleaseComObject($wuSys) } catch { Write-Verbose 'SystemInfo COM bırakılamadı.' }
+            }
+        }
         $script:Cache['PendingRebootSystem'] = $sys.ToArray()
         foreach ($x in $sys) { $reasons.Add($x) }
     }

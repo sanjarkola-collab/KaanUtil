@@ -334,4 +334,104 @@ Describe 'Deep audit P0/P1 regressions' {
         $svcText | Should -Match 'DelayedAutoStart sifirlanamadi'
         $svcText | Should -Match 'durdurulamadi'
     }
+
+    It "Wave 7: fixes InvokeScript stdout/exit handling, Registry:: prefix, StrictMode guards, VPN Guard failure, Atlas empty collection, and DriverManager INF/COM safety" {
+        # 1. Resolve-KaanRegistryTarget strips bare Registry:: prefix
+        . (Join-Path $script:repoRoot 'functions\private\Resolve-KaanRegistryTarget.ps1')
+        $rt = Resolve-KaanRegistryTarget -Path 'Registry::HKEY_LOCAL_MACHINE\SOFTWARE\Test'
+        $rt.ResolvedPath | Should -Be 'HKLM:\SOFTWARE\Test'
+
+        # 2. Invoke-KaanDeclarativeTweak delegates InvokeScript to Invoke-KaanTweakScript (no stdout leak, catches failure)
+        . (Join-Path $script:repoRoot 'functions\public\Invoke-KaanDeclarativeTweak.ps1')
+        . (Join-Path $script:repoRoot 'functions\private\Invoke-KaanTweakScript.ps1')
+        function script:Write-KaanUiLog { param($Level, $Component, $Message) $null = $Level, $Component, $Message }
+        function script:Test-KaanActionFailed { param($Result) return ($Result -eq $false) }
+        $script:sync = @{
+            DryRun  = $false
+            configs = @{
+                crysistweaks  = @{
+                    TestStdoutTweak = [pscustomobject]@{
+                        InvokeScript = @("Write-Output 'noisy-stdout-1'; Write-Output 'noisy-stdout-2'")
+                    }
+                    TestFailTweak = [pscustomobject]@{
+                        InvokeScript = @("Write-Error 'boom' -ErrorAction Continue")
+                    }
+                }
+                crysisconfig  = @{}
+            }
+        }
+        $okRes = Invoke-KaanDeclarativeTweak -TweakKey 'TestStdoutTweak'
+        ($okRes -is [bool]) | Should -BeTrue
+        $okRes | Should -BeTrue
+        $failRes = Invoke-KaanDeclarativeTweak -TweakKey 'TestFailTweak'
+        ($failRes -is [bool]) | Should -BeTrue
+        $failRes | Should -BeFalse
+
+        # 3. Invoke-KaanDeclarativeTweak accepts bare Registry:: in wildcard <RemoveEntry> regex
+        $idtText = [IO.File]::ReadAllText((Join-Path $script:repoRoot 'functions\public\Invoke-KaanDeclarativeTweak.ps1'), [Text.Encoding]::UTF8)
+        $idtText | Should -Match '\(\?:Microsoft\\\.PowerShell\\\.Core\\\\\)\?Registry::'
+        $idtText | Should -Match 'ObjectNotFound'
+
+        # 4. Unregister-KaanVpnGuard checks Test-KaanStateFileUsable and preserves flag on Start-Service failure
+        . (Join-Path $script:repoRoot 'functions\public\Register-KaanVpnGuard.ps1')
+        $oldPd = $env:ProgramData
+        try {
+            $env:ProgramData = Join-Path $TestDrive 'pd_vpn'
+            $gd = Join-Path $env:ProgramData 'KaanToolbox\VpnGuard'
+            New-Item -ItemType Directory -Path $gd -Force | Out-Null
+            Set-Content -LiteralPath (Join-Path $gd 'paused-by-guard.flag') -Value '1' -Encoding UTF8
+            Set-Content -LiteralPath (Join-Path $gd 'guarded-service.txt') -Value 'GoodbyeDPI_KaanSuite' -Encoding UTF8
+            Mock Stop-ScheduledTask { }
+            Mock Unregister-ScheduledTask { }
+            Mock Get-ScheduledTask { $null }
+            Mock Start-Service { throw 'Access denied' }
+            $unregRes = Unregister-KaanVpnGuard
+            $unregRes | Should -BeFalse
+            Test-Path -LiteralPath (Join-Path $gd 'paused-by-guard.flag') | Should -BeTrue
+        } finally {
+            $env:ProgramData = $oldPd
+        }
+
+        # 5. Invoke-KaanAtlasProfile accepts empty -Submodules without ParameterBindingValidationException
+        . (Join-Path $script:repoRoot 'functions\public\Invoke-KaanAtlasProfile.ps1')
+        $emptyAtlas = Invoke-KaanAtlasProfile -Submodules @() -DryRun
+        $emptyAtlas.Success | Should -BeFalse
+
+        # 6. DriverManager 03-UpdateSources Read-DMInfFile handles missing Version keys and skips future build catalog
+        foreach ($dmFile in @('01-CoreAndHelpers.ps1', '03-UpdateSources.ps1')) {
+            . (Join-Path $script:repoRoot "tools\drivermanager\$dmFile")
+        }
+        $infDir = Join-Path $TestDrive 'dm_inf'
+        New-Item -ItemType Directory -Path $infDir -Force | Out-Null
+        $infPath = Join-Path $infDir 'minimal.inf'
+        @"
+[Version]
+Signature="`$WINDOWS NT`$"
+CatalogFile.NTAMD64=win10.cat
+CatalogFile.NTAMD64.10.0...22000=win11.cat
+"@ | Set-Content -LiteralPath $infPath -Encoding ASCII
+        $parsedInf = Read-DMInfFile -Path $infPath -Arch 'AMD64' -Build 19045
+        [IO.Path]::GetFileName([string]$parsedInf.CatalogFile) | Should -Be 'win10.cat'
+
+        # 7. Get-KaanTweakDiffPreview compares unsigned DWord and avoids bogus single-item showonly diff
+        $gdpText = [IO.File]::ReadAllText((Join-Path $script:repoRoot 'functions\public\Get-KaanTweakDiffPreview.ps1'), [Text.Encoding]::UTF8)
+        $gdpText | Should -Match 'ToUInt32'
+        $gdpText | Should -Match 'ToUInt64'
+        $gdpText | Should -Match '\$newDisp -ne \$currentDisp'
+        $gdpText | Should -Match 'AllowRecallEnablement'
+
+        # 8. ISO, main.ps1, UI offline banner, and AtlasManager cleanup invariants
+        $isoScriptText = [IO.File]::ReadAllText((Join-Path $script:repoRoot 'functions\private\Invoke-WinUtilISOScript.ps1'), [Text.Encoding]::UTF8)
+        $isoScriptText | Should -Match 'Autochk\\Proxy'
+        $isoScriptText | Should -Match 'Set-ItemProperty.*ConfigureStartPins'
+        $isoText = [IO.File]::ReadAllText((Join-Path $script:repoRoot 'functions\private\Invoke-WinUtilISO.ps1'), [Text.Encoding]::UTF8)
+        $isoText | Should -Match 'ReadToEndAsync'
+        $isoText | Should -Match '\$proc\.Dispose\(\)'
+        $mainText = [IO.File]::ReadAllText((Join-Path $script:repoRoot 'scripts\main.ps1'), [Text.Encoding]::UTF8)
+        $mainText | Should -Match 'Test-WinUtilDispatcherShutdownException'
+        $mainText | Should -Match 'CurrentUICulture'
+        $fluentText = [IO.File]::ReadAllText((Join-Path $script:repoRoot 'functions\private\Invoke-KaanFluentUiHelpers.ps1'), [Text.Encoding]::UTF8)
+        $fluentText | Should -Match "Start-WinUtilJob -Name 'AtlasOS Profil Önizleme \(DryRun\)'"
+        $fluentText | Should -Match '-ConfirmDisableVbs:\$true'
+    }
 }
