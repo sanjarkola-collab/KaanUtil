@@ -709,6 +709,7 @@ Describe "Endpoint state: ASR / LSA / WDigest record trust" {
         # What is on the machine now: the rule in Block (1), RunAsPPL 2, WDigest off
         Mock Get-MpPreference { [pscustomobject]@{ AttackSurfaceReductionRules_Ids = @($script:asrGuid); AttackSurfaceReductionRules_Actions = @(1) } }
         Mock Set-MpPreference { }
+        Mock Add-MpPreference { }
         Mock Remove-MpPreference { }
         Mock Get-ItemProperty { [pscustomobject]@{ RunAsPPL = 2; RunAsPPLBoot = 2; UseLogonCredential = 0 } }
         Mock Set-ItemProperty { }
@@ -755,6 +756,7 @@ Describe "Endpoint state: ASR / LSA / WDigest record trust" {
 
         Restore-KaanEndpointState @Splat | Should -BeFalse
 
+        Should -Invoke Add-MpPreference -Times 0 -Exactly
         Should -Invoke Set-MpPreference -Times 0 -Exactly
         Should -Invoke Remove-MpPreference -Times 0 -Exactly
         Should -Invoke Set-ItemProperty -Times 0 -Exactly
@@ -804,6 +806,7 @@ Describe "Endpoint state: ASR / LSA / WDigest record trust" {
 
         Restore-KaanEndpointState -AsrGuids @($script:asrGuid) -IncludeLsa -IncludeWDigest | Should -BeFalse
 
+        Should -Invoke Add-MpPreference -Times 0 -Exactly
         Should -Invoke Set-MpPreference -Times 0 -Exactly
         Should -Invoke Remove-ItemProperty -Times 0 -Exactly
         Should -Invoke Set-ItemProperty -Times 0 -Exactly
@@ -852,8 +855,9 @@ Describe "Endpoint state: ASR / LSA / WDigest record trust" {
 
         # And the undo from it puts those values back: no rule set to off, no RunAsPPL deleted
         Restore-KaanEndpointState -AsrGuids @($script:asrGuid) -IncludeLsa -IncludeWDigest | Should -BeTrue
-        Should -Invoke Set-MpPreference -Times 1 -Exactly
-        Should -Invoke Set-MpPreference -Times 0 -Exactly -ParameterFilter { @($AttackSurfaceReductionRules_Actions | ForEach-Object { [int]$_ }) -contains 0 }
+        Should -Invoke Add-MpPreference -Times 1 -Exactly
+        Should -Invoke Set-MpPreference -Times 0 -Exactly
+        Should -Invoke Add-MpPreference -Times 0 -Exactly -ParameterFilter { @($AttackSurfaceReductionRules_Actions | ForEach-Object { [int]$_ }) -contains 0 }
         Should -Invoke Remove-ItemProperty -Times 0 -Exactly
         Should -Invoke Set-ItemProperty -Times 1 -Exactly -ParameterFilter { $Name -eq 'RunAsPPL' -and $Value -eq 2 }
         Should -Invoke Set-ItemProperty -Times 1 -Exactly -ParameterFilter { $Name -eq 'UseLogonCredential' -and $Value -eq 0 }
@@ -878,6 +882,7 @@ Describe "Endpoint state: ASR / LSA / WDigest record trust" {
 
         Undo-KaanEndpointHardening -AsrRuleKeys @('BlockLsassCredentialTheft') -DisableLsaProtection | Should -BeFalse
 
+        Should -Invoke Add-MpPreference -Times 0 -Exactly
         Should -Invoke Set-MpPreference -Times 0 -Exactly
         Should -Invoke Remove-ItemProperty -Times 0 -Exactly
         Should -Invoke Write-KaanUiLog -Times 0 -Exactly -ParameterFilter { $Level -eq 'SUCCESS' }

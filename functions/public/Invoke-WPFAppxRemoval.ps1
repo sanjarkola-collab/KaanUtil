@@ -57,6 +57,10 @@
 
         for ($index = 0; $index -lt $total; $index++) {
             $key = $Selected[$index]
+            if ($null -eq $Apps -or -not ($Apps -is [System.Collections.IDictionary]) -or -not $Apps.Contains($key) -or $null -eq $Apps[$key]) {
+                Write-WinUtilLog -Level "WARN" -Component "AppX" -Message "Tanimsiz AppX anahtari atlandi: $key"
+                continue
+            }
             $app = $Apps[$key]
             $position = $index + 1
             Step-WinUtilJob -Status "Removing $($app.Content) ($position/$total)" -Percent ([int](($index / $total) * 90))

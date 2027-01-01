@@ -69,7 +69,7 @@
                 Read-Host "  Devam etmek için ENTER'a basın..."
             }
             "6" {
-                $confirm = Read-Host "`n  DİKKAT: Tüm Tweakler, DNS, GoodbyeDPI ve Güvenlik ayarları sıfırlanacak. Onaylıyor musunuz? (E/H)"
+                $confirm = Read-Host "`n  DİKKAT: Tüm Tweakler, DNS, GoodbyeDPI/Zapret ve Güvenlik ayarları sıfırlanacak. Onaylıyor musunuz? (E/H)"
                 if ($confirm -imatch "^(E|Y)$") {
                     # SONUC IZLENIR. Onceki surumde asagidaki adimlarin HICBIRININ
                     # donus degeri denetlenmiyordu ve "Tüm sistem ayarları

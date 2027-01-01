@@ -250,27 +250,34 @@
         }
     }
 
-    # Snapshot prior GoodbyeDPI_KaanSuite service state
+    # Snapshot prior DPI service states (GoodbyeDPI + Zapret)
     $serviceName = "GoodbyeDPI_KaanSuite"
+    $zapretServiceName = "ZapretDPI_KaanSuite"
     $priorSvc = Get-Service -Name $serviceName -ErrorAction SilentlyContinue
     $priorWasRunning = ($null -ne $priorSvc -and $priorSvc.Status -eq 'Running')
+    $priorZapSvc = Get-Service -Name $zapretServiceName -ErrorAction SilentlyContinue
+    $priorZapWasRunning = ($null -ne $priorZapSvc -and $priorZapSvc.Status -eq 'Running')
 
     # Detect active NextDNS so benchmark tests pure TLS-SNI fragmentation without hijacking DNS
     $benchDnsBackend = $null
-    try {
-        $nextDnsSvc = Get-Service -Name 'NextDNS' -ErrorAction SilentlyContinue
-        if ($null -ne $nextDnsSvc -and $nextDnsSvc.Status -eq 'Running') {
-            $benchDnsBackend = 'None'
-        } elseif (Get-Command -Name 'Get-DnsClientDohServerAddress' -ErrorAction SilentlyContinue) {
-            $activeNextDoh = @(Get-DnsClientDohServerAddress -ErrorAction SilentlyContinue | Where-Object {
-                $_.DohTemplate -like '*nextdns.io*' -and $_.AutoUpgrade -eq $true
-            })
-            if ($activeNextDoh.Count -gt 0) {
+    if (Get-Command -Name 'Test-KaanNextDnsActive' -ErrorAction SilentlyContinue) {
+        if (Test-KaanNextDnsActive) { $benchDnsBackend = 'None' }
+    } else {
+        try {
+            $nextDnsSvc = Get-Service -Name 'NextDNS' -ErrorAction SilentlyContinue
+            if ($null -ne $nextDnsSvc -and $nextDnsSvc.Status -eq 'Running') {
                 $benchDnsBackend = 'None'
+            } elseif (Get-Command -Name 'Get-DnsClientDohServerAddress' -ErrorAction SilentlyContinue) {
+                $activeNextDoh = @(Get-DnsClientDohServerAddress -ErrorAction SilentlyContinue | Where-Object {
+                    $_.DohTemplate -like '*nextdns.io*' -and $_.AutoUpgrade -eq $true
+                })
+                if ($activeNextDoh.Count -gt 0) {
+                    $benchDnsBackend = 'None'
+                }
             }
+        } catch {
+            $benchDnsBackend = $null
         }
-    } catch {
-        $benchDnsBackend = $null
     }
 
     $hasWaitHelper = $null -ne (Get-Command -Name 'Wait-KaanWinDivertStopped' -ErrorAction SilentlyContinue)
@@ -284,6 +291,13 @@
                 Stop-Service -Name $serviceName -Force -ErrorAction SilentlyContinue
             } catch {
                 Write-KaanUiLog -Level "DEBUG" -Component "AutoDpiBenchmark" -Message "Mevcut GoodbyeDPI servisi durdurulamadi: $($_.Exception.Message)"
+            }
+        }
+        if ($priorZapWasRunning) {
+            try {
+                Stop-Service -Name $zapretServiceName -Force -ErrorAction SilentlyContinue
+            } catch {
+                Write-KaanUiLog -Level "DEBUG" -Component "AutoDpiBenchmark" -Message "Mevcut Zapret servisi durdurulamadi: $($_.Exception.Message)"
             }
         }
 
@@ -392,7 +406,8 @@
             })
         }
     } finally {
-        if (-not $ApplyBest) {
+        $anySuccess = @($results | Where-Object { $_.Success -eq $true }).Count -gt 0
+        if (-not $ApplyBest -or -not $anySuccess) {
             if ($hasWaitHelper) {
                 Wait-KaanWinDivertStopped -TimeoutSeconds 8 | Out-Null
             } else {
@@ -403,6 +418,12 @@
                     Start-Service -Name $serviceName -ErrorAction SilentlyContinue
                 } catch {
                     Write-KaanUiLog -Level "WARN" -Component "AutoDpiBenchmark" -Message "Onceki '$serviceName' servisi geri baslatilamadi: $($_.Exception.Message)"
+                }
+            } elseif ($priorZapWasRunning) {
+                try {
+                    Start-Service -Name $zapretServiceName -ErrorAction SilentlyContinue
+                } catch {
+                    Write-KaanUiLog -Level "WARN" -Component "AutoDpiBenchmark" -Message "Onceki '$zapretServiceName' servisi geri baslatilamadi: $($_.Exception.Message)"
                 }
             }
         }

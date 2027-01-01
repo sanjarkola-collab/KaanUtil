@@ -85,12 +85,35 @@
     } elseif ($isNonHtEcore) {
         $isIntelHybrid = $false
         Write-KaanUiLog -Level "INFO" -Component "Power" -Message "Intel E-core / HT olmayan mimari ($cpuName) algilandi: HeteroPolicy/SchedPolicy atandi olmadan yalniz temel parklama ayarlari uygulanacak."
-    } elseif ($cpuName -match "Intel" -and ($cpuName -match "i[579]-(1[234]|2[0-9])[0-9]{3}|Ultra" -or ($logicalCount -ne ($coreCount * 2) -and $logicalCount -gt $coreCount))) {
+    } elseif ($cpuName -match "Intel" -and ($cpuName -match "i[579]-(1[234]|2[0-9])[0-9]{3}|Ultra" -or ($coreCount -gt 0 -and $logicalCount -ne ($coreCount * 2) -and $logicalCount -gt $coreCount))) {
         $isIntelHybrid = $true
         Write-KaanUiLog -Level "INFO" -Component "Power" -Message "Intel Hibrit Mimari (P/E-Core) algilandi: On plan uygulamalari icin P-Core onceliklendirmesi (HeteroPolicy 2) yapilandiriliyor."
     }
 
+    # ---------- 2. Guc plani yedegi hazirligi (Kural 1) ----------
+    $backupDir = if (Get-Command -Name 'Get-KaanUnifiedBackupRoot' -ErrorAction SilentlyContinue) {
+        Get-KaanUnifiedBackupRoot
+    } elseif ($sync -and $sync.winutildir) {
+        Join-Path $sync.winutildir "backups"
+    } elseif (-not [string]::IsNullOrWhiteSpace($env:LocalAppData)) {
+        Join-Path $env:LocalAppData "winutil\backups"
+    } else {
+        "$env:ProgramData\KaanToolbox\backups"
+    }
+    $timestamp = Get-Date -Format "yyyyMMdd_HHmmss"
+    $backupPow = Join-Path $backupDir "PowerScheme_$timestamp.pow"
+
     if ($isAmdX3dDualCcd) {
+        # Yedekleme X3D Balanced gecisinden ONCE yapilir ki kullanicinin gercek orijinal plani korunsun
+        $prePowBackup = Get-KaanOriginalBackupFile -BackupDirectory $backupDir -Filter 'PowerScheme_*.pow'
+        if (-not $isDryRun -and -not $prePowBackup) {
+            if (-not (Test-Path -LiteralPath $backupDir)) { New-Item -Path $backupDir -ItemType Directory -Force | Out-Null }
+            $preExport = Invoke-KaanNativeTool -FilePath $powercfg -Arguments @('-export', $backupPow, 'SCHEME_CURRENT') -Component "Power" -What "powercfg -export (X3D oncesi guc plani yedegi)"
+            if (-not $preExport.Success) {
+                Write-KaanUiLog -Level "ERROR" -Component "Power" -Message "Guc plani yedegi ALINAMADI (X3D oncesi). Islem IPTAL edildi."
+                return $false
+            }
+        }
         $balancedGuid = '381b4222-f694-41f0-9685-ff5bb260df2e'
         $activeSchemeRes = Invoke-KaanNativeTool -FilePath $powercfg -Arguments @('/getactivescheme') -Component "Power" -What "powercfg /getactivescheme"
         if ($activeSchemeRes.Success -and $activeSchemeRes.Output -notmatch [regex]::Escape($balancedGuid)) {
@@ -148,6 +171,19 @@
 
 
     $settings = New-Object System.Collections.Generic.List[hashtable]
+    # ---------- 2. Guc plani yedegi hazirligi (Kural 1) ----------
+    $backupDir = if (Get-Command -Name 'Get-KaanUnifiedBackupRoot' -ErrorAction SilentlyContinue) {
+        Get-KaanUnifiedBackupRoot
+    } elseif ($sync -and $sync.winutildir) {
+        Join-Path $sync.winutildir "backups"
+    } elseif (-not [string]::IsNullOrWhiteSpace($env:LocalAppData)) {
+        Join-Path $env:LocalAppData "winutil\backups"
+    } else {
+        "$env:ProgramData\KaanToolbox\backups"
+    }
+    $timestamp = Get-Date -Format "yyyyMMdd_HHmmss"
+    $backupPow = Join-Path $backupDir "PowerScheme_$timestamp.pow"
+
     if ($isAmdX3dDualCcd) {
         $settings.Add(@{ Name = 'CPMINCORES  (min cekirdek %, sinif 0 / CCD0 V-Cache)'; Guid = '0cc5b647-c1df-4637-891a-dec35c318583'; Value = 100 })
         $settings.Add(@{ Name = 'CPMINCORES1 (min cekirdek %, sinif 1 / CCD1 Frequency)'; Guid = '0cc5b647-c1df-4637-891a-dec35c318584'; Value = 0 })
@@ -186,18 +222,6 @@
     $applyDc = (-not $isMobile) -or $ApplyToBattery
 
     # ---------- 2. Guc plani yedegi (Kural 1) ----------
-    $backupDir = if (Get-Command -Name 'Get-KaanUnifiedBackupRoot' -ErrorAction SilentlyContinue) {
-        Get-KaanUnifiedBackupRoot
-    } elseif ($sync -and $sync.winutildir) {
-        Join-Path $sync.winutildir "backups"
-    } elseif (-not [string]::IsNullOrWhiteSpace($env:LocalAppData)) {
-        Join-Path $env:LocalAppData "winutil\backups"
-    } else {
-        "$env:ProgramData\KaanToolbox\backups"
-    }
-    $timestamp = Get-Date -Format "yyyyMMdd_HHmmss"
-    $backupPow = Join-Path $backupDir "PowerScheme_$timestamp.pow"
-
     # ILK YEDEK KAZANIR. Bu fonksiyon her kosuda yeni bir .pow disa aktariyordu.
     # IKINCI kosumda "onceki durum" diye kaydedilen sey ARTIK PARKLANMA KAPALI
     # plandir; Restore-KaanCpuParking onu yukleyince guc plani eski haline

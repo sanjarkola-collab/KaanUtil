@@ -9,7 +9,7 @@
         [string]$Name,
 
         [Parameter(Mandatory = $true)]
-        [ValidateSet("Automatic", "Manual", "Disabled")]
+        [ValidateSet("Automatic", "AutomaticDelayedStart", "Manual", "Disabled")]
         [string]$StartupType,
 
         [switch]$DryRun
@@ -29,7 +29,25 @@
             return $true
         }
 
-        Set-Service -Name $Name -StartupType $StartupType -ErrorAction Stop
+        if (($PSVersionTable.PSVersion.Major -lt 7) -and ($StartupType -eq "AutomaticDelayedStart")) {
+            Set-Service -Name $Name -StartupType Automatic -ErrorAction Stop
+            $svcRegPath = "HKLM:\SYSTEM\CurrentControlSet\Services\$Name"
+            if (Test-Path -LiteralPath $svcRegPath) {
+                Set-ItemProperty -LiteralPath $svcRegPath -Name "DelayedAutoStart" -Type DWord -Value 1 -Force -ErrorAction Stop
+            } else {
+                $scExe = Join-Path $env:SystemRoot 'System32\sc.exe'
+                & $scExe config $Name start= delayed-auto | Out-Null
+                if ($LASTEXITCODE -ne 0) { throw "sc.exe config failed ($LASTEXITCODE)" }
+            }
+        } else {
+            Set-Service -Name $Name -StartupType $StartupType -ErrorAction Stop
+            if (($PSVersionTable.PSVersion.Major -lt 7) -and ($StartupType -eq "Automatic")) {
+                $svcRegPath = "HKLM:\SYSTEM\CurrentControlSet\Services\$Name"
+                if (Test-Path -LiteralPath $svcRegPath) {
+                    Set-ItemProperty -LiteralPath $svcRegPath -Name "DelayedAutoStart" -Type DWord -Value 0 -Force -ErrorAction SilentlyContinue
+                }
+            }
+        }
         if ($StartupType -eq "Disabled" -and $svc.Status -eq "Running") {
             Stop-Service -Name $Name -Force -ErrorAction SilentlyContinue
         }

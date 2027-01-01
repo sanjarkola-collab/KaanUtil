@@ -68,7 +68,7 @@ function Test-KaanDnsStateObject {
         foreach ($record in $dohRecords) {
             $serverAddress = [string]$record.ServerAddress
             $parsedIp = $null
-            $isKnownDoh = ($knownDohAddresses -contains $serverAddress) -or ($serverAddress -imatch '^2a07:a8c[01]::([0-9a-f]{1,4}:)?[0-9a-f]{1,4}$')
+            $isKnownDoh = ($knownDohAddresses -contains $serverAddress) -or ($serverAddress -imatch '^2a07:a8c[01]:([0-9a-f]{0,4}:){0,5}[0-9a-f]{0,4}$')
             if (-not [Net.IPAddress]::TryParse($serverAddress, [ref]$parsedIp) -or -not $isKnownDoh -or $seenDohAddresses.ContainsKey($serverAddress)) { return $false }
             $seenDohAddresses[$serverAddress] = $true
             if ($record.Exists -isnot [bool] -or $record.AllowFallbackToUdp -isnot [bool] -or $record.AutoUpgrade -isnot [bool]) { return $false }
@@ -290,8 +290,8 @@ function Save-KaanDnsState {
             }
 
             if ($dohList.Count -gt 8) {
-                Write-KaanUiLog -Level "INFO" -Component "DNS" -Message "Mevcut DNS geri alma kaydi maksimum DoH kaydi sinirinda; orijinal kayit korundu."
-                return $true
+                Write-KaanUiLog -Level "WARN" -Component "DNS" -Message "Mevcut DNS geri alma kaydi maksimum DoH kaydi sinirinda (8); yeni kayit eklenemedi."
+                return $false
             }
 
             $mergedState = [ordered]@{

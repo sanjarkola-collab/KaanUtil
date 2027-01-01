@@ -366,7 +366,13 @@
     $probeRegistry = {
         param([string]$Path, [string]$Name, $Expected, [string]$DefaultState, [string]$ExpectedType = '')
 
-        $pathMatch = [regex]::Match([string]$Path, '^(HKLM|HKEY_LOCAL_MACHINE|HKCU|HKEY_CURRENT_USER|HKU|HKEY_USERS|HKCR|HKEY_CLASSES_ROOT):?\\(.+)$', ([System.Text.RegularExpressions.RegexOptions]::IgnoreCase -bor [System.Text.RegularExpressions.RegexOptions]::CultureInvariant))
+        if ($Path -match '^(?:Microsoft\.PowerShell\.Core\\Registry::|Registry::)?(?:HKCU:|HKEY_CURRENT_USER\\)' -and (Get-Command -Name 'Resolve-KaanRegistryTarget' -ErrorAction SilentlyContinue)) {
+            $rt = Resolve-KaanRegistryTarget -Path $Path
+            if ($rt -and $rt.Ok -and -not [string]::IsNullOrWhiteSpace($rt.ResolvedPath)) {
+                $Path = $rt.ResolvedPath
+            }
+        }
+        $pathMatch = [regex]::Match([string]$Path, '^(?:Microsoft\.PowerShell\.Core\\Registry::|Registry::)?(HKLM|HKEY_LOCAL_MACHINE|HKCU|HKEY_CURRENT_USER|HKU|HKEY_USERS|HKCR|HKEY_CLASSES_ROOT):?\\(.+)$', ([System.Text.RegularExpressions.RegexOptions]::IgnoreCase -bor [System.Text.RegularExpressions.RegexOptions]::CultureInvariant))
         if (-not $pathMatch.Success) {
             return $null
         }

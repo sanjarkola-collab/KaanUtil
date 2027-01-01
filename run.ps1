@@ -267,7 +267,8 @@ function Invoke-KaanBootstrap {
             (Test-Path -LiteralPath (Join-Path $PSScriptRoot "Compile.ps1") -PathType Leaf)) {
             Write-Host "[KaanUtil] Yerel kaynak agaci bulundu; Start-KaanUtil.ps1 ile baslatiliyor." -ForegroundColor Cyan
             $localFwd = $forwardArgs.ToArray()
-            & powershell.exe -NoProfile -ExecutionPolicy Bypass -STA -File $localLauncher @localFwd
+            $psExePath = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+            & $psExePath -NoProfile -ExecutionPolicy Bypass -STA -File $localLauncher @localFwd
             $script:KaanBootstrapExit = [int]$LASTEXITCODE
             return
         }
@@ -326,7 +327,8 @@ function Invoke-KaanBootstrap {
             }
 
         try {
-            Start-Process powershell.exe -Verb RunAs -ArgumentList $elevArgs -ErrorAction Stop | Out-Null
+            $psExePath = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+            Start-Process -FilePath $psExePath -Verb RunAs -ArgumentList $elevArgs -ErrorAction Stop | Out-Null
             $script:KaanBootstrapExit = 0
             return
         } catch {
@@ -375,7 +377,8 @@ function Invoke-KaanBootstrap {
     if ($localCompiled) {
         Write-Host "[KaanUtil] Yerel derleme baslatiliyor: $localCompiled" -ForegroundColor Cyan
         $localFwd = $forwardArgs.ToArray()
-        & powershell.exe -NoProfile -ExecutionPolicy Bypass -STA -File $localCompiled @localFwd
+        $psExePath = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+        & $psExePath -NoProfile -ExecutionPolicy Bypass -STA -File $localCompiled @localFwd
         $script:KaanBootstrapExit = [int]$LASTEXITCODE
         return
     }
@@ -484,7 +487,8 @@ function Invoke-KaanBootstrap {
         # paket her zaman ayri bir Windows PowerShell surecinde -STA ile baslatilir.
         Write-Host "[KaanUtil] Baslatiliyor...`n" -ForegroundColor Cyan
         $payloadFwd = $forwardArgs.ToArray()
-        & powershell.exe -NoProfile -ExecutionPolicy Bypass -STA -File $payloadPath @payloadFwd
+        $psExePath = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+        & $psExePath -NoProfile -ExecutionPolicy Bypass -STA -File $payloadPath @payloadFwd
         $exitCode = [int]$LASTEXITCODE
     } catch {
         Write-Host "[HATA] KaanUtil calistirilamadi: $($_.Exception.Message)" -ForegroundColor Red

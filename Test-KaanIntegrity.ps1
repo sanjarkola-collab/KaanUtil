@@ -32,9 +32,9 @@ $integrityResult = @(& {
     $startedAt = [DateTime]::UtcNow
     $timer = [Diagnostics.Stopwatch]::StartNew()
     $issues = New-Object System.Collections.ArrayList
-    $parsedJson = @{}
-    $sourceFunctionNames = @{}
-    $compiledFunctionOwners = @{}
+    $parsedJson = [System.Collections.Generic.Dictionary[string, object]]::new([System.StringComparer]::OrdinalIgnoreCase)
+    $sourceFunctionNames = [System.Collections.Generic.Dictionary[string, object]]::new([System.StringComparer]::OrdinalIgnoreCase)
+    $compiledFunctionOwners = [System.Collections.Generic.Dictionary[string, object]]::new([System.StringComparer]::OrdinalIgnoreCase)
 
     $counts = [ordered]@{
         PowerShellFiles           = 0
@@ -436,7 +436,7 @@ $integrityResult = @(& {
                 }
 
                 if (-not $scopeMaps.ContainsKey($scopeId)) {
-                    $scopeMaps[$scopeId] = @{}
+                    $scopeMaps[$scopeId] = [System.Collections.Generic.Dictionary[string, string]]::new([System.StringComparer]::OrdinalIgnoreCase)
                 }
 
                 $namesInScope = $scopeMaps[$scopeId]
@@ -868,7 +868,7 @@ $integrityResult = @(& {
                     continue
                 }
 
-                $seenReferences = @{}
+                $seenReferences = [System.Collections.Generic.Dictionary[string, bool]]::new([System.StringComparer]::OrdinalIgnoreCase)
                 foreach ($referenceValue in $references) {
                     $counts.PresetReferences++
                     if ($null -eq $referenceValue -or -not ($referenceValue -is [string]) -or

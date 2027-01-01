@@ -56,6 +56,13 @@ function Get-KaanLiveRegistrySnapshot {
         [string]$DeclaredType = 'DWord'
     )
 
+    if ($Path -match '^(HKCU:|HKEY_CURRENT_USER\\)' -and (Get-Command -Name 'Resolve-KaanRegistryTarget' -ErrorAction SilentlyContinue)) {
+        $resolvedSnap = Resolve-KaanRegistryTarget -Path $Path
+        if ($resolvedSnap -and $resolvedSnap.Ok -and -not [string]::IsNullOrWhiteSpace($resolvedSnap.ResolvedPath)) {
+            $Path = $resolvedSnap.ResolvedPath
+        }
+    }
+
     $defaultKind = if ([string]::IsNullOrWhiteSpace($DeclaredType)) { 'DWord' } else { $DeclaredType }
     $existed = $false
     $originalValue = '__ABSENT__'
@@ -131,6 +138,15 @@ function Get-KaanLiveRegistrySnapshot {
                     } elseif ($rawVal -is [string[]]) {
                         $originalKind = 'MultiString'
                         $originalValue = @($rawVal | ForEach-Object { [string]$_ })
+                    } elseif ($rawVal -is [int32] -or $rawVal -is [uint32]) {
+                        $originalKind = 'DWord'
+                        $originalValue = $rawVal
+                    } elseif ($rawVal -is [int64] -or $rawVal -is [uint64]) {
+                        $originalKind = 'QWord'
+                        $originalValue = $rawVal
+                    } elseif ($rawVal -is [string]) {
+                        $originalKind = if ($defaultKind -eq 'ExpandString') { 'ExpandString' } else { 'String' }
+                        $originalValue = $rawVal
                     } else {
                         $originalValue = $rawVal
                     }

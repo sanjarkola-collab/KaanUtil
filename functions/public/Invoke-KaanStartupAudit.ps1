@@ -25,7 +25,7 @@
                 return $expanded.Substring(1, $endQuote - 1)
             }
         }
-        $exeMatch = [regex]::Match($expanded, '^(.+?\.(?:exe|cmd|bat|ps1|vbs|msc|lnk))(?:\s|$)', [System.Text.RegularExpressions.RegexOptions]::IgnoreCase)
+        $exeMatch = [regex]::Match($expanded, '^(.+?\.(?:exe|cmd|bat|ps1|vbs|msc|lnk))(?:\s|$)', ([System.Text.RegularExpressions.RegexOptions]::IgnoreCase -bor [System.Text.RegularExpressions.RegexOptions]::CultureInvariant))
         if ($exeMatch.Success) {
             return $exeMatch.Groups[1].Value.Trim()
         }

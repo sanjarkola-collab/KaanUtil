@@ -369,10 +369,15 @@ function Start-WinUtilPerfDriver {
         param($ProcessId, $Remotes, $State, $Sync, $StopTimer, $StartTimer)
         $nextLook = [datetime]::Now
         while (-not $State.Stop) {
-            foreach ($c in @(Get-NetTCPConnection -OwningProcess $ProcessId -RemotePort 443 -ErrorAction SilentlyContinue)) { [void]$Remotes.Add([string]$c.RemoteAddress) }
+            foreach ($c in @(Get-NetTCPConnection -OwningProcess $ProcessId -RemotePort 443 -ErrorAction SilentlyContinue)) {
+                [System.Threading.Monitor]::Enter($Remotes)
+                try { [void]$Remotes.Add([string]$c.RemoteAddress) } finally { [System.Threading.Monitor]::Exit($Remotes) }
+            }
             $now = [datetime]::Now
             if ($State.LastTick -and $now -ge $nextLook -and ($now - $State.LastTick).TotalSeconds -gt 5 -and -not $State.Stop) {
-                $State.TimerStalls.Add(('{0:HH:mm:ss.fff} phase={1} inTick={2} enabled={3} clicks={4} stack={5} tab={6}' -f $now, $State.Phase, $State.InTick, $State.Timer.IsEnabled, $State.ClickMs.Count, (@($State.ClickStack) -join '>'), $Sync.currentTab))
+                $stallMsg = '{0:HH:mm:ss.fff} phase={1} inTick={2} enabled={3} clicks={4} stack={5} tab={6}' -f $now, $State.Phase, $State.InTick, $State.Timer.IsEnabled, $State.ClickMs.Count, (@($State.ClickStack) -join '>'), $Sync.currentTab
+                [System.Threading.Monitor]::Enter($State.TimerStalls)
+                try { $State.TimerStalls.Add($stallMsg) } finally { [System.Threading.Monitor]::Exit($State.TimerStalls) }
                 $State.TimerRestarts++
                 $null = $Sync.Form.Dispatcher.BeginInvoke([System.Windows.Threading.DispatcherPriority]::Send, $StopTimer)
                 $null = $Sync.Form.Dispatcher.BeginInvoke([System.Windows.Threading.DispatcherPriority]::Send, $StartTimer)

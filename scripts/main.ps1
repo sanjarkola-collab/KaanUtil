@@ -255,10 +255,15 @@ if ($kaanRunMode -ne "Gui" -and $kaanRunMode -ne "Terminal") {
                         Write-WinUtilLog -Component "AutoRun" -Message "No preset specified with -ExportConfig; populating with 'Standard' preset."
                         [void](Update-WinUtilSelections -flatJson $sync.configs.preset.Standard -SkipUnknown)
                     }
-                    Write-WinUtilLog -Component "AutoRun" -Message "Exporting selections to '$($kaanSelection.ExportConfig)'."
-                    Invoke-WPFImpex -type "export" -Config $kaanSelection.ExportConfig -ThrowOnError
-                    if ([string]::IsNullOrWhiteSpace($kaanSelection.Preset) -and [string]::IsNullOrWhiteSpace($kaanSelection.Config) -and $kaanAppKeys.Count -eq 0) {
+                    if ($kaanDryRun) {
+                        Write-WinUtilLog -Component "AutoRun" -Message "[DryRun] Selections would be exported to '$($kaanSelection.ExportConfig)'; no file was written."
                         $headlessCode = 0
+                    } else {
+                        Write-WinUtilLog -Component "AutoRun" -Message "Exporting selections to '$($kaanSelection.ExportConfig)'."
+                        Invoke-WPFImpex -type "export" -Config $kaanSelection.ExportConfig -ThrowOnError
+                        if ([string]::IsNullOrWhiteSpace($kaanSelection.Preset) -and [string]::IsNullOrWhiteSpace($kaanSelection.Config) -and $kaanAppKeys.Count -eq 0) {
+                            $headlessCode = 0
+                        }
                     }
                 }
 
@@ -453,7 +458,7 @@ $uiHandle = $uiShell.BeginInvoke()
 if (-not $sync.Offline) {
     $probeState = [System.Management.Automation.Runspaces.InitialSessionState]::CreateDefault()
     $probeState.Variables.Add([System.Management.Automation.Runspaces.SessionStateVariableEntry]::new("sync", $sync, $null))
-    foreach ($fnName in @('Test-KaanInternetConnection', 'Write-WinUtilLog', 'Invoke-WPFUIThread')) {
+    foreach ($fnName in @('Test-KaanInternetConnection', 'Write-WinUtilLog', 'Invoke-WPFUIThread', 'Test-WinUtilUIAlive', 'Get-WinUtilUIDispatchFallbackBridge')) {
         $fnInfo = Get-Item -LiteralPath "Function:\$fnName" -ErrorAction SilentlyContinue
         if ($null -ne $fnInfo) {
             $probeState.Commands.Add([System.Management.Automation.Runspaces.SessionStateFunctionEntry]::new($fnInfo.Name, $fnInfo.Definition))

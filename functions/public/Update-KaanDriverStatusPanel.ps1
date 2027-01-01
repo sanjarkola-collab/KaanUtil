@@ -223,6 +223,9 @@ function Update-KaanDriverStatusPanel {
     $last = if ($isDict) { $syncRef['KaanDriverStatusAt'] } elseif ($null -ne $syncRef.PSObject.Properties['KaanDriverStatusAt']) { $syncRef.KaanDriverStatusAt } else { $null }
     if (-not $Force -and $last -is [datetime] -and ((Get-Date) - $last).TotalSeconds -lt 60) { return }
 
+    $shuttingDown = if ($isDict) { $syncRef['ShuttingDown'] -eq $true } elseif ($null -ne $syncRef.PSObject.Properties['ShuttingDown']) { $syncRef.ShuttingDown -eq $true } else { $false }
+    if ($shuttingDown) { return }
+
     if ($isDict) { $syncRef['KaanDriverStatusBusy'] = $true } else { $syncRef.KaanDriverStatusBusy = $true }
     $driverSummary = if ($isDict) { $syncRef['WPFDriverSummary'] } elseif ($null -ne $syncRef.PSObject.Properties['WPFDriverSummary']) { $syncRef.WPFDriverSummary } else { $null }
     if ($null -ne $driverSummary) {
@@ -245,8 +248,8 @@ function Update-KaanDriverStatusPanel {
                 if ($null -ne $s -and ($s -is [System.Collections.IDictionary])) { $s['KaanDriverStatusBusy'] = $false } elseif ($null -ne $s) { $s.KaanDriverStatusBusy = $false }
             }
         }
-        $isShuttingDown = if ($isDict) { $syncRef['ShuttingDown'] -eq $true } elseif ($null -ne $syncRef.PSObject.Properties['ShuttingDown']) { $syncRef.ShuttingDown -eq $true } else { $false }
-        if ($null -eq $handle -and $isShuttingDown) {
+        $shuttingDownAfter = if ($isDict) { $syncRef['ShuttingDown'] -eq $true } elseif ($null -ne $syncRef.PSObject.Properties['ShuttingDown']) { $syncRef.ShuttingDown -eq $true } else { $false }
+        if ($null -eq $handle -and $shuttingDownAfter) {
             if ($isDict) { $syncRef['KaanDriverStatusBusy'] = $false } else { $syncRef.KaanDriverStatusBusy = $false }
         }
     } catch {

@@ -65,12 +65,24 @@ try {
         $newHash = (Get-FileHash -LiteralPath $workFile -Algorithm SHA256).Hash.ToUpperInvariant()
         $newSize = [int64](Get-Item -LiteralPath $workFile).Length
         if ($newHash -cne ([string]$asset.sha256).ToUpperInvariant()) {
-            Copy-Item -LiteralPath $workFile -Destination $targetPath -Force
-            $asset.sha256 = $newHash
-            $asset.size = $newSize
-            $asset.retrieved = $today
-            $updatedCount++
-            Write-Host "[UPDATED] $fileName ($newSize bayt, SHA-256: $($newHash.Substring(0,16))...)" -ForegroundColor Green
+            if ($fileName -like '*.zip') {
+                Add-Type -AssemblyName System.IO.Compression.FileSystem
+                $zipCheck = $null
+                try {
+                    $zipCheck = [System.IO.Compression.ZipFile]::OpenRead($workFile)
+                    if ($zipCheck.Entries.Count -eq 0) { throw "Indirilen ZIP bos: $fileName" }
+                } finally {
+                    if ($null -ne $zipCheck) { $zipCheck.Dispose() }
+                }
+            }
+            if ($PSCmdlet.ShouldProcess($targetPath, "Cevrimdisi varligi guncelle ($fileName)")) {
+                Copy-Item -LiteralPath $workFile -Destination $targetPath -Force
+                $asset.sha256 = $newHash
+                $asset.size = $newSize
+                $asset.retrieved = $today
+                $updatedCount++
+                Write-Host "[UPDATED] $fileName ($newSize bayt, SHA-256: $($newHash.Substring(0,16))...)" -ForegroundColor Green
+            }
         } else {
             Write-Host "[UNCHANGED] $fileName" -ForegroundColor DarkCyan
         }

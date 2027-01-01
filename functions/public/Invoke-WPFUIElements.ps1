@@ -650,7 +650,7 @@
                         }
 
                         # Set initial text
-                        if ($comboBox.Items.Count -gt 0) {
+                        if ($comboBox.Items.Count -gt 0 -and $null -ne $comboBox.SelectedItem) {
                             $comboBox.Text = $comboBox.SelectedItem.Content
                         }
 

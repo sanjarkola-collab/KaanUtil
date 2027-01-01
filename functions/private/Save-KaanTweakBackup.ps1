@@ -67,8 +67,18 @@ function Save-KaanTweakBackup {
     $seenSvc = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
     $seenTask = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
 
-    foreach ($key in @($TweakKeys)) {
-        if ([string]::IsNullOrWhiteSpace($key)) { continue }
+    $resolveKey = {
+        param([string]$KeyId)
+        if (Get-Command -Name 'Resolve-KaanTweakId' -ErrorAction SilentlyContinue) {
+            $r = @(Resolve-KaanTweakId -TweakId $KeyId)
+            if ($r.Count -eq 1 -and $r[0].Key) { return [string]$r[0].Key }
+        }
+        return $KeyId
+    }
+
+    foreach ($rawKey in @($TweakKeys)) {
+        if ([string]::IsNullOrWhiteSpace($rawKey)) { continue }
+        $key = & $resolveKey $rawKey
         $entry = $null
         if ($null -ne $tweaksConfig) { $entry = $tweaksConfig.$key }
         if ($null -eq $entry -and $null -ne $crysisConfig) {
@@ -227,6 +237,9 @@ function Save-KaanTweakBackup {
             if (-not $seenReg.Add($regId)) { continue }
         } elseif ($extType -eq 'Service') {
             if (-not $seenSvc.Add($extName)) { continue }
+        } elseif ($extType -eq 'ScheduledTask') {
+            $taskDedupKey = if (-not [string]::IsNullOrWhiteSpace($extTarget)) { $extTarget } else { "$extPath$extName" }
+            if (-not $seenTask.Add($taskDedupKey)) { continue }
         }
 
         $extOrigVal = if ($ext.PSObject.Properties['OriginalValue']) { $ext.OriginalValue } elseif ($ext.PSObject.Properties['Value']) { $ext.Value } else { $null }
@@ -527,6 +540,12 @@ function Restore-KaanTweakBackup {
 
     $restoreRegistryStep = {
         param($RegPath, $RegName, $OrigValue, $OrigKind, [bool]$ExistedFlag)
+        if ($RegPath -match '^(HKCU:|HKEY_CURRENT_USER\\)' -and (Get-Command -Name 'Resolve-KaanRegistryTarget' -ErrorAction SilentlyContinue)) {
+            $resTarget = Resolve-KaanRegistryTarget -Path $RegPath
+            if ($resTarget -and $resTarget.Ok -and -not [string]::IsNullOrWhiteSpace($resTarget.ResolvedPath)) {
+                $RegPath = $resTarget.ResolvedPath
+            }
+        }
         if (-not $ExistedFlag -or [string]$OrigValue -eq '__ABSENT__') {
             if (Test-Path -LiteralPath $RegPath) {
                 if ([System.Management.Automation.WildcardPattern]::ContainsWildcardCharacters([string]$RegName) -and (Get-Command -Name 'Remove-KaanRegistryValueLiteral' -ErrorAction SilentlyContinue)) {
@@ -556,14 +575,26 @@ function Restore-KaanTweakBackup {
         if ($kind -eq 'MultiString') {
             $writeVal = [string[]]@($writeVal | ForEach-Object { [string]$_ })
         } elseif ($kind -eq 'DWord' -and $null -ne $writeVal) {
-            $dw64 = [int64]$writeVal
-            if ($dw64 -gt [int32]::MaxValue -and $dw64 -le [uint32]::MaxValue) {
-                $writeVal = [System.BitConverter]::ToInt32([System.BitConverter]::GetBytes([uint32]$dw64), 0)
+            $dwParsed = [int64]0
+            if (-not [int64]::TryParse([string]$writeVal, [System.Globalization.NumberStyles]::Integer, [System.Globalization.CultureInfo]::InvariantCulture, [ref]$dwParsed)) {
+                throw "Invalid DWord backup value '$writeVal' for $RegPath\$RegName"
+            }
+            if ($dwParsed -lt [int32]::MinValue -or $dwParsed -gt [uint32]::MaxValue) {
+                throw "Out-of-range DWord backup value '$dwParsed' for $RegPath\$RegName"
+            }
+            if ($dwParsed -gt [int32]::MaxValue) {
+                $writeVal = [System.BitConverter]::ToInt32([System.BitConverter]::GetBytes([uint32]$dwParsed), 0)
             } else {
-                $writeVal = $dw64
+                $writeVal = [int32]$dwParsed
             }
         } elseif ($kind -eq 'QWord' -and $null -ne $writeVal) {
-            $writeVal = [int64]$writeVal
+            $qwStr = ([string]$writeVal).Trim()
+            $qwU64 = [uint64]0
+            if ([uint64]::TryParse($qwStr, [System.Globalization.NumberStyles]::Integer, [System.Globalization.CultureInfo]::InvariantCulture, [ref]$qwU64)) {
+                $writeVal = [System.BitConverter]::ToInt64([System.BitConverter]::GetBytes($qwU64), 0)
+            } else {
+                $writeVal = [int64]::Parse($qwStr, [System.Globalization.NumberStyles]::Integer, [System.Globalization.CultureInfo]::InvariantCulture)
+            }
         }
 
         if ((Get-Command -Name 'Set-WinUtilRegistry' -ErrorAction SilentlyContinue) -and $kind -ne 'MultiString') {
@@ -694,16 +725,11 @@ function Restore-KaanTweakBackup {
                 'Command' {
                     if ([string]::IsNullOrWhiteSpace([string]$step.OriginalValue)) { continue }
                     if ($isDryRun) {
-                        $restoredOther++
+                        Write-WinUtilLog -Level 'WARN' -Component 'Backup' -Message "[DryRun] Command adimi guvenlik nedeniyle engellendi: $($step.Target)"
                         continue
                     }
-                    try {
-                        $sb = [scriptblock]::Create([string]$step.OriginalValue)
-                        & $sb | Out-Null
-                        $restoredOther++
-                    } catch {
-                        $errors.Add("Command $($step.Target): $($_.Exception.Message)")
-                    }
+                    $errors.Add("Command $($step.Target): Guvenlik geregi yedek JSON icinden keyfi scriptblock calistirma devre disi birakildi.")
+                    Write-WinUtilLog -Level 'ERROR' -Component 'Backup' -Message "Command adimi guvenlik geregi reddedildi: $($step.Target)"
                 }
             }
         }

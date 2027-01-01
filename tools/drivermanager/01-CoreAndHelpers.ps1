@@ -422,7 +422,8 @@ function Get-DMElevationArguments {
         }
         $text = [string]$value
         if (Test-DMEqual $key 'DriversPath') { $text = $script:Opt.DriversPath }
-        $text = $text.Replace('"', '').TrimEnd('\')
+        $text = $text.Replace('"', '')
+        if ($text -cnotmatch '^[A-Za-z]:\\$') { $text = $text.TrimEnd('\') }
         $list.Add('-' + $key)
         $list.Add('"' + $text + '"')
     }

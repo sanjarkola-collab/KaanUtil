@@ -53,13 +53,13 @@ if not "!KAANUTIL_PS5!"=="1" (
     set "PWSH_CAND="
     if defined ProgramW6432 if exist "!ProgramW6432!\PowerShell\7\pwsh.exe" set "PWSH_CAND=!ProgramW6432!\PowerShell\7\pwsh.exe"
     if not defined PWSH_CAND if defined ProgramFiles if exist "!ProgramFiles!\PowerShell\7\pwsh.exe" set "PWSH_CAND=!ProgramFiles!\PowerShell\7\pwsh.exe"
-    if not defined PWSH_CAND if defined LOCALAPPDATA if exist "!LOCALAPPDATA!\Microsoft\WindowsApps\pwsh.exe" (
-        for /f "usebackq delims=" %%P in (`"!PSEXE!" -NoLogo -NoProfile -NonInteractive -Command "$pkg = Get-AppxPackage -Name 'Microsoft.PowerShell' -ErrorAction SilentlyContinue | Sort-Object Version -Descending | Select-Object -First 1; if ($pkg -and $pkg.InstallLocation) { $exe = Join-Path $pkg.InstallLocation 'pwsh.exe'; if (Test-Path -LiteralPath $exe -PathType Leaf) { $sig = Get-AuthenticodeSignature -LiteralPath $exe; if ($sig.Status -eq 'Valid' -and $sig.SignerCertificate -and $sig.SignerCertificate.Subject -match 'CN=Microsoft Corporation') { $exe } } }" 2^>nul`) do (
-            if exist "%%P" set "PSEXE=%%P"
-        )
-    ) else if defined PWSH_CAND (
+    if defined PWSH_CAND (
         for /f "usebackq delims=" %%S in (`"!PSEXE!" -NoLogo -NoProfile -NonInteractive -Command "$sig = Get-AuthenticodeSignature -LiteralPath $env:PWSH_CAND; if ($sig.Status -eq 'Valid' -and $sig.SignerCertificate -and $sig.SignerCertificate.Subject -match 'CN=Microsoft Corporation') { 'OK' }" 2^>nul`) do (
             if "%%S"=="OK" set "PSEXE=!PWSH_CAND!"
+        )
+    ) else if defined LOCALAPPDATA if exist "!LOCALAPPDATA!\Microsoft\WindowsApps\pwsh.exe" (
+        for /f "usebackq delims=" %%P in (`"!PSEXE!" -NoLogo -NoProfile -NonInteractive -Command "$pkg = Get-AppxPackage -Name 'Microsoft.PowerShell' -ErrorAction SilentlyContinue | Sort-Object Version -Descending | Select-Object -First 1; if ($pkg -and $pkg.InstallLocation) { $exe = Join-Path $pkg.InstallLocation 'pwsh.exe'; if (Test-Path -LiteralPath $exe -PathType Leaf) { $sig = Get-AuthenticodeSignature -LiteralPath $exe; if ($sig.Status -eq 'Valid' -and $sig.SignerCertificate -and $sig.SignerCertificate.Subject -match 'CN=Microsoft Corporation') { $exe } } }" 2^>nul`) do (
+            if exist "%%P" set "PSEXE=%%P"
         )
     )
     set "PWSH_CAND="

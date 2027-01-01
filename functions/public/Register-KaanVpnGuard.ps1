@@ -22,6 +22,8 @@
     [CmdletBinding()]
     [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseOutputTypeCorrectly', '', Justification = 'Return type includes dynamic/nullable/composite PowerShell values.')]
     param(
+        [ValidatePattern('(?-i)^$|^[A-Za-z0-9_.-]{1,128}$')]
+        [string]$ServiceName = '',
         [switch]$Undo,
         [switch]$DryRun
     )
@@ -36,8 +38,14 @@
     $svcCfg    = if ($null -ne $sync -and $sync.configs -and $sync.configs.goodbyedpi) { $sync.configs.goodbyedpi.Service }  else { $null }
 
     $taskName    = if ($guardCfg -and $guardCfg.taskName)   { [string]$guardCfg.taskName }   else { "KaanUtil_VpnGuard" }
-    $pollSeconds = if ($guardCfg -and $guardCfg.pollSeconds){ [int]$guardCfg.pollSeconds }   else { 5 }
-    $serviceName = if ($svcCfg  -and $svcCfg.name)          { [string]$svcCfg.name }         else { "GoodbyeDPI_KaanSuite" }
+    $pollSeconds = if ($guardCfg -and $guardCfg.pollSeconds){ [math]::Max([int]$guardCfg.pollSeconds, 1) } else { 5 }
+    if ([string]::IsNullOrWhiteSpace($ServiceName)) {
+        $ServiceName = if ($svcCfg -and $svcCfg.name) { [string]$svcCfg.name } else { "GoodbyeDPI_KaanSuite" }
+    }
+    if ($ServiceName -cnotmatch '^[A-Za-z0-9_.-]{1,128}$') {
+        Write-KaanUiLog -Level "ERROR" -Component "VpnGuard" -Message "Gecersiz servis adi reddedildi: $ServiceName"
+        return $false
+    }
 
     $patterns = @(
         'WireGuard','OpenVPN','TAP-Windows','Wintun','Cisco AnyConnect',
@@ -68,7 +76,7 @@
         # --------- Izleyici govdesi (yer tutuculari asagida degistirilir) ---------
         $body = @'
 $ErrorActionPreference = "Continue"
-$svc      = "__SERVICE__"
+$svc      = '__SERVICE__'
 $patterns = __PATTERNS__
 $poll     = __POLL__
 $log      = "$env:ProgramData\KaanToolbox\VpnGuard\vpnguard.log"
@@ -137,16 +145,19 @@ while ($true) {
 '@
 
         $patternLiteral = "@(" + (($patterns | ForEach-Object { "'" + ($_ -replace "'", "''") + "'" }) -join ',') + ")"
-        $body = $body.Replace('__SERVICE__',  $serviceName)
+        $safeServiceLiteral = ($ServiceName -replace "'", "''")
+        $body = $body.Replace('__SERVICE__',  $safeServiceLiteral)
         $body = $body.Replace('__PATTERNS__', $patternLiteral)
         $body = $body.Replace('__POLL__',     [string]$pollSeconds)
 
         [IO.File]::WriteAllText($guardScript, $body, (New-Object Text.UTF8Encoding($false)))
+        [IO.File]::WriteAllText((Join-Path $guardDir 'guarded-service.txt'), $ServiceName, (New-Object Text.UTF8Encoding($false)))
 
         # --------- Zamanlanmis gorev ---------
         # Yalnizca -AtStartup yetersizdir: kullanici oturum acmadan once VPN
         # istemcileri baslamayabilir. Iki tetikleyici birlikte kullanilir.
-        $action = New-ScheduledTaskAction -Execute "powershell.exe" `
+        $psExePath = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+        $action = New-ScheduledTaskAction -Execute $psExePath `
                   -Argument ("-NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File `"{0}`"" -f $guardScript)
 
         $triggers  = @(
@@ -205,6 +216,13 @@ function Unregister-KaanVpnGuard {
 
     $guardDir = "$env:ProgramData\KaanToolbox\VpnGuard"
     $flag     = Join-Path $guardDir "paused-by-guard.flag"
+    $svcFile  = Join-Path $guardDir "guarded-service.txt"
+    if (Test-Path -LiteralPath $svcFile -PathType Leaf) {
+        $persistedSvc = ([IO.File]::ReadAllText($svcFile, [Text.Encoding]::UTF8)).Trim()
+        if ($persistedSvc -cmatch '^[A-Za-z0-9_.-]{1,128}$') {
+            $serviceName = $persistedSvc
+        }
+    }
 
     if ($isDryRun) {
         Write-KaanUiLog -Level "INFO" -Component "VpnGuard" -Message "[DryRun] '$taskName' gorevi ve '$guardDir' kaldirilacak."

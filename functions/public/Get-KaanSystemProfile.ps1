@@ -118,7 +118,7 @@
             $editionCategory = 'LTSC'
         } elseif ($editionCheck -match '(?i)^(Core|Home)|\bHome\b') {
             $editionCategory = 'Home'
-        } elseif ($editionCheck -match '(?i)^(Education|EducationN)|\bEducation\b') {
+        } elseif ($editionCheck -match '(?i)^(ProfessionalEducation|Education|EducationN)|\bEducation\b') {
             $editionCategory = 'Education'
         } elseif ($editionCheck -match '(?i)^(Professional|Pro)|\bPro\b') {
             $editionCategory = 'Pro'
@@ -475,6 +475,9 @@
             if (-not [string]::IsNullOrWhiteSpace($availSection)) {
                 $supportsS3 = [bool]($availSection -match '(?im)\bS3\b')
                 $supportsS0 = [bool]($availSection -match '(?im)\bS0\b|Modern\s*Standby|Low Power Idle|D.{1,2}.{1,2}k G.{1,2} Bo.{1,2}ta|Dusuk Guc Bosta')
+            } else {
+                $supportsS3 = $false
+                $supportsS0 = $false
             }
         }
     } catch {

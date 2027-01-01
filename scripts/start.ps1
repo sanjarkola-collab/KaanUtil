@@ -211,8 +211,8 @@ $script:WinUtilIsFileProcess = Test-WinUtilOwnsFileProcess
 # The fast paths scripts/main.ps1 dispatches. This is the only list: the launchers forward
 # -Action unchanged and rely on this check.
 $script:KaanValidActions = @(
-    'QuickTweak', 'CpuParking', 'MemoryPurge', 'UpdateDNS', 'DPIBypass', 'StealerScan',
-    'PersistenceScan', 'SecurityDashboard', 'RestorePoint', 'DiagReport', 'InstallApps',
+    'QuickTweak', 'CpuParking', 'MemoryPurge', 'UpdateDNS', 'DPIBypass',
+    'RestorePoint', 'DiagReport', 'InstallApps',
     'KaanSuite', 'KaanSuiteUndo', 'CrysisDaye', 'CrysisDayeUndo'
 )
 

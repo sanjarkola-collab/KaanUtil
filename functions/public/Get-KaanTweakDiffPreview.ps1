@@ -122,16 +122,36 @@
             if ($null -eq $reg -or (& $getProp $reg 'Values')) { continue }
             $hasDeclarative = $true
             $regPath = [string](& $getProp $reg 'Path')
+            if ($regPath -match '^(HKCU:|HKEY_CURRENT_USER\\)' -and (Get-Command -Name 'Resolve-KaanRegistryTarget' -ErrorAction SilentlyContinue)) {
+                $rTgt = Resolve-KaanRegistryTarget -Path $regPath
+                if ($rTgt -and $rTgt.Ok -and -not [string]::IsNullOrWhiteSpace($rTgt.ResolvedPath)) { $regPath = $rTgt.ResolvedPath }
+            }
             $regName = [string](& $getProp $reg 'Name')
+            $regType = [string](& $getProp $reg 'Type')
             $regValue = & $getProp $reg 'Value'
             $currentVal = '<YOK>'
             $hasLiveValue = $false
             try {
                 if (Test-Path -LiteralPath $regPath) {
-                    $props = Get-ItemProperty -LiteralPath $regPath -ErrorAction SilentlyContinue
-                    if ($null -ne $props -and $null -ne $props.PSObject.Properties[$regName]) {
-                        $currentVal = [string]$props.PSObject.Properties[$regName].Value
-                        $hasLiveValue = $true
+                    $regKeyObj = $null
+                    try {
+                        $regKeyObj = Get-Item -LiteralPath $regPath -ErrorAction SilentlyContinue
+                        if ($null -ne $regKeyObj -and $regKeyObj -is [Microsoft.Win32.RegistryKey]) {
+                            $lookupName = if ([string]::Equals($regName, '(Default)', [System.StringComparison]::OrdinalIgnoreCase)) { '' } else { $regName }
+                            if (@($regKeyObj.GetValueNames()) -contains $lookupName) {
+                                $rawLive = $regKeyObj.GetValue($lookupName, $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
+                                $currentVal = [string]$rawLive
+                                $hasLiveValue = $true
+                            }
+                        } else {
+                            $props = Get-ItemProperty -LiteralPath $regPath -ErrorAction SilentlyContinue
+                            if ($null -ne $props -and $null -ne $props.PSObject.Properties[$regName]) {
+                                $currentVal = [string]$props.PSObject.Properties[$regName].Value
+                                $hasLiveValue = $true
+                            }
+                        }
+                    } finally {
+                        if ($null -ne $regKeyObj -and $regKeyObj -is [System.IDisposable]) { $regKeyObj.Dispose() }
                     }
                 }
             } catch {
@@ -152,7 +172,19 @@
             if ([string]::Equals($regName, 'AllowTelemetry', [System.StringComparison]::OrdinalIgnoreCase) -and $targetVal -eq '0' -and $editionCategory -in @('Home', 'Pro')) {
                 $targetVal = '1'
             }
-            $isMatch = ($currentVal -eq $targetVal)
+            $isMatch = if ($targetVal -eq '<RemoveEntry>') {
+                -not $hasLiveValue
+            } elseif ($regType -in @('DWord', 'QWord') -and $hasLiveValue) {
+                try {
+                    $curNum = [int64]$currentVal
+                    $tgtNum = if ($targetVal.StartsWith('0x', [StringComparison]::OrdinalIgnoreCase)) { [Convert]::ToInt64($targetVal.Substring(2), 16) } else { [int64]$targetVal }
+                    ($curNum -eq $tgtNum)
+                } catch {
+                    ($currentVal -eq $targetVal)
+                }
+            } else {
+                ($currentVal -eq $targetVal)
+            }
             if (-not $isMatch) {
                 $hasDiff = $true
                 $changes.Add([pscustomobject]@{
@@ -174,6 +206,13 @@
                 $svcObj = Get-Service -Name $svcName -ErrorAction SilentlyContinue
                 if ($null -ne $svcObj) {
                     $currentStart = [string]$svcObj.StartType
+                    if (($PSVersionTable.PSVersion.Major -lt 7) -and ($currentStart -eq 'Automatic')) {
+                        $svcRegPath = "HKLM:\SYSTEM\CurrentControlSet\Services\$svcName"
+                        if (Test-Path -LiteralPath $svcRegPath) {
+                            $dp = Get-ItemProperty -LiteralPath $svcRegPath -Name 'DelayedAutoStart' -ErrorAction SilentlyContinue
+                            if ($null -ne $dp -and [int]$dp.DelayedAutoStart -eq 1) { $currentStart = 'AutomaticDelayedStart' }
+                        }
+                    }
                 }
             } catch {
                 $currentStart = '<OKUNAMADI>'

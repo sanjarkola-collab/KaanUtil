@@ -63,9 +63,16 @@
         }
         if ($null -ne $dispatcher.PSObject.Methods['CheckAccess'] -and -not $dispatcher.CheckAccess()) {
             try {
-                $dispatcher.Invoke([Action]{
-                    Find-AppsByNameOrDescription -SearchString $SearchString -Categories $Categories -OnlyCategory $OnlyCategory
-                })
+                if (Get-Command -Name 'Invoke-WPFUIThread' -ErrorAction SilentlyContinue) {
+                    Invoke-WPFUIThread -Parameters @{ Search = $SearchString; Cats = $Categories; OnlyCat = $OnlyCategory } -ScriptBlock {
+                        param($Search, $Cats, $OnlyCat)
+                        Find-AppsByNameOrDescription -SearchString $Search -Categories $Cats -OnlyCategory $OnlyCat
+                    }
+                } else {
+                    $dispatcher.Invoke([Action]{
+                        Find-AppsByNameOrDescription -SearchString $SearchString -Categories $Categories -OnlyCategory $OnlyCategory
+                    })
+                }
             }
             catch [System.OperationCanceledException] {
                 return

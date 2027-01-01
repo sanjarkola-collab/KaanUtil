@@ -66,7 +66,7 @@
 
     $snap.MsiDevices = Invoke-KaanProbe 'MSI' {
         if (Get-Command Get-KaanMsiDeviceList -ErrorAction SilentlyContinue) {
-            @(Get-KaanMsiDeviceList -ShowAll:$false | Where-Object { $_.MsiEnabled -eq $true }).Count
+            @(Get-KaanMsiDeviceList -ShowAll:$false | Where-Object { $_.MSI -eq 'Enabled' }).Count
         } else { $null }
     }
 
@@ -290,16 +290,17 @@ function Write-KaanTelemetryReport {
     }
     $profileNote = if ($s.DpiProfile) { " (profil: $($s.DpiProfile))" } else { "" }
     $dpiText = switch ([string]$s.DpiService) {
-        'Running' { "WinDivert surucusu aktif$profileNote" }
-        'Stopped' { "servis kurulu, durduruldu$profileNote" }
-        'YOK'     { "servis kurulu degil" }
-        default   { "servis: $($s.DpiService)" }
+        'Zapret:Running' { "Zapret (winws) aktif$profileNote" }
+        'Running'        { "WinDivert surucusu aktif$profileNote" }
+        'Stopped'        { "servis kurulu, durduruldu$profileNote" }
+        'YOK'            { "servis kurulu degil" }
+        default          { "servis: $($s.DpiService)" }
     }
     $guardText = if ($null -eq $s.VpnGuardTask) { "durum okunamadi" }
                  elseif ($s.VpnGuardTask)       { "gorev kayitli" }
                  else                           { "gorev yok" }
     Write-KaanUiLog -Level "INFO" -Component "Telemetry" -Message (
-        "DNS/DPI: DoH {0} | GoodbyeDPI {1} | VPN Guard {2}" -f $dnsText, $dpiText, $guardText)
+        "DNS/DPI: DoH {0} | DPI {1} | VPN Guard {2}" -f $dnsText, $dpiText, $guardText)
 
     if ($s.Errors.Count -gt 0) {
         Write-KaanUiLog -Level "WARN" -Component "Telemetry" -Message (
@@ -371,7 +372,7 @@ function Update-KaanTelemetryUi {
         'YOK'            { "DPI servisi kurulu degil" }
         default          { "DPI: --" }
     }
-    $summaryText = "Ag: $networkText | $dnsText | $dpiText | olcum $((Get-Date).ToString('HH:mm', [System.Globalization.CultureInfo]::InvariantCulture))"
+    $summaryText = "$networkText | $dnsText | $dpiText | olcum $((Get-Date).ToString('HH:mm', [System.Globalization.CultureInfo]::InvariantCulture))"
     if ($null -ne $s.Errors -and $s.Errors.Count -gt 0) {
         $summaryText += " ($($s.Errors.Count) kalem olculemedi)"
     }

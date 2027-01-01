@@ -7,6 +7,7 @@
 
     $p = [string]$Path -replace '^Microsoft\.PowerShell\.Core\\Registry::', '' -replace '^Registry::', ''
     $p = $p -replace '^HKEY_LOCAL_MACHINE\\', 'HKLM:\' -replace '^HKEY_CURRENT_USER\\', 'HKCU:\'
+    $p = $p -replace '^HKEY_USERS\\[^\\]+\\', 'HKCU:\' -replace '^HKU:\\[^\\]+\\', 'HKCU:\'
     return ("{0}|{1}" -f $p.TrimEnd('\'), $Name).ToUpperInvariant()
 }
 
@@ -95,13 +96,20 @@ function Set-KaanPolicyBundle {
 
     foreach ($item in $Values) {
         $existing = '__ABSENT__'
+        $readPath = [string]$item.Path
+        if ($readPath -match '^(HKCU:|HKEY_CURRENT_USER\\)' -and (Get-Command -Name 'Resolve-KaanRegistryTarget' -ErrorAction SilentlyContinue)) {
+            $resolvedRead = Resolve-KaanRegistryTarget -Path $readPath
+            if ($resolvedRead -and $resolvedRead.Ok -and -not [string]::IsNullOrWhiteSpace($resolvedRead.ResolvedPath)) {
+                $readPath = $resolvedRead.ResolvedPath
+            }
+        }
         try {
-            if (Test-Path -LiteralPath $item.Path) {
-                $prop = Get-ItemProperty -LiteralPath $item.Path -Name $item.Name -ErrorAction SilentlyContinue
+            if (Test-Path -LiteralPath $readPath) {
+                $prop = Get-ItemProperty -LiteralPath $readPath -Name $item.Name -ErrorAction SilentlyContinue
                 if ($null -ne $prop -and $null -ne $prop.$($item.Name)) { $existing = $prop.$($item.Name) }
             }
         } catch {
-            Write-KaanUiLog -Level "DEBUG" -Component $Component -Message "Onceki deger okunamadi ($($item.Path)\$($item.Name)): $($_.Exception.Message)"
+            Write-KaanUiLog -Level "DEBUG" -Component $Component -Message "Onceki deger okunamadi ($readPath\$($item.Name)): $($_.Exception.Message)"
         }
         # The value read now may be another bundle's tweak (TurnOffWindowsCopilot after Copilot,
         # SystemResponsiveness after the gaming MMCSS bundle); recorded as the original, undo would
@@ -141,8 +149,8 @@ function Set-KaanPolicyBundle {
             $parsed = Get-Content -LiteralPath $existingBackup.FullName -Raw -Encoding UTF8 | ConvertFrom-Json -ErrorAction Stop
             $saved = @($parsed | Where-Object { $null -ne $_ })
             $savedKeys = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
-            foreach ($entry in $saved) { [void]$savedKeys.Add(("{0}|{1}" -f $entry.Path, $entry.Name)) }
-            $missing = @($snapshot | Where-Object { -not $savedKeys.Contains(("{0}|{1}" -f $_.Path, $_.Name)) })
+            foreach ($entry in $saved) { [void]$savedKeys.Add((ConvertTo-KaanPolicyKey -Path ([string]$entry.Path) -Name ([string]$entry.Name))) }
+            $missing = @($snapshot | Where-Object { -not $savedKeys.Contains((ConvertTo-KaanPolicyKey -Path ([string]$_.Path) -Name ([string]$_.Name))) })
             if ($missing.Count -gt 0) {
                 $backupPath = Save-KaanTrustedBackupFile -Name $existingBackup.Name -Content (ConvertTo-Json -InputObject @($saved + $missing) -Depth 4) -Replaces $existingBackup -Component $Component
                 Write-KaanUiLog -Level "INFO" -Component $Component -Message "Orijinal durum yedegi korunuyor; ilk kez yazilan $($missing.Count) deger eklendi: $backupPath"
@@ -235,6 +243,7 @@ function Restore-KaanPolicyBundle {
                 param([string]$Path)
                 $p = [string]$Path -replace '^Microsoft\.PowerShell\.Core\\Registry::', '' -replace '^Registry::', ''
                 $p = $p -replace '^HKEY_LOCAL_MACHINE\\', 'HKLM:\' -replace '^HKEY_CURRENT_USER\\', 'HKCU:\'
+                $p = $p -replace '^HKEY_USERS\\[^\\]+\\', 'HKCU:\' -replace '^HKU:\\[^\\]+\\', 'HKCU:\'
                 $p.TrimEnd('\')
             }
             $kept = New-Object System.Collections.Generic.List[object]
@@ -294,23 +303,35 @@ function Restore-KaanPolicyBundle {
             continue
         }
         try {
+            $restorePath = [string]$entry.Path
+            if ($restorePath -match '^(HKCU:|HKEY_CURRENT_USER\\)' -and (Get-Command -Name 'Resolve-KaanRegistryTarget' -ErrorAction SilentlyContinue)) {
+                $resolvedRestore = Resolve-KaanRegistryTarget -Path $restorePath
+                if ($resolvedRestore -and $resolvedRestore.Ok -and -not [string]::IsNullOrWhiteSpace($resolvedRestore.ResolvedPath)) {
+                    $restorePath = $resolvedRestore.ResolvedPath
+                }
+            }
             if ([string]$entry.Previous -eq '__ABSENT__') {
-                # Deger degisiklikten once YOKTU -> sifirlamak degil SILMEK dogru. Yalniz varsa silinir,
-                # ve silinemezse basarisiz sayilir: SilentlyContinue ile yedek '.restored' olup
-                # deger yerinde kaliyordu.
                 if ([System.Management.Automation.WildcardPattern]::ContainsWildcardCharacters([string]$entry.Name)) {
-                    # '*' gibi bir ad Get-/Remove-ItemProperty icin jokerdir: anahtardaki TUM degerleri
-                    # silerdi (ModuleLogging\ModuleNames). Yalniz bu deger, adi aynen alinarak silinir.
-                    Remove-KaanRegistryValueLiteral -Path $entry.Path -Name $entry.Name
+                    Remove-KaanRegistryValueLiteral -Path $restorePath -Name $entry.Name
                     continue
                 }
-                $present = (Test-Path -LiteralPath $entry.Path) -and
-                    $null -ne (Get-ItemProperty -LiteralPath $entry.Path -Name $entry.Name -ErrorAction SilentlyContinue)
+                $present = (Test-Path -LiteralPath $restorePath) -and
+                    $null -ne (Get-ItemProperty -LiteralPath $restorePath -Name $entry.Name -ErrorAction SilentlyContinue)
                 if ($present) {
-                    Remove-ItemProperty -LiteralPath $entry.Path -Name $entry.Name -Force -ErrorAction Stop
+                    Remove-ItemProperty -LiteralPath $restorePath -Name $entry.Name -Force -ErrorAction Stop
                 }
             } else {
-                $result = Set-KaanRegistry -Path $entry.Path -Name $entry.Name -Type $entry.Type -Value $entry.Previous -DryRun:$false
+                $restoreVal = $entry.Previous
+                if ([string]$entry.Type -eq 'Binary') {
+                    if ($restoreVal -is [string]) {
+                        $restoreVal = [Convert]::FromBase64String($restoreVal)
+                    } else {
+                        $restoreVal = [byte[]]@($restoreVal | ForEach-Object { [byte]$_ })
+                    }
+                } elseif ([string]$entry.Type -eq 'MultiString') {
+                    $restoreVal = [string[]]@($restoreVal | ForEach-Object { [string]$_ })
+                }
+                $result = Set-KaanRegistry -Path $restorePath -Name $entry.Name -Type $entry.Type -Value $restoreVal -DryRun:$false
                 if (-not $result) { $failed++ }
             }
         } catch {
@@ -328,7 +349,7 @@ function Restore-KaanPolicyBundle {
                 $targetKey = ConvertTo-KaanPolicyKey -Path $targetEntry.Path -Name $targetEntry.Name
                 if ($target.Values.ContainsKey($targetKey)) { $targetEntry.Previous = $target.Values[$targetKey] }
             }
-            [void](Save-KaanTrustedBackupFile -Name $target.File.Name -Content (ConvertTo-Json -InputObject $targetEntries -Depth 4) -Component $Component)
+            [void](Save-KaanTrustedBackupFile -Name $target.File.Name -Content (ConvertTo-Json -InputObject $targetEntries -Depth 4) -Replaces $target.File -Component $Component)
             Write-KaanUiLog -Level "INFO" -Component $Component -Message "$($target.Values.Count) degerin orijinali $($target.File.Name) yedegine devredildi."
         } catch {
             $failed++

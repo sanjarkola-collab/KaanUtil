@@ -163,8 +163,8 @@
                     Write-KaanUiLog -Level "ERROR" -Component "Network" -Message "RSS geri alma kaydi guncellenemedi: $($_.Exception.Message)"
                     return $false
                 }
-                Write-KaanUiLog -Level "SUCCESS" -Component "Network" -Message "RSS geri alma tamamlandi: $restoredCount basarili, $skippedCount atlandi, $failedCount hatali."
-                return $true
+                Write-KaanUiLog -Level $(if ($failedCount -eq 0) { "SUCCESS" } else { "WARN" }) -Component "Network" -Message "RSS geri alma tamamlandi: $restoredCount basarili, $skippedCount atlandi, $failedCount hatali."
+                return ($failedCount -eq 0)
             }
 
             Write-KaanUiLog -Level "WARN" -Component "Network" -Message "RSS geri alma uygulanamadi: uygun adaptor yok; $skippedCount kayit atlandi, $failedCount kayit hatali."
@@ -272,7 +272,7 @@
         $snapshotChanged = $false
         foreach ($candidate in $rssCandidates) {
             if ($candidate.Enabled) { continue }
-            $knownRecord = @($existingRecords | Where-Object { [string]$_.Name -ieq $candidate.Name }) | Select-Object -First 1
+            $knownRecord = @($existingRecords | Where-Object { [string]::Equals([string]$_.Name, [string]$candidate.Name, [System.StringComparison]::OrdinalIgnoreCase) }) | Select-Object -First 1
             if ($null -eq $knownRecord) {
                 $existingRecords += [pscustomobject]@{ Name = $candidate.Name; Enabled = $false }
                 $snapshotChanged = $true
@@ -346,7 +346,7 @@
             # Every later run still changes every up adapter, so an adapter the record does not
             # list yet (Ethernet plugged in after the first run) is added; a listed one keeps
             # its first, original values.
-            $alreadyRecorded = @($state[$Mode] | Where-Object { $null -ne $_ -and [string]$_.Name -ieq [string]$adapter.Name }).Count -gt 0
+            $alreadyRecorded = @($state[$Mode] | Where-Object { $null -ne $_ -and [string]::Equals([string]$_.Name, [string]$adapter.Name, [System.StringComparison]::OrdinalIgnoreCase) }).Count -gt 0
             if (-not $alreadyRecorded) {
                 $records.Add([pscustomobject]@{
                     Name = $adapter.Name
@@ -376,8 +376,8 @@
             $pm = $item.PowerManagement
             if ($pm) {
                 $setParameters = @{ InputObject = $pm; NoRestart = $true; Confirm = $false; ErrorAction = "Stop" }
-                if ($pm.PSObject.Properties["SelectiveSuspend"]) { $setParameters["SelectiveSuspend"] = "Disabled" }
-                if ($pm.PSObject.Properties["DeviceSleepOnDisconnect"]) { $setParameters["DeviceSleepOnDisconnect"] = "Disabled" }
+                if ($pm.PSObject.Properties["SelectiveSuspend"] -and [string]$pm.SelectiveSuspend -ne "Unsupported") { $setParameters["SelectiveSuspend"] = "Disabled" }
+                if ($pm.PSObject.Properties["DeviceSleepOnDisconnect"] -and [string]$pm.DeviceSleepOnDisconnect -ne "Unsupported") { $setParameters["DeviceSleepOnDisconnect"] = "Disabled" }
                 if ($setParameters.Count -gt 4) { Set-NetAdapterPowerManagement @setParameters }
             }
             foreach ($property in $item.Advanced) {

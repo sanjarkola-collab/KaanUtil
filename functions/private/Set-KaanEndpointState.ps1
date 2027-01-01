@@ -290,7 +290,7 @@ function Restore-KaanEndpointState {
         }
         try {
             if ([bool]$saved.Exists) {
-                Set-MpPreference -AttackSurfaceReductionRules_Ids @($guid) -AttackSurfaceReductionRules_Actions @([int]$saved.Action) -ErrorAction Stop
+                Add-MpPreference -AttackSurfaceReductionRules_Ids @($guid) -AttackSurfaceReductionRules_Actions @([int]$saved.Action) -ErrorAction Stop
             } else {
                 Remove-MpPreference -AttackSurfaceReductionRules_Ids @($guid) -ErrorAction Stop
             }
@@ -430,6 +430,7 @@ function Set-KaanEndpointState {
     #>
     [CmdletBinding()]
     [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Helper/test wrapper handles confirmation/DryRun explicitly or has no OS state mutation.')]
+    [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseOutputTypeCorrectly', '', Justification = 'Returns bool or hashtable depending on Action.')]
     param(
         [ValidateSet('Save', 'Restore', 'Read', 'Path')]
         [string]$Action,
@@ -451,6 +452,9 @@ function Set-KaanEndpointState {
         return (Read-KaanEndpointState)
     }
 
+    $syncDryRun = ($null -ne $sync -and ($sync -is [System.Collections.IDictionary]) -and $sync['DryRun'] -eq $true)
+    $isDryRun = [bool]$DryRun -or $syncDryRun
+
     $isRestore = $Restore -or $Undo -or ($Action -eq 'Restore')
     if ($isRestore) {
         return (Restore-KaanEndpointState `
@@ -458,7 +462,12 @@ function Set-KaanEndpointState {
             -IncludeLsa:$IncludeLsa `
             -IncludeWDigest:$IncludeWDigest `
             -IncludeExclusions:$IncludeExclusions `
-            -DryRun:$DryRun)
+            -DryRun:$isDryRun)
+    }
+
+    if ($isDryRun) {
+        Write-KaanUiLog -Level "INFO" -Component "Hardening" -Message "[DryRun] Endpoint durumu kaydedilecek (dosya yazilmadi)."
+        return $true
     }
 
     return (Save-KaanEndpointState `

@@ -60,17 +60,11 @@
     }
 
     if ($resolved.ConfigName -eq "crysisconfig") {
-        # CrysisConfig eylemlerinin cogu kendi geri alma girdisine sahiptir (ayni ExclusiveGroup).
-        $undoActions = [System.Collections.Generic.Dictionary[string, string]]::new([System.StringComparer]::OrdinalIgnoreCase)
-        $undoActions["WPFCrysisNextDnsCli"] = "SelfUndo"
-        # WPFCrysisPurgeNonNextDns's undo is Get-KaanCrysisConfigUndoKind's call: the saved DNS state, else the DHCP reset
-        $undoActions["WPFCrysisPurgeNonNextDns"] = "SelfUndo"
-        foreach ($dpiKey in @("WPFAutoSelectDpi", "WPFDpiTurkTelekom", "WPFDpiSuperonline", "WPFDpiTurkiyeGenel", "WPFDpiAggressive", "WPFDpiBlacklistOnly")) {
-            $undoActions[$dpiKey] = "WPFDpiStop"
-        }
+        $undoKind = if (Get-Command -Name 'Get-KaanCrysisConfigUndoKind' -ErrorAction SilentlyContinue) {
+            Get-KaanCrysisConfigUndoKind -ActionKey $resolvedTweakKey
+        } else { $null }
 
-        $undoAction = $null
-        if (-not $undoActions.TryGetValue($resolvedTweakKey, [ref]$undoAction)) {
+        if ($null -eq $undoKind) {
             if (@($tweak.Tags) -contains "Read-Only") {
                 Write-KaanUiLog -Level "INFO" -Component "Tweaks" -Message "$tweakName salt okunurdur; geri alinacak bir degisiklik yok."
                 return $true
@@ -80,11 +74,7 @@
         }
 
         try {
-            $undoResult = switch ($undoAction) {
-                "RestoreDnsState" { Restore-KaanDnsState -DryRun:$isDryRun }
-                "SelfUndo" { Invoke-KaanCrysisConfigAction -ActionKey $resolvedTweakKey -Undo -DryRun:$isDryRun }
-                default { Invoke-KaanCrysisConfigAction -ActionKey $undoAction -DryRun:$isDryRun }
-            }
+            $undoResult = Invoke-KaanCrysisConfigAction -ActionKey $resolvedTweakKey -Undo -DryRun:$isDryRun
         } catch {
             Write-KaanUiLog -Level "ERROR" -Component "Tweaks" -Message "Geri alma calistirilamadi ($resolvedTweakKey): $($_.Exception.Message)"
             return $false
