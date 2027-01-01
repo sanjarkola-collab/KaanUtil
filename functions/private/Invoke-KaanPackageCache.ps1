@@ -199,7 +199,7 @@ function Invoke-KaanParallelPackageDownload {
                     if (-not $ok) { $message = "cikis kodu $($process.ExitCode), manifest=$hasManifest" }
                 }
             } finally {
-                if ($null -ne $process) { $process.Dispose() }
+                if ($process -is [System.IDisposable]) { $process.Dispose() }
             }
         } catch {
             $message = $_.Exception.Message
@@ -373,7 +373,7 @@ function Install-KaanCachedPackage {
             Write-WinUtilLog -Level "WARN" -Component "Install" -Message "Onbellek kurulumu basarisiz ($Program): cikis kodu $($process.ExitCode)"
             return $false
         } finally {
-            if ($null -ne $process) { $process.Dispose() }
+            if ($process -is [System.IDisposable]) { $process.Dispose() }
         }
     } catch {
         Write-WinUtilLog -Level "ERROR" -Component "Install" -Message "Onbellek kurulumu calistirilamadi ($Program): $($_.Exception.Message)"

@@ -154,7 +154,7 @@ function Invoke-KaanDriverManager {
         $process = Start-Process -FilePath $windowsPowerShell -ArgumentList $quoted -NoNewWindow -Wait -PassThru
         return $process.ExitCode
     } finally {
-        if ($null -ne $process) { $process.Dispose() }
+        if ($process -is [System.IDisposable]) { $process.Dispose() }
     }
 }
 
