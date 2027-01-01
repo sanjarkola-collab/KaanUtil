@@ -89,8 +89,17 @@ function Invoke-KaanGuardedRegistryWrite {
         }
 
         if ($null -ne $sync) {
-            if (-not $sync.ContainsKey("KaanRegistryOwners") -or $null -eq $sync.KaanRegistryOwners) {
-                $sync.KaanRegistryOwners = [System.Collections.Hashtable]::Synchronized(@{})
+            $syncLocked = $false
+            if ($sync -is [System.Collections.IDictionary] -and $null -ne $sync.SyncRoot) {
+                [System.Threading.Monitor]::Enter($sync.SyncRoot)
+                $syncLocked = $true
+            }
+            try {
+                if (-not $sync.ContainsKey("KaanRegistryOwners") -or $null -eq $sync.KaanRegistryOwners) {
+                    $sync.KaanRegistryOwners = [System.Collections.Hashtable]::Synchronized(@{})
+                }
+            } finally {
+                if ($syncLocked) { [System.Threading.Monitor]::Exit($sync.SyncRoot) }
             }
             $ownerKey = ("{0}|{1}" -f (ConvertTo-KaanNormalizedRegistryPath -Path $Path), $Name.ToUpperInvariant())
             $previousOwner = [string]$sync.KaanRegistryOwners[$ownerKey]
@@ -516,8 +525,17 @@ function Set-KaanRegistryGuard {
     }
 
     if ($null -ne $sync) {
-        if (-not $sync.ContainsKey("KaanRegistryOwners") -or $null -eq $sync.KaanRegistryOwners) {
-            $sync.KaanRegistryOwners = [System.Collections.Hashtable]::Synchronized(@{})
+        $syncLocked = $false
+        if ($sync -is [System.Collections.IDictionary] -and $null -ne $sync.SyncRoot) {
+            [System.Threading.Monitor]::Enter($sync.SyncRoot)
+            $syncLocked = $true
+        }
+        try {
+            if (-not $sync.ContainsKey("KaanRegistryOwners") -or $null -eq $sync.KaanRegistryOwners) {
+                $sync.KaanRegistryOwners = [System.Collections.Hashtable]::Synchronized(@{})
+            }
+        } finally {
+            if ($syncLocked) { [System.Threading.Monitor]::Exit($sync.SyncRoot) }
         }
     }
     return $true

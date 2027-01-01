@@ -241,8 +241,13 @@ function Invoke-KaanCrysisConfigAction {
         }
         $psExe = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
         $quotedDmPath = '"{0}"' -f $dmPath
-        Start-Process -FilePath $psExe -ArgumentList @('-NoLogo', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $quotedDmPath, '-Mode', 'Repair') -Verb RunAs | Out-Null
-        return $true
+        try {
+            Start-Process -FilePath $psExe -ArgumentList @('-NoLogo', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $quotedDmPath, '-Mode', 'Repair') -Verb RunAs -ErrorAction Stop | Out-Null
+            return $true
+        } catch {
+            Write-KaanUiLog -Level "WARN" -Component "DriverManager" -Message "Surucu onarimi baslatilamadi (UAC iptal veya hata): $($_.Exception.Message)"
+            return $false
+        }
     }
 
     # Static XAML HUD button (not a crysisconfig card). Handle before the dispatch switch so
@@ -303,10 +308,10 @@ function Invoke-KaanCrysisConfigAction {
         Write-KaanUiLog -Level "INFO" -Component "CrysisConfig" -Message "Geri alma baslatildi: $ActionKey ($undoKind)"
         $undoResult = switch ($undoKind) {
             "StopDpi" {
-                Unregister-KaanVpnGuard -DryRun:$isDryRun | Out-Null
+                $guardOff = Unregister-KaanVpnGuard -DryRun:$isDryRun
                 $gdpOff = Remove-KaanGoodbyeDpi -DryRun:$isDryRun
                 $zapOff = if (Get-Command -Name 'Remove-KaanZapretDpi' -ErrorAction SilentlyContinue) { Remove-KaanZapretDpi -KeepBinaries -DryRun:$isDryRun } else { $true }
-                ($gdpOff -eq $true -and $zapOff -eq $true)
+                ($guardOff -ne $false -and $gdpOff -eq $true -and $zapOff -eq $true)
             }
             "RestoreDnsState" { Restore-KaanDnsState -DryRun:$isDryRun }
             "ResetDnsDhcp" { Reset-KaanDnsDhcp -DryRun:$isDryRun }
@@ -315,8 +320,14 @@ function Invoke-KaanCrysisConfigAction {
                 else { Reset-KaanDnsDhcp -DryRun:$isDryRun }
             }
             "ResetPagefile" { Reset-KaanPagefile -DryRun:$isDryRun }
-        "RemoveCanarySentry" { $true }
-        "UninstallSysmon" { $true }
+        "RemoveCanarySentry" {
+            Write-KaanUiLog -Level "WARN" -Component "CrysisConfig" -Message "CanarySentry kaldirma araci bu surumde yerlesik degil; geri alma yapilmadi."
+            $false
+        }
+        "UninstallSysmon" {
+            Write-KaanUiLog -Level "WARN" -Component "CrysisConfig" -Message "Sysmon kaldirma araci bu surumde yerlesik degil; geri alma yapilmadi."
+            $false
+        }
             "ResetWallpaper" { Reset-KaanWallpaper -DryRun:$isDryRun }
             "UnregisterVpnGuard" { Unregister-KaanVpnGuard -DryRun:$isDryRun }
             "UninstallNextDnsCli" { Set-KaanNextDnsCliConfig -Uninstall -DryRun:$isDryRun }
@@ -461,15 +472,16 @@ function Invoke-KaanCrysisConfigAction {
         "WPFDpiAggressive"        { Install-KaanGoodbyeDpi -Profile "Aggressive"  -EnableVpnGuard -DryRun:$isDryRun }
         "WPFRunZapretDpi"         { Invoke-KaanZapretDpi -DpiProfile "TurkiyeGenel" -EnableVpnGuard -DryRun:$isDryRun }
         "WPFDpiStop"              {
-            Unregister-KaanVpnGuard -DryRun:$isDryRun | Out-Null
+            $guardOff = Unregister-KaanVpnGuard -DryRun:$isDryRun
             $gdpRemoved = Remove-KaanGoodbyeDpi -DryRun:$isDryRun
             $zapRemoved = if (Get-Command -Name 'Remove-KaanZapretDpi' -ErrorAction SilentlyContinue) { Remove-KaanZapretDpi -KeepBinaries -DryRun:$isDryRun } else { $true }
             if ($hasForm -and -not $isDryRun -and (Get-Command -Name 'Invoke-WPFUIThread' -ErrorAction SilentlyContinue)) {
-                Invoke-WPFUIThread -Async -ScriptBlock {
+                Invoke-WPFUIThread -Async -Parameters @{ ClearGuard = ($guardOff -ne $false) } -ScriptBlock {
+                    param($ClearGuard)
                     if (Get-Command -Name 'Update-KaanCrysisStatusBadges' -ErrorAction SilentlyContinue) {
                         Update-KaanCrysisStatusBadges -TabName "KaanConfig"
                     }
-                    if ($sync -and $sync['WPFKaanVpnGuardToggle']) {
+                    if ($ClearGuard -and $sync -and $sync['WPFKaanVpnGuardToggle']) {
                         $sync['WPFKaanVpnGuardToggle'].IsChecked = $false
                     }
                     if (Get-Command -Name 'Update-KaanNetworkCardBadges' -ErrorAction SilentlyContinue) {
@@ -477,7 +489,7 @@ function Invoke-KaanCrysisConfigAction {
                     }
                 }
             }
-            ($gdpRemoved -eq $true -and $zapRemoved -eq $true)
+            ($guardOff -ne $false -and $gdpRemoved -eq $true -and $zapRemoved -eq $true)
         }
         "WPFKaanVpnGuardToggle" {
             $wantEnabled = if ($null -ne $ToggleState) {
@@ -535,12 +547,21 @@ function Invoke-KaanCrysisConfigAction {
         "WPFRunSystemDoctor" {
             $docResult = Invoke-KaanSystemDoctor -RepairAll -DryRun:$isDryRun
             if ($hasForm -and -not $isDryRun) {
-                $repairMsg = if ($docResult.RepairsPerformed.Count -gt 0) {
-                    "Yapilan Onarimlar:`r`n- " + ($docResult.RepairsPerformed -join "`r`n- ")
-                } else {
-                    "Sistem bilesenleri, DISM, SFC ve WMI saglikli; ek onarim gerekmedi."
+                $issues = @($docResult.IssuesFound | Where-Object { -not [string]::IsNullOrWhiteSpace([string]$_) })
+                $repairs = @($docResult.RepairsPerformed | Where-Object { -not [string]::IsNullOrWhiteSpace([string]$_) })
+                $hasUnhealthy = ($issues.Count -gt 0) -or (-not $docResult.ComponentStoreHealthy) -or (-not $docResult.WmiRepositoryHealthy) -or (-not $docResult.NetworkStackHealthy) -or (-not $docResult.WindowsUpdateHealthy)
+                $bodyParts = [System.Collections.Generic.List[string]]::new()
+                if ($repairs.Count -gt 0) {
+                    $bodyParts.Add("Yapilan Onarimlar:`r`n- " + ($repairs -join "`r`n- "))
                 }
-                Show-WinUtilMessage -Message "Sistem Doktoru Taramasi Tamamlandi!`r`n`r`n$repairMsg" -Title "KaanUtil Sistem Doktoru" -Button "OK" -Icon "Information"
+                if ($issues.Count -gt 0) {
+                    $bodyParts.Add("Kalan / Tespit Edilen Sorunlar:`r`n- " + ($issues -join "`r`n- "))
+                }
+                if ($bodyParts.Count -eq 0) {
+                    $bodyParts.Add("Sistem bilesenleri, DISM, SFC ve WMI saglikli; ek onarim gerekmedi.")
+                }
+                $icon = if ($hasUnhealthy) { "Warning" } else { "Information" }
+                Show-WinUtilMessage -Message ("Sistem Doktoru Taramasi Tamamlandi!`r`n`r`n" + ($bodyParts -join "`r`n`r`n")) -Title "KaanUtil Sistem Doktoru" -Button "OK" -Icon $icon
             }
             $docResult
         }

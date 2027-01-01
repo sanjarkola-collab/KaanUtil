@@ -453,7 +453,7 @@ function Invoke-DMInstallPlan {
             $targetIds = @($item.InstanceIds | Where-Object { -not [string]::IsNullOrWhiteSpace([string]$_) })
             if ($targetIds.Count -eq 0 -and $item.PSObject.Properties['MatchedInstanceIds']) { $targetIds = @($item.MatchedInstanceIds) }
             if ($targetIds.Count -eq 0 -and $item.PSObject.Properties['InstanceId'] -and $item.InstanceId) { $targetIds = @($item.InstanceId) }
-            $oemInfs = @($invList | Where-Object { $targetIds -contains $_.InstanceId -and $_.InfName -match '^oem\d+\.inf$' } | Select-Object -ExpandProperty InfName -Unique)
+            $oemInfs = @($invList | Where-Object { $targetIds -contains $_.InstanceId -and (Test-DMMatch ([string]$_.InfName) '^oem\d+\.inf$') } | Select-Object -ExpandProperty InfName -Unique)
             if ($oemInfs.Count -gt 0) {
                 $pnp = Get-DMPnpUtilPath
                 $drvBackupRoot = Join-Path $script:StateDir ('DriverBackups\' + $script:RunStamp)
@@ -574,7 +574,19 @@ function Save-DMState {
     try {
         if (-not (Test-Path -LiteralPath $script:StateDir -PathType Container)) { $null = New-Item -ItemType Directory -Path $script:StateDir -Force -ErrorAction Stop }
         $json = $State | ConvertTo-Json -Depth 6
-        [System.IO.File]::WriteAllText($script:StateFile, $json, $script:Utf8NoBom)
+        $tmpState = $script:StateFile + '.tmp.' + [guid]::NewGuid().ToString('N').Substring(0, 8)
+        try {
+            [System.IO.File]::WriteAllText($tmpState, $json, $script:Utf8NoBom)
+            if ([System.IO.File]::Exists($script:StateFile)) {
+                [System.IO.File]::Replace($tmpState, $script:StateFile, [NullString]::Value, $true)
+            } else {
+                [System.IO.File]::Move($tmpState, $script:StateFile)
+            }
+        } finally {
+            if ([System.IO.File]::Exists($tmpState)) {
+                try { [System.IO.File]::Delete($tmpState) } catch { $null = $_ }
+            }
+        }
         Write-DMLog -Level Info -Action 'State' -Source $script:StateFile -Result 'State kaydedildi' -Quiet
     } catch {
         Write-DMLog -Level Error -Action 'State' -Result 'State kaydedilemedi' -ErrorText $_.Exception.Message

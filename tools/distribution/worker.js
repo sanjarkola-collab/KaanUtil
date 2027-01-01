@@ -70,8 +70,14 @@ async function handle(request, env, ctx) {
   let path = url.pathname;
   let keyPrefix = '';
   if (env.ACCESS_KEY) {
+    if (/[\r\n']/.test(env.ACCESS_KEY)) {
+      throw new Error('ACCESS_KEY contains forbidden characters');
+    }
     const match = /^\/k\/([^/]+)(\/.*)?$/.exec(path);
     if (!match || !(await sameSecret(match[1], env.ACCESS_KEY))) {
+      return notFound();
+    }
+    if (/[\r\n']/.test(match[1])) {
       return notFound();
     }
     keyPrefix = `/k/${match[1]}`;
@@ -125,9 +131,10 @@ async function handle(request, env, ctx) {
     return request.method === 'HEAD' ? withoutBody(cached) : cached;
   }
 
+  const isPrivate = Boolean(env.ACCESS_KEY);
   const response = kind === 'bootstrap'
-    ? await bootstrapResponse(config, tag, base)
-    : await assetResponse(config, tag, kind);
+    ? await bootstrapResponse(config, tag, base, isPrivate)
+    : await assetResponse(config, tag, kind, isPrivate);
   ctx.waitUntil(cache.put(cacheKey, response.clone()));
   return request.method === 'HEAD' ? withoutBody(response) : response;
 }
@@ -154,7 +161,7 @@ function publicBase(env, url) {
   return candidate;
 }
 
-async function bootstrapResponse(config, tag, base) {
+async function bootstrapResponse(config, tag, base, isPrivate = false) {
   const ref = tag || config.branch;
   const source = await github(config, `/repos/${config.owner}/${config.repo}/contents/run.ps1?ref=${encodeURIComponent(ref)}`, 'application/vnd.github.raw+json');
   let text = await source.text();
@@ -168,19 +175,21 @@ async function bootstrapResponse(config, tag, base) {
   if (/^'@/m.test(text)) {
     throw new UpstreamError(502, "run.ps1 has a line starting with '@ and cannot be wrapped");
   }
-  // Both values are validated (ORIGIN_PATTERN / TAG_PATTERN): no quote can close the string
+  // Values are validated (ORIGIN_PATTERN / TAG_PATTERN / ACCESS_KEY guard); escape quotes defensively
+  const safeBase = String(base).replace(/'/g, "''");
+  const safeTag = String(tag || 'latest').replace(/'/g, "''");
   const body = [
-    `$env:KAANUTIL_DIST_BASE = '${base}'`,
-    `$env:KAANUTIL_REF = '${tag || 'latest'}'`,
+    `$env:KAANUTIL_DIST_BASE = '${safeBase}'`,
+    `$env:KAANUTIL_REF = '${safeTag}'`,
     "& ([scriptblock]::Create(@'",
     text.replace(/\s+$/, ''),
     "'@))",
     '',
   ].join('\r\n');
-  return textResponse(200, body, cacheHeaders());
+  return textResponse(200, body, cacheHeaders(isPrivate));
 }
 
-async function assetResponse(config, tag, kind) {
+async function assetResponse(config, tag, kind, isPrivate = false) {
   const releasePath = tag
     ? `/repos/${config.owner}/${config.repo}/releases/tags/${encodeURIComponent(tag)}`
     : `/repos/${config.owner}/${config.repo}/releases/latest`;
@@ -310,7 +319,10 @@ async function sameSecret(given, expected) {
   return difference === 0;
 }
 
-function cacheHeaders() {
+function cacheHeaders(isPrivate = false) {
+  if (isPrivate) {
+    return { 'Cache-Control': `private, max-age=${CACHE_SECONDS}` };
+  }
   return { 'Cache-Control': `public, max-age=${CACHE_SECONDS}` };
 }
 

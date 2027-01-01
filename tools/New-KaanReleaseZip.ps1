@@ -289,6 +289,63 @@ try {
         $zipWrite.Dispose()
     }
 
+    # Post-pack self-verification on $tmpZip BEFORE replacing any previous good release
+    $zipRead = [System.IO.Compression.ZipFile]::OpenRead($tmpZip)
+    try {
+        $zipEntries = @($zipRead.Entries)
+        foreach ($e in $zipEntries) {
+            if (-not $e.FullName.StartsWith('KaanUtil/', [StringComparison]::Ordinal) -or $e.FullName.Contains('\')) {
+                throw "ZIP giris yolu sozlesmesi ihlali: $($e.FullName)"
+            }
+            if ([regex]::IsMatch($e.FullName, '^KaanUtil/(\.git|\.github|\.vscode|pester|lint)(/|$)', [System.Text.RegularExpressions.RegexOptions]::IgnoreCase -bor [System.Text.RegularExpressions.RegexOptions]::CultureInvariant) -or
+                [regex]::IsMatch($e.FullName, '\.(log|tmp|bak|orig|rej)$', [System.Text.RegularExpressions.RegexOptions]::IgnoreCase -bor [System.Text.RegularExpressions.RegexOptions]::CultureInvariant) -or
+                [regex]::IsMatch($e.FullName, '^KaanUtil/CrysisDaye\.ps1$', [System.Text.RegularExpressions.RegexOptions]::IgnoreCase -bor [System.Text.RegularExpressions.RegexOptions]::CultureInvariant)) {
+                throw "ZIP icinde yasakli/bayat dosya tespit edildi: $($e.FullName)"
+            }
+            if (-not $IncludeNonRedistributable) {
+                foreach ($nr in $nonRedistFiles) {
+                    if ($e.FullName.EndsWith("/$nr", [StringComparison]::OrdinalIgnoreCase)) {
+                        throw "Lisans ihlali: redistributable=false dosya ZIP'e giremez: $($e.FullName)"
+                    }
+                }
+            }
+            if ($PackageMode -eq 'Release' -and -not $IncludeNonRedistributable) {
+                if ([regex]::IsMatch($e.FullName, '^KaanUtil/(Compile\.ps1|Test-KaanIntegrity\.ps1|(config|functions|scripts|xaml|tools)/)', [System.Text.RegularExpressions.RegexOptions]::IgnoreCase -bor [System.Text.RegularExpressions.RegexOptions]::CultureInvariant)) {
+                    throw "Slim Release ZIP icinde gelistirici/ham kaynak dosyasi bulunamaz: $($e.FullName)"
+                }
+                if ([regex]::IsMatch($e.FullName, '^KaanUtil/assets/offline/(?!manifest\.json$).+', [System.Text.RegularExpressions.RegexOptions]::IgnoreCase -bor [System.Text.RegularExpressions.RegexOptions]::CultureInvariant)) {
+                    throw "Slim Release ZIP icinde buyuk offline varlik bulunamaz (ayri KaanUtil_Offline_Assets.zip paketine tasinmalidir): $($e.FullName)"
+                }
+            }
+        }
+
+        if ($PackageMode -eq 'Release') {
+            $scriptEntry = $zipRead.GetEntry('KaanUtil/output/KaanUtil.ps1')
+            $checksumEntry = $zipRead.GetEntry('KaanUtil/output/release-checksums.txt')
+            if ($null -eq $scriptEntry -or $null -eq $checksumEntry) {
+                throw "ZIP icinde output/KaanUtil.ps1 veya output/release-checksums.txt eksik."
+            }
+
+            $sStream = $scriptEntry.Open()
+            try { $zipCompiledSha = Get-KaanStreamSha256 -Stream $sStream } finally { $sStream.Dispose() }
+
+            $cReader = New-Object System.IO.StreamReader($checksumEntry.Open(), [Text.Encoding]::UTF8)
+            try { $zipChecksumText = $cReader.ReadToEnd() } finally { $cReader.Dispose() }
+
+            $zipCsMatch = [regex]::Match($zipChecksumText, '(?m)^\s*([0-9A-Fa-f]{64})\s+\*?KaanUtil\.ps1\s*$')
+            if (-not $zipCsMatch.Success -or $zipCsMatch.Groups[1].Value.ToUpperInvariant() -cne $zipCompiledSha) {
+                throw "ZIP icindeki KaanUtil.ps1 SHA-256 degeri release-checksums.txt ile uyusmuyor!"
+            }
+        }
+    } finally {
+        $zipRead.Dispose()
+    }
+
+    $tmpZipInfo = Get-Item -LiteralPath $tmpZip
+    if ($PackageMode -eq 'Release' -and -not $IncludeNonRedistributable -and $tmpZipInfo.Length -gt $maxReleaseZipBytes) {
+        throw ("KaanUtil_Release.zip boyut butcesini asti! Boyut={0:N2} MB ({1} bayt), hedef <= 2.00 MB ({2} bayt)." -f ($tmpZipInfo.Length / 1MB), $tmpZipInfo.Length, $maxReleaseZipBytes)
+    }
+
     if (Test-Path -LiteralPath $OutputPath -PathType Leaf) {
         [IO.File]::Delete($OutputPath)
     }
@@ -299,68 +356,15 @@ try {
     }
 }
 
-# Post-pack self-verification on the written ZIP
-$zipRead = [System.IO.Compression.ZipFile]::OpenRead($OutputPath)
-try {
-    $zipEntries = @($zipRead.Entries)
-    foreach ($e in $zipEntries) {
-        if (-not $e.FullName.StartsWith('KaanUtil/', [StringComparison]::Ordinal) -or $e.FullName.Contains('\')) {
-            throw "ZIP giris yolu sozlesmesi ihlali: $($e.FullName)"
-        }
-        if ([regex]::IsMatch($e.FullName, '^KaanUtil/(\.git|\.github|\.vscode|pester|lint)(/|$)', [System.Text.RegularExpressions.RegexOptions]::IgnoreCase -bor [System.Text.RegularExpressions.RegexOptions]::CultureInvariant) -or
-            [regex]::IsMatch($e.FullName, '\.(log|tmp|bak|orig|rej)$', [System.Text.RegularExpressions.RegexOptions]::IgnoreCase -bor [System.Text.RegularExpressions.RegexOptions]::CultureInvariant) -or
-            [regex]::IsMatch($e.FullName, '^KaanUtil/CrysisDaye\.ps1$', [System.Text.RegularExpressions.RegexOptions]::IgnoreCase -bor [System.Text.RegularExpressions.RegexOptions]::CultureInvariant)) {
-            throw "ZIP icinde yasakli/bayat dosya tespit edildi: $($e.FullName)"
-        }
-        if (-not $IncludeNonRedistributable) {
-            foreach ($nr in $nonRedistFiles) {
-                if ($e.FullName.EndsWith("/$nr", [StringComparison]::OrdinalIgnoreCase)) {
-                    throw "Lisans ihlali: redistributable=false dosya ZIP'e giremez: $($e.FullName)"
-                }
-            }
-        }
-        if ($PackageMode -eq 'Release' -and -not $IncludeNonRedistributable) {
-            if ([regex]::IsMatch($e.FullName, '^KaanUtil/(Compile\.ps1|Test-KaanIntegrity\.ps1|(config|functions|scripts|xaml|tools)/)', [System.Text.RegularExpressions.RegexOptions]::IgnoreCase -bor [System.Text.RegularExpressions.RegexOptions]::CultureInvariant)) {
-                throw "Slim Release ZIP icinde gelistirici/ham kaynak dosyasi bulunamaz: $($e.FullName)"
-            }
-            if ([regex]::IsMatch($e.FullName, '^KaanUtil/assets/offline/(?!manifest\.json$).+', [System.Text.RegularExpressions.RegexOptions]::IgnoreCase -bor [System.Text.RegularExpressions.RegexOptions]::CultureInvariant)) {
-                throw "Slim Release ZIP icinde buyuk offline varlik bulunamaz (ayri KaanUtil_Offline_Assets.zip paketine tasinmalidir): $($e.FullName)"
-            }
-        }
-    }
-
-    if ($PackageMode -eq 'Release') {
-        $scriptEntry = $zipRead.GetEntry('KaanUtil/output/KaanUtil.ps1')
-        $checksumEntry = $zipRead.GetEntry('KaanUtil/output/release-checksums.txt')
-        if ($null -eq $scriptEntry -or $null -eq $checksumEntry) {
-            throw "ZIP icinde output/KaanUtil.ps1 veya output/release-checksums.txt eksik."
-        }
-
-        $sStream = $scriptEntry.Open()
-        try { $zipCompiledSha = Get-KaanStreamSha256 -Stream $sStream } finally { $sStream.Dispose() }
-
-        $cReader = New-Object System.IO.StreamReader($checksumEntry.Open(), [Text.Encoding]::UTF8)
-        try { $zipChecksumText = $cReader.ReadToEnd() } finally { $cReader.Dispose() }
-
-        $zipCsMatch = [regex]::Match($zipChecksumText, '(?m)^\s*([0-9A-Fa-f]{64})\s+\*?KaanUtil\.ps1\s*$')
-        if (-not $zipCsMatch.Success -or $zipCsMatch.Groups[1].Value.ToUpperInvariant() -cne $zipCompiledSha) {
-            throw "ZIP icindeki KaanUtil.ps1 SHA-256 degeri release-checksums.txt ile uyusmuyor!"
-        }
-    }
-} finally {
-    $zipRead.Dispose()
-}
-
 $zipInfo = Get-Item -LiteralPath $OutputPath
-if ($PackageMode -eq 'Release' -and -not $IncludeNonRedistributable -and $zipInfo.Length -gt $maxReleaseZipBytes) {
-    throw ("KaanUtil_Release.zip boyut butcesini asti! Boyut={0:N2} MB ({1} bayt), hedef <= 2.00 MB ({2} bayt)." -f ($zipInfo.Length / 1MB), $zipInfo.Length, $maxReleaseZipBytes)
-}
-
 $zipSha256 = (Get-FileHash -LiteralPath $OutputPath -Algorithm SHA256).Hash.ToUpperInvariant()
 
-# Write/refresh release-zip-checksums.txt in output directory covering KaanUtil.ps1 + Release/Offline ZIPs
+# Write/refresh release-zip-checksums.txt only for canonical outputs inside output\
 $outDir = Join-Path $root 'output'
-if (Test-Path -LiteralPath $outDir -PathType Container) {
+$outDirFull = [IO.Path]::GetFullPath($outDir).TrimEnd('\') + '\'
+$outPathFull = [IO.Path]::GetFullPath($OutputPath)
+$isCanonicalOut = ($PackageMode -eq 'Release') -and (-not $IncludeNonRedistributable) -and $outPathFull.StartsWith($outDirFull, [StringComparison]::OrdinalIgnoreCase)
+if ($isCanonicalOut -and (Test-Path -LiteralPath $outDir -PathType Container)) {
     $zipCheckLines = New-Object System.Collections.Generic.List[string]
     $zipCheckLines.Add('# KaanUtil Release Archive Integrity Hashes (SHA-256)')
     $zipCheckLines.Add(('# GeneratedUtc: ' + [DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ', [Globalization.CultureInfo]::InvariantCulture)))

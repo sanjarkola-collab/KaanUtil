@@ -173,29 +173,33 @@ function Invoke-KaanParallelPackageDownload {
             if ($State.Cancel) { throw "zaman asimi; indirme baslatilmadi" }
             if (-not (Test-Path -LiteralPath $target -PathType Container)) {
                 New-Item -Path $target -ItemType Directory -Force | Out-Null
-            }
-            # -Wait YOK: Start-Process -Wait, runspace Stop() ile kesilince bekleyisi birakir ama
-            # winget.exe'yi OLDURMEZ; yetim indirme klasik kurulumla (kaynak kilidi, disk, ag) cakisirdi.
-            # Surec nesnesi burada tutulur ve zaman asiminda bu is parcacigi tarafindan sonlandirilir.
-            $process = Start-Process -FilePath $WingetPath -ArgumentList $ArgumentLine -NoNewWindow -PassThru
-            # PS 5.1: -Wait olmadan Handle okunmazsa ExitCode cikista bos kalabilir.
-            $null = $process.Handle
-            $cancelled = $false
-            while (-not $process.WaitForExit(250)) {
-                if ($State.Cancel) {
-                    $cancelled = $true
-                    try { $process.Kill() } catch { $message = "winget sonlandirilamadi: $($_.Exception.Message)" }
-                    $null = $process.WaitForExit(5000)
-                    break
-                }
-            }
-            if ($cancelled) {
-                if (-not $message) { $message = "zaman asimi; winget sonlandirildi" }
             } else {
-                # Manifest yoksa indirme eksiktir; "cikis kodu 0" tek basina yeterli degil.
-                $hasManifest = @(Get-ChildItem -LiteralPath $target -Filter *.yaml -File -ErrorAction SilentlyContinue).Count -gt 0
-                $ok = ($process.ExitCode -eq 0 -and $hasManifest)
-                if (-not $ok) { $message = "cikis kodu $($process.ExitCode), manifest=$hasManifest" }
+                Get-ChildItem -LiteralPath $target -Filter '*.yaml' -File -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
+            }
+            $process = $null
+            try {
+                $process = Start-Process -FilePath $WingetPath -ArgumentList $ArgumentLine -NoNewWindow -PassThru
+                # PS 5.1: -Wait olmadan Handle okunmazsa ExitCode cikista bos kalabilir.
+                $null = $process.Handle
+                $cancelled = $false
+                while (-not $process.WaitForExit(250)) {
+                    if ($State.Cancel) {
+                        $cancelled = $true
+                        try { $process.Kill() } catch { $message = "winget sonlandirilamadi: $($_.Exception.Message)" }
+                        $null = $process.WaitForExit(5000)
+                        break
+                    }
+                }
+                if ($cancelled) {
+                    if (-not $message) { $message = "zaman asimi; winget sonlandirildi" }
+                } else {
+                    # Manifest yoksa indirme eksiktir; "cikis kodu 0" tek basina yeterli degil.
+                    $hasManifest = @(Get-ChildItem -LiteralPath $target -Filter *.yaml -File -ErrorAction SilentlyContinue).Count -gt 0
+                    $ok = ($process.ExitCode -eq 0 -and $hasManifest)
+                    if (-not $ok) { $message = "cikis kodu $($process.ExitCode), manifest=$hasManifest" }
+                }
+            } finally {
+                if ($process -is [System.IDisposable]) { $process.Dispose() }
             }
         } catch {
             $message = $_.Exception.Message
@@ -359,13 +363,18 @@ function Install-KaanCachedPackage {
         Write-WinUtilLog -Component "Install" -Message "Onbellekten kuruluyor: $Program"
         # --manifest yolu bosluk icerebilir (kullanici profili); dizi 5.1'de tirnaksiz birlesir.
         $argumentLine = ConvertTo-KaanProcessArgumentString -Argument $arguments
-        $process = Start-Process -FilePath $wingetPath -ArgumentList $argumentLine -NoNewWindow -Wait -PassThru
-        if ($process.ExitCode -eq 0) {
-            Write-WinUtilLog -Level "SUCCESS" -Component "Install" -Message "Onbellekten kuruldu: $Program"
-            return $true
+        $process = $null
+        try {
+            $process = Start-Process -FilePath $wingetPath -ArgumentList $argumentLine -NoNewWindow -Wait -PassThru
+            if ($process.ExitCode -eq 0) {
+                Write-WinUtilLog -Level "SUCCESS" -Component "Install" -Message "Onbellekten kuruldu: $Program"
+                return $true
+            }
+            Write-WinUtilLog -Level "WARN" -Component "Install" -Message "Onbellek kurulumu basarisiz ($Program): cikis kodu $($process.ExitCode)"
+            return $false
+        } finally {
+            if ($process -is [System.IDisposable]) { $process.Dispose() }
         }
-        Write-WinUtilLog -Level "WARN" -Component "Install" -Message "Onbellek kurulumu basarisiz ($Program): cikis kodu $($process.ExitCode)"
-        return $false
     } catch {
         Write-WinUtilLog -Level "ERROR" -Component "Install" -Message "Onbellek kurulumu calistirilamadi ($Program): $($_.Exception.Message)"
         return $false
@@ -484,10 +493,18 @@ function Invoke-KaanPackageCache {
     }
 
     if ($PSBoundParameters.ContainsKey('Programs') -or $Action -eq 'Download') {
+        if ($null -eq $Programs -or @($Programs).Count -eq 0) {
+            Write-WinUtilLog -Level 'WARN' -Component 'PackageCache' -Message 'Download eylemi icin -Programs gerekli.'
+            return $null
+        }
         return (Invoke-KaanParallelPackageDownload -Programs $Programs -ThrottleLimit $ThrottleLimit -TimeoutSeconds $TimeoutSeconds)
     }
 
     if ($PSBoundParameters.ContainsKey('ManifestDirectory') -or $Action -eq 'Install') {
+        if ([string]::IsNullOrWhiteSpace($ManifestDirectory)) {
+            Write-WinUtilLog -Level 'WARN' -Component 'PackageCache' -Message 'Install eylemi icin -ManifestDirectory gerekli.'
+            return $false
+        }
         $targetProgram = if ($Program) { $Program } else { Split-Path $ManifestDirectory -Leaf }
         return (Install-KaanCachedPackage -ManifestDirectory $ManifestDirectory -Program $targetProgram)
     }

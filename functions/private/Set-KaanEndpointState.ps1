@@ -58,8 +58,18 @@ function Read-KaanEndpointState {
     # Only a trusted file is believed, for every bucket: the undo replays each of them with admin
     # rights (ASR actions, RunAsPPL, WDigest, exclusions), and every elevated rewrite writes them all
     # back with an Administrators owner, which would turn a planted file into one the undo trusts.
-    # The owner is checked before the content is read.
+    # The owner is checked before the content is trusted; untrusted files over 512 KB are skipped
+    # without parsing to prevent memory DoS. Smaller untrusted files are inspected only to emit a
+    # warning when they actually contain entries, and every bucket is always returned empty.
     $state.Trusted = ((Test-KaanTrustedStateFile -Path $path) -eq $true)
+    if (-not $state.Trusted) {
+        $untrustedLen = try { (Get-Item -LiteralPath $path -Force -ErrorAction Stop).Length } catch { -1 }
+        if ($untrustedLen -gt 524288) {
+            Write-KaanUiLog -Level "WARN" -Component "Hardening" -Message "Endpoint geri alma kaydi guvenilir degil; kayitli ASR/LSA/WDigest durumu ve Defender muafiyetleri yok sayildi."
+            return $state
+        }
+    }
+    $parseFailed = $false
     try {
         $stored = Get-Content -LiteralPath $path -Raw -Encoding UTF8 | ConvertFrom-Json -ErrorAction Stop
         foreach ($property in @($stored.Asr.PSObject.Properties)) { $state.Asr[$property.Name] = $property.Value }
@@ -77,12 +87,15 @@ function Read-KaanEndpointState {
             }
         }
     } catch {
-        Write-KaanUiLog -Level "WARN" -Component "Hardening" -Message "Endpoint geri alma durumu okunamadi: $($_.Exception.Message)"
+        $parseFailed = $true
+        if ($state.Trusted) {
+            Write-KaanUiLog -Level "WARN" -Component "Hardening" -Message "Endpoint geri alma durumu okunamadi: $($_.Exception.Message)"
+        }
     }
 
     # Emptied after the try: a read that failed half way must not hand back part of an untrusted file
     if (-not $state.Trusted) {
-        if (($state.Asr.Count + $state.Lsa.Count + $state.WDigest.Count + $state.Exclusions.Count) -gt 0) {
+        if ($parseFailed -or ($state.Asr.Count + $state.Lsa.Count + $state.WDigest.Count + $state.Exclusions.Count) -gt 0) {
             Write-KaanUiLog -Level "WARN" -Component "Hardening" -Message "Endpoint geri alma kaydi guvenilir degil; kayitli ASR/LSA/WDigest durumu ve Defender muafiyetleri yok sayildi."
         }
         $state.Asr = @{}

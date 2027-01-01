@@ -191,7 +191,8 @@ function Set-KaanDeepAiFeatureState {
             $taskBak = Get-KaanTrustedBackupFile -Filter 'DeepAiTasks_*.json' -Component 'AiDebloat'
             if ($taskBak) {
                 try {
-                    $savedTasks = @(Get-Content -LiteralPath $taskBak.FullName -Raw -Encoding UTF8 | ConvertFrom-Json)
+                    $parsedTasks = Get-Content -LiteralPath $taskBak.FullName -Raw -Encoding UTF8 | ConvertFrom-Json
+                    $savedTasks = @($parsedTasks)
                     foreach ($st in $savedTasks) {
                         if ($st -and [string]$st.State -ne 'Disabled') {
                             $tObj = Get-ScheduledTask -TaskPath ([string]$st.TaskPath) -TaskName ([string]$st.TaskName) -ErrorAction SilentlyContinue
@@ -225,6 +226,8 @@ function Set-KaanDeepAiFeatureState {
     }
 
     $applied = Set-KaanPolicyBundle -BundleName "DeepAiFeatures" -Component "AiDebloat" -Values $values -DryRun:$isDryRun
+    $tasksOk = $true
+    $hubOk = $true
     if ($applied -and -not $isDryRun) {
         try {
             $foundTasks = New-Object System.Collections.Generic.List[object]
@@ -255,7 +258,8 @@ function Set-KaanDeepAiFeatureState {
                         $bakName = 'DeepAiTasks_{0}.json' -f (Get-Date -Format 'yyyyMMdd_HHmmss')
                         $null = Save-KaanTrustedBackupFile -Name $bakName -Content (ConvertTo-Json -InputObject $snap -Depth 4) -Component 'AiDebloat'
                     } else {
-                        $savedTasks = @(Get-Content -LiteralPath $existingTaskBak.FullName -Raw -Encoding UTF8 | ConvertFrom-Json)
+                        $parsedSavedTasks = Get-Content -LiteralPath $existingTaskBak.FullName -Raw -Encoding UTF8 | ConvertFrom-Json
+                        $savedTasks = @($parsedSavedTasks)
                         $seenKeys = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
                         foreach ($sv in $savedTasks) { [void]$seenKeys.Add(([string]$sv.TaskPath) + ([string]$sv.TaskName)) }
                         $missingTasks = @($snap | Where-Object { -not $seenKeys.Contains(([string]$_.TaskPath) + ([string]$_.TaskName)) })
@@ -277,9 +281,11 @@ function Set-KaanDeepAiFeatureState {
                         }
                     }
                 }
+                if ($taskFailed -gt 0) { $tasksOk = $false }
                 Write-KaanUiLog -Level "INFO" -Component "AiDebloat" -Message "Deep De-AI: $taskDisabled/$($foundTasks.Count) AI zamanlanmis gorevi devre disi birakildi (hata: $taskFailed)."
             }
         } catch {
+            $tasksOk = $false
             Write-KaanUiLog -Level "WARN" -Component "AiDebloat" -Message "AI zamanlanmis gorev taramasi kismen atlandi: $($_.Exception.Message)"
         }
     }
@@ -287,13 +293,18 @@ function Set-KaanDeepAiFeatureState {
         try {
             $hubRes = Set-KaanStoreAiHubState -DryRun:$isDryRun
             if ((Get-Command -Name 'Test-KaanActionFailed' -ErrorAction SilentlyContinue) -and (Test-KaanActionFailed $hubRes)) {
+                $hubOk = $false
+                Write-KaanUiLog -Level "WARN" -Component "AiDebloat" -Message "Microsoft Store AI Hub yamasi basarisiz oldu."
+            } elseif ($hubRes -is [bool] -and -not $hubRes) {
+                $hubOk = $false
                 Write-KaanUiLog -Level "WARN" -Component "AiDebloat" -Message "Microsoft Store AI Hub yamasi basarisiz oldu."
             }
         } catch {
+            $hubOk = $false
             Write-KaanUiLog -Level "WARN" -Component "AiDebloat" -Message "Microsoft Store AI Hub yamasi atlandi: $($_.Exception.Message)"
         }
     }
-    return $applied
+    return ([bool]$applied -and $tasksOk -and $hubOk)
 }
 
 function Set-KaanWindowsAdsState {

@@ -294,21 +294,24 @@ function Save-KaanDnsState {
             foreach ($ea in @($existingState.Adapters)) {
                 if ($null -ne $ea) {
                     $mergedAdapters.Add($ea)
-                    if (-not [string]::IsNullOrWhiteSpace([string]$ea.InterfaceGuid)) { [void]$seenGuids.Add([string]$ea.InterfaceGuid) }
+                    if (-not [string]::IsNullOrWhiteSpace([string]$ea.InterfaceGuid)) {
+                        $eaGuid = ([guid]$ea.InterfaceGuid).ToString("B").ToUpperInvariant()
+                        [void]$seenGuids.Add($eaGuid)
+                    }
                 }
             }
             if ($null -ne $Adapters) {
                 foreach ($newAd in @($Adapters)) {
                     if ($null -eq $newAd -or [string]::IsNullOrWhiteSpace([string]$newAd.InterfaceGuid)) { continue }
-                    if ($seenGuids.Add([string]$newAd.InterfaceGuid)) {
-                        $normGuid = ([guid]$newAd.InterfaceGuid).ToString("B").ToUpperInvariant()
+                    $normGuid = ([guid]$newAd.InterfaceGuid).ToString("B").ToUpperInvariant()
+                    if ($seenGuids.Add($normGuid)) {
                         $ipv4Path = "HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters\Interfaces\$normGuid"
                         $ipv6Path = "HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip6\Parameters\Interfaces\$normGuid"
                         $ipv4Ns = Get-KaanDnsRegistryValueState -Path $ipv4Path -Name "NameServer"
                         $ipv6Ns = Get-KaanDnsRegistryValueState -Path $ipv6Path -Name "NameServer"
                         $adFamilies = @()
                         foreach ($fc in @(2, 23)) {
-                            $dnsObj = Get-DnsClientServerAddress -InterfaceIndex $newAd.InterfaceIndex -AddressFamily $fc -ErrorAction SilentlyContinue
+                            $dnsObj = Get-DnsClientServerAddress -InterfaceIndex $newAd.InterfaceIndex -AddressFamily $fc -ErrorAction Stop
                             $svrs = if ($null -ne $dnsObj) { @($dnsObj.ServerAddresses | Where-Object { -not [string]::IsNullOrWhiteSpace([string]$_) } | ForEach-Object { [string]$_ } | Select-Object -Unique) } else { @() }
                             $nsState = if ($fc -eq 2) { $ipv4Ns } else { $ipv6Ns }
                             $isManual = ($null -ne $nsState -and $nsState.Exists -and -not [string]::IsNullOrWhiteSpace([string]$nsState.Value))
@@ -463,6 +466,34 @@ function Save-KaanDnsState {
             $tunnelState.Teredo = [string]$row.Type
         }
 
+        # Snapshot DohInterfaceSettings per adapter so Undo removes orphaned DohFlags overrides
+        $dohIfaceRecords = New-Object System.Collections.Generic.List[object]
+        $dnscacheBase = 'HKLM:\SYSTEM\CurrentControlSet\Services\Dnscache\InterfaceSpecificParameters'
+        foreach ($adapter in $adapterStates) {
+            if ([string]::IsNullOrWhiteSpace([string]$adapter.InterfaceGuid)) { continue }
+            $gLow = ([guid]$adapter.InterfaceGuid).ToString('B').ToLowerInvariant()
+            $diRoot = "$dnscacheBase\$gLow\DohInterfaceSettings"
+            foreach ($leaf in @('Doh', 'Doh6')) {
+                $leafPath = "$diRoot\$leaf"
+                if (Test-Path -LiteralPath $leafPath -PathType Container) {
+                    foreach ($ipKey in @(Get-ChildItem -LiteralPath $leafPath -ErrorAction SilentlyContinue)) {
+                        $flagVal = $null
+                        try {
+                            $fp = Get-ItemProperty -LiteralPath $ipKey.PSPath -Name 'DohFlags' -ErrorAction SilentlyContinue
+                            if ($null -ne $fp -and $null -ne $fp.PSObject.Properties['DohFlags']) { $flagVal = [int64]$fp.DohFlags }
+                        } catch { $flagVal = $null }
+                        $dohIfaceRecords.Add([pscustomobject]@{
+                            InterfaceGuid = $gLow
+                            Leaf          = $leaf
+                            ServerIp      = [string]$ipKey.PSChildName
+                            HadDohFlags   = ($null -ne $flagVal)
+                            DohFlags      = $flagVal
+                        })
+                    }
+                }
+            }
+        }
+
         $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
         $state = [ordered]@{
             StateVersion = 1
@@ -474,6 +505,7 @@ function Save-KaanDnsState {
             Adapters = @($adapterStates | ForEach-Object { $_ })
             DohSupported = $dohSupported
             DohRecords = @($dohStates | ForEach-Object { $_ })
+            DohInterfaceSettings = @($dohIfaceRecords | ForEach-Object { $_ })
             RegistryValues = @($registryStates | ForEach-Object { $_ })
             Tunnels = $tunnelState
         }
@@ -639,6 +671,36 @@ function Restore-KaanDnsState {
             } catch {
                 Write-KaanUiLog -Level "ERROR" -Component "DNS" -Message "DoH kaydi geri yuklenemedi ($($record.ServerAddress)): $($_.Exception.Message)"
                 $success = $false
+            }
+        }
+        # Clean up DohInterfaceSettings overrides created for saved DoH server IPs
+        $savedDiMap = @{}
+        if ($null -ne $state.PSObject.Properties['DohInterfaceSettings'] -and $state.DohInterfaceSettings) {
+            foreach ($di in @($state.DohInterfaceSettings)) {
+                if ($null -ne $di -and $di.InterfaceGuid -and $di.Leaf -and $di.ServerIp) {
+                    $diKey = "$(([string]$di.InterfaceGuid).ToLowerInvariant())|$($di.Leaf)|$($di.ServerIp)"
+                    $savedDiMap[$diKey] = $di
+                }
+            }
+        }
+        $dnscacheBase = 'HKLM:\SYSTEM\CurrentControlSet\Services\Dnscache\InterfaceSpecificParameters'
+        foreach ($adapterState in @($state.Adapters)) {
+            $gLow = (([guid]$adapterState.InterfaceGuid).ToString('B').ToLowerInvariant())
+            foreach ($record in @($state.DohRecords)) {
+                $ip = [string]$record.ServerAddress
+                $leaf = if ($ip.Contains(':')) { 'Doh6' } else { 'Doh' }
+                $regPath = "$dnscacheBase\$gLow\DohInterfaceSettings\$leaf\$ip"
+                $diKey = "$gLow|$leaf|$ip"
+                try {
+                    if ($savedDiMap.ContainsKey($diKey) -and $savedDiMap[$diKey].HadDohFlags) {
+                        if (-not (Test-Path -LiteralPath $regPath)) { New-Item -Path $regPath -Force -ErrorAction Stop | Out-Null }
+                        New-ItemProperty -Path $regPath -Name 'DohFlags' -Value ([int64]$savedDiMap[$diKey].DohFlags) -PropertyType QWord -Force -ErrorAction Stop | Out-Null
+                    } elseif (Test-Path -LiteralPath $regPath) {
+                        Remove-Item -LiteralPath $regPath -Recurse -Force -ErrorAction Stop
+                    }
+                } catch {
+                    Write-KaanUiLog -Level 'WARN' -Component 'DNS' -Message "DohInterfaceSettings geri yuklenemedi ($gLow / $ip): $($_.Exception.Message)"
+                }
             }
         }
     }

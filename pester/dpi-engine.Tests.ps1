@@ -172,7 +172,10 @@ Describe "Get-KaanGoodbyeDpiBinary with a binary already installed" {
         $zip = [System.IO.Compression.ZipFile]::OpenRead((Join-Path $script:repoRoot 'assets\offline\goodbyedpi-0.2.3rc3-turkey.zip'))
         try {
             $arch = if ([Environment]::Is64BitOperatingSystem) { 'x86_64' } else { 'x86' }
+            $sysName = if ($arch -eq 'x86_64') { 'WinDivert64.sys' } else { 'WinDivert32.sys' }
             [System.IO.Compression.ZipFileExtensions]::ExtractToFile($zip.GetEntry("$arch/goodbyedpi.exe"), (Join-Path $script:installDir 'goodbyedpi.exe'))
+            [System.IO.Compression.ZipFileExtensions]::ExtractToFile($zip.GetEntry("$arch/WinDivert.dll"), (Join-Path $script:installDir 'WinDivert.dll'))
+            [System.IO.Compression.ZipFileExtensions]::ExtractToFile($zip.GetEntry("$arch/$sysName"), (Join-Path $script:installDir $sysName))
         } finally { $zip.Dispose() }
         Set-Variable -Name 'sync' -Scope Global -Value ([hashtable]::Synchronized(@{ configs = @{ goodbyedpi = $script:shippedConfig }; DryRun = $false; KaanRoot = $script:repoRoot }))
         Mock Invoke-WebRequest { throw 'no network in tests' }

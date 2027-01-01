@@ -67,18 +67,24 @@ function Save-KaanTweakBackup {
     $seenSvc = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
     $seenTask = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
 
-    $resolveKey = {
+    $resolveKeys = {
         param([string]$KeyId)
         if (Get-Command -Name 'Resolve-KaanTweakId' -ErrorAction SilentlyContinue) {
-            $r = @(Resolve-KaanTweakId -TweakId $KeyId)
-            if ($r.Count -eq 1 -and $r[0].Key) { return [string]$r[0].Key }
+            $r = @(Resolve-KaanTweakId -TweakId $KeyId | Where-Object { $null -ne $_ -and -not [string]::IsNullOrWhiteSpace([string]$_.Key) } | ForEach-Object { [string]$_.Key })
+            if ($r.Count -gt 0) { return $r }
         }
-        return $KeyId
+        return @($KeyId)
     }
 
-    foreach ($rawKey in @($TweakKeys)) {
-        if ([string]::IsNullOrWhiteSpace($rawKey)) { continue }
-        $key = & $resolveKey $rawKey
+    $expandedKeys = [System.Collections.Generic.List[string]]::new()
+    foreach ($rk in @($TweakKeys)) {
+        if ([string]::IsNullOrWhiteSpace($rk)) { continue }
+        foreach ($ek in @(& $resolveKeys $rk)) {
+            if (-not [string]::IsNullOrWhiteSpace($ek)) { $expandedKeys.Add($ek) }
+        }
+    }
+
+    foreach ($key in $expandedKeys) {
         $entry = $null
         if ($null -ne $tweaksConfig) {
             $tweakProp = $tweaksConfig.PSObject.Properties[$key]
@@ -252,7 +258,11 @@ function Save-KaanTweakBackup {
         $extOrigKind = if ($ext.PSObject.Properties['OriginalKind'] -and -not [string]::IsNullOrWhiteSpace([string]$ext.OriginalKind)) {
             [string]$ext.OriginalKind
         } elseif ($ext.PSObject.Properties['Type'] -and $extType -eq 'Registry') {
-            'DWord'
+            if ($extOrigVal -is [string[]]) { 'MultiString' }
+            elseif ($extOrigVal -is [byte[]]) { 'Binary' }
+            elseif ($extOrigVal -is [int64] -or $extOrigVal -is [uint64]) { 'QWord' }
+            elseif ($extOrigVal -is [string] -and $extOrigVal -ne '__ABSENT__') { 'String' }
+            else { 'DWord' }
         } else {
             $null
         }
@@ -519,10 +529,11 @@ function Restore-KaanTweakBackup {
                     Write-WinUtilLog -Level 'WARN' -Component 'Backup' -Message "Guvenilmeyen yedek dosyasi yok sayildi: $($cand.FullName)"
                     continue
                 }
-                $latest = $cand
+                if ($null -eq $latest -or $cand.LastWriteTimeUtc -gt $latest.LastWriteTimeUtc) {
+                    $latest = $cand
+                }
                 break
             }
-            if ($null -ne $latest) { break }
         }
 
         if ($null -eq $existingDir) {

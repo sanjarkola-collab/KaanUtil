@@ -169,6 +169,20 @@ function Set-KaanPolicyBundle {
         # Yedek yonetici haklariyla geri yuklenir: yalniz sertlestirilmis kokte yazilir ve
         # sahibi guvenilir olani okunur (Get-KaanTrustedBackupFile / Save-KaanTrustedBackupFile).
         $existingBackup = Get-KaanTrustedBackupFile -Filter ("Policy_{0}_*.json" -f $BundleName) -Component $Component
+        $exactBakRx = '^Policy_' + [regex]::Escape($BundleName) + '_\d{8}_\d{6}(?:_\d{3})?\.json$'
+        if ($existingBackup -and $existingBackup.Name -notmatch $exactBakRx) {
+            $existingBackup = $null
+            $searchRoots = @((Get-KaanBackupRoot), (Get-KaanLegacyBackupRoot)) | Where-Object { -not [string]::IsNullOrWhiteSpace($_) }
+            foreach ($sRoot in $searchRoots) {
+                if (-not (Test-Path -LiteralPath $sRoot -PathType Container)) { continue }
+                $exactHit = @(Get-ChildItem -LiteralPath $sRoot -Filter ("Policy_{0}_*.json" -f $BundleName) -File -ErrorAction SilentlyContinue |
+                    Where-Object { $_.Name -match $exactBakRx } | Sort-Object LastWriteTime) |
+                    Where-Object { Test-KaanTrustedStateFile -Path $_.FullName } | Select-Object -First 1
+                if ($exactHit) { $existingBackup = $exactHit; break }
+            }
+        }
+        $createdNewBackup = $false
+        $backupPath = $null
 
         if ($existingBackup) {
             # Kayitli degerlere dokunulmaz; ama bu uygulamada ilk kez yazilan bir deger (orn. yeni
@@ -187,6 +201,7 @@ function Set-KaanPolicyBundle {
         } else {
             $backupName = "Policy_{0}_{1}.json" -f $BundleName, (Get-Date -Format 'yyyyMMdd_HHmmss_fff')
             $backupPath = Save-KaanTrustedBackupFile -Name $backupName -Content (ConvertTo-Json -InputObject $snapshot.ToArray() -Depth 4) -Component $Component
+            $createdNewBackup = $true
             Write-KaanUiLog -Level "INFO" -Component $Component -Message "Onceki durum yedeklendi: $backupPath"
         }
     } catch {
@@ -201,6 +216,9 @@ function Set-KaanPolicyBundle {
     }
 
     if ($failed -gt 0) {
+        if ($createdNewBackup -and $failed -eq $Values.Count -and -not [string]::IsNullOrWhiteSpace($backupPath)) {
+            $null = Set-KaanBackupFileRestored -Path $backupPath -Component $Component
+        }
         Write-KaanUiLog -Level "ERROR" -Component $Component -Message ("{0}: {1} deger yazilamadi ({2} denendi)." -f $BundleName, $failed, $Values.Count)
         return $false
     }
@@ -242,6 +260,18 @@ function Restore-KaanPolicyBundle {
     # o durumda BIZIM YAZDIGIMIZ durumu geri yukleyip sessizce NO-OP olurdu.
     # Sahibi guvenilmeyen (standart kullanicinin biraktigi) dosya secilmez.
     $backup = Get-KaanTrustedBackupFile -Filter ("Policy_{0}_*.json" -f $BundleName) -Component $Component
+    $exactRestoreRx = '^Policy_' + [regex]::Escape($BundleName) + '_\d{8}_\d{6}(?:_\d{3})?\.json$'
+    if ($backup -and $backup.Name -notmatch $exactRestoreRx) {
+        $backup = $null
+        $searchRoots = @((Get-KaanBackupRoot), (Get-KaanLegacyBackupRoot)) | Where-Object { -not [string]::IsNullOrWhiteSpace($_) }
+        foreach ($sRoot in $searchRoots) {
+            if (-not (Test-Path -LiteralPath $sRoot -PathType Container)) { continue }
+            $exactHit = @(Get-ChildItem -LiteralPath $sRoot -Filter ("Policy_{0}_*.json" -f $BundleName) -File -ErrorAction SilentlyContinue |
+                Where-Object { $_.Name -match $exactRestoreRx } | Sort-Object LastWriteTime) |
+                Where-Object { Test-KaanTrustedStateFile -Path $_.FullName } | Select-Object -First 1
+            if ($exactHit) { $backup = $exactHit; break }
+        }
+    }
 
     if ($isDryRun) {
         $src = if ($backup) { $backup.Name } else { "varsayilan degerler" }
@@ -345,7 +375,8 @@ function Restore-KaanPolicyBundle {
             }
             if ([string]$entry.Previous -eq '__ABSENT__') {
                 if ([System.Management.Automation.WildcardPattern]::ContainsWildcardCharacters([string]$entry.Name)) {
-                    Remove-KaanRegistryValueLiteral -Path $restorePath -Name $entry.Name
+                    $rmLitRes = Remove-KaanRegistryValueLiteral -Path $restorePath -Name $entry.Name
+                    if ($rmLitRes -is [bool] -and -not $rmLitRes) { $failed++ }
                     continue
                 }
                 $present = (Test-Path -LiteralPath $restorePath) -and
