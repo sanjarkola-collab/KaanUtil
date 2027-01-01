@@ -35,8 +35,11 @@ Describe 'Deep audit P0/P1 regressions' {
         $text = [IO.File]::ReadAllText((Join-Path $script:repoRoot 'functions\public\Invoke-KaanZapretDpi.ps1'), [Text.Encoding]::UTF8)
         $text | Should -Not -Match "-Name 'zapret-staging'"
         $text | Should -Match "-Name 'staging'"
-        $binIdx = $text.IndexOf('$exePath = Get-KaanZapretBinary')
-        $rmIdx = $text.IndexOf('Remove-KaanGoodbyeDpi -KeepBinaries')
+        $fnIdx = $text.IndexOf('function Invoke-KaanZapretDpi')
+        $fnIdx | Should -BeGreaterThan -1
+        $fnBody = $text.Substring($fnIdx)
+        $binIdx = $fnBody.IndexOf('$exePath = Get-KaanZapretBinary')
+        $rmIdx = $fnBody.IndexOf('Remove-KaanGoodbyeDpi -KeepBinaries')
         $binIdx | Should -BeGreaterThan -1
         $rmIdx | Should -BeGreaterThan $binIdx
         $text | Should -Match 'Register-KaanVpnGuard -ServiceName \$serviceName'
@@ -158,5 +161,88 @@ Describe 'Deep audit P0/P1 regressions' {
     It 'Wave 3: escapes trailing backslash in Get-DMElevationArguments for drive roots' {
         $text = [IO.File]::ReadAllText((Join-Path $script:repoRoot 'tools\drivermanager\01-CoreAndHelpers.ps1'), [Text.Encoding]::UTF8)
         $text | Should -Match ([regex]::Escape("if (`$text.EndsWith('\')) { `$text = `$text + '\' }"))
+    }
+
+    It 'Wave 4: rejects untrusted backup and refuses wildcard deletion without literal helper in Restore-KaanTweakBackup' {
+        . (Join-Path $script:repoRoot 'functions\private\Get-KaanOriginalBackupFile.ps1')
+        . (Join-Path $script:repoRoot 'functions\private\Save-KaanTweakBackup.ps1')
+        function Write-WinUtilLog { param($Message, $Level, $Component) $null = $Message, $Level, $Component }
+        $steps = @([pscustomobject]@{ Index = 0; TweakKey = 'T'; Type = 'Registry'; Path = 'HKCU:\Software\KaanTest'; Name = '*'; OriginalValue = '__ABSENT__'; Existed = $false })
+        $bak = Save-KaanTweakBackup -Steps $steps -TweakKeys @('T') -BackupDir (Join-Path $TestDrive 'w4_bak')
+        $bak.Success | Should -BeTrue
+        function Test-KaanTrustedStateFile { param([string]$Path) $null = $Path; return $false }
+        { Restore-KaanTweakBackup -BackupPath $bak.Path } | Should -Throw '*trust check failed*'
+        function Test-KaanTrustedStateFile { param([string]$Path) $null = $Path; return $true }
+        $wildKey = "HKCU:\Software\KaanUtilPesterWild_$([guid]::NewGuid().ToString('N').Substring(0,8))"
+        New-Item -Path $wildKey -Force | Out-Null
+        Set-ItemProperty -LiteralPath $wildKey -Name 'KeepMe' -Value 1 -Type DWord
+        try {
+            $wSteps = @([pscustomobject]@{ Index = 0; TweakKey = 'W'; Type = 'Registry'; Path = $wildKey; Name = '*'; OriginalValue = '__ABSENT__'; Existed = $false })
+            $wBak = Save-KaanTweakBackup -Steps $wSteps -TweakKeys @('W') -BackupDir (Join-Path $TestDrive 'w4_wild')
+            $wRes = Restore-KaanTweakBackup -BackupPath $wBak.Path
+            $wRes.Success | Should -BeFalse
+            (Get-ItemProperty -LiteralPath $wildKey -Name 'KeepMe' -ErrorAction Stop).KeepMe | Should -Be 1
+        } finally {
+            Remove-Item -LiteralPath $wildKey -Recurse -Force -ErrorAction SilentlyContinue
+        }
+    }
+
+    It 'Wave 4: executes InvokeScript/UndoScript in Invoke-KaanDeclarativeTweak and skips them in DryRun' {
+        . (Join-Path $script:repoRoot 'functions\public\Invoke-KaanDeclarativeTweak.ps1')
+        function Write-KaanUiLog { param($Level, $Component, $Message) $null = $Level, $Component, $Message }
+        $flagSync = [Hashtable]::Synchronized(@{ Applied = $false; Undone = $false; configs = @{
+            crysistweaks = [pscustomobject]@{
+                WPFTweaksW4Script = [pscustomobject]@{
+                    InvokeScript = @('$sync.Applied = $true')
+                    UndoScript   = @('$sync.Undone = $true')
+                }
+            }
+        } })
+        Set-Variable -Name 'sync' -Scope Global -Value $flagSync
+        Test-KaanDeclarativeTweak -TweakKey 'WPFTweaksW4Script' | Should -BeTrue
+        Invoke-KaanDeclarativeTweak -TweakKey 'WPFTweaksW4Script' -DryRun | Should -BeTrue
+        $flagSync.Applied | Should -BeFalse
+        Invoke-KaanDeclarativeTweak -TweakKey 'WPFTweaksW4Script' | Should -BeTrue
+        $flagSync.Applied | Should -BeTrue
+        Invoke-KaanDeclarativeTweak -TweakKey 'WPFTweaksW4Script' -Undo | Should -BeTrue
+        $flagSync.Undone | Should -BeTrue
+    }
+
+    It 'Wave 4: keeps Unregister-KaanVpnGuard free of undefined variables under StrictMode Latest' {
+        $text = [IO.File]::ReadAllText((Join-Path $script:repoRoot 'functions\public\Register-KaanVpnGuard.ps1'), [Text.Encoding]::UTF8)
+        $unregIdx = $text.IndexOf('function Unregister-KaanVpnGuard')
+        $unregIdx | Should -BeGreaterThan -1
+        $unregBody = $text.Substring($unregIdx)
+        $unregBody | Should -Not -Match '\$guardScript'
+        $unregBody | Should -Not -Match '\$prevGuardSvc'
+    }
+
+    It 'Wave 4: blocks CatalogFile path traversal in Read-DMInfFile and pins Zapret v72.13 digests' {
+        $dmText = [IO.File]::ReadAllText((Join-Path $script:repoRoot 'tools\drivermanager\03-UpdateSources.ps1'), [Text.Encoding]::UTF8)
+        $dmText | Should -Match 'CatalogFile dizin disina cikiyor'
+        $dmText | Should -Match 'Test-FileCatalog'
+
+        $zapJson = Get-Content -LiteralPath (Join-Path $script:repoRoot 'config\zapret.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+        $zapJson.Service.release.zipSha256 | Should -Match '^[0-9A-Fa-f]{64}$'
+        foreach ($fName in @('winws.exe', 'WinDivert.dll', 'WinDivert64.sys', 'cygwin1.dll')) {
+            $zapJson.Service.release.fileSha256.$fName | Should -Match '^[0-9A-Fa-f]{64}$'
+        }
+    }
+
+    It 'Wave 4: uses ColorConverter in Set-WinUtilWindowChrome, normalizes registry locks, and preserves HKU .DEFAULT' {
+        $chromeText = [IO.File]::ReadAllText((Join-Path $script:repoRoot 'functions\private\Set-WinUtilWindowChrome.ps1'), [Text.Encoding]::UTF8)
+        $chromeText | Should -Match 'ColorConverter\]::ConvertFromString'
+        $chromeText | Should -Not -Match '\[System\.Windows\.Media\.Color\]\$micaColorHex'
+        $chromeText | Should -Not -Match '\[System\.Windows\.Media\.Color\]\$opaqueHex'
+
+        . (Join-Path $script:repoRoot 'functions\private\Set-KaanRegistryGuard.ps1')
+        $lockA = Get-KaanRegistryLockName -Path 'HKLM:\Software\Test' -Name 'Val'
+        $lockB = Get-KaanRegistryLockName -Path 'Registry::HKEY_LOCAL_MACHINE\Software\Test\' -Name 'Val'
+        $lockA | Should -Be $lockB
+
+        . (Join-Path $script:repoRoot 'functions\private\Invoke-KaanPolicyLedger.ps1')
+        $kDefault = ConvertTo-KaanPolicyKey -Path 'HKEY_USERS\.DEFAULT\Control Panel\Desktop' -Name 'WaitToKillAppTimeout'
+        $kUser = ConvertTo-KaanPolicyKey -Path 'HKCU:\Control Panel\Desktop' -Name 'WaitToKillAppTimeout'
+        $kDefault | Should -Not -Be $kUser
     }
 }

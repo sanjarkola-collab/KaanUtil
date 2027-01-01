@@ -7,7 +7,8 @@
 
     $p = [string]$Path -replace '^Microsoft\.PowerShell\.Core\\Registry::', '' -replace '^Registry::', ''
     $p = $p -replace '^HKEY_LOCAL_MACHINE\\', 'HKLM:\' -replace '^HKEY_CURRENT_USER\\', 'HKCU:\'
-    $p = $p -replace '^HKEY_USERS\\[^\\]+\\', 'HKCU:\' -replace '^HKU:\\[^\\]+\\', 'HKCU:\'
+    $p = $p -replace '^HKEY_USERS\\(S-1-5-21-[^\\]+)\\', 'HKCU:\' -replace '^HKU:\\(S-1-5-21-[^\\]+)\\', 'HKCU:\'
+    $p = $p -replace '^HKEY_USERS\\', 'HKU:\'
     return ("{0}|{1}" -f $p.TrimEnd('\'), $Name).ToUpperInvariant()
 }
 
@@ -40,7 +41,7 @@ function Get-KaanPolicyLedger {
         if ([bool]((Get-Item -LiteralPath $root -Force -ErrorAction Stop).Attributes -band [System.IO.FileAttributes]::ReparsePoint)) { return $ledger }
 
         $files = foreach ($file in @(Get-ChildItem -LiteralPath $root -Filter 'Policy_*.json' -File -ErrorAction SilentlyContinue)) {
-            $match = [regex]::Match($file.Name, '^Policy_(?<name>.+)_(?<stamp>\d{8}_\d{6})\.json$')
+            $match = [regex]::Match($file.Name, '^Policy_(?<name>.+)_(?<stamp>\d{8}_\d{6}(?:_\d{3})?)\.json$')
             if (-not $match.Success -or [string]::Equals($match.Groups['name'].Value, $ExcludeBundle, [StringComparison]::OrdinalIgnoreCase)) { continue }
             [pscustomobject]@{ File = $file; Bundle = $match.Groups['name'].Value; Stamp = $match.Groups['stamp'].Value }
         }
@@ -158,7 +159,7 @@ function Set-KaanPolicyBundle {
                 Write-KaanUiLog -Level "INFO" -Component $Component -Message "Orijinal durum yedegi korunuyor: $($existingBackup.Name)"
             }
         } else {
-            $backupName = "Policy_{0}_{1}.json" -f $BundleName, (Get-Date -Format 'yyyyMMdd_HHmmss')
+            $backupName = "Policy_{0}_{1}.json" -f $BundleName, (Get-Date -Format 'yyyyMMdd_HHmmss_fff')
             $backupPath = Save-KaanTrustedBackupFile -Name $backupName -Content (ConvertTo-Json -InputObject $snapshot.ToArray() -Depth 4) -Component $Component
             Write-KaanUiLog -Level "INFO" -Component $Component -Message "Onceki durum yedeklendi: $backupPath"
         }
@@ -243,7 +244,8 @@ function Restore-KaanPolicyBundle {
                 param([string]$Path)
                 $p = [string]$Path -replace '^Microsoft\.PowerShell\.Core\\Registry::', '' -replace '^Registry::', ''
                 $p = $p -replace '^HKEY_LOCAL_MACHINE\\', 'HKLM:\' -replace '^HKEY_CURRENT_USER\\', 'HKCU:\'
-                $p = $p -replace '^HKEY_USERS\\[^\\]+\\', 'HKCU:\' -replace '^HKU:\\[^\\]+\\', 'HKCU:\'
+                $p = $p -replace '^HKEY_USERS\\(S-1-5-21-[^\\]+)\\', 'HKCU:\' -replace '^HKU:\\(S-1-5-21-[^\\]+)\\', 'HKCU:\'
+                $p = $p -replace '^HKEY_USERS\\', 'HKU:\'
                 $p.TrimEnd('\')
             }
             $kept = New-Object System.Collections.Generic.List[object]
@@ -289,13 +291,18 @@ function Restore-KaanPolicyBundle {
     # backup carries the original on; when ours is the older record it gets our original, since a
     # backup taken before the ledger recorded our tweak as its original.
     $ledger = Get-KaanPolicyLedger -ExcludeBundle $BundleName -Component $Component
-    $ownStamp = if ($backup) { [regex]::Match($backup.Name, '_(\d{8}_\d{6})\.json$').Groups[1].Value } else { '' }
+    $ownStamp = if ($backup) { [regex]::Match($backup.Name, '_(\d{8}_\d{6}(?:_\d{3})?)\.json$').Groups[1].Value } else { '' }
+    $ownTicks = if ($backup) { $backup.LastWriteTimeUtc.Ticks } else { [long]::MaxValue }
     $handover = @{}
     $failed = 0
     foreach ($entry in $entries) {
         $owner = $ledger[(ConvertTo-KaanPolicyKey -Path $entry.Path -Name $entry.Name)]
         if ($null -ne $owner) {
-            if ($ownStamp -and [string]::CompareOrdinal($ownStamp, $owner.Stamp) -lt 0) {
+            $ownNormStamp = if ($ownStamp.Length -eq 15) { $ownStamp + '_000' } else { $ownStamp }
+            $ownerNormStamp = if ($owner.Stamp.Length -eq 15) { $owner.Stamp + '_000' } else { $owner.Stamp }
+            $stampCmp = [string]::CompareOrdinal($ownNormStamp, $ownerNormStamp)
+            $isOlder = ($stampCmp -lt 0) -or ($stampCmp -eq 0 -and $ownTicks -le $owner.File.LastWriteTimeUtc.Ticks)
+            if ($ownStamp -and $isOlder) {
                 if (-not $handover.ContainsKey($owner.File.FullName)) { $handover[$owner.File.FullName] = @{ File = $owner.File; Values = @{} } }
                 $handover[$owner.File.FullName].Values[(ConvertTo-KaanPolicyKey -Path $entry.Path -Name $entry.Name)] = $entry.Previous
             }

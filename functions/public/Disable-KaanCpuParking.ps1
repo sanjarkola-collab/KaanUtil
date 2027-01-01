@@ -228,7 +228,12 @@
     # DONMEZ, ama SUCCESS loglanir - sessiz bir NO-OP (olculdu).
     # Set-KaanPolicyBundle (Invoke-KaanWindowsPolish.ps1) ayni sozlesmeyi kayit
     # defteri demetleri icin zaten uyguluyordu; dosya yedekleri uygulamiyordu.
-    $existingPow = Get-KaanOriginalBackupFile -BackupDirectory $backupDir -Filter 'PowerScheme_*.pow'
+    $useTrustedPow = ($null -ne (Get-Command -Name 'Get-KaanTrustedBackupFile' -ErrorAction SilentlyContinue)) -and ($null -ne (Get-Command -Name 'Test-KaanTrustedStateFile' -ErrorAction SilentlyContinue))
+    $existingPow = if ($useTrustedPow) {
+        Get-KaanTrustedBackupFile -Filter 'PowerScheme_*.pow' -Component 'Power'
+    } else {
+        Get-KaanOriginalBackupFile -BackupDirectory $backupDir -Filter 'PowerScheme_*.pow'
+    }
 
     if ($isDryRun) {
         if ($existingPow) {
@@ -248,20 +253,36 @@
         }
     }
 
-    # ---------- 3. Gizli ayarlari gorunur yap ----------
+    # ---------- 3. Gizli ayarlari gorunur yap (yedekli) ----------
     $regBase = "HKLM:\SYSTEM\CurrentControlSet\Control\Power\PowerSettings\$SUB_PROCESSOR"
+    $attrEntries = @()
     foreach ($setting in $settings) {
         $path = Join-Path $regBase $setting.Guid
         if (Test-Path -LiteralPath $path) {
-            Set-KaanRegistry -Path $path -Name "Attributes" -Type "DWord" -Value 0 -DryRun:$isDryRun | Out-Null
+            $attrEntries += @{ Path = $path; Name = 'Attributes'; Type = 'DWord'; Value = 0 }
         } else {
             Write-KaanUiLog -Level "INFO" -Component "Power" -Message "Bu sistemde yok, atlandi: $($setting.Name)"
+        }
+    }
+    $attrFailed = 0
+    if ($attrEntries.Count -gt 0) {
+        $usePolicyBundle = ($null -ne (Get-Command -Name 'Set-KaanPolicyBundle' -ErrorAction SilentlyContinue)) -and ($null -ne (Get-Command -Name 'Test-KaanTrustedStateFile' -ErrorAction SilentlyContinue))
+        if ($usePolicyBundle) {
+            if (-not (Set-KaanPolicyBundle -BundleName 'CpuParkingAttributes' -Values $attrEntries -Component 'Power' -DryRun:$isDryRun)) {
+                Write-KaanUiLog -Level "ERROR" -Component "Power" -Message "PowerSettings Attributes yedegi/yazmasi basarisiz; islem iptal edildi."
+                return $false
+            }
+        } else {
+            foreach ($ae in $attrEntries) {
+                $ar = Set-KaanRegistry -Path $ae.Path -Name $ae.Name -Type $ae.Type -Value $ae.Value -DryRun:$isDryRun
+                if ($ar -eq $false) { $attrFailed++ }
+            }
         }
     }
 
     # ---------- 4. Degerleri uygula (ham GUID, cikis kodu kontrollu) ----------
     $applied = 0
-    $failed  = 0
+    $failed  = $attrFailed
     foreach ($setting in $settings) {
         $path = Join-Path $regBase $setting.Guid
         if (-not (Test-Path -LiteralPath $path) -and -not $isDryRun) { continue }
@@ -289,6 +310,7 @@
         return $false
     }
 
-    Write-KaanUiLog -Level "SUCCESS" -Component "Power" -Message "Core parking kapatildi (%100 min cekirdek) ve EPP maksimum performansa (0) alindi. Uygulanan adim: $applied. Yedek: $backupPow"
+    $backupLabel = if ($existingPow) { $existingPow.FullName } else { $backupPow }
+    Write-KaanUiLog -Level "SUCCESS" -Component "Power" -Message "Core parking kapatildi (%100 min cekirdek) ve EPP maksimum performansa (0) alindi. Uygulanan adim: $applied. Yedek: $backupLabel"
     return $true
 }

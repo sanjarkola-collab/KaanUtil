@@ -377,12 +377,31 @@ function Read-DMInfFile {
         if ($dvParts.Count -ge 2) { $dvVersion = $dvParts[1].Trim() }
     }
     $catalog = ''
+    $catKeys = New-Object System.Collections.Generic.List[string]
+    $archPrefix = 'CatalogFile.NT' + $Arch + '.'
+    $buildCatKeys = @($ver.Keys | Where-Object { $_ -like ($archPrefix + '*') } | Sort-Object Length -Descending)
+    foreach ($bk in $buildCatKeys) { $catKeys.Add([string]$bk) }
     foreach ($ck in @(('CatalogFile.NT' + $Arch), 'CatalogFile.NT', 'CatalogFile')) {
+        if (-not $catKeys.Contains($ck)) { $catKeys.Add($ck) }
+    }
+    foreach ($ck in $catKeys) {
         if ($ver.ContainsKey($ck) -and $ver[$ck]) { $catalog = Resolve-DMInfString ([string]$ver[$ck]) $strings; break }
     }
     $folder = [System.IO.Path]::GetDirectoryName($Path)
     $catalogPath = ''
-    if ($catalog) { $catalogPath = Join-Path $folder $catalog }
+    if ($catalog) {
+        $folderFull = [System.IO.Path]::GetFullPath($folder).TrimEnd('\', '/') + [System.IO.Path]::DirectorySeparatorChar
+        $candidateCat = if ([System.IO.Path]::IsPathRooted($catalog)) {
+            [System.IO.Path]::GetFullPath($catalog)
+        } else {
+            [System.IO.Path]::GetFullPath((Join-Path $folder $catalog))
+        }
+        if ($candidateCat.StartsWith($folderFull, [StringComparison]::OrdinalIgnoreCase)) {
+            $catalogPath = $candidateCat
+        } else {
+            Write-DMLog -Level Warning -Action 'OfflineRepo' -Driver ([System.IO.Path]::GetFileName($Path)) -Source $catalog -Result 'CatalogFile dizin disina cikiyor (engellendi)' -Quiet
+        }
+    }
 
     $modelSections = New-Object System.Collections.Generic.List[string]
     if ($sections.ContainsKey('Manufacturer')) {
@@ -442,7 +461,8 @@ function Get-DMOfflineRepository {
         return $repo
     }
     $repo.Exists = $true
-    $files = @(Get-ChildItem -LiteralPath $path -Recurse -File -Filter '*.inf' -ErrorAction SilentlyContinue)
+    $files = @(Get-ChildItem -LiteralPath $path -Recurse -File -Filter '*.inf' -ErrorAction SilentlyContinue |
+        Where-Object { [string]::Equals($_.Extension, '.inf', [StringComparison]::OrdinalIgnoreCase) })
     $arch = Get-DMOsArch
     $build = $script:SystemBuild
     $pk = New-Object System.Collections.ArrayList
@@ -476,12 +496,41 @@ function Test-DMPackageSignature {
         $r.Detail = 'Katalog dosyası bulunamadı: ' + $Package.CatalogFile
     } else {
         try {
-            $sig = Get-AuthenticodeSignature -LiteralPath $Package.CatalogFile -ErrorAction Stop
-            $r.Status = [string]$sig.Status
-            if ($null -ne $sig.SignerCertificate) { $r.Signer = [string]$sig.SignerCertificate.Subject }
-            $r.IsWhql = Test-DMMatch $r.Signer 'Microsoft Windows Hardware Compatibility Publisher|CN=Microsoft Windows\b'
-            $r.Trusted = ($r.Status -ceq 'Valid')
-            $r.Detail = [string]$sig.StatusMessage
+            $folderFull = [System.IO.Path]::GetFullPath([string]$Package.Folder).TrimEnd('\', '/') + [System.IO.Path]::DirectorySeparatorChar
+            $catFull = [System.IO.Path]::GetFullPath([string]$Package.CatalogFile)
+            if (-not $catFull.StartsWith($folderFull, [StringComparison]::OrdinalIgnoreCase)) {
+                $r.Status = 'PathTraversal'
+                $r.Trusted = $false
+                $r.Detail = 'Katalog dosyası paket klasörü dışında: ' + $catFull
+            } else {
+                $sig = Get-AuthenticodeSignature -LiteralPath $catFull -ErrorAction Stop
+                $r.Status = [string]$sig.Status
+                if ($null -ne $sig.SignerCertificate) { $r.Signer = [string]$sig.SignerCertificate.Subject }
+                $r.IsWhql = Test-DMMatch $r.Signer 'Microsoft Windows Hardware Compatibility Publisher|CN=Microsoft Windows\b'
+                $r.Trusted = ($r.Status -ceq 'Valid')
+                $r.Detail = [string]$sig.StatusMessage
+                if ($r.Trusted -and (Get-Command -Name 'Test-FileCatalog' -ErrorAction SilentlyContinue)) {
+                    $catRes = Test-FileCatalog -CatalogFilePath $catFull -Path $Package.Folder -Detailed -ErrorAction Stop
+                    $infHashMatches = $false
+                    if ($catRes.Status -eq 'Valid') {
+                        $infHashMatches = $true
+                    } else {
+                        $hasMismatch = ($null -ne $catRes.PSObject.Properties['HashMismatch'] -and $catRes.HashMismatch -and @($catRes.HashMismatch).Count -gt 0)
+                        if (-not $hasMismatch -and $catRes.CatalogItems -and $catRes.PathItems) {
+                            $catKey = @($catRes.CatalogItems.Keys | Where-Object { [string]::Equals([System.IO.Path]::GetFileName([string]$_), [string]$Package.InfName, [StringComparison]::OrdinalIgnoreCase) }) | Select-Object -First 1
+                            $pathKey = @($catRes.PathItems.Keys | Where-Object { [string]::Equals([System.IO.Path]::GetFileName([string]$_), [string]$Package.InfName, [StringComparison]::OrdinalIgnoreCase) }) | Select-Object -First 1
+                            if ($catKey -and $pathKey -and [string]::Equals([string]$catRes.CatalogItems[$catKey], [string]$catRes.PathItems[$pathKey], [StringComparison]::OrdinalIgnoreCase)) {
+                                $infHashMatches = $true
+                            }
+                        }
+                    }
+                    if (-not $infHashMatches) {
+                        $r.Trusted = $false
+                        $r.Status = 'CatalogMismatch'
+                        $r.Detail = "INF ($($Package.InfName)) katalog özet doğrulamasından geçemedi ($($catRes.Status))."
+                    }
+                }
+            }
         } catch {
             $r.Status = 'UnknownError'
             $r.Detail = $_.Exception.Message

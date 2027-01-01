@@ -80,7 +80,7 @@ public static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref i
                     [System.Windows.Media.Color]::FromArgb(0xB8, $shellBrush.Color.R, $shellBrush.Color.G, $shellBrush.Color.B)
                 } else {
                     $micaColorHex = if ($Dark) { "#B80F1217" } else { "#B8EDF1F7" }
-                    [System.Windows.Media.Color]$micaColorHex
+                    [System.Windows.Media.Color]([System.Windows.Media.ColorConverter]::ConvertFromString($micaColorHex))
                 }
                 $micaBrush = [System.Windows.Media.SolidColorBrush]::new($micaColor)
                 if ($micaBrush.CanFreeze) { $micaBrush.Freeze() }
@@ -95,7 +95,7 @@ public static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref i
                 $opaqueBrush = $form.Resources["ShellBackgroundColor"]
                 if ($null -eq $opaqueBrush) {
                     $opaqueHex = if ($Dark) { "#0F1217" } else { "#EDF1F7" }
-                    $opaqueBrush = [System.Windows.Media.SolidColorBrush]::new(([System.Windows.Media.Color]$opaqueHex))
+                    $opaqueBrush = [System.Windows.Media.SolidColorBrush]::new(([System.Windows.Media.Color]([System.Windows.Media.ColorConverter]::ConvertFromString($opaqueHex))))
                     if ($opaqueBrush.CanFreeze) { $opaqueBrush.Freeze() }
                 }
                 $form.Resources["MicaShellBackgroundColor"] = $opaqueBrush

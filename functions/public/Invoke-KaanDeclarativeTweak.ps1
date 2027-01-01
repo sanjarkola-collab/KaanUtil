@@ -3,10 +3,9 @@
     .SYNOPSIS
         Bir tweak anahtarinin bildirimsel yapilandirmasini dondurur.
     .DESCRIPTION
-        Yalniz crysistweaks.json aranir. tweaks.json girdileri InvokeScript/UndoScript de
-        tasir ve bu motor betik calistirmaz; onlari Invoke-KaanTweak / Invoke-WinUtilTweaks
-        uygular. Aksi halde bir tweaks.json anahtari bu yoldan yalniz registry/servis kismiyla
-        (betiksiz) uygulanip basarili sayilirdi. Bulunamazsa $null doner.
+        crysistweaks.json ve crysisconfig.json icinde aranir. registry / service /
+        ScheduledTask alanlarina ek olarak istege bagli InvokeScript / UndoScript
+        adimlarini LIFO sirasiyla calistirir (-DryRun kipinde yalniz loglar).
     #>
     [CmdletBinding()]
     param(
@@ -53,7 +52,7 @@ function Test-KaanDeclarativeTweak {
     $config = Get-KaanDeclarativeTweakConfig -TweakKey $TweakKey
     if ($null -eq $config) { return $false }
 
-    foreach ($field in @('registry', 'service', 'ScheduledTask')) {
+    foreach ($field in @('registry', 'service', 'ScheduledTask', 'InvokeScript', 'UndoScript')) {
         $property = $config.PSObject.Properties[$field]
         if ($property -and @($property.Value).Count -gt 0) { return $true }
     }
@@ -130,6 +129,41 @@ function Invoke-KaanDeclarativeTweak {
     try {
     $failed = 0
     $applied = 0
+
+    $invokeScriptSteps = {
+        param([string]$StepProperty)
+        $stepApplied = 0
+        $stepFailed = 0
+        $prop = $config.PSObject.Properties[$StepProperty]
+        if (-not $prop -or $null -eq $prop.Value) {
+            return [pscustomobject]@{ Applied = 0; Failed = 0 }
+        }
+        foreach ($scriptText in @($prop.Value)) {
+            $s = [string]$scriptText
+            if ([string]::IsNullOrWhiteSpace($s)) { continue }
+            if ($isDryRun) {
+                Write-KaanUiLog -Level "INFO" -Component "Tweaks" -Message "[DryRun] Betik adimi calistirilacak ($TweakKey / $StepProperty)"
+                $stepApplied++
+                continue
+            }
+            try {
+                & ([scriptblock]::Create($s))
+                Write-KaanUiLog -Level "SUCCESS" -Component "Tweaks" -Message "Betik adimi tamamlandi ($TweakKey / $StepProperty)."
+                $stepApplied++
+            } catch {
+                Write-KaanUiLog -Level "ERROR" -Component "Tweaks" -Message "Betik adimi basarisiz ($TweakKey / $StepProperty): $($_.Exception.Message)"
+                $stepFailed++
+            }
+        }
+        return [pscustomobject]@{ Applied = $stepApplied; Failed = $stepFailed }
+    }
+
+    # LIFO: UndoScript runs BEFORE reverting registry/service/tasks
+    if ($Undo) {
+        $undoCounts = & $invokeScriptSteps 'UndoScript'
+        $applied += [int]$undoCounts.Applied
+        $failed += [int]$undoCounts.Failed
+    }
 
     # ---- 1. Registry ----
     foreach ($item in @($config.registry)) {
@@ -256,6 +290,13 @@ function Invoke-KaanDeclarativeTweak {
             Write-KaanUiLog -Level "ERROR" -Component "Tweaks" -Message "Zamanlanmis gorev degistirilemedi ($($item.Name)): $($_.Exception.Message)"
             $failed++
         }
+    }
+
+    # LIFO: InvokeScript runs AFTER applying registry/service/tasks
+    if (-not $Undo) {
+        $invCounts = & $invokeScriptSteps 'InvokeScript'
+        $applied += [int]$invCounts.Applied
+        $failed += [int]$invCounts.Failed
     }
 
     if ($applied -eq 0 -and $failed -eq 0) {

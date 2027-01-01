@@ -42,11 +42,25 @@
         }
     }
 
+    $hasTrustCheck = [bool](Get-Command -Name 'Test-KaanTrustedStateFile' -ErrorAction SilentlyContinue)
     $latest = $null
     foreach ($dirCandidate in $candidateDirs) {
         if (-not (Test-Path -LiteralPath $dirCandidate -PathType Container)) { continue }
-        $latest = Get-ChildItem -LiteralPath $dirCandidate -Filter 'TweakBackup_*.json' -File -ErrorAction SilentlyContinue |
-            Sort-Object LastWriteTimeUtc -Descending | Select-Object -First 1
+        try {
+            if ([bool]((Get-Item -LiteralPath $dirCandidate -Force -ErrorAction Stop).Attributes -band [System.IO.FileAttributes]::ReparsePoint)) {
+                continue
+            }
+        } catch {
+            continue
+        }
+        $candidates = @(Get-ChildItem -LiteralPath $dirCandidate -Filter 'TweakBackup_*.json' -File -ErrorAction SilentlyContinue |
+            Sort-Object LastWriteTimeUtc -Descending)
+        foreach ($cand in $candidates) {
+            if ([bool]($cand.Attributes -band [System.IO.FileAttributes]::ReparsePoint)) { continue }
+            if ($hasTrustCheck -and -not (Test-KaanTrustedStateFile -Path $cand.FullName)) { continue }
+            $latest = $cand
+            break
+        }
         if ($null -ne $latest) { break }
     }
 

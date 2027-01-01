@@ -256,21 +256,6 @@ function Unregister-KaanVpnGuard {
         # eder ve asagida baslatilan servisi VPN acikken yeniden durdururdu.
         Stop-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue
         try {
-            $oldProcs = @(Get-CimInstance -ClassName 'Win32_Process' -Filter "Name = 'powershell.exe'" -ErrorAction SilentlyContinue |
-                Where-Object { [string]$_.CommandLine -and ([string]$_.CommandLine).IndexOf($guardScript, [StringComparison]::OrdinalIgnoreCase) -ge 0 })
-            foreach ($op in $oldProcs) {
-                Stop-Process -Id ([int]$op.ProcessId) -Force -ErrorAction SilentlyContinue
-            }
-        } catch {
-            Write-KaanUiLog -Level "DEBUG" -Component "VpnGuard" -Message "Eski VPN Guard sureci durdurulamadi: $($_.Exception.Message)"
-        }
-        $staleFlag = Join-Path $guardDir 'paused-by-guard.flag'
-        if (-not [string]::IsNullOrWhiteSpace($prevGuardSvc) -and -not [string]::Equals($prevGuardSvc, $ServiceName, [StringComparison]::OrdinalIgnoreCase) -and (Test-Path -LiteralPath $staleFlag)) {
-            Remove-Item -LiteralPath $staleFlag -Force -ErrorAction SilentlyContinue
-        }
-        Unregister-ScheduledTask -TaskName $taskName -Confirm:$false -ErrorAction SilentlyContinue
-
-        try {
             $lingering = Get-CimInstance -ClassName Win32_Process -Filter "Name = 'powershell.exe' OR Name = 'pwsh.exe'" -ErrorAction SilentlyContinue |
                          Where-Object { $_.CommandLine -and $_.CommandLine.IndexOf('KaanVpnGuard.ps1', [StringComparison]::OrdinalIgnoreCase) -ge 0 }
             foreach ($proc in @($lingering)) {
@@ -279,6 +264,7 @@ function Unregister-KaanVpnGuard {
         } catch {
             Write-KaanUiLog -Level "DEBUG" -Component "VpnGuard" -Message "KaanVpnGuard sureci sonlandirilamadi: $($_.Exception.Message)"
         }
+        Unregister-ScheduledTask -TaskName $taskName -Confirm:$false -ErrorAction SilentlyContinue
 
         # Guard servisi duraklattiysa geri ac; kullanici DPI'siz kalmasin.
         if (Test-Path -LiteralPath $flag) {

@@ -24,6 +24,13 @@
             "version": "v72.13",
             "zipUrl": "https://github.com/bol-van/zapret/releases/download/v72.13/zapret-v72.13.zip",
             "checksumUrl": "https://github.com/bol-van/zapret/releases/download/v72.13/sha256sum.txt",
+            "zipSha256": "C493E33A0DC4EBA23A8686EFDABA55F59755AD6ADE3564AEBD9D13F4C65E2E0C",
+            "fileSha256": {
+                "winws.exe": "A14BFF1DF6234EA555D2E0C61B589F0707C0B12D6C9B7EECCDA76012154996E8",
+                "WinDivert.dll": "C1E060EE19444A259B2162F8AF0F3FE8C4428A1C6F694DCE20DE194AC8D7D9A2",
+                "WinDivert64.sys": "8DA085332782708D8767BCACE5327A6EC7283C17CFB85E40B03CD2323A90DDC2",
+                "cygwin1.dll": "103104A52E5293CE418944725DF19E2BF81AD9269B9A120D71D39028E821499B"
+            },
             "winBundleBaseUrl": "https://raw.githubusercontent.com/bol-van/zapret-win-bundle/master/zapret-winws/",
             "exeRelativePath": "binaries\\windows-x86_64\\winws.exe",
             "requiredFiles": [

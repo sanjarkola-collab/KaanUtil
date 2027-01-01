@@ -102,7 +102,7 @@ Describe "Update-KaanDriverStatusUi" {
 Describe "Update-KaanDriverStatusPanel" {
     BeforeEach {
         $script:sync = [hashtable]::Synchronized(@{})
-        Mock Invoke-WPFRunspace { }
+        Mock Invoke-WPFRunspace { [pscustomobject]@{ IsCompleted = $false } }
     }
 
     It "measures in the background, never on the calling thread" {

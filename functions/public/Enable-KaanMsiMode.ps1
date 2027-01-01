@@ -140,17 +140,51 @@
                     $parsed = Get-Content -LiteralPath $existingMsiBackup.FullName -Raw -Encoding UTF8 | ConvertFrom-Json -ErrorAction Stop
                     $existingArr = @($parsed)
                     $existingIds = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
-                    foreach ($e in $existingArr) { if ($e.DeviceID) { [void]$existingIds.Add([string]$e.DeviceID) } }
-                    $newEntries = @($stateList | Where-Object { -not $existingIds.Contains([string]$_.DeviceID) })
+                    foreach ($e in $existingArr) {
+                        $dedupKey = if ($e.PSObject.Properties['MsiRegPath'] -and -not [string]::IsNullOrWhiteSpace([string]$e.MsiRegPath)) { [string]$e.MsiRegPath } else { [string]$e.DeviceID }
+                        if (-not [string]::IsNullOrWhiteSpace($dedupKey)) { [void]$existingIds.Add($dedupKey) }
+                    }
+                    $newEntries = @($stateList | Where-Object {
+                        $dedupKey = if (-not [string]::IsNullOrWhiteSpace([string]$_.MsiRegPath)) { [string]$_.MsiRegPath } else { [string]$_.DeviceID }
+                        -not $existingIds.Contains($dedupKey)
+                    })
                     if ($newEntries.Count -gt 0) {
                         $merged = @($existingArr) + @($newEntries)
                         $mergedJson = $merged | ConvertTo-Json -Depth 5
-                        if ($useTrustedSave) {
-                            $null = Save-KaanTrustedBackupFile -Name $existingMsiBackup.Name -Content $mergedJson -Replaces $existingMsiBackup -Component "MSI"
-                        } else {
-                            [System.IO.File]::WriteAllText($existingMsiBackup.FullName, $mergedJson, (New-Object System.Text.UTF8Encoding($false)))
+                        $mergedRegBuilder = New-Object Text.StringBuilder
+                        [void]$mergedRegBuilder.AppendLine('Windows Registry Editor Version 5.00')
+                        [void]$mergedRegBuilder.AppendLine('')
+                        foreach ($me in $merged) {
+                            if ($null -eq $me -or [string]::IsNullOrWhiteSpace([string]$me.MsiRegPath)) { continue }
+                            $mRaw = [string]$me.MsiRegPath -replace '^.*Registry::', '' -replace '^HKLM:\\', 'HKEY_LOCAL_MACHINE\'
+                            [void]$mergedRegBuilder.AppendLine("[$mRaw]")
+                            if ($null -eq $me.OldMsi) { [void]$mergedRegBuilder.AppendLine('"MSISupported"=-') } else { [void]$mergedRegBuilder.AppendLine(('"MSISupported"=dword:{0:x8}' -f [int]$me.OldMsi)) }
+                            if ($null -eq $me.OldMessageLimit) { [void]$mergedRegBuilder.AppendLine('"MessageNumberLimit"=-') } else { [void]$mergedRegBuilder.AppendLine(('"MessageNumberLimit"=dword:{0:x8}' -f [int]$me.OldMessageLimit)) }
+                            [void]$mergedRegBuilder.AppendLine('')
+                            if ($me.PSObject.Properties['AffinityRegPath'] -and -not [string]::IsNullOrWhiteSpace([string]$me.AffinityRegPath)) {
+                                $aRaw = [string]$me.AffinityRegPath -replace '^.*Registry::', '' -replace '^HKLM:\\', 'HKEY_LOCAL_MACHINE\'
+                                [void]$mergedRegBuilder.AppendLine("[$aRaw]")
+                                if ($null -eq $me.OldPriority) { [void]$mergedRegBuilder.AppendLine('"DevicePriority"=-') } else { [void]$mergedRegBuilder.AppendLine(('"DevicePriority"=dword:{0:x8}' -f [int]$me.OldPriority)) }
+                                [void]$mergedRegBuilder.AppendLine('')
+                            }
                         }
-                        Write-KaanUiLog -Level "INFO" -Component "MSI" -Message "Orijinal MSI yedegine $($newEntries.Count) yeni aygit eklendi: $($existingMsiBackup.Name)"
+                        if ($useTrustedSave) {
+                            $savedMergedJson = Save-KaanTrustedBackupFile -Name $existingMsiBackup.Name -Content $mergedJson -Replaces $existingMsiBackup -Component "MSI"
+                            $mergedRegPath = Join-Path (Split-Path -Parent $savedMergedJson) ([IO.Path]::ChangeExtension($existingMsiBackup.Name, '.reg'))
+                        } else {
+                            if (Get-Command -Name 'Write-KaanAtomicTextFile' -ErrorAction SilentlyContinue) {
+                                Write-KaanAtomicTextFile -Path $existingMsiBackup.FullName -Content $mergedJson -Encoding (New-Object System.Text.UTF8Encoding($false))
+                            } else {
+                                [System.IO.File]::WriteAllText($existingMsiBackup.FullName, $mergedJson, (New-Object System.Text.UTF8Encoding($false)))
+                            }
+                            $mergedRegPath = [IO.Path]::ChangeExtension($existingMsiBackup.FullName, '.reg')
+                        }
+                        if (Get-Command -Name 'Write-KaanAtomicTextFile' -ErrorAction SilentlyContinue) {
+                            Write-KaanAtomicTextFile -Path $mergedRegPath -Content $mergedRegBuilder.ToString() -Encoding ([Text.Encoding]::Unicode)
+                        } else {
+                            [IO.File]::WriteAllText($mergedRegPath, $mergedRegBuilder.ToString(), [Text.Encoding]::Unicode)
+                        }
+                        Write-KaanUiLog -Level "INFO" -Component "MSI" -Message "Orijinal MSI yedegine $($newEntries.Count) yeni aygit eklendi ve .reg guncellendi: $($existingMsiBackup.Name)"
                     } else {
                         Write-KaanUiLog -Level "INFO" -Component "MSI" -Message "Orijinal MSI durum yedegi korunuyor (yenisi YAZILMADI): $($existingMsiBackup.Name)"
                     }
@@ -167,14 +201,20 @@
         if (-not $existingMsiBackup) {
             try {
                 $jsonContent = $stateList.ToArray() | ConvertTo-Json -Depth 5
+                $loggedJsonPath = $backupJsonPath
                 if ($useTrustedSave) {
                     $savedJsonPath = Save-KaanTrustedBackupFile -Name "MsiState_$timestamp.json" -Content $jsonContent -Component "MSI"
+                    $loggedJsonPath = $savedJsonPath
                     $backupRegPath = Join-Path (Split-Path -Parent $savedJsonPath) "MsiState_$timestamp.reg"
                 } else {
                     $jsonContent | Set-Content -LiteralPath $backupJsonPath -Encoding UTF8 -ErrorAction Stop
                 }
-                [IO.File]::WriteAllText($backupRegPath, $regBuilder.ToString(), [Text.Encoding]::Unicode)
-                Write-KaanUiLog -Level "INFO" -Component "MSI" -Message "MSI durumu yedeklendi: $backupJsonPath"
+                if (Get-Command -Name 'Write-KaanAtomicTextFile' -ErrorAction SilentlyContinue) {
+                    Write-KaanAtomicTextFile -Path $backupRegPath -Content $regBuilder.ToString() -Encoding ([Text.Encoding]::Unicode)
+                } else {
+                    [IO.File]::WriteAllText($backupRegPath, $regBuilder.ToString(), [Text.Encoding]::Unicode)
+                }
+                Write-KaanUiLog -Level "INFO" -Component "MSI" -Message "MSI durumu yedeklendi: $loggedJsonPath"
             } catch {
                 Write-KaanUiLog -Level "ERROR" -Component "MSI" -Message "MSI yedegi kaydedilemedi, degisiklik IPTAL edildi: $($_.Exception.Message)"
                 return $false
