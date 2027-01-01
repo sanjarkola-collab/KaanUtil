@@ -74,6 +74,25 @@ function Get-KaanZapretBinary {
     $version = if ($rel -and $rel.version) { [string]$rel.version } else { "v72.13" }
     $zipUrl = if ($rel -and $rel.zipUrl) { [string]$rel.zipUrl } else { "https://github.com/bol-van/zapret/releases/download/$version/zapret-$version.zip" }
     $checksumUrl = if ($rel -and $rel.checksumUrl) { [string]$rel.checksumUrl } else { "https://github.com/bol-van/zapret/releases/download/$version/sha256sum.txt" }
+    $pinnedZipHash = if ($rel -and $rel.PSObject.Properties['zipSha256'] -and -not [string]::IsNullOrWhiteSpace([string]$rel.zipSha256)) {
+        ([string]$rel.zipSha256).ToUpperInvariant()
+    } else {
+        'C493E33A0DC4EBA23A8686EFDABA55F59755AD6ADE3564AEBD9D13F4C65E2E0C'
+    }
+    $defaultPinnedFiles = @{
+        'winws.exe'       = 'A14BFF1DF6234EA555D2E0C61B589F0707C0B12D6C9B7EECCDA76012154996E8'
+        'WinDivert.dll'   = 'C1E060EE19444A259B2162F8AF0F3FE8C4428A1C6F694DCE20DE194AC8D7D9A2'
+        'WinDivert64.sys' = '8DA085332782708D8767BCACE5327A6EC7283C17CFB85E40B03CD2323A90DDC2'
+        'cygwin1.dll'     = '103104A52E5293CE418944725DF19E2BF81AD9269B9A120D71D39028E821499B'
+    }
+    $pinnedFileHashes = @{}
+    foreach ($reqName in @('winws.exe', 'WinDivert.dll', 'WinDivert64.sys', 'cygwin1.dll')) {
+        if ($rel -and $rel.PSObject.Properties['fileSha256'] -and $null -ne $rel.fileSha256 -and $rel.fileSha256.PSObject.Properties[$reqName]) {
+            $pinnedFileHashes[$reqName] = ([string]$rel.fileSha256.$reqName).ToUpperInvariant()
+        } else {
+            $pinnedFileHashes[$reqName] = $defaultPinnedFiles[$reqName]
+        }
+    }
     $zipName = [IO.Path]::GetFileName(([Uri]$zipUrl).AbsolutePath)
     $exePath = Join-Path $InstallDir "winws.exe"
     $dllPath = Join-Path $InstallDir "WinDivert.dll"
@@ -86,28 +105,44 @@ function Get-KaanZapretBinary {
     }
 
     if ((Test-Path -LiteralPath $exePath -PathType Leaf) -and -not $Force -and -not $isDryRun) {
-        $statePath = Join-Path $InstallDir "kaan-zapret-state.json"
-        $expectedExeHash = $null
-        if (Test-Path -LiteralPath $statePath -PathType Leaf) {
-            try {
-                $st = Get-Content -LiteralPath $statePath -Raw -Encoding UTF8 | ConvertFrom-Json -ErrorAction Stop
-                $expectedExeHash = [string]$st.WinwsSha256
-            } catch {
-                $expectedExeHash = $null
-            }
-        }
         $allPresent = (Test-Path -LiteralPath $dllPath -PathType Leaf) -and (Test-Path -LiteralPath $sysPath -PathType Leaf) -and (Test-Path -LiteralPath $cygPath -PathType Leaf)
-        if ($allPresent -and -not [string]::IsNullOrWhiteSpace($expectedExeHash)) {
-            $actualExeHash = try { (Get-FileHash -LiteralPath $exePath -Algorithm SHA256).Hash } catch { $null }
+        if ($allPresent) {
+            $statePath = Join-Path $InstallDir "kaan-zapret-state.json"
+            $storedHashes = @{}
+            if (Test-Path -LiteralPath $statePath -PathType Leaf) {
+                try {
+                    $st = Get-Content -LiteralPath $statePath -Raw -Encoding UTF8 | ConvertFrom-Json -ErrorAction Stop
+                    if ($st.PSObject.Properties['FileHashes'] -and $null -ne $st.FileHashes) {
+                        foreach ($p in $st.FileHashes.PSObject.Properties) { $storedHashes[$p.Name] = ([string]$p.Value).ToUpperInvariant() }
+                    }
+                    if (-not $storedHashes.ContainsKey('winws.exe') -and $st.PSObject.Properties['WinwsSha256'] -and -not [string]::IsNullOrWhiteSpace([string]$st.WinwsSha256)) {
+                        $storedHashes['winws.exe'] = ([string]$st.WinwsSha256).ToUpperInvariant()
+                    }
+                } catch {
+                    $storedHashes = @{}
+                }
+            }
+            $hashesOk = $true
+            foreach ($reqName in @('winws.exe', 'WinDivert.dll', 'WinDivert64.sys', 'cygwin1.dll')) {
+                $targetFile = Join-Path $InstallDir $reqName
+                $actualHash = try { (Get-FileHash -LiteralPath $targetFile -Algorithm SHA256).Hash.ToUpperInvariant() } catch { $null }
+                $expectedHash = if ($storedHashes.ContainsKey($reqName) -and -not [string]::IsNullOrWhiteSpace($storedHashes[$reqName])) { $storedHashes[$reqName] } else { $pinnedFileHashes[$reqName] }
+                if ([string]::IsNullOrWhiteSpace($actualHash) -or $actualHash -ne $expectedHash) {
+                    $hashesOk = $false
+                    break
+                }
+                if ($actualHash -ne $pinnedFileHashes[$reqName]) {
+                    $hashesOk = $false
+                    break
+                }
+            }
             $sysSig = try { (Get-AuthenticodeSignature -LiteralPath $sysPath -ErrorAction SilentlyContinue).Status } catch { 'Unknown' }
-            $dllSig = try { (Get-AuthenticodeSignature -LiteralPath $dllPath -ErrorAction SilentlyContinue).Status } catch { 'Unknown' }
-            if ([string]::Equals($actualExeHash, $expectedExeHash, [StringComparison]::OrdinalIgnoreCase) -and $sysSig -eq 'Valid' -and ($dllSig -eq 'Valid' -or $dllSig -eq 'NotSigned')) {
-                Write-KaanUiLog -Level "INFO" -Component "ZapretDPI" -Message "Mevcut winws.exe, WinDivert.dll ve WinDivert64.sys dogrulandi: $exePath"
+            if ($hashesOk -and $sysSig -eq 'Valid') {
+                Write-KaanUiLog -Level "INFO" -Component "ZapretDPI" -Message "Mevcut winws.exe, WinDivert.dll, WinDivert64.sys ve cygwin1.dll dogrulandi: $exePath"
                 return $exePath
             }
         }
         Write-KaanUiLog -Level "WARN" -Component "ZapretDPI" -Message "Mevcut Zapret dosyalari dogrulanamadi; yeniden indirilecek."
-        Remove-Item -LiteralPath $exePath -Force -ErrorAction SilentlyContinue
     }
 
     $localZip = if (Get-Command -Name 'Get-KaanAssetPath' -ErrorAction SilentlyContinue) {
@@ -145,29 +180,32 @@ function Get-KaanZapretBinary {
             $prevProgress = $ProgressPreference
             $ProgressPreference = 'SilentlyContinue'
             try {
-                Write-KaanUiLog -Level "INFO" -Component "ZapretDPI" -Message "Zapret $version ve resmi SHA-256 ozeti indiriliyor..."
-                $shaText = (Invoke-WebRequest -Uri $checksumUrl -UseBasicParsing -TimeoutSec 30 -ErrorAction Stop).Content
-                if ($shaText -is [byte[]]) { $shaText = [Text.Encoding]::UTF8.GetString($shaText) }
-                $expectedZipHash = $null
-                foreach ($line in ($shaText -split "`r?`n")) {
-                    if ($line -cmatch ('^([0-9a-fA-F]{64})\s+\*?' + [regex]::Escape($zipName) + '\s*$')) {
-                        $expectedZipHash = $Matches[1].ToUpperInvariant()
-                        break
-                    }
-                }
-                if ([string]::IsNullOrWhiteSpace($expectedZipHash)) {
-                    throw "Resmi sha256sum.txt icinde '$zipName' ozeti bulunamadi; guvenlik nedeniyle iptal edildi."
-                }
-
+                Write-KaanUiLog -Level "INFO" -Component "ZapretDPI" -Message "Zapret $version indiriliyor..."
                 Invoke-WebRequest -Uri $zipUrl -OutFile $tempZip -UseBasicParsing -TimeoutSec 120 -ErrorAction Stop
-                $actualZipHash = (Get-FileHash -LiteralPath $tempZip -Algorithm SHA256).Hash.ToUpperInvariant()
-                if ($actualZipHash -ne $expectedZipHash) {
-                    throw "Zapret arsiv SHA-256 dogrulamasi BASARISIZ (beklenen: $expectedZipHash, bulunan: $actualZipHash)."
-                }
-                Write-KaanUiLog -Level "SUCCESS" -Component "ZapretDPI" -Message "Zapret arsiv SHA-256 dogrulandi."
             } finally {
                 $ProgressPreference = $prevProgress
             }
+        }
+
+        $actualZipHash = (Get-FileHash -LiteralPath $tempZip -Algorithm SHA256).Hash.ToUpperInvariant()
+        if ($actualZipHash -ne $pinnedZipHash) {
+            throw "Zapret arsiv SHA-256 dogrulamasi BASARISIZ (beklenen: $pinnedZipHash, bulunan: $actualZipHash)."
+        }
+        Write-KaanUiLog -Level "SUCCESS" -Component "ZapretDPI" -Message "Zapret arsiv SHA-256 dogrulandi (pinned)."
+
+        # ZipSlip korumasi: arsivdeki hicbir girdi $tempExtract disina cikamamali.
+        Add-Type -AssemblyName System.IO.Compression.FileSystem
+        $destPrefix = [System.IO.Path]::GetFullPath($tempExtract).TrimEnd('\', '/') + [System.IO.Path]::DirectorySeparatorChar
+        $zipArchive = [System.IO.Compression.ZipFile]::OpenRead($tempZip)
+        try {
+            foreach ($entry in $zipArchive.Entries) {
+                $targetFull = [System.IO.Path]::GetFullPath([System.IO.Path]::Combine($tempExtract, $entry.FullName))
+                if (-not $targetFull.StartsWith($destPrefix, [StringComparison]::OrdinalIgnoreCase)) {
+                    throw "Zapret arsivinde guvenli olmayan yol (ZipSlip) tespit edildi: $($entry.FullName)"
+                }
+            }
+        } finally {
+            $zipArchive.Dispose()
         }
 
         Expand-Archive -LiteralPath $tempZip -DestinationPath $tempExtract -Force -ErrorAction Stop
@@ -184,21 +222,35 @@ function Get-KaanZapretBinary {
             if (-not (Test-Path -LiteralPath $srcItem -PathType Leaf)) {
                 throw "Gerekli Zapret bileseni eksik: $req"
             }
-            Copy-Item -LiteralPath $srcItem -Destination (Join-Path $InstallDir $req) -Force -ErrorAction Stop
+            $srcHash = (Get-FileHash -LiteralPath $srcItem -Algorithm SHA256).Hash.ToUpperInvariant()
+            if ($srcHash -ne $pinnedFileHashes[$req]) {
+                throw "Zapret bileseni SHA-256 dogrulamasi BASARISIZ ($req): beklenen $($pinnedFileHashes[$req]), bulunan $srcHash."
+            }
         }
 
-        $sysSig = try { (Get-AuthenticodeSignature -LiteralPath $sysPath -ErrorAction SilentlyContinue).Status } catch { 'Unknown' }
+        # Staging icinde imza dogrulama: $InstallDir'e dokunmadan once BYOVD korumasi
+        $stagedSys = Join-Path $srcDir 'WinDivert64.sys'
+        $sysSig = try { (Get-AuthenticodeSignature -LiteralPath $stagedSys -ErrorAction SilentlyContinue).Status } catch { 'Unknown' }
         if ($sysSig -ne 'Valid') {
-            Remove-Item -LiteralPath $InstallDir -Recurse -Force -ErrorAction SilentlyContinue
             throw "WinDivert64.sys dijital imzasi GECERSIZ ($sysSig). BYOVD koruma geregi iptal edildi."
         }
-        $dllSig = try { (Get-AuthenticodeSignature -LiteralPath $dllPath -ErrorAction SilentlyContinue).Status } catch { 'Unknown' }
-        if ($dllSig -ne 'Valid' -and $dllSig -ne 'NotSigned') {
-            Remove-Item -LiteralPath $InstallDir -Recurse -Force -ErrorAction SilentlyContinue
-            throw "WinDivert.dll dijital imzasi GECERSIZ ($dllSig). BYOVD koruma geregi iptal edildi."
+
+        # Dosya kilitlerini onlemek icin calisan servisleri kopyalamadan once durdur
+        if (Get-Command -Name 'Remove-KaanGoodbyeDpi' -ErrorAction SilentlyContinue) {
+            Remove-KaanGoodbyeDpi -KeepBinaries | Out-Null
+        }
+        if (Get-Command -Name 'Remove-KaanZapretDpi' -ErrorAction SilentlyContinue) {
+            Remove-KaanZapretDpi -KeepBinaries | Out-Null
+        }
+        if (Get-Command -Name 'Wait-KaanWinDivertStopped' -ErrorAction SilentlyContinue) {
+            Wait-KaanWinDivertStopped -TimeoutSeconds 8 -DeleteDriverService | Out-Null
         }
 
-        Write-KaanUiLog -Level "SUCCESS" -Component "ZapretDPI" -Message "Zapret winws.exe ve WinDivert64.sys kuruldu ve dogrulandi: $InstallDir"
+        foreach ($req in @('winws.exe', 'WinDivert.dll', 'WinDivert64.sys', 'cygwin1.dll')) {
+            Copy-Item -LiteralPath (Join-Path $srcDir $req) -Destination (Join-Path $InstallDir $req) -Force -ErrorAction Stop
+        }
+
+        Write-KaanUiLog -Level "SUCCESS" -Component "ZapretDPI" -Message "Zapret winws.exe, WinDivert.dll, WinDivert64.sys ve cygwin1.dll dogrulandi ve kuruldu: $InstallDir"
         return $exePath
     } catch {
         Write-KaanUiLog -Level "ERROR" -Component "ZapretDPI" -Message "Zapret ikili hazirlama hatasi: $($_.Exception.Message)"
@@ -331,7 +383,8 @@ function Invoke-KaanZapretDpi {
             Write-KaanUiLog -Level "INFO" -Component "ZapretDPI" -Message "[DryRun] Otomatik ISS algilama simule edildi -> TurkiyeGenel"
         } else {
             $detected = if (Get-Command -Name 'Get-KaanIspProfile' -ErrorAction SilentlyContinue) { Get-KaanIspProfile } else { $null }
-            $effectiveProfile = switch ([string]$detected.Profile) {
+            $detectedProfile = if ($null -ne $detected -and $null -ne $detected.PSObject.Properties['Profile']) { [string]$detected.Profile } else { '' }
+            $effectiveProfile = switch ($detectedProfile) {
                 'SuperonlineAlt1' { 'Superonline' }
                 'SuperonlineAlt2' { 'Superonline' }
                 'Superonline'     { 'Superonline' }
@@ -415,7 +468,12 @@ function Invoke-KaanZapretDpi {
             $guardEnabled = [bool](Register-KaanVpnGuard -ServiceName $serviceName)
         }
 
-        $winwsHash = try { (Get-FileHash -LiteralPath $exePath -Algorithm SHA256).Hash } catch { $null }
+        $fileHashes = [ordered]@{}
+        foreach ($reqName in @('winws.exe', 'WinDivert.dll', 'WinDivert64.sys', 'cygwin1.dll')) {
+            $reqPath = Join-Path $installDir $reqName
+            $fileHashes[$reqName] = try { (Get-FileHash -LiteralPath $reqPath -Algorithm SHA256).Hash.ToUpperInvariant() } catch { $null }
+        }
+        $winwsHash = $fileHashes['winws.exe']
         $statePath = Join-Path $installDir "kaan-zapret-state.json"
         [pscustomobject]@{
             Engine      = 'Zapret'
@@ -425,8 +483,9 @@ function Invoke-KaanZapretDpi {
             Hostlist    = [bool]$UseHostlist
             VpnGuard    = $guardEnabled
             WinwsSha256 = $winwsHash
+            FileHashes  = $fileHashes
             InstalledAt = (Get-Date).ToString('o')
-        } | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $statePath -Encoding UTF8
+        } | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $statePath -Encoding UTF8
 
         Write-KaanUiLog -Level "SUCCESS" -Component "ZapretDPI" -Message "Zapret winws.exe servisi calisiyor. Profil: $effectiveProfile"
         return $true

@@ -1,4 +1,15 @@
-﻿function Get-KaanRegistryLockName {
+﻿function ConvertTo-KaanNormalizedRegistryPath {
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([Parameter(Mandatory = $true)][string]$Path)
+
+    $p = $Path -replace '^Microsoft\.PowerShell\.Core\\Registry::', '' -replace '^Registry::', ''
+    $p = $p -replace '^HKEY_LOCAL_MACHINE\\', 'HKLM:\' -replace '^HKEY_CURRENT_USER\\', 'HKCU:\'
+    $p = $p -replace '^HKEY_USERS\\', 'HKU:\'
+    return $p.TrimEnd('\').ToUpperInvariant()
+}
+
+function Get-KaanRegistryLockName {
     <#
     .SYNOPSIS
         Bir registry degeri icin surec genelinde benzersiz mutex adi uretir.
@@ -13,7 +24,7 @@
         [Parameter(Mandatory = $true)][string]$Name
     )
 
-    $composite = ("{0}|{1}" -f $Path, $Name).ToUpperInvariant()
+    $composite = ("{0}|{1}" -f (ConvertTo-KaanNormalizedRegistryPath -Path $Path), $Name.ToUpperInvariant())
     $sha = [System.Security.Cryptography.SHA256]::Create()
     try {
         $bytes = $sha.ComputeHash([System.Text.Encoding]::UTF8.GetBytes($composite))
@@ -80,7 +91,7 @@ function Invoke-KaanGuardedRegistryWrite {
             if (-not $sync.ContainsKey("KaanRegistryOwners") -or $null -eq $sync.KaanRegistryOwners) {
                 $sync.KaanRegistryOwners = [System.Collections.Hashtable]::Synchronized(@{})
             }
-            $ownerKey = ("{0}|{1}" -f $Path, $Name).ToUpperInvariant()
+            $ownerKey = ("{0}|{1}" -f (ConvertTo-KaanNormalizedRegistryPath -Path $Path), $Name.ToUpperInvariant())
             $previousOwner = [string]$sync.KaanRegistryOwners[$ownerKey]
             if (-not [string]::IsNullOrWhiteSpace($previousOwner) -and $previousOwner -ne $Owner) {
                 Write-KaanUiLog -Level "WARN" -Component "RegistryGuard" -Message "Cakisan yazma: $Path\$Name daha once '$previousOwner' tarafindan ayarlanmisti, simdi '$Owner' eziyor."
@@ -175,7 +186,7 @@ function Get-KaanDeclaredTweakConflicts {
                     "$type~$($entry.Name)"
                 }
 
-                $targetKey = "$path|$name"
+                $targetKey = ("{0}|{1}" -f (ConvertTo-KaanNormalizedRegistryPath -Path $path), $name.ToUpperInvariant())
                 if (-not $targets.ContainsKey($targetKey)) {
                     $targets[$targetKey] = New-Object System.Collections.Generic.List[object]
                 }

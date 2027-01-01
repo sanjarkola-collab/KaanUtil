@@ -257,7 +257,7 @@ function Save-KaanTweakBackup {
         }
         $extStartType = if ($ext.PSObject.Properties['OriginalStartType']) { [string]$ext.OriginalStartType } elseif ($ext.PSObject.Properties['StartType']) { [string]$ext.StartType } else { $null }
         $extState = if ($ext.PSObject.Properties['OriginalState']) { [string]$ext.OriginalState } elseif ($ext.PSObject.Properties['State']) { [string]$ext.State } else { $null }
-        $stepIdx = if ($ext.PSObject.Properties['Index'] -and $null -ne $ext.Index) { [int]$ext.Index } else { $stepList.Count }
+        $stepIdx = $stepList.Count
 
         $stepList.Add([pscustomobject]@{
             Index             = $stepIdx
@@ -489,13 +489,33 @@ function Restore-KaanTweakBackup {
             }
         }
 
+        $hasTrustCheck = [bool](Get-Command -Name 'Test-KaanTrustedStateFile' -ErrorAction SilentlyContinue)
         $existingDir = $null
         foreach ($dirCandidate in $searchedDirs) {
             if (-not (Test-Path -LiteralPath $dirCandidate -PathType Container)) { continue }
+            try {
+                if ([bool]((Get-Item -LiteralPath $dirCandidate -Force -ErrorAction Stop).Attributes -band [System.IO.FileAttributes]::ReparsePoint)) {
+                    Write-WinUtilLog -Level 'WARN' -Component 'Backup' -Message "Yedek dizini baglanti noktasi oldugu icin atlandi: $dirCandidate"
+                    continue
+                }
+            } catch {
+                continue
+            }
             if ($null -eq $existingDir) { $existingDir = $dirCandidate }
-            $latest = Get-ChildItem -LiteralPath $dirCandidate -Filter 'TweakBackup_*.json' -File |
-                Sort-Object LastWriteTimeUtc -Descending |
-                Select-Object -First 1
+            $candidates = @(Get-ChildItem -LiteralPath $dirCandidate -Filter 'TweakBackup_*.json' -File -ErrorAction SilentlyContinue |
+                Sort-Object LastWriteTimeUtc -Descending)
+            foreach ($cand in $candidates) {
+                if ([bool]($cand.Attributes -band [System.IO.FileAttributes]::ReparsePoint)) {
+                    Write-WinUtilLog -Level 'WARN' -Component 'Backup' -Message "Baglanti noktasi yedek dosyasi yok sayildi: $($cand.FullName)"
+                    continue
+                }
+                if ($hasTrustCheck -and -not (Test-KaanTrustedStateFile -Path $cand.FullName)) {
+                    Write-WinUtilLog -Level 'WARN' -Component 'Backup' -Message "Guvenilmeyen yedek dosyasi yok sayildi: $($cand.FullName)"
+                    continue
+                }
+                $latest = $cand
+                break
+            }
             if ($null -ne $latest) { break }
         }
 
@@ -510,6 +530,20 @@ function Restore-KaanTweakBackup {
 
     if (-not (Test-Path -LiteralPath $BackupPath -PathType Leaf)) {
         throw "Backup file not found: $BackupPath"
+    }
+    $backupItem = Get-Item -LiteralPath $BackupPath -Force -ErrorAction Stop
+    if ([bool]($backupItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint)) {
+        throw "Refusing to restore backup from a reparse point: $BackupPath"
+    }
+    $backupParent = Split-Path -Parent $BackupPath
+    if (-not [string]::IsNullOrWhiteSpace($backupParent) -and (Test-Path -LiteralPath $backupParent -PathType Container)) {
+        $parentItem = Get-Item -LiteralPath $backupParent -Force -ErrorAction Stop
+        if ([bool]($parentItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint)) {
+            throw "Refusing to restore backup inside a reparse point directory: $backupParent"
+        }
+    }
+    if ((Get-Command -Name 'Test-KaanTrustedStateFile' -ErrorAction SilentlyContinue) -and -not (Test-KaanTrustedStateFile -Path $BackupPath)) {
+        throw "Backup trust check failed (untrusted owner or reparse point): $BackupPath"
     }
 
     $rawText = [System.IO.File]::ReadAllText($BackupPath, [System.Text.UTF8Encoding]::new($false))
@@ -548,8 +582,12 @@ function Restore-KaanTweakBackup {
         }
         if (-not $ExistedFlag -or [string]$OrigValue -eq '__ABSENT__') {
             if (Test-Path -LiteralPath $RegPath) {
-                if ([System.Management.Automation.WildcardPattern]::ContainsWildcardCharacters([string]$RegName) -and (Get-Command -Name 'Remove-KaanRegistryValueLiteral' -ErrorAction SilentlyContinue)) {
-                    Remove-KaanRegistryValueLiteral -Path $RegPath -Name $RegName
+                if ([System.Management.Automation.WildcardPattern]::ContainsWildcardCharacters([string]$RegName)) {
+                    if (Get-Command -Name 'Remove-KaanRegistryValueLiteral' -ErrorAction SilentlyContinue) {
+                        Remove-KaanRegistryValueLiteral -Path $RegPath -Name $RegName
+                    } else {
+                        throw "Refusing wildcard registry value deletion without Remove-KaanRegistryValueLiteral: $RegPath\$RegName"
+                    }
                 } else {
                     $props = Get-ItemProperty -LiteralPath $RegPath -ErrorAction SilentlyContinue
                     if ($null -ne $props -and $null -ne $props.PSObject.Properties[$RegName]) {
@@ -712,6 +750,7 @@ function Restore-KaanTweakBackup {
                             $guidMatch = [regex]::Match($impOut, '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}')
                             if ($guidMatch.Success) {
                                 & $powercfgExe -setactive $guidMatch.Value | Out-Null
+                                if ($LASTEXITCODE -ne 0) { throw "powercfg -setactive $($guidMatch.Value) failed ($LASTEXITCODE)" }
                             }
                         } else {
                             & $powercfgExe -setactive $origPlan | Out-Null

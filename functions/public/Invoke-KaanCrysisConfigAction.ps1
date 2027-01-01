@@ -239,9 +239,9 @@ function Invoke-KaanCrysisConfigAction {
             Write-KaanUiLog -Level "WARN" -Component "DriverManager" -Message "DriverManager.ps1 bulunamadi."
             return $false
         }
-        $psExe = (Get-Process -Id $PID).Path
+        $psExe = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
         $quotedDmPath = '"{0}"' -f $dmPath
-        Start-Process -FilePath $psExe -ArgumentList @('-NoLogo', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $quotedDmPath) -Verb RunAs | Out-Null
+        Start-Process -FilePath $psExe -ArgumentList @('-NoLogo', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $quotedDmPath, '-Mode', 'Repair') -Verb RunAs | Out-Null
         return $true
     }
 

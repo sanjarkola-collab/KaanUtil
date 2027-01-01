@@ -248,8 +248,7 @@ function Update-KaanDriverStatusPanel {
                 if ($null -ne $s -and ($s -is [System.Collections.IDictionary])) { $s['KaanDriverStatusBusy'] = $false } elseif ($null -ne $s) { $s.KaanDriverStatusBusy = $false }
             }
         }
-        $shuttingDownAfter = if ($isDict) { $syncRef['ShuttingDown'] -eq $true } elseif ($null -ne $syncRef.PSObject.Properties['ShuttingDown']) { $syncRef.ShuttingDown -eq $true } else { $false }
-        if ($null -eq $handle -and $shuttingDownAfter) {
+        if ($null -eq $handle) {
             if ($isDict) { $syncRef['KaanDriverStatusBusy'] = $false } else { $syncRef.KaanDriverStatusBusy = $false }
         }
     } catch {

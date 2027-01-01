@@ -147,57 +147,77 @@ function Invoke-WinUtilISOWriteUSB {
             if ($targetProblem) { throw $targetProblem }
 
             # Phase 1: Clean disk via diskpart (retry once if the drive is not yet ready)
-            $dpFile1 = Join-Path $env:TEMP "winutil_diskpart_$(Get-Random).txt"
-            "select disk $DiskNumber`nclean`nexit" | Set-Content -Path $dpFile1 -Encoding ASCII
-            Write-WinUtilISOLog "Running diskpart clean on Disk $DiskNumber..."
-            $dpCleanOut = diskpart /s $dpFile1
-            $dpCleanOut | Where-Object { $_ -match '\S' } | ForEach-Object { Write-WinUtilISOLog "  diskpart: $_" }
-            Remove-Item $dpFile1 -Force
-
-            if (($dpCleanOut -join ' ') -match 'device is not ready') {
-                Write-WinUtilISOLog "Disk $DiskNumber was not ready; waiting 5 seconds and retrying clean..."
-                Start-Sleep -Seconds 5
-                Update-Disk -Number $DiskNumber
-                $targetProblem = Test-WinUtilISOUSBTarget -Expected $ExpectedDisk
-                if ($targetProblem) { throw $targetProblem }
-                $dpFile1b = Join-Path $env:TEMP "winutil_diskpart_$(Get-Random).txt"
-                "select disk $DiskNumber`nclean`nexit" | Set-Content -Path $dpFile1b -Encoding ASCII
-                diskpart /s $dpFile1b | Where-Object { $_ -match '\S' } | ForEach-Object { Write-WinUtilISOLog "  diskpart: $_" }
-                Remove-Item $dpFile1b -Force
-            }
-
-            # Phase 2: Initialize as GPT
-            Start-Sleep -Seconds 2
-            Update-Disk -Number $DiskNumber
-            $diskObj = Get-Disk -Number $DiskNumber
-            if ($diskObj.PartitionStyle -eq 'RAW') {
-                Initialize-Disk -Number $DiskNumber -PartitionStyle GPT
-                Write-WinUtilISOLog "Disk $DiskNumber initialized as GPT."
+            $dpStagingDir = if (Get-Command -Name 'Get-KaanSecureStagingDirectory' -ErrorAction SilentlyContinue) {
+                Get-KaanSecureStagingDirectory -Name 'iso-usb' -Unique -Component 'ISOUSB'
             } else {
-                Set-Disk -Number $DiskNumber -PartitionStyle GPT
-                Write-WinUtilISOLog "Disk $DiskNumber converted to GPT (was $($diskObj.PartitionStyle))."
+                $null
             }
+            $dpBaseDir = if (-not [string]::IsNullOrWhiteSpace($dpStagingDir)) { $dpStagingDir } else { $env:TEMP }
+            $dpOwnsDir = (-not [string]::IsNullOrWhiteSpace($dpStagingDir))
+            try {
+                $dpFile1 = Join-Path $dpBaseDir "winutil_diskpart_$(Get-Random).txt"
+                "select disk $DiskNumber`nclean`nexit" | Set-Content -LiteralPath $dpFile1 -Encoding ASCII
+                Write-WinUtilISOLog "Running diskpart clean on Disk $DiskNumber..."
+                $dpCleanOut = diskpart /s $dpFile1
+                $dpCleanRc = $LASTEXITCODE
+                $dpCleanOut | Where-Object { $_ -match '\S' } | ForEach-Object { Write-WinUtilISOLog "  diskpart: $_" }
+                Remove-Item -LiteralPath $dpFile1 -Force -ErrorAction SilentlyContinue
 
-            # Phase 3: Create FAT32 partition via diskpart, then format with Format-Volume
-            # (diskpart's 'format' command can fail with "no volume selected" on fresh/never-formatted drives)
-            $volLabel = "W11-" + (Get-Date).ToString('yyMMdd')
-            $dpFile2  = Join-Path $env:TEMP "winutil_diskpart2_$(Get-Random).txt"
-            $maxFat32PartitionMB = 32768
-            $diskSizeMB = [int][Math]::Floor((Get-Disk -Number $DiskNumber).Size / 1MB)
-            $createPartitionCommand = "create partition primary"
-            if ($diskSizeMB -gt $maxFat32PartitionMB) {
-                $createPartitionCommand = "create partition primary size=$maxFat32PartitionMB"
-                Write-WinUtilISOLog "Disk $DiskNumber is $diskSizeMB MB; creating FAT32 partition capped at $maxFat32PartitionMB MB (32 GB)."
+                if (($dpCleanOut -join ' ') -match 'device is not ready') {
+                    Write-WinUtilISOLog "Disk $DiskNumber was not ready; waiting 5 seconds and retrying clean..."
+                    Start-Sleep -Seconds 5
+                    Update-Disk -Number $DiskNumber
+                    $targetProblem = Test-WinUtilISOUSBTarget -Expected $ExpectedDisk
+                    if ($targetProblem) { throw $targetProblem }
+                    $dpFile1b = Join-Path $dpBaseDir "winutil_diskpart_$(Get-Random).txt"
+                    "select disk $DiskNumber`nclean`nexit" | Set-Content -LiteralPath $dpFile1b -Encoding ASCII
+                    diskpart /s $dpFile1b | Where-Object { $_ -match '\S' } | ForEach-Object { Write-WinUtilISOLog "  diskpart: $_" }
+                    $dpRetryRc = $LASTEXITCODE
+                    Remove-Item -LiteralPath $dpFile1b -Force -ErrorAction SilentlyContinue
+                    if ($dpRetryRc -ne 0) { throw "diskpart clean retry failed on Disk $DiskNumber (exit code $dpRetryRc)." }
+                } elseif ($dpCleanRc -ne 0) {
+                    throw "diskpart clean failed on Disk $DiskNumber (exit code $dpCleanRc)."
+                }
+
+                # Phase 2: Initialize as GPT
+                Start-Sleep -Seconds 2
+                Update-Disk -Number $DiskNumber
+                $diskObj = Get-Disk -Number $DiskNumber
+                if ($diskObj.PartitionStyle -eq 'RAW') {
+                    Initialize-Disk -Number $DiskNumber -PartitionStyle GPT
+                    Write-WinUtilISOLog "Disk $DiskNumber initialized as GPT."
+                } else {
+                    Set-Disk -Number $DiskNumber -PartitionStyle GPT
+                    Write-WinUtilISOLog "Disk $DiskNumber converted to GPT (was $($diskObj.PartitionStyle))."
+                }
+
+                # Phase 3: Create FAT32 partition via diskpart, then format with Format-Volume
+                # (diskpart's 'format' command can fail with "no volume selected" on fresh/never-formatted drives)
+                $volLabel = "W11-" + (Get-Date).ToString('yyMMdd')
+                $dpFile2  = Join-Path $dpBaseDir "winutil_diskpart2_$(Get-Random).txt"
+                $maxFat32PartitionMB = 32768
+                $diskSizeMB = [int][Math]::Floor((Get-Disk -Number $DiskNumber).Size / 1MB)
+                $createPartitionCommand = "create partition primary"
+                if ($diskSizeMB -gt $maxFat32PartitionMB) {
+                    $createPartitionCommand = "create partition primary size=$maxFat32PartitionMB"
+                    Write-WinUtilISOLog "Disk $DiskNumber is $diskSizeMB MB; creating FAT32 partition capped at $maxFat32PartitionMB MB (32 GB)."
+                }
+
+                @(
+                    "select disk $DiskNumber"
+                    $createPartitionCommand
+                    "exit"
+                ) | Set-Content -LiteralPath $dpFile2 -Encoding ASCII
+                Write-WinUtilISOLog "Creating partitions on Disk $DiskNumber..."
+                diskpart /s $dpFile2 | Where-Object { $_ -match '\S' } | ForEach-Object { Write-WinUtilISOLog "  diskpart: $_" }
+                $dpCreateRc = $LASTEXITCODE
+                Remove-Item -LiteralPath $dpFile2 -Force -ErrorAction SilentlyContinue
+                if ($dpCreateRc -ne 0) { throw "diskpart create partition failed on Disk $DiskNumber (exit code $dpCreateRc)." }
+            } finally {
+                if ($dpOwnsDir -and (Test-Path -LiteralPath $dpBaseDir)) {
+                    Remove-Item -LiteralPath $dpBaseDir -Recurse -Force -ErrorAction SilentlyContinue
+                }
             }
-
-            @(
-                "select disk $DiskNumber"
-                $createPartitionCommand
-                "exit"
-            ) | Set-Content -Path $dpFile2 -Encoding ASCII
-            Write-WinUtilISOLog "Creating partitions on Disk $DiskNumber..."
-            diskpart /s $dpFile2 | Where-Object { $_ -match '\S' } | ForEach-Object { Write-WinUtilISOLog "  diskpart: $_" }
-            Remove-Item $dpFile2 -Force
 
             Step-WinUtilJob -Status "Formatting USB partition..." -Percent 25
             Start-Sleep -Seconds 3
@@ -225,7 +245,9 @@ function Invoke-WinUtilISOWriteUSB {
             Start-Sleep -Seconds 2
             Update-Disk -Number $DiskNumber
 
-            try { Remove-PartitionAccessPath -DiskNumber $DiskNumber -PartitionNumber $winpePart.PartitionNumber -AccessPath "$($winpePart.DriveLetter):" } catch { Write-WinUtilISOLog -Level "WARN" -Message "Could not remove existing partition access path: $_" }
+            if (-not [string]::IsNullOrWhiteSpace([string]$winpePart.DriveLetter)) {
+                try { Remove-PartitionAccessPath -DiskNumber $DiskNumber -PartitionNumber $winpePart.PartitionNumber -AccessPath "$($winpePart.DriveLetter):" } catch { Write-WinUtilISOLog -Level "WARN" -Message "Could not remove existing partition access path: $_" }
+            }
             $usbLetter = Get-WinUtilFreeDriveLetter
             if (-not $usbLetter) { throw "No free drive letters (D-Z) available to assign to the USB data partition." }
             Set-Partition -DiskNumber $DiskNumber -PartitionNumber $winpePart.PartitionNumber -NewDriveLetter $usbLetter

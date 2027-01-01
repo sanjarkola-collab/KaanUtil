@@ -105,6 +105,13 @@
                     if ($autoSelected) {
                         Set-KaanBackupFileRestored -Path $targetPow -Component "Power" | Out-Null
                     }
+                    $useAttrRestore = ($null -ne (Get-Command -Name 'Restore-KaanPolicyBundle' -ErrorAction SilentlyContinue)) -and
+                                      ($null -ne (Get-Command -Name 'Get-KaanTrustedBackupFile' -ErrorAction SilentlyContinue)) -and
+                                      ($null -ne (Get-Command -Name 'Test-KaanTrustedStateFile' -ErrorAction SilentlyContinue))
+                    if ($useAttrRestore -and $null -ne (Get-KaanTrustedBackupFile -Filter 'Policy_CpuParkingAttributes_*.json' -Component 'Power')) {
+                        $attrDefaults = @($defaults | ForEach-Object { @{ Path = "HKLM:\SYSTEM\CurrentControlSet\Control\Power\PowerSettings\$SUB_PROCESSOR\$($_.Guid)"; Name = 'Attributes'; Type = 'DWord'; Value = 1 } })
+                        $null = Restore-KaanPolicyBundle -BundleName 'CpuParkingAttributes' -Values $attrDefaults -Defaults $attrDefaults -Component 'Power' -DryRun:$isDryRun
+                    }
                     return $true
                 }
             } else {

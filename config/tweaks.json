@@ -48,7 +48,7 @@
     "panel": "1",
     "registry": [
       {
-        "Path": "HKLM:\\System\\CurrentControlSet\\Control\\Session Manager\\Power",
+        "Path": "HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Power",
         "Name": "HibernateEnabled",
         "Value": "0",
         "Type": "DWord",
@@ -647,7 +647,7 @@
         "Path": "HKLM:\\SYSTEM\\CurrentControlSet\\Control\\TimeZoneInformation",
         "Name": "RealTimeIsUniversal",
         "Value": "1",
-        "Type": "QWord",
+        "Type": "DWord",
         "OriginalValue": "0"
       }
     ]

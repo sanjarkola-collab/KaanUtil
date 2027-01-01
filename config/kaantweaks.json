@@ -393,7 +393,7 @@
     "function": "Invoke-KaanCrysisTweak",
     "Type": "Checkbox",
     "Category": "02__Derin AI, Telemetri & Win11 Temizliği",
-    "MinBuild": 26100,
+    "MinBuild": 26200,
     "registry": [
       {
         "Path": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",

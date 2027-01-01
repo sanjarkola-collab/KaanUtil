@@ -163,6 +163,21 @@
         }
         Write-KaanUiLog -Level "SUCCESS" -Component "GoodbyeDPI" -Message "Arsiv SHA-256 dogrulandi."
 
+        # ZipSlip korumasi: arsivdeki hicbir girdi $tempDir disina cikamamali.
+        Add-Type -AssemblyName System.IO.Compression.FileSystem
+        $destPrefix = [System.IO.Path]::GetFullPath($tempDir).TrimEnd('\', '/') + [System.IO.Path]::DirectorySeparatorChar
+        $zipArchive = [System.IO.Compression.ZipFile]::OpenRead($tempZip)
+        try {
+            foreach ($entry in $zipArchive.Entries) {
+                $targetFull = [System.IO.Path]::GetFullPath([System.IO.Path]::Combine($tempDir, $entry.FullName))
+                if (-not $targetFull.StartsWith($destPrefix, [StringComparison]::OrdinalIgnoreCase)) {
+                    throw "Arsiv icinde guvenli olmayan yol (ZipSlip) tespit edildi: $($entry.FullName)"
+                }
+            }
+        } finally {
+            $zipArchive.Dispose()
+        }
+
         Expand-Archive -LiteralPath $tempZip -DestinationPath $tempDir -Force -ErrorAction Stop
 
         $sourceDir = Get-ChildItem -LiteralPath $tempDir -Directory -Recurse -ErrorAction SilentlyContinue |

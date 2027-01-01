@@ -146,7 +146,7 @@ function Invoke-KaanDriverManager {
 function Invoke-KaanDriverPnpUtil {
     <# DriverManager yoksa: .cat imzasi ve mevcut donanim HardwareID eslesmesi dogrulanarak pnputil /add-driver <inf> /install. -Apply yoksa yalnizca plan. #>
     param([Parameter(Mandatory = $true)][string]$Path, [switch]$Apply)
-    $infs = @(Get-KaanDriverInfPackage -Path $Path)
+    $infs = @(Get-KaanDriverInfPackage -Path $Path | Where-Object { [string]::Equals($_.Extension, '.inf', [StringComparison]::OrdinalIgnoreCase) })
     if ($infs.Count -eq 0) {
         Write-Host ("  {0} içinde .inf yok. Nasil konulacagi: Get-Help driverguncelle -Full." -f $Path) -ForegroundColor Yellow
         return 0
@@ -178,38 +178,155 @@ function Invoke-KaanDriverPnpUtil {
     }
 
     $verifiedInfs = New-Object System.Collections.Generic.List[System.IO.FileInfo]
+    $resolveInfToken = {
+        param([string]$Val, [hashtable]$Strings)
+        if ([string]::IsNullOrWhiteSpace($Val)) { return '' }
+        $tokenMap = $Strings
+        $v = $Val.Trim().Trim('"')
+        $v = [regex]::Replace($v, '%([^%]+)%', {
+            param($m)
+            $tk = $m.Groups[1].Value
+            if ($tokenMap.ContainsKey($tk)) { return [string]$tokenMap[$tk] }
+            return $m.Value
+        })
+        return $v.Trim().Trim('"')
+    }
     foreach ($inf in $infs) {
-        # 1. Katalog (.cat) imza dogrulamasi
-        $catFiles = @(Get-ChildItem -LiteralPath $inf.DirectoryName -Filter '*.cat' -File -ErrorAction SilentlyContinue)
-        if ($catFiles.Count -eq 0) {
-            Write-Host ("  [Atlandi] {0}: .cat imza dosyasi bulunamadi." -f $inf.Name) -ForegroundColor Yellow
-            continue
-        }
-        $hasValidCat = $false
-        foreach ($cat in $catFiles) {
-            try {
-                $sig = Get-AuthenticodeSignature -LiteralPath $cat.FullName -ErrorAction Stop
-                if ($sig.Status -eq 'Valid') { $hasValidCat = $true; break }
-            } catch { $null = $_ }
-        }
-        if (-not $hasValidCat) {
-            Write-Host ("  [Atlandi] {0}: .cat imzasi gecerli degil (Status != Valid)." -f $inf.Name) -ForegroundColor Yellow
+        $infText = ''
+        try { $infText = [System.IO.File]::ReadAllText($inf.FullName) } catch { $infText = '' }
+        if ([string]::IsNullOrWhiteSpace($infText)) {
+            Write-Host ("  [Atlandi] {0}: INF okunamadi." -f $inf.Name) -ForegroundColor Yellow
             continue
         }
 
-        # 2. Mevcut HardwareID / CompatibleID eslesmesi (fail-closed)
+        # INF bolumlerini yorumlardan temizleyerek ayristir
+        $sections = @{}
+        $curSec = ''
+        foreach ($rawLine in ($infText -split "`r?`n")) {
+            $cleanLine = $rawLine
+            $inQuote = $false
+            for ($ci = 0; $ci -lt $cleanLine.Length; $ci++) {
+                $ch = $cleanLine[$ci]
+                if ($ch -eq '"') { $inQuote = -not $inQuote }
+                elseif ($ch -eq ';' -and -not $inQuote) { $cleanLine = $cleanLine.Substring(0, $ci); break }
+            }
+            $cleanLine = $cleanLine.Trim()
+            if ([string]::IsNullOrWhiteSpace($cleanLine)) { continue }
+            if ($cleanLine -match '^\[([^\]]+)\]$') {
+                $curSec = $Matches[1].Trim().ToLowerInvariant()
+                if (-not $sections.ContainsKey($curSec)) { $sections[$curSec] = New-Object System.Collections.Generic.List[string] }
+                continue
+            }
+            if ($curSec) { $sections[$curSec].Add($cleanLine) }
+        }
+        $stringsMap = @{}
+        if ($sections.ContainsKey('strings')) {
+            foreach ($sl in $sections['strings']) {
+                $eq = $sl.IndexOf('=')
+                if ($eq -gt 0) { $stringsMap[$sl.Substring(0, $eq).Trim().ToLowerInvariant()] = $sl.Substring($eq + 1).Trim().Trim('"') }
+            }
+        }
+        $verMap = @{}
+        if ($sections.ContainsKey('version')) {
+            foreach ($vl in $sections['version']) {
+                $eq = $vl.IndexOf('=')
+                if ($eq -gt 0) { $verMap[$vl.Substring(0, $eq).Trim().ToLowerInvariant()] = $vl.Substring($eq + 1).Trim() }
+            }
+        }
+
+        # 1. INF [Version] CatalogFile bildirimi, dizin siniri ve imza + katalog ozet dogrulamasi
+        $catKeyList = New-Object System.Collections.Generic.List[string]
+        foreach ($bk in @($verMap.Keys | Where-Object { $_ -like 'catalogfile.ntamd64.*' } | Sort-Object Length -Descending)) { $catKeyList.Add([string]$bk) }
+        foreach ($ck in @('catalogfile.ntamd64', 'catalogfile.nt', 'catalogfile')) { if (-not $catKeyList.Contains($ck)) { $catKeyList.Add($ck) } }
+        $declaredCat = ''
+        foreach ($ck in $catKeyList) {
+            if ($verMap.ContainsKey($ck) -and -not [string]::IsNullOrWhiteSpace([string]$verMap[$ck])) {
+                $declaredCat = & $resolveInfToken ([string]$verMap[$ck]) $stringsMap
+                break
+            }
+        }
+        if ([string]::IsNullOrWhiteSpace($declaredCat)) {
+            Write-Host ("  [Atlandi] {0}: INF icinde CatalogFile tanimli degil." -f $inf.Name) -ForegroundColor Yellow
+            continue
+        }
+        $dirFull = [System.IO.Path]::GetFullPath($inf.DirectoryName).TrimEnd('\', '/') + [System.IO.Path]::DirectorySeparatorChar
+        $catFull = if ([System.IO.Path]::IsPathRooted($declaredCat)) { [System.IO.Path]::GetFullPath($declaredCat) } else { [System.IO.Path]::GetFullPath((Join-Path $inf.DirectoryName $declaredCat)) }
+        if (-not $catFull.StartsWith($dirFull, [StringComparison]::OrdinalIgnoreCase)) {
+            Write-Host ("  [Atlandi] {0}: CatalogFile dizin disina cikiyor ({1})." -f $inf.Name, $declaredCat) -ForegroundColor Yellow
+            continue
+        }
+        if (-not (Test-Path -LiteralPath $catFull -PathType Leaf)) {
+            Write-Host ("  [Atlandi] {0}: beyan edilen .cat dosyasi bulunamadi ({1})." -f $inf.Name, $declaredCat) -ForegroundColor Yellow
+            continue
+        }
+        $catValid = $false
+        try {
+            $sig = Get-AuthenticodeSignature -LiteralPath $catFull -ErrorAction Stop
+            $catValid = ($sig.Status -eq 'Valid')
+        } catch { $catValid = $false }
+        if (-not $catValid) {
+            Write-Host ("  [Atlandi] {0}: .cat imzasi gecerli degil (Status != Valid)." -f $inf.Name) -ForegroundColor Yellow
+            continue
+        }
+        if (Get-Command -Name 'Test-FileCatalog' -ErrorAction SilentlyContinue) {
+            $catVerified = $false
+            try {
+                $catRes = Test-FileCatalog -CatalogFilePath $catFull -Path $inf.DirectoryName -Detailed -ErrorAction Stop
+                if ($catRes.Status -eq 'Valid') {
+                    $catVerified = $true
+                } else {
+                    $hasMismatch = ($null -ne $catRes.PSObject.Properties['HashMismatch'] -and $catRes.HashMismatch -and @($catRes.HashMismatch).Count -gt 0)
+                    if (-not $hasMismatch -and $catRes.CatalogItems -and $catRes.PathItems) {
+                        $ck = @($catRes.CatalogItems.Keys | Where-Object { [string]::Equals([System.IO.Path]::GetFileName([string]$_), $inf.Name, [StringComparison]::OrdinalIgnoreCase) }) | Select-Object -First 1
+                        $pk = @($catRes.PathItems.Keys | Where-Object { [string]::Equals([System.IO.Path]::GetFileName([string]$_), $inf.Name, [StringComparison]::OrdinalIgnoreCase) }) | Select-Object -First 1
+                        if ($ck -and $pk -and [string]::Equals([string]$catRes.CatalogItems[$ck], [string]$catRes.PathItems[$pk], [StringComparison]::OrdinalIgnoreCase)) {
+                            $catVerified = $true
+                        }
+                    }
+                }
+            } catch { $catVerified = $false }
+            if (-not $catVerified) {
+                Write-Host ("  [Atlandi] {0}: INF dosyasi .cat katalog ozetiyle eslesmedi." -f $inf.Name) -ForegroundColor Yellow
+                continue
+            }
+        }
+
+        # 2. [Manufacturer] model bolumlerinden gercek HardwareID eslesmesi (fail-closed)
         if ($presentHwIds.Count -eq 0) {
             Write-Host ("  [Atlandi] {0}: donanim kimlikleri alinamadi; guvenlik geregi kurulmadi." -f $inf.Name) -ForegroundColor Yellow
             continue
         }
-        $infText = ''
-        try { $infText = [System.IO.File]::ReadAllText($inf.FullName) } catch { $infText = '' }
-        $matchesHw = $false
-        foreach ($id in $presentHwIds) {
-            if ($id.Length -ge 8 -and $infText.IndexOf($id, [System.StringComparison]::OrdinalIgnoreCase) -ge 0) {
-                $matchesHw = $true
-                break
+        $infHwIds = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
+        if ($sections.ContainsKey('manufacturer')) {
+            $modelSecs = New-Object System.Collections.Generic.List[string]
+            foreach ($ml in $sections['manufacturer']) {
+                $eq = $ml.IndexOf('=')
+                if ($eq -lt 0) { continue }
+                $parts = @($ml.Substring($eq + 1).Split(',') | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+                if ($parts.Count -eq 0) { continue }
+                $baseModel = (& $resolveInfToken $parts[0] $stringsMap).ToLowerInvariant()
+                if (-not $modelSecs.Contains($baseModel)) { $modelSecs.Add($baseModel) }
+                for ($pi = 1; $pi -lt $parts.Count; $pi++) {
+                    $decModel = ($baseModel + '.' + $parts[$pi].Trim().ToLowerInvariant())
+                    if (-not $modelSecs.Contains($decModel)) { $modelSecs.Add($decModel) }
+                }
             }
+            foreach ($ms in $modelSecs) {
+                if (-not $sections.ContainsKey($ms)) { continue }
+                foreach ($dl in $sections[$ms]) {
+                    $eq = $dl.IndexOf('=')
+                    if ($eq -lt 0) { continue }
+                    $vals = $dl.Substring($eq + 1).Split(',')
+                    for ($vi = 1; $vi -lt $vals.Count; $vi++) {
+                        $hid = $vals[$vi].Trim().Trim('"')
+                        if ($hid.Length -ge 4) { [void]$infHwIds.Add($hid) }
+                    }
+                }
+            }
+        }
+        $matchesHw = $false
+        foreach ($hid in $infHwIds) {
+            if ($presentHwIds.Contains($hid)) { $matchesHw = $true; break }
         }
         if (-not $matchesHw) {
             Write-Host ("  [Atlandi] {0}: bu bilgisayardaki takili bir aygitla eslesmedi." -f $inf.Name) -ForegroundColor DarkGray
@@ -365,7 +482,7 @@ function driverguncelle {
     }
 
     $after = @(Get-KaanDriverProblemDevice)
-    $afterIds = @{}
+    $afterIds = [System.Collections.Generic.Dictionary[string, bool]]::new([StringComparer]::OrdinalIgnoreCase)
     foreach ($d in $after) { $afterIds[$d.InstanceId] = $true }
     $fixed = @($before | Where-Object { -not $afterIds.ContainsKey($_.InstanceId) })
 
@@ -519,7 +636,8 @@ function Register-KaanDriverCommand {
             }
             $backupDir = Join-Path $localRoot 'ProfileBackups'
             $null = New-Item -ItemType Directory -Path $backupDir -Force
-            $backupName = '{0}-{1}.ps1' -f ([IO.Path]::GetFileNameWithoutExtension($target)), (Get-Date -Format 'yyyyMMdd-HHmmss')
+            $editionTag = if ($target -match 'WindowsPowerShell') { 'winps51' } else { 'ps7' }
+            $backupName = '{0}-{1}-{2}.ps1' -f ([IO.Path]::GetFileNameWithoutExtension($target)), $editionTag, (Get-Date -Format 'yyyyMMdd-HHmmss-fff')
             [IO.File]::WriteAllBytes((Join-Path $backupDir $backupName), $bytes)
         } else {
             $null = New-Item -ItemType Directory -Path (Split-Path -Parent $target) -Force
