@@ -48,6 +48,22 @@
     $expectedExeHash = "8D412B094BB9C137FF25BA9A794D1122ECC84BB776DEBFF6C249723A13CC31CD"
 
     $arch    = if ([Environment]::Is64BitOperatingSystem) { "x86_64" } else { "x86" }
+    $expectedWinDivertHashes = if ($arch -eq 'x86_64') {
+        @{
+            Exe = "8D412B094BB9C137FF25BA9A794D1122ECC84BB776DEBFF6C249723A13CC31CD"
+            Dll = "6110BFA44667405179C3E15E12AF1B62037E447ED59B054B19042032995E6C7E"
+            Sys = "E69B5BA3F0CD6CFB2983E442636E7F0B342B61B15264B0328317D4559C82CF50"
+            SysName = "WinDivert64.sys"
+        }
+    } else {
+        @{
+            Exe = "66E202C9FCE9E769E2BC791B7FD6F56F21EAB59F607F4ED0724E0C68C430DD1F"
+            Dll = "625FFDD95BFABFF32D0E8A95BEABCD303C01C8BBA73B90402D4E84D6E15DD8E5"
+            Sys = "29CA5CEB59C9C6993A349E82B1FD46078E6F8A302764153AB84FA22E382FCDCA"
+            SysName = "WinDivert32.sys"
+        }
+    }
+    $expectedExeHash = $expectedWinDivertHashes.Exe
     $exePath = Join-Path $InstallDir "goodbyedpi.exe"
 
     # Nothing in the directory is trusted before it is hardened. A verified goodbyedpi.exe in a
@@ -71,17 +87,18 @@
         try { $existingHash = (Get-FileHash -LiteralPath $exePath -Algorithm SHA256).Hash } catch { $existingHash = $null }
 
         if ($existingHash -eq $expectedExeHash) {
-            # BYOVD Korumasi: WinDivert surucusu ve DLL dosyalarinin varligini ve dijital imzasini dogrula
-            $sysFileName = if ($arch -eq 'x86_64') { 'WinDivert64.sys' } else { 'WinDivert32.sys' }
+            # BYOVD Korumasi: WinDivert surucusu ve DLL dosyalarinin varligini, SHA-256 degerini ve dijital imzasini dogrula
+            $sysFileName = $expectedWinDivertHashes.SysName
             $divertSys = Join-Path $InstallDir $sysFileName
             $divertDll = Join-Path $InstallDir "WinDivert.dll"
             $driversValid = $true
             if (-not (Test-Path -LiteralPath $divertSys -PathType Leaf) -or -not (Test-Path -LiteralPath $divertDll -PathType Leaf)) {
                 $driversValid = $false
             } else {
+                $sysHash = try { (Get-FileHash -LiteralPath $divertSys -Algorithm SHA256).Hash } catch { $null }
+                $dllHash = try { (Get-FileHash -LiteralPath $divertDll -Algorithm SHA256).Hash } catch { $null }
                 $sysSig = try { (Get-AuthenticodeSignature -LiteralPath $divertSys -ErrorAction SilentlyContinue).Status } catch { 'Unknown' }
-                $dllSig = try { (Get-AuthenticodeSignature -LiteralPath $divertDll -ErrorAction SilentlyContinue).Status } catch { 'Unknown' }
-                if ($sysSig -ne 'Valid' -or ($dllSig -ne 'Valid' -and $dllSig -ne 'NotSigned')) {
+                if ($sysSig -ne 'Valid' -or $sysHash -ne $expectedWinDivertHashes.Sys -or $dllHash -ne $expectedWinDivertHashes.Dll) {
                     $driversValid = $false
                 }
             }
@@ -199,8 +216,8 @@
             throw "goodbyedpi.exe SHA-256 dogrulamasindan GECEMEDI (beklenen: $expectedExeHash, bulunan: $actualExeHash). Kurulum iptal edildi."
         }
 
-        # BYOVD Korumasi: Arsivden cikarilan WinDivert surucu ve DLL dosyalarinin varligini ve imzasini dogrula
-        $sysFileName = if ($arch -eq 'x86_64') { 'WinDivert64.sys' } else { 'WinDivert32.sys' }
+        # BYOVD Korumasi: Arsivden cikarilan WinDivert surucu ve DLL dosyalarinin varligini, SHA-256 degerini ve imzasini dogrula
+        $sysFileName = $expectedWinDivertHashes.SysName
         $newSys = Join-Path $InstallDir $sysFileName
         $newDll = Join-Path $InstallDir "WinDivert.dll"
         foreach ($drvPath in @($newSys, $newDll)) {
@@ -209,15 +226,16 @@
                 throw "Gerekli WinDivert bileseni bulunamadi: $drvPath. Kurulum iptal edildi."
             }
         }
+        $newSysHash = (Get-FileHash -LiteralPath $newSys -Algorithm SHA256).Hash
+        $newDllHash = (Get-FileHash -LiteralPath $newDll -Algorithm SHA256).Hash
+        if ($newSysHash -ne $expectedWinDivertHashes.Sys -or $newDllHash -ne $expectedWinDivertHashes.Dll) {
+            Remove-Item -LiteralPath $InstallDir -Recurse -Force -ErrorAction SilentlyContinue
+            throw "WinDivert SHA-256 dogrulamasindan GECEMEDI. BYOVD saldirisina karsi kurulum iptal edildi."
+        }
         $newSysSig = try { (Get-AuthenticodeSignature -LiteralPath $newSys -ErrorAction SilentlyContinue).Status } catch { 'Unknown' }
         if ($newSysSig -ne 'Valid') {
             Remove-Item -LiteralPath $InstallDir -Recurse -Force -ErrorAction SilentlyContinue
             throw "$sysFileName dijital imzasi GECERSIZ ($newSysSig). BYOVD saldirisina karsi kurulum iptal edildi."
-        }
-        $newDllSig = try { (Get-AuthenticodeSignature -LiteralPath $newDll -ErrorAction SilentlyContinue).Status } catch { 'Unknown' }
-        if ($newDllSig -ne 'Valid' -and $newDllSig -ne 'NotSigned') {
-            Remove-Item -LiteralPath $InstallDir -Recurse -Force -ErrorAction SilentlyContinue
-            throw "WinDivert.dll dijital imzasi GECERSIZ ($newDllSig). BYOVD saldirisina karsi kurulum iptal edildi."
         }
 
         Write-KaanUiLog -Level "SUCCESS" -Component "GoodbyeDPI" -Message "GoodbyeDPI-Turkey kuruldu: $InstallDir ($arch)"
@@ -571,9 +589,15 @@ function Install-KaanGoodbyeDpi {
 
         # --- 2. Cakisan servisleri temizle (K-09 + Zapret tek motor kurali) ---
         if (Get-Command -Name 'Remove-KaanZapretDpi' -ErrorAction SilentlyContinue) {
-            Remove-KaanZapretDpi -KeepBinaries | Out-Null
+            $zapClean = Remove-KaanZapretDpi -KeepBinaries
+            if ($zapClean -eq $false) {
+                throw "ZapretDPI servisi durdurulamadi/kaldirilamadi; cift WinDivert cakismasi nedeniyle GoodbyeDPI kurulmadi."
+            }
         }
-        Remove-KaanGoodbyeDpi -KeepBinaries | Out-Null
+        $gdpClean = Remove-KaanGoodbyeDpi -KeepBinaries
+        if ($gdpClean -eq $false) {
+            throw "Mevcut GoodbyeDPI servisi durdurulamadi/kaldirilamadi; kurulum iptal edildi."
+        }
         if (Get-Command -Name 'Wait-KaanWinDivertStopped' -ErrorAction SilentlyContinue) {
             Wait-KaanWinDivertStopped -TimeoutSeconds 8 -DeleteDriverService | Out-Null
         }
@@ -581,8 +605,9 @@ function Install-KaanGoodbyeDpi {
         # --- 3. Blacklist dosyasi (istege bagli) ---
         if ($UseBlacklist) {
             $domains = @()
-            if ($sync.configs.goodbyedpi.Blacklist -and $sync.configs.goodbyedpi.Blacklist.domains) {
-                $domains = @($sync.configs.goodbyedpi.Blacklist.domains)
+            $gdCfg = if ($null -ne $sync -and $sync.configs -and $sync.configs.goodbyedpi) { $sync.configs.goodbyedpi } else { $null }
+            if ($gdCfg -and $gdCfg.Blacklist -and $gdCfg.Blacklist.domains) {
+                $domains = @($gdCfg.Blacklist.domains)
             }
             # Without a list --blacklist would point at a missing file and goodbyedpi.exe would
             # exit at start, reported only as "the service did not start"

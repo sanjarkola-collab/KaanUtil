@@ -142,8 +142,8 @@
                     if ($null -eq $sync.Buttons) {
                         $sync.Buttons = [System.Collections.Generic.List[PSObject]]::new()
                     }
+                    $btn.Add_Click($toolbarClickHandler)
                     if ($sync.Buttons -notcontains $btn.Name) {
-                        $btn.Add_Click($toolbarClickHandler)
                         [void]$sync.Buttons.Add($btn.Name)
                     }
                 }
@@ -540,19 +540,21 @@
                     "ToggleButton" {
                         $toggleButton = New-Object Windows.Controls.Primitives.ToggleButton
                         $toggleButton.Name = $entryInfo.Name
-                        $toggleButton.Content = $entryInfo.Content[1]
+                        $toggleContents = @($entryInfo.Content)
+                        $toggleContentOn = if ($toggleContents.Count -ge 1) { [string]$toggleContents[0] } else { "" }
+                        $toggleContentOff = if ($toggleContents.Count -ge 2) { [string]$toggleContents[1] } else { $toggleContentOn }
+                        $toggleButton.Content = $toggleContentOff
                         $toggleButton.ToolTip = Get-WinUtilEntryToolTip -Description $entryInfo.Description -Key $entryInfo.Name
                         $toggleButton.HorizontalAlignment = "Stretch"
                         $toggleButton.Width = [double]::NaN
                         $toggleButton.MinWidth = 180
                         $toggleButton.HorizontalContentAlignment = "Left"
                         $toggleButton.Style = $ToggleButtonStyle
-                        [System.Windows.Automation.AutomationProperties]::SetName($toggleButton, $entryInfo.Content[0])
+                        [System.Windows.Automation.AutomationProperties]::SetName($toggleButton, $toggleContentOn)
 
-                        $toggleContentOn = if (@($entryInfo.Content).Count -ge 1) { @($entryInfo.Content)[0] } else { "" }
                         $toggleButton.Tag = @{
                             contentOn = $toggleContentOn
-                            contentOff = if (@($entryInfo.Content).Count -ge 2) { @($entryInfo.Content)[1] } else { $toggleContentOn }
+                            contentOff = $toggleContentOff
                         }
 
                         $stackPanelContainer.Children.Add($toggleButton) | Out-Null
@@ -571,11 +573,11 @@
                             $sync.Buttons = [System.Collections.Generic.List[PSObject]]::new()
                         }
 
+                        $toggleButton.Add_Click({
+                            [System.Object]$Sender = $args[0]
+                            Invoke-WPFButton $Sender.name
+                        })
                         if ($sync.Buttons -notcontains $toggleButton.Name) {
-                            $toggleButton.Add_Click({
-                                [System.Object]$Sender = $args[0]
-                                Invoke-WPFButton $Sender.name
-                            })
                             $sync.Buttons.Add($toggleButton.Name) | Out-Null
                         }
                     }
@@ -769,11 +771,11 @@
                             $sync.Buttons = [System.Collections.Generic.List[PSObject]]::new()
                         }
 
+                        $button.Add_Click({
+                            [System.Object]$Sender = $args[0]
+                            Invoke-WPFButton $Sender.name
+                        })
                         if ($sync.Buttons -notcontains $button.Name) {
-                            $button.Add_Click({
-                                [System.Object]$Sender = $args[0]
-                                Invoke-WPFButton $Sender.name
-                            })
                             $sync.Buttons.Add($button.Name) | Out-Null
                         }
                     }
@@ -892,6 +894,11 @@
                                 [Windows.Controls.TextBlock]
                             )
                             $fontSizeDescriptor.AddValueChanged($textBlock, $updateLinkMargin)
+                            $cleanupLinkDesc = {
+                                param($s)
+                                try { $fontSizeDescriptor.RemoveValueChanged($s, $updateLinkMargin) } catch { $null = $_ }
+                            }.GetNewClosure()
+                            $textBlock.Add_Unloaded($cleanupLinkDesc)
 
                             $horizontalStackPanel.Children.Add($textBlock) | Out-Null
 
@@ -1104,6 +1111,9 @@
                     $thread.Priority = [System.Threading.ThreadPriority]::BelowNormal
                     try {
                         $prof = Get-KaanSystemProfile
+                        if ($null -eq $prof) {
+                            $sync['KaanSystemProfileWarmupStarted'] = $false
+                        }
                         if ($null -ne $prof -and (Get-Command -Name 'Invoke-WPFUIThread' -ErrorAction SilentlyContinue) -and (Test-WinUtilUIAlive)) {
                             Invoke-WPFUIThread -Async -ScriptBlock {
                                 if (-not (Test-WinUtilUIAlive)) { return }
@@ -1165,6 +1175,7 @@
                             }
                         }
                     } catch {
+                        $sync['KaanSystemProfileWarmupStarted'] = $false
                         $null = $_
                     } finally {
                         $thread.Priority = $prevPriority

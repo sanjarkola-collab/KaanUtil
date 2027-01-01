@@ -60,6 +60,10 @@ function Read-KaanEndpointState {
     # back with an Administrators owner, which would turn a planted file into one the undo trusts.
     # The owner is checked before the content is read.
     $state.Trusted = ((Test-KaanTrustedStateFile -Path $path) -eq $true)
+    if (-not $state.Trusted) {
+        Write-KaanUiLog -Level "WARN" -Component "Hardening" -Message "Endpoint geri alma kaydi guvenilir degil; okunmadi ve yok sayildi: $path"
+        return $state
+    }
     try {
         $stored = Get-Content -LiteralPath $path -Raw -Encoding UTF8 | ConvertFrom-Json -ErrorAction Stop
         foreach ($property in @($stored.Asr.PSObject.Properties)) { $state.Asr[$property.Name] = $property.Value }

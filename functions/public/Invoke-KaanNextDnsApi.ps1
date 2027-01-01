@@ -26,9 +26,16 @@ function Invoke-KaanNextDnsApi {
         [int]$TimeoutSeconds = 15
     )
 
-    if ($Endpoint -cnotmatch '^/[A-Za-z0-9/_\.\-\?=&%:+]+$' -or $Endpoint -match '\.\.') {
+    if ($Endpoint -cnotmatch '^/[A-Za-z0-9/_\.\-\?=&%:+]+$' -or $Endpoint -match '\.\.' -or $Endpoint -match '//' -or $Endpoint -match '(?i)%2e|%2f|%5c') {
         if (Get-Command -Name 'Write-KaanUiLog' -ErrorAction SilentlyContinue) {
             Write-KaanUiLog -Level "WARN" -Component "NextDNS" -Message "Gecersiz NextDNS API uc noktasi reddedildi: '$Endpoint'."
+        }
+        return $null
+    }
+    $unescapedEndpoint = try { [Uri]::UnescapeDataString($Endpoint) } catch { '' }
+    if ([string]::IsNullOrEmpty($unescapedEndpoint) -or $unescapedEndpoint -match '\.\.|\\|//') {
+        if (Get-Command -Name 'Write-KaanUiLog' -ErrorAction SilentlyContinue) {
+            Write-KaanUiLog -Level "WARN" -Component "NextDNS" -Message "Gecersiz NextDNS API uc noktasi reddedildi (kodlanmis gecis): '$Endpoint'."
         }
         return $null
     }
@@ -282,13 +289,14 @@ function Get-KaanNextDnsProfileSummary {
         return [pscustomobject]@{ Mode = 'DryRun'; ProfileId = $ProfileId }
     }
 
+    $escapedFrom = [Uri]::EscapeDataString($From)
     $profRes   = Invoke-KaanNextDnsApi -Endpoint "/profiles/$ProfileId" -ApiKey $ApiKey
     if ($null -eq $profRes) { return $null }
 
     $profData  = if ($null -ne $profRes.PSObject.Properties['data']) { $profRes.data } else { $profRes }
-    $statusRes = Invoke-KaanNextDnsApi -Endpoint "/profiles/$ProfileId/analytics/status?from=$From" -ApiKey $ApiKey
-    $protoRes  = Invoke-KaanNextDnsApi -Endpoint "/profiles/$ProfileId/analytics/protocols?from=$From" -ApiKey $ApiKey
-    $devRes    = Invoke-KaanNextDnsApi -Endpoint "/profiles/$ProfileId/analytics/devices?from=$From" -ApiKey $ApiKey
+    $statusRes = Invoke-KaanNextDnsApi -Endpoint "/profiles/$ProfileId/analytics/status?from=$escapedFrom" -ApiKey $ApiKey
+    $protoRes  = Invoke-KaanNextDnsApi -Endpoint "/profiles/$ProfileId/analytics/protocols?from=$escapedFrom" -ApiKey $ApiKey
+    $devRes    = Invoke-KaanNextDnsApi -Endpoint "/profiles/$ProfileId/analytics/devices?from=$escapedFrom" -ApiKey $ApiKey
 
     $totalQueries = 0L
     $blockedQueries = 0L
@@ -596,13 +604,24 @@ function Set-KaanNextDnsCliConfig {
 
     $isOffline = ($null -ne $syncRef -and ($syncRef -is [System.Collections.IDictionary]) -and $syncRef['Offline'] -eq $true)
     if ([string]::IsNullOrWhiteSpace($cliPath) -and -not $isOffline) {
-        $wingetCmd = Get-Command -Name 'winget' -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
-        if ($null -ne $wingetCmd) {
+        $wingetExe = if (Get-Command -Name 'Get-KaanTrustedWingetPath' -ErrorAction SilentlyContinue) {
+            Get-KaanTrustedWingetPath
+        } else {
+            $wc = Get-Command -Name 'winget.exe', 'winget' -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+            if ($wc) { $wc.Source } else { $null }
+        }
+        if (-not [string]::IsNullOrWhiteSpace($wingetExe)) {
             if (Get-Command -Name 'Write-KaanUiLog' -ErrorAction SilentlyContinue) {
                 Write-KaanUiLog -Level "INFO" -Component "NextDNS" -Message "NextDNS CLI bulunamadi; WinGet ile otomatik kuruluyor (NextDNS.NextDNS.CLI)..."
             }
             try {
-                $null = & $wingetCmd.Source install --id NextDNS.NextDNS.CLI -e --silent --accept-source-agreements --accept-package-agreements 2>&1
+                $global:LASTEXITCODE = 0
+                $null = & $wingetExe install --id NextDNS.NextDNS.CLI -e --silent --accept-source-agreements --accept-package-agreements 2>&1
+                if ($LASTEXITCODE -ne 0) {
+                    if (Get-Command -Name 'Write-KaanUiLog' -ErrorAction SilentlyContinue) {
+                        Write-KaanUiLog -Level "WARN" -Component "NextDNS" -Message "WinGet NextDNS CLI kurulumu cikis kodu $LASTEXITCODE ile bitti."
+                    }
+                }
                 $cliPath = & $findNextDnsCli
             } catch {
                 if (Get-Command -Name 'Write-KaanUiLog' -ErrorAction SilentlyContinue) {
@@ -619,12 +638,21 @@ function Set-KaanNextDnsCliConfig {
         return $false
     }
 
+    $global:LASTEXITCODE = 0
     $null = & $cliPath @($cliArgs.ToArray()) 2>&1
     $cliExit = $LASTEXITCODE
     if ($cliExit -eq 0) {
         $statusText = (& $cliPath status 2>&1 | Out-String).Trim()
         if ($statusText -notmatch '(?i)running') {
+            $global:LASTEXITCODE = 0
             $null = & $cliPath activate 2>&1
+            $activateExit = $LASTEXITCODE
+            if ($activateExit -ne 0) {
+                $cliExit = $activateExit
+                if (Get-Command -Name 'Write-KaanUiLog' -ErrorAction SilentlyContinue) {
+                    Write-KaanUiLog -Level "ERROR" -Component "NextDNS" -Message "NextDNS CLI activate basarisiz (cikis kodu: $activateExit)."
+                }
+            }
         }
     }
     if (Get-Command -Name 'Write-KaanUiLog' -ErrorAction SilentlyContinue) {

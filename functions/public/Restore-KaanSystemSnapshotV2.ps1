@@ -312,8 +312,13 @@
 
         # Nagle arayuz ayarlari
         if ($state.RegistryKeys.NagleInterfaces) {
-            foreach ($iface in $state.RegistryKeys.NagleInterfaces) {
-                $ifPath = "HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters\Interfaces\$($iface.InterfaceGuid)"
+            foreach ($iface in @($state.RegistryKeys.NagleInterfaces)) {
+                $parsedIfGuid = [guid]::Empty
+                if ($null -eq $iface -or [string]::IsNullOrWhiteSpace([string]$iface.InterfaceGuid) -or -not [guid]::TryParse([string]$iface.InterfaceGuid, [ref]$parsedIfGuid) -or $parsedIfGuid -eq [guid]::Empty) {
+                    continue
+                }
+                $ifGuidNorm = $parsedIfGuid.ToString('B').ToUpperInvariant()
+                $ifPath = "HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters\Interfaces\$ifGuidNorm"
                 if ($null -ne $iface.TcpAckFrequency) {
                     $current = Read-KaanRegValueLocal -Path $ifPath -Name 'TcpAckFrequency'
                     if (-not (Test-KaanRegValueMatch -Current $current -Snapshot $iface.TcpAckFrequency)) {
@@ -363,8 +368,8 @@
                         $changesApplied++
                         Write-KaanUiLog -Level "SUCCESS" -Component "SnapshotRestoreV2" -Message "BCD '$($entry.Value)' silindi (snapshot'ta yoktu)."
                     } else {
-                        # Element not found = zaten yok, hata degil
-                        if (($bcdOutput | Out-String) -match 'not found|element') {
+                        # Element not found = zaten yok, hata degil (EN/TR)
+                        if ([regex]::IsMatch(($bcdOutput | Out-String), 'not found|element|bulunamad|eleman', 'IgnoreCase, CultureInvariant')) {
                             $changesSkipped++
                             Write-KaanUiLog -Level "INFO" -Component "SnapshotRestoreV2" -Message "BCD '$($entry.Value)' zaten mevcut degil."
                         } else {
@@ -372,11 +377,11 @@
                             Write-KaanUiLog -Level "ERROR" -Component "SnapshotRestoreV2" -Message "BCD '$($entry.Value)' silinemedi (cikis $bcdCode): $(($bcdOutput | Out-String).Trim())"
                         }
                     }
-                } elseif ($entry.Snap -match 'yes') {
+                } elseif ([regex]::IsMatch([string]$entry.Snap, '\b(yes|evet)\b', 'IgnoreCase, CultureInvariant')) {
                     $bcdOutput = & $bcdExe /set $entry.Value yes 2>&1
                     if ($LASTEXITCODE -eq 0) { $changesApplied++ } else { $changesFailed++ }
                     Write-KaanUiLog -Level $(if($LASTEXITCODE -eq 0){"SUCCESS"}else{"ERROR"}) -Component "SnapshotRestoreV2" -Message "BCD '$($entry.Value)' = yes"
-                } elseif ($entry.Snap -match 'no') {
+                } elseif ([regex]::IsMatch([string]$entry.Snap, '\b(no|hay[i\u0131]r)\b', 'IgnoreCase, CultureInvariant')) {
                     $bcdOutput = & $bcdExe /set $entry.Value no 2>&1
                     if ($LASTEXITCODE -eq 0) { $changesApplied++ } else { $changesFailed++ }
                     Write-KaanUiLog -Level $(if($LASTEXITCODE -eq 0){"SUCCESS"}else{"ERROR"}) -Component "SnapshotRestoreV2" -Message "BCD '$($entry.Value)' = no"
@@ -493,9 +498,9 @@
         Write-KaanUiLog -Level "INFO" -Component "SnapshotRestoreV2" -Message "QoS politikalari geri yukleniyor..."
 
         # Once mevcut KaanQoS-* politikalarini temizle
-        try {
-            foreach ($livePolicy in @(Get-NetQosPolicy -ErrorAction SilentlyContinue | Where-Object { $_.Name -like 'KaanQoS-*' })) {
-                Remove-NetQosPolicy -Name $livePolicy.Name -Confirm:$false -ErrorAction SilentlyContinue
+        foreach ($livePolicy in @(Get-NetQosPolicy -ErrorAction SilentlyContinue | Where-Object { $_.Name -like 'KaanQoS-*' })) {
+            try {
+                Remove-NetQosPolicy -Name $livePolicy.Name -Confirm:$false -ErrorAction Stop
                 # One the snapshot does not list was created after it; its removal is the change
                 if ($snapshotQosNames -notcontains [string]$livePolicy.Name) {
                     if (Get-NetQosPolicy -Name $livePolicy.Name -ErrorAction SilentlyContinue) {
@@ -506,9 +511,10 @@
                         Write-KaanUiLog -Level "SUCCESS" -Component "SnapshotRestoreV2" -Message "QoS politikasi kaldirildi (snapshot'ta yoktu): $($livePolicy.Name)"
                     }
                 }
+            } catch {
+                $changesFailed++
+                Write-KaanUiLog -Level "ERROR" -Component "SnapshotRestoreV2" -Message "KaanQoS ilkesi kaldirilamadi ($($livePolicy.Name)): $($_.Exception.Message)"
             }
-        } catch {
-            Write-KaanUiLog -Level "WARN" -Component "SnapshotRestoreV2" -Message "Mevcut KaanQoS ilkeleri kaldirilamadi; kayitli ilkeler eskilerin ustune yazilacak: $($_.Exception.Message)"
         }
 
         foreach ($pol in $state.QosPolicies) {

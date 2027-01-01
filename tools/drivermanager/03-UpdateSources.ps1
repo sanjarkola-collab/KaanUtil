@@ -546,13 +546,19 @@ function Test-DMPackageSignature {
                         $hasUncatalogedCode = $false
                         if (-not $hasMismatch -and $catRes.CatalogItems -and $catRes.PathItems) {
                             $codeExtRx = [regex]::new('\.(sys|dll|exe|drv|ocx|cpl|scr|cat|msi|ps1|bat|cmd|vbs)$', ([System.Text.RegularExpressions.RegexOptions]::IgnoreCase -bor [System.Text.RegularExpressions.RegexOptions]::CultureInvariant))
-                            $catKeySet = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
+                            $catNormMap = [System.Collections.Generic.Dictionary[string, string]]::new([System.StringComparer]::OrdinalIgnoreCase)
                             foreach ($ckItem in $catRes.CatalogItems.Keys) {
-                                [void]$catKeySet.Add(([string]$ckItem).Replace('/', '\').TrimStart('\'))
+                                $ckNorm = ([string]$ckItem).Replace('/', '\').TrimStart('\')
+                                $catNormMap[$ckNorm] = [string]$catRes.CatalogItems[$ckItem]
                             }
                             foreach ($pkItem in $catRes.PathItems.Keys) {
                                 $pkNorm = ([string]$pkItem).Replace('/', '\').TrimStart('\')
-                                if (-not $catKeySet.Contains($pkNorm) -and $codeExtRx.IsMatch($pkNorm)) {
+                                if ($catNormMap.ContainsKey($pkNorm)) {
+                                    if (-not [string]::Equals($catNormMap[$pkNorm], [string]$catRes.PathItems[$pkItem], [StringComparison]::OrdinalIgnoreCase)) {
+                                        $hasMismatch = $true
+                                        break
+                                    }
+                                } elseif ($codeExtRx.IsMatch($pkNorm)) {
                                     $hasUncatalogedCode = $true
                                     break
                                 }

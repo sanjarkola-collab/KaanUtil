@@ -434,4 +434,60 @@ CatalogFile.NTAMD64.10.0...22000=win11.cat
         $fluentText | Should -Match "Start-WinUtilJob -Name 'AtlasOS Profil Önizleme \(DryRun\)'"
         $fluentText | Should -Match '-ConfirmDisableVbs:\$true'
     }
+
+    It "Wave 8: enforces real CatalogInformation hash matching, exact PolicyLedger backup regex, WinPS 5.1 JSON array unwrapping, NextDNS encoded traversal block, Turkish bcdedit parsing, multi-owner backup expansion, worker private cache, and x:Name dedup" {
+        # 1. Real CatalogInformation hash-mismatch check (no reliance solely on nonexistent HashMismatch property)
+        $drvText = [IO.File]::ReadAllText((Join-Path $script:repoRoot 'scripts\driverguncelle.ps1'), [Text.Encoding]::UTF8)
+        $drvText | Should -Match 'catNormMap\.ContainsKey\(\$pkNorm\)'
+        $drvText | Should -Match 'ToLowerInvariant\(\)'
+        $dm03Text = [IO.File]::ReadAllText((Join-Path $script:repoRoot 'tools\drivermanager\03-UpdateSources.ps1'), [Text.Encoding]::UTF8)
+        $dm03Text | Should -Match 'catNormMap\.ContainsKey\(\$pkNorm\)'
+        $dm03Text | Should -Match '\$hasMismatch = \$true'
+
+        # 2. Invoke-KaanPolicyLedger prevents Policy_Foo vs Policy_Foo_Bar prefix collision & retires backup on total write failure
+        $plText = [IO.File]::ReadAllText((Join-Path $script:repoRoot 'functions\private\Invoke-KaanPolicyLedger.ps1'), [Text.Encoding]::UTF8)
+        $plText | Should -Match '\^Policy_'' \+ \[regex\]::Escape\(\$BundleName\) \+ ''_\\d\{8\}_\\d\{6\}\(\?:_\\d\{3\}\)\?\\\.json\$'
+        $plText | Should -Match '\$createdNewBackup -and \$failed -eq \$Values\.Count'
+        $fooRx = '^Policy_' + [regex]::Escape('Foo') + '_\d{8}_\d{6}(?:_\d{3})?\.json$'
+        ('Policy_Foo_Bar_20270101_120000_001.json' -match $fooRx) | Should -BeFalse
+        ('Policy_Foo_20270101_120000_001.json' -match $fooRx) | Should -BeTrue
+
+        # 3. Invoke-KaanWindowsPolish wraps ConvertFrom-Json arrays and returns composite success
+        $wpText = [IO.File]::ReadAllText((Join-Path $script:repoRoot 'functions\public\Invoke-KaanWindowsPolish.ps1'), [Text.Encoding]::UTF8)
+        $wpText | Should -Match '\$savedTasks = @\(\$parsedTasks\)'
+        $wpText | Should -Match 'return \(\[bool\]\$applied -and \$tasksOk -and \$hubOk\)'
+
+        # 4. Invoke-KaanNextDnsApi blocks encoded traversal (%2e%2e, %2f, %5c, //)
+        . (Join-Path $script:repoRoot 'functions\public\Invoke-KaanNextDnsApi.ps1')
+        $ndApiKey = 'dummy-key-for-traversal-check'
+        Mock Invoke-RestMethod { throw 'Should not reach network on traversal' }
+        (Invoke-KaanNextDnsApi -Endpoint '/profiles/%2e%2e/secret' -ApiKey $ndApiKey) | Should -BeNullOrEmpty
+        (Invoke-KaanNextDnsApi -Endpoint '/profiles/abc%2f..%2fdef' -ApiKey $ndApiKey) | Should -BeNullOrEmpty
+        (Invoke-KaanNextDnsApi -Endpoint '/profiles//abc' -ApiKey $ndApiKey) | Should -BeNullOrEmpty
+        Should -Invoke Invoke-RestMethod -Times 0 -Exactly
+
+        # 5. Restore-KaanSystemSnapshotV2 handles Turkish bcdedit output & validates NagleInterfaces GUIDs
+        $rsText = [IO.File]::ReadAllText((Join-Path $script:repoRoot 'functions\public\Restore-KaanSystemSnapshotV2.ps1'), [Text.Encoding]::UTF8)
+        $rsText | Should -Match 'not found\|element\|bulunamad\|eleman'
+        $rsText | Should -Match '\\b\(yes\|evet\)\\b'
+        $rsText | Should -Match '\[guid\]::TryParse'
+
+        # 6. Save-KaanTweakBackup expands multi-owner keys and infers OriginalKind from CLR type
+        $sbText = [IO.File]::ReadAllText((Join-Path $script:repoRoot 'functions\private\Save-KaanTweakBackup.ps1'), [Text.Encoding]::UTF8)
+        $sbText | Should -Match '\$expandedKeys\.Add\(\$ek\)'
+        $sbText | Should -Match 'if \(\$extOrigVal -is \[string\[\]\]\) \{ ''MultiString'' \}'
+        $sbText | Should -Match '\$cand\.LastWriteTimeUtc -gt \$latest\.LastWriteTimeUtc'
+
+        # 7. worker.js guards ACCESS_KEY against quote/newline injection and sets private Cache-Control
+        $wkText = [IO.File]::ReadAllText((Join-Path $script:repoRoot 'tools\distribution\worker.js'), [Text.Encoding]::UTF8)
+        $wkText | Should -Match 'if \(/\[\\r\\n''\]/\.test\(env\.ACCESS_KEY\)\)'
+        $wkText | Should -Match 'private, max-age=\$\{CACHE_SECONDS\}'
+        $wkText | Should -Match 'public, max-age=\$\{CACHE_SECONDS\}'
+
+        # 8. Build-KaanXaml checks both @Name and @x:Name and cleans up tmpPath in finally
+        $bxText = [IO.File]::ReadAllText((Join-Path $script:repoRoot 'tools\Build-KaanXaml.ps1'), [Text.Encoding]::UTF8)
+        $bxText | Should -Match '@Name or @x:Name'
+        $bxText | Should -Match 'XmlNamespaceManager'
+        $bxText | Should -Match 'finally\s*\{\s*if \(\[IO\.File\]::Exists\(\$tmpPath\)\)'
+    }
 }

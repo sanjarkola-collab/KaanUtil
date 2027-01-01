@@ -427,11 +427,10 @@ function Invoke-WPFButtonAction {
                 $seenTargets = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
                 $hasResolver = $null -ne (Get-Command -Name 'Resolve-KaanTweakId' -ErrorAction SilentlyContinue)
                 foreach ($rawKey in $allRawKeys) {
-                    $resolved = if ($hasResolver) { Resolve-KaanTweakId -TweakId $rawKey } else { $null }
-                    $targets = if ($null -ne $resolved -and $resolved.PSObject.Properties['Key'] -and -not [string]::IsNullOrWhiteSpace([string]$resolved.Key)) {
-                        @([string]$resolved.Key)
-                    } else {
-                        @($rawKey)
+                    $resolved = if ($hasResolver) { @(Resolve-KaanTweakId -TweakId $rawKey) } else { @() }
+                    $targets = @($resolved | Where-Object { $null -ne $_ -and $null -ne $_.PSObject.Properties['Key'] -and -not [string]::IsNullOrWhiteSpace([string]$_.Key) } | ForEach-Object { [string]$_.Key })
+                    if ($targets.Count -eq 0) {
+                        $targets = @($rawKey)
                     }
                     foreach ($targetKey in $targets) {
                         if (-not [string]::IsNullOrWhiteSpace($targetKey) -and $seenTargets.Add($targetKey)) {

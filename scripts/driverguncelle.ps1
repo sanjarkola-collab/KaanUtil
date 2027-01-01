@@ -90,6 +90,7 @@ function Test-KaanDriverNetwork {
     $hosts = if ($PSBoundParameters.ContainsKey('HostName')) { @($HostName) } else { @('www.catalog.update.microsoft.com', '1.1.1.1') }
     foreach ($targetHost in $hosts) {
         $client = New-Object System.Net.Sockets.TcpClient
+        $attempt = $null
         try {
             $attempt = $client.BeginConnect($targetHost, $Port, $null, $null)
             if ($attempt.AsyncWaitHandle.WaitOne($TimeoutMs) -and $client.Connected) {
@@ -99,6 +100,9 @@ function Test-KaanDriverNetwork {
         } catch {
             $null = $_
         } finally {
+            if ($null -ne $attempt -and $null -ne $attempt.AsyncWaitHandle) {
+                try { $attempt.AsyncWaitHandle.Close() } catch { $null = $_ }
+            }
             $client.Close()
         }
     }
@@ -137,10 +141,21 @@ function Invoke-KaanDriverManager {
     # Aynı konsol, yönlendirme yok: DriverManager'ın onay soruları doğrudan kullanıcıya gelir.
     # Windows PowerShell 5.1 Start-Process argümanları tırnaklamadan birleştirir; boşluklu yollar tırnaklanır.
     $quoted = foreach ($argument in @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $Path) + @($Arguments)) {
-        if ($argument -match '\s') { '"{0}"' -f $argument } else { $argument }
+        if ($argument -match '\s') {
+            $escArg = $argument
+            if ($escArg.EndsWith('\')) { $escArg += '\' }
+            '"{0}"' -f $escArg
+        } else {
+            $argument
+        }
     }
-    $process = Start-Process -FilePath $windowsPowerShell -ArgumentList $quoted -NoNewWindow -Wait -PassThru
-    return $process.ExitCode
+    $process = $null
+    try {
+        $process = Start-Process -FilePath $windowsPowerShell -ArgumentList $quoted -NoNewWindow -Wait -PassThru
+        return $process.ExitCode
+    } finally {
+        if ($null -ne $process) { $process.Dispose() }
+    }
 }
 
 function Invoke-KaanDriverPnpUtil {
@@ -185,7 +200,7 @@ function Invoke-KaanDriverPnpUtil {
         $v = $Val.Trim().Trim('"')
         $v = [regex]::Replace($v, '%([^%]+)%', {
             param($m)
-            $tk = $m.Groups[1].Value
+            $tk = $m.Groups[1].Value.ToLowerInvariant()
             if ($tokenMap.ContainsKey($tk)) { return [string]$tokenMap[$tk] }
             return $m.Value
         })
@@ -276,11 +291,32 @@ function Invoke-KaanDriverPnpUtil {
                     $catVerified = $true
                 } else {
                     $hasMismatch = ($null -ne $catRes.PSObject.Properties['HashMismatch'] -and $catRes.HashMismatch -and @($catRes.HashMismatch).Count -gt 0)
+                    $hasUncatalogedCode = $false
                     if (-not $hasMismatch -and $catRes.CatalogItems -and $catRes.PathItems) {
-                        $ck = @($catRes.CatalogItems.Keys | Where-Object { [string]::Equals([System.IO.Path]::GetFileName([string]$_), $inf.Name, [StringComparison]::OrdinalIgnoreCase) }) | Select-Object -First 1
-                        $pk = @($catRes.PathItems.Keys | Where-Object { [string]::Equals([System.IO.Path]::GetFileName([string]$_), $inf.Name, [StringComparison]::OrdinalIgnoreCase) }) | Select-Object -First 1
-                        if ($ck -and $pk -and [string]::Equals([string]$catRes.CatalogItems[$ck], [string]$catRes.PathItems[$pk], [StringComparison]::OrdinalIgnoreCase)) {
-                            $catVerified = $true
+                        $catNormMap = [System.Collections.Generic.Dictionary[string, string]]::new([System.StringComparer]::OrdinalIgnoreCase)
+                        foreach ($ckItem in $catRes.CatalogItems.Keys) {
+                            $ckNorm = ([string]$ckItem).Replace('/', '\').TrimStart('\')
+                            $catNormMap[$ckNorm] = [string]$catRes.CatalogItems[$ckItem]
+                        }
+                        $codeExtRx = [regex]::new('\.(sys|dll|exe|drv|ocx|cpl|scr|cat|msi|ps1|bat|cmd|vbs)$', ([System.Text.RegularExpressions.RegexOptions]::IgnoreCase -bor [System.Text.RegularExpressions.RegexOptions]::CultureInvariant))
+                        foreach ($pkItem in $catRes.PathItems.Keys) {
+                            $pkNorm = ([string]$pkItem).Replace('/', '\').TrimStart('\')
+                            if ($catNormMap.ContainsKey($pkNorm)) {
+                                if (-not [string]::Equals($catNormMap[$pkNorm], [string]$catRes.PathItems[$pkItem], [StringComparison]::OrdinalIgnoreCase)) {
+                                    $hasMismatch = $true
+                                    break
+                                }
+                            } elseif ($codeExtRx.IsMatch($pkNorm)) {
+                                $hasUncatalogedCode = $true
+                                break
+                            }
+                        }
+                        if (-not $hasMismatch -and -not $hasUncatalogedCode) {
+                            $ck = @($catRes.CatalogItems.Keys | Where-Object { [string]::Equals([System.IO.Path]::GetFileName([string]$_), $inf.Name, [StringComparison]::OrdinalIgnoreCase) }) | Select-Object -First 1
+                            $pk = @($catRes.PathItems.Keys | Where-Object { [string]::Equals([System.IO.Path]::GetFileName([string]$_), $inf.Name, [StringComparison]::OrdinalIgnoreCase) }) | Select-Object -First 1
+                            if ($ck -and $pk -and [string]::Equals([string]$catRes.CatalogItems[$ck], [string]$catRes.PathItems[$pk], [StringComparison]::OrdinalIgnoreCase)) {
+                                $catVerified = $true
+                            }
                         }
                     }
                 }

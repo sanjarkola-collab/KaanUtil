@@ -11,7 +11,7 @@
     [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseOutputTypeCorrectly', '', Justification = 'Return type includes dynamic/nullable/composite PowerShell values.')]
     param(
         [ValidateSet("NextDNS", "Cloudflare", "Quad9", "AdGuard")][string]$Provider = "NextDNS",
-        [AllowEmptyString()][ValidatePattern('(?-i)^(?:|[A-Za-z0-9_-]{1,64})$')][string]$ProfileId = $env:KAANUTIL_NEXTDNS_PROFILE_ID,
+        [AllowEmptyString()][string]$ProfileId = $env:KAANUTIL_NEXTDNS_PROFILE_ID,
         [AllowEmptyString()][string]$DeviceName = $env:KAANUTIL_NEXTDNS_DEVICE_NAME,
         [ValidateSet(2, 3)][int]$DoHPolicy = 2,
         [bool]$AllowFallbackToUdp = $true,

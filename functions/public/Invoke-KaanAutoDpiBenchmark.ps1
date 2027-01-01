@@ -253,6 +253,15 @@
     # Snapshot prior DPI service states (GoodbyeDPI + Zapret)
     $serviceName = "GoodbyeDPI_KaanSuite"
     $zapretServiceName = "ZapretDPI_KaanSuite"
+    $syncRef = if (Test-Path -LiteralPath 'variable:sync' -ErrorAction SilentlyContinue) { $sync } else { $null }
+    if ($null -ne $syncRef -and $syncRef.configs) {
+        if ($syncRef.configs.goodbyedpi -and $syncRef.configs.goodbyedpi.Service -and $syncRef.configs.goodbyedpi.Service.name) {
+            $serviceName = [string]$syncRef.configs.goodbyedpi.Service.name
+        }
+        if ($syncRef.configs.zapret -and $syncRef.configs.zapret.Service -and $syncRef.configs.zapret.Service.name) {
+            $zapretServiceName = [string]$syncRef.configs.zapret.Service.name
+        }
+    }
     $priorSvc = Get-Service -Name $serviceName -ErrorAction SilentlyContinue
     $priorWasRunning = ($null -ne $priorSvc -and $priorSvc.Status -eq 'Running')
     $priorZapSvc = Get-Service -Name $zapretServiceName -ErrorAction SilentlyContinue
@@ -379,6 +388,7 @@
                         Write-KaanUiLog -Level "DEBUG" -Component "AutoDpiBenchmark" -Message "Benchmark sureci durdurulamadi: $($_.Exception.Message)"
                     }
                 }
+                if ($null -ne $proc) { try { $proc.Dispose() } catch { $null = $_ } }
                 if ($hasWaitHelper) {
                     Wait-KaanWinDivertStopped -TimeoutSeconds 8 | Out-Null
                 } else {

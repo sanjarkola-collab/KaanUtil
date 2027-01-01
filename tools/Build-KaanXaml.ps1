@@ -37,9 +37,11 @@ try {
     throw "Birlesik XAML ayristirilamadi: $($_.Exception.Message)"
 }
 
-# Verify Name uniqueness in root Window scope
+# Verify Name and x:Name uniqueness in root Window scope
+$nsMgr = New-Object System.Xml.XmlNamespaceManager($xmlDoc.NameTable)
+$nsMgr.AddNamespace('x', 'http://schemas.microsoft.com/winfx/2006/xaml')
 $seen = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
-foreach ($node in $xmlDoc.SelectNodes("//*[@Name]")) {
+foreach ($node in $xmlDoc.SelectNodes('//*[@Name or @x:Name]', $nsMgr)) {
     # Skip nodes inside ControlTemplate/DataTemplate
     $p = $node.ParentNode
     $inTemplate = $false
@@ -49,8 +51,9 @@ foreach ($node in $xmlDoc.SelectNodes("//*[@Name]")) {
     }
     if ($inTemplate) { continue }
     $nm = $node.GetAttribute('Name')
+    if ([string]::IsNullOrWhiteSpace($nm)) { $nm = $node.GetAttribute('Name', 'http://schemas.microsoft.com/winfx/2006/xaml') }
     if (-not [string]::IsNullOrWhiteSpace($nm) -and -not $seen.Add($nm)) {
-        throw "XAML icinde tekrarlanan Name: $nm"
+        throw "XAML icinde tekrarlanan Name/x:Name: $nm"
     }
 }
 
@@ -70,11 +73,17 @@ if ([IO.File]::Exists($OutputPath)) {
 }
 if (-not $existingMatches) {
     $tmpPath = "$OutputPath.tmp"
-    [IO.File]::WriteAllText($tmpPath, $assembled, $utf8NoBom)
-    if ([IO.File]::Exists($OutputPath)) {
-        [IO.File]::Replace($tmpPath, $OutputPath, [NullString]::Value)
-    } else {
-        [IO.File]::Move($tmpPath, $OutputPath)
+    try {
+        [IO.File]::WriteAllText($tmpPath, $assembled, $utf8NoBom)
+        if ([IO.File]::Exists($OutputPath)) {
+            [IO.File]::Replace($tmpPath, $OutputPath, [NullString]::Value)
+        } else {
+            [IO.File]::Move($tmpPath, $OutputPath)
+        }
+    } finally {
+        if ([IO.File]::Exists($tmpPath)) {
+            try { [IO.File]::Delete($tmpPath) } catch { $null = $_ }
+        }
     }
 }
 
