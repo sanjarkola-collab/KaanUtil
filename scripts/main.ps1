@@ -458,7 +458,7 @@ $uiHandle = $uiShell.BeginInvoke()
 if (-not $sync.Offline) {
     $probeState = [System.Management.Automation.Runspaces.InitialSessionState]::CreateDefault()
     $probeState.Variables.Add([System.Management.Automation.Runspaces.SessionStateVariableEntry]::new("sync", $sync, $null))
-    foreach ($fnName in @('Test-KaanInternetConnection', 'Write-WinUtilLog', 'Invoke-WPFUIThread', 'Test-WinUtilUIAlive', 'Get-WinUtilUIDispatchFallbackBridge')) {
+    foreach ($fnName in @('Test-KaanInternetConnection', 'Write-WinUtilLog', 'Invoke-WPFUIThread', 'Test-WinUtilUIAlive', 'Get-WinUtilUIDispatchFallbackBridge', 'Test-WinUtilDispatcherShutdownException')) {
         $fnInfo = Get-Item -LiteralPath "Function:\$fnName" -ErrorAction SilentlyContinue
         if ($null -ne $fnInfo) {
             $probeState.Commands.Add([System.Management.Automation.Runspaces.SessionStateFunctionEntry]::new($fnInfo.Name, $fnInfo.Definition))
@@ -473,6 +473,7 @@ if (-not $sync.Offline) {
     $probeShell.Runspace = $probeRunspace
     [void]$probeShell.AddScript({
         [System.Threading.Thread]::CurrentThread.CurrentCulture = [System.Globalization.CultureInfo]::InvariantCulture
+        [System.Threading.Thread]::CurrentThread.CurrentUICulture = [System.Globalization.CultureInfo]::InvariantCulture
         $isConnected = Test-KaanInternetConnection -TimeoutMilliseconds 3000
         if (-not $isConnected) {
             $sync.Offline = $true

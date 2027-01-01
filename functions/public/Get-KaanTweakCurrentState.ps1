@@ -213,10 +213,12 @@
                     try {
                         $cbsKey = [Microsoft.Win32.Registry]::LocalMachine.OpenSubKey('SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\Notifications\OptionalFeatures\Recall', $false)
                         if ($null -ne $cbsKey) {
-                            $cbsRecallChecked = $true
                             $selVal = $cbsKey.GetValue('Selection', $null)
-                            if ($null -ne $selVal -and [int]$selVal -eq 1) {
-                                return 'NotApplied'
+                            if ($null -ne $selVal) {
+                                $cbsRecallChecked = $true
+                                if ([int]$selVal -eq 1) {
+                                    return 'NotApplied'
+                                }
                             }
                         }
                     } catch {

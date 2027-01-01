@@ -70,7 +70,7 @@ function Test-KaanAtlasPrerequisites {
         $OsBuild
     } else {
         $cv = Get-ItemProperty -LiteralPath 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion' -ErrorAction SilentlyContinue
-        if ($cv -and $cv.CurrentBuildNumber) { [int]$cv.CurrentBuildNumber } else { [Environment]::OSVersion.Version.Build }
+        if ($cv -and $cv.PSObject.Properties['CurrentBuildNumber'] -and $cv.CurrentBuildNumber) { [int]$cv.CurrentBuildNumber } else { [Environment]::OSVersion.Version.Build }
     }
     $buildSupported = ($build -ge 26200)
 
@@ -241,13 +241,23 @@ function Invoke-KaanAtlasManager {
     # Zorunlu yedekleme kapisi
     $rpOk = $false
     $snapOk = $false
-    if (Get-Command -Name 'Invoke-KaanRestorePoint' -ErrorAction SilentlyContinue) {
-        $rpRes = Invoke-KaanRestorePoint -Description 'KaanUtil_PreAtlasOS_Full' -DryRun:$false
-        $rpOk = ($rpRes -eq $true) -or ($null -ne $rpRes -and $null -ne $rpRes.PSObject.Properties['Success'] -and $rpRes.Success -eq $true)
+    try {
+        if (Get-Command -Name 'Invoke-KaanRestorePoint' -ErrorAction SilentlyContinue) {
+            $rpRes = Invoke-KaanRestorePoint -Description 'KaanUtil_PreAtlasOS_Full' -DryRun:$false
+            $rpOk = ($rpRes -eq $true) -or ($null -ne $rpRes -and $null -ne $rpRes.PSObject.Properties['Success'] -and $rpRes.Success -eq $true)
+        }
+    } catch {
+        Write-KaanUiLog -Level 'WARN' -Component 'AtlasManager' -Message "Sistem Geri Yukleme Noktasi olusturulamadi: $($_.Exception.Message)"
+        $rpOk = $false
     }
-    if (Get-Command -Name 'Invoke-KaanStateSnapshot' -ErrorAction SilentlyContinue) {
-        $snapRes = Invoke-KaanStateSnapshot
-        $snapOk = ($snapRes -eq $true) -or ($null -ne $snapRes -and $null -ne $snapRes.PSObject.Properties['Success'] -and $snapRes.Success -eq $true)
+    try {
+        if (Get-Command -Name 'Invoke-KaanStateSnapshot' -ErrorAction SilentlyContinue) {
+            $snapRes = Invoke-KaanStateSnapshot
+            $snapOk = ($snapRes -eq $true) -or ($null -ne $snapRes -and $null -ne $snapRes.PSObject.Properties['Success'] -and $snapRes.Success -eq $true)
+        }
+    } catch {
+        Write-KaanUiLog -Level 'WARN' -Component 'AtlasManager' -Message "KaanUtil Snapshot olusturulamadi: $($_.Exception.Message)"
+        $snapOk = $false
     }
     if (-not $rpOk -and -not $snapOk) {
         Write-KaanUiLog -Level 'ERROR' -Component 'AtlasManager' -Message 'Sistem Geri Yukleme Noktasi ve KaanUtil Snapshot alinamadi; resmi AtlasOS kurulumu guvenlik nedeniyle iptal edildi.'
@@ -289,6 +299,7 @@ function Invoke-KaanAtlasManager {
             Message        = "Resmi AtlasOS Manager v$($release.Tag) SHA-256 dogrulandi ve baslatildi."
         }
     } catch {
+        Remove-Item -LiteralPath $mgrPath, $pkgPath -Force -ErrorAction SilentlyContinue
         Write-KaanUiLog -Level 'ERROR' -Component 'AtlasManager' -Message "AtlasOS hazirlama hatasi: $($_.Exception.Message)"
         return [pscustomobject]@{ Success = $false; DryRun = $false; Prerequisites = $prereq; Message = $_.Exception.Message }
     }

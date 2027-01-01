@@ -23,6 +23,7 @@ $script:ExitCode = 0
 $script:SystemBuild = 0
 $script:WUSession = $null
 $script:WUSearchPs = $null
+$script:WUTimedOutSessions = New-Object System.Collections.Generic.List[object]
 $script:Opt = @{}
 
 # Tüm kimlik/metin haritaları kültürden bağımsız (Türkçe 'I' tuzağına karşı) OrdinalIgnoreCase kullanır.

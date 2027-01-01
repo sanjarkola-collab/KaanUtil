@@ -128,7 +128,7 @@ function Invoke-WinUtilISOBrowse {
     if ($dlg.ShowDialog() -ne [System.Windows.Forms.DialogResult]::OK) { return }
 
     $isoPath    = $dlg.FileName
-    $fileSizeGB = [math]::Round((Get-Item $isoPath).Length / 1GB, 2)
+    $fileSizeGB = [math]::Round((Get-Item -LiteralPath $isoPath).Length / 1GB, 2)
 
     $sync["WPFWin11ISOPath"].Text           = $isoPath
     $sync["WPFWin11ISOFileInfo"].Text       = "File size: $fileSizeGB GB"
@@ -310,11 +310,31 @@ function Invoke-WinUtilISOModify {
         $workDir = "$($workDir)_$(([guid]::NewGuid()).ToString('N').Substring(0, 8))"
     }
 
-    $autounattendContent = if ($WinUtilAutounattendXml) {
-        $WinUtilAutounattendXml
+    $existingXml = if (Test-Path -LiteralPath 'variable:WinUtilAutounattendXml' -ErrorAction SilentlyContinue) { [string]$WinUtilAutounattendXml } else { '' }
+    $autounattendContent = if (-not [string]::IsNullOrWhiteSpace($existingXml)) {
+        $existingXml
     } else {
-        $toolsXml = Join-Path $PSScriptRoot "..\..\tools\autounattend.xml"
-        if (Test-Path $toolsXml) { Get-Content $toolsXml -Raw } else { "" }
+        $toolsXmlCandidates = [System.Collections.Generic.List[string]]::new()
+        $syncDict = if ($sync -is [System.Collections.IDictionary]) { [System.Collections.IDictionary]$sync } else { $null }
+        if ($null -ne $syncDict -and $syncDict.Contains('KaanRoot') -and -not [string]::IsNullOrWhiteSpace([string]$syncDict['KaanRoot'])) {
+            $toolsXmlCandidates.Add((Join-Path ([string]$syncDict['KaanRoot']) 'tools\autounattend.xml'))
+        }
+        if (-not [string]::IsNullOrWhiteSpace($PSScriptRoot)) {
+            $toolsXmlCandidates.Add((Join-Path $PSScriptRoot '..\..\tools\autounattend.xml'))
+        }
+        $foundXml = ''
+        foreach ($candXml in $toolsXmlCandidates) {
+            if (Test-Path -LiteralPath $candXml -PathType Leaf) {
+                $foundXml = Get-Content -LiteralPath $candXml -Raw -Encoding UTF8
+                break
+            }
+        }
+        $foundXml
+    }
+    if ([string]::IsNullOrWhiteSpace($autounattendContent)) {
+        Write-WinUtilISOLog -Level "ERROR" -Message "autounattend.xml bulunamadi veya bos; ISO kopyalama baslatilmadi."
+        Show-WinUtilMessage -Message "autounattend.xml dosyasi bulunamadi veya bos. ISO islemi iptal edildi." -Title "Eksik Yapilandirma" -Button "OK" -Icon "Error" | Out-Null
+        return
     }
 
     Start-WinUtilJob -Name "ISO modify" -Description "Modifying ISO" -Parameters @{
@@ -422,9 +442,9 @@ function Invoke-WinUtilISOModify {
                 } catch { Write-WinUtilISOLog -Level "WARN" -Message "Could not dismount ISO during cleanup: $_" }
 
                 try {
-                    if (Test-Path $workDir) {
+                    if (Test-Path -LiteralPath $workDir) {
                         Write-WinUtilISOLog "Cleaning up: removing temp directory $workDir..."
-                        Remove-Item -Path $workDir -Recurse -Force
+                        Remove-Item -LiteralPath $workDir -Recurse -Force
                     }
                 } catch { Write-WinUtilISOLog -Level "WARN" -Message "Could not remove temp directory during cleanup: $_" }
 
@@ -472,7 +492,14 @@ function Invoke-WinUtilISOCheckExistingWork {
     if (-not $existingWorkDir) { return }
 
     $isoContents = Join-Path $existingWorkDir.FullName "iso_contents"
-    if (-not (Test-Path $isoContents)) { return }
+    if (-not (Test-Path -LiteralPath $isoContents -PathType Container)) { return }
+    $hasInstallImg = (Test-Path -LiteralPath (Join-Path $isoContents 'sources\install.wim') -PathType Leaf) -or
+                     (Test-Path -LiteralPath (Join-Path $isoContents 'sources\install.esd') -PathType Leaf)
+    $hasEfisys = Test-Path -LiteralPath (Join-Path $isoContents 'efi\microsoft\boot\efisys.bin') -PathType Leaf
+    if (-not $hasInstallImg -or -not $hasEfisys) {
+        Write-WinUtilISOLog -Level "WARN" -Message "Eksik calisma klasoru yok sayildi ($($existingWorkDir.FullName)): install.wim/esd veya efisys.bin bulunamadi."
+        return
+    }
 
     $sync["Win11ISOWorkDir"]     = $existingWorkDir.FullName
     $sync["Win11ISOContentsDir"] = $isoContents
@@ -511,7 +538,8 @@ function Invoke-WinUtilISOCleanAndReset {
             if ($workDir) {
                 $mountDir = Join-Path $workDir "wim_mount"
                 try {
-                    $mountedImages = Get-WindowsImage -Mounted | Where-Object { $_.Path -like "$workDir*" }
+                    $workDirPrefix = "$($workDir.TrimEnd('\'))\*"
+                    $mountedImages = Get-WindowsImage -Mounted | Where-Object { $_.Path -like $workDirPrefix }
                     if ($mountedImages) {
                         foreach ($img in $mountedImages) {
                             Write-WinUtilISOLog "Dismounting WIM at: $($img.Path) (discarding changes)..."
@@ -519,24 +547,32 @@ function Invoke-WinUtilISOCleanAndReset {
                             Dismount-WindowsImage -Path $img.Path -Discard
                             Write-WinUtilISOLog "WIM dismounted successfully."
                         }
-                    } elseif (Test-Path $mountDir) {
+                    } elseif (Test-Path -LiteralPath $mountDir) {
                         Write-WinUtilISOLog "No mounted WIM reported by Get-WindowsImage. Running DISM /Cleanup-Wim as a precaution..."
                         Step-WinUtilJob -Status "Running DISM cleanup..." -Percent 3
                         & dism /English /Cleanup-Wim | ForEach-Object { Write-WinUtilISOLog $_ }
+                        if ($LASTEXITCODE -ne 0) {
+                            Write-WinUtilISOLog -Level "WARN" -Message "DISM /Cleanup-Wim exited with code $LASTEXITCODE."
+                        }
                     }
                 } catch {
                     Write-WinUtilISOLog -Level "WARN" -Message "Could not dismount WIM cleanly. Attempting DISM /Cleanup-Wim fallback: $_"
-                    try { & dism /English /Cleanup-Wim | ForEach-Object { Write-WinUtilISOLog $_ } }
+                    try {
+                        & dism /English /Cleanup-Wim | ForEach-Object { Write-WinUtilISOLog $_ }
+                        if ($LASTEXITCODE -ne 0) {
+                            Write-WinUtilISOLog -Level "WARN" -Message "DISM /Cleanup-Wim fallback exited with code $LASTEXITCODE."
+                        }
+                    }
                     catch { Write-WinUtilISOLog -Level "WARN" -Message "DISM /Cleanup-Wim also failed: $_" }
                 }
             }
 
-            if ($workDir -and (Test-Path $workDir)) {
+            if ($workDir -and (Test-Path -LiteralPath $workDir)) {
                 Write-WinUtilISOLog "Scanning files to delete in: $workDir"
                 Step-WinUtilJob -Status "Scanning files..." -Percent 5
 
-                $allFiles = @(Get-ChildItem -Path $workDir -File -Recurse -Force)
-                $allDirs  = @(Get-ChildItem -Path $workDir -Directory -Recurse -Force |
+                $allFiles = @(Get-ChildItem -LiteralPath $workDir -File -Recurse -Force)
+                $allDirs  = @(Get-ChildItem -LiteralPath $workDir -Directory -Recurse -Force |
                     Sort-Object { $_.FullName.Length } -Descending)
                 $total   = $allFiles.Count
                 $deleted = 0
@@ -544,7 +580,7 @@ function Invoke-WinUtilISOCleanAndReset {
                 Write-WinUtilISOLog "Found $total files to delete."
 
                 foreach ($f in $allFiles) {
-                    try { Remove-Item -Path $f.FullName -Force } catch { Write-WinUtilISOLog -Level "WARN" -Message "Could not delete $($f.FullName): $_" }
+                    try { Remove-Item -LiteralPath $f.FullName -Force } catch { Write-WinUtilISOLog -Level "WARN" -Message "Could not delete $($f.FullName): $_" }
                     $deleted++
                     if ($deleted % 100 -eq 0 -or $deleted -eq $total) {
                         $pct = [math]::Round(($deleted / [Math]::Max($total, 1)) * 85) + 5
@@ -553,12 +589,12 @@ function Invoke-WinUtilISOCleanAndReset {
                 }
 
                 foreach ($d in $allDirs) {
-                    try { Remove-Item -Path $d.FullName -Force } catch { Write-WinUtilISOLog -Level "WARN" -Message "Could not delete $($d.FullName): $_" }
+                    try { Remove-Item -LiteralPath $d.FullName -Force } catch { Write-WinUtilISOLog -Level "WARN" -Message "Could not delete $($d.FullName): $_" }
                 }
 
-                try { Remove-Item -Path $workDir -Recurse -Force } catch { Write-WinUtilISOLog -Level "WARN" -Message "Could not delete temp directory ${WorkDir}: $_" }
+                try { Remove-Item -LiteralPath $workDir -Recurse -Force } catch { Write-WinUtilISOLog -Level "WARN" -Message "Could not delete temp directory ${WorkDir}: $_" }
 
-                if (Test-Path $workDir) {
+                if (Test-Path -LiteralPath $workDir) {
                     Write-WinUtilISOLog -Level "WARN" -Message "Some items could not be deleted in $workDir"
                 } else {
                     Write-WinUtilISOLog "Temp directory deleted successfully."
@@ -637,6 +673,9 @@ function Invoke-WinUtilISOExport {
 
             $etfsboot = Join-Path $contentsDir "boot\etfsboot.com"
             $efisys   = Join-Path $contentsDir "efi\microsoft\boot\efisys.bin"
+            if (-not (Test-Path -LiteralPath $efisys -PathType Leaf)) {
+                throw "Bootloader dosyasi bulunamadi: $efisys"
+            }
             $bootData = if (Test-Path -LiteralPath $etfsboot -PathType Leaf) {
                 "2#p0,e,b`"$etfsboot`"#pEF,e,b`"$efisys`""
             } else {
@@ -656,38 +695,33 @@ function Invoke-WinUtilISOExport {
 
             $proc = [System.Diagnostics.Process]::new()
             $proc.StartInfo = $psi
+            $exitCode = -1
+            $stderrText = ''
 
-            # stderr is collected as it arrives rather than after the process exits. Reading it
-            # last deadlocks: once the stderr pipe fills, oscdimg blocks on its write and stops
-            # producing stdout, while this loop waits for stdout that will never come.
-            $stderrLines = [System.Collections.ArrayList]::Synchronized([System.Collections.ArrayList]::new())
-            $proc.EnableRaisingEvents = $true
-            $errorHandler = Register-ObjectEvent -InputObject $proc -EventName ErrorDataReceived -Action {
-                if ($EventArgs.Data) { $null = $Event.MessageData.Add($EventArgs.Data) }
-            } -MessageData $stderrLines
-
+            # stderr is drained concurrently via ReadToEndAsync so a full stderr pipe cannot
+            # deadlock stdout streaming, and tail lines are never dropped after WaitForExit.
             try {
                 $proc.Start() | Out-Null
-                $proc.BeginErrorReadLine()
+                $errTask = $proc.StandardError.ReadToEndAsync()
 
-                # Stream stdout line-by-line as oscdimg runs
                 while (-not $proc.StandardOutput.EndOfStream) {
                     $line = $proc.StandardOutput.ReadLine()
-                    if ($line.Trim()) { Write-WinUtilISOLog $line }
+                    if ($null -ne $line -and $line.Trim()) { Write-WinUtilISOLog $line }
                 }
 
                 $proc.WaitForExit()
+                $stderrText = $errTask.GetAwaiter().GetResult()
+                $exitCode = $proc.ExitCode
             } finally {
-                Unregister-Event -SourceIdentifier $errorHandler.Name -ErrorAction SilentlyContinue
-                $errorHandler | Remove-Job -Force -ErrorAction SilentlyContinue
+                $proc.Dispose()
             }
 
-            foreach ($line in @($stderrLines)) {
+            foreach ($line in ($stderrText -split "`r?`n")) {
                 if ($line.Trim()) { Write-WinUtilISOLog -Level "WARN" -Message "[stderr]$line" }
             }
 
-            if ($proc.ExitCode -ne 0) {
-                throw "oscdimg exited with code $($proc.ExitCode). Check the status log for details."
+            if ($exitCode -ne 0) {
+                throw "oscdimg exited with code $exitCode. Check the status log for details."
             }
 
             Step-WinUtilJob -Status "ISO exported" -Percent 100

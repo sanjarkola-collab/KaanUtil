@@ -41,8 +41,14 @@
     } catch { Write-KaanUiLog -Level "WARN" -Component "MpoState" -Message "DWM OverlayTestMode degeri okunamadi: $($_.Exception.Message)" }
 
     $is24H2Plus = ($osBuild -ge 26100)
-    $hasOverlayTestMode = ($null -ne $val -and [int]$val -eq 5)
-    $hasDisableOverlays = ($null -ne $disableOverlaysVal -and [int]$disableOverlaysVal -eq 1)
+    $hasOverlayTestMode = $false
+    if ($null -ne $val) {
+        try { $hasOverlayTestMode = ([int]$val -eq 5) } catch { $hasOverlayTestMode = $false }
+    }
+    $hasDisableOverlays = $false
+    if ($null -ne $disableOverlaysVal) {
+        try { $hasDisableOverlays = ([int]$disableOverlaysVal -eq 1) } catch { $hasDisableOverlays = $false }
+    }
     $mpoDisabled = if ($is24H2Plus) { $hasDisableOverlays } else { $hasOverlayTestMode -or $hasDisableOverlays }
 
     $interpretation = if ($is24H2Plus -and $hasOverlayTestMode -and -not $hasDisableOverlays) {

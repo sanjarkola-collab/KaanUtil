@@ -1,6 +1,7 @@
 ﻿function Get-KaanAtlasProfileConfig {
-    if ($null -ne $sync -and $null -ne $sync.configs -and $null -ne $sync.configs.atlas_profile) {
-        return $sync.configs.atlas_profile
+    $syncRef = if (Test-Path -LiteralPath 'variable:sync' -ErrorAction SilentlyContinue) { $sync } else { $null }
+    if ($null -ne $syncRef -and $syncRef.configs -and $syncRef.configs.atlas_profile) {
+        return $syncRef.configs.atlas_profile
     }
     $cfgPath = Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'config\atlas_profile.json'
     if (Test-Path -LiteralPath $cfgPath -PathType Leaf) {
@@ -79,6 +80,7 @@ function Invoke-KaanAtlasProfile {
     [CmdletBinding(SupportsShouldProcess = $true)]
     [OutputType([pscustomobject])]
     param(
+        [AllowEmptyCollection()]
         [ValidateSet('AtlasPowerTimer', 'AtlasLatencyHardware', 'AtlasPrivacyTelemetry', 'AtlasUsability')]
         [string[]]$Submodules = @('AtlasPowerTimer', 'AtlasLatencyHardware', 'AtlasPrivacyTelemetry', 'AtlasUsability'),
 
@@ -95,6 +97,19 @@ function Invoke-KaanAtlasProfile {
 
     $syncRef = if (Test-Path -LiteralPath 'variable:sync') { $sync } else { $null }
     $isDryRun = $DryRun -or ($null -ne $syncRef -and $syncRef.DryRun -eq $true)
+    $Submodules = @($Submodules | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
+    if ($Submodules.Count -eq 0 -and -not $ConfirmDisableVbs) {
+        return [pscustomobject]@{
+            Success           = $false
+            Mode              = if ($Undo) { 'Undo' } else { 'Apply' }
+            DryRun            = [bool]$isDryRun
+            DefenderPreserved = $true
+            MitigationsKept   = $true
+            AppliedSubmodules = @()
+            FailedSubmodules  = @()
+            Message           = 'En az bir AtlasOS alt modulu veya opsiyonel ayar secilmelidir.'
+        }
+    }
     $cfg = Get-KaanAtlasProfileConfig
     if ($null -eq $cfg) {
         return [pscustomobject]@{ Success = $false; Message = 'config/atlas_profile.json yuklenemedi.'; AppliedSubmodules = @(); FailedSubmodules = @($Submodules) }
@@ -170,6 +185,8 @@ function Invoke-KaanAtlasProfile {
 
         $restoredTaskKeys = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
         $undoTaskTargets = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
+        $undoneSubs = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
+        $usbUndone = $false
 
         foreach ($subId in $orderedSubs) {
             $sub = $cfg.Submodules.$subId
@@ -190,11 +207,13 @@ function Invoke-KaanAtlasProfile {
                     foreach ($logName in @($sub.sleepStudyLogs)) {
                         $prevEnabled = if ($priorLogs -and $priorLogs.PSObject.Properties[$logName]) { [bool]$priorLogs.$logName } else { $true }
                         $flag = if ($prevEnabled) { '/e:true' } else { '/e:false' }
-                        $null = Invoke-KaanNativeTool -FilePath $wevtutil -Arguments @('set-log', $logName, $flag) -Component 'AtlasProfile' -What "wevtutil $logName geri al"
+                        $logRes = Invoke-KaanNativeTool -FilePath $wevtutil -Arguments @('set-log', $logName, $flag) -Component 'AtlasProfile' -What "wevtutil $logName geri al"
+                        if ($null -ne $logRes -and $logRes.PSObject.Properties['Success'] -and -not $logRes.Success) { $subOk = $false }
                     }
                     if ($existingSaved -and $existingSaved.PSObject.Properties['HibernationWasEnabled'] -and [bool]$existingSaved.HibernationWasEnabled) {
                         $powercfg = Join-Path $env:SystemRoot 'System32\powercfg.exe'
-                        $null = Invoke-KaanNativeTool -FilePath $powercfg -Arguments @('/hibernate', 'on') -Component 'AtlasProfile' -What 'Hibernation geri ac'
+                        $hibRes = Invoke-KaanNativeTool -FilePath $powercfg -Arguments @('/hibernate', 'on') -Component 'AtlasProfile' -What 'Hibernation geri ac'
+                        if ($null -ne $hibRes -and $hibRes.PSObject.Properties['Success'] -and -not $hibRes.Success) { $subOk = $false }
                     }
                 }
             }
@@ -213,8 +232,13 @@ function Invoke-KaanAtlasProfile {
                     } else {
                         $prevUsb = if ($existingSaved -and $existingSaved.PSObject.Properties['UsbSelectiveSuspendAc'] -and $null -ne $existingSaved.UsbSelectiveSuspendAc) { [string]$existingSaved.UsbSelectiveSuspendAc } else { '1' }
                         $powercfg = Join-Path $env:SystemRoot 'System32\powercfg.exe'
-                        $null = Invoke-KaanNativeTool -FilePath $powercfg -Arguments @('/setacvalueindex', 'SCHEME_CURRENT', $sub.usbSelectiveSuspend.subgroup, $sub.usbSelectiveSuspend.setting, $prevUsb) -Component 'AtlasProfile' -What 'USB secici askiya alma AC geri al'
-                        $null = Invoke-KaanNativeTool -FilePath $powercfg -Arguments @('/setactive', 'SCHEME_CURRENT') -Component 'AtlasProfile' -What 'Aktif guc planini yenile'
+                        $usbRes1 = Invoke-KaanNativeTool -FilePath $powercfg -Arguments @('/setacvalueindex', 'SCHEME_CURRENT', $sub.usbSelectiveSuspend.subgroup, $sub.usbSelectiveSuspend.setting, $prevUsb) -Component 'AtlasProfile' -What 'USB secici askiya alma AC geri al'
+                        $usbRes2 = Invoke-KaanNativeTool -FilePath $powercfg -Arguments @('/setactive', 'SCHEME_CURRENT') -Component 'AtlasProfile' -What 'Aktif guc planini yenile'
+                        if (($null -ne $usbRes1 -and $usbRes1.PSObject.Properties['Success'] -and -not $usbRes1.Success) -or ($null -ne $usbRes2 -and $usbRes2.PSObject.Properties['Success'] -and -not $usbRes2.Success)) {
+                            $subOk = $false
+                        } else {
+                            $usbUndone = $true
+                        }
                     }
                 }
             }
@@ -253,7 +277,7 @@ function Invoke-KaanAtlasProfile {
                     if (-not (Undo-KaanTweak -TweakId $tk -DryRun:$isDryRun)) { $subOk = $false }
                 }
             }
-            if ($subOk) { $applied.Add($subId) } else { $failed.Add($subId) }
+            if ($subOk) { $applied.Add($subId); [void]$undoneSubs.Add($subId) } else { $failed.Add($subId) }
         }
 
         if (-not $isDryRun -and $null -ne $existingSaved) {
@@ -264,17 +288,27 @@ function Invoke-KaanAtlasProfile {
                     $fullTask = ([string]$tkRec.TaskPath) + ([string]$tkRec.TaskName)
                     if ($undoTaskTargets.Contains($fullTask)) {
                         if ([string]$tkRec.State -ne 'Disabled') {
-                            Get-ScheduledTask -TaskPath ([string]$tkRec.TaskPath) -TaskName ([string]$tkRec.TaskName) -ErrorAction SilentlyContinue |
-                                Enable-ScheduledTask -ErrorAction SilentlyContinue | Out-Null
+                            try {
+                                $tObj = Get-ScheduledTask -TaskPath ([string]$tkRec.TaskPath) -TaskName ([string]$tkRec.TaskName) -ErrorAction Stop
+                                if ($null -ne $tObj) {
+                                    $null = Enable-ScheduledTask -InputObject $tObj -ErrorAction Stop
+                                }
+                                [void]$restoredTaskKeys.Add($fullTask)
+                            } catch {
+                                Write-KaanUiLog -Level 'ERROR' -Component 'AtlasProfile' -Message "Zamanlanmis gorev geri acilamadi ($fullTask): $($_.Exception.Message)"
+                                $remainingTasks.Add($tkRec)
+                                if (-not $failed.Contains('AtlasTasks')) { $failed.Add('AtlasTasks') }
+                            }
+                        } else {
+                            [void]$restoredTaskKeys.Add($fullTask)
                         }
-                        [void]$restoredTaskKeys.Add($fullTask)
                     } else {
                         $remainingTasks.Add($tkRec)
                     }
                 }
-                $nextSleepLogs = if ($Submodules -contains 'AtlasPowerTimer') { $null } else { $existingSaved.SleepStudyLogs }
-                $nextHibernation = if ($Submodules -contains 'AtlasPowerTimer') { $null } else { $existingSaved.HibernationWasEnabled }
-                $nextUsbAc = if ($Submodules -contains 'AtlasLatencyHardware') { $null } else { $existingSaved.UsbSelectiveSuspendAc }
+                $nextSleepLogs = if ($undoneSubs.Contains('AtlasPowerTimer')) { $null } else { $existingSaved.SleepStudyLogs }
+                $nextHibernation = if ($undoneSubs.Contains('AtlasPowerTimer')) { $null } else { $existingSaved.HibernationWasEnabled }
+                $nextUsbAc = if ($usbUndone) { $null } else { $existingSaved.UsbSelectiveSuspendAc }
                 if ($remainingTasks.Count -eq 0 -and $null -eq $nextSleepLogs -and $null -eq $nextHibernation -and $null -eq $nextUsbAc) {
                     Remove-Item -LiteralPath $statePath -Force -ErrorAction SilentlyContinue
                 } else {
@@ -317,13 +351,23 @@ function Invoke-KaanAtlasProfile {
         } else {
             $rpOk = $false
             $snapOk = $false
-            if (Get-Command -Name 'Invoke-KaanRestorePoint' -ErrorAction SilentlyContinue) {
-                $rpRes = Invoke-KaanRestorePoint -Description 'KaanUtil_AtlasProfile_PreBackup' -DryRun:$false
-                $rpOk = ($rpRes -eq $true) -or ($null -ne $rpRes -and $null -ne $rpRes.PSObject.Properties['Success'] -and $rpRes.Success -eq $true)
+            try {
+                if (Get-Command -Name 'Invoke-KaanRestorePoint' -ErrorAction SilentlyContinue) {
+                    $rpRes = Invoke-KaanRestorePoint -Description 'KaanUtil_AtlasProfile_PreBackup' -DryRun:$false
+                    $rpOk = ($rpRes -eq $true) -or ($null -ne $rpRes -and $null -ne $rpRes.PSObject.Properties['Success'] -and $rpRes.Success -eq $true)
+                }
+            } catch {
+                Write-KaanUiLog -Level 'WARN' -Component 'AtlasProfile' -Message "Sistem Geri Yukleme Noktasi olusturulamadi: $($_.Exception.Message)"
+                $rpOk = $false
             }
-            if (Get-Command -Name 'Invoke-KaanStateSnapshot' -ErrorAction SilentlyContinue) {
-                $snapRes = Invoke-KaanStateSnapshot
-                $snapOk = ($snapRes -eq $true) -or ($null -ne $snapRes -and $null -ne $snapRes.PSObject.Properties['Success'] -and $snapRes.Success -eq $true)
+            try {
+                if (Get-Command -Name 'Invoke-KaanStateSnapshot' -ErrorAction SilentlyContinue) {
+                    $snapRes = Invoke-KaanStateSnapshot
+                    $snapOk = ($snapRes -eq $true) -or ($null -ne $snapRes -and $null -ne $snapRes.PSObject.Properties['Success'] -and $snapRes.Success -eq $true)
+                }
+            } catch {
+                Write-KaanUiLog -Level 'WARN' -Component 'AtlasProfile' -Message "KaanUtil Snapshot olusturulamadi: $($_.Exception.Message)"
+                $snapOk = $false
             }
             if (-not $rpOk -and -not $snapOk) {
                 Write-KaanUiLog -Level 'ERROR' -Component 'AtlasProfile' -Message 'Islem oncesi Sistem Geri Yukleme Noktasi ve Snapshot alinamadigi icin Atlas profili uygulanmadi.'
@@ -391,7 +435,8 @@ function Invoke-KaanAtlasProfile {
                         $hibernationWasEnabled = ($null -ne $pwrProp -and [int]$pwrProp.HibernateEnabled -ne 0)
                     }
                     $powercfg = Join-Path $env:SystemRoot 'System32\powercfg.exe'
-                    $null = Invoke-KaanNativeTool -FilePath $powercfg -Arguments @('/hibernate', 'off') -Component 'AtlasProfile' -What 'Hibernation kapatma'
+                    $hibOffRes = Invoke-KaanNativeTool -FilePath $powercfg -Arguments @('/hibernate', 'off') -Component 'AtlasProfile' -What 'Hibernation kapatma'
+                    if ($null -ne $hibOffRes -and $hibOffRes.PSObject.Properties['Success'] -and -not $hibOffRes.Success) { $subOk = $false }
                 }
             }
             if ($isDryRun) {
@@ -407,7 +452,8 @@ function Invoke-KaanAtlasProfile {
                             $sleepStudyLogStates[$logName] = $true
                         }
                     }
-                    $null = Invoke-KaanNativeTool -FilePath $wevtutil -Arguments @('set-log', $logName, '/e:false') -Component 'AtlasProfile' -What "wevtutil $logName kapat"
+                    $logOffRes = Invoke-KaanNativeTool -FilePath $wevtutil -Arguments @('set-log', $logName, '/e:false') -Component 'AtlasProfile' -What "wevtutil $logName kapat"
+                    if ($null -ne $logOffRes -and $logOffRes.PSObject.Properties['Success'] -and -not $logOffRes.Success) { $subOk = $false }
                 }
                 foreach ($taskFull in @($sub.sleepStudyTasks)) {
                     $splitIdx = $taskFull.LastIndexOf('\')
@@ -419,7 +465,12 @@ function Invoke-KaanAtlasProfile {
                         if ($seenTaskKeys.Add($tPath + $tName)) {
                             $taskBackups.Add([pscustomobject]@{ TaskPath = $tPath; TaskName = $tName; State = [string]$existing.State })
                         }
-                        Disable-ScheduledTask -TaskPath $tPath -TaskName $tName -ErrorAction SilentlyContinue | Out-Null
+                        try {
+                            $null = Disable-ScheduledTask -TaskPath $tPath -TaskName $tName -ErrorAction Stop
+                        } catch {
+                            Write-KaanUiLog -Level 'WARN' -Component 'AtlasProfile' -Message "Zamanlanmis gorev devre disi birakilamadi ($taskFull): $($_.Exception.Message)"
+                            $subOk = $false
+                        }
                     }
                 }
             }
@@ -440,8 +491,9 @@ function Invoke-KaanAtlasProfile {
                             $usbAcBackup = [string]([Convert]::ToInt32($hexMatches[0].Groups[1].Value, 16))
                         }
                     }
-                    $null = Invoke-KaanNativeTool -FilePath $powercfg -Arguments @('/setacvalueindex', 'SCHEME_CURRENT', $sub.usbSelectiveSuspend.subgroup, $sub.usbSelectiveSuspend.setting, '0') -Component 'AtlasProfile' -What 'USB secici askiya alma AC kapat'
-                    $null = Invoke-KaanNativeTool -FilePath $powercfg -Arguments @('/setactive', 'SCHEME_CURRENT') -Component 'AtlasProfile' -What 'Aktif guc planini yenile'
+                    $usbOffRes1 = Invoke-KaanNativeTool -FilePath $powercfg -Arguments @('/setacvalueindex', 'SCHEME_CURRENT', $sub.usbSelectiveSuspend.subgroup, $sub.usbSelectiveSuspend.setting, '0') -Component 'AtlasProfile' -What 'USB secici askiya alma AC kapat'
+                    $usbOffRes2 = Invoke-KaanNativeTool -FilePath $powercfg -Arguments @('/setactive', 'SCHEME_CURRENT') -Component 'AtlasProfile' -What 'Aktif guc planini yenile'
+                    if (($null -ne $usbOffRes1 -and $usbOffRes1.PSObject.Properties['Success'] -and -not $usbOffRes1.Success) -or ($null -ne $usbOffRes2 -and $usbOffRes2.PSObject.Properties['Success'] -and -not $usbOffRes2.Success)) { $subOk = $false }
                 }
             } else {
                 Write-KaanUiLog -Level 'INFO' -Component 'AtlasProfile' -Message 'Dizustu pil korumasi: PowerThrottling ve USB askiya alma atlandi.'
@@ -466,7 +518,12 @@ function Invoke-KaanAtlasProfile {
                         if ($seenTaskKeys.Add($tPath + $tName)) {
                             $taskBackups.Add([pscustomobject]@{ TaskPath = $tPath; TaskName = $tName; State = [string]$existing.State })
                         }
-                        Disable-ScheduledTask -TaskPath $tPath -TaskName $tName -ErrorAction SilentlyContinue | Out-Null
+                        try {
+                            $null = Disable-ScheduledTask -TaskPath $tPath -TaskName $tName -ErrorAction Stop
+                        } catch {
+                            Write-KaanUiLog -Level 'WARN' -Component 'AtlasProfile' -Message "Zamanlanmis gorev devre disi birakilamadi ($taskFull): $($_.Exception.Message)"
+                            $subOk = $false
+                        }
                     }
                 }
             }

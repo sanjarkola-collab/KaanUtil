@@ -28,14 +28,15 @@
         [switch]$DryRun
     )
 
-    $isDryRun = $DryRun -or ($null -ne $sync -and $sync.DryRun -eq $true)
+    $syncRef = if (Test-Path -LiteralPath 'variable:sync' -ErrorAction SilentlyContinue) { $sync } else { $null }
+    $isDryRun = $DryRun -or ($null -ne $syncRef -and $syncRef.DryRun -eq $true)
 
     if ($Undo) {
         return (Unregister-KaanVpnGuard -DryRun:$isDryRun)
     }
 
-    $guardCfg  = if ($null -ne $sync -and $sync.configs -and $sync.configs.goodbyedpi) { $sync.configs.goodbyedpi.VpnGuard } else { $null }
-    $svcCfg    = if ($null -ne $sync -and $sync.configs -and $sync.configs.goodbyedpi) { $sync.configs.goodbyedpi.Service }  else { $null }
+    $guardCfg  = if ($null -ne $syncRef -and $syncRef.configs -and $syncRef.configs.goodbyedpi) { $syncRef.configs.goodbyedpi.VpnGuard } else { $null }
+    $svcCfg    = if ($null -ne $syncRef -and $syncRef.configs -and $syncRef.configs.goodbyedpi) { $syncRef.configs.goodbyedpi.Service }  else { $null }
 
     $taskName    = if ($guardCfg -and $guardCfg.taskName)   { [string]$guardCfg.taskName }   else { "KaanUtil_VpnGuard" }
     $pollSeconds = if ($guardCfg -and $guardCfg.pollSeconds){ [math]::Max([int]$guardCfg.pollSeconds, 1) } else { 5 }
@@ -229,10 +230,11 @@ function Unregister-KaanVpnGuard {
         [switch]$DryRun
     )
 
-    $isDryRun = $DryRun -or ($null -ne $sync -and $sync.DryRun -eq $true)
+    $syncRef = if (Test-Path -LiteralPath 'variable:sync' -ErrorAction SilentlyContinue) { $sync } else { $null }
+    $isDryRun = $DryRun -or ($null -ne $syncRef -and $syncRef.DryRun -eq $true)
 
-    $guardCfg = if ($null -ne $sync -and $sync.configs -and $sync.configs.goodbyedpi) { $sync.configs.goodbyedpi.VpnGuard } else { $null }
-    $svcCfg   = if ($null -ne $sync -and $sync.configs -and $sync.configs.goodbyedpi) { $sync.configs.goodbyedpi.Service }  else { $null }
+    $guardCfg = if ($null -ne $syncRef -and $syncRef.configs -and $syncRef.configs.goodbyedpi) { $syncRef.configs.goodbyedpi.VpnGuard } else { $null }
+    $svcCfg   = if ($null -ne $syncRef -and $syncRef.configs -and $syncRef.configs.goodbyedpi) { $syncRef.configs.goodbyedpi.Service }  else { $null }
     $taskName    = if ($guardCfg -and $guardCfg.taskName) { [string]$guardCfg.taskName } else { "KaanUtil_VpnGuard" }
     $serviceName = if ($svcCfg  -and $svcCfg.name)        { [string]$svcCfg.name }       else { "GoodbyeDPI_KaanSuite" }
 
@@ -240,9 +242,12 @@ function Unregister-KaanVpnGuard {
     $flag     = Join-Path $guardDir "paused-by-guard.flag"
     $svcFile  = Join-Path $guardDir "guarded-service.txt"
     if (Test-Path -LiteralPath $svcFile -PathType Leaf) {
-        $persistedSvc = ([IO.File]::ReadAllText($svcFile, [Text.Encoding]::UTF8)).Trim()
-        if ($persistedSvc -cmatch '^[A-Za-z0-9_.-]{1,128}$') {
-            $serviceName = $persistedSvc
+        $svcFileTrusted = (-not (Get-Command -Name 'Test-KaanStateFileUsable' -ErrorAction SilentlyContinue)) -or (Test-KaanStateFileUsable -Path $svcFile -Component 'VpnGuard')
+        if ($svcFileTrusted) {
+            $persistedSvc = ([IO.File]::ReadAllText($svcFile, [Text.Encoding]::UTF8)).Trim()
+            if ($persistedSvc -cmatch '^[A-Za-z0-9_.-]{1,128}$') {
+                $serviceName = $persistedSvc
+            }
         }
     }
 
@@ -267,16 +272,27 @@ function Unregister-KaanVpnGuard {
         Unregister-ScheduledTask -TaskName $taskName -Confirm:$false -ErrorAction SilentlyContinue
 
         # Guard servisi duraklattiysa geri ac; kullanici DPI'siz kalmasin.
+        $restartFailed = $false
         if (Test-Path -LiteralPath $flag) {
-            Start-Service -Name $serviceName -ErrorAction SilentlyContinue
-            Remove-Item -LiteralPath $flag -Force -ErrorAction SilentlyContinue
-            Write-KaanUiLog -Level "INFO" -Component "VpnGuard" -Message "Guard tarafindan duraklatilmis servis geri baslatildi."
+            try {
+                Start-Service -Name $serviceName -ErrorAction Stop
+                Remove-Item -LiteralPath $flag -Force -ErrorAction SilentlyContinue
+                Write-KaanUiLog -Level "INFO" -Component "VpnGuard" -Message "Guard tarafindan duraklatilmis servis geri baslatildi."
+            } catch {
+                $restartFailed = $true
+                Write-KaanUiLog -Level "ERROR" -Component "VpnGuard" -Message "Guard tarafindan duraklatilmis servis baslatilamadi ($serviceName): $($_.Exception.Message)"
+            }
         }
 
-        Remove-Item -LiteralPath $guardDir -Recurse -Force -ErrorAction SilentlyContinue
+        if (-not $restartFailed) {
+            Remove-Item -LiteralPath $guardDir -Recurse -Force -ErrorAction SilentlyContinue
+        }
 
         if (Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue) {
             Write-KaanUiLog -Level "WARN" -Component "VpnGuard" -Message "'$taskName' gorevi hala kayitli gorunuyor."
+            return $false
+        }
+        if ($restartFailed) {
             return $false
         }
 

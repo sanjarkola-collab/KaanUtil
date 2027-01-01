@@ -315,7 +315,7 @@ Describe "Win11 Creator setup media" {
 
         $finallyIndex | Should -BeGreaterThan -1
         $script:modifyFunction.IndexOf('Dismount-DiskImage', $finallyIndex) | Should -BeGreaterThan $finallyIndex
-        $script:modifyFunction.IndexOf('Remove-Item -Path $workDir -Recurse -Force', $finallyIndex) | Should -BeGreaterThan $finallyIndex
+        $script:modifyFunction.IndexOf('Remove-Item -LiteralPath $workDir -Recurse -Force', $finallyIndex) | Should -BeGreaterThan $finallyIndex
         $script:modifyFunction.IndexOf('$sync["Win11ISOImagePath"] = $null', $finallyIndex) | Should -BeGreaterThan $finallyIndex
     }
 

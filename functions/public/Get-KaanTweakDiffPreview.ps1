@@ -122,7 +122,7 @@
             if ($null -eq $reg -or (& $getProp $reg 'Values')) { continue }
             $hasDeclarative = $true
             $regPath = [string](& $getProp $reg 'Path')
-            if ($regPath -match '^(HKCU:|HKEY_CURRENT_USER\\)' -and (Get-Command -Name 'Resolve-KaanRegistryTarget' -ErrorAction SilentlyContinue)) {
+            if ($regPath -match '^(?:(?:Microsoft\.PowerShell\.Core\\)?Registry::)?(?:HKCU:|HKEY_CURRENT_USER\\)' -and (Get-Command -Name 'Resolve-KaanRegistryTarget' -ErrorAction SilentlyContinue)) {
                 $rTgt = Resolve-KaanRegistryTarget -Path $regPath
                 if ($rTgt -and $rTgt.Ok -and -not [string]::IsNullOrWhiteSpace($rTgt.ResolvedPath)) { $regPath = $rTgt.ResolvedPath }
             }
@@ -140,13 +140,26 @@
                             $lookupName = if ([string]::Equals($regName, '(Default)', [System.StringComparison]::OrdinalIgnoreCase)) { '' } else { $regName }
                             if (@($regKeyObj.GetValueNames()) -contains $lookupName) {
                                 $rawLive = $regKeyObj.GetValue($lookupName, $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
-                                $currentVal = [string]$rawLive
+                                $currentVal = if ($rawLive -is [string[]]) {
+                                    $rawLive -join "`n"
+                                } elseif ($rawLive -is [byte[]]) {
+                                    [System.BitConverter]::ToString($rawLive).Replace('-', '')
+                                } else {
+                                    [string]$rawLive
+                                }
                                 $hasLiveValue = $true
                             }
                         } else {
                             $props = Get-ItemProperty -LiteralPath $regPath -ErrorAction SilentlyContinue
                             if ($null -ne $props -and $null -ne $props.PSObject.Properties[$regName]) {
-                                $currentVal = [string]$props.PSObject.Properties[$regName].Value
+                                $rawPropVal = $props.PSObject.Properties[$regName].Value
+                                $currentVal = if ($rawPropVal -is [string[]]) {
+                                    $rawPropVal -join "`n"
+                                } elseif ($rawPropVal -is [byte[]]) {
+                                    [System.BitConverter]::ToString($rawPropVal).Replace('-', '')
+                                } else {
+                                    [string]$rawPropVal
+                                }
                                 $hasLiveValue = $true
                             }
                         }
@@ -168,20 +181,42 @@
                 }
             }
 
-            $targetVal = [string]$regValue
+            $targetVal = if ($regValue -is [string[]]) {
+                $regValue -join "`n"
+            } elseif ($regValue -is [byte[]]) {
+                [System.BitConverter]::ToString($regValue).Replace('-', '')
+            } else {
+                [string]$regValue
+            }
             if ([string]::Equals($regName, 'AllowTelemetry', [System.StringComparison]::OrdinalIgnoreCase) -and $targetVal -eq '0' -and $editionCategory -in @('Home', 'Pro')) {
                 $targetVal = '1'
             }
             $isMatch = if ($targetVal -eq '<RemoveEntry>') {
                 -not $hasLiveValue
-            } elseif ($regType -in @('DWord', 'QWord') -and $hasLiveValue) {
+            } elseif ($regType -eq 'DWord' -and $hasLiveValue) {
                 try {
-                    $curNum = [int64]$currentVal
-                    $tgtNum = if ($targetVal.StartsWith('0x', [StringComparison]::OrdinalIgnoreCase)) { [Convert]::ToInt64($targetVal.Substring(2), 16) } else { [int64]$targetVal }
-                    ($curNum -eq $tgtNum)
+                    $curS = $currentVal.Trim()
+                    $tgtS = $targetVal.Trim()
+                    $curU = if ($curS.StartsWith('0x', [StringComparison]::OrdinalIgnoreCase)) { [Convert]::ToUInt32($curS.Substring(2), 16) } elseif ($curS.StartsWith('-', [StringComparison]::Ordinal)) { [BitConverter]::ToUInt32([BitConverter]::GetBytes([int32]::Parse($curS, [System.Globalization.CultureInfo]::InvariantCulture)), 0) } else { [uint32]::Parse($curS, [System.Globalization.CultureInfo]::InvariantCulture) }
+                    $tgtU = if ($tgtS.StartsWith('0x', [StringComparison]::OrdinalIgnoreCase)) { [Convert]::ToUInt32($tgtS.Substring(2), 16) } elseif ($tgtS.StartsWith('-', [StringComparison]::Ordinal)) { [BitConverter]::ToUInt32([BitConverter]::GetBytes([int32]::Parse($tgtS, [System.Globalization.CultureInfo]::InvariantCulture)), 0) } else { [uint32]::Parse($tgtS, [System.Globalization.CultureInfo]::InvariantCulture) }
+                    ($curU -eq $tgtU)
                 } catch {
                     ($currentVal -eq $targetVal)
                 }
+            } elseif ($regType -eq 'QWord' -and $hasLiveValue) {
+                try {
+                    $curS = $currentVal.Trim()
+                    $tgtS = $targetVal.Trim()
+                    $curU = if ($curS.StartsWith('0x', [StringComparison]::OrdinalIgnoreCase)) { [Convert]::ToUInt64($curS.Substring(2), 16) } elseif ($curS.StartsWith('-', [StringComparison]::Ordinal)) { [BitConverter]::ToUInt64([BitConverter]::GetBytes([int64]::Parse($curS, [System.Globalization.CultureInfo]::InvariantCulture)), 0) } else { [uint64]::Parse($curS, [System.Globalization.CultureInfo]::InvariantCulture) }
+                    $tgtU = if ($tgtS.StartsWith('0x', [StringComparison]::OrdinalIgnoreCase)) { [Convert]::ToUInt64($tgtS.Substring(2), 16) } elseif ($tgtS.StartsWith('-', [StringComparison]::Ordinal)) { [BitConverter]::ToUInt64([BitConverter]::GetBytes([int64]::Parse($tgtS, [System.Globalization.CultureInfo]::InvariantCulture)), 0) } else { [uint64]::Parse($tgtS, [System.Globalization.CultureInfo]::InvariantCulture) }
+                    ($curU -eq $tgtU)
+                } catch {
+                    ($currentVal -eq $targetVal)
+                }
+            } elseif ($regType -eq 'Binary' -and $hasLiveValue) {
+                $curHex = ($currentVal -replace '^(?i)0x', '') -replace '[\s,\-]', ''
+                $tgtHex = ($targetVal -replace '^(?i)0x', '') -replace '[\s,\-]', ''
+                [string]::Equals($curHex, $tgtHex, [System.StringComparison]::OrdinalIgnoreCase)
             } else {
                 ($currentVal -eq $targetVal)
             }
@@ -273,14 +308,17 @@
 
             if ($isSpvHome -and $isHidden) {
                 $hasDiff = $true
-                $currentDisp = if (-not [string]::IsNullOrWhiteSpace($hklmSpv)) { $hklmSpv } elseif (-not [string]::IsNullOrWhiteSpace($hkcuSpv)) { $hkcuSpv } else { '<YOK>' }
+                $useHkcu = [string]::IsNullOrWhiteSpace($hklmSpv) -and -not [string]::IsNullOrWhiteSpace($hkcuSpv)
+                $spTargetPath = if ($useHkcu) { $spHkcuPath } else { $spHklmPath }
+                $srcSpv = if ($useHkcu) { $hkcuSpv } else { $hklmSpv }
+                $currentDisp = if (-not [string]::IsNullOrWhiteSpace($srcSpv)) { $srcSpv } else { '<YOK>' }
                 $newDisp = '<RemoveEntry>'
-                if ($hklmSpv.StartsWith('hide:', [System.StringComparison]::OrdinalIgnoreCase)) {
-                    $rem = @($hklmSpv.Substring(5) -split ';' | ForEach-Object { $_.Trim().ToLowerInvariant() } | Where-Object { -not [string]::IsNullOrWhiteSpace($_) -and -not [string]::Equals($_, 'home', [System.StringComparison]::OrdinalIgnoreCase) } | Select-Object -Unique)
+                if ($srcSpv.StartsWith('hide:', [System.StringComparison]::OrdinalIgnoreCase)) {
+                    $rem = @($srcSpv.Substring(5) -split ';' | ForEach-Object { $_.Trim().ToLowerInvariant() } | Where-Object { -not [string]::IsNullOrWhiteSpace($_) -and -not [string]::Equals($_, 'home', [System.StringComparison]::OrdinalIgnoreCase) } | Select-Object -Unique)
                     $newDisp = if ($rem.Count -eq 0) { '<RemoveEntry>' } else { 'hide:' + ($rem -join ';') }
-                } elseif ($hklmSpv.StartsWith('showonly:', [System.StringComparison]::OrdinalIgnoreCase)) {
+                } elseif ($srcSpv.StartsWith('showonly:', [System.StringComparison]::OrdinalIgnoreCase)) {
                     $tok = [System.Collections.Generic.List[string]]::new()
-                    foreach ($p in ($hklmSpv.Substring(9) -split ';')) {
+                    foreach ($p in ($srcSpv.Substring(9) -split ';')) {
                         $t = $p.Trim().ToLowerInvariant()
                         if (-not [string]::IsNullOrWhiteSpace($t) -and -not $tok.Contains($t)) { $tok.Add($t) }
                     }
@@ -289,14 +327,13 @@
                 }
                 $changes.Add([pscustomobject]@{
                     Kind    = 'Registry'
-                    Path    = $spHklmPath
+                    Path    = $spTargetPath
                     Name    = 'SettingsPageVisibility'
-                    Target  = "$spHklmPath\SettingsPageVisibility"
+                    Target  = "$spTargetPath\SettingsPageVisibility"
                     Current = $currentDisp
                     New     = $newDisp
                 })
             } elseif ($isSpvAi -and -not $isHidden) {
-                $hasDiff = $true
                 $currentDisp = if (-not [string]::IsNullOrWhiteSpace($hklmSpv)) { $hklmSpv } else { '<YOK>' }
                 $newDisp = 'hide:aicomponents'
                 if ($hklmSpv.StartsWith('showonly:', [System.StringComparison]::OrdinalIgnoreCase)) {
@@ -311,14 +348,17 @@
                     if (-not $tok.Contains('aicomponents')) { $tok.Add('aicomponents') }
                     $newDisp = 'hide:' + ($tok -join ';')
                 }
-                $changes.Add([pscustomobject]@{
-                    Kind    = 'Registry'
-                    Path    = $spHklmPath
-                    Name    = 'SettingsPageVisibility'
-                    Target  = "$spHklmPath\SettingsPageVisibility"
-                    Current = $currentDisp
-                    New     = $newDisp
-                })
+                if ($newDisp -ne $currentDisp) {
+                    $hasDiff = $true
+                    $changes.Add([pscustomobject]@{
+                        Kind    = 'Registry'
+                        Path    = $spHklmPath
+                        Name    = 'SettingsPageVisibility'
+                        Target  = "$spHklmPath\SettingsPageVisibility"
+                        Current = $currentDisp
+                        New     = $newDisp
+                    })
+                }
             }
 
             if ($isSpvAi) {
@@ -371,26 +411,100 @@
                     } catch {
                         Write-Verbose $_.Exception.Message
                     }
-                } elseif (Get-Command -Name 'Get-CimInstance' -ErrorAction SilentlyContinue) {
+                } else {
+                    $cbsRecallChecked = $false
+                    $cbsKey = $null
                     try {
-                        $recallCim = Get-CimInstance -ClassName 'Win32_OptionalFeature' -Filter "Name='Recall'" -ErrorAction SilentlyContinue
-                        foreach ($rc in @($recallCim)) {
-                            if ($null -ne $rc -and $null -ne $rc.PSObject.Properties['InstallState'] -and $null -ne $rc.InstallState -and ([int]$rc.InstallState -eq 1)) {
-                                $hasDiff = $true
-                                $changes.Add([pscustomobject]@{
-                                    Kind    = 'Feature'
-                                    Name    = 'Recall'
-                                    Target  = 'WindowsOptionalFeature:Recall'
-                                    Current = 'Enabled'
-                                    New     = 'Disabled'
-                                })
-                                break
+                        $cbsKey = [Microsoft.Win32.Registry]::LocalMachine.OpenSubKey('SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\Notifications\OptionalFeatures\Recall', $false)
+                        if ($null -ne $cbsKey) {
+                            $selVal = $cbsKey.GetValue('Selection', $null)
+                            if ($null -ne $selVal) {
+                                $cbsRecallChecked = $true
+                                if ([int]$selVal -eq 1) {
+                                    $hasDiff = $true
+                                    $changes.Add([pscustomobject]@{
+                                        Kind    = 'Feature'
+                                        Name    = 'Recall'
+                                        Target  = 'WindowsOptionalFeature:Recall'
+                                        Current = 'Enabled'
+                                        New     = 'Disabled'
+                                    })
+                                }
                             }
                         }
                     } catch {
                         Write-Verbose $_.Exception.Message
+                    } finally {
+                        if ($null -ne $cbsKey) { $cbsKey.Close() }
+                    }
+                    if (-not $cbsRecallChecked) {
+                        $recallPolicyKey = $null
+                        try {
+                            $recallPolicyKey = [Microsoft.Win32.Registry]::LocalMachine.OpenSubKey('SOFTWARE\Policies\Microsoft\Windows\WindowsAI', $false)
+                            if ($null -ne $recallPolicyKey) {
+                                $allowRec = $recallPolicyKey.GetValue('AllowRecallEnablement', $null)
+                                if ($null -ne $allowRec -and [int]$allowRec -eq 0) {
+                                    $cbsRecallChecked = $true
+                                }
+                            }
+                        } catch {
+                            Write-Verbose $_.Exception.Message
+                        } finally {
+                            if ($null -ne $recallPolicyKey) { $recallPolicyKey.Close() }
+                        }
+                    }
+                    if (-not $cbsRecallChecked -and (Get-Command -Name 'Get-CimInstance' -ErrorAction SilentlyContinue)) {
+                        try {
+                            $recallCim = Get-CimInstance -ClassName 'Win32_OptionalFeature' -Filter "Name='Recall'" -ErrorAction SilentlyContinue
+                            foreach ($rc in @($recallCim)) {
+                                if ($null -ne $rc -and $null -ne $rc.PSObject.Properties['InstallState'] -and $null -ne $rc.InstallState -and ([int]$rc.InstallState -eq 1)) {
+                                    $hasDiff = $true
+                                    $changes.Add([pscustomobject]@{
+                                        Kind    = 'Feature'
+                                        Name    = 'Recall'
+                                        Target  = 'WindowsOptionalFeature:Recall'
+                                        Current = 'Enabled'
+                                        New     = 'Disabled'
+                                    })
+                                    break
+                                }
+                            }
+                        } catch {
+                            Write-Verbose $_.Exception.Message
+                        }
                     }
                 }
+            }
+        }
+
+        foreach ($taskItem in @(& $getProp $entry 'ScheduledTask')) {
+            $taskFullName = [string](& $getProp $taskItem 'Name')
+            $targetState = [string](& $getProp $taskItem 'State')
+            if ($null -eq $taskItem -or [string]::IsNullOrWhiteSpace($taskFullName) -or [string]::IsNullOrWhiteSpace($targetState)) { continue }
+            $hasDeclarative = $true
+            $currentTaskState = '<BULUNAMADI>'
+            try {
+                $tName = Split-Path $taskFullName -Leaf
+                $tPath = Split-Path $taskFullName -Parent
+                if ([string]::IsNullOrWhiteSpace($tPath)) { $tPath = '\' }
+                if (-not $tPath.EndsWith('\')) { $tPath += '\' }
+                $taskObj = Get-ScheduledTask -TaskName $tName -TaskPath $tPath -ErrorAction SilentlyContinue
+                if ($null -ne $taskObj -and $null -ne $taskObj.PSObject.Properties['State']) {
+                    $currentTaskState = [string]$taskObj.State
+                }
+            } catch {
+                $currentTaskState = '<OKUNAMADI>'
+            }
+            $taskMatches = if ($targetState -eq 'Disabled') { $currentTaskState -eq 'Disabled' } else { $currentTaskState -ne 'Disabled' -and $currentTaskState -notin @('<BULUNAMADI>', '<OKUNAMADI>') }
+            if (-not $taskMatches -and $currentTaskState -ne '<BULUNAMADI>') {
+                $hasDiff = $true
+                $changes.Add([pscustomobject]@{
+                    Kind    = 'ScheduledTask'
+                    Name    = $taskFullName
+                    Target  = $taskFullName
+                    Current = $currentTaskState
+                    New     = $targetState
+                })
             }
         }
 

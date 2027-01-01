@@ -15,14 +15,24 @@
     )
 
     if ([string]::IsNullOrWhiteSpace($TweakKey)) { return $null }
-    if ($null -eq $sync -or $null -eq $sync.configs) { return $null }
+    $syncRef = if (Test-Path -LiteralPath 'variable:sync' -ErrorAction SilentlyContinue) { $sync } else { $null }
+    if ($null -eq $syncRef -or -not $syncRef.configs) { return $null }
 
     if ($TweakKey.StartsWith('_', [System.StringComparison]::Ordinal)) { return $null }
     foreach ($cfgName in @('crysistweaks', 'crysisconfig')) {
-        $config = $sync.configs.$cfgName
+        $config = if ($syncRef.configs -is [System.Collections.IDictionary]) {
+            if ($syncRef.configs.Contains($cfgName)) { $syncRef.configs[$cfgName] } else { $null }
+        } else {
+            $cp = $syncRef.configs.PSObject.Properties[$cfgName]
+            if ($null -ne $cp) { $cp.Value } else { $null }
+        }
         if ($null -eq $config) { continue }
-        $property = $config.PSObject.Properties[$TweakKey]
-        if ($property) { return $property.Value }
+        if ($config -is [System.Collections.IDictionary]) {
+            if ($config.Contains($TweakKey)) { return $config[$TweakKey] }
+        } else {
+            $property = $config.PSObject.Properties[$TweakKey]
+            if ($property) { return $property.Value }
+        }
     }
 
     return $null
@@ -88,7 +98,8 @@ function Invoke-KaanDeclarativeTweak {
         [switch]$DryRun
     )
 
-    $isDryRun = $DryRun -or ($null -ne $sync -and $sync.DryRun -eq $true)
+    $syncRef = if (Test-Path -LiteralPath 'variable:sync' -ErrorAction SilentlyContinue) { $sync } else { $null }
+    $isDryRun = $DryRun -or ($null -ne $syncRef -and $syncRef.DryRun -eq $true)
     if ([string]::IsNullOrWhiteSpace($TweakKey)) {
         Write-KaanUiLog -Level "WARN" -Component "Tweaks" -Message "Gecersiz veya bos TweakKey saglandi."
         return $false
@@ -120,7 +131,8 @@ function Invoke-KaanDeclarativeTweak {
     $hasTxHelpers = [bool](Get-Command -Name 'Start-KaanRevertTransaction' -ErrorAction SilentlyContinue) -and
                     [bool](Get-Command -Name 'Add-KaanRevertStep' -ErrorAction SilentlyContinue) -and
                     [bool](Get-Command -Name 'Complete-KaanRevertTransaction' -ErrorAction SilentlyContinue)
-    $hasActiveTx = ($null -ne $sync -and ($sync -is [System.Collections.IDictionary]) -and $null -ne $sync['KaanActiveRevertTx']) -or ($null -ne $script:KaanActiveRevertTx)
+    $scriptActiveTx = if (Test-Path -LiteralPath 'variable:script:KaanActiveRevertTx' -ErrorAction SilentlyContinue) { $script:KaanActiveRevertTx } else { $null }
+    $hasActiveTx = ($null -ne $syncRef -and ($syncRef -is [System.Collections.IDictionary]) -and $syncRef.Contains('KaanActiveRevertTx') -and $null -ne $syncRef['KaanActiveRevertTx']) -or ($null -ne $scriptActiveTx)
     $localTx = $null
     if (-not $Undo -and -not $isDryRun -and $hasTxHelpers -and -not $hasActiveTx) {
         try { $localTx = Start-KaanRevertTransaction -Name $TweakKey } catch { $localTx = $null }
@@ -147,9 +159,27 @@ function Invoke-KaanDeclarativeTweak {
                 continue
             }
             try {
-                & ([scriptblock]::Create($s))
-                Write-KaanUiLog -Level "SUCCESS" -Component "Tweaks" -Message "Betik adimi tamamlandi ($TweakKey / $StepProperty)."
-                $stepApplied++
+                if (Get-Command -Name 'Invoke-KaanTweakScript' -ErrorAction SilentlyContinue) {
+                    $stepOk = [bool](Invoke-KaanTweakScript -ScriptText $s -Name "$TweakKey/$StepProperty" -DryRun:$false)
+                    if ($stepOk) {
+                        Write-KaanUiLog -Level "SUCCESS" -Component "Tweaks" -Message "Betik adimi tamamlandi ($TweakKey / $StepProperty)."
+                        $stepApplied++
+                    } else {
+                        $stepFailed++
+                    }
+                } else {
+                    $global:LASTEXITCODE = 0
+                    $stepErrs = @(& ([scriptblock]::Create($s)) 2>&1 | Where-Object { $_ -is [System.Management.Automation.ErrorRecord] })
+                    $stepEc = $global:LASTEXITCODE
+                    if (($null -ne $stepEc -and $stepEc -ne 0 -and $stepEc -notin @(-1978335189, -1978335135)) -or $stepErrs.Count -gt 0) {
+                        $errMsg = if ($stepErrs.Count -gt 0) { $stepErrs[0].Exception.Message } else { "Cikis kodu: $stepEc" }
+                        Write-KaanUiLog -Level "ERROR" -Component "Tweaks" -Message "Betik adimi basarisiz ($TweakKey / $StepProperty): $errMsg"
+                        $stepFailed++
+                    } else {
+                        Write-KaanUiLog -Level "SUCCESS" -Component "Tweaks" -Message "Betik adimi tamamlandi ($TweakKey / $StepProperty)."
+                        $stepApplied++
+                    }
+                }
             } catch {
                 Write-KaanUiLog -Level "ERROR" -Component "Tweaks" -Message "Betik adimi basarisiz ($TweakKey / $StepProperty): $($_.Exception.Message)"
                 $stepFailed++
@@ -183,7 +213,7 @@ function Invoke-KaanDeclarativeTweak {
             # as a wildcard and would delete every value of the key (ModuleLogging\ModuleNames
             # holds one value named '*'). Only the value itself is removed here.
             $literalPath = [string]$item.Path
-            if ($literalPath -match '^(HKCU:|HKEY_CURRENT_USER\\)' -and (Get-Command -Name 'Resolve-KaanRegistryTarget' -ErrorAction SilentlyContinue)) {
+            if ($literalPath -match '^(?:(?:Microsoft\.PowerShell\.Core\\)?Registry::)?(?:HKCU:|HKEY_CURRENT_USER\\)' -and (Get-Command -Name 'Resolve-KaanRegistryTarget' -ErrorAction SilentlyContinue)) {
                 $rTarget = Resolve-KaanRegistryTarget -Path $literalPath
                 if ($rTarget -and $rTarget.Ok -and -not [string]::IsNullOrWhiteSpace($rTarget.ResolvedPath)) {
                     $literalPath = $rTarget.ResolvedPath
@@ -195,7 +225,7 @@ function Invoke-KaanDeclarativeTweak {
                 $result = $true
             } else {
                 $result = Invoke-KaanGuardedRegistryWrite -Path $literalPath -Name $literalName -Owner $TweakKey -Write {
-                    $hiveMatch = [regex]::Match($literalPath, '^(?:Microsoft\.PowerShell\.Core\\Registry::)?(?:(?<hive>HKLM|HKCU):\\|HKEY_USERS\\(?<sid>S-1-5-[0-9-]+)\\)(?<subKey>.+)$', ([System.Text.RegularExpressions.RegexOptions]::IgnoreCase -bor [System.Text.RegularExpressions.RegexOptions]::CultureInvariant))
+                    $hiveMatch = [regex]::Match($literalPath, '^(?:(?:Microsoft\.PowerShell\.Core\\)?Registry::)?(?:(?<hive>HKLM|HKCU):\\|HKEY_USERS\\(?<sid>S-1-5-[0-9-]+)\\)(?<subKey>.+)$', ([System.Text.RegularExpressions.RegexOptions]::IgnoreCase -bor [System.Text.RegularExpressions.RegexOptions]::CultureInvariant))
                     if (-not $hiveMatch.Success) {
                         Write-KaanUiLog -Level "ERROR" -Component "Registry" -Message "Desteklenmeyen kayit defteri yolu: $literalPath"
                         return $false
@@ -246,7 +276,10 @@ function Invoke-KaanDeclarativeTweak {
         # Sistemde olmayan bir servis hata degildir (surum farki); Set-KaanService
         # zaten uyari birakir. Yalnizca gercek yapilandirma hatalari sayilir.
         if (Test-KaanActionFailed $result) {
-            if ($null -eq (Get-Service -Name ([string]$item.Name) -ErrorAction SilentlyContinue)) { continue }
+            $svcErr = $null
+            $svcFound = Get-Service -Name ([string]$item.Name) -ErrorAction SilentlyContinue -ErrorVariable svcErr
+            $isMissingSvc = ($null -eq $svcFound) -and (@($svcErr | Where-Object { $_.CategoryInfo.Category -eq [System.Management.Automation.ErrorCategory]::ObjectNotFound }).Count -gt 0 -or @($svcErr).Count -eq 0)
+            if ($isMissingSvc -and @($svcErr | Where-Object { $_.CategoryInfo.Category -ne [System.Management.Automation.ErrorCategory]::ObjectNotFound }).Count -eq 0) { continue }
             $failed++
         } else {
             $applied++
