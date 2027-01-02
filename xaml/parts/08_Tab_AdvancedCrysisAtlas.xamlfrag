@@ -134,15 +134,15 @@
                     <Border Grid.Row="2" Name="WPFKaanTweaksActionBar" Margin="10,6,10,8" Padding="14,8" CornerRadius="{DynamicResource CardCornerRadius}" BorderThickness="1"
                             Background="{DynamicResource CardBackgroundColor}" BorderBrush="{DynamicResource CardBorderColor}">
                         <DockPanel LastChildFill="True">
-                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                                <Button Name="WPFKaanTweaksPresetStandard" Content="Standart" Width="Auto" MinWidth="74" Height="30" Padding="10,0" Margin="0,0,6,0"/>
-                                <Button Name="WPFKaanTweaksPresetMinimal" Content="Minimal" Width="Auto" MinWidth="68" Height="30" Padding="10,0" Margin="0,0,6,0"/>
-                                <Button Name="WPFKaanTweaksPresetAdvanced" Content="Gelişmiş" Width="Auto" MinWidth="74" Height="30" Padding="10,0" Margin="0,0,6,0"/>
-                                <Button Name="WPFKaanTweaksSelectAll" Content="Tümünü Seç" Width="Auto" MinWidth="84" Height="30" Padding="10,0" Margin="0,0,6,0"/>
-                                <Button Name="WPFKaanTweaksClear" Content="Temizle" Width="Auto" MinWidth="68" Height="30" Padding="10,0" Margin="0,0,10,0"/>
-                                <Button Name="WPFKaanTweaksUndoSelected" Content="Geri Al" Width="Auto" MinWidth="80" Height="30" Padding="12,0" Margin="0,0,6,0"/>
-                                <Button Name="WPFKaanTweaksApplySelected" Content="Seçilenleri Uygula" Width="Auto" MinWidth="130" Height="30" Padding="14,0" Style="{StaticResource KaanPrimaryButtonStyle}"/>
-                            </StackPanel>
+                            <WrapPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Right">
+                                <Button Name="WPFKaanTweaksPresetStandard" Content="Standart" Width="Auto" MinWidth="74" Height="30" Padding="10,0" Margin="0,2,6,2"/>
+                                <Button Name="WPFKaanTweaksPresetMinimal" Content="Minimal" Width="Auto" MinWidth="68" Height="30" Padding="10,0" Margin="0,2,6,2"/>
+                                <Button Name="WPFKaanTweaksPresetAdvanced" Content="Gelişmiş" Width="Auto" MinWidth="74" Height="30" Padding="10,0" Margin="0,2,6,2"/>
+                                <Button Name="WPFKaanTweaksSelectAll" Content="Tümünü Seç" Width="Auto" MinWidth="84" Height="30" Padding="10,0" Margin="0,2,6,2"/>
+                                <Button Name="WPFKaanTweaksClear" Content="Temizle" Width="Auto" MinWidth="68" Height="30" Padding="10,0" Margin="0,2,10,2"/>
+                                <Button Name="WPFKaanTweaksUndoSelected" Content="Geri Al" Width="Auto" MinWidth="80" Height="30" Padding="12,0" Margin="0,2,6,2"/>
+                                <Button Name="WPFKaanTweaksApplySelected" Content="Seçilenleri Uygula" Width="Auto" MinWidth="130" Height="30" Padding="14,0" Margin="0,2,0,2" Style="{StaticResource KaanPrimaryButtonStyle}"/>
+                            </WrapPanel>
                             <TextBlock Name="WPFKaanTweaksSelectedCount" Text="0 değişiklik seçili" FontWeight="SemiBold"
                                        VerticalAlignment="Center" Foreground="{DynamicResource AccentNeonColor}"/>
                         </DockPanel>
@@ -163,7 +163,7 @@
                                 <TextBlock Text="Görünüm ve Ölçeklendirme" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource MainForegroundColor}" Margin="0,0,0,8"/>
                                 <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
                                     <TextBlock Text="Tema:" VerticalAlignment="Center" Margin="0,0,8,0" Foreground="{DynamicResource MainForegroundColor}"/>
-                                    <ComboBox Name="WPFSettingsThemeCombo" Width="180" Height="32" Margin="0,0,16,0" SelectedIndex="0">
+                                    <ComboBox Name="WPFSettingsThemeCombo" Width="180" MinWidth="120" Height="32" Margin="0,0,16,0" SelectedIndex="0">
                                         <ComboBoxItem Content="Koyu (Fluent Dark)" Tag="Dark"/>
                                         <ComboBoxItem Content="Açık (Fluent Light)" Tag="Light"/>
                                         <ComboBoxItem Content="Sistem Varsayılanı" Tag="Auto"/>
@@ -175,7 +175,7 @@
                                         <ComboBoxItem Content="Sepia" Tag="Sepia"/>
                                     </ComboBox>
                                     <TextBlock Text="Dil:" VerticalAlignment="Center" Margin="0,0,8,0" Foreground="{DynamicResource MainForegroundColor}"/>
-                                    <ComboBox Name="WPFSettingsLanguageCombo" Width="160" Height="32" SelectedIndex="0">
+                                    <ComboBox Name="WPFSettingsLanguageCombo" Width="160" MinWidth="120" Height="32" SelectedIndex="0">
                                         <ComboBoxItem Content="Türkçe (tr-TR)" Tag="tr-TR"/>
                                         <ComboBoxItem Content="English (en-US)" Tag="en-US"/>
                                     </ComboBox>

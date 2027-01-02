@@ -49,13 +49,16 @@
                         Set-DnsClientServerAddress -InterfaceIndex $ad.InterfaceIndex -ResetServerAddresses -ErrorAction SilentlyContinue
                     }
                     Clear-DnsClientCache -ErrorAction SilentlyContinue
+                    Restore-KaanDnsState -DryRun:$sync.DryRun
                     Write-Host "`n  DNS adresleri DHCP (Otomatik) olarak sıfırlandı." -ForegroundColor Green
                 }
-                Restore-KaanDnsState -DryRun:$sync.DryRun
                 Read-Host "`n  Devam etmek için ENTER'a basın..."
             }
             "4" {
                 Remove-KaanGoodbyeDpi -DryRun:$sync.DryRun
+                if (Get-Command -Name 'Unregister-KaanVpnGuard' -ErrorAction SilentlyContinue) {
+                    Unregister-KaanVpnGuard -DryRun:$sync.DryRun | Out-Null
+                }
                 Read-Host "`n  Devam etmek için ENTER'a basın..."
             }
             "5" {
@@ -105,11 +108,21 @@
                     $rollbackSteps++
                     try { & $recordStep "Defender ASR / LSA" (Undo-KaanEndpointHardening -DryRun:$sync.DryRun) }
                     catch { Write-Host "     HATA (Hardening): $($_.Exception.Message)" -ForegroundColor Red; [void]$rollbackFailures.Add("Defender ASR / LSA") }
-                    # 3. GoodbyeDPI
+                    # 3. GoodbyeDPI, Zapret DPI & VPN Guard
                     $rollbackSteps++
                     try { & $recordStep "GoodbyeDPI" (Remove-KaanGoodbyeDpi -DryRun:$sync.DryRun) }
                     catch { Write-Host "     HATA (GoodbyeDPI): $($_.Exception.Message)" -ForegroundColor Red; [void]$rollbackFailures.Add("GoodbyeDPI") }
-                    # 4. DNS
+                    if (Get-Command -Name 'Remove-KaanZapretDpi' -ErrorAction SilentlyContinue) {
+                        $rollbackSteps++
+                        try { & $recordStep "ZapretDPI" (Remove-KaanZapretDpi -DryRun:$sync.DryRun) }
+                        catch { Write-Host "     HATA (ZapretDPI): $($_.Exception.Message)" -ForegroundColor Red; [void]$rollbackFailures.Add("ZapretDPI") }
+                    }
+                    if (Get-Command -Name 'Unregister-KaanVpnGuard' -ErrorAction SilentlyContinue) {
+                        $rollbackSteps++
+                        try { & $recordStep "VpnGuard" (Unregister-KaanVpnGuard -DryRun:$sync.DryRun) }
+                        catch { Write-Host "     HATA (VpnGuard): $($_.Exception.Message)" -ForegroundColor Red; [void]$rollbackFailures.Add("VpnGuard") }
+                    }
+                    # 4. DNS (Reset-KaanDnsDhcp already invokes Restore-KaanDnsState)
                     $rollbackSteps++
                     try {
                         if (Get-Command Reset-KaanDnsDhcp -ErrorAction SilentlyContinue) {
@@ -118,11 +131,9 @@
                             $adapters = @(Get-NetAdapter -ErrorAction SilentlyContinue | Where-Object { $_.Status -eq 'Up' })
                             foreach ($ad in $adapters) { Set-DnsClientServerAddress -InterfaceIndex $ad.InterfaceIndex -ResetServerAddresses -ErrorAction SilentlyContinue }
                             Clear-DnsClientCache -ErrorAction SilentlyContinue
+                            & $recordStep "DNS durumu geri yukleme" (Restore-KaanDnsState -DryRun:$sync.DryRun)
                         }
                     } catch { Write-Host "     HATA (DNS): $($_.Exception.Message)" -ForegroundColor Red; [void]$rollbackFailures.Add("DNS (DHCP sifirlama)") }
-                    $rollbackSteps++
-                    try { & $recordStep "DNS durumu geri yukleme" (Restore-KaanDnsState -DryRun:$sync.DryRun) }
-                    catch { Write-Host "     HATA (DNS durumu): $($_.Exception.Message)" -ForegroundColor Red; [void]$rollbackFailures.Add("DNS durumu geri yukleme") }
 
                     if ($rollbackFailures.Count -gt 0) {
                         Write-Host ("`n  KISMI SIFIRLAMA: {0}/{1} adim tamamlandi, {2} adim BASARISIZ." -f ($rollbackSteps - $rollbackFailures.Count), $rollbackSteps, $rollbackFailures.Count) -ForegroundColor Red

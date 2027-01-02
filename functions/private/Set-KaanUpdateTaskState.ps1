@@ -127,6 +127,7 @@ function Restore-KaanUpdateTaskState {
         $failedTasks = 0
 
         $filterPatterns = @($TaskPaths | Where-Object { -not [string]::IsNullOrWhiteSpace([string]$_) })
+        $remainingEntries = [System.Collections.Generic.List[object]]::new()
         foreach ($entry in @($state.Tasks)) {
             if ($filterPatterns.Count -gt 0) {
                 $fullTask = ($entry.TaskPath.TrimEnd('\') + '\' + $entry.TaskName)
@@ -138,6 +139,7 @@ function Restore-KaanUpdateTaskState {
                     }
                 }
                 if (-not $matchedPath) {
+                    $remainingEntries.Add($entry)
                     continue
                 }
             }
@@ -152,13 +154,25 @@ function Restore-KaanUpdateTaskState {
                 $restored++
             } catch {
                 $failedTasks++
+                $remainingEntries.Add($entry)
                 Write-WinUtilLog -Level "ERROR" -Component "Updates" -Message "Gorev yeniden etkinlestirilemedi $($entry.TaskPath)$($entry.TaskName): $($_.Exception.Message)"
             }
         }
 
         Write-WinUtilLog -Component "Updates" -Message "Zamanlanmis gorevler geri yuklendi: $restored etkinlestirildi, $leftAlone dokunulmadi (zaten devre disiydi)."
-        # The record is kept while a task could not be enabled, so a later run can still do it
+        # The record is kept while a task could not be enabled or unrestored subset entries remain
         if ($failedTasks -gt 0) { return $false }
+        if ($remainingEntries.Count -gt 0) {
+            $updatedJson = ([pscustomobject]@{ SavedAt = (Get-Date).ToString('o'); Tasks = $remainingEntries.ToArray() } | ConvertTo-Json -Depth 5)
+            $tmpState = "$statePath.$([guid]::NewGuid().ToString('N')).tmp"
+            try {
+                [IO.File]::WriteAllText($tmpState, $updatedJson, [Text.UTF8Encoding]::new($false))
+                if ([IO.File]::Exists($statePath)) { [IO.File]::Replace($tmpState, $statePath, [NullString]::Value) } else { [IO.File]::Move($tmpState, $statePath) }
+            } finally {
+                if ([IO.File]::Exists($tmpState)) { [IO.File]::Delete($tmpState) }
+            }
+            return $true
+        }
         Remove-Item -LiteralPath $statePath -Force -ErrorAction SilentlyContinue
         return $true
     } catch {

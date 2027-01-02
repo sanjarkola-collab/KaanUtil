@@ -70,7 +70,7 @@
     }
 
     if (-not [string]::IsNullOrWhiteSpace($ExpectedSha256)) {
-        $expected = $ExpectedSha256.Trim().Replace('sha256:', '')
+        $expected = [regex]::Replace($ExpectedSha256.Trim(), '^sha256:', '', ([System.Text.RegularExpressions.RegexOptions]::IgnoreCase -bor [System.Text.RegularExpressions.RegexOptions]::CultureInvariant))
         if ($null -eq $actual -or $actual -ne $expected.ToUpperInvariant()) {
             Write-KaanUiLog -Level "ERROR" -Component $Component -Message "$fileName SHA-256 ESLESMEDI. Beklenen: $expected  Bulunan: $actual"
             $failed = $true

@@ -52,14 +52,13 @@
     }
 
     $headers = @{
-        "User-Agent"   = "dnsleaktestcli/0.7 (KaanUtil)"
-        "Content-Type" = "application/json;charset=UTF-8"
+        "User-Agent" = "dnsleaktestcli/0.7 (KaanUtil)"
     }
 
     # 1. Aşama: UUID tanımlayıcılarını servise bildir
     try {
         $initBody = @{ identifiers = $testIDs } | ConvertTo-Json -Compress -Depth 4
-        $null = Invoke-RestMethod -Uri "https://www.dnsleaktest.com/api/v1/identifiers" -Method Post -Body $initBody -Headers $headers -TimeoutSec 10 -ErrorAction Stop
+        $null = Invoke-RestMethod -Uri "https://www.dnsleaktest.com/api/v1/identifiers" -Method Post -Body $initBody -ContentType "application/json; charset=utf-8" -UserAgent $headers["User-Agent"] -TimeoutSec 10 -ErrorAction Stop
     } catch { Write-KaanUiLog -Level "WARN" -Component "DnsLeak" -Message "DNS leak testi baslatilamadi: $($_.Exception.Message)" }
 
     # 2. Aşama: Her benzersiz alt alan adını çöz
@@ -79,7 +78,7 @@
     $res = $null
     try {
         $queryBody = @{ queries = $testIDs } | ConvertTo-Json -Compress -Depth 4
-        $res = Invoke-RestMethod -Uri "https://www.dnsleaktest.com/api/v1/servers-for-result" -Method Post -Body $queryBody -Headers $headers -TimeoutSec 10
+        $res = Invoke-RestMethod -Uri "https://www.dnsleaktest.com/api/v1/servers-for-result" -Method Post -Body $queryBody -ContentType "application/json; charset=utf-8" -UserAgent $headers["User-Agent"] -TimeoutSec 10
     } catch {
         Write-KaanUiLog -Level "WARN" -Component "DnsLeak" -Message "dnsleaktest.com sonuc servisine ulasilamadi, bash.ws motoruna geciliyor: $($_.Exception.Message)"
     }
@@ -115,7 +114,7 @@
     $res = @($res | Where-Object { $null -ne $_ })
     if ($Json) {
         if ($res.Count -eq 0) { return "[]" }
-        return ($res | ConvertTo-Json -Depth 5)
+        return (ConvertTo-Json -InputObject @($res) -Depth 5)
     }
 
     if ($res.Count -eq 0) {

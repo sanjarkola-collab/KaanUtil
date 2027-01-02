@@ -341,7 +341,7 @@
         # Handled also suppresses the Windows warning sound.
         if ($modifiers -eq [Windows.Input.ModifierKeys]::Alt) {
             switch ($keyEventArgs.SystemKey) {
-                { $_ -in "U", "I" } { Invoke-WPFButton "WPFTab1BT"; $keyEventArgs.Handled = $true } # Uygulamalar (Install)
+                { $_ -in "U", "I" } { if ($null -eq $sync.WPFTab1BT -or $sync.WPFTab1BT.IsEnabled) { Invoke-WPFButton "WPFTab1BT" }; $keyEventArgs.Handled = $true } # Uygulamalar (Install)
                 { $_ -in "O", "T" } { Invoke-WPFButton "WPFTab2BT"; $keyEventArgs.Handled = $true } # Optimizasyon (Tweaks)
                 "Y" { Invoke-WPFButton "WPFTab3BT"; $keyEventArgs.Handled = $true } # Yapilandirma (Config)
                 "G" { Invoke-WPFTab "WPFTab4BT"; $keyEventArgs.Handled = $true } # Guncellemeler (Updates)

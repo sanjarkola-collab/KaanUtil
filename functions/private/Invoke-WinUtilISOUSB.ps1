@@ -148,7 +148,7 @@ function Invoke-WinUtilISOWriteUSB {
 
             # Phase 1: Clean disk via diskpart (retry once if the drive is not yet ready)
             $dpStagingDir = if (Get-Command -Name 'Get-KaanSecureStagingDirectory' -ErrorAction SilentlyContinue) {
-                Get-KaanSecureStagingDirectory -Name 'iso-usb' -Unique -Component 'ISOUSB'
+                Get-KaanSecureStagingDirectory -Name 'staging' -Unique -Component 'ISOUSB'
             } else {
                 $null
             }
@@ -184,10 +184,10 @@ function Invoke-WinUtilISOWriteUSB {
                 Update-Disk -Number $DiskNumber
                 $diskObj = Get-Disk -Number $DiskNumber
                 if ($diskObj.PartitionStyle -eq 'RAW') {
-                    Initialize-Disk -Number $DiskNumber -PartitionStyle GPT
+                    Initialize-Disk -Number $DiskNumber -PartitionStyle GPT -ErrorAction Stop
                     Write-WinUtilISOLog "Disk $DiskNumber initialized as GPT."
                 } else {
-                    Set-Disk -Number $DiskNumber -PartitionStyle GPT
+                    Set-Disk -Number $DiskNumber -PartitionStyle GPT -ErrorAction Stop
                     Write-WinUtilISOLog "Disk $DiskNumber converted to GPT (was $($diskObj.PartitionStyle))."
                 }
 
@@ -195,7 +195,7 @@ function Invoke-WinUtilISOWriteUSB {
                 # (diskpart's 'format' command can fail with "no volume selected" on fresh/never-formatted drives)
                 $volLabel = "W11-" + (Get-Date).ToString('yyMMdd')
                 $dpFile2  = Join-Path $dpBaseDir "winutil_diskpart2_$(Get-Random).txt"
-                $maxFat32PartitionMB = 32768
+                $maxFat32PartitionMB = 32000
                 $diskSizeMB = [int][Math]::Floor((Get-Disk -Number $DiskNumber).Size / 1MB)
                 $createPartitionCommand = "create partition primary"
                 if ($diskSizeMB -gt $maxFat32PartitionMB) {
@@ -237,8 +237,8 @@ function Invoke-WinUtilISOWriteUSB {
             # Format using Format-Volume (reliable on fresh drives; diskpart format fails
             # with 'no volume selected' when the partition has never been formatted before)
             Write-WinUtilISOLog "Formatting Partition $($winpePart.PartitionNumber) as FAT32 (label: $volLabel)..."
-            Get-Partition -DiskNumber $DiskNumber -PartitionNumber $winpePart.PartitionNumber |
-                Format-Volume -FileSystem FAT32 -NewFileSystemLabel $volLabel -Force -Confirm:$false
+            Get-Partition -DiskNumber $DiskNumber -PartitionNumber $winpePart.PartitionNumber -ErrorAction Stop |
+                Format-Volume -FileSystem FAT32 -NewFileSystemLabel $volLabel -Force -Confirm:$false -ErrorAction Stop
             Write-WinUtilISOLog "Partition $($winpePart.PartitionNumber) formatted as FAT32."
 
             Step-WinUtilJob -Status "Assigning drive letters..." -Percent 30
@@ -252,7 +252,7 @@ function Invoke-WinUtilISOWriteUSB {
             }
             $usbLetter = Get-WinUtilFreeDriveLetter
             if (-not $usbLetter) { throw "No free drive letters (D-Z) available to assign to the USB data partition." }
-            Set-Partition -DiskNumber $DiskNumber -PartitionNumber $winpePart.PartitionNumber -NewDriveLetter $usbLetter
+            Set-Partition -DiskNumber $DiskNumber -PartitionNumber $winpePart.PartitionNumber -NewDriveLetter $usbLetter -ErrorAction Stop
             Write-WinUtilISOLog "Assigned drive letter $usbLetter to WINPE partition (Partition $($winpePart.PartitionNumber))."
             Start-Sleep -Seconds 2
 
@@ -297,7 +297,7 @@ function Invoke-WinUtilISOWriteUSB {
                     Set-ItemProperty -LiteralPath $installWim -Name IsReadOnly -Value $false
                     $splitDest = Join-Path $usbDrive "sources\install.swm"
                     New-Item -ItemType Directory -Path (Split-Path $splitDest) -Force | Out-Null
-                    Split-WindowsImage -ImagePath $installWim -SplitImagePath $splitDest -FileSize 3800 -CheckIntegrity
+                    Split-WindowsImage -ImagePath $installWim -SplitImagePath $splitDest -FileSize 3800 -CheckIntegrity -ErrorAction Stop
                     Write-WinUtilISOLog "install.wim split complete."
                     Write-WinUtilISOLog "Copying remaining files to USB..."
                     Invoke-WinUtilRobocopy -Source $contentsDir -Destination $usbDrive -Arguments @("/E","/XF","install.wim","/NFL","/NDL","/NJH","/NJS")

@@ -146,7 +146,8 @@ function Set-KaanInterruptAffinity {
     } catch {
         Write-KaanUiLog -Level "DEBUG" -Component "InterruptAffinity" -Message "CPU topolojisi sorgulanamadi: $($_.Exception.Message)"
     }
-    $maxValidCore = [math]::Min($procCount, $pCoreLogicalLimit) - 1
+    $maxValidCore = [math]::Min([math]::Min($procCount, $pCoreLogicalLimit), 63) - 1
+    if ($maxValidCore -lt 0) { $maxValidCore = 0 }
 
     $values = New-Object System.Collections.Generic.List[object]
     foreach ($dev in $devices) {

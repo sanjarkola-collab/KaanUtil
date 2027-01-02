@@ -380,7 +380,7 @@ Describe "XAML document" {
 
             # The letter the tooltip promises is the one the key handler routes to this tab
             $letter = $shortcut.Groups[1].Value
-            $route = '(?m)^\s*(?:"' + $letter + '"|\{\s*\$_\s+-in\s+[^}]*"' + $letter + '"[^}]*\})\s*\{\s*Invoke-(?:WPFButton|WPFTab)\s+"' + $name + '"'
+            $route = '(?m)^\s*(?:"' + $letter + '"|\{\s*\$_\s+-in\s+[^}]*"' + $letter + '"[^}]*\})\s*\{\s*(?:if\s*\([^)]*\.IsEnabled\)\s*\{\s*)?Invoke-(?:WPFButton|WPFTab)\s+"' + $name + '"'
             $uiScript | Should -Match $route -Because "Alt+$letter has to open $name"
         }
     }

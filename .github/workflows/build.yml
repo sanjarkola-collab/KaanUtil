@@ -22,6 +22,7 @@ jobs:
   integrity:
     name: Integrity Gate (0 error required)
     runs-on: windows-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -51,7 +52,9 @@ jobs:
           & powershell.exe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File .\Compile.ps1 -Release
           if ($LASTEXITCODE -ne 0) { throw "WinPS 5.1 Compile.ps1 -Release failed." }
           $sha51 = (Get-FileHash -LiteralPath .\output\KaanUtil.ps1 -Algorithm SHA256).Hash.ToUpperInvariant()
+          Remove-Item -LiteralPath .\output\KaanUtil.ps1 -Force -ErrorAction Stop
           & .\Compile.ps1 -Release
+          if ($LASTEXITCODE -ne 0) { throw "PS 7 Compile.ps1 -Release failed." }
           if (-not (Test-Path .\output\KaanUtil.ps1)) { throw "Compile produced no output." }
           $sha7 = (Get-FileHash -LiteralPath .\output\KaanUtil.ps1 -Algorithm SHA256).Hash.ToUpperInvariant()
           if ($sha51 -cne $sha7) {
@@ -65,7 +68,7 @@ jobs:
         run: |
           & .\tools\New-KaanReleaseZip.ps1 -PackageMode Release -SkipBuild -OutputPath 'output\KaanUtil_Release.zip'
           $zipSize = (Get-Item -LiteralPath 'output\KaanUtil_Release.zip').Length
-          if ($zipSize -ge 2097152) {
+          if ($zipSize -gt 2097152) {
             throw "KaanUtil_Release.zip exceeded 2 MB budget: $zipSize bytes"
           }
           Write-Host "::notice::KaanUtil_Release.zip budget PASS ($zipSize bytes / 2,097,152 max)"
@@ -122,7 +125,7 @@ jobs:
         shell: pwsh
         run: |
           $bad = 0
-          Get-ChildItem .\config -Filter *.json | ForEach-Object {
+          Get-ChildItem .\config -Filter *.json -Recurse | ForEach-Object {
             try {
               $null = Get-Content $_.FullName -Raw -Encoding UTF8 | ConvertFrom-Json -ErrorAction Stop
             } catch {

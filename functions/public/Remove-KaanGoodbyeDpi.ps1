@@ -149,8 +149,14 @@ function Remove-KaanGoodbyeDpi {
             }
         }
         if (-not $deleted) {
-            $res = Invoke-KaanElevatedProcess -FilePath $scExe -ArgumentList "delete `"$name`"" -TimeoutSeconds 15
-            $exitCode = if ($res) { [int]$res.ExitCode } else { -1 }
+            if (Get-Command -Name 'Invoke-KaanElevatedProcess' -ErrorAction SilentlyContinue) {
+                $res = Invoke-KaanElevatedProcess -FilePath $scExe -ArgumentList "delete `"$name`"" -TimeoutSeconds 15
+                $exitCode = if ($res) { [int]$res.ExitCode } else { -1 }
+            } else {
+                $global:LASTEXITCODE = 0
+                & $scExe delete $name | Out-Null
+                $exitCode = [int]$LASTEXITCODE
+            }
             if ($exitCode -eq 0 -or $exitCode -eq 1060) {
                 $deleted = $true
             } elseif ($exitCode -eq 1072) {

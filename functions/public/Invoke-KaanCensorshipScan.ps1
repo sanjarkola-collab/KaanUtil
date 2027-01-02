@@ -50,6 +50,7 @@ function Test-KaanTlsReach {
 
     $reach = [pscustomobject]@{ TcpOk = $false; TlsOk = $false; CertValid = $null; SslError = $null }
     $tcpClient = $null
+    $asyncConnect = $null
     try {
         $tcpClient = New-Object System.Net.Sockets.TcpClient
         $asyncConnect = $tcpClient.BeginConnect($Address, 443, $null, $null)
@@ -59,6 +60,10 @@ function Test-KaanTlsReach {
         }
     } catch {
         $reach.TcpOk = $false
+    } finally {
+        if ($asyncConnect -and $asyncConnect.AsyncWaitHandle) {
+            try { $asyncConnect.AsyncWaitHandle.Close() } catch { $null = $_ }
+        }
     }
 
     if ($reach.TcpOk) {

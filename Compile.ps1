@@ -219,7 +219,7 @@ function Assert-KaanJsonText {
 $temporaryPath = $null
 $outputReplaced = $false
 try {
-    $buildVersion = [DateTime]::Now.ToString("yy.MM.dd", $invariantCulture)
+    $buildVersion = [DateTime]::UtcNow.ToString("yy.MM.dd", $invariantCulture)
     $isLocalCompile = -not [string]::Equals($env:GITHUB_ACTIONS, "true", [StringComparison]::OrdinalIgnoreCase)
 
     # --- 1-2. start.ps1 -------------------------------------------------------------------
@@ -322,7 +322,6 @@ try {
                     if ($bundleText -cmatch 'KAAN_DM_MODULES_BEGIN') {
                         throw "DriverManager.ps1 modul inline birlestirme basarisiz (KAAN_DM_MODULES_BEGIN kaldi)."
                     }
-                    $bundleBytes = $writeEncoding.GetBytes($bundleText)
                 }
             }
         }
@@ -341,6 +340,7 @@ try {
     $xamlBuilderPath = [IO.Path]::Combine($compileRoot, "tools\Build-KaanXaml.ps1")
     $xamlPartsDir = [IO.Path]::Combine($compileRoot, "xaml\parts")
     if ([IO.File]::Exists($xamlBuilderPath) -and [IO.Directory]::Exists($xamlPartsDir)) {
+        $global:LASTEXITCODE = 0
         & $xamlBuilderPath | Out-Null
         if ($LASTEXITCODE -ne 0) {
             throw "xaml\parts derleme basarisiz (Build-KaanXaml.ps1)."
@@ -411,7 +411,7 @@ try {
     $outputDirectory = [IO.Path]::Combine($compileRoot, "output")
     [void][IO.Directory]::CreateDirectory($outputDirectory)
     $outputPath = [IO.Path]::Combine($outputDirectory, "KaanUtil.ps1")
-    $temporaryPath = $outputPath + ".tmp"
+    $temporaryPath = "$outputPath.$([guid]::NewGuid().ToString('N')).tmp"
     [IO.File]::WriteAllText($temporaryPath, $compiledText, $writeEncoding)
     if ([IO.File]::Exists($outputPath)) {
         # One filesystem operation, not Copy(overwrite): that truncates the target first, so an

@@ -202,6 +202,33 @@ function Test-WinUtilOwnsFileProcess {
 # that process's exit code. An invoked or in-memory script must return without closing its caller.
 $script:WinUtilIsFileProcess = Test-WinUtilOwnsFileProcess
 
+# KaanUtil-Baslat.cmd falls back to output\KaanUtil.ps1 directly only when Start-KaanUtil.ps1 is missing.
+if ($env:KAANUTIL_FROM_CMD -eq '1') {
+    $rawCmdFromLauncher = [string]$env:KAANUTIL_RAW_CMDLINE
+    $selfCmdFromLauncher = [string]$env:SELF_CMD
+    Remove-Item -LiteralPath Env:\KAANUTIL_FROM_CMD, Env:\KAANUTIL_RAW_CMDLINE, Env:\KAANUTIL_ARG_COUNT, Env:\SELF_CMD -ErrorAction SilentlyContinue
+    if (-not [string]::IsNullOrWhiteSpace($rawCmdFromLauncher)) {
+        $tailCheck = $rawCmdFromLauncher.Trim()
+        $matchedAfter = $null
+        foreach ($cand in @($selfCmdFromLauncher, $(if ($selfCmdFromLauncher) { [IO.Path]::GetFileName($selfCmdFromLauncher) } else { $null }), 'KaanUtil-Baslat.cmd', 'KaanUtil-Baslat')) {
+            if ([string]::IsNullOrWhiteSpace($cand)) { continue }
+            $idx = $tailCheck.IndexOf($cand, [StringComparison]::OrdinalIgnoreCase)
+            if ($idx -ge 0) {
+                $after = $idx + $cand.Length
+                if ($after -lt $tailCheck.Length -and $tailCheck[$after] -eq '"') { $after++ }
+                $matchedAfter = $tailCheck.Substring($after).Trim(' ', "`t", '"')
+                break
+            }
+        }
+        if (-not [string]::IsNullOrWhiteSpace($matchedAfter)) {
+            Write-Host "[HATA] Komut satiri bayraklari Start-KaanUtil.ps1 gerektirir." -ForegroundColor Red
+            $global:LASTEXITCODE = 4
+            if ($script:WinUtilIsFileProcess) { exit 4 }
+            return 4
+        }
+    }
+}
+
 #===========================================================================
 # Argument checks that need no configuration run before elevation, so a mistyped -Action or a
 # mode conflict costs no UAC prompt. -Preset and -OnlyApps are checked in scripts/main.ps1,
@@ -236,7 +263,9 @@ if ($PSBoundParameters.ContainsKey('Action')) {
 }
 
 $kaanHasPreset = -not [string]::IsNullOrWhiteSpace($Preset)
-$kaanHasConfig = -not [string]::IsNullOrWhiteSpace($Config) -or -not [string]::IsNullOrWhiteSpace($ExportConfig)
+$kaanHasOnlyConfig = -not [string]::IsNullOrWhiteSpace($Config)
+$kaanHasExportConfig = -not [string]::IsNullOrWhiteSpace($ExportConfig)
+$kaanHasConfig = $kaanHasOnlyConfig -or $kaanHasExportConfig
 $kaanHasOnlyApps = @($OnlyApps | Where-Object { -not [string]::IsNullOrWhiteSpace($_) }).Count -gt 0
 $kaanWantsTerminal = [bool]($Terminal -or $TUI)
 
@@ -252,7 +281,8 @@ $kaanConflicts = New-Object System.Collections.Generic.List[string]
 switch ($script:KaanRunMode) {
     'Action' {
         if ($kaanHasPreset) { $kaanConflicts.Add('-Preset') }
-        if ($kaanHasConfig) { $kaanConflicts.Add('-Config') }
+        if ($kaanHasOnlyConfig) { $kaanConflicts.Add('-Config') }
+        if ($kaanHasExportConfig) { $kaanConflicts.Add('-ExportConfig') }
         if ($kaanHasOnlyApps -and $Action -ne 'InstallApps') { $kaanConflicts.Add('-OnlyApps') }
         if ($ApplyAll) { $kaanConflicts.Add('-ApplyAll') }
         if ($Undo) { $kaanConflicts.Add('-Undo') }
@@ -264,7 +294,8 @@ switch ($script:KaanRunMode) {
     }
     'Undo' {
         if ($kaanHasPreset) { $kaanConflicts.Add('-Preset') }
-        if ($kaanHasConfig) { $kaanConflicts.Add('-Config') }
+        if ($kaanHasOnlyConfig) { $kaanConflicts.Add('-Config') }
+        if ($kaanHasExportConfig) { $kaanConflicts.Add('-ExportConfig') }
         if ($kaanHasOnlyApps) { $kaanConflicts.Add('-OnlyApps') }
         if ($ApplyAll) { $kaanConflicts.Add('-ApplyAll') }
         if ($kaanWantsTerminal) { $kaanConflicts.Add('-Terminal') }
@@ -441,18 +472,35 @@ if (!([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]:
         try {
             $elevationCommand = New-WinUtilElevationCommand -ScriptPath $PSCommandPath -Parameters $elevationParameters -Headless
             $elevated = Start-Process $powershellCmd -ArgumentList @("-ExecutionPolicy", "Bypass", "-NoProfile", "-EncodedCommand", $elevationCommand) -Verb RunAs -Wait -PassThru -ErrorAction Stop @kaanElevationStart
+            $elevatedCode = [int]$elevated.ExitCode
         } catch {
             Write-Host "Yonetici yetkisi reddedildi veya alinamadi: $($_.Exception.Message)" -ForegroundColor Red
             $global:LASTEXITCODE = 1
             if ($script:WinUtilIsFileProcess) { exit 1 }
             return 1
+        } finally {
+            if ($elevated -is [System.IDisposable]) { $elevated.Dispose() }
         }
-        $global:LASTEXITCODE = $elevated.ExitCode
-        if ($script:WinUtilIsFileProcess) { exit $elevated.ExitCode }
-        return $elevated.ExitCode
+        $global:LASTEXITCODE = $elevatedCode
+        if ($script:WinUtilIsFileProcess) { exit $elevatedCode }
+        return $elevatedCode
     }
 
-    $wtCommand = Get-Command wt.exe -ErrorAction SilentlyContinue
+    $wtCommand = $null
+    $wtCandidates = @()
+    if ($env:LOCALAPPDATA) { $wtCandidates += (Join-Path $env:LOCALAPPDATA 'Microsoft\WindowsApps\wt.exe') }
+    $wtCandidates += (Join-Path ([Environment]::SystemDirectory) 'wt.exe')
+    foreach ($wtCand in $wtCandidates) {
+        if (Test-Path -LiteralPath $wtCand -PathType Leaf) {
+            try {
+                $wtSig = Get-AuthenticodeSignature -LiteralPath $wtCand -ErrorAction Stop
+                if ($wtSig.Status -eq 'Valid' -and $wtSig.SignerCertificate -and [regex]::IsMatch([string]$wtSig.SignerCertificate.Subject, '(?:^|,\s*)CN=Microsoft Corporation(?:,|$)', ([System.Text.RegularExpressions.RegexOptions]::IgnoreCase -bor [System.Text.RegularExpressions.RegexOptions]::CultureInvariant))) {
+                    $wtCommand = [pscustomobject]@{ Source = $wtCand }
+                    break
+                }
+            } catch { $null = $_ }
+        }
+    }
     $processCmd = if ($wtCommand -and -not [string]::IsNullOrWhiteSpace($wtCommand.Source)) { $wtCommand.Source } else { "$powershellCmd" }
     $elevationCommand = New-WinUtilElevationCommand -ScriptPath $PSCommandPath -Parameters $elevationParameters
 
@@ -533,7 +581,7 @@ if ($kaanScriptDirectory) {
     }
 }
 
-$dateTime = Get-Date -Format "yyyy-MM-dd_HH-mm-ss"
+$dateTime = "{0}_{1}" -f (Get-Date -Format "yyyy-MM-dd_HH-mm-ss-fff"), $PID
 $winutildir = "$env:LocalAppData\winutil"
 $sync.winutildir = $winutildir
 

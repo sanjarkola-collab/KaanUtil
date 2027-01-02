@@ -70,11 +70,11 @@ Describe "AppX Allowlist & v2 Import" {
         Mock Get-AppxProvisionedPackage { @() }
 
         Invoke-KaanAppxCleanup -PackageIds @('Microsoft.WindowsStore', 'Microsoft.WindowsFeedbackHub')
-        Should -Invoke Get-AppxPackage -Times 1 -Exactly -ParameterFilter { $Name -eq '*Microsoft.WindowsFeedbackHub*' }
+        Should -Invoke Get-AppxPackage -Times 2 -Exactly -ParameterFilter { $Name -eq '*Microsoft.WindowsFeedbackHub*' }
         Should -Invoke Get-AppxPackage -Times 0 -Exactly -ParameterFilter { $Name -eq '*Microsoft.WindowsStore*' }
 
         Invoke-KaanAppxCleanup -PackageIds @('Microsoft.WindowsStore') -IncludeProtected
-        Should -Invoke Get-AppxPackage -Times 1 -Exactly -ParameterFilter { $Name -eq '*Microsoft.WindowsStore*' }
+        Should -Invoke Get-AppxPackage -Times 2 -Exactly -ParameterFilter { $Name -eq '*Microsoft.WindowsStore*' }
     }
 
     It "imports v2 envelope JSON in Invoke-WPFImpex" {

@@ -9,10 +9,10 @@
     while ($true) {
         Show-KaanBanner -SubTitle "🌐 DNS, DoH & Sansür Aşma (GoodbyeDPI)"
 
-        # DNS Durumu
-        $dohList = @(Get-DnsClientDohServerAddress -ErrorAction SilentlyContinue)
-        $dohStatus = if ($dohList) { "[YAPILANDIRILDI - $($dohList.Count) Sunucu]" } else { "[YAPILANDIRILMAMIŞ]" }
-        $dohColor = if ($dohList) { "Green" } else { "Yellow" }
+        # DNS Durumu (yalnizca aktif otomatik yukseltme / ozel DoH sablonu olanlar)
+        $dohList = @(Get-DnsClientDohServerAddress -ErrorAction SilentlyContinue | Where-Object { $_.AutoUpgrade -eq $true -and -not [string]::IsNullOrWhiteSpace([string]$_.DohTemplate) })
+        $dohStatus = if ($dohList.Count -gt 0) { "[YAPILANDIRILDI - $($dohList.Count) Sunucu]" } else { "[YAPILANDIRILMAMIŞ]" }
+        $dohColor = if ($dohList.Count -gt 0) { "Green" } else { "Yellow" }
 
         # GoodbyeDPI Servis Durumu
         $dpiSvc = Get-Service -Name "GoodbyeDPI_KaanSuite" -ErrorAction SilentlyContinue
@@ -39,7 +39,7 @@
         Write-Host "  TANI VE ALTERNATİF MOTOR:" -ForegroundColor Yellow
         Write-Host " [10] DNS Sızıntı Testi (dnsleaktest.com - hangi çözümleyici görüyor?)" -ForegroundColor White
         Write-Host " [11] Sansür Tanısı (katman katman: DNS / IP / TLS-SNI)" -ForegroundColor White
-        Write-Host " [12] GoodbyeDPI Gelişmiş Profil Seç" -ForegroundColor White
+        Write-Host " [12] Zapret DPI Gelişmiş Profil Seç (winws.exe)" -ForegroundColor White
         Write-Host " [13] DPI Motorunu Durdur (GoodbyeDPI + VPN Guard + eski ZapretDPI servisi)" -ForegroundColor Yellow
         Write-Host "  [0] Ana Menüye Dön" -ForegroundColor Red
         Write-Host "-----------------------------------------------------------------------------------" -ForegroundColor DarkGray
@@ -238,7 +238,7 @@
                 Read-Host "`n  Devam etmek için ENTER'a basın..."
             }
             "12" {
-                Write-Host "`n  GoodbyeDPI Gelismis Profil Secin:" -ForegroundColor Cyan
+                Write-Host "`n  Zapret DPI Gelismis Profil Secin (GoodbyeDPI durdurulur):" -ForegroundColor Cyan
                 Write-Host "  [1] Genel (Varsayilan, TurkiyeGenel)"
                 Write-Host "  [2] Turkcell Superonline"
                 Write-Host "  [3] Turk Telekom"
@@ -267,12 +267,12 @@
                 try {
                     $zApplied = Invoke-KaanZapretDpi -Profile $zProfile -DryRun:$sync.DryRun
                     if ($zApplied -eq $true) {
-                        Write-Host "`n  GoodbyeDPI '$zProfile' profiliyle uygulandi." -ForegroundColor Green
+                        Write-Host "`n  Zapret DPI '$zProfile' profiliyle uygulandi." -ForegroundColor Green
                     } else {
-                        Write-Host "`n  [UYGULANMADI] GoodbyeDPI kurulumu basarisiz oldu; ayrinti gunlukte." -ForegroundColor Yellow
+                        Write-Host "`n  [UYGULANMADI] Zapret DPI kurulumu basarisiz oldu; ayrinti gunlukte." -ForegroundColor Yellow
                     }
                 } catch {
-                    Write-Host "`n  GoodbyeDPI profili uygulanamadi ($zProfile): $($_.Exception.Message)" -ForegroundColor Red
+                    Write-Host "`n  Zapret DPI profili uygulanamadi ($zProfile): $($_.Exception.Message)" -ForegroundColor Red
                 }
                 Read-Host "`n  Devam etmek için ENTER'a basın..."
             }

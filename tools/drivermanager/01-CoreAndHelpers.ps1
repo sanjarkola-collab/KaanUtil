@@ -24,13 +24,15 @@ $script:SystemBuild = 0
 $script:WUSession = $null
 $script:WUSearchPs = $null
 $script:WUTimedOutSessions = New-Object System.Collections.Generic.List[object]
-$script:Opt = @{}
+$script:Opt = [System.Collections.Generic.Dictionary[string, object]]::new([System.StringComparer]::OrdinalIgnoreCase)
 
 # Tüm kimlik/metin haritaları kültürden bağımsız (Türkçe 'I' tuzağına karşı) OrdinalIgnoreCase kullanır.
 $script:Cache = [System.Collections.Generic.Dictionary[string, object]]::new([System.StringComparer]::OrdinalIgnoreCase)
 $script:WUComMap = [System.Collections.Generic.Dictionary[string, object]]::new([System.StringComparer]::OrdinalIgnoreCase)
 $script:Results = New-Object System.Collections.ArrayList
-$script:Stats = @{ Installed = 0; Updated = 0; Skipped = 0; Failed = 0; PendingVerify = 0; RebootRequired = $false }
+$script:Stats = [System.Collections.Generic.Dictionary[string, object]]::new([System.StringComparer]::OrdinalIgnoreCase)
+$script:Stats['Installed'] = 0; $script:Stats['Updated'] = 0; $script:Stats['Skipped'] = 0
+$script:Stats['Failed'] = 0; $script:Stats['PendingVerify'] = 0; $script:Stats['RebootRequired'] = $false
 $script:LastPlan = @()
 
 $script:ModeNames = @('Scan', 'Repair', 'Install', 'Update', 'Verify', 'Report', 'DryRun', 'Unattended', 'Menu')
@@ -181,7 +183,7 @@ function ConvertTo-DMVersion {
     $nums = New-Object System.Collections.Generic.List[string]
     foreach ($part in $m.Value.Split('.')) {
         $v = 0L
-        if (-not [long]::TryParse($part, [ref]$v)) { return $null }
+        if (-not [long]::TryParse($part, [System.Globalization.NumberStyles]::Integer, $script:Inv, [ref]$v)) { return $null }
         if ($v -gt [int]::MaxValue) { $v = [int]::MaxValue }
         $nums.Add(([int]$v).ToString($script:Inv))
     }
@@ -425,7 +427,7 @@ function Get-DMElevationArguments {
         $text = [string]$value
         if (Test-DMEqual $key 'DriversPath') { $text = $script:Opt.DriversPath }
         $text = $text.Replace('"', '')
-        if ($text -cnotmatch '^[A-Za-z]:\\$') { $text = $text.TrimEnd('\') }
+        if ($text -cnotmatch '^[A-Za-z]:\\$' -and $text -cne '\') { $text = $text.TrimEnd('\') }
         if ($text.EndsWith('\')) { $text = $text + '\' }
         $list.Add('-' + $key)
         $list.Add('"' + $text + '"')

@@ -32,7 +32,7 @@ foreach ($kaanAppProperty in $sync.configs.applications.PSObject.Properties) {
 $sync.configs.applications = [pscustomobject]$kaanPrefixedApplications
 #endregion KaanAppCatalog
 
-$sync.configs.appxHashtable = @{}
+$sync.configs.appxHashtable = [Hashtable]::new([StringComparer]::OrdinalIgnoreCase)
 $sync.configs.appx.PSObject.Properties | ForEach-Object {
     $sync.configs.appxHashtable[$_.Name] = $_.Value
 }
@@ -113,6 +113,9 @@ function Test-KaanInternetConnection {
         }
         return $false
     } finally {
+        foreach ($handle in $handles) {
+            try { $handle.Close() } catch { $null = $_ }
+        }
         foreach ($client in $clients) {
             try { $client.Close() } catch { Write-Verbose "Probe socket close failed: $($_.Exception.Message)" }
         }
@@ -358,7 +361,7 @@ if ($kaanRunMode -ne "Gui" -and $kaanRunMode -ne "Terminal") {
         }
         Close-WinUtilRunspacePool
         [System.GC]::Collect()
-        Stop-Transcript | Out-Null
+        try { Stop-Transcript -ErrorAction SilentlyContinue | Out-Null } catch { $null = $_ }
     }
 
     # An isolated elevated child and an explicit file launch own their process. The documented
@@ -410,7 +413,7 @@ if ($kaanRunMode -eq "Terminal") {
     } finally {
         Close-WinUtilRunspacePool
         [System.GC]::Collect()
-        Stop-Transcript | Out-Null
+        try { Stop-Transcript -ErrorAction SilentlyContinue | Out-Null } catch { $null = $_ }
     }
 
     $global:LASTEXITCODE = $terminalCode
@@ -431,93 +434,109 @@ if ($kaanRunMode -eq "Terminal") {
 # Otherwise, default immediately to Install tab (WPFTab1BT) without stalling UI initialization.
 $sync.StartTab = if ($sync.Offline) { "WPFTab2BT" } else { "WPFTab1BT" }
 
-$sync.UIRunspace = [runspacefactory]::CreateRunspace($Host, (New-WinUtilSessionState))
-$sync.UIRunspace.ApartmentState = "STA"
-$sync.UIRunspace.ThreadOptions = "ReuseThread"
-$sync.UIRunspace.Open()
-
-$uiShell = [powershell]::Create()
-$uiShell.Runspace = $sync.UIRunspace
-# Windows PowerShell 5.1 gives a runspace the host's culture, so the pin from start.ps1 is
-# repeated on the interface thread
-[void]$uiShell.AddScript({
-    [System.Threading.Thread]::CurrentThread.CurrentCulture = [System.Globalization.CultureInfo]::InvariantCulture
-    Start-WinUtilUserInterface
-})
-
-# Start parallel 32x32 app icon decode concurrently with XAML parse & window creation
-if (Get-Command -Name 'Start-KaanAppIconPreload' -ErrorAction SilentlyContinue) {
-    Start-KaanAppIconPreload
-}
-
-Write-WinUtilLog -Component "UI" -Message "Starting the interface thread."
-$uiHandle = $uiShell.BeginInvoke()
-
-# Decoupled Startup Connectivity Probe:
-# Uses a slim InitialSessionState (only $sync + 3 helpers) instead of cloning all 600+ functions.
-if (-not $sync.Offline) {
-    $probeState = [System.Management.Automation.Runspaces.InitialSessionState]::CreateDefault()
-    $probeState.Variables.Add([System.Management.Automation.Runspaces.SessionStateVariableEntry]::new("sync", $sync, $null))
-    foreach ($fnName in @('Test-KaanInternetConnection', 'Write-WinUtilLog', 'Invoke-WPFUIThread', 'Test-WinUtilUIAlive', 'Get-WinUtilUIDispatchFallbackBridge', 'Test-WinUtilDispatcherShutdownException')) {
-        $fnInfo = Get-Item -LiteralPath "Function:\$fnName" -ErrorAction SilentlyContinue
-        if ($null -ne $fnInfo) {
-            $probeState.Commands.Add([System.Management.Automation.Runspaces.SessionStateFunctionEntry]::new($fnInfo.Name, $fnInfo.Definition))
-        }
-    }
-    $probeRunspace = [runspacefactory]::CreateRunspace($probeState)
-    $probeRunspace.ApartmentState = "MTA"
-    $probeRunspace.ThreadOptions = "ReuseThread"
-    $probeRunspace.Open()
-
-    $probeShell = [powershell]::Create()
-    $probeShell.Runspace = $probeRunspace
-    [void]$probeShell.AddScript({
-        [System.Threading.Thread]::CurrentThread.CurrentCulture = [System.Globalization.CultureInfo]::InvariantCulture
-        [System.Threading.Thread]::CurrentThread.CurrentUICulture = [System.Globalization.CultureInfo]::InvariantCulture
-        $isConnected = Test-KaanInternetConnection -TimeoutMilliseconds 3000
-        if (-not $isConnected) {
-            $sync.Offline = $true
-            $sync.OfflineSource = "Probe"
-            $sync.OfflineProbeAt = [datetime]::Now
-            Write-WinUtilLog -Level "WARN" -Component "Network" -Message "Internet baglantisi bulunamadi; yerel ozellikler calisir, indirme gerektirenler hata verir."
-            if (Get-Command -Name 'Invoke-WPFUIThread' -ErrorAction SilentlyContinue) {
-                Invoke-WPFUIThread -Async -ScriptBlock {
-                    if ($sync.WPFOfflineBanner) {
-                        $sync.WPFOfflineBanner.Visibility = [System.Windows.Visibility]::Visible
-                    }
-                }
-            }
-        }
-    })
-    $probeHandle = $probeShell.BeginInvoke()
-    Register-WinUtilRunspaceCleanup -PowerShell $probeShell -Handle $probeHandle -Runspace $probeRunspace
-}
-
-# This thread has nothing to do but wait, so it pays for the overlay render rather than
-# leaving it to the thread that is building the window
-Start-WinUtilAssetRendering | Out-Null
-
-$uiHandle.AsyncWaitHandle.WaitOne() | Out-Null
-
+$sync.UIRunspace = $null
+$uiShell = $null
 $uiFailed = $false
 try {
-    $uiShell.EndInvoke($uiHandle) | Out-Null
-} catch {
-    $uiFailed = $true
-    Write-WinUtilErrorRecord -ErrorRecord $_ -Component "UI" -Context "Interface thread stopped"
-}
+    $sync.UIRunspace = [runspacefactory]::CreateRunspace($Host, (New-WinUtilSessionState))
+    $sync.UIRunspace.ApartmentState = "STA"
+    $sync.UIRunspace.ThreadOptions = "ReuseThread"
+    $sync.UIRunspace.Open()
 
-foreach ($uiWarning in $uiShell.Streams.Warning) {
-    Write-WinUtilLog -Level "WARN" -Component "UI" -Message $uiWarning.Message
-}
+    $uiShell = [powershell]::Create()
+    $uiShell.Runspace = $sync.UIRunspace
+    # Windows PowerShell 5.1 gives a runspace the host's culture, so the pin from start.ps1 is
+    # repeated on the interface thread
+    [void]$uiShell.AddScript({
+        [System.Threading.Thread]::CurrentThread.CurrentCulture = [System.Globalization.CultureInfo]::InvariantCulture
+        [System.Threading.Thread]::CurrentThread.CurrentUICulture = [System.Globalization.CultureInfo]::InvariantCulture
+        Start-WinUtilUserInterface
+    })
 
-foreach ($uiError in $uiShell.Streams.Error) {
-    Write-WinUtilErrorRecord -ErrorRecord $uiError -Component "UI" -Context "Interface thread"
-}
+    # Start parallel 32x32 app icon decode concurrently with XAML parse & window creation
+    if (Get-Command -Name 'Start-KaanAppIconPreload' -ErrorAction SilentlyContinue) {
+        Start-KaanAppIconPreload
+    }
 
-$uiShell.Dispose()
-$sync.UIRunspace.Dispose()
-$sync.Remove("UIRunspace")
+    Write-WinUtilLog -Component "UI" -Message "Starting the interface thread."
+    $uiHandle = $uiShell.BeginInvoke()
+
+    # Decoupled Startup Connectivity Probe:
+    # Uses a slim InitialSessionState (only $sync + 3 helpers) instead of cloning all 600+ functions.
+    if (-not $sync.Offline) {
+        $probeRunspace = $null
+        $probeShell = $null
+        try {
+            $probeState = [System.Management.Automation.Runspaces.InitialSessionState]::CreateDefault()
+            $probeState.Variables.Add([System.Management.Automation.Runspaces.SessionStateVariableEntry]::new("sync", $sync, $null))
+            foreach ($fnName in @('Test-KaanInternetConnection', 'Write-WinUtilLog', 'Invoke-WPFUIThread', 'Test-WinUtilUIAlive', 'Get-WinUtilUIDispatchFallbackBridge', 'Test-WinUtilDispatcherShutdownException')) {
+                $fnInfo = Get-Item -LiteralPath "Function:\$fnName" -ErrorAction SilentlyContinue
+                if ($null -ne $fnInfo) {
+                    $probeState.Commands.Add([System.Management.Automation.Runspaces.SessionStateFunctionEntry]::new($fnInfo.Name, $fnInfo.Definition))
+                }
+            }
+            $probeRunspace = [runspacefactory]::CreateRunspace($probeState)
+            $probeRunspace.ApartmentState = "MTA"
+            $probeRunspace.ThreadOptions = "ReuseThread"
+            $probeRunspace.Open()
+
+            $probeShell = [powershell]::Create()
+            $probeShell.Runspace = $probeRunspace
+            [void]$probeShell.AddScript({
+                [System.Threading.Thread]::CurrentThread.CurrentCulture = [System.Globalization.CultureInfo]::InvariantCulture
+                [System.Threading.Thread]::CurrentThread.CurrentUICulture = [System.Globalization.CultureInfo]::InvariantCulture
+                $isConnected = Test-KaanInternetConnection -TimeoutMilliseconds 3000
+                if (-not $isConnected) {
+                    $sync.Offline = $true
+                    $sync.OfflineSource = "Probe"
+                    $sync.OfflineProbeAt = [datetime]::Now
+                    Write-WinUtilLog -Level "WARN" -Component "Network" -Message "Internet baglantisi bulunamadi; yerel ozellikler calisir, indirme gerektirenler hata verir."
+                    if (Get-Command -Name 'Invoke-WPFUIThread' -ErrorAction SilentlyContinue) {
+                        Invoke-WPFUIThread -Async -ScriptBlock {
+                            if ($sync.WPFOfflineBanner) {
+                                $sync.WPFOfflineBanner.Visibility = [System.Windows.Visibility]::Visible
+                            }
+                        }
+                    }
+                }
+            })
+            $probeHandle = $probeShell.BeginInvoke()
+            Register-WinUtilRunspaceCleanup -PowerShell $probeShell -Handle $probeHandle -Runspace $probeRunspace
+            $probeShell = $null
+            $probeRunspace = $null
+        } catch {
+            Write-WinUtilLog -Level "WARN" -Component "Network" -Message "Startup connectivity probe skipped: $($_.Exception.Message)"
+        } finally {
+            if ($probeShell -is [System.IDisposable]) { $probeShell.Dispose() }
+            if ($probeRunspace -is [System.IDisposable]) { $probeRunspace.Dispose() }
+        }
+    }
+
+    # This thread has nothing to do but wait, so it pays for the overlay render rather than
+    # leaving it to the thread that is building the window
+    Start-WinUtilAssetRendering | Out-Null
+
+    $uiHandle.AsyncWaitHandle.WaitOne() | Out-Null
+
+    try {
+        $uiShell.EndInvoke($uiHandle) | Out-Null
+    } catch {
+        $uiFailed = $true
+        Write-WinUtilErrorRecord -ErrorRecord $_ -Component "UI" -Context "Interface thread stopped"
+    }
+
+    foreach ($uiWarning in $uiShell.Streams.Warning) {
+        Write-WinUtilLog -Level "WARN" -Component "UI" -Message $uiWarning.Message
+    }
+
+    foreach ($uiError in $uiShell.Streams.Error) {
+        Write-WinUtilErrorRecord -ErrorRecord $uiError -Component "UI" -Context "Interface thread"
+    }
+} finally {
+    if ($uiShell -is [System.IDisposable]) { $uiShell.Dispose() }
+    if ($sync.UIRunspace -is [System.IDisposable]) { $sync.UIRunspace.Dispose() }
+    if ($sync.ContainsKey('UIRunspace')) { $sync.Remove("UIRunspace") }
+}
 
 # The window may have been closed over a job that the user chose to let finish. It is still on
 # the worker pool, so the pool cannot be closed until it is done.
@@ -531,7 +550,7 @@ Close-WinUtilRunspacePool
 [System.GC]::Collect()
 
 Write-Host "Gule gule!" -ForegroundColor Cyan
-Stop-Transcript
+try { Stop-Transcript -ErrorAction SilentlyContinue | Out-Null } catch { $null = $_ }
 
 if ($uiFailed) {
     $global:LASTEXITCODE = 1

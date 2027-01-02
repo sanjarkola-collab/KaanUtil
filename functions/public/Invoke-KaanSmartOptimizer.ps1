@@ -131,7 +131,10 @@
                     if ($rxNonHt.IsMatch($analysis.CpuName) -or ($analysis.CpuName -match '(?i)Core\s+Ultra' -and $analysis.CpuCores -gt 0 -and $analysis.CpuLogical -eq $analysis.CpuCores)) {
                         $analysis.IsNonHtHybrid = $true
                         $analysis.IsHybridCpu = $true
-                    } elseif ($rxIntelGen.IsMatch($analysis.CpuName) -or $analysis.CpuLogical -gt ($analysis.CpuCores * 2) -or ($analysis.CpuLogical -ne ($analysis.CpuCores * 2) -and $analysis.CpuLogical -gt $analysis.CpuCores)) {
+                    } elseif ($analysis.CpuCores -gt 0 -and $analysis.CpuLogical -eq ($analysis.CpuCores * 2) -and $analysis.CpuName -notmatch '(?i)Core\s+Ultra') {
+                        # Pure P-core Intel desktop CPU (e.g. i5-12400: 6C/12T, i3-12100: 4C/8T)
+                        $analysis.IsHybridCpu = $false
+                    } elseif ($rxIntelGen.IsMatch($analysis.CpuName) -or ($analysis.CpuCores -gt 0 -and $analysis.CpuLogical -gt $analysis.CpuCores -and $analysis.CpuLogical -ne ($analysis.CpuCores * 2))) {
                         $analysis.IsHybridCpu = $true
                     }
                 } elseif ($rxAmd.IsMatch($analysis.CpuName)) {

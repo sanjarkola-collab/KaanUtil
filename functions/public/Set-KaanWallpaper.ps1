@@ -115,11 +115,30 @@ function Set-KaanWallpaper {
 
         # Once GECICI dosyaya indirilir: ozet tutmazsa hedef yol hic olusmaz,
         # yani dogrulanmamis icerik bir an bile "uygulanabilir" durumda olmaz.
+        $sourceUri = $null
+        if (-not [Uri]::TryCreate($SourceUrl, [UriKind]::Absolute, [ref]$sourceUri) -or $sourceUri.Scheme -cne 'https') {
+            Write-KaanUiLog -Level "ERROR" -Component "Theme" -Message "Guvenlik geregi duvar kagidi kaynagi yalnizca https:// olabilir: $SourceUrl"
+            return $false
+        }
         $staging = Join-Path $destDir ("wallpaper-" + [Guid]::NewGuid().ToString("N") + ".tmp")
         try {
-            $wc = New-Object System.Net.WebClient
-            $wc.Headers.Add("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64)")
-            $wc.DownloadFile($SourceUrl, $staging)
+            $req = [System.Net.HttpWebRequest]::Create($sourceUri)
+            $req.Timeout = 20000
+            $req.ReadWriteTimeout = 20000
+            $req.UserAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"
+            $resp = $req.GetResponse()
+            try {
+                $inStream = $resp.GetResponseStream()
+                $outStream = [System.IO.File]::Create($staging)
+                try {
+                    $inStream.CopyTo($outStream)
+                } finally {
+                    $outStream.Dispose()
+                    $inStream.Dispose()
+                }
+            } finally {
+                if ($resp -is [System.IDisposable]) { $resp.Dispose() }
+            }
         } catch {
             Remove-Item -LiteralPath $staging -Force -ErrorAction SilentlyContinue
             Write-KaanUiLog ("Duvar kagidi indirilemedi: " + $_.Exception.Message) -Level "WARN" -Component "Theme"

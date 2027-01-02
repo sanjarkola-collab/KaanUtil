@@ -185,10 +185,12 @@ function Complete-KaanRevertTransaction {
         $script:KaanActiveRevertTx
     }
 
-    if ($null -ne $sync -and ($sync -is [System.Collections.IDictionary]) -and $null -ne $sync['KaanActiveRevertTx']) {
+    if ($null -ne $sync -and ($sync -is [System.Collections.IDictionary]) -and $null -ne $sync['KaanActiveRevertTx'] -and [object]::ReferenceEquals($sync['KaanActiveRevertTx'], $tx)) {
         $sync.Remove('KaanActiveRevertTx')
     }
-    $script:KaanActiveRevertTx = $null
+    if ((Test-Path -LiteralPath 'variable:script:KaanActiveRevertTx') -and [object]::ReferenceEquals($script:KaanActiveRevertTx, $tx)) {
+        $script:KaanActiveRevertTx = $null
+    }
 
     if ($null -eq $tx) {
         return [pscustomobject]@{ Success = $true; Path = $null; EntryCount = 0; Skipped = $true; DryRun = [bool]$DryRun }

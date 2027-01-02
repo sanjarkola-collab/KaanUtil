@@ -57,14 +57,14 @@
                                     </Grid.ColumnDefinitions>
                                     <StackPanel Grid.Column="0" Margin="0,0,6,0">
                                         <TextBlock Text="Motor" FontSize="11" Foreground="{DynamicResource MutedForegroundColor}" Margin="0,0,0,3"/>
-                                        <ComboBox Name="WPFDpiEngineCombo" Height="32" SelectedIndex="0" AutomationProperties.Name="DPI Motoru">
+                                        <ComboBox Name="WPFDpiEngineCombo" Height="32" MinWidth="120" SelectedIndex="0" AutomationProperties.Name="DPI Motoru">
                                             <ComboBoxItem Content="GoodbyeDPI-Turkey" Tag="GoodbyeDPI"/>
                                             <ComboBoxItem Content="Zapret (winws.exe)" Tag="Zapret"/>
                                         </ComboBox>
                                     </StackPanel>
                                     <StackPanel Grid.Column="1" Margin="6,0,0,0">
                                         <TextBlock Text="ISS Profili" FontSize="11" Foreground="{DynamicResource MutedForegroundColor}" Margin="0,0,0,3"/>
-                                        <ComboBox Name="WPFDpiProfileCombo" Height="32" SelectedIndex="0" AutomationProperties.Name="DPI ISS Profili">
+                                        <ComboBox Name="WPFDpiProfileCombo" Height="32" MinWidth="120" SelectedIndex="0" AutomationProperties.Name="DPI ISS Profili">
                                             <ComboBoxItem Content="Türkiye Genel (Önerilen)" Tag="TurkiyeGenel"/>
                                             <ComboBoxItem Content="Türk Telekom / TTNET (E-Devlet Uyumlu)" Tag="TurkTelekom"/>
                                             <ComboBoxItem Content="Superonline Alternatif 1 (TTL'siz + Quad9)" Tag="SuperonlineAlt1"/>
@@ -107,7 +107,7 @@
                                     </Grid.ColumnDefinitions>
                                     <StackPanel Grid.Column="0" Margin="0,0,6,0">
                                         <TextBlock Text="DNS Sağlayıcı" FontSize="11" Foreground="{DynamicResource MutedForegroundColor}" Margin="0,0,0,3"/>
-                                        <ComboBox Name="WPFDnsProviderCombo" Height="32" SelectedIndex="0" AutomationProperties.Name="DNS Sağlayıcı">
+                                        <ComboBox Name="WPFDnsProviderCombo" Height="32" MinWidth="120" SelectedIndex="0" AutomationProperties.Name="DNS Sağlayıcı">
                                             <ComboBoxItem Content="Sistem Varsayılanı (DHCP)" Tag="DHCP"/>
                                             <ComboBoxItem Content="Cloudflare (1.1.1.1)" Tag="Cloudflare"/>
                                             <ComboBoxItem Content="Quad9 (9.9.9.9)" Tag="Quad9"/>
@@ -117,7 +117,7 @@
                                     </StackPanel>
                                     <StackPanel Grid.Column="1" Margin="6,0,0,0">
                                         <TextBlock Text="Çalışma Modu" FontSize="11" Foreground="{DynamicResource MutedForegroundColor}" Margin="0,0,0,3"/>
-                                        <ComboBox Name="WPFDnsModeCombo" Height="32" SelectedIndex="0" AutomationProperties.Name="DNS Modu">
+                                        <ComboBox Name="WPFDnsModeCombo" Height="32" MinWidth="120" SelectedIndex="0" AutomationProperties.Name="DNS Modu">
                                             <ComboBoxItem Content="Windows Yerel DoH" Tag="NativeDoH"/>
                                             <ComboBoxItem Content="Sıkı Mod (UDP Kapalı)" Tag="StrictDoH"/>
                                             <ComboBoxItem Content="NextDNS CLI" Tag="NextDnsCli"/>

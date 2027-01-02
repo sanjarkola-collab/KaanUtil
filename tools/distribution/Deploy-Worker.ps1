@@ -113,12 +113,18 @@ function Invoke-KaanWrangler {
         [switch]$Capture
     )
     $command = @('--yes', "wrangler@$WranglerVersion") + $Arguments
-    if ($PSBoundParameters.ContainsKey('InputText')) {
-        $output = $InputText | & $script:npx @command 2>&1
-    } else {
-        $output = & $script:npx @command 2>&1
+    $prevEap = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        if ($PSBoundParameters.ContainsKey('InputText')) {
+            $output = $InputText | & $script:npx @command 2>&1
+        } else {
+            $output = & $script:npx @command 2>&1
+        }
+        $exitCode = $LASTEXITCODE
+    } finally {
+        $ErrorActionPreference = $prevEap
     }
-    $exitCode = $LASTEXITCODE
     $text = @($output | ForEach-Object { [string]$_ })
     if (-not $Capture) { $text | ForEach-Object { Write-Host "  $_" } }
     if ($exitCode -ne 0) { throw "wrangler $($Arguments[0]) basarisiz oldu (cikis kodu $exitCode)." }
@@ -148,7 +154,7 @@ Push-Location -LiteralPath $PSScriptRoot
 try {
     Write-Host "[1] Cloudflare hesabi denetleniyor..." -ForegroundColor Cyan
     # Girissiz bir hesapta whoami surumden surume 0 ya da hata koduyla doner; ikisi de "giris yok" sayilir
-    $whoami = try { Invoke-KaanWrangler -Arguments @('whoami') -Capture } catch { @('not authenticated') }
+    $whoami = try { Invoke-KaanWrangler -Arguments @('whoami') -Capture } catch { @($_.Exception.Message) }
     if (($whoami -join "`n") -match 'not authenticated|You are not logged in') {
         Write-Host "    Giris yapilmamis; tarayicida Cloudflare girisi aciliyor." -ForegroundColor Yellow
         Invoke-KaanWrangler -Arguments @('login') | Out-Null
@@ -179,10 +185,10 @@ try {
 
     if ($workerUrl) {
         $publicUrl = $workerUrl + $keyPrefix
-        Write-Host "[5] Saglik denetimi: $workerUrl/health" -ForegroundColor Cyan
+        Write-Host "[5] Saglik denetimi: $publicUrl/health" -ForegroundColor Cyan
         try {
             $health = Invoke-RestMethod -Uri ($publicUrl + '/health') -UseBasicParsing -TimeoutSec 30
-            Write-Host "    Yanit: $($health.Trim())" -ForegroundColor Green
+            Write-Host "    Yanit: $(([string]$health).Trim())" -ForegroundColor Green
         } catch {
             Write-Host "    Henuz yanit yok (yeni Worker'in yayilmasi birkac saniye surebilir): $($_.Exception.Message)" -ForegroundColor Yellow
         }

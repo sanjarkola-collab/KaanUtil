@@ -410,7 +410,7 @@ $integrityResult = @(& {
         )
 
         $xamlNamespace = 'http://schemas.microsoft.com/winfx/2006/xaml'
-        $scopeMaps = @{}
+        $scopeMaps = [System.Collections.Generic.Dictionary[string, object]]::new([System.StringComparer]::OrdinalIgnoreCase)
 
         foreach ($node in $Xml.SelectNodes('//*')) {
             foreach ($attribute in $node.Attributes) {
@@ -477,7 +477,7 @@ $integrityResult = @(& {
         $isScannedPath = {
             param([string]$FullName)
             $relative = [IO.Path]::GetFullPath($FullName).Substring($rootFull.Length)
-            return ($relative -notmatch '[\\/](_|\.)' -and $relative -notmatch '^[\\/]graft[\\/]')
+            return ($relative -notmatch '[\\/][_.][^\\/]*[\\/]' -and $relative -notmatch '^[\\/]graft[\\/]')
         }
         $powerShellFiles = @(
             Get-ChildItem -LiteralPath $RepositoryRoot -Filter '*.ps1' -Recurse -File -ErrorAction Stop |
@@ -564,6 +564,7 @@ $integrityResult = @(& {
                 # fixtures and standalone tools (pester\, Compile.ps1, tools\) are separate scopes.
                 $relativeSource = Get-KaanRelativePath -Root $RepositoryRoot -Path $file.FullName
                 $isCompiledSource = $relativeSource.StartsWith('functions\', [StringComparison]::OrdinalIgnoreCase) -or
+                    $relativeSource.StartsWith('tools\drivermanager\', [StringComparison]::OrdinalIgnoreCase) -or
                     [string]::Equals($relativeSource, 'scripts\start.ps1', [StringComparison]::OrdinalIgnoreCase) -or
                     [string]::Equals($relativeSource, 'scripts\main.ps1', [StringComparison]::OrdinalIgnoreCase)
 
@@ -809,7 +810,7 @@ $integrityResult = @(& {
                     continue
                 }
 
-                if ($baseName -ieq 'applications') {
+                if ([string]::Equals($baseName, 'applications', [StringComparison]::OrdinalIgnoreCase)) {
                     $bareName = $propertyName
                     while ($bareName.Length -gt 'WPFInstall'.Length -and $bareName.StartsWith('WPFInstall', [StringComparison]::OrdinalIgnoreCase)) {
                         $bareName = $bareName.Substring('WPFInstall'.Length)
@@ -820,14 +821,14 @@ $integrityResult = @(& {
                     continue
                 }
 
-                if ($baseName -ine 'appx') {
+                if (-not [string]::Equals($baseName, 'appx', [StringComparison]::OrdinalIgnoreCase)) {
                     $entryType = ''
                     if ($null -ne $property.Value -and $null -ne $property.Value.PSObject.Properties['Type']) {
                         $entryType = [string]$property.Value.PSObject.Properties['Type'].Value
                     }
                     $isSelectable = [string]::IsNullOrEmpty($entryType) -or
                         [string]::Equals($entryType, 'Checkbox', [StringComparison]::OrdinalIgnoreCase) -or
-                        ($baseName -ieq 'tweaks' -and [string]::Equals($entryType, 'Toggle', [StringComparison]::OrdinalIgnoreCase))
+                        ([string]::Equals($baseName, 'tweaks', [StringComparison]::OrdinalIgnoreCase) -and [string]::Equals($entryType, 'Toggle', [StringComparison]::OrdinalIgnoreCase))
                     if (-not $isSelectable) {
                         continue
                     }
@@ -970,6 +971,7 @@ $integrityResult = @(& {
         foreach ($runtimeFolder in @(
                 @{ Path = 'functions'; Filter = '*.ps1' },
                 @{ Path = 'scripts'; Filter = '*.ps1' },
+                @{ Path = 'tools\drivermanager'; Filter = '*.ps1' },
                 @{ Path = 'config'; Filter = '*.json' },
                 @{ Path = 'xaml'; Filter = '*.xaml' })) {
             $runtimeFolderPath = Join-Path $RepositoryRoot $runtimeFolder.Path

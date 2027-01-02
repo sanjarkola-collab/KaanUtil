@@ -131,6 +131,9 @@ function Get-KaanUiRiskBadgeStyle {
         'moderate' {
             return [PSCustomObject]@{ Text = 'Orta'; Color = '#F59E0B'; Tooltip = 'Davranis degisikligi icerir; yedekten geri alinabilir.' }
         }
+        'caution' {
+            return [PSCustomObject]@{ Text = 'Orta'; Color = '#F59E0B'; Tooltip = 'Davranis degisikligi icerir; yedekten geri alinabilir.' }
+        }
         'advanced' {
             return [PSCustomObject]@{ Text = 'Gelismis'; Color = '#EF4444'; Tooltip = 'Ileri duzey sistem ayari; dikkatle uygulayin.' }
         }

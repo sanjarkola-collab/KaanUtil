@@ -50,6 +50,10 @@
         }
     }
     if ($stateFile) {
+        if ((Get-Command -Name 'Test-KaanStateFileUsable' -ErrorAction SilentlyContinue) -and -not (Test-KaanStateFileUsable -Path $stateFile.FullName -Component 'Kernel')) {
+            Write-KaanUiLog -Level "ERROR" -Component "Kernel" -Message "Timer/BCD geri alma kaydinin sahibi guvenilir degil; yuklenmedi: $($stateFile.FullName)"
+            return $false
+        }
         $items = New-Object System.Collections.Generic.List[object]
         try {
             # foreach ile acilir: 5.1'de ConvertFrom-Json diziyi TEK nesne olarak yayar.
@@ -144,10 +148,17 @@
 
     $currentBcd = ""
     if (-not $isDryRun) {
-        $global:LASTEXITCODE = 0
-        $currentBcd = & $bcdExe /enum "{current}" 2>&1 | Out-String
-        if ($LASTEXITCODE -ne 0) {
-            Write-KaanUiLog -Level "ERROR" -Component "BCD" -Message "BCD okunamadi (cikis kodu $LASTEXITCODE); yonetici yetkisi gerekiyor olabilir."
+        $prevEap = $ErrorActionPreference
+        $ErrorActionPreference = 'Continue'
+        try {
+            $global:LASTEXITCODE = 0
+            $currentBcd = & $bcdExe /enum "{current}" 2>&1 | Out-String
+            $bcdRc = $LASTEXITCODE
+        } finally {
+            $ErrorActionPreference = $prevEap
+        }
+        if ($bcdRc -ne 0) {
+            Write-KaanUiLog -Level "ERROR" -Component "BCD" -Message "BCD okunamadi (cikis kodu $bcdRc); yonetici yetkisi gerekiyor olabilir."
             return $false
         }
     }

@@ -704,7 +704,7 @@
     "function": "Invoke-KaanCrysisTweak",
     "Chip": "latency",
     "Risk": "caution",
-    "RiskLevel": "Caution",
+    "RiskLevel": "Moderate",
     "RequiresReboot": true,
     "Reversible": true,
     "ImpactLabel": "IRQ / DPC Gecikmesi (İleri)",

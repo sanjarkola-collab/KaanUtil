@@ -120,8 +120,12 @@
 
                         foreach ($ip in $dohServerAddresses) {
                             if (Get-DnsClientDohServerAddress -ServerAddress $ip -ErrorAction SilentlyContinue) {
-                                Write-WinUtilLog -Component "DNS" -Message "Removing DoH registration for $ip."
-                                Remove-DnsClientDohServerAddress -ServerAddress $ip -Confirm:$false -ErrorAction Stop
+                                try {
+                                    Write-WinUtilLog -Component "DNS" -Message "Removing DoH registration for $ip."
+                                    Remove-DnsClientDohServerAddress -ServerAddress $ip -Confirm:$false -ErrorAction Stop
+                                } catch {
+                                    Write-WinUtilLog -Level "WARN" -Component "DNS" -Message "DoH kaydi ($ip) kaldirilamadi (yerlesik sunucu olabilir): $($_.Exception.Message)"
+                                }
                             }
                         }
                     }
@@ -190,8 +194,15 @@
                     } catch {
                         Write-WinUtilLog -Level "WARN" -Component "DNS" -Message "IPv6 DNS ayari $($Adapter.Name) bagdastiricisinda atlandi: $($_.Exception.Message)"
                     }
+                } elseif ($ipv6Enabled -and $ipv6Addresses.Count -eq 0) {
+                    try {
+                        Write-WinUtilLog -Level "INFO" -Component "DNS" -Message "Saglayici IPv6 adresi icermiyor; $($Adapter.Name) IPv6 DNS DHCP'ye sifirlaniyor."
+                        & netsh interface ipv6 set dnsservers "name=$($Adapter.Name)" source=dhcp | Out-Null
+                    } catch {
+                        Write-WinUtilLog -Level "WARN" -Component "DNS" -Message "IPv6 DNS sifirlanamadi ($($Adapter.Name)): $($_.Exception.Message)"
+                    }
                 } else {
-                    Write-WinUtilLog -Level "INFO" -Component "DNS" -Message "IPv6 DNS ayari $($Adapter.Name) bagdastiricisinda atlandi (ms_tcpip6 devre disi veya adres yok)."
+                    Write-WinUtilLog -Level "INFO" -Component "DNS" -Message "IPv6 DNS ayari $($Adapter.Name) bagdastiricisinda atlandi (ms_tcpip6 devre disi)."
                 }
             }
         }

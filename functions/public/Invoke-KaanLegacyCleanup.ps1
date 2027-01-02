@@ -50,7 +50,9 @@
             Write-KaanUiLog -Level "WARN" -Component "LegacyCleanup" -Message "Geri alma kaydi yok; degisiklik yapilmadi."
             return [pscustomobject]@{ Changed = 0; Skipped = 0; Items = @() }
         }
-        if (-not (Test-KaanStateFileUsable -Path $StatePath -Component "LegacyCleanup")) { return $false }
+        if (-not (Test-KaanStateFileUsable -Path $StatePath -Component "LegacyCleanup")) {
+            return [pscustomobject]@{ Changed = 0; Skipped = 0; Items = @(); Blocked = $true }
+        }
         try {
             $saved = Get-Content -LiteralPath $StatePath -Raw -Encoding UTF8 | ConvertFrom-Json -ErrorAction Stop
         } catch {
@@ -130,12 +132,21 @@
         try {
             $svc = Get-CimInstance -ClassName Win32_Service -Filter "Name='$svcName'" -ErrorAction SilentlyContinue
             if (-not $svc) { continue }
+            if ($null -ne $svc.PSObject.Properties['State'] -and [string]$svc.State -ieq 'Running') { continue }
             $binPath = [string]$svc.PathName
             if ([string]::IsNullOrWhiteSpace($binPath)) { continue }
-            # Yol tirnak ve argumanlardan ayiklanir.
+            # Yol tirnak, kernel prefix (\??\, \SystemRoot\), ortam degiskeni ve argumanlardan ayiklanir.
             $exe = $binPath.Trim()
             if ($exe.StartsWith('"')) { $exe = $exe.Substring(1, [Math]::Max(0, $exe.IndexOf('"', 1) - 1)) }
             else { $exe = ($exe -split '\s+')[0] }
+            $exe = [Environment]::ExpandEnvironmentVariables($exe)
+            if ($exe.StartsWith('\??\', [StringComparison]::Ordinal)) {
+                $exe = $exe.Substring(4)
+            } elseif ($exe -cmatch '^(?i)\\SystemRoot\\') {
+                $exe = Join-Path $env:SystemRoot ($exe.Substring(12))
+            } elseif ($exe -cmatch '^(?i)System32\\') {
+                $exe = Join-Path $env:SystemRoot $exe
+            }
             if (-not [string]::IsNullOrWhiteSpace($exe) -and -not (Test-Path -LiteralPath $exe)) {
                 $orphanServices += $svcName
                 $planned.Add("yetim servis kaldir: $svcName (ikili yok: $exe)")
@@ -152,6 +163,16 @@
         foreach ($adapter in @(Get-NetAdapter -ErrorAction Stop)) {
             $isTunnel = $rxTunnel.IsMatch([string]$adapter.InterfaceDescription) -or $rxTunnel.IsMatch([string]$adapter.Name)
             if (-not $isTunnel) { continue }
+            $hasStaticDns = $true
+            if ($null -ne $adapter.PSObject.Properties['InterfaceGuid'] -and -not [string]::IsNullOrWhiteSpace([string]$adapter.InterfaceGuid)) {
+                $ifKey = "HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters\Interfaces\$($adapter.InterfaceGuid)"
+                if (Test-Path -LiteralPath $ifKey) {
+                    $nsProp = Get-ItemProperty -LiteralPath $ifKey -Name 'NameServer' -ErrorAction SilentlyContinue
+                    $nsVal = if ($nsProp -and $nsProp.PSObject.Properties['NameServer']) { [string]$nsProp.NameServer } else { '' }
+                    $hasStaticDns = -not [string]::IsNullOrWhiteSpace($nsVal)
+                }
+            }
+            if (-not $hasStaticDns) { continue }
             $dns = Get-DnsClientServerAddress -InterfaceIndex $adapter.ifIndex -AddressFamily IPv4 -ErrorAction SilentlyContinue
             $servers = @($dns.ServerAddresses | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
             if ($servers.Count -gt 0) {

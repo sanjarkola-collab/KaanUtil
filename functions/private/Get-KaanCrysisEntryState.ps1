@@ -124,7 +124,13 @@ function Test-KaanRegistryEntryState {
                 $actualNumber += 4294967296
             }
             $expectedNumber = 0L
-            if (-not [long]::TryParse([string]$Expected, [System.Globalization.NumberStyles]::Integer, [System.Globalization.CultureInfo]::InvariantCulture, [ref]$expectedNumber)) {
+            $expText = ([string]$Expected).Trim()
+            $parsedOk = if ($expText.StartsWith('0x', [StringComparison]::OrdinalIgnoreCase)) {
+                [long]::TryParse($expText.Substring(2), [System.Globalization.NumberStyles]::AllowHexSpecifier, [System.Globalization.CultureInfo]::InvariantCulture, [ref]$expectedNumber)
+            } else {
+                [long]::TryParse($expText, [System.Globalization.NumberStyles]::Integer, [System.Globalization.CultureInfo]::InvariantCulture, [ref]$expectedNumber)
+            }
+            if (-not $parsedOk) {
                 return $false
             }
             return ($actualNumber -eq $expectedNumber)

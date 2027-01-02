@@ -132,21 +132,29 @@
             try {
                 $Config = Show-WPFImpexConfigDialog
                 if ($Config) {
+                    $hasForm = $null -ne $sync -and ($sync -is [System.Collections.IDictionary]) -and ($null -ne $sync['Form'])
                     try {
-                        if ($Config -match '^https?://') {
+                        if ($Config -cmatch '^(?i)http://') {
+                            throw "Guvenlik geregi sifresiz http:// adresi reddedildi; https:// kullanin."
+                        }
+                        if ($Config -cmatch '^(?i)https://') {
                             try {
-                                $jsonFile = (Invoke-WebRequest -Uri "$Config" -UseBasicParsing -TimeoutSec 15 -ErrorAction Stop).Content | ConvertFrom-Json
+                                $rawJson = (Invoke-WebRequest -Uri "$Config" -UseBasicParsing -TimeoutSec 15 -ErrorAction Stop).Content
                             } catch {
                                 throw "Yapilandirma adresten indirilemedi (internet gerekli; yerel bir .json dosyasi da secilebilir): $($_.Exception.Message)"
                             }
                         } else {
-                            $jsonFile = Get-Content -LiteralPath $Config -Raw -ErrorAction Stop | ConvertFrom-Json
+                            $rawJson = Get-Content -LiteralPath $Config -Raw -Encoding UTF8 -ErrorAction Stop
                         }
+                        $isJsonArrayRoot = ([string]$rawJson).TrimStart([char]0xFEFF).TrimStart().StartsWith('[')
+                        $jsonFile = $rawJson | ConvertFrom-Json
                     } catch {
                         $message = "Failed to load the JSON file from the specified path or URL: $_"
                         if ($ThrowOnError) { throw $message }
                         Write-Error $message
-                        Show-WinUtilMessage -Message "Yapilandirma dosyasi okunamadi: $($_.Exception.Message)" -Title "KaanUtil - Ice Aktar" -Button "OK" -Icon "Warning" | Out-Null
+                        if ($hasForm) {
+                            Show-WinUtilMessage -Message "Yapilandirma dosyasi okunamadi: $($_.Exception.Message)" -Title "KaanUtil - Ice Aktar" -Button "OK" -Icon "Warning" | Out-Null
+                        }
                         return
                     }
                     $isLegacyConfig = $jsonFile -is [System.Management.Automation.PSCustomObject] -and
@@ -185,6 +193,9 @@
                         # New style config: flat array of strings. A number, true/false or an
                         # object in it means the file is damaged, so the whole import is refused
                         # rather than turning 5 into the key '5'.
+                        if (-not $isJsonArrayRoot) {
+                            throw "Yapilandirma dosyasi bir JSON dizisi (string[]) veya gecerli v2/eski nesne olmali."
+                        }
                         $importEntries = @($jsonFile | Where-Object { $null -ne $_ })
                         $nonStringEntries = @($importEntries | Where-Object { $_ -isnot [string] })
                         if ($nonStringEntries.Count -gt 0) {
@@ -195,13 +206,15 @@
                     }
 
                     if (-not $flattenedJson) {
-                        Show-WinUtilMessage -Message "Seçilen dosya içe aktarılacak ayar içermiyor. Hiçbir değişiklik yapılmadı." -Title "Boş Yapılandırma" -Button "OK" -Icon "Warning" | Out-Null
+                        if ($ThrowOnError) { throw "Secilen dosya ice aktarilacak ayar icermiyor." }
+                        if ($hasForm) {
+                            Show-WinUtilMessage -Message "Seçilen dosya içe aktarılacak ayar içermiyor. Hiçbir değişiklik yapılmadı." -Title "Boş Yapılandırma" -Button "OK" -Icon "Warning" | Out-Null
+                        }
                         return
                     }
 
                     # Replace unless this import is merging onto something already selected,
                     # which the headless path does when it is given a preset and a config
-                    $hasForm = $null -ne $sync -and ($sync -is [System.Collections.IDictionary]) -and ($null -ne $sync['Form'])
                     $replaceMode = @{}
                     if (-not $Merge) { $replaceMode["Replace"] = $true }
 

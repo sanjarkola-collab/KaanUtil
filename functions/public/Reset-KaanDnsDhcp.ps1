@@ -61,17 +61,7 @@
             foreach ($policyEntry in @(
                 @{ Path = $dnsPolicyPath; Name = "DoHPolicy" },
                 @{ Path = $dnsPolicyPath; Name = "DisableSmartNameResolution" },
-                @{ Path = $dnsPolicyPath; Name = "EnableMulticast" },
-                @{ Path = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Internet Settings\Wpad"; Name = "WpadOverride" },
-                @{ Path = "HKLM:\SOFTWARE\Policies\Google\Chrome"; Name = "DnsOverHttpsMode" },
-                @{ Path = "HKLM:\SOFTWARE\Policies\Google\Chrome"; Name = "DnsOverHttpsTemplates" },
-                @{ Path = "HKLM:\SOFTWARE\Policies\Microsoft\Edge"; Name = "DnsOverHttpsMode" },
-                @{ Path = "HKLM:\SOFTWARE\Policies\Microsoft\Edge"; Name = "DnsOverHttpsTemplates" },
-                @{ Path = "HKLM:\SOFTWARE\Policies\BraveSoftware\Brave"; Name = "DnsOverHttpsMode" },
-                @{ Path = "HKLM:\SOFTWARE\Policies\BraveSoftware\Brave"; Name = "DnsOverHttpsTemplates" },
-                @{ Path = "HKLM:\SOFTWARE\Policies\Mozilla\Firefox\DNSOverHTTPS"; Name = "Enabled" },
-                @{ Path = "HKLM:\SOFTWARE\Policies\Mozilla\Firefox\DNSOverHTTPS"; Name = "ProviderURL" },
-                @{ Path = "HKLM:\SOFTWARE\Policies\Mozilla\Firefox\DNSOverHTTPS"; Name = "Locked" }
+                @{ Path = $dnsPolicyPath; Name = "EnableMulticast" }
             )) {
                 if (Test-Path -LiteralPath $policyEntry.Path) {
                     try {
@@ -80,6 +70,11 @@
                         Write-KaanUiLog -Level "DEBUG" -Component "DNS" -Message "Ilke kaydi temizlenemedi ($($policyEntry.Path)\$($policyEntry.Name)): $($_.Exception.Message)"
                     }
                 }
+            }
+            if ($hadStateFile -and -not $restoredState) {
+                Write-KaanUiLog -Level "WARN" -Component "DNS" -Message "Onceki DNS durumu dosyadan geri yuklenemedi; tarayici DoH ve WpadOverride ilkeleri elle korunarak yalniz DNSClient varsayilani kontrol edildi."
+            } else {
+                Write-KaanUiLog -Level "INFO" -Component "DNS" -Message "KaanUtil DNS durum kaydi bulunmadi; kurumsal/manuel tarayici DoH ve WpadOverride ilkelerine dokunulmadi."
             }
         }
 

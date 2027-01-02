@@ -70,14 +70,14 @@ async function handle(request, env, ctx) {
   let path = url.pathname;
   let keyPrefix = '';
   if (env.ACCESS_KEY) {
-    if (/[\r\n']/.test(env.ACCESS_KEY)) {
+    if (!/^[A-Za-z0-9._~-]+$/.test(env.ACCESS_KEY)) {
       throw new Error('ACCESS_KEY contains forbidden characters');
     }
     const match = /^\/k\/([^/]+)(\/.*)?$/.exec(path);
     if (!match || !(await sameSecret(match[1], env.ACCESS_KEY))) {
       return notFound();
     }
-    if (/[\r\n']/.test(match[1])) {
+    if (!/^[A-Za-z0-9._~-]+$/.test(match[1])) {
       return notFound();
     }
     keyPrefix = `/k/${match[1]}`;
@@ -125,17 +125,19 @@ async function handle(request, env, ctx) {
   const config = readConfig(env);
   const base = publicBase(env, url) + keyPrefix;
   const cacheKey = new Request(`${url.origin}/__kaanutil-cache/${encodeURIComponent(tag || 'latest')}/${kind}?base=${encodeURIComponent(base)}`);
+  const isPrivate = Boolean(env.ACCESS_KEY);
   const cache = caches.default;
-  const cached = await cache.match(cacheKey);
+  const cached = isPrivate ? undefined : await cache.match(cacheKey);
   if (cached) {
     return request.method === 'HEAD' ? withoutBody(cached) : cached;
   }
 
-  const isPrivate = Boolean(env.ACCESS_KEY);
   const response = kind === 'bootstrap'
     ? await bootstrapResponse(config, tag, base, isPrivate)
     : await assetResponse(config, tag, kind, isPrivate);
-  ctx.waitUntil(cache.put(cacheKey, response.clone()));
+  if (!isPrivate) {
+    ctx.waitUntil(cache.put(cacheKey, response.clone()));
+  }
   return request.method === 'HEAD' ? withoutBody(response) : response;
 }
 
@@ -172,7 +174,7 @@ async function bootstrapResponse(config, tag, base, isPrivate = false) {
   // run.ps1 opens with param(), which must be the first statement of whatever runs it, so it is
   // wrapped in a single-quoted here-string (taken literally) and run as a script block. A line
   // starting with '@ would end the here-string early.
-  if (/^'@/m.test(text)) {
+  if (/(?:^|[\r\n])[ \t]*'@/.test(text)) {
     throw new UpstreamError(502, "run.ps1 has a line starting with '@ and cannot be wrapped");
   }
   // Values are validated (ORIGIN_PATTERN / TAG_PATTERN / ACCESS_KEY guard); escape quotes defensively
@@ -212,7 +214,7 @@ async function assetResponse(config, tag, kind, isPrivate = false) {
         'Content-Disposition': `attachment; filename="${targetZipName}"`,
         'X-Content-Type-Options': 'nosniff',
         ...versionHeader,
-        ...cacheHeaders(),
+        ...cacheHeaders(isPrivate),
       },
     });
   }
@@ -225,7 +227,7 @@ async function assetResponse(config, tag, kind, isPrivate = false) {
 
   const checksumText = await new Response(await downloadAsset(config, checksumAsset)).text();
   if (kind === 'checksums') {
-    return textResponse(200, checksumText, { ...cacheHeaders(), ...versionHeader });
+    return textResponse(200, checksumText, { ...cacheHeaders(isPrivate), ...versionHeader });
   }
 
   const expected = CHECKSUM_LINE.exec(checksumText);
@@ -244,7 +246,7 @@ async function assetResponse(config, tag, kind, isPrivate = false) {
       'X-Content-Type-Options': 'nosniff',
       'X-KaanUtil-SHA256': expected[1].toUpperCase(),
       ...versionHeader,
-      ...cacheHeaders(),
+      ...cacheHeaders(isPrivate),
     },
   });
 }

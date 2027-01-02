@@ -506,7 +506,7 @@ function Update-KaanCrysisSelectionCount {
     $list = $sync[$layout.ListName]
     $keys = if ($null -ne $list) { @($list) } else { @() }
     if (Get-Command -Name "Format-WinUtilSelectionSummary" -ErrorAction SilentlyContinue) {
-        $cfgKey = if ($layout.Tab -eq "KaanConfig") { "crysisconfig" } else { "crysistweaks" }
+        $cfgKey = if ($layout.Tab -in @("KaanConfig", "CrysisConfig")) { "crysisconfig" } else { "crysistweaks" }
         $cfgSrc = if ($null -ne $sync.configs -and ($sync.configs -is [System.Collections.IDictionary])) {
             if ($sync.configs.Contains($cfgKey)) { $sync.configs[$cfgKey] } else { $null }
         } elseif ($null -ne $sync.configs -and $null -ne $sync.configs.PSObject.Properties[$cfgKey]) {

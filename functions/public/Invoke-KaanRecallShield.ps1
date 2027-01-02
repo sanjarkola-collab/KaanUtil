@@ -50,8 +50,12 @@
                     if ($st -eq 'Auto') { $st = 'Automatic' }
                     $svcState['WSAIFabricSvc'] = $st
                 }
-                $recallFeat = Get-WindowsOptionalFeature -Online -FeatureName Recall -ErrorAction SilentlyContinue
-                $originalRecallState = if ($recallFeat) { [string]$recallFeat.State } else { 'Absent' }
+                $osBuildPre = [Environment]::OSVersion.Version.Build
+                $originalRecallState = 'Absent'
+                if ($osBuildPre -ge 26100) {
+                    $recallFeat = Get-WindowsOptionalFeature -Online -FeatureName Recall -ErrorAction SilentlyContinue
+                    $originalRecallState = if ($recallFeat) { [string]$recallFeat.State } else { 'Absent' }
+                }
                 $statePayload = [pscustomobject]@{
                     Services            = $svcState
                     OriginalRecallState = $originalRecallState
@@ -76,6 +80,7 @@
 
     # WSAIFabricSvc service handling
     $svcNames = @('WSAIFabricSvc')
+    $overallOk = $true
     foreach ($sName in $svcNames) {
         $svc = Get-Service -Name $sName -ErrorAction SilentlyContinue
         if ($svc) {
@@ -83,10 +88,11 @@
             if (-not $isDryRun) {
                 try {
                     if ($svc.Status -eq 'Running') {
-                        Stop-Service -Name $sName -Force -ErrorAction SilentlyContinue
+                        Stop-Service -Name $sName -Force -ErrorAction Stop
                     }
-                    Set-Service -Name $sName -StartupType Manual -ErrorAction SilentlyContinue
+                    Set-Service -Name $sName -StartupType Manual -ErrorAction Stop
                 } catch {
+                    $overallOk = $false
                     Write-KaanUiLog -Level "WARN" -Component "RecallShield" -Message "Servis durumu degistirilemedi ($sName): $($_.Exception.Message)"
                 }
             }
@@ -102,18 +108,23 @@
     $osBuild = [Environment]::OSVersion.Version.Build
     if ($osBuild -ge 26100) {
         try {
-            $recallFeature = Get-WindowsOptionalFeature -Online -FeatureName Recall -ErrorAction SilentlyContinue
+            $recallFeature = Get-WindowsOptionalFeature -Online -FeatureName Recall -ErrorAction Stop
             if ($recallFeature -and [string]$recallFeature.State -notin @('Disabled', 'DisablePending')) {
                 Write-KaanUiLog -Level "INFO" -Component "RecallShield" -Message "Windows Recall istege bagli ozelligi devre disi birakiliyor..."
                 Disable-WindowsOptionalFeature -Online -FeatureName Recall -NoRestart -ErrorAction Stop | Out-Null
             }
         } catch {
+            $overallOk = $false
             Write-KaanUiLog -Level "WARN" -Component "RecallShield" -Message "Recall istege bagli ozelligi devre disi birakilamadi: $($_.Exception.Message)"
         }
     } else {
         Write-KaanUiLog -Level "INFO" -Component "RecallShield" -Message "Build $osBuild (< 26100): DISM Recall ozelligi adimi atlandi."
     }
 
+    if (-not $overallOk) {
+        Write-KaanUiLog -Level "WARN" -Component "RecallShield" -Message "Recall/Copilot kalkani kismi tamamlandi; bazi servis/DISM adimlari basarisiz oldu."
+        return $false
+    }
     Write-KaanUiLog -Level "SUCCESS" -Component "RecallShield" -Message "Windows Recall ve Copilot AI gizlilik kalkani basariyla uygulandi ($($values.Count) ayar)."
     return $true
 }

@@ -13,7 +13,7 @@
     #>
 
     if (Get-Command -Name 'Test-KaanDryRunBlocked' -ErrorAction SilentlyContinue) {
-        if (Test-KaanDryRunBlocked -Action 'Windows Update Security' -Component 'Updates') { return }
+        if (Test-KaanDryRunBlocked -Action 'Windows Update Security' -Detail 'Updates') { return }
     } elseif ($null -ne $sync -and ($sync -is [System.Collections.IDictionary]) -and $sync['DryRun'] -eq $true) {
         Write-WinUtilLog -Level "INFO" -Component "Updates" -Message "[DryRun] Windows Update guvenlik profili atlandi."
         return
