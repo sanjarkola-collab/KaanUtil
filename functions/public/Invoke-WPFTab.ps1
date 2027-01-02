@@ -180,7 +180,7 @@ function Invoke-WinUtilTabActivation {
     Measure-WinUtilStep -Scope "Tab" -Name "$TabName filter reset" -ScriptBlock {
         $searchText = if ($null -ne $sync.SearchBar) { $sync.SearchBar.Text } else { "" }
         if ($TabName -eq "Install") {
-            $selectedCategories = if ($sync.SelectedAppCategories) { $sync.SelectedAppCategories.ToArray() } else { @() }
+            $selectedCategories = @(if ($sync.SelectedAppCategories) { $sync.SelectedAppCategories.ToArray() })
             Find-AppsByNameOrDescription -SearchString $searchText -Categories $selectedCategories
         } elseif ($TabName -in @("Tweaks", "AppX", "Config")) {
             Find-TweaksByNameOrDescription -SearchString $searchText

@@ -244,13 +244,11 @@ function Test-KaanTweakOsCompatibility {
     if ($compatible) {
         $requiredGpuVendors = @(& $getProp $TweakEntry 'RequiredGpuVendors' | Where-Object { -not [string]::IsNullOrWhiteSpace([string]$_) })
         if ($requiredGpuVendors.Count -gt 0 -and $null -ne $resolvedProfile) {
-            $knownGpuVendors = if ($null -ne $resolvedProfile.PSObject.Properties['GPUs'] -and $null -ne $resolvedProfile.GPUs) {
-                @($resolvedProfile.GPUs | Where-Object {
+            $knownGpuVendors = @(if ($null -ne $resolvedProfile.PSObject.Properties['GPUs'] -and $null -ne $resolvedProfile.GPUs) {
+                $resolvedProfile.GPUs | Where-Object {
                     $null -ne $_ -and -not [string]::IsNullOrWhiteSpace([string]$_.Vendor) -and $_.Vendor -ne 'Unknown'
-                } | ForEach-Object { [string]$_.Vendor })
-            } else {
-                @()
-            }
+                } | ForEach-Object { [string]$_.Vendor }
+            })
 
             $matchedGpu = $false
             foreach ($rgv in $requiredGpuVendors) {

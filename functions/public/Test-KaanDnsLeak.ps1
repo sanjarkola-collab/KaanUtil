@@ -136,7 +136,7 @@
         $ip = $server.ip_address
         $hostName = if ($server.hostname -and $server.hostname -ne "None") { $server.hostname } else { "No PTR" }
         $isp = $server.isp
-        $locParts = @($server.city, $server.country) | Where-Object { -not [string]::IsNullOrWhiteSpace([string]$_) }
+        $locParts = @(@($server.city, $server.country) | Where-Object { -not [string]::IsNullOrWhiteSpace([string]$_) })
         $location = if ($locParts.Count -gt 0) { $locParts -join ", " } else { "-" }
         Write-Host ("  {0,-18} {1,-30} {2,-25} {3}" -f $ip, $hostName, $isp, $location) -ForegroundColor Cyan
     }

@@ -18,7 +18,7 @@
     $sanitizeMarkup = {
         param([string]$Text)
         if ([string]::IsNullOrEmpty($Text)) { return '' }
-        return [regex]::Replace($Text, '(?i)<(?=(?:a\s+href=|/?b>))', [string][char]0x2039)
+        return [regex]::Replace($Text, '<(?=(?:a\s+href=|/?b>))', [string][char]0x2039, ([System.Text.RegularExpressions.RegexOptions]::IgnoreCase -bor [System.Text.RegularExpressions.RegexOptions]::CultureInvariant))
     }
 
     $syncRef = if (Test-Path 'variable:sync') { $sync } elseif (Test-Path 'variable:global:sync') { (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue) } else { $null }
@@ -98,11 +98,11 @@
         $filteredLines = @($filteredLines | Where-Object { $_.IndexOf($Filter, [System.StringComparison]::OrdinalIgnoreCase) -ge 0 })
     }
 
-    $tailLines = if ($filteredLines.Count -gt $MaxLines) {
-        @($filteredLines | Select-Object -Last $MaxLines)
+    $tailLines = @(if ($filteredLines.Count -gt $MaxLines) {
+        $filteredLines | Select-Object -Last $MaxLines
     } else {
-        @($filteredLines)
-    }
+        $filteredLines
+    })
 
     $pathDisplay = if ([string]::IsNullOrWhiteSpace([string]$logPath)) { "Henüz oturum günlüğü oluşturulmadı." } else { [string]$logPath }
     $sb = [System.Text.StringBuilder]::new()

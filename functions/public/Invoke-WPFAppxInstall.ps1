@@ -5,7 +5,7 @@
         Write-WinUtilLog -Level "INFO" -Component "AppX" -Message "[DryRun] AppX kurulumu atlandi."
         return
     }
-    if ((Get-Command -Name 'Test-WinUtilOfflineBlocked' -ErrorAction SilentlyContinue) -and (Test-WinUtilOfflineBlocked -Feature 'AppX Install')) {
+    if ((Get-Command -Name 'Test-WinUtilOfflineBlocked' -ErrorAction SilentlyContinue) -and (Test-WinUtilOfflineBlocked -Action 'AppX Install')) {
         return
     }
     if ($null -eq $sync.selectedAppx -or $sync.selectedAppx.Count -eq 0) {

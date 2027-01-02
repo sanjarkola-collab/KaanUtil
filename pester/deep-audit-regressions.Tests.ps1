@@ -577,4 +577,49 @@ CatalogFile.NTAMD64.10.0...22000=win11.cat
         $bwText | Should -Match 'Remove-Item -LiteralPath \.\\\\output\\\\KaanUtil\.ps1|Remove-Item -LiteralPath \.\\output\\KaanUtil\.ps1'
         $bwText | Should -Match 'PS 7 Compile\.ps1 -Release failed'
     }
+
+    It "Wave 10: fixes cross-file parameter mismatches, MemoryStream leak, Snapshot DryRun, CultureInvariant regex, StrictMode unrolling, and Atlas OriginalValue" {
+        # 1. Invoke-WPFAppxInstall calls Test-WinUtilOfflineBlocked with -Action (not -Feature)
+        $appxInstText = [IO.File]::ReadAllText((Join-Path $script:repoRoot 'functions\public\Invoke-WPFAppxInstall.ps1'), [Text.Encoding]::UTF8)
+        $appxInstText | Should -Match "Test-WinUtilOfflineBlocked -Action 'AppX Install'"
+        $appxInstText | Should -Not -Match 'Test-WinUtilOfflineBlocked -Feature'
+
+        # 2. Show-KaanSecurityMenu calls Undo-KaanEndpointHardening with -AsrRuleKeys @() -DisableLsaProtection
+        $secMenuText = [IO.File]::ReadAllText((Join-Path $script:repoRoot 'functions\public\Show-KaanSecurityMenu.ps1'), [Text.Encoding]::UTF8)
+        $secMenuText | Should -Match 'Undo-KaanEndpointHardening -AsrRuleKeys @\(\) -DisableLsaProtection'
+        $secMenuText | Should -Not -Match 'Undo-KaanEndpointHardening -IncludeLsa'
+
+        # 3. Invoke-WinUtilAssets disposes MemoryStream in finally
+        $assetsText = [IO.File]::ReadAllText((Join-Path $script:repoRoot 'functions\private\Invoke-WinUtilAssets.ps1'), [Text.Encoding]::UTF8)
+        $assetsText | Should -Match 'finally\s*\{\s*if \(\$null -ne \$imageStream\) \{ \$imageStream\.Dispose\(\) \}\s*\}'
+
+        # 4. Invoke-KaanStateSnapshot -DryRun does not write file to disk
+        . (Join-Path $script:repoRoot 'functions\public\Invoke-KaanStateSnapshot.ps1')
+        function Write-KaanUiLog { param($Level, $Component, $Message) $null = $Level, $Component, $Message }
+        function Get-KaanTelemetrySnapshot { [pscustomobject]@{ Stub = $true } }
+        function New-KaanSnapshotDocument {
+            [CmdletBinding(SupportsShouldProcess)]
+            param($State, $Format, $Depth, $HeaderInfo)
+            $null = $State, $Depth, $HeaderInfo
+            if ($PSCmdlet.ShouldProcess([string]$Format, 'New-KaanSnapshotDocument')) {
+                return [pscustomobject]@{ Sha256 = '0' * 64; Payload = [pscustomobject]@{}; Text = '{}' }
+            }
+        }
+        $drySnapPath = Join-Path $TestDrive 'dry-snapshot.json'
+        $drySnapRes = Invoke-KaanStateSnapshot -OutputPath $drySnapPath -DryRun
+        $drySnapRes.Success | Should -BeTrue
+        $drySnapRes.DryRun | Should -BeTrue
+        Test-Path -LiteralPath $drySnapPath | Should -BeFalse
+
+        # 5. Show-KaanSessionLogDialog uses CultureInvariant and wraps $tailLines = @(if ...)
+        $logDlgText = [IO.File]::ReadAllText((Join-Path $script:repoRoot 'functions\public\Show-KaanSessionLogDialog.ps1'), [Text.Encoding]::UTF8)
+        $logDlgText | Should -Not -Match "'\(\?i\)<\(\?="
+        $logDlgText | Should -Match 'CultureInvariant'
+        $logDlgText | Should -Match '\$tailLines = @\(if \('
+
+        # 6. config/atlas_profile.json NoLowDiskSpaceChecks defines OriginalValue
+        $atlasJson = [IO.File]::ReadAllText((Join-Path $script:repoRoot 'config\atlas_profile.json'), [Text.Encoding]::UTF8) | ConvertFrom-Json
+        $noLowEntry = @($atlasJson.Submodules.AtlasUsability.registry | Where-Object { $_.Name -eq 'NoLowDiskSpaceChecks' })[0]
+        $noLowEntry.OriginalValue | Should -Be '__ABSENT__'
+    }
 }

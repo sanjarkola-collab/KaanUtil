@@ -124,7 +124,7 @@ function Stop-WinUtilActiveWork {
         [switch]$NoWait
     )
 
-    $shells = Get-WinUtilActiveShell
+    $shells = @(Get-WinUtilActiveShell)
     if ($shells.Count -eq 0) {
         return $true
     }

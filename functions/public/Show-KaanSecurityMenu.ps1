@@ -66,7 +66,7 @@
             }
             "3" {
                 if ($null -ne $lsaVal -and [int]$lsaVal -ge 1) {
-                    $lsaUndo = Undo-KaanEndpointHardening -IncludeLsa -IncludeWDigest -DryRun:$sync.DryRun
+                    $lsaUndo = Undo-KaanEndpointHardening -AsrRuleKeys @() -DisableLsaProtection -DryRun:$sync.DryRun
                     if ($lsaUndo -is [bool] -and -not $lsaUndo) {
                         Write-Host "`n  LSA koruması geri alınamadı; ayrıntı için günlüğe bakın." -ForegroundColor Red
                     } else {

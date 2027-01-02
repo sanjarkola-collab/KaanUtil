@@ -164,19 +164,23 @@
       $bitmapEncoder = [Windows.Media.Imaging.PngBitmapEncoder]::new()
       $bitmapEncoder.Frames.Add($bitmapFrame)
 
-      # Save to a memory stream
+      # Save to a memory stream and dispose safely after OnLoad decode completes
       $imageStream = New-Object System.IO.MemoryStream
-      $bitmapEncoder.Save($imageStream)
-      $imageStream.Position = 0
+      try {
+          $bitmapEncoder.Save($imageStream)
+          $imageStream.Position = 0
 
-      # Load the stream into a BitmapImage
-      $bitmapImage = [Windows.Media.Imaging.BitmapImage]::new()
-      $bitmapImage.BeginInit()
-      $bitmapImage.StreamSource = $imageStream
-      $bitmapImage.CacheOption = [Windows.Media.Imaging.BitmapCacheOption]::OnLoad
-      $bitmapImage.EndInit()
-      if ($bitmapImage.CanFreeze) {
-          $bitmapImage.Freeze()
+          # Load the stream into a BitmapImage
+          $bitmapImage = [Windows.Media.Imaging.BitmapImage]::new()
+          $bitmapImage.BeginInit()
+          $bitmapImage.StreamSource = $imageStream
+          $bitmapImage.CacheOption = [Windows.Media.Imaging.BitmapCacheOption]::OnLoad
+          $bitmapImage.EndInit()
+          if ($bitmapImage.CanFreeze) {
+              $bitmapImage.Freeze()
+          }
+      } finally {
+          if ($null -ne $imageStream) { $imageStream.Dispose() }
       }
 
       if ($null -ne $sync -and $sync.ContainsKey("RenderedAssetCache")) {
