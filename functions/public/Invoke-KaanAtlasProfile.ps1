@@ -194,7 +194,10 @@ function Invoke-KaanAtlasProfile {
             if (-not $isDryRun -and -not $PSCmdlet.ShouldProcess($subId, 'AtlasOS guvenli profil alt modulunu geri al')) { continue }
             $subOk = $true
             if ($sub.registry -and @($sub.registry).Count -gt 0) {
-                $regDefs = @($sub.registry | ForEach-Object { @{ Path = [string]$_.Path; Name = [string]$_.Name; Type = [string]$_.Type; Value = '__ABSENT__' } })
+                $regDefs = @($sub.registry | ForEach-Object {
+                    $origVal = if ($null -ne $_.PSObject.Properties['OriginalValue'] -and -not [string]::IsNullOrWhiteSpace([string]$_.OriginalValue)) { [string]$_.OriginalValue } else { '__ABSENT__' }
+                    @{ Path = [string]$_.Path; Name = [string]$_.Name; Type = [string]$_.Type; Value = $origVal }
+                })
                 if (-not (Restore-KaanPolicyBundle -BundleName "Atlas_$subId" -Defaults $regDefs -Component 'AtlasProfile' -DryRun:$isDryRun)) { $subOk = $false }
             }
             if ($subId -eq 'AtlasPowerTimer') {

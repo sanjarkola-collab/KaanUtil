@@ -312,7 +312,7 @@ function Save-KaanDnsState {
                         $adFamilies = @()
                         foreach ($fc in @(2, 23)) {
                             $dnsObj = Get-DnsClientServerAddress -InterfaceIndex $newAd.InterfaceIndex -AddressFamily $fc -ErrorAction Stop
-                            $svrs = if ($null -ne $dnsObj) { @($dnsObj.ServerAddresses | Where-Object { -not [string]::IsNullOrWhiteSpace([string]$_) } | ForEach-Object { [string]$_ } | Select-Object -Unique) } else { @() }
+                            $svrs = @(if ($null -ne $dnsObj) { $dnsObj.ServerAddresses | Where-Object { -not [string]::IsNullOrWhiteSpace([string]$_) } | ForEach-Object { [string]$_ } | Select-Object -Unique })
                             $nsState = if ($fc -eq 2) { $ipv4Ns } else { $ipv6Ns }
                             $isManual = ($null -ne $nsState -and $nsState.Exists -and -not [string]::IsNullOrWhiteSpace([string]$nsState.Value))
                             $adFamilies += [pscustomobject]@{

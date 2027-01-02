@@ -120,7 +120,7 @@ function Test-KaanTrustedToolPath {
     )
 
     if ([string]::IsNullOrWhiteSpace($Path)) { return $false }
-    if ($null -eq $TrustedRoots) { $TrustedRoots = Get-KaanTrustedToolRoots }
+    if ($null -eq $TrustedRoots) { $TrustedRoots = @(Get-KaanTrustedToolRoots) }
     if ($TrustedRoots.Count -eq 0) { return $false }
 
     try {

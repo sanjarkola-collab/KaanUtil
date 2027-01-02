@@ -11,8 +11,11 @@
     [CmdletBinding()]
     [OutputType([PSCustomObject])]
     param(
-        [string]$OutputPath
+        [string]$OutputPath,
+        [switch]$DryRun
     )
+
+    $isDryRun = [bool]$DryRun -or ($null -ne $sync -and ($sync -is [System.Collections.IDictionary]) -and $sync['DryRun'] -eq $true)
 
     if ([string]::IsNullOrWhiteSpace($OutputPath)) {
         $stamp = Get-Date -Format 'yyyyMMdd_HHmmss'
@@ -92,6 +95,16 @@
         $document = New-KaanSnapshotDocument -State $stateData -Format "KaanUtil-Snapshot-v3" -Depth 6 -HeaderInfo ([ordered]@{ CreatedAtUtc = $stateData.TimestampUtc })
         $sha256Hex = $document.Sha256
         $finalPayload = $document.Payload
+        if ($isDryRun) {
+            Write-KaanUiLog -Level "INFO" -Component "Snapshot" -Message "[DryRun] Sistem durum snapshot simule edildi (SHA-256: $sha256Hex): $OutputPath"
+            return [PSCustomObject]@{
+                Success  = $true
+                Path     = $OutputPath
+                Sha256   = $sha256Hex
+                Snapshot = $finalPayload
+                DryRun   = $true
+            }
+        }
         [System.IO.File]::WriteAllText($OutputPath, $document.Text, [System.Text.Encoding]::UTF8)
 
         Write-KaanUiLog -Level "SUCCESS" -Component "Snapshot" -Message "Sistem durum snapshot kaydedildi (SHA-256: $sha256Hex): $OutputPath"

@@ -80,7 +80,7 @@
             }
 
             "4" {
-                $snapshot = Invoke-KaanStateSnapshot
+                $snapshot = Invoke-KaanStateSnapshot -DryRun:$sync.DryRun
                 if ($snapshot) {
                     Write-Host "`n  Anlık görüntü alındı (yol için yukarıdaki günlük satırına bakın)." -ForegroundColor Green
                 } else {

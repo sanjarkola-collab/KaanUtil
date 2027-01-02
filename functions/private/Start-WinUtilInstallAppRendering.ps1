@@ -44,7 +44,7 @@
     # category changed, so only it is filtered again: every category after every batch was
     # quadratic in the list size.
     if ($sync.currentTab -eq "Install" -and $sync.SearchBar) {
-        $selectedCategories = if ($sync.SelectedAppCategories) { $sync.SelectedAppCategories.ToArray() } else { @() }
+        $selectedCategories = @(if ($sync.SelectedAppCategories) { $sync.SelectedAppCategories.ToArray() })
 
         if (-not [string]::IsNullOrWhiteSpace($sync.SearchBar.Text) -or $selectedCategories.Count -gt 0) {
             Find-AppsByNameOrDescription -SearchString $sync.SearchBar.Text -Categories $selectedCategories -OnlyCategory ([string]$CategoryBatch.Category)

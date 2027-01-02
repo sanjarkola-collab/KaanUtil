@@ -121,7 +121,7 @@ function Test-KaanAtlasPrerequisites {
     }
 
     $cfg = if (Get-Command -Name 'Get-KaanAtlasProfileConfig' -ErrorAction SilentlyContinue) { Get-KaanAtlasProfileConfig } else { $null }
-    $choicesSummary = if ($cfg -and $cfg.OfficialChoicesSummaryTr) { @($cfg.OfficialChoicesSummaryTr) } else { @() }
+    $choicesSummary = @(if ($cfg -and $cfg.OfficialChoicesSummaryTr) { $cfg.OfficialChoicesSummaryTr })
 
     return [pscustomobject]@{
         Passed              = ($issues.Count -eq 0)
