@@ -18,6 +18,7 @@
     if (-not $ForcedOffline) {
         foreach ($endpoint in @(@{ Host = 'www.catalog.update.microsoft.com'; Port = 443 }, @{ Host = '1.1.1.1'; Port = 443 })) {
             $client = New-Object System.Net.Sockets.TcpClient
+            $attempt = $null
             try {
                 $attempt = $client.BeginConnect($endpoint.Host, $endpoint.Port, $null, $null)
                 $connected = $attempt.AsyncWaitHandle.WaitOne($TimeoutMs) -and $client.Connected
@@ -29,6 +30,9 @@
             } catch {
                 $online = $false
             } finally {
+                if ($attempt -and $attempt.AsyncWaitHandle) {
+                    try { $attempt.AsyncWaitHandle.Close() } catch { $null = $_ }
+                }
                 $client.Close()
             }
         }

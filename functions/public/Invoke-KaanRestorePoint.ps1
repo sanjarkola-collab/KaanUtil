@@ -22,6 +22,10 @@
         return New-KaanResult -Success $true -Changed $false -Message "[DryRun] Geri yukleme noktasi simule edildi: $Description"
     }
 
+    if (-not $PSCmdlet.ShouldProcess($Description, 'Sistem Geri Yukleme Noktasi olustur')) {
+        return New-KaanResult -Success $false -Changed $false -Message "Islem kullanici veya -WhatIf tarafindan iptal edildi."
+    }
+
     try {
         $systemDrive = if ([string]::IsNullOrWhiteSpace($env:SystemDrive)) { "C:" } else { $env:SystemDrive }
 

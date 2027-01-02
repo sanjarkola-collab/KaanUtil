@@ -245,13 +245,28 @@ test('with ACCESS_KEY, answers 404 without the key or with a wrong one and puts 
   const wrong = await call('/k/k3y_Test-0123456789abcdefABCDEX/', { env });
   const right = await call('/k/k3y_Test-0123456789abcdefABCDEF/', { env });
   const rightScript = await call('/k/k3y_Test-0123456789abcdefABCDEF/KaanUtil.ps1', { env });
+  const rightChecksums = await call('/k/k3y_Test-0123456789abcdefABCDEF/release-checksums.txt', { env });
+  const rightZip = await call('/k/k3y_Test-0123456789abcdefABCDEF/KaanUtil_Release.zip', { env });
   return [
     bare.response.status === 404,
     wrong.response.status === 404,
     right.response.status === 200,
+    right.response.headers.get('Cache-Control') === 'private, max-age=300',
     right.text.startsWith(`$env:KAANUTIL_DIST_BASE = '${ORIGIN}/k/k3y_Test-0123456789abcdefABCDEF'`),
     rightScript.response.status === 200,
+    rightScript.response.headers.get('Cache-Control') === 'private, max-age=300',
+    rightChecksums.response.status === 200,
+    rightChecksums.response.headers.get('Cache-Control') === 'private, max-age=300',
+    rightZip.response.status === 200,
+    rightZip.response.headers.get('Cache-Control') === 'private, max-age=300',
+    cacheStore.size === 0,
   ];
+});
+
+test('rejects ACCESS_KEY containing Unicode smart quotes or non-URL-safe characters', async () => {
+  resetScenario();
+  const r = await call('/k/abc\u2019def/', { env: { ...baseEnv, ACCESS_KEY: 'abc\u2019def' } });
+  return [r.response.status === 500, calls.length === 0];
 });
 
 test('serves a pinned release under /tag/<tag> and rejects a tag that is not one', async () => {

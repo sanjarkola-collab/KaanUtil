@@ -114,13 +114,27 @@
         if ([string]::IsNullOrWhiteSpace($fSrc.Dir) -or -not (Test-Path -LiteralPath $fSrc.Dir -PathType Container)) { continue }
         $files = Get-ChildItem -LiteralPath $fSrc.Dir -File -ErrorAction SilentlyContinue | Where-Object { $_.Name -ne 'desktop.ini' }
         foreach ($f in $files) {
-            $enabled = & $getSignatureState $f.FullName
+            $sigTarget = $f.FullName
+            if ([string]::Equals($f.Extension, '.lnk', [StringComparison]::OrdinalIgnoreCase)) {
+                try {
+                    $wsh = New-Object -ComObject WScript.Shell
+                    try {
+                        $shortcut = $wsh.CreateShortcut($f.FullName)
+                        if (-not [string]::IsNullOrWhiteSpace([string]$shortcut.TargetPath)) {
+                            $sigTarget = [string]$shortcut.TargetPath
+                        }
+                    } finally {
+                        try { [void][System.Runtime.InteropServices.Marshal]::ReleaseComObject($wsh) } catch { $null = $_ }
+                    }
+                } catch { $null = $_ }
+            }
+            $enabled = & $getSignatureState $sigTarget
             $isApproved = & $getStartupApproval $fSrc.Approval $f.Name
             [void]$entries.Add([pscustomobject]@{
                 Name      = $f.Name
                 Scope     = $fSrc.Scope
                 Command   = $f.FullName
-                Target    = $f.FullName
+                Target    = $sigTarget
                 Enabled   = [bool]$isApproved
                 Signature = $enabled
             })
@@ -169,7 +183,17 @@
     if (-not $NoDialog) {
         $syncRef = if (Test-Path 'variable:sync') { $sync } elseif (Test-Path 'variable:global:sync') { (Get-Variable -Name 'sync' -Scope Global -ValueOnly -ErrorAction SilentlyContinue) } else { $null }
         $form = if ($null -ne $syncRef -and ($syncRef -is [System.Collections.IDictionary])) { $syncRef['Form'] } elseif ($null -ne $syncRef -and $null -ne $syncRef.PSObject.Properties['Form']) { $syncRef.Form } else { $null }
-        if ($null -ne $form -and $form -is [System.Windows.Window] -and $form.IsVisible) {
+        $formVisible = $false
+        if ($null -ne $form -and $form -is [System.Windows.Window]) {
+            if ($null -ne $form.Dispatcher -and -not $form.Dispatcher.CheckAccess()) {
+                if (Get-Command -Name 'Invoke-WPFUIThread' -ErrorAction SilentlyContinue) {
+                    $formVisible = [bool](Invoke-WPFUIThread -PassThru -Parameters @{ Win = $form } -ScriptBlock { param($Win) [bool]$Win.IsVisible })
+                }
+            } else {
+                $formVisible = [bool]$form.IsVisible
+            }
+        }
+        if ($formVisible) {
             if (Get-Command -Name 'Invoke-WPFUIThread' -ErrorAction SilentlyContinue) {
                 Invoke-WPFUIThread -Parameters @{ Msg = $summaryText } -ScriptBlock {
                     param($Msg)

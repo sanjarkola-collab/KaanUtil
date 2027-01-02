@@ -168,6 +168,11 @@
         return $true
     }
 
+    if ((Get-Command -Name 'Test-KaanAdminElevation' -ErrorAction SilentlyContinue) -and -not (Test-KaanAdminElevation)) {
+        Write-KaanUiLog -Level "ERROR" -Component "OfficeHardening" -Message "Office sertlestirmesi yonetici yetkisi gerektirir."
+        return $false
+    }
+
     # Degisiklikten ONCE mevcut durumu al. Yazilamazsa HICBIR SEY uygulanmaz.
     # First record wins. Snapshotting again on a second apply recorded the hardened values as the
     # originals, and undo then wrote them back; values recorded earlier are kept, only new ones added.
@@ -234,7 +239,7 @@
     }
     Write-KaanUiLog -Level "INFO" -Component "OfficeHardening" -Message "$written / $($targets.Count) Office ilkesi uygulandi (telemetri + makro guvenligi)."
 
-    if ($IncludeAsr) {
+    if ($IncludeAsr -and $success) {
         # ASR mantigi KOPYALANMAZ: uygulama ve geri alma durumu
         # Invoke-KaanEndpointHardening icinde zaten cozulmustur.
         if (Get-Command Invoke-KaanEndpointHardening -ErrorAction SilentlyContinue) {

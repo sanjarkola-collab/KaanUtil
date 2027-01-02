@@ -46,6 +46,7 @@
     Write-Host "`n  [CANLI AĞ GECİKME TESTİ]" -ForegroundColor Cyan
     $testHosts = @("1.1.1.1", "8.8.8.8", "45.90.28.0")
     foreach ($th in $testHosts) {
+        $ping = $null
         try {
             $ping = New-Object System.Net.NetworkInformation.Ping
             $reply = $ping.Send($th, 1000)
@@ -54,7 +55,11 @@
             } else {
                 Write-Host ("     -> {0,-15} : Zaman Asimi" -f $th) -ForegroundColor Red
             }
-        } catch { Write-KaanUiLog -Level "WARN" -Component "Dashboard" -Message "Ping olcumu basarisiz ($th): $($_.Exception.Message)" }
+        } catch {
+            Write-KaanUiLog -Level "WARN" -Component "Dashboard" -Message "Ping olcumu basarisiz ($th): $($_.Exception.Message)"
+        } finally {
+            if ($ping -is [System.IDisposable]) { $ping.Dispose() }
+        }
     }
 
     # Açık Portlar (İlk 6 Dinleyici)

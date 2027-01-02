@@ -183,7 +183,7 @@ while ($true) {
         # Start-ScheduledTask yeni govdeyi baslatmaz, eski kod calismaya devam ederdi.
         Stop-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue
         try {
-            $oldProcs = @(Get-CimInstance -ClassName 'Win32_Process' -Filter "Name = 'powershell.exe'" -ErrorAction SilentlyContinue |
+            $oldProcs = @(Get-CimInstance -ClassName 'Win32_Process' -Filter "Name = 'powershell.exe' OR Name = 'pwsh.exe'" -ErrorAction SilentlyContinue |
                 Where-Object { [string]$_.CommandLine -and ([string]$_.CommandLine).IndexOf($guardScript, [StringComparison]::OrdinalIgnoreCase) -ge 0 })
             foreach ($op in $oldProcs) {
                 Stop-Process -Id ([int]$op.ProcessId) -Force -ErrorAction SilentlyContinue

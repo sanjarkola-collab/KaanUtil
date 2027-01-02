@@ -22,6 +22,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Refresh redistributable offline assets and SHA-256 manifest
         shell: pwsh
@@ -48,15 +50,26 @@ jobs:
           }
           $stamp = [DateTime]::UtcNow.ToString('yyyy-MM')
           $branch = "chore/offline-manifest-$stamp"
+          gh auth setup-git
+          if ($LASTEXITCODE -ne 0) { throw "gh auth setup-git failed ($LASTEXITCODE)." }
           git config user.name "github-actions[bot]"
+          if ($LASTEXITCODE -ne 0) { throw "git config user.name failed ($LASTEXITCODE)." }
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if ($LASTEXITCODE -ne 0) { throw "git config user.email failed ($LASTEXITCODE)." }
           git checkout -B $branch
-          git add assets/offline/manifest.json assets/offline/*.zip assets/offline/*.xml assets/offline/*.md
+          if ($LASTEXITCODE -ne 0) { throw "git checkout -B failed ($LASTEXITCODE)." }
+          git add -A -- assets/offline/
+          if ($LASTEXITCODE -ne 0) { throw "git add failed ($LASTEXITCODE)." }
           git commit -m "chore(offline): refresh redistributable offline assets and SHA-256 manifest ($stamp)"
+          if ($LASTEXITCODE -ne 0) { throw "git commit failed ($LASTEXITCODE)." }
           git push -f origin $branch
-          $openPrCount = [int](gh pr list --head $branch --state open --json number --jq 'length')
+          if ($LASTEXITCODE -ne 0) { throw "git push failed ($LASTEXITCODE)." }
+          $openPrCountRaw = gh pr list --head $branch --state open --json number --jq 'length'
+          if ($LASTEXITCODE -ne 0) { throw "gh pr list failed ($LASTEXITCODE)." }
+          $openPrCount = [int]$openPrCountRaw
           if ($openPrCount -eq 0) {
             gh pr create --title "chore(offline): update offline assets manifest ($stamp)" --body "Automated monthly refresh of redistributable offline assets and SHA-256 hashes verified by Test-KaanIntegrity.ps1." --base master --head $branch
+            if ($LASTEXITCODE -ne 0) { throw "gh pr create failed ($LASTEXITCODE)." }
           } else {
             Write-Host "Open PR already exists for branch $branch; updated commit in place."
           }

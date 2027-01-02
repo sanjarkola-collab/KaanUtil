@@ -304,7 +304,7 @@
         }
 
         $driverStageParent = if (Get-Command -Name 'Get-KaanSecureStagingDirectory' -ErrorAction SilentlyContinue) {
-            Get-KaanSecureStagingDirectory -Name 'iso-driver-export' -Unique -Component 'ISO'
+            Get-KaanSecureStagingDirectory -Name 'staging' -Unique -Component 'ISO'
         } else {
             $null
         }

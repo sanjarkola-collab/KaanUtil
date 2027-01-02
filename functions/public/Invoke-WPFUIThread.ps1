@@ -77,6 +77,8 @@ param(
 if ($null -ne $__WinUtilSyncRef -and -not (Test-Path 'variable:sync') -and -not (Test-Path 'variable:global:sync')) {
     $sync = $__WinUtilSyncRef
 }
+$__prevCulture = [System.Threading.Thread]::CurrentThread.CurrentCulture
+$__prevUiCulture = [System.Threading.Thread]::CurrentThread.CurrentUICulture
 [System.Threading.Thread]::CurrentThread.CurrentCulture = [System.Globalization.CultureInfo]::InvariantCulture
 [System.Threading.Thread]::CurrentThread.CurrentUICulture = [System.Globalization.CultureInfo]::InvariantCulture
 try {
@@ -91,11 +93,14 @@ try {
         if (Get-Command -Name 'Write-WinUtilErrorRecord' -ErrorAction SilentlyContinue) {
             Write-WinUtilErrorRecord -ErrorRecord $_ -Component 'UI' -Context 'Interface work'
         } else {
-            [System.Diagnostics.Trace]::TraceError('Invoke-WPFUIThread async fallback error: ' + $_.Exception.ToString())
+            [System.Console]::Error.WriteLine('Invoke-WPFUIThread async fallback error: ' + $_.Exception.ToString())
         }
         return
     }
     throw
+} finally {
+    try { [System.Threading.Thread]::CurrentThread.CurrentCulture = $__prevCulture } catch { }
+    try { [System.Threading.Thread]::CurrentThread.CurrentUICulture = $__prevUiCulture } catch { }
 }
 ";
 
@@ -155,6 +160,14 @@ try {
               .AddParameter("__WinUtilLogErrors", logErrors);
 
             Collection<PSObject> results = ps.Invoke();
+            if (ps.HadErrors && ps.Streams != null && ps.Streams.Error != null && ps.Streams.Error.Count > 0) {
+                for (int ei = 0; ei < ps.Streams.Error.Count; ei++) {
+                    var err = ps.Streams.Error[ei];
+                    if (err != null) {
+                        System.Console.Error.WriteLine("Invoke-WPFUIThread fallback stream error: " + err.ToString());
+                    }
+                }
+            }
             if (results == null || results.Count == 0) return null;
             if (results.Count == 1) {
                 return results[0] == null ? null : results[0].BaseObject;
@@ -168,7 +181,8 @@ try {
     }
 }
 '@
-                Add-Type -TypeDefinition $source -ReferencedAssemblies @([PSObject].Assembly.Location)
+                $bridgeRefs = @([PSObject].Assembly.Location, [System.Console].Assembly.Location) | Select-Object -Unique
+                Add-Type -TypeDefinition $source -ReferencedAssemblies $bridgeRefs
                 $bridgeType = 'WinUtil.UiDispatchFallbackBridge' -as [type]
             }
         } finally {

@@ -42,7 +42,7 @@
     $dispatcher = if ($null -ne $form -and $null -ne $form.PSObject.Properties['Dispatcher']) { $form.Dispatcher } else { $null }
     $needsDispatch = $hasUIAlive -and $null -ne $dispatcher -and $null -ne $dispatcher.PSObject.Methods['CheckAccess'] -and -not $dispatcher.CheckAccess() -and (Get-Command -Name 'Invoke-WPFUIThread' -ErrorAction SilentlyContinue)
     if ($needsDispatch -and -not ($tweakDns -is [string]) -and -not ($tweakDns -is [System.Collections.IDictionary])) {
-      $dnsValue = Invoke-WPFUIThread -Parameters @{ Key = $dnsControlKey } -ScriptBlock {
+      $dnsValue = Invoke-WPFUIThread -PassThru -Parameters @{ Key = $dnsControlKey } -ScriptBlock {
         param($Key)
         $ctrl = $sync[$Key]
         if ($null -ne $ctrl -and $null -ne $ctrl.PSObject.Properties['Text']) { $ctrl.Text } else { $null }

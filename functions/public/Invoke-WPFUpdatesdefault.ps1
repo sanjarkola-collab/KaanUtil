@@ -6,7 +6,7 @@
 
     #>
     if (Get-Command -Name 'Test-KaanDryRunBlocked' -ErrorAction SilentlyContinue) {
-        if (Test-KaanDryRunBlocked -Action 'Windows Update Default' -Component 'Updates') { return }
+        if (Test-KaanDryRunBlocked -Action 'Windows Update Default' -Detail 'Updates') { return }
     } elseif ($null -ne $sync -and ($sync -is [System.Collections.IDictionary]) -and $sync['DryRun'] -eq $true) {
         Write-WinUtilLog -Level "INFO" -Component "Updates" -Message "[DryRun] Windows Update varsayilan ayarlara dondurme atlandi."
         return

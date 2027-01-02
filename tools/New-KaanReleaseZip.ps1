@@ -181,9 +181,16 @@ if ($PackageMode -eq 'Release') {
     }
 
     if ($IncludeNonRedistributable) {
+        $offlineRootFull = [IO.Path]::GetFullPath((Join-Path $root 'assets\offline')).TrimEnd('\', '/') + [IO.Path]::DirectorySeparatorChar
         foreach ($asset in @($manifestObj.assets)) {
             $assetFile = [string]$asset.file
-            $assetFull = Join-Path (Join-Path $root 'assets\offline') $assetFile
+            if ([string]::IsNullOrWhiteSpace($assetFile) -or [IO.Path]::IsPathRooted($assetFile) -or $assetFile -match '[\\/]|(\.\.)') {
+                throw "Gecersiz offline varlik dosya adi: $assetFile"
+            }
+            $assetFull = [IO.Path]::GetFullPath((Join-Path (Join-Path $root 'assets\offline') $assetFile))
+            if (-not $assetFull.StartsWith($offlineRootFull, [StringComparison]::OrdinalIgnoreCase)) {
+                throw "Offline varlik yolu dizin disina tasiyor: $assetFile"
+            }
             if (-not (Test-Path -LiteralPath $assetFull -PathType Leaf)) { continue }
             $actualAssetHash = (Get-FileHash -LiteralPath $assetFull -Algorithm SHA256).Hash.ToUpperInvariant()
             $expectedAssetHash = ([string]$asset.sha256).ToUpperInvariant()
@@ -195,13 +202,20 @@ if ($PackageMode -eq 'Release') {
     }
 } elseif ($PackageMode -eq 'OfflineAssets') {
     & $addEntry $manifestPath 'assets\offline\manifest.json'
+    $offlineRootFull = [IO.Path]::GetFullPath((Join-Path $root 'assets\offline')).TrimEnd('\', '/') + [IO.Path]::DirectorySeparatorChar
     foreach ($asset in @($manifestObj.assets)) {
         $assetFile = [string]$asset.file
         $isRedist = [bool]$asset.redistributable
         if (-not $isRedist -and -not $IncludeNonRedistributable) {
             continue
         }
-        $assetFull = Join-Path (Join-Path $root 'assets\offline') $assetFile
+        if ([string]::IsNullOrWhiteSpace($assetFile) -or [IO.Path]::IsPathRooted($assetFile) -or $assetFile -match '[\\/]|(\.\.)') {
+            throw "Gecersiz offline varlik dosya adi: $assetFile"
+        }
+        $assetFull = [IO.Path]::GetFullPath((Join-Path (Join-Path $root 'assets\offline') $assetFile))
+        if (-not $assetFull.StartsWith($offlineRootFull, [StringComparison]::OrdinalIgnoreCase)) {
+            throw "Offline varlik yolu dizin disina tasiyor: $assetFile"
+        }
         if (-not (Test-Path -LiteralPath $assetFull -PathType Leaf)) {
             if ($isRedist) {
                 throw "Redistributable offline varlik eksik: assets\offline\$assetFile"
@@ -346,10 +360,23 @@ try {
         throw ("KaanUtil_Release.zip boyut butcesini asti! Boyut={0:N2} MB ({1} bayt), hedef <= 2.00 MB ({2} bayt)." -f ($tmpZipInfo.Length / 1MB), $tmpZipInfo.Length, $maxReleaseZipBytes)
     }
 
-    if (Test-Path -LiteralPath $OutputPath -PathType Leaf) {
-        [IO.File]::Delete($OutputPath)
+    if ([IO.File]::Exists($OutputPath)) {
+        try {
+            [IO.File]::Replace($tmpZip, $OutputPath, [NullString]::Value)
+        } catch [System.IO.IOException] {
+            $bakZip = "$OutputPath.$([guid]::NewGuid().ToString('N')).bak"
+            [IO.File]::Move($OutputPath, $bakZip)
+            try {
+                [IO.File]::Move($tmpZip, $OutputPath)
+            } catch {
+                [IO.File]::Move($bakZip, $OutputPath)
+                throw
+            }
+            if ([IO.File]::Exists($bakZip)) { [IO.File]::Delete($bakZip) }
+        }
+    } else {
+        [IO.File]::Move($tmpZip, $OutputPath)
     }
-    [IO.File]::Move($tmpZip, $OutputPath)
 } finally {
     if (Test-Path -LiteralPath $tmpZip -PathType Leaf) {
         [IO.File]::Delete($tmpZip)
@@ -363,7 +390,7 @@ $zipSha256 = (Get-FileHash -LiteralPath $OutputPath -Algorithm SHA256).Hash.ToUp
 $outDir = Join-Path $root 'output'
 $outDirFull = [IO.Path]::GetFullPath($outDir).TrimEnd('\') + '\'
 $outPathFull = [IO.Path]::GetFullPath($OutputPath)
-$isCanonicalOut = ($PackageMode -eq 'Release') -and (-not $IncludeNonRedistributable) -and $outPathFull.StartsWith($outDirFull, [StringComparison]::OrdinalIgnoreCase)
+$isCanonicalOut = ($PackageMode -in @('Release', 'OfflineAssets')) -and (-not $IncludeNonRedistributable) -and $outPathFull.StartsWith($outDirFull, [StringComparison]::OrdinalIgnoreCase)
 if ($isCanonicalOut -and (Test-Path -LiteralPath $outDir -PathType Container)) {
     $zipCheckLines = New-Object System.Collections.Generic.List[string]
     $zipCheckLines.Add('# KaanUtil Release Archive Integrity Hashes (SHA-256)')

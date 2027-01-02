@@ -225,9 +225,20 @@ function Install-KaanUpstreamTool {
         try {
             Write-KaanUiLog -Level "INFO" -Component "Upstream" -Message "$($manifest.DisplayName) guncel surumu indiriliyor: $($manifest.Url)"
             $response = Invoke-WebRequest -Uri $manifest.Url -UseBasicParsing -TimeoutSec 45 -ErrorAction Stop
+            $finalUri = $null
+            if ($null -ne $response.PSObject.Properties['BaseResponse'] -and $null -ne $response.BaseResponse) {
+                if ($null -ne $response.BaseResponse.PSObject.Properties['ResponseUri'] -and $null -ne $response.BaseResponse.ResponseUri) {
+                    $finalUri = [string]$response.BaseResponse.ResponseUri.AbsoluteUri
+                } elseif ($null -ne $response.BaseResponse.PSObject.Properties['RequestMessage'] -and $null -ne $response.BaseResponse.RequestMessage -and $null -ne $response.BaseResponse.RequestMessage.RequestUri) {
+                    $finalUri = [string]$response.BaseResponse.RequestMessage.RequestUri.AbsoluteUri
+                }
+            }
+            if (-not [string]::IsNullOrWhiteSpace($finalUri) -and -not (Test-KaanUpstreamUrl -Url $finalUri)) {
+                throw "Yonlendirilen upstream adresi izinli listede degil: $finalUri"
+            }
             $content = [string]$response.Content
             if (-not [string]::IsNullOrWhiteSpace($content)) {
-                $encoding = if ($manifest.Type -eq 'cmd-script') { [Text.Encoding]::ASCII } else { New-Object System.Text.UTF8Encoding($true) }
+                $encoding = if ($manifest.Type -eq 'cmd-script') { New-Object System.Text.UTF8Encoding($false) } else { New-Object System.Text.UTF8Encoding($true) }
                 [IO.File]::WriteAllText($tempPath, $content, $encoding)
                 $scriptPath = $tempPath
             }
@@ -261,17 +272,29 @@ function Install-KaanUpstreamTool {
 
         # ---- 4. Calistir ----
         $proc = $null
-        if ($manifest.Type -eq 'cmd-script') {
-            $argumentLine = "/c `"$scriptPath`""
-            if (-not [string]::IsNullOrWhiteSpace($manifest.Arguments)) { $argumentLine += " " + $manifest.Arguments }
-            $proc = Start-Process -FilePath "cmd.exe" -ArgumentList $argumentLine -Wait -PassThru -NoNewWindow
-        } else {
-            $argumentLine = "-NoProfile -ExecutionPolicy Bypass -File `"$scriptPath`""
-            if (-not [string]::IsNullOrWhiteSpace($manifest.Arguments)) { $argumentLine += " " + $manifest.Arguments }
-            $proc = Start-Process -FilePath "powershell.exe" -ArgumentList $argumentLine -Wait -PassThru -NoNewWindow
+        try {
+            if ($manifest.Type -eq 'cmd-script') {
+                $argumentLine = "/c `"$scriptPath`""
+                if (-not [string]::IsNullOrWhiteSpace($manifest.Arguments)) {
+                    $safeArgs = [string]$manifest.Arguments
+                    if ($safeArgs -match '[&|<>^`$\r\n]') { throw "Guvenlik geregi cmd argumanlarinda kabuk meta karakterine izin verilmez." }
+                    $argumentLine += " " + $safeArgs
+                }
+                $proc = Start-Process -FilePath "cmd.exe" -ArgumentList $argumentLine -Wait -PassThru -NoNewWindow
+            } else {
+                $psExe = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+                $argumentLine = "-NoProfile -ExecutionPolicy Bypass -File `"$scriptPath`""
+                if (-not [string]::IsNullOrWhiteSpace($manifest.Arguments)) {
+                    $safeArgs = [string]$manifest.Arguments
+                    if ($safeArgs -match '[\r\n]') { throw "Guvenlik geregi argumanlarda satir sonuna izin verilmez." }
+                    $argumentLine += " " + $safeArgs
+                }
+                $proc = Start-Process -FilePath $psExe -ArgumentList $argumentLine -Wait -PassThru -NoNewWindow
+            }
+            $exitCode = if ($null -eq $proc) { -1 } else { [int]$proc.ExitCode }
+        } finally {
+            if ($proc -is [System.IDisposable]) { $proc.Dispose() }
         }
-
-        $exitCode = if ($null -eq $proc) { 0 } else { [int]$proc.ExitCode }
         if ($exitCode -eq 0 -or $exitCode -eq 3010) {
             $sourceLabel = if ($usedLocalFallback) { "yerel depo klonu" } else { "guncel upstream surumu" }
             Write-KaanUiLog -Level "SUCCESS" -Component "Upstream" -Message "$($manifest.DisplayName) tamamlandi ($sourceLabel)."

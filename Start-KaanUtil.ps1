@@ -89,19 +89,117 @@ function Show-KaanLauncherHelp {
     Write-Host ''
 }
 
-# Parse raw arguments forwarded from KaanUtil-Baslat.cmd via environment (preserves '!' and quotes safely)
+# Parse raw arguments forwarded from KaanUtil-Baslat.cmd via environment (zero %~1 expansion, preserves '!' and blocks embedded-quote injection)
 $cmdBound = @{}
 if ($env:KAANUTIL_FROM_CMD -eq '1') {
     Remove-Item -LiteralPath Env:\KAANUTIL_FROM_CMD -ErrorAction SilentlyContinue
-    $rawCount = 0
-    if (-not [int]::TryParse([string]$env:KAANUTIL_ARG_COUNT, [ref]$rawCount)) { $rawCount = 0 }
-    Remove-Item -LiteralPath Env:\KAANUTIL_ARG_COUNT -ErrorAction SilentlyContinue
     $rawArgs = New-Object System.Collections.Generic.List[string]
-    for ($i = 1; $i -le $rawCount; $i++) {
-        $varName = "KAANUTIL_ARG_$i"
-        $val = [System.Environment]::GetEnvironmentVariable($varName, 'Process')
-        [System.Environment]::SetEnvironmentVariable($varName, $null, 'Process')
-        if ($null -ne $val) { $rawArgs.Add($val) }
+    if ($null -ne $env:KAANUTIL_RAW_CMDLINE) {
+        $rawLine = [string]$env:KAANUTIL_RAW_CMDLINE
+        Remove-Item -LiteralPath Env:\KAANUTIL_RAW_CMDLINE -ErrorAction SilentlyContinue
+        Remove-Item -LiteralPath Env:\KAANUTIL_ARG_COUNT -ErrorAction SilentlyContinue
+        $selfCmd = [string]$env:SELF_CMD
+        Remove-Item -LiteralPath Env:\SELF_CMD -ErrorAction SilentlyContinue
+        $tail = $rawLine.Trim()
+        # Strip leading cmd.exe /d /s /c wrapper and script path token safely
+        if (-not [string]::IsNullOrWhiteSpace($selfCmd)) {
+            $selfCandidates = @(
+                $selfCmd,
+                [IO.Path]::GetFileName($selfCmd),
+                [IO.Path]::GetFileNameWithoutExtension($selfCmd)
+            )
+            $selfIdx = -1
+            $matchedLen = 0
+            foreach ($cand in $selfCandidates) {
+                if ([string]::IsNullOrWhiteSpace($cand)) { continue }
+                $idx = $tail.IndexOf($cand, [StringComparison]::OrdinalIgnoreCase)
+                if ($idx -ge 0) {
+                    $selfIdx = $idx
+                    $matchedLen = $cand.Length
+                    break
+                }
+            }
+            if ($selfIdx -ge 0) {
+                $afterSelf = $selfIdx + $matchedLen
+                if ($afterSelf -lt $tail.Length -and $tail[$afterSelf] -eq '"') { $afterSelf++ }
+                $tail = $tail.Substring($afterSelf).Trim()
+                # If invoked via cmd.exe /c ""script.cmd" args", strip matching single trailing quote
+                if ([regex]::IsMatch($rawLine, '/c\s+""', ([System.Text.RegularExpressions.RegexOptions]::IgnoreCase -bor [System.Text.RegularExpressions.RegexOptions]::CultureInvariant)) -and $tail.EndsWith('"')) {
+                    # Count unescaped quotes in $tail; odd count means outer cmd /c closing quote is at the end
+                    $qCount = 0
+                    for ($qi = 0; $qi -lt $tail.Length; $qi++) { if ($tail[$qi] -eq '"') { $qCount++ } }
+                    if (($qCount % 2) -eq 1) { $tail = $tail.Substring(0, $tail.Length - 1).Trim() }
+                }
+            } else {
+                $tail = ''
+            }
+        } else {
+            $tail = ''
+        }
+        # Tokenize $tail (standard Windows double-quote rules; trailing empty "" ignored, middle/leading "" rejected with exit 4)
+        $pos = 0
+        $rawTokens = New-Object System.Collections.Generic.List[string]
+        while ($pos -lt $tail.Length) {
+            while ($pos -lt $tail.Length -and [char]::IsWhiteSpace($tail[$pos])) { $pos++ }
+            if ($pos -ge $tail.Length) { break }
+            if ($tail[$pos] -eq '"') {
+                $pos++
+                $sb = New-Object System.Text.StringBuilder
+                $closed = $false
+                while ($pos -lt $tail.Length) {
+                    if ($tail[$pos] -eq '"') {
+                        if (($pos + 1) -lt $tail.Length -and $tail[$pos + 1] -eq '"') {
+                            [void]$sb.Append('"'); $pos += 2; continue
+                        }
+                        $closed = $true; $pos++; break
+                    }
+                    [void]$sb.Append($tail[$pos]); $pos++
+                }
+                if (-not $closed) {
+                    Write-Host "  [HATA] Kapatilmamis tirnak iceren komut satiri argumani." -ForegroundColor Red
+                    exit 4
+                }
+                $rawTokens.Add($sb.ToString())
+            } else {
+                $start = $pos
+                while ($pos -lt $tail.Length -and -not [char]::IsWhiteSpace($tail[$pos])) { $pos++ }
+                $tokVal = $tail.Substring($start, $pos - $start)
+                if ($tokVal.Contains('"')) {
+                    Write-Host "  [HATA] Arguman icinde gecersiz tirnak karakteri." -ForegroundColor Red
+                    exit 4
+                }
+                $rawTokens.Add($tokVal)
+            }
+        }
+        # Trim a single trailing empty argument (matches cmd.exe launcher contract) while rejecting leading/middle empty args
+        while ($rawTokens.Count -gt 0 -and $rawTokens[$rawTokens.Count - 1].Length -eq 0) {
+            $rawTokens.RemoveAt($rawTokens.Count - 1)
+        }
+        foreach ($rt in $rawTokens) {
+            if ($rt.Length -eq 0) {
+                Write-Host "  [HATA] Bos arguman kabul edilmez: bir arguman yalnizca tirnak cifti." -ForegroundColor Red
+                exit 4
+            }
+            $rawArgs.Add($rt)
+        }
+        if ($rawArgs.Count -gt 64) {
+            Write-Host "  [HATA] En fazla 64 komut satiri argumani kabul edilir." -ForegroundColor Red
+            exit 4
+        }
+    } else {
+        $rawCount = 0
+        if (-not [int]::TryParse([string]$env:KAANUTIL_ARG_COUNT, [ref]$rawCount)) { $rawCount = 0 }
+        Remove-Item -LiteralPath Env:\KAANUTIL_ARG_COUNT -ErrorAction SilentlyContinue
+        if ($rawCount -lt 0 -or $rawCount -gt 64) {
+            Write-Host "  [HATA] Gecersiz komut satiri arguman sayisi ($rawCount); en fazla 64 kabul edilir." -ForegroundColor Red
+            exit 4
+        }
+        for ($i = 1; $i -le $rawCount; $i++) {
+            $varName = "KAANUTIL_ARG_$i"
+            $val = [System.Environment]::GetEnvironmentVariable($varName, 'Process')
+            [System.Environment]::SetEnvironmentVariable($varName, $null, 'Process')
+            if ($null -ne $val) { $rawArgs.Add($val) }
+        }
     }
 
     $switchMap = [System.Collections.Generic.Dictionary[string,string]]::new([StringComparer]::OrdinalIgnoreCase)
@@ -222,15 +320,21 @@ $shortcutActions = [ordered]@{
     RestorePoint      = 'RestorePoint'
     DiagReport        = 'DiagReport'
 }
+$chosenShortcuts = New-Object System.Collections.Generic.List[string]
 foreach ($scKey in $shortcutActions.Keys) {
     if ($PSBoundParameters.ContainsKey($scKey) -and [bool]$PSBoundParameters[$scKey]) {
         if ($scKey -eq 'CrysisDaye' -or $scKey -eq 'CrysisDayi') {
             Write-Warning "[UYARI] -$scKey kullanimdan kalkacaktir; yerine -KaanSuite kullanin."
         }
+        $chosenShortcuts.Add("-$scKey")
         $Action = $shortcutActions[$scKey]
         $PSBoundParameters['Action'] = $Action
         [void]$PSBoundParameters.Remove($scKey)
     }
+}
+if ($chosenShortcuts.Count -gt 1) {
+    Write-Host ("  [HATA] Birden fazla kisayol bayragi birlikte kullanilamaz: {0}" -f ($chosenShortcuts -join ', ')) -ForegroundColor Red
+    exit 4
 }
 
 $targetCompiled = Join-Path $PSScriptRootResolved "output\KaanUtil.ps1"

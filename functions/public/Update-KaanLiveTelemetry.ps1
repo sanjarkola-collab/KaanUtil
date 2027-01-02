@@ -107,6 +107,17 @@
 
     # The profile Install-KaanGoodbyeDpi recorded, so the window says which one is in use
     $snap.DpiProfile = Invoke-KaanProbe 'DpiProfile' {
+        if ($snap.DpiService -eq 'Zapret:Running') {
+            $zDir = if ($null -ne $sync -and $sync.configs -and $sync.configs.zapret -and $sync.configs.zapret.Service -and $sync.configs.zapret.Service.installDir) {
+                [string]$sync.configs.zapret.Service.installDir
+            } else { "$env:ProgramData\KaanToolbox\Zapret" }
+            $zStatePath = Join-Path $zDir 'kaan-zapret-state.json'
+            if (Test-Path -LiteralPath $zStatePath -PathType Leaf) {
+                $zState = Get-Content -LiteralPath $zStatePath -Raw -Encoding UTF8 -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop
+                if (-not [string]::IsNullOrWhiteSpace([string]$zState.Profile)) { return [string]$zState.Profile }
+            }
+            return $null
+        }
         if ($snap.DpiService -ne 'Running' -and $snap.DpiService -ne 'Stopped') { return $null }
         $installDir = if ($null -ne $sync -and $sync.configs -and $sync.configs.goodbyedpi -and $sync.configs.goodbyedpi.Service -and $sync.configs.goodbyedpi.Service.installDir) {
             [string]$sync.configs.goodbyedpi.Service.installDir
@@ -317,7 +328,13 @@ function Write-KaanTelemetryReport {
             # baglamlarda [ToggleButton] tipi cozumlenemez ve dal duserdi.
             $guardToggle = $sync.WPFKaanVpnGuardToggle
             if ($null -ne $guardToggle -and $null -ne $guardToggle.PSObject.Properties['IsChecked'] -and ($guardToggle.IsChecked -eq $true) -ne $GuardActive) {
-                $guardToggle.IsChecked = $GuardActive
+                $prevImport = $sync.ImportInProgress
+                $sync.ImportInProgress = $true
+                try {
+                    $guardToggle.IsChecked = $GuardActive
+                } finally {
+                    $sync.ImportInProgress = $prevImport
+                }
             }
         }
     }
@@ -428,6 +445,8 @@ function Update-KaanLiveTelemetry {
     # the busy flag was already set, every later request was skipped as "still measuring".
     try {
         $handle = Invoke-WPFRunspace -ScriptBlock {
+            $prevCulture = [System.Threading.Thread]::CurrentThread.CurrentCulture
+            $prevUiCulture = [System.Threading.Thread]::CurrentThread.CurrentUICulture
             [System.Threading.Thread]::CurrentThread.CurrentCulture = [System.Globalization.CultureInfo]::InvariantCulture
             [System.Threading.Thread]::CurrentThread.CurrentUICulture = [System.Globalization.CultureInfo]::InvariantCulture
             try {
@@ -437,6 +456,8 @@ function Update-KaanLiveTelemetry {
                 Update-KaanTelemetryUi -Snapshot $snapshot | Out-Null
             } finally {
                 if ($null -ne $sync) { $sync.KaanTelemetryBusy = $false }
+                try { [System.Threading.Thread]::CurrentThread.CurrentCulture = $prevCulture } catch { $null = $_ }
+                try { [System.Threading.Thread]::CurrentThread.CurrentUICulture = $prevUiCulture } catch { $null = $_ }
             }
         }
         if ($null -eq $handle -and $null -ne $sync) {

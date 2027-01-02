@@ -83,12 +83,16 @@
         }
     }
 
-    try {
-        $probePath = Join-Path $Path (".kaan_write_probe_{0}.tmp" -f [Guid]::NewGuid().ToString('N').Substring(0, 8))
-        [System.IO.File]::WriteAllText($probePath, '', [System.Text.UTF8Encoding]::new($false))
-        Remove-Item -LiteralPath $probePath -Force -ErrorAction SilentlyContinue
-        $isWritable = $true
-    } catch {
+    if (-not $DryRun) {
+        try {
+            $probePath = Join-Path $Path (".kaan_write_probe_{0}.tmp" -f [Guid]::NewGuid().ToString('N').Substring(0, 8))
+            [System.IO.File]::WriteAllText($probePath, '', [System.Text.UTF8Encoding]::new($false))
+            Remove-Item -LiteralPath $probePath -Force -ErrorAction SilentlyContinue
+            $isWritable = $true
+        } catch {
+            $isWritable = $false
+        }
+    } else {
         $isWritable = $false
     }
 

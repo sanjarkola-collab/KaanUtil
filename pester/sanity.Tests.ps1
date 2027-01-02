@@ -233,7 +233,7 @@ Describe "Compiled KaanUtil sanity" {
 
     It "replaces the generated build date placeholder" {
         $content = Get-Content -Path $script:compiledPath -Raw
-        $expectedBuildDate = [DateTime]::Now.ToString("yy.MM.dd", [Globalization.CultureInfo]::InvariantCulture)
+        $expectedBuildDate = [DateTime]::UtcNow.ToString("yy.MM.dd", [Globalization.CultureInfo]::InvariantCulture)
         $expectedLocalCompile = (-not [string]::Equals($env:GITHUB_ACTIONS, "true", [StringComparison]::OrdinalIgnoreCase)).ToString().ToLowerInvariant()
 
         $content | Should -Not -Match ([regex]::Escape("#{replaceme}"))

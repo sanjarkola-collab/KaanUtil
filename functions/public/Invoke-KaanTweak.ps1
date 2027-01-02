@@ -72,7 +72,8 @@
     $hasTxHelpers = [bool](Get-Command -Name 'Start-KaanRevertTransaction' -ErrorAction SilentlyContinue) -and
                     [bool](Get-Command -Name 'Add-KaanRevertStep' -ErrorAction SilentlyContinue) -and
                     [bool](Get-Command -Name 'Complete-KaanRevertTransaction' -ErrorAction SilentlyContinue)
-    $hasActiveTx = ($null -ne $sync -and ($sync -is [System.Collections.IDictionary]) -and $null -ne $sync['KaanActiveRevertTx']) -or ($null -ne $script:KaanActiveRevertTx)
+    $hasScriptTx = (Test-Path -LiteralPath 'variable:script:KaanActiveRevertTx') -and ($null -ne $script:KaanActiveRevertTx)
+    $hasActiveTx = ($null -ne $sync -and ($sync -is [System.Collections.IDictionary]) -and $null -ne $sync['KaanActiveRevertTx']) -or $hasScriptTx
     $localTx = $null
     if (-not $isDryRun -and $hasTxHelpers -and -not $hasActiveTx -and (@('crysistweaks', 'tweaks') -contains $resolved.ConfigName -or ($resolved.ConfigName -eq 'crysisconfig' -and [string]$tweak.function -eq 'Invoke-KaanCrysisTweak'))) {
         try { $localTx = Start-KaanRevertTransaction -Name $resolvedTweakKey } catch { $localTx = $null }
@@ -143,7 +144,7 @@
                 return $false
             }
             # Remove-WinUtilAPPX reports nothing; what is still installed is the verdict.
-            $remaining = @(Get-AppxPackage -Name "*$packageId*" -ErrorAction SilentlyContinue)
+            $remaining = @(Get-AppxPackage -Name "*$packageId*" -AllUsers -ErrorAction SilentlyContinue)
             if ($remaining.Count -gt 0) {
                 Write-KaanUiLog -Level "ERROR" -Component "Tweaks" -Message "AppX paketi hala kurulu: $($remaining[0].PackageFullName)"
                 return $false
@@ -222,8 +223,10 @@
         }
         $res = Set-KaanService -Name $svc.Name -StartupType $svc.StartupType -DryRun:$isDryRun
         if (-not $res) {
-            # A service missing on this Windows edition is not a failure; Set-KaanService warned.
-            if ($null -ne (Get-Service -Name ([string]$svc.Name) -ErrorAction SilentlyContinue)) { $success = $false }
+            $svcErr = $null
+            $svcCheck = Get-Service -Name ([string]$svc.Name) -ErrorAction SilentlyContinue -ErrorVariable svcErr
+            $isMissing = ($null -eq $svcCheck) -and (@($svcErr | Where-Object { $_.CategoryInfo.Category -eq [System.Management.Automation.ErrorCategory]::ObjectNotFound }).Count -gt 0)
+            if (-not $isMissing) { $success = $false }
         }
     }
 

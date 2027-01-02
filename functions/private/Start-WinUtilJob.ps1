@@ -210,7 +210,6 @@
             # this job's result while it is running.
             $newErrors = (Get-Variable -Name 'WinUtilJobErrorCount' -Scope Global -ValueOnly -ErrorAction SilentlyContinue)
             $newWarnings = (Get-Variable -Name 'WinUtilJobWarningCount' -Scope Global -ValueOnly -ErrorAction SilentlyContinue)
-            & $releaseSlotOnce
             Write-WinUtilTimingSummary -Scope $JobName -TotalMilliseconds $jobClock.ElapsedMilliseconds -StartIndex $TimingStartIndex
 
             if ($newErrors -gt 0) {
@@ -226,16 +225,17 @@
                 Write-WinUtilJobBanner -Message "$JobLabel tamamlandi"
                 Step-WinUtilJob -Status "$JobName tamamlandi" -Percent 100 -State "None" -Overlay "checkmark"
             }
+            & $releaseSlotOnce
         } catch {
             $jobClock.Stop()
             # A leaf that logs before rethrowing marks that exact exception. Preserve the outer
             # context and stack without counting it twice; unrelated earlier errors do not qualify.
             $errorAlreadyReported = $_.Exception.Data["WinUtilErrorReported"] -eq $true
             Write-WinUtilErrorRecord -ErrorRecord $_ -Component $JobName -Context "$JobName failed after $($jobClock.ElapsedMilliseconds) ms" -DetailOnly:$errorAlreadyReported
-            & $releaseSlotOnce
             Write-WinUtilTimingSummary -Scope $JobName -TotalMilliseconds $jobClock.ElapsedMilliseconds -StartIndex $TimingStartIndex
             Write-WinUtilJobBanner -Message "$JobLabel basarisiz: $($_.Exception.Message)" -Level "ERROR"
             Step-WinUtilJob -Status "$JobName basarisiz" -Percent 100 -State "Error" -Overlay "warning"
+            & $releaseSlotOnce
         } finally {
             # Idempotent fallback in case a failure occurred before reaching the completion/catch release.
             & $releaseSlotOnce

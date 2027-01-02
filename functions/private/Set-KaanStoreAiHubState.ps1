@@ -109,6 +109,7 @@
                     continue
                 }
                 $parsed = $raw | ConvertFrom-Json
+                $wasArray = ($parsed -is [System.Array])
                 $items = @($parsed)
                 $fileRemoved = 0
                 foreach ($response in $items) {
@@ -142,7 +143,7 @@
                     $patches.Add([pscustomobject]@{
                         Path        = $file.FullName
                         OriginalRaw = $raw
-                        PatchedJson = (ConvertTo-Json -InputObject @($items) -Depth 100 -Compress)
+                        PatchedJson = (ConvertTo-Json -InputObject $(if ($wasArray) { @($items) } else { $items[0] }) -Depth 100 -Compress)
                     })
                 }
             } catch {

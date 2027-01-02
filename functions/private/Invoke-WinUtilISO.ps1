@@ -216,7 +216,7 @@ function Invoke-WinUtilISOMountAndVerify {
             $activeWim = if (Test-Path $wimPath) { $wimPath } else { $esdPath }
 
             Step-WinUtilJob -Status "Reading image metadata..." -Percent 55
-            $imageInfo = Get-WindowsImage -ImagePath $activeWim | Select-Object ImageIndex, ImageName
+            $imageInfo = @(Get-WindowsImage -ImagePath $activeWim | Select-Object ImageIndex, ImageName)
 
             if (-not ($imageInfo | Where-Object { $_.ImageName -match "Windows\s*(?:10|11)" })) {
                 Write-WinUtilISOLog -Level "ERROR" -Message "No 'Windows 10' or 'Windows 11' edition found in the image."
@@ -300,7 +300,7 @@ function Invoke-WinUtilISOModify {
     if ($selectedItem -and $selectedItem -match '^(\d+):') {
         $selectedWimIndex = [int]$Matches[1]
     } elseif ($sync["Win11ISOImageInfo"]) {
-        $selectedWimIndex = $sync["Win11ISOImageInfo"][0].ImageIndex
+        $selectedWimIndex = @($sync["Win11ISOImageInfo"])[0].ImageIndex
     }
     $selectedEditionName = if ($selectedItem) { ($selectedItem -replace '^\d+:\s*', '') } else { "Unknown" }
 

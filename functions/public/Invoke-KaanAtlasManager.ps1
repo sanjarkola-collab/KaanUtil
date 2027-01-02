@@ -100,8 +100,9 @@ function Test-KaanAtlasPrerequisites {
         $avProducts = @($ThirdPartyAv | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
     } else {
         try {
+            $rxDefender = [regex]::new('Windows Defender|Microsoft Defender', ([System.Text.RegularExpressions.RegexOptions]::IgnoreCase -bor [System.Text.RegularExpressions.RegexOptions]::CultureInvariant))
             $avProducts = @(Get-CimInstance -Namespace 'ROOT\SecurityCenter2' -ClassName 'AntiVirusProduct' -ErrorAction SilentlyContinue |
-                Where-Object { [string]$_.displayName -and [string]$_.displayName -notmatch 'Windows Defender|Microsoft Defender' } |
+                Where-Object { [string]$_.displayName -and -not $rxDefender.IsMatch([string]$_.displayName) } |
                 ForEach-Object { [string]$_.displayName })
         } catch {
             $avProducts = @()
@@ -154,12 +155,19 @@ function Get-KaanAtlasReleaseInfo {
         if (Get-Command -Name 'Set-KaanTlsSecurityProtocol' -ErrorAction SilentlyContinue) {
             Set-KaanTlsSecurityProtocol
         }
-        $rel = Invoke-RestMethod -Uri 'https://api.github.com/repos/Atlas-OS/Atlas/releases/latest' -TimeoutSec 20 -Headers @{ 'User-Agent' = 'KaanUtil' } -ErrorAction Stop
+        $rel = Invoke-RestMethod -Uri 'https://api.github.com/repos/Atlas-OS/Atlas/releases/latest' -TimeoutSec 20 -UserAgent 'KaanUtil' -ErrorAction Stop
         $mgrAsset = @($rel.assets | Where-Object { $_.name -ieq 'AtlasManager.exe' }) | Select-Object -First 1
         $pkgAsset = @($rel.assets | Where-Object { $_.name -like '*.atlaspkg' }) | Select-Object -First 1
         $shaAsset = @($rel.assets | Where-Object { $_.name -ieq 'SHA256SUMS.txt' }) | Select-Object -First 1
         if ($null -eq $mgrAsset -or $null -eq $pkgAsset -or $null -eq $shaAsset) {
             throw 'Atlas release icinde beklenen dosyalar (AtlasManager.exe / .atlaspkg / SHA256SUMS.txt) eksik.'
+        }
+        $allowedHosts = @('github.com', 'objects.githubusercontent.com', 'release-assets.githubusercontent.com')
+        foreach ($assetUrl in @([string]$mgrAsset.browser_download_url, [string]$pkgAsset.browser_download_url, [string]$shaAsset.browser_download_url)) {
+            $u = $null
+            if (-not [Uri]::TryCreate($assetUrl, [UriKind]::Absolute, [ref]$u) -or $u.Scheme -cne 'https' -or ($allowedHosts -notcontains $u.Host.ToLowerInvariant())) {
+                throw "Atlas release URL guvenli GitHub alan adi degil: $assetUrl"
+            }
         }
 
         $shaRaw = (Invoke-WebRequest -Uri $shaAsset.browser_download_url -UseBasicParsing -TimeoutSec 20 -ErrorAction Stop).Content

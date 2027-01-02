@@ -545,7 +545,7 @@ function Test-DMPackageSignature {
                         $hasMismatch = ($null -ne $catRes.PSObject.Properties['HashMismatch'] -and $catRes.HashMismatch -and @($catRes.HashMismatch).Count -gt 0)
                         $hasUncatalogedCode = $false
                         if (-not $hasMismatch -and $catRes.CatalogItems -and $catRes.PathItems) {
-                            $codeExtRx = [regex]::new('\.(sys|dll|exe|drv|ocx|cpl|scr|cat|msi|ps1|bat|cmd|vbs)$', ([System.Text.RegularExpressions.RegexOptions]::IgnoreCase -bor [System.Text.RegularExpressions.RegexOptions]::CultureInvariant))
+                            $codeExtRx = [regex]::new('\.(sys|dll|exe|drv|ocx|cpl|scr|cat|msi|inf|ps1|psm1|psd1|bat|cmd|vbs|vbe|js|jse|wsf|wsh|hta|msc|reg|sct|wsc)$', ([System.Text.RegularExpressions.RegexOptions]::IgnoreCase -bor [System.Text.RegularExpressions.RegexOptions]::CultureInvariant))
                             $catNormMap = [System.Collections.Generic.Dictionary[string, string]]::new([System.StringComparer]::OrdinalIgnoreCase)
                             foreach ($ckItem in $catRes.CatalogItems.Keys) {
                                 $ckNorm = ([string]$ckItem).Replace('/', '\').TrimStart('\')
@@ -563,8 +563,14 @@ function Test-DMPackageSignature {
                                     break
                                 }
                             }
-                            if (-not $hasUncatalogedCode) {
-                                $infNorm = ([string]$Package.InfName).Replace('/', '\').TrimStart('\')
+                            if (-not $hasMismatch -and -not $hasUncatalogedCode) {
+                                $pkgFolderFull = [System.IO.Path]::GetFullPath([string]$Package.Folder).TrimEnd('\', '/')
+                                $pkgInfFull = [System.IO.Path]::GetFullPath([string]$Package.InfPath)
+                                $infNorm = if ($pkgInfFull.StartsWith($pkgFolderFull + '\', [StringComparison]::OrdinalIgnoreCase)) {
+                                    $pkgInfFull.Substring($pkgFolderFull.Length + 1).Replace('/', '\')
+                                } else {
+                                    ([string]$Package.InfName).Replace('/', '\').TrimStart('\')
+                                }
                                 $catKey = @($catRes.CatalogItems.Keys | Where-Object {
                                     $kNorm = ([string]$_).Replace('/', '\').TrimStart('\')
                                     [string]::Equals($kNorm, $infNorm, [StringComparison]::OrdinalIgnoreCase)
@@ -573,14 +579,6 @@ function Test-DMPackageSignature {
                                     $kNorm = ([string]$_).Replace('/', '\').TrimStart('\')
                                     [string]::Equals($kNorm, $infNorm, [StringComparison]::OrdinalIgnoreCase)
                                 }) | Select-Object -First 1
-                                if (-not $catKey -and -not $infNorm.Contains('\')) {
-                                    $catMatches = @($catRes.CatalogItems.Keys | Where-Object { [string]::Equals([System.IO.Path]::GetFileName([string]$_), $infNorm, [StringComparison]::OrdinalIgnoreCase) })
-                                    $pathMatches = @($catRes.PathItems.Keys | Where-Object { [string]::Equals([System.IO.Path]::GetFileName([string]$_), $infNorm, [StringComparison]::OrdinalIgnoreCase) })
-                                    if ($catMatches.Count -eq 1 -and $pathMatches.Count -eq 1) {
-                                        $catKey = $catMatches[0]
-                                        $pathKey = $pathMatches[0]
-                                    }
-                                }
                                 if ($catKey -and $pathKey -and [string]::Equals([string]$catRes.CatalogItems[$catKey], [string]$catRes.PathItems[$pathKey], [StringComparison]::OrdinalIgnoreCase)) {
                                     $infHashMatches = $true
                                 }

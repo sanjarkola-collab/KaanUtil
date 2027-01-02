@@ -217,7 +217,7 @@ function Invoke-KaanCrysisTweak {
                             throw "State file is empty or whitespace"
                         }
                         $parsedState = $rawState | ConvertFrom-Json -ErrorAction Stop
-                        if ($parsedState -and @($parsedState.PowerSaving).Count -gt 0) { $hasRecord = $true; break }
+                        if ($parsedState -and $null -ne $parsedState.PSObject.Properties['PowerSaving'] -and @($parsedState.PowerSaving | Where-Object { $null -ne $_ }).Count -gt 0) { $hasRecord = $true; break }
                     } catch {
                         $corruptedState = $true
                         Write-KaanUiLog -Level "WARN" -Component "Network" -Message "PowerSaving geri alma durum dosyasi okunamadi veya bozuk ($stateFile): $($_.Exception.Message)"
@@ -262,7 +262,7 @@ function Invoke-KaanCrysisTweak {
                             throw "State file is empty or whitespace"
                         }
                         $parsedState = $rawState | ConvertFrom-Json -ErrorAction Stop
-                        if ($parsedState -and @($parsedState.LowLatencyRss).Count -gt 0) { $hasRecord = $true; break }
+                        if ($parsedState -and $null -ne $parsedState.PSObject.Properties['LowLatencyRss'] -and @($parsedState.LowLatencyRss | Where-Object { $null -ne $_ }).Count -gt 0) { $hasRecord = $true; break }
                     } catch {
                         $corruptedState = $true
                         Write-KaanUiLog -Level "WARN" -Component "Network" -Message "LowLatencyRss geri alma durum dosyasi okunamadi veya bozuk ($stateFile): $($_.Exception.Message)"

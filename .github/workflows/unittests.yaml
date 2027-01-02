@@ -130,7 +130,13 @@ jobs:
           'pester/modernization-2026.Tests.ps1',
           'pester/nextdns-helpers.Tests.ps1',
           'pester/monolith-helpers.Tests.ps1',
-          'pester/public-audits-and-guards.Tests.ps1'
+          'pester/public-audits-and-guards.Tests.ps1',
+          'pester/deep-audit-regressions.Tests.ps1',
+          'pester/release-zip.Tests.ps1',
+          'pester/kaan-integrity.Tests.ps1',
+          'pester/turkish-culture.Tests.ps1',
+          'pester/compat-ps51-ps7.Tests.ps1',
+          'pester/distribution-worker.Tests.ps1'
         )
         $res = Invoke-Pester -Path $paths -Output Detailed -CI -PassThru
         if ($null -eq $res -or $res.FailedCount -gt 0) {

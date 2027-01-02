@@ -75,8 +75,26 @@
             default     { @("install", "--id", $program, "--accept-package-agreements", "--accept-source-agreements", "--source", $source, "--silent") }
         }
 
-        $process = Start-Process -FilePath winget -ArgumentList $arguments -NoNewWindow -Wait -PassThru
-        $exitCode = $process.ExitCode
+        $wingetExe = if (Get-Command -Name 'Get-KaanTrustedWingetPath' -ErrorAction SilentlyContinue) {
+            Get-KaanTrustedWingetPath
+        } else {
+            'winget'
+        }
+        if ([string]::IsNullOrWhiteSpace($wingetExe)) {
+            $detail = "Guvenilir winget.exe yolu bulunamadi."
+            $exitCode = -1
+        } elseif (Get-Command -Name 'Invoke-KaanWingetLocked' -ErrorAction SilentlyContinue) {
+            $lockedRes = Invoke-KaanWingetLocked -WingetPath $wingetExe -Arguments $arguments
+            $exitCode = if ($null -ne $lockedRes -and $null -ne $lockedRes.PSObject.Properties['ExitCode'] -and $null -ne $lockedRes.ExitCode) { [int]$lockedRes.ExitCode } else { -1 }
+        } else {
+            $process = $null
+            try {
+                $process = Start-Process -FilePath $wingetExe -ArgumentList $arguments -NoNewWindow -Wait -PassThru
+                $exitCode = if ($null -eq $process) { -1 } else { [int]$process.ExitCode }
+            } finally {
+                if ($process -is [System.IDisposable]) { $process.Dispose() }
+            }
+        }
 
         if ($exitCode -eq 0) {
             $outcome = "Succeeded"

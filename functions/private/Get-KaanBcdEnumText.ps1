@@ -86,7 +86,11 @@ function Save-KaanTimerBcdUndoState {
     )
 
     try {
-        if (-not (Test-Path -LiteralPath $BackupDirectory -PathType Container)) {
+        if (Get-Command -Name 'Set-KaanSecureDirectory' -ErrorAction SilentlyContinue) {
+            if ((Set-KaanSecureDirectory -Path $BackupDirectory -Component 'Kernel') -ne $true) {
+                throw "Guvenli yedek dizini hazirlanamadi: $BackupDirectory"
+            }
+        } elseif (-not (Test-Path -LiteralPath $BackupDirectory -PathType Container)) {
             New-Item -ItemType Directory -Path $BackupDirectory -Force -ErrorAction Stop | Out-Null
         }
 
@@ -94,6 +98,9 @@ function Save-KaanTimerBcdUndoState {
         $statePath = Join-Path $BackupDirectory "TimerBcdState_$Timestamp.json"
         $existing = Get-KaanOriginalBackupFile -BackupDirectory $BackupDirectory -Filter 'TimerBcdState_*.json'
         if ($existing) {
+            if ((Get-Command -Name 'Test-KaanStateFileUsable' -ErrorAction SilentlyContinue) -and -not (Test-KaanStateFileUsable -Path $existing.FullName -Component 'Kernel')) {
+                throw "Mevcut Timer/BCD yedek kaydinin sahibi guvenilir degil: $($existing.FullName)"
+            }
             $statePath = $existing.FullName
             # foreach ile acilir: 5.1'de ConvertFrom-Json diziyi TEK nesne olarak yayar.
             foreach ($old in (Get-Content -LiteralPath $statePath -Raw -Encoding UTF8 | ConvertFrom-Json -ErrorAction Stop)) {
@@ -108,7 +115,30 @@ function Save-KaanTimerBcdUndoState {
         }
         if ($existing -and $added -eq 0) { return $true }
 
-        ConvertTo-Json -InputObject @($merged.ToArray()) -Depth 5 | Set-Content -LiteralPath $statePath -Encoding UTF8 -ErrorAction Stop
+        $jsonOut = ConvertTo-Json -InputObject @($merged.ToArray()) -Depth 5
+        $tmpPath = "$statePath.$([guid]::NewGuid().ToString('N')).tmp"
+        try {
+            [IO.File]::WriteAllText($tmpPath, $jsonOut, [Text.UTF8Encoding]::new($false))
+            if ([IO.File]::Exists($statePath)) {
+                try {
+                    [IO.File]::Replace($tmpPath, $statePath, [NullString]::Value)
+                } catch [System.IO.IOException] {
+                    $bakPath = "$statePath.$([guid]::NewGuid().ToString('N')).bak"
+                    [IO.File]::Move($statePath, $bakPath)
+                    try {
+                        [IO.File]::Move($tmpPath, $statePath)
+                    } catch {
+                        [IO.File]::Move($bakPath, $statePath)
+                        throw
+                    }
+                    if ([IO.File]::Exists($bakPath)) { [IO.File]::Delete($bakPath) }
+                }
+            } else {
+                [IO.File]::Move($tmpPath, $statePath)
+            }
+        } finally {
+            if ([IO.File]::Exists($tmpPath)) { [IO.File]::Delete($tmpPath) }
+        }
         Write-KaanUiLog -Level "INFO" -Component "Kernel" -Message "Timer/BCD geri alma kaydi yazildi: $statePath"
         return $true
     } catch {

@@ -223,8 +223,10 @@ exit 23
         # regardless of what the run did
         $script:startScript | Should -Match '\$elevated = Start-Process[^\r\n]*-Wait -PassThru'
         $script:startScript | Should -Match '\$env:WINUTIL_HEADLESS_CHILD = ''1'''
-        $script:startScript | Should -Match '\$global:LASTEXITCODE = \$elevated\.ExitCode[\s\S]*return \$elevated\.ExitCode'
-        $script:startScript | Should -Match 'if \(\$script:WinUtilIsFileProcess\) \{ exit \$elevated\.ExitCode \}'
+        $script:startScript | Should -Match '\$elevatedCode = \[int\]\$elevated\.ExitCode'
+        $script:startScript | Should -Match '\$elevated\.Dispose\(\)'
+        $script:startScript | Should -Match '\$global:LASTEXITCODE = \$elevatedCode[\s\S]*return \$elevatedCode'
+        $script:startScript | Should -Match 'if \(\$script:WinUtilIsFileProcess\) \{ exit \$elevatedCode \}'
     }
 }
 

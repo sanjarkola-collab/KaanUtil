@@ -77,6 +77,8 @@ try {
 } catch {
     [System.Net.ServicePointManager]::SecurityProtocol = [System.Net.SecurityProtocolType]::Tls12
 }
+$kaanPrevCulture = [System.Threading.Thread]::CurrentThread.CurrentCulture
+$kaanPrevDefaultCulture = [System.Globalization.CultureInfo]::DefaultThreadCurrentCulture
 [System.Threading.Thread]::CurrentThread.CurrentCulture = [System.Globalization.CultureInfo]::InvariantCulture
 [System.Globalization.CultureInfo]::DefaultThreadCurrentCulture = [System.Globalization.CultureInfo]::InvariantCulture
 
@@ -306,9 +308,17 @@ function Invoke-KaanBootstrap {
             # Cozum: metni scriptblock'a cevirip PARAMETRELERLE cagirmak. $Ref ve
             # $KaanRepositorySlug yukarida dogrulandigi icin tek tirnak icinde guvenle gomulebilir.
             $elevArgs = if ($localCompiled) {
-                $localElev = @("-NoProfile", "-ExecutionPolicy", "Bypass", "-STA", "-File", "`"$localCompiled`"")
+                $escapeWin32Arg = {
+                    param([string]$ArgText)
+                    if ([string]::IsNullOrEmpty($ArgText)) { return '""' }
+                    if ($ArgText -notmatch '[\s"]') { return $ArgText }
+                    $escaped = [regex]::Replace($ArgText, '(\\*)"', '$1$1\"')
+                    $escaped = [regex]::Replace($escaped, '(\\+)$', '$1$1')
+                    return '"' + $escaped + '"'
+                }
+                $localElev = @("-NoProfile", "-ExecutionPolicy", "Bypass", "-STA", "-File", (& $escapeWin32Arg $localCompiled))
                 foreach ($fa in $forwardArgs) {
-                    if ($fa -match '\s') { $localElev += "`"$fa`"" } else { $localElev += $fa }
+                    $localElev += (& $escapeWin32Arg ([string]$fa))
                 }
                 $localElev
             } else {
@@ -321,7 +331,7 @@ function Invoke-KaanBootstrap {
                 $bootstrap = $argsPrefix +
                              "`$env:KAANUTIL_REF = '$Ref'; " +
                              "`$env:KAANUTIL_REPO = '$KaanRepositorySlug'; " +
-                             "[System.Net.ServicePointManager]::SecurityProtocol = 3072; " +
+                             "try { [System.Net.ServicePointManager]::SecurityProtocol = [System.Net.ServicePointManager]::SecurityProtocol -bor [System.Net.SecurityProtocolType]::Tls12 -bor 3072 } catch { [System.Net.ServicePointManager]::SecurityProtocol = [System.Net.ServicePointManager]::SecurityProtocol -bor [System.Net.SecurityProtocolType]::Tls12 }; " +
                              "& ([scriptblock]::Create((irm -Uri '$KaanRawBase/run.ps1' -UseBasicParsing -TimeoutSec 60)))"
                 @("-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", "`"& { $bootstrap }`"")
             }
@@ -367,7 +377,7 @@ function Invoke-KaanBootstrap {
                 $script:KaanBootstrapExit = 1223
                 return
             }
-            Write-Error ("KaanUtil yukseltilemedi: " + $_.Exception.Message)
+            Write-Host ("KaanUtil yukseltilemedi: " + $_.Exception.Message) -ForegroundColor Red
             $script:KaanBootstrapExit = 1
             return
         }
@@ -516,10 +526,15 @@ $kaanInvokeParams = @{
     Terminal           = [bool]$Terminal
     Unattended         = [bool]$Unattended
 }
-Invoke-KaanBootstrap @kaanInvokeParams
-$kaanFinalExit = [int]$script:KaanBootstrapExit
+try {
+    Invoke-KaanBootstrap @kaanInvokeParams
+    $kaanFinalExit = [int]$script:KaanBootstrapExit
+} finally {
+    try { [System.Threading.Thread]::CurrentThread.CurrentCulture = $kaanPrevCulture } catch { $null = $_ }
+    try { [System.Globalization.CultureInfo]::DefaultThreadCurrentCulture = $kaanPrevDefaultCulture } catch { $null = $_ }
+}
 Remove-Variable -Name KaanBootstrapExit -Scope Script -ErrorAction SilentlyContinue
-Remove-Variable -Name kaanInvokeParams -ErrorAction SilentlyContinue
+Remove-Variable -Name kaanInvokeParams, kaanPrevCulture, kaanPrevDefaultCulture -ErrorAction SilentlyContinue
 
 # Betik dosyasi olarak (-File / & .\run.ps1) calisiyorsa cikis kodu surec kodudur. "irm | iex"
 # cagirananin kabugunda calisir: orada 'exit' kabugu kapatirdi, kod yalniz $LASTEXITCODE'a yazilir.

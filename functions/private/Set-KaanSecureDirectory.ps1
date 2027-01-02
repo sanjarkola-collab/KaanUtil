@@ -178,7 +178,7 @@ function Set-KaanSecureDirectory {
             $existing = Get-Item -LiteralPath $fullPath -Force -ErrorAction Stop
             $untrusted = (& $isReparsePoint $fullPath) -or -not $existing.PSIsContainer -or ($trustedOwners -notcontains (& $getOwnerSid $fullPath))
             if ($untrusted) {
-                $aside = "{0}.untrusted-{1}" -f $fullPath, (Get-Date -Format 'yyyyMMddHHmmss')
+                $aside = "{0}.untrusted-{1}" -f $fullPath, (Get-Date -Format 'yyyyMMddHHmmssfff')
                 if ($existing.PSIsContainer) { [System.IO.Directory]::Move($fullPath, $aside) } else { [System.IO.File]::Move($fullPath, $aside) }
                 Write-KaanUiLog -Level "WARN" -Component $Component -Message "Sahibi guvenilmeyen onceden var olan dizin kullanilmadi, kenara alindi: $aside"
             } else {
@@ -193,18 +193,18 @@ function Set-KaanSecureDirectory {
     }
 
     try {
-        if (-not (Test-Path -LiteralPath $Path -PathType Container)) {
-            New-Item -Path $Path -ItemType Directory -Force -ErrorAction Stop | Out-Null
+        if (-not (Test-Path -LiteralPath $fullPath -PathType Container)) {
+            New-Item -Path $fullPath -ItemType Directory -Force -ErrorAction Stop | Out-Null
         }
     } catch {
-        Write-KaanUiLog -Level "ERROR" -Component $Component -Message "Dizin olusturulamadi ($Path): $($_.Exception.Message)"
+        Write-KaanUiLog -Level "ERROR" -Component $Component -Message "Dizin olusturulamadi ($fullPath): $($_.Exception.Message)"
         return $false
     }
 
     try {
-        & $protectDirectory $Path
+        & $protectDirectory $fullPath
     } catch {
-        Write-KaanUiLog -Level "WARN" -Component $Component -Message "Dizin sertlestirilemedi ($Path): $($_.Exception.Message)"
+        Write-KaanUiLog -Level "WARN" -Component $Component -Message "Dizin sertlestirilemedi ($fullPath): $($_.Exception.Message)"
         return $false
     }
 

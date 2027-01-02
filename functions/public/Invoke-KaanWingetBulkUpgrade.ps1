@@ -37,7 +37,7 @@
 
     $wingetArguments = @(
         'upgrade', '--all', '--include-unknown',
-        '--accept-package-agreements', '--accept-source-agreements', '--silent'
+        '--accept-package-agreements', '--accept-source-agreements', '--silent', '--disable-interactivity'
     )
 
     if ($isDryRun) {
@@ -69,6 +69,10 @@
         # arayuz "basariyla yukseltildi" diyordu.
         # 0     = tamam
         # 0x8A150014 (-1978335212) = guncellenecek paket YOK -> basarisizlik DEGIL
+        if ($null -eq $result -or $null -eq $result.PSObject.Properties['ExitCode'] -or $null -eq $result.ExitCode) {
+            Write-KaanUiLog -Level "ERROR" -Component "WingetBulk" -Message "Winget toplu guncelleme cikis kodu alinamadi; basarisiz sayildi."
+            return $false
+        }
         $exitCode = [int]$result.ExitCode
         if ($exitCode -eq 0) {
             Write-KaanUiLog -Level "SUCCESS" -Component "WingetBulk" -Message "Tum uygulamalar basariyla en guncel surumlerine yukseltildi!"

@@ -304,12 +304,18 @@ function Resolve-KaanZapretArguments {
 
     if (-not [string]::IsNullOrWhiteSpace($HostlistPath)) {
         $quoted = '"{0}"' -f $HostlistPath
-        $baseArgs = $baseArgs -replace '--filter-tcp=443\b', "--filter-tcp=443 --hostlist=$quoted"
-        $baseArgs = $baseArgs -replace '--filter-udp=443\b', "--filter-udp=443 --hostlist=$quoted"
+        $baseArgs = $baseArgs.Replace('--filter-tcp=443 ', "--filter-tcp=443 --hostlist=$quoted ")
+        $baseArgs = $baseArgs.Replace('--filter-udp=443 ', "--filter-udp=443 --hostlist=$quoted ")
+        if ($baseArgs.EndsWith('--filter-tcp=443', [StringComparison]::Ordinal)) { $baseArgs += " --hostlist=$quoted" }
+        if ($baseArgs.EndsWith('--filter-udp=443', [StringComparison]::Ordinal)) { $baseArgs += " --hostlist=$quoted" }
     }
 
-    $tokens = @([regex]::Matches($baseArgs, '(?:[^\s"]+|"[^"]*")+') | ForEach-Object { $_.Value } | Where-Object { $_ -like '--*' })
-    foreach ($tok in $tokens) {
+    $rawTokens = @([regex]::Matches($baseArgs, '(?:[^\s"]+|"[^"]*")+') | ForEach-Object { $_.Value })
+    foreach ($tok in $rawTokens) {
+        if ($tok -notlike '--*') {
+            Write-KaanUiLog -Level "ERROR" -Component "ZapretDPI" -Message "Beklenmeyen winws.exe bagimsiz argumani reddedildi: $tok"
+            return $null
+        }
         $optName = ($tok -split '=', 2)[0]
         $valid = ($optName -eq '--new') -or
                  ($optName -eq '--hostlist') -or

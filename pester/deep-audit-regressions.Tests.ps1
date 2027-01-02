@@ -478,9 +478,9 @@ CatalogFile.NTAMD64.10.0...22000=win11.cat
         $sbText | Should -Match 'if \(\$extOrigVal -is \[string\[\]\]\) \{ ''MultiString'' \}'
         $sbText | Should -Match '\$cand\.LastWriteTimeUtc -gt \$latest\.LastWriteTimeUtc'
 
-        # 7. worker.js guards ACCESS_KEY against quote/newline injection and sets private Cache-Control
+        # 7. worker.js guards ACCESS_KEY against ASCII/Unicode quote & newline injection and sets private Cache-Control
         $wkText = [IO.File]::ReadAllText((Join-Path $script:repoRoot 'tools\distribution\worker.js'), [Text.Encoding]::UTF8)
-        $wkText | Should -Match 'if \(/\[\\r\\n''\]/\.test\(env\.ACCESS_KEY\)\)'
+        $wkText | Should -Match '/\^\[A-Za-z0-9\._~-\]\+\$/\.test\(env\.ACCESS_KEY\)'
         $wkText | Should -Match 'private, max-age=\$\{CACHE_SECONDS\}'
         $wkText | Should -Match 'public, max-age=\$\{CACHE_SECONDS\}'
 
@@ -489,5 +489,92 @@ CatalogFile.NTAMD64.10.0...22000=win11.cat
         $bxText | Should -Match '@Name or @x:Name'
         $bxText | Should -Match 'XmlNamespaceManager'
         $bxText | Should -Match 'finally\s*\{\s*if \(\[IO\.File\]::Exists\(\$tmpPath\)\)'
+    }
+
+    It 'Wave 9: hardens manifest update, catalog relative paths, release ZIP checksums, worker private cache, DryRun, WinDivert, ISO staging, DoH headers, Atlas VBS gate, RevertTx, UpdateTaskState, and Caution badge' {
+        # 1. Update-KaanOfflineManifest removes switch+continue fallthrough & guards path traversal
+        $umText = [IO.File]::ReadAllText((Join-Path $script:repoRoot 'tools\Update-KaanOfflineManifest.ps1'), [Text.Encoding]::UTF8)
+        $umText | Should -Not -Match 'switch\s+-Exact\s*\(\$fileName\)'
+        $umText | Should -Match 'StartsWith\(\$offlineRootFull'
+
+        # 2. driverguncelle.ps1 & 03-UpdateSources.ps1 use exact relative-path catalog matching and preserve non-success exit codes
+        $dgText = [IO.File]::ReadAllText((Join-Path $script:repoRoot 'scripts\driverguncelle.ps1'), [Text.Encoding]::UTF8)
+        $dgText | Should -Match '\$infRel = if'
+        $dgText | Should -Match 'inf\|ps1\|psm1\|psd1'
+        $dgText | Should -Match 'if \(\$lastCode -in @\(0, 259, 1641\)\) \{ \$lastCode = 3010 \}'
+        $dm03Text = [IO.File]::ReadAllText((Join-Path $script:repoRoot 'tools\drivermanager\03-UpdateSources.ps1'), [Text.Encoding]::UTF8)
+        $dm03Text | Should -Match 'inf\|ps1\|psm1\|psd1'
+        $dm03Text | Should -Not -Match '\$catMatches\.Count -eq 1 -and \$pathMatches\.Count -eq 1'
+
+        # 3. New-KaanReleaseZip updates release-zip-checksums.txt on OfflineAssets too & uses atomic Replace
+        $rzText = [IO.File]::ReadAllText((Join-Path $script:repoRoot 'tools\New-KaanReleaseZip.ps1'), [Text.Encoding]::UTF8)
+        $rzText | Should -Match "@\('Release', 'OfflineAssets'\)"
+        $rzText | Should -Match '\[IO\.File\]::Replace\(\$tmpZip, \$OutputPath'
+
+        # 4. Invoke-WPFFixesUpdate honors -DryRun
+        $fuText = [IO.File]::ReadAllText((Join-Path $script:repoRoot 'functions\public\Invoke-WPFFixesUpdate.ps1'), [Text.Encoding]::UTF8)
+        $fuText | Should -Match '\[switch\]\$DryRun'
+        $fuText | Should -Match 'Test-KaanDryRunBlocked'
+
+        # 5. Invoke-KaanLegacyCleanup normalizes \??\ and skips Running services
+        $lcText = [IO.File]::ReadAllText((Join-Path $script:repoRoot 'functions\public\Invoke-KaanLegacyCleanup.ps1'), [Text.Encoding]::UTF8)
+        $lcText | Should -Match 'StartsWith\(''\\\?\?\\'''
+        $lcText | Should -Match "State -ieq 'Running'"
+
+        # 6. Invoke-WPFtweaksbutton passes -PassThru to Invoke-WPFUIThread
+        $tbText = [IO.File]::ReadAllText((Join-Path $script:repoRoot 'functions\public\Invoke-WPFtweaksbutton.ps1'), [Text.Encoding]::UTF8)
+        $tbText | Should -Match 'Invoke-WPFUIThread -PassThru'
+
+        # 7. ISO helpers pass valid -Name 'staging' -Unique to Get-KaanSecureStagingDirectory
+        $isoScr = [IO.File]::ReadAllText((Join-Path $script:repoRoot 'functions\private\Invoke-WinUtilISOScript.ps1'), [Text.Encoding]::UTF8)
+        $isoUsb = [IO.File]::ReadAllText((Join-Path $script:repoRoot 'functions\private\Invoke-WinUtilISOUSB.ps1'), [Text.Encoding]::UTF8)
+        $isoScr | Should -Not -Match 'iso-driver-export'
+        $isoUsb | Should -Not -Match 'iso-usb'
+        $isoScr | Should -Match "-Name 'staging' -Unique"
+        $isoUsb | Should -Match "-Name 'staging' -Unique"
+
+        # 8. Test-KaanDnsLeak uses -ContentType / -UserAgent (no restricted headers in -Headers)
+        $dlText = [IO.File]::ReadAllText((Join-Path $script:repoRoot 'functions\public\Test-KaanDnsLeak.ps1'), [Text.Encoding]::UTF8)
+        $dlText | Should -Match '-ContentType "application/json; charset=utf-8"'
+        $dlText | Should -Not -Match '"Content-Type"\s*='
+
+        # 9. Invoke-KaanAtlasProfile gates mandatory backup on -ConfirmDisableVbs and checks ShouldProcess
+        $apText = [IO.File]::ReadAllText((Join-Path $script:repoRoot 'functions\public\Invoke-KaanAtlasProfile.ps1'), [Text.Encoding]::UTF8)
+        $apText | Should -Match '\(\$selectedSubs\.Count -gt 0 -or \$ConfirmDisableVbs\)'
+        $apText | Should -Match "ShouldProcess\('AtlasVbsDisable'"
+
+        # 10. KaanRevertTransaction checks ReferenceEquals before clearing active global tx
+        $rtText = [IO.File]::ReadAllText((Join-Path $script:repoRoot 'functions\private\KaanRevertTransaction.ps1'), [Text.Encoding]::UTF8)
+        $rtText | Should -Match 'ReferenceEquals'
+
+        # 11. Set-KaanUpdateTaskState preserves remaining subset entries on partial restore
+        $utText = [IO.File]::ReadAllText((Join-Path $script:repoRoot 'functions\private\Set-KaanUpdateTaskState.ps1'), [Text.Encoding]::UTF8)
+        $utText | Should -Match '\$remainingEntries\.Count -gt 0'
+
+        # 12. Build-KaanUiElementHelpers maps 'caution' to amber 'Orta' badge
+        . (Join-Path $script:repoRoot 'functions\private\Build-KaanUiElementHelpers.ps1')
+        $badge = Get-KaanUiRiskBadgeStyle -RiskLevel 'caution'
+        $badge.Text | Should -Be 'Orta'
+        $badge.Color | Should -Be '#F59E0B'
+
+        # 13. StickyKeys default restores SKF_HOTKEYACTIVE (510)
+        $twJson = [IO.File]::ReadAllText((Join-Path $script:repoRoot 'config\tweaks.json'), [Text.Encoding]::UTF8) | ConvertFrom-Json
+        $twJson.WPFToggleStickyKeys.registry[0].OriginalValue | Should -Be '510'
+
+        # 14. worker.js does not cache private responses and passes isPrivate to assetResponse cacheHeaders
+        $wkText = [IO.File]::ReadAllText((Join-Path $script:repoRoot 'tools\distribution\worker.js'), [Text.Encoding]::UTF8)
+        $wkText | Should -Match 'if \(!isPrivate\) \{\s*ctx\.waitUntil\(cache\.put'
+        $wkText | Should -Not -Match '\.\.\.cacheHeaders\(\)'
+
+        # 15. update-offline-manifest.yml uses valid git add pathspec and checks LASTEXITCODE
+        $wfText = [IO.File]::ReadAllText((Join-Path $script:repoRoot '.github\workflows\update-offline-manifest.yml'), [Text.Encoding]::UTF8)
+        $wfText | Should -Match 'git add -A -- assets/offline/'
+        $wfText | Should -Match 'persist-credentials: false'
+        $wfText | Should -Match 'gh auth setup-git'
+
+        # 16. build.yml deletes output\KaanUtil.ps1 before PS7 compile and checks LASTEXITCODE
+        $bwText = [IO.File]::ReadAllText((Join-Path $script:repoRoot '.github\workflows\build.yml'), [Text.Encoding]::UTF8)
+        $bwText | Should -Match 'Remove-Item -LiteralPath \.\\\\output\\\\KaanUtil\.ps1|Remove-Item -LiteralPath \.\\output\\KaanUtil\.ps1'
+        $bwText | Should -Match 'PS 7 Compile\.ps1 -Release failed'
     }
 }

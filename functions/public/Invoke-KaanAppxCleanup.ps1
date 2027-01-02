@@ -12,9 +12,10 @@
         [switch]$DryRun
     )
 
-    $isDryRun = $DryRun -or ($null -ne $sync -and $sync.DryRun -eq $true)
+    $isDryRun = $DryRun -or ($null -ne $sync -and ($sync -is [System.Collections.IDictionary]) -and $sync['DryRun'] -eq $true)
+    $hasConfigs = ($null -ne $sync -and ($sync -is [System.Collections.IDictionary]) -and $null -ne $sync['configs'])
 
-    if ($Category -and $Category.Count -gt 0 -and $sync.configs.appx_allowlist -and $sync.configs.appx_allowlist.SafeCategories) {
+    if ($Category -and $Category.Count -gt 0 -and $hasConfigs -and $sync.configs.appx_allowlist -and $sync.configs.appx_allowlist.SafeCategories) {
         $catPackages = [System.Collections.Generic.List[string]]::new()
         foreach ($cat in $Category) {
             $catProp = $sync.configs.appx_allowlist.SafeCategories.PSObject.Properties[$cat]
@@ -30,16 +31,20 @@
             $PackageIds = @($catPackages)
         }
     } elseif ($AllBloatware -or ($null -eq $PackageIds -or $PackageIds.Count -eq 0)) {
-        if ($sync.configs.appx) {
+        if ($hasConfigs -and $sync.configs.appx) {
             $PackageIds = @($sync.configs.appx.PSObject.Properties | ForEach-Object { $_.Value.PackageId })
         }
     }
 
     $hasProtectCheck = $null -ne (Get-Command -Name 'Test-KaanAppxProtected' -ErrorAction SilentlyContinue)
+    if (-not $IncludeProtected -and -not $hasProtectCheck) {
+        Write-Host "    [HATA] Koruma kontrol yardimcisi (Test-KaanAppxProtected) bulunamadi; guvenlik geregi AppX temizligi durduruldu." -ForegroundColor Red
+        return
+    }
     $filteredPackages = [System.Collections.Generic.List[string]]::new()
     foreach ($pkg in @($PackageIds)) {
         if ([string]::IsNullOrWhiteSpace($pkg)) { continue }
-        if (-not $IncludeProtected -and $hasProtectCheck -and (Test-KaanAppxProtected -PackageIdOrKey $pkg)) {
+        if (-not $IncludeProtected -and (Test-KaanAppxProtected -PackageIdOrKey $pkg)) {
             Write-Host "    [KORUNDU] Izin listesi geregi atlandi: $pkg" -ForegroundColor DarkYellow
             continue
         }
@@ -61,9 +66,14 @@
 
         try {
             Write-Host " -> Kaldiriliyor: $pkg" -ForegroundColor White
+            $escPkg = [System.Management.Automation.WildcardPattern]::Escape($pkg)
+            $pattern = "*$escPkg*"
 
             # 1. Mevcut kullanıcılar için kaldır
-            Get-AppxPackage -Name "*$pkg*" -AllUsers -ErrorAction SilentlyContinue | Remove-AppxPackage -AllUsers -ErrorAction SilentlyContinue
+            $foundPkgs = @(Get-AppxPackage -Name $pattern -AllUsers -ErrorAction SilentlyContinue)
+            if ($foundPkgs.Count -gt 0) {
+                $foundPkgs | Remove-AppxPackage -AllUsers -ErrorAction SilentlyContinue
+            }
 
             # 2. Yeni kullanıcılar için provisioned paketini sil
             if ($PSVersionTable.PSEdition -eq 'Core' -and
@@ -71,10 +81,15 @@
                 (Get-Command -Name 'Remove-WinUtilProvisionedAPPX' -ErrorAction SilentlyContinue)) {
                 Remove-WinUtilProvisionedAPPX -PackageList @($pkg)
             } else {
-                Get-AppxProvisionedPackage -Online -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -like "*$pkg*" } | Remove-AppxProvisionedPackage -Online -ErrorAction SilentlyContinue
+                Get-AppxProvisionedPackage -Online -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -like $pattern } | Remove-AppxProvisionedPackage -Online -ErrorAction SilentlyContinue
             }
 
-            Write-Host "    [OK] Basariyla kaldirildi: $pkg" -ForegroundColor Green
+            $remaining = @(Get-AppxPackage -Name $pattern -AllUsers -ErrorAction SilentlyContinue)
+            if ($remaining.Count -gt 0) {
+                Write-Host "    [UYARI] Paket hala sistemde mevcut: $pkg ($($remaining.Count) ornek)" -ForegroundColor DarkYellow
+            } else {
+                Write-Host "    [OK] Basariyla kaldirildi / sistemde yok: $pkg" -ForegroundColor Green
+            }
         } catch {
             Write-Host "    [UYARI] Kaldirilamadi: $pkg - $($_.Exception.Message)" -ForegroundColor DarkYellow
         }

@@ -15,7 +15,8 @@ if (-not [IO.Directory]::Exists($PartsDir)) {
     throw "XAML parts dizini bulunamadi: $PartsDir"
 }
 
-$partFiles = @(Get-ChildItem -LiteralPath $PartsDir -File -Filter '*.xamlfrag' | Sort-Object Name)
+$partFiles = @(Get-ChildItem -LiteralPath $PartsDir -File -Filter '*.xamlfrag' | ForEach-Object { $_ })
+[Array]::Sort($partFiles, [Comparison[System.IO.FileInfo]]{ param($a, $b) [StringComparer]::OrdinalIgnoreCase.Compare($a.Name, $b.Name) })
 if ($partFiles.Count -eq 0) {
     throw "XAML parts dizininde .xaml parcasi yok: $PartsDir"
 }
@@ -40,13 +41,13 @@ try {
 # Verify Name and x:Name uniqueness in root Window scope
 $nsMgr = New-Object System.Xml.XmlNamespaceManager($xmlDoc.NameTable)
 $nsMgr.AddNamespace('x', 'http://schemas.microsoft.com/winfx/2006/xaml')
-$seen = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+$seen = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
 foreach ($node in $xmlDoc.SelectNodes('//*[@Name or @x:Name]', $nsMgr)) {
-    # Skip nodes inside ControlTemplate/DataTemplate
+    # Skip nodes inside ControlTemplate/DataTemplate/HierarchicalDataTemplate/ItemsPanelTemplate
     $p = $node.ParentNode
     $inTemplate = $false
     while ($null -ne $p) {
-        if ($p.LocalName -in @('ControlTemplate', 'DataTemplate', 'ItemsPanelTemplate')) { $inTemplate = $true; break }
+        if ($p.LocalName -in @('ControlTemplate', 'DataTemplate', 'HierarchicalDataTemplate', 'ItemsPanelTemplate')) { $inTemplate = $true; break }
         $p = $p.ParentNode
     }
     if ($inTemplate) { continue }
@@ -72,11 +73,23 @@ if ([IO.File]::Exists($OutputPath)) {
     }
 }
 if (-not $existingMatches) {
-    $tmpPath = "$OutputPath.tmp"
+    $tmpPath = "$OutputPath.$([guid]::NewGuid().ToString('N')).tmp"
     try {
         [IO.File]::WriteAllText($tmpPath, $assembled, $utf8NoBom)
         if ([IO.File]::Exists($OutputPath)) {
-            [IO.File]::Replace($tmpPath, $OutputPath, [NullString]::Value)
+            try {
+                [IO.File]::Replace($tmpPath, $OutputPath, [NullString]::Value)
+            } catch [System.IO.IOException] {
+                $bakPath = "$OutputPath.$([guid]::NewGuid().ToString('N')).bak"
+                [IO.File]::Move($OutputPath, $bakPath)
+                try {
+                    [IO.File]::Move($tmpPath, $OutputPath)
+                } catch {
+                    [IO.File]::Move($bakPath, $OutputPath)
+                    throw
+                }
+                if ([IO.File]::Exists($bakPath)) { [IO.File]::Delete($bakPath) }
+            }
         } else {
             [IO.File]::Move($tmpPath, $OutputPath)
         }

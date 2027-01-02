@@ -53,13 +53,16 @@
 
     $run = Invoke-WinUtilWindowsPowerShell -ScriptBlock $ps5Command -ArgumentList $PackageList
     $removalOutput = if ($run.Output.Count -gt 0) { $run.Output } else { $null }
-    if (-not $run.Success -or $null -ne $removalOutput) {
+    if (-not $run.Success) {
         $failureDetails = ($removalOutput | Out-String).Trim()
         $errorMessage = "AppX provisioned package removal failed: $failureDetails"
         Write-WinUtilLog -Level "ERROR" -Component "AppX" -Message $errorMessage
         $exception = [System.InvalidOperationException]::new($errorMessage)
         $exception.Data["WinUtilErrorReported"] = $true
         throw $exception
+    }
+    if ($null -ne $removalOutput) {
+        Write-WinUtilLog -Level "DEBUG" -Component "AppX" -Message ("AppX provisioned package removal output: " + (($removalOutput | Out-String).Trim()))
     }
 
     Write-WinUtilLog -Component "AppX" -Message "AppX provisioned package removal completed."

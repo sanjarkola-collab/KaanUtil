@@ -122,10 +122,17 @@
     foreach ($svc in $undoSvcs) {
         if ($null -eq $svc) { continue }
         $executedSteps++
-        $origType = if ($svc.PSObject.Properties['OriginalType'] -and -not [string]::IsNullOrWhiteSpace([string]$svc.OriginalType)) { [string]$svc.OriginalType } else { "Automatic" }
+        $origType = if ($svc.PSObject.Properties['OriginalType'] -and -not [string]::IsNullOrWhiteSpace([string]$svc.OriginalType)) { [string]$svc.OriginalType } else { $null }
+        if ([string]::IsNullOrWhiteSpace($origType)) {
+            Write-KaanUiLog -Level "WARN" -Component "Tweaks" -Message "Servis ($($svc.Name)) icin OriginalType tanimli degil; koruyucu olarak atlandi."
+            continue
+        }
         $res = Set-KaanService -Name $svc.Name -StartupType $origType -DryRun:$isDryRun
         if (-not $res) {
-            if ($null -ne (Get-Service -Name ([string]$svc.Name) -ErrorAction SilentlyContinue)) { $success = $false }
+            $svcErr = $null
+            $svcCheck = Get-Service -Name ([string]$svc.Name) -ErrorAction SilentlyContinue -ErrorVariable svcErr
+            $isMissing = ($null -eq $svcCheck) -and (@($svcErr | Where-Object { $_.CategoryInfo.Category -eq [System.Management.Automation.ErrorCategory]::ObjectNotFound }).Count -gt 0)
+            if (-not $isMissing) { $success = $false }
         }
     }
 
@@ -133,7 +140,7 @@
     foreach ($reg in $undoRegs) {
         if ($null -eq $reg -or ($reg.PSObject.Properties['Values'] -and $null -ne $reg.Values)) { continue }
         $executedSteps++
-        $origVal = if ($reg.PSObject.Properties['OriginalValue']) { $reg.OriginalValue } else { "<RemoveEntry>" }
+        $origVal = if ($reg.PSObject.Properties['OriginalValue'] -and $null -ne $reg.OriginalValue) { $reg.OriginalValue } else { "<RemoveEntry>" }
         $regType = if ($reg.PSObject.Properties['Type'] -and -not [string]::IsNullOrWhiteSpace([string]$reg.Type)) { [string]$reg.Type } else { 'DWord' }
         $res = Set-KaanRegistry -Path $reg.Path -Name $reg.Name -Type $regType -Value $origVal -Owner $resolvedTweakKey -DryRun:$isDryRun
         if (-not $res) { $success = $false }

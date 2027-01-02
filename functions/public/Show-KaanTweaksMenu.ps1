@@ -86,7 +86,11 @@
                 Undo-KaanAiDebloat -DryRun:$sync.DryRun
                 Restore-KaanMsiMode -DryRun:$sync.DryRun
                 Restore-KaanCpuParking -DryRun:$sync.DryRun
-                Restore-KaanTimerResolutionBcd -DryRun:$sync.DryRun
+                if (-not (Get-Command -Name 'Test-KaanTimerBcdRecord' -ErrorAction SilentlyContinue) -or (Test-KaanTimerBcdRecord)) {
+                    Restore-KaanTimerResolutionBcd -DryRun:$sync.DryRun
+                } else {
+                    Write-Host "  [BILGI] KaanUtil Timer/BCD yedek kaydi yok; manuel BCD degerlerine dokunulmadi." -ForegroundColor Gray
+                }
                 Read-Host "`n  Devam etmek için ENTER'a basın..."
             }
             # --- Denetimde ERISILEMEZ bulunan giris noktalari ------------------

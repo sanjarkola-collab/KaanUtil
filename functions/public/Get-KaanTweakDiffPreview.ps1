@@ -218,7 +218,7 @@
                 $tgtHex = ($targetVal -replace '^(?i)0x', '') -replace '[\s,\-]', ''
                 [string]::Equals($curHex, $tgtHex, [System.StringComparison]::OrdinalIgnoreCase)
             } else {
-                ($currentVal -eq $targetVal)
+                [string]::Equals($currentVal, $targetVal, [System.StringComparison]::OrdinalIgnoreCase)
             }
             if (-not $isMatch) {
                 $hasDiff = $true
@@ -390,8 +390,8 @@
                     if ($null -ne $svcKey) { $svcKey.Close() }
                 }
 
-                $featCmd = Get-Command -Name 'Get-WindowsOptionalFeature' -ErrorAction SilentlyContinue
-                $hasMockedFeatCmd = ($null -ne $featCmd -and -not [string]::Equals([string]$featCmd.Source, 'Dism', [System.StringComparison]::OrdinalIgnoreCase) -and -not [string]::Equals([string]$featCmd.ModuleName, 'Dism', [System.StringComparison]::OrdinalIgnoreCase))
+                $featCmd = if (Test-Path -LiteralPath 'Function:\Get-WindowsOptionalFeature') { Get-Item -LiteralPath 'Function:\Get-WindowsOptionalFeature' -ErrorAction SilentlyContinue } else { $null }
+                $hasMockedFeatCmd = ($null -ne $featCmd)
                 if ($hasMockedFeatCmd) {
                     try {
                         $recallFeat = Get-WindowsOptionalFeature -Online -FeatureName 'Recall' -ErrorAction SilentlyContinue
@@ -453,7 +453,7 @@
                             if ($null -ne $recallPolicyKey) { $recallPolicyKey.Close() }
                         }
                     }
-                    if (-not $cbsRecallChecked -and (Get-Command -Name 'Get-CimInstance' -ErrorAction SilentlyContinue)) {
+                    if (-not $cbsRecallChecked -and -not $SkipSlowCim -and (Get-Command -Name 'Get-CimInstance' -ErrorAction SilentlyContinue)) {
                         try {
                             $recallCim = Get-CimInstance -ClassName 'Win32_OptionalFeature' -Filter "Name='Recall'" -ErrorAction SilentlyContinue
                             foreach ($rc in @($recallCim)) {

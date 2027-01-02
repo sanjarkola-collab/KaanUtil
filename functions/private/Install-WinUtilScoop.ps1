@@ -45,12 +45,19 @@
         $argumentLine = "-NoProfile -ExecutionPolicy Bypass -File `"$installerPath`""
         if ($isElevated) { $argumentLine += " -RunAsAdmin" }
 
-        $installProcess = Start-Process -FilePath "powershell.exe" -ArgumentList $argumentLine -Wait -PassThru -NoNewWindow
-        if ($installProcess.ExitCode -ne 0) {
-            throw "The Scoop installer exited with code $($installProcess.ExitCode)."
+        $installProcess = $null
+        try {
+            $installProcess = Start-Process -FilePath (Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe') -ArgumentList $argumentLine -Wait -PassThru -NoNewWindow
+            if ($null -eq $installProcess -or $installProcess.ExitCode -ne 0) {
+                $rc = if ($null -eq $installProcess) { 'null' } else { $installProcess.ExitCode }
+                throw "The Scoop installer exited with code $rc."
+            }
+        } finally {
+            if ($installProcess -is [System.IDisposable]) { $installProcess.Dispose() }
         }
     } catch {
-        Write-WinUtilLog -Component "Package" -Level "WARN" -Message "Scoop bootstrap exception: $($_.Exception.Message)"
+        Write-WinUtilLog -Component "Package" -Level "ERROR" -Message "Scoop bootstrap failed: $($_.Exception.Message)"
+        throw
     } finally {
         if (Test-Path -LiteralPath $installerPath -PathType Leaf) {
             Remove-Item -LiteralPath $installerPath -Force -ErrorAction SilentlyContinue

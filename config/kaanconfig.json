@@ -430,7 +430,7 @@
       "Reversible"
     ],
     "Risk": "caution",
-    "RiskLevel": "Caution",
+    "RiskLevel": "Moderate",
     "RequiresReboot": true,
     "ImpactLabel": "Yüksek Güvenlik / Sürücü Uyumluluğu",
     "TechnicalTarget": "HKLM\\SYSTEM\\CurrentControlSet\\Control\\Lsa\\RunAsPPL",

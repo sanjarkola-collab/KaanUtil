@@ -133,13 +133,22 @@ function Start-WinUtilPerfDriver {
         $sync.PerfState.OrigFindApps = $findApps.ScriptBlock
         $fnAst = $findApps.ScriptBlock.Ast
         if ($fnAst -is [System.Management.Automation.Language.FunctionDefinitionAst]) { $fnAst = $fnAst.Body }
-        $proxyBody = @(
-            $fnAst.ParamBlock.Extent.Text
-            '$__p = $sync.PerfState'
-            '$__clock = [System.Diagnostics.Stopwatch]::StartNew()'
-            'try { & $__p.OrigFindApps @PSBoundParameters }'
-            'finally { $__ms = $__clock.Elapsed.TotalMilliseconds; $__p.SearchCalls++; $__p.SearchMs += $__ms; if ($__ms -gt $__p.SearchMaxMs) { $__p.SearchMaxMs = $__ms } }'
-        ) -join "`r`n"
+        if ($fnAst.ParamBlock) {
+            $proxyBody = @(
+                $fnAst.ParamBlock.Extent.Text
+                '$__p = $sync.PerfState'
+                '$__clock = [System.Diagnostics.Stopwatch]::StartNew()'
+                'try { & $__p.OrigFindApps @PSBoundParameters }'
+                'finally { $__ms = $__clock.Elapsed.TotalMilliseconds; $__p.SearchCalls++; $__p.SearchMs += $__ms; if ($__ms -gt $__p.SearchMaxMs) { $__p.SearchMaxMs = $__ms } }'
+            ) -join "`r`n"
+        } else {
+            $proxyBody = @(
+                '$__p = $sync.PerfState'
+                '$__clock = [System.Diagnostics.Stopwatch]::StartNew()'
+                'try { & $__p.OrigFindApps @args }'
+                'finally { $__ms = $__clock.Elapsed.TotalMilliseconds; $__p.SearchCalls++; $__p.SearchMs += $__ms; if ($__ms -gt $__p.SearchMaxMs) { $__p.SearchMaxMs = $__ms } }'
+            ) -join "`r`n"
+        }
         $proxy = [scriptblock]::Create($proxyBody)
         Set-Item -LiteralPath 'function:script:Find-AppsByNameOrDescription' -Value $proxy
         Set-Item -LiteralPath 'function:global:Find-AppsByNameOrDescription' -Value $proxy
@@ -375,18 +384,39 @@ function Start-WinUtilPerfDriver {
             }
             $now = [datetime]::Now
             if ($State.LastTick -and $now -ge $nextLook -and ($now - $State.LastTick).TotalSeconds -gt 5 -and -not $State.Stop) {
-                $stallMsg = '{0:HH:mm:ss.fff} phase={1} inTick={2} enabled={3} clicks={4} stack={5} tab={6}' -f $now, $State.Phase, $State.InTick, $State.Timer.IsEnabled, $State.ClickMs.Count, (@($State.ClickStack) -join '>'), $Sync.currentTab
+                $clickCount = 0
+                $stackSnap = ''
+                [System.Threading.Monitor]::Enter($State.ClickStack)
+                try { $stackSnap = (@($State.ClickStack) -join '>') } finally { [System.Threading.Monitor]::Exit($State.ClickStack) }
+                [System.Threading.Monitor]::Enter($State.ClickMs)
+                try { $clickCount = $State.ClickMs.Count } finally { [System.Threading.Monitor]::Exit($State.ClickMs) }
+                $stallMsg = '{0:HH:mm:ss.fff} phase={1} inTick={2} enabled={3} clicks={4} stack={5} tab={6}' -f $now, $State.Phase, $State.InTick, $State.Timer.IsEnabled, $clickCount, $stackSnap, $Sync.currentTab
                 [System.Threading.Monitor]::Enter($State.TimerStalls)
                 try { $State.TimerStalls.Add($stallMsg) } finally { [System.Threading.Monitor]::Exit($State.TimerStalls) }
                 $State.TimerRestarts++
-                $null = $Sync.Form.Dispatcher.BeginInvoke([System.Windows.Threading.DispatcherPriority]::Send, $StopTimer)
-                $null = $Sync.Form.Dispatcher.BeginInvoke([System.Windows.Threading.DispatcherPriority]::Send, $StartTimer)
+                try {
+                    if ($Sync.Form -and $Sync.Form.Dispatcher -and -not $Sync.Form.Dispatcher.HasShutdownStarted) {
+                        $null = $Sync.Form.Dispatcher.BeginInvoke([System.Windows.Threading.DispatcherPriority]::Send, $StopTimer)
+                        $null = $Sync.Form.Dispatcher.BeginInvoke([System.Windows.Threading.DispatcherPriority]::Send, $StartTimer)
+                    }
+                } catch { $null = $_ }
                 $nextLook = $now.AddSeconds(5)
             }
             Start-Sleep -Milliseconds 500
         }
     }).AddArgument($PID).AddArgument($sync.PerfState.Remote443).AddArgument($sync.PerfState).AddArgument($sync).AddArgument($stopTimer).AddArgument($startTimer)
-    $null = $sampler.BeginInvoke()
+    $sync.PerfState.Sampler = $sampler
+    $sync.PerfState.SamplerHandle = $sampler.BeginInvoke()
+    $sync.Form.Add_Closed({
+        try {
+            $sync.PerfState.Stop = $true
+            if ($sync.PerfState.Sampler -is [System.IDisposable]) {
+                try { $sync.PerfState.Sampler.Stop() } catch { $null = $_ }
+                $sync.PerfState.Sampler.Dispose()
+                $sync.PerfState.Sampler = $null
+            }
+        } catch { $null = $_ }
+    })
     $timer.Start()
 }
 
@@ -430,7 +460,9 @@ function Test-KaanPerfResult {
 
 if (-not $SkipCompile) {
     Write-Host '[Perf] output\KaanUtil.ps1 derleniyor...' -ForegroundColor Cyan
+    $global:LASTEXITCODE = 0
     & (Join-Path $root 'Compile.ps1') | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw "Compile.ps1 basarisiz oldu ($LASTEXITCODE)." }
 }
 if (-not (Test-Path -LiteralPath $compiled -PathType Leaf)) { throw "output\KaanUtil.ps1 yok; -SkipCompile olmadan calistirin." }
 # Install's fixed timeline takes about half a minute after the window opens; a process timeout
@@ -478,10 +510,16 @@ try {
 
             Write-Host ("[Perf] {0} / {1} calisiyor..." -f $scenarioName, $editionName) -ForegroundColor Cyan
             $arguments = @('-NoProfile', '-STA', '-ExecutionPolicy', 'Bypass', '-File', ('"{0}"' -f $harness), '-DryRun')
-            $process = Start-Process -FilePath $exe -ArgumentList $arguments -WorkingDirectory $root -NoNewWindow -PassThru `
-                -RedirectStandardOutput $logFile -RedirectStandardError "$logFile.err"
-            $timedOut = -not $process.WaitForExit($TimeoutSeconds * 1000)
-            if ($timedOut) { Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue }
+            $process = $null
+            $timedOut = $false
+            try {
+                $process = Start-Process -FilePath $exe -ArgumentList $arguments -WorkingDirectory $root -NoNewWindow -PassThru `
+                    -RedirectStandardOutput $logFile -RedirectStandardError "$logFile.err"
+                $timedOut = -not $process.WaitForExit($TimeoutSeconds * 1000)
+                if ($timedOut) { Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue }
+            } finally {
+                if ($process -is [System.IDisposable]) { $process.Dispose() }
+            }
 
             $result = if (Test-Path -LiteralPath $outFile) {
                 Get-Content -LiteralPath $outFile -Raw | ConvertFrom-Json

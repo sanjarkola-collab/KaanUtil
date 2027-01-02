@@ -113,7 +113,14 @@ function Get-KaanDriverProblemDevice {
     <# Takılı ve durumu OK olmayan cihazlar; Get-PnpDevice olmayan sistemlerde Win32_PnPEntity. #>
     if (Get-Command -Name Get-PnpDevice -ErrorAction SilentlyContinue) {
         return @(Get-PnpDevice -PresentOnly -ErrorAction SilentlyContinue | Where-Object { $_.Status -ne 'OK' } |
-                ForEach-Object { [pscustomobject]@{ InstanceId = [string]$_.InstanceId; Name = [string]$_.FriendlyName; Class = [string]$_.Class; Status = [string]$_.Status; Problem = [int]$_.ConfigManagerErrorCode } })
+                ForEach-Object {
+                    $probVal = if ($null -ne $_.PSObject.Properties['ConfigManagerErrorCode'] -and [int]$_.ConfigManagerErrorCode -ne 0) {
+                        [int]$_.ConfigManagerErrorCode
+                    } elseif ($null -ne $_.PSObject.Properties['Problem']) {
+                        [int]$_.Problem
+                    } else { 0 }
+                    [pscustomobject]@{ InstanceId = [string]$_.InstanceId; Name = [string]$_.FriendlyName; Class = [string]$_.Class; Status = [string]$_.Status; Problem = $probVal }
+                })
     }
     return @(Get-CimInstance -ClassName Win32_PnPEntity -ErrorAction SilentlyContinue | Where-Object { $_.ConfigManagerErrorCode -ne 0 } |
             ForEach-Object { [pscustomobject]@{ InstanceId = [string]$_.PNPDeviceID; Name = [string]$_.Name; Class = [string]$_.PNPClass; Status = [string]$_.Status; Problem = [int]$_.ConfigManagerErrorCode } })
@@ -298,7 +305,7 @@ function Invoke-KaanDriverPnpUtil {
                             $ckNorm = ([string]$ckItem).Replace('/', '\').TrimStart('\')
                             $catNormMap[$ckNorm] = [string]$catRes.CatalogItems[$ckItem]
                         }
-                        $codeExtRx = [regex]::new('\.(sys|dll|exe|drv|ocx|cpl|scr|cat|msi|ps1|bat|cmd|vbs)$', ([System.Text.RegularExpressions.RegexOptions]::IgnoreCase -bor [System.Text.RegularExpressions.RegexOptions]::CultureInvariant))
+                        $codeExtRx = [regex]::new('\.(sys|dll|exe|drv|ocx|cpl|scr|cat|msi|inf|ps1|psm1|psd1|bat|cmd|vbs|vbe|js|jse|wsf|wsh|hta|msc|reg|sct|wsc)$', ([System.Text.RegularExpressions.RegexOptions]::IgnoreCase -bor [System.Text.RegularExpressions.RegexOptions]::CultureInvariant))
                         foreach ($pkItem in $catRes.PathItems.Keys) {
                             $pkNorm = ([string]$pkItem).Replace('/', '\').TrimStart('\')
                             if ($catNormMap.ContainsKey($pkNorm)) {
@@ -312,8 +319,17 @@ function Invoke-KaanDriverPnpUtil {
                             }
                         }
                         if (-not $hasMismatch -and -not $hasUncatalogedCode) {
-                            $ck = @($catRes.CatalogItems.Keys | Where-Object { [string]::Equals([System.IO.Path]::GetFileName([string]$_), $inf.Name, [StringComparison]::OrdinalIgnoreCase) }) | Select-Object -First 1
-                            $pk = @($catRes.PathItems.Keys | Where-Object { [string]::Equals([System.IO.Path]::GetFileName([string]$_), $inf.Name, [StringComparison]::OrdinalIgnoreCase) }) | Select-Object -First 1
+                            $dirPrefixLen = [System.IO.Path]::GetFullPath($inf.DirectoryName).TrimEnd('\', '/').Length + 1
+                            $infFullNorm = [System.IO.Path]::GetFullPath($inf.FullName)
+                            $infRel = if ($infFullNorm.Length -gt $dirPrefixLen) { $infFullNorm.Substring($dirPrefixLen).Replace('/', '\') } else { $inf.Name }
+                            $ck = @($catRes.CatalogItems.Keys | Where-Object {
+                                $kn = ([string]$_).Replace('/', '\').TrimStart('\')
+                                [string]::Equals($kn, $infRel, [StringComparison]::OrdinalIgnoreCase)
+                            }) | Select-Object -First 1
+                            $pk = @($catRes.PathItems.Keys | Where-Object {
+                                $pn = ([string]$_).Replace('/', '\').TrimStart('\')
+                                [string]::Equals($pn, $infRel, [StringComparison]::OrdinalIgnoreCase)
+                            }) | Select-Object -First 1
                             if ($ck -and $pk -and [string]::Equals([string]$catRes.CatalogItems[$ck], [string]$catRes.PathItems[$pk], [StringComparison]::OrdinalIgnoreCase)) {
                                 $catVerified = $true
                             }
@@ -391,7 +407,7 @@ function Invoke-KaanDriverPnpUtil {
         Write-Host ($output.Trim()) -ForegroundColor DarkGray
         switch ($code) {
             0 { Write-Host ("  pnputil ({0}): paket eklendi." -f $inf.Name) -ForegroundColor Green }
-            3010 { Write-Host ("  pnputil ({0}): kuruldu, yeniden başlatma gerekli." -f $inf.Name) -ForegroundColor Yellow; $lastCode = 3010 }
+            3010 { Write-Host ("  pnputil ({0}): kuruldu, yeniden başlatma gerekli." -f $inf.Name) -ForegroundColor Yellow; if ($lastCode -in @(0, 259, 1641)) { $lastCode = 3010 } }
             1641 { Write-Host ("  pnputil ({0}): kuruldu, yeniden başlatma başlatıldı." -f $inf.Name) -ForegroundColor Yellow; if ($lastCode -eq 0) { $lastCode = 1641 } }
             259 { Write-Host ("  pnputil ({0}): paket eklendi ama hiçbir cihaz güncellenmedi (daha iyi eşleşme yok)." -f $inf.Name) -ForegroundColor Yellow }
             default { Write-Host ("  pnputil ({0}) başarısız (çıkış kodu {1})." -f $inf.Name, $code) -ForegroundColor Red; $lastCode = $code }
@@ -672,7 +688,7 @@ function Register-KaanDriverCommand {
             }
             $backupDir = Join-Path $localRoot 'ProfileBackups'
             $null = New-Item -ItemType Directory -Path $backupDir -Force
-            $editionTag = if ($target -match 'WindowsPowerShell') { 'winps51' } else { 'ps7' }
+            $editionTag = if ([regex]::IsMatch($target, 'WindowsPowerShell', ([System.Text.RegularExpressions.RegexOptions]::IgnoreCase -bor [System.Text.RegularExpressions.RegexOptions]::CultureInvariant))) { 'winps51' } else { 'ps7' }
             $backupName = '{0}-{1}-{2}.ps1' -f ([IO.Path]::GetFileNameWithoutExtension($target)), $editionTag, (Get-Date -Format 'yyyyMMdd-HHmmss-fff')
             [IO.File]::WriteAllBytes((Join-Path $backupDir $backupName), $bytes)
         } else {

@@ -205,15 +205,16 @@ function Invoke-KaanAtlasProfile {
                     $wevtutil = Join-Path $env:SystemRoot 'System32\wevtutil.exe'
                     $priorLogs = if ($existingSaved -and $existingSaved.SleepStudyLogs) { $existingSaved.SleepStudyLogs } else { $null }
                     foreach ($logName in @($sub.sleepStudyLogs)) {
-                        $prevEnabled = if ($priorLogs -and $priorLogs.PSObject.Properties[$logName]) { [bool]$priorLogs.$logName } else { $true }
+                        if (-not ($priorLogs -and $priorLogs.PSObject.Properties[$logName])) { continue }
+                        $prevEnabled = [bool]$priorLogs.$logName
                         $flag = if ($prevEnabled) { '/e:true' } else { '/e:false' }
                         $logRes = Invoke-KaanNativeTool -FilePath $wevtutil -Arguments @('set-log', $logName, $flag) -Component 'AtlasProfile' -What "wevtutil $logName geri al"
-                        if ($null -ne $logRes -and $logRes.PSObject.Properties['Success'] -and -not $logRes.Success) { $subOk = $false }
+                        if ($null -eq $logRes -or ($logRes.PSObject.Properties['Success'] -and -not $logRes.Success)) { $subOk = $false }
                     }
                     if ($existingSaved -and $existingSaved.PSObject.Properties['HibernationWasEnabled'] -and [bool]$existingSaved.HibernationWasEnabled) {
                         $powercfg = Join-Path $env:SystemRoot 'System32\powercfg.exe'
                         $hibRes = Invoke-KaanNativeTool -FilePath $powercfg -Arguments @('/hibernate', 'on') -Component 'AtlasProfile' -What 'Hibernation geri ac'
-                        if ($null -ne $hibRes -and $hibRes.PSObject.Properties['Success'] -and -not $hibRes.Success) { $subOk = $false }
+                        if ($null -eq $hibRes -or ($hibRes.PSObject.Properties['Success'] -and -not $hibRes.Success)) { $subOk = $false }
                     }
                 }
             }
@@ -338,14 +339,17 @@ function Invoke-KaanAtlasProfile {
 
     # ---------------- Uygulama ----------------
     $selectedSubs = [System.Collections.Generic.List[string]]::new()
+    $shouldProcessDeclined = $false
     foreach ($subId in $Submodules) {
         if ($null -eq $cfg.Submodules.$subId) { continue }
         if ($isDryRun -or $PSCmdlet.ShouldProcess($subId, "AtlasOS guvenli profil alt modulunu uygula")) {
             $selectedSubs.Add($subId)
+        } else {
+            $shouldProcessDeclined = $true
         }
     }
 
-    if ($selectedSubs.Count -gt 0 -and -not $SkipBackup) {
+    if (($selectedSubs.Count -gt 0 -or $ConfirmDisableVbs) -and -not $SkipBackup) {
         if ($isDryRun) {
             Write-KaanUiLog -Level 'INFO' -Component 'AtlasProfile' -Message '[DryRun] Islem oncesi Sistem Geri Yukleme Noktasi ve KaanUtil Snapshot simule edildi.'
         } else {
@@ -445,15 +449,21 @@ function Invoke-KaanAtlasProfile {
                 $wevtutil = Join-Path $env:SystemRoot 'System32\wevtutil.exe'
                 foreach ($logName in @($sub.sleepStudyLogs)) {
                     if (-not $sleepStudyLogStates.Contains($logName)) {
-                        $logInfo = Invoke-KaanNativeTool -FilePath $wevtutil -Arguments @('gl', $logName) -Component 'AtlasProfile' -What "wevtutil $logName oku"
-                        if ($logInfo.Success -and [string]$logInfo.Output -match 'enabled:\s*(true|false)') {
-                            $sleepStudyLogStates[$logName] = ([string]$Matches[1] -ieq 'true')
+                        $logInfo = Invoke-KaanNativeTool -FilePath $wevtutil -Arguments @('gl', $logName, '/f:xml') -Component 'AtlasProfile' -What "wevtutil $logName oku"
+                        $rxXml = [regex]::new('<enabled>\s*(true|false)\s*</enabled>', ([System.Text.RegularExpressions.RegexOptions]::IgnoreCase -bor [System.Text.RegularExpressions.RegexOptions]::CultureInvariant))
+                        $rxKv  = [regex]::new('(?:enabled|etkin)\s*:\s*(true|false)', ([System.Text.RegularExpressions.RegexOptions]::IgnoreCase -bor [System.Text.RegularExpressions.RegexOptions]::CultureInvariant))
+                        $mXml = if ($null -ne $logInfo -and $logInfo.Success) { $rxXml.Match([string]$logInfo.Output) } else { $null }
+                        $mKv  = if ($null -ne $logInfo -and $logInfo.Success) { $rxKv.Match([string]$logInfo.Output) } else { $null }
+                        if ($mXml -and $mXml.Success) {
+                            $sleepStudyLogStates[$logName] = [string]::Equals($mXml.Groups[1].Value, 'true', [StringComparison]::OrdinalIgnoreCase)
+                        } elseif ($mKv -and $mKv.Success) {
+                            $sleepStudyLogStates[$logName] = [string]::Equals($mKv.Groups[1].Value, 'true', [StringComparison]::OrdinalIgnoreCase)
                         } else {
                             $sleepStudyLogStates[$logName] = $true
                         }
                     }
                     $logOffRes = Invoke-KaanNativeTool -FilePath $wevtutil -Arguments @('set-log', $logName, '/e:false') -Component 'AtlasProfile' -What "wevtutil $logName kapat"
-                    if ($null -ne $logOffRes -and $logOffRes.PSObject.Properties['Success'] -and -not $logOffRes.Success) { $subOk = $false }
+                    if ($null -eq $logOffRes -or ($logOffRes.PSObject.Properties['Success'] -and -not $logOffRes.Success)) { $subOk = $false }
                 }
                 foreach ($taskFull in @($sub.sleepStudyTasks)) {
                     $splitIdx = $taskFull.LastIndexOf('\')
@@ -550,9 +560,11 @@ function Invoke-KaanAtlasProfile {
         if ($isDryRun) {
             Write-KaanUiLog -Level 'WARN' -Component 'AtlasProfile' -Message '[DryRun] UYARI: VBS / HVCI kapatma simule edilecek (yuksek risk, manuel onaylandi).'
             $vbsChanged = $true
-        } else {
+        } elseif ($PSCmdlet.ShouldProcess('AtlasVbsDisable', 'VBS / HVCI bellek butunlugunu kapat (yuksek risk)')) {
             $vbsChanged = [bool](Set-KaanPolicyBundle -BundleName 'AtlasVbsDisable' -Values $vbsVals -Component 'AtlasProfile' -DryRun:$false)
             if (-not $vbsChanged) { $failed.Add('AtlasVbsDisable') }
+        } else {
+            $shouldProcessDeclined = $true
         }
     }
 
@@ -575,7 +587,7 @@ function Invoke-KaanAtlasProfile {
     }
 
     return [pscustomobject]@{
-        Success           = ($failed.Count -eq 0)
+        Success           = ($failed.Count -eq 0 -and -not ($shouldProcessDeclined -and $applied.Count -eq 0 -and -not $vbsChanged))
         Mode              = 'Apply'
         DryRun            = [bool]$isDryRun
         IsLaptop          = $isMobile

@@ -146,7 +146,7 @@
             # Not in any config. Only a name from a selection family is still treated as one;
             # anything else is not a selection checkbox and keeps its state.
             $isSelectionFamily = $false
-            foreach ($family in @('WPFInstall', 'WPFTweaks', 'WPFFeature', 'WPFAppx', 'WPFCrysis')) {
+            foreach ($family in @('WPFInstall', 'WPFTweaks', 'WPFFeature', 'WPFAppx', 'WPFCrysis', 'WPFKaan')) {
                 if ($checkboxName.StartsWith($family, $ordinal)) {
                     $isSelectionFamily = $true
                     break
@@ -190,7 +190,8 @@
         $configs = if ($syncRef -is [System.Collections.IDictionary]) { $syncRef['configs'] } elseif ($null -ne $syncRef.PSObject.Properties['configs']) { $syncRef.configs } else { $null }
         $appHash = if ($null -ne $configs -and ($configs -is [System.Collections.IDictionary])) { $configs['applicationsHashtable'] } elseif ($null -ne $configs -and $null -ne $configs.PSObject.Properties['applicationsHashtable']) { $configs.applicationsHashtable } else { $null }
         foreach ($appKey in $sortedApps) {
-            $appName = if ($null -ne $appHash -and ($appHash -is [System.Collections.IDictionary])) { $appHash[$appKey].Content } elseif ($null -ne $appHash) { $appHash.$appKey.Content } else { $appKey }
+            $appEntry = if ($null -ne $appHash -and ($appHash -is [System.Collections.IDictionary])) { $appHash[$appKey] } elseif ($null -ne $appHash -and $null -ne $appHash.PSObject.Properties[$appKey]) { $appHash.$appKey } else { $null }
+            $appName = if ($null -ne $appEntry -and $null -ne $appEntry.PSObject.Properties['Content'] -and -not [string]::IsNullOrWhiteSpace([string]$appEntry.Content)) { [string]$appEntry.Content } else { $appKey }
             Add-SelectedAppsMenuItem -name $appName -key $appKey
         }
     }
